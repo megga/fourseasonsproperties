@@ -229,6 +229,38 @@ const facette = gh.donnees().facettes.find((f) => f.valeur === "cologny");
 cas("les facettes se recomptent après la suppression", facette.en.resume === avantFacettes);
 cas("une annonce inconnue répond 404", (await appel("/api/gestion/annonces/inconnue", { methode: "DELETE", entetes: alix() })).status === 404);
 
+// ── La fiche (PDF d'Alix) ──────────────────────────────────────
+console.log("\n— fiche —");
+gh = fauxGithub(RACINE);
+const COLOGNY = "cologny-demeure-de-prestige-vue-lac";
+let fr = (await appel(`/api/gestion/annonces/${COLOGNY}/fiche`, { entetes: alix() })).corps.fiche;
+cas("la fiche française reprend titre, adresse, prix et accroche de l'annonce",
+  fr.titre === "Demeure de prestige avec vue sur le lac" && fr.adresse === "1223 Cologny, Genève"
+  && fr.prix === "Prix sur demande" && fr.accroche.startsWith("Située sur une parcelle") && fr.langue === "fr");
+cas("les quatre chiffres clés du modèle : surface, chambres, salles de bains, pièces",
+  JSON.stringify(fr.chiffres) === JSON.stringify([
+    { libelle: "Surface habitable", valeur: "960 m²" }, { libelle: "Chambres", valeur: "6" },
+    { libelle: "Salles de bains", valeur: "6" }, { libelle: "Pièces", valeur: "18" }]));
+cas("détails, équipements et photos suivent la page du bien",
+  fr.details[0][0] === "Type" && fr.details.length === 17 && fr.equipements.includes("Piscine")
+  && fr.photos.length > 5 && fr.photos[0].startsWith("/gestion/images/cologny-01-"));
+cas("les coordonnées sont celles du courtier qui demande la fiche",
+  fr.contact.nom === "Grégory Lyonnet" && fr.contact.email === "gl@fourseasonsgroup.ch" && fr.contact.site === "fourseasonsproperties.ch");
+let en = (await appel(`/api/gestion/annonces/${COLOGNY}/fiche?langue=en`, { entetes: alix() })).corps.fiche;
+cas("en anglais, les textes de l'annonce et le prix du châssis",
+  en.titre === "Distinguished residence with lake views" && en.adresse === "1223 Cologny, Geneva"
+  && en.prix === "Price on request" && en.contact.fonction === "Founder");
+const francais = new Set(fr.details.flat().filter((v) => !/^[\d’',. m²-]+$/.test(v) && !/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(v)));
+cas("en anglais, aucun libellé ni valeur du tableau ne reste en français",
+  en.details.flat().every((v) => !francais.has(v) || v === "Type") && en.details[0][1] === "Detached house"
+  && en.chiffres[0].libelle !== "Surface habitable" && en.equipements.includes("Swimming pool"));
+const offMarket = gh.donnees().annonces.find((a) => a.prive);
+const om = (await appel(`/api/gestion/annonces/${offMarket.slug}/fiche`, { entetes: alix() })).corps.fiche;
+cas("un mandat off-market ne donne que sa commune, et se dit confidentiel",
+  om.adresse === `${offMarket.localite} · adresse sur demande` && !JSON.stringify(om).includes(offMarket.adresse)
+  && om.confidentiel === "Document confidentiel · Mandat off-market");
+cas("une annonce inconnue n'a pas de fiche", (await appel("/api/gestion/annonces/inconnue/fiche", { entetes: alix() })).status === 404);
+
 // ── Les phrases anglaises des facettes ─────────────────────────
 console.log("\n— facettes —");
 const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));

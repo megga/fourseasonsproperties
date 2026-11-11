@@ -7,6 +7,7 @@
 //
 //   GET    /api/gestion/resume                    la liste courte et les choix possibles
 //   GET    /api/gestion/annonces/<slug>           une annonce entière
+//   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → la fiche à mettre en page (PDF d'Alix)
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
 //   DELETE /api/gestion/annonces/<slug>           retire l'annonce du site
 //   POST   /api/gestion/annonces/<slug>/photos    corps = l'image ; ?legende=&legende_en=
@@ -24,6 +25,9 @@ import {
   resumesAnglais, supprimerAnnonce, typePhoto,
 } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
+import { ficheDe } from "./fiche.mjs";
+
+const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 
 const AVEC_R2 = [CHEMIN_DONNEES, CHEMIN_R2];
 const FICHIERS_PAR_ENVOI = 25;
@@ -39,7 +43,11 @@ export async function actions(request, env, route, config, session, github) {
       moi: session,
       sha: shas[CHEMIN_DONNEES],
       choix: choix(donnees),
-      courtiers: donnees.courtiers.map((c) => ({ slug: c.slug, nom: c.nom })),
+      // Les coordonnées servent aux fiches PDF qu'Alix compose à partir de photos reçues.
+      courtiers: donnees.courtiers.map((c) => ({
+        slug: c.slug, nom: c.nom, fonction: c.fonction, email: c.email || "", telephone: c.telephone || "",
+        en: { fonction: (c.en || {}).fonction || c.fonction },
+      })),
       annonces: donnees.annonces.map(resume),
     });
   }
@@ -65,7 +73,7 @@ export async function actions(request, env, route, config, session, github) {
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false }, 201);
   }
 
-  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents))?$/);
+  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|fiche))?$/);
   if (!m) return json({ erreur: "Introuvable." }, 404);
   const [, slug, sous] = m;
 
@@ -74,6 +82,18 @@ export async function actions(request, env, route, config, session, github) {
     const annonce = JSON.parse(textes[CHEMIN_DONNEES]).annonces.find((a) => a.slug === slug);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
     return json({ sha: shas[CHEMIN_DONNEES], annonce: annoncePublique(annonce) });
+  }
+
+  if (sous === "fiche" && methode === "GET") {
+    const langue = new URL(request.url).searchParams.get("langue") === "en" ? "en" : "fr";
+    const { textes } = await lire(config, github, [CHEMIN_DONNEES, CHEMIN_CHASSIS]);
+    const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+    const annonce = donnees.annonces.find((a) => a.slug === slug);
+    if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
+    const communes = Object.fromEntries(donnees.facettes.filter((f) => f.champ === "localite_slug").map((f) => [f.nom, (f.en || {}).nom || f.nom]));
+    // Les coordonnées sont celles du courtier qui demande la fiche.
+    const contact = donnees.courtiers.find((c) => c.slug === session.courtier) || null;
+    return json({ fiche: ficheDe(annonce, { langue, chassis: JSON.parse(textes[CHEMIN_CHASSIS]), communes, contact }) });
   }
 
   if (!sous && methode === "DELETE") {

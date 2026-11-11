@@ -406,11 +406,12 @@ off-market, statistiques, visites). Ils n'enregistraient rien.
 | `templates/myproperties/gestion/actions.mjs` | les autres routes : résumé, création, retrait, photos, PDF |
 | `templates/myproperties/gestion/annonces.mjs` | la logique : construire une annonce, nommer les fichiers, recompter les facettes |
 | `templates/myproperties/gestion/depot.mjs` | lecture et écriture de la donnée dans GitHub (API git data) |
+| `templates/myproperties/gestion/fiche.mjs` | la fiche d'une annonce, en français ou en anglais, pour le PDF d'Alix |
 | `templates/myproperties/gestion/index.html` | l'application (adaptée du `.dc.html` de megga-erp) |
 | `templates/myproperties/gestion/donnees.js` | traduit la donnée du site dans la forme qu'attend l'application |
 | `scripts/gestion-compte.mjs` | fabrique l'entrée d'un compte (empreinte PBKDF2) |
 | `tests/gestion.test.mjs` | 41 cas : connexion, droits, conflits, validation, prix, dépôt |
-| `tests/gestion-annonces.test.mjs` | 50 cas : clé d'Alix, création, photos, PDF, retrait, facettes |
+| `tests/gestion-annonces.test.mjs` | 58 cas : clé d'Alix, création, photos, PDF, retrait, fiche, facettes |
 | `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des deux fichiers de tests |
 
 **Variables** (Cloudflare Pages → `myproperties-preview`, en secret) :
@@ -430,7 +431,11 @@ droits. Deux variables de plus sur `myproperties-preview`, en secret :
 `GESTION_ALIX_CLE` (32 caractères au moins, la même valeur que le secret du
 Worker) et `GESTION_ALIX_COMPTES` (les adresses des comptes au nom desquels
 Alix peut agir, séparées par des virgules, chacune présente dans
-`GESTION_COMPTES`). Sans elles, aucune clé n'ouvre la gestion. Côté Alix :
+`GESTION_COMPTES`). Sans elles, aucune clé n'ouvre la gestion. Alix compose aussi la fiche
+PDF d'une annonce (version à nos couleurs ou anonyme, FR ou EN) sur le
+modèle des fiches de Grégory ; le site lui en donne les mots par
+`/api/gestion/annonces/<slug>/fiche?langue=`, avec ses propres traductions
+(`gestion/fiche.mjs`). Côté Alix :
 `cloudflare/whatsapp/src/annonces.js` et son README, dans `megga/megga-erp`.
 
 Le dossier porte un marqueur `.autonome` : la chaîne ne le touche pas.
