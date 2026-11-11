@@ -129,7 +129,7 @@ export default {
         return pageAcces(env, url, url.pathname, "Accès non configuré.", 503);
       }
       if (await cookieValide(request, nomCookie(bien), motDePasse)) {
-        return prive(await env.ASSETS.fetch(request));
+        return prive(await fichier(request, env, url));
       }
       return pageAcces(env, url, url.pathname, null, 401);
     }
@@ -139,7 +139,7 @@ export default {
       return env.ASSETS.fetch(request);
     }
     if (await cookieValide(request, COOKIE_ACCES, motDePasseSite(env))) {
-      return prive(await env.ASSETS.fetch(request));
+      return prive(await fichier(request, env, url));
     }
     return pageAcces(env, url, url.pathname, null, 401);
   },
@@ -175,6 +175,33 @@ function motDePasseDe(env, bien) {
 
 function motDePasseSite(env) {
   return env[VARIABLE_ACCES] || MOT_DE_PASSE_ACCES;
+}
+
+// ─── Les photos stockées dans R2 ─────────────────────────────────
+//
+// Les photos des catalogues partenaires (Marbella : 4 789 fichiers, 1,5 Go)
+// ne sont pas dans le dépôt : elles vivent dans le bucket R2
+// « fourseasonsproperties-photos », lié au projet Pages sous le nom PHOTOS, et
+// config/myproperties-photos-r2.txt en tient la liste. Leur adresse ne change
+// pas — /images/<fichier> — et elles passent par les mêmes portes que les
+// autres : on ne va les chercher qu'une fois le visiteur admis, et seulement
+// si le fichier n'est pas dans le site déployé.
+const PREFIXE_PHOTOS = "/images/";
+
+async function fichier(request, env, url) {
+  const reponse = await env.ASSETS.fetch(request);
+  if (reponse.status !== 404 || !env.PHOTOS || !url.pathname.startsWith(PREFIXE_PHOTOS)) {
+    return reponse;
+  }
+  const cle = decodeURIComponent(url.pathname.slice(PREFIXE_PHOTOS.length));
+  if (!cle || cle.includes("/")) return reponse;
+  const objet = await env.PHOTOS.get(cle);
+  if (!objet) return reponse;
+  const entetes = new Headers();
+  objet.writeHttpMetadata(entetes);
+  entetes.set("ETag", objet.httpEtag);
+  if (!entetes.has("Content-Type")) entetes.set("Content-Type", "image/jpeg");
+  return new Response(request.method === "HEAD" ? null : objet.body, { headers: entetes });
 }
 
 /** Une réponse qui ne doit stagner ni dans un cache partagé, ni dans un proxy

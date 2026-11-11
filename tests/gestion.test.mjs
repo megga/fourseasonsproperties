@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.join(ICI, "..", "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
-const { fabriquerHash, formaterPrix } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { fabriquerHash, formaterPrix, periodeDe } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 
 const DONNEES = fs.readFileSync(path.join(ICI, "..", "config", "myproperties-objets.json"), "utf8");
 const MDP = "mot-de-passe-de-test";
@@ -127,7 +127,7 @@ cas("les photos du site se servent sous /gestion/images/",
 // ── Données ────────────────────────────────────────────────────
 console.log("\n— données —");
 let d = await donnees(lea.cookie);
-cas("les 33 annonces sont lues", d.annonces.length === 33);
+cas("toutes les annonces sont lues", d.annonces.length === JSON.parse(DONNEES).annonces.length);
 cas("la session dit qui est connecté", d.moi.courtier === "lea-frossard" && d.moi.role === "courtier");
 cas("la clé d'un mandat confidentiel ne sort jamais", !JSON.stringify(d).includes("cle_acces"));
 
@@ -208,13 +208,16 @@ cas("un compte admin modifie l'annonce d'un autre courtier",
 // ── Le format des prix ─────────────────────────────────────────
 console.log("\n— prix —");
 const o = JSON.parse(DONNEES);
-cas("le format reproduit les 33 prix du site, en français et en anglais",
+cas("le format reproduit tous les prix du site, en français et en anglais",
   o.annonces.every((a) => {
     const p = /\d/.test(a.prix)
-      ? formaterPrix({ montant: +a.prix.replace(/\D/g, ""), devise: /^EUR/.test(a.prix) ? "EUR" : "CHF" }, a.transaction)
+      ? formaterPrix({ montant: +a.prix.replace(/\D/g, ""), devise: /^EUR/.test(a.prix) ? "EUR" : "CHF" }, a.transaction, periodeDe(a.prix))
       : formaterPrix({ surDemande: true }, a.transaction);
     return p.fr === a.prix && (p.en || undefined) === a.en.prix;
   }));
+cas("un loyer à la semaine le reste quand son montant change",
+  formaterPrix({ montant: 6000, devise: "EUR" }, "location", periodeDe("EUR 5’000.-/semaine")).fr === "EUR 6’000.-/semaine"
+  && formaterPrix({ montant: 6000, devise: "EUR" }, "location", periodeDe("EUR 5’000.-/semaine")).en === "EUR 6,000 / week");
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

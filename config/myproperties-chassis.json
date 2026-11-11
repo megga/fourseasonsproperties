@@ -210,7 +210,11 @@
   "Accessible aux fauteuils roulants": "Wheelchair accessible",
   "Disponible à partir du": "Available from",
   "Disponibilité": "Availability",
-  "Livraison": "Completion"
+  "Livraison": "Completion",
+  "Impôt foncier (IBI)": "Property tax (IBI)",
+  "Charges de copropriété": "Community fees",
+  "Taxe des ordures": "Refuse collection tax",
+  "Prix de location": "Rental price"
  },
  "valeurs": {
   "Oui": "Yes",
@@ -246,7 +250,20 @@
   "Rez-de-chaussée supérieur": "Raised ground floor",
   "Calme": "Quiet",
   "Minergie": "Minergie",
-  "Prix sur demande": "Price on request"
+  "Prix sur demande": "Price on request",
+  "Propriété de campagne": "Country property",
+  "Terrain": "Plot",
+  "Nord": "North",
+  "Sud": "South",
+  "Est": "East",
+  "Ouest": "West",
+  "Nord-est": "North-east",
+  "Nord-ouest": "North-west",
+  "Sud-est": "South-east",
+  "Sud-ouest": "South-west",
+  "Réservé": "Reserved",
+  "Bientôt sur le marché": "Coming soon",
+  "À vendre ou à louer": "For sale or rent"
  },
  "mois": {
   "janvier": "January",

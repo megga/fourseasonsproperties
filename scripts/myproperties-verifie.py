@@ -120,17 +120,38 @@ def cible(relatif, href):
     return str(chemin).replace(os.sep, "/")
 
 
+# Les photos des catalogues partenaires vivent dans R2, pas dans le dépôt :
+# config/myproperties-photos-r2.txt les liste, et le worker les sert sous
+# /images/. Une image listée là est présente, même absente du disque.
+PHOTOS_R2 = {
+    "images/" + ligne.strip()
+    for ligne in open(os.path.join(RACINE, "config", "myproperties-photos-r2.txt"),
+                      encoding="utf-8")
+    if ligne.strip() and not ligne.startswith("#")
+}
+
+
 def existe(chemin):
     plein = os.path.join(ROOT, chemin)
-    return (os.path.isfile(plein) or os.path.isfile(plein + ".html")
+    return (chemin in PHOTOS_R2 or os.path.isfile(plein) or os.path.isfile(plein + ".html")
             or os.path.isfile(os.path.join(plein, "index.html")))
 
 
 # ── Les contrôles ------------------------------------------------------------
 
 print("— l'arbre —")
-controle("78 pages françaises", [] if len(FR) == 78 else [f"{len(FR)} trouvées"])
-controle("78 pages anglaises", [] if len(EN) == 78 else [f"{len(EN)} trouvées"])
+# Le compte attendu suit la donnée : une fiche par annonce photographiée, une
+# page par facette, plus les 31 pages fixes (accueil, à-propos, blog et ses
+# vingt articles, FAQ, contact, courtiers…). Un total figé échouait au premier
+# bien ajouté, depuis la gestion comme à l'import.
+_objets = json.load(open(os.path.join(RACINE, "config", "myproperties-objets.json"),
+                         encoding="utf-8"))
+ATTENDU = (31 + sum(1 for a in _objets["annonces"] if a.get("photos"))
+           + len(_objets["facettes"]))
+controle(f"{ATTENDU} pages françaises",
+         [] if len(FR) == ATTENDU else [f"{len(FR)} trouvées"])
+controle(f"{ATTENDU} pages anglaises",
+         [] if len(EN) == ATTENDU else [f"{len(EN)} trouvées"])
 controle("chaque page a sa jumelle",
          [p for p in TOUTES if jumelle(p) not in SOUPES])
 

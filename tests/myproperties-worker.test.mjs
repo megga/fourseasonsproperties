@@ -267,6 +267,33 @@ await statut("le reste du site n'est pas entraîné dans le refus",
 // La porte du site, elle, s'ouvre sans variable : c'est le choix inverse, et il
 // est délibéré — une préversion qui se verrouille sur un déploiement incomplet
 // enferme dehors le client comme n'importe qui.
+console.log("\n— les photos stockées dans R2 passent par la même porte —");
+// Les photos des catalogues partenaires ne sont pas déployées avec le site :
+// le worker les lit dans le bucket lié sous le nom PHOTOS, quand le fichier
+// manque au déploiement, et seulement une fois le visiteur admis.
+const PHOTO_R2 = "/images/marbella-villa-test-01.jpg";
+const avecR2 = environnement({ MYPROPERTIES_ACCES: MOT_DE_PASSE_SITE });
+const assetsDeBase = avecR2.ASSETS.fetch;
+avecR2.ASSETS = {
+  fetch: (r) => new URL(r.url).pathname.startsWith("/images/marbella-")
+    ? new Response("introuvable", { status: 404 }) : assetsDeBase(r),
+};
+avecR2.PHOTOS = {
+  get: async (cle) => cle === "marbella-villa-test-01.jpg" ? {
+    body: "OCTETS-R2",
+    httpEtag: '"etag-test"',
+    writeHttpMetadata: (h) => h.set("Content-Type", "image/jpeg"),
+  } : null,
+};
+await statut("photo R2 fermée sans le cookie du site",
+  worker.fetch(requete(PHOTO_R2), avecR2), 401);
+const photoR2 = await statut("photo R2 servie avec le cookie du site",
+  worker.fetch(avecSite(PHOTO_R2), avecR2), 200);
+vrai("son contenu vient du bucket", (await photoR2.text()) === "OCTETS-R2");
+vrai("et elle reste privée", photoR2.headers.get("Cache-Control") === "private, no-store");
+await statut("une photo absente des deux répond 404",
+  worker.fetch(avecSite("/images/marbella-inconnue.jpg"), avecR2), 404);
+
 console.log("\n— sans variable de site, la valeur du dépôt ouvre —");
 const sansRien = environnement({});
 await statut("le mot de passe par défaut est accepté",

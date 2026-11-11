@@ -301,7 +301,7 @@ export function appliquer(annonce, champs) {
   }
 
   if ("prix" in champs) {
-    const p = formaterPrix(champs.prix, annonce.transaction);
+    const p = formaterPrix(champs.prix, annonce.transaction, periodeDe(annonce.prix));
     if (!p) erreurs.push("Le prix est invalide.");
     else {
       annonce.prix = p.fr;
@@ -315,20 +315,37 @@ export function appliquer(annonce, champs) {
   return erreurs;
 }
 
+// Un loyer se dit au mois à Genève, mais à la semaine ou au jour pour les
+// locations saisonnières de Marbella. La période d'un loyer est celle qu'il
+// porte déjà : changer le montant ne la change pas.
+const PERIODES = {
+  mois: ["/mois", " / month"],
+  semaine: ["/semaine", " / week"],
+  jour: ["/jour", " / day"],
+};
+
+/** La période d'un loyer, lue sur son prix affiché ; « mois » par défaut. */
+export function periodeDe(prixAffiche) {
+  const m = /\/(mois|semaine|jour)$/.exec(prixAffiche || "");
+  return m ? m[1] : "mois";
+}
+
 /** {surDemande} ou {montant, devise} → les deux formes qu'emploie le site :
  *  fr « CHF 4’500’000.- », en « CHF 4,500,000 » ; à louer, « CHF 30’000.-/mois »
- *  et « CHF 30,000 / month ». Sur demande : fr « Prix sur demande », pas d'en. */
-export function formaterPrix(prix, transaction) {
+ *  et « CHF 30,000 / month » (ou /semaine, /jour selon la période).
+ *  Sur demande : fr « Prix sur demande », pas d'en. */
+export function formaterPrix(prix, transaction, periode = "mois") {
   if (!prix || typeof prix !== "object") return null;
   if (prix.surDemande) return { fr: "Prix sur demande", en: null };
   const devise = prix.devise === "EUR" ? "EUR" : prix.devise === "CHF" ? "CHF" : null;
   const montant = Number(prix.montant);
   if (!devise || !Number.isInteger(montant) || montant <= 0 || montant > 1e10) return null;
   const groupes = (sep) => String(montant).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
-  const loc = transaction === "location";
+  const [suffixeFr, suffixeEn] = transaction === "location"
+    ? (PERIODES[periode] || PERIODES.mois) : ["", ""];
   return {
-    fr: `${devise} ${groupes("’")}.-` + (loc ? "/mois" : ""),
-    en: `${devise} ${groupes(",")}` + (loc ? " / month" : ""),
+    fr: `${devise} ${groupes("’")}.-` + suffixeFr,
+    en: `${devise} ${groupes(",")}` + suffixeEn,
   };
 }
 

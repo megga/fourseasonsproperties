@@ -53,7 +53,7 @@ La donnée est dans `config/`, le code dans `scripts/`, le site produit dans
 
 | Fichier | Contenu |
 |---|---|
-| `config/myproperties-objets.json` | `courtiers` (3), `facettes` (14), `annonces` (33) |
+| `config/myproperties-objets.json` | `courtiers` (3), `facettes` (15), `annonces` (152) |
 | `config/myproperties-articles.json` | `auteur`, `presentation`, `articles` (20) |
 | `config/myproperties-pages.json` | métadonnées des pages fixes |
 | `config/myproperties-fiche-prototype.html` | modèle d'une fiche de bien |
@@ -197,7 +197,7 @@ annonce nomme le sien via sa clé `courtier` ; l'attribution se fait par commune
 
 | Courtier | Fonction | Communes | Biens | Adresse |
 |---|---|---|---|---|
-| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier | 15 | `gl@fourseasonsgroup.ch` |
+| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier, Marbella | 134 | `gl@fourseasonsgroup.ch` |
 | Camille Mermoud | Courtière associée | Genève, Conches | 14 | `camille@fourseasonsproperties.ch` |
 | Léa Frossard | Courtière | Troinex, Satigny, Perroy, Chamonix | 4 | `lea@fourseasonsproperties.ch` |
 
@@ -309,6 +309,30 @@ renvoient rien.
       le préfixe d'une politique gérée pour les robots d'IA — `Content-Signal`,
       puis un `Disallow: /` pour ClaudeBot, GPTBot, CCBot et consorts. Nos
       directives suivent, intactes. C'est un réglage de zone.
+
+## 9. Les biens de Marbella
+
+119 annonces `marbella-*`, reprises le 11.11.2026 du portail agents de
+l'agence partenaire (movingmarbella.com, Homerun Brokers). Le texte anglais
+est celui de l'agence, tel quel ; le français en est une traduction fidèle.
+Toutes sous la facette `property-location/marbella` et suivies par Grégory.
+
+- **Photos** : toutes celles du portail, en 1920 px (1,5 Go), plus les plans
+  en fin de galerie. Légendes neutres « <titre>, photo n sur N ».
+  **Elles ne sont pas dans le dépôt** : elles vivent dans le bucket R2
+  `fourseasonsproperties-photos`, lié au projet Pages sous le nom `PHOTOS`.
+  `_worker.js` (`fichier()`) les sert sous `/images/<fichier>`, derrière la
+  porte de la préversion, quand le fichier manque au déploiement.
+  `config/myproperties-photos-r2.txt` en tient la liste — `verifie.py` la lit
+  — et `.gitignore` écarte `images/marbella-*`. En local, sans copie de ces
+  fichiers, les fiches de Marbella s'affichent sans photos.
+- **Locations saisonnières** : loyers au jour ou à la semaine
+  (« EUR 360.-/jour »). `formaterPrix` garde la période d'un loyer quand la
+  gestion en change le montant.
+- **Non reprises** : les biens vendus, les deux programmes neufs de Malaga, et
+  sept fiches protégées par mot de passe sur le portail.
+- `myproperties-verifie.py` déduit désormais de `config/` le nombre de pages
+  attendu (31 pages fixes + une par annonce photographiée + une par facette).
 
 ## 8. La gestion des annonces (`/gestion/`)
 
