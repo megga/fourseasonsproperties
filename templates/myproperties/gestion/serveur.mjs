@@ -212,7 +212,7 @@ async function api(request, env, config, session, github) {
       content: base64(JSON.stringify(donnees, null, 2) + "\n"),
       sha,
       branch: config.branche,
-      author: { name: courtier.nom || session.courtier, email: courtier.email || "gestion@myproperties.ch" },
+      author: { name: courtier.nom || session.courtier, email: courtier.email || "gestion@fourseasonsproperties.ch" },
     });
     if (resultat.status === 409) {
       return json({ erreur: "L'annonce a changé entre-temps. Rechargez la page." }, 409);

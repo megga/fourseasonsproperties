@@ -39,7 +39,7 @@ from xml.sax.saxutils import escape
 ROOT = next((a for a in sys.argv[1:] if not a.startswith("-")), "templates/myproperties")
 DRY = "--dry-run" in sys.argv
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOMAINE = "https://myproperties.ch"
+DOMAINE = "https://fourseasonsproperties.ch"
 MIROIR = "en"
 EXCLUS_DOSSIERS = ("design-system", MIROIR)
 SANS_URL = {"401.html", "404.html"}
@@ -102,7 +102,7 @@ def sitemap(pages):
     return "\n".join(lignes) + "\n"
 
 
-ROBOTS = f"""# My Properties — myproperties.ch
+ROBOTS = f"""# Four Seasons Properties — fourseasonsproperties.ch
 #
 # Ce fichier est court, et c'est voulu : ce qui n'a pas à être public ne part
 # pas en production. Le design system n'y figure plus — il n'est plus déployé

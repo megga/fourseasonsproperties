@@ -1,4 +1,4 @@
-# My Properties — contexte de reprise
+# Four Seasons Properties — contexte de reprise
 
 Ce fichier existe pour qu'une session ouverte en local reprenne le travail sans
 avoir à relire le dépôt entier. Il dit ce qu'est le site, comment il se
@@ -11,14 +11,14 @@ site sur <http://127.0.0.1:8099>.
 
 ## 1. Ce qu'est le site
 
-**My Properties**, agence immobilière genevoise fictive : propriétés de
+**Four Seasons Properties**, agence immobilière genevoise fictive : propriétés de
 prestige à Genève, sur La Côte vaudoise et en Haute-Savoie. Le site vit dans
 `templates/myproperties/`, pas à la racine — la racine, c'est Juarts, un autre produit.
 
 - **Origine** : gabarit Webflow « Houz », scrapé puis coupé du CDN
   (`scripts/webflow-clone/`), dé-templatisé, francisé, rempli de vraies
   annonces genevoises.
-- **Hébergement** : Cloudflare Pages, domaine visé `myproperties.ch`.
+- **Hébergement** : Cloudflare Pages, domaine visé `fourseasonsproperties.ch`.
   `templates/myproperties/_worker.js` tient **deux portes**, indépendantes l'une de
   l'autre :
   - **la préversion** — le site entier derrière un mot de passe unique,
@@ -33,7 +33,7 @@ prestige à Genève, sur La Côte vaudoise et en Haute-Savoie. Le site vit dans
   client ne lui ouvre aucun mandat confidentiel, et le prospect à qui l'on a
   communiqué le mot de passe d'un mandat n'a pas besoin de celui du site.
 - **`.assetsignore`** exclut `templates/`, `scripts/`, `docs/` et `config/` du
-  déploiement de juarts.com. My Properties se déploie séparément, par
+  déploiement de juarts.com. Four Seasons Properties se déploie séparément, par
   `.github/workflows/deploy-myproperties.yml`.
 - **Le dossier déployé n'est pas `templates/myproperties` tel quel.** Le workflow en
   fait une copie dans `_site` et en retire ce qui n'est pas le site : le
@@ -197,9 +197,9 @@ annonce nomme le sien via sa clé `courtier` ; l'attribution se fait par commune
 
 | Courtier | Fonction | Communes | Biens | Adresse |
 |---|---|---|---|---|
-| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier | 15 | `gregory@myproperties.ch` |
-| Camille Mermoud | Courtière associée | Genève, Conches | 14 | `camille@myproperties.ch` |
-| Léa Frossard | Courtière | Troinex, Satigny, Perroy, Chamonix | 4 | `lea@myproperties.ch` |
+| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier | 15 | `gregory@fourseasonsproperties.ch` |
+| Camille Mermoud | Courtière associée | Genève, Conches | 14 | `camille@fourseasonsproperties.ch` |
+| Léa Frossard | Courtière | Troinex, Satigny, Perroy, Chamonix | 4 | `lea@fourseasonsproperties.ch` |
 
 Ce sont des identités fictives, assumées comme telles : le site est une vitrine
 de démonstration. `myproperties-equipe.py` s'arrête si une commune se retrouve sans
@@ -279,7 +279,7 @@ renvoient rien.
       `equipe-camille-mermoud.png`, `equipe-lea-frossard.png`. Le premier a
       déjà été généré hors dépôt — il faut le déposer.
 - [ ] **Les trois alias e-mail.** `gregory@`, `camille@` et `lea@
-      myproperties.ch` sont publiés sur le site mais n'existent pas encore
+      fourseasonsproperties.ch` sont publiés sur le site mais n'existent pas encore
       côté messagerie. Sans eux, les demandes partent dans le vide.
 - [ ] **Épingler `fontTools`.** `myproperties-logo.py` tourne de nouveau, mais
       régénère le logo avec un crénage différent du SVG commité — 173,58 contre

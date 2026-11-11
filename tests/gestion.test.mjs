@@ -19,8 +19,8 @@ const DONNEES = fs.readFileSync(path.join(ICI, "..", "config", "myproperties-obj
 const MDP = "mot-de-passe-de-test";
 const HASH = await fabriquerHash(MDP);
 const COMPTES = [
-  { courtier: "gregory-lyonnet", email: "gregory@myproperties.ch", role: "admin", hash: HASH },
-  { courtier: "lea-frossard", email: "lea@myproperties.ch", role: "courtier", hash: HASH },
+  { courtier: "gregory-lyonnet", email: "gregory@fourseasonsproperties.ch", role: "admin", hash: HASH },
+  { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
 ];
 const SECRET = "s".repeat(40);
 
@@ -55,7 +55,7 @@ function env(extra = {}) {
   };
 }
 
-const req = (chemin, options = {}) => new Request("https://myproperties.ch" + chemin, options);
+const req = (chemin, options = {}) => new Request("https://fourseasonsproperties.ch" + chemin, options);
 
 async function connecter(email, mdp = MDP, e = env()) {
   const r = await worker.fetch(req("/gestion/connexion", { method: "POST", body: new URLSearchParams({ email, pass: mdp }) }), e);
@@ -70,7 +70,7 @@ async function donnees(cookie, e = env()) {
 function modifier(cookie, slug, sha, champs, entetes = {}) {
   return worker.fetch(req("/api/gestion/annonces/" + slug, {
     method: "PUT",
-    headers: { Cookie: cookie, "Content-Type": "application/json", Origin: "https://myproperties.ch", ...entetes },
+    headers: { Cookie: cookie, "Content-Type": "application/json", Origin: "https://fourseasonsproperties.ch", ...entetes },
     body: JSON.stringify({ sha, champs }),
   }), env());
 }
@@ -102,13 +102,13 @@ cas("sans session, l'API répond 401",
   (await worker.fetch(req("/api/gestion/donnees"), env())).status === 401);
 cas("la page de connexion se sert sans session, hors de la porte du site",
   (await (await worker.fetch(req("/gestion/connexion"), env())).text()) === "CONTENU:/gestion/connexion.html");
-const mauvais = await connecter("lea@myproperties.ch", "faux");
+const mauvais = await connecter("lea@fourseasonsproperties.ch", "faux");
 cas("un mauvais mot de passe ne pose aucun cookie",
   mauvais.r.headers.get("Location") === "/gestion/connexion?erreur=1" && !mauvais.cookie);
 const inconnu = await connecter("personne@exemple.ch");
 cas("une adresse inconnue est refusée de la même façon",
   inconnu.r.headers.get("Location") === "/gestion/connexion?erreur=1" && !inconnu.cookie);
-const lea = await connecter("LEA@myproperties.ch");
+const lea = await connecter("LEA@fourseasonsproperties.ch");
 cas("le bon mot de passe ouvre une session (adresse sans casse)",
   lea.r.status === 303 && lea.cookie.startsWith("mp_gestion="));
 cas("le cookie est HttpOnly, Secure et SameSite=Strict",
@@ -200,7 +200,7 @@ cas("un refus n'écrit rien", gh.commits.length === 1);
 
 // ── Le compte admin ────────────────────────────────────────────
 console.log("\n— admin —");
-const greg = await connecter("gregory@myproperties.ch");
+const greg = await connecter("gregory@fourseasonsproperties.ch");
 d = await donnees(greg.cookie);
 cas("un compte admin modifie l'annonce d'un autre courtier",
   (await modifier(greg.cookie, deLea.slug, d.sha, { titre: "Par Grégory" })).status === 200);

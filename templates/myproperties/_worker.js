@@ -1,4 +1,4 @@
-// My Properties — passerelle mot de passe pour les biens off-market.
+// Four Seasons Properties — passerelle mot de passe pour les biens off-market.
 //
 // Le gabarit livre bien un 401.html, mais son formulaire poste vers /.wf_auth :
 // un endpoint de l'hébergement Webflow, absent de Cloudflare Pages. Telle

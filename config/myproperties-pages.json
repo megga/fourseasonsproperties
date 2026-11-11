@@ -2,7 +2,7 @@
  "_lecture": "Contenu éditorial des pages accueil, à propos, FAQ, dépôt d'annonce et contact. Consommé par scripts/myproperties-pages.py. La barre verticale « | » marque l'endroit où le gabarit ouvre un <span class=\"text-no-wrap\"> : ce qui la suit ne se coupera pas en fin de ligne. Les trois chiffres du portefeuille ne figurent pas ici : ils se recalculent depuis config/myproperties-objets.json.",
  "agence": {
   "adresse": "Rue du Rhône 84, 1204 Genève",
-  "email": "hello@myproperties.ch",
+  "email": "hello@fourseasonsproperties.ch",
   "en": {
    "adresse": "Rue du Rhône 84, 1204 Geneva"
   }
@@ -118,7 +118,7 @@
  },
  "apropos": {
   "titre": "À propos de notre agence | immobilière",
-  "description": "My Properties, agence immobilière genevoise : trois courtiers, une trentaine de propriétés de prestige, et des mandats dont une part n'est jamais annoncée.",
+  "description": "Four Seasons Properties, agence immobilière genevoise : trois courtiers, une trentaine de propriétés de prestige, et des mandats dont une part n'est jamais annoncée.",
   "images": [
    [
     "geneve-quai-gustave-ador-04.jpg",
@@ -200,7 +200,7 @@
   },
   "en": {
    "titre": "About our estate | agency",
-   "description": "My Properties, a Geneva estate agency: three brokers, some thirty distinguished properties, and mandates of which a share is never advertised.",
+   "description": "Four Seasons Properties, a Geneva estate agency: three brokers, some thirty distinguished properties, and mandates of which a share is never advertised.",
    "images": [
     "The Jet d'Eau seen from a balcony on the quai Gustave-Ador",
     "Manor villa and its grounds in Vandœuvres, in autumn"
@@ -268,7 +268,7 @@
  },
  "faq": {
   "titre": "Questions fréquentes",
-  "description": "Commission, frais d'acquisition, Lex Koller, LDTR, impôt sur les gains immobiliers, zone villas : les réponses de My Properties, sources genevoises à l'appui.",
+  "description": "Commission, frais d'acquisition, Lex Koller, LDTR, impôt sur les gains immobiliers, zone villas : les réponses de Four Seasons Properties, sources genevoises à l'appui.",
   "image": "chateau-choully-08.jpg",
   "chapo": "Les questions qui reviennent avant un mandat, avec des réponses qui renvoient au droit genevois | plutôt qu'à un usage.",
   "rubriques": [
@@ -338,7 +338,7 @@
   ],
   "en": {
    "titre": "Frequently asked questions",
-   "description": "Commission, acquisition costs, Lex Koller, LDTR, property gains tax, the villa zone: answers from My Properties, backed by Geneva sources.",
+   "description": "Commission, acquisition costs, Lex Koller, LDTR, property gains tax, the villa zone: answers from Four Seasons Properties, backed by Geneva sources.",
    "chapo": "The questions that come up before a mandate, with answers that point to Geneva law | rather than to custom.",
    "rubriques": [
     {
@@ -410,17 +410,17 @@
  "depot": {
   "titre": "Confier un bien, à la vente | ou à la location",
   "description": "Confier un bien à la vente ou à la location à Genève, sur La Côte vaudoise ou en Haute-Savoie. Estimation sur transactions comparables, mandat annoncé ou off-market.",
-  "chapo": "Décrivez le bien en quelques minutes. My Properties vous rappelle pour l'estimation et le mandat — publié sur le site, | ou gardé off-market.",
+  "chapo": "Décrivez le bien en quelques minutes. Four Seasons Properties vous rappelle pour l'estimation et le mandat — publié sur le site, | ou gardé off-market.",
   "image": "65cbb316a26f45efad58e4b0_home-v1-hero-image.jpg",
   "en": {
    "titre": "Entrust a property, for sale | or to rent",
    "description": "Entrust a property for sale or rent in Geneva, on the Vaud Côte or in Haute-Savoie. Valuation on comparable transactions, advertised or off-market mandate.",
-   "chapo": "Describe the property in a few minutes. My Properties will call you back about the valuation and the mandate — published on the site, | or kept off-market."
+   "chapo": "Describe the property in a few minutes. Four Seasons Properties will call you back about the valuation and the mandate — published on the site, | or kept off-market."
   }
  },
  "contact": {
   "titre": "Une question, un bien, | un rendez-vous",
-  "description": "Écrire à My Properties, courtage de prestige à Genève : une question sur un bien, une estimation, un rendez-vous rue du Rhône.",
+  "description": "Écrire à Four Seasons Properties, courtage de prestige à Genève : une question sur un bien, une estimation, un rendez-vous rue du Rhône.",
   "image": "geneve-penthouse-01.jpg",
   "confirmation": {
    "titre": "Merci, votre message est parti",
@@ -432,8 +432,8 @@
     {
      "titre": "Écrire | directement",
      "corps": "Une question sur un bien, une visite, un rendez-vous.",
-     "lien": "hello@myproperties.ch",
-     "href": "mailto:hello@myproperties.ch"
+     "lien": "hello@fourseasonsproperties.ch",
+     "href": "mailto:hello@fourseasonsproperties.ch"
     },
     {
      "titre": "Confier | un bien",
@@ -481,7 +481,7 @@
   },
   "en": {
    "titre": "A question, a property, | a meeting",
-   "description": "Write to My Properties, distinguished brokerage in Geneva: a question about a property, a valuation, a meeting on the rue du Rhône.",
+   "description": "Write to Four Seasons Properties, distinguished brokerage in Geneva: a question about a property, a valuation, a meeting on the rue du Rhône.",
    "confirmation": {
     "titre": "Thank you, your message is on its way",
     "corps": "The broker for the municipality answers you directly. Your address serves that purpose and no other."
@@ -492,7 +492,7 @@
      {
       "titre": "Write | directly",
       "corps": "A question about a property, a viewing, a meeting.",
-      "lien": "hello@myproperties.ch"
+      "lien": "hello@fourseasonsproperties.ch"
      },
      {
       "titre": "Entrust | a property",

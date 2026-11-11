@@ -70,7 +70,7 @@ function environnement(variables) {
 }
 
 const requete = (chemin, options = {}) =>
-  new Request("https://myproperties.ch" + chemin, options);
+  new Request("https://fourseasonsproperties.ch" + chemin, options);
 const connexion = (champs) =>
   requete("/__acces", { method: "POST", body: new URLSearchParams(champs) });
 

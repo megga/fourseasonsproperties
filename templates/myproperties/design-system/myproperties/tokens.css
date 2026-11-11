@@ -1,5 +1,5 @@
 /* ============================================================
-   MY PROPERTIES X — jetons de design de My Properties
+   FOUR SEASONS PROPERTIES X — jetons de design de Four Seasons Properties
    ------------------------------------------------------------
    Source de vérité : ../../css/myproperties.c23b11dc7.css, bloc
    :root (523 déclarations). Extraction mécanique : aucune valeur
@@ -702,7 +702,7 @@
 :root {
   /* Le bleu de la boutique du gabarit (.card.buy-now,
      .primary-button.small.no-hover). Ne fait pas partie de la
-     palette My Properties. */
+     palette Four Seasons Properties. */
   --brix-color--blue: #146ef5;
 
   /* La base de TOUTES les ombres du système : les douze jetons

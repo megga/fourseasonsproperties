@@ -85,7 +85,7 @@ TETES = {}
 for _chemin, _ in FACETTES:
     TETES.setdefault(os.path.dirname(_chemin), os.path.splitext(_chemin)[0])
 
-SITE = "https://myproperties.ch/"
+SITE = "https://fourseasonsproperties.ch/"
 HORS_SITE = ("//", "#", "mailto:", "tel:", "javascript:", "data:")
 
 # --------------------------------------------------------------- l'en-tête --
@@ -111,7 +111,7 @@ RENOMMAGES = {"Questions fréquentes": "FAQ"}
 #                             Une impasse, gardée sur le disque en attendant
 #                             qu'une vraie caisse la rouvre.
 #   Guide de style            planche du gabarit Webflow, doublée depuis par le
-#   Licences                  design system My Properties X.
+#   Licences                  design system Four Seasons Properties X.
 #   Journal des modifications
 #   Accès protégé (401)       pages de service : le serveur les sert quand il
 #   404 — Page introuvable    faut, personne ne les demande depuis un menu.
@@ -132,7 +132,7 @@ PIED = (("Accueil", "À propos", "Blog"),
         ("FAQ", "Contact", "Déposer une annonce"))
 
 # La mention de propriété, en bas à droite. Le gabarit n'avait laissé que
-# « © My Properties » — myproperties-finitions.py en avait retiré les deux crédits du
+# « © Four Seasons Properties » — myproperties-finitions.py en avait retiré les deux crédits du
 # fabricant, et rien ne disait plus ni l'année ni l'étendue des droits.
 #
 # L'année est écrite en clair, et c'est délibéré : le site est un dossier de
@@ -145,7 +145,7 @@ PIED = (("Accueil", "À propos", "Blog"),
 # Le « t » est minuscule : la virgule rattache la formule à ce qui précède au
 # lieu d'ouvrir une phrase, et « Tous » y prendrait une majuscule au milieu de
 # rien. Avec le point qu'elle remplace, c'était l'inverse.
-MENTION = "© 2026 My Properties, tous\u00a0droits\u00a0réservés"
+MENTION = "© 2026 Four Seasons Properties, tous\u00a0droits\u00a0réservés"
 
 # Sans quoi rien de tout cela ne s'ouvre au doigt. Les listes déroulantes du
 # gabarit — le panneau « Biens » et les trois du bloc de recherche — sont

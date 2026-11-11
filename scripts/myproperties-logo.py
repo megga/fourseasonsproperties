@@ -13,12 +13,12 @@ Le texte est composé en Gambetta Medium, la serif du site (la variable CSS
 capitale et sur la ligne de base du wordmark d'origine. La police est déjà dans
 le template, il n'y a rien à télécharger.
 
-« My Properties » étant plus long que « Houz X », le SVG s'élargit ; comme le
+« Four Seasons Properties » étant plus long que « Houz X », le SVG s'élargit ; comme le
 CSS borne la largeur du logo (.logo-wrapper._108px et .footer-logo-wrapper),
 ces bornes sont relevées d'autant, sans quoi le logo serait affiché plus petit
 en hauteur.
 
-Usage : python3 scripts/myproperties-logo.py templates/myproperties [--text "My Properties"]
+Usage : python3 scripts/myproperties-logo.py templates/myproperties [--text "Four Seasons Properties"]
                                                     [--font fonts/....woff2]
 
 Gambetta existe en Regular (400), Medium (500) et Semibold (600) ; --font prend
@@ -31,7 +31,7 @@ from fontTools.pens.transformPen import TransformPen
 
 ROOT = next((a for a in sys.argv[1:] if not a.startswith("-")), "templates/myproperties")
 TEXT = (sys.argv[sys.argv.index("--text") + 1]
-        if "--text" in sys.argv else "My Properties")
+        if "--text" in sys.argv else "Four Seasons Properties")
 
 FONT = (sys.argv[sys.argv.index("--font") + 1] if "--font" in sys.argv
         else "fonts/65c643430c0a2a9e293fe9e7_Gambetta-Medium.woff2")
@@ -45,10 +45,8 @@ LOGOS = {  # fichier -> couleur du wordmark
     "images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg": "white",
     "images/65c68ba94f399f9196cc2242_logo-light-mode.svg": "#232327",
 }
-# La valeur est prise au motif et non en dur : sans cela, une deuxième exécution
-# ne retrouverait plus la borne d'origine et laisserait le CSS en l'état.
-CSS_RULES = [(r"(\.logo-wrapper\._108px\s*\{[^}]*?max-width:\s*)\d+px", 0),
-             (r"(\.footer-logo-wrapper\s*\{[^}]*?max-width:\s*)\d+px", 32)]
+# Les conteneurs dont le CSS borne la largeur du logo, à chaque point de rupture.
+CSS_REGLES = [".logo-wrapper._108px", ".footer-logo-wrapper"]
 
 
 def ttf_copy(path):
@@ -116,6 +114,9 @@ def main():
           f"{'harfbuzz' if kerned else 'chasses simples'}")
     print(f"Largeur du SVG : {width}")
 
+    premier = open(next(iter(LOGOS)), encoding="utf-8").read()
+    ancienne = float(re.search(r'<svg width="([\d.]+)"', premier).group(1))
+
     for f, colour in LOGOS.items():
         src = open(f, encoding="utf-8").read()
         keep = re.findall(r"<(?:path|rect)\b[^>]*/>", src)
@@ -135,12 +136,18 @@ def main():
             f'xmlns="http://www.w3.org/2000/svg">\n{icon}\n{word}\n</svg>\n')
         print(f"  {os.path.basename(f)} réécrit ({os.path.getsize(f)} o)")
 
-    css_file = next(f for f in os.listdir("css") if f.endswith(".css"))
+    # Les bornes de largeur suivent le logo dans le même rapport, à chaque
+    # point de rupture (bureau, tablette, mobile) : le logo garde ainsi la
+    # hauteur qu'il avait. Le rapport vaut 1 à la seconde exécution.
+    rapport = width / ancienne
+    css_file = next(f for f in sorted(os.listdir("css"))
+                    if f.endswith(".css")
+                    and ".logo-wrapper._108px" in open(os.path.join("css", f), encoding="utf-8").read())
     css = open(os.path.join("css", css_file), encoding="utf-8").read()
-    for pattern, slack in CSS_RULES:
-        css, n = re.subn(pattern, lambda m: f"{m.group(1)}{round(width) + slack}px",
-                         css, count=1)
-        print(f"  CSS {'ajusté' if n else 'NON TROUVÉ'} : {pattern[:34]}…")
+    for selecteur in CSS_REGLES:
+        motif = re.compile(r"(" + re.escape(selecteur) + r"\s*\{[^}]*?max-width:\s*)(\d+)px")
+        css, n = motif.subn(lambda m: f"{m.group(1)}{round(int(m.group(2)) * rapport)}px", css)
+        print(f"  CSS {selecteur} : {n} borne(s) ajustée(s), rapport {rapport:.3f}")
     open(os.path.join("css", css_file), "w", encoding="utf-8").write(css)
 
 

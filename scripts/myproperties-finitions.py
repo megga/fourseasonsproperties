@@ -35,8 +35,8 @@ La chaîne complète, rejouable depuis le scrape brut (commit e60ae6e2) :
     python3 scripts/myproperties-selection.py templates/myproperties
     python3 scripts/webflow-clone/detemplatize.py \
         --src templates/myproperties --dst /tmp/houz --old-brand "Houz X" \
-        --new-brand "My Properties" --old-slug myproperties-x \
-        --new-slug myproperties --domain myproperties.ch
+        --new-brand "Four Seasons Properties" --old-slug myproperties-x \
+        --new-slug myproperties --domain fourseasonsproperties.ch
     rm -rf templates/myproperties && cp -r /tmp/houz templates/myproperties
     python3 scripts/myproperties-finitions.py templates/myproperties
     python3 scripts/myproperties-panier.py templates/myproperties
@@ -53,7 +53,7 @@ alors plus qu'avec un hébergeur qui résout les URL sans extension. En local,
 scripts/myproperties-serve.py fait ce travail.
 
 Le domaine et le slug diffèrent à dessein : le slug nomme les fichiers
-(myproperties.c23b11dc7.css), le domaine sert les adresses (@myproperties.ch).
+(myproperties.c23b11dc7.css), le domaine sert les adresses (@fourseasonsproperties.ch).
 """
 import os, re, sys
 from bs4 import BeautifulSoup
@@ -77,7 +77,7 @@ WF_PRECONNECT = re.compile(
     r'<link[^>]*href="https://cdn\.prod\.website-files\.com"[^>]*/?>')
 
 SLUG = "myproperties"          # identifiant : nom de la feuille de style
-DOMAIN = "myproperties.ch"     # domaine des adresses e-mail
+DOMAIN = "fourseasonsproperties.ch"     # domaine des adresses e-mail
 # La feuille de style garde « houztemplate.webflow. » : detemplatize.py attend
 # le slug de la marque (myproperties-x) là où le fichier porte celui du sous-domaine.
 CSS_OLD = "houztemplate.webflow."
@@ -86,12 +86,12 @@ CSS_OLD = "houztemplate.webflow."
 AGENCY = re.compile(r'href="https?://(?:www\.)?brixagency\.com/?"')
 # detemplatize.py écrase TOUS les mailto par une adresse unique, mais ne touche
 # pas au texte affiché : on lisait « johncarter@houz.com » en cliquant vers
-# « hello@myproperties.ch ». On rétablit chaque adresse, domaine échangé.
+# « hello@fourseasonsproperties.ch ». On rétablit chaque adresse, domaine échangé.
 MAIL = re.compile(r'\b([\w.+-]+)@houz\.com\b')
 # Les titres gardaient le nom de variante du catalogue, devenu faux une fois la
 # sélection faite : « Home V1 » sur la page qui EST l'accueil, « Blog V3 » sur le
 # seul blog, « Contact V1 » sur le seul contact. Le tiret dans le motif borne le
-# remplacement au titre (« Blog V3 - My Properties ») : title, og et twitter.
+# remplacement au titre (« Blog V3 - Four Seasons Properties ») : title, og et twitter.
 VARIANT_TITLES = {"index.html": ("Home V1", "Home"),
                   "blog.html": ("Blog V3", "Blog"),
                   "contact.html": ("Contact V1", "Contact")}
@@ -112,9 +112,9 @@ TITLE_SUFFIX = re.compile(r"\s*[-|·]\s*Ecommerce website\s*$")
 # « Ecommerce » seul, qui ne désigne plus rien. Les deux phrases enjambent une
 # balise, d'où un remplacement sur le HTML sérialisé plutôt que par nœud.
 ECOMMERCE = [
-    ("All images used in the <strong>My Properties</strong> Ecommerce are licensed",
-     "All images used in <strong>My Properties</strong> are licensed"),
-    ("Initial My Properties Ecommerce", "Initial My Properties"),
+    ("All images used in the <strong>Four Seasons Properties</strong> Ecommerce are licensed",
+     "All images used in <strong>Four Seasons Properties</strong> are licensed"),
+    ("Initial Four Seasons Properties Ecommerce", "Initial Four Seasons Properties"),
 ]
 
 # Le bloc d'inscription du pied de page, sur les 83 pages du site. Son titre a

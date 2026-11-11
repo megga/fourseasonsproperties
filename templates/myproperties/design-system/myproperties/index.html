@@ -1,9 +1,9 @@
-<!-- @dsCard group="Marque" name="My Properties X — sommaire" subtitle="Principes, fichiers, règles verrouillées, dettes ouvertes" viewport="1440x5952" -->
+<!-- @dsCard group="Marque" name="Four Seasons Properties X — sommaire" subtitle="Principes, fichiers, règles verrouillées, dettes ouvertes" viewport="1440x5952" -->
 <!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>My Properties X — Design system</title>
+<title>Four Seasons Properties X — Design system</title>
 <link rel="stylesheet" href="../../css/myproperties.c23b11dc7.css">
 <link rel="stylesheet" href="../../css/myproperties-focus.css">
 <link rel="stylesheet" href="ds.css">
@@ -24,8 +24,8 @@
     <img alt="" class="bg-shape" src="../../images/65ca6c37f3c936180e165a29_bg-shape-v3-image.png">
   </div>
   <p class="ds-eyebrow">Design system</p>
-  <h1 class="ds-cover-mark">My Properties X</h1>
-  <p class="ds-cover-sub">Le design system de <strong>myproperties.ch</strong>, extrait du site tel qu'il tourne. Chaque valeur vient de <code>templates/myproperties</code> : 518 jetons relevés, 444 glyphes recensés, 17 paires de motif relevées au navigateur. Rien n'est inventé, rien n'est redessiné — et ce qui est cassé est écrit.</p>
+  <h1 class="ds-cover-mark">Four Seasons Properties X</h1>
+  <p class="ds-cover-sub">Le design system de <strong>fourseasonsproperties.ch</strong>, extrait du site tel qu'il tourne. Chaque valeur vient de <code>templates/myproperties</code> : 518 jetons relevés, 444 glyphes recensés, 17 paires de motif relevées au navigateur. Rien n'est inventé, rien n'est redessiné — et ce qui est cassé est écrit.</p>
   <div class="ds-cover-palette">
     <span style="background:#0c1836"></span>
     <span style="background:#8dc1ff"></span>
@@ -154,7 +154,7 @@
       <span class="rule-n">10</span>
       <div>
         <strong>Une image qui ne dit rien porte <code>alt=""</code>.</strong>
-        <p>Un motif de fond, une icône collée à son libellé, une photo dont le titre voisin répète déjà le contenu : tous en <code>alt</code> vide. Le test n'est pas le nom du fichier mais le contexte — si le texte visible du même lien dit déjà la même chose, l'image se tait. Et jamais de suffixe de marque dans un <code>alt</code> : « - My Properties » se prononce, mille fois.</p>
+        <p>Un motif de fond, une icône collée à son libellé, une photo dont le titre voisin répète déjà le contenu : tous en <code>alt</code> vide. Le test n'est pas le nom du fichier mais le contexte — si le texte visible du même lien dit déjà la même chose, l'image se tait. Et jamais de suffixe de marque dans un <code>alt</code> : « - Four Seasons Properties » se prononce, mille fois.</p>
       </div>
     </div>
 
@@ -189,7 +189,7 @@
     <p class="ds-note"><strong>Une dette de moins.</strong> Les caractéristiques d'un bien sont passées de <code>.text-neutral-400</code> à <code>.text-neutral-600</code> : 2,04:1 → <strong>7,83:1</strong>, sur 304 occurrences et 19 pages. L'utilitaire <code>.text-neutral-600</code> manquait à la feuille, il a été ajouté ; les quatre icônes, qui codaient <code>#B4B4C5</code> en dur, ont suivi en <code>#51515C</code>.</p>
     <p class="ds-note"><strong>Deux dettes de moins, et une erreur de ma part corrigée.</strong> Le focus clavier est traité sur les 40 pages (règle 09). Quant aux filtres « sans <code>aria-expanded</code> » : c'était faux. La page avait été lue en <code>file://</code>, où le runtime Webflow ne démarre pas ; servi en HTTP, il pose <code>tabindex</code>, <code>role</code>, <code>aria-haspopup</code> et <code>aria-expanded</code> lui-même. Le vrai défaut était ailleurs — le filtre prenait le focus sans qu'aucun pixel ne bouge.</p>
     <p class="ds-note"><strong>L'interrupteur est réparé.</strong> Il est passé de trois <code>&lt;div&gt;</code> pilotés par une interaction Webflow à un <code>&lt;input type="checkbox" role="switch"&gt;</code> dont l'état se lit en CSS. À noter, pour ne pas surestimer la portée : il n'était posé sur <strong>aucune page publique</strong> — seulement deux fois dans le guide de style du gabarit. C'est le composant qui est réparé, pas un parcours cassé.</p>
-    <p class="ds-note"><strong>Les textes de remplacement sont repris en entier.</strong> Sur les 1265 images du site, 1159 sont désormais en <code>alt=""</code> et 106 portent un texte utile — contre 245 et 1020 avant. Trois règles, appliquées par occurrence et non par nom de fichier : un motif ou une icône collée à son libellé ne dit rien ; un <code>alt</code> que le texte visible du même lien répète mot pour mot ne dit rien non plus ; et le suffixe « - My Properties », présent sur presque chaque image, a disparu — un lecteur d'écran l'énonçait plus de mille fois. Le logo passe de « Logo - My Properties » à « My Properties » : c'est le nom accessible du lien vers l'accueil.</p>
+    <p class="ds-note"><strong>Les textes de remplacement sont repris en entier.</strong> Sur les 1265 images du site, 1159 sont désormais en <code>alt=""</code> et 106 portent un texte utile — contre 245 et 1020 avant. Trois règles, appliquées par occurrence et non par nom de fichier : un motif ou une icône collée à son libellé ne dit rien ; un <code>alt</code> que le texte visible du même lien répète mot pour mot ne dit rien non plus ; et le suffixe « - Four Seasons Properties », présent sur presque chaque image, a disparu — un lecteur d'écran l'énonçait plus de mille fois. Le logo passe de « Logo - Four Seasons Properties » à « Four Seasons Properties » : c'est le nom accessible du lien vers l'accueil.</p>
     <p class="ds-note"><strong>Correction : le message d'erreur n'était pas le problème.</strong> Je l'avais inscrit ici comme non annoncé. C'est faux — le runtime Webflow pose <code>role="region"</code>, <code>tabindex="-1"</code> et un <code>aria-label</code> sur les deux blocs d'état dès l'initialisation, puis déplace le focus sur l'échec quand il survient : un lecteur d'écran l'énonce. La validation par champ existe aussi, fournie par le navigateur. Ajouter <code>role="alert"</code> n'aurait rien changé — le runtime l'écrase au chargement.</p>
     <p class="ds-note"><strong>Le vrai défaut est en dessous, et il est bloquant.</strong> Les 80 formulaires postent vers <code>webflow.com/api/v1/form/…</code>, l'identifiant du gabarit d'origine. Le site n'y est plus rattaché : testé avec un échec réseau, un 404 et un 200, les trois aboutissent à « Oops! Something went wrong. » Personne ne peut envoyer un formulaire, le bloc de succès est du code mort — et le nom, le courriel et le message partent chez un tiers avant d'échouer.</p>
   </div>

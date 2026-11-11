@@ -1,4 +1,4 @@
-# My Properties — myproperties.ch
+# Four Seasons Properties — fourseasonsproperties.ch
 #
 # Ce fichier est court, et c'est voulu : ce qui n'a pas à être public ne part
 # pas en production. Le design system n'y figure plus — il n'est plus déployé
@@ -13,4 +13,4 @@
 User-agent: *
 Disallow: /__acces
 
-Sitemap: https://myproperties.ch/sitemap.xml
+Sitemap: https://fourseasonsproperties.ch/sitemap.xml

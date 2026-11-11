@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Construit les fiches d'annonce My Properties à partir des objets du client.
+"""Construit les fiches d'annonce Four Seasons Properties à partir des objets du client.
 
 Le gabarit Houz livre sept biens de démonstration américains (Los Angeles, San
 Diego, San Francisco) en dollars et en pieds carrés. On les remplace par les
@@ -210,17 +210,17 @@ def construis(annonce, courtiers, prototype_html):
 
     # ── En-tête du document : titre, slug Webflow, canonical et cartes sociales.
     if soup.title:
-        texte(soup.title, f"{titre_complet} - My Properties")
+        texte(soup.title, f"{titre_complet} - Four Seasons Properties")
     html = soup.find("html")
     if html and html.has_attr("data-wf-item-slug"):
         html["data-wf-item-slug"] = annonce["slug"]
     for lien in soup.find_all("link", rel="canonical"):
-        lien["href"] = f"https://myproperties.ch/property/{annonce['slug']}"
+        lien["href"] = f"https://fourseasonsproperties.ch/property/{annonce['slug']}"
     lie_feuille_images(soup, "../")
     # L'image de partage : celle du bien, en adresse absolue. Le gabarit y
     # laissait sa maison de démonstration de Los Angeles, et une adresse
     # relative n'est de toute façon pas résolue par les robots des réseaux.
-    partage = f"https://myproperties.ch/images/{annonce['photos'][0][0]}"
+    partage = f"https://fourseasonsproperties.ch/images/{annonce['photos'][0][0]}"
     for prop, valeur in (("og:title", titre_complet),
                          ("og:description", annonce["accroche"]),
                          ("og:image", partage),
@@ -310,7 +310,7 @@ def construis(annonce, courtiers, prototype_html):
                 texte(libelle, ICONES[cle])
             img = case.find("img")
             if img:
-                img["alt"] = f"{ICONES[cle]} - My Properties"
+                img["alt"] = f"{ICONES[cle]} - Four Seasons Properties"
             grille.append(case)
         titre = grille.find_previous("h2")
         if titre:

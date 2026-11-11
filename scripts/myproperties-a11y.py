@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rejoue les cinq correctifs d'accessibilite sur les pages du site My Properties.
+"""Rejoue les cinq correctifs d'accessibilite sur les pages du site Four Seasons Properties.
 
 Ces correctifs avaient ete poses a la main sur la branche du design system.
 Le site ayant ete reecrit depuis (interface en francais, listings suisses,
@@ -32,8 +32,8 @@ Les cinq passes, toutes idempotentes :
                Le bloc CSS correspondant est ajoute a la feuille du site.
 
   4. alt       le gabarit suffixe tous ses textes de remplacement par
-               " - My Properties ", ce qui fait annoncer le nom du site a
-               chaque image. Le logo reprend "My Properties" — c'est le nom
+               " - Four Seasons Properties ", ce qui fait annoncer le nom du site a
+               chaque image. Le logo reprend "Four Seasons Properties" — c'est le nom
                accessible du lien vers l'accueil ; tout le reste passe a alt=""
                car il s'agit d'ornements, ou de vignettes redondantes avec le
                titre visible qui les accompagne.
@@ -219,13 +219,13 @@ def passe_alt(s):
         nonlocal n
         balise = m.group(0)
         a = RE_ALT.search(balise)
-        if not a or " - My Properties" not in a.group(1):
+        if not a or " - Four Seasons Properties" not in a.group(1):
             return balise
         # Le logo garde un nom : c'est le lien vers l'accueil qui le porte.
         src = re.search(r'src="([^"]*)"', balise)
         est_logo = bool(src) and "logo-" in src.group(1)
         n += 1
-        return RE_ALT.sub('alt="%s"' % ("My Properties" if est_logo else ""),
+        return RE_ALT.sub('alt="%s"' % ("Four Seasons Properties" if est_logo else ""),
                           balise, count=1)
 
     return RE_IMG.sub(sub, s), n

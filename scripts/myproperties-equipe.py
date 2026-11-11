@@ -36,7 +36,7 @@ ARTICLES = os.path.join(RACINE, "config", "myproperties-articles.json")
 PROTOTYPE = os.path.join(RACINE, "config",
                          "myproperties-fiche-courtier-prototype.html")
 
-SITE = "https://myproperties.ch"
+SITE = "https://fourseasonsproperties.ch"
 
 # Le gabarit sépare l'amorce du nom par une espace insécable placée dans le
 # texte : les deux titres sont deux éléments d'un conteneur flex sans
@@ -73,7 +73,7 @@ def texte(noeud, valeur):
 
 def entete(soup, courtier):
     """Titre, canonical, description et cartes sociales de la fiche."""
-    titre = f"{courtier['nom']} - My Properties"
+    titre = f"{courtier['nom']} - Four Seasons Properties"
     if soup.title:
         texte(soup.title, titre)
     for lien in soup.find_all("link", rel="canonical"):
@@ -103,7 +103,7 @@ def hero(soup, courtier):
         sys.exit("prototype : le cadre du portrait ne contient pas d'image")
     image["src"] = f"../images/{courtier['avatar']}"
     image["alt"] = (f"{courtier['nom']}, {courtier['fonction'].lower()} "
-                    "de My Properties")
+                    "de Four Seasons Properties")
 
     texte(bloc.select_one(".display-5.primary-font.mid"), courtier["fonction"])
     texte(bloc.select_one("h1"), courtier["nom"])
@@ -213,7 +213,7 @@ def cartes_a_propos(soup, courtiers, prefixe):
         if image is not None:
             image["src"] = f"{prefixe}images/{courtier['avatar']}"
             image["alt"] = (f"{courtier['nom']}, "
-                            f"{courtier['fonction'].lower()} de My Properties")
+                            f"{courtier['fonction'].lower()} de Four Seasons Properties")
 
         texte(carte.select_one(".display-5.primary-font.mid"),
               courtier["fonction"])

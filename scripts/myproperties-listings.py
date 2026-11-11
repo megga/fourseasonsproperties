@@ -533,7 +533,7 @@ def resume(champ, nom, visibles):
         quoi = f"{compte} {bien} {nom.lower()}"
     else:
         quoi = f"{compte} {bien} à {nom}"
-    return (f"My Properties présente {quoi}. "
+    return (f"Four Seasons Properties présente {quoi}. "
             "Ventes et locations d'exception à Genève et sur l'arc lémanique, "
             "par Grégory Lyonnet.")
 
@@ -548,8 +548,8 @@ def applique_titre(soup, relatif, titre, phrase):
     page contient, et diffère d'une facette à l'autre.
     """
     if soup.title:
-        texte(soup.title, f"{titre} - My Properties")
-    url = "https://myproperties.ch/" + os.path.splitext(relatif)[0]
+        texte(soup.title, f"{titre} - Four Seasons Properties")
+    url = "https://fourseasonsproperties.ch/" + os.path.splitext(relatif)[0]
     for lien in soup.find_all("link", rel="canonical"):
         lien["href"] = url
     for cle, valeur in (("og:title", titre), ("twitter:title", titre),

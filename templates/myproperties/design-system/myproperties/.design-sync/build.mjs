@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// My Properties X — convertisseur design-sync hors-script.
+// Four Seasons Properties X — convertisseur design-sync hors-script.
 //
-// My Properties X est un design system statique HTML/CSS : treize pages de
+// Four Seasons Properties X est un design system statique HTML/CSS : treize pages de
 // galerie écrites à la main (chacune avec une première ligne @dsCard), et
 // AUCUN React. Le convertisseur React de la skill (package-build.mjs) ne
 // s'applique donc pas — c'est le cas « tokens-only » de sa documentation.
@@ -15,7 +15,7 @@
 // cela veut dire que cette feuille porte à la fois les 523 jetons du :root ET
 // les classes de composants. Elle est donc le _ds_bundle.css, et elle DOIT
 // être dans la fermeture de styles.css : sans elle, tout design bâti avec
-// My Properties X sortirait sans style.
+// Four Seasons Properties X sortirait sans style.
 //
 // Fermeture de design (styles.css) = tokens/tokens.css + _ds_bundle.css.
 // ds.css est un habillage de galerie : il part en _preview/ds-chrome.css,
@@ -100,9 +100,9 @@ for (const [full, , file] of imgRefs) {
 if (siteCss.includes('../images/')) die(`${SITE_CSS} : des url(../images/…) subsistent`);
 
 const bundleCss =
-  `/* My Properties X — CSS de composants.\n` +
+  `/* Four Seasons Properties X — CSS de composants.\n` +
   `   Ce n'est pas une reconstitution : c'est ${SITE_CSS}, la feuille que sert\n` +
-  `   myproperties.ch, suivie de ${FOCUS_CSS}. Elle porte les 523 jetons du\n` +
+  `   fourseasonsproperties.ch, suivie de ${FOCUS_CSS}. Elle porte les 523 jetons du\n` +
   `   :root ET toutes les classes de composants. Les url() de polices sont\n` +
   `   réécrites vers ./fonts/ et les trois images de composant sont inlinées,\n` +
   `   pour que la fermeture de design soit autonome. */\n` +
@@ -143,7 +143,7 @@ for (const f of cardImgs) {
 }
 
 // ---- styles.css : la fermeture de design ----------------------------------
-const stylesCss = `/* My Properties X — l'entrée de style que reçoit tout design bâti avec ce
+const stylesCss = `/* Four Seasons Properties X — l'entrée de style que reçoit tout design bâti avec ce
    système. La fermeture porte deux couches, dans cet ordre :
 
      tokens/tokens.css   la couche lisible de l'API d'écriture — les 523 jetons
@@ -229,7 +229,7 @@ function meta(raw) {
 function promptFor(c, raw) {
   const { name, subtitle } = meta(raw);
   const intro = {
-    Overview: "La carte du système : les principes, les fichiers, les règles verrouillées et les dettes ouvertes de My Properties X.",
+    Overview: "La carte du système : les principes, les fichiers, les règles verrouillées et les dettes ouvertes de Four Seasons Properties X.",
     Logo: "Le logo complet et le monogramme, en mode clair et sombre, plus favicon et webclip — six fichiers, leurs tailles et leurs interdits.",
     Colors: "La palette : 46 couleurs brutes, 37 jetons sémantiques, 14 contrastes mesurés et trois échecs nommés.",
     Typography: "Gambetta pour les titres, Poppins pour le texte. Dix crans sur quatre ruptures, h1–h6 et trois paragraphes.",
@@ -257,13 +257,13 @@ function buildReadme() {
     const { name } = meta(readFileSync(join(SRC, c.file), 'utf8'));
     return `| ${c.group} | ${name || c.slug} | \`components/${c.group}/${c.slug}/${c.slug}.html\` |`;
   }).join('\n');
-  return `# My Properties X
+  return `# Four Seasons Properties X
 
-Le design system de **myproperties.ch**, extrait du site tel qu'il tourne dans
+Le design system de **fourseasonsproperties.ch**, extrait du site tel qu'il tourne dans
 \`templates/myproperties\`. **Rien n'est inventé, rien n'est redessiné** : chaque valeur
 vient de la feuille que sert le site, et ce qui est cassé est écrit.
 
-My Properties X est un système de **jetons + CSS**, pas une bibliothèque de
+Four Seasons Properties X est un système de **jetons + CSS**, pas une bibliothèque de
 composants React. \`_ds_bundle.js\` est délibérément vide : il n'y a rien à
 importer en JS. Les designs se stylent avec les classes et les jetons que
 \`styles.css\` met à disposition.

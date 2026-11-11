@@ -47,7 +47,7 @@ from bs4 import BeautifulSoup
 
 ROOT = next((a for a in sys.argv[1:] if not a.startswith("-")), "templates/myproperties")
 DRY = "--dry-run" in sys.argv
-DOMAINE = "https://myproperties.ch"
+DOMAINE = "https://fourseasonsproperties.ch"
 MIROIR = "en"
 SANS_ALTERNATE = {"401.html", "404.html"}
 

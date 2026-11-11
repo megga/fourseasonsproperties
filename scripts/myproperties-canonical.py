@@ -14,7 +14,7 @@ Les pages d'erreur en sont exclues : un canonical sur un 404 désignerait comme
 référence une page qui n'existe pas.
 
 Usage : python3 scripts/myproperties-canonical.py templates/myproperties [--dry-run]
-        [--domain https://myproperties.ch]
+        [--domain https://fourseasonsproperties.ch]
 """
 import os, sys
 from bs4 import BeautifulSoup
@@ -22,7 +22,7 @@ from bs4 import BeautifulSoup
 ROOT = next((a for a in sys.argv[1:] if not a.startswith("-")), "templates/myproperties")
 DRY = "--dry-run" in sys.argv
 DOMAIN = (sys.argv[sys.argv.index("--domain") + 1].rstrip("/")
-          if "--domain" in sys.argv else "https://myproperties.ch")
+          if "--domain" in sys.argv else "https://fourseasonsproperties.ch")
 SKIP = {"401.html", "404.html"}
 
 

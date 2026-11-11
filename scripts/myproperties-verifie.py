@@ -29,7 +29,7 @@ from bs4 import BeautifulSoup
 ROOT = next((a for a in sys.argv[1:] if not a.startswith("-")), "templates/myproperties")
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIROIR = "en"
-DOMAINE = "https://myproperties.ch"
+DOMAINE = "https://fourseasonsproperties.ch"
 EXCLUS = ("design-system", "gestion")  # la gestion n’est pas une page du site
 SANS_CANONICAL = {"401.html", "404.html"}
 MARQUEURS_AUTONOMES = (".design-sync", ".autonome")

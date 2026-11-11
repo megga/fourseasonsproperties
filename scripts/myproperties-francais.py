@@ -95,7 +95,7 @@ TRADUCTIONS = {
     "Pages": "Pages",
     "Location": "Commune",
     "Type": "Type",
-    "Copyright © My Properties": "© My Properties",
+    "Copyright © Four Seasons Properties": "© Four Seasons Properties",
 
     # ── Panier et commande
     "Cart (": "Panier (",
@@ -248,7 +248,7 @@ TRADUCTIONS = {
     "1 day approval": "Validation sous 24 h",
     "Pay your": "Réglez votre",
 
-    # ── Noms de page, tels qu'ils apparaissent dans « X - My Properties »
+    # ── Noms de page, tels qu'ils apparaissent dans « X - Four Seasons Properties »
     "Home": "Accueil",
     "Not Found": "Page introuvable",
     "Protected Page": "Accès protégé",
@@ -257,9 +257,9 @@ TRADUCTIONS = {
     "Style Guide": "Guide de style",
 }
 
-# Le gabarit compose ses titres « <nom de page> - My Properties ». Le nom seul
+# Le gabarit compose ses titres « <nom de page> - Four Seasons Properties ». Le nom seul
 # est dans la table ; c'est le suffixe qui empêchait la correspondance.
-SUFFIXE_TITRE = " - My Properties"
+SUFFIXE_TITRE = " - Four Seasons Properties"
 
 # Attributs qui s'affichent à l'écran. `name`, `data-name`, `id` et `for` en
 # sont volontairement absents : les réécrire casserait l'envoi des formulaires
@@ -278,7 +278,7 @@ def traduis_chaine(valeur):
 
 
 def traduis_titre(valeur):
-    """Traduit « Home - My Properties » en « Accueil - My Properties ».
+    """Traduit « Home - Four Seasons Properties » en « Accueil - Four Seasons Properties ».
 
     Le nom de la marque reste tel quel ; seul le nom de page est repris dans la
     table. Un titre déjà traduit ou propre à un bien passe sans changement.
