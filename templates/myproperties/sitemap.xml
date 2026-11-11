@@ -422,6 +422,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property-location/corsier"/>
   </url>
   <url>
+    <loc>https://fourseasonsproperties.ch/property-location/dubai</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property-location/dubai"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property-location/dubai"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property-location/dubai"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property-location/dubai</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property-location/dubai"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property-location/dubai"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property-location/dubai"/>
+  </url>
+  <url>
     <loc>https://fourseasonsproperties.ch/property-location/geneve</loc>
     <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property-location/geneve"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property-location/geneve"/>
@@ -684,6 +696,354 @@
     <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/corsier-duplex-vue-campagne"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/corsier-duplex-vue-campagne"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/corsier-duplex-vue-campagne"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-below-op-elegant-and-high-floor-1br-unit</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-below-op-elegant-and-high-floor-1br-unit"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-below-op-elegant-and-high-floor-1br-unit"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-below-op-elegant-and-high-floor-1br-unit"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-below-op-elegant-and-high-floor-1br-unit</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-below-op-elegant-and-high-floor-1br-unit"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-below-op-elegant-and-high-floor-1br-unit"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-below-op-elegant-and-high-floor-1br-unit"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-brand-new-2br-high-floor-full-central-park-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-brand-new-2br-high-floor-full-central-park-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-brand-new-2br-high-floor-full-central-park-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-brand-new-2br-high-floor-full-central-park-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-brand-new-2br-high-floor-full-central-park-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-brand-new-2br-high-floor-full-central-park-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-brand-new-2br-high-floor-full-central-park-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-brand-new-2br-high-floor-full-central-park-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-brand-new-and-modern-2br-apartment-burj-al-arab-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-brand-new-and-modern-2br-apartment-burj-al-arab-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-brand-new-and-modern-2br-apartment-burj-al-arab-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-brand-new-and-modern-2br-apartment-burj-al-arab-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-brand-new-and-modern-2br-apartment-burj-al-arab-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-brand-new-and-modern-2br-apartment-burj-al-arab-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-brand-new-and-modern-2br-apartment-burj-al-arab-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-brand-new-and-modern-2br-apartment-burj-al-arab-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-elegant-and-modern-1-br-unit-open-community-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-elegant-and-modern-1-br-unit-open-community-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-elegant-and-modern-1-br-unit-open-community-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-elegant-and-modern-1-br-unit-open-community-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-elegant-and-modern-1-br-unit-open-community-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-elegant-and-modern-1-br-unit-open-community-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-elegant-and-modern-1-br-unit-open-community-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-elegant-and-modern-1-br-unit-open-community-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-elegant-modern-1-br-apartment-with-marina-skyline-view-op-price</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-elegant-modern-1-br-apartment-with-marina-skyline-view-op-price"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-elegant-modern-1-br-apartment-with-marina-skyline-view-op-price"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-elegant-modern-1-br-apartment-with-marina-skyline-view-op-price"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-elegant-modern-1-br-apartment-with-marina-skyline-view-op-price</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-elegant-modern-1-br-apartment-with-marina-skyline-view-op-price"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-elegant-modern-1-br-apartment-with-marina-skyline-view-op-price"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-elegant-modern-1-br-apartment-with-marina-skyline-view-op-price"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-elegant-type-3b-villa-single-row-investor-deal</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-elegant-type-3b-villa-single-row-investor-deal"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-elegant-type-3b-villa-single-row-investor-deal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-elegant-type-3b-villa-single-row-investor-deal"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-elegant-type-3b-villa-single-row-investor-deal</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-elegant-type-3b-villa-single-row-investor-deal"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-elegant-type-3b-villa-single-row-investor-deal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-elegant-type-3b-villa-single-row-investor-deal"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-exquisite-4br-villa-burj-khalifa-view-move-in-now</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-exquisite-4br-villa-burj-khalifa-view-move-in-now"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-exquisite-4br-villa-burj-khalifa-view-move-in-now"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-exquisite-4br-villa-burj-khalifa-view-move-in-now"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-exquisite-4br-villa-burj-khalifa-view-move-in-now</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-exquisite-4br-villa-burj-khalifa-view-move-in-now"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-exquisite-4br-villa-burj-khalifa-view-move-in-now"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-exquisite-4br-villa-burj-khalifa-view-move-in-now"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-full-marina-skyline-view-high-floor-apartment-for-rent</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-full-marina-skyline-view-high-floor-apartment-for-rent"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-full-marina-skyline-view-high-floor-apartment-for-rent"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-full-marina-skyline-view-high-floor-apartment-for-rent"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-full-marina-skyline-view-high-floor-apartment-for-rent</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-full-marina-skyline-view-high-floor-apartment-for-rent"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-full-marina-skyline-view-high-floor-apartment-for-rent"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-full-marina-skyline-view-high-floor-apartment-for-rent"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-full-marina-view-fully-furnished-3br-vacant</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-full-marina-view-fully-furnished-3br-vacant"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-full-marina-view-fully-furnished-3br-vacant"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-full-marina-view-fully-furnished-3br-vacant"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-full-marina-view-fully-furnished-3br-vacant</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-full-marina-view-fully-furnished-3br-vacant"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-full-marina-view-fully-furnished-3br-vacant"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-full-marina-view-fully-furnished-3br-vacant"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-furnished-1-br-high-floor-with-spectacular-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-furnished-1-br-high-floor-with-spectacular-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-furnished-1-br-high-floor-with-spectacular-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-furnished-1-br-high-floor-with-spectacular-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-furnished-1-br-high-floor-with-spectacular-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-furnished-1-br-high-floor-with-spectacular-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-furnished-1-br-high-floor-with-spectacular-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-furnished-1-br-high-floor-with-spectacular-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-handover-soon-single-row-60-40-payment-plan</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-handover-soon-single-row-60-40-payment-plan"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-handover-soon-single-row-60-40-payment-plan"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-handover-soon-single-row-60-40-payment-plan"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-handover-soon-single-row-60-40-payment-plan</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-handover-soon-single-row-60-40-payment-plan"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-handover-soon-single-row-60-40-payment-plan"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-handover-soon-single-row-60-40-payment-plan"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-high-floor-1-br-za-abeel-partial-museum-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-1-br-za-abeel-partial-museum-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-1-br-za-abeel-partial-museum-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-1-br-za-abeel-partial-museum-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-high-floor-1-br-za-abeel-partial-museum-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-1-br-za-abeel-partial-museum-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-1-br-za-abeel-partial-museum-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-1-br-za-abeel-partial-museum-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-high-floor-1br-unit-stunning-boulevard-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-1br-unit-stunning-boulevard-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-1br-unit-stunning-boulevard-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-1br-unit-stunning-boulevard-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-high-floor-1br-unit-stunning-boulevard-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-1br-unit-stunning-boulevard-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-1br-unit-stunning-boulevard-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-1br-unit-stunning-boulevard-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-high-floor-2-br-apartment-bright-unit-with-canal-pool-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-2-br-apartment-bright-unit-with-canal-pool-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-2-br-apartment-bright-unit-with-canal-pool-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-2-br-apartment-bright-unit-with-canal-pool-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-high-floor-2-br-apartment-bright-unit-with-canal-pool-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-2-br-apartment-bright-unit-with-canal-pool-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-2-br-apartment-bright-unit-with-canal-pool-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-2-br-apartment-bright-unit-with-canal-pool-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-high-floor-renovated-overlooking-burj-khalifa</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-renovated-overlooking-burj-khalifa"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-renovated-overlooking-burj-khalifa"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-renovated-overlooking-burj-khalifa"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-high-floor-renovated-overlooking-burj-khalifa</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-renovated-overlooking-burj-khalifa"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-renovated-overlooking-burj-khalifa"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-renovated-overlooking-burj-khalifa"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-high-floor-stunning-1-br-apartment-with-full-canal-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-stunning-1-br-apartment-with-full-canal-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-stunning-1-br-apartment-with-full-canal-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-stunning-1-br-apartment-with-full-canal-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-high-floor-stunning-1-br-apartment-with-full-canal-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-stunning-1-br-apartment-with-full-canal-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-stunning-1-br-apartment-with-full-canal-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-stunning-1-br-apartment-with-full-canal-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-high-floor-with-canal-view-ready-to-move-in</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-with-canal-view-ready-to-move-in"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-with-canal-view-ready-to-move-in"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-with-canal-view-ready-to-move-in"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-high-floor-with-canal-view-ready-to-move-in</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-high-floor-with-canal-view-ready-to-move-in"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-high-floor-with-canal-view-ready-to-move-in"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-high-floor-with-canal-view-ready-to-move-in"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-modern-1-br-apartment-burj-khalifa-park-view-handover-soon</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-modern-1-br-apartment-burj-khalifa-park-view-handover-soon"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-modern-1-br-apartment-burj-khalifa-park-view-handover-soon"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-modern-1-br-apartment-burj-khalifa-park-view-handover-soon"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-modern-1-br-apartment-burj-khalifa-park-view-handover-soon</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-modern-1-br-apartment-burj-khalifa-park-view-handover-soon"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-modern-1-br-apartment-burj-khalifa-park-view-handover-soon"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-modern-1-br-apartment-burj-khalifa-park-view-handover-soon"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-modern-1br-end-unit-community-view-h-o-2026</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-modern-1br-end-unit-community-view-h-o-2026"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-modern-1br-end-unit-community-view-h-o-2026"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-modern-1br-end-unit-community-view-h-o-2026"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-modern-1br-end-unit-community-view-h-o-2026</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-modern-1br-end-unit-community-view-h-o-2026"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-modern-1br-end-unit-community-view-h-o-2026"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-modern-1br-end-unit-community-view-h-o-2026"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-modern-luxury-op-price-community-views</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-modern-luxury-op-price-community-views"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-modern-luxury-op-price-community-views"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-modern-luxury-op-price-community-views"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-modern-luxury-op-price-community-views</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-modern-luxury-op-price-community-views"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-modern-luxury-op-price-community-views"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-modern-luxury-op-price-community-views"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-negotiable-3-br-unit-upgraded-full-marina-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-negotiable-3-br-unit-upgraded-full-marina-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-negotiable-3-br-unit-upgraded-full-marina-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-negotiable-3-br-unit-upgraded-full-marina-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-negotiable-3-br-unit-upgraded-full-marina-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-negotiable-3-br-unit-upgraded-full-marina-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-negotiable-3-br-unit-upgraded-full-marina-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-negotiable-3-br-unit-upgraded-full-marina-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-office-for-rent-prime-location-canal-and-burj-khalifa-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-office-for-rent-prime-location-canal-and-burj-khalifa-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-office-for-rent-prime-location-canal-and-burj-khalifa-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-office-for-rent-prime-location-canal-and-burj-khalifa-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-office-for-rent-prime-location-canal-and-burj-khalifa-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-office-for-rent-prime-location-canal-and-burj-khalifa-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-office-for-rent-prime-location-canal-and-burj-khalifa-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-office-for-rent-prime-location-canal-and-burj-khalifa-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-op-price-bright-spacious-unit-investor-deal</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-op-price-bright-spacious-unit-investor-deal"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-op-price-bright-spacious-unit-investor-deal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-op-price-bright-spacious-unit-investor-deal"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-op-price-bright-spacious-unit-investor-deal</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-op-price-bright-spacious-unit-investor-deal"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-op-price-bright-spacious-unit-investor-deal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-op-price-bright-spacious-unit-investor-deal"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-op-price-burj-khalifa-view-elegant-2br</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-op-price-burj-khalifa-view-elegant-2br"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-op-price-burj-khalifa-view-elegant-2br"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-op-price-burj-khalifa-view-elegant-2br"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-op-price-burj-khalifa-view-elegant-2br</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-op-price-burj-khalifa-view-elegant-2br"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-op-price-burj-khalifa-view-elegant-2br"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-op-price-burj-khalifa-view-elegant-2br"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-premium-4-br-townhouse-high-potential-investment</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-premium-4-br-townhouse-high-potential-investment"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-premium-4-br-townhouse-high-potential-investment"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-premium-4-br-townhouse-high-potential-investment"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-premium-4-br-townhouse-high-potential-investment</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-premium-4-br-townhouse-high-potential-investment"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-premium-4-br-townhouse-high-potential-investment"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-premium-4-br-townhouse-high-potential-investment"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-ready-to-move-in-large-3-br-apartment-with-community-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-ready-to-move-in-large-3-br-apartment-with-community-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-ready-to-move-in-large-3-br-apartment-with-community-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-ready-to-move-in-large-3-br-apartment-with-community-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-ready-to-move-in-large-3-br-apartment-with-community-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-ready-to-move-in-large-3-br-apartment-with-community-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-ready-to-move-in-large-3-br-apartment-with-community-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-ready-to-move-in-large-3-br-apartment-with-community-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-spacious-1-br-apartment-end-unit-boulevard-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-spacious-1-br-apartment-end-unit-boulevard-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-spacious-1-br-apartment-end-unit-boulevard-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-spacious-1-br-apartment-end-unit-boulevard-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-spacious-1-br-apartment-end-unit-boulevard-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-spacious-1-br-apartment-end-unit-boulevard-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-spacious-1-br-apartment-end-unit-boulevard-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-spacious-1-br-apartment-end-unit-boulevard-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-spacious-and-luxury-1-br-op-price-high-roi</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-spacious-and-luxury-1-br-op-price-high-roi"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-spacious-and-luxury-1-br-op-price-high-roi"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-spacious-and-luxury-1-br-op-price-high-roi"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-spacious-and-luxury-1-br-op-price-high-roi</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-spacious-and-luxury-1-br-op-price-high-roi"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-spacious-and-luxury-1-br-op-price-high-roi"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-spacious-and-luxury-1-br-op-price-high-roi"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/property/dubai-stunning-high-floor-2-br-with-water-canal-pool-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-stunning-high-floor-2-br-with-water-canal-pool-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-stunning-high-floor-2-br-with-water-canal-pool-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-stunning-high-floor-2-br-with-water-canal-pool-view"/>
+  </url>
+  <url>
+    <loc>https://fourseasonsproperties.ch/en/property/dubai-stunning-high-floor-2-br-with-water-canal-pool-view</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fourseasonsproperties.ch/property/dubai-stunning-high-floor-2-br-with-water-canal-pool-view"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fourseasonsproperties.ch/en/property/dubai-stunning-high-floor-2-br-with-water-canal-pool-view"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fourseasonsproperties.ch/property/dubai-stunning-high-floor-2-br-with-water-canal-pool-view"/>
   </url>
   <url>
     <loc>https://fourseasonsproperties.ch/property/geneve-appartement-de-prestige-florissant</loc>
