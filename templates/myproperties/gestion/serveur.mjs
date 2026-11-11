@@ -315,18 +315,19 @@ export function appliquer(annonce, champs) {
   return erreurs;
 }
 
-// Un loyer se dit au mois à Genève, mais à la semaine ou au jour pour les
-// locations saisonnières de Marbella. La période d'un loyer est celle qu'il
+// Un loyer se dit au mois à Genève, à la semaine ou au jour pour les
+// locations saisonnières de Marbella, à l'année à Dubaï. La période d'un loyer est celle qu'il
 // porte déjà : changer le montant ne la change pas.
 const PERIODES = {
   mois: ["/mois", " / month"],
   semaine: ["/semaine", " / week"],
   jour: ["/jour", " / day"],
+  an: ["/an", " / year"],
 };
 
 /** La période d'un loyer, lue sur son prix affiché ; « mois » par défaut. */
 export function periodeDe(prixAffiche) {
-  const m = /\/(mois|semaine|jour)$/.exec(prixAffiche || "");
+  const m = /\/(mois|semaine|jour|an)$/.exec(prixAffiche || "");
   return m ? m[1] : "mois";
 }
 
@@ -337,7 +338,7 @@ export function periodeDe(prixAffiche) {
 export function formaterPrix(prix, transaction, periode = "mois") {
   if (!prix || typeof prix !== "object") return null;
   if (prix.surDemande) return { fr: "Prix sur demande", en: null };
-  const devise = prix.devise === "EUR" ? "EUR" : prix.devise === "CHF" ? "CHF" : null;
+  const devise = ["CHF", "EUR", "AED"].includes(prix.devise) ? prix.devise : null;
   const montant = Number(prix.montant);
   if (!devise || !Number.isInteger(montant) || montant <= 0 || montant > 1e10) return null;
   const groupes = (sep) => String(montant).replace(/\B(?=(\d{3})+(?!\d))/g, sep);

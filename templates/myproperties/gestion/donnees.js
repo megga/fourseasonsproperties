@@ -22,7 +22,7 @@
   }
 
   function prix(a) {
-    const devise = /^EUR/.test(a.prix) ? "EUR" : "CHF";
+    const devise = /^(EUR|AED)/.exec(a.prix)?.[1] || "CHF";
     const montant = /\d/.test(a.prix) ? nombre(a.prix) : null;
     return { devise, montant };
   }

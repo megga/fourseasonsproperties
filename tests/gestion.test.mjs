@@ -211,10 +211,13 @@ const o = JSON.parse(DONNEES);
 cas("le format reproduit tous les prix du site, en français et en anglais",
   o.annonces.every((a) => {
     const p = /\d/.test(a.prix)
-      ? formaterPrix({ montant: +a.prix.replace(/\D/g, ""), devise: /^EUR/.test(a.prix) ? "EUR" : "CHF" }, a.transaction, periodeDe(a.prix))
+      ? formaterPrix({ montant: +a.prix.replace(/\D/g, ""), devise: a.prix.slice(0, 3) }, a.transaction, periodeDe(a.prix))
       : formaterPrix({ surDemande: true }, a.transaction);
     return p.fr === a.prix && (p.en || undefined) === a.en.prix;
   }));
+cas("un loyer annuel en dirhams garde sa devise et sa période",
+  formaterPrix({ montant: 160000, devise: "AED" }, "location", periodeDe("AED 155’000.-/an")).fr === "AED 160’000.-/an"
+  && formaterPrix({ montant: 160000, devise: "AED" }, "location", periodeDe("AED 155’000.-/an")).en === "AED 160,000 / year");
 cas("un loyer à la semaine le reste quand son montant change",
   formaterPrix({ montant: 6000, devise: "EUR" }, "location", periodeDe("EUR 5’000.-/semaine")).fr === "EUR 6’000.-/semaine"
   && formaterPrix({ montant: 6000, devise: "EUR" }, "location", periodeDe("EUR 5’000.-/semaine")).en === "EUR 6,000 / week");

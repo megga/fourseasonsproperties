@@ -1702,7 +1702,7 @@ class Component extends DCLogic {
       const montant = /\d/.test(a.prix || '') ? String(a.prix).replace(/[^\d]/g, '') : '';
       f = {titre:a.titre || '', titreEn:en.titre || '', accroche:a.accroche || '', accrocheEn:en.accroche || '',
         description:window.MPG_GESTION.versTexte(a.description), descriptionEn:window.MPG_GESTION.versTexte(en.description),
-        modePrix:montant ? 'Montant' : 'Sur demande', montant, devise:/^EUR/.test(a.prix || '') ? 'EUR' : 'CHF', enCours:false};
+        modePrix:montant ? 'Montant' : 'Sur demande', montant, devise:(/^(EUR|AED)/.exec(a.prix || '') || [])[1] || 'CHF', enCours:false};
     }
     if (kind === 'reassign') f = {to:'', motif:'Réorganisation du portefeuille', ctx:true, vis:true, docs:true, note:''};
     if (kind === 'send') f = {contact: ctx.contact || (mine[0] || D.contacts[0] || {}).id, canal:'E-mail', msg:null, hide:false, exp:'14', done:false, link:''};
@@ -2430,7 +2430,7 @@ class Component extends DCLogic {
           area('description', 'Description', {rows:14, hint:'Une ligne vide entre deux blocs. « ## » pour un intertitre, « - » pour chaque élément d’une liste.'}),
           area('descriptionEn', 'Description (anglais)', {rows:14, hint:memeForme ? 'Mêmes blocs qu’en français, dans le même ordre.' : 'Les blocs ne correspondent pas encore au français : même nombre de paragraphes, d’intertitres et d’éléments de liste, dans le même ordre.'}),
           seg('modePrix', loc ? 'Loyer' : 'Prix', ['Montant', 'Sur demande']),
-          ...(f.modePrix === 'Montant' ? [inp('montant', loc ? 'Loyer mensuel' : 'Prix', {itype:'number'}), seg('devise', 'Devise', ['CHF', 'EUR'])] : [])
+          ...(f.modePrix === 'Montant' ? [inp('montant', loc ? 'Loyer mensuel' : 'Prix', {itype:'number'}), seg('devise', 'Devise', ['CHF', 'EUR', 'AED'])] : [])
         ],
         onCta:() => {
           const champs = {titre:f.titre, accroche:f.accroche, description:dFr,

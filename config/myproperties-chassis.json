@@ -214,7 +214,11 @@
   "Impôt foncier (IBI)": "Property tax (IBI)",
   "Charges de copropriété": "Community fees",
   "Taxe des ordures": "Refuse collection tax",
-  "Prix de location": "Rental price"
+  "Prix de location": "Rental price",
+  "Ameublement": "Furnishing",
+  "Promoteur": "Developer",
+  "Prix au pied carré": "Price per sq ft",
+  "Échéancier de paiement": "Payment plan"
  },
  "valeurs": {
   "Oui": "Yes",
@@ -263,7 +267,12 @@
   "Sud-ouest": "South-west",
   "Réservé": "Reserved",
   "Bientôt sur le marché": "Coming soon",
-  "À vendre ou à louer": "For sale or rent"
+  "À vendre ou à louer": "For sale or rent",
+  "Bureau": "Office",
+  "Maison de ville": "Townhouse",
+  "Meublé": "Furnished",
+  "Non meublé": "Unfurnished",
+  "Partiellement meublé": "Semi-furnished"
  },
  "mois": {
   "janvier": "January",

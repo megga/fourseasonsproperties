@@ -53,7 +53,7 @@ La donnée est dans `config/`, le code dans `scripts/`, le site produit dans
 
 | Fichier | Contenu |
 |---|---|
-| `config/myproperties-objets.json` | `courtiers` (3), `facettes` (15), `annonces` (152) |
+| `config/myproperties-objets.json` | `courtiers` (3), `facettes` (16), `annonces` (181) |
 | `config/myproperties-articles.json` | `auteur`, `presentation`, `articles` (20) |
 | `config/myproperties-pages.json` | métadonnées des pages fixes |
 | `config/myproperties-fiche-prototype.html` | modèle d'une fiche de bien |
@@ -197,7 +197,7 @@ annonce nomme le sien via sa clé `courtier` ; l'attribution se fait par commune
 
 | Courtier | Fonction | Communes | Biens | Adresse |
 |---|---|---|---|---|
-| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier, Marbella | 134 | `gl@fourseasonsgroup.ch` |
+| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier, Marbella, Dubaï | 163 | `gl@fourseasonsgroup.ch` |
 | Camille Mermoud | Courtière associée | Genève, Conches | 14 | `camille@fourseasonsproperties.ch` |
 | Léa Frossard | Courtière | Troinex, Satigny, Perroy, Chamonix | 4 | `lea@fourseasonsproperties.ch` |
 
@@ -333,6 +333,18 @@ Toutes sous la facette `property-location/marbella` et suivies par Grégory.
   sept fiches protégées par mot de passe sur le portail.
 - `myproperties-verifie.py` déduit désormais de `config/` le nombre de pages
   attendu (31 pages fixes + une par annonce photographiée + une par facette).
+
+## 10. Les biens de Dubaï
+
+29 annonces `dubai-*`, reprises le 11.11.2026 de l'API publique du site de
+LMJ Capital (lmjcapitals.com) : les biens disponibles, pas les 40 programmes
+neufs. Texte anglais de l'agence tel quel (mentions de LMJ Capital
+comprises), français traduit. Facette `property-location/dubai`, Grégory.
+Prix en AED ; loyers affichés à l'année (« /an »), usage à Dubaï confirmé par
+Julien — la source ne donne pas la période. Surfaces converties de pieds
+carrés en m², la valeur d'origine entre parenthèses. Photos dans R2 comme
+celles de Marbella (`images/dubai-*`), à la résolution que la source publie
+(800 à 1 280 px). La gestion accepte l'AED et la période « an ».
 
 ## 8. La gestion des annonces (`/gestion/`)
 
