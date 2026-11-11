@@ -54,8 +54,8 @@ function demander(question) {
   });
 }
 
-const motDePasse = await demander("Mot de passe (12 caractères au moins) : ");
-if (motDePasse.length < 12) {
+const motDePasse = await demander("Mot de passe (10 caractères au moins) : ");
+if (motDePasse.length < 10) {
   console.error("Trop court.");
   process.exit(1);
 }
