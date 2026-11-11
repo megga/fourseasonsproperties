@@ -14,6 +14,7 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.join(ICI, "..", "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash, formaterPrix, periodeDe } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { fauxGithub: fauxGithubCommun } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const DONNEES = fs.readFileSync(path.join(ICI, "..", "config", "myproperties-objets.json"), "utf8");
 const MDP = "mot-de-passe-de-test";
@@ -24,26 +25,13 @@ const COMPTES = [
 ];
 const SECRET = "s".repeat(40);
 
-// Une fausse API GitHub : un fichier, son sha, et les commits reçus.
-function fauxGithub() {
-  const etat = { contenu: DONNEES, version: 1, commits: [] };
-  const sha = () => "sha-" + etat.version;
-  globalThis.fetch = async (url, options = {}) => {
-    if (!String(url).includes("/contents/config/myproperties-objets.json")) {
-      return new Response("{}", { status: 404 });
-    }
-    if ((options.method || "GET") === "GET") {
-      return Response.json({ sha: sha(), content: Buffer.from(etat.contenu).toString("base64") });
-    }
-    const corps = JSON.parse(options.body);
-    if (corps.sha !== sha()) return new Response("{}", { status: 409 });
-    etat.contenu = Buffer.from(corps.content, "base64").toString("utf8");
-    etat.version++;
-    etat.commits.push(corps);
-    return Response.json({ content: { sha: sha() } });
-  };
+// Une fausse API GitHub, partagée avec tests/gestion-annonces.test.mjs.
+const RACINE = path.join(ICI, "..");
+const fauxGithub = (options) => {
+  const etat = fauxGithubCommun(RACINE, options);
+  Object.defineProperty(etat, "contenu", { get: () => etat.fichiers["config/myproperties-objets.json"] });
   return etat;
-}
+};
 
 function env(extra = {}) {
   return {
@@ -221,6 +209,21 @@ cas("un loyer annuel en dirhams garde sa devise et sa période",
 cas("un loyer à la semaine le reste quand son montant change",
   formaterPrix({ montant: 6000, devise: "EUR" }, "location", periodeDe("EUR 5’000.-/semaine")).fr === "EUR 6’000.-/semaine"
   && formaterPrix({ montant: 6000, devise: "EUR" }, "location", periodeDe("EUR 5’000.-/semaine")).en === "EUR 6,000 / week");
+
+// ── Le dépôt ───────────────────────────────────────────────────
+console.log("\n— dépôt —");
+cas("la donnée se lit par son blob, au-delà du mégaoctet de l'API contents",
+  DONNEES.length > 1024 * 1024 && (fauxGithub(), (await donnees(lea.cookie)).annonces.length === JSON.parse(DONNEES).annonces.length));
+gh = fauxGithub({ bouger: 2 });
+d = await donnees(lea.cookie);
+r = await modifier(lea.cookie, deLea.slug, d.sha, { titre: "Malgré le déploiement" });
+cas("la branche qui bouge (pages recommitées) n'empêche pas l'enregistrement",
+  r.status === 200 && gh.refus === 2 && JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug).titre === "Malgré le déploiement");
+cas("le commit part du dernier commit de la branche", gh.commits[0].parents[0] === "deploiement-2");
+gh = fauxGithub({ bouger: 5 });
+d = await donnees(lea.cookie);
+cas("une branche qui ne cesse de bouger finit en 409, sans rien écrire",
+  (await modifier(lea.cookie, deLea.slug, d.sha, { titre: "X" })).status === 409 && gh.commits.length === 0);
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

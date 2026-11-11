@@ -122,9 +122,11 @@ def cible(relatif, href):
 
 # Les photos des catalogues partenaires vivent dans R2, pas dans le dépôt :
 # config/myproperties-photos-r2.txt les liste, et le worker les sert sous
-# /images/. Une image listée là est présente, même absente du disque.
+# /images/. Une image listée là est présente, même absente du disque. Les PDF
+# déposés depuis la gestion y figurent sous « documents/<fichier> », servis
+# sous /documents/.
 PHOTOS_R2 = {
-    "images/" + ligne.strip()
+    (ligne.strip() if ligne.startswith("documents/") else "images/" + ligne.strip())
     for ligne in open(os.path.join(RACINE, "config", "myproperties-photos-r2.txt"),
                       encoding="utf-8")
     if ligne.strip() and not ligne.startswith("#")
