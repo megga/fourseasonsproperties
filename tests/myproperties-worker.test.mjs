@@ -1,0 +1,316 @@
+// Garde-fou de la passerelle mot de passe des biens off-market.
+//
+// _worker.js est la seule chose qui empêche une fiche « diffusion interdite »
+// d'être servie publiquement : une régression y est silencieuse — la page
+// s'affiche, tout va bien, sauf que n'importe qui la voit. D'où ces cas.
+//
+// Le site étant bilingue, une fiche a deux URL : /property/… et
+// /en/property/…. Elles désignent le même bien, et le worker doit fermer les
+// deux — publier la version anglaise en accès libre annulerait la protection
+// entière.
+//
+// Le site entier est par ailleurs en préversion privée, derrière un second mot
+// de passe. Les deux portes sont indépendantes, et c'est le cœur de l'affaire :
+// le mot de passe de la préversion n'ouvre aucun mandat confidentiel, et le
+// prospect à qui l'on a communiqué celui d'un mandat n'a pas besoin de l'autre.
+//
+// Le dernier bloc est le plus important : avec plusieurs mandats confidentiels,
+// ouvrir l'un ne doit jamais ouvrir les autres. Il s'exécute sur une copie du
+// worker portant deux biens, puisque le site n'en a qu'un aujourd'hui.
+//
+// Usage : node tests/myproperties-worker.test.mjs
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const WORKER = path.join(ICI, "..", "templates", "myproperties", "_worker.js");
+
+// Le corps reprend la forme du vrai 401.html : ce sont ces ancres-là que le
+// worker retouche — les chemins relatifs du gabarit, la phrase d'accroche, le
+// champ caché du chemin, et l'encart d'erreur que Webflow masque en CSS.
+const PAGE_401 =
+  '<html><head><link href="css/myproperties.css" rel="stylesheet"/></head><body>' +
+  '<a href="about">À propos</a>' +
+  '<img src="images/65cf78a78c07c9685f5b0605_lock-icon.svg"/>' +
+  '<form action="/__acces" method="post">' +
+  '<p class="paragraph-large mg-top-small">Ce bien est diffusé de manière ' +
+  'confidentielle.</p>' +
+  '<input name="path" type="hidden" value="&lt;%WF_FORM_VALUE_PATH%&gt;"/>' +
+  '<div class="error-message-wrapper text-center w-password-page w-form-fail">' +
+  '<div>Mot de passe incorrect. Merci de réessayer.</div></div>' +
+  '</form></body></html>';
+
+const FICHE = "/property/cologny-propriete-off-market";
+const FICHE_EN = "/en" + FICHE;
+const PHOTO = "/images/offmarket-01-terrasse-vue.jpg";
+const MOT_DE_PASSE = "secret-de-test";
+const MOT_DE_PASSE_SITE = "preversion-de-test";
+
+function environnement(variables) {
+  return {
+    ...variables,
+    ASSETS: {
+      fetch: (requete) => {
+        const chemin = new URL(requete.url).pathname;
+        if (chemin === "/401.html" || chemin === "/en/401.html") {
+          // Le corps porte son chemin : c'est ainsi qu'on vérifie que la page
+          // d'accès est servie dans la langue de la fiche demandée.
+          return new Response(PAGE_401.replace("<html>", `<html data-page="${chemin}">`),
+            { headers: { "Content-Type": "text/html" } });
+        }
+        return new Response(`CONTENU:${chemin}`, {
+          headers: { "Content-Type": "text/html" },
+        });
+      },
+    },
+  };
+}
+
+const requete = (chemin, options = {}) =>
+  new Request("https://myproperties.ch" + chemin, options);
+const connexion = (champs) =>
+  requete("/__acces", { method: "POST", body: new URLSearchParams(champs) });
+
+let reussis = 0;
+const echecs = [];
+
+async function statut(nom, promesse, attendu) {
+  const reponse = await promesse;
+  if (reponse.status === attendu) {
+    reussis++;
+    console.log(`  ok   ${nom}`);
+  } else {
+    echecs.push(nom);
+    console.log(`  KO   ${nom} — statut ${reponse.status}, attendu ${attendu}`);
+  }
+  return reponse;
+}
+
+function vrai(nom, condition, detail = "") {
+  if (condition) {
+    reussis++;
+    console.log(`  ok   ${nom}`);
+  } else {
+    echecs.push(nom);
+    console.log(`  KO   ${nom} ${detail}`);
+  }
+}
+
+const worker = (await import(pathToFileURL(WORKER))).default;
+const env = environnement({
+  MYPROPERTIES_OFFMARKET_CAPITE: MOT_DE_PASSE,
+  MYPROPERTIES_ACCES: MOT_DE_PASSE_SITE,
+});
+
+// Le cookie de la préversion, obtenu une fois pour toutes : les cas qui
+// éprouvent autre chose que la porte du site la franchissent d'abord.
+const COOKIE_SITE = (
+  (await worker.fetch(connexion({ pass: MOT_DE_PASSE_SITE, path: "/" }), env))
+    .headers.get("Set-Cookie") || ""
+).split(";")[0];
+const avecSite = (chemin) => requete(chemin, { headers: { Cookie: COOKIE_SITE } });
+
+console.log("— la liste protégée est bien celle des données —");
+const source = fs.readFileSync(WORKER, "utf8");
+vrai("le bloc généré porte le bien off-market", source.includes(FICHE));
+vrai("il porte aussi ses photos", source.includes(PHOTO));
+
+console.log("\n— la porte du site ferme tout ce qui n'est pas l'habillage —");
+await statut("accueil fermé", worker.fetch(requete("/"), env), 401);
+await statut("page ordinaire fermée", worker.fetch(requete("/about"), env), 401);
+await statut("accueil anglais fermé", worker.fetch(requete("/en/"), env), 401);
+await statut("photo du site fermée",
+  worker.fetch(requete("/images/cologny-01-vue-lac.jpg"), env), 401);
+await statut("plan du site fermé", worker.fetch(requete("/sitemap.xml"), env), 401);
+
+// Sans quoi la page d'accès s'afficherait nue — c'est elle qui a besoin de ces
+// fichiers-là, et eux seuls.
+await statut("feuille de style servie",
+  worker.fetch(requete("/css/myproperties.css"), env), 200);
+await statut("script servi", worker.fetch(requete("/js/runtime.js"), env), 200);
+await statut("fonte servie",
+  worker.fetch(requete("/fonts/poppins-400-latin.woff2"), env), 200);
+await statut("image du gabarit servie",
+  worker.fetch(requete("/images/65cf78a78c07c9685f5b0605_lock-icon.svg"), env), 200);
+
+console.log("\n— la page d'accès du site est lisible et dans la bonne langue —");
+const porte = await worker.fetch(requete("/about"), env);
+const htmlPorte = await porte.text();
+vrai("elle parle du site, non d'un bien que le visiteur n'a pas demandé",
+  htmlPorte.includes("préversion privée") && !htmlPorte.includes("Ce bien est diffusé"));
+vrai("ses chemins relatifs sont devenus absolus",
+  htmlPorte.includes('href="/css/myproperties.css"')
+    && htmlPorte.includes('src="/images/65cf78a78c07c9685f5b0605_lock-icon.svg"'));
+vrai("sa navigation aussi", htmlPorte.includes('href="/about"'));
+vrai("le chemin demandé est réinjecté dans le formulaire",
+  htmlPorte.includes('value="/about"'));
+
+const porteEn = await worker.fetch(requete("/en/about"), env);
+const htmlPorteEn = await porteEn.text();
+vrai("la porte anglaise sert la page anglaise",
+  htmlPorteEn.includes('data-page="/en/401.html"'));
+vrai("son accroche est en anglais", htmlPorteEn.includes("private preview"));
+vrai("et ses liens relatifs restent dans le miroir",
+  htmlPorteEn.includes('href="/en/about"'));
+
+console.log("\n— connexion à la préversion —");
+const refusSite = await statut("mot de passe du site faux",
+  worker.fetch(connexion({ pass: "faux", path: "/about" }), env), 401);
+const htmlRefus = await refusSite.text();
+vrai("le refus s'affiche au lieu de rester caché par le CSS du gabarit",
+  /error-message-wrapper[^>]*style="display:block"/.test(htmlRefus));
+vrai("et il ne s'ajoute pas au message du gabarit",
+  htmlRefus.split("Mot de passe incorrect").length === 2);
+// Le gabarit pose l'encart sous la carte, loin sous la ligne de flottaison.
+vrai("il est remonté au-dessus du champ, là où le visiteur regarde",
+  htmlRefus.indexOf("error-message-wrapper") < htmlRefus.indexOf('name="path"'));
+
+const ouvertureSite = await statut("mot de passe du site juste",
+  worker.fetch(connexion({ pass: MOT_DE_PASSE_SITE, path: "/about" }), env), 303);
+vrai("le cookie porte le nom de la préversion",
+  (ouvertureSite.headers.get("Set-Cookie") || "").startsWith("mp_acces="));
+vrai("elle renvoie sur la page demandée",
+  ouvertureSite.headers.get("Location") === "/about");
+await statut("page servie avec le cookie du site", worker.fetch(avecSite("/about"), env), 200);
+await statut("photo servie avec le cookie du site",
+  worker.fetch(avecSite("/images/cologny-01-vue-lac.jpg"), env), 200);
+await statut("page anglaise servie avec le même cookie",
+  worker.fetch(avecSite("/en/about"), env), 200);
+
+console.log("\n— la fiche off-market est fermée, sous toutes ses URL —");
+await statut("sans cookie", worker.fetch(requete(FICHE), env), 401);
+await statut("variante .html", worker.fetch(requete(FICHE + ".html"), env), 401);
+await statut("slash final", worker.fetch(requete(FICHE + "/"), env), 401);
+await statut("photo du bien", worker.fetch(requete(PHOTO), env), 401);
+await statut("vignette de carte",
+  worker.fetch(requete("/images/offmarket-card.jpg"), env), 401);
+await statut("cookie forgé",
+  worker.fetch(requete(FICHE, { headers: { Cookie: "mp_offmarket_capite=n'importe" } }), env),
+  401);
+
+console.log("\n— le miroir anglais est fermé comme l'original —");
+await statut("fiche anglaise sans cookie", worker.fetch(requete(FICHE_EN), env), 401);
+await statut("variante .html", worker.fetch(requete(FICHE_EN + ".html"), env), 401);
+await statut("slash final", worker.fetch(requete(FICHE_EN + "/"), env), 401);
+await statut("accueil anglais servi", worker.fetch(avecSite("/en/"), env), 200);
+await statut("fiche publique anglaise servie",
+  worker.fetch(avecSite("/en/property/cologny-villa-architecte-vue-lac"), env), 200);
+
+const refusEn = await worker.fetch(requete(FICHE_EN), env);
+vrai("la page d'accès est servie en anglais",
+  (await refusEn.text()).includes('data-page="/en/401.html"'));
+
+console.log("\n— connexion —");
+await statut("mot de passe faux",
+  worker.fetch(connexion({ pass: "faux", path: FICHE }), env), 401);
+const acceptee = await statut("mot de passe juste",
+  worker.fetch(connexion({ pass: MOT_DE_PASSE, path: FICHE }), env), 303);
+
+const entete = acceptee.headers.get("Set-Cookie") || "";
+vrai("cookie HttpOnly", /HttpOnly/.test(entete));
+vrai("cookie Secure", /Secure/.test(entete));
+vrai("cookie SameSite=Lax", /SameSite=Lax/.test(entete));
+vrai("cookie sans le mot de passe en clair", !entete.includes(MOT_DE_PASSE));
+vrai("cookie nommé d'après le bien", entete.startsWith("mp_offmarket_capite="));
+
+const cookie = entete.split(";")[0];
+await statut("fiche avec cookie valide",
+  worker.fetch(requete(FICHE, { headers: { Cookie: cookie } }), env), 200);
+await statut("photo avec cookie valide",
+  worker.fetch(requete(PHOTO, { headers: { Cookie: cookie } }), env), 200);
+
+// Les deux langues sont le même bien : le mot de passe donné une fois ouvre la
+// fiche dans l'autre langue. Le contraire obligerait à se connecter deux fois
+// pour lire deux fois le même dossier.
+await statut("le cookie obtenu en français ouvre la fiche anglaise",
+  worker.fetch(requete(FICHE_EN, { headers: { Cookie: cookie } }), env), 200);
+const depuisEn = await statut("connexion depuis la version anglaise",
+  worker.fetch(connexion({ pass: MOT_DE_PASSE, path: FICHE_EN }), env), 303);
+vrai("elle renvoie sur la fiche anglaise, pas sur la française",
+  depuisEn.headers.get("Location") === FICHE_EN,
+  `— renvoie vers ${depuisEn.headers.get("Location")}`);
+
+console.log("\n— une porte n'ouvre pas l'autre —");
+// La promesse faite au vendeur ne se dilue pas dans la préversion : montrer le
+// site à un client ne lui montre pas les mandats confidentiels.
+await statut("le cookie du site n'ouvre pas le mandat",
+  worker.fetch(avecSite(FICHE), env), 401);
+await statut("ni ses photographies", worker.fetch(avecSite(PHOTO), env), 401);
+await statut("le mot de passe du site ne déverrouille pas le mandat",
+  worker.fetch(connexion({ pass: MOT_DE_PASSE_SITE, path: FICHE }), env), 401);
+
+// Et réciproquement : le prospect d'un mandat n'a que ce mot de passe-là.
+await statut("la fiche s'ouvre sans le cookie de la préversion",
+  worker.fetch(requete(FICHE, { headers: { Cookie: cookie } }), env), 200);
+await statut("le mot de passe du mandat n'ouvre pas le site",
+  worker.fetch(connexion({ pass: MOT_DE_PASSE, path: "/about" }), env), 401);
+
+console.log("\n— la passerelle n'est pas une redirection ouverte —");
+for (const chemin of ["//evil.example", "https://evil.example", "\\\\evil.example"]) {
+  const reponse = await worker.fetch(
+    connexion({ pass: MOT_DE_PASSE_SITE, path: chemin }), env);
+  vrai(`path=${chemin} neutralisé`,
+    reponse.headers.get("Location") === "/",
+    `— redirige vers ${reponse.headers.get("Location")}`);
+}
+
+console.log("\n— sans la variable du bien, on ferme au lieu d'ouvrir —");
+const sansVariable = environnement({ MYPROPERTIES_ACCES: MOT_DE_PASSE_SITE });
+await statut("fiche refusée", worker.fetch(requete(FICHE), sansVariable), 503);
+await statut("photo refusée", worker.fetch(requete(PHOTO), sansVariable), 503);
+await statut("le reste du site n'est pas entraîné dans le refus",
+  worker.fetch(avecSite("/index.html"), sansVariable), 200);
+
+// La porte du site, elle, s'ouvre sans variable : c'est le choix inverse, et il
+// est délibéré — une préversion qui se verrouille sur un déploiement incomplet
+// enferme dehors le client comme n'importe qui.
+console.log("\n— sans variable de site, la valeur du dépôt ouvre —");
+const sansRien = environnement({});
+await statut("le mot de passe par défaut est accepté",
+  worker.fetch(connexion({ pass: "MEGGA", path: "/" }), sansRien), 303);
+await statut("un autre ne l'est pas",
+  worker.fetch(connexion({ pass: "autre", path: "/" }), sansRien), 401);
+
+// ─── Isolation entre mandats ─────────────────────────────────────
+// Le site n'a qu'un bien off-market aujourd'hui ; on éprouve la règle sur une
+// copie du worker qui en porte deux, car c'est là que se joue la promesse
+// faite au vendeur : ouvrir un mandat n'en ouvre aucun autre.
+
+console.log("\n— ouvrir un mandat n'en ouvre aucun autre —");
+const DEUX = [
+  { chemin: "/property/bien-a", cle: "AAA", photos: ["/images/a-01.jpg"] },
+  { chemin: "/property/bien-b", cle: "BBB", photos: ["/images/b-01.jpg"] },
+];
+const copie = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mp-")), "_worker.js");
+fs.writeFileSync(copie, source.replace(
+  /const BIENS_PROTEGES = .*?\];/s,
+  "const BIENS_PROTEGES = " + JSON.stringify(DEUX) + ";"));
+
+const worker2 = (await import(pathToFileURL(copie))).default;
+const env2 = environnement({
+  MYPROPERTIES_OFFMARKET_AAA: "mot-de-passe-a",
+  MYPROPERTIES_OFFMARKET_BBB: "mot-de-passe-b",
+});
+
+const ouvertureA = await worker2.fetch(
+  connexion({ pass: "mot-de-passe-a", path: "/property/bien-a" }), env2);
+const cookieA = (ouvertureA.headers.get("Set-Cookie") || "").split(";")[0];
+vrai("le cookie de A porte sa propre clé", cookieA.startsWith("mp_offmarket_aaa="));
+
+await statut("A ouvert avec le cookie de A",
+  worker2.fetch(requete("/property/bien-a", { headers: { Cookie: cookieA } }), env2), 200);
+await statut("B RESTE FERMÉ avec le cookie de A",
+  worker2.fetch(requete("/property/bien-b", { headers: { Cookie: cookieA } }), env2), 401);
+await statut("les photos de B restent fermées",
+  worker2.fetch(requete("/images/b-01.jpg", { headers: { Cookie: cookieA } }), env2), 401);
+await statut("le mot de passe de A n'ouvre pas B",
+  worker2.fetch(connexion({ pass: "mot-de-passe-a", path: "/property/bien-b" }), env2), 401);
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) {
+  console.log("Échecs : " + echecs.join(", "));
+  process.exit(1);
+}

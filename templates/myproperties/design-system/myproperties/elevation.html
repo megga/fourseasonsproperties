@@ -1,0 +1,147 @@
+<!-- @dsCard group="Fondations" name="Élévation" subtitle="8 utilitaires nommés, 12 couleurs d'ombre, les recettes réellement servies" viewport="1440x3485" -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>My Properties X — Élévation</title>
+<link rel="stylesheet" href="../../css/myproperties.c23b11dc7.css">
+<link rel="stylesheet" href="../../css/myproperties-focus.css">
+<link rel="stylesheet" href="ds.css">
+</head>
+<body class="ds">
+<div class="ds-wrap">
+
+<div class="ds-head">
+  <p class="ds-eyebrow">Fondations · 04</p>
+  <h1 class="ds-title">Élévation</h1>
+  <p class="ds-lede">Les jetons d'ombre du thème ne sont pas des ombres : ce sont douze <em>couleurs</em>. La géométrie — décalage, flou, étalement — vit dans les règles de composant. Comprendre cette séparation évite de chercher une valeur qui n'existe pas.</p>
+</div>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les huit utilitaires nommés</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-grid is-wide" style="align-items:stretch">
+
+      <div style="background:#fff;border-radius:24px;padding:26px;box-shadow:0 1px 3px 0 var(--core--box-shadow--bs-neutral-small)">
+        <p style="margin:0;font-weight:500">.bs-neutral-small</p>
+        <code style="color:#787887">0 1px 3px 0 · #19213d24</code>
+        <p style="margin:10px 0 0;font-size:12px;color:#51515c">Le socle : pastilles, boutons secondaires, champs. Presque tout le site est à ce cran.</p>
+      </div>
+
+      <div style="background:#fff;border-radius:24px;padding:26px;box-shadow:0 1px 4px 0 var(--core--box-shadow--bs-neutral-regular)">
+        <p style="margin:0;font-weight:500">.bs-neutral-regular</p>
+        <code style="color:#787887">0 1px 4px 0 · #19213d14</code>
+        <p style="margin:10px 0 0;font-size:12px;color:#51515c">Un flou plus large, une encre plus pâle. La carte de base emploie une variante à 2 px de décalage.</p>
+      </div>
+
+      <div style="background:#fff;border-radius:24px;padding:26px;box-shadow:0 8px 15px 0 var(--core--box-shadow--bs-neutral-medium)">
+        <p style="margin:0;font-weight:500">.bs-neutral-medium</p>
+        <code style="color:#787887">0 8px 15px 0 · #19213d1a</code>
+        <p style="margin:10px 0 0;font-size:12px;color:#51515c">Le premier cran qui décolle vraiment : 8 px de chute. Réservé aux menus déroulants.</p>
+      </div>
+
+      <div style="background:#fff;border-radius:24px;padding:26px;box-shadow:0 8px 24px 0 var(--core--box-shadow--bs-neutral-large)">
+        <p style="margin:0;font-weight:500">.bs-neutral-large</p>
+        <code style="color:#787887">0 8px 24px 0 · #19213d24</code>
+        <p style="margin:10px 0 0;font-size:12px;color:#51515c">Le plus haut cran neutre. La couleur sert deux règles du gabarit ; la recette, aucune.</p>
+      </div>
+
+      <div style="background:#fff;border-radius:24px;padding:26px;box-shadow:0 1px 2px 0 var(--core--box-shadow--bs-primary-small)">
+        <p style="margin:0;font-weight:500">.bs-primary-small</p>
+        <code style="color:#787887">0 1px 2px 0 · #8dc1ff1a</code>
+        <p style="margin:10px 0 0;font-size:12px;color:#51515c">Ombre teintée de bleu. Sur fond crème elle se voit à peine — c'est voulu.</p>
+      </div>
+
+      <div style="background:#fff;border-radius:24px;padding:26px;box-shadow:0 4px 8px 0 var(--core--box-shadow--bs-primary-regular)">
+        <p style="margin:0;font-weight:500">.bs-primary-regular</p>
+        <code style="color:#787887">0 4px 8px 0 · #8dc1ff3b</code>
+        <p style="margin:10px 0 0;font-size:12px;color:#51515c">La seule famille où l'ombre porte une couleur de marque plutôt qu'un gris. Aucune règle ne référence cette teinte hors de sa propre classe.</p>
+      </div>
+
+      <div style="background:#fff;border-radius:24px;padding:26px;box-shadow:0 8px 15px 0 var(--core--box-shadow--bs-primary-medium)">
+        <p style="margin:0;font-weight:500">.bs-primary-medium</p>
+        <code style="color:#787887">0 8px 15px 0 · #8dc1ff40</code>
+        <p style="margin:10px 0 0;font-size:12px;color:#51515c">Même géométrie que le medium neutre, teinte bleue à 25 % d'alpha. Également sans emprunteur.</p>
+      </div>
+
+      <div style="background:#fff;border-radius:24px;padding:26px;box-shadow:0 8px 24px 0 var(--core--box-shadow--bs-primary-large)">
+        <p style="margin:0;font-weight:500">.bs-primary-large</p>
+        <code style="color:#787887">0 8px 24px 0 · #8dc1ff47</code>
+        <p style="margin:10px 0 0;font-size:12px;color:#51515c">Le halo bleu maximal. Jamais servi sur une page publique.</p>
+      </div>
+
+    </div>
+    <p class="ds-note"><strong>Ces huit classes ne sont posées sur aucune page publique.</strong> Les seules balises qui les portent sont dans <code>design-system/styles-and-components.html</code>, la page de démonstration du gabarit. Sur le site, les composants réécrivent leur ombre au lieu d'emprunter l'utilitaire — voir le tableau des recettes plus bas.</p>
+    <p class="ds-note"><strong>Quatre familles de couleur, deux réellement employées.</strong> Le thème déclare aussi <code>bs-secondary-small</code> à <code>large</code> — quatre teintes de <code>#669df0</code> : aucune classe ne les expose, aucune règle ne les référence. Et du côté primaire, <code>regular</code>, <code>medium</code> et <code>large</code> ne sont référencés que par leur propre classe utilitaire. Restent debout : les quatre neutres, et <code>bs-primary-small</code>.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les douze couleurs d'ombre</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Jeton</th><th>Valeur</th><th>Base</th><th>Alpha</th><th>Aperçu sur crème</th></tr>
+      <tr><td class="ds-mono">bs-neutral-small</td><td class="ds-mono">#19213d24</td><td class="ds-mono">#19213d</td><td>14 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#19213d24;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-neutral-regular</td><td class="ds-mono">#19213d14</td><td class="ds-mono">#19213d</td><td>8 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#19213d14;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-neutral-medium</td><td class="ds-mono">#19213d1a</td><td class="ds-mono">#19213d</td><td>10 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#19213d1a;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-neutral-large</td><td class="ds-mono">#19213d24</td><td class="ds-mono">#19213d</td><td>14 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#19213d24;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-primary-small</td><td class="ds-mono">#8dc1ff1a</td><td class="ds-mono">#8dc1ff</td><td>10 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#8dc1ff1a;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-primary-regular</td><td class="ds-mono">#8dc1ff3b</td><td class="ds-mono">#8dc1ff</td><td>23 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#8dc1ff3b;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-primary-medium</td><td class="ds-mono">#8dc1ff40</td><td class="ds-mono">#8dc1ff</td><td>25 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#8dc1ff40;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-primary-large</td><td class="ds-mono">#8dc1ff47</td><td class="ds-mono">#8dc1ff</td><td>28 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#8dc1ff47;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-secondary-small</td><td class="ds-mono">#669df01a</td><td class="ds-mono">#669df0</td><td>10 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#669df01a;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-secondary-regular</td><td class="ds-mono">#669df03b</td><td class="ds-mono">#669df0</td><td>23 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#669df03b;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-secondary-medium</td><td class="ds-mono">#669df040</td><td class="ds-mono">#669df0</td><td>25 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#669df040;border-radius:4px"></span></td></tr>
+      <tr><td class="ds-mono">bs-secondary-large</td><td class="ds-mono">#669df047</td><td class="ds-mono">#669df0</td><td>28 %</td><td><span style="display:inline-block;width:80px;height:22px;background:#669df047;border-radius:4px"></span></td></tr>
+    </table></div>
+    <p class="ds-note"><strong>Deux couleurs de base qui ne sont pas dans la palette.</strong> <code>#19213d</code> et <code>#669df0</code> n'apparaissent nulle part dans les 46 primitives : ce sont des couleurs propres aux ombres, héritées du gabarit. <code>#19213d</code> est aussi la base des huit voiles <code>overlays--dark-*</code> — c'est donc, de fait, l'encre profonde du système, sans jamais avoir été nommée comme telle.</p>
+    <p class="ds-note"><strong>Petit et grand sont la même couleur.</strong> <code>bs-neutral-small</code> et <code>bs-neutral-large</code> valent tous deux <code>#19213d24</code>. Seule la géométrie les distingue : 1 px / 3 px contre 8 px / 24 px.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Ce que les composants emploient vraiment</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Recette</th><th>Occurrences</th><th>Composants</th></tr>
+      <tr><td class="ds-mono">0 1px 3px 0 · bs-neutral-small</td><td>9</td><td>pastilles, bouton secondaire, champ, aire de texte, pastille de bien</td></tr>
+      <tr><td class="ds-mono">0 1px 3px 0 · bs-neutral-regular</td><td>4</td><td>case à cocher, bouton radio, et leurs états de focus</td></tr>
+      <tr><td class="ds-mono">0 1px 4px 0 · bs-neutral-small</td><td>3</td><td>bouton secondaire, deux blocs du guide de style</td></tr>
+      <tr><td class="ds-mono">0 2px 8px 0 · bs-neutral-small</td><td>2</td><td>le tiroir de navigation</td></tr>
+      <tr><td class="ds-mono">0 8px 15px 0 · bs-neutral-medium</td><td>2</td><td>les menus déroulants</td></tr>
+      <tr><td class="ds-mono">0 2px 4px 0 · bs-neutral-regular</td><td>1</td><td><strong>la carte</strong> — le composant le plus vu du site</td></tr>
+      <tr><td class="ds-mono">0 3px 9px 0 · bs-neutral-small</td><td>1</td><td>l'accordéon au repos</td></tr>
+      <tr><td class="ds-mono">0 4px 14px 0 · bs-neutral-small</td><td>1</td><td>le menu déroulant v1</td></tr>
+      <tr><td class="ds-mono">0 0 0 0 · bs-neutral-small</td><td>1</td><td>le champ en focus — une ombre à zéro, qui efface celle du repos</td></tr>
+      <tr><td class="ds-mono">0 3px 9px #41454f26</td><td>1</td><td>la barre de navigation — <span class="ds-warn">hors jetons</span></td></tr>
+      <tr><td class="ds-mono">0 1px 3px #19213d1a</td><td>1</td><td>le bouton hamburger — <span class="ds-warn">hors jetons</span></td></tr>
+      <tr><td class="ds-mono">0 4px 2px #0000001a</td><td>1</td><td>l'icône d'accordéon — <span class="ds-warn">hors jetons</span></td></tr>
+    </table></div>
+    <p class="ds-note"><strong>Vingt et une recettes pour huit utilitaires.</strong> Les composants ne passent presque jamais par <code>.bs-*</code> : ils réécrivent la géométrie et n'empruntent que la couleur au jeton. C'est la vraie mécanique du système — et c'est pourquoi il n'existe pas de « niveau 1 / 2 / 3 » d'élévation à citer.</p>
+    <p class="ds-note"><strong>Trois recettes sortent complètement du système</strong> et portent un hexadécimal en dur, dont deux sur la navigation, la pièce la plus visible du site. <code>#41454f26</code> n'existe dans aucun jeton.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">L'élévation en situation</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row is-top">
+      <div class="card" style="width:280px;padding:24px">
+        <p style="margin:0 0 6px;font-family:Gambetta,serif;font-size:20px;font-weight:600">Carte au repos</p>
+        <p style="margin:0;font-size:13px;color:#51515c">Filet 1 px <code>border-2</code>, rayon 24 px, ombre <code>0 2px 4px</code>. Sur crème, le blanc suffit déjà à décoller.</p>
+      </div>
+      <div class="card" style="width:280px;padding:24px;box-shadow:0 8px 15px 0 var(--core--box-shadow--bs-neutral-medium)">
+        <p style="margin:0 0 6px;font-family:Gambetta,serif;font-size:20px;font-weight:600">Couche flottante</p>
+        <p style="margin:0;font-size:13px;color:#51515c">Menus déroulants et panneaux : 8 px de chute. C'est le seul saut d'élévation franc du système.</p>
+      </div>
+      <div style="width:280px;padding:24px;background:#0c1836;border-radius:24px;color:#fff">
+        <p style="margin:0 0 6px;font-family:Gambetta,serif;font-size:20px;font-weight:600">Sur fond sombre</p>
+        <p style="margin:0;font-size:13px;color:#ffffffa6">Aucune ombre. En mode sombre, la séparation passe par un filet <code>overlays--light-100</code>, jamais par une ombre : une encre sur de l'encre ne se voit pas.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

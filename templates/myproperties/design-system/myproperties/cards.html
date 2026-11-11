@@ -1,0 +1,213 @@
+<!-- @dsCard group="Composants" name="Cartes" subtitle="La carte de base et ses 4 fonds, la carte de bien, la carte d'article" viewport="1440x4254" -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>My Properties X — Cartes</title>
+<link rel="stylesheet" href="../../css/myproperties.c23b11dc7.css">
+<link rel="stylesheet" href="../../css/myproperties-focus.css">
+<link rel="stylesheet" href="ds.css">
+</head>
+<body class="ds">
+<div class="ds-wrap">
+
+<div class="ds-head">
+  <p class="ds-eyebrow">Composants · 02</p>
+  <h1 class="ds-title">Cartes</h1>
+  <p class="ds-lede">Vingt-deux jetons — plus que tout autre composant du système. La carte est la brique du site : un bien, un article, un agent, un forfait, un formulaire, tout est posé dedans. Une seule règle de base, et une trentaine de variantes qui n'en changent que le rembourrage.</p>
+</div>
+
+<section class="ds-section">
+  <p class="ds-section-title">La règle de base</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row is-top">
+      <div class="card" style="width:330px;padding:26px">
+        <p style="margin:0 0 8px;font-family:Gambetta,serif;font-size:20px;font-weight:600">La carte, nue</p>
+        <p style="margin:0;font-size:13px;color:#51515c">Fond blanc, filet 1 px <code>border-2</code>, rayon 24 px, ombre <code>0 2px 4px</code> de <code>bs-neutral-regular</code>, et <code>overflow: hidden</code>.</p>
+      </div>
+      <div style="flex:1;min-width:300px">
+        <div class="ds-scroll"><table class="ds-table">
+          <tr><th>Propriété</th><th>Jeton</th><th>Sert</th></tr>
+          <tr><td>Fond</td><td class="ds-mono">cards--background-color--bg-color-default</td><td class="ds-mono">#ffffff</td></tr>
+          <tr><td>Filet</td><td class="ds-mono">cards--border-color--br-color-default</td><td class="ds-mono">#efeff3</td></tr>
+          <tr><td>Épaisseur</td><td class="ds-mono">cards--border-width--bw-regular</td><td class="ds-mono">1px</td></tr>
+          <tr><td>Rayon</td><td class="ds-mono">cards--border-radius--br-large</td><td class="ds-mono">24px</td></tr>
+          <tr><td>Ombre</td><td class="ds-mono">0 2px 4px 0 · bs-neutral-regular</td><td class="ds-mono">#19213d14</td></tr>
+        </table></div>
+      </div>
+    </div>
+    <p class="ds-note"><strong>Le rembourrage n'est PAS dans la règle de base.</strong> <code>.card</code> ne pose ni <code>padding</code> ni <code>display</code> : chaque variante l'ajoute. C'est pourquoi une carte sans classe de variante sort collée à son contenu — et c'est voulu, puisque la carte de bien met une image à fleur de bord.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les quatre fonds</p>
+  <div class="ds-grid is-wide">
+    <div class="card" style="padding:24px">
+      <span class="ds-tag">bg-color-default</span>
+      <p style="margin:0;font-weight:500">Blanc</p>
+      <code style="color:#787887">surfaces--01 · #ffffff</code>
+      <p style="margin:8px 0 0;font-size:12px;color:#51515c">Le seul réellement employé. Toutes les cartes du site sont blanches.</p>
+    </div>
+    <div class="card" style="padding:24px;background:var(--globals--color--surfaces--02);border-color:var(--globals--border-color--border-3)">
+      <span class="ds-tag">bg-color-secondary</span>
+      <p style="margin:0;font-weight:500">Brume</p>
+      <code style="color:#787887">surfaces--02 · #efeff3</code>
+      <p style="margin:8px 0 0;font-size:12px;color:#51515c">Déclaré, jamais posé.</p>
+    </div>
+    <div class="card" style="padding:24px;background:var(--globals--color--surfaces--07);border-color:var(--globals--border-color--border-6)">
+      <span class="ds-tag">bg-color-tertiary</span>
+      <p style="margin:0;font-weight:500">Bleu clair</p>
+      <code style="color:#0c1836">surfaces--07 · #8dc1ff</code>
+      <p style="margin:8px 0 0;font-size:12px;color:#0c1836">Sert la carte 404 et les encarts de contact.</p>
+    </div>
+    <div class="card" style="padding:24px;background:var(--globals--color--surfaces--06);border-color:var(--globals--border-color--border-5);color:#fff">
+      <span class="ds-tag" style="color:#ffffffa6">bg-color-dark</span>
+      <p style="margin:0;font-weight:500;color:#fff">Encre</p>
+      <code style="color:#ffffffa6">surfaces--06 · #232327</code>
+      <p style="margin:8px 0 0;font-size:12px;color:#ffffffa6">Le noir des cartes, différent du marine des sections sombres.</p>
+    </div>
+  </div>
+  <p class="ds-note"><strong>Deux noirs cohabitent.</strong> La carte sombre est en <code>neutral--800</code> (#232327), un gris très foncé neutre ; les sections sombres sont en <code>primary--100</code> (#0c1836), un marine bleuté. Poser l'une sur l'autre se voit : ne pas les mélanger dans un même écran.</p>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les six rembourrages</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Jeton</th><th>Pointe vers</th><th>Sert</th><th></th></tr>
+      <tr><td class="ds-mono">pd-extra-small</td><td class="ds-mono">paddings--pd-extra-small</td><td class="ds-mono">8px</td><td><span class="ds-bar" style="width:8px"></span></td></tr>
+      <tr><td class="ds-mono">pd-small</td><td class="ds-mono">paddings--pd-default</td><td class="ds-mono">16px</td><td><span class="ds-bar" style="width:16px"></span></td></tr>
+      <tr><td class="ds-mono">pd-default</td><td class="ds-mono">paddings--pd-medium</td><td class="ds-mono">24px</td><td><span class="ds-bar" style="width:24px"></span></td></tr>
+      <tr><td class="ds-mono">pd-medium</td><td class="ds-mono">paddings--pd-large</td><td class="ds-mono">32px</td><td><span class="ds-bar" style="width:32px"></span></td></tr>
+      <tr><td class="ds-mono">pd-large</td><td class="ds-mono">paddings--pd-extra-large</td><td class="ds-mono">48px</td><td><span class="ds-bar" style="width:48px"></span></td></tr>
+      <tr><td class="ds-mono">pd-extra-large</td><td class="ds-mono">sizes--size-9</td><td class="ds-mono">80px</td><td><span class="ds-bar" style="width:80px"></span></td></tr>
+    </table></div>
+    <p class="ds-note"><strong>Les noms sont décalés d'un cran.</strong> Le <code>pd-small</code> de la carte vaut le <code>pd-default</code> global, son <code>pd-default</code> vaut le <code>pd-medium</code> global, et ainsi de suite. Lire la colonne « sert », jamais le nom : un « small » de carte est plus grand qu'un « small » global.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">La carte de bien</p>
+  <p class="ds-lede" style="margin-bottom:24px">Le composant le plus vu du site. Image à fleur de bord, deux pastilles en absolu, une adresse, un titre, un séparateur, quatre caractéristiques. Le balisage ci-dessous est celui de la page d'accueil, à la virgule près.</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row is-top" style="gap:32px">
+
+      <a class="card property-item w-inline-block" href="#" style="width:380px;display:block">
+        <div class="card-picture property-item---image">
+          <img alt="" class="card-image" src="../../images/65cd223bbc413ea760a4a9c4_65c67df573089697f3d4af47_luxury-loft-san-francisco-default-image.jpeg">
+          <div class="badge-position-absolute property-badge-absolute">
+            <div class="property-badge" style="background-color:#8dc1ff;border-color:#669df0">À vendre</div>
+            <div class="badge secondary mid">4 250 000 CHF</div>
+          </div>
+        </div>
+        <div class="card-description property-description-02">
+          <div>
+            <div class="property-description-02---top">
+              <div class="text-neutral-700">
+                <div class="flex-horizontal justify-start top">
+                  <div class="inner-container icon-left-v1"><div class="icon-font-rounded">&#xe8a0;</div></div>
+                  <div class="paragraph-large">Chemin de Ruth 42, Cologny</div>
+                </div>
+              </div>
+            </div>
+            <h3 class="card-heading display-6 strong">Villa contemporaine avec vue lac</h3>
+          </div>
+          <div>
+            <div class="divider border-color-tertiary _32px"></div>
+            <div class="inner-container _330px">
+              <div class="property-info">
+                <div class="flex-horizontal justify-start gap-8px---flex-wrap"><img alt="" src="../../images/65cbc4fe70f3b8a352ee870a_space-icon.svg"><div class="text-neutral-600">257 m²</div></div>
+                <div class="flex-horizontal justify-start gap-8px---flex-wrap"><img alt="" src="../../images/65cbc4fd5037e02a110ead6f_bedroom-icon.svg"><div class="text-neutral-600">5</div></div>
+                <div class="flex-horizontal justify-start gap-8px---flex-wrap"><img alt="" src="../../images/65cbc4fdec949620f7f45d9e_bathroom-icon.svg"><div class="text-neutral-600">3</div></div>
+                <div class="flex-horizontal justify-start gap-8px---flex-wrap"><img alt="" src="../../images/65cbc4fe6a5d310054019450_car-icon.svg"><div class="text-neutral-600">2</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </a>
+
+      <a class="card property-item w-inline-block" href="#" style="width:380px;display:block">
+        <div class="card-picture property-item---image">
+          <img alt="" class="card-image" src="../../images/65cd2226ce7d1bb617605ed6_65c67d930b46febc9d8759fd_modern-loft-san-francisco-default-image.jpeg">
+          <div class="badge-position-absolute property-badge-absolute">
+            <div class="property-badge" style="background-color:white;border-color:#d3d3df">À louer</div>
+            <div class="badge secondary mid">3 900 CHF / mois</div>
+          </div>
+        </div>
+        <div class="card-description property-description-02">
+          <div>
+            <div class="property-description-02---top">
+              <div class="text-neutral-700">
+                <div class="flex-horizontal justify-start top">
+                  <div class="inner-container icon-left-v1"><div class="icon-font-rounded">&#xe8a0;</div></div>
+                  <div class="paragraph-large">Rue des Eaux-Vives 18, Genève</div>
+                </div>
+              </div>
+            </div>
+            <h3 class="card-heading display-6 strong">Appartement traversant, 4 pièces</h3>
+          </div>
+          <div>
+            <div class="divider border-color-tertiary _32px"></div>
+            <div class="inner-container _330px">
+              <div class="property-info">
+                <div class="flex-horizontal justify-start gap-8px---flex-wrap"><img alt="" src="../../images/65cbc4fe70f3b8a352ee870a_space-icon.svg"><div class="text-neutral-600">112 m²</div></div>
+                <div class="flex-horizontal justify-start gap-8px---flex-wrap"><img alt="" src="../../images/65cbc4fd5037e02a110ead6f_bedroom-icon.svg"><div class="text-neutral-600">3</div></div>
+                <div class="flex-horizontal justify-start gap-8px---flex-wrap"><img alt="" src="../../images/65cbc4fdec949620f7f45d9e_bathroom-icon.svg"><div class="text-neutral-600">2</div></div>
+                <div class="flex-horizontal justify-start gap-8px---flex-wrap"><img alt="" src="../../images/65cbc4fe6a5d310054019450_car-icon.svg"><div class="text-neutral-600">1</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </a>
+
+    </div>
+
+    <p class="ds-note"><strong>La pastille de statut porte ses couleurs en attribut <code>style</code>.</strong> « À vendre » est <code>background-color:#8dc1ff; border-color:#669df0</code>, « À louer » est <code>background-color:white; border-color:#d3d3df</code> — écrits dans le HTML de chaque carte, jamais dans une classe. Le statut est un champ de la base : la couleur est donc décidée à la publication, pas par le système. <span class="ds-warn">À reprendre</span> en deux classes, <code>.property-badge.is-sale</code> et <code>.is-rent</code>, avant d'ajouter un troisième statut.</p>
+
+    <p class="ds-note"><strong>Le <code>#669df0</code> de ce filet n'existe pas dans la palette.</strong> Il n'apparaît que là et dans les quatre jetons d'ombre <code>bs-secondary-*</code> — eux-mêmes jamais employés. C'est une couleur orpheline, servie sur le composant le plus visible du site.</p>
+
+    <p class="ds-note"><strong>Les caractéristiques sont en <code>.text-neutral-600</code>, soit 7,83:1 sur blanc.</strong> Elles étaient en <code>.text-neutral-400</code> — 2,04:1, un échec AA franc — sur les 304 occurrences du site. Corrigé : l'utilitaire <code>.text-neutral-600</code> n'existait pas dans la feuille, il a été ajouté à côté de ses cinq frères, puis la classe échangée sur les 19 pages concernées.</p>
+    <p class="ds-note"><strong>Les quatre icônes ont suivi.</strong> Elles codaient <code>#B4B4C5</code> en dur — c'est-à-dire <code>neutral--400</code>, la couleur qu'on venait de quitter : le texte serait passé au gris soutenu et les pictogrammes seraient restés pâles. Les quatre fichiers portent désormais <code>#51515C</code>. Le défaut de fond demeure : ce sont des SVG servis en <code>&lt;img&gt;</code>, donc ils ne suivront jamais <code>color</code> — il faut les repeindre à la main à chaque changement.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Anatomie</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Bloc</th><th>Classe</th><th>Rôle</th></tr>
+      <tr><td>Enveloppe</td><td class="ds-mono">.card.property-item</td><td>Le lien entier est cliquable — <code>&lt;a&gt;</code>, pas <code>&lt;div&gt;</code></td></tr>
+      <tr><td>Média</td><td class="ds-mono">.card-picture.property-item---image</td><td>Conteneur en position relative pour les pastilles</td></tr>
+      <tr><td>Image</td><td class="ds-mono">.card-image</td><td>À fleur de bord — d'où l'<code>overflow:hidden</code> de la carte</td></tr>
+      <tr><td>Pastilles</td><td class="ds-mono">.badge-position-absolute.property-badge-absolute</td><td>16 px des bords en bureau, 10 px en tablette, 8 px en mobile</td></tr>
+      <tr><td>Corps</td><td class="ds-mono">.card-description.property-description-02</td><td>Deux blocs empilés, séparés par le <code>.divider</code></td></tr>
+      <tr><td>Adresse</td><td class="ds-mono">.paragraph-large</td><td>18 px, précédée d'une icône de la police <em>Icon Rounded</em></td></tr>
+      <tr><td>Titre</td><td class="ds-mono">.card-heading.display-6.strong</td><td>26 px Gambetta 600 — un <code>h3</code></td></tr>
+      <tr><td>Séparateur</td><td class="ds-mono">.divider.border-color-tertiary._32px</td><td>1 px de <code>border-2</code>, 32 px de marge haute et basse</td></tr>
+      <tr><td>Caractéristiques</td><td class="ds-mono">.property-info</td><td>Quatre paires icône + valeur, icônes en SVG et non en police</td></tr>
+    </table></div>
+    <p class="ds-note"><strong>Les images de cette carte sont toutes décoratives.</strong> La photo porte <code>alt=""</code> parce que le <code>h3</code> qui la suit, dans le même lien, dit déjà de quel bien il s'agit — la lire deux fois n'apporte rien. Les quatre icônes de caractéristiques aussi, chacune étant collée à sa valeur. Un lecteur d'écran annonce donc : « lien, Chemin de Ruth 42, Cologny, Villa contemporaine avec vue lac, 257 m², 5, 3, 2 ».</p>
+    <p class="ds-note"><strong>Deux systèmes d'icônes dans une seule carte.</strong> L'épingle d'adresse vient de la police <em>Icon Rounded</em> ; la surface, les chambres, les salles d'eau et les places viennent de quatre fichiers SVG. Rien ne le justifie — et la conséquence est que ces quatre-là ne suivent pas la couleur du texte.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Cartes cliquables</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row is-top">
+      <a href="#" class="card sales-home---page-link" style="width:300px;padding:26px;text-align:left">
+        <p style="margin:0 0 6px;font-family:Gambetta,serif;font-size:20px;font-weight:600;color:#232327">Carte-lien</p>
+        <p style="margin:0;font-size:13px;color:#51515c">Au survol : l'ombre s'écrase de <code>0 2px 4px</code> à <code>0 1px 1px</code> et la carte se rétracte de 2 %. Elle s'enfonce, elle ne se soulève pas.</p>
+      </a>
+      <div style="flex:1;min-width:280px">
+        <p class="ds-note" style="margin-top:0"><strong>Une carte cliquable descend, elle ne monte pas.</strong> Deux variantes seulement font l'inverse : <code>.card.plan-card</code> monte de 3 px au survol, <code>.card.buy-now</code> se rétracte comme les autres. Le geste par défaut du système est la rétraction — <code>scale3d(.98, .98, 1.01)</code>, 0,3 s.</p>
+        <p class="ds-note"><strong>Le <code>.card</code> est souvent un <code>&lt;a&gt;</code>.</strong> Carte de bien, carte d'article, carte d'agent : l'élément entier est le lien. Ne pas y imbriquer un second lien — un <code>&lt;a&gt;</code> dans un <code>&lt;a&gt;</code> est invalide et casse la navigation au clavier.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

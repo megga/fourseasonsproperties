@@ -1,0 +1,9 @@
+{
+  "type": "module",
+  "scripts": {
+    "test": "node tests/myproperties-worker.test.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.60.0"
+  }
+}

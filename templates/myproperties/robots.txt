@@ -1,0 +1,16 @@
+# My Properties — myproperties.ch
+#
+# Ce fichier est court, et c'est voulu : ce qui n'a pas à être public ne part
+# pas en production. Le design system n'y figure plus — il n'est plus déployé
+# du tout, voir .github/workflows/deploy-myproperties.yml, qui fabrique un dossier de
+# déploiement et l'en retire. Interdire une adresse qui n'existe pas ne
+# protège rien.
+#
+# Les mandats confidentiels n'y figurent pas non plus, et pour une autre
+# raison : une ligne Disallow est une adresse publiée. Ces fiches se protègent
+# par le mot de passe de _worker.js, qui répond 401 et pose un X-Robots-Tag.
+
+User-agent: *
+Disallow: /__acces
+
+Sitemap: https://myproperties.ch/sitemap.xml

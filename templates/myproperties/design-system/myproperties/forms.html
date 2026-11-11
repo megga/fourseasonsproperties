@@ -1,0 +1,182 @@
+<!-- @dsCard group="Composants" name="Formulaires" subtitle="Champ, aire de texte, case, radio, interrupteur, recherche, états" viewport="1440x4658" -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>My Properties X — Formulaires</title>
+<link rel="stylesheet" href="../../css/myproperties.c23b11dc7.css">
+<link rel="stylesheet" href="../../css/myproperties-focus.css">
+<link rel="stylesheet" href="ds.css">
+</head>
+<body class="ds">
+<div class="ds-wrap">
+
+<div class="ds-head">
+  <p class="ds-eyebrow">Composants · 04</p>
+  <h1 class="ds-title">Formulaires</h1>
+  <p class="ds-lede">Un champ en pilule, une aire de texte à coins de carte, et une étiquette en Gambetta 18 px — plus grosse que le texte qu'elle annonce. Le formulaire est le seul endroit du système où la typographie de titre descend sur un contrôle.</p>
+</div>
+
+<section class="ds-section">
+  <p class="ds-section-title">Le champ</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-split">
+      <div>
+        <label for="d1">Nom complet</label>
+        <input class="input w-input" id="d1" maxlength="256" placeholder="Camille Dubois" type="text">
+        <p class="ds-caption">Au repos — 48 px de haut, rayon pilule, filet <code>border-3</code>, ombre <code>0 1px 3px</code>.</p>
+      </div>
+      <div>
+        <label for="d2">Adresse e-mail</label>
+        <input class="input w-input" id="d2" maxlength="256" placeholder="camille@exemple.ch" type="email" value="camille@exemple.ch">
+        <p class="ds-caption">Rempli — le texte passe en <code>texts--04</code>, l'invite était en <code>texts--02</code>.</p>
+      </div>
+    </div>
+    <div class="ds-split" style="margin-top:24px">
+      <div>
+        <label for="d3">Champ petit</label>
+        <input class="input small w-input" id="d3" maxlength="256" placeholder="42 px de haut" type="text">
+        <p class="ds-caption"><code>.input.small</code> — 42 px, corps 12 px.</p>
+      </div>
+      <div>
+        <label for="d4">Avec icône à gauche</label>
+        <div class="input-wrapper">
+          <div class="input-icon-wrapper"><div class="icon-font-rounded">&#xe8a0;</div></div>
+          <input class="input icon-left w-input" id="d4" maxlength="256" placeholder="Ville ou quartier" type="text">
+        </div>
+        <p class="ds-caption"><code>.icon-left</code> pousse le texte à 36 px ; l'icône est un <code>.input-icon-wrapper</code> en absolu à 16 px.</p>
+      </div>
+    </div>
+    <div class="ds-scroll" style="margin-top:24px"><table class="ds-table">
+      <tr><th>État</th><th>Ce qui change</th><th>Durée</th></tr>
+      <tr><td>Repos</td><td class="ds-mono">filet border-3 · ombre 0 1px 3px</td><td>—</td></tr>
+      <tr><td>Survol</td><td class="ds-mono">filet → border-4 (#b4b4c5)</td><td class="ds-mono">.3s</td></tr>
+      <tr><td>Focus</td><td class="ds-mono">filet → accent (#0c1836) · ombre à 0</td><td class="ds-mono">.3s</td></tr>
+      <tr><td>Erreur</td><td><span class="ds-fail">aucune règle sur le champ</span></td><td>—</td></tr>
+      <tr><td>Désactivé</td><td><span class="ds-fail">aucune règle</span></td><td>—</td></tr>
+    </table></div>
+    <p class="ds-note"><strong>Le champ était le seul contrôle à marquer son focus</strong> — filet au marine, ombre à zéro. Il porte désormais, comme tout le reste, l'anneau bicolore de <code>myproperties-focus.css</code> : le filet d'accent reste et se fond en 0,3 s, l'anneau apparaît instantanément par-dessus.</p>
+    <p class="ds-note"><strong>Un réglage propre aux champs.</strong> Ils héritent de <code>transition: box-shadow .3s</code> : sans correctif, le liseré blanc — la seule part de l'anneau visible sur fond sombre — aurait mis 300 ms à venir. La feuille de focus retire <code>box-shadow</code> de la liste des transitions et garde le reste.</p>
+    <p class="ds-note"><strong>La validation par champ existe — elle est native.</strong> Les champs portent <code>required</code> et leur <code>type</code>, et le formulaire n'est pas en <code>novalidate</code> : à l'envoi, le navigateur bloque, place le focus sur le premier champ fautif et affiche sa bulle. Ce n'est pas le système qui la fournit, c'est le navigateur — d'où un message dans la langue du navigateur, jamais dans celle de la page.</p>
+    <p class="ds-note"><strong>L'échec d'envoi, lui, est bien annoncé.</strong> Le runtime Webflow prépare les deux blocs d'état dès l'initialisation : <code>role="region"</code>, <code>tabindex="-1"</code> et un <code>aria-label</code> (« Contact Form 01 failure »). À l'échec il affiche le bloc <em>et y déplace le focus</em> — vérifié dans l'arbre d'accessibilité : <code>{ role: "region", name: "Contact Form 01 failure", focused: true }</code>. Un lecteur d'écran l'énonce donc. Ajouter <code>role="alert"</code> dans le HTML est inutile : le runtime le remplace au chargement.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">L'étiquette</p>
+  <div class="ds-panel is-surface">
+    <div style="max-width:520px">
+      <label for="d5">Message</label>
+      <textarea class="text-area w-input" id="d5" maxlength="5000" placeholder="Décrivez votre projet…"></textarea>
+    </div>
+    <p class="ds-note"><strong>L'étiquette est plus grosse que le champ.</strong> <code>label</code> sort en Gambetta 18 px 600 ; le texte saisi est en Poppins 14 px. C'est délibéré et c'est la signature des formulaires du site — mais cela veut dire qu'une étiquette longue casse le rythme d'une grille à deux colonnes. Garder les étiquettes à trois mots.</p>
+    <p class="ds-note"><strong>L'aire de texte ne prend pas le rayon pilule.</strong> Elle emploie <code>dropdowns--br-medium</code> (16 px) là où le champ prend <code>br-pill</code>. Hauteur 168 px au repos, plafonnée à 200 px ; <code>.small</code> descend à 128 px.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Cases, radios, interrupteurs</p>
+  <div class="ds-split">
+    <div class="ds-panel is-surface">
+      <span class="ds-tag">Cases à cocher</span>
+      <label class="w-checkbox checkbox-wrapper">
+        <input type="checkbox" class="w-checkbox-input checkbox" id="c1">
+        <span class="checkbox-text w-form-label" for="c1">Recevoir les nouvelles annonces</span>
+      </label>
+      <label class="w-checkbox checkbox-wrapper" style="margin-top:12px">
+        <input type="checkbox" class="w-checkbox-input checkbox" id="c2" checked>
+        <span class="checkbox-text w-form-label" for="c2">J'accepte la politique de confidentialité</span>
+      </label>
+      <label class="w-checkbox checkbox-wrapper small" style="margin-top:12px">
+        <input type="checkbox" class="w-checkbox-input checkbox small" id="c3">
+        <span class="checkbox-text w-form-label" for="c3">Variante <code>.small</code> — 14 px</span>
+      </label>
+      <p class="ds-caption">18 px, rayon <code>br-small</code> (4 px), coche en SVG sur fond accent. <code>.circle</code> la rend ronde et bascule le fond sur <code>secondary--100</code>.</p>
+    </div>
+    <div class="ds-panel is-surface">
+      <span class="ds-tag">Boutons radio</span>
+      <label class="w-radio radio-button-wrapper">
+        <input type="radio" name="r" class="w-form-formradioinput radio-button w-radio-input" id="r1">
+        <span class="radio-button-label w-form-label" for="r1">Acheter</span>
+      </label>
+      <label class="w-radio radio-button-wrapper" style="margin-top:12px">
+        <input type="radio" name="r" class="w-form-formradioinput radio-button w-radio-input" id="r2" checked>
+        <span class="radio-button-label w-form-label" for="r2">Louer</span>
+      </label>
+      <p class="ds-caption">Même géométrie que la case, sans le rayon : le navigateur impose le cercle.</p>
+      <span class="ds-tag" style="margin-top:24px">Interrupteur</span>
+      <label class="toggle-wrapper">
+        <div class="toggle-item-wrapper">
+          <input class="toggle-input" id="ds-toggle" role="switch" type="checkbox">
+          <span class="toggle-button-wrapper"><span class="toggle-button-bg"></span><span class="toggle-button-circle-inside"></span></span>
+        </div>
+        <span>Alerte par courriel</span>
+      </label>
+      <label class="toggle-wrapper small" style="margin-top:14px">
+        <div class="toggle-item-wrapper">
+          <input class="toggle-input" id="ds-toggle-small" role="switch" type="checkbox" checked>
+          <span class="toggle-button-wrapper small"><span class="toggle-button-bg"></span><span class="toggle-button-circle-inside small"></span></span>
+        </div>
+        <span>Variante <code>.small</code>, active</span>
+      </label>
+      <p class="ds-caption">32 × 18 px, ou 24 × 14 en <code>.small</code>. Essayez à la tabulation puis à la barre d'espace : ce sont de vrais interrupteurs.</p>
+    </div>
+  </div>
+  <p class="ds-note"><strong>L'interrupteur était trois <code>&lt;div&gt;</code>, il est maintenant un <code>&lt;input type="checkbox" role="switch"&gt;</code>.</strong> L'ancien ne pouvait ni être atteint au clavier, ni être annoncé, et son état ne vivait que dans une interaction Webflow — <code>a-123</code> au premier clic, <code>a-122</code> au second. L'<code>&lt;input&gt;</code> est masqué à l'œil mais présent pour le clavier et les lecteurs d'écran ; les trois <code>&lt;span&gt;</code> ne sont plus que la peau, pilotée par <code>:checked</code>.</p>
+  <p class="ds-note"><strong>Les valeurs sont celles de l'ancienne interaction, au pixel.</strong> Opacité du fond 0 → 1 en 300 ms, translation du cercle de 13 px — 9 px en <code>.small</code>. Relevées dans <code>runtime.js</code> avant la reprise, pour que le mouvement reste identique. Le composant ne dépend plus d'aucun script : retirer <code>data-w-id</code> a suffi à le détacher.</p>
+  <p class="ds-note"><strong>L'arbre d'accessibilité le voit désormais ainsi :</strong> <code>{ role: "switch", name: "…", checked: false }</code>. La barre d'espace bascule, l'anneau de focus s'affiche sur la peau, et le clic à la souris ne l'affiche pas.</p>
+  <p class="ds-note"><strong>Une faute de frappe est gravée dans les jetons.</strong> <code>--components--checkboxes-radio-<em>toogles</em>--*</code> pour la géométrie, <code>--components--checkboxes-radio<em>s</em>-toogles--*</code> pour les gouttières : deux orthographes, et « toggles » écrit « toogles » dans les deux. Le site s'en sert : ne pas corriger sans réécrire les règles qui les consomment.</p>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">La barre de recherche</p>
+  <div class="ds-panel is-surface">
+    <div class="input-wrapper" style="max-width:560px">
+      <input class="input button-right w-input" maxlength="256" placeholder="Ville, quartier ou code postal" type="text">
+      <a href="#" class="primary-button small inside-input w-button" style="width:auto">Rechercher</a>
+    </div>
+    <p class="ds-note">Le motif le plus répété du site : un <code>.input.button-right</code> (40 % de rembourrage à droite) et un <code>.primary-button.small.inside-input</code> posé en absolu à 6 px des bords. Sous 767 px, le bouton quitte l'absolu et descend sous le champ, en pleine largeur.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Un formulaire entier</p>
+  <div class="ds-panel">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:720px">
+      <div><label for="f1">Nom complet</label><input class="input w-input" id="f1" placeholder="Camille Dubois" type="text"></div>
+      <div><label for="f2">Adresse e-mail</label><input class="input w-input" id="f2" placeholder="camille@exemple.ch" type="email"></div>
+      <div><label for="f3">Téléphone</label><input class="input w-input" id="f3" placeholder="+41 22 000 00 00" type="tel"></div>
+      <div><label for="f4">Objet</label><input class="input w-input" id="f4" placeholder="ex. Estimation" type="text"></div>
+      <div style="grid-column:1/-1"><label for="f5">Message</label><textarea class="text-area w-input" id="f5" placeholder="Décrivez votre projet…"></textarea></div>
+      <div style="grid-column:1/-1"><input class="primary-button large w-button" type="submit" value="Envoyer le message" style="width:auto"></div>
+    </div>
+    <p class="ds-note">Grille à deux colonnes, gouttière 24 px (<code>grid-gap--default</code>), le message et le bouton à cheval sur les deux. C'est la structure des formulaires de contact et de dépôt d'annonce, à l'identique.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Messages d'état</p>
+  <div class="ds-split">
+    <div class="ds-panel is-surface">
+      <div class="success-message-wrapp">
+        <div>
+          <div class="icon-font-rounded success-message-icon top-large">&#xe832;</div>
+          <div class="mg-top-default"><div class="text-titles"><div class="display-5 mid">Merci, nous revenons vers vous</div></div></div>
+          <div class="mg-top-extra-small"><p class="paragraph-medium">Votre message est bien arrivé. Notre équipe vous répond sous 24 heures ouvrées.</p></div>
+        </div>
+      </div>
+      <p class="ds-caption">Le succès <strong>remplace</strong> le formulaire : icône 60 px, titre 20 px, paragraphe. Fond transparent, aucun rembourrage.</p>
+    </div>
+    <div class="ds-panel is-surface">
+      <div class="error-message-wrapper"><div>Une erreur est survenue. Merci de réessayer.</div></div>
+      <p class="ds-caption" style="margin-top:24px">L'échec s'ajoute <strong>sous</strong> le formulaire : texte <code>system--red-400</code> sur fond transparent, sans icône, sans fond, sans filet.</p>
+      <p class="ds-note"><strong>Les deux messages ne sont pas symétriques.</strong> Le succès est un écran, l'échec est une ligne — sans icône, sans fond, sans filet.</p>
+    <p class="ds-note"><strong>Et surtout : le succès est du code mort.</strong> Les 80 formulaires du site sont encore câblés sur l'API de Webflow — un <code>POST</code> vers <code>webflow.com/api/v1/form/65c63d86d1cc1805973df137</code>, l'identifiant du gabarit d'origine. Le site n'y est plus rattaché : le runtime bascule sur l'échec <strong>quel que soit le résultat</strong>. Testé avec un échec réseau, un 404 et un 200 : les trois donnent « Oops! Something went wrong. » Aucun visiteur ne peut envoyer un formulaire.</p>
+    <p class="ds-note"><strong>Le nom, le courriel, le téléphone et le message partent chez un tiers.</strong> Le <code>POST</code> est bien émis avant d'échouer. C'est la seule requête sortante qui subsiste sur un site dont le dépôt revendique l'autonomie. À trancher avant toute mise en ligne : brancher un vrai point de collecte, ou neutraliser l'envoi.</p>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

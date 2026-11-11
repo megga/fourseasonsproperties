@@ -1,0 +1,9 @@
+{
+  "projectId": "6eb1d12d-2630-49e8-ab24-d93c426f1ea9",
+  "pkg": "myproperties-x",
+  "globalName": "MyPropertiesX",
+  "shape": "package",
+  "offScript": true,
+  "buildCmd": "node .design-sync/build.mjs",
+  "readmeHeader": ".design-sync/conventions.md"
+}

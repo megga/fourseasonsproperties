@@ -1,0 +1,539 @@
+{
+ "_lecture": "Contenu éditorial des pages accueil, à propos, FAQ, dépôt d'annonce et contact. Consommé par scripts/myproperties-pages.py. La barre verticale « | » marque l'endroit où le gabarit ouvre un <span class=\"text-no-wrap\"> : ce qui la suit ne se coupera pas en fin de ligne. Les trois chiffres du portefeuille ne figurent pas ici : ils se recalculent depuis config/myproperties-objets.json.",
+ "agence": {
+  "adresse": "Rue du Rhône 84, 1204 Genève",
+  "email": "hello@myproperties.ch",
+  "en": {
+   "adresse": "Rue du Rhône 84, 1204 Geneva"
+  }
+ },
+ "accueil": {
+  "titre": "Des propriétés d'exception, de Cologny | à Chamonix",
+  "description": "Courtage de propriétés de prestige à Genève, sur La Côte vaudoise et au pied du Mont-Blanc. Vente, location et mandats confidentiels, suivis par un seul courtier.",
+  "chapo": "Vente et location de biens de prestige à Genève, sur La Côte vaudoise et au pied du Mont-Blanc — dont une part | ne paraît nulle part.",
+  "images": [
+   [
+    "chateau-choully-01.jpg",
+    "Le château de Choully, demeure du XVIIIᵉ siècle posée au milieu des vignes"
+   ]
+  ],
+  "presentation": {
+   "titre": "Un courtier, | pas une vitrine",
+   "images": [
+    [
+     "cologny-07-facade.jpg",
+     "Façade d'une maison de maître à Cologny, un matin d'été"
+    ],
+    [
+     "perroy-01.jpg",
+     "Piscine à débordement face au Léman, sur les hauteurs de Perroy"
+    ]
+   ],
+   "chapo": "Sur les deux dernières années, le canton a vu septante-trois ventes résidentielles au-dessus de dix millions de francs, dont neuf sur dix à Cologny et Vandœuvres. À cette échelle, publier une annonce n'élargit pas l'audience.",
+   "corps": "Le nombre d'acquéreurs capables et désireux d'acheter une propriété de ce rang se compte : les connaître vaut mieux que les attendre. Chaque mandat est suivi par une seule personne, de l'estimation à l'inscription au registre foncier — et une part du portefeuille ne se publie pas.",
+   "lien": "À propos de l'agence"
+  },
+  "appel": {
+   "titre": "Commencez par voir | ce qui existe",
+   "images": [
+    [
+     "chateau-choully-08.jpg",
+     "Porte d'entrée en chêne du château de Choully, à Satigny"
+    ],
+    [
+     "cologny-propriete-unique-09.jpg",
+     "Enfilade ouverte sur le lac, dans une propriété de Cologny"
+    ]
+   ],
+   "chapo": "Villas de maître, attiques du centre-ville, un château dans les vignes, un triplex face au Mont-Blanc. Le portefeuille se filtre par commune, | par type et par transaction."
+  },
+  "etapes": {
+   "titre": "Trois étapes, | et rien de plus",
+   "liste": [
+    [
+     "1. Dites-nous ce que | vous cherchez",
+     "Commune, surface, budget, calendrier. Plus le cadre est net, | plus la sélection l'est."
+    ],
+    [
+     "2. Nous vous ouvrons | les portes",
+     "Y compris celles des biens qui ne sont annoncés nulle part, et que vous ne trouveriez | sur aucun portail."
+    ],
+    [
+     "3. Nous allons jusqu'au | registre foncier",
+     "Promesse de vente, conditions suspensives, consignation de l'impôt, acte notarié : | rien ne se règle tout seul."
+    ]
+   ]
+  },
+  "articles": {
+   "chapo": "Ce que disent les chiffres officiels, ce que change la loi, et ce qui se paie | sans figurer dans le prix.",
+   "lien": "Voir tous les articles"
+  },
+  "en": {
+   "titre": "Exceptional properties, from Cologny | to Chamonix",
+   "description": "Brokerage of distinguished properties in Geneva, on the Vaud Côte and at the foot of Mont Blanc. Sales, lettings and confidential mandates, each handled by a single broker.",
+   "chapo": "Sale and rental of distinguished properties in Geneva, on the Vaud Côte and at the foot of Mont Blanc — part of which | appears nowhere.",
+   "images": [
+    "The Château de Choully, an eighteenth-century residence set among the vines"
+   ],
+   "presentation": {
+    "titre": "One broker, | not a shop window",
+    "images": [
+     "Façade of a manor house in Cologny, one summer morning",
+     "Infinity pool facing Lake Geneva, on the heights of Perroy"
+    ],
+    "chapo": "Over the past two years the canton has seen seventy-three residential sales above ten million francs, nine in ten of them in Cologny and Vandœuvres. At that scale, publishing a listing does not widen the audience.",
+    "corps": "The number of buyers able and willing to acquire a property of this rank can be counted: knowing them is better than waiting for them. Every mandate is handled by one person, from valuation to entry in the land register — and part of the portfolio is never published.",
+    "lien": "About the agency"
+   },
+   "appel": {
+    "titre": "Start by seeing | what exists",
+    "images": [
+     "Oak front door of the Château de Choully, in Satigny",
+     "Enfilade opening onto the lake, in a Cologny property"
+    ],
+    "chapo": "Manor villas, city-centre penthouses, a château among the vines, a triplex facing Mont Blanc. The portfolio can be filtered by location, | by type and by transaction."
+   },
+   "etapes": {
+    "titre": "Three steps, | and no more",
+    "liste": [
+     [
+      "1. Tell us what | you are looking for",
+      "Location, area, budget, timing. The sharper the brief, | the sharper the selection."
+     ],
+     [
+      "2. We open | the doors",
+      "Including those of properties advertised nowhere, and that you would find | on no portal."
+     ],
+     [
+      "3. We go as far as the | land register",
+      "Promise of sale, conditions precedent, tax deposit, notarial deed: | none of it settles itself."
+     ]
+    ]
+   },
+   "articles": {
+    "chapo": "What the official figures say, what the law changes, and what is paid for | without appearing in the price.",
+    "lien": "Browse all posts"
+   }
+  }
+ },
+ "apropos": {
+  "titre": "À propos de notre agence | immobilière",
+  "description": "My Properties, agence immobilière genevoise : trois courtiers, une trentaine de propriétés de prestige, et des mandats dont une part n'est jamais annoncée.",
+  "images": [
+   [
+    "geneve-quai-gustave-ador-04.jpg",
+    "Le jet d'eau vu depuis un balcon du quai Gustave-Ador"
+   ],
+   [
+    "vandoeuvres-maitre-01.jpg",
+    "Villa de maître et son parc à Vandœuvres, en automne"
+   ]
+  ],
+  "chiffres": {
+   "titre": "Le portefeuille | en chiffres",
+   "chapo": "Trois chiffres, tenus à jour.",
+   "blocs": [
+    {
+     "cle": "biens",
+     "bref": "Biens au portefeuille",
+     "titre": "Biens au portefeuille",
+     "corps": "Villas, attiques, propriétés de campagne et chalets. | À vendre et à louer."
+    },
+    {
+     "cle": "communes",
+     "bref": "Communes couvertes",
+     "titre": "Communes",
+     "corps": "De Cologny à Perroy, | et jusqu'à Chamonix."
+    },
+    {
+     "cle": "confidentiels",
+     "bref": "Mandats à prix confidentiel",
+     "titre": "Mandats à prix confidentiel",
+     "corps": "Un bien sur deux n'affiche pas son prix. | C'est le vendeur qui le demande."
+    }
+   ]
+  },
+  "but": {
+   "titre": "Notre métier tient | en une phrase",
+   "images": [
+    [
+     "chateau-choully-13.jpg",
+     "Chambre d'apparat du château de Choully, boiseries et alcôve d'origine"
+    ],
+    [
+     "perroy-10.jpg",
+     "Escalier sculptural d'une propriété contemporaine, à Perroy"
+    ]
+   ],
+   "corps": "Trouver le bon acquéreur pour un bien rare, | sans l'annoncer à toute la ville."
+  },
+  "valeurs": {
+   "titre": "Ce sur quoi nous ne | transigeons pas",
+   "liste": [
+    [
+     "Discrétion",
+     "Un bien sur deux part sans annonce : ni prix, ni adresse, ni photos en ligne. Nous le montrons aux acquéreurs que nous connaissons déjà."
+    ],
+    [
+     "Justesse",
+     "Nous estimons sur des ventes comparables et récentes, pas sur une moyenne de quartier. Vous voyez les chiffres."
+    ],
+    [
+     "Continuité",
+     "Le courtier qui vous reçoit est celui qui signera chez le notaire. Personne ne reprend votre dossier en route."
+    ],
+    [
+     "Franchise",
+     "Si votre prix est trop haut, nous vous le disons avant de signer le mandat. Il nous arrive de ne pas le signer."
+    ]
+   ]
+  },
+  "bureau": {
+   "titre": "Nous rencontrer",
+   "ville": "Genève",
+   "corps": "Au bureau, chez vous ou sur place. | Écrivez-nous, nous convenons de l'heure.",
+   "image": "florissant-07-balcon-vue.jpg",
+   "image_alt": "Vue sur les toits de Genève et le Salève depuis un balcon de Florissant"
+  },
+  "equipe": {
+   "titre": "Trois courtiers, | un seul par dossier"
+  },
+  "en": {
+   "titre": "About our estate | agency",
+   "description": "My Properties, a Geneva estate agency: three brokers, some thirty distinguished properties, and mandates of which a share is never advertised.",
+   "images": [
+    "The Jet d'Eau seen from a balcony on the quai Gustave-Ador",
+    "Manor villa and its grounds in Vandœuvres, in autumn"
+   ],
+   "chiffres": {
+    "titre": "The portfolio | in figures",
+    "chapo": "Three figures, kept up to date.",
+    "blocs": [
+     {
+      "bref": "Properties in the portfolio",
+      "titre": "Properties in the portfolio",
+      "corps": "Villas, penthouses, country properties and chalets. | For sale and to rent."
+     },
+     {
+      "bref": "Municipalities covered",
+      "titre": "Municipalities",
+      "corps": "From Cologny to Perroy, | and as far as Chamonix."
+     },
+     {
+      "bref": "Mandates at a confidential price",
+      "titre": "Mandates at a confidential price",
+      "corps": "One property in two does not show its price. | It is the seller who asks."
+     }
+    ]
+   },
+   "but": {
+    "titre": "Our work fits | in one sentence",
+    "images": [
+     "State bedroom of the Château de Choully, original panelling and alcove",
+     "Sculptural staircase of a contemporary property, in Perroy"
+    ],
+    "corps": "Finding the right buyer for a rare property, | without announcing it to the whole city."
+   },
+   "valeurs": {
+    "titre": "What we will not | compromise on",
+    "liste": [
+     [
+      "Discretion",
+      "One property in two sells without a listing: no price, no address, no photographs online. We show it to buyers we already know."
+     ],
+     [
+      "Accuracy",
+      "We value on comparable and recent sales, not on a neighbourhood average. You see the figures."
+     ],
+     [
+      "Continuity",
+      "The broker who receives you is the one who will sign at the notary's. Nobody takes over your file along the way."
+     ],
+     [
+      "Candour",
+      "If your price is too high, we say so before signing the mandate. Sometimes we do not sign it."
+     ]
+    ]
+   },
+   "bureau": {
+    "titre": "Meet us",
+    "ville": "Geneva",
+    "corps": "At the office, at your home or on site. | Write to us and we will agree a time.",
+    "image_alt": "View over the rooftops of Geneva and the Salève from a balcony in Florissant"
+   },
+   "equipe": {
+    "titre": "Three brokers, | one per file"
+   }
+  }
+ },
+ "faq": {
+  "titre": "Questions fréquentes",
+  "description": "Commission, frais d'acquisition, Lex Koller, LDTR, impôt sur les gains immobiliers, zone villas : les réponses de My Properties, sources genevoises à l'appui.",
+  "image": "chateau-choully-08.jpg",
+  "chapo": "Les questions qui reviennent avant un mandat, avec des réponses qui renvoient au droit genevois | plutôt qu'à un usage.",
+  "rubriques": [
+   {
+    "onglet": "Travailler avec nous",
+    "questions": [
+     [
+      "Quelle est votre commission | de courtage ?",
+      "Elle se fixe au mandat, selon le bien, le prix visé et le mode de commercialisation retenu. Elle est écrite avant toute signature, et nous l'expliquons ligne par ligne. Un point que les vendeurs découvrent souvent tard : la commission de courtage compte parmi les impenses, et vient donc en déduction du gain imposable au même titre que les frais d'acquisition et d'aliénation."
+     ],
+     [
+      "Qu'appelez-vous un mandat | off-market ?",
+      "Un bien que nous présentons à des acquéreurs identifiés, sans annonce, sans photographies en ligne et sans adresse publiée. Ce n'est pas une garantie de meilleur prix : c'est une garantie de meilleur contrôle. Un bien confidentiel mal estimé reste invendu aussi longtemps qu'un bien annoncé mal estimé — simplement, personne ne le voit, et le vendeur s'en aperçoit plus tard."
+     ],
+     [
+      "Comment estimez-vous | un bien ?",
+      "Sur les transactions comparables, et sur elles seules. Les modèles hédonistes qui font tourner l'essentiel du parc suisse cessent de fonctionner ici, faute de comparables : à Cologny, l'office cantonal de la statistique a retenu vingt-neuf ventes de maisons pour toute l'année 2024. Une propriété de ce rang ne se compare pas à trente autres, mais à trois ou quatre — dont certaines n'ont jamais été annoncées."
+     ],
+     [
+      "Combien de temps | prend une vente ?",
+      "Aucune série publique ne mesure le délai d'un bien à plusieurs millions : les durées qui circulent sur ce segment sont des ordres de grandeur d'agence, jamais des mesures. Le calendrier juridique, lui, se compte : promesse de vente en la forme authentique, conditions suspensives, consignation de l'impôt entre les mains du notaire, puis inscription au registre foncier. Comptez des semaines — et des mois si un droit de préemption s'ouvre."
+     ]
+    ]
+   },
+   {
+    "onglet": "Acheter",
+    "questions": [
+     [
+      "Quels frais s'ajoutent au prix | pour l'acheteur ?",
+      "À Genève, le droit d'enregistrement est de 3 % du prix, à la charge de l'acquéreur. S'y ajoutent l'émolument du registre foncier — 0,21 % du prix, au maximum 40'000 francs par opération — et la rémunération du notaire, de l'ordre de 0,7 % tout compris. L'ensemble est dégressif : près de 4 % autour du million, moins de 3,7 % à trois millions. La cédule hypothécaire est un poste à part, que beaucoup de budgets oublient."
+     ],
+     [
+      "Peut-on acheter à Genève | sans être suisse ?",
+      "Cela dépend de la nationalité, du domicile et du titre de séjour — jamais du seul passeport. Un ressortissant de l'UE ou de l'AELE domicilié en Suisse achète librement, permis B ou C, immeuble de rendement compris. Un ressortissant d'un État tiers y parvient avec un permis C ; avec un permis B, seule sa résidence principale échappe à l'autorisation. Une révision de la Lex Koller est en préparation depuis avril 2026 : rien n'est encore en vigueur, et tout va dans le sens d'un accès plus étroit."
+     ],
+     [
+      "Puis-je agrandir | une villa en zone 5 ?",
+      "Dans la limite du rapport des surfaces : un quart de la parcelle hors sol, porté à 27,5 % en haute performance énergétique et à 30 % en très haute performance. Le sous-sol obéit à son propre plafond — 20 % de la parcelle — qui englobe la cave, le spa et les locaux techniques : ils se partagent une même enveloppe. Et depuis novembre 2020, toute demande doit préserver une surface en pleine terre, que la marche à suivre cantonale situe à 40 %."
+     ],
+     [
+      "Un bien classé ou inscrit, | qu'est-ce que cela change ?",
+      "Beaucoup, et pas ce qu'on croit. Le recensement, qui couvre tous les bâtiments antérieurs à 1985, n'a aucune valeur juridique. L'inscription à l'inventaire impose le maintien de l'immeuble et suspend les travaux le temps de l'enquête. Le classement, lui, ouvre à la commune un droit de préemption légal : elle notifie sa décision dans les soixante jours dès le dépôt de l'acte au registre foncier, et si elle renonce, le Conseil d'État en a trente de plus."
+     ]
+    ]
+   },
+   {
+    "onglet": "Vendre et fiscalité",
+    "questions": [
+     [
+      "Quel impôt paie-t-on | sur la plus-value ?",
+      "L'impôt genevois sur les bénéfices et gains immobiliers ne dépend pas du montant du gain, mais de la seule durée de détention : 50 % en dessous de deux ans, puis par paliers jusqu'à 2 % au-delà de vingt-cinq ans. Ce dernier taux est récent — jusqu'au 31 décembre 2024, vingt-cinq ans de détention exonéraient totalement. Et la durée ne part pas toujours de votre achat : en cas de succession ou de donation, elle remonte au défunt ou au donateur."
+     ],
+     [
+      "Puis-je vendre un appartement | actuellement loué ?",
+      "Pas librement. La LDTR soumet à autorisation l'aliénation d'un appartement jusqu'alors offert en location, et n'ouvre que des portes énumérées. La vente au locataire en place suppose trois conditions cumulatives, dont l'accord formel de soixante pour cent des locataires de l'immeuble — les locataires, non les logements. Les villas en cinquième zone et les maisons ne comportant qu'un seul logement, elles, ne sont pas concernées."
+     ],
+     [
+      "Faut-il un CECB | avant de vendre ?",
+      "Le vrai sujet n'est pas le certificat : c'est l'indice de dépense de chaleur, public pour chaque bâtiment sur le système d'information du territoire genevois. Un acheteur sérieux le consulte avant la visite. Au-delà de 125 kWh par m² et par an, un audit et des mesures d'amélioration s'imposent ; au-delà de 222 kWh, des travaux dans les trente-six mois — un plafond qui descend à 180 kWh en 2027, puis à 153 kWh en 2031. Mieux vaut connaître son chiffre avant l'acquéreur."
+     ],
+     [
+      "La suppression de la valeur locative | change-t-elle quelque chose ?",
+      "Oui, à partir du 1er janvier 2029. La valeur locative disparaît pour les résidences principales comme secondaires, mais la déduction des frais d'entretien disparaît avec elle pour le propriétaire qui occupe son logement. Ces frais restent donc déductibles jusqu'au 31 décembre 2028. Les impenses, elles, continueront de venir en augmentation du prix d'acquisition dans le calcul du gain : la distinction entre entretien et plus-value deviendra centrale."
+     ]
+    ]
+   }
+  ],
+  "en": {
+   "titre": "Frequently asked questions",
+   "description": "Commission, acquisition costs, Lex Koller, LDTR, property gains tax, the villa zone: answers from My Properties, backed by Geneva sources.",
+   "chapo": "The questions that come up before a mandate, with answers that point to Geneva law | rather than to custom.",
+   "rubriques": [
+    {
+     "onglet": "Working with us",
+     "questions": [
+      [
+       "What is your brokerage | commission?",
+       "It is set in the mandate, according to the property, the price sought and the marketing approach chosen. It is written down before anything is signed, and we explain it line by line. One point sellers often discover late: brokerage commission counts among the impenses — allowable expenditure — and is therefore deducted from the taxable gain, on the same footing as acquisition and disposal costs."
+      ],
+      [
+       "What do you mean by an | off-market mandate?",
+       "A property we present to identified buyers, with no listing, no photographs online and no published address. It is not a guarantee of a better price: it is a guarantee of better control. A confidential property that is wrongly valued stays unsold just as long as an advertised one that is wrongly valued — only nobody sees it, and the seller finds out later."
+      ],
+      [
+       "How do you value | a property?",
+       "On comparable transactions, and on those alone. The hedonic models that run most of the Swiss housing stock stop working here, for want of comparables: in Cologny, the cantonal statistical office recorded twenty-nine house sales in the whole of 2024. A property of this rank is not compared with thirty others, but with three or four — some of which were never advertised."
+      ],
+      [
+       "How long does | a sale take?",
+       "No public series measures the time taken by a property worth several million: the durations that circulate about this segment are agency rules of thumb, never measurements. The legal timetable, by contrast, can be counted: promise of sale in authenticated form, conditions precedent, deposit of the tax with the notary, then entry in the land register. Reckon on weeks — and on months if a right of pre-emption is triggered."
+      ]
+     ]
+    },
+    {
+     "onglet": "Buying",
+     "questions": [
+      [
+       "What costs are added to the price | for the buyer?",
+       "In Geneva, registration duty is 3% of the price, borne by the buyer. To this are added the land registry fee — 0.21% of the price, capped at 40,000 francs per transaction — and the notary's remuneration, of the order of 0.7% all in. The total is regressive: close to 4% around a million, under 3.7% at three million. The mortgage certificate (cédule hypothécaire) is a separate item, and one that many budgets forget."
+      ],
+      [
+       "Can you buy in Geneva | without being Swiss?",
+       "It depends on nationality, residence and residence permit — never on the passport alone. An EU or EFTA national resident in Switzerland buys freely, on a B or C permit, investment property included. A third-country national can do so with a C permit; with a B permit, only their principal residence escapes the authorisation requirement. A revision of the Lex Koller has been in preparation since April 2026: nothing is yet in force, and everything points towards narrower access."
+      ],
+      [
+       "May I extend | a villa in zone 5?",
+       "Within the limits of the floor area ratio: a quarter of the plot above ground, raised to 27.5% for high energy performance and to 30% for very high performance. The basement obeys its own ceiling — 20% of the plot — which covers the cellar, the spa and the plant rooms: they share a single envelope. And since November 2020, every application must preserve an area of open ground, which the cantonal guidance puts at 40%."
+      ],
+      [
+       "A listed or inventoried property, | what does that change?",
+       "A great deal, and not what people expect. The census, which covers every building predating 1985, has no legal force. Entry in the inventory requires the building to be preserved and suspends works for the duration of the inquiry. Listing, for its part, gives the municipality a statutory right of pre-emption: it notifies its decision within sixty days of the deed being filed with the land registry, and if it declines, the Council of State has thirty more."
+      ]
+     ]
+    },
+    {
+     "onglet": "Selling and tax",
+     "questions": [
+      [
+       "What tax is paid | on the capital gain?",
+       "Geneva's tax on property profits and gains (IBGI) does not depend on the size of the gain, but solely on how long the property has been held: 50% below two years, then in steps down to 2% beyond twenty-five years. That last rate is recent — until 31 December 2024, twenty-five years of ownership meant full exemption. And the period does not always start with your purchase: in the case of inheritance or gift, it runs back to the deceased or the donor."
+      ],
+      [
+       "May I sell an apartment | that is currently let?",
+       "Not freely. The LDTR — the cantonal act on demolition, conversion and renovation of dwellings — makes the sale of an apartment previously offered for rent subject to authorisation, and opens only an enumerated set of doors. Selling to the sitting tenant requires three cumulative conditions, among them the formal agreement of sixty per cent of the building's tenants — the tenants, not the dwellings. Villas in zone 5 and houses containing a single dwelling are not affected."
+      ],
+      [
+       "Do I need a CECB | before selling?",
+       "The real question is not the certificate: it is the heat consumption index (IDC), public for every building on Geneva's territorial information system. A serious buyer looks it up before the viewing. Above 125 kWh per m² per year, an audit and improvement measures are required; above 222 kWh, works within thirty-six months — a ceiling that falls to 180 kWh in 2027, then to 153 kWh in 2031. Better to know your figure before the buyer does."
+      ],
+      [
+       "Does abolishing the imputed rental value | change anything?",
+       "Yes, from 1 January 2029. The imputed rental value (valeur locative) disappears for principal and secondary residences alike, but the deduction for maintenance costs disappears with it for owner-occupiers. Those costs therefore remain deductible until 31 December 2028. Allowable expenditure, by contrast, will continue to increase the acquisition price in the gain calculation: the distinction between maintenance and improvement will become central."
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "depot": {
+  "titre": "Confier un bien, à la vente | ou à la location",
+  "description": "Confier un bien à la vente ou à la location à Genève, sur La Côte vaudoise ou en Haute-Savoie. Estimation sur transactions comparables, mandat annoncé ou off-market.",
+  "chapo": "Décrivez le bien en quelques minutes. My Properties vous rappelle pour l'estimation et le mandat — publié sur le site, | ou gardé off-market.",
+  "image": "65cbb316a26f45efad58e4b0_home-v1-hero-image.jpg",
+  "en": {
+   "titre": "Entrust a property, for sale | or to rent",
+   "description": "Entrust a property for sale or rent in Geneva, on the Vaud Côte or in Haute-Savoie. Valuation on comparable transactions, advertised or off-market mandate.",
+   "chapo": "Describe the property in a few minutes. My Properties will call you back about the valuation and the mandate — published on the site, | or kept off-market."
+  }
+ },
+ "contact": {
+  "titre": "Une question, un bien, | un rendez-vous",
+  "description": "Écrire à My Properties, courtage de prestige à Genève : une question sur un bien, une estimation, un rendez-vous rue du Rhône.",
+  "image": "geneve-penthouse-01.jpg",
+  "confirmation": {
+   "titre": "Merci, votre message est parti",
+   "corps": "Le courtier de la commune vous répond directement. Votre adresse sert à cela, et à rien d'autre."
+  },
+  "cartes": {
+   "titre": "Nous joindre | autrement",
+   "liste": [
+    {
+     "titre": "Écrire | directement",
+     "corps": "Une question sur un bien, une visite, un rendez-vous.",
+     "lien": "hello@myproperties.ch",
+     "href": "mailto:hello@myproperties.ch"
+    },
+    {
+     "titre": "Confier | un bien",
+     "corps": "Vente ou location, annoncé ou off-market. Estimation sur transactions comparables.",
+     "lien": "Déposer une annonce",
+     "href": "submit-property"
+    },
+    {
+     "titre": "Discuter | en direct",
+     "corps": "Une question rapide, sans passer par le formulaire. Réponse aux heures de bureau.",
+     "lien": "Ouvrir le chat",
+     "href": "#"
+    }
+   ]
+  },
+  "bureau": {
+   "titre": "Le bureau, | rue du Rhône",
+   "chapo": "Les biens se visitent sur place. Le bureau, c'est pour le reste.",
+   "ville": "Genève",
+   "image": "geneve-penthouse-01.jpg",
+   "image_alt": "Les toits du centre de Genève depuis un dernier étage"
+  },
+  "questions": {
+   "titre": "Ce qu'on nous demande | souvent",
+   "liste": [
+    [
+     "Qui répond | à mon message ?",
+     "Le courtier de la commune : Grégory Lyonnet pour Cologny, Vandœuvres et Corsier ; Camille Mermoud pour Genève et Conches ; Léa Frossard pour Troinex, Satigny, Perroy et Chamonix. Sans commune, la demande arrive chez Grégory."
+    ],
+    [
+     "Faut-il un dossier | pour visiter ?",
+     "Pas pour un bien annoncé : la première visite se fait sans pièce justificative. Pour un mandat off-market, oui — le propriétaire l'exige."
+    ],
+    [
+     "Que devient | mon adresse e-mail ?",
+     "Elle sert à vous répondre, à rien d'autre. L'infolettre du pied de page est une inscription distincte."
+    ],
+    [
+     "Peut-on vous écrire | en anglais ?",
+     "Oui. Les trois courtiers travaillent dans les deux langues."
+    ]
+   ],
+   "lien": "Toutes les questions",
+   "href": "faqs"
+  },
+  "en": {
+   "titre": "A question, a property, | a meeting",
+   "description": "Write to My Properties, distinguished brokerage in Geneva: a question about a property, a valuation, a meeting on the rue du Rhône.",
+   "confirmation": {
+    "titre": "Thank you, your message is on its way",
+    "corps": "The broker for the municipality answers you directly. Your address serves that purpose and no other."
+   },
+   "cartes": {
+    "titre": "Reaching us | another way",
+    "liste": [
+     {
+      "titre": "Write | directly",
+      "corps": "A question about a property, a viewing, a meeting.",
+      "lien": "hello@myproperties.ch"
+     },
+     {
+      "titre": "Entrust | a property",
+      "corps": "Sale or rental, advertised or off-market. Valuation on comparable transactions.",
+      "lien": "Submit a property"
+     },
+     {
+      "titre": "Chat | with us",
+      "corps": "A quick question, without the form. A reply during office hours.",
+      "lien": "Open live chat"
+     }
+    ]
+   },
+   "bureau": {
+    "titre": "The office, | rue du Rhône",
+    "chapo": "Properties are viewed on site. The office is for everything else.",
+    "ville": "Geneva",
+    "image_alt": "The rooftops of central Geneva seen from a top floor"
+   },
+   "questions": {
+    "titre": "What we are often | asked",
+    "liste": [
+     [
+      "Who answers | my message?",
+      "The broker for the municipality: Grégory Lyonnet for Cologny, Vandœuvres and Corsier; Camille Mermoud for Geneva and Conches; Léa Frossard for Troinex, Satigny, Perroy and Chamonix. With no municipality, the request reaches Grégory."
+     ],
+     [
+      "Do I need a file | in order to view?",
+      "Not for an advertised property: the first viewing takes place without supporting documents. For an off-market mandate, yes — the owner requires it."
+     ],
+     [
+      "What becomes of | my email address?",
+      "It is used to reply to you, nothing else. The newsletter in the footer is a separate sign-up."
+     ],
+     [
+      "Can I write to you | in English?",
+      "Yes. All three brokers work in both languages."
+     ]
+    ],
+    "lien": "All the questions"
+   }
+  }
+ }
+}

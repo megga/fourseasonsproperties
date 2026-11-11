@@ -1,0 +1,150 @@
+<!-- @dsCard group="Fondations" name="Espacement et formes" subtitle="Échelle de 16 crans, gouttières, marges, rayons, filets, conteneurs" viewport="1440x4699" -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>My Properties X — Espacement et formes</title>
+<link rel="stylesheet" href="../../css/myproperties.c23b11dc7.css">
+<link rel="stylesheet" href="../../css/myproperties-focus.css">
+<link rel="stylesheet" href="ds.css">
+</head>
+<body class="ds">
+<div class="ds-wrap">
+
+<div class="ds-head">
+  <p class="ds-eyebrow">Fondations · 03</p>
+  <h1 class="ds-title">Espacement et formes</h1>
+  <p class="ds-lede">Une seule échelle de seize crans porte tout le rythme du site — gouttières, marges, rembourrages, respiration des sections. Par-dessus, quatre familles sémantiques disent lequel employer quand.</p>
+</div>
+
+<section class="ds-section">
+  <p class="ds-section-title">L'échelle brute</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Jeton</th><th>Valeur</th><th>Longueur réelle</th></tr>
+      <tr><td class="ds-mono">--core--sizes--size-0</td><td class="ds-mono" style="color:#787887">2px</td><td style="width:60%"><span class="ds-bar" style="width:2px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-1</td><td class="ds-mono" style="color:#787887">4px</td><td style="width:60%"><span class="ds-bar" style="width:4px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-2</td><td class="ds-mono" style="color:#787887">8px</td><td style="width:60%"><span class="ds-bar" style="width:8px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-3</td><td class="ds-mono" style="color:#787887">10px</td><td style="width:60%"><span class="ds-bar" style="width:10px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-12</td><td class="ds-mono" style="color:#787887">12px</td><td style="width:60%"><span class="ds-bar" style="width:12px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-4</td><td class="ds-mono" style="color:#787887">16px</td><td style="width:60%"><span class="ds-bar" style="width:16px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-5</td><td class="ds-mono" style="color:#787887">24px</td><td style="width:60%"><span class="ds-bar" style="width:24px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-6</td><td class="ds-mono" style="color:#787887">32px</td><td style="width:60%"><span class="ds-bar" style="width:32px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-7</td><td class="ds-mono" style="color:#787887">40px</td><td style="width:60%"><span class="ds-bar" style="width:40px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-8</td><td class="ds-mono" style="color:#787887">48px</td><td style="width:60%"><span class="ds-bar" style="width:48px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-13</td><td class="ds-mono" style="color:#787887">60px</td><td style="width:60%"><span class="ds-bar" style="width:60px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-9</td><td class="ds-mono" style="color:#787887">80px</td><td style="width:60%"><span class="ds-bar" style="width:80px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-14</td><td class="ds-mono" style="color:#787887">100px</td><td style="width:60%"><span class="ds-bar" style="width:100px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-10</td><td class="ds-mono" style="color:#787887">120px</td><td style="width:60%"><span class="ds-bar" style="width:120px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-15</td><td class="ds-mono" style="color:#787887">150px</td><td style="width:60%"><span class="ds-bar" style="width:150px"></span></td></tr>
+    <tr><td class="ds-mono">--core--sizes--size-11</td><td class="ds-mono" style="color:#787887">200px</td><td style="width:60%"><span class="ds-bar" style="width:200px"></span></td></tr>
+    </table></div>
+    <p class="ds-note"><strong>L'échelle n'est pas dans l'ordre.</strong> Les crans 0 à 11 montent régulièrement de 2 px à 200 px ; les crans 12 à 15 ont été ajoutés après coup et reprennent au milieu — <code>size-12</code> vaut 12 px, <code>size-13</code> 60 px. Trier par numéro donne un résultat faux : ce tableau est trié par longueur.</p>
+    <p class="ds-note"><strong>Et elle n'est pas une progression de 4.</strong> 2, 4, 8, 10, 12, 16, 24, 32, 40, 48, 60, 80, 100, 120, 150, 200 — les écarts se creusent par paliers. Ne pas inventer de valeur intermédiaire : si le cran manque, c'est que la maquette est hors système.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <div class="ds-split">
+    <div class="ds-panel"><p class="ds-section-title">Gouttières flex</p><div class="ds-scroll"><table class="ds-table"><tr><th>Jeton</th><th>Pointe vers</th><th>Sert</th><th></th></tr><tr><td class="ds-mono">--globals--gaps--gap-none</td><td class="ds-mono" style="color:#787887">0px</td><td class="ds-mono">0px</td><td style="width:45%"><span class="ds-bar" style="width:0px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--gaps--gap-tiny</td><td class="ds-mono" style="color:#787887">--core--sizes--size-0</td><td class="ds-mono">2px</td><td style="width:45%"><span class="ds-bar" style="width:2px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--gaps--gap-extra-small</td><td class="ds-mono" style="color:#787887">--core--sizes--size-1</td><td class="ds-mono">4px</td><td style="width:45%"><span class="ds-bar" style="width:4px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--gaps--gap-small</td><td class="ds-mono" style="color:#787887">--core--sizes--size-2</td><td class="ds-mono">8px</td><td style="width:45%"><span class="ds-bar" style="width:8px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--gaps--gap-default</td><td class="ds-mono" style="color:#787887">--core--sizes--size-3</td><td class="ds-mono">10px</td><td style="width:45%"><span class="ds-bar" style="width:10px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--gaps--gap-medium</td><td class="ds-mono" style="color:#787887">--core--sizes--size-4</td><td class="ds-mono">16px</td><td style="width:45%"><span class="ds-bar" style="width:16px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--gaps--gap-large</td><td class="ds-mono" style="color:#787887">--core--sizes--size-5</td><td class="ds-mono">24px</td><td style="width:45%"><span class="ds-bar" style="width:24px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--gaps--gap-extra-large</td><td class="ds-mono" style="color:#787887">--core--sizes--size-7</td><td class="ds-mono">40px</td><td style="width:45%"><span class="ds-bar" style="width:40px"></span></td></tr></table></div></div>
+    <div class="ds-panel"><p class="ds-section-title">Gouttières de grille</p><div class="ds-scroll"><table class="ds-table"><tr><th>Jeton</th><th>Pointe vers</th><th>Sert</th><th></th></tr><tr><td class="ds-mono">--globals--grid-gap--small</td><td class="ds-mono" style="color:#787887">--core--sizes--size-3</td><td class="ds-mono">10px</td><td style="width:45%"><span class="ds-bar" style="width:10px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--grid-gap--default</td><td class="ds-mono" style="color:#787887">--core--sizes--size-5</td><td class="ds-mono">24px</td><td style="width:45%"><span class="ds-bar" style="width:24px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--grid-gap--medium</td><td class="ds-mono" style="color:#787887">--core--sizes--size-7</td><td class="ds-mono">40px</td><td style="width:45%"><span class="ds-bar" style="width:40px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--grid-gap--large</td><td class="ds-mono" style="color:#787887">--core--sizes--size-8</td><td class="ds-mono">48px</td><td style="width:45%"><span class="ds-bar" style="width:48px"></span></td></tr></table></div></div>
+  </div>
+</section>
+
+<section class="ds-section">
+  <div class="ds-split">
+    <div class="ds-panel"><p class="ds-section-title">Marges</p><div class="ds-scroll"><table class="ds-table"><tr><th>Jeton</th><th>Pointe vers</th><th>Sert</th><th></th></tr><tr><td class="ds-mono">--globals--margins--mg-tiny</td><td class="ds-mono" style="color:#787887">--core--sizes--size-0</td><td class="ds-mono">2px</td><td style="width:45%"><span class="ds-bar" style="width:2px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--margins--mg-extra-small</td><td class="ds-mono" style="color:#787887">--core--sizes--size-2</td><td class="ds-mono">8px</td><td style="width:45%"><span class="ds-bar" style="width:8px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--margins--mg-small</td><td class="ds-mono" style="color:#787887">--core--sizes--size-4</td><td class="ds-mono">16px</td><td style="width:45%"><span class="ds-bar" style="width:16px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--margins--mg-default</td><td class="ds-mono" style="color:#787887">--core--sizes--size-5</td><td class="ds-mono">24px</td><td style="width:45%"><span class="ds-bar" style="width:24px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--margins--mg-medium</td><td class="ds-mono" style="color:#787887">--core--sizes--size-6</td><td class="ds-mono">32px</td><td style="width:45%"><span class="ds-bar" style="width:32px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--margins--mg-large</td><td class="ds-mono" style="color:#787887">--core--sizes--size-7</td><td class="ds-mono">40px</td><td style="width:45%"><span class="ds-bar" style="width:40px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--margins--mg-extra-large</td><td class="ds-mono" style="color:#787887">--core--sizes--size-9</td><td class="ds-mono">80px</td><td style="width:45%"><span class="ds-bar" style="width:80px"></span></td></tr></table></div></div>
+    <div class="ds-panel"><p class="ds-section-title">Rembourrages</p><div class="ds-scroll"><table class="ds-table"><tr><th>Jeton</th><th>Pointe vers</th><th>Sert</th><th></th></tr><tr><td class="ds-mono">--globals--paddings--pd-tiny</td><td class="ds-mono" style="color:#787887">--core--sizes--size-1</td><td class="ds-mono">4px</td><td style="width:45%"><span class="ds-bar" style="width:4px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--paddings--pd-extra-small</td><td class="ds-mono" style="color:#787887">--core--sizes--size-2</td><td class="ds-mono">8px</td><td style="width:45%"><span class="ds-bar" style="width:8px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--paddings--pd-small</td><td class="ds-mono" style="color:#787887">--core--sizes--size-3</td><td class="ds-mono">10px</td><td style="width:45%"><span class="ds-bar" style="width:10px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--paddings--pd-default</td><td class="ds-mono" style="color:#787887">--core--sizes--size-4</td><td class="ds-mono">16px</td><td style="width:45%"><span class="ds-bar" style="width:16px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--paddings--pd-medium</td><td class="ds-mono" style="color:#787887">--core--sizes--size-5</td><td class="ds-mono">24px</td><td style="width:45%"><span class="ds-bar" style="width:24px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--paddings--pd-large</td><td class="ds-mono" style="color:#787887">--core--sizes--size-6</td><td class="ds-mono">32px</td><td style="width:45%"><span class="ds-bar" style="width:32px"></span></td></tr>
+    <tr><td class="ds-mono">--globals--paddings--pd-extra-large</td><td class="ds-mono" style="color:#787887">--core--sizes--size-8</td><td class="ds-mono">48px</td><td style="width:45%"><span class="ds-bar" style="width:48px"></span></td></tr></table></div></div>
+  </div>
+  <p class="ds-note"><strong>Marges et rembourrages ne sont pas alignés.</strong> <code>mg-default</code> vaut 24 px, <code>pd-default</code> vaut 16 px. Le même mot ne désigne pas la même longueur selon qu'on pousse ou qu'on remplit : lire la valeur servie, pas le nom.</p>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Le rythme vertical des sections</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Cran</th><th>Pointe vers</th><th>Sert</th><th></th></tr>
+      <tr><td class="ds-mono">pd-extra-small</td><td class="ds-mono" style="color:#787887">--core--sizes--size-13</td><td class="ds-mono">60px</td><td style="width:45%"><span class="ds-bar" style="width:60px"></span></td></tr>
+    <tr><td class="ds-mono">pd-small</td><td class="ds-mono" style="color:#787887">--core--sizes--size-9</td><td class="ds-mono">80px</td><td style="width:45%"><span class="ds-bar" style="width:80px"></span></td></tr>
+    <tr><td class="ds-mono">pd-default</td><td class="ds-mono" style="color:#787887">--core--sizes--size-14</td><td class="ds-mono">100px</td><td style="width:45%"><span class="ds-bar" style="width:100px"></span></td></tr>
+    <tr><td class="ds-mono">pd-medium</td><td class="ds-mono" style="color:#787887">--core--sizes--size-10</td><td class="ds-mono">120px</td><td style="width:45%"><span class="ds-bar" style="width:120px"></span></td></tr>
+    <tr><td class="ds-mono">pd-large</td><td class="ds-mono" style="color:#787887">--core--sizes--size-15</td><td class="ds-mono">150px</td><td style="width:45%"><span class="ds-bar" style="width:150px"></span></td></tr>
+    <tr><td class="ds-mono">pd-extra-large</td><td class="ds-mono" style="color:#787887">--core--sizes--size-11</td><td class="ds-mono">200px</td><td style="width:45%"><span class="ds-bar" style="width:200px"></span></td></tr>
+    </table></div>
+    <p class="ds-note">Six crans, de 60 à 200 px. C'est la seule famille qui va chercher le haut de l'échelle — <code>size-13</code> à <code>size-15</code> n'existent que pour elle.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Rayons</p>
+  <div class="ds-grid is-tight">
+    <div class="ds-card" style="text-align:center;padding:16px"><div style="height:72px;background:#8dc1ff;border-radius:0px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-none</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">0px</p><p style="margin:2px 0 0;font-size:10px;color:#787887">24 usages</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px"><div style="height:72px;background:#8dc1ff;border-radius:2px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-size-1</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">2px</p><p style="margin:2px 0 0;font-size:10px;color:#787887">3 usages</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px"><div style="height:72px;background:#8dc1ff;border-radius:4px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-size-2</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">4px</p><p style="margin:2px 0 0;font-size:10px;color:#787887">4 usages</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px"><div style="height:72px;background:#8dc1ff;border-radius:8px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-size-3</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">8px</p><p style="margin:2px 0 0;font-size:10px;color:#787887">3 usages</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px"><div style="height:72px;background:#8dc1ff;border-radius:16px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-size-4</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">16px</p><p style="margin:2px 0 0;font-size:10px;color:#787887">19 usages</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px"><div style="height:72px;background:#8dc1ff;border-radius:24px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-size-5</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">24px</p><p style="margin:2px 0 0;font-size:10px;color:#787887">31 usages</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px"><div style="height:72px;background:#8dc1ff;border-radius:32px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-size-6</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">32px</p><p style="margin:2px 0 0;font-size:10px;color:#787887">4 usages</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px"><div style="height:72px;background:#8dc1ff;border-radius:40px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">size</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">40px</p><p style="margin:2px 0 0;font-size:10px;color:#787887">2 usages</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px;border-style:dashed"><div style="height:72px;background:#efeff3;border-radius:48px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-size-7</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">48px</p><p style="margin:2px 0 0;font-size:10px;color:#b4b4c5">jamais servi</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px;border-style:dashed"><div style="height:72px;background:#efeff3;border-radius:56px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-size-8</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">56px</p><p style="margin:2px 0 0;font-size:10px;color:#b4b4c5">jamais servi</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px;border-style:dashed"><div style="height:72px;background:#efeff3;border-radius:64px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-size-9</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">64px</p><p style="margin:2px 0 0;font-size:10px;color:#b4b4c5">jamais servi</p></div>
+    <div class="ds-card" style="text-align:center;padding:16px"><div style="height:72px;background:#8dc1ff;border-radius:200px;margin-bottom:10px"></div><code style="font-size:10px;color:#787887;word-break:break-all">br-pill</code><p style="margin:4px 0 0;font-size:12px;font-weight:500">200px</p><p style="margin:2px 0 0;font-size:10px;color:#787887">9 usages</p></div>
+  </div>
+  <p class="ds-note"><strong>Le rayon dit ce qu'est l'objet.</strong> 200 px (<code>br-pill</code>) : tout ce qui se clique — boutons secondaires et tertiaires, champs, pastilles. 24 px : les cartes. 8 px : les petits blocs. Trois crans ne sont référencés par aucune règle — <code>br-size-7</code> (48 px), <code>8</code> (56 px) et <code>9</code> (64 px) : ils sont grisés ci-dessus. <code>size</code> (40 px), lui, sert une seule règle, <code>.badge</code>, et c'est un doublon de fait de <code>br-pill</code> sur un objet de cette hauteur.</p>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Épaisseurs de filet</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Jeton</th><th>Valeur</th><th></th><th>Dans la feuille</th></tr>
+      <tr><td class="ds-mono">--core--border-width--bw-size-1</td><td class="ds-mono">.5px</td><td style="width:55%"><span style="display:block;background:#0c1836;height:.5px"></span></td><td style="color:#51515c;white-space:nowrap">1 usage</td></tr>
+    <tr><td class="ds-mono">--core--border-width--bw-size-2</td><td class="ds-mono">1px</td><td style="width:55%"><span style="display:block;background:#0c1836;height:1px"></span></td><td style="color:#51515c;white-space:nowrap">2 usages</td></tr>
+    <tr><td class="ds-mono">--core--border-width--bw-size-3</td><td class="ds-mono">1.5px</td><td style="width:55%"><span style="display:block;background:#0c1836;height:1.5px"></span></td><td style="color:#51515c;white-space:nowrap">2 usages</td></tr>
+    <tr><td class="ds-mono">--core--border-width--bw-size-4</td><td class="ds-mono">2px</td><td style="width:55%"><span style="display:block;background:#0c1836;height:2px"></span></td><td style="color:#51515c;white-space:nowrap">1 usage</td></tr>
+    <tr><td class="ds-mono">--core--border-width--bw-size-5</td><td class="ds-mono">2.5px</td><td style="width:55%"><span style="display:block;background:#0c1836;height:2.5px"></span></td><td style="color:#b4b4c5;white-space:nowrap">jamais servi</td></tr>
+    <tr><td class="ds-mono">--core--border-width--bw-size-6</td><td class="ds-mono">3px</td><td style="width:55%"><span style="display:block;background:#0c1836;height:3px"></span></td><td style="color:#b4b4c5;white-space:nowrap">jamais servi</td></tr>
+    </table></div>
+    <p class="ds-note">Trois seulement sont promues au rang sémantique : <code>bw-small</code> (0,5 px), <code>bw-default</code> (1 px), <code>bw-large</code> (1,5 px). <strong>Sur le site, une seule épaisseur se voit vraiment : 1 px.</strong> Les filets de 0,5 px et 1,5 px existent dans les jetons mais aucune règle composant ne les retient, et les crans 2,5 px et 3 px ne sont référencés nulle part.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Conteneurs</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Point de rupture</th><th>Jeton</th><th>Largeur</th><th>Gouttière</th></tr>
+      <tr><td>Bureau</td><td class="ds-mono">--core--sizing--container-default--default</td><td class="ds-mono">1316px</td><td class="ds-mono">24px</td></tr>
+      <tr><td>Tablette</td><td class="ds-mono">--core--sizing--container-default--tablet</td><td class="ds-mono">768px</td><td class="ds-mono">24px</td></tr>
+      <tr><td>Mobile</td><td class="ds-mono">--core--sizing--container-default--mbl</td><td class="ds-mono">568px</td><td class="ds-mono">16px</td></tr>
+    </table></div>
+    <p class="ds-note">1316 px : une largeur choisie, pas ronde. Elle vient de 1280 px de contenu plus deux gouttières de 24 px — moins 12. Ne pas l'arrondir à 1320 : les grilles de cartes sont calées dessus.</p>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

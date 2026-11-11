@@ -1,0 +1,6 @@
+Ce dossier est produit par scripts/myproperties-anglais.py, à partir de l'arbre
+français. Il se refait entièrement à chaque exécution : rien ne s'y édite à la
+main, tout s'y perdrait au passage suivant.
+
+Le marqueur dit à la chaîne du gabarit de passer son chemin. Sans lui,
+myproperties-francais.py retraduirait ces pages en français.

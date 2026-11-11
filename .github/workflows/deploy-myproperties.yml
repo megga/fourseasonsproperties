@@ -1,0 +1,144 @@
+name: Deploy My Properties template (preview)
+
+# Publie le site My Properties sur un projet Cloudflare Pages DÉDIÉ
+# « myproperties-preview », et y rattache myproperties.ch + son www.
+# URL de secours : https://myproperties-preview.pages.dev
+#
+# Le dossier déployé n'est pas templates/myproperties tel quel : on en fait une copie
+# et on en retire ce qui n'est pas le site. Déployer la source revenait à
+# publier 314 fichiers de trop sous le domaine du client — les treize planches
+# du design system, les trois pages de styleguide du gabarit et leur faux latin,
+# et 169 fichiers de node_modules Playwright.
+#
+# Projet à part : le template n'a rien à voir avec juarts.com, dont le
+# déploiement exclut d'ailleurs templates/ via .assetsignore.
+#
+# Secrets de dépôt requis (les mêmes que les autres workflows de déploiement) :
+#   - CLOUDFLARE_API_TOKEN   (permission « Cloudflare Pages: Edit »)
+#   - CLOUDFLARE_ACCOUNT_ID
+
+on:
+  workflow_dispatch:
+    inputs:
+      attach_domain:
+        description: "Rattacher myproperties.ch (+ www) au projet Pages"
+        type: boolean
+        default: true
+  # Déclenchement au push retiré à la migration vers ce dépôt : il n'a pas
+  # encore les secrets Cloudflare, et la cible deviendra fourseasonsproperties.ch.
+
+concurrency:
+  group: deploy-myproperties-preview
+  cancel-in-progress: true
+
+env:
+  CF_PAGES_PROJECT: myproperties-preview
+  CF_CUSTOM_DOMAIN: myproperties.ch
+  SRC: templates/myproperties
+  DEPLOY_DIR: _site
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Préparer le dossier de déploiement
+        run: |
+          set -euo pipefail
+          test -d "${SRC}" || { echo "::error::${SRC} introuvable"; exit 1; }
+          rm -rf "${DEPLOY_DIR}" && cp -R "${SRC}" "${DEPLOY_DIR}"
+
+          # Le design system n'est pas le site : c'est un document de travail,
+          # et les trois pages de styleguide du gabarit qui l'accompagnent
+          # portent encore son faux latin. Son outil y vendorise en outre
+          # Playwright, que rien ne justifie de servir depuis myproperties.ch.
+          rm -rf "${DEPLOY_DIR}/design-system"
+
+          # Le marqueur du miroir ne parle qu'à la chaîne locale : il dit aux
+          # scripts de laisser ce dossier tranquille. Il n'a rien à dire à un
+          # visiteur.
+          rm -f "${DEPLOY_DIR}/en/.autonome"
+
+          echo "Fichiers à déployer : $(find "${DEPLOY_DIR}" -type f | wc -l)"
+          echo "Poids : $(du -sh "${DEPLOY_DIR}" | cut -f1)"
+
+      - name: Garde-fou — ce qui n'est pas le site ne part pas
+        run: |
+          set -euo pipefail
+          fail=0
+
+          for reste in design-system en/.autonome; do
+            if [ -e "${DEPLOY_DIR}/${reste}" ]; then
+              echo "::error::${reste} est encore dans le dossier de déploiement"
+              fail=1
+            fi
+          done
+
+          if find "${DEPLOY_DIR}" -name node_modules -print -quit | grep -q .; then
+            echo "::error::un node_modules partirait en production"
+            fail=1
+          fi
+
+          # Le site est bilingue : chaque page française a sa jumelle anglaise.
+          # Compter les deux vaut mieux qu'un total figé, qui échouerait à la
+          # première page ajoutée.
+          fr=$(find "${DEPLOY_DIR}" -name '*.html' -not -path "${DEPLOY_DIR}/en/*" | wc -l)
+          en=$(find "${DEPLOY_DIR}/en" -name '*.html' | wc -l)
+          echo "Pages : ${fr} en français, ${en} en anglais"
+          [ "$fr" -gt 0 ] || { echo "::error::aucune page française"; fail=1; }
+          [ "$fr" -eq "$en" ] || { echo "::error::les deux arbres n'ont pas le même compte"; fail=1; }
+
+          for attendu in _worker.js sitemap.xml robots.txt index.html en/index.html; do
+            test -f "${DEPLOY_DIR}/${attendu}" \
+              || { echo "::error::${attendu} manquant"; fail=1; }
+          done
+
+          exit $fail
+
+      - name: Ensure Pages project exists (idempotent)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@latest pages project create "$CF_PAGES_PROJECT" \
+            --production-branch=main \
+          || echo "Project already exists (or was just created) — continuing."
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy ${{ env.DEPLOY_DIR }}
+            --project-name=myproperties-preview
+            --branch=main
+
+      - name: Rattacher myproperties.ch et son www (best-effort, idempotent)
+        if: ${{ github.event_name == 'push' || inputs.attach_domain }}
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -u
+          # Un Custom Domain exige une correspondance exacte du hostname :
+          # l'apex ne couvre pas le www, d'où les deux appels.
+          for d in "$CF_CUSTOM_DOMAIN" "www.$CF_CUSTOM_DOMAIN"; do
+            echo "::group::Rattacher $d"
+            code=$(curl -s -o /tmp/resp.json -w "%{http_code}" -X POST \
+              "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/pages/projects/${CF_PAGES_PROJECT}/domains" \
+              -H "Authorization: Bearer ${CF_API_TOKEN}" \
+              -H "Content-Type: application/json" \
+              --data "{\"name\":\"${d}\"}")
+            echo "HTTP ${code}"
+            cat /tmp/resp.json || true
+            echo
+            echo "::endgroup::"
+          done
+          echo "Note : un domaine déjà rattaché renvoie une erreur — sans gravité."
+          echo "Note : la zone étant chez Cloudflare, l'enregistrement CNAME est"
+          echo "       normalement créé automatiquement. À vérifier dans DNS au"
+          echo "       premier passage — l'API ne le crée pas toujours."

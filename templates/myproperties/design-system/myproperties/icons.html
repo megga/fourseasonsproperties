@@ -1,0 +1,557 @@
+<!-- @dsCard group="Composants" name="Icônes" subtitle="3 polices auto-hébergées, 444 glyphes, et les SVG qui leur échappent" viewport="1440x4277" -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>My Properties X — Icônes</title>
+<link rel="stylesheet" href="../../css/myproperties.c23b11dc7.css">
+<link rel="stylesheet" href="../../css/myproperties-focus.css">
+<link rel="stylesheet" href="ds.css">
+</head>
+<body class="ds">
+<div class="ds-wrap">
+
+<div class="ds-head">
+  <p class="ds-eyebrow">Composants · 05</p>
+  <h1 class="ds-title">Icônes</h1>
+  <p class="ds-lede">Trois polices d'icônes auto-hébergées, 444 glyphes en tout, adressés par leur point de code dans la zone d'usage privé. Une icône est donc un caractère : elle hérite de <code>color</code> et de <code>font-size</code> comme du texte, et se pose sans requête supplémentaire.</p>
+</div>
+
+<section class="ds-section">
+  <p class="ds-section-title">Comment on pose une icône</p>
+  <div class="ds-split">
+    <div class="ds-panel">
+      <pre class="ds-mono" style="margin:0;padding:16px;background:#0c1836;color:#a9ccff;border-radius:8px;overflow-x:auto">&lt;div class="icon-font-rounded"&gt;&amp;#xe8a0;&lt;/div&gt;</pre>
+      <p class="ds-note" style="margin-top:16px">Rien d'autre. La classe pose la famille, le contenu pose le glyphe. Pour la dimensionner, on change <code>font-size</code> ; pour la colorer, <code>color</code>.</p>
+      <div class="ds-row" style="margin-top:20px;align-items:baseline">
+        <span class="icon-font-rounded" style="font-size:14px">&#xe8a0;</span>
+        <span class="icon-font-rounded" style="font-size:20px">&#xe8a0;</span>
+        <span class="icon-font-rounded" style="font-size:32px">&#xe8a0;</span>
+        <span class="icon-font-rounded" style="font-size:48px;color:#8dc1ff">&#xe8a0;</span>
+        <span class="icon-font-rounded" style="font-size:60px;color:#0c1836">&#xe8a0;</span>
+      </div>
+    </div>
+    <div class="ds-panel">
+      <span class="ds-tag">Les cinq glyphes que le site emploie vraiment</span>
+      <div class="ds-scroll"><table class="ds-table">
+        <tr><th>Glyphe</th><th>Code</th><th>Rôle</th></tr>
+        <tr><td><span class="icon-font-rounded" style="font-size:20px">&#xe8a0;</span></td><td class="ds-mono">e8a0</td><td>épingle d'adresse, sur chaque carte de bien</td></tr>
+        <tr><td><span class="icon-font-rounded" style="font-size:20px">&#xe834;</span></td><td class="ds-mono">e834</td><td>chevron de menu déroulant</td></tr>
+        <tr><td><span class="icon-font-rounded" style="font-size:20px">&#xe832;</span></td><td class="ds-mono">e832</td><td>coche de message de succès</td></tr>
+        <tr><td><span class="icon-font-rounded" style="font-size:20px">&#xe813;</span></td><td class="ds-mono">e813</td><td>flèche</td></tr>
+        <tr><td><span class="icon-font-rounded" style="font-size:20px">&#xe814;</span></td><td class="ds-mono">e814</td><td>flèche, sens opposé</td></tr>
+      </table></div>
+      <p class="ds-note"><strong>Cinq sur 444.</strong> Les trois polices exposées pèsent 101 Ko ; le site en tire cinq glyphes, tous dans la <em>rounded</em>, plus les logos sociaux du pied de page. Les 184 glyphes de la <em>squared</em> — 37 Ko — ne sont jamais demandés.</p>
+    </div>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Le quatrième fichier</p>
+  <div class="ds-panel">
+    <p style="margin:0">Le thème déclare une quatrième famille, <code>--core--icon-family--filled-icons</code> → <code>"Filled Icons"</code>, servie par <code>65c63d86d1cc1805973df332_fontello.woff</code> (31 Ko). <strong>Aucune classe CSS ne l'expose et aucune règle ne la référence</strong> : le fichier est déclaré en <code>@font-face</code>, donc listé, mais jamais demandé. Il n'y a pas non plus de planche de ses glyphes dans le guide de style du gabarit.</p>
+    <p class="ds-note">Deux options : lui écrire une classe <code>.icon-font-filled</code> et s'en servir, ou retirer le <code>@font-face</code> et le fichier. Le laisser tel quel, c'est garder 31 Ko d'inconnu dans le dépôt.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Icon Rounded — 227 glyphes</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table" style="margin-bottom:24px">
+      <tr><th>Jeton</th><th>Famille CSS</th><th>Fichier</th><th>Classe</th></tr>
+      <tr><td class="ds-mono">--core--icon-family--line-rounded</td><td class="ds-mono">"Icon Rounded"</td><td class="ds-mono">line-rounded-icons.woff</td><td class="ds-mono">.icon-font-rounded</td></tr>
+    </table></div>
+    <p class="ds-lede" style="font-size:14px;margin-bottom:20px">La police par défaut : <code>--core--icon-family--base-font</code> pointe dessus. C'est elle qu'on voit sur le site — épingle d'adresse, chevrons, flèches de lien, icône de succès.</p>
+    <div class="ds-icons">
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe80e;</span><em>e80e</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe80d;</span><em>e80d</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe814;</span><em>e814</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe813;</span><em>e813</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe810;</span><em>e810</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe80f;</span><em>e80f</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe812;</span><em>e812</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe811;</span><em>e811</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe837;</span><em>e837</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe834;</span><em>e834</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe836;</span><em>e836</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe835;</span><em>e835</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe851;</span><em>e851</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe852;</span><em>e852</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe850;</span><em>e850</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe84f;</span><em>e84f</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe888;</span><em>e888</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8a4;</span><em>e8a4</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe83a;</span><em>e83a</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe833;</span><em>e833</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8a9;</span><em>e8a9</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe870;</span><em>e870</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8b4;</span><em>e8b4</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe893;</span><em>e893</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe832;</span><em>e832</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe83c;</span><em>e83c</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe853;</span><em>e853</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe858;</span><em>e858</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe87f;</span><em>e87f</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe87e;</span><em>e87e</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe87d;</span><em>e87d</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8d9;</span><em>e8d9</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe822;</span><em>e822</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8ab;</span><em>e8ab</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8ae;</span><em>e8ae</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8ac;</span><em>e8ac</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8a5;</span><em>e8a5</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe83b;</span><em>e83b</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8b8;</span><em>e8b8</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8b7;</span><em>e8b7</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8e6;</span><em>e8e6</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe89a;</span><em>e89a</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe857;</span><em>e857</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe880;</span><em>e880</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe86d;</span><em>e86d</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe825;</span><em>e825</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe826;</span><em>e826</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe864;</span><em>e864</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe862;</span><em>e862</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe839;</span><em>e839</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe85c;</span><em>e85c</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe82d;</span><em>e82d</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8f3;</span><em>e8f3</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe82e;</span><em>e82e</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8eb;</span><em>e8eb</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe885;</span><em>e885</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8a0;</span><em>e8a0</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe878;</span><em>e878</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe87c;</span><em>e87c</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe831;</span><em>e831</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe875;</span><em>e875</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8ef;</span><em>e8ef</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe842;</span><em>e842</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe88c;</span><em>e88c</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8ed;</span><em>e8ed</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe88a;</span><em>e88a</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe89c;</span><em>e89c</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe89f;</span><em>e89f</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8a2;</span><em>e8a2</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe894;</span><em>e894</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe855;</span><em>e855</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe897;</span><em>e897</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe896;</span><em>e896</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe895;</span><em>e895</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe81d;</span><em>e81d</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe81e;</span><em>e81e</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe859;</span><em>e859</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe861;</span><em>e861</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe83d;</span><em>e83d</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe849;</span><em>e849</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe83f;</span><em>e83f</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8d6;</span><em>e8d6</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8a6;</span><em>e8a6</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe827;</span><em>e827</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8c0;</span><em>e8c0</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8c1;</span><em>e8c1</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe843;</span><em>e843</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe866;</span><em>e866</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe82a;</span><em>e82a</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe81a;</span><em>e81a</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8f2;</span><em>e8f2</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe824;</span><em>e824</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe890;</span><em>e890</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe868;</span><em>e868</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe83e;</span><em>e83e</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8be;</span><em>e8be</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8bb;</span><em>e8bb</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8ea;</span><em>e8ea</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8d0;</span><em>e8d0</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8d5;</span><em>e8d5</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe869;</span><em>e869</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8dc;</span><em>e8dc</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8dd;</span><em>e8dd</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8e9;</span><em>e8e9</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe806;</span><em>e806</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8e0;</span><em>e8e0</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe88b;</span><em>e88b</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe84b;</span><em>e84b</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe819;</span><em>e819</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe860;</span><em>e860</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe877;</span><em>e877</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe801;</span><em>e801</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe809;</span><em>e809</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8da;</span><em>e8da</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe800;</span><em>e800</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe881;</span><em>e881</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe804;</span><em>e804</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe803;</span><em>e803</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe87a;</span><em>e87a</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8af;</span><em>e8af</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8cd;</span><em>e8cd</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe823;</span><em>e823</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe828;</span><em>e828</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe805;</span><em>e805</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe846;</span><em>e846</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe887;</span><em>e887</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe882;</span><em>e882</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe865;</span><em>e865</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe883;</span><em>e883</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe80c;</span><em>e80c</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe884;</span><em>e884</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe808;</span><em>e808</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe879;</span><em>e879</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe872;</span><em>e872</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8c2;</span><em>e8c2</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe88d;</span><em>e88d</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8ce;</span><em>e8ce</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe844;</span><em>e844</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe816;</span><em>e816</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8df;</span><em>e8df</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8bd;</span><em>e8bd</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8bc;</span><em>e8bc</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8c9;</span><em>e8c9</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe80a;</span><em>e80a</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8c7;</span><em>e8c7</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe86c;</span><em>e86c</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe802;</span><em>e802</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe886;</span><em>e886</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8b1;</span><em>e8b1</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe856;</span><em>e856</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8b5;</span><em>e8b5</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe86f;</span><em>e86f</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8a7;</span><em>e8a7</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe863;</span><em>e863</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8c5;</span><em>e8c5</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8b0;</span><em>e8b0</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe892;</span><em>e892</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8e5;</span><em>e8e5</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8e4;</span><em>e8e4</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe88e;</span><em>e88e</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8c6;</span><em>e8c6</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe871;</span><em>e871</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe899;</span><em>e899</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe817;</span><em>e817</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8d7;</span><em>e8d7</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe86e;</span><em>e86e</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8f5;</span><em>e8f5</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe82f;</span><em>e82f</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe86a;</span><em>e86a</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8bf;</span><em>e8bf</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8e1;</span><em>e8e1</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe841;</span><em>e841</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe88f;</span><em>e88f</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8ad;</span><em>e8ad</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8f4;</span><em>e8f4</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8d8;</span><em>e8d8</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8a1;</span><em>e8a1</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe830;</span><em>e830</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe81f;</span><em>e81f</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe81c;</span><em>e81c</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe848;</span><em>e848</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe89d;</span><em>e89d</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8ee;</span><em>e8ee</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8e2;</span><em>e8e2</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe815;</span><em>e815</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8e3;</span><em>e8e3</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8aa;</span><em>e8aa</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8ec;</span><em>e8ec</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8f0;</span><em>e8f0</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe838;</span><em>e838</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe847;</span><em>e847</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8b9;</span><em>e8b9</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe874;</span><em>e874</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe85b;</span><em>e85b</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8e7;</span><em>e8e7</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe84c;</span><em>e84c</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe87b;</span><em>e87b</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe889;</span><em>e889</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8a3;</span><em>e8a3</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8b3;</span><em>e8b3</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8b6;</span><em>e8b6</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8c8;</span><em>e8c8</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8d2;</span><em>e8d2</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8d1;</span><em>e8d1</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8d3;</span><em>e8d3</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8d4;</span><em>e8d4</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe84e;</span><em>e84e</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8f1;</span><em>e8f1</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe84a;</span><em>e84a</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe85e;</span><em>e85e</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe898;</span><em>e898</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8e8;</span><em>e8e8</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8b2;</span><em>e8b2</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8cf;</span><em>e8cf</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8a8;</span><em>e8a8</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8cb;</span><em>e8cb</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe829;</span><em>e829</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe81b;</span><em>e81b</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8c3;</span><em>e8c3</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8c4;</span><em>e8c4</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe818;</span><em>e818</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8db;</span><em>e8db</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe8cc;</span><em>e8cc</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe85f;</span><em>e85f</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe807;</span><em>e807</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe867;</span><em>e867</em></div>
+      <div class="ds-icon"><span class="icon-font-rounded">&#xe80b;</span><em>e80b</em></div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Icon Squared — 184 glyphes</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table" style="margin-bottom:24px">
+      <tr><th>Jeton</th><th>Famille CSS</th><th>Fichier</th><th>Classe</th></tr>
+      <tr><td class="ds-mono">--core--icon-family--line-squared</td><td class="ds-mono">"Icon Squared"</td><td class="ds-mono">65c63d86d1cc1805973df338_fontello.woff</td><td class="ds-mono">.icon-font-squared</td></tr>
+    </table></div>
+    <p class="ds-lede" style="font-size:14px;margin-bottom:20px">La variante à angles droits du même jeu. Déclarée, jamais posée sur une page publique.</p>
+    <div class="ds-icons">
+      <div class="ds-icon"><span class="icon-font-squared">&#xe800;</span><em>e800</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe801;</span><em>e801</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe802;</span><em>e802</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe803;</span><em>e803</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe804;</span><em>e804</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe805;</span><em>e805</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe808;</span><em>e808</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe809;</span><em>e809</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe80a;</span><em>e80a</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe80b;</span><em>e80b</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe80c;</span><em>e80c</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe80d;</span><em>e80d</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe80f;</span><em>e80f</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe810;</span><em>e810</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe811;</span><em>e811</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe812;</span><em>e812</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe813;</span><em>e813</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe814;</span><em>e814</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe815;</span><em>e815</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe816;</span><em>e816</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe817;</span><em>e817</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe818;</span><em>e818</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe819;</span><em>e819</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe81a;</span><em>e81a</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe81b;</span><em>e81b</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe81c;</span><em>e81c</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe81d;</span><em>e81d</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe81e;</span><em>e81e</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe81f;</span><em>e81f</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe820;</span><em>e820</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe821;</span><em>e821</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe822;</span><em>e822</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe823;</span><em>e823</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe824;</span><em>e824</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe825;</span><em>e825</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe826;</span><em>e826</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe827;</span><em>e827</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe828;</span><em>e828</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe829;</span><em>e829</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe82a;</span><em>e82a</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe82c;</span><em>e82c</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe82d;</span><em>e82d</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe82e;</span><em>e82e</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe82f;</span><em>e82f</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe831;</span><em>e831</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe832;</span><em>e832</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe833;</span><em>e833</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe834;</span><em>e834</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe835;</span><em>e835</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe836;</span><em>e836</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe838;</span><em>e838</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe839;</span><em>e839</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe83a;</span><em>e83a</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe83b;</span><em>e83b</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe83c;</span><em>e83c</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe83d;</span><em>e83d</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe83e;</span><em>e83e</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe83f;</span><em>e83f</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe841;</span><em>e841</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe842;</span><em>e842</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe843;</span><em>e843</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe844;</span><em>e844</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe845;</span><em>e845</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe846;</span><em>e846</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe847;</span><em>e847</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe848;</span><em>e848</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe849;</span><em>e849</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe84a;</span><em>e84a</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe84b;</span><em>e84b</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe84c;</span><em>e84c</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe84d;</span><em>e84d</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe84e;</span><em>e84e</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe84f;</span><em>e84f</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe850;</span><em>e850</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe852;</span><em>e852</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe853;</span><em>e853</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe854;</span><em>e854</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe855;</span><em>e855</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe856;</span><em>e856</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe857;</span><em>e857</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe858;</span><em>e858</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe85a;</span><em>e85a</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe85b;</span><em>e85b</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe85c;</span><em>e85c</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe85d;</span><em>e85d</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe85e;</span><em>e85e</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe85f;</span><em>e85f</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe860;</span><em>e860</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe862;</span><em>e862</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe863;</span><em>e863</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe864;</span><em>e864</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe865;</span><em>e865</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe866;</span><em>e866</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe867;</span><em>e867</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe869;</span><em>e869</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe86b;</span><em>e86b</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe86c;</span><em>e86c</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe86d;</span><em>e86d</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe870;</span><em>e870</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe871;</span><em>e871</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe872;</span><em>e872</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe873;</span><em>e873</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe874;</span><em>e874</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe875;</span><em>e875</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe876;</span><em>e876</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe877;</span><em>e877</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe878;</span><em>e878</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe879;</span><em>e879</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe87a;</span><em>e87a</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe87b;</span><em>e87b</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe87d;</span><em>e87d</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe87f;</span><em>e87f</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe880;</span><em>e880</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe881;</span><em>e881</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe882;</span><em>e882</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe884;</span><em>e884</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe885;</span><em>e885</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe886;</span><em>e886</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe887;</span><em>e887</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe888;</span><em>e888</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe889;</span><em>e889</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe88a;</span><em>e88a</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe88b;</span><em>e88b</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe88c;</span><em>e88c</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe88d;</span><em>e88d</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe88e;</span><em>e88e</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe88f;</span><em>e88f</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe890;</span><em>e890</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe891;</span><em>e891</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe892;</span><em>e892</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe893;</span><em>e893</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe894;</span><em>e894</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe895;</span><em>e895</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe896;</span><em>e896</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe897;</span><em>e897</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe899;</span><em>e899</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe89a;</span><em>e89a</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe89c;</span><em>e89c</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe89d;</span><em>e89d</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe89e;</span><em>e89e</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe89f;</span><em>e89f</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8a0;</span><em>e8a0</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8a1;</span><em>e8a1</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8a2;</span><em>e8a2</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8a4;</span><em>e8a4</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8a5;</span><em>e8a5</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8a6;</span><em>e8a6</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8a7;</span><em>e8a7</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8a8;</span><em>e8a8</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8a9;</span><em>e8a9</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8aa;</span><em>e8aa</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8ab;</span><em>e8ab</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8ac;</span><em>e8ac</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8ad;</span><em>e8ad</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8af;</span><em>e8af</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8b0;</span><em>e8b0</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8b1;</span><em>e8b1</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8b2;</span><em>e8b2</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8b3;</span><em>e8b3</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8b5;</span><em>e8b5</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8b6;</span><em>e8b6</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8b7;</span><em>e8b7</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8b8;</span><em>e8b8</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8ba;</span><em>e8ba</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8bb;</span><em>e8bb</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8bd;</span><em>e8bd</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8be;</span><em>e8be</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8c1;</span><em>e8c1</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8c2;</span><em>e8c2</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8c3;</span><em>e8c3</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8c4;</span><em>e8c4</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8c5;</span><em>e8c5</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8c6;</span><em>e8c6</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8c7;</span><em>e8c7</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8c8;</span><em>e8c8</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8c9;</span><em>e8c9</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8ca;</span><em>e8ca</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8cb;</span><em>e8cb</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8cc;</span><em>e8cc</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8cd;</span><em>e8cd</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8ce;</span><em>e8ce</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8cf;</span><em>e8cf</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8d1;</span><em>e8d1</em></div>
+      <div class="ds-icon"><span class="icon-font-squared">&#xe8d2;</span><em>e8d2</em></div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Social Media Icon Font BRIX — 33 glyphes</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table" style="margin-bottom:24px">
+      <tr><th>Jeton</th><th>Famille CSS</th><th>Fichier</th><th>Classe</th></tr>
+      <tr><td class="ds-mono">--core--icon-family--social-media</td><td class="ds-mono">"Social Media Icon Font BRIX"</td><td class="ds-mono">social-media-icons.woff</td><td class="ds-mono">.icon-font-social-media</td></tr>
+    </table></div>
+    <p class="ds-lede" style="font-size:14px;margin-bottom:20px">Les logos de réseaux. C'est la seule des trois, avec la rounded, à atteindre le site — dans le pied de page.</p>
+    <div class="ds-icons">
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe806;</span><em>e806</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe822;</span><em>e822</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe80d;</span><em>e80d</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe821;</span><em>e821</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe805;</span><em>e805</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe803;</span><em>e803</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe823;</span><em>e823</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe818;</span><em>e818</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe808;</span><em>e808</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe815;</span><em>e815</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe811;</span><em>e811</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe820;</span><em>e820</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe81a;</span><em>e81a</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe819;</span><em>e819</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe825;</span><em>e825</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe80c;</span><em>e80c</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe816;</span><em>e816</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe807;</span><em>e807</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe80f;</span><em>e80f</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe812;</span><em>e812</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe810;</span><em>e810</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe817;</span><em>e817</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe80e;</span><em>e80e</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe814;</span><em>e814</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe804;</span><em>e804</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe813;</span><em>e813</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe809;</span><em>e809</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe801;</span><em>e801</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe802;</span><em>e802</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe80a;</span><em>e80a</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe81e;</span><em>e81e</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe800;</span><em>e800</em></div>
+      <div class="ds-icon"><span class="icon-font-social-media">&#xe81c;</span><em>e81c</em></div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les icônes qui ne sont pas des icônes</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row">
+      <div style="text-align:center"><img src="../../images/65cbc4fe70f3b8a352ee870a_space-icon.svg" alt=""><p class="ds-caption">space-icon.svg</p></div>
+      <div style="text-align:center"><img src="../../images/65cbc4fd5037e02a110ead6f_bedroom-icon.svg" alt=""><p class="ds-caption">bedroom-icon.svg</p></div>
+      <div style="text-align:center"><img src="../../images/65cbc4fdec949620f7f45d9e_bathroom-icon.svg" alt=""><p class="ds-caption">bathroom-icon.svg</p></div>
+      <div style="text-align:center"><img src="../../images/65cbc4fe6a5d310054019450_car-icon.svg" alt=""><p class="ds-caption">car-icon.svg</p></div>
+    </div>
+    <p class="ds-note"><strong>Les quatre caractéristiques d'un bien sont des fichiers SVG, pas des glyphes.</strong> Surface, chambres, salles d'eau, places de parc : sur le composant le plus répété du site, le système d'icônes est court-circuité. Conséquence directe — ces quatre-là ne suivent ni <code>color</code>, ni le mode sombre, et coûtent quatre requêtes.</p>
+    <p class="ds-note"><strong>Et il a fallu le payer.</strong> En remontant les caractéristiques de <code>neutral--400</code> à <code>neutral--600</code> pour le contraste, le texte a suivi la classe — pas les icônes, qui codaient <code>#B4B4C5</code> à l'intérieur du fichier. Les quatre SVG ont dû être repeints à la main en <code>#51515C</code>. Un glyphe de police aurait suivi tout seul.</p>
+    <p class="ds-note">Le catalogue d'équipements va plus loin encore : une soixantaine de SVG en <code>*-bg-grey-icon.svg</code>, un par prestation (piscine, ascenseur, lave-linge…). Ce sont des illustrations de contenu, pas des icônes d'interface : leur place est dans les données du bien, pas dans le système.</p>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!-- @dsCard group="Composants" name="Boutons" subtitle="3 rangs × 3 tailles × 2 modes, plus 3 boutons-icône et le bouton rond" viewport="1440x3489" -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>My Properties X — Boutons</title>
+<link rel="stylesheet" href="../../css/myproperties.c23b11dc7.css">
+<link rel="stylesheet" href="../../css/myproperties-focus.css">
+<link rel="stylesheet" href="ds.css">
+</head>
+<body class="ds">
+<div class="ds-wrap">
+
+<div class="ds-head">
+  <p class="ds-eyebrow">Composants · 01</p>
+  <h1 class="ds-title">Boutons</h1>
+  <p class="ds-lede">Trois rangs, trois tailles, deux modes. Le rang dit l'importance, la taille dit le contexte, le mode dit le fond. Toutes les combinaisons ci-dessous sont rendues par la feuille du site : ce ne sont pas des reconstitutions.</p>
+</div>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les trois rangs, sur fond clair</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row" style="gap:28px">
+      <div>
+        <span class="ds-tag">.primary-button.large</span>
+        <a href="#" class="primary-button large w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Publier un bien</div></a>
+        <p class="ds-caption" style="max-width:24ch">Fond <code>blue-300</code>, texte marine, rayon 24 px. L'action principale.</p>
+      </div>
+      <div>
+        <span class="ds-tag">.secondary-button.large</span>
+        <a href="#" class="secondary-button large w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Voir les biens</div></a>
+        <p class="ds-caption" style="max-width:24ch">Fond blanc, filet gris, rayon pilule. L'action de repli.</p>
+      </div>
+      <div>
+        <span class="ds-tag">.tertiary-button</span>
+        <a href="#" class="tertiary-button w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Nous contacter</div></a>
+        <p class="ds-caption" style="max-width:24ch">Fond marine, texte blanc, rayon pilule. L'action grave.</p>
+      </div>
+    </div>
+    <p class="ds-note"><strong>Les trois rangs n'ont pas le même rayon.</strong> Le primaire est à 24 px (<code>br-large</code>), le secondaire et le tertiaire à 200 px (<code>br-pill</code>). Ce n'est pas une erreur de rendu : c'est écrit dans les règles, et c'est ce qui distingue le bouton principal au premier coup d'œil, avant même la couleur.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les trois rangs, sur fond sombre</p>
+  <div class="ds-panel is-dark">
+    <div class="ds-row" style="gap:28px">
+      <div>
+        <span class="ds-tag">.primary-button.large.dark-mode</span>
+        <a href="#" class="primary-button large dark-mode w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Publier un bien</div></a>
+      </div>
+      <div>
+        <span class="ds-tag">.secondary-button.large.dark-mode</span>
+        <a href="#" class="secondary-button large dark-mode w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Voir les biens</div></a>
+      </div>
+      <div>
+        <span class="ds-tag">.tertiary-button.dark-mode</span>
+        <a href="#" class="tertiary-button dark-mode w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Nous contacter</div></a>
+      </div>
+    </div>
+    <p class="ds-note"><strong>Le mode sombre inverse, il ne repeint pas.</strong> Le primaire devient blanc à texte marine ; le secondaire perd son fond et ne garde qu'un filet blanc ; le tertiaire passe au voile <code>light-100</code>. Une seule classe, <code>.dark-mode</code>, sur les trois.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Tailles</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Classe</th><th>Rembourrage</th><th>Corps</th><th>Rendu</th><th>Sur le site</th></tr>
+      <tr>
+        <td class="ds-mono">.small</td><td class="ds-mono">pd-extra-small (8px)</td><td class="ds-mono">12px</td>
+        <td><a href="#" class="primary-button small w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Rechercher</div></a></td>
+        <td style="color:#51515c">47 fois, toutes en <code>.inside-input</code></td>
+      </tr>
+      <tr>
+        <td class="ds-mono">(défaut)</td><td class="ds-mono">pd-small / pd-default</td><td class="ds-mono">14px</td>
+        <td><a href="#" class="primary-button w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Rechercher</div></a></td>
+        <td style="color:#51515c"><span style="color:#b4b4c5">jamais, hors guide de style</span></td>
+      </tr>
+      <tr>
+        <td class="ds-mono">.large</td><td class="ds-mono">14px 16px <span class="ds-warn">en dur</span></td><td class="ds-mono">16px / 22px <span class="ds-warn">en dur</span></td>
+        <td><a href="#" class="primary-button large w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Rechercher</div></a></td>
+        <td style="color:#51515c"><strong>141 fois</strong> — la taille réelle du site</td>
+      </tr>
+    </table></div>
+    <p class="ds-note"><strong>La taille la plus employée est la seule hors jetons.</strong> <code>.large</code> écrit <code>padding: 14px 16px; font-size: 16px; line-height: 22px</code> en valeurs littérales : ni 14, ni 22 n'existent dans l'échelle d'espacement, et 16 px est le seul corps de bouton à ne pas passer par <code>--core--font-size</code>. Les deux autres tailles, elles, sont propres. Sur les 188 boutons des pages publiques, 141 sont en <code>.large</code> : toucher au jeton de rembourrage des boutons ne changerait rien à trois sur quatre d'entre eux.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Boutons-icône</p>
+  <div class="ds-split">
+    <div class="ds-panel is-surface">
+      <span class="ds-tag">Fond clair</span>
+      <div class="ds-row">
+        <a href="#" class="primary-button-icon w-inline-block"></a>
+        <a href="#" class="primary-button-icon small w-inline-block"></a>
+        <a href="#" class="secondary-button-icon w-inline-block"></a>
+        <a href="#" class="secondary-button-icon small w-inline-block"></a>
+        <a href="#" class="secondary-button-icon large w-inline-block"></a>
+        <a href="#" class="tertiary-button-icon w-inline-block"></a>
+        <a href="#" class="tertiary-button-icon small w-inline-block"></a>
+        <a href="#" class="tertiary-button-icon large w-inline-block"></a>
+      </div>
+      <p class="ds-caption">34 px au repos, 24 px en <code>.small</code>, 50 px en <code>.large</code>. Toujours un cercle parfait — <code>border-radius: 50%</code>, jamais un jeton.</p>
+    </div>
+    <div class="ds-panel is-dark">
+      <span class="ds-tag">Fond sombre</span>
+      <div class="ds-row">
+        <a href="#" class="primary-button-icon dark-mode w-inline-block"></a>
+        <a href="#" class="primary-button-icon small dark-mode w-inline-block"></a>
+        <a href="#" class="secondary-button-icon white w-inline-block"></a>
+        <a href="#" class="secondary-button-icon small white w-inline-block"></a>
+        <a href="#" class="tertiary-button-icon dark-mode w-inline-block"></a>
+        <a href="#" class="tertiary-button-icon small dark-mode w-inline-block"></a>
+      </div>
+      <p class="ds-caption" style="color:#ffffffa6">Le secondaire prend <code>.white</code> et non <code>.dark-mode</code> : troisième nom pour la même idée dans ce composant.</p>
+    </div>
+  </div>
+  <p class="ds-note"><strong>Deux de ces boutons sont cassés dans la feuille.</strong> <code>.primary-button-icon</code> et <code>.primary-button-circle</code> demandent leur ombre à <code>var(--neutral-shadow--02\&lt;deleted\|variable-f7d5933d\&gt;)</code> — une variable que Webflow a supprimée sans nettoyer les règles. Elle ne résout rien : ces deux boutons sortent sans ombre, et <code>box-shadow</code> tombe en <code>invalid at computed-value time</code>. Réparation : pointer sur <code>--core--box-shadow--bs-neutral-small</code>, la valeur d'origine.</p>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Le bouton rond du carrousel</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row">
+      <div class="primary-button-circle" style="position:static"></div>
+      <div class="primary-button-circle" style="position:static"></div>
+      <div>
+        <p style="margin:0;font-size:13px;color:#51515c;max-width:52ch">42 px, corps 16 px, fond <code>secondary--200</code>, filet <code>secondary--100</code>. Au survol il bascule en blanc à filet gris et se rétracte de 6 %. C'est le seul bouton du système qui change de couleur au survol — les trois rangs, eux, ne font que se rétracter.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">États</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>État</th><th>Ce qui change</th><th>Durée</th></tr>
+      <tr><td>Survol — rangs 1 et 3</td><td class="ds-mono">transform: scale3d(.94, .94, 1.01)</td><td class="ds-mono">.3s</td></tr>
+      <tr><td>Survol — <code>.width-100</code></td><td class="ds-mono">transform: scale3d(.98, .98, 1.01)</td><td class="ds-mono">.3s</td></tr>
+      <tr><td>Survol — boutons-icône</td><td class="ds-mono">transform: scale(.94)</td><td class="ds-mono">.3s</td></tr>
+      <tr><td>Survol — bouton rond</td><td class="ds-mono">fond, filet, texte + scale(.94)</td><td class="ds-mono">.3s</td></tr>
+      <tr><td>Focus clavier</td><td class="ds-mono">anneau bicolore 2+2 px, <code>:focus-visible</code></td><td>instantané</td></tr>
+      <tr><td>Désactivé</td><td><span class="ds-fail">aucune règle</span></td><td>—</td></tr>
+      <tr><td>Chargement</td><td><span class="ds-fail">aucune règle</span></td><td>—</td></tr>
+    </table></div>
+    <p class="ds-note"><strong>Le bouton rétrécit au survol.</strong> C'est le geste de tout le système — cartes, pastilles, liens : rien ne grossit, tout se rétracte. Un composant neuf qui grandirait au survol jurerait immédiatement.</p>
+    <p class="ds-note"><strong>Le focus est traité, depuis <code>myproperties-focus.css</code>.</strong> Deux bandes contiguës de 2 px — un liseré blanc collé au bouton, un anneau marine autour — posées sur <code>:focus-visible</code>, donc au clavier seulement. Le bouton garde son geste au survol et ne bouge pas au focus. Voir la règle 09 du sommaire.</p>
+    <p class="ds-note"><strong>Deux états manquent encore.</strong> Le désactivé et le chargement n'existent nulle part dans la feuille : à définir avant le premier formulaire réel.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Le bouton dans un champ</p>
+  <div class="ds-panel is-surface">
+    <div class="input-wrapper" style="max-width:520px">
+      <input class="input button-right w-input" maxlength="256" placeholder="Ville, quartier ou code postal" type="text" value="">
+      <a href="#" class="primary-button small inside-input w-button" style="width:auto">Rechercher</a>
+    </div>
+    <p class="ds-note"><strong>47 des 188 boutons des pages publiques sont celui-ci.</strong> <code>.primary-button.small.inside-input</code> se pose en absolu dans un <code>.input-wrapper</code>, à 6 px des bords. Sous 767 px il quitte l'absolu, passe en pleine largeur et descend sous le champ — c'est la seule bascule de mise en page qu'un bouton opère dans ce système.</p>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

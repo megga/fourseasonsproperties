@@ -1,0 +1,796 @@
+/* ============================================================
+   MY PROPERTIES X — jetons de design de My Properties
+   ------------------------------------------------------------
+   Source de vérité : ../../css/myproperties.c23b11dc7.css, bloc
+   :root (523 déclarations). Extraction mécanique : aucune valeur
+   n'est inventée, aucune n'est arrondie, aucune n'est renommée.
+
+   Le thème est à trois couches, et l'ordre compte :
+
+     CORE       les primitives. Le seul endroit où un hexadécimal,
+                un px ou un em est saisi en dur (46 couleurs).
+     GLOBALS    le sens. 67 jetons, qui ne pointent que vers core
+                — sauf quatre alias d'accent et un 0px littéral.
+     COMPONENTS les contrats par composant. 267 jetons, dont 217
+                pointent vers globals comme prévu, 46 court-cir-
+                cuitent vers core, 3 pointent vers un autre
+                composant, et 1 porte une valeur en dur.
+
+   Repeindre la marque = changer --globals--accent-color.
+   Une ligne. Jamais un chercher-remplacer.
+
+   5 jetons du thème sont volontairement omis : Webflow a laissé
+   cinq variables supprimées dont le nom contient la séquence
+   « \<deleted\|variable-… \> ». Trois règles de la feuille du site
+   les référencent encore et y résolvent dans le vide. Voir
+   index.html, règle 06.
+   ============================================================ */
+
+
+/* ============================================================
+   COUCHE 1 — CORE : les primitives
+   ============================================================ */
+
+:root {
+
+  /* Couleurs brutes. 46 valeurs, toutes littérales : c'est la seule
+     strate du système où un hexadécimal est saisi. */
+  --core--colors--neutral--100: white;
+  --core--colors--neutral--200: #efeff3;
+  --core--colors--neutral--300: #d3d3df;
+  --core--colors--neutral--400: #b4b4c5;
+  --core--colors--neutral--500: #787887;
+  --core--colors--neutral--600: #51515c;
+  --core--colors--neutral--700: #34343b;
+  --core--colors--neutral--800: #232327;
+  --core--colors--neutral--transparent: #fff0;
+  --core--colors--overlays--dark-100: #19213d66;
+  --core--colors--overlays--dark-200: #19213d80;
+  --core--colors--overlays--dark-300: #19213da6;
+  --core--colors--overlays--dark-400: #19213dcc;
+  --core--colors--overlays--light-100: #fff6;
+  --core--colors--overlays--light-200: #ffffff80;
+  --core--colors--overlays--light-300: #ffffffa6;
+  --core--colors--overlays--light-400: #fffc;
+  --core--colors--primary--100: #0c1836;
+  --core--colors--primary--200: #ff2d46;
+  --core--colors--primary--300: #ffc700;
+  --core--colors--primary--400: #63de77;
+  --core--colors--primary--500: #242f4a;
+  --core--colors--secondary--100: #72a5f1;
+  --core--colors--secondary--200: #a9ccff;
+  --core--colors--secondary--300: #d6e7ff;
+  --core--colors--secondary--400: #fffaf7;
+  --core--colors--secondary--500: #e79800;
+  --core--colors--secondary--600: #fff9e5;
+  --core--colors--secondary--700: #37c972;
+  --core--colors--secondary--800: #e5f8e8;
+  --core--colors--system--blue-100: #e3efff;
+  --core--colors--system--blue-200: #c3ddff;
+  --core--colors--system--blue-300: #8dc1ff;
+  --core--colors--system--blue-400: #64a7ff;
+  --core--colors--system--green-100: #eef9f5;
+  --core--colors--system--green-200: #e2fbea;
+  --core--colors--system--green-300: #adecbb;
+  --core--colors--system--green-400: #74d184;
+  --core--colors--system--red-100: #fff5f6;
+  --core--colors--system--red-200: #fac6d0;
+  --core--colors--system--red-300: #fb93a3;
+  --core--colors--system--red-400: #fe566b;
+  --core--colors--system--yellow-100: #fffae9;
+  --core--colors--system--yellow-200: #faedbf;
+  --core--colors--system--yellow-300: #fbe080;
+  --core--colors--system--yellow-400: #efc42c;
+
+  /* Deux familles. Poppins porte le texte, Gambetta porte les titres. */
+  --core--font-family--headlines: var(--core--font-family--secondary-font);
+  --core--font-family--primary-font: Poppins, sans-serif;
+  --core--font-family--secondary-font: Gambetta, sans-serif;
+
+  /* Quatre polices d'icônes auto-hébergées. */
+  --core--icon-family--base-font: var(--core--icon-family--line-rounded);
+  --core--icon-family--filled-icons: "Filled Icons", sans-serif;
+  --core--icon-family--line-rounded: "Icon Rounded", sans-serif;
+  --core--icon-family--line-squared: "Icon Squared", sans-serif;
+  --core--icon-family--social-media: "Social Media Icon Font BRIX", sans-serif;
+
+  /* Dix crans d'échelle (display-1 à display-10) déclinés sur quatre
+     points de rupture, plus le mapping h1–h6 et les trois tailles de
+     paragraphe. */
+  --core--font-size--base-font: 14px;
+  --core--font-size--base-font-mb: 14px;
+  --core--font-size--displays--display-1: 12px;
+  --core--font-size--displays--display-10: 76px;
+  --core--font-size--displays--display-2: var(--core--font-size--base-font);
+  --core--font-size--displays--display-3: 16px;
+  --core--font-size--displays--display-4: 18px;
+  --core--font-size--displays--display-5: 20px;
+  --core--font-size--displays--display-6: 26px;
+  --core--font-size--displays--display-7: 30px;
+  --core--font-size--displays--display-8: 36px;
+  --core--font-size--displays--display-9: 48px;
+  --core--font-size--displays-mbl--display-1: var(--core--font-size--displays-tablet--display-1);
+  --core--font-size--displays-mbl--display-10: 53px;
+  --core--font-size--displays-mbl--display-2: var(--core--font-size--base-font-mb);
+  --core--font-size--displays-mbl--display-3: var(--core--font-size--displays-tablet--display-3);
+  --core--font-size--displays-mbl--display-4: var(--core--font-size--displays-tablet--display-4);
+  --core--font-size--displays-mbl--display-5: 20px;
+  --core--font-size--displays-mbl--display-6: 24px;
+  --core--font-size--displays-mbl--display-7: 28px;
+  --core--font-size--displays-mbl--display-8: 32px;
+  --core--font-size--displays-mbl--display-9: 38px;
+  --core--font-size--displays-mbp--display-1: var(--core--font-size--displays-mbl--display-1);
+  --core--font-size--displays-mbp--display-10: 44px;
+  --core--font-size--displays-mbp--display-2: var(--core--font-size--displays-mbl--display-2);
+  --core--font-size--displays-mbp--display-3: var(--core--font-size--displays-mbl--display-3);
+  --core--font-size--displays-mbp--display-4: var(--core--font-size--displays-mbl--display-4);
+  --core--font-size--displays-mbp--display-5: var(--core--font-size--displays-mbl--display-5);
+  --core--font-size--displays-mbp--display-6: var(--core--font-size--displays-mbl--display-6);
+  --core--font-size--displays-mbp--display-7: var(--core--font-size--displays-mbl--display-7);
+  --core--font-size--displays-mbp--display-8: 32px;
+  --core--font-size--displays-mbp--display-9: 36px;
+  --core--font-size--displays-tablet--display-1: var(--core--font-size--displays--display-1);
+  --core--font-size--displays-tablet--display-10: 64px;
+  --core--font-size--displays-tablet--display-2: var(--core--font-size--displays--display-2);
+  --core--font-size--displays-tablet--display-3: var(--core--font-size--displays--display-3);
+  --core--font-size--displays-tablet--display-4: var(--core--font-size--displays--display-4);
+  --core--font-size--displays-tablet--display-5: var(--core--font-size--displays--display-5);
+  --core--font-size--displays-tablet--display-6: 26px;
+  --core--font-size--displays-tablet--display-7: 30px;
+  --core--font-size--displays-tablet--display-8: 36px;
+  --core--font-size--displays-tablet--display-9: 44px;
+  --core--font-size--headings--h1: var(--core--font-size--displays--display-9);
+  --core--font-size--headings--h2: var(--core--font-size--displays--display-8);
+  --core--font-size--headings--h3: var(--core--font-size--displays--display-7);
+  --core--font-size--headings--h4: var(--core--font-size--displays--display-6);
+  --core--font-size--headings--h5: var(--core--font-size--displays--display-5);
+  --core--font-size--headings--h6: var(--core--font-size--displays--display-4);
+  --core--font-size--headings-mbl--h1: var(--core--font-size--displays-mbl--display-8);
+  --core--font-size--headings-mbl--h2: var(--core--font-size--displays-mbl--display-7);
+  --core--font-size--headings-mbl--h3: var(--core--font-size--displays-mbl--display-6);
+  --core--font-size--headings-mbl--h4: var(--core--font-size--displays-mbl--display-5);
+  --core--font-size--headings-mbl--h5: var(--core--font-size--displays-mbl--display-4);
+  --core--font-size--headings-mbl--h6: var(--core--font-size--displays-mbl--display-3);
+  --core--font-size--headings-mbp--h1: var(--core--font-size--displays-mbp--display-7);
+  --core--font-size--headings-mbp--h2: var(--core--font-size--displays-mbp--display-6);
+  --core--font-size--headings-mbp--h3: var(--core--font-size--displays-mbp--display-5);
+  --core--font-size--headings-mbp--h4: var(--core--font-size--displays-mbp--display-4);
+  --core--font-size--headings-mbp--h5: var(--core--font-size--displays-mbp--display-3);
+  --core--font-size--headings-mbp--h6: var(--core--font-size--displays-mbp--display-2);
+  --core--font-size--headings-tablet--h1: var(--core--font-size--displays-tablet--display-8);
+  --core--font-size--headings-tablet--h2: var(--core--font-size--displays-tablet--display-7);
+  --core--font-size--headings-tablet--h3: var(--core--font-size--displays-tablet--display-5);
+  --core--font-size--headings-tablet--h4: var(--core--font-size--displays-tablet--display-4);
+  --core--font-size--headings-tablet--h5: var(--core--font-size--displays-tablet--display-3);
+  --core--font-size--headings-tablet--h6: var(--core--font-size--displays-tablet--display-1);
+  --core--font-size--paragraphs--default: var(--core--font-size--base-font);
+  --core--font-size--paragraphs--large: var(--core--font-size--displays--display-4);
+  --core--font-size--paragraphs--small: var(--core--font-size--displays--display-1);
+
+  /* Trois interlignes seulement, en em. */
+  --core--line-height--large: 1.5em;
+  --core--line-height--regular: 1.125em;
+  --core--line-height--small: 1.115em;
+
+  /* Quatre approches, en em. */
+  --core--letter-spacing--large: .1em;
+  --core--letter-spacing--none: 0px;
+  --core--letter-spacing--regular: .08em;
+  --core--letter-spacing--small: .04em;
+
+  /* Échelle d'espacement. Attention : elle n'est PAS ordonnée. size-10
+     vaut 120px et size-12 vaut 12px — les crans 12 à 15 ont été ajoutés
+     après coup, en fin de liste. */
+  --core--sizes--size-0: 2px;
+  --core--sizes--size-1: 4px;
+  --core--sizes--size-10: 120px;
+  --core--sizes--size-11: 200px;
+  --core--sizes--size-12: 12px;
+  --core--sizes--size-13: 60px;
+  --core--sizes--size-14: 100px;
+  --core--sizes--size-15: 150px;
+  --core--sizes--size-2: 8px;
+  --core--sizes--size-3: 10px;
+  --core--sizes--size-4: 16px;
+  --core--sizes--size-5: 24px;
+  --core--sizes--size-6: 32px;
+  --core--sizes--size-7: 40px;
+  --core--sizes--size-8: 48px;
+  --core--sizes--size-9: 80px;
+
+  /* Neuf crans, plus none, pill, et une taille libre de 40px. */
+  --core--border-radius--br-none: 0px;
+  --core--border-radius--br-pill: 200px;
+  --core--border-radius--br-size-1: 2px;
+  --core--border-radius--br-size-2: 4px;
+  --core--border-radius--br-size-3: 8px;
+  --core--border-radius--br-size-4: 16px;
+  --core--border-radius--br-size-5: 24px;
+  --core--border-radius--br-size-6: 32px;
+  --core--border-radius--br-size-7: 48px;
+  --core--border-radius--br-size-8: 56px;
+  --core--border-radius--br-size-9: 64px;
+  --core--border-radius--size: 40px;
+
+  /* Six épaisseurs, de 0,5px à 3px. */
+  --core--border-width--bw-size-1: .5px;
+  --core--border-width--bw-size-2: 1px;
+  --core--border-width--bw-size-3: 1.5px;
+  --core--border-width--bw-size-4: 2px;
+  --core--border-width--bw-size-5: 2.5px;
+  --core--border-width--bw-size-6: 3px;
+
+  /* Douze COULEURS d'ombre — pas des ombres complètes. La géométrie
+     (décalage, flou) est écrite dans les règles composant. Les quatre
+     bs-neutral sont #19213d avec une alpha. */
+  --core--box-shadow--bs-neutral-large: #19213d24;
+  --core--box-shadow--bs-neutral-medium: #19213d1a;
+  --core--box-shadow--bs-neutral-regular: #19213d14;
+  --core--box-shadow--bs-neutral-small: #19213d24;
+  --core--box-shadow--bs-primary-large: #8dc1ff47;
+  --core--box-shadow--bs-primary-medium: #8dc1ff40;
+  --core--box-shadow--bs-primary-regular: #8dc1ff3b;
+  --core--box-shadow--bs-primary-small: #8dc1ff1a;
+  --core--box-shadow--bs-secondary-large: #669df047;
+  --core--box-shadow--bs-secondary-medium: #669df040;
+  --core--box-shadow--bs-secondary-regular: #669df03b;
+  --core--box-shadow--bs-secondary-small: #669df01a;
+
+  /* Largeurs de conteneur par point de rupture. */
+  --core--sizing--container-default--default: 1316px;
+  --core--sizing--container-default--mbl: 568px;
+  --core--sizing--container-default--tablet: 768px;
+
+  /* Gouttières du conteneur. */
+  --core--container-default--padding--default: var(--core--sizes--size-5);
+  --core--container-default--padding--mb: var(--core--sizes--size-4);
+}
+
+/* ============================================================
+   COUCHE 2 — GLOBALS : le sens
+   ============================================================ */
+
+:root {
+
+  /* L'accent. UNE ligne à changer pour repeindre la marque. */
+  --globals--accent-color: var(--core--colors--primary--100);
+
+  /* Le survol de l'accent. */
+  --globals--accent-hover: var(--core--colors--neutral--500);
+
+  /* Huit surfaces, six couleurs de texte. C'est contre ces noms qu'on
+     écrit, pas contre les hexadécimaux. */
+  --globals--color--surfaces--01: var(--core--colors--neutral--100);
+  --globals--color--surfaces--02: var(--core--colors--neutral--200);
+  --globals--color--surfaces--03: var(--core--colors--secondary--400);
+  --globals--color--surfaces--04: var(--core--colors--neutral--500);
+  --globals--color--surfaces--05: var(--core--colors--overlays--light-100);
+  --globals--color--surfaces--06: var(--core--colors--neutral--800);
+  --globals--color--surfaces--07: var(--core--colors--system--blue-300);
+  --globals--color--surfaces--08: var(--core--colors--secondary--300);
+  --globals--color--surfaces--accent: var(--globals--accent-color);
+  --globals--color--texts--01: var(--core--colors--neutral--100);
+  --globals--color--texts--02: var(--core--colors--neutral--600);
+  --globals--color--texts--03: var(--core--colors--neutral--700);
+  --globals--color--texts--04: var(--core--colors--neutral--800);
+  --globals--color--texts--500: var(--core--colors--secondary--100);
+  --globals--color--texts--accent: var(--globals--accent-color);
+
+  /* Six filets, plus l'accent et le secondaire. */
+  --globals--border-color--border-1: var(--core--colors--neutral--100);
+  --globals--border-color--border-2: var(--core--colors--neutral--200);
+  --globals--border-color--border-3: var(--core--colors--neutral--300);
+  --globals--border-color--border-4: var(--core--colors--neutral--400);
+  --globals--border-color--border-5: var(--core--colors--neutral--800);
+  --globals--border-color--border-6: var(--core--colors--system--blue-400);
+  --globals--border-color--border-accent: var(--globals--accent-color);
+  --globals--border-color--secondary: var(--core--colors--primary--500);
+
+  /* Couleurs de service (pastilles, séparateurs, aplats). */
+  --globals--utilities--utility-1: var(--core--colors--neutral--100);
+  --globals--utilities--utility-2: var(--core--colors--neutral--200);
+  --globals--utilities--utility-3: var(--core--colors--neutral--300);
+  --globals--utilities--utility-4: var(--core--colors--neutral--500);
+  --globals--utilities--utility-5: var(--core--colors--neutral--600);
+  --globals--utilities--utility-6: var(--core--colors--neutral--800);
+  --globals--utilities--utility-7: var(--core--colors--secondary--200);
+  --globals--utilities--utility-accent: var(--globals--accent-color);
+
+  /* Cinq rayons sémantiques posés sur l'échelle core. */
+  --globals--border-radius--br-default: var(--core--border-radius--br-size-3);
+  --globals--border-radius--br-extra-large: var(--core--border-radius--br-size-6);
+  --globals--border-radius--br-large: var(--core--border-radius--br-size-5);
+  --globals--border-radius--br-medium: var(--core--border-radius--br-size-4);
+  --globals--border-radius--br-small: var(--core--border-radius--br-size-2);
+
+  /* Trois épaisseurs sémantiques. */
+  --globals--border-width--bw-default: var(--core--border-width--bw-size-2);
+  --globals--border-width--bw-large: var(--core--border-width--bw-size-3);
+  --globals--border-width--bw-small: var(--core--border-width--bw-size-1);
+
+  /* Huit gouttières flex. */
+  --globals--gaps--gap-default: var(--core--sizes--size-3);
+  --globals--gaps--gap-extra-large: var(--core--sizes--size-7);
+  --globals--gaps--gap-extra-small: var(--core--sizes--size-1);
+  --globals--gaps--gap-large: var(--core--sizes--size-5);
+  --globals--gaps--gap-medium: var(--core--sizes--size-4);
+  --globals--gaps--gap-none: 0px;
+  --globals--gaps--gap-small: var(--core--sizes--size-2);
+  --globals--gaps--gap-tiny: var(--core--sizes--size-0);
+
+  /* Quatre gouttières de grille. */
+  --globals--grid-gap--default: var(--core--sizes--size-5);
+  --globals--grid-gap--large: var(--core--sizes--size-8);
+  --globals--grid-gap--medium: var(--core--sizes--size-7);
+  --globals--grid-gap--small: var(--core--sizes--size-3);
+
+  /* Sept marges. */
+  --globals--margins--mg-default: var(--core--sizes--size-5);
+  --globals--margins--mg-extra-large: var(--core--sizes--size-9);
+  --globals--margins--mg-extra-small: var(--core--sizes--size-2);
+  --globals--margins--mg-large: var(--core--sizes--size-7);
+  --globals--margins--mg-medium: var(--core--sizes--size-6);
+  --globals--margins--mg-small: var(--core--sizes--size-4);
+  --globals--margins--mg-tiny: var(--core--sizes--size-0);
+
+  /* Sept rembourrages. */
+  --globals--paddings--pd-default: var(--core--sizes--size-4);
+  --globals--paddings--pd-extra-large: var(--core--sizes--size-8);
+  --globals--paddings--pd-extra-small: var(--core--sizes--size-2);
+  --globals--paddings--pd-large: var(--core--sizes--size-6);
+  --globals--paddings--pd-medium: var(--core--sizes--size-5);
+  --globals--paddings--pd-small: var(--core--sizes--size-3);
+  --globals--paddings--pd-tiny: var(--core--sizes--size-1);
+}
+
+/* ============================================================
+   COUCHE 3 — COMPONENTS : les contrats par composant
+   ============================================================ */
+
+:root {
+
+  /* Titres et paragraphes. */
+  --components--titles-paragraphs--text-accent: var(--globals--color--texts--accent);
+  --components--titles-paragraphs--text-light: var(--globals--color--texts--01);
+  --components--titles-paragraphs--text-neutral-light: var(--globals--color--texts--02);
+  --components--titles-paragraphs--text-paragraphs: var(--globals--color--texts--03);
+  --components--titles-paragraphs--text-titles: var(--globals--color--texts--04);
+
+  /* Fonds et rythme vertical des sections. */
+  --components--sections--backgrounds--bg-color-accent: var(--globals--color--surfaces--accent);
+  --components--sections--backgrounds--bg-color-dark-mode: var(--globals--color--surfaces--07);
+  --components--sections--backgrounds--bg-color-default: var(--globals--color--surfaces--03);
+  --components--sections--backgrounds--bg-color-secondary: var(--globals--color--surfaces--01);
+  --components--sections--backgrounds--bg-color-tertiary: var(--globals--color--surfaces--08);
+  --components--sections--paddings--pd-default: var(--core--sizes--size-14);
+  --components--sections--paddings--pd-extra-large: var(--core--sizes--size-11);
+  --components--sections--paddings--pd-extra-small: var(--core--sizes--size-13);
+  --components--sections--paddings--pd-large: var(--core--sizes--size-15);
+  --components--sections--paddings--pd-medium: var(--core--sizes--size-10);
+  --components--sections--paddings--pd-small: var(--core--sizes--size-9);
+
+  /* Géométrie commune des boutons. */
+  --components--buttons--border-radius--br-medium: var(--globals--border-radius--br-medium);
+  --components--buttons--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--buttons--border-radius--br-pill: var(--core--border-radius--br-pill);
+  --components--buttons--border-radius--br-regular: var(--globals--border-radius--br-small);
+  --components--buttons--border-width--bw-default: var(--globals--border-width--bw-default);
+  --components--buttons--border-width--bw-medium: var(--globals--border-width--bw-large);
+  --components--buttons--border-width--bw-small: var(--globals--border-width--bw-small);
+  --components--buttons--gaps--gap-medium: var(--globals--gaps--gap-default);
+  --components--buttons--gaps--gap-regular: var(--globals--gaps--gap-small);
+  --components--buttons--gaps--gap-small: var(--globals--gaps--gap-extra-small);
+  --components--buttons--paddings--pd-large: var(--globals--paddings--pd-medium);
+  --components--buttons--paddings--pd-medium: var(--globals--paddings--pd-default);
+  --components--buttons--paddings--pd-regular: var(--globals--paddings--pd-small);
+  --components--buttons--paddings--pd-small: var(--globals--paddings--pd-extra-small);
+
+  /* Bouton primaire — mode clair et mode sombre. */
+  --components--buttons-primary--backgrounds--bg-dark-mode: var(--globals--color--surfaces--01);
+  --components--buttons-primary--backgrounds--bg-light-mode: var(--globals--color--surfaces--07);
+  --components--buttons-primary--border-color--b-dark-mode: var(--globals--border-color--border-1);
+  --components--buttons-primary--border-color--b-light-mode: var(--globals--border-color--border-6);
+  --components--buttons-primary--text--text-dark-mode: var(--components--titles-paragraphs--text-accent);
+  --components--buttons-primary--text--text-light-mode: var(--globals--color--texts--accent);
+
+  /* Bouton secondaire — mode clair et mode sombre. */
+  --components--buttons-secondary--backgrounds--bg-dark-mode: var(--core--colors--neutral--transparent);
+  --components--buttons-secondary--backgrounds--bg-light-mode: var(--globals--color--surfaces--01);
+  --components--buttons-secondary--border-color--b-dark-mode: var(--globals--border-color--border-1);
+  --components--buttons-secondary--border-color--b-light-mode: var(--globals--border-color--border-3);
+  --components--buttons-secondary--text--text-dark-mode: var(--globals--color--texts--01);
+  --components--buttons-secondary--text--text-light-mode: var(--globals--color--texts--03);
+
+  /* Bouton tertiaire — mode clair et mode sombre. */
+  --components--buttons-tertiary--backgrounds--bg-dark-mode: var(--core--colors--overlays--light-100);
+  --components--buttons-tertiary--backgrounds--bg-light-mode: var(--globals--color--surfaces--accent);
+  --components--buttons-tertiary--border-color--b-dark-mode: var(--core--colors--overlays--light-100);
+  --components--buttons-tertiary--border-color--b-light-mode: var(--globals--border-color--border-accent);
+  --components--buttons-tertiary--text--text-dark-mode: var(--globals--color--texts--01);
+  --components--buttons-tertiary--text--text-light-mode: var(--globals--color--texts--01);
+
+  /* Liens. */
+  --components--links--gaps--gap-medium: var(--globals--gaps--gap-small);
+  --components--links--gaps--gap-regular: var(--globals--gaps--gap-extra-small);
+  --components--links--gaps--gap-small: var(--globals--gaps--gap-tiny);
+  --components--links--text-color--text-accent: var(--globals--color--texts--accent);
+  --components--links--text-color--text-dark: var(--globals--color--texts--04);
+  --components--links--text-color--text-light: var(--globals--color--texts--01);
+  --components--links--text-color--text-secondary: var(--core--colors--secondary--100);
+
+  /* Géométrie commune des pastilles. */
+  --components--badges--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--badges--border-radius--br-pill: var(--core--border-radius--br-pill);
+  --components--badges--border-radius--br-regular: var(--globals--border-radius--br-small);
+  --components--badges--border-radius--br-small: var(--core--border-radius--br-size-1);
+  --components--badges--border-width--bw-medium: var(--globals--border-width--bw-large);
+  --components--badges--border-width--bw-regular: var(--globals--border-width--bw-default);
+  --components--badges--border-width--bw-small: var(--globals--border-width--bw-small);
+  --components--badges--gaps--pd-regular: var(--globals--gaps--gap-default);
+  --components--badges--gaps--pd-small: var(--globals--gaps--gap-tiny);
+  --components--badges--paddings--pd-medium: var(--globals--paddings--pd-small);
+  --components--badges--paddings--pd-regular: var(--globals--paddings--pd-extra-small);
+  --components--badges--paddings--pd-small: var(--globals--paddings--pd-tiny);
+  --components--badges--paddings--semi-small: var(--core--sizes--size-2);
+
+  /* Texte des pastilles. */
+  --components--badge--text-color--text-accent: var(--globals--color--texts--accent);
+  --components--badge--text-color--text-dark: var(--globals--color--texts--04);
+  --components--badge--text-color--text-light: var(--globals--color--texts--01);
+
+  /* Pastille primaire. */
+  --components--badge-primary--background-color--bg-dark: var(--globals--border-color--border-1);
+  --components--badge-primary--background-color--bg-light: var(--globals--color--surfaces--accent);
+  --components--badge-primary--border-color--b-dark: var(--globals--border-color--border-1);
+  --components--badge-primary--border-color--b-light: var(--globals--border-color--border-accent);
+
+  /* Pastille secondaire. */
+  --components--badge-secondary--background-color--bg-dark: var(--globals--color--surfaces--07);
+  --components--badge-secondary--background-color--bg-light: var(--globals--color--surfaces--01);
+  --components--badge-secondary--border-color--bg-dark: var(--globals--border-color--border-3);
+  --components--badge-secondary--border-color--bg-light: var(--globals--border-color--border-2);
+
+  /* Pastille tertiaire. */
+  --components--badge-tertiary--background-color--bg-dark: var(--core--colors--neutral--700);
+  --components--badge-tertiary--background-color--bg-light: var(--globals--color--surfaces--06);
+  --components--badge-tertiary--border-color--bg-dark: var(--globals--border-color--border-5);
+  --components--badge-tertiary--border-color--bg-light: var(--globals--border-color--border-5);
+
+  /* Pastille neutre. */
+  --components--badge-neutral--background-color--bg-dark: var(--core--colors--neutral--700);
+  --components--badge-neutral--background-color--bg-light: var(--globals--color--surfaces--07);
+  --components--badge-neutral--border-color--bg-dark: var(--core--colors--neutral--600);
+  --components--badge-neutral--border-color--bg-light: var(--globals--color--surfaces--07);
+
+  /* Cartes — le composant le plus outillé du système, 22 jetons. */
+  --components--cards--background-color--bg-color-dark: var(--globals--color--surfaces--06);
+  --components--cards--background-color--bg-color-default: var(--globals--color--surfaces--01);
+  --components--cards--background-color--bg-color-secondary: var(--globals--color--surfaces--02);
+  --components--cards--background-color--bg-color-tertiary: var(--globals--color--surfaces--07);
+  --components--cards--border-color--br-color-dark: var(--globals--border-color--border-5);
+  --components--cards--border-color--br-color-default: var(--globals--border-color--border-2);
+  --components--cards--border-color--br-color-secondary: var(--globals--border-color--border-3);
+  --components--cards--border-color--br-color-tertiary: var(--globals--border-color--border-6);
+  --components--cards--border-radius--br-large: var(--globals--border-radius--br-large);
+  --components--cards--border-radius--br-medium: var(--globals--border-radius--br-default);
+  --components--cards--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--cards--border-radius--br-regular: var(--globals--border-radius--br-default);
+  --components--cards--border-radius--br-small: var(--globals--border-radius--br-small);
+  --components--cards--border-width--bw-medium: var(--globals--border-width--bw-large);
+  --components--cards--border-width--bw-regular: var(--globals--border-width--bw-default);
+  --components--cards--border-width--bw-small: var(--globals--border-width--bw-small);
+  --components--cards--paddings--pd-default: var(--globals--paddings--pd-medium);
+  --components--cards--paddings--pd-extra-large: var(--core--sizes--size-9);
+  --components--cards--paddings--pd-extra-small: var(--globals--paddings--pd-extra-small);
+  --components--cards--paddings--pd-large: var(--globals--paddings--pd-extra-large);
+  --components--cards--paddings--pd-medium: var(--globals--paddings--pd-large);
+  --components--cards--paddings--pd-small: var(--globals--paddings--pd-default);
+
+  /* Champs de saisie. */
+  --components--input-text--background-color--bg-default: var(--globals--color--surfaces--01);
+  --components--input-text--background-color--bg-secondary: var(--globals--color--surfaces--02);
+  --components--input-text--background-color--bg-tertiary: var(--globals--color--surfaces--accent);
+  --components--input-text--border-color--br-default: var(--globals--border-color--border-3);
+  --components--input-text--border-color--br-secondary: var(--globals--border-color--border-4);
+  --components--input-text--border-color--br-tertiary: var(--globals--border-color--border-accent);
+  --components--input-text--gaps--gap-medium: var(--globals--gaps--gap-small);
+  --components--input-text--gaps--gap-regular: var(--globals--gaps--gap-extra-small);
+  --components--input-text--gaps--gap-small: var(--globals--gaps--gap-tiny);
+  --components--input-text--paddings--pd-medium: var(--globals--paddings--pd-default);
+  --components--input-text--paddings--pd-regular: var(--globals--paddings--pd-small);
+  --components--input-text--paddings--pd-small: var(--globals--paddings--pd-tiny);
+  --components--input-text--text-color--text-default: var(--globals--color--texts--01);
+  --components--input-text--text-color--text-secondary: var(--globals--color--texts--02);
+  --components--input-text--text-color--text-tertiary: var(--globals--color--texts--04);
+
+  /* Géométrie des champs et des listes déroulantes. */
+  --components--inputs-select--border-radius--br-medium: var(--globals--border-radius--br-medium);
+  --components--inputs-select--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--inputs-select--border-radius--br-pill: var(--core--border-radius--br-pill);
+  --components--inputs-select--border-radius--br-regular: var(--globals--border-radius--br-default);
+  --components--inputs-select--border-radius--br-small: var(--globals--border-radius--br-small);
+  --components--inputs-select--border-width--bw-medium: var(--globals--border-width--bw-large);
+  --components--inputs-select--border-width--bw-regular: var(--globals--border-width--bw-default);
+  --components--inputs-select--border-width--bw-small: var(--globals--border-width--bw-small);
+
+  /* Listes déroulantes. */
+  --components--select--gaps--gap-medium: var(--globals--gaps--gap-small);
+  --components--select--gaps--gap-regular: var(--globals--gaps--gap-extra-small);
+  --components--select--gaps--gap-small: var(--globals--gaps--gap-tiny);
+  --components--select--paddings--pd-medium: var(--globals--paddings--pd-default);
+  --components--select--paddings--pd-regular: var(--globals--paddings--pd-small);
+  --components--select--paddings--pd-small: var(--globals--paddings--pd-extra-small);
+
+  /* Aires de texte. */
+  --components--text-areas--paddings--pd-medium: var(--globals--paddings--pd-default);
+  --components--text-areas--paddings--pd-regular: var(--globals--paddings--pd-small);
+  --components--text-areas--paddings--pd-small: var(--globals--paddings--pd-tiny);
+
+  /* Cases, radios, interrupteurs — géométrie. La faute de frappe «
+     toogles » vient du thème : ne pas la corriger, le site s'en sert. */
+  --components--checkboxes-radio-toogles--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--checkboxes-radio-toogles--border-radius--br-pill: var(--core--border-radius--br-pill);
+  --components--checkboxes-radio-toogles--border-radius--br-regular: var(--globals--border-radius--br-small);
+  --components--checkboxes-radio-toogles--border-width--bw-medium: var(--globals--border-width--bw-large);
+  --components--checkboxes-radio-toogles--border-width--bw-regular: var(--globals--border-width--bw-default);
+  --components--checkboxes-radio-toogles--border-width--bw-small: var(--globals--border-width--bw-small);
+
+  /* Cases, radios, interrupteurs — gouttières. Nom au pluriel : deuxième
+     variante du même mot, également dans le thème. */
+  --components--checkboxes-radios-toogles--gaps--gap-medium: var(--globals--gaps--gap-small);
+  --components--checkboxes-radios-toogles--gaps--gap-regular: var(--globals--gaps--gap-extra-small);
+  --components--checkboxes-radios-toogles--gaps--gap-small: var(--globals--gaps--gap-tiny);
+
+  /* Menus déroulants. */
+  --components--dropdowns--border-radius--br-default: var(--globals--border-radius--br-default);
+  --components--dropdowns--border-radius--br-medium: var(--globals--border-radius--br-medium);
+  --components--dropdowns--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--dropdowns--border-radius--br-small: var(--globals--border-radius--br-small);
+  --components--dropdowns--gaps--gap-extra-large: var(--globals--gaps--gap-extra-large);
+  --components--dropdowns--gaps--gap-large: var(--globals--gaps--gap-large);
+  --components--dropdowns--gaps--gap-medium: var(--globals--gaps--gap-medium);
+  --components--dropdowns--gaps--gap-regular: var(--globals--gaps--gap-small);
+  --components--dropdowns--gaps--gap-small: var(--globals--gaps--gap-extra-small);
+  --components--dropdowns--paddings--pd-large: var(--globals--paddings--pd-large);
+  --components--dropdowns--paddings--pd-medium: var(--globals--paddings--pd-default);
+  --components--dropdowns--paddings--pd-regular: var(--globals--paddings--pd-extra-small);
+  --components--dropdowns--paddings--pd-small: var(--globals--paddings--pd-tiny);
+
+  /* Accordéons. */
+  --components--accordions--border-radius--br-medium: var(--core--border-radius--br-size-5);
+  --components--accordions--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--accordions--border-radius--br-regular: var(--globals--border-radius--br-default);
+  --components--accordions--border-radius--br-small: var(--globals--border-radius--br-small);
+  --components--accordions--border-width--bw-medium: var(--globals--border-width--bw-large);
+  --components--accordions--border-width--bw-regular: var(--globals--border-width--bw-default);
+  --components--accordions--border-width--bw-small: var(--globals--border-width--bw-small);
+  --components--accordions--gaps--gap-medium: var(--globals--gaps--gap-medium);
+  --components--accordions--gaps--gap-regular: var(--globals--gaps--gap-default);
+  --components--accordions--gaps--gap-small: var(--globals--gaps--gap-small);
+  --components--accordions--paddings--pd-medium: var(--globals--paddings--pd-medium);
+  --components--accordions--paddings--pd-regular: var(--globals--paddings--pd-default);
+  --components--accordions--paddings--pd-small: var(--globals--paddings--pd-extra-small);
+
+  /* Onglets et tableaux. */
+  --components--tabs-tables--border-radius--br-large: var(--components--buttons--border-radius--br-pill);
+  --components--tabs-tables--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--tabs-tables--border-radius--br-regular: var(--globals--border-radius--br-default);
+  --components--tabs-tables--border-radius--br-small: var(--globals--border-radius--br-small);
+  --components--tabs-tables--border-width--bw-extra-small: var(--globals--border-width--bw-default);
+  --components--tabs-tables--border-width--bw-regular: var(--core--sizes--size-1);
+  --components--tabs-tables--border-width--bw-small: var(--core--border-width--bw-size-4);
+  --components--tabs-tables--gaps--gap-medium: var(--globals--gaps--gap-small);
+  --components--tabs-tables--gaps--gap-regular: var(--globals--gaps--gap-extra-small);
+  --components--tabs-tables--gaps--gap-small: var(--globals--gaps--gap-tiny);
+  --components--tabs-tables--paddings--pd-large: var(--globals--paddings--pd-medium);
+  --components--tabs-tables--paddings--pd-medium: var(--globals--paddings--pd-default);
+  --components--tabs-tables--paddings--pd-regular: var(--globals--paddings--pd-small);
+  --components--tabs-tables--paddings--pd-small: var(--components--cards--paddings--pd-extra-small);
+
+  /* Pagination — gouttières. */
+  --components--pagination--gaps--gap-large: var(--globals--gaps--gap-extra-large);
+  --components--pagination--gaps--gap-medium: var(--globals--gaps--gap-large);
+  --components--pagination--gaps--gap-regular: var(--globals--gaps--gap-default);
+  --components--pagination--gaps--gap-small: var(--globals--gaps--gap-small);
+
+  /* Pagination — rayons. Nom au pluriel : troisième doublon
+     singulier/pluriel du thème. */
+  --components--paginations--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--paginations--border-radius--br-pill: var(--core--border-radius--br-pill);
+  --components--paginations--border-radius--br-small: var(--core--border-radius--br-size-1);
+
+  /* Fil d'Ariane. */
+  --components--breadcrumbs--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--breadcrumbs--border-radius--br-regular: var(--globals--border-radius--br-small);
+  --components--breadcrumbs--gaps--gap-medium: var(--globals--gaps--gap-medium);
+  --components--breadcrumbs--gaps--gap-regular: var(--globals--gaps--gap-default);
+  --components--breadcrumbs--gaps--gap-small: var(--globals--gaps--gap-small);
+
+  /* Séparateurs. */
+  --components--divider--border-color--border-dark-mode: var(--core--colors--overlays--light-100);
+  --components--divider--border-color--border-default: var(--globals--border-color--border-4);
+  --components--divider--border-color--border-secondary: var(--globals--border-color--border-3);
+  --components--divider--border-color--border-tertiary: var(--globals--border-color--border-2);
+  --components--divider--border-width--bw-medium: var(--globals--border-width--bw-large);
+  --components--divider--border-width--bw-regular: var(--globals--border-width--bw-default);
+  --components--divider--border-width--bw-small: var(--globals--border-width--bw-small);
+
+  /* Notifications. */
+  --components--notifications--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--notifications--border-radius--br-regular: var(--globals--border-radius--br-default);
+  --components--notifications--border-radius--br-small: var(--globals--border-radius--br-small);
+  --components--notifications--border-width--bw-medium: var(--globals--border-width--bw-large);
+  --components--notifications--border-width--bw-regular: var(--globals--border-width--bw-default);
+  --components--notifications--border-width--bw-small: var(--globals--border-width--bw-small);
+  --components--notifications--gaps--gap-medium: var(--globals--gaps--gap-small);
+  --components--notifications--gaps--gap-regular: var(--globals--gaps--gap-extra-small);
+  --components--notifications--gaps--gap-small: var(--globals--gaps--gap-tiny);
+  --components--notifications--paddings--pd-large: var(--globals--paddings--pd-default);
+  --components--notifications--paddings--pd-medium: var(--globals--paddings--pd-small);
+  --components--notifications--paddings--pd-regular: var(--globals--paddings--pd-extra-small);
+  --components--notifications--paddings--pd-small: var(--globals--paddings--pd-tiny);
+
+  /* Fenêtres modales. */
+  --components--popups--border-radius--br-large: var(--globals--border-radius--br-large);
+  --components--popups--border-radius--br-medium: var(--globals--border-radius--br-medium);
+  --components--popups--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--popups--border-radius--br-regular: var(--globals--border-radius--br-default);
+  --components--popups--border-radius--br-small: var(--globals--border-radius--br-small);
+  --components--popups--gaps--gap-large: var(--globals--grid-gap--large);
+  --components--popups--gaps--gap-medium: var(--globals--gaps--gap-extra-large);
+  --components--popups--gaps--gap-regular: var(--globals--gaps--gap-large);
+  --components--popups--gaps--gap-small: var(--globals--gaps--gap-medium);
+  --components--popups--paddings--pd-large: var(--globals--paddings--pd-extra-large);
+  --components--popups--paddings--pd-medium: var(--core--sizes--size-7);
+  --components--popups--paddings--pd-regular: var(--globals--paddings--pd-medium);
+  --components--popups--paddings--pd-small: var(--globals--paddings--pd-default);
+
+  /* Info-bulles. */
+  --components--tooltips--border-radius--br-extra-small: var(--core--border-radius--br-size-1);
+  --components--tooltips--border-radius--br-large: 0px;
+  --components--tooltips--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--tooltips--border-radius--br-regular: var(--globals--border-radius--br-default);
+  --components--tooltips--border-radius--br-small: var(--globals--border-radius--br-small);
+  --components--tooltips--border-width--bw-medium: var(--globals--border-width--bw-large);
+  --components--tooltips--border-width--bw-regular: var(--globals--border-width--bw-default);
+  --components--tooltips--border-width--bw-small: var(--globals--border-width--bw-small);
+  --components--tooltips--gaps--gap-medium: var(--core--sizes--size-3);
+  --components--tooltips--gaps--gap-regular: var(--globals--gaps--gap-extra-small);
+  --components--tooltips--gaps--gap-small: var(--globals--gaps--gap-tiny);
+
+  /* Messages d'état. */
+  --components--state-messages--gaps--gap-medium: var(--globals--gaps--gap-large);
+  --components--state-messages--gaps--gap-regular: var(--globals--gaps--gap-medium);
+  --components--state-messages--gaps--gap-small: var(--globals--gaps--gap-small);
+
+  /* Listes. */
+  --components--lists--gaps--gap-medium: var(--globals--gaps--gap-small);
+  --components--lists--gaps--gap-regular: var(--globals--gaps--gap-extra-small);
+  --components--lists--gaps--gap-small: var(--globals--gaps--gap-tiny);
+
+  /* Icônes. */
+  --components--icons--border-radius--br-medium: var(--globals--border-radius--br-medium);
+  --components--icons--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--icons--border-radius--br-regular: var(--globals--border-radius--br-default);
+  --components--icons--border-radius--br-small: var(--globals--border-radius--br-small);
+
+  /* Images. */
+  --components--images--border-radius--br-default: var(--globals--border-radius--br-default);
+  --components--images--border-radius--br-none: var(--core--border-radius--br-none);
+  --components--images--border-radius--br-small: var(--globals--border-radius--br-small);
+
+  /* Avatars. */
+  --components--avatars--border-radius--br-medium: var(--globals--border-radius--br-medium);
+  --components--avatars--border-radius--br-regular: var(--globals--border-radius--br-default);
+  --components--avatars--border-radius--br-small: var(--globals--border-radius--br-small);
+
+  /* Pieds de page. */
+  --components--footers--paddings--pd-extra-large: var(--core--sizes--size-10);
+  --components--footers--paddings--pd-large: var(--core--sizes--size-9);
+  --components--footers--paddings--pd-medium: var(--globals--paddings--pd-extra-large);
+  --components--footers--paddings--pd-regular: var(--globals--paddings--pd-large);
+  --components--footers--paddings--pd-small: var(--globals--paddings--pd-medium);
+}
+
+/* ============================================================
+   HORS SYSTÈME — trois jetons orphelins, servis mais non rangés
+   ------------------------------------------------------------
+   Ils sont dans le :root du site : les reproduire à l'identique,
+   sinon des règles cassent. Ne pas s'en servir pour du neuf.
+   ============================================================ */
+
+:root {
+  /* Le bleu de la boutique du gabarit (.card.buy-now,
+     .primary-button.small.no-hover). Ne fait pas partie de la
+     palette My Properties. */
+  --brix-color--blue: #146ef5;
+
+  /* La base de TOUTES les ombres du système : les douze jetons
+     --core--box-shadow--bs-neutral-* sont ce bleu-encre avec une
+     alpha. Le jeton lui-même n'est plus référencé nulle part. */
+  --neutral--800: #19213d;
+
+  /* Sans nom lisible, sans usage. Laissé par fidélité à la source. */
+  --1: #2388ff;
+}
+
+/* ============================================================
+   POLICES — auto-hébergées, aucun appel à Google
+   ------------------------------------------------------------
+   Copiées telles quelles depuis la feuille du site. Les chemins
+   remontent vers ../../fonts/, c'est-à-dire templates/myproperties/fonts/.
+   ============================================================ */
+
+@font-face {
+  font-family: 'Poppins';
+  src: url('../../fonts/poppins-400-latin.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('../../fonts/poppins-400-latin-ext.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('../../fonts/poppins-500-latin.woff2') format('woff2');
+  font-weight: 500; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('../../fonts/poppins-500-latin-ext.woff2') format('woff2');
+  font-weight: 500; font-style: normal; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('../../fonts/poppins-800-latin.woff2') format('woff2');
+  font-weight: 800; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('../../fonts/poppins-800-latin-ext.woff2') format('woff2');
+  font-weight: 800; font-style: normal; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Gambetta';
+  src: url('../../fonts/65c6434d697aed442af0e2f9_Gambetta-Regular.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Gambetta';
+  src: url('../../fonts/65c643430c0a2a9e293fe9e7_Gambetta-Medium.woff2') format('woff2');
+  font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Gambetta';
+  src: url('../../fonts/65c64355910673e40627468d_Gambetta-Semibold.woff2') format('woff2');
+  font-weight: 600; font-style: normal; font-display: swap;
+}
+
+@font-face {
+  font-family: 'Icon Rounded';
+  src: url('../../fonts/line-rounded-icons.woff') format('woff');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Icon Squared';
+  src: url('../../fonts/65c63d86d1cc1805973df338_fontello.woff') format('woff');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Filled Icons';
+  src: url('../../fonts/65c63d86d1cc1805973df332_fontello.woff') format('woff');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Social Media Icon Font BRIX';
+  src: url('../../fonts/social-media-icons.woff') format('woff');
+  font-weight: 400; font-style: normal; font-display: swap;
+}

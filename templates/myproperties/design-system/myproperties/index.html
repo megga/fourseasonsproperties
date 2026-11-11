@@ -1,0 +1,219 @@
+<!-- @dsCard group="Marque" name="My Properties X — sommaire" subtitle="Principes, fichiers, règles verrouillées, dettes ouvertes" viewport="1440x5952" -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>My Properties X — Design system</title>
+<link rel="stylesheet" href="../../css/myproperties.c23b11dc7.css">
+<link rel="stylesheet" href="../../css/myproperties-focus.css">
+<link rel="stylesheet" href="ds.css">
+<style>
+  .rule { display:flex; gap:18px; padding:18px 0; border-bottom:1px solid var(--core--colors--neutral--200); }
+  .rule-n { font-family:ui-monospace,Menlo,monospace; font-size:11px; color:#787887; padding-top:3px; flex:none; width:28px; }
+  .rule p { margin:6px 0 0; font-size:13.5px; color:#51515c; max-width:82ch; }
+  .rule strong { color:#232327; font-weight:600; }
+</style>
+</head>
+<body class="ds">
+<div class="ds-wrap">
+
+<div class="ds-cover">
+  <!-- Le motif de la couverture est l'asset du site, dans son ancrage du site.
+       Voir patterns.html, règle 01 : on reprend un fichier, on n'en redessine pas. -->
+  <div class="bg-shape-wrapper footer-03-bg-shape">
+    <img alt="" class="bg-shape" src="../../images/65ca6c37f3c936180e165a29_bg-shape-v3-image.png">
+  </div>
+  <p class="ds-eyebrow">Design system</p>
+  <h1 class="ds-cover-mark">My Properties X</h1>
+  <p class="ds-cover-sub">Le design system de <strong>myproperties.ch</strong>, extrait du site tel qu'il tourne. Chaque valeur vient de <code>templates/myproperties</code> : 518 jetons relevés, 444 glyphes recensés, 17 paires de motif relevées au navigateur. Rien n'est inventé, rien n'est redessiné — et ce qui est cassé est écrit.</p>
+  <div class="ds-cover-palette">
+    <span style="background:#0c1836"></span>
+    <span style="background:#8dc1ff"></span>
+    <span style="background:#fffaf7"></span>
+    <span style="background:#ffffff"></span>
+    <span style="background:#232327"></span>
+  </div>
+</div>
+
+<div class="ds-head">
+  <p class="ds-eyebrow">Sommaire</p>
+  <h2 class="ds-title">Ce que couvre le système</h2>
+  <p class="ds-lede">Treize pages : celle-ci, quatre fondations, une page de motifs, une page de logo, six pages de composants. Toutes chargent <code>../../css/myproperties.c23b11dc7.css</code> — la feuille réelle du site — puis <code>ds.css</code> pour l'habillage. Les composants montrés ne sont donc pas des reconstitutions : ce sont les composants, rendus par leur propre code. La documentation ne peut pas dériver du produit.</p>
+</div>
+
+<section class="ds-section">
+  <div class="ds-grid">
+    <div class="ds-card"><h3>Palette</h3><p>46 couleurs brutes, 37 jetons sémantiques, 14 contrastes mesurés, trois échecs nommés.</p></div>
+    <div class="ds-card"><h3>Typographie</h3><p>Gambetta et Poppins. Dix crans sur quatre ruptures, h1–h6, trois paragraphes.</p></div>
+    <div class="ds-card"><h3>Espacement</h3><p>Une échelle de 16 crans — pas ordonnée. Gouttières, marges, rayons, filets, conteneurs.</p></div>
+    <div class="ds-card"><h3>Élévation</h3><p>Huit utilitaires, douze couleurs d'ombre, et les 21 recettes que les composants écrivent vraiment.</p></div>
+    <div class="ds-card"><h3>Motifs</h3><p>La grille de carrés : 18 fichiers, un module de 346 px, 31 ancrages, 17 paires réellement posées.</p></div>
+    <div class="ds-card"><h3>Boutons</h3><p>Trois rangs, trois tailles, deux modes, plus les boutons-icône et le bouton rond.</p></div>
+    <div class="ds-card"><h3>Pastilles</h3><p>Quatre rangs sur le papier, une seule sur le site. Et la pastille de statut d'un bien.</p></div>
+    <div class="ds-card"><h3>Cartes</h3><p>22 jetons. La carte de bien, disséquée bloc par bloc.</p></div>
+    <div class="ds-card"><h3>Formulaires</h3><p>Champ, aire de texte, case, radio, interrupteur, recherche, et les deux messages d'état.</p></div>
+    <div class="ds-card"><h3>Navigation</h3><p>La barre flottante, les filtres, le menu mobile, la pagination — la pièce la plus hors-système.</p></div>
+    <div class="ds-card"><h3>Icônes</h3><p>Trois polices, 444 glyphes, cinq employés. Et les SVG qui court-circuitent le système.</p></div>
+    <div class="ds-card"><h3>Logo</h3><p>Complet et monogramme, mode clair et mode sombre, favicon et webclip. Six fichiers, leurs tailles et leurs interdits.</p></div>
+    <div class="ds-card"><h3>Marque</h3><p>Cette page : les fichiers, les règles verrouillées, les dettes ouvertes.</p></div>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les fichiers</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Fichier</th><th>Rôle</th><th>Livré au site ?</th></tr>
+      <tr><td class="ds-mono">../../css/myproperties.c23b11dc7.css</td><td>La feuille du site. 470 Ko, 18 061 lignes, un <code>:root</code> de 523 variables. <strong>Source de vérité.</strong></td><td>oui</td></tr>
+      <tr><td class="ds-mono">../../css/myproperties-focus.css</td><td>La visibilité du focus clavier. Écrite à la main, chargée après la feuille du site sur les 40 pages. <strong>Produit.</strong></td><td>oui</td></tr>
+      <tr><td class="ds-mono">tokens.css</td><td>Les 518 jetons exploitables — 523 moins les 5 que Webflow a supprimés — extraits, rangés par couche, commentés.</td><td>non — documentation</td></tr>
+      <tr><td class="ds-mono">ds.css</td><td>L'habillage de ces treize pages. Tout est préfixé <code>.ds-</code>.</td><td>non — jamais</td></tr>
+      <tr><td class="ds-mono">*.html</td><td>Les treize planches. Chacune ouvre par un commentaire <code>@dsCard</code> qui la décrit pour Claude Design.</td><td>non — documentation</td></tr>
+    </table></div>
+    <p class="ds-note"><strong><code>tokens.css</code> n'est pas chargé par ces pages, et c'est délibéré.</strong> Le charger après la feuille du site le laisserait écraser silencieusement les vraies valeurs. Il documente ; il ne sert pas.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Règles verrouillées</p>
+  <div class="ds-panel">
+
+    <div class="rule">
+      <span class="rule-n">01</span>
+      <div>
+        <strong>Trois couches, un sens de lecture.</strong>
+        <p>CORE porte les primitives — le seul endroit où un hexadécimal, un px ou un em est écrit. GLOBALS donne le sens. COMPONENTS pose les contrats. On écrit contre GLOBALS, on lit CORE, on ne modifie jamais une primitive pour changer un composant.</p>
+      </div>
+    </div>
+
+    <div class="rule">
+      <span class="rule-n">02</span>
+      <div>
+        <strong>Repeindre la marque, c'est une ligne.</strong>
+        <p>Onze jetons dépendent de <code>--globals--accent-color</code>. En changer la valeur repeint titres, boutons tertiaires, pastilles primaires, filets d'accent et mode sombre entier. Jamais de chercher-remplacer sur <code>#0c1836</code>.</p>
+      </div>
+    </div>
+
+    <div class="rule">
+      <span class="rule-n">03</span>
+      <div>
+        <strong>Le fond du site est le crème, pas le blanc.</strong>
+        <p><code>body</code> est en <code>secondary--400</code> — <code>#fffaf7</code>, un blanc chaud. Les cartes sont en blanc pur. C'est cet écart de trois points, avant toute ombre, qui fait la profondeur du site. Poser une carte blanche sur du blanc, c'est perdre le motif.</p>
+      </div>
+    </div>
+
+    <div class="rule">
+      <span class="rule-n">04</span>
+      <div>
+        <strong>Tout se rétracte au survol, rien ne grossit.</strong>
+        <p><code>scale3d(.94, .94, 1.01)</code> pour les boutons et pastilles, <code>.98</code> pour les cartes et les éléments pleine largeur, <code>.96</code> pour le logo. Deux exceptions assumées : le lien de navigation glisse de 4 px, la carte de forfait monte de 3 px. Un composant neuf qui grandirait au survol jurerait au premier coup d'œil.</p>
+      </div>
+    </div>
+
+    <div class="rule">
+      <span class="rule-n">05</span>
+      <div>
+        <strong>Le rayon dit la nature de l'objet.</strong>
+        <p>200 px pour ce qui se clique — bouton secondaire, bouton tertiaire, champ, pastille. 24 px pour les cartes et le bouton primaire. 16 px pour l'aire de texte et les panneaux. 50 % pour les boutons-icône. Un bouton primaire à 24 px au milieu de pilules : c'est écrit dans les règles, ce n'est pas une erreur.</p>
+      </div>
+    </div>
+
+    <div class="rule">
+      <span class="rule-n">06</span>
+      <div>
+        <strong>Gambetta annonce, Poppins explique.</strong>
+        <p>La serif porte les titres, les chiffres marquants et les étiquettes de formulaire ; la géométrique porte tout le reste. Poppins n'existe qu'en 400, 500 et 800 : demander un 600 ou un 700 fait synthétiser un faux gras par le navigateur.</p>
+      </div>
+    </div>
+
+    <div class="rule">
+      <span class="rule-n">07</span>
+      <div>
+        <strong>Un motif par section, ancré à un angle.</strong>
+        <p>La grille de carrés se pose dans un <code>.bg-shape-wrapper</code>, jamais seule, jamais centrée, jamais deux fois dans la même section. Le dégradé d'alpha de chaque fichier est calculé pour que la partie dense reste dans la marge : recadrer une image casse cet équilibre.</p>
+      </div>
+    </div>
+
+    <div class="rule">
+      <span class="rule-n">08</span>
+      <div>
+        <strong>Ne pas corriger les fautes de frappe des jetons.</strong>
+        <p><code>checkboxes-radio-toogles</code>, <code>checkboxes-radios-toogles</code>, <code>pagination</code> et <code>paginations</code> : quatre noms fautifs ou dédoublés, tous servis. Les renommer casse les règles qui les consomment. Les documenter, oui ; les toucher, seulement dans un même mouvement que la feuille.</p>
+      </div>
+    </div>
+
+    <div class="rule">
+      <span class="rule-n">09</span>
+      <div>
+        <strong>Tout ce qui prend le focus le montre.</strong>
+        <p>Un anneau bicolore de 2 + 2 px : un liseré blanc collé à l'élément, un anneau d'accent autour. Il ne s'affiche qu'au clavier (<code>:focus-visible</code>), jamais au clic. Deux bandes, parce qu'un fond sombre est ici peint par un panneau <em>frère</em> en absolu — aucun sélecteur ne peut deviner, depuis un bouton, s'il se détache sur du crème ou sur du marine. Quel que soit le fond, l'une des deux bandes tranche : jamais moins de 9,34:1. Repeindre <code>--globals--accent-color</code> repeint aussi le focus.</p>
+      </div>
+    </div>
+
+    <div class="rule">
+      <span class="rule-n">10</span>
+      <div>
+        <strong>Une image qui ne dit rien porte <code>alt=""</code>.</strong>
+        <p>Un motif de fond, une icône collée à son libellé, une photo dont le titre voisin répète déjà le contenu : tous en <code>alt</code> vide. Le test n'est pas le nom du fichier mais le contexte — si le texte visible du même lien dit déjà la même chose, l'image se tait. Et jamais de suffixe de marque dans un <code>alt</code> : « - My Properties » se prononce, mille fois.</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Dettes ouvertes</p>
+  <div class="ds-panel">
+    <p class="ds-lede" style="font-size:14px;margin-bottom:20px">Relevées en construisant ces pages. Aucune n'a été corrigée : ce dossier documente le site tel qu'il est.</p>
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Ce qui cloche</th><th>Où</th><th>Gravité</th></tr>
+      
+      <tr><td>Icônes de caractéristiques : couleur figée dans le SVG, servies en <code>&lt;img&gt;</code></td><td>carte de bien</td><td><span class="ds-warn">dette</span></td></tr>
+      
+      
+      
+      <tr><td>Les 80 formulaires postent encore vers l'API Webflow : l'envoi échoue toujours, et les données partent chez un tiers</td><td>tout le site</td><td><span class="ds-fail">bloquant</span></td></tr>
+      <tr><td>Couleurs de statut d'un bien en attribut <code>style</code></td><td>carte de bien, ×72</td><td><span class="ds-warn">dette</span></td></tr>
+      <tr><td><code>#669df0</code> et <code>#41454f26</code> : hexadécimaux hors palette</td><td>pastille de statut, barre de nav</td><td><span class="ds-warn">dette</span></td></tr>
+      <tr><td>Rayon, gouttière et rembourrage hors échelle</td><td>barre de navigation</td><td><span class="ds-warn">dette</span></td></tr>
+      <tr><td><code>.large</code> — 141 boutons sur 188 — écrit ses valeurs en dur</td><td>boutons</td><td><span class="ds-warn">dette</span></td></tr>
+      <tr><td>Cinq variables supprimées par Webflow, encore référencées</td><td><code>.primary-button-icon</code>, <code>.primary-button-circle</code></td><td><span class="ds-warn">cassé</span></td></tr>
+      <tr><td>18 PNG (404 Ko) pour un motif qui tient en un <code>&lt;rect&gt;</code></td><td>motifs</td><td><span class="ds-warn">poids</span></td></tr>
+      <tr><td><code>bg-shape-v24</code> posée en CSS sur <code>.inner-section.subscribe-inner-section</code>, classe qu'aucune page ne porte — l'image n'est donc jamais chargée</td><td>images</td><td><span class="ds-warn">à trancher</span></td></tr>
+      <tr><td>Police <em>Filled Icons</em> déclarée, jamais exposée — 31 Ko</td><td>polices</td><td><span class="ds-warn">résidu</span></td></tr>
+      <tr><td>Deux icônes systèmes concurrents dans une même carte</td><td>carte de bien</td><td><span class="ds-warn">incohérence</span></td></tr>
+      <tr><td>Le monogramme existe en deux modes et n'est posé nulle part</td><td><code>logo-icon-*.svg</code></td><td><span class="ds-warn">inemployé</span></td></tr>
+      <tr><td>Le favicon redessine la marque au lieu de reprendre le monogramme</td><td><code>favicon.svg</code></td><td><span class="ds-warn">doublon</span></td></tr>
+      <tr><td><code>.logo-wrapper._108px</code> ne vaut 108 px à aucune rupture</td><td>en-tête</td><td><span class="ds-warn">nommage</span></td></tr>
+    </table></div>
+    <p class="ds-note"><strong>Une dette de moins.</strong> Les caractéristiques d'un bien sont passées de <code>.text-neutral-400</code> à <code>.text-neutral-600</code> : 2,04:1 → <strong>7,83:1</strong>, sur 304 occurrences et 19 pages. L'utilitaire <code>.text-neutral-600</code> manquait à la feuille, il a été ajouté ; les quatre icônes, qui codaient <code>#B4B4C5</code> en dur, ont suivi en <code>#51515C</code>.</p>
+    <p class="ds-note"><strong>Deux dettes de moins, et une erreur de ma part corrigée.</strong> Le focus clavier est traité sur les 40 pages (règle 09). Quant aux filtres « sans <code>aria-expanded</code> » : c'était faux. La page avait été lue en <code>file://</code>, où le runtime Webflow ne démarre pas ; servi en HTTP, il pose <code>tabindex</code>, <code>role</code>, <code>aria-haspopup</code> et <code>aria-expanded</code> lui-même. Le vrai défaut était ailleurs — le filtre prenait le focus sans qu'aucun pixel ne bouge.</p>
+    <p class="ds-note"><strong>L'interrupteur est réparé.</strong> Il est passé de trois <code>&lt;div&gt;</code> pilotés par une interaction Webflow à un <code>&lt;input type="checkbox" role="switch"&gt;</code> dont l'état se lit en CSS. À noter, pour ne pas surestimer la portée : il n'était posé sur <strong>aucune page publique</strong> — seulement deux fois dans le guide de style du gabarit. C'est le composant qui est réparé, pas un parcours cassé.</p>
+    <p class="ds-note"><strong>Les textes de remplacement sont repris en entier.</strong> Sur les 1265 images du site, 1159 sont désormais en <code>alt=""</code> et 106 portent un texte utile — contre 245 et 1020 avant. Trois règles, appliquées par occurrence et non par nom de fichier : un motif ou une icône collée à son libellé ne dit rien ; un <code>alt</code> que le texte visible du même lien répète mot pour mot ne dit rien non plus ; et le suffixe « - My Properties », présent sur presque chaque image, a disparu — un lecteur d'écran l'énonçait plus de mille fois. Le logo passe de « Logo - My Properties » à « My Properties » : c'est le nom accessible du lien vers l'accueil.</p>
+    <p class="ds-note"><strong>Correction : le message d'erreur n'était pas le problème.</strong> Je l'avais inscrit ici comme non annoncé. C'est faux — le runtime Webflow pose <code>role="region"</code>, <code>tabindex="-1"</code> et un <code>aria-label</code> sur les deux blocs d'état dès l'initialisation, puis déplace le focus sur l'échec quand il survient : un lecteur d'écran l'énonce. La validation par champ existe aussi, fournie par le navigateur. Ajouter <code>role="alert"</code> n'aurait rien changé — le runtime l'écrase au chargement.</p>
+    <p class="ds-note"><strong>Le vrai défaut est en dessous, et il est bloquant.</strong> Les 80 formulaires postent vers <code>webflow.com/api/v1/form/…</code>, l'identifiant du gabarit d'origine. Le site n'y est plus rattaché : testé avec un échec réseau, un 404 et un 200, les trois aboutissent à « Oops! Something went wrong. » Personne ne peut envoyer un formulaire, le bloc de succès est du code mort — et le nom, le courriel et le message partent chez un tiers avant d'échouer.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Ce que le système promet, et ce qu'il tient</p>
+  <div class="ds-panel is-dark">
+    <div class="ds-scroll"><table class="ds-table" style="color:#fff">
+      <tr style="color:#ffffffa6"><th style="color:#72a5f1">Composant</th><th style="color:#72a5f1">Variantes déclarées</th><th style="color:#72a5f1">Posées sur une page publique</th></tr>
+      <tr><td>Pastilles</td><td>4 rangs × 3 graisses × 2 modes × 2 tailles</td><td><strong>1</strong> — <code>.badge.secondary.mid</code></td></tr>
+      <tr><td>Boutons</td><td>3 rangs × 3 tailles × 2 modes</td><td><strong>6</strong> combinaisons pour 188 boutons — le tertiaire et le mode sombre, jamais</td></tr>
+      <tr><td>Cartes — fonds</td><td>4</td><td><strong>2</strong> — blanc, et bleu clair</td></tr>
+      <tr><td>Ombres</td><td>8 utilitaires nommés</td><td><strong>0</strong> — les composants réécrivent</td></tr>
+      <tr><td>Icônes</td><td>444 glyphes, 3 polices</td><td><strong>5</strong> glyphes</td></tr>
+      <tr><td>Rayons</td><td>12 crans</td><td><strong>8</strong> — trois jamais référencés</td></tr>
+      <tr><td>Filets</td><td>6 épaisseurs</td><td><strong>1</strong> — 1 px, en pratique</td></tr>
+      <tr><td>Approches</td><td>4</td><td><strong>0</strong> hors guide de style</td></tr>
+      <tr><td>Focus clavier</td><td>0 règle dans la feuille du gabarit</td><td><strong>5</strong> règles ajoutées, 40 pages</td></tr>
+    </table></div>
+    <p class="ds-note"><strong>Le gabarit propose bien plus que le site n'emploie.</strong> Ce n'est pas un défaut à corriger : c'est la marge de manœuvre d'un système acheté sur étagère. La lire, c'est savoir ce qui existe déjà quand une page neuve demande une variante — et ce qui coûte une règle de plus.</p>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

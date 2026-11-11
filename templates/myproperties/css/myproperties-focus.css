@@ -1,0 +1,152 @@
+/* ============================================================
+   MY PROPERTIES — visibilité du focus clavier
+   ------------------------------------------------------------
+   Feuille écrite à la main, chargée APRÈS myproperties.c23b11dc7.css.
+   Elle ne fait qu'une chose : rendre visible l'élément qui a le
+   focus au clavier. Elle ne touche ni couleur, ni taille, ni
+   comportement d'aucun composant.
+
+   POURQUOI ELLE EXISTE
+   La feuille de base de Webflow éteint l'anneau du navigateur sur
+   les composants qu'elle habille — .w-dropdown-toggle, .w-nav-button,
+   .w-input, .w-tab-link, les flèches et puces de carrousel : trente-
+   trois règles en « outline: 0 ». Pour les trois filtres de la barre
+   de recherche, rien ne le remplaçait : ils prennent le focus au
+   clavier (le runtime leur pose tabindex="0") sans qu'aucun pixel ne
+   bouge à l'écran. C'est un échec WCAG 2.4.7.
+
+   POURQUOI UN ANNEAU BICOLORE
+   Sur ce site, un fond sombre n'est presque jamais peint par un
+   ancêtre : c'est un panneau positionné en absolu — .half-bg-full,
+   .half-bg-bottom, .inner-section — posé DERRIÈRE le contenu, donc
+   son FRÈRE. Aucun sélecteur CSS ne peut deviner, depuis un bouton,
+   s'il se détache sur du crème ou sur du marine.
+
+   D'où deux bandes contiguës de 2 px, l'une blanche collée à
+   l'élément, l'autre marine juste autour. Quel que soit le fond,
+   l'une des deux tranche :
+
+     sur crème #fffaf7   le marine ressort à 16,90:1
+     sur blanc #ffffff   le marine ressort à 17,51:1
+     sur bleu pâle       le marine ressort à 13,95:1
+     sur bleu clair      le marine ressort à  9,34:1
+     sur marine #0c1836  le blanc  ressort à 17,51:1
+
+   Aucune détection de contexte, aucune classe à poser : un seul jeu
+   de règles couvre les deux modes.
+
+   Épaisseur totale 4 px, soit au-delà des 2 px demandés par le
+   critère 2.4.13 « Focus Appearance ».
+   ============================================================ */
+
+:root {
+  --mp-focus--halo-width: 2px;
+  --mp-focus--ring-width: 2px;
+  /* Le liseré intérieur, collé à l'élément. Il porte le contraste
+     quand le fond est sombre. */
+  --mp-focus--halo-color: var(--core--colors--neutral--100);
+  /* L'anneau extérieur. Il porte le contraste quand le fond est
+     clair. C'est l'accent de la marque : repeindre --globals--accent-color
+     repeint le focus avec le reste. */
+  --mp-focus--ring-color: var(--globals--accent-color);
+}
+
+/* ------------------------------------------------------------
+   L'anneau, posé une seule fois
+   ------------------------------------------------------------ */
+
+a[href]:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible,
+.w-button:focus-visible,
+.w-dropdown-toggle:focus-visible,
+.w-dropdown-link:focus-visible,
+.w-nav-button:focus-visible,
+.w-tab-link:focus-visible,
+.w-slider-arrow-left:focus-visible,
+.w-slider-arrow-right:focus-visible,
+.w-slider-dot:focus-visible,
+.w-input:focus-visible,
+.w-select:focus-visible,
+/* Ces trois-là portent déjà une règle :focus du site en (0,2,0) — il
+   faut les nommer par leur classe, sinon le liseré blanc perd contre
+   elle et seul l'anneau marine s'affiche. */
+.input:focus-visible,
+.text-area:focus-visible,
+.select:focus-visible {
+  outline: var(--mp-focus--ring-width) solid var(--mp-focus--ring-color);
+  outline-offset: var(--mp-focus--halo-width);
+  box-shadow: 0 0 0 var(--mp-focus--halo-width) var(--mp-focus--halo-color);
+}
+
+/* ------------------------------------------------------------
+   La case à cocher
+   ------------------------------------------------------------
+   Webflow cache l'<input> réel (opacity:0, position:absolute) et
+   dessine un <div class="w-checkbox-input"> AVANT lui dans le DOM.
+   Aucun combinateur de frère ne remonte : il faut :has() sur le
+   <label> parent.
+
+   Webflow pose déjà .w--redirected-focus sur ce div — mais au clic
+   comme au clavier. La règle ci-dessous ne se déclenche qu'au
+   clavier, et vient donc en plus, pas à la place.
+   ------------------------------------------------------------ */
+
+.w-checkbox:has(> input:focus-visible) > .w-checkbox-input,
+.w-radio:has(> input:focus-visible) > .w-form-formradioinput,
+/* L'interrupteur suit le même principe : l'<input> est masqué, c'est
+   sa peau qui porte l'anneau. Ici le frère suit directement, donc pas
+   besoin de :has(). */
+.toggle-input:focus-visible + .toggle-button-wrapper {
+  outline: var(--mp-focus--ring-width) solid var(--mp-focus--ring-color);
+  outline-offset: var(--mp-focus--halo-width);
+  box-shadow: 0 0 0 var(--mp-focus--halo-width) var(--mp-focus--halo-color);
+}
+
+/* ------------------------------------------------------------
+   Deux réglages de dégagement
+   ------------------------------------------------------------ */
+
+/* Les champs héritent de « transition: box-shadow .3s » : sans cette
+   ligne, le liseré blanc — la seule part de l'anneau qui se voie sur
+   fond sombre — mettrait 300 ms à apparaître. L'anneau marine, lui,
+   est instantané : outline n'est pas dans la liste des transitions.
+   On retire box-shadow de cette liste et on garde le reste, pour que
+   la bordure d'accent continue de se fondre comme avant. */
+.input:focus-visible,
+.text-area:focus-visible,
+.select:focus-visible {
+  transition: border-color .3s, color .3s;
+}
+
+/* Le bouton posé DANS le champ de recherche est à 6 px des bords :
+   un anneau à 2 px d'écart mordrait sur la bordure du champ. */
+.primary-button.inside-input:focus-visible {
+  outline-offset: 1px;
+}
+
+/* Les cartes de bien et d'article sont en overflow:hidden et collées
+   les unes aux autres dans la grille ; on resserre pour que l'anneau
+   ne passe pas sous la carte voisine. */
+.card:focus-visible {
+  outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------
+   Ce que cette feuille ne fait PAS
+   ------------------------------------------------------------
+   - elle ne retire aucun « outline: 0 » de Webflow. Ces règles
+     visent :focus ; les nôtres visent :focus-visible, à specificité
+     égale, et gagnent par l'ordre de chargement. Au clic, l'anneau
+     ne s'affiche donc toujours pas — c'est voulu ;
+   - elle ne touche pas le focus des champs, qui avaient déjà une
+     bordure d'accent : l'anneau vient par-dessus, la bordure reste ;
+   - elle ne crée pas de lien d'évitement, ne corrige pas l'ordre de
+     tabulation, et ne rend pas l'interrupteur de formulaire
+     accessible — celui-ci reste trois <div> sans rôle ni état.
+   ============================================================ */

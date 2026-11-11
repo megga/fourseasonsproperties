@@ -1,0 +1,2243 @@
+{
+ "auteur": {
+  "nom": "Grégory Lyonnet",
+  "bio": "Il a fondé My Properties pour suivre peu de biens à la fois : les villas et les maisons de maître de Cologny, Vandœuvres et Corsier. Une partie de ses mandats ne passe par aucune annonce.",
+  "en": {
+   "bio": "He founded My Properties in order to handle few properties at a time: the villas and manor houses of Cologny, Vandœuvres and Corsier. Some of his mandates never appear in a listing."
+  }
+ },
+ "presentation": {
+  "titre": "Chroniques du marché suisse",
+  "description": "Analyses du marché immobilier suisse depuis Genève : prix par commune, fiscalité, Lex Koller, off-market, résidences alpines et art de vivre.",
+  "en": {
+   "titre": "Chronicles of the Swiss market",
+   "description": "Analysis of the Swiss property market from Geneva: prices by municipality, taxation, Lex Koller, off-market, Alpine residences and the art of living."
+  }
+ },
+ "articles": [
+  {
+   "slug": "cologny-43000-francs-anatomie-marche",
+   "titre": "Cologny à 43'000 francs : anatomie d'un marché de 29 ventes",
+   "rubrique": "Actualités",
+   "date": "2026-08-18",
+   "chapo": "UBS place Cologny en tête des communes suisses hors montagne. L'Office cantonal de la statistique, lui, décrit un haut de marché qui recule. Les deux ont raison.",
+   "extrait": "Le mètre carré bat des records pendant que le haut du marché recule. Comment les deux peuvent être vrais.",
+   "image": "cologny-exception-03.jpg",
+   "image_alt": "Propriété de Cologny au crépuscule, ouverte sur le lac Léman",
+   "corps": [
+    {
+     "h2": "Deux chiffres qui semblent se contredire"
+    },
+    {
+     "p": "Le 6 mai 2026, UBS publiait son Luxury Property Focus et plaçait Cologny en tête des communes suisses hors régions de montagne : 43'000 francs le mètre carré dans le seul segment du luxe — soit à peu près le 95e centile des prix payés dans la commune. Dans le panel des trente et une localités suivies, seules Saint-Moritz, Gstaad et Verbier font mieux. Les séries de l'Office cantonal de la statistique (OCSTAT) racontent une autre histoire : à Cologny, la médiane des maisons individuelles vendues est passée de 8,03 millions en 2021 à 6,20 millions en 2024, au terme d'un parcours heurté."
+    },
+    {
+     "p": "Les deux disent vrai. Elles ne mesurent simplement pas la même chose. UBS observe le prix au mètre carré d'un segment, celui des objets de luxe, qui continue de se valoriser. L'OCSTAT compte des transactions réelles, toutes ensemble — et une année où quelques très grandes ventes manquent à l'appel suffit à faire plier la médiane."
+    },
+    {
+     "h2": "Le troisième quartile, l'indicateur que personne ne cite"
+    },
+    {
+     "p": "L'écart se lit mieux plus haut dans la distribution. À Cologny, en 2022, un quart des maisons vendues l'ont été au-dessus de 16,03 millions. En 2024, ce seuil était retombé à 10,09 millions. Le sommet du marché a perdu près de six millions en deux ans, pendant que le prix au mètre carré du segment progressait. Ce n'est pas une baisse des valeurs : c'est une raréfaction des très grandes ventes."
+    },
+    {
+     "p": "Cologny, elle, n'a jamais quitté la première place. Médianes 2024 des maisons individuelles :"
+    },
+    {
+     "ol": [
+      "Cologny — 6,20 millions, 29 ventes",
+      "Vandœuvres — 4,20 millions, 35 ventes",
+      "Chêne-Bougeries — 3,99 millions, 40 ventes",
+      "Collonge-Bellerive — 3,45 millions, 55 ventes"
+     ]
+    },
+    {
+     "figure": {
+      "image": "cologny-03-vue-aerienne.jpg",
+      "alt": "Vue aérienne d'une propriété de Cologny et de son parc",
+      "legende": "Cologny vue du ciel. Vingt-neuf ventes de maisons individuelles y ont été retenues par l'OCSTAT en 2024."
+     }
+    },
+    {
+     "h2": "Vingt-neuf ventes, une commune entière"
+    },
+    {
+     "p": "C'est le chiffre qui remet le reste en perspective. Vingt-neuf ventes retenues par l'OCSTAT, sur moins de quatre kilomètres carrés et six mille habitants : une tous les douze jours et demi. À cette échelle, le mot marché perd de sa substance. Il ne s'agit plus d'une offre et d'une demande qui se rencontrent, mais d'une succession d'événements, chacun singulier."
+    },
+    {
+     "h2": "Ce que le vendeur doit en retenir"
+    },
+    {
+     "p": "Qu'aucune moyenne ne le concerne. Une propriété de Cologny ne se compare pas à trente autres : elle se compare à trois ou quatre, vendues dans les vingt-quatre derniers mois, dont certaines n'ont jamais été annoncées. C'est la raison pour laquelle les méthodes d'estimation hédonistes, qui font tourner l'essentiel du parc suisse, cessent de fonctionner ici. Elles ont besoin de comparables, et il n'y en a pas."
+    },
+    {
+     "p": "Le prix d'un bien unique ne se calcule pas. Il se construit, à partir de ce que le marché a réellement absorbé — et il se vérifie au moment de l'exposer."
+    }
+   ],
+   "en": {
+    "titre": "Cologny at 43,000 francs: anatomy of a market of 29 sales",
+    "rubrique": "News",
+    "chapo": "UBS places Cologny at the head of Swiss municipalities outside the mountains. The cantonal statistical office describes a top of the market in retreat. Both are right.",
+    "extrait": "The square metre is breaking records while the top of the market retreats. How both can be true.",
+    "image_alt": "A Cologny property at dusk, open to Lake Geneva",
+    "corps": [
+     {
+      "h2": "Two figures that seem to contradict each other"
+     },
+     {
+      "p": "On 6 May 2026, UBS published its Luxury Property Focus and placed Cologny at the head of Swiss municipalities outside the mountain regions: 43,000 francs per square metre in the luxury segment alone — roughly the 95th percentile of prices paid in the municipality. Among the thirty-one localities tracked, only St Moritz, Gstaad and Verbier do better. The series published by the cantonal statistical office (OCSTAT) tell another story: in Cologny, the median price of detached houses sold fell from 8.03 million in 2021 to 6.20 million in 2024, by way of a bumpy path."
+     },
+     {
+      "p": "Both are telling the truth. They simply are not measuring the same thing. UBS observes the price per square metre of one segment, the luxury one, which continues to appreciate. OCSTAT counts real transactions, all of them together — and a year in which a few very large sales are missing is enough to bend the median."
+     },
+     {
+      "h2": "The third quartile, the indicator nobody quotes"
+     },
+     {
+      "p": "The gap reads more clearly higher up the distribution. In Cologny, in 2022, a quarter of the houses sold went above 16.03 million. By 2024, that threshold had fallen back to 10.09 million. The top of the market lost close to six million in two years, while the price per square metre of the segment was rising. This is not a fall in values: it is a thinning out of the very large sales."
+     },
+     {
+      "p": "Cologny, for its part, has never left first place. Median 2024 prices for detached houses:"
+     },
+     {
+      "ol": [
+       "Cologny — 6.20 million, 29 sales",
+       "Vandœuvres — 4.20 million, 35 sales",
+       "Chêne-Bougeries — 3.99 million, 40 sales",
+       "Collonge-Bellerive — 3.45 million, 55 sales"
+      ]
+     },
+     {
+      "figure": {
+       "alt": "Aerial view of a Cologny property and its grounds",
+       "legende": "Cologny from the sky. Twenty-nine detached house sales were recorded there by OCSTAT in 2024."
+      }
+     },
+     {
+      "h2": "Twenty-nine sales, a whole municipality"
+     },
+     {
+      "p": "This is the figure that puts the rest in perspective. Twenty-nine sales recorded by OCSTAT, across less than four square kilometres and six thousand inhabitants: one every twelve and a half days. At that scale, the word market loses its substance. It is no longer supply and demand meeting, but a succession of events, each one singular."
+     },
+     {
+      "h2": "What the seller should take from this"
+     },
+     {
+      "p": "That no average concerns them. A Cologny property is not compared with thirty others: it is compared with three or four, sold in the last twenty-four months, some of which were never advertised. This is why hedonic valuation methods, which run most of the Swiss housing stock, stop working here. They need comparables, and there are none."
+     },
+     {
+      "p": "The price of a unique property cannot be calculated. It is built, from what the market has actually absorbed — and it is tested at the moment of exposing it."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "acheter-a-geneve-sans-etre-suisse-lex-koller",
+   "titre": "Acheter à Genève sans être suisse : ce que dit la Lex Koller",
+   "rubrique": "Actualités",
+   "date": "2026-07-28",
+   "chapo": "La ligne de partage ne passe pas par le permis, mais par la nationalité. Un Européen domicilié en Suisse achète librement ; un ressortissant d'un État tiers, non.",
+   "extrait": "La ligne de partage passe par la nationalité avant le permis. Quatre situations, quatre réponses.",
+   "image": "champel-attique-01.jpg",
+   "image_alt": "Séjour d'un attique de Champel ouvert sur le lac et les montagnes",
+   "corps": [
+    {
+     "h2": "Une loi qui trie, et qui va trier davantage"
+    },
+    {
+     "p": "La loi fédérale sur l'acquisition d'immeubles par des personnes à l'étranger — la Lex Koller — ne se contente pas de votre nationalité. Elle croise trois éléments : la nationalité, le domicile et le titre de séjour, jamais la fortune. De ce croisement dépend ce que vous pouvez acquérir, et ce qu'il advient du bien le jour où il cesse d'être votre résidence principale."
+    },
+    {
+     "p": "Le 15 avril 2026, le Conseil fédéral a ouvert une consultation, close le 15 juillet 2026, pour resserrer ce cadre. Aucun calendrier n'est arrêté : il doit encore dépouiller les prises de position, puis adopter un message à l'intention des Chambres."
+    },
+    {
+     "h2": "Les quatre situations"
+    },
+    {
+     "ol": [
+      "Ressortissant de l'UE ou de l'AELE domicilié en Suisse, permis B ou C — la loi ne le tient pas pour une personne à l'étranger. Il acquiert sans autorisation, immeuble de rendement compris.",
+      "Ressortissant d'un État tiers titulaire d'un permis C — l'établissement le place sur le même pied qu'un ressortissant suisse.",
+      "Ressortissant d'un État tiers titulaire d'un permis B — seule la résidence principale, au lieu de son domicile et occupée par lui, échappe à l'autorisation (art. 2, al. 2, let. b, LFAIE).",
+      "Sans domicile en Suisse — le résidentiel est en principe fermé, et Genève n'a aucun contingent de logements de vacances. Réserve notable : le frontalier de l'UE ou de l'AELE peut acquérir une résidence secondaire dans la région de son lieu de travail (art. 7, let. j, LFAIE)."
+     ]
+    },
+    {
+     "figure": {
+      "image": "geneve-angleterre-01.jpg",
+      "alt": "Salon d'un appartement genevois ouvert sur la ville",
+      "legende": "Pour un Européen domicilié en Suisse, permis B et permis C ouvrent les mêmes portes qu'un passeport suisse. Pour un ressortissant d'un État tiers, seul le permis C le fait."
+     }
+    },
+    {
+     "h2": "Ce que la révision changerait"
+    },
+    {
+     "p": "Quatre mesures. La première soumettrait à autorisation l'achat d'une résidence principale par un ressortissant d'un État tiers sans permis C, avec obligation de revendre dans les deux ans dès que le bien cesse de servir de résidence principale. La deuxième limiterait l'acquisition d'immeubles commerciaux au seul usage propre : acheter pour louer ou pour placer ne serait plus libre."
+    },
+    {
+     "p": "La troisième ramènerait le contingent annuel de logements de vacances de 1'500 à 750 unités. La quatrième supprimerait l'exemption des parts de sociétés d'immeubles d'habitation cotées en Suisse, de fonds immobiliers et de SICAV immobilières (art. 4, al. 1, let. e, LFAIE)."
+    },
+    {
+     "p": "Aucune n'est en vigueur à la fin d'août 2026. Toutes vont dans le même sens : un accès plus étroit, non plus large."
+    },
+    {
+     "h2": "L'erreur à ne pas commettre"
+    },
+    {
+     "p": "Croire qu'un montage règle la question. La Lex Koller regarde qui contrôle en dernier ressort, et la révision vise précisément les véhicules qui permettaient de la contourner. Une acquisition mal qualifiée reste sans effet tant que l'autorisation n'est pas entrée en force, et devient nulle si elle est refusée (art. 26 LFAIE)."
+    },
+    {
+     "p": "La bonne question n'est donc pas de savoir comment acheter, mais de vérifier d'abord sous quel régime on se trouve. C'est l'affaire de quelques minutes, et cela décide de tout le reste."
+    }
+   ],
+   "en": {
+    "titre": "Buying in Geneva without being Swiss: what the Lex Koller says",
+    "rubrique": "News",
+    "chapo": "The dividing line does not run through the permit, but through nationality. A European resident in Switzerland buys freely; a third-country national does not.",
+    "extrait": "The dividing line runs through nationality before the permit. Four situations, four answers.",
+    "image_alt": "The living room of a Champel penthouse, open to the lake and the mountains",
+    "corps": [
+     {
+      "h2": "A law that sorts, and will sort further"
+     },
+     {
+      "p": "The federal act on the acquisition of real estate by persons abroad — the Lex Koller — does not stop at your nationality. It crosses three elements: nationality, residence and residence permit, never wealth. What you may acquire depends on that crossing, and so does what becomes of the property on the day it ceases to be your principal residence."
+     },
+     {
+      "p": "On 15 April 2026, the Federal Council opened a consultation, closed on 15 July 2026, aimed at tightening this framework. No timetable is fixed: it must still work through the submissions, then adopt a message to the Chambers."
+     },
+     {
+      "h2": "The four situations"
+     },
+     {
+      "ol": [
+       "An EU or EFTA national resident in Switzerland, B or C permit — the law does not treat them as a person abroad. They acquire without authorisation, investment property included.",
+       "A third-country national holding a C permit — settled status places them on the same footing as a Swiss national.",
+       "A third-country national holding a B permit — only the principal residence, at their place of residence and occupied by them, escapes the authorisation requirement (art. 2(2)(b) LFAIE).",
+       "Without residence in Switzerland — residential property is in principle closed, and Geneva has no quota for holiday accommodation. One notable reservation: an EU or EFTA cross-border worker may acquire a second home in the region of their place of work (art. 7(j) LFAIE)."
+      ]
+     },
+     {
+      "figure": {
+       "alt": "The drawing room of a Geneva apartment, open to the city",
+       "legende": "For a European resident in Switzerland, B and C permits open the same doors as a Swiss passport. For a third-country national, only the C permit does."
+      }
+     },
+     {
+      "h2": "What the revision would change"
+     },
+     {
+      "p": "Four measures. The first would make the purchase of a principal residence by a third-country national without a C permit subject to authorisation, with an obligation to resell within two years once the property ceases to serve as a principal residence. The second would restrict the acquisition of commercial property to the buyer's own use: buying to let or to invest would no longer be free."
+     },
+     {
+      "p": "The third would cut the annual quota of holiday accommodation from 1,500 to 750 units. The fourth would abolish the exemption for shares in listed Swiss residential property companies, property funds and property SICAVs (art. 4(1)(e) LFAIE)."
+     },
+     {
+      "p": "None is in force at the end of August 2026. All point the same way: narrower access, not wider."
+     },
+     {
+      "h2": "The mistake not to make"
+     },
+     {
+      "p": "Believing that a structure settles the question. The Lex Koller looks at who controls in the last resort, and the revision targets precisely the vehicles that allowed it to be circumvented. A wrongly qualified acquisition has no effect until the authorisation has entered into force, and becomes void if it is refused (art. 26 LFAIE)."
+     },
+     {
+      "p": "The right question is therefore not how to buy, but first to check which regime you fall under. It is a matter of a few minutes, and it decides everything else."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "le-prix-de-l-attente-cologny",
+   "titre": "Le prix de l'attente : ce qui ne figure pas dans le prix",
+   "rubrique": "Articles",
+   "date": "2026-07-07",
+   "chapo": "À Cologny, le mètre carré est le chiffre le plus cité et le moins utile. Ce qui se transmet vraiment sur le coteau ne se paie pas au mètre carré.",
+   "extrait": "Sur le coteau, on n'achète pas seulement une maison. On achète un rang dans plusieurs files d'attente.",
+   "image": "cologny-08-terrasse-vue-lac.jpg",
+   "image_alt": "Terrasse d'une propriété de Cologny dominant le lac",
+   "corps": [
+    {
+     "h2": "Mille personnes attendent une place d'amarrage"
+    },
+    {
+     "p": "Le canton compte vingt-trois ports publics et près de cinq mille places d'amarrage, publiques et privées confondues. La liste d'attente approche le millier de candidats, et l'attribution se fait par ordre chronologique : quatre à cinq ans, à condition de renouveler sa demande chaque année avant le 1er mars. En 2022, cinquante-six places à l'eau s'étaient libérées ; en 2020 et 2021 réunies, dix."
+    },
+    {
+     "p": "Un bateau s'achète en une après-midi. L'endroit où l'amarrer, non."
+    },
+    {
+     "h2": "Le club, la bibliothèque, le coteau"
+    },
+    {
+     "p": "Le Golf Club de Genève occupe le haut du coteau de Cologny — administrativement sur Vandœuvres. Fondé en 1922, son parcours a été dessiné par Robert Trent Jones Sr en 1973, puis entièrement repris par son fils entre 2016 et 2018. Le club est privé : visiteurs du mardi au vendredi, trois parcours par année au maximum, handicap 28 exigé. Une liste d'attente y est de règle."
+    },
+    {
+     "p": "À un peu plus d'un kilomètre, la Fondation Martin Bodmer conserve près de cent cinquante mille documents en quelque cent vingt langues, deux cent soixante-dix incunables et l'un des quarante-huit exemplaires subsistants de la Bible de Gutenberg. Le musée enterré est de Mario Botta ; la bibliothèque est inscrite au registre Mémoire du monde de l'UNESCO depuis 2015. Elle est à Cologny parce que Martin Bodmer y vivait."
+    },
+    {
+     "h2": "L'école, l'autre liste d'attente"
+    },
+    {
+     "p": "L'École internationale de Genève a ouvert le 17 septembre 1924 avec huit élèves. C'est la plus ancienne du monde dans son genre, et c'est sur ses bancs qu'a été conçu le Baccalauréat international, dont les premiers diplômes ont été décernés en 1971. Elle compte aujourd'hui trois campus, quelque 4'450 élèves et 140 nationalités. À une quarantaine de kilomètres, l'Institut Le Rosey, fondé en 1880, demande 159'600 francs aux grandes classes pour l'année scolaire 2026-2027."
+    },
+    {
+     "figure": {
+      "image": "cologny-01-vue-lac.jpg",
+      "alt": "Le coteau de Cologny, le lac Léman et le jet d'eau",
+      "legende": "Le coteau, la rade et le jet d'eau. La vue est le seul de ces biens qui s'achète avec la maison."
+     }
+    },
+    {
+     "h2": "Ce que cela dit du prix"
+    },
+    {
+     "p": "Pour 2025, Cologny affiche un indice cantonal de capacité financière de 556,44, très loin devant Anières (338,87) et Corsier (275,77). Six mille habitants, moins de quatre kilomètres carrés. Cette densité de très hauts revenus n'explique pas seulement des recettes fiscales : elle explique pourquoi le mètre carré du segment de luxe y vaut 43'000 francs quand Küsnacht, sur le lac de Zurich, en vaut 37'000."
+    },
+    {
+     "p": "Une maison se construit. Un coteau, une bibliothèque, un club centenaire et une place au port ne se construisent pas. C'est cette part-là que le prix incorpore — et c'est aussi celle que l'on sous-estime le plus souvent au moment de vendre."
+    }
+   ],
+   "en": {
+    "titre": "The price of waiting: what does not appear in the price",
+    "rubrique": "Articles",
+    "chapo": "In Cologny, the square metre is the most quoted figure and the least useful. What really changes hands on the hillside is not paid for by the square metre.",
+    "extrait": "On the hillside, you are not only buying a house. You are buying a place in several queues.",
+    "image_alt": "The terrace of a Cologny property overlooking the lake",
+    "corps": [
+     {
+      "h2": "A thousand people are waiting for a mooring"
+     },
+     {
+      "p": "The canton has twenty-three public harbours and close to five thousand moorings, public and private together. The waiting list approaches a thousand applicants, and allocation is chronological: four to five years, provided the application is renewed each year before 1 March. In 2022, fifty-six water moorings came free; in 2020 and 2021 combined, ten."
+     },
+     {
+      "p": "A boat is bought in an afternoon. Somewhere to moor it is not."
+     },
+     {
+      "h2": "The club, the library, the hillside"
+     },
+     {
+      "p": "The Golf Club de Genève occupies the top of the Cologny hillside — administratively in Vandœuvres. Founded in 1922, its course was designed by Robert Trent Jones Sr in 1973, then wholly reworked by his son between 2016 and 2018. The club is private: visitors from Tuesday to Friday, three rounds a year at most, handicap 28 required. A waiting list is the rule."
+     },
+     {
+      "p": "A little over a kilometre away, the Fondation Martin Bodmer holds close to a hundred and fifty thousand documents in some hundred and twenty languages, two hundred and seventy incunabula and one of the forty-eight surviving copies of the Gutenberg Bible. The underground museum is by Mario Botta; the library has been on UNESCO's Memory of the World register since 2015. It is in Cologny because Martin Bodmer lived there."
+     },
+     {
+      "h2": "The school, the other waiting list"
+     },
+     {
+      "p": "The International School of Geneva opened on 17 September 1924 with eight pupils. It is the oldest of its kind in the world, and it was there that the International Baccalaureate was conceived, its first diplomas awarded in 1971. It now has three campuses, some 4,450 pupils and 140 nationalities. Forty kilometres away, the Institut Le Rosey, founded in 1880, charges 159,600 francs for its senior years in the 2026-2027 school year."
+     },
+     {
+      "figure": {
+       "alt": "The Cologny hillside, Lake Geneva and the Jet d'Eau",
+       "legende": "The hillside, the bay and the Jet d'Eau. The view is the only one of these assets that is bought with the house."
+      }
+     },
+     {
+      "h2": "What that says about the price"
+     },
+     {
+      "p": "For 2025, Cologny shows a cantonal financial capacity index of 556.44, far ahead of Anières (338.87) and Corsier (275.77). Six thousand inhabitants, less than four square kilometres. This density of very high incomes does not only explain tax receipts: it explains why the luxury segment's square metre is worth 43,000 francs there when Küsnacht, on Lake Zurich, is worth 37,000."
+     },
+     {
+      "p": "A house can be built. A hillside, a library, a century-old club and a berth in the harbour cannot. That is the part the price incorporates — and it is also the part most often underestimated at the moment of selling."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "vendre-sans-annonce-off-market-geneve",
+   "titre": "Vendre sans annonce : ce que l'off-market change vraiment",
+   "rubrique": "Articles",
+   "date": "2026-06-16",
+   "chapo": "La discrétion n'est pas un service de confort. Sur le haut du marché genevois, elle change la nature de la vente — et parfois son issue.",
+   "extrait": "La discrétion n'est pas un confort. Sur le haut du marché genevois, elle change la nature de la vente.",
+   "image": "vandoeuvres-09-jardin-facade.jpg",
+   "image_alt": "Façade et jardin d'une propriété de Vandœuvres",
+   "corps": [
+    {
+     "h2": "Un marché qui tient dans deux communes"
+    },
+    {
+     "p": "Sur les deux dernières années, Bilan recensait en juillet 2026 septante-trois ventes de propriétés résidentielles au-dessus de dix millions de francs dans le canton, pour 1,28 milliard cumulé — soit 17,5 millions en moyenne. Cologny et Vandœuvres en concentreraient neuf sur dix. À cette échelle, publier une annonce n'élargit pas l'audience : le nombre d'acquéreurs capables et désireux d'acheter une propriété de ce rang sur la rive gauche se compte, et un courtier qui travaille ce segment les connaît."
+    },
+    {
+     "h2": "À qui l'on montre"
+    },
+    {
+     "p": "Le vivier est étroit, et il ne s'élargit que lentement. Selon l'Administration fédérale des contributions, le nombre de contribuables déclarant plus de dix millions de francs de fortune nette est passé de 18'999 en 2019 à 20'975 en 2022, dernier exercice publié : quelque deux mille personnes de plus en trois ans, pour toute la Suisse. À cette échelle, la vente confidentielle n'est pas un privilège, c'est une méthode — il ne s'agit plus de chercher l'acquéreur dans la foule, mais de savoir lequel appeler."
+    },
+    {
+     "h2": "Ce qu'une annonce publique consomme"
+    },
+    {
+     "p": "Du temps de marché, d'abord — la seule variable qui se retourne contre le vendeur. Un bien affiché trois mois, retiré, puis réaffiché plus bas raconte une histoire que tout acquéreur sérieux sait lire. Dans ce segment, le prix ne baisse pas parce que le bien vaut moins : il baisse parce que l'exposition a duré."
+    },
+    {
+     "p": "De la vie privée, ensuite. Des photographies d'intérieur, une adresse, une surface de parcelle : réunis, ces éléments circulent, s'archivent, et ne se retirent plus."
+    },
+    {
+     "p": "Ce que la confidentialité exige en retour, en revanche, tient en trois points :"
+    },
+    {
+     "ul": [
+      "Un fichier d'acquéreurs qualifiés, tenu à jour et vérifié — pas un carnet d'adresses.",
+      "Une estimation bâtie sans comparables publics, donc défendable poste par poste.",
+      "Un vendeur qui accepte de ne pas mesurer l'intérêt au nombre de visites."
+     ]
+    },
+    {
+     "figure": {
+      "image": "cologny-07-facade.jpg",
+      "alt": "Façade principale d'une maison de maître à Cologny",
+      "legende": "Cologny et Vandœuvres concentreraient neuf des dix ventes au-dessus de dix millions."
+     }
+    },
+    {
+     "h2": "La limite de l'exercice"
+    },
+    {
+     "p": "L'off-market ne garantit pas un meilleur prix. Il garantit un meilleur contrôle. Un bien confidentiel mal estimé reste invendu aussi longtemps qu'un bien annoncé mal estimé — simplement, personne ne le voit, et le vendeur s'en aperçoit plus tard."
+    },
+    {
+     "p": "Le volume global a marqué le pas en 2024 — 2'964 objets vendus dans le canton pour 7,819 milliards de francs, contre 9,868 milliards en 2021, année record en valeur — avant de se redresser en 2025 : 3'325 objets pour 7,977 milliards, selon les chiffres provisoires de l'OCSTAT. Le haut du marché, lui, ne suit pas ces cycles. Il tient à quelques dizaines de ventes par an, et la rareté y est une structure, pas un argument."
+    },
+    {
+     "p": "La discrétion ne remplace donc pas la justesse de l'estimation. Elle la protège."
+    }
+   ],
+   "en": {
+    "titre": "Selling without a listing: what off-market really changes",
+    "rubrique": "Articles",
+    "chapo": "Discretion is not a comfort service. At the top of the Geneva market it changes the nature of the sale — and sometimes its outcome.",
+    "extrait": "Discretion is not a comfort. At the top of the Geneva market it changes the nature of the sale.",
+    "image_alt": "Façade and garden of a Vandœuvres property",
+    "corps": [
+     {
+      "h2": "A market that fits into two municipalities"
+     },
+     {
+      "p": "Over the past two years, Bilan counted in July 2026 seventy-three sales of residential properties above ten million francs in the canton, for a cumulative 1.28 billion — an average of 17.5 million. Cologny and Vandœuvres are said to account for nine in ten of them. At that scale, publishing a listing does not widen the audience: the number of buyers able and willing to acquire a property of this rank on the left bank can be counted, and a broker who works this segment knows them."
+     },
+     {
+      "h2": "Who is shown"
+     },
+     {
+      "p": "The pool is narrow, and it widens only slowly. According to the Federal Tax Administration, the number of taxpayers declaring more than ten million francs of net wealth rose from 18,999 in 2019 to 20,975 in 2022, the last published year: some two thousand more people in three years, for the whole of Switzerland. At that scale, a confidential sale is not a privilege, it is a method — it is no longer a matter of finding the buyer in a crowd, but of knowing which one to call."
+     },
+     {
+      "h2": "What a public listing consumes"
+     },
+     {
+      "p": "Time on market, first — the one variable that turns against the seller. A property shown for three months, withdrawn, then shown again lower tells a story that any serious buyer can read. In this segment the price does not fall because the property is worth less: it falls because the exposure lasted."
+     },
+     {
+      "p": "Privacy, next. Interior photographs, an address, a plot area: put together, these elements circulate, get archived, and can no longer be withdrawn."
+     },
+     {
+      "p": "What confidentiality demands in return, on the other hand, comes down to three things:"
+     },
+     {
+      "ul": [
+       "A file of qualified buyers, kept up to date and verified — not an address book.",
+       "A valuation built without public comparables, and therefore defensible item by item.",
+       "A seller willing not to measure interest by the number of viewings."
+      ]
+     },
+     {
+      "figure": {
+       "alt": "Main façade of a manor house in Cologny",
+       "legende": "Cologny and Vandœuvres are said to account for nine of the ten sales above ten million."
+      }
+     },
+     {
+      "h2": "The limit of the exercise"
+     },
+     {
+      "p": "Off-market does not guarantee a better price. It guarantees better control. A confidential property that is wrongly valued stays unsold just as long as an advertised one that is wrongly valued — only nobody sees it, and the seller finds out later."
+     },
+     {
+      "p": "Overall volume paused in 2024 — 2,964 properties sold in the canton for 7.819 billion francs, against 9.868 billion in 2021, the record year by value — before recovering in 2025: 3,325 properties for 7.977 billion, on OCSTAT's provisional figures. The top of the market does not follow those cycles. It rests on a few dozen sales a year, and scarcity there is a structure, not an argument."
+     },
+     {
+      "p": "Discretion therefore does not replace an accurate valuation. It protects it."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "chamonix-verbier-gstaad-acheter-en-montagne",
+   "titre": "Chamonix, Verbier, Gstaad : où le Genevois achète en montagne",
+   "rubrique": "Articles",
+   "date": "2026-06-02",
+   "chapo": "Saint-Moritz creuse encore l'écart avec Cologny au mètre carré. Mais pour un résident genevois, le choix d'une station se joue sur la frontière avant le prix.",
+   "extrait": "Saint-Moritz creuse l'écart avec Cologny au mètre carré. Le choix se joue pourtant ailleurs.",
+   "image": "chamonix-01.jpg",
+   "image_alt": "Chalet et jardin sous la neige à Chamonix",
+   "corps": [
+    {
+     "h2": "La montagne est passée devant le lac"
+    },
+    {
+     "p": "L'étude UBS du 6 mai 2026 place Saint-Moritz à 52'000 francs le mètre carré, Gstaad et Verbier à 45'000, Cologny à 43'000. Sur les trente et un sites premium suivis, le luxe résidentiel suisse a progressé de 3,2 % en 2025 — mais de 6 % en montagne, seul segment à afficher près de 40 % de hausse sur cinq ans. Le lac, lui, a atteint un plateau."
+    },
+    {
+     "p": "Sur le segment haut de gamme des résidences secondaires alpines, que l'étude UBS du 4 juin 2026 mesure à part, les niveaux sont tout autres : Gstaad autour de 25'000 francs, l'Engadine et Saint-Moritz 24'000, Verbier 23'500, Andermatt 22'000, Zermatt 21'000. Les prix y ont progressé de plus de 4 % l'an dernier."
+    },
+    {
+     "h2": "La frontière, avant le prix"
+    },
+    {
+     "p": "Pour un résident genevois, la question déterminante n'est pas le mètre carré mais le pays. Un chalet en Haute-Savoie relève du droit et de la fiscalité français : impôt sur la fortune immobilière, régime des plus-values, règles successorales propres — la convention franco-suisse sur les successions a été dénoncée par la France et ne s'applique plus aux décès survenus dès le 1er janvier 2015. Un chalet valaisan ou vaudois reste dans le système suisse : les contingents de la Lex Koller ne visent que les personnes à l'étranger, pas l'acheteur suisse ni le titulaire d'un permis UE ou AELE."
+    },
+    {
+     "p": "Sa contrainte à lui est ailleurs : dans les communes qui dépassent 20 % de résidences secondaires, la loi sur les résidences secondaires interdit d'autoriser tout logement de vacances neuf. C'est elle, et non la Lex Koller, qui explique la rareté du neuf dans les stations."
+    },
+    {
+     "figure": {
+      "image": "chamonix-03.jpg",
+      "alt": "Vue sur les massifs enneigés depuis un chalet de Chamonix",
+      "legende": "Chamonix, à une heure de route de Genève. Le trajet est court ; la frontière fiscale ne l'est pas."
+     }
+    },
+    {
+     "h2": "Ce que change l'échéance de 2029"
+    },
+    {
+     "p": "Dès le 1er janvier 2029, la valeur locative disparaît aussi pour les résidences secondaires. Le gain n'est pas net pour autant : la réforme supprime en même temps la déduction des frais d'entretien et restreint celle des intérêts passifs. Et l'arrêté fédéral accepté le 28 septembre 2025 crée la base constitutionnelle — le nouvel article 127, alinéa 2bis — d'un impôt immobilier cantonal sur les résidences secondaires essentiellement à usage personnel. Le Parlement a expressément renoncé à y inscrire un plafond chiffré. Chaque canton décidera, et les cantons de montagne sont les premiers concernés."
+    },
+    {
+     "p": "Acheter en montagne en 2026, c'est donc arbitrer entre deux régimes dont l'un n'est pas encore écrit. La prudence consiste à choisir la station pour l'usage qu'on en fera, et non pour la fiscalité qu'on lui prête."
+    }
+   ],
+   "en": {
+    "titre": "Chamonix, Verbier, Gstaad: where the Genevan buys in the mountains",
+    "rubrique": "Articles",
+    "chapo": "St Moritz is pulling further ahead of Cologny per square metre. But for a Geneva resident, the choice of a resort turns on the border before the price.",
+    "extrait": "St Moritz pulls ahead of Cologny per square metre. The choice, though, is decided elsewhere.",
+    "image_alt": "Chalet and garden under snow in Chamonix",
+    "corps": [
+     {
+      "h2": "The mountains have overtaken the lake"
+     },
+     {
+      "p": "The UBS study of 6 May 2026 places St Moritz at 52,000 francs per square metre, Gstaad and Verbier at 45,000, Cologny at 43,000. Across the thirty-one premium locations tracked, Swiss residential luxury rose 3.2% in 2025 — but 6% in the mountains, the only segment showing close to 40% growth over five years. The lake, for its part, has reached a plateau."
+     },
+     {
+      "p": "In the upper segment of Alpine second homes, which the UBS study of 4 June 2026 measures separately, the levels are quite different: Gstaad around 25,000 francs, the Engadine and St Moritz 24,000, Verbier 23,500, Andermatt 22,000, Zermatt 21,000. Prices there rose by more than 4% last year."
+     },
+     {
+      "h2": "The border, before the price"
+     },
+     {
+      "p": "For a Geneva resident, the decisive question is not the square metre but the country. A chalet in Haute-Savoie falls under French law and taxation: wealth tax on property, the capital gains regime, its own rules of succession — the Franco-Swiss inheritance convention was denounced by France and no longer applies to deaths occurring from 1 January 2015. A chalet in Valais or Vaud stays within the Swiss system: the Lex Koller quotas concern only persons abroad, not the Swiss buyer nor the holder of an EU or EFTA permit."
+     },
+     {
+      "p": "Their constraint lies elsewhere: in municipalities where second homes exceed 20%, the second homes act forbids any authorisation for new holiday accommodation. It is that law, and not the Lex Koller, that explains the scarcity of new build in the resorts."
+     },
+     {
+      "figure": {
+       "alt": "View of the snow-covered massifs from a chalet in Chamonix",
+       "legende": "Chamonix, an hour's drive from Geneva. The journey is short; the tax border is not."
+      }
+     },
+     {
+      "h2": "What the 2029 deadline changes"
+     },
+     {
+      "p": "From 1 January 2029, the imputed rental value disappears for second homes as well. The gain is not clear-cut, however: the reform also abolishes the deduction for maintenance costs and restricts the one for interest paid. And the federal decree accepted on 28 September 2025 creates the constitutional basis — the new article 127(2bis) — for a cantonal property tax on second homes used essentially for personal purposes. Parliament expressly declined to write a numerical ceiling into it. Each canton will decide, and the mountain cantons are the first concerned."
+     },
+     {
+      "p": "Buying in the mountains in 2026 therefore means weighing two regimes, one of which is not yet written. Prudence lies in choosing the resort for the use you will make of it, and not for the taxation you attribute to it."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "acheter-a-geneve-les-frais-ligne-par-ligne",
+   "titre": "Acheter à Genève : les frais d'acquisition, ligne par ligne",
+   "rubrique": "Ressources",
+   "date": "2026-05-12",
+   "chapo": "Trois pour cent de droits d'enregistrement, un tarif de notaire non négociable, une cédule à part. Le compte exact de ce qui s'ajoute au prix.",
+   "extrait": "Droits, registre foncier, notaire, cédule : le compte exact de ce qui s'ajoute au prix affiché.",
+   "image": "florissant-01-salon.jpg",
+   "image_alt": "Salon en enfilade d'un appartement du quartier de Florissant",
+   "corps": [
+    {
+     "h2": "Autour de 4 % du prix, et une seule ligne qui se discute"
+    },
+    {
+     "p": "Tout acte translatif à titre onéreux portant sur un immeuble genevois est soumis au droit d'enregistrement de 3 % (art. 33 LDE), à la charge de l'acquéreur (art. 163, al. 1, LDE). S'y ajoutent l'émolument du registre foncier et la rémunération du notaire. L'émolument de celui-ci suit un tarif cantonal dégressif, identique chez tous les notaires : le discuter ne sert à rien. Ses honoraires de conseil, eux, ne sont pas tarifés — ceux-là se discutent."
+    },
+    {
+     "ol": [
+      "Droit d'enregistrement — 3 % du prix, à la charge de l'acquéreur",
+      "Registre foncier — 0,21 % du prix, au maximum 40'000 francs par opération",
+      "Notaire — de l'ordre de 0,7 % tout compris, dont un émolument tarifé d'environ 0,5 % à un million et 0,35 % à trois millions, le solde en honoraires et débours"
+     ]
+    },
+    {
+     "h2": "La cédule hypothécaire, un poste à part"
+    },
+    {
+     "p": "Elle ne relève pas du prix mais du financement, et beaucoup de budgets l'oublient. Sa constitution est frappée d'un droit d'enregistrement légal de 0,65 %, porté à 1,365 % avec les centimes additionnels cantonaux ; frais compris, la Chambre des notaires situe l'opération autour de 2,5 % du montant de la cédule."
+    },
+    {
+     "figure": {
+      "image": "florissant-07-balcon-vue.jpg",
+      "alt": "Balcon d'un appartement genevois ouvert sur la ville",
+      "legende": "Le prix affiché n'est jamais le prix payé. L'écart tient en quatre lignes."
+     }
+    },
+    {
+     "h2": "Casatax, et pourquoi il ne vous concernera peut-être pas"
+    },
+    {
+     "p": "Le dispositif de l'article 8A LDE réduit les droits d'enregistrement à l'acquisition d'un logement destiné à la résidence principale, et de moitié ceux de la cédule. Indexés au 1er mars 2026, ses paramètres portent la réduction maximale à 20'924 francs, pour un prix d'opération plafonné à 1'394'928 francs. Au-delà, plus rien. Le mécanisme suppose en outre d'occuper le logement trois ans, d'en remettre la preuve à l'administration dans les deux ans, et ne s'applique jamais à une résidence secondaire."
+    },
+    {
+     "h2": "Ce qui commence après la signature"
+    },
+    {
+     "p": "L'impôt immobilier complémentaire frappe chaque année la valeur fiscale du bien à 1 ‰, ramené à 0,2 ‰ lorsqu'il constitue la résidence principale. Il porte sur la valeur brute : ni déduction des dettes hypothécaires, ni abattement pour occupation. L'abattement de 4 % par année d'occupation continue, plafonné à 40 %, existe bien — mais il allège l'impôt sur la fortune, jamais l'impôt immobilier complémentaire, qui l'ignore."
+    },
+    {
+     "h2": "Ce que cela donne sur une vraie opération"
+    },
+    {
+     "p": "L'ensemble est dégressif : près de 4 % autour du million, moins de 3,7 % à trois millions. Sur une acquisition à trois millions, l'addition des trois postes avoisine cent dix mille francs — 90'000 francs de droits, 6'300 francs pour le registre foncier, quelque 11'000 francs d'émolument de notaire, honoraires et débours en sus. Aucun allègement : le plafond Casatax est franchi de plus du double. Ajoutez-y la cédule si l'opération est financée."
+    },
+    {
+     "p": "Mieux vaut avoir posé ce calcul au moment de formuler l'offre qu'au moment de signer chez le notaire."
+    }
+   ],
+   "en": {
+    "titre": "Buying in Geneva: acquisition costs, line by line",
+    "rubrique": "Resources",
+    "chapo": "Three per cent registration duty, a non-negotiable notary tariff, a mortgage certificate on the side. The exact reckoning of what is added to the price.",
+    "extrait": "Duty, land registry, notary, mortgage certificate: the exact reckoning of what is added to the asking price.",
+    "image_alt": "Reception rooms in enfilade in an apartment in the Florissant district",
+    "corps": [
+     {
+      "h2": "Around 4% of the price, and only one line open to discussion"
+     },
+     {
+      "p": "Every deed transferring a Geneva property for consideration is subject to registration duty of 3% (art. 33 LDE), borne by the buyer (art. 163(1) LDE). To this are added the land registry fee and the notary's remuneration. The notary's scale fee follows a regressive cantonal tariff, identical at every notary: discussing it serves no purpose. Their advisory fees, by contrast, are not tariffed — those can be discussed."
+     },
+     {
+      "ol": [
+       "Registration duty — 3% of the price, borne by the buyer",
+       "Land registry — 0.21% of the price, capped at 40,000 francs per transaction",
+       "Notary — of the order of 0.7% all in, including a scale fee of about 0.5% at one million and 0.35% at three million, the balance in fees and disbursements"
+      ]
+     },
+     {
+      "h2": "The mortgage certificate, a separate item"
+     },
+     {
+      "p": "It belongs not to the price but to the financing, and many budgets forget it. Creating one attracts a statutory registration duty of 0.65%, raised to 1.365% with the cantonal surcharges; costs included, the Chamber of Notaries puts the operation at around 2.5% of the amount of the certificate."
+     },
+     {
+      "figure": {
+       "alt": "Balcony of a Geneva apartment, open to the city",
+       "legende": "The asking price is never the price paid. The gap comes down to four lines."
+      }
+     },
+     {
+      "h2": "Casatax, and why it may not concern you"
+     },
+     {
+      "p": "The scheme in article 8A LDE reduces the registration duty on the acquisition of a dwelling intended as a principal residence, and halves that on the mortgage certificate. Indexed on 1 March 2026, its parameters put the maximum reduction at 20,924 francs, for a transaction price capped at 1,394,928 francs. Beyond that, nothing. The mechanism further requires occupying the dwelling for three years and providing proof to the administration within two, and never applies to a second home."
+     },
+     {
+      "h2": "What begins after signature"
+     },
+     {
+      "p": "The supplementary property tax falls each year on the taxable value of the property at 1‰, reduced to 0.2‰ where it is the principal residence. It bears on the gross value: no deduction for mortgage debt, no allowance for occupation. The allowance of 4% per year of continuous occupation, capped at 40%, does exist — but it lightens wealth tax, never the supplementary property tax, which ignores it."
+     },
+     {
+      "h2": "What that gives on a real transaction"
+     },
+     {
+      "p": "The total is regressive: close to 4% around a million, under 3.7% at three million. On a three-million acquisition, the three items add up to around one hundred and ten thousand francs — 90,000 francs of duty, 6,300 francs for the land registry, some 11,000 francs of notary's scale fee, with fees and disbursements on top. No relief: the Casatax ceiling is exceeded more than twofold. Add the mortgage certificate if the purchase is financed."
+     },
+     {
+      "p": "Better to have done this sum when framing the offer than when signing at the notary's."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "vendre-avant-ou-apres-vingt-cinq-ans-ibgi-geneve",
+   "titre": "Vendre avant ou après vingt-cinq ans : le calcul genevois",
+   "rubrique": "Ressources",
+   "date": "2026-04-21",
+   "chapo": "L'impôt genevois sur les gains immobiliers passe de 50 % à 2 % selon la durée de détention. Ce barème décide souvent de la date d'une vente.",
+   "extrait": "De 50 % à 2 % selon la durée de détention : le barème qui décide souvent de la date d'une vente.",
+   "image": "cologny-13-sejour.jpg",
+   "image_alt": "Séjour d'une maison de maître à Cologny",
+   "corps": [
+    {
+     "h2": "Un barème qui divise l'impôt par vingt-cinq"
+    },
+    {
+     "p": "L'impôt sur les bénéfices et gains immobiliers frappe la différence entre le prix de vente et le prix d'acquisition augmenté des impenses — les frais liés à l'acquisition et à l'aliénation, commission de courtage comprise, et les dépenses qui ont augmenté la valeur du bien. Son taux ne dépend pas du montant du gain, mais de la seule durée de détention. Ce barème vaut pour les opérations privées : chez un professionnel de l'immobilier, le gain entre dans le revenu."
+    },
+    {
+     "ol": [
+      "Moins de 2 ans — 50 %",
+      "Dès 2 ans — 40 %",
+      "Dès 4 ans — 30 %",
+      "Dès 6 ans — 20 %",
+      "Dès 8 ans — 15 %",
+      "Dès 10 ans — 10 %",
+      "Dès 25 ans — 2 %"
+     ]
+    },
+    {
+     "p": "Le dernier palier est récent. Jusqu'au 31 décembre 2024, vingt-cinq ans de détention exonéraient totalement ; depuis le 1er janvier 2025, ils sont taxés à 2 %."
+    },
+    {
+     "h2": "Ce que le barème vaut en francs"
+    },
+    {
+     "p": "Sur un gain de deux millions, dix ans de détention laissent 200'000 francs d'impôt ; vingt-cinq ans, 40'000. L'écart, cent soixante mille francs, dépasse largement ce que la plupart des vendeurs espèrent arracher en négociant le prix. La première question à poser n'est donc pas combien, mais quand."
+    },
+    {
+     "h2": "La durée ne part pas toujours de votre achat"
+    },
+    {
+     "p": "C'est le point que l'on découvre trop tard. Pour une succession ouverte dès le 1er janvier 2001, la durée de possession retenue remonte à la date d'acquisition par le défunt ; pour une donation, à celle du donateur. Un bien reçu il y a trois ans mais acheté par un parent il y a quarante ans se trouve déjà dans la tranche des 2 %."
+    },
+    {
+     "figure": {
+      "image": "cologny-15-cuisine.jpg",
+      "alt": "Cuisine d'une maison de maître à Cologny",
+      "legende": "Les impenses viennent en augmentation du prix d'acquisition. Les frais d'entretien, non."
+     }
+    },
+    {
+     "h2": "Le remploi n'est pas une exonération"
+    },
+    {
+     "p": "Il diffère l'impôt, il ne l'efface pas. Il vise en premier lieu le logement occupé par son propriétaire (art. 85, al. 1, LCP), suppose un bien de remplacement situé en Suisse, et un délai maximal de cinq ans. Si le nouveau logement cesse d'être la résidence principale — mis en location, par exemple — l'impôt différé devient immédiatement exigible."
+    },
+    {
+     "h2": "Une échéance à ne pas manquer"
+    },
+    {
+     "p": "Les frais d'entretien restent déductibles du revenu jusqu'au 31 décembre 2028 ; dès le 1er janvier 2029, ils cesseront de l'être pour le propriétaire qui occupe son logement. Les impenses, elles, continueront de venir en augmentation du prix d'acquisition dans le calcul du gain. La distinction entre entretien et plus-value, aujourd'hui secondaire pour beaucoup, deviendra centrale."
+    },
+    {
+     "h2": "Deux détails de procédure"
+    },
+    {
+     "p": "Le notaire consigne d'office, le jour de la vente, la part correspondant à l'impôt : les fonds ne sont libérés qu'après l'émission du bordereau. Et deux époux qui vendent un bien détenu en commun sont contribuables séparés — chacun dépose sa propre déclaration."
+    }
+   ],
+   "en": {
+    "titre": "Selling before or after twenty-five years: the Geneva calculation",
+    "rubrique": "Resources",
+    "chapo": "Geneva's tax on property gains falls from 50% to 2% according to how long the property has been held. That scale often decides the date of a sale.",
+    "extrait": "From 50% to 2% according to length of ownership: the scale that often decides the date of a sale.",
+    "image_alt": "The living room of a manor house in Cologny",
+    "corps": [
+     {
+      "h2": "A scale that divides the tax by twenty-five"
+     },
+     {
+      "p": "The tax on property profits and gains falls on the difference between the sale price and the acquisition price increased by the impenses — the costs of acquisition and disposal, brokerage commission included, and the expenditure that has increased the value of the property. Its rate depends not on the size of the gain but solely on the length of ownership. This scale applies to private transactions: for a property professional, the gain forms part of income."
+     },
+     {
+      "ol": [
+       "Under 2 years — 50%",
+       "From 2 years — 40%",
+       "From 4 years — 30%",
+       "From 6 years — 20%",
+       "From 8 years — 15%",
+       "From 10 years — 10%",
+       "From 25 years — 2%"
+      ]
+     },
+     {
+      "p": "The last band is recent. Until 31 December 2024, twenty-five years of ownership meant full exemption; since 1 January 2025 it is taxed at 2%."
+     },
+     {
+      "h2": "What the scale is worth in francs"
+     },
+     {
+      "p": "On a gain of two million, ten years of ownership leave 200,000 francs of tax; twenty-five years, 40,000. The difference, one hundred and sixty thousand francs, far exceeds what most sellers hope to win by negotiating the price. The first question to ask is therefore not how much, but when."
+     },
+     {
+      "h2": "The period does not always start with your purchase"
+     },
+     {
+      "p": "This is the point discovered too late. For an estate opened from 1 January 2001, the period of ownership taken into account runs back to the date of acquisition by the deceased; for a gift, to that of the donor. A property received three years ago but bought by a parent forty years ago already falls in the 2% band."
+     },
+     {
+      "figure": {
+       "alt": "The kitchen of a manor house in Cologny",
+       "legende": "Impenses increase the acquisition price. Maintenance costs do not."
+      }
+     },
+     {
+      "h2": "Rollover relief is not an exemption"
+     },
+     {
+      "p": "It defers the tax, it does not cancel it. It applies primarily to owner-occupied housing (art. 85(1) LCP), requires a replacement property located in Switzerland, and a maximum period of five years. If the new dwelling ceases to be the principal residence — let out, for instance — the deferred tax becomes immediately payable."
+     },
+     {
+      "h2": "A deadline not to miss"
+     },
+     {
+      "p": "Maintenance costs remain deductible from income until 31 December 2028; from 1 January 2029 they will cease to be so for owner-occupiers. Impenses, by contrast, will continue to increase the acquisition price in the gain calculation. The distinction between maintenance and improvement, secondary today for many, will become central."
+     },
+     {
+      "h2": "Two procedural details"
+     },
+     {
+      "p": "On the day of the sale, the notary automatically holds back the share corresponding to the tax: the funds are released only once the assessment has been issued. And two spouses selling a jointly held property are separate taxpayers — each files their own return."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "villa-genevoise-donation-ou-succession",
+   "titre": "Villa genevoise : donation ou succession, ce que dit le calendrier",
+   "rubrique": "Ressources",
+   "date": "2026-08-28",
+   "chapo": "En ligne directe, Genève n'impose ni les successions ni les donations. Sauf si le défunt était au forfait fiscal, et la note change alors d'ordre de grandeur.",
+   "extrait": "Exonération en ligne directe, sauf au forfait fiscal. Et le décès n'efface aucune plus-value.",
+   "image": "vandoeuvres-maitre-08.jpg",
+   "image_alt": "Vue sur le Mont-Blanc depuis une propriété de Vandœuvres",
+   "corps": [
+    {
+     "h2": "Zéro franc, sauf une exception"
+    },
+    {
+     "p": "À Genève, le conjoint survivant et les parents en ligne directe — enfants, petits-enfants, père et mère, grands-parents — sont exonérés de tout droit de succession (art. 6A LDS), et de tout droit d'enregistrement sur les donations (art. 27A LDE). La plupart des cantons exonèrent les descendants ; la particularité genevoise est d'y ajouter les ascendants et le conjoint, sans plafond."
+    },
+    {
+     "p": "L'alinéa 2 du même article pose une exception que peu de propriétaires connaissent : l'exonération tombe si le défunt était au bénéfice de l'imposition d'après la dépense — le forfait fiscal — selon l'une de ses trois dernières décisions de taxation définitives. Ses enfants repassent au barème : 2 % de 5'001 à 10'000 francs, puis par paliers jusqu'à 6 % au-delà de 500'000. Sur une villa de Vandœuvres, la note se compte en centaines de milliers de francs, quand le voisin taxé ordinairement laisse zéro."
+    },
+    {
+     "ol": [
+      "1re catégorie, ligne directe et conjoint — 2 % à 6 %, sans centimes additionnels",
+      "3e catégorie, frères et sœurs — 18 % à 23 %, centimes compris",
+      "4e catégorie, oncles, tantes, neveux et nièces — 22 % à 27 %, centimes compris",
+      "5e catégorie, sans lien de parenté — 50 % à 55 %, centimes compris"
+     ]
+    },
+    {
+     "h2": "Donner ou léguer : le même report d'impôt"
+    },
+    {
+     "p": "C'est ici que l'on se trompe le plus souvent, et la lettre de la loi n'aide pas. Les articles 81 et 82 de la loi générale sur les contributions publiques disent encore que la succession échappe à l'impôt sur les gains immobiliers et que la valeur d'acquisition est celle du jour du décès. L'administration ne les applique plus depuis 2009 : le droit fédéral d'harmonisation n'autorise qu'un report, jamais un effacement."
+    },
+    {
+     "p": "Pour les décès survenus dès le 1er janvier 2001, le transfert successoral est donc purement et simplement ignoré — pour l'assiette comme pour le taux. L'héritier reprend le prix payé par le défunt, exactement comme le donataire reprend celui du donateur. La plus-value latente ne disparaît ni au décès ni à la donation : elle ressortira à la première vente."
+    },
+    {
+     "p": "La contrepartie vaut pour les deux : la durée de possession se reporte avec le prix. Une villa achetée quarante ans plus tôt place l'héritier comme le donataire dans la tranche des 2 %, en vigueur depuis le 1er janvier 2025 — la détention longue n'étant plus exonérée. Seuls les décès antérieurs à 2001 restent définitivement hors d'atteinte."
+    },
+    {
+     "figure": {
+      "image": "vandoeuvres-jardin-01.jpg",
+      "alt": "Jardin arboré d'une propriété de Vandœuvres",
+      "legende": "Dans une succession, l'immeuble est estimé à sa valeur vénale au jour du décès (art. 10 LDS)."
+     }
+    },
+    {
+     "h2": "Les deux horloges de dix ans"
+    },
+    {
+     "p": "Deux délais gouvernent la matière, et ce sont eux, plus que les barèmes, qui décident du coût réel d'une transmission genevoise. Lorsqu'un donataire devient plus tard héritier ou légataire du donateur, les donations reçues ne sont rappelées dans le calcul des droits que si elles remontent à moins de dix ans avant le décès. Et pour redevenir éligible au forfait fiscal après un départ, l'absence de Suisse doit avoir duré dix ans au moins."
+    },
+    {
+     "p": "Le reste est affaire de calendrier. Mieux vaut le poser dix ans avant qu'un an après."
+    }
+   ],
+   "en": {
+    "titre": "A Geneva villa: gift or inheritance, what the calendar says",
+    "rubrique": "Resources",
+    "chapo": "In the direct line, Geneva taxes neither inheritances nor gifts. Unless the deceased was on a lump-sum tax arrangement, in which case the bill changes order of magnitude.",
+    "extrait": "Exemption in the direct line, except on the lump-sum arrangement. And death cancels no capital gain.",
+    "image_alt": "View of Mont Blanc from a Vandœuvres property",
+    "corps": [
+     {
+      "h2": "Nothing at all, with one exception"
+     },
+     {
+      "p": "In Geneva, the surviving spouse and relatives in the direct line — children, grandchildren, father and mother, grandparents — are exempt from all inheritance duty (art. 6A LDS), and from all registration duty on gifts (art. 27A LDE). Most cantons exempt descendants; the Geneva peculiarity is to add ascendants and the spouse, with no ceiling."
+     },
+     {
+      "p": "Paragraph 2 of the same article sets out an exception few owners know about: the exemption falls away if the deceased benefited from expenditure-based taxation — the lump-sum arrangement — under any of their last three final assessments. Their children return to the scale: 2% from 5,001 to 10,000 francs, then in steps up to 6% above 500,000. On a Vandœuvres villa, the bill runs into hundreds of thousands of francs, where the ordinarily taxed neighbour leaves nothing."
+     },
+     {
+      "ol": [
+       "1st category, direct line and spouse — 2% to 6%, without surcharges",
+       "3rd category, brothers and sisters — 18% to 23%, surcharges included",
+       "4th category, uncles, aunts, nephews and nieces — 22% to 27%, surcharges included",
+       "5th category, no family tie — 50% to 55%, surcharges included"
+      ]
+     },
+     {
+      "h2": "Giving or bequeathing: the same tax deferral"
+     },
+     {
+      "p": "This is where mistakes are most often made, and the letter of the law does not help. Articles 81 and 82 of the general act on public contributions still say that inheritance escapes property gains tax and that the acquisition value is that of the day of death. The administration has not applied them since 2009: federal harmonisation law allows only a deferral, never a cancellation."
+     },
+     {
+      "p": "For deaths occurring from 1 January 2001, the transfer on death is therefore simply ignored — for the base as well as for the rate. The heir takes over the price paid by the deceased, exactly as the donee takes over that of the donor. The latent gain disappears neither on death nor on gift: it will surface at the first sale."
+     },
+     {
+      "p": "The counterpart holds for both: the period of ownership carries over with the price. A villa bought forty years earlier places the heir, like the donee, in the 2% band in force since 1 January 2025 — long ownership no longer being exempt. Only deaths before 2001 remain permanently out of reach."
+     },
+     {
+      "figure": {
+       "alt": "The wooded garden of a Vandœuvres property",
+       "legende": "In an estate, the property is valued at its market value on the day of death (art. 10 LDS)."
+      }
+     },
+     {
+      "h2": "The two ten-year clocks"
+     },
+     {
+      "p": "Two periods govern the matter, and it is they, more than the scales, that decide the real cost of a Geneva transmission. Where a donee later becomes the donor's heir or legatee, gifts received are brought back into the duty calculation only if they date from less than ten years before the death. And to become eligible for the lump-sum arrangement again after leaving, the absence from Switzerland must have lasted at least ten years."
+     },
+     {
+      "p": "The rest is a matter of calendar. Better to set it out ten years before than a year after."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "zone-villas-article-59-lci-surfaces",
+   "titre": "Art. 59 LCI : 25 % hors sol, 20 % sous terre en zone villas",
+   "rubrique": "Articles",
+   "date": "2026-08-25",
+   "chapo": "Le spa, la cave à vin et le home cinéma ne s'additionnent pas : ils se disputent un même contingent souterrain, que la loi cantonale plafonne à 20 % de la parcelle.",
+   "extrait": "Spa, cave et home cinéma se partagent un même contingent souterrain fixé par la loi cantonale.",
+   "image": "cologny-contemporaine-01.jpg",
+   "image_alt": "Séjour d'une villa contemporaine de Cologny ouvert sur le parc",
+   "corps": [
+    {
+     "h2": "Le quart de la parcelle, et rien de plus"
+    },
+    {
+     "p": "En cinquième zone — la zone villas —, la surface brute de plancher hors sol ne peut excéder le quart de la parcelle. L'article 59 de la loi sur les constructions et les installations diverses porte ce taux à 27,5 % en haute performance énergétique et à 30 % en très haute performance. C'est le principal levier d'agrandissement que la loi laisse ouvert sans dérogation : à Genève, quelques mètres carrés supplémentaires s'achètent en kilowattheures économisés. À côté, l'alinéa 7 sort du calcul les constructions de peu d'importance, jusqu'à 100 m² et dans la limite de 8 % de la parcelle."
+    },
+    {
+     "p": "La surface se compte au nu de façade, sur la totalité de la construction hors sol, sans déduction des embrasures et sans égard à ce qui est habitable ou chauffé. Un volume non chauffé pèse autant qu'un salon."
+    },
+    {
+     "h2": "Le contingent enterré que personne ne lit"
+    },
+    {
+     "p": "Les alinéas 8 et 9 posent une seconde limite, et c'est elle qui surprend. Le sous-sol ne peut dépasser ni la surface hors sol autorisable, ni 20 % de la parcelle — 22 % en HPE, 24 % en THPE. Ce plafond englobe le sous-sol des constructions de peu d'importance, et la directive 021-v8 de l'office des autorisations de construire est explicite : caves et autres locaux enterrés y sont comptés."
+    },
+    {
+     "p": "Le spa, la cave à vin, le home cinéma et les locaux techniques ne s'additionnent donc pas librement : ils se partagent une même enveloppe. Une seule exception est prévue, à l'alinéa 10 — le garage enterré qui évite des garages en surface, que le département peut sortir du calcul."
+    },
+    {
+     "figure": {
+      "image": "conches-moderne-03.jpg",
+      "alt": "Séjour d'une villa moderne de Conches ouvert sur le jardin",
+      "legende": "La surface se compte au nu de façade, sans égard à ce qui est chauffé."
+     }
+    },
+    {
+     "h2": "La pleine terre, la vraie contrainte depuis 2020"
+    },
+    {
+     "p": "Depuis novembre 2020, toute demande en zone 5 doit préserver une surface en pleine terre, « dénuée de toute construction en surface ou en sous-sol et non revêtue ». La loi ne fixe aucun seuil : la marche à suivre cantonale vise 40 %, et la commission d'architecture tient un projet en deçà pour insuffisant. En pratique, c'est elle qui arrête les sous-sols débordant l'emprise du bâtiment."
+    },
+    {
+     "h2": "Sur les rives du lac, la porte se ferme"
+    },
+    {
+     "p": "Dans le périmètre protégé des rives du lac, le rapport tombe à un cinquième de la parcelle et la dérogation de densité de l'alinéa 4 est purement et simplement exclue. Ailleurs, elle est acquise de droit dans les périmètres de densification accrue qu'un plan directeur communal approuvé a définis. Et dans les communes qui n'en ont défini aucun, l'alinéa 4bis autorise le département à l'accorder tout de même, aux mêmes pourcentages, lorsque les circonstances le justifient."
+    },
+    {
+     "p": "La commune pèse donc sur l'instruction sans la verrouiller. Cologny a mis le sien à jour le 11 février 2026, avec une stratégie d'évolution d'une zone villas qui couvre 85 % de sa zone à bâtir. Avant d'imaginer un volume, il faut lire ce document — puis la directive qui dit comment tout cela se compte."
+    }
+   ],
+   "en": {
+    "titre": "Art. 59 LCI: 25% above ground, 20% below in the villa zone",
+    "rubrique": "Articles",
+    "chapo": "The spa, the wine cellar and the home cinema do not add up: they compete for a single underground allowance, which cantonal law caps at 20% of the plot.",
+    "extrait": "Spa, cellar and home cinema share a single underground allowance set by cantonal law.",
+    "image_alt": "The living room of a contemporary Cologny villa, open to the grounds",
+    "corps": [
+     {
+      "h2": "A quarter of the plot, and no more"
+     },
+     {
+      "p": "In zone 5 — the villa zone — the gross floor area above ground may not exceed a quarter of the plot. Article 59 of the act on buildings and various installations raises that rate to 27.5% for high energy performance and to 30% for very high performance. It is the main lever for enlargement the law leaves open without a derogation: in Geneva, a few extra square metres are bought in kilowatt-hours saved. Alongside this, paragraph 7 excludes minor structures from the calculation, up to 100 m² and within the limit of 8% of the plot."
+     },
+     {
+      "p": "The area is measured to the face of the façade, across the whole of the above-ground structure, with no deduction for reveals and no regard to what is habitable or heated. An unheated volume weighs as much as a drawing room."
+     },
+     {
+      "h2": "The buried allowance nobody reads"
+     },
+     {
+      "p": "Paragraphs 8 and 9 set a second limit, and it is this one that surprises. The basement may exceed neither the permissible above-ground area nor 20% of the plot — 22% for HPE, 24% for THPE. That ceiling covers the basements of minor structures, and directive 021-v8 of the building permits office is explicit: cellars and other buried rooms are counted in."
+     },
+     {
+      "p": "The spa, the wine cellar, the home cinema and the plant rooms therefore do not add up freely: they share a single envelope. Only one exception is provided, in paragraph 10 — the buried garage that avoids garages at ground level, which the department may take out of the calculation."
+     },
+     {
+      "figure": {
+       "alt": "The living room of a modern Conches villa, open to the garden",
+       "legende": "The area is measured to the face of the façade, with no regard to what is heated."
+      }
+     },
+     {
+      "h2": "Open ground, the real constraint since 2020"
+     },
+     {
+      "p": "Since November 2020, every application in zone 5 must preserve an area of open ground, « free of any construction at surface or basement level and unsurfaced ». The law sets no threshold: the cantonal guidance aims at 40%, and the architecture commission regards a project below that as insufficient. In practice, it is this rule that stops basements extending beyond the building's footprint."
+     },
+     {
+      "h2": "On the lake shore, the door closes"
+     },
+     {
+      "p": "Within the protected perimeter of the lake shore, the ratio falls to a fifth of the plot and the density derogation in paragraph 4 is simply excluded. Elsewhere it is available as of right in the increased-density perimeters defined by an approved municipal master plan. And in municipalities that have defined none, paragraph 4bis allows the department to grant it all the same, at the same percentages, where circumstances justify it."
+     },
+     {
+      "p": "The municipality therefore weighs on the process without locking it. Cologny updated its own on 11 February 2026, with a development strategy for a villa zone covering 85% of its building zone. Before imagining a volume, that document has to be read — and then the directive that says how all of it is counted."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "classe-inscrit-recense-statut-vente",
+   "titre": "Classé, inscrit, recensé : ce que le statut change à la vente",
+   "rubrique": "Actualités",
+   "date": "2026-08-21",
+   "chapo": "Trois mots que l'on confond, trois régimes sans rapport. L'un d'eux donne à la commune soixante jours pour se substituer à votre acquéreur.",
+   "extrait": "Trois mots que l'on confond, trois régimes distincts — dont un qui peut coûter l'acquéreur.",
+   "image": "cologny-05-portail.jpg",
+   "image_alt": "Portail et allée d'accès d'une propriété de Cologny",
+   "corps": [
+    {
+     "h2": "Recensé : une appréciation, pas une contrainte"
+    },
+    {
+     "p": "Le recensement architectural du canton couvre tous les bâtiments construits avant 1985, soit plus de quarante mille immeubles. Il n'a aucune valeur juridique : il ne protège rien, n'impose rien, et n'ouvre droit à aucune subvention. Voir sa maison recensée n'est donc ni une bonne ni une mauvaise nouvelle."
+    },
+    {
+     "h2": "Inscrit : maintenir, annoncer, puis attendre trois mois"
+    },
+    {
+     "p": "L'inscription à l'inventaire impose le maintien de l'immeuble et la préservation de ses éléments dignes d'intérêt. Elle est décidée par le département, se mentionne gratuitement au registre foncier et, contrairement à ce qu'on lit souvent, elle bloque bel et bien les travaux — temporairement. Qui en envisage doit les annoncer ; rien ne peut être exécuté pendant l'enquête ; et l'État garde trois mois pour ouvrir une procédure de classement."
+    },
+    {
+     "h2": "Classé : un arrêté du Conseil d'État, sans durée"
+    },
+    {
+     "p": "Le classement est prononcé par arrêté du Conseil d'État, pour une durée illimitée. Démolition, transformations importantes et changement de destination remontent au Conseil d'État lui-même. Même l'entretien ordinaire exige une autorisation ordinaire : les procédures accélérées sont exclues. Et le gel peut s'étendre aux abords immédiats."
+    },
+    {
+     "figure": {
+      "image": "cologny-09-salon-cheminee.jpg",
+      "alt": "Salon de réception et cheminée d'une maison de maître de Cologny",
+      "legende": "L'inscription impose de préserver les éléments dignes d'intérêt. Le classement y ajoute une autorisation pour l'entretien courant."
+     }
+    },
+    {
+     "h2": "Soixante jours qui peuvent coûter l'acquéreur"
+    },
+    {
+     "p": "Voici le point qui intéresse un vendeur, et il ne vise que les immeubles classés et les biens incamérés : la commune du lieu de situation — subsidiairement le canton — dispose d'un droit de préemption légal. Le vendeur doit en aviser immédiatement la commune et le Conseil d'État, au plus tard dès le dépôt de l'acte au registre foncier, copie certifiée conforme à l'appui. La commune notifie sa décision dans les soixante jours ; si elle renonce, le Conseil d'État en a trente de plus. Un avis tardif ne fait pas gagner de temps : le délai ne court qu'à sa réception."
+    },
+    {
+     "h2": "Ce qui se joue au Grand Conseil"
+    },
+    {
+     "p": "Un projet de loi déposé en septembre 2024 supprime purement et simplement la Commission des monuments, de la nature et des sites. Il a passé la commission d'aménagement le 4 mars 2026, par neuf voix contre cinq, et attend la plénière. Les chiffres du département relativisent le procès en blocage qui lui est fait : la commission rend 300 à 400 préavis par an, soit 10 à 15 % de ceux soumis à l'office des autorisations de construire."
+    },
+    {
+     "p": "Pour un propriétaire, l'essentiel n'est pas l'issue du vote, mais son propre statut. Il se vérifie en une consultation, et il décide de tout le reste."
+    }
+   ],
+   "en": {
+    "titre": "Listed, inventoried, surveyed: what the status changes at sale",
+    "rubrique": "News",
+    "chapo": "Three words that are confused, three unrelated regimes. One of them gives the municipality sixty days to take the place of your buyer.",
+    "extrait": "Three words that are confused, three distinct regimes — one of which can cost you the buyer.",
+    "image_alt": "Gate and driveway of a Cologny property",
+    "corps": [
+     {
+      "h2": "Surveyed: an assessment, not a constraint"
+     },
+     {
+      "p": "The canton's architectural survey covers every building put up before 1985, more than forty thousand properties. It has no legal force: it protects nothing, imposes nothing, and gives entitlement to no subsidy. Seeing your house surveyed is therefore neither good news nor bad."
+     },
+     {
+      "h2": "Inventoried: preserve, notify, then wait three months"
+     },
+     {
+      "p": "Entry in the inventory requires the building to be preserved along with the features worth keeping. It is decided by the department, is noted free of charge in the land register and, contrary to what is often read, it does block works — temporarily. Anyone planning works must notify them; nothing may be carried out during the inquiry; and the state keeps three months in which to open a listing procedure."
+     },
+     {
+      "h2": "Listed: an order of the Council of State, with no time limit"
+     },
+     {
+      "p": "Listing is pronounced by an order of the Council of State, for an unlimited period. Demolition, major alterations and change of use go back to the Council of State itself. Even ordinary maintenance requires an ordinary permit: accelerated procedures are excluded. And the freeze can extend to the immediate surroundings."
+     },
+     {
+      "figure": {
+       "alt": "Reception room and fireplace of a Cologny manor house",
+       "legende": "Inventory entry requires the features worth keeping to be preserved. Listing adds a permit requirement for routine maintenance."
+      }
+     },
+     {
+      "h2": "Sixty days that can cost you the buyer"
+     },
+     {
+      "p": "Here is the point that concerns a seller, and it applies only to listed properties and to properties taken into public ownership: the municipality where the property lies — failing that the canton — has a statutory right of pre-emption. The seller must notify the municipality and the Council of State immediately, at the latest when the deed is filed with the land registry, with a certified copy. The municipality notifies its decision within sixty days; if it declines, the Council of State has thirty more. A late notice buys no time: the period runs only from its receipt."
+     },
+     {
+      "h2": "What is at stake in the Grand Council"
+     },
+     {
+      "p": "A bill tabled in September 2024 abolishes the Commission for Monuments, Nature and Sites outright. It passed the planning committee on 4 March 2026, by nine votes to five, and awaits the plenary. The department's figures put the charge of obstruction in perspective: the commission issues 300 to 400 opinions a year, or 10 to 15% of those submitted to the building permits office."
+     },
+     {
+      "p": "For an owner, what matters is not the outcome of the vote but their own status. It can be checked in a single search, and it decides everything else."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "vendre-a-geneve-les-vrais-delais",
+   "titre": "Vendre à Genève : les vrais délais, de la promesse au registre",
+   "rubrique": "Ressources",
+   "date": "2026-08-31",
+   "chapo": "Aucune statistique ne mesure le temps qu'une propriété à dix millions met à trouver preneur. Le calendrier juridique, lui, se compte exactement.",
+   "extrait": "Le délai de commercialisation ne se mesure nulle part. Le calendrier juridique, lui, se compte.",
+   "image": "geneve-angleterre-03.jpg",
+   "image_alt": "Salon d'un appartement genevois de la rue de l'Athénée",
+   "corps": [
+    {
+     "h2": "Le chiffre que personne ne publie"
+    },
+    {
+     "p": "Aucune série publique ne mesure ce qu'une propriété à dix millions met à trouver preneur. Les analyses existantes — celles des portails, ventilées par grande région et par segment de prix — ne descendent pas jusqu'à ce niveau. Les durées qui circulent sur ce segment sont des ordres de grandeur d'agence, jamais des séries mesurées."
+    },
+    {
+     "p": "Ce qui existe est autre chose : la durée d'insertion, c'est-à-dire le temps pendant lequel une annonce reste en ligne. Pour les appartements en propriété, elle s'établissait en 2025 à 65 jours dans la région genevoise — l'une des trois durées les plus courtes du pays, derrière la Suisse centrale et Zurich — contre 84 en moyenne suisse et 131 au Tessin. Elle ne descend pas jusqu'aux objets à plusieurs millions, et ne dit rien du tout d'un bien vendu sans annonce."
+    },
+    {
+     "p": "Pour les maisons individuelles, la même étude — mesurée cette fois de juillet 2024 à juin 2025 — donne 79 jours en moyenne suisse, Zurich et la Suisse centrale menant le classement à 52 et 54 jours. Ces séries portent sur des objets courants, publiés sur des portails. Le segment qui nous occupe n'y figure pratiquement pas."
+    },
+    {
+     "h2": "La promesse de vente est un acte authentique"
+    },
+    {
+     "p": "Le calendrier juridique, lui, se compte. La vente d'un immeuble et la promesse de vente exigent l'une comme l'autre l'acte authentique : l'article 216 du code des obligations, à ses alinéas 1 et 2, ne laisse aucune place à un accord sous seing privé. C'est la promesse qui fixe les conditions suspensives — financement, autorisations — et la date butoir de la signature."
+    },
+    {
+     "figure": {
+      "image": "geneve-angleterre-04.jpg",
+      "alt": "Enfilade de réception d'un appartement genevois",
+      "legende": "La durée d'insertion mesure le temps qu'une annonce reste en ligne. Elle ne dit rien d'un bien vendu sans annonce."
+     }
+    },
+    {
+     "h2": "La consignation qui bloque la signature"
+    },
+    {
+     "p": "Voici l'étape que les vendeurs découvrent au dernier moment. Avant l'acte, l'aliénateur doit consigner entre les mains du notaire la part du bénéfice correspondant au taux de l'impôt sur les bénéfices et gains immobiliers, ou fournir des sûretés équivalentes. Sauf accord du département, le notaire doit refuser d'instrumenter tant que ce n'est pas fait. En cas de doute, le département dispose de huit jours dès réception de la requête pour fixer le montant."
+    },
+    {
+     "h2": "Après la signature"
+    },
+    {
+     "p": "L'aliénation doit être déclarée au département dans les trente jours, sur formule officielle. Et selon la situation du bien, un droit de préemption peut courir : le Conseil d'État dispose de soixante jours sur les biens-fonds affectables au logement en zone de développement ou visés par une modification des limites de zones, la commune de trente ensuite — et dans les communes de moins de trois mille habitants, la préemption communale passe en premier. Le délai court dès le dépôt de l'acte au registre foncier. Une parcelle de zone villas prise dans un déclassement est donc bel et bien concernée."
+    },
+    {
+     "p": "Entre la poignée de main et l'inscription au registre foncier, comptez donc des semaines — et des mois si un droit de préemption s'ouvre. La seule variable réellement compressible est celle qu'aucune statistique ne mesure : le temps qu'il faut pour trouver le bon acquéreur."
+    }
+   ],
+   "en": {
+    "titre": "Selling in Geneva: the real timings, from promise to register",
+    "rubrique": "Resources",
+    "chapo": "No statistic measures how long a ten-million property takes to find a buyer. The legal timetable, by contrast, can be counted exactly.",
+    "extrait": "Marketing time is measured nowhere. The legal timetable, by contrast, can be counted.",
+    "image_alt": "The drawing room of a Geneva apartment on the rue de l'Athénée",
+    "corps": [
+     {
+      "h2": "The figure nobody publishes"
+     },
+     {
+      "p": "No public series measures how long a ten-million property takes to find a buyer. The analyses that do exist — those of the portals, broken down by broad region and price segment — do not go down to that level. The durations that circulate about this segment are agency rules of thumb, never measured series."
+     },
+     {
+      "p": "What does exist is something else: listing duration, that is, the time an advertisement stays online. For owner-occupied apartments it stood in 2025 at 65 days in the Geneva region — one of the three shortest in the country, behind central Switzerland and Zurich — against a Swiss average of 84 and 131 in Ticino. It does not reach properties worth several million, and says nothing at all about a property sold without a listing."
+     },
+     {
+      "p": "For detached houses, the same study — measured this time from July 2024 to June 2025 — gives 79 days as the Swiss average, Zurich and central Switzerland leading at 52 and 54 days. These series cover ordinary properties, published on portals. The segment that concerns us barely appears in them."
+     },
+     {
+      "h2": "The promise of sale is an authenticated deed"
+     },
+     {
+      "p": "The legal timetable, by contrast, can be counted. The sale of a property and the promise of sale both require an authenticated deed: article 216 of the Code of Obligations, in paragraphs 1 and 2, leaves no room for a private agreement. It is the promise that sets the conditions precedent — financing, permits — and the deadline for signature."
+     },
+     {
+      "figure": {
+       "alt": "Reception rooms in enfilade in a Geneva apartment",
+       "legende": "Listing duration measures how long an advertisement stays online. It says nothing about a property sold without one."
+      }
+     },
+     {
+      "h2": "The deposit that blocks the signature"
+     },
+     {
+      "p": "Here is the step sellers discover at the last moment. Before the deed, the seller must deposit with the notary the share of the gain corresponding to the rate of property gains tax, or provide equivalent security. Save with the department's agreement, the notary must refuse to draw up the deed until this is done. In case of doubt, the department has eight days from receipt of the request in which to set the amount."
+     },
+     {
+      "h2": "After signature"
+     },
+     {
+      "p": "The disposal must be declared to the department within thirty days, on an official form. And depending on the property's situation, a right of pre-emption may run: the Council of State has sixty days over land available for housing in a development zone or affected by a change of zone boundaries, the municipality thirty thereafter — and in municipalities of fewer than three thousand inhabitants, municipal pre-emption comes first. The period runs from the filing of the deed with the land registry. A villa-zone plot caught in a rezoning is therefore very much concerned."
+     },
+     {
+      "p": "Between the handshake and entry in the land register, reckon therefore on weeks — and on months if a right of pre-emption is triggered. The only genuinely compressible variable is the one no statistic measures: the time it takes to find the right buyer."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "vue-sur-le-lac-ce-qui-a-ete-mesure",
+   "titre": "Vue sur le lac : les 11 % sont une moyenne suisse, pas genevoise",
+   "rubrique": "Articles",
+   "date": "2026-08-30",
+   "chapo": "On lit partout qu'une vue sur la rade vaut 20 à 30 % de plus. Aucune étude ne l'a mesuré sur les prix de vente. Voici ce qui l'a été, et où.",
+   "extrait": "On lit partout qu'une vue vaut 20 à 30 %. Personne ne l'a jamais mesuré sur le Léman.",
+   "image": "cologny-11-chambre-vue-lac.jpg",
+   "image_alt": "Chambre d'une propriété de Cologny ouverte sur le lac",
+   "corps": [
+    {
+     "h2": "Le chiffre que tout le monde cite, et que personne n'a produit"
+    },
+    {
+     "p": "« Une vue dégagée sur le lac vaut 20 à 30 % de plus. » La phrase circule sur les sites d'agences romandes depuis des années, sans jamais renvoyer à une étude. Aucune ne porte sur les prix de vente : le seul travail académique à avoir mesuré la valeur de la vue sur l'eau à Genève — Baranzini et Schaerer, Journal of Housing Economics, 2011, sur treize mille logements — porte sur les loyers, et aucune maison d'évaluation n'a publié d'équivalent pour la rade."
+    },
+    {
+     "p": "Ce qu'on cite parfois à l'appui — des écarts de 30 % près du lac, de 40 % en Lavaux — ne mesure pas une vue. Ce sont des différences de prix entre communes, qui agrègent la fiscalité, la desserte et la taille des parcelles."
+    },
+    {
+     "h2": "Ce qui a été mesuré, et où"
+    },
+    {
+     "p": "Les mesures disponibles viennent d'ailleurs, et il faut les lire avec leur périmètre."
+    },
+    {
+     "ol": [
+      "Wüest Partner — un supplément de 4 à 11 % selon la qualité de la vue (2020) ; une évaluation plus récente situe autour de 11 % la prime moyenne suisse des maisons avec vue sur le lac",
+      "IAZI, canton de Zurich — un doublement de la surface d'eau visible vaut environ 3 %",
+      "Région zurichoise, maisons individuelles avec vue dégagée — jusqu'à 15 %"
+     ]
+    },
+    {
+     "figure": {
+      "image": "perroy-03.jpg",
+      "alt": "Propriété de Perroy dominant le lac Léman",
+      "legende": "Les primes de vue les mieux documentées portent sur le lac de Zurich. Le Léman n'a jamais fait l'objet d'une mesure équivalente."
+     }
+    },
+    {
+     "h2": "Pour Genève, un effet de quartier, pas de vue"
+    },
+    {
+     "p": "Le seul chiffre publié pour Genève vient de l'étude de 2011 déjà citée : il mesure la proximité de l'eau à l'échelle du voisinage — jusqu'à 3 % de loyer en plus — et non la vue depuis le bien. La même étude donne bien une valeur de la vue, spectaculaire ; mais elle porte sur des loyers, non sur des prix de vente, et son maximum — jusqu'à 57 % — correspond à l'écart entre l'absence totale de vue et la vue la plus dégagée de l'échantillon. La sortir de ce contexte n'a pas de sens."
+    },
+    {
+     "p": "D'autres travaux, portant sur les vingt-six cantons entre 2005 et 2010, concluent même que l'ensemble des variables liées à l'eau explique moins de 1 % de la variation des prix de vente."
+    },
+    {
+     "h2": "Les autres chiffres qui circulent"
+    },
+    {
+     "p": "Deux valeurs souvent citées méritent d'être écartées. Le « +2,6 % par heure d'ensoleillement supplémentaire » vient d'un travail néo-zélandais, sans transposition suisse. Et l'idée qu'une orientation sud vaudrait 5 à 10 % de plus, une orientation nord autant de moins, ne correspond à aucune mesure publiée : la seule évaluation suisse disponible, celle de Wüest Partner, chiffre à 2 à 6 % l'écart entre une orientation sud-ouest et une orientation nord."
+    },
+    {
+     "h2": "Ce qu'il faut en retenir"
+    },
+    {
+     "p": "Que la vue se paie, personne ne le conteste, et le terrain le confirme chaque semaine. Mais aucun pourcentage ne peut être opposé à un acquéreur comme s'il était établi. Sur un marché où vingt-neuf maisons individuelles ont changé de mains à Cologny en 2024, selon l'office cantonal de la statistique, la prime réelle se lit dans les transactions comparables, pas dans une moyenne nationale."
+    },
+    {
+     "p": "Dire où s'arrêtent les chiffres reste le seul moyen de rester crédible sur ceux que l'on avance."
+    }
+   ],
+   "en": {
+    "titre": "Lake views: the 11% is a Swiss average, not a Geneva one",
+    "rubrique": "Articles",
+    "chapo": "It is written everywhere that a view over the bay is worth 20 to 30% more. No study has measured that on sale prices. Here is what has been measured, and where.",
+    "extrait": "It is written everywhere that a view is worth 20 to 30%. Nobody has ever measured it on Lake Geneva.",
+    "image_alt": "A bedroom in a Cologny property, open to the lake",
+    "corps": [
+     {
+      "h2": "The figure everyone quotes, and nobody produced"
+     },
+     {
+      "p": "« An unobstructed lake view is worth 20 to 30% more. » The sentence has circulated on French-speaking Swiss agency sites for years without ever pointing to a study. None bears on sale prices: the only academic work to have measured the value of a water view in Geneva — Baranzini and Schaerer, Journal of Housing Economics, 2011, on thirteen thousand dwellings — bears on rents, and no valuation house has published an equivalent for the bay."
+     },
+     {
+      "p": "What is sometimes cited in support — gaps of 30% near the lake, of 40% in Lavaux — does not measure a view. Those are price differences between municipalities, which aggregate taxation, transport links and plot sizes."
+     },
+     {
+      "h2": "What has been measured, and where"
+     },
+     {
+      "p": "The available measurements come from elsewhere, and must be read with their scope."
+     },
+     {
+      "ol": [
+       "Wüest Partner — a premium of 4 to 11% according to the quality of the view (2020); a more recent assessment puts the average Swiss premium for houses with a lake view at around 11%",
+       "IAZI, canton of Zurich — doubling the visible surface of water is worth about 3%",
+       "Zurich region, detached houses with an unobstructed view — up to 15%"
+      ]
+     },
+     {
+      "figure": {
+       "alt": "A Perroy property overlooking Lake Geneva",
+       "legende": "The best documented view premiums concern Lake Zurich. Lake Geneva has never been the subject of an equivalent measurement."
+      }
+     },
+     {
+      "h2": "For Geneva, a neighbourhood effect, not a view effect"
+     },
+     {
+      "p": "The only published figure for Geneva comes from the 2011 study already cited: it measures proximity to the water at neighbourhood scale — up to 3% more rent — and not the view from the property. The same study does give a value for the view, a spectacular one; but it bears on rents, not sale prices, and its maximum — up to 57% — corresponds to the gap between no view at all and the most open view in the sample. Taking it out of that context makes no sense."
+     },
+     {
+      "p": "Other work, covering the twenty-six cantons between 2005 and 2010, even concludes that all the water-related variables together explain less than 1% of the variation in sale prices."
+     },
+     {
+      "h2": "The other figures in circulation"
+     },
+     {
+      "p": "Two often-quoted values deserve to be set aside. The « +2.6% per additional hour of sunshine » comes from a New Zealand study, with no Swiss transposition. And the idea that a southern aspect is worth 5 to 10% more, a northern one as much less, corresponds to no published measurement: the only available Swiss assessment, from Wüest Partner, puts the gap between a south-west and a north aspect at 2 to 6%."
+     },
+     {
+      "h2": "What to take from this"
+     },
+     {
+      "p": "That a view is paid for, nobody disputes, and the field confirms it every week. But no percentage can be put to a buyer as though it were established. In a market where twenty-nine detached houses changed hands in Cologny in 2024, according to the cantonal statistical office, the real premium is read in comparable transactions, not in a national average."
+     },
+     {
+      "p": "Saying where the figures stop remains the only way to stay credible about the ones you do put forward."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "vendre-son-chalet-francais-depuis-geneve",
+   "titre": "Vendre son chalet français : 26,5 % pour le Genevois, 36,2 % sinon",
+   "rubrique": "Actualités",
+   "date": "2026-08-29",
+   "chapo": "Une attestation de caisse maladie suisse vaut près de dix points d'impôt sur la plus-value. C'est le document que les vendeurs oublient le plus souvent.",
+   "extrait": "Une attestation de caisse maladie suisse vaut près de dix points d'impôt sur la plus-value.",
+   "image": "chamonix-06.jpg",
+   "image_alt": "Chalet de Chamonix et massif enneigé",
+   "corps": [
+    {
+     "h2": "Dix-neuf pour cent, plus sept et demi"
+    },
+    {
+     "p": "La plus-value réalisée en France par un non-résident supporte un prélèvement de 19 % au titre de l'impôt, en application de l'article 244 bis A du code général des impôts. S'y ajoutent les prélèvements sociaux — et c'est là que la situation du vendeur genevois se distingue."
+    },
+    {
+     "p": "Celui qui relève d'un régime obligatoire de sécurité sociale suisse et n'est pas affilié en France n'est redevable ni de la CSG ni de la CRDS. Seul le prélèvement de solidarité de 7,5 % s'applique : 26,5 % au total. Le vendeur qui ne justifie d'aucune affiliation en Suisse, dans l'Espace économique européen ou au Royaume-Uni supporte, lui, le bloc complet de 17,2 % — soit 36,2 % au total."
+    },
+    {
+     "h2": "Ce qui n'a pas changé au 1er janvier 2026"
+    },
+    {
+     "p": "La loi de financement de la sécurité sociale pour 2026 a porté la CSG sur les revenus du capital de 9,2 à 10,6 %, faisant passer le bloc social de 17,2 à 18,6 %. Les plus-values immobilières y échappent : son article 12 maintient le taux de 9,2 % pour les revenus fonciers et les plus-values immobilières, qui restent donc à 17,2 % de prélèvements sociaux. Pour un non-résident sans affiliation, la note demeure de 36,2 %."
+    },
+    {
+     "p": "Un doute a existé au premier trimestre 2026, le texte ne visant pas expressément la situation des non-résidents. L'administration l'a levé : le bulletin officiel de la sécurité sociale a confirmé le 26 mai 2026 que leurs revenus fonciers et plus-values immobilières demeurent soumis à la CSG au taux de 9,2 %. Neuf points et demi d'écart tiennent donc à une attestation."
+    },
+    {
+     "figure": {
+      "image": "chamonix-04.jpg",
+      "alt": "Terrasse d'un chalet de Chamonix face aux sommets",
+      "legende": "9,7 points d'écart entre deux vendeurs du même chalet — 26,5 % contre 36,2 % — selon leur régime de sécurité sociale."
+     }
+    },
+    {
+     "h2": "Le représentant fiscal, et le seuil des 150'000 euros"
+    },
+    {
+     "p": "Le vendeur non-résident doit en principe désigner un représentant fiscal accrédité. Les dispenses sont limitatives : un domicile dans l'Union européenne ou l'Espace économique européen, un prix de cession inférieur ou égal à 150'000 euros, ou un bien exonéré par la durée de détention, soit trente ans. La Suisse n'appartenant ni à l'Union ni à l'Espace économique européen, un résident genevois qui vend au-dessus de ce seuil, avant trente ans de détention, doit en désigner un et le rémunérer."
+    },
+    {
+     "p": "Au-delà de 50'000 euros de plus-value imposable, une taxe additionnelle s'ajoute encore, de 2 à 6 % par paliers. Le taux de 19 %, enfin, est porté à 75 % lorsque le cédant est domicilié dans un État ou territoire non coopératif."
+    },
+    {
+     "h2": "Et la succession, depuis 2015"
+    },
+    {
+     "p": "La convention franco-suisse sur les successions a été dénoncée par la France en juin 2014 et ne s'applique plus aux décès survenus dès le 1er janvier 2015. Aucun texte ne l'a remplacée, et Bercy a confirmé le 26 juin 2025, en réponse à une question écrite du Sénat, ne pas envisager de renégociation. Le chalet reste donc imposable en France, quand Genève exclut de son assiette les immeubles situés hors du canton."
+    },
+    {
+     "p": "Vendre de son vivant ou transmettre ne se pose donc pas dans les mêmes termes des deux côtés de la frontière. C'est une question à instruire avant l'achat, pas après."
+    }
+   ],
+   "en": {
+    "titre": "Selling your French chalet: 26.5% for the Genevan, 36.2% otherwise",
+    "rubrique": "News",
+    "chapo": "A Swiss health insurance certificate is worth almost ten points of capital gains tax. It is the document sellers most often forget.",
+    "extrait": "A Swiss health insurance certificate is worth almost ten points of capital gains tax.",
+    "image_alt": "A Chamonix chalet and the snow-covered massif",
+    "corps": [
+     {
+      "h2": "Nineteen per cent, plus seven and a half"
+     },
+     {
+      "p": "A capital gain realised in France by a non-resident bears a levy of 19% by way of tax, under article 244 bis A of the French general tax code. To this are added the social levies — and this is where the Geneva seller's position differs."
+     },
+     {
+      "p": "Anyone covered by a compulsory Swiss social security scheme and not affiliated in France owes neither CSG nor CRDS. Only the 7.5% solidarity levy applies: 26.5% in total. A seller who can show no affiliation in Switzerland, the European Economic Area or the United Kingdom bears the full social block of 17.2% — 36.2% in total."
+     },
+     {
+      "h2": "What did not change on 1 January 2026"
+     },
+     {
+      "p": "The 2026 social security financing act raised CSG on capital income from 9.2 to 10.6%, taking the social block from 17.2 to 18.6%. Property capital gains escape it: its article 12 keeps the 9.2% rate for property income and property gains, which therefore remain at 17.2% of social levies. For a non-resident without affiliation, the bill stays at 36.2%."
+     },
+     {
+      "p": "A doubt existed in the first quarter of 2026, the text not expressly covering the position of non-residents. The administration has removed it: the official social security bulletin confirmed on 26 May 2026 that their property income and property gains remain subject to CSG at 9.2%. Nine and a half points of difference therefore hang on one certificate."
+     },
+     {
+      "figure": {
+       "alt": "The terrace of a Chamonix chalet facing the peaks",
+       "legende": "9.7 points between two sellers of the same chalet — 26.5% against 36.2% — depending on their social security scheme."
+      }
+     },
+     {
+      "h2": "The fiscal representative, and the 150,000-euro threshold"
+     },
+     {
+      "p": "A non-resident seller must in principle appoint an accredited fiscal representative. The exemptions are exhaustive: residence in the European Union or the European Economic Area, a sale price of 150,000 euros or less, or a property exempt through length of ownership, that is thirty years. Since Switzerland belongs neither to the Union nor to the European Economic Area, a Geneva resident selling above that threshold, before thirty years of ownership, must appoint one and pay for it."
+     },
+     {
+      "p": "Above 50,000 euros of taxable gain, a further surtax applies, of 2 to 6% in bands. The 19% rate, finally, rises to 75% where the seller is resident in a non-cooperative state or territory."
+     },
+     {
+      "h2": "And inheritance, since 2015"
+     },
+     {
+      "p": "The Franco-Swiss inheritance convention was denounced by France in June 2014 and no longer applies to deaths occurring from 1 January 2015. No text has replaced it, and the French finance ministry confirmed on 26 June 2025, answering a written Senate question, that it envisages no renegotiation. The chalet therefore remains taxable in France, while Geneva excludes property situated outside the canton from its base."
+     },
+     {
+      "p": "Selling in one's lifetime and passing on are therefore not the same question on either side of the border. It is a matter to settle before buying, not after."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "nom-propre-societe-immobiliere-ou-usufruit",
+   "titre": "Nom propre, société immobilière ou usufruit : qui paie quoi",
+   "rubrique": "Ressources",
+   "date": "2026-08-11",
+   "chapo": "La société immobilière garde une réputation d'optimisation. Sur l'impôt immobilier complémentaire, elle coûte pourtant dix fois le tarif d'une résidence principale.",
+   "extrait": "La société immobilière garde une réputation d'optimisation. L'impôt immobilier dit autre chose.",
+   "image": "corsier-01.jpg",
+   "image_alt": "Propriété de Corsier et son parc",
+   "corps": [
+    {
+     "h2": "La porte de sortie s'est refermée en 2003"
+    },
+    {
+     "p": "Le régime de liquidation privilégiée des sociétés immobilières figure toujours dans les textes : articles 207 LIFD, 42 LIPM et 189 LDE. Les deux premiers réduisaient de trois quarts l'impôt sur le bénéfice en capital du transfert à l'actionnaire, le troisième de moitié le droit de vente. Tous visaient les sociétés fondées avant 1995, et exigeaient liquidation et réquisition de radiation au plus tard le 31 décembre 2003."
+    },
+    {
+     "p": "Le guichet est fermé depuis plus de vingt ans. Une société constituée aujourd'hui, ou héritée sans avoir été liquidée à temps, ne bénéficie d'aucun régime de faveur pour en sortir."
+    },
+    {
+     "h2": "Ce que la cession d'actions évite, et ce qu'elle n'évite pas"
+    },
+    {
+     "p": "Deux idées reçues circulent, y compris sur des sites de régies genevoises. La première : l'achat d'actions échapperait aux droits d'enregistrement. C'est conditionnel. L'article 34 LDE soumet au droit de 3 % les transferts constatés dans un acte présenté, obligatoirement ou facultativement, à l'enregistrement — l'assiette étant la valeur vénale des immeubles et des autres actifs de la société. Seule y échappe la cession sous seing privé non présentée."
+    },
+    {
+     "p": "La seconde : cette cession échapperait à l'impôt sur les bénéfices et gains immobiliers. Faux sans nuance. L'article 80 LCP assimile les actions de société immobilière à des immeubles, et vise tout acte conférant à l'acquéreur la réelle disposition économique du bien."
+    },
+    {
+     "figure": {
+      "image": "corsier-05.jpg",
+      "alt": "Séjour d'une propriété de Corsier",
+      "legende": "Le droit d'enregistrement de 3 % frappe indifféremment la pleine propriété, la nue-propriété et l'usufruit."
+     }
+    },
+    {
+     "h2": "Un facteur dix sur l'impôt immobilier complémentaire"
+    },
+    {
+     "p": "C'est la ligne qu'on regarde le moins et qui revient chaque année. L'impôt immobilier complémentaire vaut 1 ‰ de la valeur fiscale, ramené à 0,2 ‰ depuis le 1er janvier 2025 pour une personne physique qui y a sa résidence principale. Détenu par une société exclusivement immobilière, le même bien supporte 2 ‰ (art. 77 LCP) — dix fois le tarif, et l'écart est récent."
+    },
+    {
+     "p": "S'y ajoute la double imposition économique, atténuée mais non supprimée : le bénéfice est taxé au premier étage, puis le dividende chez l'actionnaire à hauteur de 70 % de son montant lorsque la participation, détenue dans la fortune privée, atteint 10 % du capital."
+    },
+    {
+     "h2": "L'usufruit : tout chez l'usufruitier, rien chez le nu-propriétaire"
+    },
+    {
+     "p": "Le démembrement répartit autrement. L'usufruitier porte l'impôt immobilier complémentaire, l'impôt sur la fortune — grevée d'usufruit, elle est imposée chez lui pour sa totalité — et l'impôt sur le revenu, loyers comme valeur locative. Le nu-propriétaire ne déclare rien tant que l'usufruit est inscrit au registre foncier."
+    },
+    {
+     "p": "Pour les droits, la valeur de l'usufruit se calcule selon l'âge de l'usufruitier, de la moitié des biens grevés avant cinquante ans au huitième au-delà de soixante-neuf. Et la donation de la nue-propriété en ligne directe est exonérée — sauf si le donateur était imposé d'après la dépense selon l'une de ses trois dernières taxations définitives. Cette fenêtre de trois ans est le piège."
+    },
+    {
+     "p": "Trois modes de détention, trois profils. La société se défend pour la confidentialité ou pour structurer une indivision — rarement pour la facture courante."
+    }
+   ],
+   "en": {
+    "titre": "Own name, property company or usufruct: who pays what",
+    "rubrique": "Resources",
+    "chapo": "The property company keeps a reputation for optimisation. On the supplementary property tax, though, it costs ten times the rate of a principal residence.",
+    "extrait": "The property company keeps a reputation for optimisation. The property tax says otherwise.",
+    "image_alt": "A Corsier property and its grounds",
+    "corps": [
+     {
+      "h2": "The way out closed in 2003"
+     },
+     {
+      "p": "The privileged liquidation regime for property companies is still on the statute book: articles 207 LIFD, 42 LIPM and 189 LDE. The first two reduced by three quarters the tax on the capital profit of the transfer to the shareholder, the third by half the sale duty. All covered companies founded before 1995, and required liquidation and an application for removal from the register by 31 December 2003 at the latest."
+     },
+     {
+      "p": "The window has been shut for more than twenty years. A company set up today, or inherited without having been liquidated in time, enjoys no favourable regime for getting out of it."
+     },
+     {
+      "h2": "What a share transfer avoids, and what it does not"
+     },
+     {
+      "p": "Two received ideas circulate, including on the sites of Geneva managing agents. The first: buying shares would escape registration duty. That is conditional. Article 34 LDE subjects to the 3% duty transfers recorded in a deed presented, whether obligatorily or voluntarily, for registration — the base being the market value of the company's properties and other assets. Only a private transfer that is not presented escapes it."
+     },
+     {
+      "p": "The second: that such a transfer would escape property gains tax. Flatly wrong. Article 80 LCP treats the shares of a property company as real estate, and covers any act conferring on the buyer real economic control of the property."
+     },
+     {
+      "figure": {
+       "alt": "The living room of a Corsier property",
+       "legende": "The 3% registration duty falls equally on full ownership, bare ownership and usufruct."
+      }
+     },
+     {
+      "h2": "A factor of ten on the supplementary property tax"
+     },
+     {
+      "p": "This is the line looked at least and paid every year. The supplementary property tax is 1‰ of the taxable value, reduced to 0.2‰ since 1 January 2025 for an individual whose principal residence it is. Held by a company whose sole purpose is property, the same asset bears 2‰ (art. 77 LCP) — ten times the rate, and the gap is recent."
+     },
+     {
+      "p": "To this is added economic double taxation, mitigated but not removed: profit is taxed at the first level, then the dividend in the shareholder's hands to the extent of 70% of its amount where the holding, held privately, reaches 10% of the capital."
+     },
+     {
+      "h2": "Usufruct: everything on the usufructuary, nothing on the bare owner"
+     },
+     {
+      "p": "Splitting ownership distributes things differently. The usufructuary bears the supplementary property tax, wealth tax — property subject to usufruct is taxed in full in their hands — and income tax, on rents as on imputed rental value. The bare owner declares nothing so long as the usufruct is entered in the land register."
+     },
+     {
+      "p": "For duty purposes, the value of the usufruct is calculated by the usufructuary's age, from half the encumbered assets below fifty to an eighth above sixty-nine. And the gift of bare ownership in the direct line is exempt — unless the donor was taxed on expenditure under any of their last three final assessments. That three-year window is the trap."
+     },
+     {
+      "p": "Three ways of holding, three profiles. The company makes sense for confidentiality or for structuring joint ownership — rarely for the annual bill."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "verbier-anatomie-d-un-chiffre-mal-lu",
+   "titre": "Verbier à −7,8 % : anatomie d'un chiffre mal lu",
+   "rubrique": "Actualités",
+   "date": "2026-08-04",
+   "chapo": "La presse suisse a repris deux chiffres du tableau de l'étude. Elle n'a pas lu les pages voisines, où figurent les trois réserves qui les relativisent.",
+   "extrait": "La presse a repris deux chiffres de l'étude. Elle n'a pas lu les pages voisines.",
+   "image": "chamonix-05.jpg",
+   "image_alt": "Vue sur les sommets enneigés depuis un chalet alpin",
+   "corps": [
+    {
+     "h2": "Le chiffre, et d'où il vient"
+    },
+    {
+     "p": "L'étude alpine d'UBS publiée le 4 juin 2026 place Verbier au troisième rang des destinations suisses les plus chères, à 23'600 francs le mètre carré, en recul de 7,8 % sur un an. Crans-Montana signe la plus forte hausse du classement, 15,2 %, mais ne pointe qu'au onzième rang en niveau, à 14'700 francs — deux places gagnées."
+    },
+    {
+     "p": "Le communiqué de presse, lui, ne donne aucun de ces chiffres : il se borne à ranger Verbier dans un top 5 « à partir de 21'000 francs » et à créditer Crans-Montana d'une hausse de « plus de 15 % ». Les valeurs exactes figurent au tableau de la page 10 de l'étude, et c'est là que la presse est allée les chercher. Elle n'a pas lu les pages voisines."
+    },
+    {
+     "h2": "Ce que la reprise a laissé filer"
+    },
+    {
+     "p": "Le communiqué le disait pourtant : sur trente-cinq destinations analysées, seules Verbier et Elm-Braunwald reculent. Trente-trois marchés sur trente-cinq montent, de 4,8 % en moyenne — l'ensemble du panel, les deux reculs compris, gagnant les 4,1 % qu'UBS met en avant. Le marché alpin n'a pas divergé : deux stations décrochent, tout le reste progresse."
+    },
+    {
+     "h2": "L'avertissement resté dans l'étude"
+    },
+    {
+     "p": "L'étude signale que le nombre d'annonces de luxe sans prix affiché a plus que doublé à Verbier au second semestre 2025. Ces objets sortent du calcul, ce qui a vraisemblablement réduit la hausse mesurée — UBS emploie le conditionnel, et il faut l'employer avec elle. L'avertissement vise nommément Verbier, et il joue dans le sens de la baisse constatée."
+    },
+    {
+     "h2": "Deux périmètres, un seul couple de chiffres"
+    },
+    {
+     "p": "Le niveau de 23'600 francs est estimé sur le seul code postal 1936, celui du village de Verbier ; l'évolution de 7,8 % couvre, elle, tout le territoire de la commune. Le prix et sa variation ne portent pas sur la même surface. Il s'agit en outre de prix d'offre, tirés d'annonces, sans correction de qualité entre les périodes — UBS précise que les niveaux de cette édition ne sont pas directement comparables aux précédentes."
+    },
+    {
+     "figure": {
+      "image": "chamonix-02.jpg",
+      "alt": "Chalet et versant enneigé dans la vallée de Chamonix",
+      "legende": "Prix d'offre, non transactions. Sans correction de qualité. Et deux périmètres pour un même couple de chiffres."
+     }
+    },
+    {
+     "h2": "Une contre-mesure, et vingt points d'écart"
+    },
+    {
+     "p": "L'indice alpin de Knight Frank — arrêté au 30 juin 2025, trois trimestres avant UBS, et calculé sur le seul segment prime — ne voit ni effondrement à Verbier ni envolée à Crans-Montana : 0,5 % et 3,3 %, soit 2,8 points d'écart contre vingt-trois chez UBS. Deux méthodes, deux périodes, deux récits."
+    },
+    {
+     "h2": "Ce que les indices ne captent plus"
+    },
+    {
+     "p": "Le plus révélateur figure dans l'étude elle-même, à la fiche de Verbier : les prix supérieurs à 40'000 francs le mètre carré y sont fréquents dans le segment de luxe, quand l'indice en publie 23'600. L'écart n'est pas une anomalie de mesure, c'est un aveu — le haut du marché ne passe plus par les annonces."
+    },
+    {
+     "p": "Un indice décrit ce qui s'affiche, pas ce qui se vend. C'est vrai en montagne, et cela vaut tout autant sur la rive gauche genevoise."
+    }
+   ],
+   "en": {
+    "titre": "Verbier at −7.8%: anatomy of a misread figure",
+    "rubrique": "News",
+    "chapo": "The Swiss press picked up two figures from the study's table. It did not read the neighbouring pages, where the three caveats that qualify them appear.",
+    "extrait": "The press picked up two figures from the study. It did not read the neighbouring pages.",
+    "image_alt": "View of the snow-covered peaks from an Alpine chalet",
+    "corps": [
+     {
+      "h2": "The figure, and where it comes from"
+     },
+     {
+      "p": "The UBS Alpine study published on 4 June 2026 places Verbier third among the most expensive Swiss destinations, at 23,600 francs per square metre, down 7.8% year on year. Crans-Montana posts the strongest rise in the ranking, 15.2%, but stands only eleventh by level, at 14,700 francs — two places gained."
+     },
+     {
+      "p": "The press release gives none of these figures: it merely places Verbier in a top five « from 21,000 francs » and credits Crans-Montana with a rise of « more than 15% ». The exact values appear in the table on page 10 of the study, and that is where the press went to find them. It did not read the neighbouring pages."
+     },
+     {
+      "h2": "What the coverage let slip"
+     },
+     {
+      "p": "The release did say it: of thirty-five destinations analysed, only Verbier and Elm-Braunwald fall. Thirty-three markets out of thirty-five rise, by 4.8% on average — the whole panel, the two falls included, gaining the 4.1% that UBS highlights. The Alpine market has not diverged: two resorts fall away, everything else advances."
+     },
+     {
+      "h2": "The warning left inside the study"
+     },
+     {
+      "p": "The study notes that the number of luxury listings without a displayed price more than doubled in Verbier in the second half of 2025. Those properties fall out of the calculation, which has probably reduced the measured rise — UBS uses the conditional, and so must we. The warning names Verbier, and it works in the direction of the fall observed."
+     },
+     {
+      "h2": "Two perimeters, one pair of figures"
+     },
+     {
+      "p": "The level of 23,600 francs is estimated on postcode 1936 alone, that of the village of Verbier; the 7.8% change covers the whole territory of the municipality. The price and its variation do not bear on the same area. These are moreover asking prices, drawn from listings, without quality adjustment between periods — UBS states that this edition's levels are not directly comparable with earlier ones."
+     },
+     {
+      "figure": {
+       "alt": "A chalet and a snow-covered slope in the Chamonix valley",
+       "legende": "Asking prices, not transactions. Without quality adjustment. And two perimeters for a single pair of figures."
+      }
+     },
+     {
+      "h2": "A counter-measurement, and twenty points of difference"
+     },
+     {
+      "p": "Knight Frank's Alpine index — cut off at 30 June 2025, three quarters before UBS, and calculated on the prime segment alone — sees neither collapse in Verbier nor surge in Crans-Montana: 0.5% and 3.3%, a gap of 2.8 points against twenty-three at UBS. Two methods, two periods, two accounts."
+     },
+     {
+      "h2": "What the indices no longer capture"
+     },
+     {
+      "p": "The most revealing point is in the study itself, on the Verbier page: prices above 40,000 francs per square metre are common there in the luxury segment, while the index publishes 23,600. The gap is not a measurement anomaly, it is an admission — the top of the market no longer passes through listings."
+     },
+     {
+      "p": "An index describes what is displayed, not what is sold. That is true in the mountains, and it holds just as well on the Geneva left bank."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "villa-genevoise-ou-actions-suisses",
+   "titre": "Villa genevoise ou actions suisses : vingt ans de chiffres",
+   "rubrique": "Articles",
+   "date": "2026-07-21",
+   "chapo": "Sur vingt ans, la médiane des maisons genevoises a progressé de 3,93 % par an, les actions suisses de 6,7 %. La comparaison mérite pourtant d'être nuancée.",
+   "extrait": "3,93 % par an pour la villa genevoise, 6,7 % pour les actions suisses. Et pourtant.",
+   "image": "conches-propriete-02.jpg",
+   "image_alt": "Propriété de Conches et son jardin",
+   "corps": [
+    {
+     "h2": "Ce qu'on peut mesurer, et ce qu'aucun indice ne mesure"
+    },
+    {
+     "p": "Une précaution s'impose avant tout chiffre. Aucun indice public ne mesure le rendement total de l'immobilier résidentiel genevois : l'office cantonal de la statistique publie des distributions de prix — quartiles et médiane — non une performance. Les seules séries corrigées de la qualité sont nationales, compilées par la Banque nationale à partir des travaux de Wüest Partner et de l'IAZI. La comparaison qui suit oppose donc des prix à des rendements, ce qui la borne d'emblée."
+    },
+    {
+     "h2": "Vingt ans, deux trajectoires"
+    },
+    {
+     "p": "La médiane des maisons individuelles vendues dans le canton est passée de 1'013'000 francs en 2004 à 2'190'000 en 2024 : 116 % de hausse, soit 3,93 % par an — un taux tiré d'une médiane, et non d'un indice corrigé de la qualité. À l'échelle suisse, l'indice hédoniste des maisons individuelles progresse de 3,78 % par an sur la même durée, celui des appartements en propriété de 4,24 %."
+    },
+    {
+     "p": "Les actions suisses, dividendes réinvestis, ont rendu 6,7 % par an entre 2005 et 2024, et 6,2 % en termes réels. Les obligations de la Confédération, 1,8 % nominal. Sur dix ans, les actions retombent à 5,7 % et l'immobilier résidentiel suisse à 3,18 % — 3,58 % pour les seules maisons individuelles, 2,84 % pour les appartements en propriété."
+    },
+    {
+     "figure": {
+      "image": "conches-moderne-05.jpg",
+      "alt": "Séjour d'une villa de Conches ouvert sur le jardin",
+      "legende": "Aucun indice de rendement total ne couvre l'immobilier résidentiel genevois. Ce qui se compare, ce sont des prix."
+     }
+    },
+    {
+     "h2": "La volatilité change de camp"
+    },
+    {
+     "p": "L'écart de rendement a un prix. Mesuré par Pictet sur l'ensemble de sa série longue, l'écart type annuel des actions suisses ressort à 19,9 %, celui des obligations à 3,9 %. Une médiane de prix immobiliers se déplace beaucoup plus lentement — mais cette stabilité apparente tient aussi à la façon dont elle est mesurée : quelques dizaines de transactions par an dans une commune, et aucune cotation quotidienne."
+    },
+    {
+     "h2": "Les trois lignes que le rendement affiché oublie"
+    },
+    {
+     "p": "La fiscalité genevoise ne traite pas les deux actifs de la même façon, et l'asymétrie joue dans les deux sens. Les gains en capital sur titres privés sont exonérés, quand la plus-value immobilière supporte l'impôt sur les bénéfices et gains immobiliers. En sens inverse, la valeur locative s'ajoute au revenu imposable du propriétaire — jusqu'au 31 décembre 2028."
+    },
+    {
+     "ol": [
+      "Impôt sur la fortune — de 1,49 ‰ à 3,83 ‰ au-delà de 1'665'879 francs, impôt supplémentaire en sus",
+      "Bouclier fiscal — plafond de 60 % du revenu net imposable, rendement de fortune présumé au minimum à 1 %",
+      "Impôt sur les gains immobiliers à la revente — de 50 % à 2 % selon la durée de détention"
+     ]
+    },
+    {
+     "p": "Reste le levier, seule variable capable de renverser le classement : une hypothèque appliquée à un actif qui progresse de près de 4 % par an ne se réplique pas sur un portefeuille de titres. C'est là, et non dans le rendement brut, que la comparaison se joue."
+    }
+   ],
+   "en": {
+    "titre": "A Geneva villa or Swiss equities: twenty years of figures",
+    "rubrique": "Articles",
+    "chapo": "Over twenty years, the median price of Geneva houses rose 3.93% a year, Swiss equities 6.7%. The comparison nonetheless deserves qualification.",
+    "extrait": "3.93% a year for the Geneva villa, 6.7% for Swiss equities. And yet.",
+    "image_alt": "A Conches property and its garden",
+    "corps": [
+     {
+      "h2": "What can be measured, and what no index measures"
+     },
+     {
+      "p": "One precaution is needed before any figure. No public index measures the total return of Geneva residential property: the cantonal statistical office publishes price distributions — quartiles and median — not a performance. The only quality-adjusted series are national, compiled by the National Bank from the work of Wüest Partner and IAZI. The comparison that follows therefore sets prices against returns, which limits it from the outset."
+     },
+     {
+      "h2": "Twenty years, two trajectories"
+     },
+     {
+      "p": "The median price of detached houses sold in the canton rose from 1,013,000 francs in 2004 to 2,190,000 in 2024: a 116% rise, or 3.93% a year — a rate drawn from a median, not from a quality-adjusted index. Across Switzerland, the hedonic index for detached houses rises 3.78% a year over the same period, that for owner-occupied apartments 4.24%."
+     },
+     {
+      "p": "Swiss equities, dividends reinvested, returned 6.7% a year between 2005 and 2024, and 6.2% in real terms. Confederation bonds, 1.8% nominal. Over ten years, equities fall back to 5.7% and Swiss residential property to 3.18% — 3.58% for detached houses alone, 2.84% for owner-occupied apartments."
+     },
+     {
+      "figure": {
+       "alt": "The living room of a Conches villa, open to the garden",
+       "legende": "No total-return index covers Geneva residential property. What can be compared are prices."
+      }
+     },
+     {
+      "h2": "Volatility changes sides"
+     },
+     {
+      "p": "The return gap has a price. Measured by Pictet across its whole long series, the annual standard deviation of Swiss equities comes out at 19.9%, that of bonds at 3.9%. A median of property prices moves far more slowly — but that apparent stability also owes something to the way it is measured: a few dozen transactions a year in a municipality, and no daily quotation."
+     },
+     {
+      "h2": "The three lines the headline return forgets"
+     },
+     {
+      "p": "Geneva taxation does not treat the two assets the same way, and the asymmetry cuts both ways. Capital gains on privately held securities are exempt, while property gains bear the tax on property profits and gains. Conversely, imputed rental value is added to the owner's taxable income — until 31 December 2028."
+     },
+     {
+      "ol": [
+       "Wealth tax — from 1.49‰ to 3.83‰ above 1,665,879 francs, plus the supplementary tax",
+       "Tax shield — capped at 60% of net taxable income, with a presumed return on wealth of at least 1%",
+       "Property gains tax on resale — from 50% to 2% according to length of ownership"
+      ]
+     },
+     {
+      "p": "That leaves leverage, the one variable capable of reversing the ranking: a mortgage applied to an asset rising close to 4% a year cannot be replicated on a securities portfolio. It is there, and not in the gross return, that the comparison is decided."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "prix-au-m2-a-geneve-secteur-par-secteur",
+   "titre": "Prix au m² à Genève : ce que dit l'OCSTAT, secteur par secteur",
+   "rubrique": "Ressources",
+   "date": "2026-06-30",
+   "chapo": "Les portails publient des estimations. L'office cantonal publie des ventes réellement conclues, quartier par quartier. Les deux ne disent pas la même chose.",
+   "extrait": "Les portails estiment. L'office cantonal compte des ventes réellement conclues, quartier par quartier.",
+   "image": "champel-attique-03.jpg",
+   "image_alt": "Attique de Champel ouvert sur la ville",
+   "corps": [
+    {
+     "h2": "Deux sources, deux natures"
+    },
+    {
+     "p": "Un prix au mètre carré n'a de sens que si l'on sait d'où il vient. Les portails immobiliers publient des estimations issues de modèles qui combinent annonces en cours, ventes historiques et données géospatiales — un mélange dont la pondération n'est pas publique. L'office cantonal de la statistique publie autre chose : la distribution documentée des prix inscrits au registre foncier, par secteur de la ville pour les appartements en propriété."
+    },
+    {
+     "p": "La contrepartie est le délai. L'office diffuse bien des résultats trimestriels provisoires trois semaines après la fin du trimestre, mais en prix totaux et pour le seul canton. Le détail par mètre carré et par secteur, lui, attend la fin de l'année suivante : celui de 2024 porte la date de mise à jour du 20 novembre 2025."
+    },
+    {
+     "h2": "Appartements en propriété, médianes 2024"
+    },
+    {
+     "ol": [
+      "Cité-Centre, marché libre — 16'812 francs le mètre carré, sur 17 ventes",
+      "Eaux-Vives–Lac, marché libre — 15'613 francs sur 43 ventes, troisième quartile à 18'894 ; tous régimes confondus, 14'691 francs sur 51 ventes",
+      "Ensemble du canton, marché libre — 10'559 francs"
+     ]
+    },
+    {
+     "h2": "Le nombre de ventes compte autant que le prix"
+    },
+    {
+     "p": "Dix-sept ventes en Cité-Centre, quarante-trois aux Eaux-Vives : à ces effectifs, une médiane se déplace pour peu que deux ou trois objets sortent du lot. L'OCSTAT publie d'ailleurs des quartiles, jamais de moyennes. Le troisième quartile des Eaux-Vives — 18'894 francs — dit bien davantage sur le haut du secteur que sa médiane."
+    },
+    {
+     "figure": {
+      "image": "florissant-03-enfilade.jpg",
+      "alt": "Enfilade de réception d'un appartement de Florissant",
+      "legende": "L'OCSTAT publie des quartiles, non des moyennes. À quarante-trois ventes, une moyenne se laisse tirer par deux ou trois objets."
+     }
+    },
+    {
+     "h2": "Ce que les portails ajoutent, et ce qu'ils retranchent"
+    },
+    {
+     "p": "Les estimations de portails ont une qualité que l'OCSTAT n'a pas : elles sont à jour. En août 2026, Neho situait Chêne-Bougeries à 16'697 francs le mètre carré pour les appartements, Corsier 13'795, Troinex 13'539 et Satigny 9'738. Ces valeurs valent comme ordre de grandeur récent, à condition de savoir ce qu'elles sont : le produit de modèles propriétaires et non auditables, et non la distribution documentée des ventes inscrites au registre foncier."
+    },
+    {
+     "h2": "La décote que personne ne mentionne"
+    },
+    {
+     "p": "Une seconde série mérite d'être lue à côté : celle des appartements en zone de développement, dont les prix sont contrôlés. En 2024, 134 ventes s'y sont conclues à une médiane de 7'041 francs le mètre carré. La quasi-totalité portant sur du neuf, la comparaison honnête se fait avec le marché libre neuf, à 10'284 francs : la décote ressort à 31,5 %. Comparer deux prix sans savoir de quel régime chacun relève conduit droit à l'erreur."
+    },
+    {
+     "h2": "Comment s'en servir"
+    },
+    {
+     "p": "Pour un propriétaire, ces séries donnent le socle, pas la réponse. Elles disent où se situe le milieu de son secteur ; elles ne disent rien d'un attique, d'une vue dégagée ou d'un immeuble Belle Époque. Et sur le haut de gamme, elles reposent sur un échantillon trop mince pour trancher."
+    },
+    {
+     "p": "Elles servent surtout à vérifier qu'une estimation reste dans le champ du plausible. C'est déjà beaucoup."
+    }
+   ],
+   "en": {
+    "titre": "Price per m² in Geneva: what OCSTAT says, district by district",
+    "rubrique": "Resources",
+    "chapo": "The portals publish estimates. The cantonal office publishes sales actually concluded, district by district. The two do not say the same thing.",
+    "extrait": "The portals estimate. The cantonal office counts sales actually concluded, district by district.",
+    "image_alt": "A Champel penthouse open to the city",
+    "corps": [
+     {
+      "h2": "Two sources, two natures"
+     },
+     {
+      "p": "A price per square metre means something only if you know where it comes from. Property portals publish estimates from models combining current listings, historical sales and geospatial data — a mixture whose weighting is not public. The cantonal statistical office publishes something else: the documented distribution of prices entered in the land register, by district of the city for owner-occupied apartments."
+     },
+     {
+      "p": "The counterpart is delay. The office does release provisional quarterly results three weeks after the end of the quarter, but in total prices and for the canton alone. The detail per square metre and per district waits until the end of the following year: the 2024 figures carry an update date of 20 November 2025."
+     },
+     {
+      "h2": "Owner-occupied apartments, 2024 medians"
+     },
+     {
+      "ol": [
+       "Cité-Centre, open market — 16,812 francs per square metre, on 17 sales",
+       "Eaux-Vives–Lac, open market — 15,613 francs on 43 sales, third quartile at 18,894; all regimes together, 14,691 francs on 51 sales",
+       "Whole canton, open market — 10,559 francs"
+      ]
+     },
+     {
+      "h2": "The number of sales counts as much as the price"
+     },
+     {
+      "p": "Seventeen sales in Cité-Centre, forty-three in the Eaux-Vives: at those numbers, a median shifts as soon as two or three properties stand apart. OCSTAT publishes quartiles, never averages. The third quartile for the Eaux-Vives — 18,894 francs — says far more about the top of the district than its median."
+     },
+     {
+      "figure": {
+       "alt": "Reception rooms in enfilade in a Florissant apartment",
+       "legende": "OCSTAT publishes quartiles, not averages. At forty-three sales, an average is easily pulled by two or three properties."
+      }
+     },
+     {
+      "h2": "What the portals add, and what they take away"
+     },
+     {
+      "p": "Portal estimates have one quality OCSTAT does not: they are current. In August 2026, Neho put Chêne-Bougeries at 16,697 francs per square metre for apartments, Corsier 13,795, Troinex 13,539 and Satigny 9,738. These values hold as a recent order of magnitude, provided one knows what they are: the product of proprietary, unauditable models, and not the documented distribution of sales entered in the land register."
+     },
+     {
+      "h2": "The discount nobody mentions"
+     },
+     {
+      "p": "A second series deserves to be read alongside: apartments in development zones, where prices are controlled. In 2024, 134 sales were concluded there at a median of 7,041 francs per square metre. Since almost all concern new build, the honest comparison is with new build on the open market, at 10,284 francs: the discount comes out at 31.5%. Comparing two prices without knowing which regime each falls under leads straight to error."
+     },
+     {
+      "h2": "How to use them"
+     },
+     {
+      "p": "For an owner, these series give the base, not the answer. They say where the middle of the district lies; they say nothing about a penthouse, an open view or a Belle Époque building. And at the top end they rest on a sample too thin to decide anything."
+     },
+     {
+      "p": "Their chief use is to check that a valuation stays within the range of the plausible. That is already a great deal."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "vendre-un-appartement-loue-a-geneve-ldtr",
+   "titre": "Vendre un appartement loué à Genève : ce que la LDTR autorise",
+   "rubrique": "Ressources",
+   "date": "2026-06-23",
+   "chapo": "Un appartement jusqu'alors offert en location ne se vend pas librement à Genève. L'autorisation dépend de motifs limitativement énumérés par la loi.",
+   "extrait": "Un appartement jusqu'alors loué ne se vend pas librement à Genève. La loi énumère les portes.",
+   "image": "geneve-angleterre-05.jpg",
+   "image_alt": "Séjour d'un appartement du quartier des Eaux-Vives",
+   "corps": [
+    {
+     "h2": "Le verrou de l'article 39"
+    },
+    {
+     "p": "La loi sur les démolitions, transformations et rénovations de maisons d'habitation, du 25 janvier 1996, soumet à autorisation du département l'aliénation d'un appartement « jusqu'alors offert en location », dès lors qu'il entre, par son loyer ou par son type, dans une catégorie où sévit la pénurie. Avec un taux de vacance cantonal de 0,31 % au 1er juin 2026, la pénurie n'est pas théorique."
+    },
+    {
+     "p": "Une précision utile aux propriétaires de villas : la LDTR ne les concerne pas. Son article 2 exclut expressément les maisons individuelles ne comportant qu'un seul logement, ainsi que les villas en cinquième zone."
+    },
+    {
+     "h2": "Les portes que la loi laisse ouvertes"
+    },
+    {
+     "ol": [
+      "L'appartement soumis au régime de la propriété par étages dès sa construction, sous réserve du régime des logements destinés à la vente en zone de développement",
+      "Celui qui était en propriété par étages au 30 mars 1985 et avait déjà été cédé de manière individualisée",
+      "Celui qui n'a jamais été loué",
+      "Celui qui a fait une fois au moins l'objet d'une autorisation d'aliéner — le motif le plus souvent invoqué en pratique"
+     ]
+    },
+    {
+     "p": "S'y ajoute la vente au locataire en place, qui obéit à ses propres conditions."
+    },
+    {
+     "h2": "Vendre au locataire : trois conditions cumulatives"
+    },
+    {
+     "p": "Le locataire doit occuper effectivement son logement depuis trois ans au moins. Soixante pour cent des locataires en place doivent accepter formellement l'acquisition — les locataires, non les logements. Et, troisième condition souvent oubliée, ceux qui restent doivent obtenir la garantie de ne pas être contraints d'acheter leur appartement ou de partir. Dans un immeuble entièrement loué comptant dix locataires, six accords sont donc nécessaires. Encore ne s'agit-il que d'une présomption : le département conserve sa pesée des intérêts."
+    },
+    {
+     "figure": {
+      "image": "geneve-angleterre-06.jpg",
+      "alt": "Salon d'un appartement genevois ouvert sur la ville",
+      "legende": "La LDTR ne vise pas les villas en cinquième zone. Elle vise l'appartement jusqu'alors offert en location."
+     }
+    },
+    {
+     "h2": "Le contrôle des loyers après travaux"
+    },
+    {
+     "p": "L'autre volet de la loi frappe les immeubles rénovés. Les loyers et prix de vente maximaux restent contrôlés trois ans pour les immeubles transformés ou rénovés, durée qui peut être portée à cinq ans en cas de transformation lourde, et de cinq à dix ans pour une construction nouvelle. Le loyer admissible se calcule sur un rendement équitable entièrement paramétré : 70 % au maximum du coût des travaux, à un taux fixé un demi-point au-dessus du taux hypothécaire de premier rang de la Banque cantonale, avec un amortissement de 5 à 5,55 % et 1,5 % pour l'entretien."
+    },
+    {
+     "p": "Le haut de gamme y échappe en partie : le département renonce à fixer les loyers lorsque la mesure serait disproportionnée, notamment pour des logements de luxe ou dont les loyers dépassent d'ores et déjà d'au moins deux fois et demie les besoins prépondérants de la population."
+    },
+    {
+     "p": "Ces besoins sont chiffrés dans la loi entre 2'400 et 3'225 francs la pièce et par an, mais à la date de référence du 1er janvier 1999. Le Conseil d'État les révise tous les deux ans selon l'évolution du revenu brut fiscal médian : l'arrêté du 29 octobre 2025 fixe la fourchette applicable entre 2'773 et 3'724 francs. C'est ce chiffre-là qu'il faut manier, jamais celui de la loi."
+    }
+   ],
+   "en": {
+    "titre": "Selling a let apartment in Geneva: what the LDTR allows",
+    "rubrique": "Resources",
+    "chapo": "An apartment previously offered for rent cannot be sold freely in Geneva. Authorisation depends on grounds exhaustively listed by the act.",
+    "extrait": "An apartment previously let cannot be sold freely in Geneva. The act lists the doors.",
+    "image_alt": "The living room of an apartment in the Eaux-Vives district",
+    "corps": [
+     {
+      "h2": "The lock in article 39"
+     },
+     {
+      "p": "The act on demolition, conversion and renovation of residential buildings, of 25 January 1996, makes the sale of an apartment « previously offered for rent » subject to the department's authorisation, where it falls, by its rent or its type, into a category in which shortage prevails. With a cantonal vacancy rate of 0.31% on 1 June 2026, the shortage is not theoretical."
+     },
+     {
+      "p": "A point useful to villa owners: the LDTR does not concern them. Its article 2 expressly excludes detached houses containing a single dwelling, along with villas in zone 5."
+     },
+     {
+      "h2": "The doors the act leaves open"
+     },
+     {
+      "ol": [
+       "An apartment held in condominium ownership from construction, subject to the regime for dwellings intended for sale in a development zone",
+       "One that was in condominium ownership on 30 March 1985 and had already been transferred individually",
+       "One that has never been let",
+       "One that has been the subject of a sale authorisation at least once — the ground most often relied on in practice"
+      ]
+     },
+     {
+      "p": "To these is added the sale to the sitting tenant, which follows its own conditions."
+     },
+     {
+      "h2": "Selling to the tenant: three cumulative conditions"
+     },
+     {
+      "p": "The tenant must have actually occupied the dwelling for at least three years. Sixty per cent of the sitting tenants must formally accept the acquisition — the tenants, not the dwellings. And, a third condition often forgotten, those who remain must be guaranteed that they will not be forced to buy their apartment or to leave. In a fully let building with ten tenants, six agreements are therefore needed. Even then it is only a presumption: the department retains its balancing of interests."
+     },
+     {
+      "figure": {
+       "alt": "The drawing room of a Geneva apartment, open to the city",
+       "legende": "The LDTR does not cover villas in zone 5. It covers the apartment previously offered for rent."
+      }
+     },
+     {
+      "h2": "Rent control after works"
+     },
+     {
+      "p": "The other limb of the act bears on renovated buildings. Maximum rents and sale prices remain controlled for three years for converted or renovated buildings, a period that may be extended to five in the case of heavy conversion, and five to ten for new construction. The permissible rent is calculated on a fully parameterised fair return: at most 70% of the cost of the works, at a rate set half a point above the cantonal bank's first-rank mortgage rate, with amortisation of 5 to 5.55% and 1.5% for maintenance."
+     },
+     {
+      "p": "The top end escapes in part: the department declines to set rents where the measure would be disproportionate, notably for luxury dwellings or those whose rents already exceed by at least two and a half times the predominant needs of the population."
+     },
+     {
+      "p": "Those needs are set out in the act at between 2,400 and 3,225 francs per room per year, but at the reference date of 1 January 1999. The Council of State revises them every two years in line with the median gross taxable income: the order of 29 October 2025 sets the applicable range at between 2,773 and 3,724 francs. It is that figure that must be used, never the one in the act."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "chaudiere-idc-subventions-calendrier-energetique",
+   "titre": "Chaudière, IDC, subventions : le calendrier énergétique genevois",
+   "rubrique": "Actualités",
+   "date": "2026-05-26",
+   "chapo": "Genève n'interdit pas les chaudières fossiles à une date donnée. La contrainte se déclenche au remplacement — et l'indice de dépense de chaleur est public.",
+   "extrait": "Pas d'interdiction à date fixe. La contrainte se déclenche au remplacement de la chaudière.",
+   "image": "conches-propriete-04.jpg",
+   "image_alt": "Villa de Conches et son jardin",
+   "corps": [
+    {
+     "h2": "Il n'y a pas de date couperet"
+    },
+    {
+     "p": "Contrairement à ce qu'on lit souvent, Genève n'a fixé aucune date d'interdiction des chaudières fossiles. Le seul vrai calendrier légal est ailleurs : c'est celui du resserrement progressif du seuil de dépassement significatif de l'indice de dépense de chaleur, qui se durcit en 2027 puis en 2031. La contrainte se déclenche à un autre moment : celui de la mise en place, du remplacement ou de la transformation de l'installation productrice de chaleur. Le seuil d'assujettissement est bas — cinq kilowatts de puissance nominale globale — ce qui capte de fait toutes les villas."
+    },
+    {
+     "p": "Deux configurations, principalement, permettent de conserver du fossile — auxquelles s'ajoutent les cas d'impossibilité technique ou de disproportion économique établie. Soit une chaudière à condensation alimentant en basse température un bâtiment de classe CECB D pour l'efficacité énergétique globale, ou une chaudière à condensation alimentant en basse température un bâtiment dont le volume chauffé répond au minimum à la recommandation SIA 380/1 de 1988, et intégrant une production renouvelable couvrant 30 % des besoins globaux de chaleur."
+    },
+    {
+     "h2": "L'IDC, et le fait qu'il soit public"
+    },
+    {
+     "p": "L'indice de dépense de chaleur mesure la consommation du bâtiment. Le seuil légal genevois est de 125 kilowattheures par mètre carré et par an — 450 mégajoules — apprécié sur la moyenne glissante des trois dernières saisons de chauffe. Une seule année froide ne condamne donc rien."
+    },
+    {
+     "p": "Le point que peu de vendeurs mesurent : l'IDC de chaque bâtiment, ainsi que l'emplacement et le type de production de chaleur, figurent au système d'information du territoire genevois. Ces données sont publiques. Un acheteur sérieux les consulte avant la visite."
+    },
+    {
+     "h2": "Ce qui se déclenche au-dessus du seuil"
+    },
+    {
+     "ol": [
+      "Entre 125 et 222 kWh par m² et par an — audit énergétique et mesures d'amélioration dans les douze mois dès notification",
+      "Au-delà de 222 kWh — dépassement significatif : travaux ramenant l'indice sous 125 kWh, dans les trente-six mois",
+      "Le plafond du dépassement significatif descend à 180 kWh du 1er janvier 2027 au 31 décembre 2030, puis à 153 kWh dès 2031"
+     ]
+    },
+    {
+     "figure": {
+      "image": "conches-moderne-06.jpg",
+      "alt": "Façade et jardin d'une villa moderne de Conches",
+      "legende": "L'indice de dépense de chaleur de chaque bâtiment est public, sur le système d'information du territoire."
+     }
+    },
+    {
+     "h2": "Ce que le canton paie en 2026"
+    },
+    {
+     "p": "L'enveloppe cantonale est passée de 70 à 80 millions de francs, avec un barème applicable depuis le 1er février 2026. L'isolation de l'enveloppe est subventionnée 140 francs le mètre carré pour un élément contre l'extérieur atteignant une valeur U de 0,20. Une pompe à chaleur air-eau jusqu'à 70 kilowatts ouvre droit à 3'000 francs plus 400 francs par kilowatt ; la géothermie est deux fois mieux dotée au kilowatt. Le certificat CECB Plus est lui-même subventionné à hauteur de 750 francs pour l'habitat individuel."
+    },
+    {
+     "p": "Une condition fait perdre plus de dossiers que toutes les autres : la demande doit parvenir à l'office cantonal de l'énergie au moins quatorze jours avant le début des travaux. Déposée après, elle est irrecevable."
+    }
+   ],
+   "en": {
+    "titre": "Boiler, IDC, subsidies: the Geneva energy timetable",
+    "rubrique": "News",
+    "chapo": "Geneva does not ban fossil-fuel boilers on a given date. The constraint is triggered at replacement — and the heat consumption index is public.",
+    "extrait": "No ban on a fixed date. The constraint is triggered when the boiler is replaced.",
+    "image_alt": "A Conches villa and its garden",
+    "corps": [
+     {
+      "h2": "There is no cut-off date"
+     },
+     {
+      "p": "Contrary to what is often read, Geneva has set no date for banning fossil-fuel boilers. The only real legal timetable lies elsewhere: the progressive tightening of the significant-excess threshold for the heat consumption index, which hardens in 2027 and again in 2031. The constraint is triggered at another moment: when the heat-producing installation is put in, replaced or altered. The threshold for being caught is low — five kilowatts of overall rated output — which in practice captures every villa."
+     },
+     {
+      "p": "Two configurations, principally, allow fossil fuel to be kept — to which are added cases of technical impossibility or established economic disproportion. Either a condensing boiler supplying low-temperature heat to a building rated CECB class D for overall energy efficiency, or a condensing boiler supplying low-temperature heat to a building whose heated volume meets at least the 1988 SIA 380/1 recommendation and which includes renewable production covering 30% of total heat needs."
+     },
+     {
+      "h2": "The IDC, and the fact that it is public"
+     },
+     {
+      "p": "The heat consumption index measures a building's consumption. The Geneva statutory threshold is 125 kilowatt-hours per square metre per year — 450 megajoules — assessed on the rolling average of the last three heating seasons. A single cold year therefore condemns nothing."
+     },
+     {
+      "p": "The point few sellers appreciate: the IDC of every building, along with the location and type of heat production, appears on Geneva's territorial information system. This data is public. A serious buyer looks it up before the viewing."
+     },
+     {
+      "h2": "What is triggered above the threshold"
+     },
+     {
+      "ol": [
+       "Between 125 and 222 kWh per m² per year — energy audit and improvement measures within twelve months of notification",
+       "Above 222 kWh — significant excess: works bringing the index below 125 kWh, within thirty-six months",
+       "The significant-excess ceiling falls to 180 kWh from 1 January 2027 to 31 December 2030, then to 153 kWh from 2031"
+      ]
+     },
+     {
+      "figure": {
+       "alt": "Façade and garden of a modern Conches villa",
+       "legende": "Every building's heat consumption index is public, on the territorial information system."
+      }
+     },
+     {
+      "h2": "What the canton pays in 2026"
+     },
+     {
+      "p": "The cantonal envelope has risen from 70 to 80 million francs, with a scale applicable since 1 February 2026. Insulating the building envelope is subsidised at 140 francs per square metre for an element facing outwards achieving a U-value of 0.20. An air-to-water heat pump up to 70 kilowatts attracts 3,000 francs plus 400 francs per kilowatt; geothermal is twice as well funded per kilowatt. The CECB Plus certificate is itself subsidised to the tune of 750 francs for individual housing."
+     },
+     {
+      "p": "One condition loses more applications than all the others: the request must reach the cantonal energy office at least fourteen days before works begin. Filed later, it is inadmissible."
+     }
+    ]
+   }
+  },
+  {
+   "slug": "acheteurs-etrangers-26-pour-cent-du-marche",
+   "titre": "Acheteurs étrangers : 26 % de la valeur du marché genevois",
+   "rubrique": "Articles",
+   "date": "2026-05-19",
+   "chapo": "En 2024, les acheteurs particuliers étrangers ont pesé 26 % de la valeur du marché genevois, les Suisses 27 %. Et un milliard est passé des seconds aux premiers.",
+   "extrait": "Acheteurs étrangers 26 %, suisses 27 %. Et un milliard passé d'un camp à l'autre en un an.",
+   "image": "cologny-serenity-01.jpg",
+   "image_alt": "Propriété de Cologny et son parc arboré",
+   "corps": [
+    {
+     "h2": "Presque à parts égales"
+    },
+    {
+     "p": "En 2024, les acheteurs particuliers ont concentré 53 % de la valeur totale du marché immobilier genevois. Cette moitié se partage presque également : 26 % pour les acheteurs particuliers étrangers, 27 % pour les Suisses. Du côté des vendeurs, l'équilibre est tout autre — 44 % de Suisses contre 9 % d'étrangers."
+    },
+    {
+     "p": "Le flux se mesure : 1,071 milliard de francs de biens sont passés en 2024 d'un particulier de nationalité suisse à un particulier étranger — l'un des trois seuls flux du canton à dépasser le milliard cette année-là. Il s'agit d'un flux brut : l'OCSTAT ne publie pas le courant inverse, resté sous le seuil de représentation."
+    },
+    {
+     "h2": "Un canton où l'acheteur type n'est pas suisse"
+    },
+    {
+     "p": "Ces chiffres cessent de surprendre quand on regarde la population. Au 31 décembre 2025, Genève comptait 537'191 habitants, dont 224'158 étrangers — 41,7 %. Et la proportion culmine précisément dans les tranches d'âge qui achètent : 56,2 % des trente-cinq à trente-neuf ans et 56,7 % des quarante à quarante-quatre ans résidant dans le canton n'ont pas le passeport suisse."
+    },
+    {
+     "p": "S'y ajoute le socle de la Genève internationale : 29'011 personnes employées par trente-huit organisations en mars 2025, auxquelles s'ajoutent 4'274 postes dans les missions permanentes et les consulats."
+    },
+    {
+     "figure": {
+      "image": "vandoeuvres-maitre-10.jpg",
+      "alt": "Propriété de Vandœuvres ouverte sur la campagne genevoise",
+      "legende": "Au 31 décembre 2025, 41,7 % des habitants du canton n'avaient pas le passeport suisse."
+     }
+    },
+    {
+     "h2": "Ce qu'« étranger » ne veut pas dire"
+    },
+    {
+     "p": "Une confusion mérite d'être levée. Ces 26 % ne désignent pas des acheteurs non-résidents. La Lex Koller ne trie pas par le seul passeport : elle croise la nationalité, le domicile et le titre de séjour. Un ressortissant de l'Union européenne ou de l'AELE domicilié en Suisse n'est pas une personne à l'étranger ; un ressortissant d'un État tiers y échappe s'il détient un permis d'établissement. Et la statistique de l'OCSTAT ne dit rien du domicile de ces acheteurs : elle ne retient que la nationalité. Quelle part d'entre eux réside à Genève, personne ne le sait."
+    },
+    {
+     "p": "Genève ne figure d'ailleurs pas à l'annexe 1 de l'ordonnance, qui répartit entre les cantons le maximum fédéral de 1'500 autorisations annuelles pour l'acquisition de logements de vacances et d'appartements en apparthôtel : le Valais en reçoit 330, les Grisons 290, Vaud 175. Le canton n'en a aucune."
+    },
+    {
+     "h2": "Ce que cela change pour un vendeur"
+    },
+    {
+     "p": "Qu'un quart de la valeur échangée dans le canton relève d'acquéreurs pour lesquels la question de l'autorisation peut se poser — et que la réponse tient à leur nationalité, à leur domicile et à leur permis, jamais au seul passeport. Vérifier ce point avant d'accepter une offre évite de perdre trois mois sur une vente qui ne pouvait pas aboutir."
+    },
+    {
+     "p": "Le durcissement fédéral mis en consultation du 15 avril au 15 juillet 2026 le rappellera. Son volet « logements de vacances » ne concerne pas Genève, qui n'a pas de contingent. C'est l'autre qui pèsera ici : soumettre à autorisation l'achat d'une résidence principale par un ressortissant d'un État tiers, avec obligation de revendre dans les deux ans en cas de départ."
+    }
+   ],
+   "en": {
+    "titre": "Foreign buyers: 26% of the value of the Geneva market",
+    "rubrique": "Articles",
+    "chapo": "In 2024, foreign private buyers accounted for 26% of the value of the Geneva market, Swiss buyers 27%. And a billion passed from the second group to the first.",
+    "extrait": "Foreign buyers 26%, Swiss 27%. And a billion passed from one camp to the other in a year.",
+    "image_alt": "A Cologny property and its wooded grounds",
+    "corps": [
+     {
+      "h2": "Almost equal shares"
+     },
+     {
+      "p": "In 2024, private buyers accounted for 53% of the total value of the Geneva property market. That half divides almost equally: 26% for foreign private buyers, 27% for Swiss ones. On the selling side the balance is quite different — 44% Swiss against 9% foreign."
+     },
+     {
+      "p": "The flow can be measured: 1.071 billion francs of property passed in 2024 from a private individual of Swiss nationality to a foreign private individual — one of only three flows in the canton to exceed a billion that year. This is a gross flow: OCSTAT does not publish the reverse current, which stayed below the reporting threshold."
+     },
+     {
+      "h2": "A canton where the typical buyer is not Swiss"
+     },
+     {
+      "p": "These figures stop surprising once you look at the population. On 31 December 2025, Geneva had 537,191 inhabitants, of whom 224,158 were foreign — 41.7%. And the proportion peaks precisely in the age brackets that buy: 56.2% of those aged thirty-five to thirty-nine and 56.7% of those aged forty to forty-four living in the canton do not hold a Swiss passport."
+     },
+     {
+      "p": "To this is added the base of international Geneva: 29,011 people employed by thirty-eight organisations in March 2025, plus 4,274 posts in permanent missions and consulates."
+     },
+     {
+      "figure": {
+       "alt": "A Vandœuvres property opening onto the Geneva countryside",
+       "legende": "On 31 December 2025, 41.7% of the canton's inhabitants did not hold a Swiss passport."
+      }
+     },
+     {
+      "h2": "What « foreign » does not mean"
+     },
+     {
+      "p": "One confusion deserves clearing up. These 26% do not denote non-resident buyers. The Lex Koller does not sort by passport alone: it crosses nationality, residence and residence permit. An EU or EFTA national resident in Switzerland is not a person abroad; a third-country national escapes if they hold a settlement permit. And the OCSTAT statistic says nothing about these buyers' residence: it records nationality only. What share of them live in Geneva, nobody knows."
+     },
+     {
+      "p": "Geneva does not, in any case, appear in annex 1 of the ordinance, which distributes among the cantons the federal maximum of 1,500 annual authorisations for the acquisition of holiday accommodation and apart-hotel units: Valais receives 330, Graubünden 290, Vaud 175. The canton has none."
+     },
+     {
+      "h2": "What that changes for a seller"
+     },
+     {
+      "p": "That a quarter of the value exchanged in the canton comes from buyers for whom the question of authorisation may arise — and that the answer turns on their nationality, their residence and their permit, never on the passport alone. Checking this point before accepting an offer avoids losing three months on a sale that could never have completed."
+     },
+     {
+      "p": "The federal tightening put out to consultation from 15 April to 15 July 2026 will be a reminder. Its holiday-accommodation limb does not concern Geneva, which has no quota. It is the other that will weigh here: making the purchase of a principal residence by a third-country national subject to authorisation, with an obligation to resell within two years on departure."
+     }
+    ]
+   }
+  }
+ ]
+}

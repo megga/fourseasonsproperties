@@ -1,0 +1,303 @@
+/* ============================================================
+   MY PROPERTIES X — habillage des pages du design system.
+   ------------------------------------------------------------
+   Ce fichier n'est PAS du produit. Il ne part jamais sur le site.
+
+   Les pages chargent d'abord ../../css/myproperties.c23b11dc7.css
+   — la feuille réelle du site — puis ce fichier. Conséquence :
+   les composants montrés ici ne sont pas des reconstitutions,
+   ce sont les composants du site, servis par leur propre CSS.
+   Le système ne peut donc pas dériver de sa documentation.
+
+   Tout ce qui est ici est préfixé .ds- pour ne rien percuter.
+   ============================================================ */
+
+body.ds {
+  background: var(--core--colors--neutral--200);
+  color: var(--globals--color--texts--04);
+  margin: 0;
+  padding: 48px;
+  font-family: var(--core--font-family--primary-font);
+  font-size: var(--core--font-size--base-font);
+  line-height: var(--core--line-height--large);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ds-cover {
+  background: var(--core--colors--primary--100);
+  color: var(--core--colors--neutral--100);
+  border-radius: var(--core--border-radius--br-size-6);
+  padding: 80px 56px;
+  margin-bottom: 64px;
+  position: relative;
+  overflow: hidden;
+}
+/* Le motif de couverture est un .bg-shape-wrapper : il doit rester en
+   position:absolute, donc il est exclu de la remontée de plan. */
+.ds-cover > *:not(.bg-shape-wrapper) { position: relative; z-index: 1; }
+.ds-cover-mark {
+  font-family: var(--core--font-family--secondary-font);
+  font-size: var(--core--font-size--displays--display-10);
+  line-height: var(--core--line-height--small);
+  font-weight: 600;
+  /* explicite : la feuille du site colore h1 en --text-titles, qui est
+     une encre sombre — sans cette ligne le titre disparaît sur la
+     couverture marine. */
+  color: var(--core--colors--neutral--100);
+  margin: 0 0 20px;
+}
+.ds-cover strong { color: var(--core--colors--neutral--100); font-weight: 600; }
+.ds-cover code   { color: var(--core--colors--secondary--100); }
+.ds-cover-sub {
+  color: var(--core--colors--overlays--light-300);
+  max-width: 64ch;
+  margin: 0;
+  font-size: var(--core--font-size--displays--display-3);
+  line-height: var(--core--line-height--large);
+}
+.ds-cover-palette { display: flex; gap: 8px; margin-top: 40px; }
+.ds-cover-palette span {
+  width: 56px; height: 56px;
+  border-radius: var(--core--border-radius--br-size-4);
+  border: 1px solid var(--core--colors--overlays--light-100);
+}
+
+.ds-eyebrow,
+.ds-section-title,
+.ds-table th {
+  text-transform: uppercase;
+  letter-spacing: var(--core--letter-spacing--regular);
+  color: var(--core--colors--neutral--500);
+  font-weight: 500;
+}
+.ds-eyebrow {
+  font-size: var(--core--font-size--displays--display-1);
+  margin: 0 0 14px;
+}
+.ds-cover .ds-eyebrow { color: var(--core--colors--secondary--100); }
+
+.ds-head { max-width: 900px; margin: 0 0 48px; }
+.ds-title {
+  font-family: var(--core--font-family--secondary-font);
+  font-size: var(--core--font-size--displays--display-8);
+  line-height: var(--core--line-height--regular);
+  font-weight: 600;
+  color: var(--globals--color--texts--04);
+  margin: 0 0 16px;
+}
+.ds-lede {
+  color: var(--globals--color--texts--03);
+  font-size: var(--core--font-size--displays--display-3);
+  line-height: var(--core--line-height--large);
+  margin: 0;
+  max-width: 72ch;
+}
+
+.ds-section { margin: 0 0 64px; }
+.ds-section-title {
+  font-size: var(--core--font-size--displays--display-1);
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--core--colors--neutral--300);
+  margin: 0 0 24px;
+}
+
+.ds-panel {
+  border: 1px solid var(--globals--border-color--border-2);
+  border-radius: var(--core--border-radius--br-size-5);
+  background: var(--core--colors--neutral--100);
+  padding: 32px;
+}
+.ds-panel.is-dark {
+  background: var(--core--colors--primary--100);
+  color: var(--core--colors--neutral--100);
+  border-color: var(--core--colors--overlays--light-100);
+}
+/* Même raison que .ds-cover-mark : les titres du site sont colorés en
+   dur par la feuille, il faut les reprendre sur fond sombre. */
+.ds-panel.is-dark h1, .ds-panel.is-dark h2, .ds-panel.is-dark h3,
+.ds-panel.is-dark h4, .ds-panel.is-dark h5, .ds-panel.is-dark h6,
+.ds-demo.is-dark h1, .ds-demo.is-dark h2, .ds-demo.is-dark h3 { color: var(--core--colors--neutral--100); }
+.ds-panel.is-dark code { color: var(--core--colors--secondary--100); }
+.ds-panel.is-dark strong { color: var(--core--colors--neutral--100); }
+.ds-panel.is-dark .ds-table th { color: var(--core--colors--secondary--100); }
+.ds-panel.is-dark .ds-table td { border-bottom-color: var(--core--colors--overlays--light-100); }
+.ds-panel.is-surface { background: var(--core--colors--secondary--400); }
+.ds-panel.is-tint    { background: var(--core--colors--secondary--300); }
+.ds-panel.is-flush   { padding: 0; overflow: hidden; }
+
+.ds-row  { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+.ds-row.is-top { align-items: flex-start; }
+.ds-stack { display: flex; flex-direction: column; gap: 20px; align-items: flex-start; }
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+.ds-grid.is-wide  { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.ds-grid.is-tight { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.ds-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+.ds-card {
+  border: 1px solid var(--globals--border-color--border-2);
+  border-radius: var(--core--border-radius--br-size-5);
+  background: var(--core--colors--neutral--100);
+  padding: 22px;
+}
+.ds-card h3 {
+  font-family: var(--core--font-family--secondary-font);
+  font-size: var(--core--font-size--displays--display-5);
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+.ds-card p {
+  margin: 0;
+  font-size: var(--core--font-size--base-font);
+  color: var(--globals--color--texts--03);
+}
+
+.ds-note {
+  border-left: 2px solid var(--core--colors--secondary--100);
+  padding: 4px 0 4px 16px;
+  color: var(--globals--color--texts--03);
+  font-size: var(--core--font-size--base-font);
+  max-width: 80ch;
+  margin: 20px 0 0;
+}
+.ds-note strong { color: var(--globals--color--texts--04); font-weight: 600; }
+.is-dark .ds-note { color: var(--core--colors--overlays--light-300); }
+.is-dark .ds-note strong { color: var(--core--colors--neutral--100); }
+
+.ds-caption {
+  font-size: var(--core--font-size--displays--display-1);
+  color: var(--core--colors--neutral--500);
+  margin: 10px 0 0;
+}
+
+code, .ds-mono {
+  font-family: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  letter-spacing: 0;
+  word-break: break-all;
+}
+
+/* --- nuanciers --- */
+.ds-swatch {
+  border: 1px solid var(--globals--border-color--border-2);
+  border-radius: var(--core--border-radius--br-size-3);
+  overflow: hidden;
+  background: var(--core--colors--neutral--100);
+}
+.ds-swatch-chip {
+  height: 76px; display: block;
+  background-image:
+    linear-gradient(45deg, #e8e8ee 25%, transparent 25%, transparent 75%, #e8e8ee 75%),
+    linear-gradient(45deg, #e8e8ee 25%, transparent 25%, transparent 75%, #e8e8ee 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 6px 6px;
+}
+.ds-swatch-chip i { display: block; height: 100%; }
+.ds-swatch-meta { padding: 10px 12px 12px; }
+.ds-swatch-name { font-size: var(--core--font-size--displays--display-1); font-weight: 500; }
+.ds-swatch-hex  {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px; color: var(--core--colors--neutral--500);
+}
+.ds-swatch-var {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 9.5px; color: var(--core--colors--neutral--400);
+  word-break: break-all; margin-top: 4px; display: block;
+}
+
+/* --- tableaux --- */
+table.ds-table {
+  width: 100%; border-collapse: collapse;
+  font-size: var(--core--font-size--base-font);
+}
+.ds-table th {
+  text-align: left; padding: 0 16px 8px 0;
+  border-bottom: 1px solid var(--core--colors--neutral--300);
+  font-size: var(--core--font-size--displays--display-1);
+}
+.ds-table td {
+  padding: 10px 16px 10px 0;
+  border-bottom: 1px solid var(--core--colors--neutral--200);
+  vertical-align: middle;
+}
+.ds-table td.ds-mono { white-space: nowrap; }
+.ds-scroll { overflow-x: auto; }
+
+/* --- verdicts --- */
+.ds-pass, .ds-fail, .ds-warn {
+  font-size: 10px;
+  letter-spacing: var(--core--letter-spacing--regular);
+  text-transform: uppercase;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--core--border-radius--br-size-2);
+  white-space: nowrap;
+  display: inline-block;
+}
+.ds-pass { background: var(--core--colors--system--green-200); color: #1c5c30; }
+.ds-warn { background: var(--core--colors--system--yellow-200); color: #6b4d00; }
+.ds-fail { background: var(--core--colors--system--red-200); color: #8a1226; }
+
+/* --- barres d'espacement --- */
+.ds-bar {
+  background: var(--core--colors--secondary--100);
+  height: 16px;
+  border-radius: var(--core--border-radius--br-size-1);
+  display: block;
+}
+.ds-ruler { display: flex; align-items: center; gap: 16px; }
+.ds-ruler .ds-mono { flex: none; width: 220px; }
+.ds-ruler .ds-val  { flex: none; width: 60px; color: var(--core--colors--neutral--500); }
+
+/* --- damier de démonstration --- */
+.ds-demo {
+  background: var(--core--colors--secondary--400);
+  border: 1px solid var(--globals--border-color--border-2);
+  border-radius: var(--core--border-radius--br-size-4);
+  padding: 32px;
+  position: relative;
+  overflow: hidden;
+}
+.ds-demo.is-dark { background: var(--core--colors--primary--100); border-color: var(--core--colors--overlays--light-100); }
+.ds-demo.is-white { background: var(--core--colors--neutral--100); }
+.ds-demo.is-tall { min-height: 300px; }
+
+.ds-tag {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: var(--core--letter-spacing--regular);
+  color: var(--core--colors--neutral--500);
+  margin-bottom: 10px;
+}
+.is-dark .ds-tag { color: var(--core--colors--overlays--light-300); }
+
+/* --- grille d'icônes --- */
+.ds-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 4px;
+}
+.ds-icon {
+  aspect-ratio: 1;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--globals--border-color--border-2);
+  border-radius: var(--core--border-radius--br-size-3);
+  background: var(--core--colors--neutral--100);
+  color: var(--globals--color--texts--04);
+}
+.ds-icon span { font-size: 20px; line-height: 1; }
+.ds-icon em {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 8.5px; font-style: normal;
+  color: var(--core--colors--neutral--400);
+}
+
+/* Le conteneur du site est en 1316px : les pages du système
+   restent plus larges pour poser les variantes côte à côte. */
+.ds-wrap { max-width: 1400px; }

@@ -1,0 +1,130 @@
+<!-- @dsCard group="Composants" name="Pastilles" subtitle="4 rangs × 3 graisses × 2 modes, la pastille de statut, la pastille-lien" viewport="1440x3239" -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>My Properties X — Pastilles</title>
+<link rel="stylesheet" href="../../css/myproperties.c23b11dc7.css">
+<link rel="stylesheet" href="../../css/myproperties-focus.css">
+<link rel="stylesheet" href="ds.css">
+</head>
+<body class="ds">
+<div class="ds-wrap">
+
+<div class="ds-head">
+  <p class="ds-eyebrow">Composants · 03</p>
+  <h1 class="ds-title">Pastilles</h1>
+  <p class="ds-lede">Quatre rangs, trois graisses, deux modes, deux tailles. Sur le papier, quarante-huit combinaisons ; sur le site, une poignée. Cette page montre les deux — ce qui existe, et ce qui sert.</p>
+</div>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les quatre rangs, sur fond clair</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row">
+      <div class="badge">Par défaut</div>
+      <div class="badge secondary">Secondaire</div>
+      <div class="badge tertiary">Tertiaire</div>
+      <div class="badge neutral">Neutre</div>
+    </div>
+    <div class="ds-scroll" style="margin-top:20px"><table class="ds-table">
+      <tr><th>Rang</th><th>Fond</th><th>Filet</th><th>Texte</th><th>Où</th></tr>
+      <tr><td class="ds-mono">.badge</td><td class="ds-mono">secondary--200 · #a9ccff</td><td class="ds-mono">secondary--100 · #72a5f1</td><td class="ds-mono">primary--100</td><td>guide de style uniquement</td></tr>
+      <tr><td class="ds-mono">.badge.secondary</td><td class="ds-mono">surfaces--01 · #ffffff</td><td class="ds-mono">border-3 · #d3d3df</td><td class="ds-mono">texts--04</td><td><strong>le prix</strong> sur une carte de bien — 21 fois</td></tr>
+      <tr><td class="ds-mono">.badge.tertiary</td><td class="ds-mono">neutral--200 · #efeff3</td><td class="ds-mono">transparent</td><td class="ds-mono">texts--04</td><td>guide de style uniquement</td></tr>
+      <tr><td class="ds-mono">.badge.neutral</td><td class="ds-mono">surfaces--07 · #8dc1ff</td><td class="ds-mono">idem fond</td><td class="ds-mono">neutral--100</td><td><span style="color:#b4b4c5">non posé</span></td></tr>
+    </table></div>
+    <p class="ds-note"><strong>Le rang « neutre » est le seul qui ne soit pas neutre.</strong> Il sort en bleu vif à texte blanc — soit 1,87:1, un <span class="ds-fail">échec</span> franc. Il n'apparaît que dans la page de démonstration du gabarit, jamais sur une page publique : ne pas l'employer sans corriger sa couleur de texte.</p>
+    <p class="ds-note"><strong>Un seul rang atteint le site : <code>.badge.secondary.mid</code>.</strong> C'est la pastille de prix, posée 21 fois. Les trois autres rangs, les quarante-huit combinaisons annoncées, ne vivent que dans <code>design-system/styles-and-components.html</code>. Le système promet beaucoup et le site retient une seule pastille — c'est le composant le plus surdimensionné du lot.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les quatre rangs, sur fond sombre</p>
+  <div class="ds-panel is-dark">
+    <div class="ds-row">
+      <div class="badge-dark">Par défaut</div>
+      <div class="badge-dark secondary">Secondaire</div>
+      <div class="badge-dark tertiary">Tertiaire</div>
+      <div class="badge-dark neutral">Neutre</div>
+    </div>
+    <p class="ds-note"><strong>C'est une classe différente, pas un modificateur.</strong> Là où le bouton prend <code>.dark-mode</code>, la pastille change de racine : <code>.badge-dark</code>. Les deux ne se combinent pas, et <code>.badge.dark-mode</code> n'existe pas. Troisième convention pour la même idée, après <code>.dark-mode</code> et <code>.white</code> des boutons.</p>
+    <p class="ds-note"><strong>Aucune page publique ne porte de pastille sombre.</strong> Les 25 occurrences sont dans le guide de style du gabarit et dans son journal des versions. Le mode sombre du site — pieds de page, encarts — n'emploie tout simplement pas de pastille.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Les trois graisses</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row">
+      <div class="badge secondary">Regular — 400</div>
+      <div class="badge secondary mid">Mid — 500</div>
+      <div class="badge secondary strong">Strong — 800</div>
+    </div>
+    <p class="ds-note">Les douze variantes de rang déclinent les trois graisses, soit trente-six règles. <strong>Une seule atteint une page publique : <code>.mid</code></strong>, sur la pastille de prix. <code>.strong</code> (800) reste confiné au guide de style, et <code>.small</code> également.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Tailles et rayons</p>
+  <div class="ds-split">
+    <div class="ds-panel is-surface">
+      <span class="ds-tag">Taille</span>
+      <div class="ds-row">
+        <div class="badge secondary small">Petite — 12 px</div>
+        <div class="badge secondary">Normale — 14 px</div>
+      </div>
+      <p class="ds-caption"><code>.small</code> descend le corps à 12 px, le rembourrage à 4 px, et bascule le rayon sur <code>cards--br-large</code> (24 px). Jamais posée hors du guide de style.</p>
+    </div>
+    <div class="ds-panel is-surface">
+      <span class="ds-tag">Rayon</span>
+      <div class="ds-row">
+        <div class="badge secondary" style="border-radius:var(--core--border-radius--size)">40 px — le défaut</div>
+        <div class="badge secondary" style="border-radius:var(--core--border-radius--br-pill)">200 px — br-pill</div>
+        <div class="badge secondary" style="border-radius:var(--core--border-radius--br-size-1)">2 px — br-small</div>
+      </div>
+      <p class="ds-caption"><code>.badge</code> emploie <code>--core--border-radius--size</code> (40 px), la seule règle du site à le faire. À la hauteur d'une pastille, c'est indistinguable de <code>br-pill</code> : un doublon de fait.</p>
+    </div>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">La pastille de statut</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row">
+      <div class="property-badge" style="background-color:#8dc1ff;border-color:#669df0">À vendre</div>
+      <div class="property-badge" style="background-color:white;border-color:#d3d3df">À louer</div>
+      <div class="badge secondary mid">4 250 000 CHF</div>
+    </div>
+    <p class="ds-note"><strong><code>.property-badge</code> est une classe à part, pas une variante de <code>.badge</code>.</strong> Rayon pilule, fond blanc, filet <code>border-3</code>, texte en <code>badge-primary--background-color--bg-light</code> — c'est-à-dire l'accent marine. Les deux couleurs de statut sont ensuite écrasées en attribut <code>style</code> dans le HTML de chaque carte — <strong>72 pastilles sur 19 pages</strong>, dont 34 en « à vendre », et pas une classe.</p>
+    <p class="ds-note"><strong>Ces deux pastilles cohabitent toujours.</strong> Sur une carte de bien, le statut est à gauche et le prix à droite, dans un <code>.badge-position-absolute.property-badge-absolute</code> — 16 px du haut et de la droite, resserré à 10 px en tablette et 8 px en mobile.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Pastilles cliquables</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row">
+      <a href="#" class="badge category-badge w-inline-block" style="width:auto">Appartements</a>
+      <a href="#" class="badge category-badge w--current w-inline-block" style="width:auto">Maisons</a>
+      <a href="#" class="badge category-badge w-inline-block" style="width:auto">Bureaux</a>
+      <a href="#" class="badge link w-inline-block" style="width:auto">Pastille-lien</a>
+    </div>
+    <p class="ds-note"><code>.category-badge</code> porte l'état courant par <code>.w--current</code>, posé par Webflow selon l'URL. Au repos elle est blanche à filet gris ; en courant, elle reprend le bleu de <code>.badge</code>. Au survol, rétraction de 4 % — 2 % seulement en mobile, où elle passe en pleine largeur.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Sur un média</p>
+  <div class="ds-panel" style="padding:0;overflow:hidden;position:relative">
+    <img src="../../images/65cd2226ce7d1bb617605ed6_65c67d930b46febc9d8759fd_modern-loft-san-francisco-default-image.jpeg" alt="" style="width:100%;height:260px;object-fit:cover;display:block">
+    <div style="position:absolute;inset:24px 24px auto 24px;display:flex;gap:12px;flex-wrap:wrap">
+      <div class="badge dark-overlay-100">.dark-overlay-100</div>
+      <div class="badge light-overlay-100">.light-overlay-100</div>
+    </div>
+  </div>
+  <p class="ds-note">Deux variantes sans filet, prévues pour être posées par-dessus une photo. <code>.dark-overlay-100</code> et <code>.light-overlay-100</code> perdent leur bordure mais gardent le fond de <code>.badge</code> : elles ne deviennent pas transparentes d'elles-mêmes — c'est au conteneur de fournir le voile. <strong>Aucune des deux n'est posée nulle part</strong>, pas même dans le guide de style : elles n'existent que dans la feuille.</p>
+</section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,444 @@
+# My Properties — contexte de reprise
+
+Ce fichier existe pour qu'une session ouverte en local reprenne le travail sans
+avoir à relire le dépôt entier. Il dit ce qu'est le site, comment il se
+fabrique, ce que la dernière session a changé, et ce qui reste en suspens.
+
+Démarrage : `bash scripts/myproperties-local.sh` — installe les dépendances et sert le
+site sur <http://127.0.0.1:8099>.
+
+---
+
+## 1. Ce qu'est le site
+
+**My Properties**, agence immobilière genevoise fictive : propriétés de
+prestige à Genève, sur La Côte vaudoise et en Haute-Savoie. Le site vit dans
+`templates/myproperties/`, pas à la racine — la racine, c'est Juarts, un autre produit.
+
+- **Origine** : gabarit Webflow « Houz », scrapé puis coupé du CDN
+  (`scripts/webflow-clone/`), dé-templatisé, francisé, rempli de vraies
+  annonces genevoises.
+- **Hébergement** : Cloudflare Pages, domaine visé `myproperties.ch`.
+  `templates/myproperties/_worker.js` tient **deux portes**, indépendantes l'une de
+  l'autre :
+  - **la préversion** — le site entier derrière un mot de passe unique,
+    `MYPROPERTIES_ACCES` (valeur par défaut dans le worker : `MEGGA`). Seul
+    l'habillage du gabarit reste libre — `/css/`, `/js/`, `/fonts/` et les
+    images à identifiant Webflow —, sans quoi la page d'accès s'afficherait
+    nue. Les photographies du site, elles, sont derrière la porte ;
+  - **les biens off-market** — un mot de passe par bien, en variable
+    d'environnement, comme avant.
+
+  Aucune des deux n'ouvre ce que garde l'autre : montrer la préversion à un
+  client ne lui ouvre aucun mandat confidentiel, et le prospect à qui l'on a
+  communiqué le mot de passe d'un mandat n'a pas besoin de celui du site.
+- **`.assetsignore`** exclut `templates/`, `scripts/`, `docs/` et `config/` du
+  déploiement de juarts.com. My Properties se déploie séparément, par
+  `.github/workflows/deploy-myproperties.yml`.
+- **Le dossier déployé n'est pas `templates/myproperties` tel quel.** Le workflow en
+  fait une copie dans `_site` et en retire ce qui n'est pas le site : le
+  design system, ses trois pages de styleguide, le Playwright qu'il vendorise,
+  et le marqueur `.autonome` du miroir. 314 fichiers et 28 Mo de moins. Un
+  garde-fou vérifie ensuite que rien de tout cela n'est revenu, et que les deux
+  arbres ont le même nombre de pages.
+- **78 pages, en deux langues** : accueil, à-propos, blog (20 articles), FAQ,
+  contact, dépôt d'annonce, 33 fiches de biens, les pages de facettes, 3 fiches
+  de courtiers. Le français à la racine, l'anglais dans `templates/myproperties/en` —
+  soit 156 pages servies. Voir §3.
+
+## 2. Comment il se fabrique
+
+La donnée est dans `config/`, le code dans `scripts/`, le site produit dans
+`templates/myproperties/`.
+
+| Fichier | Contenu |
+|---|---|
+| `config/myproperties-objets.json` | `courtiers` (3), `facettes` (14), `annonces` (33) |
+| `config/myproperties-articles.json` | `auteur`, `presentation`, `articles` (20) |
+| `config/myproperties-pages.json` | métadonnées des pages fixes |
+| `config/myproperties-fiche-prototype.html` | modèle d'une fiche de bien |
+| `config/myproperties-listing-prototype.html` | modèle d'une page de listing |
+| `config/myproperties-article-prototype.html` | modèle d'un article |
+| `config/myproperties-fiche-courtier-prototype.html` | modèle d'une fiche de courtier |
+| `config/myproperties-chassis.json` | la table français → anglais du châssis |
+
+Les prototypes sont hors du site servi exprès : ce sont des gabarits, pas des
+pages.
+
+### Les scripts, dans l'ordre
+
+```
+myproperties-annonces.py   les 33 fiches de biens + le bloc généré de _worker.js
+myproperties-listings.py   accueil, rubriques, facettes, carrousels
+myproperties-blog.py       le blog et ses 20 articles
+myproperties-equipe.py     les 3 fiches de courtiers + les cartes de l'à-propos
+```
+
+Puis la **chaîne de correctifs**, rejouée par-dessus à chaque régénération, et
+**dans cet ordre** :
+
+```
+myproperties-francais.py   myproperties-navigation.py   myproperties-liens.py   myproperties-canonical.py
+myproperties-a11y.py       myproperties-analytics.py    myproperties-finitions.py   myproperties-logo.py
+myproperties-langues.py    myproperties-anglais.py    myproperties-hebergement.py   ← les trois derniers
+```
+
+`myproperties-anglais.py` ferme presque la marche parce qu'il refait le miroir anglais à
+partir de l'arbre français : tout ce qui le précède doit être en place.
+`myproperties-hebergement.py` écrit ensuite `sitemap.xml` et `robots.txt`, qui décrivent
+le résultat.
+
+> **Le piège.** `myproperties-annonces.py` et `myproperties-listings.py` repartent des
+> prototypes de `config/`, qui ne portent pas cette chaîne. Les rejouer sans
+> rejouer la chaîne derrière **perd** la mesure d'audience, les correctifs
+> d'accessibilité et les canonical. Pour une retouche ponctuelle, mieux vaut
+> éditer les pages produites. `myproperties-equipe.py` fait exception : il est
+> rejouable sans dérive (vérifié par empreinte).
+
+### Les dossiers que la chaîne ne touche pas
+
+Un dossier qui porte un marqueur `.design-sync` ou `.autonome` se construit
+lui-même, et la chaîne passe son chemin. Deux sont dans ce cas : le design
+system, qui a son propre outil, et `templates/myproperties/en`, que `myproperties-anglais.py`
+refait entièrement. Passer la chaîne sur le second serait pire qu'inutile —
+`myproperties-francais.py` retraduirait le miroir en français.
+
+### Les feuilles de style
+
+- `css/myproperties.<hash>.css` — générée par Webflow, **jamais modifiée** :
+  elle est réécrite à chaque ré-export du gabarit.
+- `css/myproperties-images.css` — écrite à la main, chargée après. Elle donne
+  leur format aux visuels (`aspect-ratio` + `object-fit: cover`), sans quoi
+  chaque photo impose le sien et la grille part en dents de scie. Son en-tête
+  explique le raisonnement et pose un garde-fou sur le carrousel.
+- `css/myproperties-focus.css` — anneaux de focus.
+
+### Les identifiants `w-node-*`
+
+Le CSS Webflow les cible pour le placement en grille (`#w-node-... { align-self:
+start }`). **Il faut les conserver à l'identique** quand on recopie un bloc.
+Ils sont dupliqués entre les items d'une même liste — c'est la norme du gabarit
+(un identifiant revient 32 fois sur l'accueil), pas une erreur à corriger.
+
+## 3. Le miroir anglais
+
+Le site est bilingue depuis `templates/myproperties/en` : 78 pages, 3 Mo, **aucun asset
+dupliqué**. Le français reste à la racine, et aucune de ses URL n'a bougé.
+
+- **Le contenu anglais vit dans `config/`**, à côté du français. Chaque objet —
+  annonce, article, facette, courtier, page fixe — porte une clé `en` qui
+  reprend la forme de son original. Une différence de forme est une erreur de
+  saisie, pas un cas à traiter : l'appariement s'arrête dessus.
+- **Le châssis** — ce qui se répète : navigation, boutons, intitulés de
+  formulaire, clés du tableau des détails, noms de mois — est dans
+  `config/myproperties-chassis.json`.
+- **Les assets ne sont pas recopiés.** Dans le miroir, les chemins d'images, de
+  feuilles et de scripts sont absolus depuis la racine ; les liens entre pages
+  restent relatifs, et c'est ce qui fait que l'arbre anglais se lie à lui-même
+  sans qu'un seul `href` ait été réécrit.
+- **Les slugs sont identiques** dans les deux arbres : `/property/x` ↔
+  `/en/property/x`. L'appariement `hreflang` est donc un simple préfixe.
+- **La passerelle protège les deux langues.** `_worker.js` retire le préfixe de
+  langue avant d'apparier un bien : `/en/property/…-off-market` demande le même
+  mot de passe que sa version française, et dépose le même cookie.
+
+### Les commandes
+
+```bash
+python3 scripts/myproperties-anglais.py              # refait le miroir
+python3 scripts/myproperties-anglais.py --audit      # ce que le châssis ne couvre pas
+python3 scripts/myproperties-anglais.py --contenu    # ce qui, à l'écran, n'a pas de traduction
+```
+
+Les deux modes de contrôle ne renvoient rien aujourd'hui. Une chaîne française
+qui reparaîtrait à l'écran sans traduction y serait signalée.
+
+### Avant de mettre en ligne
+
+```bash
+npm test                                  # la passerelle, 70 cas
+python3 scripts/myproperties-verifie.py           # le site, 14 contrôles sur 156 pages
+```
+
+`myproperties-verifie.py` relit ce que la chaîne fabrique : jumelage des pages, liens
+morts, images manquantes, balises équilibrées, attribut `lang`, `canonical`
+propre à chaque page, réciprocité des `hreflang`, bascule qui mène à la jumelle,
+clés de formulaire identiques d'une langue à l'autre, et — le plus important —
+qu'aucune page ne republie l'adresse d'un mandat confidentiel. Un site bilingue
+se dégrade en silence : la page s'affiche, tout va bien, sauf qu'elle annonce la
+version française comme sa propre référence.
+
+`npm test` couvre les deux portes — la préversion et les mandats off-market —
+dans les deux langues, et ce qu'elles ne s'ouvrent pas l'une l'autre.
+
+### La mesure d'audience
+
+La balise GA4 envoie `langue_site`, lu sur l'attribut `lang` de `<html>` plutôt
+qu'écrit en dur par page. La dimension « Language » que GA4 collecte tout seul
+est celle du navigateur, pas celle de la page : sans ce paramètre, un Genevois
+anglophone lisant la version française compte comme anglophone, et les deux
+versions se confondent.
+
+**À faire une fois côté GA4** : déclarer `langue_site` comme dimension
+personnalisée (Admin › Définitions personnalisées). Les données partent déjà ;
+la déclaration les rend seulement lisibles dans les rapports.
+
+### Ce qui ne se traduit pas, et ce n'est pas un oubli
+
+Les clés d'envoi des formulaires (`name`, `data-name`, `id`, `for`), les valeurs
+des listes déroulantes, et les identifiants qui apparient un onglet à son volet.
+Les deux langues doivent poster les mêmes clés, sans quoi un même formulaire
+remplirait deux colonnes selon la langue du visiteur.
+
+## 4. L'équipe
+
+Trois courtiers, définis dans `config/myproperties-objets.json` → `courtiers`. Chaque
+annonce nomme le sien via sa clé `courtier` ; l'attribution se fait par commune.
+
+| Courtier | Fonction | Communes | Biens | Adresse |
+|---|---|---|---|---|
+| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier | 15 | `gregory@myproperties.ch` |
+| Camille Mermoud | Courtière associée | Genève, Conches | 14 | `camille@myproperties.ch` |
+| Léa Frossard | Courtière | Troinex, Satigny, Perroy, Chamonix | 4 | `lea@myproperties.ch` |
+
+Ce sont des identités fictives, assumées comme telles : le site est une vitrine
+de démonstration. `myproperties-equipe.py` s'arrête si une commune se retrouve sans
+courtier, ou si une commune est attribuée deux fois — la répartition ne peut
+pas se trouer en silence.
+
+Seul Grégory signe le blog (`config/myproperties-articles.json` → `auteur`). La bande
+« Articles de » disparaît donc des fiches de Camille et Léa.
+
+**Portraits** : `templates/myproperties/images/equipe-<slug>.png`, carrés. Les trois
+fichiers en place sont encore les portraits du gabarit d'origine, à remplacer
+(voir §6). Chaque fichier sert deux fois — la carte de l'à-propos et la fiche
+du courtier — donc écraser le fichier suffit, aucun HTML à toucher.
+
+## 5. Ce que la dernière session a changé
+
+Branche `claude/my-properties-bilingue`, sept commits, **non mergée dans `main`
+au moment où ce fichier est écrit**. Le site est passé bilingue, en quatre
+temps — plus deux correctifs trouvés en chemin.
+
+1. **`ce262794` — la page de contact écrite.** Elle n'était pas à nettoyer :
+   `myproperties-pages.py` remplissait quatre pages fixes, contact était la cinquième
+   et n'avait jamais été faite. Titre anglais, chapô en faux latin, numéro
+   californien, bouton de messagerie instantanée pointant sur `#`, trois
+   bureaux à San Francisco, Los Angeles et San Diego, quatre questions
+   fréquentes sans réponse. Trois autres restes du gabarit sont partis avec :
+   « Related articles » au pied des vingt articles, « Go to home page », et le
+   héros de la 404. Et `myproperties-local.sh` installait `fonttools` sans brotli —
+   `myproperties-logo.py` s'arrêtait sur un `ImportError`.
+2. **`25f2c17e` — le châssis anglais.** 228 correspondances dans
+   `config/myproperties-chassis.json`, et `scripts/myproperties-anglais.py`, qui reprend les
+   garde-fous de `myproperties-francais.py`.
+3. **`64ce6217` — le chapô des facettes.** Cinq pages servaient une phrase
+   cassée : « présente quinze biens toutes les villas », « présente 31 biens
+   biens à vendre ». `resume()` réutilisait l'amorce du titre, qui ne se
+   transpose pas dans une phrase. Les cinq pages ont été **retouchées**, pas
+   régénérées.
+4. **`b7defaf1` — le contenu en anglais.** 2 034 correspondances : 33 annonces,
+   20 articles, 14 facettes, 3 courtiers, cinq pages fixes. Trois familles de
+   chaînes n'existaient dans aucun fichier — le titre composé d'une fiche, les
+   lignes du tableau de détails, le chapô calculé d'une facette :
+   `paires_generees()` les recompose.
+5. **`d52954e1` — la chaîne s'arrête devant les dossiers autonomes.** Le
+   garde-fou existait, la moitié de la chaîne l'ignorait. Il devient une paire
+   de marqueurs, `.design-sync` ou `.autonome`.
+6. **`d6557ca2` — le miroir, et la passerelle.** 78 pages produites, canonical
+   refait, assets absolutisés. Et `_worker.js` étendu : sans quoi
+   `/en/property/…-off-market` aurait été publié en accès libre.
+7. **`aba31a18` — la bascule de langue et les `hreflang`.** `scripts/myproperties-langues.py`
+   pose le sélecteur et les trois liens alternate sur l'arbre français ;
+   `myproperties-anglais.py` retourne la bascule côté miroir, avec la même fonction.
+
+8. **Les fichiers d'hébergement, et une fuite fermée.** `sitemap.xml`
+   (150 URL, chacune annonçant ses deux versions) et `robots.txt`, écrits par
+   `scripts/myproperties-hebergement.py`. Aucun `_redirects` : Pages redirige déjà
+   `/about.html` sur `/about` et `/en` sur `/en/`.
+
+   Au passage, un vrai défaut. `myproperties-equipe.py` ne filtrait pas les mandats
+   `prive` : la fiche publique de Grégory publiait **l'adresse exacte** du bien
+   off-market, sa surface et sa photographie de carte — laquelle, protégée par
+   `_worker.js`, ne s'affichait même pas. Une adresse lisible sous une image
+   cassée. Le filtre est aligné sur celui de `myproperties-listings.py`.
+
+9. **Les vérifications.** `scripts/myproperties-verifie.py`, quatorze contrôles sur les
+   156 pages ; les cas bilingues ajoutés à `tests/myproperties-worker.test.mjs`, qui en
+   compte quarante ; et la dimension `langue_site` dans la balise GA4.
+
+État à la fin de la session : la chaîne entière est idempotente — rejouée dans
+l'ordre, elle ne modifie plus un octet —, `npm test` passe ses quarante cas,
+`myproperties-verifie.py` ses quatorze contrôles, et les deux audits de traduction ne
+renvoient rien.
+
+## 6. Ce qui reste à faire
+
+- [ ] **Les trois portraits.** Générer avec les prompts du §7 et écraser
+      `templates/myproperties/images/equipe-gregory-lyonnet.png`,
+      `equipe-camille-mermoud.png`, `equipe-lea-frossard.png`. Le premier a
+      déjà été généré hors dépôt — il faut le déposer.
+- [ ] **Les trois alias e-mail.** `gregory@`, `camille@` et `lea@
+      myproperties.ch` sont publiés sur le site mais n'existent pas encore
+      côté messagerie. Sans eux, les demandes partent dans le vide.
+- [ ] **Épingler `fontTools`.** `myproperties-logo.py` tourne de nouveau, mais
+      régénère le logo avec un crénage différent du SVG commité — 173,58 contre
+      173,04 de large. Le fichier a été rétabli ; il faudrait figer la version
+      qui a produit l'original.
+- [ ] **Changer le mot de passe de la préversion.** `MEGGA` est écrit dans
+      `_worker.js`, donc lisible par qui a le dépôt. Pour le changer sans
+      déploiement : Cloudflare → Pages → `myproperties-preview` → Settings →
+      Environment variables → Production → `MYPROPERTIES_ACCES`, en cochant
+      « Encrypt ». Les cookies déjà posés deviennent caducs d'eux-mêmes
+      (l'empreinte change).
+- [ ] **Savoir que la préversion déréférence le site.** Toutes les pages
+      répondent 401 tant que la porte est fermée : les moteurs vont
+      progressivement sortir de leur index les URL déjà connues, et le
+      `sitemap.xml` est lui aussi derrière la porte. Rouvrir se fait en
+      retirant les trois lignes de la porte du site dans `_worker.js` — les
+      mots de passe par bien, eux, restent.
+- [ ] **Configurer le mot de passe du mandat off-market.** En production, la
+      fiche répond 503 et non 401 : la variable `MYPROPERTIES_OFFMARKET_CAPITE`
+      n'est pas définie. Le bien est donc fermé — c'est le bon comportement par
+      défaut — mais fermé à tout le monde, y compris au prospect à qui le mot de
+      passe a été communiqué. Cloudflare → Pages → `myproperties-preview` →
+      Settings → Environment variables → Production, en cochant « Encrypt ».
+- [ ] **Déclarer `langue_site`** comme dimension personnalisée dans GA4
+      (Admin › Définitions personnalisées). Les données partent déjà.
+- [ ] **Savoir que le `robots.txt` servi n'est pas celui du dépôt.** Cloudflare
+      le préfixe d'une politique gérée pour les robots d'IA — `Content-Signal`,
+      puis un `Disallow: /` pour ClaudeBot, GPTBot, CCBot et consorts. Nos
+      directives suivent, intactes. C'est un réglage de zone.
+
+## 7. Les prompts des portraits (Nano Banana)
+
+Trois prompts autonomes, à copier tels quels. **L'ordre compte** : Grégory
+fixe le fond, la lumière et l'étalonnage ; les deux autres s'y accrochent par
+l'image jointe. Générés séparément, les trois portraits ne se ressembleront
+pas, et la rangée de cartes le montrera.
+
+À l'export : carré 1:1, 1500 × 1500 px minimum, PNG.
+
+### 6.1 — Grégory Lyonnet (en premier, sans pièce jointe)
+
+```
+Hyper realistic LinkedIn-style professional headshot, shot in a photographer's
+studio against a plain seamless backdrop. Nothing else in the frame: no room,
+no window, no furniture, no props, no visible background objects.
+
+THE PERSON. A man of about fifty-two, turned three-quarters to his right.
+Short salt-and-pepper hair, freshly cut, receding very slightly at the
+temples. A close-trimmed grey beard. Deep-set blue-grey eyes with clear
+crow's feet. Charcoal single-breasted wool suit over an open-collar white
+shirt, no tie. Direct, unhurried, faintly amused.
+
+BACKDROP. Plain seamless paper in a soft warm grey. No texture, no pattern.
+
+FRAMING. Square 1:1, framed a little loose. The subject is cut just below the
+chest, with a comfortable margin of empty backdrop above the head and on both
+sides of the shoulders — the head takes up rather less of the frame than in a
+standard headshot, without becoming a distant full-length shot. Hands out of
+frame.
+
+POSE. Three-quarter. The body is turned about 30 degrees away from the camera
+so the shoulder line runs at an angle across the frame, the near shoulder
+slightly lower and forward. The head is rotated back toward the lens, eyes
+directly to camera, chin a fraction forward and down. Shoulders not perfectly
+level, the subject not perfectly centred — a real person standing, not a pose
+held for a catalogue.
+
+LIGHTING. A real three-light portrait setup, gently unbalanced. The frame is
+not an even wash.
+Key: a Profoto B10 Plus with a 90 cm softbox, 45 degrees to camera left and a
+little above eye level, feathered so the light falls away across the far
+cheek. It leaves a small soft shadow under the nose and a soft shadow line
+along the far jaw.
+Fill: one white reflector to camera right, bringing the shadow side up to
+about a stop and a half under the key — enough that one side of the face is
+visibly darker, never so much that it reads as dramatic or moody.
+Kicker: a small gridded strip softbox behind and to camera right at very low
+power, just grazing the far cheekbone, the far shoulder and the outer edge of
+the hair. Barely noticeable — a thin separation line, not a rim glow.
+Background: lit only by spill from the key. The backdrop is a little brighter
+behind the shadow side of the face and sinks about a stop darker toward the
+opposite corner, with a soft diffuse shoulder shadow low on the paper, its
+edge very soft. No dedicated background light, no hard-edged shadow.
+Catchlights: one soft rectangle at ten o'clock in each eye, plus a much
+fainter second point from the kicker.
+
+CAMERA. Sony Alpha 7R V with a Sony FE 85mm f/1.4 GM, at f/4, 1/160 s,
+ISO 100, tripod at the subject's eye level, about 3 m back. Full 61-megapixel
+rendering: the weave of the fabric is visible, hairs separate cleanly at the
+edge, the near eye is critically sharp while the far ear falls very slightly
+soft.
+
+SKIN. Real, unretouched skin — visible pores across the nose and cheeks, fine
+lines at the eyes, faint natural asymmetry between the two halves of the face,
+one eyebrow marginally higher than the other, a slight sheen on the forehead
+where the flash hits. No beauty retouching, no skin smoothing, no sharpening
+halo. Teeth natural, not whitened.
+
+HAIR. Clean, freshly washed, healthy, with natural shine and body. Neatly
+styled and recently cut. No stray strands across the face, nothing limp or
+greasy at the roots, no flyaway hairs.
+
+EXPRESSION. The composed calm of someone a few minutes into the session who
+has stopped performing. A closed-lip or barely open smile — never a broad
+grin, never a stock-photo laugh.
+
+WARDROBE. Quiet, plain, well-cut clothing in fine wool, silk or cashmere. No
+patterns, no visible logos. NO JEWELLERY AT ALL — no earrings, no necklace,
+no bracelet, no watch, no rings, no visible piercings.
+
+COLOUR. Neutral, slightly desaturated corporate grade. No orange-and-teal,
+no HDR.
+
+AVOID. 3D render, CGI, illustration, plastic skin, over-symmetrical face,
+face filling the frame, flat even lighting, ring-light look, evenly lit
+background, watermark, text, jewellery, extra fingers, distorted ears.
+```
+
+### 6.2 — Camille Mermoud (joindre l'image de Grégory)
+
+Même prompt, avec ces deux blocs à la place des équivalents ci-dessus :
+
+```
+Same studio, same backdrop, same three-light setup, same camera, lens, working
+distance and framing, same colour grade as the attached photograph. Only the
+person changes.
+
+THE PERSON. A woman of about thirty-eight, turned three-quarters to her left.
+Dark blonde hair worn down, blow-dried, shoulder-length, clean and glossy with
+plenty of body, tucked behind the far ear and clear of the face. Clear, fresh,
+well-rested skin with a faint scatter of freckles across the nose. Grey-green
+eyes. Almost no makeup. Ivory silk blouse under a taupe wool blazer. Precise,
+alert, hard to impress.
+```
+
+### 6.3 — Léa Frossard (joindre les deux précédentes)
+
+```
+Same studio, same backdrop, same three-light setup, same camera, lens, working
+distance and framing, same colour grade as the attached photographs. Only the
+person changes.
+
+THE PERSON. A woman of about thirty-two, turned three-quarters to her right.
+Chestnut hair to the shoulders in a clean natural wave, glossy and freshly
+washed, none of it falling across the face. Freckles across the nose and
+cheekbones, warm brown eyes, faint laugh lines, healthy outdoor colouring.
+Deep-green fine-knit cashmere turtleneck. Warm, open, direct eye contact.
+```
+
+### Réglages si le rendu dérive
+
+| Symptôme | Ligne à bouger |
+|---|---|
+| Cadrage trop serré | `about 3 m back` → `3.5 m` |
+| Cadrage trop large | `about 3 m back` → `2.5 m` |
+| Contre-jour trop visible | `at very low power` → `at the lowest usable power, almost off` |
+| Côté ombre trop lourd | `a stop and a half` → `one stop` |
+| Fond trop présent | `at f/4` → `at f/2.8` |
+
+Le portrait de Grégory déjà généré est plus serré que ne le dit le bloc
+`FRAMING` — c'est la ligne « same framing as the attached photograph » qui
+fera loi pour les deux suivantes, pas le texte.

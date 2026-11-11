@@ -1,0 +1,162 @@
+/* My Properties — cadrage des visuels
+ *
+ * Écrite à la main, chargée après myproperties.<hash>.css (feuille générée par
+ * Webflow, qu'on ne modifie pas : elle est réécrite à chaque ré-export du
+ * gabarit). Posée sur les pages par scripts/myproperties-annonces.py (fiches) et
+ * scripts/myproperties-listings.py (accueil, rubriques, facettes).
+ *
+ * Le problème qu'elle corrige : le gabarit donne aux visuels
+ * `.card-image { object-fit: cover; width: 100%; height: 100% }`, mais leurs
+ * cadres — `.figure.v1` en galerie, `.card-picture` sur les vignettes — n'ont
+ * aucune hauteur. `height: 100%` d'un parent auto se résout donc en `auto` et
+ * chaque image impose son propre format. Les photos du client vont de 0,56
+ * (portrait de téléphone) à 2,40 (panoramique) : la grille partait en dents de
+ * scie, une vignette portrait faisant le double de hauteur de sa voisine.
+ *
+ * La règle : on donne le format au visuel lui-même. `aspect-ratio` sur une
+ * largeur définie produit une hauteur définie, `object-fit: cover` recadre
+ * dedans. 3:2 est le format dominant du reportage (386 des 576 photos), il
+ * laisse donc les deux tiers des images intactes ; les portraits sont recadrés
+ * au centre dans la vignette et s'ouvrent entiers dans la visionneuse.
+ *
+ * Les sélecteurs sont plus spécifiques que ceux du gabarit (0,4,1 contre 0,1,0)
+ * : l'ordre de chargement des deux feuilles n'a donc pas d'incidence.
+ */
+
+:root {
+  --myproperties--format-visuel: 3 / 2;
+}
+
+/* ── Galerie des fiches ─────────────────────────────────────────────────── */
+
+/* `w-inline-block` est un inline-block : il laisse un blanc de ligne de base
+   sous l'image, visible car `.figure.v1` a un fond et des angles arrondis. */
+.figure.v1 > a.w-lightbox {
+  display: block;
+}
+
+.figure.v1 > a.w-lightbox > img.card-image {
+  aspect-ratio: var(--myproperties--format-visuel);
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+
+/* ── Vignettes des annonces, en grille ──────────────────────────────────── */
+
+.card-picture.property-item---image > img.card-image,
+.card-picture.property-item---image-v2 > img.card-image,
+.card-picture.property-item---image-v3 > img.card-image {
+  aspect-ratio: var(--myproperties--format-visuel);
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+
+/* Le gabarit bornait la hauteur (406 px, puis 300 et 250 aux points de rupture)
+   faute de mieux. Le format s'en charge maintenant, et la borne ne ferait plus
+   que recadrer une seconde fois aux largeurs intermédiaires. */
+.card-picture.property-item---image,
+.card-picture.property-item---image-v2,
+.card-picture.property-item---image-v3 {
+  max-height: none;
+}
+
+/* ── L'exception : le carrousel des biens en vedette ────────────────────── */
+
+/* `.card-picture.property-slide---image` a d'abord été rangée avec les
+   vignettes ci-dessus. C'était une erreur : le raisonnement de cette feuille
+   ne s'y applique pas.
+ *
+ * La carte du carrousel est en deux colonnes — le visuel à gauche, le texte à
+ * droite — et c'est le texte qui donne sa hauteur à la carte. Le cadre du
+ * visuel, lui, s'étire pour la remplir : il a donc une hauteur, contrairement
+ * aux cadres des grilles, et le `height: 100%` du gabarit s'y résout très bien.
+ * Lui imposer un format le rabattait à 192 px dans un cadre de 443, image
+ * flottant au milieu de deux grands blancs.
+ *
+ * On n'écrit donc rien ici : retirée des deux règles ci-dessus, la vignette du
+ * carrousel retrouve `.card-image { width: 100%; height: 100%; object-fit:
+ * cover }` du gabarit, et reprend la carte de haut en bas. Ce commentaire tient
+ * lieu de garde-fou — la ranger de nouveau avec les autres la recasserait.
+ */
+
+/* ── Les trente-deux cartes du carrousel, à la même hauteur ─────────────── */
+
+/* Le texte donnant sa hauteur à la carte (voir ci-dessus), et les biens
+ * n'ayant ni des noms ni des accroches de même longueur, les cartes allaient
+ * de 418 à 583 px : 165 px d'écart, visibles au défilement puisque le cadre
+ * du carrousel se redimensionne d'une diapositive à l'autre.
+ *
+ * On fixe donc le nombre de lignes des deux blocs de texte, et on le réserve.
+ * Réserver compte autant que borner : sans `min-height`, un titre d'une seule
+ * ligne rendrait sa carte plus courte que les autres, et le problème serait
+ * seulement déplacé.
+ *
+ * Deux lignes de titre parce qu'aucun nom de bien n'en demande davantage —
+ * « Splendide demeure de maître alliant charme et modernité » en occupe deux —
+ * et quatre d'accroche, le plus court des textes du portefeuille. Toutes les
+ * cartes tombent ainsi à 448 px, la plus petite hauteur qui ne coupe aucun nom.
+ *
+ * `1lh` vaut la hauteur de ligne calculée : elle suit les tailles de police du
+ * gabarit d'un point de rupture à l'autre, ce qu'une valeur en pixels ne ferait
+ * pas. La déclaration en `em` qui la précède sert de repli aux navigateurs qui
+ * ignorent l'unité, et se contente d'approcher la même hauteur.
+ */
+
+.card.property-slide .card-heading,
+.card.property-slide .property-description-01 p.paragraph-large {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card.property-slide .card-heading {
+  -webkit-line-clamp: 2;
+  min-height: 2.6em;
+  min-height: 2lh;
+}
+
+.card.property-slide .property-description-01 p.paragraph-large {
+  -webkit-line-clamp: 4;
+  min-height: 6.4em;
+  min-height: 4lh;
+}
+
+/* Sous 768 px la carte s'empile : le visuel passe au-dessus du texte, en
+ * colonne unique. Il cesse alors de s'étirer pour remplir une hauteur dictée
+ * par le texte — il n'a plus de hauteur à remplir — et chaque photographie
+ * reprend son format propre. Mesuré sur les six premières diapositives : 300,
+ * 256, puis 0 px pour celles dont le chargement différé n'avait pas encore eu
+ * lieu, d'où des cartes de 399 à 699 px là où le texte, lui, tenait à 397 px
+ * pour toutes.
+ *
+ * Le raisonnement de cette feuille redevient donc valable pour le carrousel,
+ * mais à ce point de rupture seulement : on lui donne le format des vignettes.
+ * Un effet de bord bienvenu — la place du visuel est réservée avant même son
+ * chargement, et la carte ne saute plus quand l'image arrive.
+ */
+
+@media screen and (max-width: 767px) {
+  .card-picture.property-slide---image > img.card-image {
+    aspect-ratio: var(--myproperties--format-visuel);
+    width: 100%;
+    height: auto;
+    object-fit: cover;
+  }
+}
+
+/* Sous 480 px, une adresse sur trente-deux passe sur deux lignes — « Les
+ * Bossons, 74400 Chamonix-Mont-Blanc », la plus longue du portefeuille — et sa
+ * carte prenait 24 px de plus que les autres. On réserve la seconde ligne pour
+ * toutes plutôt que de tronquer : une carte de bien dit d'abord où il est, et
+ * « Chamonix-Mont-Bla… » ne le dit plus. Les trente et une autres y gagnent un
+ * blanc, ce qui coûte moins qu'une commune coupée.
+ */
+
+@media screen and (max-width: 479px) {
+  .card.property-slide .icon-left-v1 ~ .paragraph-large {
+    min-height: 2.8em;
+    min-height: 2lh;
+  }
+}

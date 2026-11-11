@@ -1,0 +1,362 @@
+// My Properties — passerelle mot de passe pour les biens off-market.
+//
+// Le gabarit livre bien un 401.html, mais son formulaire poste vers /.wf_auth :
+// un endpoint de l'hébergement Webflow, absent de Cloudflare Pages. Telle
+// quelle, la page ne protège donc rien — l'URL de la fiche resterait servie
+// directement, et ses photos avec. Ce worker fournit la protection réelle.
+//
+// UN MOT DE PASSE PAR BIEN. Chaque mandat confidentiel a sa propre variable
+// d'environnement, à définir dans Cloudflare Pages → Settings → Environment
+// variables → Production, en cochant « Encrypt » :
+//
+//   MYPROPERTIES_OFFMARKET_<CLÉ>        (la clé est celle du bloc généré ci-dessous)
+//
+// Un prospect à qui l'on ouvre un mandat ne peut donc pas parcourir les autres :
+// le cookie déposé ne vaut que pour le bien déverrouillé.
+//
+// Sans la variable du bien demandé, l'accès est refusé plutôt qu'ouvert : sur
+// un dossier qui exige « discrétion absolue », l'échec doit fermer la porte.
+//
+// LE MIROIR ANGLAIS. Le site est servi en deux langues, et la protection ne
+// distingue pas les deux : /en/property/… et /property/… sont le même bien, le
+// même mot de passe et le même cookie. Sans ce dédoublement, la version
+// anglaise d'un mandat confidentiel serait publiée en accès libre, ses
+// photographies comprises — les photos, elles, n'ont pas de version anglaise et
+// se protègent par leur seul chemin.
+//
+// LA PORTE DU SITE. Par-dessus, le site entier est en préversion privée : un
+// seul mot de passe ouvre les 156 pages et les photographies. Il ne remplace
+// pas les mots de passe par bien, il s'ajoute devant eux — et n'en ouvre aucun :
+// un mandat confidentiel reste fermé à qui n'a que le mot de passe du site.
+//
+// À l'inverse, une fiche off-market n'est PAS derrière la porte du site. Le
+// prospect à qui l'on a communiqué le mot de passe d'un mandat doit pouvoir le
+// consulter sans qu'on lui confie en plus l'accès à la préversion entière.
+//
+// Restent servis sans mot de passe les seuls habillages du gabarit — feuilles,
+// scripts, fontes, images exportées par Webflow (cf. CHEMINS_LIBRES) : la page
+// d'accès en a besoin pour s'afficher. Les photographies du site, elles, sont
+// derrière la porte.
+
+// ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
+// Il se refait à partir des annonces marquées "prive" dans
+// config/myproperties-objets.json : un bien ne peut donc pas être publié off-market
+// en oubliant de le protéger ici.
+const BIENS_PROTEGES = [
+  {
+    "chemin": "/property/cologny-propriete-off-market",
+    "cle": "CAPITE",
+    "photos": [
+      "/images/offmarket-01-terrasse-vue.jpg",
+      "/images/offmarket-02-terrasse.jpg",
+      "/images/offmarket-03-facade-jardin.jpg",
+      "/images/offmarket-04-jardin-vue-lac.jpg",
+      "/images/offmarket-05-salon.jpg",
+      "/images/offmarket-06-cave-a-vin.jpg",
+      "/images/offmarket-07-suite-parentale.jpg",
+      "/images/offmarket-08-salle-a-manger.jpg",
+      "/images/offmarket-09-enfilade.jpg",
+      "/images/offmarket-10-degagement.jpg",
+      "/images/offmarket-11-salle-de-bain.jpg",
+      "/images/offmarket-card.jpg"
+    ]
+  }
+];
+// ─── FIN DU BLOC GÉNÉRÉ ───
+
+const CHEMIN_AUTH = "/__acces";
+const PREFIXE_VARIABLE = "MYPROPERTIES_OFFMARKET_";
+const DUREE_COOKIE = 60 * 60 * 24 * 7; // 7 jours
+
+// ─── La porte du site ────────────────────────────────────────────
+//
+// Le mot de passe de la préversion se change sans toucher au dépôt, depuis
+// Cloudflare Pages → Settings → Environment variables → Production :
+//
+//   MYPROPERTIES_ACCES
+//
+// Sans la variable, c'est la valeur ci-dessous qui ouvre — le contraire du
+// choix fait pour les mandats confidentiels, où l'absence ferme. Une porte de
+// préversion qui se verrouillerait sur un déploiement incomplet enfermerait
+// dehors le client comme n'importe qui, sans rien de confidentiel derrière
+// pour le justifier.
+const VARIABLE_ACCES = "MYPROPERTIES_ACCES";
+const MOT_DE_PASSE_ACCES = "MEGGA";
+const COOKIE_ACCES = "mp_acces";
+const DUREE_ACCES = 60 * 60 * 24 * 30; // 30 jours — une préversion se relit sur des semaines
+
+// L'habillage du gabarit, servi sans mot de passe : feuilles, scripts, fontes,
+// et les images exportées par Webflow, reconnaissables à leur identifiant de
+// vingt-quatre caractères. Les photographies du site, elles, n'en portent pas —
+// « cologny-01-vue-lac.jpg », « equipe-lea-frossard.png » — et restent derrière
+// la porte, où est l'essentiel de ce qu'il y a à garder.
+const CHEMINS_LIBRES = [/^\/css\//, /^\/js\//, /^\/fonts\//, /^\/images\/[0-9a-f]{24}_/];
+
+// Le gabarit n'a qu'une phrase d'accroche, écrite pour un mandat confidentiel.
+// Devant la porte du site, elle parlerait d'un bien que le visiteur n'a pas
+// demandé.
+const INTRO_SITE_FR =
+  "Ce site est une préversion privée. Saisissez le mot de passe qui vous a été " +
+  '<span class="text-no-wrap">communiqué.</span>';
+const INTRO_SITE_EN =
+  "This site is a private preview. Enter the password you were " +
+  '<span class="text-no-wrap">given.</span>';
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === CHEMIN_AUTH) {
+      return request.method === "POST"
+        ? traiteConnexion(request, env, url)
+        : new Response(null, { status: 303, headers: { Location: "/" } });
+    }
+
+    const bien = bienDe(url.pathname);
+    if (bien) {
+      const motDePasse = motDePasseDe(env, bien);
+      // Aucun mot de passe configuré : on refuse. Un déploiement incomplet ne
+      // doit jamais publier par accident un bien dont la diffusion est interdite.
+      if (!motDePasse) {
+        return pageAcces(env, url, url.pathname, "Accès non configuré.", 503);
+      }
+      if (await cookieValide(request, nomCookie(bien), motDePasse)) {
+        return prive(await env.ASSETS.fetch(request));
+      }
+      return pageAcces(env, url, url.pathname, null, 401);
+    }
+
+    // Tout le reste du site : la porte de la préversion.
+    if (CHEMINS_LIBRES.some((motif) => motif.test(url.pathname))) {
+      return env.ASSETS.fetch(request);
+    }
+    if (await cookieValide(request, COOKIE_ACCES, motDePasseSite(env))) {
+      return prive(await env.ASSETS.fetch(request));
+    }
+    return pageAcces(env, url, url.pathname, null, 401);
+  },
+};
+
+// ─── Décisions ───────────────────────────────────────────────────
+
+const PREFIXE_MIROIR = "/en";
+
+function normalise(chemin) {
+  return chemin.replace(/\.html$/, "").replace(/\/$/, "");
+}
+
+/** Le chemin français d'une page, que la demande vise l'une ou l'autre langue. */
+function sansLangue(chemin) {
+  if (chemin === PREFIXE_MIROIR) return "/";
+  return chemin.startsWith(PREFIXE_MIROIR + "/")
+    ? chemin.slice(PREFIXE_MIROIR.length)
+    : chemin;
+}
+
+/** Le bien auquel appartient ce chemin — sa fiche, dans l'une ou l'autre
+ *  langue, ou l'une de ses photos, qui n'en ont qu'une. */
+function bienDe(chemin) {
+  const nu = normalise(sansLangue(chemin));
+  return BIENS_PROTEGES.find(
+    (bien) => bien.chemin === nu || bien.photos.includes(chemin)) || null;
+}
+
+function motDePasseDe(env, bien) {
+  return env[PREFIXE_VARIABLE + bien.cle] || "";
+}
+
+function motDePasseSite(env) {
+  return env[VARIABLE_ACCES] || MOT_DE_PASSE_ACCES;
+}
+
+/** Une réponse qui ne doit stagner ni dans un cache partagé, ni dans un proxy
+ *  d'entreprise, ni dans l'index d'un moteur : elle est privée par construction. */
+function prive(reponse) {
+  const entetes = new Headers(reponse.headers);
+  entetes.set("Cache-Control", "private, no-store");
+  entetes.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  return new Response(reponse.body, { status: reponse.status, headers: entetes });
+}
+
+/** Un cookie par bien : déverrouiller un mandat n'en ouvre aucun autre. */
+function nomCookie(bien) {
+  return "mp_offmarket_" + bien.cle.toLowerCase();
+}
+
+async function traiteConnexion(request, env, url) {
+  const form = await request.formData();
+  const saisi = String(form.get("pass") || "");
+  // `path` est réinjecté par pageAcces() ; on n'accepte qu'un chemin interne,
+  // sinon la passerelle deviendrait une redirection ouverte.
+  const brut = String(form.get("path") || "/");
+  const destination = /^\/[^/\\]/.test(brut) ? brut : "/";
+
+  // Un seul formulaire pour deux portes : celle d'un bien quand le chemin
+  // demandé en désigne un, celle du site sinon. Deux mots de passe, deux
+  // cookies — l'un n'ouvre jamais ce que garde l'autre.
+  const bien = bienDe(destination);
+  const motDePasse = bien ? motDePasseDe(env, bien) : motDePasseSite(env);
+  const cookie = bien ? nomCookie(bien) : COOKIE_ACCES;
+  const duree = bien ? DUREE_COOKIE : DUREE_ACCES;
+
+  if (!motDePasse || !egaliteConstante(saisi, motDePasse)) {
+    return pageAcces(env, url, destination, "Mot de passe incorrect.", 401);
+  }
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: destination,
+      "Set-Cookie":
+        `${cookie}=${await sha256(motDePasse)}; Path=/;` +
+        ` Max-Age=${duree}; HttpOnly; Secure; SameSite=Lax`,
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+async function cookieValide(request, nom, motDePasse) {
+  const entete = request.headers.get("Cookie") || "";
+  for (const morceau of entete.split(";")) {
+    const [cle, ...reste] = morceau.trim().split("=");
+    if (cle === nom) {
+      return egaliteConstante(reste.join("="), await sha256(motDePasse));
+    }
+  }
+  return false;
+}
+
+// ─── La page de saisie ───────────────────────────────────────────
+
+async function pageAcces(env, url, destination, erreur, statut) {
+  // On sert le 401.html du site — déjà mis en page et traduit — plutôt qu'un
+  // écran ad hoc : le visiteur reste dans la charte. Et dans sa langue : qui
+  // demande une page anglaise reçoit la page d'accès anglaise.
+  const anglais =
+    destination === PREFIXE_MIROIR || destination.startsWith(PREFIXE_MIROIR + "/");
+  const base = anglais ? PREFIXE_MIROIR + "/" : "/";
+  const reponse = await env.ASSETS.fetch(new Request(new URL(base + "401.html", url)));
+  let html = await reponse.text();
+
+  // La page est écrite pour être servie depuis la racine ; le worker la rend à
+  // l'URL demandée — /property/…, /blog/… — où ses chemins relatifs ne mènent
+  // nulle part. Sans cette reprise, l'écran d'accès s'affiche nu : ni feuille de
+  // style, ni logo, ni cadenas, et une navigation qui pointe à côté.
+  html = absolutise(html, new URL(base, url));
+
+  if (!bienDe(destination)) {
+    html = remplaceIntro(html, anglais ? INTRO_SITE_EN : INTRO_SITE_FR);
+  }
+
+  html = remplace(
+    html,
+    /value="(?:&lt;%WF_FORM_VALUE_PATH%&gt;|<%WF_FORM_VALUE_PATH%>)"/,
+    `value="${echappe(destination)}"`,
+  );
+  if (erreur) {
+    html = injecteErreur(html, erreur);
+  }
+  return new Response(html, {
+    status: statut,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+  });
+}
+
+// ─── Les retouches de la page d'accès ────────────────────────────
+
+/** Les chemins relatifs d'une page, rendus absolus depuis `racine`.
+ *
+ *  Le 401.html français porte les chemins du gabarit — `css/…`, `images/…`,
+ *  `about` — qui valent depuis la racine, d'où la page est servie d'ordinaire.
+ *  Rendue à une autre URL, ils se résolvent à côté de celle-ci : `/property/css/…`
+ *  ne répond rien. (Le miroir anglais a déjà ses assets en absolu, mais pas ses
+ *  liens de navigation.) `new URL` fait le travail, `./` et `../` compris.
+ */
+function absolutise(html, racine) {
+  return html.replace(
+    /(\s(?:src|href)=")(?!\/|#|[a-z][a-z0-9+.-]*:)([^"]*)"/gi,
+    (tout, avant, valeur) => {
+      try {
+        const cible = new URL(valeur, racine);
+        return `${avant}${cible.pathname}${cible.search}${cible.hash}"`;
+      } catch {
+        return tout;
+      }
+    },
+  );
+}
+
+/** La phrase d'accroche du gabarit, remplacée par celle de la porte du site. */
+function remplaceIntro(html, texte) {
+  return remplace(
+    html,
+    /(<p class="paragraph-large mg-top-small">)[\s\S]*?(<\/p>)/,
+    (tout, avant, apres) => avant + texte + apres,
+  );
+}
+
+/** Le message d'erreur, dans l'encart du gabarit — rendu visible, et remonté.
+ *
+ *  Deux raisons pour lesquelles le gabarit ne l'afficherait pas tel quel.
+ *  Webflow masque `.w-form-fail` en CSS et ne le montre qu'après un envoi
+ *  refusé, côté navigateur ; le worker, lui, rend une page neuve, d'où le
+ *  `display:block`. Et l'encart est posé sous la carte, à quelque sept cents
+ *  pixels du champ : le visiteur qui se trompe de mot de passe verrait sa
+ *  saisie s'effacer sans un mot d'explication. On le remonte sous l'accroche,
+ *  là où il regarde.
+ *
+ *  Le texte du gabarit est remplacé, non complété : un seul refus, une seule
+ *  phrase.
+ */
+function injecteErreur(html, message) {
+  const motif =
+    /<div class="error-message-wrapper[^"]*"[^>]*>\s*<div>[\s\S]*?<\/div>\s*<\/div>/;
+  const encart = html.match(motif);
+  if (!encart) return html;
+
+  const remonte = remplace(
+    remplace(encart[0], /(<div class="error-message-wrapper[^"]*")/, (t, ouverture) =>
+      `${ouverture} style="display:block"`),
+    /<div>[\s\S]*?<\/div>/,
+    `<div>${echappe(message)}</div>`,
+  );
+
+  return remplace(
+    html.replace(motif, ""),
+    /(<p class="paragraph-large mg-top-small">[\s\S]*?<\/p>)/,
+    (tout, accroche) => accroche + remonte,
+  );
+}
+
+/** `String.replace` sans l'interprétation des `$` du texte de remplacement. */
+function remplace(texte, motif, par) {
+  return typeof par === "function"
+    ? texte.replace(motif, par)
+    : texte.replace(motif, () => par);
+}
+
+// ─── Utilitaires ─────────────────────────────────────────────────
+
+function echappe(texte) {
+  return texte.replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+async function sha256(texte) {
+  const octets = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texte));
+  return Array.from(new Uint8Array(octets))
+    .map((o) => o.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+// Comparaison à durée constante : une comparaison qui s'arrête au premier
+// caractère différent laisse deviner le mot de passe par mesure du temps.
+function egaliteConstante(a, b) {
+  if (a.length !== b.length) return false;
+  let ecart = 0;
+  for (let i = 0; i < a.length; i++) ecart |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return ecart === 0;
+}

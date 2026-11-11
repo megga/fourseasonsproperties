@@ -1,0 +1,163 @@
+<!-- @dsCard group="Composants" name="Navigation" subtitle="La barre de recherche flottante, le menu, les listes déroulantes, la pagination" viewport="1440x3229" -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>My Properties X — Navigation</title>
+<link rel="stylesheet" href="../../css/myproperties.c23b11dc7.css">
+<link rel="stylesheet" href="../../css/myproperties-focus.css">
+<link rel="stylesheet" href="ds.css">
+</head>
+<body class="ds">
+<div class="ds-wrap">
+
+<div class="ds-head">
+  <p class="ds-eyebrow">Composants · 06</p>
+  <h1 class="ds-title">Navigation</h1>
+  <p class="ds-lede">Deux barres, pas une. Celle du haut porte la marque et le menu ; celle qui flotte sous le héros porte la recherche et les trois filtres. C'est la seconde qui fait l'interface du site — et c'est aussi la seule pièce à sortir complètement du système de jetons.</p>
+</div>
+
+<section class="ds-section">
+  <p class="ds-section-title">La barre de recherche flottante</p>
+  <div class="ds-panel is-surface" style="padding:48px 32px">
+    <div class="navigation" style="max-width:1000px">
+      <form action="#" class="input-wrapper w-form">
+        <div class="position-relative">
+          <div class="input-icon-wrapper _01"><label class="icon-font-rounded" for="s1">&#xe8b4;</label></div>
+          <input class="input icon-left button-right w-input" id="s1" maxlength="256" name="query" placeholder="Rechercher un bien…" type="search">
+        </div>
+        <input class="primary-button small inside-input w-button" type="submit" value="Rechercher">
+      </form>
+      <div class="navigation-box">
+        <div class="navigation-toggle w-dropdown-toggle">
+          <div class="navigation-inner-toggle">
+            <img alt="" src="../../images/65cba166b5df8b3dabb3a17e_location-icon.svg">
+            <div>Commune</div>
+          </div>
+          <div class="navigation-arrow w-icon-dropdown-toggle"></div>
+        </div>
+      </div>
+      <div class="navigation-box">
+        <div class="navigation-toggle w-dropdown-toggle">
+          <div class="navigation-inner-toggle"><div>Type de bien</div></div>
+          <div class="navigation-arrow w-icon-dropdown-toggle"></div>
+        </div>
+      </div>
+      <div class="navigation-box">
+        <div class="navigation-toggle w-dropdown-toggle">
+          <div class="navigation-inner-toggle"><div>Transaction</div></div>
+          <div class="navigation-arrow w-icon-dropdown-toggle"></div>
+        </div>
+      </div>
+    </div>
+    <p class="ds-note"><strong>Une grille de quatre colonnes en <code>1.85fr 1fr 1fr 1fr</code>.</strong> La recherche prend près du double d'un filtre. Sous 991 px la grille tombe à trois colonnes et la recherche passe sur sa propre ligne.</p>
+    <p class="ds-note"><strong>Trois valeurs en dur sur la pièce la plus visible du site.</strong> Le rayon est <code>--core--sizes--size-11</code> — 200 px pris dans l'échelle d'<em>espacement</em>, pas dans celle des rayons, alors que <code>br-pill</code> vaut exactement 200 px. La gouttière est à 17 px et le rembourrage à 21 px : ni l'un ni l'autre n'existe dans l'échelle. Et l'ombre, <code>0 3px 9px #41454f26</code>, porte un hexadécimal absent de la palette.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Le filtre déroulant</p>
+  <div class="ds-split">
+    <div class="ds-panel is-surface">
+      <span class="ds-tag">Repos · survol · ouvert</span>
+      <div class="ds-stack">
+        <div class="navigation-toggle w-dropdown-toggle" style="max-width:280px">
+          <div class="navigation-inner-toggle"><img alt="" src="../../images/65cba166b5df8b3dabb3a17e_location-icon.svg"><div>Commune</div></div>
+          <div class="navigation-arrow w-icon-dropdown-toggle"></div>
+        </div>
+        <div class="navigation-toggle w-dropdown-toggle" style="max-width:280px;border-color:var(--components--input-text--border-color--br-secondary)">
+          <div class="navigation-inner-toggle"><img alt="" src="../../images/65cba166b5df8b3dabb3a17e_location-icon.svg"><div>Commune</div></div>
+          <div class="navigation-arrow w-icon-dropdown-toggle"></div>
+        </div>
+        <div class="navigation-toggle w-dropdown-toggle w--open" style="max-width:280px;border-color:var(--components--input-text--background-color--bg-tertiary);color:var(--components--titles-paragraphs--text-accent)">
+          <div class="navigation-inner-toggle"><img alt="" src="../../images/65cba166b5df8b3dabb3a17e_location-icon.svg"><div>Commune</div></div>
+          <div class="navigation-arrow w-icon-dropdown-toggle"></div>
+        </div>
+      </div>
+      <p class="ds-caption">Le filet passe de <code>border-3</code> à <code>border-4</code> au survol, puis à l'accent à l'ouverture — la même mécanique que le champ de saisie, à laquelle s'ajoute le passage du texte en marine.</p>
+    </div>
+    <div class="ds-panel is-surface">
+      <span class="ds-tag">Le panneau ouvert</span>
+      <div class="card navigation-card" style="max-width:300px">
+        <div class="grid-1-column gap-row-small">
+          <a class="navigation-link w-inline-block" href="#"><div class="display-inline-block"><div class="mg-right-4px"><img alt="" src="../../images/65cba166b5df8b3dabb3a17e_location-icon.svg"></div></div><div class="display-inline-block"><div>Genève</div></div></a>
+          <a class="navigation-link w-inline-block" href="#"><div class="display-inline-block"><div class="mg-right-4px"><img alt="" src="../../images/65cba166b5df8b3dabb3a17e_location-icon.svg"></div></div><div class="display-inline-block"><div>Lausanne</div></div></a>
+          <a class="navigation-link w-inline-block" href="#"><div class="display-inline-block"><div class="mg-right-4px"><img alt="" src="../../images/65cba166b5df8b3dabb3a17e_location-icon.svg"></div></div><div class="display-inline-block"><div>Montreux</div></div></a>
+        </div>
+      </div>
+      <p class="ds-caption">Le panneau est une <code>.card.navigation-card</code> — la carte de base, rembourrage 24 px. Rien de spécifique : le menu réemploie la carte.</p>
+      <p class="ds-note"><strong>Le lien de navigation glisse, il ne se rétracte pas.</strong> <code>translate3d(4px, 0, .01px)</code> au survol : c'est le seul composant du système à se déplacer plutôt qu'à changer d'échelle.</p>
+    </div>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Le menu mobile</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row is-top">
+      <div>
+        <span class="ds-tag">.hamburger-menu</span>
+        <div class="hamburger-menu" style="display:flex">
+          <div class="hamburger-menu-flex">
+            <div class="hamburger-menu-line top"></div>
+            <div class="hamburger-menu-line middle"></div>
+            <div class="hamburger-menu-line bottom"></div>
+          </div>
+        </div>
+        <p class="ds-caption" style="max-width:26ch">48 px en bureau, 42 px en mobile. Trois traits de 24 × 2 px, rayon 24 px — donc parfaitement arrondis.</p>
+      </div>
+      <div style="flex:1;min-width:280px">
+        <p class="ds-note" style="margin-top:0"><strong>Le bouton hamburger change de couleur selon le point de rupture.</strong> En bureau il est bleu clair et vire au marine au survol ; sous 991 px la règle est réécrite et il reste bleu clair dans les trois états — survol compris, ouverture comprise. L'état ouvert n'est donc pas visible là où le bouton sert vraiment.</p>
+        <p class="ds-note"><code>.nav-menu-wrapper</code>, le tiroir, est une carte à rayon 24 px avec l'ombre <code>0 2px 8px</code> — un cran au-dessus de la carte ordinaire, sans passer par un utilitaire <code>.bs-*</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Le logo</p>
+  <div class="ds-panel is-surface">
+    <div class="ds-row">
+      <div class="logo-wrapper _108px">
+        <a href="#" class="logo-link w-inline-block">
+          <img src="../../images/65c68ba94f399f9196cc2242_logo-light-mode.svg" alt="My Properties" width="173" height="27">
+        </a>
+      </div>
+    </div>
+    <p class="ds-note"><strong>Le logo se rétracte de 8 % au survol</strong> — <code>.logo-link:hover { transform: scale(.92) }</code>, le geste le plus ample du système. Sa boîte, <code>.logo-wrapper._108px</code>, plafonne à 173 px en bureau, 100 px en tablette et 95 px en mobile.</p>
+    <p class="ds-note">Le fichier posé dépend du fond : <code>logo-light-mode.svg</code> sur l'en-tête crème, <code>logo-dark-mode.svg</code> sur l'en-tête et le pied marine. Les deux formats, les deux modes, le favicon et les règles d'emploi sont sur la planche <strong>Marque · Logo</strong>.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Pagination</p>
+  <div class="ds-panel is-surface">
+    <div class="pagination-wrapper">
+      <a href="#" class="secondary-button large pagination-btn w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Précédent</div></a>
+      <a href="#" class="primary-button large pagination-btn w-inline-block" style="width:auto;display:inline-flex"><div class="text-block">Suivant</div></a>
+    </div>
+    <p class="ds-note"><strong>Il n'y a pas de numéros de page.</strong> La pagination du site est un couple de boutons — <code>.pagination-btn</code> n'ajoute qu'une marge haute de 36 px (30 px sous 991 px) aux boutons ordinaires. Les jetons <code>--components--pagination--*</code> et <code>--components--paginations--*</code> décrivent pourtant gouttières et rayons d'une pagination numérotée : sept jetons pour un composant qui n'existe pas.</p>
+  </div>
+</section>
+
+<section class="ds-section">
+  <p class="ds-section-title">Ce que la navigation devrait à un audit</p>
+  <div class="ds-panel">
+    <div class="ds-scroll"><table class="ds-table">
+      <tr><th>Point</th><th>État</th><th>Détail</th></tr>
+      <tr><td>Focus clavier sur les filtres</td><td><span class="ds-pass">traité</span></td><td>Anneau bicolore via <code>myproperties-focus.css</code> — c'était le seul contrôle du site sans aucun indicateur</td></tr>
+      <tr><td>Filtres annoncés</td><td><span class="ds-pass">oui</span></td><td>Le runtime Webflow pose <code>tabindex="0"</code>, <code>role="button"</code>, <code>aria-haspopup="menu"</code> et <code>aria-expanded</code> à l'initialisation</td></tr>
+      <tr><td>Rayon de la barre</td><td><span class="ds-warn">hors système</span></td><td><code>size-11</code> au lieu de <code>br-pill</code>, même valeur</td></tr>
+      <tr><td>Gouttière et rembourrage</td><td><span class="ds-warn">hors système</span></td><td>17 px et 21 px, absents de l'échelle</td></tr>
+      <tr><td>Ombre de la barre</td><td><span class="ds-warn">hors système</span></td><td><code>#41454f26</code>, hors palette</td></tr>
+      <tr><td>État ouvert du hamburger</td><td><span class="ds-warn">invisible</span></td><td>Réécrit à l'identique sous 991 px</td></tr>
+      <tr><td>Icône de commune</td><td><span class="ds-warn">SVG</span></td><td>Un fichier, alors que la police d'icônes porte l'épingle</td></tr>
+    </table></div>
+    <p class="ds-note"><strong>La navigation est la pièce la plus hors-système du site.</strong> Ce n'est pas un détail de propreté : c'est le composant que tout visiteur voit en premier, et le seul qu'on ne peut pas repeindre en changeant un jeton.</p>
+    <p class="ds-note"><strong>Un constat corrigé.</strong> Une première lecture donnait les filtres pour de simples <code>&lt;div&gt;</code> sans rôle ni état. C'était faux : la page avait été ouverte en <code>file://</code>, où le runtime Webflow ne démarre pas — <code>jQuery</code> reste indéfini et <code>.page-wrapper</code> ne quitte jamais son <code>opacity: 0</code>. Servi en HTTP, le runtime pose bien <code>tabindex</code>, <code>role</code>, <code>aria-haspopup</code> et <code>aria-expanded</code>. Il restait un vrai défaut, lui : le filtre prenait le focus sans que rien ne l'indique.</p>
+  </div>
+</section>
+
+</div>
+</body>
+</html>
