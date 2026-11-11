@@ -7,7 +7,7 @@
 //
 // Usage :
 //   node scripts/gestion-compte.mjs <courtier> <email> [admin]
-//   node scripts/gestion-compte.mjs gregory-lyonnet gregory@fourseasonsproperties.ch admin
+//   node scripts/gestion-compte.mjs gregory-lyonnet gl@fourseasonsgroup.ch admin
 //
 // <courtier> est le slug du courtier dans config/myproperties-objets.json.
 // « admin » lui donne la main sur toutes les annonces, pas seulement les siennes.

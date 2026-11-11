@@ -197,7 +197,7 @@ annonce nomme le sien via sa clé `courtier` ; l'attribution se fait par commune
 
 | Courtier | Fonction | Communes | Biens | Adresse |
 |---|---|---|---|---|
-| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier | 15 | `gregory@fourseasonsproperties.ch` |
+| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier | 15 | `gl@fourseasonsgroup.ch` |
 | Camille Mermoud | Courtière associée | Genève, Conches | 14 | `camille@fourseasonsproperties.ch` |
 | Léa Frossard | Courtière | Troinex, Satigny, Perroy, Chamonix | 4 | `lea@fourseasonsproperties.ch` |
 
@@ -278,7 +278,7 @@ renvoient rien.
       `templates/myproperties/images/equipe-gregory-lyonnet.png`,
       `equipe-camille-mermoud.png`, `equipe-lea-frossard.png`. Le premier a
       déjà été généré hors dépôt — il faut le déposer.
-- [ ] **Les trois alias e-mail.** `gregory@`, `camille@` et `lea@
+- [ ] **Les deux alias e-mail.** `camille@` et `lea@
       fourseasonsproperties.ch` sont publiés sur le site mais n'existent pas encore
       côté messagerie. Sans eux, les demandes partent dans le vide.
 - [ ] **Épingler `fontTools`.** `myproperties-logo.py` tourne de nouveau, mais

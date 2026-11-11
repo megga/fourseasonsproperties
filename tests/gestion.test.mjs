@@ -19,7 +19,7 @@ const DONNEES = fs.readFileSync(path.join(ICI, "..", "config", "myproperties-obj
 const MDP = "mot-de-passe-de-test";
 const HASH = await fabriquerHash(MDP);
 const COMPTES = [
-  { courtier: "gregory-lyonnet", email: "gregory@fourseasonsproperties.ch", role: "admin", hash: HASH },
+  { courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH },
   { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
 ];
 const SECRET = "s".repeat(40);
@@ -200,7 +200,7 @@ cas("un refus n'écrit rien", gh.commits.length === 1);
 
 // ── Le compte admin ────────────────────────────────────────────
 console.log("\n— admin —");
-const greg = await connecter("gregory@fourseasonsproperties.ch");
+const greg = await connecter("gl@fourseasonsgroup.ch");
 d = await donnees(greg.cookie);
 cas("un compte admin modifie l'annonce d'un autre courtier",
   (await modifier(greg.cookie, deLea.slug, d.sha, { titre: "Par Grégory" })).status === 200);

@@ -637,7 +637,8 @@ def contenu_editorial():
 COMPOSE = re.compile(
     r" : "                                   # « Chambres : 5 »
     r"|^\d{1,2} (?:" + "|".join(MOIS) + r") \d{4}$"   # une date seule
-    r"|Four Seasons Properties|fourseasonsproperties\.ch")       # la marque
+    r"|Four Seasons Properties|fourseasonsproperties\.ch"        # la marque
+    r"|^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$")   # une adresse e-mail ne se traduit pas
 
 
 def audit(racine, contenu=None):
