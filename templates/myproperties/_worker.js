@@ -38,6 +38,10 @@
 // d'accès en a besoin pour s'afficher. Les photographies du site, elles, sont
 // derrière la porte.
 
+// La gestion des annonces (/gestion/, /api/gestion/) a sa propre connexion,
+// par courtier : elle passe avant les deux portes. Cf. gestion/serveur.mjs.
+import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
+
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
 // Il se refait à partir des annonces marquées "prive" dans
 // config/myproperties-objets.json : un bien ne peut donc pas être publié off-market
@@ -105,6 +109,10 @@ const INTRO_SITE_EN =
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (relevantDeLaGestion(url.pathname)) {
+      return gestion(request, env);
+    }
 
     if (url.pathname === CHEMIN_AUTH) {
       return request.method === "POST"

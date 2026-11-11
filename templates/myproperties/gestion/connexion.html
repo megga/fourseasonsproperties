@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Login — My Properties</title>
+<link rel="stylesheet" href="/gestion/polices/polices.css">
+<style>
+  :root { --encre: #0c1836; --papier: #ffffff; --trait: #e2ddd5; --doux: #8d8d9b; --alerte: #a3261b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
+    background: var(--encre); color: var(--encre);
+    font-family: 'Instrument Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  }
+  main { width: 100%; max-width: 400px; background: var(--papier); border-radius: 16px; padding: 40px 32px; }
+  img { display: block; height: 24px; margin-bottom: 32px; }
+  h1 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0 0 8px; }
+  p { margin: 0 0 28px; color: var(--doux); font-size: 14px; }
+  label { display: block; font-size: 13px; margin: 0 0 6px; }
+  input {
+    width: 100%; height: 46px; padding: 0 14px; margin: 0 0 18px;
+    border: 1px solid var(--trait); border-radius: 12px; font: inherit; font-size: 15px; color: var(--encre);
+  }
+  input:focus { outline: 1.5px solid var(--encre); outline-offset: 1px; }
+  button {
+    width: 100%; height: 48px; margin-top: 6px; border: 0; border-radius: 99px;
+    background: var(--encre); color: #fff; font: inherit; font-size: 15px; cursor: pointer;
+  }
+  .erreur { display: none; color: var(--alerte); margin: 0 0 18px; font-size: 14px; }
+  .erreur.visible { display: block; }
+  a { color: var(--doux); font-size: 13px; display: inline-block; margin-top: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/images/65c68ba94f399f9196cc2242_logo-light-mode.svg" alt="My Properties">
+  <h1>Login</h1>
+  <p>Gestion des annonces, réservée aux courtiers.</p>
+  <div class="erreur" id="erreur" role="alert">Adresse ou mot de passe incorrect.</div>
+  <form method="post" action="/gestion/connexion">
+    <label for="email">Adresse e-mail</label>
+    <input id="email" name="email" type="email" autocomplete="username" required autofocus>
+    <label for="pass">Mot de passe</label>
+    <input id="pass" name="pass" type="password" autocomplete="current-password" required>
+    <button type="submit">Se connecter</button>
+  </form>
+  <a href="/">Retour au site</a>
+</main>
+<script>
+  if (new URLSearchParams(location.search).has("erreur")) {
+    document.getElementById("erreur").classList.add("visible");
+  }
+</script>
+</body>
+</html>

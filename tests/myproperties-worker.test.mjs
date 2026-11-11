@@ -284,7 +284,12 @@ const DEUX = [
   { chemin: "/property/bien-a", cle: "AAA", photos: ["/images/a-01.jpg"] },
   { chemin: "/property/bien-b", cle: "BBB", photos: ["/images/b-01.jpg"] },
 ];
-const copie = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mp-")), "_worker.js");
+const dossierCopie = fs.mkdtempSync(path.join(os.tmpdir(), "mp-"));
+const copie = path.join(dossierCopie, "_worker.js");
+// Le worker importe la gestion : la copie l'emporte avec elle.
+fs.mkdirSync(path.join(dossierCopie, "gestion"));
+fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", "serveur.mjs"),
+  path.join(dossierCopie, "gestion", "serveur.mjs"));
 fs.writeFileSync(copie, source.replace(
   /const BIENS_PROTEGES = .*?\];/s,
   "const BIENS_PROTEGES = " + JSON.stringify(DEUX) + ";"));

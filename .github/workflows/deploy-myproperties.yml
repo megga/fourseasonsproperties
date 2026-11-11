@@ -24,8 +24,15 @@ on:
         description: "Rattacher myproperties.ch (+ www) au projet Pages"
         type: boolean
         default: true
-  # Déclenchement au push retiré à la migration vers ce dépôt : il n'a pas
-  # encore les secrets Cloudflare, et la cible deviendra fourseasonsproperties.ch.
+  # Chaque enregistrement fait depuis la gestion (/gestion/) est un commit de
+  # config/myproperties-objets.json sur main : le site se régénère et repart.
+  push:
+    branches: [main]
+    paths:
+      - "config/**"
+      - "scripts/myproperties-*"
+      - "templates/myproperties/**"
+      - ".github/workflows/deploy-myproperties.yml"
 
 concurrency:
   group: deploy-myproperties-preview
@@ -41,9 +48,39 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # Pour recommiter les pages régénérées.
+      contents: write
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Régénérer le site depuis config/ et le vérifier
+        run: |
+          set -euo pipefail
+          pip install --quiet "beautifulsoup4==4.15.0"
+          bash scripts/myproperties-reconstruire.sh python3
+
+      # Le dépôt reste le reflet de ce qui est en ligne. Le commit fait avec le
+      # GITHUB_TOKEN ne relance pas ce workflow.
+      - name: Recommiter les pages régénérées
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain templates/myproperties)" ]; then
+            echo "Pages inchangées."; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898181+github-actions[bot]@users.noreply.github.com"
+          git add templates/myproperties
+          git commit -m "Pages régénérées après ${GITHUB_SHA::7}"
+          git pull --rebase --quiet origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Préparer le dossier de déploiement
         run: |
@@ -60,7 +97,7 @@ jobs:
           # Le marqueur du miroir ne parle qu'à la chaîne locale : il dit aux
           # scripts de laisser ce dossier tranquille. Il n'a rien à dire à un
           # visiteur.
-          rm -f "${DEPLOY_DIR}/en/.autonome"
+          rm -f "${DEPLOY_DIR}/en/.autonome" "${DEPLOY_DIR}/gestion/.autonome"
 
           echo "Fichiers à déployer : $(find "${DEPLOY_DIR}" -type f | wc -l)"
           echo "Poids : $(du -sh "${DEPLOY_DIR}" | cut -f1)"
@@ -70,7 +107,7 @@ jobs:
           set -euo pipefail
           fail=0
 
-          for reste in design-system en/.autonome; do
+          for reste in design-system en/.autonome gestion/.autonome; do
             if [ -e "${DEPLOY_DIR}/${reste}" ]; then
               echo "::error::${reste} est encore dans le dossier de déploiement"
               fail=1
@@ -85,13 +122,15 @@ jobs:
           # Le site est bilingue : chaque page française a sa jumelle anglaise.
           # Compter les deux vaut mieux qu'un total figé, qui échouerait à la
           # première page ajoutée.
-          fr=$(find "${DEPLOY_DIR}" -name '*.html' -not -path "${DEPLOY_DIR}/en/*" | wc -l)
+          # La gestion n'est pas une page du site : elle n'a pas de jumelle.
+          fr=$(find "${DEPLOY_DIR}" -name '*.html' -not -path "${DEPLOY_DIR}/en/*" -not -path "${DEPLOY_DIR}/gestion/*" | wc -l)
           en=$(find "${DEPLOY_DIR}/en" -name '*.html' | wc -l)
           echo "Pages : ${fr} en français, ${en} en anglais"
           [ "$fr" -gt 0 ] || { echo "::error::aucune page française"; fail=1; }
           [ "$fr" -eq "$en" ] || { echo "::error::les deux arbres n'ont pas le même compte"; fail=1; }
 
-          for attendu in _worker.js sitemap.xml robots.txt index.html en/index.html; do
+          for attendu in _worker.js sitemap.xml robots.txt index.html en/index.html \
+                         gestion/index.html gestion/connexion.html gestion/serveur.mjs; do
             test -f "${DEPLOY_DIR}/${attendu}" \
               || { echo "::error::${attendu} manquant"; fail=1; }
           done
