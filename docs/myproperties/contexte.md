@@ -285,12 +285,12 @@ renvoient rien.
       régénère le logo avec un crénage différent du SVG commité — 173,58 contre
       173,04 de large. Le fichier a été rétabli ; il faudrait figer la version
       qui a produit l'original.
-- [ ] **Changer le mot de passe de la préversion.** `MEGGA` est écrit dans
-      `_worker.js`, donc lisible par qui a le dépôt. Pour le changer sans
-      déploiement : Cloudflare → Pages → `myproperties-preview` → Settings →
-      Environment variables → Production → `MYPROPERTIES_ACCES`, en cochant
-      « Encrypt ». Les cookies déjà posés deviennent caducs d'eux-mêmes
-      (l'empreinte change).
+- [x] **Changer le mot de passe de la préversion.** Fait le 11.11.2026 :
+      `MYPROPERTIES_ACCES` est posé en secret sur `myproperties-preview`
+      (`npx wrangler pages secret put MYPROPERTIES_ACCES --project-name
+      myproperties-preview`). **Une variable ne prend effet qu'au déploiement
+      suivant** : il faut redéployer après l'avoir changée. `MEGGA`, écrit dans
+      `_worker.js`, ne sert plus que si la variable disparaît.
 - [ ] **Savoir que la préversion déréférence le site.** Toutes les pages
       répondent 401 tant que la porte est fermée : les moteurs vont
       progressivement sortir de leur index les URL déjà connues, et le
@@ -309,6 +309,44 @@ renvoient rien.
       le préfixe d'une politique gérée pour les robots d'IA — `Content-Signal`,
       puis un `Disallow: /` pour ClaudeBot, GPTBot, CCBot et consorts. Nos
       directives suivent, intactes. C'est un réglage de zone.
+
+## 8. La gestion des annonces (`/gestion/`)
+
+Le bouton « Login » du site (à la place de « Déposer une annonce », posé par
+`scripts/myproperties-login.py`) mène à `/gestion/` : l'application « My
+Properties Gestion v2 » de `megga/megga-erp`, branchée sur la vraie donnée.
+Un courtier y modifie ses annonces ; un compte `admin` les modifie toutes.
+
+**Le circuit.** Enregistrer = un commit de `config/myproperties-objets.json`
+sur `main` par l'API GitHub, au nom du courtier. Le workflow de déploiement
+rejoue alors `scripts/myproperties-reconstruire.sh` (toute la chaîne,
+vérifications comprises), recommite les pages régénérées et republie. Le site
+est à jour quelques minutes après l'enregistrement. Pas de base de données :
+l'historique des annonces est celui du dépôt.
+
+**Ce qui se modifie** : titre, accroche, description (paragraphes, intertitres
+« ## », listes « - »), prix ou loyer, en français et en anglais. Le prix
+anglais (`en.prix`) s'écrit tout seul. La forme des deux descriptions doit
+rester jumelle : le serveur refuse sinon.
+
+**Ce qui est masqué** : les modules de la maquette qui tournaient sur des
+données de démonstration (tableau de bord, agenda, pipeline, contacts, réseau
+off-market, statistiques, visites). Ils n'enregistraient rien.
+
+| Fichier | Rôle |
+|---|---|
+| `templates/myproperties/gestion/serveur.mjs` | connexion, sessions, API, écriture GitHub — importé par `_worker.js`, jamais servi |
+| `templates/myproperties/gestion/index.html` | l'application (adaptée du `.dc.html` de megga-erp) |
+| `templates/myproperties/gestion/donnees.js` | traduit la donnée du site dans la forme qu'attend l'application |
+| `scripts/gestion-compte.mjs` | fabrique l'entrée d'un compte (empreinte PBKDF2) |
+| `tests/gestion.test.mjs` | 35 cas : connexion, droits, conflits, validation, prix |
+
+**Variables** (Cloudflare Pages → `myproperties-preview`, en secret) :
+`GESTION_COMPTES` (tableau JSON des comptes), `GESTION_SECRET` (32 caractères
+au moins), `GESTION_GITHUB_TOKEN` (jeton à grain fin, « Contents: read and
+write » sur ce seul dépôt). Sans les deux premières, `/gestion/` répond 503.
+
+Le dossier porte un marqueur `.autonome` : la chaîne ne le touche pas.
 
 ## 7. Les prompts des portraits (Nano Banana)
 

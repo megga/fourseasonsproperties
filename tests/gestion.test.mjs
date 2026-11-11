@@ -1,0 +1,220 @@
+// Garde-fous de la gestion des annonces (templates/myproperties/gestion/serveur.mjs).
+//
+// La gestion écrit dans la donnée du site : une régression y publie de faux
+// prix, ou laisse un courtier réécrire l'annonce d'un autre. Ces cas passent
+// par le worker entier, avec une fausse API GitHub en mémoire.
+//
+// Usage : node tests/gestion.test.mjs
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const SITE = path.join(ICI, "..", "templates", "myproperties");
+const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
+const { fabriquerHash, formaterPrix } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+
+const DONNEES = fs.readFileSync(path.join(ICI, "..", "config", "myproperties-objets.json"), "utf8");
+const MDP = "mot-de-passe-de-test";
+const HASH = await fabriquerHash(MDP);
+const COMPTES = [
+  { courtier: "gregory-lyonnet", email: "gregory@myproperties.ch", role: "admin", hash: HASH },
+  { courtier: "lea-frossard", email: "lea@myproperties.ch", role: "courtier", hash: HASH },
+];
+const SECRET = "s".repeat(40);
+
+// Une fausse API GitHub : un fichier, son sha, et les commits reçus.
+function fauxGithub() {
+  const etat = { contenu: DONNEES, version: 1, commits: [] };
+  const sha = () => "sha-" + etat.version;
+  globalThis.fetch = async (url, options = {}) => {
+    if (!String(url).includes("/contents/config/myproperties-objets.json")) {
+      return new Response("{}", { status: 404 });
+    }
+    if ((options.method || "GET") === "GET") {
+      return Response.json({ sha: sha(), content: Buffer.from(etat.contenu).toString("base64") });
+    }
+    const corps = JSON.parse(options.body);
+    if (corps.sha !== sha()) return new Response("{}", { status: 409 });
+    etat.contenu = Buffer.from(corps.content, "base64").toString("utf8");
+    etat.version++;
+    etat.commits.push(corps);
+    return Response.json({ content: { sha: sha() } });
+  };
+  return etat;
+}
+
+function env(extra = {}) {
+  return {
+    GESTION_COMPTES: JSON.stringify(COMPTES),
+    GESTION_SECRET: SECRET,
+    GESTION_GITHUB_TOKEN: "jeton",
+    ...extra,
+    ASSETS: { fetch: (r) => new Response(`CONTENU:${new URL(r.url).pathname}`) },
+  };
+}
+
+const req = (chemin, options = {}) => new Request("https://myproperties.ch" + chemin, options);
+
+async function connecter(email, mdp = MDP, e = env()) {
+  const r = await worker.fetch(req("/gestion/connexion", { method: "POST", body: new URLSearchParams({ email, pass: mdp }) }), e);
+  const cookie = (r.headers.get("Set-Cookie") || "").split(";")[0];
+  return { r, cookie };
+}
+
+async function donnees(cookie, e = env()) {
+  return (await worker.fetch(req("/api/gestion/donnees", { headers: { Cookie: cookie } }), e)).json();
+}
+
+function modifier(cookie, slug, sha, champs, entetes = {}) {
+  return worker.fetch(req("/api/gestion/annonces/" + slug, {
+    method: "PUT",
+    headers: { Cookie: cookie, "Content-Type": "application/json", Origin: "https://myproperties.ch", ...entetes },
+    body: JSON.stringify({ sha, champs }),
+  }), env());
+}
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok) {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
+}
+
+// ── Configuration ──────────────────────────────────────────────
+console.log("— configuration —");
+cas("sans comptes ni secret, la gestion répond 503",
+  (await worker.fetch(req("/gestion/"), { ASSETS: env().ASSETS })).status === 503);
+cas("un secret trop court ferme aussi la porte",
+  (await worker.fetch(req("/gestion/"), env({ GESTION_SECRET: "court" }))).status === 503);
+cas("le code serveur ne se sert jamais",
+  (await worker.fetch(req("/gestion/serveur.mjs"), env())).status === 404);
+
+// ── Connexion ──────────────────────────────────────────────────
+console.log("\n— connexion —");
+fauxGithub();
+const sansSession = await worker.fetch(req("/gestion/"), env());
+cas("sans session, /gestion/ renvoie à la connexion",
+  sansSession.status === 303 && sansSession.headers.get("Location") === "/gestion/connexion");
+cas("sans session, l'API répond 401",
+  (await worker.fetch(req("/api/gestion/donnees"), env())).status === 401);
+cas("la page de connexion se sert sans session, hors de la porte du site",
+  (await (await worker.fetch(req("/gestion/connexion"), env())).text()) === "CONTENU:/gestion/connexion.html");
+const mauvais = await connecter("lea@myproperties.ch", "faux");
+cas("un mauvais mot de passe ne pose aucun cookie",
+  mauvais.r.headers.get("Location") === "/gestion/connexion?erreur=1" && !mauvais.cookie);
+const inconnu = await connecter("personne@exemple.ch");
+cas("une adresse inconnue est refusée de la même façon",
+  inconnu.r.headers.get("Location") === "/gestion/connexion?erreur=1" && !inconnu.cookie);
+const lea = await connecter("LEA@myproperties.ch");
+cas("le bon mot de passe ouvre une session (adresse sans casse)",
+  lea.r.status === 303 && lea.cookie.startsWith("mp_gestion="));
+cas("le cookie est HttpOnly, Secure et SameSite=Strict",
+  /HttpOnly/.test(lea.r.headers.get("Set-Cookie")) && /Secure/.test(lea.r.headers.get("Set-Cookie"))
+  && /SameSite=Strict/.test(lea.r.headers.get("Set-Cookie")));
+const falsifie = lea.cookie.replace(/.$/, (c) => (c === "A" ? "B" : "A"));
+cas("un cookie falsifié est refusé",
+  (await worker.fetch(req("/api/gestion/donnees", { headers: { Cookie: falsifie } }), env())).status === 401);
+cas("une session ne survit pas au changement de secret",
+  (await worker.fetch(req("/api/gestion/donnees", { headers: { Cookie: lea.cookie } }),
+    env({ GESTION_SECRET: "t".repeat(40) }))).status === 401);
+cas("les photos du site se servent sous /gestion/images/",
+  (await (await worker.fetch(req("/gestion/images/a.jpg", { headers: { Cookie: lea.cookie } }), env())).text())
+  === "CONTENU:/images/a.jpg");
+
+// ── Données ────────────────────────────────────────────────────
+console.log("\n— données —");
+let d = await donnees(lea.cookie);
+cas("les 33 annonces sont lues", d.annonces.length === 33);
+cas("la session dit qui est connecté", d.moi.courtier === "lea-frossard" && d.moi.role === "courtier");
+cas("la clé d'un mandat confidentiel ne sort jamais", !JSON.stringify(d).includes("cle_acces"));
+
+// ── Droits ─────────────────────────────────────────────────────
+console.log("\n— droits —");
+const deLea = d.annonces.find((a) => a.courtier === "lea-frossard");
+const deGregory = d.annonces.find((a) => a.courtier === "gregory-lyonnet");
+cas("un courtier ne modifie pas l'annonce d'un autre",
+  (await modifier(lea.cookie, deGregory.slug, d.sha, { titre: "Piratage" })).status === 403);
+cas("une autre origine est refusée",
+  (await modifier(lea.cookie, deLea.slug, d.sha, { titre: "X" }, { Origin: "https://ailleurs.example" })).status === 403);
+
+// ── Enregistrement ─────────────────────────────────────────────
+console.log("\n— enregistrement —");
+let gh = fauxGithub();
+d = await donnees(lea.cookie);
+let r = await modifier(lea.cookie, deLea.slug, d.sha, {
+  titre: "  Nouveau   titre ",
+  en: { titre: "New title" },
+  prix: { montant: 1950000, devise: "EUR" },
+});
+let ecrit = JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug);
+cas("un courtier modifie sa propre annonce", r.status === 200);
+cas("le titre est nettoyé des espaces en trop", ecrit.titre === "Nouveau titre" && ecrit.en.titre === "New title");
+cas("le prix s'écrit dans les deux langues",
+  ecrit.prix === (deLea.transaction === "location" ? "EUR 1’950’000.-/mois" : "EUR 1’950’000.-")
+  && ecrit.en.prix === (deLea.transaction === "location" ? "EUR 1,950,000 / month" : "EUR 1,950,000"));
+cas("le commit porte le nom du courtier", gh.commits[0].author.name === "Léa Frossard");
+const avant = JSON.parse(DONNEES), apres = JSON.parse(gh.contenu);
+avant.annonces.find((a) => a.slug === deLea.slug).titre = null;
+apres.annonces.find((a) => a.slug === deLea.slug).titre = null;
+for (const o of [avant, apres]) {
+  const a = o.annonces.find((x) => x.slug === deLea.slug);
+  a.prix = a.en.prix = a.en.titre = null;
+}
+cas("rien d'autre ne change dans le fichier", JSON.stringify(avant) === JSON.stringify(apres));
+cas("le fichier garde sa mise en forme", gh.contenu.startsWith('{\n  "courtiers": [') && gh.contenu.endsWith("}\n"));
+
+r = await modifier(lea.cookie, deLea.slug, d.sha, { titre: "Encore" });
+cas("un enregistrement sur une version dépassée répond 409", r.status === 409);
+
+gh = fauxGithub();
+d = await donnees(lea.cookie);
+r = await modifier(lea.cookie, deLea.slug, d.sha, { prix: { surDemande: true } });
+ecrit = JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug);
+cas("« sur demande » retire le prix anglais", r.status === 200 && ecrit.prix === "Prix sur demande" && !("prix" in ecrit.en));
+
+// ── Validation ─────────────────────────────────────────────────
+console.log("\n— validation —");
+gh = fauxGithub();
+d = await donnees(lea.cookie);
+const desc = deLea.description;
+const descEn = deLea.en.description;
+cas("une description qui casse la forme bilingue est refusée",
+  (await modifier(lea.cookie, deLea.slug, d.sha, { description: desc.concat(["Un paragraphe de plus."]) })).status === 400);
+cas("…mais passe avec sa jumelle anglaise",
+  (await modifier(lea.cookie, deLea.slug, d.sha, {
+    description: desc.concat(["Un paragraphe de plus."]),
+    en: { description: descEn.concat(["One more paragraph."]) },
+  })).status === 200);
+d = await donnees(lea.cookie);
+cas("intertitres et listes restent des blocs structurés",
+  JSON.stringify(d.annonces.find((a) => a.slug === deLea.slug).description.slice(0, desc.length)) === JSON.stringify(desc));
+cas("un titre vide est refusé", (await modifier(lea.cookie, deLea.slug, d.sha, { titre: "  " })).status === 400);
+cas("un prix négatif est refusé",
+  (await modifier(lea.cookie, deLea.slug, d.sha, { prix: { montant: -5, devise: "CHF" } })).status === 400);
+cas("une devise inconnue est refusée",
+  (await modifier(lea.cookie, deLea.slug, d.sha, { prix: { montant: 5, devise: "USD" } })).status === 400);
+cas("un refus n'écrit rien", gh.commits.length === 1);
+
+// ── Le compte admin ────────────────────────────────────────────
+console.log("\n— admin —");
+const greg = await connecter("gregory@myproperties.ch");
+d = await donnees(greg.cookie);
+cas("un compte admin modifie l'annonce d'un autre courtier",
+  (await modifier(greg.cookie, deLea.slug, d.sha, { titre: "Par Grégory" })).status === 200);
+
+// ── Le format des prix ─────────────────────────────────────────
+console.log("\n— prix —");
+const o = JSON.parse(DONNEES);
+cas("le format reproduit les 33 prix du site, en français et en anglais",
+  o.annonces.every((a) => {
+    const p = /\d/.test(a.prix)
+      ? formaterPrix({ montant: +a.prix.replace(/\D/g, ""), devise: /^EUR/.test(a.prix) ? "EUR" : "CHF" }, a.transaction)
+      : formaterPrix({ surDemande: true }, a.transaction);
+    return p.fr === a.prix && (p.en || undefined) === a.en.prix;
+  }));
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) process.exit(1);
