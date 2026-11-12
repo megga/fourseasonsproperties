@@ -68,7 +68,8 @@ export async function actions(request, env, route, config, session, github) {
         slug: c.slug, nom: c.nom, fonction: c.fonction, email: c.email || "", telephone: c.telephone || "",
         en: { fonction: (c.en || {}).fonction || c.fonction },
       })),
-      annonces: donnees.annonces.map(resume),
+      // Les masquées aussi, marquées : Alix peut les afficher de nouveau.
+      annonces: [...donnees.annonces.map(resume), ...(donnees.masquees || []).map((a) => ({ ...resume(a), masquee: true }))],
     });
   }
 
@@ -115,9 +116,9 @@ export async function actions(request, env, route, config, session, github) {
 
   if (!sous && methode === "GET") {
     const { textes, shas } = await lire(config, github);
-    const annonce = JSON.parse(textes[CHEMIN_DONNEES]).annonces.find((a) => a.slug === slug);
+    const { annonce, masquee } = trouverAnnonce(JSON.parse(textes[CHEMIN_DONNEES]), slug);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
-    return json({ sha: shas[CHEMIN_DONNEES], annonce: annoncePublique(annonce) });
+    return json({ sha: shas[CHEMIN_DONNEES], annonce: { ...annoncePublique(annonce), ...(masquee ? { masquee: true } : {}) } });
   }
 
   if (sous === "fiche" && methode === "GET") {

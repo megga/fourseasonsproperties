@@ -33,6 +33,7 @@ function reseau() {
     if (chemin === "/annonces/cologny-villa" && (o.method || "GET") === "GET") return Response.json({ sha: "sha-1", annonce: ANNONCE });
     if (chemin === "/annonces/cologny-villa" && o.method === "PUT") return Response.json({ sha: "sha-2", annonce: { ...ANNONCE, titre: "Nouveau", prix: "CHF 4’000’000.-" } });
     if (chemin === "/annonces/cologny-villa" && o.method === "DELETE") return Response.json({ supprimee: "cologny-villa", titre: "Villa avec vue" });
+    if (chemin === "/annonces/cologny-villa/visibilite" && o.method === "PUT") return Response.json({ masquee: JSON.parse(o.body).masquee, annonce: ANNONCE });
     if (chemin === "/annonces" && o.method === "POST") return Response.json({ annonce: { slug: "cologny-nouvelle" } }, { status: 201 });
     if (chemin === "/annonces/cologny-villa/photos") return Response.json({ photos: 14, enLigne: true }, { status: 201 });
     if (chemin === "/annonces/cologny-nouvelle/photos") return Response.json({ photos: o.body.getAll("fichier").length, enLigne: true }, { status: 201 });
@@ -42,7 +43,7 @@ function reseau() {
   };
   return requetes;
 }
-const etat = (extra = {}) => ({ compte: "gregory@myproperties.ch", medias: [], aSupprimer: null, derniere: null, tour: 1, ...extra });
+const etat = (extra = {}) => ({ compte: "gregory@myproperties.ch", medias: [], aConfirmer: null, derniere: null, tour: 1, ...extra });
 
 test("seul un numéro d'ANNONCES_COMPTES gère des annonces, quel que soit son format", () => {
   assert.equal(compteDe(ENV, "+41791112233"), "gregory@myproperties.ch");
@@ -137,15 +138,37 @@ test("les consignes disent comment créer une annonce d'un message vocal", () =>
 test("supprimer se fait en deux temps, jamais dans le même message", async () => {
   const requetes = reseau();
   const e = etat({ tour: 5 });
-  assert.match(await outilAnnonces(ENV, "supprimer_annonce", { slug: "cologny-villa" }, e), /À confirmer : « Villa avec vue », Cologny/);
-  await assert.rejects(outilAnnonces(ENV, "confirmer_suppression", { slug: "cologny-villa" }, e), /pas encore confirmé/);
+  assert.match(await outilAnnonces(ENV, "supprimer_annonce", { slug: "cologny-villa" }, e), /À confirmer \(supprimer\) : « Villa avec vue », Cologny/);
+  await assert.rejects(outilAnnonces(ENV, "confirmer_action", { slug: "cologny-villa" }, e), /pas encore confirmé/);
   assert.ok(!requetes.some((q) => q.methode === "DELETE"));
   e.tour = 6;
-  await assert.rejects(outilAnnonces(ENV, "confirmer_suppression", { slug: "autre" }, e), /aucune suppression demandée/);
-  assert.match(await outilAnnonces(ENV, "confirmer_suppression", { slug: "cologny-villa" }, e), /retirée du site/);
+  await assert.rejects(outilAnnonces(ENV, "confirmer_action", { slug: "autre" }, e), /aucun geste préparé/);
+  assert.match(await outilAnnonces(ENV, "confirmer_action", { slug: "cologny-villa" }, e), /supprimée/);
   assert.equal(requetes.filter((q) => q.methode === "DELETE").length, 1);
-  assert.equal(e.aSupprimer, null);
-  await assert.rejects(outilAnnonces(ENV, "confirmer_suppression", { slug: "cologny-villa" }, e), /aucune suppression demandée/);
+  assert.equal(e.aConfirmer, null);
+  await assert.rejects(outilAnnonces(ENV, "confirmer_action", { slug: "cologny-villa" }, e), /aucun geste préparé/);
+});
+
+test("retirer du site, c'est masquer : en deux temps aussi, et sans rien supprimer", async () => {
+  const requetes = reseau();
+  const e = etat({ tour: 2 });
+  assert.match(await outilAnnonces(ENV, "masquer_annonce", { slug: "cologny-villa", masquer: true }, e), /À confirmer \(masquer\).*reste dans la gestion/);
+  await assert.rejects(outilAnnonces(ENV, "confirmer_action", { slug: "cologny-villa" }, e), /pas encore confirmé/);
+  e.tour = 3;
+  assert.match(await outilAnnonces(ENV, "confirmer_action", { slug: "cologny-villa" }, e), /masquée/);
+  const put = requetes.find((q) => q.methode === "PUT");
+  assert.ok(put.url.endsWith("/annonces/cologny-villa/visibilite"));
+  assert.deepEqual(JSON.parse(put.corps), { masquee: true });
+  assert.ok(!requetes.some((q) => q.methode === "DELETE"));
+  // Déjà sur le site : rien à afficher, rien en attente.
+  assert.match(await outilAnnonces(ENV, "masquer_annonce", { slug: "cologny-villa", masquer: false }, e), /déjà sur le site/);
+  assert.equal(e.aConfirmer, null);
+});
+
+test("les consignes : retirer du site, c'est masquer ; supprimer seulement sur demande explicite", () => {
+  assert.match(CONSIGNES_ANNONCES, /Retirer une annonce du site[^\n]*masquer_annonce/);
+  assert.match(CONSIGNES_ANNONCES, /supprime-la définitivement/);
+  assert.match(CONSIGNES_ANNONCES, /toujours après confirmation/);
 });
 
 test("les photos reçues partent en un seul envoi multipart vers la gestion", async () => {
@@ -202,5 +225,5 @@ test("photos et documents reçus gardent leur identifiant chez Meta", () => {
 
 test("les outils des courtiers ont des noms distincts de ceux du support", () => {
   const noms = OUTILS_ANNONCES.map((o) => o.name);
-  assert.deepEqual(noms, ["lister_annonces", "voir_annonce", "modifier_annonce", "creer_annonce", "supprimer_annonce", "confirmer_suppression", "ajouter_photos", "fiche_pdf", "ajouter_document", "message_client", "couverture_photo", "ordonner_photos", "retirer_photos"]);
+  assert.deepEqual(noms, ["lister_annonces", "voir_annonce", "modifier_annonce", "creer_annonce", "masquer_annonce", "supprimer_annonce", "confirmer_action", "ajouter_photos", "fiche_pdf", "ajouter_document", "message_client", "couverture_photo", "ordonner_photos", "retirer_photos"]);
 });
