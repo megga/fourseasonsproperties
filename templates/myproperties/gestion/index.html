@@ -189,23 +189,25 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 </sc-if>
 
 <sc-if value="{{ isPortfolio }}">
-  <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:28px">
+  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:24px;margin-bottom:22px">
     <div style="display:flex;gap:38px">
       <sc-for list="{{ pf.types }}" as="t" hint-placeholder-count="4"><div onClick="{{ t.go }}" style="cursor:pointer;color:{{ t.fg }};font-style:{{ t.fs }};font-family:'Instrument Serif',serif;letter-spacing:-.01em;color:#0c1836;font-size:30px;line-height:1.1;white-space:nowrap;transition:color .3s ease-in-out">{{ t.label }}</div></sc-for>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;padding-bottom:12px;flex-wrap:wrap">
-      <sc-if value="{{ pf.canCreate }}"><button onClick="{{ pf.newAnnonce }}" style="height:42px;padding:0 20px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff">Nouvelle annonce</button></sc-if>
-      <select value="{{ pf.fCom }}" onChange="{{ pf.setCom }}" style="height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea"><option value="">Toutes les communes</option><option value="Cologny">Cologny</option><option value="Vandœuvres">Vandœuvres</option><option value="Genève">Genève</option><option value="Corsier">Corsier</option><option value="Conches">Conches</option><option value="Troinex">Troinex</option><option value="Satigny">Satigny</option><option value="Perroy">Perroy</option><option value="Chamonix">Chamonix</option></select>
-      <select value="{{ pf.fSale }}" onChange="{{ pf.setSale }}" style="height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea"><option value="">Vente et location</option><option value="V">À vendre</option><option value="L">À louer</option></select>
-      <select value="{{ pf.fAgent }}" onChange="{{ pf.setAgent }}" style="height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea"><option value="">Tous les courtiers</option><sc-for list="{{ pf.agents }}" as="a" hint-placeholder-count="3"><option value="{{ a.id }}">{{ a.nom }}</option></sc-for></select>
-      <select value="{{ pf.sort }}" onChange="{{ pf.setSort }}" style="height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea"><option value="recent">Mise en vente récente</option><option value="prix">Prix décroissant</option><option value="surface">Surface décroissante</option></select>
-      <div style="display:flex;border:1px solid #e2ddd5;border-radius:99px;overflow:hidden;background:#fff">
-        <div onClick="{{ pf.lg.go }}" style="padding:0 18px;height:40px;display:flex;align-items:center;cursor:pointer;background:{{ pf.lg.bg }};color:{{ pf.lg.fg }};transition:background .3s ease-in-out,color .3s ease-in-out">Grille</div>
-        <div onClick="{{ pf.ll.go }}" style="padding:0 18px;height:40px;display:flex;align-items:center;cursor:pointer;background:{{ pf.ll.bg }};color:{{ pf.ll.fg }};transition:background .3s ease-in-out,color .3s ease-in-out">Liste</div>
-      </div>
+    <div style="display:flex;gap:16px">
+      <div onClick="{{ pf.lg.go }}" style="cursor:pointer;color:{{ pf.lg.fg }};transition:color .3s ease-in-out">Grille</div>
+      <div onClick="{{ pf.ll.go }}" style="cursor:pointer;color:{{ pf.ll.fg }};transition:color .3s ease-in-out">Liste</div>
     </div>
   </div>
-  <div style="font-family:'Instrument Serif',serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.05;margin-bottom:28px">{{ pf.cntA }}<em style="font-style:italic;color:#2a5db0">{{ pf.cntB }}</em></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:28px">
+    <div style="font-family:'Instrument Serif',serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.05;white-space:nowrap">{{ pf.cntA }}<em style="font-style:italic;color:#2a5db0">{{ pf.cntB }}</em></div>
+    <div style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;justify-content:flex-end">
+      <select value="{{ pf.fCom }}" onChange="{{ pf.setCom }}" style="height:36px;border:0;border-radius:99px;padding:0 12px;background:transparent;color:#0c1836;cursor:pointer;transition:background .3s ease-in-out" style-hover="background:#f6f1ea"><option value="">Toutes les communes</option><sc-for list="{{ pf.coms }}" as="c" hint-placeholder-count="3"><option value="{{ c }}">{{ c }}</option></sc-for></select>
+      <select value="{{ pf.fSale }}" onChange="{{ pf.setSale }}" style="height:36px;border:0;border-radius:99px;padding:0 12px;background:transparent;color:#0c1836;cursor:pointer;transition:background .3s ease-in-out" style-hover="background:#f6f1ea"><option value="">Vente et location</option><option value="V">À vendre</option><option value="L">À louer</option></select>
+      <select value="{{ pf.fAgent }}" onChange="{{ pf.setAgent }}" style="height:36px;border:0;border-radius:99px;padding:0 12px;background:transparent;color:#0c1836;cursor:pointer;transition:background .3s ease-in-out" style-hover="background:#f6f1ea"><option value="">Tous les courtiers</option><sc-for list="{{ pf.agents }}" as="a" hint-placeholder-count="3"><option value="{{ a.id }}">{{ a.nom }}</option></sc-for></select>
+      <select value="{{ pf.sort }}" onChange="{{ pf.setSort }}" style="height:36px;border:0;border-radius:99px;padding:0 12px;background:transparent;color:#0c1836;cursor:pointer;transition:background .3s ease-in-out" style-hover="background:#f6f1ea"><option value="recent">Les plus récents</option><option value="prix">Prix décroissant</option><option value="surface">Surface décroissante</option></select>
+      <sc-if value="{{ pf.canCreate }}"><button onClick="{{ pf.newAnnonce }}" style="height:42px;margin-left:14px;padding:0 20px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;transition:background .3s ease-in-out" style-hover="background:#242f4a">Nouvelle annonce</button></sc-if>
+    </div>
+  </div>
   <sc-if value="{{ pf.hasQ }}"><div style="display:inline-flex;align-items:center;gap:10px;margin:-6px 0 18px;padding:6px 8px 6px 14px;border-radius:99px;background:#e3efff;color:#0c1836">Recherche : {{ pf.q }}<span onClick="{{ pf.clearQ }}" style="cursor:pointer;width:22px;height:22px;border-radius:50%;background:#ffffff;display:flex;align-items:center;justify-content:center">×</span></div></sc-if>
   <sc-if value="{{ pf.hasSel }}">
     <div style="position:sticky;top:-8px;z-index:5;display:flex;align-items:center;gap:12px;background:#0c1836;color:#ffffff;padding:12px 16px 12px 22px;border-radius:14px;margin-bottom:20px;box-shadow:0 12px 30px rgba(12,24,54,.25)">
@@ -1937,8 +1939,10 @@ class Component extends DCLogic {
       canCreate:!!window.MPG_GESTION, newAnnonce:() => this.openModal('creer'),
       fCom:s.fCom, fCat:s.fCat, fSale:s.fSale, fAgent:s.fAgent, sort:s.sort,
       setCom:e => this.setState({fCom:e.target.value}), setCat:e => this.setState({fCat:e.target.value}), setSale:e => this.setState({fSale:e.target.value}), setAgent:e => this.setState({fAgent:e.target.value}), setSort:e => this.setState({sort:e.target.value}),
-      lg:{bg:s.layout === 'grille' ? '#0c1836' : '#fff', fg:s.layout === 'grille' ? '#fff' : '#0c1836', go:() => this.setState({layout:'grille'})},
-      ll:{bg:s.layout === 'liste' ? '#0c1836' : '#fff', fg:s.layout === 'liste' ? '#fff' : '#0c1836', go:() => this.setState({layout:'liste'})},
+      lg:{fg:s.layout === 'grille' ? '#0c1836' : '#a3a3ad', go:() => this.setState({layout:'grille'})},
+      ll:{fg:s.layout === 'liste' ? '#0c1836' : '#a3a3ad', go:() => this.setState({layout:'liste'})},
+      // Les communes des biens du portefeuille, pas une liste figée.
+      coms:[...new Set(this.all().filter(d => ['Mandat signé','En commercialisation','Offre en cours'].includes(d.stage) && this.inScope(d.agent)).map(d => d.commune).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')),
       hasSel:sel.length > 0, selCount:sel.length, selClear:() => this.setState({sel:[]}),
       selSend:() => this.openModal('send', {ids:sel}), selReassign:() => this.openModal('reassign', {ids:sel}),
       selAll:() => this.setState({sel:cards.map(c => c.id)}),
