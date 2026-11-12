@@ -120,7 +120,8 @@ export function creerAnnonce(donnees, champs, session) {
 
   const base = slugifier(`${facette.valeur} ${champs.titre}`) || facette.valeur;
   let slug = base;
-  for (let i = 2; donnees.annonces.some((a) => a.slug === slug); i++) slug = `${base}-${i}`;
+  const pris = (x) => donnees.annonces.some((a) => a.slug === x) || (donnees.masquees || []).some((a) => a.slug === x);
+  for (let i = 2; pris(slug); i++) slug = `${base}-${i}`;
 
   const m2 = (n, sep) => (n == null ? null : `${milliers(n, sep)} m²`);
   const lignes = [
@@ -191,9 +192,44 @@ export function creerAnnonce(donnees, champs, session) {
 
 // ─── Supprimer ───────────────────────────────────────────────────
 
-/** Retire l'annonce de la donnée. Rend les fichiers R2 qui ne servent plus. */
+// ─── Masquer ─────────────────────────────────────────────────────
+//
+// Une annonce masquée quitte « annonces » pour « masquees », que la chaîne du
+// site ne lit pas : plus de fiche, plus de carte, plus de compte dans les
+// facettes. Elle reste dans la gestion, avec ses photos et ses documents, et
+// revient telle quelle quand on l'affiche de nouveau.
+
+/** L'annonce, affichée ou masquée, avec sa liste. */
+export function trouverAnnonce(donnees, slug) {
+  const affichee = donnees.annonces.find((a) => a.slug === slug);
+  if (affichee) return { annonce: affichee, masquee: false };
+  const masquee = (donnees.masquees || []).find((a) => a.slug === slug);
+  return masquee ? { annonce: masquee, masquee: true } : { annonce: null, masquee: false };
+}
+
+/** Masque ou affiche l'annonce. Rend false si elle était déjà dans cet état. */
+export function masquerAnnonce(donnees, annonce, masquer) {
+  const dedans = (liste) => (liste || []).includes(annonce);
+  if (masquer ? dedans(donnees.masquees) : dedans(donnees.annonces)) return false;
+  if (masquer) {
+    donnees.annonces = donnees.annonces.filter((a) => a !== annonce);
+    donnees.masquees = [...(donnees.masquees || []), annonce];
+  } else {
+    donnees.masquees = donnees.masquees.filter((a) => a !== annonce);
+    donnees.annonces = [...donnees.annonces, annonce];
+  }
+  if (!donnees.masquees.length) delete donnees.masquees;
+  resumesAnglais(donnees);
+  return true;
+}
+
+/** Retire l'annonce de la donnée, affichée ou masquée. Rend les fichiers R2 qui ne servent plus. */
 export function supprimerAnnonce(donnees, annonce) {
   donnees.annonces = donnees.annonces.filter((a) => a !== annonce);
+  if (donnees.masquees) {
+    donnees.masquees = donnees.masquees.filter((a) => a !== annonce);
+    if (!donnees.masquees.length) delete donnees.masquees;
+  }
   resumesAnglais(donnees);
   return [
     ...(annonce.photos || []).map(([f]) => f),

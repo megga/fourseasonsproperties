@@ -285,6 +285,36 @@ cas("…et se sert en PDF une fois la porte ouverte",
 page = await worker.fetch(req("/documents/..%2Fconfig.pdf", { headers: { Cookie: cookie } }), env());
 cas("un chemin qui sort de documents/ n'est pas servi", page.status === 404);
 
+// ── Masquer, afficher ──────────────────────────────────────────
+console.log("\nmasquer, afficher");
+const visibilite = (s2, masquee, entetes = alix()) => appel(`/api/gestion/annonces/${s2}/visibilite`, { methode: "PUT", entetes, corps: { masquee } });
+const aMasquer = gh.donnees().annonces.find((a) => a.courtier === "gregory-lyonnet" && a.slug !== slug && a.photos.length && a.localite_slug !== "cologny");
+const communeM = aMasquer.localite_slug;
+const resumeAvant = gh.donnees().facettes.find((f) => f.valeur === communeM).en.resume;
+res = await visibilite(aMasquer.slug, true);
+let dd = gh.donnees();
+cas("masquer : l'annonce quitte « annonces » pour « masquees », d'un commit",
+  res.status === 200 && res.corps.masquee === true && !dd.annonces.some((a) => a.slug === aMasquer.slug) && dd.masquees.some((a) => a.slug === aMasquer.slug));
+cas("…et la facette de sa commune se recompte",
+  dd.facettes.find((f) => f.valeur === communeM).en.resume !== resumeAvant);
+cas("masquer deux fois répond 400", (await visibilite(aMasquer.slug, true)).status === 400);
+cas("une valeur illisible répond 400", (await appel(`/api/gestion/annonces/${aMasquer.slug}/visibilite`, { methode: "PUT", entetes: alix(), corps: { masquee: "oui" } })).status === 400);
+cas("un courtier ne masque pas l'annonce d'un autre",
+  (await visibilite(dd.annonces.find((a) => a.courtier === "gregory-lyonnet").slug, true, alix("lea@fourseasonsproperties.ch"))).status === 403);
+const donneesGestion = (await appel("/api/gestion/donnees", { entetes: alix() })).corps;
+cas("la gestion voit toujours l'annonce masquée, marquée comme telle",
+  donneesGestion.annonces.some((a) => a.slug === aMasquer.slug && a.masquee === true));
+res = await visibilite(aMasquer.slug, false);
+dd = gh.donnees();
+cas("afficher : elle revient, et « masquees » disparaît quand elle est vide",
+  res.status === 200 && dd.annonces.some((a) => a.slug === aMasquer.slug) && !("masquees" in dd)
+  && dd.facettes.find((f) => f.valeur === communeM).en.resume === resumeAvant);
+await visibilite(aMasquer.slug, true);
+res = await appel(`/api/gestion/annonces/${aMasquer.slug}`, { methode: "DELETE", entetes: alix() });
+dd = gh.donnees();
+cas("une annonce masquée se supprime aussi", res.status === 200 && !dd.annonces.some((a) => a.slug === aMasquer.slug) && !("masquees" in dd));
+cas("…et les facettes se recomptent sans elle", dd.facettes.find((f) => f.valeur === communeM).en.resume !== resumeAvant);
+
 // ── Supprimer ──────────────────────────────────────────────────
 console.log("\n— supprimer —");
 const deLea = gh.donnees().annonces.find((a) => a.courtier === "lea-frossard");

@@ -54,7 +54,9 @@
       ref: a.reference || "",
       agent: a.courtier,
       photos: (a.photos || []).map((ph) => ph[0]),
-      stage: "En commercialisation",
+      // Masquée : hors du site, gardée dans la gestion.
+      masquee: !!a.masquee,
+      stage: a.masquee ? "Masquée" : "En commercialisation",
       depuis: null,
       mandat: null,
       offmarket: !!a.prive,
@@ -155,6 +157,12 @@
     return { annonce: r.annonce, bien: bien(r.annonce) };
   }
 
+  /** Masque l'annonce du site, ou l'affiche de nouveau. */
+  async function masquer(slug, masquee) {
+    const r = await appeler("PUT", "/annonces/" + encodeURIComponent(slug) + "/visibilite", { masquee });
+    return { annonce: r.annonce, bien: bien(r.annonce) };
+  }
+
   async function supprimer(slug) {
     await appeler("DELETE", "/annonces/" + encodeURIComponent(slug));
     delete window.MPG_GESTION.annonces[slug];
@@ -248,7 +256,7 @@
       d.annonces.forEach((a) => (annonces[a.slug] = a));
       window.MPG_GESTION = {
         sha: d.sha, moi: d.moi, choix: d.choix, annonces,
-        enregistrer, creer, supprimer, ajouterPhotos, ajouterDocument, versTexte, depuisTexte, forme,
+        enregistrer, creer, supprimer, masquer, ajouterPhotos, ajouterDocument, versTexte, depuisTexte, forme,
         acces, motDePasseSite, accesBien, genererMotDePasse, copierAcces, copierTexte,
       };
       window.MPG = {

@@ -234,7 +234,8 @@ async function api(request, env, config, session, github) {
       sha: shas[CHEMIN_DONNEES],
       courtiers: donnees.courtiers,
       choix: choix(donnees),
-      annonces: donnees.annonces.map(annoncePublique),
+      // Les masquées aussi : la gestion les montre, pour les afficher de nouveau ou les supprimer.
+      annonces: [...donnees.annonces.map(annoncePublique), ...(donnees.masquees || []).map((a) => ({ ...annoncePublique(a), masquee: true }))],
     });
   }
 
