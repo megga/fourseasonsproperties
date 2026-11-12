@@ -9,7 +9,8 @@
 //   GET    /api/gestion/annonces/<slug>           une annonce entière
 //   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → la fiche à mettre en page (PDF d'Alix)
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
-//   DELETE /api/gestion/annonces/<slug>           retire l'annonce du site
+//   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche
+//   DELETE /api/gestion/annonces/<slug>           supprime l'annonce, affichée ou masquée
 //   POST   /api/gestion/annonces/<slug>/photos    corps = l'image ; ?legende=&legende_en=
 //                                                 ou multipart, un champ « fichier » par photo (25 au plus),
 //                                                 et un champ « legende » par photo, dans le même ordre
@@ -35,7 +36,7 @@ import { CHEMIN_DONNEES, CHEMIN_R2, lire, modifierDepot, versJson } from "./depo
 import {
   MAX_DOCUMENTS, MAX_PHOTOS, POIDS_DOCUMENT, POIDS_PHOTO,
   ajouterDocument, ajouterPhoto, choix, creerAnnonce, estPdf, listeR2, nomDocument, nomPhoto,
-  resumesAnglais, supprimerAnnonce, typePhoto,
+  masquerAnnonce, resumesAnglais, supprimerAnnonce, trouverAnnonce, typePhoto,
 } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
@@ -108,7 +109,7 @@ export async function actions(request, env, route, config, session, github) {
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false }, 201);
   }
 
-  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|fiche))?$/);
+  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|fiche|visibilite))?$/);
   if (!m) return json({ erreur: "Introuvable." }, 404);
   const [, slug, sous] = m;
 
@@ -131,13 +132,38 @@ export async function actions(request, env, route, config, session, github) {
     return json({ fiche: ficheDe(annonce, { langue, chassis: JSON.parse(textes[CHEMIN_CHASSIS]), communes, contact }) });
   }
 
+  if (sous === "visibilite" && methode === "PUT") {
+    const corps = await request.json().catch(() => null);
+    if (typeof corps?.masquee !== "boolean") return json({ erreur: "Il faut masquee: true ou false." }, 400);
+    let annonce;
+    const r = await modifierDepot(config, github, {
+      fichiers: [CHEMIN_DONNEES],
+      modifier: (textes) => {
+        const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+        ({ annonce } = trouverAnnonce(donnees, slug));
+        if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+        if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+        if (!masquerAnnonce(donnees, annonce, corps.masquee)) {
+          return { statut: 400, erreur: corps.masquee ? "L'annonce est déjà masquée." : "L'annonce est déjà affichée." };
+        }
+        return {
+          auteur: auteurDe(donnees, session),
+          fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+          message: `Annonce ${slug} ${corps.masquee ? "masquée" : "affichée de nouveau"} ${provenance(session)}`,
+        };
+      },
+    });
+    if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+    return json({ sha: r.sha, masquee: corps.masquee, annonce: { ...annoncePublique(annonce), ...(corps.masquee ? { masquee: true } : {}) } });
+  }
+
   if (!sous && methode === "DELETE") {
     let titre;
     const r = await modifierDepot(config, github, {
       fichiers: AVEC_R2,
       modifier: (textes) => {
         const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-        const annonce = donnees.annonces.find((a) => a.slug === slug);
+        const { annonce } = trouverAnnonce(donnees, slug);
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
         titre = annonce.titre;
@@ -145,7 +171,7 @@ export async function actions(request, env, route, config, session, github) {
         return {
           auteur: auteurDe(donnees, session),
           fichiers: { [CHEMIN_DONNEES]: versJson(donnees), [CHEMIN_R2]: listeR2(textes[CHEMIN_R2], [], liberes) },
-          message: `Annonce ${slug} retirée du site ${provenance(session)}`,
+          message: `Annonce ${slug} supprimée ${provenance(session)}`,
         };
       },
     });

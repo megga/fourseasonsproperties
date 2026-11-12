@@ -260,6 +260,8 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     <div style="flex:1"></div>
     <sc-if value="{{ fiche.hasSite }}"><a href="{{ fiche.siteHref }}" target="_blank" style="height:42px;padding:0 16px;display:flex;align-items:center;white-space:nowrap;color:#0c1836;text-decoration:none;opacity:.75;transition:opacity .3s ease-in-out" style-hover="opacity:1">Voir sur le site ↗</a></sc-if>
     <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.acces }}" title="Qui peut voir cette annonce" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ fiche.accesLabel }}</button></sc-if>
+    <sc-if value="{{ fiche.canMasquer }}"><button onClick="{{ fiche.masquer }}" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Masquer du site</button></sc-if>
+    <sc-if value="{{ fiche.canAfficher }}"><button onClick="{{ fiche.afficher }}" style="height:42px;padding:0 22px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;white-space:nowrap;transition:background .3s ease-in-out" style-hover="background:#242f4a">Afficher sur le site</button></sc-if>
     <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.editAnnonce }}" style="height:42px;padding:0 22px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;white-space:nowrap;transition:background .3s ease-in-out" style-hover="background:#242f4a">Modifier l’annonce</button></sc-if>
   </div>
   <div style="position:relative;aspect-ratio:2.1/1;border-radius:12px;overflow:hidden;background:#efeff3 url({{ fiche.photo }}) center/cover">
@@ -396,7 +398,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     </div>
   </sc-if>
 
-  <sc-if value="{{ fiche.canEdit }}"><div style="margin-top:72px;text-align:center"><span onClick="{{ fiche.retirer }}" style="cursor:pointer;color:#a3262a;opacity:.7;transition:opacity .3s ease-in-out" style-hover="opacity:1">Retirer l’annonce du site</span></div></sc-if>
+  <sc-if value="{{ fiche.canGerer }}"><div style="margin-top:72px;text-align:center"><span onClick="{{ fiche.retirer }}" style="cursor:pointer;color:#a3262a;opacity:.7;transition:opacity .3s ease-in-out" style-hover="opacity:1">Supprimer définitivement</span></div></sc-if>
 
   <sc-if value="{{ fiche.isHisto }}">
     <div style="background:#fffaf7;border-radius:14px;padding:14px 26px 14px">
@@ -1705,7 +1707,7 @@ class Component extends DCLogic {
   photo(d) { return d && d.photos && d.photos[0] ? 'images/' + d.photos[0] : ''; }
   chip(l) {
     const m = {vert:['#e3efff','#0c1836'],amb:['#fff4d6','#8a5a00'],rou:['#ffe9ec','#b3243a'],bleu:['#e3efff','#2a5db0'],gris:['#efeff3','#51515c'],nav:['#0c1836','#ffffff'],noir:['#232327','#ffffff'],or:['#fff4d6','#8a5a00']};
-    const k = ({Actif:'vert','Signé':'vert',Chaud:'vert','Confirmée':'vert',Ouvert:'vert','Reçu':'vert','Expire bientôt':'amb','Tiède':'amb','À confirmer':'amb','À signer':'amb','En attente':'amb','NDA en attente':'amb','Envoyé':'bleu','Expiré':'rou',Manquant:'rou',Froid:'gris','Effectuée':'gris',Prospect:'gris',Estimation:'bleu','Mandat signé':'amb','En commercialisation':'vert','Offre en cours':'nav',Vendu:'noir','Off market':'or',Actif2:'vert'})[l] || 'gris';
+    const k = ({Actif:'vert','Signé':'vert',Chaud:'vert','Confirmée':'vert',Ouvert:'vert','Reçu':'vert','Expire bientôt':'amb','Tiède':'amb','À confirmer':'amb','À signer':'amb','En attente':'amb','NDA en attente':'amb','Envoyé':'bleu','Expiré':'rou',Manquant:'rou',Froid:'gris','Effectuée':'gris',Prospect:'gris',Estimation:'bleu','Mandat signé':'amb','En commercialisation':'vert',Masquée:'gris','Offre en cours':'nav',Vendu:'noir','Off market':'or',Actif2:'vert'})[l] || 'gris';
     return {cl:l, cbg:m[k][0], cfg:m[k][1]};
   }
   pTxt(d) { if (d.sale === 'L') return this.chf(d.loyer) + ' / mois'; if (d.prix) return this.chf(d.prix, d.devise); if (d.estim) return 'Estimé ' + this.mio(d.estim); return 'Prix sur demande'; }
@@ -1784,7 +1786,7 @@ class Component extends DCLogic {
       }).catch(e => { this.setForm('charge', false); this.say(e.message); });
     }
     if (kind === 'document') f = {fichier:null, titre:'Plaquette', titreEn:'Brochure', enCours:false};
-    if (kind === 'retirer') f = {enCours:false};
+    if (kind === 'retirer' || kind === 'masquer' || kind === 'afficher') f = {enCours:false};
     if (kind === 'reassign') f = {to:'', motif:'Réorganisation du portefeuille', ctx:true, vis:true, docs:true, note:''};
     if (kind === 'send') f = {contact: ctx.contact || (mine[0] || D.contacts[0] || {}).id, canal:'E-mail', msg:null, hide:false, exp:'14', done:false, link:''};
     if (kind === 'cocourt') f = {dossier: ctx.dossier || '', partner:'pa1', split:50, expire:'2026-12-31', nda:true, done:false};
@@ -1830,7 +1832,7 @@ class Component extends DCLogic {
     const s = this.state, D = this.D(), me = this.cour(s.me);
     const biens = D.biens.filter(b => this.inScope(b.agent));
     const cnt = {
-      portfolio: this.all().filter(d => this.inScope(d.agent) && ['Mandat signé','En commercialisation','Offre en cours'].includes(d.stage)).length,
+      portfolio: this.all().filter(d => this.inScope(d.agent) && ['Mandat signé','En commercialisation','Offre en cours','Masquée'].includes(d.stage)).length,
       contacts: D.contacts.filter(c => this.inScope(c.agent) && c.chal === 'Chaud').length,
       docs: biens.filter(b => this.mand(b).label !== 'Actif').length,
       offmarket: this.all().filter(d => d.offmarket && this.inScope(d.agent)).length,
@@ -1914,7 +1916,7 @@ class Component extends DCLogic {
 
   vPortfolio() {
     const s = this.state, q = s.q.toLowerCase();
-    let list = this.all().filter(d => ['Mandat signé','En commercialisation','Offre en cours'].includes(d.stage) && this.inScope(d.agent));
+    let list = this.all().filter(d => ['Mandat signé','En commercialisation','Offre en cours','Masquée'].includes(d.stage) && this.inScope(d.agent));
     if (q) list = list.filter(d => (d.titre + ' ' + d.commune + ' ' + (d.ref || '') + ' ' + (d.type || d.cat)).toLowerCase().includes(q));
     if (s.fCom) list = list.filter(d => d.commune === s.fCom);
     if (s.fCat) list = list.filter(d => d.cat === s.fCat);
@@ -1985,10 +1987,14 @@ class Component extends DCLogic {
       histo:hist.map(h => ({when:this.dty(h.d) + ' à ' + h.d.slice(11), who:h.who, text:h.text})),
       menuOpen:s.menu, menu, toggleMenu:() => this.setState({menu:!s.menu}),
       back:() => this.setState({ficheId:null, menu:false}),
-      hasSite:!!f.slug, siteHref:f.slug ? '/property/' + f.slug : '', canEditPrix:false, editPrix:() => this.openModal('prix', {bien:f.id}),
-      canEdit:this.peutModifier(f), editAnnonce:() => this.openModal('annonce', {bien:f.id}), acces:() => this.openModal('acces', {bien:f.id}),
-      accesLabel:f.offmarket ? 'Accès privé' : 'Accès public', canAddPh:this.peutModifier(f) && !!photos[idx], cur:this.peutModifier(f) ? 'pointer' : 'default',
-      videTxt:this.peutModifier(f) ? 'Ajouter des photos' : 'Pas encore de photo',
+      hasSite:!!f.slug && !f.masquee, siteHref:f.slug ? '/property/' + f.slug : '', canEditPrix:false, editPrix:() => this.openModal('prix', {bien:f.id}),
+      // Une annonce masquée ne se modifie pas : on l'affiche de nouveau, ou on la supprime.
+      canEdit:this.peutModifier(f) && !f.masquee, canGerer:this.peutModifier(f),
+      canMasquer:this.peutModifier(f) && !f.masquee, canAfficher:this.peutModifier(f) && !!f.masquee,
+      masquer:() => this.openModal('masquer', {bien:f.id}), afficher:() => this.openModal('afficher', {bien:f.id}),
+      editAnnonce:() => this.openModal('annonce', {bien:f.id}), acces:() => this.openModal('acces', {bien:f.id}),
+      accesLabel:f.offmarket ? 'Accès privé' : 'Accès public', canAddPh:this.peutModifier(f) && !f.masquee && !!photos[idx], cur:this.peutModifier(f) && !f.masquee ? 'pointer' : 'default',
+      videTxt:this.peutModifier(f) && !f.masquee ? 'Ajouter des photos' : 'Pas encore de photo',
       docs:(((window.MPG_GESTION || {}).annonces || {})[f.slug] || {}).documents ? window.MPG_GESTION.annonces[f.slug].documents.map(d => ({titre:d[1], href:'/documents/' + d[0]})) : [],
       addPhotos:() => this.openModal('photos', {bien:f.id}), addDoc:() => this.openModal('document', {bien:f.id}), retirer:() => this.openModal('retirer', {bien:f.id}),
       planVisit:() => this.openModal('visit', {bien:f.id}), shareCo:() => this.openModal('cocourt', {dossier:f.id}), isOmDossier:isOm,
@@ -2683,7 +2689,7 @@ class Component extends DCLogic {
           }).catch(e => { this.setState(st => ({form:Object.assign({}, st.form, {enCours:false, progres:''})})); this.say(e.message); });
         }};
     }
-    if (m.kind === 'photos' || m.kind === 'document' || m.kind === 'retirer') {
+    if (m.kind === 'photos' || m.kind === 'document' || m.kind === 'retirer' || m.kind === 'masquer' || m.kind === 'afficher') {
       const b = this.get(m.bien), G = window.MPG_GESTION;
       const fini = (r, msg) => { this.upd(Dx => { const i = Dx.biens.findIndex(y => y.id === m.bien); if (i >= 0) Dx.biens[i] = r.bien; }); done(); this.say(msg); };
       const echec = e => { this.setState(st => ({form:Object.assign({}, st.form, {enCours:false, progres:''})})); this.say(e.message); };
@@ -2705,14 +2711,25 @@ class Component extends DCLogic {
           ],
           onCta:() => { this.setForm('enCours', true); G.ajouterDocument(m.bien, f.fichier, f.titre, f.titreEn).then(r => fini(r, 'PDF ajouté. Le site sera à jour dans quelques minutes.')).catch(echec); }};
       }
+      // Masquer, afficher, supprimer : toujours après confirmation.
+      if (m.kind === 'masquer' || m.kind === 'afficher') {
+        const cacher = m.kind === 'masquer';
+        cfg = {title:cacher ? 'Masquer l’annonce ?' : 'Afficher l’annonce ?', sub:b ? b.titre + ', ' + b.commune : '',
+          cta:f.enCours ? (cacher ? 'Masquage…' : 'Affichage…') : (cacher ? 'Masquer' : 'Afficher'), ctaOn:!f.enCours,
+          fields:[fld({label:'', hint:cacher ? 'Elle quitte le site dans quelques minutes et reste ici, prête à être affichée de nouveau.' : 'Elle revient sur le site dans quelques minutes.'})],
+          onCta:() => {
+            this.setForm('enCours', true);
+            G.masquer(m.bien, cacher).then(r => fini(r, cacher ? 'Annonce masquée. Le site sera à jour dans quelques minutes.' : 'Annonce affichée. Le site sera à jour dans quelques minutes.')).catch(echec);
+          }};
+      }
       if (m.kind === 'retirer') {
-        cfg = {title:'Retirer l’annonce du site', sub:b ? b.titre + ', ' + b.commune : '', cta:f.enCours ? 'Retrait…' : 'Retirer du site', ctaOn:!f.enCours,
-          fields:[fld({label:'', hint:'L’annonce et sa fiche disparaissent du site dans quelques minutes, en français et en anglais. Elle reste récupérable dans l’historique du dépôt.'})],
+        cfg = {title:'Supprimer définitivement ?', sub:b ? b.titre + ', ' + b.commune : '', danger:true, cta:f.enCours ? 'Suppression…' : 'Supprimer définitivement', ctaOn:!f.enCours,
+          fields:[fld({label:'', hint:'L’annonce quitte la gestion et le site, avec ses photos et ses documents. Pour la retirer seulement du site, masquez-la.'})],
           onCta:() => {
             this.setForm('enCours', true);
             G.supprimer(m.bien).then(() => {
               this.upd(Dx => { Dx.biens = Dx.biens.filter(y => y.id !== m.bien); });
-              this.setState({ficheId:null}); done(); this.say('Annonce retirée. Le site sera à jour dans quelques minutes.');
+              this.setState({ficheId:null}); done(); this.say('Annonce supprimée. Le site sera à jour dans quelques minutes.');
             }).catch(echec);
           }};
       }
@@ -2753,7 +2770,7 @@ class Component extends DCLogic {
     // La création s'ouvre en grand ; ses champs restent sur une colonne de lecture.
     const taille = cfg.grand ? {w:'min(1180px, calc(100vw - 48px))', h:'calc(100vh - 48px)', fw:'960px', cols:'repeat(4, minmax(0, 1fr))', tp:'36px'}
       : cfg.moyen ? {w:'880px', h:'auto', fw:'none', cols:'1fr 1fr', tp:'28px'} : {w:'620px', h:'auto', fw:'none', cols:'1fr 1fr', tp:'28px'};
-    return Object.assign(taille, {hasSub:!!cfg.sub, hasAnnuler:!cfg.showRes && !cfg.sansAnnuler}, {open:true, title:cfg.title, sub:cfg.sub, fields:cfg.fields, hasThumbs:(m.kind === 'send' || m.kind === 'reassign') && thumbs.length > 0, thumbs, showForm:!cfg.showRes, showRes:!!cfg.showRes, res:cfg.res || {}, cta:cfg.cta, ctaBg:cfg.ctaOn ? '#0c1836' : '#a9ccff', onCta:cfg.ctaOn ? cfg.onCta : () => {}, close:() => this.closeModal(), stop:e => e.stopPropagation()});
+    return Object.assign(taille, {hasSub:!!cfg.sub, hasAnnuler:!cfg.showRes && !cfg.sansAnnuler}, {open:true, title:cfg.title, sub:cfg.sub, fields:cfg.fields, hasThumbs:(m.kind === 'send' || m.kind === 'reassign') && thumbs.length > 0, thumbs, showForm:!cfg.showRes, showRes:!!cfg.showRes, res:cfg.res || {}, cta:cfg.cta, ctaBg:cfg.ctaOn ? (cfg.danger ? '#a3262a' : '#0c1836') : '#a9ccff', onCta:cfg.ctaOn ? cfg.onCta : () => {}, close:() => this.closeModal(), stop:e => e.stopPropagation()});
   }
 }
 </script>
