@@ -21,7 +21,8 @@ test("le Flow : version 7.3, un écran, des libellés de 20 caractères au plus,
   const champs = ecran.layout.children;
   assert.ok(champs.every((c) => !c.label || c.label.length <= 20), champs.map((c) => c.label).join(", "));
   assert.deepEqual(champs[0]["data-source"].map((o) => o.id), ["cologny", "chene_bougeries", "autre"]);
-  assert.deepEqual(champs[1]["data-source"].map((o) => o.id), ["villa", "maison_individuelle", "appartement"]);
+  assert.deepEqual(champs.find((c) => c.name === "categorie")["data-source"].map((o) => o.id), ["villa", "maison_individuelle", "appartement"]);
+  assert.equal(champs[1].name, "autre_commune", "une commune hors de la liste s'écrit juste sous la liste");
   assert.deepEqual(champs.filter((c) => c.required).map((c) => c.name), ["commune", "categorie", "transaction", "adresse"]);
   const envoi = champs.at(-1);
   assert.equal(envoi.type, "Footer");
@@ -34,6 +35,8 @@ test("le Flow : version 7.3, un écran, des libellés de 20 caractères au plus,
 test("la réponse : les identifiants redeviennent ceux du site, le jeton et les champs vides tombent", () => {
   const f = lireReponseFormulaire(JSON.stringify({ flow_token: "annonce:1", commune: "chene_bougeries", categorie: "maison_individuelle", transaction: "vente", prix: "4500000", devise: "CHF", adresse: "1224 Chêne-Bougeries", chambres: "5", terrain: "${form.terrain}", notes: "Vue sur le Salève" }));
   assert.deepEqual(f, { commune: "chene-bougeries", categorie: "Maison individuelle", transaction: "vente", prix: "4500000", devise: "CHF", adresse: "1224 Chêne-Bougeries", chambres: "5", notes: "Vue sur le Salève" });
+  assert.equal(lireReponseFormulaire(JSON.stringify({ commune: "autre", autre_commune: "Collonge-Bellerive", categorie: "villa" })).commune, "Collonge-Bellerive", "« Autre » et la commune écrite à côté");
+  assert.equal(lireReponseFormulaire(JSON.stringify({ commune: "cologny", autre_commune: "x", categorie: "villa" })).commune, "cologny", "la liste l'emporte si une commune y est choisie");
   assert.equal(lireReponseFormulaire("pas du JSON"), null);
   assert.equal(lireReponseFormulaire(JSON.stringify({ flow_token: "x" })), null);
 });

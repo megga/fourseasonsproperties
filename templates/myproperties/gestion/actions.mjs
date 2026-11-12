@@ -100,20 +100,22 @@ export async function actions(request, env, route, config, session, github, atte
       if (faute) return json({ erreur: faute }, 400);
     }
     let creee;
+    let commune = null;
     const r = await modifierDepot(config, github, {
       modifier: (textes) => {
         const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-        const { annonce, erreurs } = creerAnnonce(donnees, champs, session);
+        const { annonce, erreurs, communeCreee } = creerAnnonce(donnees, champs, session);
         if (erreurs) return { statut: 400, erreur: erreurs.join(" ") };
         if (privee) {
           annonce.prive = true;
           annonce.cle_acces = cleAccesDe(annonce.slug);
         }
         creee = annonce;
+        commune = communeCreee || null;
         return {
           auteur: auteurDe(donnees, session),
           fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
-          message: `Annonce ${annonce.slug} créée ${provenance(session)}`,
+          message: `Annonce ${annonce.slug} créée ${provenance(session)}${communeCreee ? `, commune nouvelle : ${communeCreee}` : ""}`,
         };
       },
     });
@@ -122,7 +124,7 @@ export async function actions(request, env, route, config, session, github, atte
       const acces = await lireAcces(env);
       await ecrireAcces(env, { ...acces, biens: { ...acces.biens, [creee.slug]: champs.motDePasse } });
     }
-    return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false }, 201);
+    return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false, ...(commune ? { communeCreee: commune } : {}) }, 201);
   }
 
   const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|visibilite))?$/);

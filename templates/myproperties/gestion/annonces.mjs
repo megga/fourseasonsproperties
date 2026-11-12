@@ -21,6 +21,7 @@
 
 import { appliquer, formaterPrix } from "./serveur.mjs";
 import { normaliserReference, nouvelleReference, referencesPrises } from "./references.mjs";
+import { erreurCommune, facetteCommune, slugCommune, trouverCommune } from "./communes.mjs";
 
 // Les types de bien que le site sait déjà traduire, et la facette où ils vont.
 export const CATEGORIES = {
@@ -87,11 +88,18 @@ export function creerAnnonce(donnees, champs, session) {
   const erreurs = [];
   const en = champs.en || {};
 
-  const facette = donnees.facettes.find((f) => f.champ === "localite_slug" && f.valeur === champs.localite);
-  if (!facette) {
-    const connues = donnees.facettes.filter((f) => f.champ === "localite_slug").map((f) => f.valeur).join(", ");
-    erreurs.push(`Commune inconnue : choisissez parmi ${connues}.`);
+  // Une commune du site, ou une commune de Suisse (liste officielle) que cette
+  // première annonce crée sur le site ; hors de Suisse, seulement confirmée (communes.mjs).
+  const trouvee = trouverCommune(donnees, champs.localite);
+  let facette = trouvee.facette || null;
+  let nouvelle = trouvee.officielle ? facetteCommune(trouvee.officielle) : null;
+  if (!facette && !nouvelle && champs.hors_suisse === true) {
+    const nom = propre(champs.localite, 60);
+    const slug = slugCommune(nom);
+    if (nom && slug) nouvelle = facetteCommune({ nom, slug: donnees.facettes.some((f) => f.valeur === slug) ? `${slug}-2` : slug });
   }
+  facette = facette || nouvelle;
+  if (!facette) erreurs.push(erreurCommune(champs.localite, trouvee));
   const categorieSlug = CATEGORIES[champs.categorie];
   if (!categorieSlug) erreurs.push(`Type de bien inconnu : choisissez parmi ${Object.keys(CATEGORIES).join(", ")}.`);
   const transaction = champs.transaction;
@@ -190,9 +198,10 @@ export function creerAnnonce(donnees, champs, session) {
   erreurs.push(...appliquer(annonce, textes));
   if (erreurs.length) return { erreurs };
 
+  if (nouvelle) donnees.facettes.push(nouvelle);
   donnees.annonces.push(annonce);
   resumesAnglais(donnees);
-  return { annonce };
+  return { annonce, ...(nouvelle ? { communeCreee: nouvelle.nom } : {}) };
 }
 
 // ─── Supprimer ───────────────────────────────────────────────────

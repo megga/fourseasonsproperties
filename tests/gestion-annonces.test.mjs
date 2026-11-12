@@ -140,7 +140,9 @@ res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), c
 cas("un même titre dans la même commune reçoit un slug distinct",
   res.corps.annonce.slug !== premier && res.corps.annonce.slug.startsWith(BASE + "-"));
 const mauvaises = [
-  ["une commune inconnue", { localite: "zurich" }],
+  ["une commune qui n'existe pas en Suisse", { localite: "Colonier" }],
+  ["un nom porté par plusieurs communes, sans canton", { localite: "Buchs" }],
+  ["une commune hors de Suisse, sans confirmation", { localite: "Sainte-Ondine-sur-Lune" }],
   ["un type inconnu", { categorie: "Yacht" }],
   ["une devise inconnue", { prix: { montant: 5, devise: "USD" } }],
   ["une description sans jumelle anglaise", { description: ["Un.", "Deux."] }],
@@ -152,6 +154,36 @@ for (const [nom, champs] of mauvaises) {
   cas(`refusé : ${nom}`, (await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, ...champs } } })).status === 400);
 }
 cas("un refus n'écrit rien", gh.commits.length === 0);
+// Une commune de Suisse que le site ne connaît pas encore : la première annonce la crée.
+console.log("\ncommunes nouvelles :");
+const refus = async (champs) => (await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, ...champs } } })).corps.erreur || "";
+cas("« Colonier » : refusé, avec la commune proche", /Peut-être : .*Cologny/.test(await refus({ localite: "Colonier" })));
+cas("« Buchs » : refusé, avec les cantons", /Buchs \(AG\), Buchs \(SG\)/.test(await refus({ localite: "Buchs" })) && /Précisez le canton/.test(await refus({ localite: "Buchs" })));
+gh = fauxGithub(RACINE);
+// Ces tests tournent aussi sur la vraie donnée : la commune nouvelle est la première de la liste que le site n'a pas encore.
+const { slugCommune } = await import(pathToFileURL(path.join(SITE, "gestion", "communes.mjs")));
+const connues = new Set(gh.donnees().facettes.filter((f) => f.champ === "localite_slug").map((f) => f.valeur));
+const NOUVELLE_COMMUNE = ["Collonge-Bellerive", "Anières", "Hermance", "Jussy", "Meinier", "Presinge", "Choulex", "Gy"].find((n) => !connues.has(slugCommune(n)));
+const SLUG_COMMUNE = slugCommune(NOUVELLE_COMMUNE);
+const facettesAvant = gh.donnees().facettes.length;
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, localite: NOUVELLE_COMMUNE.replace(/-/g, " ").toLowerCase() } } });
+let commune = gh.donnees().facettes.find((f) => f.valeur === SLUG_COMMUNE);
+cas(`une commune de Suisse nouvelle (${NOUVELLE_COMMUNE}) : l'annonce est créée et la commune avec elle, nommée comme la liste officielle`,
+  res.status === 201 && res.corps.communeCreee === NOUVELLE_COMMUNE && res.corps.annonce.localite === NOUVELLE_COMMUNE
+  && res.corps.annonce.localite_slug === SLUG_COMMUNE && gh.donnees().facettes.length === facettesAvant + 1
+  && commune.chemin === `property-location/${SLUG_COMMUNE}.html` && commune.amorce === "Biens à"
+  && commune.en.nom === NOUVELLE_COMMUNE && /^Four Seasons Properties /.test(commune.en.resume)
+  && gh.commits.at(-1).message.includes(`commune nouvelle : ${NOUVELLE_COMMUNE}`));
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, localite: SLUG_COMMUNE } } });
+cas("…la suivante y entre sans recréer la commune", res.status === 201 && !res.corps.communeCreee && gh.donnees().facettes.length === facettesAvant + 1);
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, localite: "Corsier (GE)" } } });
+cas("un nom officiel avec canton retrouve la commune du site (« Corsier (GE) » : Corsier)", res.status === 201 && res.corps.annonce.localite_slug === "corsier" && !res.corps.communeCreee);
+const buchsConnue = connues.has("buchs-sg");
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, localite: "Buchs SG" } } });
+cas("un homonyme avec son canton : à son nom complet", res.status === 201 && res.corps.annonce.localite_slug === "buchs-sg" && (buchsConnue || res.corps.communeCreee === "Buchs (SG)"));
+const annecyConnue = connues.has("annecy");
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, localite: "Annecy", hors_suisse: true } } });
+cas("hors de Suisse, confirmé : tel qu'écrit", res.status === 201 && res.corps.annonce.localite_slug === "annecy" && (annecyConnue || res.corps.communeCreee === "Annecy"));
 const lea = await connecter("lea@fourseasonsproperties.ch");
 res = await appel("/api/gestion/annonces", { methode: "POST", entetes: lea, corps: { champs: { ...NOUVELLE, courtier: "gregory-lyonnet" } } });
 cas("un courtier crée depuis la gestion, toujours à son nom", res.status === 201 && res.corps.annonce.courtier === "lea-frossard");

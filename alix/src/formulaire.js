@@ -21,7 +21,7 @@ const identifiant = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").to
 
 /** Le Flow « Nouvelle annonce » (Flow JSON) d'après le choix du site : {communes: [{slug, nom}], categories, devises, periodes}. */
 export function flowAnnonce({ communes, categories, devises = ["CHF", "EUR", "AED"], periodes = ["mois", "semaine", "jour", "an"] }) {
-  const champs = ["commune", "categorie", "transaction", "prix", "devise", "periode", "adresse", ...NOMBRES.map(([n]) => n), "notes"];
+  const champs = ["commune", "autre_commune", "categorie", "transaction", "prix", "devise", "periode", "adresse", ...NOMBRES.map(([n]) => n), "notes"];
   return {
     version: VERSION_FLOW,
     screens: [{
@@ -34,6 +34,7 @@ export function flowAnnonce({ communes, categories, devises = ["CHF", "EUR", "AE
         type: "SingleColumnLayout",
         children: [
           { type: "Dropdown", name: "commune", label: "Commune", required: true, "data-source": [...communes.map((c) => ({ id: identifiant(c.slug), title: court(c.nom, 30) })), { id: AUTRE, title: "Autre (dans les notes)" }].slice(0, 200) },
+          { type: "TextInput", name: "autre_commune", label: "Autre commune", required: false, "helper-text": "Si elle n'est pas dans la liste" },
           { type: "Dropdown", name: "categorie", label: "Type de bien", required: true, "data-source": categories.map((t) => ({ id: identifiant(t), title: court(t, 30) })) },
           { type: "RadioButtonsGroup", name: "transaction", label: "Vente ou location", required: true, "data-source": [{ id: "vente", title: "Vente" }, { id: "location", title: "Location" }] },
           { type: "TextInput", name: "prix", label: "Prix ou loyer", "input-type": "number", required: false, "helper-text": "Vide : prix sur demande" },
@@ -66,6 +67,9 @@ export function lireReponseFormulaire(texte) {
   }
   // Les identifiants des listes redeviennent ceux du site : le slug de la commune, le nom du type.
   if (f.commune && f.commune !== AUTRE) f.commune = f.commune.replace(/_/g, "-");
+  // « Autre » dans la liste, et la commune écrite à côté : c'est elle.
+  if (f.autre_commune && (!f.commune || f.commune === AUTRE)) f.commune = f.autre_commune;
+  delete f.autre_commune;
   if (f.categorie) f.categorie = CATEGORIES.find((t) => identifiant(t) === f.categorie) ?? f.categorie;
   return Object.keys(f).length ? f : null;
 }

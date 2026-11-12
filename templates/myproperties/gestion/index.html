@@ -1754,7 +1754,7 @@ class Component extends DCLogic {
     if (kind === 'creer') {
       const G = window.MPG_GESTION, communes = (G.choix || {}).communes || [];
       f = {titre:'', titreEn:'', accroche:'', accrocheEn:'', description:'', descriptionEn:'', adresse:'', adresseEn:'',
-        commune:(communes[0] || {}).slug || '', categorie:'Villa', transaction:'À vendre', modePrix:'Montant', montant:'', devise:'CHF', periode:'mois',
+        commune:(communes[0] || {}).slug || '', communeAutre:'', pays:'Suisse', categorie:'Villa', transaction:'À vendre', modePrix:'Montant', montant:'', devise:'CHF', periode:'mois',
         surface:'', chambres:'', sdb:'', parkings:'', courtier:G.moi.courtier, visibilite:'Public', motDePasse:G.genererMotDePasse(), copie:false, enCours:false,
         photos:[], survol:false, glisse:null, progres:''};
     }
@@ -2635,11 +2635,13 @@ class Component extends DCLogic {
       cfg = {title:'Nouvelle annonce', sub:'', grand:true,
         cta:f.enCours ? (f.progres ? 'Photos ' + f.progres : 'Création…') : 'Créer l’annonce',
         ctaOn:!f.enCours && !!(f.titre && f.titreEn && f.accroche && f.accrocheEn && f.adresse && f.adresseEn) && dFr.length > 0 && memeForme && prixOk
+          && (f.commune !== '__autre' || !!String(f.communeAutre || '').trim())
           && (f.visibilite !== 'Privé' || mdpOk(f.motDePasse)),
         fields:[
           partie('Le bien'),
-          sel('commune', 'Commune', C.communes.map(c => ({v:c.slug, l:c.nom})), {col:quart}),
+          sel('commune', 'Commune', [...C.communes.map(c => ({v:c.slug, l:c.nom})), {v:'__autre', l:'Autre commune…'}], {col:quart}),
           sel('categorie', 'Type de bien', C.categories, {col:quart}),
+          ...(f.commune === '__autre' ? [inp('communeAutre', 'Autre commune', {col:demi, ph:'Ex. Collonge-Bellerive', hint:'En Suisse, son nom officiel ; elle est créée sur le site avec l’annonce.'}), seg('pays', 'Pays', ['Suisse', 'Hors de Suisse'], {col:demi})] : []),
           ...(G.moi.role === 'admin' ? [sel('courtier', 'Courtier', D.courtiers.map(c => ({v:c.id, l:c.nom})), {col:demi})] : []),
           seg('transaction', 'Transaction', ['À vendre', 'À louer'], {col:demi}),
           seg('visibilite', 'Visibilité', ['Public', 'Privé'], {col:demi}),
@@ -2660,7 +2662,8 @@ class Component extends DCLogic {
           photos()
         ],
         onCta:() => {
-          const champs = {localite:f.commune, categorie:f.categorie, transaction:loc ? 'location' : 'vente', courtier:f.courtier,
+          const autre = f.commune === '__autre';
+          const champs = {localite:autre ? String(f.communeAutre || '').trim() : f.commune, ...(autre && f.pays === 'Hors de Suisse' ? {hors_suisse:true} : {}), categorie:f.categorie, transaction:loc ? 'location' : 'vente', courtier:f.courtier,
             adresse:f.adresse, titre:f.titre, accroche:f.accroche, description:dFr,
             prix:f.modePrix === 'Sur demande' ? {surDemande:true, periode:f.periode} : {montant:+String(f.montant).replace(/\D/g, ''), devise:f.devise, periode:f.periode},
             surface:nb('surface'), chambres:nb('chambres'), sdb:nb('sdb'), parkings:nb('parkings'),
