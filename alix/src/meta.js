@@ -56,6 +56,9 @@ function lire(m) {
     envoye: Number(m.timestamp ?? 0) * 1000,
     // Le bouton d'un modèle (« Voir la réponse » d'une demande d'information) : sa charge.
     ...(m.type === "button" && m.button?.payload ? { bouton: String(m.button.payload).slice(0, 200) } : {}),
+    // Une ligne choisie dans une liste, ou un bouton d'un message interactif : son identifiant.
+    ...(m.type === "interactive" && (m.interactive?.list_reply?.id || m.interactive?.button_reply?.id)
+      ? { choix: String(m.interactive.list_reply?.id || m.interactive.button_reply.id).slice(0, 200) } : {}),
     ...(m.type === "audio" && m.audio?.id ? { vocal: String(m.audio.id) } : {}),
     // Une photo ou un document : son identifiant chez Meta, pour le télécharger plus tard.
     ...(x?.id ? { media: { id: String(x.id), genre: video ? "video" : m.type, type: String(x.mime_type ?? "").slice(0, 80), ...(x.filename ? { nom: String(x.filename).slice(0, 120) } : {}), ...(m.type === "video" ? { compressee: true } : {}) } } : {}),
@@ -92,6 +95,24 @@ export const envoyerModele = (env, vers, nom, langue, variables, charge) =>
         { type: "body", parameters: variables.map((text) => ({ type: "text", text })) },
         ...(charge ? [{ type: "button", sub_type: "quick_reply", index: "0", parameters: [{ type: "payload", payload: charge }] }] : []),
       ],
+    },
+  });
+
+// Une liste à choix (« Choisir » ouvre ses lignes) : un message interactif
+// libre n'a que trois boutons, une liste jusqu'à dix lignes. Limites de Meta :
+// corps 1024 caractères, bouton 20, titre de ligne 24, description 72.
+export const envoyerListe = (env, vers, { corps, bouton, section, lignes }) =>
+  envoyer(env, {
+    recipient_type: "individual",
+    to: chiffres(vers),
+    type: "interactive",
+    interactive: {
+      type: "list",
+      body: { text: String(corps).slice(0, 1024) },
+      action: {
+        button: String(bouton).slice(0, 20),
+        sections: [{ title: String(section).slice(0, 24), rows: lignes.slice(0, 10).map((l) => ({ id: l.id, title: l.titre.slice(0, 24), ...(l.description ? { description: l.description.slice(0, 72) } : {}) })) }],
+      },
     },
   });
 

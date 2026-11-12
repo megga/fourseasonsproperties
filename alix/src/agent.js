@@ -2,7 +2,10 @@
 // successifs tant que le modèle demande un outil. L'historique est seulement
 // allongé, jamais réécrit. Repris de la boucle d'Alix (megga-erp,
 // cloudflare/whatsapp/src/agent.js).
-import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, TOURS_ANNONCES } from "./annonces.js";
+//
+// Consignes et outils sont toujours donnés par l'appelant, sans valeur par
+// défaut : la conversation d'un partenaire de Greg (partenaires/) n'a que
+// les siens, et ce fichier n'en connaît aucun.
 
 const ADRESSE = "https://api.deepseek.com/chat/completions";
 
@@ -13,7 +16,8 @@ function lireArguments(texte) {
   return v;
 }
 
-export async function repondre({ cle, modele, historique, executer, envoi = fetch, consignes = CONSIGNES_ANNONCES, outils = OUTILS_ANNONCES, tours = TOURS_ANNONCES }) {
+export async function repondre({ cle, modele, historique, executer, envoi = fetch, consignes, outils, tours = 10 }) {
+  if (!consignes || !Array.isArray(outils)) throw new Error("consignes et outils manquants");
   let texte = "";
   for (let i = 0; i < tours; i++) {
     const r = await envoi(ADRESSE, {

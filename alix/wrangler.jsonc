@@ -1,5 +1,5 @@
 // Alix Four Seasons : les annonces de fourseasonsproperties.ch sur WhatsApp,
-// pour Grégory et Julien. Voir src/index.js et docs/myproperties/contexte.md
+// pour Grégory et Julien, et les questions des partenaires de Greg (src/partenaires/). Voir src/index.js et docs/myproperties/contexte.md
 // (§ 8, « Alix sur WhatsApp »).
 //
 // Les messages arrivent du Worker megga-whatsapp (dépôt megga/megga-erp), qui
@@ -33,13 +33,28 @@
   // Le bucket R2 du site : Alix y dépose les vidéos reçues (« videos/… »), en
   // flux, sans les faire passer par la gestion. Le site le lie sous PHOTOS.
   "r2_buckets": [{ "binding": "FICHIERS", "bucket_name": "fourseasonsproperties-photos" }],
+  // Une conversation par numéro de Greg et de Julien ; une par partenaire de
+  // Greg (sa propre classe, un seul outil) ; le registre des partenaires.
   "durable_objects": {
-    "bindings": [{ "name": "CONVERSATIONS", "class_name": "Conversation" }]
+    "bindings": [
+      { "name": "CONVERSATIONS", "class_name": "Conversation" },
+      { "name": "CONVERSATIONS_PARTENAIRES", "class_name": "ConversationPartenaire" },
+      { "name": "PARTENAIRES", "class_name": "Partenaires" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Conversation"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Conversation"] },
+    { "tag": "v2", "new_sqlite_classes": ["ConversationPartenaire", "Partenaires"] }
+  ],
   "vars": {
     // Le numéro d'Alix, +1 650 710 7070, dans l'API Cloud (WhatsApp Manager › Numéros).
+    // Le numéro dédié à Four Seasons venu, son identifiant ici, et NUMERO_DEDIE à « oui ».
     "META_NUMERO_ID": "1391058037432148",
+    // « oui » : le numéro est à Four Seasons seul. Tout ce qui y arrive est pour
+    // Alix : Greg et Julien, les partenaires de Greg, et un refus poli aux
+    // inconnus. Vide (aujourd'hui, numéro partagé avec le support MEGGA) :
+    // seuls ANNONCES_COMPTES, et les partenaires ne peuvent pas encore écrire.
+    "NUMERO_DEDIE": "",
     "GRAPH": "v26.0",
     // Le modèle de DeepSeek. « deepseek-chat » est retiré depuis le 24.07.2026
     // (doc de DeepSeek) ; « deepseek-flash » est le modèle actuel.
@@ -57,6 +72,13 @@
     // 1148229631094932) ; tant que Meta refuse de l'envoyer, le rappel attend
     // le prochain message et part avant la réponse.
     "MODELE_RAPPEL": "fsp_rappel",
+    // Les modèles Meta (« utilitaires ») des partenaires, sur le compte du
+    // numéro dédié ; vides tant qu'ils ne sont pas approuvés (textes dans
+    // docs/myproperties/contexte.md). Sans eux, ce qui ne peut partir attend
+    // le prochain message. ACCORD : demander à Greg son choix hors des 24 h ;
+    // REPONSE : dire au partenaire que Greg a répondu, hors des 24 h.
+    "MODELE_ACCORD_PARTENAIRE": "",
+    "MODELE_REPONSE_PARTENAIRE": "",
     // La voix d'Alix chez Telnyx : à un vocal, elle répond par un vocal
     // (secret TELNYX_API_KEY). Vivienne en « HD » (Azure Dragon HD) : la même
     // voix que le support MEGGA, mais qui pose l'intonation et l'émotion

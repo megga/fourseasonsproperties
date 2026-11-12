@@ -17,6 +17,7 @@
 import { envoyerDocument, telechargerMedia, televerserMedia, chiffres } from "./meta.js";
 import { composerFiche } from "./fiche/pdf.js";
 import { ficheLibre } from "./fiche/libre.js";
+import { ficheDuSite, slugFichier, slugParReference } from "./fiche/site.js";
 import { sansArtefactsProfond } from "./typographie.js";
 import { court, gestion } from "./gestion.js";
 import { OUTIL_TRANSFERT, messageClient } from "./transfert.js";
@@ -54,6 +55,7 @@ export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonc
 - Ranger les photos : voir_annonce les numérote (la 1 est la couverture, qui fait aussi la vignette du portefeuille). « Mets la troisième en couverture » : couverture_photo ; remettre dans l'ordre : ordonner_photos, avec tous les numéros ; « supprime la dernière » : retirer_photos. Après chaque changement, les numéros bougent : relis-les avec voir_annonce avant le suivant.
 - Ajouter un PDF (plaquette, plans, fiche technique) : il t'arrive sous la forme « [PDF reçu : média 5, « plans.pdf »] ». Range-le avec ajouter_document, avec un titre court en français et en anglais (« Plaquette » / « Brochure », « Plans » / « Floor plans »). Il s'affiche sur la fiche du bien, en lien à télécharger.
 - Faire une fiche PDF (« tu peux me faire une annonce en PDF ? ») : dis oui, et propose les deux chemins : une annonce du site (laquelle ?), ou ses photos et sa description envoyées ici. Demande aussi, si ce n'est pas dit : à ses couleurs (logo Four Seasons Properties et ses coordonnées) ou anonyme (ni logo ni coordonnées), en français ou en anglais. Puis fiche_pdf : le PDF lui arrive dans la conversation. Pour un bien hors du site, attends les photos (la première fait la couverture) et ne remplis que ce qu'il a donné.
+- Une référence (« envoie-moi la fiche de G8LR-2DW8 », souvent reçue d'un partenaire) : fiche_pdf avec cette référence, sans chercher le slug. « La fiche partenaire » : anonyme et sans prix (sans_prix), sans rien demander de plus ; sinon, à ses couleurs, en français.
 - Les demandes d'information du site t'arrivent seules : tu les transmets au courtier avec une réponse prête, sans qu'il ait rien à demander. S'il veut une autre réponse, rédige-la, sans rien affirmer du bien que l'annonce ne dise.
 - Envoyer un bien à un client (« envoie la villa de Cologny à un client ») : message_client. Il reçoit un message à transférer tel quel (lien, chiffres clés, prix, et le mot de passe si le bien est privé), puis la fiche PDF. Ne demande pas qui est le client ; la langue seulement si elle n'est pas claire (français par défaut).
 - Retirer une annonce du site (« retire-la du site », « enlève-la », « cache-la ») : masquer_annonce, avec masquer à true. Elle quitte le site mais reste dans la gestion, et revient d'un geste : masquer_annonce, avec masquer à false. Supprimer pour de bon : supprimer_annonce, seulement si la personne dit explicitement « supprime-la définitivement » ; dans le doute, masque. lister_annonces signale les annonces masquées.
@@ -175,7 +177,9 @@ export const OUTILS_ANNONCES = [
       required: ["version", "langue"],
       properties: {
         slug: { type: "string", description: "Une annonce du site. Omettre pour un bien décrit dans la conversation." },
+        reference: { type: "string", description: "Une annonce du site, par sa référence (ex. G8LR-2DW8), à la place du slug." },
         version: { type: "string", enum: ["marque", "anonyme"], description: "marque : logo et coordonnées du courtier ; anonyme : ni logo, ni nom d'agence, ni coordonnées." },
+        sans_prix: { type: "boolean", description: "Aucun prix ni montant sur la fiche (la fiche partenaire : anonyme et sans prix)." },
         langue: { type: "string", enum: ["fr", "en"] },
         photos_max: { type: "integer", minimum: 1, maximum: 30, description: "Pour une annonce du site : combien de ses photos, couverture comprise (11 par défaut)." },
         titre: { type: "string", description: "Bien hors du site : le titre." },
@@ -387,29 +391,15 @@ async function rangerPhotos(env, compte, slug, choisis) {
   return total;
 }
 
-const PHOTOS_FICHE = 11;
-
-/** Une photo du site, lue sous la gestion avec la clé d'Alix. */
-async function photoDuSite(env, compte, chemin) {
-  const r = await fetch(`${env.GESTION_URL.replace(/\/$/, "")}${chemin}`, {
-    headers: { authorization: `Bearer ${env.GESTION_ALIX_CLE}`, "x-gestion-compte": compte },
-  });
-  if (!r.ok) throw new Error(`photo ${chemin} : ${r.status}`);
-  return new Uint8Array(await r.arrayBuffer());
-}
-
 async function fichePdf(env, e, etat) {
   const version = e.version === "anonyme" ? "anonyme" : "marque";
   const langue = e.langue === "en" ? "en" : "fr";
+  const sansPrix = e.sans_prix === true;
   let fiche;
-  const photos = [];
-  if (e.slug) {
-    ({ fiche } = await gestion(env, etat.compte, "GET", `/annonces/${encodeURIComponent(e.slug)}/fiche?langue=${langue}`));
-    const max = Math.min(Math.max(Number(e.photos_max) || PHOTOS_FICHE, 1), 30);
-    // Une photo illisible n'arrête pas la fiche : elle est seulement omise.
-    for (const chemin of fiche.photos.slice(0, max)) {
-      photos.push(await photoDuSite(env, etat.compte, chemin).catch((x) => (console.warn("fiche", x.message), null)));
-    }
+  let photos = [];
+  const slug = e.slug || (court(e.reference, 40) ? await slugParReference(env, etat.compte, e.reference) : null);
+  if (slug) {
+    ({ fiche, photos } = await ficheDuSite(env, etat.compte, slug, { langue, photosMax: e.photos_max }));
   } else {
     if (!court(e.titre, 140)) throw new Error("il manque le titre du bien, ou le slug d'une annonce du site");
     const choisis = (e.medias || []).map((n) => etat.medias.find((m) => m.n === Number(n)));
@@ -424,15 +414,12 @@ async function fichePdf(env, e, etat) {
     fiche = ficheLibre({ ...e, langue }, depuisTexte(e.description), contact);
   }
   if (version === "anonyme") fiche.contact = null;
-  const octets = await composerFiche(fiche, photos.filter(Boolean), { version });
+  const octets = await composerFiche(fiche, photos, { version, sansPrix });
   const nom = `${slugFichier(fiche.titre)}${version === "anonyme" ? "-anonyme" : ""}${langue === "en" ? "-en" : ""}.pdf`;
   const id = await televerserMedia(env, octets, "application/pdf", nom);
   await envoyerDocument(env, etat.numero, id, nom, fiche.titre);
-  return `Fiche PDF envoyée dans la conversation (${nom}, ${version === "anonyme" ? "anonyme" : "avec logo et coordonnées"}, ${langue === "en" ? "anglais" : "français"}, ${photos.filter(Boolean).length} photo(s)). Dis-le en une phrase, sans répéter son contenu.`;
+  return `Fiche PDF envoyée dans la conversation (${nom}, ${version === "anonyme" ? "anonyme" : "avec logo et coordonnées"}${sansPrix ? ", sans prix" : ""}, ${langue === "en" ? "anglais" : "français"}, ${photos.length} photo(s)). Dis-le en une phrase, sans répéter son contenu.`;
 }
-
-const slugFichier = (t) =>
-  String(t || "fiche").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "fiche";
 
 /** Le message « Contexte » d'une conversation de courtier. */
 export function contexteAnnonces(etat, maintenant, dateLongue) {
