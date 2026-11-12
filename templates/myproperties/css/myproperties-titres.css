@@ -10,7 +10,8 @@
  * des annonces du site. Elle ne remplace que ceux-là : le titre d'une fiche
  * de bien, et le titre des cartes qui mènent à un bien (accueil, rubriques,
  * facettes, biens similaires, fiches des courtiers). Les autres titres du
- * site — articles, équipe, pages fixes — restent en Gambetta.
+ * site (sous-titres d'une fiche, pages d'accès et d'erreur) sont en Instrument Sans,
+ * sans empattement, depuis le 12.11.2026 (voir la fin de cette feuille).
  *
  * Les sélecteurs :
  *   h1.display-9.strong          le titre d'une fiche de bien (le seul
@@ -48,4 +49,43 @@ a[href*="property/"] .card-heading {
   font-weight: 400;
   font-synthesis: none;
   letter-spacing: -0.01em;
+}
+
+/* ── Fond blanc et sous-titres sans empattement ────────────────
+ * Julien, 12.11.2026 : « fais partout le blanc, et la typo sans sérif ».
+ * Le crème du gabarit (#fffaf7) devient blanc, sur toutes les pages ; la
+ * police secondaire du gabarit (Gambetta, à empattement) devient Instrument
+ * Sans, la sans-serif de la même famille qu'Instrument Serif (celle de la
+ * gestion). Restent en Instrument Serif, parce qu'ils la nomment eux-mêmes :
+ * les titres des annonces (ci-dessus), le grand titre et les cartes du
+ * portefeuille, les titres de la fenêtre de connexion ; le logo est un dessin.
+ *
+ * Instrument Sans est une police variable : un seul fichier couvre toutes les
+ * graisses de 400 à 700. */
+
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(../fonts/instrument-sans-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(../fonts/instrument-sans-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --core--colors--secondary--400: #ffffff;
+  --core--font-family--secondary-font: 'Instrument Sans', sans-serif;
+}
+
+body {
+  background-color: #ffffff;
 }
