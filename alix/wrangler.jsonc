@@ -14,6 +14,8 @@
 //   DEEPSEEK_API_KEY   la clé de DeepSeek
 //   GESTION_ALIX_CLE   la clé partagée avec le site (projet Pages myproperties-preview)
 //   ANNONCES_COMPTES   JSON {"+41…": "adresse du compte de gestion", …}
+//   TELNYX_API_KEY     la clé de Telnyx, pour répondre à un vocal par un vocal
+//                      (la même que pour megga-whatsapp ; sans elle, par écrit)
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "fourseasons-alix",
@@ -42,6 +44,9 @@
     // courtier n'a pas écrit depuis 24 heures. Soumis le 12.11.2026 ; tant que
     // Meta refuse de l'envoyer, la demande attend le prochain message.
     "MODELE_DEMANDE": "fsp_demande_information",
-    "MODELE_LANGUE": "fr"
+    "MODELE_LANGUE": "fr",
+    // La voix d'Alix, la même que celle du support MEGGA, chez Telnyx : à un
+    // vocal, elle répond par un vocal (secret TELNYX_API_KEY).
+    "VOIX": "azure.fr-FR-VivienneMultilingualNeural"
   }
 }
