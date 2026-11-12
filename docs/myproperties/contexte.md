@@ -46,6 +46,21 @@ prestige à Genève, sur La Côte vaudoise et en Haute-Savoie. Le site vit dans
   de courtiers. Le français à la racine, l'anglais dans `templates/myproperties/en` —
   soit 156 pages servies. Voir §3.
 
+- **Depuis le 12.11.2026, le site tient en une page** (demande de Grégory,
+  maquette « concept A » choisie par Julien) : l'accueil est le **portefeuille**
+  — tous les biens en cartes, filtres par destination et par vente ou location,
+  le contact de Grégory en bas —, plus la fiche de chaque bien et les pages
+  401/404. Un mandat confidentiel y a sa carte, verrouillée : sa commune seule,
+  et un lien vers sa fiche, gardée par son mot de passe. Les autres pages
+  (à-propos, blog, contact, FAQ, dépôt d'annonce, courtiers, facettes) sont
+  **mises de côté, pas supprimées** : la chaîne les fabrique toujours, elles
+  restent dans le dépôt, mais le workflow ne les déploie plus, le plan du site
+  ne les annonce plus, et `myproperties-verifie.py` refuse qu'une page publiée y
+  mène. La liste : `config/myproperties-pages-retirees.json` — en retirer une
+  ligne la remet en ligne. Le portefeuille et l'habillage allégé des pages
+  publiées (ni menu, ni colonnes de liens dans le pied de page) viennent de
+  `scripts/myproperties-portefeuille.py`.
+
 ## 2. Comment il se fabrique
 
 La donnée est dans `config/`, le code dans `scripts/`, le site produit dans
@@ -80,8 +95,11 @@ Puis la **chaîne de correctifs**, rejouée par-dessus à chaque régénération
 ```
 myproperties-francais.py   myproperties-navigation.py   myproperties-liens.py   myproperties-canonical.py
 myproperties-a11y.py       myproperties-analytics.py    myproperties-finitions.py   myproperties-logo.py
+myproperties-login.py      myproperties-portefeuille.py
 myproperties-langues.py    myproperties-anglais.py    myproperties-hebergement.py   ← les trois derniers
 ```
+
+L'ordre exact est celui de `scripts/myproperties-reconstruire.sh`.
 
 `myproperties-anglais.py` ferme presque la marche parce qu'il refait le miroir anglais à
 partir de l'arbre français : tout ce qui le précède doit être en place.

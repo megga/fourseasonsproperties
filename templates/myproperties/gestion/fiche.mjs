@@ -26,8 +26,8 @@ const ICONES = {
 const CHIFFRES = ["Surface habitable", "Chambres", "Salles de bains", "Pièces", "Surface du terrain", "Parkings"];
 
 const MOTS = {
-  fr: { adresseSurDemande: "adresse sur demande", confidentiel: "Document confidentiel · Mandat off-market", sur: "Prix sur demande" },
-  en: { adresseSurDemande: "address on request", confidentiel: "Confidential document · Off-market mandate", sur: "Price on request" },
+  fr: { adresseSurDemande: "adresse sur demande", confidentiel: "Document confidentiel, mandat off-market", sur: "Prix sur demande" },
+  en: { adresseSurDemande: "address on request", confidentiel: "Confidential document, off-market mandate", sur: "Price on request" },
 };
 
 /** Le châssis aplati en une table français → anglais. */
@@ -67,7 +67,7 @@ export function ficheDe(annonce, { langue = "fr", chassis = {}, communes = {}, c
   return {
     langue: en ? "en" : "fr",
     titre: a.titre || annonce.titre,
-    adresse: prive ? `${commune} · ${mots.adresseSurDemande}` : a.adresse || annonce.adresse,
+    adresse: prive ? `${commune}, ${mots.adresseSurDemande}` : a.adresse || annonce.adresse,
     confidentiel: prive ? mots.confidentiel : null,
     prix: en ? (annonce.en || {}).prix || tr(annonce.prix) : annonce.prix,
     accroche: a.accroche || annonce.accroche,

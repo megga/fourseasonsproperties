@@ -7,6 +7,11 @@
 # Rejouée en entier, la chaîne est idempotente : sur des données inchangées,
 # elle ne modifie pas un octet.
 #
+# myproperties-portefeuille.py fait de l'accueil la page unique du site (le
+# portefeuille) et allège l'habillage des pages qui restent publiées ; les
+# autres pages sont toujours fabriquées, mais mises de côté
+# (config/myproperties-pages-retirees.json).
+#
 # myproperties-logo.py n'y figure pas : selon la version de fontTools, il
 # redessine le logo avec un crénage différent du SVG commité.
 #
@@ -17,7 +22,7 @@ PY="${1:-python3}"
 
 for etape in annonces listings blog equipe \
              francais navigation liens canonical a11y analytics finitions \
-             login langues anglais hebergement; do
+             login portefeuille langues anglais hebergement; do
   echo "── myproperties-${etape}.py"
   "$PY" "scripts/myproperties-${etape}.py" | tail -3
 done

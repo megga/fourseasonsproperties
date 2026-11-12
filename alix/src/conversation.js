@@ -7,6 +7,7 @@ import { compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { envoyerTexte, marquerLu } from "./meta.js";
 import { transcrire } from "./vocal.js";
 import { composerMessage, dateLongue, jour } from "./message.js";
+import { sansArtefacts } from "./typographie.js";
 
 const REGROUPEMENT = 2500;
 const INACTIVITE = 12 * 3600_000; // au-delà, une nouvelle conversation
@@ -93,7 +94,7 @@ export class Conversation extends DurableObject {
       session.historique.length = avant;
       session.historique.push({ role: "user", content: texte });
     }
-    await envoyerTexte(env, numero, reponse || SECOURS).catch((e) => console.error("WhatsApp", e.message));
+    await envoyerTexte(env, numero, sansArtefacts(reponse || SECOURS)).catch((e) => console.error("WhatsApp", e.message));
     session.derniere = Date.now();
     await s.put("session", session);
   }

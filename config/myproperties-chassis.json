@@ -80,7 +80,7 @@
   "Message": "Message",
   "Envoyer": "Send",
   "Envoyer le message": "Send message",
-  "Merci ! Nous revenons vers vous rapidement": "Thank you — we'll be in touch shortly",
+  "Merci ! Nous revenons vers vous rapidement": "Thank you, we'll be in touch shortly",
   "1. Vos coordonnées": "1. Your details",
   "2. Le bien": "2. The property",
   "Titre de l'annonce": "Listing title",
@@ -102,7 +102,7 @@
   "Soumettre pour validation": "Submit for review",
   "Nous avons bien reçu votre demande. Nous vous rappelons pour l'estimation, et pour décider ensemble de ce qui sera publié.": "We have received your request. We will call you back about the valuation, and to agree together on what gets published.",
   "9 et plus": "9 or more",
-  "Merci ! Votre message nous est bien parvenu.": "Thank you — your message has reached us.",
+  "Merci ! Votre message nous est bien parvenu.": "Thank you, your message has reached us.",
   "Une erreur est survenue lors de l'envoi du formulaire.": "Something went wrong while sending the form."
  },
  "pages_utilitaires": {
@@ -274,6 +274,23 @@
   "Meublé": "Furnished",
   "Non meublé": "Unfurnished",
   "Partiellement meublé": "Semi-furnished"
+ },
+ "portefeuille": {
+  "Le portefeuille,": "The portfolio,",
+  "biens": "properties",
+  "bien": "property",
+  "Filtres": "Filters",
+  "Destination": "Destination",
+  "Transaction": "Transaction",
+  "Tout": "All",
+  "Genève & région": "Geneva & region",
+  "chambres": "bedrooms",
+  "chambre": "bedroom",
+  "Voir le bien": "View property",
+  "Accès par mot de passe": "Password access",
+  "Mandat confidentiel": "Confidential mandate",
+  "Bien diffusé hors annonce": "Off-market property",
+  "Saisir le mot de passe": "Enter the password"
  },
  "mois": {
   "janvier": "January",

@@ -79,6 +79,23 @@ SOUPES = {p: BeautifulSoup(open(os.path.join(ROOT, p), encoding="utf-8").read(),
 BRUTS = {p: open(os.path.join(ROOT, p), encoding="utf-8").read() for p in TOUTES}
 
 
+_RETIREES = json.load(open(os.path.join(RACINE, "config", "myproperties-pages-retirees.json"),
+                           encoding="utf-8"))
+_DOSSIERS_RETIRES = tuple(d.rstrip("/") + "/" for d in _RETIREES["dossiers"])
+
+
+def retiree(chemin):
+    """Une page mise de côté (config/myproperties-pages-retirees.json), dans
+    l'une ou l'autre langue, qu'on la nomme par son fichier ou par son URL."""
+    nu = chemin[len(MIROIR) + 1:] if chemin.startswith(MIROIR + "/") else chemin
+    nu = nu.rstrip("/")
+    page = nu if nu.endswith(".html") else nu + ".html"
+    return (page in _RETIREES["pages"] or (nu + "/").startswith(_DOSSIERS_RETIRES))
+
+
+PUBLIEES = [p for p in TOUTES if not retiree(p)]
+
+
 def jumelle(relatif):
     return (relatif[len(MIROIR) + 1:] if relatif.startswith(MIROIR + "/")
             else MIROIR + "/" + relatif)
@@ -264,10 +281,23 @@ interdites = {f"{DOMAINE}/{servie(f)}" for a in prives
               for f in (f"property/{a['slug']}.html", f"{MIROIR}/property/{a['slug']}.html")}
 controle("le plan du site n'annonce aucun mandat confidentiel",
          sorted(annoncees & interdites))
-attendues = {f"{DOMAINE}/{servie(p)}" for p in TOUTES
+attendues = {f"{DOMAINE}/{servie(p)}" for p in PUBLIEES
              if os.path.basename(p) not in SANS_CANONICAL} - interdites
-controle("le plan du site annonce toutes les autres",
+controle("le plan du site annonce toutes les autres pages publiées",
          sorted(attendues ^ annoncees))
+
+print("\n— les pages retirées —")
+# Le site tient en une page depuis le 12.11.2026 : le portefeuille, plus la
+# fiche de chaque bien. Les autres pages sont toujours fabriquées, mais le
+# déploiement les écarte ; un lien qui y mènerait depuis une page publiée
+# finirait en 404.
+vers_retirees = []
+for p in PUBLIEES:
+    for el in SOUPES[p].find_all("a"):
+        c = cible(p, el.get("href") or "")
+        if c and retiree(c):
+            vers_retirees.append(f"{p} → {el.get('href')}")
+controle("aucune page publiée ne mène à une page retirée", vers_retirees)
 
 print(f"\n{reussis} contrôles passés, {len(echecs)} en échec")
 if echecs:
