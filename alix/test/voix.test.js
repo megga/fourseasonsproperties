@@ -146,3 +146,42 @@ test("à un message écrit, ou si la voix échoue, Alix répond par écrit", asy
   await tour({ ...ENV, TELNYX_API_KEY: "" }, { vocal: "V1" });
   assert.deepEqual(envoyes.map((e) => e.type), ["text"]);
 });
+
+// Vocal seul (Julien, 12.11.2026) : une réponse longue ne part plus par écrit,
+// sauf si la personne le demande, ou dit oui à la proposition du vocal.
+const LONGUE = "Vous avez cinq biens à Cologny :\n\n- **Villa avec vue**, CHF 4’200’000\n- **Demeure de maître**, prix sur demande\n- **Attique**, CHF 3’100’000";
+async function deuxTours(env, premier, second, dits) {
+  const m = new Map();
+  const c = new Conversation({ storage: { get: async (k) => m.get(k), put: async (k, v) => m.set(k, structuredClone(v)) } }, env);
+  let n = 0;
+  for (const [message, entendu] of [[premier, dits[0]], [second, dits[1]]]) {
+    env.AI.run = async () => ({ text: entendu });
+    await c.deposer({ id: `m${++n}`, de: "+41791252627", envoye: Date.now(), ...message });
+    await c.lancer();
+  }
+}
+
+test("à un vocal, une réponse longue part en vocal seul", async () => {
+  const envoyes = reseau(LONGUE);
+  await tour({ ...ENV, AI: { run: async () => ({ text: "Qu'est-ce que j'ai à Cologny ?" }) } }, { vocal: "V1" });
+  assert.deepEqual(envoyes.map((e) => e.depot ?? e.type), ["audio/ogg", "audio"]);
+});
+
+test("« envoie-le par écrit » dans un vocal : le vocal, puis le texte, mis en forme pour WhatsApp", async () => {
+  const envoyes = reseau(LONGUE);
+  await tour({ ...ENV, AI: { run: async () => ({ text: "Qu'est-ce que j'ai à Cologny ? Envoie-moi ça par écrit." }) } }, { vocal: "V1" });
+  assert.deepEqual(envoyes.map((e) => e.depot ?? e.type), ["audio/ogg", "audio", "text"]);
+  assert.match(envoyes[2].text.body, /^- \*Villa avec vue\*, CHF 4’200’000$/m, "le gras de WhatsApp, une seule étoile");
+  assert.doesNotMatch(envoyes[2].text.body, /\*\*/);
+});
+
+test("le vocal propose l'écrit, la personne dit oui : le texte part ; un autre sujet, non", async () => {
+  // L'oral (DeepSeek) répond la même chose que l'écrit : on lui fait proposer l'écrit.
+  let envoyes = reseau("Vous en avez cinq à Cologny. Je vous envoie le détail par écrit ?");
+  const env = { ...ENV, AI: { run: async () => ({ text: "" }) } };
+  await deuxTours(env, { vocal: "V1" }, { vocal: "V1" }, ["Qu'est-ce que j'ai à Cologny ?", "Oui, volontiers."]);
+  assert.deepEqual(envoyes.map((e) => e.depot ?? e.type), ["audio/ogg", "audio", "audio/ogg", "audio", "text"]);
+  envoyes = reseau("Vous en avez cinq à Cologny. Je vous envoie le détail par écrit ?");
+  await deuxTours({ ...ENV, AI: { run: async () => ({ text: "" }) } }, { vocal: "V1" }, { vocal: "V1" }, ["Qu'est-ce que j'ai à Cologny ?", "Et à Vandœuvres ?"]);
+  assert.deepEqual(envoyes.map((e) => e.depot ?? e.type), ["audio/ogg", "audio", "audio/ogg", "audio"]);
+});

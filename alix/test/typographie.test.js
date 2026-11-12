@@ -16,3 +16,10 @@ test("les arguments d'un outil sont nettoyés à toute profondeur", () => {
   const e = sansArtefactsProfond({ slug: "cologny-villa", titre: "A — B", en: { titre: "A — B" }, description: ["x – y"], medias: [3, 4] });
   assert.deepEqual(e, { slug: "cologny-villa", titre: "A, B", en: { titre: "A, B" }, description: ["x, y"], medias: [3, 4] });
 });
+
+test("pourWhatsApp : le gras d'une étoile, pas de titre « # », des puces « - », une seule ligne vide", async () => {
+  const { pourWhatsApp } = await import("../src/typographie.js");
+  assert.equal(pourWhatsApp("## Vos biens\n\n\n**Villa avec vue**, CHF 4’200’000\n• Piscine\n* Jardin"), "*Vos biens*\n\n*Villa avec vue*, CHF 4’200’000\n- Piscine\n- Jardin");
+  assert.equal(pourWhatsApp("*Déjà en gras* et _italique_"), "*Déjà en gras* et _italique_");
+  assert.equal(pourWhatsApp("Prix : 2 * 3"), "Prix : 2 * 3");
+});

@@ -23,7 +23,7 @@ import { consigneHumeur } from "./humeur.js";
 import { aEcrire, dire, sePrete, voixDisponible } from "./voix.js";
 import { pourLaVoix } from "./oral.js";
 import { composerMessage, dateLongue, jour } from "./message.js";
-import { sansArtefacts } from "./typographie.js";
+import { pourWhatsApp, sansArtefacts } from "./typographie.js";
 
 // En secondes : le SDK arrondit à la seconde, le tour part donc entre 2 et 3 s.
 const REGROUPEMENT = 3;
@@ -35,6 +35,12 @@ const ECRIT = 20_000;
 const POIDS_SESSION = 1_500_000; // caractères, sous la limite de 2 Mo d'une valeur stockée
 const dateCourte = (ms) => new Intl.DateTimeFormat("fr-CH", { timeZone: "Europe/Zurich", day: "numeric", month: "long" }).format(ms);
 const SECOURS = "Je n'ai pas pu traiter votre demande. Réessayez dans un instant.";
+// Après un vocal, la réponse écrite ne suit que sur demande (Julien,
+// 12.11.2026 : « si j'envoie un vocal, vocal seul ») : « envoie-le par écrit »,
+// ou un oui à la proposition faite dans le vocal précédent.
+const PAR_ECRIT = /\b(?:par|en) [ée]crit\b|\b[ée]cri(?:s|vez)[- ]?(?:le|la|les|moi)\b|\ben texte\b|\btexto\b|\bin writing\b|\bwrite (?:it|that|them) (?:down|out)?|\btext (?:me|it)\b/i;
+const OUI = /^\W*(?:oui|ouais|volontiers|vas-y|allez-y|d'accord|ok|okay|avec plaisir|yes|yeah|sure|please)\b/i;
+const OFFRE_ECRIT = /(?:par [ée]crit|in writing)[^.!?]*\?/i;
 
 // Ce qu'Alix envoie à un outil, pour les journaux du Worker : chaque texte
 // raccourci, jamais un mot de passe (retrouver ce qui s'est passé, comme pour
@@ -245,7 +251,10 @@ export class Conversation extends Agent {
     const vocal = attente.some((a) => a.transcrit);
     // L'humeur du dernier vocal (humeur.js) : la réponse et la voix s'y accordent.
     const humeur = attente.findLast((a) => a.humeur)?.humeur ?? null;
-    const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]" : "") + (consigneHumeur(humeur) ? `\n${consigneHumeur(humeur)}` : "");
+    const entendu = attente.map((x) => x.texte).filter(Boolean).join(" ");
+    const ecrit = vocal && (PAR_ECRIT.test(entendu) || (session.annonces.offreEcrit === true && OUI.test(entendu)));
+    const consigneVocal = ecrit ? "\n[La personne veut le détail par écrit : donne-le en entier et bien présenté ; il partira aussi par écrit, après le vocal.]" : "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]";
+    const texte = composerMessage(attente, session.annonces.medias) + (vocal ? consigneVocal : "") + (consigneHumeur(humeur) ? `\n${consigneHumeur(humeur)}` : "");
     const avant = session.historique.length;
     const partenaires = env.PARTENAIRES ? await (await registreDe(env)).enAttente(numero).catch((e) => (console.error("partenaires", e.message), [])) : [];
     session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules()), contexteVeilles(await s.get("veilles"), dateCourte), contextePartenaires(partenaires)].filter(Boolean).join("\n") });
@@ -282,13 +291,15 @@ export class Conversation extends Agent {
       session.historique.push({ role: "user", content: texte });
     }
     // À un vocal, Alix répond par un vocal, réécrit pour l'oral (oral.js) ; le
-    // texte suit s'il porte un lien, un e-mail ou un numéro, ou si le vocal
-    // n'a pas pu partir.
-    const dite = sansArtefacts(reponse || SECOURS);
-    const entendu = attente.map((x) => x.texte).filter(Boolean).join(" ");
+    // texte suit s'il porte un lien, un e-mail, un numéro ou une référence, si
+    // la personne a demandé l'écrit, ou si le vocal n'a pas pu partir. Le
+    // texte prend la mise en forme de WhatsApp (pourWhatsApp).
+    const dite = pourWhatsApp(sansArtefacts(reponse || SECOURS));
     const orale = vocal && reponse ? await pourLaVoix(env, dite, fetch, entendu, humeur) : dite;
     const parle = vocal && reponse && sePrete(orale) && (await this.parler(numero, orale));
-    if (!parle || aEcrire(dite)) await envoyerTexte(env, numero, dite).catch((e) => console.error("WhatsApp", e.message));
+    if (!parle || ecrit || aEcrire(dite)) await envoyerTexte(env, numero, dite).catch((e) => console.error("WhatsApp", e.message));
+    // Le vocal a proposé le détail par écrit : un oui au prochain vocal le fait partir.
+    session.annonces.offreEcrit = Boolean(parle && !ecrit && OFFRE_ECRIT.test(orale));
     session.derniere = Date.now();
     // La réflexion de Claude est gardée avec ses réponses : une conversation
     // trop lourde pour le stockage repart à neuf, sans perdre médias ni gestes en attente.

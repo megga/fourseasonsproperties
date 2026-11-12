@@ -12,16 +12,16 @@ const COURRIEL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 const NUMERO = /(?:\+|\b0)\d[\d .-]{7,}\d/;
 // Une référence de bien (« G8LR-2DW8 ») ne se lit pas : elle s'écrit.
 const REFERENCE = /\b(?=[0-9A-Z]*\d)(?=[0-9A-Z]*[A-Z])[0-9A-Z]{4}-[0-9A-Z]{4}\b/;
-const LONGUE = 450;
 
 /**
- * Ce qui part aussi par écrit après le vocal : ce qui se copie ou se clique
- * (lien, e-mail, numéro, référence), et une réponse longue ou en plusieurs
- * lignes (un brouillon, une liste), que le vocal ne fait que résumer.
+ * Ce qui part aussi par écrit après le vocal : seulement ce qui se copie ou
+ * se clique (lien, e-mail, numéro, référence). Une réponse longue reste un
+ * vocal seul (Julien, 12.11.2026 : « si j'envoie un vocal, vocal seul ») ;
+ * Alix propose le détail par écrit, qui part si la personne le demande.
  */
 export const aEcrire = (texte) => {
   const t = String(texte ?? "");
-  return [LIEN, COURRIEL, NUMERO, REFERENCE].some((r) => r.test(t)) || t.length > LONGUE || t.trim().split(/\n+/).length >= 3;
+  return [LIEN, COURRIEL, NUMERO, REFERENCE].some((r) => r.test(t));
 };
 
 /**

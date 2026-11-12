@@ -591,18 +591,30 @@ au téléphone : des phrases complètes de longueur variée, reliées par les mo
 de la conversation, d'un seul paragraphe, sans énumération sèche (trois
 éléments au plus, dans une phrase), une seule question à la fin. Une règle par
 situation : réponse brève, confirmation à demander, réponse longue (l'essentiel
-à l'oral, le détail par écrit), demande hors de son métier (dire simplement
+à l'oral, puis le détail par écrit proposé en une question), demande hors de son métier (dire simplement
 qu'elle ne peut pas, jamais la liste de ce qu'elle sait faire), erreur,
 salutation, chiffres et dates en toutes lettres, références, liens, e-mails et
 numéros jamais lus. En anglais, les mêmes règles avec leurs mots (and, so,
 actually, by the way ; « four point two million francs », « Thursday the
-nineteenth at nine a.m. » ; « I've sent you the full details in writing »).
+nineteenth at nine a.m. » ; « want me to send you the full details in writing? »).
 La voix reçoit un texte d'un seul tenant : pour Eleven, un
 retour à la ligne fait un long temps et des points de suspension une pause
 qui traîne. Réglages explicites : stabilité 0,5 (`ELEVENLABS_STABILITE`, le
-naturel), vitesse 1 (`ELEVENLABS_VITESSE`, de 0,7 à 1,2). Part aussi par écrit
-ce qui se copie ou se clique, une référence, et toute réponse longue ou en
-plusieurs lignes (`aEcrire`, `src/voix.js`).
+naturel), vitesse 1 (`ELEVENLABS_VITESSE`, de 0,7 à 1,2). À un vocal, un vocal seul
+(Julien, 12.11.2026) : le texte ne suit que s'il porte ce qui se copie ou se
+clique (lien, e-mail, numéro, référence ; `aEcrire`, `src/voix.js`), si la
+personne demande l'écrit (« envoie-le par écrit »), ou si elle dit oui au
+vocal qui le proposait.
+
+**La présentation à l'écrit** (Julien, 12.11.2026 : « bien présenté, bien
+harmonisé, surtout si c'est long »). Une réponse courte tient en une ou deux
+phrases. Une réponse longue est aérée et régulière : une phrase d'introduction,
+des blocs courts séparés par une ligne vide, une liste à un élément par ligne
+(« - »), chaque bien construit de la même façon (titre en gras, commune, prix
+et chiffres clés dans le même ordre), au plus une phrase ou une question pour
+finir ; montants toujours écrits de même (CHF 4’200’000). Le gras de WhatsApp
+prend une seule étoile : `pourWhatsApp` (`src/typographie.js`) corrige un
+« **gras** », un titre « # » ou une puce « • » avant l'envoi.
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
