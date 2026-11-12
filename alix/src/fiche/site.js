@@ -1,0 +1,48 @@
+// La fiche d'une annonce du site, prête à composer : ses mots (la gestion,
+// /api/gestion/annonces/<slug>/fiche) et ses photos, lues sous la gestion
+// avec la clé d'Alix. Servie à fiche_pdf (annonces.js) et aux envois
+// accordés par Greg à ses partenaires (partenaires/greg.js).
+import { gestion } from "../gestion.js";
+import { composerFiche } from "./pdf.js";
+
+const PHOTOS_FICHE = 11;
+const normaliser = (r) => String(r ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+
+/** Une photo du site, lue sous la gestion avec la clé d'Alix. */
+async function photoDuSite(env, compte, chemin) {
+  const r = await fetch(`${env.GESTION_URL.replace(/\/$/, "")}${chemin}`, {
+    headers: { authorization: `Bearer ${env.GESTION_ALIX_CLE}`, "x-gestion-compte": compte },
+  });
+  if (!r.ok) throw new Error(`photo ${chemin} : ${r.status}`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+/** Le slug du bien en ligne qui porte cette référence (écrite n'importe comment), ou une erreur. */
+export async function slugParReference(env, compte, reference) {
+  const r = await gestion(env, compte, "GET", "/resume");
+  const a = (r.annonces || []).find((x) => !x.masquee && normaliser(x.reference) && normaliser(x.reference) === normaliser(reference));
+  if (!a) throw new Error(`aucun bien en ligne n'a la référence ${String(reference).slice(0, 40)}`);
+  return a.slug;
+}
+
+/** {fiche, photos} d'une annonce du site ; une photo illisible est seulement omise. */
+export async function ficheDuSite(env, compte, slug, { langue = "fr", photosMax } = {}) {
+  const { fiche } = await gestion(env, compte, "GET", `/annonces/${encodeURIComponent(slug)}/fiche?langue=${langue === "en" ? "en" : "fr"}`);
+  const max = Math.min(Math.max(Number(photosMax) || PHOTOS_FICHE, 1), 30);
+  const photos = [];
+  for (const chemin of fiche.photos.slice(0, max)) {
+    photos.push(await photoDuSite(env, compte, chemin).catch((x) => (console.warn("fiche", x.message), null)));
+  }
+  return { fiche, photos: photos.filter(Boolean) };
+}
+
+export const slugFichier = (t) =>
+  String(t || "fiche").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "fiche";
+
+/** Le PDF d'une annonce du site : {octets, nom, titre}. */
+export async function pdfDuSite(env, compte, slug, { version = "marque", langue = "fr", sansPrix = false, photosMax } = {}) {
+  const { fiche, photos } = await ficheDuSite(env, compte, slug, { langue, photosMax });
+  if (version === "anonyme") fiche.contact = null;
+  const octets = await composerFiche(fiche, photos, { version, sansPrix });
+  return { octets, nom: `${slugFichier(fiche.titre)}.pdf`, titre: fiche.titre, photos: photos.length };
+}

@@ -553,7 +553,9 @@ gestion du numéro, et a donc ses droits.
 | `src/videos.js` | les vidéos : reçues, déposées dans R2, inscrites, envoyées en meilleure qualité |
 | `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `test/` | 119 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
+| `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix de Greg |
+| `src/fiche/site.js`, `src/fiche/sansprix.js` | la fiche d'une annonce du site (par slug ou référence) ; la version sans prix |
+| `test/` | 148 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`) |
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
@@ -697,6 +699,71 @@ faut un modèle approuvé par Meta, catégorie « utilitaire »
 Le bouton rouvre la conversation, et la réponse part. Sans modèle, ou tant
 que Meta refuse de l'envoyer (en revue, rejeté), la demande attend le
 prochain message du courtier, quel qu'il soit.
+
+**Les partenaires de Greg** (demande de Greg, plan validé par Julien le
+12.11.2026). Des agences et des indépendants de confiance écrivent à Alix
+« j'ai un client qui cherche ça, vous avez ? ». Greg les ajoute et les retire
+sur WhatsApp (« ajoute Marc Dupont, agence X, +41… », « retire Marc »), dans
+un registre propre à Alix (un agent `Partenaires`, liaison `PARTENAIRES`).
+
+- **Trois sortes de numéros**, sur un numéro dédié à Four Seasons
+  (`NUMERO_DEDIE` « oui ») : Greg et Julien (`ANNONCES_COMPTES`, tous les
+  droits) ; les partenaires, qui ont leur propre conversation (classe
+  `ConversationPartenaire`, liaison `CONVERSATIONS_PARTENAIRES`) avec leurs
+  consignes et un seul outil, `chercher_biens`, qui ne lit que la vitrine de
+  la gestion. Aucun outil de Greg n'y existe : un nom d'outil demandé par
+  DeepSeek, même manipulé, n'y trouve que « outil inconnu ». Les inconnus
+  reçoivent un refus poli, une fois par jour. 30 messages par jour et par
+  partenaire.
+- **Jamais de prix** pour un partenaire, ni d'adresse, de lien ou de titre :
+  Alix ne les a pas (la vitrine les filtre côté serveur, voir §8). L'off-market
+  en est, signalé off-market. Réponse type : « Oui, on a un bien qui
+  correspond plus ou moins à la recherche », avec sa référence.
+- **Greg prévenu de chaque demande** : une liste à toucher par bien (trois au
+  plus) : fiche partenaire (PDF anonyme et sans prix : ni logo, ni
+  coordonnées, ni aucun montant, jusque dans le texte et les détails),
+  fiche normale, quelques lignes (type, commune, surfaces, chambres, atouts),
+  rien. Le choix revient par l'identifiant de la ligne, exécuté sans
+  DeepSeek, une seule fois ; Greg peut aussi le dire en mots
+  (`repondre_partenaire`). Avant tout envoi, Alix vérifie que le partenaire
+  l'est encore et que le bien est toujours en ligne. Une recherche sans
+  résultat, ou une référence inconnue, est seulement signalée à Greg.
+- **Parcours A** : Greg donne une référence (« envoie-moi la fiche
+  partenaire de G8LR-2DW8 ») ; `fiche_pdf` la retrouve et lui envoie la
+  fiche, qu'il fait suivre.
+- **Les 24 heures de WhatsApp**, de chaque côté : hors de la fenêtre de Greg,
+  la demande part par le modèle `MODELE_ACCORD_PARTENAIRE` (son bouton fait
+  venir la liste), sinon au prochain message de Greg ; hors de celle du
+  partenaire, ce que Greg accorde part par le modèle
+  `MODELE_REPONSE_PARTENAIRE` (son bouton fait partir l'envoi), sinon au
+  prochain message du partenaire. Les deux modèles, à faire valider par
+  Julien puis soumettre sur le compte Meta du numéro dédié (catégorie
+  « utilitaire », langue `fr`) :
+  - `fsp_accord_partenaire` : « Bonjour Greg, {{1}} cherche un bien pour un
+    client. Références qui correspondent plus ou moins : {{2}}. Que puis-je
+    lui transmettre ? » ; exemples « Marc Dupont (Riviera Immobilier) »,
+    « G8LR-2DW8 » ; un bouton de réponse rapide, « Choisir ».
+  - `fsp_reponse_partenaire` : « Bonjour, Greg vous a répondu pour la
+    référence {{1}}. Touchez le bouton pour recevoir le dossier. » ; exemple
+    « G8LR-2DW8 » ; un bouton de réponse rapide, « Recevoir le dossier ».
+- **« Qui a fait Alix ? »** : elle renvoie vers Greg, sans nommer
+  d'entreprise ni de technologie.
+
+**Le numéro dédié.** Tant que `NUMERO_DEDIE` est vide (le numéro est
+partagé avec le support MEGGA), rien ne change : seuls Greg et Julien, les
+partenaires ne peuvent pas encore écrire, et Greg peut déjà les ajouter. Le
+jour où Julien a le numéro : son identifiant dans `META_NUMERO_ID` et
+`NUMERO_DEDIE` à « oui » (`alix/wrangler.jsonc`), `META_TOKEN` et
+`META_APP_SECRET` s'il est sur un autre compte Meta, les deux modèles
+soumis sur ce compte, puis le déploiement. Et les webhooks : si le numéro
+est dans l'application Meta de MEGGA, `megga-whatsapp` (dépôt
+`megga/megga-erp`, `cloudflare/whatsapp/src/aiguillage.js`) doit faire
+suivre à `fourseasons-alix` **tout** webhook de ce `phone_number_id`,
+quel que soit l'expéditeur (aujourd'hui, seulement les numéros de
+`FOURSEASONS_NUMEROS`) ; si c'est une application à part, son webhook
+pointe directement sur `fourseasons-alix`, qui demande alors une adresse
+publique (route ou domaine) et la vérification `GET` de Meta
+(`hub.challenge`), absentes aujourd'hui.
 
 **Mise en service**, dans l'ordre :
 

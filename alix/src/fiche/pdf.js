@@ -17,6 +17,7 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb, setCharacterSpacing } from "pdf-lib";
 import { LOGO, POLICES } from "./ressources.js";
+import { ficheSansPrix } from "./sansprix.js";
 
 const W = 595.28;
 const H = 841.89;
@@ -61,8 +62,12 @@ const TYPO = {
   instrument: { titre: 31, interligne: 33, chiffre: 24, prix: 21, intertitre: 17, contact: 20 },
 };
 
-/** Les octets du PDF. `trace`, facultatif, reçoit chaque texte posé (pour les tests). */
-export async function composerFiche(fiche, photos = [], { version = "marque", serif = "instrument", trace = null } = {}) {
+/**
+ * Les octets du PDF. `sansPrix` : aucun prix ni montant nulle part (sansprix.js),
+ * pour la fiche partenaire. `trace`, facultatif, reçoit chaque texte posé (pour les tests).
+ */
+export async function composerFiche(fiche, photos = [], { version = "marque", serif = "instrument", sansPrix = false, trace = null } = {}) {
+  if (sansPrix) fiche = ficheSansPrix(fiche);
   const instrument = serif !== "gambetta";
   const T = TYPO[instrument ? "instrument" : "gambetta"];
   const marque = version !== "anonyme";

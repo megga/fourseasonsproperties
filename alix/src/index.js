@@ -2,5 +2,7 @@
 import { recevoir } from "./entree.js";
 
 export { Conversation } from "./conversation.js";
+export { ConversationPartenaire } from "./partenaires/conversation.js";
+export { Partenaires } from "./partenaires/registre.js";
 
 export default { fetch: recevoir };

@@ -12,10 +12,18 @@
 // Ce Worker n'a pas d'adresse publique (workers_dev: false) : seules les
 // liaisons de service le joignent, celle de megga-whatsapp (/meta) et celle
 // du site, pour les demandes d'information (/demande, cf. demandes.js).
+//
+// Les partenaires de Greg (partenaires/) : sur un numéro dédié à Four
+// Seasons (NUMERO_DEDIE « oui »), tout ce qui y arrive est pour Alix. Greg
+// et Julien (ANNONCES_COMPTES) ont tous les droits ; un partenaire du
+// registre a sa propre conversation, qui ne sait que chercher ; un inconnu
+// reçoit un refus poli, une fois par jour. Sur le numéro partagé avec le
+// support MEGGA (aujourd'hui), seuls Greg et Julien : le reste est au support.
 import { compteDe } from "./annonces.js";
 import { routeDemande } from "./demandes.js";
-import { conversationDe } from "./joindre.js";
-import { frais, lireEntrants, signatureValide } from "./meta.js";
+import { conversationDe, conversationPartenaireDe, registreDe } from "./joindre.js";
+import { envoyerTexte, frais, lireEntrants, signatureValide } from "./meta.js";
+import { REFUS } from "./partenaires/conversation.js";
 
 const texte = (t, status = 200) => new Response(t, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
@@ -38,18 +46,31 @@ export async function recevoir(requete, env) {
     return texte("corps", 400);
   }
 
-  // Seuls les courtiers de Four Seasons : tout autre numéro reste au support MEGGA.
-  const messages = lireEntrants(evenement, env.META_NUMERO_ID).filter((m) => compteDe(env, m.de));
+  const dedie = env.NUMERO_DEDIE === "oui" && !!env.PARTENAIRES && !!env.CONVERSATIONS_PARTENAIRES;
+  // Sur le numéro partagé, seuls les courtiers de Four Seasons : tout autre numéro reste au support MEGGA.
+  const messages = lireEntrants(evenement, env.META_NUMERO_ID).filter((m) => dedie || compteDe(env, m.de));
   if (env.PAUSE === "oui") {
     if (messages.length) console.warn("pause : messages reçus sans réponse", messages.length);
     return texte("reçu");
   }
+  let lus = 0;
   for (const m of messages) {
     if (!frais(m)) {
       console.warn("message ancien, sans réponse", m.id);
       continue;
     }
-    await (await conversationDe(env, m.de)).deposer(m);
+    if (compteDe(env, m.de)) {
+      await (await conversationDe(env, m.de)).deposer(m);
+      lus++;
+      continue;
+    }
+    const registre = await registreDe(env);
+    if (await registre.partenaire(m.de)) {
+      await (await conversationPartenaireDe(env, m.de)).deposer(m);
+      lus++;
+    } else if (await registre.aRefuser(m.de)) {
+      await envoyerTexte(env, m.de, REFUS).catch((e) => console.error("refus", e.message));
+    }
   }
-  return texte(`reçu ${messages.length}`);
+  return texte(`reçu ${lus}`);
 }
