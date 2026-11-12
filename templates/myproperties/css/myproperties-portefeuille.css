@@ -250,10 +250,6 @@ body {
   color: var(--pf-encre);
 }
 
-.pf-pastille-verrou {
-  background: var(--pf-ciel);
-}
-
 .pf-corps {
   padding: 22px 24px 24px;
   display: flex;

@@ -194,7 +194,7 @@ def carte(annonce):
         return f"""
 <article class="pf-carte pf-verrou" data-dest="{dest}" data-tx="{tx}">
 <a class="pf-lien" href="property/{ESC(annonce['slug'])}">
-<div class="pf-visuel pf-visuel-verrou"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#a9ccff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path></svg><span class="pf-pastille pf-pastille-verrou">Accès par mot de passe</span></div>
+<div class="pf-visuel pf-visuel-verrou"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#a9ccff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path></svg></div>
 <div class="pf-corps">
 <p class="pf-surtitre"><span>{ESC(annonce['localite'])}</span><span>Mandat confidentiel</span></p>
 <h2 class="pf-titre">Bien diffusé hors annonce</h2>
