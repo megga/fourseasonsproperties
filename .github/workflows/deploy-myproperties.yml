@@ -99,6 +99,18 @@ jobs:
           # visiteur.
           rm -f "${DEPLOY_DIR}/en/.autonome" "${DEPLOY_DIR}/gestion/.autonome"
 
+          # Les pages retirées le 12.11.2026 : le site tient en une page, le
+          # portefeuille, plus la fiche de chaque bien. Les autres restent dans
+          # le dépôt, toujours fabriquées par la chaîne, mais ne partent pas.
+          # La liste est dans config/myproperties-pages-retirees.json ; le
+          # miroir anglais suit.
+          for p in $(jq -r '.pages[]' config/myproperties-pages-retirees.json); do
+            rm -f "${DEPLOY_DIR}/${p}" "${DEPLOY_DIR}/en/${p}"
+          done
+          for d in $(jq -r '.dossiers[]' config/myproperties-pages-retirees.json); do
+            rm -rf "${DEPLOY_DIR}/${d}" "${DEPLOY_DIR}/en/${d}"
+          done
+
           echo "Fichiers à déployer : $(find "${DEPLOY_DIR}" -type f | wc -l)"
           echo "Poids : $(du -sh "${DEPLOY_DIR}" | cut -f1)"
 
@@ -128,6 +140,15 @@ jobs:
           echo "Pages : ${fr} en français, ${en} en anglais"
           [ "$fr" -gt 0 ] || { echo "::error::aucune page française"; fail=1; }
           [ "$fr" -eq "$en" ] || { echo "::error::les deux arbres n'ont pas le même compte"; fail=1; }
+
+          for p in $(jq -r '.pages[], .dossiers[]' config/myproperties-pages-retirees.json); do
+            for c in "${p}" "en/${p}"; do
+              if [ -e "${DEPLOY_DIR}/${c}" ]; then
+                echo "::error::${c} est retirée du site mais partirait en production"
+                fail=1
+              fi
+            done
+          done
 
           for attendu in _worker.js sitemap.xml robots.txt index.html en/index.html \
                          gestion/index.html gestion/connexion.html gestion/serveur.mjs; do

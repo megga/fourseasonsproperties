@@ -58,7 +58,8 @@
   "Biens suivis par": "Properties handled by",
   "à vendre": "for sale",
   "à louer": "for rent",
-  "Illustration d'une maison et de son panneau de vente en francs suisses": "Illustration of a house with its sale sign in Swiss francs"
+  "Illustration d'une maison et de son panneau de vente en francs suisses": "Illustration of a house with its sale sign in Swiss francs",
+  "Documents": "Documents"
  },
  "blog": {
   "Articles liés": "Related articles",
@@ -79,7 +80,7 @@
   "Message": "Message",
   "Envoyer": "Send",
   "Envoyer le message": "Send message",
-  "Merci ! Nous revenons vers vous rapidement": "Thank you — we'll be in touch shortly",
+  "Merci ! Nous revenons vers vous rapidement": "Thank you, we'll be in touch shortly",
   "1. Vos coordonnées": "1. Your details",
   "2. Le bien": "2. The property",
   "Titre de l'annonce": "Listing title",
@@ -101,7 +102,7 @@
   "Soumettre pour validation": "Submit for review",
   "Nous avons bien reçu votre demande. Nous vous rappelons pour l'estimation, et pour décider ensemble de ce qui sera publié.": "We have received your request. We will call you back about the valuation, and to agree together on what gets published.",
   "9 et plus": "9 or more",
-  "Merci ! Votre message nous est bien parvenu.": "Thank you — your message has reached us.",
+  "Merci ! Votre message nous est bien parvenu.": "Thank you, your message has reached us.",
   "Une erreur est survenue lors de l'envoi du formulaire.": "Something went wrong while sending the form."
  },
  "pages_utilitaires": {
@@ -273,6 +274,33 @@
   "Meublé": "Furnished",
   "Non meublé": "Unfurnished",
   "Partiellement meublé": "Semi-furnished"
+ },
+ "portefeuille": {
+  "Le portefeuille,": "The portfolio,",
+  "biens": "properties",
+  "bien": "property",
+  "Filtres": "Filters",
+  "Destination": "Destination",
+  "Transaction": "Transaction",
+  "Tout": "All",
+  "Genève & région": "Geneva & region",
+  "chambres": "bedrooms",
+  "chambre": "bedroom",
+  "Voir le bien": "View property",
+  "Mandat confidentiel": "Confidential mandate",
+  "Bien diffusé hors annonce": "Off-market property",
+  "Saisir le mot de passe": "Enter the password"
+ },
+ "connexion": {
+  "Fermer": "Close",
+  "Adresse ou mot de passe incorrect.": "Incorrect email address or password.",
+  "La connexion n’a pas abouti. Réessayez.": "Sign-in did not go through. Please try again.",
+  "Se connecter": "Sign in",
+  "Connexion en cours…": "Signing in…",
+  "Vous êtes connecté": "You are signed in",
+  "Ouverture de la gestion…": "Opening the dashboard…",
+  "Ouvrir la gestion": "Open the dashboard",
+  "Se déconnecter": "Sign out"
  },
  "mois": {
   "janvier": "January",

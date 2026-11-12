@@ -7,7 +7,9 @@
 // qu'inventé.
 //
 // window.MPG_GESTION garde de quoi enregistrer : l'empreinte du fichier
-// (sha), les annonces telles quelles, et la fonction d'enregistrement.
+// (sha), les annonces telles quelles, les choix possibles (communes, types)
+// et les fonctions d'enregistrement, de création, de retrait et d'envoi des
+// photos et des PDF.
 (function () {
   const CATEGORIES = { villas: "Villa", attiques: "Attique", appartements: "Appartement" };
 
@@ -127,6 +129,55 @@
     return { annonce: corps.annonce, bien: bien(corps.annonce) };
   }
 
+  // Les autres actions : créer, retirer, ajouter photos et PDF. Même
+  // circuit que l'enregistrement : un commit de la donnée, puis le site se
+  // régénère. Les fichiers partent dans R2, côté serveur.
+  async function appeler(methode, chemin, corps, type) {
+    const r = await fetch("/api/gestion" + chemin, {
+      method: methode,
+      headers: type ? { "Content-Type": type } : corps instanceof FormData || corps == null ? {} : { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: corps == null || corps instanceof FormData || type ? corps : JSON.stringify(corps),
+    });
+    const reponse = await r.json().catch(() => ({}));
+    if (r.status === 401) {
+      location.href = "/gestion/connexion";
+      throw new Error("Session expirée.");
+    }
+    if (!r.ok) throw new Error(reponse.erreur || "L'enregistrement a échoué.");
+    if (reponse.sha) window.MPG_GESTION.sha = reponse.sha;
+    if (reponse.annonce) window.MPG_GESTION.annonces[reponse.annonce.slug] = reponse.annonce;
+    return reponse;
+  }
+
+  async function creer(champs) {
+    const r = await appeler("POST", "/annonces", { champs });
+    return { annonce: r.annonce, bien: bien(r.annonce) };
+  }
+
+  async function supprimer(slug) {
+    await appeler("DELETE", "/annonces/" + encodeURIComponent(slug));
+    delete window.MPG_GESTION.annonces[slug];
+  }
+
+  /** Les photos par lots de dix : un commit par lot. */
+  async function ajouterPhotos(slug, fichiers, progres) {
+    let r;
+    for (let i = 0; i < fichiers.length; i += 10) {
+      const lot = new FormData();
+      fichiers.slice(i, i + 10).forEach((f) => lot.append("fichier", f, f.name));
+      r = await appeler("POST", "/annonces/" + encodeURIComponent(slug) + "/photos", lot);
+      if (progres) progres(Math.min(i + 10, fichiers.length), fichiers.length);
+    }
+    return { annonce: r.annonce, bien: bien(r.annonce) };
+  }
+
+  async function ajouterDocument(slug, fichier, titre, titreEn) {
+    const q = new URLSearchParams({ titre, titre_en: titreEn, nom: fichier.name || "document.pdf" });
+    const r = await appeler("POST", "/annonces/" + encodeURIComponent(slug) + "/documents?" + q, fichier, "application/pdf");
+    return { annonce: r.annonce, bien: bien(r.annonce) };
+  }
+
   fetch("/api/gestion/donnees", { credentials: "same-origin" })
     .then((r) => {
       if (r.status === 401) {
@@ -139,7 +190,10 @@
     .then((d) => {
       const annonces = {};
       d.annonces.forEach((a) => (annonces[a.slug] = a));
-      window.MPG_GESTION = { sha: d.sha, moi: d.moi, annonces, enregistrer, versTexte, depuisTexte, forme };
+      window.MPG_GESTION = {
+        sha: d.sha, moi: d.moi, choix: d.choix, annonces,
+        enregistrer, creer, supprimer, ajouterPhotos, ajouterDocument, versTexte, depuisTexte, forme,
+      };
       window.MPG = {
         today: new Date().toISOString().slice(0, 10),
         courtiers: d.courtiers.map(courtier),

@@ -187,20 +187,27 @@ function motDePasseSite(env) {
 // autres : on ne va les chercher qu'une fois le visiteur admis, et seulement
 // si le fichier n'est pas dans le site déployé.
 const PREFIXE_PHOTOS = "/images/";
+// Les PDF déposés depuis la gestion ou par Alix (plaquettes, plans) suivent
+// le même chemin : rangés dans R2 sous « documents/<fichier> », servis sous
+// /documents/<fichier>, derrière les mêmes portes que la fiche du bien.
+const PREFIXE_DOCUMENTS = "/documents/";
 
 async function fichier(request, env, url) {
   const reponse = await env.ASSETS.fetch(request);
-  if (reponse.status !== 404 || !env.PHOTOS || !url.pathname.startsWith(PREFIXE_PHOTOS)) {
+  const document = url.pathname.startsWith(PREFIXE_DOCUMENTS);
+  if (reponse.status !== 404 || !env.PHOTOS || !(document || url.pathname.startsWith(PREFIXE_PHOTOS))) {
     return reponse;
   }
-  const cle = decodeURIComponent(url.pathname.slice(PREFIXE_PHOTOS.length));
-  if (!cle || cle.includes("/")) return reponse;
-  const objet = await env.PHOTOS.get(cle);
+  const nom = decodeURIComponent(url.pathname.slice((document ? PREFIXE_DOCUMENTS : PREFIXE_PHOTOS).length));
+  if (!nom || nom.includes("/")) return reponse;
+  const objet = await env.PHOTOS.get(document ? "documents/" + nom : nom);
   if (!objet) return reponse;
   const entetes = new Headers();
   objet.writeHttpMetadata(entetes);
   entetes.set("ETag", objet.httpEtag);
-  if (!entetes.has("Content-Type")) entetes.set("Content-Type", "image/jpeg");
+  if (!entetes.has("Content-Type")) entetes.set("Content-Type", document ? "application/pdf" : "image/jpeg");
+  // Un PDF s'ouvre dans le navigateur, sous son nom.
+  if (document) entetes.set("Content-Disposition", `inline; filename="${nom.replace(/"/g, "")}"`);
   return new Response(request.method === "HEAD" ? null : objet.body, { headers: entetes });
 }
 
