@@ -114,9 +114,18 @@ const INTRO_SITE_EN =
   "This site is a private preview. Enter the password you were " +
   '<span class="text-no-wrap">given.</span>';
 
+const DOMAINE = "https://fourseasonsproperties.ch";
+const ANCIENS_DOMAINES = new Set(["myproperties.ch", "www.myproperties.ch"]);
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // myproperties.ch ne sert plus de site : il renvoie vers le domaine de
+    // Four Seasons Properties, à la même adresse.
+    if (ANCIENS_DOMAINES.has(url.hostname)) {
+      return Response.redirect(DOMAINE + url.pathname + url.search, 301);
+    }
 
     if (relevantDeLaGestion(url.pathname)) {
       return gestion(request, env);
