@@ -340,7 +340,11 @@ async function accesRoute(request, env, route, config, session, github) {
     return json({ prive: true, motDePasse: (await lireAcces(env)).biens[annonce.slug] || variable || null });
   }
 
-  if (session.via === "alix") return json({ erreur: "Les mots de passe se gèrent depuis l'application." }, 403);
+  // Alix change un mot de passe (Julien, 12.11.2026 : verrouiller un bien,
+  // en changer le mot de passe, changer celui du site) avec les droits du
+  // compte au nom duquel elle agit, et envoie le nouveau à la personne. Elle
+  // ne relit pas la liste, ni donc celui du site.
+  if (session.via === "alix" && methode === "GET") return json({ erreur: "Alix ne relit pas les mots de passe." }, 403);
 
   if (route === "/acces" && methode === "GET") {
     const acces = await lireAcces(env);

@@ -21,6 +21,7 @@ import { sansArtefactsProfond } from "./typographie.js";
 import { court, gestion } from "./gestion.js";
 import { OUTIL_TRANSFERT, messageClient } from "./transfert.js";
 import { OUTILS_PHOTOS, listePhotos, outilPhotos } from "./photos.js";
+import { OUTILS_ACCES, executerAcces, outilAcces } from "./acces.js";
 
 /** L'adresse du compte de gestion de ce numéro, ou null pour tout autre numéro. */
 export function compteDe(env, numero) {
@@ -151,7 +152,7 @@ export const OUTILS_ANNONCES = [
   },
   {
     name: "confirmer_action",
-    description: "Exécute le geste préparé (masquer, afficher ou supprimer), seulement après un oui explicite de la personne à ta demande de confirmation.",
+    description: "Exécute le geste préparé (masquer, afficher, supprimer, verrouiller, déverrouiller, changer un mot de passe), seulement après un oui explicite de la personne à ta demande de confirmation.",
     parameters: { type: "object", additionalProperties: false, required: ["slug"], properties: { slug: { type: "string" } } },
   },
   {
@@ -204,6 +205,7 @@ export const OUTILS_ANNONCES = [
   },
   OUTIL_TRANSFERT,
   ...OUTILS_PHOTOS,
+  ...OUTILS_ACCES,
 ];
 
 // ─── La description, entre texte et blocs ────────────────────────
@@ -235,6 +237,9 @@ export async function outilAnnonces(env, nom, brut, etat) {
   const compte = etat.compte;
   // Ce qui part sur le site passe par la même règle que les messages.
   const e = sansArtefactsProfond(brut);
+  // Les mots de passe : un mot de passe dicté passe tel quel, sans retouche.
+  const acces = await outilAcces(env, nom, brut, etat);
+  if (acces != null) return acces;
 
   if (nom === "lister_annonces") {
     const d = await gestion(env, compte, "GET", "/resume");
@@ -314,9 +319,10 @@ export async function outilAnnonces(env, nom, brut, etat) {
 
   if (nom === "confirmer_action") {
     const attente = etat.aConfirmer;
-    if (!attente || attente.slug !== e.slug) throw new Error("aucun geste préparé pour cette annonce : appelle d'abord masquer_annonce ou supprimer_annonce");
+    if (!attente || attente.slug !== e.slug) throw new Error("aucun geste préparé pour cette annonce : appelle d'abord masquer_annonce, supprimer_annonce, acces_annonce ou mot_de_passe_site");
     if (attente.tour === etat.tour) throw new Error("la personne n'a pas encore confirmé : attends sa réponse");
     etat.aConfirmer = null;
+    if (attente.acces) return executerAcces(env, attente, etat);
     if (attente.action === "supprimer") {
       const r = await gestion(env, compte, "DELETE", `/annonces/${encodeURIComponent(e.slug)}`);
       return `Annonce « ${r.titre} » supprimée. Elle disparaît du site dans quelques minutes.`;

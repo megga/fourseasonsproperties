@@ -49,7 +49,7 @@ test("en anglais : la fiche anglaise et le lien du miroir ; un bien public, sans
 
 test("un bien privé encore sans mot de passe : rien n'est envoyé", async () => {
   const requetes = reseau({ prive: true, motDePasse: null });
-  await assert.rejects(messageClient(ENV, { slug: "x", langue: "fr" }, etat, async () => {}), /pas encore de mot de passe/);
+  await assert.rejects(messageClient(ENV, { slug: "x", langue: "fr" }, etat, async () => {}), /sans mot de passe enregistré/);
   assert.equal(requetes.filter((q) => q.url.startsWith("https://graph")).length, 0);
 });
 
