@@ -567,7 +567,7 @@ gestion du numéro, et a donc ses droits.
 | `src/redaction.js`, `src/brouillon.js`, `src/garde.js` | la rédaction par Gemini (mots et photos), le brouillon avant création, les garde-fous des textes |
 | `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix et règles de Greg, effet réseau (`reseau.js`) |
 | `src/fiche/site.js`, `src/fiche/sansprix.js` | la fiche d'une annonce du site (par slug ou référence) ; la version sans prix |
-| `test/` | 181 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
+| `test/` | 186 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
 
 **L'humeur de Greg dans un vocal** (Julien, 12.11.2026 : « qu'elle s'aligne
 avec l'humeur de Greg »). Pendant que Whisper transcrit les mots, Gemini
@@ -577,13 +577,29 @@ ou neutre, et à quel point (`src/humeur.js`, environ deux centimes pour dix
 minutes de vocal). Alix s'y accorde sans jamais la nommer : sa réponse (plus
 courte s'il est pressé, plus douce s'il est fatigué ou contrarié, plus vive
 s'il est content), sa réplique orale, et sa voix. ElevenLabs lit avec Eleven
-v3 (`ELEVENLABS_MODELE`), qui joue des indications de jeu entre crochets
-(`[softly]`, `[cheerfully]`, `[calmly]`…, deux au plus, une courte liste
+v4 (`ELEVENLABS_MODELE`), qui joue des indications de jeu entre crochets
+(`[softly]`, `[cheerfully]`, `[calmly]`…, une au plus, une courte liste
 permise ; `ELEVENLABS_BALISES` « oui ») ; Telnyx, en secours, ne les reçoit
 jamais. Seulement pour Greg et Julien, jamais pour les partenaires ; rien de
 retenu en mémoire durable. Sans la clé, ou si Gemini tarde (8 secondes),
 Alix répond comme avant. Retour à la voix d'avant : `ELEVENLABS_MODELE`
 « eleven_multilingual_v2 » et `ELEVENLABS_BALISES` vide.
+
+**Alix à l'oral** (Julien, 12.11.2026 : « elle s'arrête, elle reprend, comme
+un robot »). La réplique orale (`src/oral.js`) parle comme une vraie personne
+au téléphone : des phrases complètes de longueur variée, reliées par les mots
+de la conversation, d'un seul paragraphe, sans énumération sèche (trois
+éléments au plus, dans une phrase), une seule question à la fin. Une règle par
+situation : réponse brève, confirmation à demander, réponse longue (l'essentiel
+à l'oral, le détail par écrit), demande hors de son métier (dire simplement
+qu'elle ne peut pas, jamais la liste de ce qu'elle sait faire), erreur,
+salutation, chiffres et dates en toutes lettres, références, liens, e-mails et
+numéros jamais lus. La voix reçoit un texte d'un seul tenant : pour Eleven, un
+retour à la ligne fait un long temps et des points de suspension une pause
+qui traîne. Réglages explicites : stabilité 0,5 (`ELEVENLABS_STABILITE`, le
+naturel), vitesse 1 (`ELEVENLABS_VITESSE`, de 0,7 à 1,2). Part aussi par écrit
+ce qui se copie ou se clique, une référence, et toute réponse longue ou en
+plusieurs lignes (`aEcrire`, `src/voix.js`).
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en

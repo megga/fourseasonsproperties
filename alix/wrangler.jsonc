@@ -102,8 +102,13 @@
     // ([softly], [cheerfully]…), pour s'accorder à l'humeur de Greg (humeur.js,
     // 12.11.2026). Retour à « eleven_multilingual_v2 » et ELEVENLABS_BALISES
     // vide : la voix d'avant, sans indications.
-    "ELEVENLABS_MODELE": "eleven_v3",
+    // Eleven v4 depuis le 12.11.2026 (« net upgrade over Eleven v3 », doc
+    // d'ElevenLabs), indications de jeu comprises. Stabilité 0,5 : le naturel ;
+    // vitesse 1 (0,7 à 1,2).
+    "ELEVENLABS_MODELE": "eleven_v4",
     "ELEVENLABS_BALISES": "oui",
+    "ELEVENLABS_STABILITE": "0.5",
+    "ELEVENLABS_VITESSE": "1",
     // Le modèle de Gemini qui écoute le ton d'un vocal (secret GEMINI_API_KEY) ;
     // sans la clé, Alix répond comme avant, sans l'humeur.
     "GEMINI_MODELE": "gemini-3.6-flash"
