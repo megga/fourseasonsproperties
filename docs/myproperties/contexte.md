@@ -524,8 +524,9 @@ gestion du numéro, et a donc ses droits.
 | `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
 | `src/memoire.js` | la mémoire durable : table `souvenirs`, outils retenir, oublier, souvenirs |
 | `src/initiative.js` | les rappels demandés (`schedule()` du SDK) et le point demandé |
+| `src/recherche.js` | la recherche par critères (`chercher_biens`) |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `test/` | 91 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
+| `test/` | 96 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
@@ -544,6 +545,14 @@ modèle Meta `MODELE_RAPPEL` s'il est réglé et approuvé, sinon il attend son
 prochain message et part avant la réponse. « Fais-moi le point » : demandes
 du site des 7 derniers jours, ses annonces sans photo ou masquées, affaires en
 cours et clients en mémoire, rappels prévus. Jamais de point automatique.
+
+**Chercher un bien pour un client.** « Qu'est-ce que j'ai à Cologny, 5 chambres,
+jusqu'à 9 millions, avec piscine ? » : `chercher_biens` filtre le résumé de la
+gestion (`GET /api/gestion/resume`, qui donne prix, chambres, pièces, surface,
+terrain et équipements en nombres) par budget, transaction, chambres,
+surfaces, communes, types, équipements et mots. Un bien à prix sur demande
+vient après, signalé ; les masqués jamais. Le point s'en sert pour les
+clients en mémoire.
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
 une annonce du site ou les photos et la description envoyées dans la
