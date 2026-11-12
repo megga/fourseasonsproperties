@@ -16,7 +16,7 @@ test("les consignes demandent une parole qui coule, plus des phrases hachées", 
 });
 
 test("chaque scénario a sa règle : bref, confirmation, long, hors métier, erreur, salutation, références", () => {
-  for (const motif of [/C'est fait, oui, non/, /Une confirmation à demander/, /Une réponse écrite longue ou détaillée/, /je vous ai mis le détail par écrit/,
+  for (const motif of [/C'est fait, oui, non/, /Une confirmation à demander/, /Une réponse écrite longue ou détaillée/, /je vous envoie le détail par écrit \?/, /il ne part que si la personne le veut/,
     /Une demande hors de ce qu'Alix sait faire/, /Jamais la liste de ce qu'Alix sait faire/, /Une erreur ou une panne/, /Une salutation, un merci/,
     /Ne lis jamais une référence de bien/, /Les dates et les heures aussi/, /Les noms étrangers/, /billet d'avion/]) {
     assert.match(CONSIGNES_ORAL, motif);
@@ -31,12 +31,12 @@ test("la réplique part d'un seul tenant : ni retour à la ligne, ni points de s
   assert.equal(dUnTenant("Je regarde…"), "Je regarde.");
 });
 
-test("ce qui part aussi par écrit : une référence, un lien, une réponse longue ou en plusieurs lignes", () => {
+test("ce qui part aussi par écrit : seulement une référence, un lien, un e-mail, un numéro ; une réponse longue reste un vocal", () => {
   assert.equal(aEcrire("C'est fait, la villa est en ligne."), false);
   assert.equal(aEcrire("La référence est G8LR-2DW8."), true);
   assert.equal(aEcrire("Voici le site : https://fourseasonsproperties.ch"), true);
-  assert.equal(aEcrire("Brouillon :\nTitre : Villa\nAccroche : Belle\nPrix : CHF 1"), true);
-  assert.equal(aEcrire("x ".repeat(240)), true);
+  assert.equal(aEcrire("Brouillon :\nTitre : Villa\nAccroche : Belle\nPrix : CHF 1"), false);
+  assert.equal(aEcrire("x ".repeat(240)), false);
   assert.equal(aEcrire("Prix : 4 200 000 CHF"), false, "un prix se dit");
 });
 
@@ -53,7 +53,7 @@ test("la voix : Eleven v4, d'un seul tenant, stabilité naturelle et vitesse ré
 
 test("en anglais, les mêmes règles avec leurs mots : liaisons, nombres, dates, détail par écrit, hors métier", () => {
   for (const motif of [/En anglais, exactement les mêmes règles/, /and, so, actually, by the way/, /Thursday the nineteenth of November at nine a\.m\./,
-    /I've sent you the full details in writing/, /that's not something I can book for you/, /I'll text it to you/, /great question/, /The person: "Can you find me a flight to Nice on Friday\?"/]) {
+    /want me to send you the full details in writing\?/, /that's not something I can book for you/, /I'll text it to you/, /great question/, /The person: "Can you find me a flight to Nice on Friday\?"/]) {
     assert.match(CONSIGNES_ORAL, motif);
   }
 });

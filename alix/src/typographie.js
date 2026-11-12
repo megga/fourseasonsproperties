@@ -35,3 +35,17 @@ export function sansArtefactsProfond(valeur) {
   }
   return valeur;
 }
+
+// La mise en forme de WhatsApp (Julien, 12.11.2026 : « bien présenté, bien
+// harmonisé ») : le gras s'y écrit avec une seule étoile ; un « **gras** » ou
+// un titre « # » s'afficheraient tels quels. Les blocs gardent une seule ligne vide.
+export function pourWhatsApp(texte) {
+  if (typeof texte !== "string") return texte;
+  return texte
+    .replace(/\*\*(\S(?:[^*\n]*\S)?)\*\*/g, "*$1*")
+    .replace(/__(\S(?:[^_\n]*\S)?)__/g, "_$1_")
+    .replace(/^#{1,6}[ \t]+(.+?)[ \t]*$/gm, "*$1*")
+    .replace(/^[ \t]*[•*][ \t]+/gm, "- ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
