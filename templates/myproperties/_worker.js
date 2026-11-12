@@ -41,6 +41,9 @@
 // La gestion des annonces (/gestion/, /api/gestion/) a sa propre connexion,
 // par courtier : elle passe avant les deux portes. Cf. gestion/serveur.mjs.
 import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
+// Les mots de passe changés depuis la gestion (R2, chiffrés), avant les
+// variables de Cloudflare. Cf. gestion/acces.mjs.
+import { lireAcces } from "./gestion/acces.mjs";
 
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
 // Il se refait à partir des annonces marquées "prive" dans
@@ -74,8 +77,9 @@ const DUREE_COOKIE = 60 * 60 * 24 * 7; // 7 jours
 
 // ─── La porte du site ────────────────────────────────────────────
 //
-// Le mot de passe de la préversion se change sans toucher au dépôt, depuis
-// Cloudflare Pages → Settings → Environment variables → Production :
+// Le mot de passe de la préversion se change depuis la gestion (bouton
+// « Mot de passe du site »), sans toucher au dépôt ni redéployer. À défaut,
+// celui de Cloudflare Pages → Settings → Environment variables → Production :
 //
 //   MYPROPERTIES_ACCES
 //
@@ -122,7 +126,7 @@ export default {
 
     const bien = bienDe(url.pathname);
     if (bien) {
-      const motDePasse = motDePasseDe(env, bien);
+      const motDePasse = await motDePasseDe(env, bien);
       // Aucun mot de passe configuré : on refuse. Un déploiement incomplet ne
       // doit jamais publier par accident un bien dont la diffusion est interdite.
       if (!motDePasse) {
@@ -138,7 +142,7 @@ export default {
     if (CHEMINS_LIBRES.some((motif) => motif.test(url.pathname))) {
       return env.ASSETS.fetch(request);
     }
-    if (await cookieValide(request, COOKIE_ACCES, motDePasseSite(env))) {
+    if (await cookieValide(request, COOKIE_ACCES, await motDePasseSite(env))) {
       return prive(await fichier(request, env, url));
     }
     return pageAcces(env, url, url.pathname, null, 401);
@@ -169,12 +173,17 @@ function bienDe(chemin) {
     (bien) => bien.chemin === nu || bien.photos.includes(chemin)) || null;
 }
 
-function motDePasseDe(env, bien) {
-  return env[PREFIXE_VARIABLE + bien.cle] || "";
+/** Le slug d'un bien protégé, tiré du chemin de sa fiche. */
+function slugDe(bien) {
+  return bien.chemin.split("/").pop();
 }
 
-function motDePasseSite(env) {
-  return env[VARIABLE_ACCES] || MOT_DE_PASSE_ACCES;
+async function motDePasseDe(env, bien) {
+  return (await lireAcces(env)).biens[slugDe(bien)] || env[PREFIXE_VARIABLE + bien.cle] || "";
+}
+
+async function motDePasseSite(env) {
+  return (await lireAcces(env)).site || env[VARIABLE_ACCES] || MOT_DE_PASSE_ACCES;
 }
 
 // ─── Les photos stockées dans R2 ─────────────────────────────────
@@ -237,7 +246,7 @@ async function traiteConnexion(request, env, url) {
   // demandé en désigne un, celle du site sinon. Deux mots de passe, deux
   // cookies — l'un n'ouvre jamais ce que garde l'autre.
   const bien = bienDe(destination);
-  const motDePasse = bien ? motDePasseDe(env, bien) : motDePasseSite(env);
+  const motDePasse = bien ? await motDePasseDe(env, bien) : await motDePasseSite(env);
   const cookie = bien ? nomCookie(bien) : COOKIE_ACCES;
   const duree = bien ? DUREE_COOKIE : DUREE_ACCES;
 

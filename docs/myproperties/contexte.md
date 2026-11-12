@@ -380,6 +380,23 @@ en cours » pendant la vérification, puis « Vous êtes connecté » avant d'ou
 la gestion. Une session déjà ouverte est reconnue (`/gestion/session`). Sans
 JavaScript, `/gestion/connexion` fait la même chose sur sa propre page.
 
+**Les mots de passe.** Depuis le 12.11.2026, Grégory les change lui-même dans
+la gestion, et ils s'appliquent tout de suite, sans redéploiement :
+- le **mot de passe du site** (bouton « Mot de passe du site » en haut,
+  administrateurs seulement) ;
+- celui de **chaque bien privé** (bouton « Accès » d'une annonce : Public ou
+  Privé, le mot de passe, « Générer » et « Copier », qui copie le lien et le
+  mot de passe prêts à transmettre). Une annonce peut aussi être créée privée.
+
+Ils sont rangés chiffrés dans R2 (`acces/mots-de-passe.json`, clé tirée de
+`GESTION_SECRET`, jamais servi par le site), lus par `_worker.js` via
+`gestion/acces.mjs`. Les variables de Cloudflare (`MYPROPERTIES_ACCES`,
+`MYPROPERTIES_OFFMARKET_<CLE>`) ne servent plus que de repli, tant qu'aucun
+mot de passe n'a été fixé dans la gestion. Changer un mot de passe ferme la
+porte à ceux qui étaient entrés avec l'ancien. Passer un bien en privé ou en
+public est un commit : le site se refait en quelques minutes. Alix ne lit ni
+ne change les mots de passe.
+
 **Le circuit.** Enregistrer = un commit de `config/myproperties-objets.json`
 sur `main` par l'API GitHub (« git data » : le fichier dépasse 1 Mo, au-delà
 duquel l'API « contents » ne le rend plus), au nom du courtier. Une photo ou

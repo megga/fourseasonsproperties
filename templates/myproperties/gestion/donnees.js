@@ -178,6 +178,59 @@
     return { annonce: r.annonce, bien: bien(r.annonce) };
   }
 
+  // Les mots de passe : celui du site (admin) et ceux des biens privés.
+  // Rangés chiffrés côté serveur (gestion/acces.mjs), effet immédiat ; seul
+  // le passage d'un bien en privé ou en public refait le site.
+  async function acces() {
+    return appeler("GET", "/acces");
+  }
+
+  async function motDePasseSite(motDePasse) {
+    return appeler("PUT", "/acces/site", { motDePasse });
+  }
+
+  async function accesBien(slug, prive, motDePasse) {
+    const r = await appeler("PUT", "/annonces/" + encodeURIComponent(slug) + "/acces", { prive, motDePasse: motDePasse || "" });
+    return { annonce: r.annonce, bien: bien(r.annonce), redeploiement: r.redeploiement };
+  }
+
+  /** Un mot de passe facile à dicter : deux blocs de quatre, sans 0/O ni 1/I/L. */
+  function genererMotDePasse() {
+    const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    const tirage = crypto.getRandomValues(new Uint32Array(8));
+    const c = Array.from(tirage, (n) => alphabet[n % alphabet.length]).join("");
+    return c.slice(0, 4) + "-" + c.slice(4);
+  }
+
+  /** Copier, dans le geste même du clic : l'ancienne commande d'abord, qui
+   *  marche partout sans permission ; le presse-papiers moderne sinon.
+   *  (Attendre le refus du second pour tenter la première arrive trop tard :
+   *  le navigateur ne tient plus le clic pour un geste de l'utilisateur.) */
+  function copierTexte(texte) {
+    const actif = document.activeElement;
+    const zone = document.createElement("textarea");
+    zone.value = texte;
+    zone.setAttribute("readonly", "");
+    zone.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(zone);
+    zone.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (e) {
+      ok = false;
+    }
+    zone.remove();
+    if (actif && actif.focus) actif.focus();
+    if (ok) return Promise.resolve(texte);
+    return navigator.clipboard.writeText(texte).then(() => texte);
+  }
+
+  /** Le lien et le mot de passe, prêts à coller dans un message. */
+  function copierAcces(chemin, motDePasse) {
+    return copierTexte(location.origin + chemin + "\nMot de passe : " + motDePasse);
+  }
+
   fetch("/api/gestion/donnees", { credentials: "same-origin" })
     .then((r) => {
       if (r.status === 401) {
@@ -193,6 +246,7 @@
       window.MPG_GESTION = {
         sha: d.sha, moi: d.moi, choix: d.choix, annonces,
         enregistrer, creer, supprimer, ajouterPhotos, ajouterDocument, versTexte, depuisTexte, forme,
+        acces, motDePasseSite, accesBien, genererMotDePasse, copierAcces, copierTexte,
       };
       window.MPG = {
         today: new Date().toISOString().slice(0, 10),

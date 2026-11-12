@@ -261,6 +261,81 @@ cas("un mandat off-market ne donne que sa commune, et se dit confidentiel",
   && om.confidentiel === "Document confidentiel, mandat off-market");
 cas("une annonce inconnue n'a pas de fiche", (await appel("/api/gestion/annonces/inconnue/fiche", { entetes: alix() })).status === 404);
 
+// ── Les mots de passe (site et biens privés) ───────────────────
+console.log("\n— mots de passe —");
+const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
+gh = fauxGithub(RACINE);
+oublierAcces();
+const greg = await connecter("gl@fourseasonsgroup.ch");
+const lea2 = await connecter("lea@fourseasonsproperties.ch");
+const OFF = "cologny-propriete-off-market";
+const pageSite = (chemin, cookie = "") => worker.fetch(req(chemin, { headers: cookie ? { Cookie: cookie } : {} }), env());
+const entrer = async (chemin, pass) => {
+  const r = await worker.fetch(req("/__acces", { method: "POST", body: new URLSearchParams({ pass, path: chemin }) }),
+    env({ ASSETS: { fetch: () => new Response("<html><body><form></form></body></html>") } }));
+  return { status: r.status, cookie: (r.headers.get("Set-Cookie") || "").split(";")[0] };
+};
+
+const avantSite = await entrer("/", "preversion");
+cas("sans mot de passe enregistré, celui de Cloudflare ouvre le site", avantSite.status === 303);
+cas("Alix ne lit pas les mots de passe", (await appel("/api/gestion/acces", { entetes: alix() })).status === 403);
+cas("un courtier ne change pas celui du site",
+  (await appel("/api/gestion/acces/site", { methode: "PUT", entetes: lea2, corps: { motDePasse: "nouveau-site" } })).status === 403);
+cas("un mot de passe trop court est refusé",
+  (await appel("/api/gestion/acces/site", { methode: "PUT", entetes: greg, corps: { motDePasse: "abc" } })).status === 400);
+const change = await appel("/api/gestion/acces/site", { methode: "PUT", entetes: greg, corps: { motDePasse: "Lac-Leman-2027" } });
+cas("Grégory change le mot de passe du site, sans commit", change.status === 200 && gh.commits.length === 0);
+cas("il est rangé chiffré dans R2, sous une clé que le site ne sert pas",
+  R2.objets.has("acces/mots-de-passe.json") && !new TextDecoder().decode(R2.objets.get("acces/mots-de-passe.json").octets).includes("Lac-Leman-2027")
+  && (await pageSite("/images/acces%2Fmots-de-passe.json", avantSite.cookie)).status !== 200);
+cas("l'ancien mot de passe n'ouvre plus, ni l'ancien cookie",
+  (await entrer("/", "preversion")).status === 401 && (await pageSite("/", avantSite.cookie)).status === 401);
+const apresSite = await entrer("/", "Lac-Leman-2027");
+cas("le nouveau ouvre le site", apresSite.status === 303 && (await pageSite("/", apresSite.cookie)).status !== 401);
+oublierAcces();
+cas("le nouveau tient après relecture (déchiffrement)", (await entrer("/", "Lac-Leman-2027")).status === 303);
+cas("Grégory relit le mot de passe du site pour le copier",
+  (await appel("/api/gestion/acces", { entetes: greg })).corps?.site === "Lac-Leman-2027");
+
+cas("un courtier ne touche pas au bien d'un autre",
+  (await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: lea2, corps: { prive: true, motDePasse: "volé-volé" } })).status === 403);
+const motBien = await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: greg, corps: { prive: true, motDePasse: "Capite-2027" } });
+cas("le mot de passe d'un bien déjà privé change sans commit", motBien.status === 200 && motBien.corps.redeploiement === false && gh.commits.length === 0);
+const bienOuvert = await entrer(`/property/${OFF}`, "Capite-2027");
+cas("il ouvre la fiche du bien, et seulement elle",
+  bienOuvert.status === 303 && /^mp_offmarket_capite=/.test(bienOuvert.cookie) && (await pageSite(`/property/${OFF}`, bienOuvert.cookie)).status !== 401
+  && (await pageSite(`/property/${OFF}`, apresSite.cookie)).status === 401);
+const lu = (await appel("/api/gestion/acces", { entetes: greg })).corps;
+cas("Grégory le relit pour le copier ; Léa ne voit pas ceux des autres",
+  lu.biens[OFF] === "Capite-2027" && (await appel("/api/gestion/acces", { entetes: lea2 })).corps.site === null
+  && !(OFF in (await appel("/api/gestion/acces", { entetes: lea2 })).corps.biens));
+
+const publique = gh.donnees().annonces.find((a) => !a.prive && a.courtier === "gregory-lyonnet" && a.photos.length);
+cas("passer en privé sans mot de passe est refusé",
+  (await appel(`/api/gestion/annonces/${publique.slug}/acces`, { methode: "PUT", entetes: greg, corps: { prive: true } })).status === 400);
+const enPrive = await appel(`/api/gestion/annonces/${publique.slug}/acces`, { methode: "PUT", entetes: greg, corps: { prive: true, motDePasse: "Villa-Privee-1" } });
+const devenue = gh.donnees().annonces.find((a) => a.slug === publique.slug);
+cas("passer en privé : un commit, une clé d'accès, les facettes recomptées",
+  enPrive.status === 200 && enPrive.corps.redeploiement === true && gh.commits.length === 1
+  && devenue.prive === true && /^[A-Z0-9_]+$/.test(devenue.cle_acces) && /passée en privé/.test(gh.commits[0].message)
+  && !JSON.stringify(enPrive.corps).includes("cle_acces"));
+const retour = await appel(`/api/gestion/annonces/${publique.slug}/acces`, { methode: "PUT", entetes: greg, corps: { prive: false } });
+cas("repasser en public : un second commit, le bien n'est plus privé",
+  retour.status === 200 && gh.commits.length === 2 && !gh.donnees().annonces.find((a) => a.slug === publique.slug).prive);
+
+gh = fauxGithub(RACINE);
+const creeePrivee = await appel("/api/gestion/annonces", { methode: "POST", entetes: greg,
+  corps: { champs: { ...NOUVELLE, prive: true, motDePasse: "Nouveau-Prive-9" } } });
+const dansLesDonnees = gh.donnees().annonces.find((a) => a.slug === creeePrivee.corps?.annonce?.slug);
+cas("une annonce créée privée a son mot de passe dès la création",
+  creeePrivee.status === 201 && dansLesDonnees?.prive === true && !!dansLesDonnees.cle_acces
+  && (await appel("/api/gestion/acces", { entetes: greg })).corps.biens[dansLesDonnees.slug] === "Nouveau-Prive-9");
+cas("créée privée sans mot de passe : refusée, rien d'écrit",
+  (await appel("/api/gestion/annonces", { methode: "POST", entetes: greg, corps: { champs: { ...NOUVELLE, prive: true } } })).status === 400
+  && gh.commits.length === 1);
+R2.objets.delete("acces/mots-de-passe.json");
+oublierAcces();
+
 // ── Les phrases anglaises des facettes ─────────────────────────
 console.log("\n— facettes —");
 const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
