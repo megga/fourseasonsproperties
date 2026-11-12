@@ -45,8 +45,10 @@
     // Meta refuse de l'envoyer, la demande attend le prochain message.
     "MODELE_DEMANDE": "fsp_demande_information",
     "MODELE_LANGUE": "fr",
-    // La voix d'Alix, la même que celle du support MEGGA, chez Telnyx : à un
-    // vocal, elle répond par un vocal (secret TELNYX_API_KEY).
-    "VOIX": "azure.fr-FR-VivienneMultilingualNeural"
+    // La voix d'Alix chez Telnyx : à un vocal, elle répond par un vocal
+    // (secret TELNYX_API_KEY). Vivienne en « HD » (Azure Dragon HD) : la même
+    // voix que le support MEGGA, mais qui pose l'intonation et l'émotion
+    // d'après le sens de la phrase (Julien, 12.11.2026 : « moins coincée »).
+    "VOIX": "azure.fr-FR-Vivienne:DragonHDLatestNeural"
   }
 }
