@@ -4,7 +4,7 @@
 // La veille est une tâche du SDK (schedule(), méthode veille de la
 // conversation), relancée chaque jour ou chaque semaine jusqu'à son échéance.
 // Elle n'envoie que les annonces nouvelles, triées par DeepSeek (une page de
-// liste n'est pas une annonce). WhatsApp : dans les 24 heures qui suivent le
+// liste n'est pas une annonce), chacune dans sa carte. WhatsApp : dans les 24 heures qui suivent le
 // dernier message de la personne, un message libre ; au-delà, le modèle des
 // rappels (MODELE_RAPPEL) annonce les nouveautés, qui partent avec la
 // réponse au message suivant ; sans modèle, elles attendent ce message.
@@ -12,13 +12,17 @@ import { court } from "./gestion.js";
 import { FENETRE } from "./demandes.js";
 import { envoyerModele, envoyerTexte } from "./meta.js";
 import { sansArtefacts } from "./typographie.js";
-import { FREQUENCES, decrire, lireAnnonceMarche, messageVeille, nomVeille, nouveautes, nouvelleVeille, rechercher } from "./marche.js";
+import { FREQUENCES, carte, decrire, lireAnnonceMarche, messageVeille, nomVeille, nouveautes, nouvelleVeille, rechercher, verifier } from "./marche.js";
 
-const LIENS = "liensMarche";
+// La dernière recherche, numérotée : montrer_annonces et lire_annonce_marche
+// s'y réfèrent par numéro, si bien que DeepSeek ne manie jamais un lien.
+const DERNIERE = "dernierMarche";
+const CARTES = 6;
 
-async function noterLiens(s, trouves) {
-  const avant = (await s.get(LIENS)) ?? [];
-  await s.put(LIENS, [...new Set([...avant, ...trouves.map((t) => t.url)])].slice(-200));
+/** Ouvre chaque annonce, garde celles qui sont en ligne, et rend leurs cartes. */
+export async function cartes(env, choisies, envoi = fetch) {
+  const infos = await Promise.all(choisies.slice(0, CARTES).map((t) => verifier(env, t, envoi)));
+  return choisies.slice(0, CARTES).map((t, i) => ({ t, infos: infos[i] })).filter((x) => x.infos).map((x) => ({ t: x.t, texte: sansArtefacts(carte(x.t, x.infos)) }));
 }
 
 /** Un outil du marché ; `agent` : la conversation (stockage, schedule()). */
@@ -28,17 +32,29 @@ export async function outilMarche(agent, nom, e) {
 
   if (nom === "chercher_marche") {
     const r = await rechercher(env, e);
-    await noterLiens(s, r.trouves);
+    await s.put(DERNIERE, r.trouves);
     return decrire(r);
   }
 
-  if (nom === "lire_annonce_marche") return lireAnnonceMarche(env, e, { marche: (await s.get(LIENS)) ?? [] });
+  if (nom === "lire_annonce_marche") return lireAnnonceMarche(env, ((await s.get(DERNIERE)) ?? []).find((t) => t.n === e.numero));
+
+  if (nom === "montrer_annonces") {
+    const derniere = (await s.get(DERNIERE)) ?? [];
+    const choisies = [...new Set(e.numeros || [])].map((n) => derniere.find((t) => t.n === n)).filter(Boolean);
+    if (!choisies.length) throw new Error("aucun de ces numéros dans la dernière recherche");
+    const pretes = await cartes(env, choisies);
+    const numero = await s.get("numero");
+    for (const c of pretes) await envoyerTexte(env, numero, c.texte, true);
+    const ecartees = choisies.filter((t) => !pretes.some((c) => c.t === t)).map((t) => t.n);
+    if (!pretes.length) return `Aucune de ces annonces n'est encore en ligne (${ecartees.join(", ")}) : dis-le, et propose une recherche avancée.`;
+    return `${pretes.length} carte(s) envoyée(s) (${pretes.map((c) => c.t.n).join(", ")})${ecartees.length ? ` ; plus en ligne ou pas une annonce, écartée(s) : ${ecartees.join(", ")}` : ""}. Termine en une ou deux phrases, sans répéter les annonces ni écrire de lien.`;
+  }
 
   if (nom === "surveiller_marche") {
     const veille = nouvelleVeille(e);
     const r = await rechercher(env, veille);
     nouveautes(veille, r.trouves); // ce qu'on voit aujourd'hui ne sera pas renvoyé
-    await noterLiens(s, r.trouves);
+    await s.put(DERNIERE, r.trouves);
     const id = `v${Date.now().toString(36)}`;
     await s.put("veilles", { ...((await s.get("veilles")) ?? {}), [id]: veille });
     await agent.schedule(FREQUENCES[veille.frequence], "veille", { id });
@@ -97,7 +113,6 @@ export async function executerVeille(agent, { id } = {}) {
   try {
     const r = await rechercher(env, v);
     neuves = await trier(env, v.recherche, nouveautes(v, r.trouves));
-    await noterLiens(s, r.trouves);
   } catch (e) {
     console.error("veille", id, e.message);
   }
@@ -105,20 +120,25 @@ export async function executerVeille(agent, { id } = {}) {
   if (fini) delete veilles[id];
   else await agent.schedule(FREQUENCES[v.frequence], "veille", { id });
   await s.put("veilles", veilles);
-  if (!neuves.length) return; // rien de neuf : rien à dire
-  const texte = sansArtefacts(messageVeille(v, neuves) + (fini ? `\n\nC'était la dernière recherche de cette veille.` : ""));
+  const pretes = neuves.length ? await cartes(env, neuves) : [];
+  if (!pretes.length) return; // rien de neuf, ou plus en ligne : rien à dire
+  // Un message d'en-tête, puis une carte par annonce (avec son aperçu).
+  const envois = [
+    { texte: sansArtefacts(messageVeille(v, pretes.length) + (fini ? " C'était la dernière recherche de cette veille." : "")), apercu: false },
+    ...pretes.map((c) => ({ texte: c.texte, apercu: true })),
+  ];
   if (Date.now() - ((await s.get("entrant")) ?? 0) < FENETRE) {
     try {
-      await envoyerTexte(env, numero, texte);
+      for (const m of envois) await envoyerTexte(env, numero, m.texte, m.apercu);
       return;
     } catch (e) {
       console.error("veille, message libre refusé", e.message);
     }
   }
-  // Hors des 24 heures : le texte attend le prochain message ; le modèle des rappels l'annonce.
-  await s.put("envoisDus", [...((await s.get("envoisDus")) ?? []), texte].slice(-10));
+  // Hors des 24 heures : les messages attendent le prochain message ; le modèle des rappels les annonce.
+  await s.put("envoisDus", [...((await s.get("envoisDus")) ?? []), ...envois].slice(-20));
   if (env.MODELE_RAPPEL) {
-    const annonce = `la veille ${court(nomVeille(v), 120)} a trouvé ${neuves.length} nouvelle(s) annonce(s), répondez pour les recevoir`;
+    const annonce = `la veille ${court(nomVeille(v), 120)} a trouvé ${pretes.length} nouvelle(s) annonce(s), répondez pour les recevoir`;
     await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", [sansArtefacts(annonce)]).catch((e) => console.error("veille, modèle refusé", e.message));
   }
 }

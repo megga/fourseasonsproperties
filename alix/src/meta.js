@@ -70,8 +70,9 @@ async function envoyer(env, message) {
 }
 
 // WhatsApp limite un texte à 4096 caractères.
-export const envoyerTexte = (env, vers, texte) =>
-  envoyer(env, { recipient_type: "individual", to: chiffres(vers), type: "text", text: { preview_url: false, body: String(texte).slice(0, 4096) } });
+// `apercu` : WhatsApp montre l'aperçu (photo, titre) du premier lien du texte.
+export const envoyerTexte = (env, vers, texte, apercu = false) =>
+  envoyer(env, { recipient_type: "individual", to: chiffres(vers), type: "text", text: { preview_url: apercu, body: String(texte).slice(0, 4096) } });
 
 // Un modèle approuvé par Meta, seul permis hors des 24 heures qui suivent le
 // dernier message de la personne. Variables du corps dans l'ordre ; la charge
