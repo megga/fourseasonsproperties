@@ -190,8 +190,16 @@ export class ConversationPartenaire extends Agent {
       if (!p && (await registre.aRefuser(numero))) await envoyerTexte(env, numero, REFUS).catch((e) => console.error("WhatsApp", e.message));
       return;
     }
-    const compte = compteDe(env, p.par) || Object.values(JSON.parse(env.ANNONCES_COMPTES || "{}"))[0];
-    if (!compte) return;
+    // Le compte de gestion de celui qui l'a ajouté (Greg), sinon le premier d'ANNONCES_COMPTES.
+    let compte = compteDe(env, p.par);
+    if (!compte) {
+      try {
+        compte = Object.values(JSON.parse(env.ANNONCES_COMPTES || "{}"))[0] || null;
+      } catch {
+        compte = null;
+      }
+    }
+    if (!compte) return console.error("partenaire : aucun compte de gestion");
 
     const maintenant = new Date();
     const c = (await s.get("compteur")) ?? {};
@@ -275,12 +283,16 @@ export class ConversationPartenaire extends Agent {
     await (await conversationDe(env, greg)).demandePartenaire(id, greg).catch((e) => console.error("partenaire → Greg", e.message));
   }
 
-  /** Les envois accordés par Greg et gardés : partent maintenant, si le bien est toujours là. */
+  /**
+   * Les envois accordés par Greg et gardés : partent maintenant, si le bien
+   * est toujours là. Un envoi qui échoue reste dans la file, pour le message suivant.
+   */
   async livrerEnAttente(numero, registre, compte) {
     const s = this.ctx.storage;
     const file = (await s.get("livraisons")) ?? [];
     if (!file.length) return;
     await s.put("livraisons", []);
+    const restent = [];
     for (const envoi of file) {
       try {
         const v = await lireVitrine(this.env, compte, criteresDe({ reference: envoi.reference }));
@@ -292,7 +304,9 @@ export class ConversationPartenaire extends Agent {
         await registre.terminer(envoi.id, envoi.rang, "livree");
       } catch (e) {
         console.error("livraison", e.message);
+        restent.push(envoi);
       }
     }
+    if (restent.length) await s.put("livraisons", [...restent, ...((await s.get("livraisons")) ?? [])].slice(-10));
   }
 }

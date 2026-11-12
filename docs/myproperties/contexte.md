@@ -555,7 +555,7 @@ gestion du numéro, et a donc ses droits.
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
 | `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix de Greg |
 | `src/fiche/site.js`, `src/fiche/sansprix.js` | la fiche d'une annonce du site (par slug ou référence) ; la version sans prix |
-| `test/` | 148 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`) |
+| `test/` | 149 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`) |
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en

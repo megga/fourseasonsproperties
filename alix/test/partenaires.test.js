@@ -223,6 +223,27 @@ test("un partenaire au-delà de 30 messages par jour : prévenu une fois, puis p
   assert.deepEqual(b.envoyes.map(texteDe), ["Je reprends demain : j'ai atteint le nombre de messages du jour."]);
 });
 
+test("un envoi gardé qui échoue au retour du partenaire reste en file, et part au message suivant", async () => {
+  const b = banc({ deepseek: () => ({ content: "Voilà." }) });
+  await b.registre.ajouter({ numero: MARC, nom: "Marc Dupont", par: GREG });
+  const id = await b.registre.creerDemande({ partenaire: MARC, courtier: GREG, compte: "gl@fourseasonsgroup.ch", recherche: "une maison", biens: [BIEN] });
+  await b.registre.reserver(id, 0, "lignes");
+  const p = b.partenaire(MARC);
+  assert.equal(await p.livrer({ id, rang: 0, reference: BIEN.reference, numero: MARC, option: "lignes", genre: "texte", texte: "Villa à vendre, Cologny" }), "attente");
+  const fetchAvant = globalThis.fetch;
+  let panne = true;
+  globalThis.fetch = async (url, o) => (panne && String(url).endsWith("/messages") && JSON.parse(o.body).text?.body?.startsWith("Greg vous transmet") ? Response.json({ error: { message: "panne" } }, { status: 500 }) : fetchAvant(url, o));
+  await webhook(b.env, MARC, { text: { body: "Bonjour" } });
+  await p.lancer();
+  assert.equal((await p.ctx.storage.get("livraisons")).length, 1);
+  panne = false;
+  await webhook(b.env, MARC, { text: { body: "Re-bonjour" } });
+  await p.lancer();
+  assert.deepEqual(await p.ctx.storage.get("livraisons"), []);
+  assert.ok(b.envoyes.some((e) => texteDe(e).startsWith("Greg vous transmet quelques lignes sur la référence G8LR-2DW8")));
+  assert.equal((await b.registre.demande(id)).propositions[0].etat, "livree");
+});
+
 test("le contexte d'un partenaire dit où en sont ses demandes, sans prix", () => {
   const d = { recherche: "une maison", propositions: [{ reference: "G8LR-2DW8", bien: BIEN, choix: null }, { reference: "AAAA-BBBB", bien: BIEN, choix: "lignes", etat: "livree" }] };
   const t = contextePartenaire({ nom: "Marc Dupont", agence: "Riviera" }, [d], new Date("2026-11-12T10:00:00Z"));
