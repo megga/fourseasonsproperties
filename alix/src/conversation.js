@@ -9,6 +9,8 @@ import { repondre } from "./agent.js";
 import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memoire.js";
 import { CONSIGNES_ACCES } from "./acces.js";
+import { CONSIGNES_MARCHE, NOMS_MARCHE, OUTILS_MARCHE, contexteVeilles } from "./marche.js";
+import { executerVeille, outilMarche } from "./veille.js";
 import { CONSIGNES_RECHERCHE, OUTIL_RECHERCHE, chercherBiens } from "./recherche.js";
 import { CONSIGNES_INITIATIVE, NOMS_INITIATIVE, OUTILS_INITIATIVE, annulerRappel, contexteRappels, point, rappeler, texteRappel } from "./initiative.js";
 import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "./demandes.js";
@@ -26,6 +28,7 @@ const LONGUEUR = 80; // messages d'historique avant de repartir à neuf
 const PAR_JOUR = 400; // messages traités par jour et par numéro
 // WhatsApp retire « en train d'écrire » après 25 s : relancé toutes les 20 s.
 const ECRIT = 20_000;
+const dateCourte = (ms) => new Intl.DateTimeFormat("fr-CH", { timeZone: "Europe/Zurich", day: "numeric", month: "long" }).format(ms);
 const SECOURS = "Je n'ai pas pu traiter votre demande. Réessayez dans un instant.";
 
 const nouvelle = () => ({ historique: [], derniere: 0, annonces: { medias: [], aConfirmer: null, derniere: null, tour: 0 } });
@@ -105,6 +108,11 @@ export class Conversation extends Agent {
     await s.put("rappelsDus", [...((await s.get("rappelsDus")) ?? []), quoi].slice(-20));
   }
 
+  // Une veille du marché demandée par la personne (veille.js).
+  async veille(payload) {
+    await executerVeille(this, payload);
+  }
+
   // La tâche planifiée par regrouper().
   async lireAttente() {
     const s = this.ctx.storage;
@@ -156,6 +164,12 @@ export class Conversation extends Agent {
       await s.put("rappelsDus", []);
       for (const quoi of dus) await envoyerTexte(env, numero, sansArtefacts(texteRappel(quoi))).catch((e) => console.error("rappel", e.message));
     }
+    // Les nouveautés d'une veille tombées hors des 24 heures aussi.
+    const envois = (await s.get("envoisDus")) ?? [];
+    if (envois.length) {
+      await s.put("envoisDus", []);
+      for (const t of envois) await envoyerTexte(env, numero, t).catch((e) => console.error("veille", e.message));
+    }
     if (touchees.length === attente.length) return; // seulement le bouton : rien d'autre à dire
 
     for (const a of attente) {
@@ -167,7 +181,7 @@ export class Conversation extends Agent {
     const vocal = attente.some((a) => a.transcrit);
     const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]" : "");
     const avant = session.historique.length;
-    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules())].filter(Boolean).join("\n") });
+    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules()), contexteVeilles(await s.get("veilles"), dateCourte)].filter(Boolean).join("\n") });
     // Les souvenirs utiles rejoignent les consignes de ce tour seulement :
     // l'historique ne les garde pas, ils sont relus à chaque message.
     const memoire = new Memoire(this.sql.bind(this), env);
@@ -178,12 +192,13 @@ export class Conversation extends Agent {
         cle: env.DEEPSEEK_API_KEY,
         modele: env.MODELE,
         historique: session.historique,
-        consignes: [CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_ACCES, rappel].filter(Boolean).join("\n\n"),
-        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE],
+        consignes: [CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES, rappel].filter(Boolean).join("\n\n"),
+        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE],
         executer: (nom, e) => {
           console.log("outil", nom);
           if (NOMS_MEMOIRE.has(nom)) return memoire.outil(nom, e);
           if (nom === OUTIL_RECHERCHE.name) return chercherBiens(env, compte, e);
+          if (NOMS_MARCHE.has(nom)) return outilMarche(this, nom, e);
           if (NOMS_INITIATIVE.has(nom)) return this.initiative(nom, e, { compte, demandes, memoire });
           return outilAnnonces(env, nom, e, session.annonces);
         },

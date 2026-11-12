@@ -38,7 +38,9 @@
     // Le numéro d'Alix, +1 650 710 7070, dans l'API Cloud (WhatsApp Manager › Numéros).
     "META_NUMERO_ID": "1391058037432148",
     "GRAPH": "v26.0",
-    "MODELE": "deepseek-chat",
+    // Le modèle de DeepSeek. « deepseek-chat » est retiré depuis le 24.07.2026
+    // (doc de DeepSeek) ; « deepseek-flash » est le modèle actuel.
+    "MODELE": "deepseek-flash",
     // « oui » : Alix Four Seasons ne répond plus du tout.
     "PAUSE": "",
     "GESTION_URL": "https://fourseasonsproperties.ch",
