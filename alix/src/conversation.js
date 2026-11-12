@@ -18,7 +18,8 @@ import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "
 import { CHARGE_ACCORD, CONSIGNES_PARTENAIRES, NOMS_PARTENAIRES, OUTILS_PARTENAIRES, appliquerRegle, contextePartenaires, executerChoix, lireChoix, outilPartenaires, transmettreAGreg } from "./partenaires/greg.js";
 import { registreDe } from "./joindre.js";
 import { envoyerAudio, envoyerModele, envoyerTexte, marquerLu, televerserMedia } from "./meta.js";
-import { transcrire } from "./vocal.js";
+import { ecouterVocal } from "./vocal.js";
+import { consigneHumeur } from "./humeur.js";
 import { aEcrire, dire, sePrete, voixDisponible } from "./voix.js";
 import { pourLaVoix } from "./oral.js";
 import { composerMessage, dateLongue, jour } from "./message.js";
@@ -226,12 +227,14 @@ export class Conversation extends Agent {
 
     for (const a of attente) {
       if (!a.vocal) continue;
-      const dit = await transcrire(env, a.vocal).catch((e) => (console.error("vocal", e.message), ""));
-      if (dit) Object.assign(a, { texte: dit, transcrit: true });
+      const { texte: dit, humeur } = await ecouterVocal(env, a.vocal).catch((e) => (console.error("vocal", e.message), {}));
+      if (dit) Object.assign(a, { texte: dit, transcrit: true, humeur });
     }
 
     const vocal = attente.some((a) => a.transcrit);
-    const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]" : "");
+    // L'humeur du dernier vocal (humeur.js) : la réponse et la voix s'y accordent.
+    const humeur = attente.findLast((a) => a.humeur)?.humeur ?? null;
+    const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]" : "") + (consigneHumeur(humeur) ? `\n${consigneHumeur(humeur)}` : "");
     const avant = session.historique.length;
     const partenaires = env.PARTENAIRES ? await (await registreDe(env)).enAttente(numero).catch((e) => (console.error("partenaires", e.message), [])) : [];
     session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules()), contexteVeilles(await s.get("veilles"), dateCourte), contextePartenaires(partenaires)].filter(Boolean).join("\n") });
@@ -270,7 +273,7 @@ export class Conversation extends Agent {
     // n'a pas pu partir.
     const dite = sansArtefacts(reponse || SECOURS);
     const entendu = attente.map((x) => x.texte).filter(Boolean).join(" ");
-    const orale = vocal && reponse ? await pourLaVoix(env, dite, fetch, entendu) : dite;
+    const orale = vocal && reponse ? await pourLaVoix(env, dite, fetch, entendu, humeur) : dite;
     const parle = vocal && reponse && sePrete(orale) && (await this.parler(numero, orale));
     if (!parle || aEcrire(dite)) await envoyerTexte(env, numero, dite).catch((e) => console.error("WhatsApp", e.message));
     session.derniere = Date.now();
