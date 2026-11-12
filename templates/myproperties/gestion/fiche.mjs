@@ -11,7 +11,7 @@
 // demande », et la mention de confidentialité des fiches de Grégory.
 
 // Les pictogrammes du site et leur nom (cf. ICONES de myproperties-annonces.py).
-const ICONES = {
+export const ICONES = {
   "air-conditioner": "Climatisation", "cable-tv": "Télévision", "chimney": "Cheminée",
   "dish-washer": "Lave-vaisselle", "elevator": "Ascenseur", "fire-extinguisher": "Extincteur",
   "garage": "Garage", "garden": "Jardin", "grill": "Barbecue", "gym": "Salle de sport",
