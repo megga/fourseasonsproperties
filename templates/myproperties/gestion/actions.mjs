@@ -16,11 +16,15 @@
 //                                                 ou multipart, un champ « fichier »
 //   GET    /api/gestion/acces                     les mots de passe (site, biens), pour les copier
 //   PUT    /api/gestion/acces/site                {motDePasse} → le mot de passe d'entrée du site (admin)
+//   GET    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} : le mot de passe d'un bien privé
 //   PUT    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} → bien privé ou public, son mot de passe
 //
-// Les mots de passe ne passent que par l'application, jamais par Alix : ils
-// sont rangés chiffrés dans R2 (gestion/acces.mjs) et prennent effet tout de
-// suite ; seul le passage d'un bien en privé ou en public refait le site.
+// Les mots de passe se changent depuis l'application seule. Alix lit
+// seulement celui d'un bien privé, pour le courtier du bien ou un admin, afin
+// de le joindre au message à transférer à un client (Julien, 13.11.2026) ;
+// jamais celui du site, et elle n'en écrit aucun. Ils sont rangés chiffrés
+// dans R2 (gestion/acces.mjs) et prennent effet tout de suite ; seul le
+// passage d'un bien en privé ou en public refait le site.
 //
 // Une annonce sans photo n'est pas publiée (myproperties-annonces.py la
 // reporte) : sa première photo la met en ligne.
@@ -268,9 +272,22 @@ async function fichiersRecus(request, q) {
 // ─── Les mots de passe ───────────────────────────────────────────
 
 async function accesRoute(request, env, route, config, session, github) {
-  if (session.via === "alix") return json({ erreur: "Les mots de passe se gèrent depuis l'application." }, 403);
   const admin = session.role === "admin";
   const methode = request.method;
+
+  // Le mot de passe d'un bien, à lire seulement : l'application et Alix.
+  const duBien = /^\/annonces\/([a-z0-9-]+)\/acces$/.exec(route);
+  if (duBien && methode === "GET") {
+    const { textes } = await lire(config, github);
+    const annonce = JSON.parse(textes[CHEMIN_DONNEES]).annonces.find((a) => a.slug === duBien[1]);
+    if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
+    if (!peutModifier(session, annonce)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
+    if (!annonce.prive) return json({ prive: false, motDePasse: null });
+    const variable = annonce.cle_acces ? env["MYPROPERTIES_OFFMARKET_" + annonce.cle_acces] : "";
+    return json({ prive: true, motDePasse: (await lireAcces(env)).biens[annonce.slug] || variable || null });
+  }
+
+  if (session.via === "alix") return json({ erreur: "Les mots de passe se gèrent depuis l'application." }, 403);
 
   if (route === "/acces" && methode === "GET") {
     const acces = await lireAcces(env);
