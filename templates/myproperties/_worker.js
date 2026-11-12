@@ -131,6 +131,15 @@ export default {
       return gestion(request, env);
     }
 
+    // Une vidéo demandée par WhatsApp, avec le lien temporaire signé par Alix.
+    if (url.pathname.startsWith(PREFIXE_VIDEOS) && url.searchParams.has("jeton")) {
+      const nom = decodeURIComponent(url.pathname.slice(PREFIXE_VIDEOS.length));
+      if (!nom.includes("/") && await jetonVideoValide(env, nom, url.searchParams.get("jeton"))) {
+        return prive(await fichier(request, env, url));
+      }
+      return new Response("Lien expiré.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+
     if (url.pathname === CHEMIN_AUTH) {
       return request.method === "POST"
         ? traiteConnexion(request, env, url)
@@ -227,24 +236,58 @@ const PREFIXE_PHOTOS = "/images/";
 // le même chemin : rangés dans R2 sous « documents/<fichier> », servis sous
 // /documents/<fichier>, derrière les mêmes portes que la fiche du bien.
 const PREFIXE_DOCUMENTS = "/documents/";
+// Les vidéos déposées par Alix : rangées sous « videos/<fichier> », servies
+// sous /videos/<fichier>, par morceaux (Range) pour qu'on puisse avancer dans
+// la lecture, sur iPhone surtout.
+const PREFIXE_VIDEOS = "/videos/";
 
 async function fichier(request, env, url) {
   const reponse = await env.ASSETS.fetch(request);
   const document = url.pathname.startsWith(PREFIXE_DOCUMENTS);
-  if (reponse.status !== 404 || !env.PHOTOS || !(document || url.pathname.startsWith(PREFIXE_PHOTOS))) {
+  const video = url.pathname.startsWith(PREFIXE_VIDEOS);
+  if (reponse.status !== 404 || !env.PHOTOS || !(document || video || url.pathname.startsWith(PREFIXE_PHOTOS))) {
     return reponse;
   }
-  const nom = decodeURIComponent(url.pathname.slice((document ? PREFIXE_DOCUMENTS : PREFIXE_PHOTOS).length));
+  const prefixe = document ? PREFIXE_DOCUMENTS : video ? PREFIXE_VIDEOS : PREFIXE_PHOTOS;
+  const nom = decodeURIComponent(url.pathname.slice(prefixe.length));
   if (!nom || nom.includes("/")) return reponse;
-  const objet = await env.PHOTOS.get(document ? "documents/" + nom : nom);
+  const cle = document ? "documents/" + nom : video ? "videos/" + nom : nom;
+  const morceau = video && request.headers.has("Range");
+  const objet = await env.PHOTOS.get(cle, morceau ? { range: request.headers } : undefined);
   if (!objet) return reponse;
   const entetes = new Headers();
   objet.writeHttpMetadata(entetes);
   entetes.set("ETag", objet.httpEtag);
-  if (!entetes.has("Content-Type")) entetes.set("Content-Type", document ? "application/pdf" : "image/jpeg");
+  if (!entetes.has("Content-Type")) entetes.set("Content-Type", document ? "application/pdf" : video ? "video/mp4" : "image/jpeg");
   // Un PDF s'ouvre dans le navigateur, sous son nom.
   if (document) entetes.set("Content-Disposition", `inline; filename="${nom.replace(/"/g, "")}"`);
-  return new Response(request.method === "HEAD" ? null : objet.body, { headers: entetes });
+  if (!video) return new Response(request.method === "HEAD" ? null : objet.body, { headers: entetes });
+  entetes.set("Accept-Ranges", "bytes");
+  const corps = request.method === "HEAD" ? null : objet.body;
+  if (morceau && objet.range && objet.range.length !== undefined) {
+    const debut = objet.range.offset ?? 0;
+    entetes.set("Content-Range", `bytes ${debut}-${debut + objet.range.length - 1}/${objet.size}`);
+    entetes.set("Content-Length", String(objet.range.length));
+    return new Response(corps, { status: 206, headers: entetes });
+  }
+  entetes.set("Content-Length", String(objet.size));
+  return new Response(corps, { headers: entetes });
+}
+
+// Un lien temporaire vers une vidéo, pour WhatsApp : Alix le signe avec la clé
+// partagée (GESTION_ALIX_CLE), Meta va chercher la vidéo en pleine qualité, et
+// le lien ne vaut que deux heures, pour ce seul fichier. ?jeton=<échéance>.<signature>
+const DUREE_JETON = 2 * 3600;
+
+async function jetonVideoValide(env, nom, jeton) {
+  const cle = String(env.GESTION_ALIX_CLE || "");
+  const [echeance, signature] = String(jeton || "").split(".");
+  const fin = Number(echeance);
+  const maintenant = Math.floor(Date.now() / 1000);
+  if (cle.length < 32 || !signature || !Number.isInteger(fin) || fin < maintenant || fin > maintenant + DUREE_JETON) return false;
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(cle), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const octets = signature.match(/^[0-9a-f]{64}$/) ? Uint8Array.from(signature.match(/../g), (h) => parseInt(h, 16)) : null;
+  return !!octets && crypto.subtle.verify("HMAC", k, octets, new TextEncoder().encode(`video:${nom}:${fin}`));
 }
 
 /** Une réponse qui ne doit stagner ni dans un cache partagé, ni dans un proxy

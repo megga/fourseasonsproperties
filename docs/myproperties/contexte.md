@@ -526,9 +526,10 @@ gestion du numéro, et a donc ses droits.
 | `src/initiative.js` | les rappels demandés (`schedule()` du SDK) et le point demandé |
 | `src/recherche.js` | la recherche par critères (`chercher_biens`) |
 | `src/marche.js`, `src/veille.js` | le marché : recherche simple ou avancée sur les portails (DeepSeek), lecture d'une annonce, veille demandée |
+| `src/videos.js` | les vidéos : reçues, déposées dans R2, inscrites, envoyées en meilleure qualité |
 | `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `test/` | 112 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
+| `test/` | 119 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
@@ -569,6 +570,25 @@ la recherche chaque jour ou chaque semaine (4 semaines par défaut, 12 au
 plus) et n'envoie que les nouvelles annonces, triées par DeepSeek, en cartes ; hors des
 24 heures, le modèle `fsp_rappel` les annonce. « J'ai un client qui vend
 ça » : `clients_pour_bien` retrouve les acheteurs retenus en mémoire.
+
+**Les vidéos.** Greg envoie une vidéo pour un bien : envoyée comme vidéo,
+WhatsApp la compresse ; comme document, elle garde sa qualité d'origine,
+jusqu'à 100 Mo (Alix le lui rappelle). `ajouter_video` la fait passer en
+flux de Meta au bucket R2 du site (liaison `FICHIERS` d'Alix, sous
+`videos/<fichier>`), sans la lire en mémoire, puis la gestion l'inscrit
+(`POST /api/gestion/annonces/<slug>/videos`, `gestion/videos.mjs`) ; un lien
+YouTube, Vimeo ou de visite virtuelle s'inscrit de même. Sur la fiche, les
+vidéos ouvrent la galerie, chacune sur toute sa largeur : son image et un
+seul bouton rond au centre (`tuile_video`). Elles s'ouvrent avec les photos
+dans notre visionneuse (`js/myproperties-site.js`, aucun moteur du gabarit) :
+fond d'encre plein, la photo ou la vidéo, une croix et deux flèches fines,
+glissé au doigt sur téléphone ; une vidéo s'y lit sans barre de commandes,
+un toucher la met en pause. Le worker sert `/videos/<fichier>` par
+morceaux, derrière les mêmes portes. `envoyer_video` les envoie dans la
+meilleure qualité : WhatsApp va chercher le fichier par un lien temporaire
+signé (`?jeton=`, une heure, `GESTION_ALIX_CLE`), en vidéo s'il s'agit d'une
+MP4 de 16 Mo au plus, sinon en document, le fichier d'origine, jusqu'à
+100 Mo ; au-delà, le lien de la fiche.
 
 **Les mots de passe sur WhatsApp.** « Mets la villa de Cologny sous mot de
 passe », « change-le », « enlève le mot de passe », « change celui du site » :

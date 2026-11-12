@@ -22,6 +22,7 @@ import { court, gestion } from "./gestion.js";
 import { OUTIL_TRANSFERT, messageClient } from "./transfert.js";
 import { OUTILS_PHOTOS, listePhotos, outilPhotos } from "./photos.js";
 import { OUTILS_ACCES, executerAcces, outilAcces } from "./acces.js";
+import { OUTILS_VIDEOS, outilVideos } from "./videos.js";
 
 /** L'adresse du compte de gestion de ce numéro, ou null pour tout autre numéro. */
 export function compteDe(env, numero) {
@@ -206,6 +207,7 @@ export const OUTILS_ANNONCES = [
   OUTIL_TRANSFERT,
   ...OUTILS_PHOTOS,
   ...OUTILS_ACCES,
+  ...OUTILS_VIDEOS,
 ];
 
 // ─── La description, entre texte et blocs ────────────────────────
@@ -240,6 +242,8 @@ export async function outilAnnonces(env, nom, brut, etat) {
   // Les mots de passe : un mot de passe dicté passe tel quel, sans retouche.
   const acces = await outilAcces(env, nom, brut, etat);
   if (acces != null) return acces;
+  const videos = await outilVideos(env, nom, e, etat);
+  if (videos != null) return videos;
 
   if (nom === "lister_annonces") {
     const d = await gestion(env, compte, "GET", "/resume");
@@ -264,6 +268,7 @@ export async function outilAnnonces(env, nom, brut, etat) {
       `Description :\n${versTexte(a.description)}`, `Description (anglais) :\n${versTexte(en.description)}`,
       listePhotos(a.photos),
       `Documents : ${(a.documents || []).map((d) => d[1]).join(", ") || "aucun"}`,
+      `Vidéos : ${(a.videos || []).map(([ref, titre], i) => `${i + 1}. ${titre}${/^https:/.test(ref) ? " (lien)" : ""}`).join(", ") || "aucune"}`,
     ].join("\n");
   }
 
@@ -434,7 +439,7 @@ export function contexteAnnonces(etat, maintenant, dateLongue) {
   const enAttente = etat.medias.filter((m) => !m.range);
   return [
     `Contexte : ${dateLongue(maintenant)} à Genève. Tu parles au compte de gestion ${etat.compte}.`,
-    enAttente.length ? `Médias reçus et pas encore rangés : ${enAttente.map((m) => `${m.n} (${m.genre === "image" ? "photo" : m.nom || "document"})`).join(", ")}.` : "",
+    enAttente.length ? `Médias reçus et pas encore rangés : ${enAttente.map((m) => `${m.n} (${m.genre === "image" ? "photo" : m.genre === "video" ? "vidéo" : m.nom || "document"})`).join(", ")}.` : "",
     etat.derniere ? `Dernière annonce créée dans cette conversation : ${etat.derniere}.` : "",
     etat.aConfirmer ? `En attente de confirmation (${etat.aConfirmer.action}) : ${etat.aConfirmer.slug}.` : "",
   ].filter(Boolean).join("\n");
@@ -442,5 +447,6 @@ export function contexteAnnonces(etat, maintenant, dateLongue) {
 
 /** Le texte d'un média reçu, tel qu'Alix le lit. */
 export function decrireMedia(m) {
+  if (m.genre === "video") return `[Vidéo reçue : média ${m.n}${m.compressee ? ", compressée par WhatsApp" : ", qualité d'origine"}${m.nom ? `, « ${m.nom} »` : ""}]`;
   return m.genre === "image" ? `[Photo reçue : média ${m.n}]` : `[${/pdf/i.test(m.type || m.nom || "") ? "PDF" : "Document"} reçu : média ${m.n}${m.nom ? `, « ${m.nom} »` : ""}]`;
 }

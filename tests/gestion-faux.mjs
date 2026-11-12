@@ -76,7 +76,7 @@ export function fauxGithub(racine, { bouger = 0 } = {}) {
   return etat;
 }
 
-/** Un faux bucket R2 : put, get, delete, en mémoire. */
+/** Un faux bucket R2 : put, get (et ses plages), head, delete, en mémoire. */
 export function fauxR2() {
   const objets = new Map();
   return {
@@ -84,14 +84,24 @@ export function fauxR2() {
     async put(cle, octets, options = {}) {
       objets.set(cle, { octets: new Uint8Array(octets), type: options.httpMetadata?.contentType });
     },
-    async get(cle) {
+    async get(cle, options = {}) {
       const o = objets.get(cle);
       if (!o) return null;
+      // Une plage « bytes=a-b » (options.range : les en-têtes de la requête), comme R2.
+      const plage = /^bytes=(\d+)-(\d*)$/.exec(options.range?.get?.("Range") || "");
+      const debut = plage ? Number(plage[1]) : 0;
+      const fin = plage && plage[2] ? Math.min(Number(plage[2]), o.octets.length - 1) : o.octets.length - 1;
       return {
-        body: o.octets,
+        body: plage ? o.octets.slice(debut, fin + 1) : o.octets,
+        size: o.octets.length,
+        ...(plage ? { range: { offset: debut, length: fin - debut + 1 } } : {}),
         httpEtag: '"etag"',
         writeHttpMetadata: (h) => o.type && h.set("Content-Type", o.type),
       };
+    },
+    async head(cle) {
+      const o = objets.get(cle);
+      return o ? { size: o.octets.length } : null;
     },
     async delete(cle) {
       objets.delete(cle);

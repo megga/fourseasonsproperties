@@ -235,6 +235,7 @@ export function supprimerAnnonce(donnees, annonce) {
     ...(annonce.photos || []).map(([f]) => f),
     annonce.carte,
     ...(annonce.documents || []).map(([f]) => `documents/${f}`),
+    ...(annonce.videos || []).filter(([f]) => !/^https:/.test(f)).map(([f]) => `videos/${f}`),
   ].filter(Boolean);
 }
 

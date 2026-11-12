@@ -44,7 +44,10 @@ function lire(m) {
   if (!m?.from || IGNORES.has(m.type)) return null;
   const texte = [m.text?.body, m.button?.text, m.interactive?.button_reply?.title, m.interactive?.list_reply?.title, m.image?.caption, m.video?.caption, m.document?.caption]
     .find((v) => typeof v === "string" && v.trim());
-  const x = m.type === "image" ? m.image : m.type === "document" ? m.document : null;
+  const x = m.type === "image" ? m.image : m.type === "document" ? m.document : m.type === "video" ? m.video : null;
+  // Une vidéo envoyée comme vidéo est compressée par WhatsApp ; envoyée comme
+  // document, elle garde sa qualité d'origine (jusqu'à 100 Mo).
+  const video = m.type === "video" || (m.type === "document" && /^video\//.test(String(x?.mime_type ?? "")));
   return {
     id: String(m.id ?? ""),
     de: `+${chiffres(m.from)}`,
@@ -55,7 +58,7 @@ function lire(m) {
     ...(m.type === "button" && m.button?.payload ? { bouton: String(m.button.payload).slice(0, 200) } : {}),
     ...(m.type === "audio" && m.audio?.id ? { vocal: String(m.audio.id) } : {}),
     // Une photo ou un document : son identifiant chez Meta, pour le télécharger plus tard.
-    ...(x?.id ? { media: { id: String(x.id), genre: m.type, type: String(x.mime_type ?? "").slice(0, 80), ...(x.filename ? { nom: String(x.filename).slice(0, 120) } : {}) } } : {}),
+    ...(x?.id ? { media: { id: String(x.id), genre: video ? "video" : m.type, type: String(x.mime_type ?? "").slice(0, 80), ...(x.filename ? { nom: String(x.filename).slice(0, 120) } : {}), ...(m.type === "video" ? { compressee: true } : {}) } } : {}),
   };
 }
 
@@ -114,6 +117,26 @@ export async function telechargerMedia(env, id, max = 16_000_000) {
   if (!f.ok) throw new Error(`Meta fichier ${f.status}`);
   return new Uint8Array(await f.arrayBuffer());
 }
+
+/** Un média reçu, en flux, sans le lire en mémoire : { flux, taille, type }. */
+export async function fluxMedia(env, id, max) {
+  const auth = { authorization: `Bearer ${env.META_TOKEN}` };
+  const r = await fetch(`https://graph.facebook.com/${env.GRAPH}/${id}`, { headers: auth });
+  if (!r.ok) throw new Error(`Meta média ${r.status} ${(await r.text()).slice(0, 200)}`);
+  const { url, file_size, mime_type } = await r.json();
+  if (!url) throw new Error("média absent");
+  if (file_size > max) throw new Error(`média trop lourd (${Math.round(file_size / 1e6)} Mo)`);
+  const f = await fetch(url, { headers: auth });
+  if (!f.ok || !f.body) throw new Error(`Meta fichier ${f.status}`);
+  return { flux: f.body, taille: Number(file_size) || Number(f.headers.get("content-length")) || null, type: String(mime_type || f.headers.get("content-type") || "") };
+}
+
+// Une vidéo ou un document par lien : Meta va le chercher lui-même (ici, le
+// lien temporaire signé du site), sans passer par la mémoire du Worker.
+export const envoyerVideoLien = (env, vers, link, legende) =>
+  envoyer(env, { recipient_type: "individual", to: chiffres(vers), type: "video", video: { link, ...(legende ? { caption: legende.slice(0, 1024) } : {}) } });
+export const envoyerDocumentLien = (env, vers, link, nom, legende) =>
+  envoyer(env, { recipient_type: "individual", to: chiffres(vers), type: "document", document: { link, filename: nom, ...(legende ? { caption: legende.slice(0, 1024) } : {}) } });
 
 // Un fichier déposé chez Meta, à envoyer ensuite par son identifiant.
 export async function televerserMedia(env, octets, type, nom) {

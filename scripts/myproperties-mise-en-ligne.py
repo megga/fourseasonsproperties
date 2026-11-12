@@ -254,7 +254,7 @@ def existe(cible):
             for ligne in open(chemin, encoding="utf-8"):
                 l = ligne.strip()
                 if l and not l.startswith("#"):
-                    PHOTOS_R2.add(l if l.startswith("documents/") else "images/" + l)
+                    PHOTOS_R2.add(l if l.startswith(("documents/", "videos/")) else "images/" + l)
     plein = os.path.join(DOSSIER, cible)
     return (cible in ROUTES or cible in PHOTOS_R2 or os.path.isfile(plein) or os.path.isfile(plein + ".html")
             or os.path.isfile(os.path.join(plein, "index.html")))

@@ -199,6 +199,49 @@ def bloc_documents(soup, prototype_richtext, annonce):
     return bloc
 
 
+def tuile_video(soup, modele, ref, titre):
+    """Une vidéo du bien, en tuile de la galerie, sur toute sa largeur : son
+    image et un seul bouton rond au centre, rien d'autre (Julien, 12.11.2026).
+
+    La tuile est un lien de la galerie (data-galerie, le groupe des photos) :
+    notre visionneuse (js/myproperties-site.js) l'ouvre avec les photos et la
+    lit aussitôt. Un fichier (data-video) se sert sous /videos/<fichier>, par
+    morceaux ; « #t=0.1 » montre sa première image, que Safari laisse noire.
+    YouTube et Vimeo (data-integre) ne chargent leur lecteur qu'au moment de
+    lire, YouTube par son domaine sans cookie. Tout autre lien (une visite
+    virtuelle) s'ouvre à part. L'allure est dans css/myproperties-images.css.
+    """
+    tuile = soup.new_tag("div")
+    tuile["class"] = list(modele.get("class", [])) + ["fs-video"]
+    youtube = re.search(r"(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([\w-]{6,})", ref)
+    vimeo = re.search(r"vimeo\.com/(?:video/)?(\d+)", ref)
+    lien = soup.new_tag("a", href=f"/videos/{ref}" if not ref.startswith("https://") else ref)
+    lien["aria-label"] = titre
+    lien["title"] = titre
+    if not ref.startswith("https://"):
+        lien["data-galerie"] = "property-gallery"
+        lien["data-video"] = ""
+        lien.append(soup.new_tag("video", preload="metadata", playsinline="", muted="",
+                                 src=f"/videos/{ref}#t=0.1", tabindex="-1"))
+    elif youtube or vimeo:
+        lien["data-galerie"] = "property-gallery"
+        lien["data-integre"] = (
+            f"https://www.youtube-nocookie.com/embed/{youtube.group(1)}?autoplay=1&rel=0&playsinline=1" if youtube
+            else f"https://player.vimeo.com/video/{vimeo.group(1)}?autoplay=1&title=0&byline=0&portrait=0")
+        if youtube:
+            lien.append(soup.new_tag("img", src=f"https://i.ytimg.com/vi/{youtube.group(1)}/hqdefault.jpg",
+                                     alt=titre, loading="lazy", decoding="async"))
+    else:
+        lien["target"] = "_blank"
+        lien["rel"] = "noopener"
+    bouton = soup.new_tag("span")
+    bouton["class"] = ["fs-video-lire"]
+    bouton["aria-hidden"] = "true"
+    lien.append(bouton)
+    tuile.append(lien)
+    return tuile
+
+
 # La feuille de cadrage des visuels, écrite à la main à côté de celle du
 # gabarit. Sans elle, `.card-image { height: 100% }` se résout en `auto` faute
 # de cadre dimensionné et chaque photo impose son propre format : la grille
@@ -373,10 +416,14 @@ def construis(annonce, courtiers, prototype_html):
     # ── Galerie : la lightbox Webflow lit le JSON du <script class="w-json">,
     # il faut donc réécrire les deux — l'attribut src et le JSON — de pair.
     galerie = soup.select_one(".w-lightbox")
-    if galerie and len(annonce["photos"]) > 1:
+    videos = annonce.get("videos") or []
+    if galerie and (len(annonce["photos"]) > 1 or videos):
         conteneur = galerie.parent.parent
         modele = galerie.parent
         conteneur.clear()
+        # Les vidéos ouvrent la galerie, chacune sur toute sa largeur.
+        for ref, titre in videos:
+            conteneur.append(tuile_video(soup, modele, ref, titre))
         for fichier, alt in annonce["photos"][1:]:
             figure = copy.copy(modele)
             figure.attrs.pop("id", None)
@@ -457,7 +504,8 @@ def regenere_passerelle(annonces):
         "cle": a["cle_acces"],
         "photos": [f"/images/{f}" for f, _ in a["photos"]]
                   + ([f"/images/{a['carte']}"] if a.get("carte") else [])
-                  + [f"/documents/{f}" for f, _ in a.get("documents") or []],
+                  + [f"/documents/{f}" for f, _ in a.get("documents") or []]
+                  + [f"/videos/{f}" for f, _ in a.get("videos") or [] if not f.startswith("https://")],
     } for a in annonces if a.get("prive")]
 
     bloc = "const BIENS_PROTEGES = " + json.dumps(biens, ensure_ascii=False, indent=2) + ";"
