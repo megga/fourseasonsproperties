@@ -25,7 +25,7 @@
 //   GESTION_BRANCHE       facultatif, « main » par défaut
 //   GESTION_GITHUB_API    facultatif, pour les essais locaux contre une fausse API
 //
-// ALIX. L'agente WhatsApp (Worker megga-whatsapp) agit au nom d'un courtier
+// ALIX. L'agente WhatsApp (Worker fourseasons-alix, dossier alix/) agit au nom d'un courtier
 // sans cookie : elle présente une clé, « Authorization: Bearer <clé> », et
 // l'adresse du compte au nom duquel elle agit, « X-Gestion-Compte: <e-mail> ».
 //   GESTION_ALIX_CLE      la clé partagée avec Alix, au moins 32 caractères

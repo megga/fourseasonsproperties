@@ -1,5 +1,5 @@
 // La fiche d'une annonce, prête à mettre en page — pour le PDF qu'Alix
-// compose et envoie sur WhatsApp (megga-erp, cloudflare/whatsapp/src/fiche.js).
+// compose et envoie sur WhatsApp (Worker fourseasons-alix, alix/src/fiche/pdf.js).
 //
 // Importé par gestion/actions.mjs, jamais servi. Le site fournit les mots,
 // Alix la mise en page : la fiche dit ici ce que la page du bien dit, dans

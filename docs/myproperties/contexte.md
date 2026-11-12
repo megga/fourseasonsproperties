@@ -351,9 +351,9 @@ celles de Marbella (`images/dubai-*`), à la résolution que la source publie
 Le bouton « Login » du site (à la place de « Déposer une annonce », posé par
 `scripts/myproperties-login.py`) mène à `/gestion/` : l'application « My
 Properties Gestion v2 » de `megga/megga-erp`, branchée sur la vraie donnée.
-Un courtier y gère ses annonces ; un compte `admin` les gère toutes. Alix,
-l'agente WhatsApp de MEGGA (V1, Worker `megga-whatsapp` de `megga/megga-erp`),
-fait les mêmes gestes à distance pour Grégory et Julien (voir plus bas).
+Un courtier y gère ses annonces ; un compte `admin` les gère toutes. Alix
+Four Seasons fait les mêmes gestes à distance, sur WhatsApp, pour Grégory et
+Julien ; son code est dans ce dépôt, dossier `alix/` (voir plus bas).
 
 **Le circuit.** Enregistrer = un commit de `config/myproperties-objets.json`
 sur `main` par l'API GitHub (« git data » : le fichier dépasse 1 Mo, au-delà
@@ -422,21 +422,56 @@ Photos et PDF demandent la liaison R2 `PHOTOS` (déjà là pour Marbella) ;
 sans elle, leur dépôt répond 503.
 
 **Alix sur WhatsApp.** Grégory (et Julien) écrivent au +1 650 710 7070, le
-numéro d'Alix V1 (portefeuille Meta « Megga »). Alix reconnaît leur numéro
-et, au lieu du support MEGGA, gère leurs annonces : chercher, modifier,
-créer (après récapitulatif), retirer (seulement après un oui, au message
-suivant), ranger les photos et les PDF qu'ils envoient. Elle appelle cette
-même API avec une clé, au nom du compte de gestion du numéro, et a donc ses
-droits. Deux variables de plus sur `myproperties-preview`, en secret :
-`GESTION_ALIX_CLE` (32 caractères au moins, la même valeur que le secret du
-Worker) et `GESTION_ALIX_COMPTES` (les adresses des comptes au nom desquels
-Alix peut agir, séparées par des virgules, chacune présente dans
-`GESTION_COMPTES`). Sans elles, aucune clé n'ouvre la gestion. Alix compose aussi la fiche
-PDF d'une annonce (version à nos couleurs ou anonyme, FR ou EN) sur le
-modèle des fiches de Grégory ; le site lui en donne les mots par
-`/api/gestion/annonces/<slug>/fiche?langue=`, avec ses propres traductions
-(`gestion/fiche.mjs`). Côté Alix :
-`cloudflare/whatsapp/src/annonces.js` et son README, dans `megga/megga-erp`.
+numéro d'Alix V1, le support de MEGGA (portefeuille Meta « Megga »). Alix
+reconnaît leur numéro et, au lieu du support, gère leurs annonces : chercher,
+modifier, créer (après récapitulatif), retirer (seulement après un oui, au
+message suivant), ranger les photos et les PDF qu'ils envoient, et faire la
+fiche PDF d'une annonce (voir plus bas).
+
+Tout le code de Four Seasons est **dans ce dépôt**, dossier `alix/` : un
+Worker à part, `fourseasons-alix` (sans adresse publique). Meta n'envoie les
+messages du numéro qu'à une seule adresse, le Worker `megga-whatsapp` du
+dépôt `megga/megga-erp` : celui-ci ne fait qu'aiguiller ici, par une liaison
+de service, les messages des numéros de Four Seasons, corps et signature de
+Meta compris. `fourseasons-alix` revérifie la signature, tient une
+conversation par numéro (Durable Object, DeepSeek, Whisper pour les vocaux)
+et répond lui-même. Il appelle la gestion avec une clé, au nom du compte de
+gestion du numéro, et a donc ses droits.
+
+| Fichier (`alix/`) | Rôle |
+|---|---|
+| `src/entree.js` | le webhook transmis : signature, tri des numéros |
+| `src/conversation.js`, `src/message.js` | une conversation par numéro, ce qu'Alix lit d'un tour |
+| `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
+| `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
+| `src/meta.js`, `src/vocal.js`, `src/agent.js` | WhatsApp, vocaux, boucle de l'agent |
+| `test/` | 29 cas (`npm test` dans `alix/`) |
+
+**La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
+une annonce du site ou les photos et la description envoyées dans la
+conversation, demande la version (à nos couleurs : logo et coordonnées du
+courtier ; ou anonyme : rien de l'agence, métadonnées comprises) et la langue,
+puis envoie le PDF. Mise en page du modèle « Refonte design My Properties » des
+fiches de Grégory (A4 ; couverture photo, titre, quatre chiffres clés, prix ;
+texte ; détails et équipements ; photos deux par page). Titres, chiffres, prix
+(en italique) et contact en Instrument Serif, texte en Poppins. Pour une
+annonce du site, les mots viennent de `/api/gestion/annonces/<slug>/fiche`
+(`gestion/fiche.mjs`, avec les traductions du site) ; un mandat off-market
+n'y donne que sa commune.
+
+**Mise en service**, dans l'ordre :
+
+1. Pages `myproperties-preview`, en secret : `GESTION_ALIX_CLE` (32 caractères
+   au moins) et `GESTION_ALIX_COMPTES` (les adresses de gestion au nom
+   desquelles Alix peut agir, chacune présente dans `GESTION_COMPTES`), puis
+   un redéploiement. Sans elles, aucune clé n'ouvre la gestion.
+2. `alix/` : `npm install`, les secrets `META_TOKEN`, `META_APP_SECRET`,
+   `DEEPSEEK_API_KEY` (les mêmes que ceux de `megga-whatsapp`),
+   `GESTION_ALIX_CLE` (la même clé qu'au 1.) et `ANNONCES_COMPTES`
+   (`{"+41…": "adresse de gestion", …}`), puis `npm run deploy`.
+3. `megga-erp`, `cloudflare/whatsapp` : le secret `FOURSEASONS_NUMEROS` (les
+   mêmes numéros, séparés par des virgules) et le déploiement de la branche
+   qui ajoute l'aiguillage (liaison `FOURSEASONS` vers `fourseasons-alix`).
 
 Le dossier porte un marqueur `.autonome` : la chaîne ne le touche pas.
 
