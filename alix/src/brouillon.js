@@ -29,7 +29,8 @@ export const OUTILS_BROUILLON = [
       type: "object",
       additionalProperties: false,
       properties: {
-        commune: { type: "string", description: "Le slug d'une commune du site (lister_annonces les rappelle)." },
+        commune: { type: "string", description: "Une commune du site (son slug, lister_annonces les rappelle) ou n'importe quelle commune de Suisse par son nom officiel : elle est créée sur le site avec l'annonce." },
+        hors_suisse: { type: "boolean", description: "Seulement pour une commune hors de Suisse, et après l'accord explicite de la personne : elle est créée telle qu'écrite." },
         categorie: { type: "string", enum: CATEGORIES },
         transaction: { type: "string", enum: ["vente", "location"] },
         adresse: { type: "string", description: "L'adresse affichée, ex. « 1223 Cologny, Genève »." },

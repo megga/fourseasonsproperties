@@ -434,7 +434,7 @@ rester jumelle : le serveur refuse sinon.
 
 **Ce qui se crée, s'ajoute ou se retire** :
 
-- *Nouvelle annonce* — commune parmi les facettes du site, type parmi ceux
+- *Nouvelle annonce* : commune du site ou n'importe quelle commune de Suisse (voir « Les communes » ci-dessous), type parmi ceux
   que le châssis sait traduire, vente ou location, prix, adresse et textes
   dans les deux langues, chiffres clés facultatifs. Sans photo, elle reste
   hors ligne (`myproperties-annonces.py` la reporte) : sa première photo la
@@ -463,6 +463,26 @@ phrase anglaise de chaque facette (`en.resume`) est recalculée au même
 moment (`resumesAnglais()`, jumelle de `resume()` de
 `myproperties-listings.py`), sans quoi le contrôle des traductions
 arrêterait le déploiement.
+
+**Les communes** (Julien, 12.11.2026 : « si demain j'ai besoin de publier une
+annonce dans une commune en Suisse, je fais comment ? »). Une annonce peut
+être créée dans n'importe quelle commune de Suisse, depuis /gestion/
+(« Autre commune… »), par Alix ou par son formulaire WhatsApp. La gestion la
+retrouve dans la liste officielle de l'Office fédéral de la statistique
+(`gestion/communes-suisses.mjs`, 2 110 communes, refaite par
+`node scripts/myproperties-communes-suisses.mjs` après des fusions de
+communes), et la première annonce y crée la commune sur le site : sa facette
+dans `config/myproperties-objets.json`, d'où sa page, son nom anglais et sa
+phrase de résumé (`gestion/communes.mjs`). Le nom s'écrit comme la liste
+officielle (« Collonge Bellerive » devient Collonge-Bellerive) ; un nom
+inconnu est refusé avec les communes proches (« Colonier » : Cologny ?) ; un
+nom porté par plusieurs communes demande le canton (« Buchs SG » donne
+Buchs (SG)). Hors de Suisse (Marbella, Dubaï, la France voisine), la commune
+n'est créée que si on le confirme (« Hors de Suisse » dans /gestion/,
+`hors_suisse` pour Alix, après l'accord de Greg). La chaîne entière
+(`reconstruire.sh`, ses 15 contrôles et les traductions) a été rejouée avec
+une commune nouvelle : page créée, annonce au portefeuille, rien d'autre ne
+bouge.
 
 **Ce qui est masqué** : les modules de la maquette qui tournaient sur des
 données de démonstration (tableau de bord, agenda, pipeline, contacts, réseau
