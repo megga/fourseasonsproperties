@@ -745,18 +745,27 @@ un registre propre à Alix (un agent `Partenaires`, liaison `PARTENAIRES`).
   venir la liste), sinon au prochain message de Greg ; hors de celle du
   partenaire, ce que Greg accorde part par le modèle
   `MODELE_REPONSE_PARTENAIRE` (son bouton fait partir l'envoi), sinon au
-  prochain message du partenaire. Les deux modèles, à faire valider par
-  Julien puis soumettre sur le compte Meta du numéro dédié (catégorie
-  « utilitaire », langue `fr`) :
-  - `fsp_accord_partenaire` : « Bonjour Greg, {{1}} cherche un bien pour un
-    client. Références qui correspondent plus ou moins : {{2}}. Que puis-je
-    lui transmettre ? » ; exemples « Marc Dupont (Riviera Immobilier) »,
-    « G8LR-2DW8 » ; un bouton de réponse rapide, « Choisir ».
-  - `fsp_reponse_partenaire` : « Bonjour, Greg a du nouveau pour vous : la
-    référence {{1}}. Touchez le bouton pour recevoir le dossier. » ; exemple
-    « G8LR-2DW8 » ; un bouton de réponse rapide, « Recevoir le dossier ». Il
-    sert aussi quand un bien nouveau répond à la recherche d'un client
-    (phase 2) : d'où « du nouveau », plutôt que « vous a répondu ».
+  prochain message du partenaire. Les deux modèles, soumis à Meta le
+  12.11.2026 à la demande de Julien, sur le compte WhatsApp « Megga »
+  (celui du numéro actuel et des autres modèles `fsp_`), catégorie
+  « utilitaire », langue `fr`, et nommés dans `alix/wrangler.jsonc` ; tant
+  que Meta refuse de les envoyer (en revue, rejetés), ce qui ne peut partir
+  attend le prochain message :
+  - `fsp_accord_partenaire` (id 1524792499485098) : « Bonjour Greg, {{1}}
+    cherche un bien pour un client. Références qui correspondent plus ou
+    moins : {{2}}. Que puis-je lui transmettre ? » ; exemples « Marc Dupont
+    (Riviera Immobilier) », « G8LR-2DW8 » ; un bouton de réponse rapide,
+    « Choisir ».
+  - `fsp_reponse_partenaire` (id 1564032982155756) : « Bonjour, Greg a
+    répondu à votre demande : la référence {{1}}. Touchez le bouton pour
+    recevoir le dossier. » ; exemple « G8LR-2DW8 » ; un bouton de réponse
+    rapide, « Recevoir le dossier ». La formulation du plan (« Greg vous a
+    répondu ») plutôt que « Greg a du nouveau pour vous », trop proche d'un
+    message marketing pour Meta ; elle vaut aussi pour un bien nouveau, qui
+    répond à la recherche du client (phase 2).
+
+  Si le numéro dédié est rattaché à un autre compte WhatsApp que « Megga »,
+  les deux modèles sont à recréer sur ce compte.
 - **« Qui a fait Alix ? »** : elle renvoie vers Greg, sans nommer
   d'entreprise ni de technologie.
 
@@ -797,8 +806,9 @@ partagé avec le support MEGGA), rien ne change : seuls Greg et Julien, les
 partenaires ne peuvent pas encore écrire, et Greg peut déjà les ajouter. Le
 jour où Julien a le numéro : son identifiant dans `META_NUMERO_ID` et
 `NUMERO_DEDIE` à « oui » (`alix/wrangler.jsonc`), `META_TOKEN` et
-`META_APP_SECRET` s'il est sur un autre compte Meta, les deux modèles
-soumis sur ce compte, puis le déploiement. Et les webhooks : si le numéro
+`META_APP_SECRET` s'il est sur un autre compte Meta, les deux modèles des
+partenaires recréés sur ce compte s'il n'est pas « Megga », puis le
+déploiement. Et les webhooks : si le numéro
 est dans l'application Meta de MEGGA, `megga-whatsapp` (dépôt
 `megga/megga-erp`, `cloudflare/whatsapp/src/aiguillage.js`) doit faire
 suivre à `fourseasons-alix` **tout** webhook de ce `phone_number_id`,
