@@ -1,0 +1,300 @@
+// Créer et supprimer une annonce ; lui ajouter des photos et des documents.
+//
+// Importé par gestion/serveur.mjs, jamais servi. Ces fonctions travaillent sur
+// la donnée déjà lue (config/myproperties-objets.json) : elles la modifient
+// en place et disent ce qui ne va pas, sans rien écrire elles-mêmes.
+//
+// LES FICHIERS. Photos et PDF ne vont pas dans le dépôt : ils vont dans le
+// bucket R2 « fourseasonsproperties-photos » (liaison PHOTOS), comme les
+// photos de Marbella et de Dubaï. Une photo y est rangée sous son nom
+// (« <slug>-07-k3x9.jpg ») et servie sous /images/<nom> ; un PDF est rangé
+// sous « documents/<nom> » et servi sous /documents/<nom>, derrière les mêmes
+// portes que la fiche. config/myproperties-photos-r2.txt les liste, et c'est
+// cette liste que myproperties-verifie.py tient pour présente.
+//
+// LES COMPTES DES FACETTES. Chaque page de facette dit combien de biens elle
+// présente : en français, la phrase se recalcule à la génération ; en anglais,
+// elle est écrite dans la facette (en.resume). Ajouter, supprimer ou publier
+// un bien (sa première photo le publie) change ces comptes : resumesAnglais()
+// réécrit les phrases anglaises, sans quoi le contrôle des traductions
+// arrêterait le déploiement.
+
+import { appliquer, formaterPrix } from "./serveur.mjs";
+
+// Les types de bien que le site sait déjà traduire, et la facette où ils vont.
+export const CATEGORIES = {
+  "Villa": "villas", "Maison": "villas", "Maison individuelle": "villas", "Maison de ville": "villas",
+  "Château": "villas", "Propriété de campagne": "villas",
+  "Appartement": "appartements", "Appartement terrasse": "appartements", "Duplex": "appartements", "Studio": "appartements",
+  "Attique": "attiques", "Duplex en attique": "attiques",
+  "Terrain": "terrains", "Bureau": "bureaux",
+};
+
+// Les pictogrammes d'équipement du gabarit (cf. ICONES de myproperties-annonces.py).
+export const EQUIPEMENTS = [
+  "air-conditioner", "cable-tv", "chimney", "dish-washer", "elevator", "fire-extinguisher", "garage", "garden",
+  "grill", "gym", "heater", "internet", "iron", "kids-zone", "kitchen", "laundry", "lockpad", "microwave",
+  "pet-friendly", "pool", "refrigerator", "security-cameras", "smoking-area", "sports-fields",
+];
+
+const PERIODES = ["mois", "semaine", "jour", "an"];
+export const MAX_PHOTOS = 80;
+export const MAX_DOCUMENTS = 20;
+export const TYPES_PHOTO = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+export const POIDS_PHOTO = 15 * 1024 * 1024;
+export const POIDS_DOCUMENT = 30 * 1024 * 1024;
+
+const propre = (v, max) => {
+  const t = String(v == null ? "" : v).replace(/\s+/g, " ").trim();
+  return t && t.length <= max ? t : null;
+};
+
+/** Un slug d'URL : minuscules, sans accent, des tirets. */
+export function slugifier(texte, max = 70) {
+  return String(texte || "")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[œ]/g, "oe").replace(/[æ]/g, "ae")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    .slice(0, max).replace(/-+$/, "");
+}
+
+const entier = (v) => {
+  if (v == null || v === "") return null;
+  const n = Number(String(v).replace(/[’',\s]/g, ""));
+  return Number.isInteger(n) && n >= 0 && n < 1e7 ? n : NaN;
+};
+const milliers = (n, sep) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+
+// ─── Créer ───────────────────────────────────────────────────────
+
+/**
+ * Ajoute une annonce à la donnée. `champs` :
+ *   titre, accroche, description, adresse          en français
+ *   en: {titre, accroche, description, adresse}    en anglais, même forme
+ *   localite      slug d'une commune du site (« cologny », « marbella »…)
+ *   categorie     un type de CATEGORIES (« Villa », « Appartement »…)
+ *   transaction   « vente » ou « location »
+ *   prix          {montant, devise[, periode]} ou {surDemande: true}
+ *   surface, terrain, pieces, chambres, sdb, parkings   entiers, facultatifs
+ *   equipements   pictogrammes d'EQUIPEMENTS, facultatif
+ *   reference     facultatif
+ *   courtier      slug du courtier, pour un compte admin seulement
+ * Rend {annonce} ou {erreurs}.
+ */
+export function creerAnnonce(donnees, champs, session) {
+  const erreurs = [];
+  const en = champs.en || {};
+
+  const facette = donnees.facettes.find((f) => f.champ === "localite_slug" && f.valeur === champs.localite);
+  if (!facette) {
+    const connues = donnees.facettes.filter((f) => f.champ === "localite_slug").map((f) => f.valeur).join(", ");
+    erreurs.push(`Commune inconnue : choisissez parmi ${connues}.`);
+  }
+  const categorieSlug = CATEGORIES[champs.categorie];
+  if (!categorieSlug) erreurs.push(`Type de bien inconnu : choisissez parmi ${Object.keys(CATEGORIES).join(", ")}.`);
+  const transaction = champs.transaction;
+  if (!["vente", "location"].includes(transaction)) erreurs.push("La transaction doit être « vente » ou « location ».");
+
+  const adresse = propre(champs.adresse, 200);
+  const adresseEn = propre(en.adresse, 200);
+  if (!adresse || !adresseEn) erreurs.push("L'adresse, en français et en anglais, doit faire 1 à 200 caractères.");
+
+  let courtier = session.courtier;
+  if (session.role === "admin") {
+    courtier = champs.courtier
+      || (donnees.courtiers.find((c) => (c.communes || []).includes(champs.localite)) || {}).slug
+      || session.courtier;
+  }
+  if (!donnees.courtiers.some((c) => c.slug === courtier)) erreurs.push("Courtier inconnu.");
+
+  const nombres = {};
+  for (const k of ["surface", "terrain", "pieces", "chambres", "sdb", "parkings"]) {
+    nombres[k] = entier(champs[k]);
+    if (Number.isNaN(nombres[k])) erreurs.push(`« ${k} » doit être un nombre entier.`);
+  }
+  const equipements = Array.isArray(champs.equipements) ? [...new Set(champs.equipements)] : [];
+  if (equipements.some((e) => !EQUIPEMENTS.includes(e))) erreurs.push(`Équipement inconnu : choisissez parmi ${EQUIPEMENTS.join(", ")}.`);
+  const reference = champs.reference ? propre(champs.reference, 40) : null;
+  if (champs.reference && !reference) erreurs.push("La référence fait 40 caractères au plus.");
+  if (erreurs.length) return { erreurs };
+
+  const base = slugifier(`${facette.valeur} ${champs.titre}`) || facette.valeur;
+  let slug = base;
+  for (let i = 2; donnees.annonces.some((a) => a.slug === slug); i++) slug = `${base}-${i}`;
+
+  const m2 = (n, sep) => (n == null ? null : `${milliers(n, sep)} m²`);
+  const lignes = [
+    ["Type", champs.categorie, null],
+    reference && ["Référence", reference, reference],
+    nombres.pieces != null && ["Pièces", String(nombres.pieces), String(nombres.pieces)],
+    nombres.chambres != null && ["Chambres", String(nombres.chambres), String(nombres.chambres)],
+    nombres.sdb != null && ["Salles de bains", String(nombres.sdb), String(nombres.sdb)],
+    nombres.surface != null && ["Surface habitable", m2(nombres.surface, "’"), m2(nombres.surface, ",")],
+    nombres.terrain != null && ["Surface du terrain", m2(nombres.terrain, "’"), m2(nombres.terrain, ",")],
+    nombres.parkings != null && ["Parkings", String(nombres.parkings), String(nombres.parkings)],
+  ].filter(Boolean);
+  const cle = (n, f = String) => (n == null ? "—" : f(n));
+
+  const annonce = {
+    slug,
+    titre: "",
+    localite: facette.nom,
+    adresse,
+    categorie: champs.categorie,
+    prix: transaction === "location" ? `/${PERIODES.includes(champs.prix?.periode) ? champs.prix.periode : "mois"}` : "",
+    ...(reference ? { reference } : {}),
+    accroche: "",
+    description: [],
+    cles: [cle(nombres.surface, (n) => m2(n, "’")), cle(nombres.chambres), cle(nombres.sdb), cle(nombres.parkings)],
+    details: lignes.map(([l, v]) => [l, v]),
+    equipements,
+    carte: "",
+    photos: [],
+    documents: [],
+    localite_slug: facette.valeur,
+    categorie_slug: categorieSlug,
+    transaction,
+    courtier,
+    en: {
+      titre: "",
+      adresse: adresseEn,
+      accroche: "",
+      cles: [cle(nombres.surface, (n) => m2(n, ",")), cle(nombres.chambres), cle(nombres.sdb), cle(nombres.parkings)],
+      description: [],
+      details: lignes.map(([, , v]) => v),
+      photos: [],
+      documents: [],
+    },
+  };
+
+  // Titre, accroche, description et prix passent par la même validation que
+  // la modification d'une annonce existante. La période d'un loyer est posée
+  // provisoirement dans le prix, où appliquer() la relit.
+  const textes = {
+    titre: champs.titre, accroche: champs.accroche, description: champs.description,
+    en: { titre: en.titre, accroche: en.accroche, description: en.description },
+    prix: champs.prix,
+  };
+  for (const k of ["titre", "accroche", "description"]) {
+    if (textes[k] == null) erreurs.push(`Il manque « ${k} » en français.`);
+    if (textes.en[k] == null) erreurs.push(`Il manque « ${k} » en anglais.`);
+  }
+  if (!champs.prix) erreurs.push("Il manque le prix (un montant et sa devise, ou « sur demande »).");
+  if (erreurs.length) return { erreurs };
+  erreurs.push(...appliquer(annonce, textes));
+  if (erreurs.length) return { erreurs };
+
+  donnees.annonces.push(annonce);
+  resumesAnglais(donnees);
+  return { annonce };
+}
+
+// ─── Supprimer ───────────────────────────────────────────────────
+
+/** Retire l'annonce de la donnée. Rend les fichiers R2 qui ne servent plus. */
+export function supprimerAnnonce(donnees, annonce) {
+  donnees.annonces = donnees.annonces.filter((a) => a !== annonce);
+  resumesAnglais(donnees);
+  return [
+    ...(annonce.photos || []).map(([f]) => f),
+    annonce.carte,
+    ...(annonce.documents || []).map(([f]) => `documents/${f}`),
+  ].filter(Boolean);
+}
+
+// ─── Photos et documents ─────────────────────────────────────────
+
+/** Le type d'une image d'après ses premiers octets, quel que soit l'en-tête annoncé. */
+export function typePhoto(octets) {
+  if (octets[0] === 0xff && octets[1] === 0xd8 && octets[2] === 0xff) return "image/jpeg";
+  if (octets[0] === 0x89 && octets[1] === 0x50 && octets[2] === 0x4e && octets[3] === 0x47) return "image/png";
+  if (String.fromCharCode(...octets.slice(0, 4)) === "RIFF" && String.fromCharCode(...octets.slice(8, 12)) === "WEBP") return "image/webp";
+  return null;
+}
+
+export const estPdf = (octets) => String.fromCharCode(...octets.slice(0, 5)) === "%PDF-";
+
+const hasard = () => Math.random().toString(36).slice(2, 6).padEnd(4, "0");
+
+/** Le nom de fichier d'une nouvelle photo : jamais celui d'un fichier existant. */
+export function nomPhoto(annonce, type, decalage = 0) {
+  const n = String((annonce.photos || []).length + 1 + decalage).padStart(2, "0");
+  return `${annonce.slug}-${n}-${hasard()}.${TYPES_PHOTO[type]}`;
+}
+
+/** Le nom de fichier d'un document, d'après le nom donné par le courtier. */
+export function nomDocument(annonce, nomOrigine) {
+  const base = slugifier(String(nomOrigine || "").replace(/\.pdf$/i, ""), 40) || "document";
+  return `${annonce.slug}-${base}-${hasard()}.pdf`;
+}
+
+/** Inscrit une photo dans l'annonce. La première devient aussi sa carte. */
+export function ajouterPhoto(annonce, fichier, legende, legendeEn) {
+  const n = (annonce.photos || []).length + 1;
+  const fr = propre(legende, 200) || `${annonce.titre}, photo ${n}`;
+  const anglais = propre(legendeEn, 200) || `${(annonce.en || {}).titre || annonce.titre}, photo ${n}`;
+  annonce.photos = [...(annonce.photos || []), [fichier, fr]];
+  annonce.en = annonce.en || {};
+  annonce.en.photos = [...(annonce.en.photos || []), anglais];
+  if (!annonce.carte) annonce.carte = fichier;
+}
+
+/** Inscrit un document dans l'annonce. */
+export function ajouterDocument(annonce, fichier, titre, titreEn) {
+  const fr = propre(titre, 120) || "Documentation";
+  const anglais = propre(titreEn, 120) || fr;
+  annonce.documents = [...(annonce.documents || []), [fichier, fr]];
+  annonce.en = annonce.en || {};
+  annonce.en.documents = [...(annonce.en.documents || []), anglais];
+}
+
+/** La liste des fichiers R2, augmentée ou diminuée, dans son ordre. */
+export function listeR2(texte, ajouts = [], retraits = []) {
+  const retire = new Set(retraits);
+  const lignes = texte.replace(/\n+$/, "").split("\n").filter((l) => !retire.has(l.trim()));
+  return [...lignes, ...ajouts].join("\n") + "\n";
+}
+
+// ─── Les phrases anglaises des facettes ──────────────────────────
+
+const NOMBRES_EN = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen"];
+
+/** La phrase anglaise d'une facette, jumelle de resume() dans myproperties-listings.py. */
+export function resumeAnglais(facette, n) {
+  const compte = n < NOMBRES_EN.length ? NOMBRES_EN[n] : String(n);
+  const bien = n === 1 ? "property" : "properties";
+  const nom = (facette.en || {}).nom || facette.nom;
+  let quoi;
+  if (facette.champ === "categorie_slug") {
+    const categorie = nom.toLowerCase();
+    quoi = `${compte} ${n === 1 ? categorie.replace(/s$/, "") : categorie}`;
+  } else if (facette.champ === "transaction") {
+    quoi = `${compte} ${bien} ${nom.toLowerCase()}`;
+  } else {
+    quoi = `${compte} ${bien} in ${nom}`;
+  }
+  return `Four Seasons Properties lists ${quoi}. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet.`;
+}
+
+/** Réécrit la phrase anglaise de chaque facette d'après les biens publiés. */
+export function resumesAnglais(donnees) {
+  const publiques = donnees.annonces.filter((a) => !a.prive && (a.photos || []).length);
+  for (const f of donnees.facettes) {
+    if (!f.en || !f.en.resume) continue;
+    f.en.resume = resumeAnglais(f, publiques.filter((a) => a[f.champ] === f.valeur).length);
+  }
+}
+
+/** Ce qu'Alix et le formulaire de création ont besoin de connaître. */
+export function choix(donnees) {
+  return {
+    communes: donnees.facettes.filter((f) => f.champ === "localite_slug").map((f) => ({ slug: f.valeur, nom: f.nom })),
+    categories: Object.keys(CATEGORIES),
+    equipements: EQUIPEMENTS,
+    devises: ["CHF", "EUR", "AED"],
+    periodes: PERIODES,
+  };
+}
+
+export { formaterPrix };

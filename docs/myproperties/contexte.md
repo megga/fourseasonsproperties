@@ -46,6 +46,21 @@ prestige à Genève, sur La Côte vaudoise et en Haute-Savoie. Le site vit dans
   de courtiers. Le français à la racine, l'anglais dans `templates/myproperties/en` —
   soit 156 pages servies. Voir §3.
 
+- **Depuis le 12.11.2026, le site tient en une page** (demande de Grégory,
+  maquette « concept A » choisie par Julien) : l'accueil est le **portefeuille**
+  — tous les biens en cartes, filtres par destination et par vente ou location,
+  le contact de Grégory en bas —, plus la fiche de chaque bien et les pages
+  401/404. Un mandat confidentiel y a sa carte, verrouillée : sa commune seule,
+  et un lien vers sa fiche, gardée par son mot de passe. Les autres pages
+  (à-propos, blog, contact, FAQ, dépôt d'annonce, courtiers, facettes) sont
+  **mises de côté, pas supprimées** : la chaîne les fabrique toujours, elles
+  restent dans le dépôt, mais le workflow ne les déploie plus, le plan du site
+  ne les annonce plus, et `myproperties-verifie.py` refuse qu'une page publiée y
+  mène. La liste : `config/myproperties-pages-retirees.json` — en retirer une
+  ligne la remet en ligne. Le portefeuille et l'habillage allégé des pages
+  publiées (ni menu, ni colonnes de liens dans le pied de page) viennent de
+  `scripts/myproperties-portefeuille.py`.
+
 ## 2. Comment il se fabrique
 
 La donnée est dans `config/`, le code dans `scripts/`, le site produit dans
@@ -53,7 +68,7 @@ La donnée est dans `config/`, le code dans `scripts/`, le site produit dans
 
 | Fichier | Contenu |
 |---|---|
-| `config/myproperties-objets.json` | `courtiers` (3), `facettes` (14), `annonces` (33) |
+| `config/myproperties-objets.json` | `courtiers` (3), `facettes` (16), `annonces` (181) |
 | `config/myproperties-articles.json` | `auteur`, `presentation`, `articles` (20) |
 | `config/myproperties-pages.json` | métadonnées des pages fixes |
 | `config/myproperties-fiche-prototype.html` | modèle d'une fiche de bien |
@@ -80,8 +95,11 @@ Puis la **chaîne de correctifs**, rejouée par-dessus à chaque régénération
 ```
 myproperties-francais.py   myproperties-navigation.py   myproperties-liens.py   myproperties-canonical.py
 myproperties-a11y.py       myproperties-analytics.py    myproperties-finitions.py   myproperties-logo.py
+myproperties-login.py      myproperties-portefeuille.py
 myproperties-langues.py    myproperties-anglais.py    myproperties-hebergement.py   ← les trois derniers
 ```
+
+L'ordre exact est celui de `scripts/myproperties-reconstruire.sh`.
 
 `myproperties-anglais.py` ferme presque la marche parce qu'il refait le miroir anglais à
 partir de l'arbre français : tout ce qui le précède doit être en place.
@@ -197,7 +215,7 @@ annonce nomme le sien via sa clé `courtier` ; l'attribution se fait par commune
 
 | Courtier | Fonction | Communes | Biens | Adresse |
 |---|---|---|---|---|
-| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier | 15 | `gl@fourseasonsgroup.ch` |
+| Grégory Lyonnet | Fondateur | Cologny, Vandœuvres, Corsier, Marbella, Dubaï | 163 | `gl@fourseasonsgroup.ch` |
 | Camille Mermoud | Courtière associée | Genève, Conches | 14 | `camille@fourseasonsproperties.ch` |
 | Léa Frossard | Courtière | Troinex, Satigny, Perroy, Chamonix | 4 | `lea@fourseasonsproperties.ch` |
 
@@ -310,15 +328,65 @@ renvoient rien.
       puis un `Disallow: /` pour ClaudeBot, GPTBot, CCBot et consorts. Nos
       directives suivent, intactes. C'est un réglage de zone.
 
+## 9. Les biens de Marbella
+
+119 annonces `marbella-*`, reprises le 11.11.2026 du portail agents de
+l'agence partenaire (movingmarbella.com, Homerun Brokers). Le texte anglais
+est celui de l'agence, tel quel ; le français en est une traduction fidèle.
+Toutes sous la facette `property-location/marbella` et suivies par Grégory.
+
+- **Photos** : toutes celles du portail, en 1920 px (1,5 Go), plus les plans
+  en fin de galerie. Légendes neutres « <titre>, photo n sur N ».
+  **Elles ne sont pas dans le dépôt** : elles vivent dans le bucket R2
+  `fourseasonsproperties-photos`, lié au projet Pages sous le nom `PHOTOS`.
+  `_worker.js` (`fichier()`) les sert sous `/images/<fichier>`, derrière la
+  porte de la préversion, quand le fichier manque au déploiement.
+  `config/myproperties-photos-r2.txt` en tient la liste — `verifie.py` la lit
+  — et `.gitignore` écarte `images/marbella-*`. En local, sans copie de ces
+  fichiers, les fiches de Marbella s'affichent sans photos.
+- **Locations saisonnières** : loyers au jour ou à la semaine
+  (« EUR 360.-/jour »). `formaterPrix` garde la période d'un loyer quand la
+  gestion en change le montant.
+- **Non reprises** : les biens vendus, les deux programmes neufs de Malaga, et
+  sept fiches protégées par mot de passe sur le portail.
+- `myproperties-verifie.py` déduit désormais de `config/` le nombre de pages
+  attendu (31 pages fixes + une par annonce photographiée + une par facette).
+
+## 10. Les biens de Dubaï
+
+29 annonces `dubai-*`, reprises le 11.11.2026 de l'API publique du site de
+LMJ Capital (lmjcapitals.com) : les biens disponibles, pas les 40 programmes
+neufs. Texte anglais de l'agence tel quel (mentions de LMJ Capital
+comprises), français traduit. Facette `property-location/dubai`, Grégory.
+Prix en AED ; loyers affichés à l'année (« /an »), usage à Dubaï confirmé par
+Julien — la source ne donne pas la période. Surfaces converties de pieds
+carrés en m², la valeur d'origine entre parenthèses. Photos dans R2 comme
+celles de Marbella (`images/dubai-*`), à la résolution que la source publie
+(800 à 1 280 px). La gestion accepte l'AED et la période « an ».
+
 ## 8. La gestion des annonces (`/gestion/`)
 
 Le bouton « Login » du site (à la place de « Déposer une annonce », posé par
 `scripts/myproperties-login.py`) mène à `/gestion/` : l'application « My
 Properties Gestion v2 » de `megga/megga-erp`, branchée sur la vraie donnée.
-Un courtier y modifie ses annonces ; un compte `admin` les modifie toutes.
+Un courtier y gère ses annonces ; un compte `admin` les gère toutes. Alix
+Four Seasons fait les mêmes gestes à distance, sur WhatsApp, pour Grégory et
+Julien ; son code est dans ce dépôt, dossier `alix/` (voir plus bas).
+
+**La connexion.** Sur toutes les pages publiées, « Login » ouvre une fenêtre
+sur la page même (`dialog#connexion`, posée par `myproperties-portefeuille.py`,
+menée par `js/myproperties-connexion.js`) : adresse et mot de passe, « Connexion
+en cours » pendant la vérification, puis « Vous êtes connecté » avant d'ouvrir
+la gestion. Une session déjà ouverte est reconnue (`/gestion/session`). Sans
+JavaScript, `/gestion/connexion` fait la même chose sur sa propre page.
 
 **Le circuit.** Enregistrer = un commit de `config/myproperties-objets.json`
-sur `main` par l'API GitHub, au nom du courtier. Le workflow de déploiement
+sur `main` par l'API GitHub (« git data » : le fichier dépasse 1 Mo, au-delà
+duquel l'API « contents » ne le rend plus), au nom du courtier. Une photo ou
+un PDF part d'abord dans R2, puis s'inscrit dans l'annonce et dans
+`config/myproperties-photos-r2.txt`, dans le même commit. Si la branche a
+bougé entre-temps (le déploiement recommite les pages), l'écriture est
+relue et rejouée, trois fois au plus. Le workflow de déploiement
 rejoue alors `scripts/myproperties-reconstruire.sh` (toute la chaîne,
 vérifications comprises), recommite les pages régénérées et republie. Le site
 est à jour quelques minutes après l'enregistrement. Pas de base de données :
@@ -329,22 +397,107 @@ l'historique des annonces est celui du dépôt.
 anglais (`en.prix`) s'écrit tout seul. La forme des deux descriptions doit
 rester jumelle : le serveur refuse sinon.
 
+**Ce qui se crée, s'ajoute ou se retire** :
+
+- *Nouvelle annonce* — commune parmi les facettes du site, type parmi ceux
+  que le châssis sait traduire, vente ou location, prix, adresse et textes
+  dans les deux langues, chiffres clés facultatifs. Sans photo, elle reste
+  hors ligne (`myproperties-annonces.py` la reporte) : sa première photo la
+  publie et devient sa vignette (`carte`).
+- *Photos* — JPEG, PNG ou WebP, 15 Mo chacune, 25 par envoi, 80 par annonce ;
+  rangées dans R2 sous `<slug>-NN-xxxx.jpg`, légendées dans les deux langues.
+- *PDF* (plaquette, plans) — 30 Mo, 20 par annonce ; rangés dans R2 sous
+  `documents/<fichier>`, servis sous `/documents/<fichier>` derrière les
+  mêmes portes que la fiche (celle du mandat pour un bien off-market).
+  La fiche les affiche en liste de liens, sous « Documents », titrés dans
+  chaque langue.
+- *Retirer du site* — l'annonce sort de la donnée et de la liste R2 ; sa
+  fiche est purgée à la génération. Les fichiers restent dans R2 : annuler
+  le commit rétablit tout.
+
+Chacun de ces gestes change le nombre de biens de certaines facettes : la
+phrase anglaise de chaque facette (`en.resume`) est recalculée au même
+moment (`resumesAnglais()`, jumelle de `resume()` de
+`myproperties-listings.py`), sans quoi le contrôle des traductions
+arrêterait le déploiement.
+
 **Ce qui est masqué** : les modules de la maquette qui tournaient sur des
 données de démonstration (tableau de bord, agenda, pipeline, contacts, réseau
 off-market, statistiques, visites). Ils n'enregistraient rien.
 
 | Fichier | Rôle |
 |---|---|
-| `templates/myproperties/gestion/serveur.mjs` | connexion, sessions, API, écriture GitHub — importé par `_worker.js`, jamais servi |
+| `templates/myproperties/gestion/serveur.mjs` | connexion (formulaire ou JSON), sessions (cookie ou clé d'Alix), modification d'une annonce ; importé par `_worker.js`, jamais servi |
+| `templates/myproperties/gestion/signature.mjs` | empreinte PBKDF2 des mots de passe et signature HMAC du cookie de session |
+| `templates/myproperties/gestion/actions.mjs` | les autres routes : résumé, création, retrait, photos, PDF |
+| `templates/myproperties/gestion/annonces.mjs` | la logique : construire une annonce, nommer les fichiers, recompter les facettes |
+| `templates/myproperties/gestion/depot.mjs` | lecture et écriture de la donnée dans GitHub (API git data) |
+| `templates/myproperties/gestion/fiche.mjs` | la fiche d'une annonce, en français ou en anglais, pour le PDF d'Alix |
 | `templates/myproperties/gestion/index.html` | l'application (adaptée du `.dc.html` de megga-erp) |
 | `templates/myproperties/gestion/donnees.js` | traduit la donnée du site dans la forme qu'attend l'application |
 | `scripts/gestion-compte.mjs` | fabrique l'entrée d'un compte (empreinte PBKDF2) |
-| `tests/gestion.test.mjs` | 35 cas : connexion, droits, conflits, validation, prix |
+| `tests/gestion.test.mjs` | 45 cas : connexion (dont la fenêtre du site), droits, conflits, validation, prix, dépôt |
+| `tests/gestion-annonces.test.mjs` | 58 cas : clé d'Alix, création, photos, PDF, retrait, fiche, facettes |
+| `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des deux fichiers de tests |
 
 **Variables** (Cloudflare Pages → `myproperties-preview`, en secret) :
 `GESTION_COMPTES` (tableau JSON des comptes), `GESTION_SECRET` (32 caractères
 au moins), `GESTION_GITHUB_TOKEN` (jeton à grain fin, « Contents: read and
 write » sur ce seul dépôt). Sans les deux premières, `/gestion/` répond 503.
+Photos et PDF demandent la liaison R2 `PHOTOS` (déjà là pour Marbella) ;
+sans elle, leur dépôt répond 503.
+
+**Alix sur WhatsApp.** Grégory (et Julien) écrivent au +1 650 710 7070, le
+numéro d'Alix V1, le support de MEGGA (portefeuille Meta « Megga »). Alix
+reconnaît leur numéro et, au lieu du support, gère leurs annonces : chercher,
+modifier, créer (après récapitulatif), retirer (seulement après un oui, au
+message suivant), ranger les photos et les PDF qu'ils envoient, et faire la
+fiche PDF d'une annonce (voir plus bas).
+
+Tout le code de Four Seasons est **dans ce dépôt**, dossier `alix/` : un
+Worker à part, `fourseasons-alix` (sans adresse publique). Meta n'envoie les
+messages du numéro qu'à une seule adresse, le Worker `megga-whatsapp` du
+dépôt `megga/megga-erp` : celui-ci ne fait qu'aiguiller ici, par une liaison
+de service, les messages des numéros de Four Seasons, corps et signature de
+Meta compris. `fourseasons-alix` revérifie la signature, tient une
+conversation par numéro (Durable Object, DeepSeek, Whisper pour les vocaux)
+et répond lui-même. Il appelle la gestion avec une clé, au nom du compte de
+gestion du numéro, et a donc ses droits.
+
+| Fichier (`alix/`) | Rôle |
+|---|---|
+| `src/entree.js` | le webhook transmis : signature, tri des numéros |
+| `src/conversation.js`, `src/message.js` | une conversation par numéro, ce qu'Alix lit d'un tour |
+| `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
+| `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
+| `src/meta.js`, `src/vocal.js`, `src/agent.js` | WhatsApp, vocaux, boucle de l'agent |
+| `test/` | 29 cas (`npm test` dans `alix/`) |
+
+**La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
+une annonce du site ou les photos et la description envoyées dans la
+conversation, demande la version (à nos couleurs : logo et coordonnées du
+courtier ; ou anonyme : rien de l'agence, métadonnées comprises) et la langue,
+puis envoie le PDF. Mise en page du modèle « Refonte design My Properties » des
+fiches de Grégory (A4 ; couverture photo, titre, quatre chiffres clés, prix ;
+texte ; détails et équipements ; photos deux par page). Titres, chiffres, prix
+(en italique) et contact en Instrument Serif, texte en Poppins. Pour une
+annonce du site, les mots viennent de `/api/gestion/annonces/<slug>/fiche`
+(`gestion/fiche.mjs`, avec les traductions du site) ; un mandat off-market
+n'y donne que sa commune.
+
+**Mise en service**, dans l'ordre :
+
+1. Pages `myproperties-preview`, en secret : `GESTION_ALIX_CLE` (32 caractères
+   au moins) et `GESTION_ALIX_COMPTES` (les adresses de gestion au nom
+   desquelles Alix peut agir, chacune présente dans `GESTION_COMPTES`), puis
+   un redéploiement. Sans elles, aucune clé n'ouvre la gestion.
+2. `alix/` : `npm install`, les secrets `META_TOKEN`, `META_APP_SECRET`,
+   `DEEPSEEK_API_KEY` (les mêmes que ceux de `megga-whatsapp`),
+   `GESTION_ALIX_CLE` (la même clé qu'au 1.) et `ANNONCES_COMPTES`
+   (`{"+41…": "adresse de gestion", …}`), puis `npm run deploy`.
+3. `megga-erp`, `cloudflare/whatsapp` : le secret `FOURSEASONS_NUMEROS` (les
+   mêmes numéros, séparés par des virgules) et le déploiement de la branche
+   qui ajoute l'aiguillage (liaison `FOURSEASONS` vers `fourseasons-alix`).
 
 Le dossier porte un marqueur `.autonome` : la chaîne ne le touche pas.
 

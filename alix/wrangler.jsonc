@@ -1,0 +1,42 @@
+// Alix Four Seasons : les annonces de fourseasonsproperties.ch sur WhatsApp,
+// pour Grégory et Julien. Voir src/index.js et docs/myproperties/contexte.md
+// (§ 8, « Alix sur WhatsApp »).
+//
+// Les messages arrivent du Worker megga-whatsapp (dépôt megga/megga-erp), qui
+// reçoit seul les webhooks du numéro et aiguille ici ceux des courtiers, par
+// une liaison de service (FOURSEASONS). D'où l'ordre de mise en service :
+// ce Worker d'abord, puis megga-whatsapp.
+//
+// Secrets, avec « npx wrangler secret put <NOM> » :
+//   META_TOKEN         le jeton permanent de l'utilisateur système du numéro
+//                      (le même que pour megga-whatsapp)
+//   META_APP_SECRET    la clé secrète de l'application Meta (signature des webhooks)
+//   DEEPSEEK_API_KEY   la clé de DeepSeek
+//   GESTION_ALIX_CLE   la clé partagée avec le site (projet Pages myproperties-preview)
+//   ANNONCES_COMPTES   JSON {"+41…": "adresse du compte de gestion", …}
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fourseasons-alix",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Pas d'adresse publique : seule la liaison de service de megga-whatsapp le joint.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Whisper, pour transcrire les messages vocaux.
+  "ai": { "binding": "AI" },
+  "durable_objects": {
+    "bindings": [{ "name": "CONVERSATIONS", "class_name": "Conversation" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Conversation"] }],
+  "vars": {
+    // Le numéro d'Alix, +1 650 710 7070, dans l'API Cloud (WhatsApp Manager › Numéros).
+    "META_NUMERO_ID": "1391058037432148",
+    "GRAPH": "v26.0",
+    "MODELE": "deepseek-chat",
+    // « oui » : Alix Four Seasons ne répond plus du tout.
+    "PAUSE": "",
+    "GESTION_URL": "https://fourseasonsproperties.ch"
+  }
+}

@@ -25,15 +25,33 @@
 //   GESTION_BRANCHE       facultatif, « main » par défaut
 //   GESTION_GITHUB_API    facultatif, pour les essais locaux contre une fausse API
 //
+// ALIX. L'agente WhatsApp (Worker fourseasons-alix, dossier alix/) agit au nom d'un courtier
+// sans cookie : elle présente une clé, « Authorization: Bearer <clé> », et
+// l'adresse du compte au nom duquel elle agit, « X-Gestion-Compte: <e-mail> ».
+//   GESTION_ALIX_CLE      la clé partagée avec Alix, au moins 32 caractères
+//   GESTION_ALIX_COMPTES  les adresses des comptes au nom desquels Alix peut
+//                         agir, séparées par des virgules ; chacune doit aussi
+//                         figurer dans GESTION_COMPTES
+// Sans ces deux variables, aucune clé n'ouvre la gestion. Alix a ensuite les
+// droits du compte : un courtier, ses annonces ; un admin, toutes.
+//
+// LES FICHIERS. Photos et PDF vont dans le bucket R2 lié au projet sous le
+// nom PHOTOS (cf. gestion/actions.mjs) ; sans cette liaison, leur dépôt
+// répond 503.
+//
 // Sans GESTION_COMPTES ni GESTION_SECRET, la gestion répond 503 : une
 // configuration incomplète ne doit jamais ouvrir la porte.
 
+import { CHEMIN_DONNEES, lire, modifierDepot, versJson } from "./depot.mjs";
+import { actions, imageGestion } from "./actions.mjs";
+import { choix } from "./annonces.mjs";
+import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
+export { empreinte, fabriquerHash, signer } from "./signature.mjs";
+
 export const PREFIXE_GESTION = "/gestion";
 export const PREFIXE_API = "/api/gestion";
-const CHEMIN_DONNEES = "config/myproperties-objets.json";
 const COOKIE = "mp_gestion";
 const DUREE_SESSION = 60 * 60 * 12; // 12 heures
-const ITERATIONS = 100000; // le plafond de PBKDF2 dans un Worker
 
 // ─── Aiguillage ──────────────────────────────────────────────────
 
@@ -68,6 +86,12 @@ export async function gestion(request, env, { github = appelGithub } = {}) {
       ? connexion(request, env, config)
       : pagePrivee(await env.ASSETS.fetch(new Request(new URL(PREFIXE_GESTION + "/connexion.html", url))));
   }
+  // La fenêtre de connexion du site demande si la session est ouverte, pour
+  // dire « Vous êtes connecté » plutôt que redemander le mot de passe.
+  if (chemin === PREFIXE_GESTION + "/session") {
+    const ouverte = await lireSession(request, config);
+    return json({ connecte: Boolean(ouverte && ouverte.via !== "alix") });
+  }
   if (chemin === PREFIXE_GESTION + "/deconnexion") {
     return new Response(null, {
       status: 303,
@@ -94,7 +118,7 @@ export async function gestion(request, env, { github = appelGithub } = {}) {
 
   // Les photos du site, sous le chemin relatif qu'emploie l'application.
   if (chemin.startsWith(PREFIXE_GESTION + "/images/")) {
-    return env.ASSETS.fetch(new Request(new URL(chemin.slice(PREFIXE_GESTION.length), url)));
+    return imageGestion(env, new Request(new URL(chemin.slice(PREFIXE_GESTION.length), url)));
   }
   if (chemin === PREFIXE_GESTION) {
     return new Response(null, { status: 308, headers: { Location: PREFIXE_GESTION + "/" } });
@@ -118,6 +142,8 @@ function configuration(env) {
     depot: env.GESTION_DEPOT || "megga/fourseasonsproperties",
     branche: env.GESTION_BRANCHE || "main",
     apiGithub: env.GESTION_GITHUB_API || "https://api.github.com",
+    cleAlix: String(env.GESTION_ALIX_CLE || "").length >= 32 ? String(env.GESTION_ALIX_CLE) : "",
+    comptesAlix: String(env.GESTION_ALIX_COMPTES || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
   };
 }
 
@@ -128,6 +154,10 @@ async function connexion(request, env, config) {
   const email = String(form.get("email") || "").trim().toLowerCase();
   const motDePasse = String(form.get("pass") || "");
   const compte = config.comptes.find((c) => String(c.email || "").toLowerCase() === email);
+  // La fenêtre de connexion du site poste en arrière-plan et attend du JSON,
+  // pour afficher « Connexion en cours », puis « Vous êtes connecté ». Le
+  // formulaire de /gestion/connexion, sans JavaScript, garde ses redirections.
+  const enJson = (request.headers.get("Accept") || "").includes("application/json");
 
   // On vérifie même sans compte, contre une empreinte factice : la durée de
   // la réponse ne doit pas dire si l'adresse existe.
@@ -135,23 +165,32 @@ async function connexion(request, env, config) {
     motDePasse,
     compte ? compte.hash : "pbkdf2-sha256$100000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
   if (!compte || !ok) {
+    if (enJson) return json({ erreur: "Adresse ou mot de passe incorrect." }, 401);
     return new Response(null, {
       status: 303,
       headers: { Location: PREFIXE_GESTION + "/connexion?erreur=1", "Cache-Control": "no-store" },
     });
   }
   const jeton = await signer({ c: compte.courtier, exp: maintenant() + DUREE_SESSION }, config.secret);
+  const cookie = `${COOKIE}=${jeton}; Path=/; Max-Age=${DUREE_SESSION}; HttpOnly; Secure; SameSite=Strict`;
+  if (enJson) {
+    const r = json({ ok: true, suite: PREFIXE_GESTION + "/" });
+    r.headers.set("Set-Cookie", cookie);
+    return r;
+  }
   return new Response(null, {
     status: 303,
     headers: {
       Location: PREFIXE_GESTION + "/",
-      "Set-Cookie": `${COOKIE}=${jeton}; Path=/; Max-Age=${DUREE_SESSION}; HttpOnly; Secure; SameSite=Strict`,
+      "Set-Cookie": cookie,
       "Cache-Control": "no-store",
     },
   });
 }
 
 async function lireSession(request, config) {
+  const autorisation = request.headers.get("Authorization") || "";
+  if (autorisation.startsWith("Bearer ")) return sessionAlix(request, config, autorisation.slice(7).trim());
   const entete = request.headers.get("Cookie") || "";
   for (const morceau of entete.split(";")) {
     const [cle, ...reste] = morceau.trim().split("=");
@@ -164,75 +203,94 @@ async function lireSession(request, config) {
   return null;
 }
 
+/** Alix, au nom d'un compte de GESTION_ALIX_COMPTES : la clé ET l'adresse. */
+function sessionAlix(request, config, cle) {
+  if (!config.cleAlix || !egal(cle, config.cleAlix)) return null;
+  const email = String(request.headers.get("X-Gestion-Compte") || "").trim().toLowerCase();
+  if (!email || !config.comptesAlix.includes(email)) return null;
+  const compte = config.comptes.find((c) => String(c.email || "").toLowerCase() === email);
+  return compte ? { courtier: compte.courtier, role: compte.role === "admin" ? "admin" : "courtier", via: "alix" } : null;
+}
+
 // ─── API ─────────────────────────────────────────────────────────
 
 async function api(request, env, config, session, github) {
   const url = new URL(request.url);
   const route = url.pathname.slice(PREFIXE_API.length);
 
+  // Contre une requête forgée depuis un autre site : le cookie est déjà
+  // SameSite=Strict, on exige en plus une origine identique pour toute
+  // écriture. Alix, elle, n'a pas de cookie : sa clé suffit.
+  if (request.method !== "GET" && session.via !== "alix") {
+    const origine = request.headers.get("Origin");
+    if (origine && origine !== url.origin) return json({ erreur: "Origine refusée." }, 403);
+  }
+
   if (route === "/donnees" && request.method === "GET") {
-    const { donnees, sha } = await lireDonnees(config, github);
+    const { textes, shas } = await lire(config, github);
+    const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
     return json({
       moi: session,
-      sha,
+      sha: shas[CHEMIN_DONNEES],
       courtiers: donnees.courtiers,
+      choix: choix(donnees),
       annonces: donnees.annonces.map(annoncePublique),
     });
   }
 
   const m = route.match(/^\/annonces\/([a-z0-9-]+)$/);
   if (m && request.method === "PUT") {
-    // Contre une requête forgée depuis un autre site : le cookie est déjà
-    // SameSite=Strict, on exige en plus une origine identique.
-    const origine = request.headers.get("Origin");
-    if (origine && origine !== url.origin) return json({ erreur: "Origine refusée." }, 403);
-
     let corps;
     try {
       corps = await request.json();
     } catch {
       return json({ erreur: "Requête illisible." }, 400);
     }
-    const { donnees, sha } = await lireDonnees(config, github);
-    if (corps.sha !== sha) {
-      return json({ erreur: "L'annonce a changé entre-temps. Rechargez la page." }, 409);
-    }
-    const annonce = donnees.annonces.find((a) => a.slug === m[1]);
-    if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
-    if (session.role !== "admin" && annonce.courtier !== session.courtier) {
-      return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
-    }
-
-    const erreurs = appliquer(annonce, corps.champs || {});
-    if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
-
-    const courtier = donnees.courtiers.find((c) => c.slug === session.courtier) || {};
-    const resultat = await github(config, "PUT", `contents/${CHEMIN_DONNEES}`, {
-      message: `Annonce ${annonce.slug} modifiée depuis la gestion`,
-      content: base64(JSON.stringify(donnees, null, 2) + "\n"),
-      sha,
-      branch: config.branche,
-      author: { name: courtier.nom || session.courtier, email: courtier.email || "gestion@fourseasonsproperties.ch" },
+    if (!corps.sha) return json({ erreur: "Il manque la version de la donnée (sha)." }, 400);
+    let modifiee;
+    const r = await modifierDepot(config, github, {
+      attendu: corps.sha,
+      modifier: (textes) => {
+        const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+        const annonce = donnees.annonces.find((a) => a.slug === m[1]);
+        if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+        if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+        const erreurs = appliquer(annonce, corps.champs || {});
+        if (erreurs.length) return { statut: 400, erreur: erreurs.join(" ") };
+        modifiee = annonce;
+        return {
+          auteur: auteurDe(donnees, session),
+          fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+          message: `Annonce ${annonce.slug} modifiée ${provenance(session)}`,
+        };
+      },
     });
-    if (resultat.status === 409) {
-      return json({ erreur: "L'annonce a changé entre-temps. Rechargez la page." }, 409);
-    }
-    if (!resultat.ok) return json({ erreur: "L'enregistrement a échoué." }, 502);
-    return json({ sha: resultat.corps.content.sha, annonce: annoncePublique(annonce) });
+    if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+    return json({ sha: r.sha, annonce: annoncePublique(modifiee) });
   }
 
-  return json({ erreur: "Introuvable." }, 404);
+  return actions(request, env, route, config, session, github);
 }
 
-async function lireDonnees(config, github) {
-  const r = await github(config, "GET", `contents/${CHEMIN_DONNEES}?ref=${encodeURIComponent(config.branche)}`);
-  if (!r.ok) throw new Error(`Lecture de ${CHEMIN_DONNEES} impossible (${r.status})`);
-  return { donnees: JSON.parse(debase64(r.corps.content)), sha: r.corps.sha };
+/** Un courtier modifie ses annonces ; un compte admin, toutes. */
+export function peutModifier(session, annonce) {
+  return session.role === "admin" || annonce.courtier === session.courtier;
+}
+
+/** D'où vient l'enregistrement, pour le message du commit. */
+export function provenance(session) {
+  return session.via === "alix" ? "par Alix (WhatsApp)" : "depuis la gestion";
+}
+
+/** L'auteur du commit : le courtier au nom duquel on écrit, tel que le site le connaît. */
+export function auteurDe(donnees, session) {
+  const c = donnees.courtiers.find((x) => x.slug === session.courtier) || {};
+  return { name: c.nom || session.courtier, email: c.email || "gestion@fourseasonsproperties.ch" };
 }
 
 /** Ce qu'une annonce montre à la gestion : tout, sauf la clé d'accès d'un
  *  mandat confidentiel, qui ne regarde que le worker. */
-function annoncePublique(a) {
+export function annoncePublique(a) {
   const { cle_acces, ...reste } = a;
   return reste;
 }
@@ -301,7 +359,7 @@ export function appliquer(annonce, champs) {
   }
 
   if ("prix" in champs) {
-    const p = formaterPrix(champs.prix, annonce.transaction);
+    const p = formaterPrix(champs.prix, annonce.transaction, periodeDe(annonce.prix));
     if (!p) erreurs.push("Le prix est invalide.");
     else {
       annonce.prix = p.fr;
@@ -315,20 +373,38 @@ export function appliquer(annonce, champs) {
   return erreurs;
 }
 
+// Un loyer se dit au mois à Genève, à la semaine ou au jour pour les
+// locations saisonnières de Marbella, à l'année à Dubaï. La période d'un loyer est celle qu'il
+// porte déjà : changer le montant ne la change pas.
+const PERIODES = {
+  mois: ["/mois", " / month"],
+  semaine: ["/semaine", " / week"],
+  jour: ["/jour", " / day"],
+  an: ["/an", " / year"],
+};
+
+/** La période d'un loyer, lue sur son prix affiché ; « mois » par défaut. */
+export function periodeDe(prixAffiche) {
+  const m = /\/(mois|semaine|jour|an)$/.exec(prixAffiche || "");
+  return m ? m[1] : "mois";
+}
+
 /** {surDemande} ou {montant, devise} → les deux formes qu'emploie le site :
  *  fr « CHF 4’500’000.- », en « CHF 4,500,000 » ; à louer, « CHF 30’000.-/mois »
- *  et « CHF 30,000 / month ». Sur demande : fr « Prix sur demande », pas d'en. */
-export function formaterPrix(prix, transaction) {
+ *  et « CHF 30,000 / month » (ou /semaine, /jour selon la période).
+ *  Sur demande : fr « Prix sur demande », pas d'en. */
+export function formaterPrix(prix, transaction, periode = "mois") {
   if (!prix || typeof prix !== "object") return null;
   if (prix.surDemande) return { fr: "Prix sur demande", en: null };
-  const devise = prix.devise === "EUR" ? "EUR" : prix.devise === "CHF" ? "CHF" : null;
+  const devise = ["CHF", "EUR", "AED"].includes(prix.devise) ? prix.devise : null;
   const montant = Number(prix.montant);
   if (!devise || !Number.isInteger(montant) || montant <= 0 || montant > 1e10) return null;
   const groupes = (sep) => String(montant).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
-  const loc = transaction === "location";
+  const [suffixeFr, suffixeEn] = transaction === "location"
+    ? (PERIODES[periode] || PERIODES.mois) : ["", ""];
   return {
-    fr: `${devise} ${groupes("’")}.-` + (loc ? "/mois" : ""),
-    en: `${devise} ${groupes(",")}` + (loc ? " / month" : ""),
+    fr: `${devise} ${groupes("’")}.-` + suffixeFr,
+    en: `${devise} ${groupes(",")}` + suffixeEn,
   };
 }
 
@@ -350,85 +426,9 @@ async function appelGithub(config, methode, chemin, corps) {
   return { ok: r.ok, status: r.status, corps: r.ok ? await r.json() : null };
 }
 
-// ─── Mots de passe et sessions ───────────────────────────────────
-
-export async function empreinte(motDePasse, sel, iterations = ITERATIONS) {
-  const cle = await crypto.subtle.importKey("raw", new TextEncoder().encode(motDePasse), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: sel, iterations }, cle, 256);
-  return new Uint8Array(bits);
-}
-
-export async function fabriquerHash(motDePasse) {
-  const sel = crypto.getRandomValues(new Uint8Array(16));
-  return `pbkdf2-sha256$${ITERATIONS}$${b64url(sel)}$${b64url(await empreinte(motDePasse, sel))}`;
-}
-
-async function verifierMotDePasse(motDePasse, hash) {
-  const [algo, iter, sel, attendu] = String(hash || "").split("$");
-  const n = Number(iter);
-  if (algo !== "pbkdf2-sha256" || !(n > 0 && n <= ITERATIONS) || !sel || !attendu) return false;
-  const calcule = b64url(await empreinte(motDePasse, deb64url(sel), n));
-  return egal(calcule, attendu);
-}
-
-async function cleHmac(secret) {
-  return crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-}
-
-export async function signer(charge, secret) {
-  const corps = b64url(new TextEncoder().encode(JSON.stringify(charge)));
-  const sig = await crypto.subtle.sign("HMAC", await cleHmac(secret), new TextEncoder().encode(corps));
-  return `${corps}.${b64url(new Uint8Array(sig))}`;
-}
-
-async function verifierSignature(jeton, secret) {
-  const [corps, sig] = String(jeton).split(".");
-  if (!corps || !sig) return null;
-  const attendu = await crypto.subtle.sign("HMAC", await cleHmac(secret), new TextEncoder().encode(corps));
-  if (!egal(b64url(new Uint8Array(attendu)), sig)) return null;
-  try {
-    return JSON.parse(new TextDecoder().decode(deb64url(corps)));
-  } catch {
-    return null;
-  }
-}
-
 // ─── Outils ──────────────────────────────────────────────────────
 
-function egal(a, b) {
-  a = String(a);
-  b = String(b);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  }
-  return diff === 0;
-}
-
-const maintenant = () => Math.floor(Date.now() / 1000);
-
-function b64url(octets) {
-  let s = "";
-  for (const o of octets) s += String.fromCharCode(o);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function deb64url(s) {
-  const b = atob(String(s).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(b, (c) => c.charCodeAt(0));
-}
-
-function base64(texteUtf8) {
-  let s = "";
-  for (const o of new TextEncoder().encode(texteUtf8)) s += String.fromCharCode(o);
-  return btoa(s);
-}
-
-function debase64(b) {
-  return new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
-}
-
-function json(objet, statut = 200) {
+export function json(objet, statut = 200) {
   return new Response(JSON.stringify(objet), {
     status: statut,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },

@@ -1,0 +1,275 @@
+// Créer, supprimer, ajouter photos et PDF — depuis la gestion et par Alix.
+//
+// Ces cas passent par le worker entier, avec une fausse API GitHub et un faux
+// bucket R2 (tests/gestion-faux.mjs). Ils gardent trois choses : les droits
+// (un courtier, ses annonces ; la clé d'Alix, seulement pour les comptes
+// prévus), la donnée (qui doit rester générable : facettes recomptées, liste
+// R2 à jour, forme bilingue) et les fichiers (servis derrière les portes).
+//
+// Usage : node tests/gestion-annonces.test.mjs
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const SITE = path.join(RACINE, "templates", "myproperties");
+const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
+const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { resumeAnglais } = await import(pathToFileURL(path.join(SITE, "gestion", "annonces.mjs")));
+const { fauxGithub, fauxR2, JPEG, PNG, PDF } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+
+const ORIGINE = "https://fourseasonsproperties.ch";
+const MDP = "mot-de-passe-de-test";
+const HASH = await fabriquerHash(MDP);
+const CLE = "k".repeat(40);
+const COMPTES = [
+  { courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH },
+  { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
+  { courtier: "camille-mermoud", email: "camille@fourseasonsproperties.ch", role: "courtier", hash: HASH },
+];
+const R2 = fauxR2();
+
+function env(extra = {}) {
+  return {
+    GESTION_COMPTES: JSON.stringify(COMPTES),
+    GESTION_SECRET: "s".repeat(40),
+    GESTION_GITHUB_TOKEN: "jeton",
+    GESTION_ALIX_CLE: CLE,
+    GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch, lea@fourseasonsproperties.ch",
+    MYPROPERTIES_ACCES: "preversion",
+    PHOTOS: R2,
+    ...extra,
+    ASSETS: { fetch: () => new Response("absent", { status: 404 }) },
+  };
+}
+
+const req = (chemin, options = {}) => new Request(ORIGINE + chemin, options);
+const alix = (email = "gl@fourseasonsgroup.ch", cle = CLE) => ({ Authorization: `Bearer ${cle}`, "X-Gestion-Compte": email });
+
+async function appel(chemin, { methode = "GET", entetes = {}, corps, e = env() } = {}) {
+  const json = corps && !(corps instanceof FormData) && !(corps instanceof Uint8Array);
+  const r = await worker.fetch(req(chemin, {
+    method: methode,
+    headers: { ...(json ? { "Content-Type": "application/json" } : {}), ...entetes },
+    body: corps == null ? undefined : json ? JSON.stringify(corps) : corps,
+  }), e);
+  return { status: r.status, corps: await r.json().catch(() => null) };
+}
+
+async function connecter(email) {
+  const r = await worker.fetch(req("/gestion/connexion", { method: "POST", body: new URLSearchParams({ email, pass: MDP }) }), env());
+  return { Cookie: (r.headers.get("Set-Cookie") || "").split(";")[0], Origin: ORIGINE };
+}
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok) {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
+}
+
+const NOUVELLE = {
+  titre: "Villa contemporaine au bord du lac", accroche: "Une villa lumineuse face au Léman.",
+  description: ["Premier paragraphe.", ["titre", "Atouts"], ["liste", ["Piscine", "Vue lac"]]],
+  adresse: "1223 Cologny, Genève", localite: "cologny", categorie: "Villa", transaction: "vente",
+  prix: { montant: 12500000, devise: "CHF" }, surface: 1450, chambres: 5, sdb: 4, parkings: 3,
+  equipements: ["pool", "garden"],
+  en: { titre: "Contemporary lakeside villa", accroche: "A bright villa facing Lake Geneva.", adresse: "1223 Cologny, Geneva",
+        description: ["First paragraph.", ["titre", "Highlights"], ["liste", ["Pool", "Lake view"]]] },
+};
+
+// ── Alix : la clé ──────────────────────────────────────────────
+console.log("— la clé d'Alix —");
+let gh = fauxGithub(RACINE);
+cas("la clé et un compte prévu ouvrent l'API", (await appel("/api/gestion/resume", { entetes: alix() })).status === 200);
+cas("une mauvaise clé est refusée", (await appel("/api/gestion/resume", { entetes: alix(undefined, "x".repeat(40)) })).status === 401);
+cas("un compte absent de GESTION_ALIX_COMPTES est refusé, même avec la clé",
+  (await appel("/api/gestion/resume", { entetes: alix("camille@fourseasonsproperties.ch") })).status === 401);
+cas("sans adresse de compte, la clé seule n'ouvre rien",
+  (await appel("/api/gestion/resume", { entetes: { Authorization: `Bearer ${CLE}` } })).status === 401);
+cas("sans GESTION_ALIX_CLE, aucune clé n'ouvre rien",
+  (await appel("/api/gestion/resume", { entetes: alix(), e: env({ GESTION_ALIX_CLE: "" }) })).status === 401);
+cas("une clé trop courte ne s'active pas",
+  (await appel("/api/gestion/resume", { entetes: alix(undefined, "court"), e: env({ GESTION_ALIX_CLE: "court" }) })).status === 401);
+let res = await appel("/api/gestion/resume", { entetes: alix("lea@fourseasonsproperties.ch") });
+cas("Alix a les droits du compte au nom duquel elle agit",
+  res.corps.moi.courtier === "lea-frossard" && res.corps.moi.role === "courtier" && res.corps.moi.via === "alix");
+cas("le résumé donne communes, types et équipements possibles",
+  res.corps.choix.communes.some((c) => c.slug === "marbella") && res.corps.choix.categories.includes("Villa")
+  && res.corps.annonces.length === gh.donnees().annonces.length && !JSON.stringify(res.corps).includes("cle_acces"));
+
+// ── Créer ──────────────────────────────────────────────────────
+console.log("\n— créer —");
+gh = fauxGithub(RACINE);
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: NOUVELLE } });
+let creee = gh.donnees().annonces.find((a) => a.slug === res.corps?.annonce?.slug);
+cas("Alix crée une annonce au nom de Grégory", res.status === 201 && !!creee && gh.commits.length === 1);
+cas("le commit dit qui et par où", gh.commits[0].author.name === "Grégory Lyonnet" && /par Alix \(WhatsApp\)/.test(gh.commits[0].message));
+// Les slugs attendus se déduisent de la donnée : ces tests tournent aussi
+// dans le déploiement, sur les vraies annonces.
+const BASE = "cologny-villa-contemporaine-au-bord-du-lac";
+cas("le slug part de la commune et du titre", creee.slug.startsWith(BASE) && !fauxGithub(RACINE).donnees().annonces.some((a) => a.slug === creee.slug));
+cas("la commune, la facette et le courtier suivent la donnée du site",
+  creee.localite === "Cologny" && creee.localite_slug === "cologny" && creee.categorie_slug === "villas" && creee.courtier === "gregory-lyonnet");
+cas("prix, chiffres clés et détails s'écrivent dans les deux langues",
+  creee.prix === "CHF 12’500’000.-" && creee.en.prix === "CHF 12,500,000"
+  && creee.cles[0] === "1’450 m²" && creee.en.cles[0] === "1,450 m²"
+  && creee.details.length === creee.en.details.length && creee.details[0][0] === "Type");
+cas("la description garde sa forme bilingue", JSON.stringify(creee.en.description[2]) === '["liste",["Pool","Lake view"]]');
+cas("sans photo, l'annonce n'est pas encore en ligne et les facettes ne bougent pas",
+  creee.photos.length === 0 && res.corps.enLigne === false
+  && gh.donnees().facettes.find((f) => f.valeur === "cologny").en.resume === fauxGithub(RACINE).donnees().facettes.find((f) => f.valeur === "cologny").en.resume);
+gh = fauxGithub(RACINE);
+const premier = (await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: NOUVELLE } })).corps.annonce.slug;
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: NOUVELLE } });
+cas("un même titre dans la même commune reçoit un slug distinct",
+  res.corps.annonce.slug !== premier && res.corps.annonce.slug.startsWith(BASE + "-"));
+const mauvaises = [
+  ["une commune inconnue", { localite: "zurich" }],
+  ["un type inconnu", { categorie: "Yacht" }],
+  ["une devise inconnue", { prix: { montant: 5, devise: "USD" } }],
+  ["une description sans jumelle anglaise", { description: ["Un.", "Deux."] }],
+  ["une adresse anglaise manquante", { en: { ...NOUVELLE.en, adresse: "" } }],
+  ["un équipement inconnu", { equipements: ["jacuzzi"] }],
+];
+gh = fauxGithub(RACINE);
+for (const [nom, champs] of mauvaises) {
+  cas(`refusé : ${nom}`, (await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, ...champs } } })).status === 400);
+}
+cas("un refus n'écrit rien", gh.commits.length === 0);
+const lea = await connecter("lea@fourseasonsproperties.ch");
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: lea, corps: { champs: { ...NOUVELLE, courtier: "gregory-lyonnet" } } });
+cas("un courtier crée depuis la gestion, toujours à son nom", res.status === 201 && res.corps.annonce.courtier === "lea-frossard");
+const location = { ...NOUVELLE, transaction: "location", prix: { montant: 5000, devise: "EUR", periode: "semaine" } };
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: location } });
+cas("un loyer garde sa période", res.corps.annonce.prix === "EUR 5’000.-/semaine" && res.corps.annonce.en.prix === "EUR 5,000 / week");
+
+// ── Photos ─────────────────────────────────────────────────────
+console.log("\n— photos —");
+gh = fauxGithub(RACINE);
+const slug = (await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: NOUVELLE } })).corps.annonce.slug;
+const avantFacettes = gh.donnees().facettes.find((f) => f.valeur === "cologny").en.resume;
+res = await appel(`/api/gestion/annonces/${slug}/photos?legende=La%20fa%C3%A7ade&legende_en=The%20facade`, {
+  methode: "POST", entetes: { ...alix(), "Content-Type": "image/jpeg" }, corps: JPEG,
+});
+creee = gh.donnees().annonces.find((a) => a.slug === slug);
+cas("une photo s'ajoute, rangée dans R2 sous un nom neuf", res.status === 201 && R2.objets.has(creee.photos[0][0]) && creee.photos[0][0].startsWith(slug + "-01-"));
+cas("la première photo devient la carte et met l'annonce en ligne", creee.carte === creee.photos[0][0] && res.corps.enLigne === true);
+cas("les légendes vont dans les deux langues", creee.photos[0][1] === "La façade" && creee.en.photos[0] === "The facade");
+cas("la photo entre dans la liste R2 du dépôt, dans le même commit",
+  gh.r2().split("\n").includes(creee.photos[0][0]) && gh.commits.length === 2);
+const apresFacettes = gh.donnees().facettes.find((f) => f.valeur === "cologny");
+const publiees = gh.donnees().annonces.filter((a) => !a.prive && a.photos.length && a.localite_slug === "cologny").length;
+cas("la facette de la commune se recompte en anglais",
+  apresFacettes.en.resume !== avantFacettes && apresFacettes.en.resume === resumeAnglais(apresFacettes, publiees));
+const lot = new FormData();
+lot.append("fichier", new Blob([JPEG], { type: "image/jpeg" }), "a.jpg");
+lot.append("fichier", new Blob([PNG], { type: "image/png" }), "b.png");
+res = await appel(`/api/gestion/annonces/${slug}/photos`, { methode: "POST", entetes: alix(), corps: lot });
+creee = gh.donnees().annonces.find((a) => a.slug === slug);
+cas("plusieurs photos s'ajoutent en un seul commit", res.status === 201 && creee.photos.length === 3 && gh.commits.length === 3);
+cas("chacune a son nom, son type et sa légende par défaut",
+  creee.photos[2][0].endsWith(".png") && R2.objets.get(creee.photos[2][0]).type === "image/png"
+  && creee.photos[2][1] === `${NOUVELLE.titre}, photo 3` && creee.en.photos[2] === `${NOUVELLE.en.titre}, photo 3`);
+const r2Avant = R2.objets.size;
+res = await appel(`/api/gestion/annonces/${slug}/photos`, { methode: "POST", entetes: alix(), corps: PDF });
+cas("un fichier qui n'est pas une image est refusé, sans rien déposer", res.status === 415 && R2.objets.size === r2Avant);
+res = await appel(`/api/gestion/annonces/${slug}/photos`, { methode: "POST", entetes: alix(), corps: JPEG, e: env({ PHOTOS: undefined }) });
+cas("sans liaison R2, le dépôt répond 503", res.status === 503);
+const deGregory = gh.donnees().annonces.find((a) => a.courtier === "gregory-lyonnet");
+res = await appel(`/api/gestion/annonces/${deGregory.slug}/photos`, { methode: "POST", entetes: alix("lea@fourseasonsproperties.ch"), corps: JPEG });
+cas("un courtier n'ajoute pas de photo à l'annonce d'un autre, et rien n'est déposé", res.status === 403 && R2.objets.size === r2Avant);
+
+// ── Documents ──────────────────────────────────────────────────
+console.log("\n— documents —");
+res = await appel(`/api/gestion/annonces/${slug}/documents?titre=Plaquette&titre_en=Brochure&nom=Plaquette%20Villa.pdf`, {
+  methode: "POST", entetes: { ...alix(), "Content-Type": "application/pdf" }, corps: PDF,
+});
+creee = gh.donnees().annonces.find((a) => a.slug === slug);
+const doc = creee.documents?.[0]?.[0];
+cas("un PDF s'ajoute à l'annonce, titré dans les deux langues",
+  res.status === 201 && creee.documents[0][1] === "Plaquette" && creee.en.documents[0] === "Brochure");
+cas("il est rangé dans R2 sous documents/, et listé tel quel",
+  R2.objets.get(`documents/${doc}`)?.type === "application/pdf" && gh.r2().split("\n").includes(`documents/${doc}`)
+  && doc.startsWith(slug + "-plaquette-villa-"));
+cas("une image envoyée comme PDF est refusée",
+  (await appel(`/api/gestion/annonces/${slug}/documents`, { methode: "POST", entetes: alix(), corps: JPEG })).status === 415);
+let page = await worker.fetch(req(`/documents/${doc}`), env());
+cas("le PDF est derrière la porte de la préversion", page.status === 401);
+const porte = await worker.fetch(req("/__acces", { method: "POST", body: new URLSearchParams({ pass: "preversion", path: "/" }) }), env());
+const cookie = (porte.headers.get("Set-Cookie") || "").split(";")[0];
+page = await worker.fetch(req(`/documents/${doc}`, { headers: { Cookie: cookie } }), env());
+cas("…et se sert en PDF une fois la porte ouverte",
+  page.status === 200 && page.headers.get("Content-Type") === "application/pdf" && /inline/.test(page.headers.get("Content-Disposition")));
+page = await worker.fetch(req("/documents/..%2Fconfig.pdf", { headers: { Cookie: cookie } }), env());
+cas("un chemin qui sort de documents/ n'est pas servi", page.status === 404);
+
+// ── Supprimer ──────────────────────────────────────────────────
+console.log("\n— supprimer —");
+const deLea = gh.donnees().annonces.find((a) => a.courtier === "lea-frossard");
+res = await appel(`/api/gestion/annonces/${deLea.slug}`, { methode: "DELETE", entetes: alix("lea@fourseasonsproperties.ch") });
+cas("un courtier retire sa propre annonce", res.status === 200 && !gh.donnees().annonces.some((a) => a.slug === deLea.slug));
+const camille = await connecter("camille@fourseasonsproperties.ch");
+const deGreg = gh.donnees().annonces.find((a) => a.courtier === "gregory-lyonnet" && a.slug !== slug);
+res = await appel(`/api/gestion/annonces/${deGreg.slug}`, { methode: "DELETE", entetes: camille });
+cas("…mais pas celle d'un autre", res.status === 403 && gh.donnees().annonces.some((a) => a.slug === deGreg.slug));
+cas("une autre origine ne supprime rien",
+  (await appel(`/api/gestion/annonces/${deGreg.slug}`, { methode: "DELETE", entetes: { ...camille, Origin: "https://ailleurs.example" } })).status === 403);
+const commits = gh.commits.length;
+res = await appel(`/api/gestion/annonces/${slug}`, { methode: "DELETE", entetes: alix() });
+const liste = gh.r2().split("\n");
+cas("retirer une annonce retire ses fichiers de la liste R2, dans le même commit",
+  res.status === 200 && gh.commits.length === commits + 1 && !liste.includes(`documents/${doc}`)
+  && !liste.some((l) => l.startsWith(slug + "-")));
+cas("…mais les garde dans R2, pour qu'on puisse la rétablir", R2.objets.has(`documents/${doc}`));
+const facette = gh.donnees().facettes.find((f) => f.valeur === "cologny");
+cas("les facettes se recomptent après la suppression", facette.en.resume === avantFacettes);
+cas("une annonce inconnue répond 404", (await appel("/api/gestion/annonces/inconnue", { methode: "DELETE", entetes: alix() })).status === 404);
+
+// ── La fiche (PDF d'Alix) ──────────────────────────────────────
+console.log("\n— fiche —");
+gh = fauxGithub(RACINE);
+const COLOGNY = "cologny-demeure-de-prestige-vue-lac";
+let fr = (await appel(`/api/gestion/annonces/${COLOGNY}/fiche`, { entetes: alix() })).corps.fiche;
+cas("la fiche française reprend titre, adresse, prix et accroche de l'annonce",
+  fr.titre === "Demeure de prestige avec vue sur le lac" && fr.adresse === "1223 Cologny, Genève"
+  && fr.prix === "Prix sur demande" && fr.accroche.startsWith("Située sur une parcelle") && fr.langue === "fr");
+cas("les quatre chiffres clés du modèle : surface, chambres, salles de bains, pièces",
+  JSON.stringify(fr.chiffres) === JSON.stringify([
+    { libelle: "Surface habitable", valeur: "960 m²" }, { libelle: "Chambres", valeur: "6" },
+    { libelle: "Salles de bains", valeur: "6" }, { libelle: "Pièces", valeur: "18" }]));
+cas("détails, équipements et photos suivent la page du bien",
+  fr.details[0][0] === "Type" && fr.details.length === 17 && fr.equipements.includes("Piscine")
+  && fr.photos.length > 5 && fr.photos[0].startsWith("/gestion/images/cologny-01-"));
+cas("les coordonnées sont celles du courtier qui demande la fiche",
+  fr.contact.nom === "Grégory Lyonnet" && fr.contact.email === "gl@fourseasonsgroup.ch" && fr.contact.site === "fourseasonsproperties.ch");
+let en = (await appel(`/api/gestion/annonces/${COLOGNY}/fiche?langue=en`, { entetes: alix() })).corps.fiche;
+cas("en anglais, les textes de l'annonce et le prix du châssis",
+  en.titre === "Distinguished residence with lake views" && en.adresse === "1223 Cologny, Geneva"
+  && en.prix === "Price on request" && en.contact.fonction === "Founder");
+const francais = new Set(fr.details.flat().filter((v) => !/^[\d’',. m²-]+$/.test(v) && !/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(v)));
+cas("en anglais, aucun libellé ni valeur du tableau ne reste en français",
+  en.details.flat().every((v) => !francais.has(v) || v === "Type") && en.details[0][1] === "Detached house"
+  && en.chiffres[0].libelle !== "Surface habitable" && en.equipements.includes("Swimming pool"));
+const offMarket = gh.donnees().annonces.find((a) => a.prive);
+const om = (await appel(`/api/gestion/annonces/${offMarket.slug}/fiche`, { entetes: alix() })).corps.fiche;
+cas("un mandat off-market ne donne que sa commune, et se dit confidentiel",
+  om.adresse === `${offMarket.localite}, adresse sur demande` && !JSON.stringify(om).includes(offMarket.adresse)
+  && om.confidentiel === "Document confidentiel, mandat off-market");
+cas("une annonce inconnue n'a pas de fiche", (await appel("/api/gestion/annonces/inconnue/fiche", { entetes: alix() })).status === 404);
+
+// ── Les phrases anglaises des facettes ─────────────────────────
+console.log("\n— facettes —");
+const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+const publiques = donnees.annonces.filter((a) => !a.prive && a.photos.length);
+cas("resumeAnglais reproduit chaque phrase anglaise du site",
+  donnees.facettes.every((f) => resumeAnglais(f, publiques.filter((a) => a[f.champ] === f.valeur).length) === f.en.resume));
+cas("le singulier d'une catégorie et d'une commune",
+  resumeAnglais(donnees.facettes.find((f) => f.valeur === "attiques"), 1).includes("lists one penthouse.")
+  && resumeAnglais(donnees.facettes.find((f) => f.valeur === "perroy"), 1).includes("lists one property in Perroy."));
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) process.exit(1);

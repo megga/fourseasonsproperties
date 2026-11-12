@@ -79,6 +79,23 @@ SOUPES = {p: BeautifulSoup(open(os.path.join(ROOT, p), encoding="utf-8").read(),
 BRUTS = {p: open(os.path.join(ROOT, p), encoding="utf-8").read() for p in TOUTES}
 
 
+_RETIREES = json.load(open(os.path.join(RACINE, "config", "myproperties-pages-retirees.json"),
+                           encoding="utf-8"))
+_DOSSIERS_RETIRES = tuple(d.rstrip("/") + "/" for d in _RETIREES["dossiers"])
+
+
+def retiree(chemin):
+    """Une page mise de côté (config/myproperties-pages-retirees.json), dans
+    l'une ou l'autre langue, qu'on la nomme par son fichier ou par son URL."""
+    nu = chemin[len(MIROIR) + 1:] if chemin.startswith(MIROIR + "/") else chemin
+    nu = nu.rstrip("/")
+    page = nu if nu.endswith(".html") else nu + ".html"
+    return (page in _RETIREES["pages"] or (nu + "/").startswith(_DOSSIERS_RETIRES))
+
+
+PUBLIEES = [p for p in TOUTES if not retiree(p)]
+
+
 def jumelle(relatif):
     return (relatif[len(MIROIR) + 1:] if relatif.startswith(MIROIR + "/")
             else MIROIR + "/" + relatif)
@@ -120,17 +137,40 @@ def cible(relatif, href):
     return str(chemin).replace(os.sep, "/")
 
 
+# Les photos des catalogues partenaires vivent dans R2, pas dans le dépôt :
+# config/myproperties-photos-r2.txt les liste, et le worker les sert sous
+# /images/. Une image listée là est présente, même absente du disque. Les PDF
+# déposés depuis la gestion y figurent sous « documents/<fichier> », servis
+# sous /documents/.
+PHOTOS_R2 = {
+    (ligne.strip() if ligne.startswith("documents/") else "images/" + ligne.strip())
+    for ligne in open(os.path.join(RACINE, "config", "myproperties-photos-r2.txt"),
+                      encoding="utf-8")
+    if ligne.strip() and not ligne.startswith("#")
+}
+
+
 def existe(chemin):
     plein = os.path.join(ROOT, chemin)
-    return (os.path.isfile(plein) or os.path.isfile(plein + ".html")
+    return (chemin in PHOTOS_R2 or os.path.isfile(plein) or os.path.isfile(plein + ".html")
             or os.path.isfile(os.path.join(plein, "index.html")))
 
 
 # ── Les contrôles ------------------------------------------------------------
 
 print("— l'arbre —")
-controle("78 pages françaises", [] if len(FR) == 78 else [f"{len(FR)} trouvées"])
-controle("78 pages anglaises", [] if len(EN) == 78 else [f"{len(EN)} trouvées"])
+# Le compte attendu suit la donnée : une fiche par annonce photographiée, une
+# page par facette, plus les 31 pages fixes (accueil, à-propos, blog et ses
+# vingt articles, FAQ, contact, courtiers…). Un total figé échouait au premier
+# bien ajouté, depuis la gestion comme à l'import.
+_objets = json.load(open(os.path.join(RACINE, "config", "myproperties-objets.json"),
+                         encoding="utf-8"))
+ATTENDU = (31 + sum(1 for a in _objets["annonces"] if a.get("photos"))
+           + len(_objets["facettes"]))
+controle(f"{ATTENDU} pages françaises",
+         [] if len(FR) == ATTENDU else [f"{len(FR)} trouvées"])
+controle(f"{ATTENDU} pages anglaises",
+         [] if len(EN) == ATTENDU else [f"{len(EN)} trouvées"])
 controle("chaque page a sa jumelle",
          [p for p in TOUTES if jumelle(p) not in SOUPES])
 
@@ -241,10 +281,23 @@ interdites = {f"{DOMAINE}/{servie(f)}" for a in prives
               for f in (f"property/{a['slug']}.html", f"{MIROIR}/property/{a['slug']}.html")}
 controle("le plan du site n'annonce aucun mandat confidentiel",
          sorted(annoncees & interdites))
-attendues = {f"{DOMAINE}/{servie(p)}" for p in TOUTES
+attendues = {f"{DOMAINE}/{servie(p)}" for p in PUBLIEES
              if os.path.basename(p) not in SANS_CANONICAL} - interdites
-controle("le plan du site annonce toutes les autres",
+controle("le plan du site annonce toutes les autres pages publiées",
          sorted(attendues ^ annoncees))
+
+print("\n— les pages retirées —")
+# Le site tient en une page depuis le 12.11.2026 : le portefeuille, plus la
+# fiche de chaque bien. Les autres pages sont toujours fabriquées, mais le
+# déploiement les écarte ; un lien qui y mènerait depuis une page publiée
+# finirait en 404.
+vers_retirees = []
+for p in PUBLIEES:
+    for el in SOUPES[p].find_all("a"):
+        c = cible(p, el.get("href") or "")
+        if c and retiree(c):
+            vers_retirees.append(f"{p} → {el.get('href')}")
+controle("aucune page publiée ne mène à une page retirée", vers_retirees)
 
 print(f"\n{reussis} contrôles passés, {len(echecs)} en échec")
 if echecs:
