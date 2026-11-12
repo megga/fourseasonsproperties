@@ -124,6 +124,10 @@ export const envoyerDocument = (env, vers, id, nom, legende) =>
 export const envoyerAudio = (env, vers, id, vocal) =>
   envoyer(env, { recipient_type: "individual", to: chiffres(vers), type: "audio", audio: vocal ? { id, voice: true } : { id } });
 
+// Une réaction sur un message reçu ; un émoji vide la retire, une nouvelle la remplace.
+export const envoyerReaction = (env, vers, messageId, emoji) =>
+  envoyer(env, { recipient_type: "individual", to: chiffres(vers), type: "reaction", reaction: { message_id: messageId, emoji } });
+
 // Les coches bleues, avec « en train d'écrire » jusqu'à la réponse (25 s au plus).
 export const marquerLu = (env, id) => envoyer(env, { status: "read", message_id: id, typing_indicator: { type: "text" } });
 

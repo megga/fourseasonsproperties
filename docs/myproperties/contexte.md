@@ -616,6 +616,16 @@ finir ; montants toujours écrits de même (CHF 4’200’000). Le gras de Whats
 prend une seule étoile : `pourWhatsApp` (`src/typographie.js`) corrige un
 « **gras** », un titre « # » ou une puce « • » avant l'envoi.
 
+**Les réactions** (Julien, 12.11.2026). Quand un tour dépasse 8 secondes (une
+rédaction, une fiche, une recherche), Alix pose 👀 sur le message de Greg,
+et le retire quand la réponse est partie. De temps en temps, pas tout le
+temps, elle réagit comme une collègue : 🎉 pour une vente ou un mandat, ❤️ ou
+🙏 pour un merci appuyé, 😂 pour une blague, 😮 pour une surprise, 💪 pour un
+coup dur, 👍 pour un accord enthousiaste. Gemini en juge (`src/reaction.js`),
+d'après ses mots et, pour un vocal, l'humeur de sa voix, pendant que Claude
+répond ; jamais pour une demande ordinaire, et au moins trois tours entre
+deux réactions. Seulement pour Greg et Julien. `REACTIONS` vide : aucune.
+
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
 cours), dans une table SQL de la conversation : une mémoire par numéro, qui ne

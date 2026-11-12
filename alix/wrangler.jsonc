@@ -122,6 +122,10 @@
     "ELEVENLABS_VITESSE": "1",
     // Le modèle de Gemini qui écoute le ton d'un vocal (secret GEMINI_API_KEY) ;
     // sans la clé, Alix répond comme avant, sans l'humeur.
-    "GEMINI_MODELE": "gemini-3.6-flash"
+    "GEMINI_MODELE": "gemini-3.6-flash",
+    // Les réactions d'Alix sur les messages de Greg (src/reaction.js) : 👀 quand
+    // un tour dépasse 8 secondes, retiré à la réponse ; et de temps en temps,
+    // jugée par Gemini, une réaction d'humeur (🎉, 😂, 💪…). Vide : aucune.
+    "REACTIONS": "oui"
   }
 }
