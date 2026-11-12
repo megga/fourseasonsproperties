@@ -637,6 +637,21 @@ seul fichier, genre « photo » ; `_worker.js`), comme les vidéos. Ni dans une
 réponse vocale (sauf l'écrit demandé), ni pour un seul bien, ni pour les
 partenaires.
 
+**Le formulaire « Nouvelle annonce »** (un WhatsApp Flow, Julien,
+12.11.2026). Au lieu de dicter, Greg remplit dans WhatsApp la commune (liste
+des communes du site, ou « Autre »), le type, vente ou location, le prix et la
+devise (et la période d'un loyer), l'adresse affichée, les surfaces, pièces,
+chambres, salles de bains, places de parc, et quelques mots sur le bien. Alix
+le lui envoie (`formulaire_annonce`) quand il veut créer une annonce ; à
+l'envoi, les champs reviennent (`nfm_reply`) et Alix prépare le brouillon
+comme pour une annonce dictée, la création restant à son oui
+(`src/formulaire.js`). Le Flow est fabriqué d'après les communes et les types
+du site et publié par `node scripts/alix-flow-annonce.mjs --publier` (avec
+`META_TOKEN`), ou collé dans WhatsApp Manager (Flows) depuis
+`node scripts/alix-flow-annonce.mjs` ; son identifiant va dans `FLOW_ANNONCE`
+(`alix/wrangler.jsonc`). Vide : pas de formulaire. Une commune nouvelle : le
+republier.
+
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
 cours), dans une table SQL de la conversation : une mémoire par numéro, qui ne

@@ -126,6 +126,10 @@
     // Les réactions d'Alix sur les messages de Greg (src/reaction.js) : 👀 quand
     // un tour dépasse 8 secondes, retiré à la réponse ; et de temps en temps,
     // jugée par Gemini, une réaction d'humeur (🎉, 😂, 💪…). Vide : aucune.
-    "REACTIONS": "oui"
+    "REACTIONS": "oui",
+    // Le formulaire « Nouvelle annonce » (WhatsApp Flow, src/formulaire.js) :
+    // son identifiant chez Meta, donné par scripts/alix-flow-annonce.mjs à la
+    // publication. Vide : pas de formulaire, l'annonce se dicte comme avant.
+    "FLOW_ANNONCE": ""
   }
 }

@@ -30,6 +30,8 @@ import { OUTILS_ACCES, executerAcces, outilAcces } from "./acces.js";
 import { OUTILS_VIDEOS, outilVideos } from "./videos.js";
 import { OUTIL_CARROUSEL, outilCarrousel } from "./carrousel.js";
 
+import { OUTIL_FORMULAIRE, outilFormulaire } from "./formulaire.js";
+
 /** L'adresse du compte de gestion de ce numéro, ou null pour tout autre numéro. */
 export function compteDe(env, numero) {
   let comptes;
@@ -188,6 +190,8 @@ export const OUTILS_ANNONCES = [
   ...OUTILS_ACCES,
   ...OUTILS_VIDEOS,
   OUTIL_CARROUSEL,
+
+  OUTIL_FORMULAIRE,
 ];
 
 // ─── La description, entre texte et blocs ────────────────────────
@@ -226,6 +230,9 @@ export async function outilAnnonces(env, nom, brut, etat) {
   if (videos != null) return videos;
   const cartes = await outilCarrousel(env, nom, e, etat);
   if (cartes != null) return cartes;
+
+  const formulaire = await outilFormulaire(env, nom, e, etat);
+  if (formulaire != null) return formulaire;
 
   if (nom === "lister_annonces") {
     const d = await gestion(env, compte, "GET", "/resume");
