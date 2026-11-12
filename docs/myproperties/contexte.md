@@ -525,10 +525,10 @@ gestion du numéro, et a donc ses droits.
 | `src/memoire.js` | la mémoire durable : table `souvenirs`, outils retenir, oublier, souvenirs |
 | `src/initiative.js` | les rappels demandés (`schedule()` du SDK) et le point demandé |
 | `src/recherche.js` | la recherche par critères (`chercher_biens`) |
-| `src/marche.js` | le marché : les portails suisses par la recherche web de DeepSeek |
+| `src/marche.js`, `src/veille.js` | le marché : recherche simple ou avancée sur les portails (DeepSeek), lecture d'une annonce, veille demandée |
 | `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `test/` | 105 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
+| `test/` | 111 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
@@ -550,14 +550,21 @@ cours et clients en mémoire, rappels prévus. Jamais de point automatique.
 
 **Le marché, au-delà du site.** « J'ai un client qui cherche ça, regarde sur
 le marché » (Greg, 12.11.2026) : Alix cherche d'abord dans nos biens
-(`chercher_biens`), puis sur Homegate, ImmoScout24, Comparis, immobilier.ch,
-acheter-louer.ch et newhome (`chercher_marche`), par la recherche web de
-DeepSeek (`/v1/tools/search`, même clé, une requête par portail, 0,75 $ les
-1 000), et lit une annonce trouvée (`lire_annonce_marche`, `/v1/tools/fetch`).
-Ce n'est pas le portail en direct : une annonce toute récente peut manquer.
-S'il n'y a rien, elle le dit, et Greg passe par ses contacts off-market.
-« J'ai un client qui vend ça » : `clients_pour_bien` retrouve les acheteurs
-retenus en mémoire dont les critères collent.
+(`chercher_biens`), puis sur les portails (`chercher_marche`), par la recherche
+web de DeepSeek (`/v1/tools/search`, même clé, 0,75 $ les 1 000). En mode
+simple (par défaut), les grands portails de la région en une ou deux
+requêtes ; en mode avancé (demandé, ou choisi par Alix quand la simple ne
+donne rien), une requête par portail et la lecture des cinq meilleures
+annonces (`/v1/tools/fetch`). Régions : Suisse, prestige international,
+Espagne (Marbella), France voisine, Dubaï ; ou les sites que Greg nomme.
+`lire_annonce_marche` lit un lien trouvé dans la conversation, et seulement
+lui. Ce n'est pas le portail en direct : une annonce toute récente peut
+manquer. S'il n'y a rien, Alix le dit, et Greg passe par ses contacts
+off-market. Sur demande seulement, une veille (`surveiller_marche`) relance
+la recherche chaque jour ou chaque semaine (4 semaines par défaut, 12 au
+plus) et n'envoie que les nouvelles annonces, triées par DeepSeek ; hors des
+24 heures, le modèle `fsp_rappel` les annonce. « J'ai un client qui vend
+ça » : `clients_pour_bien` retrouve les acheteurs retenus en mémoire.
 
 **Les mots de passe sur WhatsApp.** « Mets la villa de Cologny sous mot de
 passe », « change-le », « enlève le mot de passe », « change celui du site » :
