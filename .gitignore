@@ -7,3 +7,4 @@ __pycache__/
 # Photos des catalogues partenaires : elles vivent dans R2 (bucket
 # fourseasonsproperties-photos), listées dans config/myproperties-photos-r2.txt.
 templates/myproperties/images/marbella-*
+templates/myproperties/images/dubai-*

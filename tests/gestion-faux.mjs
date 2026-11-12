@@ -1,0 +1,105 @@
+// Les doublures des tests de la gestion : une fausse API GitHub (API « git
+// data » : branche, blobs, arbres, commits) et un faux bucket R2.
+//
+// La fausse API reproduit ce qui compte : un fichier se lit par son blob,
+// quelle que soit sa taille ; un commit n'avance la branche que s'il part de
+// son dernier commit (sinon 422) ; `bouger` simule le déploiement qui
+// recommite les pages entre la lecture et l'écriture.
+
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+const sha1 = (texte) => crypto.createHash("sha1").update(texte).digest("hex");
+
+export function fauxGithub(racine, { bouger = 0 } = {}) {
+  const fichiers = {};
+  for (const nom of fs.readdirSync(path.join(racine, "config"))) {
+    fichiers[`config/${nom}`] = fs.readFileSync(path.join(racine, "config", nom), "utf8");
+  }
+  const blobs = new Map(Object.values(fichiers).map((t) => [sha1(t), t]));
+  const arbres = new Map();
+  const nouveaux = new Map();
+  const etat = { fichiers, tete: "c0", commits: [], refus: 0, appels: 0 };
+  let n = 0;
+
+  const repondre = (corps, status = 200) => new Response(JSON.stringify(corps), { status });
+  globalThis.fetch = async (url, options = {}) => {
+    etat.appels++;
+    const u = new URL(String(url));
+    const chemin = u.pathname.replace(/^\/repos\/megga\/fourseasonsproperties\//, "");
+    const methode = options.method || "GET";
+    const corps = options.body ? JSON.parse(options.body) : null;
+
+    if (methode === "GET" && chemin === "git/ref/heads/main") return repondre({ object: { sha: etat.tete } });
+    if (methode === "GET" && chemin === "contents/config") {
+      return repondre(Object.entries(etat.fichiers).map(([p, t]) => ({ path: p, sha: sha1(t), size: t.length })));
+    }
+    if (methode === "GET" && chemin.startsWith("git/blobs/")) {
+      const t = blobs.get(chemin.slice(10));
+      return t == null ? repondre({}, 404) : repondre({ content: Buffer.from(t).toString("base64"), encoding: "base64" });
+    }
+    if (methode === "GET" && chemin.startsWith("git/commits/")) return repondre({ tree: { sha: "arbre-" + chemin.slice(12) } });
+    if (methode === "POST" && chemin === "git/blobs") {
+      const t = Buffer.from(corps.content, "base64").toString("utf8");
+      blobs.set(sha1(t), t);
+      return repondre({ sha: sha1(t) }, 201);
+    }
+    if (methode === "POST" && chemin === "git/trees") {
+      const sha = "t" + ++n;
+      arbres.set(sha, corps.tree);
+      return repondre({ sha }, 201);
+    }
+    if (methode === "POST" && chemin === "git/commits") {
+      const sha = "c" + ++n;
+      nouveaux.set(sha, corps);
+      return repondre({ sha }, 201);
+    }
+    if (methode === "PATCH" && chemin === "git/refs/heads/main") {
+      const commit = nouveaux.get(corps.sha);
+      if (etat.refus < bouger) {
+        // Le déploiement a recommité les pages entre-temps : la branche a bougé.
+        etat.refus++;
+        etat.tete = "deploiement-" + etat.refus;
+        return repondre({ message: "Update is not a fast forward" }, 422);
+      }
+      if (!commit || commit.parents[0] !== etat.tete || corps.force) return repondre({ message: "Update is not a fast forward" }, 422);
+      for (const e of arbres.get(commit.tree)) etat.fichiers[e.path] = blobs.get(e.sha);
+      etat.tete = corps.sha;
+      etat.commits.push(commit);
+      return repondre({ object: { sha: corps.sha } });
+    }
+    return repondre({ message: "Not Found" }, 404);
+  };
+  etat.donnees = () => JSON.parse(etat.fichiers["config/myproperties-objets.json"]);
+  etat.r2 = () => etat.fichiers["config/myproperties-photos-r2.txt"];
+  return etat;
+}
+
+/** Un faux bucket R2 : put, get, delete, en mémoire. */
+export function fauxR2() {
+  const objets = new Map();
+  return {
+    objets,
+    async put(cle, octets, options = {}) {
+      objets.set(cle, { octets: new Uint8Array(octets), type: options.httpMetadata?.contentType });
+    },
+    async get(cle) {
+      const o = objets.get(cle);
+      if (!o) return null;
+      return {
+        body: o.octets,
+        httpEtag: '"etag"',
+        writeHttpMetadata: (h) => o.type && h.set("Content-Type", o.type),
+      };
+    },
+    async delete(cle) {
+      objets.delete(cle);
+    },
+  };
+}
+
+// De vrais débuts de fichiers : le serveur reconnaît le type aux octets.
+export const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1]);
+export const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+export const PDF = new TextEncoder().encode("%PDF-1.7\n%âãÏÓ\n1 0 obj\n");

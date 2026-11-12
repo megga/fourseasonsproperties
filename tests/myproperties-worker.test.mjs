@@ -315,8 +315,9 @@ const dossierCopie = fs.mkdtempSync(path.join(os.tmpdir(), "mp-"));
 const copie = path.join(dossierCopie, "_worker.js");
 // Le worker importe la gestion : la copie l'emporte avec elle.
 fs.mkdirSync(path.join(dossierCopie, "gestion"));
-fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", "serveur.mjs"),
-  path.join(dossierCopie, "gestion", "serveur.mjs"));
+for (const module of fs.readdirSync(path.join(path.dirname(WORKER), "gestion")).filter((f) => f.endsWith(".mjs"))) {
+  fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", module), path.join(dossierCopie, "gestion", module));
+}
 fs.writeFileSync(copie, source.replace(
   /const BIENS_PROTEGES = .*?\];/s,
   "const BIENS_PROTEGES = " + JSON.stringify(DEUX) + ";"));

@@ -177,29 +177,61 @@ def bloc_details(soup, prototype_richtext, annonce):
     return bloc
 
 
+def bloc_documents(soup, prototype_richtext, annonce):
+    """Les PDF du bien (plaquette, plans), en liste de liens sous la fiche technique.
+
+    Ils vivent dans R2 et se servent sous /documents/<fichier>, derrière les
+    mêmes portes que la fiche — d'où un chemin absolu : le miroir anglais
+    garde ainsi le même lien sans réécriture. Sans document, pas de bloc.
+    """
+    documents = annonce.get("documents") or []
+    if not documents:
+        return None
+    bloc = bloc_details(soup, prototype_richtext, {"details": []})
+    bloc.h2.string = "Documents"
+    ul = bloc.ul
+    for fichier, titre in documents:
+        li = soup.new_tag("li")
+        a = soup.new_tag("a", href=f"/documents/{fichier}", target="_blank", rel="noopener")
+        a.string = titre
+        li.append(a)
+        ul.append(li)
+    return bloc
+
+
 # La feuille de cadrage des visuels, écrite à la main à côté de celle du
 # gabarit. Sans elle, `.card-image { height: 100% }` se résout en `auto` faute
 # de cadre dimensionné et chaque photo impose son propre format : la grille
 # part en dents de scie. Le détail est en tête du fichier.
 FEUILLE_IMAGES = "myproperties-images.css"
+# Les titres des annonces en Instrument Serif (voir l'en-tête du fichier).
+FEUILLE_TITRES = "myproperties-titres.css"
 GABARIT_CSS = re.compile(r"css/myproperties\.[0-9a-f]+\.css$")
 
 
 def lie_feuille_images(soup, prefixe):
-    """Ajoute css/myproperties-images.css juste après la feuille du gabarit.
+    """Ajoute css/myproperties-images.css juste après la feuille du gabarit,
+    puis css/myproperties-titres.css juste après elle.
 
     Ancrée sur cette feuille plutôt qu'en fin de <head> : si le gabarit est
     ré-exporté sans elle, le lien ne part pas dans le vide. Idempotent.
     """
-    href = f"{prefixe}css/{FEUILLE_IMAGES}"
-    if soup.find("link", href=href):
-        return False
     gabarit = soup.find("link", rel="stylesheet", href=GABARIT_CSS)
     if not gabarit:
         return False
-    gabarit.insert_after(soup.new_tag("link", rel="stylesheet",
-                                      type="text/css", href=href))
-    return True
+    # Les feuilles écrites à la main, dans l'ordre, chacune après la précédente :
+    # les visuels, puis les titres des annonces (Instrument Serif).
+    ajoute = False
+    precedente = gabarit
+    for feuille in (FEUILLE_IMAGES, FEUILLE_TITRES):
+        href = f"{prefixe}css/{feuille}"
+        lien = soup.find("link", href=href)
+        if not lien:
+            lien = soup.new_tag("link", rel="stylesheet", type="text/css", href=href)
+            precedente.insert_after(lien)
+            ajoute = True
+        precedente = lien
+    return ajoute
 
 
 def construis(annonce, courtiers, prototype_html):
@@ -286,7 +318,11 @@ def construis(annonce, courtiers, prototype_html):
         h2.string = "Le bien"
         richtext.append(h2)
         rend_description(soup, richtext, annonce["description"])
-        richtext.insert_after(bloc_details(soup, prototype_richtext, annonce))
+        details = bloc_details(soup, prototype_richtext, annonce)
+        richtext.insert_after(details)
+        documents = bloc_documents(soup, prototype_richtext, annonce)
+        if documents:
+            details.insert_after(documents)
 
     # ── Équipements : on ne garde que les pictogrammes que le PDF justifie.
     grille = soup.select_one(".amenities-grid-4-col")
@@ -418,7 +454,8 @@ def regenere_passerelle(annonces):
         "chemin": f"/property/{a['slug']}",
         "cle": a["cle_acces"],
         "photos": [f"/images/{f}" for f, _ in a["photos"]]
-                  + ([f"/images/{a['carte']}"] if a.get("carte") else []),
+                  + ([f"/images/{a['carte']}"] if a.get("carte") else [])
+                  + [f"/documents/{f}" for f, _ in a.get("documents") or []],
     } for a in annonces if a.get("prive")]
 
     bloc = "const BIENS_PROTEGES = " + json.dumps(biens, ensure_ascii=False, indent=2) + ";"
@@ -449,6 +486,17 @@ def main():
         if not DRY:
             open(cible, "w", encoding="utf-8").write(html)
         ecrits.append((cible, len(html)))
+
+    # Une annonce retirée de la donnée (ou restée sans photo) ne garde pas sa
+    # fiche : sans cette purge, la page resterait servie et le contrôle du
+    # nombre de pages arrêterait le déploiement.
+    dossier = os.path.join(ROOT, "property")
+    gardees = {os.path.basename(c) for c, _ in ecrits}
+    for nom in sorted(os.listdir(dossier)) if os.path.isdir(dossier) else []:
+        if nom.endswith(".html") and nom not in gardees:
+            print(f"{'[dry-run] ' if DRY else ''}purgé  property/{nom}")
+            if not DRY:
+                os.remove(os.path.join(dossier, nom))
 
     for cible, taille in ecrits:
         print(f"{'[dry-run] ' if DRY else ''}écrit  {cible}  ({taille // 1024} Ko)")

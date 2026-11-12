@@ -8,10 +8,16 @@ demandé converti en tracés — pas en <text> : un SVG chargé via <img> n'a ac
 ni au CSS ni aux polices web de la page, seul un tracé garantit le même rendu
 partout. C'est d'ailleurs ainsi qu'était fait le wordmark d'origine.
 
-Le texte est composé en Gambetta Medium, la serif du site (la variable CSS
---core--font-family--secondary-font, celle de ses titres), à la hauteur de
-capitale et sur la ligne de base du wordmark d'origine. La police est déjà dans
-le template, il n'y a rien à télécharger.
+Le texte est composé à la hauteur de capitale et sur la ligne de base du
+wordmark d'origine. Depuis le 12.11.2026 (choix de Julien), en Instrument
+Serif, la serif de l'application de gestion et des titres des annonces :
+
+    python3 scripts/myproperties-logo.py templates/myproperties \
+        --font fonts/instrument-serif-400-latin.woff2
+
+Il l'était auparavant en Gambetta Medium, la serif des autres titres du site
+(valeur par défaut de --font). Les polices sont déjà dans le template ; avec
+uharfbuzz installé, le crénage est celui de la police.
 
 « Four Seasons Properties » étant plus long que « Houz X », le SVG s'élargit ; comme le
 CSS borne la largeur du logo (.logo-wrapper._108px et .footer-logo-wrapper),
