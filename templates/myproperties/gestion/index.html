@@ -209,14 +209,6 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     </div>
   </div>
   <sc-if value="{{ pf.hasQ }}"><div style="display:inline-flex;align-items:center;gap:10px;margin:-6px 0 18px;padding:6px 8px 6px 14px;border-radius:99px;background:#e3efff;color:#0c1836">Recherche : {{ pf.q }}<span onClick="{{ pf.clearQ }}" style="cursor:pointer;width:22px;height:22px;border-radius:50%;background:#ffffff;display:flex;align-items:center;justify-content:center">×</span></div></sc-if>
-  <sc-if value="{{ pf.hasSel }}">
-    <div style="position:sticky;top:-8px;z-index:5;display:flex;align-items:center;gap:12px;background:#0c1836;color:#ffffff;padding:12px 16px 12px 22px;border-radius:14px;margin-bottom:20px;box-shadow:0 12px 30px rgba(12,24,54,.25)">
-      <div style="flex:1;font-weight:500">{{ pf.selCount }} sélectionnés</div>
-      <button onClick="{{ pf.selSend }}" style="height:38px;padding:0 16px;border:0;border-radius:99px;background:#ffffff;color:#0c1836;font-weight:500">Envoyer à un client</button>
-      <button onClick="{{ pf.selReassign }}" style="height:38px;padding:0 16px;border:1px solid rgba(255,255,255,.4);border-radius:99px;background:transparent;color:#ffffff">Passer à un autre courtier</button>
-      <button onClick="{{ pf.selClear }}" style="height:38px;padding:0 12px;border:0;background:transparent;color:#c3cce0">Annuler</button>
-    </div>
-  </sc-if>
   <sc-if value="{{ pf.empty }}"><div style="padding:60px 0;text-align:center;color:#787887">Aucun bien ne correspond à ces filtres.</div></sc-if>
   <sc-if value="{{ pf.isGrid }}">
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:60px 26px;margin-top:12px">
@@ -224,7 +216,6 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         <div onClick="{{ c.open }}" style="grid-column:{{ c.span }};cursor:pointer;transition:transform .5s ease-in-out" style-hover="transform:translateY(-4px)">
           <div style="position:relative;aspect-ratio:{{ c.ar }};border-radius:12px;overflow:hidden;background:#f1ede7 url({{ c.photo }}) center/cover">
             <sc-if value="{{ c.noPhoto }}"><div style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(135deg,#f6f1ea 0,#f6f1ea 12px,#efe8dd 12px,#efe8dd 24px);font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#787887">photo à ajouter</div></sc-if>
-            <div onClick="{{ c.toggle }}" style="position:absolute;left:14px;top:14px;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;color:#ffffff;border:1.5px solid {{ c.ckBd }};background:{{ c.ckBg }}">{{ c.ckMark }}</div>
             <span style="position:absolute;right:14px;top:14px;font-size:12.5px;padding:5px 12px;border-radius:8px;background:{{ c.sbg }};color:{{ c.sfg }}">{{ c.stage }}</span>
             <sc-if value="{{ c.om }}"><span style="position:absolute;left:14px;bottom:14px;font-size:12.5px;padding:5px 12px;border-radius:8px;background:#fff4d6;color:#8a5a00">Off market</span></sc-if>
             <div title="{{ c.agName }}" style="position:absolute;right:14px;bottom:14px;width:36px;height:36px;border-radius:50%;background:#e3efff url({{ c.agPh }}) center top/cover;border:2px solid #ffffff"></div>
@@ -242,10 +233,9 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     </div>
   </sc-if>
   <sc-if value="{{ pf.isList }}">
-    <div style="display:grid;grid-template-columns:44px minmax(0,2.8fr) 1.2fr 1.2fr 1.2fr 1fr;gap:20px;padding:10px 0;border-bottom:1px solid #0c1836;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887"><span></span><span>Bien</span><span>Prix</span><span>Statut</span><span>Mandat</span><span>Courtier</span></div>
+    <div style="display:grid;grid-template-columns:minmax(0,2.8fr) 1.2fr 1.2fr 1.2fr 1fr;gap:20px;padding:10px 0;border-bottom:1px solid #0c1836;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887"><span>Bien</span><span>Prix</span><span>Statut</span><span>Mandat</span><span>Courtier</span></div>
     <sc-for list="{{ pf.cards }}" as="c" hint-placeholder-count="8">
-      <div onClick="{{ c.open }}" style="display:grid;grid-template-columns:44px minmax(0,2.8fr) 1.2fr 1.2fr 1.2fr 1fr;gap:20px;align-items:center;padding:16px 0;border-bottom:1px solid #ece7e0;cursor:pointer;transition:opacity .3s ease-in-out" style-hover="opacity:.72">
-        <div onClick="{{ c.toggle }}" style="width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;color:#ffffff;border:1.5px solid {{ c.ckBd }};background:{{ c.ckBg }}">{{ c.ckMark }}</div>
+      <div onClick="{{ c.open }}" style="display:grid;grid-template-columns:minmax(0,2.8fr) 1.2fr 1.2fr 1.2fr 1fr;gap:20px;align-items:center;padding:16px 0;border-bottom:1px solid #ece7e0;cursor:pointer;transition:opacity .3s ease-in-out" style-hover="opacity:.72">
         <div style="display:flex;align-items:center;gap:18px;min-width:0"><div style="width:104px;height:76px;border-radius:10px;flex:none;background:#efeff3 url({{ c.photo }}) center/cover"></div><div style="min-width:0"><div style="font-family:'Instrument Serif',serif;letter-spacing:-.01em;color:#0c1836;font-size:26px;line-height:1.05;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ c.titre }}</div><div style="font-size:13px;color:#787887;margin-top:3px">{{ c.loc }}, {{ c.cat }}, {{ c.sale }}</div></div></div>
         <span style="font-family:'Instrument Serif',serif;letter-spacing:-.01em;color:#0c1836;font-size:22px">{{ c.price }}</span>
         <span><span style="font-size:12.5px;padding:4px 11px;border-radius:8px;background:{{ c.sbg }};color:{{ c.sfg }}">{{ c.stage }}</span></span>
@@ -1968,8 +1958,6 @@ class Component extends DCLogic {
     const o = f.offre ? {montant:this.chf(f.offre.montant), who:(this.ct(f.offre.contact) || {}).nom, echeance:this.dt(f.offre.echeance), date:this.dt(f.offre.date), statut:f.offre.statut} : null;
     const isOm = !!f.offmarket;
     const menu = [
-      {label:'Passer à un autre courtier', sub:'Réattribuer le dossier avec son historique', go:() => this.openModal('reassign', {ids:[f.id]})},
-      {label:'Envoyer à un client', sub:'Lien privé, PDF ou e-mail', go:() => this.openModal('send', {ids:[f.id]})},
       {label:'Partager en co-courtage', sub:'Confrère ou réseau, avec répartition', go:() => this.openModal('cocourt', {dossier:f.id})}
     ];
     return {
