@@ -171,6 +171,15 @@ test("conversation ouverte : deux messages libres ; fermée : le modèle et son 
   assert.equal(requetes.length, 0);
 });
 
+test("un modèle que Meta refuse (en revue, rejeté) : la demande attend", async () => {
+  const item = { ...lireDemande(DEMANDE), bien: "« Villa avec vue », Cologny", reponse: "Bonjour." };
+  const requetes = reseau();
+  const avant = globalThis.fetch;
+  globalThis.fetch = async (url, o) => (String(url).startsWith("https://graph.facebook.com/") ? (requetes.push(url), Response.json({ error: { message: "Template not approved" } }, { status: 400 })) : avant(url, o));
+  assert.equal(await livrerDemande(ENV({ MODELE_DEMANDE: "fsp_demande_information" }), "+41791252627", item, false), "attente");
+  assert.equal(requetes.length, 1);
+});
+
 test("le bouton « Voir la réponse » d'un modèle revient avec sa charge", () => {
   const evenement = { object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "N1" }, messages: [
     { from: "41791252627", id: "b1", type: "button", button: { text: "Voir la réponse", payload: "demande:abc" }, timestamp: "1" },

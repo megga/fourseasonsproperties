@@ -155,8 +155,13 @@ export async function livrerDemande(env, numero, item, ouverte) {
     }
   }
   if (env.MODELE_DEMANDE) {
-    await envoyerModele(env, numero, env.MODELE_DEMANDE, env.MODELE_LANGUE || "fr", variablesModele(item), CHARGE + item.id);
-    return "modele";
+    // Un modèle refusé ou pas encore approuvé : la demande attend, comme sans modèle.
+    try {
+      await envoyerModele(env, numero, env.MODELE_DEMANDE, env.MODELE_LANGUE || "fr", variablesModele(item), CHARGE + item.id);
+      return "modele";
+    } catch (e) {
+      console.error("demande, modèle refusé", e.message);
+    }
   }
   console.warn("demande en attente du prochain message du courtier", item.id);
   return "attente";

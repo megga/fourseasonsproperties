@@ -548,7 +548,7 @@ une réponse type la remplace s'il ne répond pas.
 C'est Alix qui écrit en premier : WhatsApp n'accepte un message libre que
 dans les 24 heures qui suivent le dernier message du courtier. Au-delà, il
 faut un modèle approuvé par Meta, catégorie « utilitaire »
-(`MODELE_DEMANDE` dans `alix/wrangler.jsonc`, vide tant qu'il ne l'est pas) :
+(`MODELE_DEMANDE` dans `alix/wrangler.jsonc`), soumis à Meta le 12.11.2026 :
 
 - nom `fsp_demande_information`, langue `fr` ;
 - corps : « Nouvelle demande d'information sur {{1}}. » puis, chacune sur sa
@@ -558,8 +558,9 @@ faut un modèle approuvé par Meta, catégorie « utilitaire »
   « jeanne@exemple.ch », « +41 79 123 45 67 » ;
 - un bouton de réponse rapide, « Voir la réponse ».
 
-Le bouton rouvre la conversation, et la réponse part. Sans modèle, la
-demande attend le prochain message du courtier, quel qu'il soit.
+Le bouton rouvre la conversation, et la réponse part. Sans modèle, ou tant
+que Meta refuse de l'envoyer (en revue, rejeté), la demande attend le
+prochain message du courtier, quel qu'il soit.
 
 **Mise en service**, dans l'ordre :
 
@@ -574,8 +575,8 @@ demande attend le prochain message du courtier, quel qu'il soit.
 3. Pour les demandes d'information : sur le projet Pages
    `myproperties-preview`, la liaison de service `ALIX` vers le Worker
    `fourseasons-alix` (Settings → Bindings), puis un redéploiement ; chez
-   Meta, le modèle `fsp_demande_information` décrit plus haut, et son nom
-   dans `MODELE_DEMANDE` une fois approuvé.
+   Meta, l'approbation du modèle `fsp_demande_information` (soumis, déjà
+   nommé dans `MODELE_DEMANDE`).
 4. `megga-erp`, `cloudflare/whatsapp` : le secret `FOURSEASONS_NUMEROS` (les
    mêmes numéros, séparés par des virgules) et le déploiement de la branche
    qui ajoute l'aiguillage (liaison `FOURSEASONS` vers `fourseasons-alix`).
