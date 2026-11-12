@@ -7,7 +7,7 @@ import { compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "./demandes.js";
 import { envoyerAudio, envoyerTexte, marquerLu, televerserMedia } from "./meta.js";
 import { transcrire } from "./vocal.js";
-import { aEcrire, sePrete, synthetiser } from "./voix.js";
+import { aEcrire, dire, sePrete, voixDisponible } from "./voix.js";
 import { composerMessage, dateLongue, jour } from "./message.js";
 import { sansArtefacts } from "./typographie.js";
 
@@ -134,9 +134,9 @@ export class Conversation extends DurableObject {
   /** Le vocal d'Alix : true s'il est parti. */
   async parler(vers, texte) {
     const env = this.env;
-    if (!env.TELNYX_API_KEY || !env.VOIX) return false;
+    if (!voixDisponible(env)) return false;
     try {
-      const { audio, ogg, type } = await synthetiser(env, texte);
+      const { audio, ogg, type } = await dire(env, texte);
       if (!ogg) console.warn("voix : format", type, "envoyé comme fichier audio");
       const id = await televerserMedia(env, audio, type, ogg ? "alix.ogg" : "alix.mp3");
       await envoyerAudio(env, vers, id, ogg);

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { aDire, aEcrire, FORMAT, sePrete, synthetiser } from "../src/voix.js";
+import { aDire, aEcrire, dire, FORMAT, FORMAT_ELEVENLABS, sePrete, synthetiser, voixDisponible } from "../src/voix.js";
 
 registerHooks({
   resolve: (specifier, context, suivant) =>
@@ -41,6 +41,31 @@ test("Telnyx reçoit la voix et le format Ogg/Opus ; un MP3 part comme audio ord
   assert.deepEqual([r.ogg, r.type], [true, "audio/ogg"]);
   const mp3 = await synthetiser({ TELNYX_API_KEY: "k", VOIX: "v" }, "Bonjour", async () => new Response(new Uint8Array(200).fill(0xff), { headers: { "content-type": "audio/mpeg" } }));
   assert.deepEqual([mp3.ogg, mp3.type], [false, "audio/mpeg"]);
+});
+
+test("ElevenLabs en direct : sa clé, la voix choisie, le modèle multilingue, en Opus", async () => {
+  let recu;
+  const ogg = new Uint8Array(200); ogg.set([0x4f, 0x67, 0x67, 0x53]);
+  const env = { ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "voix123", TELNYX_API_KEY: "t", VOIX: "v" };
+  const r = await dire(env, "C'est **fait**", async (url, o) => ((recu = [url, o.headers["xi-api-key"], JSON.parse(o.body)]), new Response(ogg)));
+  assert.equal(recu[0], `https://api.elevenlabs.io/v1/text-to-speech/voix123?output_format=${FORMAT_ELEVENLABS}`);
+  assert.equal(recu[1], "e");
+  assert.deepEqual(recu[2], { text: "C'est fait", model_id: "eleven_multilingual_v2" });
+  assert.deepEqual([r.ogg, r.type], [true, "audio/ogg"]);
+});
+
+test("ElevenLabs en panne : Telnyx prend le relais ; sans voix ElevenLabs choisie, Telnyx seul", async () => {
+  const appels = [];
+  const ogg = new Uint8Array(200); ogg.set([0x4f, 0x67, 0x67, 0x53]);
+  const envoi = async (url) => (appels.push(String(url).split("/")[2]), String(url).includes("elevenlabs") ? new Response("quota", { status: 401 }) : new Response(ogg));
+  const r = await dire({ ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "voix123", TELNYX_API_KEY: "t", VOIX: "v" }, "Bonjour", envoi);
+  assert.deepEqual(appels, ["api.elevenlabs.io", "api.telnyx.com"]);
+  assert.equal(r.ogg, true);
+  appels.length = 0;
+  await dire({ ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "", TELNYX_API_KEY: "t", VOIX: "v" }, "Bonjour", envoi);
+  assert.deepEqual(appels, ["api.telnyx.com"]);
+  assert.equal(voixDisponible({}), false);
+  assert.equal(voixDisponible({ ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "x" }), true);
 });
 
 // Le réseau d'un tour : Meta (média reçu, dépôt, envois), Telnyx, DeepSeek.

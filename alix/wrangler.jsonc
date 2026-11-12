@@ -16,6 +16,8 @@
 //   ANNONCES_COMPTES   JSON {"+41…": "adresse du compte de gestion", …}
 //   TELNYX_API_KEY     la clé de Telnyx, pour répondre à un vocal par un vocal
 //                      (la même que pour megga-whatsapp ; sans elle, par écrit)
+//   ELEVENLABS_API_KEY la clé d'ElevenLabs (payé à l'usage) : la voix d'Alix, si
+//                      ELEVENLABS_VOIX est réglé ; Telnyx reste en secours
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "fourseasons-alix",
@@ -49,6 +51,11 @@
     // (secret TELNYX_API_KEY). Vivienne en « HD » (Azure Dragon HD) : la même
     // voix que le support MEGGA, mais qui pose l'intonation et l'émotion
     // d'après le sens de la phrase (Julien, 12.11.2026 : « moins coincée »).
-    "VOIX": "azure.fr-FR-Vivienne:DragonHDLatestNeural"
+    "VOIX": "azure.fr-FR-Vivienne:DragonHDLatestNeural",
+    // La voix ElevenLabs (son « Voice ID ») : Sarah, jeune, douce et très
+    // réaliste, choisie par Julien (12.11.2026). Vide : Alix parle avec la
+    // voix Telnyx.
+    "ELEVENLABS_VOIX": "EXAVITQu4vr4xnSDxMaL",
+    "ELEVENLABS_MODELE": "eleven_multilingual_v2"
   }
 }
