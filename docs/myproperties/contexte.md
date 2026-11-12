@@ -567,7 +567,7 @@ gestion du numéro, et a donc ses droits.
 | `src/redaction.js`, `src/brouillon.js`, `src/garde.js` | la rédaction par Gemini (mots et photos), le brouillon avant création, les garde-fous des textes |
 | `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix et règles de Greg, effet réseau (`reseau.js`) |
 | `src/fiche/site.js`, `src/fiche/sansprix.js` | la fiche d'une annonce du site (par slug ou référence) ; la version sans prix |
-| `test/` | 186 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
+| `test/` | 187 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
 
 **L'humeur de Greg dans un vocal** (Julien, 12.11.2026 : « qu'elle s'aligne
 avec l'humeur de Greg »). Pendant que Whisper transcrit les mots, Gemini
@@ -594,7 +594,10 @@ situation : réponse brève, confirmation à demander, réponse longue (l'essent
 à l'oral, le détail par écrit), demande hors de son métier (dire simplement
 qu'elle ne peut pas, jamais la liste de ce qu'elle sait faire), erreur,
 salutation, chiffres et dates en toutes lettres, références, liens, e-mails et
-numéros jamais lus. La voix reçoit un texte d'un seul tenant : pour Eleven, un
+numéros jamais lus. En anglais, les mêmes règles avec leurs mots (and, so,
+actually, by the way ; « four point two million francs », « Thursday the
+nineteenth at nine a.m. » ; « I've sent you the full details in writing »).
+La voix reçoit un texte d'un seul tenant : pour Eleven, un
 retour à la ligne fait un long temps et des points de suspension une pause
 qui traîne. Réglages explicites : stabilité 0,5 (`ELEVENLABS_STABILITE`, le
 naturel), vitesse 1 (`ELEVENLABS_VITESSE`, de 0,7 à 1,2). Part aussi par écrit
