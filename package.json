@@ -1,7 +1,7 @@
 {
   "type": "module",
   "scripts": {
-    "test": "node tests/myproperties-worker.test.mjs && node tests/gestion.test.mjs && node tests/gestion-annonces.test.mjs"
+    "test": "node tests/myproperties-worker.test.mjs && node tests/gestion.test.mjs && node tests/gestion-annonces.test.mjs && node tests/gestion-vitrine.test.mjs"
   },
   "dependencies": {
     "playwright": "^1.60.0"

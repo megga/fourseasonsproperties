@@ -20,6 +20,7 @@
 // arrêterait le déploiement.
 
 import { appliquer, formaterPrix } from "./serveur.mjs";
+import { normaliserReference, nouvelleReference, referencesPrises } from "./references.mjs";
 
 // Les types de bien que le site sait déjà traduire, et la facette où ils vont.
 export const CATEGORIES = {
@@ -77,7 +78,8 @@ const milliers = (n, sep) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
  *   prix          {montant, devise[, periode]} ou {surDemande: true}
  *   surface, terrain, pieces, chambres, sdb, parkings   entiers, facultatifs
  *   equipements   pictogrammes d'EQUIPEMENTS, facultatif
- *   reference     facultatif
+ *   reference     facultatif ; sans elle, le bien en reçoit une, opaque
+ *                 (gestion/references.mjs), qui n'apparaît pas sur sa page
  *   courtier      slug du courtier, pour un compte admin seulement
  * Rend {annonce} ou {erreurs}.
  */
@@ -116,6 +118,9 @@ export function creerAnnonce(donnees, champs, session) {
   if (equipements.some((e) => !EQUIPEMENTS.includes(e))) erreurs.push(`Équipement inconnu : choisissez parmi ${EQUIPEMENTS.join(", ")}.`);
   const reference = champs.reference ? propre(champs.reference, 40) : null;
   if (champs.reference && !reference) erreurs.push("La référence fait 40 caractères au plus.");
+  // Une référence désigne un seul bien : les partenaires de Greg n'en ont pas d'autre.
+  const prises = referencesPrises(donnees);
+  if (reference && prises.has(normaliserReference(reference))) erreurs.push("Cette référence est déjà celle d'un autre bien.");
   if (erreurs.length) return { erreurs };
 
   const base = slugifier(`${facette.valeur} ${champs.titre}`) || facette.valeur;
@@ -143,7 +148,7 @@ export function creerAnnonce(donnees, champs, session) {
     adresse,
     categorie: champs.categorie,
     prix: transaction === "location" ? `/${PERIODES.includes(champs.prix?.periode) ? champs.prix.periode : "mois"}` : "",
-    ...(reference ? { reference } : {}),
+    reference: reference || nouvelleReference(prises),
     accroche: "",
     description: [],
     cles: [cle(nombres.surface, (n) => m2(n, "’")), cle(nombres.chambres), cle(nombres.sdb), cle(nombres.parkings)],

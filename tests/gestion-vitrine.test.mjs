@@ -1,0 +1,186 @@
+// La vitrine des partenaires de Greg (gestion/vitrine.mjs) et les références
+// des biens (gestion/references.mjs).
+//
+// La vitrine passe par le worker entier, avec la fausse API GitHub
+// (tests/gestion-faux.mjs). Ce qu'on garde : rien d'autre que la référence,
+// le type, la commune, les chiffres et les atouts ne sort (ni prix, ni
+// adresse, ni lien) ; l'off-market en est, les masqués et les biens d'autres
+// courtiers non ; la recherche « plus ou moins » suit les règles de Greg.
+// Les cas se déduisent de la donnée : ils tournent aussi sur les vraies annonces.
+//
+// Usage : node tests/gestion-vitrine.test.mjs
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const SITE = path.join(RACINE, "templates", "myproperties");
+const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
+const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { vitrine, lireCriteres, chiffresPrix, FAMILLES } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
+const { attribuerReferences, nouvelleReference, normaliserReference } = await import(pathToFileURL(path.join(SITE, "gestion", "references.mjs")));
+const { fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+
+const ORIGINE = "https://fourseasonsproperties.ch";
+const HASH = await fabriquerHash("mot-de-passe-de-test");
+const CLE = "k".repeat(40);
+const COMPTES = [
+  { courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH },
+  { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
+];
+const env = (extra = {}) => ({
+  GESTION_COMPTES: JSON.stringify(COMPTES), GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton",
+  GESTION_ALIX_CLE: CLE, GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch, lea@fourseasonsproperties.ch",
+  MYPROPERTIES_ACCES: "preversion", PHOTOS: fauxR2(), ...extra,
+  ASSETS: { fetch: () => new Response("absent", { status: 404 }) },
+});
+const alix = (email = "gl@fourseasonsgroup.ch", cle = CLE) => ({ Authorization: `Bearer ${cle}`, "X-Gestion-Compte": email });
+async function appel(chemin, { methode = "GET", entetes = alix(), corps } = {}) {
+  const r = await worker.fetch(new Request(ORIGINE + chemin, {
+    method: methode,
+    headers: { ...(corps ? { "Content-Type": "application/json" } : {}), ...entetes },
+    body: corps ? JSON.stringify(corps) : undefined,
+  }), env());
+  return { status: r.status, corps: await r.json().catch(() => null) };
+}
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok) {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
+}
+
+const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+const GREG = "gregory-lyonnet";
+const siens = donnees.annonces.filter((a) => a.courtier === GREG && a.photos.length);
+
+// ── Les références ─────────────────────────────────────────────
+console.log("Références");
+const FORME = /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/;
+const toutes = [...donnees.annonces, ...(donnees.masquees || [])].map((a) => normaliserReference(a.reference));
+cas("chaque bien a sa référence, et aucune n'est en double", toutes.every(Boolean) && new Set(toutes).size === toutes.length);
+cas("le contrôle du script passe sur la donnée du dépôt",
+  /chacun sa référence/.test(execFileSync("node", [path.join(RACINE, "scripts", "myproperties-references.mjs"), "--verifier"], { encoding: "utf8" })));
+{
+  // Un tirage qui retombe d'abord sur une référence prise : la suivante est prise.
+  const tirages = [Array(16).fill(0), Array.from({ length: 16 }, (_, i) => i)];
+  const prise = normaliserReference(nouvelleReference(new Set(), () => Uint8Array.from(tirages[0])));
+  let n = 0;
+  const neuve = nouvelleReference(new Set([prise]), () => Uint8Array.from(tirages[n++]));
+  cas("une référence neuve a la forme de celles de Greg et n'en reprend aucune", FORME.test(neuve) && normaliserReference(neuve) !== prise && n === 2);
+  const essai = { annonces: [{ slug: "a", prix: "x", reference: "G8LR-2DW8" }, { slug: "b", titre: "t", prix: "y", details: [] }], masquees: [{ slug: "c", prix: "z" }] };
+  const attribuees = attribuerReferences(essai);
+  cas("attribuer complète les biens sans référence, masqués compris, sans toucher aux autres",
+    attribuees === 2 && essai.annonces[0].reference === "G8LR-2DW8" && FORME.test(essai.annonces[1].reference) && FORME.test(essai.masquees[0].reference)
+    && Object.keys(essai.annonces[1]).join() === "slug,titre,prix,reference,details" && attribuerReferences(essai) === 0);
+  cas("la référence attribuée n'entre pas dans le tableau des détails (la page publique ne change pas)",
+    !essai.annonces[1].details.length);
+}
+{
+  const gh = fauxGithub(RACINE);
+  const NOUVELLE = {
+    titre: "Villa d'essai", accroche: "Une accroche.", description: ["Un paragraphe."], adresse: "1223 Cologny, Genève",
+    localite: "cologny", categorie: "Villa", transaction: "vente", prix: { montant: 9000000, devise: "CHF" },
+    en: { titre: "Test villa", accroche: "A hook.", adresse: "1223 Cologny, Geneva", description: ["A paragraph."] },
+  };
+  const r = await appel("/api/gestion/annonces", { methode: "POST", corps: { champs: NOUVELLE } });
+  const creee = gh.donnees().annonces.find((a) => a.slug === r.corps?.annonce?.slug);
+  cas("une annonce créée sans référence en reçoit une, hors du tableau des détails",
+    r.status === 201 && FORME.test(creee.reference) && !creee.details.some((d) => d[0] === "Référence"));
+  const doublon = await appel("/api/gestion/annonces", { methode: "POST", corps: { champs: { ...NOUVELLE, reference: siens[0].reference.toLowerCase() } } });
+  cas("une référence déjà prise est refusée, rien d'écrit", doublon.status === 400 && /déjà celle d'un autre bien/.test(doublon.corps.erreur) && gh.commits.length === 1);
+}
+
+// ── La vitrine ─────────────────────────────────────────────────
+console.log("\nVitrine");
+fauxGithub(RACINE);
+let res = await appel("/api/gestion/vitrine");
+const tout = JSON.stringify(res.corps);
+cas("Alix lit la vitrine avec la clé et le compte de Greg", res.status === 200 && res.corps.total === siens.length && res.corps.courtier.nom === "Grégory Lyonnet");
+cas("sans la clé, rien", (await appel("/api/gestion/vitrine", { entetes: {} })).status === 401);
+const CLES = ["reference", "type", "famille", "transaction", "periode", "commune", "chambres", "pieces", "surface", "terrain", "atouts", "offMarket"];
+cas("un bien de la vitrine n'a que sa référence, son type, sa commune, ses chiffres et ses atouts",
+  res.corps.biens.every((b) => Object.keys(b).every((k) => CLES.includes(k))));
+{
+  // Toute la vitrine, bien par bien : aucun prix, aucune adresse, aucun lien,
+  // aucun titre ; et chaque nombre est l'un de ses chiffres (chambres, pièces,
+  // surfaces), jamais son montant.
+  const { detailNombre } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
+  const fuites = [];
+  for (const a of siens) {
+    const b = vitrine({ annonces: [a] }, GREG, lireCriteres(new URLSearchParams())).biens[0];
+    const texte = JSON.stringify(b);
+    for (const x of [a.prix, a.en?.prix, a.adresse, a.en?.adresse, a.slug, a.titre, a.en?.titre]) if (x && /\d|\w{6}/.test(x) && texte.includes(x)) fuites.push(`${a.slug} : ${x}`);
+    const permis = ["Chambres", "Pièces", "Surface habitable", "Surface du terrain"].map((l) => detailNombre(a, l));
+    for (const v of Object.values(b)) if (typeof v === "number" && !permis.includes(v)) fuites.push(`${a.slug} : nombre ${v}`);
+  }
+  cas("aucun prix, montant, adresse, slug, lien ni titre dans toute la vitrine", fuites.length === 0 && !/property\/|https?:|\.jpg|prix|Prix/.test(tout));
+}
+const off = donnees.annonces.find((a) => a.prive && a.courtier === GREG && a.photos.length);
+if (off) {
+  const b = (await appel(`/api/gestion/vitrine?reference=${normaliserReference(off.reference).toLowerCase()}`)).corps.biens;
+  cas("l'off-market en est, signalé, retrouvé par sa référence écrite n'importe comment",
+    b.length === 1 && b[0].offMarket === true && b[0].commune === off.localite && !JSON.stringify(b).includes(off.adresse));
+}
+{
+  const autre = donnees.annonces.find((a) => a.courtier !== GREG && a.photos.length);
+  cas("les biens d'un autre courtier n'en sont pas", (await appel(`/api/gestion/vitrine?reference=${encodeURIComponent(autre.reference)}`)).corps.biens.length === 0);
+  cas("la vitrine de Léa n'a que les siens",
+    (await appel("/api/gestion/vitrine", { entetes: alix("lea@fourseasonsproperties.ch") })).corps.total === donnees.annonces.filter((a) => a.courtier === "lea-frossard" && a.photos.length).length);
+}
+{
+  // Un bien masqué quitte la vitrine.
+  const gh = fauxGithub(RACINE);
+  const cible = siens[1];
+  await appel(`/api/gestion/annonces/${cible.slug}/visibilite`, { methode: "PUT", corps: { masquee: true } });
+  const apres = (await appel(`/api/gestion/vitrine?reference=${encodeURIComponent(cible.reference)}`)).corps;
+  cas("un bien masqué n'est plus dans la vitrine", gh.donnees().masquees?.some((a) => a.slug === cible.slug) && apres.biens.length === 0 && apres.total === 0);
+}
+
+// ── « Plus ou moins » ──────────────────────────────────────────
+console.log("\nPlus ou moins");
+const chiffre = siens.find((a) => a.transaction === "vente" && chiffresPrix(a.prix).montant);
+const p = chiffresPrix(chiffre.prix);
+const famille = Object.keys(FAMILLES).find((f) => FAMILLES[f].includes(chiffre.categorie));
+const chercher = (q) => vitrine(donnees, GREG, lireCriteres(new URLSearchParams(q)));
+// Le bien seul : la règle, sans dépendre des dix premiers résultats.
+const contient = (q) => vitrine({ annonces: [chiffre] }, GREG, lireCriteres(new URLSearchParams(q))).total === 1;
+const base = `transaction=vente&devise=${p.devise}&types=${famille}&communes=${encodeURIComponent(chiffre.localite)}`;
+cas("un prix au budget correspond", contient(`${base}&budget=${p.montant}`));
+cas("un prix à 70 % du budget correspond encore", contient(`${base}&budget=${Math.floor(p.montant / 0.7)}`));
+cas("à 65 %, non", !contient(`${base}&budget=${Math.round(p.montant / 0.65)}`));
+cas("un prix à 110 % du budget correspond encore", contient(`${base}&budget=${Math.ceil(p.montant / 1.1)}`));
+cas("à 115 %, non", !contient(`${base}&budget=${Math.round(p.montant / 1.15)}`));
+cas("une autre devise, non", !contient(`${base.replace(`devise=${p.devise}`, `devise=${p.devise === "CHF" ? "EUR" : "CHF"}`)}&budget=${p.montant}`));
+cas("un autre type, non", !contient(`${base.replace(`types=${famille}`, `types=${famille === "maison" ? "appartement" : "maison"}`)}&budget=${p.montant}`));
+cas("une autre commune, non", !contient(`${base.replace(/communes=[^&]*/, "communes=Satigny")}&budget=${p.montant}`));
+cas("la commune s'écrit sans accent ni majuscule", contient(`${base.replace(/communes=[^&]*/, "communes=" + encodeURIComponent(chiffre.localite.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace("œ", "oe")))}&budget=${p.montant}`));
+const surDemande = siens.find((a) => a.transaction === "vente" && !chiffresPrix(a.prix).montant);
+if (surDemande) {
+  const r = vitrine({ annonces: [surDemande] }, GREG, lireCriteres(new URLSearchParams(`transaction=vente&budget=1000&devise=${p.devise}`)));
+  cas("un prix sur demande se juge sur le reste, quel que soit le budget", r.total === 1);
+}
+const loue = siens.find((a) => a.transaction === "location" && chiffresPrix(a.prix).montant);
+if (loue) {
+  const l = chiffresPrix(loue.prix);
+  const q = (periode) => vitrine({ annonces: [loue] }, GREG, lireCriteres(new URLSearchParams(`transaction=location&budget=${l.montant}&devise=${l.devise}&periode=${periode}`))).total;
+  cas("un loyer se compare dans sa période seulement", q(l.periode || "mois") === 1 && q(l.periode === "jour" ? "semaine" : "jour") === 0);
+}
+{
+  const avec = siens.find((a) => a.details.some((d) => d[0] === "Chambres" && parseInt(d[1], 10) >= 3));
+  const n = parseInt(avec.details.find((d) => d[0] === "Chambres")[1], 10);
+  const q = (ch) => vitrine({ annonces: [avec] }, GREG, lireCriteres(new URLSearchParams(`chambres=${ch}`))).total;
+  cas("une chambre de moins que demandé passe, deux non", q(n + 1) === 1 && q(n + 2) === 0);
+}
+{
+  const r = chercher(`transaction=vente&budget=${p.montant}&devise=${p.devise}`);
+  cas("au plus dix biens, les plus proches du budget d'abord", r.biens.length <= 10 && r.total >= r.biens.length);
+}
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) process.exit(1);

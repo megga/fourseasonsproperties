@@ -6,6 +6,8 @@
 // appelants : l'application /gestion/ (cookie) et Alix sur WhatsApp (clé).
 //
 //   GET    /api/gestion/resume                    la liste courte et les choix possibles
+//   GET    /api/gestion/vitrine                   les biens du courtier pour ses partenaires,
+//                                                 sans prix ni adresse (gestion/vitrine.mjs)
 //   GET    /api/gestion/annonces/<slug>           une annonce entière
 //   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → la fiche à mettre en page (PDF d'Alix)
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
@@ -45,6 +47,7 @@ import { ficheDe } from "./fiche.mjs";
 import { cleAccesDe, ecrireAcces, erreurMotDePasse, lireAcces } from "./acces.mjs";
 import { rangerRoute } from "./photos.mjs";
 import { videosRoute } from "./videos.mjs";
+import { chiffresPrix, detailNombre, vitrineRoute } from "./vitrine.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 
@@ -75,6 +78,8 @@ export async function actions(request, env, route, config, session, github) {
       annonces: [...donnees.annonces.map(resume), ...(donnees.masquees || []).map((a) => ({ ...resume(a), masquee: true }))],
     });
   }
+
+  if (route === "/vitrine" && methode === "GET") return vitrineRoute(request, config, session, github);
 
   if (route === "/annonces" && methode === "POST") {
     const corps = await lireJson(request);
@@ -291,18 +296,7 @@ function resume(a) {
   };
 }
 
-// « CHF 30’000.-/mois » : 30000, CHF, mois ; « Prix sur demande » : montant null.
-function chiffresPrix(prix) {
-  const texte = String(prix || "");
-  const montant = /\d/.test(texte) ? Number(texte.replace(/\/.*$/, "").replace(/[^\d]/g, "")) : null;
-  return { montant, devise: /^(EUR|AED)/.exec(texte)?.[1] || "CHF", periode: /\/\s*(mois|semaine|jour|an)\b/.exec(texte)?.[1] || null };
-}
-
-function detailNombre(a, cle) {
-  const ligne = (a.details || []).find((d) => d[0] === cle);
-  const n = ligne ? parseInt(String(ligne[1]).replace(/[^\d]/g, ""), 10) : NaN;
-  return Number.isFinite(n) ? n : null;
-}
+// chiffresPrix et detailNombre : gestion/vitrine.mjs, qui lit les mêmes nombres.
 
 /** Les fichiers envoyés : le corps brut (un fichier), ou un formulaire
  *  multipart dont chaque champ « fichier » en porte un. */

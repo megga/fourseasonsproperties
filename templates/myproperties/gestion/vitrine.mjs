@@ -1,0 +1,153 @@
+// La vitrine des partenaires : les biens d'un courtier tels qu'Alix peut en
+// parler à ses partenaires (agences, indépendants), filtrés ici, côté
+// serveur, pour que rien d'autre ne sorte.
+//
+// Importé par gestion/actions.mjs, jamais servi.
+//
+//   GET /api/gestion/vitrine   → {courtier, communes, total, biens}
+//
+// Un bien de la vitrine : sa référence, son type, vente ou location, sa
+// commune, ses chiffres (chambres, pièces, surfaces), deux ou trois atouts,
+// et s'il est off-market. Jamais de prix, d'adresse, de lien, de titre, de
+// texte ni de photo (Julien et Greg, 12.11.2026). Les biens off-market en
+// sont, sans plus de détail ; les biens masqués et ceux qui ne sont pas
+// encore en ligne (sans photo) n'en sont pas.
+//
+// La recherche d'un partenaire se fait ici aussi, puisque le prix ne quitte
+// pas le serveur. Un bien « correspond plus ou moins » quand :
+//   - son prix est entre 70 % et 110 % du budget, dans la même devise (et,
+//     pour un loyer, la même période) ; un prix sur demande se juge sur le reste ;
+//   - il est du même type (maison, appartement, terrain, bureau) ;
+//   - il est dans l'une des communes demandées (Alix y ajoute les voisines).
+// Chambres et surface, si le partenaire les donne, avec un peu de marge.
+// Ces seuils sont à ajuster selon les retours de Greg.
+//
+// Paramètres, tous facultatifs : reference, transaction (vente|location),
+// budget, devise (CHF|EUR|AED), periode (mois|semaine|jour|an),
+// types (maison,appartement…), communes (Cologny,Vandœuvres…), chambres, surface.
+
+import { CHEMIN_DONNEES, lire } from "./depot.mjs";
+import { json } from "./serveur.mjs";
+import { ICONES } from "./fiche.mjs";
+import { normaliserReference } from "./references.mjs";
+
+export const FOURCHETTE = { bas: 0.7, haut: 1.1 };
+const MARGE = { chambres: 1, surface: 0.85 };
+const MAX = 10;
+
+// « Même type » : les catégories du site, par famille.
+export const FAMILLES = {
+  maison: ["Villa", "Maison", "Maison individuelle", "Maison de ville", "Château", "Propriété de campagne"],
+  appartement: ["Appartement", "Appartement terrasse", "Duplex", "Studio", "Attique", "Duplex en attique"],
+  terrain: ["Terrain"],
+  bureau: ["Bureau"],
+};
+const familleDe = (categorie) => Object.keys(FAMILLES).find((f) => FAMILLES[f].includes(categorie)) || null;
+
+// Les atouts, du plus parlant au moins parlant ; les autres équipements
+// (cuisine, chauffage, internet…) n'en sont pas.
+const ATOUTS = ["pool", "garden", "garage", "elevator", "gym", "chimney", "security-cameras", "air-conditioner", "sports-fields", "kids-zone", "lockpad", "grill"];
+
+// « CHF 30’000.-/mois » : 30000, CHF, mois ; « Prix sur demande » : montant null.
+export function chiffresPrix(prix) {
+  const texte = String(prix || "");
+  const montant = /\d/.test(texte) ? Number(texte.replace(/\/.*$/, "").replace(/[^\d]/g, "")) : null;
+  return { montant, devise: /^(EUR|AED)/.exec(texte)?.[1] || "CHF", periode: /\/\s*(mois|semaine|jour|an)\b/.exec(texte)?.[1] || null };
+}
+
+export function detailNombre(a, cle) {
+  const ligne = (a.details || []).find((d) => d[0] === cle);
+  const n = ligne ? parseInt(String(ligne[1]).replace(/[^\d]/g, ""), 10) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+const plat = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").replace(/[^a-z0-9]+/g, " ").trim();
+const entier = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+};
+const liste = (v) => String(v || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 20);
+
+/** Les critères lus dans l'adresse de la requête. */
+export function lireCriteres(params) {
+  const transaction = params.get("transaction");
+  const devise = params.get("devise");
+  const periode = params.get("periode");
+  return {
+    reference: normaliserReference(params.get("reference")).slice(0, 40),
+    transaction: ["vente", "location"].includes(transaction) ? transaction : null,
+    budget: entier(params.get("budget")),
+    devise: ["CHF", "EUR", "AED"].includes(devise) ? devise : "CHF",
+    periode: ["mois", "semaine", "jour", "an"].includes(periode) ? periode : "mois",
+    types: liste(params.get("types")).filter((t) => FAMILLES[t]),
+    communes: liste(params.get("communes")).map(plat).filter(Boolean),
+    chambres: entier(params.get("chambres")),
+    surface: entier(params.get("surface")),
+  };
+}
+
+/** Ce que la vitrine montre d'un bien, et rien d'autre. */
+export function bienVitrine(a) {
+  const location = a.transaction === "location";
+  return {
+    reference: a.reference,
+    type: a.categorie,
+    famille: familleDe(a.categorie),
+    transaction: location ? "location" : "vente",
+    ...(location ? { periode: chiffresPrix(a.prix).periode || "mois" } : {}),
+    commune: a.localite,
+    chambres: detailNombre(a, "Chambres"),
+    pieces: detailNombre(a, "Pièces"),
+    surface: detailNombre(a, "Surface habitable"),
+    terrain: detailNombre(a, "Surface du terrain"),
+    atouts: ATOUTS.filter((e) => (a.equipements || []).includes(e)).map((e) => ICONES[e]).filter((v, i, t) => t.indexOf(v) === i).slice(0, 3),
+    offMarket: !!a.prive,
+  };
+}
+
+/** La vitrine d'un courtier, et les biens qui répondent aux critères, les plus proches d'abord. */
+export function vitrine(donnees, courtier, c) {
+  // Les masquées n'en sont jamais : elles ne sont même pas lues.
+  const siens = (donnees.annonces || []).filter((a) => a.courtier === courtier && (a.photos || []).length && normaliserReference(a.reference));
+  const communes = [...new Set(siens.map((a) => a.localite))];
+  let trouves;
+  if (c.reference) {
+    trouves = siens.filter((a) => normaliserReference(a.reference) === c.reference).map((a) => ({ a, ecart: 0 }));
+  } else {
+    trouves = [];
+    for (const a of siens) {
+      if (c.transaction && a.transaction !== c.transaction) continue;
+      if (c.types.length && !c.types.includes(familleDe(a.categorie))) continue;
+      if (c.communes.length && !c.communes.some((x) => plat(a.localite) === x || plat(a.localite).includes(x) || x.includes(plat(a.localite)))) continue;
+      const chambres = detailNombre(a, "Chambres");
+      if (c.chambres && chambres != null && chambres < c.chambres - MARGE.chambres) continue;
+      const surface = detailNombre(a, "Surface habitable");
+      if (c.surface && surface != null && surface < c.surface * MARGE.surface) continue;
+      let ecart = 1; // un prix sur demande vient après les prix connus
+      if (c.budget) {
+        const p = chiffresPrix(a.prix);
+        if (p.montant != null) {
+          if (p.devise !== c.devise) continue;
+          if (a.transaction === "location" && (p.periode || "mois") !== c.periode) continue;
+          const r = p.montant / c.budget;
+          if (r < FOURCHETTE.bas || r > FOURCHETTE.haut) continue;
+          ecart = Math.abs(r - 1) / 2;
+        }
+      }
+      trouves.push({ a, ecart });
+    }
+    trouves.sort((x, y) => x.ecart - y.ecart);
+  }
+  return { communes, total: trouves.length, biens: trouves.slice(0, MAX).map(({ a }) => bienVitrine(a)) };
+}
+
+/** GET /api/gestion/vitrine : les biens du courtier de la session. */
+export async function vitrineRoute(request, config, session, github) {
+  const { textes } = await lire(config, github);
+  const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+  const c = donnees.courtiers.find((x) => x.slug === session.courtier) || {};
+  const criteres = lireCriteres(new URL(request.url).searchParams);
+  // Le nom et le numéro du courtier servent à Alix pour lui demander son
+  // accord ; ce sont ceux de sa page publique.
+  return json({ courtier: { nom: c.nom || "", telephone: c.telephone || "" }, ...vitrine(donnees, session.courtier, criteres) });
+}

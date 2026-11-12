@@ -468,6 +468,26 @@ arrêterait le déploiement.
 données de démonstration (tableau de bord, agenda, pipeline, contacts, réseau
 off-market, statistiques, visites). Ils n'enregistraient rien.
 
+**La vitrine des partenaires et les références.** `GET /api/gestion/vitrine`
+(`gestion/vitrine.mjs`) donne à Alix les biens du courtier de la session tels
+qu'elle peut en parler aux partenaires de Greg : référence, type, vente ou
+location, commune, chambres, pièces, surfaces, trois atouts au plus,
+off-market ou non. Jamais de prix, d'adresse, de lien, de titre ni de texte ;
+ni les biens masqués, ni ceux sans photo. La recherche « plus ou moins » s'y
+fait aussi, puisque le prix ne quitte pas le serveur : 70 à 110 % du budget
+dans la même devise (et la même période pour un loyer), la même famille de
+type (maison, appartement, terrain, bureau), l'une des communes données ; un
+prix sur demande se juge sur le reste ; une chambre de moins et 85 % de la
+surface passent encore. Seuils à ajuster selon les retours de Greg.
+
+Chaque bien a une référence : celle de Greg, ou une référence opaque de la
+même forme (« XXXX-XXXX », sans 0, O, 1, I ni L), qui ne dit ni la commune ni
+le type. Les 137 biens qui n'en avaient pas l'ont reçue le 12.11.2026
+(`scripts/myproperties-references.mjs`, rejouable, `--verifier` pour
+contrôler) ; une annonce créée sans référence en reçoit une, et une
+référence déjà prise est refusée. Elle est rangée dans le champ `reference`,
+hors du tableau des détails : les pages publiques ne changent pas.
+
 | Fichier | Rôle |
 |---|---|
 | `templates/myproperties/gestion/serveur.mjs` | connexion (formulaire ou JSON), sessions (cookie ou clé d'Alix), modification d'une annonce ; importé par `_worker.js`, jamais servi |
@@ -477,12 +497,16 @@ off-market, statistiques, visites). Ils n'enregistraient rien.
 | `templates/myproperties/gestion/annonces.mjs` | la logique : construire une annonce, nommer les fichiers, recompter les facettes |
 | `templates/myproperties/gestion/depot.mjs` | lecture et écriture de la donnée dans GitHub (API git data) |
 | `templates/myproperties/gestion/fiche.mjs` | la fiche d'une annonce, en français ou en anglais, pour le PDF d'Alix |
+| `templates/myproperties/gestion/vitrine.mjs` | la vitrine des partenaires : sans prix ni adresse, et la recherche « plus ou moins » |
+| `templates/myproperties/gestion/references.mjs` | les références opaques des biens qui n'en ont pas |
+| `scripts/myproperties-references.mjs` | attribue les références manquantes dans `config/` ; `--verifier` |
 | `templates/myproperties/gestion/index.html` | l'application (adaptée du `.dc.html` de megga-erp) |
 | `templates/myproperties/gestion/donnees.js` | traduit la donnée du site dans la forme qu'attend l'application |
 | `scripts/gestion-compte.mjs` | fabrique l'entrée d'un compte (empreinte PBKDF2) |
 | `tests/gestion.test.mjs` | 45 cas : connexion (dont la fenêtre du site), droits, conflits, validation, prix, dépôt |
 | `tests/gestion-annonces.test.mjs` | 93 cas : clé d'Alix, création, photos (ajout, ordre, couverture, retrait), PDF, retrait, fiche, mots de passe, facettes |
-| `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des deux fichiers de tests |
+| `tests/gestion-vitrine.test.mjs` | 28 cas : références, vitrine (rien ne sort, off-market, masqués, autres courtiers), « plus ou moins » |
+| `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des fichiers de tests |
 
 **Variables** (Cloudflare Pages → `myproperties-preview`, en secret) :
 `GESTION_COMPTES` (tableau JSON des comptes), `GESTION_SECRET` (32 caractères
