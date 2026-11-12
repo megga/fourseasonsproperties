@@ -21,6 +21,7 @@ import { ficheDuSite, slugFichier, slugParReference } from "./fiche/site.js";
 import { NOMS_BROUILLON, OUTILS_BROUILLON, creerDepuisBrouillon, preparerAnnonce, reecrireAnnonce } from "./brouillon.js";
 import { verifierTextes } from "./garde.js";
 import { rediger } from "./redaction.js";
+import { choisirPhotos } from "./choix-photos.js";
 import { sansArtefactsProfond } from "./typographie.js";
 import { court, gestion } from "./gestion.js";
 import { OUTIL_TRANSFERT, messageClient } from "./transfert.js";
@@ -57,6 +58,7 @@ export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonc
 - Ajouter des photos : la personne les envoie dans la conversation ; elles t'arrivent sous la forme « [Photo reçue : média 3] ». Range-les avec ajouter_photos, dans l'ordre reçu, sur l'annonce dont il est question. Si l'annonce n'est pas claire, demande laquelle.
 - Ranger les photos : voir_annonce les numérote (la 1 est la couverture, qui fait aussi la vignette du portefeuille). « Mets la troisième en couverture » : couverture_photo ; remettre dans l'ordre : ordonner_photos, avec tous les numéros ; « supprime la dernière » : retirer_photos. Après chaque changement, les numéros bougent : relis-les avec voir_annonce avant le suivant.
 - Ajouter un PDF (plaquette, plans, fiche technique) : il t'arrive sous la forme « [PDF reçu : média 5, « plans.pdf »] ». Range-le avec ajouter_document, avec un titre court en français et en anglais (« Plaquette » / « Brochure », « Plans » / « Floor plans »). Il s'affiche sur la fiche du bien, en lien à télécharger.
+- Les photos d'une fiche PDF sont choisies d'office : les plus belles, la meilleure en couverture. garder_ordre seulement si la personne a choisi elle-même ses photos ou leur ordre.
 - Faire une fiche PDF (« tu peux me faire une annonce en PDF ? ») : dis oui, et propose les deux chemins : une annonce du site (laquelle ?), ou ses photos et sa description envoyées ici. Demande aussi, si ce n'est pas dit : à ses couleurs (logo Four Seasons Properties et ses coordonnées) ou anonyme (ni logo ni coordonnées), en français ou en anglais. Puis fiche_pdf : le PDF lui arrive dans la conversation. Pour un bien hors du site, attends les photos (la première fait la couverture) et ne remplis que ce qu'il a donné.
 - Une référence (« envoie-moi la fiche de G8LR-2DW8 », souvent reçue d'un partenaire) : fiche_pdf avec cette référence, sans chercher le slug. « La fiche partenaire » : anonyme et sans prix (sans_prix), sans rien demander de plus ; sinon, à ses couleurs, en français.
 - Les demandes d'information du site t'arrivent seules : tu les transmets au courtier avec une réponse prête, sans qu'il ait rien à demander. S'il veut une autre réponse, rédige-la, sans rien affirmer du bien que l'annonce ne dise.
@@ -151,6 +153,7 @@ export const OUTILS_ANNONCES = [
         sans_prix: { type: "boolean", description: "Aucun prix ni montant sur la fiche (la fiche partenaire : anonyme et sans prix)." },
         langue: { type: "string", enum: ["fr", "en"] },
         photos_max: { type: "integer", minimum: 1, maximum: 30, description: "Pour une annonce du site : combien de ses photos, couverture comprise (11 par défaut)." },
+        garder_ordre: { type: "boolean", description: "Seulement si la personne a choisi elle-même les photos ou leur ordre ; sinon les plus belles sont choisies, la meilleure en couverture." },
         titre: { type: "string", description: "Bien hors du site : le titre, seulement s'il est dicté." },
         adresse: { type: "string", description: "Bien hors du site : l'adresse affichée, ex. « 1223 Cologny, Genève »." },
         prix: { type: "string", description: "Bien hors du site : le prix tel qu'il doit paraître, ex. « CHF 4’500’000.- » ; vide pour « Prix sur demande »." },
@@ -387,12 +390,14 @@ async function fichePdf(env, e, etat) {
   let photos = [];
   const slug = e.slug || (court(e.reference, 40) ? await slugParReference(env, etat.compte, e.reference) : null);
   if (slug) {
-    ({ fiche, photos } = await ficheDuSite(env, etat.compte, slug, { langue, photosMax: e.photos_max }));
+    ({ fiche, photos } = await ficheDuSite(env, etat.compte, slug, { langue, photosMax: e.photos_max, garderOrdre: e.garder_ordre === true }));
   } else {
     const choisis = (e.medias || []).map((n) => etat.medias.find((m) => m.n === Number(n)));
     if (!choisis.length) throw new Error("il faut au moins une photo reçue (la couverture) : demande-la");
     if (choisis.some((m) => !m || m.genre !== "image")) throw new Error("numéro de média inconnu, ou ce n'est pas une photo");
     for (const m of choisis) photos.push(await telechargerMedia(env, m.id, POIDS_MAX));
+    // Les plus belles, la meilleure en couverture, sauf si la personne a choisi elle-même.
+    if (e.garder_ordre !== true) photos = await choisirPhotos(env, photos, { max: 30 });
     // Sans titre ou sans description dictés, la rédactrice les écrit d'après ses mots et les photos.
     if (!court(e.titre, 140) || !court(e.description, 20)) {
       if (!env.GEMINI_API_KEY && !court(e.titre, 140)) throw new Error("il manque le titre du bien : demande-le, ou rédige-le avec ses mots");

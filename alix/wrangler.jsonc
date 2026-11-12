@@ -58,9 +58,12 @@
     // seuls ANNONCES_COMPTES, et les partenaires ne peuvent pas encore écrire.
     "NUMERO_DEDIE": "",
     "GRAPH": "v26.0",
-    // Le modèle de DeepSeek. « deepseek-chat » est retiré depuis le 24.07.2026
-    // (doc de DeepSeek) ; « deepseek-flash » est le modèle actuel.
-    "MODELE": "deepseek-flash",
+    // Le modèle de DeepSeek. Deux sont offerts : « deepseek-flash », le moins
+    // cher, et « deepseek-v4-pro », le plus grand (environ quatre fois le prix,
+    // toujours bon marché). Julien, 12.11.2026 : « pas le moins cher, de très
+    // bonne qualité » : Pro, pour la conversation, l'oral et les réponses
+    // préparées. Retour : « deepseek-flash ».
+    "MODELE": "deepseek-v4-pro",
     // « oui » : Alix Four Seasons ne répond plus du tout.
     "PAUSE": "",
     "GESTION_URL": "https://fourseasonsproperties.ch",

@@ -4,6 +4,7 @@
 // accordés par Greg à ses partenaires (partenaires/greg.js).
 import { gestion } from "../gestion.js";
 import { composerFiche } from "./pdf.js";
+import { choisirPhotos } from "../choix-photos.js";
 
 const PHOTOS_FICHE = 11;
 const normaliser = (r) => String(r ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
@@ -25,15 +26,22 @@ export async function slugParReference(env, compte, reference) {
   return a.slug;
 }
 
-/** {fiche, photos} d'une annonce du site ; une photo illisible est seulement omise. */
-export async function ficheDuSite(env, compte, slug, { langue = "fr", photosMax } = {}) {
+/**
+ * {fiche, photos} d'une annonce du site ; une photo illisible est seulement
+ * omise. Gemini choisit la couverture et les plus belles parmi les vingt
+ * premières (choix-photos.js), sauf `garderOrdre` : alors les premières, dans
+ * l'ordre du site.
+ */
+export async function ficheDuSite(env, compte, slug, { langue = "fr", photosMax, garderOrdre = false } = {}) {
   const { fiche } = await gestion(env, compte, "GET", `/annonces/${encodeURIComponent(slug)}/fiche?langue=${langue === "en" ? "en" : "fr"}`);
   const max = Math.min(Math.max(Number(photosMax) || PHOTOS_FICHE, 1), 30);
+  const choisir = !garderOrdre && Boolean(env.GEMINI_API_KEY);
   const photos = [];
-  for (const chemin of fiche.photos.slice(0, max)) {
+  for (const chemin of fiche.photos.slice(0, choisir ? Math.max(max, 20) : max)) {
     photos.push(await photoDuSite(env, compte, chemin).catch((x) => (console.warn("fiche", x.message), null)));
   }
-  return { fiche, photos: photos.filter(Boolean) };
+  const lues = photos.filter(Boolean);
+  return { fiche, photos: choisir ? await choisirPhotos(env, lues, { max }) : lues.slice(0, max) };
 }
 
 export const slugFichier = (t) =>
