@@ -160,12 +160,15 @@
     delete window.MPG_GESTION.annonces[slug];
   }
 
-  /** Les photos par lots de dix : un commit par lot. */
-  async function ajouterPhotos(slug, fichiers, progres) {
+  /** Les photos par lots de dix : un commit par lot. Chacune peut porter sa légende. */
+  async function ajouterPhotos(slug, fichiers, progres, legendes) {
     let r;
     for (let i = 0; i < fichiers.length; i += 10) {
       const lot = new FormData();
-      fichiers.slice(i, i + 10).forEach((f) => lot.append("fichier", f, f.name));
+      fichiers.slice(i, i + 10).forEach((f, j) => {
+        lot.append("fichier", f, f.name);
+        lot.append("legende", String((legendes || [])[i + j] || "").trim());
+      });
       r = await appeler("POST", "/annonces/" + encodeURIComponent(slug) + "/photos", lot);
       if (progres) progres(Math.min(i + 10, fichiers.length), fichiers.length);
     }
