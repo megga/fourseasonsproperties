@@ -1,7 +1,7 @@
 // Four Seasons Properties — passerelle mot de passe pour les biens off-market.
 //
-// Le gabarit livre bien un 401.html, mais son formulaire poste vers /.wf_auth :
-// un endpoint de l'hébergement Webflow, absent de Cloudflare Pages. Telle
+// Le gabarit livre bien un 401.html, mais son formulaire postait vers son
+// hébergement d'origine, absent de Cloudflare Pages. Telle
 // quelle, la page ne protège donc rien — l'URL de la fiche resterait servie
 // directement, et ses photos avec. Ce worker fournit la protection réelle.
 //
@@ -34,7 +34,7 @@
 // consulter sans qu'on lui confie en plus l'accès à la préversion entière.
 //
 // Restent servis sans mot de passe les seuls habillages du gabarit — feuilles,
-// scripts, fontes, images exportées par Webflow (cf. CHEMINS_LIBRES) : la page
+// scripts, fontes, images du gabarit (cf. CHEMINS_LIBRES) : la page
 // d'accès en a besoin pour s'afficher. Les photographies du site, elles, sont
 // derrière la porte.
 
@@ -44,6 +44,8 @@ import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
 // Les mots de passe changés depuis la gestion (R2, chiffrés), avant les
 // variables de Cloudflare. Cf. gestion/acces.mjs.
 import { lireAcces } from "./gestion/acces.mjs";
+// Les demandes d'information des fiches (gestion/demandes.mjs).
+import { CHEMIN_DEMANDE, recevoirDemande } from "./gestion/demandes.mjs";
 
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
 // Il se refait à partir des annonces marquées "prive" dans
@@ -94,11 +96,13 @@ const COOKIE_ACCES = "mp_acces";
 const DUREE_ACCES = 60 * 60 * 24 * 30; // 30 jours — une préversion se relit sur des semaines
 
 // L'habillage du gabarit, servi sans mot de passe : feuilles, scripts, fontes,
-// et les images exportées par Webflow, reconnaissables à leur identifiant de
-// vingt-quatre caractères. Les photographies du site, elles, n'en portent pas —
-// « cologny-01-vue-lac.jpg », « equipe-lea-frossard.png » — et restent derrière
+// et les images du gabarit (logos, pictogrammes). En ligne, elles sont rangées
+// sous images/charte/ (scripts/myproperties-mise-en-ligne.py, au déploiement) ;
+// dans le dépôt, elles portent encore leur identifiant d'export de vingt-quatre
+// caractères. Les photographies du site n'ont ni l'un ni l'autre
+// (« cologny-01-vue-lac.jpg », « equipe-lea-frossard.png ») et restent derrière
 // la porte, où est l'essentiel de ce qu'il y a à garder.
-const CHEMINS_LIBRES = [/^\/css\//, /^\/js\//, /^\/fonts\//, /^\/images\/[0-9a-f]{24}_/];
+const CHEMINS_LIBRES = [/^\/css\//, /^\/js\//, /^\/fonts\//, /^\/images\/charte\//, /^\/images\/[0-9a-f]{24}_/];
 
 // Le gabarit n'a qu'une phrase d'accroche, écrite pour un mandat confidentiel.
 // Devant la porte du site, elle parlerait d'un bien que le visiteur n'a pas
@@ -122,6 +126,19 @@ export default {
       return request.method === "POST"
         ? traiteConnexion(request, env, url)
         : new Response(null, { status: 303, headers: { Location: "/" } });
+    }
+
+    // Une demande d'information : reçue d'un visiteur admis, sur le site ou
+    // sur la fiche privée qu'il a ouverte.
+    if (url.pathname === CHEMIN_DEMANDE) {
+      return recevoirDemande(request, env, {
+        admis: async (chemin) => {
+          const visee = bienDe(chemin);
+          const motDuBien = visee ? await motDePasseDe(env, visee) : "";
+          if (motDuBien && await cookieValide(request, nomCookie(visee), motDuBien)) return true;
+          return cookieValide(request, COOKIE_ACCES, await motDePasseSite(env));
+        },
+      });
     }
 
     const bien = bienDe(url.pathname);
@@ -300,7 +317,7 @@ async function pageAcces(env, url, destination, erreur, statut) {
 
   html = remplace(
     html,
-    /value="(?:&lt;%WF_FORM_VALUE_PATH%&gt;|<%WF_FORM_VALUE_PATH%>)"/,
+    /value="__chemin__"/,
     `value="${echappe(destination)}"`,
   );
   if (erreur) {
@@ -352,7 +369,7 @@ function remplaceIntro(html, texte) {
 /** Le message d'erreur, dans l'encart du gabarit — rendu visible, et remonté.
  *
  *  Deux raisons pour lesquelles le gabarit ne l'afficherait pas tel quel.
- *  Webflow masque `.w-form-fail` en CSS et ne le montre qu'après un envoi
+ *  Le gabarit masque l'encart d'erreur en CSS et ne le montre qu'après un envoi
  *  refusé, côté navigateur ; le worker, lui, rend une page neuve, d'où le
  *  `display:block`. Et l'encart est posé sous la carte, à quelque sept cents
  *  pixels du champ : le visiteur qui se trompe de mot de passe verrait sa

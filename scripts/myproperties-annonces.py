@@ -424,6 +424,8 @@ def cable_page_acces():
     produit = source.replace('action="/.wf_auth"', 'action="/__acces"')
     produit = produit.replace(
         '<input name="page" type="hidden" value="&lt;%WF_FORM_VALUE_PAGE%&gt;"/>', "")
+    # Le chemin demandé, que _worker.js remplit : un repère neutre.
+    produit = produit.replace('value="&lt;%WF_FORM_VALUE_PATH%&gt;"', 'value="__chemin__"')
     # Le gabarit met du faux latin sous le cadenas ; on dit ce que le visiteur
     # doit faire.
     produit = produit.replace(
