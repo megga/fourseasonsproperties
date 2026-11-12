@@ -9,12 +9,25 @@
 //                  le choix de Greg et ce qu'il en est advenu
 //   refus          le dernier jour où un numéro inconnu a reçu le refus poli
 //
+// Phase 2 (Julien, 12.11.2026 : « Alix garde les demandes des partenaires ;
+// quand Greg rentre un bien, elle lui dit : Marc et Sophie avaient un client
+// pour ça », et « des règles par partenaire, pour ne pas solliciter Greg à
+// chaque fois ») :
+//   recherches     les recherches des clients des partenaires, gardées trois
+//                  mois après la dernière fois qu'elles ont été faites
+//   regles         ce qui part d'office à un partenaire, sans demander à Greg
+//   suites         les demandes nées d'un bien entré en ligne pour une recherche gardée
+//
 // Toutes les méthodes sont appelées par RPC (getAgentByName). Une demande et
 // ses propositions ne gardent que la référence et ce que la vitrine dit du
-// bien : jamais de prix ni d'adresse.
+// bien ; une recherche, que ses critères : jamais de prix ni d'adresse d'un bien.
 import { Agent } from "agents";
+import { correspondances } from "./reseau.js";
 
 const GARDE = 30 * 86_400_000; // une demande sert un mois, puis s'efface
+export const GARDE_RECHERCHE = 90 * 86_400_000; // une recherche, trois mois après la dernière fois
+export const REGLES = ["partenaire", "normale", "lignes", "rien"];
+const normaliser = (r) => String(r ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 
 const jourDe = (t) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Zurich" }).format(t);
 const identifiant = () => [...crypto.getRandomValues(new Uint8Array(8))].map((o) => "abcdefghijkmnpqrstuvwxyz23456789"[o % 32]).join("");
@@ -26,6 +39,9 @@ export class Partenaires extends Agent {
     this.sql`CREATE TABLE IF NOT EXISTS demandes (id TEXT PRIMARY KEY, partenaire TEXT NOT NULL, courtier TEXT NOT NULL, compte TEXT NOT NULL, recherche TEXT, cree INTEGER, statut TEXT)`;
     this.sql`CREATE TABLE IF NOT EXISTS propositions (demande TEXT NOT NULL, rang INTEGER NOT NULL, reference TEXT NOT NULL, bien TEXT, choix TEXT, etat TEXT, decide INTEGER, PRIMARY KEY (demande, rang))`;
     this.sql`CREATE TABLE IF NOT EXISTS refus (numero TEXT PRIMARY KEY, jour TEXT)`;
+    this.sql`CREATE TABLE IF NOT EXISTS recherches (id TEXT PRIMARY KEY, partenaire TEXT NOT NULL, criteres TEXT NOT NULL, resume TEXT NOT NULL, cree INTEGER, derniere INTEGER, close INTEGER)`;
+    this.sql`CREATE TABLE IF NOT EXISTS regles (numero TEXT PRIMARY KEY, regle TEXT NOT NULL)`;
+    this.sql`CREATE TABLE IF NOT EXISTS suites (demande TEXT PRIMARY KEY, recherche TEXT NOT NULL, depuis INTEGER)`;
     this.pret = true;
   }
 
@@ -34,7 +50,8 @@ export class Partenaires extends Agent {
   /** Le partenaire actif de ce numéro (« +41… »), ou null. */
   async partenaire(numero) {
     this.tables();
-    const [p] = this.sql`SELECT numero, nom, agence, par FROM partenaires WHERE numero = ${numero} AND retire IS NULL`;
+    const [p] = this.sql`SELECT p.numero AS numero, p.nom AS nom, p.agence AS agence, p.par AS par, r.regle AS regle
+      FROM partenaires p LEFT JOIN regles r ON r.numero = p.numero WHERE p.numero = ${numero} AND p.retire IS NULL`;
     return p ?? null;
   }
 
@@ -59,7 +76,17 @@ export class Partenaires extends Agent {
 
   async lister() {
     this.tables();
-    return this.sql`SELECT numero, nom, agence, par FROM partenaires WHERE retire IS NULL ORDER BY nom`;
+    return this.sql`SELECT p.numero AS numero, p.nom AS nom, p.agence AS agence, p.par AS par, r.regle AS regle
+      FROM partenaires p LEFT JOIN regles r ON r.numero = p.numero WHERE p.retire IS NULL ORDER BY p.nom`;
+  }
+
+  /** La règle d'un partenaire : ce qui lui part d'office (REGLES), ou « demander » pour l'effacer. */
+  async definirRegle(numero, regle) {
+    this.tables();
+    if (regle === "demander") this.sql`DELETE FROM regles WHERE numero = ${numero}`;
+    else if (REGLES.includes(regle)) this.sql`INSERT INTO regles (numero, regle) VALUES (${numero}, ${regle}) ON CONFLICT(numero) DO UPDATE SET regle = excluded.regle`;
+    else throw new Error(`règle inconnue : ${regle}`);
+    return this.partenaire(numero);
   }
 
   /** Vrai une fois par jour et par numéro : le refus poli part, puis plus rien jusqu'au lendemain. */
@@ -74,16 +101,22 @@ export class Partenaires extends Agent {
 
   // ── Les demandes ────────────────────────────────────────────────
 
-  /** Une recherche d'un partenaire et ses biens (référence et vitrine) ; rend son identifiant. */
-  async creerDemande({ partenaire, courtier, compte, recherche, biens }, maintenant = Date.now()) {
+  /**
+   * Une recherche d'un partenaire et ses biens (référence et vitrine) ; rend son
+   * identifiant. `suite` : {recherche, depuis}, pour un bien entré en ligne qui
+   * répond à une recherche gardée.
+   */
+  async creerDemande({ partenaire, courtier, compte, recherche, biens, suite }, maintenant = Date.now()) {
     this.tables();
     this.sql`DELETE FROM propositions WHERE demande IN (SELECT id FROM demandes WHERE cree < ${maintenant - GARDE})`;
+    this.sql`DELETE FROM suites WHERE demande IN (SELECT id FROM demandes WHERE cree < ${maintenant - GARDE})`;
     this.sql`DELETE FROM demandes WHERE cree < ${maintenant - GARDE}`;
     const id = identifiant();
     this.sql`INSERT INTO demandes (id, partenaire, courtier, compte, recherche, cree, statut) VALUES (${id}, ${partenaire}, ${courtier}, ${compte}, ${recherche}, ${maintenant}, 'nouvelle')`;
     (biens || []).slice(0, 3).forEach((b, rang) => {
       this.sql`INSERT INTO propositions (demande, rang, reference, bien) VALUES (${id}, ${rang}, ${b.reference}, ${JSON.stringify(b)})`;
     });
+    if (suite) this.sql`INSERT INTO suites (demande, recherche, depuis) VALUES (${id}, ${String(suite.recherche)}, ${Number(suite.depuis) || maintenant})`;
     return id;
   }
 
@@ -93,9 +126,62 @@ export class Partenaires extends Agent {
     const [d] = this.sql`SELECT * FROM demandes WHERE id = ${String(id)}`;
     if (!d) return null;
     const [p] = this.sql`SELECT numero, nom, agence, retire FROM partenaires WHERE numero = ${d.partenaire}`;
+    const [r] = this.sql`SELECT regle FROM regles WHERE numero = ${d.partenaire}`;
+    const [suite] = this.sql`SELECT recherche, depuis FROM suites WHERE demande = ${d.id}`;
     const propositions = this.sql`SELECT rang, reference, bien, choix, etat FROM propositions WHERE demande = ${d.id} ORDER BY rang`
       .map((x) => ({ ...x, bien: JSON.parse(x.bien || "{}") }));
-    return { ...d, nom: p?.nom || d.partenaire, agence: p?.agence || "", actif: !!p && p.retire === null, propositions };
+    return { ...d, nom: p?.nom || d.partenaire, agence: p?.agence || "", actif: !!p && p.retire === null, regle: r?.regle || null, suite: suite || null, propositions };
+  }
+
+  /** Ce bien a-t-il déjà été proposé à ce partenaire ce mois-ci (demande ou suite) ? */
+  async dejaPropose(partenaire, reference, depuis = Date.now() - GARDE) {
+    this.tables();
+    const refs = this.sql`SELECT p.reference AS reference FROM propositions p JOIN demandes d ON d.id = p.demande WHERE d.partenaire = ${partenaire} AND d.cree >= ${depuis}`;
+    return refs.some((x) => normaliser(x.reference) === normaliser(reference));
+  }
+
+  // ── Les recherches gardées ──────────────────────────────────────
+
+  /** Garde la recherche d'un client d'un partenaire ; la même, refaite, est seulement rafraîchie. */
+  async retenirRecherche(partenaire, criteres, resume, maintenant = Date.now()) {
+    this.tables();
+    const [deja] = this.sql`SELECT id FROM recherches WHERE partenaire = ${partenaire} AND resume = ${resume} AND close IS NULL`;
+    if (deja) {
+      this.sql`UPDATE recherches SET derniere = ${maintenant}, criteres = ${JSON.stringify(criteres)} WHERE id = ${deja.id}`;
+      return deja.id;
+    }
+    const id = `r${identifiant()}`;
+    this.sql`INSERT INTO recherches (id, partenaire, criteres, resume, cree, derniere) VALUES (${id}, ${partenaire}, ${JSON.stringify(criteres)}, ${resume}, ${maintenant}, ${maintenant})`;
+    return id;
+  }
+
+  /** Les recherches gardées en cours : ni closes, ni vieilles de plus de trois mois, d'un partenaire actif. */
+  async recherchesActives(partenaire = null, maintenant = Date.now()) {
+    this.tables();
+    const lignes = this.sql`SELECT r.id AS id, r.partenaire AS partenaire, r.criteres AS criteres, r.resume AS resume, r.derniere AS derniere,
+        p.nom AS nom, p.agence AS agence, p.par AS par
+      FROM recherches r JOIN partenaires p ON p.numero = r.partenaire
+      WHERE r.close IS NULL AND r.derniere >= ${maintenant - GARDE_RECHERCHE} AND p.retire IS NULL ORDER BY r.derniere DESC`;
+    return lignes.filter((x) => !partenaire || x.partenaire === partenaire).map((x) => ({ ...x, criteres: JSON.parse(x.criteres) }));
+  }
+
+  /** Clôt une recherche gardée (le client a trouvé, ou ne cherche plus) ; rend son résumé, ou null. */
+  async clore(id) {
+    this.tables();
+    const [r] = this.sql`SELECT r.resume AS resume, p.nom AS nom FROM recherches r JOIN partenaires p ON p.numero = r.partenaire WHERE r.id = ${String(id)} AND r.close IS NULL`;
+    if (!r) return null;
+    this.sql`UPDATE recherches SET close = ${Date.now()} WHERE id = ${String(id)}`;
+    return r;
+  }
+
+  /** Un bien vient d'entrer en ligne (signalé par le site) : les correspondances se cherchent juste après. */
+  async signalerBien(reference) {
+    await this.schedule(1, "chercherCorrespondances", { reference: String(reference).slice(0, 40) });
+  }
+
+  /** La tâche planifiée par signalerBien (reseau.js). */
+  async chercherCorrespondances(payload) {
+    await correspondances(this, payload?.reference);
   }
 
   async marquerDemande(id, statut) {

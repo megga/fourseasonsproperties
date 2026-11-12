@@ -480,6 +480,15 @@ type (maison, appartement, terrain, bureau), l'une des communes données ; un
 prix sur demande se juge sur le reste ; une chambre de moins et 85 % de la
 surface passent encore. Seuils à ajuster selon les retours de Greg.
 
+`POST /api/gestion/vitrine/correspondances` sert l'effet réseau (phase 2) :
+Alix y envoie les recherches qu'elle garde pour les clients des partenaires
+et la référence d'un bien, et la gestion dit, selon la même règle, lesquelles
+il sert ; le prix ne quitte toujours pas le serveur. Un bien qui reçoit sa
+première photo (il entre en ligne) est signalé à Alix par la liaison de
+service `ALIX` du projet Pages (`POST /bien`, avec `GESTION_ALIX_CLE`, après
+la réponse : `waitUntil`) ; sans la liaison, rien ne part, et rien ne
+change pour la gestion.
+
 Chaque bien a une référence : celle de Greg, ou une référence opaque de la
 même forme (« XXXX-XXXX », sans 0, O, 1, I ni L), qui ne dit ni la commune ni
 le type. Les 137 biens qui n'en avaient pas l'ont reçue le 12.11.2026
@@ -505,7 +514,7 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `scripts/gestion-compte.mjs` | fabrique l'entrée d'un compte (empreinte PBKDF2) |
 | `tests/gestion.test.mjs` | 45 cas : connexion (dont la fenêtre du site), droits, conflits, validation, prix, dépôt |
 | `tests/gestion-annonces.test.mjs` | 93 cas : clé d'Alix, création, photos (ajout, ordre, couverture, retrait), PDF, retrait, fiche, mots de passe, facettes |
-| `tests/gestion-vitrine.test.mjs` | 28 cas : références, vitrine (rien ne sort, off-market, masqués, autres courtiers), « plus ou moins » |
+| `tests/gestion-vitrine.test.mjs` | 35 cas : références, vitrine (rien ne sort, off-market, masqués, autres courtiers), « plus ou moins », correspondances, signal d'un bien mis en ligne |
 | `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des fichiers de tests |
 
 **Variables** (Cloudflare Pages → `myproperties-preview`, en secret) :
@@ -553,9 +562,9 @@ gestion du numéro, et a donc ses droits.
 | `src/videos.js` | les vidéos : reçues, déposées dans R2, inscrites, envoyées en meilleure qualité |
 | `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix de Greg |
+| `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix et règles de Greg, effet réseau (`reseau.js`) |
 | `src/fiche/site.js`, `src/fiche/sansprix.js` | la fiche d'une annonce du site (par slug ou référence) ; la version sans prix |
-| `test/` | 149 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`) |
+| `test/` | 161 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
@@ -743,11 +752,45 @@ un registre propre à Alix (un agent `Partenaires`, liaison `PARTENAIRES`).
     client. Références qui correspondent plus ou moins : {{2}}. Que puis-je
     lui transmettre ? » ; exemples « Marc Dupont (Riviera Immobilier) »,
     « G8LR-2DW8 » ; un bouton de réponse rapide, « Choisir ».
-  - `fsp_reponse_partenaire` : « Bonjour, Greg vous a répondu pour la
+  - `fsp_reponse_partenaire` : « Bonjour, Greg a du nouveau pour vous : la
     référence {{1}}. Touchez le bouton pour recevoir le dossier. » ; exemple
-    « G8LR-2DW8 » ; un bouton de réponse rapide, « Recevoir le dossier ».
+    « G8LR-2DW8 » ; un bouton de réponse rapide, « Recevoir le dossier ». Il
+    sert aussi quand un bien nouveau répond à la recherche d'un client
+    (phase 2) : d'où « du nouveau », plutôt que « vous a répondu ».
 - **« Qui a fait Alix ? »** : elle renvoie vers Greg, sans nommer
   d'entreprise ni de technologie.
+
+**Phase 2 : les recherches gardées et les règles par partenaire** (Julien,
+12.11.2026 : « Alix garde les demandes des partenaires ; quand Greg rentre un
+bien, elle lui dit : Marc et Sophie avaient un client pour ça », et « des
+règles par partenaire, pour ne pas solliciter Greg à chaque fois »).
+
+- **Les recherches gardées.** Chaque recherche d'un partenaire assez précise
+  (deux critères au moins parmi le type, les communes, le budget, les
+  chambres et la surface) est gardée trois mois après la dernière fois
+  qu'elle a été faite ; la même, refaite, est rafraîchie. Pas de prix d'un
+  bien : seulement les critères du client.
+- **L'effet réseau.** Quand un bien entre en ligne (sa première photo, depuis
+  la gestion ou par Alix), le site le signale ; le registre cherche aussitôt
+  (tâche du SDK) quelles recherches gardées il sert, par la gestion. Pour
+  chaque partenaire concerné, Greg reçoit la liste habituelle à toucher :
+  « Marc Dupont avait un client pour ça : la référence …, qui vient d'entrer
+  en ligne. Sa recherche du 12 novembre : … ». Ce qu'il accorde part au
+  partenaire avec la raison (« un nouveau bien de Greg répond à la recherche
+  de votre client »). Un bien déjà proposé à un partenaire ce mois-ci ne lui
+  est pas reproposé ; une photo de plus ne le signale pas de nouveau.
+- **Les règles par partenaire.** « Pour Marc, toujours la fiche partenaire »
+  (ou la fiche normale, quelques lignes, rien) : `regle_partenaire`, l'accord
+  de Greg donné d'avance. Les demandes de Marc, et les biens nouveaux pour
+  ses recherches, ne sollicitent plus Greg : la règle s'applique à chaque
+  bien (trois au plus par recherche, off-market compris), avec les mêmes
+  vérifications, et Greg reçoit une note de ce qui est parti (gardée pour son
+  prochain message hors des 24 heures). « Pour Marc, demande-moi de
+  nouveau » efface la règle.
+- **Ce que Greg en voit.** `lister_partenaires` donne les règles ;
+  `recherches_partenaires`, les recherches gardées ; `clore_recherche`, quand
+  un client a trouvé. Le partenaire sait sa règle et ses recherches gardées
+  (Contexte de sa conversation) ; il garde un seul outil.
 
 **Le numéro dédié.** Tant que `NUMERO_DEDIE` est vide (le numéro est
 partagé avec le support MEGGA), rien ne change : seuls Greg et Julien, les

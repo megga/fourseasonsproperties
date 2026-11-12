@@ -24,6 +24,7 @@ import { routeDemande } from "./demandes.js";
 import { conversationDe, conversationPartenaireDe, registreDe } from "./joindre.js";
 import { envoyerTexte, frais, lireEntrants, signatureValide } from "./meta.js";
 import { REFUS } from "./partenaires/conversation.js";
+import { routeBien } from "./partenaires/reseau.js";
 
 const texte = (t, status = 200) => new Response(t, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
@@ -33,6 +34,8 @@ export async function recevoir(requete, env) {
   if (url.pathname === "/" && requete.method === "GET") return texte("ok");
   // Une demande d'information du site (liaison de service ALIX du projet Pages).
   if (url.pathname === "/demande") return routeDemande(requete, env);
+  // Un bien qui entre en ligne, signalé par le site (partenaires/reseau.js).
+  if (url.pathname === "/bien") return routeBien(requete, env);
   if (url.pathname !== "/meta") return texte("introuvable", 404);
   if (requete.method !== "POST") return texte("méthode", 405);
   if (!env.META_NUMERO_ID || !env.META_APP_SECRET) return texte("configuration", 503);

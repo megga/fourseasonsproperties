@@ -13,6 +13,11 @@
 // reçoit jamais rien sans lui. Hors des 24 heures de WhatsApp, la demande
 // part par le modèle MODELE_ACCORD_PARTENAIRE (son bouton rouvre la
 // conversation et la liste suit), sinon elle attend son prochain message.
+//
+// Phase 2 : une règle par partenaire (« pour Marc, toujours la fiche ») est
+// l'accord de Greg donné d'avance. La demande ne le sollicite plus : la règle
+// s'applique, et Greg en reçoit seulement la note. Les recherches gardées
+// (registre.js, reseau.js) se listent et se closent ici.
 import { compteDe } from "../annonces.js";
 import { pdfDuSite, slugParReference } from "../fiche/site.js";
 import { court } from "../gestion.js";
@@ -33,6 +38,8 @@ const OPTIONS = [
 const nommer = (option) => OPTIONS.find((o) => o.id === option)?.nomme || option;
 const partir = (option) => OPTIONS.find((o) => o.id === option)?.part || "part";
 const qui = (d) => `${d.nom}${d.agence ? ` (${d.agence})` : ""}`;
+const jourCourt = (t) => new Intl.DateTimeFormat("fr-CH", { timeZone: "Europe/Zurich", day: "numeric", month: "long" }).format(t);
+const REGLE_DITE = { partenaire: "toujours la fiche partenaire (sans prix, anonyme)", normale: "toujours la fiche normale", lignes: "toujours quelques lignes", rien: "ne jamais rien lui envoyer" };
 
 export const CONSIGNES_PARTENAIRES = `
 
@@ -40,7 +47,9 @@ export const CONSIGNES_PARTENAIRES = `
 Des agences et des indépendants de confiance écrivent à Alix pour savoir si Greg a un bien pour leur client. Alix ne leur donne jamais de prix ni d'adresse, et ne leur envoie rien sans l'accord de Greg.
 - « Ajoute Marc Dupont, agence X, +41 79… » : ajouter_partenaire. « Retire Marc » : retirer_partenaire. « Qui sont mes partenaires ? » : lister_partenaires.
 - Chaque demande d'un partenaire arrive seule, avec un choix à toucher pour chaque bien : fiche partenaire (sans prix, anonyme), fiche normale, quelques lignes, ou rien. Les demandes qui attendent un choix sont dans le Contexte.
-- Si la personne répond en mots (« envoie-lui la fiche partenaire »), repondre_partenaire, seulement si elle nomme clairement ce qui part et pour quel bien ; dans le doute, demande. Un oui seul ne suffit pas : redemande lequel des quatre.`;
+- Si la personne répond en mots (« envoie-lui la fiche partenaire »), repondre_partenaire, seulement si elle nomme clairement ce qui part et pour quel bien ; dans le doute, demande. Un oui seul ne suffit pas : redemande lequel des quatre.
+- Une règle par partenaire, pour ne pas être sollicité à chaque fois (« pour Marc, toujours la fiche partenaire », « pour Sophie, toujours quelques lignes », « pour Marc, demande-moi de nouveau ») : regle_partenaire. « Toujours la fiche » sans plus : demande laquelle, partenaire (sans prix, anonyme) ou normale. La règle vaut pour chaque bien, off-market compris, et Greg reçoit une note de chaque envoi.
+- Alix garde trois mois les recherches des clients des partenaires : quand un bien entre en ligne, Greg apprend quels partenaires avaient un client pour lui. « Qu'est-ce que mes partenaires cherchent ? » : recherches_partenaires. « Le client de Marc a trouvé » : clore_recherche, avec l'identifiant de sa recherche.`;
 
 export const OUTILS_PARTENAIRES = [
   {
@@ -68,6 +77,29 @@ export const OUTILS_PARTENAIRES = [
     parameters: { type: "object", additionalProperties: false, properties: {} },
   },
   {
+    name: "regle_partenaire",
+    description: "Ce qui part d'office à un partenaire pour chaque bien qui l'intéresse, sans demander à Greg (qui reçoit une note) ; « demander » efface la règle.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["qui", "regle"],
+      properties: {
+        qui: { type: "string", description: "Son nom ou son numéro." },
+        regle: { type: "string", enum: ["partenaire", "normale", "lignes", "rien", "demander"], description: "partenaire : fiche sans prix et anonyme ; normale : fiche avec prix et coordonnées ; lignes : quelques lignes ; rien : ne jamais rien lui envoyer ; demander : demander à Greg chaque fois." },
+      },
+    },
+  },
+  {
+    name: "recherches_partenaires",
+    description: "Les recherches des clients des partenaires qu'Alix garde (trois mois après la dernière fois), avec leur identifiant.",
+    parameters: { type: "object", additionalProperties: false, properties: { qui: { type: "string", description: "Un partenaire seulement, par son nom ; vide pour tous." } } },
+  },
+  {
+    name: "clore_recherche",
+    description: "Clôt une recherche gardée (le client a trouvé, ou ne cherche plus) : aucun bien ne lui sera plus signalé.",
+    parameters: { type: "object", additionalProperties: false, required: ["id"], properties: { id: { type: "string", description: "L'identifiant de la recherche (recherches_partenaires)." } } },
+  },
+  {
     name: "repondre_partenaire",
     description: "Exécute le choix de Greg pour une demande de partenaire en attente, quand il le dit en mots au lieu de toucher la liste.",
     parameters: {
@@ -86,7 +118,18 @@ export const NOMS_PARTENAIRES = new Set(OUTILS_PARTENAIRES.map((o) => o.name));
 
 const plat = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const normaliser = (r) => String(r ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
-const lignePartenaire = (p) => `${p.nom}${p.agence ? `, ${p.agence}` : ""}, ${p.numero}`;
+const lignePartenaire = (p) => `${p.nom}${p.agence ? `, ${p.agence}` : ""}, ${p.numero}${p.regle ? ` (règle : ${REGLE_DITE[p.regle]})` : ""}`;
+
+/** Le partenaire désigné par son nom ou son numéro : {p} ou {texte} (aucun, plusieurs). */
+async function trouverPartenaire(registre, designation) {
+  const tous = await registre.lister();
+  const chiffres = numeroInternational(designation);
+  const mot = plat(court(designation, 80));
+  const trouves = chiffres ? tous.filter((p) => p.numero === `+${chiffres}`) : tous.filter((p) => mot && plat(`${p.nom} ${p.agence}`).includes(mot));
+  if (!trouves.length) return { texte: `Aucun partenaire ne correspond à « ${court(designation, 80)} ». Partenaires : ${tous.map(lignePartenaire).join(" ; ") || "aucun"}.` };
+  if (trouves.length > 1) return { texte: `Plusieurs partenaires correspondent : ${trouves.map(lignePartenaire).join(" ; ")}. Demande lequel.` };
+  return { p: trouves[0] };
+}
 
 /** Les outils de Greg pour ses partenaires. `qui` : {numero, compte} de la personne qui écrit. */
 export async function outilPartenaires(env, nom, e, { numero, compte }) {
@@ -104,14 +147,28 @@ export async function outilPartenaires(env, nom, e, { numero, compte }) {
     return `${deja ? "Partenaire mis à jour" : "Partenaire ajouté"} : ${lignePartenaire(partenaire)}. ${dedie ? "Ce numéro peut m'écrire dès maintenant." : "Ce numéro pourra m'écrire dès que le numéro dédié à Four Seasons sera en service : dis-le en une phrase."}`;
   }
   if (nom === "retirer_partenaire") {
-    const tous = await registre.lister();
-    const chiffres = numeroInternational(e.qui);
+    const { p, texte } = await trouverPartenaire(registre, e.qui);
+    if (!p) return texte;
+    await registre.retirer(p.numero);
+    return `Partenaire retiré : ${lignePartenaire(p)}. Ce numéro ne peut plus m'interroger, rien de ce qui attendait ne lui part, et ses recherches ne sont plus suivies.`;
+  }
+  if (nom === "regle_partenaire") {
+    const { p, texte } = await trouverPartenaire(registre, e.qui);
+    if (!p) return texte;
+    const apres = await registre.definirRegle(p.numero, e.regle);
+    return e.regle === "demander"
+      ? `Plus de règle pour ${apres.nom} : je vous demanderai pour chaque bien.`
+      : `Règle pour ${apres.nom} : ${REGLE_DITE[e.regle]}. Je ne vous sollicite plus pour ses demandes ; vous recevez une note de chaque envoi.`;
+  }
+  if (nom === "recherches_partenaires") {
     const mot = plat(court(e.qui, 80));
-    const trouves = chiffres ? tous.filter((p) => p.numero === `+${chiffres}`) : tous.filter((p) => mot && plat(`${p.nom} ${p.agence}`).includes(mot));
-    if (!trouves.length) return `Aucun partenaire ne correspond à « ${court(e.qui, 80)} ». Partenaires : ${tous.map(lignePartenaire).join(" ; ") || "aucun"}.`;
-    if (trouves.length > 1) return `Plusieurs partenaires correspondent : ${trouves.map(lignePartenaire).join(" ; ")}. Demande lequel.`;
-    await registre.retirer(trouves[0].numero);
-    return `Partenaire retiré : ${lignePartenaire(trouves[0])}. Ce numéro ne peut plus m'interroger, et rien de ce qui attendait ne lui part.`;
+    const actives = (await registre.recherchesActives()).filter((r) => !mot || plat(`${r.nom} ${r.agence}`).includes(mot));
+    if (!actives.length) return "Aucune recherche de partenaire gardée en ce moment.";
+    return [`${actives.length} recherche(s) gardée(s) (identifiant | partenaire | recherche | dernière fois) :`, ...actives.map((r) => `${r.id} | ${r.nom} | ${r.resume} | ${jourCourt(r.derniere)}`)].join("\n");
+  }
+  if (nom === "clore_recherche") {
+    const r = await registre.clore(court(e.id, 40));
+    return r ? `Recherche close : ${r.nom}, ${r.resume}. Plus aucun bien ne lui sera signalé.` : `Pas de recherche en cours ${court(e.id, 40)} : recherches_partenaires les donne.`;
   }
   if (nom === "lister_partenaires") {
     const tous = await registre.lister();
@@ -127,14 +184,14 @@ export async function outilPartenaires(env, nom, e, { numero, compte }) {
     if (!choisis.length) return `Aucune demande de partenaire n'attend de choix pour ${court(e.reference, 40)}.`;
     if (new Set(choisis.map(({ d }) => d.partenaire)).size > 1) return `Plusieurs partenaires attendent pour ${court(e.reference, 40)} : ${[...new Set(choisis.map(({ d }) => qui(d)))].join(" ; ")}. Demande pour lequel.`;
     const { d, x } = choisis[0];
-    return executerChoix(env, { numero, compte }, d.id, x.rang, option.id);
+    return (await executerChoix(env, { numero, compte }, d.id, x.rang, option.id)).texte;
   }
   throw new Error(`outil inconnu : ${nom}`);
 }
 
 /** Le message « Contexte » de Greg : les demandes qui attendent son choix. */
 export function contextePartenaires(enAttente) {
-  const lignes = (enAttente || []).filter(Boolean).flatMap((d) => d.propositions.filter((x) => !x.choix).map((x) => `${qui(d)}, référence ${x.reference} (${decrireBien(x.bien, { majuscule: false })})`));
+  const lignes = (enAttente || []).filter(Boolean).flatMap((d) => d.propositions.filter((x) => !x.choix).map((x) => `${qui(d)}, référence ${x.reference} (${decrireBien(x.bien, { majuscule: false })})${d.suite ? `, bien entré en ligne pour sa recherche du ${jourCourt(d.suite.depuis)}` : ""}`));
   return lignes.length ? `Demandes de partenaires qui attendent un choix : ${lignes.join(" ; ")}.` : "";
 }
 
@@ -151,7 +208,9 @@ export async function proposer(env, greg, d) {
     return;
   }
   for (const x of d.propositions) {
-    const corps = d.recherche.startsWith("la référence")
+    const corps = d.suite
+      ? `${qui(d)} avait un client pour ça : la référence ${x.reference}, ${decrireBien(x.bien, { majuscule: false })}, qui vient d'entrer en ligne.\nSa recherche du ${jourCourt(d.suite.depuis)} : ${d.recherche}.\nQue puis-je lui transmettre ?`
+      : d.recherche.startsWith("la référence")
       ? `${qui(d)} demande la référence ${x.reference} : ${decrireBien(x.bien, { majuscule: false })}.\nQue puis-je lui transmettre ?`
       : x.rang === 0
       ? `${qui(d)} cherche pour un client ${d.recherche}.\nLa référence ${x.reference} correspond plus ou moins : ${decrireBien(x.bien, { majuscule: false })}.\nQue puis-je lui transmettre ?`
@@ -172,31 +231,34 @@ export function lireChoix(charge) {
 }
 
 /**
- * Exécute le choix de Greg et rend ce qu'Alix lui en dit. Le choix n'est
- * retenu qu'une fois ; un envoi qui échoue le libère, pour réessayer.
+ * Exécute le choix de Greg (ou sa règle) : {etat, texte, court}. `texte` est
+ * ce qu'Alix lui en dit après un toucher ; `court`, la ligne d'une note de
+ * règle. Le choix n'est retenu qu'une fois ; un envoi qui échoue le libère,
+ * pour réessayer.
  */
 export async function executerChoix(env, { numero: greg, compte }, id, rang, option) {
   const registre = await registreDe(env);
   const d = await registre.demande(id);
   const x = d?.propositions.find((p) => p.rang === Number(rang));
-  if (!d || !x) return "Je ne retrouve plus cette demande : elle a plus d'un mois, ou elle a été effacée.";
+  const fin = (etat, texte, ligne) => ({ etat, texte, court: ligne ?? texte });
+  if (!d || !x) return fin("inconnue", "Je ne retrouve plus cette demande : elle a plus d'un mois, ou elle a été effacée.");
   const r = await registre.reserver(id, rang, option);
-  if (!r.ok) return `C'est déjà décidé pour la référence ${x.reference} (${d.nom}) : ${nommer(r.choix)}.`;
+  if (!r.ok) return fin("deja", `C'est déjà décidé pour la référence ${x.reference} (${d.nom}) : ${nommer(r.choix)}.`);
   try {
     if (!d.actif || !(await registre.partenaire(d.partenaire))) {
       await registre.terminer(id, rang, "retire");
-      return `${d.nom} n'est plus dans vos partenaires : je ne lui envoie rien.`;
+      return fin("retire", `${d.nom} n'est plus dans vos partenaires : je ne lui envoie rien.`);
     }
     if (option === "rien") {
       await registre.terminer(id, rang, "rien");
-      return `Entendu, je n'envoie rien à ${d.nom} pour la référence ${x.reference}.`;
+      return fin("rien", `Entendu, je n'envoie rien à ${d.nom} pour la référence ${x.reference}.`, `Rien ne part, pour la référence ${x.reference}.`);
     }
     // Le bien est-il toujours en ligne ? Vendu, masqué ou retiré entre la demande et le choix : rien ne part.
     const v = await lireVitrine(env, d.compte || compte, criteresDe({ reference: x.reference }));
     const bien = v.biens?.[0];
     if (!bien) {
       await registre.terminer(id, rang, "indisponible");
-      return `La référence ${x.reference} n'est plus en ligne (vendue, masquée ou retirée) : je n'envoie rien à ${d.nom}.`;
+      return fin("indisponible", `La référence ${x.reference} n'est plus en ligne (vendue, masquée ou retirée) : je n'envoie rien à ${d.nom}.`, `La référence ${x.reference} n'est plus en ligne : rien ne part.`);
     }
     let envoi;
     if (option === "lignes") envoi = { genre: "texte", texte: lignesBien(bien) };
@@ -205,15 +267,40 @@ export async function executerChoix(env, { numero: greg, compte }, id, rang, opt
       const pdf = await pdfDuSite(env, d.compte || compte, slug, { version: option === "partenaire" ? "anonyme" : "marque", sansPrix: option === "partenaire" });
       envoi = { genre: "document", media: await televerserMedia(env, pdf.octets, "application/pdf", pdf.nom), nom: pdf.nom };
     }
-    const etat = await (await conversationPartenaireDe(env, d.partenaire)).livrer({ id, rang: x.rang, reference: x.reference, numero: d.partenaire, option, ...envoi });
+    // Un bien entré en ligne pour une recherche gardée : le partenaire saura pourquoi il le reçoit.
+    const suite = d.suite ? { recherche: d.recherche } : null;
+    const etat = await (await conversationPartenaireDe(env, d.partenaire)).livrer({ id, rang: x.rang, reference: x.reference, numero: d.partenaire, option, ...(suite ? { suite } : {}), ...envoi });
     await registre.terminer(id, rang, etat);
-    if (etat === "livree") return `Envoyé à ${d.nom} : ${nommer(option)}, pour la référence ${x.reference}.`;
-    return `${d.nom} ne m'a pas écrit depuis plus de 24 heures : ${etat === "modele" ? "je lui ai dit que vous aviez répondu, et " : ""}${nommer(option)} ${partir(option)} dès son prochain message.`;
+    if (etat === "livree") return fin(etat, `Envoyé à ${d.nom} : ${nommer(option)}, pour la référence ${x.reference}.`, `Envoyé : ${nommer(option)}, pour la référence ${x.reference}.`);
+    return fin(etat,
+      `${d.nom} ne m'a pas écrit depuis plus de 24 heures : ${etat === "modele" ? "je lui ai dit que vous aviez répondu, et " : ""}${nommer(option)} ${partir(option)} dès son prochain message.`,
+      `Pour la référence ${x.reference}, ${nommer(option)} ${partir(option)} dès son prochain message (pas de message de sa part depuis 24 heures${etat === "modele" ? ", je lui ai dit que vous aviez répondu" : ""}).`);
   } catch (e) {
     console.error("choix partenaire", e.message);
     await registre.terminer(id, rang, "liberer");
-    return `L'envoi à ${d.nom} n'a pas pu partir (${court(e.message, 120)}). Touchez de nouveau votre choix pour réessayer.`;
+    return fin("echec", `L'envoi à ${d.nom} n'a pas pu partir (${court(e.message, 120)}). Touchez de nouveau votre choix pour réessayer.`,
+      `L'envoi de la référence ${x.reference} n'a pas pu partir (${court(e.message, 120)}) : dites-moi si je réessaie.`);
   }
+}
+
+/**
+ * La règle du partenaire, s'il en a une : appliquée à chaque bien de la
+ * demande, sans solliciter Greg ; rend la note qu'il reçoit, ou null (pas de
+ * règle, partenaire retiré, ou rien à proposer).
+ */
+export async function appliquerRegle(env, greg, id) {
+  const registre = await registreDe(env);
+  const d = await registre.demande(id);
+  if (!d?.regle || !d.actif || !d.propositions.length) return null;
+  const entete = d.suite
+    ? `${qui(d)} avait un client pour ça : la référence ${d.propositions[0].reference}, ${decrireBien(d.propositions[0].bien, { majuscule: false })}, qui vient d'entrer en ligne (sa recherche du ${jourCourt(d.suite.depuis)} : ${d.recherche}).`
+    : d.recherche.startsWith("la référence")
+    ? `${qui(d)} demande la référence ${d.propositions[0].reference} : ${decrireBien(d.propositions[0].bien, { majuscule: false })}.`
+    : `${qui(d)} cherche pour un client ${d.recherche} : ${d.propositions.map((x) => x.reference).join(", ")}.`;
+  const lignes = [];
+  for (const x of d.propositions) lignes.push((await executerChoix(env, { numero: greg, compte: d.compte }, id, x.rang, d.regle)).court);
+  await registre.marquerDemande(id, "regle");
+  return `${entete}\nVotre règle pour ${d.nom} : ${REGLE_DITE[d.regle]}.\n${lignes.join("\n")}`;
 }
 
 /**

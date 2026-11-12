@@ -25,6 +25,17 @@
 // Paramètres, tous facultatifs : reference, transaction (vente|location),
 // budget, devise (CHF|EUR|AED), periode (mois|semaine|jour|an),
 // types (maison,appartement…), communes (Cologny,Vandœuvres…), chambres, surface.
+//
+//   POST /api/gestion/vitrine/correspondances
+//        {parmi: [références], recherches: [{id, …paramètres}]}
+//      → {courtier, biens: {RÉFÉRENCE: bien}, correspondances: [{recherche, reference}]}
+//
+// Les recherches gardées par Alix (celles des clients des partenaires de
+// Greg) auxquelles répondent les biens nommés, selon la même règle « plus ou
+// moins ». Quand un bien entre en ligne (sa première photo), le site le
+// signale à Alix (signalerBien, liaison ALIX) ; Alix demande ici quelles
+// recherches il sert, puis le dit à Greg (« Marc et Sophie avaient un client
+// pour ça »). Le prix ne quitte toujours pas le serveur.
 
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json } from "./serveur.mjs";
@@ -139,6 +150,52 @@ export function vitrine(donnees, courtier, c) {
     trouves.sort((x, y) => x.ecart - y.ecart);
   }
   return { communes, total: trouves.length, biens: trouves.slice(0, MAX).map(({ a }) => bienVitrine(a)) };
+}
+
+/** Les recherches gardées auxquelles répondent les biens `parmi` : [{recherche, reference}]. */
+export function correspondances(donnees, courtier, parmi, recherches) {
+  const voulus = new Set((parmi || []).map(normaliserReference).filter(Boolean));
+  const candidats = { annonces: (donnees.annonces || []).filter((a) => voulus.has(normaliserReference(a.reference))) };
+  const trouvees = [];
+  for (const r of recherches || []) {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(r || {})) if (k !== "id" && k !== "reference" && v != null && v !== "") params.set(k, String(v));
+    for (const b of vitrine(candidats, courtier, lireCriteres(params)).biens) trouvees.push({ recherche: String(r.id), reference: b.reference });
+  }
+  return trouvees;
+}
+
+/** POST /api/gestion/vitrine/correspondances (en lecture seule, malgré le POST : la liste des recherches est longue). */
+export async function correspondancesRoute(request, config, session, github) {
+  const corps = await request.json().catch(() => null);
+  const parmi = Array.isArray(corps?.parmi) ? corps.parmi.slice(0, 20) : [];
+  const recherches = Array.isArray(corps?.recherches) ? corps.recherches.slice(0, 300) : [];
+  if (!parmi.length) return json({ erreur: "Il faut au moins une référence (parmi)." }, 400);
+  const { textes } = await lire(config, github);
+  const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+  const c = donnees.courtiers.find((x) => x.slug === session.courtier) || {};
+  const trouvees = correspondances(donnees, session.courtier, parmi, recherches);
+  const biens = {};
+  for (const t of trouvees) {
+    const a = donnees.annonces.find((x) => normaliserReference(x.reference) === normaliserReference(t.reference));
+    biens[t.reference] = bienVitrine(a);
+  }
+  return json({ courtier: { nom: c.nom || "", telephone: c.telephone || "" }, biens, correspondances: trouvees });
+}
+
+/** Un bien qui entre en ligne, signalé à Alix ; sans la liaison ALIX ou la clé, rien ne part. */
+export async function signalerBien(env, annonce) {
+  if (!env.ALIX || String(env.GESTION_ALIX_CLE || "").length < 32 || !annonce?.reference) return;
+  try {
+    const r = await env.ALIX.fetch("https://fourseasons-alix/bien", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.GESTION_ALIX_CLE}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ reference: annonce.reference, courtier: annonce.courtier }),
+    });
+    if (!r.ok) console.error("bien non signalé à Alix", r.status, (await r.text()).slice(0, 200));
+  } catch (e) {
+    console.error("bien non signalé à Alix", e.message);
+  }
 }
 
 /** GET /api/gestion/vitrine : les biens du courtier de la session. */

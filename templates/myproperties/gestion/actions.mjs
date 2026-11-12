@@ -8,6 +8,12 @@
 //   GET    /api/gestion/resume                    la liste courte et les choix possibles
 //   GET    /api/gestion/vitrine                   les biens du courtier pour ses partenaires,
 //                                                 sans prix ni adresse (gestion/vitrine.mjs)
+//   POST   /api/gestion/vitrine/correspondances   {parmi, recherches} → les recherches gardées
+//                                                 par Alix auxquelles un bien répond
+//
+// Un bien qui reçoit sa première photo entre en ligne : le site le signale à
+// Alix (liaison ALIX, POST /bien), qui dit à Greg quels partenaires avaient
+// un client pour lui (gestion/vitrine.mjs, signalerBien).
 //   GET    /api/gestion/annonces/<slug>           une annonce entière
 //   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → la fiche à mettre en page (PDF d'Alix)
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
@@ -47,7 +53,7 @@ import { ficheDe } from "./fiche.mjs";
 import { cleAccesDe, ecrireAcces, erreurMotDePasse, lireAcces } from "./acces.mjs";
 import { rangerRoute } from "./photos.mjs";
 import { videosRoute } from "./videos.mjs";
-import { chiffresPrix, detailNombre, vitrineRoute } from "./vitrine.mjs";
+import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 
@@ -55,7 +61,7 @@ const AVEC_R2 = [CHEMIN_DONNEES, CHEMIN_R2];
 const FICHIERS_PAR_ENVOI = 25;
 const POIDS_ENVOI = 95 * 1024 * 1024; // sous la limite de 100 Mo d'une requête chez Cloudflare
 
-export async function actions(request, env, route, config, session, github) {
+export async function actions(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
 
   if (route === "/acces" || route === "/acces/site" || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
@@ -80,6 +86,7 @@ export async function actions(request, env, route, config, session, github) {
   }
 
   if (route === "/vitrine" && methode === "GET") return vitrineRoute(request, config, session, github);
+  if (route === "/vitrine/correspondances" && methode === "POST") return correspondancesRoute(request, config, session, github);
 
   if (route === "/annonces" && methode === "POST") {
     const corps = await lireJson(request);
@@ -253,6 +260,8 @@ export async function actions(request, env, route, config, session, github) {
       await Promise.all(recus.map((f) => env.PHOTOS.delete(f.cle).catch(() => {})));
       return json({ erreur: r.erreur }, r.statut);
     }
+    // Ses premières photos mettent le bien en ligne : Alix en est prévenue, après la réponse.
+    if (photo && annonce.photos.length === recus.length) attendre(signalerBien(env, annonce));
     return json({
       sha: r.sha,
       fichiers: recus.map((f) => (photo ? `/images/${f.fichier}` : `/documents/${f.fichier}`)),

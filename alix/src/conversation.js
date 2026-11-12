@@ -15,7 +15,7 @@ import { executerVeille, outilMarche } from "./veille.js";
 import { CONSIGNES_RECHERCHE, OUTIL_RECHERCHE, chercherBiens } from "./recherche.js";
 import { CONSIGNES_INITIATIVE, NOMS_INITIATIVE, OUTILS_INITIATIVE, annulerRappel, contexteRappels, point, rappeler, texteRappel } from "./initiative.js";
 import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "./demandes.js";
-import { CHARGE_ACCORD, CONSIGNES_PARTENAIRES, NOMS_PARTENAIRES, OUTILS_PARTENAIRES, contextePartenaires, executerChoix, lireChoix, outilPartenaires, transmettreAGreg } from "./partenaires/greg.js";
+import { CHARGE_ACCORD, CONSIGNES_PARTENAIRES, NOMS_PARTENAIRES, OUTILS_PARTENAIRES, appliquerRegle, contextePartenaires, executerChoix, lireChoix, outilPartenaires, transmettreAGreg } from "./partenaires/greg.js";
 import { registreDe } from "./joindre.js";
 import { envoyerAudio, envoyerModele, envoyerTexte, marquerLu, televerserMedia } from "./meta.js";
 import { transcrire } from "./vocal.js";
@@ -113,10 +113,25 @@ export class Conversation extends Agent {
 
   // Une demande d'un partenaire de Greg (partenaires/), pour ce numéro : la
   // liste à choix dans les 24 heures, sinon le modèle, sinon au prochain message.
+  // Si Greg a donné une règle pour ce partenaire, elle s'applique, et il n'en
+  // reçoit que la note (gardée pour son prochain message hors des 24 heures).
   async demandePartenaire(id, numero) {
     const s = this.ctx.storage;
     if (!(await s.get("numero"))) await s.put("numero", numero);
     const ouverte = Date.now() - ((await s.get("entrant")) ?? 0) < FENETRE;
+    const note = await appliquerRegle(this.env, numero, id);
+    if (note) {
+      if (ouverte) {
+        try {
+          await envoyerTexte(this.env, numero, sansArtefacts(note));
+          return "regle";
+        } catch (e) {
+          console.error("partenaire, note refusée", e.message);
+        }
+      }
+      await s.put("notesPartenaires", [...((await s.get("notesPartenaires")) ?? []), note].slice(-20));
+      return "regle";
+    }
     const etat = await transmettreAGreg(this.env, numero, id, ouverte);
     if (etat === "attente") await s.put("partenairesDus", [...((await s.get("partenairesDus")) ?? []).filter((x) => x !== id), id].slice(-20));
     return etat;
@@ -189,6 +204,11 @@ export class Conversation extends Agent {
     // dont il touche le bouton du modèle ; puis les choix touchés dans les
     // listes, exécutés sans DeepSeek.
     const accords = attente.filter((a) => a.bouton?.startsWith(CHARGE_ACCORD)).map((a) => a.bouton.slice(CHARGE_ACCORD.length));
+    const notes = (await s.get("notesPartenaires")) ?? [];
+    if (notes.length) {
+      await s.put("notesPartenaires", []);
+      for (const n of notes) await envoyerTexte(env, numero, sansArtefacts(n)).catch((e) => console.error("note partenaire", e.message));
+    }
     const dusPartenaires = [...new Set([...((await s.get("partenairesDus")) ?? []), ...accords])];
     if (dusPartenaires.length && env.PARTENAIRES) {
       await s.put("partenairesDus", []);
@@ -197,7 +217,7 @@ export class Conversation extends Agent {
     const choix = attente.map((a) => lireChoix(a.choix)).filter(Boolean)
       .filter((c, i, t) => t.findIndex((x) => x.id === c.id && x.rang === c.rang) === i);
     for (const c of choix) {
-      const dit = env.PARTENAIRES ? await executerChoix(env, { numero, compte }, c.id, c.rang, c.option) : "Le registre des partenaires n'est pas configuré.";
+      const dit = env.PARTENAIRES ? (await executerChoix(env, { numero, compte }, c.id, c.rang, c.option)).texte : "Le registre des partenaires n'est pas configuré.";
       await envoyerTexte(env, numero, sansArtefacts(dit)).catch((e) => console.error("WhatsApp", e.message));
     }
     const gere = (a) => a.bouton?.startsWith(CHARGE) || a.bouton?.startsWith(CHARGE_ACCORD) || lireChoix(a.choix);

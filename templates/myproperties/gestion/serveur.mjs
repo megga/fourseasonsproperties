@@ -63,7 +63,7 @@ export function relevantDeLaGestion(chemin) {
   );
 }
 
-export async function gestion(request, env, { github = appelGithub } = {}) {
+export async function gestion(request, env, { github = appelGithub, attendre = () => {} } = {}) {
   const url = new URL(request.url);
   const chemin = url.pathname;
 
@@ -113,7 +113,7 @@ export async function gestion(request, env, { github = appelGithub } = {}) {
   }
 
   if (chemin.startsWith(PREFIXE_API + "/")) {
-    return api(request, env, config, session, github);
+    return api(request, env, config, session, github, attendre);
   }
 
   // Les photos du site, sous le chemin relatif qu'emploie l'application.
@@ -214,7 +214,7 @@ function sessionAlix(request, config, cle) {
 
 // ─── API ─────────────────────────────────────────────────────────
 
-async function api(request, env, config, session, github) {
+async function api(request, env, config, session, github, attendre) {
   const url = new URL(request.url);
   const route = url.pathname.slice(PREFIXE_API.length);
 
@@ -270,7 +270,7 @@ async function api(request, env, config, session, github) {
     return json({ sha: r.sha, annonce: annoncePublique(modifiee) });
   }
 
-  return actions(request, env, route, config, session, github);
+  return actions(request, env, route, config, session, github, attendre);
 }
 
 /** Un courtier modifie ses annonces ; un compte admin, toutes. */

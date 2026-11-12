@@ -35,7 +35,7 @@ const DEEPSEEK = "https://api.deepseek.com/chat/completions";
 const texte = (t, status) => new Response(t, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
 /** Deux clés comparées en temps constant. */
-function egal(a, b) {
+export function egal(a, b) {
   const x = new TextEncoder().encode(String(a));
   const y = new TextEncoder().encode(String(b));
   let d = x.length ^ y.length;
