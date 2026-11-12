@@ -538,8 +538,8 @@ dépôt `megga/megga-erp` : celui-ci ne fait qu'aiguiller ici, par une liaison
 de service, les messages des numéros de Four Seasons, corps et signature de
 Meta compris. `fourseasons-alix` revérifie la signature, tient une
 conversation par numéro (un agent du Cloudflare Agents SDK, c'est-à-dire un
-Durable Object avec sa base SQL et ses tâches planifiées ; DeepSeek, Whisper
-pour les vocaux)
+Durable Object avec sa base SQL et ses tâches planifiées ; Claude Sonnet 5.5,
+DeepSeek en secours, Whisper pour les vocaux)
 et répond lui-même. À un vocal, Alix répond par un vocal, avec la voix du
 support MEGGA (Telnyx, secret `TELNYX_API_KEY`) ; le texte suit si la
 réponse porte un lien, un e-mail ou un numéro. Il appelle la gestion avec une clé, au nom du compte de
@@ -561,13 +561,13 @@ gestion du numéro, et a donc ses droits.
 | `src/marche.js`, `src/veille.js` | le marché : recherche simple ou avancée sur les portails (DeepSeek), lecture d'une annonce, veille demandée |
 | `src/videos.js` | les vidéos : reçues, déposées dans R2, inscrites, envoyées en meilleure qualité |
 | `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
-| `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
+| `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent (Claude, DeepSeek en secours) |
 | `src/humeur.js` | l'humeur d'un vocal, écoutée par Gemini, et comment s'y accorder |
 | `src/choix-photos.js` | le choix des photos d'une fiche par Gemini |
 | `src/redaction.js`, `src/brouillon.js`, `src/garde.js` | la rédaction par Gemini (mots et photos), le brouillon avant création, les garde-fous des textes |
 | `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix et règles de Greg, effet réseau (`reseau.js`) |
 | `src/fiche/site.js`, `src/fiche/sansprix.js` | la fiche d'une annonce du site (par slug ou référence) ; la version sans prix |
-| `test/` | 187 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
+| `test/` | 194 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
 
 **L'humeur de Greg dans un vocal** (Julien, 12.11.2026 : « qu'elle s'aligne
 avec l'humeur de Greg »). Pendant que Whisper transcrit les mots, Gemini
@@ -698,11 +698,22 @@ vue d'ensemble en couverture, puis les plus belles dans l'ordre d'une visite,
 sans photo floue, sombre, en double, ni plan ; l'ordre du site (ou celui de
 Greg) seulement s'il a choisi lui-même (`garder_ordre`).
 
-**Le modèle de la conversation.** DeepSeek offre deux modèles :
-`deepseek-flash`, le moins cher, et `deepseek-v4-pro`, le plus grand (environ
-quatre fois le prix, qui reste bas). Depuis le 12.11.2026, Alix parle avec
-Pro (`MODELE`, Julien : « pas le moins cher, de très bonne qualité ») ; Gemini
-écrit les annonces, choisit les photos et écoute les vocaux.
+**Le modèle de la conversation.** Alix parle avec Claude Sonnet 5.5
+(`MODELE_CONVERSATION`, secret `ANTHROPIC_API_KEY`, effort `CLAUDE_EFFORT`
+« medium »), choisi par Julien le 12.11.2026 après un essai sur 18 cas de la
+simulation, sur la vraie donnée : 17 réussis, comme Claude Haiku 5.5, mais un
+meilleur respect des consignes, environ 5 secondes par message, de l'ordre de
+30 à 70 $ par mois. DeepSeek reste derrière (Julien : « ne supprime pas
+DeepSeek, en cas où ») : si Claude échoue (panne, délai, refus), DeepSeek
+(`MODELE`, `deepseek-v4-pro`, sans réflexion) reprend le tour là où il en est.
+Retour à DeepSeek seul : `MODELE_CONVERSATION` vide. L'oral, les réponses aux
+visiteurs, le tri de la veille et la recherche sur le marché restent chez
+DeepSeek ; Gemini écrit les annonces, choisit les photos et écoute les vocaux.
+L'historique garde la forme de DeepSeek, traduit pour Claude à chaque appel
+(`src/agent.js`) ; la réflexion de Claude y est gardée et lui est renvoyée
+telle quelle. Les clés d'Anthropic sont sur le compte MEGGA de la console
+Claude : recharge automatique à régler, sans quoi les appels s'arrêtent au
+solde épuisé, et Alix passe sur DeepSeek.
 
 **L'annonce dictée, et sa rédaction.** Grégory envoie les photos et décrit
 le bien, par écrit ou dans un message vocal (transcrit par Whisper) : Alix en
@@ -892,6 +903,7 @@ publique (route ou domaine) et la vérification `GET` de Meta
    un redéploiement. Sans elles, aucune clé n'ouvre la gestion.
 2. `alix/` : `npm install`, les secrets `META_TOKEN`, `META_APP_SECRET`,
    `DEEPSEEK_API_KEY` (les mêmes que ceux de `megga-whatsapp`),
+   `ANTHROPIC_API_KEY` (une clé de la console Claude, compte MEGGA),
    `GESTION_ALIX_CLE` (la même clé qu'au 1.) et `ANNONCES_COMPTES`
    (`{"+41…": "adresse de gestion", …}`), puis `npm run deploy`.
 3. Pour les demandes d'information : sur le projet Pages
