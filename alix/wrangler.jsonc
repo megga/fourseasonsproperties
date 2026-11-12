@@ -39,9 +39,9 @@
     "PAUSE": "",
     "GESTION_URL": "https://fourseasonsproperties.ch",
     // Le modèle Meta (« utilitaire ») des demandes d'information, quand le
-    // courtier n'a pas écrit depuis 24 heures. Vide tant qu'il n'est pas
-    // approuvé : la demande attend alors son prochain message.
-    "MODELE_DEMANDE": "",
+    // courtier n'a pas écrit depuis 24 heures. Soumis le 12.11.2026 ; tant que
+    // Meta refuse de l'envoyer, la demande attend le prochain message.
+    "MODELE_DEMANDE": "fsp_demande_information",
     "MODELE_LANGUE": "fr"
   }
 }
