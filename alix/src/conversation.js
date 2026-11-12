@@ -127,7 +127,8 @@ export class Conversation extends DurableObject {
     // texte suit s'il porte un lien, un e-mail ou un numéro, ou si le vocal
     // n'a pas pu partir.
     const dite = sansArtefacts(reponse || SECOURS);
-    const orale = vocal && reponse ? await pourLaVoix(env, dite) : dite;
+    const entendu = attente.map((x) => x.texte).filter(Boolean).join(" ");
+    const orale = vocal && reponse ? await pourLaVoix(env, dite, fetch, entendu) : dite;
     const parle = vocal && reponse && sePrete(orale) && (await this.parler(numero, orale));
     if (!parle || aEcrire(dite)) await envoyerTexte(env, numero, dite).catch((e) => console.error("WhatsApp", e.message));
     session.derniere = Date.now();
