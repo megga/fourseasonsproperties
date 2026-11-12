@@ -52,9 +52,10 @@
     // voix que le support MEGGA, mais qui pose l'intonation et l'émotion
     // d'après le sens de la phrase (Julien, 12.11.2026 : « moins coincée »).
     "VOIX": "azure.fr-FR-Vivienne:DragonHDLatestNeural",
-    // La voix ElevenLabs (son « Voice ID »), choisie par Julien et Greg ; vide
-    // tant qu'elle ne l'est pas : Alix parle alors avec la voix Telnyx.
-    "ELEVENLABS_VOIX": "",
+    // La voix ElevenLabs (son « Voice ID ») : Sarah, jeune, douce et très
+    // réaliste, choisie par Julien (12.11.2026). Vide : Alix parle avec la
+    // voix Telnyx.
+    "ELEVENLABS_VOIX": "EXAVITQu4vr4xnSDxMaL",
     "ELEVENLABS_MODELE": "eleven_multilingual_v2"
   }
 }
