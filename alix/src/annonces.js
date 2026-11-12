@@ -18,6 +18,9 @@ import { envoyerDocument, telechargerMedia, televerserMedia, chiffres } from "./
 import { composerFiche } from "./fiche/pdf.js";
 import { ficheLibre } from "./fiche/libre.js";
 import { ficheDuSite, slugFichier, slugParReference } from "./fiche/site.js";
+import { NOMS_BROUILLON, OUTILS_BROUILLON, creerDepuisBrouillon, preparerAnnonce, reecrireAnnonce } from "./brouillon.js";
+import { verifierTextes } from "./garde.js";
+import { rediger } from "./redaction.js";
 import { sansArtefactsProfond } from "./typographie.js";
 import { court, gestion } from "./gestion.js";
 import { OUTIL_TRANSFERT, messageClient } from "./transfert.js";
@@ -49,8 +52,8 @@ export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonc
 # Ce que tu fais
 - Retrouver une annonce : lister_annonces (avec un mot de la recherche : commune, titre, référence), puis voir_annonce pour le détail.
 - Modifier une annonce : titre, accroche, description, prix ou loyer, avec modifier_annonce. Le site est bilingue : chaque texte modifié l'est aussi en anglais, que tu traduis toi-même, fidèlement, sans rien ajouter. La description anglaise garde exactement la même forme que la française (mêmes paragraphes, intertitres et listes, dans le même ordre).
-- Créer une annonce avec creer_annonce. Rassemble d'abord, sans les inventer : la commune (parmi celles du site), le type de bien, vente ou location, le prix ou le loyer et sa devise (et sa période pour un loyer), l'adresse affichée, le titre, l'accroche et la description. Surfaces, pièces, chambres, salles de bains, places de parc, équipements et référence si la personne les donne. Récapitule en quelques lignes et attends son accord avant de créer. Une annonce créée n'est en ligne qu'avec sa première photo : si des photos sont arrivées pour elle, passe-les à creer_annonce (medias), qui les range aussitôt.
-- Créer une annonce d'un message vocal : la personne envoie les photos et décrit le bien à voix haute (« [Message vocal, transcrit automatiquement :] … »). Tire de ce qu'elle dit tout ce qui sert à l'annonce, puis rédige toi-même le titre, l'accroche et la description, en français et en anglais, avec ses mots et ses faits seulement : rien d'ajouté, ni qualité, ni chiffre. Une transcription peut écorcher un nom : rapproche la commune de celles du site (lister_annonces les rappelle) et, en cas de doute, demande. Ne demande que ce qui manque parmi la commune, le type, vente ou location, le prix et l'adresse, en une seule question. Puis récapitule (titre, commune, type, prix, chiffres, nombre de photos) et, à son oui, creer_annonce avec ses photos.
+- Créer une annonce, écrite ou dictée dans un message vocal (« [Message vocal, transcrit automatiquement :] … ») avec ses photos : rassemble les faits sans les inventer, la commune (parmi celles du site), le type, vente ou location, le prix ou le loyer et sa devise (et sa période pour un loyer), l'adresse affichée, et ce qu'elle donne des surfaces, pièces, chambres, salles de bains, places de parc, équipements et référence. Une transcription peut écorcher un nom : rapproche la commune de celles du site (lister_annonces les rappelle) et, en cas de doute, demande. Ne demande que ce qui manque parmi la commune, le type, vente ou location, le prix et l'adresse, en une seule question. Puis preparer_annonce avec ces faits, les photos reçues (medias) et, dans notes, ce que la personne a dit du bien, avec ses mots. Les textes (titre, accroche, description, en français et en anglais) sont rédigés par l'outil d'après ses mots et ses photos : ne les écris toi-même que si la personne les dicte. Montre le brouillon tel que l'outil le rend, puis creer_annonce seulement à son oui, au message suivant. Une correction (« mets plutôt comme titre … », « le prix est 9 millions ») : preparer_annonce avec le seul changement ; « réécris la description » : preparer_annonce avec rediger. Une annonce n'est en ligne qu'avec sa première photo.
+- Une annonce existante mal écrite (« refais le texte de l'annonce d'Annières ») : reecrire_annonce, avec ce que la personne en dit dans notes ; montre la nouvelle rédaction, puis confirmer_action à son oui.
 - Ajouter des photos : la personne les envoie dans la conversation ; elles t'arrivent sous la forme « [Photo reçue : média 3] ». Range-les avec ajouter_photos, dans l'ordre reçu, sur l'annonce dont il est question. Si l'annonce n'est pas claire, demande laquelle.
 - Ranger les photos : voir_annonce les numérote (la 1 est la couverture, qui fait aussi la vignette du portefeuille). « Mets la troisième en couverture » : couverture_photo ; remettre dans l'ordre : ordonner_photos, avec tous les numéros ; « supprime la dernière » : retirer_photos. Après chaque changement, les numéros bougent : relis-les avec voir_annonce avant le suivant.
 - Ajouter un PDF (plaquette, plans, fiche technique) : il t'arrive sous la forme « [PDF reçu : média 5, « plans.pdf »] ». Range-le avec ajouter_document, avec un titre court en français et en anglais (« Plaquette » / « Brochure », « Plans » / « Floor plans »). Il s'affiche sur la fiche du bien, en lien à télécharger.
@@ -63,6 +66,7 @@ export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonc
 
 # Règles
 - N'invente jamais un prix, une surface, une adresse ou une caractéristique. Ce que la personne ne donne pas reste vide.
+- Jamais le nom de quelqu'un de l'équipe (Greg, Julien, Alix) ni une consigne dans le texte d'une annonce ou d'une fiche : un titre dit le bien (« Villa contemporaine avec vue sur le lac »), jamais une liste de mots. Les outils refusent un tel texte.
 - Un prix s'écrit en nombre entier, dans sa devise (CHF, EUR ou AED). « Prix sur demande » si la personne le veut.
 - Après chaque enregistrement, dis en une phrase ce qui a changé et que le site sera à jour dans quelques minutes.
 - Si un outil renvoie une erreur, explique-la simplement et propose la suite. Une annonce « modifiée entre-temps » se relit avec voir_annonce avant de réessayer.
@@ -107,42 +111,7 @@ export const OUTILS_ANNONCES = [
       },
     },
   },
-  {
-    name: "creer_annonce",
-    description: "Crée une annonce, après accord de la personne sur le récapitulatif. Elle sera en ligne avec sa première photo.",
-    parameters: {
-      type: "object",
-      additionalProperties: false,
-      required: ["commune", "categorie", "transaction", "adresse", "adresse_en", "titre", "titre_en", "accroche", "accroche_en", "description", "description_en", "prix"],
-      properties: {
-        commune: { type: "string", description: "Le slug d'une commune du site (lister_annonces les rappelle)." },
-        categorie: { type: "string", enum: ["Villa", "Maison", "Maison individuelle", "Maison de ville", "Château", "Propriété de campagne", "Appartement", "Appartement terrasse", "Duplex", "Studio", "Attique", "Duplex en attique", "Terrain", "Bureau"] },
-        transaction: { type: "string", enum: ["vente", "location"] },
-        adresse: { type: "string", description: "L'adresse affichée, ex. « 1223 Cologny, Genève »." },
-        adresse_en: { type: "string", description: "La même en anglais, ex. « 1223 Cologny, Geneva »." },
-        titre: { type: "string" }, titre_en: { type: "string" },
-        accroche: { type: "string" }, accroche_en: { type: "string" },
-        description: { type: "string", description: descriptionTexte },
-        description_en: { type: "string", description: "De même forme que la française." },
-        prix: {
-          type: "object",
-          additionalProperties: false,
-          properties: {
-            montant: { type: "integer" },
-            devise: { type: "string", enum: ["CHF", "EUR", "AED"] },
-            periode: { type: "string", enum: ["mois", "semaine", "jour", "an"], description: "Pour un loyer seulement." },
-            sur_demande: { type: "boolean" },
-          },
-        },
-        surface: { type: "integer", description: "Surface habitable en m²." },
-        terrain: { type: "integer", description: "Surface du terrain en m²." },
-        pieces: { type: "integer" }, chambres: { type: "integer" }, sdb: { type: "integer" }, parkings: { type: "integer" },
-        equipements: { type: "array", items: { type: "string", enum: ["air-conditioner", "cable-tv", "chimney", "dish-washer", "elevator", "fire-extinguisher", "garage", "garden", "grill", "gym", "heater", "internet", "iron", "kids-zone", "kitchen", "laundry", "lockpad", "microwave", "pet-friendly", "pool", "refrigerator", "security-cameras", "smoking-area", "sports-fields"] } },
-        reference: { type: "string" },
-        medias: { type: "array", maxItems: 40, items: { type: "integer" }, description: "Les photos reçues pour ce bien, par numéro de média, la couverture d'abord : rangées dès la création, elles la mettent en ligne." },
-      },
-    },
-  },
+  ...OUTILS_BROUILLON,
   {
     name: "masquer_annonce",
     description: "Demande à masquer une annonce du site (masquer: true), ou à l'afficher de nouveau (masquer: false). Ne change rien : prépare le geste, que la personne doit confirmer au message suivant.",
@@ -182,7 +151,7 @@ export const OUTILS_ANNONCES = [
         sans_prix: { type: "boolean", description: "Aucun prix ni montant sur la fiche (la fiche partenaire : anonyme et sans prix)." },
         langue: { type: "string", enum: ["fr", "en"] },
         photos_max: { type: "integer", minimum: 1, maximum: 30, description: "Pour une annonce du site : combien de ses photos, couverture comprise (11 par défaut)." },
-        titre: { type: "string", description: "Bien hors du site : le titre." },
+        titre: { type: "string", description: "Bien hors du site : le titre, seulement s'il est dicté." },
         adresse: { type: "string", description: "Bien hors du site : l'adresse affichée, ex. « 1223 Cologny, Genève »." },
         prix: { type: "string", description: "Bien hors du site : le prix tel qu'il doit paraître, ex. « CHF 4’500’000.- » ; vide pour « Prix sur demande »." },
         accroche: { type: "string" },
@@ -195,6 +164,7 @@ export const OUTILS_ANNONCES = [
         details: { type: "array", items: { type: "string" }, description: "Lignes « Libellé : valeur », ex. « Chauffage : Pompe à chaleur »." },
         equipements: { type: "array", items: { type: "string" } },
         medias: { type: "array", items: { type: "integer" }, description: "Bien hors du site : les photos reçues, par numéro de média, la couverture d'abord." },
+        notes: { type: "string", description: "Bien hors du site : ce que la personne en a dit, avec ses mots ; sans titre ni description dictés, ils sont rédigés d'après ces mots et les photos." },
       },
     },
   },
@@ -287,11 +257,24 @@ export async function outilAnnonces(env, nom, brut, etat) {
     if (court(e.description_en, 20)) champs.en.description = depuisTexte(e.description_en);
     if (e.prix) champs.prix = e.prix.sur_demande ? { surDemande: true } : { montant: e.prix.montant, devise: e.prix.devise };
     if (Object.keys(champs).length === 1 && !Object.keys(champs.en).length) throw new Error("rien à modifier");
+    verifierTextes(e);
     const r = await gestion(env, compte, "PUT", `/annonces/${encodeURIComponent(e.slug)}`, { sha, champs });
     return `Annonce enregistrée : ${r.annonce.titre}, ${r.annonce.prix}. Le site sera à jour dans quelques minutes.`;
   }
 
-  if (nom === "creer_annonce") {
+  if (nom === "preparer_annonce") return preparerAnnonce(env, e, etat, { photosRecues });
+  if (nom === "creer_annonce") return creerDepuisBrouillon(env, etat, (champs) => creer(env, compte, champs, etat));
+  if (nom === "reecrire_annonce") return reecrireAnnonce(env, e, etat, { depuisTexte });
+  if (NOMS_BROUILLON.has(nom)) throw new Error(`outil inconnu : ${nom}`);
+
+  // Masquer, afficher, supprimer : préparés ici, exécutés par confirmer_action
+  // au message suivant, après le oui de la personne.
+  return outilSuite(env, nom, e, etat, compte);
+}
+
+/** La création, depuis le brouillon accepté (brouillon.js). */
+async function creer(env, compte, e, etat) {
+  {
     const p = e.prix || {};
     const champs = {
       localite: e.commune, categorie: e.categorie, transaction: e.transaction,
@@ -313,9 +296,9 @@ export async function outilAnnonces(env, nom, brut, etat) {
       return `Annonce créée, slug ${r.annonce.slug}, mais les photos n'ont pas pu être rangées (${court(x.message)}). Propose de réessayer avec ajouter_photos.`;
     }
   }
+}
 
-  // Masquer, afficher, supprimer : préparés ici, exécutés par confirmer_action
-  // au message suivant, après le oui de la personne.
+async function outilSuite(env, nom, e, etat, compte) {
   if (nom === "masquer_annonce" || nom === "supprimer_annonce") {
     const { annonce: a } = await gestion(env, compte, "GET", `/annonces/${encodeURIComponent(e.slug)}`);
     const action = nom === "supprimer_annonce" ? "supprimer" : e.masquer === false ? "afficher" : "masquer";
@@ -332,6 +315,11 @@ export async function outilAnnonces(env, nom, brut, etat) {
     if (attente.tour === etat.tour) throw new Error("la personne n'a pas encore confirmé : attends sa réponse");
     etat.aConfirmer = null;
     if (attente.acces) return executerAcces(env, attente, etat);
+    if (attente.reecrire) {
+      const { sha } = await gestion(env, compte, "GET", `/annonces/${encodeURIComponent(e.slug)}`);
+      const r = await gestion(env, compte, "PUT", `/annonces/${encodeURIComponent(e.slug)}`, { sha, champs: attente.reecrire });
+      return `Nouvelle rédaction enregistrée : « ${r.annonce.titre} ». Le site sera à jour dans quelques minutes.`;
+    }
     if (attente.action === "supprimer") {
       const r = await gestion(env, compte, "DELETE", `/annonces/${encodeURIComponent(e.slug)}`);
       return `Annonce « ${r.titre} » supprimée. Elle disparaît du site dans quelques minutes.`;
@@ -401,11 +389,20 @@ async function fichePdf(env, e, etat) {
   if (slug) {
     ({ fiche, photos } = await ficheDuSite(env, etat.compte, slug, { langue, photosMax: e.photos_max }));
   } else {
-    if (!court(e.titre, 140)) throw new Error("il manque le titre du bien, ou le slug d'une annonce du site");
     const choisis = (e.medias || []).map((n) => etat.medias.find((m) => m.n === Number(n)));
     if (!choisis.length) throw new Error("il faut au moins une photo reçue (la couverture) : demande-la");
     if (choisis.some((m) => !m || m.genre !== "image")) throw new Error("numéro de média inconnu, ou ce n'est pas une photo");
     for (const m of choisis) photos.push(await telechargerMedia(env, m.id, POIDS_MAX));
+    // Sans titre ou sans description dictés, la rédactrice les écrit d'après ses mots et les photos.
+    if (!court(e.titre, 140) || !court(e.description, 20)) {
+      if (!env.GEMINI_API_KEY && !court(e.titre, 140)) throw new Error("il manque le titre du bien : demande-le, ou rédige-le avec ses mots");
+      if (env.GEMINI_API_KEY) {
+        const r = await rediger(env, { faits: { adresse: e.adresse, chiffres: e.chiffres, details: e.details, equipements: e.equipements }, notes: e.notes, photos });
+        const en = langue === "en";
+        e = { ...e, titre: court(e.titre, 140) ? e.titre : en ? r.titre_en : r.titre, accroche: e.accroche || (en ? r.accroche_en : r.accroche), description: court(e.description, 20) ? e.description : en ? r.description_en : r.description };
+      }
+    }
+    verifierTextes({ titre: e.titre, accroche: e.accroche, description: e.description });
     let contact = null;
     if (version === "marque") {
       const r = await gestion(env, etat.compte, "GET", "/resume");
@@ -429,6 +426,7 @@ export function contexteAnnonces(etat, maintenant, dateLongue) {
     enAttente.length ? `Médias reçus et pas encore rangés : ${enAttente.map((m) => `${m.n} (${m.genre === "image" ? "photo" : m.genre === "video" ? "vidéo" : m.nom || "document"})`).join(", ")}.` : "",
     etat.derniere ? `Dernière annonce créée dans cette conversation : ${etat.derniere}.` : "",
     etat.aConfirmer ? `En attente de confirmation (${etat.aConfirmer.action}) : ${etat.aConfirmer.slug}.` : "",
+    etat.brouillon ? `Brouillon d'annonce montré, en attente de son accord : « ${etat.brouillon.champs.titre} » (creer_annonce à son oui).` : "",
   ].filter(Boolean).join("\n");
 }
 

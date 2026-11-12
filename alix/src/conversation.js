@@ -35,6 +35,16 @@ const ECRIT = 20_000;
 const dateCourte = (ms) => new Intl.DateTimeFormat("fr-CH", { timeZone: "Europe/Zurich", day: "numeric", month: "long" }).format(ms);
 const SECOURS = "Je n'ai pas pu traiter votre demande. Réessayez dans un instant.";
 
+// Ce qu'Alix envoie à un outil, pour les journaux du Worker : chaque texte
+// raccourci, jamais un mot de passe (retrouver ce qui s'est passé, comme pour
+// « Annières, Greg, Julien »).
+const SECRET = /mot_?de_?passe|password|motdepasse|cle|token/i;
+export function journalOutil(e) {
+  const court = (v) => (typeof v === "string" ? (v.length > 160 ? `${v.slice(0, 160)}…` : v) : v);
+  const propre = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, SECRET.test(k) ? "(masqué)" : v && typeof v === "object" && !Array.isArray(v) ? propre(v) : Array.isArray(v) ? v.slice(0, 12).map(court) : court(v)]));
+  return JSON.stringify(propre(e)).slice(0, 1500);
+}
+
 const nouvelle = () => ({ historique: [], derniere: 0, annonces: { medias: [], aConfirmer: null, derniere: null, tour: 0 } });
 
 export class Conversation extends Agent {
@@ -251,7 +261,7 @@ export class Conversation extends Agent {
         consignes: [CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_PARTENAIRES, rappel].filter(Boolean).join("\n\n"),
         outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES],
         executer: (nom, e) => {
-          console.log("outil", nom);
+          console.log("outil", nom, journalOutil(e));
           if (NOMS_MEMOIRE.has(nom)) return memoire.outil(nom, e);
           if (NOMS_PARTENAIRES.has(nom)) return outilPartenaires(env, nom, e, { numero, compte });
           if (nom === OUTIL_RECHERCHE.name) return chercherBiens(env, compte, e);

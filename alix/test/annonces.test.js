@@ -71,9 +71,9 @@ test("la recherche ignore les accents et trouve une référence", async () => {
 
 test("modifier relit la version, puis envoie les seuls champs donnés, dans les deux langues", async () => {
   const requetes = reseau();
-  const r = await outilAnnonces(ENV, "modifier_annonce", { slug: "cologny-villa", titre: "Nouveau", titre_en: "New", accroche: "", prix: { montant: 4000000, devise: "CHF" } }, etat());
+  const r = await outilAnnonces(ENV, "modifier_annonce", { slug: "cologny-villa", titre: "Nouvelle villa face au lac", titre_en: "New villa facing the lake", accroche: "", prix: { montant: 4000000, devise: "CHF" } }, etat());
   const put = requetes.find((q) => q.methode === "PUT");
-  assert.deepEqual(JSON.parse(put.corps), { sha: "sha-1", champs: { titre: "Nouveau", en: { titre: "New" }, prix: { montant: 4000000, devise: "CHF" } } });
+  assert.deepEqual(JSON.parse(put.corps), { sha: "sha-1", champs: { titre: "Nouvelle villa face au lac", en: { titre: "New villa facing the lake" }, prix: { montant: 4000000, devise: "CHF" } } });
   assert.match(r, /Nouveau, CHF 4’000’000/);
 });
 
@@ -83,14 +83,21 @@ test("une description se convertit en blocs, et retour", () => {
   assert.deepEqual(depuisTexte(versTexte(depuisTexte(texte))), depuisTexte(texte));
 });
 
+// Créer : le brouillon d'abord (preparer_annonce), puis, au message suivant, creer_annonce.
+async function creer(e, champs) {
+  const brouillon = await outilAnnonces(ENV, "preparer_annonce", champs, e);
+  e.tour += 1;
+  return { brouillon, cree: await outilAnnonces(ENV, "creer_annonce", {}, e) };
+}
+
 test("créer envoie l'annonce complète et retient son slug", async () => {
   const requetes = reseau();
   const e = etat();
-  await outilAnnonces(ENV, "creer_annonce", {
-    commune: "cologny", categorie: "Villa", transaction: "location", adresse: "1223 Cologny, Genève", adresse_en: "1223 Cologny, Geneva",
-    titre: "T", titre_en: "T", accroche: "A", accroche_en: "A", description: "Un.\n\n- x\n- y", description_en: "One.\n\n- x\n- y",
+  await creer(e, {
+    commune: "cologny", categorie: "Villa", transaction: "location", adresse: "1223 Cologny, Genève",
+    titre: "Villa familiale avec jardin", titre_en: "Family villa with a garden", accroche: "A", accroche_en: "A", description: "Un.\n\n- x\n- y", description_en: "One.\n\n- x\n- y",
     prix: { montant: 25000, devise: "CHF", periode: "mois" }, chambres: 4,
-  }, e);
+  });
   const champs = JSON.parse(requetes.at(-1).corps).champs;
   assert.equal(champs.localite, "cologny");
   assert.deepEqual(champs.description, ["Un.", ["liste", ["x", "y"]]]);
@@ -111,7 +118,7 @@ const medias = (n) => Array.from({ length: n }, (_, i) => ({ n: i + 1, id: `medi
 test("annonce dictée : créée puis ses photos rangées, dans l'ordre reçu, en un tour", async () => {
   const requetes = reseau();
   const e = etat({ medias: medias(3) });
-  const r = await outilAnnonces(ENV, "creer_annonce", { ...DICTEE, medias: [1, 2, 3] }, e);
+  const { cree: r } = await creer(e, { ...DICTEE, medias: [1, 2, 3] });
   assert.match(r, /Annonce créée, slug cologny-nouvelle, avec 3 photo\(s\) : elle sera en ligne/);
   const ordre = requetes.map((q) => q.url.replace("https://fourseasonsproperties.ch/api/gestion", "")).filter((u) => !u.startsWith("http"));
   assert.deepEqual(ordre, ["/annonces", "/annonces/cologny-nouvelle/photos"]);
@@ -122,10 +129,10 @@ test("annonce dictée : créée puis ses photos rangées, dans l'ordre reçu, en
 
 test("annonce dictée : un numéro de média faux n'écrit rien ; plus de 20 photos partent en deux envois", async () => {
   let requetes = reseau();
-  await assert.rejects(outilAnnonces(ENV, "creer_annonce", { ...DICTEE, medias: [1, 9] }, etat({ medias: medias(2) })), /inconnu/);
+  await assert.rejects(outilAnnonces(ENV, "preparer_annonce", { ...DICTEE, medias: [1, 9] }, etat({ medias: medias(2) })), /inconnu/);
   assert.equal(requetes.length, 0);
   requetes = reseau();
-  const r = await outilAnnonces(ENV, "creer_annonce", { ...DICTEE, medias: medias(25).map((m) => m.n) }, etat({ medias: medias(25) }));
+  const { cree: r } = await creer(etat({ medias: medias(25) }), { ...DICTEE, medias: medias(25).map((m) => m.n) });
   assert.equal(requetes.filter((q) => q.url.endsWith("/photos")).length, 2);
   assert.match(r, /avec 5 photo\(s\)/, "le nombre que rend la gestion après le dernier envoi");
 });
@@ -225,5 +232,5 @@ test("photos et documents reçus gardent leur identifiant chez Meta", () => {
 
 test("les outils des courtiers ont des noms distincts de ceux du support", () => {
   const noms = OUTILS_ANNONCES.map((o) => o.name);
-  assert.deepEqual(noms, ["lister_annonces", "voir_annonce", "modifier_annonce", "creer_annonce", "masquer_annonce", "supprimer_annonce", "confirmer_action", "ajouter_photos", "fiche_pdf", "ajouter_document", "message_client", "couverture_photo", "ordonner_photos", "retirer_photos", "acces_annonce", "mot_de_passe_site", "envoyer_mot_de_passe", "ajouter_video", "envoyer_video", "retirer_video"]);
+  assert.deepEqual(noms, ["lister_annonces", "voir_annonce", "modifier_annonce", "preparer_annonce", "creer_annonce", "reecrire_annonce", "masquer_annonce", "supprimer_annonce", "confirmer_action", "ajouter_photos", "fiche_pdf", "ajouter_document", "message_client", "couverture_photo", "ordonner_photos", "retirer_photos", "acces_annonce", "mot_de_passe_site", "envoyer_mot_de_passe", "ajouter_video", "envoyer_video", "retirer_video"]);
 });

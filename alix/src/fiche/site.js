@@ -9,7 +9,7 @@ const PHOTOS_FICHE = 11;
 const normaliser = (r) => String(r ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 
 /** Une photo du site, lue sous la gestion avec la clé d'Alix. */
-async function photoDuSite(env, compte, chemin) {
+export async function photoDuSite(env, compte, chemin) {
   const r = await fetch(`${env.GESTION_URL.replace(/\/$/, "")}${chemin}`, {
     headers: { authorization: `Bearer ${env.GESTION_ALIX_CLE}`, "x-gestion-compte": compte },
   });
