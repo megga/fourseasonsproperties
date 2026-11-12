@@ -444,11 +444,20 @@ cas("pas celui du bien d'un autre courtier",
 const unePublique = gh.donnees().annonces.find((a) => !a.prive && a.photos.length);
 const luPublic = (await appel(`/api/gestion/annonces/${unePublique.slug}/acces`, { entetes: alix() })).corps;
 cas("un bien public n'a pas de mot de passe à transmettre", luPublic.prive === false && luPublic.motDePasse === null);
-cas("Alix n'écrit toujours aucun mot de passe, ni ne lit celui du site",
-  (await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: alix(), corps: { prive: true, motDePasse: "Alix-Change-1" } })).status === 403
-  && (await appel("/api/gestion/acces/site", { methode: "PUT", entetes: alix(), corps: { motDePasse: "Alix-Change-1" } })).status === 403
-  && (await appel("/api/gestion/acces", { entetes: alix() })).status === 403
+cas("Alix ne relit pas la liste des mots de passe, ni donc celui du site",
+  (await appel("/api/gestion/acces", { entetes: alix() })).status === 403);
+cas("par Alix, un courtier ne change ni celui du site ni le bien d'un autre",
+  (await appel("/api/gestion/acces/site", { methode: "PUT", entetes: alix("lea@fourseasonsproperties.ch"), corps: { motDePasse: "Alix-Change-1" } })).status === 403
+  && (await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: alix("lea@fourseasonsproperties.ch"), corps: { prive: true, motDePasse: "Alix-Change-1" } })).status === 403
   && (await appel(`/api/gestion/annonces/${OFF}/acces`, { entetes: greg })).corps.motDePasse === "Capite-2027");
+const bienParAlix = await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: alix(), corps: { prive: true, motDePasse: "Alix-Change-1" } });
+cas("Alix change le mot de passe d'un bien de Grégory, sans commit",
+  bienParAlix.status === 200 && gh.commits.length === 0
+  && (await appel(`/api/gestion/annonces/${OFF}/acces`, { entetes: greg })).corps.motDePasse === "Alix-Change-1"
+  && (await entrer(`/property/${OFF}`, "Alix-Change-1")).status === 303);
+const siteParAlix = await appel("/api/gestion/acces/site", { methode: "PUT", entetes: alix(), corps: { motDePasse: "Alix-Site-2027" } });
+cas("Alix change celui du site au nom de Grégory (administrateur)",
+  siteParAlix.status === 200 && (await entrer("/", "Alix-Site-2027")).status === 303 && (await entrer("/", "Lac-Leman-2027")).status === 401);
 cas("une annonce inconnue n'a pas de mot de passe",
   (await appel("/api/gestion/annonces/inconnue/acces", { entetes: alix() })).status === 404);
 

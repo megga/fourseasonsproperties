@@ -47,7 +47,7 @@ export async function messageClient(env, e, etat, fichePdf) {
   const { fiche } = await gestion(env, etat.compte, "GET", `/annonces/${slug}/fiche?langue=${langue}`);
   const acces = await gestion(env, etat.compte, "GET", `/annonces/${slug}/acces`);
   const lien = `${env.GESTION_URL.replace(/\/$/, "")}${langue === "en" ? "/en" : ""}/property/${e.slug}`;
-  if (acces.prive && !acces.motDePasse) throw new Error("ce bien est privé mais n'a pas encore de mot de passe : il se choisit dans la gestion (bouton « Accès »)");
+  if (acces.prive && !acces.motDePasse) throw new Error("ce bien est verrouillé mais sans mot de passe enregistré : propose acces_annonce (changer)");
   await envoyerTexte(env, etat.numero, texteClient(fiche, { lien, motDePasse: acces.prive ? acces.motDePasse : null, langue }));
   const avecFiche = e.fiche !== false;
   if (avecFiche) await fichePdf(env, { slug: e.slug, langue, version: e.version || "marque" }, etat);

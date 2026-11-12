@@ -525,8 +525,9 @@ gestion du numéro, et a donc ses droits.
 | `src/memoire.js` | la mémoire durable : table `souvenirs`, outils retenir, oublier, souvenirs |
 | `src/initiative.js` | les rappels demandés (`schedule()` du SDK) et le point demandé |
 | `src/recherche.js` | la recherche par critères (`chercher_biens`) |
+| `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `test/` | 96 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
+| `test/` | 101 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
@@ -545,6 +546,17 @@ modèle Meta `MODELE_RAPPEL` s'il est réglé et approuvé, sinon il attend son
 prochain message et part avant la réponse. « Fais-moi le point » : demandes
 du site des 7 derniers jours, ses annonces sans photo ou masquées, affaires en
 cours et clients en mémoire, rappels prévus. Jamais de point automatique.
+
+**Les mots de passe sur WhatsApp.** « Mets la villa de Cologny sous mot de
+passe », « change-le », « enlève le mot de passe », « change celui du site » :
+Alix prépare le geste et attend un oui au message suivant (`confirmer_action`).
+Au oui, elle crée le mot de passe (deux mots et quatre chiffres, comme
+« Saphir-Rive-4821 », ou celui que la personne a dicté), l'enregistre par la
+gestion (`PUT /api/gestion/annonces/<slug>/acces`, `PUT /api/gestion/acces/site`)
+avec les droits du compte (celui du site : administrateur seulement), puis
+l'envoie seul dans la conversation, prêt à copier. DeepSeek ne le voit pas.
+`envoyer_mot_de_passe` renvoie celui d'un bien verrouillé ; Alix ne relit
+jamais celui du site, elle le change.
 
 **Chercher un bien pour un client.** « Qu'est-ce que j'ai à Cologny, 5 chambres,
 jusqu'à 9 millions, avec piscine ? » : `chercher_biens` filtre le résumé de la
