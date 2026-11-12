@@ -304,6 +304,9 @@ cas("un courtier ne masque pas l'annonce d'un autre",
 const donneesGestion = (await appel("/api/gestion/donnees", { entetes: alix() })).corps;
 cas("la gestion voit toujours l'annonce masquée, marquée comme telle",
   donneesGestion.annonces.some((a) => a.slug === aMasquer.slug && a.masquee === true));
+cas("Alix la retrouve masquée, dans le résumé et dans le détail",
+  (await appel("/api/gestion/resume", { entetes: alix() })).corps.annonces.some((a) => a.slug === aMasquer.slug && a.masquee === true)
+  && (await appel(`/api/gestion/annonces/${aMasquer.slug}`, { entetes: alix() })).corps.annonce.masquee === true);
 res = await visibilite(aMasquer.slug, false);
 dd = gh.donnees();
 cas("afficher : elle revient, et « masquees » disparaît quand elle est vide",

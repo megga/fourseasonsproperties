@@ -54,7 +54,8 @@ export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonc
 - Faire une fiche PDF (« tu peux me faire une annonce en PDF ? ») : dis oui, et propose les deux chemins : une annonce du site (laquelle ?), ou ses photos et sa description envoyées ici. Demande aussi, si ce n'est pas dit : à ses couleurs (logo Four Seasons Properties et ses coordonnées) ou anonyme (ni logo ni coordonnées), en français ou en anglais. Puis fiche_pdf : le PDF lui arrive dans la conversation. Pour un bien hors du site, attends les photos (la première fait la couverture) et ne remplis que ce qu'il a donné.
 - Les demandes d'information du site t'arrivent seules : tu les transmets au courtier avec une réponse prête, sans qu'il ait rien à demander. S'il veut une autre réponse, rédige-la, sans rien affirmer du bien que l'annonce ne dise.
 - Envoyer un bien à un client (« envoie la villa de Cologny à un client ») : message_client. Il reçoit un message à transférer tel quel (lien, chiffres clés, prix, et le mot de passe si le bien est privé), puis la fiche PDF. Ne demande pas qui est le client ; la langue seulement si elle n'est pas claire (français par défaut).
-- Retirer une annonce du site : supprimer_annonce. L'outil te demande de faire confirmer : redis le titre et la commune du bien et demande un oui explicite. Ce n'est qu'au message suivant, si la personne confirme, que tu appelles confirmer_suppression.
+- Retirer une annonce du site (« retire-la du site », « enlève-la », « cache-la ») : masquer_annonce, avec masquer à true. Elle quitte le site mais reste dans la gestion, et revient d'un geste : masquer_annonce, avec masquer à false. Supprimer pour de bon : supprimer_annonce, seulement si la personne dit explicitement « supprime-la définitivement » ; dans le doute, masque. lister_annonces signale les annonces masquées.
+- Masquer, afficher, supprimer : toujours après confirmation. L'outil te le demande : redis le titre et la commune du bien, ce qui va se passer, et demande un oui explicite. Ce n'est qu'au message suivant, si la personne confirme, que tu appelles confirmer_action.
 
 # Règles
 - N'invente jamais un prix, une surface, une adresse ou une caractéristique. Ce que la personne ne donne pas reste vide.
@@ -138,13 +139,18 @@ export const OUTILS_ANNONCES = [
     },
   },
   {
+    name: "masquer_annonce",
+    description: "Demande à masquer une annonce du site (masquer: true), ou à l'afficher de nouveau (masquer: false). Ne change rien : prépare le geste, que la personne doit confirmer au message suivant.",
+    parameters: { type: "object", additionalProperties: false, required: ["slug", "masquer"], properties: { slug: { type: "string" }, masquer: { type: "boolean" } } },
+  },
+  {
     name: "supprimer_annonce",
-    description: "Demande à retirer une annonce du site. Ne retire rien : prépare la suppression, que la personne doit confirmer au message suivant.",
+    description: "Demande à supprimer définitivement une annonce, seulement si la personne l'a dit explicitement. Ne supprime rien : prépare la suppression, que la personne doit confirmer au message suivant.",
     parameters: { type: "object", additionalProperties: false, required: ["slug"], properties: { slug: { type: "string" } } },
   },
   {
-    name: "confirmer_suppression",
-    description: "Retire l'annonce du site, seulement après un oui explicite de la personne à ta demande de confirmation.",
+    name: "confirmer_action",
+    description: "Exécute le geste préparé (masquer, afficher ou supprimer), seulement après un oui explicite de la personne à ta demande de confirmation.",
     parameters: { type: "object", additionalProperties: false, required: ["slug"], properties: { slug: { type: "string" } } },
   },
   {
@@ -221,9 +227,9 @@ export function depuisTexte(texte) {
     });
 }
 
-const ligne = (a) => `${a.slug} | ${a.titre}, ${a.localite} | ${a.prix} | ${a.photos} photo(s)${a.documents ? `, ${a.documents} PDF` : ""}${a.enLigne ? "" : " | pas encore en ligne"}${a.offMarket ? " | off-market" : ""}`;
+const ligne = (a) => `${a.slug} | ${a.titre}, ${a.localite} | ${a.prix} | ${a.photos} photo(s)${a.documents ? `, ${a.documents} PDF` : ""}${a.masquee ? " | masquée" : a.enLigne ? "" : " | pas encore en ligne"}${a.offMarket ? " | off-market" : ""}`;
 
-/** L'outil demandé par Alix. `etat` : {compte, moi, medias, aSupprimer, tour}. */
+/** L'outil demandé par Alix. `etat` : {compte, moi, medias, aConfirmer, tour}. */
 export async function outilAnnonces(env, nom, brut, etat) {
   const compte = etat.compte;
   // Ce qui part sur le site passe par la même règle que les messages.
@@ -293,19 +299,31 @@ export async function outilAnnonces(env, nom, brut, etat) {
     }
   }
 
-  if (nom === "supprimer_annonce") {
+  // Masquer, afficher, supprimer : préparés ici, exécutés par confirmer_action
+  // au message suivant, après le oui de la personne.
+  if (nom === "masquer_annonce" || nom === "supprimer_annonce") {
     const { annonce: a } = await gestion(env, compte, "GET", `/annonces/${encodeURIComponent(e.slug)}`);
-    etat.aSupprimer = { slug: a.slug, tour: etat.tour };
-    return `À confirmer : « ${a.titre} », ${a.localite} (${a.prix}). Demande un oui explicite ; n'appelle confirmer_suppression qu'au message suivant, après ce oui.`;
+    const action = nom === "supprimer_annonce" ? "supprimer" : e.masquer === false ? "afficher" : "masquer";
+    if (action === "masquer" && a.masquee) return `« ${a.titre} » est déjà masquée.`;
+    if (action === "afficher" && !a.masquee) return `« ${a.titre} » est déjà sur le site.`;
+    etat.aConfirmer = { action, slug: a.slug, tour: etat.tour };
+    const effet = { masquer: "elle quitte le site et reste dans la gestion", afficher: "elle revient sur le site", supprimer: "elle quitte le site et la gestion, définitivement" }[action];
+    return `À confirmer (${action}) : « ${a.titre} », ${a.localite} (${a.prix}) ; ${effet}. Demande un oui explicite ; n'appelle confirmer_action qu'au message suivant, après ce oui.`;
   }
 
-  if (nom === "confirmer_suppression") {
-    const attente = etat.aSupprimer;
-    if (!attente || attente.slug !== e.slug) throw new Error("aucune suppression demandée pour cette annonce : appelle d'abord supprimer_annonce");
+  if (nom === "confirmer_action") {
+    const attente = etat.aConfirmer;
+    if (!attente || attente.slug !== e.slug) throw new Error("aucun geste préparé pour cette annonce : appelle d'abord masquer_annonce ou supprimer_annonce");
     if (attente.tour === etat.tour) throw new Error("la personne n'a pas encore confirmé : attends sa réponse");
-    etat.aSupprimer = null;
-    const r = await gestion(env, compte, "DELETE", `/annonces/${encodeURIComponent(e.slug)}`);
-    return `Annonce « ${r.titre} » retirée du site. Elle disparaît dans quelques minutes ; elle reste récupérable dans l'historique.`;
+    etat.aConfirmer = null;
+    if (attente.action === "supprimer") {
+      const r = await gestion(env, compte, "DELETE", `/annonces/${encodeURIComponent(e.slug)}`);
+      return `Annonce « ${r.titre} » supprimée. Elle disparaît du site dans quelques minutes.`;
+    }
+    const r = await gestion(env, compte, "PUT", `/annonces/${encodeURIComponent(e.slug)}/visibilite`, { masquee: attente.action === "masquer" });
+    return attente.action === "masquer"
+      ? `Annonce « ${r.annonce.titre} » masquée : elle quitte le site dans quelques minutes et reste dans la gestion.`
+      : `Annonce « ${r.annonce.titre} » de nouveau affichée : elle revient sur le site dans quelques minutes.`;
   }
 
   if (nom === "ajouter_photos") {
@@ -411,7 +429,7 @@ export function contexteAnnonces(etat, maintenant, dateLongue) {
     `Contexte : ${dateLongue(maintenant)} à Genève. Tu parles au compte de gestion ${etat.compte}.`,
     enAttente.length ? `Médias reçus et pas encore rangés : ${enAttente.map((m) => `${m.n} (${m.genre === "image" ? "photo" : m.nom || "document"})`).join(", ")}.` : "",
     etat.derniere ? `Dernière annonce créée dans cette conversation : ${etat.derniere}.` : "",
-    etat.aSupprimer ? `Suppression en attente de confirmation : ${etat.aSupprimer.slug}.` : "",
+    etat.aConfirmer ? `En attente de confirmation (${etat.aConfirmer.action}) : ${etat.aConfirmer.slug}.` : "",
   ].filter(Boolean).join("\n");
 }
 

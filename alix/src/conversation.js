@@ -19,7 +19,7 @@ const PAR_JOUR = 400; // messages traités par jour et par numéro
 const ECRIT = 20_000;
 const SECOURS = "Je n'ai pas pu traiter votre demande. Réessayez dans un instant.";
 
-const nouvelle = () => ({ historique: [], derniere: 0, annonces: { medias: [], aSupprimer: null, derniere: null, tour: 0 } });
+const nouvelle = () => ({ historique: [], derniere: 0, annonces: { medias: [], aConfirmer: null, derniere: null, tour: 0 } });
 
 export class Conversation extends DurableObject {
   // Appelé par le Worker pour chaque message reçu.
