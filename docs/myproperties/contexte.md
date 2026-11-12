@@ -410,8 +410,10 @@ Ils sont rangés chiffrés dans R2 (`acces/mots-de-passe.json`, clé tirée de
 `MYPROPERTIES_OFFMARKET_<CLE>`) ne servent plus que de repli, tant qu'aucun
 mot de passe n'a été fixé dans la gestion. Changer un mot de passe ferme la
 porte à ceux qui étaient entrés avec l'ancien. Passer un bien en privé ou en
-public est un commit : le site se refait en quelques minutes. Alix ne lit ni
-ne change les mots de passe.
+public est un commit : le site se refait en quelques minutes. Alix n'en
+change aucun ; elle lit seulement celui d'un bien privé, pour le courtier du
+bien ou un admin, afin de le joindre au message à transférer à un client
+(jamais celui du site).
 
 **Le circuit.** Enregistrer = un commit de `config/myproperties-objets.json`
 sur `main` par l'API GitHub (« git data » : le fichier dépasse 1 Mo, au-delà
@@ -502,11 +504,12 @@ gestion du numéro, et a donc ses droits.
 | `src/entree.js` | le webhook transmis : signature, tri des numéros ; les demandes du site |
 | `src/demandes.js` | les demandes d'information, au courtier du bien |
 | `src/gestion.js` | l'appel à `/api/gestion/…`, avec la clé et le compte |
+| `src/transfert.js` | le message prêt à transférer à un client |
 | `src/conversation.js`, `src/message.js` | une conversation par numéro, ce qu'Alix lit d'un tour |
 | `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
 | `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
 | `src/meta.js`, `src/vocal.js`, `src/agent.js` | WhatsApp, vocaux, boucle de l'agent |
-| `test/` | 47 cas (`npm test` dans `alix/`) |
+| `test/` | 51 cas (`npm test` dans `alix/`) |
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
 une annonce du site ou les photos et la description envoyées dans la
@@ -519,6 +522,15 @@ texte ; détails et équipements ; photos deux par page). Titres, chiffres, prix
 annonce du site, les mots viennent de `/api/gestion/annonces/<slug>/fiche`
 (`gestion/fiche.mjs`, avec les traductions du site) ; un mandat off-market
 n'y donne que sa commune.
+
+**Le message prêt à transférer.** « Envoie la villa de Cologny à un client » :
+Alix envoie dans la conversation un message à faire suivre tel quel (titre,
+adresse, chiffres clés, prix, lien de la fiche dans la langue du client et,
+pour un bien privé, son mot de passe, lu par
+`GET /api/gestion/annonces/<slug>/acces`), puis la fiche PDF. Le mot de passe
+ne passe que dans ce message, jamais par DeepSeek. Le lien d'un bien public
+demande aussi le mot de passe du site, qu'Alix ne connaît pas : elle le
+rappelle.
 
 **Les demandes d'information.** Une demande laissée sur une fiche est rangée
 dans R2 puis transmise à Alix (`gestion/demandes.mjs` → liaison de service

@@ -19,6 +19,7 @@ import { composerFiche } from "./fiche/pdf.js";
 import { ficheLibre } from "./fiche/libre.js";
 import { sansArtefactsProfond } from "./typographie.js";
 import { court, gestion } from "./gestion.js";
+import { OUTIL_TRANSFERT, messageClient } from "./transfert.js";
 
 /** L'adresse du compte de gestion de ce numéro, ou null pour tout autre numéro. */
 export function compteDe(env, numero) {
@@ -49,6 +50,7 @@ export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonc
 - Ajouter un PDF (plaquette, plans, fiche technique) : il t'arrive sous la forme « [PDF reçu : média 5, « plans.pdf »] ». Range-le avec ajouter_document, avec un titre court en français et en anglais (« Plaquette » / « Brochure », « Plans » / « Floor plans »). Il s'affiche sur la fiche du bien, en lien à télécharger.
 - Faire une fiche PDF (« tu peux me faire une annonce en PDF ? ») : dis oui, et propose les deux chemins : une annonce du site (laquelle ?), ou ses photos et sa description envoyées ici. Demande aussi, si ce n'est pas dit : à ses couleurs (logo Four Seasons Properties et ses coordonnées) ou anonyme (ni logo ni coordonnées), en français ou en anglais. Puis fiche_pdf : le PDF lui arrive dans la conversation. Pour un bien hors du site, attends les photos (la première fait la couverture) et ne remplis que ce qu'il a donné.
 - Les demandes d'information du site t'arrivent seules : tu les transmets au courtier avec une réponse prête, sans qu'il ait rien à demander. S'il veut une autre réponse, rédige-la, sans rien affirmer du bien que l'annonce ne dise.
+- Envoyer un bien à un client (« envoie la villa de Cologny à un client ») : message_client. Il reçoit un message à transférer tel quel (lien, chiffres clés, prix, et le mot de passe si le bien est privé), puis la fiche PDF. Ne demande pas qui est le client ; la langue seulement si elle n'est pas claire (français par défaut).
 - Retirer une annonce du site : supprimer_annonce. L'outil te demande de faire confirmer : redis le titre et la commune du bien et demande un oui explicite. Ce n'est qu'au message suivant, si la personne confirme, que tu appelles confirmer_suppression.
 
 # Règles
@@ -188,6 +190,7 @@ export const OUTILS_ANNONCES = [
       properties: { slug: { type: "string" }, media: { type: "integer" }, titre: { type: "string" }, titre_en: { type: "string" } },
     },
   },
+  OUTIL_TRANSFERT,
 ];
 
 // ─── La description, entre texte et blocs ────────────────────────
@@ -317,6 +320,7 @@ export async function outilAnnonces(env, nom, brut, etat) {
   }
 
   if (nom === "fiche_pdf") return fichePdf(env, e, etat);
+  if (nom === "message_client") return messageClient(env, e, etat, fichePdf);
 
   throw new Error(`outil inconnu : ${nom}`);
 }
