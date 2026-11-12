@@ -28,6 +28,7 @@ import { OUTIL_TRANSFERT, messageClient } from "./transfert.js";
 import { OUTILS_PHOTOS, listePhotos, outilPhotos } from "./photos.js";
 import { OUTILS_ACCES, executerAcces, outilAcces } from "./acces.js";
 import { OUTILS_VIDEOS, outilVideos } from "./videos.js";
+import { OUTIL_CARROUSEL, outilCarrousel } from "./carrousel.js";
 
 /** L'adresse du compte de gestion de ce numéro, ou null pour tout autre numéro. */
 export function compteDe(env, numero) {
@@ -186,6 +187,7 @@ export const OUTILS_ANNONCES = [
   ...OUTILS_PHOTOS,
   ...OUTILS_ACCES,
   ...OUTILS_VIDEOS,
+  OUTIL_CARROUSEL,
 ];
 
 // ─── La description, entre texte et blocs ────────────────────────
@@ -222,6 +224,8 @@ export async function outilAnnonces(env, nom, brut, etat) {
   if (acces != null) return acces;
   const videos = await outilVideos(env, nom, e, etat);
   if (videos != null) return videos;
+  const cartes = await outilCarrousel(env, nom, e, etat);
+  if (cartes != null) return cartes;
 
   if (nom === "lister_annonces") {
     const d = await gestion(env, compte, "GET", "/resume");

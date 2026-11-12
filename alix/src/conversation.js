@@ -10,6 +10,7 @@ import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilA
 import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memoire.js";
 import { CONSIGNES_ACCES } from "./acces.js";
 import { CONSIGNES_VIDEOS } from "./videos.js";
+import { CONSIGNES_CARROUSEL } from "./carrousel.js";
 import { CONSIGNES_MARCHE, NOMS_MARCHE, OUTILS_MARCHE, contexteVeilles } from "./marche.js";
 import { executerVeille, outilMarche } from "./veille.js";
 import { CONSIGNES_RECHERCHE, OUTIL_RECHERCHE, chercherBiens } from "./recherche.js";
@@ -264,6 +265,8 @@ export class Conversation extends Agent {
     const humeurReaction = env.REACTIONS === "oui" && depuisReaction >= ECART && entendu
       ? choisirReaction(env, { texte: entendu, humeur }).then((emoji) => this.reactions?.humeur(emoji))
       : null;
+    // Pas de cartes dans un vocal, sauf l'écrit demandé (carrousel.js).
+    session.annonces.vocalSeul = vocal && !ecrit;
     const consigneVocal = ecrit ? "\n[La personne veut le détail par écrit : donne-le en entier et bien présenté ; il partira aussi par écrit, après le vocal.]" : "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]";
     const texte = composerMessage(attente, session.annonces.medias) + (vocal ? consigneVocal : "") + (consigneHumeur(humeur) ? `\n${consigneHumeur(humeur)}` : "");
     const avant = session.historique.length;
@@ -280,7 +283,7 @@ export class Conversation extends Agent {
         modele: env.MODELE,
         historique: session.historique,
         claude: claudeDe(env),
-        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_PARTENAIRES,
+        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_PARTENAIRES,
         rappel,
         outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES],
         executer: (nom, e) => {

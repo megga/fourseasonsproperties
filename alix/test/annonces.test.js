@@ -232,5 +232,5 @@ test("photos et documents reçus gardent leur identifiant chez Meta", () => {
 
 test("les outils des courtiers ont des noms distincts de ceux du support", () => {
   const noms = OUTILS_ANNONCES.map((o) => o.name);
-  assert.deepEqual(noms, ["lister_annonces", "voir_annonce", "modifier_annonce", "preparer_annonce", "creer_annonce", "reecrire_annonce", "masquer_annonce", "supprimer_annonce", "confirmer_action", "ajouter_photos", "fiche_pdf", "ajouter_document", "message_client", "couverture_photo", "ordonner_photos", "retirer_photos", "acces_annonce", "mot_de_passe_site", "envoyer_mot_de_passe", "ajouter_video", "envoyer_video", "retirer_video"]);
+  assert.deepEqual(noms, ["lister_annonces", "voir_annonce", "modifier_annonce", "preparer_annonce", "creer_annonce", "reecrire_annonce", "masquer_annonce", "supprimer_annonce", "confirmer_action", "ajouter_photos", "fiche_pdf", "ajouter_document", "message_client", "couverture_photo", "ordonner_photos", "retirer_photos", "acces_annonce", "mot_de_passe_site", "envoyer_mot_de_passe", "ajouter_video", "envoyer_video", "retirer_video", "montrer_biens"]);
 });
