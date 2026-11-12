@@ -27,6 +27,10 @@ myproperties-anglais.py) :
    désigne (ni titre, ni adresse, ni photo), et un lien vers sa fiche, que le
    worker garde derrière son mot de passe. Sous les cartes, le contact de
    Grégory : la page Contact est retirée.
+3. LA FENÊTRE DE CONNEXION, sur toutes les pages publiées : « Login » ouvre
+   l'adresse et le mot de passe sur la page même, dit « Connexion en cours »
+   pendant la vérification, puis « Vous êtes connecté » avant d'ouvrir la
+   gestion (js/myproperties-connexion.js, css/myproperties-connexion.css).
 
 Les filtres sont des boutons ; js/myproperties-portefeuille.js montre ou
 cache les cartes. Sans JavaScript, toutes les cartes restent visibles. La mise
@@ -55,6 +59,9 @@ CONFIG = os.path.join(RACINE, "config")
 
 FEUILLE = "css/myproperties-portefeuille.css"
 SCRIPT = "js/myproperties-portefeuille.js"
+FEUILLE_CONNEXION = "css/myproperties-connexion.css"
+SCRIPT_CONNEXION = "js/myproperties-connexion.js"
+LOGO_CLAIR = "images/65c68ba94f399f9196cc2242_logo-light-mode.svg"
 DESTINATIONS = [("geneve", "Genève & région"), ("marbella", "Marbella"), ("dubai", "Dubaï")]
 ESC = html.escape
 # Le site est celui de Grégory : c'est lui qu'on contacte depuis le portefeuille.
@@ -264,6 +271,71 @@ def lie_feuille_et_script(soup):
         soup.body.append(soup.new_tag("script", src=SCRIPT, defer=""))
 
 
+# ── 3. La fenêtre de connexion ────────────────────────────────────
+
+CROIX = ('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" '
+         'stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>')
+COCHE = ('<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#0c1836" stroke-width="1.4" '
+         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle>'
+         '<path d="M7.5 12.5l3 3 6-6.5"></path></svg>')
+
+
+def fenetre_connexion(prefixe):
+    """Le bouton « Login » ouvre cette fenêtre (js/myproperties-connexion.js).
+
+    Demande de Julien, 12.11.2026 : l'adresse et le mot de passe sur le site
+    même, « Connexion en cours » pendant la vérification, puis la
+    confirmation d'être connecté. Tous les textes sont dans la page, pour que
+    le miroir anglais les traduise ; le script ne fait que montrer l'un ou
+    l'autre. Sans JavaScript, le lien mène à /gestion/connexion, la même
+    connexion sur sa propre page.
+    """
+    return f"""<dialog class="cx" id="connexion" aria-labelledby="cx-titre">
+<div class="cx-boite">
+<button class="cx-fermer" type="button" aria-label="Fermer" data-cx-fermer="">{CROIX}</button>
+<img class="cx-logo" src="{prefixe}{LOGO_CLAIR}" alt="Four Seasons Properties"/>
+<div class="cx-etat" data-cx-etat="formulaire">
+<h2 class="cx-titre" id="cx-titre">Login</h2>
+<p class="cx-alerte" data-cx-erreur="identifiants" role="alert" hidden="">Adresse ou mot de passe incorrect.</p>
+<p class="cx-alerte" data-cx-erreur="reseau" role="alert" hidden="">La connexion n’a pas abouti. Réessayez.</p>
+<form class="cx-form" method="post" action="/gestion/connexion">
+<label class="cx-label" for="cx-email">Adresse e-mail</label>
+<input class="cx-champ" id="cx-email" name="email" type="email" autocomplete="username" required=""/>
+<label class="cx-label" for="cx-pass">Mot de passe</label>
+<input class="cx-champ" id="cx-pass" name="pass" type="password" autocomplete="current-password" required=""/>
+<button class="cx-bouton" type="submit"><span data-cx-repos="">Se connecter</span><span data-cx-cours="" hidden="">Connexion en cours…</span></button>
+</form>
+</div>
+<div class="cx-etat cx-etat-ok" data-cx-etat="connecte" hidden="">
+{COCHE}
+<h2 class="cx-titre">Vous êtes connecté</h2>
+<p class="cx-texte" data-cx-ouverture="" hidden="">Ouverture de la gestion…</p>
+<a class="cx-bouton" href="/gestion/" data-cx-gestion="">Ouvrir la gestion</a>
+<form class="cx-sortie" method="post" action="/gestion/deconnexion"><button class="cx-lien" type="submit">Se déconnecter</button></form>
+</div>
+</div>
+</dialog>"""
+
+
+def pose_connexion(soup, relatif):
+    """La fenêtre, sa feuille et son script, refaits à chaque passage."""
+    prefixe = "../" * relatif.count("/")
+    for ancienne in soup.select("dialog#connexion"):
+        ancienne.decompose()
+    soup.body.append(BeautifulSoup(fenetre_connexion(prefixe), "html.parser"))
+    feuille = prefixe + FEUILLE_CONNEXION
+    if not soup.find("link", href=feuille):
+        apres = soup.find("link", href=prefixe + "css/myproperties-titres.css")
+        lien = soup.new_tag("link", rel="stylesheet", type="text/css", href=feuille)
+        if apres:
+            apres.insert_after(lien)
+        else:
+            soup.head.append(lien)
+    script = prefixe + SCRIPT_CONNEXION
+    if not soup.find("script", src=script):
+        soup.body.append(soup.new_tag("script", src=script, defer=""))
+
+
 def construis_accueil(index_html, page404_html, annonces, courtier):
     soup = BeautifulSoup(index_html, "html.parser")
     modele = BeautifulSoup(page404_html, "html.parser")
@@ -284,6 +356,7 @@ def construis_accueil(index_html, page404_html, annonces, courtier):
     for nav in enveloppe.select("nav.langue"):
         nav.decompose()
     lie_feuille_et_script(soup)
+    pose_connexion(soup, "index.html")
     return str(soup)
 
 
@@ -298,12 +371,13 @@ def main():
         chemin = os.path.join(ROOT, relatif)
         source = open(chemin, encoding="utf-8").read()
         soup = BeautifulSoup(source, "html.parser")
-        if simplifie_habillage(soup, relatif):
-            produit = str(soup)
-            if produit != source:
-                modifiees += 1
-                if not DRY:
-                    open(chemin, "w", encoding="utf-8").write(produit)
+        simplifie_habillage(soup, relatif)
+        pose_connexion(soup, relatif)
+        produit = str(soup)
+        if produit != source:
+            modifiees += 1
+            if not DRY:
+                open(chemin, "w", encoding="utf-8").write(produit)
     print(f"{'[dry-run] ' if DRY else ''}habillage simplifié sur {modifiees} page(s) gardée(s)")
 
     chemin = os.path.join(ROOT, "index.html")

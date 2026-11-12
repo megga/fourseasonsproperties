@@ -45,12 +45,13 @@
 import { CHEMIN_DONNEES, lire, modifierDepot, versJson } from "./depot.mjs";
 import { actions, imageGestion } from "./actions.mjs";
 import { choix } from "./annonces.mjs";
+import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
+export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
 export const PREFIXE_GESTION = "/gestion";
 export const PREFIXE_API = "/api/gestion";
 const COOKIE = "mp_gestion";
 const DUREE_SESSION = 60 * 60 * 12; // 12 heures
-const ITERATIONS = 100000; // le plafond de PBKDF2 dans un Worker
 
 // ─── Aiguillage ──────────────────────────────────────────────────
 
@@ -84,6 +85,12 @@ export async function gestion(request, env, { github = appelGithub } = {}) {
     return request.method === "POST"
       ? connexion(request, env, config)
       : pagePrivee(await env.ASSETS.fetch(new Request(new URL(PREFIXE_GESTION + "/connexion.html", url))));
+  }
+  // La fenêtre de connexion du site demande si la session est ouverte, pour
+  // dire « Vous êtes connecté » plutôt que redemander le mot de passe.
+  if (chemin === PREFIXE_GESTION + "/session") {
+    const ouverte = await lireSession(request, config);
+    return json({ connecte: Boolean(ouverte && ouverte.via !== "alix") });
   }
   if (chemin === PREFIXE_GESTION + "/deconnexion") {
     return new Response(null, {
@@ -147,6 +154,10 @@ async function connexion(request, env, config) {
   const email = String(form.get("email") || "").trim().toLowerCase();
   const motDePasse = String(form.get("pass") || "");
   const compte = config.comptes.find((c) => String(c.email || "").toLowerCase() === email);
+  // La fenêtre de connexion du site poste en arrière-plan et attend du JSON,
+  // pour afficher « Connexion en cours », puis « Vous êtes connecté ». Le
+  // formulaire de /gestion/connexion, sans JavaScript, garde ses redirections.
+  const enJson = (request.headers.get("Accept") || "").includes("application/json");
 
   // On vérifie même sans compte, contre une empreinte factice : la durée de
   // la réponse ne doit pas dire si l'adresse existe.
@@ -154,17 +165,24 @@ async function connexion(request, env, config) {
     motDePasse,
     compte ? compte.hash : "pbkdf2-sha256$100000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
   if (!compte || !ok) {
+    if (enJson) return json({ erreur: "Adresse ou mot de passe incorrect." }, 401);
     return new Response(null, {
       status: 303,
       headers: { Location: PREFIXE_GESTION + "/connexion?erreur=1", "Cache-Control": "no-store" },
     });
   }
   const jeton = await signer({ c: compte.courtier, exp: maintenant() + DUREE_SESSION }, config.secret);
+  const cookie = `${COOKIE}=${jeton}; Path=/; Max-Age=${DUREE_SESSION}; HttpOnly; Secure; SameSite=Strict`;
+  if (enJson) {
+    const r = json({ ok: true, suite: PREFIXE_GESTION + "/" });
+    r.headers.set("Set-Cookie", cookie);
+    return r;
+  }
   return new Response(null, {
     status: 303,
     headers: {
       Location: PREFIXE_GESTION + "/",
-      "Set-Cookie": `${COOKIE}=${jeton}; Path=/; Max-Age=${DUREE_SESSION}; HttpOnly; Secure; SameSite=Strict`,
+      "Set-Cookie": cookie,
       "Cache-Control": "no-store",
     },
   });
@@ -408,75 +426,7 @@ async function appelGithub(config, methode, chemin, corps) {
   return { ok: r.ok, status: r.status, corps: r.ok ? await r.json() : null };
 }
 
-// ─── Mots de passe et sessions ───────────────────────────────────
-
-export async function empreinte(motDePasse, sel, iterations = ITERATIONS) {
-  const cle = await crypto.subtle.importKey("raw", new TextEncoder().encode(motDePasse), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: sel, iterations }, cle, 256);
-  return new Uint8Array(bits);
-}
-
-export async function fabriquerHash(motDePasse) {
-  const sel = crypto.getRandomValues(new Uint8Array(16));
-  return `pbkdf2-sha256$${ITERATIONS}$${b64url(sel)}$${b64url(await empreinte(motDePasse, sel))}`;
-}
-
-async function verifierMotDePasse(motDePasse, hash) {
-  const [algo, iter, sel, attendu] = String(hash || "").split("$");
-  const n = Number(iter);
-  if (algo !== "pbkdf2-sha256" || !(n > 0 && n <= ITERATIONS) || !sel || !attendu) return false;
-  const calcule = b64url(await empreinte(motDePasse, deb64url(sel), n));
-  return egal(calcule, attendu);
-}
-
-async function cleHmac(secret) {
-  return crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-}
-
-export async function signer(charge, secret) {
-  const corps = b64url(new TextEncoder().encode(JSON.stringify(charge)));
-  const sig = await crypto.subtle.sign("HMAC", await cleHmac(secret), new TextEncoder().encode(corps));
-  return `${corps}.${b64url(new Uint8Array(sig))}`;
-}
-
-async function verifierSignature(jeton, secret) {
-  const [corps, sig] = String(jeton).split(".");
-  if (!corps || !sig) return null;
-  const attendu = await crypto.subtle.sign("HMAC", await cleHmac(secret), new TextEncoder().encode(corps));
-  if (!egal(b64url(new Uint8Array(attendu)), sig)) return null;
-  try {
-    return JSON.parse(new TextDecoder().decode(deb64url(corps)));
-  } catch {
-    return null;
-  }
-}
-
 // ─── Outils ──────────────────────────────────────────────────────
-
-function egal(a, b) {
-  a = String(a);
-  b = String(b);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  }
-  return diff === 0;
-}
-
-const maintenant = () => Math.floor(Date.now() / 1000);
-
-function b64url(octets) {
-  let s = "";
-  for (const o of octets) s += String.fromCharCode(o);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function deb64url(s) {
-  const b = atob(String(s).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(b, (c) => c.charCodeAt(0));
-}
-
-
 
 export function json(objet, statut = 200) {
   return new Response(JSON.stringify(objet), {

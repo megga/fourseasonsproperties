@@ -292,6 +292,17 @@
   "Bien diffusé hors annonce": "Off-market property",
   "Saisir le mot de passe": "Enter the password"
  },
+ "connexion": {
+  "Fermer": "Close",
+  "Adresse ou mot de passe incorrect.": "Incorrect email address or password.",
+  "La connexion n’a pas abouti. Réessayez.": "Sign-in did not go through. Please try again.",
+  "Se connecter": "Sign in",
+  "Connexion en cours…": "Signing in…",
+  "Vous êtes connecté": "You are signed in",
+  "Ouverture de la gestion…": "Opening the dashboard…",
+  "Ouvrir la gestion": "Open the dashboard",
+  "Se déconnecter": "Sign out"
+ },
  "mois": {
   "janvier": "January",
   "février": "February",

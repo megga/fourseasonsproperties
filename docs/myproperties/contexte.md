@@ -373,6 +373,13 @@ Un courtier y gère ses annonces ; un compte `admin` les gère toutes. Alix
 Four Seasons fait les mêmes gestes à distance, sur WhatsApp, pour Grégory et
 Julien ; son code est dans ce dépôt, dossier `alix/` (voir plus bas).
 
+**La connexion.** Sur toutes les pages publiées, « Login » ouvre une fenêtre
+sur la page même (`dialog#connexion`, posée par `myproperties-portefeuille.py`,
+menée par `js/myproperties-connexion.js`) : adresse et mot de passe, « Connexion
+en cours » pendant la vérification, puis « Vous êtes connecté » avant d'ouvrir
+la gestion. Une session déjà ouverte est reconnue (`/gestion/session`). Sans
+JavaScript, `/gestion/connexion` fait la même chose sur sa propre page.
+
 **Le circuit.** Enregistrer = un commit de `config/myproperties-objets.json`
 sur `main` par l'API GitHub (« git data » : le fichier dépasse 1 Mo, au-delà
 duquel l'API « contents » ne le rend plus), au nom du courtier. Une photo ou
@@ -420,7 +427,8 @@ off-market, statistiques, visites). Ils n'enregistraient rien.
 
 | Fichier | Rôle |
 |---|---|
-| `templates/myproperties/gestion/serveur.mjs` | connexion, sessions (cookie ou clé d'Alix), modification d'une annonce — importé par `_worker.js`, jamais servi |
+| `templates/myproperties/gestion/serveur.mjs` | connexion (formulaire ou JSON), sessions (cookie ou clé d'Alix), modification d'une annonce ; importé par `_worker.js`, jamais servi |
+| `templates/myproperties/gestion/signature.mjs` | empreinte PBKDF2 des mots de passe et signature HMAC du cookie de session |
 | `templates/myproperties/gestion/actions.mjs` | les autres routes : résumé, création, retrait, photos, PDF |
 | `templates/myproperties/gestion/annonces.mjs` | la logique : construire une annonce, nommer les fichiers, recompter les facettes |
 | `templates/myproperties/gestion/depot.mjs` | lecture et écriture de la donnée dans GitHub (API git data) |
@@ -428,7 +436,7 @@ off-market, statistiques, visites). Ils n'enregistraient rien.
 | `templates/myproperties/gestion/index.html` | l'application (adaptée du `.dc.html` de megga-erp) |
 | `templates/myproperties/gestion/donnees.js` | traduit la donnée du site dans la forme qu'attend l'application |
 | `scripts/gestion-compte.mjs` | fabrique l'entrée d'un compte (empreinte PBKDF2) |
-| `tests/gestion.test.mjs` | 41 cas : connexion, droits, conflits, validation, prix, dépôt |
+| `tests/gestion.test.mjs` | 45 cas : connexion (dont la fenêtre du site), droits, conflits, validation, prix, dépôt |
 | `tests/gestion-annonces.test.mjs` | 58 cas : clé d'Alix, création, photos, PDF, retrait, fiche, facettes |
 | `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des deux fichiers de tests |
 
