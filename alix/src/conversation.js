@@ -5,8 +5,9 @@ import { DurableObject } from "cloudflare:workers";
 import { repondre } from "./agent.js";
 import { compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "./demandes.js";
-import { envoyerTexte, marquerLu } from "./meta.js";
+import { envoyerAudio, envoyerTexte, marquerLu, televerserMedia } from "./meta.js";
 import { transcrire } from "./vocal.js";
+import { aEcrire, sePrete, synthetiser } from "./voix.js";
 import { composerMessage, dateLongue, jour } from "./message.js";
 import { sansArtefacts } from "./typographie.js";
 
@@ -101,7 +102,8 @@ export class Conversation extends DurableObject {
       if (dit) Object.assign(a, { texte: dit, transcrit: true });
     }
 
-    const texte = composerMessage(attente, session.annonces.medias);
+    const vocal = attente.some((a) => a.transcrit);
+    const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera lue à voix haute en message vocal : phrases courtes et naturelles, sans liste ni mise en forme.]" : "");
     const avant = session.historique.length;
     session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime())].filter(Boolean).join("\n") });
     let reponse = "";
@@ -120,8 +122,28 @@ export class Conversation extends DurableObject {
       session.historique.length = avant;
       session.historique.push({ role: "user", content: texte });
     }
-    await envoyerTexte(env, numero, sansArtefacts(reponse || SECOURS)).catch((e) => console.error("WhatsApp", e.message));
+    // À un vocal, Alix répond par un vocal ; le texte suit s'il porte un lien,
+    // un e-mail ou un numéro, ou si le vocal n'a pas pu partir.
+    const dite = sansArtefacts(reponse || SECOURS);
+    const parle = vocal && reponse && sePrete(dite) && (await this.parler(numero, dite));
+    if (!parle || aEcrire(dite)) await envoyerTexte(env, numero, dite).catch((e) => console.error("WhatsApp", e.message));
     session.derniere = Date.now();
     await s.put("session", session);
+  }
+
+  /** Le vocal d'Alix : true s'il est parti. */
+  async parler(vers, texte) {
+    const env = this.env;
+    if (!env.TELNYX_API_KEY || !env.VOIX) return false;
+    try {
+      const { audio, ogg, type } = await synthetiser(env, texte);
+      if (!ogg) console.warn("voix : format", type, "envoyé comme fichier audio");
+      const id = await televerserMedia(env, audio, type, ogg ? "alix.ogg" : "alix.mp3");
+      await envoyerAudio(env, vers, id, ogg);
+      return true;
+    } catch (e) {
+      console.error("voix", e.message);
+      return false;
+    }
   }
 }

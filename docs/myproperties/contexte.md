@@ -505,7 +505,9 @@ dépôt `megga/megga-erp` : celui-ci ne fait qu'aiguiller ici, par une liaison
 de service, les messages des numéros de Four Seasons, corps et signature de
 Meta compris. `fourseasons-alix` revérifie la signature, tient une
 conversation par numéro (Durable Object, DeepSeek, Whisper pour les vocaux)
-et répond lui-même. Il appelle la gestion avec une clé, au nom du compte de
+et répond lui-même. À un vocal, Alix répond par un vocal, avec la voix du
+support MEGGA (Telnyx, secret `TELNYX_API_KEY`) ; le texte suit si la
+réponse porte un lien, un e-mail ou un numéro. Il appelle la gestion avec une clé, au nom du compte de
 gestion du numéro, et a donc ses droits.
 
 | Fichier (`alix/`) | Rôle |
@@ -518,7 +520,7 @@ gestion du numéro, et a donc ses droits.
 | `src/conversation.js`, `src/message.js` | une conversation par numéro, ce qu'Alix lit d'un tour |
 | `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
 | `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
-| `src/meta.js`, `src/vocal.js`, `src/agent.js` | WhatsApp, vocaux, boucle de l'agent |
+| `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
 | `test/` | 59 cas (`npm test` dans `alix/`) |
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose

@@ -1,0 +1,105 @@
+// À un vocal, Alix répond par un vocal. « cloudflare:workers » n'existe pas
+// sous Node : il est remplacé ici par une classe vide.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { aDire, aEcrire, FORMAT, sePrete, synthetiser } from "../src/voix.js";
+
+registerHooks({
+  resolve: (specifier, context, suivant) =>
+    specifier === "cloudflare:workers" ? { url: "data:text/javascript,export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }", shortCircuit: true } : suivant(specifier, context),
+});
+const { Conversation } = await import("../src/conversation.js");
+
+test("le texte prononcé perd liens, mise en forme et émojis", () => {
+  assert.equal(aDire("**C'est fait** 👍 ! La fiche : https://fourseasonsproperties.ch/property/x merci."), "C'est fait ! La fiche : merci.");
+});
+
+test("un lien, un e-mail ou un numéro part aussi par écrit", () => {
+  assert.equal(aEcrire("La fiche : https://fourseasonsproperties.ch/property/x"), true);
+  assert.equal(aEcrire("Voir fourseasonsproperties.ch/property/x"), true);
+  assert.equal(aEcrire("Écrivez à jeanne@exemple.ch"), true);
+  assert.equal(aEcrire("Son numéro : +41 79 123 45 67"), true);
+  assert.equal(aEcrire("Son numéro : 079 123 45 67"), true);
+  assert.equal(aEcrire("Le prix est passé à 4 200 000 CHF."), false);
+});
+
+test("une réponse trop longue ou vide ne se dit pas", () => {
+  assert.equal(sePrete("C'est fait."), true);
+  assert.equal(sePrete("👍"), false);
+  assert.equal(sePrete("a".repeat(1300)), false);
+});
+
+test("Telnyx reçoit la voix et le format Ogg/Opus ; un MP3 part comme audio ordinaire", async () => {
+  let recu;
+  const ogg = new Uint8Array(200); ogg.set([0x4f, 0x67, 0x67, 0x53]);
+  const r = await synthetiser({ TELNYX_API_KEY: "k", VOIX: "azure.fr-FR-VivienneMultilingualNeural" }, "C'est **fait**",
+    async (url, o) => ((recu = [url, o.headers.authorization, JSON.parse(o.body)]), new Response(ogg, { headers: { "content-type": "audio/ogg" } })));
+  assert.equal(recu[0], "https://api.telnyx.com/v2/text-to-speech/speech");
+  assert.equal(recu[1], "Bearer k");
+  assert.deepEqual(recu[2], { text: "C'est fait", voice: "azure.fr-FR-VivienneMultilingualNeural", output_type: "binary_output", voice_settings: { output_format: FORMAT } });
+  assert.deepEqual([r.ogg, r.type], [true, "audio/ogg"]);
+  const mp3 = await synthetiser({ TELNYX_API_KEY: "k", VOIX: "v" }, "Bonjour", async () => new Response(new Uint8Array(200).fill(0xff), { headers: { "content-type": "audio/mpeg" } }));
+  assert.deepEqual([mp3.ogg, mp3.type], [false, "audio/mpeg"]);
+});
+
+// Le réseau d'un tour : Meta (média reçu, dépôt, envois), Telnyx, DeepSeek.
+function reseau(reponse, { telnyx = true } = {}) {
+  const envoyes = [];
+  globalThis.fetch = async (url, o = {}) => {
+    const u = String(url);
+    if (u === "https://graph.facebook.com/v26.0/V1") return Response.json({ url: "https://media.test/v1", file_size: 300 });
+    if (u === "https://media.test/v1") return new Response(new Uint8Array(300));
+    if (u === "https://graph.facebook.com/v26.0/N1/media") return (envoyes.push({ depot: o.body.get("type") }), Response.json({ id: "audio1" }));
+    if (u.startsWith("https://graph.facebook.com/")) {
+      const corps = JSON.parse(o.body);
+      if (!corps.status) envoyes.push(corps);
+      return Response.json({});
+    }
+    if (u.startsWith("https://api.telnyx.com/")) {
+      if (!telnyx) return new Response("panne", { status: 500 });
+      const ogg = new Uint8Array(200); ogg.set([0x4f, 0x67, 0x67, 0x53]);
+      return new Response(ogg, { headers: { "content-type": "audio/ogg" } });
+    }
+    if (u.includes("deepseek")) return Response.json({ choices: [{ message: { content: reponse } }] });
+    return Response.json({}, { status: 404 });
+  };
+  return envoyes;
+}
+const ENV = {
+  ANNONCES_COMPTES: JSON.stringify({ "+41791252627": "gl@fourseasonsgroup.ch" }),
+  GESTION_ALIX_CLE: "k".repeat(40), GESTION_URL: "https://fourseasonsproperties.ch", META_TOKEN: "jeton", META_NUMERO_ID: "N1", GRAPH: "v26.0",
+  TELNYX_API_KEY: "t", VOIX: "azure.fr-FR-VivienneMultilingualNeural",
+  AI: { run: async () => ({ text: "Passe la villa de Cologny à quatre millions deux." }) },
+};
+async function tour(env, message) {
+  const m = new Map();
+  const c = new Conversation({ storage: { get: async (k) => m.get(k), put: async (k, v) => m.set(k, structuredClone(v)), setAlarm: async () => {} } }, env);
+  await c.deposer({ id: "m1", de: "+41791252627", envoye: Date.now(), ...message });
+  await c.alarm();
+}
+
+test("à un vocal, Alix répond par un vocal, sans texte", async () => {
+  const envoyes = reseau("C'est fait, Greg : la villa de Cologny est à 4 200 000 CHF.");
+  await tour(ENV, { vocal: "V1" });
+  assert.deepEqual(envoyes.map((e) => e.depot ?? e.type), ["audio/ogg", "audio"]);
+  assert.deepEqual(envoyes[1].audio, { id: "audio1", voice: true });
+});
+
+test("une réponse avec un lien part aussi par écrit", async () => {
+  const envoyes = reseau("C'est fait. La fiche : https://fourseasonsproperties.ch/property/cologny-villa");
+  await tour(ENV, { vocal: "V1" });
+  assert.deepEqual(envoyes.map((e) => e.depot ?? e.type), ["audio/ogg", "audio", "text"]);
+});
+
+test("à un message écrit, ou si la voix échoue, Alix répond par écrit", async () => {
+  let envoyes = reseau("C'est fait.");
+  await tour(ENV, { texte: "Passe la villa de Cologny à 4 200 000." });
+  assert.deepEqual(envoyes.map((e) => e.type), ["text"]);
+  envoyes = reseau("C'est fait.", { telnyx: false });
+  await tour(ENV, { vocal: "V1" });
+  assert.deepEqual(envoyes.map((e) => e.type), ["text"]);
+  envoyes = reseau("C'est fait.");
+  await tour({ ...ENV, TELNYX_API_KEY: "" }, { vocal: "V1" });
+  assert.deepEqual(envoyes.map((e) => e.type), ["text"]);
+});

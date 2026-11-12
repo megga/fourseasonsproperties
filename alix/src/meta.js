@@ -95,6 +95,10 @@ export const envoyerModele = (env, vers, nom, langue, variables, charge) =>
 export const envoyerDocument = (env, vers, id, nom, legende) =>
   envoyer(env, { recipient_type: "individual", to: chiffres(vers), type: "document", document: { id, filename: nom, ...(legende ? { caption: legende.slice(0, 1024) } : {}) } });
 
+// « voice » affiche un message vocal (Ogg/Opus seulement) plutôt qu'un fichier audio.
+export const envoyerAudio = (env, vers, id, vocal) =>
+  envoyer(env, { recipient_type: "individual", to: chiffres(vers), type: "audio", audio: vocal ? { id, voice: true } : { id } });
+
 // Les coches bleues, avec « en train d'écrire » jusqu'à la réponse (25 s au plus).
 export const marquerLu = (env, id) => envoyer(env, { status: "read", message_id: id, typing_indicator: { type: "text" } });
 
