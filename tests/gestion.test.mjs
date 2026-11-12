@@ -108,6 +108,24 @@ cas("un cookie falsifié est refusé",
 cas("une session ne survit pas au changement de secret",
   (await worker.fetch(req("/api/gestion/donnees", { headers: { Cookie: lea.cookie } }),
     env({ GESTION_SECRET: "t".repeat(40) }))).status === 401);
+// La fenêtre de connexion du site : en arrière-plan, en JSON.
+const enJson = (email, mdp = MDP) => worker.fetch(req("/gestion/connexion", {
+  method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams({ email, pass: mdp }) }), env());
+const refusJson = await enJson("lea@fourseasonsproperties.ch", "faux");
+cas("en JSON, un mauvais mot de passe répond 401, sans cookie",
+  refusJson.status === 401 && !refusJson.headers.get("Set-Cookie") && (await refusJson.json()).erreur);
+const accordJson = await enJson("lea@fourseasonsproperties.ch");
+const corpsJson = await accordJson.json();
+cas("en JSON, le bon mot de passe répond 200, pose le cookie et indique la gestion",
+  accordJson.status === 200 && corpsJson.ok === true && corpsJson.suite === "/gestion/"
+  && /^mp_gestion=.+HttpOnly; Secure; SameSite=Strict$/.test(accordJson.headers.get("Set-Cookie")));
+const session = async (cookie) => (await worker.fetch(req("/gestion/session", cookie ? { headers: { Cookie: cookie } } : {}), env())).json();
+cas("/gestion/session dit si la session est ouverte, sans renvoyer ailleurs",
+  (await session()).connecte === false && (await session(lea.cookie)).connecte === true
+  && (await session(falsifie)).connecte === false);
+cas("/gestion/session ne compte pas la clé d'Alix comme une session du navigateur",
+  (await (await worker.fetch(req("/gestion/session", { headers: { Authorization: "Bearer " + "k".repeat(40), "X-Gestion-Compte": "gl@fourseasonsgroup.ch" } }),
+    env({ GESTION_ALIX_CLE: "k".repeat(40), GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch" }))).json()).connecte === false);
 cas("les photos du site se servent sous /gestion/images/",
   (await (await worker.fetch(req("/gestion/images/a.jpg", { headers: { Cookie: lea.cookie } }), env())).text())
   === "CONTENU:/images/a.jpg");

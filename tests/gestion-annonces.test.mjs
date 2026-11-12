@@ -257,8 +257,8 @@ cas("en anglais, aucun libellé ni valeur du tableau ne reste en français",
 const offMarket = gh.donnees().annonces.find((a) => a.prive);
 const om = (await appel(`/api/gestion/annonces/${offMarket.slug}/fiche`, { entetes: alix() })).corps.fiche;
 cas("un mandat off-market ne donne que sa commune, et se dit confidentiel",
-  om.adresse === `${offMarket.localite} · adresse sur demande` && !JSON.stringify(om).includes(offMarket.adresse)
-  && om.confidentiel === "Document confidentiel · Mandat off-market");
+  om.adresse === `${offMarket.localite}, adresse sur demande` && !JSON.stringify(om).includes(offMarket.adresse)
+  && om.confidentiel === "Document confidentiel, mandat off-market");
 cas("une annonce inconnue n'a pas de fiche", (await appel("/api/gestion/annonces/inconnue/fiche", { entetes: alix() })).status === 404);
 
 // ── Les phrases anglaises des facettes ─────────────────────────
