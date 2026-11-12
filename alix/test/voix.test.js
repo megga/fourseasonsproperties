@@ -44,7 +44,7 @@ test("ElevenLabs en direct : sa clé, la voix choisie, le modèle multilingue, e
   const r = await dire(env, "It's **done**, the villa is live.", async (url, o) => ((recu = [url, o.headers["xi-api-key"], JSON.parse(o.body)]), new Response(ogg)));
   assert.equal(recu[0], `https://api.elevenlabs.io/v1/text-to-speech/voix123?output_format=${FORMAT_ELEVENLABS}`);
   assert.equal(recu[1], "e");
-  assert.deepEqual(recu[2], { text: "It's done, the villa is live.", model_id: "eleven_multilingual_v2" });
+  assert.deepEqual(recu[2], { text: "It's done, the villa is live.", model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 1 } });
   assert.deepEqual([r.ogg, r.type], [true, "audio/ogg"]);
 });
 

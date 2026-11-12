@@ -10,9 +10,35 @@ const LIEN = /https?:\/\/\S+|www\.\S+|\b[a-z0-9-]+\.(?:ch|com|fr)\/\S*/i;
 const COURRIEL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 // Un téléphone commence par + ou 0 : un prix (« 4 200 000 CHF ») se dit.
 const NUMERO = /(?:\+|\b0)\d[\d .-]{7,}\d/;
+// Une référence de bien (« G8LR-2DW8 ») ne se lit pas : elle s'écrit.
+const REFERENCE = /\b(?=[0-9A-Z]*\d)(?=[0-9A-Z]*[A-Z])[0-9A-Z]{4}-[0-9A-Z]{4}\b/;
+const LONGUE = 450;
 
-/** Ce qui se copie ou se clique (lien, e-mail, numéro) part aussi par écrit. */
-export const aEcrire = (texte) => [LIEN, COURRIEL, NUMERO].some((r) => r.test(texte));
+/**
+ * Ce qui part aussi par écrit après le vocal : ce qui se copie ou se clique
+ * (lien, e-mail, numéro, référence), et une réponse longue ou en plusieurs
+ * lignes (un brouillon, une liste), que le vocal ne fait que résumer.
+ */
+export const aEcrire = (texte) => {
+  const t = String(texte ?? "");
+  return [LIEN, COURRIEL, NUMERO, REFERENCE].some((r) => r.test(t)) || t.length > LONGUE || t.trim().split(/\n+/).length >= 3;
+};
+
+/**
+ * Le texte d'un seul tenant pour la voix : pour Eleven, un retour à la ligne
+ * fait un long temps, des points de suspension une pause qui traîne, et la
+ * parole hache (doc d'ElevenLabs ; Julien, 12.11.2026 : « elle s'arrête, elle
+ * reprend »).
+ */
+export const dUnTenant = (texte) => String(texte ?? "")
+  .replace(/\s*(?:\.{3}|…)\s*$/g, ".")
+  .replace(/\s*(?:\.{3}|…)\s*/g, " ")
+  .replace(/\s+[-–—]\s+/g, ", ")
+  .replace(/\s*\n+\s*/g, " ")
+  .replace(/,\s*([.!?])/g, "$1")
+  .replace(/,\s*,/g, ",")
+  .replace(/[ \t]{2,}/g, " ")
+  .trim();
 
 /** Le texte prononcé : sans liens, sans mise en forme, sans émojis. */
 export function aDire(texte) {
@@ -25,6 +51,15 @@ export function aDire(texte) {
     .trim();
 }
 
+/** Les réglages de la voix ElevenLabs : stabilité (0,5 : le naturel), ressemblance, vitesse. */
+export function reglagesVoix(env) {
+  const nombre = (v, def, min, max) => {
+    const n = Number(v);
+    return v !== undefined && v !== "" && Number.isFinite(n) ? Math.min(Math.max(n, min), max) : def;
+  };
+  return { stability: nombre(env.ELEVENLABS_STABILITE, 0.5, 0, 1), similarity_boost: 0.75, speed: nombre(env.ELEVENLABS_VITESSE, 1, 0.7, 1.2) };
+}
+
 export const sePrete = (texte) => Boolean(aDire(texte)) && aDire(texte).length <= MAX;
 
 // Les indications de jeu d'ElevenLabs (Eleven v3), entre crochets, en
@@ -33,14 +68,15 @@ export const sePrete = (texte) => Boolean(aDire(texte)) && aDire(texte).length <
 // Elise. Actives seulement si ELEVENLABS_BALISES vaut « oui » (un modèle qui
 // ne les connaît pas les lirait à voix haute) ; sinon, et pour Telnyx, ôtées.
 export const BALISES = ["warmly", "softly", "calmly", "cheerfully", "reassuringly", "laughs softly"];
+const BALISES_MAX = 1;
 const BALISE = /\[([^\]\n]{1,40})\]\s*/g;
 export const balisesActives = (env) => env.ELEVENLABS_BALISES === "oui";
 export const sansBalises = (texte) => String(texte ?? "").replace(BALISE, "").replace(/[ \t]{2,}/g, " ").trim();
-/** Seulement les indications connues, deux au plus ; les autres crochets partent. */
+/** Seulement les indications connues, une au plus ; les autres crochets partent. */
 export function balisesPermises(texte) {
   let n = 0;
   return String(texte ?? "")
-    .replace(BALISE, (tout, b) => (BALISES.includes(b.trim().toLowerCase()) && ++n <= 2 ? `[${b.trim().toLowerCase()}] ` : ""))
+    .replace(BALISE, (tout, b) => (BALISES.includes(b.trim().toLowerCase()) && ++n <= BALISES_MAX ? `[${b.trim().toLowerCase()}] ` : ""))
     .replace(/[ \t]{2,}/g, " ")
     .trim();
 }
@@ -58,7 +94,7 @@ export async function synthetiser(env, texte, envoi = fetch) {
   const r = await envoi(ADRESSE, {
     method: "POST",
     headers: { authorization: `Bearer ${env.TELNYX_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ text: aDire(sansBalises(texte)), voice: env.VOIX, output_type: "binary_output", voice_settings: { output_format: FORMAT } }),
+    body: JSON.stringify({ text: dUnTenant(aDire(sansBalises(texte))), voice: env.VOIX, output_type: "binary_output", voice_settings: { output_format: FORMAT } }),
   });
   return fichier(r, "Telnyx");
 }
@@ -81,7 +117,11 @@ export async function synthetiserElevenLabs(env, texte, envoi = fetch, voix = en
   const r = await envoi(`${ELEVENLABS}${encodeURIComponent(voix)}?output_format=${FORMAT_ELEVENLABS}`, {
     method: "POST",
     headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ text: balisesActives(env) ? balisesPermises(aDire(texte)) : aDire(sansBalises(texte)), model_id: env.ELEVENLABS_MODELE || "eleven_multilingual_v2" }),
+    body: JSON.stringify({
+      text: dUnTenant(balisesActives(env) ? balisesPermises(aDire(texte)) : aDire(sansBalises(texte))),
+      model_id: env.ELEVENLABS_MODELE || "eleven_multilingual_v2",
+      voice_settings: reglagesVoix(env),
+    }),
   });
   return fichier(r, "ElevenLabs");
 }

@@ -51,8 +51,8 @@ test("la consigne du tour : s'accorder sans jamais nommer l'humeur ; rien pour u
   assert.ok(!/[—–·]/.test(c));
 });
 
-test("les indications de jeu : les connues seulement, deux au plus ; ôtées sinon", () => {
-  assert.equal(balisesPermises("[softly] Je comprends. [whispers] Secret. [Cheerfully] Bonne nouvelle. [warmly] Encore."), "[softly] Je comprends. Secret. [cheerfully] Bonne nouvelle. Encore.");
+test("les indications de jeu : les connues seulement, une au plus ; ôtées sinon", () => {
+  assert.equal(balisesPermises("[softly] Je comprends. [whispers] Secret. [Cheerfully] Bonne nouvelle. [warmly] Encore."), "[softly] Je comprends. Secret. Bonne nouvelle. Encore.");
   assert.equal(sansBalises("[softly] Je comprends, [calmly] on s'en occupe."), "Je comprends, on s'en occupe.");
 });
 
