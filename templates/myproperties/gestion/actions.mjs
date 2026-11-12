@@ -14,6 +14,13 @@
 //                                                 ou multipart, un champ « fichier » par photo (25 au plus)
 //   POST   /api/gestion/annonces/<slug>/documents corps = le PDF ; ?titre=&titre_en=&nom=
 //                                                 ou multipart, un champ « fichier »
+//   GET    /api/gestion/acces                     les mots de passe (site, biens), pour les copier
+//   PUT    /api/gestion/acces/site                {motDePasse} → le mot de passe d'entrée du site (admin)
+//   PUT    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} → bien privé ou public, son mot de passe
+//
+// Les mots de passe ne passent que par l'application, jamais par Alix : ils
+// sont rangés chiffrés dans R2 (gestion/acces.mjs) et prennent effet tout de
+// suite ; seul le passage d'un bien en privé ou en public refait le site.
 //
 // Une annonce sans photo n'est pas publiée (myproperties-annonces.py la
 // reporte) : sa première photo la met en ligne.
@@ -26,6 +33,7 @@ import {
 } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
+import { cleAccesDe, ecrireAcces, erreurMotDePasse, lireAcces } from "./acces.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 
@@ -35,6 +43,10 @@ const POIDS_ENVOI = 95 * 1024 * 1024; // sous la limite de 100 Mo d'une requête
 
 export async function actions(request, env, route, config, session, github) {
   const methode = request.method;
+
+  if (route === "/acces" || route === "/acces/site" || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
+    return accesRoute(request, env, route, config, session, github);
+  }
 
   if (route === "/resume" && methode === "GET") {
     const { textes, shas } = await lire(config, github);
@@ -55,12 +67,24 @@ export async function actions(request, env, route, config, session, github) {
   if (route === "/annonces" && methode === "POST") {
     const corps = await lireJson(request);
     if (!corps) return json({ erreur: "Requête illisible." }, 400);
+    // Un bien créé privé : son mot de passe d'abord, sans quoi il serait
+    // créé fermé sans clé.
+    const champs = corps.champs || {};
+    const privee = champs.prive === true && session.via !== "alix";
+    if (privee) {
+      const faute = erreurMotDePasse(champs.motDePasse);
+      if (faute) return json({ erreur: faute }, 400);
+    }
     let creee;
     const r = await modifierDepot(config, github, {
       modifier: (textes) => {
         const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-        const { annonce, erreurs } = creerAnnonce(donnees, corps.champs || {}, session);
+        const { annonce, erreurs } = creerAnnonce(donnees, champs, session);
         if (erreurs) return { statut: 400, erreur: erreurs.join(" ") };
+        if (privee) {
+          annonce.prive = true;
+          annonce.cle_acces = cleAccesDe(annonce.slug);
+        }
         creee = annonce;
         return {
           auteur: auteurDe(donnees, session),
@@ -70,6 +94,10 @@ export async function actions(request, env, route, config, session, github) {
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+    if (privee) {
+      const acces = await lireAcces(env);
+      await ecrireAcces(env, { ...acces, biens: { ...acces.biens, [creee.slug]: champs.motDePasse } });
+    }
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false }, 201);
   }
 
@@ -235,6 +263,80 @@ async function fichiersRecus(request, q) {
   if (!parts.length) return { statut: 400, erreur: "Aucun fichier." };
   if (parts.length > FICHIERS_PAR_ENVOI) return { statut: 400, erreur: `${FICHIERS_PAR_ENVOI} fichiers au plus par envoi.` };
   return Promise.all(parts.map(async (f) => ({ octets: new Uint8Array(await f.arrayBuffer()), nom: f.name })));
+}
+
+// ─── Les mots de passe ───────────────────────────────────────────
+
+async function accesRoute(request, env, route, config, session, github) {
+  if (session.via === "alix") return json({ erreur: "Les mots de passe se gèrent depuis l'application." }, 403);
+  const admin = session.role === "admin";
+  const methode = request.method;
+
+  if (route === "/acces" && methode === "GET") {
+    const acces = await lireAcces(env);
+    const { textes } = await lire(config, github);
+    const miennes = new Set(JSON.parse(textes[CHEMIN_DONNEES]).annonces.filter((a) => peutModifier(session, a)).map((a) => a.slug));
+    const biens = Object.fromEntries(Object.entries(acces.biens).filter(([slug]) => miennes.has(slug)));
+    return json({ site: admin ? acces.site : null, biens });
+  }
+
+  const corps = await lireJson(request);
+  if (methode !== "PUT" || !corps) return json({ erreur: "Requête illisible." }, 400);
+
+  if (route === "/acces/site") {
+    if (!admin) return json({ erreur: "Seul un administrateur change le mot de passe du site." }, 403);
+    const faute = erreurMotDePasse(corps.motDePasse);
+    if (faute) return json({ erreur: faute }, 400);
+    const acces = await lireAcces(env);
+    await ecrireAcces(env, { ...acces, site: corps.motDePasse });
+    return json({ ok: true });
+  }
+
+  // Un bien : privé ou public, et son mot de passe.
+  const slug = route.split("/")[2];
+  const prive = corps.prive === true;
+  const motDePasse = typeof corps.motDePasse === "string" && corps.motDePasse !== "" ? corps.motDePasse : null;
+  if (motDePasse) {
+    const faute = erreurMotDePasse(motDePasse);
+    if (faute) return json({ erreur: faute }, 400);
+  }
+  const { textes } = await lire(config, github);
+  const actuelle = JSON.parse(textes[CHEMIN_DONNEES]).annonces.find((a) => a.slug === slug);
+  if (!actuelle) return json({ erreur: "Annonce introuvable." }, 404);
+  if (!peutModifier(session, actuelle)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
+  const acces = await lireAcces(env);
+  const variable = actuelle.cle_acces ? env["MYPROPERTIES_OFFMARKET_" + actuelle.cle_acces] : "";
+  if (prive && !motDePasse && !acces.biens[slug] && !variable) {
+    return json({ erreur: "Choisissez un mot de passe pour ce bien." }, 400);
+  }
+  if (motDePasse) await ecrireAcces(env, { ...acces, biens: { ...acces.biens, [slug]: motDePasse } });
+
+  // Le passage en privé ou en public change le site : un commit, et le
+  // déploiement refait les pages (carte verrouillée, fiche fermée).
+  if (!!actuelle.prive === prive) return json({ annonce: annoncePublique(actuelle), redeploiement: false });
+  let apres;
+  const r = await modifierDepot(config, github, {
+    modifier: (t) => {
+      const donnees = JSON.parse(t[CHEMIN_DONNEES]);
+      const annonce = donnees.annonces.find((a) => a.slug === slug);
+      if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+      if (prive) {
+        annonce.prive = true;
+        annonce.cle_acces = annonce.cle_acces || cleAccesDe(slug);
+      } else {
+        delete annonce.prive;
+      }
+      resumesAnglais(donnees);
+      apres = annonce;
+      return {
+        auteur: auteurDe(donnees, session),
+        fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+        message: `Annonce ${slug} passée en ${prive ? "privé" : "public"} ${provenance(session)}`,
+      };
+    },
+  });
+  if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+  return json({ sha: r.sha, annonce: annoncePublique(apres), redeploiement: true });
 }
 
 async function lireJson(request) {

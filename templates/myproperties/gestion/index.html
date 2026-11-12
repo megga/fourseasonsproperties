@@ -77,6 +77,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     <div style="display:flex;border:1px solid #e2ddd5;border-radius:99px;overflow:hidden;background:#fff">
       <sc-for list="{{ sh.scope }}" as="o" hint-placeholder-count="2"><div onClick="{{ o.go }}" style="padding:0 18px;height:40px;display:flex;align-items:center;cursor:pointer;background:{{ o.bg }};color:{{ o.fg }};transition:background .3s ease-in-out,color .3s ease-in-out">{{ o.label }}</div></sc-for>
     </div>
+    <sc-if value="{{ sh.isAdmin }}"><button onClick="{{ sh.motSite }}" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap">Mot de passe du site</button></sc-if>
     <a href="/gestion/deconnexion" style="height:42px;padding:0 24px;border:0;border-radius:99px;background:#0c1836;color:#ffffff;font-weight:500;display:flex;align-items:center;text-decoration:none;transition:background .3s ease-in-out" style-hover="background:#242f4a">Déconnexion</a>
   </div>
   <div data-mp-scroll="1" style="flex:1;overflow:auto;padding:0 48px 80px">
@@ -289,6 +290,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.editAnnonce }}" style="height:44px;padding:0 20px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff">Modifier l’annonce</button></sc-if>
         <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.addPhotos }}" style="height:44px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">Ajouter des photos</button></sc-if>
         <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.addDoc }}" style="height:44px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">Ajouter un PDF</button></sc-if>
+        <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.acces }}" style="height:44px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">Accès</button></sc-if>
         <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.retirer }}" style="height:44px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#a3262a">Retirer du site</button></sc-if>
         <sc-if value="{{ fiche.canEditPrix }}"><button onClick="{{ fiche.editPrix }}" style="height:44px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">Modifier le prix</button></sc-if>
         <sc-if value="{{ fiche.hasSite }}"><a href="{{ fiche.siteHref }}" target="_blank" style="height:44px;padding:0 20px;white-space:nowrap;border:1px solid #e2ddd5;border-radius:99px;background:#fff;display:flex;align-items:center;color:#0c1836;text-decoration:none">Voir sur le site</a></sc-if>
@@ -1486,6 +1488,13 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
                 <sc-for list="{{ f.options }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
               </select>
             </sc-if>
+            <sc-if value="{{ f.isCode }}">
+              <div style="display:flex;gap:8px;align-items:center">
+                <input type="text" value="{{ f.value }}" placeholder="{{ f.ph }}" onChange="{{ f.onChange }}" spellcheck="false" autocomplete="off" style="flex:1;min-width:0;height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea;letter-spacing:.04em">
+                <button type="button" onClick="{{ f.gen }}" style="height:42px;padding:0 16px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;white-space:nowrap">Générer</button>
+                <button type="button" onClick="{{ f.copy }}" style="height:42px;padding:0 16px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;white-space:nowrap">{{ f.copyLabel }}</button>
+              </div>
+            </sc-if>
             <sc-if value="{{ f.isFile }}"><input type="file" accept="{{ f.accept }}" onChange="{{ f.onChange }}" style="width:100%;padding:10px 0"></sc-if>
             <sc-if value="{{ f.isFiles }}"><input type="file" multiple="{{ f.isFiles }}" accept="{{ f.accept }}" onChange="{{ f.onChange }}" style="width:100%;padding:10px 0"></sc-if>
             <sc-if value="{{ f.isArea }}"><textarea value="{{ f.value }}" onChange="{{ f.onChange }}" rows="{{ f.rows }}" style="width:100%;border:1px solid transparent;border-radius:14px;padding:10px 12px;background:#f6f1ea;resize:vertical;line-height:1.5"></textarea></sc-if>
@@ -1714,7 +1723,18 @@ class Component extends DCLogic {
       const G = window.MPG_GESTION, communes = (G.choix || {}).communes || [];
       f = {titre:'', titreEn:'', accroche:'', accrocheEn:'', description:'', descriptionEn:'', adresse:'', adresseEn:'',
         commune:(communes[0] || {}).slug || '', categorie:'Villa', transaction:'À vendre', modePrix:'Montant', montant:'', devise:'CHF', periode:'mois',
-        surface:'', chambres:'', sdb:'', parkings:'', courtier:G.moi.courtier, enCours:false};
+        surface:'', chambres:'', sdb:'', parkings:'', courtier:G.moi.courtier, visibilite:'Public', motDePasse:G.genererMotDePasse(), copie:false, enCours:false};
+    }
+    if (kind === 'motSite' || kind === 'acces') {
+      // Le mot de passe enregistré arrive du serveur ; en attendant, le champ est vide.
+      const b = kind === 'acces' ? this.get(ctx.bien) : null;
+      f = {visibilite:b && b.offmarket ? 'Privé' : 'Public', motDePasse:'', initial:'', charge:true, enCours:false, copie:false};
+      window.MPG_GESTION.acces().then(r => {
+        const m = kind === 'acces' ? (r.biens || {})[ctx.bien] || '' : r.site || '';
+        // Un bien public qui passera en privé : un mot de passe est déjà proposé.
+        const propose = m || (kind === 'acces' && !(b && b.offmarket) ? window.MPG_GESTION.genererMotDePasse() : '');
+        this.setState(st => st.modal && st.modal.kind === kind ? {form:Object.assign({}, st.form, {motDePasse:propose, initial:m, charge:false})} : {});
+      }).catch(e => { this.setForm('charge', false); this.say(e.message); });
     }
     if (kind === 'photos') f = {fichiers:[], enCours:false, progres:''};
     if (kind === 'document') f = {fichier:null, titre:'Plaquette', titreEn:'Brochure', enCours:false};
@@ -1775,6 +1795,7 @@ class Component extends DCLogic {
     const nav = N.map(n => n[0] === 'h' ? {isHead:true, label:n[1]} : {isItem:true, label:n[1], ic:this.K.ic[n[0]], count:cnt[n[0]] || '', hasCount:!!cnt[n[0]], abg: act(n[0]) ? 'rgba(255,255,255,.14)' : 'transparent', fs: act(n[0]) ? 'italic' : 'normal', bar: act(n[0]) ? 18 : 0, gap: act(n[0]) ? 10 : 0, fg: act(n[0]) ? '#ffffff' : '#a9b4cf', go: () => this.go(n[0])});
     const titles = {dash:'Tableau de bord', agenda:'Agenda des visites', pipeline:'Pipeline des mandats', contacts:'Contacts et acheteurs', portfolio:'Portefeuille', offmarket:'Off-market', reseau:'Réseau off-market', docs:'Documents et mandats', estim:'Estimation', stats:'Statistiques'};
     return {
+      isAdmin:!!window.MPG_GESTION && window.MPG_GESTION.moi.role === 'admin' && window.MPG_GESTION.moi.via !== 'alix', motSite:() => this.openModal('motSite'),
       nav, me, hasMe:!!me.photo, open:s.rail, closed:!s.rail, railW:s.rail ? 250 : 76, toggleRail:() => { const r = !this.state.rail; try { localStorage.setItem('mpg-rail', r ? '1' : '0'); } catch (e) {} this.setState({rail:r}); }, ...this.vTitle(titles, me), q: s.q,
       brokers: D.courtiers.map(c => ({id:c.id, nom:c.nom, photo:c.photo, ring: c.id === s.me ? '#a9ccff' : 'transparent', op: c.id === s.me ? 1 : .55, go: () => this.setState({me:c.id})})),
       scope: [{label:'Agence', on:s.scope==='all', go:() => this.setState({scope:'all'})}, {label:'Mes dossiers', on:s.scope==='mine', go:() => this.setState({scope:'mine'})}].map(o => Object.assign(o, {bg:o.on ? '#0c1836' : '#ffffff', fg:o.on ? '#ffffff' : '#0c1836'})),
@@ -1918,7 +1939,7 @@ class Component extends DCLogic {
       menuOpen:s.menu, menu, toggleMenu:() => this.setState({menu:!s.menu}),
       back:() => this.setState({ficheId:null, menu:false}),
       hasSite:!!f.slug, siteHref:f.slug ? '/property/' + f.slug : '', canEditPrix:false, editPrix:() => this.openModal('prix', {bien:f.id}),
-      canEdit:this.peutModifier(f), editAnnonce:() => this.openModal('annonce', {bien:f.id}),
+      canEdit:this.peutModifier(f), editAnnonce:() => this.openModal('annonce', {bien:f.id}), acces:() => this.openModal('acces', {bien:f.id}),
       addPhotos:() => this.openModal('photos', {bien:f.id}), addDoc:() => this.openModal('document', {bien:f.id}), retirer:() => this.openModal('retirer', {bien:f.id}),
       planVisit:() => this.openModal('visit', {bien:f.id}), shareCo:() => this.openModal('cocourt', {dossier:f.id}), isOmDossier:isOm,
       stage_go:null
@@ -2369,8 +2390,20 @@ class Component extends DCLogic {
   vModal() {
     const s = this.state, m = s.modal; if (!m) return {open:false};
     const D = this.D(), T = this.T(), f = s.form, me = this.cour(s.me);
-    const fld = o => Object.assign({col:'span 2', isInput:false, isSelect:false, isArea:false, isSeg:false, isChecks:false, isRange:false, isCards:false, isFile:false, isFiles:false, accept:'', options:[], hint:'', hasHint:false, itype:'text', ph:'', rows:7}, o, {hasHint:!!o.hint});
+    const fld = o => Object.assign({col:'span 2', isInput:false, isSelect:false, isArea:false, isSeg:false, isChecks:false, isRange:false, isCards:false, isFile:false, isFiles:false, isCode:false, gen:null, copy:null, copyLabel:'Copier', accept:'', options:[], hint:'', hasHint:false, itype:'text', ph:'', rows:7}, o, {hasHint:!!o.hint});
     const inp = (k, label, o) => fld(Object.assign({isInput:true, label, value:f[k] == null ? '' : f[k], onChange:e => this.setForm(k, e.target.value)}, o || {}));
+    // Un mot de passe : le champ, « Générer » et « Copier » (le lien et le mot de passe, prêts à transmettre).
+    const code = (k, label, chemin, o) => fld(Object.assign({isCode:true, label, value:f[k] == null ? '' : f[k], ph:f.charge ? 'Chargement…' : '',
+      onChange:e => this.setForm(k, e.target.value), gen:() => this.setForm(k, window.MPG_GESTION.genererMotDePasse()),
+      copyLabel:f.copie ? 'Copié' : 'Copier',
+      copy:() => {
+        const m = String(f[k] || '');
+        if (!m) return;
+        (chemin ? window.MPG_GESTION.copierAcces(chemin, m) : window.MPG_GESTION.copierTexte(m))
+          .then(() => { this.setForm('copie', true); clearTimeout(this._cp); this._cp = setTimeout(() => this.setForm('copie', false), 2000); })
+          .catch(() => this.say('La copie n’a pas abouti.'));
+      }}, o || {}));
+    const mdpOk = m => { const x = String(m || ''); return x.length >= 6 && x.length <= 64 && x === x.trim(); };
     const sel = (k, label, opts, o) => fld(Object.assign({isSelect:true, label, value:f[k] == null ? '' : f[k], options:opts.map(x => typeof x === 'string' ? {v:x, l:x} : x), onChange:e => this.setForm(k, e.target.value)}, o || {}));
     const seg = (k, label, opts, o) => fld(Object.assign({isSeg:true, label, options:opts.map(x => { const on = f[k] === x; return {l:x, bg:on ? '#0c1836' : '#fff', fg:on ? '#fff' : '#0c1836', bd:on ? '#0c1836' : '#e2ddd5', click:() => this.setForm(k, x)}; })}, o || {}));
     const chk = (label, items) => fld({isChecks:true, label, options:items.map(x => ({l:x[1], mark:f[x[0]] ? '✓' : '', bg:f[x[0]] ? '#0c1836' : '#fff', bd:f[x[0]] ? '#0c1836' : '#a9ccff', click:() => this.setForm(x[0], !f[x[0]])}))});
@@ -2460,6 +2493,34 @@ class Component extends DCLogic {
           }).catch(e => { this.setForm('enCours', false); this.say(e.message); });
         }};
     }
+    if (m.kind === 'motSite') {
+      cfg = {title:'Mot de passe du site', sub:'', cta:f.enCours ? 'Enregistrement…' : 'Enregistrer',
+        ctaOn:!f.enCours && !f.charge && mdpOk(f.motDePasse) && f.motDePasse !== f.initial,
+        fields:[code('motDePasse', 'Mot de passe', '/', {hint:!f.charge && !f.initial ? 'L’actuel ne s’affiche pas ici : choisissez-en un nouveau.' : ''})],
+        onCta:() => {
+          this.setForm('enCours', true);
+          window.MPG_GESTION.motDePasseSite(f.motDePasse).then(() => { done(); this.say('Mot de passe du site enregistré. Il s’applique tout de suite.'); })
+            .catch(e => { this.setForm('enCours', false); this.say(e.message); });
+        }};
+    }
+    if (m.kind === 'acces') {
+      const b = this.get(m.bien), prive = f.visibilite === 'Privé', etait = !!(b && b.offmarket);
+      cfg = {title:'Accès', sub:b ? b.titre + ', ' + b.commune : '', cta:f.enCours ? 'Enregistrement…' : 'Enregistrer',
+        ctaOn:!f.enCours && !f.charge && (prive ? mdpOk(f.motDePasse) && (f.motDePasse !== f.initial || !etait) : etait),
+        fields:[
+          seg('visibilite', 'Visibilité', ['Public', 'Privé']),
+          ...(prive ? [code('motDePasse', 'Mot de passe', '/property/' + m.bien, {hint:!f.charge && !f.initial ? (etait ? 'L’actuel ne s’affiche pas ici : choisissez-en un nouveau.' : '') : ''})] : [])
+        ],
+        onCta:() => {
+          this.setForm('enCours', true);
+          window.MPG_GESTION.accesBien(m.bien, prive, prive ? f.motDePasse : '').then(r => {
+            this.upd(Dx => { const i = Dx.biens.findIndex(y => y.id === m.bien); if (i >= 0) Dx.biens[i] = r.bien; });
+            done();
+            this.say(r.redeploiement ? (prive ? 'Bien passé en privé. Le site sera à jour dans quelques minutes.' : 'Bien repassé en public. Le site sera à jour dans quelques minutes.')
+              : 'Mot de passe enregistré. Il s’applique tout de suite.');
+          }).catch(e => { this.setForm('enCours', false); this.say(e.message); });
+        }};
+    }
     if (m.kind === 'creer') {
       const G = window.MPG_GESTION, C = G.choix || {communes:[], categories:[]}, loc = f.transaction === 'À louer';
       const area = (k, label, o) => fld(Object.assign({isArea:true, label, value:f[k] == null ? '' : f[k], onChange:e => this.setForm(k, e.target.value)}, o || {}));
@@ -2468,12 +2529,15 @@ class Component extends DCLogic {
       const nb = k => (String(f[k]).trim() ? +String(f[k]).replace(/\D/g, '') : null);
       cfg = {title:'Nouvelle annonce', sub:'Elle sera en ligne dès sa première photo.',
         cta:f.enCours ? 'Création…' : 'Créer l’annonce',
-        ctaOn:!f.enCours && !!(f.titre && f.titreEn && f.accroche && f.accrocheEn && f.adresse && f.adresseEn) && dFr.length > 0 && memeForme && prixOk,
+        ctaOn:!f.enCours && !!(f.titre && f.titreEn && f.accroche && f.accrocheEn && f.adresse && f.adresseEn) && dFr.length > 0 && memeForme && prixOk
+          && (f.visibilite !== 'Privé' || mdpOk(f.motDePasse)),
         fields:[
           sel('commune', 'Commune', C.communes.map(c => ({v:c.slug, l:c.nom})), {col:'span 1'}),
           sel('categorie', 'Type de bien', C.categories, {col:'span 1'}),
           ...(G.moi.role === 'admin' ? [sel('courtier', 'Courtier', D.courtiers.map(c => ({v:c.id, l:c.nom})))] : []),
           seg('transaction', 'Transaction', ['À vendre', 'À louer']),
+          seg('visibilite', 'Visibilité', ['Public', 'Privé']),
+          ...(f.visibilite === 'Privé' ? [code('motDePasse', 'Mot de passe', null)] : []),
           inp('adresse', 'Adresse affichée', {col:'span 1', ph:'1223 Cologny, Genève'}), inp('adresseEn', 'Adresse (anglais)', {col:'span 1', ph:'1223 Cologny, Geneva'}),
           inp('titre', 'Titre'), inp('titreEn', 'Titre (anglais)'),
           area('accroche', 'Accroche', {rows:3}), area('accrocheEn', 'Accroche (anglais)', {rows:3}),
@@ -2490,11 +2554,12 @@ class Component extends DCLogic {
             adresse:f.adresse, titre:f.titre, accroche:f.accroche, description:dFr,
             prix:f.modePrix === 'Sur demande' ? {surDemande:true, periode:f.periode} : {montant:+String(f.montant).replace(/\D/g, ''), devise:f.devise, periode:f.periode},
             surface:nb('surface'), chambres:nb('chambres'), sdb:nb('sdb'), parkings:nb('parkings'),
-            en:{adresse:f.adresseEn, titre:f.titreEn, accroche:f.accrocheEn, description:dEn}};
+            en:{adresse:f.adresseEn, titre:f.titreEn, accroche:f.accrocheEn, description:dEn},
+            ...(f.visibilite === 'Privé' ? {prive:true, motDePasse:f.motDePasse} : {})};
           this.setForm('enCours', true);
           G.creer(champs).then(r => {
             this.upd(Dx => { Dx.biens.unshift(r.bien); });
-            done(); this.openFiche(r.bien.id); this.say('Annonce créée. Ajoutez une photo pour la mettre en ligne.');
+            done(); this.openFiche(r.bien.id); this.say(f.visibilite === 'Privé' ? 'Annonce privée créée. Ajoutez une photo pour la mettre en ligne.' : 'Annonce créée. Ajoutez une photo pour la mettre en ligne.');
           }).catch(e => { this.setForm('enCours', false); this.say(e.message); });
         }};
     }
