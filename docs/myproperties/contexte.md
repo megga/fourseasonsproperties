@@ -523,7 +523,7 @@ gestion du numéro, et a donc ses droits.
 | `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
 | `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `test/` | 82 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
+| `test/` | 80 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
 une annonce du site ou les photos et la description envoyées dans la
