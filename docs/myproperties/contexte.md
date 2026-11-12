@@ -563,10 +563,11 @@ gestion du numéro, et a donc ses droits.
 | `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
 | `src/humeur.js` | l'humeur d'un vocal, écoutée par Gemini, et comment s'y accorder |
+| `src/choix-photos.js` | le choix des photos d'une fiche par Gemini |
 | `src/redaction.js`, `src/brouillon.js`, `src/garde.js` | la rédaction par Gemini (mots et photos), le brouillon avant création, les garde-fous des textes |
 | `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix et règles de Greg, effet réseau (`reseau.js`) |
 | `src/fiche/site.js`, `src/fiche/sansprix.js` | la fiche d'une annonce du site (par slug ou référence) ; la version sans prix |
-| `test/` | 177 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
+| `test/` | 181 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
 
 **L'humeur de Greg dans un vocal** (Julien, 12.11.2026 : « qu'elle s'aligne
 avec l'humeur de Greg »). Pendant que Whisper transcrit les mots, Gemini
@@ -672,7 +673,17 @@ texte ; détails et équipements ; photos deux par page). Titres, chiffres, prix
 (en italique) et contact en Instrument Serif, texte en Poppins. Pour une
 annonce du site, les mots viennent de `/api/gestion/annonces/<slug>/fiche`
 (`gestion/fiche.mjs`, avec les traductions du site) ; un mandat off-market
-n'y donne que sa commune.
+n'y donne que sa commune. Les photos de la fiche sont choisies par Gemini
+(`src/choix-photos.js`, 12.11.2026) : parmi les vingt premières, la plus belle
+vue d'ensemble en couverture, puis les plus belles dans l'ordre d'une visite,
+sans photo floue, sombre, en double, ni plan ; l'ordre du site (ou celui de
+Greg) seulement s'il a choisi lui-même (`garder_ordre`).
+
+**Le modèle de la conversation.** DeepSeek offre deux modèles :
+`deepseek-flash`, le moins cher, et `deepseek-v4-pro`, le plus grand (environ
+quatre fois le prix, qui reste bas). Depuis le 12.11.2026, Alix parle avec
+Pro (`MODELE`, Julien : « pas le moins cher, de très bonne qualité ») ; Gemini
+écrit les annonces, choisit les photos et écoute les vocaux.
 
 **L'annonce dictée, et sa rédaction.** Grégory envoie les photos et décrit
 le bien, par écrit ou dans un message vocal (transcrit par Whisper) : Alix en
