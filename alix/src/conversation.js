@@ -103,7 +103,7 @@ export class Conversation extends DurableObject {
     }
 
     const vocal = attente.some((a) => a.transcrit);
-    const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera lue à voix haute en message vocal : phrases courtes et naturelles, sans liste ni mise en forme.]" : "");
+    const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera lue à voix haute en message vocal. Écris comme tu parlerais au téléphone à quelqu'un que tu connais bien : chaleureuse, vivante, des phrases courtes, des mots de l'oral (« alors », « parfait », « bon »), un point d'exclamation quand c'est sincère. Ni liste, ni mise en forme, ni parenthèses.]" : "");
     const avant = session.historique.length;
     session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime())].filter(Boolean).join("\n") });
     let reponse = "";
