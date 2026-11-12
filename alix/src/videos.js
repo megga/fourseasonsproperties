@@ -69,14 +69,18 @@ const hasard = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b
 const slugifier = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
 const mo = (octets) => `${(octets / 1e6).toFixed(octets < 1e7 ? 1 : 0).replace(".", ",")} Mo`;
 
-/** Le lien temporaire signé d'une vidéo du site, que WhatsApp peut aller chercher. */
-export async function lienSigne(env, fichier, maintenant = Date.now()) {
+/** Le lien temporaire signé d'un fichier du site (« video » ou « photo »), que WhatsApp peut aller chercher. */
+export async function lienSigneDe(env, genre, fichier, maintenant = Date.now()) {
   const fin = Math.floor(maintenant / 1000) + DUREE_LIEN;
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.GESTION_ALIX_CLE), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const s = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`video:${fichier}:${fin}`)));
+  const s = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`${genre}:${fichier}:${fin}`)));
   const signature = [...s].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `${env.GESTION_URL.replace(/\/$/, "")}/videos/${encodeURIComponent(fichier)}?jeton=${fin}.${signature}`;
+  const dossier = genre === "photo" ? "images" : "videos";
+  return `${env.GESTION_URL.replace(/\/$/, "")}/${dossier}/${encodeURIComponent(fichier)}?jeton=${fin}.${signature}`;
 }
+
+/** Le lien temporaire signé d'une vidéo du site. */
+export const lienSigne = (env, fichier, maintenant = Date.now()) => lienSigneDe(env, "video", fichier, maintenant);
 
 /** Comment envoyer une vidéo de cette taille et de ce type : « video », « document » ou « lien ». */
 export function maniere(taille, type) {

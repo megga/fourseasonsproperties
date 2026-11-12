@@ -324,9 +324,9 @@ cas("…et se sert par morceaux une fois la porte ouverte (on peut avancer dans 
   && (await video.arrayBuffer()).byteLength === 100 && video.headers.get("Content-Type") === "video/mp4");
 video = await worker.fetch(req(`/videos/${VIDEO}`, { headers: { Cookie: cookieVideo } }), env());
 cas("…ou entière", video.status === 200 && video.headers.get("Content-Length") === "1000");
-async function jeton(nom, fin) {
+async function jeton(nom, fin, genre = "video") {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(CLE), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const s = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`video:${nom}:${fin}`)));
+  const s = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`${genre}:${nom}:${fin}`)));
   return `${fin}.${[...s].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 const dans1h = Math.floor(Date.now() / 1000) + 3600;
@@ -336,7 +336,14 @@ cas("un lien signé expiré, trop long, faux ou pour un autre fichier est refus�
   (await worker.fetch(req(`/videos/${VIDEO}?jeton=${await jeton(VIDEO, dans1h - 7200)}`), env())).status === 403
   && (await worker.fetch(req(`/videos/${VIDEO}?jeton=${await jeton(VIDEO, dans1h + 7200)}`), env())).status === 403
   && (await worker.fetch(req(`/videos/${VIDEO}?jeton=${dans1h}.${"0".repeat(64)}`), env())).status === 403
-  && (await worker.fetch(req(`/videos/${VIDEO}?jeton=${await jeton("autre.mp4", dans1h)}`), env())).status === 403);
+  && (await worker.fetch(req(`/videos/${VIDEO}?jeton=${await jeton("autre.mp4", dans1h)}`), env())).status === 403
+  && (await worker.fetch(req(`/videos/${VIDEO}?jeton=${await jeton(VIDEO, dans1h, "photo")}`), env())).status === 403);
+// Les photos, pour les cartes des carrousels d'Alix : le même lien signé, genre « photo ».
+const PHOTO_CARTE = (gh.donnees().annonces.find((a) => a.carte) || {}).carte;
+cas("une photo est derrière la porte ; son lien signé l'ouvre pour WhatsApp, un lien de vidéo non",
+  (await worker.fetch(req(`/images/${PHOTO_CARTE}`), env())).status === 401
+  && (await worker.fetch(req(`/images/${PHOTO_CARTE}?jeton=${await jeton(PHOTO_CARTE, dans1h, "photo")}`), env())).headers.get("Cache-Control") === "private, no-store"
+  && (await worker.fetch(req(`/images/${PHOTO_CARTE}?jeton=${await jeton(PHOTO_CARTE, dans1h)}`), env())).status === 403);
 res = await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "DELETE", entetes: alix(), corps: { numero: 1 } });
 creee = gh.donnees().annonces.find((a) => a.slug === slug);
 cas("retirer la première : elle sort de l'annonce et de la liste R2, le lien reste",

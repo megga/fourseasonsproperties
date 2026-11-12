@@ -626,6 +626,17 @@ d'après ses mots et, pour un vocal, l'humeur de sa voix, pendant que Claude
 répond ; jamais pour une demande ordinaire, et au moins trois tours entre
 deux réactions. Seulement pour Greg et Julien. `REACTIONS` vide : aucune.
 
+**Les cartes des biens** (Julien, 12.11.2026). Quand Greg demande ses biens
+ou qu'une recherche pour un client en trouve plusieurs, Alix les envoie en
+carrousel (`montrer_biens`, `src/carrousel.js`) : une carte par bien, dix au
+plus, avec la photo de couverture (la vignette du portefeuille), le titre, la
+commune, le prix, les chambres et la surface, et un bouton « Voir la fiche ».
+Libre dans les 24 heures de WhatsApp, sans modèle. Meta va chercher chaque
+photo par un lien signé du site (`/images/<fichier>?jeton=`, une heure, ce
+seul fichier, genre « photo » ; `_worker.js`), comme les vidéos. Ni dans une
+réponse vocale (sauf l'écrit demandé), ni pour un seul bien, ni pour les
+partenaires.
+
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
 cours), dans une table SQL de la conversation : une mémoire par numéro, qui ne

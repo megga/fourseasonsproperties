@@ -132,10 +132,12 @@ export default {
       return gestion(request, env, { attendre: (promesse) => ctx?.waitUntil(promesse) });
     }
 
-    // Une vidéo demandée par WhatsApp, avec le lien temporaire signé par Alix.
-    if (url.pathname.startsWith(PREFIXE_VIDEOS) && url.searchParams.has("jeton")) {
-      const nom = decodeURIComponent(url.pathname.slice(PREFIXE_VIDEOS.length));
-      if (!nom.includes("/") && await jetonVideoValide(env, nom, url.searchParams.get("jeton"))) {
+    // Une vidéo ou une photo demandée par WhatsApp, avec le lien temporaire
+    // signé par Alix (les photos : les cartes de ses carrousels).
+    for (const [prefixe, genre] of [[PREFIXE_VIDEOS, "video"], [PREFIXE_PHOTOS, "photo"]]) {
+      if (!url.pathname.startsWith(prefixe) || !url.searchParams.has("jeton")) continue;
+      const nom = decodeURIComponent(url.pathname.slice(prefixe.length));
+      if (!nom.includes("/") && await jetonValide(env, genre, nom, url.searchParams.get("jeton"))) {
         return prive(await fichier(request, env, url));
       }
       return new Response("Lien expiré.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -275,12 +277,13 @@ async function fichier(request, env, url) {
   return new Response(corps, { headers: entetes });
 }
 
-// Un lien temporaire vers une vidéo, pour WhatsApp : Alix le signe avec la clé
-// partagée (GESTION_ALIX_CLE), Meta va chercher la vidéo en pleine qualité, et
-// le lien ne vaut que deux heures, pour ce seul fichier. ?jeton=<échéance>.<signature>
+// Un lien temporaire vers une vidéo ou une photo, pour WhatsApp : Alix le signe
+// avec la clé partagée (GESTION_ALIX_CLE), Meta va chercher le fichier, et le
+// lien ne vaut que deux heures, pour ce seul fichier et ce seul genre
+// (« video » ou « photo »). ?jeton=<échéance>.<signature>
 const DUREE_JETON = 2 * 3600;
 
-async function jetonVideoValide(env, nom, jeton) {
+async function jetonValide(env, genre, nom, jeton) {
   const cle = String(env.GESTION_ALIX_CLE || "");
   const [echeance, signature] = String(jeton || "").split(".");
   const fin = Number(echeance);
@@ -288,7 +291,7 @@ async function jetonVideoValide(env, nom, jeton) {
   if (cle.length < 32 || !signature || !Number.isInteger(fin) || fin < maintenant || fin > maintenant + DUREE_JETON) return false;
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(cle), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   const octets = signature.match(/^[0-9a-f]{64}$/) ? Uint8Array.from(signature.match(/../g), (h) => parseInt(h, 16)) : null;
-  return !!octets && crypto.subtle.verify("HMAC", k, octets, new TextEncoder().encode(`video:${nom}:${fin}`));
+  return !!octets && crypto.subtle.verify("HMAC", k, octets, new TextEncoder().encode(`${genre}:${nom}:${fin}`));
 }
 
 /** Une réponse qui ne doit stagner ni dans un cache partagé, ni dans un proxy

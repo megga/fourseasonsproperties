@@ -128,6 +128,28 @@ export const envoyerAudio = (env, vers, id, vocal) =>
 export const envoyerReaction = (env, vers, messageId, emoji) =>
   envoyer(env, { recipient_type: "individual", to: chiffres(vers), type: "reaction", reaction: { message_id: messageId, emoji } });
 
+// Un carrousel (2 à 10 cartes), libre dans les 24 heures : chaque carte a sa
+// photo (par lien), un texte de 160 caractères au plus et un bouton vers une adresse.
+export const envoyerCarrousel = (env, vers, corps, cartes) =>
+  envoyer(env, {
+    recipient_type: "individual",
+    to: chiffres(vers),
+    type: "interactive",
+    interactive: {
+      type: "carousel",
+      body: { text: String(corps).slice(0, 1024) },
+      action: {
+        cards: cartes.slice(0, 10).map((c, i) => ({
+          card_index: i,
+          type: "cta_url",
+          header: { type: "image", image: { link: c.image } },
+          body: { text: String(c.texte).slice(0, 160) },
+          action: { name: "cta_url", parameters: { display_text: String(c.bouton).slice(0, 20), url: c.url } },
+        })),
+      },
+    },
+  });
+
 // Les coches bleues, avec « en train d'écrire » jusqu'à la réponse (25 s au plus).
 export const marquerLu = (env, id) => envoyer(env, { status: "read", message_id: id, typing_indicator: { type: "text" } });
 
