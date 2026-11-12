@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { aDire, aEcrire, dire, FORMAT, FORMAT_ELEVENLABS, sePrete, synthetiser, voixDisponible } from "../src/voix.js";
+import { aDire, aEcrire, dire, FORMAT, FORMAT_ELEVENLABS, langue, sePrete, synthetiser, voixDisponible, voixElevenLabs } from "../src/voix.js";
 
 registerHooks({
   resolve: (specifier, context, suivant) =>
@@ -47,10 +47,10 @@ test("ElevenLabs en direct : sa clé, la voix choisie, le modèle multilingue, e
   let recu;
   const ogg = new Uint8Array(200); ogg.set([0x4f, 0x67, 0x67, 0x53]);
   const env = { ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "voix123", TELNYX_API_KEY: "t", VOIX: "v" };
-  const r = await dire(env, "C'est **fait**", async (url, o) => ((recu = [url, o.headers["xi-api-key"], JSON.parse(o.body)]), new Response(ogg)));
+  const r = await dire(env, "It's **done**, the villa is live.", async (url, o) => ((recu = [url, o.headers["xi-api-key"], JSON.parse(o.body)]), new Response(ogg)));
   assert.equal(recu[0], `https://api.elevenlabs.io/v1/text-to-speech/voix123?output_format=${FORMAT_ELEVENLABS}`);
   assert.equal(recu[1], "e");
-  assert.deepEqual(recu[2], { text: "C'est fait", model_id: "eleven_multilingual_v2" });
+  assert.deepEqual(recu[2], { text: "It's done, the villa is live.", model_id: "eleven_multilingual_v2" });
   assert.deepEqual([r.ogg, r.type], [true, "audio/ogg"]);
 });
 
@@ -58,7 +58,7 @@ test("ElevenLabs en panne : Telnyx prend le relais ; sans voix ElevenLabs choisi
   const appels = [];
   const ogg = new Uint8Array(200); ogg.set([0x4f, 0x67, 0x67, 0x53]);
   const envoi = async (url) => (appels.push(String(url).split("/")[2]), String(url).includes("elevenlabs") ? new Response("quota", { status: 401 }) : new Response(ogg));
-  const r = await dire({ ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "voix123", TELNYX_API_KEY: "t", VOIX: "v" }, "Bonjour", envoi);
+  const r = await dire({ ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "voix123", TELNYX_API_KEY: "t", VOIX: "v" }, "Hello Greg, the villa is live.", envoi);
   assert.deepEqual(appels, ["api.elevenlabs.io", "api.telnyx.com"]);
   assert.equal(r.ogg, true);
   appels.length = 0;
@@ -66,6 +66,30 @@ test("ElevenLabs en panne : Telnyx prend le relais ; sans voix ElevenLabs choisi
   assert.deepEqual(appels, ["api.telnyx.com"]);
   assert.equal(voixDisponible({}), false);
   assert.equal(voixDisponible({ ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "x" }), true);
+});
+
+test("la langue d'une réponse", () => {
+  assert.equal(langue("C'est fait, Greg : la villa de Cologny est en ligne."), "fr");
+  assert.equal(langue("Hi Greg! It's done, the Cologny villa is now live on the site."), "en");
+  assert.equal(langue("Parfait !"), "fr");
+});
+
+test("une voix par langue : Sarah Eve en anglais ; en français, la voix française d'ElevenLabs, sinon Vivienne chez Telnyx", () => {
+  const env = { ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "sarah", TELNYX_API_KEY: "t", VOIX: "vivienne" };
+  assert.equal(voixElevenLabs(env, "en"), "sarah");
+  assert.equal(voixElevenLabs(env, "fr"), null);
+  assert.equal(voixElevenLabs({ ...env, ELEVENLABS_VOIX_FR: "francaise" }, "fr"), "francaise");
+  assert.equal(voixElevenLabs({ ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "sarah" }, "fr"), "sarah");
+});
+
+test("une réponse en français part chez Telnyx, une en anglais chez ElevenLabs", async () => {
+  const appels = [];
+  const ogg = new Uint8Array(200); ogg.set([0x4f, 0x67, 0x67, 0x53]);
+  const envoi = async (url) => (appels.push(String(url).split("/")[2]), new Response(ogg));
+  const env = { ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "sarah", TELNYX_API_KEY: "t", VOIX: "vivienne" };
+  await dire(env, "C'est fait, la villa de Cologny est en ligne.", envoi);
+  await dire(env, "It's done, the Cologny villa is live.", envoi);
+  assert.deepEqual(appels, ["api.telnyx.com", "api.elevenlabs.io"]);
 });
 
 // Le réseau d'un tour : Meta (média reçu, dépôt, envois), Telnyx, DeepSeek.
