@@ -11,6 +11,7 @@ import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memo
 import { CONSIGNES_ACCES } from "./acces.js";
 import { CONSIGNES_VIDEOS } from "./videos.js";
 import { CONSIGNES_CARROUSEL } from "./carrousel.js";
+import { CONSIGNES_FORMULAIRE } from "./formulaire.js";
 import { CONSIGNES_MARCHE, NOMS_MARCHE, OUTILS_MARCHE, contexteVeilles } from "./marche.js";
 import { executerVeille, outilMarche } from "./veille.js";
 import { CONSIGNES_RECHERCHE, OUTIL_RECHERCHE, chercherBiens } from "./recherche.js";
@@ -83,7 +84,7 @@ export class Conversation extends Agent {
     // Le dernier message de la personne ouvre 24 heures de messages libres.
     await s.put("entrant", m.envoye || Date.now());
     const attente = (await s.get("attente")) ?? [];
-    attente.push({ id: m.id, texte: m.texte, joint: m.joint, vocal: m.vocal, media: m.media, bouton: m.bouton, choix: m.choix });
+    attente.push({ id: m.id, texte: m.texte, joint: m.joint, vocal: m.vocal, media: m.media, bouton: m.bouton, choix: m.choix, formulaire: m.formulaire });
     await s.put("attente", attente);
     await s.put("numero", m.de);
     await this.regrouper();
@@ -283,7 +284,7 @@ export class Conversation extends Agent {
         modele: env.MODELE,
         historique: session.historique,
         claude: claudeDe(env),
-        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_PARTENAIRES,
+        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES,
         rappel,
         outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES],
         executer: (nom, e) => {

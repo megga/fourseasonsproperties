@@ -1,5 +1,6 @@
 // Ce qu'Alix lit d'un tour de messages, et l'heure de Genève.
 import { decrireMedia } from "./annonces.js";
+import { lireReponseFormulaire, texteFormulaire } from "./formulaire.js";
 
 const FUSEAU = "Europe/Zurich";
 
@@ -18,6 +19,8 @@ export function composerMessage(attente, medias) {
       const lignes = [];
       if (a.transcrit) lignes.push(`[Message vocal, transcrit automatiquement :] ${a.texte}`);
       else if (a.texte) lignes.push(a.texte);
+      const formulaire = a.formulaire ? lireReponseFormulaire(a.formulaire) : null;
+      if (formulaire) lignes.push(texteFormulaire(formulaire));
       if (a.media) {
         const media = { ...a.media, n: medias.length + 1 };
         medias.push(media);

@@ -16,7 +16,7 @@ import { photoDuSite } from "./fiche/site.js";
 import { rediger } from "./redaction.js";
 import { verifierTextes } from "./garde.js";
 
-const CATEGORIES = ["Villa", "Maison", "Maison individuelle", "Maison de ville", "Château", "Propriété de campagne", "Appartement", "Appartement terrasse", "Duplex", "Studio", "Attique", "Duplex en attique", "Terrain", "Bureau"];
+export const CATEGORIES = ["Villa", "Maison", "Maison individuelle", "Maison de ville", "Château", "Propriété de campagne", "Appartement", "Appartement terrasse", "Duplex", "Studio", "Attique", "Duplex en attique", "Terrain", "Bureau"];
 const EQUIPEMENTS = ["air-conditioner", "cable-tv", "chimney", "dish-washer", "elevator", "fire-extinguisher", "garage", "garden", "grill", "gym", "heater", "internet", "iron", "kids-zone", "kitchen", "laundry", "lockpad", "microwave", "pet-friendly", "pool", "refrigerator", "security-cameras", "smoking-area", "sports-fields"];
 const TEXTES = ["titre", "titre_en", "accroche", "accroche_en", "description", "description_en"];
 const PHOTOS_REDACTION = 6;

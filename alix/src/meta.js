@@ -60,6 +60,9 @@ function lire(m) {
     ...(m.type === "interactive" && (m.interactive?.list_reply?.id || m.interactive?.button_reply?.id)
       ? { choix: String(m.interactive.list_reply?.id || m.interactive.button_reply.id).slice(0, 200) } : {}),
     ...(m.type === "audio" && m.audio?.id ? { vocal: String(m.audio.id) } : {}),
+    // Un formulaire rempli (WhatsApp Flow) : ses champs, en texte JSON.
+    ...(m.type === "interactive" && m.interactive?.type === "nfm_reply" && m.interactive.nfm_reply?.response_json
+      ? { formulaire: String(m.interactive.nfm_reply.response_json).slice(0, 8000) } : {}),
     // Une photo ou un document : son identifiant chez Meta, pour le télécharger plus tard.
     ...(x?.id ? { media: { id: String(x.id), genre: video ? "video" : m.type, type: String(x.mime_type ?? "").slice(0, 80), ...(x.filename ? { nom: String(x.filename).slice(0, 120) } : {}), ...(m.type === "video" ? { compressee: true } : {}) } } : {}),
   };
@@ -146,6 +149,22 @@ export const envoyerCarrousel = (env, vers, corps, cartes) =>
           body: { text: String(c.texte).slice(0, 160) },
           action: { name: "cta_url", parameters: { display_text: String(c.bouton).slice(0, 20), url: c.url } },
         })),
+      },
+    },
+  });
+
+// Un formulaire (WhatsApp Flow publié), libre dans les 24 heures : un bouton l'ouvre.
+export const envoyerFlow = (env, vers, { flowId, corps, bouton, jeton, ecran }) =>
+  envoyer(env, {
+    recipient_type: "individual",
+    to: chiffres(vers),
+    type: "interactive",
+    interactive: {
+      type: "flow",
+      body: { text: String(corps).slice(0, 1024) },
+      action: {
+        name: "flow",
+        parameters: { flow_message_version: "3", flow_id: String(flowId), flow_cta: String(bouton).slice(0, 30), flow_token: jeton, flow_action: "navigate", flow_action_payload: { screen: ecran } },
       },
     },
   });
