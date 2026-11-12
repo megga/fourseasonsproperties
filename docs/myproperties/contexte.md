@@ -525,9 +525,10 @@ gestion du numéro, et a donc ses droits.
 | `src/memoire.js` | la mémoire durable : table `souvenirs`, outils retenir, oublier, souvenirs |
 | `src/initiative.js` | les rappels demandés (`schedule()` du SDK) et le point demandé |
 | `src/recherche.js` | la recherche par critères (`chercher_biens`) |
+| `src/marche.js` | le marché : les portails suisses par la recherche web de DeepSeek |
 | `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `test/` | 101 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
+| `test/` | 105 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
@@ -546,6 +547,17 @@ modèle Meta `MODELE_RAPPEL` s'il est réglé et approuvé, sinon il attend son
 prochain message et part avant la réponse. « Fais-moi le point » : demandes
 du site des 7 derniers jours, ses annonces sans photo ou masquées, affaires en
 cours et clients en mémoire, rappels prévus. Jamais de point automatique.
+
+**Le marché, au-delà du site.** « J'ai un client qui cherche ça, regarde sur
+le marché » (Greg, 12.11.2026) : Alix cherche d'abord dans nos biens
+(`chercher_biens`), puis sur Homegate, ImmoScout24, Comparis, immobilier.ch,
+acheter-louer.ch et newhome (`chercher_marche`), par la recherche web de
+DeepSeek (`/v1/tools/search`, même clé, une requête par portail, 0,75 $ les
+1 000), et lit une annonce trouvée (`lire_annonce_marche`, `/v1/tools/fetch`).
+Ce n'est pas le portail en direct : une annonce toute récente peut manquer.
+S'il n'y a rien, elle le dit, et Greg passe par ses contacts off-market.
+« J'ai un client qui vend ça » : `clients_pour_bien` retrouve les acheteurs
+retenus en mémoire dont les critères collent.
 
 **Les mots de passe sur WhatsApp.** « Mets la villa de Cologny sous mot de
 passe », « change-le », « enlève le mot de passe », « change celui du site » :

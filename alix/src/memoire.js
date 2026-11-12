@@ -55,6 +55,16 @@ export const OUTILS_MEMOIRE = [
       properties: { recherche: { type: "string" }, sujet: { type: "string", enum: SUJETS, description: "Pour n'en garder qu'un genre." } },
     },
   },
+  {
+    name: "clients_pour_bien",
+    description: "Les clients acheteurs en mémoire dont les critères pourraient coller à un bien (à vendre, à louer, ou qu'on vient de créer).",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["bien"],
+      properties: { bien: { type: "string", description: "Le bien en une phrase : type, commune, chambres, surface, prix, vente ou location, atouts." } },
+    },
+  },
 ];
 export const NOMS_MEMOIRE = new Set(OUTILS_MEMOIRE.map((o) => o.name));
 
@@ -194,6 +204,12 @@ export class Memoire {
     if (nom === "souvenirs") {
       const trouves = await this.chercher(e.recherche, { sujet: e.sujet });
       return trouves.length ? trouves.map(ligne).join("\n") : "Aucun souvenir ne correspond.";
+    }
+    if (nom === "clients_pour_bien") {
+      const clients = await this.chercher(e.bien, { sujet: "client", n: 8 });
+      return clients.length
+        ? `Clients en mémoire qui pourraient coller (vérifie budget, commune, chambres avant de le dire) :\n${clients.map(ligne).join("\n")}`
+        : "Aucun client en mémoire ne semble coller à ce bien.";
     }
     throw new Error(`outil inconnu : ${nom}`);
   }
