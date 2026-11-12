@@ -12,6 +12,7 @@
 //   DELETE /api/gestion/annonces/<slug>           retire l'annonce du site
 //   POST   /api/gestion/annonces/<slug>/photos    corps = l'image ; ?legende=&legende_en=
 //                                                 ou multipart, un champ « fichier » par photo (25 au plus)
+//   PUT    /api/gestion/annonces/<slug>/photos    {avant, photos} → ordre, couverture, retrait (gestion/photos.mjs)
 //   POST   /api/gestion/annonces/<slug>/documents corps = le PDF ; ?titre=&titre_en=&nom=
 //                                                 ou multipart, un champ « fichier »
 //   GET    /api/gestion/acces                     les mots de passe (site, biens), pour les copier
@@ -38,6 +39,7 @@ import {
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
 import { cleAccesDe, ecrireAcces, erreurMotDePasse, lireAcces } from "./acces.mjs";
+import { rangerRoute } from "./photos.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 
@@ -150,6 +152,9 @@ export async function actions(request, env, route, config, session, github) {
     // Les fichiers restent dans R2 : l'annonce se rétablit en annulant le commit.
     return json({ sha: r.sha, supprimee: slug, titre });
   }
+
+  // L'ordre, la couverture et le retrait des photos (gestion/photos.mjs).
+  if (sous === "photos" && methode === "PUT") return rangerRoute(request, slug, config, session, github);
 
   if (sous && methode === "POST") {
     if (!env.PHOTOS) return json({ erreur: "Le stockage des fichiers (R2) n'est pas relié à la gestion." }, 503);

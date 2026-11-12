@@ -20,6 +20,7 @@ import { ficheLibre } from "./fiche/libre.js";
 import { sansArtefactsProfond } from "./typographie.js";
 import { court, gestion } from "./gestion.js";
 import { OUTIL_TRANSFERT, messageClient } from "./transfert.js";
+import { OUTILS_PHOTOS, listePhotos, outilPhotos } from "./photos.js";
 
 /** L'adresse du compte de gestion de ce numéro, ou null pour tout autre numéro. */
 export function compteDe(env, numero) {
@@ -48,6 +49,7 @@ export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonc
 - Créer une annonce avec creer_annonce. Rassemble d'abord, sans les inventer : la commune (parmi celles du site), le type de bien, vente ou location, le prix ou le loyer et sa devise (et sa période pour un loyer), l'adresse affichée, le titre, l'accroche et la description. Surfaces, pièces, chambres, salles de bains, places de parc, équipements et référence si la personne les donne. Récapitule en quelques lignes et attends son accord avant de créer. Une annonce créée n'est en ligne qu'avec sa première photo : si des photos sont arrivées pour elle, passe-les à creer_annonce (medias), qui les range aussitôt.
 - Créer une annonce d'un message vocal : la personne envoie les photos et décrit le bien à voix haute (« [Message vocal, transcrit automatiquement :] … »). Tire de ce qu'elle dit tout ce qui sert à l'annonce, puis rédige toi-même le titre, l'accroche et la description, en français et en anglais, avec ses mots et ses faits seulement : rien d'ajouté, ni qualité, ni chiffre. Une transcription peut écorcher un nom : rapproche la commune de celles du site (lister_annonces les rappelle) et, en cas de doute, demande. Ne demande que ce qui manque parmi la commune, le type, vente ou location, le prix et l'adresse, en une seule question. Puis récapitule (titre, commune, type, prix, chiffres, nombre de photos) et, à son oui, creer_annonce avec ses photos.
 - Ajouter des photos : la personne les envoie dans la conversation ; elles t'arrivent sous la forme « [Photo reçue : média 3] ». Range-les avec ajouter_photos, dans l'ordre reçu, sur l'annonce dont il est question. Si l'annonce n'est pas claire, demande laquelle.
+- Ranger les photos : voir_annonce les numérote (la 1 est la couverture, qui fait aussi la vignette du portefeuille). « Mets la troisième en couverture » : couverture_photo ; remettre dans l'ordre : ordonner_photos, avec tous les numéros ; « supprime la dernière » : retirer_photos. Après chaque changement, les numéros bougent : relis-les avec voir_annonce avant le suivant.
 - Ajouter un PDF (plaquette, plans, fiche technique) : il t'arrive sous la forme « [PDF reçu : média 5, « plans.pdf »] ». Range-le avec ajouter_document, avec un titre court en français et en anglais (« Plaquette » / « Brochure », « Plans » / « Floor plans »). Il s'affiche sur la fiche du bien, en lien à télécharger.
 - Faire une fiche PDF (« tu peux me faire une annonce en PDF ? ») : dis oui, et propose les deux chemins : une annonce du site (laquelle ?), ou ses photos et sa description envoyées ici. Demande aussi, si ce n'est pas dit : à ses couleurs (logo Four Seasons Properties et ses coordonnées) ou anonyme (ni logo ni coordonnées), en français ou en anglais. Puis fiche_pdf : le PDF lui arrive dans la conversation. Pour un bien hors du site, attends les photos (la première fait la couverture) et ne remplis que ce qu'il a donné.
 - Les demandes d'information du site t'arrivent seules : tu les transmets au courtier avec une réponse prête, sans qu'il ait rien à demander. S'il veut une autre réponse, rédige-la, sans rien affirmer du bien que l'annonce ne dise.
@@ -193,6 +195,7 @@ export const OUTILS_ANNONCES = [
     },
   },
   OUTIL_TRANSFERT,
+  ...OUTILS_PHOTOS,
 ];
 
 // ─── La description, entre texte et blocs ────────────────────────
@@ -246,7 +249,7 @@ export async function outilAnnonces(env, nom, brut, etat) {
       `Type : ${a.categorie}, ${a.transaction === "location" ? "à louer" : "à vendre"}`, `Prix : ${a.prix}`,
       `Accroche : ${a.accroche}`, `Accroche (anglais) : ${en.accroche}`,
       `Description :\n${versTexte(a.description)}`, `Description (anglais) :\n${versTexte(en.description)}`,
-      `Photos : ${(a.photos || []).length}${(a.photos || []).length ? "" : " (pas encore en ligne)"}`,
+      listePhotos(a.photos),
       `Documents : ${(a.documents || []).map((d) => d[1]).join(", ") || "aucun"}`,
     ].join("\n");
   }
@@ -321,6 +324,8 @@ export async function outilAnnonces(env, nom, brut, etat) {
     return `PDF « ${court(e.titre, 120)} » ajouté à la fiche (${r.documents} document(s)). Visible sur le site dans quelques minutes.`;
   }
 
+  const photos = await outilPhotos(env, nom, e, etat);
+  if (photos != null) return photos;
   if (nom === "fiche_pdf") return fichePdf(env, e, etat);
   if (nom === "message_client") return messageClient(env, e, etat, fichePdf);
 
