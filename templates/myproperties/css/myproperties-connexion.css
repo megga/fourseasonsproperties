@@ -22,8 +22,8 @@
  * 12.11.2026 : « un joli effet flou, un bokeh » plutôt qu'un fond bleu). */
 .cx::backdrop {
   background: rgba(255, 255, 255, .16);
-  -webkit-backdrop-filter: blur(16px) saturate(1.15);
-  backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(6px) saturate(1.1);
+  backdrop-filter: blur(6px) saturate(1.1);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
