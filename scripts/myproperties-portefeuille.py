@@ -126,6 +126,24 @@ def retire_cases_vides(soup):
     return n
 
 
+def remplit_demande(soup):
+    """Les trois cases de « Contactez-nous pour en savoir plus » disent ce
+    qu'elles attendent (Julien, 12.11.2026 : elles étaient vides).
+
+    Leurs étiquettes existent mais sont masquées, et myproperties-francais.py
+    retire les textes d'exemple des champs étiquetés : on pose donc ici, après
+    lui, l'étiquette de chaque champ en indication. Le miroir anglais la
+    traduit (Name, Email, Phone).
+    """
+    n = 0
+    for champ in soup.select("form#wf-form-Property-Form input[id]"):
+        etiquette = soup.find("label", attrs={"for": champ["id"]})
+        if etiquette and etiquette.get_text(strip=True) and champ.get("type") != "submit":
+            champ["placeholder"] = etiquette.get_text(strip=True)
+            n += 1
+    return n
+
+
 def simplifie_habillage(soup, relatif):
     """Retire de l'en-tête et du pied de page ce qui mène aux pages retirées."""
     retraits = 0
@@ -372,6 +390,7 @@ def main():
         source = open(chemin, encoding="utf-8").read()
         soup = BeautifulSoup(source, "html.parser")
         simplifie_habillage(soup, relatif)
+        remplit_demande(soup)
         pose_connexion(soup, relatif)
         produit = str(soup)
         if produit != source:
