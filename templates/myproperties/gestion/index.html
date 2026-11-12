@@ -211,8 +211,6 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   <sc-if value="{{ pf.hasSel }}">
     <div style="position:sticky;top:-8px;z-index:5;display:flex;align-items:center;gap:12px;background:#0c1836;color:#ffffff;padding:12px 16px 12px 22px;border-radius:14px;margin-bottom:20px;box-shadow:0 12px 30px rgba(12,24,54,.25)">
       <div style="flex:1;font-weight:500">{{ pf.selCount }} sélectionnés</div>
-      <button onClick="{{ pf.selSend }}" style="height:38px;padding:0 16px;border:0;border-radius:99px;background:#ffffff;color:#0c1836;font-weight:500">Envoyer à un client</button>
-      <button onClick="{{ pf.selReassign }}" style="height:38px;padding:0 16px;border:1px solid rgba(255,255,255,.4);border-radius:99px;background:transparent;color:#ffffff">Passer à un autre courtier</button>
       <button onClick="{{ pf.selClear }}" style="height:38px;padding:0 12px;border:0;background:transparent;color:#c3cce0">Annuler</button>
     </div>
   </sc-if>
@@ -1919,8 +1917,6 @@ class Component extends DCLogic {
     const o = f.offre ? {montant:this.chf(f.offre.montant), who:(this.ct(f.offre.contact) || {}).nom, echeance:this.dt(f.offre.echeance), date:this.dt(f.offre.date), statut:f.offre.statut} : null;
     const isOm = !!f.offmarket;
     const menu = [
-      {label:'Passer à un autre courtier', sub:'Réattribuer le dossier avec son historique', go:() => this.openModal('reassign', {ids:[f.id]})},
-      {label:'Envoyer à un client', sub:'Lien privé, PDF ou e-mail', go:() => this.openModal('send', {ids:[f.id]})},
       {label:'Partager en co-courtage', sub:'Confrère ou réseau, avec répartition', go:() => this.openModal('cocourt', {dossier:f.id})}
     ];
     return {
