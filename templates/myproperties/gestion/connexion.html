@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Login — My Properties</title>
+<title>Login - Four Seasons Properties</title>
 <link rel="stylesheet" href="/gestion/polices/polices.css">
 <style>
   :root { --encre: #0c1836; --papier: #ffffff; --trait: #e2ddd5; --doux: #8d8d9b; --alerte: #a3261b; }
@@ -12,12 +12,42 @@
   html, body { margin: 0; min-height: 100%; }
   body {
     min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
-    background: var(--encre); color: var(--encre);
+    background: #eef3fb; color: var(--encre); overflow-x: hidden;
     font-family: 'Instrument Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased;
   }
-  main { width: 100%; max-width: 400px; background: var(--papier); border-radius: 16px; padding: 40px 32px; }
+  /* Un bokeh plutôt qu'un aplat bleu (Julien, 12.11.2026) : des lumières
+     floues, aux bleus de la marque, derrière la carte. */
+  body::before {
+    content: ""; position: fixed; inset: -10%; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(circle at 18% 22%, rgba(114, 165, 241, .55) 0 9%, transparent 10%),
+      radial-gradient(circle at 78% 18%, rgba(169, 204, 255, .75) 0 13%, transparent 14%),
+      radial-gradient(circle at 86% 72%, rgba(114, 165, 241, .42) 0 11%, transparent 12%),
+      radial-gradient(circle at 30% 80%, rgba(214, 231, 255, .9) 0 15%, transparent 16%),
+      radial-gradient(circle at 55% 48%, rgba(255, 255, 255, .9) 0 10%, transparent 11%),
+      radial-gradient(circle at 8% 60%, rgba(169, 204, 255, .5) 0 6%, transparent 7%),
+      radial-gradient(circle at 64% 90%, rgba(114, 165, 241, .35) 0 7%, transparent 8%);
+    filter: blur(38px);
+    animation: derive 22s ease-in-out infinite alternate;
+  }
+  /* Le mouvement : les lumières dérivent lentement, la carte arrive en fondu. */
+  @keyframes derive { to { transform: translate3d(3%, -2%, 0) scale(1.05); } }
+  @keyframes entree { from { opacity: 0; transform: translateY(14px); } }
+  main { animation: entree .8s cubic-bezier(.2, .7, .2, 1) both; }
+  .ok.visible, .erreur.visible { animation: fondu .3s ease; }
+  @keyframes fondu { from { opacity: 0; transform: translateY(4px); } }
+  button { transition: background-color .2s ease; }
+  @media (prefers-reduced-motion: reduce) {
+    body::before, main, .ok.visible, .erreur.visible, .tourne { animation: none; }
+  }
+  main {
+    position: relative; z-index: 1; width: 100%; max-width: 400px; background: var(--papier);
+    border-radius: 16px; padding: 40px 32px;
+    box-shadow: 0 1px 0 rgba(12, 24, 54, .04), 0 32px 64px -28px rgba(12, 24, 54, .35);
+  }
   img { display: block; height: 24px; margin-bottom: 32px; }
-  h1 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0 0 8px; }
+  h1 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0 0 24px; }
+  .ok h1 { margin-bottom: 8px; }
   p { margin: 0 0 28px; color: var(--doux); font-size: 14px; }
   label { display: block; font-size: 13px; margin: 0 0 6px; }
   input {
@@ -31,28 +61,74 @@
   }
   .erreur { display: none; color: var(--alerte); margin: 0 0 18px; font-size: 14px; }
   .erreur.visible { display: block; }
+  button:disabled { cursor: progress; background: #3a4560; }
+  .tourne { display: none; width: 14px; height: 14px; margin-right: 10px; vertical-align: -2px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: tourne .8s linear infinite; }
+  button:disabled .tourne { display: inline-block; }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+  .ok { display: none; }
+  .ok.visible { display: block; }
+  .ok svg { display: block; margin-bottom: 16px; }
   a { color: var(--doux); font-size: 13px; display: inline-block; margin-top: 22px; }
 </style>
 </head>
 <body>
 <main>
-  <img src="/images/65c68ba94f399f9196cc2242_logo-light-mode.svg" alt="My Properties">
+  <img src="/images/65c68ba94f399f9196cc2242_logo-light-mode.svg" alt="Four Seasons Properties">
   <h1>Login</h1>
-  <p>Gestion des annonces, réservée aux courtiers.</p>
   <div class="erreur" id="erreur" role="alert">Adresse ou mot de passe incorrect.</div>
-  <form method="post" action="/gestion/connexion">
+  <div class="ok" id="ok" role="status">
+    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#0c1836" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M7.5 12.5l3 3 6-6.5"></path></svg>
+    <h1>Vous êtes connecté</h1>
+    <p>Ouverture de la gestion…</p>
+  </div>
+  <form method="post" action="/gestion/connexion" id="formulaire">
     <label for="email">Adresse e-mail</label>
     <input id="email" name="email" type="email" autocomplete="username" required autofocus>
     <label for="pass">Mot de passe</label>
     <input id="pass" name="pass" type="password" autocomplete="current-password" required>
-    <button type="submit">Se connecter</button>
+    <button type="submit" id="bouton"><span class="tourne" aria-hidden="true"></span><span id="libelle">Se connecter</span></button>
   </form>
   <a href="/">Retour au site</a>
 </main>
 <script>
-  if (new URLSearchParams(location.search).has("erreur")) {
-    document.getElementById("erreur").classList.add("visible");
-  }
+  // Sans JavaScript, le formulaire poste et le serveur redirige. Avec, il
+  // poste en arrière-plan : « Connexion en cours », puis « Vous êtes
+  // connecté » avant d'ouvrir la gestion (demande de Julien, 12.11.2026).
+  var erreur = document.getElementById("erreur");
+  if (new URLSearchParams(location.search).has("erreur")) erreur.classList.add("visible");
+  var formulaire = document.getElementById("formulaire");
+  var bouton = document.getElementById("bouton");
+  var libelle = document.getElementById("libelle");
+  formulaire.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (bouton.disabled) return;
+    erreur.classList.remove("visible");
+    erreur.textContent = "Adresse ou mot de passe incorrect.";
+    bouton.disabled = true;
+    libelle.textContent = "Connexion en cours…";
+    fetch(formulaire.action, { method: "POST", body: new FormData(formulaire), headers: { Accept: "application/json" }, credentials: "same-origin" })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (c) { return { s: r.status, c: c }; }); })
+      .then(function (x) {
+        if (x.s === 200 && x.c.ok) {
+          document.querySelector("main > h1").style.display = "none";
+          document.querySelector("main > a").style.display = "none";
+          formulaire.style.display = "none";
+          document.getElementById("ok").classList.add("visible");
+          setTimeout(function () { location.href = x.c.suite || "/gestion/"; }, 1200);
+          return;
+        }
+        if (x.s !== 401) erreur.textContent = "La connexion n’a pas abouti. Réessayez.";
+        erreur.classList.add("visible");
+        bouton.disabled = false;
+        libelle.textContent = "Se connecter";
+      })
+      .catch(function () {
+        erreur.textContent = "La connexion n’a pas abouti. Réessayez.";
+        erreur.classList.add("visible");
+        bouton.disabled = false;
+        libelle.textContent = "Se connecter";
+      });
+  });
 </script>
 </body>
 </html>

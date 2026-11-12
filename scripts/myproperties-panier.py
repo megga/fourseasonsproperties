@@ -166,7 +166,7 @@ def liens_pendants(page, html):
     """
     trouves = []
     for a in BeautifulSoup(html, "html.parser").find_all("a", href=True):
-        cible = re.sub(r"^(?:\.{1,2}/)+|^https://myproperties\.ch/|^/", "",
+        cible = re.sub(r"^(?:\.{1,2}/)+|^https://fourseasonsproperties\.ch/|^/", "",
                        a["href"].split("#")[0].split("?")[0])
         if cible and not cible.endswith(".html"):
             cible += ".html"

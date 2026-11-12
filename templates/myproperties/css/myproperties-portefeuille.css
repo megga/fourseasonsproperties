@@ -1,0 +1,536 @@
+/* Four Seasons Properties, le portefeuille (l'accueil)
+ *
+ * Écrite à la main, chargée sur index.html seulement, après
+ * myproperties-titres.css (qui déclare Instrument Serif droite). Le balisage
+ * est produit par scripts/myproperties-portefeuille.py ; les filtres sont
+ * menés par js/myproperties-portefeuille.js.
+ *
+ * Maquette retenue par Julien le 12.11.2026 : le concept A, « beaucoup plus
+ * épurée », sur fond blanc. Une carte par bien, de même hauteur sur une
+ * rangée, la carte verrouillée d'un mandat confidentiel comprise : elle a la
+ * même structure que les autres (visuel 4:3, corps, pied), pour ne pas
+ * « se jeter vers le bas ».
+ */
+
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/instrument-serif-400i-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/instrument-serif-400i-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Fond blanc, en-tête compris (Julien, 12.11.2026) : le reste du site garde
+ * son fond crème, cette feuille n'est chargée que sur l'accueil. */
+body {
+  background-color: #ffffff;
+}
+
+/* Ni filet sous l'en-tête, ni autour des filtres (Julien, 12.11.2026). */
+.header-wrapper {
+  background-color: #ffffff;
+}
+
+.pf-page {
+  --pf-encre: #0c1836;
+  --pf-texte: #51515c;
+  --pf-discret: #5c5c69;
+  --pf-filet: #ece7e0;
+  --pf-bleu: #72a5f1;
+  --pf-ciel: #a9ccff;
+  --pf-brume: #d6e7ff;
+  --pf-serif: 'Instrument Serif', var(--core--font-family--secondary-font), serif;
+  display: block;
+  background: #ffffff;
+  color: #232327;
+}
+
+.pf-page p,
+.pf-page h1,
+.pf-page h2 {
+  margin: 0;
+}
+
+/* ── Le titre ─────────────────────────────────────────────── */
+
+.pf-tete {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 80px 24px 48px;
+}
+
+.pf-h1 {
+  font-family: var(--pf-serif);
+  font-weight: 400;
+  font-synthesis: none;
+  font-size: clamp(52px, 8vw, 104px);
+  line-height: .95;
+  letter-spacing: -.02em;
+  color: var(--pf-encre);
+}
+
+.pf-h1 em {
+  font-style: italic;
+  color: var(--pf-bleu);
+}
+
+/* ── Les filtres ──────────────────────────────────────────── */
+
+.pf-filtres {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: rgba(255, 255, 255, .94);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.pf-filtres-dedans {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pf-groupe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pf-filtre {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 99px;
+  border: 1px solid #d3d3df;
+  background: transparent;
+  color: var(--pf-encre);
+  font: 500 14px/1 var(--core--font-family--primary-font);
+  cursor: pointer;
+}
+
+.pf-filtre[aria-pressed="true"] {
+  background: var(--pf-encre);
+  border-color: var(--pf-encre);
+  color: #ffffff;
+}
+
+.pf-compte {
+  opacity: .7;
+}
+
+.pf-transactions {
+  gap: 4px;
+  padding: 4px;
+  border-radius: 99px;
+  background: #efeff3;
+}
+
+.pf-tx {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 99px;
+  border: 0;
+  background: transparent;
+  color: var(--pf-discret);
+  font: 500 13px/1 var(--core--font-family--primary-font);
+  cursor: pointer;
+}
+
+.pf-tx[aria-pressed="true"] {
+  background: #ffffff;
+  color: var(--pf-encre);
+}
+
+.pf-filtre:focus-visible,
+.pf-tx:focus-visible,
+.pf-lien:focus-visible {
+  outline: 2px solid var(--pf-bleu);
+  outline-offset: 2px;
+}
+
+/* ── Les cartes ───────────────────────────────────────────── */
+
+.pf-liste {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px 24px 96px;
+}
+
+.pf-resultat {
+  margin-bottom: 24px !important;
+  font-size: 14px;
+  color: var(--pf-discret);
+}
+
+.pf-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  align-items: stretch;
+  gap: 28px;
+}
+
+.pf-carte {
+  height: 100%;
+  min-width: 0;
+}
+
+.pf-carte[hidden] {
+  display: none;
+}
+
+.pf-lien {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid var(--pf-filet);
+  border-radius: 18px;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+}
+
+.pf-lien:hover {
+  color: inherit;
+  border-color: #dcd4ca;
+  box-shadow: 0 24px 48px -32px rgba(12, 24, 54, .35);
+}
+
+.pf-visuel {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #e3efff;
+  overflow: hidden;
+}
+
+.pf-visuel img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pf-lien:hover .pf-visuel img {
+  transform: scale(1.03);
+}
+
+.pf-visuel-verrou {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pf-encre);
+}
+
+.pf-pastille {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .92);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--pf-encre);
+}
+
+.pf-corps {
+  padding: 22px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-grow: 1;
+}
+
+/* Ni point médian ni tiret entre deux informations : un espace les sépare. */
+.pf-surtitre,
+.pf-chiffres {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 2px;
+}
+
+.pf-surtitre {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--pf-discret);
+}
+
+.pf-titre {
+  font-family: var(--pf-serif);
+  font-weight: 400;
+  font-synthesis: none;
+  font-size: 30px;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--pf-encre);
+}
+
+.pf-chiffres,
+.pf-texte {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--pf-texte);
+}
+
+.pf-bas {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--pf-filet);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.pf-prix {
+  font-family: var(--pf-serif);
+  font-style: italic;
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--pf-encre);
+}
+
+.pf-voir {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--pf-encre);
+}
+
+.pf-verrou .pf-bas {
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.pf-bouton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 99px;
+  background: var(--pf-encre);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pf-vide {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--pf-discret);
+}
+
+/* ── Le contact ───────────────────────────────────────────── */
+
+.pf-contact {
+  background: var(--pf-encre);
+  color: #ffffff;
+  border-bottom: 1px solid rgba(214, 231, 255, .16);
+}
+
+.pf-contact-dedans {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 64px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.pf-contact-titre {
+  font-family: var(--pf-serif);
+  font-size: 40px;
+  line-height: 1.05;
+}
+
+.pf-contact-fonction {
+  margin-top: 8px !important;
+  font-size: 14px;
+  color: var(--pf-brume);
+}
+
+.pf-contact-liens {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.pf-contact-liens a {
+  color: #ffffff;
+}
+
+.pf-contact-liens a:hover {
+  color: var(--pf-ciel);
+}
+
+/* La barre des filtres reste collée en haut de l'écran : sur tablette et sur
+ * téléphone, les destinations tiennent sur une ligne qu'on fait défiler du
+ * doigt, et les transactions sur la suivante. */
+@media (max-width: 991px) {
+  .pf-filtres-dedans {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    gap: 10px;
+  }
+
+  .pf-groupe:not(.pf-transactions) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    scrollbar-width: none;
+  }
+
+  .pf-groupe:not(.pf-transactions)::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pf-filtre {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 479px) {
+  .pf-tete {
+    padding: 48px 16px 32px;
+  }
+
+  .pf-filtres-dedans,
+  .pf-liste,
+  .pf-contact-dedans {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+
+  .pf-titre {
+    font-size: 26px;
+  }
+}
+
+/* ── Le mouvement ─────────────────────────────────────────────
+ * Julien, 12.11.2026 : « pour avoir une meilleure fluidité ». Discret : une
+ * même courbe partout, des durées courtes, rien qui rebondisse. Les cartes
+ * ne sont masquées qu'une fois js/myproperties-portefeuille.js chargé (classe
+ * pf-anime) : sans JavaScript, tout reste visible. */
+
+:root {
+  --pf-courbe: cubic-bezier(.2, .7, .2, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.pf-h1,
+.pf-filtres-dedans {
+  animation: pf-entree .9s var(--pf-courbe) both;
+}
+
+.pf-filtres-dedans {
+  animation-delay: .12s;
+}
+
+@keyframes pf-entree {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.pf-filtre,
+.pf-tx {
+  transition: background-color .25s var(--pf-courbe), color .25s var(--pf-courbe),
+              border-color .25s var(--pf-courbe), box-shadow .25s var(--pf-courbe);
+}
+
+.pf-tx[aria-pressed="true"] {
+  box-shadow: 0 1px 2px rgba(12, 24, 54, .08);
+}
+
+.pf-filtre:active,
+.pf-tx:active {
+  transform: scale(.97);
+}
+
+.pf-anime .pf-carte {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity .7s var(--pf-courbe), transform .7s var(--pf-courbe);
+}
+
+.pf-anime .pf-carte.pf-vue {
+  opacity: 1;
+  transform: none;
+}
+
+.pf-grille {
+  transition: opacity .18s ease;
+}
+
+.pf-grille.pf-fondu {
+  opacity: 0;
+}
+
+.pf-lien {
+  transition: box-shadow .35s var(--pf-courbe), border-color .35s var(--pf-courbe),
+              transform .35s var(--pf-courbe);
+}
+
+.pf-lien:hover {
+  transform: translateY(-3px);
+}
+
+.pf-visuel img {
+  transition: transform .9s var(--pf-courbe);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .pf-h1,
+  .pf-filtres-dedans {
+    animation: none;
+  }
+
+  .pf-lien,
+  .pf-visuel img,
+  .pf-filtre,
+  .pf-tx,
+  .pf-grille {
+    transition: none;
+  }
+
+  .pf-lien:hover,
+  .pf-lien:hover .pf-visuel img,
+  .pf-filtre:active,
+  .pf-tx:active {
+    transform: none;
+  }
+}

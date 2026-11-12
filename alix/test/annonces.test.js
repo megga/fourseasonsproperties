@@ -1,0 +1,170 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { compteDe, contexteAnnonces, decrireMedia, depuisTexte, OUTILS_ANNONCES, outilAnnonces, versTexte } from "../src/annonces.js";
+import { lireEntrants } from "../src/meta.js";
+
+const ENV = {
+  ANNONCES_COMPTES: JSON.stringify({ "+41 79 111 22 33": "gregory@myproperties.ch" }),
+  GESTION_ALIX_CLE: "k".repeat(40),
+  GESTION_URL: "https://fourseasonsproperties.ch/",
+  META_TOKEN: "jeton-meta",
+  GRAPH: "v26.0",
+};
+const RESUME = {
+  moi: { courtier: "gregory-lyonnet", role: "admin", via: "alix" },
+  choix: { communes: [{ slug: "cologny", nom: "Cologny" }, { slug: "marbella", nom: "Marbella" }] },
+  annonces: [
+    { slug: "geneve-attique", titre: "Attique", localite: "Genève", adresse: "1206 Genève", prix: "CHF 3’000’000.-", courtier: "camille-mermoud", photos: 8, documents: 0, enLigne: true },
+    { slug: "cologny-villa", titre: "Villa avec vue", localite: "Cologny", adresse: "1223 Cologny", reference: "G8LR", prix: "Prix sur demande", courtier: "gregory-lyonnet", photos: 12, documents: 1, enLigne: true },
+  ],
+};
+const ANNONCE = { slug: "cologny-villa", titre: "Villa avec vue", localite: "Cologny", adresse: "1223 Cologny", categorie: "Villa", transaction: "vente", prix: "Prix sur demande", accroche: "A", description: ["Un.", ["liste", ["x", "y"]]], photos: [["a.jpg", "a"]], documents: [], en: { titre: "Villa with a view", accroche: "A", description: ["One.", ["liste", ["x", "y"]]] } };
+
+// Un faux réseau : la gestion du site et l'API de Meta, avec les requêtes reçues.
+function reseau() {
+  const requetes = [];
+  globalThis.fetch = async (url, o = {}) => {
+    const u = String(url);
+    requetes.push({ url: u, methode: o.method || "GET", entetes: o.headers || {}, corps: o.body });
+    if (u.startsWith("https://graph.facebook.com/v26.0/media-")) return Response.json({ url: "https://lookaside.fbsbx.com/fichier/" + u.split("/").pop(), file_size: 1000 });
+    if (u.startsWith("https://lookaside.fbsbx.com/")) return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]));
+    const chemin = u.replace("https://fourseasonsproperties.ch/api/gestion", "");
+    if (chemin === "/resume") return Response.json(RESUME);
+    if (chemin === "/annonces/cologny-villa" && (o.method || "GET") === "GET") return Response.json({ sha: "sha-1", annonce: ANNONCE });
+    if (chemin === "/annonces/cologny-villa" && o.method === "PUT") return Response.json({ sha: "sha-2", annonce: { ...ANNONCE, titre: "Nouveau", prix: "CHF 4’000’000.-" } });
+    if (chemin === "/annonces/cologny-villa" && o.method === "DELETE") return Response.json({ supprimee: "cologny-villa", titre: "Villa avec vue" });
+    if (chemin === "/annonces" && o.method === "POST") return Response.json({ annonce: { slug: "cologny-nouvelle" } }, { status: 201 });
+    if (chemin === "/annonces/cologny-villa/photos") return Response.json({ photos: 14, enLigne: true }, { status: 201 });
+    if (chemin.startsWith("/annonces/cologny-villa/documents")) return Response.json({ documents: 2 }, { status: 201 });
+    if (chemin === "/annonces/inconnue") return Response.json({ erreur: "Annonce introuvable." }, { status: 404 });
+    return Response.json({ erreur: "Introuvable." }, { status: 404 });
+  };
+  return requetes;
+}
+const etat = (extra = {}) => ({ compte: "gregory@myproperties.ch", medias: [], aSupprimer: null, derniere: null, tour: 1, ...extra });
+
+test("seul un numéro d'ANNONCES_COMPTES gère des annonces, quel que soit son format", () => {
+  assert.equal(compteDe(ENV, "+41791112233"), "gregory@myproperties.ch");
+  assert.equal(compteDe(ENV, "41 79 111 22 33"), "gregory@myproperties.ch");
+  assert.equal(compteDe(ENV, "+41790000000"), null);
+  assert.equal(compteDe({ ...ENV, GESTION_ALIX_CLE: "" }, "+41791112233"), null);
+  assert.equal(compteDe({ ...ENV, ANNONCES_COMPTES: "pas du json" }, "+41791112233"), null);
+});
+
+test("chaque appel à la gestion porte la clé et le compte", async () => {
+  const requetes = reseau();
+  const r = await outilAnnonces(ENV, "lister_annonces", { recherche: "cologny" }, etat());
+  assert.match(r, /cologny-villa \| Villa avec vue, Cologny/);
+  assert.doesNotMatch(r, /geneve-attique/);
+  assert.equal(requetes[0].url, "https://fourseasonsproperties.ch/api/gestion/resume");
+  assert.equal(requetes[0].entetes.authorization, "Bearer " + "k".repeat(40));
+  assert.equal(requetes[0].entetes["x-gestion-compte"], "gregory@myproperties.ch");
+});
+
+test("la recherche ignore les accents et trouve une référence", async () => {
+  reseau();
+  assert.match(await outilAnnonces(ENV, "lister_annonces", { recherche: "geneve" }, etat()), /geneve-attique/);
+  assert.match(await outilAnnonces(ENV, "lister_annonces", { recherche: "g8lr" }, etat()), /cologny-villa/);
+});
+
+test("modifier relit la version, puis envoie les seuls champs donnés, dans les deux langues", async () => {
+  const requetes = reseau();
+  const r = await outilAnnonces(ENV, "modifier_annonce", { slug: "cologny-villa", titre: "Nouveau", titre_en: "New", accroche: "", prix: { montant: 4000000, devise: "CHF" } }, etat());
+  const put = requetes.find((q) => q.methode === "PUT");
+  assert.deepEqual(JSON.parse(put.corps), { sha: "sha-1", champs: { titre: "Nouveau", en: { titre: "New" }, prix: { montant: 4000000, devise: "CHF" } } });
+  assert.match(r, /Nouveau, CHF 4’000’000/);
+});
+
+test("une description se convertit en blocs, et retour", () => {
+  const texte = "Un paragraphe\nsur deux lignes.\n\n## Atouts\n\n- Piscine\n- Vue lac";
+  assert.deepEqual(depuisTexte(texte), ["Un paragraphe sur deux lignes.", ["titre", "Atouts"], ["liste", ["Piscine", "Vue lac"]]]);
+  assert.deepEqual(depuisTexte(versTexte(depuisTexte(texte))), depuisTexte(texte));
+});
+
+test("créer envoie l'annonce complète et retient son slug", async () => {
+  const requetes = reseau();
+  const e = etat();
+  await outilAnnonces(ENV, "creer_annonce", {
+    commune: "cologny", categorie: "Villa", transaction: "location", adresse: "1223 Cologny, Genève", adresse_en: "1223 Cologny, Geneva",
+    titre: "T", titre_en: "T", accroche: "A", accroche_en: "A", description: "Un.\n\n- x\n- y", description_en: "One.\n\n- x\n- y",
+    prix: { montant: 25000, devise: "CHF", periode: "mois" }, chambres: 4,
+  }, e);
+  const champs = JSON.parse(requetes.at(-1).corps).champs;
+  assert.equal(champs.localite, "cologny");
+  assert.deepEqual(champs.description, ["Un.", ["liste", ["x", "y"]]]);
+  assert.deepEqual(champs.en.description, ["One.", ["liste", ["x", "y"]]]);
+  assert.deepEqual(champs.prix, { montant: 25000, devise: "CHF", periode: "mois" });
+  assert.equal(champs.chambres, 4);
+  assert.equal(e.derniere, "cologny-nouvelle");
+});
+
+test("supprimer se fait en deux temps, jamais dans le même message", async () => {
+  const requetes = reseau();
+  const e = etat({ tour: 5 });
+  assert.match(await outilAnnonces(ENV, "supprimer_annonce", { slug: "cologny-villa" }, e), /À confirmer : « Villa avec vue », Cologny/);
+  await assert.rejects(outilAnnonces(ENV, "confirmer_suppression", { slug: "cologny-villa" }, e), /pas encore confirmé/);
+  assert.ok(!requetes.some((q) => q.methode === "DELETE"));
+  e.tour = 6;
+  await assert.rejects(outilAnnonces(ENV, "confirmer_suppression", { slug: "autre" }, e), /aucune suppression demandée/);
+  assert.match(await outilAnnonces(ENV, "confirmer_suppression", { slug: "cologny-villa" }, e), /retirée du site/);
+  assert.equal(requetes.filter((q) => q.methode === "DELETE").length, 1);
+  assert.equal(e.aSupprimer, null);
+  await assert.rejects(outilAnnonces(ENV, "confirmer_suppression", { slug: "cologny-villa" }, e), /aucune suppression demandée/);
+});
+
+test("les photos reçues partent en un seul envoi multipart vers la gestion", async () => {
+  const requetes = reseau();
+  const e = etat({ medias: [
+    { n: 1, id: "media-1", genre: "image", type: "image/jpeg" },
+    { n: 2, id: "media-2", genre: "image", type: "image/jpeg" },
+    { n: 3, id: "media-3", genre: "document", type: "application/pdf", nom: "plans.pdf" },
+  ] });
+  const r = await outilAnnonces(ENV, "ajouter_photos", { slug: "cologny-villa", medias: [2, 1] }, e);
+  const envoi = requetes.find((q) => q.url.endsWith("/photos"));
+  assert.ok(envoi.corps instanceof FormData);
+  assert.equal(envoi.corps.getAll("fichier").length, 2);
+  assert.equal(envoi.entetes["content-type"], undefined, "le multipart pose lui-même son type");
+  assert.equal(requetes.filter((q) => q.url.startsWith("https://lookaside")).every((q) => q.entetes.authorization === "Bearer jeton-meta"), true);
+  assert.match(r, /2 photo\(s\) ajoutée\(s\) ; l'annonce en a 14/);
+  assert.deepEqual(e.medias.map((m) => m.range ?? null), ["cologny-villa", "cologny-villa", null]);
+  assert.match(contexteAnnonces(e, new Date(), () => "mardi"), /pas encore rangés : 3 \(plans\.pdf\)/);
+  await assert.rejects(outilAnnonces(ENV, "ajouter_photos", { slug: "cologny-villa", medias: [3] }, e), /pas tous des photos/);
+  await assert.rejects(outilAnnonces(ENV, "ajouter_photos", { slug: "cologny-villa", medias: [9] }, e), /inconnu/);
+});
+
+test("un PDF part avec ses deux titres et son nom d'origine", async () => {
+  const requetes = reseau();
+  const e = etat({ medias: [{ n: 1, id: "media-1", genre: "document", type: "application/pdf", nom: "Plaquette.pdf" }, { n: 2, id: "media-2", genre: "image", type: "image/jpeg" }] });
+  await outilAnnonces(ENV, "ajouter_document", { slug: "cologny-villa", media: 1, titre: "Plaquette", titre_en: "Brochure" }, e);
+  const envoi = requetes.find((q) => q.url.includes("/documents?"));
+  const q = new URL(envoi.url).searchParams;
+  assert.deepEqual([q.get("titre"), q.get("titre_en"), q.get("nom")], ["Plaquette", "Brochure", "Plaquette.pdf"]);
+  assert.equal(envoi.entetes["content-type"], "application/pdf");
+  await assert.rejects(outilAnnonces(ENV, "ajouter_document", { slug: "cologny-villa", media: 2, titre: "x", titre_en: "x" }, e), /pas un PDF/);
+});
+
+test("une erreur de la gestion revient telle quelle à Alix", async () => {
+  reseau();
+  await assert.rejects(outilAnnonces(ENV, "voir_annonce", { slug: "inconnue" }, etat()), /Annonce introuvable/);
+});
+
+test("photos et documents reçus gardent leur identifiant chez Meta", () => {
+  const messages = lireEntrants({
+    object: "whatsapp_business_account",
+    entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "N" }, messages: [
+      { from: "41791112233", id: "a", type: "image", image: { id: "img-1", mime_type: "image/jpeg", caption: "Salon" } },
+      { from: "41791112233", id: "b", type: "document", document: { id: "doc-1", mime_type: "application/pdf", filename: "plans.pdf" } },
+      { from: "41791112233", id: "c", type: "text", text: { body: "Bonjour" } },
+    ] } }] }],
+  }, "N");
+  assert.deepEqual(messages[0].media, { id: "img-1", genre: "image", type: "image/jpeg" });
+  assert.equal(messages[0].texte, "Salon");
+  assert.deepEqual(messages[1].media, { id: "doc-1", genre: "document", type: "application/pdf", nom: "plans.pdf" });
+  assert.equal(messages[2].media, undefined);
+  assert.equal(decrireMedia({ n: 4, genre: "document", type: "application/pdf", nom: "plans.pdf" }), "[PDF reçu : média 4, « plans.pdf »]");
+});
+
+test("les outils des courtiers ont des noms distincts de ceux du support", () => {
+  const noms = OUTILS_ANNONCES.map((o) => o.name);
+  assert.deepEqual(noms, ["lister_annonces", "voir_annonce", "modifier_annonce", "creer_annonce", "supprimer_annonce", "confirmer_suppression", "ajouter_photos", "fiche_pdf", "ajouter_document"]);
+});

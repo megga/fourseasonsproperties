@@ -7,7 +7,7 @@ caractères, et un index qui les distribue dans trois familles de cartes (deux �
 la une, une en vedette, six en grille). Rien n'y est du contenu : c'est un
 squelette qui attend le sien.
 
-Ce script pose le contenu réel, écrit pour My Properties. Le principe est celui
+Ce script pose le contenu réel, écrit pour Four Seasons Properties. Le principe est celui
 de myproperties-listings.py : on ne réécrit pas le gabarit, on remplit chaque champ par
 son RÔLE. Un article se reconnaît à ses marqueurs — .card-heading pour le titre,
 .badge pour la rubrique, .card-image pour l'image, le voisin .paragraph-large
@@ -202,13 +202,13 @@ def meta(soup, valeur, **attrs):
 def rendre(proto, art, lies, auteur):
     """Une page d'article complète, engendrée depuis le prototype."""
     soup = BeautifulSoup(copy.copy(proto), "html.parser")
-    titre_page = f"{art['titre']} — My Properties"
+    titre_page = f"{art['titre']} — Four Seasons Properties"
     image = f"../images/{art['image']}"
 
     soup.html["data-wf-item-slug"] = art["slug"]
     texte(soup.title, titre_page)
     soup.head.find("link", rel="canonical")["href"] = \
-        f"https://myproperties.ch/blog/{art['slug']}"
+        f"https://fourseasonsproperties.ch/blog/{art['slug']}"
     meta(soup, art["chapo"], name="description")
     meta(soup, titre_page, property="og:title")
     meta(soup, art["chapo"], property="og:description")
@@ -265,11 +265,11 @@ def index_blog(articles, presentation):
     et plus un article ne paraît deux fois.
     """
     soup = BeautifulSoup(open("blog.html", encoding="utf-8"), "html.parser")
-    texte(soup.title, "Blog — My Properties")
+    texte(soup.title, "Blog — Four Seasons Properties")
     meta(soup, presentation["description"], name="description")
-    meta(soup, "Blog — My Properties", property="og:title")
+    meta(soup, "Blog — Four Seasons Properties", property="og:title")
     meta(soup, presentation["description"], property="og:description")
-    meta(soup, "Blog — My Properties", name="twitter:title")
+    meta(soup, "Blog — Four Seasons Properties", name="twitter:title")
     meta(soup, presentation["description"], name="twitter:description")
 
     hero = soup.select_one("section.hero")

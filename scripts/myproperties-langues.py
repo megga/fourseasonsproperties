@@ -47,7 +47,7 @@ from bs4 import BeautifulSoup
 
 ROOT = next((a for a in sys.argv[1:] if not a.startswith("-")), "templates/myproperties")
 DRY = "--dry-run" in sys.argv
-DOMAINE = "https://myproperties.ch"
+DOMAINE = "https://fourseasonsproperties.ch"
 MIROIR = "en"
 SANS_ALTERNATE = {"401.html", "404.html"}
 
@@ -164,7 +164,7 @@ def bascule(soup, courante, autre, lien, libelle_autre, intitule="Langue"):
     for ancien in barre.select("nav.langue"):
         ancien.decompose()
 
-    # text-no-wrap : la barre du pied de page est un flex, et « FR · EN » s'y
+    # text-no-wrap : la barre du pied de page est un flex, et « FR EN » s'y
     # repliait sur trois lignes dans une colonne de vingt-neuf pixels. La classe
     # est celle du gabarit, celle-là même dont se sert le contenu éditorial.
     nav = soup.new_tag("nav")
@@ -176,9 +176,11 @@ def bascule(soup, courante, autre, lien, libelle_autre, intitule="Langue"):
     ici.string = courante
     nav.append(ici)
 
+    # Un espace cadratin, pas de point médian (Julien, 12.11.2026 : ni point
+    # médian ni tiret long, nulle part sur le site).
     separateur = soup.new_tag("span")
     separateur["aria-hidden"] = "true"
-    separateur.string = " · "
+    separateur.string = "\u2003"
     nav.append(separateur)
 
     # menu-link text-neutral-200 : les classes des autres liens du pied de page.

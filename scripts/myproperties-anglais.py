@@ -83,7 +83,7 @@ DRY = "--dry-run" in sys.argv
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = next((a for a in sys.argv[1:] if not a.startswith("-")), "templates/myproperties")
 MIROIR = "en"
-DOMAINE = "https://myproperties.ch"
+DOMAINE = "https://fourseasonsproperties.ch"
 # Une page d'erreur n'a pas d'URL de référence : un canonical y désignerait
 # comme telle une page qui n'existe pas. Même règle que myproperties-canonical.py.
 SANS_CANONICAL = {"401.html", "404.html"}
@@ -123,10 +123,10 @@ TRADUCTIONS, RUBRIQUES = charge_chassis()
 langues = _module("myproperties-langues.py")
 MOIS = RUBRIQUES["mois"]
 
-# Le gabarit compose ses titres « <nom de page> - My Properties ». La marque ne
+# Le gabarit compose ses titres « <nom de page> - Four Seasons Properties ». La marque ne
 # se traduit pas : c'est le suffixe qui empêche la correspondance. Le blog, lui,
 # emploie un tiret cadratin — deux suffixes, donc, et non un.
-SUFFIXES_TITRE = (" - My Properties", " — My Properties")
+SUFFIXES_TITRE = (" - Four Seasons Properties", " — Four Seasons Properties")
 
 # Attributs qui s'affichent à l'écran. `name`, `data-name`, `id` et `for` en
 # sont absents, et pour la même raison que dans myproperties-francais.py : les deux
@@ -157,7 +157,7 @@ def traduis_chaine(valeur):
 
 
 def traduis_titre(valeur):
-    """« Accueil - My Properties » devient « Home - My Properties »."""
+    """« Accueil - Four Seasons Properties » devient « Home - Four Seasons Properties »."""
     if not valeur:
         return None
     for suffixe in SUFFIXES_TITRE:
@@ -283,7 +283,7 @@ def pages(racine):
 # « details » une liste de [intitulé, valeur]. Le fichier ne se traduit pas, et
 # l'intitulé est du châssis. La clé « en » de ces deux-là est donc une liste
 # plate, dans l'ordre, où null veut dire « le châssis s'en occupe déjà ».
-DEMI_PAIRES = {"photos": 1, "details": 1, "images": 1}
+DEMI_PAIRES = {"photos": 1, "details": 1, "images": 1, "documents": 1}
 
 
 def paires_de(francais, anglais, champ=None):
@@ -637,7 +637,8 @@ def contenu_editorial():
 COMPOSE = re.compile(
     r" : "                                   # « Chambres : 5 »
     r"|^\d{1,2} (?:" + "|".join(MOIS) + r") \d{4}$"   # une date seule
-    r"|My Properties|myproperties\.ch")       # la marque
+    r"|Four Seasons Properties|fourseasonsproperties\.ch"        # la marque
+    r"|^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$")   # une adresse e-mail ne se traduit pas
 
 
 def audit(racine, contenu=None):

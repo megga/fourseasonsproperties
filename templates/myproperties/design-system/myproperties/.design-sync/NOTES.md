@@ -1,4 +1,4 @@
-# My Properties X — notes de synchronisation
+# Four Seasons Properties X — notes de synchronisation
 
 Forme « package », **hors-script** : pas de React, pas de Storybook, pas de build
 applicatif. Le convertisseur React de la skill (`package-build.mjs`) ne s'applique
@@ -7,7 +7,7 @@ pas — c'est le cas « tokens-only » de sa documentation. Le convertisseur est
 
 ## État
 
-- **Synchronisé le 31/08/2026** vers le projet **My Properties X**
+- **Synchronisé le 31/08/2026** vers le projet **Four Seasons Properties X**
   (`6eb1d12d-2630-49e8-ab24-d93c426f1ea9`), épinglé dans `config.json`. 13 cartes,
   79 fichiers, 1,9 Mo. `package-validate.mjs` sort 0.
 - Les synchros suivantes visent ce projet et passent par le chemin **atomique**
@@ -41,7 +41,7 @@ RDC X ne livre que des jetons ; ici les cartes chargent **la feuille réelle du 
 (« les composants montrés ne sont pas des reconstitutions »), et la conséquence est
 structurelle : cette feuille porte à la fois les jetons du `:root` **et** toutes les
 classes de composants. Elle est donc le `_ds_bundle.css`, et elle **doit** être dans
-la fermeture de `styles.css`. Sans elle, tout design bâti avec My Properties X sort
+la fermeture de `styles.css`. Sans elle, tout design bâti avec Four Seasons Properties X sort
 sans style — le volet montrerait des cartes correctes et l'agent produirait du nu.
 
 - `tokens.css` est un **extrait de documentation** : aucune carte ne le charge, la

@@ -8,7 +8,7 @@
 <body>
 <x-dc>
 <helmet>
-<title>Gestion — My Properties</title>
+<title>Gestion - Four Seasons Properties</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="stylesheet" href="polices/polices.css">
 <style>
@@ -30,7 +30,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 <aside style="width:{{ sh.railW }}px;flex:none;display:flex;flex-direction:column;padding:32px 0 22px;color:#ffffff;overflow:hidden;transition:width .5s ease-in-out">
   <sc-if value="{{ sh.open }}" hint-placeholder-val="{{ true }}">
   <div style="margin-left:36px;width:200px;flex:1;min-height:0;display:flex;flex-direction:column">
-    <div style="display:flex;align-items:center;justify-content:space-between"><img src="images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="My Properties" style="height:22px;display:block"><button onClick="{{ sh.toggleRail }}" title="Réduire le menu" style="width:32px;height:32px;padding:0;flex:none;border:1px solid rgba(255,255,255,.3);border-radius:50%;background:transparent;color:#ffffff;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;transition:background .3s ease-in-out,color .3s ease-in-out;" style-hover="background:#ffffff;color:#0c1836">‹</button></div>
+    <div style="display:flex;align-items:center;justify-content:space-between"><img src="images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="Four Seasons Properties" style="height:16px;display:block"><button onClick="{{ sh.toggleRail }}" title="Réduire le menu" style="width:32px;height:32px;padding:0;flex:none;border:1px solid rgba(255,255,255,.3);border-radius:50%;background:transparent;color:#ffffff;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;transition:background .3s ease-in-out,color .3s ease-in-out;" style-hover="background:#ffffff;color:#0c1836">‹</button></div>
   <nav style="flex:1;overflow:auto;padding:14px 0 8px;scrollbar-width:none">
     <sc-for list="{{ sh.nav }}" as="n" hint-placeholder-count="13">
       <sc-if value="{{ n.isHead }}"><div style="padding:24px 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#a9b4cf">{{ n.label }}</div></sc-if>
@@ -192,6 +192,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
       <sc-for list="{{ pf.types }}" as="t" hint-placeholder-count="4"><div onClick="{{ t.go }}" style="cursor:pointer;color:{{ t.fg }};font-style:{{ t.fs }};font-family:'Instrument Serif',serif;letter-spacing:-.01em;color:#0c1836;font-size:30px;line-height:1.1;white-space:nowrap;transition:color .3s ease-in-out">{{ t.label }}</div></sc-for>
     </div>
     <div style="display:flex;align-items:center;gap:10px;padding-bottom:12px;flex-wrap:wrap">
+      <sc-if value="{{ pf.canCreate }}"><button onClick="{{ pf.newAnnonce }}" style="height:42px;padding:0 20px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff">Nouvelle annonce</button></sc-if>
       <select value="{{ pf.fCom }}" onChange="{{ pf.setCom }}" style="height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea"><option value="">Toutes les communes</option><option value="Cologny">Cologny</option><option value="Vandœuvres">Vandœuvres</option><option value="Genève">Genève</option><option value="Corsier">Corsier</option><option value="Conches">Conches</option><option value="Troinex">Troinex</option><option value="Satigny">Satigny</option><option value="Perroy">Perroy</option><option value="Chamonix">Chamonix</option></select>
       <select value="{{ pf.fSale }}" onChange="{{ pf.setSale }}" style="height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea"><option value="">Vente et location</option><option value="V">À vendre</option><option value="L">À louer</option></select>
       <select value="{{ pf.fAgent }}" onChange="{{ pf.setAgent }}" style="height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea"><option value="">Tous les courtiers</option><sc-for list="{{ pf.agents }}" as="a" hint-placeholder-count="3"><option value="{{ a.id }}">{{ a.nom }}</option></sc-for></select>
@@ -286,6 +287,9 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;position:relative">
         <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.editAnnonce }}" style="height:44px;padding:0 20px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff">Modifier l’annonce</button></sc-if>
+        <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.addPhotos }}" style="height:44px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">Ajouter des photos</button></sc-if>
+        <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.addDoc }}" style="height:44px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">Ajouter un PDF</button></sc-if>
+        <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.retirer }}" style="height:44px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#a3262a">Retirer du site</button></sc-if>
         <sc-if value="{{ fiche.canEditPrix }}"><button onClick="{{ fiche.editPrix }}" style="height:44px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">Modifier le prix</button></sc-if>
         <sc-if value="{{ fiche.hasSite }}"><a href="{{ fiche.siteHref }}" target="_blank" style="height:44px;padding:0 20px;white-space:nowrap;border:1px solid #e2ddd5;border-radius:99px;background:#fff;display:flex;align-items:center;color:#0c1836;text-decoration:none">Voir sur le site</a></sc-if>
       </div>
@@ -1315,7 +1319,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 <div data-mp-scroll="1" onScroll="{{ pr.onScroll }}" style="flex:1;min-width:0;overflow:auto;background:#ffffff;margin:16px;border-radius:6px;font-size:15px;line-height:1.5">
   <div style="position:sticky;top:0;z-index:6;height:92px;margin-bottom:-92px;background:{{ pr.hBg }};box-shadow:{{ pr.hSh }};color:{{ pr.hFg }};transition:background .4s ease-in-out,box-shadow .4s ease-in-out,color .4s ease-in-out">
     <div style="max-width:1280px;height:100%;margin:0 auto;padding:0 56px;display:flex;align-items:center;gap:20px">
-      <span style="display:grid"><img src="images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="My Properties" style="grid-area:1/1;height:22px;display:block;opacity:{{ pr.lgW }};transition:opacity .4s ease-in-out"><img src="images/65c68ba94f399f9196cc2242_logo-light-mode.svg" alt="" style="grid-area:1/1;height:22px;display:block;opacity:{{ pr.lgN }};transition:opacity .4s ease-in-out"></span>
+      <span style="display:grid"><img src="images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="Four Seasons Properties" style="grid-area:1/1;height:22px;display:block;opacity:{{ pr.lgW }};transition:opacity .4s ease-in-out"><img src="images/65c68ba94f399f9196cc2242_logo-light-mode.svg" alt="" style="grid-area:1/1;height:22px;display:block;opacity:{{ pr.lgN }};transition:opacity .4s ease-in-out"></span>
       <span style="padding-left:20px;border-left:1px solid {{ pr.hBd }};transition:border-color .4s ease-in-out">Espace propriétaire</span>
       <div style="flex:1"></div>
       <button onClick="{{ pr.back }}" style="height:40px;padding:0 18px;border:1px solid {{ pr.hBd }};border-radius:99px;background:transparent;color:inherit;font-size:15px;transition:border-color .4s ease-in-out" style-hover="border-color:currentColor">Retour à l’espace courtier</button>
@@ -1482,6 +1486,8 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
                 <sc-for list="{{ f.options }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
               </select>
             </sc-if>
+            <sc-if value="{{ f.isFile }}"><input type="file" accept="{{ f.accept }}" onChange="{{ f.onChange }}" style="width:100%;padding:10px 0"></sc-if>
+            <sc-if value="{{ f.isFiles }}"><input type="file" multiple="{{ f.isFiles }}" accept="{{ f.accept }}" onChange="{{ f.onChange }}" style="width:100%;padding:10px 0"></sc-if>
             <sc-if value="{{ f.isArea }}"><textarea value="{{ f.value }}" onChange="{{ f.onChange }}" rows="{{ f.rows }}" style="width:100%;border:1px solid transparent;border-radius:14px;padding:10px 12px;background:#f6f1ea;resize:vertical;line-height:1.5"></textarea></sc-if>
             <sc-if value="{{ f.isSeg }}">
               <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1702,8 +1708,17 @@ class Component extends DCLogic {
       const montant = /\d/.test(a.prix || '') ? String(a.prix).replace(/[^\d]/g, '') : '';
       f = {titre:a.titre || '', titreEn:en.titre || '', accroche:a.accroche || '', accrocheEn:en.accroche || '',
         description:window.MPG_GESTION.versTexte(a.description), descriptionEn:window.MPG_GESTION.versTexte(en.description),
-        modePrix:montant ? 'Montant' : 'Sur demande', montant, devise:/^EUR/.test(a.prix || '') ? 'EUR' : 'CHF', enCours:false};
+        modePrix:montant ? 'Montant' : 'Sur demande', montant, devise:(/^(EUR|AED)/.exec(a.prix || '') || [])[1] || 'CHF', enCours:false};
     }
+    if (kind === 'creer') {
+      const G = window.MPG_GESTION, communes = (G.choix || {}).communes || [];
+      f = {titre:'', titreEn:'', accroche:'', accrocheEn:'', description:'', descriptionEn:'', adresse:'', adresseEn:'',
+        commune:(communes[0] || {}).slug || '', categorie:'Villa', transaction:'À vendre', modePrix:'Montant', montant:'', devise:'CHF', periode:'mois',
+        surface:'', chambres:'', sdb:'', parkings:'', courtier:G.moi.courtier, enCours:false};
+    }
+    if (kind === 'photos') f = {fichiers:[], enCours:false, progres:''};
+    if (kind === 'document') f = {fichier:null, titre:'Plaquette', titreEn:'Brochure', enCours:false};
+    if (kind === 'retirer') f = {enCours:false};
     if (kind === 'reassign') f = {to:'', motif:'Réorganisation du portefeuille', ctx:true, vis:true, docs:true, note:''};
     if (kind === 'send') f = {contact: ctx.contact || (mine[0] || D.contacts[0] || {}).id, canal:'E-mail', msg:null, hide:false, exp:'14', done:false, link:''};
     if (kind === 'cocourt') f = {dossier: ctx.dossier || '', partner:'pa1', split:50, expire:'2026-12-31', nda:true, done:false};
@@ -1849,6 +1864,7 @@ class Component extends DCLogic {
     return {
       count:list.length, cntA:list.length + ' ', cntB:list.length > 1 ? 'biens' : 'bien', types:[['','Tous'],['Villa','Villas'],['Appartement','Appartements'],['Attique','Attiques']].map(x => ({label:x[1], fg:s.fCat === x[0] ? '#2a5db0' : '#787887', fs:s.fCat === x[0] ? 'italic' : 'normal', bd:'transparent', go:() => this.setState({fCat:x[0]})})), cards, isGrid:s.layout === 'grille', isList:s.layout === 'liste', empty:!list.length,
       hasQ:!!s.q, q:s.q, clearQ:() => this.setState({q:''}),
+      canCreate:!!window.MPG_GESTION, newAnnonce:() => this.openModal('creer'),
       fCom:s.fCom, fCat:s.fCat, fSale:s.fSale, fAgent:s.fAgent, sort:s.sort,
       setCom:e => this.setState({fCom:e.target.value}), setCat:e => this.setState({fCat:e.target.value}), setSale:e => this.setState({fSale:e.target.value}), setAgent:e => this.setState({fAgent:e.target.value}), setSort:e => this.setState({sort:e.target.value}),
       lg:{bg:s.layout === 'grille' ? '#0c1836' : '#fff', fg:s.layout === 'grille' ? '#fff' : '#0c1836', go:() => this.setState({layout:'grille'})},
@@ -1903,6 +1919,7 @@ class Component extends DCLogic {
       back:() => this.setState({ficheId:null, menu:false}),
       hasSite:!!f.slug, siteHref:f.slug ? '/property/' + f.slug : '', canEditPrix:false, editPrix:() => this.openModal('prix', {bien:f.id}),
       canEdit:this.peutModifier(f), editAnnonce:() => this.openModal('annonce', {bien:f.id}),
+      addPhotos:() => this.openModal('photos', {bien:f.id}), addDoc:() => this.openModal('document', {bien:f.id}), retirer:() => this.openModal('retirer', {bien:f.id}),
       planVisit:() => this.openModal('visit', {bien:f.id}), shareCo:() => this.openModal('cocourt', {dossier:f.id}), isOmDossier:isOm,
       stage_go:null
     };
@@ -2057,7 +2074,7 @@ class Component extends DCLogic {
     }));
     if (s.netF !== 'confreres') cards = cards.concat(ours.filter(d => !s.netReg || regOf(d) === s.netReg).map(d => {
       const c = this.cour(d.agent), pend = reqsOf(d.id).filter(q => q.st === 'pending').length;
-      return {id:d.id, code:'MP-' + String(this.all().filter(x => x.offmarket).indexOf(d) + 1).padStart(3, '0'), codeCol:'#2a5db0', rowBg:s.netSel === d.id ? '#fffaf7' : 'transparent', blurS:0, sub:(d.cat || 'Bien') + (d.surf ? ', ' + d.surf + ' m²' : '') + ', notre mandat', codeBg:'#0c1836', codeFg:'#ffffff', photo:this.photo(d), blur:0, sc:1, locked:false, agChip:'My Properties', price:this.mio(this.val(d)).replace(/^/, 'CHF '), titre:d.titre, loc:d.commune, tags:specs(d), avBg:'#e3efff', avPh:c.photo, avIni:'', agent:c.nom, agSub:'My Properties, Genève', hasMatch:false, matchTxt:'', isNone:false, isChip:true, chTxt:pend ? pend + (pend > 1 ? ' demandes' : ' demande') : 'Publié', chBg:pend ? '#e3efff' : '#efeff3', chFg:pend ? '#2a5db0' : '#51515c', open:open(d.id)};
+      return {id:d.id, code:'MP-' + String(this.all().filter(x => x.offmarket).indexOf(d) + 1).padStart(3, '0'), codeCol:'#2a5db0', rowBg:s.netSel === d.id ? '#fffaf7' : 'transparent', blurS:0, sub:(d.cat || 'Bien') + (d.surf ? ', ' + d.surf + ' m²' : '') + ', notre mandat', codeBg:'#0c1836', codeFg:'#ffffff', photo:this.photo(d), blur:0, sc:1, locked:false, agChip:'Four Seasons Properties', price:this.mio(this.val(d)).replace(/^/, 'CHF '), titre:d.titre, loc:d.commune, tags:specs(d), avBg:'#e3efff', avPh:c.photo, avIni:'', agent:c.nom, agSub:'Four Seasons Properties, Genève', hasMatch:false, matchTxt:'', isNone:false, isChip:true, chTxt:pend ? pend + (pend > 1 ? ' demandes' : ' demande') : 'Publié', chBg:pend ? '#e3efff' : '#efeff3', chFg:pend ? '#2a5db0' : '#51515c', open:open(d.id)};
     }));
     const nGr = N.biens.filter(b => accOf(b) === 'granted').length, nPe = N.biens.filter(b => accOf(b) === 'pending').length;
     const pendRecv = s.netReqs.filter(q => q.st === 'pending' && s.netPub.includes(q.bien)).length;
@@ -2071,7 +2088,7 @@ class Component extends DCLogic {
     const actif = this.all().filter(d => ['Mandat signé','En commercialisation','Offre en cours'].includes(d.stage) && d.sale !== 'L');
     const mBiens = r => actif.filter(d => { const x = this.score({kind:'Acheteur', communes:r.communes, cats:r.cats, budget:r.budget, pmin:r.pmin}, d); return x && x.s >= 70; });
     const me = this.cour(s.me);
-    const mine = s.netMyR.map(m => { const c = this.ct(m.contact) || {cats:[], communes:[], budget:0, pmin:0, nom:''}; return {id:m.id, mine:true, avBg:'#e3efff', avPh:me.photo, avIni:'', agent:me.nom, agSub:'My Properties, aujourd’hui', titre:(c.cats[0] || 'Bien') + ' de ' + c.pmin + ' pièces et plus', crit:c.communes.join(', ') + (c.cats.length > 1 ? ', ' + c.cats.join(' ou ').toLowerCase() : ''), profil:(m.anon ? 'Client anonymisé' : c.nom) + (m.note ? ', ' + m.note : ''), budget:this.mio(c.budget), thumbs:[], matchTxt:'En attente de propositions des confrères', canProp:false, isDone:false, doneTxt:''}; });
+    const mine = s.netMyR.map(m => { const c = this.ct(m.contact) || {cats:[], communes:[], budget:0, pmin:0, nom:''}; return {id:m.id, mine:true, avBg:'#e3efff', avPh:me.photo, avIni:'', agent:me.nom, agSub:'Four Seasons Properties, aujourd’hui', titre:(c.cats[0] || 'Bien') + ' de ' + c.pmin + ' pièces et plus', crit:c.communes.join(', ') + (c.cats.length > 1 ? ', ' + c.cats.join(' ou ').toLowerCase() : ''), profil:(m.anon ? 'Client anonymisé' : c.nom) + (m.note ? ', ' + m.note : ''), budget:this.mio(c.budget), thumbs:[], matchTxt:'En attente de propositions des confrères', canProp:false, isDone:false, doneTxt:''}; });
     const rech = mine.concat(N.rech.map(r => {
       const w = who(r.agent, r.ag), mb = mBiens(r), done = s.netRProp[r.id];
       return {id:r.id, mine:false, avBg:w.bg, avPh:'', avIni:w.ini, agent:w.nom, agSub:w.court + ', ' + this.ago(r.date), titre:r.titre, crit:r.communes.join(', ') + ', ' + r.pmin + ' pièces minimum', profil:r.profil, budget:this.mio(r.budget), thumbs:mb.slice(0, 3).map(d => ({photo:this.photo(d), titre:d.titre})), matchTxt:mb.length ? mb.length + (mb.length > 1 ? ' biens de votre portefeuille correspondent' : ' bien de votre portefeuille correspond') : 'Aucun bien correspondant', canProp:mb.length > 0 && !done, isDone:!!done, doneTxt:mb.length + (mb.length > 1 ? ' biens proposés' : ' bien proposé'),
@@ -2114,7 +2131,7 @@ class Component extends DCLogic {
         no:() => { this.setState(x => ({netReqs:x.netReqs.map(y => y.id === q.id ? Object.assign({}, y, {st:'non'}) : y)})); this.say('Demande de ' + w.nom + ' refusée'); }}; });
       dr = {has:true, isTheirs:false, isOurs:true, code:'Notre mandat', codeBg:'#0c1836', codeFg:'#ffffff', since:'Courtier : ' + this.cour(ob.agent).nom, photo:this.photo(ob), blur:0, sc:1, locked:false, lockTxt:'', titre:ob.titre, price:this.chf(this.val(ob)), loc:ob.commune,
         specs:[{l:'Consultations', v:N.vues[ob.id] || 0}, {l:'Demandes', v:reqs.length}, {l:'Accordés', v:reqs.filter(r => r.ok2).length}, {l:'Surface', v:ob.surf ? ob.surf + ' m²' : 'À relever'}], hasDesc:false, desc:'',
-        reqs, noReqs:!reqs.length, conds:[{l:'Visibilité', v:cd.vis}, {l:'Diffusion', v:cd.cible}, {l:'Rétrocession', v:'My Properties ' + cd.split + ' %, agence de l’acquéreur ' + (100 - cd.split) + ' %'}],
+        reqs, noReqs:!reqs.length, conds:[{l:'Visibilité', v:cd.vis}, {l:'Diffusion', v:cd.cible}, {l:'Rétrocession', v:'Four Seasons Properties ' + cd.split + ' %, agence de l’acquéreur ' + (100 - cd.split) + ' %'}],
         isNone:false, isPend:false, isOk:false, openFiche:() => { this.setState({netSel:null}); this.openFiche(ob.id); },
         unpub:() => { this.setState(x => ({netPub:x.netPub.filter(y => y !== ob.id), netSel:null})); this.say('Mandat retiré du réseau, les accès accordés restent consignés'); }};
     }
@@ -2352,7 +2369,7 @@ class Component extends DCLogic {
   vModal() {
     const s = this.state, m = s.modal; if (!m) return {open:false};
     const D = this.D(), T = this.T(), f = s.form, me = this.cour(s.me);
-    const fld = o => Object.assign({col:'span 2', isInput:false, isSelect:false, isArea:false, isSeg:false, isChecks:false, isRange:false, isCards:false, options:[], hint:'', hasHint:false, itype:'text', ph:'', rows:7}, o, {hasHint:!!o.hint});
+    const fld = o => Object.assign({col:'span 2', isInput:false, isSelect:false, isArea:false, isSeg:false, isChecks:false, isRange:false, isCards:false, isFile:false, isFiles:false, accept:'', options:[], hint:'', hasHint:false, itype:'text', ph:'', rows:7}, o, {hasHint:!!o.hint});
     const inp = (k, label, o) => fld(Object.assign({isInput:true, label, value:f[k] == null ? '' : f[k], onChange:e => this.setForm(k, e.target.value)}, o || {}));
     const sel = (k, label, opts, o) => fld(Object.assign({isSelect:true, label, value:f[k] == null ? '' : f[k], options:opts.map(x => typeof x === 'string' ? {v:x, l:x} : x), onChange:e => this.setForm(k, e.target.value)}, o || {}));
     const seg = (k, label, opts, o) => fld(Object.assign({isSeg:true, label, options:opts.map(x => { const on = f[k] === x; return {l:x, bg:on ? '#0c1836' : '#fff', fg:on ? '#fff' : '#0c1836', bd:on ? '#0c1836' : '#e2ddd5', click:() => this.setForm(k, x)}; })}, o || {}));
@@ -2388,7 +2405,7 @@ class Component extends DCLogic {
         ],
         onCta:() => {
           if (f.done) { done(); return; }
-          const link = 'myproperties.ch/s/' + Math.random().toString(36).slice(2, 8);
+          const link = 'fourseasonsproperties.ch/s/' + Math.random().toString(36).slice(2, 8);
           this.upd(Dx => { Dx.envois.unshift({id:'e' + (Dx.envois.length + 1), contact:f.contact, biens:ids.slice(), canal:f.canal, date:T, statut:'Envoyé', ouv:0, expire:this.add(T, +f.exp)}); ids.forEach(id => this.ev(Dx, 'a envoyé le bien à ' + (c ? c.nom : '') + ' (' + f.canal.toLowerCase() + ')', id)); });
           this.setState(st => ({form:Object.assign({}, st.form, {done:true, link}), sel:[]}));
         }};
@@ -2400,7 +2417,7 @@ class Component extends DCLogic {
         fields:[
           sel('dossier', 'Mandat', [{v:'', l:'Choisir un mandat off-market'}].concat(omOpts)),
           sel('partner', 'Confrère ou réseau', D.partenaires.map(p => ({v:p.id, l:p.nom + ', ' + p.ville}))),
-          fld({isRange:true, label:'Répartition de la commission', min:30, max:70, step:5, value:f.split, onChange:e => this.setForm('split', +e.target.value), rt:'My Properties ' + f.split + ' %, confrère ' + (100 - f.split) + ' %' + (v ? ', soit environ CHF ' + this.n2(com) + ' pour My Properties à 3 %' : '')}),
+          fld({isRange:true, label:'Répartition de la commission', min:30, max:70, step:5, value:f.split, onChange:e => this.setForm('split', +e.target.value), rt:'Four Seasons Properties ' + f.split + ' %, confrère ' + (100 - f.split) + ' %' + (v ? ', soit environ CHF ' + this.n2(com) + ' pour Four Seasons Properties à 3 %' : '')}),
           inp('expire', 'Fin du partage', {itype:'date', col:'span 1'}),
           chk('Conditions', [['nda','Engagement de confidentialité signé avant l’accès']])
         ],
@@ -2430,7 +2447,7 @@ class Component extends DCLogic {
           area('description', 'Description', {rows:14, hint:'Une ligne vide entre deux blocs. « ## » pour un intertitre, « - » pour chaque élément d’une liste.'}),
           area('descriptionEn', 'Description (anglais)', {rows:14, hint:memeForme ? 'Mêmes blocs qu’en français, dans le même ordre.' : 'Les blocs ne correspondent pas encore au français : même nombre de paragraphes, d’intertitres et d’éléments de liste, dans le même ordre.'}),
           seg('modePrix', loc ? 'Loyer' : 'Prix', ['Montant', 'Sur demande']),
-          ...(f.modePrix === 'Montant' ? [inp('montant', loc ? 'Loyer mensuel' : 'Prix', {itype:'number'}), seg('devise', 'Devise', ['CHF', 'EUR'])] : [])
+          ...(f.modePrix === 'Montant' ? [inp('montant', loc ? 'Loyer mensuel' : 'Prix', {itype:'number'}), seg('devise', 'Devise', ['CHF', 'EUR', 'AED'])] : [])
         ],
         onCta:() => {
           const champs = {titre:f.titre, accroche:f.accroche, description:dFr,
@@ -2442,6 +2459,79 @@ class Component extends DCLogic {
             done(); this.say('Annonce enregistrée. Le site sera à jour dans quelques minutes.');
           }).catch(e => { this.setForm('enCours', false); this.say(e.message); });
         }};
+    }
+    if (m.kind === 'creer') {
+      const G = window.MPG_GESTION, C = G.choix || {communes:[], categories:[]}, loc = f.transaction === 'À louer';
+      const area = (k, label, o) => fld(Object.assign({isArea:true, label, value:f[k] == null ? '' : f[k], onChange:e => this.setForm(k, e.target.value)}, o || {}));
+      const dFr = G.depuisTexte(f.description), dEn = G.depuisTexte(f.descriptionEn), memeForme = G.forme(dFr) === G.forme(dEn);
+      const prixOk = f.modePrix === 'Sur demande' || +String(f.montant).replace(/\D/g, '') > 0;
+      const nb = k => (String(f[k]).trim() ? +String(f[k]).replace(/\D/g, '') : null);
+      cfg = {title:'Nouvelle annonce', sub:'Elle sera en ligne dès sa première photo.',
+        cta:f.enCours ? 'Création…' : 'Créer l’annonce',
+        ctaOn:!f.enCours && !!(f.titre && f.titreEn && f.accroche && f.accrocheEn && f.adresse && f.adresseEn) && dFr.length > 0 && memeForme && prixOk,
+        fields:[
+          sel('commune', 'Commune', C.communes.map(c => ({v:c.slug, l:c.nom})), {col:'span 1'}),
+          sel('categorie', 'Type de bien', C.categories, {col:'span 1'}),
+          ...(G.moi.role === 'admin' ? [sel('courtier', 'Courtier', D.courtiers.map(c => ({v:c.id, l:c.nom})))] : []),
+          seg('transaction', 'Transaction', ['À vendre', 'À louer']),
+          inp('adresse', 'Adresse affichée', {col:'span 1', ph:'1223 Cologny, Genève'}), inp('adresseEn', 'Adresse (anglais)', {col:'span 1', ph:'1223 Cologny, Geneva'}),
+          inp('titre', 'Titre'), inp('titreEn', 'Titre (anglais)'),
+          area('accroche', 'Accroche', {rows:3}), area('accrocheEn', 'Accroche (anglais)', {rows:3}),
+          area('description', 'Description', {rows:8, hint:'Une ligne vide entre deux blocs. « ## » pour un intertitre, « - » pour chaque élément d’une liste.'}),
+          area('descriptionEn', 'Description (anglais)', {rows:8, hint:memeForme ? 'Mêmes blocs qu’en français, dans le même ordre.' : 'Les blocs ne correspondent pas encore au français.'}),
+          seg('modePrix', loc ? 'Loyer' : 'Prix', ['Montant', 'Sur demande']),
+          ...(f.modePrix === 'Montant' ? [inp('montant', loc ? 'Loyer' : 'Prix', {itype:'number', col:'span 1'}), seg('devise', 'Devise', ['CHF', 'EUR', 'AED'], {col:'span 1'})] : []),
+          ...(loc ? [seg('periode', 'Période du loyer', ['mois', 'semaine', 'jour', 'an'])] : []),
+          inp('surface', 'Surface habitable (m²)', {itype:'number', col:'span 1'}), inp('chambres', 'Chambres', {itype:'number', col:'span 1'}),
+          inp('sdb', 'Salles de bains', {itype:'number', col:'span 1'}), inp('parkings', 'Places de parc', {itype:'number', col:'span 1'})
+        ],
+        onCta:() => {
+          const champs = {localite:f.commune, categorie:f.categorie, transaction:loc ? 'location' : 'vente', courtier:f.courtier,
+            adresse:f.adresse, titre:f.titre, accroche:f.accroche, description:dFr,
+            prix:f.modePrix === 'Sur demande' ? {surDemande:true, periode:f.periode} : {montant:+String(f.montant).replace(/\D/g, ''), devise:f.devise, periode:f.periode},
+            surface:nb('surface'), chambres:nb('chambres'), sdb:nb('sdb'), parkings:nb('parkings'),
+            en:{adresse:f.adresseEn, titre:f.titreEn, accroche:f.accrocheEn, description:dEn}};
+          this.setForm('enCours', true);
+          G.creer(champs).then(r => {
+            this.upd(Dx => { Dx.biens.unshift(r.bien); });
+            done(); this.openFiche(r.bien.id); this.say('Annonce créée. Ajoutez une photo pour la mettre en ligne.');
+          }).catch(e => { this.setForm('enCours', false); this.say(e.message); });
+        }};
+    }
+    if (m.kind === 'photos' || m.kind === 'document' || m.kind === 'retirer') {
+      const b = this.get(m.bien), G = window.MPG_GESTION;
+      const fini = (r, msg) => { this.upd(Dx => { const i = Dx.biens.findIndex(y => y.id === m.bien); if (i >= 0) Dx.biens[i] = r.bien; }); done(); this.say(msg); };
+      const echec = e => { this.setState(st => ({form:Object.assign({}, st.form, {enCours:false, progres:''})})); this.say(e.message); };
+      if (m.kind === 'photos') {
+        const n = f.fichiers.length;
+        cfg = {title:'Ajouter des photos', sub:b ? b.titre + ', ' + b.commune : '', cta:f.enCours ? 'Envoi… ' + (f.progres || '') : 'Ajouter', ctaOn:!f.enCours && n > 0,
+          fields:[fld({isFiles:true, label:'Photos (JPEG, PNG ou WebP)', accept:'image/jpeg,image/png,image/webp', onChange:e => this.setForm('fichiers', Array.from(e.target.files || [])),
+            hint:n ? n + (n > 1 ? ' photos choisies, ajoutées après celles de l’annonce.' : ' photo choisie, ajoutée après celles de l’annonce.') : '15 Mo par photo au plus. La première photo d’une annonce sert aussi de vignette.'})],
+          onCta:() => {
+            this.setForm('enCours', true);
+            G.ajouterPhotos(m.bien, f.fichiers, (i, t) => this.setForm('progres', i + ' / ' + t))
+              .then(r => fini(r, n > 1 ? n + ' photos ajoutées. Le site sera à jour dans quelques minutes.' : 'Photo ajoutée. Le site sera à jour dans quelques minutes.')).catch(echec);
+          }};
+      }
+      if (m.kind === 'document') {
+        cfg = {title:'Ajouter un PDF', sub:b ? b.titre + ', ' + b.commune : '', cta:f.enCours ? 'Envoi…' : 'Ajouter', ctaOn:!f.enCours && !!f.fichier && !!f.titre.trim() && !!f.titreEn.trim(),
+          fields:[
+            fld({isFile:true, label:'Fichier PDF', accept:'application/pdf', onChange:e => this.setForm('fichier', (e.target.files || [])[0] || null), hint:'Plaquette, plans, fiche technique : 30 Mo au plus. Il s’affiche sur la fiche du bien, en lien à télécharger.'}),
+            inp('titre', 'Titre du lien', {col:'span 1'}), inp('titreEn', 'Titre (anglais)', {col:'span 1'})
+          ],
+          onCta:() => { this.setForm('enCours', true); G.ajouterDocument(m.bien, f.fichier, f.titre, f.titreEn).then(r => fini(r, 'PDF ajouté. Le site sera à jour dans quelques minutes.')).catch(echec); }};
+      }
+      if (m.kind === 'retirer') {
+        cfg = {title:'Retirer l’annonce du site', sub:b ? b.titre + ', ' + b.commune : '', cta:f.enCours ? 'Retrait…' : 'Retirer du site', ctaOn:!f.enCours,
+          fields:[fld({label:'', hint:'L’annonce et sa fiche disparaissent du site dans quelques minutes, en français et en anglais. Elle reste récupérable dans l’historique du dépôt.'})],
+          onCta:() => {
+            this.setForm('enCours', true);
+            G.supprimer(m.bien).then(() => {
+              this.upd(Dx => { Dx.biens = Dx.biens.filter(y => y.id !== m.bien); });
+              this.setState({ficheId:null}); done(); this.say('Annonce retirée. Le site sera à jour dans quelques minutes.');
+            }).catch(echec);
+          }};
+      }
     }
     if (m.kind === 'prix') {
       const b = this.get(m.bien);
@@ -2456,7 +2546,7 @@ class Component extends DCLogic {
           sel('dossier', 'Mandat off-market', opts.length ? opts : [{v:'', l:'Tous vos mandats off-market sont déjà publiés'}]),
           seg('vis', 'Ce que voient les confrères', ['Aperçu masqué','Photos floutées','Dossier complet']),
           seg('cible', 'Diffusion', ['Tout le réseau','Agences partenaires']),
-          fld({isRange:true, label:'Rétrocession', min:30, max:70, step:5, value:f.split, onChange:e => this.setForm('split', +e.target.value), rt:'My Properties ' + f.split + ' %, agence de l’acquéreur ' + (100 - f.split) + ' %'}),
+          fld({isRange:true, label:'Rétrocession', min:30, max:70, step:5, value:f.split, onChange:e => this.setForm('split', +e.target.value), rt:'Four Seasons Properties ' + f.split + ' %, agence de l’acquéreur ' + (100 - f.split) + ' %'}),
           chk('Conditions', [['nda','NDA signé par l’agence avant l’accès au dossier']])
         ],
         onCta:() => { const d = this.get(f.dossier); this.upd(Dx => this.ev(Dx, 'a publié le mandat sur le réseau off-market (' + f.vis.toLowerCase() + ')', f.dossier)); this.setState(st => ({netPub:st.netPub.concat(f.dossier), netF:'nous', netTab:'biens', netCond:Object.assign({}, st.netCond, {[f.dossier]:{vis:f.vis, cible:f.cible, split:f.split}})})); done(); this.say((d ? d.titre : 'Mandat') + ' publié, les 6 agences du réseau sont informées'); }};
@@ -2473,7 +2563,7 @@ class Component extends DCLogic {
     }
     if (m.kind === 'dossier') {
       cfg = {title:'Nouveau dossier', sub:'', cta:'Créer le dossier', ctaOn:!!(f.titre && f.titre.trim()),
-        fields:[inp('titre', 'Intitulé', {ph:'Ex. Villa avec piscine'}), sel('commune', 'Commune', ['Cologny','Vandœuvres','Genève','Corsier','Conches','Troinex','Satigny','Perroy','Collonge-Bellerive','Chamonix'], {col:'span 1'}), sel('agent', 'Courtier', D.courtiers.map(c => ({v:c.id, l:c.nom})), {col:'span 1'}), seg('cat', 'Type', ['Villa','Appartement','Attique']), inp('estim', 'Estimation (CHF), si connue', {itype:'number', col:'span 1'}), sel('source', 'Origine', ['Recommandation','Site My Properties','Portails immobiliers','Réseau confrères','Off-market (base clients)','Presse et événements'], {col:'span 1'})],
+        fields:[inp('titre', 'Intitulé', {ph:'Ex. Villa avec piscine'}), sel('commune', 'Commune', ['Cologny','Vandœuvres','Genève','Corsier','Conches','Troinex','Satigny','Perroy','Collonge-Bellerive','Chamonix'], {col:'span 1'}), sel('agent', 'Courtier', D.courtiers.map(c => ({v:c.id, l:c.nom})), {col:'span 1'}), seg('cat', 'Type', ['Villa','Appartement','Attique']), inp('estim', 'Estimation (CHF), si connue', {itype:'number', col:'span 1'}), sel('source', 'Origine', ['Recommandation','Site Four Seasons Properties','Portails immobiliers','Réseau confrères','Off-market (base clients)','Presse et événements'], {col:'span 1'})],
         onCta:() => { this.upd(Dx => { const id = 'p' + (Dx.dossiers.length + 1 + Math.floor(Math.random() * 900)); Dx.dossiers.push({id, titre:f.titre.trim(), commune:f.commune, cat:f.cat, stage:'Prospect', agent:f.agent, estim:+f.estim || 0, source:f.source, depuis:T}); this.ev(Dx, 'a ouvert un nouveau dossier : ' + f.titre.trim() + ', ' + f.commune, id); }); this.setState({view:'pipeline', ficheId:null}); done(); this.say('Dossier créé dans le pipeline'); }};
     }
     return {open:true, title:cfg.title, sub:cfg.sub, fields:cfg.fields, hasThumbs:(m.kind === 'send' || m.kind === 'reassign') && thumbs.length > 0, thumbs, showForm:!cfg.showRes, showRes:!!cfg.showRes, res:cfg.res || {}, cta:cfg.cta, ctaBg:cfg.ctaOn ? '#0c1836' : '#a9ccff', onCta:cfg.ctaOn ? cfg.onCta : () => {}, close:() => this.closeModal(), stop:e => e.stopPropagation()};

@@ -1,4 +1,4 @@
-## Comment bâtir avec My Properties X
+## Comment bâtir avec Four Seasons Properties X
 
 **Aucun wrapper, aucun provider, aucun JS.** Ce système n'est pas une bibliothèque
 React : `_ds_bundle.js` est délibérément vide et `window.MyPropertiesX` est un objet

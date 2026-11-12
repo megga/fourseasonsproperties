@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Prépare une session locale sur My Properties, puis sert le site.
+# Prépare une session locale sur Four Seasons Properties, puis sert le site.
 #
 # Ce que fait le script, dans l'ordre :
 #   1. vérifie git, python3 et node ;

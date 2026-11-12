@@ -20,6 +20,11 @@ sur une porte fermée — et publierait leur adresse dans un fichier que tout le
 monde peut lire. robots.txt n'en parle donc pas non plus, pour la même raison :
 une ligne « Disallow » est une adresse publiée.
 
+Ni les pages retirées le 12.11.2026 (config/myproperties-pages-retirees.json) :
+le site tient en une page, le portefeuille, plus la fiche de chaque bien. Les
+autres pages sont toujours fabriquées mais ne sont plus déployées — les
+annoncer enverrait les moteurs sur des 404.
+
 Le plan du site ne connaît pas non plus le design system : il n'existe plus en
 production, et pages_francaises() l'écartait déjà.
 
@@ -39,7 +44,7 @@ from xml.sax.saxutils import escape
 ROOT = next((a for a in sys.argv[1:] if not a.startswith("-")), "templates/myproperties")
 DRY = "--dry-run" in sys.argv
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOMAINE = "https://myproperties.ch"
+DOMAINE = "https://fourseasonsproperties.ch"
 MIROIR = "en"
 EXCLUS_DOSSIERS = ("design-system", MIROIR)
 SANS_URL = {"401.html", "404.html"}
@@ -72,6 +77,14 @@ def confidentielles():
     return {f"property/{a['slug']}.html" for a in annonces if a.get("prive")}
 
 
+def retiree(relatif):
+    """Une page mise de côté : fabriquée, mais plus publiée."""
+    r = json.load(open(os.path.join(RACINE, "config", "myproperties-pages-retirees.json"),
+                       encoding="utf-8"))
+    dossiers = tuple(d.rstrip("/") + "/" for d in r["dossiers"])
+    return relatif in r["pages"] or relatif.startswith(dossiers)
+
+
 def servie(relatif):
     """L'URL servie : sans extension, vide pour l'accueil."""
     return "" if relatif == "index.html" else relatif[:-len(".html")]
@@ -102,7 +115,7 @@ def sitemap(pages):
     return "\n".join(lignes) + "\n"
 
 
-ROBOTS = f"""# My Properties — myproperties.ch
+ROBOTS = f"""# Four Seasons Properties — fourseasonsproperties.ch
 #
 # Ce fichier est court, et c'est voulu : ce qui n'a pas à être public ne part
 # pas en production. Le design system n'y figure plus — il n'est plus déployé
@@ -132,14 +145,14 @@ def ecris(chemin, contenu):
 
 def main():
     pages = [p for p in pages_francaises(ROOT)
-             if p not in SANS_URL and p not in confidentielles()]
+             if p not in SANS_URL and p not in confidentielles() and not retiree(p)]
     plan = sitemap(pages)
     marque = "[à blanc] " if DRY else ""
     print(f"{marque}sitemap.xml : {len(pages)} pages × 2 langues = "
           f"{len(pages) * 2} URL — {ecris(os.path.join(ROOT, 'sitemap.xml'), plan)}")
     print(f"{marque}robots.txt  : {ecris(os.path.join(ROOT, 'robots.txt'), ROBOTS)}")
     ecartees = sorted(SANS_URL | confidentielles())
-    print(f"{marque}écartées    : {', '.join(ecartees)}")
+    print(f"{marque}écartées    : {', '.join(ecartees)}, et les pages retirées")
 
 
 if __name__ == "__main__":

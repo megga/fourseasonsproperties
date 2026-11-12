@@ -13,37 +13,25 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.join(ICI, "..", "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
-const { fabriquerHash, formaterPrix } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { fabriquerHash, formaterPrix, periodeDe } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { fauxGithub: fauxGithubCommun } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const DONNEES = fs.readFileSync(path.join(ICI, "..", "config", "myproperties-objets.json"), "utf8");
 const MDP = "mot-de-passe-de-test";
 const HASH = await fabriquerHash(MDP);
 const COMPTES = [
-  { courtier: "gregory-lyonnet", email: "gregory@myproperties.ch", role: "admin", hash: HASH },
-  { courtier: "lea-frossard", email: "lea@myproperties.ch", role: "courtier", hash: HASH },
+  { courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH },
+  { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
 ];
 const SECRET = "s".repeat(40);
 
-// Une fausse API GitHub : un fichier, son sha, et les commits reçus.
-function fauxGithub() {
-  const etat = { contenu: DONNEES, version: 1, commits: [] };
-  const sha = () => "sha-" + etat.version;
-  globalThis.fetch = async (url, options = {}) => {
-    if (!String(url).includes("/contents/config/myproperties-objets.json")) {
-      return new Response("{}", { status: 404 });
-    }
-    if ((options.method || "GET") === "GET") {
-      return Response.json({ sha: sha(), content: Buffer.from(etat.contenu).toString("base64") });
-    }
-    const corps = JSON.parse(options.body);
-    if (corps.sha !== sha()) return new Response("{}", { status: 409 });
-    etat.contenu = Buffer.from(corps.content, "base64").toString("utf8");
-    etat.version++;
-    etat.commits.push(corps);
-    return Response.json({ content: { sha: sha() } });
-  };
+// Une fausse API GitHub, partagée avec tests/gestion-annonces.test.mjs.
+const RACINE = path.join(ICI, "..");
+const fauxGithub = (options) => {
+  const etat = fauxGithubCommun(RACINE, options);
+  Object.defineProperty(etat, "contenu", { get: () => etat.fichiers["config/myproperties-objets.json"] });
   return etat;
-}
+};
 
 function env(extra = {}) {
   return {
@@ -55,7 +43,7 @@ function env(extra = {}) {
   };
 }
 
-const req = (chemin, options = {}) => new Request("https://myproperties.ch" + chemin, options);
+const req = (chemin, options = {}) => new Request("https://fourseasonsproperties.ch" + chemin, options);
 
 async function connecter(email, mdp = MDP, e = env()) {
   const r = await worker.fetch(req("/gestion/connexion", { method: "POST", body: new URLSearchParams({ email, pass: mdp }) }), e);
@@ -70,7 +58,7 @@ async function donnees(cookie, e = env()) {
 function modifier(cookie, slug, sha, champs, entetes = {}) {
   return worker.fetch(req("/api/gestion/annonces/" + slug, {
     method: "PUT",
-    headers: { Cookie: cookie, "Content-Type": "application/json", Origin: "https://myproperties.ch", ...entetes },
+    headers: { Cookie: cookie, "Content-Type": "application/json", Origin: "https://fourseasonsproperties.ch", ...entetes },
     body: JSON.stringify({ sha, champs }),
   }), env());
 }
@@ -102,13 +90,13 @@ cas("sans session, l'API répond 401",
   (await worker.fetch(req("/api/gestion/donnees"), env())).status === 401);
 cas("la page de connexion se sert sans session, hors de la porte du site",
   (await (await worker.fetch(req("/gestion/connexion"), env())).text()) === "CONTENU:/gestion/connexion.html");
-const mauvais = await connecter("lea@myproperties.ch", "faux");
+const mauvais = await connecter("lea@fourseasonsproperties.ch", "faux");
 cas("un mauvais mot de passe ne pose aucun cookie",
   mauvais.r.headers.get("Location") === "/gestion/connexion?erreur=1" && !mauvais.cookie);
 const inconnu = await connecter("personne@exemple.ch");
 cas("une adresse inconnue est refusée de la même façon",
   inconnu.r.headers.get("Location") === "/gestion/connexion?erreur=1" && !inconnu.cookie);
-const lea = await connecter("LEA@myproperties.ch");
+const lea = await connecter("LEA@fourseasonsproperties.ch");
 cas("le bon mot de passe ouvre une session (adresse sans casse)",
   lea.r.status === 303 && lea.cookie.startsWith("mp_gestion="));
 cas("le cookie est HttpOnly, Secure et SameSite=Strict",
@@ -120,6 +108,24 @@ cas("un cookie falsifié est refusé",
 cas("une session ne survit pas au changement de secret",
   (await worker.fetch(req("/api/gestion/donnees", { headers: { Cookie: lea.cookie } }),
     env({ GESTION_SECRET: "t".repeat(40) }))).status === 401);
+// La fenêtre de connexion du site : en arrière-plan, en JSON.
+const enJson = (email, mdp = MDP) => worker.fetch(req("/gestion/connexion", {
+  method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams({ email, pass: mdp }) }), env());
+const refusJson = await enJson("lea@fourseasonsproperties.ch", "faux");
+cas("en JSON, un mauvais mot de passe répond 401, sans cookie",
+  refusJson.status === 401 && !refusJson.headers.get("Set-Cookie") && (await refusJson.json()).erreur);
+const accordJson = await enJson("lea@fourseasonsproperties.ch");
+const corpsJson = await accordJson.json();
+cas("en JSON, le bon mot de passe répond 200, pose le cookie et indique la gestion",
+  accordJson.status === 200 && corpsJson.ok === true && corpsJson.suite === "/gestion/"
+  && /^mp_gestion=.+HttpOnly; Secure; SameSite=Strict$/.test(accordJson.headers.get("Set-Cookie")));
+const session = async (cookie) => (await worker.fetch(req("/gestion/session", cookie ? { headers: { Cookie: cookie } } : {}), env())).json();
+cas("/gestion/session dit si la session est ouverte, sans renvoyer ailleurs",
+  (await session()).connecte === false && (await session(lea.cookie)).connecte === true
+  && (await session(falsifie)).connecte === false);
+cas("/gestion/session ne compte pas la clé d'Alix comme une session du navigateur",
+  (await (await worker.fetch(req("/gestion/session", { headers: { Authorization: "Bearer " + "k".repeat(40), "X-Gestion-Compte": "gl@fourseasonsgroup.ch" } }),
+    env({ GESTION_ALIX_CLE: "k".repeat(40), GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch" }))).json()).connecte === false);
 cas("les photos du site se servent sous /gestion/images/",
   (await (await worker.fetch(req("/gestion/images/a.jpg", { headers: { Cookie: lea.cookie } }), env())).text())
   === "CONTENU:/images/a.jpg");
@@ -127,7 +133,7 @@ cas("les photos du site se servent sous /gestion/images/",
 // ── Données ────────────────────────────────────────────────────
 console.log("\n— données —");
 let d = await donnees(lea.cookie);
-cas("les 33 annonces sont lues", d.annonces.length === 33);
+cas("toutes les annonces sont lues", d.annonces.length === JSON.parse(DONNEES).annonces.length);
 cas("la session dit qui est connecté", d.moi.courtier === "lea-frossard" && d.moi.role === "courtier");
 cas("la clé d'un mandat confidentiel ne sort jamais", !JSON.stringify(d).includes("cle_acces"));
 
@@ -200,7 +206,7 @@ cas("un refus n'écrit rien", gh.commits.length === 1);
 
 // ── Le compte admin ────────────────────────────────────────────
 console.log("\n— admin —");
-const greg = await connecter("gregory@myproperties.ch");
+const greg = await connecter("gl@fourseasonsgroup.ch");
 d = await donnees(greg.cookie);
 cas("un compte admin modifie l'annonce d'un autre courtier",
   (await modifier(greg.cookie, deLea.slug, d.sha, { titre: "Par Grégory" })).status === 200);
@@ -208,13 +214,34 @@ cas("un compte admin modifie l'annonce d'un autre courtier",
 // ── Le format des prix ─────────────────────────────────────────
 console.log("\n— prix —");
 const o = JSON.parse(DONNEES);
-cas("le format reproduit les 33 prix du site, en français et en anglais",
+cas("le format reproduit tous les prix du site, en français et en anglais",
   o.annonces.every((a) => {
     const p = /\d/.test(a.prix)
-      ? formaterPrix({ montant: +a.prix.replace(/\D/g, ""), devise: /^EUR/.test(a.prix) ? "EUR" : "CHF" }, a.transaction)
+      ? formaterPrix({ montant: +a.prix.replace(/\D/g, ""), devise: a.prix.slice(0, 3) }, a.transaction, periodeDe(a.prix))
       : formaterPrix({ surDemande: true }, a.transaction);
     return p.fr === a.prix && (p.en || undefined) === a.en.prix;
   }));
+cas("un loyer annuel en dirhams garde sa devise et sa période",
+  formaterPrix({ montant: 160000, devise: "AED" }, "location", periodeDe("AED 155’000.-/an")).fr === "AED 160’000.-/an"
+  && formaterPrix({ montant: 160000, devise: "AED" }, "location", periodeDe("AED 155’000.-/an")).en === "AED 160,000 / year");
+cas("un loyer à la semaine le reste quand son montant change",
+  formaterPrix({ montant: 6000, devise: "EUR" }, "location", periodeDe("EUR 5’000.-/semaine")).fr === "EUR 6’000.-/semaine"
+  && formaterPrix({ montant: 6000, devise: "EUR" }, "location", periodeDe("EUR 5’000.-/semaine")).en === "EUR 6,000 / week");
+
+// ── Le dépôt ───────────────────────────────────────────────────
+console.log("\n— dépôt —");
+cas("la donnée se lit par son blob, au-delà du mégaoctet de l'API contents",
+  DONNEES.length > 1024 * 1024 && (fauxGithub(), (await donnees(lea.cookie)).annonces.length === JSON.parse(DONNEES).annonces.length));
+gh = fauxGithub({ bouger: 2 });
+d = await donnees(lea.cookie);
+r = await modifier(lea.cookie, deLea.slug, d.sha, { titre: "Malgré le déploiement" });
+cas("la branche qui bouge (pages recommitées) n'empêche pas l'enregistrement",
+  r.status === 200 && gh.refus === 2 && JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug).titre === "Malgré le déploiement");
+cas("le commit part du dernier commit de la branche", gh.commits[0].parents[0] === "deploiement-2");
+gh = fauxGithub({ bouger: 5 });
+d = await donnees(lea.cookie);
+cas("une branche qui ne cesse de bouger finit en 409, sans rien écrire",
+  (await modifier(lea.cookie, deLea.slug, d.sha, { titre: "X" })).status === 409 && gh.commits.length === 0);
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

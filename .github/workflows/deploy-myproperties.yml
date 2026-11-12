@@ -1,7 +1,7 @@
-name: Deploy My Properties template (preview)
+name: Deploy Four Seasons Properties template (preview)
 
-# Publie le site My Properties sur un projet Cloudflare Pages DÉDIÉ
-# « myproperties-preview », et y rattache myproperties.ch + son www.
+# Publie le site Four Seasons Properties sur un projet Cloudflare Pages DÉDIÉ
+# « myproperties-preview », et y rattache fourseasonsproperties.ch + son www.
 # URL de secours : https://myproperties-preview.pages.dev
 #
 # Le dossier déployé n'est pas templates/myproperties tel quel : on en fait une copie
@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       attach_domain:
-        description: "Rattacher myproperties.ch (+ www) au projet Pages"
+        description: "Rattacher fourseasonsproperties.ch (+ www) au projet Pages"
         type: boolean
         default: true
   # Chaque enregistrement fait depuis la gestion (/gestion/) est un commit de
@@ -40,7 +40,7 @@ concurrency:
 
 env:
   CF_PAGES_PROJECT: myproperties-preview
-  CF_CUSTOM_DOMAIN: myproperties.ch
+  CF_CUSTOM_DOMAIN: fourseasonsproperties.ch
   SRC: templates/myproperties
   DEPLOY_DIR: _site
 
@@ -91,13 +91,25 @@ jobs:
           # Le design system n'est pas le site : c'est un document de travail,
           # et les trois pages de styleguide du gabarit qui l'accompagnent
           # portent encore son faux latin. Son outil y vendorise en outre
-          # Playwright, que rien ne justifie de servir depuis myproperties.ch.
+          # Playwright, que rien ne justifie de servir depuis fourseasonsproperties.ch.
           rm -rf "${DEPLOY_DIR}/design-system"
 
           # Le marqueur du miroir ne parle qu'à la chaîne locale : il dit aux
           # scripts de laisser ce dossier tranquille. Il n'a rien à dire à un
           # visiteur.
           rm -f "${DEPLOY_DIR}/en/.autonome" "${DEPLOY_DIR}/gestion/.autonome"
+
+          # Les pages retirées le 12.11.2026 : le site tient en une page, le
+          # portefeuille, plus la fiche de chaque bien. Les autres restent dans
+          # le dépôt, toujours fabriquées par la chaîne, mais ne partent pas.
+          # La liste est dans config/myproperties-pages-retirees.json ; le
+          # miroir anglais suit.
+          for p in $(jq -r '.pages[]' config/myproperties-pages-retirees.json); do
+            rm -f "${DEPLOY_DIR}/${p}" "${DEPLOY_DIR}/en/${p}"
+          done
+          for d in $(jq -r '.dossiers[]' config/myproperties-pages-retirees.json); do
+            rm -rf "${DEPLOY_DIR}/${d}" "${DEPLOY_DIR}/en/${d}"
+          done
 
           echo "Fichiers à déployer : $(find "${DEPLOY_DIR}" -type f | wc -l)"
           echo "Poids : $(du -sh "${DEPLOY_DIR}" | cut -f1)"
@@ -129,6 +141,15 @@ jobs:
           [ "$fr" -gt 0 ] || { echo "::error::aucune page française"; fail=1; }
           [ "$fr" -eq "$en" ] || { echo "::error::les deux arbres n'ont pas le même compte"; fail=1; }
 
+          for p in $(jq -r '.pages[], .dossiers[]' config/myproperties-pages-retirees.json); do
+            for c in "${p}" "en/${p}"; do
+              if [ -e "${DEPLOY_DIR}/${c}" ]; then
+                echo "::error::${c} est retirée du site mais partirait en production"
+                fail=1
+              fi
+            done
+          done
+
           for attendu in _worker.js sitemap.xml robots.txt index.html en/index.html \
                          gestion/index.html gestion/connexion.html gestion/serveur.mjs; do
             test -f "${DEPLOY_DIR}/${attendu}" \
@@ -156,7 +177,7 @@ jobs:
             --project-name=myproperties-preview
             --branch=main
 
-      - name: Rattacher myproperties.ch et son www (best-effort, idempotent)
+      - name: Rattacher fourseasonsproperties.ch et son www (best-effort, idempotent)
         if: ${{ github.event_name == 'push' || inputs.attach_domain }}
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
