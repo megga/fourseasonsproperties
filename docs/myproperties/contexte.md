@@ -522,8 +522,18 @@ gestion du numéro, et a donc ses droits.
 | `src/conversation.js`, `src/message.js`, `src/joindre.js` | une conversation par numéro (agent du SDK `agents`), ce qu'Alix lit d'un tour |
 | `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
 | `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
+| `src/memoire.js` | la mémoire durable : table `souvenirs`, outils retenir, oublier, souvenirs |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `test/` | 80 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
+| `test/` | 85 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
+
+**La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
+servira plus tard (un client et ses critères, une préférence, une affaire en
+cours), dans une table SQL de la conversation : une mémoire par numéro, qui ne
+s'efface que sur demande (« oublie M. Smith »), au contraire de l'historique,
+effacé après 12 heures. Les souvenirs utiles lui sont rappelés à chaque
+message (tous, tant qu'il y en a moins de 40). Chaque souvenir garde son sens
+(Workers AI, `@cf/baai/bge-m3`, multilingue) : « le britannique au bord du
+Léman » retrouve « M. Smith, anglais, vue lac ». Jamais de mot de passe.
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
 une annonce du site ou les photos et la description envoyées dans la
