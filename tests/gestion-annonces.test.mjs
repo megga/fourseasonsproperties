@@ -174,6 +174,15 @@ cas("plusieurs photos s'ajoutent en un seul commit", res.status === 201 && creee
 cas("chacune a son nom, son type et sa légende par défaut",
   creee.photos[2][0].endsWith(".png") && R2.objets.get(creee.photos[2][0]).type === "image/png"
   && creee.photos[2][1] === `${NOUVELLE.titre}, photo 3` && creee.en.photos[2] === `${NOUVELLE.en.titre}, photo 3`);
+const legende = new FormData();
+legende.append("fichier", new Blob([JPEG], { type: "image/jpeg" }), "c.jpg");
+legende.append("legende", "Le salon");
+legende.append("fichier", new Blob([JPEG], { type: "image/jpeg" }), "d.jpg");
+legende.append("legende", "");
+res = await appel(`/api/gestion/annonces/${slug}/photos`, { methode: "POST", entetes: alix(), corps: legende });
+creee = gh.donnees().annonces.find((a) => a.slug === slug);
+cas("une légende par photo, dans l'ordre ; sans légende, celle par défaut",
+  res.status === 201 && creee.photos[3][1] === "Le salon" && creee.photos[4][1] === `${NOUVELLE.titre}, photo 5`);
 const r2Avant = R2.objets.size;
 res = await appel(`/api/gestion/annonces/${slug}/photos`, { methode: "POST", entetes: alix(), corps: PDF });
 cas("un fichier qui n'est pas une image est refusé, sans rien déposer", res.status === 415 && R2.objets.size === r2Avant);

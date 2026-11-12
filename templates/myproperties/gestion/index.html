@@ -1462,10 +1462,10 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 
 <sc-if value="{{ md.open }}">
 <div onClick="{{ md.close }}" style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(12,24,54,.5);display:flex;align-items:center;justify-content:center;z-index:50;padding:24px">
-  <div onClick="{{ md.stop }}" style="width:620px;max-width:100%;max-height:92vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 30px 80px rgba(12,24,54,.3)">
-    <div style="padding:28px 32px 6px">
+  <div onClick="{{ md.stop }}" style="width:{{ md.w }};max-width:100%;height:{{ md.h }};max-height:92vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 30px 80px rgba(12,24,54,.3)">
+    <div style="padding:{{ md.tp }} 32px 6px;max-width:{{ md.fw }};margin:0 auto">
       <div style="font-family:'Instrument Serif',serif;font-size:36px;font-weight:400;letter-spacing:-.01em;color:#0c1836;line-height:1.2">{{ md.title }}</div>
-      <div style="color:#787887;margin-top:4px">{{ md.sub }}</div>
+      <sc-if value="{{ md.hasSub }}"><div style="color:#787887;margin-top:4px">{{ md.sub }}</div></sc-if>
     </div>
     <sc-if value="{{ md.hasThumbs }}">
       <div style="display:flex;gap:10px;padding:14px 32px 0;flex-wrap:wrap">
@@ -1478,10 +1478,11 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
       </div>
     </sc-if>
     <sc-if value="{{ md.showForm }}">
-      <div style="padding:18px 32px 8px;display:grid;grid-template-columns:1fr 1fr;gap:18px">
+      <div style="padding:18px 32px 8px;display:grid;grid-template-columns:{{ md.cols }};gap:18px;max-width:{{ md.fw }};margin:0 auto">
         <sc-for list="{{ md.fields }}" as="f" hint-placeholder-count="4">
           <div style="grid-column:{{ f.col }};min-width:0">
-            <div style="font-size:13px;font-weight:500;margin-bottom:6px">{{ f.label }}</div>
+            <sc-if value="{{ f.isSection }}"><div style="font-family:'Instrument Serif',serif;font-size:28px;line-height:1.2;letter-spacing:-.01em;padding-top:22px">{{ f.titre }}</div></sc-if>
+            <sc-if value="{{ f.hasLabel }}"><div style="font-size:13px;font-weight:500;margin-bottom:6px">{{ f.label }}</div></sc-if>
             <sc-if value="{{ f.isInput }}"><input type="{{ f.itype }}" value="{{ f.value }}" placeholder="{{ f.ph }}" onChange="{{ f.onChange }}" style="width:100%;height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea"></sc-if>
             <sc-if value="{{ f.isSelect }}">
               <select value="{{ f.value }}" onChange="{{ f.onChange }}" style="width:100%;height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea">
@@ -1497,6 +1498,26 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
             </sc-if>
             <sc-if value="{{ f.isFile }}"><input type="file" accept="{{ f.accept }}" onChange="{{ f.onChange }}" style="width:100%;padding:10px 0"></sc-if>
             <sc-if value="{{ f.isFiles }}"><input type="file" multiple="{{ f.isFiles }}" accept="{{ f.accept }}" onChange="{{ f.onChange }}" style="width:100%;padding:10px 0"></sc-if>
+            <sc-if value="{{ f.isPhotos }}">
+              <div onDragOver="{{ f.over }}" onDragLeave="{{ f.leave }}" onDrop="{{ f.drop }}" onClick="{{ f.pick }}" style="border:1.5px dashed {{ f.zbd }};background:{{ f.zbg }};border-radius:16px;padding:{{ f.zpad }};text-align:center;cursor:pointer;transition:background .3s ease-in-out,border-color .3s ease-in-out">
+                <div style="font-family:'Instrument Serif',serif;font-size:26px;line-height:1.2">Glissez vos photos ici, ou cliquez</div>
+              </div>
+              <input id="mpg-photos" type="file" multiple="{{ f.isPhotos }}" accept="image/jpeg,image/png,image/webp" onChange="{{ f.choose }}" style="display:none">
+              <sc-if value="{{ f.hasPhotos }}">
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:16px">
+                  <sc-for list="{{ f.photos }}" as="p" hint-placeholder-count="3">
+                    <div draggable="true" onDragStart="{{ p.drag }}" onDragOver="{{ p.over }}" onDrop="{{ p.drop }}" onDragEnd="{{ p.end }}" style="border-radius:14px;background:#fffaf7;padding:8px;cursor:grab;opacity:{{ p.op }};box-shadow:{{ p.sh }};transition:opacity .25s ease-in-out,box-shadow .25s ease-in-out">
+                      <div style="position:relative;aspect-ratio:4/3;border-radius:10px;background:#efeff3 url({{ p.url }}) center/cover">
+                        <sc-if value="{{ p.cover }}"><span style="position:absolute;left:8px;top:8px;padding:3px 10px;border-radius:99px;background:#0c1836;color:#fff;font-size:12px">Couverture</span></sc-if>
+                        <span onClick="{{ p.remove }}" title="Retirer" style="position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.94);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">×</span>
+                      </div>
+                      <input type="text" value="{{ p.legende }}" placeholder="Légende" onChange="{{ p.rename }}" style="width:100%;height:36px;margin-top:8px;border:1px solid transparent;border-radius:99px;padding:0 14px;background:#f6f1ea">
+                      <sc-if value="{{ p.notCover }}"><div onClick="{{ p.setCover }}" style="margin-top:6px;font-size:13px;text-align:center;cursor:pointer;opacity:.75;transition:opacity .3s ease-in-out" style-hover="opacity:1">Mettre en couverture</div></sc-if>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </sc-if>
             <sc-if value="{{ f.isArea }}"><textarea value="{{ f.value }}" onChange="{{ f.onChange }}" rows="{{ f.rows }}" style="width:100%;border:1px solid transparent;border-radius:14px;padding:10px 12px;background:#f6f1ea;resize:vertical;line-height:1.5"></textarea></sc-if>
             <sc-if value="{{ f.isSeg }}">
               <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1545,7 +1566,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         </sc-if>
       </div>
     </sc-if>
-    <div style="display:flex;justify-content:flex-end;gap:12px;padding:22px 32px 28px">
+    <div style="display:flex;justify-content:flex-end;gap:12px;padding:22px 32px 28px;position:sticky;bottom:0;background:#ffffff;max-width:{{ md.fw }};margin:0 auto">
       <sc-if value="{{ md.showForm }}"><button onClick="{{ md.close }}" style="height:44px;padding:0 22px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">Annuler</button></sc-if>
       <button onClick="{{ md.onCta }}" style="height:44px;padding:0 26px;border:0;border-radius:99px;font-weight:500;background:{{ md.ctaBg }};color:#ffffff">{{ md.cta }}</button>
     </div>
@@ -1723,7 +1744,8 @@ class Component extends DCLogic {
       const G = window.MPG_GESTION, communes = (G.choix || {}).communes || [];
       f = {titre:'', titreEn:'', accroche:'', accrocheEn:'', description:'', descriptionEn:'', adresse:'', adresseEn:'',
         commune:(communes[0] || {}).slug || '', categorie:'Villa', transaction:'À vendre', modePrix:'Montant', montant:'', devise:'CHF', periode:'mois',
-        surface:'', chambres:'', sdb:'', parkings:'', courtier:G.moi.courtier, visibilite:'Public', motDePasse:G.genererMotDePasse(), copie:false, enCours:false};
+        surface:'', chambres:'', sdb:'', parkings:'', courtier:G.moi.courtier, visibilite:'Public', motDePasse:G.genererMotDePasse(), copie:false, enCours:false,
+        photos:[], survol:false, glisse:null, progres:''};
     }
     if (kind === 'motSite' || kind === 'acces') {
       // Le mot de passe enregistré arrive du serveur ; en attendant, le champ est vide.
@@ -1736,7 +1758,7 @@ class Component extends DCLogic {
         this.setState(st => st.modal && st.modal.kind === kind ? {form:Object.assign({}, st.form, {motDePasse:propose, initial:m, charge:false})} : {});
       }).catch(e => { this.setForm('charge', false); this.say(e.message); });
     }
-    if (kind === 'photos') f = {fichiers:[], enCours:false, progres:''};
+    if (kind === 'photos') f = {photos:[], survol:false, glisse:null, enCours:false, progres:''};
     if (kind === 'document') f = {fichier:null, titre:'Plaquette', titreEn:'Brochure', enCours:false};
     if (kind === 'retirer') f = {enCours:false};
     if (kind === 'reassign') f = {to:'', motif:'Réorganisation du portefeuille', ctx:true, vis:true, docs:true, note:''};
@@ -1750,7 +1772,7 @@ class Component extends DCLogic {
     if (kind === 'dossier') f = {titre:'', commune:'Cologny', cat:'Villa', estim:'', source:'Recommandation', agent: s.me};
     this.setState({modal: Object.assign({kind}, ctx), form: f, menu: false});
   }
-  closeModal() { this.setState({modal: null, form: {}}); }
+  closeModal() { (this.state.form.photos || []).forEach(p => URL.revokeObjectURL(p.url)); this.setState({modal: null, form: {}}); }
 
   renderVals() {
     const s = this.state, v = {loading: !s.D, isCourtier: s.role === 'courtier', isProprio: s.role === 'proprio'};
@@ -2390,7 +2412,37 @@ class Component extends DCLogic {
   vModal() {
     const s = this.state, m = s.modal; if (!m) return {open:false};
     const D = this.D(), T = this.T(), f = s.form, me = this.cour(s.me);
-    const fld = o => Object.assign({col:'span 2', isInput:false, isSelect:false, isArea:false, isSeg:false, isChecks:false, isRange:false, isCards:false, isFile:false, isFiles:false, isCode:false, gen:null, copy:null, copyLabel:'Copier', accept:'', options:[], hint:'', hasHint:false, itype:'text', ph:'', rows:7}, o, {hasHint:!!o.hint});
+    const fld = o => Object.assign({col:'span 2', isInput:false, isSelect:false, isArea:false, isSeg:false, isChecks:false, isRange:false, isCards:false, isFile:false, isFiles:false, isCode:false, isSection:false, isPhotos:false, titre:'', gen:null, copy:null, copyLabel:'Copier', accept:'', options:[], hint:'', hasHint:false, itype:'text', ph:'', rows:7}, o, {hasHint:!!o.hint, hasLabel:!!o.label});
+    // Un titre de partie, sur toute la largeur.
+    const partie = titre => fld({isSection:true, titre, col:'1 / -1'});
+    // Les photos : on les glisse ou on les choisit, puis on les met dans l'ordre
+    // (en les faisant glisser), on choisit la couverture, on les légende.
+    // Sur une annonce qui a déjà des photos, elles s'ajoutent après : pas de couverture ici.
+    const photos = (couverture = true) => {
+      const L = f.photos || [], mettre = a => this.setForm('photos', a);
+      const ajouter = fichiers => {
+        const ok = Array.from(fichiers || []).filter(x => /^image\/(jpeg|png|webp)$/.test(x.type));
+        if (ok.length < Array.from(fichiers || []).length) this.say('Seules les photos JPEG, PNG ou WebP sont prises.');
+        if (ok.length) this.setState(st => ({form:Object.assign({}, st.form, {photos:(st.form.photos || []).concat(ok.map(file => ({file, url:URL.createObjectURL(file), legende:''})))})}));
+      };
+      const deplacer = (de, vers) => { const a = L.slice(), [x] = a.splice(de, 1); a.splice(vers, 0, x); mettre(a); };
+      return fld({isPhotos:true, col:'1 / -1', hasPhotos:L.length > 0,
+        zbd:f.survol ? '#0c1836' : '#d3d3df', zbg:f.survol ? '#e3efff' : '#fffaf7', zpad:L.length ? '22px' : '56px 22px',
+        over:e => { e.preventDefault(); if (f.glisse == null && !f.survol) this.setForm('survol', true); },
+        leave:() => { if (f.survol) this.setForm('survol', false); },
+        drop:e => { e.preventDefault(); this.setForm('survol', false); if (f.glisse == null) ajouter(e.dataTransfer.files); },
+        pick:() => { const i = document.getElementById('mpg-photos'); if (i) i.click(); },
+        choose:e => { ajouter(e.target.files); e.target.value = ''; },
+        photos:L.map((p, i) => ({url:p.url, legende:p.legende, cover:couverture && i === 0, notCover:couverture && i > 0,
+          op:f.glisse === i ? .4 : 1, sh:f.glisse != null && f.glisse !== i ? '0 0 0 1.5px #a9ccff' : '0 0 0 0 rgba(169,204,255,0)',
+          drag:e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'photo'); this.setForm('glisse', i); },
+          over:e => { e.preventDefault(); e.stopPropagation(); },
+          drop:e => { e.preventDefault(); e.stopPropagation(); const de = f.glisse; this.setForm('glisse', null); if (de == null) ajouter(e.dataTransfer.files); else if (de !== i) deplacer(de, i); },
+          end:() => this.setForm('glisse', null),
+          remove:e => { e.stopPropagation(); URL.revokeObjectURL(p.url); mettre(L.filter((_, j) => j !== i)); },
+          rename:e => mettre(L.map((q, j) => j === i ? Object.assign({}, q, {legende:e.target.value}) : q)),
+          setCover:() => deplacer(i, 0)}))});
+    };
     const inp = (k, label, o) => fld(Object.assign({isInput:true, label, value:f[k] == null ? '' : f[k], onChange:e => this.setForm(k, e.target.value)}, o || {}));
     // Un mot de passe : le champ, « Générer » et « Copier » (le lien et le mot de passe, prêts à transmettre).
     const code = (k, label, chemin, o) => fld(Object.assign({isCode:true, label, value:f[k] == null ? '' : f[k], ph:f.charge ? 'Chargement…' : '',
@@ -2527,27 +2579,33 @@ class Component extends DCLogic {
       const dFr = G.depuisTexte(f.description), dEn = G.depuisTexte(f.descriptionEn), memeForme = G.forme(dFr) === G.forme(dEn);
       const prixOk = f.modePrix === 'Sur demande' || +String(f.montant).replace(/\D/g, '') > 0;
       const nb = k => (String(f[k]).trim() ? +String(f[k]).replace(/\D/g, '') : null);
-      cfg = {title:'Nouvelle annonce', sub:'Elle sera en ligne dès sa première photo.',
-        cta:f.enCours ? 'Création…' : 'Créer l’annonce',
+      const nPh = (f.photos || []).length, demi = 'span 2', quart = 'span 1', tout = '1 / -1';
+      cfg = {title:'Nouvelle annonce', sub:'', grand:true,
+        cta:f.enCours ? (f.progres ? 'Photos ' + f.progres : 'Création…') : 'Créer l’annonce',
         ctaOn:!f.enCours && !!(f.titre && f.titreEn && f.accroche && f.accrocheEn && f.adresse && f.adresseEn) && dFr.length > 0 && memeForme && prixOk
           && (f.visibilite !== 'Privé' || mdpOk(f.motDePasse)),
         fields:[
-          sel('commune', 'Commune', C.communes.map(c => ({v:c.slug, l:c.nom})), {col:'span 1'}),
-          sel('categorie', 'Type de bien', C.categories, {col:'span 1'}),
-          ...(G.moi.role === 'admin' ? [sel('courtier', 'Courtier', D.courtiers.map(c => ({v:c.id, l:c.nom})))] : []),
-          seg('transaction', 'Transaction', ['À vendre', 'À louer']),
-          seg('visibilite', 'Visibilité', ['Public', 'Privé']),
-          ...(f.visibilite === 'Privé' ? [code('motDePasse', 'Mot de passe', null)] : []),
-          inp('adresse', 'Adresse affichée', {col:'span 1', ph:'1223 Cologny, Genève'}), inp('adresseEn', 'Adresse (anglais)', {col:'span 1', ph:'1223 Cologny, Geneva'}),
-          inp('titre', 'Titre'), inp('titreEn', 'Titre (anglais)'),
-          area('accroche', 'Accroche', {rows:3}), area('accrocheEn', 'Accroche (anglais)', {rows:3}),
-          area('description', 'Description', {rows:8, hint:'Une ligne vide entre deux blocs. « ## » pour un intertitre, « - » pour chaque élément d’une liste.'}),
-          area('descriptionEn', 'Description (anglais)', {rows:8, hint:memeForme ? 'Mêmes blocs qu’en français, dans le même ordre.' : 'Les blocs ne correspondent pas encore au français.'}),
-          seg('modePrix', loc ? 'Loyer' : 'Prix', ['Montant', 'Sur demande']),
-          ...(f.modePrix === 'Montant' ? [inp('montant', loc ? 'Loyer' : 'Prix', {itype:'number', col:'span 1'}), seg('devise', 'Devise', ['CHF', 'EUR', 'AED'], {col:'span 1'})] : []),
-          ...(loc ? [seg('periode', 'Période du loyer', ['mois', 'semaine', 'jour', 'an'])] : []),
-          inp('surface', 'Surface habitable (m²)', {itype:'number', col:'span 1'}), inp('chambres', 'Chambres', {itype:'number', col:'span 1'}),
-          inp('sdb', 'Salles de bains', {itype:'number', col:'span 1'}), inp('parkings', 'Places de parc', {itype:'number', col:'span 1'})
+          partie('Le bien'),
+          sel('commune', 'Commune', C.communes.map(c => ({v:c.slug, l:c.nom})), {col:quart}),
+          sel('categorie', 'Type de bien', C.categories, {col:quart}),
+          ...(G.moi.role === 'admin' ? [sel('courtier', 'Courtier', D.courtiers.map(c => ({v:c.id, l:c.nom})), {col:demi})] : []),
+          seg('transaction', 'Transaction', ['À vendre', 'À louer'], {col:demi}),
+          seg('visibilite', 'Visibilité', ['Public', 'Privé'], {col:demi}),
+          ...(f.visibilite === 'Privé' ? [code('motDePasse', 'Mot de passe', null, {col:tout})] : []),
+          inp('adresse', 'Adresse affichée', {col:demi, ph:'1223 Cologny, Genève'}), inp('adresseEn', 'Adresse (anglais)', {col:demi, ph:'1223 Cologny, Geneva'}),
+          partie('Les textes'),
+          inp('titre', 'Titre', {col:demi}), inp('titreEn', 'Titre (anglais)', {col:demi}),
+          area('accroche', 'Accroche', {rows:3, col:demi}), area('accrocheEn', 'Accroche (anglais)', {rows:3, col:demi}),
+          area('description', 'Description', {rows:12, col:demi, hint:'Une ligne vide entre deux blocs. « ## » pour un intertitre, « - » pour chaque élément d’une liste.'}),
+          area('descriptionEn', 'Description (anglais)', {rows:12, col:demi, hint:memeForme ? 'Mêmes blocs qu’en français, dans le même ordre.' : 'Les blocs ne correspondent pas encore au français.'}),
+          partie('Prix et surfaces'),
+          seg('modePrix', loc ? 'Loyer' : 'Prix', ['Montant', 'Sur demande'], {col:demi}),
+          ...(f.modePrix === 'Montant' ? [inp('montant', 'Montant', {itype:'number', col:quart}), seg('devise', 'Devise', ['CHF', 'EUR', 'AED'], {col:quart})] : []),
+          ...(loc ? [seg('periode', 'Période du loyer', ['mois', 'semaine', 'jour', 'an'], {col:tout})] : []),
+          inp('surface', 'Surface habitable (m²)', {itype:'number', col:quart}), inp('chambres', 'Chambres', {itype:'number', col:quart}),
+          inp('sdb', 'Salles de bains', {itype:'number', col:quart}), inp('parkings', 'Places de parc', {itype:'number', col:quart}),
+          partie(nPh ? 'Photos (' + nPh + ')' : 'Photos'),
+          photos()
         ],
         onCta:() => {
           const champs = {localite:f.commune, categorie:f.categorie, transaction:loc ? 'location' : 'vente', courtier:f.courtier,
@@ -2556,11 +2614,19 @@ class Component extends DCLogic {
             surface:nb('surface'), chambres:nb('chambres'), sdb:nb('sdb'), parkings:nb('parkings'),
             en:{adresse:f.adresseEn, titre:f.titreEn, accroche:f.accrocheEn, description:dEn},
             ...(f.visibilite === 'Privé' ? {prive:true, motDePasse:f.motDePasse} : {})};
+          const ph = (f.photos || []).slice();
           this.setForm('enCours', true);
-          G.creer(champs).then(r => {
-            this.upd(Dx => { Dx.biens.unshift(r.bien); });
-            done(); this.openFiche(r.bien.id); this.say(f.visibilite === 'Privé' ? 'Annonce privée créée. Ajoutez une photo pour la mettre en ligne.' : 'Annonce créée. Ajoutez une photo pour la mettre en ligne.');
-          }).catch(e => { this.setForm('enCours', false); this.say(e.message); });
+          G.creer(champs).then(async r => {
+            let bien = r.bien, msg = f.visibilite === 'Privé' ? 'Annonce privée créée. Ajoutez une photo pour la mettre en ligne.' : 'Annonce créée. Ajoutez une photo pour la mettre en ligne.';
+            if (ph.length) {
+              try {
+                bien = (await G.ajouterPhotos(r.annonce.slug, ph.map(p => p.file), (i, t) => this.setForm('progres', i + ' / ' + t), ph.map(p => p.legende))).bien;
+                msg = 'Annonce créée avec ' + ph.length + (ph.length > 1 ? ' photos' : ' photo') + '. Le site sera à jour dans quelques minutes.';
+              } catch (e) { msg = 'Annonce créée, mais les photos ne sont pas parties (' + e.message + ') : ajoutez-les depuis la fiche.'; }
+            }
+            this.upd(Dx => { Dx.biens.unshift(bien); });
+            this.closeModal(); this.openFiche(bien.id); this.say(msg);
+          }).catch(e => { this.setState(st => ({form:Object.assign({}, st.form, {enCours:false, progres:''})})); this.say(e.message); });
         }};
     }
     if (m.kind === 'photos' || m.kind === 'document' || m.kind === 'retirer') {
@@ -2568,13 +2634,12 @@ class Component extends DCLogic {
       const fini = (r, msg) => { this.upd(Dx => { const i = Dx.biens.findIndex(y => y.id === m.bien); if (i >= 0) Dx.biens[i] = r.bien; }); done(); this.say(msg); };
       const echec = e => { this.setState(st => ({form:Object.assign({}, st.form, {enCours:false, progres:''})})); this.say(e.message); };
       if (m.kind === 'photos') {
-        const n = f.fichiers.length;
-        cfg = {title:'Ajouter des photos', sub:b ? b.titre + ', ' + b.commune : '', cta:f.enCours ? 'Envoi… ' + (f.progres || '') : 'Ajouter', ctaOn:!f.enCours && n > 0,
-          fields:[fld({isFiles:true, label:'Photos (JPEG, PNG ou WebP)', accept:'image/jpeg,image/png,image/webp', onChange:e => this.setForm('fichiers', Array.from(e.target.files || [])),
-            hint:n ? n + (n > 1 ? ' photos choisies, ajoutées après celles de l’annonce.' : ' photo choisie, ajoutée après celles de l’annonce.') : '15 Mo par photo au plus. La première photo d’une annonce sert aussi de vignette.'})],
+        const n = f.photos.length;
+        cfg = {title:'Ajouter des photos', sub:b ? b.titre + ', ' + b.commune : '', moyen:true, cta:f.enCours ? 'Envoi… ' + (f.progres || '') : 'Ajouter', ctaOn:!f.enCours && n > 0,
+          fields:[photos(!(b && b.photos && b.photos.length))],
           onCta:() => {
             this.setForm('enCours', true);
-            G.ajouterPhotos(m.bien, f.fichiers, (i, t) => this.setForm('progres', i + ' / ' + t))
+            G.ajouterPhotos(m.bien, f.photos.map(p => p.file), (i, t) => this.setForm('progres', i + ' / ' + t), f.photos.map(p => p.legende))
               .then(r => fini(r, n > 1 ? n + ' photos ajoutées. Le site sera à jour dans quelques minutes.' : 'Photo ajoutée. Le site sera à jour dans quelques minutes.')).catch(echec);
           }};
       }
@@ -2631,7 +2696,10 @@ class Component extends DCLogic {
         fields:[inp('titre', 'Intitulé', {ph:'Ex. Villa avec piscine'}), sel('commune', 'Commune', ['Cologny','Vandœuvres','Genève','Corsier','Conches','Troinex','Satigny','Perroy','Collonge-Bellerive','Chamonix'], {col:'span 1'}), sel('agent', 'Courtier', D.courtiers.map(c => ({v:c.id, l:c.nom})), {col:'span 1'}), seg('cat', 'Type', ['Villa','Appartement','Attique']), inp('estim', 'Estimation (CHF), si connue', {itype:'number', col:'span 1'}), sel('source', 'Origine', ['Recommandation','Site Four Seasons Properties','Portails immobiliers','Réseau confrères','Off-market (base clients)','Presse et événements'], {col:'span 1'})],
         onCta:() => { this.upd(Dx => { const id = 'p' + (Dx.dossiers.length + 1 + Math.floor(Math.random() * 900)); Dx.dossiers.push({id, titre:f.titre.trim(), commune:f.commune, cat:f.cat, stage:'Prospect', agent:f.agent, estim:+f.estim || 0, source:f.source, depuis:T}); this.ev(Dx, 'a ouvert un nouveau dossier : ' + f.titre.trim() + ', ' + f.commune, id); }); this.setState({view:'pipeline', ficheId:null}); done(); this.say('Dossier créé dans le pipeline'); }};
     }
-    return {open:true, title:cfg.title, sub:cfg.sub, fields:cfg.fields, hasThumbs:(m.kind === 'send' || m.kind === 'reassign') && thumbs.length > 0, thumbs, showForm:!cfg.showRes, showRes:!!cfg.showRes, res:cfg.res || {}, cta:cfg.cta, ctaBg:cfg.ctaOn ? '#0c1836' : '#a9ccff', onCta:cfg.ctaOn ? cfg.onCta : () => {}, close:() => this.closeModal(), stop:e => e.stopPropagation()};
+    // La création s'ouvre en grand ; ses champs restent sur une colonne de lecture.
+    const taille = cfg.grand ? {w:'min(1180px, calc(100vw - 48px))', h:'calc(100vh - 48px)', fw:'960px', cols:'repeat(4, minmax(0, 1fr))', tp:'36px'}
+      : cfg.moyen ? {w:'880px', h:'auto', fw:'none', cols:'1fr 1fr', tp:'28px'} : {w:'620px', h:'auto', fw:'none', cols:'1fr 1fr', tp:'28px'};
+    return Object.assign(taille, {hasSub:!!cfg.sub}, {open:true, title:cfg.title, sub:cfg.sub, fields:cfg.fields, hasThumbs:(m.kind === 'send' || m.kind === 'reassign') && thumbs.length > 0, thumbs, showForm:!cfg.showRes, showRes:!!cfg.showRes, res:cfg.res || {}, cta:cfg.cta, ctaBg:cfg.ctaOn ? '#0c1836' : '#a9ccff', onCta:cfg.ctaOn ? cfg.onCta : () => {}, close:() => this.closeModal(), stop:e => e.stopPropagation()});
   }
 }
 </script>

@@ -11,7 +11,8 @@
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
 //   DELETE /api/gestion/annonces/<slug>           retire l'annonce du site
 //   POST   /api/gestion/annonces/<slug>/photos    corps = l'image ; ?legende=&legende_en=
-//                                                 ou multipart, un champ « fichier » par photo (25 au plus)
+//                                                 ou multipart, un champ « fichier » par photo (25 au plus),
+//                                                 et un champ « legende » par photo, dans le même ordre
 //   PUT    /api/gestion/annonces/<slug>/photos    {avant, photos} → ordre, couverture, retrait (gestion/photos.mjs)
 //   POST   /api/gestion/annonces/<slug>/documents corps = le PDF ; ?titre=&titre_en=&nom=
 //                                                 ou multipart, un champ « fichier »
@@ -198,7 +199,7 @@ export async function actions(request, env, route, config, session, github) {
         }
         const seul = recus.length === 1;
         for (const f of recus) {
-          if (photo) ajouterPhoto(annonce, f.fichier, seul ? q.get("legende") : null, seul ? q.get("legende_en") : null);
+          if (photo) ajouterPhoto(annonce, f.fichier, (seul && q.get("legende")) || f.legende, seul ? q.get("legende_en") : null);
           else ajouterDocument(annonce, f.fichier, q.get("titre"), q.get("titre_en"));
         }
         // La première photo publie l'annonce : les comptes des facettes changent.
@@ -271,7 +272,9 @@ async function fichiersRecus(request, q) {
   const parts = form.getAll("fichier").filter((f) => f && typeof f === "object");
   if (!parts.length) return { statut: 400, erreur: "Aucun fichier." };
   if (parts.length > FICHIERS_PAR_ENVOI) return { statut: 400, erreur: `${FICHIERS_PAR_ENVOI} fichiers au plus par envoi.` };
-  return Promise.all(parts.map(async (f) => ({ octets: new Uint8Array(await f.arrayBuffer()), nom: f.name })));
+  // Une légende par photo, dans l'ordre des fichiers (facultative).
+  const legendes = form.getAll("legende").map((l) => (typeof l === "string" ? l : ""));
+  return Promise.all(parts.map(async (f, i) => ({ octets: new Uint8Array(await f.arrayBuffer()), nom: f.name, legende: legendes[i] || null })));
 }
 
 // ─── Les mots de passe ───────────────────────────────────────────
