@@ -52,13 +52,12 @@
     // voix que le support MEGGA, mais qui pose l'intonation et l'émotion
     // d'après le sens de la phrase (Julien, 12.11.2026 : « moins coincée »).
     "VOIX": "azure.fr-FR-Vivienne:DragonHDLatestNeural",
-    // La voix ElevenLabs des réponses en anglais (son « Voice ID ») : « Sarah
-    // Eve, Inviting and Friendly », de la bibliothèque, choisie par Julien
-    // (12.11.2026). Vide : Alix parle avec la voix Telnyx.
-    "ELEVENLABS_VOIX": "nf4MCGNSdM0hxM95ZBQR",
-    // La voix ElevenLabs des réponses en français : « Tessa, Influencer
-    // Girl », à l'essai (Julien, 12.11.2026). Vide : Vivienne HD chez Telnyx
-    // (VOIX), française d'origine.
+    // La voix ElevenLabs d'Alix, en anglais comme en français : « Tessa,
+    // Influencer Girl » (BAdH0bMfq6VleQGLXj38), choisie par Julien
+    // (12.11.2026) pour son accent français. Vide : Vivienne HD chez Telnyx.
+    "ELEVENLABS_VOIX": "BAdH0bMfq6VleQGLXj38",
+    // Une autre voix pour les réponses en français, si on en veut une ; vide :
+    // en français, ELEVENLABS_VOIX si Telnyx manque, sinon Vivienne HD.
     "ELEVENLABS_VOIX_FR": "BAdH0bMfq6VleQGLXj38",
     "ELEVENLABS_MODELE": "eleven_multilingual_v2"
   }
