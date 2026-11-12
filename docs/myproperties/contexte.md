@@ -509,7 +509,7 @@ gestion du numéro, et a donc ses droits.
 | `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
 | `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
 | `src/meta.js`, `src/vocal.js`, `src/agent.js` | WhatsApp, vocaux, boucle de l'agent |
-| `test/` | 51 cas (`npm test` dans `alix/`) |
+| `test/` | 54 cas (`npm test` dans `alix/`) |
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
 une annonce du site ou les photos et la description envoyées dans la
@@ -522,6 +522,14 @@ texte ; détails et équipements ; photos deux par page). Titres, chiffres, prix
 annonce du site, les mots viennent de `/api/gestion/annonces/<slug>/fiche`
 (`gestion/fiche.mjs`, avec les traductions du site) ; un mandat off-market
 n'y donne que sa commune.
+
+**L'annonce dictée.** Grégory envoie les photos et décrit le bien dans un
+message vocal (transcrit par Whisper) : Alix en tire ce qui sert à
+l'annonce, rédige titre, accroche et description en français et en anglais
+avec ses mots et ses faits seulement, ne demande que ce qui manque parmi
+l'obligatoire (commune, type, vente ou location, prix, adresse), récapitule,
+puis, à son oui, crée l'annonce et range les photos dans le même geste
+(`creer_annonce` avec `medias`) : elle est en ligne quelques minutes après.
 
 **Le message prêt à transférer.** « Envoie la villa de Cologny à un client » :
 Alix envoie dans la conversation un message à faire suivre tel quel (titre,
