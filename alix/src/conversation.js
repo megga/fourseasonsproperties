@@ -6,7 +6,8 @@
 // la pose jamais soi-même, on passe par schedule().
 import { Agent } from "agents";
 import { repondre } from "./agent.js";
-import { compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
+import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
+import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memoire.js";
 import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "./demandes.js";
 import { envoyerAudio, envoyerTexte, marquerLu, televerserMedia } from "./meta.js";
 import { transcrire } from "./vocal.js";
@@ -129,13 +130,19 @@ export class Conversation extends Agent {
     const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]" : "");
     const avant = session.historique.length;
     session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime())].filter(Boolean).join("\n") });
+    // Les souvenirs utiles rejoignent les consignes de ce tour seulement :
+    // l'historique ne les garde pas, ils sont relus à chaque message.
+    const memoire = new Memoire(this.sql.bind(this), env);
+    const rappel = await memoire.rappel(texte).catch((e) => (console.error("mémoire", e.message), ""));
     let reponse = "";
     try {
       const r = await repondre({
         cle: env.DEEPSEEK_API_KEY,
         modele: env.MODELE,
         historique: session.historique,
-        executer: (nom, e) => (console.log("outil", nom), outilAnnonces(env, nom, e, session.annonces)),
+        consignes: [CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE, rappel].filter(Boolean).join("\n\n"),
+        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE],
+        executer: (nom, e) => (console.log("outil", nom), NOMS_MEMOIRE.has(nom) ? memoire.outil(nom, e) : outilAnnonces(env, nom, e, session.annonces)),
       });
       reponse = r.texte;
       if (!reponse) console.warn("réponse vide", r.arret);
