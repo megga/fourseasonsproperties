@@ -504,7 +504,9 @@ messages du numéro qu'à une seule adresse, le Worker `megga-whatsapp` du
 dépôt `megga/megga-erp` : celui-ci ne fait qu'aiguiller ici, par une liaison
 de service, les messages des numéros de Four Seasons, corps et signature de
 Meta compris. `fourseasons-alix` revérifie la signature, tient une
-conversation par numéro (Durable Object, DeepSeek, Whisper pour les vocaux)
+conversation par numéro (un agent du Cloudflare Agents SDK, c'est-à-dire un
+Durable Object avec sa base SQL et ses tâches planifiées ; DeepSeek, Whisper
+pour les vocaux)
 et répond lui-même. À un vocal, Alix répond par un vocal, avec la voix du
 support MEGGA (Telnyx, secret `TELNYX_API_KEY`) ; le texte suit si la
 réponse porte un lien, un e-mail ou un numéro. Il appelle la gestion avec une clé, au nom du compte de
@@ -517,11 +519,11 @@ gestion du numéro, et a donc ses droits.
 | `src/gestion.js` | l'appel à `/api/gestion/…`, avec la clé et le compte |
 | `src/transfert.js` | le message prêt à transférer à un client |
 | `src/photos.js` | l'ordre, la couverture et le retrait des photos |
-| `src/conversation.js`, `src/message.js` | une conversation par numéro, ce qu'Alix lit d'un tour |
+| `src/conversation.js`, `src/message.js`, `src/joindre.js` | une conversation par numéro (agent du SDK `agents`), ce qu'Alix lit d'un tour |
 | `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
 | `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `test/` | 59 cas (`npm test` dans `alix/`) |
+| `test/` | 80 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
 une annonce du site ou les photos et la description envoyées dans la

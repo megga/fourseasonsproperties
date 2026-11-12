@@ -14,6 +14,7 @@
 // du site, pour les demandes d'information (/demande, cf. demandes.js).
 import { compteDe } from "./annonces.js";
 import { routeDemande } from "./demandes.js";
+import { conversationDe } from "./joindre.js";
 import { frais, lireEntrants, signatureValide } from "./meta.js";
 
 const texte = (t, status = 200) => new Response(t, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -48,7 +49,7 @@ export async function recevoir(requete, env) {
       console.warn("message ancien, sans réponse", m.id);
       continue;
     }
-    await env.CONVERSATIONS.get(env.CONVERSATIONS.idFromName(m.de)).deposer(m);
+    await (await conversationDe(env, m.de)).deposer(m);
   }
   return texte(`reçu ${messages.length}`);
 }
