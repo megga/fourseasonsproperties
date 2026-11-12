@@ -562,9 +562,26 @@ gestion du numéro, et a donc ses droits.
 | `src/videos.js` | les vidéos : reçues, déposées dans R2, inscrites, envoyées en meilleure qualité |
 | `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
+| `src/humeur.js` | l'humeur d'un vocal, écoutée par Gemini, et comment s'y accorder |
 | `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix et règles de Greg, effet réseau (`reseau.js`) |
 | `src/fiche/site.js`, `src/fiche/sansprix.js` | la fiche d'une annonce du site (par slug ou référence) ; la version sans prix |
-| `test/` | 161 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
+| `test/` | 169 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
+
+**L'humeur de Greg dans un vocal** (Julien, 12.11.2026 : « qu'elle s'aligne
+avec l'humeur de Greg »). Pendant que Whisper transcrit les mots, Gemini
+(`GEMINI_MODELE`, secret `GEMINI_API_KEY`) écoute la voix, sur le même
+téléchargement : calme, pressé, fatigué, content, enjoué, contrarié, inquiet
+ou neutre, et à quel point (`src/humeur.js`, environ deux centimes pour dix
+minutes de vocal). Alix s'y accorde sans jamais la nommer : sa réponse (plus
+courte s'il est pressé, plus douce s'il est fatigué ou contrarié, plus vive
+s'il est content), sa réplique orale, et sa voix. ElevenLabs lit avec Eleven
+v3 (`ELEVENLABS_MODELE`), qui joue des indications de jeu entre crochets
+(`[softly]`, `[cheerfully]`, `[calmly]`…, deux au plus, une courte liste
+permise ; `ELEVENLABS_BALISES` « oui ») ; Telnyx, en secours, ne les reçoit
+jamais. Seulement pour Greg et Julien, jamais pour les partenaires ; rien de
+retenu en mémoire durable. Sans la clé, ou si Gemini tarde (8 secondes),
+Alix répond comme avant. Retour à la voix d'avant : `ELEVENLABS_MODELE`
+« eleven_multilingual_v2 » et `ELEVENLABS_BALISES` vide.
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en

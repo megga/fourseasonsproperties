@@ -18,6 +18,8 @@
 //                      (la même que pour megga-whatsapp ; sans elle, par écrit)
 //   ELEVENLABS_API_KEY la clé d'ElevenLabs (payé à l'usage) : la voix d'Alix, si
 //                      ELEVENLABS_VOIX est réglé ; Telnyx reste en secours
+//   GEMINI_API_KEY     la clé de l'API Gemini (Google AI Studio) : l'humeur d'un
+//                      vocal de Greg ou de Julien (src/humeur.js)
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "fourseasons-alix",
@@ -91,6 +93,14 @@
     // Une autre voix pour les réponses en français, si on en veut une ; vide :
     // en français, ELEVENLABS_VOIX si Telnyx manque, sinon Vivienne HD.
     "ELEVENLABS_VOIX_FR": "EST9Ui6982FZPSi7gCHi",
-    "ELEVENLABS_MODELE": "eleven_multilingual_v2"
+    // Eleven v3 : la voix qui joue les indications de jeu entre crochets
+    // ([softly], [cheerfully]…), pour s'accorder à l'humeur de Greg (humeur.js,
+    // 12.11.2026). Retour à « eleven_multilingual_v2 » et ELEVENLABS_BALISES
+    // vide : la voix d'avant, sans indications.
+    "ELEVENLABS_MODELE": "eleven_v3",
+    "ELEVENLABS_BALISES": "oui",
+    // Le modèle de Gemini qui écoute le ton d'un vocal (secret GEMINI_API_KEY) ;
+    // sans la clé, Alix répond comme avant, sans l'humeur.
+    "GEMINI_MODELE": "gemini-3.6-flash"
   }
 }

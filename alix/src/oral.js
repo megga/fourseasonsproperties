@@ -5,6 +5,8 @@
 // les abréviations en toutes lettres. S'il ne répond pas, la réponse écrite
 // est dite telle quelle.
 import { sansArtefacts } from "./typographie.js";
+import { BALISES, balisesActives, balisesPermises, sansBalises } from "./voix.js";
+import { humeurDite } from "./humeur.js";
 
 const DEEPSEEK = "https://api.deepseek.com/chat/completions";
 
@@ -41,10 +43,17 @@ Spoken: "Done, Greg. The Cologny villa's now at four point two million francs, a
 
 Ne reprends pas ces questions telles quelles : trouve la tienne d'après la réponse écrite, et ne propose que ce qu'Alix sait faire (modifier une annonce, ses photos, une fiche PDF, le message à transférer à un client).
 
+Si on te donne l'humeur de la personne, entendue dans sa voix, accorde ta réplique à elle : pressée, plus courte et directe ; fatiguée ou contrariée, plus douce et posée ; contente ou enjouée, plus chaleureuse, avec de l'élan ; inquiète, rassurante. Ne nomme jamais son humeur et ne la commente pas.
+
 Rends seulement le texte à dire, sans rien autour.`;
 
+// Avec les indications de jeu d'ElevenLabs (voix.js), en plus.
+export const CONSIGNES_BALISES = `
+
+Ta voix sait jouer des indications entre crochets, en anglais, placées juste avant la phrase qu'elles colorent : ${BALISES.map((b) => `[${b}]`).join(", ")}. Au plus deux par réplique, seulement quand elles servent le ton (par exemple [softly] pour une personne fatiguée, [cheerfully] pour une bonne nouvelle) ; souvent aucune. Jamais d'autre crochet.`;
+
 /** Le texte à dire ; la réponse écrite si DeepSeek ne répond pas ou rend n'importe quoi. */
-export async function pourLaVoix(env, ecrit, envoi = fetch, entendu = "") {
+export async function pourLaVoix(env, ecrit, envoi = fetch, entendu = "", humeur = null) {
   if (!env.DEEPSEEK_API_KEY || !ecrit) return ecrit;
   try {
     const r = await envoi(DEEPSEEK, {
@@ -54,14 +63,15 @@ export async function pourLaVoix(env, ecrit, envoi = fetch, entendu = "") {
       body: JSON.stringify({
         model: env.MODELE, max_tokens: 600, temperature: 0.7,
         messages: [
-          { role: "system", content: CONSIGNES_ORAL },
-          { role: "user", content: (entendu ? `La personne : « ${String(entendu).slice(0, 1500)} »\n` : "") + `Écrit : « ${ecrit} »` },
+          { role: "system", content: CONSIGNES_ORAL + (balisesActives(env) ? CONSIGNES_BALISES : "") },
+          { role: "user", content: (entendu ? `La personne : « ${String(entendu).slice(0, 1500)} »\n` : "") + (humeurDite(humeur) ? `Son humeur, entendue dans sa voix : ${humeurDite(humeur)}.\n` : "") + `Écrit : « ${ecrit} »` },
         ],
       }),
     });
     if (!r.ok) throw new Error(`DeepSeek ${r.status}`);
     const dit = String((await r.json()).choices?.[0]?.message?.content ?? "").trim().replace(/^["«“]\s*|\s*["»”]$/g, "");
-    return dit.length >= 2 && dit.length <= 1200 ? sansArtefacts(dit) : ecrit;
+    if (dit.length < 2 || dit.length > 1200) return ecrit;
+    return sansArtefacts(balisesActives(env) ? balisesPermises(dit) : sansBalises(dit));
   } catch (e) {
     console.error("oral", e.message);
     return ecrit;

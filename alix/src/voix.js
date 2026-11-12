@@ -27,6 +27,24 @@ export function aDire(texte) {
 
 export const sePrete = (texte) => Boolean(aDire(texte)) && aDire(texte).length <= MAX;
 
+// Les indications de jeu d'ElevenLabs (Eleven v3), entre crochets, en
+// anglais : « [softly] Je comprends. » Le modèle les joue au lieu de les
+// lire, si elles conviennent à la voix ; d'où une courte liste, essayée avec
+// Elise. Actives seulement si ELEVENLABS_BALISES vaut « oui » (un modèle qui
+// ne les connaît pas les lirait à voix haute) ; sinon, et pour Telnyx, ôtées.
+export const BALISES = ["warmly", "softly", "calmly", "cheerfully", "reassuringly", "laughs softly"];
+const BALISE = /\[([^\]\n]{1,40})\]\s*/g;
+export const balisesActives = (env) => env.ELEVENLABS_BALISES === "oui";
+export const sansBalises = (texte) => String(texte ?? "").replace(BALISE, "").replace(/[ \t]{2,}/g, " ").trim();
+/** Seulement les indications connues, deux au plus ; les autres crochets partent. */
+export function balisesPermises(texte) {
+  let n = 0;
+  return String(texte ?? "")
+    .replace(BALISE, (tout, b) => (BALISES.includes(b.trim().toLowerCase()) && ++n <= 2 ? `[${b.trim().toLowerCase()}] ` : ""))
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
 /** Le fichier rendu : un vocal WhatsApp s'il est en Ogg/Opus, sinon un audio ordinaire. */
 async function fichier(r, fournisseur) {
   if (!r.ok) throw new Error(`${fournisseur} ${r.status} ${(await r.text()).slice(0, 300)}`);
@@ -40,7 +58,7 @@ export async function synthetiser(env, texte, envoi = fetch) {
   const r = await envoi(ADRESSE, {
     method: "POST",
     headers: { authorization: `Bearer ${env.TELNYX_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ text: aDire(texte), voice: env.VOIX, output_type: "binary_output", voice_settings: { output_format: FORMAT } }),
+    body: JSON.stringify({ text: aDire(sansBalises(texte)), voice: env.VOIX, output_type: "binary_output", voice_settings: { output_format: FORMAT } }),
   });
   return fichier(r, "Telnyx");
 }
@@ -63,7 +81,7 @@ export async function synthetiserElevenLabs(env, texte, envoi = fetch, voix = en
   const r = await envoi(`${ELEVENLABS}${encodeURIComponent(voix)}?output_format=${FORMAT_ELEVENLABS}`, {
     method: "POST",
     headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ text: aDire(texte), model_id: env.ELEVENLABS_MODELE || "eleven_multilingual_v2" }),
+    body: JSON.stringify({ text: balisesActives(env) ? balisesPermises(aDire(texte)) : aDire(sansBalises(texte)), model_id: env.ELEVENLABS_MODELE || "eleven_multilingual_v2" }),
   });
   return fichier(r, "ElevenLabs");
 }
