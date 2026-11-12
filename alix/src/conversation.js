@@ -1,7 +1,10 @@
-// Une conversation par numéro WhatsApp (Durable Object). Les messages reçus
-// attendent 2,5 secondes pour être lus ensemble — un courtier envoie souvent
-// ses photos une à une —, puis l'alarme les traite en un tour.
-import { DurableObject } from "cloudflare:workers";
+// Une conversation par numéro WhatsApp : un agent du Cloudflare Agents SDK,
+// c'est-à-dire un Durable Object avec sa base SQL et ses tâches planifiées.
+// Les messages reçus attendent environ 2,5 secondes pour être lus ensemble
+// (un courtier envoie souvent ses photos une à une), puis une tâche planifiée
+// les traite en un tour. L'alarme du Durable Object appartient au SDK : on ne
+// la pose jamais soi-même, on passe par schedule().
+import { Agent } from "agents";
 import { repondre } from "./agent.js";
 import { compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "./demandes.js";
@@ -12,7 +15,8 @@ import { pourLaVoix } from "./oral.js";
 import { composerMessage, dateLongue, jour } from "./message.js";
 import { sansArtefacts } from "./typographie.js";
 
-const REGROUPEMENT = 2500;
+// En secondes : le SDK arrondit à la seconde, le tour part donc entre 2 et 3 s.
+const REGROUPEMENT = 3;
 const INACTIVITE = 12 * 3600_000; // au-delà, une nouvelle conversation
 const LONGUEUR = 80; // messages d'historique avant de repartir à neuf
 const PAR_JOUR = 400; // messages traités par jour et par numéro
@@ -22,7 +26,24 @@ const SECOURS = "Je n'ai pas pu traiter votre demande. Réessayez dans un instan
 
 const nouvelle = () => ({ historique: [], derniere: 0, annonces: { medias: [], aConfirmer: null, derniere: null, tour: 0 } });
 
-export class Conversation extends DurableObject {
+export class Conversation extends Agent {
+  // Au réveil : des messages restés en attente sans tâche pour les lire (une
+  // alarme posée avant le passage au SDK, par exemple) sont lus maintenant.
+  async onStart() {
+    if (!((await this.ctx.storage.get("attente")) ?? []).length) return;
+    const taches = await this.listSchedules();
+    if (!taches.some((t) => t.callback === "lireAttente")) await this.regrouper();
+  }
+
+  // Repousse la lecture des messages : la tâche précédente est annulée.
+  async regrouper() {
+    const s = this.ctx.storage;
+    const avant = await s.get("regroupement");
+    if (avant) await this.cancelSchedule(avant);
+    const tache = await this.schedule(REGROUPEMENT, "lireAttente");
+    await s.put("regroupement", tache.id);
+  }
+
   // Appelé par le Worker pour chaque message reçu.
   async deposer(m) {
     const s = this.ctx.storage;
@@ -35,7 +56,7 @@ export class Conversation extends DurableObject {
     attente.push({ id: m.id, texte: m.texte, joint: m.joint, vocal: m.vocal, media: m.media, bouton: m.bouton });
     await s.put("attente", attente);
     await s.put("numero", m.de);
-    await s.setAlarm(Date.now() + REGROUPEMENT);
+    await this.regrouper();
     return true;
   }
 
@@ -51,7 +72,8 @@ export class Conversation extends DurableObject {
     return etat;
   }
 
-  async alarm() {
+  // La tâche planifiée par regrouper().
+  async lireAttente() {
     const s = this.ctx.storage;
     const attente = (await s.get("attente")) ?? [];
     if (!attente.length) return;
@@ -62,7 +84,7 @@ export class Conversation extends DurableObject {
       clearInterval(this.ecrit);
       this.ecrit = null;
     }
-    if (((await s.get("attente")) ?? []).length) await s.setAlarm(Date.now() + REGROUPEMENT);
+    if (((await s.get("attente")) ?? []).length) await this.regrouper();
   }
 
   async traiter(attente) {

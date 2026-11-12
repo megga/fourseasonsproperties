@@ -21,6 +21,7 @@
 // message du courtier. Dans tous les cas, elle reste aussi dans R2.
 import { compteDe } from "./annonces.js";
 import { court, gestion } from "./gestion.js";
+import { conversationDe } from "./joindre.js";
 import { dateLongue } from "./message.js";
 import { chiffres, envoyerModele, envoyerTexte } from "./meta.js";
 import { sansArtefacts } from "./typographie.js";
@@ -209,7 +210,7 @@ export async function routeDemande(requete, env) {
   for (const { numero, courtier } of pour) {
     const reponse = await preparerReponse(env, d, nomme, courtier.nom);
     const item = { ...d, numero, slug, bien: etiquette, reponse };
-    await env.CONVERSATIONS.get(env.CONVERSATIONS.idFromName(numero)).demande(item);
+    await (await conversationDe(env, numero)).demande(item);
   }
   return texte(`transmise ${pour.length}`, 202);
 }

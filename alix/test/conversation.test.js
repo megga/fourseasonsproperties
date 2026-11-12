@@ -1,14 +1,9 @@
-// La conversation d'un numéro (Durable Object) : « cloudflare:workers »
-// n'existe pas sous Node, il est remplacé ici par une classe vide.
+// La conversation d'un numéro : un agent du SDK, remplacé sous Node par son
+// bouchon (test/bouchons/agents.js, chargé par « npm test »).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 
-registerHooks({
-  resolve: (specifier, context, suivant) =>
-    specifier === "cloudflare:workers" ? { url: "data:text/javascript,export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }", shortCircuit: true } : suivant(specifier, context),
-});
-const { Conversation } = await import("../src/conversation.js");
+import { Conversation } from "../src/conversation.js";
 
 const ENV = {
   ANNONCES_COMPTES: JSON.stringify({ "+41791252627": "gl@fourseasonsgroup.ch" }),
@@ -16,7 +11,7 @@ const ENV = {
 };
 function stockage() {
   const m = new Map();
-  return { m, get: async (k) => m.get(k), put: async (k, v) => m.set(k, structuredClone(v)), setAlarm: async () => {} };
+  return { m, get: async (k) => m.get(k), put: async (k, v) => m.set(k, structuredClone(v)) };
 }
 const conversation = (env = ENV) => {
   const s = stockage();
@@ -46,7 +41,7 @@ test("courtier silencieux depuis plus de 24 heures, sans modèle : la demande at
   assert.equal(await c.demande(ITEM), "deja");
   // Il écrit : la demande part d'abord, puis Alix répond à son message.
   await c.deposer({ id: "m1", de: "+41791252627", texte: "Bonjour", envoye: Date.now() });
-  await c.alarm();
+  await c.lancer();
   assert.match(envoyes[0].text.body, /^Demande d'information sur « Villa », Cologny\./);
   assert.equal(envoyes[1].text.body, "Bonjour Jeanne.");
   assert.equal(envoyes[2].text.body, "Bien noté.");
@@ -67,8 +62,33 @@ test("le bouton « Voir la réponse » renvoie la réponse, sans faire parler Al
   assert.equal(await c.demande(ITEM), "modele");
   assert.equal(envoyes[0].type, "template");
   await c.deposer({ id: "b1", de: "+41791252627", texte: "Voir la réponse", bouton: "demande:d1", envoye: Date.now() });
-  await c.alarm();
+  await c.lancer();
   assert.deepEqual(envoyes.slice(1).map((e) => e.type), ["text", "text"]);
   assert.equal(envoyes[2].text.body, "Bonjour Jeanne.");
   assert.equal(s.m.get("session"), undefined);
+});
+
+test("les messages reçus coup sur coup sont lus en un seul tour", async () => {
+  const envoyes = reseau();
+  const { c, s } = conversation();
+  await c.deposer({ id: "m1", de: "+41791252627", texte: "Bonjour", envoye: Date.now() });
+  await c.deposer({ id: "m2", de: "+41791252627", texte: "Une question", envoye: Date.now() });
+  assert.equal(await c.deposer({ id: "m2", de: "+41791252627", texte: "Une question", envoye: Date.now() }), false);
+  // Une seule tâche planifiée : la seconde a remplacé la première.
+  assert.deepEqual(c.taches.map((t) => t.callback), ["lireAttente"]);
+  assert.equal(s.m.get("regroupement"), c.taches[0].id);
+  await c.lancer();
+  assert.deepEqual(envoyes.map((e) => e.text.body), ["Bien noté."]);
+  assert.match(s.m.get("session").historique[0].content, /Bonjour[\s\S]*Une question/);
+});
+
+test("au réveil, des messages restés en attente sans tâche sont lus", async () => {
+  reseau();
+  const { c, s } = conversation();
+  s.m.set("attente", [{ id: "m1", texte: "Bonjour" }]);
+  s.m.set("numero", "+41791252627");
+  await c.onStart();
+  assert.deepEqual(c.taches.map((t) => t.callback), ["lireAttente"]);
+  await c.onStart();
+  assert.equal(c.taches.length, 1);
 });

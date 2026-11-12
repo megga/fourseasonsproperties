@@ -1,15 +1,9 @@
-// À un vocal, Alix répond par un vocal. « cloudflare:workers » n'existe pas
-// sous Node : il est remplacé ici par une classe vide.
+// À un vocal, Alix répond par un vocal. La conversation est un agent du SDK,
+// remplacé sous Node par son bouchon (test/bouchons/agents.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import { aDire, aEcrire, dire, FORMAT, FORMAT_ELEVENLABS, langue, sePrete, synthetiser, voixDisponible, voixElevenLabs } from "../src/voix.js";
-
-registerHooks({
-  resolve: (specifier, context, suivant) =>
-    specifier === "cloudflare:workers" ? { url: "data:text/javascript,export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }", shortCircuit: true } : suivant(specifier, context),
-});
-const { Conversation } = await import("../src/conversation.js");
+import { Conversation } from "../src/conversation.js";
 
 test("le texte prononcé perd liens, mise en forme et émojis", () => {
   assert.equal(aDire("**C'est fait** 👍 ! La fiche : https://fourseasonsproperties.ch/property/x merci."), "C'est fait ! La fiche : merci.");
@@ -123,9 +117,9 @@ const ENV = {
 };
 async function tour(env, message) {
   const m = new Map();
-  const c = new Conversation({ storage: { get: async (k) => m.get(k), put: async (k, v) => m.set(k, structuredClone(v)), setAlarm: async () => {} } }, env);
+  const c = new Conversation({ storage: { get: async (k) => m.get(k), put: async (k, v) => m.set(k, structuredClone(v)) } }, env);
   await c.deposer({ id: "m1", de: "+41791252627", envoye: Date.now(), ...message });
-  await c.alarm();
+  await c.lancer();
 }
 
 test("à un vocal, Alix répond par un vocal, sans texte", async () => {
