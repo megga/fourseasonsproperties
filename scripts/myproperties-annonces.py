@@ -199,55 +199,47 @@ def bloc_documents(soup, prototype_richtext, annonce):
     return bloc
 
 
-def lecteur_video(soup, ref, titre):
-    """Une vidéo du bien : un fichier rangé dans R2, ou un lien.
+def tuile_video(soup, modele, ref, titre):
+    """Une vidéo du bien, en tuile de la galerie, sur toute sa largeur : son
+    image et un seul bouton rond au centre, rien d'autre (Julien, 12.11.2026).
 
-    Un fichier se lit sur place (/videos/<fichier>, servi par morceaux par le
-    worker ; « #t=0.1 » montre sa première image, que Safari laisse noire) ; YouTube et Vimeo s'intègrent dans leur lecteur ; tout autre lien
-    (visite virtuelle) reste un lien. Rien ne part avant le clic : preload
-    s'arrête aux métadonnées, et l'intégration YouTube passe par son domaine
-    sans cookie.
+    La tuile est un lien de la galerie (data-galerie, le groupe des photos) :
+    notre visionneuse (js/myproperties-site.js) l'ouvre avec les photos et la
+    lit aussitôt. Un fichier (data-video) se sert sous /videos/<fichier>, par
+    morceaux ; « #t=0.1 » montre sa première image, que Safari laisse noire.
+    YouTube et Vimeo (data-integre) ne chargent leur lecteur qu'au moment de
+    lire, YouTube par son domaine sans cookie. Tout autre lien (une visite
+    virtuelle) s'ouvre à part. L'allure est dans css/myproperties-images.css.
     """
-    if not ref.startswith("https://"):
-        video = soup.new_tag("video", controls="", preload="metadata", playsinline="",
-                             src=f"/videos/{ref}#t=0.1", title=titre)
-        video["style"] = "width:100%;height:auto;display:block"
-        return video
+    tuile = soup.new_tag("div")
+    tuile["class"] = list(modele.get("class", [])) + ["fs-video"]
     youtube = re.search(r"(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([\w-]{6,})", ref)
     vimeo = re.search(r"vimeo\.com/(?:video/)?(\d+)", ref)
-    if youtube or vimeo:
-        src = (f"https://www.youtube-nocookie.com/embed/{youtube.group(1)}" if youtube
-               else f"https://player.vimeo.com/video/{vimeo.group(1)}")
-        cadre = soup.new_tag("iframe", src=src, title=titre, loading="lazy",
-                             allow="fullscreen; picture-in-picture", allowfullscreen="")
-        cadre["style"] = "width:100%;aspect-ratio:16/9;border:0;display:block"
-        return cadre
-    a = soup.new_tag("a", href=ref, target="_blank", rel="noopener")
-    a.string = titre
-    return a
-
-
-def bloc_videos(soup, prototype_richtext, annonce):
-    """Les vidéos du bien, sous ses documents : un titre, puis chaque vidéo
-    avec sa légende. Sans vidéo, pas de bloc."""
-    videos = annonce.get("videos") or []
-    if not videos:
-        return None
-    bloc = bloc_details(soup, prototype_richtext, {"details": []})
-    bloc.h2.string = "Vidéos"
-    bloc.ul.decompose()
-    for ref, titre in videos:
-        # Le gabarit réduit une figure de texte à 60 % et centre sa légende :
-        # une vidéo prend toute la colonne, légende alignée sur le texte.
-        figure = soup.new_tag("figure")
-        figure["style"] = "width:100%;max-width:100%;margin:0 0 24px"
-        figure.append(lecteur_video(soup, ref, titre))
-        legende = soup.new_tag("figcaption")
-        legende["style"] = "text-align:left;margin-top:8px"
-        legende.string = titre
-        figure.append(legende)
-        bloc.append(figure)
-    return bloc
+    lien = soup.new_tag("a", href=f"/videos/{ref}" if not ref.startswith("https://") else ref)
+    lien["aria-label"] = titre
+    lien["title"] = titre
+    if not ref.startswith("https://"):
+        lien["data-galerie"] = "property-gallery"
+        lien["data-video"] = ""
+        lien.append(soup.new_tag("video", preload="metadata", playsinline="", muted="",
+                                 src=f"/videos/{ref}#t=0.1", tabindex="-1"))
+    elif youtube or vimeo:
+        lien["data-galerie"] = "property-gallery"
+        lien["data-integre"] = (
+            f"https://www.youtube-nocookie.com/embed/{youtube.group(1)}?autoplay=1&rel=0&playsinline=1" if youtube
+            else f"https://player.vimeo.com/video/{vimeo.group(1)}?autoplay=1&title=0&byline=0&portrait=0")
+        if youtube:
+            lien.append(soup.new_tag("img", src=f"https://i.ytimg.com/vi/{youtube.group(1)}/hqdefault.jpg",
+                                     alt=titre, loading="lazy", decoding="async"))
+    else:
+        lien["target"] = "_blank"
+        lien["rel"] = "noopener"
+    bouton = soup.new_tag("span")
+    bouton["class"] = ["fs-video-lire"]
+    bouton["aria-hidden"] = "true"
+    lien.append(bouton)
+    tuile.append(lien)
+    return tuile
 
 
 # La feuille de cadrage des visuels, écrite à la main à côté de celle du
@@ -374,9 +366,6 @@ def construis(annonce, courtiers, prototype_html):
         documents = bloc_documents(soup, prototype_richtext, annonce)
         if documents:
             details.insert_after(documents)
-        videos = bloc_videos(soup, prototype_richtext, annonce)
-        if videos:
-            (documents or details).insert_after(videos)
 
     # ── Équipements : on ne garde que les pictogrammes que le PDF justifie.
     grille = soup.select_one(".amenities-grid-4-col")
@@ -427,10 +416,14 @@ def construis(annonce, courtiers, prototype_html):
     # ── Galerie : la lightbox Webflow lit le JSON du <script class="w-json">,
     # il faut donc réécrire les deux — l'attribut src et le JSON — de pair.
     galerie = soup.select_one(".w-lightbox")
-    if galerie and len(annonce["photos"]) > 1:
+    videos = annonce.get("videos") or []
+    if galerie and (len(annonce["photos"]) > 1 or videos):
         conteneur = galerie.parent.parent
         modele = galerie.parent
         conteneur.clear()
+        # Les vidéos ouvrent la galerie, chacune sur toute sa largeur.
+        for ref, titre in videos:
+            conteneur.append(tuile_video(soup, modele, ref, titre))
         for fichier, alt in annonce["photos"][1:]:
             figure = copy.copy(modele)
             figure.attrs.pop("id", None)

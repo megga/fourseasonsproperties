@@ -577,8 +577,13 @@ jusqu'à 100 Mo (Alix le lui rappelle). `ajouter_video` la fait passer en
 flux de Meta au bucket R2 du site (liaison `FICHIERS` d'Alix, sous
 `videos/<fichier>`), sans la lire en mémoire, puis la gestion l'inscrit
 (`POST /api/gestion/annonces/<slug>/videos`, `gestion/videos.mjs`) ; un lien
-YouTube, Vimeo ou de visite virtuelle s'inscrit de même. La fiche les montre
-sous ses documents (`bloc_videos`), le worker sert `/videos/<fichier>` par
+YouTube, Vimeo ou de visite virtuelle s'inscrit de même. Sur la fiche, les
+vidéos ouvrent la galerie, chacune sur toute sa largeur : son image et un
+seul bouton rond au centre (`tuile_video`). Elles s'ouvrent avec les photos
+dans notre visionneuse (`js/myproperties-site.js`, aucun moteur du gabarit) :
+fond d'encre plein, la photo ou la vidéo, une croix et deux flèches fines,
+glissé au doigt sur téléphone ; une vidéo s'y lit sans barre de commandes,
+un toucher la met en pause. Le worker sert `/videos/<fichier>` par
 morceaux, derrière les mêmes portes. `envoyer_video` les envoie dans la
 meilleure qualité : WhatsApp va chercher le fichier par un lien temporaire
 signé (`?jeton=`, une heure, `GESTION_ALIX_CLE`), en vidéo s'il s'agit d'une
