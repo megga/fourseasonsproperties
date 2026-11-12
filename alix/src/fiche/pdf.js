@@ -167,8 +167,10 @@ export async function composerFiche(fiche, photos = [], { version = "marque", se
     page.drawImage(image, { x: x + (l - dl) / 2, y: y + (h - dh) / 2, width: dl, height: dh });
     page.pushOperators(popGraphicsState());
   };
-  const logo = (page, formes, x, haut, l) => {
-    const e = l / LOGO.largeur;
+  // Le logo à une hauteur donnée : sa largeur suit le dessin du wordmark.
+  const largeurLogo = (h) => (h * LOGO.largeur) / LOGO.hauteur;
+  const logo = (page, formes, x, haut, h) => {
+    const e = h / LOGO.hauteur;
     for (const forme of formes) {
       if (forme.d) page.drawSvgPath(forme.d, { x, y: haut, scale: e, color: couleur(forme.fill), borderWidth: 0 });
       else {
@@ -194,7 +196,7 @@ export async function composerFiche(fiche, photos = [], { version = "marque", se
   }
   if (marque) {
     for (let i = 0; i < 12; i++) couverture.drawRectangle({ x: 0, y: H - (i + 1) * 10, width: W, height: 10, color: NOIR, opacity: 0.04 * (12 - i) });
-    logo(couverture, LOGO.surPhoto, M, H - 36, 150);
+    logo(couverture, LOGO.surPhoto, M, H - 36, 15);
   }
   let y = H - hPhoto + 26;
   ecrire(couverture, capitales(fiche.adresse), { x: M, y, police: f.moyen, taille: 6.6, teinte: BLANC, espace: 1.4 });
@@ -308,7 +310,7 @@ export async function composerFiche(fiche, photos = [], { version = "marque", se
     filet(page, M, y, W - M, y);
     y -= 24;
     ecrire(page, capitales(mots.contact), { x: M, y, police: f.moyen, taille: 5.6, teinte: GRIS, espace: 1.6 });
-    logo(page, LOGO.surBlanc, W - M - 130, y + 6, 130);
+    logo(page, LOGO.surBlanc, W - M - largeurLogo(13), y + 6, 13);
     y -= 9 + T.contact;
     ecrire(page, c.nom, { x: M, y, police: f.titre, taille: T.contact, teinte: NUIT });
     y -= 1 + T.contact;
