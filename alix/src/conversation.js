@@ -5,7 +5,7 @@
 // les traite en un tour. L'alarme du Durable Object appartient au SDK : on ne
 // la pose jamais soi-même, on passe par schedule().
 import { Agent } from "agents";
-import { repondre } from "./agent.js";
+import { claudeDe, repondre } from "./agent.js";
 import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memoire.js";
 import { CONSIGNES_ACCES } from "./acces.js";
@@ -32,6 +32,7 @@ const LONGUEUR = 80; // messages d'historique avant de repartir à neuf
 const PAR_JOUR = 400; // messages traités par jour et par numéro
 // WhatsApp retire « en train d'écrire » après 25 s : relancé toutes les 20 s.
 const ECRIT = 20_000;
+const POIDS_SESSION = 1_500_000; // caractères, sous la limite de 2 Mo d'une valeur stockée
 const dateCourte = (ms) => new Intl.DateTimeFormat("fr-CH", { timeZone: "Europe/Zurich", day: "numeric", month: "long" }).format(ms);
 const SECOURS = "Je n'ai pas pu traiter votre demande. Réessayez dans un instant.";
 
@@ -258,7 +259,9 @@ export class Conversation extends Agent {
         cle: env.DEEPSEEK_API_KEY,
         modele: env.MODELE,
         historique: session.historique,
-        consignes: [CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_PARTENAIRES, rappel].filter(Boolean).join("\n\n"),
+        claude: claudeDe(env),
+        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_PARTENAIRES,
+        rappel,
         outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES],
         executer: (nom, e) => {
           console.log("outil", nom, journalOutil(e));
@@ -271,7 +274,7 @@ export class Conversation extends Agent {
         },
       });
       reponse = r.texte;
-      if (!reponse) console.warn("réponse vide", r.arret);
+      if (!reponse) console.warn("réponse vide", r.modele, r.arret);
     } catch (e) {
       console.error("DeepSeek", e.message);
       // Un tour interrompu ne laisse que le message de la personne.
@@ -287,6 +290,9 @@ export class Conversation extends Agent {
     const parle = vocal && reponse && sePrete(orale) && (await this.parler(numero, orale));
     if (!parle || aEcrire(dite)) await envoyerTexte(env, numero, dite).catch((e) => console.error("WhatsApp", e.message));
     session.derniere = Date.now();
+    // La réflexion de Claude est gardée avec ses réponses : une conversation
+    // trop lourde pour le stockage repart à neuf, sans perdre médias ni gestes en attente.
+    if (JSON.stringify(session).length > POIDS_SESSION) session.historique = [];
     await s.put("session", session);
   }
 

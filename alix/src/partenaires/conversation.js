@@ -15,7 +15,7 @@
 // un bien qui entre en ligne et y répond est proposé à Greg (reseau.js). Si
 // Greg a donné une règle pour ce partenaire, ce qu'elle dit part d'office.
 import { Agent } from "agents";
-import { repondre } from "../agent.js";
+import { claudeDe, repondre } from "../agent.js";
 import { compteDe } from "../annonces.js";
 import { FENETRE } from "../demandes.js";
 import { conversationDe, registreDe } from "../joindre.js";
@@ -264,6 +264,7 @@ export class ConversationPartenaire extends Agent {
       const r = await repondre({
         cle: env.DEEPSEEK_API_KEY,
         modele: env.MODELE,
+        claude: claudeDe(env),
         historique: session.historique,
         consignes: CONSIGNES_PARTENAIRE,
         outils: [OUTIL_PARTENAIRE],
@@ -286,6 +287,7 @@ export class ConversationPartenaire extends Agent {
     }
     await envoyerTexte(env, numero, sansArtefacts(reponse || SECOURS)).catch((e) => console.error("WhatsApp", e.message));
     session.derniere = Date.now();
+    if (JSON.stringify(session).length > 1_500_000) session.historique = []; // la réflexion de Claude pèse : sous la limite du stockage
     await s.put("session", session);
     if (recherche) await this.transmettre(p, recherche, compte, registre);
   }

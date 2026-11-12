@@ -20,6 +20,8 @@
 //                      ELEVENLABS_VOIX est réglé ; Telnyx reste en secours
 //   GEMINI_API_KEY     la clé de l'API Gemini (Google AI Studio) : l'humeur d'un
 //                      vocal de Greg ou de Julien (src/humeur.js)
+//   ANTHROPIC_API_KEY  la clé de l'API Claude (console d'Anthropic, compte MEGGA) :
+//                      la conversation, avec MODELE_CONVERSATION ; sans elle, DeepSeek
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "fourseasons-alix",
@@ -64,6 +66,15 @@
     // bonne qualité » : Pro, pour la conversation, l'oral et les réponses
     // préparées. Retour : « deepseek-flash ».
     "MODELE": "deepseek-v4-pro",
+    // Le modèle de la conversation (Greg, Julien et les partenaires), chez
+    // Anthropic (secret ANTHROPIC_API_KEY) : Claude Sonnet 5.5, choisi par
+    // Julien le 12.11.2026 après un essai sur 18 cas (17 réussis, comme Haiku
+    // 5.5, avec un meilleur respect des consignes). DeepSeek (MODELE) reste
+    // derrière : si Claude échoue, il reprend le tour. Vide : DeepSeek seul.
+    // L'oral, les réponses aux visiteurs et le tri de la veille restent chez DeepSeek.
+    "MODELE_CONVERSATION": "claude-sonnet-5-5",
+    // L'effort de Claude (low, medium, high) : medium, celui de l'essai.
+    "CLAUDE_EFFORT": "medium",
     // « oui » : Alix Four Seasons ne répond plus du tout.
     "PAUSE": "",
     "GESTION_URL": "https://fourseasonsproperties.ch",
