@@ -298,7 +298,7 @@ page = await worker.fetch(req("/documents/..%2Fconfig.pdf", { headers: { Cookie:
 cas("un chemin qui sort de documents/ n'est pas servi", page.status === 404);
 
 // ── Vidéos ─────────────────────────────────────────────────────
-console.log("\n— vidéos —");
+console.log("\n── vidéos ──");
 const VIDEO = `${slug}-visite-ab12cd.mp4`;
 await R2.put(`videos/${VIDEO}`, new Uint8Array(1000).map((_, i) => i % 256), { httpMetadata: { contentType: "video/mp4" } });
 res = await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "POST", entetes: alix(), corps: { fichier: VIDEO, titre: "Visite", titre_en: "Tour" } });
