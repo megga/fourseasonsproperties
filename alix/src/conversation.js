@@ -8,6 +8,7 @@ import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "
 import { envoyerAudio, envoyerTexte, marquerLu, televerserMedia } from "./meta.js";
 import { transcrire } from "./vocal.js";
 import { aEcrire, dire, sePrete, voixDisponible } from "./voix.js";
+import { pourLaVoix } from "./oral.js";
 import { composerMessage, dateLongue, jour } from "./message.js";
 import { sansArtefacts } from "./typographie.js";
 
@@ -103,7 +104,7 @@ export class Conversation extends DurableObject {
     }
 
     const vocal = attente.some((a) => a.transcrit);
-    const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera lue à voix haute en message vocal. Écris comme tu parlerais au téléphone à quelqu'un que tu connais bien : chaleureuse, vivante, des phrases courtes, des mots de l'oral (« alors », « parfait », « bon »), un point d'exclamation quand c'est sincère. Ni liste, ni mise en forme, ni parenthèses.]" : "");
+    const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]" : "");
     const avant = session.historique.length;
     session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime())].filter(Boolean).join("\n") });
     let reponse = "";
@@ -122,10 +123,12 @@ export class Conversation extends DurableObject {
       session.historique.length = avant;
       session.historique.push({ role: "user", content: texte });
     }
-    // À un vocal, Alix répond par un vocal ; le texte suit s'il porte un lien,
-    // un e-mail ou un numéro, ou si le vocal n'a pas pu partir.
+    // À un vocal, Alix répond par un vocal, réécrit pour l'oral (oral.js) ; le
+    // texte suit s'il porte un lien, un e-mail ou un numéro, ou si le vocal
+    // n'a pas pu partir.
     const dite = sansArtefacts(reponse || SECOURS);
-    const parle = vocal && reponse && sePrete(dite) && (await this.parler(numero, dite));
+    const orale = vocal && reponse ? await pourLaVoix(env, dite) : dite;
+    const parle = vocal && reponse && sePrete(orale) && (await this.parler(numero, orale));
     if (!parle || aEcrire(dite)) await envoyerTexte(env, numero, dite).catch((e) => console.error("WhatsApp", e.message));
     session.derniere = Date.now();
     await s.put("session", session);
