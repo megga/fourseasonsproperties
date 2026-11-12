@@ -60,8 +60,8 @@ prestige à Genève, sur La Côte vaudoise et en Haute-Savoie. Le site vit dans
 - **Les demandes d'information** des fiches partaient chez l'hébergeur
   d'origine du gabarit ; elles arrivent désormais au site (`/api/demande`,
   `gestion/demandes.mjs`), d'un visiteur admis seulement, et sont rangées
-  dans R2 sous `demandes/<jour>/…json`. Reste à décider comment Grégory les
-  reçoit (WhatsApp, gestion).
+  dans R2 sous `demandes/<jour>/…json`. Elles partent aussi au courtier du
+  bien sur WhatsApp, par Alix, avec une réponse prête (voir §8).
 - **Depuis le 12.11.2026, le site tient en une page** (demande de Grégory,
   maquette « concept A » choisie par Julien) : l'accueil est le **portefeuille**
   — tous les biens en cartes, filtres par destination et par vente ou location,
@@ -499,12 +499,14 @@ gestion du numéro, et a donc ses droits.
 
 | Fichier (`alix/`) | Rôle |
 |---|---|
-| `src/entree.js` | le webhook transmis : signature, tri des numéros |
+| `src/entree.js` | le webhook transmis : signature, tri des numéros ; les demandes du site |
+| `src/demandes.js` | les demandes d'information, au courtier du bien |
+| `src/gestion.js` | l'appel à `/api/gestion/…`, avec la clé et le compte |
 | `src/conversation.js`, `src/message.js` | une conversation par numéro, ce qu'Alix lit d'un tour |
 | `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
 | `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
 | `src/meta.js`, `src/vocal.js`, `src/agent.js` | WhatsApp, vocaux, boucle de l'agent |
-| `test/` | 29 cas (`npm test` dans `alix/`) |
+| `test/` | 47 cas (`npm test` dans `alix/`) |
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
 une annonce du site ou les photos et la description envoyées dans la
@@ -518,6 +520,36 @@ annonce du site, les mots viennent de `/api/gestion/annonces/<slug>/fiche`
 (`gestion/fiche.mjs`, avec les traductions du site) ; un mandat off-market
 n'y donne que sa commune.
 
+**Les demandes d'information.** Une demande laissée sur une fiche est rangée
+dans R2 puis transmise à Alix (`gestion/demandes.mjs` → liaison de service
+`ALIX` du projet Pages → `/demande` de `fourseasons-alix`, avec
+`GESTION_ALIX_CLE`). Alix l'envoie au courtier du bien si son numéro (fiche
+du courtier) est dans `ANNONCES_COMPTES`, sinon aux courtiers joignables
+(aujourd'hui Grégory, pour les biens de Léa et de Camille) ; Julien, qui
+n'est pas courtier, ne les reçoit pas. Deux messages : la demande (bien,
+nom, e-mail, téléphone, et un lien `wa.me` qui ouvre la conversation avec le
+visiteur, la réponse déjà écrite), puis la réponse seule, à transférer ou à
+copier dans un e-mail. La réponse est rédigée par DeepSeek dans la langue du
+visiteur, sans rien affirmer du bien au-delà de son titre et de sa commune ;
+une réponse type la remplace s'il ne répond pas.
+
+C'est Alix qui écrit en premier : WhatsApp n'accepte un message libre que
+dans les 24 heures qui suivent le dernier message du courtier. Au-delà, il
+faut un modèle approuvé par Meta, catégorie « utilitaire »
+(`MODELE_DEMANDE` dans `alix/wrangler.jsonc`), soumis à Meta le 12.11.2026 :
+
+- nom `fsp_demande_information`, langue `fr` ;
+- corps : « Nouvelle demande d'information sur {{1}}. » puis, chacune sur sa
+  ligne, « Nom : {{2}} », « E-mail : {{3}} », « Téléphone : {{4}} », puis
+  « Votre réponse est prête : touchez le bouton pour la recevoir. » ;
+- exemples : « « Villa avec vue », Cologny », « Jeanne Martin »,
+  « jeanne@exemple.ch », « +41 79 123 45 67 » ;
+- un bouton de réponse rapide, « Voir la réponse ».
+
+Le bouton rouvre la conversation, et la réponse part. Sans modèle, ou tant
+que Meta refuse de l'envoyer (en revue, rejeté), la demande attend le
+prochain message du courtier, quel qu'il soit.
+
 **Mise en service**, dans l'ordre :
 
 1. Pages `myproperties-preview`, en secret : `GESTION_ALIX_CLE` (32 caractères
@@ -528,7 +560,12 @@ n'y donne que sa commune.
    `DEEPSEEK_API_KEY` (les mêmes que ceux de `megga-whatsapp`),
    `GESTION_ALIX_CLE` (la même clé qu'au 1.) et `ANNONCES_COMPTES`
    (`{"+41…": "adresse de gestion", …}`), puis `npm run deploy`.
-3. `megga-erp`, `cloudflare/whatsapp` : le secret `FOURSEASONS_NUMEROS` (les
+3. Pour les demandes d'information : sur le projet Pages
+   `myproperties-preview`, la liaison de service `ALIX` vers le Worker
+   `fourseasons-alix` (Settings → Bindings), puis un redéploiement ; chez
+   Meta, l'approbation du modèle `fsp_demande_information` (soumis, déjà
+   nommé dans `MODELE_DEMANDE`).
+4. `megga-erp`, `cloudflare/whatsapp` : le secret `FOURSEASONS_NUMEROS` (les
    mêmes numéros, séparés par des virgules) et le déploiement de la branche
    qui ajoute l'aiguillage (liaison `FOURSEASONS` vers `fourseasons-alix`).
 

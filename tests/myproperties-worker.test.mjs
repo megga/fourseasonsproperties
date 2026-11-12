@@ -374,6 +374,38 @@ await statut("le seul cookie d'une fiche privée suffit pour sa propre demande",
 await statut("mais pas pour une demande sur une autre page", demande(COOKIE_BIEN, {}), 403);
 await statut("une demande ne se lit pas en GET", worker.fetch(avecSite("/api/demande"), envDemandes), 405);
 
+// Elle part aussi à Alix, par la liaison de service, sans retenir le visiteur.
+const transmises = [];
+const enCours = [];
+const envAlix = {
+  ...envDemandes, GESTION_ALIX_CLE: "k".repeat(40),
+  ALIX: { fetch: async (url, o) => (transmises.push({ url, o }), new Response("reçue", { status: 202 })) },
+};
+const ctx = { waitUntil: (p) => enCours.push(p) };
+const avecAlix = await worker.fetch(requete("/api/demande", {
+  method: "POST", headers: { Cookie: COOKIE_SITE, Accept: "application/json" },
+  body: new URLSearchParams({ Nom: "Paul Durand", Email: "paul@exemple.ch", Telephone: "079 123 45 67", chemin: "/en/property/cologny-demeure-de-prestige-vue-lac", langue: "en" }),
+}), envAlix, ctx);
+await Promise.all(enCours);
+const envoyee = transmises[0] ? JSON.parse(transmises[0].o.body) : {};
+vrai("la demande part à Alix, avec la clé de la gestion",
+  avecAlix.status === 201 && transmises.length === 1 && transmises[0].url === "https://fourseasons-alix/demande"
+  && transmises[0].o.headers.Authorization === "Bearer " + "k".repeat(40)
+  && envoyee.nom === "Paul Durand" && envoyee.langue === "en" && /^demandes\//.test(envoyee.cle) && envoyee.recue);
+transmises.length = 0;
+const alixEnPanne = { ...envAlix, ALIX: { fetch: async () => { throw new Error("injoignable"); } } };
+const malgrePanne = await worker.fetch(requete("/api/demande", {
+  method: "POST", headers: { Cookie: COOKIE_SITE, Accept: "application/json" },
+  body: new URLSearchParams({ Nom: "Paul Durand", Email: "paul@exemple.ch", chemin: "/", langue: "fr" }),
+}), alixEnPanne, ctx);
+await Promise.all(enCours);
+vrai("Alix injoignable : le visiteur est quand même reçu", malgrePanne.status === 201);
+await worker.fetch(requete("/api/demande", {
+  method: "POST", headers: { Cookie: COOKIE_SITE, Accept: "application/json" },
+  body: new URLSearchParams({ Nom: "Paul Durand", Email: "paul@exemple.ch", chemin: "/", langue: "fr" }),
+}), { ...envAlix, GESTION_ALIX_CLE: "" }, ctx);
+vrai("sans la clé d'Alix, rien ne part", transmises.length === 0);
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
   console.log("Échecs : " + echecs.join(", "));

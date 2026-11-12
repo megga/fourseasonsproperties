@@ -118,7 +118,7 @@ const DOMAINE = "https://fourseasonsproperties.ch";
 const ANCIENS_DOMAINES = new Set(["myproperties.ch", "www.myproperties.ch"]);
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     // myproperties.ch ne sert plus de site : il renvoie vers le domaine de
@@ -141,6 +141,7 @@ export default {
     // sur la fiche privée qu'il a ouverte.
     if (url.pathname === CHEMIN_DEMANDE) {
       return recevoirDemande(request, env, {
+        attendre: (promesse) => ctx?.waitUntil(promesse),
         admis: async (chemin) => {
           const visee = bienDe(chemin);
           const motDuBien = visee ? await motDePasseDe(env, visee) : "";

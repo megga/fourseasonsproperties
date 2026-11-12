@@ -9,9 +9,11 @@
 // donc la signature, et on ne garde que les numéros d'ANNONCES_COMPTES.
 // Alix Four Seasons répond ensuite elle-même, avec le jeton du numéro.
 //
-// Ce Worker n'a pas d'adresse publique (workers_dev: false) : seule la
-// liaison de service le joint.
+// Ce Worker n'a pas d'adresse publique (workers_dev: false) : seules les
+// liaisons de service le joignent, celle de megga-whatsapp (/meta) et celle
+// du site, pour les demandes d'information (/demande, cf. demandes.js).
 import { compteDe } from "./annonces.js";
+import { routeDemande } from "./demandes.js";
 import { frais, lireEntrants, signatureValide } from "./meta.js";
 
 const texte = (t, status = 200) => new Response(t, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -20,6 +22,8 @@ const texte = (t, status = 200) => new Response(t, { status, headers: { "content
 export async function recevoir(requete, env) {
   const url = new URL(requete.url);
   if (url.pathname === "/" && requete.method === "GET") return texte("ok");
+  // Une demande d'information du site (liaison de service ALIX du projet Pages).
+  if (url.pathname === "/demande") return routeDemande(requete, env);
   if (url.pathname !== "/meta") return texte("introuvable", 404);
   if (requete.method !== "POST") return texte("méthode", 405);
   if (!env.META_NUMERO_ID || !env.META_APP_SECRET) return texte("configuration", 503);
