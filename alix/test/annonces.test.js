@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compteDe, contexteAnnonces, decrireMedia, depuisTexte, OUTILS_ANNONCES, outilAnnonces, versTexte } from "../src/annonces.js";
+import { CONSIGNES_ANNONCES, compteDe, contexteAnnonces, decrireMedia, depuisTexte, OUTILS_ANNONCES, outilAnnonces, versTexte } from "../src/annonces.js";
 import { lireEntrants } from "../src/meta.js";
 
 const ENV = {
@@ -35,6 +35,7 @@ function reseau() {
     if (chemin === "/annonces/cologny-villa" && o.method === "DELETE") return Response.json({ supprimee: "cologny-villa", titre: "Villa avec vue" });
     if (chemin === "/annonces" && o.method === "POST") return Response.json({ annonce: { slug: "cologny-nouvelle" } }, { status: 201 });
     if (chemin === "/annonces/cologny-villa/photos") return Response.json({ photos: 14, enLigne: true }, { status: 201 });
+    if (chemin === "/annonces/cologny-nouvelle/photos") return Response.json({ photos: o.body.getAll("fichier").length, enLigne: true }, { status: 201 });
     if (chemin.startsWith("/annonces/cologny-villa/documents")) return Response.json({ documents: 2 }, { status: 201 });
     if (chemin === "/annonces/inconnue") return Response.json({ erreur: "Annonce introuvable." }, { status: 404 });
     return Response.json({ erreur: "Introuvable." }, { status: 404 });
@@ -96,6 +97,41 @@ test("créer envoie l'annonce complète et retient son slug", async () => {
   assert.deepEqual(champs.prix, { montant: 25000, devise: "CHF", periode: "mois" });
   assert.equal(champs.chambres, 4);
   assert.equal(e.derniere, "cologny-nouvelle");
+});
+
+// Une annonce dictée : le vocal transcrit et les photos arrivent ensemble ; à son oui, l'annonce est créée avec ses photos.
+const DICTEE = {
+  commune: "cologny", categorie: "Villa", transaction: "vente", adresse: "1223 Cologny, Genève", adresse_en: "1223 Cologny, Geneva",
+  titre: "Villa familiale", titre_en: "Family villa", accroche: "A", accroche_en: "A", description: "Un.", description_en: "One.",
+  prix: { montant: 8500000, devise: "CHF" }, surface: 320, chambres: 5,
+};
+const medias = (n) => Array.from({ length: n }, (_, i) => ({ n: i + 1, id: `media-${i + 1}`, genre: "image", type: "image/jpeg" }));
+
+test("annonce dictée : créée puis ses photos rangées, dans l'ordre reçu, en un tour", async () => {
+  const requetes = reseau();
+  const e = etat({ medias: medias(3) });
+  const r = await outilAnnonces(ENV, "creer_annonce", { ...DICTEE, medias: [1, 2, 3] }, e);
+  assert.match(r, /Annonce créée, slug cologny-nouvelle, avec 3 photo\(s\) : elle sera en ligne/);
+  const ordre = requetes.map((q) => q.url.replace("https://fourseasonsproperties.ch/api/gestion", "")).filter((u) => !u.startsWith("http"));
+  assert.deepEqual(ordre, ["/annonces", "/annonces/cologny-nouvelle/photos"]);
+  assert.deepEqual(requetes.at(-1).corps.getAll("fichier").map((f) => f.name), ["media-1", "media-2", "media-3"]);
+  assert.ok(e.medias.every((m) => m.range === "cologny-nouvelle"));
+  assert.equal(JSON.parse(requetes[0].corps).champs.medias, undefined, "les numéros de média ne vont pas au site");
+});
+
+test("annonce dictée : un numéro de média faux n'écrit rien ; plus de 20 photos partent en deux envois", async () => {
+  let requetes = reseau();
+  await assert.rejects(outilAnnonces(ENV, "creer_annonce", { ...DICTEE, medias: [1, 9] }, etat({ medias: medias(2) })), /inconnu/);
+  assert.equal(requetes.length, 0);
+  requetes = reseau();
+  const r = await outilAnnonces(ENV, "creer_annonce", { ...DICTEE, medias: medias(25).map((m) => m.n) }, etat({ medias: medias(25) }));
+  assert.equal(requetes.filter((q) => q.url.endsWith("/photos")).length, 2);
+  assert.match(r, /avec 5 photo\(s\)/, "le nombre que rend la gestion après le dernier envoi");
+});
+
+test("les consignes disent comment créer une annonce d'un message vocal", () => {
+  assert.match(CONSIGNES_ANNONCES, /message vocal/);
+  assert.match(CONSIGNES_ANNONCES, /Ne demande que ce qui manque/);
 });
 
 test("supprimer se fait en deux temps, jamais dans le même message", async () => {

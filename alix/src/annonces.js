@@ -45,7 +45,8 @@ export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonc
 # Ce que tu fais
 - Retrouver une annonce : lister_annonces (avec un mot de la recherche : commune, titre, référence), puis voir_annonce pour le détail.
 - Modifier une annonce : titre, accroche, description, prix ou loyer, avec modifier_annonce. Le site est bilingue : chaque texte modifié l'est aussi en anglais, que tu traduis toi-même, fidèlement, sans rien ajouter. La description anglaise garde exactement la même forme que la française (mêmes paragraphes, intertitres et listes, dans le même ordre).
-- Créer une annonce avec creer_annonce. Rassemble d'abord, sans les inventer : la commune (parmi celles du site), le type de bien, vente ou location, le prix ou le loyer et sa devise (et sa période pour un loyer), l'adresse affichée, le titre, l'accroche et la description. Surfaces, pièces, chambres, salles de bains, places de parc, équipements et référence si la personne les donne. Récapitule en quelques lignes et attends son accord avant de créer. Une annonce créée n'est en ligne qu'avec sa première photo.
+- Créer une annonce avec creer_annonce. Rassemble d'abord, sans les inventer : la commune (parmi celles du site), le type de bien, vente ou location, le prix ou le loyer et sa devise (et sa période pour un loyer), l'adresse affichée, le titre, l'accroche et la description. Surfaces, pièces, chambres, salles de bains, places de parc, équipements et référence si la personne les donne. Récapitule en quelques lignes et attends son accord avant de créer. Une annonce créée n'est en ligne qu'avec sa première photo : si des photos sont arrivées pour elle, passe-les à creer_annonce (medias), qui les range aussitôt.
+- Créer une annonce d'un message vocal : la personne envoie les photos et décrit le bien à voix haute (« [Message vocal, transcrit automatiquement :] … »). Tire de ce qu'elle dit tout ce qui sert à l'annonce, puis rédige toi-même le titre, l'accroche et la description, en français et en anglais, avec ses mots et ses faits seulement : rien d'ajouté, ni qualité, ni chiffre. Une transcription peut écorcher un nom : rapproche la commune de celles du site (lister_annonces les rappelle) et, en cas de doute, demande. Ne demande que ce qui manque parmi la commune, le type, vente ou location, le prix et l'adresse, en une seule question. Puis récapitule (titre, commune, type, prix, chiffres, nombre de photos) et, à son oui, creer_annonce avec ses photos.
 - Ajouter des photos : la personne les envoie dans la conversation ; elles t'arrivent sous la forme « [Photo reçue : média 3] ». Range-les avec ajouter_photos, dans l'ordre reçu, sur l'annonce dont il est question. Si l'annonce n'est pas claire, demande laquelle.
 - Ajouter un PDF (plaquette, plans, fiche technique) : il t'arrive sous la forme « [PDF reçu : média 5, « plans.pdf »] ». Range-le avec ajouter_document, avec un titre court en français et en anglais (« Plaquette » / « Brochure », « Plans » / « Floor plans »). Il s'affiche sur la fiche du bien, en lien à télécharger.
 - Faire une fiche PDF (« tu peux me faire une annonce en PDF ? ») : dis oui, et propose les deux chemins : une annonce du site (laquelle ?), ou ses photos et sa description envoyées ici. Demande aussi, si ce n'est pas dit : à ses couleurs (logo Four Seasons Properties et ses coordonnées) ou anonyme (ni logo ni coordonnées), en français ou en anglais. Puis fiche_pdf : le PDF lui arrive dans la conversation. Pour un bien hors du site, attends les photos (la première fait la couverture) et ne remplis que ce qu'il a donné.
@@ -129,6 +130,7 @@ export const OUTILS_ANNONCES = [
         pieces: { type: "integer" }, chambres: { type: "integer" }, sdb: { type: "integer" }, parkings: { type: "integer" },
         equipements: { type: "array", items: { type: "string", enum: ["air-conditioner", "cable-tv", "chimney", "dish-washer", "elevator", "fire-extinguisher", "garage", "garden", "grill", "gym", "heater", "internet", "iron", "kids-zone", "kitchen", "laundry", "lockpad", "microwave", "pet-friendly", "pool", "refrigerator", "security-cameras", "smoking-area", "sports-fields"] } },
         reference: { type: "string" },
+        medias: { type: "array", maxItems: 40, items: { type: "integer" }, description: "Les photos reçues pour ce bien, par numéro de média, la couverture d'abord : rangées dès la création, elles la mettent en ligne." },
       },
     },
   },
@@ -274,9 +276,17 @@ export async function outilAnnonces(env, nom, brut, etat) {
       equipements: e.equipements || [], reference: e.reference || undefined,
       en: { adresse: e.adresse_en, titre: e.titre_en, accroche: e.accroche_en, description: depuisTexte(e.description_en) },
     };
+    // Les photos sont vérifiées avant de créer : un numéro faux n'écrit rien.
+    const photos = e.medias?.length ? photosRecues(e.medias, etat) : [];
     const r = await gestion(env, compte, "POST", "/annonces", { champs });
     etat.derniere = r.annonce.slug;
-    return `Annonce créée, slug ${r.annonce.slug}. Elle sera en ligne dès sa première photo : demande les photos si elles ne sont pas encore arrivées.`;
+    if (!photos.length) return `Annonce créée, slug ${r.annonce.slug}. Elle sera en ligne dès sa première photo : demande les photos si elles ne sont pas encore arrivées.`;
+    try {
+      const n = await rangerPhotos(env, compte, r.annonce.slug, photos);
+      return `Annonce créée, slug ${r.annonce.slug}, avec ${n} photo(s) : elle sera en ligne dans quelques minutes.`;
+    } catch (x) {
+      return `Annonce créée, slug ${r.annonce.slug}, mais les photos n'ont pas pu être rangées (${court(x.message)}). Propose de réessayer avec ajouter_photos.`;
+    }
   }
 
   if (nom === "supprimer_annonce") {
@@ -295,17 +305,9 @@ export async function outilAnnonces(env, nom, brut, etat) {
   }
 
   if (nom === "ajouter_photos") {
-    const choisis = (e.medias || []).map((n) => etat.medias.find((m) => m.n === Number(n)));
-    if (!choisis.length || choisis.some((m) => !m)) throw new Error("numéro de média inconnu");
-    if (choisis.some((m) => m.genre !== "image")) throw new Error("ces médias ne sont pas tous des photos");
-    const form = new FormData();
-    for (const m of choisis) {
-      const octets = await telechargerMedia(env, m.id, POIDS_MAX);
-      form.append("fichier", new Blob([octets], { type: m.type || "image/jpeg" }), `media-${m.n}`);
-    }
-    const r = await gestion(env, compte, "POST", `/annonces/${encodeURIComponent(e.slug)}/photos`, form);
-    for (const m of choisis) m.range = e.slug;
-    return `${choisis.length} photo(s) ajoutée(s) ; l'annonce en a ${r.photos}${r.enLigne ? " et sera en ligne dans quelques minutes" : ""}.`;
+    const choisis = photosRecues(e.medias, etat);
+    const total = await rangerPhotos(env, compte, e.slug, choisis);
+    return `${choisis.length} photo(s) ajoutée(s) ; l'annonce en a ${total} et sera en ligne dans quelques minutes.`;
   }
 
   if (nom === "ajouter_document") {
@@ -323,6 +325,30 @@ export async function outilAnnonces(env, nom, brut, etat) {
   if (nom === "message_client") return messageClient(env, e, etat, fichePdf);
 
   throw new Error(`outil inconnu : ${nom}`);
+}
+
+/** Les photos reçues dans la conversation, par leur numéro de média. */
+function photosRecues(numeros, etat) {
+  const choisis = (numeros || []).map((n) => etat.medias.find((m) => m.n === Number(n)));
+  if (!choisis.length || choisis.some((m) => !m)) throw new Error("numéro de média inconnu");
+  if (choisis.some((m) => m.genre !== "image")) throw new Error("ces médias ne sont pas tous des photos");
+  return choisis;
+}
+
+/** Range les photos sur une annonce, par envois de PHOTOS_PAR_ENVOI ; rend leur nombre sur l'annonce. */
+async function rangerPhotos(env, compte, slug, choisis) {
+  let total = 0;
+  for (let i = 0; i < choisis.length; i += PHOTOS_PAR_ENVOI) {
+    const lot = choisis.slice(i, i + PHOTOS_PAR_ENVOI);
+    const form = new FormData();
+    for (const m of lot) {
+      const octets = await telechargerMedia(env, m.id, POIDS_MAX);
+      form.append("fichier", new Blob([octets], { type: m.type || "image/jpeg" }), `media-${m.n}`);
+    }
+    total = (await gestion(env, compte, "POST", `/annonces/${encodeURIComponent(slug)}/photos`, form)).photos;
+    for (const m of lot) m.range = slug;
+  }
+  return total;
 }
 
 const PHOTOS_FICHE = 11;
