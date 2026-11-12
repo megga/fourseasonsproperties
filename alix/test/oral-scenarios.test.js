@@ -50,3 +50,10 @@ test("la voix : Eleven v4, d'un seul tenant, stabilité naturelle et vitesse ré
   await synthetiser({ TELNYX_API_KEY: "t", VOIX: "x" }, "[softly] C'est fait.\nEn ligne.", envoi);
   assert.equal(corps[1].text, "C'est fait. En ligne.");
 });
+
+test("en anglais, les mêmes règles avec leurs mots : liaisons, nombres, dates, détail par écrit, hors métier", () => {
+  for (const motif of [/En anglais, exactement les mêmes règles/, /and, so, actually, by the way/, /Thursday the nineteenth of November at nine a\.m\./,
+    /I've sent you the full details in writing/, /that's not something I can book for you/, /I'll text it to you/, /great question/, /The person: "Can you find me a flight to Nice on Friday\?"/]) {
+    assert.match(CONSIGNES_ORAL, motif);
+  }
+});
