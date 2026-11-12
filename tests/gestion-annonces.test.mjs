@@ -297,6 +297,53 @@ cas("…et se sert en PDF une fois la porte ouverte",
 page = await worker.fetch(req("/documents/..%2Fconfig.pdf", { headers: { Cookie: cookie } }), env());
 cas("un chemin qui sort de documents/ n'est pas servi", page.status === 404);
 
+// ── Vidéos ─────────────────────────────────────────────────────
+console.log("\n— vidéos —");
+const VIDEO = `${slug}-visite-ab12cd.mp4`;
+await R2.put(`videos/${VIDEO}`, new Uint8Array(1000).map((_, i) => i % 256), { httpMetadata: { contentType: "video/mp4" } });
+res = await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "POST", entetes: alix(), corps: { fichier: VIDEO, titre: "Visite", titre_en: "Tour" } });
+creee = gh.donnees().annonces.find((a) => a.slug === slug);
+cas("une vidéo déposée dans R2 s'inscrit sur l'annonce, titrée dans les deux langues, et dans la liste R2",
+  res.status === 201 && creee.videos[0][0] === VIDEO && creee.videos[0][1] === "Visite" && creee.en.videos[0] === "Tour"
+  && gh.r2().split("\n").includes(`videos/${VIDEO}`));
+cas("une vidéo absente de R2, mal nommée ou d'un autre bien est refusée",
+  (await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "POST", entetes: alix(), corps: { fichier: `${slug}-absente-zz.mp4` } })).status === 400
+  && (await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "POST", entetes: alix(), corps: { fichier: "../config.mp4" } })).status === 400
+  && (await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "POST", entetes: alix(), corps: { fichier: "autre-bien-visite.mp4" } })).status === 400);
+res = await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "POST", entetes: alix(), corps: { lien: "https://www.youtube.com/watch?v=abcdef123", titre: "Vue du ciel" } });
+cas("un lien https s'inscrit aussi ; un lien http non",
+  res.status === 201 && gh.donnees().annonces.find((a) => a.slug === slug).videos.length === 2
+  && (await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "POST", entetes: alix(), corps: { lien: "http://exemple.ch/v" } })).status === 400);
+let video = await worker.fetch(req(`/videos/${VIDEO}`), env());
+cas("la vidéo est derrière la porte de la préversion", video.status === 401);
+const porteVideo = await worker.fetch(req("/__acces", { method: "POST", body: new URLSearchParams({ pass: "preversion", path: "/" }) }), env());
+const cookieVideo = (porteVideo.headers.get("Set-Cookie") || "").split(";")[0];
+video = await worker.fetch(req(`/videos/${VIDEO}`, { headers: { Cookie: cookieVideo, Range: "bytes=100-199" } }), env());
+cas("…et se sert par morceaux une fois la porte ouverte (on peut avancer dans la lecture)",
+  video.status === 206 && video.headers.get("Content-Range") === "bytes 100-199/1000" && video.headers.get("Accept-Ranges") === "bytes"
+  && (await video.arrayBuffer()).byteLength === 100 && video.headers.get("Content-Type") === "video/mp4");
+video = await worker.fetch(req(`/videos/${VIDEO}`, { headers: { Cookie: cookieVideo } }), env());
+cas("…ou entière", video.status === 200 && video.headers.get("Content-Length") === "1000");
+async function jeton(nom, fin) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(CLE), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const s = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`video:${nom}:${fin}`)));
+  return `${fin}.${[...s].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+const dans1h = Math.floor(Date.now() / 1000) + 3600;
+video = await worker.fetch(req(`/videos/${VIDEO}?jeton=${await jeton(VIDEO, dans1h)}`), env());
+cas("le lien signé par Alix ouvre la vidéo sans la porte, pour WhatsApp", video.status === 200 && video.headers.get("Cache-Control") === "private, no-store");
+cas("un lien signé expiré, trop long, faux ou pour un autre fichier est refusé",
+  (await worker.fetch(req(`/videos/${VIDEO}?jeton=${await jeton(VIDEO, dans1h - 7200)}`), env())).status === 403
+  && (await worker.fetch(req(`/videos/${VIDEO}?jeton=${await jeton(VIDEO, dans1h + 7200)}`), env())).status === 403
+  && (await worker.fetch(req(`/videos/${VIDEO}?jeton=${dans1h}.${"0".repeat(64)}`), env())).status === 403
+  && (await worker.fetch(req(`/videos/${VIDEO}?jeton=${await jeton("autre.mp4", dans1h)}`), env())).status === 403);
+res = await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "DELETE", entetes: alix(), corps: { numero: 1 } });
+creee = gh.donnees().annonces.find((a) => a.slug === slug);
+cas("retirer la première : elle sort de l'annonce et de la liste R2, le lien reste",
+  res.status === 200 && res.corps.retiree === VIDEO && creee.videos.length === 1 && creee.en.videos.length === 1
+  && !gh.r2().split("\n").includes(`videos/${VIDEO}`)
+  && (await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "DELETE", entetes: alix(), corps: { numero: 5 } })).status === 400);
+
 // ── Masquer, afficher ──────────────────────────────────────────
 console.log("\nmasquer, afficher");
 const visibilite = (s2, masquee, entetes = alix()) => appel(`/api/gestion/annonces/${s2}/visibilite`, { methode: "PUT", entetes, corps: { masquee } });

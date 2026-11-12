@@ -199,6 +199,57 @@ def bloc_documents(soup, prototype_richtext, annonce):
     return bloc
 
 
+def lecteur_video(soup, ref, titre):
+    """Une vidéo du bien : un fichier rangé dans R2, ou un lien.
+
+    Un fichier se lit sur place (/videos/<fichier>, servi par morceaux par le
+    worker ; « #t=0.1 » montre sa première image, que Safari laisse noire) ; YouTube et Vimeo s'intègrent dans leur lecteur ; tout autre lien
+    (visite virtuelle) reste un lien. Rien ne part avant le clic : preload
+    s'arrête aux métadonnées, et l'intégration YouTube passe par son domaine
+    sans cookie.
+    """
+    if not ref.startswith("https://"):
+        video = soup.new_tag("video", controls="", preload="metadata", playsinline="",
+                             src=f"/videos/{ref}#t=0.1", title=titre)
+        video["style"] = "width:100%;height:auto;display:block"
+        return video
+    youtube = re.search(r"(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([\w-]{6,})", ref)
+    vimeo = re.search(r"vimeo\.com/(?:video/)?(\d+)", ref)
+    if youtube or vimeo:
+        src = (f"https://www.youtube-nocookie.com/embed/{youtube.group(1)}" if youtube
+               else f"https://player.vimeo.com/video/{vimeo.group(1)}")
+        cadre = soup.new_tag("iframe", src=src, title=titre, loading="lazy",
+                             allow="fullscreen; picture-in-picture", allowfullscreen="")
+        cadre["style"] = "width:100%;aspect-ratio:16/9;border:0;display:block"
+        return cadre
+    a = soup.new_tag("a", href=ref, target="_blank", rel="noopener")
+    a.string = titre
+    return a
+
+
+def bloc_videos(soup, prototype_richtext, annonce):
+    """Les vidéos du bien, sous ses documents : un titre, puis chaque vidéo
+    avec sa légende. Sans vidéo, pas de bloc."""
+    videos = annonce.get("videos") or []
+    if not videos:
+        return None
+    bloc = bloc_details(soup, prototype_richtext, {"details": []})
+    bloc.h2.string = "Vidéos"
+    bloc.ul.decompose()
+    for ref, titre in videos:
+        # Le gabarit réduit une figure de texte à 60 % et centre sa légende :
+        # une vidéo prend toute la colonne, légende alignée sur le texte.
+        figure = soup.new_tag("figure")
+        figure["style"] = "width:100%;max-width:100%;margin:0 0 24px"
+        figure.append(lecteur_video(soup, ref, titre))
+        legende = soup.new_tag("figcaption")
+        legende["style"] = "text-align:left;margin-top:8px"
+        legende.string = titre
+        figure.append(legende)
+        bloc.append(figure)
+    return bloc
+
+
 # La feuille de cadrage des visuels, écrite à la main à côté de celle du
 # gabarit. Sans elle, `.card-image { height: 100% }` se résout en `auto` faute
 # de cadre dimensionné et chaque photo impose son propre format : la grille
@@ -323,6 +374,9 @@ def construis(annonce, courtiers, prototype_html):
         documents = bloc_documents(soup, prototype_richtext, annonce)
         if documents:
             details.insert_after(documents)
+        videos = bloc_videos(soup, prototype_richtext, annonce)
+        if videos:
+            (documents or details).insert_after(videos)
 
     # ── Équipements : on ne garde que les pictogrammes que le PDF justifie.
     grille = soup.select_one(".amenities-grid-4-col")
@@ -457,7 +511,8 @@ def regenere_passerelle(annonces):
         "cle": a["cle_acces"],
         "photos": [f"/images/{f}" for f, _ in a["photos"]]
                   + ([f"/images/{a['carte']}"] if a.get("carte") else [])
-                  + [f"/documents/{f}" for f, _ in a.get("documents") or []],
+                  + [f"/documents/{f}" for f, _ in a.get("documents") or []]
+                  + [f"/videos/{f}" for f, _ in a.get("videos") or [] if not f.startswith("https://")],
     } for a in annonces if a.get("prive")]
 
     bloc = "const BIENS_PROTEGES = " + json.dumps(biens, ensure_ascii=False, indent=2) + ";"

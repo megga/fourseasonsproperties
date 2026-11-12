@@ -30,6 +30,9 @@
   "preview_urls": false,
   // Whisper, pour transcrire les messages vocaux.
   "ai": { "binding": "AI" },
+  // Le bucket R2 du site : Alix y dépose les vidéos reçues (« videos/… »), en
+  // flux, sans les faire passer par la gestion. Le site le lie sous PHOTOS.
+  "r2_buckets": [{ "binding": "FICHIERS", "bucket_name": "fourseasonsproperties-photos" }],
   "durable_objects": {
     "bindings": [{ "name": "CONVERSATIONS", "class_name": "Conversation" }]
   },

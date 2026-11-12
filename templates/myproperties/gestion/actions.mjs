@@ -17,15 +17,17 @@
 //   PUT    /api/gestion/annonces/<slug>/photos    {avant, photos} → ordre, couverture, retrait (gestion/photos.mjs)
 //   POST   /api/gestion/annonces/<slug>/documents corps = le PDF ; ?titre=&titre_en=&nom=
 //                                                 ou multipart, un champ « fichier »
+//   POST   /api/gestion/annonces/<slug>/videos    {fichier | lien, titre, titre_en} ; DELETE {numero} (gestion/videos.mjs)
 //   GET    /api/gestion/acces                     les mots de passe (site, biens), pour les copier
 //   PUT    /api/gestion/acces/site                {motDePasse} → le mot de passe d'entrée du site (admin)
 //   GET    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} : le mot de passe d'un bien privé
 //   PUT    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} → bien privé ou public, son mot de passe
 //
-// Les mots de passe se changent depuis l'application seule. Alix lit
-// seulement celui d'un bien privé, pour le courtier du bien ou un admin, afin
-// de le joindre au message à transférer à un client (Julien, 13.11.2026) ;
-// jamais celui du site, et elle n'en écrit aucun. Ils sont rangés chiffrés
+// Les mots de passe : Alix lit celui d'un bien privé, pour le courtier du bien
+// ou un admin, afin de le joindre au message à transférer à un client ; depuis
+// le 12.11.2026, elle en écrit aussi (verrouiller un bien, en changer le mot
+// de passe, changer celui du site pour un admin), mais ne relit jamais la
+// liste ni celui du site. Ils sont rangés chiffrés
 // dans R2 (gestion/acces.mjs) et prennent effet tout de suite ; seul le
 // passage d'un bien en privé ou en public refait le site.
 //
@@ -42,6 +44,7 @@ import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./ser
 import { ficheDe } from "./fiche.mjs";
 import { cleAccesDe, ecrireAcces, erreurMotDePasse, lireAcces } from "./acces.mjs";
 import { rangerRoute } from "./photos.mjs";
+import { videosRoute } from "./videos.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 
@@ -110,7 +113,7 @@ export async function actions(request, env, route, config, session, github) {
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false }, 201);
   }
 
-  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|fiche|visibilite))?$/);
+  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|visibilite))?$/);
   if (!m) return json({ erreur: "Introuvable." }, 404);
   const [, slug, sous] = m;
 
@@ -183,6 +186,8 @@ export async function actions(request, env, route, config, session, github) {
 
   // L'ordre, la couverture et le retrait des photos (gestion/photos.mjs).
   if (sous === "photos" && methode === "PUT") return rangerRoute(request, slug, config, session, github);
+  // Les vidéos : inscrire un fichier déjà dans R2, ou un lien ; en retirer une.
+  if (sous === "videos") return videosRoute(request, env, slug, config, session, github);
 
   if (sous && methode === "POST") {
     if (!env.PHOTOS) return json({ erreur: "Le stockage des fichiers (R2) n'est pas relié à la gestion." }, 503);

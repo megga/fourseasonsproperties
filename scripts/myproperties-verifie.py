@@ -143,7 +143,7 @@ def cible(relatif, href):
 # déposés depuis la gestion y figurent sous « documents/<fichier> », servis
 # sous /documents/.
 PHOTOS_R2 = {
-    (ligne.strip() if ligne.startswith("documents/") else "images/" + ligne.strip())
+    (ligne.strip() if ligne.startswith(("documents/", "videos/")) else "images/" + ligne.strip())
     for ligne in open(os.path.join(RACINE, "config", "myproperties-photos-r2.txt"),
                       encoding="utf-8")
     if ligne.strip() and not ligne.startswith("#")

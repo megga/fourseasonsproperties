@@ -9,6 +9,7 @@ import { repondre } from "./agent.js";
 import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memoire.js";
 import { CONSIGNES_ACCES } from "./acces.js";
+import { CONSIGNES_VIDEOS } from "./videos.js";
 import { CONSIGNES_MARCHE, NOMS_MARCHE, OUTILS_MARCHE, contexteVeilles } from "./marche.js";
 import { executerVeille, outilMarche } from "./veille.js";
 import { CONSIGNES_RECHERCHE, OUTIL_RECHERCHE, chercherBiens } from "./recherche.js";
@@ -192,7 +193,7 @@ export class Conversation extends Agent {
         cle: env.DEEPSEEK_API_KEY,
         modele: env.MODELE,
         historique: session.historique,
-        consignes: [CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES, rappel].filter(Boolean).join("\n\n"),
+        consignes: [CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS, rappel].filter(Boolean).join("\n\n"),
         outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE],
         executer: (nom, e) => {
           console.log("outil", nom);

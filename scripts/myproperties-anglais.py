@@ -283,7 +283,7 @@ def pages(racine):
 # « details » une liste de [intitulé, valeur]. Le fichier ne se traduit pas, et
 # l'intitulé est du châssis. La clé « en » de ces deux-là est donc une liste
 # plate, dans l'ordre, où null veut dire « le châssis s'en occupe déjà ».
-DEMI_PAIRES = {"photos": 1, "details": 1, "images": 1, "documents": 1}
+DEMI_PAIRES = {"photos": 1, "details": 1, "images": 1, "documents": 1, "videos": 1}
 
 
 def paires_de(francais, anglais, champ=None):
