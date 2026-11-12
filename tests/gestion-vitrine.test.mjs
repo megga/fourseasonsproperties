@@ -60,7 +60,7 @@ const GREG = "gregory-lyonnet";
 const siens = donnees.annonces.filter((a) => a.courtier === GREG && a.photos.length);
 
 // ── Les références ─────────────────────────────────────────────
-console.log("— références —");
+console.log("Références");
 const FORME = /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/;
 const toutes = [...donnees.annonces, ...(donnees.masquees || [])].map((a) => normaliserReference(a.reference));
 cas("chaque bien a sa référence, et aucune n'est en double", toutes.every(Boolean) && new Set(toutes).size === toutes.length);
@@ -97,7 +97,7 @@ cas("le contrôle du script passe sur la donnée du dépôt",
 }
 
 // ── La vitrine ─────────────────────────────────────────────────
-console.log("\n— vitrine —");
+console.log("\nVitrine");
 fauxGithub(RACINE);
 let res = await appel("/api/gestion/vitrine");
 const tout = JSON.stringify(res.corps);
@@ -143,7 +143,7 @@ if (off) {
 }
 
 // ── « Plus ou moins » ──────────────────────────────────────────
-console.log("\n— plus ou moins —");
+console.log("\nPlus ou moins");
 const chiffre = siens.find((a) => a.transaction === "vente" && chiffresPrix(a.prix).montant);
 const p = chiffresPrix(chiffre.prix);
 const famille = Object.keys(FAMILLES).find((f) => FAMILLES[f].includes(chiffre.categorie));
