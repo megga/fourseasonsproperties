@@ -367,6 +367,13 @@ await statut("le seul cookie d'une fiche privée suffit pour sa propre demande",
 await statut("mais pas pour une demande sur une autre page", demande(COOKIE_BIEN, {}), 403);
 await statut("une demande ne se lit pas en GET", worker.fetch(avecSite("/api/demande"), envDemandes), 405);
 
+// myproperties.ch renvoie vers fourseasonsproperties.ch, à la même adresse.
+for (const hote of ["myproperties.ch", "www.myproperties.ch"]) {
+  const r = await worker.fetch(new Request(`https://${hote}/property/cologny-villa?x=1`), envDemandes);
+  vrai(`${hote} renvoie vers fourseasonsproperties.ch`, r.status === 301
+    && r.headers.get("Location") === "https://fourseasonsproperties.ch/property/cologny-villa?x=1");
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
   console.log("Échecs : " + echecs.join(", "));
