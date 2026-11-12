@@ -72,13 +72,15 @@
     // 1148229631094932) ; tant que Meta refuse de l'envoyer, le rappel attend
     // le prochain message et part avant la réponse.
     "MODELE_RAPPEL": "fsp_rappel",
-    // Les modèles Meta (« utilitaires ») des partenaires, sur le compte du
-    // numéro dédié ; vides tant qu'ils ne sont pas approuvés (textes dans
-    // docs/myproperties/contexte.md). Sans eux, ce qui ne peut partir attend
-    // le prochain message. ACCORD : demander à Greg son choix hors des 24 h ;
-    // REPONSE : dire au partenaire que Greg a du nouveau pour lui, hors des 24 h.
-    "MODELE_ACCORD_PARTENAIRE": "",
-    "MODELE_REPONSE_PARTENAIRE": "",
+    // Les modèles Meta (« utilitaires ») des partenaires, soumis le 12.11.2026
+    // sur le compte WhatsApp « Megga », celui de ce numéro (textes dans
+    // docs/myproperties/contexte.md). Tant que Meta refuse de les envoyer (en
+    // revue, rejetés), ce qui ne peut partir attend le prochain message.
+    // ACCORD (id 1524792499485098) : demander à Greg son choix hors des 24 h ;
+    // REPONSE (id 1564032982155756) : dire au partenaire que Greg a répondu,
+    // hors des 24 h. Un numéro dédié sur un autre compte : les y recréer.
+    "MODELE_ACCORD_PARTENAIRE": "fsp_accord_partenaire",
+    "MODELE_REPONSE_PARTENAIRE": "fsp_reponse_partenaire",
     // La voix d'Alix chez Telnyx : à un vocal, elle répond par un vocal
     // (secret TELNYX_API_KEY). Vivienne en « HD » (Azure Dragon HD) : la même
     // voix que le support MEGGA, mais qui pose l'intonation et l'émotion
