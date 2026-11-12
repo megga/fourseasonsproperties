@@ -52302,6 +52302,70 @@
           "Exquisite 4BR Villa | Burj Khalifa View | Move in Now, photo 22 of 22"
         ]
       }
+    },
+    {
+      "slug": "corsier-annieres-greg-julien",
+      "titre": "Annières, Greg, Julien",
+      "localite": "Corsier",
+      "adresse": "1247 Annières, Genève",
+      "categorie": "Maison",
+      "prix": "CHF 10’000’000.-",
+      "accroche": "Maison pieds dans l'eau de 300 m² avec 8 chambres, à Annières.",
+      "description": [
+        "Maison de 300 m² située à Annières, les pieds dans l'eau.",
+        "Elle compte 8 chambres."
+      ],
+      "cles": [
+        "300 m²",
+        "8",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Maison"
+        ],
+        [
+          "Chambres",
+          "8"
+        ],
+        [
+          "Surface habitable",
+          "300 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "corsier",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "Annières, Greg, Julien",
+        "adresse": "1247 Annières, Geneva",
+        "accroche": "Waterside house of 300 m² with 8 bedrooms, in Annières.",
+        "cles": [
+          "300 m²",
+          "8",
+          "—",
+          "—"
+        ],
+        "description": [
+          "House of 300 m² located in Annières, right on the water.",
+          "It has 8 bedrooms."
+        ],
+        "details": [
+          null,
+          "8",
+          "300 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 10,000,000"
+      }
     }
   ]
 }
