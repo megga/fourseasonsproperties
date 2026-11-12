@@ -111,6 +111,12 @@ jobs:
             rm -rf "${DEPLOY_DIR}/${d}" "${DEPLOY_DIR}/en/${d}"
           done
 
+          # Plus aucune trace du gabarit d'origine en ligne (Julien, 12.11.2026) :
+          # son moteur, ses attributs, ses noms et ses fichiers sont retirés ou
+          # renommés sur la copie qui part, puis le script vérifie qu'il ne reste
+          # rien, ni aucune référence brisée. Il s'arrête en erreur sinon.
+          python3 scripts/myproperties-mise-en-ligne.py "${DEPLOY_DIR}"
+
           echo "Fichiers à déployer : $(find "${DEPLOY_DIR}" -type f | wc -l)"
           echo "Poids : $(du -sh "${DEPLOY_DIR}" | cut -f1)"
 

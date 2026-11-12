@@ -46,6 +46,22 @@ prestige à Genève, sur La Côte vaudoise et en Haute-Savoie. Le site vit dans
   de courtiers. Le français à la racine, l'anglais dans `templates/myproperties/en` —
   soit 156 pages servies. Voir §3.
 
+- **En ligne, plus aucune trace du gabarit d'origine** (Julien, 12.11.2026).
+  Le dépôt garde la structure du gabarit, sur laquelle travaille la chaîne ;
+  au déploiement, `scripts/myproperties-mise-en-ligne.py` la retire de la
+  copie qui part (`_site`) : moteur (`js/runtime.js`, jQuery) remplacé par
+  `js/myproperties-site.js` (galerie photo, demande d'information),
+  attributs et états de départ des animations retirés, classes et
+  identifiants renommés (`fs-…`), images et fontes à identifiant d'export
+  renommées (images sous `images/charte/`), feuille sous `css/myproperties.css`.
+  Il vérifie ensuite qu'il ne reste rien, ni aucune référence brisée, et
+  arrête le déploiement sinon. Pour voir en local ce qui part :
+  `python3 scripts/myproperties-mise-en-ligne.py <copie>` sur une copie.
+- **Les demandes d'information** des fiches partaient chez l'hébergeur
+  d'origine du gabarit ; elles arrivent désormais au site (`/api/demande`,
+  `gestion/demandes.mjs`), d'un visiteur admis seulement, et sont rangées
+  dans R2 sous `demandes/<jour>/…json`. Reste à décider comment Grégory les
+  reçoit (WhatsApp, gestion).
 - **Depuis le 12.11.2026, le site tient en une page** (demande de Grégory,
   maquette « concept A » choisie par Julien) : l'accueil est le **portefeuille**
   — tous les biens en cartes, filtres par destination et par vente ou location,

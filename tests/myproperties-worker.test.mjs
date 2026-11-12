@@ -30,7 +30,7 @@ const WORKER = path.join(ICI, "..", "templates", "myproperties", "_worker.js");
 
 // Le corps reprend la forme du vrai 401.html : ce sont ces ancres-là que le
 // worker retouche — les chemins relatifs du gabarit, la phrase d'accroche, le
-// champ caché du chemin, et l'encart d'erreur que Webflow masque en CSS.
+// champ caché du chemin, et l'encart d'erreur que le gabarit masque en CSS.
 const PAGE_401 =
   '<html><head><link href="css/myproperties.css" rel="stylesheet"/></head><body>' +
   '<a href="about">À propos</a>' +
@@ -38,7 +38,7 @@ const PAGE_401 =
   '<form action="/__acces" method="post">' +
   '<p class="paragraph-large mg-top-small">Ce bien est diffusé de manière ' +
   'confidentielle.</p>' +
-  '<input name="path" type="hidden" value="&lt;%WF_FORM_VALUE_PATH%&gt;"/>' +
+  '<input name="path" type="hidden" value="__chemin__"/>' +
   '<div class="error-message-wrapper text-center w-password-page w-form-fail">' +
   '<div>Mot de passe incorrect. Merci de réessayer.</div></div>' +
   '</form></body></html>';
@@ -341,6 +341,31 @@ await statut("les photos de B restent fermées",
   worker2.fetch(requete("/images/b-01.jpg", { headers: { Cookie: cookieA } }), env2), 401);
 await statut("le mot de passe de A n'ouvre pas B",
   worker2.fetch(connexion({ pass: "mot-de-passe-a", path: "/property/bien-b" }), env2), 401);
+
+// ── Les demandes d'information des fiches ─────────────────────
+console.log("\n— les demandes d'information arrivent au site, pas ailleurs —");
+const COOKIE_BIEN = ((await worker.fetch(connexion({ pass: MOT_DE_PASSE, path: FICHE }), env))
+  .headers.get("Set-Cookie") || "").split(";")[0];
+const rangees = new Map();
+const envDemandes = { ...env, PHOTOS: { put: async (cle, octets) => rangees.set(cle, JSON.parse(new TextDecoder().decode(octets))) } };
+const demande = (cookie, champs, accept = "application/json") => worker.fetch(requete("/api/demande", {
+  method: "POST", headers: { ...(cookie ? { Cookie: cookie } : {}), Accept: accept },
+  body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", Telephone: "+41 22 000 00 00", chemin: "/property/cologny-demeure-de-prestige-vue-lac", langue: "fr", ...champs }),
+}), envDemandes);
+await statut("une demande sans être entré sur le site est refusée", demande("", {}), 403);
+await statut("une adresse e-mail invalide est refusée", demande(COOKIE_SITE, { Email: "pas-une-adresse" }), 400);
+await statut("une demande d'un visiteur admis est reçue", demande(COOKIE_SITE, {}), 201);
+const [cleDemande, contenu] = [...rangees.entries()][0] || [];
+vrai("elle est rangée dans R2, sous une clé que le site ne sert pas",
+  /^demandes\/\d{4}-\d{2}-\d{2}\/.+\.json$/.test(cleDemande || "") && contenu?.nom === "Jeanne Martin"
+  && contenu?.email === "jeanne@exemple.ch" && contenu?.chemin === "/property/cologny-demeure-de-prestige-vue-lac");
+const sansJs = await demande(COOKIE_SITE, {}, "text/html");
+vrai("sans JavaScript, le visiteur revient sur la fiche", sansJs.status === 303
+  && sansJs.headers.get("Location") === "/property/cologny-demeure-de-prestige-vue-lac");
+await statut("le seul cookie d'une fiche privée suffit pour sa propre demande",
+  demande(COOKIE_BIEN, { chemin: FICHE }), 201);
+await statut("mais pas pour une demande sur une autre page", demande(COOKIE_BIEN, {}), 403);
+await statut("une demande ne se lit pas en GET", worker.fetch(avecSite("/api/demande"), envDemandes), 405);
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
