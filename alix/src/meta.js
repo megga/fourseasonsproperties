@@ -51,6 +51,8 @@ function lire(m) {
     texte: (texte ?? "").trim().slice(0, 4000),
     joint: GENRES[m.type] ?? "",
     envoye: Number(m.timestamp ?? 0) * 1000,
+    // Le bouton d'un modèle (« Voir la réponse » d'une demande d'information) : sa charge.
+    ...(m.type === "button" && m.button?.payload ? { bouton: String(m.button.payload).slice(0, 200) } : {}),
     ...(m.type === "audio" && m.audio?.id ? { vocal: String(m.audio.id) } : {}),
     // Une photo ou un document : son identifiant chez Meta, pour le télécharger plus tard.
     ...(x?.id ? { media: { id: String(x.id), genre: m.type, type: String(x.mime_type ?? "").slice(0, 80), ...(x.filename ? { nom: String(x.filename).slice(0, 120) } : {}) } } : {}),
@@ -70,6 +72,24 @@ async function envoyer(env, message) {
 // WhatsApp limite un texte à 4096 caractères.
 export const envoyerTexte = (env, vers, texte) =>
   envoyer(env, { recipient_type: "individual", to: chiffres(vers), type: "text", text: { preview_url: false, body: String(texte).slice(0, 4096) } });
+
+// Un modèle approuvé par Meta, seul permis hors des 24 heures qui suivent le
+// dernier message de la personne. Variables du corps dans l'ordre ; la charge
+// revient avec le bouton de réponse rapide quand la personne le touche.
+export const envoyerModele = (env, vers, nom, langue, variables, charge) =>
+  envoyer(env, {
+    recipient_type: "individual",
+    to: chiffres(vers),
+    type: "template",
+    template: {
+      name: nom,
+      language: { code: langue },
+      components: [
+        { type: "body", parameters: variables.map((text) => ({ type: "text", text })) },
+        ...(charge ? [{ type: "button", sub_type: "quick_reply", index: "0", parameters: [{ type: "payload", payload: charge }] }] : []),
+      ],
+    },
+  });
 
 // Un document déposé chez Meta (un PDF), avec son nom de fichier et une légende.
 export const envoyerDocument = (env, vers, id, nom, legende) =>

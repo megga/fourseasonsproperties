@@ -11,6 +11,13 @@
 // mot de passe, ou sur la fiche privée dont il a celui-là. Le formulaire n'est
 // visible que derrière ces portes ; ce qui arrive d'ailleurs est refusé.
 //
+// Depuis le 13.11.2026, elle part aussi au courtier du bien sur WhatsApp,
+// par Alix (Worker fourseasons-alix, alix/src/demandes.js) : une liaison de
+// service du projet Pages, ALIX, vers ce Worker, qui n'a pas d'adresse
+// publique. Le site n'attend pas Alix pour répondre au visiteur, et une
+// demande qu'Alix n'a pas transmise reste dans R2. Sans la liaison, ou sans
+// GESTION_ALIX_CLE, rien ne part.
+//
 // Importé par _worker.js. Le navigateur envoie en arrière-plan et attend du
 // JSON (js/myproperties-site.js) ; sans JavaScript, le formulaire poste et la
 // réponse ramène le visiteur sur la page.
@@ -19,7 +26,7 @@ export const CHEMIN_DEMANDE = "/api/demande";
 
 const COURRIEL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
-export async function recevoirDemande(request, env, { admis }) {
+export async function recevoirDemande(request, env, { admis, attendre = () => {} }) {
   if (request.method !== "POST") {
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
   }
@@ -57,7 +64,22 @@ export async function recevoirDemande(request, env, { admis }) {
   const cle = `demandes/${recue.slice(0, 10)}/${recue.replace(/[:.]/g, "-")}-${hasard}.json`;
   await env.PHOTOS.put(cle, new TextEncoder().encode(JSON.stringify({ ...demande, recue })),
     { httpMetadata: { contentType: "application/json" } });
+  if (env.ALIX && String(env.GESTION_ALIX_CLE || "").length >= 32) attendre(transmettre(env, { ...demande, recue, cle }));
   return repondre(request, 201, null, demande.chemin);
+}
+
+/** La demande à Alix, avec la clé qu'elle partage déjà avec la gestion. */
+async function transmettre(env, demande) {
+  try {
+    const r = await env.ALIX.fetch("https://fourseasons-alix/demande", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.GESTION_ALIX_CLE}`, "Content-Type": "application/json" },
+      body: JSON.stringify(demande),
+    });
+    if (!r.ok) console.error("demande non transmise à Alix", r.status, (await r.text()).slice(0, 200));
+  } catch (e) {
+    console.error("demande non transmise à Alix", e.message);
+  }
 }
 
 function repondre(request, statut, erreur, retour) {

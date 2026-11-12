@@ -115,7 +115,7 @@ const INTRO_SITE_EN =
   '<span class="text-no-wrap">given.</span>';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (relevantDeLaGestion(url.pathname)) {
@@ -132,6 +132,7 @@ export default {
     // sur la fiche privée qu'il a ouverte.
     if (url.pathname === CHEMIN_DEMANDE) {
       return recevoirDemande(request, env, {
+        attendre: (promesse) => ctx?.waitUntil(promesse),
         admis: async (chemin) => {
           const visee = bienDe(chemin);
           const motDuBien = visee ? await motDePasseDe(env, visee) : "";

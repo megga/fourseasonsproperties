@@ -4,6 +4,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { repondre } from "./agent.js";
 import { compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
+import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "./demandes.js";
 import { envoyerTexte, marquerLu } from "./meta.js";
 import { transcrire } from "./vocal.js";
 import { composerMessage, dateLongue, jour } from "./message.js";
@@ -26,12 +27,26 @@ export class Conversation extends DurableObject {
     const vus = (await s.get("vus")) ?? [];
     if (m.id && vus.includes(m.id)) return false; // Meta peut renvoyer un webhook
     if (m.id) await s.put("vus", [...vus, m.id].slice(-200));
+    // Le dernier message de la personne ouvre 24 heures de messages libres.
+    await s.put("entrant", m.envoye || Date.now());
     const attente = (await s.get("attente")) ?? [];
-    attente.push({ id: m.id, texte: m.texte, joint: m.joint, vocal: m.vocal, media: m.media });
+    attente.push({ id: m.id, texte: m.texte, joint: m.joint, vocal: m.vocal, media: m.media, bouton: m.bouton });
     await s.put("attente", attente);
     await s.put("numero", m.de);
     await s.setAlarm(Date.now() + REGROUPEMENT);
     return true;
+  }
+
+  // Une demande d'information du site, pour le courtier de ce numéro (demandes.js).
+  async demande(item) {
+    const s = this.ctx.storage;
+    const liste = (await s.get("demandes")) ?? [];
+    if (liste.some((d) => d.id === item.id)) return "deja";
+    if (!(await s.get("numero"))) await s.put("numero", item.numero);
+    const ouverte = Date.now() - ((await s.get("entrant")) ?? 0) < FENETRE;
+    const etat = await livrerDemande(this.env, item.numero, item, ouverte);
+    await s.put("demandes", [...liste, { ...item, livree: etat === "livree" }].slice(-20));
+    return etat;
   }
 
   async alarm() {
@@ -69,6 +84,17 @@ export class Conversation extends DurableObject {
       await marquerLu(env, dernier).catch((e) => console.error("WhatsApp", e.message));
       this.ecrit = setInterval(() => marquerLu(env, dernier).catch(() => {}), ECRIT);
     }
+    // Les demandes d'information pas encore livrées partent maintenant que la
+    // conversation est rouverte ; le bouton « Voir la réponse » renvoie la sienne.
+    const demandes = (await s.get("demandes")) ?? [];
+    const touchees = attente.filter((a) => a.bouton?.startsWith(CHARGE)).map((a) => a.bouton.slice(CHARGE.length));
+    const aLivrer = demandes.filter((d) => !d.livree || touchees.includes(d.id));
+    for (const d of aLivrer) {
+      await livrerTextes(env, numero, d).then(() => (d.livree = true)).catch((e) => console.error("demande", e.message));
+    }
+    if (aLivrer.length) await s.put("demandes", demandes);
+    if (touchees.length === attente.length) return; // seulement le bouton : rien d'autre à dire
+
     for (const a of attente) {
       if (!a.vocal) continue;
       const dit = await transcrire(env, a.vocal).catch((e) => (console.error("vocal", e.message), ""));
@@ -77,7 +103,7 @@ export class Conversation extends DurableObject {
 
     const texte = composerMessage(attente, session.annonces.medias);
     const avant = session.historique.length;
-    session.historique.push({ role: "user", content: texte }, { role: "system", content: contexteAnnonces(session.annonces, maintenant, dateLongue) });
+    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime())].filter(Boolean).join("\n") });
     let reponse = "";
     try {
       const r = await repondre({
