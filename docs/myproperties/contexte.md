@@ -523,8 +523,9 @@ gestion du numéro, et a donc ses droits.
 | `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
 | `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
 | `src/memoire.js` | la mémoire durable : table `souvenirs`, outils retenir, oublier, souvenirs |
+| `src/initiative.js` | les rappels demandés (`schedule()` du SDK) et le point demandé |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
-| `test/` | 85 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
+| `test/` | 91 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`) |
 
 **La mémoire.** Alix retient ce que la personne lui dit ou confirme et qui
 servira plus tard (un client et ses critères, une préférence, une affaire en
@@ -534,6 +535,15 @@ effacé après 12 heures. Les souvenirs utiles lui sont rappelés à chaque
 message (tous, tant qu'il y en a moins de 40). Chaque souvenir garde son sens
 (Workers AI, `@cf/baai/bge-m3`, multilingue) : « le britannique au bord du
 Léman » retrouve « M. Smith, anglais, vue lac ». Jamais de mot de passe.
+
+**Rappels et point, seulement à la demande.** « Rappelle-moi jeudi de
+relancer M. X » : Alix planifie le rappel (`schedule()` du SDK) et l'envoie à
+l'heure dite. WhatsApp n'accepte un message libre que dans les 24 heures qui
+suivent le dernier message de la personne : au-delà, le rappel part par le
+modèle Meta `MODELE_RAPPEL` s'il est réglé et approuvé, sinon il attend son
+prochain message et part avant la réponse. « Fais-moi le point » : demandes
+du site des 7 derniers jours, ses annonces sans photo ou masquées, affaires en
+cours et clients en mémoire, rappels prévus. Jamais de point automatique.
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
 une annonce du site ou les photos et la description envoyées dans la

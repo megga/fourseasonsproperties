@@ -8,8 +8,9 @@ import { Agent } from "agents";
 import { repondre } from "./agent.js";
 import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memoire.js";
+import { CONSIGNES_INITIATIVE, NOMS_INITIATIVE, OUTILS_INITIATIVE, annulerRappel, contexteRappels, point, rappeler, texteRappel } from "./initiative.js";
 import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "./demandes.js";
-import { envoyerAudio, envoyerTexte, marquerLu, televerserMedia } from "./meta.js";
+import { envoyerAudio, envoyerModele, envoyerTexte, marquerLu, televerserMedia } from "./meta.js";
 import { transcrire } from "./vocal.js";
 import { aEcrire, dire, sePrete, voixDisponible } from "./voix.js";
 import { pourLaVoix } from "./oral.js";
@@ -73,6 +74,35 @@ export class Conversation extends Agent {
     return etat;
   }
 
+  // Un rappel demandé par la personne (outil rappeler), à son heure. Dans les
+  // 24 heures de WhatsApp, un message libre ; au-delà, le modèle Meta
+  // MODELE_RAPPEL s'il est réglé ; sinon, il attend son prochain message.
+  async rappel(payload) {
+    const s = this.ctx.storage;
+    const env = this.env;
+    const numero = await s.get("numero");
+    const quoi = String(payload?.quoi || "");
+    if (!numero || !quoi) return;
+    if (Date.now() - ((await s.get("entrant")) ?? 0) < FENETRE) {
+      try {
+        await envoyerTexte(env, numero, sansArtefacts(texteRappel(quoi)));
+        return;
+      } catch (e) {
+        console.error("rappel, message libre refusé", e.message);
+      }
+    }
+    if (env.MODELE_RAPPEL) {
+      try {
+        await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", [sansArtefacts(quoi)]);
+        return;
+      } catch (e) {
+        console.error("rappel, modèle refusé", e.message);
+      }
+    }
+    console.warn("rappel en attente du prochain message");
+    await s.put("rappelsDus", [...((await s.get("rappelsDus")) ?? []), quoi].slice(-20));
+  }
+
   // La tâche planifiée par regrouper().
   async lireAttente() {
     const s = this.ctx.storage;
@@ -118,6 +148,12 @@ export class Conversation extends Agent {
       await livrerTextes(env, numero, d).then(() => (d.livree = true)).catch((e) => console.error("demande", e.message));
     }
     if (aLivrer.length) await s.put("demandes", demandes);
+    // Les rappels échus hors des 24 heures partent avant la réponse.
+    const dus = (await s.get("rappelsDus")) ?? [];
+    if (dus.length) {
+      await s.put("rappelsDus", []);
+      for (const quoi of dus) await envoyerTexte(env, numero, sansArtefacts(texteRappel(quoi))).catch((e) => console.error("rappel", e.message));
+    }
     if (touchees.length === attente.length) return; // seulement le bouton : rien d'autre à dire
 
     for (const a of attente) {
@@ -129,7 +165,7 @@ export class Conversation extends Agent {
     const vocal = attente.some((a) => a.transcrit);
     const texte = composerMessage(attente, session.annonces.medias) + (vocal ? "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]" : "");
     const avant = session.historique.length;
-    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime())].filter(Boolean).join("\n") });
+    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules())].filter(Boolean).join("\n") });
     // Les souvenirs utiles rejoignent les consignes de ce tour seulement :
     // l'historique ne les garde pas, ils sont relus à chaque message.
     const memoire = new Memoire(this.sql.bind(this), env);
@@ -140,9 +176,14 @@ export class Conversation extends Agent {
         cle: env.DEEPSEEK_API_KEY,
         modele: env.MODELE,
         historique: session.historique,
-        consignes: [CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE, rappel].filter(Boolean).join("\n\n"),
-        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE],
-        executer: (nom, e) => (console.log("outil", nom), NOMS_MEMOIRE.has(nom) ? memoire.outil(nom, e) : outilAnnonces(env, nom, e, session.annonces)),
+        consignes: [CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE, rappel].filter(Boolean).join("\n\n"),
+        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE],
+        executer: (nom, e) => {
+          console.log("outil", nom);
+          if (NOMS_MEMOIRE.has(nom)) return memoire.outil(nom, e);
+          if (NOMS_INITIATIVE.has(nom)) return this.initiative(nom, e, { compte, demandes, memoire });
+          return outilAnnonces(env, nom, e, session.annonces);
+        },
       });
       reponse = r.texte;
       if (!reponse) console.warn("réponse vide", r.arret);
@@ -162,6 +203,14 @@ export class Conversation extends Agent {
     if (!parle || aEcrire(dite)) await envoyerTexte(env, numero, dite).catch((e) => console.error("WhatsApp", e.message));
     session.derniere = Date.now();
     await s.put("session", session);
+  }
+
+  /** Les outils de l'initiative : rappels et point. */
+  async initiative(nom, e, { compte, demandes, memoire }) {
+    if (nom === "rappeler") return rappeler(this, e);
+    if (nom === "annuler_rappel") return annulerRappel(this, e.id);
+    if (nom === "point") return point({ env: this.env, compte, demandes, memoire, taches: await this.listSchedules() });
+    throw new Error(`outil inconnu : ${nom}`);
   }
 
   /** Le vocal d'Alix : true s'il est parti. */
