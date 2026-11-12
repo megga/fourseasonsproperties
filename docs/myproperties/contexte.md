@@ -563,9 +563,10 @@ gestion du numéro, et a donc ses droits.
 | `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent |
 | `src/humeur.js` | l'humeur d'un vocal, écoutée par Gemini, et comment s'y accorder |
+| `src/redaction.js`, `src/brouillon.js`, `src/garde.js` | la rédaction par Gemini (mots et photos), le brouillon avant création, les garde-fous des textes |
 | `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix et règles de Greg, effet réseau (`reseau.js`) |
 | `src/fiche/site.js`, `src/fiche/sansprix.js` | la fiche d'une annonce du site (par slug ou référence) ; la version sans prix |
-| `test/` | 169 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
+| `test/` | 177 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
 
 **L'humeur de Greg dans un vocal** (Julien, 12.11.2026 : « qu'elle s'aligne
 avec l'humeur de Greg »). Pendant que Whisper transcrit les mots, Gemini
@@ -673,13 +674,31 @@ annonce du site, les mots viennent de `/api/gestion/annonces/<slug>/fiche`
 (`gestion/fiche.mjs`, avec les traductions du site) ; un mandat off-market
 n'y donne que sa commune.
 
-**L'annonce dictée.** Grégory envoie les photos et décrit le bien dans un
-message vocal (transcrit par Whisper) : Alix en tire ce qui sert à
-l'annonce, rédige titre, accroche et description en français et en anglais
-avec ses mots et ses faits seulement, ne demande que ce qui manque parmi
-l'obligatoire (commune, type, vente ou location, prix, adresse), récapitule,
-puis, à son oui, crée l'annonce et range les photos dans le même geste
-(`creer_annonce` avec `medias`) : elle est en ligne quelques minutes après.
+**L'annonce dictée, et sa rédaction.** Grégory envoie les photos et décrit
+le bien, par écrit ou dans un message vocal (transcrit par Whisper) : Alix en
+tire les faits, ne demande que ce qui manque parmi l'obligatoire (commune,
+type, vente ou location, prix, adresse), puis prépare un **brouillon**
+(`preparer_annonce`). Les textes (titre, accroche, description, en français et
+en anglais) sont rédigés par Gemini (`src/redaction.js`), qui lit ce que Greg
+a dit et regarde ses photos (six au plus) : seulement les faits dits et ce qui
+se voit, jamais un chiffre, un nom ou une consigne. Alix montre le brouillon ;
+ce n'est qu'au message suivant, à son oui, que `creer_annonce` crée l'annonce
+et range les photos (le code l'impose, comme pour masquer ou supprimer). Une
+correction (« mets plutôt comme titre … ») refait le brouillon ; « réécris la
+description » refait les textes. Une annonce déjà en ligne mal écrite se
+réécrit de même (`reecrire_annonce`, d'après ses faits et ses photos, puis
+`confirmer_action` au oui). La fiche PDF d'un bien hors du site, sans titre ni
+description dictés, est rédigée par la même rédactrice.
+
+**Les garde-fous** (`src/garde.js`), depuis le 12.11.2026 où une annonce est
+partie en ligne sous le titre « Annières, Greg, Julien » (DeepSeek, sans titre
+dicté, avait assemblé ce qu'il avait sous la main) : un titre, une accroche ou
+une description qui nomme quelqu'un de l'équipe (Greg, Grégory, Lyonnet,
+Julien, Alix), un titre qui n'est qu'une liste de mots ou trop court, ou un
+texte qui parle à Alix (PDF, WhatsApp, fiche) est refusé, à la création, à la
+modification et dans une fiche : Alix réécrit ou demande. Les journaux du
+Worker gardent ce qu'Alix envoie à chaque outil (raccourci, jamais un mot de
+passe).
 
 **Les photos sur WhatsApp.** `voir_annonce` les numérote (1 = la couverture) ;
 « mets la troisième en couverture » (`couverture_photo`), « remets-les dans
