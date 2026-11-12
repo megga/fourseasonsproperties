@@ -100,6 +100,18 @@ cas("Alix a les droits du compte au nom duquel elle agit",
 cas("le résumé donne communes, types et équipements possibles",
   res.corps.choix.communes.some((c) => c.slug === "marbella") && res.corps.choix.categories.includes("Villa")
   && res.corps.annonces.length === gh.donnees().annonces.length && !JSON.stringify(res.corps).includes("cle_acces"));
+{
+  // Les chiffres en nombres, pour la recherche par critères d'Alix (chercher_biens).
+  const parSlug = (slug) => res.corps.annonces.find((a) => a.slug === slug);
+  const demeure = parSlug("cologny-demeure-de-prestige-vue-lac");
+  const louee = res.corps.annonces.find((a) => /\/mois$/.test(a.prix));
+  const chiffree = res.corps.annonces.find((a) => /^CHF [\d’]+\.-$/.test(a.prix));
+  cas("le résumé donne prix, chambres, surface, terrain et équipements en nombres",
+    demeure.montant === null && demeure.chambres === 6 && demeure.pieces === 18 && demeure.surface === 960 && demeure.terrain === 3000
+    && demeure.equipements.includes("pool") && demeure.transaction === "vente"
+    && louee.periode === "mois" && louee.montant === Number(louee.prix.split("/")[0].replace(/[^\d]/g, "")) && louee.devise === "CHF"
+    && chiffree.montant === Number(chiffree.prix.replace(/[^\d]/g, "")) && chiffree.periode === null);
+}
 
 // ── Créer ──────────────────────────────────────────────────────
 console.log("\n— créer —");

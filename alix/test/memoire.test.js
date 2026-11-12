@@ -79,7 +79,7 @@ test("une conversation : DeepSeek retient, et le souvenir revient au tour suivan
   const c = new Conversation({ storage: { get: async (k) => m.get(k), put: async (k, v) => m.set(k, structuredClone(v)) } }, env);
   await c.deposer({ id: "m1", de: "+41791252627", texte: "Retiens : M. Smith cherche une vue lac.", envoye: Date.now() });
   await c.lancer();
-  assert.ok(appels[0].tools.some((t) => t.function.name === "retenir"));
+  assert.deepEqual(["retenir", "rappeler", "point", "chercher_biens"].filter((n) => !appels[0].tools.some((t) => t.function.name === n)), []);
   assert.equal(appels[1].messages.at(-1).content, "Retenu (souvenir 1).");
   // L'historique est effacé : le souvenir reste et revient dans les consignes.
   m.delete("session");

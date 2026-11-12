@@ -271,14 +271,32 @@ export async function imageGestion(env, requete) {
   return new Response(objet.body, { headers: entetes });
 }
 
-/** Une ligne par annonce : de quoi la reconnaître sans tout charger. */
+/** Une ligne par annonce : de quoi la reconnaître sans tout charger, et la
+ *  chercher par critères (Alix, chercher_biens) : les chiffres en nombres. */
 function resume(a) {
   return {
     slug: a.slug, titre: a.titre, localite: a.localite, adresse: a.adresse, categorie: a.categorie,
     transaction: a.transaction, prix: a.prix, reference: a.reference || null, courtier: a.courtier,
     photos: (a.photos || []).length, documents: (a.documents || []).length,
     enLigne: (a.photos || []).length > 0, offMarket: !!a.prive,
+    ...chiffresPrix(a.prix),
+    chambres: detailNombre(a, "Chambres"), pieces: detailNombre(a, "Pièces"),
+    surface: detailNombre(a, "Surface habitable"), terrain: detailNombre(a, "Surface du terrain"),
+    equipements: a.equipements || [],
   };
+}
+
+// « CHF 30’000.-/mois » : 30000, CHF, mois ; « Prix sur demande » : montant null.
+function chiffresPrix(prix) {
+  const texte = String(prix || "");
+  const montant = /\d/.test(texte) ? Number(texte.replace(/\/.*$/, "").replace(/[^\d]/g, "")) : null;
+  return { montant, devise: /^(EUR|AED)/.exec(texte)?.[1] || "CHF", periode: /\/\s*(mois|semaine|jour|an)\b/.exec(texte)?.[1] || null };
+}
+
+function detailNombre(a, cle) {
+  const ligne = (a.details || []).find((d) => d[0] === cle);
+  const n = ligne ? parseInt(String(ligne[1]).replace(/[^\d]/g, ""), 10) : NaN;
+  return Number.isFinite(n) ? n : null;
 }
 
 /** Les fichiers envoyés : le corps brut (un fichier), ou un formulaire

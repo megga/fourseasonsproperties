@@ -117,6 +117,6 @@ export async function point({ env, compte, demandes, memoire, taches, maintenant
   const rappels = contexteRappels(taches);
   parties.push(rappels || "Rappels prévus : aucun.");
   const clients = souvenirs.filter((s) => s.sujet === "client");
-  if (clients.length) parties.push(`Clients en mémoire (${clients.length}) :\n${clients.slice(0, 20).map((s) => `- ${s.texte} (souvenir ${s.id})`).join("\n")}\nPour chacun dont les critères sont clairs, cherche les biens qui lui correspondent avant de résumer.`);
+  if (clients.length) parties.push(`Clients en mémoire (${clients.length}) :\n${clients.slice(0, 20).map((s) => `- ${s.texte} (souvenir ${s.id})`).join("\n")}\nPour chacun dont les critères sont clairs, chercher_biens avec ses critères avant de résumer : dis quel bien lui correspond, s'il y en a un.`);
   return parties.join("\n\n");
 }
