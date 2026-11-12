@@ -28,6 +28,17 @@
       radial-gradient(circle at 8% 60%, rgba(169, 204, 255, .5) 0 6%, transparent 7%),
       radial-gradient(circle at 64% 90%, rgba(114, 165, 241, .35) 0 7%, transparent 8%);
     filter: blur(38px);
+    animation: derive 22s ease-in-out infinite alternate;
+  }
+  /* Le mouvement : les lumières dérivent lentement, la carte arrive en fondu. */
+  @keyframes derive { to { transform: translate3d(3%, -2%, 0) scale(1.05); } }
+  @keyframes entree { from { opacity: 0; transform: translateY(14px); } }
+  main { animation: entree .8s cubic-bezier(.2, .7, .2, 1) both; }
+  .ok.visible, .erreur.visible { animation: fondu .3s ease; }
+  @keyframes fondu { from { opacity: 0; transform: translateY(4px); } }
+  button { transition: background-color .2s ease; }
+  @media (prefers-reduced-motion: reduce) {
+    body::before, main, .ok.visible, .erreur.visible, .tourne { animation: none; }
   }
   main {
     position: relative; z-index: 1; width: 100%; max-width: 400px; background: var(--papier);

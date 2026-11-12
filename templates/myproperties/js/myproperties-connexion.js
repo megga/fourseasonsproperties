@@ -105,11 +105,29 @@
       });
   });
 
-  fenetre.querySelector("[data-cx-fermer]").addEventListener("click", function () {
-    fenetre.close();
+  // La fermeture s'anime : cx-ferme le temps de la sortie, puis close().
+  var calme = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function ferme() {
+    if (!fenetre.open || fenetre.classList.contains("cx-ferme")) return;
+    if (calme) {
+      fenetre.close();
+      return;
+    }
+    fenetre.classList.add("cx-ferme");
+    setTimeout(function () {
+      fenetre.classList.remove("cx-ferme");
+      fenetre.close();
+    }, 200);
+  }
+
+  fenetre.querySelector("[data-cx-fermer]").addEventListener("click", ferme);
+  // Échap passe aussi par l'animation.
+  fenetre.addEventListener("cancel", function (evenement) {
+    evenement.preventDefault();
+    ferme();
   });
   // Un clic sur le voile, hors de la boîte, ferme aussi.
   fenetre.addEventListener("click", function (evenement) {
-    if (evenement.target === fenetre) fenetre.close();
+    if (evenement.target === fenetre) ferme();
   });
 })();

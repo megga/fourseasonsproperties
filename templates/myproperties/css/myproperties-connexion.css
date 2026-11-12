@@ -211,8 +211,83 @@
   outline-offset: 2px;
 }
 
+/* ── Le mouvement ─────────────────────────────────────────────
+ * La fenêtre monte et s'éclaircit, le flou s'installe derrière ; à la
+ * fermeture, l'inverse (js/myproperties-connexion.js pose cx-ferme le temps
+ * de l'animation). Un changement d'état (formulaire, connecté, message
+ * d'erreur) arrive en fondu. */
+
+.cx[open] {
+  animation: cx-entree .32s cubic-bezier(.2, .7, .2, 1);
+}
+
+.cx[open]::backdrop {
+  animation: cx-voile .4s ease;
+}
+
+.cx.cx-ferme {
+  animation: cx-sortie .2s ease forwards;
+}
+
+.cx.cx-ferme::backdrop {
+  animation: cx-voile-sortie .2s ease forwards;
+}
+
+.cx-etat:not([hidden]),
+.cx-alerte:not([hidden]) {
+  animation: cx-fondu .3s ease;
+}
+
+.cx-bouton,
+.cx-champ {
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+
+@keyframes cx-entree {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(.98);
+  }
+}
+
+@keyframes cx-sortie {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(.985);
+  }
+}
+
+@keyframes cx-voile {
+  from {
+    background: rgba(255, 255, 255, 0);
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+
+@keyframes cx-voile-sortie {
+  to {
+    background: rgba(255, 255, 255, 0);
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+
+@keyframes cx-fondu {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  [data-cx-cours]:not([hidden])::before {
+  [data-cx-cours]:not([hidden])::before,
+  .cx[open],
+  .cx[open]::backdrop,
+  .cx.cx-ferme,
+  .cx.cx-ferme::backdrop,
+  .cx-etat:not([hidden]),
+  .cx-alerte:not([hidden]) {
     animation: none;
   }
 }

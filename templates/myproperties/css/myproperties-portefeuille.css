@@ -204,7 +204,6 @@ body {
   overflow: hidden;
   color: inherit;
   text-decoration: none;
-  transition: box-shadow .2s ease, border-color .2s ease;
 }
 
 .pf-lien:hover {
@@ -225,7 +224,6 @@ body {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform .5s ease;
 }
 
 .pf-lien:hover .pf-visuel img {
@@ -393,20 +391,10 @@ body {
   color: var(--pf-ciel);
 }
 
-@media (max-width: 479px) {
-  .pf-tete {
-    padding: 48px 16px 32px;
-  }
-
-  .pf-filtres-dedans,
-  .pf-liste,
-  .pf-contact-dedans {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-
-  /* La barre des filtres reste collée en haut de l'écran : sur un téléphone,
-   * les destinations tiennent sur une ligne qu'on fait défiler du doigt. */
+/* La barre des filtres reste collée en haut de l'écran : sur tablette et sur
+ * téléphone, les destinations tiennent sur une ligne qu'on fait défiler du
+ * doigt, et les transactions sur la suivante. */
+@media (max-width: 991px) {
   .pf-filtres-dedans {
     padding-top: 12px;
     padding-bottom: 12px;
@@ -428,19 +416,125 @@ body {
     flex: 0 0 auto;
     white-space: nowrap;
   }
+}
+
+@media (max-width: 479px) {
+  .pf-tete {
+    padding: 48px 16px 32px;
+  }
+
+  .pf-filtres-dedans,
+  .pf-liste,
+  .pf-contact-dedans {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
 
   .pf-titre {
     font-size: 26px;
   }
 }
 
+/* ── Le mouvement ─────────────────────────────────────────────
+ * Julien, 12.11.2026 : « pour avoir une meilleure fluidité ». Discret : une
+ * même courbe partout, des durées courtes, rien qui rebondisse. Les cartes
+ * ne sont masquées qu'une fois js/myproperties-portefeuille.js chargé (classe
+ * pf-anime) : sans JavaScript, tout reste visible. */
+
+:root {
+  --pf-courbe: cubic-bezier(.2, .7, .2, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.pf-h1,
+.pf-filtres-dedans {
+  animation: pf-entree .9s var(--pf-courbe) both;
+}
+
+.pf-filtres-dedans {
+  animation-delay: .12s;
+}
+
+@keyframes pf-entree {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.pf-filtre,
+.pf-tx {
+  transition: background-color .25s var(--pf-courbe), color .25s var(--pf-courbe),
+              border-color .25s var(--pf-courbe), box-shadow .25s var(--pf-courbe);
+}
+
+.pf-tx[aria-pressed="true"] {
+  box-shadow: 0 1px 2px rgba(12, 24, 54, .08);
+}
+
+.pf-filtre:active,
+.pf-tx:active {
+  transform: scale(.97);
+}
+
+.pf-anime .pf-carte {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity .7s var(--pf-courbe), transform .7s var(--pf-courbe);
+}
+
+.pf-anime .pf-carte.pf-vue {
+  opacity: 1;
+  transform: none;
+}
+
+.pf-grille {
+  transition: opacity .18s ease;
+}
+
+.pf-grille.pf-fondu {
+  opacity: 0;
+}
+
+.pf-lien {
+  transition: box-shadow .35s var(--pf-courbe), border-color .35s var(--pf-courbe),
+              transform .35s var(--pf-courbe);
+}
+
+.pf-lien:hover {
+  transform: translateY(-3px);
+}
+
+.pf-visuel img {
+  transition: transform .9s var(--pf-courbe);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .pf-h1,
+  .pf-filtres-dedans {
+    animation: none;
+  }
+
   .pf-lien,
-  .pf-visuel img {
+  .pf-visuel img,
+  .pf-filtre,
+  .pf-tx,
+  .pf-grille {
     transition: none;
   }
 
-  .pf-lien:hover .pf-visuel img {
+  .pf-lien:hover,
+  .pf-lien:hover .pf-visuel img,
+  .pf-filtre:active,
+  .pf-tx:active {
     transform: none;
   }
 }
