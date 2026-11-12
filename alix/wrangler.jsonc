@@ -56,9 +56,10 @@
     // Eve, Inviting and Friendly », de la bibliothèque, choisie par Julien
     // (12.11.2026). Vide : Alix parle avec la voix Telnyx.
     "ELEVENLABS_VOIX": "nf4MCGNSdM0hxM95ZBQR",
-    // La voix ElevenLabs pour les réponses en français ; vide : Vivienne HD
-    // chez Telnyx (VOIX), française d'origine.
-    "ELEVENLABS_VOIX_FR": "",
+    // La voix ElevenLabs des réponses en français : « Tessa, Influencer
+    // Girl », à l'essai (Julien, 12.11.2026). Vide : Vivienne HD chez Telnyx
+    // (VOIX), française d'origine.
+    "ELEVENLABS_VOIX_FR": "BAdH0bMfq6VleQGLXj38",
     "ELEVENLABS_MODELE": "eleven_multilingual_v2"
   }
 }
