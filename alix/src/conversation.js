@@ -22,6 +22,7 @@ import { ecouterVocal } from "./vocal.js";
 import { consigneHumeur } from "./humeur.js";
 import { aEcrire, dire, sePrete, voixDisponible } from "./voix.js";
 import { pourLaVoix } from "./oral.js";
+import { ECART, OEIL, choisirReaction, reactionsDuTour } from "./reaction.js";
 import { composerMessage, dateLongue, jour } from "./message.js";
 import { pourWhatsApp, sansArtefacts } from "./typographie.js";
 
@@ -171,6 +172,8 @@ export class Conversation extends Agent {
     } finally {
       clearInterval(this.ecrit);
       this.ecrit = null;
+      await this.reactions?.finir();
+      this.reactions = null;
     }
     if (((await s.get("attente")) ?? []).length) await this.regrouper();
   }
@@ -197,6 +200,9 @@ export class Conversation extends Agent {
       await marquerLu(env, dernier).catch((e) => console.error("WhatsApp", e.message));
       this.ecrit = setInterval(() => marquerLu(env, dernier).catch(() => {}), ECRIT);
     }
+    // Le coup d'œil si le tour traîne, et parfois une réaction d'humeur (reaction.js).
+    this.reactions = reactionsDuTour(env, numero, env.REACTIONS === "oui" ? dernier : null, { delai: Number(env.REACTION_DELAI) || OEIL });
+    this.reactions.armer();
     // Les demandes d'information pas encore livrées partent maintenant que la
     // conversation est rouverte ; le bouton « Voir la réponse » renvoie la sienne.
     const demandes = (await s.get("demandes")) ?? [];
@@ -253,6 +259,11 @@ export class Conversation extends Agent {
     const humeur = attente.findLast((a) => a.humeur)?.humeur ?? null;
     const entendu = attente.map((x) => x.texte).filter(Boolean).join(" ");
     const ecrit = vocal && (PAR_ECRIT.test(entendu) || (session.annonces.offreEcrit === true && OUI.test(entendu)));
+    // Gemini juge, pendant que Claude répond, si le message appelle une réaction ; pas deux de suite.
+    const depuisReaction = (await s.get("depuisReaction")) ?? ECART;
+    const humeurReaction = env.REACTIONS === "oui" && depuisReaction >= ECART && entendu
+      ? choisirReaction(env, { texte: entendu, humeur }).then((emoji) => this.reactions?.humeur(emoji))
+      : null;
     const consigneVocal = ecrit ? "\n[La personne veut le détail par écrit : donne-le en entier et bien présenté ; il partira aussi par écrit, après le vocal.]" : "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]";
     const texte = composerMessage(attente, session.annonces.medias) + (vocal ? consigneVocal : "") + (consigneHumeur(humeur) ? `\n${consigneHumeur(humeur)}` : "");
     const avant = session.historique.length;
@@ -300,6 +311,9 @@ export class Conversation extends Agent {
     if (!parle || ecrit || aEcrire(dite)) await envoyerTexte(env, numero, dite).catch((e) => console.error("WhatsApp", e.message));
     // Le vocal a proposé le détail par écrit : un oui au prochain vocal le fait partir.
     session.annonces.offreEcrit = Boolean(parle && !ecrit && OFFRE_ECRIT.test(orale));
+    await humeurReaction;
+    const reagi = (await this.reactions?.finir()) ?? false;
+    await s.put("depuisReaction", reagi ? 0 : depuisReaction + 1);
     session.derniere = Date.now();
     // La réflexion de Claude est gardée avec ses réponses : une conversation
     // trop lourde pour le stockage repart à neuf, sans perdre médias ni gestes en attente.
