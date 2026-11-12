@@ -76,7 +76,7 @@
     // numéro dédié ; vides tant qu'ils ne sont pas approuvés (textes dans
     // docs/myproperties/contexte.md). Sans eux, ce qui ne peut partir attend
     // le prochain message. ACCORD : demander à Greg son choix hors des 24 h ;
-    // REPONSE : dire au partenaire que Greg a répondu, hors des 24 h.
+    // REPONSE : dire au partenaire que Greg a du nouveau pour lui, hors des 24 h.
     "MODELE_ACCORD_PARTENAIRE": "",
     "MODELE_REPONSE_PARTENAIRE": "",
     // La voix d'Alix chez Telnyx : à un vocal, elle répond par un vocal

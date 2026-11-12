@@ -23,7 +23,7 @@ const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(RACINE, "tests", "gestion-faux.mjs")));
+const { fauxGithub, fauxR2, JPEG } = await import(pathToFileURL(path.join(RACINE, "tests", "gestion-faux.mjs")));
 export { RACINE };
 
 export const GREG = "+41791252627";
@@ -48,8 +48,9 @@ class Horloge extends VraieDate {
 globalThis.Date = Horloge;
 export const avancer = (heures) => (decalage += heures * 3600_000);
 
-/** Un banc neuf : la donnée du dépôt, aucun partenaire, aucune conversation. */
+/** Un banc neuf : la donnée du dépôt, aucun partenaire, aucune conversation, l'horloge à l'heure. */
 export function banc({ modeles = {}, approuves = [] } = {}) {
+  decalage = 0;
   const github = (fauxGithub(RACINE), globalThis.fetch);
   const envSite = {
     GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH }]),
@@ -64,6 +65,8 @@ export function banc({ modeles = {}, approuves = [] } = {}) {
     NUMERO_DEDIE: "oui", MODELE: "deepseek-flash", DEEPSEEK_API_KEY: "d", MODELE_LANGUE: "fr",
     MODELE_DEMANDE: "", MODELE_RAPPEL: "", MODELE_ACCORD_PARTENAIRE: "", MODELE_REPONSE_PARTENAIRE: "", ...modeles,
   };
+  // La liaison de service ALIX du projet Pages : le site signale à Alix un bien qui entre en ligne.
+  envSite.ALIX = { fetch: (url, init) => recevoir(new Request(url, init), env) };
   env.CONVERSATIONS = espace(Conversation, env);
   env.CONVERSATIONS_PARTENAIRES = espace(ConversationPartenaire, env);
   env.PARTENAIRES = espace(Partenaires, env);
@@ -72,6 +75,7 @@ export function banc({ modeles = {}, approuves = [] } = {}) {
     env, envSite,
     journal: [], // tout ce qui passe sur WhatsApp, dans l'ordre
     gestion: [], // les routes de la gestion appelées
+    attentes: [], // ce que le site laisse partir après sa réponse (waitUntil)
     medias: new Map(),
     entrants: new Map(), // dernier message reçu de chaque numéro (la règle des 24 heures)
     approuves: new Set(approuves),
@@ -127,7 +131,7 @@ export function banc({ modeles = {}, approuves = [] } = {}) {
     if (u.startsWith("https://api.deepseek.com/")) return deepseek(o);
     if (u.startsWith("https://fourseasonsproperties.ch/")) {
       b.gestion.push(u.slice("https://fourseasonsproperties.ch".length));
-      return worker.fetch(new Request(u, o), envSite);
+      return worker.fetch(new Request(u, o), envSite, { waitUntil: (p) => b.attentes.push(p) });
     }
     return github(url, o);
   };
@@ -157,17 +161,48 @@ export function banc({ modeles = {}, approuves = [] } = {}) {
     b.journal.push({ de: nom(de), a: "Alix", touche: modele.bouton });
     return webhook(de, { type: "button", button: { text: modele.bouton, payload: modele.charge } });
   };
-  /** Les tâches planifiées (le regroupement de 3 s), jusqu'à ce qu'il n'y en ait plus. */
+  /**
+   * Les tâches planifiées (le regroupement de 3 s, la recherche des
+   * correspondances du registre) et ce que le site laisse partir après sa
+   * réponse, jusqu'à ce qu'il n'y en ait plus.
+   */
   b.laisserTourner = async () => {
     for (let i = 0; i < 10; i++) {
+      const enCours = b.attentes.splice(0);
+      if (enCours.length) await Promise.all(enCours);
+      const registre = [...env.PARTENAIRES.instances.values()].filter((a) => a.taches.length);
       const avec = [env.CONVERSATIONS, env.CONVERSATIONS_PARTENAIRES].flatMap((e) => [...e.instances.values()]).filter((a) => a.taches.some((t) => t.callback === "lireAttente"));
-      if (!avec.length) return;
+      if (!enCours.length && !registre.length && !avec.length) return;
+      for (const a of registre) await a.lancer();
       for (const a of avec) {
         const dues = a.taches.filter((t) => t.callback === "lireAttente");
         a.taches = a.taches.filter((t) => !dues.includes(t));
         for (const t of dues) await a.lireAttente(t.payload, t);
       }
     }
+  };
+  /**
+   * Greg rentre un bien dans la gestion (comme depuis /gestion/) : l'annonce,
+   * puis sa première photo, qui la met en ligne et la fait signaler à Alix.
+   */
+  b.rentrerBien = async (champs) => {
+    const entetes = { authorization: `Bearer ${CLE}`, "x-gestion-compte": "gl@fourseasonsgroup.ch" };
+    const r = await fetch("https://fourseasonsproperties.ch/api/gestion/annonces", { method: "POST", headers: { ...entetes, "content-type": "application/json" }, body: JSON.stringify({ champs }) });
+    const { annonce } = await r.json();
+    const f = new FormData();
+    f.append("fichier", new Blob([JPEG], { type: "image/jpeg" }), "couverture.jpg");
+    const photo = await fetch(`https://fourseasonsproperties.ch/api/gestion/annonces/${annonce.slug}/photos`, { method: "POST", headers: entetes, body: f });
+    if (photo.status !== 201) throw new Error(`photo refusée ${photo.status}`);
+    b.journal.push({ de: "Greg", a: "gestion", texte: `[met en ligne dans la gestion] ${champs.categorie}, ${champs.localite}, ${champs.prix.devise} ${champs.prix.montant} : référence ${annonce.reference}` });
+    await b.laisserTourner();
+    return annonce;
+  };
+  /** Ajoute une photo à un bien déjà en ligne. */
+  b.ajouterPhoto = async (slug) => {
+    const f = new FormData();
+    f.append("fichier", new Blob([JPEG], { type: "image/jpeg" }), "autre.jpg");
+    await fetch(`https://fourseasonsproperties.ch/api/gestion/annonces/${slug}/photos`, { method: "POST", headers: { authorization: `Bearer ${CLE}`, "x-gestion-compte": "gl@fourseasonsgroup.ch" }, body: f });
+    await b.laisserTourner();
   };
   b.registre = () => env.PARTENAIRES.get("registre");
   b.envoyesA = (numero) => b.journal.filter((e) => e.de === "Alix" && e.numero === numero);

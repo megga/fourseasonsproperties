@@ -72,7 +72,7 @@ test("registre : ajouter, retrouver, retirer ; un retiré n'est plus partenaire"
   const { registre } = banc();
   const { partenaire, deja } = await registre.ajouter({ numero: MARC, nom: "Marc Dupont", agence: "Riviera", par: GREG });
   assert.equal(deja, false);
-  assert.deepEqual(partenaire, { numero: MARC, nom: "Marc Dupont", agence: "Riviera", par: GREG });
+  assert.deepEqual(partenaire, { numero: MARC, nom: "Marc Dupont", agence: "Riviera", par: GREG, regle: null });
   assert.equal((await registre.ajouter({ numero: MARC, nom: "Marc Dupont", agence: "Riviera Immo", par: GREG })).deja, true);
   assert.equal((await registre.lister()).length, 1);
   assert.equal((await registre.retirer(MARC)).nom, "Marc Dupont");

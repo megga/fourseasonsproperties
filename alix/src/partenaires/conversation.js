@@ -10,6 +10,10 @@
 // un toucher ce qui part. Ce que Greg accorde arrive ici par livrer() ; hors
 // des 24 heures de WhatsApp, il attend le prochain message du partenaire,
 // annoncé par le modèle MODELE_REPONSE_PARTENAIRE s'il est réglé.
+//
+// Phase 2 : chaque recherche assez précise est gardée trois mois (registre.js) ;
+// un bien qui entre en ligne et y répond est proposé à Greg (reseau.js). Si
+// Greg a donné une règle pour ce partenaire, ce qu'elle dit part d'office.
 import { Agent } from "agents";
 import { repondre } from "../agent.js";
 import { compteDe } from "../annonces.js";
@@ -19,7 +23,7 @@ import { dateLongue, jour } from "../message.js";
 import { envoyerDocument, envoyerModele, envoyerTexte, marquerLu } from "../meta.js";
 import { sansArtefacts } from "../typographie.js";
 import { transcrire } from "../vocal.js";
-import { OUTIL_PARTENAIRE, afficherReference, criteresDe, decrireBien, lireVitrine, resumeRecherche } from "./vitrine.js";
+import { OUTIL_PARTENAIRE, afficherReference, criteresDe, decrireBien, lireVitrine, resumeRecherche, retenable } from "./vitrine.js";
 
 const REGROUPEMENT = 3;
 const INACTIVITE = 12 * 3600_000;
@@ -41,6 +45,7 @@ export const CONSIGNES_PARTENAIRE = `Tu es Alix, l'assistante de Greg Lyonnet (F
 - Rien ne correspond : dis-le simplement, sans proposer autre chose que d'élargir un critère. Greg est prévenu de la demande.
 - Le partenaire donne une référence, ou demande sur un bien un prix, une fiche, une adresse, des photos, une visite : chercher_biens avec sa référence. Greg reçoit alors la demande et choisit ce qui part. Si la référence n'existe pas, dis que tu ne la trouves pas parmi les biens de Greg.
 - Le Contexte dit où en sont ses demandes. S'il demande où en est Greg, dis-le d'après le Contexte, sans rien promettre.
+- Les recherches de ses clients sont gardées trois mois : si Greg rentre un bien qui y répond, il en est prévenu et décide de ce qui part. Tu peux le dire, sans rien promettre.
 
 # Ce que tu ne fais jamais
 - Tu ne donnes ni prix, ni adresse, ni lien, ni photo, ni fiche, ni coordonnées du propriétaire : tu ne les as pas, et seul Greg décide de ce qui part. Pour un bien, la demande lui parvient par chercher_biens (ci-dessus) ; sans référence ni recherche, ne dis pas que tu transmets.
@@ -65,9 +70,16 @@ const ETATS = {
   retire: () => "Greg a vu la demande ; rien à transmettre par Alix",
 };
 const QUOI = { partenaire: "la fiche du bien", normale: "la fiche du bien", lignes: "quelques lignes sur le bien" };
+const REGLE_POUR_LUI = {
+  partenaire: "la fiche de chaque bien qui correspond lui part d'office",
+  normale: "la fiche de chaque bien qui correspond lui part d'office",
+  lignes: "quelques lignes sur chaque bien qui correspond lui partent d'office",
+  rien: "rien ne lui part d'office : Greg reprend contact lui-même s'il le souhaite",
+};
+const jourCourt = (t) => new Intl.DateTimeFormat("fr-CH", { timeZone: "Europe/Zurich", day: "numeric", month: "long" }).format(t);
 
 /** Le message « Contexte » de la conversation d'un partenaire. */
-export function contextePartenaire(p, demandes, maintenant) {
+export function contextePartenaire(p, demandes, maintenant, recherches = []) {
   const lignes = [];
   for (const d of demandes || []) {
     if (!d) continue;
@@ -82,19 +94,25 @@ export function contextePartenaire(p, demandes, maintenant) {
   }
   return [
     `Contexte : ${dateLongue(maintenant)}. Tu parles à ${p.nom}${p.agence ? `, de ${p.agence}` : ""}, partenaire de Greg.`,
+    p.regle ? `Règle de Greg pour lui : ${REGLE_POUR_LUI[p.regle]}.` : "",
     lignes.length ? `Ses demandes de ces sept derniers jours : ${lignes.join(" ; ")}.` : "",
+    recherches.length ? `Recherches de ses clients gardées : ${recherches.map((r) => `${r.resume} (depuis le ${jourCourt(r.derniere)})`).join(" ; ")}.` : "",
   ].filter(Boolean).join("\n");
 }
 
 /** Ce que l'outil rend à DeepSeek : des références, des types, des communes, des chiffres. */
-export function resultatPourPartenaire(c, v) {
+export function resultatPourPartenaire(c, v, regle = null) {
   const biens = (v.biens || []).slice(0, PROPOSES);
   if (c.reference && !biens.length) return `Aucun bien de Greg en ligne n'a la référence ${afficherReference(c.reference)}.`;
   if (!biens.length) return `Aucun bien de Greg ne correspond, même plus ou moins. Communes où Greg a des biens : ${(v.communes || []).join(", ")}. Greg est prévenu de la demande.`;
   return [
     `${biens.length} bien(s) correspondent plus ou moins (référence | bien) :`,
     ...biens.map((b) => `${b.reference} | ${decrireBien(b)}${(b.atouts || []).length ? ` | ${b.atouts.join(", ")}` : ""}`),
-    "La demande part à Greg avec ces références : il choisira ce que tu peux envoyer.",
+    regle && regle !== "rien"
+      ? `Selon la règle de Greg pour ce partenaire, ${REGLE_POUR_LUI[regle].replace(/ d'office$/, " juste après ta réponse")} : dis-le.`
+      : regle === "rien"
+      ? "La demande part à Greg, qui reprend contact lui-même s'il le souhaite."
+      : "La demande part à Greg avec ces références : il choisira ce que tu peux envoyer.",
   ].join("\n");
 }
 
@@ -157,14 +175,18 @@ export class ConversationPartenaire extends Agent {
     return "attente";
   }
 
-  /** L'envoi lui-même : une phrase, puis la fiche ; ou la phrase et les lignes. */
+  /**
+   * L'envoi lui-même : une phrase, puis la fiche ; ou la phrase et les lignes.
+   * Un bien entré en ligne pour une recherche gardée (`suite`) dit laquelle.
+   */
   async envoyer(numero, envoi) {
     const env = this.env;
+    const pourquoi = envoi.suite ? `Un nouveau bien de Greg répond à la recherche de votre client (${envoi.suite.recherche}). ` : "";
     if (envoi.genre === "texte") {
-      await envoyerTexte(env, numero, sansArtefacts(`Greg vous transmet quelques lignes sur la référence ${envoi.reference} :\n${envoi.texte}`));
+      await envoyerTexte(env, numero, sansArtefacts(`${pourquoi}Greg vous transmet quelques lignes sur la référence ${envoi.reference} :\n${envoi.texte}`));
       return;
     }
-    await envoyerTexte(env, numero, `Greg vous transmet la fiche de la référence ${envoi.reference}.`);
+    await envoyerTexte(env, numero, sansArtefacts(`${pourquoi}Greg vous transmet la fiche de la référence ${envoi.reference}.`));
     await envoyerDocument(env, numero, envoi.media, envoi.nom, `Référence ${envoi.reference}`);
   }
 
@@ -233,7 +255,7 @@ export class ConversationPartenaire extends Agent {
     let session = await s.get("session");
     if (!session || maintenant - session.derniere > INACTIVITE || session.historique.length > LONGUEUR) session = nouvelle();
     const avant = session.historique.length;
-    session.historique.push({ role: "user", content: texte }, { role: "system", content: contextePartenaire(p, await registre.demandesDe(numero), maintenant) });
+    session.historique.push({ role: "user", content: texte }, { role: "system", content: contextePartenaire(p, await registre.demandesDe(numero), maintenant, await registre.recherchesActives(numero)) });
 
     let recherche = null;
     let recherches = 0;
@@ -253,7 +275,7 @@ export class ConversationPartenaire extends Agent {
           const criteres = criteresDe(e);
           const v = await lireVitrine(env, compte, criteres);
           recherche = { criteres, v };
-          return resultatPourPartenaire(criteres, v);
+          return resultatPourPartenaire(criteres, v, p.regle);
         },
       });
       reponse = r.texte;
@@ -276,6 +298,8 @@ export class ConversationPartenaire extends Agent {
     if (!greg || !compteDe(env, greg)) return console.error("partenaire : aucun courtier joignable");
     const biens = (v.biens || []).slice(0, PROPOSES);
     const recherche = resumeRecherche(criteres);
+    // Gardée trois mois : un bien qui entrera en ligne et y répondra sera proposé à Greg (reseau.js).
+    if (retenable(criteres)) await registre.retenirRecherche(p.numero, criteres, recherche);
     const recentes = await registre.demandesDe(p.numero, Date.now() - 86_400_000);
     const memes = (d) => d && d.recherche === recherche && d.propositions.map((x) => x.reference).join() === biens.map((b) => b.reference).join();
     if (recentes.some(memes)) return;

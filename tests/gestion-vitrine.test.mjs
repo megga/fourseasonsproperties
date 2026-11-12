@@ -20,9 +20,9 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { vitrine, lireCriteres, chiffresPrix, FAMILLES } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
+const { vitrine, lireCriteres, chiffresPrix, correspondances, FAMILLES } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
 const { attribuerReferences, nouvelleReference, normaliserReference } = await import(pathToFileURL(path.join(SITE, "gestion", "references.mjs")));
-const { fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxGithub, fauxR2, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const ORIGINE = "https://fourseasonsproperties.ch";
 const HASH = await fabriquerHash("mot-de-passe-de-test");
@@ -180,6 +180,53 @@ if (loue) {
 {
   const r = chercher(`transaction=vente&budget=${p.montant}&devise=${p.devise}`);
   cas("au plus dix biens, les plus proches du budget d'abord", r.biens.length <= 10 && r.total >= r.biens.length);
+}
+
+// ── Les recherches gardées par Alix, et le bien qui entre en ligne ──
+console.log("\nCorrespondances");
+{
+  fauxGithub(RACINE);
+  const villa = siens.find((a) => a.transaction === "vente" && chiffresPrix(a.prix).montant && FAMILLES.maison.includes(a.categorie) && !a.prive);
+  const pv = chiffresPrix(villa.prix);
+  const recherche = (id, communes) => ({ id, transaction: "vente", types: "maison", communes, budget: pv.montant, devise: pv.devise });
+  let r = await appel("/api/gestion/vitrine/correspondances", { methode: "POST", corps: { parmi: [villa.reference], recherches: [recherche("r1", villa.localite), recherche("r2", "Satigny"), { id: "r3", reference: "ZZZZ9999" }] } });
+  cas("une recherche gardée qui répond au bien est trouvée, les autres non",
+    r.status === 200 && r.corps.correspondances.length === 2 && r.corps.correspondances.every((c) => c.reference === villa.reference)
+    && r.corps.correspondances.map((c) => c.recherche).sort().join() === "r1,r3");
+  cas("le bien trouvé se lit comme dans la vitrine : sans prix ni adresse",
+    !JSON.stringify(r.corps).includes(villa.prix) && !JSON.stringify(r.corps).includes(villa.adresse) && r.corps.biens[villa.reference].commune === villa.localite);
+  const autre = donnees.annonces.find((a) => a.courtier !== GREG && a.photos.length);
+  cas("le bien d'un autre courtier ne répond à rien", correspondances(donnees, GREG, [autre.reference], [{ id: "x" }]).length === 0);
+  cas("sans référence, refusé", (await appel("/api/gestion/vitrine/correspondances", { methode: "POST", corps: { recherches: [] } })).status === 400);
+
+  // Une annonce créée, puis sa première photo : Alix en est prévenue, une fois.
+  fauxGithub(RACINE);
+  const signaux = [];
+  const attentes = [];
+  const eAlix = env({ ALIX: { fetch: async (url, init) => (signaux.push({ url, corps: JSON.parse(init.body), cle: init.headers.Authorization }), new Response("ok", { status: 202 })) } });
+  const envoyer = async (chemin, methode, corps, type) => worker.fetch(new Request(ORIGINE + chemin, { method: methode, headers: { ...alix(), ...(type ? { "Content-Type": type } : {}) }, body: corps }),
+    eAlix, { waitUntil: (p) => attentes.push(p) });
+  const NOUVELLE = {
+    titre: "Villa signalée", accroche: "Une accroche.", description: ["Un paragraphe."], adresse: "1223 Cologny, Genève",
+    localite: "cologny", categorie: "Villa", transaction: "vente", prix: { montant: 9000000, devise: "CHF" },
+    en: { titre: "Signalled villa", accroche: "A hook.", adresse: "1223 Cologny, Geneva", description: ["A paragraph."] },
+  };
+  const creee = await (await envoyer("/api/gestion/annonces", "POST", JSON.stringify({ champs: NOUVELLE }), "application/json")).json();
+  await Promise.all(attentes);
+  cas("créée sans photo, l'annonce n'est pas signalée (elle n'est pas en ligne)", signaux.length === 0);
+  const photo = () => {
+    const f = new FormData();
+    f.append("fichier", new Blob([JPEG], { type: "image/jpeg" }), "photo.jpg");
+    return f;
+  };
+  const p1 = await envoyer(`/api/gestion/annonces/${creee.annonce.slug}/photos`, "POST", photo());
+  await Promise.all(attentes);
+  cas("sa première photo la met en ligne : Alix est prévenue, avec la clé et la référence",
+    p1.status === 201 && signaux.length === 1 && signaux[0].url === "https://fourseasons-alix/bien"
+    && signaux[0].corps.reference === creee.annonce.reference && signaux[0].cle === `Bearer ${CLE}`);
+  await envoyer(`/api/gestion/annonces/${creee.annonce.slug}/photos`, "POST", photo());
+  await Promise.all(attentes);
+  cas("les photos suivantes ne la signalent plus", signaux.length === 1);
 }
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);

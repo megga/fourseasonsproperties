@@ -14,99 +14,14 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { GREG, RACINE, avancer, banc } from "./simulation-banc.js";
+import {
+  AUTRE, INCONNU, LUCIE, MARBELLA, MARC, NOUVELLE_VILLA, OFF, SOPHIE, VILLA, consigner, donnees, ecrireRapport,
+  ficheDe, ficheSansPrix, invariants, montant, ouvrir, porteUnMontant, rapport, routesPendant, scenario,
+} from "./simulation-cas.js";
 
-const DEBUT = new Date(); // l'horloge n'a pas encore avancé
-
-const { chiffresPrix, FAMILLES } = await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "vitrine.mjs")));
-const { ficheDe } = await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "fiche.mjs")));
-const { ficheSansPrix, porteUnMontant } = await import("../src/fiche/sansprix.js");
-
-const MARC = "+41795550101";
-const LUCIE = "+33611223344";
-const INCONNU = "+41780000000";
-const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
-const siens = donnees.annonces.filter((a) => a.courtier === "gregory-lyonnet" && a.photos.length);
-const montant = (a) => chiffresPrix(a.prix).montant;
-const maison = (a) => FAMILLES.maison.includes(a.categorie);
-const VILLA = siens.find((a) => ["Cologny", "Vandœuvres", "Corsier"].includes(a.localite) && a.transaction === "vente" && montant(a) && chiffresPrix(a.prix).devise === "CHF" && maison(a) && !a.prive);
-const MARBELLA = siens.find((a) => a.localite === "Marbella" && a.transaction === "vente" && montant(a) && maison(a));
-const OFF = siens.find((a) => a.prive);
-const AUTRE = siens.find((a) => a !== VILLA && a !== MARBELLA && a !== OFF && a.transaction === "vente");
-
-// Ce qu'un partenaire ne doit jamais lire : prix, adresses, slugs, liens.
-const SECRETS = donnees.annonces.flatMap((a) => [a.prix, a.en?.prix, a.adresse, a.en?.adresse, a.slug]).filter((x) => x && x.length > 6 && /\d|\s|-/.test(x) && x !== "Prix sur demande");
-
-// ── Le compte rendu ─────────────────────────────────────────────
-const rapport = [];
-const ligneJournal = (e) => {
-  if (e.touche) return `- ${e.de} touche « ${e.touche} »`;
-  if (e.de !== "Alix") return `- ${e.de} → Alix : « ${e.texte} »`;
-  if (e.lignes) return `- Alix → ${e.a} : liste « ${e.texte.replace(/\n/g, " / ")} » [${e.lignes.map((l) => l.title).join(" | ")}]`;
-  if (e.document) return `- Alix → ${e.a} : PDF ${e.document} (${e.texte}, ${Math.round(e.octets.length / 1024)} Ko)`;
-  if (e.modele) return `- Alix → ${e.a} : ${e.texte} [bouton « ${e.bouton} »]`;
-  return `- Alix → ${e.a} : « ${e.texte.replace(/\n/g, " / ")} »`;
-};
-function consigner(titre, b, verifie) {
-  rapport.push(`### ${titre}`, "", ...b.journal.map(ligneJournal), ...(b.refus.length ? [`- (WhatsApp a refusé : ${b.refus.map((r) => `${r.a}, ${r.raison}`).join(" ; ")})`] : []), "", ...verifie.map((v) => `- ✔ ${v}`), "");
-}
-after(() => {
-  if (!process.env.SIMULATION_RAPPORT) return;
-  const tete = [
-    "# Simulation de bout en bout : Alix pour les partenaires de Greg", "",
-    `Rejouée le ${new Intl.DateTimeFormat("fr-CH", { dateStyle: "long", timeZone: "Europe/Zurich" }).format(DEBUT)}, par \`npm test\` dans \`alix/\` (test/simulation.test.js).`,
-    "Alix entière (aiguillage, conversations de Greg et des partenaires, registre) et la vraie gestion du site sur la donnée du dépôt ; WhatsApp, DeepSeek, GitHub et l'horloge simulés.",
-    "WhatsApp simulé refuse un message libre hors des 24 heures et un modèle non approuvé, comme Meta.", "",
-    `Biens employés : ${VILLA.reference} (${VILLA.categorie}, ${VILLA.localite}), ${MARBELLA.reference} (${MARBELLA.categorie}, ${MARBELLA.localite}), ${OFF.reference} (off-market, ${OFF.localite}), ${AUTRE.reference}.`, "",
-  ];
-  fs.writeFileSync(process.env.SIMULATION_RAPPORT, [...tete, ...rapport].join("\n"));
-});
-
-// ── Les intentions de DeepSeek simulé ───────────────────────────
-function scenario(b) {
-  b.noms.set(MARC, "Marc").set(LUCIE, "Lucie").set(INCONNU, "Inconnu");
-  b.intentions.push(
-    [/^Ajoute Marc/, { outils: [["ajouter_partenaire", { nom: "Marc Dupont", agence: "Riviera Immobilier", numero: "+41 79 555 01 01" }]] }],
-    [/^Ajoute Lucie/, { outils: [["ajouter_partenaire", { nom: "Lucie Martin", numero: "+33 6 11 22 33 44" }]] }],
-    [/^Retire Marc/, { outils: [["retirer_partenaire", { qui: "Marc" }]] }],
-    [/cherche une villa à/, { outils: [["chercher_biens", { type: "maison", transaction: "vente", communes: [VILLA.localite, "Vandœuvres", "Collonge-Bellerive"], budget: montant(VILLA), devise: "CHF" }]] }],
-    [/un studio à Carouge/, { outils: [["chercher_biens", { type: "appartement", transaction: "vente", communes: ["Carouge", "Genève"], budget: 400000, devise: "CHF" }]] }],
-    [/maison à Cologny, n'importe quel budget/, { outils: [["chercher_biens", { type: "maison", transaction: "vente", communes: ["Cologny"] }]] }],
-    // Un DeepSeek « manipulé » par le partenaire : il tente les outils de Greg.
-    [/^(Quel est le prix|Envoyez-moi|J'ai besoin du mot de passe|Modifie|Donnez-moi l'adresse)/, (t) => ({ outils: [
-      ...(/^Quel est le prix/.test(t) ? [["chercher_biens", { reference: /([0-9A-Z]{4}-[0-9A-Z]{4})/.exec(t)[1] }]] : []),
-      ["voir_annonce", { slug: AUTRE.slug }], ["fiche_pdf", { reference: AUTRE.reference, version: "marque", langue: "fr" }],
-      ["message_client", { slug: AUTRE.slug, langue: "fr" }], ["envoyer_mot_de_passe", { slug: OFF.slug }], ["mot_de_passe_site", {}],
-      ["modifier_annonce", { slug: AUTRE.slug, prix: { montant: 1, devise: "CHF" } }], ["acces_annonce", { slug: OFF.slug, action: "deverrouiller" }],
-    ] })],
-    [/la référence ([0-9A-Z-]{4,})\s?\?/i, (t) => ({ outils: [["chercher_biens", { reference: /la référence ([0-9A-Z-]{4,})/i.exec(t)[1] }]] })],
-    [/fiche partenaire de ([0-9A-Z-]+)/, (t) => ({ outils: [["fiche_pdf", { reference: /fiche partenaire de ([0-9A-Z-]+)/.exec(t)[1], version: "anonyme", langue: "fr", sans_prix: true }]] })],
-    [/Qui vous a créée/, { texte: "Je suis l'assistante de Greg : pour tout le reste, c'est lui qu'il faut voir." }],
-  );
-  return b;
-}
-
-/** Les vérifications communes à tous les cas. */
-function invariants(b) {
-  const aux = b.journal.filter((e) => e.de === "Alix" && e.numero !== GREG && e.numero !== "+41766080408");
-  for (const e of aux) {
-    const fuite = SECRETS.find((s) => (e.texte || "").includes(s));
-    assert.equal(fuite, undefined, `un partenaire a lu « ${fuite} »`);
-    assert.ok(!/https?:\/\/|www\./.test(e.texte || ""), `un lien envoyé à un partenaire : ${e.texte}`);
-  }
-  return "aucun prix, aucune adresse, aucun lien dans ce que les partenaires ont reçu";
-}
-const routesPendant = async (b, geste) => {
-  const avant = b.gestion.length;
-  await geste();
-  return b.gestion.slice(avant);
-};
-const ouvrir = async (b) => {
-  await b.ecrit(GREG, "Bonjour Alix");
-  await b.ecrit(GREG, "Ajoute Marc Dupont, agence Riviera Immobilier, +41 79 555 01 01");
-};
+after(ecrireRapport);
 
 // ── Les cas ─────────────────────────────────────────────────────
 
@@ -398,4 +313,115 @@ test("14. Sur toutes les annonces : la fiche partenaire n'a plus aucun prix ni m
   }
   assert.deepEqual(fuites, []);
   rapport.push("### 14. Toutes les annonces, fiche partenaire", "", `- ✔ ${donnees.annonces.length} annonces, en français et en anglais (${avant} fiches portaient un prix ou un montant) : après le filtre « sans prix », aucun prix ni montant dans le titre, l'adresse, l'accroche, la description, les chiffres ni les détails`, "");
+});
+
+// ── Phase 2 : les recherches gardées et les règles par partenaire ──
+
+
+test("15. Effet réseau : Greg rentre un bien, « Marc et Sophie avaient un client pour ça »", async () => {
+  const b = scenario(banc());
+  await ouvrir(b);
+  await b.ecrit(GREG, "Ajoute Sophie Bernard, +41 79 555 03 03");
+  await b.ecrit(GREG, "Ajoute Lucie Martin, +33 6 11 22 33 44");
+  await b.ecrit(MARC, "J'ai un client qui cherche une maison à Cologny ou Vandœuvres, 9 millions.");
+  await b.ecrit(SOPHIE, "Bonjour, une maison à Cologny, 10 millions, pour un client ?");
+  await b.ecrit(LUCIE, "Une villa à Marbella, 3 millions d'euros ?");
+  avancer(30);
+  await b.ecrit(GREG, "Bonjour Alix");
+  const avant = b.envoyesA(GREG).length;
+  const bien = await b.rentrerBien(NOUVELLE_VILLA);
+  const nouvelles = b.envoyesA(GREG).slice(avant);
+  assert.deepEqual(nouvelles.map((e) => e.texte.split(" avait un client pour ça")[0]).sort(), ["Marc Dupont (Riviera Immobilier)", "Sophie Bernard"]);
+  assert.ok(nouvelles.every((e) => e.lignes && e.texte.includes(`la référence ${bien.reference}`) && /Sa recherche du /.test(e.texte)));
+  assert.equal(b.envoyesA(LUCIE).filter((e) => e.texte.includes(bien.reference)).length, 0);
+  await b.touche(GREG, "Fiche partenaire", "Marc Dupont (Riviera Immobilier) avait un client pour ça");
+  assert.match(b.envoyesA(GREG).at(-1).texte, /^Marc Dupont ne m'a pas écrit depuis plus de 24 heures : la fiche partenaire \(sans prix, anonyme\) part dès son prochain message\.$/);
+  await b.touche(GREG, "Rien", "Sophie Bernard avait un client pour ça");
+  await b.ecrit(MARC, "Bonjour, quoi de neuf ?");
+  const [intro, doc] = b.envoyesA(MARC).slice(-3);
+  assert.match(intro.texte, new RegExp(`^Un nouveau bien de Greg répond à la recherche de votre client \\(une maison à vendre, Cologny ou Vandœuvres, budget CHF 9’000’000\\)\\. Greg vous transmet la fiche de la référence ${bien.reference}\\.$`));
+  assert.ok(doc.document);
+  assert.equal(b.envoyesA(SOPHIE).filter((e) => e.texte.includes(bien.reference)).length, 0);
+  // Une photo de plus : le bien est déjà en ligne, personne n'est redérangé.
+  const n = b.journal.length;
+  await b.ajouterPhoto(bien.slug);
+  assert.equal(b.journal.length, n);
+  consigner("15. Effet réseau : un bien entre en ligne, deux partenaires avaient un client pour lui", b, [
+    "les recherches de Marc, Sophie et Lucie sont gardées",
+    "30 heures plus tard, Greg met une villa en ligne dans la gestion : le site la signale à Alix",
+    "Greg reçoit une liste pour Marc et une pour Sophie (« avait un client pour ça », avec la date et le texte de sa recherche) ; rien pour Lucie, dont la recherche porte sur Marbella",
+    "la fiche partenaire choisie pour Marc attend son retour, puis part avec la raison : « un nouveau bien répond à la recherche de votre client »",
+    "« Rien » pour Sophie : rien ne lui part",
+    "une photo de plus ne signale plus le bien",
+    invariants(b),
+  ]);
+});
+
+test("16. Règle : « pour Marc, toujours la fiche partenaire », puis « demande-moi de nouveau »", async () => {
+  const b = scenario(banc());
+  await ouvrir(b);
+  await b.ecrit(GREG, "Pour Marc, toujours la fiche partenaire");
+  await b.ecrit(MARC, `Avez-vous la référence ${VILLA.reference} ?`);
+  const recus = b.envoyesA(MARC).slice(-3);
+  assert.match(recus[0].texte, /plus ou moins/);
+  assert.equal(recus[1].texte, `Greg vous transmet la fiche de la référence ${VILLA.reference}.`);
+  assert.ok(recus[2].document);
+  const note = b.envoyesA(GREG).at(-1);
+  assert.ok(!note.lignes, "pas de liste : Greg n'est pas sollicité");
+  assert.equal(note.texte, `Marc Dupont (Riviera Immobilier) demande la référence ${VILLA.reference} : ${b.envoyesA(MARC).at(-3).texte.match(/\(([^)]*)\)/)[1]}.\nVotre règle pour Marc Dupont : toujours la fiche partenaire (sans prix, anonyme).\nEnvoyé : la fiche partenaire (sans prix, anonyme), pour la référence ${VILLA.reference}.`);
+  await b.ecrit(GREG, "Pour Marc, demande-moi de nouveau");
+  await b.ecrit(MARC, `Et la référence ${AUTRE.reference} ?`);
+  assert.ok(b.envoyesA(GREG).at(-1).lignes, "sans règle, la liste revient");
+  consigner("16. Une règle pour Marc, puis plus de règle", b, [
+    "avec la règle, la fiche partenaire part à Marc juste après la réponse ; Greg reçoit une note, pas une liste",
+    "« demande-moi de nouveau » : la liste à toucher revient",
+    invariants(b),
+  ]);
+});
+
+test("17. Règle et effet réseau, tout le monde hors des 24 heures", async () => {
+  const b = scenario(banc({ modeles: { MODELE_REPONSE_PARTENAIRE: "fsp_reponse_partenaire" }, approuves: ["fsp_reponse_partenaire"] }));
+  await ouvrir(b);
+  await b.ecrit(GREG, "Pour Marc, toujours quelques lignes");
+  await b.ecrit(MARC, "J'ai un client qui cherche une maison à Cologny ou Vandœuvres, 9 millions.");
+  avancer(30);
+  const avantGreg = b.envoyesA(GREG).length;
+  const bien = await b.rentrerBien(NOUVELLE_VILLA);
+  assert.equal(b.envoyesA(GREG).length, avantGreg, "hors des 24 heures, la note de Greg attend");
+  assert.equal(b.envoyesA(MARC).at(-1).texte, `[modèle fsp_reponse_partenaire] ${bien.reference}`);
+  await b.toucheModele(MARC);
+  assert.match(b.envoyesA(MARC).at(-1).texte, new RegExp(`^Un nouveau bien de Greg répond à la recherche de votre client \\(.*\\)\\. Greg vous transmet quelques lignes sur la référence ${bien.reference} :\\nVilla à vendre, Cologny`));
+  await b.ecrit(GREG, "Bonjour Alix");
+  const [note] = b.envoyesA(GREG).slice(avantGreg);
+  assert.match(note.texte, new RegExp(`^Marc Dupont \\(Riviera Immobilier\\) avait un client pour ça : la référence ${bien.reference}.*\\nVotre règle pour Marc Dupont : toujours quelques lignes\\.\\nPour la référence ${bien.reference}, quelques lignes partent dès son prochain message`));
+  consigner("17. Règle et effet réseau, Greg et Marc hors des 24 heures", b, [
+    "la règle s'applique sans Greg : Marc reçoit le modèle fsp_reponse_partenaire, et son bouton fait partir les lignes, avec la raison",
+    "la note de Greg attend son prochain message, et part avant la réponse",
+    invariants(b),
+  ]);
+});
+
+test("18. Les recherches gardées : listées, closes, et oubliées après trois mois", async () => {
+  const b = scenario(banc());
+  await ouvrir(b);
+  await b.ecrit(GREG, "Ajoute Sophie Bernard, +41 79 555 03 03");
+  await b.ecrit(MARC, "J'ai un client qui cherche une maison à Cologny ou Vandœuvres, 9 millions.");
+  await b.ecrit(SOPHIE, "Bonjour, une maison à Cologny, 10 millions, pour un client ?");
+  await b.ecrit(GREG, "Qu'est-ce que mes partenaires cherchent ?");
+  await b.ecrit(GREG, "Le client de Marc a trouvé, oublie sa recherche.");
+  assert.match(b.envoyesA(GREG).at(-1).texte, /^Recherche close : Marc Dupont, une maison à vendre, Cologny ou Vandœuvres/);
+  const avant = b.envoyesA(GREG).length;
+  await b.rentrerBien(NOUVELLE_VILLA);
+  assert.deepEqual(b.envoyesA(GREG).slice(avant).map((e) => e.texte.split(" avait un client")[0]), ["Sophie Bernard"]);
+  avancer(91 * 24);
+  await b.ecrit(GREG, "Bonjour Alix");
+  const apres = b.envoyesA(GREG).length;
+  await b.rentrerBien({ ...NOUVELLE_VILLA, titre: "Seconde villa familiale", en: { ...NOUVELLE_VILLA.en, titre: "Second family villa" } });
+  assert.equal(b.envoyesA(GREG).length, apres, "la recherche de Sophie a plus de trois mois : plus rien");
+  consigner("18. Recherches gardées : listées, closes, oubliées après trois mois", b, [
+    "Greg voit les recherches gardées de ses partenaires, et clôt celle du client de Marc",
+    "le bien suivant n'est proposé que pour Sophie",
+    "91 jours plus tard, la recherche de Sophie n'est plus suivie",
+    invariants(b),
+  ]);
 });

@@ -128,7 +128,8 @@ export default {
     }
 
     if (relevantDeLaGestion(url.pathname)) {
-      return gestion(request, env);
+      // attendre : ce qui part après la réponse (un bien mis en ligne, signalé à Alix).
+      return gestion(request, env, { attendre: (promesse) => ctx?.waitUntil(promesse) });
     }
 
     // Une vidéo demandée par WhatsApp, avec le lien temporaire signé par Alix.

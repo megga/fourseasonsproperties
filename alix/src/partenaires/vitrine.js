@@ -46,15 +46,28 @@ export function criteresDe(e = {}) {
   };
 }
 
+/** Les critères dans les noms de la vitrine du site : {reference, transaction, budget, …, types, communes}. */
+export function parametresVitrine(c) {
+  const p = {};
+  if (c.reference) p.reference = c.reference;
+  for (const k of ["transaction", "budget", "devise", "periode", "chambres", "surface"]) if (c[k]) p[k] = String(c[k]);
+  if (c.type) p.types = c.type;
+  if (c.communes?.length) p.communes = c.communes.join(",");
+  return p;
+}
+
 /** La vitrine, filtrée par le site : {courtier, communes, total, biens}. */
 export async function lireVitrine(env, compte, c) {
-  const q = new URLSearchParams();
-  if (c.reference) q.set("reference", c.reference);
-  for (const k of ["transaction", "budget", "devise", "periode", "chambres", "surface"]) if (c[k]) q.set(k, String(c[k]));
-  if (c.type) q.set("types", c.type);
-  if (c.communes?.length) q.set("communes", c.communes.join(","));
+  const q = new URLSearchParams(parametresVitrine(c));
   return gestion(env, compte, "GET", `/vitrine${q.size ? `?${q}` : ""}`);
 }
+
+/**
+ * Une recherche assez précise pour être gardée : deux critères au moins
+ * parmi le type, les communes, le budget, les chambres et la surface. « Un
+ * bien à vendre » ne se garde pas : tout bien entrant y répondrait.
+ */
+export const retenable = (c) => !c.reference && [c.type, c.communes?.length, c.budget, c.chambres, c.surface].filter(Boolean).length >= 2;
 
 /** Une référence telle qu'on l'écrit : « G8LR2DW8 » redevient « G8LR-2DW8 ». */
 export const afficherReference = (r) => (/^[0-9A-Z]{8}$/.test(r) ? `${r.slice(0, 4)}-${r.slice(4)}` : r);
