@@ -441,6 +441,14 @@ rester jumelle : le serveur refuse sinon.
   publie et devient sa vignette (`carte`).
 - *Photos* — JPEG, PNG ou WebP, 15 Mo chacune, 25 par envoi, 80 par annonce ;
   rangées dans R2 sous `<slug>-NN-xxxx.jpg`, légendées dans les deux langues.
+- *Ranger les photos* : remettre dans l'ordre, choisir la couverture, en
+  retirer (`PUT /api/gestion/annonces/<slug>/photos`, `gestion/photos.mjs`,
+  avec la liste lue et la nouvelle : si les photos ont changé entre-temps,
+  rien n'est écrit). La couverture est la première photo et la vignette
+  (`carte`) : quand elle change, la vignette suit, et l'ancienne vignette à
+  part des biens d'origine sort de la liste R2. Une photo retirée sort de
+  l'annonce et de la liste R2 mais reste dans R2 ; sans plus aucune photo,
+  l'annonce sort du site, et les facettes se recomptent.
 - *PDF* (plaquette, plans) — 30 Mo, 20 par annonce ; rangés dans R2 sous
   `documents/<fichier>`, servis sous `/documents/<fichier>` derrière les
   mêmes portes que la fiche (celle du mandat pour un bien off-market).
@@ -465,6 +473,7 @@ off-market, statistiques, visites). Ils n'enregistraient rien.
 | `templates/myproperties/gestion/serveur.mjs` | connexion (formulaire ou JSON), sessions (cookie ou clé d'Alix), modification d'une annonce ; importé par `_worker.js`, jamais servi |
 | `templates/myproperties/gestion/signature.mjs` | empreinte PBKDF2 des mots de passe et signature HMAC du cookie de session |
 | `templates/myproperties/gestion/actions.mjs` | les autres routes : résumé, création, retrait, photos, PDF |
+| `templates/myproperties/gestion/photos.mjs` | ranger les photos d'une annonce : ordre, couverture, retrait |
 | `templates/myproperties/gestion/annonces.mjs` | la logique : construire une annonce, nommer les fichiers, recompter les facettes |
 | `templates/myproperties/gestion/depot.mjs` | lecture et écriture de la donnée dans GitHub (API git data) |
 | `templates/myproperties/gestion/fiche.mjs` | la fiche d'une annonce, en français ou en anglais, pour le PDF d'Alix |
@@ -472,7 +481,7 @@ off-market, statistiques, visites). Ils n'enregistraient rien.
 | `templates/myproperties/gestion/donnees.js` | traduit la donnée du site dans la forme qu'attend l'application |
 | `scripts/gestion-compte.mjs` | fabrique l'entrée d'un compte (empreinte PBKDF2) |
 | `tests/gestion.test.mjs` | 45 cas : connexion (dont la fenêtre du site), droits, conflits, validation, prix, dépôt |
-| `tests/gestion-annonces.test.mjs` | 58 cas : clé d'Alix, création, photos, PDF, retrait, fiche, facettes |
+| `tests/gestion-annonces.test.mjs` | 93 cas : clé d'Alix, création, photos (ajout, ordre, couverture, retrait), PDF, retrait, fiche, mots de passe, facettes |
 | `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des deux fichiers de tests |
 
 **Variables** (Cloudflare Pages → `myproperties-preview`, en secret) :
@@ -505,11 +514,12 @@ gestion du numéro, et a donc ses droits.
 | `src/demandes.js` | les demandes d'information, au courtier du bien |
 | `src/gestion.js` | l'appel à `/api/gestion/…`, avec la clé et le compte |
 | `src/transfert.js` | le message prêt à transférer à un client |
+| `src/photos.js` | l'ordre, la couverture et le retrait des photos |
 | `src/conversation.js`, `src/message.js` | une conversation par numéro, ce qu'Alix lit d'un tour |
 | `src/annonces.js` | consignes et outils d'Alix, appels à `/api/gestion/…` |
 | `src/fiche/` | la fiche PDF (pdf-lib), ses polices et le logo |
 | `src/meta.js`, `src/vocal.js`, `src/agent.js` | WhatsApp, vocaux, boucle de l'agent |
-| `test/` | 54 cas (`npm test` dans `alix/`) |
+| `test/` | 59 cas (`npm test` dans `alix/`) |
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
 une annonce du site ou les photos et la description envoyées dans la
@@ -530,6 +540,12 @@ avec ses mots et ses faits seulement, ne demande que ce qui manque parmi
 l'obligatoire (commune, type, vente ou location, prix, adresse), récapitule,
 puis, à son oui, crée l'annonce et range les photos dans le même geste
 (`creer_annonce` avec `medias`) : elle est en ligne quelques minutes après.
+
+**Les photos sur WhatsApp.** `voir_annonce` les numérote (1 = la couverture) ;
+« mets la troisième en couverture » (`couverture_photo`), « remets-les dans
+cet ordre » (`ordonner_photos`, tous les numéros), « supprime la dernière »
+(`retirer_photos`, jamais toutes : une annonce se retire par
+`supprimer_annonce`).
 
 **Le message prêt à transférer.** « Envoie la villa de Cologny à un client » :
 Alix envoie dans la conversation un message à faire suivre tel quel (titre,

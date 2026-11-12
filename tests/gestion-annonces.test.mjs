@@ -183,6 +183,75 @@ const deGregory = gh.donnees().annonces.find((a) => a.courtier === "gregory-lyon
 res = await appel(`/api/gestion/annonces/${deGregory.slug}/photos`, { methode: "POST", entetes: alix("lea@fourseasonsproperties.ch"), corps: JPEG });
 cas("un courtier n'ajoute pas de photo à l'annonce d'un autre, et rien n'est déposé", res.status === 403 && R2.objets.size === r2Avant);
 
+// ── Ranger les photos : ordre, couverture, retrait ─────────────
+console.log("\n— ranger les photos —");
+const fichiersDe = (s) => gh.donnees().annonces.find((a) => a.slug === s).photos.map(([f]) => f);
+const ranger = (s, avant, photos, entetes = alix()) => appel(`/api/gestion/annonces/${s}/photos`, { methode: "PUT", entetes, corps: { avant, photos } });
+
+// Un bien d'origine : une vignette à part, rangée dans R2.
+const LIORA = "marbella-villa-liora";
+let avantL = fichiersDe(LIORA);
+const legendes = gh.donnees().annonces.find((a) => a.slug === LIORA);
+const [legFr3, legEn3] = [legendes.photos[2][1], legendes.en.photos[2]];
+const commitsAvant = gh.commits.length;
+res = await ranger(LIORA, avantL, [avantL[2], ...avantL.filter((_, i) => i !== 2)]);
+let liora = gh.donnees().annonces.find((a) => a.slug === LIORA);
+cas("la troisième en couverture : en tête, légendes comprises, un commit",
+  res.status === 200 && liora.photos[0][0] === avantL[2] && liora.photos[0][1] === legFr3 && liora.en.photos[0] === legEn3
+  && liora.photos.length === avantL.length && gh.commits.length === commitsAvant + 1 && /Nouvelle couverture .* par Alix/.test(gh.commits.at(-1).message));
+cas("elle devient aussi la vignette ; l'ancienne vignette sort de la liste R2, pas les photos",
+  liora.carte === avantL[2] && !gh.r2().split("\n").includes("marbella-villa-liora-card.jpg")
+  && avantL.every((f) => gh.r2().split("\n").includes(f)));
+
+avantL = fichiersDe(LIORA);
+const remis = [avantL[0], avantL[2], avantL[1], ...avantL.slice(3)];
+res = await ranger(LIORA, avantL, remis);
+liora = gh.donnees().annonces.find((a) => a.slug === LIORA);
+cas("remettre dans l'ordre sans toucher la couverture garde la vignette",
+  res.status === 200 && fichiersDe(LIORA).join() === remis.join() && liora.carte === avantL[0] && /remises en ordre/.test(gh.commits.at(-1).message));
+
+avantL = fichiersDe(LIORA);
+const derniere = avantL.at(-1);
+const objetsAvant = R2.objets.size;
+res = await ranger(LIORA, avantL, avantL.slice(0, -1));
+cas("supprimer la dernière : hors de l'annonce et de la liste R2, mais gardée dans R2",
+  res.status === 200 && res.corps.retirees[0] === derniere && fichiersDe(LIORA).length === avantL.length - 1
+  && gh.donnees().annonces.find((a) => a.slug === LIORA).en.photos.length === avantL.length - 1
+  && !gh.r2().split("\n").includes(derniere) && R2.objets.size === objetsAvant && /1 photo retirée/.test(gh.commits.at(-1).message));
+
+const nCommits = gh.commits.length;
+res = await ranger(LIORA, avantL, avantL.slice(0, -2));
+cas("des photos lues avant un changement : rien n'est écrit (409)", res.status === 409 && gh.commits.length === nCommits);
+avantL = fichiersDe(LIORA);
+cas("une photo inconnue, en double, ou rien à changer : refusé",
+  (await ranger(LIORA, avantL, [...avantL, "autre.jpg"])).status === 400
+  && (await ranger(LIORA, avantL, [avantL[0], ...avantL])).status === 400
+  && (await ranger(LIORA, avantL, avantL)).status === 400
+  && (await appel(`/api/gestion/annonces/${LIORA}/photos`, { methode: "PUT", entetes: alix(), corps: { photos: avantL } })).status === 400
+  && gh.commits.length === nCommits);
+cas("un courtier ne range pas les photos de l'annonce d'un autre",
+  (await ranger(LIORA, avantL, avantL.slice(1), alix("lea@fourseasonsproperties.ch"))).status === 403 && gh.commits.length === nCommits);
+
+// Une annonce créée ici : la vignette est la première photo.
+const avantC = fichiersDe(slug);
+res = await ranger(slug, avantC, avantC.slice(1));
+creee = gh.donnees().annonces.find((a) => a.slug === slug);
+cas("retirer la couverture : la suivante prend sa place et la vignette",
+  res.status === 200 && creee.carte === avantC[1] && !gh.r2().split("\n").includes(avantC[0]));
+const facetteAvant = gh.donnees().facettes.find((f) => f.valeur === "cologny").en.resume;
+res = await ranger(slug, fichiersDe(slug), []);
+creee = gh.donnees().annonces.find((a) => a.slug === slug);
+const enLigneCologny = gh.donnees().annonces.filter((a) => !a.prive && a.photos.length && a.localite_slug === "cologny").length;
+const facetteApres = gh.donnees().facettes.find((f) => f.valeur === "cologny");
+cas("sans plus aucune photo, l'annonce sort du site et la facette se recompte",
+  res.status === 200 && res.corps.enLigne === false && creee.carte === "" && creee.photos.length === 0
+  && facetteApres.en.resume !== facetteAvant && facetteApres.en.resume === resumeAnglais(facetteApres, enLigneCologny));
+const greg3 = await connecter("gl@fourseasonsgroup.ch");
+const avantG = fichiersDe(LIORA);
+cas("l'application range aussi, avec la session du courtier",
+  (await ranger(LIORA, avantG, [avantG[1], avantG[0], ...avantG.slice(2)], greg3)).status === 200
+  && /depuis la gestion/.test(gh.commits.at(-1).message));
+
 // ── Documents ──────────────────────────────────────────────────
 console.log("\n— documents —");
 res = await appel(`/api/gestion/annonces/${slug}/documents?titre=Plaquette&titre_en=Brochure&nom=Plaquette%20Villa.pdf`, {
