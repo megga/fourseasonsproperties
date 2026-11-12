@@ -168,7 +168,7 @@ export class Conversation extends Agent {
     const envois = (await s.get("envoisDus")) ?? [];
     if (envois.length) {
       await s.put("envoisDus", []);
-      for (const t of envois) await envoyerTexte(env, numero, t).catch((e) => console.error("veille", e.message));
+      for (const m of envois) await envoyerTexte(env, numero, m.texte ?? m, m.apercu ?? false).catch((e) => console.error("veille", e.message));
     }
     if (touchees.length === attente.length) return; // seulement le bouton : rien d'autre à dire
 
