@@ -497,7 +497,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     </sc-for>
   </sc-if>
   <sc-if value="{{ ct.hasOpen }}">
-    <div onClick="{{ ct.open.close }}" style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);z-index:29"></div>
+    <div onClick="{{ ct.open.close }}" style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(12,24,54,.3);z-index:29"></div>
     <div style="position:fixed;right:16px;top:16px;bottom:16px;width:500px;max-width:100%;background:#ffffff;border-radius:6px;box-shadow:-20px 0 60px rgba(12,24,54,.22);z-index:30;overflow:auto;padding:36px 40px 44px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
         <div style="width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Instrument Serif',serif;letter-spacing:-.01em;color:#0c1836;font-size:30px;background:{{ ct.open.bg }}">{{ ct.open.ini }}</div>
@@ -844,7 +844,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   </div>
   </div>
 
-  <div onClick="{{ net.dr.close }}" style="position:fixed;left:0;top:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);opacity:{{ net.dr.ovOp }};pointer-events:{{ net.dr.pe }};transition:opacity .6s ease-in-out"></div>
+  <div onClick="{{ net.dr.close }}" style="position:fixed;left:0;top:0;right:0;bottom:0;z-index:40;background:rgba(12,24,54,.32);opacity:{{ net.dr.ovOp }};pointer-events:{{ net.dr.pe }};transition:opacity .6s ease-in-out"></div>
   <aside style="position:fixed;top:16px;right:16px;bottom:16px;width:600px;max-width:calc(100vw - 32px);z-index:41;background:#ffffff;border-radius:6px;box-shadow:0 24px 80px rgba(12,24,54,.28);overflow:auto;transform:translateX({{ net.dr.x }});transition:transform .7s cubic-bezier(.65,0,.35,1)">
     <sc-if value="{{ net.dr.has }}">
       <div style="position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 32px;background:rgba(255,255,255,.96)">
@@ -1461,7 +1461,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 </sc-if>
 
 <sc-if value="{{ md.open }}">
-<div onClick="{{ md.close }}" style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);display:flex;align-items:center;justify-content:center;z-index:50;padding:24px">
+<div onClick="{{ md.close }}" style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(12,24,54,.5);display:flex;align-items:center;justify-content:center;z-index:50;padding:24px">
   <div onClick="{{ md.stop }}" style="width:620px;max-width:100%;max-height:92vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 30px 80px rgba(12,24,54,.3)">
     <div style="padding:28px 32px 6px">
       <div style="font-family:'Instrument Serif',serif;font-size:36px;font-weight:400;letter-spacing:-.01em;color:#0c1836;line-height:1.2">{{ md.title }}</div>
