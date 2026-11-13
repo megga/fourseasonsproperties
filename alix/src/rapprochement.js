@@ -51,7 +51,7 @@ export async function trier(env, bien, candidats, envoi = fetch) {
   const parId = new Map(candidats.map((s) => [s.id, s]));
   return (Array.isArray(v) ? v : [])
     .filter((x) => parId.has(Number(x?.id)))
-    .map((x) => ({ souvenir: parId.get(Number(x.id)), pourquoi: String(x.pourquoi ?? "").replace(/[—–]/g, ",").replace(/·/g, ",").slice(0, 200) }));
+    .map((x) => ({ souvenir: parId.get(Number(x.id)), pourquoi: String(x.pourquoi ?? "").replace(/[\u2014\u2013]/g, ",").replace(/\u00b7/g, ",").slice(0, 200) }));
 }
 
 /** Le message à Greg. */
