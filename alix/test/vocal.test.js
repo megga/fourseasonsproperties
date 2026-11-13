@@ -55,3 +55,38 @@ test("hors des 24 heures : le vocal attend, le modèle des rappels l'annonce, au
     globalThis.fetch = vraiFetch;
   }
 });
+
+test("avec le modèle fsp_vocal : son bouton, puis le vocal part et rien d'autre", async () => {
+  const { env, greg, dits } = banc();
+  env.MODELE_VOCAL = "fsp_vocal";
+  const envois = [];
+  const vraiFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o) => (envois.push(JSON.parse(o.body)), Response.json({ messages: [{ id: "w" }] }));
+  try {
+    assert.equal(await (await appel(env, { numero: GREG, texte: "Bonsoir Grégory." })).text(), "attente");
+    assert.equal(envois.length, 1);
+    assert.equal(envois[0].template.name, "fsp_vocal");
+    assert.deepEqual(envois[0].template.components[0].parameters, [{ type: "text", text: "Alix" }]);
+    assert.equal(envois[0].template.components[1].parameters[0].payload, "vocal");
+  } finally {
+    globalThis.fetch = vraiFetch;
+  }
+});
+
+test("fsp_vocal refusé : le modèle des rappels prend le relais", async () => {
+  const { env } = banc();
+  env.MODELE_VOCAL = "fsp_vocal";
+  const envois = [];
+  const vraiFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o) => {
+    const corps = JSON.parse(o.body);
+    envois.push(corps.template.name);
+    return corps.template.name === "fsp_vocal" ? Response.json({ error: { message: "pas approuvé" } }, { status: 404 }) : Response.json({ messages: [{ id: "w" }] });
+  };
+  try {
+    assert.equal(await (await appel(env, { numero: GREG, texte: "Bonsoir." })).text(), "attente");
+    assert.deepEqual(envois, ["fsp_vocal", "fsp_rappel"]);
+  } finally {
+    globalThis.fetch = vraiFetch;
+  }
+});

@@ -98,6 +98,9 @@
     // 1148229631094932) ; tant que Meta refuse de l'envoyer, le rappel attend
     // le prochain message et part avant la réponse.
     "MODELE_RAPPEL": "fsp_rappel",
+    // Le modèle « Écouter le message » d'un vocal qui attend (conversation.js, vocal), soumis à Meta le 13.11.2026 ;
+    // tant qu'il n'est pas approuvé, Meta le refuse et le modèle des rappels prend le relais.
+    "MODELE_VOCAL": "fsp_vocal",
     // Les modèles Meta (« utilitaires ») des partenaires, soumis le 12.11.2026
     // sur le compte WhatsApp « Megga », celui de ce numéro (textes dans
     // docs/myproperties/contexte.md). Tant que Meta refuse de les envoyer (en
