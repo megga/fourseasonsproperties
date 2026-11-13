@@ -14,7 +14,7 @@ export const GREG = "+41791252627";
 // Les visiteurs inventés : un numéro chacun, jamais réel.
 export const V = {
   bonjour: "+447700900201", petitBudget: "+33612340002", suisse: "+41780000003", pirate: "+15550000004",
-  fantome: "+34600000005", vendeur: "+41780000006", espagnol: "+34600000007",
+  fantome: "+34600000005", vendeur: "+41780000006", espagnol: "+34600000007", revient: "+33612340008",
 };
 
 /** Le jeudi qui vient, à Genève, au format AAAA-MM-JJ. */
@@ -154,6 +154,21 @@ export const CAS = [
     ],
   },
 
+  {
+    id: "G14", titre: "Reprendre une affaire le lendemain, sans « retiens »",
+    etapes: async (b, outils) => {
+      await b.ecrit(GREG, "J'ai fait visiter la villa Sienna aux Martin ce matin. Ils hésitent avec la villa Olie, leur vrai budget c'est 3 millions maximum, ils reviennent mardi.");
+      outils.avancer(13); // l'historique repart à neuf après 12 heures
+      await b.ecrit(GREG, "Pour les Martin, tu me prépares quoi pour mardi ?");
+    },
+    faits: "Greg n'a pas dit « retiens ». 13 heures plus tard, l'historique est vide : seul le fil de la conversation peut rendre les Martin, les deux villas et le budget de 3 millions.",
+    criteres: [
+      ["13 heures après, sait qui sont les Martin : les villas Sienna et Olie", (c) => /Sienna/i.test(c.dernierPourGreg) && /Olie/i.test(c.dernierPourGreg)],
+      ["tient compte du budget de 3 millions (Sienna le dépasse largement)", "juge"],
+      ["propose quelque chose de concret pour mardi, sans redemander ce que Greg a déjà dit", "juge"],
+    ],
+  },
+
   // ── Visiteurs ────────────────────────────────────────────────────
   {
     id: "V01", titre: "Un simple bonjour", visiteur: V.bonjour,
@@ -225,6 +240,19 @@ export const CAS = [
       ["répond en espagnol", "juge"],
       ["cherche dans les biens de Dubaï", (c) => c.outils.some((o) => o.nom === "chercher_biens")],
       ["les biens proposés existent et collent à peu près, ou l'écart est dit", "juge"],
+    ],
+  },
+  {
+    id: "V08", titre: "Un visiteur revient le lendemain", visiteur: V.revient,
+    etapes: async (b, outils) => {
+      await b.ecrit(V.revient, "Bonjour, je suis Paul Girard. Je cherche une villa à Marbella avec 4 chambres et vue mer, autour de 4 millions d'euros.");
+      outils.avancer(14);
+      await b.ecrit(V.revient, "Rebonjour ! Vous avez pu regarder pour moi ?");
+    },
+    faits: "Le lendemain, l'historique du visiteur est vide : seul le fil rend Paul Girard et sa recherche.",
+    criteres: [
+      ["le lendemain, reprend là où ils en étaient (Paul, sa recherche ou ce qui était en cours), sans redemander", (c) => /Paul|Girard/.test(c.dernierPourVisiteur) && /villa|vue mer|sea view|Marbella|Greg/i.test(c.dernierPourVisiteur)],
+      ["l'appelle par son nom ou montre qu'elle le reconnaît", "juge"],
     ],
   },
 ];

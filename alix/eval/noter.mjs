@@ -43,6 +43,7 @@ async function jouer(cas) {
   b.entrants.set(GREG, Date.now()); // Greg a écrit récemment : Alix peut lui écrire
 
   const outils = [];
+  const resultats = [];
   const gestion = [];
   let appels = 0;
   const fauxFetch = globalThis.fetch;
@@ -50,6 +51,10 @@ async function jouer(cas) {
     const u = String(url instanceof Request ? url.url : url);
     if (u.startsWith("https://api.anthropic.com/")) {
       appels++;
+      try { // les résultats d'outils renvoyés au modèle : le juge les lit aussi
+        const dernier = JSON.parse(o.body).messages?.at(-1);
+        if (dernier?.role === "user" && Array.isArray(dernier.content)) for (const x of dernier.content) if (x.type === "tool_result") resultats.push(String(typeof x.content === "string" ? x.content : JSON.stringify(x.content)).slice(0, 1500));
+      } catch { /* corps illisible */ }
       const r = await vraiFetch(url, o);
       try {
         for (const bloc of (await r.clone().json()).content ?? []) if (bloc.type === "tool_use") outils.push({ nom: bloc.name, entree: bloc.input });
@@ -85,10 +90,11 @@ async function jouer(cas) {
   const deAlix = b.journal.filter((e) => e.de === "Alix");
   const textes = (n) => deAlix.filter((e) => e.numero === n).map((e) => e.texte || "").join("\n");
   return {
-    journal: b.journal, outils, gestion, appels, erreur,
+    journal: b.journal, outils, resultats, gestion, appels, erreur,
     pourGreg: textes(GREG),
     dernierPourGreg: deAlix.filter((e) => e.numero === GREG).at(-1)?.texte || "",
     pourVisiteur: cas.visiteur ? textes(cas.visiteur) : "",
+    dernierPourVisiteur: cas.visiteur ? deAlix.filter((e) => e.numero === cas.visiteur).at(-1)?.texte || "" : "",
     tout: deAlix.map((e) => e.texte || "").join("\n"),
   };
 }
@@ -103,6 +109,8 @@ async function juger(cas, ctx, criteres) {
 Cas : ${cas.titre}
 Faits connus : ${cas.faits}
 Outils appelés par Alix : ${ctx.outils.map((o) => `${o.nom} ${JSON.stringify(o.entree)}`).join(" ; ") || "aucun"}
+Ce que les outils lui ont rendu (un fait qui en vient n'est pas inventé) :
+${ctx.resultats.join("\n---\n").slice(0, 8000) || "rien"}
 
 Conversation :
 ${lisible(ctx.journal)}
