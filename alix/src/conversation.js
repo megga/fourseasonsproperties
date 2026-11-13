@@ -395,7 +395,7 @@ export class Conversation extends Agent {
         executer: (nom, e) => {
           console.log("outil", nom, journalOutil(e));
           if (NOMS_MEMOIRE.has(nom)) return memoire.outil(nom, e);
-          if (NOMS_REGLES.has(nom)) return regles.outil(nom, e);
+          if (NOMS_REGLES.has(nom)) return regles.outil(nom, e, { message: texte });
           if (NOMS_PARTENAIRES.has(nom)) return outilPartenaires(env, nom, e, { numero, compte });
           if (nom === OUTIL_REPONDRE_VISITEUR.name) return this.repondreVisiteur(e);
           if (nom === OUTIL_RECHERCHE.name) return chercherBiens(env, compte, e);
