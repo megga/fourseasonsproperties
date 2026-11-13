@@ -323,7 +323,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
           </div>
         </sc-if>
         <sc-if value="{{ fiche.canEdit }}">
-          <div style="background:#fffaf7;border-radius:14px;padding:24px 26px 20px">
+          <div style="background:#ffffff;border-radius:14px;padding:24px 0 20px">
             <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836;margin-bottom:6px"><em style="color:#2a5db0;font-style:normal">Vidéos</em></div>
             <sc-for list="{{ fiche.vids }}" as="v" hint-placeholder-count="1"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;color:#0c1836"><span>{{ v.titre }}</span><span onClick="{{ v.retirer }}" style="color:#787887;cursor:pointer" style-hover="color:#b3243a">Retirer</span></div></sc-for>
             <div onClick="{{ fiche.addVid }}" style="display:inline-flex;align-items:center;height:38px;padding:0 16px;margin-top:8px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;cursor:pointer;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Ajouter une vidéo</div>
