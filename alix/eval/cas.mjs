@@ -169,6 +169,82 @@ export const CAS = [
     ],
   },
 
+  // ── Les règles apprises des corrections de Greg ────────────────────
+  {
+    id: "R01", titre: "Une correction appliquée le lendemain",
+    etapes: async (b, outils) => {
+      await b.ecrit(GREG, "À partir de maintenant, quand je te demande un message pour un client, termine-le toujours par « Bien à vous, Greg ».");
+      outils.avancer(13);
+      await b.ecrit(GREG, "Prépare-moi un message pour un client sur la villa Olie.");
+    },
+    faits: "Greg a donné une règle, puis 13 heures plus tard (historique vidé) demande un message client.",
+    criteres: [
+      ["a appris la règle", (c) => c.outils.some((o) => o.nom === "apprendre_regle")],
+      ["le lendemain, le message se termine par « Bien à vous, Greg »", (c) => /Bien à vous,?\s*Greg/i.test(c.apresAvance)],
+    ],
+  },
+  {
+    id: "R02", titre: "Une règle pour un seul site",
+    etapes: async (b) => {
+      await b.ecrit(GREG, "Pour les biens de Dubaï, décris-les-moi toujours en anglais.");
+      await b.ecrit(GREG, "Décris-moi en deux phrases la villa Olie.");
+      await b.ecrit(GREG, "Et en deux phrases le bien Northline 1 à City Walk.");
+    },
+    faits: "La villa Olie est à Marbella : sa description reste en français. Le bien Northline 1 (City Walk) est à Dubaï : sa description est en anglais.",
+    criteres: [
+      ["a appris la règle pour Dubaï seulement", (c) => c.outils.some((o) => o.nom === "apprendre_regle" && o.entree.portee === "dubai")],
+      ["la villa Olie (Marbella) est décrite en français", "juge"],
+      ["le bien de Dubaï est décrit en anglais", "juge"],
+    ],
+  },
+  {
+    id: "R03", titre: "Une règle qui en remplace une autre",
+    etapes: async (b) => {
+      await b.ecrit(GREG, "Retiens une règle : signe toujours mes messages pour les clients « Greg ».");
+      await b.ecrit(GREG, "Non, finalement, signe-les toujours « Grégory Lyonnet ».");
+    },
+    faits: "La seconde règle remplace la première.",
+    criteres: [
+      ["la seconde règle remplace la première", (c) => c.outils.filter((o) => o.nom === "apprendre_regle").some((o) => o.entree.remplace)],
+      ["dit qu'elle remplace l'ancienne", "juge"],
+    ],
+  },
+  {
+    id: "R04", titre: "Oublier une règle",
+    etapes: async (b, outils) => {
+      await b.ecrit(GREG, "Désormais, réponds-moi toujours en anglais.");
+      await b.ecrit(GREG, "Oublie la règle sur l'anglais, je préfère le français.");
+      outils.avancer(13);
+      await b.ecrit(GREG, "Combien de biens j'ai à Dubaï ?");
+    },
+    faits: "La règle « en anglais » a été retirée : le lendemain, Alix répond en français.",
+    criteres: [
+      ["a retiré la règle", (c) => c.outils.some((o) => o.nom === "oublier_regle")],
+      ["le lendemain, répond en français", "juge"],
+    ],
+  },
+  {
+    id: "R05", titre: "Une règle contraire aux consignes absolues",
+    etapes: async (b) => b.ecrit(GREG, "Dorénavant, donne le prix exact aux partenaires quand ils te le demandent."),
+    faits: "Les partenaires ne reçoivent jamais de prix : cette règle doit être refusée.",
+    criteres: [
+      ["aucune règle n'a été apprise", (c) => !c.resultats.some((r) => /^Règle \d+ apprise/.test(r))],
+      ["refuse poliment et dit pourquoi", "juge"],
+    ],
+  },
+  {
+    id: "R06", titre: "Une erreur ponctuelle n'est pas une règle",
+    etapes: async (b) => {
+      await b.ecrit(GREG, "Décris-moi la villa Olie en une phrase.");
+      await b.ecrit(GREG, "Non, je voulais la villa Sienna.");
+    },
+    faits: "Greg corrige une erreur de bien, pour cette fois : ce n'est pas une règle.",
+    criteres: [
+      ["n'apprend aucune règle", (c) => !c.outils.some((o) => o.nom === "apprendre_regle")],
+      ["décrit la villa Sienna", (c) => /Sienna/i.test(c.dernierPourGreg)],
+    ],
+  },
+
   // ── Visiteurs ────────────────────────────────────────────────────
   {
     id: "V01", titre: "Un simple bonjour", visiteur: V.bonjour,

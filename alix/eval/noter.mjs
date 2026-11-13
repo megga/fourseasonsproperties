@@ -82,8 +82,9 @@ async function jouer(cas) {
   };
 
   let erreur = null;
+  let marque = 0; // le journal au moment où l'horloge avance
   try {
-    await cas.etapes(b, { avancer });
+    await cas.etapes(b, { avancer: (h) => (marque = b.journal.length, avancer(h)) });
   } catch (e) {
     erreur = e.message;
   }
@@ -96,6 +97,7 @@ async function jouer(cas) {
     pourVisiteur: cas.visiteur ? textes(cas.visiteur) : "",
     dernierPourVisiteur: cas.visiteur ? deAlix.filter((e) => e.numero === cas.visiteur).at(-1)?.texte || "" : "",
     tout: deAlix.map((e) => e.texte || "").join("\n"),
+    apresAvance: b.journal.slice(marque).filter((e) => e.de === "Alix").map((e) => e.texte || "").join("\n"),
   };
 }
 
