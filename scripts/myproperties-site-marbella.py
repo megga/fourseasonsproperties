@@ -61,6 +61,10 @@ _spec = importlib.util.spec_from_file_location(
     "myproperties_marbella_fiche", os.path.join(os.path.dirname(os.path.abspath(__file__)), "myproperties_marbella_fiche.py"))
 FICHE = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(FICHE)
+_spec = importlib.util.spec_from_file_location(
+    "myproperties_page_acces", os.path.join(os.path.dirname(os.path.abspath(__file__)), "myproperties_page_acces.py"))
+ACCES = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ACCES)
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 if not ARGS:
@@ -343,86 +347,6 @@ def ouvre_le_worker():
     ecrire("_worker.js", source)
 
 
-# La page du mot de passe du site principal (concept « P5 », Julien,
-# 13.11.2026) : la vidéo de Marbella en plein écran, un voile uni, et tout le
-# texte aligné sur la marge du logo. Textes du gabarit repris tels quels. Le
-# worker (pageAcces) retouche toujours les mêmes ancres : la phrase
-# « paragraph-large mg-top-small », l'encart « error-message-wrapper » et le
-# champ caché « path ». La vidéo vient du site Marbella, public : le .ch
-# n'ouvre rien de plus avant le mot de passe.
-ACCES_VIDEO = "https://fsp-marbella.pages.dev/videos/marbella-villa-liora.mp4"
-ACCES_AFFICHE = "https://fsp-marbella.pages.dev/images/marbella-villa-liora-01.jpg"
-ACCES_STYLE = """
-@font-face{font-family:'FSP Poppins';font-weight:400;font-display:swap;src:url(/fonts/poppins-400-latin.woff2) format('woff2')}
-@font-face{font-family:'FSP Poppins';font-weight:500;font-display:swap;src:url(/fonts/poppins-500-latin.woff2) format('woff2')}
-/* Règle stricte : une seule ligne verticale (la marge du logo), trois tailles :
-   40 (titre), 15 (phrase, champ), 12 (tout le reste, un seul style). */
-:root{--ac-m:max(16px,4vw);--ac-encre:#0c1836}
-html,body{margin:0;height:100%;background:#fff}
-body{font-family:'FSP Poppins',system-ui,sans-serif;color:#fff;overflow:hidden}
-*{box-sizing:border-box}
-.ac-fond{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
-.ac-voile{position:fixed;inset:0;background:rgba(12,24,54,.32)}
-.ac-barre{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:28px var(--ac-m)}
-.ac-barre img{display:block;height:30px;width:auto}
-.ac-langue,.ac-langue a,.ac-bas label,.ac-bas [type=submit],.ac-pied,.ac-bas .error-message-wrapper{font-size:12px;font-weight:500;letter-spacing:.04em}
-.ac-langue a{color:#fff;margin-left:16px;text-decoration:none}
-.ac-bas{position:fixed;z-index:2;left:var(--ac-m);right:var(--ac-m);bottom:84px;display:flex;flex-direction:column;align-items:flex-start}
-.ac-bas h1{margin:0;font-size:40px;font-weight:500;letter-spacing:.08em;line-height:1.1;text-transform:uppercase}
-.ac-bas p.paragraph-large{margin:16px 0 0;max-width:420px;font-size:15px;line-height:1.6}
-.ac-bas .error-message-wrapper{display:none;margin-top:16px}
-.ac-bas form{margin-top:32px;width:min(420px,100%);display:grid;grid-template-columns:1fr auto;column-gap:16px;row-gap:8px;align-items:end}
-.ac-bas label{grid-column:1/-1}
-.ac-bas [type=password]{width:100%;font:inherit;font-size:15px;line-height:1.6;padding:8px 0;border:0;border-bottom:2px solid #fff;border-radius:0;background:transparent;color:#fff;outline:none}
-.ac-bas [type=submit]{font-family:inherit;padding:12px 28px;border:0;border-radius:0;background:#fff;color:var(--ac-encre);cursor:pointer}
-.ac-pied{position:fixed;z-index:2;left:var(--ac-m);right:var(--ac-m);bottom:28px;margin:0}
-@media(max-width:700px){.ac-bas{bottom:112px}.ac-bas h1{font-size:30px}.ac-bas form{grid-template-columns:1fr;row-gap:16px}.ac-bas label{margin-bottom:-8px}.ac-bas [type=submit]{width:100%}}
-@media(prefers-reduced-motion:reduce){.ac-fond{display:none}.ac-voile{background:var(--ac-encre)}}
-"""
-
-
-def page_acces(relatif):
-    """La page du mot de passe, refaite au concept P5 avec ses propres textes."""
-    soup = BeautifulSoup(lire(relatif), "html.parser")
-    texte = lambda sel: soup.select_one(sel).get_text(" ", strip=True)
-    titre = texte("h1")
-    phrase = soup.select_one("p.paragraph-large.mg-top-small").decode_contents()
-    libelle = texte('label[for="pass"]')
-    bouton = soup.select_one('input[type="submit"]')
-    erreur = texte(".error-message-wrapper > div")
-    mention = texte(".footer-bottom-v1 p")
-    nav = soup.select_one("nav.langue")
-    for e in nav.find_all(["span", "a"]):
-        e.attrs.pop("class", None)
-    langues_html = "".join(str(e) for e in nav.find_all(["span", "a"]) if e.get("aria-hidden") != "true")
-    for lien in soup.find_all("link", rel="stylesheet"):
-        lien.decompose()
-    style = soup.new_tag("style")
-    style.string = ACCES_STYLE
-    soup.head.append(style)
-    soup.body.clear()
-    soup.body.attrs = {}
-    soup.body.append(BeautifulSoup(f"""
-<video class="ac-fond" src="{ACCES_VIDEO}#t=3" poster="{ACCES_AFFICHE}" autoplay muted playsinline aria-hidden="true"></video>
-<script>/* La vidéo commence et finit en fondu au noir : la boucle saute ses trois premières et trois dernières secondes. */
-(function(v){{v.addEventListener("timeupdate",function(){{if(v.duration&&v.currentTime>v.duration-3){{v.currentTime=3;v.play();}}}});v.addEventListener("ended",function(){{v.currentTime=3;v.play();}});}})(document.currentScript.previousElementSibling);</script>
-<div class="ac-voile"></div>
-<header class="ac-barre"><a href="/"><img src="/images/charte/logo-dark-mode.svg" alt="Four Seasons Properties"/></a><nav class="ac-langue" aria-label="Langue">{langues_html}</nav></header>
-<main class="ac-bas">
-<h1>{ESC(titre)}</h1>
-<p class="paragraph-large mg-top-small">{phrase}</p>
-<div class="error-message-wrapper"><div>{ESC(erreur)}</div></div>
-<form action="/__acces" id="acces" method="post" name="acces">
-<label for="pass">{ESC(libelle)}</label>
-<input autofocus id="pass" maxlength="256" name="pass" type="password" autocomplete="current-password"/>
-<input type="submit" value="{ESC(bouton['value'])}"/>
-<input name="path" type="hidden" value="__chemin__"/>
-</form>
-</main>
-<p class="ac-pied">{ESC(mention)}</p>""", "html.parser"))
-    ecrire(relatif, str(soup))
-
-
 # L'ancien accueil du site principal (le portefeuille) et sa fenêtre de
 # connexion : plus aucune page ne les charge.
 ANCIEN_ACCUEIL = ("css/myproperties-portefeuille.css", "js/myproperties-portefeuille.js",
@@ -503,8 +427,8 @@ def main():
     ouvre_le_worker()
     if PRINCIPAL:
         retire_l_ancien_accueil()
-        page_acces("401.html")
-        page_acces("en/401.html")
+        for relatif in ("401.html", "en/401.html"):  # la page du mot de passe (concept P5)
+            ecrire(relatif, ACCES.refait(lire(relatif)))
     verifie(slugs)
     sans_carte = [] if PRINCIPAL else sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
     print(f"site {SITE['nom']} : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
