@@ -39,6 +39,7 @@ import { pourWhatsApp, sansArtefacts } from "./typographie.js";
 
 // En secondes : le SDK arrondit à la seconde, le tour part donc entre 2 et 3 s.
 const REGROUPEMENT = 3;
+const CHARGE_VOCAL = "vocal"; // la charge du bouton du modèle fsp_vocal
 const INACTIVITE = 12 * 3600_000; // au-delà, une nouvelle conversation
 const LONGUEUR = 80; // messages d'historique avant de repartir à neuf
 const PAR_JOUR = 400; // messages traités par jour et par numéro
@@ -158,9 +159,19 @@ export class Conversation extends Agent {
       return "parti";
     }
     await s.put("vocauxDus", [...((await s.get("vocauxDus")) ?? []), texte].slice(-5));
-    if (env.MODELE_RAPPEL) {
-      await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", ["un message vocal d'Alix vous attend, répondez pour l'écouter"]).catch((e) => console.error("vocal, modèle refusé", e.message));
-    }
+    // Le modèle « Écouter le message » (fsp_vocal) : son bouton rouvre les 24 heures, et le vocal part aussitôt.
+    // À défaut (pas encore approuvé, refusé), le modèle des rappels.
+    const annonce = async () => {
+      if (env.MODELE_VOCAL) {
+        try {
+          return void (await envoyerModele(env, numero, env.MODELE_VOCAL, env.MODELE_LANGUE || "fr", ["Alix"], CHARGE_VOCAL));
+        } catch (e) {
+          console.error("vocal, modèle fsp_vocal refusé", e.message);
+        }
+      }
+      if (env.MODELE_RAPPEL) await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", ["un message vocal d'Alix vous attend, répondez pour l'écouter"]);
+    };
+    await annonce().catch((e) => console.error("vocal, modèle refusé", e.message));
     return "attente";
   }
 
@@ -391,7 +402,8 @@ export class Conversation extends Agent {
       const dit = env.PARTENAIRES ? (await executerChoix(env, { numero, compte }, c.id, c.rang, c.option)).texte : "Le registre des partenaires n'est pas configuré.";
       await envoyerTexte(env, numero, sansArtefacts(dit)).catch((e) => console.error("WhatsApp", e.message));
     }
-    const gere = (a) => a.bouton?.startsWith(CHARGE) || a.bouton?.startsWith(CHARGE_ACCORD) || lireChoix(a.choix);
+    // Le bouton « Écouter le message » : le vocal est déjà parti plus haut, rien d'autre à dire.
+    const gere = (a) => a.bouton?.startsWith(CHARGE) || a.bouton?.startsWith(CHARGE_ACCORD) || a.bouton === CHARGE_VOCAL || lireChoix(a.choix);
     if (attente.every(gere)) return; // seulement des boutons ou des choix : rien d'autre à dire
     attente = attente.filter((a) => !gere(a));
 
