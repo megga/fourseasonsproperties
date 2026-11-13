@@ -43,7 +43,7 @@ function env(extra = {}) {
   };
 }
 
-const req = (chemin, options = {}) => new Request("https://fourseasonsproperties.ch" + chemin, options);
+const req = (chemin, options = {}) => new Request("https://gestion.fourseasonsproperties.ch" + chemin, options);
 
 async function connecter(email, mdp = MDP, e = env()) {
   const r = await worker.fetch(req("/gestion/connexion", { method: "POST", body: new URLSearchParams({ email, pass: mdp }) }), e);
@@ -58,7 +58,7 @@ async function donnees(cookie, e = env()) {
 function modifier(cookie, slug, sha, champs, entetes = {}) {
   return worker.fetch(req("/api/gestion/annonces/" + slug, {
     method: "PUT",
-    headers: { Cookie: cookie, "Content-Type": "application/json", Origin: "https://fourseasonsproperties.ch", ...entetes },
+    headers: { Cookie: cookie, "Content-Type": "application/json", Origin: "https://gestion.fourseasonsproperties.ch", ...entetes },
     body: JSON.stringify({ sha, champs }),
   }), env());
 }

@@ -131,6 +131,12 @@ const ANCIENS_DOMAINES = new Set(["myproperties.ch", "www.myproperties.ch"]);
 // Julien (13.11.2026), elles renvoient au domaine. Les sites Marbella et Dubaï
 // (fsp-marbella, fsp-dubai) gardent la leur.
 const PAGES_DEV = "myproperties-preview.pages.dev";
+// La gestion a son adresse (Julien, 13.11.2026) : gestion.fourseasonsproperties.ch.
+// Sur le site lui-même, /gestion/ n'ouvre plus rien à un navigateur ; seule
+// Alix, qui présente sa clé (Authorization: Bearer), y passe encore.
+const HOTE_GESTION = "gestion." + new URL(DOMAINE).hostname;
+const HOTES_SITE = new Set([new URL(DOMAINE).hostname, "www." + new URL(DOMAINE).hostname]);
+const introuvable = () => new Response("Introuvable.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 export default {
   async fetch(request, env, ctx) {
@@ -143,10 +149,21 @@ export default {
       return Response.redirect(DOMAINE + url.pathname + url.search, 301);
     }
 
+    // L'adresse de la gestion : la gestion, ses fichiers, et rien d'autre.
+    if (url.hostname === HOTE_GESTION) {
+      if (!GESTION_ACTIVE) return introuvable();
+      if (url.pathname === "/") return Response.redirect(`${url.origin}/gestion/`, 302);
+      if (!relevantDeLaGestion(url.pathname)) {
+        if (CHEMINS_LIBRES.some((motif) => motif.test(url.pathname))) return env.ASSETS.fetch(request);
+        return Response.redirect(DOMAINE + url.pathname + url.search, 302);
+      }
+    }
+
     if (relevantDeLaGestion(url.pathname)) {
       // Le site Marbella n'a pas de gestion : ses annonces se gèrent sur le
       // site principal.
-      if (!GESTION_ACTIVE) return new Response("Introuvable.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      if (!GESTION_ACTIVE) return introuvable();
+      if (HOTES_SITE.has(url.hostname) && !(request.headers.get("authorization") || "").startsWith("Bearer ")) return introuvable();
       // attendre : ce qui part après la réponse (un bien mis en ligne, signalé à Alix).
       return gestion(request, env, { attendre: (promesse) => ctx?.waitUntil(promesse) });
     }

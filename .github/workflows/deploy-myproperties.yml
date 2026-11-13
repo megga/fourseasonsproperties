@@ -195,7 +195,7 @@ jobs:
             --project-name=myproperties-preview
             --branch=main
 
-      - name: Rattacher fourseasonsproperties.ch et son www (best-effort, idempotent)
+      - name: Rattacher fourseasonsproperties.ch, son www et la gestion (best-effort, idempotent)
         if: ${{ github.event_name == 'push' || inputs.attach_domain }}
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -203,8 +203,9 @@ jobs:
         run: |
           set -u
           # Un Custom Domain exige une correspondance exacte du hostname :
-          # l'apex ne couvre pas le www, d'où les deux appels.
-          for d in "$CF_CUSTOM_DOMAIN" "www.$CF_CUSTOM_DOMAIN"; do
+          # l'apex ne couvre pas le www, d'où les appels séparés. La gestion a
+          # son adresse depuis le 13.11.2026 : gestion.fourseasonsproperties.ch.
+          for d in "$CF_CUSTOM_DOMAIN" "www.$CF_CUSTOM_DOMAIN" "gestion.$CF_CUSTOM_DOMAIN"; do
             echo "::group::Rattacher $d"
             code=$(curl -s -o /tmp/resp.json -w "%{http_code}" -X POST \
               "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/pages/projects/${CF_PAGES_PROJECT}/domains" \
