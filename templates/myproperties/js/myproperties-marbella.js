@@ -46,6 +46,30 @@
     video.addEventListener("ended", () => { lire.hidden = false; });
   }
 
+  // La carte du quartier, en grand au clic ; la croix ou Échap la referment.
+  const agrandir = document.querySelector(".fm-agrandir");
+  const grande = document.querySelector(".fm-carte-grande");
+  if (agrandir && grande && typeof grande.showModal === "function") {
+    const ouvrir = () => {
+      const img = grande.querySelector("img[data-src]");
+      if (img && !img.getAttribute("src")) img.src = img.dataset.src;
+      grande.showModal();
+    };
+    agrandir.addEventListener("click", ouvrir);
+    // Le lieu du bien (sous le titre, et son repère) ouvre aussi la carte.
+    document.querySelectorAll(".fm-tete .fm-lieu, .fm-reperes [data-repere='lieu']").forEach((el) => {
+      el.classList.add("fm-vers-carte");
+      el.setAttribute("role", "button");
+      el.setAttribute("tabindex", "0");
+      el.setAttribute("aria-label", agrandir.getAttribute("aria-label"));
+      el.addEventListener("click", ouvrir);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrir(); }
+      });
+    });
+    grande.querySelector(".fm-fermer").addEventListener("click", () => grande.close());
+  }
+
   // La visionneuse : toutes les photos, au clavier comme au doigt.
   const visionneuse = document.querySelector(".fm-visionneuse");
   const source = document.getElementById("fm-photos");
