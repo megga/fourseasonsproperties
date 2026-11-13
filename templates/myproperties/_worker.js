@@ -126,6 +126,11 @@ const GESTION_ACTIVE = true;
 
 const DOMAINE = "https://fourseasonsproperties.ch";
 const ANCIENS_DOMAINES = new Set(["myproperties.ch", "www.myproperties.ch"]);
+// L'adresse Cloudflare du projet du site principal, et celle de chacun de ses
+// déploiements (<id>.myproperties-preview.pages.dev) : retirées à la demande de
+// Julien (13.11.2026), elles renvoient au domaine. Les sites Marbella et Dubaï
+// (fsp-marbella, fsp-dubai) gardent la leur.
+const PAGES_DEV = "myproperties-preview.pages.dev";
 
 export default {
   async fetch(request, env, ctx) {
@@ -133,7 +138,8 @@ export default {
 
     // myproperties.ch ne sert plus de site : il renvoie vers le domaine de
     // Four Seasons Properties, à la même adresse.
-    if (ANCIENS_DOMAINES.has(url.hostname)) {
+    if (ANCIENS_DOMAINES.has(url.hostname)
+        || url.hostname === PAGES_DEV || url.hostname.endsWith("." + PAGES_DEV)) {
       return Response.redirect(DOMAINE + url.pathname + url.search, 301);
     }
 

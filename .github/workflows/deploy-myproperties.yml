@@ -2,7 +2,7 @@ name: Deploy Four Seasons Properties template (preview)
 
 # Publie le site Four Seasons Properties sur un projet Cloudflare Pages DÉDIÉ
 # « myproperties-preview », et y rattache fourseasonsproperties.ch + son www.
-# URL de secours : https://myproperties-preview.pages.dev
+# L'adresse Cloudflare (myproperties-preview.pages.dev) renvoie au domaine (_worker.js).
 #
 # Le dossier déployé n'est pas templates/myproperties tel quel : on en fait une copie
 # et on en retire ce qui n'est pas le site. Déployer la source revenait à
