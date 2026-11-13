@@ -18,6 +18,7 @@ import { Conversation } from "../src/conversation.js";
 import { ConversationPartenaire, CONSIGNES_PARTENAIRE } from "../src/partenaires/conversation.js";
 import { Partenaires } from "../src/partenaires/registre.js";
 import { recevoir } from "../src/entree.js";
+import { Marche } from "../src/carnet.js";
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
@@ -70,6 +71,7 @@ export function banc({ modeles = {}, approuves = [] } = {}) {
   env.CONVERSATIONS = espace(Conversation, env);
   env.CONVERSATIONS_PARTENAIRES = espace(ConversationPartenaire, env);
   env.PARTENAIRES = espace(Partenaires, env);
+  env.MARCHE = espace(Marche, env);
 
   const b = {
     env, envSite,

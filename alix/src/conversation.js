@@ -12,6 +12,9 @@ import { oublier, rappelFil, resumerFil } from "./fil.js";
 import { CONSIGNES_REGLES, NOMS_REGLES, OUTILS_REGLES, Regles } from "./regles.js";
 import { contexteInitiatives, rapprocher } from "./rapprochement.js";
 import { gestion } from "./gestion.js";
+import { CONSIGNES_CARNET, NOMS_CARNET, OUTILS_CARNET, outilCarnet } from "./carnet-greg.js";
+import { comparer } from "./carnet.js";
+import { CONSIGNES_ZONES, NOMS_ZONES, OUTILS_ZONES, contexteZones, executerZone, outilZones } from "./zones.js";
 import { CONSIGNES_ACCES } from "./acces.js";
 import { consignesCapacites } from "./capacites.js";
 import { CONSIGNES_VIDEOS } from "./videos.js";
@@ -213,6 +216,11 @@ export class Conversation extends Agent {
     await executerVeille(this, payload);
   }
 
+  // Une semaine de suivi d'une zone (zones.js).
+  async zone(payload) {
+    await executerZone(this, payload);
+  }
+
   // Un bien vient d'entrer en ligne (le site le signale, entree.js → /bien) :
   // le rapprochement avec les clients en mémoire se fait juste après.
   async signalerBien(numero, reference) {
@@ -367,7 +375,7 @@ export class Conversation extends Agent {
     const texte = composerMessage(attente, session.annonces.medias) + (vocal ? consigneVocal : "") + (consigneHumeur(humeur) ? `\n${consigneHumeur(humeur)}` : "");
     const avant = session.historique.length;
     const partenaires = env.PARTENAIRES ? await (await registreDe(env)).enAttente(numero).catch((e) => (console.error("partenaires", e.message), [])) : [];
-    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules()), contexteVeilles(await s.get("veilles"), dateCourte), contextePartenaires(partenaires), contexteVisiteurs(visiteurs, maintenant.getTime()), contexteInitiatives(await s.get("initiatives"), maintenant.getTime())].filter(Boolean).join("\n") });
+    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules()), contexteVeilles(await s.get("veilles"), dateCourte), contexteZones(await s.get("zones"), dateCourte), contextePartenaires(partenaires), contexteVisiteurs(visiteurs, maintenant.getTime()), contexteInitiatives(await s.get("initiatives"), maintenant.getTime())].filter(Boolean).join("\n") });
     // Les souvenirs utiles rejoignent les consignes de ce tour seulement :
     // l'historique ne les garde pas, ils sont relus à chaque message.
     const memoire = new Memoire(this.sql.bind(this), env);
@@ -381,9 +389,9 @@ export class Conversation extends Agent {
         modele: env.MODELE,
         historique: session.historique,
         claude: claudeDe(env),
-        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_REGLES + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + CONSIGNES_VISITEURS_GREG + consignesCapacites(env),
+        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_REGLES + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_CARNET + CONSIGNES_ZONES + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + CONSIGNES_VISITEURS_GREG + consignesCapacites(env),
         rappel,
-        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_REGLES, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES, OUTIL_REPONDRE_VISITEUR],
+        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_REGLES, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_CARNET, ...OUTILS_ZONES, ...OUTILS_PARTENAIRES, OUTIL_REPONDRE_VISITEUR],
         executer: (nom, e) => {
           console.log("outil", nom, journalOutil(e));
           if (NOMS_MEMOIRE.has(nom)) return memoire.outil(nom, e);
@@ -392,6 +400,8 @@ export class Conversation extends Agent {
           if (nom === OUTIL_REPONDRE_VISITEUR.name) return this.repondreVisiteur(e);
           if (nom === OUTIL_RECHERCHE.name) return chercherBiens(env, compte, e);
           if (NOMS_MARCHE.has(nom)) return outilMarche(this, nom, e);
+          if (NOMS_CARNET.has(nom)) return outilCarnet(env, nom, e, { compte, numero });
+          if (NOMS_ZONES.has(nom)) return outilZones(this, nom, e, { compte, gestion, comparer });
           if (NOMS_INITIATIVE.has(nom)) return this.initiative(nom, e, { compte, demandes, memoire });
           return outilAnnonces(env, nom, e, session.annonces);
         },
