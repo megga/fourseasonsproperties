@@ -29,6 +29,11 @@
     return { devise, montant };
   }
 
+  // Le pays d'un bien, pour classer le portefeuille par pays (Julien,
+  // 13.11.2026). Par sa commune ; toute autre commune est suisse.
+  const PAYS = { marbella: "Espagne", dubai: "Émirats arabes unis", chamonix: "France" };
+  const paysDe = (a) => PAYS[a.localite_slug] || "Suisse";
+
   function bien(a) {
     const p = prix(a);
     const location = a.transaction === "location";
@@ -36,6 +41,7 @@
       id: a.slug,
       slug: a.slug,
       commune: a.localite,
+      pays: paysDe(a),
       adresse: a.adresse,
       titre: a.titre,
       desc: a.accroche,
