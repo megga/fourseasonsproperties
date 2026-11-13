@@ -61,6 +61,10 @@ _spec = importlib.util.spec_from_file_location(
     "myproperties_marbella_fiche", os.path.join(os.path.dirname(os.path.abspath(__file__)), "myproperties_marbella_fiche.py"))
 FICHE = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(FICHE)
+_spec = importlib.util.spec_from_file_location(
+    "myproperties_page_acces", os.path.join(os.path.dirname(os.path.abspath(__file__)), "myproperties_page_acces.py"))
+ACCES = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ACCES)
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 if not ARGS:
@@ -423,6 +427,8 @@ def main():
     ouvre_le_worker()
     if PRINCIPAL:
         retire_l_ancien_accueil()
+        for relatif in ("401.html", "en/401.html"):  # la page du mot de passe (concept P5)
+            ecrire(relatif, ACCES.refait(lire(relatif)))
     verifie(slugs)
     sans_carte = [] if PRINCIPAL else sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
     print(f"site {SITE['nom']} : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"

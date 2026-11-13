@@ -453,6 +453,12 @@ du site Marbella (§11), sur son domaine, derrière son mot de passe.
   (page de connexion de la gestion, hors de la porte de préversion).
 - L'ancien accueil (feuilles et scripts du portefeuille et de la fenêtre de
   connexion) ne part plus.
+- **La page du mot de passe** (concept « P5 », Julien, 13.11.2026) : la vidéo
+  de la Villa Liora (servie par le site Marbella, public) en plein écran, un
+  voile uni, fond blanc, tout le texte aligné sur la marge du logo, trois
+  tailles de texte. Textes du gabarit inchangés. Le worker retouche toujours
+  les mêmes ancres (phrase, encart d'erreur, chemin caché). La boucle saute les
+  fondus au noir du début et de la fin.
 
 ## 8. La gestion des annonces (`/gestion/`)
 
