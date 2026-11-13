@@ -410,8 +410,10 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   `GESTION_ACTIVE` (true) : le dépôt garde le site principal fermé ; le script
   les inverse sur la copie Marbella. Les mandats confidentiels gardent leur
   mot de passe sur les deux sites.
-- **Déploiement** : `.github/workflows/deploy-marbella.yml`, à la main
-  seulement, projet Pages `fsp-marbella`. Avant le premier lancement : lier
+- **Déploiement** : `.github/workflows/deploy-marbella.yml`, projet Pages
+  `fsp-marbella`. Depuis le 13.11.2026, il part de lui-même à la fin de chaque
+  déploiement réussi du site principal (donc après chaque geste d'Alix ou de
+  la gestion), ou à la main ; le rattachement du domaine reste à la main. Avant le premier lancement : lier
   le bucket R2 des photos sous `PHOTOS`, et pour les demandes WhatsApp les
   mêmes liaisons qu'en principal (`ALIX`, `GESTION_ALIX_CLE`).
 
@@ -437,6 +439,25 @@ Même mécanique que le site Marbella (§11), décidée le 13.11.2026 :
   (`config/myproperties-dubai-quartiers.json`). The Acres n'a pas de carte.
 - Plans : 7 biens. Un plan est `<bien>-plan-<n>.jpg` ; un bien dont le nom
   contient « plan » garde ses photos.
+
+## 14. Alix et les trois sites
+
+Depuis le 13.11.2026 (Julien : « elle doit gérer les trois sites de A à Z ») :
+
+- **Une seule gestion** (`/api/gestion` du .ch) pour les trois sites. Un bien
+  va sur le site de sa commune ; son slug commence par elle (`marbella-…`,
+  `dubai-…`).
+- **Les trois sites se mettent à jour** après chaque changement : le .ch se
+  redéploie au commit de la donnée, Marbella et Dubaï à la fin de ce
+  déploiement (`workflow_run`).
+- **Les liens d'Alix** (carrousel, message à transférer, vidéo) et le nom du
+  site sur la fiche PDF suivent le site du bien : `alix/src/gestion.js`
+  (`siteDuBien`, `lienFiche`), réglages `SITE_MARBELLA` et `SITE_DUBAI` dans
+  `alix/wrangler.jsonc`. **Les domaines achetés, y mettre fspmarbella.com et
+  fspdubai.com, puis redéployer Alix.**
+- **Le quartier** : obligatoire pour une annonce de Marbella ou de Dubaï créée
+  par Alix, enregistré par la gestion comme détail « Quartier ». Sans lui, le
+  site montre la commune, jamais l'adresse.
 
 ## 13. Le site suisse (fourseasonsproperties.ch)
 

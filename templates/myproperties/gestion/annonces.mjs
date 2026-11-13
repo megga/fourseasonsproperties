@@ -79,6 +79,8 @@ const milliers = (n, sep) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
  *   prix          {montant, devise[, periode]} ou {surDemande: true}
  *   surface, terrain, pieces, chambres, sdb, parkings   entiers, facultatifs
  *   equipements   pictogrammes d'EQUIPEMENTS, facultatif
+ *   quartier      facultatif : le quartier ou la résidence ; les sites de
+ *                 Marbella et de Dubaï le montrent à la place de l'adresse
  *   reference     facultatif ; sans elle, le bien en reçoit une, opaque
  *                 (gestion/references.mjs), qui n'apparaît pas sur sa page
  *   courtier      slug du courtier, pour un compte admin seulement
@@ -124,6 +126,7 @@ export function creerAnnonce(donnees, champs, session) {
   }
   const equipements = Array.isArray(champs.equipements) ? [...new Set(champs.equipements)] : [];
   if (equipements.some((e) => !EQUIPEMENTS.includes(e))) erreurs.push(`Équipement inconnu : choisissez parmi ${EQUIPEMENTS.join(", ")}.`);
+  const quartier = propre(champs.quartier, 80);
   const reference = champs.reference ? propre(champs.reference, 40) : null;
   if (champs.reference && !reference) erreurs.push("La référence fait 40 caractères au plus.");
   // Une référence désigne un seul bien : les partenaires de Greg n'en ont pas d'autre.
@@ -139,6 +142,7 @@ export function creerAnnonce(donnees, champs, session) {
   const m2 = (n, sep) => (n == null ? null : `${milliers(n, sep)} m²`);
   const lignes = [
     ["Type", champs.categorie, null],
+    quartier && ["Quartier", quartier, quartier],
     reference && ["Référence", reference, reference],
     nombres.pieces != null && ["Pièces", String(nombres.pieces), String(nombres.pieces)],
     nombres.chambres != null && ["Chambres", String(nombres.chambres), String(nombres.chambres)],

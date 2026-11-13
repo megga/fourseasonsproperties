@@ -2,7 +2,7 @@
 // /api/gestion/annonces/<slug>/fiche) et ses photos, lues sous la gestion
 // avec la clé d'Alix. Servie à fiche_pdf (annonces.js) et aux envois
 // accordés par Greg à ses partenaires (partenaires/greg.js).
-import { gestion } from "../gestion.js";
+import { gestion, nomDuSite } from "../gestion.js";
 import { composerFiche } from "./pdf.js";
 import { choisirPhotos } from "../choix-photos.js";
 
@@ -34,6 +34,8 @@ export async function slugParReference(env, compte, reference) {
  */
 export async function ficheDuSite(env, compte, slug, { langue = "fr", photosMax, garderOrdre = false } = {}) {
   const { fiche } = await gestion(env, compte, "GET", `/annonces/${encodeURIComponent(slug)}/fiche?langue=${langue === "en" ? "en" : "fr"}`);
+  // Le site du bien sur la fiche de marque : Marbella et Dubaï ont le leur.
+  if (fiche.contact) fiche.contact.site = nomDuSite(env, slug);
   const max = Math.min(Math.max(Number(photosMax) || PHOTOS_FICHE, 1), 30);
   const choisir = !garderOrdre && Boolean(env.GEMINI_API_KEY);
   const photos = [];

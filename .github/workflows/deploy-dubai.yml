@@ -5,8 +5,12 @@ name: Deploy Four Seasons Properties Dubai
 # fiche du site Marbella (13.11.2026). Domaine visé : fspdubai.com, pas encore
 # acheté. URL de secours : https://fsp-dubai.pages.dev
 #
-# Lancement à la main seulement (Actions → ce workflow → Run workflow) : rien
-# ne part tant que Julien ne l'a pas décidé. Même script que le site Marbella
+# Lancement : à la fin de chaque déploiement réussi du site principal
+# (deploy-myproperties.yml), donc après chaque geste d'Alix ou de la gestion
+# sur les annonces (Julien, 13.11.2026 : Alix gère les trois sites de A à Z) ;
+# ou à la main (Actions → ce workflow → Run workflow). Le site principal a
+# alors régénéré et recommité les pages, que ce site reprend. Le rattachement
+# du domaine reste à la main seulement. Même script que le site Marbella
 # (scripts/myproperties-site-marbella.py), avec --destination dubai. Le site principal
 # (deploy-myproperties.yml) n'en est pas touché.
 #
@@ -24,6 +28,9 @@ name: Deploy Four Seasons Properties Dubai
 # Secrets de dépôt requis : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 
 on:
+  workflow_run:
+    workflows: ["Deploy Four Seasons Properties template (preview)"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       rattacher_domaine:
@@ -43,6 +50,8 @@ env:
 
 jobs:
   deploy:
+    # Après le site principal : seulement s'il a réussi.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -120,7 +129,7 @@ jobs:
             --branch=main
 
       - name: Rattacher fspdubai.com et son www (si demandé)
-        if: ${{ inputs.rattacher_domaine }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.rattacher_domaine }}
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

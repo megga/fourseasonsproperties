@@ -148,3 +148,9 @@ test("le journal d'un outil : raccourci, jamais un mot de passe", () => {
   assert.equal(j.description.length, 161);
   assert.deepEqual(j.prix, { montant: 1 });
 });
+
+test("Marbella et Dubaï : le quartier est demandé, jamais inventé", async () => {
+  const faits = { categorie: "Villa", transaction: "vente", adresse: "Nueva Andalucía, Marbella", prix: { montant: 3000000, devise: "EUR" } };
+  await assert.rejects(outilAnnonces(ENV, "preparer_annonce", { ...faits, commune: "marbella", hors_suisse: true }, etat()), /il manque : quartier/);
+  await assert.rejects(outilAnnonces(ENV, "preparer_annonce", { ...faits, commune: "Dubaï", hors_suisse: true }, etat()), /il manque : quartier/);
+});

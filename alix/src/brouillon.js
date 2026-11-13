@@ -18,6 +18,9 @@ import { verifierTextes } from "./garde.js";
 
 export const CATEGORIES = ["Villa", "Maison", "Maison individuelle", "Maison de ville", "Château", "Propriété de campagne", "Appartement", "Appartement terrasse", "Duplex", "Studio", "Attique", "Duplex en attique", "Terrain", "Bureau"];
 const EQUIPEMENTS = ["air-conditioner", "cable-tv", "chimney", "dish-washer", "elevator", "fire-extinguisher", "garage", "garden", "grill", "gym", "heater", "internet", "iron", "kids-zone", "kitchen", "laundry", "lockpad", "microwave", "pet-friendly", "pool", "refrigerator", "security-cameras", "smoking-area", "sports-fields"];
+/** Marbella et Dubaï : leur site montre le quartier d'un bien, jamais son adresse. */
+export const siteAQuartier = (commune) => /^(marbella|duba[iï])$/i.test(String(commune ?? "").trim());
+
 const TEXTES = ["titre", "titre_en", "accroche", "accroche_en", "description", "description_en"];
 const PHOTOS_REDACTION = 6;
 
@@ -34,6 +37,7 @@ export const OUTILS_BROUILLON = [
         categorie: { type: "string", enum: CATEGORIES },
         transaction: { type: "string", enum: ["vente", "location"] },
         adresse: { type: "string", description: "L'adresse affichée, ex. « 1223 Cologny, Genève »." },
+        quartier: { type: "string", description: "Le quartier, la résidence ou la communauté, tel que la personne le dit (« Nueva Andalucía », « Dubai Marina »). Obligatoire pour Marbella et Dubaï : leur site montre le quartier, jamais l'adresse." },
         prix: {
           type: "object",
           additionalProperties: false,
@@ -83,13 +87,15 @@ export async function preparerAnnonce(env, e, etat, { photosRecues }) {
   // Une correction d'un fait ne refait pas les textes ; « réécris » les refait, sauf ceux dictés à l'instant.
   if (e.rediger) for (const k of TEXTES) if (!e[k]) delete champs[k];
   const manque = ["commune", "categorie", "transaction", "adresse", "prix"].filter((k) => !champs[k]);
+  // Marbella et Dubaï ont leur propre site, qui place le bien par son quartier.
+  if (siteAQuartier(champs.commune) && !court(champs.quartier, 80)) manque.push("quartier");
   if (manque.length) throw new Error(`il manque : ${manque.join(", ")}. Demande-le en une question, sans l'inventer.`);
   const photos = champs.medias?.length ? photosRecues(champs.medias, etat) : [];
   if (TEXTES.some((k) => !court(champs[k], 5000))) {
     const octets = [];
     for (const m of photos.slice(0, PHOTOS_REDACTION)) octets.push(await telechargerMedia(env, m.id, 15_000_000).catch(() => null));
     const faits = {
-      commune: champs.commune, type: champs.categorie, transaction: champs.transaction, adresse: champs.adresse,
+      commune: champs.commune, quartier: champs.quartier, type: champs.categorie, transaction: champs.transaction, adresse: champs.adresse,
       surface: champs.surface, terrain: champs.terrain, pieces: champs.pieces, chambres: champs.chambres, sdb: champs.sdb, parkings: champs.parkings,
       equipements: champs.equipements,
     };
