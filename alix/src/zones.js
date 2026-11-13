@@ -18,6 +18,7 @@ import { sansArtefacts } from "./typographie.js";
 const SEMAINE = 7 * 86_400;
 const VARIATION = 0.05;
 const POUR_CONCLURE = 5;
+const ZONES_MAX = 5; // zones suivies en même temps : chacune coûte une recherche et une lecture par semaine
 
 export const CONSIGNES_ZONES = `
 - suivre_zone, quand Greg veut suivre les prix d'un lieu dans la durée (« suis Cologny », « surveille les prix à Marbella Golden Mile ») : chaque semaine, une recherche sur les portails, les annonces lues entrent dans le carnet, et tu ne le préviens que si la médiane des prix demandés bouge nettement. arreter_zone pour l'arrêter. Ce n'est pas une veille d'annonces (surveiller_marche) : ici, aucune annonce ne lui est envoyée.
@@ -117,10 +118,12 @@ export async function executerZone(agent, { id } = {}, { chercher = rechercher }
   const devise = releves.find((r) => memeLieu(r.lieu, z.lieu))?.devise || "CHF";
   // La première semaine pose la référence : rien à comparer encore.
   const dit = z.derniere ? variation(avant, apres, z, devise) : null;
-  const fini = Date.now() + SEMAINE * 1000 > z.fin;
+  // La première recherche pose la référence ; puis une par semaine, autant que de semaines demandées.
+  const restantes = z.derniere ? (z.restantes ?? 1) - 1 : (z.restantes ?? 12);
+  const fini = restantes <= 0;
   if (fini) delete zones[id];
   else {
-    zones[id] = { ...z, derniere: apres.mediane ? apres : avant };
+    zones[id] = { ...z, restantes, derniere: apres.mediane ? apres : avant ?? { n: apres.n, mediane: null } };
     await agent.schedule(SEMAINE, "zone", { id });
   }
   await s.put("zones", zones);
@@ -133,8 +136,9 @@ export async function outilZones(agent, nom, e, { compte, gestion, comparer }) {
   const env = agent.env;
   if (nom === "suivre_zone") {
     const semaines = Math.min(12, Math.max(1, Number(e.semaines) || 12));
-    const z = { lieu: court(e.lieu, 80), quartier: court(e.quartier, 80) || null, type: court(e.type, 40) || "villa", region: REGIONS[e.region] ? e.region : "suisse", fin: Date.now() + semaines * SEMAINE * 1000 };
+    const z = { lieu: court(e.lieu, 80), quartier: court(e.quartier, 80) || null, type: court(e.type, 40) || "villa", region: REGIONS[e.region] ? e.region : "suisse", restantes: semaines, fin: Date.now() + (semaines + 1) * SEMAINE * 1000 };
     if (z.lieu.length < 2) throw new Error("il faut le lieu");
+    if (Object.keys((await s.get("zones")) ?? {}).length >= ZONES_MAX) throw new Error(`déjà ${ZONES_MAX} zones suivies : demande à Greg laquelle arrêter`);
     const id = `z${Date.now().toString(36)}`;
     await s.put("zones", { ...((await s.get("zones")) ?? {}), [id]: z });
     await agent.schedule(5, "zone", { id }); // la première recherche tout de suite, puis chaque semaine

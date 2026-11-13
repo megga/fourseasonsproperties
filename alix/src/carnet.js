@@ -178,12 +178,17 @@ export class Marche extends Agent {
     if (r.lien) {
       const [deja] = this.sql`SELECT id FROM releves WHERE lien = ${r.lien}`;
       if (deja) {
-        this.sql`UPDATE releves SET prix = ${r.prix}, surface = ${r.surface}, prix_m2 = ${r.prix_m2}, date = ${r.date}, note = ${r.note} WHERE id = ${deja.id}`;
+        this.sql`UPDATE releves SET lieu = ${r.lieu}, quartier = ${r.quartier}, famille = ${r.famille}, devise = ${r.devise}, prix = ${r.prix}, surface = ${r.surface}, prix_m2 = ${r.prix_m2}, date = ${r.date}, note = ${r.note} WHERE id = ${deja.id}`;
         return { id: deja.id, nouveau: false };
       }
     }
     const [n] = this.sql`SELECT count(*) AS n FROM releves`;
-    if (n.n >= MAX) this.sql`DELETE FROM releves WHERE id IN (SELECT id FROM releves WHERE nature = 'annonce' ORDER BY date LIMIT 50)`;
+    // Plein : les annonces les plus anciennes s'en vont d'abord ; s'il n'en reste pas, les plus anciens relevés.
+    if (n.n >= MAX) {
+      const [a] = this.sql`SELECT count(*) AS n FROM releves WHERE nature = 'annonce'`;
+      if (a.n) this.sql`DELETE FROM releves WHERE id IN (SELECT id FROM releves WHERE nature = 'annonce' ORDER BY date LIMIT 50)`;
+      else this.sql`DELETE FROM releves WHERE id IN (SELECT id FROM releves ORDER BY date LIMIT 50)`;
+    }
     const [x] = this.sql`INSERT INTO releves (nature, lieu, quartier, famille, devise, prix, surface, prix_m2, bas, haut, texte, lien, date, note, par)
       VALUES (${r.nature}, ${r.lieu}, ${r.quartier}, ${r.famille}, ${r.devise}, ${r.prix}, ${r.surface}, ${r.prix_m2}, ${r.bas}, ${r.haut}, ${r.texte}, ${r.lien}, ${r.date}, ${r.note}, ${par ?? null}) RETURNING id`;
     return { id: x.id, nouveau: true };

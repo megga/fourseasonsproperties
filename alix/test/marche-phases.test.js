@@ -89,3 +89,27 @@ test("comparer : une valeur hors norme reste comptée, et le dit", () => {
   const t = comparer(OLIE, [20000, 22000, 24000, 28000, 30000, 95000].map((m) => rel(m)), []);
   assert.match(t, /: 6 relevés \(1 hors norme laissé hors de la médiane\), médiane CHF 24’000\/m² ; ce bien est 4 % au-dessus, 3 relevés sur 6 moins chers au m²\./);
 });
+
+test("un suivi d'une semaine : la référence, puis une comparaison, puis la fin annoncée", async () => {
+  const m = new Map([["numero", "+41791252627"], ["entrant", Date.now()], ["zones", { z1: { lieu: "Cologny", type: "villa", region: "suisse", restantes: 1 } }]]);
+  const taches = [];
+  const env = { ...ENV, ANNONCES_COMPTES: JSON.stringify({ "+41791252627": "gl" }), GESTION_ALIX_CLE: "k".repeat(40), GESTION_URL: "https://x" };
+  env.MARCHE = espace(Marche, env);
+  const agent = { env, ctx: { storage: { get: async (k) => m.get(k), put: async (k, v) => void m.set(k, v) } }, schedule: async (s, cb, p) => taches.push([s, cb, p]) };
+  const envoyes = [];
+  const vraiFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o) => (String(url).includes("graph.facebook") ? (envoyes.push(JSON.parse(o.body)), Response.json({ messages: [{ id: "w" }] })) : Response.json({ content: [{ type: "text", text: "[]" }] }));
+  try {
+    const chercher = async () => ({ trouves: [] });
+    await executerZone(agent, { id: "z1" }, { chercher });
+    assert.equal(taches.length, 1, "la référence posée, une semaine planifiée");
+    assert.ok(m.get("zones").z1);
+    await executerZone(agent, { id: "z1" }, { chercher });
+    assert.equal(taches.length, 1, "rien de plus à planifier");
+    assert.equal(m.get("zones").z1, undefined);
+    assert.equal(envoyes.length, 1);
+    assert.match(envoyes[0].text.body, /Le suivi Cologny, villa s'arrête aujourd'hui/);
+  } finally {
+    globalThis.fetch = vraiFetch;
+  }
+});
