@@ -415,6 +415,12 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   le bucket R2 des photos sous `PHOTOS`, et pour les demandes WhatsApp les
   mêmes liaisons qu'en principal (`ALIX`, `GESTION_ALIX_CLE`).
 
+- **L'écran de bienvenue** (Julien, 13.11.2026) : sur l'accueil, la vidéo de
+  la Villa Sienna en plein écran, « Découvrir notre sélection de prestige »,
+  « Les plus belles propriétés de Marbella » et un bouton « Entrer ». Une fois
+  par visite (sessionStorage) ; sans JavaScript, l'accueil s'affiche
+  directement. Même style que la page du mot de passe du .ch (§13).
+
 ## 12. Le site Dubaï (fspdubai.com)
 
 Même mécanique que le site Marbella (§11), décidée le 13.11.2026 :
