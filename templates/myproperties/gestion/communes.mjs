@@ -88,6 +88,19 @@ export function trouverCommune(donnees, saisie) {
   return { suggestions: proches };
 }
 
+/**
+ * Toutes les communes de Suisse, telles que la gestion les propose à la saisie
+ * (Grégory, 14.11.2026 : il en manquait) : le nom seul, ou avec le canton
+ * quand plusieurs communes le portent (« Corsier (GE) »).
+ */
+export function nomsSuisses() {
+  const noms = COMMUNES_SUISSES.map(([nom, canton]) => {
+    const base = sansCanton(nom);
+    return (PAR_NOM.get(plat(base)) || []).length > 1 ? `${base} (${canton})` : base;
+  });
+  return [...new Set(noms)].sort((a, b) => a.localeCompare(b, "fr"));
+}
+
 /** La facette d'une commune nouvelle ; son résumé anglais est recalculé ensuite (resumesAnglais). */
 export function facetteCommune({ nom, slug }) {
   return {

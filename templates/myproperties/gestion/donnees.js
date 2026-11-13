@@ -273,8 +273,19 @@
     .then((d) => {
       const annonces = {};
       d.annonces.forEach((a) => (annonces[a.slug] = a));
+      // La saisie d'une commune : celles du site d'abord, puis toutes celles de Suisse (Grégory, 14.11.2026).
+      const plat = (t) => String(t || "").replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const noms = [];
+      const vus = new Set();
+      [...(d.choix.communes || []).filter((c) => !["marbella", "dubai"].includes(c.slug)).map((c) => c.nom), ...(d.communesSuisses || [])]
+        .forEach((n) => { if (!vus.has(plat(n))) { vus.add(plat(n)); noms.push(n); } });
+      const liste = document.createElement("datalist");
+      liste.id = "fsp-communes";
+      noms.forEach((n) => { const o = document.createElement("option"); o.value = n; liste.append(o); });
+      document.body.append(liste);
+      const communeConnue = (t) => vus.has(plat(t)) || vus.has(plat(String(t || "").replace(/\s*\(?[A-Z]{2}\)?$/, "")));
       window.MPG_GESTION = {
-        sha: d.sha, moi: d.moi, choix: d.choix, annonces,
+        sha: d.sha, moi: d.moi, choix: d.choix, annonces, communeConnue,
         enregistrer, creer, supprimer, masquer, ajouterPhotos, ajouterDocument, ajouterVideo, retirerVideo, versTexte, depuisTexte, forme,
         acces, motDePasseSite, accesBien, genererMotDePasse, copierAcces, copierTexte,
       };
