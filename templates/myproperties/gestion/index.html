@@ -1492,7 +1492,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
           <div style="grid-column:{{ f.col }};min-width:0">
             <sc-if value="{{ f.isSection }}"><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;line-height:1.2;letter-spacing:-.01em;padding-top:22px">{{ f.titre }}</div></sc-if>
             <sc-if value="{{ f.hasLabel }}"><div style="font-size:13px;font-weight:500;margin-bottom:6px">{{ f.label }}</div></sc-if>
-            <sc-if value="{{ f.isInput }}"><input type="{{ f.itype }}" value="{{ f.value }}" placeholder="{{ f.ph }}" onChange="{{ f.onChange }}" style="width:100%;height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea"></sc-if>
+            <sc-if value="{{ f.isInput }}"><input type="{{ f.itype }}" value="{{ f.value }}" placeholder="{{ f.ph }}" list="{{ f.list }}" autocomplete="{{ f.auto }}" onChange="{{ f.onChange }}" style="width:100%;height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea"></sc-if>
             <sc-if value="{{ f.isSelect }}">
               <select value="{{ f.value }}" onChange="{{ f.onChange }}" style="width:100%;height:42px;border:1px solid transparent;border-radius:99px;padding:0 18px;background:#f6f1ea">
                 <sc-for list="{{ f.options }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.l }}</option></sc-for>
@@ -1767,9 +1767,9 @@ class Component extends DCLogic {
         modePrix:montant ? 'Montant' : 'Sur demande', montant, devise:(/^(EUR|AED)/.exec(a.prix || '') || [])[1] || 'CHF', reference:a.reference || '', referenceAvant:a.reference || '', enCours:false};
     }
     if (kind === 'creer') {
-      const G = window.MPG_GESTION, communes = (G.choix || {}).communes || [];
+      const G = window.MPG_GESTION;
       f = {titre:'', titreEn:'', accroche:'', accrocheEn:'', description:'', descriptionEn:'', adresse:'', adresseEn:'',
-        site:'Suisse', quartier:'', commune:((communes.find(c => !['marbella','dubai'].includes(c.slug))) || {}).slug || '', communeAutre:'', pays:'Suisse', categorie:'Villa', transaction:'À vendre', modePrix:'Montant', montant:'', devise:'CHF', periode:'mois',
+        site:'Suisse', quartier:'', commune:'', pays:'Suisse', categorie:'Villa', transaction:'À vendre', modePrix:'Montant', montant:'', devise:'CHF', periode:'mois',
         surface:'', chambres:'', sdb:'', parkings:'', courtier:G.moi.courtier, visibilite:'Public', motDePasse:G.genererMotDePasse(), copie:false, enCours:false,
         photos:[], survol:false, glisse:null, progres:''};
     }
@@ -2672,19 +2672,20 @@ class Component extends DCLogic {
       const SITES = {Marbella:{slug:'marbella', devise:'EUR', ph:'Nueva Andalucía, Marbella', phEn:'Nueva Andalucía, Marbella', phQ:'Ex. Nueva Andalucía, Golden Mile'},
         'Dubaï':{slug:'dubai', devise:'AED', ph:'Dubai Marina, Dubaï', phEn:'Dubai Marina, Dubai', phQ:'Ex. Dubai Marina, Palm Jumeirah'}};
       const site = SITES[f.site] || null;
+      const horsListe = !!String(f.commune || '').trim() && !window.MPG_GESTION.communeConnue(f.commune);
       const choisirSite = v => this.setState(st => ({form:Object.assign({}, st.form, {site:v, devise:(SITES[v] || {devise:'CHF'}).devise})}));
       cfg = {title:'Nouvelle annonce', sub:'', grand:true,
         cta:f.enCours ? (f.progres ? 'Photos ' + f.progres : 'Création…') : 'Créer l’annonce',
         ctaOn:!f.enCours && !!(f.titre && f.titreEn && f.accroche && f.accrocheEn && f.adresse && f.adresseEn) && dFr.length > 0 && memeForme && prixOk
-          && (site ? !!String(f.quartier || '').trim() : (f.commune !== '__autre' || !!String(f.communeAutre || '').trim()))
+          && (site ? !!String(f.quartier || '').trim() : !!String(f.commune || '').trim())
           && (f.visibilite !== 'Privé' || mdpOk(f.motDePasse)),
         fields:[
           partie('Le bien'),
           (() => { const x = seg('site', 'Site', ['Suisse', 'Marbella', 'Dubaï'], {col:tout}); (x.options || []).forEach(o => { o.click = () => choisirSite(o.l); }); return x; })(),
           ...(site ? [inp('quartier', 'Quartier', {col:quart, ph:site.phQ, hint:'Montré sur le site à la place de l’adresse.'})]
-            : [sel('commune', 'Commune', [...C.communes.filter(c => !['marbella','dubai'].includes(c.slug)).map(c => ({v:c.slug, l:c.nom})), {v:'__autre', l:'Autre commune…'}], {col:quart})]),
+            : [inp('commune', 'Commune', {col:quart, ph:'Ex. Anières', list:'fsp-communes', auto:'off'})]),
           sel('categorie', 'Type de bien', C.categories, {col:quart}),
-          ...(!site && f.commune === '__autre' ? [inp('communeAutre', 'Autre commune', {col:demi, ph:'Ex. Collonge-Bellerive', hint:'En Suisse, son nom officiel ; elle est créée sur le site avec l’annonce.'}), seg('pays', 'Pays', ['Suisse', 'Hors de Suisse'], {col:demi})] : []),
+          ...(!site && horsListe ? [seg('pays', 'Pays', ['Suisse', 'Hors de Suisse'], {col:tout, hint:'Cette commune n’est pas dans la liste officielle des communes de Suisse.'})] : []),
           ...(G.moi.role === 'admin' ? [sel('courtier', 'Courtier', D.courtiers.map(c => ({v:c.id, l:c.nom})), {col:demi})] : []),
           seg('transaction', 'Transaction', ['À vendre', 'À louer'], {col:demi}),
           seg('visibilite', 'Visibilité', ['Public', 'Privé'], {col:demi}),
@@ -2705,8 +2706,7 @@ class Component extends DCLogic {
           photos()
         ],
         onCta:() => {
-          const autre = !site && f.commune === '__autre';
-          const champs = {localite:site ? site.slug : autre ? String(f.communeAutre || '').trim() : f.commune, ...(autre && f.pays === 'Hors de Suisse' ? {hors_suisse:true} : {}),
+          const champs = {localite:site ? site.slug : String(f.commune || '').trim(), ...(!site && horsListe && f.pays === 'Hors de Suisse' ? {hors_suisse:true} : {}),
             ...(site ? {quartier:String(f.quartier || '').trim()} : {}), categorie:f.categorie, transaction:loc ? 'location' : 'vente', courtier:f.courtier,
             adresse:f.adresse, titre:f.titre, accroche:f.accroche, description:dFr,
             prix:f.modePrix === 'Sur demande' ? {surDemande:true, periode:f.periode} : {montant:+String(f.montant).replace(/\D/g, ''), devise:f.devise, periode:f.periode},

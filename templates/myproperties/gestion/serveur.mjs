@@ -45,6 +45,7 @@
 import { CHEMIN_DONNEES, lire, modifierDepot, versJson } from "./depot.mjs";
 import { actions, imageGestion } from "./actions.mjs";
 import { choix } from "./annonces.mjs";
+import { nomsSuisses } from "./communes.mjs";
 import { changerReference } from "./references.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
@@ -235,6 +236,8 @@ async function api(request, env, config, session, github, attendre) {
       sha: shas[CHEMIN_DONNEES],
       courtiers: donnees.courtiers,
       choix: choix(donnees),
+      // Pour la saisie d'une commune : toutes celles de Suisse, pas seulement celles du site.
+      communesSuisses: nomsSuisses(),
       // Les masquées aussi : la gestion les montre, pour les afficher de nouveau ou les supprimer.
       annonces: [...donnees.annonces.map(annoncePublique), ...(donnees.masquees || []).map((a) => ({ ...annoncePublique(a), masquee: true }))],
     });

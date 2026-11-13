@@ -625,5 +625,14 @@ const { changerReference, referencesDe } = await import(pathToFileURL(path.join(
   cas("la même référence autrement écrite : seulement réécrite, sans ancienne de plus", changerReference(d, a, "fsp 001").length === 0 && a.anciennesReferences.length === 1);
 }
 
+{
+  // Toutes les communes de Suisse proposées à la saisie (Grégory, 14.11.2026).
+  const { nomsSuisses } = await import(pathToFileURL(path.join(SITE, "gestion", "communes.mjs")));
+  const noms = nomsSuisses();
+  cas("les 2110 communes de Suisse sont proposées", noms.length === 2110);
+  cas("une commune absente du site y est (Anières, Genthod)", noms.includes("Anières") && noms.includes("Genthod"));
+  cas("un homonyme porte son canton", noms.some((n) => /^Buchs \([A-Z]{2}\)$/.test(n)));
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);
