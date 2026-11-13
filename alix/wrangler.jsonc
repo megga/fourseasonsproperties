@@ -43,12 +43,14 @@
     "bindings": [
       { "name": "CONVERSATIONS", "class_name": "Conversation" },
       { "name": "CONVERSATIONS_PARTENAIRES", "class_name": "ConversationPartenaire" },
-      { "name": "PARTENAIRES", "class_name": "Partenaires" }
+      { "name": "PARTENAIRES", "class_name": "Partenaires" },
+      { "name": "CONVERSATIONS_VISITEURS", "class_name": "ConversationVisiteur" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Conversation"] },
-    { "tag": "v2", "new_sqlite_classes": ["ConversationPartenaire", "Partenaires"] }
+    { "tag": "v2", "new_sqlite_classes": ["ConversationPartenaire", "Partenaires"] },
+    { "tag": "v3", "new_sqlite_classes": ["ConversationVisiteur"] }
   ],
   "vars": {
     // Le numéro d'Alix, +1 650 710 7070, dans l'API Cloud (WhatsApp Manager › Numéros).

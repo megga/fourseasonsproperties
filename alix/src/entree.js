@@ -16,12 +16,14 @@
 // Les partenaires de Greg (partenaires/) : sur un numéro dédié à Four
 // Seasons (NUMERO_DEDIE « oui »), tout ce qui y arrive est pour Alix. Greg
 // et Julien (ANNONCES_COMPTES) ont tous les droits ; un partenaire du
-// registre a sa propre conversation, qui ne sait que chercher ; un inconnu
-// reçoit un refus poli, une fois par jour. Sur le numéro partagé avec le
+// registre a sa propre conversation, qui ne sait que chercher ; tout autre
+// numéro est un visiteur, qu'Alix accueille et met en relation avec Greg
+// (visiteurs/ ; sans la liaison CONVERSATIONS_VISITEURS, le refus poli, une
+// fois par jour). Sur le numéro partagé avec le
 // support MEGGA (aujourd'hui), seuls Greg et Julien : le reste est au support.
 import { compteDe } from "./annonces.js";
 import { routeDemande } from "./demandes.js";
-import { conversationDe, conversationPartenaireDe, registreDe } from "./joindre.js";
+import { conversationDe, conversationPartenaireDe, conversationVisiteurDe, registreDe } from "./joindre.js";
 import { envoyerTexte, frais, lireEntrants, signatureValide } from "./meta.js";
 import { REFUS } from "./partenaires/conversation.js";
 import { routeBien } from "./partenaires/reseau.js";
@@ -70,6 +72,10 @@ export async function recevoir(requete, env) {
     const registre = await registreDe(env);
     if (await registre.partenaire(m.de)) {
       await (await conversationPartenaireDe(env, m.de)).deposer(m);
+      lus++;
+    } else if (env.CONVERSATIONS_VISITEURS) {
+      // Tout autre numéro : un visiteur, qu'Alix accueille (visiteurs/).
+      await (await conversationVisiteurDe(env, m.de)).deposer(m);
       lus++;
     } else if (await registre.aRefuser(m.de)) {
       await envoyerTexte(env, m.de, REFUS).catch((e) => console.error("refus", e.message));

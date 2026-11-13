@@ -19,6 +19,8 @@ export function consignesCapacites(env = {}) {
     `6. Les partenaires : les ajouter (prénom, nom, agence, numéro), les retirer, les lister par nom ; décider en un toucher de ce qui leur part (fiche partenaire sans prix, fiche normale, quelques lignes, rien), ou leur donner une règle d'avance ; garder trois mois les recherches de leurs clients et dire qui avait un client quand un bien entre en ligne.${dedie ? "" : " Limite actuelle : les partenaires ne peuvent pas encore écrire eux-mêmes, il faut un numéro WhatsApp dédié à Four Seasons ; on peut déjà les enregistrer."}`,
     "7. La voix : comprendre les messages vocaux, répondre en vocal ou par écrit, en français et en anglais.",
   ];
+  // Les visiteurs (visiteurs/) : seulement là où ils peuvent écrire, le numéro dédié.
+  if (dedie && env.CONVERSATIONS_VISITEURS) themes.push("8. Les personnes qui écrivent sans être partenaires (clients, propriétaires, agents) : je les accueille, je cerne ce qu'elles veulent, je leur montre les biens de Marbella et de Dubaï, et je vous envoie leur fiche sur WhatsApp ; si j'ai un doute, je vous pose la question en direct et je leur transmets votre réponse.");
   return `
 
 # Quand on te demande ce que tu sais faire

@@ -19,7 +19,8 @@ import { CONSIGNES_RECHERCHE, OUTIL_RECHERCHE, chercherBiens } from "./recherche
 import { CONSIGNES_INITIATIVE, NOMS_INITIATIVE, OUTILS_INITIATIVE, annulerRappel, contexteRappels, point, rappeler, texteRappel } from "./initiative.js";
 import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "./demandes.js";
 import { CHARGE_ACCORD, CONSIGNES_PARTENAIRES, NOMS_PARTENAIRES, OUTILS_PARTENAIRES, appliquerRegle, contextePartenaires, executerChoix, lireChoix, outilPartenaires, transmettreAGreg } from "./partenaires/greg.js";
-import { registreDe } from "./joindre.js";
+import { conversationVisiteurDe, registreDe } from "./joindre.js";
+import { CONSIGNES_VISITEURS_GREG, OUTIL_REPONDRE_VISITEUR, contexteVisiteurs, livrerVisiteur, texteVisiteur } from "./visiteurs/greg.js";
 import { envoyerAudio, envoyerModele, envoyerTexte, marquerLu, televerserMedia } from "./meta.js";
 import { ecouterVocal } from "./vocal.js";
 import { consigneHumeur } from "./humeur.js";
@@ -159,6 +160,38 @@ export class Conversation extends Agent {
     return etat;
   }
 
+  // Un visiteur (visiteurs/) : la fiche d'un nouveau contact, ou une question
+  // qu'Alix ne peut pas trancher. Sur le WhatsApp de Greg dans les 24 heures,
+  // sinon le modèle, et le tout part à son prochain message.
+  async visiteur(item) {
+    const s = this.ctx.storage;
+    if (!(await s.get("numero"))) await s.put("numero", item.greg);
+    const ouverte = Date.now() - ((await s.get("entrant")) ?? 0) < FENETRE;
+    const etat = await livrerVisiteur(this.env, item.greg, item, ouverte);
+    const liste = (await s.get("visiteurs")) ?? [];
+    await s.put("visiteurs", [...liste, { ...item, recu: Date.now(), livree: etat === "livree" }].slice(-30));
+    return etat;
+  }
+
+  // La réponse de Greg à la question d'un visiteur (repondre_visiteur).
+  async repondreVisiteur(e) {
+    const s = this.ctx.storage;
+    const liste = (await s.get("visiteurs")) ?? [];
+    const id = String(e.question || "").trim().toUpperCase();
+    const q = liste.find((x) => x.genre === "question" && x.id === id);
+    if (!q) return `Aucune question de visiteur n'a l'identifiant ${id || "vide"}.`;
+    if (q.repondu) return "Cette question a déjà sa réponse.";
+    if (!e.clore) {
+      const message = String(e.message || "").trim();
+      if (!message) throw new Error("le message pour le visiteur manque");
+      const r = await (await conversationVisiteurDe(this.env, q.numero)).relayer({ id: q.id, texte: message });
+      if (r !== "livree") return `${q.nom || "Le visiteur"} n'a plus écrit depuis 24 heures : WhatsApp ne me laisse plus lui répondre. Greg peut lui écrire lui-même : https://wa.me/${q.numero.replace(/\D/g, "")}`;
+    }
+    q.repondu = Date.now();
+    await s.put("visiteurs", liste);
+    return e.clore ? `Question ${id} close : rien n'est parti, Greg s'en charge.` : `Réponse transmise à ${q.nom || q.numero}.`;
+  }
+
   // Une veille du marché demandée par la personne (veille.js).
   async veille(payload) {
     await executerVeille(this, payload);
@@ -215,6 +248,13 @@ export class Conversation extends Agent {
       await livrerTextes(env, numero, d).then(() => (d.livree = true)).catch((e) => console.error("demande", e.message));
     }
     if (aLivrer.length) await s.put("demandes", demandes);
+    // Les fiches et questions des visiteurs gardées hors des 24 heures.
+    const visiteurs = (await s.get("visiteurs")) ?? [];
+    const visiteursDus = visiteurs.filter((v) => !v.livree);
+    for (const v of visiteursDus) {
+      await envoyerTexte(env, numero, sansArtefacts(texteVisiteur(v))).then(() => (v.livree = true)).catch((e) => console.error("visiteur", e.message));
+    }
+    if (visiteursDus.length) await s.put("visiteurs", visiteurs);
     // Les rappels échus hors des 24 heures partent avant la réponse.
     const dus = (await s.get("rappelsDus")) ?? [];
     if (dus.length) {
@@ -273,7 +313,7 @@ export class Conversation extends Agent {
     const texte = composerMessage(attente, session.annonces.medias) + (vocal ? consigneVocal : "") + (consigneHumeur(humeur) ? `\n${consigneHumeur(humeur)}` : "");
     const avant = session.historique.length;
     const partenaires = env.PARTENAIRES ? await (await registreDe(env)).enAttente(numero).catch((e) => (console.error("partenaires", e.message), [])) : [];
-    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules()), contexteVeilles(await s.get("veilles"), dateCourte), contextePartenaires(partenaires)].filter(Boolean).join("\n") });
+    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules()), contexteVeilles(await s.get("veilles"), dateCourte), contextePartenaires(partenaires), contexteVisiteurs(visiteurs, maintenant.getTime())].filter(Boolean).join("\n") });
     // Les souvenirs utiles rejoignent les consignes de ce tour seulement :
     // l'historique ne les garde pas, ils sont relus à chaque message.
     const memoire = new Memoire(this.sql.bind(this), env);
@@ -285,13 +325,14 @@ export class Conversation extends Agent {
         modele: env.MODELE,
         historique: session.historique,
         claude: claudeDe(env),
-        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + consignesCapacites(env),
+        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + CONSIGNES_VISITEURS_GREG + consignesCapacites(env),
         rappel,
-        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES],
+        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES, OUTIL_REPONDRE_VISITEUR],
         executer: (nom, e) => {
           console.log("outil", nom, journalOutil(e));
           if (NOMS_MEMOIRE.has(nom)) return memoire.outil(nom, e);
           if (NOMS_PARTENAIRES.has(nom)) return outilPartenaires(env, nom, e, { numero, compte });
+          if (nom === OUTIL_REPONDRE_VISITEUR.name) return this.repondreVisiteur(e);
           if (nom === OUTIL_RECHERCHE.name) return chercherBiens(env, compte, e);
           if (NOMS_MARCHE.has(nom)) return outilMarche(this, nom, e);
           if (NOMS_INITIATIVE.has(nom)) return this.initiative(nom, e, { compte, demandes, memoire });
