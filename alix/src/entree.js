@@ -22,11 +22,24 @@
 // fois par jour). Sur le numéro partagé avec le
 // support MEGGA (aujourd'hui), seuls Greg et Julien : le reste est au support.
 import { compteDe } from "./annonces.js";
-import { routeDemande } from "./demandes.js";
+import { egal, routeDemande } from "./demandes.js";
 import { conversationDe, conversationPartenaireDe, conversationVisiteurDe, registreDe } from "./joindre.js";
 import { envoyerTexte, frais, lireEntrants, signatureValide } from "./meta.js";
 import { REFUS } from "./partenaires/conversation.js";
 import { routeBien } from "./partenaires/reseau.js";
+
+/** POST /vocal {numero, texte}, Bearer VOCAL_CLE : seulement vers un numéro d'ANNONCES_COMPTES. */
+async function routeVocal(requete, env) {
+  if (requete.method !== "POST") return texte("méthode", 405);
+  const cle = String(env.VOCAL_CLE || "");
+  const donnee = (requete.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (cle.length < 32 || !egal(donnee, cle)) return texte("clé", 401);
+  const corps = await requete.json().catch(() => null);
+  const numero = String(corps?.numero ?? "").trim();
+  const dit = String(corps?.texte ?? "").trim().slice(0, 4000);
+  if (!compteDe(env, numero) || !dit) return texte("numéro ou texte", 400);
+  return texte(await (await conversationDe(env, numero)).vocal(numero, dit));
+}
 
 const texte = (t, status = 200) => new Response(t, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
@@ -38,6 +51,8 @@ export async function recevoir(requete, env) {
   if (url.pathname === "/demande") return routeDemande(requete, env);
   // Un bien qui entre en ligne, signalé par le site (partenaires/reseau.js).
   if (url.pathname === "/bien") return routeBien(requete, env);
+  // Un vocal à faire dire par Alix à Greg ou Julien (conversation.js, vocal), protégé par VOCAL_CLE.
+  if (url.pathname === "/vocal") return routeVocal(requete, env);
   if (url.pathname !== "/meta") return texte("introuvable", 404);
   if (requete.method !== "POST") return texte("méthode", 405);
   if (!env.META_NUMERO_ID || !env.META_APP_SECRET) return texte("configuration", 503);

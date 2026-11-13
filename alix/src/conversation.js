@@ -141,6 +141,38 @@ export class Conversation extends Agent {
     await s.put("rappelsDus", [...((await s.get("rappelsDus")) ?? []), quoi].slice(-20));
   }
 
+  /**
+   * Un vocal à faire dire par Alix, à la demande de Julien (entree.js, /vocal) :
+   * jamais en texte (Julien, 13.11.2026 : « en vocal, pas en texte »). Dans les
+   * 24 heures, il part tout de suite ; sinon il attend le prochain message de la
+   * personne, et le modèle des rappels lui annonce qu'un vocal l'attend. Il
+   * rejoint l'historique, pour qu'Alix sache de quoi on lui parle ensuite.
+   */
+  async vocal(numero, texte) {
+    const s = this.ctx.storage;
+    const env = this.env;
+    if (!(await s.get("numero"))) await s.put("numero", numero);
+    if (!voixDisponible(env)) return "pas de voix configurée";
+    if (Date.now() - ((await s.get("entrant")) ?? 0) < FENETRE && (await this.parler(numero, texte))) {
+      await this.vocalDansHistorique(texte);
+      return "parti";
+    }
+    await s.put("vocauxDus", [...((await s.get("vocauxDus")) ?? []), texte].slice(-5));
+    if (env.MODELE_RAPPEL) {
+      await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", ["un message vocal d'Alix vous attend, répondez pour l'écouter"]).catch((e) => console.error("vocal, modèle refusé", e.message));
+    }
+    return "attente";
+  }
+
+  async vocalDansHistorique(texte) {
+    const s = this.ctx.storage;
+    const session = (await s.get("session")) ?? nouvelle();
+    if (!session.historique.length) session.historique.push({ role: "user", content: "[Alix prend la parole d'elle-même, à la demande de Julien.]" });
+    session.historique.push({ role: "assistant", content: `[Message vocal envoyé :] ${texte}` });
+    session.derniere = Date.now();
+    await s.put("session", session);
+  }
+
   // Une demande d'un partenaire de Greg (partenaires/), pour ce numéro : la
   // liste à choix dans les 24 heures, sinon le modèle, sinon au prochain message.
   // Si Greg a donné une règle pour ce partenaire, elle s'applique, et il n'en
@@ -317,6 +349,16 @@ export class Conversation extends Agent {
       await envoyerTexte(env, numero, sansArtefacts(texteVisiteur(v))).then(() => (v.livree = true)).catch((e) => console.error("visiteur", e.message));
     }
     if (visiteursDus.length) await s.put("visiteurs", visiteurs);
+    // Les vocaux gardés hors des 24 heures partent d'abord, en vocal seulement.
+    const vocaux = (await s.get("vocauxDus")) ?? [];
+    if (vocaux.length) {
+      await s.put("vocauxDus", []);
+      for (const t of vocaux) {
+        // Dans l'historique du tour (déjà ouvert) : la réponse qui suit sait ce qui vient d'être dit.
+        if (await this.parler(numero, t)) session.historique.push({ role: "user", content: "[Alix prend la parole d'elle-même, à la demande de Julien.]" }, { role: "assistant", content: `[Message vocal envoyé :] ${t}` });
+        else await s.put("vocauxDus", [...((await s.get("vocauxDus")) ?? []), t]);
+      }
+    }
     // Les rappels échus hors des 24 heures partent avant la réponse.
     const dus = (await s.get("rappelsDus")) ?? [];
     if (dus.length) {
