@@ -12,6 +12,7 @@ import { oublier, rappelFil, resumerFil } from "./fil.js";
 import { CONSIGNES_REGLES, NOMS_REGLES, OUTILS_REGLES, Regles } from "./regles.js";
 import { contexteInitiatives, rapprocher } from "./rapprochement.js";
 import { gestion } from "./gestion.js";
+import { CHARGE_MESSAGE, annoncerMessage } from "./annoncer.js";
 import { CONSIGNES_CARNET, NOMS_CARNET, OUTILS_CARNET, outilCarnet } from "./carnet-greg.js";
 import { comparer } from "./carnet.js";
 import { CONSIGNES_ZONES, NOMS_ZONES, OUTILS_ZONES, contexteZones, executerZone, outilZones } from "./zones.js";
@@ -203,6 +204,7 @@ export class Conversation extends Agent {
         }
       }
       await s.put("notesPartenaires", [...((await s.get("notesPartenaires")) ?? []), note].slice(-20));
+      await annoncerMessage(this.env, numero, "une demande d'un partenaire a été traitée selon votre règle, répondez pour le détail");
       return "regle";
     }
     const etat = await transmettreAGreg(this.env, numero, id, ouverte);
@@ -291,7 +293,7 @@ export class Conversation extends Agent {
         }
       }
       await s.put("envoisDus", [...((await s.get("envoisDus")) ?? []), { texte: t, apercu: false }].slice(-20));
-      if (env.MODELE_RAPPEL) await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", ["un nouveau bien pourrait intéresser vos clients, répondez pour le détail"]).catch((e) => console.error("rapprochement, modèle refusé", e.message));
+      await annoncerMessage(env, numero, "un nouveau bien pourrait intéresser vos clients, répondez pour le détail");
     };
     await rapprocher(this, payload.reference, { memoire, gestion, compte, envoyer }).catch((e) => console.error("rapprochement", e.message));
   }
@@ -403,7 +405,7 @@ export class Conversation extends Agent {
       await envoyerTexte(env, numero, sansArtefacts(dit)).catch((e) => console.error("WhatsApp", e.message));
     }
     // Le bouton « Écouter le message » : le vocal est déjà parti plus haut, rien d'autre à dire.
-    const gere = (a) => a.bouton?.startsWith(CHARGE) || a.bouton?.startsWith(CHARGE_ACCORD) || a.bouton === CHARGE_VOCAL || lireChoix(a.choix);
+    const gere = (a) => a.bouton?.startsWith(CHARGE) || a.bouton?.startsWith(CHARGE_ACCORD) || a.bouton === CHARGE_VOCAL || a.bouton === CHARGE_MESSAGE || lireChoix(a.choix);
     if (attente.every(gere)) return; // seulement des boutons ou des choix : rien d'autre à dire
     attente = attente.filter((a) => !gere(a));
 
