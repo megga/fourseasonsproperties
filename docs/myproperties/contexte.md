@@ -459,6 +459,30 @@ Depuis le 13.11.2026 (Julien : « elle doit gérer les trois sites de A à Z »)
   par Alix, enregistré par la gestion comme détail « Quartier ». Sans lui, le
   site montre la commune, jamais l'adresse.
 
+## 15. Les visiteurs d'Alix
+
+Depuis le 13.11.2026 (Julien : « la rendre beaucoup plus intelligente, beaucoup
+plus brillante » ; « une discussion quasi en temps réel avec Greg ») : sur le
+numéro dédié, toute personne qui n'est ni Greg, ni Julien, ni un partenaire
+n'est plus refusée. Elle a sa propre conversation (`alix/src/visiteurs/`,
+liaison `CONVERSATIONS_VISITEURS`, classe `ConversationVisiteur`), avec trois
+outils seulement :
+
+- `chercher_biens` : les biens de Marbella et de Dubaï avec leur prix et le
+  lien de leur fiche publique ; ceux de Suisse en une ligne, sans prix ni lien ;
+  un off-market, sans détail ;
+- `transmettre_contact` : la fiche du contact sur le WhatsApp de Greg, avec un
+  lien wa.me pour lui écrire ;
+- `demander_a_greg` : une question qu'Alix ne peut pas trancher, posée à Greg
+  avec un identifiant ; Greg répond en mots, son Alix appelle
+  `repondre_visiteur`, et la réponse part au visiteur.
+
+Hors des 24 heures de Greg : le modèle `fsp_demande_information`, et le tout
+part à son prochain message. Garde-fous : 25 messages, 3 fiches et 4 questions
+par jour et par visiteur ; aucun outil de Greg dans cette conversation.
+Sur le numéro partagé (aujourd'hui), rien ne change : les inconnus restent au
+support MEGGA.
+
 ## 13. Le site suisse (fourseasonsproperties.ch)
 
 Décision de Julien du 13.11.2026 : le site principal prend la mise en forme
