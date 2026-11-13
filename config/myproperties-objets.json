@@ -33921,8 +33921,17 @@
           "Villa Olie, floor plan: Basement",
           "Villa Olie, floor plan: Ground Floor",
           "Villa Olie, floor plan: Top Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-olie.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-casa-blanche-aldea-blanca",
