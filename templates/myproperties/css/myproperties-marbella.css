@@ -136,6 +136,12 @@ body {
   color: var(--mb-encre);
 }
 
+/* Un titre long (les annonces de Dubaï) : plus petit, pour rester lisible. */
+.mb-titre.mb-long {
+  font-size: 17px;
+  line-height: 1.3;
+}
+
 .mb-ligne {
   display: flex;
   justify-content: space-between;
