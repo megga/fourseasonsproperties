@@ -619,17 +619,6 @@ body:has(.fm) {
   object-fit: cover;
 }
 
-.fm-mention {
-  margin: -24px auto 0;
-  font-size: 11px;
-  color: var(--discret);
-  text-align: center;
-}
-
-.fm-mention a {
-  color: inherit;
-}
-
 .fm-zone {
   position: absolute;
   left: 50%;
