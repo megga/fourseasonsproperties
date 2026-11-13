@@ -1,0 +1,140 @@
+name: Deploy Four Seasons Properties Marbella
+
+# Publie le site Marbella sur son propre projet Cloudflare Pages, « fsp-marbella » :
+# un site public qui ne montre que les biens de Marbella, avec la grille
+# retenue le 13.11.2026 (concept « 5 Grille »). Domaine visé : fspmarbella.com,
+# pas encore acheté. URL de secours : https://fsp-marbella.pages.dev
+#
+# Lancement à la main seulement (Actions → ce workflow → Run workflow) : rien
+# ne part tant que Julien ne l'a pas décidé. Le site principal
+# (deploy-myproperties.yml) n'en est pas touché.
+#
+# Le dossier déployé est une copie de templates/myproperties, préparée comme
+# celle du site principal, puis réduite à Marbella par
+# scripts/myproperties-site-marbella.py, et enfin nettoyée par
+# scripts/myproperties-mise-en-ligne.py.
+#
+# Avant le premier lancement, sur le projet Pages « fsp-marbella » :
+#   - lier le bucket R2 « fourseasonsproperties-photos » sous le nom PHOTOS
+#     (Settings → Bindings) : les photos de Marbella y vivent, pas dans le dépôt ;
+#   - pour que les demandes d'information partent à Grégory sur WhatsApp, les
+#     mêmes liaisons et variables que le site principal (ALIX, GESTION_ALIX_CLE).
+#
+# Secrets de dépôt requis : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rattacher_domaine:
+        description: "Rattacher fspmarbella.com (+ www) au projet Pages (une fois le domaine acheté)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-marbella
+  cancel-in-progress: true
+
+env:
+  CF_PAGES_PROJECT: fsp-marbella
+  CF_CUSTOM_DOMAIN: fspmarbella.com
+  SRC: templates/myproperties
+  DEPLOY_DIR: _site
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Préparer le dossier du site Marbella
+        run: |
+          set -euo pipefail
+          pip install --quiet "beautifulsoup4==4.15.0"
+          test -d "${SRC}" || { echo "::error::${SRC} introuvable"; exit 1; }
+          rm -rf "${DEPLOY_DIR:?}" && cp -R "${SRC}" "${DEPLOY_DIR}"
+          rm -rf "${DEPLOY_DIR:?}/design-system"
+          rm -f "${DEPLOY_DIR}/en/.autonome" "${DEPLOY_DIR}/gestion/.autonome"
+          for p in $(jq -r '.pages[]' config/myproperties-pages-retirees.json); do
+            rm -f "${DEPLOY_DIR:?}/${p:?}" "${DEPLOY_DIR:?}/en/${p:?}"
+          done
+          for d in $(jq -r '.dossiers[]' config/myproperties-pages-retirees.json); do
+            rm -rf "${DEPLOY_DIR:?}/${d:?}" "${DEPLOY_DIR:?}/en/${d:?}"
+          done
+
+          # Ne garde que Marbella, ouvre le site au public, ferme la gestion,
+          # passe les adresses au domaine du site. S'arrête s'il reste autre chose.
+          python3 scripts/myproperties-site-marbella.py "${DEPLOY_DIR}" --domaine "${CF_CUSTOM_DOMAIN}"
+
+          # Plus aucune trace du gabarit d'origine, aucune référence brisée.
+          python3 scripts/myproperties-mise-en-ligne.py "${DEPLOY_DIR}"
+
+          echo "Fichiers à déployer : $(find "${DEPLOY_DIR}" -type f | wc -l)"
+          echo "Poids : $(du -sh "${DEPLOY_DIR}" | cut -f1)"
+
+      - name: Garde-fou : seulement Marbella, et en public
+        run: |
+          set -euo pipefail
+          fail=0
+          fr=$(find "${DEPLOY_DIR}" -name '*.html' -not -path "${DEPLOY_DIR}/en/*" | wc -l)
+          en=$(find "${DEPLOY_DIR}/en" -name '*.html' | wc -l)
+          echo "Pages : ${fr} en français, ${en} en anglais"
+          [ "$fr" -gt 3 ] || { echo "::error::aucune fiche"; fail=1; }
+          [ "$fr" -eq "$en" ] || { echo "::error::les deux arbres n'ont pas le même compte"; fail=1; }
+          if find "${DEPLOY_DIR}/property" "${DEPLOY_DIR}/en/property" -name '*.html' ! -name 'marbella-*' | grep -q .; then
+            echo "::error::une fiche hors de Marbella partirait"; fail=1
+          fi
+          if find "${DEPLOY_DIR}/gestion" -type f ! -name '*.mjs' | grep -q .; then
+            echo "::error::une page de la gestion partirait"; fail=1
+          fi
+          grep -q "const SITE_PUBLIC = true;" "${DEPLOY_DIR}/_worker.js" || { echo "::error::le site n'est pas ouvert"; fail=1; }
+          grep -q "const GESTION_ACTIVE = false;" "${DEPLOY_DIR}/_worker.js" || { echo "::error::la gestion n'est pas fermée"; fail=1; }
+          for attendu in _worker.js sitemap.xml robots.txt index.html en/index.html; do
+            test -f "${DEPLOY_DIR}/${attendu}" || { echo "::error::${attendu} manquant"; fail=1; }
+          done
+          exit $fail
+
+      - name: Créer le projet Pages s'il n'existe pas (idempotent)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@latest pages project create "$CF_PAGES_PROJECT" \
+            --production-branch=main \
+          || echo "Le projet existe déjà, on continue."
+
+      - name: Déployer sur Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy ${{ env.DEPLOY_DIR }}
+            --project-name=fsp-marbella
+            --branch=main
+
+      - name: Rattacher fspmarbella.com et son www (si demandé)
+        if: ${{ inputs.rattacher_domaine }}
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -u
+          for d in "$CF_CUSTOM_DOMAIN" "www.$CF_CUSTOM_DOMAIN"; do
+            echo "::group::Rattacher $d"
+            code=$(curl -s -o /tmp/resp.json -w "%{http_code}" -X POST \
+              "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/pages/projects/${CF_PAGES_PROJECT}/domains" \
+              -H "Authorization: Bearer ${CF_API_TOKEN}" \
+              -H "Content-Type: application/json" \
+              --data "{\"name\":\"${d}\"}")
+            echo "HTTP ${code}"
+            cat /tmp/resp.json || true
+            echo
+            echo "::endgroup::"
+          done
+          echo "Note : un domaine déjà rattaché renvoie une erreur, sans gravité."

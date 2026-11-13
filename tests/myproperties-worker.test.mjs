@@ -406,6 +406,37 @@ await worker.fetch(requete("/api/demande", {
 }), { ...envAlix, GESTION_ALIX_CLE: "" }, ctx);
 vrai("sans la clé d'Alix, rien ne part", transmises.length === 0);
 
+// ─── Le site Marbella ─────────────────────────────────────────────
+// scripts/myproperties-site-marbella.py ouvre le site au public et ferme la
+// gestion, sur la copie qu'il prépare pour fspmarbella.com. Le site principal
+// garde sa porte (cas plus haut) ; on éprouve ici la copie ouverte.
+
+console.log("\nle site Marbella : public, sans gestion, mandats toujours gardés");
+vrai("le worker du dépôt garde le site fermé et la gestion ouverte",
+  source.includes("const SITE_PUBLIC = false;") && source.includes("const GESTION_ACTIVE = true;"));
+const dossierMarbella = fs.mkdtempSync(path.join(os.tmpdir(), "mp-marbella-"));
+fs.mkdirSync(path.join(dossierMarbella, "gestion"));
+for (const module of fs.readdirSync(path.join(path.dirname(WORKER), "gestion")).filter((f) => f.endsWith(".mjs"))) {
+  fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", module), path.join(dossierMarbella, "gestion", module));
+}
+fs.writeFileSync(path.join(dossierMarbella, "_worker.js"), source
+  .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
+  .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;"));
+const marbella = (await import(pathToFileURL(path.join(dossierMarbella, "_worker.js")))).default;
+const envMarbella = environnement({});
+await statut("l'accueil s'ouvre sans mot de passe", marbella.fetch(requete("/"), envMarbella), 200);
+await statut("une fiche de Marbella aussi", marbella.fetch(requete("/property/marbella-villa-marbella"), envMarbella), 200);
+await statut("et sa version anglaise", marbella.fetch(requete("/en/property/marbella-villa-marbella"), envMarbella), 200);
+await statut("un mandat confidentiel reste fermé", marbella.fetch(requete(FICHE), envMarbella), 503);
+await statut("la gestion n'existe pas", marbella.fetch(requete("/gestion/"), envMarbella), 404);
+await statut("ni ses modules", marbella.fetch(requete("/gestion/serveur.mjs"), envMarbella), 404);
+await statut("ni son API", marbella.fetch(requete("/api/gestion/annonces"), envMarbella), 404);
+const rangeesMarbella = new Map();
+await statut("une demande d'information est reçue sans cookie", marbella.fetch(requete("/api/demande", {
+  method: "POST", headers: { Accept: "application/json" },
+  body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", chemin: "/property/marbella-villa-marbella", langue: "fr" }),
+}), { ...envMarbella, PHOTOS: { put: async (cle, octets) => rangeesMarbella.set(cle, octets) } }), 201);
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
   console.log("Échecs : " + echecs.join(", "));

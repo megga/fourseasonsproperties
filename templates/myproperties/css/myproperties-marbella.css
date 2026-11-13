@@ -1,0 +1,222 @@
+/* Four Seasons Properties Marbella, l'accueil (la grille des biens)
+ *
+ * Écrite à la main, chargée sur l'accueil du site Marbella seulement : le
+ * balisage vient de scripts/myproperties-site-marbella.py, qui la pose sur la
+ * copie déployée sur fspmarbella.com. Le site principal ne la charge pas.
+ *
+ * Concept « 5 Grille », choisi par Julien et Grégory le 13.11.2026 : la mise
+ * en page d'une grille d'agence partenaire, aux couleurs du site (le bleu de
+ * myproperties-portefeuille.css), sans badge, sans filet, sans bouton de
+ * téléchargement. Une carte par bien, encadrée ; tout est lisible d'un coup
+ * d'œil.
+ */
+
+@font-face {
+  font-family: 'FSP Poppins';
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/poppins-400-latin.woff2) format('woff2');
+}
+
+@font-face {
+  font-family: 'FSP Poppins';
+  font-weight: 500;
+  font-display: swap;
+  src: url(../fonts/poppins-500-latin.woff2) format('woff2');
+}
+
+.mb-barre,
+.mb-page {
+  --mb-encre: #0c1836;
+  --mb-bleu: #72a5f1;
+  --mb-texte: #51515c;
+  --mb-discret: #5c5c69;
+  --mb-brume: #d6e7ff;
+  --mb-sans: 'FSP Poppins', var(--core--font-family--primary-font, system-ui), sans-serif;
+  font-family: var(--mb-sans);
+}
+
+body {
+  background-color: #ffffff;
+}
+
+.mb-barre {
+  background: var(--mb-encre);
+  padding: 22px max(16px, env(safe-area-inset-right, 0px)) 22px max(16px, env(safe-area-inset-left, 0px));
+}
+
+.mb-barre-dedans {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.mb-logo img {
+  display: block;
+  height: 30px;
+  width: auto;
+}
+
+.mb-page {
+  padding: 24px max(16px, env(safe-area-inset-right, 0px)) 72px max(16px, env(safe-area-inset-left, 0px));
+  color: var(--mb-encre);
+}
+
+/* Le titre de la page existe pour les lecteurs d'écran et les moteurs ; la
+ * grille n'en montre pas (Julien : toujours épuré). */
+.mb-h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.mb-grille {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 40px 28px;
+}
+
+.mb-carte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 8px solid var(--mb-encre);
+  background: #ffffff;
+  color: var(--mb-encre);
+  text-decoration: none;
+}
+
+.mb-carte:focus-visible {
+  outline: 2px solid var(--mb-bleu);
+  outline-offset: 4px;
+}
+
+.mb-visuel {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--mb-brume);
+}
+
+.mb-visuel img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1.2s ease;
+}
+
+.mb-carte:hover .mb-visuel img {
+  transform: scale(1.04);
+}
+
+.mb-corps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 16px 18px;
+}
+
+.mb-titre {
+  margin: 0;
+  font-family: var(--mb-sans);
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  color: var(--mb-encre);
+}
+
+.mb-ligne {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.mb-lieu {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--mb-bleu);
+}
+
+.mb-lieu svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.mb-prix {
+  margin: 0;
+  font-size: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-chiffres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb-chiffres li {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.mb-ic {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  color: var(--mb-texte);
+}
+
+.mb-ic svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mb-n {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.mb-n b {
+  font-weight: 500;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-n small {
+  font-size: 8.5px;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--mb-discret);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-visuel img {
+    transition: none;
+  }
+}
