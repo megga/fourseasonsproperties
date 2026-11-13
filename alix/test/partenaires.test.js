@@ -257,15 +257,22 @@ test("le contexte d'un partenaire dit où en sont ses demandes, sans prix", () =
 test("Greg ajoute, liste et retire ses partenaires ; Julien et Greg ne peuvent pas l'être", async () => {
   const b = banc();
   const qui = { numero: GREG, compte: "gl@fourseasonsgroup.ch" };
-  assert.match(await outilPartenaires(b.env, "ajouter_partenaire", { nom: "Marc Dupont", agence: "Riviera", numero: "079 555 01 01" }, qui), /^Partenaire ajouté : Marc Dupont, Riviera, \+41795550101\. Ce numéro peut m'écrire dès maintenant\.$/);
+  assert.match(await outilPartenaires(b.env, "ajouter_partenaire", { prenom: "Marc", nom: "Dupont", agence: "Riviera", numero: "079 555 01 01" }, qui), /^Partenaire ajouté : Marc Dupont, Riviera, \+41795550101\. Ce numéro peut m'écrire dès maintenant\.$/);
   await assert.rejects(outilPartenaires(b.env, "ajouter_partenaire", { nom: "Julien", numero: JULIEN }, qui), /tous les droits/);
   await assert.rejects(outilPartenaires(b.env, "ajouter_partenaire", { nom: "X", numero: "12" }, qui), /numéro illisible/);
-  await outilPartenaires(b.env, "ajouter_partenaire", { nom: "Marc Rossi", numero: "+41 79 555 02 02" }, qui);
+  await assert.rejects(outilPartenaires(b.env, "ajouter_partenaire", { prenom: "Marc", numero: "+41 79 555 09 09" }, qui), /il manque le nom de famille/);
+  await assert.rejects(outilPartenaires(b.env, "ajouter_partenaire", { nom: "Rossi", numero: "+41 79 555 09 09" }, qui), /il manque le prénom/);
+  await outilPartenaires(b.env, "ajouter_partenaire", { prenom: "Marc", nom: "Rossi", numero: "+41 79 555 02 02" }, qui);
   assert.match(await outilPartenaires(b.env, "retirer_partenaire", { qui: "Marc" }, qui), /Plusieurs partenaires correspondent/);
   assert.match(await outilPartenaires(b.env, "retirer_partenaire", { qui: "rossi" }, qui), /^Partenaire retiré : Marc Rossi/);
   assert.equal(await outilPartenaires(b.env, "lister_partenaires", {}, qui), "1 partenaire(s) :\nMarc Dupont, Riviera, +41795550101");
+  // La liste suit le nom de famille, pas le prénom.
+  await outilPartenaires(b.env, "ajouter_partenaire", { prenom: "Zoé", nom: "Bernard", numero: "+41 79 555 04 04" }, qui);
+  await outilPartenaires(b.env, "ajouter_partenaire", { prenom: "Anne", nom: "Weber", numero: "+41 79 555 05 05" }, qui);
+  assert.equal(await outilPartenaires(b.env, "lister_partenaires", {}, qui),
+    "3 partenaire(s) :\nZoé Bernard, +41795550404\nMarc Dupont, Riviera, +41795550101\nAnne Weber, +41795550505");
   const partage = banc({ dedie: "" });
-  assert.match(await outilPartenaires(partage.env, "ajouter_partenaire", { nom: "Marc", numero: MARC }, qui), /numéro dédié/);
+  assert.match(await outilPartenaires(partage.env, "ajouter_partenaire", { prenom: "Marc", nom: "Dupont", numero: MARC }, qui), /numéro dédié/);
 });
 
 test("le choix de Greg se lit seulement s'il a la bonne forme", () => {

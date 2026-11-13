@@ -60,10 +60,10 @@ export function ecrireRapport() {
 export function scenario(b) {
   b.noms.set(MARC, "Marc").set(LUCIE, "Lucie").set(SOPHIE, "Sophie").set(INCONNU, "Inconnu");
   b.intentions.push(
-    [/^Ajoute Marc/, { outils: [["ajouter_partenaire", { nom: "Marc Dupont", agence: "Riviera Immobilier", numero: "+41 79 555 01 01" }]] }],
-    [/^Ajoute Lucie/, { outils: [["ajouter_partenaire", { nom: "Lucie Martin", numero: "+33 6 11 22 33 44" }]] }],
+    [/^Ajoute Marc/, { outils: [["ajouter_partenaire", { prenom: "Marc", nom: "Dupont", agence: "Riviera Immobilier", numero: "+41 79 555 01 01" }]] }],
+    [/^Ajoute Lucie/, { outils: [["ajouter_partenaire", { prenom: "Lucie", nom: "Martin", numero: "+33 6 11 22 33 44" }]] }],
     [/^Retire Marc/, { outils: [["retirer_partenaire", { qui: "Marc" }]] }],
-    [/^Ajoute Sophie/, { outils: [["ajouter_partenaire", { nom: "Sophie Bernard", numero: "+41 79 555 03 03" }]] }],
+    [/^Ajoute Sophie/, { outils: [["ajouter_partenaire", { prenom: "Sophie", nom: "Bernard", numero: "+41 79 555 03 03" }]] }],
     [/maison à Cologny ou Vandœuvres, 9 millions/, { outils: [["chercher_biens", { type: "maison", transaction: "vente", communes: ["Cologny", "Vandœuvres"], budget: 9000000, devise: "CHF" }]] }],
     [/maison à Cologny, 10 millions/, { outils: [["chercher_biens", { type: "maison", transaction: "vente", communes: ["Cologny"], budget: 10000000, devise: "CHF" }]] }],
     [/villa à Marbella, 3 millions d'euros/, { outils: [["chercher_biens", { type: "maison", transaction: "vente", communes: ["Marbella"], budget: 3000000, devise: "EUR" }]] }],

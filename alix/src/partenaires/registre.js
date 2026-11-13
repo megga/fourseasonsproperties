@@ -36,6 +36,13 @@ export class Partenaires extends Agent {
   tables() {
     if (this.pret) return;
     this.sql`CREATE TABLE IF NOT EXISTS partenaires (numero TEXT PRIMARY KEY, nom TEXT NOT NULL, agence TEXT, par TEXT, ajoute INTEGER, retire INTEGER)`;
+    // Le nom de famille, à part, pour trier la liste (13.11.2026) ; un
+    // registre plus ancien gagne la colonne, ses partenaires se trient par nom complet.
+    try {
+      this.sql`ALTER TABLE partenaires ADD COLUMN famille TEXT`;
+    } catch (erreur) {
+      if (!/duplicate column/i.test(String(erreur?.message))) throw erreur;
+    }
     this.sql`CREATE TABLE IF NOT EXISTS demandes (id TEXT PRIMARY KEY, partenaire TEXT NOT NULL, courtier TEXT NOT NULL, compte TEXT NOT NULL, recherche TEXT, cree INTEGER, statut TEXT)`;
     this.sql`CREATE TABLE IF NOT EXISTS propositions (demande TEXT NOT NULL, rang INTEGER NOT NULL, reference TEXT NOT NULL, bien TEXT, choix TEXT, etat TEXT, decide INTEGER, PRIMARY KEY (demande, rang))`;
     this.sql`CREATE TABLE IF NOT EXISTS refus (numero TEXT PRIMARY KEY, jour TEXT)`;
@@ -56,12 +63,12 @@ export class Partenaires extends Agent {
   }
 
   /** Ajoute (ou rallume) un partenaire ; rend {partenaire, deja}. */
-  async ajouter({ numero, nom, agence, par }) {
+  async ajouter({ numero, nom, famille, agence, par }) {
     this.tables();
     const [avant] = this.sql`SELECT retire FROM partenaires WHERE numero = ${numero}`;
     const deja = !!avant && avant.retire === null;
-    this.sql`INSERT INTO partenaires (numero, nom, agence, par, ajoute, retire) VALUES (${numero}, ${nom}, ${agence || ""}, ${par || ""}, ${Date.now()}, NULL)
-      ON CONFLICT(numero) DO UPDATE SET nom = excluded.nom, agence = excluded.agence, par = excluded.par, retire = NULL`;
+    this.sql`INSERT INTO partenaires (numero, nom, famille, agence, par, ajoute, retire) VALUES (${numero}, ${nom}, ${famille || ""}, ${agence || ""}, ${par || ""}, ${Date.now()}, NULL)
+      ON CONFLICT(numero) DO UPDATE SET nom = excluded.nom, famille = excluded.famille, agence = excluded.agence, par = excluded.par, retire = NULL`;
     return { partenaire: await this.partenaire(numero), deja };
   }
 
@@ -77,7 +84,8 @@ export class Partenaires extends Agent {
   async lister() {
     this.tables();
     return this.sql`SELECT p.numero AS numero, p.nom AS nom, p.agence AS agence, p.par AS par, r.regle AS regle
-      FROM partenaires p LEFT JOIN regles r ON r.numero = p.numero WHERE p.retire IS NULL ORDER BY p.nom`;
+      FROM partenaires p LEFT JOIN regles r ON r.numero = p.numero WHERE p.retire IS NULL
+      ORDER BY lower(COALESCE(NULLIF(p.famille, ''), p.nom)), lower(p.nom)`;
   }
 
   /** La règle d'un partenaire : ce qui lui part d'office (REGLES), ou « demander » pour l'effacer. */
