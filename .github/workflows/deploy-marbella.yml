@@ -77,7 +77,7 @@ jobs:
           echo "Fichiers à déployer : $(find "${DEPLOY_DIR}" -type f | wc -l)"
           echo "Poids : $(du -sh "${DEPLOY_DIR}" | cut -f1)"
 
-      - name: Garde-fou : seulement Marbella, et en public
+      - name: Garde-fou, seulement Marbella et en public
         run: |
           set -euo pipefail
           fail=0
