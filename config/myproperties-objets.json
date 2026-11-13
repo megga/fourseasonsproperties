@@ -8664,8 +8664,17 @@
           "Villa Liora, photo 47 of 47",
           "Villa Liora, floor plan: Ground Floor",
           "Villa Liora, floor plan: Basement"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-liora.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-zephire",
@@ -9358,8 +9367,17 @@
           "Penthouse Estelle, photo 29 of 29",
           "Penthouse Estelle, floor plan: First Floor",
           "Penthouse Estelle, floor plan: Ground Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-penthouse-estelle.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-apartment-jasmine",
@@ -9983,8 +10001,17 @@
           "Villa Aguila, photo 45 of 47",
           "Villa Aguila, photo 46 of 47",
           "Villa Aguila, photo 47 of 47"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-aguila.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-penthouse-colgantes",
@@ -10288,8 +10315,17 @@
           "Penthouse Colgantes, photo 36 of 36",
           "Penthouse Colgantes, floor plan: Rooftop",
           "Penthouse Colgantes, floor plan: Ground Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-penthouse-colgantes.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-las-palmeras",
@@ -10657,8 +10693,17 @@
           "Villa Las Palmeras, photo 50 of 52",
           "Villa Las Palmeras, photo 51 of 52",
           "Villa Las Palmeras, photo 52 of 52"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-las-palmeras.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-amara",
@@ -11003,8 +11048,17 @@
           "Villa Amara, floor plan: Basement",
           "Villa Amara, floor plan: Ground Floor",
           "Villa Amara, floor plan: First Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-amara.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-esencia",
@@ -11837,8 +11891,17 @@
           "Villa Marbella, floor plan: First Floor",
           "Villa Marbella, floor plan: Basement",
           "Villa Marbella, floor plan: Ground Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-marbella.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-casa-suma",
@@ -15278,8 +15341,17 @@
           "Villa Prado, photo 36 of 38",
           "Villa Prado, photo 37 of 38",
           "Villa Prado, photo 38 of 38"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-prado.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-nara",
@@ -15644,8 +15716,17 @@
           "Villa Nara, floor plan: Basement",
           "Villa Nara, floor plan: Roof Top",
           "Villa Nara, floor plan: Ground Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-nara.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-jacaranda",
@@ -16693,8 +16774,17 @@
           "Villa Montilla, floor plan: First Floor",
           "Villa Montilla, floor plan: Basement",
           "Villa Montilla, floor plan: Ground Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-montilla.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-casa-blanche",
@@ -16975,8 +17065,17 @@
           "Casa Blanche, photo 32 of 33",
           "Casa Blanche, photo 33 of 33",
           "Casa Blanche, floor plan"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-casa-blanche.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-view",
@@ -17274,8 +17373,17 @@
           "Villa View, floor plan: Basement",
           "Villa View, floor plan: Top Floor",
           "Villa View, floor plan: Ground Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-view.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-penthouse-torre-bermeja",
@@ -17576,8 +17684,17 @@
           "Penthouse Torre Bermeja, photo 36 of 36",
           "Penthouse Torre Bermeja, floor plan: Ground Floor",
           "Penthouse Torre Bermeja, floor plan: First Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-penthouse-torre-bermeja.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-be-lagom",
@@ -19419,8 +19536,17 @@
           "Villa Martina, photo 34 of 36",
           "Villa Martina, photo 35 of 36",
           "Villa Martina, photo 36 of 36"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-martina.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-karolina",
@@ -20207,8 +20333,17 @@
           "Villa Solara, photo 50 of 52",
           "Villa Solara, photo 51 of 52",
           "Villa Solara, photo 52 of 52"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-solara.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-venere-5-36",
@@ -23939,8 +24074,17 @@
           "Casa Jazmine, photo 45 of 47",
           "Casa Jazmine, photo 46 of 47",
           "Casa Jazmine, photo 47 of 47"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-casa-jazmine.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-townhouse-la-quinta-hills",
@@ -30427,8 +30571,17 @@
           "Alba Residence, photo 38 of 39",
           "Alba Residence, photo 39 of 39",
           "Alba Residence, floor plan"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-alba-residence.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-azahar",
@@ -31051,8 +31204,17 @@
           "The WatchTower, floor plan: Ground Floor",
           "The WatchTower, floor plan: First Floor",
           "The WatchTower, floor plan: Basement"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-the-watchtower.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-flamingo",
@@ -32167,8 +32329,17 @@
           "The Ridge, photo 33 of 35",
           "The Ridge, photo 34 of 35",
           "The Ridge, photo 35 of 35"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-the-ridge.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-casa-los-dragos",
@@ -33571,8 +33742,17 @@
           "Villa Colina, floor plan: Ground Floor",
           "Villa Colina, floor plan: Entrance Floor",
           "Villa Colina, floor plan: Top Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-colina.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-olie",
@@ -34216,8 +34396,17 @@
           "Casa Blanche, photo 34 of 36",
           "Casa Blanche, photo 35 of 36",
           "Casa Blanche, photo 36 of 36"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-casa-blanche.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-the-hills-12",
@@ -34940,8 +35129,17 @@
           "Villa Fortuna, photo 45 of 47",
           "Villa Fortuna, photo 46 of 47",
           "Villa Fortuna, photo 47 of 47"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-fortuna-los-arqueros.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-cascada",
@@ -37870,8 +38068,17 @@
           "Villa Sienna, photo 43 of 43",
           "Villa Sienna, floor plan: Ground Floor",
           "Villa Sienna, floor plan: First Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-sienna.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-el-nido",
@@ -38497,8 +38704,17 @@
           "Villa Alia, floor plan: First Floor",
           "Villa Alia, floor plan: Ground Floor",
           "Villa Alia, floor plan: Basement"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-alia.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-la-gratitud",
@@ -40346,8 +40562,17 @@
           "Villa Aguila, photo 45 of 47",
           "Villa Aguila, photo 46 of 47",
           "Villa Aguila, photo 47 of 47"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-aguila.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-apartment-lomas-de-la-quinta",
@@ -41803,8 +42028,17 @@
           "Villa La Toca, photo 46 of 48",
           "Villa La Toca, photo 47 of 48",
           "Villa La Toca, photo 48 of 48"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-la-toca.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-ciervo",
@@ -42192,8 +42426,17 @@
           "Villa Ciervo, photo 50 of 50",
           "Villa Ciervo, floor plan: Top Floor",
           "Villa Ciervo, floor plan: Ground Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-ciervo.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-fortuna-los-arqueros",
@@ -42571,8 +42814,17 @@
           "Villa Fortuna, floor plan: Ground Floor",
           "Villa Fortuna, floor plan: First Floor",
           "Villa Fortuna, floor plan: Basement"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-fortuna-los-arqueros.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-ember",
@@ -42967,8 +43219,17 @@
           "Villa Ember, floor plan: Ground Floor",
           "Villa Ember, floor plan: Basement",
           "Villa Ember, floor plan: Top Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-ember.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-apartment-aura-7",
@@ -43547,8 +43808,17 @@
           "Villa Andrea, floor plan: Basement",
           "Villa Andrea, floor plan: Top Floor",
           "Villa Andrea, floor plan: Ground Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-andrea.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-three",
@@ -43943,8 +44213,17 @@
           "Villa Three, floor plan: Ground Floor",
           "Villa Three, floor plan: Top Floor",
           "Villa Three, floor plan: Basement"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-three.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-casa-los-momentos",
@@ -44226,8 +44505,17 @@
           "Casa Los Momentos, floor plan: Basement",
           "Casa Los Momentos, floor plan: Ground Floor",
           "Casa Los Momentos, floor plan: Top Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-casa-los-momentos.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-townhouse-horizon",
@@ -44502,8 +44790,17 @@
           "Townhouse Horizon, floor plan: First Floor",
           "Townhouse Horizon, floor plan: Ground Floor",
           "Townhouse Horizon, floor plan: Rooftop"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-townhouse-horizon.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-duplex-solara",
