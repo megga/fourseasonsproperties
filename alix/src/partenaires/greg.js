@@ -45,7 +45,7 @@ export const CONSIGNES_PARTENAIRES = `
 
 # Les partenaires de Greg
 Des agences et des indépendants de confiance écrivent à Alix pour savoir si Greg a un bien pour leur client. Alix ne leur donne jamais de prix ni d'adresse, et ne leur envoie rien sans l'accord de Greg.
-- « Ajoute Marc Dupont, agence X, +41 79… » : ajouter_partenaire. « Retire Marc » : retirer_partenaire. « Qui sont mes partenaires ? » : lister_partenaires.
+- « Ajoute Marc Dupont, agence X, +41 79… » : ajouter_partenaire, avec le prénom ET le nom de famille, séparés. S'il en manque un (« ajoute Marc, +41… »), demande-le avant d'ajouter ; n'invente jamais un nom. « Retire Marc » : retirer_partenaire ; le partenaire n'a alors plus accès. « Qui sont mes partenaires ? » : lister_partenaires (par ordre alphabétique du nom de famille).
 - Chaque demande d'un partenaire arrive seule, avec un choix à toucher pour chaque bien : fiche partenaire (sans prix, anonyme), fiche normale, quelques lignes, ou rien. Les demandes qui attendent un choix sont dans le Contexte.
 - Si la personne répond en mots (« envoie-lui la fiche partenaire »), repondre_partenaire, seulement si elle nomme clairement ce qui part et pour quel bien ; dans le doute, demande. Un oui seul ne suffit pas : redemande lequel des quatre.
 - Une règle par partenaire, pour ne pas être sollicité à chaque fois (« pour Marc, toujours la fiche partenaire », « pour Sophie, toujours quelques lignes », « pour Marc, demande-moi de nouveau ») : regle_partenaire. « Toujours la fiche » sans plus : demande laquelle, partenaire (sans prix, anonyme) ou normale. La règle vaut pour chaque bien, off-market compris, et Greg reçoit une note de chaque envoi.
@@ -58,9 +58,10 @@ export const OUTILS_PARTENAIRES = [
     parameters: {
       type: "object",
       additionalProperties: false,
-      required: ["nom", "numero"],
+      required: ["prenom", "nom", "numero"],
       properties: {
-        nom: { type: "string", description: "Prénom et nom." },
+        prenom: { type: "string", description: "Son prénom, tel que Greg le donne. Obligatoire : s'il manque, le demander." },
+        nom: { type: "string", description: "Son nom de famille, tel que Greg le donne. Obligatoire : s'il manque, le demander." },
         agence: { type: "string", description: "L'agence, s'il y en a une." },
         numero: { type: "string", description: "Le numéro WhatsApp, international de préférence (+41…)." },
       },
@@ -73,7 +74,7 @@ export const OUTILS_PARTENAIRES = [
   },
   {
     name: "lister_partenaires",
-    description: "Les partenaires de Greg, avec leur numéro.",
+    description: "Les partenaires de Greg, avec leur numéro, par ordre alphabétique du nom de famille.",
     parameters: { type: "object", additionalProperties: false, properties: {} },
   },
   {
@@ -140,9 +141,13 @@ export async function outilPartenaires(env, nom, e, { numero, compte }) {
     if (!chiffres) throw new Error("numéro illisible : il le faut en entier, avec l'indicatif (+41…)");
     const tel = `+${chiffres}`;
     if (compteDe(env, tel)) throw new Error("ce numéro a déjà tous les droits (Greg ou Julien) : il ne peut pas être partenaire");
-    const nomP = court(e.nom, 80);
-    if (nomP.length < 2) throw new Error("il manque le nom du partenaire");
-    const { partenaire, deja } = await registre.ajouter({ numero: tel, nom: nomP, agence: court(e.agence, 80), par: numero });
+    // Prénom et nom de famille, tous deux obligatoires (Julien, 13.11.2026) :
+    // ils guident la liste des partenaires, triée par nom de famille.
+    const prenom = court(e.prenom, 40);
+    const famille = court(e.nom, 60);
+    if (prenom.length < 2) throw new Error("il manque le prénom du partenaire : demande-le à Greg");
+    if (famille.length < 2) throw new Error("il manque le nom de famille du partenaire : demande-le à Greg");
+    const { partenaire, deja } = await registre.ajouter({ numero: tel, nom: `${prenom} ${famille}`, famille, agence: court(e.agence, 80), par: numero });
     const dedie = env.NUMERO_DEDIE === "oui";
     return `${deja ? "Partenaire mis à jour" : "Partenaire ajouté"} : ${lignePartenaire(partenaire)}. ${dedie ? "Ce numéro peut m'écrire dès maintenant." : "Ce numéro pourra m'écrire dès que le numéro dédié à Four Seasons sera en service : dis-le en une phrase."}`;
   }
