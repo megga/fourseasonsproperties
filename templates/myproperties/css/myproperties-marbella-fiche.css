@@ -678,8 +678,11 @@ body:has(.fm) {
 }
 
 @media (max-width: 900px) {
+  /* Sans min-height : avec le 4/3, les 320 px de hauteur minimale élargissaient
+   * la photo au-delà de l'écran (427 px sur un téléphone de 375). */
   .fm-une {
     aspect-ratio: 4 / 3;
+    min-height: 0;
   }
 
   /* Sur téléphone, l'encart recouvrirait la photo : la page se lit en défilant. */
@@ -710,6 +713,11 @@ body:has(.fm) {
 }
 
 @media (max-width: 560px) {
+  /* Le prix tient sur une ligne. */
+  .fm-panneau .fm-prix {
+    font-size: 24px;
+  }
+
   .fm-photos {
     grid-template-columns: minmax(0, 1fr);
   }
