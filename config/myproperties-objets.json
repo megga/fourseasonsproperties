@@ -9090,8 +9090,17 @@
           "Villa Zéphire, photo 57 of 57",
           "Villa Zéphire, floor plan: Ground Floor",
           "Villa Zéphire, floor plan: First Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-zephire.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-penthouse-estelle",
@@ -9642,8 +9651,17 @@
           "Apartment Jasmine, photo 28 of 30",
           "Apartment Jasmine, photo 29 of 30",
           "Apartment Jasmine, photo 30 of 30"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-apartment-jasmine.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-aguila",
@@ -11500,8 +11518,17 @@
           "Villa Esencia, floor plan: First Floor",
           "Villa Esencia, floor plan: Guest House",
           "Villa Esencia, floor plan: Ground Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-esencia.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-marbella",
@@ -19251,8 +19278,17 @@
           "Villa Pacific, photo 46 of 47",
           "Villa Pacific, photo 47 of 47",
           "Villa Pacific, floor plan: Ground Floor"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-villa-pacific.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-villa-martina",
@@ -29853,8 +29889,17 @@
           "Casa Destiny, photo 30 of 31",
           "Casa Destiny, photo 31 of 31",
           "Casa Destiny, floor plan"
+        ],
+        "videos": [
+          "Video"
         ]
-      }
+      },
+      "videos": [
+        [
+          "marbella-casa-destiny.mp4",
+          "Vidéo"
+        ]
+      ]
     },
     {
       "slug": "marbella-casa-licada",
