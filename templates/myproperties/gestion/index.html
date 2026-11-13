@@ -201,6 +201,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:28px">
     <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.05;white-space:nowrap">{{ pf.cntA }}<em style="color:#2a5db0;font-style:normal">{{ pf.cntB }}</em></div>
     <div style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;justify-content:flex-end">
+      <select value="{{ pf.fPays }}" onChange="{{ pf.setPays }}" style="height:36px;border:0;border-radius:99px;padding:0 12px;background:transparent;color:#0c1836;cursor:pointer;transition:background .3s ease-in-out" style-hover="background:#f6f1ea"><option value="">Tous les pays</option><sc-for list="{{ pf.pays }}" as="p" hint-placeholder-count="3"><option value="{{ p }}">{{ p }}</option></sc-for></select>
       <select value="{{ pf.fCom }}" onChange="{{ pf.setCom }}" style="height:36px;border:0;border-radius:99px;padding:0 12px;background:transparent;color:#0c1836;cursor:pointer;transition:background .3s ease-in-out" style-hover="background:#f6f1ea"><option value="">Toutes les communes</option><sc-for list="{{ pf.coms }}" as="c" hint-placeholder-count="3"><option value="{{ c }}">{{ c }}</option></sc-for></select>
       <select value="{{ pf.fSale }}" onChange="{{ pf.setSale }}" style="height:36px;border:0;border-radius:99px;padding:0 12px;background:transparent;color:#0c1836;cursor:pointer;transition:background .3s ease-in-out" style-hover="background:#f6f1ea"><option value="">Vente et location</option><option value="V">À vendre</option><option value="L">À louer</option></select>
       <select value="{{ pf.fAgent }}" onChange="{{ pf.setAgent }}" style="height:36px;border:0;border-radius:99px;padding:0 12px;background:transparent;color:#0c1836;cursor:pointer;transition:background .3s ease-in-out" style-hover="background:#f6f1ea"><option value="">Tous les courtiers</option><sc-for list="{{ pf.agents }}" as="a" hint-placeholder-count="3"><option value="{{ a.id }}">{{ a.nom }}</option></sc-for></select>
@@ -1636,7 +1637,7 @@ class Component extends DCLogic {
     {id:'q2', bien:'b06', ag:'pa4', agent:'dr', motif:'Acquéreur norvégien résident à Montreux depuis 2019, cherche une propriété avec vue sur le lac.', date:'2026-10-12', st:'ok'},
     {id:'q3', bien:'p6', ag:'pa3', agent:'md', motif:'Famille française, souhaite une résidence principale à Genève pour la rentrée 2027.', date:'2026-10-19', st:'pending'},
     {id:'q4', bien:'p7', ag:'pa2', agent:'ot', motif:'Couple d’expatriés, permis C, budget CHF 6 M.', date:'2026-10-16', st:'pending'}
-  ],omTab:'acces',rail:true,fp:0,D:null,role:'courtier',me:'cm',scope:'all',view:'dash',ficheId:null,ficheTab:'apercu',photo:0,menu:false,q:'',fCom:'',fCat:'',fSale:'',fAgent:'',sort:'recent',layout:'grille',sel:[],modal:null,form:{},toast:'',cq:'',cChal:'',cTab:'acheteurs',cOpen:null,wk:'2026-10-19',vOpen:null,dFilter:'tous',omSel:null,es:{commune:'Cologny',cat:'Villa',surf:400,terr:1500,etat:'Bon état',vue:true,piscine:false},esDone:false,esOpen:null,esHover:null,period:'12m',sAgent:'all',statsIn:true,tip:null,tipLast:null,tipM:null,tipMLast:null,drag:null,over:null,pSigned:false,prReady:false,prSc:false};
+  ],omTab:'acces',rail:true,fp:0,D:null,role:'courtier',me:'cm',scope:'all',view:'dash',ficheId:null,ficheTab:'apercu',photo:0,menu:false,q:'',fPays:'',fCom:'',fCat:'',fSale:'',fAgent:'',sort:'recent',layout:'grille',sel:[],modal:null,form:{},toast:'',cq:'',cChal:'',cTab:'acheteurs',cOpen:null,wk:'2026-10-19',vOpen:null,dFilter:'tous',omSel:null,es:{commune:'Cologny',cat:'Villa',surf:400,terr:1500,etat:'Bon état',vue:true,piscine:false},esDone:false,esOpen:null,esHover:null,period:'12m',sAgent:'all',statsIn:true,tip:null,tipLast:null,tipM:null,tipMLast:null,drag:null,over:null,pSigned:false,prReady:false,prSc:false};
 
   componentDidMount() {
     try { if (localStorage.getItem('mpg-rail') === '0') this.setState({rail:false}); } catch (e) {}
@@ -1664,7 +1665,7 @@ class Component extends DCLogic {
     this.setState(o, () => { try { window.parent.postMessage({t:'mp-ready'}, '*'); } catch (e) {} });
   }
   mpApply(m) {
-    const ok = ['role','me','scope','layout','rail','view','ficheId','ficheTab','photo','cOpen','sel','pSigned','prReady','prSc','fCat','fCom','omSel','omTab','netTab','netF','netReg','netSel','netLast','netAcc','wk','vOpen','cTab','cChal','sort','modal'];
+    const ok = ['role','me','scope','layout','rail','view','ficheId','ficheTab','photo','cOpen','sel','pSigned','prReady','prSc','fCat','fPays','fCom','omSel','omTab','netTab','netF','netReg','netSel','netLast','netAcc','wk','vOpen','cTab','cChal','sort','modal'];
     if (m.go) this.go(m.go);
     if (m.fiche) this.openFiche(m.fiche[0], m.fiche[1]);
     if (m.selFirst) this.setState({sel: this.vPortfolio().cards.slice(0, +m.selFirst).map(c => c.id)});
@@ -1910,6 +1911,7 @@ class Component extends DCLogic {
     const s = this.state, q = s.q.toLowerCase();
     let list = this.all().filter(d => ['Mandat signé','En commercialisation','Offre en cours','Masquée'].includes(d.stage) && this.inScope(d.agent));
     if (q) list = list.filter(d => (d.titre + ' ' + d.commune + ' ' + (d.ref || '') + ' ' + (d.type || d.cat)).toLowerCase().includes(q));
+    if (s.fPays) list = list.filter(d => d.pays === s.fPays);
     if (s.fCom) list = list.filter(d => d.commune === s.fCom);
     if (s.fCat) list = list.filter(d => d.cat === s.fCat);
     if (s.fSale) list = list.filter(d => (d.sale || 'V') === s.fSale);
@@ -1928,11 +1930,14 @@ class Component extends DCLogic {
       hasQ:!!s.q, q:s.q, clearQ:() => this.setState({q:''}),
       canCreate:!!window.MPG_GESTION, newAnnonce:() => this.openModal('creer'),
       fCom:s.fCom, fCat:s.fCat, fSale:s.fSale, fAgent:s.fAgent, sort:s.sort,
+      fPays:s.fPays, setPays:e => this.setState({fPays:e.target.value, fCom:''}),
       setCom:e => this.setState({fCom:e.target.value}), setCat:e => this.setState({fCat:e.target.value}), setSale:e => this.setState({fSale:e.target.value}), setAgent:e => this.setState({fAgent:e.target.value}), setSort:e => this.setState({sort:e.target.value}),
       lg:{fg:s.layout === 'grille' ? '#0c1836' : '#a3a3ad', go:() => this.setState({layout:'grille'})},
       ll:{fg:s.layout === 'liste' ? '#0c1836' : '#a3a3ad', go:() => this.setState({layout:'liste'})},
       // Les communes des biens du portefeuille, pas une liste figée.
-      coms:[...new Set(this.all().filter(d => ['Mandat signé','En commercialisation','Offre en cours'].includes(d.stage) && this.inScope(d.agent)).map(d => d.commune).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')),
+      // Les pays du portefeuille, la Suisse d'abord ; les communes, celles du pays choisi.
+      pays:[...new Set(this.all().filter(d => ['Mandat signé','En commercialisation','Offre en cours'].includes(d.stage) && this.inScope(d.agent)).map(d => d.pays).filter(Boolean))].sort((a, b) => (a === 'Suisse' ? -1 : b === 'Suisse' ? 1 : a.localeCompare(b, 'fr'))),
+      coms:[...new Set(this.all().filter(d => ['Mandat signé','En commercialisation','Offre en cours'].includes(d.stage) && this.inScope(d.agent) && (!s.fPays || d.pays === s.fPays)).map(d => d.commune).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')),
       hasSel:sel.length > 0, selCount:sel.length, selClear:() => this.setState({sel:[]}),
       selSend:() => this.openModal('send', {ids:sel}), selReassign:() => this.openModal('reassign', {ids:sel}),
       selAll:() => this.setState({sel:cards.map(c => c.id)}),
