@@ -113,7 +113,7 @@ export function banc({ modeles = {}, approuves = [] } = {}) {
   function deepseek(o) {
     const corps = JSON.parse(o.body);
     const msgs = corps.messages;
-    const partenaire = msgs[0].content === CONSIGNES_PARTENAIRE;
+    const partenaire = msgs[0].content.startsWith(CONSIGNES_PARTENAIRE); // le fil (fil.js) peut suivre les consignes
     const dernier = msgs.at(-1);
     if (dernier.role === "tool") return Response.json({ choices: [{ message: { content: conclure(msgs, partenaire) } }] });
     const lu = [...msgs].reverse().find((m) => m.role === "user")?.content || "";

@@ -22,6 +22,7 @@ import { conversationDe, registreDe } from "../joindre.js";
 import { dateLongue, jour } from "../message.js";
 import { envoyerDocument, envoyerModele, envoyerTexte, marquerLu } from "../meta.js";
 import { sansArtefacts } from "../typographie.js";
+import { oublier, rappelFil, resumerFil } from "../fil.js";
 import { transcrire } from "../vocal.js";
 import { OUTIL_PARTENAIRE, afficherReference, criteresDe, decrireBien, lireVitrine, resumeRecherche, retenable } from "./vitrine.js";
 
@@ -209,6 +210,9 @@ export class ConversationPartenaire extends Agent {
     if (!p || compteDe(env, numero)) {
       await s.put("session", null);
       await s.put("livraisons", []);
+      // Plus partenaire : son fil s'efface avec sa conversation.
+      await s.delete("fil");
+      await s.delete("filBrut");
       if (!p && (await registre.aRefuser(numero))) await envoyerTexte(env, numero, REFUS).catch((e) => console.error("WhatsApp", e.message));
       return;
     }
@@ -253,7 +257,12 @@ export class ConversationPartenaire extends Agent {
     if (!texte) return;
 
     let session = await s.get("session");
-    if (!session || maintenant - session.derniere > INACTIVITE || session.historique.length > LONGUEUR) session = nouvelle();
+    // Le fil de la conversation (fil.js) : rien de ce qui s'y disait ne se perd à l'oubli.
+    if (!session) session = nouvelle();
+    else if (maintenant - session.derniere > INACTIVITE) {
+      await oublier(s, session.historique);
+      session = nouvelle();
+    } else if (session.historique.length > LONGUEUR) session.historique = await oublier(s, session.historique, 4);
     const avant = session.historique.length;
     session.historique.push({ role: "user", content: texte }, { role: "system", content: contextePartenaire(p, await registre.demandesDe(numero), maintenant, await registre.recherchesActives(numero)) });
 
@@ -267,6 +276,7 @@ export class ConversationPartenaire extends Agent {
         claude: claudeDe(env),
         historique: session.historique,
         consignes: CONSIGNES_PARTENAIRE,
+        rappel: await rappelFil(s),
         outils: [OUTIL_PARTENAIRE],
         tours: TOURS,
         // Le seul outil. Tout autre nom, même celui d'un outil de Greg, n'existe pas ici.
@@ -287,9 +297,10 @@ export class ConversationPartenaire extends Agent {
     }
     await envoyerTexte(env, numero, sansArtefacts(reponse || SECOURS)).catch((e) => console.error("WhatsApp", e.message));
     session.derniere = Date.now();
-    if (JSON.stringify(session).length > 1_500_000) session.historique = []; // la réflexion de Claude pèse : sous la limite du stockage
+    if (JSON.stringify(session).length > 1_500_000) session.historique = await oublier(s, session.historique); // la réflexion de Claude pèse : sous la limite du stockage
     await s.put("session", session);
     if (recherche) await this.transmettre(p, recherche, compte, registre);
+    await resumerFil(env, s).catch((e) => console.error("fil", e.message));
   }
 
   /** La demande part à Greg (une fois : la même recherche, le même jour, ne repart pas). */
