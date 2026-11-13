@@ -129,7 +129,6 @@ body {
   color: var(--mb-encre);
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--mb-encre);
   border-radius: 0;
   padding: 4px 0;
   cursor: pointer;
@@ -141,8 +140,8 @@ body {
 }
 
 .mb-tri-bouton:focus-visible {
-  border-bottom-width: 2px;
-  margin-bottom: -1px;
+  outline: 1px solid var(--mb-encre);
+  outline-offset: 4px;
 }
 
 .mb-tri-bouton svg {
