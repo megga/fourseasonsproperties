@@ -652,6 +652,55 @@ body:has(.fm) {
   width: min(26vw, 320px);
 }
 
+/* La carte en grand (Julien, 13.11.2026) : la carte se touche, s'ouvre en
+ * plein écran sur fond blanc et se referme par la croix ou Échap. */
+.fm-agrandir {
+  display: block;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: zoom-in;
+}
+
+.fm-vers-carte {
+  cursor: pointer;
+}
+
+.fm-vers-carte:hover .fm-ic,
+.fm-tete .fm-vers-carte:hover {
+  opacity: .75;
+}
+
+.fm-carte-grande {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #ffffff;
+}
+
+.fm-carte-grande::backdrop {
+  background: #ffffff;
+}
+
+.fm-carte-grande .fm-plein {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+.fm-carte-grande .fm-fermer {
+  z-index: 2;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
 /* La visionneuse */
 .fm-visionneuse {
   width: 100vw;

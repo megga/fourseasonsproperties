@@ -27,7 +27,7 @@ TEXTES = {
         "type": "Type", "ch": "Chambres", "sdb": "Salles de bain", "lieu": "Lieu",
         "galerie": "Galerie", "video": "Vidéo", "plans": "Plans", "voir": "Voir les {n} photos",
         "plus": "Description complète", "moins": "Réduire la description", "prix": "Prix",
-        "carte": "Localisation", "precedente": "Photo précédente", "suivante": "Photo suivante",
+        "carte": "Localisation", "agrandir": "Agrandir la carte", "precedente": "Photo précédente", "suivante": "Photo suivante",
         "lire": "Lire la vidéo", "fermer": "Fermer", "medias": "Médias", "etages": "Étages",
         "hab": "m² habitables", "ter": "m² terrain", "park": "Parkings", "expo": "Exposition",
         "ibi": "Impôt foncier (IBI)", "ordures": "Taxe des ordures", "copro": "Charges de copropriété",
@@ -38,7 +38,7 @@ TEXTES = {
         "type": "Type", "ch": "Bedrooms", "sdb": "Bathrooms", "lieu": "Location",
         "galerie": "Gallery", "video": "Video", "plans": "Floor plans", "voir": "View {n} photos",
         "plus": "Full description", "moins": "Shorter description", "prix": "Price",
-        "carte": "Location", "precedente": "Previous photo", "suivante": "Next photo",
+        "carte": "Location", "agrandir": "Enlarge the map", "precedente": "Previous photo", "suivante": "Next photo",
         "lire": "Play the video", "fermer": "Close", "medias": "Media", "etages": "Floors",
         "hab": "m² built", "ter": "m² plot", "park": "Parking", "expo": "Orientation",
         "ibi": "Property tax (IBI)", "ordures": "Garbage tax", "copro": "Community fees",
@@ -161,6 +161,7 @@ def carte(lieu, quartiers, t, mapbox=None):
     lat, lon = point["lat"], point["lon"]
     titre = ESC(t['carte_de'].format(l=lieu))
     classe = ""
+    grande = ""
     if mapbox:
         # Concept « Brume », choisi par Julien le 13.11.2026 : le fond clair de
         # Mapbox, la mer et les lacs recolorés au bleu du site par Mapbox même,
@@ -169,9 +170,13 @@ def carte(lieu, quartiers, t, mapbox=None):
         eau = urllib.parse.quote(json.dumps({"id": "eau", "type": "fill", "source": "composite",
                                              "source-layer": "water", "paint": {"fill-color": "#72a5f1"}},
                                             separators=(",", ":")))
-        source = (f"https://api.mapbox.com/styles/v1/mapbox/light-v11/static/{lon:.4f},{lat:.4f},{zoom}/1280x416@2x"
-                  f"?addlayer={eau}&amp;before_layer=waterway-label"
-                  f"&amp;attribution=false&amp;logo=false&amp;access_token={ESC(mapbox)}")
+        reglages = (f"?addlayer={eau}&amp;before_layer=waterway-label"
+                    f"&amp;attribution=false&amp;logo=false&amp;access_token={ESC(mapbox)}")
+        base = f"https://api.mapbox.com/styles/v1/mapbox/light-v11/static/{lon:.4f},{lat:.4f},{zoom}"
+        source = f"{base}/1280x416@2x{reglages}"
+        # La même carte en grand (Julien, 13.11.2026 : au clic, en grand, refermable) :
+        # plus haute, chargée seulement à l'ouverture.
+        grande = f"{base}/1280x900@2x{reglages}"
         fond = (f'<img class="fm-mapbox" src="{source}" alt="{titre}" loading="lazy" decoding="async">'
                 '<span class="fm-voile" aria-hidden="true"></span>')
         classe = " fm-brume"
@@ -179,13 +184,27 @@ def carte(lieu, quartiers, t, mapbox=None):
         dlon, dlat = (0.07, 0.026) if zone else (0.04, 0.015)
         bbox = f"{lon - dlon:.4f},{lat - dlat:.4f},{lon + dlon:.4f},{lat + dlat:.4f}"
         fond = f'<iframe src="https://www.openstreetmap.org/export/embed.html?bbox={bbox}&amp;layer=mapnik" title="{titre}" loading="lazy" tabindex="-1"></iframe>'
-    return f"""
+    cercle = f'<span class="fm-zone{" fm-large" if zone else ""}" aria-hidden="true"></span>'
+    if not grande:
+        return f"""
 <section class="fm-carte" aria-label="{t['carte']}">
 <h2 class="fm-titre">{t['carte']}</h2>
 <div class="fm-fond{classe}">
 {fond}
-<span class="fm-zone{' fm-large' if zone else ''}" aria-hidden="true"></span>
+{cercle}
 </div>
+</section>"""
+    return f"""
+<section class="fm-carte" aria-label="{t['carte']}">
+<h2 class="fm-titre">{t['carte']}</h2>
+<button class="fm-fond{classe} fm-agrandir" type="button" aria-label="{t['agrandir']}">
+{fond}
+{cercle}
+</button>
+<dialog class="fm-carte-grande" aria-label="{titre}">
+<button class="fm-fermer" type="button" aria-label="{t['fermer']}">{icone("x")}</button>
+<div class="fm-fond{classe} fm-plein"><img class="fm-mapbox" data-src="{grande}" alt="{titre}"><span class="fm-voile" aria-hidden="true"></span>{cercle}</div>
+</dialog>
 </section>"""
 
 
@@ -223,7 +242,7 @@ def corps(annonce, langue, quartiers, autre_langue, accroche=True, lieu=None, ma
         acces.append(f'<a href="#plans">{t["plans"]}<span class="fm-vignette fm-plan"><img src="{img(plans[min(1, len(plans) - 1)][0])}" alt="" loading="lazy"></span></a>')
 
     def repere(cle, valeur):
-        return (f'<li><span class="fm-ic">{icone(cle)}</span><p><small>{t[cle]}</small>'
+        return (f'<li data-repere="{cle}"><span class="fm-ic">{icone(cle)}</span><p><small>{t[cle]}</small>'
                 f'<span>{ESC(valeur)}</span></p></li>') if valeur else ""
     reperes = (repere("type", categorie) + repere("ch", detail(annonce, CLES["ch"], langue))
                + repere("sdb", detail(annonce, CLES["sdb"], langue)) + repere("lieu", lieu))
