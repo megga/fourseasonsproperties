@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
 import { composerFiche } from "../src/fiche/pdf.js";
 import { ficheLibre } from "../src/fiche/libre.js";
-import { outilAnnonces } from "../src/annonces.js";
+import { anonymiser, outilAnnonces } from "../src/annonces.js";
 
 // Une vraie image PNG de 1 × 1 pixel : pdf-lib la lit comme une photo.
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
@@ -119,13 +119,13 @@ test("une annonce du site : fiche dans la langue, photos lues avec la clé, PDF 
   const depot = requetes.find((q) => q.url.endsWith("/N1/media"));
   const fichier = depot.corps.get("file");
   assert.equal(fichier.type, "application/pdf");
-  assert.equal(fichier.name, "distinguished-residence-anonyme-en.pdf");
+  assert.equal(fichier.name, "distinguished-residence-en.pdf");
   const pdf = await PDFDocument.load(new Uint8Array(await fichier.arrayBuffer()), { updateMetadata: false });
   assert.equal(pdf.getCreator() || "", "", "anonyme jusque dans les métadonnées");
   assert.equal(pdf.getProducer() || "", "");
   const message = JSON.parse(requetes.find((q) => q.url.endsWith("/N1/messages")).corps);
   assert.equal(message.to, "41791252627");
-  assert.deepEqual(message.document, { id: "document-meta-1", filename: "distinguished-residence-anonyme-en.pdf", caption: "Distinguished residence" });
+  assert.deepEqual(message.document, { id: "document-meta-1", filename: "distinguished-residence-en.pdf", caption: "Distinguished residence" });
   assert.match(r, /anonyme, anglais, 2 photo/);
 });
 
@@ -145,4 +145,21 @@ test("un bien hors du site : il faut une photo, puis la fiche part avec les coor
   const pdf = await PDFDocument.load(new Uint8Array(await fichier.arrayBuffer()), { updateMetadata: false });
   assert.equal(pdf.getAuthor(), "Grégory Lyonnet");
   assert.match(r, /avec logo et coordonnées, français, 1 photo/);
+});
+
+test("anonyme par défaut : sans version demandée, ni logo ni coordonnées, nom de fichier neutre", async () => {
+  const requetes = reseau();
+  const r = await outilAnnonces(ENV, "fiche_pdf", { slug: "cologny-villa", langue: "en", photos_max: 1 }, etat());
+  assert.match(r, /\(distinguished-residence-en\.pdf, anonyme,/);
+  const fichier = requetes.find((q) => q.url.endsWith("/N1/media")).corps.get("file");
+  const pdf = await PDFDocument.load(new Uint8Array(await fichier.arrayBuffer()), { updateMetadata: false });
+  assert.equal(pdf.getCreator() || "", "");
+  assert.equal(pdf.getAuthor() || "", "");
+});
+
+test("la fiche anonyme perd sa référence et toute ligne qui nomme l'agence", () => {
+  const f = anonymiser({ contact: { nom: "Greg" }, reference: "G8LR-2DW8", details: [["Type", "Villa"], ["Référence", "G8LR-2DW8"], ["Reference", "G8LR-2DW8"], ["Agence", "Four Seasons Properties"], ["Chambres", "5"]] });
+  assert.equal(f.contact, null);
+  assert.equal(f.reference, null);
+  assert.deepEqual(f.details, [["Type", "Villa"], ["Chambres", "5"]]);
 });

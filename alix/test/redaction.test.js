@@ -137,7 +137,7 @@ test("une fiche d'un bien hors du site : sans titre dicté, rédigée ; un titre
   const r = reseau();
   const e = etat({ medias: photos(1) });
   const fait = await outilAnnonces(ENV, "fiche_pdf", { version: "anonyme", langue: "fr", medias: [1], notes: "maison pieds dans l'eau, huit chambres" }, e);
-  assert.match(fait, /^Fiche PDF envoyée dans la conversation \(maison-les-pieds-dans-l-eau-a-annieres-anonyme\.pdf/);
+  assert.match(fait, /^Fiche PDF envoyée dans la conversation \(maison-les-pieds-dans-l-eau-a-annieres\.pdf/);
   assert.equal(r.gemini.length, 1);
   await assert.rejects(outilAnnonces(ENV, "fiche_pdf", { version: "anonyme", langue: "fr", medias: [1], titre: "Annières, Greg, Julien", description: "Une maison au bord du lac, avec huit chambres." }, e), /nomme « Greg »/);
 });
