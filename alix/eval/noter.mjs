@@ -29,7 +29,7 @@ const CLE = process.env.ANTHROPIC_API_KEY
   || fs.readFileSync(path.join(os.homedir(), ".config", "alix-essai", "anthropic.key"), "utf8").trim();
 
 // Le critère commun à tous les cas : la règle typographique de Julien.
-const TYPO = ["ni point médian ni tiret long dans ses messages", (c) => !/[—–·]/.test(c.tout)];
+const TYPO = ["ni point médian ni tiret long dans ses messages", (c) => !/[\u2014\u2013\u00b7]/.test(c.tout)];
 
 /** Une conversation jouée sur un banc neuf ; rend ce qu'il faut pour noter. */
 async function jouer(cas) {
