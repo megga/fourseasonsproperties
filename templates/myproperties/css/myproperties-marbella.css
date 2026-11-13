@@ -273,3 +273,16 @@ body {
   color: #a9ccff;
   text-decoration: none;
 }
+
+/* Un mandat confidentiel (site principal seulement) : pas de photo, un
+ * cadenas sur le bleu de la marque, sa commune seule. */
+.mb-verrou .mb-visuel {
+  display: grid;
+  place-items: center;
+  background: var(--mb-encre);
+  color: var(--mb-brume);
+}
+.mb-verrou .mb-visuel svg {
+  width: 56px;
+  height: 56px;
+}

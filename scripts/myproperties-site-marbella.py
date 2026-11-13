@@ -36,7 +36,16 @@ et ses quartiers (config/myproperties-dubai-quartiers.json). Sur la carte d'un
 bien de Dubaï, les parkings remplacent le terrain (aucun bien n'en a), et le
 récapitulatif ne reprend pas l'accroche, qui nomme l'agence partenaire.
 
-Usage : python3 scripts/myproperties-site-marbella.py <dossier> [--destination marbella|dubai] [--domaine …]
+Le même script refait enfin le site principal, fourseasonsproperties.ch
+(--destination suisse, Julien, 13.11.2026) : mêmes grille et fiche, les biens
+qui ne sont ni de Marbella ni de Dubaï. Ce site-là garde son domaine, sa
+porte de préversion et sa gestion : le worker n'est pas touché, les pages de
+la gestion restent, mais plus aucun « Login » sur les pages du site (Grégory
+se connecte directement par /gestion/). Le lieu d'un bien suisse est sa
+commune, jamais une rue. Le mandat confidentiel a une carte verrouillée (sa
+commune seule) et une fiche au même design, gardée par son mot de passe.
+
+Usage : python3 scripts/myproperties-site-marbella.py <dossier> [--destination marbella|dubai|suisse] [--domaine …]
 """
 import html
 import json
@@ -66,11 +75,15 @@ DESTINATIONS = {
     "dubai": {"domaine": "fspdubai.com", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False,
               "titre": {"fr": "Dubaï - Four Seasons Properties", "en": "Dubai - Four Seasons Properties"},
               "h1": {"fr": "Les biens de Dubaï", "en": "Properties in Dubai"}, "nom": "Dubaï"},
+    # Le site principal : il reste fermé, garde sa gestion et son titre.
+    "suisse": {"domaine": "fourseasonsproperties.ch", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
+               "titre": None, "h1": {"fr": "Nos biens", "en": "Our properties"}, "nom": "Suisse", "principal": True},
 }
 DESTINATION = sys.argv[sys.argv.index("--destination") + 1] if "--destination" in sys.argv else "marbella"
 if DESTINATION not in DESTINATIONS:
     sys.exit(f"destination inconnue : {DESTINATION!r}")
 SITE = DESTINATIONS[DESTINATION]
+PRINCIPAL = SITE.get("principal", False)
 DOMAINE = SITE["domaine"]
 if "--domaine" in sys.argv:
     DOMAINE = sys.argv[sys.argv.index("--domaine") + 1]
@@ -88,10 +101,12 @@ LOGO_SOMBRE = "images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg"
 ESC = html.escape
 
 TEXTES = {
-    "fr": {"titre": SITE["titre"]["fr"], "h1": SITE["h1"]["fr"],
-           "ch": "chambres", "sdb": "salles de bain", "hab": "m² habitables", "ter": "m² terrain", "park": "parkings"},
-    "en": {"titre": SITE["titre"]["en"], "h1": SITE["h1"]["en"],
-           "ch": "bedrooms", "sdb": "bathrooms", "hab": "m² built", "ter": "m² plot", "park": "parking"},
+    "fr": {"titre": (SITE["titre"] or {}).get("fr"), "h1": SITE["h1"]["fr"],
+           "ch": "chambres", "sdb": "salles de bain", "hab": "m² habitables", "ter": "m² terrain", "park": "parkings",
+           "verrou": "Bien diffusé hors annonce", "mandat": "Mandat confidentiel"},
+    "en": {"titre": (SITE["titre"] or {}).get("en"), "h1": SITE["h1"]["en"],
+           "ch": "bedrooms", "sdb": "bathrooms", "hab": "m² built", "ter": "m² plot", "park": "parking",
+           "verrou": "Off-market property", "mandat": "Confidential mandate"},
 }
 CLES = {"ch": "Chambres", "sdb": "Salles de bains", "hab": "Surface habitable", "ter": "Surface du terrain",
         "park": "Parkings"}
@@ -103,6 +118,7 @@ ICONES = {
     "ter": '<path d="M4 5h16v14H4zM4 9h4V5m12 10h-5v4"/>',
     "park": '<path d="M5 16v3m14-3v3M4 16h16v-3l-2-5H6l-2 5z"/><circle cx="8" cy="13" r=".8"/><circle cx="16" cy="13" r=".8"/>',
     "lieu": '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0113 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
+    "verrou": '<rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
 }
 
 
@@ -123,6 +139,10 @@ def ecrire(relatif, texte):
 
 def biens_du_site():
     annonces = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8"))["annonces"]
+    if PRINCIPAL:
+        # Les biens suisses (et Chamonix) : ni Marbella ni Dubaï. Le mandat
+        # confidentiel en est, sous sa carte verrouillée.
+        return [a for a in annonces if a["localite_slug"] not in ("marbella", "dubai") and a.get("photos")]
     return [a for a in annonces if a["localite_slug"] == DESTINATION and a.get("photos") and not a.get("prive")]
 
 
@@ -141,13 +161,30 @@ def valeur(annonce, cle, langue):
 
 
 def lieu(annonce):
+    if PRINCIPAL:
+        return annonce["localite"]
     for k, v in annonce["details"]:
         if k == "Quartier" and v:
             return v
     return annonce["adresse"].split(",")[0]
 
 
+def carte_verrouillee(annonce, langue):
+    """Un mandat confidentiel : sa commune seule, rien de ce qui désigne le bien."""
+    t = TEXTES[langue]
+    return f"""
+<a class="mb-carte mb-verrou" href="property/{ESC(annonce['slug'])}">
+<div class="mb-visuel">{icone("verrou")}</div>
+<div class="mb-corps">
+<h2 class="mb-titre">{t['verrou']}</h2>
+<div class="mb-ligne"><p class="mb-lieu">{icone("lieu")}<span>{ESC(lieu(annonce))}</span></p><p class="mb-prix">{t['mandat']}</p></div>
+</div>
+</a>"""
+
+
 def carte(annonce, langue):
+    if annonce.get("prive"):
+        return carte_verrouillee(annonce, langue)
     t = TEXTES[langue]
     en = annonce.get("en", {}) if langue == "en" else {}
     titre = en.get("titre") or annonce["titre"]
@@ -234,10 +271,11 @@ def accueil(relatif, biens, langue):
 </main>
 {pied("/", langue)}""", "html.parser"))
     habille(soup)
-    if soup.title:
-        soup.title.string = t["titre"]
-    for meta in soup.select('meta[property="og:title"], meta[property="twitter:title"]'):
-        meta["content"] = t["titre"]
+    if t["titre"]:
+        if soup.title:
+            soup.title.string = t["titre"]
+        for meta in soup.select('meta[property="og:title"], meta[property="twitter:title"]'):
+            meta["content"] = t["titre"]
     ecrire(relatif, str(soup))
 
 
@@ -249,8 +287,8 @@ def fiche(relatif, annonce, langue, quartiers):
     soup.body.clear()
     soup.body.attrs = {}
     chemin = f"/property/{annonce['slug']}"
-    corps = FICHE.corps(annonce, langue, quartiers, langues(chemin, langue),
-                        accroche=SITE["accroche"]).replace("{DOMAINE}", DOMAINE)
+    corps = FICHE.corps(annonce, langue, quartiers, langues(chemin, langue), accroche=SITE["accroche"],
+                        lieu=lieu(annonce) if PRINCIPAL else None).replace("{DOMAINE}", DOMAINE)
     soup.body.append(BeautifulSoup(corps, "html.parser"))
     habille(soup, script=True)
     ecrire(relatif, str(soup))
@@ -273,6 +311,8 @@ def retire_le_reste(slugs):
             if f.endswith(".html") and f[:-5] not in slugs:
                 os.remove(os.path.join(dossier, f))
                 retirees += 1
+    if PRINCIPAL:
+        return retirees  # le site principal garde sa gestion
     # La gestion : ses modules restent (le worker les importe), le reste s'en va.
     gestion = os.path.join(DOSSIER, "gestion")
     for f in os.listdir(gestion):
@@ -284,6 +324,8 @@ def retire_le_reste(slugs):
 
 
 def ouvre_le_worker():
+    if PRINCIPAL:
+        return  # le site principal garde sa porte et sa gestion
     source = lire("_worker.js")
     for avant, apres in (("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;"),
                          ("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")):
@@ -293,12 +335,29 @@ def ouvre_le_worker():
     ecrire("_worker.js", source)
 
 
+# L'ancien accueil du site principal (le portefeuille) et sa fenêtre de
+# connexion : plus aucune page ne les charge.
+ANCIEN_ACCUEIL = ("css/myproperties-portefeuille.css", "js/myproperties-portefeuille.js",
+                  "css/myproperties-connexion.css", "js/myproperties-connexion.js")
+
+
+def retire_l_ancien_accueil():
+    for relatif in ANCIEN_ACCUEIL:
+        nom = os.path.basename(relatif)
+        for page in pages():
+            if nom in lire(page):
+                sys.exit(f"{page} charge encore {nom}")
+        os.remove(os.path.join(DOSSIER, relatif))
+
+
 def plan_du_site(slugs):
     """Le plan du site : seulement les pages gardées, au nouveau domaine."""
     source = lire("sitemap.xml")
     garde = lambda bloc: (m := re.search(r"<loc>[^<]*/property/([^<]+)</loc>", bloc)) is None or m.group(1) in slugs
     source = re.sub(r"\s*<url>.*?</url>", lambda m: m.group(0) if garde(m.group(0)) else "", source, flags=re.S)
     ecrire("sitemap.xml", source.replace(ANCIEN, NOUVEAU))
+    if PRINCIPAL:
+        return  # son robots.txt reste celui du dépôt
     ecrire("robots.txt", f"# Four Seasons Properties {SITE['nom']}, {DOMAINE}\n\nUser-agent: *\nDisallow: /__acces\n\n"
                          f"Sitemap: {NOUVEAU}/sitemap.xml\n")
 
@@ -306,20 +365,31 @@ def plan_du_site(slugs):
 def verifie(slugs):
     erreurs = []
     for relatif in pages():
+        if PRINCIPAL and relatif.startswith("gestion/"):
+            continue  # la gestion n'est pas une page du site
         texte = lire(relatif)
         if relatif.startswith(("property/", "en/property/")) and relatif.split("/")[-1][:-5] not in slugs:
             erreurs.append(f"{relatif} : un bien hors de {SITE['nom']}")
         if not (relatif in ("index.html", "401.html", "404.html", "en/index.html", "en/401.html", "en/404.html")
                 or relatif.split("/")[-1][:-5] in slugs):
             erreurs.append(f"{relatif} : page inattendue")
-        for motif in (ANCIEN, "/gestion/", 'id="connexion"', "myproperties-connexion"):
-            if motif in texte:
+        for motif in (ANCIEN, "/gestion/", 'id="connexion"', "myproperties-connexion", "Login"):
+            if motif in texte and not (PRINCIPAL and motif == ANCIEN):
                 erreurs.append(f"{relatif} : reste « {motif} »")
-    for relatif in ("sitemap.xml", "robots.txt"):
-        if ANCIEN in lire(relatif):
-            erreurs.append(f"{relatif} : reste l'ancien domaine")
-    if "const SITE_PUBLIC = true;" not in lire("_worker.js"):
-        erreurs.append("_worker.js : le site n'est pas ouvert")
+    worker = lire("_worker.js")
+    if PRINCIPAL:
+        # Fermé, avec sa gestion : le mandat confidentiel et la préversion gardent leur porte.
+        if "const SITE_PUBLIC = false;" not in worker or "const GESTION_ACTIVE = true;" not in worker:
+            erreurs.append("_worker.js : le site principal doit rester fermé, avec sa gestion")
+        for f in ("index.html", "connexion.html", "serveur.mjs"):
+            if not os.path.exists(os.path.join(DOSSIER, "gestion", f)):
+                erreurs.append(f"gestion/{f} : manquant, Grégory ne pourrait plus se connecter")
+    else:
+        for relatif in ("sitemap.xml", "robots.txt"):
+            if ANCIEN in lire(relatif):
+                erreurs.append(f"{relatif} : reste l'ancien domaine")
+        if "const SITE_PUBLIC = true;" not in worker:
+            erreurs.append("_worker.js : le site n'est pas ouvert")
     if erreurs:
         sys.exit(f"site {SITE['nom']} :\n  " + "\n  ".join(erreurs))
 
@@ -342,8 +412,10 @@ def main():
         ecrire(relatif, lire(relatif).replace(ANCIEN, NOUVEAU))
     plan_du_site(slugs)
     ouvre_le_worker()
+    if PRINCIPAL:
+        retire_l_ancien_accueil()
     verifie(slugs)
-    sans_carte = sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
+    sans_carte = sorted({lieu(a) if PRINCIPAL else FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
     print(f"site {SITE['nom']} : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
           + (f" ; sans carte : {', '.join(sans_carte)}" if sans_carte else ""))
 
