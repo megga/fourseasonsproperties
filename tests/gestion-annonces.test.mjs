@@ -353,6 +353,22 @@ res = await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "POST", ent
 cas("un lien https s'inscrit aussi ; un lien http non",
   res.status === 201 && gh.donnees().annonces.find((a) => a.slug === slug).videos.length === 2
   && (await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "POST", entetes: alix(), corps: { lien: "http://exemple.ch/v" } })).status === 400);
+// Une vidéo déposée depuis la gestion web : en flux dans R2, puis inscrite (13.11.2026).
+const envoiVideo = (type, octets, poids = String(octets.length)) => appel(`/api/gestion/annonces/${slug}/videos?titre=Visite%20libre&titre_en=Free%20tour`, {
+  methode: "PUT", entetes: { ...alix(), "Content-Type": type, "Content-Length": poids }, corps: octets });
+res = await envoiVideo("video/mp4", new Uint8Array(2000).map((_, i) => i % 256));
+const deposee = (gh.donnees().annonces.find((a) => a.slug === slug).videos || []).at(-1) || [];
+cas("une vidéo envoyée depuis la gestion part dans R2 et s'inscrit, avec ses titres", res.status === 201
+  && new RegExp(`^${slug}-video-[0-9a-f]{6}\\.mp4$`).test(deposee[0]) && deposee[1] === "Visite libre"
+  && R2.objets.get(`videos/${deposee[0]}`)?.octets.length === 2000 && R2.objets.get(`videos/${deposee[0]}`)?.type === "video/mp4"
+  && gh.r2().split("\n").includes(`videos/${deposee[0]}`) && res.corps.annonce.videos.length === 3);
+cas("un autre format, ou plus de 100 Mo, est refusé sans rien écrire",
+  (await envoiVideo("application/pdf", new Uint8Array(10))).status === 415
+  && (await envoiVideo("video/mp4", new Uint8Array(10), String(101 * 1024 * 1024))).status === 413
+  && gh.donnees().annonces.find((a) => a.slug === slug).videos.length === 3);
+res = await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "DELETE", entetes: alix(), corps: { numero: 3 } });
+cas("la vidéo se retire, et la réponse rend l'annonce à jour", res.status === 200 && res.corps.retiree === deposee[0]
+  && res.corps.annonce.videos.length === 2 && gh.donnees().annonces.find((a) => a.slug === slug).videos.length === 2);
 let video = await worker.fetch(req(`/videos/${VIDEO}`), env());
 cas("la vidéo est derrière la porte de la préversion", video.status === 401);
 const porteVideo = await worker.fetch(req("/__acces", { method: "POST", body: new URLSearchParams({ pass: "preversion", path: "/" }) }), env());

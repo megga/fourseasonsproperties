@@ -322,6 +322,13 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
             <div onClick="{{ fiche.addDoc }}" style="display:inline-flex;align-items:center;height:38px;padding:0 16px;margin-top:8px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;cursor:pointer;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Ajouter un PDF</div>
           </div>
         </sc-if>
+        <sc-if value="{{ fiche.canEdit }}">
+          <div style="background:#ffffff;border-radius:14px;padding:24px 0 20px">
+            <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836;margin-bottom:6px"><em style="color:#2a5db0;font-style:normal">Vidéos</em></div>
+            <sc-for list="{{ fiche.vids }}" as="v" hint-placeholder-count="1"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;color:#0c1836"><span>{{ v.titre }}</span><span onClick="{{ v.retirer }}" style="color:#787887;cursor:pointer" style-hover="color:#b3243a">Retirer</span></div></sc-for>
+            <div onClick="{{ fiche.addVid }}" style="display:inline-flex;align-items:center;height:38px;padding:0 16px;margin-top:8px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;cursor:pointer;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Ajouter une vidéo</div>
+          </div>
+        </sc-if>
         <sc-if value="{{ fiche.hasOffre }}">
           <div style="background:#0c1836;color:#ffffff;border-radius:14px;padding:24px 26px">
             <div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#a9ccff">Offre en cours</div>
@@ -1786,6 +1793,8 @@ class Component extends DCLogic {
       }).catch(e => { this.setForm('charge', false); this.say(e.message); });
     }
     if (kind === 'document') f = {fichier:null, titre:'Plaquette', titreEn:'Brochure', enCours:false};
+    if (kind === 'video') f = {fichier:null, titre:'Visite', titreEn:'Tour', enCours:false};
+    if (kind === 'retirerVideo') f = {enCours:false};
     if (kind === 'retirer' || kind === 'masquer' || kind === 'afficher') f = {enCours:false};
     if (kind === 'reassign') f = {to:'', motif:'Réorganisation du portefeuille', ctx:true, vis:true, docs:true, note:''};
     if (kind === 'send') f = {contact: ctx.contact || (mine[0] || D.contacts[0] || {}).id, canal:'E-mail', msg:null, hide:false, exp:'14', done:false, link:''};
@@ -2009,7 +2018,10 @@ class Component extends DCLogic {
       accesLabel:f.offmarket ? 'Accès privé' : 'Accès public', canAddPh:this.peutModifier(f) && !f.masquee && !!photos[idx], cur:this.peutModifier(f) && !f.masquee ? 'pointer' : 'default',
       videTxt:this.peutModifier(f) && !f.masquee ? 'Ajouter des photos' : 'Pas encore de photo',
       docs:(((window.MPG_GESTION || {}).annonces || {})[f.slug] || {}).documents ? window.MPG_GESTION.annonces[f.slug].documents.map(d => ({titre:d[1], href:'/documents/' + d[0]})) : [],
-      addPhotos:() => this.openModal('photos', {bien:f.id}), addDoc:() => this.openModal('document', {bien:f.id}), retirer:() => this.openModal('retirer', {bien:f.id}),
+      addPhotos:() => this.openModal('photos', {bien:f.id}), addDoc:() => this.openModal('document', {bien:f.id}),
+      // Les vidéos de l'annonce (gestion/videos.mjs) : déposées ici ou par Alix.
+      vids:((((window.MPG_GESTION || {}).annonces || {})[f.slug] || {}).videos || []).map((v, i) => ({titre:v[1] || 'Vidéo', retirer:() => this.openModal('retirerVideo', {bien:f.id, numero:i + 1, titre:v[1] || 'Vidéo'})})),
+      addVid:() => this.openModal('video', {bien:f.id}), retirer:() => this.openModal('retirer', {bien:f.id}),
       planVisit:() => this.openModal('visit', {bien:f.id}), shareCo:() => this.openModal('cocourt', {dossier:f.id}), isOmDossier:isOm,
       stage_go:null
     };
@@ -2714,7 +2726,7 @@ class Component extends DCLogic {
           }).catch(e => { this.setState(st => ({form:Object.assign({}, st.form, {enCours:false, progres:''})})); this.say(e.message); });
         }};
     }
-    if (m.kind === 'photos' || m.kind === 'document' || m.kind === 'retirer' || m.kind === 'masquer' || m.kind === 'afficher') {
+    if (m.kind === 'photos' || m.kind === 'document' || m.kind === 'video' || m.kind === 'retirerVideo' || m.kind === 'retirer' || m.kind === 'masquer' || m.kind === 'afficher') {
       const b = this.get(m.bien), G = window.MPG_GESTION;
       const fini = (r, msg) => { this.upd(Dx => { const i = Dx.biens.findIndex(y => y.id === m.bien); if (i >= 0) Dx.biens[i] = r.bien; }); done(); this.say(msg); };
       const echec = e => { this.setState(st => ({form:Object.assign({}, st.form, {enCours:false, progres:''})})); this.say(e.message); };
@@ -2735,6 +2747,21 @@ class Component extends DCLogic {
             inp('titre', 'Titre du lien', {col:'span 1'}), inp('titreEn', 'Titre (anglais)', {col:'span 1'})
           ],
           onCta:() => { this.setForm('enCours', true); G.ajouterDocument(m.bien, f.fichier, f.titre, f.titreEn).then(r => fini(r, 'PDF ajouté. Le site sera à jour dans quelques minutes.')).catch(echec); }};
+      }
+      if (m.kind === 'video') {
+        const trop = f.fichier && f.fichier.size > 100 * 1024 * 1024;
+        cfg = {title:'Ajouter une vidéo', sub:b ? b.titre + ', ' + b.commune : '', cta:f.enCours ? 'Envoi en cours…' : 'Ajouter', ctaOn:!f.enCours && !!f.fichier && !trop && !!f.titre.trim() && !!f.titreEn.trim(),
+          fields:[
+            fld({isFile:true, label:'Fichier vidéo', accept:'video/mp4,video/quicktime,video/x-m4v,video/webm', onChange:e => this.setForm('fichier', (e.target.files || [])[0] || null),
+              hint:trop ? 'Cette vidéo dépasse 100 Mo : envoyez-en une version plus légère.' : 'MP4, MOV ou WebM, 100 Mo au plus. Elle s’affiche sur la fiche du bien, dans sa qualité d’origine.'}),
+            inp('titre', 'Titre', {col:'span 1'}), inp('titreEn', 'Titre (anglais)', {col:'span 1'})
+          ],
+          onCta:() => { this.setForm('enCours', true); G.ajouterVideo(m.bien, f.fichier, f.titre, f.titreEn).then(r => fini(r, 'Vidéo ajoutée. Le site sera à jour dans quelques minutes.')).catch(echec); }};
+      }
+      if (m.kind === 'retirerVideo') {
+        cfg = {title:'Retirer la vidéo ?', sub:m.titre + (b ? ', ' + b.titre : ''), danger:true, cta:f.enCours ? 'Retrait…' : 'Retirer', ctaOn:!f.enCours,
+          fields:[fld({label:'', hint:'Elle quitte la fiche du bien dans quelques minutes.'})],
+          onCta:() => { this.setForm('enCours', true); G.retirerVideo(m.bien, m.numero).then(r => fini(r, 'Vidéo retirée. Le site sera à jour dans quelques minutes.')).catch(echec); }};
       }
       // Masquer, afficher, supprimer : toujours après confirmation.
       if (m.kind === 'masquer' || m.kind === 'afficher') {
