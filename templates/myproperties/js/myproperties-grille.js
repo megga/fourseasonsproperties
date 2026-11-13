@@ -51,11 +51,93 @@
     try { sessionStorage.setItem(CLE, choix.value); } catch (e) { /* stockage indisponible : le choix ne reste pas */ }
   });
 
+  // Le menu dessiné : un bouton, puis une liste alignée à droite, au clavier comme au doigt.
+  // Le <select> reste la source du choix ; la liste du navigateur ne s'ouvre plus.
+  const enveloppe = document.createElement("div");
+  enveloppe.className = "mb-tri-choix";
+  const bouton = document.createElement("button");
+  bouton.type = "button";
+  bouton.className = "mb-tri-bouton";
+  bouton.id = "mb-tri-bouton";
+  bouton.setAttribute("aria-haspopup", "listbox");
+  bouton.setAttribute("aria-expanded", "false");
+  const etiquette = barre.querySelector("label");
+  if (etiquette) {
+    etiquette.removeAttribute("for");
+    etiquette.id = "mb-tri-etiquette";
+    bouton.setAttribute("aria-labelledby", "mb-tri-etiquette mb-tri-bouton");
+  }
+  const texte = document.createElement("span");
+  bouton.append(texte);
+  bouton.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>');
+  const liste = document.createElement("ul");
+  liste.className = "mb-tri-liste";
+  liste.setAttribute("role", "listbox");
+  liste.tabIndex = -1;
+  const lignes = [...choix.options].map((o, i) => {
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.id = `mb-tri-${o.value}`;
+    li.dataset.valeur = o.value;
+    li.textContent = o.text;
+    li.addEventListener("click", () => { choisir(i); fermer(true); });
+    li.addEventListener("mousemove", () => activer(i));
+    liste.append(li);
+    return li;
+  });
+  enveloppe.append(bouton, liste);
+  choix.after(enveloppe);
+
+  let actif = 0;
+  function montrer() {
+    texte.textContent = choix.options[choix.selectedIndex].text;
+    lignes.forEach((li, i) => li.setAttribute("aria-selected", String(i === choix.selectedIndex)));
+  }
+  function activer(i) {
+    actif = (i + lignes.length) % lignes.length;
+    lignes.forEach((li, k) => li.classList.toggle("actif", k === actif));
+    liste.setAttribute("aria-activedescendant", lignes[actif].id);
+  }
+  function ouvrir() {
+    liste.classList.add("ouverte");
+    bouton.setAttribute("aria-expanded", "true");
+    activer(choix.selectedIndex);
+    liste.focus();
+  }
+  function fermer(rendreLaMain) {
+    liste.classList.remove("ouverte");
+    bouton.setAttribute("aria-expanded", "false");
+    lignes.forEach((li) => li.classList.remove("actif"));
+    if (rendreLaMain) bouton.focus();
+  }
+  function choisir(i) {
+    if (choix.selectedIndex !== i) {
+      choix.selectedIndex = i;
+      choix.dispatchEvent(new Event("change"));
+    }
+    montrer();
+  }
+  bouton.addEventListener("click", () => (liste.classList.contains("ouverte") ? fermer(false) : ouvrir()));
+  bouton.addEventListener("keydown", (e) => {
+    if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) { e.preventDefault(); ouvrir(); }
+  });
+  liste.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); activer(actif + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); activer(actif - 1); }
+    else if (e.key === "Home") { e.preventDefault(); activer(0); }
+    else if (e.key === "End") { e.preventDefault(); activer(lignes.length - 1); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choisir(actif); fermer(true); }
+    else if (e.key === "Escape") { e.preventDefault(); fermer(true); }
+    else if (e.key === "Tab") fermer(false);
+  });
+  document.addEventListener("click", (e) => { if (!enveloppe.contains(e.target)) fermer(false); });
+
   let garde = null;
   try { garde = sessionStorage.getItem(CLE); } catch (e) { garde = null; }
   if (garde && TRIS[garde] && garde !== "ordre") {
     choix.value = garde;
     trier(garde);
   }
+  montrer();
   barre.hidden = false;
 })();
