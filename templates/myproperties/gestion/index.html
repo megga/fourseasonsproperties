@@ -1737,6 +1737,14 @@ class Component extends DCLogic {
   ev(D, t, bien, who) { D.events.unshift({d: D.today + ' ' + new Date().toTimeString().slice(0,5), who: who || this.state.me, t, bien}); }
   setForm(k, v) { this.setState(s => ({form: Object.assign({}, s.form, {[k]: v})})); }
   go(view) { this.setState({view, ficheId:null, sel:[], modal:null, cOpen:null, vOpen:null, menu:false, q:'', statsIn:view !== 'stats', tip:null, tipM:null}); if (view === 'stats') { clearTimeout(this._si); this._si = setTimeout(() => this.setState({statsIn:true}), 160); } }
+  // Le site d'un bien : Marbella et Dubaï ont le leur (les adresses pages.dev en
+  // attendant fspmarbella.com et fspdubai.com : à changer ici aussi), le reste est
+  // sur le site suisse. Le slug d'un bien commence par sa commune.
+  siteDuBien(slug) {
+    if (/^marbella-/.test(slug)) return 'https://fsp-marbella.pages.dev';
+    if (/^dubai-/.test(slug)) return 'https://fsp-dubai.pages.dev';
+    return 'https://fourseasonsproperties.ch';
+  }
   openFiche(id, tab) { this.setState({view:'portfolio', ficheId:id, ficheTab:tab || 'apercu', photo:0, menu:false, modal:null, cOpen:null}); }
   opt(label, on, fn) { return {label, on, bg: on ? '#0c1836' : '#ffffff', fg: on ? '#ffffff' : '#0c1836', bd: on ? '#0c1836' : '#e2ddd5', go: fn}; }
   toggleSw(on) { return {bg: on ? '#0c1836' : '#d3d3df', left: on ? 20 : 2}; }
@@ -1754,7 +1762,7 @@ class Component extends DCLogic {
     if (kind === 'creer') {
       const G = window.MPG_GESTION, communes = (G.choix || {}).communes || [];
       f = {titre:'', titreEn:'', accroche:'', accrocheEn:'', description:'', descriptionEn:'', adresse:'', adresseEn:'',
-        commune:(communes[0] || {}).slug || '', communeAutre:'', pays:'Suisse', categorie:'Villa', transaction:'À vendre', modePrix:'Montant', montant:'', devise:'CHF', periode:'mois',
+        site:'Suisse', quartier:'', commune:((communes.find(c => !['marbella','dubai'].includes(c.slug))) || {}).slug || '', communeAutre:'', pays:'Suisse', categorie:'Villa', transaction:'À vendre', modePrix:'Montant', montant:'', devise:'CHF', periode:'mois',
         surface:'', chambres:'', sdb:'', parkings:'', courtier:G.moi.courtier, visibilite:'Public', motDePasse:G.genererMotDePasse(), copie:false, enCours:false,
         photos:[], survol:false, glisse:null, progres:''};
     }
@@ -1992,7 +2000,7 @@ class Component extends DCLogic {
       histo:hist.map(h => ({when:this.dty(h.d) + ' à ' + h.d.slice(11), who:h.who, text:h.text})),
       menuOpen:s.menu, menu, toggleMenu:() => this.setState({menu:!s.menu}),
       back:() => this.setState({ficheId:null, menu:false}),
-      hasSite:!!f.slug && !f.masquee, siteHref:f.slug ? '/property/' + f.slug : '', canEditPrix:false, editPrix:() => this.openModal('prix', {bien:f.id}),
+      hasSite:!!f.slug && !f.masquee, siteHref:f.slug ? this.siteDuBien(f.slug) + '/property/' + f.slug : '', canEditPrix:false, editPrix:() => this.openModal('prix', {bien:f.id}),
       // Une annonce masquée ne se modifie pas : on l'affiche de nouveau, ou on la supprime.
       canEdit:this.peutModifier(f) && !f.masquee, canGerer:this.peutModifier(f),
       canMasquer:this.peutModifier(f) && !f.masquee, canAfficher:this.peutModifier(f) && !!f.masquee,
@@ -2645,21 +2653,29 @@ class Component extends DCLogic {
       const prixOk = f.modePrix === 'Sur demande' || +String(f.montant).replace(/\D/g, '') > 0;
       const nb = k => (String(f[k]).trim() ? +String(f[k]).replace(/\D/g, '') : null);
       const nPh = (f.photos || []).length, demi = 'span 2', quart = 'span 1', tout = '1 / -1';
+      // Le site du bien (Julien, 13.11.2026) : Marbella et Dubaï ont leur commune et
+      // leur quartier ; la Suisse garde ses communes (et toute autre, par son nom).
+      const SITES = {Marbella:{slug:'marbella', devise:'EUR', ph:'Nueva Andalucía, Marbella', phEn:'Nueva Andalucía, Marbella', phQ:'Ex. Nueva Andalucía, Golden Mile'},
+        'Dubaï':{slug:'dubai', devise:'AED', ph:'Dubai Marina, Dubaï', phEn:'Dubai Marina, Dubai', phQ:'Ex. Dubai Marina, Palm Jumeirah'}};
+      const site = SITES[f.site] || null;
+      const choisirSite = v => this.setState(st => ({form:Object.assign({}, st.form, {site:v, devise:(SITES[v] || {devise:'CHF'}).devise})}));
       cfg = {title:'Nouvelle annonce', sub:'', grand:true,
         cta:f.enCours ? (f.progres ? 'Photos ' + f.progres : 'Création…') : 'Créer l’annonce',
         ctaOn:!f.enCours && !!(f.titre && f.titreEn && f.accroche && f.accrocheEn && f.adresse && f.adresseEn) && dFr.length > 0 && memeForme && prixOk
-          && (f.commune !== '__autre' || !!String(f.communeAutre || '').trim())
+          && (site ? !!String(f.quartier || '').trim() : (f.commune !== '__autre' || !!String(f.communeAutre || '').trim()))
           && (f.visibilite !== 'Privé' || mdpOk(f.motDePasse)),
         fields:[
           partie('Le bien'),
-          sel('commune', 'Commune', [...C.communes.map(c => ({v:c.slug, l:c.nom})), {v:'__autre', l:'Autre commune…'}], {col:quart}),
+          (() => { const x = seg('site', 'Site', ['Suisse', 'Marbella', 'Dubaï'], {col:tout}); (x.options || []).forEach(o => { o.click = () => choisirSite(o.l); }); return x; })(),
+          ...(site ? [inp('quartier', 'Quartier', {col:quart, ph:site.phQ, hint:'Montré sur le site à la place de l’adresse.'})]
+            : [sel('commune', 'Commune', [...C.communes.filter(c => !['marbella','dubai'].includes(c.slug)).map(c => ({v:c.slug, l:c.nom})), {v:'__autre', l:'Autre commune…'}], {col:quart})]),
           sel('categorie', 'Type de bien', C.categories, {col:quart}),
-          ...(f.commune === '__autre' ? [inp('communeAutre', 'Autre commune', {col:demi, ph:'Ex. Collonge-Bellerive', hint:'En Suisse, son nom officiel ; elle est créée sur le site avec l’annonce.'}), seg('pays', 'Pays', ['Suisse', 'Hors de Suisse'], {col:demi})] : []),
+          ...(!site && f.commune === '__autre' ? [inp('communeAutre', 'Autre commune', {col:demi, ph:'Ex. Collonge-Bellerive', hint:'En Suisse, son nom officiel ; elle est créée sur le site avec l’annonce.'}), seg('pays', 'Pays', ['Suisse', 'Hors de Suisse'], {col:demi})] : []),
           ...(G.moi.role === 'admin' ? [sel('courtier', 'Courtier', D.courtiers.map(c => ({v:c.id, l:c.nom})), {col:demi})] : []),
           seg('transaction', 'Transaction', ['À vendre', 'À louer'], {col:demi}),
           seg('visibilite', 'Visibilité', ['Public', 'Privé'], {col:demi}),
           ...(f.visibilite === 'Privé' ? [code('motDePasse', 'Mot de passe', null, {col:tout})] : []),
-          inp('adresse', 'Adresse affichée', {col:demi, ph:'1223 Cologny, Genève'}), inp('adresseEn', 'Adresse (anglais)', {col:demi, ph:'1223 Cologny, Geneva'}),
+          inp('adresse', 'Adresse affichée', {col:demi, ph:site ? site.ph : '1223 Cologny, Genève'}), inp('adresseEn', 'Adresse (anglais)', {col:demi, ph:site ? site.phEn : '1223 Cologny, Geneva'}),
           partie('Les textes'),
           inp('titre', 'Titre', {col:demi}), inp('titreEn', 'Titre (anglais)', {col:demi}),
           area('accroche', 'Accroche', {rows:3, col:demi}), area('accrocheEn', 'Accroche (anglais)', {rows:3, col:demi}),
@@ -2675,8 +2691,9 @@ class Component extends DCLogic {
           photos()
         ],
         onCta:() => {
-          const autre = f.commune === '__autre';
-          const champs = {localite:autre ? String(f.communeAutre || '').trim() : f.commune, ...(autre && f.pays === 'Hors de Suisse' ? {hors_suisse:true} : {}), categorie:f.categorie, transaction:loc ? 'location' : 'vente', courtier:f.courtier,
+          const autre = !site && f.commune === '__autre';
+          const champs = {localite:site ? site.slug : autre ? String(f.communeAutre || '').trim() : f.commune, ...(autre && f.pays === 'Hors de Suisse' ? {hors_suisse:true} : {}),
+            ...(site ? {quartier:String(f.quartier || '').trim()} : {}), categorie:f.categorie, transaction:loc ? 'location' : 'vente', courtier:f.courtier,
             adresse:f.adresse, titre:f.titre, accroche:f.accroche, description:dFr,
             prix:f.modePrix === 'Sur demande' ? {surDemande:true, periode:f.periode} : {montant:+String(f.montant).replace(/\D/g, ''), devise:f.devise, periode:f.periode},
             surface:nb('surface'), chambres:nb('chambres'), sdb:nb('sdb'), parkings:nb('parkings'),
