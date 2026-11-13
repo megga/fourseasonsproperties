@@ -1764,7 +1764,7 @@ class Component extends DCLogic {
       const montant = /\d/.test(a.prix || '') ? String(a.prix).replace(/[^\d]/g, '') : '';
       f = {titre:a.titre || '', titreEn:en.titre || '', accroche:a.accroche || '', accrocheEn:en.accroche || '',
         description:window.MPG_GESTION.versTexte(a.description), descriptionEn:window.MPG_GESTION.versTexte(en.description),
-        modePrix:montant ? 'Montant' : 'Sur demande', montant, devise:(/^(EUR|AED)/.exec(a.prix || '') || [])[1] || 'CHF', enCours:false};
+        modePrix:montant ? 'Montant' : 'Sur demande', montant, devise:(/^(EUR|AED)/.exec(a.prix || '') || [])[1] || 'CHF', reference:a.reference || '', referenceAvant:a.reference || '', enCours:false};
     }
     if (kind === 'creer') {
       const G = window.MPG_GESTION, communes = (G.choix || {}).communes || [];
@@ -2588,6 +2588,7 @@ class Component extends DCLogic {
       cfg = {title:'Modifier l’annonce', sub:b ? b.titre + ', ' + b.commune : '',
         cta:f.enCours ? 'Enregistrement…' : 'Enregistrer', ctaOn:!f.enCours && !!f.titre && !!f.titreEn && nFr > 0 && memeForme && prixOk,
         fields:[
+          inp('reference', 'Référence', {hint:'Affichée sur la fiche du bien. Une ancienne référence reste reconnue.'}),
           inp('titre', 'Titre'), inp('titreEn', 'Titre (anglais)'),
           area('accroche', 'Accroche'), area('accrocheEn', 'Accroche (anglais)'),
           area('description', 'Description', {rows:14, hint:'Une ligne vide entre deux blocs. « ## » pour un intertitre, « - » pour chaque élément d’une liste.'}),
@@ -2599,6 +2600,7 @@ class Component extends DCLogic {
           const champs = {titre:f.titre, accroche:f.accroche, description:dFr,
             en:{titre:f.titreEn, accroche:f.accrocheEn, description:dEn},
             prix:f.modePrix === 'Sur demande' ? {surDemande:true} : {montant:+String(f.montant).replace(/\D/g, ''), devise:f.devise}};
+          if (String(f.reference || '').trim() && String(f.reference).trim() !== f.referenceAvant) champs.reference = String(f.reference).trim();
           this.setForm('enCours', true);
           window.MPG_GESTION.enregistrer(m.bien, champs).then(r => {
             this.upd(Dx => { const i = Dx.biens.findIndex(y => y.id === m.bien); if (i >= 0) Dx.biens[i] = r.bien; });

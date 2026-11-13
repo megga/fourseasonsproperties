@@ -33,6 +33,7 @@ TEXTES = {
         "ibi": "Impôt foncier (IBI)", "ordures": "Taxe des ordures", "copro": "Charges de copropriété",
         "photos_de": "Photos de {t}", "bref": "En bref", "carte_de": "Carte du quartier de {l}",
         "meuble": "Ameublement", "promoteur": "Promoteur", "livraison": "Livraison", "annee": "Construction",
+        "ref": "Réf.",
     },
     "en": {
         "type": "Type", "ch": "Bedrooms", "sdb": "Bathrooms", "lieu": "Location",
@@ -44,6 +45,7 @@ TEXTES = {
         "ibi": "Property tax (IBI)", "ordures": "Garbage tax", "copro": "Community fees",
         "photos_de": "Photos of {t}", "bref": "At a glance", "carte_de": "Map of {l}",
         "meuble": "Furnishing", "promoteur": "Developer", "livraison": "Handover", "annee": "Built",
+        "ref": "Ref.",
     },
 }
 CATEGORIES_EN = {"Appartement": "Apartment", "Maison de ville": "Townhouse", "Terrain": "Plot", "Maison": "House"}
@@ -293,7 +295,7 @@ def corps(annonce, langue, quartiers, autre_langue, accroche=True, lieu=None, ma
 <nav class="fm-acces" aria-label="{t['medias']}">{''.join(acces)}</nav>
 </section>
 <div class="fm-gout">
-<section class="fm-tete"><h1{long}>{ESC(titre)}</h1><p class="fm-lieu">{ESC(lieu)}</p></section>
+<section class="fm-tete"><h1{long}>{ESC(titre)}</h1><p class="fm-lieu">{ESC(lieu)}</p>{f'<p class="fm-ref">{t["ref"]} {ESC(annonce["reference"])}</p>' if annonce.get("reference") else ""}</section>
 <ul class="fm-reperes">{reperes}</ul>
 <div class="fm-texte">{paragraphes}
 <p class="fm-prix"><small>{t['prix']}</small>{ESC(prix)}</p>

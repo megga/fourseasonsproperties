@@ -45,6 +45,7 @@
 import { CHEMIN_DONNEES, lire, modifierDepot, versJson } from "./depot.mjs";
 import { actions, imageGestion } from "./actions.mjs";
 import { choix } from "./annonces.mjs";
+import { changerReference } from "./references.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
@@ -256,7 +257,8 @@ async function api(request, env, config, session, github, attendre) {
         const annonce = donnees.annonces.find((a) => a.slug === m[1]);
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
-        const erreurs = appliquer(annonce, corps.champs || {});
+        const champs = corps.champs || {};
+        const erreurs = [...("reference" in champs ? changerReference(donnees, annonce, champs.reference) : []), ...appliquer(annonce, champs)];
         if (erreurs.length) return { statut: 400, erreur: erreurs.join(" ") };
         modifiee = annonce;
         return {

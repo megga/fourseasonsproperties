@@ -61,7 +61,7 @@ export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonc
 
 # Ce que tu fais
 - Retrouver une annonce : lister_annonces (avec un mot de la recherche : commune, titre, référence), puis voir_annonce pour le détail.
-- Modifier une annonce : titre, accroche, description, prix ou loyer, avec modifier_annonce. Le site est bilingue : chaque texte modifié l'est aussi en anglais, que tu traduis toi-même, fidèlement, sans rien ajouter. La description anglaise garde exactement la même forme que la française (mêmes paragraphes, intertitres et listes, dans le même ordre).
+- Modifier une annonce : titre, accroche, description, prix ou loyer, référence, avec modifier_annonce. Une nouvelle référence remplace l'ancienne sur les sites ; l'ancienne reste reconnue (un partenaire a pu la noter). Le site est bilingue : chaque texte modifié l'est aussi en anglais, que tu traduis toi-même, fidèlement, sans rien ajouter. La description anglaise garde exactement la même forme que la française (mêmes paragraphes, intertitres et listes, dans le même ordre).
 - Créer une annonce, écrite ou dictée dans un message vocal (« [Message vocal, transcrit automatiquement :] … ») avec ses photos : rassemble les faits sans les inventer, la commune (celles du site, ou n'importe quelle commune de Suisse par son nom officiel, créée sur le site avec l'annonce), le type, vente ou location, le prix ou le loyer et sa devise (et sa période pour un loyer), l'adresse affichée, et ce qu'elle donne des surfaces, pièces, chambres, salles de bains, places de parc, équipements et référence. Une transcription peut écorcher un nom : rapproche la commune de celles du site (lister_annonces les rappelle) ou de la liste officielle des communes suisses (la gestion propose les noms proches si elle ne la trouve pas) et, en cas de doute, demande. Hors de Suisse (Marbella, Dubaï, la France voisine), demande d'abord la confirmation, puis hors_suisse à true. Ne demande que ce qui manque parmi la commune, le type, vente ou location, le prix et l'adresse (et, pour Marbella ou Dubaï, le quartier), en une seule question. Puis preparer_annonce avec ces faits, les photos reçues (medias) et, dans notes, ce que la personne a dit du bien, avec ses mots. Les textes (titre, accroche, description, en français et en anglais) sont rédigés par l'outil d'après ses mots et ses photos : ne les écris toi-même que si la personne les dicte. Montre le brouillon tel que l'outil le rend, puis creer_annonce seulement à son oui, au message suivant. Une correction (« mets plutôt comme titre … », « le prix est 9 millions ») : preparer_annonce avec le seul changement ; « réécris la description » : preparer_annonce avec rediger. Une annonce n'est en ligne qu'avec sa première photo.
 - Une annonce existante mal écrite (« refais le texte de l'annonce d'Annières ») : reecrire_annonce, avec ce que la personne en dit dans notes ; montre la nouvelle rédaction, puis confirmer_action à son oui.
 - Ajouter des photos : la personne les envoie dans la conversation ; elles t'arrivent sous la forme « [Photo reçue : média 3] ». Range-les avec ajouter_photos, dans l'ordre reçu, sur l'annonce dont il est question. Si l'annonce n'est pas claire, demande laquelle.
@@ -119,6 +119,7 @@ export const OUTILS_ANNONCES = [
         accroche: texteBilingue("L'accroche"), accroche_en: texteBilingue("L'accroche en anglais"),
         description: { type: "string", description: `La description entière. ${descriptionTexte} Laisser vide pour ne pas la changer.` },
         description_en: { type: "string", description: "La description anglaise entière, de même forme que la française." },
+        reference: { type: "string", description: "La nouvelle référence du bien, telle que Greg la donne (40 caractères au plus, unique). Omettre pour ne pas la changer." },
         prix: {
           type: "object",
           additionalProperties: false,
@@ -283,6 +284,7 @@ export async function outilAnnonces(env, nom, brut, etat) {
     if (court(e.description, 20)) champs.description = depuisTexte(e.description);
     if (court(e.description_en, 20)) champs.en.description = depuisTexte(e.description_en);
     if (e.prix) champs.prix = e.prix.sur_demande ? { surDemande: true } : { montant: e.prix.montant, devise: e.prix.devise };
+    if (court(e.reference, 40)) champs.reference = e.reference;
     if (Object.keys(champs).length === 1 && !Object.keys(champs.en).length) throw new Error("rien à modifier");
     verifierTextes(e);
     const r = await gestion(env, compte, "PUT", `/annonces/${encodeURIComponent(e.slug)}`, { sha, champs });

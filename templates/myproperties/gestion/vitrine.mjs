@@ -40,7 +40,7 @@
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json } from "./serveur.mjs";
 import { ICONES } from "./fiche.mjs";
-import { normaliserReference } from "./references.mjs";
+import { normaliserReference, referencesDe } from "./references.mjs";
 
 export const FOURCHETTE = { bas: 0.7, haut: 1.1 };
 const MARGE = { chambres: 1, surface: 0.85 };
@@ -123,7 +123,7 @@ export function vitrine(donnees, courtier, c) {
   const communes = [...new Set(siens.map((a) => a.localite))];
   let trouves;
   if (c.reference) {
-    trouves = siens.filter((a) => normaliserReference(a.reference) === c.reference).map((a) => ({ a, ecart: 0 }));
+    trouves = siens.filter((a) => referencesDe(a).includes(c.reference)).map((a) => ({ a, ecart: 0 }));
   } else {
     trouves = [];
     for (const a of siens) {

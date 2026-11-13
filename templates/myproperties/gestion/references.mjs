@@ -18,10 +18,45 @@ const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 /** Une référence comparable : majuscules, sans espace ni tiret. */
 export const normaliserReference = (r) => String(r ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 
-/** Les références déjà prises, annonces affichées et masquées. */
-export function referencesPrises(donnees) {
+/** Les références déjà prises, annonces affichées et masquées, anciennes comprises. */
+export function referencesPrises(donnees, sauf = null) {
   return new Set([...(donnees.annonces || []), ...(donnees.masquees || [])]
-    .map((a) => normaliserReference(a.reference)).filter(Boolean));
+    .filter((a) => a !== sauf)
+    .flatMap((a) => [a.reference, ...(a.anciennesReferences || [])])
+    .map(normaliserReference).filter(Boolean));
+}
+
+/** Les références d'un bien qu'on reconnaît encore : l'actuelle et les anciennes (un partenaire a pu les noter). */
+export const referencesDe = (a) => [a.reference, ...(a.anciennesReferences || [])].map(normaliserReference).filter(Boolean);
+
+/**
+ * Greg change la référence d'un bien (gestion ou Alix, 14.11.2026). Unique
+ * parmi tous les biens et leurs anciennes références ; l'ancienne est gardée
+ * dans anciennesReferences, pour qu'un partenaire qui la cite retrouve le bien.
+ * Rend la liste des erreurs.
+ */
+export function changerReference(donnees, annonce, brut) {
+  const v = String(brut ?? "").replace(/\s+/g, " ").trim();
+  if (!v) return ["La référence ne peut pas être vide."];
+  if (v.length > 40) return ["La référence fait 40 caractères au plus."];
+  if (!normaliserReference(v)) return ["La référence doit contenir des lettres ou des chiffres."];
+  if (normaliserReference(v) === normaliserReference(annonce.reference)) {
+    annonce.reference = v;
+    return [];
+  }
+  if (referencesPrises(donnees, annonce).has(normaliserReference(v))) return ["Cette référence est déjà celle d'un autre bien."];
+  const ancienne = annonce.reference;
+  if (ancienne) annonce.anciennesReferences = [...new Set([...(annonce.anciennesReferences || []), ancienne])].slice(-10);
+  annonce.reference = v;
+  // La ligne « Référence » du tableau des détails, s'il y en a une, suit.
+  (annonce.details || []).forEach((d, i) => {
+    if (d[0] === "Référence") {
+      d[1] = v;
+      const en = annonce.en?.details;
+      if (Array.isArray(en) && i < en.length && en[i]) en[i] = v;
+    }
+  });
+  return [];
 }
 
 /** Une référence neuve, « XXXX-XXXX », absente de `prises` (normalisées). */

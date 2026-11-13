@@ -609,5 +609,21 @@ cas("le singulier d'une catégorie et d'une commune",
   resumeAnglais(donnees.facettes.find((f) => f.valeur === "attiques"), 1).includes("lists one penthouse.")
   && resumeAnglais(donnees.facettes.find((f) => f.valeur === "perroy"), 1).includes("lists one property in Perroy."));
 
+// ── Changer la référence d'un bien (14.11.2026) ────────────────
+console.log("\n— références —");
+const { changerReference, referencesDe } = await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "references.mjs")));
+{
+  const a = { slug: "a", reference: "AAAA-1111", details: [["Type", "Villa"], ["Référence", "AAAA-1111"]], en: { details: ["Villa", "AAAA-1111"] } };
+  const b = { slug: "b", reference: "BBBB-2222", anciennesReferences: ["CCCC-3333"] };
+  const d = { annonces: [a, b], masquees: [] };
+  cas("une nouvelle référence remplace l'actuelle, l'ancienne reste reconnue", changerReference(d, a, "FSP-001").length === 0
+    && a.reference === "FSP-001" && a.anciennesReferences.includes("AAAA-1111") && referencesDe(a).includes("AAAA1111"));
+  cas("la ligne « Référence » des détails suit, en français et en anglais", a.details[1][1] === "FSP-001" && a.en.details[1] === "FSP-001");
+  cas("la référence d'un autre bien, même ancienne, est refusée",
+    /déjà celle d'un autre bien/.test(changerReference(d, a, "bbbb 2222").join()) && /déjà/.test(changerReference(d, a, "CCCC-3333").join()));
+  cas("vide ou trop longue : refusée", changerReference(d, a, "  ").length === 1 && changerReference(d, a, "x".repeat(41)).length === 1 && a.reference === "FSP-001");
+  cas("la même référence autrement écrite : seulement réécrite, sans ancienne de plus", changerReference(d, a, "fsp 001").length === 0 && a.anciennesReferences.length === 1);
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

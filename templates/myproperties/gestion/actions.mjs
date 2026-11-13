@@ -297,7 +297,7 @@ export async function imageGestion(env, requete) {
 function resume(a) {
   return {
     slug: a.slug, titre: a.titre, localite: a.localite, adresse: a.adresse, categorie: a.categorie,
-    transaction: a.transaction, prix: a.prix, reference: a.reference || null, courtier: a.courtier,
+    transaction: a.transaction, prix: a.prix, reference: a.reference || null, anciennesReferences: a.anciennesReferences || [], courtier: a.courtier,
     photos: (a.photos || []).length, documents: (a.documents || []).length,
     // La vignette du portefeuille, sinon la première photo : la carte d'un carrousel d'Alix.
     couverture: a.carte || a.photos?.[0]?.[0] || null,
