@@ -443,9 +443,8 @@ du site Marbella (§11), sur son domaine, derrière son mot de passe.
   portefeuille ; seule la copie qui part change.
 - **Les biens** : ceux dont `localite_slug` n'est ni `marbella` ni `dubai`
   (Chamonix compris). Marbella et Dubaï ne sont plus sur le .ch.
-- **Le lieu** d'un bien est sa commune (`localite`), jamais une rue. La carte
-  de la fiche montre un cercle large sur la commune
-  (`config/myproperties-suisse-quartiers.json`).
+- **Le lieu** d'un bien est sa commune (`localite`), jamais une rue. Pas de
+  carte en bas de la fiche (Julien, 13.11.2026 : elle ne sert à rien).
 - **La porte reste** : `SITE_PUBLIC` et `GESTION_ACTIVE` ne sont pas touchés.
   Le mandat confidentiel garde sa carte verrouillée (sa commune seule) et sa
   fiche, au nouveau design, gardée par son mot de passe.

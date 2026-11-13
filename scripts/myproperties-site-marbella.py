@@ -42,7 +42,7 @@ qui ne sont ni de Marbella ni de Dubaï. Ce site-là garde son domaine, sa
 porte de préversion et sa gestion : le worker n'est pas touché, les pages de
 la gestion restent, mais plus aucun « Login » sur les pages du site (Grégory
 se connecte directement par /gestion/). Le lieu d'un bien suisse est sa
-commune, jamais une rue. Le mandat confidentiel a une carte verrouillée (sa
+commune, jamais une rue, et sa fiche n'a pas de carte. Le mandat confidentiel a une carte verrouillée (sa
 commune seule) et une fiche au même design, gardée par son mot de passe.
 
 Usage : python3 scripts/myproperties-site-marbella.py <dossier> [--destination marbella|dubai|suisse] [--domaine …]
@@ -397,7 +397,8 @@ def verifie(slugs):
 def main():
     biens = biens_du_site()
     slugs = {a["slug"] for a in biens}
-    quartiers = json.load(open(os.path.join(CONFIG, f"myproperties-{DESTINATION}-quartiers.json"), encoding="utf-8"))["quartiers"]
+    # Le site suisse n'a pas de carte (Julien, 13.11.2026 : elle ne sert à rien).
+    quartiers = {} if PRINCIPAL else json.load(open(os.path.join(CONFIG, f"myproperties-{DESTINATION}-quartiers.json"), encoding="utf-8"))["quartiers"]
     retirees = retire_le_reste(slugs)
     accueil("index.html", biens, "fr")
     accueil("en/index.html", biens, "en")
@@ -415,7 +416,7 @@ def main():
     if PRINCIPAL:
         retire_l_ancien_accueil()
     verifie(slugs)
-    sans_carte = sorted({lieu(a) if PRINCIPAL else FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
+    sans_carte = [] if PRINCIPAL else sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
     print(f"site {SITE['nom']} : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
           + (f" ; sans carte : {', '.join(sans_carte)}" if sans_carte else ""))
 
