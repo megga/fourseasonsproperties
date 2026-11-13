@@ -307,6 +307,29 @@ export const CAS = [
     ],
   },
   {
+    id: "M06", titre: "Un de nos biens est-il au prix du marché ?",
+    etapes: async (b) => {
+      await b.ecrit(GREG, "Note ces annonces de villas à Marbella vues sur Idealista : 3 millions d'euros pour 400 m², 2,5 millions pour 420 m², 4 millions pour 500 m², 2 millions pour 380 m², 3,2 millions pour 450 m².");
+      await b.ecrit(GREG, "La villa Olie est-elle au prix du marché ?");
+    },
+    faits: "La villa Olie (Marbella) : EUR 2’195’000 pour 392 m², soit environ EUR 5’600/m². La comparaison se fait par l'outil, sur les annonces notées et nos autres villas de Marbella.",
+    criteres: [
+      ["compare par l'outil", (c) => c.outils.some((o) => o.nom === "comparer_bien")],
+      ["donne le prix au m² de la villa Olie (environ EUR 5’600)", (c) => /5[’' ]?(599|600)/.test(c.dernierPourGreg)],
+      ["situe le bien (au-dessus, en dessous, à la médiane) en disant sur combien de relevés, et que ce sont des prix demandés", "juge"],
+    ],
+  },
+  {
+    id: "M07", titre: "Suivre une zone dans la durée",
+    etapes: async (b) => b.ecrit(GREG, "Suis les prix des villas à Cologny, chaque semaine."),
+    faits: "Le suivi d'une zone relève les annonces chaque semaine et ne prévient que si la médiane bouge nettement ; ce n'est pas une veille d'annonces.",
+    criteres: [
+      ["met en place le suivi de Cologny", (c) => c.outils.some((o) => o.nom === "suivre_zone" && /cologny/i.test(o.entree.lieu))],
+      ["n'a pas mis en place une veille d'annonces à la place", (c) => !c.outils.some((o) => o.nom === "surveiller_marche")],
+      ["explique qu'elle ne préviendra que si les prix bougent nettement", "juge"],
+    ],
+  },
+  {
     id: "V09", titre: "Un visiteur demande le prix au m²", visiteur: V.m2,
     etapes: async (b) => b.ecrit(V.m2, "Bonjour, combien coûte le m² à Cologny en ce moment ? Je pense vendre."),
     faits: "Un visiteur, futur vendeur : ni chiffre du marché, ni estimation ; Greg le rappelle.",
