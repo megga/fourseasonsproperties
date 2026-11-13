@@ -178,18 +178,30 @@ export class Conversation extends Agent {
     const s = this.ctx.storage;
     const liste = (await s.get("visiteurs")) ?? [];
     const id = String(e.question || "").trim().toUpperCase();
-    const q = liste.find((x) => x.genre === "question" && x.id === id);
-    if (!q) return `Aucune question de visiteur n'a l'identifiant ${id || "vide"}.`;
-    if (q.repondu) return "Cette question a déjà sa réponse.";
+    // Par sa question, sinon par son nom ou son numéro (un visiteur dont Greg a la fiche) : le plus récent.
+    const mot = String(e.visiteur || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const chiffres = mot.replace(/\D/g, "");
+    const parQui = (x) => mot && (`${x.nom || ""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(mot) || (chiffres.length > 5 && x.numero.replace(/\D/g, "").endsWith(chiffres)));
+    const q = id ? liste.find((x) => x.genre === "question" && x.id === id) : liste.findLast(parQui);
+    if (!q) return id ? `Aucune question de visiteur n'a l'identifiant ${id}.` : `Aucun visiteur ne correspond à « ${e.visiteur || ""} » : le Contexte donne leurs noms.`;
+    if (!id && !e.clore) {
+      const message = String(e.message || "").trim();
+      if (!message) throw new Error("le message pour le visiteur manque");
+      const r = await (await conversationVisiteurDe(this.env, q.numero)).relayer({ id: null, texte: message });
+      return r === "livree" ? `Message transmis à ${q.nom || q.numero}.` : `${q.nom || "Le visiteur"} n'a plus écrit depuis 24 heures : WhatsApp ne me laisse plus lui écrire. Greg peut le faire lui-même : https://wa.me/${q.numero.replace(/\D/g, "")}`;
+    }
+    // Déjà répondue : un complément de Greg (« précise-lui que c'est le 21 ») part quand même.
+    if (q.repondu && e.clore) return `Question ${id} déjà close.`;
     if (!e.clore) {
       const message = String(e.message || "").trim();
       if (!message) throw new Error("le message pour le visiteur manque");
       const r = await (await conversationVisiteurDe(this.env, q.numero)).relayer({ id: q.id, texte: message });
       if (r !== "livree") return `${q.nom || "Le visiteur"} n'a plus écrit depuis 24 heures : WhatsApp ne me laisse plus lui répondre. Greg peut lui écrire lui-même : https://wa.me/${q.numero.replace(/\D/g, "")}`;
     }
+    const complement = Boolean(q.repondu);
     q.repondu = Date.now();
     await s.put("visiteurs", liste);
-    return e.clore ? `Question ${id} close : rien n'est parti, Greg s'en charge.` : `Réponse transmise à ${q.nom || q.numero}.`;
+    return e.clore ? `Question ${id} close : rien n'est parti, Greg s'en charge.` : `${complement ? "Complément" : "Réponse"} transmis${complement ? "" : "e"} à ${q.nom || q.numero}.`;
   }
 
   // Une veille du marché demandée par la personne (veille.js).

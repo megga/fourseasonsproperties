@@ -18,13 +18,13 @@ const lien = (numero) => `https://wa.me/${String(numero).replace(/\D/g, "")}`;
 
 export const OUTIL_REPONDRE_VISITEUR = {
   name: "repondre_visiteur",
-  description: "Fait partir au visiteur la réponse de Greg à une question qu'Alix lui a posée (Contexte : questions des visiteurs). Ou la clôt sans rien envoyer, si Greg s'en charge lui-même.",
+  description: "Fait partir au visiteur un message de Greg : la réponse à une question qu'Alix lui a posée, un complément, ou un message pour un visiteur dont Greg a reçu la fiche (Contexte). Ou clôt une question sans rien envoyer, si Greg s'en charge lui-même.",
   parameters: {
     type: "object",
     additionalProperties: false,
-    required: ["question"],
     properties: {
-      question: { type: "string", description: "L'identifiant de la question, tel que dans le Contexte (ex. K7Q)." },
+      question: { type: "string", description: "L'identifiant de la question, tel que dans le Contexte (ex. K7Q), s'il y en a une." },
+      visiteur: { type: "string", description: "Sans question : le nom ou le numéro du visiteur, tel que dans le Contexte." },
       message: { type: "string", description: "Le message pour le visiteur, dans sa langue, de la part de Greg, avec les mots de Greg et rien de plus (« Greg me confirme que la villa est disponible ; il vous propose une visite samedi à 10 h. »)." },
       clore: { type: "boolean", description: "Vrai si Greg s'en occupe lui-même (« je l'appelle ») : rien ne part au visiteur." },
     },
@@ -35,7 +35,8 @@ export const CONSIGNES_VISITEURS_GREG = `
 
 # Les personnes qui écrivent à Alix
 D'autres que Greg et ses partenaires écrivent à Alix : des clients possibles, des propriétaires, des agents. Alix les accueille, envoie à Greg leur fiche, et lui pose ses questions quand elle a un doute. Les questions ouvertes sont dans le Contexte, avec leur identifiant.
-- Greg répond à une question (« dis-lui que la villa est libre, visite samedi 10 h ») : repondre_visiteur, avec l'identifiant et le message pour le visiteur, dans sa langue, de la part de Greg, avec les mots de Greg et rien de plus. Plusieurs questions ouvertes et ce n'est pas clair : demande laquelle.
+- Greg répond à une question (« dis-lui que la villa est libre, visite samedi 10 h ») : repondre_visiteur, avec l'identifiant (ou, sans question ouverte, le nom du visiteur dont il a reçu la fiche) et le message pour le visiteur, dans sa langue, de la part de Greg, avec les mots de Greg et rien de plus. Plusieurs questions ouvertes et ce n'est pas clair : demande laquelle.
+- Un complément ou une précision après coup (« précise-lui que c'est le 21 ») : repondre_visiteur avec le même identifiant, même si la question a déjà sa réponse.
 - « Je l'appelle », « laisse, je m'en occupe » : repondre_visiteur avec clore.
 - Un agent à garder comme partenaire : ajouter_partenaire, avec son prénom et son nom.`;
 
@@ -84,9 +85,11 @@ export async function livrerVisiteur(env, greg, item, ouverte) {
 export function contexteVisiteurs(liste, maintenant = Date.now()) {
   const recents = (liste || []).filter((x) => maintenant - x.recu < 3 * 86_400_000);
   const ouvertes = recents.filter((x) => x.genre === "question" && !x.repondu);
+  const repondues = recents.filter((x) => x.genre === "question" && x.repondu).slice(-3);
   const contacts = recents.filter((x) => x.genre === "contact").slice(-5);
   return [
     ouvertes.length ? `Questions des visiteurs qui attendent la réponse de Greg (identifiant | qui | question) : ${ouvertes.map((q) => `${q.id} | ${q.nom || q.numero} | ${court(q.question, 200)}`).join(" ; ")}.` : "",
+    repondues.length ? `Questions déjà répondues, où un complément peut encore partir : ${repondues.map((q) => `${q.id} | ${q.nom || q.numero} | ${court(q.question, 120)}`).join(" ; ")}.` : "",
     contacts.length ? `Contacts transmis par Alix ces derniers jours : ${contacts.map((c) => `${c.nom} (${QUI[c.profil] || c.profil}, ${c.numero})`).join(" ; ")}.` : "",
   ].filter(Boolean).join("\n");
 }

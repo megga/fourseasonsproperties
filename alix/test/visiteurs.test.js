@@ -127,8 +127,15 @@ test("une question en direct : Greg répond, Alix la relaie au visiteur", async 
   // Greg répond en mots ; son Alix appelle repondre_visiteur.
   assert.equal(await b.greg().repondreVisiteur({ question: id.toLowerCase(), message: "Greg confirms the villa is available; he suggests a visit on Saturday at 10 am." }), "Réponse transmise à +447700900123.");
   assert.equal(b.pourAnna().at(-1).text.body, "Greg confirms the villa is available; he suggests a visit on Saturday at 10 am.");
-  assert.equal(await b.greg().repondreVisiteur({ question: id, message: "encore" }), "Cette question a déjà sa réponse.");
-  assert.equal(contexteVisiteurs(await b.greg().ctx.storage.get("visiteurs")).includes(`${id} |`), false);
+  // Un complément de Greg part encore, même après la réponse.
+  assert.equal(await b.greg().repondreVisiteur({ question: id, message: "Greg specifies: Saturday 21 November." }), "Complément transmis à +447700900123.");
+  assert.equal(b.pourAnna().at(-1).text.body, "Greg specifies: Saturday 21 November.");
+  assert.match(contexteVisiteurs(await b.greg().ctx.storage.get("visiteurs")), new RegExp(`déjà répondues.*${id} \\|`));
+  assert.equal(await b.greg().repondreVisiteur({ question: id, clore: true }), `Question ${id} déjà close.`);
+  // Sans question : par son nom ou son numéro.
+  assert.equal(await b.greg().repondreVisiteur({ visiteur: "447700900123", message: "Greg will call you tonight." }), "Message transmis à +447700900123.");
+  assert.equal(b.pourAnna().at(-1).text.body, "Greg will call you tonight.");
+  assert.match(await b.greg().repondreVisiteur({ visiteur: "Zoé", message: "x" }), /Aucun visiteur ne correspond/);
 });
 
 test("Greg hors des 24 heures : le modèle part, la fiche attend son prochain message", async () => {
