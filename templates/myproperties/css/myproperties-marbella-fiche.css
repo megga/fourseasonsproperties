@@ -193,6 +193,17 @@ body:has(.fm) {
   text-wrap: balance;
 }
 
+/* Un titre long (les annonces de Dubaï) : plus petit, sur plusieurs lignes. */
+.fm-tete h1.fm-long {
+  font-size: clamp(28px, 3.4vw, 44px);
+  line-height: 1.15;
+}
+
+.fm-panneau h2.fm-long {
+  font-size: clamp(24px, 2.6vw, 34px);
+  line-height: 1.2;
+}
+
 .fm-lieu {
   font-weight: 500;
   font-size: clamp(18px, 2vw, 24px);

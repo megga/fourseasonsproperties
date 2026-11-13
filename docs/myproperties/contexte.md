@@ -412,6 +412,23 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   le bucket R2 des photos sous `PHOTOS`, et pour les demandes WhatsApp les
   mêmes liaisons qu'en principal (`ALIX`, `GESTION_ALIX_CLE`).
 
+## 12. Le site Dubaï (fspdubai.com)
+
+Même mécanique que le site Marbella (§11), décidée le 13.11.2026 :
+`scripts/myproperties-site-marbella.py --destination dubai`, workflow manuel
+`.github/workflows/deploy-dubai.yml`, projet Pages `fsp-dubai` (liaison R2
+`PHOTOS`). Domaine visé : fspdubai.com, acheté par Grégory.
+
+- Mêmes grille et fiche. Sur la carte de l'accueil, les parkings remplacent le
+  terrain ; le récapitulatif de la fiche ajoute ameublement, livraison et
+  promoteur ; un titre long passe en plus petit.
+- L'accroche n'est pas reprise dans le récapitulatif : elle nomme l'agence
+  partenaire (LMJ Capital). La description, texte du client, la nomme aussi.
+- Pas d'adresse : la carte montre l'immeuble ou la communauté
+  (`config/myproperties-dubai-quartiers.json`). The Acres n'a pas de carte.
+- Plans : 7 biens. Un plan est `<bien>-plan-<n>.jpg` ; un bien dont le nom
+  contient « plan » garde ses photos.
+
 ## 8. La gestion des annonces (`/gestion/`)
 
 Le bouton « Login » du site (à la place de « Déposer une annonce », posé par

@@ -30,7 +30,13 @@ Sur la copie :
    passent au domaine du site Marbella.
 Puis il vérifie qu'il ne reste rien d'autre, et s'arrête en erreur sinon.
 
-Usage : python3 scripts/myproperties-site-marbella.py <dossier> [--domaine fspmarbella.com]
+Le même script fabrique le site Dubaï (--destination dubai, 13.11.2026) :
+mêmes grille et fiche, seulement les biens de Dubaï, son domaine (fspdubai.com)
+et ses quartiers (config/myproperties-dubai-quartiers.json). Sur la carte d'un
+bien de Dubaï, les parkings remplacent le terrain (aucun bien n'en a), et le
+récapitulatif ne reprend pas l'accroche, qui nomme l'agence partenaire.
+
+Usage : python3 scripts/myproperties-site-marbella.py <dossier> [--destination marbella|dubai] [--domaine …]
 """
 import html
 import json
@@ -51,7 +57,21 @@ ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 if not ARGS:
     sys.exit(__doc__)
 DOSSIER = ARGS[0]
-DOMAINE = "fspmarbella.com"
+
+# Ce qui distingue un site de destination de l'autre.
+DESTINATIONS = {
+    "marbella": {"domaine": "fspmarbella.com", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
+                 "titre": {"fr": "Marbella - Four Seasons Properties", "en": "Marbella - Four Seasons Properties"},
+                 "h1": {"fr": "Les biens de Marbella", "en": "Properties in Marbella"}, "nom": "Marbella"},
+    "dubai": {"domaine": "fspdubai.com", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False,
+              "titre": {"fr": "Dubaï - Four Seasons Properties", "en": "Dubai - Four Seasons Properties"},
+              "h1": {"fr": "Les biens de Dubaï", "en": "Properties in Dubai"}, "nom": "Dubaï"},
+}
+DESTINATION = sys.argv[sys.argv.index("--destination") + 1] if "--destination" in sys.argv else "marbella"
+if DESTINATION not in DESTINATIONS:
+    sys.exit(f"destination inconnue : {DESTINATION!r}")
+SITE = DESTINATIONS[DESTINATION]
+DOMAINE = SITE["domaine"]
 if "--domaine" in sys.argv:
     DOMAINE = sys.argv[sys.argv.index("--domaine") + 1]
 if not re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", DOMAINE):
@@ -68,18 +88,20 @@ LOGO_SOMBRE = "images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg"
 ESC = html.escape
 
 TEXTES = {
-    "fr": {"titre": "Marbella - Four Seasons Properties", "h1": "Les biens de Marbella",
-           "ch": "chambres", "sdb": "salles de bain", "hab": "m² habitables", "ter": "m² terrain"},
-    "en": {"titre": "Marbella - Four Seasons Properties", "h1": "Properties in Marbella",
-           "ch": "bedrooms", "sdb": "bathrooms", "hab": "m² built", "ter": "m² plot"},
+    "fr": {"titre": SITE["titre"]["fr"], "h1": SITE["h1"]["fr"],
+           "ch": "chambres", "sdb": "salles de bain", "hab": "m² habitables", "ter": "m² terrain", "park": "parkings"},
+    "en": {"titre": SITE["titre"]["en"], "h1": SITE["h1"]["en"],
+           "ch": "bedrooms", "sdb": "bathrooms", "hab": "m² built", "ter": "m² plot", "park": "parking"},
 }
-CLES = {"ch": "Chambres", "sdb": "Salles de bains", "hab": "Surface habitable", "ter": "Surface du terrain"}
+CLES = {"ch": "Chambres", "sdb": "Salles de bains", "hab": "Surface habitable", "ter": "Surface du terrain",
+        "park": "Parkings"}
 
 ICONES = {
     "ch": '<path d="M3 18V8m0 6h18v4M21 14v-2a3 3 0 00-3-3h-7v5M7.5 11.5a1.5 1.5 0 100-.01"/>',
     "sdb": '<path d="M4 12h16v2a5 5 0 01-5 5H9a5 5 0 01-5-5v-2zM6 12V6a2 2 0 014 0M7 19l-1 2m11-2l1 2"/>',
     "hab": '<path d="M4 11l8-6 8 6v8H4v-8zm6 8v-5h4v5"/>',
     "ter": '<path d="M4 5h16v14H4zM4 9h4V5m12 10h-5v4"/>',
+    "park": '<path d="M5 16v3m14-3v3M4 16h16v-3l-2-5H6l-2 5z"/><circle cx="8" cy="13" r=".8"/><circle cx="16" cy="13" r=".8"/>',
     "lieu": '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0113 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
 }
 
@@ -99,9 +121,9 @@ def ecrire(relatif, texte):
 
 # ── Les biens ─────────────────────────────────────────────────────
 
-def biens_de_marbella():
+def biens_du_site():
     annonces = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8"))["annonces"]
-    return [a for a in annonces if a["localite_slug"] == "marbella" and a.get("photos") and not a.get("prive")]
+    return [a for a in annonces if a["localite_slug"] == DESTINATION and a.get("photos") and not a.get("prive")]
 
 
 def valeur(annonce, cle, langue):
@@ -113,7 +135,7 @@ def valeur(annonce, cle, langue):
             en = (annonce.get("en", {}).get("details") or [])
             if i < len(en) and en[i]:
                 v = en[i]
-        v = v.replace(" m²", "").strip()
+        v = FICHE.nombre(v).strip()
         return None if v in ("", "\u2014", "\u2013") else v
     return None
 
@@ -134,12 +156,12 @@ def carte(annonce, langue):
     prefixe = "/" if langue == "en" else ""
     chiffres = "".join(
         f'<li><span class="mb-ic">{icone(k)}</span><span class="mb-n"><b>{ESC(v)}</b><small>{t[k]}</small></span></li>'
-        for k in ("ch", "sdb", "hab", "ter") if (v := valeur(annonce, CLES[k], langue)))
+        for k in SITE["chiffres"] if (v := valeur(annonce, CLES[k], langue)))
     return f"""
 <a class="mb-carte" href="property/{ESC(annonce['slug'])}">
 <div class="mb-visuel"><img src="{prefixe}images/{ESC(image)}" alt="{ESC(titre)}" loading="lazy" decoding="async"/></div>
 <div class="mb-corps">
-<h2 class="mb-titre">{ESC(titre)}</h2>
+<h2 class="mb-titre{' mb-long' if len(titre) > 34 else ''}">{ESC(titre)}</h2>
 <div class="mb-ligne"><p class="mb-lieu">{icone("lieu")}<span>{ESC(lieu(annonce))}</span></p><p class="mb-prix">{ESC(prix)}</p></div>
 <ul class="mb-chiffres">{chiffres}</ul>
 </div>
@@ -204,7 +226,7 @@ def accueil(relatif, biens, langue):
         sys.exit(f"{relatif} : pas de <body>")
     soup.body.clear()
     soup.body.append(BeautifulSoup(f"""
-<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a></div></header>
+<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
 <div class="mb-grille">{''.join(carte(a, langue) for a in biens)}
@@ -227,7 +249,8 @@ def fiche(relatif, annonce, langue, quartiers):
     soup.body.clear()
     soup.body.attrs = {}
     chemin = f"/property/{annonce['slug']}"
-    corps = FICHE.corps(annonce, langue, quartiers, langues(chemin, langue)).replace("{DOMAINE}", DOMAINE)
+    corps = FICHE.corps(annonce, langue, quartiers, langues(chemin, langue),
+                        accroche=SITE["accroche"]).replace("{DOMAINE}", DOMAINE)
     soup.body.append(BeautifulSoup(corps, "html.parser"))
     habille(soup, script=True)
     ecrire(relatif, str(soup))
@@ -276,7 +299,7 @@ def plan_du_site(slugs):
     garde = lambda bloc: (m := re.search(r"<loc>[^<]*/property/([^<]+)</loc>", bloc)) is None or m.group(1) in slugs
     source = re.sub(r"\s*<url>.*?</url>", lambda m: m.group(0) if garde(m.group(0)) else "", source, flags=re.S)
     ecrire("sitemap.xml", source.replace(ANCIEN, NOUVEAU))
-    ecrire("robots.txt", f"# Four Seasons Properties Marbella, {DOMAINE}\n\nUser-agent: *\nDisallow: /__acces\n\n"
+    ecrire("robots.txt", f"# Four Seasons Properties {SITE['nom']}, {DOMAINE}\n\nUser-agent: *\nDisallow: /__acces\n\n"
                          f"Sitemap: {NOUVEAU}/sitemap.xml\n")
 
 
@@ -285,9 +308,9 @@ def verifie(slugs):
     for relatif in pages():
         texte = lire(relatif)
         if relatif.startswith(("property/", "en/property/")) and relatif.split("/")[-1][:-5] not in slugs:
-            erreurs.append(f"{relatif} : un bien hors de Marbella")
+            erreurs.append(f"{relatif} : un bien hors de {SITE['nom']}")
         if not (relatif in ("index.html", "401.html", "404.html", "en/index.html", "en/401.html", "en/404.html")
-                or relatif.startswith(("property/marbella-", "en/property/marbella-"))):
+                or relatif.split("/")[-1][:-5] in slugs):
             erreurs.append(f"{relatif} : page inattendue")
         for motif in (ANCIEN, "/gestion/", 'id="connexion"', "myproperties-connexion"):
             if motif in texte:
@@ -298,13 +321,13 @@ def verifie(slugs):
     if "const SITE_PUBLIC = true;" not in lire("_worker.js"):
         erreurs.append("_worker.js : le site n'est pas ouvert")
     if erreurs:
-        sys.exit("site Marbella :\n  " + "\n  ".join(erreurs))
+        sys.exit(f"site {SITE['nom']} :\n  " + "\n  ".join(erreurs))
 
 
 def main():
-    biens = biens_de_marbella()
+    biens = biens_du_site()
     slugs = {a["slug"] for a in biens}
-    quartiers = json.load(open(os.path.join(CONFIG, "myproperties-marbella-quartiers.json"), encoding="utf-8"))["quartiers"]
+    quartiers = json.load(open(os.path.join(CONFIG, f"myproperties-{DESTINATION}-quartiers.json"), encoding="utf-8"))["quartiers"]
     retirees = retire_le_reste(slugs)
     accueil("index.html", biens, "fr")
     accueil("en/index.html", biens, "en")
@@ -321,7 +344,7 @@ def main():
     ouvre_le_worker()
     verifie(slugs)
     sans_carte = sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
-    print(f"site Marbella : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
+    print(f"site {SITE['nom']} : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
           + (f" ; sans carte : {', '.join(sans_carte)}" if sans_carte else ""))
 
 

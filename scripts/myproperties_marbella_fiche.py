@@ -17,6 +17,7 @@ css/myproperties-marbella.css.
 """
 import html
 import json
+import re
 
 ESC = html.escape
 
@@ -30,6 +31,7 @@ TEXTES = {
         "hab": "m² habitables", "ter": "m² terrain", "park": "Parkings", "expo": "Exposition",
         "ibi": "Impôt foncier (IBI)", "ordures": "Taxe des ordures", "copro": "Charges de copropriété",
         "photos_de": "Photos de {t}", "bref": "En bref", "carte_de": "Carte du quartier de {l}",
+        "meuble": "Ameublement", "promoteur": "Promoteur", "livraison": "Livraison", "annee": "Construction",
     },
     "en": {
         "type": "Type", "ch": "Bedrooms", "sdb": "Bathrooms", "lieu": "Location",
@@ -40,6 +42,7 @@ TEXTES = {
         "hab": "m² built", "ter": "m² plot", "park": "Parking", "expo": "Orientation",
         "ibi": "Property tax (IBI)", "ordures": "Garbage tax", "copro": "Community fees",
         "photos_de": "Photos of {t}", "bref": "At a glance", "carte_de": "Map of {l}",
+        "meuble": "Furnishing", "promoteur": "Developer", "livraison": "Handover", "annee": "Built",
     },
 }
 CATEGORIES_EN = {"Appartement": "Apartment", "Maison de ville": "Townhouse", "Terrain": "Plot", "Maison": "House"}
@@ -58,6 +61,10 @@ ICONES = {
     "ibi": '<circle cx="12" cy="12" r="10"/><path d="M15.5 8.5a4 4 0 100 7M7 11h6M7 13.5h6"/>',
     "ordures": '<circle cx="12" cy="12" r="10"/><path d="M8 8.5h8M10.5 8.5V7h3v1.5M9 8.5l.7 8.5h4.6l.7-8.5"/>',
     "copro": '<circle cx="12" cy="12" r="10"/><path d="M8 17V9l4-2.5L16 9v8M10.5 17v-3h3v3"/>',
+    "meuble": '<path d="M5 11V8a2 2 0 012-2h10a2 2 0 012 2v3M3 13a2 2 0 014 0v2h10v-2a2 2 0 014 0v5H3zM6 18v2m12-2v2"/>',
+    "promoteur": '<path d="M4 21V7l6-3v17M10 21V9l10 3v9M3 21h18M7 10v.01M7 14v.01M14 15v.01M17 15v.01"/>',
+    "livraison": '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4m6-4v4"/>',
+    "annee": '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4m6-4v4"/>',
     "g": '<path d="M15 5l-7 7 7 7"/>',
     "d": '<path d="M9 5l7 7-7 7"/>',
     "x": '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -66,7 +73,8 @@ LECTURE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"
 # Clé de config/myproperties-objets.json (détails) → repère de la fiche.
 CLES = {"ch": "Chambres", "sdb": "Salles de bains", "hab": "Surface habitable", "ter": "Surface du terrain",
         "park": "Parkings", "expo": "Exposition", "ibi": "Impôt foncier (IBI)", "ordures": "Taxe des ordures",
-        "copro": "Charges de copropriété"}
+        "copro": "Charges de copropriété", "meuble": "Ameublement", "promoteur": "Promoteur",
+        "livraison": "Livraison", "annee": "Année de construction"}
 
 
 def icone(nom):
@@ -90,7 +98,11 @@ def detail(annonce, cle, langue):
 
 
 def nombre(v):
-    return v.replace(" m²", "") if v else v
+    """« 937 m² » → « 937 » ; « 67 m² (717 pi²) » → « 67 » (les m², sans les pieds carrés)."""
+    if not v:
+        return v
+    m = re.match(r"\s*([\d’',.]+)\s*m²", v)
+    return m.group(1) if m else v.replace(" m²", "")
 
 
 def element(e, cache):
@@ -114,7 +126,10 @@ def separe(annonce, langue):
     for i, (fichier, legende) in enumerate(annonce["photos"]):
         if langue == "en" and legendes and i < len(legendes) and legendes[i]:
             legende = legendes[i]
-        (plans if "-plan-" in fichier else photos).append((fichier, legende))
+        # Un plan s'appelle « <bien>-plan-<n>.jpg » : on regarde ce qui suit le
+        # nom du bien, pas tout le nom (« …-payment-plan-01.jpg » est une photo).
+        est_plan = fichier.startswith(annonce["slug"] + "-plan")
+        (plans if est_plan else photos).append((fichier, legende))
     return photos, plans
 
 
@@ -150,19 +165,20 @@ def carte(lieu, quartiers, t):
 </section>"""
 
 
-def corps(annonce, langue, quartiers, autre_langue):
+def corps(annonce, langue, quartiers, autre_langue, accroche=True):
     """Le corps de la fiche, entre <body> et </body>."""
     t = TEXTES[langue]
     en = annonce.get("en", {}) if langue == "en" else {}
     titre = en.get("titre") or annonce["titre"]
     prix = en.get("prix") or annonce["prix"]
-    accroche = en.get("accroche") or annonce.get("accroche") or ""
+    accroche = (en.get("accroche") or annonce.get("accroche") or "") if accroche else ""
     description = (en.get("description") if langue == "en" else None) or annonce["description"]
     lieu = detail(annonce, "Quartier", "fr") or annonce["adresse"].split(",")[0]
     categorie = annonce["categorie"] if langue == "fr" else CATEGORIES_EN.get(annonce["categorie"], annonce["categorie"])
     photos, plans = separe(annonce, langue)
     fichier_video = video(annonce)
     img = lambda f: f"/images/{ESC(f)}"
+    long = ' class="fm-long"' if len(titre) > 34 else ""
 
     cachee = ' aria-hidden="true" loading="lazy"'
     une = "".join(f'<img src="{img(f)}" alt="{ESC(l)}"{"" if i == 0 else cachee}>'
@@ -217,19 +233,20 @@ def corps(annonce, langue, quartiers, autre_langue):
         return f'<li><span class="fm-ic">{icone(cle)}</span><b>{ESC(nombre(valeur) if est_nombre else valeur)}</b><small>{t[cle]}</small></li>'
     chiffres = (chiffre("ch", detail(annonce, CLES["ch"], langue)) + chiffre("sdb", detail(annonce, CLES["sdb"], langue))
                 + chiffre("hab", detail(annonce, CLES["hab"], langue)) + chiffre("ter", detail(annonce, CLES["ter"], langue))
-                + chiffre("park", detail(annonce, CLES["park"], langue)) + chiffre("expo", detail(annonce, CLES["expo"], langue), False))
+                + chiffre("park", detail(annonce, CLES["park"], langue)) + chiffre("expo", detail(annonce, CLES["expo"], langue), False)
+                + "".join(chiffre(c, detail(annonce, CLES[c], langue), False) for c in ("meuble", "livraison", "promoteur", "annee")))
     frais = "".join(f'<li><span class="fm-ic">{icone(c)}</span><p><b>{ESC(v)}</b><small>{t[c]}</small></p></li>'
                     for c in ("ibi", "copro", "ordures") if (v := detail(annonce, CLES[c], langue)))
     recap_photo = photos[len(photos) // 2][0]
 
     return f"""
-<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="../"><img src="/images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="Four Seasons Properties"/></a></div></header>
+<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="../"><img src="/images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{autre_langue}</nav></div></header>
 <main class="fm">
 <section class="fm-une" aria-label="{ESC(t['photos_de'].format(t=titre))}">{une}{fleches}
 <nav class="fm-acces" aria-label="{t['medias']}">{''.join(acces)}</nav>
 </section>
 <div class="fm-gout">
-<section class="fm-tete"><h1>{ESC(titre)}</h1><p class="fm-lieu">{ESC(lieu)}</p></section>
+<section class="fm-tete"><h1{long}>{ESC(titre)}</h1><p class="fm-lieu">{ESC(lieu)}</p></section>
 <ul class="fm-reperes">{reperes}</ul>
 <div class="fm-texte">{paragraphes}
 <p class="fm-prix"><small>{t['prix']}</small>{ESC(prix)}</p>
@@ -246,7 +263,7 @@ def corps(annonce, langue, quartiers, autre_langue):
 <section class="fm-recap" aria-label="{t['bref']}">
 <div class="fm-recap-photo"><img src="{img(recap_photo)}" alt="" loading="lazy"></div>
 <div class="fm-panneau">
-<h2>{ESC(titre)}</h2>
+<h2{long}>{ESC(titre)}</h2>
 {f'<p class="fm-accroche">{ESC(accroche)}</p>' if accroche else ''}
 <p class="fm-lieu2">{ESC(lieu)}</p>
 <ul class="fm-chiffres">{chiffres}</ul>

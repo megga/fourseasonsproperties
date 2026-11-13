@@ -1,0 +1,140 @@
+{
+  "_lecture": "Où montrer chaque quartier de Dubaï sur la carte de la fiche (scripts/myproperties-site-marbella.py --destination dubai). Situé le 13.11.2026 par Nominatim (OpenStreetMap) puis corrigé à la main d'après la description des biens. « quartier » : l'immeuble ou le quartier lui-même ; « zone » : sa communauté seulement, montrée par un cercle plus large. The Acres est absent exprès : sa position n'est pas sûre, la fiche n'a pas de carte plutôt qu'une carte fausse.",
+  "quartiers": {
+    "161 Jumeirah Lane - Al Satwa": {
+      "lat": 25.2209,
+      "lon": 55.2738,
+      "precision": "zone"
+    },
+    "Al Badia Hillside 7 - Dubai Festival City": {
+      "lat": 25.2222,
+      "lon": 55.3491,
+      "precision": "zone"
+    },
+    "Al Jazi 4 - Madinat Jumeirah Living": {
+      "lat": 25.1355,
+      "lon": 55.188,
+      "precision": "zone"
+    },
+    "Beach Mansion Tower 1 - Emaar Beachfront": {
+      "lat": 25.097,
+      "lon": 55.1382,
+      "precision": "zone"
+    },
+    "Beach Vista Tower 1 | Emaar Beachfront": {
+      "lat": 25.097,
+      "lon": 55.1382,
+      "precision": "zone"
+    },
+    "Business Tower - Business Bay": {
+      "lat": 25.186,
+      "lon": 55.265,
+      "precision": "zone"
+    },
+    "Central Park Plaza A - Central Park": {
+      "lat": 25.2044,
+      "lon": 55.2592,
+      "precision": "quartier"
+    },
+    "Central Park Plaza A - City Walk": {
+      "lat": 25.2082,
+      "lon": 55.2619,
+      "precision": "zone"
+    },
+    "Central Park Plaza B - City Walk": {
+      "lat": 25.2082,
+      "lon": 55.2619,
+      "precision": "zone"
+    },
+    "City Walk Residential - Building 22": {
+      "lat": 25.2082,
+      "lon": 55.2619,
+      "precision": "zone"
+    },
+    "Club Place - Dubai Hills Estate": {
+      "lat": 25.0945,
+      "lon": 55.2455,
+      "precision": "zone"
+    },
+    "District One Phase III - Mohammed Bin Rashid City": {
+      "lat": 25.1641,
+      "lon": 55.2857,
+      "precision": "zone"
+    },
+    "Elara - Madinat Jumeirah Living": {
+      "lat": 25.1355,
+      "lon": 55.188,
+      "precision": "zone"
+    },
+    "Erin - Central Park at City Walk": {
+      "lat": 25.2047,
+      "lon": 55.2587,
+      "precision": "quartier"
+    },
+    "Jumeirah Residences Emirates Tower A": {
+      "lat": 25.2175,
+      "lon": 55.2826,
+      "precision": "quartier"
+    },
+    "Laurel - Central Park At City Walk": {
+      "lat": 25.2062,
+      "lon": 55.2595,
+      "precision": "quartier"
+    },
+    "Laurel - Central Park at City Walk": {
+      "lat": 25.2047,
+      "lon": 55.2587,
+      "precision": "quartier"
+    },
+    "Nad Al Sheba Gardens 4 - Nad Al Sheba": {
+      "lat": 25.1456,
+      "lon": 55.3643,
+      "precision": "zone"
+    },
+    "Northline 1 - City Walk": {
+      "lat": 25.2082,
+      "lon": 55.2619,
+      "precision": "zone"
+    },
+    "Opera Grand - Downtown Dubai": {
+      "lat": 25.1935,
+      "lon": 55.271,
+      "precision": "quartier"
+    },
+    "Parkland - Dubai Hills Estate": {
+      "lat": 25.0945,
+      "lon": 55.2455,
+      "precision": "zone"
+    },
+    "Peninsula One - Business Bay": {
+      "lat": 25.1847,
+      "lon": 55.2663,
+      "precision": "quartier"
+    },
+    "Sobha Seahaven - Dubai Harbour": {
+      "lat": 25.0898,
+      "lon": 55.1442,
+      "precision": "quartier"
+    },
+    "The Cove Building 2": {
+      "lat": 25.2015,
+      "lon": 55.3451,
+      "precision": "quartier"
+    },
+    "The Cove Building 2 - Dubai Creek Harbour": {
+      "lat": 25.198,
+      "lon": 55.3604,
+      "precision": "zone"
+    },
+    "Time Place Tower, Dubai Marina": {
+      "lat": 25.0786,
+      "lon": 55.1353,
+      "precision": "zone"
+    },
+    "Velora 2 - The Valley": {
+      "lat": 25.0115,
+      "lon": 55.4471,
+      "precision": "zone"
+    }
+  }
+}
