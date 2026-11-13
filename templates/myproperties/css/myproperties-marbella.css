@@ -108,23 +108,102 @@ body {
   color: var(--mb-discret);
 }
 
+/* Le menu dessiné (js/myproperties-grille.js) remplace la liste du navigateur : elle
+ * s'ouvrait à gauche et surlignait le choix d'un carré bleu (Julien, 14.11.2026). */
 .mb-tri select {
+  display: none;
+}
+
+.mb-tri-choix {
+  position: relative;
+}
+
+.mb-tri-bouton {
   appearance: none;
   -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font: inherit;
   font-size: 14px;
   color: var(--mb-encre);
-  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%230c1836' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right center;
+  background: transparent;
   border: 0;
   border-bottom: 1px solid var(--mb-encre);
   border-radius: 0;
-  padding: 4px 20px 4px 0;
+  padding: 4px 0;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.mb-tri select:focus-visible {
-  outline: 2px solid var(--mb-bleu);
-  outline-offset: 4px;
+.mb-tri-bouton:focus {
+  outline: none;
+}
+
+.mb-tri-bouton:focus-visible {
+  border-bottom-width: 2px;
+  margin-bottom: -1px;
+}
+
+.mb-tri-bouton svg {
+  width: 10px;
+  height: 6px;
+  transition: transform .3s ease-in-out;
+}
+
+.mb-tri-bouton[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.mb-tri-liste {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 20;
+  min-width: 240px;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 8px 0;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid var(--mb-encre);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease-in-out, visibility .2s ease-in-out;
+}
+
+.mb-tri-liste.ouverte {
+  opacity: 1;
+  visibility: visible;
+}
+
+.mb-tri-liste li {
+  padding: 11px 20px;
+  font-size: 14px;
+  color: var(--mb-encre);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mb-tri-liste li:hover,
+.mb-tri-liste li.actif {
+  background: #f3f5f9;
+}
+
+.mb-tri-liste li[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.mb-tri-liste:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-tri-liste,
+  .mb-tri-bouton svg {
+    transition: none;
+  }
 }
 
 .mb-grille {
