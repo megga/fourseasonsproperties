@@ -619,15 +619,20 @@ body:has(.fm) {
   object-fit: cover;
 }
 
-.fm-mention {
-  margin: -24px auto 0;
-  font-size: 11px;
-  color: var(--discret);
-  text-align: center;
+/* Concept « Brume » (Julien, 13.11.2026) : un voile de brume sur tout le
+ * fond, la mer au bleu du site, le cercle en bleu marine. */
+.fm-brume .fm-voile {
+  position: absolute;
+  inset: 0;
+  background: var(--brume);
+  mix-blend-mode: multiply;
+  opacity: .55;
+  pointer-events: none;
 }
 
-.fm-mention a {
-  color: inherit;
+.fm-brume .fm-zone {
+  border-color: var(--encre);
+  background: rgba(12, 24, 54, .12);
 }
 
 .fm-zone {
