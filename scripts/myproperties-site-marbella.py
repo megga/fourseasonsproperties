@@ -180,14 +180,15 @@ def pied(chemin_fr, langue):
 
 
 def habille(soup, script=False):
-    """Plus rien du gabarit : ses feuilles et les scripts du corps s'en vont, la feuille du site Marbella arrive.
+    """Plus rien du gabarit : ses feuilles s'en vont, la feuille du site Marbella arrive.
 
-    L'en-tête garde le reste : titre, description, canonical, hreflang, mesure d'audience.
+    L'en-tête garde le reste : titre, description, canonical, hreflang, mesure
+    d'audience. Les scripts du gabarit, eux, étaient dans le corps, déjà vidé
+    par l'appelant : on ne touche pas aux scripts du nouveau corps (la liste
+    des photos de la visionneuse en est un).
     """
     for lien in soup.find_all("link", rel="stylesheet"):
         lien.decompose()
-    for el in soup.body.find_all("script"):
-        el.decompose()
     soup.head.append(soup.new_tag("link", rel="stylesheet", type="text/css", href=FEUILLE))
     if script:
         soup.head.append(soup.new_tag("link", rel="stylesheet", type="text/css", href=FEUILLE_FICHE))
