@@ -26,6 +26,7 @@ import { dateLongue, jour } from "../message.js";
 import { envoyerTexte, marquerLu } from "../meta.js";
 import { OUTIL_PARTENAIRE, afficherReference, criteresDe, decrireBien, lireVitrine } from "../partenaires/vitrine.js";
 import { sansArtefacts } from "../typographie.js";
+import { oublier, rappelFil, resumerFil } from "../fil.js";
 import { transcrire } from "../vocal.js";
 
 const REGROUPEMENT = 3;
@@ -240,7 +241,12 @@ export class ConversationVisiteur extends Agent {
     if (!texte) return;
 
     let session = await s.get("session");
-    if (!session || maintenant - session.derniere > INACTIVITE || session.historique.length > LONGUEUR) session = { historique: [], derniere: 0 };
+    // Le fil de la conversation (fil.js) : rien de ce qui s'y disait ne se perd à l'oubli.
+    if (!session) session = { historique: [], derniere: 0 };
+    else if (maintenant - session.derniere > INACTIVITE) {
+      await oublier(s, session.historique);
+      session = { historique: [], derniere: 0 };
+    } else if (session.historique.length > LONGUEUR) session.historique = await oublier(s, session.historique, 4);
     const etat = (await s.get("etat")) ?? {};
     const avant = session.historique.length;
     session.historique.push({ role: "user", content: texte }, { role: "system", content: contexteVisiteur(etat, maintenant) });
@@ -254,6 +260,7 @@ export class ConversationVisiteur extends Agent {
         claude: claudeDe(env),
         historique: session.historique,
         consignes: CONSIGNES_VISITEUR,
+        rappel: await rappelFil(s),
         outils: OUTILS_VISITEUR,
         tours: TOURS,
         // Ces trois outils seulement. Tout autre nom, même celui d'un outil de Greg, n'existe pas ici.
@@ -267,9 +274,10 @@ export class ConversationVisiteur extends Agent {
     }
     await envoyerTexte(env, numero, sansArtefacts(reponse || SECOURS)).catch((e) => console.error("WhatsApp", e.message));
     session.derniere = Date.now();
-    if (JSON.stringify(session).length > 1_500_000) session.historique = [];
+    if (JSON.stringify(session).length > 1_500_000) session.historique = await oublier(s, session.historique);
     await s.put("session", session);
     await s.put("etat", etat);
+    await resumerFil(env, s).catch((e) => console.error("fil", e.message));
   }
 
   async outil(nom, e, { numero, compte, greg, etat, compter }) {

@@ -8,6 +8,7 @@ import { Agent } from "agents";
 import { claudeDe, repondre } from "./agent.js";
 import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memoire.js";
+import { oublier, rappelFil, resumerFil } from "./fil.js";
 import { CONSIGNES_ACCES } from "./acces.js";
 import { consignesCapacites } from "./capacites.js";
 import { CONSIGNES_VIDEOS } from "./videos.js";
@@ -235,7 +236,13 @@ export class Conversation extends Agent {
     if (!compte) return; // le numéro a été retiré d'ANNONCES_COMPTES entre-temps
     const maintenant = new Date();
     let session = await s.get("session");
-    if (!session || maintenant - session.derniere > INACTIVITE || session.historique.length > LONGUEUR) session = nouvelle();
+    // L'historique repart à neuf après 12 heures sans message, ou s'allège quand il
+    // est trop long ; ce qui s'y disait rejoint le fil (fil.js), relu à chaque message.
+    if (!session) session = nouvelle();
+    else if (maintenant - session.derniere > INACTIVITE) {
+      await oublier(s, session.historique);
+      session = nouvelle();
+    } else if (session.historique.length > LONGUEUR) session.historique = await oublier(s, session.historique, 4);
     Object.assign(session.annonces, { compte, numero, tour: session.annonces.tour + 1 });
 
     const c = (await s.get("compteur")) ?? {};
@@ -329,7 +336,7 @@ export class Conversation extends Agent {
     // Les souvenirs utiles rejoignent les consignes de ce tour seulement :
     // l'historique ne les garde pas, ils sont relus à chaque message.
     const memoire = new Memoire(this.sql.bind(this), env);
-    const rappel = await memoire.rappel(texte).catch((e) => (console.error("mémoire", e.message), ""));
+    const rappel = (await memoire.rappel(texte).catch((e) => (console.error("mémoire", e.message), ""))) + (await rappelFil(s));
     let reponse = "";
     try {
       const r = await repondre({
@@ -375,8 +382,10 @@ export class Conversation extends Agent {
     session.derniere = Date.now();
     // La réflexion de Claude est gardée avec ses réponses : une conversation
     // trop lourde pour le stockage repart à neuf, sans perdre médias ni gestes en attente.
-    if (JSON.stringify(session).length > POIDS_SESSION) session.historique = [];
+    if (JSON.stringify(session).length > POIDS_SESSION) session.historique = await oublier(s, session.historique);
     await s.put("session", session);
+    // Ce qui vient d'être oublié se fond dans le fil, une fois la réponse partie.
+    await resumerFil(env, s).catch((e) => console.error("fil", e.message));
   }
 
   /** Les outils de l'initiative : rappels et point. */
