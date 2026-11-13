@@ -153,7 +153,7 @@ export function comparer(bien, releves, annonces, maintenant = Date.now()) {
     if (st.n < POUR_CONCLURE) return `- ${quoi} : ${st.n} relevé${st.n > 1 ? "s" : ""}, trop peu pour le situer${st.n ? ` (${valeurs.slice().sort((a, b) => a - b).map((x) => montant(x, devise)).join(", ")}/m²)` : ""}.`;
     const ecart = Math.round(((m2 - st.mediane) / st.mediane) * 100);
     const sous = valeurs.filter((x) => x < m2).length;
-    return `- ${quoi} : ${st.n} relevés, médiane ${montant(st.mediane, devise)}/m² ; ce bien est ${ecart === 0 ? "à la médiane" : `${Math.abs(ecart)} % ${ecart > 0 ? "au-dessus" : "en dessous"}`}, ${sous} relevé${sous > 1 ? "s" : ""} sur ${valeurs.length} moins cher${sous > 1 ? "s" : ""} au m².`;
+    return `- ${quoi} : ${valeurs.length} relevés${st.ecartees ? ` (${st.ecartees} hors norme laissé${st.ecartees > 1 ? "s" : ""} hors de la médiane)` : ""}, médiane ${montant(st.mediane, devise)}/m² ; ce bien est ${ecart === 0 ? "à la médiane" : `${Math.abs(ecart)} % ${ecart > 0 ? "au-dessus" : "en dessous"}`}, ${sous} relevé${sous > 1 ? "s" : ""} sur ${valeurs.length} moins cher${sous > 1 ? "s" : ""} au m².`;
   };
   lignes.push(place(demandes, "Prix demandés du même lieu et du même type (annonces relevées et nos autres biens)"));
   lignes.push(place(ventes, "Ventes réalisées notées par Greg"));

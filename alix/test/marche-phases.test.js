@@ -84,3 +84,8 @@ test("une semaine de suivi : la recherche, les relevés, la référence posée, 
     globalThis.fetch = vraiFetch;
   }
 });
+
+test("comparer : une valeur hors norme reste comptée, et le dit", () => {
+  const t = comparer(OLIE, [20000, 22000, 24000, 28000, 30000, 95000].map((m) => rel(m)), []);
+  assert.match(t, /: 6 relevés \(1 hors norme laissé hors de la médiane\), médiane CHF 24’000\/m² ; ce bien est 4 % au-dessus, 3 relevés sur 6 moins chers au m²\./);
+});
