@@ -386,13 +386,23 @@ Décision du 13.11.2026 (Julien et Grégory) : les biens de Marbella ont leur
 propre site, public, sur fspmarbella.com (domaine pas encore acheté). Accueil :
 la grille « 5 Grille », une carte encadrée par bien (photo, nom, lieu, prix,
 chambres, salles de bain, m² habitables, m² de terrain), sans Login. Les
-fiches sont celles du site principal ; leur design viendra après.
+fiches ont leur propre design (maquette « Fiche Villa Olie », 13.11.2026) :
+grande photo, nom, lieu, repères, description, prix, galerie et visionneuse,
+vidéo, plans par étage, récapitulatif, carte du quartier.
 
 - **Rien dans `templates/` n'est dupliqué.** Au déploiement,
   `scripts/myproperties-site-marbella.py` réduit une copie du site à
   Marbella : fiches de Marbella seules (les « autres biens » suisses en bas de
   fiche s'en vont), accueil refait en grille (`css/myproperties-marbella.css`),
   Login et pages de la gestion retirés, adresses passées au nouveau domaine.
+- **Les fiches** : `scripts/myproperties_marbella_fiche.py` (balisage, appelé par
+  le script ci-dessus), `css/myproperties-marbella-fiche.css`,
+  `js/myproperties-marbella.js`. Tout vient de `config/` ; ce qui manque à un
+  bien ne s'affiche pas. Les plans sont les photos `*-plan-*` ; la vidéo, la
+  première de `videos` déposée dans R2. Pas de formulaire de demande.
+- **La carte** : `config/myproperties-marbella-quartiers.json`, un point par
+  quartier (Nominatim, puis corrigé à la main), « quartier » ou « zone ». La
+  fiche montre un cercle sur une carte OpenStreetMap, jamais une adresse.
 - **`_worker.js` a deux réglages**, `SITE_PUBLIC` (false) et
   `GESTION_ACTIVE` (true) : le dépôt garde le site principal fermé ; le script
   les inverse sur la copie Marbella. Les mandats confidentiels gardent leur

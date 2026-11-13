@@ -1,0 +1,355 @@
+{
+  "_lecture": "Où montrer chaque quartier de Marbella sur la carte de la fiche (scripts/myproperties-site-marbella.py). Situé une fois, le 13.11.2026, par Nominatim (OpenStreetMap) puis corrigé à la main à partir de la description des biens. « quartier » : le quartier lui-même ; « zone » : sa zone seulement, montrée par un cercle plus large. Un quartier absent d'ici : la fiche n'a pas de carte.",
+  "quartiers": {
+    "Albatross Hill, Nueva Andalucia": {
+      "lat": 36.4966,
+      "lon": -4.959,
+      "precision": "zone"
+    },
+    "Aldea Blanca, Nueva Andalucia": {
+      "lat": 36.4932,
+      "lon": -4.964,
+      "precision": "quartier"
+    },
+    "Aloha Hill Club, Nueva Andalucia": {
+      "lat": 36.4966,
+      "lon": -4.959,
+      "precision": "zone"
+    },
+    "Aloha, Nueva Andalucia": {
+      "lat": 36.5003,
+      "lon": -4.9598,
+      "precision": "quartier"
+    },
+    "Altos de Aloha, Nueva Andalucia": {
+      "lat": 36.4966,
+      "lon": -4.959,
+      "precision": "zone"
+    },
+    "Altos de Puente Romano, Marbella Golden Mile": {
+      "lat": 36.5068,
+      "lon": -4.922,
+      "precision": "zone"
+    },
+    "Altos del Rodeo, Nueva Andalucia": {
+      "lat": 36.4966,
+      "lon": -4.959,
+      "precision": "zone"
+    },
+    "Artola, Marbella Este": {
+      "lat": 36.4948,
+      "lon": -4.7482,
+      "precision": "quartier"
+    },
+    "Atalaya Fairways": {
+      "lat": 36.488,
+      "lon": -5.018,
+      "precision": "zone"
+    },
+    "Be Lagom": {
+      "lat": 36.523,
+      "lon": -5.046,
+      "precision": "zone"
+    },
+    "Benahavis": {
+      "lat": 36.5223,
+      "lon": -5.0441,
+      "precision": "quartier"
+    },
+    "Cabopino, Marbella Este": {
+      "lat": 36.4868,
+      "lon": -4.741,
+      "precision": "quartier"
+    },
+    "Cascada de Camojan, Marbella Golden Mile": {
+      "lat": 36.53,
+      "lon": -4.905,
+      "precision": "quartier"
+    },
+    "Condado de Sierra Blanca, Marbella Golden Mile": {
+      "lat": 36.5068,
+      "lon": -4.922,
+      "precision": "zone"
+    },
+    "Cortijo Blanco": {
+      "lat": 36.4855,
+      "lon": -4.9773,
+      "precision": "quartier"
+    },
+    "Cortijo de Maza - El Olivar, Malaga - Churriana": {
+      "lat": 36.665,
+      "lon": -4.504,
+      "precision": "zone"
+    },
+    "Costabella, Marbella Este": {
+      "lat": 36.499,
+      "lon": -4.807,
+      "precision": "quartier"
+    },
+    "Coto Real, Marbella Golden Mile": {
+      "lat": 36.5068,
+      "lon": -4.922,
+      "precision": "zone"
+    },
+    "El Campanario, Estepona East": {
+      "lat": 36.4731,
+      "lon": -5.0217,
+      "precision": "quartier"
+    },
+    "El Herrojo": {
+      "lat": 36.523,
+      "lon": -5.046,
+      "precision": "zone"
+    },
+    "El Madroñal": {
+      "lat": 36.5308,
+      "lon": -5.0056,
+      "precision": "quartier"
+    },
+    "El Paraiso, Estepona East": {
+      "lat": 36.4728,
+      "lon": -5.0335,
+      "precision": "quartier"
+    },
+    "El Rosario, Marbella Este": {
+      "lat": 36.5081,
+      "lon": -4.8057,
+      "precision": "quartier"
+    },
+    "El Velerin, Estepona East": {
+      "lat": 36.4507,
+      "lon": -5.0867,
+      "precision": "quartier"
+    },
+    "Elviria, Marbella Este": {
+      "lat": 36.501,
+      "lon": -4.7836,
+      "precision": "quartier"
+    },
+    "Estepona": {
+      "lat": 36.4268,
+      "lon": -5.1468,
+      "precision": "quartier"
+    },
+    "Estepona East": {
+      "lat": 36.46,
+      "lon": -5.05,
+      "precision": "zone"
+    },
+    "Gazules del Sol": {
+      "lat": 36.475,
+      "lon": -5.015,
+      "precision": "zone"
+    },
+    "Golden Mile, Marbella Golden Mile": {
+      "lat": 36.5068,
+      "lon": -4.922,
+      "precision": "zone"
+    },
+    "Guadalmina Alta": {
+      "lat": 36.4789,
+      "lon": -5.0062,
+      "precision": "quartier"
+    },
+    "Hoyo 19": {
+      "lat": 36.4746,
+      "lon": -5.0539,
+      "precision": "quartier"
+    },
+    "Jardines Colgantes, Marbella Golden Mile": {
+      "lat": 36.5068,
+      "lon": -4.922,
+      "precision": "zone"
+    },
+    "La Cerquilla, Nueva Andalucia": {
+      "lat": 36.4966,
+      "lon": -4.959,
+      "precision": "zone"
+    },
+    "La Mairena, Marbella Este": {
+      "lat": 36.531,
+      "lon": -4.7506,
+      "precision": "quartier"
+    },
+    "La Quinta": {
+      "lat": 36.5185,
+      "lon": -5.002,
+      "precision": "quartier"
+    },
+    "La Quinta Hills": {
+      "lat": 36.5187,
+      "lon": -4.9971,
+      "precision": "quartier"
+    },
+    "La Quinta Village, Nueva Andalucia": {
+      "lat": 36.4966,
+      "lon": -4.959,
+      "precision": "zone"
+    },
+    "La Reserva": {
+      "lat": 36.308,
+      "lon": -5.302,
+      "precision": "zone"
+    },
+    "La Reserva de Alcuzcuz": {
+      "lat": 36.523,
+      "lon": -5.046,
+      "precision": "zone"
+    },
+    "La Resina Golf, Estepona East": {
+      "lat": 36.4676,
+      "lon": -5.0778,
+      "precision": "quartier"
+    },
+    "La Zagaleta": {
+      "lat": 36.5397,
+      "lon": -5.0196,
+      "precision": "quartier"
+    },
+    "Las Brisas, Nueva Andalucia": {
+      "lat": 36.4966,
+      "lon": -4.959,
+      "precision": "zone"
+    },
+    "Las Chapas, Marbella Este": {
+      "lat": 36.5355,
+      "lon": -4.8084,
+      "precision": "quartier"
+    },
+    "Lomas de Puente Romano, Marbella Golden Mile": {
+      "lat": 36.5067,
+      "lon": -4.9263,
+      "precision": "quartier"
+    },
+    "Lomas del Rey, Marbella Golden Mile": {
+      "lat": 36.5068,
+      "lon": -4.922,
+      "precision": "zone"
+    },
+    "Los Arqueros": {
+      "lat": 36.5192,
+      "lon": -5.0081,
+      "precision": "quartier"
+    },
+    "Los Dragos, Nueva Andalucia": {
+      "lat": 36.5055,
+      "lon": -4.9617,
+      "precision": "quartier"
+    },
+    "Los Flamingos": {
+      "lat": 36.4746,
+      "lon": -5.0539,
+      "precision": "quartier"
+    },
+    "Los Granados, Marbella - Puerto Banus": {
+      "lat": 36.487,
+      "lon": -4.953,
+      "precision": "zone"
+    },
+    "Los Naranjos, Nueva Andalucia": {
+      "lat": 36.516,
+      "lon": -4.9839,
+      "precision": "quartier"
+    },
+    "Los Olivos del Paraiso, Estepona East": {
+      "lat": 36.4713,
+      "lon": -5.0449,
+      "precision": "quartier"
+    },
+    "Los Olivos, Nueva Andalucia": {
+      "lat": 36.5074,
+      "lon": -4.9542,
+      "precision": "quartier"
+    },
+    "Marbella Club Golf Resort": {
+      "lat": 36.4949,
+      "lon": -5.0532,
+      "precision": "quartier"
+    },
+    "Marbella Golden Mile": {
+      "lat": 36.5068,
+      "lon": -4.922,
+      "precision": "zone"
+    },
+    "Marbella Hill Club, Marbella Golden Mile": {
+      "lat": 36.5068,
+      "lon": -4.922,
+      "precision": "zone"
+    },
+    "Monte Biarritz, Estepona East": {
+      "lat": 36.4716,
+      "lon": -5.0142,
+      "precision": "quartier"
+    },
+    "Monte Halcones": {
+      "lat": 36.5159,
+      "lon": -5.0033,
+      "precision": "quartier"
+    },
+    "Monte Mayor": {
+      "lat": 36.523,
+      "lon": -5.046,
+      "precision": "zone"
+    },
+    "Nueva Andalucia": {
+      "lat": 36.506,
+      "lon": -4.966,
+      "precision": "quartier"
+    },
+    "Palacetes Los Belvederes, Nueva Andalucia": {
+      "lat": 36.4966,
+      "lon": -4.959,
+      "precision": "zone"
+    },
+    "Paraiso Alto": {
+      "lat": 36.4778,
+      "lon": -5.0428,
+      "precision": "quartier"
+    },
+    "Paraiso Medio, Estepona East": {
+      "lat": 36.46,
+      "lon": -5.05,
+      "precision": "zone"
+    },
+    "Parcelas del Golf, Nueva Andalucia": {
+      "lat": 36.4966,
+      "lon": -4.959,
+      "precision": "zone"
+    },
+    "Puente Romano, Marbella Golden Mile": {
+      "lat": 36.5039,
+      "lon": -4.9252,
+      "precision": "quartier"
+    },
+    "Real de La Quinta": {
+      "lat": 36.5185,
+      "lon": -5.002,
+      "precision": "quartier"
+    },
+    "Rocio de Nagüeles, Marbella Golden Mile": {
+      "lat": 36.5093,
+      "lon": -4.9119,
+      "precision": "quartier"
+    },
+    "San Pedro de Alcantara": {
+      "lat": 36.4865,
+      "lon": -4.989,
+      "precision": "zone"
+    },
+    "Sierra Blanca, Marbella Golden Mile": {
+      "lat": 36.5068,
+      "lon": -4.922,
+      "precision": "zone"
+    },
+    "The Hills": {
+      "lat": 36.5185,
+      "lon": -5.002,
+      "precision": "zone"
+    },
+    "Torre Bermeja, Estepona East": {
+      "lat": 36.4522,
+      "lon": -5.0643,
+      "precision": "quartier"
+    }
+  }
+}

@@ -5,8 +5,8 @@ Décision de Julien et Grégory, 13.11.2026 : les biens de Marbella ont leur
 propre site, public, sur fspmarbella.com. Sa page d'accueil est la grille
 retenue parmi les concepts (« 5 Grille ») : une carte par bien, encadrée,
 photo, nom, lieu, prix, puis chambres, salles de bain, m² habitables et m² de
-terrain. Les fiches restent celles du site principal ; leur design viendra
-après.
+terrain. Chaque fiche est refaite au design retenu le 13.11.2026 (« Fiche
+Villa Olie ») par scripts/myproperties_marbella_fiche.py.
 
 Le script travaille sur une COPIE du site (le dossier de déploiement), jamais
 sur templates/myproperties : le site principal n'en est pas touché. Il passe
@@ -17,7 +17,10 @@ celle du site principal (.github/workflows/deploy-marbella.yml).
 Sur la copie :
 1. ne restent que les fiches de Marbella (français et anglais), l'accueil et
    les pages 401 et 404 ;
-2. l'accueil, dans les deux langues, devient la grille des biens de Marbella ;
+2. l'accueil, dans les deux langues, devient la grille des biens de Marbella,
+   et chaque fiche prend le design du site Marbella (en-tête, mesure
+   d'audience et adresses gardés ; corps, feuilles et scripts du gabarit
+   remplacés) ;
 3. plus de « Login » ni de fenêtre de connexion, et plus de gestion : ses
    pages s'en vont, ses modules restent (le worker les importe) mais le
    worker ne la sert plus ;
@@ -33,10 +36,16 @@ import html
 import json
 import os
 import re
+import importlib.util
 import shutil
 import sys
 
 from bs4 import BeautifulSoup
+
+_spec = importlib.util.spec_from_file_location(
+    "myproperties_marbella_fiche", os.path.join(os.path.dirname(os.path.abspath(__file__)), "myproperties_marbella_fiche.py"))
+FICHE = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(FICHE)
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 if not ARGS:
@@ -52,7 +61,9 @@ RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(RACINE, "config")
 ANCIEN = "https://fourseasonsproperties.ch"
 NOUVEAU = f"https://{DOMAINE}"
-FEUILLE = "css/myproperties-marbella.css"
+FEUILLE = "/css/myproperties-marbella.css"
+FEUILLE_FICHE = "/css/myproperties-marbella-fiche.css"
+SCRIPT = "/js/myproperties-marbella.js"
 LOGO_SOMBRE = "images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg"
 ESC = html.escape
 
@@ -156,29 +167,50 @@ def nettoie_connexion(soup):
     retire_fichiers(soup, "css/myproperties-connexion.css", "js/myproperties-connexion.js")
 
 
+def langues(chemin_fr, langue):
+    """La bascule FR EN du pied de page : la langue courante, et un lien vers l'autre."""
+    chemin_en = "/en" + chemin_fr
+    if langue == "fr":
+        return f'<span aria-current="true">FR</span><a href="{chemin_en}" hreflang="en" lang="en">EN</a>'
+    return f'<a href="{chemin_fr}" hreflang="fr" lang="fr">FR</a><span aria-current="true">EN</span>'
+
+
+def pied(chemin_fr, langue):
+    return f'<footer class="mb-pied"><p>{DOMAINE}</p><nav class="mb-langue" aria-label="Langue">{langues(chemin_fr, langue)}</nav></footer>'
+
+
+def habille(soup, script=False):
+    """Plus rien du gabarit : ses feuilles et les scripts du corps s'en vont, la feuille du site Marbella arrive.
+
+    L'en-tête garde le reste : titre, description, canonical, hreflang, mesure d'audience.
+    """
+    for lien in soup.find_all("link", rel="stylesheet"):
+        lien.decompose()
+    for el in soup.body.find_all("script"):
+        el.decompose()
+    soup.head.append(soup.new_tag("link", rel="stylesheet", type="text/css", href=FEUILLE))
+    if script:
+        soup.head.append(soup.new_tag("link", rel="stylesheet", type="text/css", href=FEUILLE_FICHE))
+        soup.body.append(soup.new_tag("script", src=SCRIPT, defer=""))
+
+
 def accueil(relatif, biens, langue):
     soup = BeautifulSoup(lire(relatif), "html.parser")
     # Le miroir anglais appelle ses fichiers depuis la racine (myproperties-anglais.py).
     prefixe = "/" if langue == "en" else ""
     t = TEXTES[langue]
-    enveloppe = soup.select_one(".page-wrapper")
-    pied = soup.select_one("footer.footer-wrapper")
-    if enveloppe is None or pied is None:
-        sys.exit(f"{relatif} : .page-wrapper ou pied de page introuvable, le portefeuille a changé")
-    pied = pied.extract()
-    enveloppe.clear()
-    enveloppe.append(BeautifulSoup(f"""
+    if soup.body is None:
+        sys.exit(f"{relatif} : pas de <body>")
+    soup.body.clear()
+    soup.body.append(BeautifulSoup(f"""
 <header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a></div></header>
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
 <div class="mb-grille">{''.join(carte(a, langue) for a in biens)}
 </div>
-</main>""", "html.parser"))
-    enveloppe.append(pied)
-    nettoie_connexion(soup)
-    retire_fichiers(soup, "css/myproperties-portefeuille.css", "js/myproperties-portefeuille.js")
-    if not soup.find("link", href=prefixe + FEUILLE):
-        soup.head.append(soup.new_tag("link", rel="stylesheet", type="text/css", href=prefixe + FEUILLE))
+</main>
+{pied("/", langue)}""", "html.parser"))
+    habille(soup)
     if soup.title:
         soup.title.string = t["titre"]
     for meta in soup.select('meta[property="og:title"], meta[property="twitter:title"]'):
@@ -186,27 +218,21 @@ def accueil(relatif, biens, langue):
     ecrire(relatif, str(soup))
 
 
+def fiche(relatif, annonce, langue, quartiers):
+    """Une fiche au design du site Marbella : l'en-tête de la page reste, le corps est refait."""
+    soup = BeautifulSoup(lire(relatif), "html.parser")
+    if soup.body is None:
+        sys.exit(f"{relatif} : pas de <body>")
+    soup.body.clear()
+    soup.body.attrs = {}
+    chemin = f"/property/{annonce['slug']}"
+    corps = FICHE.corps(annonce, langue, quartiers, langues(chemin, langue)).replace("{DOMAINE}", DOMAINE)
+    soup.body.append(BeautifulSoup(corps, "html.parser"))
+    habille(soup, script=True)
+    ecrire(relatif, str(soup))
+
+
 # ── Le reste de la copie ──────────────────────────────────────────
-
-def retire_biens_ailleurs(soup, slugs):
-    """Les « autres biens » au bas d'une fiche menaient à des biens suisses.
-
-    Chaque carte qui mène hors de Marbella s'en va ; une liste vidée emporte
-    sa section. Le design des fiches viendra après (Julien, 13.11.2026).
-    """
-    for lien in soup.find_all("a", href=True):
-        m = re.search(r"property/([^/#?]+)$", lien["href"])
-        if not m or m.group(1) in slugs:
-            continue
-        carte = lien.find_parent(class_="w-dyn-item")
-        if carte is None:
-            sys.exit(f"un lien vers {m.group(1)} hors d'une liste de biens : la fiche a changé")
-        carte.decompose()
-    for liste in soup.select(".w-dyn-items"):
-        if not liste.select(".w-dyn-item"):
-            section = liste.find_parent("section") or liste
-            section.decompose()
-
 
 def pages():
     for base, _, fichiers in os.walk(DOSSIER):
@@ -277,22 +303,25 @@ def verifie(slugs):
 def main():
     biens = biens_de_marbella()
     slugs = {a["slug"] for a in biens}
+    quartiers = json.load(open(os.path.join(CONFIG, "myproperties-marbella-quartiers.json"), encoding="utf-8"))["quartiers"]
     retirees = retire_le_reste(slugs)
     accueil("index.html", biens, "fr")
     accueil("en/index.html", biens, "en")
-    for relatif in pages():
-        if relatif.endswith("index.html") and relatif.count("/") <= 1:
-            continue
+    for annonce in biens:
+        fiche(f"property/{annonce['slug']}.html", annonce, "fr", quartiers)
+        fiche(f"en/property/{annonce['slug']}.html", annonce, "en", quartiers)
+    for relatif in ("401.html", "404.html", "en/401.html", "en/404.html"):
         soup = BeautifulSoup(lire(relatif), "html.parser")
         nettoie_connexion(soup)
-        retire_biens_ailleurs(soup, slugs)
         ecrire(relatif, str(soup))
     for relatif in pages():
         ecrire(relatif, lire(relatif).replace(ANCIEN, NOUVEAU))
     plan_du_site(slugs)
     ouvre_le_worker()
     verifie(slugs)
-    print(f"site Marbella : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}")
+    sans_carte = sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
+    print(f"site Marbella : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
+          + (f" ; sans carte : {', '.join(sans_carte)}" if sans_carte else ""))
 
 
 if __name__ == "__main__":
