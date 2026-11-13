@@ -16,9 +16,13 @@ ESC = html.escape
 # « paragraph-large mg-top-small », l'encart « error-message-wrapper » et le
 # champ caché « path ». La vidéo vient du site Marbella, public : le .ch
 # n'ouvre rien de plus avant le mot de passe.
-ACCES_VIDEO = "https://fspmarbella.com/videos/marbella-villa-liora.mp4"
+# Recoupée sans ses fondus au noir et sans son, elle boucle d'elle-même (13.11.2026 : l'ancienne boucle
+# revenait en arrière à la main et faisait recharger les téléphones) ; 720p sur mobile.
+ACCES_VIDEO = "https://fspmarbella.com/videos/acces-liora-1080.mp4"
+ACCES_VIDEO_MOBILE = "https://fspmarbella.com/videos/acces-liora-720.mp4"
 ACCES_AFFICHE = "https://fspmarbella.com/images/marbella-villa-liora-01.jpg"
 ACCES_STYLE = """
+.ac-fond::-webkit-media-controls-start-playback-button,.ac-fond::-webkit-media-controls{display:none!important;-webkit-appearance:none}
 @font-face{font-family:'FSP Poppins';font-weight:400;font-display:swap;src:url(/fonts/poppins-400-latin.woff2) format('woff2')}
 @font-face{font-family:'FSP Poppins';font-weight:500;font-display:swap;src:url(/fonts/poppins-500-latin.woff2) format('woff2')}
 /* Règle stricte : une seule ligne verticale (la marge du logo), trois tailles :
@@ -69,9 +73,7 @@ def refait(source):
     soup.body.clear()
     soup.body.attrs = {}
     soup.body.append(BeautifulSoup(f"""
-<video class="ac-fond" src="{ACCES_VIDEO}#t=3" poster="{ACCES_AFFICHE}" autoplay muted playsinline aria-hidden="true"></video>
-<script>/* La vidéo commence et finit en fondu au noir : la boucle saute ses trois premières et trois dernières secondes. */
-(function(v){{v.addEventListener("timeupdate",function(){{if(v.duration&&v.currentTime>v.duration-3){{v.currentTime=3;v.play();}}}});v.addEventListener("ended",function(){{v.currentTime=3;v.play();}});}})(document.currentScript.previousElementSibling);</script>
+<video class="ac-fond" poster="{ACCES_AFFICHE}" autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="{ACCES_VIDEO_MOBILE}" media="(max-width: 820px)" type="video/mp4"><source src="{ACCES_VIDEO}" type="video/mp4"></video>
 <div class="ac-voile"></div>
 <header class="ac-barre"><a href="/"><img src="/images/charte/logo-dark-mode.svg" alt="Four Seasons Properties"/></a><nav class="ac-langue" aria-label="Langue">{langues_html}</nav></header>
 <main class="ac-bas">

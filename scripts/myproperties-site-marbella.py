@@ -78,7 +78,7 @@ DOSSIER = ARGS[0]
 # Ce qui distingue un site de destination de l'autre.
 DESTINATIONS = {
     "marbella": {"domaine": "fspmarbella.com", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True,
-                 "bienvenue": {"video": "marbella-villa-sienna.mp4", "affiche": "marbella-villa-sienna-01.jpg",
+                 "bienvenue": {"video": "marbella-bienvenue-1080.mp4", "video_mobile": "marbella-bienvenue-720.mp4", "affiche": "marbella-villa-sienna-01.jpg",
                                "fr": ("Découvrir notre sélection de prestige", "Les plus belles propriétés de Marbella", "Entrer"),
                                "en": ("Discover our prestige selection", "The finest properties in Marbella", "Enter")},
                  "titre": {"fr": "Marbella - Four Seasons Properties", "en": "Marbella - Four Seasons Properties"},
@@ -335,7 +335,9 @@ def bienvenue(langue, prefixe):
     La vidéo en plein écran, une phrase, un bouton « Entrer ». Une fois par
     visite : le script qui suit le montre si la visite ne l'a pas encore vu,
     sans quoi (ou sans JavaScript) l'accueil s'affiche directement. La vidéo
-    saute ses fondus au noir du début et de la fin.
+    est recoupée sans ses fondus au noir, sans son, et boucle d'elle-même
+    (marbella-bienvenue-1080 et -720, 13.11.2026 : l'ancienne boucle revenait
+    en arrière à la main et faisait recharger les téléphones).
     """
     b = SITE.get("bienvenue")
     if not b:
@@ -343,7 +345,7 @@ def bienvenue(langue, prefixe):
     titre, phrase, bouton = b[langue]
     return f"""
 <div class="mb-bienvenue" role="dialog" aria-modal="true" aria-labelledby="mb-bienvenue-titre" hidden>
-<video src="/videos/{b['video']}#t=3" poster="/images/{b['affiche']}" autoplay muted playsinline aria-hidden="true"></video>
+<video poster="/images/{b['affiche']}" autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="/videos/{b['video_mobile']}" media="(max-width: 820px)" type="video/mp4"><source src="/videos/{b['video']}" type="video/mp4"></video>
 <div class="mb-bienvenue-bas">
 <h2 id="mb-bienvenue-titre">{ESC(titre)}</h2>
 <p>{ESC(phrase)}</p>
@@ -353,8 +355,7 @@ def bienvenue(langue, prefixe):
 <script>(function(e){{try{{if(sessionStorage.getItem("fsp-bienvenue"))return;}}catch(x){{}}
 e.hidden=false;document.documentElement.classList.add("mb-accueilli");
 var v=e.querySelector("video"),b=e.querySelector("button");
-function boucle(){{v.currentTime=3;v.play();}}
-v.addEventListener("timeupdate",function(){{if(v.duration&&v.currentTime>v.duration-3)boucle();}});v.addEventListener("ended",boucle);
+var p=v.play&&v.play();if(p&&p.catch)p.catch(function(){{}});
 b.addEventListener("click",function(){{try{{sessionStorage.setItem("fsp-bienvenue","1");}}catch(x){{}}
 var fin=function(){{e.hidden=true;v.pause();document.documentElement.classList.remove("mb-accueilli");}};
 if(window.fspSortie)window.fspSortie(e,fin);else fin();}});b.focus();

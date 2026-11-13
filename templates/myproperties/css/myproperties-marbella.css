@@ -369,6 +369,13 @@ body {
   height: 100%;
   object-fit: cover;
 }
+
+/* Lecture automatique bloquée (iPhone en économie d'énergie) : l'affiche reste, sans bouton de lecture par-dessus. */
+.mb-bienvenue video::-webkit-media-controls-start-playback-button,
+.mb-bienvenue video::-webkit-media-controls {
+  display: none !important;
+  -webkit-appearance: none;
+}
 .mb-bienvenue::after {
   content: "";
   position: absolute;
