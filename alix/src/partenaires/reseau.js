@@ -27,7 +27,13 @@ export async function routeBien(requete, env) {
   const corps = await requete.json().catch(() => null);
   const reference = String(corps?.reference ?? "").trim().slice(0, 40);
   if (!reference) return texte("référence", 400);
-  if (!env.PARTENAIRES) return texte("pas de registre", 202);
+  // Les clients en mémoire de Greg et de Julien (rapprochement.js) : chaque numéro juge avec sa propre mémoire.
+  let numeros = [];
+  try {
+    numeros = Object.keys(JSON.parse(env.ANNONCES_COMPTES || "{}"));
+  } catch { /* pas de comptes */ }
+  for (const n of numeros) await (await conversationDe(env, n)).signalerBien(n, reference).catch((e) => console.error("rapprochement", e.message));
+  if (!env.PARTENAIRES) return texte(numeros.length ? "signalé" : "pas de registre", 202);
   await (await registreDe(env)).signalerBien(reference);
   return texte("signalé", 202);
 }

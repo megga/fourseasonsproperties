@@ -10,6 +10,8 @@ import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilA
 import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memoire.js";
 import { oublier, rappelFil, resumerFil } from "./fil.js";
 import { CONSIGNES_REGLES, NOMS_REGLES, OUTILS_REGLES, Regles } from "./regles.js";
+import { contexteInitiatives, rapprocher } from "./rapprochement.js";
+import { gestion } from "./gestion.js";
 import { CONSIGNES_ACCES } from "./acces.js";
 import { consignesCapacites } from "./capacites.js";
 import { CONSIGNES_VIDEOS } from "./videos.js";
@@ -211,6 +213,38 @@ export class Conversation extends Agent {
     await executerVeille(this, payload);
   }
 
+  // Un bien vient d'entrer en ligne (le site le signale, entree.js → /bien) :
+  // le rapprochement avec les clients en mémoire se fait juste après.
+  async signalerBien(numero, reference) {
+    const s = this.ctx.storage;
+    if (!(await s.get("numero"))) await s.put("numero", numero);
+    await this.schedule(3, "rapprocherBien", { reference: String(reference).slice(0, 40) });
+  }
+
+  // La tâche planifiée par signalerBien (rapprochement.js).
+  async rapprocherBien(payload) {
+    const s = this.ctx.storage;
+    const env = this.env;
+    const numero = await s.get("numero");
+    const compte = compteDe(env, numero);
+    if (!numero || !compte || !payload?.reference) return;
+    const memoire = new Memoire(this.sql.bind(this), env);
+    // Dans les 24 heures, le message part ; sinon il attend son prochain message, et le modèle des rappels l'annonce.
+    const envoyer = async (texte) => {
+      const t = sansArtefacts(texte);
+      if (Date.now() - ((await s.get("entrant")) ?? 0) < FENETRE) {
+        try {
+          return void (await envoyerTexte(env, numero, t));
+        } catch (e) {
+          console.error("rapprochement, message libre refusé", e.message);
+        }
+      }
+      await s.put("envoisDus", [...((await s.get("envoisDus")) ?? []), { texte: t, apercu: false }].slice(-20));
+      if (env.MODELE_RAPPEL) await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", ["un nouveau bien pourrait intéresser vos clients, répondez pour le détail"]).catch((e) => console.error("rapprochement, modèle refusé", e.message));
+    };
+    await rapprocher(this, payload.reference, { memoire, gestion, compte, envoyer }).catch((e) => console.error("rapprochement", e.message));
+  }
+
   // La tâche planifiée par regrouper().
   async lireAttente() {
     const s = this.ctx.storage;
@@ -333,7 +367,7 @@ export class Conversation extends Agent {
     const texte = composerMessage(attente, session.annonces.medias) + (vocal ? consigneVocal : "") + (consigneHumeur(humeur) ? `\n${consigneHumeur(humeur)}` : "");
     const avant = session.historique.length;
     const partenaires = env.PARTENAIRES ? await (await registreDe(env)).enAttente(numero).catch((e) => (console.error("partenaires", e.message), [])) : [];
-    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules()), contexteVeilles(await s.get("veilles"), dateCourte), contextePartenaires(partenaires), contexteVisiteurs(visiteurs, maintenant.getTime())].filter(Boolean).join("\n") });
+    session.historique.push({ role: "user", content: texte }, { role: "system", content: [contexteAnnonces(session.annonces, maintenant, dateLongue), contexteDemandes(demandes, maintenant.getTime()), contexteRappels(await this.listSchedules()), contexteVeilles(await s.get("veilles"), dateCourte), contextePartenaires(partenaires), contexteVisiteurs(visiteurs, maintenant.getTime()), contexteInitiatives(await s.get("initiatives"), maintenant.getTime())].filter(Boolean).join("\n") });
     // Les souvenirs utiles rejoignent les consignes de ce tour seulement :
     // l'historique ne les garde pas, ils sont relus à chaque message.
     const memoire = new Memoire(this.sql.bind(this), env);
