@@ -136,7 +136,7 @@
       "en": {
         "nom": "Corsier",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists two properties in Corsier. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Corsier. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -208,7 +208,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 112 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 111 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -244,7 +244,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 122 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 121 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -52788,98 +52788,6 @@
           "Exquisite 4BR Villa | Burj Khalifa View | Move in Now, photo 21 of 22",
           "Exquisite 4BR Villa | Burj Khalifa View | Move in Now, photo 22 of 22"
         ]
-      }
-    },
-    {
-      "slug": "corsier-annieres-greg-julien",
-      "titre": "Annières, Greg, Julien",
-      "localite": "Corsier",
-      "adresse": "1247 Annières, Genève",
-      "categorie": "Maison",
-      "prix": "CHF 10’000’000.-",
-      "reference": "BSW3-GP8M",
-      "accroche": "Maison pieds dans l'eau de 300 m² avec 8 chambres, à Annières.",
-      "description": [
-        "Maison de 300 m² située à Annières, les pieds dans l'eau.",
-        "Elle compte 8 chambres."
-      ],
-      "cles": [
-        "300 m²",
-        "8",
-        "—",
-        "—"
-      ],
-      "details": [
-        [
-          "Type",
-          "Maison"
-        ],
-        [
-          "Chambres",
-          "8"
-        ],
-        [
-          "Surface habitable",
-          "300 m²"
-        ]
-      ],
-      "equipements": [],
-      "carte": "corsier-annieres-greg-julien-01-db5a.jpg",
-      "photos": [
-        [
-          "corsier-annieres-greg-julien-01-db5a.jpg",
-          "Annières, Greg, Julien, photo 1"
-        ],
-        [
-          "corsier-annieres-greg-julien-02-tan6.jpg",
-          "Annières, Greg, Julien, photo 2"
-        ],
-        [
-          "corsier-annieres-greg-julien-03-3b03.jpg",
-          "Annières, Greg, Julien, photo 3"
-        ],
-        [
-          "corsier-annieres-greg-julien-04-8z2h.jpg",
-          "Annières, Greg, Julien, photo 4"
-        ],
-        [
-          "corsier-annieres-greg-julien-05-zpd2.jpg",
-          "Annières, Greg, Julien, photo 5"
-        ]
-      ],
-      "documents": [],
-      "localite_slug": "corsier",
-      "categorie_slug": "villas",
-      "transaction": "vente",
-      "courtier": "gregory-lyonnet",
-      "en": {
-        "titre": "Annières, Greg, Julien",
-        "adresse": "1247 Annières, Geneva",
-        "accroche": "Waterside house of 300 m² with 8 bedrooms, in Annières.",
-        "cles": [
-          "300 m²",
-          "8",
-          "—",
-          "—"
-        ],
-        "description": [
-          "House of 300 m² located in Annières, right on the water.",
-          "It has 8 bedrooms."
-        ],
-        "details": [
-          null,
-          "8",
-          "300 m²"
-        ],
-        "photos": [
-          "Annières, Greg, Julien, photo 1",
-          "Annières, Greg, Julien, photo 2",
-          "Annières, Greg, Julien, photo 3",
-          "Annières, Greg, Julien, photo 4",
-          "Annières, Greg, Julien, photo 5"
-        ],
-        "documents": [],
-        "prix": "CHF 10,000,000"
       }
     }
   ]
