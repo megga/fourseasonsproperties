@@ -74,6 +74,9 @@ DOSSIER = ARGS[0]
 # Ce qui distingue un site de destination de l'autre.
 DESTINATIONS = {
     "marbella": {"domaine": "fspmarbella.com", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True,
+                 "bienvenue": {"video": "marbella-villa-sienna.mp4", "affiche": "marbella-villa-sienna-01.jpg",
+                               "fr": ("Découvrir notre sélection de prestige", "Les plus belles propriétés de Marbella", "Entrer"),
+                               "en": ("Discover our prestige selection", "The finest properties in Marbella", "Enter")},
                  "titre": {"fr": "Marbella - Four Seasons Properties", "en": "Marbella - Four Seasons Properties"},
                  "h1": {"fr": "Les biens de Marbella", "en": "Properties in Marbella"}, "nom": "Marbella"},
     "dubai": {"domaine": "fspdubai.com", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False,
@@ -275,7 +278,7 @@ def accueil(relatif, biens, langue):
         sys.exit(f"{relatif} : pas de <body>")
     soup.body.clear()
     soup.body.append(BeautifulSoup(f"""
-<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>
+<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>{bienvenue(langue, prefixe)}
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
 <div class="mb-grille">{''.join(carte(a, langue) for a in biens)}
@@ -304,6 +307,37 @@ def fiche(relatif, annonce, langue, quartiers):
     soup.body.append(BeautifulSoup(corps, "html.parser"))
     habille(soup, script=True)
     ecrire(relatif, str(soup))
+
+
+def bienvenue(langue, prefixe):
+    """L'écran de bienvenue (Julien, 13.11.2026), au style de la page du mot de passe du .ch.
+
+    La vidéo en plein écran, une phrase, un bouton « Entrer ». Une fois par
+    visite : le script qui suit le montre si la visite ne l'a pas encore vu,
+    sans quoi (ou sans JavaScript) l'accueil s'affiche directement. La vidéo
+    saute ses fondus au noir du début et de la fin.
+    """
+    b = SITE.get("bienvenue")
+    if not b:
+        return ""
+    titre, phrase, bouton = b[langue]
+    return f"""
+<div class="mb-bienvenue" role="dialog" aria-modal="true" aria-labelledby="mb-bienvenue-titre" hidden>
+<video src="/videos/{b['video']}#t=3" poster="/images/{b['affiche']}" autoplay muted playsinline aria-hidden="true"></video>
+<div class="mb-bienvenue-bas">
+<h2 id="mb-bienvenue-titre">{ESC(titre)}</h2>
+<p>{ESC(phrase)}</p>
+<button type="button">{ESC(bouton)}</button>
+</div>
+</div>
+<script>(function(e){{try{{if(sessionStorage.getItem("fsp-bienvenue"))return;}}catch(x){{}}
+e.hidden=false;document.documentElement.classList.add("mb-accueilli");
+var v=e.querySelector("video"),b=e.querySelector("button");
+function boucle(){{v.currentTime=3;v.play();}}
+v.addEventListener("timeupdate",function(){{if(v.duration&&v.currentTime>v.duration-3)boucle();}});v.addEventListener("ended",boucle);
+b.addEventListener("click",function(){{try{{sessionStorage.setItem("fsp-bienvenue","1");}}catch(x){{}}
+e.hidden=true;v.pause();document.documentElement.classList.remove("mb-accueilli");}});b.focus();
+}})(document.currentScript.previousElementSibling);</script>"""
 
 
 # ── Le reste de la copie ──────────────────────────────────────────
