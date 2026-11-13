@@ -212,6 +212,15 @@ body:has(.fm) {
   color: var(--bleu);
 }
 
+/* La référence du bien (Julien, 14.11.2026), discrète sous le lieu. */
+.fm-ref {
+  margin-top: 10px;
+  font-size: 12px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--discret, #5c5c69);
+}
+
 .fm .fm-reperes {
   max-width: 980px;
   margin: 56px auto 0;

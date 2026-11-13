@@ -21,7 +21,9 @@ export async function photoDuSite(env, compte, chemin) {
 /** Le slug du bien en ligne qui porte cette référence (écrite n'importe comment), ou une erreur. */
 export async function slugParReference(env, compte, reference) {
   const r = await gestion(env, compte, "GET", "/resume");
-  const a = (r.annonces || []).find((x) => !x.masquee && normaliser(x.reference) && normaliser(x.reference) === normaliser(reference));
+  // L'actuelle, ou une ancienne : un partenaire a pu noter la référence d'avant (gestion/references.mjs).
+  const voulue = normaliser(reference);
+  const a = (r.annonces || []).find((x) => !x.masquee && voulue && [x.reference, ...(x.anciennesReferences || [])].some((y) => normaliser(y) === voulue));
   if (!a) throw new Error(`aucun bien en ligne n'a la référence ${String(reference).slice(0, 40)}`);
   return a.slug;
 }
