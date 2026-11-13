@@ -1,8 +1,8 @@
 // Four Seasons Properties : les animations des trois sites (Julien, 13.11.2026).
 //
 // Motion (motion.dev, la version sans React de Framer Motion, licence MIT),
-// servi depuis /js/motion.js, anime l'arrivée des éléments : un fondu avec
-// une légère montée, à l'ouverture pour ce qui est à l'écran, puis au défilement
+// servi depuis /js/motion.js, anime l'arrivée des éléments : un fondu sur place,
+// sans montée (Julien, 13.11.2026), à l'ouverture pour ce qui est à l'écran, puis au défilement
 // pour le reste. L'écran de bienvenue de Marbella s'efface en fondu.
 //
 // La page reste entière sans ce script : la classe fsp-mo, posée dans l'en-tête,
@@ -22,7 +22,6 @@
   }
   const { animate, inView, stagger } = M;
   const DOUX = [0.22, 1, 0.36, 1];
-  const MONTEE = 24;
 
   // Les éléments animés, dans l'ordre de lecture (la même liste que la feuille).
   const CIBLES = [
@@ -33,7 +32,7 @@
 
   function entre(elements) {
     if (!elements.length) return;
-    animate(elements, { opacity: [0, 1], y: [MONTEE, 0] },
+    animate(elements, { opacity: [0, 1] },
       { duration: 0.9, ease: DOUX, delay: stagger(0.08) });
   }
 
@@ -70,7 +69,7 @@
     const mots = [...bienvenue.querySelectorAll(".mb-bienvenue-bas > *")];
     if (ouvert) {
       mots.forEach((el) => { el.style.opacity = "0"; });
-      animate(mots, { opacity: [0, 1], y: [MONTEE, 0] },
+      animate(mots, { opacity: [0, 1] },
         { duration: 1.1, ease: DOUX, delay: stagger(0.15, { startDelay: 0.3 }) });
     }
     window.fspSortie = (ecran, fin) => {
