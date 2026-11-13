@@ -135,7 +135,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
       </div>
       <div style="display:flex;flex-direction:column;gap:12px">
         <sc-for list="{{ dash.agenda }}" as="a" hint-placeholder-count="3">
-          <div onClick="{{ a.go }}" style="display:flex;align-items:center;gap:18px;padding:12px 22px 12px 12px;border-radius:16px;background:#fffaf7;cursor:pointer;transition:transform .4s ease-in-out" style-hover="transform:translateY(-3px)">
+          <div onClick="{{ a.go }}" style="display:flex;align-items:center;gap:18px;padding:12px 22px 12px 12px;border-radius:16px;background:#ffffff;cursor:pointer;transition:transform .4s ease-in-out" style-hover="transform:translateY(-3px)">
             <div style="width:108px;height:82px;border-radius:12px;flex:none;background:#efeff3 url({{ a.ph }}) center/cover"></div>
             <div style="flex:1;min-width:0">
               <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px"><span style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:30px;line-height:1">{{ a.time }}</span><span style="font-size:12.5px;color:#787887">{{ a.dur }}</span><span style="font-size:12px;padding:3px 10px;border-radius:8px;background:{{ a.cbg }};color:{{ a.cfg }};white-space:nowrap">{{ a.cl }}</span></div>
@@ -144,20 +144,20 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
             </div>
           </div>
         </sc-for>
-        <sc-if value="{{ dash.noAgenda }}"><div style="padding:40px 28px;border-radius:16px;background:#fffaf7;color:#787887">Aucune visite prévue aujourd’hui.</div></sc-if>
+        <sc-if value="{{ dash.noAgenda }}"><div style="padding:40px 28px;border-radius:16px;background:#ffffff;color:#787887">Aucune visite prévue aujourd’hui.</div></sc-if>
       </div>
     </div>
     <div>
       <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:46px;line-height:1;letter-spacing:-.02em;margin-bottom:26px">À <em style="color:#2a5db0;font-style:normal">traiter</em></div>
       <div style="display:flex;flex-direction:column;gap:12px">
         <sc-for list="{{ dash.todo }}" as="t" hint-placeholder-count="4">
-          <div onClick="{{ t.go }}" style="display:flex;align-items:center;gap:16px;padding:18px 20px 18px 22px;border-radius:16px;background:#fffaf7;cursor:pointer;transition:transform .4s ease-in-out" style-hover="transform:translateY(-3px)">
+          <div onClick="{{ t.go }}" style="display:flex;align-items:center;gap:16px;padding:18px 20px 18px 22px;border-radius:16px;background:#ffffff;cursor:pointer;transition:transform .4s ease-in-out" style-hover="transform:translateY(-3px)">
             <span style="width:10px;height:10px;border-radius:50%;flex:none;background:{{ t.dot }}"></span>
             <div style="flex:1;min-width:0"><div style="font-weight:500;line-height:1.35">{{ t.title }}</div><div style="color:#787887;font-size:13px;margin-top:2px">{{ t.sub }}</div></div>
             <span style="flex:none;font-size:13px;color:#0c1836;white-space:nowrap">{{ t.cta }} →</span>
           </div>
         </sc-for>
-        <sc-if value="{{ dash.noTodo }}"><div style="padding:40px 28px;border-radius:16px;background:#fffaf7;color:#787887">Rien à traiter pour le moment.</div></sc-if>
+        <sc-if value="{{ dash.noTodo }}"><div style="padding:40px 28px;border-radius:16px;background:#ffffff;color:#787887">Rien à traiter pour le moment.</div></sc-if>
       </div>
     </div>
   </div>
@@ -168,7 +168,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     </div>
     <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px">
       <sc-for list="{{ dash.funnel }}" as="f" hint-placeholder-count="6">
-        <div onClick="{{ f.go }}" style="padding:22px 22px 24px;border-radius:16px;background:#fffaf7;cursor:pointer;transition:transform .4s ease-in-out" style-hover="transform:translateY(-3px)">
+        <div onClick="{{ f.go }}" style="padding:22px 22px 24px;border-radius:16px;background:#ffffff;cursor:pointer;transition:transform .4s ease-in-out" style-hover="transform:translateY(-3px)">
           <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:#51515c"><span style="width:10px;height:10px;border-radius:50%;flex:none;background:{{ f.col }}"></span>{{ f.label }}</div>
           <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:60px;line-height:1;margin-top:18px">{{ f.count }}</div>
         </div>
@@ -284,14 +284,14 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     </div>
     <div>
       <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:54px;line-height:1">{{ fiche.priceTxt }}</div>
-      <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:#fffaf7;margin-top:26px">
+      <div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-radius:14px;background:#ffffff;margin-top:26px">
         <div style="width:48px;height:48px;border-radius:50%;flex:none;background:#e3efff url({{ fiche.agPh }}) center top/cover"></div>
         <div style="flex:1;min-width:0"><div style="font-weight:500">{{ fiche.agName }}</div><div style="font-size:13px;color:#787887">{{ fiche.agContact }}</div></div>
       </div>
     </div>
   </div>
   <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:44px">
-    <sc-for list="{{ fiche.specs }}" as="sp" hint-placeholder-count="6"><div style="padding:18px 20px;border-radius:14px;background:#fffaf7"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">{{ sp.l }}</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.1;margin-top:6px">{{ sp.v }}</div></div></sc-for>
+    <sc-for list="{{ fiche.specs }}" as="sp" hint-placeholder-count="6"><div style="padding:18px 0;border-radius:14px;background:#ffffff"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">{{ sp.l }}</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.1;margin-top:6px">{{ sp.v }}</div></div></sc-for>
   </div>
   <div style="display:flex;gap:38px;margin:60px 0 30px">
     <sc-for list="{{ fiche.tabs }}" as="t" hint-placeholder-count="5"><div onClick="{{ t.go }}" style="cursor:pointer;color:{{ t.fg }};font-style:{{ t.fs }};font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:30px;line-height:1.1;transition:color .3s ease-in-out">{{ t.label }}</div></sc-for>
@@ -301,14 +301,14 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   <sc-if value="{{ fiche.isApercu }}">
     <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start">
       <div style="display:flex;flex-direction:column;gap:20px">
-        <sc-if value="{{ fiche.hasDesc }}"><div style="background:#fffaf7;border-radius:14px;padding:24px 26px 24px"><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836;margin-bottom:10px"><em style="color:#2a5db0;font-style:normal">Présentation</em></div><div style="color:#51515c;line-height:1.7">{{ fiche.desc }}</div></div></sc-if>
+        <sc-if value="{{ fiche.hasDesc }}"><div style="background:#ffffff;border-radius:14px;padding:24px 0 24px"><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836;margin-bottom:10px"><em style="color:#2a5db0;font-style:normal">Présentation</em></div><div style="color:#51515c;line-height:1.7">{{ fiche.desc }}</div></div></sc-if>
         <sc-if value="{{ fiche.hasStats }}">
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
-            <sc-for list="{{ fiche.stats }}" as="s" hint-placeholder-count="4"><div style="background:#fffaf7;border-radius:14px;padding:18px 26px 18px"><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#787887">{{ s.l }}</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:38px;font-weight:400;letter-spacing:-.01em;color:#0c1836">{{ s.v }}</div></div></sc-for>
+            <sc-for list="{{ fiche.stats }}" as="s" hint-placeholder-count="4"><div style="background:#ffffff;border-radius:14px;padding:18px 0 18px"><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#787887">{{ s.l }}</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:38px;font-weight:400;letter-spacing:-.01em;color:#0c1836">{{ s.v }}</div></div></sc-for>
           </div>
         </sc-if>
         <sc-if value="{{ fiche.hasPrixHist }}">
-          <div style="background:#fffaf7;border-radius:14px;padding:24px 26px 24px">
+          <div style="background:#ffffff;border-radius:14px;padding:24px 0 24px">
             <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836;margin-bottom:8px">Évolution du <em style="color:#2a5db0;font-style:normal">prix</em></div>
             <sc-for list="{{ fiche.prixHist }}" as="h" hint-placeholder-count="2"><div style="display:flex;justify-content:space-between;padding:10px 0;"><span style="color:#787887">{{ h.d }}</span><span style="font-weight:500">{{ h.p }}</span></div></sc-for>
           </div>
@@ -316,7 +316,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
       </div>
       <div style="display:flex;flex-direction:column;gap:20px">
         <sc-if value="{{ fiche.canEdit }}">
-          <div style="background:#fffaf7;border-radius:14px;padding:24px 26px 20px">
+          <div style="background:#ffffff;border-radius:14px;padding:24px 0 20px">
             <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836;margin-bottom:6px"><em style="color:#2a5db0;font-style:normal">Documents</em></div>
             <sc-for list="{{ fiche.docs }}" as="d" hint-placeholder-count="2"><a href="{{ d.href }}" target="_blank" style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;color:#0c1836;text-decoration:none"><span>{{ d.titre }}</span><span style="color:#787887">PDF ↗</span></a></sc-for>
             <div onClick="{{ fiche.addDoc }}" style="display:inline-flex;align-items:center;height:38px;padding:0 16px;margin-top:8px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;cursor:pointer;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Ajouter un PDF</div>
@@ -331,7 +331,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
           </div>
         </sc-if>
         <sc-if value="{{ fiche.hasMandat }}">
-          <div style="background:#fffaf7;border-radius:14px;padding:24px 26px 24px">
+          <div style="background:#ffffff;border-radius:14px;padding:24px 0 24px">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836"><em style="color:#2a5db0;font-style:normal">Mandat</em></div><span style="font-size:12px;padding:3px 11px;border-radius:8px;background:{{ fiche.mbg }};color:{{ fiche.mfg }}">{{ fiche.mLabel }}</span></div>
             <div style="display:flex;justify-content:space-between;padding:9px 0;"><span style="color:#787887">Type</span><span>{{ fiche.mType }}</span></div>
             <div style="display:flex;justify-content:space-between;padding:9px 0;"><span style="color:#787887">Signé le</span><span>{{ fiche.mSigne }}</span></div>
@@ -344,7 +344,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   </sc-if>
 
   <sc-if value="{{ fiche.isAcheteurs }}">
-    <div style="background:#fffaf7;border-radius:14px;padding:8px 26px 8px">
+    <div style="background:#ffffff;border-radius:14px;padding:8px 0 8px">
       <sc-for list="{{ fiche.buyers }}" as="b" hint-placeholder-count="4">
         <div style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.6fr) 150px auto;gap:20px;align-items:center;padding:18px 0;">
           <div style="display:flex;align-items:center;gap:14px;min-width:0">
@@ -364,7 +364,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   </sc-if>
 
   <sc-if value="{{ fiche.isVisites }}">
-    <div style="background:#fffaf7;border-radius:14px;padding:12px 26px 22px">
+    <div style="background:#ffffff;border-radius:14px;padding:12px 0 22px">
       <sc-for list="{{ fiche.visits }}" as="v" hint-placeholder-count="3">
         <div style="padding:16px 0;">
           <div style="display:flex;align-items:center;gap:14px"><div style="font-weight:500">{{ v.date }}, {{ v.time }}</div><span style="font-size:12px;padding:3px 11px;border-radius:8px;background:{{ v.cbg }};color:{{ v.cfg }}">{{ v.cl }}</span><span style="color:#787887">{{ v.contact }}</span></div>
@@ -378,7 +378,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   </sc-if>
 
   <sc-if value="{{ fiche.isDocs }}">
-    <div style="background:#fffaf7;border-radius:14px;padding:14px 26px 8px">
+    <div style="background:#ffffff;border-radius:14px;padding:14px 0 8px">
       <div style="color:#787887;font-size:13px;margin-bottom:6px">Dossier du bien : {{ fiche.pieceCount }} pièces en ordre</div>
       <sc-for list="{{ fiche.pieces }}" as="p" hint-placeholder-count="6">
         <div style="display:flex;align-items:center;gap:16px;padding:14px 0;">
@@ -393,7 +393,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   <sc-if value="{{ fiche.canGerer }}"><div style="margin-top:72px;text-align:center"><span onClick="{{ fiche.retirer }}" style="cursor:pointer;color:#a3262a;opacity:.7;transition:opacity .3s ease-in-out" style-hover="opacity:1">Supprimer définitivement</span></div></sc-if>
 
   <sc-if value="{{ fiche.isHisto }}">
-    <div style="background:#fffaf7;border-radius:14px;padding:14px 26px 14px">
+    <div style="background:#ffffff;border-radius:14px;padding:14px 0 14px">
       <sc-for list="{{ fiche.histo }}" as="h" hint-placeholder-count="5">
         <div style="display:grid;grid-template-columns:200px 1fr;gap:20px;padding:14px 0;"><span style="color:#787887;font-size:13px">{{ h.when }}</span><span><span style="font-weight:500">{{ h.who }}</span> {{ h.text }}</span></div>
       </sc-for>
@@ -518,7 +518,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         <div style="padding:12px 0;border-top:1px solid #ece7e0"><div style="font-size:12px;color:#787887">Types</div><div style="font-weight:500">{{ ct.open.cats }}</div></div>
       </div>
       <div style="padding:12px 0;border-top:1px solid #ece7e0;color:#51515c">{{ ct.open.email }}, {{ ct.open.tel }}</div>
-      <sc-if value="{{ ct.open.hasNote }}"><div style="margin-top:6px;padding:16px 18px;border-radius:12px;background:#fffaf7;color:#51515c;line-height:1.6">{{ ct.open.note }}</div></sc-if>
+      <sc-if value="{{ ct.open.hasNote }}"><div style="margin-top:6px;padding:16px 18px;border-radius:12px;background:#ffffff;color:#51515c;line-height:1.6">{{ ct.open.note }}</div></sc-if>
       <div style="display:flex;gap:10px;margin-top:22px">
         <button onClick="{{ ct.open.send }}" style="height:44px;padding:0 22px;border:0;border-radius:99px;background:#0c1836;color:#ffffff;font-weight:500">Envoyer une sélection</button>
         <button onClick="{{ ct.open.visit }}" style="height:44px;padding:0 22px;border:1px solid #d8d2c8;border-radius:99px;background:#fff">Planifier une visite</button>
@@ -597,7 +597,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         <div style="margin-top:20px;border-top:1px solid #0c1836;padding-top:14px"><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:26px;line-height:1.1;color:#0c1836">{{ agd.open.date }}</div><div style="color:#787887;margin-top:2px">{{ agd.open.time }}</div></div>
         <div style="margin-top:16px;padding-top:14px;border-top:1px solid #ece7e0"><div style="font-weight:500">{{ agd.open.contact }}</div><div style="color:#787887;font-size:13px">{{ agd.open.contactTel }}</div></div>
         <div style="display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid #ece7e0"><div style="width:30px;height:30px;border-radius:50%;background:#e3efff url({{ agd.open.agPh }}) center top/cover"></div><span style="color:#51515c">{{ agd.open.agName }}</span></div>
-        <sc-if value="{{ agd.open.hasRetour }}"><div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#fffaf7;color:#51515c;line-height:1.55">{{ agd.open.retour }}</div></sc-if>
+        <sc-if value="{{ agd.open.hasRetour }}"><div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#ffffff;color:#51515c;line-height:1.55">{{ agd.open.retour }}</div></sc-if>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:20px">
           <sc-if value="{{ agd.open.canConfirm }}"><button onClick="{{ agd.open.confirm }}" style="height:44px;border:0;border-radius:99px;background:#0c1836;color:#ffffff;font-weight:500">Confirmer la visite</button></sc-if>
           <sc-if value="{{ agd.open.canDone }}"><button onClick="{{ agd.open.done }}" style="height:44px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">Marquer comme effectuée</button></sc-if>
@@ -619,7 +619,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   </div>
   <div style="display:flex;flex-direction:column;gap:12px">
     <sc-for list="{{ dc.rows }}" as="r" hint-placeholder-count="8">
-      <div style="display:grid;grid-template-columns:minmax(0,2.6fr) minmax(0,1.5fr) minmax(0,1.1fr) 170px;gap:32px;align-items:center;padding:14px 28px 14px 14px;border-radius:16px;background:#fffaf7">
+      <div style="display:grid;grid-template-columns:minmax(0,2.6fr) minmax(0,1.5fr) minmax(0,1.1fr) 170px;gap:32px;align-items:center;padding:14px 28px 14px 14px;border-radius:16px;background:#ffffff">
         <div onClick="{{ r.open }}" style="display:flex;align-items:center;gap:20px;min-width:0;cursor:pointer">
           <div style="width:116px;height:86px;border-radius:12px;flex:none;background:#efeff3 url({{ r.photo }}) center/cover"></div>
           <div style="min-width:0"><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:25px;line-height:1.08;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ r.titre }}</div><div style="color:#787887;font-size:13.5px;margin-top:5px">{{ r.loc }}, mandat {{ r.type }}</div></div>
@@ -641,7 +641,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         </div>
       </div>
     </sc-for>
-    <sc-if value="{{ dc.empty }}"><div style="padding:56px 28px;border-radius:16px;background:#fffaf7;color:#787887">Aucun mandat dans cette catégorie.</div></sc-if>
+    <sc-if value="{{ dc.empty }}"><div style="padding:56px 28px;border-radius:16px;background:#ffffff;color:#787887">Aucun mandat dans cette catégorie.</div></sc-if>
   </div>
 </sc-if>
 
@@ -671,9 +671,9 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:54px;line-height:1;letter-spacing:-.02em;margin:0 0 12px">{{ om.det.titre }}</div>
         <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:38px;line-height:1">{{ om.det.price }}</div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:28px">
-          <div style="padding:16px 18px;border-radius:14px;background:#fffaf7"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">Accès</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.1;margin-top:4px">{{ om.det.nAcc }}</div></div>
-          <div style="padding:16px 18px;border-radius:14px;background:#fffaf7"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">Co-courtage</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.1;margin-top:4px">{{ om.det.nCo }}</div></div>
-          <div style="padding:16px 18px;border-radius:14px;background:#fffaf7"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">Consultations</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.1;margin-top:4px">{{ om.det.nJ }}</div></div>
+          <div style="padding:16px 18px;border-radius:14px;background:#ffffff"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">Accès</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.1;margin-top:4px">{{ om.det.nAcc }}</div></div>
+          <div style="padding:16px 18px;border-radius:14px;background:#ffffff"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">Co-courtage</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.1;margin-top:4px">{{ om.det.nCo }}</div></div>
+          <div style="padding:16px 18px;border-radius:14px;background:#ffffff"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">Consultations</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.1;margin-top:4px">{{ om.det.nJ }}</div></div>
         </div>
         <sc-if value="{{ om.det.hasNoNda }}"><div style="margin-top:14px;font-size:13.5px;color:#8f2f27">{{ om.det.noNda }}</div></sc-if>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:26px">
@@ -689,7 +689,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     <sc-if value="{{ om.det.isAcces }}">
       <div style="display:flex;flex-direction:column;gap:10px">
         <sc-for list="{{ om.det.access }}" as="a" hint-placeholder-count="3">
-          <div style="display:grid;gap:20px;align-items:center;padding:16px 22px;border-radius:14px;background:#fffaf7;grid-template-columns:minmax(0,2fr) 1.2fr 1.3fr 1fr auto">
+          <div style="display:grid;gap:20px;align-items:center;padding:16px 22px;border-radius:14px;background:#ffffff;grid-template-columns:minmax(0,2fr) 1.2fr 1.3fr 1fr auto">
             <div style="display:flex;align-items:center;gap:14px;min-width:0"><div style="width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:20px;background:{{ a.bg }}">{{ a.ini }}</div><div style="min-width:0"><div style="font-weight:500">{{ a.nom }}</div><div style="font-size:13px;color:#787887">{{ a.kind }}<sc-if value="{{ a.etr }}">, Lex Koller à vérifier</sc-if></div></div></div>
             <span>{{ a.niveau }}</span>
             <div style="font-size:13.5px"><div>Depuis le {{ a.depuis }}</div><div style="color:#787887">Jusqu’au {{ a.expire }}</div></div>
@@ -697,13 +697,13 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
             <button onClick="{{ a.revoke }}" style="height:34px;padding:0 14px;border:0;border-radius:99px;background:transparent;color:#8f2f27;white-space:nowrap;transition:background .3s ease-in-out" style-hover="background:#ffe9ec">Retirer</button>
           </div>
         </sc-for>
-        <sc-if value="{{ om.det.noAccess }}"><div style="padding:36px 26px;border-radius:14px;background:#fffaf7;color:#787887">Personne n’a encore accès à ce mandat.</div></sc-if>
+        <sc-if value="{{ om.det.noAccess }}"><div style="padding:36px 26px;border-radius:14px;background:#ffffff;color:#787887">Personne n’a encore accès à ce mandat.</div></sc-if>
       </div>
     </sc-if>
     <sc-if value="{{ om.det.isCo }}">
       <div style="display:flex;flex-direction:column;gap:10px">
         <sc-for list="{{ om.det.co }}" as="c" hint-placeholder-count="1">
-          <div style="display:grid;gap:20px;align-items:center;padding:16px 22px;border-radius:14px;background:#fffaf7;grid-template-columns:minmax(0,2fr) 1fr 1fr 1.2fr auto">
+          <div style="display:grid;gap:20px;align-items:center;padding:16px 22px;border-radius:14px;background:#ffffff;grid-template-columns:minmax(0,2fr) 1fr 1fr 1.2fr auto">
             <div><div style="font-weight:500">{{ c.nom }}</div><div style="font-size:13px;color:#787887">{{ c.contact }}, {{ c.ville }}</div></div>
             <div><div style="font-size:12px;color:#787887">Répartition</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:24px;line-height:1.1">{{ c.split }}</div></div>
             <div><div style="font-size:12px;color:#787887">Jusqu’au</div><div>{{ c.expire }}</div></div>
@@ -711,14 +711,14 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
             <button onClick="{{ c.retire }}" style="height:34px;padding:0 14px;border:0;border-radius:99px;background:transparent;color:#8f2f27;white-space:nowrap;transition:background .3s ease-in-out" style-hover="background:#ffe9ec">Retirer</button>
           </div>
         </sc-for>
-        <sc-if value="{{ om.det.noCo }}"><div style="padding:36px 26px;border-radius:14px;background:#fffaf7;color:#787887">Aucun confrère n’a ce mandat en co-courtage.</div></sc-if>
+        <sc-if value="{{ om.det.noCo }}"><div style="padding:36px 26px;border-radius:14px;background:#ffffff;color:#787887">Aucun confrère n’a ce mandat en co-courtage.</div></sc-if>
         <div style="padding:6px 4px;color:#787887;font-size:13px">Les confrères partenaires voient uniquement les mandats qui leur sont partagés.</div>
       </div>
     </sc-if>
     <sc-if value="{{ om.det.isJournal }}">
       <div style="display:flex;flex-direction:column;gap:10px">
-        <sc-for list="{{ om.det.journal }}" as="j" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:120px 1fr;gap:20px;align-items:baseline;padding:16px 22px;border-radius:14px;background:#fffaf7"><span style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:22px;line-height:1.1">{{ j.when }}</span><span>{{ j.text }}</span></div></sc-for>
-        <sc-if value="{{ om.det.noJournal }}"><div style="padding:36px 26px;border-radius:14px;background:#fffaf7;color:#787887">Aucune consultation enregistrée.</div></sc-if>
+        <sc-for list="{{ om.det.journal }}" as="j" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:120px 1fr;gap:20px;align-items:baseline;padding:16px 22px;border-radius:14px;background:#ffffff"><span style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:22px;line-height:1.1">{{ j.when }}</span><span>{{ j.text }}</span></div></sc-for>
+        <sc-if value="{{ om.det.noJournal }}"><div style="padding:36px 26px;border-radius:14px;background:#ffffff;color:#787887">Aucune consultation enregistrée.</div></sc-if>
       </div>
     </sc-if>
   </sc-if>
@@ -755,7 +755,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
       <span>Code</span><span>Bien</span><span>Fourchette</span><span>Agence</span><span style="text-align:right">Accès</span>
     </div>
     <sc-for list="{{ net.cards }}" as="l" hint-placeholder-count="8">
-      <div onClick="{{ l.open }}" style="display:grid;grid-template-columns:76px minmax(0,2.4fr) 132px minmax(0,1.2fr) 146px;gap:16px;align-items:center;padding:11px 12px;border-bottom:1px solid #ece7e0;cursor:pointer;background:{{ l.rowBg }};transition:background .3s ease-in-out" style-hover="background:#fffaf7">
+      <div onClick="{{ l.open }}" style="display:grid;grid-template-columns:76px minmax(0,2.4fr) 132px minmax(0,1.2fr) 146px;gap:16px;align-items:center;padding:11px 12px;border-bottom:1px solid #ece7e0;cursor:pointer;background:{{ l.rowBg }};transition:background .3s ease-in-out" style-hover="background:#ffffff">
         <span style="font-size:12px;letter-spacing:.06em;color:{{ l.codeCol }}">{{ l.code }}</span>
         <div style="display:flex;align-items:center;gap:12px;min-width:0">
           <div style="width:62px;height:46px;border-radius:8px;flex:none;overflow:hidden;background:#f1ede7"><div style="width:100%;height:100%;background:url({{ l.photo }}) center/cover;filter:blur({{ l.blurS }}px);transform:scale({{ l.sc }});transition:filter 1.4s ease-in-out,transform 1.4s ease-in-out"></div></div>
@@ -778,7 +778,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   <sc-if value="{{ net.isRech }}">
     <div style="display:flex;flex-direction:column;gap:10px">
       <sc-for list="{{ net.rech }}" as="r" hint-placeholder-count="5">
-        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) 120px 130px;gap:22px;align-items:center;padding:18px 22px;border-radius:16px;background:#fffaf7">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) 120px 130px;gap:22px;align-items:center;padding:18px 22px;border-radius:16px;background:#ffffff">
           <div style="display:flex;align-items:center;gap:12px;min-width:0">
             <div style="width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-family:'FSP Poppins',system-ui,sans-serif;font-size:17px;color:#0c1836;background:{{ r.avBg }} url({{ r.avPh }}) center top/cover">{{ r.avIni }}</div>
             <div style="min-width:0"><div style="font-weight:500;line-height:1.3">{{ r.agent }}</div><div style="font-size:12.5px;color:#787887">{{ r.agSub }}</div></div>
@@ -787,7 +787,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:23px;line-height:1.1;color:#0c1836">{{ r.titre }}</span><sc-if value="{{ r.mine }}"><span style="font-size:12px;padding:3px 10px;border-radius:8px;background:#e3efff;color:#2a5db0">Votre recherche</span></sc-if></div>
             <div style="font-size:13px;color:#787887;margin-top:3px">{{ r.crit }}, {{ r.profil }}</div>
             <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
-              <div style="display:flex;flex:none"><sc-for list="{{ r.thumbs }}" as="t" hint-placeholder-count="2"><div title="{{ t.titre }}" style="width:36px;height:36px;border-radius:9px;margin-right:-8px;border:2px solid #fffaf7;background:#efeff3 url({{ t.photo }}) center/cover"></div></sc-for></div>
+              <div style="display:flex;flex:none"><sc-for list="{{ r.thumbs }}" as="t" hint-placeholder-count="2"><div title="{{ t.titre }}" style="width:36px;height:36px;border-radius:9px;margin-right:-8px;border:2px solid #ffffff;background:#efeff3 url({{ t.photo }}) center/cover"></div></sc-for></div>
               <span style="font-size:13px;color:#51515c;margin-left:8px">{{ r.matchTxt }}</span>
             </div>
           </div>
@@ -804,7 +804,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   <sc-if value="{{ net.isMembres }}">
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px">
       <sc-for list="{{ net.members }}" as="m" hint-placeholder-count="6">
-        <div style="padding:24px 24px 22px;border-radius:16px;background:#fffaf7;display:flex;flex-direction:column;gap:20px">
+        <div style="padding:24px 24px 22px;border-radius:16px;background:#ffffff;display:flex;flex-direction:column;gap:20px">
           <div style="display:flex;align-items:center;gap:14px">
             <div style="width:54px;height:54px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-family:'FSP Poppins',system-ui,sans-serif;font-size:22px;color:#0c1836;background:{{ m.bg }}">{{ m.ini }}</div>
             <div style="min-width:0"><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:25px;line-height:1.05;color:#0c1836">{{ m.nom }}</div><div style="font-size:13px;color:#787887;margin-top:3px">{{ m.sub }}</div></div>
@@ -839,7 +839,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
           <div style="line-height:1.45"><span style="font-weight:500">{{ e.who }}</span> {{ e.txt }}</div>
         </div>
       </sc-for>
-      <sc-if value="{{ net.feedEmpty }}"><div style="padding:22px 20px;border-radius:14px;background:#fffaf7;color:#787887;line-height:1.5">Aucune activité pour le moment.</div></sc-if>
+      <sc-if value="{{ net.feedEmpty }}"><div style="padding:22px 20px;border-radius:14px;background:#ffffff;color:#787887;line-height:1.5">Aucune activité pour le moment.</div></sc-if>
       <sc-if value="{{ net.feedMore }}"><button onClick="{{ net.more }}" style="align-self:flex-start;height:36px;padding:0 16px;margin-top:4px;border:1px solid #d8d2c8;border-radius:99px;background:#fff;font-size:13px;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ net.moreTxt }}</button></sc-if>
       <sc-if value="{{ net.feedEnd }}"><div style="font-size:12.5px;color:#787887;padding-top:10px;border-top:1px solid #ece7e0">Début du fil</div></sc-if>
     </div>
@@ -862,7 +862,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
           <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:44px;line-height:1;letter-spacing:-.02em;color:#0c1836">{{ net.dr.titre }}</div>
           <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:12px"><span style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:30px;line-height:1.1;color:#0c1836">{{ net.dr.price }}</span><span style="color:#51515c">{{ net.dr.loc }}</span></div>
           <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px">
-            <sc-for list="{{ net.dr.specs }}" as="x" hint-placeholder-count="4"><div style="padding:14px 16px;border-radius:14px;background:#fffaf7"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">{{ x.l }}</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:26px;line-height:1.1;margin-top:4px;color:#0c1836">{{ x.v }}</div></div></sc-for>
+            <sc-for list="{{ net.dr.specs }}" as="x" hint-placeholder-count="4"><div style="padding:14px 16px;border-radius:14px;background:#ffffff"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">{{ x.l }}</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:26px;line-height:1.1;margin-top:4px;color:#0c1836">{{ x.v }}</div></div></sc-for>
           </div>
           <sc-if value="{{ net.dr.hasDesc }}"><p style="margin:20px 0 0;color:#51515c;line-height:1.6;text-wrap:pretty">{{ net.dr.desc }}</p></sc-if>
         </div>
@@ -873,7 +873,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
               <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:30px;line-height:1;color:#0c1836;margin-bottom:14px">Conditions de <em style="color:#2a5db0;font-style:normal">partage</em></div>
               <sc-for list="{{ net.dr.conds }}" as="c" hint-placeholder-count="5"><div style="display:grid;grid-template-columns:150px 1fr;gap:16px;padding:12px 0;border-top:1px solid #ece7e0"><span style="color:#787887">{{ c.l }}</span><span>{{ c.v }}</span></div></sc-for>
             </div>
-            <div style="display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;background:#fffaf7">
+            <div style="display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;background:#ffffff">
               <div style="width:48px;height:48px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-family:'FSP Poppins',system-ui,sans-serif;font-size:20px;color:#0c1836;background:{{ net.dr.avBg }}">{{ net.dr.avIni }}</div>
               <div style="flex:1;min-width:0"><div style="font-weight:500">{{ net.dr.agent }}</div><div style="font-size:13px;color:#787887">{{ net.dr.agSub }}</div></div>
               <button onClick="{{ net.dr.write }}" style="height:38px;padding:0 18px;border:1px solid #d8d2c8;border-radius:99px;background:#fff;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Écrire</button>
@@ -882,14 +882,14 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
               <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:30px;line-height:1;color:#0c1836;margin-bottom:14px">Vos acheteurs <em style="color:#2a5db0;font-style:normal">correspondants</em></div>
               <div style="display:flex;flex-direction:column;gap:8px">
                 <sc-for list="{{ net.dr.buyers }}" as="b" hint-placeholder-count="2">
-                  <div style="display:flex;align-items:center;gap:14px;padding:12px 14px 12px 12px;border-radius:14px;background:#fffaf7">
+                  <div style="display:flex;align-items:center;gap:14px;padding:12px 14px 12px 12px;border-radius:14px;background:#ffffff">
                     <div style="width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-family:'FSP Poppins',system-ui,sans-serif;font-size:17px;color:#0c1836;background:{{ b.bg }}">{{ b.ini }}</div>
                     <div style="flex:1;min-width:0"><div style="font-weight:500;line-height:1.3">{{ b.nom }}</div><div style="font-size:12.5px;color:#787887">{{ b.sub }}</div></div>
                     <sc-if value="{{ b.can }}"><button onClick="{{ b.prop }}" style="height:34px;padding:0 14px;border:1px solid #d8d2c8;border-radius:99px;background:#fff;font-size:13px;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Proposer</button></sc-if>
                     <sc-if value="{{ b.done }}"><span style="font-size:12.5px;padding:4px 11px;border-radius:8px;background:#e3efff;color:#0c1836">Proposé</span></sc-if>
                   </div>
                 </sc-for>
-                <sc-if value="{{ net.dr.noBuyers }}"><div style="padding:22px 18px;border-radius:14px;background:#fffaf7;color:#787887">Aucun acheteur de votre base ne correspond à ce bien.</div></sc-if>
+                <sc-if value="{{ net.dr.noBuyers }}"><div style="padding:22px 18px;border-radius:14px;background:#ffffff;color:#787887">Aucun acheteur de votre base ne correspond à ce bien.</div></sc-if>
               </div>
             </div>
           </div>
@@ -901,7 +901,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
               <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:30px;line-height:1;color:#0c1836;margin-bottom:14px">Demandes des <em style="color:#2a5db0;font-style:normal">confrères</em></div>
               <div style="display:flex;flex-direction:column;gap:8px">
                 <sc-for list="{{ net.dr.reqs }}" as="q" hint-placeholder-count="2">
-                  <div style="padding:16px 18px;border-radius:14px;background:#fffaf7;display:flex;flex-direction:column;gap:12px">
+                  <div style="padding:16px 18px;border-radius:14px;background:#ffffff;display:flex;flex-direction:column;gap:12px">
                     <div style="display:flex;align-items:center;gap:12px">
                       <div style="width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-family:'FSP Poppins',system-ui,sans-serif;font-size:17px;color:#0c1836;background:{{ q.bg }}">{{ q.ini }}</div>
                       <div style="flex:1;min-width:0"><div style="font-weight:500;line-height:1.3">{{ q.nom }}</div><div style="font-size:12.5px;color:#787887">{{ q.sub }}</div></div>
@@ -916,7 +916,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
                     </sc-if>
                   </div>
                 </sc-for>
-                <sc-if value="{{ net.dr.noReqs }}"><div style="padding:22px 18px;border-radius:14px;background:#fffaf7;color:#787887">Aucune demande pour le moment.</div></sc-if>
+                <sc-if value="{{ net.dr.noReqs }}"><div style="padding:22px 18px;border-radius:14px;background:#ffffff;color:#787887">Aucune demande pour le moment.</div></sc-if>
               </div>
             </div>
             <div>
@@ -1472,7 +1472,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     <sc-if value="{{ md.hasThumbs }}">
       <div style="display:flex;gap:10px;padding:14px 32px 0;flex-wrap:wrap">
         <sc-for list="{{ md.thumbs }}" as="t" hint-placeholder-count="2">
-          <div style="display:flex;align-items:center;gap:10px;border:1px solid #ece7e0;border-radius:10px;padding:6px 12px 6px 6px;background:#fffaf7">
+          <div style="display:flex;align-items:center;gap:10px;border:1px solid #ece7e0;border-radius:10px;padding:6px 12px 6px 6px;background:#ffffff">
             <div style="width:40px;height:40px;border-radius:7px;background:#efeff3 url({{ t.photo }}) center/cover"></div>
             <span style="font-size:13px;max-width:180px;line-height:1.3">{{ t.titre }}</span>
           </div>
@@ -1508,7 +1508,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
               <sc-if value="{{ f.hasPhotos }}">
                 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:16px">
                   <sc-for list="{{ f.photos }}" as="p" hint-placeholder-count="3">
-                    <div draggable="true" onDragStart="{{ p.drag }}" onDragOver="{{ p.over }}" onDrop="{{ p.drop }}" onDragEnd="{{ p.end }}" style="border-radius:14px;background:#fffaf7;padding:8px;cursor:grab;opacity:{{ p.op }};box-shadow:{{ p.sh }};transition:opacity .25s ease-in-out,box-shadow .25s ease-in-out">
+                    <div draggable="true" onDragStart="{{ p.drag }}" onDragOver="{{ p.over }}" onDrop="{{ p.drop }}" onDragEnd="{{ p.end }}" style="border-radius:14px;background:#ffffff;padding:8px;cursor:grab;opacity:{{ p.op }};box-shadow:{{ p.sh }};transition:opacity .25s ease-in-out,box-shadow .25s ease-in-out">
                       <div style="position:relative;aspect-ratio:4/3;border-radius:10px;background:#efeff3 url({{ p.url }}) center/cover">
                         <sc-if value="{{ p.cover }}"><span style="position:absolute;left:8px;top:8px;padding:3px 10px;border-radius:99px;background:#0c1836;color:#fff;font-size:12px">Couverture</span></sc-if>
                         <span onClick="{{ p.remove }}" title="Retirer" style="position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.94);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">×</span>
@@ -1570,7 +1570,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         <div style="background:#e3efff;color:#0c1836;border-radius:12px;padding:16px 18px;font-weight:500">{{ md.res.title }}</div>
         <div style="margin-top:14px;color:#51515c">{{ md.res.text }}</div>
         <sc-if value="{{ md.res.hasLink }}">
-          <div style="display:flex;align-items:center;gap:10px;margin-top:14px;border:1px solid #e2ddd5;border-radius:10px;padding:6px 6px 6px 14px;background:#fffaf7">
+          <div style="display:flex;align-items:center;gap:10px;margin-top:14px;border:1px solid #e2ddd5;border-radius:10px;padding:6px 6px 6px 14px;background:#ffffff">
             <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ md.res.link }}</span>
             <button onClick="{{ md.res.copy }}" style="height:34px;padding:0 14px;border:0;border-radius:99px;background:#0c1836;color:#fff">Copier le lien</button>
           </div>
@@ -2035,7 +2035,7 @@ class Component extends DCLogic {
   vContacts() {
     const s = this.state, D = this.D(), T = this.T(), q = s.cq.toLowerCase();
     let list = D.contacts.filter(c => this.inScope(c.agent) && (!s.cChal || c.chal === s.cChal) && (!q || (c.nom + ' ' + c.communes.join(' ')).toLowerCase().includes(q)));
-    const rows = list.map(c => { const ch = this.chip(c.chal), ag = this.cour(c.agent); return {id:c.id, nom:c.nom, ini:this.ini(c.nom), bg:this.avBg(c.id), kind:c.kind, budget:c.kind === 'Locataire' ? this.chf(c.budget) + ' / mois' : 'CHF ' + this.mio(c.budget), communes:c.communes.join(', '), source:c.source, agName:ag.court, agPh:ag.photo, chal:c.chal, cbg:ch.cbg, cfg:ch.cfg, last:this.ago(c.dernier), nm:this.propos(c).length, thumbs:this.propos(c).slice(0, 3).map(x => ({p:this.photo(x.d)})).filter(x => x.p), etr:!!c.etranger, sel:s.cOpen === c.id ? '#fffaf7' : '#ffffff', open:() => this.setState({cOpen:c.id})}; });
+    const rows = list.map(c => { const ch = this.chip(c.chal), ag = this.cour(c.agent); return {id:c.id, nom:c.nom, ini:this.ini(c.nom), bg:this.avBg(c.id), kind:c.kind, budget:c.kind === 'Locataire' ? this.chf(c.budget) + ' / mois' : 'CHF ' + this.mio(c.budget), communes:c.communes.join(', '), source:c.source, agName:ag.court, agPh:ag.photo, chal:c.chal, cbg:ch.cbg, cfg:ch.cfg, last:this.ago(c.dernier), nm:this.propos(c).length, thumbs:this.propos(c).slice(0, 3).map(x => ({p:this.photo(x.d)})).filter(x => x.p), etr:!!c.etranger, sel:s.cOpen === c.id ? '#ffffff' : '#ffffff', open:() => this.setState({cOpen:c.id})}; });
     const oc = s.cOpen ? this.ct(s.cOpen) : null; let open = null;
     if (oc) {
       const ch = this.chip(oc.chal), ag = this.cour(oc.agent);
@@ -2102,7 +2102,7 @@ class Component extends DCLogic {
     const fl = {tous:() => true, signer:r => r.m.label === 'À signer', echeance:r => ['Expire bientôt','Expiré'].includes(r.m.label), actif:r => r.m.label === 'Actif', expire:r => r.m.label === 'Expiré'};
     const n = k => rows0.filter(fl[k]).length;
     const tl = [['tous','Tous les mandats','#a9ccff',''],['signer','À signer','#e79800',''],['echeance','Échéance proche','#fe566b', n('expire') ? 'dont ' + n('expire') + (n('expire') > 1 ? ' échus' : ' échu') : ''],['actif','Actifs','#37c972','']];
-    const tiles = tl.map(x => { const on = f === x[0]; return {label:x[1], n:n(x[0]), sub:x[3], dot:x[2], bg:on ? '#0c1836' : '#fffaf7', fg:on ? '#ffffff' : '#0c1836', go:() => this.setState({dFilter:x[0]})}; });
+    const tiles = tl.map(x => { const on = f === x[0]; return {label:x[1], n:n(x[0]), sub:x[3], dot:x[2], bg:on ? '#0c1836' : '#ffffff', fg:on ? '#ffffff' : '#0c1836', go:() => this.setState({dFilter:x[0]})}; });
     const colOf = l => l === 'Actif' ? '#0c1836' : l === 'Expiré' ? '#b3243a' : '#b9822a';
     const rows = rows0.filter(fl[f] || fl.tous).sort((a, b) => a.m.days - b.m.days).map(r => {
       const b = r.b, miss = r.pc.filter(p => p.st === 'Manquant').map(p => p.nm), ok = r.pc.length - miss.length;
@@ -2152,11 +2152,11 @@ class Component extends DCLogic {
     let cards = [];
     if (s.netF !== 'nous') cards = cards.concat(theirs.filter(b => !s.netReg || b.reg === s.netReg).map(b => {
       const a = accOf(b), lk = a !== 'granted', w = who(b.agent, b.ag), mt = match(b);
-      return Object.assign({id:b.id, code:b.code, codeCol:'#8a5a00', rowBg:s.netSel === b.id ? '#fffaf7' : 'transparent', blurS:lk ? 7 : 0, sub:b.type + ', ' + b.surf + ' m², rétro ' + b.split + ' / ' + (100 - b.split), codeBg:'#fff4d6', codeFg:'#8a5a00', photo:'images/' + b.photo, blur:lk ? 18 : 0, sc:lk ? 1.15 : 1, locked:lk, agChip:w.court, price:lk ? b.four : this.chf(b.prix, b.devise), titre:b.titre, loc:lk ? b.zone : b.commune + ', ' + b.zone.split(', ').pop(), tags:specs(b), avBg:w.bg, avPh:'', avIni:w.ini, agent:w.nom, agSub:w.court + ', ' + w.ville, hasMatch:mt.length > 0, matchTxt:mt.length + (mt.length > 1 ? ' acheteurs correspondent' : ' acheteur correspond'), isNone:a === 'none', isChip:a !== 'none', request:e => { e.stopPropagation(); this.netRequest(b); }, open:open(b.id)}, a === 'none' ? {} : chipSt(a));
+      return Object.assign({id:b.id, code:b.code, codeCol:'#8a5a00', rowBg:s.netSel === b.id ? '#ffffff' : 'transparent', blurS:lk ? 7 : 0, sub:b.type + ', ' + b.surf + ' m², rétro ' + b.split + ' / ' + (100 - b.split), codeBg:'#fff4d6', codeFg:'#8a5a00', photo:'images/' + b.photo, blur:lk ? 18 : 0, sc:lk ? 1.15 : 1, locked:lk, agChip:w.court, price:lk ? b.four : this.chf(b.prix, b.devise), titre:b.titre, loc:lk ? b.zone : b.commune + ', ' + b.zone.split(', ').pop(), tags:specs(b), avBg:w.bg, avPh:'', avIni:w.ini, agent:w.nom, agSub:w.court + ', ' + w.ville, hasMatch:mt.length > 0, matchTxt:mt.length + (mt.length > 1 ? ' acheteurs correspondent' : ' acheteur correspond'), isNone:a === 'none', isChip:a !== 'none', request:e => { e.stopPropagation(); this.netRequest(b); }, open:open(b.id)}, a === 'none' ? {} : chipSt(a));
     }));
     if (s.netF !== 'confreres') cards = cards.concat(ours.filter(d => !s.netReg || regOf(d) === s.netReg).map(d => {
       const c = this.cour(d.agent), pend = reqsOf(d.id).filter(q => q.st === 'pending').length;
-      return {id:d.id, code:'MP-' + String(this.all().filter(x => x.offmarket).indexOf(d) + 1).padStart(3, '0'), codeCol:'#2a5db0', rowBg:s.netSel === d.id ? '#fffaf7' : 'transparent', blurS:0, sub:(d.cat || 'Bien') + (d.surf ? ', ' + d.surf + ' m²' : '') + ', notre mandat', codeBg:'#0c1836', codeFg:'#ffffff', photo:this.photo(d), blur:0, sc:1, locked:false, agChip:'Four Seasons Properties', price:this.mio(this.val(d)).replace(/^/, 'CHF '), titre:d.titre, loc:d.commune, tags:specs(d), avBg:'#e3efff', avPh:c.photo, avIni:'', agent:c.nom, agSub:'Four Seasons Properties, Genève', hasMatch:false, matchTxt:'', isNone:false, isChip:true, chTxt:pend ? pend + (pend > 1 ? ' demandes' : ' demande') : 'Publié', chBg:pend ? '#e3efff' : '#efeff3', chFg:pend ? '#2a5db0' : '#51515c', open:open(d.id)};
+      return {id:d.id, code:'MP-' + String(this.all().filter(x => x.offmarket).indexOf(d) + 1).padStart(3, '0'), codeCol:'#2a5db0', rowBg:s.netSel === d.id ? '#ffffff' : 'transparent', blurS:0, sub:(d.cat || 'Bien') + (d.surf ? ', ' + d.surf + ' m²' : '') + ', notre mandat', codeBg:'#0c1836', codeFg:'#ffffff', photo:this.photo(d), blur:0, sc:1, locked:false, agChip:'Four Seasons Properties', price:this.mio(this.val(d)).replace(/^/, 'CHF '), titre:d.titre, loc:d.commune, tags:specs(d), avBg:'#e3efff', avPh:c.photo, avIni:'', agent:c.nom, agSub:'Four Seasons Properties, Genève', hasMatch:false, matchTxt:'', isNone:false, isChip:true, chTxt:pend ? pend + (pend > 1 ? ' demandes' : ' demande') : 'Publié', chBg:pend ? '#e3efff' : '#efeff3', chFg:pend ? '#2a5db0' : '#51515c', open:open(d.id)};
     }));
     const nGr = N.biens.filter(b => accOf(b) === 'granted').length, nPe = N.biens.filter(b => accOf(b) === 'pending').length;
     const pendRecv = s.netReqs.filter(q => q.st === 'pending' && s.netPub.includes(q.bien)).length;
@@ -2468,7 +2468,7 @@ class Component extends DCLogic {
       };
       const deplacer = (de, vers) => { const a = L.slice(), [x] = a.splice(de, 1); a.splice(vers, 0, x); mettre(a); };
       return fld({isPhotos:true, col:'1 / -1', hasPhotos:L.length > 0,
-        zbd:f.survol ? '#0c1836' : '#d3d3df', zbg:f.survol ? '#e3efff' : '#fffaf7', zpad:L.length ? '22px' : '56px 22px',
+        zbd:f.survol ? '#0c1836' : '#d3d3df', zbg:f.survol ? '#e3efff' : '#ffffff', zpad:L.length ? '22px' : '56px 22px',
         over:e => { e.preventDefault(); if (f.glisse == null && !f.survol) this.setForm('survol', true); },
         leave:() => { if (f.survol) this.setForm('survol', false); },
         drop:e => { e.preventDefault(); this.setForm('survol', false); if (f.glisse == null) ajouter(e.dataTransfer.files); },
