@@ -112,6 +112,14 @@ NOUVEAU = f"https://{DOMAINE}"
 FEUILLE = "/css/myproperties-marbella.css"
 FEUILLE_FICHE = "/css/myproperties-marbella-fiche.css"
 SCRIPT = "/js/myproperties-marbella.js"
+# Les animations des trois sites (Julien, 13.11.2026) : Motion, la version sans
+# React de Framer Motion, servi depuis le site, puis notre script.
+MOTION = "/js/motion.js"
+SCRIPT_MOTION = "/js/myproperties-motion.js"
+# Posé dans l'en-tête : masque ce qui va apparaître jusqu'à l'arrivée du script,
+# et se retire seul au bout de 3 secondes s'il n'arrive pas.
+ATTENTE_MOTION = ('(function(r){if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;'
+                  'r.classList.add("fsp-mo");setTimeout(function(){r.classList.remove("fsp-mo");},3000);})(document.documentElement);')
 LOGO_SOMBRE = "images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg"
 ESC = html.escape
 
@@ -265,9 +273,14 @@ def habille(soup, script=False):
     for lien in soup.find_all("link", rel="stylesheet"):
         lien.decompose()
     soup.head.append(soup.new_tag("link", rel="stylesheet", type="text/css", href=FEUILLE))
+    attente = soup.new_tag("script")
+    attente.string = ATTENTE_MOTION
+    soup.head.append(attente)
     if script:
         soup.head.append(soup.new_tag("link", rel="stylesheet", type="text/css", href=FEUILLE_FICHE))
         soup.body.append(soup.new_tag("script", src=SCRIPT, defer=""))
+    soup.body.append(soup.new_tag("script", src=MOTION, defer=""))
+    soup.body.append(soup.new_tag("script", src=SCRIPT_MOTION, defer=""))
 
 
 def accueil(relatif, biens, langue):
@@ -337,7 +350,8 @@ var v=e.querySelector("video"),b=e.querySelector("button");
 function boucle(){{v.currentTime=3;v.play();}}
 v.addEventListener("timeupdate",function(){{if(v.duration&&v.currentTime>v.duration-3)boucle();}});v.addEventListener("ended",boucle);
 b.addEventListener("click",function(){{try{{sessionStorage.setItem("fsp-bienvenue","1");}}catch(x){{}}
-e.hidden=true;v.pause();document.documentElement.classList.remove("mb-accueilli");}});b.focus();
+var fin=function(){{e.hidden=true;v.pause();document.documentElement.classList.remove("mb-accueilli");}};
+if(window.fspSortie)window.fspSortie(e,fin);else fin();}});b.focus();
 }})(document.currentScript.previousElementSibling);</script>"""
 
 

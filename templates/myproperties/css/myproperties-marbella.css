@@ -240,6 +240,15 @@ body {
   }
 }
 
+/* Les animations (js/myproperties-motion.js) : en attendant le script, ce qui
+   va apparaître reste masqué ; la classe tombe d'elle-même s'il n'arrive pas. */
+.fsp-mo .mb-h1, .fsp-mo .mb-carte,
+.fsp-mo .fm-une, .fsp-mo .fm-tete, .fsp-mo .fm-reperes, .fsp-mo .fm-texte, .fsp-mo .fm-galerie, .fsp-mo .fm-plans,
+.fsp-mo .fm-video, .fsp-mo .fm-recap, .fsp-mo .fm-carte,
+.fsp-mo .mb-bienvenue-bas > * {
+  opacity: 0;
+}
+
 /* ── Le pied de page (accueil et fiches) ───────────────────────── */
 
 .mb-pied {
