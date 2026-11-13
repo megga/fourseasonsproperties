@@ -11,6 +11,7 @@
 import { court } from "./gestion.js";
 import { compteDe } from "./annonces.js";
 import { phraseReleves, releverPages } from "./releves-portails.js";
+import { annoncerMessage } from "./annoncer.js";
 import { FENETRE } from "./demandes.js";
 import { envoyerModele, envoyerTexte } from "./meta.js";
 import { sansArtefacts } from "./typographie.js";
@@ -150,8 +151,5 @@ export async function executerVeille(agent, { id } = {}) {
   }
   // Hors des 24 heures : les messages attendent le prochain message ; le modèle des rappels les annonce.
   await s.put("envoisDus", [...((await s.get("envoisDus")) ?? []), ...envois].slice(-20));
-  if (env.MODELE_RAPPEL) {
-    const annonce = `la veille ${court(nomVeille(v), 120)} a trouvé ${pretes.length} nouvelle(s) annonce(s), répondez pour les recevoir`;
-    await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", [sansArtefacts(annonce)]).catch((e) => console.error("veille, modèle refusé", e.message));
-  }
+  await annoncerMessage(env, numero, `la veille ${court(nomVeille(v), 120)} a trouvé ${pretes.length} nouvelle(s) annonce(s), répondez pour les recevoir`);
 }

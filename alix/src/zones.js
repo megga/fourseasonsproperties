@@ -11,7 +11,8 @@ import { familleDe, memeLieu, statistiques } from "./carnet.js";
 import { FENETRE } from "./demandes.js";
 import { court } from "./gestion.js";
 import { REGIONS, rechercher } from "./marche.js";
-import { envoyerModele, envoyerTexte } from "./meta.js";
+import { annoncerMessage } from "./annoncer.js";
+import { envoyerTexte } from "./meta.js";
 import { releverPages } from "./releves-portails.js";
 import { sansArtefacts } from "./typographie.js";
 
@@ -93,7 +94,7 @@ async function prevenir(agent, texte) {
     }
   }
   await s.put("envoisDus", [...((await s.get("envoisDus")) ?? []), { texte: t, apercu: false }].slice(-20));
-  if (env.MODELE_RAPPEL) await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", ["les prix d'une zone suivie ont bougé, répondez pour le détail"]).catch(() => {});
+  await annoncerMessage(env, numero, "les prix d'une zone suivie ont bougé, répondez pour le détail");
 }
 
 /** Une semaine de suivi, planifiée dans la conversation `agent`. */

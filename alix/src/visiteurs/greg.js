@@ -7,6 +7,7 @@
 // par la conversation de celui-ci (relayer). Dans les 24 heures de WhatsApp,
 // un message libre ; au-delà, le modèle MODELE_DEMANDE, et le tout attend
 // son prochain message.
+import { annoncerMessage } from "../annoncer.js";
 import { CHARGE, variablesModele } from "../demandes.js";
 import { court } from "../gestion.js";
 import { envoyerModele, envoyerTexte } from "../meta.js";
@@ -78,6 +79,8 @@ export async function livrerVisiteur(env, greg, item, ouverte) {
       console.error("visiteur, modèle refusé", e.message);
     }
   }
+  // Sans le modèle des demandes : le modèle « Lire le message », pour que Greg sache qu'un visiteur attend.
+  await annoncerMessage(env, greg, null);
   return "attente";
 }
 
