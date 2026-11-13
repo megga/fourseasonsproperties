@@ -9,6 +9,7 @@ import { claudeDe, repondre } from "./agent.js";
 import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memoire.js";
 import { CONSIGNES_ACCES } from "./acces.js";
+import { consignesCapacites } from "./capacites.js";
 import { CONSIGNES_VIDEOS } from "./videos.js";
 import { CONSIGNES_CARROUSEL } from "./carrousel.js";
 import { CONSIGNES_FORMULAIRE } from "./formulaire.js";
@@ -284,7 +285,7 @@ export class Conversation extends Agent {
         modele: env.MODELE,
         historique: session.historique,
         claude: claudeDe(env),
-        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES,
+        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + consignesCapacites(env),
         rappel,
         outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES],
         executer: (nom, e) => {
