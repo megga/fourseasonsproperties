@@ -65,6 +65,10 @@ _spec = importlib.util.spec_from_file_location(
     "myproperties_page_acces", os.path.join(os.path.dirname(os.path.abspath(__file__)), "myproperties_page_acces.py"))
 ACCES = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ACCES)
+_spec = importlib.util.spec_from_file_location(
+    "myproperties_tri", os.path.join(os.path.dirname(os.path.abspath(__file__)), "myproperties_tri.py"))
+TRI = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(TRI)
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 if not ARGS:
@@ -193,11 +197,11 @@ def lieu(annonce):
     return annonce["localite"]
 
 
-def carte_verrouillee(annonce, langue):
+def carte_verrouillee(annonce, langue, rang=0):
     """Un mandat confidentiel : sa commune seule, rien de ce qui désigne le bien."""
     t = TEXTES[langue]
     return f"""
-<a class="mb-carte mb-verrou" href="property/{ESC(annonce['slug'])}">
+<a class="mb-carte mb-verrou" href="property/{ESC(annonce['slug'])}" {TRI.attributs(annonce, rang)}>
 <div class="mb-visuel">{icone("verrou")}</div>
 <div class="mb-corps">
 <h2 class="mb-titre">{t['verrou']}</h2>
@@ -206,9 +210,9 @@ def carte_verrouillee(annonce, langue):
 </a>"""
 
 
-def carte(annonce, langue):
+def carte(annonce, langue, rang=0):
     if annonce.get("prive"):
-        return carte_verrouillee(annonce, langue)
+        return carte_verrouillee(annonce, langue, rang)
     t = TEXTES[langue]
     en = annonce.get("en", {}) if langue == "en" else {}
     titre = en.get("titre") or annonce["titre"]
@@ -219,7 +223,7 @@ def carte(annonce, langue):
         f'<li><span class="mb-ic">{icone(k)}</span><span class="mb-n"><b>{ESC(v)}</b><small>{t[k]}</small></span></li>'
         for k in SITE["chiffres"] if (v := valeur(annonce, CLES[k], langue)))
     return f"""
-<a class="mb-carte" href="property/{ESC(annonce['slug'])}">
+<a class="mb-carte" href="property/{ESC(annonce['slug'])}" {TRI.attributs(annonce, rang)}>
 <div class="mb-visuel"><img src="{prefixe}images/{ESC(image)}" alt="{ESC(titre)}" loading="lazy" decoding="async"/></div>
 <div class="mb-corps">
 <h2 class="mb-titre{' mb-long' if len(titre) > 34 else ''}">{ESC(titre)}</h2>
@@ -295,11 +299,13 @@ def accueil(relatif, biens, langue):
 <header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>{bienvenue(langue, prefixe)}
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
-<div class="mb-grille">{''.join(carte(a, langue) for a in biens)}
+{TRI.barre(langue)}
+<div class="mb-grille">{''.join(carte(a, langue, i) for i, a in enumerate(biens))}
 </div>
 </main>
 {pied("/", langue)}""", "html.parser"))
     habille(soup)
+    soup.body.append(soup.new_tag("script", src="/js/myproperties-grille.js", defer=""))
     if t["titre"]:
         if soup.title:
             soup.title.string = t["titre"]
