@@ -76,6 +76,9 @@ prestige à Genève, sur La Côte vaudoise et en Haute-Savoie. Le site vit dans
   ligne la remet en ligne. Le portefeuille et l'habillage allégé des pages
   publiées (ni menu, ni colonnes de liens dans le pied de page) viennent de
   `scripts/myproperties-portefeuille.py`.
+- **Depuis le 13.11.2026, ce portefeuille ne part plus** : en ligne, le site
+  principal a la grille et la fiche du site Marbella, avec les biens suisses
+  seulement. Voir §13.
 
 ## 2. Comment il se fabrique
 
@@ -428,6 +431,28 @@ Même mécanique que le site Marbella (§11), décidée le 13.11.2026 :
   (`config/myproperties-dubai-quartiers.json`). The Acres n'a pas de carte.
 - Plans : 7 biens. Un plan est `<bien>-plan-<n>.jpg` ; un bien dont le nom
   contient « plan » garde ses photos.
+
+## 13. Le site suisse (fourseasonsproperties.ch)
+
+Décision de Julien du 13.11.2026 : le site principal prend la mise en forme
+du site Marbella (§11), sur son domaine, derrière son mot de passe.
+
+- **Au déploiement**, `deploy-myproperties.yml` lance
+  `scripts/myproperties-site-marbella.py --destination suisse` sur la copie
+  `_site`, avant `myproperties-mise-en-ligne.py`. Le dépôt garde le
+  portefeuille ; seule la copie qui part change.
+- **Les biens** : ceux dont `localite_slug` n'est ni `marbella` ni `dubai`
+  (Chamonix compris). Marbella et Dubaï ne sont plus sur le .ch.
+- **Le lieu** d'un bien est sa commune (`localite`), jamais une rue. Pas de
+  carte en bas de la fiche (Julien, 13.11.2026 : elle ne sert à rien).
+- **La porte reste** : `SITE_PUBLIC` et `GESTION_ACTIVE` ne sont pas touchés.
+  Le mandat confidentiel garde sa carte verrouillée (sa commune seule) et sa
+  fiche, au nouveau design, gardée par son mot de passe.
+- **Plus de Login sur les pages** ni de formulaire de demande sur les fiches.
+  Grégory se connecte directement par `https://fourseasonsproperties.ch/gestion/`
+  (page de connexion de la gestion, hors de la porte de préversion).
+- L'ancien accueil (feuilles et scripts du portefeuille et de la fenêtre de
+  connexion) ne part plus.
 
 ## 8. La gestion des annonces (`/gestion/`)
 

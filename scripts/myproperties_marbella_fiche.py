@@ -165,15 +165,19 @@ def carte(lieu, quartiers, t):
 </section>"""
 
 
-def corps(annonce, langue, quartiers, autre_langue, accroche=True):
-    """Le corps de la fiche, entre <body> et </body>."""
+def corps(annonce, langue, quartiers, autre_langue, accroche=True, lieu=None):
+    """Le corps de la fiche, entre <body> et </body>.
+
+    lieu : imposé par l'appelant (la commune, sur le site principal) ; sinon le
+    quartier du bien.
+    """
     t = TEXTES[langue]
     en = annonce.get("en", {}) if langue == "en" else {}
     titre = en.get("titre") or annonce["titre"]
     prix = en.get("prix") or annonce["prix"]
     accroche = (en.get("accroche") or annonce.get("accroche") or "") if accroche else ""
     description = (en.get("description") if langue == "en" else None) or annonce["description"]
-    lieu = detail(annonce, "Quartier", "fr") or annonce["adresse"].split(",")[0]
+    lieu = lieu or detail(annonce, "Quartier", "fr") or annonce["adresse"].split(",")[0]
     categorie = annonce["categorie"] if langue == "fr" else CATEGORIES_EN.get(annonce["categorie"], annonce["categorie"])
     photos, plans = separe(annonce, langue)
     fichier_video = video(annonce)

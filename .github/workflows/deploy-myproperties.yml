@@ -111,6 +111,12 @@ jobs:
             rm -rf "${DEPLOY_DIR}/${d}" "${DEPLOY_DIR}/en/${d}"
           done
 
+          # La grille et la fiche du site Marbella, avec les biens suisses
+          # seulement (Julien, 13.11.2026). Le site garde sa porte et sa
+          # gestion ; plus de « Login » sur les pages, Grégory se connecte
+          # par /gestion/. S'arrête s'il reste autre chose.
+          python3 scripts/myproperties-site-marbella.py "${DEPLOY_DIR}" --destination suisse
+
           # Plus aucune trace du gabarit d'origine en ligne (Julien, 12.11.2026) :
           # son moteur, ses attributs, ses noms et ses fichiers sont retirés ou
           # renommés sur la copie qui part, puis le script vérifie qu'il ne reste
@@ -155,6 +161,12 @@ jobs:
               fi
             done
           done
+
+          # Ni Marbella ni Dubaï : ils ont leur propre site.
+          if find "${DEPLOY_DIR}/property" "${DEPLOY_DIR}/en/property" -name 'marbella-*' -o -name 'dubai-*' | grep -q .; then
+            echo "::error::une fiche de Marbella ou de Dubaï partirait"; fail=1
+          fi
+          grep -q "const SITE_PUBLIC = false;" "${DEPLOY_DIR}/_worker.js" || { echo "::error::le site doit rester fermé"; fail=1; }
 
           for attendu in _worker.js sitemap.xml robots.txt index.html en/index.html \
                          gestion/index.html gestion/connexion.html gestion/serveur.mjs; do
