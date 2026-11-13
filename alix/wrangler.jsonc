@@ -44,13 +44,16 @@
       { "name": "CONVERSATIONS", "class_name": "Conversation" },
       { "name": "CONVERSATIONS_PARTENAIRES", "class_name": "ConversationPartenaire" },
       { "name": "PARTENAIRES", "class_name": "Partenaires" },
-      { "name": "CONVERSATIONS_VISITEURS", "class_name": "ConversationVisiteur" }
+      { "name": "CONVERSATIONS_VISITEURS", "class_name": "ConversationVisiteur" },
+      // Le carnet du marché de l'agence (carnet.js), partagé par Greg et Julien.
+      { "name": "MARCHE", "class_name": "Marche" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Conversation"] },
     { "tag": "v2", "new_sqlite_classes": ["ConversationPartenaire", "Partenaires"] },
-    { "tag": "v3", "new_sqlite_classes": ["ConversationVisiteur"] }
+    { "tag": "v3", "new_sqlite_classes": ["ConversationVisiteur"] },
+    { "tag": "v4", "new_sqlite_classes": ["Marche"] }
   ],
   "vars": {
     // Le numéro d'Alix, +1 650 710 7070, dans l'API Cloud (WhatsApp Manager › Numéros).

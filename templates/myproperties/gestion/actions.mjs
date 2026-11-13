@@ -305,6 +305,8 @@ function resume(a) {
     ...chiffresPrix(a.prix),
     chambres: detailNombre(a, "Chambres"), pieces: detailNombre(a, "Pièces"),
     surface: detailNombre(a, "Surface habitable"), terrain: detailNombre(a, "Surface du terrain"),
+    // Le quartier (Marbella, Dubaï) : le carnet du marché d'Alix compare par quartier.
+    quartier: (a.details || []).find((d) => d[0] === "Quartier")?.[1] || null,
     equipements: a.equipements || [],
   };
 }

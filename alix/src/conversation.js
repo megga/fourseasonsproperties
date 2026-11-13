@@ -12,6 +12,7 @@ import { oublier, rappelFil, resumerFil } from "./fil.js";
 import { CONSIGNES_REGLES, NOMS_REGLES, OUTILS_REGLES, Regles } from "./regles.js";
 import { contexteInitiatives, rapprocher } from "./rapprochement.js";
 import { gestion } from "./gestion.js";
+import { CONSIGNES_CARNET, NOMS_CARNET, OUTILS_CARNET, outilCarnet } from "./carnet-greg.js";
 import { CONSIGNES_ACCES } from "./acces.js";
 import { consignesCapacites } from "./capacites.js";
 import { CONSIGNES_VIDEOS } from "./videos.js";
@@ -381,9 +382,9 @@ export class Conversation extends Agent {
         modele: env.MODELE,
         historique: session.historique,
         claude: claudeDe(env),
-        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_REGLES + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + CONSIGNES_VISITEURS_GREG + consignesCapacites(env),
+        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_REGLES + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_CARNET + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + CONSIGNES_VISITEURS_GREG + consignesCapacites(env),
         rappel,
-        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_REGLES, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES, OUTIL_REPONDRE_VISITEUR],
+        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_REGLES, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_CARNET, ...OUTILS_PARTENAIRES, OUTIL_REPONDRE_VISITEUR],
         executer: (nom, e) => {
           console.log("outil", nom, journalOutil(e));
           if (NOMS_MEMOIRE.has(nom)) return memoire.outil(nom, e);
@@ -392,6 +393,7 @@ export class Conversation extends Agent {
           if (nom === OUTIL_REPONDRE_VISITEUR.name) return this.repondreVisiteur(e);
           if (nom === OUTIL_RECHERCHE.name) return chercherBiens(env, compte, e);
           if (NOMS_MARCHE.has(nom)) return outilMarche(this, nom, e);
+          if (NOMS_CARNET.has(nom)) return outilCarnet(env, nom, e, { compte, numero });
           if (NOMS_INITIATIVE.has(nom)) return this.initiative(nom, e, { compte, demandes, memoire });
           return outilAnnonces(env, nom, e, session.annonces);
         },
