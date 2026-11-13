@@ -9,6 +9,7 @@ import { claudeDe, repondre } from "./agent.js";
 import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
 import { CONSIGNES_MEMOIRE, Memoire, NOMS_MEMOIRE, OUTILS_MEMOIRE } from "./memoire.js";
 import { oublier, rappelFil, resumerFil } from "./fil.js";
+import { CONSIGNES_REGLES, NOMS_REGLES, OUTILS_REGLES, Regles } from "./regles.js";
 import { CONSIGNES_ACCES } from "./acces.js";
 import { consignesCapacites } from "./capacites.js";
 import { CONSIGNES_VIDEOS } from "./videos.js";
@@ -336,7 +337,9 @@ export class Conversation extends Agent {
     // Les souvenirs utiles rejoignent les consignes de ce tour seulement :
     // l'historique ne les garde pas, ils sont relus à chaque message.
     const memoire = new Memoire(this.sql.bind(this), env);
-    const rappel = (await memoire.rappel(texte).catch((e) => (console.error("mémoire", e.message), ""))) + (await rappelFil(s));
+    // Les règles de travail apprises de Greg (regles.js) : toutes, à chaque message.
+    const regles = new Regles(this.sql.bind(this));
+    const rappel = (await memoire.rappel(texte).catch((e) => (console.error("mémoire", e.message), ""))) + regles.rappel() + (await rappelFil(s));
     let reponse = "";
     try {
       const r = await repondre({
@@ -344,12 +347,13 @@ export class Conversation extends Agent {
         modele: env.MODELE,
         historique: session.historique,
         claude: claudeDe(env),
-        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + CONSIGNES_VISITEURS_GREG + consignesCapacites(env),
+        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_REGLES + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + CONSIGNES_VISITEURS_GREG + consignesCapacites(env),
         rappel,
-        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES, OUTIL_REPONDRE_VISITEUR],
+        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_REGLES, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_PARTENAIRES, OUTIL_REPONDRE_VISITEUR],
         executer: (nom, e) => {
           console.log("outil", nom, journalOutil(e));
           if (NOMS_MEMOIRE.has(nom)) return memoire.outil(nom, e);
+          if (NOMS_REGLES.has(nom)) return regles.outil(nom, e);
           if (NOMS_PARTENAIRES.has(nom)) return outilPartenaires(env, nom, e, { numero, compte });
           if (nom === OUTIL_REPONDRE_VISITEUR.name) return this.repondreVisiteur(e);
           if (nom === OUTIL_RECHERCHE.name) return chercherBiens(env, compte, e);
