@@ -195,6 +195,19 @@
     return { annonce: r.annonce, bien: bien(r.annonce) };
   }
 
+  /** Une vidéo, envoyée telle quelle (100 Mo au plus) : elle part en flux dans R2. */
+  async function ajouterVideo(slug, fichier, titre, titreEn) {
+    const q = new URLSearchParams({ titre, titre_en: titreEn });
+    const r = await appeler("PUT", "/annonces/" + encodeURIComponent(slug) + "/videos?" + q, fichier, fichier.type || "video/mp4");
+    return { annonce: r.annonce, bien: bien(r.annonce) };
+  }
+
+  /** Retire la vidéo n (1 = la première). */
+  async function retirerVideo(slug, numero) {
+    const r = await appeler("DELETE", "/annonces/" + encodeURIComponent(slug) + "/videos", { numero });
+    return { annonce: r.annonce, bien: bien(r.annonce) };
+  }
+
   // Les mots de passe : celui du site (admin) et ceux des biens privés.
   // Rangés chiffrés côté serveur (gestion/acces.mjs), effet immédiat ; seul
   // le passage d'un bien en privé ou en public refait le site.
@@ -262,7 +275,7 @@
       d.annonces.forEach((a) => (annonces[a.slug] = a));
       window.MPG_GESTION = {
         sha: d.sha, moi: d.moi, choix: d.choix, annonces,
-        enregistrer, creer, supprimer, masquer, ajouterPhotos, ajouterDocument, versTexte, depuisTexte, forme,
+        enregistrer, creer, supprimer, masquer, ajouterPhotos, ajouterDocument, ajouterVideo, retirerVideo, versTexte, depuisTexte, forme,
         acces, motDePasseSite, accesBien, genererMotDePasse, copierAcces, copierTexte,
       };
       window.MPG = {

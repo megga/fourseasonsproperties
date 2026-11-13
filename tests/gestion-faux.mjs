@@ -82,7 +82,9 @@ export function fauxR2() {
   return {
     objets,
     async put(cle, octets, options = {}) {
-      objets.set(cle, { octets: new Uint8Array(octets), type: options.httpMetadata?.contentType });
+      // Un flux (le corps d'une requête, comme pour une vidéo) se lit comme R2 le ferait.
+      const lus = octets?.getReader ? await new Response(octets).arrayBuffer() : octets;
+      objets.set(cle, { octets: new Uint8Array(lus), type: options.httpMetadata?.contentType });
     },
     async get(cle, options = {}) {
       const o = objets.get(cle);

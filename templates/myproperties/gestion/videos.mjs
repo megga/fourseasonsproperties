@@ -4,6 +4,8 @@
 //   POST   /api/gestion/annonces/<slug>/videos   {fichier, titre, titre_en}
 //                                                ou {lien, titre, titre_en}
 //   DELETE /api/gestion/annonces/<slug>/videos   {numero} (1 = la première)
+//   PUT    /api/gestion/annonces/<slug>/videos   corps = la vidéo ; ?titre=&titre_en=
+//                                                (depuis la gestion web)
 //
 // Un fichier est déposé dans R2 par Alix elle-même, sous « videos/<fichier> »
 // (elle y écrit directement, en flux, sans faire passer 100 Mo par ici) ;
@@ -20,6 +22,9 @@ import { listeR2, trouverAnnonce } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 
 export const MAX_VIDEOS = 10;
+export const POIDS_VIDEO = 100 * 1024 * 1024; // comme sur WhatsApp, et la limite d'une requête Pages
+const TYPES_VIDEO = { "video/mp4": "mp4", "video/quicktime": "mov", "video/x-m4v": "m4v", "video/webm": "webm" };
+const hasard = () => Array.from(crypto.getRandomValues(new Uint8Array(3)), (o) => o.toString(16).padStart(2, "0")).join("");
 const FICHIER = /^[a-z0-9-]+\.(mp4|mov|m4v|webm)$/;
 
 const propre = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -57,45 +62,70 @@ export function retirerVideo(annonce, n) {
   return ref;
 }
 
+/** Inscrit une vidéo (fichier déjà dans R2, ou lien) dans l'annonce : un commit. */
+async function inscrire(env, slug, config, session, github, corps) {
+  let ref = null;
+  let cleR2 = null;
+  if (corps.fichier != null) {
+    const f = String(corps.fichier);
+    if (!FICHIER.test(f) || !f.startsWith(`${slug}-`)) return json({ erreur: "Nom de fichier vidéo refusé." }, 400);
+    if (!env.PHOTOS) return json({ erreur: "Le stockage des fichiers (R2) n'est pas relié à la gestion." }, 503);
+    if (!(await env.PHOTOS.head(`videos/${f}`))) return json({ erreur: "La vidéo n'est pas dans le stockage." }, 400);
+    ref = f;
+    cleR2 = `videos/${f}`;
+  } else {
+    ref = lienVideo(corps.lien);
+    if (!ref) return json({ erreur: "Il faut un fichier ou un lien https." }, 400);
+  }
+  let annonce;
+  const r = await modifierDepot(config, github, {
+    fichiers: [CHEMIN_DONNEES, CHEMIN_R2],
+    modifier: (textes) => {
+      const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+      ({ annonce } = trouverAnnonce(donnees, slug));
+      if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+      if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+      if ((annonce.videos || []).length >= MAX_VIDEOS) return { statut: 400, erreur: `${MAX_VIDEOS} vidéos au plus par annonce.` };
+      if ((annonce.videos || []).some(([v]) => v === ref)) return { statut: 400, erreur: "Cette vidéo est déjà sur l'annonce." };
+      ajouterVideo(annonce, ref, corps.titre, corps.titre_en);
+      return {
+        auteur: auteurDe(donnees, session),
+        fichiers: { [CHEMIN_DONNEES]: versJson(donnees), ...(cleR2 ? { [CHEMIN_R2]: listeR2(textes[CHEMIN_R2], [cleR2]) } : {}) },
+        message: `Vidéo ajoutée à l'annonce ${slug} ${provenance(session)}`,
+      };
+    },
+  });
+  if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+  return json({ sha: r.sha, videos: annonce.videos.length, annonce: annoncePublique(annonce) }, 201);
+}
+
+/**
+ * Une vidéo envoyée depuis la gestion (Julien, 13.11.2026) : en flux dans R2
+ * sous « videos/<slug>-video-<hasard>.<ext> », puis inscrite par la même voie
+ * que celle d'Alix. Si l'inscription échoue, le fichier est retiré de R2.
+ */
+async function deposerVideo(request, env, slug, config, session, github) {
+  if (!env.PHOTOS) return json({ erreur: "Le stockage des fichiers (R2) n'est pas relié à la gestion." }, 503);
+  const type = String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  const ext = TYPES_VIDEO[type];
+  if (!ext) return json({ erreur: "Format de vidéo refusé : MP4, MOV, M4V ou WebM." }, 415);
+  const poids = Number(request.headers.get("Content-Length"));
+  if (!Number.isFinite(poids) || poids <= 0) return json({ erreur: "Vidéo vide." }, 400);
+  if (poids > POIDS_VIDEO) return json({ erreur: "La vidéo dépasse 100 Mo." }, 413);
+  const fichier = `${slug}-video-${hasard()}.${ext}`;
+  await env.PHOTOS.put(`videos/${fichier}`, request.body, { httpMetadata: { contentType: type } });
+  const q = new URL(request.url).searchParams;
+  const r = await inscrire(env, slug, config, session, github, { fichier, titre: q.get("titre"), titre_en: q.get("titre_en") });
+  if (r.status >= 300) await env.PHOTOS.delete(`videos/${fichier}`).catch(() => {});
+  return r;
+}
+
 export async function videosRoute(request, env, slug, config, session, github) {
+  if (request.method === "PUT") return deposerVideo(request, env, slug, config, session, github);
   const corps = await request.json().catch(() => null);
   if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
 
-  if (request.method === "POST") {
-    let ref = null;
-    let cleR2 = null;
-    if (corps.fichier != null) {
-      const f = String(corps.fichier);
-      if (!FICHIER.test(f) || !f.startsWith(`${slug}-`)) return json({ erreur: "Nom de fichier vidéo refusé." }, 400);
-      if (!env.PHOTOS) return json({ erreur: "Le stockage des fichiers (R2) n'est pas relié à la gestion." }, 503);
-      if (!(await env.PHOTOS.head(`videos/${f}`))) return json({ erreur: "La vidéo n'est pas dans le stockage." }, 400);
-      ref = f;
-      cleR2 = `videos/${f}`;
-    } else {
-      ref = lienVideo(corps.lien);
-      if (!ref) return json({ erreur: "Il faut un fichier ou un lien https." }, 400);
-    }
-    let annonce;
-    const r = await modifierDepot(config, github, {
-      fichiers: [CHEMIN_DONNEES, CHEMIN_R2],
-      modifier: (textes) => {
-        const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-        ({ annonce } = trouverAnnonce(donnees, slug));
-        if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
-        if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
-        if ((annonce.videos || []).length >= MAX_VIDEOS) return { statut: 400, erreur: `${MAX_VIDEOS} vidéos au plus par annonce.` };
-        if ((annonce.videos || []).some(([v]) => v === ref)) return { statut: 400, erreur: "Cette vidéo est déjà sur l'annonce." };
-        ajouterVideo(annonce, ref, corps.titre, corps.titre_en);
-        return {
-          auteur: auteurDe(donnees, session),
-          fichiers: { [CHEMIN_DONNEES]: versJson(donnees), ...(cleR2 ? { [CHEMIN_R2]: listeR2(textes[CHEMIN_R2], [cleR2]) } : {}) },
-          message: `Vidéo ajoutée à l'annonce ${slug} ${provenance(session)}`,
-        };
-      },
-    });
-    if (r.erreur) return json({ erreur: r.erreur }, r.statut);
-    return json({ sha: r.sha, videos: annonce.videos.length, annonce: annoncePublique(annonce) }, 201);
-  }
+  if (request.method === "POST") return inscrire(env, slug, config, session, github, corps);
 
   if (request.method === "DELETE") {
     let annonce;
@@ -118,7 +148,7 @@ export async function videosRoute(request, env, slug, config, session, github) {
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
-    return json({ sha: r.sha, videos: (annonce.videos || []).length, retiree });
+    return json({ sha: r.sha, videos: (annonce.videos || []).length, retiree, annonce: annoncePublique(annonce) });
   }
 
   return json({ erreur: "Méthode." }, 405);
