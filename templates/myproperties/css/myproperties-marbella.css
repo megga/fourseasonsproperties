@@ -51,6 +51,18 @@ body {
   margin: 0 auto;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* Le choix de la langue, en haut à droite (Julien, 13.11.2026) ; il reste
+ * aussi dans le pied de page. */
+.mb-langue-haut {
+  font-family: 'FSP Poppins', system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: .05em;
+  color: #ffffff;
 }
 
 .mb-logo img {

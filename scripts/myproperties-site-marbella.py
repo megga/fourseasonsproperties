@@ -226,7 +226,7 @@ def accueil(relatif, biens, langue):
         sys.exit(f"{relatif} : pas de <body>")
     soup.body.clear()
     soup.body.append(BeautifulSoup(f"""
-<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a></div></header>
+<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
 <div class="mb-grille">{''.join(carte(a, langue) for a in biens)}

@@ -240,7 +240,7 @@ def corps(annonce, langue, quartiers, autre_langue, accroche=True):
     recap_photo = photos[len(photos) // 2][0]
 
     return f"""
-<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="../"><img src="/images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="Four Seasons Properties"/></a></div></header>
+<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="../"><img src="/images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{autre_langue}</nav></div></header>
 <main class="fm">
 <section class="fm-une" aria-label="{ESC(t['photos_de'].format(t=titre))}">{une}{fleches}
 <nav class="fm-acces" aria-label="{t['medias']}">{''.join(acces)}</nav>
