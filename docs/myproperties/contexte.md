@@ -380,6 +380,28 @@ carrés en m², la valeur d'origine entre parenthèses. Photos dans R2 comme
 celles de Marbella (`images/dubai-*`), à la résolution que la source publie
 (800 à 1 280 px). La gestion accepte l'AED et la période « an ».
 
+## 11. Le site Marbella (fspmarbella.com)
+
+Décision du 13.11.2026 (Julien et Grégory) : les biens de Marbella ont leur
+propre site, public, sur fspmarbella.com (domaine pas encore acheté). Accueil :
+la grille « 5 Grille », une carte encadrée par bien (photo, nom, lieu, prix,
+chambres, salles de bain, m² habitables, m² de terrain), sans Login. Les
+fiches sont celles du site principal ; leur design viendra après.
+
+- **Rien dans `templates/` n'est dupliqué.** Au déploiement,
+  `scripts/myproperties-site-marbella.py` réduit une copie du site à
+  Marbella : fiches de Marbella seules (les « autres biens » suisses en bas de
+  fiche s'en vont), accueil refait en grille (`css/myproperties-marbella.css`),
+  Login et pages de la gestion retirés, adresses passées au nouveau domaine.
+- **`_worker.js` a deux réglages**, `SITE_PUBLIC` (false) et
+  `GESTION_ACTIVE` (true) : le dépôt garde le site principal fermé ; le script
+  les inverse sur la copie Marbella. Les mandats confidentiels gardent leur
+  mot de passe sur les deux sites.
+- **Déploiement** : `.github/workflows/deploy-marbella.yml`, à la main
+  seulement, projet Pages `fsp-marbella`. Avant le premier lancement : lier
+  le bucket R2 des photos sous `PHOTOS`, et pour les demandes WhatsApp les
+  mêmes liaisons qu'en principal (`ALIX`, `GESTION_ALIX_CLE`).
+
 ## 8. La gestion des annonces (`/gestion/`)
 
 Le bouton « Login » du site (à la place de « Déposer une annonce », posé par

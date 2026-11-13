@@ -114,6 +114,16 @@ const INTRO_SITE_EN =
   "This site is a private preview. Enter the password you were " +
   '<span class="text-no-wrap">given.</span>';
 
+// ─── Le site Marbella ─────────────────────────────────────────────
+//
+// Le même worker sert un second site, public, qui ne montre que les biens de
+// Marbella (fspmarbella.com, décision de Julien du 13.11.2026). Ici, les deux
+// réglages restent fermés : le site principal garde sa porte et sa gestion.
+// scripts/myproperties-site-marbella.py les ouvre sur la copie qu'il prépare
+// pour ce site-là, et s'arrête si ces deux lignes ont changé de forme.
+const SITE_PUBLIC = false;
+const GESTION_ACTIVE = true;
+
 const DOMAINE = "https://fourseasonsproperties.ch";
 const ANCIENS_DOMAINES = new Set(["myproperties.ch", "www.myproperties.ch"]);
 
@@ -128,6 +138,9 @@ export default {
     }
 
     if (relevantDeLaGestion(url.pathname)) {
+      // Le site Marbella n'a pas de gestion : ses annonces se gèrent sur le
+      // site principal.
+      if (!GESTION_ACTIVE) return new Response("Introuvable.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
       // attendre : ce qui part après la réponse (un bien mis en ligne, signalé à Alix).
       return gestion(request, env, { attendre: (promesse) => ctx?.waitUntil(promesse) });
     }
@@ -155,6 +168,7 @@ export default {
       return recevoirDemande(request, env, {
         attendre: (promesse) => ctx?.waitUntil(promesse),
         admis: async (chemin) => {
+          if (SITE_PUBLIC) return true;
           const visee = bienDe(chemin);
           const motDuBien = visee ? await motDePasseDe(env, visee) : "";
           if (motDuBien && await cookieValide(request, nomCookie(visee), motDuBien)) return true;
@@ -181,6 +195,8 @@ export default {
     if (CHEMINS_LIBRES.some((motif) => motif.test(url.pathname))) {
       return env.ASSETS.fetch(request);
     }
+    // Un site public (le site Marbella) n'a pas de porte.
+    if (SITE_PUBLIC) return fichier(request, env, url);
     if (await cookieValide(request, COOKIE_ACCES, await motDePasseSite(env))) {
       return prive(await fichier(request, env, url));
     }
