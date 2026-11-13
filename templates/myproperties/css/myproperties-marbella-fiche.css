@@ -625,7 +625,8 @@ body:has(.fm) {
   margin: 0;
   padding: 0;
   border: 0;
-  background: #0c1836;
+  /* Fond blanc (Julien, 13.11.2026). */
+  background: #ffffff;
 }
 
 .fm-visionneuse[open] {
@@ -634,7 +635,7 @@ body:has(.fm) {
 }
 
 .fm-visionneuse::backdrop {
-  background: #0c1836;
+  background: #ffffff;
 }
 
 .fm-visionneuse img {
@@ -657,7 +658,7 @@ body:has(.fm) {
   display: grid;
   place-items: center;
   background: none;
-  color: #ffffff;
+  color: #0c1836;
 }
 
 .fm-fermer svg {
