@@ -610,6 +610,26 @@ body:has(.fm) {
   filter: grayscale(1) contrast(1.05) brightness(1.04);
 }
 
+/* Le fond Mapbox (site Marbella) : une image fixe, comme l'était la carte. */
+.fm-fond .fm-mapbox {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fm-mention {
+  margin: -24px auto 0;
+  font-size: 11px;
+  color: var(--discret);
+  text-align: center;
+}
+
+.fm-mention a {
+  color: inherit;
+}
+
 .fm-zone {
   position: absolute;
   left: 50%;
