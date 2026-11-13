@@ -500,8 +500,11 @@ du site Marbella (§11), sur son domaine, derrière son mot de passe.
   Le mandat confidentiel garde sa carte verrouillée (sa commune seule) et sa
   fiche, au nouveau design, gardée par son mot de passe.
 - **Plus de Login sur les pages** ni de formulaire de demande sur les fiches.
-  Grégory se connecte directement par `https://fourseasonsproperties.ch/gestion/`
-  (page de connexion de la gestion, hors de la porte de préversion).
+  Depuis le 13.11.2026, la gestion a son adresse :
+  `https://gestion.fourseasonsproperties.ch` (rattachée au projet Pages par
+  `deploy-myproperties.yml`). Sur le site lui-même, `/gestion/` et
+  `/api/gestion/` ne répondent plus à un navigateur (404) ; seule Alix, avec sa
+  clé (`Authorization: Bearer`), y passe encore.
 - L'ancien accueil (feuilles et scripts du portefeuille et de la fenêtre de
   connexion) ne part plus.
 - **La page du mot de passe** (concept « P5 », Julien, 13.11.2026) : la vidéo

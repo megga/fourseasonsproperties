@@ -21,6 +21,8 @@ const { resumeAnglais } = await import(pathToFileURL(path.join(SITE, "gestion", 
 const { fauxGithub, fauxR2, JPEG, PNG, PDF } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const ORIGINE = "https://fourseasonsproperties.ch";
+// La gestion a son adresse : le site lui-même ne la sert plus à un navigateur.
+const GESTION = "https://gestion.fourseasonsproperties.ch";
 const MDP = "mot-de-passe-de-test";
 const HASH = await fabriquerHash(MDP);
 const CLE = "k".repeat(40);
@@ -45,7 +47,8 @@ function env(extra = {}) {
   };
 }
 
-const req = (chemin, options = {}) => new Request(ORIGINE + chemin, options);
+const versGestion = (chemin) => chemin === "/gestion" || chemin.startsWith("/gestion/") || chemin.startsWith("/api/gestion/");
+const req = (chemin, options = {}) => new Request((versGestion(chemin) ? GESTION : ORIGINE) + chemin, options);
 const alix = (email = "gl@fourseasonsgroup.ch", cle = CLE) => ({ Authorization: `Bearer ${cle}`, "X-Gestion-Compte": email });
 
 async function appel(chemin, { methode = "GET", entetes = {}, corps, e = env() } = {}) {
@@ -60,7 +63,7 @@ async function appel(chemin, { methode = "GET", entetes = {}, corps, e = env() }
 
 async function connecter(email) {
   const r = await worker.fetch(req("/gestion/connexion", { method: "POST", body: new URLSearchParams({ email, pass: MDP }) }), env());
-  return { Cookie: (r.headers.get("Set-Cookie") || "").split(";")[0], Origin: ORIGINE };
+  return { Cookie: (r.headers.get("Set-Cookie") || "").split(";")[0], Origin: GESTION };
 }
 
 let reussis = 0;

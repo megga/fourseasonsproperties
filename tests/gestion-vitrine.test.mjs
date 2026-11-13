@@ -102,7 +102,7 @@ fauxGithub(RACINE);
 let res = await appel("/api/gestion/vitrine");
 const tout = JSON.stringify(res.corps);
 cas("Alix lit la vitrine avec la clé et le compte de Greg", res.status === 200 && res.corps.total === siens.length && res.corps.courtier.nom === "Grégory Lyonnet");
-cas("sans la clé, rien", (await appel("/api/gestion/vitrine", { entetes: {} })).status === 401);
+cas("sans la clé, rien : sur le site, la gestion n'existe pas", (await appel("/api/gestion/vitrine", { entetes: {} })).status === 404);
 const CLES = ["reference", "type", "famille", "transaction", "periode", "commune", "chambres", "pieces", "surface", "terrain", "atouts", "offMarket"];
 cas("un bien de la vitrine n'a que sa référence, son type, sa commune, ses chiffres et ses atouts",
   res.corps.biens.every((b) => Object.keys(b).every((k) => CLES.includes(k))));

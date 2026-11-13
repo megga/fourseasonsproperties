@@ -263,6 +263,20 @@ for (const hote of ["fsp-marbella.pages.dev", "fsp-dubai.pages.dev", "evilmyprop
   vrai(`${hote} n'est pas redirigé`, r.status !== 301);
 }
 
+// La gestion a son adresse : gestion.fourseasonsproperties.ch (13.11.2026).
+{
+  const racine = await worker.fetch(new Request("https://gestion.fourseasonsproperties.ch/"), environnement({}));
+  vrai("gestion.fourseasonsproperties.ch ouvre la gestion", racine.status === 302 && racine.headers.get("Location") === "https://gestion.fourseasonsproperties.ch/gestion/");
+  const ailleurs = await worker.fetch(new Request("https://gestion.fourseasonsproperties.ch/property/cologny-villa"), environnement({}));
+  vrai("une page du site demandée à la gestion renvoie au site", ailleurs.status === 302 && ailleurs.headers.get("Location") === "https://fourseasonsproperties.ch/property/cologny-villa");
+  for (const chemin of ["/gestion/", "/gestion/connexion", "/api/gestion/donnees"]) {
+    const r = await worker.fetch(new Request(`https://fourseasonsproperties.ch${chemin}`), environnement({}));
+    vrai(`sur le site, ${chemin} n'existe plus pour un navigateur`, r.status === 404);
+  }
+  const alix = await worker.fetch(new Request("https://fourseasonsproperties.ch/api/gestion/resume", { headers: { authorization: "Bearer cle" } }), environnement({}));
+  vrai("sur le site, Alix passe encore avec sa clé", alix.status !== 404);
+}
+
 console.log("\n— la passerelle n'est pas une redirection ouverte —");
 for (const chemin of ["//evil.example", "https://evil.example", "\\\\evil.example"]) {
   const reponse = await worker.fetch(
