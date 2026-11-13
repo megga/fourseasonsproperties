@@ -21,6 +21,9 @@ name: Deploy Four Seasons Properties Marbella
 #     mêmes liaisons et variables que le site principal (ALIX, GESTION_ALIX_CLE).
 #
 # Secrets de dépôt requis : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
+# Facultatif : MAPBOX_TOKEN, un jeton PUBLIC Mapbox (pk.…) limité aux adresses
+# du site (fspmarbella.com, fsp-marbella.pages.dev). Avec lui, la carte des
+# fiches a un fond Mapbox ; sans lui, elle garde OpenStreetMap.
 
 on:
   workflow_dispatch:
@@ -53,6 +56,8 @@ jobs:
           python-version: "3.12"
 
       - name: Préparer le dossier du site Marbella
+        env:
+          MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
         run: |
           set -euo pipefail
           pip install --quiet "beautifulsoup4==4.15.0"

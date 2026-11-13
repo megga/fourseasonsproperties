@@ -69,7 +69,7 @@ DOSSIER = ARGS[0]
 
 # Ce qui distingue un site de destination de l'autre.
 DESTINATIONS = {
-    "marbella": {"domaine": "fspmarbella.com", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
+    "marbella": {"domaine": "fspmarbella.com", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True,
                  "titre": {"fr": "Marbella - Four Seasons Properties", "en": "Marbella - Four Seasons Properties"},
                  "h1": {"fr": "Les biens de Marbella", "en": "Properties in Marbella"}, "nom": "Marbella"},
     "dubai": {"domaine": "fspdubai.com", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False,
@@ -89,6 +89,14 @@ if "--domaine" in sys.argv:
     DOMAINE = sys.argv[sys.argv.index("--domaine") + 1]
 if not re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", DOMAINE):
     sys.exit(f"domaine invalide : {DOMAINE!r}")
+
+# Le fond de carte Mapbox (Marbella seulement, Julien, 13.11.2026) : un jeton
+# PUBLIC (pk.…), limité aux adresses du site dans le compte Mapbox, passé par
+# le workflow depuis le secret de dépôt MAPBOX_TOKEN. Sans lui, la carte
+# reste celle d'OpenStreetMap.
+MAPBOX = os.environ.get("MAPBOX_TOKEN", "").strip() if SITE.get("mapbox") else ""
+if MAPBOX and not re.fullmatch(r"pk\.[A-Za-z0-9._-]+", MAPBOX):
+    sys.exit("MAPBOX_TOKEN : il faut un jeton public Mapbox (pk.…), jamais un jeton secret (sk.…)")
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(RACINE, "config")
@@ -288,7 +296,7 @@ def fiche(relatif, annonce, langue, quartiers):
     soup.body.attrs = {}
     chemin = f"/property/{annonce['slug']}"
     corps = FICHE.corps(annonce, langue, quartiers, langues(chemin, langue), accroche=SITE["accroche"],
-                        lieu=lieu(annonce) if PRINCIPAL else None).replace("{DOMAINE}", DOMAINE)
+                        lieu=lieu(annonce) if PRINCIPAL else None, mapbox=MAPBOX or None).replace("{DOMAINE}", DOMAINE)
     soup.body.append(BeautifulSoup(corps, "html.parser"))
     habille(soup, script=True)
     ecrire(relatif, str(soup))
@@ -418,6 +426,7 @@ def main():
     verifie(slugs)
     sans_carte = [] if PRINCIPAL else sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
     print(f"site {SITE['nom']} : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
+          + (", fond de carte Mapbox" if MAPBOX else "")
           + (f" ; sans carte : {', '.join(sans_carte)}" if sans_carte else ""))
 
 

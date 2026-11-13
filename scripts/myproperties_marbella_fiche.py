@@ -147,25 +147,40 @@ def video(annonce):
     return None
 
 
-def carte(lieu, quartiers, t):
+def carte(lieu, quartiers, t, mapbox=None):
+    """La carte du quartier : un cercle, jamais une adresse.
+
+    mapbox : un jeton public Mapbox (pk.…). Avec lui, le fond est une image
+    Mapbox Static, sinon la carte OpenStreetMap. Les deux sont fixes.
+    """
     point = quartiers.get(lieu)
     if not point:
         return ""
     zone = point["precision"] == "zone"
-    dlon, dlat = (0.07, 0.026) if zone else (0.04, 0.015)
     lat, lon = point["lat"], point["lon"]
-    bbox = f"{lon - dlon:.4f},{lat - dlat:.4f},{lon + dlon:.4f},{lat + dlat:.4f}"
+    titre = ESC(t['carte_de'].format(l=lieu))
+    if mapbox:
+        zoom = 12 if zone else 13
+        source = (f"https://api.mapbox.com/styles/v1/mapbox/light-v11/static/{lon:.4f},{lat:.4f},{zoom}/1280x416@2x"
+                  f"?attribution=false&amp;logo=false&amp;access_token={ESC(mapbox)}")
+        fond = f'<img class="fm-mapbox" src="{source}" alt="{titre}" loading="lazy" decoding="async">'
+        mention = '<p class="fm-mention">© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p>'
+    else:
+        dlon, dlat = (0.07, 0.026) if zone else (0.04, 0.015)
+        bbox = f"{lon - dlon:.4f},{lat - dlat:.4f},{lon + dlon:.4f},{lat + dlat:.4f}"
+        fond = f'<iframe src="https://www.openstreetmap.org/export/embed.html?bbox={bbox}&amp;layer=mapnik" title="{titre}" loading="lazy" tabindex="-1"></iframe>'
+        mention = ""
     return f"""
 <section class="fm-carte" aria-label="{t['carte']}">
 <h2 class="fm-titre">{t['carte']}</h2>
 <div class="fm-fond">
-<iframe src="https://www.openstreetmap.org/export/embed.html?bbox={bbox}&amp;layer=mapnik" title="{ESC(t['carte_de'].format(l=lieu))}" loading="lazy" tabindex="-1"></iframe>
+{fond}
 <span class="fm-zone{' fm-large' if zone else ''}" aria-hidden="true"></span>
-</div>
+</div>{mention}
 </section>"""
 
 
-def corps(annonce, langue, quartiers, autre_langue, accroche=True, lieu=None):
+def corps(annonce, langue, quartiers, autre_langue, accroche=True, lieu=None, mapbox=None):
     """Le corps de la fiche, entre <body> et </body>.
 
     lieu : imposé par l'appelant (la commune, sur le site principal) ; sinon le
@@ -274,7 +289,7 @@ def corps(annonce, langue, quartiers, autre_langue, accroche=True, lieu=None):
 <div class="fm-frais">{f'<ul>{frais}</ul>' if frais else '<span></span>'}<p class="fm-prix">{ESC(prix)}</p></div>
 </div>
 </section>
-{carte(lieu, quartiers, t)}
+{carte(lieu, quartiers, t, mapbox)}
 </div>
 </main>
 <dialog class="fm-visionneuse" aria-label="{t['galerie']}">
