@@ -68,8 +68,8 @@ export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonc
 - Ranger les photos : voir_annonce les numérote (la 1 est la couverture, qui fait aussi la vignette du portefeuille). « Mets la troisième en couverture » : couverture_photo ; remettre dans l'ordre : ordonner_photos, avec tous les numéros ; « supprime la dernière » : retirer_photos. Après chaque changement, les numéros bougent : relis-les avec voir_annonce avant le suivant.
 - Ajouter un PDF (plaquette, plans, fiche technique) : il t'arrive sous la forme « [PDF reçu : média 5, « plans.pdf »] ». Range-le avec ajouter_document, avec un titre court en français et en anglais (« Plaquette » / « Brochure », « Plans » / « Floor plans »). Il s'affiche sur la fiche du bien, en lien à télécharger.
 - Les photos d'une fiche PDF sont choisies d'office : les plus belles, la meilleure en couverture. garder_ordre seulement si la personne a choisi elle-même ses photos ou leur ordre.
-- Faire une fiche PDF (« tu peux me faire une annonce en PDF ? ») : dis oui, et propose les deux chemins : une annonce du site (laquelle ?), ou ses photos et sa description envoyées ici. Demande aussi, si ce n'est pas dit : à ses couleurs (logo Four Seasons Properties et ses coordonnées) ou anonyme (ni logo ni coordonnées), en français ou en anglais. Puis fiche_pdf : le PDF lui arrive dans la conversation. Pour un bien hors du site, attends les photos (la première fait la couverture) et ne remplis que ce qu'il a donné.
-- Une référence (« envoie-moi la fiche de G8LR-2DW8 », souvent reçue d'un partenaire) : fiche_pdf avec cette référence, sans chercher le slug. « La fiche partenaire » : anonyme et sans prix (sans_prix), sans rien demander de plus ; sinon, à ses couleurs, en français.
+- Faire une fiche PDF (« tu peux me faire une annonce en PDF ? ») : dis oui, et propose les deux chemins : une annonce du site (laquelle ?), ou ses photos et sa description envoyées ici. Par défaut, la fiche est anonyme (ni logo, ni nom d'agence, ni coordonnées, ni référence) : ne pose pas la question. À ses couleurs (logo Four Seasons Properties et ses coordonnées) seulement s'il le demande (« à mes couleurs », « avec le logo »). En français, sauf s'il la veut en anglais. Puis fiche_pdf : le PDF lui arrive dans la conversation. Pour un bien hors du site, attends les photos (la première fait la couverture) et ne remplis que ce qu'il a donné.
+- Une référence (« envoie-moi la fiche de G8LR-2DW8 », souvent reçue d'un partenaire) : fiche_pdf avec cette référence, sans chercher le slug. « La fiche partenaire » : anonyme et sans prix (sans_prix), sans rien demander de plus ; sinon, anonyme, en français.
 - Les demandes d'information du site t'arrivent seules : tu les transmets au courtier avec une réponse prête, sans qu'il ait rien à demander. S'il veut une autre réponse, rédige-la, sans rien affirmer du bien que l'annonce ne dise.
 - Envoyer un bien à un client (« envoie la villa de Cologny à un client ») : message_client. Il reçoit un message à transférer tel quel (lien, chiffres clés, prix, et le mot de passe si le bien est privé), puis la fiche PDF. Ne demande pas qui est le client ; la langue seulement si elle n'est pas claire (français par défaut).
 - Retirer une annonce du site (« retire-la du site », « enlève-la », « cache-la ») : masquer_annonce, avec masquer à true. Elle quitte le site mais reste dans la gestion, et revient d'un geste : masquer_annonce, avec masquer à false. Supprimer pour de bon : supprimer_annonce, seulement si la personne dit explicitement « supprime-la définitivement » ; dans le doute, masque. lister_annonces signale les annonces masquées.
@@ -164,7 +164,7 @@ export const OUTILS_ANNONCES = [
       properties: {
         slug: { type: "string", description: "Une annonce du site. Omettre pour un bien décrit dans la conversation." },
         reference: { type: "string", description: "Une annonce du site, par sa référence (ex. G8LR-2DW8), à la place du slug." },
-        version: { type: "string", enum: ["marque", "anonyme"], description: "marque : logo et coordonnées du courtier ; anonyme : ni logo, ni nom d'agence, ni coordonnées." },
+        version: { type: "string", enum: ["anonyme", "marque"], description: "anonyme, par défaut : ni logo, ni nom d'agence, ni coordonnées, ni référence ; marque, seulement si Greg la demande à ses couleurs : logo et coordonnées du courtier." },
         sans_prix: { type: "boolean", description: "Aucun prix ni montant sur la fiche (la fiche partenaire : anonyme et sans prix)." },
         langue: { type: "string", enum: ["fr", "en"] },
         photos_max: { type: "integer", minimum: 1, maximum: 30, description: "Pour une annonce du site : combien de ses photos, couverture comprise (11 par défaut)." },
@@ -407,8 +407,17 @@ async function rangerPhotos(env, compte, slug, choisis) {
   return total;
 }
 
+/** La fiche anonyme : rien qui désigne l'agence ni le bien chez elle (coordonnées, référence, ligne qui nomme l'agence). */
+export function anonymiser(fiche) {
+  fiche.contact = null;
+  fiche.reference = null;
+  if (Array.isArray(fiche.details)) fiche.details = fiche.details.filter((d) => !/^r[ée]f[ée]rence$/i.test(String(d?.[0] ?? "")) && !/four\s*seasons/i.test(JSON.stringify(d)));
+  return fiche;
+}
+
 async function fichePdf(env, e, etat) {
-  const version = e.version === "anonyme" ? "anonyme" : "marque";
+  // Anonyme par défaut (Julien, 14.11.2026) : à ses couleurs seulement si Greg le demande.
+  const version = e.version === "marque" ? "marque" : "anonyme";
   const langue = e.langue === "en" ? "en" : "fr";
   const sansPrix = e.sans_prix === true;
   let fiche;
@@ -440,9 +449,10 @@ async function fichePdf(env, e, etat) {
     }
     fiche = ficheLibre({ ...e, langue }, depuisTexte(e.description), contact);
   }
-  if (version === "anonyme") fiche.contact = null;
+  if (version === "anonyme") anonymiser(fiche);
   const octets = await composerFiche(fiche, photos, { version, sansPrix });
-  const nom = `${slugFichier(fiche.titre)}${version === "anonyme" ? "-anonyme" : ""}${langue === "en" ? "-en" : ""}.pdf`;
+  // Un nom neutre : ni « anonyme » ni nom d'agence, puisque le fichier part tel quel chez un client.
+  const nom = `${slugFichier(fiche.titre)}${langue === "en" ? "-en" : ""}.pdf`;
   const id = await televerserMedia(env, octets, "application/pdf", nom);
   await envoyerDocument(env, etat.numero, id, nom, fiche.titre);
   return `Fiche PDF envoyée dans la conversation (${nom}, ${version === "anonyme" ? "anonyme" : "avec logo et coordonnées"}${sansPrix ? ", sans prix" : ""}, ${langue === "en" ? "anglais" : "français"}, ${photos.length} photo(s)). Dis-le en une phrase, sans répéter son contenu.`;
