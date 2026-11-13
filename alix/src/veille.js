@@ -9,6 +9,8 @@
 // rappels (MODELE_RAPPEL) annonce les nouveautés, qui partent avec la
 // réponse au message suivant ; sans modèle, elles attendent ce message.
 import { court } from "./gestion.js";
+import { compteDe } from "./annonces.js";
+import { phraseReleves, releverPages } from "./releves-portails.js";
 import { FENETRE } from "./demandes.js";
 import { envoyerModele, envoyerTexte } from "./meta.js";
 import { sansArtefacts } from "./typographie.js";
@@ -30,13 +32,24 @@ export async function outilMarche(agent, nom, e) {
   const s = agent.ctx.storage;
   const env = agent.env;
 
+  // Les annonces lues entrent dans le carnet du marché (releves-portails.js), si elles disent prix et surface habitable.
+  const relever = async (pages) => {
+    const numero = await s.get("numero");
+    const compte = compteDe(env, numero);
+    return compte ? phraseReleves(await releverPages(env, compte, numero, pages)) : "";
+  };
+
   if (nom === "chercher_marche") {
     const r = await rechercher(env, e);
     await s.put(DERNIERE, r.trouves);
-    return decrire(r);
+    return decrire(r) + (await relever(r.trouves.filter((t) => t.lu).map((t) => ({ url: t.url, texte: t.lu }))));
   }
 
-  if (nom === "lire_annonce_marche") return lireAnnonceMarche(env, ((await s.get(DERNIERE)) ?? []).find((t) => t.n === e.numero));
+  if (nom === "lire_annonce_marche") {
+    const trouvee = ((await s.get(DERNIERE)) ?? []).find((t) => t.n === e.numero);
+    const lu = await lireAnnonceMarche(env, trouvee);
+    return lu + (trouvee && !lu.startsWith("L'annonce n'a pas pu") ? await relever([{ url: trouvee.url, texte: lu }]) : "");
+  }
 
   if (nom === "montrer_annonces") {
     const derniere = (await s.get(DERNIERE)) ?? [];

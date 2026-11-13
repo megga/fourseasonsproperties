@@ -130,6 +130,36 @@ export function analyse({ lieu, quartier, type }, releves, annonces, maintenant 
   return lignes.join("\n");
 }
 
+/**
+ * Un de nos biens face au marché du même lieu et du même type : son prix au m²,
+ * sa place parmi les prix demandés (annonces relevées et nos autres biens), et
+ * les ventes notées. Calculé ici ; pour Greg et Julien seulement.
+ */
+export function comparer(bien, releves, annonces, maintenant = Date.now()) {
+  if (!bien.montant || !bien.surface) return `${bien.titre} : il faut son prix et sa surface habitable pour le comparer${bien.montant ? "" : " (prix sur demande)"}.`;
+  const devise = bien.devise || "CHF";
+  const m2 = bien.montant / bien.surface;
+  const famille = familleDe(bien.categorie);
+  const colle = (r) => r.devise === devise && memeLieu(r.lieu, bien.localite) && r.famille === famille;
+  const demandes = [
+    ...releves.filter((r) => colle(r) && r.nature === "annonce").map((r) => r.prix_m2),
+    ...(annonces ?? []).filter((a) => a.reference !== bien.reference && a.enLigne && !a.offMarket && !a.masquee && a.transaction === "vente" && a.montant && a.surface)
+      .map((a) => ({ lieu: a.localite, famille: familleDe(a.categorie), devise: a.devise, prix_m2: a.montant / a.surface })).filter(colle).map((r) => r.prix_m2),
+  ];
+  const ventes = releves.filter((r) => colle(r) && r.nature === "vente").map((r) => r.prix_m2);
+  const lignes = [`${bien.titre} (${bien.localite}) : ${montant(m2, devise)}/m² demandés (${montant(bien.montant, devise)} pour ${bien.surface} m² habitables). Chiffres calculés, à rendre tels quels :`];
+  const place = (valeurs, quoi) => {
+    const st = statistiques(valeurs);
+    if (st.n < POUR_CONCLURE) return `- ${quoi} : ${st.n} relevé${st.n > 1 ? "s" : ""}, trop peu pour le situer${st.n ? ` (${valeurs.slice().sort((a, b) => a - b).map((x) => montant(x, devise)).join(", ")}/m²)` : ""}.`;
+    const ecart = Math.round(((m2 - st.mediane) / st.mediane) * 100);
+    const sous = valeurs.filter((x) => x < m2).length;
+    return `- ${quoi} : ${st.n} relevés, médiane ${montant(st.mediane, devise)}/m² ; ce bien est ${ecart === 0 ? "à la médiane" : `${Math.abs(ecart)} % ${ecart > 0 ? "au-dessus" : "en dessous"}`}, ${sous} relevé${sous > 1 ? "s" : ""} sur ${valeurs.length} moins cher${sous > 1 ? "s" : ""} au m².`;
+  };
+  lignes.push(place(demandes, "Prix demandés du même lieu et du même type (annonces relevées et nos autres biens)"));
+  lignes.push(place(ventes, "Ventes réalisées notées par Greg"));
+  return lignes.join("\n");
+}
+
 // ─── L'agent du carnet ────────────────────────────────────────────
 
 export class Marche extends Agent {
