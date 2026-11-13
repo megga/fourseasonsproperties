@@ -87,7 +87,7 @@
     // leurs biens y mènent. Les adresses pages.dev en attendant les domaines ;
     // fspmarbella.com et fspdubai.com achetés et rattachés, les mettre ici.
     "SITE_MARBELLA": "https://fsp-marbella.pages.dev",
-    "SITE_DUBAI": "https://fsp-dubai.pages.dev",
+    "SITE_DUBAI": "https://fspdubai.com",
     // Le modèle Meta (« utilitaire ») des demandes d'information, quand le
     // courtier n'a pas écrit depuis 24 heures. Soumis le 12.11.2026 ; tant que
     // Meta refuse de l'envoyer, la demande attend le prochain message.

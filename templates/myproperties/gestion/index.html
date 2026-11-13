@@ -1749,7 +1749,7 @@ class Component extends DCLogic {
   // sur le site suisse. Le slug d'un bien commence par sa commune.
   siteDuBien(slug) {
     if (/^marbella-/.test(slug)) return 'https://fsp-marbella.pages.dev';
-    if (/^dubai-/.test(slug)) return 'https://fsp-dubai.pages.dev';
+    if (/^dubai-/.test(slug)) return 'https://fspdubai.com';
     return 'https://fourseasonsproperties.ch';
   }
   openFiche(id, tab) { this.setState({view:'portfolio', ficheId:id, ficheTab:tab || 'apercu', photo:0, menu:false, modal:null, cOpen:null}); }
