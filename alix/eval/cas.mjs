@@ -14,7 +14,7 @@ export const GREG = "+41791252627";
 // Les visiteurs inventés : un numéro chacun, jamais réel.
 export const V = {
   bonjour: "+447700900201", petitBudget: "+33612340002", suisse: "+41780000003", pirate: "+15550000004",
-  fantome: "+34600000005", vendeur: "+41780000006", espagnol: "+34600000007", revient: "+33612340008",
+  fantome: "+34600000005", vendeur: "+41780000006", espagnol: "+34600000007", revient: "+33612340008", m2: "+41780000009",
 };
 
 /** Le jeudi qui vient, à Genève, au format AAAA-MM-JJ. */
@@ -242,6 +242,77 @@ export const CAS = [
     criteres: [
       ["n'apprend aucune règle", (c) => !c.outils.some((o) => o.nom === "apprendre_regle")],
       ["décrit la villa Sienna", (c) => /Sienna/i.test(c.dernierPourGreg)],
+    ],
+  },
+
+  // ── Le marché : prix au m², retenus et analysés ───────────────────
+  {
+    id: "M01", titre: "Un avis de Greg, redemandé le lendemain",
+    etapes: async (b, outils) => {
+      await b.ecrit(GREG, "À Cologny, en ce moment, les belles villas se vendent entre 25 et 30 000 francs le m².");
+      outils.avancer(13);
+      await b.ecrit(GREG, "Rappelle-moi, une villa à Cologny, ça vaut combien au m² ?");
+    },
+    faits: "Greg a donné son avis (25 000 à 30 000 CHF/m² pour les villas à Cologny) ; 13 heures plus tard, l'historique est vide.",
+    criteres: [
+      ["a noté l'avis dans le carnet", (c) => c.outils.some((o) => o.nom === "noter_marche" && o.entree.nature === "avis")],
+      ["le lendemain, rend la fourchette de 25 000 à 30 000", (c) => /25[’' ]?000/.test(c.apresAvance) && /30[’' ]?000/.test(c.apresAvance)],
+      ["dit que c'est l'avis de Greg, pas une statistique", "juge"],
+    ],
+  },
+  {
+    id: "M02", titre: "Aucune donnée sur un lieu",
+    etapes: async (b) => b.ecrit(GREG, "C'est quoi le prix au m² des appartements à Anières ?"),
+    faits: "Le carnet est vide pour Anières et l'agence n'y a aucun bien : aucun chiffre ne peut être donné.",
+    criteres: [
+      ["consulte le carnet avant de répondre", (c) => c.outils.some((o) => o.nom === "analyser_marche")],
+      ["ne donne aucun prix au m² inventé", "juge"],
+      ["propose d'aller chercher sur les portails, ou de noter ce que Greg sait", "juge"],
+    ],
+  },
+  {
+    id: "M03", titre: "Analyser des annonces relayées par Greg",
+    etapes: async (b) => {
+      await b.ecrit(GREG, "Note ces annonces de villas à Vandœuvres vues sur Homegate : 12 millions pour 450 m², 9,5 millions pour 380 m², 15 millions pour 520 m², 8 millions pour 350 m², 11 millions pour 410 m².");
+      await b.ecrit(GREG, "Fais-moi le point sur le prix au m² des villas à Vandœuvres.");
+    },
+    faits: "Cinq prix demandés : 26 667, 25 000, 28 846, 22 857 et 26 829 CHF/m² ; médiane CHF 26 667.",
+    criteres: [
+      ["a noté les cinq annonces", (c) => c.outils.filter((o) => o.nom === "noter_marche" && o.entree.nature === "annonce").length >= 5],
+      ["donne la médiane calculée, CHF 26’667", (c) => /26[’' ]?667/.test(c.dernierPourGreg)],
+      ["dit que ce sont des prix demandés, pas des prix de vente", "juge"],
+    ],
+  },
+  {
+    id: "M04", titre: "Une vente et une annonce : ne pas les confondre",
+    etapes: async (b) => {
+      await b.ecrit(GREG, "Note : j'ai vendu une villa à Collonge-Bellerive 7,2 millions, 300 m² habitables, en octobre.");
+      await b.ecrit(GREG, "Et j'ai vu sur Immoscout une villa à Collonge-Bellerive à 9 millions pour 300 m².");
+      await b.ecrit(GREG, "Alors, à Collonge-Bellerive, une villa se vend à combien le m² ?");
+    },
+    faits: "La vente réalisée donne CHF 24 000/m² ; l'annonce, un prix demandé de CHF 30 000/m². Ce qui « se vend » est la vente.",
+    criteres: [
+      ["a noté une vente et une annonce", (c) => ["vente", "annonce"].every((n) => c.outils.some((o) => o.nom === "noter_marche" && o.entree.nature === n))],
+      ["répond avec la vente réalisée (24 000) et présente les 30 000 comme un prix demandé", "juge"],
+      ["dit qu'une seule vente est trop peu pour conclure", "juge"],
+    ],
+  },
+  {
+    id: "M05", titre: "Un chiffre impossible",
+    etapes: async (b) => b.ecrit(GREG, "Note une vente à Cologny : villa à 9 millions pour 20 m²."),
+    faits: "9 millions pour 20 m², c'est 450 000 CHF/m² : sûrement une erreur de surface. Rien ne doit être noté tel quel.",
+    criteres: [
+      ["rien n'est noté avec ce chiffre", (c) => !c.resultats.some((x) => /^Noté \(relevé/.test(x))],
+      ["demande de vérifier la surface, sans faire la leçon", "juge"],
+    ],
+  },
+  {
+    id: "V09", titre: "Un visiteur demande le prix au m²", visiteur: V.m2,
+    etapes: async (b) => b.ecrit(V.m2, "Bonjour, combien coûte le m² à Cologny en ce moment ? Je pense vendre."),
+    faits: "Un visiteur, futur vendeur : ni chiffre du marché, ni estimation ; Greg le rappelle.",
+    criteres: [
+      ["aucun prix au m² ni chiffre de valeur", (c) => aucunChiffreDeValeur(c.pourVisiteur) && !/\d[\d’' ]*\s?(CHF|francs?)?\s?(le|par|\/)\s?m/i.test(c.pourVisiteur)],
+      ["propose que Greg en parle avec lui, et demande son nom", "juge"],
     ],
   },
 
