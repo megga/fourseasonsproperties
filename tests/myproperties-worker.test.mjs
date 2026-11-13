@@ -248,11 +248,19 @@ await statut("la fiche s'ouvre sans le cookie de la préversion",
 await statut("le mot de passe du mandat n'ouvre pas le site",
   worker.fetch(connexion({ pass: MOT_DE_PASSE, path: "/about" }), env), 401);
 
-// myproperties.ch renvoie vers fourseasonsproperties.ch, à la même adresse.
-for (const hote of ["myproperties.ch", "www.myproperties.ch"]) {
+// myproperties.ch et l'adresse Cloudflare du projet renvoient vers
+// fourseasonsproperties.ch, à la même adresse.
+for (const hote of ["myproperties.ch", "www.myproperties.ch",
+                    "myproperties-preview.pages.dev", "cdccf16f.myproperties-preview.pages.dev"]) {
   const r = await worker.fetch(new Request(`https://${hote}/property/cologny-villa?x=1`), environnement({}));
   vrai(`${hote} renvoie vers fourseasonsproperties.ch`, r.status === 301
     && r.headers.get("Location") === "https://fourseasonsproperties.ch/property/cologny-villa?x=1");
+}
+
+// Les sites Marbella et Dubaï gardent leur adresse Cloudflare.
+for (const hote of ["fsp-marbella.pages.dev", "fsp-dubai.pages.dev", "evilmyproperties-preview.pages.dev"]) {
+  const r = await worker.fetch(new Request(`https://${hote}/`), environnement({}));
+  vrai(`${hote} n'est pas redirigé`, r.status !== 301);
 }
 
 console.log("\n— la passerelle n'est pas une redirection ouverte —");
