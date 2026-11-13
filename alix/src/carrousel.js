@@ -6,7 +6,7 @@
 // un lien signé du site (une heure, ce seul fichier), comme les vidéos.
 // Seulement pour Greg et Julien ; pas dans une réponse vocale, sauf si la
 // personne a demandé l'écrit.
-import { court, gestion } from "./gestion.js";
+import { court, gestion, lienFiche } from "./gestion.js";
 import { envoyerCarrousel } from "./meta.js";
 import { sansArtefacts } from "./typographie.js";
 import { lienSigneDe } from "./videos.js";
@@ -51,12 +51,11 @@ export async function outilCarrousel(env, nom, e, etat) {
   const biens = voulus.map((s) => parSlug.get(s)).filter((a) => a && a.enLigne && !a.masquee && a.couverture);
   const ecartes = voulus.filter((s) => !biens.some((a) => a.slug === s));
   if (biens.length < 2) return `Pas assez de biens en ligne avec une photo pour des cartes${ecartes.length ? ` (écartés : ${ecartes.join(", ")})` : ""} : décris-les simplement.`;
-  const site = env.GESTION_URL.replace(/\/$/, "");
   const cartes = await Promise.all(biens.map(async (a) => ({
     image: await lienSigneDe(env, "photo", a.couverture),
     texte: texteCarte(a),
     bouton: "Voir la fiche",
-    url: `${site}/property/${a.slug}`,
+    url: lienFiche(env, a.slug),
   })));
   await envoyerCarrousel(env, etat.numero, sansArtefacts(court(e.introduction, 300) || `${biens.length} biens`), cartes);
   return `${cartes.length} carte(s) envoyée(s)${ecartes.length ? ` ; écartés (pas en ligne, masqués ou sans photo) : ${ecartes.join(", ")}` : ""}. Termine en une phrase au plus, sans répéter la liste.`;

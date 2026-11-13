@@ -5,8 +5,12 @@ name: Deploy Four Seasons Properties Marbella
 # retenue le 13.11.2026 (concept « 5 Grille »). Domaine visé : fspmarbella.com,
 # pas encore acheté. URL de secours : https://fsp-marbella.pages.dev
 #
-# Lancement à la main seulement (Actions → ce workflow → Run workflow) : rien
-# ne part tant que Julien ne l'a pas décidé. Le site principal
+# Lancement : à la fin de chaque déploiement réussi du site principal
+# (deploy-myproperties.yml), donc après chaque geste d'Alix ou de la gestion
+# sur les annonces (Julien, 13.11.2026 : Alix gère les trois sites de A à Z) ;
+# ou à la main (Actions → ce workflow → Run workflow). Le site principal a
+# alors régénéré et recommité les pages, que ce site reprend. Le rattachement
+# du domaine reste à la main seulement. Le site principal
 # (deploy-myproperties.yml) n'en est pas touché.
 #
 # Le dossier déployé est une copie de templates/myproperties, préparée comme
@@ -26,6 +30,9 @@ name: Deploy Four Seasons Properties Marbella
 # fiches a un fond Mapbox ; sans lui, elle garde OpenStreetMap.
 
 on:
+  workflow_run:
+    workflows: ["Deploy Four Seasons Properties template (preview)"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       rattacher_domaine:
@@ -45,6 +52,8 @@ env:
 
 jobs:
   deploy:
+    # Après le site principal : seulement s'il a réussi.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -124,7 +133,7 @@ jobs:
             --branch=main
 
       - name: Rattacher fspmarbella.com et son www (si demandé)
-        if: ${{ inputs.rattacher_domaine }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.rattacher_domaine }}
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

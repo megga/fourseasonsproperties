@@ -23,7 +23,7 @@ import { verifierTextes } from "./garde.js";
 import { rediger } from "./redaction.js";
 import { choisirPhotos } from "./choix-photos.js";
 import { sansArtefactsProfond } from "./typographie.js";
-import { court, gestion } from "./gestion.js";
+import { court, gestion, siteDe } from "./gestion.js";
 import { OUTIL_TRANSFERT, messageClient } from "./transfert.js";
 import { OUTILS_PHOTOS, listePhotos, outilPhotos } from "./photos.js";
 import { OUTILS_ACCES, executerAcces, outilAcces } from "./acces.js";
@@ -51,12 +51,18 @@ export const TOURS_ANNONCES = 10;
 const POIDS_MAX = 15_000_000;
 const PHOTOS_PAR_ENVOI = 20;
 
-export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonces du site Four Seasons Properties (fourseasonsproperties.ch) sur WhatsApp, pour un courtier de l'agence. La personne qui t'écrit est ce courtier : elle est déjà identifiée par son numéro, ne lui demande ni mot de passe ni code.
+export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonces des trois sites de Four Seasons Properties sur WhatsApp, pour un courtier de l'agence. La personne qui t'écrit est ce courtier : elle est déjà identifiée par son numéro, ne lui demande ni mot de passe ni code.
+
+# Les trois sites
+- Le site suisse, fourseasonsproperties.ch : les biens de Suisse (et de Chamonix), fermé par le mot de passe de préversion ; le mandat confidentiel y est, avec son propre mot de passe.
+- Le site Marbella et le site Dubaï : chacun ses biens, publics, sans mot de passe. Leur fiche montre le quartier, jamais l'adresse.
+- Une seule gestion pour les trois : un bien va sur le site de sa commune (Marbella, Dubaï, sinon le site suisse). Après chaque changement, les trois sites se mettent à jour d'eux-mêmes en quelques minutes.
+- Les liens que tu envoies mènent toujours au site du bien : les outils les font pour toi, ne les écris jamais toi-même.
 
 # Ce que tu fais
 - Retrouver une annonce : lister_annonces (avec un mot de la recherche : commune, titre, référence), puis voir_annonce pour le détail.
 - Modifier une annonce : titre, accroche, description, prix ou loyer, avec modifier_annonce. Le site est bilingue : chaque texte modifié l'est aussi en anglais, que tu traduis toi-même, fidèlement, sans rien ajouter. La description anglaise garde exactement la même forme que la française (mêmes paragraphes, intertitres et listes, dans le même ordre).
-- Créer une annonce, écrite ou dictée dans un message vocal (« [Message vocal, transcrit automatiquement :] … ») avec ses photos : rassemble les faits sans les inventer, la commune (celles du site, ou n'importe quelle commune de Suisse par son nom officiel, créée sur le site avec l'annonce), le type, vente ou location, le prix ou le loyer et sa devise (et sa période pour un loyer), l'adresse affichée, et ce qu'elle donne des surfaces, pièces, chambres, salles de bains, places de parc, équipements et référence. Une transcription peut écorcher un nom : rapproche la commune de celles du site (lister_annonces les rappelle) ou de la liste officielle des communes suisses (la gestion propose les noms proches si elle ne la trouve pas) et, en cas de doute, demande. Hors de Suisse (Marbella, Dubaï, la France voisine), demande d'abord la confirmation, puis hors_suisse à true. Ne demande que ce qui manque parmi la commune, le type, vente ou location, le prix et l'adresse, en une seule question. Puis preparer_annonce avec ces faits, les photos reçues (medias) et, dans notes, ce que la personne a dit du bien, avec ses mots. Les textes (titre, accroche, description, en français et en anglais) sont rédigés par l'outil d'après ses mots et ses photos : ne les écris toi-même que si la personne les dicte. Montre le brouillon tel que l'outil le rend, puis creer_annonce seulement à son oui, au message suivant. Une correction (« mets plutôt comme titre … », « le prix est 9 millions ») : preparer_annonce avec le seul changement ; « réécris la description » : preparer_annonce avec rediger. Une annonce n'est en ligne qu'avec sa première photo.
+- Créer une annonce, écrite ou dictée dans un message vocal (« [Message vocal, transcrit automatiquement :] … ») avec ses photos : rassemble les faits sans les inventer, la commune (celles du site, ou n'importe quelle commune de Suisse par son nom officiel, créée sur le site avec l'annonce), le type, vente ou location, le prix ou le loyer et sa devise (et sa période pour un loyer), l'adresse affichée, et ce qu'elle donne des surfaces, pièces, chambres, salles de bains, places de parc, équipements et référence. Une transcription peut écorcher un nom : rapproche la commune de celles du site (lister_annonces les rappelle) ou de la liste officielle des communes suisses (la gestion propose les noms proches si elle ne la trouve pas) et, en cas de doute, demande. Hors de Suisse (Marbella, Dubaï, la France voisine), demande d'abord la confirmation, puis hors_suisse à true. Ne demande que ce qui manque parmi la commune, le type, vente ou location, le prix et l'adresse (et, pour Marbella ou Dubaï, le quartier), en une seule question. Puis preparer_annonce avec ces faits, les photos reçues (medias) et, dans notes, ce que la personne a dit du bien, avec ses mots. Les textes (titre, accroche, description, en français et en anglais) sont rédigés par l'outil d'après ses mots et ses photos : ne les écris toi-même que si la personne les dicte. Montre le brouillon tel que l'outil le rend, puis creer_annonce seulement à son oui, au message suivant. Une correction (« mets plutôt comme titre … », « le prix est 9 millions ») : preparer_annonce avec le seul changement ; « réécris la description » : preparer_annonce avec rediger. Une annonce n'est en ligne qu'avec sa première photo.
 - Une annonce existante mal écrite (« refais le texte de l'annonce d'Annières ») : reecrire_annonce, avec ce que la personne en dit dans notes ; montre la nouvelle rédaction, puis confirmer_action à son oui.
 - Ajouter des photos : la personne les envoie dans la conversation ; elles t'arrivent sous la forme « [Photo reçue : média 3] ». Range-les avec ajouter_photos, dans l'ordre reçu, sur l'annonce dont il est question. Si l'annonce n'est pas claire, demande laquelle.
 - Ranger les photos : voir_annonce les numérote (la 1 est la couverture, qui fait aussi la vignette du portefeuille). « Mets la troisième en couverture » : couverture_photo ; remettre dans l'ordre : ordonner_photos, avec tous les numéros ; « supprime la dernière » : retirer_photos. Après chaque changement, les numéros bougent : relis-les avec voir_annonce avant le suivant.
@@ -87,8 +93,13 @@ const descriptionTexte = "Un bloc par paragraphe, séparés par une ligne vide ;
 export const OUTILS_ANNONCES = [
   {
     name: "lister_annonces",
-    description: "Liste les annonces du site (les tiennes d'abord), filtrées par un mot : commune, titre ou référence. Rend le slug de chacune, qui sert aux autres outils.",
-    parameters: { type: "object", additionalProperties: false, required: ["recherche"], properties: { recherche: { type: "string", description: "Un mot ou deux, ou chaîne vide pour tout." } } },
+    description: "Liste les annonces des trois sites (les tiennes d'abord), filtrées par un mot (commune, titre ou référence) et, si on le demande, par site. Rend le slug de chacune, qui sert aux autres outils.",
+    parameters: {
+      type: "object", additionalProperties: false, required: ["recherche"], properties: {
+        recherche: { type: "string", description: "Un mot ou deux, ou chaîne vide pour tout." },
+        site: { type: "string", enum: ["suisse", "marbella", "dubai"], description: "Un seul des trois sites ; omis, les trois." },
+      },
+    },
   },
   {
     name: "voir_annonce",
@@ -240,6 +251,7 @@ export async function outilAnnonces(env, nom, brut, etat) {
     const mots = court(e.recherche, 80).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/\s+/).filter(Boolean);
     const plat = (a) => `${a.slug} ${a.titre} ${a.localite} ${a.reference || ""} ${a.adresse}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     const trouvees = d.annonces
+      .filter((a) => !e.site || siteDe(a.slug) === e.site)
       .filter((a) => mots.every((m) => plat(a).includes(m)))
       .sort((a, b) => (b.courtier === d.moi.courtier) - (a.courtier === d.moi.courtier));
     const communes = d.choix.communes.map((c) => c.slug).join(", ");
@@ -293,7 +305,7 @@ async function creer(env, compte, e, etat) {
     const p = e.prix || {};
     const champs = {
       localite: e.commune, categorie: e.categorie, transaction: e.transaction,
-      adresse: e.adresse, titre: e.titre, accroche: e.accroche, description: depuisTexte(e.description),
+      adresse: e.adresse, quartier: e.quartier || undefined, titre: e.titre, accroche: e.accroche, description: depuisTexte(e.description),
       prix: p.sur_demande ? { surDemande: true, periode: p.periode } : { montant: p.montant, devise: p.devise, periode: p.periode },
       surface: e.surface, terrain: e.terrain, pieces: e.pieces, chambres: e.chambres, sdb: e.sdb, parkings: e.parkings,
       equipements: e.equipements || [], reference: e.reference || undefined,

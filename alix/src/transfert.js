@@ -7,7 +7,7 @@
 // (GET /api/gestion/annonces/<slug>/acces), qui ne le donne qu'au courtier du
 // bien ou à un admin ; jamais celui du site (Julien, 13.11.2026). Il ne passe
 // que dans le message envoyé : DeepSeek ne le voit pas.
-import { gestion } from "./gestion.js";
+import { gestion, lienFiche, siteOuvert } from "./gestion.js";
 import { envoyerTexte } from "./meta.js";
 import { sansArtefacts } from "./typographie.js";
 
@@ -46,7 +46,7 @@ export async function messageClient(env, e, etat, fichePdf) {
   const slug = encodeURIComponent(e.slug);
   const { fiche } = await gestion(env, etat.compte, "GET", `/annonces/${slug}/fiche?langue=${langue}`);
   const acces = await gestion(env, etat.compte, "GET", `/annonces/${slug}/acces`);
-  const lien = `${env.GESTION_URL.replace(/\/$/, "")}${langue === "en" ? "/en" : ""}/property/${e.slug}`;
+  const lien = lienFiche(env, e.slug, langue);
   if (acces.prive && !acces.motDePasse) throw new Error("ce bien est verrouillé mais sans mot de passe enregistré : propose acces_annonce (changer)");
   await envoyerTexte(env, etat.numero, texteClient(fiche, { lien, motDePasse: acces.prive ? acces.motDePasse : null, langue }));
   const avecFiche = e.fiche !== false;
@@ -54,6 +54,7 @@ export async function messageClient(env, e, etat, fichePdf) {
   return [
     `Message à transférer envoyé dans la conversation${avecFiche ? ", puis la fiche PDF" : ""}${acces.prive ? ", avec le mot de passe du bien" : ""}.`,
     "Dis-le en une phrase, sans répéter le message ni aucun mot de passe.",
-    acces.prive ? "" : "Ajoute que le lien demande aussi le mot de passe du site, qu'il joint lui-même.",
+    // Marbella et Dubaï sont publics : leur lien s'ouvre sans mot de passe.
+    acces.prive || siteOuvert(env, e.slug) ? "" : "Ajoute que le lien demande aussi le mot de passe du site, qu'il joint lui-même.",
   ].filter(Boolean).join(" ");
 }

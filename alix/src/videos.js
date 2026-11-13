@@ -13,7 +13,7 @@
 // sans sa porte. Une MP4 de 16 Mo au plus part en vidéo (elle se lit dans la
 // conversation) ; au-delà, ou dans un autre format, en document : le fichier
 // d'origine, sans aucune compression, jusqu'à 100 Mo.
-import { court, gestion } from "./gestion.js";
+import { court, gestion, lienFiche } from "./gestion.js";
 import { envoyerDocumentLien, envoyerTexte, envoyerVideoLien, fluxMedia } from "./meta.js";
 import { sansArtefacts } from "./typographie.js";
 
@@ -140,7 +140,7 @@ export async function outilVideos(env, nom, e, etat) {
   const toutes = (a.videos || []).map(([ref, titre], i) => ({ n: i + 1, ref, titre }));
   const choisies = e.numero ? toutes.filter((v) => v.n === e.numero) : toutes.slice(0, 3);
   if (!choisies.length) return toutes.length ? `Pas de vidéo ${e.numero} : l'annonce en a ${toutes.length}.` : `« ${a.titre} » n'a pas de vidéo.`;
-  const fiche = `${env.GESTION_URL.replace(/\/$/, "")}/property/${a.slug}`;
+  const fiche = lienFiche(env, a.slug);
   const faits = [];
   for (const v of choisies) {
     const legende = sansArtefacts(`${a.titre}, ${a.localite} : ${v.titre}`);

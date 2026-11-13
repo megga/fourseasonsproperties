@@ -60,3 +60,27 @@ test("ni tiret long ni point médian dans le message, et l'outil est proposé à
   reseau({ prive: false, motDePasse: null });
   assert.match(await outilAnnonces(ENV, "message_client", { slug: "cologny-villa", langue: "fr", fiche: false }, etat), /Message à transférer envoyé/);
 });
+
+test("un bien de Marbella : le lien mène à son site, public, sans parler du mot de passe du site", async () => {
+  const requetes = reseau({ prive: false });
+  const env = { ...ENV, SITE_MARBELLA: "https://fsp-marbella.pages.dev/" };
+  const r = await messageClient(env, { slug: "marbella-villa-olie", langue: "en", fiche: false }, etat, async () => {});
+  const envoye = JSON.parse(requetes.find((q) => q.url.startsWith("https://graph.facebook.com/")).corps);
+  assert.match(envoye.text.body, /\nhttps:\/\/fsp-marbella\.pages\.dev\/en\/property\/marbella-villa-olie$/);
+  assert.doesNotMatch(r, /mot de passe du site/);
+  // La gestion reste celle du site principal.
+  assert.ok(requetes.some((q) => q.url.startsWith("https://fourseasonsproperties.ch/api/gestion/annonces/marbella-villa-olie/")));
+});
+
+test("les trois sites : chaque bien sur le sien, le site suisse par défaut", async () => {
+  const { siteDe, lienFiche, siteOuvert, nomDuSite } = await import("../src/gestion.js");
+  const env = { GESTION_URL: "https://fourseasonsproperties.ch/", SITE_MARBELLA: "https://fsp-marbella.pages.dev", SITE_DUBAI: "https://fsp-dubai.pages.dev" };
+  assert.deepEqual(["marbella-villa-olie", "dubai-the-acres", "cologny-villa", "chamonix-triplex"].map(siteDe), ["marbella", "dubai", "suisse", "suisse"]);
+  assert.equal(lienFiche(env, "dubai-the-acres"), "https://fsp-dubai.pages.dev/property/dubai-the-acres");
+  assert.equal(lienFiche(env, "cologny-villa", "en"), "https://fourseasonsproperties.ch/en/property/cologny-villa");
+  assert.equal(siteOuvert(env, "marbella-villa-olie"), true);
+  assert.equal(siteOuvert(env, "cologny-villa"), false);
+  assert.equal(nomDuSite(env, "marbella-villa-olie"), "fsp-marbella.pages.dev");
+  // Sans adresse propre réglée, un bien de Marbella reste sur le site principal.
+  assert.equal(lienFiche({ GESTION_URL: env.GESTION_URL }, "marbella-villa-olie"), "https://fourseasonsproperties.ch/property/marbella-villa-olie");
+});

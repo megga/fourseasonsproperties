@@ -184,6 +184,10 @@ cas("un homonyme avec son canton : à son nom complet", res.status === 201 && re
 const annecyConnue = connues.has("annecy");
 res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, localite: "Annecy", hors_suisse: true } } });
 cas("hors de Suisse, confirmé : tel qu'écrit", res.status === 201 && res.corps.annonce.localite_slug === "annecy" && (annecyConnue || res.corps.communeCreee === "Annecy"));
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, localite: "Marbella", hors_suisse: true, quartier: "Nueva Andalucía" } } });
+cas("Marbella : le quartier devient un détail, montré par son site à la place de l'adresse", res.status === 201
+  && res.corps.annonce.localite_slug === "marbella" && res.corps.annonce.slug.startsWith("marbella-")
+  && res.corps.annonce.details.some(([l, v]) => l === "Quartier" && v === "Nueva Andalucía"));
 const lea = await connecter("lea@fourseasonsproperties.ch");
 res = await appel("/api/gestion/annonces", { methode: "POST", entetes: lea, corps: { champs: { ...NOUVELLE, courtier: "gregory-lyonnet" } } });
 cas("un courtier crée depuis la gestion, toujours à son nom", res.status === 201 && res.corps.annonce.courtier === "lea-frossard");

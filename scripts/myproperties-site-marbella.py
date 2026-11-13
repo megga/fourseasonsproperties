@@ -176,12 +176,13 @@ def valeur(annonce, cle, langue):
 
 
 def lieu(annonce):
+    """Le quartier d'un bien de Marbella ou de Dubaï, sinon sa commune : jamais une adresse."""
     if PRINCIPAL:
         return annonce["localite"]
     for k, v in annonce["details"]:
         if k == "Quartier" and v:
             return v
-    return annonce["adresse"].split(",")[0]
+    return annonce["localite"]
 
 
 def carte_verrouillee(annonce, langue):
@@ -303,7 +304,7 @@ def fiche(relatif, annonce, langue, quartiers):
     soup.body.attrs = {}
     chemin = f"/property/{annonce['slug']}"
     corps = FICHE.corps(annonce, langue, quartiers, langues(chemin, langue), accroche=SITE["accroche"],
-                        lieu=lieu(annonce) if PRINCIPAL else None, mapbox=MAPBOX or None).replace("{DOMAINE}", DOMAINE)
+                        lieu=lieu(annonce), mapbox=MAPBOX or None).replace("{DOMAINE}", DOMAINE)
     soup.body.append(BeautifulSoup(corps, "html.parser"))
     habille(soup, script=True)
     ecrire(relatif, str(soup))
