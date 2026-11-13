@@ -16,8 +16,8 @@ ESC = html.escape
 # « paragraph-large mg-top-small », l'encart « error-message-wrapper » et le
 # champ caché « path ». La vidéo vient du site Marbella, public : le .ch
 # n'ouvre rien de plus avant le mot de passe.
-ACCES_VIDEO = "https://fsp-marbella.pages.dev/videos/marbella-villa-liora.mp4"
-ACCES_AFFICHE = "https://fsp-marbella.pages.dev/images/marbella-villa-liora-01.jpg"
+ACCES_VIDEO = "https://fspmarbella.com/videos/marbella-villa-liora.mp4"
+ACCES_AFFICHE = "https://fspmarbella.com/images/marbella-villa-liora-01.jpg"
 ACCES_STYLE = """
 @font-face{font-family:'FSP Poppins';font-weight:400;font-display:swap;src:url(/fonts/poppins-400-latin.woff2) format('woff2')}
 @font-face{font-family:'FSP Poppins';font-weight:500;font-display:swap;src:url(/fonts/poppins-500-latin.woff2) format('woff2')}
