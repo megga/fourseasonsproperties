@@ -262,8 +262,9 @@ def langues(chemin_fr, langue):
     return f'<a href="{chemin_fr}" hreflang="fr" lang="fr">FR</a><span aria-current="true">EN</span>'
 
 
-def pied(chemin_fr, langue):
-    return f'<footer class="mb-pied"><p>{DOMAINE}</p><nav class="mb-langue" aria-label="Langue">{langues(chemin_fr, langue)}</nav></footer>'
+def pied():
+    """Le pied de l'accueil, sans choix de langue (Julien, 14.11.2026)."""
+    return f'<footer class="mb-pied"><p>{DOMAINE}</p></footer>'
 
 
 def habille(soup, script=False):
@@ -296,14 +297,14 @@ def accueil(relatif, biens, langue):
         sys.exit(f"{relatif} : pas de <body>")
     soup.body.clear()
     soup.body.append(BeautifulSoup(f"""
-<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>{bienvenue(langue, prefixe)}
+<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a></div></header>{bienvenue(langue, prefixe)}
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
 {TRI.barre(langue)}
 <div class="mb-grille">{''.join(carte(a, langue, i) for i, a in enumerate(biens))}
 </div>
 </main>
-{pied("/", langue)}""", "html.parser"))
+{pied()}""", "html.parser"))
     habille(soup)
     soup.body.append(soup.new_tag("script", src="/js/myproperties-grille.js", defer=""))
     if t["titre"]:
