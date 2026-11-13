@@ -22,7 +22,7 @@ const { CAS, GREG } = await import("./cas.mjs");
 const arg = (nom, defaut) => (process.argv.includes(`--${nom}`) ? process.argv[process.argv.indexOf(`--${nom}`) + 1] : defaut);
 const MODELE = arg("modele", "claude-sonnet-5-5");
 const EFFORT = arg("effort", "medium");
-const JUGE = arg("juge", "claude-opus-5-5");
+const JUGE = arg("juge", "claude-sonnet-5-5"); // Sonnet, pas Opus : Opus coûte trop (Julien, 13.11.2026)
 const RAPPORT = arg("rapport", null);
 const CHOIX = arg("cas", null)?.split(",");
 const CLE = process.env.ANTHROPIC_API_KEY
