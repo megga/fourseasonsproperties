@@ -99,7 +99,7 @@ export async function pourLaVoix(env, ecrit, envoi = fetch, entendu = "", humeur
       headers: { authorization: `Bearer ${env.DEEPSEEK_API_KEY}`, "content-type": "application/json" },
       signal: AbortSignal.timeout(12_000),
       body: JSON.stringify({
-        model: env.MODELE, max_tokens: 600, temperature: 0.7,
+        model: env.MODELE_ORAL || env.MODELE, max_tokens: 600, temperature: 0.7,
         messages: [
           { role: "system", content: CONSIGNES_ORAL + auditeur + (balisesActives(env) ? CONSIGNES_BALISES : "") },
           { role: "user", content: (entendu ? `La personne : « ${String(entendu).slice(0, 1500)} »\n` : "") + (humeurDite(humeur) ? `Son humeur, entendue dans sa voix : ${humeurDite(humeur)}.\n` : "") + `Écrit : « ${ecrit} »` },

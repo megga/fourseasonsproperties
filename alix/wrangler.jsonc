@@ -72,6 +72,10 @@
     // bonne qualité » : Pro, pour la conversation, l'oral et les réponses
     // préparées. Retour : « deepseek-flash ».
     "MODELE": "deepseek-v4-pro",
+    // La réécriture d'une réponse pour l'oral (oral.js) : une tâche simple, sur le
+    // chemin du vocal ; le modèle rapide fait gagner quelques secondes (Julien,
+    // 14.11.2026 : « plus vite »). Vide : MODELE.
+    "MODELE_ORAL": "deepseek-flash",
     // Le modèle de la conversation (Greg, Julien et les partenaires), chez
     // Anthropic (secret ANTHROPIC_API_KEY) : Claude Sonnet 5.5, choisi par
     // Julien le 12.11.2026 après un essai sur 18 cas (17 réussis, comme Haiku

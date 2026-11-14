@@ -411,11 +411,14 @@ export class Conversation extends Agent {
     if (attente.every(gere)) return; // seulement des boutons ou des choix : rien d'autre à dire
     attente = attente.filter((a) => !gere(a));
 
+    // Le temps de chaque étape d'un vocal, dans les journaux, pour savoir où il passe.
+    const t0 = Date.now(), temps = {};
     for (const a of attente) {
       if (!a.vocal) continue;
       const { texte: dit, humeur } = await ecouterVocal(env, a.vocal, { autorisees: ["fr", "en", "es"] }).catch((e) => (console.error("vocal", e.message), {}));
       if (dit) Object.assign(a, { texte: dit, transcrit: true, humeur });
     }
+    temps.ecoute = Date.now() - t0;
 
     const vocal = attente.some((a) => a.transcrit);
     // L'humeur du dernier vocal (humeur.js) : la réponse et la voix s'y accordent.
@@ -476,9 +479,12 @@ export class Conversation extends Agent {
     // texte suit s'il porte un lien, un e-mail, un numéro ou une référence, si
     // la personne a demandé l'écrit, ou si le vocal n'a pas pu partir. Le
     // texte prend la mise en forme de WhatsApp (pourWhatsApp).
+    temps.reponse = Date.now() - t0 - temps.ecoute;
     const dite = pourWhatsApp(sansArtefacts(reponse || SECOURS));
     const orale = vocal && reponse ? await pourLaVoix(env, dite, fetch, entendu, humeur) : dite;
+    temps.oral = Date.now() - t0 - temps.ecoute - temps.reponse;
     const parle = vocal && reponse && sePrete(orale) && (await this.parler(numero, orale));
+    if (vocal) console.log("vocal, temps (ms) :", JSON.stringify({ ...temps, voix: Date.now() - t0 - temps.ecoute - temps.reponse - temps.oral, total: Date.now() - t0 }));
     if (!parle || ecrit || aEcrire(dite)) await envoyerTexte(env, numero, dite).catch((e) => console.error("WhatsApp", e.message));
     // Le vocal a proposé le détail par écrit : un oui au prochain vocal le fait partir.
     session.annonces.offreEcrit = Boolean(parle && !ecrit && OFFRE_ECRIT.test(orale));
