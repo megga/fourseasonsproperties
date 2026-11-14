@@ -115,23 +115,37 @@ export async function synthetiser(env, texte, envoi = fetch) {
 const ELEVENLABS = "https://api.elevenlabs.io/v1/text-to-speech/";
 export const FORMAT_ELEVENLABS = "opus_48000_64";
 
-export async function synthetiserElevenLabs(env, texte, envoi = fetch, voix = env.ELEVENLABS_VOIX) {
-  const r = await envoi(`${ELEVENLABS}${encodeURIComponent(voix)}?output_format=${FORMAT_ELEVENLABS}`, {
+// LA LANGUE EST IMPOSÉE (Julien, 14.11.2026 : « elle prend un accent québécois, il faut qu'elle
+// tienne son accent français »). Sans langue, le modèle devine le parler d'après le style du
+// texte : un français familier, au tutoiement, glissait vers l'accent québécois. language_code
+// l'oblige à lire du français de France. Si le modèle refuse ce réglage (400 ou 422), on relit
+// sans, et on le journalise.
+const LANGUES_VOIX = new Set(["fr", "en", "es"]);
+
+export async function synthetiserElevenLabs(env, texte, envoi = fetch, voix = env.ELEVENLABS_VOIX, lang = "") {
+  const corps = {
+    text: dUnTenant(balisesActives(env) ? balisesPermises(aDire(texte)) : aDire(sansBalises(texte))),
+    model_id: env.ELEVENLABS_MODELE || "eleven_multilingual_v2",
+    voice_settings: reglagesVoix(env),
+  };
+  const appeler = (c) => envoi(`${ELEVENLABS}${encodeURIComponent(voix)}?output_format=${FORMAT_ELEVENLABS}`, {
     method: "POST",
     headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "content-type": "application/json" },
-    body: JSON.stringify({
-      text: dUnTenant(balisesActives(env) ? balisesPermises(aDire(texte)) : aDire(sansBalises(texte))),
-      model_id: env.ELEVENLABS_MODELE || "eleven_multilingual_v2",
-      voice_settings: reglagesVoix(env),
-    }),
+    body: JSON.stringify(c),
   });
+  if (!LANGUES_VOIX.has(lang)) return fichier(await appeler(corps), "ElevenLabs");
+  const r = await appeler({ ...corps, language_code: lang });
+  if (r.status === 400 || r.status === 422) {
+    console.error("voix ElevenLabs : langue imposée refusée,", r.status, (await r.text()).slice(0, 200));
+    return fichier(await appeler(corps), "ElevenLabs");
+  }
   return fichier(r, "ElevenLabs");
 }
 
 // La langue d'une réponse : des mots et des lettres qui ne trompent pas.
 const MARQUES_FR = /[àâçéèêëîïôûùüÿœ]|\b(le|la|les|des|du|est|vous|je|nous|une|pour|avec|dans|sur|pas|bonjour|merci|c'est|j'ai)\b/gi;
 const MARQUES_EN = /\b(the|and|you|your|is|are|for|with|this|that|hello|thanks|it's|i'm|have|will)\b/gi;
-const MARQUES_ES = /[¿¡ñ]|\b(el|los|las|una|es|está|estás|son|para|con|por|que|qué|hola|gracias|cómo|como|muy|bien|buenos|buenas|tengo|quiero|puedo|usted)\b/gi;
+const MARQUES_ES = /[¿¡ñ]|\b(el|los|las|una|está|estás|hola|gracias|cómo|muy|buenos|buenas|tengo|quiero|puedo|usted|también|pero|dónde|donde)\b/gi;
 export function langue(texte) {
   const t = String(texte ?? "");
   const fr = (t.match(MARQUES_FR) || []).length, en = (t.match(MARQUES_EN) || []).length, es = (t.match(MARQUES_ES) || []).length;
@@ -154,10 +168,11 @@ export function voixElevenLabs(env, lang) {
 
 /** La réponse dite, avec la voix de sa langue ; Telnyx en secours. */
 export async function dire(env, texte, envoi = fetch) {
-  const voix = voixElevenLabs(env, langue(texte));
+  const lang = langue(texte);
+  const voix = voixElevenLabs(env, lang);
   if (voix) {
     try {
-      return await synthetiserElevenLabs(env, texte, envoi, voix);
+      return await synthetiserElevenLabs(env, texte, envoi, voix, lang);
     } catch (e) {
       if (!avecTelnyx(env)) throw e;
       console.error("voix ElevenLabs, secours Telnyx :", e.message);

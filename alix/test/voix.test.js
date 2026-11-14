@@ -44,7 +44,7 @@ test("ElevenLabs en direct : sa clé, la voix choisie, le modèle multilingue, e
   const r = await dire(env, "It's **done**, the villa is live.", async (url, o) => ((recu = [url, o.headers["xi-api-key"], JSON.parse(o.body)]), new Response(ogg)));
   assert.equal(recu[0], `https://api.elevenlabs.io/v1/text-to-speech/voix123?output_format=${FORMAT_ELEVENLABS}`);
   assert.equal(recu[1], "e");
-  assert.deepEqual(recu[2], { text: "It's done, the villa is live.", model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 1 } });
+  assert.deepEqual(recu[2], { text: "It's done, the villa is live.", model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 1 }, language_code: "en" });
   assert.deepEqual([r.ogg, r.type], [true, "audio/ogg"]);
 });
 
@@ -184,4 +184,32 @@ test("le vocal propose l'écrit, la personne dit oui : le texte part ; un autre 
   envoyes = reseau("Vous en avez cinq à Cologny. Je vous envoie le détail par écrit ?");
   await deuxTours({ ...ENV, AI: { run: async () => ({ text: "" }) } }, { vocal: "V1" }, { vocal: "V1" }, ["Qu'est-ce que j'ai à Cologny ?", "Et à Vandœuvres ?"]);
   assert.deepEqual(envoyes.map((e) => e.depot ?? e.type), ["audio/ogg", "audio", "audio/ogg", "audio"]);
+});
+
+test("la langue de la voix est imposée : du français de France, jamais un accent deviné", async () => {
+  const ogg = new Uint8Array(200); ogg.set([0x4f, 0x67, 0x67, 0x53]);
+  const corps = [];
+  const envoi = async (_u, o) => (corps.push(JSON.parse(o.body)), new Response(ogg));
+  const env = { ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "v", ELEVENLABS_MODELE: "eleven_v4" };
+  await dire(env, "C'est fait, Greg : la villa de Cologny est en ligne, tu veux que je te la transmette ?", envoi);
+  await dire(env, "Hola, ¿cómo estás? Tengo una villa en Marbella.", envoi);
+  assert.deepEqual(corps.map((c) => c.language_code), ["fr", "es"]);
+});
+
+test("un français qui contient « que », « bien » ou « son » reste du français", () => {
+  assert.equal(langue("Bien sûr, je pense que son bien est très demandé et que vous le verrez bientôt."), "fr");
+  assert.equal(langue("Con mucho gusto, ¿quieres que te lo envíe?"), "es");
+});
+
+test("si le modèle refuse la langue imposée (400), la voix est relue sans, et ne tombe pas en panne", async () => {
+  const ogg = new Uint8Array(200); ogg.set([0x4f, 0x67, 0x67, 0x53]);
+  const corps = [];
+  const envoi = async (_u, o) => {
+    const c = JSON.parse(o.body);
+    corps.push(c);
+    return c.language_code ? new Response("language_code non supporté", { status: 400 }) : new Response(ogg);
+  };
+  const r = await dire({ ELEVENLABS_API_KEY: "e", ELEVENLABS_VOIX: "v" }, "C'est fait, la villa est en ligne.", envoi);
+  assert.equal(r.ogg, true);
+  assert.deepEqual(corps.map((c) => c.language_code), ["fr", undefined]);
 });
