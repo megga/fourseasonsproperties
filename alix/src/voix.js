@@ -2,6 +2,8 @@
 // ElevenLabs la lit s'il est réglé, sinon Telnyx (et Telnyx en secours) ; le
 // fichier rendu en Ogg/Opus part comme un vocal WhatsApp, un autre format
 // comme un audio ordinaire. Sans aucune voix réglée, Alix répond par écrit.
+import { sansNomDeFamille } from "./typographie.js";
+
 const ADRESSE = "https://api.telnyx.com/v2/text-to-speech/speech";
 export const FORMAT = "ogg-48khz-16bit-mono-opus";
 const MAX = 1200; // au-delà, une réponse se lit mieux qu'elle ne s'écoute
@@ -42,7 +44,7 @@ export const dUnTenant = (texte) => String(texte ?? "")
 
 /** Le texte prononcé : sans liens, sans mise en forme, sans émojis. */
 export function aDire(texte) {
-  return String(texte ?? "")
+  return sansNomDeFamille(String(texte ?? ""))
     .replace(new RegExp(LIEN.source, "gi"), "")
     .replace(/[*_~`#>]/g, "")
     .replace(/\p{Extended_Pictographic}️?/gu, "")

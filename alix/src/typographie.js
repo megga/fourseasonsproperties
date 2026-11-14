@@ -22,6 +22,14 @@ const NOM_DE_FAMILLE = /(?:\b(?:Gr[ée]gory|Gregory|Greg|M\.|Monsieur|Mr\.?)\s+)
 /** Greg, jamais son nom de famille : pour ce qu'Alix dit en son nom, pas la signature d'un courriel qu'il enverra lui-même. */
 export const sansNomDeFamille = (texte) => (typeof texte === "string" ? texte.replace(NOM_DE_FAMILLE, "Greg") : texte);
 
+/** Chaque chaîne d'un message, à toute profondeur : texte, variables d'un modèle, légende, liste, carrousel. */
+export function sansNomDeFamilleProfond(valeur) {
+  if (typeof valeur === "string") return sansNomDeFamille(valeur);
+  if (Array.isArray(valeur)) return valeur.map(sansNomDeFamilleProfond);
+  if (valeur && typeof valeur === "object") return Object.fromEntries(Object.entries(valeur).map(([k, v]) => [k, sansNomDeFamilleProfond(v)]));
+  return valeur;
+}
+
 export function sansArtefacts(texte) {
   if (typeof texte !== "string" || !/[—–·]/.test(texte)) return texte;
   return texte
