@@ -82,7 +82,10 @@ export const CONSIGNES_BALISES = `
 Ta voix sait jouer des indications entre crochets, en anglais, placées juste avant la phrase qu'elles colorent : ${BALISES.map((b) => `[${b}]`).join(", ")}. Au plus une par réplique, au début d'une phrase, seulement quand elle sert le ton (par exemple [softly] pour une personne fatiguée, [cheerfully] pour une bonne nouvelle) ; le plus souvent aucune. Jamais d'autre crochet.`;
 
 /** Le texte à dire ; la réponse écrite si DeepSeek ne répond pas ou rend n'importe quoi. */
-export async function pourLaVoix(env, ecrit, envoi = fetch, entendu = "", humeur = null) {
+// Pour un visiteur (un client, un propriétaire, un agent) : la consigne parle d'un courtier, on la recadre.
+export const AUDITEUR_VISITEUR = "\n\nIci, Alix ne parle pas à un courtier : elle parle à une personne qui a écrit à Four Seasons Properties (un client, un propriétaire, un agent). Elle la vouvoie en français et parle de Greg à la troisième personne, comme du conseiller qui la rappellera.";
+
+export async function pourLaVoix(env, ecrit, envoi = fetch, entendu = "", humeur = null, auditeur = "") {
   if (!env.DEEPSEEK_API_KEY || !ecrit) return ecrit;
   try {
     const r = await envoi(DEEPSEEK, {
@@ -92,7 +95,7 @@ export async function pourLaVoix(env, ecrit, envoi = fetch, entendu = "", humeur
       body: JSON.stringify({
         model: env.MODELE, max_tokens: 600, temperature: 0.7,
         messages: [
-          { role: "system", content: CONSIGNES_ORAL + (balisesActives(env) ? CONSIGNES_BALISES : "") },
+          { role: "system", content: CONSIGNES_ORAL + auditeur + (balisesActives(env) ? CONSIGNES_BALISES : "") },
           { role: "user", content: (entendu ? `La personne : « ${String(entendu).slice(0, 1500)} »\n` : "") + (humeurDite(humeur) ? `Son humeur, entendue dans sa voix : ${humeurDite(humeur)}.\n` : "") + `Écrit : « ${ecrit} »` },
         ],
       }),

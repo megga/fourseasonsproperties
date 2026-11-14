@@ -112,3 +112,13 @@ test("un vocal de Greg : transcrit et écouté d'un seul téléchargement, puis 
   assert.equal(appels.voix[0].text, "[calmly] C'est noté, je m'en occupe.");
   assert.equal(appels.voix[0].model_id, "eleven_v3");
 });
+
+test("la réplique orale d'un visiteur : la consigne dit qu'Alix ne parle pas à un courtier", async () => {
+  const { AUDITEUR_VISITEUR } = await import("../src/oral.js");
+  let recu;
+  const envoi = async (u, o) => ((recu = JSON.parse(o.body)), Response.json({ choices: [{ message: { content: "Hola, Greg le llamará mañana." } }] }));
+  const dit = await pourLaVoix({ DEEPSEEK_API_KEY: "k" }, "Hola, Greg le llamará mañana.", envoi, "Hola", null, AUDITEUR_VISITEUR);
+  assert.equal(recu.messages[0].content, CONSIGNES_ORAL + AUDITEUR_VISITEUR);
+  assert.match(AUDITEUR_VISITEUR, /ne parle pas à un courtier/);
+  assert.equal(dit, "Hola, Greg le llamará mañana.");
+});
