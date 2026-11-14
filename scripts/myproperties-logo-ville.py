@@ -20,7 +20,7 @@ import sys
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GABARIT = os.path.join(RACINE, "templates", "myproperties")
-VILLES = {"geneve": "Geneva", "dubai": "Dubai", "marbella": "Marbella"}
+VILLES = {"geneve": "Four Seasons Properties Geneva", "dubai": "Four Seasons Properties Dubai", "marbella": "Four Seasons Properties Marbella"}
 LOGOS = {  # modèle -> (nom du fichier avec {v}, couleur du texte)
     "images/65c68ba94f399f9196cc2242_logo-light-mode.svg": ("images/65c68ba94f399f9196cc2242_logo-light-mode-{v}.svg", "#232327"),
     "images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg": ("images/65c68ba9c5c43c52f3496be5_logo-dark-mode-{v}.svg", "white"),
