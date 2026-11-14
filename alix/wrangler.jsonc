@@ -56,14 +56,15 @@
     { "tag": "v4", "new_sqlite_classes": ["Marche"] }
   ],
   "vars": {
-    // Le numéro d'Alix, +1 650 710 7070, dans l'API Cloud (WhatsApp Manager › Numéros).
-    // Le numéro dédié à Four Seasons venu, son identifiant ici, et NUMERO_DEDIE à « oui ».
+    // Le numéro d'Alix, +1 650 710 7070, dans l'API Cloud (WhatsApp Manager › Numéros) :
+    // le numéro de Four Seasons, dédié depuis le 14.11.2026.
     "META_NUMERO_ID": "1391058037432148",
     // « oui » : le numéro est à Four Seasons seul. Tout ce qui y arrive est pour
-    // Alix : Greg et Julien, les partenaires de Greg, et un refus poli aux
-    // inconnus. Vide (aujourd'hui, numéro partagé avec le support MEGGA) :
-    // seuls ANNONCES_COMPTES, et les partenaires ne peuvent pas encore écrire.
-    "NUMERO_DEDIE": "",
+    // Alix : Greg et Julien, les partenaires de Greg, et les visiteurs. Depuis
+    // le 14.11.2026 (Julien : « 7070 pour FSP »), le support MEGGA a son propre
+    // numéro et megga-whatsapp fait suivre ici tout le 7070. Vide : numéro
+    // partagé, seuls ANNONCES_COMPTES.
+    "NUMERO_DEDIE": "oui",
     "GRAPH": "v26.0",
     // Le modèle de DeepSeek. Deux sont offerts : « deepseek-flash », le moins
     // cher, et « deepseek-v4-pro », le plus grand (environ quatre fois le prix,
