@@ -30,6 +30,8 @@ import { OUTIL_PARTENAIRE, afficherReference, criteresDe, decrireBien, lireVitri
 import { pourWhatsApp, sansArtefacts } from "../typographie.js";
 import { oublier, rappelFil, resumerFil } from "../fil.js";
 import { transcrire } from "../vocal.js";
+import { langue } from "../voix.js";
+import { delaiSuivi, prevenirVisiteur, texteSuivi } from "./suivi.js";
 
 const REGROUPEMENT = 3;
 const INACTIVITE = 12 * 3600_000;
@@ -71,6 +73,7 @@ export const OUTILS_VISITEUR = [
       required: ["question"],
       properties: {
         question: { type: "string", description: "La question, claire et complète pour Greg, avec la référence du bien s'il y en a un." },
+        sujet: { type: "string", description: "Ce que concerne la demande, en quelques mots, dans la langue de la personne, pour lui dire plus tard que Greg l'a bien reçue (« la villa MBOL-1E00 à Marbella »)." },
       },
     },
   },
@@ -209,6 +212,32 @@ export class ConversationVisiteur extends Agent {
     return "livree";
   }
 
+  /** Greg s'en charge lui-même (« je l'appelle ») : plus de suivi pour cette question. */
+  async prise({ id }) {
+    const s = this.ctx.storage;
+    const etat = (await s.get("etat")) ?? {};
+    etat.questions = (etat.questions || []).map((q) => (q.id === id ? { ...q, prise: true } : q));
+    await s.put("etat", etat);
+  }
+
+  /** Tâche du SDK : Greg n'a pas répondu à la question `id`, le visiteur est prévenu, une fois. */
+  async suivreQuestion({ id }) {
+    const s = this.ctx.storage;
+    const etat = (await s.get("etat")) ?? {};
+    const q = (etat.questions || []).find((x) => x.id === id);
+    const numero = await s.get("numero");
+    if (!q || q.reponse || q.prise || q.prevenu || !numero) return;
+    const r = await prevenirVisiteur(this.env, { numero, entrant: await s.get("entrant"), langue: etat.langue, sujet: q.sujet }).catch((e) => (console.error("suivi", e.message), null));
+    if (!r) return;
+    q.prevenu = Date.now();
+    await s.put("etat", etat);
+    const session = await s.get("session");
+    if (session) {
+      session.historique.push({ role: "assistant", content: texteSuivi(etat.langue, q.sujet) });
+      await s.put("session", session);
+    }
+  }
+
   async lireAttente() {
     const s = this.ctx.storage;
     const attente = (await s.get("attente")) ?? [];
@@ -259,6 +288,7 @@ export class ConversationVisiteur extends Agent {
       session = { historique: [], derniere: 0 };
     } else if (session.historique.length > LONGUEUR) session.historique = await oublier(s, session.historique, 4);
     const etat = (await s.get("etat")) ?? {};
+    etat.langue = langue(texte);
     const avant = session.historique.length;
     session.historique.push({ role: "user", content: texte }, { role: "system", content: contexteVisiteur(etat, maintenant) });
 
@@ -324,7 +354,9 @@ export class ConversationVisiteur extends Agent {
       const id = [...crypto.getRandomValues(new Uint8Array(3))].map((o) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[o % 32]).join("");
       const qui = etat.contact ? { nom: etat.contact.nom, profil: etat.contact.profil } : { nom: "", profil: "" };
       const r = await (await conversationDe(env, greg)).visiteur({ genre: "question", id, numero, question, ...qui, greg });
-      etat.questions = [...(etat.questions || []), { id, question }].slice(-5);
+      etat.questions = [...(etat.questions || []), { id, question, sujet: court(e.sujet, 120) }].slice(-5);
+      // Six heures sans nouvelles de Greg : le visiteur est prévenu (suivi.js).
+      await this.schedule(delaiSuivi(), "suivreQuestion", { id });
       return r === "attente" ? "Question gardée pour Greg : il la verra dès qu'il ouvrira WhatsApp. Dis-lui que tu reviens vers elle dès qu'il a répondu." : "Question posée à Greg sur son WhatsApp. Dis-lui que tu reviens vers elle dès qu'il a répondu.";
     }
     throw new Error(`outil inconnu : ${nom}`);
