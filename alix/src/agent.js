@@ -87,7 +87,7 @@ async function appelClaude(client, conf, { historique, consignes, rappel, outils
     betas: [LIAISON],
     system: [{ type: "text", text: consignes, cache_control: { type: "ephemeral" } }, ...(rappel ? [{ type: "text", text: rappel }] : [])],
     messages: versClaude(historique),
-    tools: outils.map((f) => ({ name: f.name, description: f.description, input_schema: f.parameters })),
+    ...(outils.length ? { tools: outils.map((f) => ({ name: f.name, description: f.description, input_schema: f.parameters })) } : {}),
     thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
     output_config: { effort: conf.effort },
     cache_control: { type: "ephemeral" },
@@ -117,7 +117,7 @@ async function appelDeepSeek(envoi, { cle, modele, historique, consignes, rappel
       max_tokens: 4000,
       thinking: { type: "disabled" },
       messages: [{ role: "system", content: [consignes, rappel].filter(Boolean).join("\n\n") }, ...historique.map(({ claude, ...m }) => m)],
-      tools: outils.map((f) => ({ type: "function", function: f })),
+      ...(outils.length ? { tools: outils.map((f) => ({ type: "function", function: f })) } : {}),
     }),
   });
   if (!r.ok) throw new Error(`DeepSeek ${r.status} ${(await r.text()).slice(0, 300)}`);
@@ -126,6 +126,21 @@ async function appelDeepSeek(envoi, { cle, modele, historique, consignes, rappel
   const appels = m.tool_calls ?? [];
   return { message: { role: "assistant", content: m.content ?? "", ...(appels.length ? { tool_calls: appels } : {}) }, arret: choix.finish_reason };
 }
+
+// Une réponse doit finir ses phrases (Julien, 14.11.2026 : « Oui je transmets votre », puis
+// plus rien). Deux causes : le texte qui accompagne un appel d'outil n'est qu'une amorce,
+// souvent coupée, et le modèle peut ne rien ajouter après l'outil ; ou il s'arrête net.
+const MOTS_DE_LIAISON = /\b(le|la|les|l'|un|une|des|du|de|d'|votre|vos|ton|ta|tes|son|sa|ses|mon|ma|mes|notre|nos|leur|et|ou|mais|pour|par|avec|dans|sur|à|au|aux|en|que|qui|je|tu|il|elle|nous|vous|the|a|an|your|our|and|or|to|of|for|with|el|la|los|las|su|sus|y|o|para|con|de)$/i;
+/** Vrai si un texte s'arrête au milieu d'une phrase. */
+export function inacheve(texte) {
+  const t = String(texte ?? "").trim();
+  if (!t) return true;
+  if (/https?:\/\/\S+$|www\.\S+$/.test(t)) return false;
+  if (/[.!?…»")\]*_~]$|\p{Extended_Pictographic}️?$/u.test(t)) return false;
+  return MOTS_DE_LIAISON.test(t) || /[,;:\-]$/.test(t) || /\p{L}$/u.test(t);
+}
+export const FINIR = "Consigne : réponds maintenant à la personne, en un message complet, sans outil. Chaque phrase va jusqu'au bout et se termine par un point, un point d'interrogation ou d'exclamation.";
+export const REPRENDRE = "Consigne : ta dernière réponse s'arrête au milieu d'une phrase. Réécris-la en entier, dans la même langue, avec les mêmes faits, en phrases complètes et bien construites, sans outil.";
 
 /**
  * Un tour : rend {texte, arret, modele}. `claude` : claudeDe(env), ou null
@@ -138,6 +153,25 @@ export async function repondre({ cle, modele, historique, executer, envoi = fetc
   const demande = { historique, consignes, rappel, outils };
   let texte = "";
   let qui = client ? claude.modele : modele;
+  // Un dernier appel, sans outil, quand il manque une réponse ou qu'elle est coupée.
+  const conclure = async (consigne) => {
+    historique.push({ role: "system", content: consigne });
+    let r = null;
+    if (client) r = await appelClaude(client, claude, { ...demande, outils: [] }).catch((e) => (console.error("Claude", String(e.message).slice(0, 200)), null));
+    if (!r) r = await appelDeepSeek(envoi, { cle, modele, ...demande, outils: [] }).catch((e) => (console.error("DeepSeek", String(e.message).slice(0, 200)), null));
+    historique.pop();
+    const dit = r?.message?.content?.trim() || "";
+    if (dit) historique.push({ role: "assistant", content: dit });
+    return dit;
+  };
+  const finir = async (arret) => {
+    if (!texte) texte = await conclure(FINIR);
+    if (inacheve(texte)) {
+      const repris = await conclure(REPRENDRE);
+      if (repris && !inacheve(repris)) texte = repris;
+    }
+    return { texte, arret, modele: qui };
+  };
   for (let i = 0; i < tours; i++) {
     let reponse = null;
     if (client) {
@@ -152,8 +186,11 @@ export async function repondre({ cle, modele, historique, executer, envoi = fetc
     if (!reponse) reponse = await appelDeepSeek(envoi, { cle, modele, ...demande });
     const m = reponse.message;
     historique.push(m);
-    if (m.content?.trim()) texte = m.content.trim();
-    if (!m.tool_calls?.length) return { texte, arret: reponse.arret, modele: qui };
+    // Le texte qui accompagne un appel d'outil n'est qu'une amorce : seule la réponse finale compte.
+    if (!m.tool_calls?.length) {
+      texte = m.content?.trim() || "";
+      return finir(reponse.arret);
+    }
     for (const a of m.tool_calls) {
       let contenu;
       try {
@@ -165,5 +202,6 @@ export async function repondre({ cle, modele, historique, executer, envoi = fetc
       historique.push({ role: "tool", tool_call_id: a.id, content: String(contenu) });
     }
   }
-  return { texte, arret: "limite", modele: qui };
+  texte = "";
+  return finir("limite");
 }
