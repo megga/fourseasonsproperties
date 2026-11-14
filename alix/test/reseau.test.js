@@ -120,8 +120,8 @@ test("effet réseau : Marc et Sophie avaient un client pour ça ; une demande ch
   assert.ok(b.corps[0].recherches.every((r) => !("prix" in r) && r.types === "maison"));
   const listes = b.envoyes.filter((e) => e.to === GREG.slice(1) && e.type === "interactive");
   assert.equal(listes.length, 2, "une liste par partenaire, même avec deux recherches");
-  assert.match(texteDe(listes[0]), /^Marc Dupont \(Riviera\) avait un client pour ça : la référence AB2C-D3EF, villa à vendre, Cologny.*qui vient d'entrer en ligne\.\nSa recherche du .* : une maison à vendre, Cologny ou Vandœuvres, budget CHF 9’000’000\.\nQue puis-je lui transmettre \?$/);
-  assert.match(texteDe(listes[1]), /^Sophie Bernard avait un client pour ça/);
+  assert.match(texteDe(listes[0]), /^\*Marc Dupont \(Riviera\) avait un client pour ça\*\n\n\*Sa recherche du [^*]*\*\nUne maison à vendre, Cologny ou Vandœuvres, budget CHF 9’000’000\.\n\n\*Bien qui vient d'entrer en ligne\*\n\*AB2C-D3EF\*\nVilla à vendre, Cologny.*\n\nQue puis-je lui transmettre \?$/s);
+  assert.match(texteDe(listes[1]), /^\*Sophie Bernard avait un client pour ça\*/);
   // Le même bien signalé de nouveau (masqué puis remis, par exemple) : rien de plus.
   await b.registre.signalerBien(BIEN.reference);
   await b.registre.lancer();
@@ -145,7 +145,7 @@ test("règle : « pour Marc, toujours quelques lignes » ; Greg n'est plus solli
   assert.match(texteDe(aMarc), /^Greg vous transmet quelques lignes sur la référence AB2C-D3EF :\nVilla à vendre, Cologny/);
   assert.equal(aGreg.to, GREG.slice(1));
   assert.equal(aGreg.type, "text");
-  assert.equal(texteDe(aGreg), "Marc Dupont demande la référence AB2C-D3EF : villa à vendre, Cologny, 5 chambres, 500 m², terrain 2’000 m².\nVotre règle pour Marc Dupont : toujours quelques lignes.\nEnvoyé : quelques lignes, pour la référence AB2C-D3EF.");
+  assert.equal(texteDe(aGreg), "*Marc Dupont demande une référence*\n\n*Bien*\n*AB2C-D3EF*\nVilla à vendre, Cologny, 5 chambres, 500 m², terrain 2’000 m².\n\n*Ta règle pour Marc Dupont*\nToujours quelques lignes.\n\nEnvoyé : quelques lignes, pour la référence AB2C-D3EF.");
   assert.equal((await b.registre.demande(id)).propositions[0].etat, "livree");
   // « Demande-moi de nouveau » : la liste revient.
   assert.match(await outilPartenaires(b.env, "regle_partenaire", { qui: "marc", regle: "demander" }, qui), /^Plus de règle pour Marc Dupont/);
@@ -165,7 +165,7 @@ test("règle, Greg hors des 24 heures : la note attend son prochain message, l'e
   assert.deepEqual(b.envoyes.map((e) => e.to), [MARC.slice(1)]);
   await b.greg().deposer({ id: "g1", de: GREG, texte: "Bonjour", envoye: Date.now() });
   await b.greg().lancer();
-  assert.match(texteDe(b.envoyes[1]), /^Marc Dupont demande la référence AB2C-D3EF/);
+  assert.match(texteDe(b.envoyes[1]), /^\*Marc Dupont demande une référence\*[\s\S]*\*AB2C-D3EF\*/);
   assert.equal(b.envoyes[1].to, GREG.slice(1));
 });
 

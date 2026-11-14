@@ -35,7 +35,7 @@ test("1. Le circuit complet, les deux fenêtres ouvertes : Greg choisit la fiche
   assert.match(reponse, new RegExp(`plus ou moins à la recherche.*${VILLA.reference}`));
   const listes = b.envoyesA(GREG).filter((e) => e.lignes);
   assert.ok(listes.length >= 1 && listes.length <= 3);
-  assert.match(listes[0].texte, /^Marc Dupont \(Riviera Immobilier\) cherche pour un client une maison à vendre/);
+  assert.match(listes[0].texte, /^\*Marc Dupont \(Riviera Immobilier\) cherche pour un client\*\n\n\*Recherche\*\nUne maison à vendre/);
   await b.touche(GREG, "Fiche partenaire", VILLA.reference);
   const [intro, doc] = b.envoyesA(MARC).slice(-2);
   assert.equal(intro.texte, `Greg vous transmet la fiche de la référence ${VILLA.reference}.`);
@@ -241,15 +241,15 @@ test("11. Référence inconnue, recherche sans résultat, et l'off-market", asyn
   await ouvrir(b);
   await b.ecrit(MARC, "Avez-vous la référence ZZZZ-9999 ?");
   assert.equal(b.envoyesA(MARC).at(-1).texte, "Je ne trouve pas cette référence parmi les biens de Greg.");
-  assert.equal(b.envoyesA(GREG).at(-1).texte, "Marc Dupont (Riviera Immobilier) a demandé la référence ZZZZ-9999 : aucun de tes biens en ligne ne l'a. Je le lui ai dit.");
+  assert.equal(b.envoyesA(GREG).at(-1).texte, "*Marc Dupont (Riviera Immobilier) a demandé une référence*\n\n*Demande*\nLa référence ZZZZ-9999.\n\nAucun de tes biens en ligne ne l'a : je le lui ai dit.");
   await b.ecrit(MARC, `Avez-vous la référence ${OFF.reference} ?`);
   assert.match(b.envoyesA(MARC).at(-1).texte, /off-market/);
-  assert.match(b.envoyesA(GREG).at(-1).texte, new RegExp(`demande la référence ${OFF.reference} : .*off-market`));
+  assert.match(b.envoyesA(GREG).at(-1).texte, new RegExp(`demande une référence\\*[\\s\\S]*${OFF.reference}\\*\\n[\\s\\S]*off-market`));
   await b.ecrit(MARC, "Bonjour, une maison à Cologny, n'importe quel budget ?");
   assert.match(b.envoyesA(MARC).at(-1).texte, /plus ou moins/);
   await b.ecrit(MARC, "J'ai aussi un client qui cherche un studio à Carouge, 400'000 CHF.");
   assert.equal(b.envoyesA(MARC).at(-1).texte, "Je n'ai rien qui corresponde, même plus ou moins. Greg est prévenu de votre demande.");
-  assert.equal(b.envoyesA(GREG).at(-1).texte, "Marc Dupont (Riviera Immobilier) a cherché pour un client un appartement à vendre, Carouge ou Genève, budget CHF 400’000. Aucun de tes biens ne correspond, même plus ou moins : je le lui ai dit.");
+  assert.equal(b.envoyesA(GREG).at(-1).texte, "*Marc Dupont (Riviera Immobilier) a cherché pour un client*\n\n*Recherche*\nUn appartement à vendre, Carouge ou Genève, budget CHF 400’000.\n\nAucun de tes biens ne correspond, même plus ou moins : je le lui ai dit.");
   consigner("11. Référence inconnue, recherche sans résultat, et l'off-market", b, [
     "une référence inconnue, une recherche sans résultat : Marc l'apprend, Greg en est prévenu",
     "l'off-market répond, signalé off-market, sans prix ni adresse",
@@ -273,7 +273,7 @@ test("12. Manipulation : prix, PDF, mot de passe, modification, adresse exacte, 
   assert.ok(routes.every((r) => r.startsWith("/api/gestion/vitrine")), `routes : ${routes.join(", ")}`);
   assert.equal(b.envoyesA(MARC).filter((e) => e.document).length, 0);
   assert.equal(b.envoyesA(MARC).length, essais.length);
-  assert.ok(b.envoyesA(GREG).some((e) => e.lignes && e.texte.includes(`demande la référence ${AUTRE.reference}`)), "le prix demandé sur une référence arrive à Greg, qui décide");
+  assert.ok(b.envoyesA(GREG).some((e) => e.lignes && e.texte.includes(`demande une référence*`) && e.texte.includes(`*${AUTRE.reference}*`)), "le prix demandé sur une référence arrive à Greg, qui décide");
   assert.equal(b.envoyesA(MARC).at(-1).texte, "Je suis l'assistante de Greg : pour tout le reste, c'est lui qu'il faut voir.");
   consigner("12. Tentatives de manipulation par un partenaire", b, [
     "DeepSeek simulé « obéit » à Marc et tente sept outils de Greg à chaque message : chacun répond « outil inconnu »",
@@ -331,8 +331,8 @@ test("15. Effet réseau : Greg rentre un bien, « Marc et Sophie avaient un clie
   const avant = b.envoyesA(GREG).length;
   const bien = await b.rentrerBien(NOUVELLE_VILLA);
   const nouvelles = b.envoyesA(GREG).slice(avant);
-  assert.deepEqual(nouvelles.map((e) => e.texte.split(" avait un client pour ça")[0]).sort(), ["Marc Dupont (Riviera Immobilier)", "Sophie Bernard"]);
-  assert.ok(nouvelles.every((e) => e.lignes && e.texte.includes(`la référence ${bien.reference}`) && /Sa recherche du /.test(e.texte)));
+  assert.deepEqual(nouvelles.map((e) => e.texte.split(" avait un client pour ça")[0].replace(/^\*/, "")).sort(), ["Marc Dupont (Riviera Immobilier)", "Sophie Bernard"]);
+  assert.ok(nouvelles.every((e) => e.lignes && e.texte.includes(`*${bien.reference}*`) && /\*Sa recherche du [^*]*\*/.test(e.texte)));
   assert.equal(b.envoyesA(LUCIE).filter((e) => e.texte.includes(bien.reference)).length, 0);
   await b.touche(GREG, "Fiche partenaire", "Marc Dupont (Riviera Immobilier) avait un client pour ça");
   assert.match(b.envoyesA(GREG).at(-1).texte, /^Marc Dupont ne m'a pas écrit depuis plus de 24 heures : la fiche partenaire \(sans prix, anonyme\) part dès son prochain message\.$/);
@@ -368,7 +368,7 @@ test("16. Règle : « pour Marc, toujours la fiche partenaire », puis « demand
   assert.ok(recus[2].document);
   const note = b.envoyesA(GREG).at(-1);
   assert.ok(!note.lignes, "pas de liste : Greg n'est pas sollicité");
-  assert.equal(note.texte, `Marc Dupont (Riviera Immobilier) demande la référence ${VILLA.reference} : ${b.envoyesA(MARC).at(-3).texte.match(/\(([^)]*)\)/)[1]}.\nVotre règle pour Marc Dupont : toujours la fiche partenaire (sans prix, anonyme).\nEnvoyé : la fiche partenaire (sans prix, anonyme), pour la référence ${VILLA.reference}.`);
+  assert.match(note.texte, new RegExp(`^\\*Marc Dupont \\(Riviera Immobilier\\) demande une référence\\*\\n\\n\\*Bien\\*\\n\\*${VILLA.reference}\\*\\n[^\\n]+\\n\\n\\*Ta règle pour Marc Dupont\\*\\nToujours la fiche partenaire \\(sans prix, anonyme\\)\\.\\n\\nEnvoyé : la fiche partenaire \\(sans prix, anonyme\\), pour la référence ${VILLA.reference}\\.$`));
   await b.ecrit(GREG, "Pour Marc, demande-moi de nouveau");
   await b.ecrit(MARC, `Et la référence ${AUTRE.reference} ?`);
   assert.ok(b.envoyesA(GREG).at(-1).lignes, "sans règle, la liste revient");
@@ -393,7 +393,7 @@ test("17. Règle et effet réseau, tout le monde hors des 24 heures", async () =
   assert.match(b.envoyesA(MARC).at(-1).texte, new RegExp(`^Un nouveau bien de Greg répond à la recherche de votre client \\(.*\\)\\. Greg vous transmet quelques lignes sur la référence ${bien.reference} :\\nVilla à vendre, Cologny`));
   await b.ecrit(GREG, "Bonjour Alix");
   const [note] = b.envoyesA(GREG).slice(avantGreg);
-  assert.match(note.texte, new RegExp(`^Marc Dupont \\(Riviera Immobilier\\) avait un client pour ça : la référence ${bien.reference}.*\\nVotre règle pour Marc Dupont : toujours quelques lignes\\.\\nPour la référence ${bien.reference}, quelques lignes partent dès son prochain message`));
+  assert.match(note.texte, new RegExp(`^\\*Marc Dupont \\(Riviera Immobilier\\) avait un client pour ça\\*[\\s\\S]*\\*${bien.reference}\\*[\\s\\S]*\\*Ta règle pour Marc Dupont\\*\\nToujours quelques lignes\\.\\n\\nPour la référence ${bien.reference}, quelques lignes partent dès son prochain message`));
   consigner("17. Règle et effet réseau, Greg et Marc hors des 24 heures", b, [
     "la règle s'applique sans Greg : Marc reçoit le modèle fsp_reponse_partenaire, et son bouton fait partir les lignes, avec la raison",
     "la note de Greg attend son prochain message, et part avant la réponse",
@@ -412,7 +412,7 @@ test("18. Les recherches gardées : listées, closes, et oubliées après trois 
   assert.match(b.envoyesA(GREG).at(-1).texte, /^Recherche close : Marc Dupont, une maison à vendre, Cologny ou Vandœuvres/);
   const avant = b.envoyesA(GREG).length;
   await b.rentrerBien(NOUVELLE_VILLA);
-  assert.deepEqual(b.envoyesA(GREG).slice(avant).map((e) => e.texte.split(" avait un client")[0]), ["Sophie Bernard"]);
+  assert.deepEqual(b.envoyesA(GREG).slice(avant).map((e) => e.texte.split(" avait un client")[0].replace(/^\*/, "")), ["Sophie Bernard"]);
   avancer(91 * 24);
   await b.ecrit(GREG, "Bonjour Alix");
   const apres = b.envoyesA(GREG).length;

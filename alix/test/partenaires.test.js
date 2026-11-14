@@ -171,7 +171,7 @@ test("le partenaire n'a qu'un outil, chercher_biens ; sa recherche part à Greg"
   assert.match(texteDe(aMarc), /G8LR-2DW8/);
   assert.equal(aGreg.to, GREG.slice(1));
   assert.equal(aGreg.type, "interactive");
-  assert.match(texteDe(aGreg), /^Marc Dupont \(Riviera\) cherche pour un client une maison à vendre, Cologny ou Vandœuvres, budget CHF 5’000’000\.\nLa référence G8LR-2DW8 correspond plus ou moins : villa à vendre, Cologny/);
+  assert.match(texteDe(aGreg), /^\*Marc Dupont \(Riviera\) cherche pour un client\*\n\n\*Recherche\*\nUne maison à vendre, Cologny ou Vandœuvres, budget CHF 5’000’000\.\n\n\*Bien qui correspond plus ou moins\*\n\*G8LR-2DW8\*\nVilla à vendre, Cologny/);
   assert.deepEqual(aGreg.interactive.action.sections[0].rows.map((r) => r.title), ["Fiche partenaire", "Fiche normale", "Quelques lignes", "Rien"]);
   // La même recherche, le même jour : Greg n'est pas dérangé deux fois.
   await webhook(b.env, MARC, { text: { body: "Pardon, je répète : une villa à Cologny, 5 millions." } });
