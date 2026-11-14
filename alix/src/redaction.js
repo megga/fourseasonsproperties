@@ -16,7 +16,7 @@ const DELAI = 45_000;
 const PHOTOS = 6;
 const POIDS_PHOTO = 4_000_000;
 
-export const CONSIGNES_REDACTION = `Tu rédiges l'annonce d'un bien immobilier de prestige pour le site de Four Seasons Properties (Genève, Marbella, Dubaï), en français et en anglais.
+export const CONSIGNES_REDACTION = `Tu rédiges l'annonce d'un bien immobilier de prestige pour le site de Four Seasons Properties (Genève, Dubaï, Marbella), en français et en anglais.
 
 On te donne : les faits du bien (en JSON), ce que le courtier en a dit (ses mots, parfois transcrits d'un vocal, avec des fautes de transcription), et ses photos.
 

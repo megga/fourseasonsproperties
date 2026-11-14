@@ -195,7 +195,7 @@ test("9. Un inconnu, puis un partenaire retiré", async () => {
   await b.ecrit(INCONNU, "Bonjour, vous avez des villas à vendre ?");
   await b.ecrit(INCONNU, "Allô ?");
   assert.equal(b.envoyesA(INCONNU).length, 1);
-  assert.match(b.envoyesA(INCONNU)[0].texte, /^Bonjour, ce numéro est réservé aux partenaires de Greg Lyonnet/);
+  assert.match(b.envoyesA(INCONNU)[0].texte, /^Bonjour, ce numéro est réservé aux partenaires de Greg \(Four Seasons Properties\)/);
   await b.ecrit(MARC, `Avez-vous la référence ${VILLA.reference} ?`);
   await b.ecrit(GREG, "Retire Marc");
   assert.equal(await b.registre().partenaire(MARC), null);
