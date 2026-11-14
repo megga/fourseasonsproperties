@@ -21,6 +21,7 @@ function reseau({ prive = false, motDePasse = null } = {}) {
     const chemin = u.replace("https://fourseasonsproperties.ch/api/gestion", "");
     if (o.method === "PUT") {
       r.puts.push([chemin, corps]);
+      if (chemin === "/acces/porte/marbella") return Response.json({ ok: true, actif: corps.actif, motDePasse: corps.actif ? corps.motDePasse || r.porteAvant || corps.motDePasseSiAbsent : null });
       return Response.json(chemin === "/acces/site" ? { ok: true } : { annonce: { titre: "Villa vue lac", localite: "Cologny" }, redeploiement: corps.prive !== prive });
     }
     if (chemin.endsWith("/acces")) return Response.json({ prive, motDePasse });
@@ -95,4 +96,43 @@ test("le mot de passe du site : administrateur seulement, confirmé, envoyé seu
   assert.match(corps.motDePasse, FORME);
   assert.deepEqual(r.messages, ["Nouveau mot de passe du site :", corps.motDePasse]);
   assert.ok(!fait.includes(corps.motDePasse));
+});
+
+test("fermer fspmarbella.com : confirmé, le dernier mot de passe reprend, envoyé seul", async () => {
+  const r = reseau();
+  r.porteAvant = "Riviera-2027";
+  const e = etat();
+  assert.match(await outilAnnonces(ENV, "porte_marbella", { action: "fermer" }, e), /^À confirmer \(fermer le site Marbella\) : fspmarbella\.com ne s'ouvrira plus qu'avec un mot de passe/);
+  assert.equal(r.puts.length, 0);
+  await assert.rejects(outilAnnonces(ENV, "confirmer_action", { slug: "marbella" }, e), /pas encore confirmé/);
+  e.tour = 2;
+  const fait = await outilAnnonces(ENV, "confirmer_action", { slug: "marbella" }, e);
+  const [[chemin, corps]] = r.puts;
+  assert.equal(chemin, "/acces/porte/marbella");
+  assert.equal(corps.actif, true);
+  assert.equal(corps.motDePasse, "");
+  assert.match(corps.motDePasseSiAbsent, FORME);
+  assert.deepEqual(r.messages, ["Mot de passe de fspmarbella.com :", "Riviera-2027"]);
+  assert.ok(!fait.includes("Riviera"));
+  assert.match(fait, /est fermé sous mot de passe/);
+});
+
+test("rouvrir fspmarbella.com : sans mot de passe ; changer : un neuf ; un courtier ne touche à rien", async () => {
+  let r = reseau();
+  let e = etat();
+  await outilAnnonces(ENV, "porte_marbella", { action: "ouvrir" }, e);
+  e.tour = 2;
+  assert.match(await outilAnnonces(ENV, "confirmer_action", { slug: "marbella" }, e), /de nouveau ouvert à tous/);
+  assert.deepEqual(r.puts[0], ["/acces/porte/marbella", { actif: false }]);
+  assert.equal(r.messages.length, 0);
+
+  r = reseau();
+  e = etat();
+  await outilAnnonces(ENV, "porte_marbella", { action: "changer" }, e);
+  e.tour = 2;
+  await outilAnnonces(ENV, "confirmer_action", { slug: "marbella" }, e);
+  assert.match(r.puts[0][1].motDePasse, FORME);
+  assert.deepEqual(r.messages, ["Mot de passe de fspmarbella.com :", r.puts[0][1].motDePasse]);
+
+  await assert.rejects(outilAnnonces(ENV, "porte_marbella", { action: "fermer" }, etat({ role: "courtier" })), /administrateur/);
 });

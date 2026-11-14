@@ -219,6 +219,11 @@
     return appeler("PUT", "/acces/site", { motDePasse });
   }
 
+  // La porte de fspmarbella.com (Greg, 14.11.2026) : fermé sous mot de passe ou ouvert.
+  async function porteSite(site, actif, motDePasse) {
+    return appeler("PUT", "/acces/porte/" + encodeURIComponent(site), { actif, motDePasse: motDePasse || "" });
+  }
+
   async function accesBien(slug, prive, motDePasse) {
     const r = await appeler("PUT", "/annonces/" + encodeURIComponent(slug) + "/acces", { prive, motDePasse: motDePasse || "" });
     return { annonce: r.annonce, bien: bien(r.annonce), redeploiement: r.redeploiement };
@@ -259,7 +264,7 @@
 
   /** Le lien et le mot de passe, prêts à coller dans un message. */
   function copierAcces(chemin, motDePasse) {
-    return copierTexte(location.origin + chemin + "\nMot de passe : " + motDePasse);
+    return copierTexte((/^https:/.test(chemin) ? chemin : location.origin + chemin) + "\nMot de passe : " + motDePasse);
   }
 
   fetch("/api/gestion/donnees", { credentials: "same-origin" })
@@ -288,7 +293,7 @@
       window.MPG_GESTION = {
         sha: d.sha, moi: d.moi, choix: d.choix, annonces, communeConnue,
         enregistrer, creer, supprimer, masquer, ajouterPhotos, ajouterDocument, ajouterVideo, retirerVideo, versTexte, depuisTexte, forme,
-        acces, motDePasseSite, accesBien, genererMotDePasse, copierAcces, copierTexte,
+        acces, motDePasseSite, porteSite, accesBien, genererMotDePasse, copierAcces, copierTexte,
       };
       window.MPG = {
         today: new Date().toISOString().slice(0, 10),

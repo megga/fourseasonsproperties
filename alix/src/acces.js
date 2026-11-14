@@ -1,7 +1,7 @@
 // Les mots de passe, sur WhatsApp (Julien, 12.11.2026) : verrouiller un bien
 // sous mot de passe, le déverrouiller, en changer le mot de passe, changer
 // celui du site, et envoyer un mot de passe à la personne pour qu'elle le
-// transmette. Tout passe par la gestion (/api/gestion/…/acces), avec les
+// transmette. Et fermer ou rouvrir fspmarbella.com (Greg, 14.11.2026). Tout passe par la gestion (/api/gestion/…/acces), avec les
 // droits du compte du numéro : celui du site reste à un administrateur.
 //
 // Verrouiller, déverrouiller et changer se confirment au message suivant
@@ -17,7 +17,8 @@ export const CONSIGNES_ACCES = `
 # Mots de passe
 - Verrouiller un bien (« mets la villa de Cologny sous mot de passe ») : acces_annonce, action verrouiller. Le déverrouiller : action deverrouiller. Un nouveau mot de passe pour un bien déjà verrouillé : action changer. Le mot de passe du site : mot_de_passe_site. Chaque fois, l'outil te le demande : redis le bien (ou le site) et ce qui va se passer, attends un oui explicite, puis confirmer_action au message suivant.
 - Tu ne vois jamais un mot de passe : il est créé au moment du oui et envoyé seul dans la conversation, prêt à être copié. Ne le redis pas, ne l'invente pas. Si la personne en dicte un, passe-le tel quel (mot_de_passe) ; sinon, n'en propose pas.
-- « Le client veut voir la villa de Cologny, elle est sous mot de passe » : message_client lui prépare le message avec le lien et le mot de passe. Pour seulement recevoir le mot de passe d'un bien verrouillé : envoyer_mot_de_passe. Celui du site ne se relit pas : il se change.`;
+- « Le client veut voir la villa de Cologny, elle est sous mot de passe » : message_client lui prépare le message avec le lien et le mot de passe. Pour seulement recevoir le mot de passe d'un bien verrouillé : envoyer_mot_de_passe. Celui du site ne se relit pas : il se change.
+- Le site fspmarbella.com, public d'ordinaire, peut être fermé sous mot de passe (« mets un mot de passe sur le site de Marbella ») puis rouvert : porte_marbella, action fermer, ouvrir ou changer. Fermer reprend le dernier mot de passe s'il y en a un, sinon en crée un ; il part seul dans la conversation. Même confirmation : redis ce qui va se passer, attends un oui explicite, puis confirmer_action (slug « marbella ») au message suivant.`;
 
 export const OUTILS_ACCES = [
   {
@@ -41,6 +42,19 @@ export const OUTILS_ACCES = [
       type: "object",
       additionalProperties: false,
       properties: { mot_de_passe: { type: "string", description: "Seulement si la personne l'a dicté." } },
+    },
+  },
+  {
+    name: "porte_marbella",
+    description: "Prépare la fermeture sous mot de passe (fermer), la réouverture (ouvrir) ou un nouveau mot de passe (changer) du site fspmarbella.com, administrateur seulement, que la personne confirme au message suivant (confirmer_action, slug « marbella »). Le mot de passe part directement à la personne.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["action"],
+      properties: {
+        action: { type: "string", enum: ["fermer", "ouvrir", "changer"] },
+        mot_de_passe: { type: "string", description: "Seulement si la personne l'a dicté." },
+      },
     },
   },
   {
@@ -75,6 +89,12 @@ const EFFETS = {
   changer: "l'ancien mot de passe n'ouvrira plus la fiche ; le nouveau t'arrive ici",
 };
 
+const EFFETS_PORTE = {
+  fermer: "ne s'ouvrira plus qu'avec un mot de passe (le dernier enregistré, sinon un nouveau), que je t'enverrai ici",
+  ouvrir: "redevient visible de tous, sans mot de passe",
+  changer: "garde sa porte fermée, avec un nouveau mot de passe que je t'enverrai ici ; l'ancien n'ouvre plus le site",
+};
+
 /** Envoie le mot de passe en deux messages : ce qu'il ouvre, puis lui seul, à copier. */
 async function envoyer(env, numero, intitule, motDePasse) {
   await envoyerTexte(env, numero, sansArtefacts(intitule));
@@ -90,6 +110,16 @@ export async function outilAcces(env, nom, e, etat) {
     if (etat.moi && etat.moi.role !== "admin") throw new Error("seul un administrateur change le mot de passe du site");
     etat.aConfirmer = { action: "mot de passe du site", slug: "site", tour: etat.tour, acces: { cible: "site", motDePasse: dicte(e.mot_de_passe) } };
     return "À confirmer (mot de passe du site) : l'ancien n'ouvrira plus le site, pour personne ; le nouveau lui arrive ici. Demande un oui explicite ; n'appelle confirmer_action (slug « site ») qu'au message suivant, après ce oui.";
+  }
+
+  // La porte de fspmarbella.com (Greg, 14.11.2026) : le fermer sous mot de passe, le rouvrir.
+  if (nom === "porte_marbella") {
+    if (etat.moi && etat.moi.role !== "admin") throw new Error("seul un administrateur ferme ou ouvre le site Marbella");
+    const effet = EFFETS_PORTE[e.action];
+    if (!effet) throw new Error("action inconnue : fermer, ouvrir ou changer");
+    etat.aConfirmer = { action: { fermer: "fermer le site Marbella", ouvrir: "ouvrir le site Marbella", changer: "changer le mot de passe du site Marbella" }[e.action],
+      slug: "marbella", tour: etat.tour, acces: { cible: "porte", action: e.action, motDePasse: e.action === "ouvrir" ? null : dicte(e.mot_de_passe) } };
+    return `À confirmer (${etat.aConfirmer.action}) : fspmarbella.com ${effet}. Demande un oui explicite ; n'appelle confirmer_action (slug « marbella ») qu'au message suivant, après ce oui.`;
   }
 
   const slug = encodeURIComponent(e.slug);
@@ -116,6 +146,16 @@ export async function outilAcces(env, nom, e, etat) {
 export async function executerAcces(env, attente, etat) {
   const { cible, action, motDePasse: dit } = attente.acces;
   const motDePasse = dit || nouveauMotDePasse();
+  if (cible === "porte") {
+    if (action === "ouvrir") {
+      await gestion(env, etat.compte, "PUT", "/acces/porte/marbella", { actif: false });
+      return "fspmarbella.com est de nouveau ouvert à tous, sans mot de passe, d'ici quelques secondes.";
+    }
+    const corps = action === "changer" ? { actif: true, motDePasse } : { actif: true, motDePasse: dit || "", motDePasseSiAbsent: motDePasse };
+    const r = await gestion(env, etat.compte, "PUT", "/acces/porte/marbella", corps);
+    await envoyer(env, etat.numero, "Mot de passe de fspmarbella.com :", r.motDePasse || motDePasse);
+    return `fspmarbella.com ${action === "changer" ? "a un nouveau mot de passe : l'ancien n'ouvre plus le site" : "est fermé sous mot de passe"}, d'ici quelques secondes. Le mot de passe est envoyé dans la conversation, seul : dis-le en une phrase, sans le répéter.`;
+  }
   if (cible === "site") {
     await gestion(env, etat.compte, "PUT", "/acces/site", { motDePasse });
     await envoyer(env, etat.numero, "Nouveau mot de passe du site :", motDePasse);

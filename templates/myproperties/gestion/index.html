@@ -250,6 +250,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     <div style="flex:1"></div>
     <sc-if value="{{ fiche.hasSite }}"><a href="{{ fiche.siteHref }}" target="_blank" style="height:42px;padding:0 16px;display:flex;align-items:center;white-space:nowrap;color:#0c1836;text-decoration:none;opacity:.75;transition:opacity .3s ease-in-out" style-hover="opacity:1">Voir sur le site ↗</a></sc-if>
     <sc-if value="{{ fiche.canVerrouiller }}"><button onClick="{{ fiche.verrouiller }}" title="Verrouiller l’annonce par un mot de passe" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ fiche.verrouLabel }}</button></sc-if>
+    <sc-if value="{{ fiche.canDeverrouiller }}"><button onClick="{{ fiche.deverrouiller }}" title="Rendre l’annonce visible de tous, sans mot de passe" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ fiche.deverrouLabel }}</button></sc-if>
     <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.acces }}" title="Qui peut voir cette annonce" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ fiche.accesLabel }}</button></sc-if>
     <sc-if value="{{ fiche.canMasquer }}"><button onClick="{{ fiche.masquer }}" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Masquer du site</button></sc-if>
     <sc-if value="{{ fiche.canAfficher }}"><button onClick="{{ fiche.afficher }}" style="height:42px;padding:0 22px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;white-space:nowrap;transition:background .3s ease-in-out" style-hover="background:#242f4a">Afficher sur le site</button></sc-if>
@@ -1750,6 +1751,16 @@ class Component extends DCLogic {
       this.say('Annonce verrouillée. Le site sera à jour dans quelques minutes.');
     }).catch(e => { this.setState({verrou:null}); this.say(e.message); });
   }
+  // Déverrouiller en un clic (Greg, 14.11.2026 : mettre ou enlever le cadenas lui-même).
+  deverrouiller(id) {
+    if (this.state.verrou) return;
+    this.setState({verrou:id});
+    window.MPG_GESTION.accesBien(id, false, '').then(r => {
+      this.upd(Dx => { const i = Dx.biens.findIndex(y => y.id === id); if (i >= 0) Dx.biens[i] = r.bien; });
+      this.setState({verrou:null});
+      this.say('Annonce déverrouillée. Le site sera à jour dans quelques minutes.');
+    }).catch(e => { this.setState({verrou:null}); this.say(e.message); });
+  }
   say(msg) { clearTimeout(this._tt); this.setState({toast: msg}); this._tt = setTimeout(() => this.setState({toast: ''}), 3400); }
   ev(D, t, bien, who) { D.events.unshift({d: D.today + ' ' + new Date().toTimeString().slice(0,5), who: who || this.state.me, t, bien}); }
   setForm(k, v) { this.setState(s => ({form: Object.assign({}, s.form, {[k]: v})})); }
@@ -1798,9 +1809,12 @@ class Component extends DCLogic {
     if (kind === 'reference') { const b = this.get(ctx.bien); f = {reference:(b && b.ref) || '', referenceAvant:(b && b.ref) || '', enCours:false}; }
     if (kind === 'reglages') {
       // Les mots de passe enregistrés arrivent du serveur : celui du site, et ceux des biens privés.
-      f = {motDePasse:'', initial:'', biens:{}, charge:true, enCours:false, copie:false, copieBien:''};
+      f = {motDePasse:'', initial:'', biens:{}, porteMarbella:'Ouvert', porteInitiale:'Ouvert', mdpMarbella:'', mdpMarbellaInitial:'', charge:true, enCours:false, copie:false, copieBien:''};
       window.MPG_GESTION.acces().then(r => {
-        this.setState(st => st.modal && st.modal.kind === 'reglages' ? {form:Object.assign({}, st.form, {motDePasse:r.site || '', initial:r.site || '', biens:r.biens || {}, charge:false})} : {});
+        // La porte de fspmarbella.com (Greg, 14.11.2026) ; un mot de passe est proposé s'il n'y en a pas encore.
+        const pm = (r.portes || {}).marbella || {}, etat = pm.actif ? 'Mot de passe' : 'Ouvert';
+        this.setState(st => st.modal && st.modal.kind === 'reglages' ? {form:Object.assign({}, st.form, {motDePasse:r.site || '', initial:r.site || '', biens:r.biens || {},
+          porteMarbella:etat, porteInitiale:etat, mdpMarbella:pm.motDePasse || window.MPG_GESTION.genererMotDePasse(), mdpMarbellaInitial:pm.motDePasse || '', charge:false})} : {});
       }).catch(e => { this.setForm('charge', false); this.say(e.message); });
     }
     if (kind === 'document') f = {fichier:null, titre:'Plaquette', titreEn:'Brochure', enCours:false};
@@ -2032,6 +2046,8 @@ class Component extends DCLogic {
       // Verrouiller en un clic (Julien, 14.11.2026) : un mot de passe simple est créé, puis montré pour être copié.
       canVerrouiller:this.peutModifier(f) && !f.masquee && !f.offmarket, verrouiller:() => this.verrouiller(f.id),
       verrouLabel:s.verrou === f.id ? 'Verrouillage…' : 'Verrouiller',
+      canDeverrouiller:this.peutModifier(f) && !f.masquee && !!f.offmarket, deverrouiller:() => this.deverrouiller(f.id),
+      deverrouLabel:s.verrou === f.id ? 'Déverrouillage…' : 'Déverrouiller',
       accesLabel:f.offmarket ? 'Accès privé' : 'Accès public', canAddPh:this.peutModifier(f) && !f.masquee && !!photos[idx], cur:this.peutModifier(f) && !f.masquee ? 'pointer' : 'default',
       videTxt:this.peutModifier(f) && !f.masquee ? 'Ajouter des photos' : 'Pas encore de photo',
       docs:(((window.MPG_GESTION || {}).annonces || {})[f.slug] || {}).documents ? window.MPG_GESTION.annonces[f.slug].documents.map(d => ({titre:d[1], href:'/documents/' + d[0]})) : [],
@@ -2641,11 +2657,17 @@ class Component extends DCLogic {
     if (m.kind === 'reglages') {
       const G = window.MPG_GESTION, admin = G.moi.role === 'admin';
       const prives = this.all().filter(d => d.offmarket && this.peutModifier(d)).sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
-      const change = admin && !f.charge && mdpOk(f.motDePasse) && f.motDePasse !== f.initial;
+      const changeSite = admin && !f.charge && mdpOk(f.motDePasse) && f.motDePasse !== f.initial;
+      const fermeMarbella = f.porteMarbella === 'Mot de passe';
+      const changePorte = admin && !f.charge && (f.porteMarbella !== f.porteInitiale || (fermeMarbella && f.mdpMarbella !== f.mdpMarbellaInitial))
+        && (!fermeMarbella || mdpOk(f.mdpMarbella));
+      const change = changeSite || changePorte;
       cfg = {title:'Réglages', sub:'', moyen:true, sansAnnuler:!change,
         cta:f.enCours ? 'Enregistrement…' : change ? 'Enregistrer' : 'Fermer', ctaOn:!f.enCours,
         fields:[
           ...(admin ? [partie('Mot de passe du site'), code('motDePasse', '', '/', {col:'1 / -1', hint:!f.charge && !f.initial ? 'L’actuel ne s’affiche pas ici : choisissez-en un nouveau.' : ''})] : []),
+          ...(admin ? [partie('Site Marbella'), seg('porteMarbella', '', ['Ouvert', 'Mot de passe'], {col:'1 / -1'}),
+            ...(fermeMarbella ? [code('mdpMarbella', '', 'https://fspmarbella.com', {col:'1 / -1'})] : [])] : []),
           partie('Biens privés'),
           lignes(prives.map(d => {
             const mdp = (f.biens || {})[d.slug] || '';
@@ -2658,7 +2680,11 @@ class Component extends DCLogic {
         onCta:() => {
           if (!change) { done(); return; }
           this.setForm('enCours', true);
-          G.motDePasseSite(f.motDePasse).then(() => { done(); this.say('Mot de passe du site enregistré. Il s’applique tout de suite.'); })
+          Promise.resolve()
+            .then(() => changeSite && G.motDePasseSite(f.motDePasse))
+            .then(() => changePorte && G.porteSite('marbella', fermeMarbella, fermeMarbella ? f.mdpMarbella : ''))
+            .then(() => { done(); this.say(changePorte ? (fermeMarbella ? 'Site Marbella sous mot de passe. Il s’applique tout de suite.' : 'Site Marbella ouvert à tous. Il s’applique tout de suite.')
+              : 'Mot de passe du site enregistré. Il s’applique tout de suite.'); })
             .catch(e => { this.setForm('enCours', false); this.say(e.message); });
         }};
     }

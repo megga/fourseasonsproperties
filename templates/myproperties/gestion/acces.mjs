@@ -25,7 +25,7 @@ const CLE_R2 = "acces/mots-de-passe.json";
 const DUREE_CACHE = 10 * 1000;
 let cache = { expire: 0, valeur: null };
 
-const vide = () => ({ site: "", biens: {} });
+const vide = () => ({ site: "", biens: {}, portes: {} });
 
 async function cleChiffrement(secret) {
   const brut = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("acces:" + secret));
@@ -47,7 +47,8 @@ export async function lireAcces(env) {
         const { iv, donnees } = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
         const clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deb64(iv) }, await cleChiffrement(secret), deb64(donnees));
         const lu = JSON.parse(new TextDecoder().decode(clair));
-        valeur = { site: String(lu.site || ""), biens: lu.biens && typeof lu.biens === "object" ? lu.biens : {} };
+        valeur = { site: String(lu.site || ""), biens: lu.biens && typeof lu.biens === "object" ? lu.biens : {},
+          portes: lu.portes && typeof lu.portes === "object" ? lu.portes : {} };
       }
     } catch (e) {
       // Illisible (secret changé, objet abîmé) : on retombe sur les variables.
@@ -72,6 +73,53 @@ export async function ecrireAcces(env, valeur) {
 /** Pour les tests : oublier ce qui a été lu. */
 export function oublierAcces() {
   cache = { expire: 0, valeur: null };
+  cachePortes.clear();
+}
+
+// ─── La porte d'un site public (Greg, 14.11.2026) ─────────────────
+//
+// fspmarbella.com est public ; Greg peut le fermer derrière un mot de passe,
+// et le rouvrir, depuis la gestion ou par Alix. Le worker du site Marbella n'a
+// pas GESTION_SECRET : il ne lit donc pas le magasin chiffré ci-dessus, mais
+// un objet à part, « acces/porte-<site>.json », qui ne porte que l'état et
+// l'empreinte (SHA-256) du mot de passe, jamais le mot de passe lui-même.
+// Le mot de passe en clair, pour le copier et le transmettre, reste dans le
+// magasin chiffré (portes.<site>), comme les autres.
+export const PORTES = ["marbella"];
+const cachePortes = new Map();
+
+export async function empreinte(texte) {
+  const octets = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(texte)));
+  return Array.from(new Uint8Array(octets)).map((o) => o.toString(16).padStart(2, "0")).join("");
+}
+
+/** La porte d'un site : { actif, empreinte }. Fermée seulement si l'objet le dit. */
+export async function lirePorte(env, site) {
+  const garde = cachePortes.get(site);
+  if (garde && garde.expire > Date.now()) return garde.valeur;
+  let valeur = { actif: false, empreinte: "" };
+  if (env.PHOTOS) {
+    try {
+      const objet = await env.PHOTOS.get(`acces/porte-${site}.json`);
+      if (objet) {
+        const lu = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
+        if (lu.actif === true && /^[0-9a-f]{64}$/.test(String(lu.empreinte || ""))) valeur = { actif: true, empreinte: lu.empreinte };
+      }
+    } catch (e) {
+      console.error("porte", e.message);
+    }
+  }
+  cachePortes.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
+  return valeur;
+}
+
+/** Ouvre ou ferme la porte d'un site (le magasin chiffré est écrit à part, par l'appelant). */
+export async function ecrirePorte(env, site, actif, motDePasse) {
+  if (!env.PHOTOS) throw new Error("Le stockage des mots de passe n'est pas configuré.");
+  const valeur = { actif: !!actif, empreinte: actif ? await empreinte(motDePasse) : "" };
+  await env.PHOTOS.put(`acces/porte-${site}.json`, new TextEncoder().encode(JSON.stringify(valeur)),
+    { httpMetadata: { contentType: "application/json" } });
+  cachePortes.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
 }
 
 /** Un mot de passe acceptable : 6 à 64 caractères, sans espace au bord. */

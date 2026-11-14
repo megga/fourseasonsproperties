@@ -459,6 +459,42 @@ await statut("une demande d'information est reçue sans cookie", marbella.fetch(
   body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", chemin: "/property/marbella-villa-marbella", langue: "fr" }),
 }), { ...envMarbella, PHOTOS: { put: async (cle, octets) => rangeesMarbella.set(cle, octets) } }), 201);
 
+console.log("\nla porte du site Marbella, que Greg ferme ou ouvre (14.11.2026)");
+const dossierPorte = fs.mkdtempSync(path.join(os.tmpdir(), "mp-porte-"));
+fs.mkdirSync(path.join(dossierPorte, "gestion"));
+for (const module of fs.readdirSync(path.join(path.dirname(WORKER), "gestion")).filter((f) => f.endsWith(".mjs"))) {
+  fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", module), path.join(dossierPorte, "gestion", module));
+}
+fs.writeFileSync(path.join(dossierPorte, "_worker.js"), source
+  .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
+  .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
+  .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";')
+  .replace("const LIBRES_PORTE = [];", 'const LIBRES_PORTE = ["/videos/marbella-bienvenue-1080.mp4"];'));
+const porteWorker = (await import(pathToFileURL(path.join(dossierPorte, "_worker.js")))).default;
+const { empreinte: empreintePorte, oublierAcces: oublierPorte } = await import(pathToFileURL(path.join(dossierPorte, "gestion", "acces.mjs")));
+const objetsPorte = new Map();
+const envPorte = environnement({ PHOTOS: {
+  get: async (cle) => (objetsPorte.has(cle) ? { body: new Blob([objetsPorte.get(cle)]).stream() } : null),
+} });
+await statut("sans objet de porte, le site reste ouvert", porteWorker.fetch(requete("/"), envPorte), 200);
+objetsPorte.set("acces/porte-marbella.json", JSON.stringify({ actif: true, empreinte: await empreintePorte("Riviera-2027") }));
+oublierPorte();
+await statut("porte fermée : l'accueil demande le mot de passe", porteWorker.fetch(requete("/"), envPorte), 401);
+await statut("une fiche aussi", porteWorker.fetch(requete("/property/marbella-villa-marbella"), envPorte), 401);
+await statut("une photo aussi", porteWorker.fetch(requete("/images/marbella-villa-liora-01.jpg"), envPorte), 401);
+await statut("la vidéo de la page du mot de passe passe", porteWorker.fetch(requete("/videos/marbella-bienvenue-1080.mp4"), envPorte), 200);
+await statut("mauvais mot de passe", porteWorker.fetch(connexion({ pass: "faux-faux", path: "/" }), envPorte), 401);
+const entree = await statut("bon mot de passe", porteWorker.fetch(connexion({ pass: "Riviera-2027", path: "/en/" }), envPorte), 303);
+const cookiePorte = (entree.headers.get("Set-Cookie") || "").split(";")[0];
+vrai("le cookie ne porte pas le mot de passe", cookiePorte.startsWith("mp_porte=") && !cookiePorte.includes("Riviera"));
+vrai("et renvoie où le visiteur allait", entree.headers.get("Location") === "/en/");
+await statut("avec le cookie, le site s'ouvre", porteWorker.fetch(requete("/", { headers: { Cookie: cookiePorte } }), envPorte), 200);
+await statut("le cookie de la préversion du .ch n'ouvre rien ici", porteWorker.fetch(requete("/", { headers: { Cookie: COOKIE_SITE } }), envPorte), 401);
+objetsPorte.set("acces/porte-marbella.json", JSON.stringify({ actif: false, empreinte: "" }));
+oublierPorte();
+await statut("porte rouverte : plus de mot de passe", porteWorker.fetch(requete("/"), envPorte), 200);
+await statut("un mandat confidentiel reste fermé, porte ouverte ou non", porteWorker.fetch(requete(FICHE), envPorte), 503);
+
 console.log("\nla page du mot de passe du .ch, en anglais seulement (Greg, 14.11.2026)");
 const PAGE_ANGLAISE =
   '<html lang="en"><body><main class="ac-bas">' +

@@ -153,7 +153,7 @@ export const OUTILS_ANNONCES = [
   },
   {
     name: "confirmer_action",
-    description: "Exécute le geste préparé (masquer, afficher, supprimer, verrouiller, déverrouiller, changer un mot de passe), seulement après un oui explicite de la personne à ta demande de confirmation.",
+    description: "Exécute le geste préparé (masquer, afficher, supprimer, verrouiller, déverrouiller, changer un mot de passe, fermer ou ouvrir le site Marbella), seulement après un oui explicite de la personne à ta demande de confirmation.",
     parameters: { type: "object", additionalProperties: false, required: ["slug"], properties: { slug: { type: "string" } } },
   },
   {
@@ -354,7 +354,7 @@ async function outilSuite(env, nom, e, etat, compte) {
 
   if (nom === "confirmer_action") {
     const attente = etat.aConfirmer;
-    if (!attente || attente.slug !== e.slug) throw new Error("aucun geste préparé pour cette annonce : appelle d'abord masquer_annonce, supprimer_annonce, acces_annonce ou mot_de_passe_site");
+    if (!attente || attente.slug !== e.slug) throw new Error("aucun geste préparé pour cette annonce : appelle d'abord masquer_annonce, supprimer_annonce, acces_annonce, mot_de_passe_site ou porte_marbella");
     if (attente.tour === etat.tour) throw new Error("la personne n'a pas encore confirmé : attends sa réponse");
     etat.aConfirmer = null;
     if (attente.acces) return executerAcces(env, attente, etat);

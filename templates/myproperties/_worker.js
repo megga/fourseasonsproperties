@@ -43,7 +43,7 @@
 import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
 // Les mots de passe changés depuis la gestion (R2, chiffrés), avant les
 // variables de Cloudflare. Cf. gestion/acces.mjs.
-import { lireAcces } from "./gestion/acces.mjs";
+import { empreinte, lireAcces, lirePorte } from "./gestion/acces.mjs";
 // Les demandes d'information des fiches (gestion/demandes.mjs).
 import { CHEMIN_DEMANDE, recevoirDemande } from "./gestion/demandes.mjs";
 
@@ -124,6 +124,16 @@ const INTRO_SITE_EN =
 const SITE_PUBLIC = false;
 const GESTION_ACTIVE = true;
 
+// La porte d'un site public (Greg, 14.11.2026) : fspmarbella.com peut être
+// fermé sous mot de passe, et rouvert, depuis la gestion ou par Alix
+// (gestion/acces.mjs, lirePorte). Vide ici : le site principal a sa propre
+// porte. scripts/myproperties-site-marbella.py y met « marbella » sur la copie
+// du site Marbella, et dans LIBRES_PORTE la vidéo et l'affiche de la page du
+// mot de passe, servies avant lui.
+const PORTE_SITE = "";
+const LIBRES_PORTE = [];
+const COOKIE_PORTE = "mp_porte";
+
 const DOMAINE = "https://fourseasonsproperties.ch";
 const ANCIENS_DOMAINES = new Set(["myproperties.ch", "www.myproperties.ch"]);
 // L'adresse Cloudflare du projet du site principal, et celle de chacun de ses
@@ -191,7 +201,7 @@ export default {
       return recevoirDemande(request, env, {
         attendre: (promesse) => ctx?.waitUntil(promesse),
         admis: async (chemin) => {
-          if (SITE_PUBLIC) return true;
+          if (SITE_PUBLIC) return porteOuverte(request, env);
           const visee = bienDe(chemin);
           const motDuBien = visee ? await motDePasseDe(env, visee) : "";
           if (motDuBien && await cookieValide(request, nomCookie(visee), motDuBien)) return true;
@@ -218,8 +228,11 @@ export default {
     if (CHEMINS_LIBRES.some((motif) => motif.test(url.pathname))) {
       return env.ASSETS.fetch(request);
     }
-    // Un site public (le site Marbella) n'a pas de porte.
-    if (SITE_PUBLIC) return fichier(request, env, url);
+    // Un site public (le site Marbella) n'a pas de porte, sauf si Greg l'a fermé.
+    if (SITE_PUBLIC) {
+      if (LIBRES_PORTE.includes(url.pathname) || await porteOuverte(request, env)) return fichier(request, env, url);
+      return pageAcces(env, url, url.pathname, null, 401);
+    }
     if (await cookieValide(request, COOKIE_ACCES, await motDePasseSite(env))) {
       return prive(await fichier(request, env, url));
     }
@@ -258,6 +271,13 @@ function slugDe(bien) {
 
 async function motDePasseDe(env, bien) {
   return (await lireAcces(env)).biens[slugDe(bien)] || env[PREFIXE_VARIABLE + bien.cle] || "";
+}
+
+/** Un site public est ouvert, ou le visiteur a donné son mot de passe. */
+async function porteOuverte(request, env) {
+  if (!PORTE_SITE) return true;
+  const porte = await lirePorte(env, PORTE_SITE);
+  return !porte.actif || await cookieEgal(request, COOKIE_PORTE, porte.empreinte);
 }
 
 async function motDePasseSite(env) {
@@ -359,6 +379,22 @@ async function traiteConnexion(request, env, url) {
   // demandé en désigne un, celle du site sinon. Deux mots de passe, deux
   // cookies — l'un n'ouvre jamais ce que garde l'autre.
   const bien = bienDe(destination);
+  // La porte d'un site public : seule l'empreinte du mot de passe est connue.
+  if (!bien && SITE_PUBLIC) {
+    const porte = PORTE_SITE ? await lirePorte(env, PORTE_SITE) : { actif: false };
+    if (!porte.actif) return new Response(null, { status: 303, headers: { Location: destination } });
+    if (!egaliteConstante(await empreinte(saisi), porte.empreinte)) {
+      return pageAcces(env, url, destination, "Mot de passe incorrect.", 401);
+    }
+    return new Response(null, {
+      status: 303,
+      headers: {
+        Location: destination,
+        "Set-Cookie": `${COOKIE_PORTE}=${porte.empreinte}; Path=/; Max-Age=${DUREE_ACCES}; HttpOnly; Secure; SameSite=Lax`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
   const motDePasse = bien ? await motDePasseDe(env, bien) : await motDePasseSite(env);
   const cookie = bien ? nomCookie(bien) : COOKIE_ACCES;
   const duree = bien ? DUREE_COOKIE : DUREE_ACCES;
@@ -379,11 +415,16 @@ async function traiteConnexion(request, env, url) {
 }
 
 async function cookieValide(request, nom, motDePasse) {
+  return cookieEgal(request, nom, await sha256(motDePasse));
+}
+
+/** Le cookie `nom` vaut exactement `attendu` (l'empreinte d'un mot de passe). */
+async function cookieEgal(request, nom, attendu) {
   const entete = request.headers.get("Cookie") || "";
   for (const morceau of entete.split(";")) {
     const [cle, ...reste] = morceau.trim().split("=");
     if (cle === nom) {
-      return egaliteConstante(reste.join("="), await sha256(motDePasse));
+      return !!attendu && egaliteConstante(reste.join("="), attendu);
     }
   }
   return false;
