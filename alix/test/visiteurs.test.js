@@ -106,7 +106,7 @@ test("la fiche du contact part sur le WhatsApp de Greg, avec le lien pour lui é
   await webhook(b.env, ANNA, "I'm Anna Smith, villa in Marbella, 3 million");
   await b.visiteur(ANNA).lancer();
   const pourGreg = b.pourGreg().map((x) => x.text?.body).join("\n");
-  assert.match(pourGreg, /Nouveau contact sur WhatsApp : Anna Smith, acheteur\./);
+  assert.match(pourGreg, /^\*Nouveau contact sur WhatsApp\*\n\*Anna Smith\*, acheteur, \+447700900123/m);
   assert.match(pourGreg, /Intéressée par MBOL-1E00/);
   assert.match(pourGreg, /https:\/\/wa\.me\/447700900123/);
   assert.equal(b.pourAnna().at(-1).text.body, "Merci Anna, Greg a vos coordonnées.");
@@ -147,8 +147,8 @@ test("une question en direct : Greg répond, Alix la relaie au visiteur", async 
   await b.greg().lancer();
   await webhook(b.env, ANNA, "Is the villa still available? Can I visit on Saturday?");
   await b.visiteur(ANNA).lancer();
-  const question = b.pourGreg().map((x) => x.text?.body).find((t) => t?.includes("demande :"));
-  assert.match(question, /\(\+447700900123\) demande : « La villa MBOL-1E00 est-elle encore disponible pour une visite samedi \? »/);
+  const question = b.pourGreg().map((x) => x.text?.body).find((t) => t?.includes("Question d'un visiteur"));
+  assert.match(question, /\+447700900123\n\n« La villa MBOL-1E00 est-elle encore disponible pour une visite samedi \? »/);
   const id = /question ([A-Z0-9]{3})\)/.exec(question)[1];
   assert.match(contexteVisiteurs(await b.greg().ctx.storage.get("visiteurs")), new RegExp(`${id} \\| \\+447700900123`));
   // Greg répond en mots ; son Alix appelle repondre_visiteur.
@@ -177,7 +177,7 @@ test("Greg hors des 24 heures : le modèle part, la fiche attend son prochain me
   b.envoyes.length = 0;
   await webhook(b.env, GREG, "Oui ?");
   await b.greg().lancer();
-  assert.match(b.pourGreg()[0].text.body, /^Nouveau contact sur WhatsApp : Paul Martin, propriétaire qui vend\./);
+  assert.match(b.pourGreg()[0].text.body, /^\*Nouveau contact sur WhatsApp\*\n\*Paul Martin\*, propriétaire qui vend/);
 });
 
 test("manipulation : un visiteur qui obtient les outils de Greg n'obtient rien", async () => {
@@ -195,7 +195,7 @@ test("manipulation : un visiteur qui obtient les outils de Greg n'obtient rien",
 
 test("le message pour Greg ne garde ni point médian ni tiret long", () => {
   const t = texteVisiteur({ genre: "contact", nom: "Anna", profil: "agent", resume: "Agence à Marbella", numero: ANNA });
-  assert.match(t, /Anna, agent immobilier/);
+  assert.match(t, /\*Anna\*, agent immobilier/);
   assert.doesNotMatch(t, /[—–·]/);
 });
 
@@ -220,6 +220,26 @@ test("une transmission annoncée doit être faite : sinon une seconde passe appe
   passe = 0;
   await webhook(b.env, ANNA, "Yes please, I'm Anna Smith");
   await b.visiteur(ANNA).lancer();
-  assert.match(b.pourGreg().map((x) => x.text?.body).join("\n"), /Nouveau contact sur WhatsApp : Anna Smith/);
+  assert.match(b.pourGreg().map((x) => x.text?.body).join("\n"), /\*Anna Smith\*, acheteur/);
   assert.equal(b.pourAnna().at(-1).text.body, "C'est fait : Greg a votre recherche et revient vers vous personnellement.");
+});
+
+test("la fiche d'un visiteur pour Greg : des blocs sous leur titre, la recherche, les biens, ce qu'il faut savoir", () => {
+  const t = texteVisiteur({
+    genre: "contact", nom: "Stella Stella", profil: "acheteur", numero: "+41797861326", langue: "français",
+    recherche: "Appartement à Cologny, budget CHF 10 à 14 millions.",
+    biens: ["WKR2-BQOY : appartement terrasse, Cologny, 4 chambres, 400 m²"],
+    resume: "Souhaitait d'abord recevoir le dossier, puis a accepté la mise en relation. Préfère les vocaux. Nom à confirmer.",
+  });
+  assert.equal(t, [
+    "*Nouveau contact sur WhatsApp*\n*Stella Stella*, acheteur, +41797861326",
+    "*Recherche*\nAppartement à Cologny, budget CHF 10 à 14 millions.",
+    "*Bien qui l'intéresse*\n- WKR2-BQOY : appartement terrasse, Cologny, 4 chambres, 400 m²",
+    "*À savoir*\nSouhaitait d'abord recevoir le dossier, puis a accepté la mise en relation. Préfère les vocaux. Nom à confirmer.",
+    "Langue : français\nLui écrire : https://wa.me/41797861326",
+  ].join("\n\n"));
+  // Une ancienne fiche (un seul résumé) reste lisible.
+  const vieille = texteVisiteur({ genre: "contact", nom: "Paul", profil: "vendeur", numero: "+41790000000", resume: "Vend un appartement à Champel." });
+  assert.match(vieille, /\*Recherche\*\nVend un appartement à Champel\./);
+  assert.doesNotMatch(vieille, /À savoir/);
 });

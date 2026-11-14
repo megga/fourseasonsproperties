@@ -42,17 +42,34 @@ D'autres que Greg et ses partenaires écrivent à Alix : des clients possibles, 
 - Un agent à garder comme partenaire : ajouter_partenaire, avec son prénom et son nom.`;
 
 /** Le message pour Greg : la fiche d'un contact, ou une question. */
+// La fiche d'un visiteur pour Greg, lisible d'un coup d'œil (Julien, 14.11.2026 : « améliore
+// l'affichage, très important ») : qui, ce qu'il cherche, les biens, ce qu'il faut savoir, et
+// comment lui écrire, chaque bloc sous son titre en gras.
+const bloc = (titre, lignes) => {
+  const l = (Array.isArray(lignes) ? lignes : [lignes]).map((x) => String(x ?? "").trim()).filter(Boolean);
+  return l.length ? [`*${titre}*`, ...l].join("\n") : "";
+};
+const liste = (v) => (Array.isArray(v) ? v : String(v ?? "").split(/\n+/)).map((x) => String(x).trim().replace(/^[-•]\s*/, "")).filter(Boolean);
+
 export function texteVisiteur(item) {
-  const qui = [item.nom, item.profil ? QUI[item.profil] || item.profil : ""].filter(Boolean).join(", ") || "Un visiteur";
+  const qui = [item.nom ? `*${item.nom}*` : "", item.profil ? QUI[item.profil] || item.profil : ""].filter(Boolean).join(", ") || "Un visiteur";
+  const ecrire = `Lui écrire : ${lien(item.numero)}`;
   if (item.genre === "question") {
-    return `${qui} (${item.numero}) demande : « ${item.question} »\nRépondez-moi ici, je lui transmets (question ${item.id}). Ou écrivez-lui directement : ${lien(item.numero)}`;
+    return [
+      `*Question d'un visiteur* (${item.id})`,
+      `${qui}, ${item.numero}`,
+      `« ${item.question} »`,
+      `Réponds-moi ici, je lui transmets (question ${item.id}). Ou ${ecrire.charAt(0).toLowerCase()}${ecrire.slice(1)}`,
+    ].join("\n\n");
   }
+  const biens = liste(item.biens).map((b) => `- ${b}`);
   return [
-    `Nouveau contact sur WhatsApp : ${qui}.`,
-    item.resume,
-    item.langue ? `Langue : ${item.langue}.` : "",
-    `Pour lui écrire : ${lien(item.numero)}`,
-  ].filter(Boolean).join("\n");
+    `*Nouveau contact sur WhatsApp*\n${qui}, ${item.numero}`,
+    bloc("Recherche", item.recherche || item.resume),
+    bloc(biens.length > 1 ? "Biens qui l'intéressent" : "Bien qui l'intéresse", biens),
+    bloc("À savoir", item.recherche ? item.resume : ""),
+    [item.langue ? `Langue : ${item.langue}` : "", ecrire].filter(Boolean).join("\n"),
+  ].filter(Boolean).join("\n\n");
 }
 
 /** Les quatre variables du modèle MODELE_DEMANDE, pour un visiteur. */
