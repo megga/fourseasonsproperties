@@ -21,7 +21,7 @@ import { FENETRE } from "../demandes.js";
 import { conversationDe, registreDe } from "../joindre.js";
 import { dateLongue, jour } from "../message.js";
 import { envoyerDocument, envoyerModele, envoyerTexte, marquerLu } from "../meta.js";
-import { sansArtefacts } from "../typographie.js";
+import { pourWhatsApp, sansArtefacts } from "../typographie.js";
 import { oublier, rappelFil, resumerFil } from "../fil.js";
 import { reactionsInvite, repondreA } from "../invites.js";
 import { AUDITEUR_PARTENAIRE } from "../oral.js";
@@ -300,7 +300,7 @@ export class ConversationPartenaire extends Agent {
       session.historique.push({ role: "user", content: texte });
     }
     // Un vocal pour un vocal, dans la langue du partenaire, et l'écrit pour les liens (invites.js).
-    await repondreA(env, numero, { reponse, ecrit: sansArtefacts(reponse || SECOURS), attente, auditeur: AUDITEUR_PARTENAIRE });
+    await repondreA(env, numero, { reponse, ecrit: pourWhatsApp(sansArtefacts(reponse || SECOURS)), attente, auditeur: AUDITEUR_PARTENAIRE });
     await reactions.finir();
     session.derniere = Date.now();
     if (JSON.stringify(session).length > 1_500_000) session.historique = await oublier(s, session.historique); // la réflexion de Claude pèse : sous la limite du stockage

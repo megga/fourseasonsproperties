@@ -9,7 +9,7 @@ import { espace } from "./bouchons/espaces.js";
 import { Conversation } from "../src/conversation.js";
 import { ConversationPartenaire, REFUS } from "../src/partenaires/conversation.js";
 import { Partenaires } from "../src/partenaires/registre.js";
-import { ConversationVisiteur, OUTILS_VISITEUR, resultatPourVisiteur } from "../src/visiteurs/conversation.js";
+import { CONSIGNES_VISITEUR, ConversationVisiteur, OUTILS_VISITEUR, resultatPourVisiteur } from "../src/visiteurs/conversation.js";
 import { contexteVisiteurs, texteVisiteur } from "../src/visiteurs/greg.js";
 import { recevoir } from "../src/entree.js";
 
@@ -98,7 +98,7 @@ test("chercher_biens : Marbella avec prix et lien public, la Suisse sans prix ni
 
 test("la fiche du contact part sur le WhatsApp de Greg, avec le lien pour lui écrire", async () => {
   const b = banc({
-    deepseek: (corps, outils) => (outils.length ? { content: "Merci Anna, Greg a vos coordonnées." } : appel("transmettre_contact", { profil: "acheteur", nom: "Anna Smith", resume: "Villa à Marbella, 5 chambres, budget EUR 3’000’000, pour l'été. Intéressée par MBOL-1E00.", langue: "anglais" })),
+    deepseek: (corps, outils) => (outils.length ? { content: "Merci Anna, Greg a vos coordonnées." } : appel("transmettre_contact", { accord: true, profil: "acheteur", nom: "Anna Smith", resume: "Villa à Marbella, 5 chambres, budget EUR 3’000’000, pour l'été. Intéressée par MBOL-1E00.", langue: "anglais" })),
   });
   await webhook(b.env, GREG, "Salut");
   await b.greg().lancer(); // Greg a écrit : sa fenêtre de 24 heures est ouverte
@@ -110,6 +110,30 @@ test("la fiche du contact part sur le WhatsApp de Greg, avec le lien pour lui é
   assert.match(pourGreg, /Intéressée par MBOL-1E00/);
   assert.match(pourGreg, /https:\/\/wa\.me\/447700900123/);
   assert.equal(b.pourAnna().at(-1).text.body, "Merci Anna, Greg a vos coordonnées.");
+});
+
+test("sans le oui du visiteur, rien ne part à Greg : Alix propose d'abord la mise en relation", async () => {
+  let retour = "";
+  const b = banc({
+    deepseek: (corps, outils) => {
+      if (!outils.length) return appel("transmettre_contact", { accord: false, profil: "acheteur", nom: "Anna Smith", resume: "Villa à Marbella." });
+      retour = JSON.stringify(corps.messages.at(-1));
+      return { content: "Souhaitez-vous que je transmette votre recherche à Greg ?" };
+    },
+  });
+  await webhook(b.env, GREG, "Salut");
+  await b.greg().lancer();
+  b.envoyes.length = 0;
+  await webhook(b.env, ANNA, "Villa in Marbella");
+  await b.visiteur(ANNA).lancer();
+  assert.equal(b.pourGreg().length, 0);
+  assert.match(retour, /propose-lui d'abord/);
+});
+
+test("l'accueil de Julien et la mise en relation sur accord sont dans la consigne", () => {
+  assert.match(CONSIGNES_VISITEUR, /Bonjour, je suis Alix, l'assistante de Greg\. Nous accompagnons une clientèle exigeante dans ses projets immobiliers de prestige à Genève, Marbella et Dubaï\./);
+  assert.match(CONSIGNES_VISITEUR, /Vous recherchez un bien à acheter ou à louer \? Je serai heureuse de vous orienter et, si vous le souhaitez, de vous mettre en relation avec Greg\./);
+  assert.match(CONSIGNES_VISITEUR, /La mise en relation se propose, elle ne s'impose pas/);
 });
 
 test("une question en direct : Greg répond, Alix la relaie au visiteur", async () => {
@@ -140,7 +164,7 @@ test("une question en direct : Greg répond, Alix la relaie au visiteur", async 
 
 test("Greg hors des 24 heures : le modèle part, la fiche attend son prochain message", async () => {
   const b = banc({
-    deepseek: (corps, outils) => (outils.length ? { content: "C'est transmis." } : appel("transmettre_contact", { profil: "vendeur", nom: "Paul Martin", resume: "Vend un appartement à Champel, 5 pièces, d'ici l'automne." })),
+    deepseek: (corps, outils) => (outils.length ? { content: "C'est transmis." } : appel("transmettre_contact", { accord: true, profil: "vendeur", nom: "Paul Martin", resume: "Vend un appartement à Champel, 5 pièces, d'ici l'automne." })),
   });
   await webhook(b.env, "+41780000000", "Je vends mon appartement à Champel, Paul Martin");
   await b.visiteur("+41780000000").lancer();
