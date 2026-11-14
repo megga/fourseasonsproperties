@@ -251,6 +251,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     <div onClick="{{ fiche.back }}" style="display:inline-flex;align-items:center;gap:10px;height:38px;padding:0 18px;white-space:nowrap;border:1px solid #d8d2c8;border-radius:99px;cursor:pointer;color:#0c1836;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">← Portefeuille</div>
     <div style="flex:1"></div>
     <sc-if value="{{ fiche.hasSite }}"><a href="{{ fiche.siteHref }}" target="_blank" style="height:42px;padding:0 16px;display:flex;align-items:center;white-space:nowrap;color:#0c1836;text-decoration:none;opacity:.75;transition:opacity .3s ease-in-out" style-hover="opacity:1">Voir sur le site ↗</a></sc-if>
+    <sc-if value="{{ fiche.canVerrouiller }}"><button onClick="{{ fiche.verrouiller }}" title="Verrouiller l’annonce par un mot de passe" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ fiche.verrouLabel }}</button></sc-if>
     <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.acces }}" title="Qui peut voir cette annonce" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ fiche.accesLabel }}</button></sc-if>
     <sc-if value="{{ fiche.canMasquer }}"><button onClick="{{ fiche.masquer }}" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Masquer du site</button></sc-if>
     <sc-if value="{{ fiche.canAfficher }}"><button onClick="{{ fiche.afficher }}" style="height:42px;padding:0 22px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;white-space:nowrap;transition:background .3s ease-in-out" style-hover="background:#242f4a">Afficher sur le site</button></sc-if>
@@ -1643,7 +1644,7 @@ class Component extends DCLogic {
     {id:'q2', bien:'b06', ag:'pa4', agent:'dr', motif:'Acquéreur norvégien résident à Montreux depuis 2019, cherche une propriété avec vue sur le lac.', date:'2026-10-12', st:'ok'},
     {id:'q3', bien:'p6', ag:'pa3', agent:'md', motif:'Famille française, souhaite une résidence principale à Genève pour la rentrée 2027.', date:'2026-10-19', st:'pending'},
     {id:'q4', bien:'p7', ag:'pa2', agent:'ot', motif:'Couple d’expatriés, permis C, budget CHF 6 M.', date:'2026-10-16', st:'pending'}
-  ],omTab:'acces',rail:true,fp:0,D:null,role:'courtier',me:'cm',scope:'all',view:'dash',ficheId:null,ficheTab:'apercu',photo:0,menu:false,q:'',fPays:'',fCom:'',fCat:'',fSale:'',fAgent:'',sort:'recent',layout:'grille',sel:[],modal:null,form:{},toast:'',cq:'',cChal:'',cTab:'acheteurs',cOpen:null,wk:'2026-10-19',vOpen:null,dFilter:'tous',omSel:null,es:{commune:'Cologny',cat:'Villa',surf:400,terr:1500,etat:'Bon état',vue:true,piscine:false},esDone:false,esOpen:null,esHover:null,period:'12m',sAgent:'all',statsIn:true,tip:null,tipLast:null,tipM:null,tipMLast:null,drag:null,over:null,pSigned:false,prReady:false,prSc:false};
+  ],omTab:'acces',rail:true,fp:0,D:null,role:'courtier',me:'cm',scope:'all',view:'dash',ficheId:null,ficheTab:'apercu',photo:0,menu:false,q:'',fPays:'',fCom:'',fCat:'',fSale:'',fAgent:'',sort:'recent',layout:'grille',sel:[],modal:null,form:{},toast:'',cq:'',cChal:'',cTab:'acheteurs',cOpen:null,wk:'2026-10-19',vOpen:null,dFilter:'tous',omSel:null,es:{commune:'Cologny',cat:'Villa',surf:400,terr:1500,etat:'Bon état',vue:true,piscine:false},esDone:false,esOpen:null,esHover:null,period:'12m',sAgent:'all',statsIn:true,tip:null,tipLast:null,tipM:null,tipMLast:null,drag:null,over:null,verrou:null,pSigned:false,prReady:false,prSc:false};
 
   componentDidMount() {
     try { if (localStorage.getItem('mpg-rail') === '0') this.setState({rail:false}); } catch (e) {}
@@ -1740,6 +1741,16 @@ class Component extends DCLogic {
   propos(c) { return this.all().filter(d => ['Mandat signé','En commercialisation','Offre en cours'].includes(d.stage)).map(d => ({d, r: this.score(c, d)})).filter(x => x.r && x.r.s >= 50).sort((a,b) => b.r.s - a.r.s); }
 
   upd(fn) { this.setState(s => { const D = JSON.parse(JSON.stringify(s.D)); fn(D); return {D}; }); }
+  verrouiller(id) {
+    if (this.state.verrou) return;
+    this.setState({verrou:id});
+    window.MPG_GESTION.accesBien(id, true, window.MPG_GESTION.genererMotDePasse()).then(r => {
+      this.upd(Dx => { const i = Dx.biens.findIndex(y => y.id === id); if (i >= 0) Dx.biens[i] = r.bien; });
+      this.setState({verrou:null});
+      this.openModal('acces', {bien:id});
+      this.say('Annonce verrouillée. Le site sera à jour dans quelques minutes.');
+    }).catch(e => { this.setState({verrou:null}); this.say(e.message); });
+  }
   say(msg) { clearTimeout(this._tt); this.setState({toast: msg}); this._tt = setTimeout(() => this.setState({toast: ''}), 3400); }
   ev(D, t, bien, who) { D.events.unshift({d: D.today + ' ' + new Date().toTimeString().slice(0,5), who: who || this.state.me, t, bien}); }
   setForm(k, v) { this.setState(s => ({form: Object.assign({}, s.form, {[k]: v})})); }
@@ -2015,6 +2026,9 @@ class Component extends DCLogic {
       canMasquer:this.peutModifier(f) && !f.masquee, canAfficher:this.peutModifier(f) && !!f.masquee,
       masquer:() => this.openModal('masquer', {bien:f.id}), afficher:() => this.openModal('afficher', {bien:f.id}),
       editAnnonce:() => this.openModal('annonce', {bien:f.id}), acces:() => this.openModal('acces', {bien:f.id}),
+      // Verrouiller en un clic (Julien, 14.11.2026) : un mot de passe simple est créé, puis montré pour être copié.
+      canVerrouiller:this.peutModifier(f) && !f.masquee && !f.offmarket, verrouiller:() => this.verrouiller(f.id),
+      verrouLabel:s.verrou === f.id ? 'Verrouillage…' : 'Verrouiller',
       accesLabel:f.offmarket ? 'Accès privé' : 'Accès public', canAddPh:this.peutModifier(f) && !f.masquee && !!photos[idx], cur:this.peutModifier(f) && !f.masquee ? 'pointer' : 'default',
       videTxt:this.peutModifier(f) && !f.masquee ? 'Ajouter des photos' : 'Pas encore de photo',
       docs:(((window.MPG_GESTION || {}).annonces || {})[f.slug] || {}).documents ? window.MPG_GESTION.annonces[f.slug].documents.map(d => ({titre:d[1], href:'/documents/' + d[0]})) : [],

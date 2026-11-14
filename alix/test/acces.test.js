@@ -7,7 +7,7 @@ import { outilAnnonces } from "../src/annonces.js";
 import { nouveauMotDePasse } from "../src/acces.js";
 
 const ENV = { GESTION_URL: "https://fourseasonsproperties.ch", GESTION_ALIX_CLE: "k".repeat(40), META_TOKEN: "j", META_NUMERO_ID: "N1", GRAPH: "v26.0" };
-const FORME = /^[A-Z][a-z]+-[A-Z][a-z]+-\d{4}$/;
+const FORME = /^[A-Z][a-z]+-\d{4}$/;
 
 function reseau({ prive = false, motDePasse = null } = {}) {
   const r = { puts: [], messages: [] };
@@ -30,7 +30,7 @@ function reseau({ prive = false, motDePasse = null } = {}) {
 }
 const etat = (moi = { role: "admin" }) => ({ compte: "gl@fourseasonsgroup.ch", numero: "+41791252627", moi, medias: [], aConfirmer: null, tour: 1 });
 
-test("un mot de passe neuf : deux mots et quatre chiffres, différent à chaque fois", () => {
+test("un mot de passe neuf, simple : un mot et quatre chiffres, différent à chaque fois", () => {
   const a = nouveauMotDePasse();
   assert.match(a, FORME);
   assert.notEqual(a, nouveauMotDePasse());
