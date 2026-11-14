@@ -1,11 +1,11 @@
 // Alix Four Seasons — l'assistante qui gère les annonces de
 // fourseasonsproperties.ch sur WhatsApp, pour Grégory (et Julien).
 //
-// Elle partage le numéro d'Alix, le support de MEGGA (+1 650 710 7070) : Meta
-// n'envoie les messages de ce numéro qu'à une seule adresse, le Worker
-// megga-whatsapp (dépôt megga/megga-erp). Celui-ci ne fait qu'aiguiller :
-// les messages des numéros de Four Seasons arrivent ici, par une liaison de
-// service, avec le corps et la signature de Meta tels quels. On revérifie
+// Son numéro, +1 650 710 7070, est à Four Seasons seul depuis le 14.11.2026
+// (le support MEGGA a le sien). Meta envoie ses webhooks à l'application de
+// MEGGA, donc au Worker megga-whatsapp (dépôt megga/megga-erp), qui fait
+// suivre ici tout ce qui touche ce numéro, par une liaison de service, avec
+// le corps et la signature de Meta tels quels. On revérifie
 // donc la signature, et on ne garde que les numéros d'ANNONCES_COMPTES.
 // Alix Four Seasons répond ensuite elle-même, avec le jeton du numéro.
 //
