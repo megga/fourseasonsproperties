@@ -31,3 +31,26 @@ test("jamais le nom de famille de Greg dans ce qu'Alix dit en son nom", () => {
   assert.equal(sansNomDeFamille("Anna et Grégory Smith"), "Anna et Grégory Smith", "un client prénommé Grégory n'est pas touché");
   assert.equal(sansArtefacts("Cordialement, Grégory Lyonnet"), "Cordialement, Grégory Lyonnet", "la signature d'un courriel que Greg envoie lui-même reste");
 });
+
+test("tout ce qui part sur WhatsApp perd le nom de famille de Greg : texte, modèle, légende, liste", async () => {
+  const { envoyerTexte, envoyerModele, envoyerDocument } = await import("../src/meta.js");
+  const corps = [];
+  const avant = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (corps.push(o.body), Response.json({}));
+  const env = { META_TOKEN: "t", META_NUMERO_ID: "1", GRAPH: "v26.0" };
+  try {
+    await envoyerTexte(env, "+41790000000", "Grégory Lyonnet vous rappelle.");
+    await envoyerModele(env, "+41790000000", "fsp_rappel", "fr", ["Rappel de M. Lyonnet"], "x");
+    await envoyerDocument(env, "+41790000000", "id", "fiche.pdf", "De la part de Greg Lyonnet");
+  } finally {
+    globalThis.fetch = avant;
+  }
+  assert.equal(corps.length, 3);
+  for (const c of corps) assert.doesNotMatch(c, /Lyonnet/);
+  assert.match(corps[0], /Greg vous rappelle/);
+});
+
+test("la voix ne prononce jamais le nom de famille de Greg", async () => {
+  const { aDire } = await import("../src/voix.js");
+  assert.equal(aDire("Grégory Lyonnet vous rappelle."), "Greg vous rappelle.");
+});

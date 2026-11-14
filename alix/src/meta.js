@@ -3,6 +3,8 @@
 // Repris d'Alix (megga-erp, cloudflare/whatsapp/src/meta.js), réduit à ce
 // dont Alix Four Seasons a besoin.
 
+import { sansNomDeFamilleProfond } from "./typographie.js";
+
 const IGNORES = new Set(["system", "request_welcome", "reaction"]);
 const GENRES = { video: "une vidéo", sticker: "un autocollant", location: "une position", contacts: "une fiche contact" };
 
@@ -68,11 +70,13 @@ function lire(m) {
   };
 }
 
+// Tout ce qu'Alix envoie passe ici : jamais le nom de famille de Greg, ni dans un texte, ni dans une
+// variable de modèle, une légende ou une liste (Julien, 14.11.2026, après deux fois « Lyonnet »).
 async function envoyer(env, message) {
   const r = await fetch(`https://graph.facebook.com/${env.GRAPH}/${env.META_NUMERO_ID}/messages`, {
     method: "POST",
     headers: { authorization: `Bearer ${env.META_TOKEN}`, "content-type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", ...message }),
+    body: JSON.stringify(sansNomDeFamilleProfond({ messaging_product: "whatsapp", ...message })),
   });
   if (!r.ok) throw new Error(`Meta ${r.status} ${(await r.text()).slice(0, 300)}`);
   return r.json().catch(() => ({}));
