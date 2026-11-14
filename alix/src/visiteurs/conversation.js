@@ -24,7 +24,7 @@ import { court, gestion, lienFiche, siteDe } from "../gestion.js";
 import { conversationDe } from "../joindre.js";
 import { dateLongue, jour } from "../message.js";
 import { REGLE_AFFICHAGE } from "../affichage.js";
-import { envoyerTexte, marquerLu } from "../meta.js";
+import { envoyerModele, envoyerTexte, marquerLu } from "../meta.js";
 import { AUDITEUR_VISITEUR } from "../oral.js";
 import { reactionsInvite, repondreA } from "../invites.js";
 import { OUTIL_PARTENAIRE, afficherReference, criteresDe, decrireBien, lireVitrine } from "../partenaires/vitrine.js";
@@ -33,6 +33,7 @@ import { oublier, rappelFil, resumerFil } from "../fil.js";
 import { transcrire } from "../vocal.js";
 import { langue } from "../voix.js";
 import { delaiSuivi, prevenirVisiteur, texteSuivi } from "./suivi.js";
+import { CHARGE_ENVOI } from "../envoi-contact.js";
 
 const REGROUPEMENT = 3;
 const INACTIVITE = 12 * 3600_000;
@@ -190,9 +191,60 @@ export class ConversationVisiteur extends Agent {
     await s.put("regroupement", tache.id);
   }
 
+  /**
+   * Greg a dit oui : Alix écrit à cette personne (envoi-contact.js). Dans les 24 heures de son
+   * dernier message, le texte part tel quel ; sinon le modèle d'ouverture part, et le texte
+   * attend qu'elle touche « Recevoir ». Rend « envoye », « ouverture » ou la raison d'un échec.
+   */
+  async remettre({ numero, texte, nom, langue, sujet }) {
+    const s = this.ctx.storage;
+    const env = this.env;
+    // Une personne qui n'a jamais écrit à Alix : son numéro est celui que Greg a donné.
+    if (!numero) return "numéro inconnu";
+    if (!(await s.get("numero"))) await s.put("numero", numero);
+    try {
+      if (Date.now() - ((await s.get("entrant")) ?? 0) < FENETRE) {
+        await envoyerTexte(env, numero, texte);
+        await this.noter(texte);
+        return "envoye";
+      }
+      if (!env.MODELE_OUVERTURE) return "pas de modèle d'ouverture réglé";
+      const id = [...crypto.getRandomValues(new Uint8Array(4))].map((o) => "abcdefghjkmnpqrstuvwxyz23456789"[o % 31]).join("");
+      const sortants = ((await s.get("sortants")) ?? []).filter((x) => Date.now() - x.t < 7 * 86_400_000);
+      await s.put("sortants", [...sortants, { id, texte, t: Date.now() }].slice(-5));
+      await envoyerModele(env, numero, env.MODELE_OUVERTURE, langue === "en" ? "en" : "fr", [nom || (langue === "en" ? "Sir or Madam" : "Madame, Monsieur"), sujet], CHARGE_ENVOI + id);
+      return "ouverture";
+    } catch (e) {
+      console.error("envoi à un contact", e.message);
+      return String(e.message).slice(0, 120);
+    }
+  }
+
+  /** Ce que Greg a fait écrire à cette personne entre dans la conversation : Alix sait de quoi on parle si elle répond. */
+  async noter(texte) {
+    const s = this.ctx.storage;
+    const session = (await s.get("session")) ?? { historique: [], derniere: 0 };
+    session.historique.push({ role: "assistant", content: texte });
+    session.derniere = Date.now();
+    await s.put("session", session);
+  }
+
   /** Un message du visiteur, transmis par le Worker. */
   async deposer(m) {
     const s = this.ctx.storage;
+    // Le bouton « Recevoir » du modèle d'ouverture : le texte que Greg a fait préparer part maintenant.
+    if (typeof m.bouton === "string" && m.bouton.startsWith(CHARGE_ENVOI)) {
+      await s.put("entrant", m.envoye || Date.now());
+      await s.put("numero", m.de);
+      const sortants = (await s.get("sortants")) ?? [];
+      const x = sortants.find((y) => y.id === m.bouton.slice(CHARGE_ENVOI.length));
+      if (x) {
+        await envoyerTexte(this.env, m.de, x.texte).catch((e) => console.error("envoi à un contact", e.message));
+        await this.noter(x.texte);
+        await s.put("sortants", sortants.filter((y) => y.id !== x.id));
+      }
+      return true;
+    }
     const vus = (await s.get("vus")) ?? [];
     if (m.id && vus.includes(m.id)) return false;
     if (m.id) await s.put("vus", [...vus, m.id].slice(-200));

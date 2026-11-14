@@ -243,3 +243,60 @@ test("la fiche d'un visiteur pour Greg : des blocs sous leur titre, la recherche
   assert.match(vieille, /\*Recherche\*\nVend un appartement à Champel\./);
   assert.doesNotMatch(vieille, /À savoir/);
 });
+
+async function toucheBouton(env, de, charge) {
+  const m = { from: de.replace("+", ""), id: `v${++n}`, timestamp: String(Math.floor(Date.now() / 1000)), type: "button", button: { payload: charge, text: "Recevoir" } };
+  const corps = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "N1" }, messages: [m] } }] }] });
+  const signature = "sha256=" + createHmac("sha256", "secret").update(corps).digest("hex");
+  return recevoir(new Request("https://fourseasons-alix/meta", { method: "POST", body: corps, headers: { "x-hub-signature-256": signature } }), env);
+}
+
+test("Alix écrit à un contact avec l'accord de Greg : texte direct dans les 24 h ; sinon ouverture, puis le texte au bouton", async () => {
+  const b = banc();
+  b.env.MODELE_OUVERTURE = "fsp_envoi_contact";
+  await webhook(b.env, ANNA, "Bonjour");
+  await b.visiteur(ANNA).lancer();
+  b.envoyes.length = 0;
+  // La personne a écrit à l'instant : le texte part tel quel.
+  assert.equal(await b.visiteur(ANNA).remettre({ numero: ANNA, texte: "Bonjour Anna, Greg vous rappelle demain à 10 h.", nom: "Anna Smith", langue: "fr", sujet: "un message" }), "envoye");
+  assert.equal(b.pourAnna().at(-1).text.body, "Bonjour Anna, Greg vous rappelle demain à 10 h.");
+  // Elle n'a pas écrit depuis 30 heures : WhatsApp n'autorise que le modèle ; le texte attend.
+  await b.visiteur(ANNA).ctx.storage.put("entrant", Date.now() - 30 * 3600_000);
+  b.envoyes.length = 0;
+  assert.equal(await b.visiteur(ANNA).remettre({ numero: ANNA, texte: "Voici la villa : https://fspdubai.com/property/x", nom: "Anna Smith", langue: "fr", sujet: "une annonce" }), "ouverture");
+  const ouverture = b.pourAnna().at(-1);
+  assert.equal(ouverture.template.name, "fsp_envoi_contact");
+  assert.deepEqual(ouverture.template.components[0].parameters.map((p) => p.text), ["Anna Smith", "une annonce"]);
+  assert.equal(b.pourAnna().filter((x) => x.type === "text").length, 0, "le texte n'est pas parti avant le bouton");
+  const charge = ouverture.template.components[1].parameters[0].payload;
+  assert.match(charge, /^envoi:/);
+  // Elle touche « Recevoir » : le texte part, et la conversation le sait.
+  await toucheBouton(b.env, ANNA, charge);
+  assert.equal(b.pourAnna().at(-1).text.body, "Voici la villa : https://fspdubai.com/property/x");
+  const session = await b.visiteur(ANNA).ctx.storage.get("session");
+  assert.equal(session.historique.at(-1).content, "Voici la villa : https://fspdubai.com/property/x");
+  // Le texte ne part qu'une fois.
+  const avant = b.pourAnna().length;
+  await toucheBouton(b.env, ANNA, charge);
+  assert.equal(b.pourAnna().length, avant);
+});
+
+test("sans modèle d'ouverture réglé, un contact silencieux depuis 24 h n'est pas écrit : Greg en est prévenu", async () => {
+  const b = banc();
+  await webhook(b.env, ANNA, "Bonjour");
+  await b.visiteur(ANNA).lancer();
+  await b.visiteur(ANNA).ctx.storage.put("entrant", Date.now() - 30 * 3600_000);
+  assert.match(await b.visiteur(ANNA).remettre({ numero: ANNA, texte: "x", nom: "", langue: "fr", sujet: "un message" }), /pas de modèle d'ouverture/);
+});
+
+test("une personne qui n'a jamais écrit à Alix : l'ouverture part au numéro que Greg a donné", async () => {
+  const b = banc();
+  b.env.MODELE_OUVERTURE = "fsp_envoi_contact";
+  const NOUVEAU = "+41798887766";
+  assert.equal(await b.visiteur(NOUVEAU).remettre({ numero: NOUVEAU, texte: "Bonjour, voici la villa.", nom: "", langue: "fr", sujet: "une annonce" }), "ouverture");
+  const o = b.envoyes.at(-1);
+  assert.equal(o.to, "41798887766");
+  assert.deepEqual(o.template.components[0].parameters.map((p) => p.text), ["Madame, Monsieur", "une annonce"]);
+  await toucheBouton(b.env, NOUVEAU, o.template.components[1].parameters[0].payload);
+  assert.equal(b.envoyes.at(-1).text.body, "Bonjour, voici la villa.");
+});
