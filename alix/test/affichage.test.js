@@ -25,3 +25,11 @@ test("une phrase : majuscule au début, point à la fin, même après une parent
   assert.equal(phrase("Déjà finie."), "Déjà finie.");
   assert.equal(phrase(""), "");
 });
+
+test("Greg est tutoyé : règle absolue en tête des consignes et rappel à chaque tour", async () => {
+  const { contexteAnnonces } = await import("../src/annonces.js");
+  assert.match(CONSIGNES_ANNONCES.slice(0, 600), /TUTOIEMENT, RÈGLE ABSOLUE/);
+  assert.match(CONSIGNES_ANNONCES, /Les anciens messages de la conversation le vouvoient : c'est fini, ne les imite pas/);
+  const ctx = contexteAnnonces({ compte: "gl@x.ch", medias: [] }, Date.parse("2026-11-14T10:00:00Z"), () => "14 novembre");
+  assert.match(ctx, /Rappel : tu le tutoies, même si l'historique le vouvoie\./);
+});
