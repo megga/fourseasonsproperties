@@ -417,7 +417,10 @@ async function pageAcces(env, url, destination, erreur, statut) {
     `value="${echappe(destination)}"`,
   );
   if (erreur) {
-    html = injecteErreur(html, erreur);
+    // La page du mot de passe du .ch est en anglais seulement (Greg, 14.11.2026) :
+    // son refus aussi.
+    const pageAnglaise = anglais || /<html[^>]*\slang="en"/.test(html);
+    html = injecteErreur(html, (pageAnglaise && ERREURS_EN[erreur]) || erreur);
   }
   return new Response(html, {
     status: statut,
@@ -430,6 +433,11 @@ async function pageAcces(env, url, destination, erreur, statut) {
 }
 
 // ─── Les retouches de la page d'accès ────────────────────────────
+
+const ERREURS_EN = {
+  "Mot de passe incorrect.": "Incorrect password.",
+  "Accès non configuré.": "Access not configured.",
+};
 
 /** Les chemins relatifs d'une page, rendus absolus depuis `racine`.
  *
@@ -480,6 +488,7 @@ function injecteErreur(html, message) {
     /<div class="error-message-wrapper[^"]*"[^>]*>\s*<div>[\s\S]*?<\/div>\s*<\/div>/;
   const encart = html.match(motif);
   if (!encart) return html;
+  const accroche = /(<p class="paragraph-large mg-top-small">[\s\S]*?<\/p>)/;
 
   const remonte = remplace(
     remplace(encart[0], /(<div class="error-message-wrapper[^"]*")/, (t, ouverture) =>
@@ -488,10 +497,12 @@ function injecteErreur(html, message) {
     `<div>${echappe(message)}</div>`,
   );
 
+  // La page sans accroche (celle du .ch) a déjà son encart sous le champ : il reste en place.
+  if (!accroche.test(html)) return remplace(html, motif, remonte);
   return remplace(
     html.replace(motif, ""),
-    /(<p class="paragraph-large mg-top-small">[\s\S]*?<\/p>)/,
-    (tout, accroche) => accroche + remonte,
+    accroche,
+    (tout, phrase) => phrase + remonte,
   );
 }
 
