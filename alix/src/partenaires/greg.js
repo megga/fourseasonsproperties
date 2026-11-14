@@ -23,6 +23,7 @@ import { pdfDuSite, slugParReference } from "../fiche/site.js";
 import { court } from "../gestion.js";
 import { numeroInternational } from "../demandes.js";
 import { conversationPartenaireDe, registreDe } from "../joindre.js";
+import { bloc, blocs, phrase } from "../affichage.js";
 import { envoyerListe, envoyerModele, envoyerTexte, televerserMedia } from "../meta.js";
 import { criteresDe, decrireBien, lignesBien, lireVitrine } from "./vitrine.js";
 
@@ -207,19 +208,38 @@ export const variablesAccord = (d) => [court(qui(d), 120), court(d.propositions.
 export async function proposer(env, greg, d) {
   if (!d.propositions.length) {
     const texte = d.recherche.startsWith("la référence")
-      ? `${qui(d)} a demandé ${d.recherche} : aucun de tes biens en ligne ne l'a. Je le lui ai dit.`
-      : `${qui(d)} a cherché pour un client ${d.recherche}. Aucun de tes biens ne correspond, même plus ou moins : je le lui ai dit.`;
+      ? blocs(`*${qui(d)} a demandé une référence*`, bloc("Demande", phrase(d.recherche)), "Aucun de tes biens en ligne ne l'a : je le lui ai dit.")
+      : blocs(`*${qui(d)} a cherché pour un client*`, bloc("Recherche", phrase(d.recherche)), "Aucun de tes biens ne correspond, même plus ou moins : je le lui ai dit.");
     await envoyerTexte(env, greg, texte);
     return;
   }
   for (const x of d.propositions) {
+    const bien = decrireBien(x.bien, { majuscule: false });
     const corps = d.suite
-      ? `${qui(d)} avait un client pour ça : la référence ${x.reference}, ${decrireBien(x.bien, { majuscule: false })}, qui vient d'entrer en ligne.\nSa recherche du ${jourCourt(d.suite.depuis)} : ${d.recherche}.\nQue puis-je lui transmettre ?`
+      ? blocs(
+          `*${qui(d)} avait un client pour ça*`,
+          bloc(`Sa recherche du ${jourCourt(d.suite.depuis)}`, phrase(d.recherche)),
+          bloc("Bien qui vient d'entrer en ligne", [`*${x.reference}*`, phrase(bien)]),
+          "Que puis-je lui transmettre ?",
+        )
       : d.recherche.startsWith("la référence")
-      ? `${qui(d)} demande la référence ${x.reference} : ${decrireBien(x.bien, { majuscule: false })}.\nQue puis-je lui transmettre ?`
+      ? blocs(
+          `*${qui(d)} demande une référence*`,
+          bloc("Bien", [`*${x.reference}*`, phrase(bien)]),
+          "Que puis-je lui transmettre ?",
+        )
       : x.rang === 0
-      ? `${qui(d)} cherche pour un client ${d.recherche}.\nLa référence ${x.reference} correspond plus ou moins : ${decrireBien(x.bien, { majuscule: false })}.\nQue puis-je lui transmettre ?`
-      : `Autre bien pour ${d.nom} : la référence ${x.reference}, ${decrireBien(x.bien, { majuscule: false })}.\nQue puis-je lui transmettre ?`;
+      ? blocs(
+          `*${qui(d)} cherche pour un client*`,
+          bloc("Recherche", phrase(d.recherche)),
+          bloc("Bien qui correspond plus ou moins", [`*${x.reference}*`, phrase(bien)]),
+          "Que puis-je lui transmettre ?",
+        )
+      : blocs(
+          `*Autre bien pour ${d.nom}*`,
+          bloc("Bien", [`*${x.reference}*`, phrase(bien)]),
+          "Que puis-je lui transmettre ?",
+        );
     await envoyerListe(env, greg, {
       corps,
       bouton: "Choisir",
@@ -297,15 +317,20 @@ export async function appliquerRegle(env, greg, id) {
   const registre = await registreDe(env);
   const d = await registre.demande(id);
   if (!d?.regle || !d.actif || !d.propositions.length) return null;
+  const premier = d.propositions[0];
   const entete = d.suite
-    ? `${qui(d)} avait un client pour ça : la référence ${d.propositions[0].reference}, ${decrireBien(d.propositions[0].bien, { majuscule: false })}, qui vient d'entrer en ligne (sa recherche du ${jourCourt(d.suite.depuis)} : ${d.recherche}).`
+    ? blocs(
+        `*${qui(d)} avait un client pour ça*`,
+        bloc(`Sa recherche du ${jourCourt(d.suite.depuis)}`, phrase(d.recherche)),
+        bloc("Bien qui vient d'entrer en ligne", [`*${premier.reference}*`, phrase(decrireBien(premier.bien, { majuscule: false }))]),
+      )
     : d.recherche.startsWith("la référence")
-    ? `${qui(d)} demande la référence ${d.propositions[0].reference} : ${decrireBien(d.propositions[0].bien, { majuscule: false })}.`
-    : `${qui(d)} cherche pour un client ${d.recherche} : ${d.propositions.map((x) => x.reference).join(", ")}.`;
+    ? blocs(`*${qui(d)} demande une référence*`, bloc("Bien", [`*${premier.reference}*`, phrase(decrireBien(premier.bien, { majuscule: false }))]))
+    : blocs(`*${qui(d)} cherche pour un client*`, bloc("Recherche", phrase(d.recherche)), bloc("Références", d.propositions.map((x) => x.reference).join(", ")));
   const lignes = [];
   for (const x of d.propositions) lignes.push((await executerChoix(env, { numero: greg, compte: d.compte }, id, x.rang, d.regle)).court);
   await registre.marquerDemande(id, "regle");
-  return `${entete}\nVotre règle pour ${d.nom} : ${REGLE_DITE[d.regle]}.\n${lignes.join("\n")}`;
+  return blocs(entete, bloc(`Ta règle pour ${d.nom}`, phrase(REGLE_DITE[d.regle])), lignes.join("\n"));
 }
 
 /**

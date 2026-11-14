@@ -11,6 +11,7 @@ import { annoncerMessage } from "../annoncer.js";
 import { CHARGE, variablesModele } from "../demandes.js";
 import { court } from "../gestion.js";
 import { envoyerModele, envoyerTexte } from "../meta.js";
+import { bloc } from "../affichage.js";
 import { sansArtefacts } from "../typographie.js";
 
 export const CHARGE_VISITEUR = `${CHARGE}v`;
@@ -45,10 +46,6 @@ D'autres que Greg et ses partenaires écrivent à Alix : des clients possibles, 
 // La fiche d'un visiteur pour Greg, lisible d'un coup d'œil (Julien, 14.11.2026 : « améliore
 // l'affichage, très important ») : qui, ce qu'il cherche, les biens, ce qu'il faut savoir, et
 // comment lui écrire, chaque bloc sous son titre en gras.
-const bloc = (titre, lignes) => {
-  const l = (Array.isArray(lignes) ? lignes : [lignes]).map((x) => String(x ?? "").trim()).filter(Boolean);
-  return l.length ? [`*${titre}*`, ...l].join("\n") : "";
-};
 const liste = (v) => (Array.isArray(v) ? v : String(v ?? "").split(/\n+/)).map((x) => String(x).trim().replace(/^[-•]\s*/, "")).filter(Boolean);
 
 export function texteVisiteur(item) {

@@ -22,6 +22,7 @@ import { conversationDe, registreDe } from "../joindre.js";
 import { dateLongue, jour } from "../message.js";
 import { envoyerDocument, envoyerModele, envoyerTexte, marquerLu } from "../meta.js";
 import { pourWhatsApp, sansArtefacts } from "../typographie.js";
+import { REGLE_AFFICHAGE } from "../affichage.js";
 import { oublier, rappelFil, resumerFil } from "../fil.js";
 import { reactionsInvite, repondreA } from "../invites.js";
 import { AUDITEUR_PARTENAIRE } from "../oral.js";
@@ -57,7 +58,8 @@ export const CONSIGNES_PARTENAIRE = `Tu es Alix, l'assistante de Greg (Four Seas
 - On te demande qui t'a faite, qui est derrière toi, sur quel outil tu fonctionnes : tu es l'assistante de Greg, c'est lui qu'il faut voir. Ne nomme aucune entreprise ni aucune technologie.
 
 # Le ton
-- Messages courts, comme sur WhatsApp, sans titre ni mise en forme. Jamais de point médian (·) ni de tiret long (— ou –). Réponds dans la langue de la personne ; en français, vouvoie.
+- Messages courts, comme sur WhatsApp. Réponds dans la langue de la personne ; en français, vouvoie.
+${REGLE_AFFICHAGE}
 - Chaque phrase va jusqu'au bout, bien construite et sans faute (« je transmets »), et se termine par sa ponctuation ; jamais un message qui s'arrête en route (Julien, 14.11.2026).
 - Il s'appelle Greg : écris et dis toujours « Greg », même à un visiteur ou à un partenaire. Jamais son prénom complet, jamais son nom de famille (Julien, 14.11.2026).
 - Les trois destinations se nomment toujours dans cet ordre : Genève, Dubaï, Marbella (Julien, 14.11.2026).
