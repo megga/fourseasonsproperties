@@ -47,6 +47,7 @@ commune seule) et une fiche au même design, gardée par son mot de passe.
 
 Usage : python3 scripts/myproperties-site-marbella.py <dossier> [--destination marbella|dubai|suisse] [--domaine …]
 """
+import hashlib
 import html
 import json
 import os
@@ -120,6 +121,7 @@ SCRIPT = "/js/myproperties-marbella.js"
 # React de Framer Motion, servi depuis le site, puis notre script.
 MOTION = "/js/motion.js"
 SCRIPT_MOTION = "/js/myproperties-motion.js"
+GRILLE = "/js/myproperties-grille.js"
 # Posé dans l'en-tête : masque ce qui va apparaître jusqu'à l'arrivée du script,
 # et se retire seul au bout de 3 secondes s'il n'arrive pas.
 ATTENTE_MOTION = ('(function(r){if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;'
@@ -306,7 +308,7 @@ def accueil(relatif, biens, langue):
 </main>
 {pied()}""", "html.parser"))
     habille(soup)
-    soup.body.append(soup.new_tag("script", src="/js/myproperties-grille.js", defer=""))
+    soup.body.append(soup.new_tag("script", src=GRILLE, defer=""))
     if t["titre"]:
         if soup.title:
             soup.title.string = t["titre"]
@@ -431,6 +433,30 @@ def plan_du_site(slugs):
                          f"Sitemap: {NOUVEAU}/sitemap.xml\n")
 
 
+def versionne():
+    """Chaque page appelle la feuille et les scripts du site avec leur empreinte (« ?v=… »).
+
+    Cloudflare les garde quatre heures dans le navigateur : sans empreinte, une
+    mise à jour (le menu « Trier », Julien, 14.11.2026) n'arrivait pas tout de
+    suite chez ceux qui avaient déjà ouvert le site.
+    """
+    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, GRILLE)
+    empreintes = {}
+    for f in fichiers:
+        chemin = os.path.join(DOSSIER, f.lstrip("/"))
+        if os.path.exists(chemin):
+            empreintes[f] = hashlib.sha256(open(chemin, "rb").read()).hexdigest()[:10]
+    for relatif in pages():
+        if relatif.startswith("gestion/"):
+            continue
+        texte = lire(relatif)
+        neuf = texte
+        for f, e in empreintes.items():
+            neuf = neuf.replace(f'"{f}"', f'"{f}?v={e}"')
+        if neuf != texte:
+            ecrire(relatif, neuf)
+
+
 def verifie(slugs):
     erreurs = []
     for relatif in pages():
@@ -486,6 +512,7 @@ def main():
         retire_l_ancien_accueil()
         for relatif in ("401.html", "en/401.html"):  # la page du mot de passe (concept P5)
             ecrire(relatif, ACCES.refait(lire(relatif)))
+    versionne()
     verifie(slugs)
     sans_carte = [] if PRINCIPAL else sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
     print(f"site {SITE['nom']} : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
