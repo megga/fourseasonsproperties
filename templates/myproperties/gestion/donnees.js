@@ -224,12 +224,13 @@
     return { annonce: r.annonce, bien: bien(r.annonce), redeploiement: r.redeploiement };
   }
 
-  /** Un mot de passe facile à dicter : deux blocs de quatre, sans 0/O ni 1/I/L. */
+  // Un mot de passe simple, facile à dicter (Julien, 14.11.2026) : un mot sans accent et quatre chiffres,
+  // comme « Saphir-4821 ». Les mêmes mots qu'Alix (alix/src/acces.js).
+  const MOTS = ["Leman", "Cedre", "Rive", "Jura", "Saleve", "Bise", "Voile", "Phare", "Iris", "Ambre", "Opale", "Saphir", "Topaze", "Azur", "Nacre", "Perle",
+    "Chene", "Erable", "Tilleul", "Olivier", "Lavande", "Glycine", "Riviera", "Lavaux", "Coteau", "Verger", "Jardin", "Terrasse", "Horizon", "Aurore", "Zenith", "Boreal"];
   function genererMotDePasse() {
-    const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-    const tirage = crypto.getRandomValues(new Uint32Array(8));
-    const c = Array.from(tirage, (n) => alphabet[n % alphabet.length]).join("");
-    return c.slice(0, 4) + "-" + c.slice(4);
+    const v = crypto.getRandomValues(new Uint32Array(2));
+    return MOTS[v[0] % MOTS.length] + "-" + String(v[1] % 10000).padStart(4, "0");
   }
 
   /** Copier, dans le geste même du clic : l'ancienne commande d'abord, qui

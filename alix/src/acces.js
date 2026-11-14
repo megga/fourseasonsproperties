@@ -51,14 +51,14 @@ export const OUTILS_ACCES = [
 ];
 export const NOMS_ACCES = new Set(OUTILS_ACCES.map((o) => o.name));
 
-// Faciles à dicter et à recopier : deux mots sans accent et quatre chiffres.
+// Simples, faciles à dicter et à recopier (Julien, 14.11.2026) : un mot sans accent et quatre chiffres.
 const MOTS = ["Leman", "Cedre", "Rive", "Jura", "Saleve", "Bise", "Voile", "Phare", "Iris", "Ambre", "Opale", "Saphir", "Topaze", "Azur", "Nacre", "Perle",
   "Chene", "Erable", "Tilleul", "Olivier", "Lavande", "Glycine", "Riviera", "Lavaux", "Coteau", "Verger", "Jardin", "Terrasse", "Horizon", "Aurore", "Zenith", "Boreal"];
 
-/** Un mot de passe neuf, comme « Saphir-Rive-4821 ». */
+/** Un mot de passe neuf, comme « Saphir-4821 ». */
 export function nouveauMotDePasse() {
-  const v = crypto.getRandomValues(new Uint32Array(3));
-  return `${MOTS[v[0] % MOTS.length]}-${MOTS[v[1] % MOTS.length]}-${String(v[2] % 10000).padStart(4, "0")}`;
+  const v = crypto.getRandomValues(new Uint32Array(2));
+  return `${MOTS[v[0] % MOTS.length]}-${String(v[1] % 10000).padStart(4, "0")}`;
 }
 
 // Les mêmes règles que la gestion (gestion/acces.mjs) : 6 à 64 caractères, sans espace au bord.
