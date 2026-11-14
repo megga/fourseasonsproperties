@@ -250,6 +250,8 @@ export class Conversation extends Agent {
       const r = await (await conversationVisiteurDe(this.env, q.numero)).relayer({ id: q.id, texte: message });
       if (r !== "livree") return `${q.nom || "Le visiteur"} n'a plus écrit depuis 24 heures : WhatsApp ne me laisse plus lui répondre. Greg peut lui écrire lui-même : https://wa.me/${q.numero.replace(/\D/g, "")}`;
     }
+    // Greg s'en charge : le visiteur n'est plus prévenu de son silence (visiteurs/suivi.js).
+    if (e.clore && q.id) await (await conversationVisiteurDe(this.env, q.numero)).prise({ id: q.id }).catch((x) => console.error("visiteur", x.message));
     const complement = Boolean(q.repondu);
     q.repondu = Date.now();
     await s.put("visiteurs", liste);

@@ -105,6 +105,9 @@
     // Le modèle « Lire le message » d'un message texte qui attend (annoncer.js), soumis à Meta le 13.11.2026 ;
     // tant qu'il n'est pas approuvé, Meta le refuse et le modèle des rappels prend le relais.
     "MODELE_MESSAGE": "fsp_message",
+    // Le visiteur prévenu que Greg revient vers lui demain (visiteurs/suivi.js),
+    // hors des 24 h ; utilitaire, en français et en anglais, soumis le 14.11.2026.
+    "MODELE_SUIVI_VISITEUR": "fsp_suivi_visiteur",
     // Les modèles Meta (« utilitaires ») des partenaires, soumis le 12.11.2026
     // sur le compte WhatsApp « Megga », celui de ce numéro (textes dans
     // docs/myproperties/contexte.md). Tant que Meta refuse de les envoyer (en
