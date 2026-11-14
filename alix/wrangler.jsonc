@@ -112,6 +112,10 @@
     // Le visiteur prévenu que Greg revient vers lui demain (visiteurs/suivi.js),
     // hors des 24 h ; utilitaire, en français et en anglais, soumis le 14.11.2026.
     "MODELE_SUIVI_VISITEUR": "fsp_suivi_visiteur",
+    // Alix écrit à un contact de Greg, avec son accord (envoi-contact.js) : hors des 24 h, ce
+    // modèle ouvre la conversation (« Greg souhaite vous transmettre… », bouton « Recevoir »),
+    // et le texte préparé part quand la personne le touche. Soumis le 14.11.2026.
+    "MODELE_OUVERTURE": "fsp_envoi_contact",
     // Les modèles Meta (« utilitaires ») des partenaires, soumis le 12.11.2026
     // sur le compte WhatsApp « Megga », celui de ce numéro (textes dans
     // docs/myproperties/contexte.md). Tant que Meta refuse de les envoyer (en
