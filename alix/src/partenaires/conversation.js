@@ -23,6 +23,8 @@ import { dateLongue, jour } from "../message.js";
 import { envoyerDocument, envoyerModele, envoyerTexte, marquerLu } from "../meta.js";
 import { sansArtefacts } from "../typographie.js";
 import { oublier, rappelFil, resumerFil } from "../fil.js";
+import { reactionsInvite, repondreA } from "../invites.js";
+import { AUDITEUR_PARTENAIRE } from "../oral.js";
 import { transcrire } from "../vocal.js";
 import { OUTIL_PARTENAIRE, afficherReference, criteresDe, decrireBien, lireVitrine, resumeRecherche, retenable } from "./vitrine.js";
 
@@ -266,6 +268,8 @@ export class ConversationPartenaire extends Agent {
     const avant = session.historique.length;
     session.historique.push({ role: "user", content: texte }, { role: "system", content: contextePartenaire(p, await registre.demandesDe(numero), maintenant, await registre.recherchesActives(numero)) });
 
+    // Le coup d'œil si le tour traîne, et parfois une réaction (invites.js).
+    const reactions = reactionsInvite(env, numero, attente, texte);
     let recherche = null;
     let recherches = 0;
     let reponse = "";
@@ -295,7 +299,9 @@ export class ConversationPartenaire extends Agent {
       session.historique.length = avant;
       session.historique.push({ role: "user", content: texte });
     }
-    await envoyerTexte(env, numero, sansArtefacts(reponse || SECOURS)).catch((e) => console.error("WhatsApp", e.message));
+    // Un vocal pour un vocal, dans la langue du partenaire, et l'écrit pour les liens (invites.js).
+    await repondreA(env, numero, { reponse, ecrit: sansArtefacts(reponse || SECOURS), attente, auditeur: AUDITEUR_PARTENAIRE });
+    await reactions.finir();
     session.derniere = Date.now();
     if (JSON.stringify(session).length > 1_500_000) session.historique = await oublier(s, session.historique); // la réflexion de Claude pèse : sous la limite du stockage
     await s.put("session", session);

@@ -23,9 +23,9 @@ import { FENETRE } from "../demandes.js";
 import { court, gestion, lienFiche, siteDe } from "../gestion.js";
 import { conversationDe } from "../joindre.js";
 import { dateLongue, jour } from "../message.js";
-import { envoyerAudio, envoyerTexte, marquerLu, televerserMedia } from "../meta.js";
-import { AUDITEUR_VISITEUR, pourLaVoix } from "../oral.js";
-import { dire, sePrete, voixDisponible } from "../voix.js";
+import { envoyerTexte, marquerLu } from "../meta.js";
+import { AUDITEUR_VISITEUR } from "../oral.js";
+import { reactionsInvite, repondreA } from "../invites.js";
 import { OUTIL_PARTENAIRE, afficherReference, criteresDe, decrireBien, lireVitrine } from "../partenaires/vitrine.js";
 import { sansArtefacts } from "../typographie.js";
 import { oublier, rappelFil, resumerFil } from "../fil.js";
@@ -253,6 +253,8 @@ export class ConversationVisiteur extends Agent {
     const avant = session.historique.length;
     session.historique.push({ role: "user", content: texte }, { role: "system", content: contexteVisiteur(etat, maintenant) });
 
+    // Le coup d'œil si le tour traîne, et parfois une réaction (invites.js).
+    const reactions = reactionsInvite(env, numero, attente, texte);
     let recherches = 0;
     let reponse = "";
     try {
@@ -274,12 +276,9 @@ export class ConversationVisiteur extends Agent {
       session.historique.length = avant;
       session.historique.push({ role: "user", content: texte });
     }
-    // À un vocal, un vocal, dans la langue de la personne (Julien, 14.11.2026). Une réponse
-    // qui porte des liens (les biens, leur fiche) part aussi par écrit, pour qu'on puisse les ouvrir.
-    const ecrit = sansArtefacts(reponse || SECOURS);
-    const vocal = attente.some((a) => a.vocal);
-    const parle = vocal && reponse && (await this.parler(numero, reponse, attente.filter((a) => a.transcrit).map((a) => a.texte).join(" ")));
-    if (!parle || /https?:\/\/|www\./i.test(ecrit)) await envoyerTexte(env, numero, ecrit).catch((e) => console.error("WhatsApp", e.message));
+    // Un vocal pour un vocal, et l'écrit pour les liens (invites.js).
+    await repondreA(env, numero, { reponse, ecrit: sansArtefacts(reponse || SECOURS), attente, auditeur: AUDITEUR_VISITEUR });
+    await reactions.finir();
     session.derniere = Date.now();
     if (JSON.stringify(session).length > 1_500_000) session.historique = await oublier(s, session.historique);
     await s.put("session", session);
@@ -319,22 +318,5 @@ export class ConversationVisiteur extends Agent {
       return r === "attente" ? "Question gardée pour Greg : il la verra dès qu'il ouvrira WhatsApp. Dis-lui que tu reviens vers elle dès qu'il a répondu." : "Question posée à Greg sur son WhatsApp. Dis-lui que tu reviens vers elle dès qu'il a répondu.";
     }
     throw new Error(`outil inconnu : ${nom}`);
-  }
-
-  /** Le vocal d'Alix pour le visiteur : true s'il est parti. */
-  async parler(vers, ecrit, entendu) {
-    const env = this.env;
-    if (!voixDisponible(env)) return false;
-    try {
-      const orale = await pourLaVoix(env, ecrit, fetch, entendu, null, AUDITEUR_VISITEUR);
-      if (!sePrete(orale)) return false;
-      const { audio, ogg, type } = await dire(env, orale);
-      const id = await televerserMedia(env, audio, type, ogg ? "alix.ogg" : "alix.mp3");
-      await envoyerAudio(env, vers, id, ogg);
-      return true;
-    } catch (e) {
-      console.error("voix", e.message);
-      return false;
-    }
   }
 }

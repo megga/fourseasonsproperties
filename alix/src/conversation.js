@@ -48,7 +48,7 @@ const PAR_JOUR = 400; // messages traités par jour et par numéro
 const ECRIT = 20_000;
 const POIDS_SESSION = 1_500_000; // caractères, sous la limite de 2 Mo d'une valeur stockée
 const dateCourte = (ms) => new Intl.DateTimeFormat("fr-CH", { timeZone: "Europe/Zurich", day: "numeric", month: "long" }).format(ms);
-const SECOURS = "Je n'ai pas pu traiter votre demande. Réessayez dans un instant.";
+const SECOURS = "Je n'ai pas pu traiter ta demande. Réessaie dans un instant.";
 // Après un vocal, la réponse écrite ne suit que sur demande (Julien,
 // 12.11.2026 : « si j'envoie un vocal, vocal seul ») : « envoie-le par écrit »,
 // ou un oui à la proposition faite dans le vocal précédent.
@@ -170,7 +170,7 @@ export class Conversation extends Agent {
           console.error("vocal, modèle fsp_vocal refusé", e.message);
         }
       }
-      if (env.MODELE_RAPPEL) await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", ["un message vocal d'Alix vous attend, répondez pour l'écouter"]);
+      if (env.MODELE_RAPPEL) await envoyerModele(env, numero, env.MODELE_RAPPEL, env.MODELE_LANGUE || "fr", ["un message vocal d'Alix t'attend, réponds pour l'écouter"]);
     };
     await annonce().catch((e) => console.error("vocal, modèle refusé", e.message));
     return "attente";
@@ -204,7 +204,7 @@ export class Conversation extends Agent {
         }
       }
       await s.put("notesPartenaires", [...((await s.get("notesPartenaires")) ?? []), note].slice(-20));
-      await annoncerMessage(this.env, numero, "une demande d'un partenaire a été traitée selon votre règle, répondez pour le détail");
+      await annoncerMessage(this.env, numero, "une demande d'un partenaire a été traitée selon ta règle, réponds pour le détail");
       return "regle";
     }
     const etat = await transmettreAGreg(this.env, numero, id, ouverte);
@@ -293,7 +293,7 @@ export class Conversation extends Agent {
         }
       }
       await s.put("envoisDus", [...((await s.get("envoisDus")) ?? []), { texte: t, apercu: false }].slice(-20));
-      await annoncerMessage(env, numero, "un nouveau bien pourrait intéresser vos clients, répondez pour le détail");
+      await annoncerMessage(env, numero, "un nouveau bien pourrait intéresser tes clients, réponds pour le détail");
     };
     await rapprocher(this, payload.reference, { memoire, gestion, compte, envoyer }).catch((e) => console.error("rapprochement", e.message));
   }

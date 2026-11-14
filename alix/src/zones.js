@@ -94,7 +94,7 @@ async function prevenir(agent, texte) {
     }
   }
   await s.put("envoisDus", [...((await s.get("envoisDus")) ?? []), { texte: t, apercu: false }].slice(-20));
-  await annoncerMessage(env, numero, "les prix d'une zone suivie ont bougé, répondez pour le détail");
+  await annoncerMessage(env, numero, "les prix d'une zone suivie ont bougé, réponds pour le détail");
 }
 
 /** Une semaine de suivi, planifiée dans la conversation `agent`. */
@@ -128,7 +128,7 @@ export async function executerZone(agent, { id } = {}, { chercher = rechercher }
     await agent.schedule(SEMAINE, "zone", { id });
   }
   await s.put("zones", zones);
-  if (dit || fini) await prevenir(agent, [dit, fini ? `Le suivi ${nomZone(z)} s'arrête aujourd'hui : dites-moi si vous voulez le prolonger.` : null].filter(Boolean).join("\n"));
+  if (dit || fini) await prevenir(agent, [dit, fini ? `Le suivi ${nomZone(z)} s'arrête aujourd'hui : dis-moi si tu veux le prolonger.` : null].filter(Boolean).join("\n"));
 }
 
 /** Les outils du suivi et de la comparaison. */

@@ -6,7 +6,8 @@
 //                  le ferait une collègue (🎉 pour une vente, 😂 pour une
 //                  blague, 💪 pour un coup dur). Gemini en juge, d'après ses
 //                  mots et, pour un vocal, l'humeur entendue dans sa voix.
-// Seulement pour Greg et Julien, jamais pour les partenaires. Variable
+// Pour Greg et Julien ; depuis le 14.11.2026 (Julien), aussi pour les
+// visiteurs et les partenaires, plus sobrement (CONSIGNE_REACTION_INVITE). Variable
 // REACTIONS « oui » ; vide, aucune réaction. Gemini tourne pendant que Claude
 // répond : la réaction n'allonge pas le tour.
 import { humeurDite } from "./humeur.js";
@@ -23,6 +24,11 @@ Réagis seulement quand le message porte une vraie émotion ou un moment à salu
 Émojis permis : ${EMOJIS.join(" ")}. Une vente ou un mandat : 🎉 ; un merci appuyé : ❤️ ou 🙏 ; une blague : 😂 ; une surprise : 😮 ; fatigue ou coup dur : 💪 ; un accord enthousiaste : 👍.
 Rends un JSON : {"reaction": ""} ou {"reaction": "<un émoji de la liste>"}.`;
 
+export const CONSIGNE_REACTION_INVITE = `Tu aides Alix, l'assistante WhatsApp de Four Seasons Properties (immobilier de prestige), à décider si elle réagit par un émoji au message d'une personne qui lui écrit (un client, un propriétaire, ou un agent immobilier partenaire), avec la retenue d'une professionnelle, rarement.
+Réagis seulement à un remerciement chaleureux, à une bonne nouvelle (une offre acceptée, une visite qui s'est bien passée) ou à un accord enthousiaste. Jamais pour une demande, une question, un simple « ok » ou « merci » ; jamais d'humour ni de familiarité. Dans le doute, aucune réaction.
+Émojis permis : 👍 🙏 ❤️ 🎉. Un merci appuyé : 🙏 ; une bonne nouvelle : 🎉 ; un accord enthousiaste : 👍.
+Rends un JSON : {"reaction": ""} ou {"reaction": "<un émoji de la liste>"}.`;
+
 const sansVariante = (e) => String(e ?? "").replace(/️/g, "").trim();
 
 /** L'émoji rendu par Gemini, s'il est permis ; sinon "". */
@@ -37,7 +43,7 @@ export function lireReaction(texte) {
 }
 
 /** L'émoji de l'humeur pour ce message, ou "" : sans clé, sans réponse à temps, ou rien à saluer. */
-export async function choisirReaction(env, { texte, humeur = null }, envoi = fetch) {
+export async function choisirReaction(env, { texte, humeur = null, invite = false }, envoi = fetch) {
   if (!env.GEMINI_API_KEY || !String(texte ?? "").trim()) return "";
   const modele = env.GEMINI_MODELE || "gemini-3.6-flash";
   const dit = humeurDite(humeur);
@@ -47,8 +53,8 @@ export async function choisirReaction(env, { texte, humeur = null }, envoi = fet
       headers: { "x-goog-api-key": env.GEMINI_API_KEY, "content-type": "application/json" },
       signal: AbortSignal.timeout(DELAI),
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: CONSIGNE_REACTION }] },
-        contents: [{ role: "user", parts: [{ text: `Message de Greg : « ${String(texte).slice(0, 2000)} »${dit ? `\nHumeur entendue dans sa voix : ${dit}.` : ""}` }] }],
+        systemInstruction: { parts: [{ text: invite ? CONSIGNE_REACTION_INVITE : CONSIGNE_REACTION }] },
+        contents: [{ role: "user", parts: [{ text: `Message ${invite ? "de la personne" : "de Greg"} : « ${String(texte).slice(0, 2000)} »${dit ? `\nHumeur entendue dans sa voix : ${dit}.` : ""}` }] }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 40 },
       }),
     });

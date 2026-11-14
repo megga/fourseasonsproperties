@@ -70,9 +70,9 @@ function dicte(m) {
 }
 
 const EFFETS = {
-  verrouiller: "elle ne s'ouvre plus qu'avec un mot de passe (la carte du portefeuille se verrouille), que je vous enverrai ici",
+  verrouiller: "elle ne s'ouvre plus qu'avec un mot de passe (la carte du portefeuille se verrouille), que je t'enverrai ici",
   deverrouiller: "elle redevient visible de tous, sans mot de passe",
-  changer: "l'ancien mot de passe n'ouvrira plus la fiche ; le nouveau vous arrive ici",
+  changer: "l'ancien mot de passe n'ouvrira plus la fiche ; le nouveau t'arrive ici",
 };
 
 /** Envoie le mot de passe en deux messages : ce qu'il ouvre, puis lui seul, à copier. */

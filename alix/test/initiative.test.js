@@ -58,7 +58,7 @@ test("rappeler : une tâche planifiée ; ni passé, ni plus d'un an", async () =
   assert.deepEqual(a.taches[0].payload, { quoi: "relancer M. Martin" });
   await assert.rejects(rappeler(a, { quand: "2026-11-01T09:00", quoi: "x y z" }, maintenant), /passée/);
   await assert.rejects(rappeler(a, { quand: "2028-11-01T09:00", quoi: "x y z" }, maintenant), /un an/);
-  assert.equal(texteRappel("relancer M. Martin."), "Rappel, comme vous me l'aviez demandé : relancer M. Martin.");
+  assert.equal(texteRappel("relancer M. Martin."), "Rappel, comme tu me l'avais demandé : relancer M. Martin.");
 });
 
 test("un rappel dans les 24 heures part en message libre", async () => {
@@ -67,7 +67,7 @@ test("un rappel dans les 24 heures part en message libre", async () => {
   m.set("numero", NUMERO);
   m.set("entrant", Date.now() - 3600_000);
   await c.rappel({ quoi: "relancer M. Martin" });
-  assert.deepEqual(envoyes.map((e) => e.text.body), ["Rappel, comme vous me l'aviez demandé : relancer M. Martin."]);
+  assert.deepEqual(envoyes.map((e) => e.text.body), ["Rappel, comme tu me l'avais demandé : relancer M. Martin."]);
 });
 
 test("au-delà de 24 heures : le modèle Meta s'il existe, sinon au prochain message", async () => {
@@ -87,7 +87,7 @@ test("au-delà de 24 heures : le modèle Meta s'il existe, sinon au prochain mes
   envoyes = reseau();
   await c.deposer({ id: "m1", de: NUMERO, texte: "Bonjour", envoye: Date.now() });
   await c.lancer();
-  assert.deepEqual(envoyes.map((e) => e.text.body), ["Rappel, comme vous me l'aviez demandé : relancer M. Martin.", "Voilà."]);
+  assert.deepEqual(envoyes.map((e) => e.text.body), ["Rappel, comme tu me l'avais demandé : relancer M. Martin.", "Voilà."]);
   assert.deepEqual(m.get("rappelsDus"), []);
 });
 

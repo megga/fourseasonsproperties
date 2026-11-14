@@ -191,7 +191,7 @@ test("la veille hors des 24 heures : le modèle des rappels l'annonce, les carte
   let r = reseau({ "comparis.ch": [res("https://www.comparis.ch/immobilien/details/4000007", "Attique Champel")] }, { libre: false });
   await c.lancer();
   assert.equal(r.modeles[0].template.name, "fsp_rappel");
-  assert.equal(r.modeles[0].template.components[0].parameters[0].text, "la veille « attique Genève » a trouvé 1 nouvelle(s) annonce(s), répondez pour les recevoir");
+  assert.equal(r.modeles[0].template.components[0].parameters[0].text, "la veille « attique Genève » a trouvé 1 nouvelle(s) annonce(s), réponds pour les recevoir");
   assert.equal(m.get("envoisDus").length, 2);
   r = reseau({}, { deepseek: "Les voici." });
   await c.deposer({ id: "m1", de: NUMERO, texte: "Oui", envoye: Date.now() });

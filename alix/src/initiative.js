@@ -64,7 +64,7 @@ export function depuisGeneve(texte) {
 }
 
 /** Le texte du rappel, tel qu'il part. */
-export const texteRappel = (quoi) => `Rappel, comme vous me l'aviez demandé : ${court(quoi, 500).replace(/[.\s]+$/, "")}.`;
+export const texteRappel = (quoi) => `Rappel, comme tu me l'avais demandé : ${court(quoi, 500).replace(/[.\s]+$/, "")}.`;
 
 /** Les rappels prévus, pour le Contexte. */
 export function contexteRappels(taches) {
