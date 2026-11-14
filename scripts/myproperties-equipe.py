@@ -206,6 +206,9 @@ def cartes_a_propos(soup, courtiers, prefixe):
         titre = carte.select_one("h3.card-heading")
         courtier = par_nom.get(titre.get_text().strip() if titre else "")
         if not courtier:
+            # Un courtier qui n'est plus dans la donnée : sa carte s'en va (Julien,
+            # 14.11.2026 : Camille Mermoud et Léa Frossard retirées).
+            (carte.find_parent(attrs={"role": "listitem"}) or carte).decompose()
             continue
         cible = f"{prefixe}agent/{courtier['slug']}"
 

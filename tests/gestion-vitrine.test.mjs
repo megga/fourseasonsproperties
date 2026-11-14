@@ -55,7 +55,7 @@ function cas(nom, ok) {
   console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
 }
 
-const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+const donnees = JSON.parse((await import(pathToFileURL(path.join(RACINE, "tests", "gestion-faux.mjs")))).donneesDeTest(RACINE));
 const GREG = "gregory-lyonnet";
 const siens = donnees.annonces.filter((a) => a.courtier === GREG && a.photos.length);
 
