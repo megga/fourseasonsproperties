@@ -142,7 +142,11 @@
     // vitesse 1 (0,7 à 1,2).
     "ELEVENLABS_MODELE": "eleven_v4",
     "ELEVENLABS_BALISES": "oui",
-    "ELEVENLABS_STABILITE": "0.5",
+    // Stabilité 1 (« Robust » chez ElevenLabs) depuis le 14.11.2026 : Elise est une voix
+    // américaine ; en mode naturel (0,5), son français glissait par moments vers un accent
+    // québécois (Julien : « une transition tout à l'heure encore »). Robust la garde au plus près
+    // de sa voix d'origine, d'un bout à l'autre du vocal, au prix d'un peu moins de jeu.
+    "ELEVENLABS_STABILITE": "1",
     "ELEVENLABS_VITESSE": "1",
     // Le modèle de Gemini qui écoute le ton d'un vocal (secret GEMINI_API_KEY) ;
     // sans la clé, Alix répond comme avant, sans l'humeur.
