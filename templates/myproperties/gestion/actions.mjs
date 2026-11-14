@@ -50,7 +50,7 @@ import {
 } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
-import { cleAccesDe, ecrireAcces, erreurMotDePasse, lireAcces } from "./acces.mjs";
+import { PORTES, cleAccesDe, ecrireAcces, ecrirePorte, erreurMotDePasse, lireAcces } from "./acces.mjs";
 import { rangerRoute } from "./photos.mjs";
 import { videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
@@ -64,7 +64,7 @@ const POIDS_ENVOI = 95 * 1024 * 1024; // sous la limite de 100 Mo d'une requête
 export async function actions(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
 
-  if (route === "/acces" || route === "/acces/site" || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
+  if (route === "/acces" || route === "/acces/site" || /^\/acces\/porte\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
     return accesRoute(request, env, route, config, session, github);
   }
 
@@ -365,7 +365,9 @@ async function accesRoute(request, env, route, config, session, github) {
     const { textes } = await lire(config, github);
     const miennes = new Set(JSON.parse(textes[CHEMIN_DONNEES]).annonces.filter((a) => peutModifier(session, a)).map((a) => a.slug));
     const biens = Object.fromEntries(Object.entries(acces.biens).filter(([slug]) => miennes.has(slug)));
-    return json({ site: admin ? acces.site : null, biens });
+    // La porte de fspmarbella.com : ouverte ou sous mot de passe (administrateur seulement).
+    const portes = admin ? Object.fromEntries(PORTES.map((p) => [p, { actif: !!acces.portes[p]?.actif, motDePasse: acces.portes[p]?.motDePasse || "" }])) : null;
+    return json({ site: admin ? acces.site : null, biens, portes });
   }
 
   const corps = await lireJson(request);
@@ -378,6 +380,30 @@ async function accesRoute(request, env, route, config, session, github) {
     const acces = await lireAcces(env);
     await ecrireAcces(env, { ...acces, site: corps.motDePasse });
     return json({ ok: true });
+  }
+
+  // La porte d'un site public (Greg, 14.11.2026) : le fermer sous mot de passe,
+  // le rouvrir. Fermer sans mot de passe neuf reprend le dernier enregistré ;
+  // motDePasseSiAbsent (celui qu'Alix a créé) ne sert que s'il n'y en a aucun.
+  // La réponse porte le mot de passe en vigueur, pour qu'Alix l'envoie à Greg.
+  const porte = /^\/acces\/porte\/([a-z]+)$/.exec(route);
+  if (porte) {
+    const site = porte[1];
+    if (!PORTES.includes(site)) return json({ erreur: "Site inconnu." }, 404);
+    if (!admin) return json({ erreur: "Seul un administrateur ferme ou ouvre le site." }, 403);
+    if (typeof corps.actif !== "boolean") return json({ erreur: "Requête illisible." }, 400);
+    for (const cle of ["motDePasse", "motDePasseSiAbsent"]) {
+      if (corps[cle] == null || corps[cle] === "") continue;
+      const faute = erreurMotDePasse(corps[cle]);
+      if (faute) return json({ erreur: faute }, 400);
+    }
+    const acces = await lireAcces(env);
+    const avant = acces.portes[site] || {};
+    const motDePasse = corps.motDePasse || avant.motDePasse || corps.motDePasseSiAbsent || "";
+    if (corps.actif && !motDePasse) return json({ erreur: "Choisissez un mot de passe pour le site." }, 400);
+    await ecrireAcces(env, { ...acces, portes: { ...acces.portes, [site]: { actif: corps.actif, motDePasse } } });
+    await ecrirePorte(env, site, corps.actif, motDePasse);
+    return json({ ok: true, actif: corps.actif, motDePasse: motDePasse || null });
   }
 
   // Un bien : privé ou public, et son mot de passe.

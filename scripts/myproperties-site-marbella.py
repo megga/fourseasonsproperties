@@ -79,7 +79,7 @@ DOSSIER = ARGS[0]
 
 # Ce qui distingue un site de destination de l'autre.
 DESTINATIONS = {
-    "marbella": {"domaine": "fspmarbella.com", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True,
+    "marbella": {"domaine": "fspmarbella.com", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True, "porte": True,
                  "bienvenue": {"video": "marbella-bienvenue-1080.mp4", "video_mobile": "marbella-bienvenue-720.mp4", "affiche": "marbella-villa-sienna-01.jpg",
                                "fr": ("Découvrir notre sélection de prestige", "Les plus belles propriétés de Marbella", "Entrer"),
                                "en": ("Discover our prestige selection", "The finest properties in Marbella", "Enter")},
@@ -381,8 +381,15 @@ def ouvre_le_worker():
     if PRINCIPAL:
         return  # le site principal garde sa porte et sa gestion
     source = lire("_worker.js")
-    for avant, apres in (("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;"),
-                         ("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")):
+    remplacements = [("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;"),
+                     ("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")]
+    # La porte que Greg ferme ou ouvre (14.11.2026), avec ce que sa page montre avant le mot de passe.
+    b = SITE.get("bienvenue")
+    if SITE.get("porte"):
+        libres = [f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}"]
+        remplacements += [('const PORTE_SITE = "";', f'const PORTE_SITE = "{DESTINATION}";'),
+                          ("const LIBRES_PORTE = [];", f"const LIBRES_PORTE = {json.dumps(libres)};")]
+    for avant, apres in remplacements:
         if source.count(avant) != 1:
             sys.exit(f"_worker.js : « {avant} » introuvable, le worker a changé")
         source = source.replace(avant, apres)
@@ -468,6 +475,8 @@ def verifie(slugs):
                 erreurs.append(f"{relatif} : reste l'ancien domaine")
         if "const SITE_PUBLIC = true;" not in worker:
             erreurs.append("_worker.js : le site n'est pas ouvert")
+        if SITE.get("porte") and f'const PORTE_SITE = "{DESTINATION}";' not in worker:
+            erreurs.append("_worker.js : la porte du site n'est pas posée")
     if erreurs:
         sys.exit(f"site {SITE['nom']} :\n  " + "\n  ".join(erreurs))
 
@@ -514,6 +523,12 @@ def main():
         ecrire(relatif, lire(relatif).replace(ANCIEN, NOUVEAU))
     plan_du_site(slugs)
     ouvre_le_worker()
+    if SITE.get("porte"):
+        # La page du mot de passe, le jour où Greg ferme le site (14.11.2026) : celle du .ch, sur la vidéo de bienvenue.
+        b = SITE["bienvenue"]
+        fond = ACCES.fond_video(f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}")
+        for relatif in ("401.html", "en/401.html"):
+            ecrire(relatif, ACCES.refait(lire(relatif), fond=fond, phrase=None))
     if PRINCIPAL:
         retire_l_ancien_accueil()
         # La page du mot de passe, en anglais seulement (Greg, 14.11.2026).

@@ -542,6 +542,28 @@ cas("Grégory le relit pour le copier ; Léa ne voit pas ceux des autres",
   lu.biens[OFF] === "Capite-2027" && (await appel("/api/gestion/acces", { entetes: lea2 })).corps.site === null
   && !(OFF in (await appel("/api/gestion/acces", { entetes: lea2 })).corps.biens));
 
+// La porte de fspmarbella.com (Greg, 14.11.2026) : fermée ou ouverte depuis la gestion ou par Alix.
+const porteMarbella = (corps, entetes = greg) => appel("/api/gestion/acces/porte/marbella", { methode: "PUT", entetes, corps });
+const objetPorte = () => JSON.parse(new TextDecoder().decode(R2.objets.get("acces/porte-marbella.json").octets));
+cas("un courtier ne ferme pas le site Marbella", (await porteMarbella({ actif: true, motDePasse: "Riviera-2027" }, lea2)).status === 403);
+cas("un site inconnu n'a pas de porte", (await appel("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: true, motDePasse: "Riviera-2027" } })).status === 404);
+cas("fermer sans aucun mot de passe est refusé", (await porteMarbella({ actif: true })).status === 400);
+const ferme = await porteMarbella({ actif: true, motDePasse: "Riviera-2027" });
+cas("Greg ferme le site Marbella, sans commit", ferme.status === 200 && ferme.corps.actif === true && ferme.corps.motDePasse === "Riviera-2027" && gh.commits.length === 0);
+cas("le site Marbella ne lit que l'état et l'empreinte, jamais le mot de passe",
+  objetPorte().actif === true && /^[0-9a-f]{64}$/.test(objetPorte().empreinte) && !JSON.stringify(objetPorte()).includes("Riviera"));
+const ouvre = await porteMarbella({ actif: false });
+cas("Greg le rouvre", ouvre.status === 200 && objetPorte().actif === false && objetPorte().empreinte === "");
+const refermeParAlix = await porteMarbella({ actif: true, motDePasseSiAbsent: "Autre-0001" }, alix());
+cas("refermé par Alix, il reprend le dernier mot de passe, renvoyé pour être envoyé à Greg",
+  refermeParAlix.status === 200 && refermeParAlix.corps.motDePasse === "Riviera-2027");
+cas("Greg relit l'état et le mot de passe pour le copier ; Léa non",
+  (await appel("/api/gestion/acces", { entetes: greg })).corps.portes?.marbella?.motDePasse === "Riviera-2027"
+  && (await appel("/api/gestion/acces", { entetes: greg })).corps.portes.marbella.actif === true
+  && (await appel("/api/gestion/acces", { entetes: lea2 })).corps.portes === null);
+cas("le mot de passe du site principal n'a pas bougé", (await appel("/api/gestion/acces", { entetes: greg })).corps.site === "Lac-Leman-2027");
+await porteMarbella({ actif: false });
+
 // Alix lit le mot de passe d'un bien privé, pour le message à transférer à un client.
 const luParAlix = await appel(`/api/gestion/annonces/${OFF}/acces`, { entetes: alix() });
 cas("Alix lit le mot de passe d'un bien privé, et seulement le sien",

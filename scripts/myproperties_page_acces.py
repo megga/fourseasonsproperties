@@ -1,7 +1,9 @@
-"""La page du mot de passe du site principal, fourseasonsproperties.ch.
+"""La page du mot de passe de fourseasonsproperties.ch, et celle de fspmarbella.com.
 
-Importé par scripts/myproperties-site-marbella.py (--destination suisse), qui
-l'applique à la copie déployée, avant scripts/myproperties-mise-en-ligne.py.
+Importé par scripts/myproperties-site-marbella.py, qui l'applique à la copie
+déployée, avant scripts/myproperties-mise-en-ligne.py : sur le .ch (photo de
+Genève et phrase de Greg), et sur le site Marbella, pour le jour où Greg le
+ferme sous mot de passe (sa vidéo de bienvenue, sans phrase).
 """
 import html
 import os
@@ -30,6 +32,7 @@ BOUTON = "Enter"
 ERREUR = "Incorrect password. Please try again."
 MENTION = "© 2026 Four Seasons Properties"
 ACCES_STYLE = """
+.ac-fond::-webkit-media-controls-start-playback-button,.ac-fond::-webkit-media-controls{display:none!important;-webkit-appearance:none}
 @font-face{font-family:'FSP Poppins';font-weight:400;font-display:swap;src:url(/fonts/poppins-400-latin.woff2) format('woff2')}
 @font-face{font-family:'FSP Poppins';font-weight:500;font-display:swap;src:url(/fonts/poppins-500-latin.woff2) format('woff2')}
 /* Une seule ligne verticale (la marge du logo), deux tailles : 15 (champ), 12 (tout le reste). */
@@ -61,8 +64,20 @@ def copie_photo(dossier, images):
     shutil.copyfile(os.path.join(images, PHOTO_SOURCE), os.path.join(dossier, PHOTO))
 
 
-def refait(source):
-    """La page du mot de passe : la photo, le logo et sa phrase, le champ, la mention."""
+def fond_photo(chemin=PHOTO):
+    return f'<img class="ac-fond" src="/{chemin}" alt="" aria-hidden="true"/>'
+
+
+def fond_video(video, video_mobile, affiche):
+    """Une vidéo sans son qui boucle d'elle-même, son affiche le temps qu'elle arrive."""
+    return (f'<video class="ac-fond" poster="{affiche}" autoplay muted loop playsinline preload="auto" aria-hidden="true">'
+            f'<source src="{video_mobile}" media="(max-width: 820px)" type="video/mp4"><source src="{video}" type="video/mp4"></video>')
+
+
+def refait(source, fond=None, phrase=PHRASE):
+    """La page du mot de passe : le fond, le logo et sa phrase, le champ, la mention."""
+    fond = fond or fond_photo()
+    sous_logo = f'<p class="ac-phrase">{ESC(phrase)}</p>' if phrase else ""
     soup = BeautifulSoup(source, "html.parser")
     soup.html["lang"] = "en"
     for lien in soup.find_all("link", rel="stylesheet"):
@@ -78,9 +93,9 @@ def refait(source):
     soup.body.clear()
     soup.body.attrs = {}
     soup.body.append(BeautifulSoup(f"""
-<img class="ac-fond" src="/{PHOTO}" alt="" aria-hidden="true"/>
+{fond}
 <div class="ac-voile"></div>
-<header class="ac-barre"><a href="/"><img src="/images/charte/logo-dark-mode.svg" alt="Four Seasons Properties"/></a><p class="ac-phrase">{ESC(PHRASE)}</p></header>
+<header class="ac-barre"><a href="/"><img src="/images/charte/logo-dark-mode.svg" alt="Four Seasons Properties"/></a>{sous_logo}</header>
 <main class="ac-bas">
 <h1 class="ac-cache">{ESC(titre)}</h1>
 <div class="error-message-wrapper"><div>{ESC(ERREUR)}</div></div>

@@ -423,6 +423,17 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   par visite (sessionStorage) ; sans JavaScript, l'accueil s'affiche
   directement. Le bouton « Entrer » est un filet blanc, rempli du bleu du site
   au survol (Greg, 14.11.2026 : plus de rectangle blanc).
+- **La porte de fspmarbella.com** (Greg, 14.11.2026) : public d'ordinaire,
+  Greg le ferme sous mot de passe et le rouvre lui-même, dans la gestion
+  (Réglages, « Site Marbella » : Ouvert ou Mot de passe) ou par Alix
+  (`porte_marbella` : fermer, ouvrir, changer, après un oui). La gestion
+  range le mot de passe chiffré avec les autres (`portes.marbella`) et écrit
+  pour le site `acces/porte-marbella.json` dans R2 : l'état et l'empreinte
+  SHA-256, jamais le mot de passe, car le projet fsp-marbella n'a pas
+  `GESTION_SECRET`. Le worker de la copie Marbella (`PORTE_SITE`,
+  `LIBRES_PORTE`, posés par le script) sert alors la page du mot de passe du
+  .ch sur la vidéo de bienvenue, sans phrase ; cookie `mp_porte`. Fermer sans
+  mot de passe neuf reprend le dernier.
 - **L'accueil des trois sites** (Greg, 14.11.2026) : FR EN en haut à droite,
   une fourchette de prix (« Prix min », « Prix max ») avant le menu « Trier » ;
   un bien sans prix de vente comparable sort de la grille dès qu'un montant est
