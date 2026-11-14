@@ -54,12 +54,14 @@ export const OUTILS_VISITEUR = [
     parameters: {
       type: "object",
       additionalProperties: false,
-      required: ["accord", "profil", "nom", "resume"],
+      required: ["accord", "profil", "nom", "recherche"],
       properties: {
         accord: { type: "boolean", description: "Vrai seulement si la personne a accepté la mise en relation avec Greg (un oui à ta proposition) ou l'a demandée." },
         profil: { type: "string", enum: PROFILS, description: "agent : un agent immobilier ou une agence ; autre : presse, fournisseur, curieux, etc." },
         nom: { type: "string", description: "Son prénom et son nom, tels qu'elle les a donnés." },
-        resume: { type: "string", description: "Pour Greg, en trois lignes au plus : ce qu'elle veut, avec les faits qu'elle a donnés (où, quoi, budget, quand, pour qui), les biens qui l'intéressent par leur référence, et ce qui reste à faire." },
+        recherche: { type: "string", description: "Pour Greg, en une ou deux phrases : ce qu'elle cherche, avec les faits qu'elle a donnés (quoi, où, budget, quand, pour qui). « Appartement à Cologny, budget CHF 10 à 14 millions. »" },
+        biens: { type: "array", items: { type: "string" }, description: "Les biens qui l'intéressent, un par élément : la référence, puis en quelques mots (« WKR2-BQOY : appartement terrasse, Cologny, 4 chambres, 400 m² »). Vide si aucun." },
+        resume: { type: "string", description: "Pour Greg, ce qu'il doit savoir d'autre, en une ou deux phrases courtes : ce qui reste à faire, une préférence, un doute (« souhaite être contactée par vocal »). Sans répéter la recherche ni les biens." },
         langue: { type: "string", description: "La langue de la conversation (français, anglais, espagnol…)." },
       },
     },
@@ -365,8 +367,9 @@ export class ConversationVisiteur extends Agent {
       if (e.accord !== true) return "Pas encore : propose-lui d'abord, naturellement, de la mettre en relation avec Greg, et attends son oui.";
       if ((c.contacts || 0) >= CONTACTS) return "Greg a déjà sa fiche pour aujourd'hui : ne la renvoie pas.";
       const profil = PROFILS.includes(e.profil) ? e.profil : "autre";
-      const contact = { nom: court(e.nom, 80), profil, resume: court(e.resume, 600), langue: court(e.langue, 30) };
-      if (contact.nom.length < 2 || !contact.resume) throw new Error("il faut son nom et ce qu'elle veut : demande-les d'abord");
+      const biens = (Array.isArray(e.biens) ? e.biens : []).map((b) => court(b, 160)).filter(Boolean).slice(0, 5);
+      const contact = { nom: court(e.nom, 80), profil, recherche: court(e.recherche, 400), biens, resume: court(e.resume, 600), langue: court(e.langue, 30) };
+      if (contact.nom.length < 2 || !(contact.recherche || contact.resume)) throw new Error("il faut son nom et ce qu'elle veut : demande-les d'abord");
       await s.put("compteur", { ...c, contacts: (c.contacts || 0) + 1 });
       const r = await (await conversationDe(env, greg)).visiteur({ genre: "contact", numero, ...contact, greg });
       etat.contact = contact;
