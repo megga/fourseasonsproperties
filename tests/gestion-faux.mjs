@@ -12,11 +12,34 @@ import path from "node:path";
 
 const sha1 = (texte) => crypto.createHash("sha1").update(texte).digest("hex");
 
+// Depuis le 14.11.2026, Grégory est seul courtier dans la donnée. Les tests des droits
+// (un courtier ne touche pas aux biens d'un autre) gardent deux courtières fictives, avec
+// les biens qui étaient les leurs ; la vraie donnée n'en sait rien.
+const DE_TEST = {
+  "lea-frossard": ["perroy-propriete-vue-panoramique", "troinex-appartement-loft-deux-niveaux", "satigny-chateau-de-choully", "chamonix-triplex-vue-mont-blanc"],
+  "camille-mermoud": ["geneve-appartement-de-prestige-florissant", "geneve-penthouse-duplex-rive-droite", "geneve-attique-champel", "geneve-appartement-hotel-d-angleterre", "geneve-duplex-proche-du-lac", "geneve-appartement-terrasse-petit-saconnex", "geneve-studio-champel", "geneve-attique-champel-a-louer", "geneve-duplex-champel-parc-prive", "geneve-appartement-quai-wilson", "conches-villa-contemporaine-minergie", "conches-propriete-contemporaine-bord-arve", "conches-villa-moderne-bordure-de-foret", "geneve-appartement-quai-gustave-ador"],
+};
+const COURTIERES = {
+  "lea-frossard": { slug: "lea-frossard", nom: "Léa Frossard", fonction: "Courtière", email: "lea@fourseasonsproperties.ch", telephone: null, avatar: "equipe-gregory-lyonnet.png", communes: [], carte: "", biographie: "", en: {} },
+  "camille-mermoud": { slug: "camille-mermoud", nom: "Camille Mermoud", fonction: "Courtière associée", email: "camille@fourseasonsproperties.ch", telephone: null, avatar: "equipe-gregory-lyonnet.png", communes: [], carte: "", biographie: "", en: {} },
+};
+
+/** La donnée du dépôt, avec les deux courtières de test. */
+export function donneesDeTest(racine) {
+  const d = JSON.parse(fs.readFileSync(path.join(racine, "config", "myproperties-objets.json"), "utf8"));
+  for (const [slug, biens] of Object.entries(DE_TEST)) {
+    if (!d.courtiers.some((c) => c.slug === slug)) d.courtiers.push(COURTIERES[slug]);
+    for (const a of [...d.annonces, ...(d.masquees || [])]) if (biens.includes(a.slug)) a.courtier = slug;
+  }
+  return JSON.stringify(d, null, 2) + "\n";
+}
+
 export function fauxGithub(racine, { bouger = 0 } = {}) {
   const fichiers = {};
   for (const nom of fs.readdirSync(path.join(racine, "config"))) {
     fichiers[`config/${nom}`] = fs.readFileSync(path.join(racine, "config", nom), "utf8");
   }
+  fichiers["config/myproperties-objets.json"] = donneesDeTest(racine);
   const blobs = new Map(Object.values(fichiers).map((t) => [sha1(t), t]));
   const arbres = new Map();
   const nouveaux = new Map();

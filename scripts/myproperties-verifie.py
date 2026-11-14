@@ -165,7 +165,8 @@ print("— l'arbre —")
 # bien ajouté, depuis la gestion comme à l'import.
 _objets = json.load(open(os.path.join(RACINE, "config", "myproperties-objets.json"),
                          encoding="utf-8"))
-ATTENDU = (31 + sum(1 for a in _objets["annonces"] if a.get("photos"))
+# 28 pages fixes, plus une fiche par courtier (trois jusqu'au 14.11.2026, Grégory seul depuis).
+ATTENDU = (28 + len(_objets["courtiers"]) + sum(1 for a in _objets["annonces"] if a.get("photos"))
            + len(_objets["facettes"]))
 controle(f"{ATTENDU} pages françaises",
          [] if len(FR) == ATTENDU else [f"{len(FR)} trouvées"])

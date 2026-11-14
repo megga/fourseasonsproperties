@@ -22,48 +22,6 @@
         "carte": "Cologny, Vandœuvres, Corsier. Villas and manor houses on the left bank.",
         "biographie": "He founded Four Seasons Properties in order to handle few properties at a time: the villas and manor houses of Cologny, Vandœuvres and Corsier. Some of his mandates never appear in a listing."
       }
-    },
-    {
-      "slug": "camille-mermoud",
-      "nom": "Camille Mermoud",
-      "fonction": "Courtière associée",
-      "email": "camille@fourseasonsproperties.ch",
-      "telephone": null,
-      "avatar": "equipe-camille-mermoud.png",
-      "communes": [
-        "geneve",
-        "conches"
-      ],
-      "carte": "Genève et Conches. Appartements, attiques et duplex, de Champel à la Vieille-Ville.",
-      "biographie": "Elle suit le marché de la ville : appartements, attiques et duplex, de Champel à la Vieille-Ville, et les villas de Conches. C'est là que les biens changent de mains le plus vite.",
-      "en": {
-        "nom": "Camille Mermoud",
-        "fonction": "Associate broker",
-        "carte": "Geneva and Conches. Apartments, penthouses and duplexes, from Champel to the Old Town.",
-        "biographie": "She follows the city market: apartments, penthouses and duplexes, from Champel to the Old Town, and the villas of Conches. This is where properties change hands fastest."
-      }
-    },
-    {
-      "slug": "lea-frossard",
-      "nom": "Léa Frossard",
-      "fonction": "Courtière",
-      "email": "lea@fourseasonsproperties.ch",
-      "telephone": null,
-      "avatar": "equipe-lea-frossard.png",
-      "communes": [
-        "troinex",
-        "satigny",
-        "perroy",
-        "chamonix"
-      ],
-      "carte": "Troinex, Satigny, Perroy, Chamonix. La campagne, La Côte et la montagne.",
-      "biographie": "Elle couvre ce qui est hors de la ville : la campagne genevoise, le Mandement, La Côte et la vallée de Chamonix. Peu de biens, presque tous vendus à des Genevois.",
-      "en": {
-        "nom": "Léa Frossard",
-        "fonction": "Broker",
-        "carte": "Troinex, Satigny, Perroy, Chamonix. The countryside, La Côte and the mountains.",
-        "biographie": "She covers everything outside the city: the Geneva countryside, the Mandement, La Côte and the Chamonix valley. Few properties, almost all of them sold to Genevans."
-      }
     }
   ],
   "facettes": [
@@ -805,7 +763,7 @@
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
       "transaction": "vente",
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Distinguished apartment in Florissant",
         "adresse": "Florissant, 1206 Geneva",
@@ -2114,7 +2072,7 @@
         ]
       ],
       "prix": "Prix sur demande",
-      "courtier": "lea-frossard",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Contemporary property with panoramic views",
         "adresse": "1166 Perroy, Vaud",
@@ -2360,7 +2318,7 @@
         ]
       ],
       "prix": "Prix sur demande",
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Duplex penthouse on the right bank",
         "adresse": "1201 Geneva",
@@ -2626,7 +2584,7 @@
           "Le panorama depuis la terrasse"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Exceptional penthouse in Champel",
         "adresse": "Champel, 1206 Geneva",
@@ -2881,7 +2839,7 @@
           "Le parking souterrain"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Distinguished apartment in the heart of Geneva",
         "adresse": "1201 Geneva",
@@ -3079,7 +3037,7 @@
           "Le parking souterrain"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Elegant duplex a few steps from the lake",
         "adresse": "1201 Geneva",
@@ -3269,7 +3227,7 @@
         ]
       ],
       "prix": "CHF 1’700’000.-",
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Contemporary apartment with a large terrace",
         "adresse": "Petit-Saconnex, 1209 Geneva",
@@ -3423,7 +3381,7 @@
           "Le balcon de 7 m²"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Distinguished studio in the heart of Champel",
         "adresse": "Champel, 1206 Geneva",
@@ -3648,7 +3606,7 @@
           "La terrasse repas de 300 m²"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Exceptional penthouse to rent in Champel",
         "adresse": "Champel, 1206 Geneva",
@@ -5452,7 +5410,7 @@
           "La terrasse et ses jardinières"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Exceptional duplex with terraces and private grounds",
         "adresse": "Champel, 1206 Geneva",
@@ -5657,7 +5615,7 @@
           "La salle de fitness de la résidence"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Exceptional apartment with concierge and fitness room",
         "adresse": "Quai Wilson, 1201 Geneva",
@@ -5882,7 +5840,7 @@
           "Le patio anglais et sa pelouse"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Elegant contemporary villa with high-end appointments",
         "adresse": "Conches, 1231 Geneva",
@@ -6096,7 +6054,7 @@
           "La piscine intérieure ouverte sur le parc"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Contemporary 1,000 m² property on the banks of the Arve",
         "adresse": "Conches, 1231 Geneva",
@@ -6317,7 +6275,7 @@
           "Le garage"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Modern villa on the edge of the forest",
         "adresse": "1231 Conches",
@@ -6525,7 +6483,7 @@
           "Le parc de la résidence"
         ]
       ],
-      "courtier": "lea-frossard",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "338 m² loft-style apartment on two levels",
         "adresse": "1256 Troinex",
@@ -7047,7 +7005,7 @@
           "Le château illuminé à la nuit tombée"
         ]
       ],
-      "courtier": "lea-frossard",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Château de Choully, an eighteenth-century residence",
         "adresse": "Choully, 1242 Satigny",
@@ -7372,7 +7330,7 @@
           "Le balcon et sa vue sur la vallée"
         ]
       ],
-      "courtier": "lea-frossard",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Exceptional triplex with panoramic views of Mont Blanc",
         "adresse": "Les Bossons, 74400 Chamonix-Mont-Blanc",
@@ -8234,7 +8192,7 @@
           "L’escalier de l’immeuble"
         ]
       ],
-      "courtier": "camille-mermoud",
+      "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Exceptional apartment facing the lake",
         "adresse": "Quai Gustave-Ador, 1207 Geneva",

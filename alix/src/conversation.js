@@ -31,6 +31,7 @@ import { conversationVisiteurDe, registreDe } from "./joindre.js";
 import { CONSIGNES_VISITEURS_GREG, OUTIL_REPONDRE_VISITEUR, contexteVisiteurs, livrerVisiteur, texteVisiteur } from "./visiteurs/greg.js";
 import { envoyerAudio, envoyerModele, envoyerTexte, marquerLu, televerserMedia } from "./meta.js";
 import { ecouterVocal } from "./vocal.js";
+import { lirePhotos } from "./lecture-photos.js";
 import { consigneHumeur } from "./humeur.js";
 import { aEcrire, dire, sePrete, voixDisponible } from "./voix.js";
 import { pourLaVoix } from "./oral.js";
@@ -433,6 +434,8 @@ export class Conversation extends Agent {
     // Pas de cartes dans un vocal, sauf l'écrit demandé (carrousel.js).
     session.annonces.vocalSeul = vocal && !ecrit;
     const consigneVocal = ecrit ? "\n[La personne veut le détail par écrit : donne-le en entier et bien présenté ; il partira aussi par écrit, après le vocal.]" : "\n[Ta réponse sera dite dans un message vocal : va à l'essentiel, comme au téléphone.]";
+    // Les photos reçues sont lues (lecture-photos.js) : Alix sait ce qu'on y voit.
+    await lirePhotos(env, attente.map((x) => x.media).filter(Boolean));
     const texte = composerMessage(attente, session.annonces.medias) + (vocal ? consigneVocal : "") + (consigneHumeur(humeur) ? `\n${consigneHumeur(humeur)}` : "");
     const avant = session.historique.length;
     const partenaires = env.PARTENAIRES ? await (await registreDe(env)).enAttente(numero).catch((e) => (console.error("partenaires", e.message), [])) : [];

@@ -601,7 +601,7 @@ cas("sans mot de passe fixé dans la gestion, Alix lit celui de Cloudflare",
 
 // ── Les phrases anglaises des facettes ─────────────────────────
 console.log("\n— facettes —");
-const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+const donnees = JSON.parse((await import(pathToFileURL(path.join(RACINE, "tests", "gestion-faux.mjs")))).donneesDeTest(RACINE));
 const publiques = donnees.annonces.filter((a) => !a.prive && a.photos.length);
 cas("resumeAnglais reproduit chaque phrase anglaise du site",
   donnees.facettes.every((f) => resumeAnglais(f, publiques.filter((a) => a[f.champ] === f.valeur).length) === f.en.resume));

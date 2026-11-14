@@ -14,9 +14,9 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.join(ICI, "..", "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash, formaterPrix, periodeDe } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { fauxGithub: fauxGithubCommun } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxGithub: fauxGithubCommun, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
-const DONNEES = fs.readFileSync(path.join(ICI, "..", "config", "myproperties-objets.json"), "utf8");
+const DONNEES = donneesDeTest(path.join(ICI, ".."));
 const MDP = "mot-de-passe-de-test";
 const HASH = await fabriquerHash(MDP);
 const COMPTES = [
