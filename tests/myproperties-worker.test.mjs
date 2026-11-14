@@ -459,6 +459,21 @@ await statut("une demande d'information est reçue sans cookie", marbella.fetch(
   body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", chemin: "/property/marbella-villa-marbella", langue: "fr" }),
 }), { ...envMarbella, PHOTOS: { put: async (cle, octets) => rangeesMarbella.set(cle, octets) } }), 201);
 
+console.log("\nla page du mot de passe du .ch, en anglais seulement (Greg, 14.11.2026)");
+const PAGE_ANGLAISE =
+  '<html lang="en"><body><main class="ac-bas">' +
+  '<div class="error-message-wrapper"><div>Incorrect password. Please try again.</div></div>' +
+  '<form action="/__acces" method="post"><input name="pass" type="password"/>' +
+  '<input name="path" type="hidden" value="__chemin__"/></form></main></body></html>';
+const envAnglais = { ...env, ASSETS: { fetch: () => new Response(PAGE_ANGLAISE, { headers: { "Content-Type": "text/html" } }) } };
+const porteAnglaise = await (await statut("la porte du site, même en français",
+  worker.fetch(requete("/about"), envAnglais), 401)).text();
+vrai("aucune phrase ajoutée par le worker", !porteAnglaise.includes("préversion privée") && !porteAnglaise.includes("private preview"));
+const refusAnglais = await (await statut("mot de passe faux",
+  worker.fetch(connexion({ pass: "faux", path: "/about" }), envAnglais), 401)).text();
+vrai("le refus s'affiche, en anglais", /error-message-wrapper[^>]*style="display:block"[^>]*><div>Incorrect password\.<\/div>/.test(refusAnglais));
+vrai("il ne disparaît pas faute d'accroche", refusAnglais.split("error-message-wrapper").length === 2);
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
   console.log("Échecs : " + echecs.join(", "));

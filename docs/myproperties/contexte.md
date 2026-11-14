@@ -421,7 +421,12 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   la Villa Sienna en plein écran, « Découvrir notre sélection de prestige »,
   « Les plus belles propriétés de Marbella » et un bouton « Entrer ». Une fois
   par visite (sessionStorage) ; sans JavaScript, l'accueil s'affiche
-  directement. Même style que la page du mot de passe du .ch (§13).
+  directement. Le bouton « Entrer » est un filet blanc, rempli du bleu du site
+  au survol (Greg, 14.11.2026 : plus de rectangle blanc).
+- **L'accueil des trois sites** (Greg, 14.11.2026) : FR EN en haut à droite,
+  une fourchette de prix (« Prix min », « Prix max ») avant le menu « Trier » ;
+  un bien sans prix de vente comparable sort de la grille dès qu'un montant est
+  saisi (`scripts/myproperties_tri.py`, `js/myproperties-grille.js`).
 
 ## 12. Le site Dubaï (fspdubai.com)
 
@@ -497,8 +502,9 @@ du site Marbella (§11), sur son domaine, derrière son mot de passe.
 - **Le lieu** d'un bien est sa commune (`localite`), jamais une rue. Pas de
   carte en bas de la fiche (Julien, 13.11.2026 : elle ne sert à rien).
 - **La porte reste** : `SITE_PUBLIC` et `GESTION_ACTIVE` ne sont pas touchés.
-  Le mandat confidentiel garde sa carte verrouillée (sa commune seule) et sa
-  fiche, au nouveau design, gardée par son mot de passe.
+  Un bien verrouillé (mandat confidentiel) n'a plus de carte dans la grille
+  (Greg, 14.11.2026) ; sa fiche, au nouveau design, reste gardée par son mot
+  de passe.
 - **Plus de Login sur les pages** ni de formulaire de demande sur les fiches.
   Depuis le 13.11.2026, la gestion a son adresse :
   `https://gestion.fourseasonsproperties.ch` (rattachée au projet Pages par
@@ -507,12 +513,15 @@ du site Marbella (§11), sur son domaine, derrière son mot de passe.
   clé (`Authorization: Bearer`), y passe encore.
 - L'ancien accueil (feuilles et scripts du portefeuille et de la fenêtre de
   connexion) ne part plus.
-- **La page du mot de passe** (concept « P5 », Julien, 13.11.2026) : la vidéo
-  de la Villa Liora (servie par le site Marbella, public) en plein écran, un
-  voile uni, fond blanc, tout le texte aligné sur la marge du logo, trois
-  tailles de texte. Textes du gabarit inchangés. Le worker retouche toujours
-  les mêmes ancres (phrase, encart d'erreur, chemin caché). La boucle saute les
-  fondus au noir du début et de la fin.
+- **La page du mot de passe** (Greg, vocal du 14.11.2026) : en anglais
+  seulement, pour les deux langues et pour la porte d'un mandat confidentiel.
+  Une photo de Genève en plein écran (`cologny-01-vue-lac.jpg`, copiée au
+  déploiement sous `images/charte/acces-geneve.jpg`, seule photo servie avant
+  le mot de passe), le logo et, dessous en petit, « Where Swiss Elegance meets
+  luxury real estate » ; en bas à gauche le champ « Password », puis
+  « © 2026 Four Seasons Properties ». Plus de vidéo, de titre, de phrase ni de
+  FR EN. Le worker n'y ajoute plus de phrase ; son refus s'y affiche en
+  anglais, à la place de l'encart (`scripts/myproperties_page_acces.py`).
 
 ## 8. La gestion des annonces (`/gestion/`)
 

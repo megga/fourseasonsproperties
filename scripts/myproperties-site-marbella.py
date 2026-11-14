@@ -42,8 +42,9 @@ qui ne sont ni de Marbella ni de Dubaï. Ce site-là garde son domaine, sa
 porte de préversion et sa gestion : le worker n'est pas touché, les pages de
 la gestion restent, mais plus aucun « Login » sur les pages du site (Grégory
 se connecte directement par /gestion/). Le lieu d'un bien suisse est sa
-commune, jamais une rue, et sa fiche n'a pas de carte. Le mandat confidentiel a une carte verrouillée (sa
-commune seule) et une fiche au même design, gardée par son mot de passe.
+commune, jamais une rue, et sa fiche n'a pas de carte. Un mandat confidentiel
+n'a plus de carte dans la grille (Greg, 14.11.2026) ; sa fiche, au même
+design, reste gardée par son mot de passe.
 
 Usage : python3 scripts/myproperties-site-marbella.py <dossier> [--destination marbella|dubai|suisse] [--domaine …]
 """
@@ -131,11 +132,9 @@ ESC = html.escape
 
 TEXTES = {
     "fr": {"titre": (SITE["titre"] or {}).get("fr"), "h1": SITE["h1"]["fr"],
-           "ch": "chambres", "sdb": "salles de bain", "hab": "m² habitables", "ter": "m² terrain", "park": "parkings",
-           "verrou": "Bien diffusé hors annonce", "mandat": "Mandat confidentiel"},
+           "ch": "chambres", "sdb": "salles de bain", "hab": "m² habitables", "ter": "m² terrain", "park": "parkings"},
     "en": {"titre": (SITE["titre"] or {}).get("en"), "h1": SITE["h1"]["en"],
-           "ch": "bedrooms", "sdb": "bathrooms", "hab": "m² built", "ter": "m² plot", "park": "parking",
-           "verrou": "Off-market property", "mandat": "Confidential mandate"},
+           "ch": "bedrooms", "sdb": "bathrooms", "hab": "m² built", "ter": "m² plot", "park": "parking"},
 }
 CLES = {"ch": "Chambres", "sdb": "Salles de bains", "hab": "Surface habitable", "ter": "Surface du terrain",
         "park": "Parkings"}
@@ -147,7 +146,6 @@ ICONES = {
     "ter": '<path d="M4 5h16v14H4zM4 9h4V5m12 10h-5v4"/>',
     "park": '<path d="M5 16v3m14-3v3M4 16h16v-3l-2-5H6l-2 5z"/><circle cx="8" cy="13" r=".8"/><circle cx="16" cy="13" r=".8"/>',
     "lieu": '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0113 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
-    "verrou": '<rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
 }
 
 
@@ -170,7 +168,7 @@ def biens_du_site():
     annonces = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8"))["annonces"]
     if PRINCIPAL:
         # Les biens suisses (et Chamonix) : ni Marbella ni Dubaï. Le mandat
-        # confidentiel en est, sous sa carte verrouillée.
+        # confidentiel en est pour sa fiche, mais n'a pas de carte dans la grille.
         return [a for a in annonces if a["localite_slug"] not in ("marbella", "dubai") and a.get("photos")]
     return [a for a in annonces if a["localite_slug"] == DESTINATION and a.get("photos") and not a.get("prive")]
 
@@ -199,22 +197,7 @@ def lieu(annonce):
     return annonce["localite"]
 
 
-def carte_verrouillee(annonce, langue, rang=0):
-    """Un mandat confidentiel : sa commune seule, rien de ce qui désigne le bien."""
-    t = TEXTES[langue]
-    return f"""
-<a class="mb-carte mb-verrou" href="property/{ESC(annonce['slug'])}" {TRI.attributs(annonce, rang)}>
-<div class="mb-visuel">{icone("verrou")}</div>
-<div class="mb-corps">
-<h2 class="mb-titre">{t['verrou']}</h2>
-<div class="mb-ligne"><p class="mb-lieu">{icone("lieu")}<span>{ESC(lieu(annonce))}</span></p><p class="mb-prix">{t['mandat']}</p></div>
-</div>
-</a>"""
-
-
 def carte(annonce, langue, rang=0):
-    if annonce.get("prive"):
-        return carte_verrouillee(annonce, langue, rang)
     t = TEXTES[langue]
     en = annonce.get("en", {}) if langue == "en" else {}
     titre = en.get("titre") or annonce["titre"]
@@ -265,7 +248,7 @@ def langues(chemin_fr, langue):
 
 
 def pied():
-    """Le pied de l'accueil, sans choix de langue (Julien, 14.11.2026)."""
+    """Le pied de l'accueil. Le choix de langue est en haut (Greg, 14.11.2026)."""
     return f'<footer class="mb-pied"><p>{DOMAINE}</p></footer>'
 
 
@@ -299,11 +282,11 @@ def accueil(relatif, biens, langue):
         sys.exit(f"{relatif} : pas de <body>")
     soup.body.clear()
     soup.body.append(BeautifulSoup(f"""
-<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a></div></header>{bienvenue(langue, prefixe)}
+<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>{bienvenue(langue, prefixe)}
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
 {TRI.barre(langue)}
-<div class="mb-grille">{''.join(carte(a, langue, i) for i, a in enumerate(biens))}
+<div class="mb-grille">{''.join(carte(a, langue, i) for i, a in enumerate(a for a in biens if not a.get("prive")))}
 </div>
 </main>
 {pied()}""", "html.parser"))
@@ -533,7 +516,9 @@ def main():
     ouvre_le_worker()
     if PRINCIPAL:
         retire_l_ancien_accueil()
-        for relatif in ("401.html", "en/401.html"):  # la page du mot de passe (concept P5)
+        # La page du mot de passe, en anglais seulement (Greg, 14.11.2026).
+        ACCES.copie_photo(DOSSIER, os.path.join(RACINE, "templates", "myproperties", "images"))
+        for relatif in ("401.html", "en/401.html"):
             ecrire(relatif, ACCES.refait(lire(relatif)))
     logos_de_ville()
     versionne()

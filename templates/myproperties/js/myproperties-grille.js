@@ -1,10 +1,12 @@
-// Four Seasons Properties : le tri de la grille des biens (Julien, 13.11.2026).
+// Four Seasons Properties : le tri de la grille des biens (Julien, 13.11.2026)
+// et la fourchette de prix (Greg, 14.11.2026).
 //
 // Les cartes portent leurs chiffres (scripts/myproperties_tri.py) : data-prix,
 // data-surface, data-chambres et data-ordre, l'ordre d'origine. Un bien sans
 // prix de vente comparable (sur demande, en location, confidentiel) passe après
-// les autres. Le choix reste le temps de la visite. Sans ce script, le menu
-// reste caché et la grille garde son ordre.
+// les autres, et sort de la grille dès qu'un prix minimum ou maximum est saisi.
+// Le choix reste le temps de la visite. Sans ce script, le menu reste caché et
+// la grille garde son ordre.
 
 (function () {
   "use strict";
@@ -45,6 +47,41 @@
     const calme = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (window.Motion && !calme) window.Motion.animate(cartes, { opacity: [0, 1] }, { duration: 0.4 });
   }
+
+  // La fourchette de prix : deux champs, chiffres seuls, groupés par milliers pendant la frappe.
+  const CLE_PRIX = "fsp-prix";
+  const champs = { min: barre.querySelector("#mb-prix-min"), max: barre.querySelector("#mb-prix-max") };
+  const vide = document.createElement("p");
+  vide.className = "mb-vide";
+  vide.hidden = true;
+  vide.textContent = barre.dataset.vide || "";
+  grille.after(vide);
+  const montant = (champ) => {
+    const chiffres = (champ?.value || "").replace(/\D/g, "");
+    return chiffres ? Number(chiffres) : null;
+  };
+  const groupe = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u2019");
+  function filtrer() {
+    const min = montant(champs.min), max = montant(champs.max);
+    let visibles = 0;
+    cartes.forEach((c) => {
+      const prix = nombre(c, "prix");
+      const garde = (min === null && max === null)
+        || (prix !== null && (min === null || prix >= min) && (max === null || prix <= max));
+      c.hidden = !garde;
+      if (garde) visibles += 1;
+    });
+    vide.hidden = visibles > 0;
+  }
+  Object.values(champs).forEach((champ) => {
+    if (!champ) return;
+    champ.addEventListener("input", () => {
+      const n = montant(champ);
+      champ.value = n === null ? "" : groupe(n);
+      filtrer();
+      try { sessionStorage.setItem(CLE_PRIX, JSON.stringify({ min: montant(champs.min), max: montant(champs.max) })); } catch (e) { /* stockage indisponible */ }
+    });
+  });
 
   choix.addEventListener("change", () => {
     trier(choix.value);
@@ -138,6 +175,14 @@
     choix.value = garde;
     trier(garde);
   }
+  try {
+    const prix = JSON.parse(sessionStorage.getItem(CLE_PRIX) || "null");
+    if (prix) {
+      if (champs.min && prix.min) champs.min.value = groupe(prix.min);
+      if (champs.max && prix.max) champs.max.value = groupe(prix.max);
+      filtrer();
+    }
+  } catch (e) { /* stockage indisponible : la fourchette ne reste pas */ }
   montrer();
   barre.hidden = false;
 })();

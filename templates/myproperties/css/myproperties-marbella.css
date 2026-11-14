@@ -101,6 +101,61 @@ body {
   display: none;
 }
 
+/* La fourchette de prix (Greg, 14.11.2026) : deux champs avant le menu « Trier ». */
+.mb-prix {
+  display: flex;
+  gap: 16px;
+  margin-right: 12px;
+}
+
+.mb-prix-champ {
+  width: 132px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--mb-encre);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--mb-brume);
+  border-radius: 0;
+  padding: 4px 0;
+  outline: none;
+  transition: border-color .3s ease-in-out;
+}
+
+.mb-prix-champ::placeholder {
+  color: var(--mb-discret);
+  opacity: 1;
+}
+
+.mb-prix-champ:focus {
+  border-bottom-color: var(--mb-encre);
+}
+
+.mb-carte[hidden],
+.mb-vide[hidden] {
+  display: none;
+}
+
+.mb-vide {
+  max-width: 1360px;
+  margin: 0 auto;
+  font-size: 14px;
+  color: var(--mb-discret);
+}
+
+@media (max-width: 600px) {
+  .mb-tri {
+    flex-wrap: wrap;
+  }
+  .mb-prix {
+    width: 100%;
+  }
+  .mb-prix-champ {
+    flex: 1;
+    width: auto;
+  }
+}
+
 .mb-tri label {
   font-size: 11px;
   letter-spacing: .12em;
@@ -410,18 +465,6 @@ body {
   text-decoration: none;
 }
 
-/* Un mandat confidentiel (site principal seulement) : pas de photo, un
- * cadenas sur le bleu de la marque, sa commune seule. */
-.mb-verrou .mb-visuel {
-  display: grid;
-  place-items: center;
-  background: var(--mb-encre);
-  color: var(--mb-brume);
-}
-.mb-verrou .mb-visuel svg {
-  width: 56px;
-  height: 56px;
-}
 
 /* L'écran de bienvenue (site Marbella, Julien, 13.11.2026) : au style de la
  * page du mot de passe du .ch. Règle stricte : tout sur la marge du logo,
@@ -495,16 +538,23 @@ body {
   font-size: 15px;
   line-height: 1.6;
 }
+/* Le bouton « Entrer » : plus de rectangle blanc (Greg, 14.11.2026), un filet
+   blanc sur la vidéo, rempli du bleu du site au survol. */
 .mb-bienvenue button {
   margin-top: 32px;
   padding: 12px 28px;
-  border: 0;
+  border: 1px solid #ffffff;
   border-radius: 0;
-  background: #ffffff;
-  color: var(--mb-encre, #0c1836);
+  background: transparent;
+  color: #ffffff;
   font: 500 12px/1.4 'FSP Poppins', system-ui, sans-serif;
   letter-spacing: .04em;
   cursor: pointer;
+  transition: background-color .3s ease-in-out, border-color .3s ease-in-out;
+}
+.mb-bienvenue button:hover {
+  background: var(--mb-encre, #0c1836);
+  border-color: var(--mb-encre, #0c1836);
 }
 .mb-bienvenue button:focus-visible {
   outline: 2px solid #72a5f1;
