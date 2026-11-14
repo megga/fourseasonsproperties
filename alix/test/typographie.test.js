@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sansArtefacts, sansArtefactsProfond } from "../src/typographie.js";
+import { pourWhatsApp, sansArtefacts, sansArtefactsProfond, sansNomDeFamille } from "../src/typographie.js";
 
 test("ni point médian ni tiret long dans ce qu'Alix écrit", () => {
   assert.equal(sansArtefacts("Villa Liora – villa contemporaine"), "Villa Liora, villa contemporaine");
@@ -22,4 +22,12 @@ test("pourWhatsApp : le gras d'une étoile, pas de titre « # », des puces « -
   assert.equal(pourWhatsApp("## Vos biens\n\n\n**Villa avec vue**, CHF 4’200’000\n• Piscine\n* Jardin"), "*Vos biens*\n\n*Villa avec vue*, CHF 4’200’000\n- Piscine\n- Jardin");
   assert.equal(pourWhatsApp("*Déjà en gras* et _italique_"), "*Déjà en gras* et _italique_");
   assert.equal(pourWhatsApp("Prix : 2 * 3"), "Prix : 2 * 3");
+});
+
+test("jamais le nom de famille de Greg dans ce qu'Alix dit en son nom", () => {
+  assert.equal(pourWhatsApp("Grégory Lyonnet vous rappellera."), "Greg vous rappellera.");
+  assert.equal(sansNomDeFamille("Greg Lyonnet est en visite, M. Lyonnet reviendra."), "Greg est en visite, Greg reviendra.");
+  assert.equal(sansNomDeFamille("Le dossier de Gregory LYONNET."), "Le dossier de Greg.");
+  assert.equal(sansNomDeFamille("Anna et Grégory Smith"), "Anna et Grégory Smith", "un client prénommé Grégory n'est pas touché");
+  assert.equal(sansArtefacts("Cordialement, Grégory Lyonnet"), "Cordialement, Grégory Lyonnet", "la signature d'un courriel que Greg envoie lui-même reste");
 });

@@ -13,6 +13,15 @@ const PAIRE = /\s?[—–]\s?([^—–.!?;\n]{1,220}?)\s?[—–](\s?)/g;
 const SEUL = /[ \t]?[—–][ \t]?/g;
 const POINT = /[ \t]?·[ \t]?/g;
 
+// Il s'appelle Greg, jamais d'un nom de famille (Julien, 14.11.2026 : « elle dit
+// encore Lyonnet »). Les consignes le disent, mais les anciennes conversations
+// et les données de la gestion portent « Grégory Lyonnet » : ceci le garantit, sur
+// tout ce qu'Alix écrit ou dit. « M. Lyonnet », « Greg Lyonnet » : Greg.
+const NOM_DE_FAMILLE = /(?:\b(?:Gr[ée]gory|Gregory|Greg|M\.|Monsieur|Mr\.?)\s+)?\bLyonnet\b/gi;
+
+/** Greg, jamais son nom de famille : pour ce qu'Alix dit en son nom, pas la signature d'un courriel qu'il enverra lui-même. */
+export const sansNomDeFamille = (texte) => (typeof texte === "string" ? texte.replace(NOM_DE_FAMILLE, "Greg") : texte);
+
 export function sansArtefacts(texte) {
   if (typeof texte !== "string" || !/[—–·]/.test(texte)) return texte;
   return texte
@@ -41,7 +50,7 @@ export function sansArtefactsProfond(valeur) {
 // un titre « # » s'afficheraient tels quels. Les blocs gardent une seule ligne vide.
 export function pourWhatsApp(texte) {
   if (typeof texte !== "string") return texte;
-  return texte
+  return sansNomDeFamille(texte)
     .replace(/\*\*(\S(?:[^*\n]*\S)?)\*\*/g, "*$1*")
     .replace(/__(\S(?:[^_\n]*\S)?)__/g, "_$1_")
     .replace(/^#{1,6}[ \t]+(.+?)[ \t]*$/gm, "*$1*")
