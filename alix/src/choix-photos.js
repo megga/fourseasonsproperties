@@ -24,7 +24,10 @@ export function lireChoix(texte, n, max) {
     const ordre = [...new Set((v?.ordre || []).map(Number))].filter((i) => Number.isInteger(i) && i >= 1 && i <= n).slice(0, max);
     return ordre.length ? ordre : null;
   } catch {
-    return null;
+    // Une réponse coupée (« {"ordre": [4, 1, 7 ») : on garde les numéros lus.
+    const m = /"ordre"\s*:\s*\[([\d,\s]*)/.exec(String(texte ?? ""));
+    const ordre = m ? [...new Set(m[1].split(",").map((x) => Number(x.trim())))].filter((i) => Number.isInteger(i) && i >= 1 && i <= n).slice(0, max) : [];
+    return ordre.length ? ordre : null;
   }
 }
 
@@ -57,7 +60,7 @@ export async function choisirPhotos(env, photos, { max = 11 } = {}, envoi = fetc
             ...candidates.map((o) => ({ inline_data: { mime_type: typeImage(o) === "png" ? "image/png" : "image/jpeg", data: base64(o) } })),
           ],
         }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 200 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 2000 },
       }),
     });
     if (!r.ok) throw new Error(`Gemini ${r.status}`);

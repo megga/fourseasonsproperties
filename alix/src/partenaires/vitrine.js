@@ -27,6 +27,7 @@ export const OUTIL_PARTENAIRE = {
       periode: { type: "string", enum: ["mois", "semaine", "jour", "an"], description: "Pour un loyer : par mois, semaine, jour ou an." },
       chambres: { type: "integer", description: "Le nombre de chambres voulu." },
       surface: { type: "integer", description: "La surface habitable voulue, en m²." },
+      vue_lac: { type: "boolean", description: "Vrai si la personne veut la vue sur le lac : seuls les biens qui l'ont reviennent." },
     },
   },
 };
@@ -43,6 +44,7 @@ export function criteresDe(e = {}) {
     periode: ["mois", "semaine", "jour", "an"].includes(e.periode) ? e.periode : null,
     chambres: entier(e.chambres),
     surface: entier(e.surface),
+    vueLac: e.vue_lac === true,
   };
 }
 
@@ -53,6 +55,7 @@ export function parametresVitrine(c) {
   for (const k of ["transaction", "budget", "devise", "periode", "chambres", "surface"]) if (c[k]) p[k] = String(c[k]);
   if (c.type) p.types = c.type;
   if (c.communes?.length) p.communes = c.communes.join(",");
+  if (c.vueLac) p.vue = "lac";
   return p;
 }
 

@@ -33,3 +33,18 @@ test("Greg est tutoyé : règle absolue en tête des consignes et rappel à chaq
   const ctx = contexteAnnonces({ compte: "gl@x.ch", medias: [] }, Date.parse("2026-11-14T10:00:00Z"), () => "14 novembre");
   assert.match(ctx, /Rappel : tu le tutoies, même si l'historique le vouvoie\./);
 });
+
+test("la vue sur le lac devient un critère de recherche, transmis à la vitrine", async () => {
+  const { criteresDe, parametresVitrine } = await import("../src/partenaires/vitrine.js");
+  const c = criteresDe({ type: "appartement", communes: ["Cologny"], vue_lac: true });
+  assert.equal(c.vueLac, true);
+  assert.equal(parametresVitrine(c).vue, "lac");
+  assert.equal(parametresVitrine(criteresDe({ communes: ["Cologny"] })).vue, undefined);
+});
+
+test("le choix des photos lit une réponse coupée au lieu de l'abandonner", async () => {
+  const { lireChoix } = await import("../src/choix-photos.js");
+  assert.deepEqual(lireChoix('{"ordre": [4, 1, 7', 10, 11), [4, 1, 7]);
+  assert.deepEqual(lireChoix('{"ordre": [2, 3]}', 10, 11), [2, 3]);
+  assert.equal(lireChoix("rien", 10, 11), null);
+});

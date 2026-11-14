@@ -229,5 +229,18 @@ console.log("\nCorrespondances");
   cas("les photos suivantes ne la signalent plus", signaux.length === 1);
 }
 
+{
+  // La vue sur le lac (Julien, 14.11.2026 : le triplex de Vandœuvres, sans vue, proposé à qui voulait le lac).
+  const { aVueLac } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
+  const par = (slug) => donnees.annonces.find((a) => a.slug === slug);
+  cas("vue sur le lac : l'appartement de Cologny l'a", aVueLac(par("cologny-appartement-terrasse-vue-panoramique")));
+  cas("vue sur le lac : le triplex de Vandœuvres ne l'a pas", !aVueLac(par("vandoeuvres-triplex-exception")));
+  const greg = par("vandoeuvres-triplex-exception").courtier;
+  const q = (p) => lireCriteres(new URLSearchParams(p));
+  const avec = vitrine(donnees, greg, q("types=appartement&communes=cologny,vandoeuvres&vue=lac")).biens.map((b) => b.reference);
+  const sans = vitrine(donnees, greg, q("types=appartement&communes=cologny,vandoeuvres")).biens.map((b) => b.reference);
+  cas("recherche « vue=lac » : le triplex sort, l'appartement reste", avec.includes("WKR2-BQOY") && !avec.includes("5396") && sans.includes("5396"));
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);
