@@ -85,6 +85,11 @@ export async function recevoir(requete, env) {
       continue;
     }
     const registre = await registreDe(env);
+    // Un numéro bloqué par Greg ou Julien : ni lu, ni répondu (bloques.js).
+    if (await registre.estBloque(m.de)) {
+      console.warn("numéro bloqué, sans réponse", m.id);
+      continue;
+    }
     if (await registre.partenaire(m.de)) {
       await (await conversationPartenaireDe(env, m.de)).deposer(m);
       lus++;

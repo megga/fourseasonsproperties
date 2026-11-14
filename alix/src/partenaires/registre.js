@@ -49,7 +49,43 @@ export class Partenaires extends Agent {
     this.sql`CREATE TABLE IF NOT EXISTS recherches (id TEXT PRIMARY KEY, partenaire TEXT NOT NULL, criteres TEXT NOT NULL, resume TEXT NOT NULL, cree INTEGER, derniere INTEGER, close INTEGER)`;
     this.sql`CREATE TABLE IF NOT EXISTS regles (numero TEXT PRIMARY KEY, regle TEXT NOT NULL)`;
     this.sql`CREATE TABLE IF NOT EXISTS suites (demande TEXT PRIMARY KEY, recherche TEXT NOT NULL, depuis INTEGER)`;
+    // Les numéros bloqués (Julien, 14.11.2026) : Alix ne leur répond plus, qu'ils soient partenaires ou visiteurs.
+    this.sql`CREATE TABLE IF NOT EXISTS bloques (numero TEXT PRIMARY KEY, nom TEXT, par TEXT, depuis INTEGER)`;
     this.pret = true;
+  }
+
+  // ── Les numéros bloqués ─────────────────────────────────────────
+
+  /** Ce numéro est-il bloqué ? */
+  async estBloque(numero) {
+    this.tables();
+    const [b] = this.sql`SELECT numero FROM bloques WHERE numero = ${numero}`;
+    return !!b;
+  }
+
+  /** Bloque un numéro, et retire le partenaire qu'il était ; rend {numero, nom, deja, etaitPartenaire}. */
+  async bloquer({ numero, nom, par }) {
+    this.tables();
+    const [avant] = this.sql`SELECT numero FROM bloques WHERE numero = ${numero}`;
+    const partenaire = await this.partenaire(numero);
+    if (partenaire) await this.retirer(numero);
+    this.sql`INSERT INTO bloques (numero, nom, par, depuis) VALUES (${numero}, ${nom || ""}, ${par || ""}, ${Date.now()})
+      ON CONFLICT(numero) DO UPDATE SET nom = CASE WHEN excluded.nom != '' THEN excluded.nom ELSE bloques.nom END`;
+    return { numero, nom: nom || partenaire?.nom || "", deja: !!avant, etaitPartenaire: !!partenaire };
+  }
+
+  /** Débloque un numéro ; rend le bloqué, ou null s'il ne l'était pas. */
+  async debloquer(numero) {
+    this.tables();
+    const [b] = this.sql`SELECT numero AS numero, nom AS nom FROM bloques WHERE numero = ${numero}`;
+    if (!b) return null;
+    this.sql`DELETE FROM bloques WHERE numero = ${numero}`;
+    return b;
+  }
+
+  async listerBloques() {
+    this.tables();
+    return this.sql`SELECT numero AS numero, nom AS nom, depuis AS depuis FROM bloques ORDER BY depuis DESC`;
   }
 
   // ── Les partenaires ─────────────────────────────────────────────

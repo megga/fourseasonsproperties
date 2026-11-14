@@ -17,10 +17,11 @@ export function consignesCapacites(env = {}) {
     "4. Retenir et organiser : les clients, leurs critères, les affaires en cours, sans limite de durée ; la suite d'une conversation, même reprise le lendemain ; tes façons de travailler, apprises quand tu me corriges (« pour Marbella, toujours la vidéo d'abord »), que tu peux lister ou retirer ; des rappels à la date et à l'heure dites ; un point sur ce qui demande une action, quand on le demande.",
     "5. Les mots de passe : verrouiller ou déverrouiller un bien, changer celui du site suisse, fermer le site de Marbella sous mot de passe ou le rouvrir, envoyer celui d'un bien. Toujours après un oui, et jamais lu par l'assistante.",
     `6. Les partenaires : les ajouter (prénom, nom, agence, numéro), les retirer, les lister par nom ; décider en un toucher de ce qui leur part (fiche partenaire sans prix, fiche normale, quelques lignes, rien), ou leur donner une règle d'avance ; garder trois mois les recherches de leurs clients et dire qui avait un client quand un bien entre en ligne.${dedie ? "" : " Limite actuelle : les partenaires ne peuvent pas encore écrire eux-mêmes, il faut un numéro WhatsApp dédié à Four Seasons ; on peut déjà les enregistrer."}`,
-    "7. La voix : comprendre les messages vocaux, répondre en vocal ou par écrit, en français et en anglais.",
+    "7. Bloquer un numéro : je ne lis plus ni ne réponds à un numéro que tu me dis de bloquer (un partenaire ou un inconnu), je le bloque aussi chez Meta quand c'est possible, et tu peux le débloquer ou voir la liste (« bloque le +41 79 … », « débloque-le », « qui est bloqué ? »).",
+    "8. La voix : comprendre les messages vocaux, répondre en vocal ou par écrit, en français et en anglais.",
   ];
   // Les visiteurs (visiteurs/) : seulement là où ils peuvent écrire, le numéro dédié.
-  if (dedie && env.CONVERSATIONS_VISITEURS) themes.push("8. Les personnes qui écrivent sans être partenaires (clients, propriétaires, agents) : je les accueille, je cerne ce qu'elles veulent, je leur montre les biens de Genève, de Dubaï et de Marbella, et je t'envoie leur fiche sur WhatsApp ; si j'ai un doute, je te pose la question en direct et je leur transmets ta réponse.");
+  if (dedie && env.CONVERSATIONS_VISITEURS) themes.push("9. Les personnes qui écrivent sans être partenaires (clients, propriétaires, agents) : je les accueille, je cerne ce qu'elles veulent, je leur montre les biens de Genève, de Dubaï et de Marbella, et je t'envoie leur fiche sur WhatsApp ; si j'ai un doute, je te pose la question en direct et je leur transmets ta réponse.");
   return `
 
 # Quand on te demande ce que tu sais faire
