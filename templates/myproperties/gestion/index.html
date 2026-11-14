@@ -275,7 +275,8 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:44px">
     <span style="font-size:12.5px;padding:4px 12px;border-radius:8px;background:{{ fiche.sbg }};color:{{ fiche.sfg }}">{{ fiche.stage }}</span>
     <span style="font-size:12.5px;padding:4px 12px;border-radius:8px;background:#e3efff;color:#0c1836">{{ fiche.type }}, {{ fiche.sale }}</span>
-    <sc-if value="{{ fiche.hasRef }}"><span style="font-size:12.5px;color:#787887;margin-left:4px">Réf. {{ fiche.ref }}</span></sc-if>
+    <sc-if value="{{ fiche.refFixe }}"><span style="font-size:12.5px;color:#787887;margin-left:4px">Réf. {{ fiche.ref }}</span></sc-if>
+    <sc-if value="{{ fiche.refModifiable }}"><span onClick="{{ fiche.editRef }}" title="Changer la référence" style="font-size:12.5px;color:#787887;margin-left:4px;cursor:pointer;border-bottom:1px dashed #b9b9c4;transition:color .3s ease-in-out" style-hover="color:#0c1836">{{ fiche.refLabel }}</span></sc-if>
   </div>
   <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:64px;align-items:baseline;margin-top:20px">
     <div>
@@ -1796,6 +1797,7 @@ class Component extends DCLogic {
       }).catch(e => { this.setForm('charge', false); this.say(e.message); });
     }
     if (kind === 'photos') f = {photos:[], survol:false, glisse:null, enCours:false, progres:''};
+    if (kind === 'reference') { const b = this.get(ctx.bien); f = {reference:(b && b.ref) || '', referenceAvant:(b && b.ref) || '', enCours:false}; }
     if (kind === 'reglages') {
       // Les mots de passe enregistrés arrivent du serveur : celui du site, et ceux des biens privés.
       f = {motDePasse:'', initial:'', biens:{}, charge:true, enCours:false, copie:false, copieBien:''};
@@ -2026,6 +2028,9 @@ class Component extends DCLogic {
       canMasquer:this.peutModifier(f) && !f.masquee, canAfficher:this.peutModifier(f) && !!f.masquee,
       masquer:() => this.openModal('masquer', {bien:f.id}), afficher:() => this.openModal('afficher', {bien:f.id}),
       editAnnonce:() => this.openModal('annonce', {bien:f.id}), acces:() => this.openModal('acces', {bien:f.id}),
+      // La référence se change en un clic, depuis la fiche (Julien, 14.11.2026).
+      refModifiable:this.peutModifier(f) && !f.masquee && !!f.slug, refFixe:!!f.ref && !(this.peutModifier(f) && !f.masquee && !!f.slug),
+      refLabel:f.ref ? 'Réf. ' + f.ref : 'Ajouter une référence', editRef:() => this.openModal('reference', {bien:f.id}),
       // Verrouiller en un clic (Julien, 14.11.2026) : un mot de passe simple est créé, puis montré pour être copié.
       canVerrouiller:this.peutModifier(f) && !f.masquee && !f.offmarket, verrouiller:() => this.verrouiller(f.id),
       verrouLabel:s.verrou === f.id ? 'Verrouillage…' : 'Verrouiller',
@@ -2619,6 +2624,19 @@ class Component extends DCLogic {
           window.MPG_GESTION.enregistrer(m.bien, champs).then(r => {
             this.upd(Dx => { const i = Dx.biens.findIndex(y => y.id === m.bien); if (i >= 0) Dx.biens[i] = r.bien; });
             done(); this.say('Annonce enregistrée. Le site sera à jour dans quelques minutes.');
+          }).catch(e => { this.setForm('enCours', false); this.say(e.message); });
+        }};
+    }
+    if (m.kind === 'reference') {
+      const b = this.get(m.bien), ref = String(f.reference || '').trim();
+      const ok = !!ref && ref.length <= 40 && ref !== f.referenceAvant;
+      cfg = {title:'Référence', sub:b ? b.titre + ', ' + b.commune : '', cta:f.enCours ? 'Enregistrement…' : 'Enregistrer', ctaOn:!f.enCours && ok,
+        fields:[inp('reference', 'Référence', {ph:'Ex. 5396 ou G8LR-2DW8', hint:'40 caractères au plus, unique. Affichée sur la fiche du bien ; l’ancienne reste reconnue.'})],
+        onCta:() => {
+          this.setForm('enCours', true);
+          window.MPG_GESTION.enregistrer(m.bien, {reference:ref}).then(r => {
+            this.upd(Dx => { const i = Dx.biens.findIndex(y => y.id === m.bien); if (i >= 0) Dx.biens[i] = r.bien; });
+            done(); this.say('Référence enregistrée. Le site sera à jour dans quelques minutes.');
           }).catch(e => { this.setForm('enCours', false); this.say(e.message); });
         }};
     }
