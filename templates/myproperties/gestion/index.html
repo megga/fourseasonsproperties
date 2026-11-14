@@ -107,9 +107,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px">
       <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:60px;line-height:1;letter-spacing:-.02em;color:#0c1836">Biens en <em style="color:#2a5db0;font-style:normal">commercialisation</em></div>
       <div style="display:flex;align-items:center;gap:10px;flex:none">
-        <span onClick="{{ dash.toPortfolio }}" style="cursor:pointer;margin-right:14px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#d3d3df" style-hover="text-decoration-color:#0c1836">Tout le portefeuille</span>
-        <button onClick="{{ dash.featPrev }}" style="width:44px;height:44px;padding:0;border:1px solid #d8d2c8;border-radius:50%;background:#ffffff;font-size:16px;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">←</button>
-        <button onClick="{{ dash.featNext }}" style="width:44px;height:44px;padding:0;border:1px solid #d8d2c8;border-radius:50%;background:#ffffff;font-size:16px;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">→</button>
+        <span onClick="{{ dash.toPortfolio }}" style="cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#d3d3df" style-hover="text-decoration-color:#0c1836">Tout le portefeuille</span>
       </div>
     </div>
     <div ref="{{ dash.featRef }}" onScroll="{{ dash.featScroll }}" style="display:flex;gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:flex-start">
