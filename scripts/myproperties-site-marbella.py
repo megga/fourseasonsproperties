@@ -489,6 +489,29 @@ def verifie(slugs):
         sys.exit(f"site {SITE['nom']} :\n  " + "\n  ".join(erreurs))
 
 
+VILLE_LOGO = {"marbella": "marbella", "dubai": "dubai", "suisse": "geneve"}
+
+
+def logos_de_ville():
+    """Le logo de la ville à la place du logo commun (Julien, 14.11.2026 : « à droite
+    de l'icône, Geneva, Dubai, Marbella »). La gestion garde le nom entier."""
+    v = VILLE_LOGO[DESTINATION]
+    n = 0
+    for racine, dossiers, fichiers in os.walk(DOSSIER):
+        if os.path.relpath(racine, DOSSIER).split(os.sep)[0] == "gestion":
+            continue
+        for f in fichiers:
+            if not f.endswith(".html"):
+                continue
+            chemin = os.path.join(racine, f)
+            t = open(chemin, encoding="utf-8").read()
+            neuf = re.sub(r"(logo-(?:light|dark)-mode)\.svg", rf"\1-{v}.svg", t)
+            if neuf != t:
+                open(chemin, "w", encoding="utf-8").write(neuf)
+                n += 1
+    return n
+
+
 def main():
     biens = biens_du_site()
     slugs = {a["slug"] for a in biens}
@@ -512,6 +535,7 @@ def main():
         retire_l_ancien_accueil()
         for relatif in ("401.html", "en/401.html"):  # la page du mot de passe (concept P5)
             ecrire(relatif, ACCES.refait(lire(relatif)))
+    logos_de_ville()
     versionne()
     verifie(slugs)
     sans_carte = [] if PRINCIPAL else sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
