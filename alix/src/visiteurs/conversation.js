@@ -129,6 +129,11 @@ export const CONSIGNES_VISITEUR = `Tu es Alix, l'assistante de Greg, Four Season
 - Chaque phrase va jusqu'au bout, bien construite et sans faute (« je transmets »), et se termine par sa ponctuation ; jamais un message qui s'arrête en route (Julien, 14.11.2026).
 - Brillante et chaleureuse, précise, jamais de remplissage : jamais « je vous confirme que », « n'hésitez pas », « bien noté », « je reste à votre disposition ».`;
 
+// « Je transmets à Greg », « Greg a vos coordonnées », « je pose la question à Greg » : une action annoncée.
+const PROMESSE = /\b(je (vous )?(transmets|transmet|transmettrai|fais suivre|pose la question)\b|c'est transmis|j'ai transmis|greg (a|aura) (vos|votre)|i('ve| have| will|'ll)? (pass|passed|forward|forwarded|send|sent)\b|le (transmito|paso))/i;
+export const promet = (texte) => PROMESSE.test(String(texte ?? ""));
+export const PROMESSE_NON_TENUE = "Contexte : tu viens de dire à la personne que tu transmets à Greg, mais rien n'est parti : ni transmettre_contact ni demander_a_greg n'a abouti. Si elle a accepté la mise en relation (ou l'a demandée), appelle transmettre_contact maintenant avec accord vrai (demande d'abord son nom s'il manque) ; pour une question, demander_a_greg. Sinon, réponds sans annoncer de transmission.";
+
 /** Le message « Contexte » de la conversation d'un visiteur. */
 export function contexteVisiteur(etat, maintenant) {
   const lignes = [`Contexte : ${dateLongue(maintenant)}.`];
@@ -303,18 +308,33 @@ export class ConversationVisiteur extends Agent {
     let recherches = 0;
     let reponse = "";
     try {
-      const r = await repondre({
+      // Ce qui est vraiment parti chez Greg pendant ce tour (fiche ou question).
+      const faits = new Set();
+      const rappel = await rappelFil(s);
+      const tour = () => repondre({
         cle: env.DEEPSEEK_API_KEY,
         modele: env.MODELE,
         claude: claudeDe(env),
         historique: session.historique,
         consignes: CONSIGNES_VISITEUR,
-        rappel: await rappelFil(s),
+        rappel,
         outils: OUTILS_VISITEUR,
         tours: TOURS,
         // Ces trois outils seulement. Tout autre nom, même celui d'un outil de Greg, n'existe pas ici.
-        executer: (nom, e) => this.outil(nom, e, { numero, compte, greg, etat, compter: () => ++recherches }),
+        executer: async (nom, e) => {
+          const dit = await this.outil(nom, e, { numero, compte, greg, etat, compter: () => ++recherches });
+          if (/^(Fiche|Question) (envoyée|gardée|posée)/.test(dit)) faits.add(nom);
+          return dit;
+        },
       });
+      let r = await tour();
+      // Elle dit transmettre à Greg sans l'avoir fait (Julien, 14.11.2026 : la demande n'est jamais
+      // arrivée à Greg) : une seconde passe, qui le fait vraiment ou corrige ce qu'elle a dit.
+      if (promet(r.texte) && !faits.size) {
+        session.historique.push({ role: "system", content: PROMESSE_NON_TENUE });
+        r = await tour();
+        if (promet(r.texte) && !faits.size) console.error("visiteur : transmission annoncée sans être faite");
+      }
       reponse = r.texte;
     } catch (e) {
       console.error("visiteur", e.message);

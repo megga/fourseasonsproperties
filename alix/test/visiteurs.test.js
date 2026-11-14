@@ -198,3 +198,28 @@ test("le message pour Greg ne garde ni point médian ni tiret long", () => {
   assert.match(t, /Anna, agent immobilier/);
   assert.doesNotMatch(t, /[—–·]/);
 });
+
+test("une transmission annoncée doit être faite : sinon une seconde passe appelle l'outil", async () => {
+  const { promet } = await import("../src/visiteurs/conversation.js");
+  assert.equal(promet("Oui, je transmets votre recherche à Greg."), true);
+  assert.equal(promet("Greg a vos coordonnées et revient vers vous."), true);
+  assert.equal(promet("Souhaitez-vous que je transmette votre recherche à Greg ?"), false, "une proposition n'est pas une promesse");
+  let passe = 0;
+  const b = banc({
+    deepseek: (corps, outils) => {
+      passe++;
+      // Première passe : elle annonce sans appeler l'outil. Seconde : elle l'appelle, puis conclut.
+      if (passe === 1) return { content: "Oui, je transmets votre recherche à Greg." };
+      if (!outils.length) return appel("transmettre_contact", { accord: true, profil: "acheteur", nom: "Anna Smith", resume: "Villa à Marbella, budget EUR 3’000’000." });
+      return { content: "C'est fait : Greg a votre recherche et revient vers vous personnellement." };
+    },
+  });
+  await webhook(b.env, GREG, "Salut");
+  await b.greg().lancer();
+  b.envoyes.length = 0;
+  passe = 0;
+  await webhook(b.env, ANNA, "Yes please, I'm Anna Smith");
+  await b.visiteur(ANNA).lancer();
+  assert.match(b.pourGreg().map((x) => x.text?.body).join("\n"), /Nouveau contact sur WhatsApp : Anna Smith/);
+  assert.equal(b.pourAnna().at(-1).text.body, "C'est fait : Greg a votre recherche et revient vers vous personnellement.");
+});
