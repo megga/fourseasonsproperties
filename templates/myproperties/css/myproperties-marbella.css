@@ -291,6 +291,15 @@ body {
   color: var(--mb-bleu);
 }
 
+/* Le lieu tient en deux lignes au plus, quelle que soit la largeur du prix. */
+.mb-lieu span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
 .mb-lieu svg {
   flex: none;
   width: 15px;
@@ -500,6 +509,41 @@ body {
 .mb-bienvenue button:focus-visible {
   outline: 2px solid #72a5f1;
   outline-offset: 4px;
+}
+/* Une carte tient en deux lignes sous le titre : le lieu d'un côté, le prix de
+   l'autre (une location, « EUR 5’000.-/semaine », est la plus longue), puis les
+   chiffres. Sur téléphone, on resserre pour que ni le lieu ni les chiffres ne
+   passent à la ligne (Julien, 14.11.2026). */
+@media (max-width: 700px) {
+  .mb-ligne {
+    gap: 8px;
+  }
+  .mb-lieu {
+    font-size: 12px;
+    letter-spacing: .01em;
+    gap: 4px;
+  }
+  .mb-lieu svg {
+    width: 12px;
+    height: 12px;
+  }
+  .mb-prix {
+    font-size: 14px;
+  }
+  .mb-chiffres {
+    gap: 8px 8px;
+  }
+  .mb-chiffres li {
+    gap: 3px;
+  }
+  .mb-ic {
+    width: 15px;
+    height: 15px;
+  }
+  .mb-n small {
+    font-size: 7.5px;
+    letter-spacing: 0;
+  }
 }
 @media (max-width: 700px) {
   .mb-bienvenue h2 {
