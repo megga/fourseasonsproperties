@@ -499,6 +499,18 @@ par jour et par visiteur ; aucun outil de Greg dans cette conversation.
 Sur le numéro partagé (aujourd'hui), rien ne change : les inconnus restent au
 support MEGGA.
 
+### Les numéros bloqués
+
+Depuis le 14.11.2026 (Julien : « si Alix parle avec un pote et que je ne veux
+plus qu'il s'en serve ») : Greg ou Julien dit à Alix « bloque le +41… »
+(`bloquer_numero`, `debloquer_numero`, `lister_bloques`, `alix/src/bloques.js`).
+Le numéro entre dans la table `bloques` du registre : `entree.js` ne le lit ni
+ne lui répond plus, partenaire ou visiteur, et un partenaire est retiré en même
+temps. Alix le bloque aussi chez Meta (`block_users`) quand Meta le permet, c'est
+à dire pour un numéro qui a écrit dans les dernières 24 heures ; sinon la liste
+suffit. Greg et Julien ne se bloquent pas. Le blocage n'attend aucune
+confirmation, mais se défait de la même façon.
+
 ## 13. Le site suisse (fourseasonsproperties.ch)
 
 Décision de Julien du 13.11.2026 : le site principal prend la mise en forme

@@ -82,6 +82,23 @@ async function envoyer(env, message) {
   return r.json().catch(() => ({}));
 }
 
+// Bloquer un numéro chez Meta (Julien, 14.11.2026) : plus aucun message de lui
+// n'arrive, et lui ne peut plus écrire. Meta ne le permet que pour un numéro qui a écrit
+// dans les dernières 24 heures ; sinon la liste d'Alix (bloques) suffit. Rend {ok, raison}.
+export async function bloquerChezMeta(env, numero, bloquer = true) {
+  try {
+    const r = await fetch(`https://graph.facebook.com/${env.GRAPH}/${env.META_NUMERO_ID}/block_users`, {
+      method: bloquer ? "POST" : "DELETE",
+      headers: { authorization: `Bearer ${env.META_TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", block_users: [{ user: chiffres(numero) }] }),
+    });
+    if (r.ok) return { ok: true };
+    return { ok: false, raison: `Meta ${r.status} ${(await r.text()).slice(0, 160)}` };
+  } catch (e) {
+    return { ok: false, raison: String(e?.message || e).slice(0, 160) };
+  }
+}
+
 // WhatsApp limite un texte à 4096 caractères.
 // `apercu` : WhatsApp montre l'aperçu (photo, titre) du premier lien du texte.
 export const envoyerTexte = (env, vers, texte, apercu = false) =>
