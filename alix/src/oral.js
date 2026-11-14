@@ -4,7 +4,7 @@
 // mêmes faits, même langue, mais dite comme on parle, avec les nombres et
 // les abréviations en toutes lettres. S'il ne répond pas, la réponse écrite
 // est dite telle quelle.
-import { sansArtefacts } from "./typographie.js";
+import { sansArtefacts, sansNomDeFamille } from "./typographie.js";
 import { BALISES, balisesActives, balisesPermises, dUnTenant, sansBalises } from "./voix.js";
 import { humeurDite } from "./humeur.js";
 
@@ -106,7 +106,7 @@ export async function pourLaVoix(env, ecrit, envoi = fetch, entendu = "", humeur
     if (!r.ok) throw new Error(`DeepSeek ${r.status}`);
     const dit = String((await r.json()).choices?.[0]?.message?.content ?? "").trim().replace(/^["«“]\s*|\s*["»”]$/g, "");
     if (dit.length < 2 || dit.length > 1200) return ecrit;
-    return dUnTenant(sansArtefacts(balisesActives(env) ? balisesPermises(dit) : sansBalises(dit)));
+    return dUnTenant(sansNomDeFamille(sansArtefacts(balisesActives(env) ? balisesPermises(dit) : sansBalises(dit))));
   } catch (e) {
     console.error("oral", e.message);
     return ecrit;
