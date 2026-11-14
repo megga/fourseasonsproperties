@@ -96,7 +96,7 @@ test("au réveil, des messages restés en attente sans tâche sont lus", async (
 test("ce qu'Alix sait faire : la liste suit la configuration réelle, sans rien promettre de plus", async () => {
   const { consignesCapacites } = await import("../src/capacites.js");
   const aujourdhui = consignesCapacites({ FLOW_ANNONCE: "", NUMERO_DEDIE: "" });
-  assert.match(aujourdhui, /trois sites \(suisse, Marbella, Dubaï\)/);
+  assert.match(aujourdhui, /trois sites \(Genève, Dubaï, Marbella\)/);
   assert.doesNotMatch(aujourdhui, /formulaire WhatsApp/);
   assert.match(aujourdhui, /ne peuvent pas encore écrire eux-mêmes/);
   assert.match(aujourdhui, /propose d'approfondir/);

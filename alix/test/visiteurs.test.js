@@ -131,8 +131,11 @@ test("sans le oui du visiteur, rien ne part à Greg : Alix propose d'abord la mi
 });
 
 test("l'accueil de Julien et la mise en relation sur accord sont dans la consigne", () => {
-  assert.match(CONSIGNES_VISITEUR, /Bonjour, je suis Alix, l'assistante de Greg\. Nous accompagnons une clientèle exigeante dans ses projets immobiliers de prestige à Genève, Marbella et Dubaï\./);
-  assert.match(CONSIGNES_VISITEUR, /Vous recherchez un bien à acheter ou à louer \? Je serai heureuse de vous orienter et, si vous le souhaitez, de vous mettre en relation avec Greg\./);
+  assert.match(CONSIGNES_VISITEUR, /Bonjour, je suis Alix, l'assistante de Greg\. Nous accompagnons une clientèle exigeante dans ses projets immobiliers de prestige à Genève, Dubaï et Marbella\./);
+  assert.match(CONSIGNES_VISITEUR, /Je peux vous proposer des biens que nous avons à Genève, Dubaï et Marbella, dites-moi ce que vous recherchez exactement\./);
+  assert.doesNotMatch(CONSIGNES_VISITEUR, /Lyonnet|Grégory/);
+  assert.match(CONSIGNES_VISITEUR, /Hello, I'm Alix, Greg's assistant\. We support a discerning clientele with their prestige property projects in Geneva, Dubai and Marbella\./);
+  assert.match(CONSIGNES_VISITEUR, /I can suggest properties we have in Geneva, Dubai and Marbella\. Tell me exactly what you are looking for\./);
   assert.match(CONSIGNES_VISITEUR, /La mise en relation se propose, elle ne s'impose pas/);
 });
 
