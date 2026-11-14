@@ -129,9 +129,12 @@ export async function synthetiserElevenLabs(env, texte, envoi = fetch, voix = en
 // La langue d'une réponse : des mots et des lettres qui ne trompent pas.
 const MARQUES_FR = /[àâçéèêëîïôûùüÿœ]|\b(le|la|les|des|du|est|vous|je|nous|une|pour|avec|dans|sur|pas|bonjour|merci|c'est|j'ai)\b/gi;
 const MARQUES_EN = /\b(the|and|you|your|is|are|for|with|this|that|hello|thanks|it's|i'm|have|will)\b/gi;
+const MARQUES_ES = /[¿¡ñ]|\b(el|los|las|una|es|está|estás|son|para|con|por|que|qué|hola|gracias|cómo|como|muy|bien|buenos|buenas|tengo|quiero|puedo|usted)\b/gi;
 export function langue(texte) {
   const t = String(texte ?? "");
-  return (t.match(MARQUES_EN) || []).length > (t.match(MARQUES_FR) || []).length ? "en" : "fr";
+  const fr = (t.match(MARQUES_FR) || []).length, en = (t.match(MARQUES_EN) || []).length, es = (t.match(MARQUES_ES) || []).length;
+  if (es > fr && es > en) return "es";
+  return en > fr ? "en" : "fr";
 }
 
 const avecElevenLabs = (env) => Boolean(env.ELEVENLABS_API_KEY && env.ELEVENLABS_VOIX);

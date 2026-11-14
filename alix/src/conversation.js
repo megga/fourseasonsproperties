@@ -413,7 +413,7 @@ export class Conversation extends Agent {
 
     for (const a of attente) {
       if (!a.vocal) continue;
-      const { texte: dit, humeur } = await ecouterVocal(env, a.vocal).catch((e) => (console.error("vocal", e.message), {}));
+      const { texte: dit, humeur } = await ecouterVocal(env, a.vocal, { autorisees: ["fr", "en", "es"] }).catch((e) => (console.error("vocal", e.message), {}));
       if (dit) Object.assign(a, { texte: dit, transcrit: true, humeur });
     }
 
