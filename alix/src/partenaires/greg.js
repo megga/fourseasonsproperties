@@ -31,7 +31,7 @@ export const PREFIXE_CHOIX = "pc:";
 
 const OPTIONS = [
   { id: "partenaire", titre: "Fiche partenaire", description: "Sans prix, ni logo ni coordonnées", nomme: "la fiche partenaire (sans prix, anonyme)", part: "part" },
-  { id: "normale", titre: "Fiche normale", description: "Avec le prix, votre logo et vos coordonnées", nomme: "la fiche normale", part: "part" },
+  { id: "normale", titre: "Fiche normale", description: "Avec le prix, ton logo et tes coordonnées", nomme: "la fiche normale", part: "part" },
   { id: "lignes", titre: "Quelques lignes", description: "Type, commune, surfaces et atouts, sans prix", nomme: "quelques lignes", part: "partent" },
   { id: "rien", titre: "Rien", description: "Je ne lui envoie rien", nomme: "rien", part: "part" },
 ];
@@ -162,8 +162,8 @@ export async function outilPartenaires(env, nom, e, { numero, compte }) {
     if (!p) return texte;
     const apres = await registre.definirRegle(p.numero, e.regle);
     return e.regle === "demander"
-      ? `Plus de règle pour ${apres.nom} : je vous demanderai pour chaque bien.`
-      : `Règle pour ${apres.nom} : ${REGLE_DITE[e.regle]}. Je ne vous sollicite plus pour ses demandes ; vous recevez une note de chaque envoi.`;
+      ? `Plus de règle pour ${apres.nom} : je te demanderai pour chaque bien.`
+      : `Règle pour ${apres.nom} : ${REGLE_DITE[e.regle]}. Je ne te sollicite plus pour ses demandes ; tu reçois une note de chaque envoi.`;
   }
   if (nom === "recherches_partenaires") {
     const mot = plat(court(e.qui, 80));
@@ -207,8 +207,8 @@ export const variablesAccord = (d) => [court(qui(d), 120), court(d.propositions.
 export async function proposer(env, greg, d) {
   if (!d.propositions.length) {
     const texte = d.recherche.startsWith("la référence")
-      ? `${qui(d)} a demandé ${d.recherche} : aucun de vos biens en ligne ne l'a. Je le lui ai dit.`
-      : `${qui(d)} a cherché pour un client ${d.recherche}. Aucun de vos biens ne correspond, même plus ou moins : je le lui ai dit.`;
+      ? `${qui(d)} a demandé ${d.recherche} : aucun de tes biens en ligne ne l'a. Je le lui ai dit.`
+      : `${qui(d)} a cherché pour un client ${d.recherche}. Aucun de tes biens ne correspond, même plus ou moins : je le lui ai dit.`;
     await envoyerTexte(env, greg, texte);
     return;
   }
@@ -252,7 +252,7 @@ export async function executerChoix(env, { numero: greg, compte }, id, rang, opt
   try {
     if (!d.actif || !(await registre.partenaire(d.partenaire))) {
       await registre.terminer(id, rang, "retire");
-      return fin("retire", `${d.nom} n'est plus dans vos partenaires : je ne lui envoie rien.`);
+      return fin("retire", `${d.nom} n'est plus dans tes partenaires : je ne lui envoie rien.`);
     }
     if (option === "rien") {
       await registre.terminer(id, rang, "rien");
@@ -278,13 +278,13 @@ export async function executerChoix(env, { numero: greg, compte }, id, rang, opt
     await registre.terminer(id, rang, etat);
     if (etat === "livree") return fin(etat, `Envoyé à ${d.nom} : ${nommer(option)}, pour la référence ${x.reference}.`, `Envoyé : ${nommer(option)}, pour la référence ${x.reference}.`);
     return fin(etat,
-      `${d.nom} ne m'a pas écrit depuis plus de 24 heures : ${etat === "modele" ? "je lui ai dit que vous aviez répondu, et " : ""}${nommer(option)} ${partir(option)} dès son prochain message.`,
-      `Pour la référence ${x.reference}, ${nommer(option)} ${partir(option)} dès son prochain message (pas de message de sa part depuis 24 heures${etat === "modele" ? ", je lui ai dit que vous aviez répondu" : ""}).`);
+      `${d.nom} ne m'a pas écrit depuis plus de 24 heures : ${etat === "modele" ? "je lui ai dit que tu avais répondu, et " : ""}${nommer(option)} ${partir(option)} dès son prochain message.`,
+      `Pour la référence ${x.reference}, ${nommer(option)} ${partir(option)} dès son prochain message (pas de message de sa part depuis 24 heures${etat === "modele" ? ", je lui ai dit que tu avais répondu" : ""}).`);
   } catch (e) {
     console.error("choix partenaire", e.message);
     await registre.terminer(id, rang, "liberer");
-    return fin("echec", `L'envoi à ${d.nom} n'a pas pu partir (${court(e.message, 120)}). Touchez de nouveau votre choix pour réessayer.`,
-      `L'envoi de la référence ${x.reference} n'a pas pu partir (${court(e.message, 120)}) : dites-moi si je réessaie.`);
+    return fin("echec", `L'envoi à ${d.nom} n'a pas pu partir (${court(e.message, 120)}). Touche de nouveau ton choix pour réessayer.`,
+      `L'envoi de la référence ${x.reference} n'a pas pu partir (${court(e.message, 120)}) : dis-moi si je réessaie.`);
   }
 }
 

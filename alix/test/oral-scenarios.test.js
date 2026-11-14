@@ -16,7 +16,7 @@ test("les consignes demandent une parole qui coule, plus des phrases hachées", 
 });
 
 test("chaque scénario a sa règle : bref, confirmation, long, hors métier, erreur, salutation, références", () => {
-  for (const motif of [/C'est fait, oui, non/, /Une confirmation à demander/, /Une réponse écrite longue ou détaillée/, /je vous envoie le détail par écrit \?/, /il ne part que si la personne le veut/,
+  for (const motif of [/C'est fait, oui, non/, /Une confirmation à demander/, /Une réponse écrite longue ou détaillée/, /je t'envoie le détail par écrit \?/, /il ne part que si la personne le veut/,
     /Une demande hors de ce qu'Alix sait faire/, /Jamais la liste de ce qu'Alix sait faire/, /Une erreur ou une panne/, /Une salutation, un merci/,
     /Ne lis jamais une référence de bien/, /Les dates et les heures aussi/, /Les noms étrangers/, /billet d'avion/]) {
     assert.match(CONSIGNES_ORAL, motif);

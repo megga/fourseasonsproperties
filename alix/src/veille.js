@@ -151,5 +151,5 @@ export async function executerVeille(agent, { id } = {}) {
   }
   // Hors des 24 heures : les messages attendent le prochain message ; le modèle des rappels les annonce.
   await s.put("envoisDus", [...((await s.get("envoisDus")) ?? []), ...envois].slice(-20));
-  await annoncerMessage(env, numero, `la veille ${court(nomVeille(v), 120)} a trouvé ${pretes.length} nouvelle(s) annonce(s), répondez pour les recevoir`);
+  await annoncerMessage(env, numero, `la veille ${court(nomVeille(v), 120)} a trouvé ${pretes.length} nouvelle(s) annonce(s), réponds pour les recevoir`);
 }

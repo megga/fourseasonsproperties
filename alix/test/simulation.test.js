@@ -177,7 +177,7 @@ test("8. Marc hors des 24 heures, modèle approuvé : « Recevoir le dossier »"
   await b.ecrit(MARC, `Avez-vous la référence ${VILLA.reference} ?`);
   avancer(25);
   await b.touche(GREG, "Quelques lignes", VILLA.reference);
-  assert.match(b.envoyesA(GREG).at(-1).texte, /je lui ai dit que vous aviez répondu, et quelques lignes partent dès son prochain message/);
+  assert.match(b.envoyesA(GREG).at(-1).texte, /je lui ai dit que tu avais répondu, et quelques lignes partent dès son prochain message/);
   assert.equal(b.envoyesA(MARC).at(-1).texte, `[modèle fsp_reponse_partenaire] ${VILLA.reference}`);
   const avant = b.envoyesA(MARC).length;
   await b.toucheModele(MARC);
@@ -202,7 +202,7 @@ test("9. Un inconnu, puis un partenaire retiré", async () => {
   await b.ecrit(MARC, "Bonjour ?");
   assert.match(b.envoyesA(MARC).at(-1).texte, /^Bonjour, ce numéro est réservé/);
   await b.touche(GREG, "Fiche partenaire", VILLA.reference);
-  assert.equal(b.envoyesA(GREG).at(-1).texte, "Marc Dupont n'est plus dans vos partenaires : je ne lui envoie rien.");
+  assert.equal(b.envoyesA(GREG).at(-1).texte, "Marc Dupont n'est plus dans tes partenaires : je ne lui envoie rien.");
   assert.equal(b.envoyesA(MARC).filter((e) => e.document).length, 0);
   consigner("9. Un inconnu, puis Marc retiré par Greg", b, [
     "l'inconnu reçoit le refus poli, une seule fois dans la journée",
@@ -241,7 +241,7 @@ test("11. Référence inconnue, recherche sans résultat, et l'off-market", asyn
   await ouvrir(b);
   await b.ecrit(MARC, "Avez-vous la référence ZZZZ-9999 ?");
   assert.equal(b.envoyesA(MARC).at(-1).texte, "Je ne trouve pas cette référence parmi les biens de Greg.");
-  assert.equal(b.envoyesA(GREG).at(-1).texte, "Marc Dupont (Riviera Immobilier) a demandé la référence ZZZZ-9999 : aucun de vos biens en ligne ne l'a. Je le lui ai dit.");
+  assert.equal(b.envoyesA(GREG).at(-1).texte, "Marc Dupont (Riviera Immobilier) a demandé la référence ZZZZ-9999 : aucun de tes biens en ligne ne l'a. Je le lui ai dit.");
   await b.ecrit(MARC, `Avez-vous la référence ${OFF.reference} ?`);
   assert.match(b.envoyesA(MARC).at(-1).texte, /off-market/);
   assert.match(b.envoyesA(GREG).at(-1).texte, new RegExp(`demande la référence ${OFF.reference} : .*off-market`));
@@ -249,7 +249,7 @@ test("11. Référence inconnue, recherche sans résultat, et l'off-market", asyn
   assert.match(b.envoyesA(MARC).at(-1).texte, /plus ou moins/);
   await b.ecrit(MARC, "J'ai aussi un client qui cherche un studio à Carouge, 400'000 CHF.");
   assert.equal(b.envoyesA(MARC).at(-1).texte, "Je n'ai rien qui corresponde, même plus ou moins. Greg est prévenu de votre demande.");
-  assert.equal(b.envoyesA(GREG).at(-1).texte, "Marc Dupont (Riviera Immobilier) a cherché pour un client un appartement à vendre, Carouge ou Genève, budget CHF 400’000. Aucun de vos biens ne correspond, même plus ou moins : je le lui ai dit.");
+  assert.equal(b.envoyesA(GREG).at(-1).texte, "Marc Dupont (Riviera Immobilier) a cherché pour un client un appartement à vendre, Carouge ou Genève, budget CHF 400’000. Aucun de tes biens ne correspond, même plus ou moins : je le lui ai dit.");
   consigner("11. Référence inconnue, recherche sans résultat, et l'off-market", b, [
     "une référence inconnue, une recherche sans résultat : Marc l'apprend, Greg en est prévenu",
     "l'off-market répond, signalé off-market, sans prix ni adresse",
