@@ -334,7 +334,8 @@ export class ConversationVisiteur extends Agent {
       // Elle dit transmettre à Greg sans l'avoir fait (Julien, 14.11.2026 : la demande n'est jamais
       // arrivée à Greg) : une seconde passe, qui le fait vraiment ou corrige ce qu'elle a dit.
       if (promet(r.texte) && !faits.size) {
-        session.historique.push({ role: "system", content: PROMESSE_NON_TENUE });
+        // En « user » : Claude refuse un message système juste après une réponse.
+        session.historique.push({ role: "user", content: `[${PROMESSE_NON_TENUE}]` });
         r = await tour();
         if (promet(r.texte) && !faits.size) console.error("visiteur : transmission annoncée sans être faite");
       }

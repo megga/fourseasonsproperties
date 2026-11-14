@@ -27,15 +27,10 @@ export async function transcrireOctets(env, audio, { autorisees = [] } = {}) {
   if (!autorisees.length) return nettoyer(premier);
   const info = premier?.transcription_info ?? {};
   if (autorisees.includes(info.language) && (info.language_probability ?? 0) >= CERTAIN) return nettoyer(premier);
-  const essais = [];
-  for (const language of autorisees) {
-    try {
-      const r = await env.AI.run(WHISPER, { ...base, language });
-      essais.push({ r, c: confiance(r) });
-    } catch (e) {
-      console.error("whisper", language, e.message);
-    }
-  }
+  // Les trois langues en même temps, pas l'une après l'autre (Julien, 14.11.2026 : plus vite).
+  const essais = (await Promise.all(autorisees.map((language) => env.AI.run(WHISPER, { ...base, language })
+    .then((r) => ({ r, c: confiance(r) }))
+    .catch((e) => (console.error("whisper", language, e.message), null))))).filter(Boolean);
   const meilleur = essais.sort((a, b) => b.c - a.c)[0];
   return nettoyer(meilleur ? meilleur.r : premier);
 }
@@ -45,8 +40,14 @@ export async function transcrire(env, id) {
 }
 
 /** Les mots et l'humeur d'un vocal, téléchargé une seule fois : {texte, humeur}. */
+// L'humeur (Gemini) ne retarde pas la réponse : une fois les mots transcrits, on l'attend au plus
+// une seconde et demie ; au-delà, Alix répond sans elle.
+export const GRACE_HUMEUR = 1500;
+
 export async function ecouterVocal(env, id, options = {}) {
   const audio = await telechargerMedia(env, id);
-  const [texte, humeur] = await Promise.all([transcrireOctets(env, audio, options), ecouterHumeur(env, audio, "audio/ogg")]);
+  const humeurP = ecouterHumeur(env, audio, "audio/ogg").catch(() => null);
+  const texte = await transcrireOctets(env, audio, options);
+  const humeur = await Promise.race([humeurP, new Promise((r) => setTimeout(() => r(null), options.grace ?? GRACE_HUMEUR))]);
   return { texte, humeur };
 }

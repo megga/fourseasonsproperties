@@ -122,3 +122,24 @@ test("la réplique orale d'un visiteur : la consigne dit qu'Alix ne parle pas à
   assert.match(AUDITEUR_VISITEUR, /ne parle pas à un courtier/);
   assert.equal(dit, "Hola, Greg le llamará mañana.");
 });
+
+test("l'humeur ne retarde pas la réponse : sans elle après la transcription et une courte attente", async () => {
+  const { ecouterVocal } = await import("../src/vocal.js");
+  const avant = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith("/vocal-lent")) return Response.json({ url: "https://media.exemple/lent", file_size: 7 });
+    if (u === "https://media.exemple/lent") return new Response(new Uint8Array([1, 2, 3, 4, 5, 6, 7]));
+    if (u.includes("generativelanguage")) { await new Promise((r) => setTimeout(r, 3000)); return Response.json({}); }
+    return Response.json({});
+  };
+  try {
+    const debut = Date.now();
+    const r = await ecouterVocal({ META_TOKEN: "t", GRAPH: "v26.0", GEMINI_API_KEY: "g", AI: { run: async () => ({ text: "Bonjour Alix" }) } }, "vocal-lent", { grace: 100 });
+    assert.equal(r.texte, "Bonjour Alix");
+    assert.equal(r.humeur, null);
+    assert.ok(Date.now() - debut < 1500, "la réponse n'a pas attendu Gemini");
+  } finally {
+    globalThis.fetch = avant;
+  }
+});

@@ -41,3 +41,15 @@ test("la consigne de Greg règle la langue : la sienne, jamais l'allemand sur un
   assert.match(CONSIGNES_ANNONCES, /dans la langue du dernier message de la personne, en français, en anglais ou en espagnol/);
   assert.match(CONSIGNES_ANNONCES, /holas como estats/);
 });
+
+test("les trois langues de Greg sont transcrites en même temps, pas l'une après l'autre", async () => {
+  let enCours = 0, max = 0;
+  const AI = { run: async (_m, e) => {
+    enCours++; max = Math.max(max, enCours);
+    await new Promise((r) => setTimeout(r, 20));
+    enCours--;
+    return e.language ? { text: e.language, segments: [{ avg_logprob: e.language === "es" ? -0.1 : -1 }] } : { text: "?", transcription_info: { language: "de", language_probability: 0.5 } };
+  } };
+  assert.equal(await transcrireOctets({ AI }, audio, { autorisees: ["fr", "en", "es"] }), "es");
+  assert.equal(max, 3);
+});

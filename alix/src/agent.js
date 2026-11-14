@@ -155,7 +155,9 @@ export async function repondre({ cle, modele, historique, executer, envoi = fetc
   let qui = client ? claude.modele : modele;
   // Un dernier appel, sans outil, quand il manque une réponse ou qu'elle est coupée.
   const conclure = async (consigne) => {
-    historique.push({ role: "system", content: consigne });
+    // Un message « user » : Claude refuse un message système juste après une réponse (400,
+    // « role 'system' must follow a 'user' message ») et passait alors la main à DeepSeek.
+    historique.push({ role: "user", content: `[${consigne}]` });
     let r = null;
     if (client) r = await appelClaude(client, claude, { ...demande, outils: [] }).catch((e) => (console.error("Claude", String(e.message).slice(0, 200)), null));
     if (!r) r = await appelDeepSeek(envoi, { cle, modele, ...demande, outils: [] }).catch((e) => (console.error("DeepSeek", String(e.message).slice(0, 200)), null));
