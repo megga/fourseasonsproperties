@@ -94,8 +94,15 @@ export function lireCriteres(params) {
     communes: liste(params.get("communes")).map(plat).filter(Boolean),
     chambres: entier(params.get("chambres")),
     surface: entier(params.get("surface")),
+    // « vue=lac » : seulement les biens dont le titre ou le texte dit la vue sur le lac (Julien,
+    // 14.11.2026 : une cliente voulait le lac, Alix lui a proposé un bien sans vue).
+    vueLac: params.get("vue") === "lac",
   };
 }
+
+// La vue sur le lac se lit dans le titre, l'accroche ou la description (ce n'est pas un équipement).
+const VUE_LAC = /\bvues? (panoramique |imprenable |degagee |plongeante |exceptionnelle )?(sur (le )?|du )?lac\b|\bface au lac\b|\bbord du lac\b|\bpieds dans l eau\b|\blake view\b|\bview(s)? (over|of) the lake\b/;
+export const aVueLac = (a) => VUE_LAC.test(plat([a.titre, a.accroche, JSON.stringify(a.description ?? ""), JSON.stringify(a.en ?? "")].join(" ")));
 
 /** Ce que la vitrine montre d'un bien, et rien d'autre. */
 export function bienVitrine(a) {
@@ -130,6 +137,7 @@ export function vitrine(donnees, courtier, c) {
       if (c.transaction && a.transaction !== c.transaction) continue;
       if (c.types.length && !c.types.includes(familleDe(a.categorie))) continue;
       if (c.communes.length && !c.communes.some((x) => plat(a.localite) === x || plat(a.localite).includes(x) || x.includes(plat(a.localite)))) continue;
+      if (c.vueLac && !aVueLac(a)) continue;
       const chambres = detailNombre(a, "Chambres");
       if (c.chambres && chambres != null && chambres < c.chambres - MARGE.chambres) continue;
       const surface = detailNombre(a, "Surface habitable");

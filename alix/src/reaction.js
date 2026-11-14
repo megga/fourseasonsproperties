@@ -55,7 +55,7 @@ export async function choisirReaction(env, { texte, humeur = null, invite = fals
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: invite ? CONSIGNE_REACTION_INVITE : CONSIGNE_REACTION }] },
         contents: [{ role: "user", parts: [{ text: `Message ${invite ? "de la personne" : "de Greg"} : « ${String(texte).slice(0, 2000)} »${dit ? `\nHumeur entendue dans sa voix : ${dit}.` : ""}` }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 40 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 400 },
       }),
     });
     if (!r.ok) throw new Error(`Gemini ${r.status}`);

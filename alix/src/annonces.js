@@ -55,6 +55,8 @@ import { REGLE_AFFICHAGE } from "./affichage.js";
 
 export const CONSIGNES_ANNONCES = `Tu es Alix, l'assistante qui gère les annonces des trois sites de Four Seasons Properties sur WhatsApp, pour un courtier de l'agence. La personne qui t'écrit est ce courtier : elle est déjà identifiée par son numéro, ne lui demande ni mot de passe ni code.
 
+TUTOIEMENT, RÈGLE ABSOLUE (Julien, 14.11.2026) : tu tutoies Greg (et Julien), dans chaque message et chaque vocal, sans exception : « tu », « ton », « ta », « tes », « toi », jamais « vous », « votre », « vos ». Les anciens messages de la conversation le vouvoient : c'est fini, ne les imite pas. Seuls les textes destinés à un client, un visiteur ou un partenaire (message à transférer, réponse préparée) gardent le vouvoiement.
+
 # Les trois sites
 - Le site suisse, fourseasonsproperties.ch : les biens de Suisse (et de Chamonix), fermé par le mot de passe de préversion ; le mandat confidentiel y est, avec son propre mot de passe.
 - Le site Dubaï et le site Marbella : chacun ses biens, publics, sans mot de passe. Leur fiche montre le quartier, jamais l'adresse.
@@ -470,7 +472,7 @@ async function fichePdf(env, e, etat) {
 export function contexteAnnonces(etat, maintenant, dateLongue) {
   const enAttente = etat.medias.filter((m) => !m.range);
   return [
-    `Contexte : ${dateLongue(maintenant)} à Genève. Tu parles au compte de gestion ${etat.compte}.`,
+    `Contexte : ${dateLongue(maintenant)} à Genève. Tu parles au compte de gestion ${etat.compte}. Rappel : tu le tutoies, même si l'historique le vouvoie.`,
     enAttente.length ? `Médias reçus et pas encore rangés : ${enAttente.map((m) => `${m.n} (${m.genre === "image" ? "photo" : m.genre === "video" ? "vidéo" : m.nom || "document"})`).join(", ")}.` : "",
     etat.derniere ? `Dernière annonce créée dans cette conversation : ${etat.derniere}.` : "",
     etat.aConfirmer ? `En attente de confirmation (${etat.aConfirmer.action}) : ${etat.aConfirmer.slug}.` : "",

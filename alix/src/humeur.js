@@ -49,7 +49,7 @@ export async function ecouterHumeur(env, audio, type = "audio/ogg", envoi = fetc
       signal: AbortSignal.timeout(DELAI),
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: CONSIGNE }, { inline_data: { mime_type: String(type || "audio/ogg").split(";")[0], data: base64(audio) } }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 60 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 400 },
       }),
     });
     if (!r.ok) throw new Error(`Gemini ${r.status} ${(await r.text()).slice(0, 200)}`);
