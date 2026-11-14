@@ -126,6 +126,11 @@ def main():
     for f, colour in LOGOS.items():
         src = open(f, encoding="utf-8").read()
         keep = re.findall(r"<(?:path|rect)\b[^>]*/>", src)
+        # Depuis le 14.11.2026, le pictogramme est le monogramme FSP
+        # (myproperties-monogramme.py) : ses formes portent data-picto.
+        picto = [k for k in keep if "data-picto" in k]
+        if picto:
+            keep = picto + ["", ""] + [k for k in keep if "data-picto" not in k]
         if len(keep) < 3:
             print(f"  !! {f} : {len(keep)} formes au lieu de 3 au moins, ignoré")
             continue
@@ -134,7 +139,7 @@ def main():
         # dernière » ne vaudrait qu'au premier passage : le wordmark qu'on pose
         # compte une forme par lettre, et une deuxième exécution le rempilerait
         # sous le nouveau.
-        icon = "\n".join(keep[:2])
+        icon = "\n".join(picto) if picto else "\n".join(keep[:2])
         word = "\n".join(f'<path d="{d}" fill="{colour}"/>' for d in paths)
         open(f, "w", encoding="utf-8").write(
             f'<svg width="{width}" height="{SVG_H}" '
