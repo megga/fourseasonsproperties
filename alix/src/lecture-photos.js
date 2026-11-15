@@ -32,14 +32,16 @@ export function lireLecture(texte, n) {
  * Lit les photos reçues (médias « image ») et pose sur chacune `lecture`, ce qu'on y voit.
  * Ne lance jamais d'erreur : sans lecture, les photos restent telles quelles.
  */
-export async function lirePhotos(env, medias, envoi = fetch) {
-  const photos = medias.filter((m) => m?.genre === "image" && m.id && !m.lecture).slice(0, MAX_PHOTOS);
+export async function lirePhotos(env, medias, envoi = fetch, octetsDe = null) {
+  // octetsDe : les octets déjà en main (les photos sorties d'un PDF, photos-pdf.js).
+  const photos = medias.filter((m) => m?.genre === "image" && (m.id || octetsDe) && !m.lecture).slice(0, MAX_PHOTOS);
   if (!env.GEMINI_API_KEY || !photos.length) return;
   try {
     const octets = [];
     let poids = 0;
     for (const m of photos) {
-      const o = await telechargerMedia(env, m.id, POIDS_PHOTO).catch(() => null);
+      const o = octetsDe ? octetsDe(m) ?? null : await telechargerMedia(env, m.id, POIDS_PHOTO).catch(() => null);
+      if (o && o.length > POIDS_PHOTO) { octets.push(null); continue; }
       if (!o || poids + o.length > POIDS_TOTAL) { octets.push(null); continue; }
       octets.push(o);
       poids += o.length;
