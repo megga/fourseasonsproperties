@@ -418,26 +418,45 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   mêmes liaisons qu'en principal (`ALIX`, `GESTION_ALIX_CLE`).
 
 - **L'écran de bienvenue** (Julien, 13.11.2026) : sur l'accueil, la vidéo de
-  la Villa Sienna en plein écran, « Découvrir notre sélection de prestige »,
-  « Les plus belles propriétés de Marbella » et un bouton « Entrer ». Une fois
+  la Villa Sienna en plein écran, « Four Seasons Properties » (40 px), « Where
+  Elegance Meets Luxury Real Estate » (15 px) et un bouton « Enter », en
+  anglais pour les deux langues (Greg, 15.11.2026 : les mêmes deux lignes que
+  la page du mot de passe des trois sites, `ACCES.TITRE` et `ACCES.PHRASE`). Une fois
   par visite (sessionStorage) ; sans JavaScript, l'accueil s'affiche
-  directement. Le bouton « Entrer » est un filet blanc, rempli du bleu du site
+  directement. Le bouton « Enter » est un filet blanc, rempli du bleu du site
   au survol (Greg, 14.11.2026 : plus de rectangle blanc).
 - **La porte de fspmarbella.com** (Greg, 14.11.2026) : public d'ordinaire,
   Greg le ferme sous mot de passe et le rouvre lui-même, dans la gestion
   (Réglages, « Site Marbella » : Ouvert ou Mot de passe) ou par Alix
-  (`porte_marbella` : fermer, ouvrir, changer, après un oui). La gestion
+  (`porte_marbella` : fermer, ouvrir, changer, après un oui ; même chose pour
+  Dubaï, §12). La gestion
   range le mot de passe chiffré avec les autres (`portes.marbella`) et écrit
   pour le site `acces/porte-marbella.json` dans R2 : l'état et l'empreinte
   SHA-256, jamais le mot de passe, car le projet fsp-marbella n'a pas
   `GESTION_SECRET`. Le worker de la copie Marbella (`PORTE_SITE`,
   `LIBRES_PORTE`, posés par le script) sert alors la page du mot de passe du
-  .ch sur la vidéo de bienvenue, sans phrase ; cookie `mp_porte`. Fermer sans
-  mot de passe neuf reprend le dernier.
+  .ch sur la vidéo de bienvenue, avec son titre et sa phrase ; cookie
+  `mp_porte`. Fermer sans mot de passe neuf reprend le dernier.
 - **L'accueil des trois sites** (Greg, 14.11.2026) : FR EN en haut à droite,
-  une fourchette de prix (« Prix min », « Prix max ») avant le menu « Trier » ;
-  un bien sans prix de vente comparable sort de la grille dès qu'un montant est
-  saisi (`scripts/myproperties_tri.py`, `js/myproperties-grille.js`).
+  le prix avant le menu « Trier » ; un bien sans prix de vente comparable sort
+  de la grille dès qu'un montant est appliqué (`scripts/myproperties_tri.py`,
+  `js/myproperties-grille.js`).
+- **Le prix, sur le modèle de RealAdvisor** (Greg, 15.11.2026 ; même échelle,
+  design du site) : un bouton « Prix » ouvre Min et Max ; un clic dans l'un
+  ouvre sa liste, « Pas de min » ou « No min » puis 50'000 à 1.0m par
+  50'000, 1.1m à 2.5m par 100'000, 2.75m à 5.0m par 250'000, 5.5m à 10m par
+  500'000, puis 12.5m, 15m, 17.5m, 20m, 25m, 30m, 40m, 50m, 75m, 100m (les
+  biens vont jusqu'à 75m au .ch). On peut aussi taper « 1250000 », « 1.25m »
+  ou « 1.25 ». « Effacer » et « Appliquer » ; le bouton montre ensuite la
+  fourchette (« CHF 1.0m - 2.5m »). Devise du site : CHF au .ch, EUR à
+  Marbella, AED à Dubaï (`DESTINATIONS[…]["devise"]`) ; la même échelle sert
+  les trois, les biens de Dubaï allant de 1.4m à 6.7m AED. Le choix reste le
+  temps de la visite.
+- **La barre reste en haut** (Greg, 15.11.2026) : la barre bleue (logo, FR EN)
+  et, dessous, la bande blanche du prix et du tri forment un bloc collant
+  (`.mb-haut`), sur ordinateur et téléphone. Le logo y passe de 30 à 38 px de
+  haut (351 px de large), moins sur un téléphone étroit, où il laisse la place
+  de FR EN.
 
 ## 12. Le site Dubaï (fspdubai.com)
 
@@ -455,6 +474,19 @@ Même mécanique que le site Marbella (§11), décidée le 13.11.2026 :
   (`config/myproperties-dubai-quartiers.json`). The Acres n'a pas de carte.
 - Plans : 7 biens. Un plan est `<bien>-plan-<n>.jpg` ; un bien dont le nom
   contient « plan » garde ses photos.
+- **La porte de fspdubai.com** (Greg, 15.11.2026) : la même que celle de
+  Marbella (§11). Public d'ordinaire ; Greg le ferme et le rouvre dans la
+  gestion (Réglages, « Site Dubaï » : Ouvert ou Mot de passe, avant « Site
+  Marbella ») ou par Alix (`porte_dubai` : fermer, ouvrir, changer, après un
+  oui, confirmé par `confirmer_action` slug « dubai »). Mot de passe chiffré
+  dans `portes.dubai`, état et empreinte dans `acces/porte-dubai.json` (R2) ;
+  le worker de la copie Dubaï a `PORTE_SITE = "dubai"`. La page du mot de
+  passe est celle des deux autres sites, sur une photo de Burj Khalifa
+  (`dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg`, dans R2, seule
+  photo servie avant le mot de passe). Si ce bien disparaît, la page reste
+  lisible sur le fond bleu : changer `fond_porte` dans
+  `scripts/myproperties-site-marbella.py`. Le projet fsp-dubai doit avoir la
+  liaison R2 `PHOTOS` (le même bucket que le .ch) pour lire la porte.
 
 ## 14. Alix et les trois sites
 
@@ -540,9 +572,13 @@ du site Marbella (§11), sur son domaine, derrière son mot de passe.
   seulement, pour les deux langues et pour la porte d'un mandat confidentiel.
   Une photo de Genève en plein écran (`cologny-01-vue-lac.jpg`, copiée au
   déploiement sous `images/charte/acces-geneve.jpg`, seule photo servie avant
-  le mot de passe), le logo et, dessous en petit, « Where Swiss Elegance meets
-  luxury real estate » ; en bas à gauche le champ « Password », puis
-  « © 2026 Four Seasons Properties ». Plus de vidéo, de titre, de phrase ni de
+  le mot de passe), le logo en haut ; en bas à gauche « Where Elegance Meets
+  Luxury Real Estate » seule, en grand (64 px, 40 px sur téléphone), dans le
+  sérif du logo (Instrument Serif), sur les trois sites et sur l'écran de
+  bienvenue de Marbella (Greg, 15.11.2026, à la place de « Where Swiss
+  Elegance meets luxury real estate » en 12 px sous le logo ; pas de titre
+  « Four Seasons Properties », déjà dans le logo, Julien), puis le champ
+  « Password » et « © 2026 Four Seasons Properties ». Plus de vidéo, de titre, de phrase ni de
   FR EN. Le worker n'y ajoute plus de phrase ; son refus s'y affiche en
   anglais, à la place de l'encart (`scripts/myproperties_page_acces.py`).
 

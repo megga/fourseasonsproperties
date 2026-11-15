@@ -21,7 +21,7 @@ function reseau({ prive = false, motDePasse = null } = {}) {
     const chemin = u.replace("https://fourseasonsproperties.ch/api/gestion", "");
     if (o.method === "PUT") {
       r.puts.push([chemin, corps]);
-      if (chemin === "/acces/porte/marbella") return Response.json({ ok: true, actif: corps.actif, motDePasse: corps.actif ? corps.motDePasse || r.porteAvant || corps.motDePasseSiAbsent : null });
+      if (/^\/acces\/porte\/(marbella|dubai)$/.test(chemin)) return Response.json({ ok: true, actif: corps.actif, motDePasse: corps.actif ? corps.motDePasse || r.porteAvant || corps.motDePasseSiAbsent : null });
       return Response.json(chemin === "/acces/site" ? { ok: true } : { annonce: { titre: "Villa vue lac", localite: "Cologny" }, redeploiement: corps.prive !== prive });
     }
     if (chemin.endsWith("/acces")) return Response.json({ prive, motDePasse });
@@ -135,4 +135,30 @@ test("rouvrir fspmarbella.com : sans mot de passe ; changer : un neuf ; un court
   assert.deepEqual(r.messages, ["Mot de passe de fspmarbella.com :", r.puts[0][1].motDePasse]);
 
   await assert.rejects(outilAnnonces(ENV, "porte_marbella", { action: "fermer" }, etat({ role: "courtier" })), /administrateur/);
+});
+
+test("fermer fspdubai.com : même geste, sa propre porte ; rouvrir ; un courtier ne touche à rien", async () => {
+  let r = reseau();
+  let e = etat();
+  assert.match(await outilAnnonces(ENV, "porte_dubai", { action: "fermer" }, e), /^À confirmer \(fermer le site Dubaï\) : fspdubai\.com ne s'ouvrira plus qu'avec un mot de passe/);
+  assert.equal(r.puts.length, 0);
+  await assert.rejects(outilAnnonces(ENV, "confirmer_action", { slug: "marbella" }, { ...e, tour: 2 }), /aucun geste préparé/);
+  e.tour = 2;
+  const fait = await outilAnnonces(ENV, "confirmer_action", { slug: "dubai" }, e);
+  const [[chemin, corps]] = r.puts;
+  assert.equal(chemin, "/acces/porte/dubai");
+  assert.equal(corps.actif, true);
+  assert.match(corps.motDePasseSiAbsent, FORME);
+  assert.deepEqual(r.messages, ["Mot de passe de fspdubai.com :", corps.motDePasseSiAbsent]);
+  assert.ok(!fait.includes(corps.motDePasseSiAbsent));
+  assert.match(fait, /^fspdubai\.com est fermé sous mot de passe/);
+
+  r = reseau();
+  e = etat();
+  await outilAnnonces(ENV, "porte_dubai", { action: "ouvrir" }, e);
+  e.tour = 2;
+  assert.match(await outilAnnonces(ENV, "confirmer_action", { slug: "dubai" }, e), /^fspdubai\.com est de nouveau ouvert à tous/);
+  assert.deepEqual(r.puts[0], ["/acces/porte/dubai", { actif: false }]);
+
+  await assert.rejects(outilAnnonces(ENV, "porte_dubai", { action: "fermer" }, etat({ role: "courtier" })), /administrateur/);
 });

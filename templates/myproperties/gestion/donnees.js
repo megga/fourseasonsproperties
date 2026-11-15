@@ -219,7 +219,7 @@
     return appeler("PUT", "/acces/site", { motDePasse });
   }
 
-  // La porte de fspmarbella.com (Greg, 14.11.2026) : fermé sous mot de passe ou ouvert.
+  // La porte de fspdubai.com ou de fspmarbella.com (Greg, 14.11.2026) : fermé sous mot de passe ou ouvert.
   async function porteSite(site, actif, motDePasse) {
     return appeler("PUT", "/acces/porte/" + encodeURIComponent(site), { actif, motDePasse: motDePasse || "" });
   }

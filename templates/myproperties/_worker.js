@@ -124,12 +124,13 @@ const INTRO_SITE_EN =
 const SITE_PUBLIC = false;
 const GESTION_ACTIVE = true;
 
-// La porte d'un site public (Greg, 14.11.2026) : fspmarbella.com peut être
-// fermé sous mot de passe, et rouvert, depuis la gestion ou par Alix
-// (gestion/acces.mjs, lirePorte). Vide ici : le site principal a sa propre
-// porte. scripts/myproperties-site-marbella.py y met « marbella » sur la copie
-// du site Marbella, et dans LIBRES_PORTE la vidéo et l'affiche de la page du
-// mot de passe, servies avant lui.
+// La porte d'un site public (Greg, 14.11.2026) : fspmarbella.com, et depuis
+// le 15.11.2026 fspdubai.com, peuvent être fermés sous mot de passe, et
+// rouverts, depuis la gestion ou par Alix (gestion/acces.mjs, lirePorte).
+// Vide ici : le site principal a sa propre porte.
+// scripts/myproperties-site-marbella.py y met « marbella » ou « dubai » sur la
+// copie de ce site, et dans LIBRES_PORTE le fond de la page du mot de passe
+// (vidéo et affiche, ou photo), servi avant lui.
 const PORTE_SITE = "";
 const LIBRES_PORTE = [];
 const COOKIE_PORTE = "mp_porte";
