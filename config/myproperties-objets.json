@@ -52759,6 +52759,86 @@
           "Exquisite 4BR Villa | Burj Khalifa View | Move in Now, photo 22 of 22"
         ]
       }
+    },
+    {
+      "slug": "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve",
+      "titre": "Villa rénovée avec grand jardin et piscine à Genève",
+      "localite": "Genève",
+      "adresse": "Mont-Blanc 10, Genève",
+      "categorie": "Maison",
+      "prix": "CHF 11’500’000.-",
+      "reference": "6003",
+      "accroche": "Cette élégante villa rénovée offre un cadre de vie paisible au cœur d'un vaste jardin arboré doté d'une piscine.",
+      "description": [
+        "Cette propriété séduit par son alliance entre charme classique et finitions contemporaines. Ses pièces de vie lumineuses bénéficient de belles ouvertures sur la verdure environnante.",
+        "Le séjour se distingue par son parquet en point de Hongrie, sa cheminée élégante et ses moulures au plafond. Une cuisine équipée avec îlot central s'ouvre sur les espaces de réception, complétés par un espace bureau et une bibliothèque.",
+        "À l'extérieur, le jardin soigneusement aménagé accueille une piscine enterrée ainsi qu'une terrasse en pierre idéale pour les réceptions en plein air.",
+        [
+          "liste",
+          [
+            "Grand jardin arboré",
+            "Piscine enterrée et terrasse en pierre",
+            "Parquet en point de Hongrie et cheminée",
+            "Cuisine avec îlot central"
+          ]
+        ]
+      ],
+      "cles": [
+        "—",
+        "—",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Maison"
+        ],
+        [
+          "Référence",
+          "6003"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "Renovated villa with large garden and pool in Geneva",
+        "adresse": "Mont-Blanc 10, Geneva",
+        "accroche": "This elegant renovated villa offers a peaceful living environment surrounded by a large wooded garden with a swimming pool.",
+        "cles": [
+          "—",
+          "—",
+          "—",
+          "—"
+        ],
+        "description": [
+          "This property charms with its blend of classic character and contemporary finishes. Its bright living areas feature beautiful openings overlooking the surrounding greenery.",
+          "The living room stands out with its Hungarian point parquet flooring, elegant fireplace, and ceiling moldings. A kitchen with a central island opens onto the reception areas, which are complemented by an office space and a library.",
+          "Outside, the carefully landscaped garden includes an in-ground swimming pool and a stone terrace ideal for outdoor entertaining.",
+          [
+            "liste",
+            [
+              "Large wooded garden",
+              "In-ground swimming pool and stone terrace",
+              "Hungarian point parquet flooring and fireplace",
+              "Kitchen with central island"
+            ]
+          ]
+        ],
+        "details": [
+          null,
+          "6003"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 11,500,000"
+      }
     }
   ]
 }
