@@ -5497,7 +5497,7 @@
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
       "transaction": "vente",
-      "prix": "Prix sur demande",
+      "prix": "CHF 4’000’000.-",
       "reference": "GE-APP-161",
       "accroche": "À deux pas du quai Wilson, dans un immeuble édifié en 2016 avec des matériaux de qualité et certifié Minergie, cet appartement d’exception jouit d’une adresse recherchée et offre un cadre de vie élégant et confortable au cœur de la rive droite du lac.",
       "description": [
@@ -5667,7 +5667,8 @@
           "The second bedroom, opening onto the lake",
           "The residence's shared lounge and its patio",
           "The residence's fitness room"
-        ]
+        ],
+        "prix": "CHF 4,000,000"
       }
     },
     {
