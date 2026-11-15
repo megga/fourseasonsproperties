@@ -27,6 +27,7 @@ import { CONSIGNES_RECHERCHE, OUTIL_RECHERCHE, chercherBiens } from "./recherche
 import { CONSIGNES_INITIATIVE, NOMS_INITIATIVE, OUTILS_INITIATIVE, annulerRappel, contexteRappels, point, rappeler, texteRappel } from "./initiative.js";
 import { CHARGE, FENETRE, contexteDemandes, livrerDemande, livrerTextes } from "./demandes.js";
 import { CONSIGNES_BLOQUES, NOMS_BLOQUES, OUTILS_BLOQUES, outilBloques } from "./bloques.js";
+import { CONSIGNES_CLIENTS, NOMS_CLIENTS, OUTILS_CLIENTS, outilClients } from "./clients.js";
 import { CHARGE_ACCORD, CONSIGNES_PARTENAIRES, NOMS_PARTENAIRES, OUTILS_PARTENAIRES, appliquerRegle, contextePartenaires, executerChoix, lireChoix, outilPartenaires, transmettreAGreg } from "./partenaires/greg.js";
 import { conversationVisiteurDe, registreDe } from "./joindre.js";
 import { CONSIGNES_VISITEURS_GREG, OUTIL_REPONDRE_VISITEUR, contexteVisiteurs, livrerVisiteur, texteVisiteur } from "./visiteurs/greg.js";
@@ -61,7 +62,8 @@ const OFFRE_ECRIT = /(?:par [ée]crit|in writing)[^.!?]*\?/i;
 // Ce qu'Alix envoie à un outil, pour les journaux du Worker : chaque texte
 // raccourci, jamais un mot de passe (retrouver ce qui s'est passé, comme pour
 // « Annières, Greg, Julien »).
-const SECRET = /mot_?de_?passe|password|motdepasse|cle|token/i;
+// Ni les coordonnées des clients et des propriétaires (clients.js).
+const SECRET = /mot_?de_?passe|password|motdepasse|cle|token|telephone|email|postale|contact/i;
 export function journalOutil(e) {
   const court = (v) => (typeof v === "string" ? (v.length > 160 ? `${v.slice(0, 160)}…` : v) : v);
   const propre = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, SECRET.test(k) ? "(masqué)" : v && typeof v === "object" && !Array.isArray(v) ? propre(v) : Array.isArray(v) ? v.slice(0, 12).map(court) : court(v)]));
@@ -454,15 +456,16 @@ export class Conversation extends Agent {
         modele: env.MODELE,
         historique: session.historique,
         claude: claudeDe(env),
-        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_REGLES + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_CARNET + CONSIGNES_ZONES + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + CONSIGNES_BLOQUES + CONSIGNES_VISITEURS_GREG + consignesCapacites(env),
+        consignes: CONSIGNES_ANNONCES + CONSIGNES_MEMOIRE + CONSIGNES_REGLES + CONSIGNES_INITIATIVE + CONSIGNES_RECHERCHE + CONSIGNES_MARCHE + CONSIGNES_CARNET + CONSIGNES_ZONES + CONSIGNES_ACCES + CONSIGNES_VIDEOS + CONSIGNES_CARROUSEL + CONSIGNES_FORMULAIRE + CONSIGNES_PARTENAIRES + CONSIGNES_BLOQUES + CONSIGNES_CLIENTS + CONSIGNES_VISITEURS_GREG + consignesCapacites(env),
         rappel,
-        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_REGLES, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_CARNET, ...OUTILS_ZONES, ...OUTILS_PARTENAIRES, ...OUTILS_BLOQUES, OUTIL_REPONDRE_VISITEUR],
+        outils: [...OUTILS_ANNONCES, ...OUTILS_MEMOIRE, ...OUTILS_REGLES, ...OUTILS_INITIATIVE, OUTIL_RECHERCHE, ...OUTILS_MARCHE, ...OUTILS_CARNET, ...OUTILS_ZONES, ...OUTILS_PARTENAIRES, ...OUTILS_BLOQUES, ...OUTILS_CLIENTS, OUTIL_REPONDRE_VISITEUR],
         executer: (nom, e) => {
           console.log("outil", nom, journalOutil(e));
           if (NOMS_MEMOIRE.has(nom)) return memoire.outil(nom, e);
           if (NOMS_REGLES.has(nom)) return regles.outil(nom, e, { message: texte });
           if (NOMS_PARTENAIRES.has(nom)) return outilPartenaires(env, nom, e, { numero, compte });
           if (NOMS_BLOQUES.has(nom)) return outilBloques(env, nom, e, { numero });
+          if (NOMS_CLIENTS.has(nom)) return outilClients(env, nom, e, { compte });
           if (nom === OUTIL_REPONDRE_VISITEUR.name) return this.repondreVisiteur(e);
           if (nom === OUTIL_RECHERCHE.name) return chercherBiens(env, compte, e);
           if (NOMS_MARCHE.has(nom)) return outilMarche(this, nom, e);
