@@ -52762,24 +52762,34 @@
     },
     {
       "slug": "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve",
-      "titre": "Villa rénovée avec grand jardin et piscine à Genève",
+      "titre": "Maison de maître avec jardin paysagé et piscine à Genève",
       "localite": "Genève",
       "adresse": "Mont-Blanc 10, Genève",
       "categorie": "Maison",
       "prix": "CHF 11’500’000.-",
       "reference": "6003",
-      "accroche": "Cette élégante villa rénovée offre un cadre de vie paisible au cœur d'un vaste jardin arboré doté d'une piscine.",
+      "accroche": "Écrin de verdure, unique et rare : une maison de maître du début du XXe siècle, au calme absolu, sur 1'250 m² de parcelle.",
       "description": [
-        "Cette propriété séduit par son alliance entre charme classique et finitions contemporaines. Ses pièces de vie lumineuses bénéficient de belles ouvertures sur la verdure environnante.",
-        "Le séjour se distingue par son parquet en point de Hongrie, sa cheminée élégante et ses moulures au plafond. Une cuisine équipée avec îlot central s'ouvre sur les espaces de réception, complétés par un espace bureau et une bibliothèque.",
-        "À l'extérieur, le jardin soigneusement aménagé accueille une piscine enterrée ainsi qu'une terrasse en pierre idéale pour les réceptions en plein air.",
+        "Édifiée au début du XXe siècle par l'architecte Puthon, cette élégante maison de maître séduit immédiatement par son cachet architectural remarquable et son élégance intemporelle. Chaque détail reflète le charme de l'ancien harmonieusement préservé, sublimé par de beaux volumes et une luminosité naturelle omniprésente.",
+        "Offrant une surface habitable d'environ 390 m² (530 m² utiles), la propriété au calme absolu se déploie sur une généreuse parcelle d'environ 1'250 m², magnifiquement aménagée. Elle propose cinq chambres, idéales pour une vie de famille confortable, ainsi que des espaces de réception spacieux propices à la convivialité.",
+        "À l'extérieur, le jardin paysagé, parfaitement entretenu, constitue un véritable havre de paix. Une piscine, ses terrasses ensoleillées et un poolhouse invitent à la détente et aux moments privilégiés en toute intimité.",
+        "Un garage fermé ainsi que trois places de stationnement complètent ce bien rare.",
+        "Sa situation privilégiée, à proximité immédiate des écoles internationales et privées, renforce encore son attrait pour une clientèle exigeante à la recherche d'un cadre de vie exclusif et pratique. Une demeure de caractère, où charme, confort et emplacement d'exception se conjuguent à la perfection.",
+        [
+          "titre",
+          "Détails"
+        ],
         [
           "liste",
           [
-            "Grand jardin arboré",
-            "Piscine enterrée et terrasse en pierre",
-            "Parquet en point de Hongrie et cheminée",
-            "Cuisine avec îlot central"
+            "Surface habitable : environ 390 m²",
+            "Surface utile : 530 m²",
+            "Parcelle : environ 1'250 m²",
+            "5 chambres, 3 salles de bains",
+            "Garage fermé et 3 places de stationnement",
+            "Jardin paysagé entretenu",
+            "Piscine extérieure, terrasses et poolhouse",
+            "Proche des écoles internationales et privées"
           ]
         ]
       ],
@@ -52858,9 +52868,9 @@
       "transaction": "vente",
       "courtier": "gregory-lyonnet",
       "en": {
-        "titre": "Renovated villa with large garden and pool in Geneva",
+        "titre": "Mansion with landscaped garden and pool in Geneva",
         "adresse": "Mont-Blanc 10, Geneva",
-        "accroche": "This elegant renovated villa offers a peaceful living environment surrounded by a large wooded garden with a swimming pool.",
+        "accroche": "A unique and rare green haven: an early 20th century mansion in absolute calm, on a 1,250 m² plot.",
         "cles": [
           "—",
           "—",
@@ -52868,16 +52878,26 @@
           "—"
         ],
         "description": [
-          "This property charms with its blend of classic character and contemporary finishes. Its bright living areas feature beautiful openings overlooking the surrounding greenery.",
-          "The living room stands out with its Hungarian point parquet flooring, elegant fireplace, and ceiling moldings. A kitchen with a central island opens onto the reception areas, which are complemented by an office space and a library.",
-          "Outside, the carefully landscaped garden includes an in-ground swimming pool and a stone terrace ideal for outdoor entertaining.",
+          "Built in the early 20th century by the architect Puthon, this elegant mansion immediately charms with its remarkable architectural character and timeless elegance. Every detail reflects the charm of the old, harmoniously preserved, enhanced by generous volumes and abundant natural light.",
+          "Offering a living area of approximately 390 m² (530 m² usable), the property, in absolute calm, extends over a generous plot of approximately 1,250 m², beautifully landscaped. It offers five bedrooms, ideal for comfortable family life, as well as spacious reception areas conducive to entertaining.",
+          "Outside, the landscaped, perfectly maintained garden is a true haven of peace. A swimming pool, its sunny terraces and a pool house invite relaxation and private moments.",
+          "A closed garage as well as three parking spaces complete this rare property.",
+          "Its privileged location, in immediate proximity to international and private schools, further strengthens its appeal for a discerning clientele looking for an exclusive and practical living environment. A home of character, where charm, comfort and an exceptional location come together perfectly.",
+          [
+            "titre",
+            "Details"
+          ],
           [
             "liste",
             [
-              "Large wooded garden",
-              "In-ground swimming pool and stone terrace",
-              "Hungarian point parquet flooring and fireplace",
-              "Kitchen with central island"
+              "Living area: approximately 390 m²",
+              "Usable area: 530 m²",
+              "Plot: approximately 1,250 m²",
+              "5 bedrooms, 3 bathrooms",
+              "Closed garage and 3 parking spaces",
+              "Landscaped, maintained garden",
+              "Outdoor pool, terraces and pool house",
+              "Close to international and private schools"
             ]
           ]
         ],
