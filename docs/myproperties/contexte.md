@@ -619,9 +619,12 @@ remettre d'un second clic, avec un mot de passe qu'il change dans la gestion.
   empreinte. Le changer ferme les sessions ouvertes. Sans mot de passe fixé,
   le cadenas ne s'ouvre pas.
 - **Les essais** : dix mauvais mots de passe en quinze minutes ferment le
-  cadenas pour le reste du quart d'heure (`acces/cadenas-essais.json`), pour
-  tout le monde, puisque les clics de Marbella et Dubaï arrivent tous du même
-  relais.
+  cadenas pour cette adresse IP seulement (`acces/cadenas-essais.json`,
+  adresses hachées) ; cinquante, toutes adresses confondues, le ferment pour
+  tout le monde. Sur le .ch, l'adresse est `CF-Connecting-IP` ; les relais de
+  Marbella et Dubaï joignent celle du visiteur dans `X-Cadenas-Visiteur`,
+  signée avec `GESTION_ALIX_CLE`, que le .ch ne croit que si la signature
+  tient. Sans cette clé sur le relais, tous ses clics comptent ensemble.
 - **Un mandat hors marché** n'a pas de carte et ne passe jamais par le
   cadenas : l'API refuse de le verrouiller comme de le déverrouiller. Masqué
   puis remis par la gestion, il garde `prive` et son mot de passe.

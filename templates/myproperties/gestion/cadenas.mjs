@@ -22,10 +22,15 @@
 // httpOnly, sans durée, effacé à la fermeture du navigateur. Changer le mot de
 // passe ferme les sessions ouvertes.
 //
-// LES ESSAIS. Dix mauvais mots de passe en quinze minutes ferment le cadenas
-// pour le reste des quinze minutes, pour tout le monde : les clics relayés par
-// Marbella et Dubaï arrivent tous de la même adresse, un compte par visiteur ne
-// tiendrait pas.
+// LES ESSAIS, par visiteur (Julien, 15.11.2026). Dix mauvais mots de passe en
+// quinze minutes ferment le cadenas pour cette adresse IP seulement : un inconnu
+// ne bloque plus Greg. L'adresse est celle que Cloudflare donne au .ch
+// (CF-Connecting-IP) ; les clics relayés par Marbella et Dubaï arrivent tous de
+// la même adresse, alors le relais joint celle du visiteur, signée avec la clé
+// partagée GESTION_ALIX_CLE (en-tête X-Cadenas-Visiteur) : le .ch ne la croit
+// que si la signature tient. En plus, cinquante échecs en quinze minutes, toutes
+// adresses confondues, ferment le cadenas pour tout le monde (plusieurs adresses
+// à la fois). Les adresses ne sont gardées que hachées.
 //
 // UN MANDAT HORS MARCHÉ n'a pas de carte et ne passe jamais par le cadenas :
 // l'API refuse de le verrouiller comme de le déverrouiller, et déverrouiller
@@ -44,7 +49,11 @@ import { auteurDe, json } from "./serveur.mjs";
 export const ROUTE_CADENAS = "/api/gestion/cadenas/";
 const CLE_CACHES = "acces/caches.json";
 const CLE_ESSAIS = "acces/cadenas-essais.json";
-const ESSAIS = 10;
+const ESSAIS = 10; // par adresse
+const ESSAIS_TOUS = 50; // toutes adresses confondues
+const ENTETE_VISITEUR = "X-Cadenas-Visiteur";
+const DUREE_VISITEUR = 60;
+const MAX_ADRESSES = 500;
 const FENETRE = 15 * 60;
 const DUREE_JETON = 12 * 3600;
 const DUREE_CACHE = 10 * 1000;
@@ -92,15 +101,51 @@ export function oublierCaches() {
 const cleJeton = (config) => "cadenas:" + config.secret;
 const marque = async (motDePasse) => (await empreinte("cadenas:" + motDePasse)).slice(0, 16);
 
+const enCours = (v) => !!v && Number.isInteger(v.debut) && Number.isInteger(v.echecs) && v.debut + FENETRE > maintenant();
+
+/** Les échecs de la fenêtre en cours : tous confondus, et par adresse (hachée). */
 async function lireEssais(env) {
+  let lu = null;
   try {
     const objet = await env.PHOTOS.get(CLE_ESSAIS);
-    const lu = objet ? JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer())) : null;
-    if (lu && Number.isInteger(lu.debut) && Number.isInteger(lu.echecs) && lu.debut + FENETRE > maintenant()) return lu;
+    lu = objet ? JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer())) : null;
   } catch (e) {
     console.error("cadenas", e.message);
   }
-  return { debut: maintenant(), echecs: 0 };
+  const adresses = {};
+  for (const [h, v] of Object.entries((lu && typeof lu.adresses === "object" && lu.adresses) || {})) {
+    if (enCours(v)) adresses[h] = { debut: v.debut, echecs: v.echecs };
+  }
+  return enCours(lu) ? { debut: lu.debut, echecs: lu.echecs, adresses } : { debut: maintenant(), echecs: 0, adresses };
+}
+
+async function noterEchec(env, essais, h) {
+  const a = essais.adresses[h] || { debut: maintenant(), echecs: 0 };
+  const adresses = { ...essais.adresses, [h]: { debut: a.debut, echecs: a.echecs + 1 } };
+  const gardees = Object.entries(adresses).sort((x, y) => y[1].debut - x[1].debut).slice(0, MAX_ADRESSES);
+  const apres = { debut: essais.debut, echecs: essais.echecs + 1, adresses: Object.fromEntries(gardees) };
+  await env.PHOTOS.put(CLE_ESSAIS, new TextEncoder().encode(JSON.stringify(apres)));
+}
+
+const cleRelais = (cleAlix) => "cadenas-relais:" + cleAlix;
+
+/** L'adresse du visiteur : celle signée par un relais (Marbella, Dubaï), sinon celle que voit Cloudflare. */
+async function adresseVisiteur(request, config) {
+  const signee = request.headers.get(ENTETE_VISITEUR);
+  if (signee && config.cleAlix && signee.length < 1000) {
+    const charge = await verifierSignature(signee, cleRelais(config.cleAlix));
+    if (charge && charge.k === "visiteur" && Number.isInteger(charge.exp) && charge.exp > maintenant()
+      && typeof charge.ip === "string" && charge.ip) return charge.ip.slice(0, 64);
+  }
+  return request.headers.get("CF-Connecting-IP") || "inconnue";
+}
+
+/** Pour le relais : l'adresse du visiteur, signée avec la clé partagée, valable une minute. */
+async function visiteurSigne(request, env) {
+  const cle = String(env.GESTION_ALIX_CLE || "");
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (cle.length < 32 || !ip) return null;
+  return signer({ k: "visiteur", ip: ip.slice(0, 64), exp: maintenant() + DUREE_VISITEUR }, cleRelais(cle));
 }
 
 async function sessionValide(env, config, jeton) {
@@ -119,11 +164,14 @@ export async function cadenasRoute(request, env, config, github) {
 
   if (action === "entrer") {
     const essais = await lireEssais(env);
-    if (essais.echecs >= ESSAIS) return json({ erreur: "Trop d'essais. Réessayez plus tard." }, 429);
+    const h = (await empreinte("visiteur:" + await adresseVisiteur(request, config))).slice(0, 24);
+    if (essais.echecs >= ESSAIS_TOUS || (essais.adresses[h]?.echecs || 0) >= ESSAIS) {
+      return json({ erreur: "Trop d'essais. Réessayez plus tard." }, 429);
+    }
     const motDePasse = (await lireAcces(env)).cadenas;
     if (!motDePasse) return json({ erreur: "Le cadenas n'a pas encore de mot de passe." }, 503);
     if (typeof corps.motDePasse !== "string" || !egal(corps.motDePasse, motDePasse)) {
-      await env.PHOTOS.put(CLE_ESSAIS, new TextEncoder().encode(JSON.stringify({ ...essais, echecs: essais.echecs + 1 })));
+      await noterEchec(env, essais, h);
       return json({ erreur: "Mot de passe incorrect." }, 401);
     }
     const jeton = await signer({ k: "cadenas", m: await marque(motDePasse), exp: maintenant() + DUREE_JETON }, cleJeton(config));
@@ -192,8 +240,16 @@ export async function cadenasSite(request, env, { admis, gestionLocale }) {
   if (!await admis()) return json({ erreur: "Accès refusé." }, 401);
   const appeler = async (action, corps) => {
     const base = String(env.CADENAS_API || GESTION).replace(/\/$/, "");
+    const entetes = { "Content-Type": "application/json" };
+    if (action === "entrer") {
+      // L'adresse du visiteur, pour compter ses essais : telle quelle sur place, signée par le relais.
+      const ip = request.headers.get("CF-Connecting-IP");
+      if (gestionLocale && ip) entetes["CF-Connecting-IP"] = ip;
+      const signee = gestionLocale ? null : await visiteurSigne(request, env);
+      if (signee) entetes[ENTETE_VISITEUR] = signee;
+    }
     const requete = new Request(base + ROUTE_CADENAS + action, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps),
+      method: "POST", headers: entetes, body: JSON.stringify(corps),
     });
     try {
       const r = gestionLocale ? await gestionLocale(requete) : await fetch(requete);

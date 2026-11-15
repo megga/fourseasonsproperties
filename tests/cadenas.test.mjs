@@ -1,7 +1,8 @@
 // Le cadenas des cartes (Greg, 15.11.2026) : gestion/cadenas.mjs et _worker.js.
 //
 // Ce qui compte : sans le mot de passe, rien ne se verrouille ; un mauvais mot
-// de passe ne passe pas, et dix d'affilée ferment le cadenas ; un bien caché
+// de passe ne passe pas, et dix d'affilée ferment le cadenas pour cette adresse
+// seulement (cinquante, toutes adresses confondues, pour tout le monde) ; un bien caché
 // disparaît pour le visiteur (carte et fiche) ; un mandat hors marché ne devient
 // jamais public par ce chemin ; Marbella et Dubaï passent par l'API du .ch sans
 // en connaître le mot de passe.
@@ -71,10 +72,11 @@ function cas(nom, ok) {
 const biscuit = (r) => (r.headers.get("Set-Cookie") || "").split(";")[0];
 const joindre = (...cookies) => cookies.filter(Boolean).join("; ");
 
-async function appelSite(base, w, e, chemin, { methode = "GET", cookie = "", corps, origine } = {}) {
+async function appelSite(base, w, e, chemin, { methode = "GET", cookie = "", corps, origine, ip } = {}) {
   const r = await w.fetch(new Request(base + chemin, {
     method: methode,
-    headers: { ...(corps ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(origine ? { Origin: origine } : {}) },
+    headers: { ...(corps ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(origine ? { Origin: origine } : {}),
+      ...(ip ? { "CF-Connecting-IP": ip } : {}) },
     body: corps ? JSON.stringify(corps) : undefined,
   }), e);
   return { r, status: r.status, corps: await r.clone().json().catch(() => null), texte: await r.text() };
@@ -124,11 +126,19 @@ cas("rangé chiffré dans R2", !new TextDecoder().decode(R2.objets.get("acces/mo
 
 // ── Les essais ─────────────────────────────────────────────────
 console.log("\nles essais");
-const mauvais = await site("/__cadenas", { methode: "POST", cookie: porte, corps: { motDePasse: "mauvais-mot" } });
+const INCONNU = "203.0.113.1";
+const essai = (ip, motDePasse) => site("/__cadenas", { methode: "POST", cookie: porte, ip, corps: { motDePasse } });
+const mauvais = await essai(INCONNU, "mauvais-mot");
 cas("mauvais mot de passe : 401, pas de cookie", mauvais.status === 401 && !mauvais.r.headers.get("Set-Cookie"));
-for (let i = 0; i < 9; i++) await site("/__cadenas", { methode: "POST", cookie: porte, corps: { motDePasse: "mauvais-" + i } });
-cas("dix mauvais d'affilée ferment le cadenas, même au bon mot de passe",
-  (await site("/__cadenas", { methode: "POST", cookie: porte, corps: { motDePasse: MDP_CADENAS } })).status === 429);
+for (let i = 0; i < 9; i++) await essai(INCONNU, "mauvais-" + i);
+cas("dix mauvais d'affilée ferment le cadenas pour cette adresse, même au bon mot de passe", (await essai(INCONNU, MDP_CADENAS)).status === 429);
+cas("un inconnu ne bloque pas Greg : une autre adresse entre", (await essai("203.0.113.2", MDP_CADENAS)).status === 200);
+const forge = await gestion("/api/gestion/cadenas/entrer", { methode: "POST", corps: { motDePasse: MDP_CADENAS },
+  entetes: { "CF-Connecting-IP": INCONNU, "X-Cadenas-Visiteur": "eyJrIjoidmlzaXRldXIiLCJpcCI6IjEuMi4zLjQifQ.faux" } });
+cas("un en-tête de relais forgé ne change pas d'adresse", forge.status === 429);
+for (let i = 0; i < 40; i++) await essai(`198.51.100.${i}`, "mauvais-" + i);
+cas("cinquante échecs, toutes adresses confondues, ferment pour tout le monde", (await essai("192.0.2.9", MDP_CADENAS)).status === 429);
+cas("les adresses ne sont gardées que hachées", !new TextDecoder().decode(R2.objets.get("acces/cadenas-essais.json").octets).includes("203.0.113"));
 R2.objets.delete("acces/cadenas-essais.json"); // un quart d'heure plus tard
 
 const entree = await site("/__cadenas", { methode: "POST", cookie: porte, corps: { motDePasse: MDP_CADENAS } });
@@ -228,6 +238,19 @@ const visiteurMb = await mb("/");
 cas("le visiteur de Marbella ne le voit plus", !visiteurMb.texte.includes(`property/${AUTRE}"`) && (await mb(`/property/${AUTRE}`)).status === 404);
 cas("un jeton forgé ne passe pas", (await mb("/__cadenas", { methode: "POST", cookie: "mp_cadenas=eyJrIjoiY2FkZW5hcyJ9.faux", corps: { slug: AUTRE, verrouille: false } })).status === 401);
 await mb("/__cadenas", { methode: "POST", cookie: sessionMb, corps: { slug: AUTRE, verrouille: false } });
+
+// Le relais joint l'adresse du visiteur, signée avec la clé partagée : chacun compte pour lui.
+R2.objets.delete("acces/cadenas-essais.json");
+const mbCle = (ip, motDePasse) => appelSite(SITE_MB, marbella, { ...envMarbella, GESTION_ALIX_CLE: CLE_ALIX }, "/__cadenas", { methode: "POST", ip, corps: { motDePasse } });
+for (let i = 0; i < 10; i++) await mbCle("203.0.113.7", "mauvais-" + i);
+cas("par le relais signé, dix échecs ferment pour ce visiteur seulement",
+  (await mbCle("203.0.113.7", "cadenas-neuf-test")).status === 429 && (await mbCle("203.0.113.8", "cadenas-neuf-test")).status === 200);
+// Sans la clé, le relais ne peut rien attester : ses clics comptent ensemble, sous le plafond par adresse.
+R2.objets.delete("acces/cadenas-essais.json");
+const mbSans = (ip, motDePasse) => appelSite(SITE_MB, marbella, envMarbella, "/__cadenas", { methode: "POST", ip, corps: { motDePasse } });
+for (let i = 0; i < 10; i++) await mbSans("203.0.113.9", "mauvais-" + i);
+cas("sans clé partagée, l'adresse du visiteur n'est pas crue", (await mbSans("203.0.113.10", "cadenas-neuf-test")).status === 429);
+R2.objets.delete("acces/cadenas-essais.json");
 globalThis.fetch = fetchGithub;
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
