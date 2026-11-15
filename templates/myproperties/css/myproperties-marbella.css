@@ -87,6 +87,18 @@ body {
   max-width: 100%;
 }
 
+/* Sur téléphone, FR EN se resserre pour laisser au logo toute la largeur
+ * possible ; 32 px de haut ne tiennent pas à côté de FR EN à 375 px. */
+@media (max-width: 480px) {
+  .mb-barre-dedans {
+    gap: 12px;
+  }
+  .mb-barre .mb-langue-haut {
+    gap: 10px;
+    letter-spacing: .02em;
+  }
+}
+
 .mb-page {
   padding: 24px max(16px, env(safe-area-inset-right, 0px)) 72px max(16px, env(safe-area-inset-left, 0px));
   color: var(--mb-encre);
@@ -653,11 +665,16 @@ body {
   right: 0;
   background: transparent;
 }
+/* L'écran de bienvenue est en anglais seulement : sans FR EN (la grille le garde). */
+.mb-accueilli .mb-langue-haut {
+  visibility: hidden;
+}
 .mb-bienvenue {
   position: fixed;
   z-index: 10;
   inset: 0;
-  background: #ffffff;
+  /* Le bleu du site sous la vidéo : si elle et son affiche manquent, le texte blanc reste lisible. */
+  background: #0c1836;
   color: #ffffff;
   font-family: 'FSP Poppins', system-ui, sans-serif;
 }

@@ -68,14 +68,17 @@ def copie_photo(dossier, images):
     shutil.copyfile(os.path.join(images, PHOTO_SOURCE), os.path.join(dossier, PHOTO))
 
 
+# Une photo ou une vidéo de fond absente (R2) s'efface d'elle-même : reste le
+# fond bleu de la page, jamais une icône d'image cassée.
 def fond_photo(chemin=PHOTO):
-    return f'<img class="ac-fond" src="/{chemin}" alt="" aria-hidden="true"/>'
+    return f'<img class="ac-fond" src="/{chemin}" alt="" aria-hidden="true" onerror="this.remove()"/>'
 
 
 def fond_video(video, video_mobile, affiche):
     """Une vidéo sans son qui boucle d'elle-même, son affiche le temps qu'elle arrive."""
     return (f'<video class="ac-fond" poster="{affiche}" autoplay muted loop playsinline preload="auto" aria-hidden="true">'
-            f'<source src="{video_mobile}" media="(max-width: 820px)" type="video/mp4"><source src="{video}" type="video/mp4"></video>')
+            f'<source src="{video_mobile}" media="(max-width: 820px)" type="video/mp4">'
+            f'<source src="{video}" type="video/mp4" onerror="this.parentNode.remove()"></video>')
 
 
 def refait(source, fond=None):
