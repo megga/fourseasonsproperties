@@ -572,11 +572,12 @@ du site Marbella (§11), sur son domaine, derrière son mot de passe.
   seulement, pour les deux langues et pour la porte d'un mandat confidentiel.
   Une photo de Genève en plein écran (`cologny-01-vue-lac.jpg`, copiée au
   déploiement sous `images/charte/acces-geneve.jpg`, seule photo servie avant
-  le mot de passe), le logo en haut ; en bas à gauche « Four Seasons
-  Properties » (40 px) et « Where Elegance Meets Luxury Real Estate » (15 px),
-  les mêmes deux lignes sur les trois sites et sur l'écran de bienvenue de
-  Marbella, aux mêmes tailles (Greg, 15.11.2026, à la place de « Where Swiss
-  Elegance meets luxury real estate » en 12 px sous le logo), puis le champ
+  le mot de passe), le logo en haut ; en bas à gauche « Where Elegance Meets
+  Luxury Real Estate » seule, en grand (64 px, 40 px sur téléphone), dans le
+  sérif du logo (Instrument Serif), sur les trois sites et sur l'écran de
+  bienvenue de Marbella (Greg, 15.11.2026, à la place de « Where Swiss
+  Elegance meets luxury real estate » en 12 px sous le logo ; pas de titre
+  « Four Seasons Properties », déjà dans le logo, Julien), puis le champ
   « Password » et « © 2026 Four Seasons Properties ». Plus de vidéo, de titre, de phrase ni de
   FR EN. Le worker n'y ajoute plus de phrase ; son refus s'y affiche en
   anglais, à la place de l'encart (`scripts/myproperties_page_acces.py`).
