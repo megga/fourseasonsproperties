@@ -126,12 +126,6 @@ body {
   display: none;
 }
 
-/* Le prix d'une carte : ces deux règles venaient de l'ancienne fourchette de
- * prix, qui portait le même nom ; elles restent pour que la carte ne bouge pas. */
-.mb-ligne .mb-prix {
-  display: flex;
-}
-
 /* La fourchette de prix, sur le modèle de RealAdvisor (Greg, 15.11.2026) : un
  * bouton « Prix » ouvre Min et Max, chacun avec sa liste de montants. */
 .mb-filtre-prix {
@@ -314,9 +308,6 @@ body {
     width: auto;
     max-width: none;
     padding: 24px 16px;
-  }
-  .mb-ligne .mb-prix {
-    width: 100%;
   }
 }
 
@@ -530,8 +521,12 @@ body {
   height: 15px;
 }
 
+/* Le prix d'une carte reste à droite, sur ordinateur comme sur téléphone,
+   pour laisser toute la place au lieu (Julien, 15.11.2026). */
 .mb-prix {
-  margin: 0;
+  flex: none;
+  margin: 0 0 0 auto;
+  text-align: right;
   font-size: 16px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
