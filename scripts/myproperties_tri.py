@@ -2,6 +2,12 @@
 plus chère à la moins chère, voire plus »), et la fourchette de prix (Greg,
 14.11.2026 : « rechercher en mettant un montant entre tant et tant »).
 
+Depuis le 15.11.2026 (Greg), la fourchette suit le modèle de RealAdvisor, au
+design du site : un bouton « Prix » ouvre Min et Max ; chacun propose une liste
+de montants (pas de 50'000 jusqu'à 1.0m, de 100'000 jusqu'à 2.5m, puis
+2.75m, 3.0m… jusqu'à 100m), ou se tape ; « Effacer » et « Appliquer ». La
+liste est dans js/myproperties-grille.js ; la devise est celle du site.
+
 Chaque carte porte ses chiffres de tri (data-prix, data-surface, data-chambres,
 data-ordre) ; le menu « Trier » les lit dans js/myproperties-grille.js. Sans
 JavaScript, le menu ne s'affiche pas et la grille garde son ordre.
@@ -16,10 +22,14 @@ import re
 ESC = html.escape
 
 MOTS = {
-    "fr": {"min": "Prix min", "max": "Prix max", "vide": "Aucun bien dans cette fourchette de prix.",
+    "fr": {"prix": "Prix", "min": "Min", "max": "Max", "sans_min": "Pas de min", "sans_max": "Pas de max",
+           "effacer": "Effacer", "appliquer": "Appliquer", "des": "Dès", "jusqua": "Jusqu’à",
+           "vide": "Aucun bien dans cette fourchette de prix.",
            "trier": "Trier", "choix": [("ordre", "Sélection"), ("prix-desc", "Prix décroissant"), ("prix-asc", "Prix croissant"),
                                         ("surface", "Surface habitable"), ("chambres", "Nombre de chambres")]},
-    "en": {"min": "Min price", "max": "Max price", "vide": "No property in this price range.",
+    "en": {"prix": "Price", "min": "Min", "max": "Max", "sans_min": "No min", "sans_max": "No max",
+           "effacer": "Clear", "appliquer": "Apply", "des": "From", "jusqua": "Up to",
+           "vide": "No property in this price range.",
            "trier": "Sort", "choix": [("ordre", "Featured"), ("prix-desc", "Price, high to low"), ("prix-asc", "Price, low to high"),
                                        ("surface", "Living area"), ("chambres", "Bedrooms")]},
 }
@@ -51,13 +61,29 @@ def attributs(annonce, rang):
     return " ".join(f'data-{k}="{v}"' for k, v in valeurs.items() if v is not None)
 
 
-def barre(langue):
+# Le chevron du menu « Trier » (js/myproperties-grille.js), sur le bouton « Prix ».
+CHEVRON = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
+
+
+def barre(langue, devise="CHF"):
     """La fourchette de prix et le menu « Trier », cachés tant que le script ne les a pas montrés."""
     m = MOTS.get(langue, MOTS["fr"])
     options = "".join(f'<option value="{v}">{ESC(t)}</option>' for v, t in m["choix"])
-    champ = lambda cle: (f'<input id="mb-prix-{cle}" class="mb-prix-champ" type="text" inputmode="numeric" '
-                         f'autocomplete="off" placeholder="{ESC(m[cle])}" aria-label="{ESC(m[cle])}"/>')
-    return (f'<div class="mb-tri" data-vide="{ESC(m["vide"])}" hidden>'
-            f'<div class="mb-prix">{champ("min")}{champ("max")}</div>'
-            f'<label for="mb-tri">{ESC(m["trier"])}</label>'
-            f'<select id="mb-tri">{options}</select></div>')
+    champ = lambda cle: (f'<div class="mb-prix-case"><label for="mb-prix-{cle}">{ESC(m[cle])} ({ESC(devise)})</label>'
+                         f'<input id="mb-prix-{cle}" class="mb-prix-champ" type="text" inputmode="decimal" autocomplete="off" '
+                         f'placeholder="{ESC(m["sans_" + cle])}" role="combobox" aria-autocomplete="list" aria-expanded="false" '
+                         f'aria-controls="mb-prix-liste-{cle}"/>'
+                         f'<ul id="mb-prix-liste-{cle}" class="mb-prix-liste" role="listbox" aria-label="{ESC(m[cle])}" hidden></ul></div>')
+    mots = {k: m[k] for k in ("prix", "sans_min", "sans_max", "des", "jusqua")}
+    donnees = " ".join(f'data-{k.replace("_", "-")}="{ESC(v)}"' for k, v in mots.items())
+    return (f'<div class="mb-tri" data-vide="{ESC(m["vide"])}" data-devise="{ESC(devise)}" {donnees} hidden>'
+            f'<div class="mb-filtre-prix">'
+            f'<button type="button" class="mb-prix-bouton" aria-expanded="false" aria-controls="mb-prix-panneau">'
+            f'<span>{ESC(m["prix"])}</span>{CHEVRON}</button>'
+            f'<div class="mb-prix-panneau" id="mb-prix-panneau" role="group" aria-label="{ESC(m["prix"])}" hidden>'
+            f'<div class="mb-prix-champs">{champ("min")}{champ("max")}</div>'
+            f'<div class="mb-prix-actions"><button type="button" class="mb-prix-effacer">{ESC(m["effacer"])}</button>'
+            f'<button type="button" class="mb-prix-appliquer">{ESC(m["appliquer"])}</button></div>'
+            f'</div></div>'
+            f'<div class="mb-tri-menu"><label for="mb-tri">{ESC(m["trier"])}</label>'
+            f'<select id="mb-tri">{options}</select></div></div>')

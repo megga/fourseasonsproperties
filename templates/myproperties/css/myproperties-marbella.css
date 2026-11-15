@@ -26,6 +26,7 @@
 }
 
 .mb-barre,
+.mb-tri,
 .mb-page {
   --mb-encre: #0c1836;
   --mb-bleu: #72a5f1;
@@ -39,6 +40,14 @@
 body {
   margin: 0;
   background-color: #ffffff;
+}
+
+/* La barre bleue et, dessous, le prix et le tri restent en haut pendant le
+ * défilement de la grille, sur ordinateur et téléphone (Greg, 15.11.2026). */
+.mb-haut {
+  position: sticky;
+  top: 0;
+  z-index: 5;
 }
 
 .mb-barre {
@@ -65,10 +74,17 @@ body {
   color: #ffffff;
 }
 
+/* Le logo un peu plus grand (Greg, 15.11.2026) : 38 px de haut au lieu de 30,
+ * moins sur un téléphone étroit, où il laisse la place de FR EN. */
+.mb-logo {
+  min-width: 0;
+}
+
 .mb-logo img {
   display: block;
-  height: 30px;
-  width: auto;
+  height: auto;
+  width: 351px;
+  max-width: 100%;
 }
 
 .mb-page {
@@ -87,12 +103,21 @@ body {
   white-space: nowrap;
 }
 
-/* Le tri de la grille (js/myproperties-grille.js) : un menu discret, à droite. */
+/* Le prix et le tri de la grille (js/myproperties-grille.js) : deux menus
+ * discrets, à droite, sur une bande blanche qui suit la barre. */
 .mb-tri {
-  max-width: 1360px;
-  margin: 0 auto 24px;
+  position: relative;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 32px;
+  padding: 16px max(16px, calc((100% - 1360px) / 2));
+  background: #ffffff;
+  color: var(--mb-encre);
+}
+
+.mb-tri-menu {
+  display: flex;
   align-items: center;
   gap: 12px;
 }
@@ -101,15 +126,145 @@ body {
   display: none;
 }
 
-/* La fourchette de prix (Greg, 14.11.2026) : deux champs avant le menu « Trier ». */
-.mb-prix {
+/* Le prix d'une carte : ces deux règles venaient de l'ancienne fourchette de
+ * prix, qui portait le même nom ; elles restent pour que la carte ne bouge pas. */
+.mb-ligne .mb-prix {
   display: flex;
+}
+
+/* La fourchette de prix, sur le modèle de RealAdvisor (Greg, 15.11.2026) : un
+ * bouton « Prix » ouvre Min et Max, chacun avec sa liste de montants. */
+.mb-filtre-prix {
+  position: relative;
+}
+
+.mb-prix-bouton.actif {
+  font-weight: 500;
+}
+
+.mb-prix-panneau {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 20;
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid var(--mb-encre);
+}
+
+.mb-prix-panneau[hidden],
+.mb-prix-liste[hidden] {
+  display: none;
+}
+
+.mb-prix-champs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 16px;
-  margin-right: 12px;
+}
+
+.mb-prix-case {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mb-prix-case label {
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--mb-discret);
+}
+
+.mb-prix-liste {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 21;
+  max-height: 264px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 8px 0 0;
+  padding: 8px 0;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid var(--mb-encre);
+}
+
+.mb-prix-liste li {
+  padding: 8px 16px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mb-encre);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mb-prix-liste li:hover,
+.mb-prix-liste li.actif {
+  background: #f3f5f9;
+}
+
+.mb-prix-liste li[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.mb-prix-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 24px;
+}
+
+.mb-prix-effacer,
+.mb-prix-appliquer {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .04em;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.mb-prix-effacer {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mb-encre);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* « Appliquer » : la forme du bouton « Enter » de l'écran de bienvenue, dans le bleu du site. */
+.mb-prix-appliquer {
+  padding: 12px 28px;
+  border: 1px solid var(--mb-encre);
+  background: var(--mb-encre);
+  color: #ffffff;
+  transition: background-color .3s ease-in-out, color .3s ease-in-out;
+}
+
+.mb-prix-appliquer:hover {
+  background: #ffffff;
+  color: var(--mb-encre);
+}
+
+.mb-prix-effacer:focus-visible,
+.mb-prix-appliquer:focus-visible {
+  outline: 1px solid var(--mb-encre);
+  outline-offset: 4px;
 }
 
 .mb-prix-champ {
-  width: 132px;
+  width: 100%;
+  box-sizing: border-box;
   font: inherit;
   font-size: 14px;
   color: var(--mb-encre);
@@ -138,21 +293,30 @@ body {
 
 .mb-vide {
   max-width: 1360px;
-  margin: 0 auto;
+  margin: 24px auto 0;
   font-size: 14px;
   color: var(--mb-discret);
 }
 
+/* Sur téléphone : le prix à gauche, le tri à droite ; le panneau prend la largeur. */
 @media (max-width: 600px) {
   .mb-tri {
-    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px;
   }
-  .mb-prix {
-    width: 100%;
+  .mb-filtre-prix {
+    position: static;
   }
-  .mb-prix-champ {
-    flex: 1;
+  .mb-prix-panneau {
+    left: 16px;
+    right: 16px;
+    top: calc(100% - 6px);
     width: auto;
+    max-width: none;
+    padding: 24px 16px;
+  }
+  .mb-ligne .mb-prix {
+    width: 100%;
   }
 }
 
@@ -173,7 +337,8 @@ body {
   position: relative;
 }
 
-.mb-tri-bouton {
+.mb-tri-bouton,
+.mb-prix-bouton {
   appearance: none;
   -webkit-appearance: none;
   display: inline-flex;
@@ -190,22 +355,26 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-.mb-tri-bouton:focus {
+.mb-tri-bouton:focus,
+.mb-prix-bouton:focus {
   outline: none;
 }
 
-.mb-tri-bouton:focus-visible {
+.mb-tri-bouton:focus-visible,
+.mb-prix-bouton:focus-visible {
   outline: 1px solid var(--mb-encre);
   outline-offset: 4px;
 }
 
-.mb-tri-bouton svg {
+.mb-tri-bouton svg,
+.mb-prix-bouton svg {
   width: 10px;
   height: 6px;
   transition: transform .3s ease-in-out;
 }
 
-.mb-tri-bouton[aria-expanded="true"] svg {
+.mb-tri-bouton[aria-expanded="true"] svg,
+.mb-prix-bouton[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
 
@@ -468,10 +637,18 @@ body {
 
 /* L'écran de bienvenue (site Marbella, Julien, 13.11.2026) : au style de la
  * page du mot de passe du .ch. Règle stricte : tout sur la marge du logo,
- * trois tailles (40, 15, 12). La barre du logo reste au-dessus. */
+ * trois tailles (40, 15, 12). La barre du logo reste au-dessus. Le titre et
+ * la phrase sont ceux de la page du mot de passe (Greg, 15.11.2026). */
 .mb-accueilli,
 .mb-accueilli body {
   overflow: hidden;
+}
+/* Le bloc collant passe au-dessus de l'écran, sans le prix ni le tri. */
+.mb-accueilli .mb-haut {
+  z-index: 11;
+}
+.mb-accueilli .mb-tri {
+  visibility: hidden;
 }
 .mb-accueilli .mb-barre {
   position: fixed;
@@ -528,10 +705,9 @@ body {
   margin: 0;
   max-width: 760px;
   font-size: 40px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.1;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
 }
 .mb-bienvenue p {
   margin: 16px 0 0;

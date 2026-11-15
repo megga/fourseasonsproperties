@@ -32,7 +32,8 @@ Puis il vérifie qu'il ne reste rien d'autre, et s'arrête en erreur sinon.
 
 Le même script fabrique le site Dubaï (--destination dubai, 13.11.2026) :
 mêmes grille et fiche, seulement les biens de Dubaï, son domaine (fspdubai.com)
-et ses quartiers (config/myproperties-dubai-quartiers.json). Sur la carte d'un
+et ses quartiers (config/myproperties-dubai-quartiers.json). Comme Marbella,
+Greg peut le fermer sous mot de passe (15.11.2026). Sur la carte d'un
 bien de Dubaï, les parkings remplacent le terrain (aucun bien n'en a), et le
 récapitulatif ne reprend pas l'accroche, qui nomme l'agence partenaire.
 
@@ -79,17 +80,18 @@ DOSSIER = ARGS[0]
 
 # Ce qui distingue un site de destination de l'autre.
 DESTINATIONS = {
-    "marbella": {"domaine": "fspmarbella.com", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True, "porte": True,
-                 "bienvenue": {"video": "marbella-bienvenue-1080.mp4", "video_mobile": "marbella-bienvenue-720.mp4", "affiche": "marbella-villa-sienna-01.jpg",
-                               "fr": ("Découvrir notre sélection de prestige", "Les plus belles propriétés de Marbella", "Entrer"),
-                               "en": ("Discover our prestige selection", "The finest properties in Marbella", "Enter")},
+    "marbella": {"domaine": "fspmarbella.com", "devise": "EUR", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True, "porte": True,
+                 # L'écran de bienvenue : ses deux lignes et son bouton, en anglais pour les deux langues (Greg, 15.11.2026).
+                 "bienvenue": {"video": "marbella-bienvenue-1080.mp4", "video_mobile": "marbella-bienvenue-720.mp4", "affiche": "marbella-villa-sienna-01.jpg"},
                  "titre": {"fr": "Marbella - Four Seasons Properties", "en": "Marbella - Four Seasons Properties"},
                  "h1": {"fr": "Les biens de Marbella", "en": "Properties in Marbella"}, "nom": "Marbella"},
-    "dubai": {"domaine": "fspdubai.com", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False,
+    # La porte de Dubaï (Greg, 15.11.2026) : pas de vidéo, une photo de la tour et de Burj Khalifa (R2).
+    "dubai": {"domaine": "fspdubai.com", "devise": "AED", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False, "porte": True,
+              "fond_porte": "dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg",
               "titre": {"fr": "Dubaï - Four Seasons Properties", "en": "Dubai - Four Seasons Properties"},
               "h1": {"fr": "Les biens de Dubaï", "en": "Properties in Dubai"}, "nom": "Dubaï"},
     # Le site principal : il reste fermé, garde sa gestion et son titre.
-    "suisse": {"domaine": "fourseasonsproperties.ch", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
+    "suisse": {"domaine": "fourseasonsproperties.ch", "devise": "CHF", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
                "titre": None, "h1": {"fr": "Nos biens", "en": "Our properties"}, "nom": "Suisse", "principal": True},
 }
 DESTINATION = sys.argv[sys.argv.index("--destination") + 1] if "--destination" in sys.argv else "marbella"
@@ -281,11 +283,15 @@ def accueil(relatif, biens, langue):
     if soup.body is None:
         sys.exit(f"{relatif} : pas de <body>")
     soup.body.clear()
+    # La barre (logo, FR EN) et, dessous, le prix et le tri restent en haut quand on fait
+    # défiler la grille (Greg, 15.11.2026) : un seul bloc collant.
     soup.body.append(BeautifulSoup(f"""
-<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>{bienvenue(langue, prefixe)}
+<div class="mb-haut">
+<header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>
+{TRI.barre(langue, SITE["devise"])}
+</div>{bienvenue(langue, prefixe)}
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
-{TRI.barre(langue)}
 <div class="mb-grille">{''.join(carte(a, langue, i) for i, a in enumerate(a for a in biens if not a.get("prive")))}
 </div>
 </main>
@@ -318,7 +324,8 @@ def fiche(relatif, annonce, langue, quartiers):
 def bienvenue(langue, prefixe):
     """L'écran de bienvenue (Julien, 13.11.2026), au style de la page du mot de passe du .ch.
 
-    La vidéo en plein écran, une phrase, un bouton « Entrer ». Une fois par
+    La vidéo en plein écran, le titre et la phrase de la page du mot de passe,
+    en anglais quelle que soit la langue (Greg, 15.11.2026), un bouton « Enter ». Une fois par
     visite : le script qui suit le montre si la visite ne l'a pas encore vu,
     sans quoi (ou sans JavaScript) l'accueil s'affiche directement. La vidéo
     est recoupée sans ses fondus au noir, sans son, et boucle d'elle-même
@@ -328,9 +335,9 @@ def bienvenue(langue, prefixe):
     b = SITE.get("bienvenue")
     if not b:
         return ""
-    titre, phrase, bouton = b[langue]
+    titre, phrase, bouton = ACCES.TITRE, ACCES.PHRASE, ACCES.BOUTON
     return f"""
-<div class="mb-bienvenue" role="dialog" aria-modal="true" aria-labelledby="mb-bienvenue-titre" hidden>
+<div class="mb-bienvenue" lang="en" role="dialog" aria-modal="true" aria-labelledby="mb-bienvenue-titre" hidden>
 <video poster="/images/{b['affiche']}" autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="/videos/{b['video_mobile']}" media="(max-width: 820px)" type="video/mp4"><source src="/videos/{b['video']}" type="video/mp4"></video>
 <div class="mb-bienvenue-bas">
 <h2 id="mb-bienvenue-titre">{ESC(titre)}</h2>
@@ -384,9 +391,10 @@ def ouvre_le_worker():
     remplacements = [("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;"),
                      ("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")]
     # La porte que Greg ferme ou ouvre (14.11.2026), avec ce que sa page montre avant le mot de passe.
-    b = SITE.get("bienvenue")
     if SITE.get("porte"):
-        libres = [f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}"]
+        b = SITE.get("bienvenue")
+        libres = ([f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}"] if b
+                  else [f"/images/{SITE['fond_porte']}"])
         remplacements += [('const PORTE_SITE = "";', f'const PORTE_SITE = "{DESTINATION}";'),
                           ("const LIBRES_PORTE = [];", f"const LIBRES_PORTE = {json.dumps(libres)};")]
     for avant, apres in remplacements:
@@ -524,11 +532,13 @@ def main():
     plan_du_site(slugs)
     ouvre_le_worker()
     if SITE.get("porte"):
-        # La page du mot de passe, le jour où Greg ferme le site (14.11.2026) : celle du .ch, sur la vidéo de bienvenue.
-        b = SITE["bienvenue"]
-        fond = ACCES.fond_video(f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}")
+        # La page du mot de passe, le jour où Greg ferme le site (14.11.2026) : celle du .ch, sur la
+        # vidéo de bienvenue (Marbella) ou sur sa photo (Dubaï, 15.11.2026).
+        b = SITE.get("bienvenue")
+        fond = (ACCES.fond_video(f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}") if b
+                else ACCES.fond_photo(f"images/{SITE['fond_porte']}"))
         for relatif in ("401.html", "en/401.html"):
-            ecrire(relatif, ACCES.refait(lire(relatif), fond=fond, phrase=None))
+            ecrire(relatif, ACCES.refait(lire(relatif), fond=fond))
     if PRINCIPAL:
         retire_l_ancien_accueil()
         # La page du mot de passe, en anglais seulement (Greg, 14.11.2026).
