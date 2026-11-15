@@ -790,6 +790,7 @@ gestion du numéro, et a donc ses droits.
 | `src/marche.js`, `src/veille.js` | le marché : recherche simple ou avancée sur les portails (DeepSeek), lecture d'une annonce, veille demandée |
 | `src/videos.js` | les vidéos : reçues, déposées dans R2, inscrites, envoyées en meilleure qualité |
 | `src/acces.js` | verrouiller un bien, changer un mot de passe (bien ou site), l'envoyer |
+| `src/clients.js` | les recherches des clients (et leur matching), le propriétaire et le partage d'un bien, par la gestion |
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent (Claude, DeepSeek en secours) |
 | `src/humeur.js` | l'humeur d'un vocal, écoutée par Gemini, et comment s'y accorder |
 | `src/choix-photos.js` | le choix des photos d'une fiche par Gemini |
@@ -958,6 +959,20 @@ terrain et équipements en nombres) par budget, transaction, chambres,
 surfaces, communes, types, équipements et mots. Un bien à prix sur demande
 vient après, signalé ; les masqués jamais. Le point s'en sert pour les
 clients en mémoire.
+
+**Les recherches des clients, le propriétaire et le partage, sur WhatsApp**
+(Greg, 15.11.2026). Alix fait ce que fait la gestion (`src/clients.js`, par
+`/api/gestion/clients` et `/api/gestion/annonces/<slug>/prive`) :
+`recherche_client` (noter ou modifier une recherche), `lister_recherches_clients`,
+`biens_pour_recherche` (le matching, prix compris), `supprimer_recherche_client`,
+`lire_bien_prive` (propriétaire, partage, recherches qu'un bien sert),
+`proprietaire_bien` et `partage_bien`. Rien n'est gardé chez Alix : la
+gestion range tout, chiffré. Ces outils n'existent que dans la conversation de
+Greg et de Julien, jamais dans celle d'un partenaire ou d'un visiteur, et leurs
+réponses ne vont dans aucun message pour un client, un partenaire ou un
+visiteur. Les journaux du Worker masquent téléphones, e-mails, adresses et
+contacts. Les recherches gardées des partenaires (`recherches_partenaires`) et
+les clients en mémoire (`clients_pour_bien`) restent à part.
 
 **La fiche PDF.** « Tu peux me faire une annonce en PDF ? » : Alix propose
 une annonce du site ou les photos et la description envoyées dans la
