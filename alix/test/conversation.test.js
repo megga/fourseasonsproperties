@@ -101,6 +101,8 @@ test("ce qu'Alix sait faire : la liste suit la configuration réelle, sans rien 
   assert.match(aujourdhui, /ne peuvent pas encore écrire eux-mêmes/);
   assert.match(aujourdhui, /propose d'approfondir/);
   assert.match(aujourdhui, /dis franchement que tu ne sais pas encore le faire/);
+  assert.match(aujourdhui, /fermer le site de Dubaï ou de Marbella/);
+  assert.match(aujourdhui, /le cadenas de chaque carte cache aussi un bien/);
   const plusTard = consignesCapacites({ FLOW_ANNONCE: "961670366722073", NUMERO_DEDIE: "oui" });
   assert.match(plusTard, /formulaire WhatsApp « Nouvelle annonce »/);
   assert.doesNotMatch(plusTard, /ne peuvent pas encore écrire/);

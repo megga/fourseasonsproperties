@@ -15,7 +15,7 @@
   const choix = barre?.querySelector("select");
   const grille = document.querySelector(".mb-grille");
   if (!barre || !choix || !grille) return;
-  const cartes = [...grille.querySelectorAll(".mb-carte")];
+  let cartes = [...grille.querySelectorAll(".mb-carte")];
   const CLE = "fsp-tri";
 
   const nombre = (carte, champ) => {
@@ -324,4 +324,12 @@
   } catch (e) { /* stockage indisponible : la fourchette ne reste pas */ }
   montrer();
   barre.hidden = false;
+
+  // Les cartes des biens cachés, ajoutées pour Greg par le cadenas (js/myproperties-cadenas.js) :
+  // elles suivent le tri et la fourchette comme les autres.
+  document.addEventListener("fsp-cartes", () => {
+    cartes = [...grille.querySelectorAll(".mb-carte")];
+    if (choix.value !== "ordre") trier(choix.value);
+    filtrer();
+  });
 })();

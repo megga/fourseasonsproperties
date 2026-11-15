@@ -65,7 +65,7 @@ test("déjà verrouillée : rien à confirmer ; envoyer_mot_de_passe le donne, �
   assert.ok(!dit.includes("Capite"));
 });
 
-test("changer avec un mot de passe dicté, tel quel ; déverrouiller sans mot de passe", async () => {
+test("changer avec un mot de passe dicté, tel quel ; déverrouiller un mandat hors marché, jamais", async () => {
   let r = reseau({ prive: true, motDePasse: "Capite-2027" });
   let e = etat();
   await outilAnnonces(ENV, "acces_annonce", { slug: "cologny-villa", action: "changer", mot_de_passe: "Lac—Bleu 2028" }, e);
@@ -75,12 +75,16 @@ test("changer avec un mot de passe dicté, tel quel ; déverrouiller sans mot de
   assert.equal(r.messages[0], "Nouveau mot de passe de « Villa vue lac », Cologny :");
   await assert.rejects(outilAnnonces(ENV, "acces_annonce", { slug: "cologny-villa", action: "changer", mot_de_passe: "abc" }, etat()), /6 à 64/);
 
+  // Un bien verrouillé est un mandat hors marché : l'outil refuse de le rendre public, rien n'est préparé ni envoyé.
   r = reseau({ prive: true, motDePasse: "Capite-2027" });
   e = etat();
-  await outilAnnonces(ENV, "acces_annonce", { slug: "cologny-villa", action: "deverrouiller" }, e);
+  await assert.rejects(outilAnnonces(ENV, "acces_annonce", { slug: "cologny-villa", action: "deverrouiller" }, e), /hors marché[^]*jamais public/);
+  assert.equal(e.aConfirmer, null);
+  // Même un geste « déverrouiller » glissé en attente ne part pas.
+  e.aConfirmer = { action: "déverrouiller", slug: "cologny-villa", tour: 1, acces: { cible: "annonce", action: "deverrouiller", motDePasse: null } };
   e.tour = 2;
-  assert.match(await outilAnnonces(ENV, "confirmer_action", { slug: "cologny-villa" }, e), /de nouveau visible de tous/);
-  assert.deepEqual(r.puts[0][1], { prive: false });
+  await assert.rejects(outilAnnonces(ENV, "confirmer_action", { slug: "cologny-villa" }, e), /hors marché/);
+  assert.equal(r.puts.length, 0);
   assert.equal(r.messages.length, 0);
 });
 

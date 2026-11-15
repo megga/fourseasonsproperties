@@ -224,6 +224,11 @@
     return appeler("PUT", "/acces/porte/" + encodeURIComponent(site), { actif, motDePasse: motDePasse || "" });
   }
 
+  // Le cadenas des cartes des trois sites (Greg, 15.11.2026, gestion/cadenas.mjs).
+  async function motDePasseCadenas(motDePasse) {
+    return appeler("PUT", "/acces/cadenas", { motDePasse });
+  }
+
   async function accesBien(slug, prive, motDePasse) {
     const r = await appeler("PUT", "/annonces/" + encodeURIComponent(slug) + "/acces", { prive, motDePasse: motDePasse || "" });
     return { annonce: r.annonce, bien: bien(r.annonce), redeploiement: r.redeploiement };
@@ -311,7 +316,7 @@
       window.MPG_GESTION = {
         sha: d.sha, moi: d.moi, choix: d.choix, annonces, communeConnue,
         enregistrer, creer, supprimer, masquer, ajouterPhotos, ajouterDocument, ajouterVideo, retirerVideo, versTexte, depuisTexte, forme,
-        acces, motDePasseSite, porteSite, accesBien, genererMotDePasse, copierAcces, copierTexte,
+        acces, motDePasseSite, porteSite, motDePasseCadenas, accesBien, genererMotDePasse, copierAcces, copierTexte,
         clients, enregistrerRecherche, supprimerRecherche, enregistrerPrive,
       };
       window.MPG = {

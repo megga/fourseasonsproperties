@@ -533,6 +533,8 @@ cas("un courtier ne touche pas au bien d'un autre",
   (await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: lea2, corps: { prive: true, motDePasse: "volé-volé" } })).status === 403);
 const motBien = await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: greg, corps: { prive: true, motDePasse: "Capite-2027" } });
 cas("le mot de passe d'un bien déjà privé change sans commit", motBien.status === 200 && motBien.corps.redeploiement === false && gh.commits.length === 0);
+cas("Alix ne rend jamais public un mandat hors marché, même pour Greg",
+  (await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: alix(), corps: { prive: false } })).status === 403 && gh.commits.length === 0);
 const bienOuvert = await entrer(`/property/${OFF}`, "Capite-2027");
 cas("il ouvre la fiche du bien, et seulement elle",
   bienOuvert.status === 303 && /^mp_offmarket_capite=/.test(bienOuvert.cookie) && (await pageSite(`/property/${OFF}`, bienOuvert.cookie)).status !== 401
