@@ -3677,7 +3677,7 @@
       "localite_slug": "cologny",
       "categorie_slug": "villas",
       "transaction": "vente",
-      "prix": "Prix sur demande",
+      "prix": "CHF 19’800’000.-",
       "reference": "EGTA-RRVJ",
       "accroche": "Bâtie en 2022 avec des matériaux haut de gamme, cette villa d’architecte au label THPE est un véritable bijou architectural, alliant luxe, volumes et confort. Au bénéfice de vues imprenables sur le Léman et le Jura, cet hôtel particulier est réparti sur trois niveaux et un sous-sol desservis par ascenseur.",
       "description": [
@@ -3958,7 +3958,8 @@
           "The cinema room",
           "The indoor garage",
           "The covered access to the lower ground floor"
-        ]
+        ],
+        "prix": "CHF 19,800,000"
       }
     },
     {
