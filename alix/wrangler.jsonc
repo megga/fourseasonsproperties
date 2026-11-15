@@ -105,7 +105,7 @@
     "MODELE_RAPPEL": "fsp_rappel",
     // Le modèle « Écouter le message » d'un vocal qui attend (conversation.js, vocal), soumis à Meta le 13.11.2026 ;
     // tant qu'il n'est pas approuvé, Meta le refuse et le modèle des rappels prend le relais.
-    "MODELE_VOCAL": "fsp_vocal",
+    "MODELE_VOCAL": "fsp_vocal_alix",
     // Le modèle « Lire le message » d'un message texte qui attend (annoncer.js), soumis à Meta le 13.11.2026 ;
     // tant qu'il n'est pas approuvé, Meta le refuse et le modèle des rappels prend le relais.
     "MODELE_MESSAGE": "fsp_message",
