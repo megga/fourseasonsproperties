@@ -495,6 +495,28 @@ oublierPorte();
 await statut("porte rouverte : plus de mot de passe", porteWorker.fetch(requete("/"), envPorte), 200);
 await statut("un mandat confidentiel reste fermé, porte ouverte ou non", porteWorker.fetch(requete(FICHE), envPorte), 503);
 
+console.log("\nla porte du site Dubaï, la même mécanique (15.11.2026)");
+const dossierDubai = fs.mkdtempSync(path.join(os.tmpdir(), "mp-porte-dubai-"));
+fs.cpSync(path.join(dossierPorte, "gestion"), path.join(dossierDubai, "gestion"), { recursive: true });
+fs.writeFileSync(path.join(dossierDubai, "_worker.js"), fs.readFileSync(path.join(dossierPorte, "_worker.js"), "utf8")
+  .replace('const PORTE_SITE = "marbella";', 'const PORTE_SITE = "dubai";')
+  .replace('const LIBRES_PORTE = ["/videos/marbella-bienvenue-1080.mp4"];', 'const LIBRES_PORTE = ["/images/dubai-fond-01.jpg"];'));
+const dubaiWorker = (await import(pathToFileURL(path.join(dossierDubai, "_worker.js")))).default;
+const { oublierAcces: oublierDubai } = await import(pathToFileURL(path.join(dossierDubai, "gestion", "acces.mjs")));
+objetsPorte.set("acces/porte-marbella.json", JSON.stringify({ actif: true, empreinte: await empreintePorte("Riviera-2027") }));
+oublierDubai();
+await statut("la porte de Marbella fermée ne ferme pas Dubaï", dubaiWorker.fetch(requete("/"), envPorte), 200);
+objetsPorte.set("acces/porte-dubai.json", JSON.stringify({ actif: true, empreinte: await empreintePorte("Azur-2027") }));
+oublierDubai();
+await statut("porte de Dubaï fermée : l'accueil demande le mot de passe", dubaiWorker.fetch(requete("/"), envPorte), 401);
+await statut("la photo de la page du mot de passe passe", dubaiWorker.fetch(requete("/images/dubai-fond-01.jpg"), envPorte), 200);
+await statut("le mot de passe de Marbella n'ouvre pas Dubaï", dubaiWorker.fetch(connexion({ pass: "Riviera-2027", path: "/" }), envPorte), 401);
+const entreeDubai = await statut("celui de Dubaï, oui", dubaiWorker.fetch(connexion({ pass: "Azur-2027", path: "/" }), envPorte), 303);
+await statut("avec son cookie, le site s'ouvre", dubaiWorker.fetch(requete("/", { headers: { Cookie: (entreeDubai.headers.get("Set-Cookie") || "").split(";")[0] } }), envPorte), 200);
+objetsPorte.delete("acces/porte-dubai.json");
+objetsPorte.set("acces/porte-marbella.json", JSON.stringify({ actif: false, empreinte: "" }));
+oublierDubai();
+
 console.log("\nla page du mot de passe du .ch, en anglais seulement (Greg, 14.11.2026)");
 const PAGE_ANGLAISE =
   '<html lang="en"><body><main class="ac-bas">' +

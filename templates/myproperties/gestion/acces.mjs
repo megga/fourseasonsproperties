@@ -78,14 +78,15 @@ export function oublierAcces() {
 
 // ─── La porte d'un site public (Greg, 14.11.2026) ─────────────────
 //
-// fspmarbella.com est public ; Greg peut le fermer derrière un mot de passe,
-// et le rouvrir, depuis la gestion ou par Alix. Le worker du site Marbella n'a
+// fspdubai.com et fspmarbella.com sont publics ; Greg peut fermer chacun
+// derrière un mot de passe, et le rouvrir, depuis la gestion ou par Alix
+// (Dubaï depuis le 15.11.2026). Le worker de ces sites n'a
 // pas GESTION_SECRET : il ne lit donc pas le magasin chiffré ci-dessus, mais
 // un objet à part, « acces/porte-<site>.json », qui ne porte que l'état et
 // l'empreinte (SHA-256) du mot de passe, jamais le mot de passe lui-même.
 // Le mot de passe en clair, pour le copier et le transmettre, reste dans le
 // magasin chiffré (portes.<site>), comme les autres.
-export const PORTES = ["marbella"];
+export const PORTES = ["dubai", "marbella"];
 const cachePortes = new Map();
 
 export async function empreinte(texte) {
