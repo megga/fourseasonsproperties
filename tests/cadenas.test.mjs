@@ -1,0 +1,237 @@
+// Le cadenas des cartes (Greg, 15.11.2026) : gestion/cadenas.mjs et _worker.js.
+//
+// Ce qui compte : sans le mot de passe, rien ne se verrouille ; un mauvais mot
+// de passe ne passe pas, et dix d'affilée ferment le cadenas ; un bien caché
+// disparaît pour le visiteur (carte et fiche) ; un mandat hors marché ne devient
+// jamais public par ce chemin ; Marbella et Dubaï passent par l'API du .ch sans
+// en connaître le mot de passe.
+//
+// Usage : node tests/cadenas.test.mjs
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const SITE = path.join(RACINE, "templates", "myproperties");
+const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
+const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
+const { oublierCaches } = await import(pathToFileURL(path.join(SITE, "gestion", "cadenas.mjs")));
+const { fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+
+const SITE_CH = "https://fourseasonsproperties.ch";
+const GESTION = "https://gestion.fourseasonsproperties.ch";
+const MDP_COMPTE = "mot-de-passe-de-test";
+const MDP_CADENAS = "cadenas-de-test";
+const HASH = await fabriquerHash(MDP_COMPTE);
+const CLE_ALIX = "k".repeat(40);
+const COMPTES = [
+  { courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH },
+  { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
+];
+const R2 = fauxR2();
+const ACCUEIL = (slugs) => "<html><body><main class=\"mb-page\"><div class=\"mb-grille\">"
+  + slugs.map((s) => `<a class="mb-carte" href="property/${s}" data-ordre="0"><h2>${s}</h2></a>`).join("") + "</div></main></body></html>";
+
+function env(extra = {}) {
+  return {
+    GESTION_COMPTES: JSON.stringify(COMPTES),
+    GESTION_SECRET: "s".repeat(40),
+    GESTION_GITHUB_TOKEN: "jeton",
+    GESTION_ALIX_CLE: CLE_ALIX,
+    GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch",
+    MYPROPERTIES_ACCES: "preversion",
+    PHOTOS: R2,
+    ...extra,
+    ASSETS: { fetch: assets },
+  };
+}
+
+let accueil = [];
+function assets(requete) {
+  const chemin = new URL(requete.url).pathname;
+  if (chemin === "/" || chemin === "/en/") return new Response(ACCUEIL(accueil), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  if (chemin === "/404.html" || chemin === "/en/404.html") return new Response("<p>404</p>", { headers: { "Content-Type": "text/html" } });
+  if (chemin === "/cadenas/cartes.json") return new Response(JSON.stringify({ fr: { x: "<a class=\"mb-carte\"></a>" }, en: {} }), { headers: { "Content-Type": "application/json" } });
+  if (chemin.startsWith("/property/") || chemin.startsWith("/en/property/")) return new Response("FICHE " + chemin, { headers: { "Content-Type": "text/html" } });
+  return new Response("absent", { status: 404 });
+}
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok) {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
+}
+
+const biscuit = (r) => (r.headers.get("Set-Cookie") || "").split(";")[0];
+const joindre = (...cookies) => cookies.filter(Boolean).join("; ");
+
+async function appelSite(base, w, e, chemin, { methode = "GET", cookie = "", corps, origine } = {}) {
+  const r = await w.fetch(new Request(base + chemin, {
+    method: methode,
+    headers: { ...(corps ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(origine ? { Origin: origine } : {}) },
+    body: corps ? JSON.stringify(corps) : undefined,
+  }), e);
+  return { r, status: r.status, corps: await r.clone().json().catch(() => null), texte: await r.text() };
+}
+const site = (chemin, o) => appelSite(SITE_CH, worker, env(), chemin, o);
+
+async function gestion(chemin, { methode = "GET", corps, entetes = {} } = {}) {
+  const r = await worker.fetch(new Request(GESTION + chemin, {
+    method: methode, headers: { "Content-Type": "application/json", ...entetes }, body: corps ? JSON.stringify(corps) : undefined,
+  }), env());
+  return { status: r.status, corps: await r.json().catch(() => null) };
+}
+async function connecter(email) {
+  const r = await worker.fetch(new Request(GESTION + "/gestion/connexion", { method: "POST", body: new URLSearchParams({ email, pass: MDP_COMPTE }) }), env());
+  return { Cookie: biscuit(r), Origin: GESTION };
+}
+
+const gh = fauxGithub(RACINE);
+const donnees = gh.donnees();
+const PUBLIC = donnees.annonces.find((a) => a.localite_slug === "cologny" && !a.prive && a.photos?.length).slug;
+const AUTRE = donnees.annonces.find((a) => a.localite_slug === "marbella" && !a.prive && a.photos?.length).slug;
+const HORS_MARCHE = donnees.annonces.find((a) => a.prive).slug;
+accueil = [PUBLIC, AUTRE];
+
+// ── La porte du site d'abord ───────────────────────────────────
+console.log("\nla porte et la session");
+cas("sans le mot de passe du site, le cadenas du .ch ne répond pas", (await site("/__cadenas")).status === 401);
+const porte = biscuit((await worker.fetch(new Request(SITE_CH + "/__acces", { method: "POST", body: new URLSearchParams({ pass: "preversion", path: "/" }) }), env())));
+const visiteur = await site("/__cadenas", { cookie: porte });
+cas("un visiteur admis n'a pas de session", visiteur.status === 200 && visiteur.corps.session === false && !visiteur.texte.includes("cartes"));
+cas("cadenas sans session : verrouiller est refusé", (await site("/__cadenas", { methode: "POST", cookie: porte, corps: { slug: PUBLIC, verrouille: true } })).status === 401);
+cas("…et la donnée n'a pas bougé", gh.commits.length === 0);
+cas("sans mot de passe fixé dans la gestion, le cadenas reste fermé",
+  (await site("/__cadenas", { methode: "POST", cookie: porte, corps: { motDePasse: "nimporte-quoi" } })).status === 503);
+
+// ── Le mot de passe, dans la gestion ───────────────────────────
+console.log("\nle mot de passe, dans la gestion");
+const greg = await connecter("gl@fourseasonsgroup.ch");
+const lea = await connecter("lea@fourseasonsproperties.ch");
+cas("un courtier ne le change pas", (await gestion("/api/gestion/acces/cadenas", { methode: "PUT", entetes: lea, corps: { motDePasse: MDP_CADENAS } })).status === 403);
+cas("Alix ne le change pas", (await gestion("/api/gestion/acces/cadenas", { methode: "PUT", entetes: { Authorization: `Bearer ${CLE_ALIX}`, "X-Gestion-Compte": "gl@fourseasonsgroup.ch" }, corps: { motDePasse: MDP_CADENAS } })).status === 403);
+cas("trop court, refusé", (await gestion("/api/gestion/acces/cadenas", { methode: "PUT", entetes: greg, corps: { motDePasse: "abc" } })).status === 400);
+cas("Greg le fixe", (await gestion("/api/gestion/acces/cadenas", { methode: "PUT", entetes: greg, corps: { motDePasse: MDP_CADENAS } })).status === 200);
+const lu = await gestion("/api/gestion/acces", { entetes: greg });
+cas("il le relit dans Réglages ; un courtier non", lu.corps.cadenas === MDP_CADENAS && (await gestion("/api/gestion/acces", { entetes: lea })).corps.cadenas === null);
+cas("rangé chiffré dans R2", !new TextDecoder().decode(R2.objets.get("acces/mots-de-passe.json").octets).includes(MDP_CADENAS));
+
+// ── Les essais ─────────────────────────────────────────────────
+console.log("\nles essais");
+const mauvais = await site("/__cadenas", { methode: "POST", cookie: porte, corps: { motDePasse: "mauvais-mot" } });
+cas("mauvais mot de passe : 401, pas de cookie", mauvais.status === 401 && !mauvais.r.headers.get("Set-Cookie"));
+for (let i = 0; i < 9; i++) await site("/__cadenas", { methode: "POST", cookie: porte, corps: { motDePasse: "mauvais-" + i } });
+cas("dix mauvais d'affilée ferment le cadenas, même au bon mot de passe",
+  (await site("/__cadenas", { methode: "POST", cookie: porte, corps: { motDePasse: MDP_CADENAS } })).status === 429);
+R2.objets.delete("acces/cadenas-essais.json"); // un quart d'heure plus tard
+
+const entree = await site("/__cadenas", { methode: "POST", cookie: porte, corps: { motDePasse: MDP_CADENAS } });
+const cookieEntier = entree.r.headers.get("Set-Cookie") || "";
+const session = biscuit(entree.r);
+cas("bon mot de passe : session ouverte", entree.status === 200 && entree.corps.session === true && Array.isArray(entree.corps.verrouilles));
+cas("cookie httpOnly, sans durée (fermeture du navigateur), sans le mot de passe",
+  /HttpOnly/.test(cookieEntier) && /Secure/.test(cookieEntier) && /SameSite=Strict/.test(cookieEntier) && !/Max-Age|Expires/i.test(cookieEntier)
+  && !cookieEntier.includes(MDP_CADENAS) && !entree.texte.includes(MDP_CADENAS) && !entree.texte.includes("jeton"));
+const greg2 = joindre(porte, session);
+cas("la session donne les cartes des biens masqués", (await site("/__cadenas", { cookie: greg2 })).corps.cartes?.fr?.x !== undefined);
+cas("une autre origine est refusée", (await site("/__cadenas", { methode: "POST", cookie: greg2, origine: "https://ailleurs.example", corps: { slug: PUBLIC, verrouille: true } })).status === 403);
+
+// ── Verrouiller ────────────────────────────────────────────────
+console.log("\nverrouiller, déverrouiller");
+const ferme = await site("/__cadenas", { methode: "POST", cookie: greg2, corps: { slug: PUBLIC, verrouille: true } });
+cas("Greg verrouille sans retaper le mot de passe", ferme.status === 200 && ferme.corps.verrouille === true);
+cas("c'est un masquage : un commit, l'annonce passe dans « masquees »",
+  gh.commits.length === 1 && gh.donnees().masquees?.some((a) => a.slug === PUBLIC) && !gh.donnees().annonces.some((a) => a.slug === PUBLIC));
+cas("la liste des biens cachés est dans R2", JSON.parse(new TextDecoder().decode(R2.objets.get("acces/caches.json").octets)).slugs.includes(PUBLIC));
+const vueVisiteur = await site("/", { cookie: porte });
+cas("bien caché absent pour un visiteur : plus de carte, les autres restent",
+  !vueVisiteur.texte.includes(`property/${PUBLIC}"`) && vueVisiteur.texte.includes(`property/${AUTRE}"`));
+cas("…ni de fiche, en français comme en anglais",
+  (await site(`/property/${PUBLIC}`, { cookie: porte })).status === 404 && (await site(`/en/property/${PUBLIC}`, { cookie: porte })).status === 404);
+cas("la gestion le voit masqué", (await gestion(`/api/gestion/annonces/${PUBLIC}`, { entetes: greg })).corps.annonce.masquee === true);
+cas("l'état de Greg le compte parmi les verrouillés", (await site("/__cadenas", { cookie: greg2 })).corps.verrouilles.includes(PUBLIC));
+cas("le fichier des cartes cachées ne se sert jamais tel quel", (await site("/cadenas/cartes.json", { cookie: greg2 })).status === 404);
+const rouvre = await site("/__cadenas", { methode: "POST", cookie: greg2, corps: { slug: PUBLIC, verrouille: false } });
+cas("déverrouiller : de nouveau affichée, liste vidée",
+  rouvre.status === 200 && gh.donnees().annonces.some((a) => a.slug === PUBLIC) && !gh.donnees().masquees?.some((a) => a.slug === PUBLIC)
+  && !JSON.parse(new TextDecoder().decode(R2.objets.get("acces/caches.json").octets)).slugs.includes(PUBLIC));
+oublierCaches();
+cas("…et la fiche revient", (await site(`/property/${PUBLIC}`, { cookie: porte })).status === 200);
+const deja = gh.commits.length;
+cas("déverrouiller une annonce affichée ne fait rien", (await site("/__cadenas", { methode: "POST", cookie: greg2, corps: { slug: PUBLIC, verrouille: false } })).status === 200 && gh.commits.length === deja);
+
+// ── Le hors marché ─────────────────────────────────────────────
+console.log("\nle mandat hors marché");
+const avant = gh.commits.length;
+cas("un mandat hors marché ne se verrouille pas par le cadenas",
+  (await site("/__cadenas", { methode: "POST", cookie: greg2, corps: { slug: HORS_MARCHE, verrouille: true } })).status === 403 && gh.commits.length === avant);
+await gestion(`/api/gestion/annonces/${HORS_MARCHE}/visibilite`, { methode: "PUT", entetes: greg, corps: { masquee: true } });
+cas("masqué dans la gestion, il est aussi dans la liste des biens cachés",
+  JSON.parse(new TextDecoder().decode(R2.objets.get("acces/caches.json").octets)).slugs.includes(HORS_MARCHE));
+const tente = await site("/__cadenas", { methode: "POST", cookie: greg2, corps: { slug: HORS_MARCHE, verrouille: false } });
+const horsMarche = gh.donnees().masquees.find((a) => a.slug === HORS_MARCHE);
+cas("hors marché jamais publié : le cadenas refuse de le déverrouiller, il reste masqué et privé",
+  tente.status === 403 && !!horsMarche && horsMarche.prive === true && !!horsMarche.cle_acces);
+await gestion(`/api/gestion/annonces/${HORS_MARCHE}/visibilite`, { methode: "PUT", entetes: greg, corps: { masquee: false } });
+cas("rendu par la gestion, il garde son mot de passe de mandat",
+  gh.donnees().annonces.find((a) => a.slug === HORS_MARCHE)?.prive === true);
+
+// ── Un nouveau mot de passe ferme les sessions ──────────────────
+console.log("\nle mot de passe change");
+await gestion("/api/gestion/acces/cadenas", { methode: "PUT", entetes: greg, corps: { motDePasse: "cadenas-neuf-test" } });
+oublierAcces();
+const apres = await site("/__cadenas", { cookie: greg2 });
+cas("l'ancienne session ne vaut plus, et son cookie s'efface",
+  apres.corps.session === false && /mp_cadenas=;/.test(apres.r.headers.get("Set-Cookie") || ""));
+cas("ni pour verrouiller", (await site("/__cadenas", { methode: "POST", cookie: greg2, corps: { slug: PUBLIC, verrouille: true } })).status === 401);
+
+// ── Marbella : le relais vers le .ch ───────────────────────────
+console.log("\nMarbella, par l'API du .ch");
+const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "mp-cadenas-"));
+fs.mkdirSync(path.join(dossier, "gestion"));
+for (const m of fs.readdirSync(path.join(SITE, "gestion")).filter((f) => f.endsWith(".mjs"))) {
+  fs.copyFileSync(path.join(SITE, "gestion", m), path.join(dossier, "gestion", m));
+}
+fs.writeFileSync(path.join(dossier, "_worker.js"), fs.readFileSync(path.join(SITE, "_worker.js"), "utf8")
+  .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
+  .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;"));
+const marbella = (await import(pathToFileURL(path.join(dossier, "_worker.js")))).default;
+// Ni secret, ni GitHub : seulement R2 et les pages.
+const envMarbella = { PHOTOS: R2, ASSETS: { fetch: assets } };
+const fetchGithub = globalThis.fetch;
+const relayes = [];
+globalThis.fetch = async (cible, options) => {
+  const requete = cible instanceof Request ? cible : new Request(cible, options);
+  if (new URL(requete.url).hostname === "gestion.fourseasonsproperties.ch") {
+    relayes.push(new URL(requete.url).pathname);
+    return worker.fetch(requete, env());
+  }
+  return fetchGithub(cible, options);
+};
+const SITE_MB = "https://fspmarbella.com";
+const mb = (chemin, o) => appelSite(SITE_MB, marbella, envMarbella, chemin, o);
+cas("sans session, Marbella refuse aussi", (await mb("/__cadenas", { methode: "POST", corps: { slug: AUTRE, verrouille: true } })).status === 401);
+cas("mauvais mot de passe, relayé au .ch", (await mb("/__cadenas", { methode: "POST", corps: { motDePasse: "pas-le-bon" } })).status === 401 && relayes.includes("/api/gestion/cadenas/entrer"));
+const entreeMb = await mb("/__cadenas", { methode: "POST", corps: { motDePasse: "cadenas-neuf-test" } });
+const sessionMb = biscuit(entreeMb.r);
+cas("le bon ouvre la session sur fspmarbella.com", entreeMb.status === 200 && /^mp_cadenas=.+/.test(sessionMb));
+const fermeMb = await mb("/__cadenas", { methode: "POST", cookie: sessionMb, corps: { slug: AUTRE, verrouille: true } });
+cas("Greg verrouille un bien de Marbella", fermeMb.status === 200 && gh.donnees().masquees?.some((a) => a.slug === AUTRE));
+oublierCaches();
+const visiteurMb = await mb("/");
+cas("le visiteur de Marbella ne le voit plus", !visiteurMb.texte.includes(`property/${AUTRE}"`) && (await mb(`/property/${AUTRE}`)).status === 404);
+cas("un jeton forgé ne passe pas", (await mb("/__cadenas", { methode: "POST", cookie: "mp_cadenas=eyJrIjoiY2FkZW5hcyJ9.faux", corps: { slug: AUTRE, verrouille: false } })).status === 401);
+await mb("/__cadenas", { methode: "POST", cookie: sessionMb, corps: { slug: AUTRE, verrouille: false } });
+globalThis.fetch = fetchGithub;
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) {
+  console.log(echecs.map((e) => "  - " + e).join("\n"));
+  process.exit(1);
+}

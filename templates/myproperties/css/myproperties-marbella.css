@@ -600,6 +600,126 @@ body {
   opacity: 0;
 }
 
+/* Le cadenas des cartes (Greg, 15.11.2026, js/myproperties-cadenas.js) : discret,
+   en bas à droite ; fermé, il passe à l'encre et la photo s'efface. */
+.mb-carte {
+  position: relative;
+}
+
+.mb-cadenas-pose .mb-chiffres {
+  padding-right: 30px;
+}
+
+.mb-cadenas {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: var(--mb-bleu);
+  opacity: .55;
+  cursor: pointer;
+  transition: opacity .3s ease-in-out, color .3s ease-in-out;
+}
+
+.mb-cadenas:hover,
+.mb-verrouille .mb-cadenas {
+  color: var(--mb-encre);
+  opacity: 1;
+}
+
+.mb-cadenas:focus-visible {
+  outline: 2px solid var(--mb-bleu);
+  outline-offset: 2px;
+}
+
+.mb-cadenas svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.mb-verrouille {
+  cursor: default;
+}
+
+.mb-verrouille .mb-visuel img {
+  opacity: .35;
+}
+
+.mb-cadenas-fenetre {
+  width: min(340px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 32px 28px 28px;
+  border: 8px solid var(--mb-encre);
+  background: #ffffff;
+  color: var(--mb-encre);
+  font-family: var(--mb-sans);
+}
+
+/* Derrière la fenêtre, la page floutée, comme la connexion du site. */
+.mb-cadenas-fenetre::backdrop {
+  background: rgba(255, 255, 255, .16);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  backdrop-filter: blur(16px) saturate(1.15);
+}
+
+.mb-cadenas-fenetre form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.mb-cadenas-fenetre input {
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--mb-brume);
+  border-radius: 0;
+  background: transparent;
+  color: var(--mb-encre);
+  font: 400 16px/1.4 var(--mb-sans);
+  outline: none;
+}
+
+.mb-cadenas-fenetre input::placeholder {
+  color: var(--mb-discret);
+  opacity: 1;
+}
+
+.mb-cadenas-fenetre input:focus {
+  border-bottom-color: var(--mb-encre);
+}
+
+.mb-cadenas-fenetre button {
+  padding: 12px 28px;
+  border: 1px solid var(--mb-encre);
+  border-radius: 0;
+  background: var(--mb-encre);
+  color: #ffffff;
+  font: 500 12px/1.4 var(--mb-sans);
+  letter-spacing: .04em;
+  cursor: pointer;
+  transition: background-color .3s ease-in-out, border-color .3s ease-in-out;
+}
+
+.mb-cadenas-fenetre button:hover {
+  background: var(--mb-bleu);
+  border-color: var(--mb-bleu);
+}
+
+.mb-cadenas-erreur {
+  margin: 0;
+  font-size: 14px;
+  color: var(--mb-discret);
+}
+
+.mb-cadenas-erreur[hidden] {
+  display: none;
+}
+
 /* ── Le pied de page (accueil et fiches) ───────────────────────── */
 
 .mb-pied {

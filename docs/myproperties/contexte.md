@@ -581,6 +581,54 @@ du site Marbella (§11), sur son domaine, derrière son mot de passe.
   FR EN. Le worker n'y ajoute plus de phrase ; son refus s'y affiche en
   anglais, à la place de l'encart (`scripts/myproperties_page_acces.py`).
 
+## 16. Le cadenas des cartes (les trois sites)
+
+Demande de Greg du 15.11.2026, validée par Julien : cacher un bien depuis la
+grille, d'un clic sur un petit cadenas en bas à droite de sa carte, et le
+remettre d'un second clic, avec un mot de passe qu'il change dans la gestion.
+
+- **Le geste** (`js/myproperties-cadenas.js`, posé sur l'accueil des trois
+  sites par `scripts/myproperties-site-marbella.py`) : le premier clic ouvre
+  une petite fenêtre en anglais (« Password », « Enter »), comme la page du mot
+  de passe. Juste, le worker ouvre une session : un jeton signé (12 heures au
+  plus) dans le cookie httpOnly `mp_cadenas`, sans durée, donc effacé à la
+  fermeture du navigateur. Greg verrouille et déverrouille ensuite sans le
+  retaper. Rien du mot de passe ne reste dans la page.
+- **Le même état que « Masquée »** (`gestion/cadenas.mjs`) : verrouiller
+  masque l'annonce (commit de `config/myproperties-objets.json` au nom du
+  premier admin, « masquée par le cadenas du site »), déverrouiller l'affiche
+  de nouveau. La gestion et Alix (`masquer_annonce` : « cache la villa de
+  Cologny », « remets-la ») font le même geste, et la carte suit.
+- **Ce que voit qui, et quand.** Greg voit la carte changer tout de suite.
+  Après chaque masquage (cadenas, gestion ou Alix), la liste des slugs masqués
+  est écrite dans R2 (`acces/caches.json`) ; le worker des trois sites la lit
+  (10 secondes de cache) et, pour le visiteur, retire ces cartes de l'accueil
+  et répond 404 sur leurs fiches : **verrouiller est immédiat**. Déverrouiller
+  remet l'annonce dans la donnée : **le visiteur la revoit au redéploiement**
+  (quelques minutes ; Marbella et Dubaï après le .ch). Le plan du site, lui,
+  suit au redéploiement.
+- **Les biens déjà masqués** n'ont pas de carte dans la grille publique. La
+  chaîne range leurs cartes dans `cadenas/cartes.json`, que le worker ne sert
+  jamais tel quel (404), seulement à une session ouverte : Greg les voit en fin
+  de grille, cadenas fermé, photo pâlie, pour les déverrouiller.
+- **Le mot de passe** : Réglages, « Cadenas des annonces », rangé chiffré avec
+  les autres (`cadenas` dans `acces/mots-de-passe.json`). Il n'est vérifié
+  que par le .ch, qui a `GESTION_SECRET` : les workers de Marbella et de Dubaï
+  relaient le clic à `https://gestion.fourseasonsproperties.ch/api/gestion/cadenas/…`
+  (entrer, état, basculer) et ne connaissent ni le mot de passe ni son
+  empreinte. Le changer ferme les sessions ouvertes. Sans mot de passe fixé,
+  le cadenas ne s'ouvre pas.
+- **Les essais** : dix mauvais mots de passe en quinze minutes ferment le
+  cadenas pour le reste du quart d'heure (`acces/cadenas-essais.json`), pour
+  tout le monde, puisque les clics de Marbella et Dubaï arrivent tous du même
+  relais.
+- **Un mandat hors marché** n'a pas de carte et ne passe jamais par le
+  cadenas : l'API refuse de le verrouiller comme de le déverrouiller. Masqué
+  puis remis par la gestion, il garde `prive` et son mot de passe.
+- **Les portes d'abord** : sur le .ch, le cadenas ne répond qu'à qui a passé
+  la porte du site ; sur Marbella et Dubaï fermés par Greg, pareil.
+- Tests : `tests/cadenas.test.mjs`.
+
 ## 8. La gestion des annonces (`/gestion/`)
 
 Le bouton « Login » du site (à la place de « Déposer une annonce », posé par
@@ -612,7 +660,9 @@ la gestion, et ils s'appliquent tout de suite, sans redéploiement :
   administrateurs seulement) ;
 - celui de **chaque bien privé** (bouton « Accès » d'une annonce : Public ou
   Privé, le mot de passe, « Générer » et « Copier », qui copie le lien et le
-  mot de passe prêts à transmettre). Une annonce peut aussi être créée privée.
+  mot de passe prêts à transmettre). Une annonce peut aussi être créée privée ;
+- celui du **cadenas des cartes** (Réglages, « Cadenas des annonces »,
+  administrateurs seulement, ni Alix ni un courtier), §16.
 
 Ils sont rangés chiffrés dans R2 (`acces/mots-de-passe.json`, clé tirée de
 `GESTION_SECRET`, jamais servi par le site), lus par `_worker.js` via
@@ -779,6 +829,7 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `tests/gestion-annonces.test.mjs` | 93 cas : clé d'Alix, création, photos (ajout, ordre, couverture, retrait), PDF, retrait, fiche, mots de passe, facettes |
 | `tests/gestion-vitrine.test.mjs` | 35 cas : références, vitrine (rien ne sort, off-market, masqués, autres courtiers), « plus ou moins », correspondances, signal d'un bien mis en ligne |
 | `tests/gestion-clients.test.mjs` | 43 cas : recherches (création, modification, droits, matching), propriétaire et partage (rien dans le dépôt, chiffré, droits), règle « plus ou moins », session de 5 minutes |
+| `tests/cadenas.test.mjs` | 40 cas : cadenas des cartes (porte, session, essais, masquage, visiteur, hors marché, relais de Marbella) |
 | `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des fichiers de tests |
 
 **Variables** (Cloudflare Pages → `myproperties-preview`, en secret) :

@@ -47,6 +47,7 @@ import { actions, imageGestion } from "./actions.mjs";
 import { choix } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
 import { changerReference } from "./references.mjs";
+import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
@@ -109,6 +110,9 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
       },
     });
   }
+
+  // Le cadenas des annonces (gestion/cadenas.mjs) : son propre mot de passe, sans session.
+  if (chemin.startsWith(ROUTE_CADENAS)) return cadenasRoute(request, env, config, github);
 
   const session = await lireSession(request, config);
   if (!session) {

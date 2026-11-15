@@ -125,6 +125,10 @@ SCRIPT = "/js/myproperties-marbella.js"
 MOTION = "/js/motion.js"
 SCRIPT_MOTION = "/js/myproperties-motion.js"
 GRILLE = "/js/myproperties-grille.js"
+# Le cadenas des cartes (Greg, 15.11.2026) : js/myproperties-cadenas.js, et pour Greg
+# les cartes des biens déjà masqués, que le worker ne sert qu'à sa session (gestion/cadenas.mjs).
+CADENAS = "/js/myproperties-cadenas.js"
+CARTES_CACHEES = "cadenas/cartes.json"
 # Posé dans l'en-tête : masque ce qui va apparaître jusqu'à l'arrivée du script,
 # et se retire seul au bout de 3 secondes s'il n'arrive pas.
 ATTENTE_MOTION = ('(function(r){if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;'
@@ -173,6 +177,22 @@ def biens_du_site():
         # confidentiel en est pour sa fiche, mais n'a pas de carte dans la grille.
         return [a for a in annonces if a["localite_slug"] not in ("marbella", "dubai") and a.get("photos")]
     return [a for a in annonces if a["localite_slug"] == DESTINATION and a.get("photos") and not a.get("prive")]
+
+
+def biens_caches():
+    """Les biens masqués de ce site (pas les mandats hors marché, qui n'ont jamais de carte)."""
+    masquees = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8")).get("masquees") or []
+    du_site = (lambda a: a["localite_slug"] not in ("marbella", "dubai")) if PRINCIPAL else (lambda a: a["localite_slug"] == DESTINATION)
+    return [a for a in masquees if du_site(a) and a.get("photos") and not a.get("prive")]
+
+
+def cartes_cachees():
+    """Les cartes des biens masqués, par langue, pour la session du cadenas : jamais dans une page."""
+    biens = biens_caches()
+    cartes = {langue: {a["slug"]: carte(a, langue, 1000 + i).strip() for i, a in enumerate(biens)} for langue in ("fr", "en")}
+    os.makedirs(os.path.join(DOSSIER, os.path.dirname(CARTES_CACHEES)), exist_ok=True)
+    ecrire(CARTES_CACHEES, json.dumps(cartes, ensure_ascii=False))
+    return len(biens)
 
 
 def valeur(annonce, cle, langue):
@@ -298,6 +318,7 @@ def accueil(relatif, biens, langue):
 {pied()}""", "html.parser"))
     habille(soup)
     soup.body.append(soup.new_tag("script", src=GRILLE, defer=""))
+    soup.body.append(soup.new_tag("script", src=CADENAS, defer=""))
     if t["titre"]:
         if soup.title:
             soup.title.string = t["titre"]
@@ -438,7 +459,7 @@ def versionne():
     mise à jour (le menu « Trier », Julien, 14.11.2026) n'arrivait pas tout de
     suite chez ceux qui avaient déjà ouvert le site.
     """
-    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, GRILLE)
+    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, GRILLE, CADENAS)
     empreintes = {}
     for f in fichiers:
         chemin = os.path.join(DOSSIER, f.lstrip("/"))
@@ -520,6 +541,7 @@ def main():
     retirees = retire_le_reste(slugs)
     accueil("index.html", biens, "fr")
     accueil("en/index.html", biens, "en")
+    caches = cartes_cachees()
     for annonce in biens:
         fiche(f"property/{annonce['slug']}.html", annonce, "fr", quartiers)
         fiche(f"en/property/{annonce['slug']}.html", annonce, "en", quartiers)
@@ -549,7 +571,7 @@ def main():
     versionne()
     verifie(slugs)
     sans_carte = [] if PRINCIPAL else sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
-    print(f"site {SITE['nom']} : {len(biens)} biens, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
+    print(f"site {SITE['nom']} : {len(biens)} biens, {caches} masqués, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
           + (", fond de carte Mapbox" if MAPBOX else "")
           + (f" ; sans carte : {', '.join(sans_carte)}" if sans_carte else ""))
 

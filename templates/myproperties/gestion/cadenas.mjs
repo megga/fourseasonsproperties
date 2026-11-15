@@ -1,0 +1,265 @@
+// Le cadenas des annonces (Greg, 15.11.2026) : « un petit cadenas tout en bas à
+// droite de l'annonce de chaque bien ; en cliquant pour le locker et en cliquant
+// de nouveau pour le délocker. Avec mot de passe que je peux modifier depuis le
+// compte gestion. »
+//
+// LE MÊME ÉTAT QUE « MASQUÉE ». Verrouiller une carte, c'est masquer l'annonce
+// (gestion/annonces.mjs, masquerAnnonce) : un commit de la donnée, au nom du
+// premier compte admin, et le site se refait en quelques minutes. Pour que le
+// visiteur ne la voie plus tout de suite, la liste des slugs masqués est aussi
+// écrite dans R2 (« acces/caches.json ») après chaque commit, par le cadenas, la
+// gestion ou Alix. Le worker des trois sites la lit (10 secondes de cache) : il
+// retire ces cartes de l'accueil et répond 404 sur leurs fiches. Déverrouiller
+// remet l'annonce dans la donnée : elle revient pour le visiteur au
+// redéploiement, Greg la voit tout de suite.
+//
+// LE MOT DE PASSE. Rangé chiffré avec les autres (gestion/acces.mjs,
+// « cadenas »), changé dans la gestion (Réglages, administrateurs). Il n'est
+// vérifié qu'ici, sur le .ch, qui a GESTION_SECRET : les sites Marbella et Dubaï
+// relaient le clic à l'API du .ch (cadenasSite plus bas), sans rien savoir du
+// mot de passe. Juste, il ouvre une session : un jeton signé (12 heures au
+// plus, lié au mot de passe du moment) que le site garde dans un cookie
+// httpOnly, sans durée, effacé à la fermeture du navigateur. Changer le mot de
+// passe ferme les sessions ouvertes.
+//
+// LES ESSAIS. Dix mauvais mots de passe en quinze minutes ferment le cadenas
+// pour le reste des quinze minutes, pour tout le monde : les clics relayés par
+// Marbella et Dubaï arrivent tous de la même adresse, un compte par visiteur ne
+// tiendrait pas.
+//
+// UN MANDAT HORS MARCHÉ n'a pas de carte et ne passe jamais par le cadenas :
+// l'API refuse de le verrouiller comme de le déverrouiller, et déverrouiller
+// une annonce ne touche jamais à « prive » ni à son mot de passe de mandat.
+//
+//   POST /api/gestion/cadenas/entrer     {motDePasse}            → {jeton, verrouilles}
+//   POST /api/gestion/cadenas/etat       {jeton}                 → {verrouilles}
+//   POST /api/gestion/cadenas/basculer   {jeton, slug, verrouille} → {slug, verrouille}
+
+import { CHEMIN_DONNEES, modifierDepot, versJson } from "./depot.mjs";
+import { masquerAnnonce, trouverAnnonce } from "./annonces.mjs";
+import { empreinte, lireAcces } from "./acces.mjs";
+import { egal, maintenant, signer, verifierSignature } from "./signature.mjs";
+import { auteurDe, json } from "./serveur.mjs";
+
+export const ROUTE_CADENAS = "/api/gestion/cadenas/";
+const CLE_CACHES = "acces/caches.json";
+const CLE_ESSAIS = "acces/cadenas-essais.json";
+const ESSAIS = 10;
+const FENETRE = 15 * 60;
+const DUREE_JETON = 12 * 3600;
+const DUREE_CACHE = 10 * 1000;
+const SLUG = /^[a-z0-9-]{1,120}$/;
+
+// ─── La liste des biens cachés (R2) ──────────────────────────────
+
+let cache = { expire: 0, valeur: new Set() };
+
+/** Les slugs masqués, lus dans R2 : vide si rien n'a encore été écrit. */
+export async function lireCaches(env) {
+  if (cache.expire > Date.now()) return cache.valeur;
+  let valeur = new Set();
+  if (env.PHOTOS) {
+    try {
+      const objet = await env.PHOTOS.get(CLE_CACHES);
+      if (objet) {
+        const lu = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
+        valeur = new Set((Array.isArray(lu.slugs) ? lu.slugs : []).filter((s) => SLUG.test(String(s))));
+      }
+    } catch (e) {
+      console.error("caches", e.message);
+    }
+  }
+  cache = { expire: Date.now() + DUREE_CACHE, valeur };
+  return valeur;
+}
+
+/** Après un commit : la liste des masquées de la donnée, telle quelle. */
+export async function ecrireCaches(env, donnees) {
+  if (!env.PHOTOS) return;
+  const slugs = (donnees.masquees || []).map((a) => a.slug);
+  await env.PHOTOS.put(CLE_CACHES, new TextEncoder().encode(JSON.stringify({ slugs })),
+    { httpMetadata: { contentType: "application/json" } });
+  cache = { expire: Date.now() + DUREE_CACHE, valeur: new Set(slugs) };
+}
+
+/** Pour les tests : oublier ce qui a été lu. */
+export function oublierCaches() {
+  cache = { expire: 0, valeur: new Set() };
+}
+
+// ─── L'API, sur le .ch ───────────────────────────────────────────
+
+const cleJeton = (config) => "cadenas:" + config.secret;
+const marque = async (motDePasse) => (await empreinte("cadenas:" + motDePasse)).slice(0, 16);
+
+async function lireEssais(env) {
+  try {
+    const objet = await env.PHOTOS.get(CLE_ESSAIS);
+    const lu = objet ? JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer())) : null;
+    if (lu && Number.isInteger(lu.debut) && Number.isInteger(lu.echecs) && lu.debut + FENETRE > maintenant()) return lu;
+  } catch (e) {
+    console.error("cadenas", e.message);
+  }
+  return { debut: maintenant(), echecs: 0 };
+}
+
+async function sessionValide(env, config, jeton) {
+  const motDePasse = (await lireAcces(env)).cadenas;
+  if (!motDePasse || typeof jeton !== "string" || jeton.length > 1000) return false;
+  const charge = await verifierSignature(jeton, cleJeton(config));
+  return !!charge && charge.k === "cadenas" && charge.exp > maintenant() && egal(charge.m, await marque(motDePasse));
+}
+
+export async function cadenasRoute(request, env, config, github) {
+  const action = new URL(request.url).pathname.slice(ROUTE_CADENAS.length);
+  if (request.method !== "POST") return json({ erreur: "Introuvable." }, 404);
+  if (!env.PHOTOS) return json({ erreur: "Le cadenas n'est pas configuré." }, 503);
+  const corps = await request.json().catch(() => null);
+  if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
+
+  if (action === "entrer") {
+    const essais = await lireEssais(env);
+    if (essais.echecs >= ESSAIS) return json({ erreur: "Trop d'essais. Réessayez plus tard." }, 429);
+    const motDePasse = (await lireAcces(env)).cadenas;
+    if (!motDePasse) return json({ erreur: "Le cadenas n'a pas encore de mot de passe." }, 503);
+    if (typeof corps.motDePasse !== "string" || !egal(corps.motDePasse, motDePasse)) {
+      await env.PHOTOS.put(CLE_ESSAIS, new TextEncoder().encode(JSON.stringify({ ...essais, echecs: essais.echecs + 1 })));
+      return json({ erreur: "Mot de passe incorrect." }, 401);
+    }
+    const jeton = await signer({ k: "cadenas", m: await marque(motDePasse), exp: maintenant() + DUREE_JETON }, cleJeton(config));
+    return json({ jeton, verrouilles: [...await lireCaches(env)] });
+  }
+
+  if (!await sessionValide(env, config, corps.jeton)) return json({ erreur: "Session expirée." }, 401);
+  if (action === "etat") return json({ verrouilles: [...await lireCaches(env)] });
+  if (action !== "basculer") return json({ erreur: "Introuvable." }, 404);
+
+  const slug = String(corps.slug || "");
+  if (!SLUG.test(slug) || typeof corps.verrouille !== "boolean") return json({ erreur: "Requête illisible." }, 400);
+  const admin = config.comptes.find((c) => c.role === "admin") || config.comptes[0];
+  let apres = null;
+  let deja = false;
+  const r = await modifierDepot(config, github, {
+    modifier: (textes) => {
+      const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+      const { annonce } = trouverAnnonce(donnees, slug);
+      if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+      // Un mandat hors marché ne passe jamais par le cadenas, dans un sens ni dans l'autre.
+      if (annonce.prive) return { statut: 403, erreur: "Un mandat hors marché se gère dans la gestion." };
+      apres = donnees;
+      if (!masquerAnnonce(donnees, annonce, corps.verrouille)) {
+        deja = true;
+        return { statut: 200, erreur: "deja" };
+      }
+      return {
+        auteur: auteurDe(donnees, { courtier: admin.courtier }),
+        fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+        message: `Annonce ${slug} ${corps.verrouille ? "masquée" : "affichée de nouveau"} par le cadenas du site`,
+      };
+    },
+  });
+  if (r.erreur && !deja) return json({ erreur: r.erreur }, r.statut);
+  await ecrireCaches(env, apres);
+  return json({ slug, verrouille: corps.verrouille });
+}
+
+// ─── Sur chacun des trois sites ──────────────────────────────────
+//
+// GET  /__cadenas          → {session, verrouilles, cartes} ; sans cookie, {session: false}
+// POST /__cadenas          {motDePasse} : ouvre la session (cookie mp_cadenas)
+//                          {slug, verrouille} : verrouille ou déverrouille
+//
+// Les cartes des biens déjà masqués ne sont pas dans la grille publique : la
+// chaîne les range dans cadenas/cartes.json (scripts/myproperties-site-marbella.py),
+// que le worker ne sert jamais tel quel, seulement ici, à une session ouverte.
+
+export const CHEMIN_CADENAS = "/__cadenas";
+export const DOSSIER_CARTES = "/cadenas/";
+const COOKIE = "mp_cadenas";
+const GESTION = "https://gestion.fourseasonsproperties.ch";
+
+function cookie(request) {
+  for (const morceau of (request.headers.get("Cookie") || "").split(";")) {
+    const [cle, ...reste] = morceau.trim().split("=");
+    if (cle === COOKIE) return reste.join("=");
+  }
+  return "";
+}
+
+/** `gestionLocale` : la gestion du .ch, appelée sur place ; sinon, l'API du .ch par le réseau. */
+export async function cadenasSite(request, env, { admis, gestionLocale }) {
+  const url = new URL(request.url);
+  if (!await admis()) return json({ erreur: "Accès refusé." }, 401);
+  const appeler = async (action, corps) => {
+    const base = String(env.CADENAS_API || GESTION).replace(/\/$/, "");
+    const requete = new Request(base + ROUTE_CADENAS + action, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps),
+    });
+    try {
+      const r = gestionLocale ? await gestionLocale(requete) : await fetch(requete);
+      return { status: r.status, corps: await r.json().catch(() => ({})) };
+    } catch (e) {
+      console.error("cadenas", e.message);
+      return { status: 502, corps: { erreur: "Le cadenas ne répond pas." } };
+    }
+  };
+  const cartes = async () => {
+    const r = await env.ASSETS.fetch(new Request(new URL(DOSSIER_CARTES + "cartes.json", url)));
+    return r.ok ? r.json().catch(() => ({})) : {};
+  };
+  const effacer = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
+  const jeton = cookie(request);
+
+  if (request.method === "GET") {
+    if (!jeton) return json({ session: false });
+    const r = await appeler("etat", { jeton });
+    if (r.status !== 200) return avecCookie(json({ session: false }), effacer);
+    return json({ session: true, verrouilles: r.corps.verrouilles || [], cartes: await cartes() });
+  }
+  if (request.method !== "POST") return json({ erreur: "Introuvable." }, 404);
+  const origine = request.headers.get("Origin");
+  if (origine && origine !== url.origin) return json({ erreur: "Origine refusée." }, 403);
+  const corps = await request.json().catch(() => null);
+  if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
+
+  if ("motDePasse" in corps) {
+    const r = await appeler("entrer", { motDePasse: String(corps.motDePasse || "").slice(0, 200) });
+    if (r.status !== 200 || !r.corps.jeton) return json({ erreur: r.corps.erreur || "Mot de passe incorrect." }, r.status === 200 ? 502 : r.status);
+    return avecCookie(json({ session: true, verrouilles: r.corps.verrouilles || [], cartes: await cartes() }),
+      `${COOKIE}=${r.corps.jeton}; Path=/; HttpOnly; Secure; SameSite=Strict`);
+  }
+  if (!jeton) return json({ erreur: "Session expirée." }, 401);
+  const r = await appeler("basculer", { jeton, slug: corps.slug, verrouille: corps.verrouille });
+  const reponse = json(r.corps, r.status);
+  return r.status === 401 ? avecCookie(reponse, effacer) : reponse;
+}
+
+function avecCookie(reponse, valeur) {
+  reponse.headers.append("Set-Cookie", valeur);
+  return reponse;
+}
+
+// ─── Ce que voit le visiteur ─────────────────────────────────────
+
+const ACCUEILS = new Set(["/", "/index", "/index.html", "/en", "/en/", "/en/index", "/en/index.html"]);
+
+/** Le slug de la fiche demandée, dans l'une ou l'autre langue, ou null. */
+export function ficheDe(chemin) {
+  const m = /^(?:\/en)?\/property\/([a-z0-9-]+?)(?:\.html)?\/?$/.exec(chemin);
+  return m ? m[1] : null;
+}
+
+/** La page, sans les cartes des biens cachés si c'est un accueil. */
+export async function sansBiensCaches(reponse, env, url) {
+  if (!ACCUEILS.has(url.pathname) || reponse.status !== 200 || !(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
+  const caches = await lireCaches(env);
+  if (!caches.size) return reponse;
+  const html = (await reponse.text()).replace(
+    /<a\b[^>]*\bclass="mb-carte\b[^"]*"[^>]*\bhref="property\/([a-z0-9-]+)"[^>]*>[\s\S]*?<\/a>/g,
+    (carte, slug) => (caches.has(slug) ? "" : carte));
+  const entetes = new Headers(reponse.headers);
+  entetes.delete("Content-Length");
+  entetes.delete("ETag");
+  entetes.set("Cache-Control", "no-cache");
+  return new Response(html, { status: 200, headers: entetes });
+}

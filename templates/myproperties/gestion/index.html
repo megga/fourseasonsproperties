@@ -1896,7 +1896,7 @@ class Component extends DCLogic {
     if (kind === 'reference') { const b = this.get(ctx.bien); f = {reference:(b && b.ref) || '', referenceAvant:(b && b.ref) || '', enCours:false}; }
     if (kind === 'reglages') {
       // Les mots de passe enregistrés arrivent du serveur : celui du site, et ceux des biens privés.
-      f = {motDePasse:'', initial:'', biens:{}, charge:true, enCours:false, copie:false, copieBien:''};
+      f = {motDePasse:'', initial:'', cadenas:'', cadenasInitial:'', biens:{}, charge:true, enCours:false, copie:false, copieBien:''};
       this.K.portes.forEach(p => Object.assign(f, {['porte_' + p.site]:'Ouvert', ['porteInitiale_' + p.site]:'Ouvert', ['mdp_' + p.site]:'', ['mdpInitial_' + p.site]:''}));
       window.MPG_GESTION.acces().then(r => {
         // Les portes de fspdubai.com et fspmarbella.com (Greg, 14.11.2026) ; un mot de passe est proposé s'il n'y en a pas encore.
@@ -1907,7 +1907,7 @@ class Component extends DCLogic {
             ['mdp_' + p.site]:pm.motDePasse || window.MPG_GESTION.genererMotDePasse(), ['mdpInitial_' + p.site]:pm.motDePasse || ''});
         });
         this.setState(st => st.modal && st.modal.kind === 'reglages' ? {form:Object.assign({}, st.form, {motDePasse:r.site || '', initial:r.site || '', biens:r.biens || {},
-          ...portes, charge:false})} : {});
+          cadenas:r.cadenas || '', cadenasInitial:r.cadenas || '', ...portes, charge:false})} : {});
       }).catch(e => { this.setForm('charge', false); this.say(e.message); });
     }
     if (kind === 'recherche') {
@@ -2776,13 +2776,16 @@ class Component extends DCLogic {
         && (f['porte_' + p.site] !== f['porteInitiale_' + p.site] || (ferme(p) && f['mdp_' + p.site] !== f['mdpInitial_' + p.site])));
       const portesOk = portesChangees.every(p => !ferme(p) || mdpOk(f['mdp_' + p.site]));
       const changePorte = portesChangees.length > 0 && portesOk;
-      const change = changeSite || changePorte;
+      // Le cadenas des cartes des trois sites (Greg, 15.11.2026).
+      const changeCadenas = admin && !f.charge && mdpOk(f.cadenas) && f.cadenas !== f.cadenasInitial;
+      const change = changeSite || changePorte || changeCadenas;
       cfg = {title:'Réglages', sub:'', moyen:true, sansAnnuler:!change,
         cta:f.enCours ? 'Enregistrement…' : change ? 'Enregistrer' : 'Fermer', ctaOn:!f.enCours,
         fields:[
           ...(admin ? [partie('Mot de passe du site'), code('motDePasse', '', '/', {col:'1 / -1', hint:!f.charge && !f.initial ? 'L’actuel ne s’affiche pas ici : choisissez-en un nouveau.' : ''})] : []),
           ...(admin ? this.K.portes.flatMap(p => [partie('Site ' + p.nom), seg('porte_' + p.site, '', ['Ouvert', 'Mot de passe'], {col:'1 / -1'}),
             ...(ferme(p) ? [code('mdp_' + p.site, '', 'https://' + p.domaine, {col:'1 / -1'})] : [])]) : []),
+          ...(admin ? [partie('Cadenas des annonces'), code('cadenas', '', null, {col:'1 / -1'})] : []),
           partie('Biens privés'),
           lignes(prives.map(d => {
             const mdp = (f.biens || {})[d.slug] || '';
@@ -2799,8 +2802,9 @@ class Component extends DCLogic {
             .then(() => changeSite && G.motDePasseSite(f.motDePasse))
             // Une porte après l'autre : chacune réécrit le magasin des mots de passe.
             .then(() => changePorte && portesChangees.reduce((suite, p) => suite.then(() => G.porteSite(p.site, ferme(p), ferme(p) ? f['mdp_' + p.site] : '')), Promise.resolve()))
+            .then(() => changeCadenas && G.motDePasseCadenas(f.cadenas))
             .then(() => { done(); this.say(changePorte ? portesChangees.map(p => 'Site ' + p.nom + (ferme(p) ? ' sous mot de passe.' : ' ouvert à tous.')).join(' ') + ' Il s’applique tout de suite.'
-              : 'Mot de passe du site enregistré. Il s’applique tout de suite.'); })
+              : changeSite ? 'Mot de passe du site enregistré. Il s’applique tout de suite.' : 'Mot de passe du cadenas enregistré. Il s’applique tout de suite.'); })
             .catch(e => { this.setForm('enCours', false); this.say(e.message); });
         }};
     }

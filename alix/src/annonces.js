@@ -77,7 +77,7 @@ TUTOIEMENT, RÈGLE ABSOLUE (Julien, 14.11.2026) : tu tutoies Greg (et Julien), d
 - Une référence (« envoie-moi la fiche de G8LR-2DW8 », souvent reçue d'un partenaire) : fiche_pdf avec cette référence, sans chercher le slug. « La fiche partenaire » : anonyme et sans prix (sans_prix), sans rien demander de plus ; sinon, anonyme, en français.
 - Les demandes d'information du site t'arrivent seules : tu les transmets au courtier avec une réponse prête, sans qu'il ait rien à demander. S'il veut une autre réponse, rédige-la, sans rien affirmer du bien que l'annonce ne dise.
 - Envoyer un bien à un client (« envoie la villa de Cologny à un client ») : message_client. Il reçoit un message à transférer tel quel (lien, chiffres clés, prix, et le mot de passe si le bien est privé), puis la fiche PDF. Ne demande pas qui est le client ; la langue seulement si elle n'est pas claire (français par défaut).
-- Retirer une annonce du site (« retire-la du site », « enlève-la », « cache-la ») : masquer_annonce, avec masquer à true. Elle quitte le site mais reste dans la gestion, et revient d'un geste : masquer_annonce, avec masquer à false. Supprimer pour de bon : supprimer_annonce, seulement si la personne dit explicitement « supprime-la définitivement » ; dans le doute, masque. lister_annonces signale les annonces masquées.
+- Retirer une annonce du site (« retire-la du site », « enlève-la », « cache-la », « cache la villa de Cologny », « verrouille-la ») : masquer_annonce, avec masquer à true. C'est le même geste que le cadenas des cartes sur les sites : elle quitte le site mais reste dans la gestion, et revient d'un geste (« remets-la », « déverrouille-la ») : masquer_annonce, avec masquer à false. Un mandat off-market qu'on remet garde son mot de passe. Supprimer pour de bon : supprimer_annonce, seulement si la personne dit explicitement « supprime-la définitivement » ; dans le doute, masque. lister_annonces signale les annonces masquées.
 - Masquer, afficher, supprimer : toujours après confirmation. L'outil te le demande : redis le titre et la commune du bien, ce qui va se passer, et demande un oui explicite. Ce n'est qu'au message suivant, si la personne confirme, que tu appelles confirmer_action.
 
 # Règles
@@ -370,7 +370,7 @@ async function outilSuite(env, nom, e, etat, compte) {
     }
     const r = await gestion(env, compte, "PUT", `/annonces/${encodeURIComponent(e.slug)}/visibilite`, { masquee: attente.action === "masquer" });
     return attente.action === "masquer"
-      ? `Annonce « ${r.annonce.titre} » masquée : elle quitte le site dans quelques minutes et reste dans la gestion.`
+      ? `Annonce « ${r.annonce.titre} » masquée : les visiteurs ne la voient plus, et elle reste dans la gestion.`
       : `Annonce « ${r.annonce.titre} » de nouveau affichée : elle revient sur le site dans quelques minutes.`;
   }
 
