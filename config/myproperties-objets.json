@@ -5939,7 +5939,7 @@
       "localite_slug": "conches",
       "categorie_slug": "villas",
       "transaction": "vente",
-      "prix": "Prix sur demande",
+      "prix": "CHF 35’000’000.-",
       "reference": "M-24-009",
       "accroche": "Cette propriété unique est située à quelques minutes du centre-ville de Genève, sur la commune de Conches. L’environnement est exceptionnel : le calme est absolu, en bordure de l’Arve, et le lieu offre un dégagement et un ensoleillement optimal.",
       "description": [
@@ -6121,7 +6121,8 @@
           "The master bedroom",
           "The bathroom and its freestanding bath",
           "The indoor pool opening onto the grounds"
-        ]
+        ],
+        "prix": "CHF 35,000,000"
       }
     },
     {
