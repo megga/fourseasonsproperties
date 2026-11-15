@@ -2322,7 +2322,7 @@
           "La terrasse et sa vue sur les toits"
         ]
       ],
-      "prix": "Prix sur demande",
+      "prix": "CHF 17’000’000.-",
       "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Duplex penthouse on the right bank",
@@ -2377,7 +2377,8 @@
           "The terrace opening onto the living room",
           "The corner terrace",
           "The terrace and its view over the rooftops"
-        ]
+        ],
+        "prix": "CHF 17,000,000"
       }
     },
     {
