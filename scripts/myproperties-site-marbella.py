@@ -324,7 +324,8 @@ def fiche(relatif, annonce, langue, quartiers):
 def bienvenue(langue, prefixe):
     """L'écran de bienvenue (Julien, 13.11.2026), au style de la page du mot de passe du .ch.
 
-    La vidéo en plein écran, le titre et la phrase de la page du mot de passe,
+    La vidéo en plein écran, la phrase de la page du mot de passe (sans titre :
+    le nom est déjà dans le logo, Julien, 15.11.2026),
     en anglais quelle que soit la langue (Greg, 15.11.2026), un bouton « Enter ». Une fois par
     visite : le script qui suit le montre si la visite ne l'a pas encore vu,
     sans quoi (ou sans JavaScript) l'accueil s'affiche directement. La vidéo
@@ -335,13 +336,12 @@ def bienvenue(langue, prefixe):
     b = SITE.get("bienvenue")
     if not b:
         return ""
-    titre, phrase, bouton = ACCES.TITRE, ACCES.PHRASE, ACCES.BOUTON
+    phrase, bouton = ACCES.PHRASE, ACCES.BOUTON
     return f"""
 <div class="mb-bienvenue" lang="en" role="dialog" aria-modal="true" aria-labelledby="mb-bienvenue-titre" hidden>
 <video poster="/images/{b['affiche']}" autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="/videos/{b['video_mobile']}" media="(max-width: 820px)" type="video/mp4"><source src="/videos/{b['video']}" type="video/mp4"></video>
 <div class="mb-bienvenue-bas">
-<h2 id="mb-bienvenue-titre">{ESC(titre)}</h2>
-<p>{ESC(phrase)}</p>
+<h2 id="mb-bienvenue-titre">{ESC(phrase)}</h2>
 <button type="button">{ESC(bouton)}</button>
 </div>
 </div>

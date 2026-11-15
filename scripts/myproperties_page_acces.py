@@ -29,7 +29,6 @@ PHOTO = "images/charte/acces-geneve.jpg"
 # Les deux lignes des pages d'accueil des trois sites (Greg, 15.11.2026), en
 # anglais quelle que soit la langue : la page du mot de passe et l'écran de
 # bienvenue de Marbella. Exactement ces majuscules.
-TITRE = "Four Seasons Properties"
 PHRASE = "Where Elegance Meets Luxury Real Estate"
 LIBELLE = "Password"
 BOUTON = "Enter"
@@ -39,7 +38,8 @@ ACCES_STYLE = """
 .ac-fond::-webkit-media-controls-start-playback-button,.ac-fond::-webkit-media-controls{display:none!important;-webkit-appearance:none}
 @font-face{font-family:'FSP Poppins';font-weight:400;font-display:swap;src:url(/fonts/poppins-400-latin.woff2) format('woff2')}
 @font-face{font-family:'FSP Poppins';font-weight:500;font-display:swap;src:url(/fonts/poppins-500-latin.woff2) format('woff2')}
-/* Une seule ligne verticale (la marge du logo), l'échelle de l'écran de bienvenue : 40 (titre), 15 (phrase, champ), 12 (le reste). */
+@font-face{font-family:'FSP Serif';font-weight:400;font-display:swap;src:url(/fonts/instrument-serif-400-latin.woff2) format('woff2')}
+/* Une seule ligne verticale (la marge du logo), l'échelle de l'écran de bienvenue : 64 (la phrase, dans le sérif du logo), 15 (champ), 12 (le reste). Le nom est déjà dans le logo : pas de titre qui le redise (Julien, 15.11.2026). */
 :root{--ac-m:max(16px,4vw);--ac-encre:#0c1836}
 html,body{margin:0;height:100%;background:var(--ac-encre)}
 body{font-family:'FSP Poppins',system-ui,sans-serif;color:#fff;overflow:hidden}
@@ -50,15 +50,14 @@ body{font-family:'FSP Poppins',system-ui,sans-serif;color:#fff;overflow:hidden}
 .ac-barre img{display:block;width:351px;max-width:100%;height:auto}
 .ac-bas label,.ac-bas [type=submit],.ac-pied,.ac-bas .error-message-wrapper{font-size:12px;font-weight:500;letter-spacing:.04em}
 .ac-bas{position:fixed;z-index:2;left:var(--ac-m);right:var(--ac-m);bottom:84px}
-.ac-titre{margin:0;font-size:40px;font-weight:400;line-height:1.1;letter-spacing:.02em}
-.ac-phrase{margin:16px 0 32px;font-size:15px;line-height:1.6}
+.ac-phrase{margin:0 0 32px;max-width:900px;font-family:'FSP Serif',Georgia,serif;font-size:64px;font-weight:400;line-height:1.05;letter-spacing:0}
 .ac-bas .error-message-wrapper{display:none;margin-bottom:16px}
 .ac-bas form{width:min(420px,100%);display:grid;grid-template-columns:1fr auto;column-gap:16px;row-gap:8px;align-items:end}
 .ac-bas label{grid-column:1/-1}
 .ac-bas [type=password]{width:100%;font:inherit;font-size:15px;line-height:1.6;padding:8px 0;border:0;border-bottom:2px solid #fff;border-radius:0;background:transparent;color:#fff;outline:none}
 .ac-bas [type=submit]{font-family:inherit;padding:12px 28px;border:0;border-radius:0;background:#fff;color:var(--ac-encre);cursor:pointer}
 .ac-pied{position:fixed;z-index:2;left:var(--ac-m);right:var(--ac-m);bottom:28px;margin:0}
-@media(max-width:700px){.ac-titre{font-size:30px}.ac-fond{object-position:28% 30%}.ac-bas{bottom:112px}.ac-bas form{grid-template-columns:1fr;row-gap:16px}.ac-bas label{margin-bottom:-8px}.ac-bas [type=submit]{width:100%}}
+@media(max-width:700px){.ac-phrase{font-size:40px}.ac-fond{object-position:28% 30%}.ac-bas{bottom:112px}.ac-bas form{grid-template-columns:1fr;row-gap:16px}.ac-bas label{margin-bottom:-8px}.ac-bas [type=submit]{width:100%}}
 """
 
 
@@ -103,8 +102,7 @@ def refait(source, fond=None):
 <div class="ac-voile"></div>
 <header class="ac-barre"><a href="/"><img src="/images/charte/logo-dark-mode.svg" alt="Four Seasons Properties"/></a></header>
 <main class="ac-bas">
-<h1 class="ac-titre">{ESC(TITRE)}</h1>
-<p class="ac-phrase">{ESC(PHRASE)}</p>
+<h1 class="ac-phrase">{ESC(PHRASE)}</h1>
 <div class="error-message-wrapper"><div>{ESC(ERREUR)}</div></div>
 <form action="/__acces" id="acces" method="post" name="acces">
 <label for="pass">{ESC(LIBELLE)}</label>
