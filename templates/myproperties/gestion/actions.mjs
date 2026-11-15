@@ -30,6 +30,7 @@
 //   PUT    /api/gestion/acces/site                {motDePasse} → le mot de passe d'entrée du site (admin)
 //   GET    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} : le mot de passe d'un bien privé
 //   PUT    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} → bien privé ou public, son mot de passe
+//   …/clients, …/annonces/<slug>/prive            recherches des clients, propriétaire et partage (gestion/clients.mjs)
 //
 // Les mots de passe : Alix lit celui d'un bien privé, pour le courtier du bien
 // ou un admin, afin de le joindre au message à transférer à un client ; depuis
@@ -54,6 +55,7 @@ import { PORTES, cleAccesDe, ecrireAcces, ecrirePorte, erreurMotDePasse, lireAcc
 import { rangerRoute } from "./photos.mjs";
 import { videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
+import { clientsRoute, relevantDesClients } from "./clients.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 
@@ -63,6 +65,9 @@ const POIDS_ENVOI = 95 * 1024 * 1024; // sous la limite de 100 Mo d'une requête
 
 export async function actions(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
+
+  // Les recherches des clients, le propriétaire et le partage d'un bien : privés, chiffrés dans R2 (gestion/clients.mjs).
+  if (relevantDesClients(route)) return clientsRoute(request, env, route, config, session, github);
 
   if (route === "/acces" || route === "/acces/site" || /^\/acces\/porte\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
     return accesRoute(request, env, route, config, session, github);

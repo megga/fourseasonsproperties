@@ -244,6 +244,43 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   </sc-if>
 </sc-if>
 
+<sc-if value="{{ isRecherches }}">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:28px">
+    <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.05;white-space:nowrap">{{ rc.cntA }}<em style="color:#2a5db0;font-style:normal">{{ rc.cntB }}</em></div>
+    <button onClick="{{ rc.nouvelle }}" style="height:42px;padding:0 20px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;transition:background .3s ease-in-out" style-hover="background:#242f4a">Nouvelle recherche</button>
+  </div>
+  <sc-if value="{{ rc.charge }}"><div style="padding:60px 0;text-align:center;color:#787887">Chargement…</div></sc-if>
+  <sc-if value="{{ rc.vide }}"><div style="padding:60px 0;text-align:center;color:#787887">Aucune recherche.</div></sc-if>
+  <sc-for list="{{ rc.list }}" as="r" hint-placeholder-count="3">
+    <div style="border-bottom:1px solid #ece7e0">
+      <div onClick="{{ r.toggle }}" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:16px 0;cursor:pointer;transition:opacity .3s ease-in-out" style-hover="opacity:.72">
+        <div style="min-width:0">
+          <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:26px;line-height:1.05">{{ r.nom }}</div>
+          <div style="font-size:13px;color:#787887;margin-top:3px">{{ r.crit }}</div>
+        </div>
+        <span style="font-size:12.5px;padding:4px 11px;border-radius:8px;background:{{ r.nbg }};color:#0c1836;white-space:nowrap">{{ r.n }}</span>
+      </div>
+      <sc-if value="{{ r.open }}">
+        <div style="padding:0 0 22px">
+          <sc-if value="{{ r.hasContact }}"><div style="color:#51515c">{{ r.contact }}</div></sc-if>
+          <sc-if value="{{ r.hasNotes }}"><div style="color:#51515c;margin-top:6px;white-space:pre-line">{{ r.notes }}</div></sc-if>
+          <sc-for list="{{ r.biens }}" as="b" hint-placeholder-count="2">
+            <div onClick="{{ b.go }}" style="display:flex;align-items:center;gap:18px;padding:12px 0;cursor:pointer;transition:opacity .3s ease-in-out" style-hover="opacity:.72">
+              <div style="width:104px;height:76px;border-radius:10px;flex:none;background:#efeff3 url({{ b.photo }}) center/cover"></div>
+              <div style="min-width:0;flex:1"><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:22px;line-height:1.1">{{ b.titre }}</div><div style="font-size:13px;color:#787887;margin-top:3px">{{ b.loc }}, {{ b.price }}</div></div>
+              <sc-if value="{{ b.om }}"><span style="font-size:12.5px;padding:4px 11px;border-radius:8px;background:#e3efff;color:#0c1836">Off market</span></sc-if>
+            </div>
+          </sc-for>
+          <div style="display:flex;gap:10px;margin-top:14px">
+            <button onClick="{{ r.modifier }}" style="height:38px;padding:0 16px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;white-space:nowrap">Modifier</button>
+            <button onClick="{{ r.supprimer }}" style="height:38px;padding:0 16px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;white-space:nowrap;transition:color .3s ease-in-out" style-hover="color:#a3262a">Supprimer</button>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+  </sc-for>
+</sc-if>
+
 <sc-if value="{{ isFiche }}">
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px">
     <div onClick="{{ fiche.back }}" style="display:inline-flex;align-items:center;gap:10px;height:38px;padding:0 18px;white-space:nowrap;border:1px solid #d8d2c8;border-radius:99px;cursor:pointer;color:#0c1836;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">← Portefeuille</div>
@@ -328,6 +365,24 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
             <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836;margin-bottom:6px"><em style="color:#2a5db0;font-style:normal">Vidéos</em></div>
             <sc-for list="{{ fiche.vids }}" as="v" hint-placeholder-count="1"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;color:#0c1836"><span>{{ v.titre }}</span><span onClick="{{ v.retirer }}" style="color:#787887;cursor:pointer" style-hover="color:#b3243a">Retirer</span></div></sc-for>
             <div onClick="{{ fiche.addVid }}" style="display:inline-flex;align-items:center;height:38px;padding:0 16px;margin-top:8px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;cursor:pointer;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Ajouter une vidéo</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ fiche.hasPrive }}">
+          <div style="background:#ffffff;border-radius:14px;padding:24px 0 20px">
+            <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836;margin-bottom:6px"><em style="color:#2a5db0;font-style:normal">Propriétaire</em></div>
+            <sc-for list="{{ fiche.proprio }}" as="l" hint-placeholder-count="2"><div style="padding:4px 0;color:#0c1836">{{ l }}</div></sc-for>
+            <div onClick="{{ fiche.editProprio }}" style="display:inline-flex;align-items:center;height:38px;padding:0 16px;margin-top:8px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;cursor:pointer;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ fiche.proprioBtn }}</div>
+          </div>
+          <div style="background:#ffffff;border-radius:14px;padding:24px 0 20px">
+            <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836;margin-bottom:6px"><em style="color:#2a5db0;font-style:normal">Partage</em></div>
+            <sc-for list="{{ fiche.partage }}" as="l" hint-placeholder-count="1"><div style="padding:4px 0;color:#0c1836">{{ l }}</div></sc-for>
+            <div onClick="{{ fiche.editPartage }}" style="display:inline-flex;align-items:center;height:38px;padding:0 16px;margin-top:8px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;cursor:pointer;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Modifier</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ fiche.hasRech }}">
+          <div style="background:#ffffff;border-radius:14px;padding:24px 0 20px">
+            <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;font-weight:400;letter-spacing:-.01em;color:#0c1836;margin-bottom:6px"><em style="color:#2a5db0;font-style:normal">Recherches</em></div>
+            <sc-for list="{{ fiche.rech }}" as="r" hint-placeholder-count="2"><div onClick="{{ r.go }}" style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;color:#0c1836;cursor:pointer;transition:opacity .3s ease-in-out" style-hover="opacity:.72"><span>{{ r.nom }}</span><span style="color:#787887">→</span></div></sc-for>
           </div>
         </sc-if>
         <sc-if value="{{ fiche.hasOffre }}">
@@ -1646,7 +1701,7 @@ class Component extends DCLogic {
     {id:'q2', bien:'b06', ag:'pa4', agent:'dr', motif:'Acquéreur norvégien résident à Montreux depuis 2019, cherche une propriété avec vue sur le lac.', date:'2026-10-12', st:'ok'},
     {id:'q3', bien:'p6', ag:'pa3', agent:'md', motif:'Famille française, souhaite une résidence principale à Genève pour la rentrée 2027.', date:'2026-10-19', st:'pending'},
     {id:'q4', bien:'p7', ag:'pa2', agent:'ot', motif:'Couple d’expatriés, permis C, budget CHF 6 M.', date:'2026-10-16', st:'pending'}
-  ],omTab:'acces',rail:true,fp:0,D:null,role:'courtier',me:'cm',scope:'all',view:'dash',ficheId:null,ficheTab:'apercu',photo:0,menu:false,q:'',fPays:'',fCom:'',fCat:'',fSale:'',fAgent:'',sort:'recent',layout:'grille',sel:[],modal:null,form:{},toast:'',cq:'',cChal:'',cTab:'acheteurs',cOpen:null,wk:'2026-10-19',vOpen:null,dFilter:'tous',omSel:null,es:{commune:'Cologny',cat:'Villa',surf:400,terr:1500,etat:'Bon état',vue:true,piscine:false},esDone:false,esOpen:null,esHover:null,period:'12m',sAgent:'all',statsIn:true,tip:null,tipLast:null,tipM:null,tipMLast:null,drag:null,over:null,verrou:null,pSigned:false,prReady:false,prSc:false};
+  ],omTab:'acces',rail:true,fp:0,D:null,role:'courtier',me:'cm',scope:'all',view:'dash',ficheId:null,ficheTab:'apercu',photo:0,menu:false,q:'',fPays:'',fCom:'',fCat:'',fSale:'',fAgent:'',sort:'recent',layout:'grille',sel:[],modal:null,form:{},toast:'',cq:'',cChal:'',cTab:'acheteurs',cOpen:null,wk:'2026-10-19',vOpen:null,dFilter:'tous',omSel:null,es:{commune:'Cologny',cat:'Villa',surf:400,terr:1500,etat:'Bon état',vue:true,piscine:false},esDone:false,esOpen:null,esHover:null,period:'12m',sAgent:'all',statsIn:true,tip:null,tipLast:null,tipM:null,tipMLast:null,drag:null,over:null,verrou:null,pSigned:false,prReady:false,prSc:false,cli:null,rOpen:null};
 
   componentDidMount() {
     try { if (localStorage.getItem('mpg-rail') === '0') this.setState({rail:false}); } catch (e) {}
@@ -1656,7 +1711,7 @@ class Component extends DCLogic {
       window.addEventListener('message', this._mpMsg);
       try { const st = document.createElement('style'); st.textContent = '::-webkit-scrollbar{width:0;height:0}'; document.head.appendChild(st); } catch (e) {}
     }
-    const load = () => { if (window.MPG) { const G = window.MPG_GESTION || {}; this.setState({D: JSON.parse(JSON.stringify(window.MPG)), me: G.moi ? G.moi.courtier : this.state.me, scope: 'mine', view: 'portfolio'}, () => { if (emb) this.mpBoot(q); }); return true; } return false; };
+    const load = () => { if (window.MPG) { const G = window.MPG_GESTION || {}; this.setState({D: JSON.parse(JSON.stringify(window.MPG)), me: G.moi ? G.moi.courtier : this.state.me, scope: 'mine', view: 'portfolio'}, () => { if (emb) this.mpBoot(q); this.chargerClients(); }); return true; } return false; };
     if (!load()) { this._i = setInterval(() => { if (load()) clearInterval(this._i); }, 60); }
   }
   // Pilotage par une page parente (étude de cas) : adresse ?embed=1&v=…, puis messages {t:'mp', set, scroll, feat}.
@@ -1766,7 +1821,37 @@ class Component extends DCLogic {
   say(msg) { clearTimeout(this._tt); this.setState({toast: msg}); this._tt = setTimeout(() => this.setState({toast: ''}), 3400); }
   ev(D, t, bien, who) { D.events.unshift({d: D.today + ' ' + new Date().toTimeString().slice(0,5), who: who || this.state.me, t, bien}); }
   setForm(k, v) { this.setState(s => ({form: Object.assign({}, s.form, {[k]: v})})); }
-  go(view) { this.setState({view, ficheId:null, sel:[], modal:null, cOpen:null, vOpen:null, menu:false, q:'', statsIn:view !== 'stats', tip:null, tipM:null}); if (view === 'stats') { clearTimeout(this._si); this._si = setTimeout(() => this.setState({statsIn:true}), 160); } }
+  go(view) { this.setState({view, ficheId:null, sel:[], modal:null, cOpen:null, vOpen:null, menu:false, q:'', statsIn:view !== 'stats', tip:null, tipM:null}); if (view === 'stats') { clearTimeout(this._si); this._si = setTimeout(() => this.setState({statsIn:true}), 160); } if (view === 'recherches') this.chargerClients(); }
+  // Les recherches des clients, le propriétaire et le partage des biens (Greg, 15.11.2026) : privés, lus du serveur.
+  chargerClients() { const G = window.MPG_GESTION; if (!G || !G.clients || G.moi.via === 'alix') return; G.clients().then(r => this.setState({cli:r})).catch(e => this.say(e.message)); }
+  majCli(fn) { this.setState(s => { const c = JSON.parse(JSON.stringify(s.cli || {recherches:[], biens:{}})); fn(c); return {cli:c}; }); }
+  critTxt(c) {
+    c = c || {}; const p = [], n = x => this.n2(x), dev = c.devise || 'CHF', per = c.transaction === 'location' ? ' / ' + (c.periode || 'mois') : '';
+    if (c.transaction) p.push(c.transaction === 'location' ? 'Location' : 'Vente');
+    const T = {maison:'Maison', appartement:'Appartement', terrain:'Terrain', bureau:'Bureau'};
+    if ((c.types || []).length) p.push(c.types.map(t => T[t] || t).join(' ou '));
+    if ((c.communes || []).length) p.push(c.communes.join(', '));
+    if (c.budgetMin && c.budgetMax) p.push(dev + ' ' + n(c.budgetMin) + ' à ' + n(c.budgetMax) + per);
+    else if (c.budgetMax) p.push('jusqu’à ' + dev + ' ' + n(c.budgetMax) + per);
+    else if (c.budgetMin) p.push('dès ' + dev + ' ' + n(c.budgetMin) + per);
+    if (c.chambres) p.push(c.chambres + (c.chambres > 1 ? ' chambres' : ' chambre') + ' au moins');
+    if (c.surface) p.push(c.surface + ' m² au moins');
+    return p.join(', ');
+  }
+  vRecherches() {
+    const s = this.state, cli = s.cli;
+    if (!cli) return {charge:true, vide:false, list:[], cntA:'', cntB:'', nouvelle:() => this.openModal('recherche')};
+    const list = cli.recherches.map(r => {
+      const open = s.rOpen === r.id, biens = (r.biens || []).map(slug => this.get(slug)).filter(Boolean), cl = r.client || {};
+      const contact = [cl.telephone, cl.email].filter(Boolean).join(', ');
+      return {nom:cl.nom, crit:this.critTxt(r.criteres), contact, hasContact:!!contact, notes:r.notes || '', hasNotes:!!r.notes, open,
+        n:biens.length ? biens.length + (biens.length > 1 ? ' biens' : ' bien') : 'Aucun bien', nbg:biens.length ? '#e3efff' : '#efeff3',
+        toggle:() => this.setState({rOpen:open ? null : r.id}),
+        biens:biens.map(d => ({titre:d.titre, loc:d.commune, price:this.pTxt(d), photo:this.photo(d), om:!!d.offmarket, go:() => this.openFiche(d.id)})),
+        modifier:() => this.openModal('recherche', {id:r.id}), supprimer:() => this.openModal('supprimerRecherche', {id:r.id})};
+    });
+    return {list, vide:!list.length, charge:false, cntA:list.length + ' ', cntB:list.length > 1 ? 'recherches' : 'recherche', nouvelle:() => this.openModal('recherche')};
+  }
   // Le site d'un bien : Marbella et Dubaï ont le leur (les adresses pages.dev en
   // attendant fspmarbella.com et fspdubai.com : à changer ici aussi), le reste est
   // sur le site suisse. Le slug d'un bien commence par sa commune.
@@ -1825,6 +1910,15 @@ class Component extends DCLogic {
           ...portes, charge:false})} : {});
       }).catch(e => { this.setForm('charge', false); this.say(e.message); });
     }
+    if (kind === 'recherche') {
+      const r = ((s.cli || {}).recherches || []).find(x => x.id === ctx.id) || {}, c = r.client || {}, k = r.criteres || {}, nb = x => (x ? String(x) : '');
+      f = {nom:c.nom || '', telephone:c.telephone || '', email:c.email || '', transaction:k.transaction === 'location' ? 'Location' : 'Vente',
+        communes:(k.communes || []).join(', '), types:(k.types || []).slice(), budgetMin:nb(k.budgetMin), budgetMax:nb(k.budgetMax), devise:k.devise || 'CHF',
+        periode:k.periode || 'mois', chambres:nb(k.chambres), surface:nb(k.surface), notes:r.notes || '', enCours:false};
+    }
+    if (kind === 'supprimerRecherche') f = {enCours:false};
+    if (kind === 'proprietaire') { const p = (((s.cli || {}).biens || {})[ctx.bien] || {}).proprietaire || {}; f = {nom:p.nom || '', telephone:p.telephone || '', email:p.email || '', adresse:p.adresse || '', enCours:false}; }
+    if (kind === 'partage') { const p = (((s.cli || {}).biens || {})[ctx.bien] || {}).partage || {}; f = {mode:p.mode === 'partage' ? 'Partagé' : 'En direct', agence:p.agence || '', agent:p.agent || '', contact:p.contact || '', enCours:false}; }
     if (kind === 'document') f = {fichier:null, titre:'Plaquette', titreEn:'Brochure', enCours:false};
     if (kind === 'video') f = {fichier:null, titre:'Visite', titreEn:'Tour', enCours:false};
     if (kind === 'retirerVideo') f = {enCours:false};
@@ -1849,12 +1943,14 @@ class Component extends DCLogic {
     v.isDash = vw === 'dash' && nf; v.isPortfolio = vw === 'portfolio' && nf; v.isFiche = !!s.ficheId;
     v.isPipeline = vw === 'pipeline' && nf; v.isContacts = vw === 'contacts' && nf; v.isAgenda = vw === 'agenda' && nf;
     v.isDocs = vw === 'docs' && nf; v.isOm = vw === 'offmarket' && nf; v.isEstim = vw === 'estim' && nf; v.isNet = vw === 'reseau' && nf;
+    v.isRecherches = vw === 'recherches' && nf;
     const sv = (this.props || {}).statsVersion || 'Refonte';
     v.isStats = vw === 'stats' && nf && sv !== 'Actuelle'; v.isStatsOld = vw === 'stats' && nf && sv === 'Actuelle';
     if (s.role === 'courtier') {
       v.sh = this.vShell();
       if (v.isDash) v.dash = this.vDash();
       if (v.isPortfolio) v.pf = this.vPortfolio();
+      if (v.isRecherches) v.rc = this.vRecherches();
       if (v.isFiche) v.fiche = this.vFiche();
       if (v.isPipeline) v.pl = this.vPipeline();
       if (v.isContacts) v.ct = this.vContacts();
@@ -1880,11 +1976,11 @@ class Component extends DCLogic {
       offmarket: this.all().filter(d => d.offmarket && this.inScope(d.agent)).length,
       reseau: s.netReqs.filter(q => q.st === 'pending' && s.netPub.includes(q.bien)).length
     };
-    const N = [['h','Biens'],['portfolio','Portefeuille']];
+    const N = [['h','Biens'],['portfolio','Portefeuille'],['h','Clients'],['recherches','Recherches']];
     const act = id => s.ficheId ? id === 'portfolio' : s.view === id;
     // Portefeuille : actif sans pays choisi ; un clic montre tous les pays.
     const actif = id => act(id) && !(id === 'portfolio' && s.fPays && !s.ficheId);
-    const nav = N.map(n => n[0] === 'h' ? {isHead:true, label:n[1]} : {isItem:true, label:n[1], ic:this.K.ic[n[0]], count:cnt[n[0]] || '', hasCount:!!cnt[n[0]], abg: actif(n[0]) ? 'rgba(255,255,255,.14)' : 'transparent', fs:'normal', fz:23, pl:0, bar: actif(n[0]) ? 18 : 0, gap: actif(n[0]) ? 10 : 0, fg: actif(n[0]) ? '#ffffff' : '#a9b4cf', go: () => { this.go(n[0]); if (n[0] === 'portfolio') this.setState({fPays:'', fCom:''}); }});
+    const nav = N.map(n => n[0] === 'h' ? {isHead:true, label:n[1]} : {isItem:true, label:n[1], ic:this.K.ic[n[0] === 'recherches' ? 'contacts' : n[0]], count:cnt[n[0]] || '', hasCount:!!cnt[n[0]], abg: actif(n[0]) ? 'rgba(255,255,255,.14)' : 'transparent', fs:'normal', fz:23, pl:0, bar: actif(n[0]) ? 18 : 0, gap: actif(n[0]) ? 10 : 0, fg: actif(n[0]) ? '#ffffff' : '#a9b4cf', go: () => { this.go(n[0]); if (n[0] === 'portfolio') this.setState({fPays:'', fCom:''}); }});
     // Les pays du portefeuille, sous Portefeuille (Julien, 13.11.2026) : la Suisse d'abord.
     const enPf = this.all().filter(d => this.inScope(d.agent) && ['Mandat signé','En commercialisation','Offre en cours','Masquée'].includes(d.stage));
     const paysPf = [...new Set(enPf.map(d => d.pays).filter(Boolean))].sort((a, b) => (a === 'Suisse' ? -1 : b === 'Suisse' ? 1 : a.localeCompare(b, 'fr')));
@@ -1894,7 +1990,7 @@ class Component extends DCLogic {
       const n = enPf.filter(d => d.pays === p).length;
       return {isItem:true, label:p, count:n, hasCount:n > 0, fs:'normal', fz:16, pl:18, bar: on ? 12 : 0, gap: on ? 8 : 0, fg: on ? '#ffffff' : '#a9b4cf', go: () => { this.go('portfolio'); this.setState({fPays:p, fCom:''}); }};
     }));
-    const titles = {dash:'Tableau de bord', agenda:'Agenda des visites', pipeline:'Pipeline des mandats', contacts:'Contacts et acheteurs', portfolio:'Portefeuille', offmarket:'Off-market', reseau:'Réseau off-market', docs:'Documents et mandats', estim:'Estimation', stats:'Statistiques'};
+    const titles = {dash:'Tableau de bord', agenda:'Agenda des visites', pipeline:'Pipeline des mandats', contacts:'Contacts et acheteurs', portfolio:'Portefeuille', offmarket:'Off-market', reseau:'Réseau off-market', docs:'Documents et mandats', estim:'Estimation', stats:'Statistiques', recherches:'Recherches clients'};
     return {
       isAdmin:!!window.MPG_GESTION && window.MPG_GESTION.moi.role === 'admin' && window.MPG_GESTION.moi.via !== 'alix', motSite:() => this.openModal('motSite'),
       hasReglages:!!window.MPG_GESTION && window.MPG_GESTION.moi.via !== 'alix', reglages:() => this.openModal('reglages'),
@@ -2020,6 +2116,11 @@ class Component extends DCLogic {
     hist.sort((a, b) => a.d < b.d ? 1 : -1);
     const o = f.offre ? {montant:this.chf(f.offre.montant), who:(this.ct(f.offre.contact) || {}).nom, echeance:this.dt(f.offre.echeance), date:this.dt(f.offre.date), statut:f.offre.statut} : null;
     const isOm = !!f.offmarket;
+    // Le privé du bien (propriétaire, partage) et les recherches des clients qui lui correspondent.
+    const cli = s.cli, pv = (cli && cli.biens[f.id]) || {}, pr = pv.proprietaire || {}, pa = pv.partage || {mode:'direct'};
+    const proprio = [pr.nom, pr.telephone, pr.email, ...String(pr.adresse || '').split('\n')].filter(Boolean);
+    const partage = pa.mode === 'partage' ? ['Partagé', [pa.agence, pa.agent].filter(Boolean).join(', '), pa.contact].filter(Boolean) : ['En direct'];
+    const rech = cli ? cli.recherches.filter(r => (r.biens || []).includes(f.id)).map(r => ({nom:(r.client || {}).nom, go:() => { this.go('recherches'); this.setState({rOpen:r.id}); }})) : [];
     const menu = [
       {label:'Partager en co-courtage', sub:'Confrère ou réseau, avec répartition', go:() => this.openModal('cocourt', {dossier:f.id})}
     ];
@@ -2064,6 +2165,9 @@ class Component extends DCLogic {
       vids:((((window.MPG_GESTION || {}).annonces || {})[f.slug] || {}).videos || []).map((v, i) => ({titre:v[1] || 'Vidéo', retirer:() => this.openModal('retirerVideo', {bien:f.id, numero:i + 1, titre:v[1] || 'Vidéo'})})),
       addVid:() => this.openModal('video', {bien:f.id}), retirer:() => this.openModal('retirer', {bien:f.id}),
       planVisit:() => this.openModal('visit', {bien:f.id}), shareCo:() => this.openModal('cocourt', {dossier:f.id}), isOmDossier:isOm,
+      hasPrive:!!cli && this.peutModifier(f), proprio:proprio.length ? proprio : ['Non renseigné'], proprioBtn:proprio.length ? 'Modifier' : 'Renseigner', partage,
+      editProprio:() => this.openModal('proprietaire', {bien:f.id}), editPartage:() => this.openModal('partage', {bien:f.id}),
+      rech, hasRech:rech.length > 0,
       stage_go:null
     };
   }
@@ -2854,6 +2958,59 @@ class Component extends DCLogic {
               this.setState({ficheId:null}); done(); this.say('Annonce supprimée. Le site sera à jour dans quelques minutes.');
             }).catch(echec);
           }};
+      }
+    }
+    // Les recherches des clients, le propriétaire et le partage d'un bien (gestion/clients.mjs).
+    if (m.kind === 'recherche') {
+      const G = window.MPG_GESTION, loc = f.transaction === 'Location', nb = k => (String(f[k] || '').replace(/\D/g, '') ? +String(f[k]).replace(/\D/g, '') : null);
+      const types = [['maison','Maison'],['appartement','Appartement'],['terrain','Terrain'],['bureau','Bureau']].map(x => { const on = (f.types || []).includes(x[0]);
+        return {l:x[1], bg:on ? '#0c1836' : '#fff', fg:on ? '#fff' : '#0c1836', bd:on ? '#0c1836' : '#e2ddd5', click:() => this.setForm('types', on ? f.types.filter(t => t !== x[0]) : (f.types || []).concat(x[0]))}; });
+      cfg = {title:m.id ? 'Modifier la recherche' : 'Nouvelle recherche', sub:'', cta:f.enCours ? 'Enregistrement…' : 'Enregistrer', ctaOn:!f.enCours && !!String(f.nom || '').trim(),
+        fields:[
+          inp('nom', 'Client'), inp('telephone', 'Téléphone', {col:'span 1', itype:'tel'}), inp('email', 'E-mail', {col:'span 1', itype:'email'}),
+          seg('transaction', 'Transaction', ['Vente', 'Location'], {col:'span 1'}), seg('devise', 'Devise', ['CHF', 'EUR', 'AED'], {col:'span 1'}),
+          inp('communes', 'Communes ou zones', {ph:'Ex. Cologny, Vandœuvres'}),
+          fld({isSeg:true, label:'Type', options:types}),
+          inp('budgetMin', 'Budget minimum', {itype:'number', col:'span 1'}), inp('budgetMax', 'Budget maximum', {itype:'number', col:'span 1'}),
+          ...(loc ? [seg('periode', 'Période du loyer', ['mois', 'semaine', 'jour', 'an'])] : []),
+          inp('chambres', 'Chambres au moins', {itype:'number', col:'span 1'}), inp('surface', 'Surface au moins (m²)', {itype:'number', col:'span 1'}),
+          fld({isArea:true, label:'Notes', rows:4, value:f.notes || '', onChange:e => this.setForm('notes', e.target.value)})
+        ],
+        onCta:() => {
+          const corps = {client:{nom:f.nom, telephone:f.telephone, email:f.email}, notes:f.notes,
+            criteres:{transaction:loc ? 'location' : 'vente', communes:String(f.communes || '').split(',').map(x => x.trim()).filter(Boolean), types:f.types || [],
+              budgetMin:nb('budgetMin'), budgetMax:nb('budgetMax'), devise:f.devise, periode:loc ? f.periode : null, chambres:nb('chambres'), surface:nb('surface')}};
+          this.setForm('enCours', true);
+          G.enregistrerRecherche(m.id || null, corps).then(r => {
+            this.majCli(c => { const i = c.recherches.findIndex(x => x.id === r.id); if (i >= 0) c.recherches[i] = r; else c.recherches.unshift(r); });
+            this.setState({rOpen:r.id}); done(); this.say('Recherche enregistrée.');
+          }).catch(e => { this.setForm('enCours', false); this.say(e.message); });
+        }};
+    }
+    if (m.kind === 'supprimerRecherche') {
+      const r = ((s.cli || {}).recherches || []).find(x => x.id === m.id) || {};
+      cfg = {title:'Supprimer la recherche ?', sub:(r.client || {}).nom || '', danger:true, cta:f.enCours ? 'Suppression…' : 'Supprimer', ctaOn:!f.enCours, fields:[],
+        onCta:() => {
+          this.setForm('enCours', true);
+          window.MPG_GESTION.supprimerRecherche(m.id).then(() => { this.majCli(c => { c.recherches = c.recherches.filter(x => x.id !== m.id); }); done(); this.say('Recherche supprimée.'); })
+            .catch(e => { this.setForm('enCours', false); this.say(e.message); });
+        }};
+    }
+    if (m.kind === 'proprietaire' || m.kind === 'partage') {
+      const b = this.get(m.bien), partage = f.mode === 'Partagé';
+      const fini = (r, msg) => { this.majCli(c => { c.biens[m.bien] = {proprietaire:r.proprietaire, partage:r.partage}; }); done(); this.say(msg); };
+      const echec = e => { this.setForm('enCours', false); this.say(e.message); };
+      if (m.kind === 'proprietaire') {
+        cfg = {title:'Propriétaire', sub:b ? b.titre + ', ' + b.commune : '', cta:f.enCours ? 'Enregistrement…' : 'Enregistrer', ctaOn:!f.enCours,
+          fields:[inp('nom', 'Nom'), inp('telephone', 'Téléphone', {col:'span 1', itype:'tel'}), inp('email', 'E-mail', {col:'span 1', itype:'email'}),
+            fld({isArea:true, label:'Adresse', rows:3, value:f.adresse || '', onChange:e => this.setForm('adresse', e.target.value)})],
+          onCta:() => { this.setForm('enCours', true); window.MPG_GESTION.enregistrerPrive(m.bien, {proprietaire:{nom:f.nom, telephone:f.telephone, email:f.email, adresse:f.adresse}}).then(r => fini(r, 'Propriétaire enregistré.')).catch(echec); }};
+      } else {
+        cfg = {title:'Partage', sub:b ? b.titre + ', ' + b.commune : '', cta:f.enCours ? 'Enregistrement…' : 'Enregistrer',
+          ctaOn:!f.enCours && (!partage || !!(String(f.agence).trim() || String(f.agent).trim())),
+          fields:[seg('mode', 'Mandat', ['En direct', 'Partagé']),
+            ...(partage ? [inp('agence', 'Agence', {col:'span 1'}), inp('agent', 'Agent', {col:'span 1'}), inp('contact', 'Contact', {ph:'Téléphone ou e-mail'})] : [])],
+          onCta:() => { this.setForm('enCours', true); window.MPG_GESTION.enregistrerPrive(m.bien, {partage:partage ? {mode:'partage', agence:f.agence, agent:f.agent, contact:f.contact} : {mode:'direct'}}).then(r => fini(r, 'Partage enregistré.')).catch(echec); }};
       }
     }
     if (m.kind === 'prix') {
