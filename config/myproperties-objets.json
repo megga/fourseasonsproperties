@@ -4504,7 +4504,7 @@
       "localite_slug": "cologny",
       "categorie_slug": "villas",
       "transaction": "vente",
-      "prix": "Prix sur demande",
+      "prix": "CHF 2’000’000.-",
       "reference": "4730",
       "accroche": "Située au sein d’un domaine privé, cette villa contemporaine offre un panorama exceptionnel sur le lac Léman et les montagnes du Jura, avec un véritable effet « balcon » sur le lac. Ses volumes généreux, sa luminosité et ses finitions haut de gamme en font une propriété rare.",
       "description": [
@@ -4769,7 +4769,8 @@
           "The spirits cellar and its lounge",
           "The garage",
           "The drawing room and its library"
-        ]
+        ],
+        "prix": "CHF 2,000,000"
       }
     },
     {
