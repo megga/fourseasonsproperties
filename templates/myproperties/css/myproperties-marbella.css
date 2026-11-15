@@ -87,6 +87,18 @@ body {
   max-width: 100%;
 }
 
+/* Sur téléphone, FR EN se resserre pour laisser au logo toute la largeur
+ * possible ; 32 px de haut ne tiennent pas à côté de FR EN à 375 px. */
+@media (max-width: 480px) {
+  .mb-barre-dedans {
+    gap: 12px;
+  }
+  .mb-barre .mb-langue-haut {
+    gap: 10px;
+    letter-spacing: .02em;
+  }
+}
+
 .mb-page {
   padding: 24px max(16px, env(safe-area-inset-right, 0px)) 72px max(16px, env(safe-area-inset-left, 0px));
   color: var(--mb-encre);
@@ -124,12 +136,6 @@ body {
 
 .mb-tri[hidden] {
   display: none;
-}
-
-/* Le prix d'une carte : ces deux règles venaient de l'ancienne fourchette de
- * prix, qui portait le même nom ; elles restent pour que la carte ne bouge pas. */
-.mb-ligne .mb-prix {
-  display: flex;
 }
 
 /* La fourchette de prix, sur le modèle de RealAdvisor (Greg, 15.11.2026) : un
@@ -314,9 +320,6 @@ body {
     width: auto;
     max-width: none;
     padding: 24px 16px;
-  }
-  .mb-ligne .mb-prix {
-    width: 100%;
   }
 }
 
@@ -530,8 +533,12 @@ body {
   height: 15px;
 }
 
+/* Le prix d'une carte reste à droite, sur ordinateur comme sur téléphone,
+   pour laisser toute la place au lieu (Julien, 15.11.2026). */
 .mb-prix {
-  margin: 0;
+  flex: none;
+  margin: 0 0 0 auto;
+  text-align: right;
   font-size: 16px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -782,11 +789,16 @@ body {
   right: 0;
   background: transparent;
 }
+/* L'écran de bienvenue est en anglais seulement : sans FR EN (la grille le garde). */
+.mb-accueilli .mb-langue-haut {
+  visibility: hidden;
+}
 .mb-bienvenue {
   position: fixed;
   z-index: 10;
   inset: 0;
-  background: #ffffff;
+  /* Le bleu du site sous la vidéo : si elle et son affiche manquent, le texte blanc reste lisible. */
+  background: #0c1836;
   color: #ffffff;
   font-family: 'FSP Poppins', system-ui, sans-serif;
 }
@@ -825,18 +837,27 @@ body {
   flex-direction: column;
   align-items: flex-start;
 }
+/* La phrase seule, en grand, dans le sérif du logo : le nom est déjà dans
+   le logo (Julien, 15.11.2026). */
+@font-face {
+  font-family: 'FSP Serif';
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/instrument-serif-400-latin.woff2) format('woff2');
+}
 .mb-bienvenue h2 {
   margin: 0;
-  max-width: 760px;
-  font-size: 40px;
+  max-width: 900px;
+  font-family: 'FSP Serif', Georgia, serif;
+  font-size: 64px;
   font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: .02em;
+  line-height: 1.05;
+  letter-spacing: 0;
 }
-.mb-bienvenue p {
-  margin: 16px 0 0;
-  font-size: 15px;
-  line-height: 1.6;
+@media (max-width: 700px) {
+  .mb-bienvenue h2 {
+    font-size: 40px;
+  }
 }
 /* Le bouton « Entrer » : plus de rectangle blanc (Greg, 14.11.2026), un filet
    blanc sur la vidéo, rempli du bleu du site au survol. */
