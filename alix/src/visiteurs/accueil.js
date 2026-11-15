@@ -5,6 +5,12 @@
 // Il finit par sa question : rien ne le complète (Greg, 15.11.2026, après un
 // « Good morning! I can also put you in touch with Greg… » ajouté derrière).
 //
+// Le code l'envoie lui-même (Julien, 15.11.2026), au premier message d'une
+// conversation, dès que la langue est sûrement le français ou l'anglais : le
+// modèle ne le recopie plus. Dans une autre langue, Greg n'a pas de texte :
+// le modèle le traduit fidèlement (consigne), pour répondre dans la langue de
+// la personne plutôt qu'en anglais.
+//
 // Le prénom : celui que la personne donne prime ; sinon celui du nom de son
 // profil WhatsApp (meta.js, contacts[].profile.name), seulement s'il ressemble
 // à un vrai prénom : ni surnom, ni émoji, ni nom d'entreprise.
@@ -59,11 +65,48 @@ export function ligneProfil(profil) {
   return "Son profil WhatsApp ne donne pas de prénom (un surnom, une entreprise ou des signes) : aucun nom tant qu'elle ne s'est pas présentée.";
 }
 
+// La langue de l'accueil, seulement si elle est sûre ; sinon null (le modèle).
+const MOTS_FR = /[àâçéèêëîïôûùüÿœ]|\b(le|la|les|des|du|est|vous|je|nous|une|pour|avec|dans|sur|pas|bonjour|bonsoir|salut|coucou|merci|c'est|j'ai|cherche|appartement|maison|acheter|louer|vendre)\b/gi;
+const MOTS_EN = /\b(the|and|you|your|is|are|for|with|this|that|hello|hi|hey|good morning|good afternoon|good evening|thanks|thank you|it's|i'm|i am|have|will|looking|want|buy|rent|sell|house|flat|apartment)\b/gi;
+const MOTS_AUTRES = /[¿¡ñßäöåøæąęłńśźżčřšž]|\b(hola|gracias|buenos|buenas|quiero|busco|una|el|los|las|ciao|buongiorno|grazie|cerco|guten|hallo|ich|und|suche|danke|ola|olá|obrigad[oa]|privet|merhaba|salam|marhaba)\b/gi;
+
+export function langueAccueil(texte) {
+  const t = String(texte ?? "");
+  const fr = (t.match(MOTS_FR) || []).length, en = (t.match(MOTS_EN) || []).length, autres = (t.match(MOTS_AUTRES) || []).length;
+  if (autres >= Math.max(fr, en) && autres > 0) return null;
+  if (fr > en) return "fr";
+  if (en > fr) return "en";
+  return null;
+}
+
 // La question qui clôt l'accueil, dans les deux langues.
 const FIN_ACCUEIL = /Are you looking to buy, rent or sell\?|Souhaitez-vous acheter, louer ou vendre un bien \?/;
 const SALUT = /^[\s\p{P}\p{S}]*(hi|hello|hey|hola|bonjour|bonsoir|salut|coucou|good (morning|afternoon|evening)|buenos d[ií]as|buenas( tardes| noches)?)\b[\s\p{P}\p{S}]*(greg|alix)?[\s\p{P}\p{S}]*$/iu;
 // Un paragraphe qui redit l'accueil : une salutation, la mise en relation, la question.
 const REDIT = /^\W*(good (morning|afternoon|evening)|hello|hi|bonjour|bonsoir)\b|put you in touch|connect you (directly )?with greg|mettre (directement )?en relation|buy, rent or sell|acheter, louer ou vendre/i;
+
+/** Une simple salutation (« Hello », « Bonjour Alix ! ») : l'accueil y répond seul. */
+export const estSalutation = (texte) => SALUT.test(String(texte ?? "").trim());
+
+// Ce qui, dans la réponse du modèle, redit l'accueil que le code vient d'envoyer.
+const REDIT_ACCUEIL = /I'm Alix, Greg's assistant|je suis Alix, l'assistante de Greg|put you in touch|connect you (directly )?with greg|mettre (directement )?en relation|buy, rent or sell|acheter, louer ou vendre/i;
+const SALUT_EN_TETE = /^(good (morning|afternoon|evening)|hello|hi|hey|bonjour|bonsoir|salut)\b[^,.!?\n]{0,30}[,.!]\s*/i;
+
+/**
+ * La réponse du modèle, après l'accueil que le code a déjà envoyé : sans ce qui
+ * le redit (ses paragraphes, la mise en relation, sa question), sans salutation
+ * en tête. Vide s'il ne reste rien.
+ */
+export function apresAccueil(reponse) {
+  return String(reponse ?? "").split(/\n\s*\n/).map((p) => p.trim())
+    .filter((p) => p && !REDIT_ACCUEIL.test(p))
+    .map((p, i) => {
+      if (i) return p;
+      const reste = p.replace(SALUT_EN_TETE, "");
+      return reste === p ? p : reste.charAt(0).toLocaleUpperCase("fr") + reste.slice(1);
+    })
+    .filter(Boolean).join("\n\n");
+}
 
 /**
  * Rien ne complète l'accueil en doublon : après sa question, ni salutation, ni

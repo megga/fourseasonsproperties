@@ -493,9 +493,14 @@ outils seulement :
   avec un identifiant ; Greg répond en mots, son Alix appelle
   `repondre_visiteur`, et la réponse part au visiteur.
 
-**L'accueil** (Greg, 15.11.2026) : au premier message, Alix écrit mot pour mot
-le texte de Greg, en trois paragraphes, en anglais ou en français (dans une
-autre langue, fidèlement traduit) ; il finit par « Are you looking to buy, rent
+**L'accueil** (Greg, 15.11.2026) : au premier message, le code envoie lui-même
+le texte de Greg, mot pour mot, en trois paragraphes, en anglais ou en français
+quand la langue est sûre (`langueAccueil`), avec le prénom du profil seulement
+s'il est valide ; le modèle ne le recopie plus. Dans une autre langue, Greg n'a
+pas de texte : le modèle le traduit fidèlement, pour répondre dans la langue de
+la personne. À une simple salutation, l'accueil part seul, sans modèle ; à une
+vraie demande, l'accueil puis la réponse du modèle, sans ce qui redit l'accueil
+(`apresAccueil`). Il finit par « Are you looking to buy, rent
 or sell? » / « Souhaitez-vous acheter, louer ou vendre un bien ? ». Les textes
 sont dans `alix/src/visiteurs/accueil.js` (`ACCUEIL_EN`, `ACCUEIL_FR`). Rien ne
 le complète en doublon : à une simple salutation, l'accueil seul ; à une vraie

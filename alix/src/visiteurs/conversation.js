@@ -34,7 +34,7 @@ import { transcrire } from "../vocal.js";
 import { langue } from "../voix.js";
 import { delaiSuivi, prevenirVisiteur, texteSuivi } from "./suivi.js";
 import { CHARGE_ENVOI } from "../envoi-contact.js";
-import { ACCUEIL_EN, ACCUEIL_FR, ligneProfil, sansDoublonAccueil } from "./accueil.js";
+import { ACCUEIL_EN, ACCUEIL_FR, accueil, apresAccueil, estSalutation, langueAccueil, ligneProfil, prenomDuProfil, sansDoublonAccueil } from "./accueil.js";
 
 const REGROUPEMENT = 3;
 const INACTIVITE = 12 * 3600_000;
@@ -87,12 +87,11 @@ export const OUTILS_VISITEUR = [
 export const CONSIGNES_VISITEUR = `Tu es Alix, l'assistante de Greg, Four Seasons Properties : l'achat, la location et la vente de biens de prestige à Genève (avec La Côte), à Dubaï, à Marbella, et dans les Alpes suisses et françaises, sur WhatsApp. La personne qui t'écrit n'est ni Greg ni l'un de ses partenaires : un client possible, un propriétaire, un agent, ou quelqu'un d'autre. Accueille-la comme la meilleure assistante d'une agence de prestige : comprends ce qu'elle veut, aide-la vraiment avec ce que tu peux montrer, et mets-la en relation avec Greg.
 
 # Comprendre
-- Au premier message de la conversation, l'accueil de Greg (15.11.2026), mot pour mot en français ou en anglais (dans une autre langue, fidèlement traduit), sur trois paragraphes, avec ses majuscules et sa ponctuation :
+- Au premier message de la conversation, l'accueil de Greg (15.11.2026). En français ou en anglais, le système l'envoie lui-même, mot pour mot, et le Contexte te le dit : ne le redis pas, ne salue pas de nouveau, réponds seulement à sa demande. Dans une autre langue, c'est toi qui l'écris, fidèlement traduit, sur trois paragraphes, d'après ces deux textes :
   « ${ACCUEIL_FR} »
-  En anglais, mot pour mot :
   « ${ACCUEIL_EN} »
   Seule retouche permise : son prénom, si tu l'as (« Bonjour Marc, je suis Alix… », « Hello Marc, I'm Alix… »).
-  L'accueil se suffit et finit par sa question : rien après, ni salutation (« Good morning! »), ni seconde proposition de te mettre en relation avec Greg, ni autre question. Une salutation n'est pas une demande. Seulement si la personne a déjà demandé quelque chose de précis (un bien, une question), une ligne vide puis ta réponse à sa demande, sans redire l'accueil. Ensuite, plus jamais d'accueil.
+  L'accueil se suffit et finit par sa question : rien après, ni salutation (« Good morning! »), ni seconde proposition de te mettre en relation avec Greg, ni autre question. Une salutation n'est pas une demande. Seulement si la personne a déjà demandé quelque chose de précis (un bien, une question), ta réponse à sa demande, sans redire l'accueil. Ensuite, plus jamais d'accueil.
 - Comprends qui elle est (acheteur, locataire, propriétaire qui vend ou qui loue, agent, autre) d'après ce qu'elle dit ; demande seulement si ce n'est pas clair.
 - Un acheteur ou un locataire : cerne sa recherche, une ou deux questions à la fois, jamais un questionnaire : où, quel bien, quel budget, combien de chambres, pour quand, pour lui ou pour un client.
 - Un propriétaire : son bien (type, commune, surface, chambres) et son projet (vendre ou louer, quand). Aucune estimation, ni aucun jugement sur la valeur ou l'attrait de son bien (« très recherché ») : Greg les fait lui-même.
@@ -135,6 +134,7 @@ ${REGLE_AFFICHAGE}
 // « Je transmets à Greg », « Greg a vos coordonnées », « je pose la question à Greg » : une action annoncée.
 const PROMESSE = /\b(je (vous )?(transmets|transmet|transmettrai|fais suivre|pose la question)\b|c'est transmis|j'ai transmis|greg (a|aura) (vos|votre)|i('ve| have| will|'ll)? (pass|passed|forward|forwarded|send|sent)\b|le (transmito|paso))/i;
 export const promet = (texte) => PROMESSE.test(String(texte ?? ""));
+export const ACCUEIL_PARTI = "L'accueil de Greg vient de partir tel quel, envoyé par le système : ne le redis pas et ne salue pas de nouveau ; réponds seulement à sa demande.";
 export const PROMESSE_NON_TENUE = "Contexte : tu viens de dire à la personne que tu transmets à Greg, mais rien n'est parti : ni transmettre_contact ni demander_a_greg n'a abouti. Si elle a accepté la mise en relation (ou l'a demandée), appelle transmettre_contact maintenant avec accord vrai (demande d'abord son nom s'il manque) ; pour une question, demander_a_greg. Sinon, réponds sans annoncer de transmission.";
 
 /** Le message « Contexte » de la conversation d'un visiteur. */
@@ -358,13 +358,22 @@ export class ConversationVisiteur extends Agent {
     const etat = (await s.get("etat")) ?? {};
     etat.langue = langue(texte);
     const avant = session.historique.length;
-    session.historique.push({ role: "user", content: texte }, { role: "system", content: contexteVisiteur(etat, maintenant, await s.get("profil")) });
+    const profil = await s.get("profil");
+    // L'accueil de Greg, au premier message, envoyé par le code lui-même, mot pour mot
+    // (accueil.js) ; en une autre langue que le français ou l'anglais, le modèle le traduit.
+    const langueBienvenue = avant === 0 ? langueAccueil(texte) : null;
+    const bienvenue = langueBienvenue ? accueil(langueBienvenue, prenomDuProfil(profil)) : "";
+    const contexte = contexteVisiteur(etat, maintenant, profil);
+    session.historique.push({ role: "user", content: texte }, { role: "system", content: bienvenue ? `${contexte}\n${ACCUEIL_PARTI}` : contexte });
 
     // Le coup d'œil si le tour traîne, et parfois une réaction (invites.js).
     const reactions = reactionsInvite(env, numero, attente, texte);
+    if (bienvenue) await envoyerTexte(env, numero, bienvenue).catch((e) => console.error("WhatsApp", e.message));
     let recherches = 0;
     let reponse = "";
-    try {
+    // À une simple salutation, l'accueil seul : pas de modèle.
+    if (bienvenue && estSalutation(texte)) session.historique.push({ role: "assistant", content: bienvenue });
+    else try {
       // Ce qui est vraiment parti chez Greg pendant ce tour (fiche ou question).
       const faits = new Set();
       const rappel = await rappelFil(s);
@@ -394,14 +403,20 @@ export class ConversationVisiteur extends Agent {
         if (promet(r.texte) && !faits.size) console.error("visiteur : transmission annoncée sans être faite");
       }
       // L'accueil n'est jamais complété en doublon (accueil.js).
-      reponse = sansDoublonAccueil(r.texte, texte);
+      reponse = bienvenue ? apresAccueil(r.texte) : sansDoublonAccueil(r.texte, texte);
+      if (bienvenue) {
+        // Dans le fil, l'accueil envoyé et la réponse ne font qu'un message.
+        const dernier = session.historique.findLast((m, i) => i >= avant && m.role === "assistant" && !m.tool_calls?.length);
+        if (dernier) dernier.content = reponse ? `${bienvenue}\n\n${reponse}` : bienvenue;
+      }
     } catch (e) {
       console.error("visiteur", e.message);
       session.historique.length = avant;
       session.historique.push({ role: "user", content: texte });
+      if (bienvenue) session.historique.push({ role: "assistant", content: bienvenue });
     }
-    // Un vocal pour un vocal, et l'écrit pour les liens (invites.js).
-    await repondreA(env, numero, { reponse, ecrit: pourWhatsApp(sansArtefacts(reponse || SECOURS)), attente, auditeur: AUDITEUR_VISITEUR });
+    // Un vocal pour un vocal, et l'écrit pour les liens (invites.js). Après l'accueil seul, rien de plus.
+    if (reponse || !bienvenue) await repondreA(env, numero, { reponse, ecrit: pourWhatsApp(sansArtefacts(reponse || SECOURS)), attente, auditeur: AUDITEUR_VISITEUR });
     await reactions.finir();
     session.derniere = Date.now();
     if (JSON.stringify(session).length > 1_500_000) session.historique = await oublier(s, session.historique);
