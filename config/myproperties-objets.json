@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists eleven properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists twelve properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 111 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 112 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 121 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 122 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -52800,8 +52800,53 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-01-dlu6.jpg",
+      "photos": [
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-01-dlu6.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 1"
+        ],
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-02-mlkf.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 2"
+        ],
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-03-1onv.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 3"
+        ],
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-04-wjor.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 4"
+        ],
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-05-wbyg.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 5"
+        ],
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-06-mk36.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 6"
+        ],
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-07-k8ds.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 7"
+        ],
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-08-b0sl.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 8"
+        ],
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-09-3zck.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 9"
+        ],
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-10-avfs.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 10"
+        ],
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-11-9g1e.jpg",
+          "Villa rénovée avec grand jardin et piscine à Genève, photo 11"
+        ]
+      ],
       "documents": [
         [
           "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-6003-plaquette-de-vente-4i8q.pdf",
@@ -52840,7 +52885,19 @@
           null,
           "6003"
         ],
-        "photos": [],
+        "photos": [
+          "Renovated villa with large garden and pool in Geneva, photo 1",
+          "Renovated villa with large garden and pool in Geneva, photo 2",
+          "Renovated villa with large garden and pool in Geneva, photo 3",
+          "Renovated villa with large garden and pool in Geneva, photo 4",
+          "Renovated villa with large garden and pool in Geneva, photo 5",
+          "Renovated villa with large garden and pool in Geneva, photo 6",
+          "Renovated villa with large garden and pool in Geneva, photo 7",
+          "Renovated villa with large garden and pool in Geneva, photo 8",
+          "Renovated villa with large garden and pool in Geneva, photo 9",
+          "Renovated villa with large garden and pool in Geneva, photo 10",
+          "Renovated villa with large garden and pool in Geneva, photo 11"
+        ],
         "documents": [
           "Brochure"
         ],
