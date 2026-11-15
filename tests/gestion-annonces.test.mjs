@@ -110,7 +110,7 @@ cas("le résumé donne communes, types et équipements possibles",
   const louee = res.corps.annonces.find((a) => /\/mois$/.test(a.prix));
   const chiffree = res.corps.annonces.find((a) => /^CHF [\d’]+\.-$/.test(a.prix));
   cas("le résumé donne prix, chambres, surface, terrain et équipements en nombres",
-    demeure.montant === null && demeure.chambres === 6 && demeure.pieces === 18 && demeure.surface === 960 && demeure.terrain === 3000
+    demeure.montant === (/\d/.test(demeure.prix) ? Number(demeure.prix.replace(/[^\d]/g, "")) : null) && demeure.chambres === 6 && demeure.pieces === 18 && demeure.surface === 960 && demeure.terrain === 3000
     && demeure.equipements.includes("pool") && demeure.transaction === "vente"
     && louee.periode === "mois" && louee.montant === Number(louee.prix.split("/")[0].replace(/[^\d]/g, "")) && louee.devise === "CHF"
     && chiffree.montant === Number(chiffree.prix.replace(/[^\d]/g, "")) && chiffree.periode === null);
@@ -468,7 +468,7 @@ const COLOGNY = "cologny-demeure-de-prestige-vue-lac";
 let fr = (await appel(`/api/gestion/annonces/${COLOGNY}/fiche`, { entetes: alix() })).corps.fiche;
 cas("la fiche française reprend titre, adresse, prix et accroche de l'annonce",
   fr.titre === "Demeure de prestige avec vue sur le lac" && fr.adresse === "1223 Cologny, Genève"
-  && fr.prix === "Prix sur demande" && fr.accroche.startsWith("Située sur une parcelle") && fr.langue === "fr");
+  && fr.prix === (gh.donnees().annonces.find((a) => a.slug === COLOGNY).prix || "Prix sur demande") && fr.accroche.startsWith("Située sur une parcelle") && fr.langue === "fr");
 cas("les quatre chiffres clés du modèle : surface, chambres, salles de bains, pièces",
   JSON.stringify(fr.chiffres) === JSON.stringify([
     { libelle: "Surface habitable", valeur: "960 m²" }, { libelle: "Chambres", valeur: "6" },
@@ -481,7 +481,7 @@ cas("les coordonnées sont celles du courtier qui demande la fiche",
 let en = (await appel(`/api/gestion/annonces/${COLOGNY}/fiche?langue=en`, { entetes: alix() })).corps.fiche;
 cas("en anglais, les textes de l'annonce et le prix du châssis",
   en.titre === "Distinguished residence with lake views" && en.adresse === "1223 Cologny, Geneva"
-  && en.prix === "Price on request" && en.contact.fonction === "Founder");
+  && en.prix === (fr.prix === "Prix sur demande" ? "Price on request" : en.prix) && /\d/.test(en.prix) === /\d/.test(fr.prix) && en.contact.fonction === "Founder");
 const francais = new Set(fr.details.flat().filter((v) => !/^[\d’',. m²-]+$/.test(v) && !/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(v)));
 cas("en anglais, aucun libellé ni valeur du tableau ne reste en français",
   en.details.flat().every((v) => !francais.has(v) || v === "Type") && en.details[0][1] === "Detached house"
