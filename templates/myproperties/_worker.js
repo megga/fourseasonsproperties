@@ -46,6 +46,8 @@ import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
 import { empreinte, lireAcces, lirePorte } from "./gestion/acces.mjs";
 // Les demandes d'information des fiches (gestion/demandes.mjs).
 import { CHEMIN_DEMANDE, recevoirDemande } from "./gestion/demandes.mjs";
+// Le cadenas des annonces (Greg, 15.11.2026) : les biens cachés par Greg, et ses clics.
+import { CHEMIN_CADENAS, DOSSIER_CARTES, cadenasSite, ficheDe, lireCaches, sansBiensCaches } from "./gestion/cadenas.mjs";
 
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
 // Il se refait à partir des annonces marquées "prive" dans
@@ -124,12 +126,13 @@ const INTRO_SITE_EN =
 const SITE_PUBLIC = false;
 const GESTION_ACTIVE = true;
 
-// La porte d'un site public (Greg, 14.11.2026) : fspmarbella.com peut être
-// fermé sous mot de passe, et rouvert, depuis la gestion ou par Alix
-// (gestion/acces.mjs, lirePorte). Vide ici : le site principal a sa propre
-// porte. scripts/myproperties-site-marbella.py y met « marbella » sur la copie
-// du site Marbella, et dans LIBRES_PORTE la vidéo et l'affiche de la page du
-// mot de passe, servies avant lui.
+// La porte d'un site public (Greg, 14.11.2026) : fspmarbella.com, et depuis
+// le 15.11.2026 fspdubai.com, peuvent être fermés sous mot de passe, et
+// rouverts, depuis la gestion ou par Alix (gestion/acces.mjs, lirePorte).
+// Vide ici : le site principal a sa propre porte.
+// scripts/myproperties-site-marbella.py y met « marbella » ou « dubai » sur la
+// copie de ce site, et dans LIBRES_PORTE le fond de la page du mot de passe
+// (vidéo et affiche, ou photo), servi avant lui.
 const PORTE_SITE = "";
 const LIBRES_PORTE = [];
 const COOKIE_PORTE = "mp_porte";
@@ -189,6 +192,16 @@ export default {
       return new Response("Lien expiré.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     }
 
+    // Le cadenas : une session ouverte par son mot de passe, sur un visiteur
+    // déjà admis sur le site. Les cartes des biens cachés ne se servent qu'ainsi.
+    if (url.pathname === CHEMIN_CADENAS) {
+      return cadenasSite(request, env, {
+        admis: async () => SITE_PUBLIC ? porteOuverte(request, env) : cookieValide(request, COOKIE_ACCES, await motDePasseSite(env)),
+        gestionLocale: GESTION_ACTIVE ? (requete) => gestion(requete, env) : null,
+      });
+    }
+    if (url.pathname.startsWith(DOSSIER_CARTES)) return introuvable();
+
     if (url.pathname === CHEMIN_AUTH) {
       return request.method === "POST"
         ? traiteConnexion(request, env, url)
@@ -230,11 +243,11 @@ export default {
     }
     // Un site public (le site Marbella) n'a pas de porte, sauf si Greg l'a fermé.
     if (SITE_PUBLIC) {
-      if (LIBRES_PORTE.includes(url.pathname) || await porteOuverte(request, env)) return fichier(request, env, url);
+      if (LIBRES_PORTE.includes(url.pathname) || await porteOuverte(request, env)) return page(request, env, url);
       return pageAcces(env, url, url.pathname, null, 401);
     }
     if (await cookieValide(request, COOKIE_ACCES, await motDePasseSite(env))) {
-      return prive(await fichier(request, env, url));
+      return prive(await page(request, env, url));
     }
     return pageAcces(env, url, url.pathname, null, 401);
   },
@@ -282,6 +295,16 @@ async function porteOuverte(request, env) {
 
 async function motDePasseSite(env) {
   return (await lireAcces(env)).site || env[VARIABLE_ACCES] || MOT_DE_PASSE_ACCES;
+}
+
+/** Une page du site, sans ce que Greg a caché d'un clic sur le cadenas (gestion/cadenas.mjs). */
+async function page(request, env, url) {
+  const slug = ficheDe(url.pathname);
+  if (slug && (await lireCaches(env)).has(slug)) {
+    const r = await env.ASSETS.fetch(new Request(new URL(url.pathname.startsWith(PREFIXE_MIROIR + "/") ? "/en/404.html" : "/404.html", url)));
+    return new Response(r.ok ? r.body : "Introuvable.", { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  return sansBiensCaches(await fichier(request, env, url), env, url);
 }
 
 // ─── Les photos stockées dans R2 ─────────────────────────────────

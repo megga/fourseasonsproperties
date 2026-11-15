@@ -26,10 +26,12 @@
 //   POST   /api/gestion/annonces/<slug>/documents corps = le PDF ; ?titre=&titre_en=&nom=
 //                                                 ou multipart, un champ « fichier »
 //   POST   /api/gestion/annonces/<slug>/videos    {fichier | lien, titre, titre_en} ; DELETE {numero} (gestion/videos.mjs)
-//   GET    /api/gestion/acces                     les mots de passe (site, biens), pour les copier
+//   GET    /api/gestion/acces                     les mots de passe (site, biens, portes, cadenas), pour les copier
 //   PUT    /api/gestion/acces/site                {motDePasse} → le mot de passe d'entrée du site (admin)
+//   PUT    /api/gestion/acces/cadenas             {motDePasse} → celui du cadenas des annonces (admin, gestion/cadenas.mjs)
 //   GET    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} : le mot de passe d'un bien privé
 //   PUT    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} → bien privé ou public, son mot de passe
+//   …/clients, …/annonces/<slug>/prive            recherches des clients, propriétaire et partage (gestion/clients.mjs)
 //
 // Les mots de passe : Alix lit celui d'un bien privé, pour le courtier du bien
 // ou un admin, afin de le joindre au message à transférer à un client ; depuis
@@ -54,6 +56,8 @@ import { PORTES, cleAccesDe, ecrireAcces, ecrirePorte, erreurMotDePasse, lireAcc
 import { rangerRoute } from "./photos.mjs";
 import { videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
+import { clientsRoute, relevantDesClients } from "./clients.mjs";
+import { ecrireCaches } from "./cadenas.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 
@@ -64,7 +68,10 @@ const POIDS_ENVOI = 95 * 1024 * 1024; // sous la limite de 100 Mo d'une requête
 export async function actions(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
 
-  if (route === "/acces" || route === "/acces/site" || /^\/acces\/porte\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
+  // Les recherches des clients, le propriétaire et le partage d'un bien : privés, chiffrés dans R2 (gestion/clients.mjs).
+  if (relevantDesClients(route)) return clientsRoute(request, env, route, config, session, github);
+
+  if (route === "/acces" || route === "/acces/site" || route === "/acces/cadenas" || /^\/acces\/porte\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
     return accesRoute(request, env, route, config, session, github);
   }
 
@@ -153,11 +160,11 @@ export async function actions(request, env, route, config, session, github, atte
   if (sous === "visibilite" && methode === "PUT") {
     const corps = await request.json().catch(() => null);
     if (typeof corps?.masquee !== "boolean") return json({ erreur: "Il faut masquee: true ou false." }, 400);
-    let annonce;
+    let annonce, apres;
     const r = await modifierDepot(config, github, {
       fichiers: [CHEMIN_DONNEES],
       modifier: (textes) => {
-        const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+        const donnees = apres = JSON.parse(textes[CHEMIN_DONNEES]);
         ({ annonce } = trouverAnnonce(donnees, slug));
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
@@ -172,15 +179,17 @@ export async function actions(request, env, route, config, session, github, atte
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+    // Le cadenas des sites lit la même liste : le visiteur ne voit plus la carte tout de suite.
+    await ecrireCaches(env, apres);
     return json({ sha: r.sha, masquee: corps.masquee, annonce: { ...annoncePublique(annonce), ...(corps.masquee ? { masquee: true } : {}) } });
   }
 
   if (!sous && methode === "DELETE") {
-    let titre;
+    let titre, apres;
     const r = await modifierDepot(config, github, {
       fichiers: AVEC_R2,
       modifier: (textes) => {
-        const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+        const donnees = apres = JSON.parse(textes[CHEMIN_DONNEES]);
         const { annonce } = trouverAnnonce(donnees, slug);
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
@@ -194,6 +203,7 @@ export async function actions(request, env, route, config, session, github, atte
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+    await ecrireCaches(env, apres);
     // Les fichiers restent dans R2 : l'annonce se rétablit en annulant le commit.
     return json({ sha: r.sha, supprimee: slug, titre });
   }
@@ -367,7 +377,7 @@ async function accesRoute(request, env, route, config, session, github) {
     const biens = Object.fromEntries(Object.entries(acces.biens).filter(([slug]) => miennes.has(slug)));
     // La porte de fspmarbella.com : ouverte ou sous mot de passe (administrateur seulement).
     const portes = admin ? Object.fromEntries(PORTES.map((p) => [p, { actif: !!acces.portes[p]?.actif, motDePasse: acces.portes[p]?.motDePasse || "" }])) : null;
-    return json({ site: admin ? acces.site : null, biens, portes });
+    return json({ site: admin ? acces.site : null, biens, portes, cadenas: admin ? acces.cadenas : null });
   }
 
   const corps = await lireJson(request);
@@ -379,6 +389,16 @@ async function accesRoute(request, env, route, config, session, github) {
     if (faute) return json({ erreur: faute }, 400);
     const acces = await lireAcces(env);
     await ecrireAcces(env, { ...acces, site: corps.motDePasse });
+    return json({ ok: true });
+  }
+
+  // Le mot de passe du cadenas des annonces (Greg, 15.11.2026) : depuis la gestion seulement.
+  if (route === "/acces/cadenas") {
+    if (!admin || session.via === "alix") return json({ erreur: "Seul un administrateur change le mot de passe du cadenas, dans la gestion." }, 403);
+    const faute = erreurMotDePasse(corps.motDePasse);
+    if (faute) return json({ erreur: faute }, 400);
+    const acces = await lireAcces(env);
+    await ecrireAcces(env, { ...acces, cadenas: corps.motDePasse });
     return json({ ok: true });
   }
 
@@ -418,6 +438,10 @@ async function accesRoute(request, env, route, config, session, github) {
   const actuelle = JSON.parse(textes[CHEMIN_DONNEES]).annonces.find((a) => a.slug === slug);
   if (!actuelle) return json({ erreur: "Annonce introuvable." }, 404);
   if (!peutModifier(session, actuelle)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
+  // Un mandat hors marché ne devient jamais public par Alix : seulement ici, dans la gestion.
+  if (actuelle.prive && !prive && session.via === "alix") {
+    return json({ erreur: "Un mandat hors marché ne devient pas public depuis WhatsApp." }, 403);
+  }
   const acces = await lireAcces(env);
   const variable = actuelle.cle_acces ? env["MYPROPERTIES_OFFMARKET_" + actuelle.cle_acces] : "";
   if (prive && !motDePasse && !acces.biens[slug] && !variable) {

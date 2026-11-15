@@ -533,6 +533,8 @@ cas("un courtier ne touche pas au bien d'un autre",
   (await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: lea2, corps: { prive: true, motDePasse: "volé-volé" } })).status === 403);
 const motBien = await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: greg, corps: { prive: true, motDePasse: "Capite-2027" } });
 cas("le mot de passe d'un bien déjà privé change sans commit", motBien.status === 200 && motBien.corps.redeploiement === false && gh.commits.length === 0);
+cas("Alix ne rend jamais public un mandat hors marché, même pour Greg",
+  (await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: alix(), corps: { prive: false } })).status === 403 && gh.commits.length === 0);
 const bienOuvert = await entrer(`/property/${OFF}`, "Capite-2027");
 cas("il ouvre la fiche du bien, et seulement elle",
   bienOuvert.status === 303 && /^mp_offmarket_capite=/.test(bienOuvert.cookie) && (await pageSite(`/property/${OFF}`, bienOuvert.cookie)).status !== 401
@@ -563,6 +565,19 @@ cas("Greg relit l'état et le mot de passe pour le copier ; Léa non",
   && (await appel("/api/gestion/acces", { entetes: lea2 })).corps.portes === null);
 cas("le mot de passe du site principal n'a pas bougé", (await appel("/api/gestion/acces", { entetes: greg })).corps.site === "Lac-Leman-2027");
 await porteMarbella({ actif: false });
+
+// La porte de fspdubai.com (Greg, 15.11.2026) : la même, à part de celle de Marbella.
+const porteDubai = (corps, entetes = greg) => appel("/api/gestion/acces/porte/dubai", { methode: "PUT", entetes, corps });
+const objetDubai = () => JSON.parse(new TextDecoder().decode(R2.objets.get("acces/porte-dubai.json").octets));
+cas("un courtier ne ferme pas le site Dubaï", (await porteDubai({ actif: true, motDePasse: "Azur-2027" }, lea2)).status === 403);
+const fermeDubai = await porteDubai({ actif: true, motDePasse: "Azur-2027" });
+cas("Greg ferme le site Dubaï : son objet, l'empreinte seule",
+  fermeDubai.status === 200 && objetDubai().actif === true && /^[0-9a-f]{64}$/.test(objetDubai().empreinte) && !JSON.stringify(objetDubai()).includes("Azur"));
+cas("la porte de Marbella n'a pas bougé", objetPorte().actif === false);
+cas("Greg relit le mot de passe de Dubaï pour le copier",
+  (await appel("/api/gestion/acces", { entetes: greg })).corps.portes?.dubai?.motDePasse === "Azur-2027");
+await porteDubai({ actif: false });
+cas("Greg rouvre le site Dubaï", objetDubai().actif === false && objetDubai().empreinte === "");
 
 // Alix lit le mot de passe d'un bien privé, pour le message à transférer à un client.
 const luParAlix = await appel(`/api/gestion/annonces/${OFF}/acces`, { entetes: alix() });

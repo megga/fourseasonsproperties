@@ -1,10 +1,10 @@
 // Les mots de passe, sur WhatsApp (Julien, 12.11.2026) : verrouiller un bien
-// sous mot de passe, le déverrouiller, en changer le mot de passe, changer
+// sous mot de passe (jamais le rendre public), en changer le mot de passe, changer
 // celui du site, et envoyer un mot de passe à la personne pour qu'elle le
-// transmette. Et fermer ou rouvrir fspmarbella.com (Greg, 14.11.2026). Tout passe par la gestion (/api/gestion/…/acces), avec les
+// transmette. Et fermer ou rouvrir fspmarbella.com (Greg, 14.11.2026), puis fspdubai.com (15.11.2026). Tout passe par la gestion (/api/gestion/…/acces), avec les
 // droits du compte du numéro : celui du site reste à un administrateur.
 //
-// Verrouiller, déverrouiller et changer se confirment au message suivant
+// Verrouiller et changer se confirment au message suivant
 // (confirmer_action, comme masquer et supprimer). Le mot de passe est créé
 // ici, au moment du oui, et part directement dans la conversation : DeepSeek
 // ne le voit jamais, sauf s'il a été dicté par la personne elle-même.
@@ -15,15 +15,15 @@ import { sansArtefacts } from "./typographie.js";
 export const CONSIGNES_ACCES = `
 
 # Mots de passe
-- Verrouiller un bien (« mets la villa de Cologny sous mot de passe ») : acces_annonce, action verrouiller. Le déverrouiller : action deverrouiller. Un nouveau mot de passe pour un bien déjà verrouillé : action changer. Le mot de passe du site : mot_de_passe_site. Chaque fois, l'outil te le demande : redis le bien (ou le site) et ce qui va se passer, attends un oui explicite, puis confirmer_action au message suivant.
+- Verrouiller un bien (« mets la villa de Cologny sous mot de passe », « verrouille-la ») : acces_annonce, action verrouiller. Un bien verrouillé est un mandat hors marché : il ne redevient jamais public depuis WhatsApp (l'outil refuse « déverrouiller ») ; si Greg y tient, il le fait lui-même dans la gestion. Un nouveau mot de passe pour un bien déjà verrouillé : action changer. Le mot de passe du site : mot_de_passe_site. Chaque fois, l'outil te le demande : redis le bien (ou le site) et ce qui va se passer, attends un oui explicite, puis confirmer_action au message suivant.
 - Tu ne vois jamais un mot de passe : il est créé au moment du oui et envoyé seul dans la conversation, prêt à être copié. Ne le redis pas, ne l'invente pas. Si la personne en dicte un, passe-le tel quel (mot_de_passe) ; sinon, n'en propose pas.
 - « Le client veut voir la villa de Cologny, elle est sous mot de passe » : message_client lui prépare le message avec le lien et le mot de passe. Pour seulement recevoir le mot de passe d'un bien verrouillé : envoyer_mot_de_passe. Celui du site ne se relit pas : il se change.
-- Le site fspmarbella.com, public d'ordinaire, peut être fermé sous mot de passe (« mets un mot de passe sur le site de Marbella ») puis rouvert : porte_marbella, action fermer, ouvrir ou changer. Fermer reprend le dernier mot de passe s'il y en a un, sinon en crée un ; il part seul dans la conversation. Même confirmation : redis ce qui va se passer, attends un oui explicite, puis confirmer_action (slug « marbella ») au message suivant.`;
+- Les sites fspdubai.com et fspmarbella.com, publics d'ordinaire, peuvent chacun être fermés sous mot de passe (« mets un mot de passe sur le site de Dubaï ») puis rouverts : porte_dubai ou porte_marbella, action fermer, ouvrir ou changer. Fermer reprend le dernier mot de passe du site s'il y en a un, sinon en crée un ; il part seul dans la conversation. Même confirmation : redis ce qui va se passer, attends un oui explicite, puis confirmer_action (slug « dubai » ou « marbella ») au message suivant.`;
 
 export const OUTILS_ACCES = [
   {
     name: "acces_annonce",
-    description: "Prépare un changement d'accès d'une annonce, que la personne confirme au message suivant : verrouiller (sous mot de passe), deverrouiller (de nouveau publique), changer (nouveau mot de passe d'un bien verrouillé). Le mot de passe part directement à la personne.",
+    description: "Prépare un changement d'accès d'une annonce, que la personne confirme au message suivant : verrouiller (sous mot de passe), changer (nouveau mot de passe d'un bien verrouillé). deverrouiller est toujours refusé : un mandat hors marché ne devient jamais public depuis WhatsApp. Le mot de passe part directement à la personne.",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -42,6 +42,19 @@ export const OUTILS_ACCES = [
       type: "object",
       additionalProperties: false,
       properties: { mot_de_passe: { type: "string", description: "Seulement si la personne l'a dicté." } },
+    },
+  },
+  {
+    name: "porte_dubai",
+    description: "Prépare la fermeture sous mot de passe (fermer), la réouverture (ouvrir) ou un nouveau mot de passe (changer) du site fspdubai.com, administrateur seulement, que la personne confirme au message suivant (confirmer_action, slug « dubai »). Le mot de passe part directement à la personne.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["action"],
+      properties: {
+        action: { type: "string", enum: ["fermer", "ouvrir", "changer"] },
+        mot_de_passe: { type: "string", description: "Seulement si la personne l'a dicté." },
+      },
     },
   },
   {
@@ -85,9 +98,19 @@ function dicte(m) {
 
 const EFFETS = {
   verrouiller: "elle ne s'ouvre plus qu'avec un mot de passe (la carte du portefeuille se verrouille), que je t'enverrai ici",
-  deverrouiller: "elle redevient visible de tous, sans mot de passe",
   changer: "l'ancien mot de passe n'ouvrira plus la fiche ; le nouveau t'arrive ici",
 };
+
+// Les sites publics qu'un administrateur ferme ou ouvre, par outil.
+const PORTES = {
+  porte_dubai: { site: "dubai", nom: "Dubaï", domaine: "fspdubai.com" },
+  porte_marbella: { site: "marbella", nom: "Marbella", domaine: "fspmarbella.com" },
+};
+const PORTE_DU_SITE = Object.fromEntries(Object.values(PORTES).map((p) => [p.site, p]));
+
+// Un bien verrouillé est un mandat hors marché : jamais rendu public par Alix
+// (Julien, 15.11.2026). L'outil refuse, et la gestion aussi (gestion/actions.mjs).
+const HORS_MARCHE = "un mandat hors marché (bien verrouillé) ne devient jamais public depuis WhatsApp : Greg le fait lui-même dans la gestion s'il y tient";
 
 const EFFETS_PORTE = {
   fermer: "ne s'ouvrira plus qu'avec un mot de passe (le dernier enregistré, sinon un nouveau), que je t'enverrai ici",
@@ -112,14 +135,15 @@ export async function outilAcces(env, nom, e, etat) {
     return "À confirmer (mot de passe du site) : l'ancien n'ouvrira plus le site, pour personne ; le nouveau lui arrive ici. Demande un oui explicite ; n'appelle confirmer_action (slug « site ») qu'au message suivant, après ce oui.";
   }
 
-  // La porte de fspmarbella.com (Greg, 14.11.2026) : le fermer sous mot de passe, le rouvrir.
-  if (nom === "porte_marbella") {
-    if (etat.moi && etat.moi.role !== "admin") throw new Error("seul un administrateur ferme ou ouvre le site Marbella");
+  // La porte de fspdubai.com ou de fspmarbella.com (Greg, 14.11.2026) : le fermer sous mot de passe, le rouvrir.
+  const porte = PORTES[nom];
+  if (porte) {
+    if (etat.moi && etat.moi.role !== "admin") throw new Error(`seul un administrateur ferme ou ouvre le site ${porte.nom}`);
     const effet = EFFETS_PORTE[e.action];
     if (!effet) throw new Error("action inconnue : fermer, ouvrir ou changer");
-    etat.aConfirmer = { action: { fermer: "fermer le site Marbella", ouvrir: "ouvrir le site Marbella", changer: "changer le mot de passe du site Marbella" }[e.action],
-      slug: "marbella", tour: etat.tour, acces: { cible: "porte", action: e.action, motDePasse: e.action === "ouvrir" ? null : dicte(e.mot_de_passe) } };
-    return `À confirmer (${etat.aConfirmer.action}) : fspmarbella.com ${effet}. Demande un oui explicite ; n'appelle confirmer_action (slug « marbella ») qu'au message suivant, après ce oui.`;
+    etat.aConfirmer = { action: { fermer: `fermer le site ${porte.nom}`, ouvrir: `ouvrir le site ${porte.nom}`, changer: `changer le mot de passe du site ${porte.nom}` }[e.action],
+      slug: porte.site, tour: etat.tour, acces: { cible: "porte", site: porte.site, action: e.action, motDePasse: e.action === "ouvrir" ? null : dicte(e.mot_de_passe) } };
+    return `À confirmer (${etat.aConfirmer.action}) : ${porte.domaine} ${effet}. Demande un oui explicite ; n'appelle confirmer_action (slug « ${porte.site} ») qu'au message suivant, après ce oui.`;
   }
 
   const slug = encodeURIComponent(e.slug);
@@ -134,11 +158,14 @@ export async function outilAcces(env, nom, e, etat) {
 
   // acces_annonce
   const action = e.action;
-  if (!EFFETS[action]) throw new Error("action inconnue : verrouiller, deverrouiller ou changer");
+  if (action === "deverrouiller") {
+    if (!acces.prive) return `« ${a.titre} » n'est pas verrouillée : elle est visible de tous.`;
+    throw new Error(HORS_MARCHE);
+  }
+  if (!EFFETS[action]) throw new Error("action inconnue : verrouiller ou changer");
   if (action === "verrouiller" && acces.prive && acces.motDePasse) return `« ${a.titre} » est déjà verrouillée. envoyer_mot_de_passe pour recevoir son mot de passe, message_client pour l'envoyer à un client, ou action changer pour un nouveau.`;
-  if (action === "deverrouiller" && !acces.prive) return `« ${a.titre} » n'est pas verrouillée : elle est visible de tous.`;
   if (action === "changer" && !acces.prive) return `« ${a.titre} » n'est pas verrouillée : propose plutôt de la verrouiller.`;
-  etat.aConfirmer = { action: { verrouiller: "verrouiller", deverrouiller: "déverrouiller", changer: "changer le mot de passe" }[action], slug: a.slug, tour: etat.tour, acces: { cible: "annonce", action, motDePasse: action === "deverrouiller" ? null : dicte(e.mot_de_passe) } };
+  etat.aConfirmer = { action: { verrouiller: "verrouiller", changer: "changer le mot de passe" }[action], slug: a.slug, tour: etat.tour, acces: { cible: "annonce", action, motDePasse: dicte(e.mot_de_passe) } };
   return `À confirmer (${etat.aConfirmer.action}) : « ${a.titre} », ${a.localite} ; ${EFFETS[action]}. Demande un oui explicite ; n'appelle confirmer_action qu'au message suivant, après ce oui.`;
 }
 
@@ -147,26 +174,27 @@ export async function executerAcces(env, attente, etat) {
   const { cible, action, motDePasse: dit } = attente.acces;
   const motDePasse = dit || nouveauMotDePasse();
   if (cible === "porte") {
+    const { site, domaine } = PORTE_DU_SITE[attente.acces.site || "marbella"];
     if (action === "ouvrir") {
-      await gestion(env, etat.compte, "PUT", "/acces/porte/marbella", { actif: false });
-      return "fspmarbella.com est de nouveau ouvert à tous, sans mot de passe, d'ici quelques secondes.";
+      await gestion(env, etat.compte, "PUT", `/acces/porte/${site}`, { actif: false });
+      return `${domaine} est de nouveau ouvert à tous, sans mot de passe, d'ici quelques secondes.`;
     }
     const corps = action === "changer" ? { actif: true, motDePasse } : { actif: true, motDePasse: dit || "", motDePasseSiAbsent: motDePasse };
-    const r = await gestion(env, etat.compte, "PUT", "/acces/porte/marbella", corps);
-    await envoyer(env, etat.numero, "Mot de passe de fspmarbella.com :", r.motDePasse || motDePasse);
-    return `fspmarbella.com ${action === "changer" ? "a un nouveau mot de passe : l'ancien n'ouvre plus le site" : "est fermé sous mot de passe"}, d'ici quelques secondes. Le mot de passe est envoyé dans la conversation, seul : dis-le en une phrase, sans le répéter.`;
+    const r = await gestion(env, etat.compte, "PUT", `/acces/porte/${site}`, corps);
+    await envoyer(env, etat.numero, `Mot de passe de ${domaine} :`, r.motDePasse || motDePasse);
+    return `${domaine} ${action === "changer" ? "a un nouveau mot de passe : l'ancien n'ouvre plus le site" : "est fermé sous mot de passe"}, d'ici quelques secondes. Le mot de passe est envoyé dans la conversation, seul : dis-le en une phrase, sans le répéter.`;
   }
   if (cible === "site") {
     await gestion(env, etat.compte, "PUT", "/acces/site", { motDePasse });
     await envoyer(env, etat.numero, "Nouveau mot de passe du site :", motDePasse);
     return "Mot de passe du site changé : l'ancien n'ouvre plus le site d'ici quelques secondes. Le nouveau est envoyé dans la conversation, seul : dis-le en une phrase, sans le répéter.";
   }
+  if (action !== "verrouiller" && action !== "changer") throw new Error(HORS_MARCHE);
   const slug = encodeURIComponent(attente.slug);
-  const corps = action === "deverrouiller" ? { prive: false } : { prive: true, motDePasse };
+  const corps = { prive: true, motDePasse };
   const r = await gestion(env, etat.compte, "PUT", `/annonces/${slug}/acces`, corps);
   const titre = court(r.annonce?.titre || attente.slug, 120);
   const delai = r.redeploiement ? " Le site sera à jour dans quelques minutes." : "";
-  if (action === "deverrouiller") return `« ${titre} » est de nouveau visible de tous, sans mot de passe.${delai}`;
   await envoyer(env, etat.numero, `${action === "changer" ? "Nouveau mot de passe" : "Mot de passe"} de « ${titre} », ${court(r.annonce?.localite, 80)} :`, motDePasse);
   return `${action === "changer" ? `Mot de passe de « ${titre} » changé : l'ancien n'ouvre plus la fiche.` : `« ${titre} » est verrouillée.`}${delai} Le mot de passe est envoyé dans la conversation, seul : dis-le en une phrase, sans le répéter, et propose message_client pour l'envoyer à un client.`;
 }

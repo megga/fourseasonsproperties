@@ -47,13 +47,18 @@ import { actions, imageGestion } from "./actions.mjs";
 import { choix } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
 import { changerReference } from "./references.mjs";
+import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
 export const PREFIXE_GESTION = "/gestion";
 export const PREFIXE_API = "/api/gestion";
 const COOKIE = "mp_gestion";
-const DUREE_SESSION = 60 * 60 * 12; // 12 heures
+// Fermée après 5 minutes sans activité (Greg, 15.11.2026) : chaque requête de
+// la session la prolonge de 5 minutes (un nouveau cookie) ; l'application
+// signale l'activité de la page (clavier, souris) par /gestion/session, et se
+// renvoie elle-même à la connexion au bout de 5 minutes d'inactivité.
+export const DUREE_SESSION = 5 * 60;
 
 // ─── Aiguillage ──────────────────────────────────────────────────
 
@@ -92,7 +97,8 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
   // dire « Vous êtes connecté » plutôt que redemander le mot de passe.
   if (chemin === PREFIXE_GESTION + "/session") {
     const ouverte = await lireSession(request, config);
-    return json({ connecte: Boolean(ouverte && ouverte.via !== "alix") });
+    const connecte = Boolean(ouverte && ouverte.via !== "alix");
+    return connecte ? prolonger(json({ connecte }), ouverte, config) : json({ connecte });
   }
   if (chemin === PREFIXE_GESTION + "/deconnexion") {
     return new Response(null, {
@@ -105,6 +111,9 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
     });
   }
 
+  // Le cadenas des annonces (gestion/cadenas.mjs) : son propre mot de passe, sans session.
+  if (chemin.startsWith(ROUTE_CADENAS)) return cadenasRoute(request, env, config, github);
+
   const session = await lireSession(request, config);
   if (!session) {
     if (chemin.startsWith(PREFIXE_API + "/")) return json({ erreur: "Session expirée." }, 401);
@@ -115,7 +124,7 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
   }
 
   if (chemin.startsWith(PREFIXE_API + "/")) {
-    return api(request, env, config, session, github, attendre);
+    return prolonger(await api(request, env, config, session, github, attendre), session, config);
   }
 
   // Les photos du site, sous le chemin relatif qu'emploie l'application.
@@ -125,7 +134,21 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
   if (chemin === PREFIXE_GESTION) {
     return new Response(null, { status: 308, headers: { Location: PREFIXE_GESTION + "/" } });
   }
-  return pagePrivee(await env.ASSETS.fetch(request));
+  return prolonger(pagePrivee(await env.ASSETS.fetch(request)), session, config);
+}
+
+/** Le cookie d'une session ouverte : valable DUREE_SESSION secondes. */
+async function cookieSession(courtier, config) {
+  const jeton = await signer({ c: courtier, exp: maintenant() + DUREE_SESSION }, config.secret);
+  return `${COOKIE}=${jeton}; Path=/; Max-Age=${DUREE_SESSION}; HttpOnly; Secure; SameSite=Strict`;
+}
+
+/** Une requête de la session la prolonge (pas celles d'Alix, qui n'a pas de cookie). */
+async function prolonger(reponse, session, config) {
+  if (!session || session.via === "alix") return reponse;
+  const r = new Response(reponse.body, reponse);
+  r.headers.append("Set-Cookie", await cookieSession(session.courtier, config));
+  return r;
 }
 
 function configuration(env) {
@@ -173,8 +196,7 @@ async function connexion(request, env, config) {
       headers: { Location: PREFIXE_GESTION + "/connexion?erreur=1", "Cache-Control": "no-store" },
     });
   }
-  const jeton = await signer({ c: compte.courtier, exp: maintenant() + DUREE_SESSION }, config.secret);
-  const cookie = `${COOKIE}=${jeton}; Path=/; Max-Age=${DUREE_SESSION}; HttpOnly; Secure; SameSite=Strict`;
+  const cookie = await cookieSession(compte.courtier, config);
   if (enJson) {
     const r = json({ ok: true, suite: PREFIXE_GESTION + "/" });
     r.headers.set("Set-Cookie", cookie);

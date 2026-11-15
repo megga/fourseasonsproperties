@@ -172,8 +172,12 @@ test("retirer du site, c'est masquer : en deux temps aussi, et sans rien supprim
   assert.equal(e.aConfirmer, null);
 });
 
-test("les consignes : retirer du site, c'est masquer ; supprimer seulement sur demande explicite", () => {
-  assert.match(CONSIGNES_ANNONCES, /Retirer une annonce du site[^\n]*masquer_annonce/);
+test("les consignes : cacher, c'est masquer ; verrouiller, jamais ; supprimer seulement sur demande explicite", () => {
+  assert.match(CONSIGNES_ANNONCES, /Cacher une annonce[^\n]*masquer_annonce/);
+  // « verrouiller » appartient au mot de passe (acces_annonce), jamais au cadenas du site.
+  const masquer = CONSIGNES_ANNONCES.split("\n").find((l) => l.startsWith("- Cacher une annonce"));
+  assert.ok(!/verrouille-la/i.test(masquer));
+  assert.match(masquer, /« Verrouiller » et « déverrouiller » ne veulent jamais dire cacher[^\n]*acces_annonce/);
   assert.match(CONSIGNES_ANNONCES, /supprime-la définitivement/);
   assert.match(CONSIGNES_ANNONCES, /toujours après confirmation/);
 });
@@ -232,5 +236,5 @@ test("photos et documents reçus gardent leur identifiant chez Meta", () => {
 
 test("les outils des courtiers ont des noms distincts de ceux du support", () => {
   const noms = OUTILS_ANNONCES.map((o) => o.name);
-  assert.deepEqual(noms, ["lister_annonces", "voir_annonce", "modifier_annonce", "preparer_annonce", "creer_annonce", "reecrire_annonce", "masquer_annonce", "supprimer_annonce", "confirmer_action", "ajouter_photos", "fiche_pdf", "ajouter_document", "photos_du_pdf", "message_client", "envoyer_a_un_contact", "couverture_photo", "ordonner_photos", "retirer_photos", "acces_annonce", "mot_de_passe_site", "porte_marbella", "envoyer_mot_de_passe", "ajouter_video", "envoyer_video", "retirer_video", "montrer_biens", "formulaire_annonce"]);
+  assert.deepEqual(noms, ["lister_annonces", "voir_annonce", "modifier_annonce", "preparer_annonce", "creer_annonce", "reecrire_annonce", "masquer_annonce", "supprimer_annonce", "confirmer_action", "ajouter_photos", "fiche_pdf", "ajouter_document", "photos_du_pdf", "message_client", "envoyer_a_un_contact", "couverture_photo", "ordonner_photos", "retirer_photos", "acces_annonce", "mot_de_passe_site", "porte_dubai", "porte_marbella", "envoyer_mot_de_passe", "ajouter_video", "envoyer_video", "retirer_video", "montrer_biens", "formulaire_annonce"]);
 });

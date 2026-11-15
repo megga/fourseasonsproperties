@@ -25,7 +25,7 @@ const CLE_R2 = "acces/mots-de-passe.json";
 const DUREE_CACHE = 10 * 1000;
 let cache = { expire: 0, valeur: null };
 
-const vide = () => ({ site: "", biens: {}, portes: {} });
+const vide = () => ({ site: "", biens: {}, portes: {}, cadenas: "" });
 
 async function cleChiffrement(secret) {
   const brut = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("acces:" + secret));
@@ -35,7 +35,7 @@ async function cleChiffrement(secret) {
 const b64 = (octets) => btoa(String.fromCharCode(...new Uint8Array(octets)));
 const deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-/** Les mots de passe enregistrés : { site, biens: { <slug>: <mot de passe> } }. */
+/** Les mots de passe enregistrés : { site, biens: { <slug>: <mot de passe> }, portes, cadenas }. */
 export async function lireAcces(env) {
   if (cache.valeur && cache.expire > Date.now()) return cache.valeur;
   let valeur = vide();
@@ -48,7 +48,9 @@ export async function lireAcces(env) {
         const clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deb64(iv) }, await cleChiffrement(secret), deb64(donnees));
         const lu = JSON.parse(new TextDecoder().decode(clair));
         valeur = { site: String(lu.site || ""), biens: lu.biens && typeof lu.biens === "object" ? lu.biens : {},
-          portes: lu.portes && typeof lu.portes === "object" ? lu.portes : {} };
+          portes: lu.portes && typeof lu.portes === "object" ? lu.portes : {},
+          // Le mot de passe du cadenas des annonces (gestion/cadenas.mjs).
+          cadenas: typeof lu.cadenas === "string" ? lu.cadenas : "" };
       }
     } catch (e) {
       // Illisible (secret changé, objet abîmé) : on retombe sur les variables.
@@ -78,14 +80,15 @@ export function oublierAcces() {
 
 // ─── La porte d'un site public (Greg, 14.11.2026) ─────────────────
 //
-// fspmarbella.com est public ; Greg peut le fermer derrière un mot de passe,
-// et le rouvrir, depuis la gestion ou par Alix. Le worker du site Marbella n'a
+// fspdubai.com et fspmarbella.com sont publics ; Greg peut fermer chacun
+// derrière un mot de passe, et le rouvrir, depuis la gestion ou par Alix
+// (Dubaï depuis le 15.11.2026). Le worker de ces sites n'a
 // pas GESTION_SECRET : il ne lit donc pas le magasin chiffré ci-dessus, mais
 // un objet à part, « acces/porte-<site>.json », qui ne porte que l'état et
 // l'empreinte (SHA-256) du mot de passe, jamais le mot de passe lui-même.
 // Le mot de passe en clair, pour le copier et le transmettre, reste dans le
 // magasin chiffré (portes.<site>), comme les autres.
-export const PORTES = ["marbella"];
+export const PORTES = ["dubai", "marbella"];
 const cachePortes = new Map();
 
 export async function empreinte(texte) {
