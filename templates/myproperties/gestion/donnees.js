@@ -229,6 +229,24 @@
     return { annonce: r.annonce, bien: bien(r.annonce), redeploiement: r.redeploiement };
   }
 
+  // Les recherches des clients, le propriétaire et le partage des biens (Greg,
+  // 15.11.2026) : privés, rangés chiffrés côté serveur (gestion/clients.mjs).
+  async function clients() {
+    return appeler("GET", "/clients");
+  }
+
+  async function enregistrerRecherche(id, recherche) {
+    return (await appeler(id ? "PUT" : "POST", "/clients/recherches" + (id ? "/" + encodeURIComponent(id) : ""), recherche)).recherche;
+  }
+
+  async function supprimerRecherche(id) {
+    return appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id));
+  }
+
+  async function enregistrerPrive(slug, champs) {
+    return appeler("PUT", "/annonces/" + encodeURIComponent(slug) + "/prive", champs);
+  }
+
   // Un mot de passe simple, facile à dicter (Julien, 14.11.2026) : un mot sans accent et quatre chiffres,
   // comme « Saphir-4821 ». Les mêmes mots qu'Alix (alix/src/acces.js).
   const MOTS = ["Leman", "Cedre", "Rive", "Jura", "Saleve", "Bise", "Voile", "Phare", "Iris", "Ambre", "Opale", "Saphir", "Topaze", "Azur", "Nacre", "Perle",
@@ -294,6 +312,7 @@
         sha: d.sha, moi: d.moi, choix: d.choix, annonces, communeConnue,
         enregistrer, creer, supprimer, masquer, ajouterPhotos, ajouterDocument, ajouterVideo, retirerVideo, versTexte, depuisTexte, forme,
         acces, motDePasseSite, porteSite, accesBien, genererMotDePasse, copierAcces, copierTexte,
+        clients, enregistrerRecherche, supprimerRecherche, enregistrerPrive,
       };
       window.MPG = {
         today: new Date().toISOString().slice(0, 10),
@@ -316,4 +335,28 @@
       p.textContent = e.message;
       document.body.prepend(p);
     });
+
+  // Fermée après 5 minutes sans activité (Greg, 15.11.2026). Le serveur ferme
+  // la session au même terme (gestion/serveur.mjs) ; tant que la page sert
+  // (clavier, souris, toucher, défilement), elle le lui dit au plus toutes les
+  // 20 secondes, par /gestion/session, qui la prolonge. Au bout de 5 minutes
+  // sans rien, retour à l'écran de connexion.
+  const INACTIVITE = 5 * 60 * 1000;
+  let derniere = Date.now();
+  let signalee = Date.now();
+  const fermer = () => { location.href = "/gestion/deconnexion"; };
+  const activite = () => {
+    const t = Date.now();
+    if (t - derniere >= INACTIVITE) return fermer();
+    derniere = t;
+    if (t - signalee < 20 * 1000) return;
+    signalee = t;
+    fetch("/gestion/session", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((s) => { if (!s.connecte) fermer(); })
+      .catch(() => {});
+  };
+  ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"].forEach((e) =>
+    window.addEventListener(e, activite, { passive: true, capture: true }));
+  setInterval(() => { if (Date.now() - derniere >= INACTIVITE) fermer(); }, 5 * 1000);
 })();

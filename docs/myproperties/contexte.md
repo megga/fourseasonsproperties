@@ -562,6 +562,15 @@ en cours » pendant la vérification, puis « Vous êtes connecté » avant d'ou
 la gestion. Une session déjà ouverte est reconnue (`/gestion/session`). Sans
 JavaScript, `/gestion/connexion` fait la même chose sur sa propre page.
 
+**Fermée après 5 minutes sans activité** (Greg, 15.11.2026). Le cookie de
+session dure 5 minutes et chaque requête de la session le renouvelle
+(`DUREE_SESSION`, `prolonger` dans `gestion/serveur.mjs`). Dans la page,
+`gestion/donnees.js` guette le clavier, la souris, le toucher et le
+défilement : tant qu'il y en a, il le signale au plus toutes les 20 secondes
+par `/gestion/session`, qui prolonge la session ; après 5 minutes sans rien, il
+passe par `/gestion/deconnexion` et revient à l'écran de connexion. Alix, qui
+n'a pas de cookie, n'est pas concernée.
+
 **Les mots de passe.** Depuis le 12.11.2026, Grégory les change lui-même dans
 la gestion, et ils s'appliquent tout de suite, sans redéploiement :
 - le **mot de passe du site** (bouton « Mot de passe du site » en haut,
@@ -675,6 +684,38 @@ service `ALIX` du projet Pages (`POST /bien`, avec `GESTION_ALIX_CLE`, après
 la réponse : `waitUntil`) ; sans la liaison, rien ne part, et rien ne
 change pour la gestion.
 
+**Les recherches des clients, le propriétaire et le partage** (Greg,
+15.11.2026, validé par Julien). Dans la gestion :
+
+- *Recherches* (barre de gauche, sous Clients) : les recherches des clients
+  de Greg. Un client (nom ; téléphone et e-mail facultatifs) et ses critères :
+  vente ou location, communes ou zones, type (maison, appartement, terrain,
+  bureau), budget minimum et maximum et sa devise (et la période d'un loyer),
+  chambres et surface au moins, notes. Créer, modifier, supprimer ; chaque
+  recherche montre les biens qui lui correspondent, et chaque fiche de bien les
+  recherches qu'il sert (« Recherches »).
+- La correspondance suit la règle « plus ou moins » de la vitrine
+  (`ecartBien`, `gestion/vitrine.mjs`) sur tous les biens de l'agence, masqués
+  exceptés, off-market compris : prix de 90 % du minimum (ou 70 % du maximum,
+  sans minimum) à 110 % du maximum, même devise et même période, même famille
+  de type, une chambre de moins et 85 % de la surface passent. Les communes ou
+  zones se lisent dans la commune et le quartier du bien. Un prix sur demande
+  se juge sur le reste.
+- Sur la fiche d'un bien : *Propriétaire* (nom, téléphone, e-mail, adresse) et
+  *Partage* (en direct, ou partagé avec une agence, un agent, un contact).
+
+Ce sont des données personnelles : **jamais dans `config/`** (publié avec le
+site), jamais sur les sites, jamais vers un visiteur ou un partenaire. Elles
+sont rangées chiffrées dans R2 (`acces/clients.json`, AES-GCM, clé tirée de
+`GESTION_SECRET`, comme les mots de passe ; le worker ne sert aucune clé
+`acces/…`), lues et écrites par `gestion/clients.mjs` (`/api/gestion/clients`,
+`/api/gestion/clients/recherches[/<id>[/biens]]`,
+`/api/gestion/annonces/<slug>/prive`), sans commit. Un courtier voit ses
+recherches, un admin toutes ; le privé d'un bien suit les droits sur le bien.
+Changer `GESTION_SECRET` rend le fichier illisible (la gestion s'arrête alors
+plutôt que de l'écraser) : le déchiffrer avec l'ancien avant de changer.
+Une annonce supprimée garde son privé dans le fichier (comme ses photos dans R2).
+
 Chaque bien a une référence : celle de Greg, ou une référence opaque de la
 même forme (« XXXX-XXXX », sans 0, O, 1, I ni L), qui ne dit ni la commune ni
 le type. Les 137 biens qui n'en avaient pas l'ont reçue le 12.11.2026
@@ -693,6 +734,7 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `templates/myproperties/gestion/depot.mjs` | lecture et écriture de la donnée dans GitHub (API git data) |
 | `templates/myproperties/gestion/fiche.mjs` | la fiche d'une annonce, en français ou en anglais, pour le PDF d'Alix |
 | `templates/myproperties/gestion/vitrine.mjs` | la vitrine des partenaires : sans prix ni adresse, et la recherche « plus ou moins » |
+| `templates/myproperties/gestion/clients.mjs` | les recherches des clients, le propriétaire et le partage des biens : chiffrés dans R2, jamais dans le dépôt |
 | `templates/myproperties/gestion/references.mjs` | les références opaques des biens qui n'en ont pas |
 | `scripts/myproperties-references.mjs` | attribue les références manquantes dans `config/` ; `--verifier` |
 | `templates/myproperties/gestion/index.html` | l'application (adaptée du `.dc.html` de megga-erp) |
@@ -701,6 +743,7 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `tests/gestion.test.mjs` | 45 cas : connexion (dont la fenêtre du site), droits, conflits, validation, prix, dépôt |
 | `tests/gestion-annonces.test.mjs` | 93 cas : clé d'Alix, création, photos (ajout, ordre, couverture, retrait), PDF, retrait, fiche, mots de passe, facettes |
 | `tests/gestion-vitrine.test.mjs` | 35 cas : références, vitrine (rien ne sort, off-market, masqués, autres courtiers), « plus ou moins », correspondances, signal d'un bien mis en ligne |
+| `tests/gestion-clients.test.mjs` | 43 cas : recherches (création, modification, droits, matching), propriétaire et partage (rien dans le dépôt, chiffré, droits), règle « plus ou moins », session de 5 minutes |
 | `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des fichiers de tests |
 
 **Variables** (Cloudflare Pages → `myproperties-preview`, en secret) :

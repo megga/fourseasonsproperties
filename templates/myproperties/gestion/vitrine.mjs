@@ -43,7 +43,7 @@ import { ICONES } from "./fiche.mjs";
 import { normaliserReference, referencesDe } from "./references.mjs";
 
 export const FOURCHETTE = { bas: 0.7, haut: 1.1 };
-const MARGE = { chambres: 1, surface: 0.85 };
+const MARGE = { chambres: 1, surface: 0.85, budgetMin: 0.9 };
 const MAX = 10;
 
 // « Même type » : les catégories du site, par famille.
@@ -53,7 +53,7 @@ export const FAMILLES = {
   terrain: ["Terrain"],
   bureau: ["Bureau"],
 };
-const familleDe = (categorie) => Object.keys(FAMILLES).find((f) => FAMILLES[f].includes(categorie)) || null;
+export const familleDe = (categorie) => Object.keys(FAMILLES).find((f) => FAMILLES[f].includes(categorie)) || null;
 
 // Les atouts, du plus parlant au moins parlant ; les autres équipements
 // (cuisine, chauffage, internet…) n'en sont pas.
@@ -72,7 +72,7 @@ export function detailNombre(a, cle) {
   return Number.isFinite(n) ? n : null;
 }
 
-const plat = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").replace(/[^a-z0-9]+/g, " ").trim();
+export const plat = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").replace(/[^a-z0-9]+/g, " ").trim();
 const entier = (v) => {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
@@ -123,6 +123,34 @@ export function bienVitrine(a) {
   };
 }
 
+/** La règle « plus ou moins » pour un bien : null s'il ne correspond pas, sinon
+ *  son écart (0 = au budget ; 1 = prix sur demande, jugé sur le reste).
+ *  Un budget seul (`budget`) : 70 à 110 % ; une fourchette (`budgetMin`,
+ *  `budgetMax`, les recherches des clients de Greg) : de 90 % du minimum (ou
+ *  70 % du maximum, sans minimum) à 110 % du maximum. */
+export function ecartBien(a, c) {
+  if (c.transaction && a.transaction !== c.transaction) return null;
+  if (c.types?.length && !c.types.includes(familleDe(a.categorie))) return null;
+  if (c.communes?.length && !c.communes.some((x) => plat(a.localite) === x || plat(a.localite).includes(x) || x.includes(plat(a.localite)))) return null;
+  if (c.vueLac && !aVueLac(a)) return null;
+  const chambres = detailNombre(a, "Chambres");
+  if (c.chambres && chambres != null && chambres < c.chambres - MARGE.chambres) return null;
+  const surface = detailNombre(a, "Surface habitable");
+  if (c.surface && surface != null && surface < c.surface * MARGE.surface) return null;
+  const p = chiffresPrix(a.prix);
+  if (!(c.budget || c.budgetMin || c.budgetMax) || p.montant == null) return 1;
+  if (p.devise !== (c.devise || "CHF")) return null;
+  if (a.transaction === "location" && (p.periode || "mois") !== (c.periode || "mois")) return null;
+  if (c.budget) {
+    const r = p.montant / c.budget;
+    return r < FOURCHETTE.bas || r > FOURCHETTE.haut ? null : Math.abs(r - 1) / 2;
+  }
+  const bas = c.budgetMin ? c.budgetMin * MARGE.budgetMin : c.budgetMax * FOURCHETTE.bas;
+  const haut = c.budgetMax ? c.budgetMax * FOURCHETTE.haut : Infinity;
+  if (p.montant < bas || p.montant > haut) return null;
+  return Math.abs(p.montant / (c.budgetMax || c.budgetMin) - 1) / 2;
+}
+
 /** La vitrine d'un courtier, et les biens qui répondent aux critères, les plus proches d'abord. */
 export function vitrine(donnees, courtier, c) {
   // Les masquées n'en sont jamais : elles ne sont même pas lues.
@@ -134,26 +162,8 @@ export function vitrine(donnees, courtier, c) {
   } else {
     trouves = [];
     for (const a of siens) {
-      if (c.transaction && a.transaction !== c.transaction) continue;
-      if (c.types.length && !c.types.includes(familleDe(a.categorie))) continue;
-      if (c.communes.length && !c.communes.some((x) => plat(a.localite) === x || plat(a.localite).includes(x) || x.includes(plat(a.localite)))) continue;
-      if (c.vueLac && !aVueLac(a)) continue;
-      const chambres = detailNombre(a, "Chambres");
-      if (c.chambres && chambres != null && chambres < c.chambres - MARGE.chambres) continue;
-      const surface = detailNombre(a, "Surface habitable");
-      if (c.surface && surface != null && surface < c.surface * MARGE.surface) continue;
-      let ecart = 1; // un prix sur demande vient après les prix connus
-      if (c.budget) {
-        const p = chiffresPrix(a.prix);
-        if (p.montant != null) {
-          if (p.devise !== c.devise) continue;
-          if (a.transaction === "location" && (p.periode || "mois") !== c.periode) continue;
-          const r = p.montant / c.budget;
-          if (r < FOURCHETTE.bas || r > FOURCHETTE.haut) continue;
-          ecart = Math.abs(r - 1) / 2;
-        }
-      }
-      trouves.push({ a, ecart });
+      const e = ecartBien(a, c);
+      if (e != null) trouves.push({ a, ecart: e });
     }
     trouves.sort((x, y) => x.ecart - y.ecart);
   }

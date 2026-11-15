@@ -1,0 +1,191 @@
+// Les recherches des clients de Greg, le propriétaire et le partage d'un bien
+// (gestion/clients.mjs), et la session fermée après 5 minutes sans activité
+// (gestion/serveur.mjs).
+//
+// Ce qu'on garde : ces données ne vont jamais dans le dépôt (aucun commit),
+// ne sont rangées que chiffrées dans R2, sous acces/, que le site ne sert pas ;
+// un courtier ne voit que ses recherches et le privé de ses biens ; la
+// correspondance suit la règle « plus ou moins » de la vitrine.
+//
+// Usage : node tests/gestion-clients.test.mjs
+
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const SITE = path.join(RACINE, "templates", "myproperties");
+const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
+const { fabriquerHash, signer, DUREE_SESSION } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { biensPour, criteresDe, CLE_CLIENTS } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
+const { chiffresPrix, detailNombre } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
+const { fauxGithub, fauxR2, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+
+const ORIGINE = "https://gestion.fourseasonsproperties.ch";
+const MDP = "mot-de-passe-de-test";
+const HASH = await fabriquerHash(MDP);
+const CLE = "k".repeat(40);
+const SECRET = "s".repeat(40);
+const COMPTES = [
+  { courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH },
+  { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
+];
+const R2 = fauxR2();
+const env = (extra = {}) => ({
+  GESTION_COMPTES: JSON.stringify(COMPTES), GESTION_SECRET: SECRET, GESTION_GITHUB_TOKEN: "jeton",
+  GESTION_ALIX_CLE: CLE, GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch, lea@fourseasonsproperties.ch",
+  PHOTOS: R2, ...extra,
+  ASSETS: { fetch: (r) => new Response(`CONTENU:${new URL(r.url).pathname}`) },
+});
+const alix = (email = "gl@fourseasonsgroup.ch") => ({ Authorization: `Bearer ${CLE}`, "X-Gestion-Compte": email });
+async function appel(chemin, { methode = "GET", entetes = alix(), corps, e = env() } = {}) {
+  const r = await worker.fetch(new Request(ORIGINE + chemin, {
+    method: methode,
+    headers: { ...(corps ? { "Content-Type": "application/json" } : {}), ...entetes },
+    body: corps ? JSON.stringify(corps) : undefined,
+  }), e);
+  return { status: r.status, corps: await r.json().catch(() => null), r };
+}
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok) {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
+}
+
+const github = fauxGithub(RACINE);
+const donnees = JSON.parse(donneesDeTest(RACINE));
+const GREG = "gregory-lyonnet";
+
+// Un bien de Greg à prix connu, en vente, avec chambres et surface : la cible des recherches.
+const cible = donnees.annonces.find((a) => a.courtier === GREG && a.transaction === "vente" && chiffresPrix(a.prix).montant
+  && detailNombre(a, "Chambres") && detailNombre(a, "Surface habitable") && chiffresPrix(a.prix).devise === "CHF");
+const prix = chiffresPrix(cible.prix).montant;
+const familleCible = Object.entries((await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")))).FAMILLES)
+  .find(([, cats]) => cats.includes(cible.categorie))[0];
+const deLea = donnees.annonces.find((a) => a.courtier === "lea-frossard");
+
+// ── Les recherches ─────────────────────────────────────────────
+console.log("Recherches clients");
+const commits = () => github.commits.length;
+const avant = commits();
+const creee = await appel("/api/gestion/clients/recherches", { methode: "POST", corps: {
+  client: { nom: "  Jeanne   Martin ", telephone: "+41 79 123 45 67", email: "Jeanne@Exemple.ch" },
+  criteres: { transaction: "vente", communes: [cible.localite], types: [familleCible], budgetMin: Math.round(prix * 0.8), budgetMax: prix, devise: "CHF",
+    chambres: detailNombre(cible, "Chambres"), surface: detailNombre(cible, "Surface habitable") },
+  notes: "Rentrée 2027",
+} });
+const r1 = creee.corps?.recherche;
+cas("une recherche se crée (nom nettoyé, e-mail en minuscules)", creee.status === 201 && r1.client.nom === "Jeanne Martin" && r1.client.email === "jeanne@exemple.ch" && /^r[0-9a-f]{10}$/.test(r1.id));
+cas("le bien visé lui correspond", r1.biens.includes(cible.slug));
+cas("aucun commit : rien ne va dans le dépôt", commits() === avant);
+{
+  const brut = new TextDecoder().decode(R2.objets.get(CLE_CLIENTS).octets);
+  cas("rangée dans R2 sous acces/, chiffrée : ni le nom ni le numéro en clair",
+    CLE_CLIENTS.startsWith("acces/") && !brut.includes("Jeanne") && !brut.includes("123 45 67") && /"iv"/.test(brut));
+}
+{
+  const servi = await worker.fetch(new Request(ORIGINE + "/gestion/images/acces%2Fclients.json", { headers: alix() }), env());
+  cas("la gestion ne sert pas le fichier privé comme une image", !(await servi.text()).includes('"iv"'));
+}
+
+const sansNom = await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: " " }, criteres: {} } });
+cas("sans nom de client, refusée", sansNom.status === 400 && /nom du client/.test(sansNom.corps.erreur));
+const budget = await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "X" }, criteres: { budgetMin: 5000000, budgetMax: 3000000 } } });
+cas("un minimum au-dessus du maximum, refusé", budget.status === 400 && /minimum/.test(budget.corps.erreur));
+const mail = await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "X", email: "pas-un-mail" }, criteres: {} } });
+cas("un e-mail invalide, refusé", mail.status === 400 && /e-mail/.test(mail.corps.erreur));
+
+// Modifier : seuls les champs donnés changent.
+const modif = await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "PUT", corps: { criteres: { budgetMax: Math.round(prix * 0.5), budgetMin: null } } });
+cas("modifier garde le client et les autres critères", modif.status === 200 && modif.corps.recherche.client.nom === "Jeanne Martin" && modif.corps.recherche.criteres.communes[0] === cible.localite && modif.corps.recherche.notes === "Rentrée 2027");
+cas("un budget bien plus bas : le bien ne correspond plus", !modif.corps.recherche.biens.includes(cible.slug));
+await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "PUT", corps: { criteres: { budgetMax: prix } } });
+
+const biens = await appel(`/api/gestion/clients/recherches/${r1.id}/biens`);
+cas("le matching donne les biens, avec prix, commune et slug", biens.status === 200 && biens.corps.biens.some((b) => b.slug === cible.slug && b.prix === cible.prix && b.localite === cible.localite));
+
+// Les droits : Léa ne voit pas la recherche de Greg.
+const lea = alix("lea@fourseasonsproperties.ch");
+const listeLea = await appel("/api/gestion/clients", { entetes: lea });
+cas("un courtier ne voit pas les recherches d'un autre", listeLea.status === 200 && !listeLea.corps.recherches.some((r) => r.id === r1.id));
+cas("ni ne la lit, ni ne la modifie, ni ne la supprime",
+  (await appel(`/api/gestion/clients/recherches/${r1.id}/biens`, { entetes: lea })).status === 404
+  && (await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "PUT", entetes: lea, corps: { notes: "x" } })).status === 404
+  && (await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "DELETE", entetes: lea })).status === 404);
+const listeGreg = await appel("/api/gestion/clients");
+cas("Greg (admin) la voit, avec ses biens", listeGreg.corps.recherches.some((r) => r.id === r1.id && r.biens.includes(cible.slug)));
+
+// ── Le propriétaire et le partage ─────────────────────────────
+console.log("Propriétaire et partage");
+const proprio = await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: {
+  proprietaire: { nom: "Famille Dupraz", telephone: "+41 22 700 00 00", email: "dupraz@exemple.ch", adresse: "Chemin des Hauts 3\n1223 Cologny" },
+} });
+cas("le propriétaire s'enregistre (adresse sur deux lignes)", proprio.status === 200 && proprio.corps.proprietaire.nom === "Famille Dupraz" && proprio.corps.proprietaire.adresse === "Chemin des Hauts 3\n1223 Cologny");
+cas("en direct par défaut", proprio.corps.partage.mode === "direct");
+cas("la recherche de Jeanne y figure", proprio.corps.recherches.some((r) => r.id === r1.id && r.client.nom === "Jeanne Martin"));
+const partage = await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { partage: { mode: "partage", agence: "Riviera Immobilier", agent: "Marc Dupont", contact: "+41 79 555 01 01" } } });
+cas("partagé avec une agence, le propriétaire reste", partage.status === 200 && partage.corps.partage.agence === "Riviera Immobilier" && partage.corps.proprietaire.nom === "Famille Dupraz");
+cas("partagé sans dire avec qui, refusé", (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { partage: { mode: "partage" } } })).status === 400);
+const lu = await appel(`/api/gestion/annonces/${cible.slug}/prive`);
+cas("se relit", lu.corps.partage.agent === "Marc Dupont" && lu.corps.proprietaire.telephone === "+41 22 700 00 00");
+cas("aucun commit, et la donnée publique n'en sait rien", commits() === avant && !JSON.stringify(github.donnees()).includes("Dupraz") && !JSON.stringify(github.donnees()).includes("Riviera"));
+cas("un courtier ne lit pas le privé d'un bien qui n'est pas le sien",
+  (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { entetes: lea })).status === 403);
+cas("ni ne l'écrit", (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", entetes: lea, corps: { proprietaire: { nom: "X" } } })).status === 403);
+cas("mais lit celui du sien", deLea ? (await appel(`/api/gestion/annonces/${deLea.slug}/prive`, { entetes: lea })).status === 200 : true);
+cas("dans la liste, Léa n'a pas le privé des biens de Greg", !(cible.slug in listeLea.corps.biens) && !("Dupraz" in (await appel("/api/gestion/clients", { entetes: lea })).corps.biens));
+cas("Greg l'a", (await appel("/api/gestion/clients")).corps.biens[cible.slug].proprietaire.nom === "Famille Dupraz");
+cas("une annonce inconnue : 404", (await appel("/api/gestion/annonces/inconnue-xyz/prive")).status === 404);
+cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients", { e: env({ PHOTOS: undefined }) })).status === 503);
+{
+  // Un autre secret ne déchiffre pas : la lecture échoue, et rien n'est écrasé.
+  const avantOctets = R2.objets.get(CLE_CLIENTS).octets;
+  let refuse;
+  try {
+    refuse = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "Y" }, criteres: {} }, e: env({ GESTION_SECRET: "t".repeat(40) }) })).status >= 500;
+  } catch {
+    refuse = true;
+  }
+  cas("un autre secret ne lit pas le fichier, et ne l'écrase pas", refuse && R2.objets.get(CLE_CLIENTS).octets === avantOctets);
+}
+
+// La règle « plus ou moins ».
+{
+  const c = (o) => criteresDe(o).c;
+  const z = { annonces: [cible] };
+  cas("dans la fourchette (90 % du minimum, 110 % du maximum)", biensPour(z, c({ budgetMin: Math.round(prix / 0.95), budgetMax: Math.round(prix / 0.95) * 2 })).length === 1
+    && biensPour(z, c({ budgetMax: Math.round(prix / 1.05) })).length === 1);
+  cas("au-delà, non", biensPour(z, c({ budgetMax: Math.round(prix / 1.2) })).length === 0 && biensPour(z, c({ budgetMin: Math.round(prix / 0.8) })).length === 0);
+  cas("une autre devise, non", biensPour(z, c({ budgetMax: prix, devise: "EUR" })).length === 0);
+  cas("une autre commune, non ; une zone dans le nom, oui", biensPour(z, c({ communes: ["Zermatt"] })).length === 0
+    && biensPour(z, c({ communes: [cible.localite.slice(0, 5)] })).length === 1);
+  cas("une chambre de moins passe, deux non", biensPour(z, c({ chambres: detailNombre(cible, "Chambres") + 1 })).length === 1 && biensPour(z, c({ chambres: detailNombre(cible, "Chambres") + 2 })).length === 0);
+  cas("location ne trouve pas une vente", biensPour(z, c({ transaction: "location" })).length === 0);
+  cas("les masqués n'en sont jamais", biensPour({ annonces: [], masquees: [cible] }, c({})).length === 0);
+}
+
+const supprimee = await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "DELETE" });
+cas("la recherche se supprime", supprimee.status === 200 && !(await appel("/api/gestion/clients")).corps.recherches.some((r) => r.id === r1.id));
+
+// ── La session de 5 minutes ───────────────────────────────────
+console.log("Session");
+const connexion = await worker.fetch(new Request(ORIGINE + "/gestion/connexion", { method: "POST", body: new URLSearchParams({ email: "gl@fourseasonsgroup.ch", pass: MDP }) }), env());
+const setCookie = connexion.headers.get("Set-Cookie") || "";
+cas("le cookie dure 5 minutes", DUREE_SESSION === 300 && /Max-Age=300\b/.test(setCookie));
+const cookie = setCookie.split(";")[0];
+const suite = await worker.fetch(new Request(ORIGINE + "/api/gestion/clients", { headers: { Cookie: cookie } }), env());
+cas("chaque requête de la session la prolonge", suite.status === 200 && /mp_gestion=.+Max-Age=300/.test(suite.headers.get("Set-Cookie") || ""));
+const signal = await worker.fetch(new Request(ORIGINE + "/gestion/session", { headers: { Cookie: cookie } }), env());
+cas("l'activité de la page (/gestion/session) la prolonge aussi", (await signal.json()).connecte === true && /Max-Age=300/.test(signal.headers.get("Set-Cookie") || ""));
+const vieux = `mp_gestion=${await signer({ c: GREG, exp: Math.floor(Date.now() / 1000) - 1 }, SECRET)}`;
+const expire = await worker.fetch(new Request(ORIGINE + "/api/gestion/clients", { headers: { Cookie: vieux } }), env());
+cas("au-delà de 5 minutes sans activité, l'API répond 401", expire.status === 401 && !expire.headers.get("Set-Cookie"));
+const page = await worker.fetch(new Request(ORIGINE + "/gestion/", { headers: { Cookie: vieux } }), env());
+cas("et la gestion renvoie à la connexion", page.status === 303 && page.headers.get("Location") === "/gestion/connexion");
+cas("Alix n'a pas de cookie : aucune session prolongée", !(await worker.fetch(new Request(ORIGINE + "/api/gestion/clients", { headers: alix() }), env())).headers.get("Set-Cookie"));
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) process.exit(1);
