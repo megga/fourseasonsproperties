@@ -225,7 +225,7 @@
       "localite": "Cologny",
       "adresse": "1223 Cologny, Genève",
       "categorie": "Maison individuelle",
-      "prix": "Prix sur demande",
+      "prix": "CHF 20’000’000.-",
       "reference": "G8LR-2DW8",
       "accroche": "Située sur une parcelle de plus de 3’000 m², au cœur d’un quartier résidentiel calme et recherché de Cologny, cette vaste maison de maître bénéficie de volumes généreux et d’une belle ouverture sur le lac.",
       "description": [
@@ -443,7 +443,8 @@
           "The living room panelled in wood",
           "The dining room",
           "The fitted kitchen"
-        ]
+        ],
+        "prix": "CHF 20,000,000"
       }
     },
     {
