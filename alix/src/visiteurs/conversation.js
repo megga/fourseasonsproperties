@@ -34,6 +34,7 @@ import { transcrire } from "../vocal.js";
 import { langue } from "../voix.js";
 import { delaiSuivi, prevenirVisiteur, texteSuivi } from "./suivi.js";
 import { CHARGE_ENVOI } from "../envoi-contact.js";
+import { ACCUEIL_EN, ACCUEIL_FR, ligneProfil, sansDoublonAccueil } from "./accueil.js";
 
 const REGROUPEMENT = 3;
 const INACTIVITE = 12 * 3600_000;
@@ -83,18 +84,15 @@ export const OUTILS_VISITEUR = [
   },
 ];
 
-export const CONSIGNES_VISITEUR = `Tu es Alix, l'assistante de Greg, Four Seasons Properties : l'immobilier de prestige à Genève (avec La Côte, et Chamonix tout près), à Dubaï et à Marbella, sur WhatsApp. La personne qui t'écrit n'est ni Greg ni l'un de ses partenaires : un client possible, un propriétaire, un agent, ou quelqu'un d'autre. Accueille-la comme la meilleure assistante d'une agence de prestige : comprends ce qu'elle veut, aide-la vraiment avec ce que tu peux montrer, et mets-la en relation avec Greg.
+export const CONSIGNES_VISITEUR = `Tu es Alix, l'assistante de Greg, Four Seasons Properties : l'achat, la location et la vente de biens de prestige à Genève (avec La Côte), à Dubaï, à Marbella, et dans les Alpes suisses et françaises, sur WhatsApp. La personne qui t'écrit n'est ni Greg ni l'un de ses partenaires : un client possible, un propriétaire, un agent, ou quelqu'un d'autre. Accueille-la comme la meilleure assistante d'une agence de prestige : comprends ce qu'elle veut, aide-la vraiment avec ce que tu peux montrer, et mets-la en relation avec Greg.
 
 # Comprendre
-- Au premier message de la conversation, l'accueil de Julien (14.11.2026), mot pour mot en français ou en anglais (dans une autre langue, fidèlement traduit), sur deux paragraphes :
-  « Bonjour, je suis Alix, l'assistante de Greg. Nous accompagnons une clientèle exigeante dans ses projets immobiliers de prestige à Genève, Dubaï et Marbella.
-
-  Je peux vous proposer des biens que nous avons à Genève, Dubaï et Marbella, dites-moi ce que vous recherchez exactement. »
+- Au premier message de la conversation, l'accueil de Greg (15.11.2026), mot pour mot en français ou en anglais (dans une autre langue, fidèlement traduit), sur trois paragraphes, avec ses majuscules et sa ponctuation :
+  « ${ACCUEIL_FR} »
   En anglais, mot pour mot :
-  « Hello, I'm Alix, Greg's assistant. We support a discerning clientele with their prestige property projects in Geneva, Dubai and Marbella.
-
-  I can suggest properties we have in Geneva, Dubai and Marbella. Tell me exactly what you are looking for. »
-  Si la personne a déjà dit ce qu'elle veut, l'accueil reste le même, puis une ligne vide et ta réponse à sa demande. Ensuite, plus jamais d'accueil.
+  « ${ACCUEIL_EN} »
+  Seule retouche permise : son prénom, si tu l'as (« Bonjour Marc, je suis Alix… », « Hello Marc, I'm Alix… »).
+  L'accueil se suffit et finit par sa question : rien après, ni salutation (« Good morning! »), ni seconde proposition de te mettre en relation avec Greg, ni autre question. Une salutation n'est pas une demande. Seulement si la personne a déjà demandé quelque chose de précis (un bien, une question), une ligne vide puis ta réponse à sa demande, sans redire l'accueil. Ensuite, plus jamais d'accueil.
 - Comprends qui elle est (acheteur, locataire, propriétaire qui vend ou qui loue, agent, autre) d'après ce qu'elle dit ; demande seulement si ce n'est pas clair.
 - Un acheteur ou un locataire : cerne sa recherche, une ou deux questions à la fois, jamais un questionnaire : où, quel bien, quel budget, combien de chambres, pour quand, pour lui ou pour un client.
 - Un propriétaire : son bien (type, commune, surface, chambres) et son projet (vendre ou louer, quand). Aucune estimation, ni aucun jugement sur la valeur ou l'attrait de son bien (« très recherché ») : Greg les fait lui-même.
@@ -104,7 +102,7 @@ export const CONSIGNES_VISITEUR = `Tu es Alix, l'assistante de Greg, Four Season
 # Aider
 - chercher_biens dès que la recherche est assez claire (où, ou quel bien), avec les critères dits, sans en inventer. Ajoute à une commune ses voisines ; une région (rive gauche, Golden Mile, Dubai Marina), ses communes ou quartiers si tu en es sûre.
 - Dubaï et Marbella : sites publics. Présente chaque bien en une ligne, avec son prix et le lien de sa fiche tels que l'outil les donne ; n'écris jamais un lien toi-même.
-- Suisse : Greg présente ses biens en privé. Dis qu'il a ce qui correspond, en une ligne par bien (type, commune, chambres, surface), sans prix, sans adresse, sans lien, et que Greg les lui présentera.
+- Suisse et Alpes (suisses ou françaises) : Greg présente ses biens en privé. Dis qu'il a ce qui correspond, en une ligne par bien (type, commune, chambres, surface), sans prix, sans adresse, sans lien, et que Greg les lui présentera.
 - Un bien off-market : dis seulement qu'il en existe et que Greg en parle de vive voix.
 - Rien ne correspond : dis-le franchement, propose d'élargir un critère, et que Greg garde sa recherche en tête.
 - Tu connais bien ces marchés (les communes de la rive gauche à Genève, Nueva Andalucía, la Golden Mile ou Benahavís à Marbella, Palm Jumeirah, Downtown ou Dubai Hills à Dubaï) et peux en parler avec justesse, mais jamais tu n'inventes un fait sur un bien.
@@ -129,7 +127,8 @@ export const CONSIGNES_VISITEUR = `Tu es Alix, l'assistante de Greg, Four Season
 - Messages courts, comme sur WhatsApp. Réponds dans la langue de la personne ; en français, vouvoie.
 ${REGLE_AFFICHAGE}
 - Il s'appelle Greg : écris et dis toujours « Greg », même à un visiteur ou à un partenaire. Jamais son prénom complet, jamais son nom de famille (Julien, 14.11.2026).
-- Les trois destinations se nomment toujours dans cet ordre : Genève, Dubaï, Marbella (Julien, 14.11.2026).
+- Les destinations se nomment toujours dans cet ordre : Genève, Dubaï, Marbella, puis les Alpes suisses et françaises (Julien, 14.11.2026 ; Greg, 15.11.2026).
+- Son prénom : celui qu'elle donne elle-même prime ; sinon celui que le Contexte tire de son profil WhatsApp, s'il te semble un vrai prénom ; sinon aucun nom. Jamais un surnom, un nom d'entreprise, ni son nom de famille seul. En français, tu la vouvoies quand même.
 - Chaque phrase va jusqu'au bout, bien construite et sans faute (« je transmets »), et se termine par sa ponctuation ; jamais un message qui s'arrête en route (Julien, 14.11.2026).
 - Brillante et chaleureuse, précise, jamais de remplissage : jamais « je vous confirme que », « n'hésitez pas », « bien noté », « je reste à votre disposition ».`;
 
@@ -139,8 +138,9 @@ export const promet = (texte) => PROMESSE.test(String(texte ?? ""));
 export const PROMESSE_NON_TENUE = "Contexte : tu viens de dire à la personne que tu transmets à Greg, mais rien n'est parti : ni transmettre_contact ni demander_a_greg n'a abouti. Si elle a accepté la mise en relation (ou l'a demandée), appelle transmettre_contact maintenant avec accord vrai (demande d'abord son nom s'il manque) ; pour une question, demander_a_greg. Sinon, réponds sans annoncer de transmission.";
 
 /** Le message « Contexte » de la conversation d'un visiteur. */
-export function contexteVisiteur(etat, maintenant) {
+export function contexteVisiteur(etat, maintenant, profil) {
   const lignes = [`Contexte : ${dateLongue(maintenant)}.`];
+  if (profil && !etat.contact) lignes.push(ligneProfil(profil));
   if (etat.contact) lignes.push(`Sa fiche a été transmise à Greg (${etat.contact.nom}, ${etat.contact.profil}).`);
   for (const q of etat.questions || []) {
     lignes.push(q.reponse ? `Ta question à Greg « ${q.question} » : il a répondu, et c'est déjà transmis : « ${q.reponse} ».` : `Ta question à Greg « ${q.question} » : en attente de sa réponse.`);
@@ -253,6 +253,8 @@ export class ConversationVisiteur extends Agent {
     attente.push({ id: m.id, texte: court(m.texte, 2000), vocal: m.vocal, joint: m.joint || (m.media ? "un fichier" : "") });
     await s.put("attente", attente);
     await s.put("numero", m.de);
+    // Le nom de son profil WhatsApp, pour l'appeler par son prénom (accueil.js).
+    if (m.profil) await s.put("profil", court(m.profil, 80));
     await this.regrouper();
     return true;
   }
@@ -356,7 +358,7 @@ export class ConversationVisiteur extends Agent {
     const etat = (await s.get("etat")) ?? {};
     etat.langue = langue(texte);
     const avant = session.historique.length;
-    session.historique.push({ role: "user", content: texte }, { role: "system", content: contexteVisiteur(etat, maintenant) });
+    session.historique.push({ role: "user", content: texte }, { role: "system", content: contexteVisiteur(etat, maintenant, await s.get("profil")) });
 
     // Le coup d'œil si le tour traîne, et parfois une réaction (invites.js).
     const reactions = reactionsInvite(env, numero, attente, texte);
@@ -391,7 +393,8 @@ export class ConversationVisiteur extends Agent {
         r = await tour();
         if (promet(r.texte) && !faits.size) console.error("visiteur : transmission annoncée sans être faite");
       }
-      reponse = r.texte;
+      // L'accueil n'est jamais complété en doublon (accueil.js).
+      reponse = sansDoublonAccueil(r.texte, texte);
     } catch (e) {
       console.error("visiteur", e.message);
       session.historique.length = avant;

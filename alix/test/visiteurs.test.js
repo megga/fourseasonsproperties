@@ -10,6 +10,7 @@ import { Conversation } from "../src/conversation.js";
 import { ConversationPartenaire, REFUS } from "../src/partenaires/conversation.js";
 import { Partenaires } from "../src/partenaires/registre.js";
 import { CONSIGNES_VISITEUR, ConversationVisiteur, OUTILS_VISITEUR, resultatPourVisiteur } from "../src/visiteurs/conversation.js";
+import { ACCUEIL_EN, ACCUEIL_FR, accueil, ligneProfil, prenomDuProfil, sansDoublonAccueil } from "../src/visiteurs/accueil.js";
 import { contexteVisiteurs, texteVisiteur } from "../src/visiteurs/greg.js";
 import { recevoir } from "../src/entree.js";
 
@@ -66,6 +67,13 @@ let n = 0;
 async function webhook(env, de, texte) {
   const m = { from: de.replace("+", ""), id: `v${++n}`, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: texte } };
   const corps = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "N1" }, messages: [m] } }] }] });
+  const signature = "sha256=" + createHmac("sha256", "secret").update(corps).digest("hex");
+  return recevoir(new Request("https://fourseasons-alix/meta", { method: "POST", body: corps, headers: { "x-hub-signature-256": signature } }), env);
+}
+// Le même webhook, avec le nom du profil WhatsApp de l'expéditeur (contacts[].profile.name).
+async function webhookProfil(env, de, texte, nom) {
+  const m = { from: de.replace("+", ""), id: `v${++n}`, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: texte } };
+  const corps = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "N1" }, contacts: [{ profile: { name: nom }, wa_id: m.from }], messages: [m] } }] }] });
   const signature = "sha256=" + createHmac("sha256", "secret").update(corps).digest("hex");
   return recevoir(new Request("https://fourseasons-alix/meta", { method: "POST", body: corps, headers: { "x-hub-signature-256": signature } }), env);
 }
@@ -130,13 +138,46 @@ test("sans le oui du visiteur, rien ne part à Greg : Alix propose d'abord la mi
   assert.match(retour, /propose-lui d'abord/);
 });
 
-test("l'accueil de Julien et la mise en relation sur accord sont dans la consigne", () => {
-  assert.match(CONSIGNES_VISITEUR, /Bonjour, je suis Alix, l'assistante de Greg\. Nous accompagnons une clientèle exigeante dans ses projets immobiliers de prestige à Genève, Dubaï et Marbella\./);
-  assert.match(CONSIGNES_VISITEUR, /Je peux vous proposer des biens que nous avons à Genève, Dubaï et Marbella, dites-moi ce que vous recherchez exactement\./);
-  assert.doesNotMatch(CONSIGNES_VISITEUR, /Lyonnet|Grégory/);
-  assert.match(CONSIGNES_VISITEUR, /Hello, I'm Alix, Greg's assistant\. We support a discerning clientele with their prestige property projects in Geneva, Dubai and Marbella\./);
-  assert.match(CONSIGNES_VISITEUR, /I can suggest properties we have in Geneva, Dubai and Marbella\. Tell me exactly what you are looking for\./);
+test("l'accueil de Greg, mot pour mot, et la mise en relation sur accord sont dans la consigne", () => {
+  assert.equal(ACCUEIL_EN, "Hello, I'm Alix, Greg's assistant. We offer a personalised approach to buying, renting and selling exceptional properties in Geneva, Dubai, Marbella, Swiss and French Alps.\n\nI'd be delighted to help you explore our property collection or connect you directly with Greg for a personal consultation.\n\nAre you looking to buy, rent or sell?");
+  assert.equal(ACCUEIL_FR, "Bonjour, je suis Alix, l'assistante de Greg. Nous vous accompagnons dans vos projets d'achat, de location et de vente de biens de prestige à Genève, Dubaï, Marbella ainsi que dans les Alpes suisses et françaises.\n\nJe serais ravie de vous présenter une sélection de propriétés correspondant à vos attentes ou de vous mettre directement en relation avec Greg pour un échange personnalisé.\n\nSouhaitez-vous acheter, louer ou vendre un bien ?");
+  assert.ok(CONSIGNES_VISITEUR.includes(`« ${ACCUEIL_FR} »`));
+  assert.ok(CONSIGNES_VISITEUR.includes(`« ${ACCUEIL_EN} »`));
+  assert.doesNotMatch(CONSIGNES_VISITEUR, /discerning|clientèle exigeante|Lyonnet|Grégory|[\u00b7\u2014\u2013]/);
+  assert.match(CONSIGNES_VISITEUR, /Alpes suisses et françaises/);
   assert.match(CONSIGNES_VISITEUR, /La mise en relation se propose, elle ne s'impose pas/);
+  // Le prénom : la seule retouche permise.
+  assert.match(accueil("en", "Marc"), /^Hello Marc, I'm Alix, Greg's assistant\. We offer/);
+  assert.match(accueil("fr", "Marc"), /^Bonjour Marc, je suis Alix, l'assistante de Greg\. Nous vous/);
+  assert.equal(accueil("en"), ACCUEIL_EN);
+});
+
+test("l'accueil n'est jamais complété en doublon", () => {
+  const doublon = `${ACCUEIL_EN}\n\nGood morning! I can also put you in touch with Greg directly if you prefer.`;
+  assert.equal(sansDoublonAccueil(doublon, "Good morning"), ACCUEIL_EN);
+  assert.equal(sansDoublonAccueil(doublon, "Hi, I am looking for a villa"), ACCUEIL_EN);
+  const reponse = `${accueil("fr", "Anna")}\n\nNous avons deux villas à Marbella qui correspondent :\n- Villa Olie, EUR 2’195’000`;
+  assert.equal(sansDoublonAccueil(reponse, "Une villa à Marbella ?"), reponse);
+  assert.equal(sansDoublonAccueil("Avec plaisir.", "Merci"), "Avec plaisir.");
+});
+
+test("le prénom du profil WhatsApp, seulement s'il ressemble à un vrai prénom", () => {
+  assert.equal(prenomDuProfil("Marc Dupont"), "Marc");
+  assert.equal(prenomDuProfil("jean-marc"), "Jean-Marc");
+  assert.equal(prenomDuProfil("ANNA"), "Anna");
+  assert.equal(prenomDuProfil("Zoé"), "Zoé");
+  for (const non of ["🌴 Marc", "Marc 🏡", "Riviera Immobilier", "Dubai Properties", "Boss", "Papa", "J. Smith", "Mr Smith", "007", "~", "", "Marc2", "Swiss Homes SA"]) assert.equal(prenomDuProfil(non), null, non);
+  assert.match(ligneProfil("Marc Dupont"), /prénom Marc/);
+  assert.match(ligneProfil("Riviera Immobilier"), /ne donne pas de prénom/);
+  assert.doesNotMatch(ligneProfil("Riviera Immobilier"), /Riviera/, "un nom qui n'est pas un prénom ne passe pas dans le Contexte");
+});
+
+test("le nom du profil WhatsApp arrive jusqu'au Contexte du visiteur", async () => {
+  const contextes = [];
+  const b = banc({ deepseek: (corps) => { contextes.push(corps.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n")); return { content: ACCUEIL_EN.replace("Hello,", "Hello Anna,") }; } });
+  await webhookProfil(b.env, ANNA, "Hello", "Anna Smith");
+  await b.visiteur(ANNA).lancer();
+  assert.ok(contextes.some((c) => /prénom Anna/.test(c)), "le prénom est dans le Contexte");
 });
 
 test("une question en direct : Greg répond, Alix la relaie au visiteur", async () => {

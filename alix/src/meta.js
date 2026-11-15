@@ -33,8 +33,12 @@ export function lireEntrants(evenement, numeroId) {
     for (const c of e.changes ?? []) {
       const v = c.value ?? {};
       if (c.field !== "messages" || v.metadata?.phone_number_id !== numeroId) continue;
+      // Le nom du profil WhatsApp de l'expéditeur (contacts[].profile.name), tel qu'il l'a choisi.
+      const profils = new Map((v.contacts ?? []).map((x) => [chiffres(x?.wa_id), String(x?.profile?.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80)]));
       for (const m of v.messages ?? []) {
         const lu = lire(m);
+        const profil = profils.get(chiffres(m?.from));
+        if (lu && profil) lu.profil = profil;
         if (lu) messages.push(lu);
       }
     }

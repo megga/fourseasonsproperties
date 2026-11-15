@@ -11,7 +11,7 @@
 // rédaction d'après ses faits et ses photos, appliquée par confirmer_action
 // au oui de Greg.
 import { court, gestion } from "./gestion.js";
-import { telechargerMedia } from "./meta.js";
+import { octetsMedia } from "./photos-pdf.js";
 import { photoDuSite } from "./fiche/site.js";
 import { rediger } from "./redaction.js";
 import { verifierTextes } from "./garde.js";
@@ -49,7 +49,8 @@ export const OUTILS_BROUILLON = [
         surface: { type: "integer" }, terrain: { type: "integer" }, pieces: { type: "integer" }, chambres: { type: "integer" }, sdb: { type: "integer" }, parkings: { type: "integer" },
         equipements: { type: "array", items: { type: "string", enum: EQUIPEMENTS } },
         reference: { type: "string" },
-        medias: { type: "array", maxItems: 40, items: { type: "integer" }, description: "Les photos reçues pour ce bien, par numéro de média, la couverture d'abord." },
+        medias: { type: "array", maxItems: 40, items: { type: "integer" }, description: "Les photos reçues pour ce bien, par numéro de média, la couverture d'abord (celles sorties d'un PDF par photos_du_pdf aussi)." },
+        pdf: { type: "integer", description: "La plaquette PDF reçue pour ce bien, par son numéro de média : rangée avec l'annonce comme document, à la création." },
         notes: { type: "string", description: "Ce que la personne a dit du bien, avec ses mots (le vocal transcrit), pour la rédaction." },
         titre: { type: "string", description: "Seulement si la personne dicte son titre." }, titre_en: { type: "string" },
         accroche: { type: "string", description: "Seulement si la personne la dicte." }, accroche_en: { type: "string" },
@@ -93,7 +94,7 @@ export async function preparerAnnonce(env, e, etat, { photosRecues }) {
   const photos = champs.medias?.length ? photosRecues(champs.medias, etat) : [];
   if (TEXTES.some((k) => !court(champs[k], 5000))) {
     const octets = [];
-    for (const m of photos.slice(0, PHOTOS_REDACTION)) octets.push(await telechargerMedia(env, m.id, 15_000_000).catch(() => null));
+    for (const m of photos.slice(0, PHOTOS_REDACTION)) octets.push(await octetsMedia(env, m, 15_000_000).catch(() => null));
     const faits = {
       commune: champs.commune, quartier: champs.quartier, type: champs.categorie, transaction: champs.transaction, adresse: champs.adresse,
       surface: champs.surface, terrain: champs.terrain, pieces: champs.pieces, chambres: champs.chambres, sdb: champs.sdb, parkings: champs.parkings,
@@ -117,7 +118,7 @@ export async function preparerAnnonce(env, e, etat, { photosRecues }) {
     `Titre : ${champs.titre}`,
     `Accroche : ${champs.accroche}`,
     `Description : ${apercu(champs.description)}`,
-    `${champs.categorie}, ${champs.transaction === "location" ? "à louer" : "à vendre"}, ${champs.adresse}, ${prixDit(champs.prix)}${chiffres ? `, ${chiffres}` : ""}, ${photos.length} photo(s), avec sa version anglaise.`,
+    `${champs.categorie}, ${champs.transaction === "location" ? "à louer" : "à vendre"}, ${champs.adresse}, ${prixDit(champs.prix)}${chiffres ? `, ${chiffres}` : ""}, ${photos.length} photo(s)${champs.pdf ? ", la plaquette PDF en document" : ""}, avec sa version anglaise.`,
     "Demande son accord. creer_annonce seulement à son oui, au message suivant ; pour une correction, preparer_annonce avec le seul changement.",
   ].join("\n");
 }

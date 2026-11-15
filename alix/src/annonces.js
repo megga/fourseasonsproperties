@@ -14,7 +14,8 @@
 //
 // Le site n'accepte la clé que pour les adresses de sa variable
 // GESTION_ALIX_COMPTES : un numéro ajouté ici sans l'être là-bas n'ouvre rien.
-import { envoyerDocument, telechargerMedia, televerserMedia, chiffres } from "./meta.js";
+import { envoyerDocument, televerserMedia, chiffres } from "./meta.js";
+import { OUTIL_PHOTOS_PDF, octetsMedia, pdfRecu, photosDuPdf, rangerDocument } from "./photos-pdf.js";
 import { composerFiche } from "./fiche/pdf.js";
 import { ficheLibre } from "./fiche/libre.js";
 import { ficheDuSite, slugFichier, slugParReference } from "./fiche/site.js";
@@ -72,6 +73,7 @@ TUTOIEMENT, RÈGLE ABSOLUE (Julien, 14.11.2026) : tu tutoies Greg (et Julien), d
 - Ajouter des photos : la personne les envoie dans la conversation ; elles t'arrivent sous la forme « [Photo reçue : média 3] ». Range-les avec ajouter_photos, dans l'ordre reçu, sur l'annonce dont il est question. Si l'annonce n'est pas claire, demande laquelle.
 - Ranger les photos : voir_annonce les numérote (la 1 est la couverture, qui fait aussi la vignette du portefeuille). « Mets la troisième en couverture » : couverture_photo ; remettre dans l'ordre : ordonner_photos, avec tous les numéros ; « supprime la dernière » : retirer_photos. Après chaque changement, les numéros bougent : relis-les avec voir_annonce avant le suivant.
 - Ajouter un PDF (plaquette, plans, fiche technique) : il t'arrive sous la forme « [PDF reçu : média 5, « plans.pdf »] ». Range-le avec ajouter_document, avec un titre court en français et en anglais (« Plaquette » / « Brochure », « Plans » / « Floor plans »). Il s'affiche sur la fiche du bien, en lien à télécharger.
+- Une plaquette de vente en PDF pour créer une annonce (Greg, 15.11.2026 : « tu as les photos dans le pdf que je t'ai envoyé ») : tu sais en sortir les photos toi-même. photos_du_pdf avec son numéro de média : les plus belles reviennent comme des photos reçues, la couverture d'abord. Ne lui demande jamais les photos d'un PDF qui en contient, ni de les renvoyer à part. Puis preparer_annonce avec ces médias et le PDF dans pdf : à la création, il est rangé avec l'annonce comme document (« Plaquette » / « Brochure »). Le PDF peut aussi te donner des faits (type, surfaces) : ne les tiens que de ce que Greg dit ou de ce que les photos montrent, et demande seulement ce qui manque. Si aucune photo n'en sort, dis-le simplement et demande-les.
 - Les photos d'une fiche PDF sont choisies d'office : les plus belles, la meilleure en couverture. garder_ordre seulement si la personne a choisi elle-même ses photos ou leur ordre.
 - Faire une fiche PDF (« tu peux me faire une annonce en PDF ? ») : dis oui, et propose les deux chemins : une annonce du site (laquelle ?), ou ses photos et sa description envoyées ici. Par défaut, la fiche est anonyme (ni logo, ni nom d'agence, ni coordonnées, ni référence) : ne pose pas la question. À ses couleurs (logo Four Seasons Properties et ses coordonnées) seulement s'il le demande (« à mes couleurs », « avec le logo »). En français, sauf s'il la veut en anglais. Puis fiche_pdf : le PDF lui arrive dans la conversation. Pour un bien hors du site, attends les photos (la première fait la couverture) et ne remplis que ce qu'il a donné.
 - Une référence (« envoie-moi la fiche de G8LR-2DW8 », souvent reçue d'un partenaire) : fiche_pdf avec cette référence, sans chercher le slug. « La fiche partenaire » : anonyme et sans prix (sans_prix), sans rien demander de plus ; sinon, anonyme, en français.
@@ -208,6 +210,7 @@ export const OUTILS_ANNONCES = [
       properties: { slug: { type: "string" }, media: { type: "integer" }, titre: { type: "string" }, titre_en: { type: "string" } },
     },
   },
+  OUTIL_PHOTOS_PDF,
   OUTIL_TRANSFERT,
   OUTIL_ENVOI,
   ...OUTILS_PHOTOS,
@@ -329,14 +332,17 @@ async function creer(env, compte, e, etat) {
     };
     // Les photos sont vérifiées avant de créer : un numéro faux n'écrit rien.
     const photos = e.medias?.length ? photosRecues(e.medias, etat) : [];
+    const pdf = e.pdf ? pdfRecu(e.pdf, etat) : null;
     const r = await gestion(env, compte, "POST", "/annonces", { champs });
     etat.derniere = r.annonce.slug;
-    if (!photos.length) return `Annonce créée, slug ${r.annonce.slug}. Elle sera en ligne dès sa première photo : demande les photos si elles ne sont pas encore arrivées.`;
+    // La plaquette d'où viennent les photos : rangée avec l'annonce, comme document.
+    const doc = pdf ? await rangerDocument(env, compte, r.annonce.slug, pdf, "Plaquette", "Brochure").then(() => " La plaquette PDF est rangée sur sa fiche.", (x) => ` La plaquette PDF n'a pas pu être rangée (${court(x.message)}) : propose ajouter_document.`) : "";
+    if (!photos.length) return `Annonce créée, slug ${r.annonce.slug}. Elle sera en ligne dès sa première photo : demande les photos si elles ne sont pas encore arrivées.${doc}`;
     try {
       const n = await rangerPhotos(env, compte, r.annonce.slug, photos);
-      return `Annonce créée, slug ${r.annonce.slug}, avec ${n} photo(s) : elle sera en ligne dans quelques minutes.`;
+      return `Annonce créée, slug ${r.annonce.slug}, avec ${n} photo(s) : elle sera en ligne dans quelques minutes.${doc}`;
     } catch (x) {
-      return `Annonce créée, slug ${r.annonce.slug}, mais les photos n'ont pas pu être rangées (${court(x.message)}). Propose de réessayer avec ajouter_photos.`;
+      return `Annonce créée, slug ${r.annonce.slug}, mais les photos n'ont pas pu être rangées (${court(x.message)}). Propose de réessayer avec ajouter_photos.${doc}`;
     }
   }
 }
@@ -381,15 +387,10 @@ async function outilSuite(env, nom, e, etat, compte) {
   }
 
   if (nom === "ajouter_document") {
-    const m = etat.medias.find((x) => x.n === Number(e.media));
-    if (!m) throw new Error("numéro de média inconnu");
-    if (m.genre !== "document" || !/pdf/i.test(m.type || m.nom || "")) throw new Error("ce média n'est pas un PDF");
-    const octets = await telechargerMedia(env, m.id, POIDS_MAX);
-    const q = new URLSearchParams({ titre: court(e.titre, 120), titre_en: court(e.titre_en, 120), nom: m.nom || "document.pdf" });
-    const r = await gestion(env, compte, "POST", `/annonces/${encodeURIComponent(e.slug)}/documents?${q}`, octets, "application/pdf");
-    m.range = e.slug;
+    const r = await rangerDocument(env, compte, e.slug, pdfRecu(e.media, etat), e.titre, e.titre_en);
     return `PDF « ${court(e.titre, 120)} » ajouté à la fiche (${r.documents} document(s)). Visible sur le site dans quelques minutes.`;
   }
+  if (nom === "photos_du_pdf") return photosDuPdf(env, e, etat);
 
   const photos = await outilPhotos(env, nom, e, etat);
   if (photos != null) return photos;
@@ -414,7 +415,7 @@ async function rangerPhotos(env, compte, slug, choisis) {
     const lot = choisis.slice(i, i + PHOTOS_PAR_ENVOI);
     const form = new FormData();
     for (const m of lot) {
-      const octets = await telechargerMedia(env, m.id, POIDS_MAX);
+      const octets = await octetsMedia(env, m, POIDS_MAX);
       form.append("fichier", new Blob([octets], { type: m.type || "image/jpeg" }), `media-${m.n}`);
     }
     total = (await gestion(env, compte, "POST", `/annonces/${encodeURIComponent(slug)}/photos`, form)).photos;
@@ -443,9 +444,9 @@ async function fichePdf(env, e, etat) {
     ({ fiche, photos } = await ficheDuSite(env, etat.compte, slug, { langue, photosMax: e.photos_max, garderOrdre: e.garder_ordre === true }));
   } else {
     const choisis = (e.medias || []).map((n) => etat.medias.find((m) => m.n === Number(n)));
-    if (!choisis.length) throw new Error("il faut au moins une photo reçue (la couverture) : demande-la");
+    if (!choisis.length) throw new Error("il faut au moins une photo reçue (la couverture) : sors-les d'un PDF reçu avec photos_du_pdf, sinon demande-la");
     if (choisis.some((m) => !m || m.genre !== "image")) throw new Error("numéro de média inconnu, ou ce n'est pas une photo");
-    for (const m of choisis) photos.push(await telechargerMedia(env, m.id, POIDS_MAX));
+    for (const m of choisis) photos.push(await octetsMedia(env, m, POIDS_MAX));
     // Les plus belles, la meilleure en couverture, sauf si la personne a choisi elle-même.
     if (e.garder_ordre !== true) photos = await choisirPhotos(env, photos, { max: 30 });
     // Sans titre ou sans description dictés, la rédactrice les écrit d'après ses mots et les photos.

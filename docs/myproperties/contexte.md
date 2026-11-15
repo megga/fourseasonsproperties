@@ -493,6 +493,29 @@ outils seulement :
   avec un identifiant ; Greg répond en mots, son Alix appelle
   `repondre_visiteur`, et la réponse part au visiteur.
 
+**L'accueil** (Greg, 15.11.2026) : au premier message, Alix écrit mot pour mot
+le texte de Greg, en trois paragraphes, en anglais ou en français (dans une
+autre langue, fidèlement traduit) ; il finit par « Are you looking to buy, rent
+or sell? » / « Souhaitez-vous acheter, louer ou vendre un bien ? ». Les textes
+sont dans `alix/src/visiteurs/accueil.js` (`ACCUEIL_EN`, `ACCUEIL_FR`). Rien ne
+le complète en doublon : à une simple salutation, l'accueil seul ; à une vraie
+demande, l'accueil puis la réponse ; un paragraphe ajouté qui redit la
+salutation, la mise en relation ou la question est retiré par le code
+(`sansDoublonAccueil`), après un « Good morning! I can also put you in touch
+with Greg… » ajouté derrière l'accueil. La zone dit désormais Genève, Dubaï,
+Marbella, puis les Alpes suisses et françaises.
+
+**Le prénom** (Greg, 15.11.2026 : « elle ne l'a pas appelé par son prénom »).
+Le webhook de Meta donne le nom du profil WhatsApp (`contacts[].profile.name`) :
+`meta.js` le lit (`profil`), la conversation du visiteur le garde, et le
+Contexte n'en donne que le prénom, s'il ressemble à un vrai prénom
+(`prenomDuProfil` : des lettres seulement, quatre mots au plus, ni émoji, ni
+chiffre, ni entreprise, ni titre, ni surnom courant, ni initiale). Sinon, aucun
+nom, et le texte du profil n'entre pas dans le Contexte. Le prénom que la
+personne donne prime. Dans l'accueil, c'est la seule retouche permise
+(« Hello Marc, I'm Alix… »). Les partenaires ne sont pas concernés : Greg les
+inscrit avec leur nom.
+
 Hors des 24 heures de Greg : le modèle `fsp_demande_information`, et le tout
 part à son prochain message. Garde-fous : 25 messages, 3 fiches et 4 questions
 par jour et par visiteur ; aucun outil de Greg dans cette conversation.
@@ -750,10 +773,12 @@ gestion du numéro, et a donc ses droits.
 | `src/meta.js`, `src/vocal.js`, `src/voix.js`, `src/agent.js` | WhatsApp, vocaux reçus et envoyés, boucle de l'agent (Claude, DeepSeek en secours) |
 | `src/humeur.js` | l'humeur d'un vocal, écoutée par Gemini, et comment s'y accorder |
 | `src/choix-photos.js` | le choix des photos d'une fiche par Gemini |
+| `src/photos-pdf.js` | les photos d'une plaquette PDF (`photos_du_pdf`), relues du PDF au besoin ; le PDF rangé comme document |
+| `src/visiteurs/accueil.js` | l'accueil de Greg mot pour mot, le prénom du profil WhatsApp, l'accueil sans doublon |
 | `src/redaction.js`, `src/brouillon.js`, `src/garde.js` | la rédaction par Gemini (mots et photos), le brouillon avant création, les garde-fous des textes |
 | `src/partenaires/` | les partenaires de Greg : registre, conversation à un seul outil, vitrine, choix et règles de Greg, effet réseau (`reseau.js`) |
 | `src/fiche/site.js`, `src/fiche/sansprix.js` | la fiche d'une annonce du site (par slug ou référence) ; la version sans prix |
-| `test/` | 194 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
+| `test/` | 327 cas (`npm test` dans `alix/`, le SDK remplacé par `test/bouchons/`), dont la simulation de bout en bout (`simulation.test.js`, 18 cas) |
 
 **L'humeur de Greg dans un vocal** (Julien, 12.11.2026 : « qu'elle s'aligne
 avec l'humeur de Greg »). Pendant que Whisper transcrit les mots, Gemini
@@ -975,6 +1000,25 @@ modification et dans une fiche : Alix réécrit ou demande. Les journaux du
 Worker gardent ce qu'Alix envoie à chaque outil (raccourci, jamais un mot de
 passe).
 
+**La plaquette PDF** (Greg, 15.11.2026, avec « 6003 Plaquette de vente.pdf »,
+15 pages, 17,8 Mo : « tu as les photos dans le pdf que je t'ai envoyé »). Alix
+sort elle-même les photos d'un PDF reçu (`photos_du_pdf`,
+`alix/src/photos-pdf.js`), dans le Worker, sans service de plus : les JPEG du
+fichier octet pour octet, les images Flate RVB refaites en PNG ; ni les petites
+images (moins de 500 pixels de côté), ni les bandeaux, ni les images en niveaux
+de gris (les plans), ni les doublons ; les trente plus grandes, dans l'ordre du
+fichier. Puis les plus belles, la couverture d'abord, choisies par Gemini comme
+pour une fiche (`choix-photos.js`), et lues (`lecture-photos.js`). Elles
+deviennent des médias de la conversation comme les photos envoyées ; elles
+gardent l'identifiant du PDF chez Meta et leur place dans le fichier, et se
+relisent du PDF quand il le faut (`octetsMedia`) : rien n'est stocké en plus.
+`preparer_annonce` reçoit ces médias et le PDF (`pdf`) ; à la création, le PDF
+est rangé sur la fiche comme document (« Plaquette » / « Brochure »). Alix ne
+redemande pas les photos d'un PDF qui en contient. Un PDF va jusqu'à 30 Mo,
+comme dans la gestion (il était refusé au-delà de 15 Mo). Un PDF de 17 Mo se lit
+en quelques millisecondes. Non lus : JPEG 2000, images CMJN compressées en
+Flate, images en couleurs indexées.
+
 **Les photos sur WhatsApp.** `voir_annonce` les numérote (1 = la couverture) ;
 « mets la troisième en couverture » (`couverture_photo`), « remets-les dans
 cet ordre » (`ordonner_photos`, tous les numéros), « supprime la dernière »
@@ -1111,6 +1155,17 @@ règles par partenaire, pour ne pas solliciter Greg à chaque fois »).
   `recherches_partenaires`, les recherches gardées ; `clore_recherche`, quand
   un client a trouvé. Le partenaire sait sa règle et ses recherches gardées
   (Contexte de sa conversation) ; il garde un seul outil.
+
+**Le profil WhatsApp d'Alix** (Greg, 15.11.2026 : sous le nom d'Alix,
+« Four Seasons Properties » à la place de « Megga », le reste inchangé). Rien
+dans le Worker : le profil professionnel se règle chez Meta. Le script
+`scripts/alix-profil-whatsapp.mjs` lit le profil du numéro
+(`whatsapp_business_profile`) et montre ce qui changerait
+(`META_TOKEN=… node scripts/alix-profil-whatsapp.mjs`) ; avec `--appliquer`, il
+remplace « Megga » par « Four Seasons Properties » dans `about` et
+`description`, et n'envoie que ces champs. Si « Megga » n'y est pas, il le dit :
+la mention vient alors du nom affiché ou du portefeuille Meta, à changer dans
+WhatsApp Manager. Pas encore lancé.
 
 **Le numéro dédié.** Tant que `NUMERO_DEDIE` est vide (le numéro est
 partagé avec le support MEGGA), rien ne change : seuls Greg et Julien, les
