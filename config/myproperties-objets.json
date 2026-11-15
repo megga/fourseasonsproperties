@@ -1525,7 +1525,7 @@
           "Le jardin paysager et le lac"
         ]
       ],
-      "prix": "Prix sur demande",
+      "prix": "CHF 2’000’000.-",
       "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Contemporary villa with lake views",
@@ -1582,7 +1582,8 @@
           "The study and its view over the grounds",
           "The heated outdoor swimming pool",
           "The landscaped garden and the lake"
-        ]
+        ],
+        "prix": "CHF 2,000,000"
       }
     },
     {
