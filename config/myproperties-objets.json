@@ -1809,7 +1809,7 @@
           "Une pièce de réception au rez inférieur"
         ]
       ],
-      "prix": "Prix sur demande",
+      "prix": "CHF 22’500’000.-",
       "courtier": "gregory-lyonnet",
       "en": {
         "titre": "Manor villa renovated in 2025",
@@ -1878,7 +1878,8 @@
           "The lower ground floor landing",
           "The wellness area and its steam room",
           "A reception room on the lower ground floor"
-        ]
+        ],
+        "prix": "CHF 22,500,000"
       }
     },
     {
