@@ -653,10 +653,10 @@ body {
 .mb-cadenas-fenetre {
   width: min(340px, calc(100vw - 32px));
   box-sizing: border-box;
-  padding: 32px 28px 28px;
-  border: 8px solid var(--mb-encre);
-  background: #ffffff;
-  color: var(--mb-encre);
+  padding: 28px;
+  border: 0;
+  background: var(--mb-encre);
+  color: #ffffff;
   font-family: var(--mb-sans);
 }
 
@@ -667,53 +667,57 @@ body {
   backdrop-filter: blur(16px) saturate(1.15);
 }
 
+/* Le champ et le bouton de la page du mot de passe des sites : un filet blanc
+   sous le champ, un bouton blanc, sans cadre autour (Julien : épuré). */
 .mb-cadenas-fenetre form {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .mb-cadenas-fenetre input {
   padding: 8px 0;
   border: 0;
-  border-bottom: 1px solid var(--mb-brume);
+  border-bottom: 2px solid #ffffff;
   border-radius: 0;
   background: transparent;
-  color: var(--mb-encre);
-  font: 400 16px/1.4 var(--mb-sans);
+  color: #ffffff;
+  font: 400 15px/1.6 var(--mb-sans);
   outline: none;
 }
 
 .mb-cadenas-fenetre input::placeholder {
-  color: var(--mb-discret);
+  color: rgba(255, 255, 255, .7);
   opacity: 1;
-}
-
-.mb-cadenas-fenetre input:focus {
-  border-bottom-color: var(--mb-encre);
 }
 
 .mb-cadenas-fenetre button {
   padding: 12px 28px;
-  border: 1px solid var(--mb-encre);
+  border: 0;
   border-radius: 0;
-  background: var(--mb-encre);
-  color: #ffffff;
+  background: #ffffff;
+  color: var(--mb-encre);
   font: 500 12px/1.4 var(--mb-sans);
   letter-spacing: .04em;
   cursor: pointer;
-  transition: background-color .3s ease-in-out, border-color .3s ease-in-out;
+  transition: background-color .3s ease-in-out, color .3s ease-in-out;
 }
 
 .mb-cadenas-fenetre button:hover {
   background: var(--mb-bleu);
-  border-color: var(--mb-bleu);
+  color: #ffffff;
+}
+
+.mb-cadenas-fenetre button:focus-visible {
+  outline: 2px solid var(--mb-bleu);
+  outline-offset: 4px;
 }
 
 .mb-cadenas-erreur {
   margin: 0;
-  font-size: 14px;
-  color: var(--mb-discret);
+  font-size: 12px;
+  letter-spacing: .04em;
+  color: #ffffff;
 }
 
 .mb-cadenas-erreur[hidden] {
