@@ -172,8 +172,12 @@ test("retirer du site, c'est masquer : en deux temps aussi, et sans rien supprim
   assert.equal(e.aConfirmer, null);
 });
 
-test("les consignes : retirer du site, c'est masquer ; supprimer seulement sur demande explicite", () => {
-  assert.match(CONSIGNES_ANNONCES, /Retirer une annonce du site[^\n]*masquer_annonce/);
+test("les consignes : cacher, c'est masquer ; verrouiller, jamais ; supprimer seulement sur demande explicite", () => {
+  assert.match(CONSIGNES_ANNONCES, /Cacher une annonce[^\n]*masquer_annonce/);
+  // « verrouiller » appartient au mot de passe (acces_annonce), jamais au cadenas du site.
+  const masquer = CONSIGNES_ANNONCES.split("\n").find((l) => l.startsWith("- Cacher une annonce"));
+  assert.ok(!/verrouille-la/i.test(masquer));
+  assert.match(masquer, /« Verrouiller » et « déverrouiller » ne veulent jamais dire cacher[^\n]*acces_annonce/);
   assert.match(CONSIGNES_ANNONCES, /supprime-la définitivement/);
   assert.match(CONSIGNES_ANNONCES, /toujours après confirmation/);
 });

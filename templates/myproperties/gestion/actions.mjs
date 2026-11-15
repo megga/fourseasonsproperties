@@ -438,6 +438,10 @@ async function accesRoute(request, env, route, config, session, github) {
   const actuelle = JSON.parse(textes[CHEMIN_DONNEES]).annonces.find((a) => a.slug === slug);
   if (!actuelle) return json({ erreur: "Annonce introuvable." }, 404);
   if (!peutModifier(session, actuelle)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
+  // Un mandat hors marché ne devient jamais public par Alix : seulement ici, dans la gestion.
+  if (actuelle.prive && !prive && session.via === "alix") {
+    return json({ erreur: "Un mandat hors marché ne devient pas public depuis WhatsApp." }, 403);
+  }
   const acces = await lireAcces(env);
   const variable = actuelle.cle_acces ? env["MYPROPERTIES_OFFMARKET_" + actuelle.cle_acces] : "";
   if (prive && !motDePasse && !acces.biens[slug] && !variable) {
