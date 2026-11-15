@@ -52802,7 +52802,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "geneve-villa-renovee-avec-grand-jardin-et-piscine-a-geneve-6003-plaquette-de-vente-4i8q.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "geneve",
       "categorie_slug": "villas",
       "transaction": "vente",
@@ -52836,7 +52841,9 @@
           "6003"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 11,500,000"
       }
     }
