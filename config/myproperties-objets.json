@@ -4311,7 +4311,7 @@
       "localite_slug": "cologny",
       "categorie_slug": "villas",
       "transaction": "vente",
-      "prix": "Prix sur demande",
+      "prix": "CHF 25’000’000.-",
       "reference": "MP.1223.03",
       "accroche": "Somptueuse demeure de type classique, idéalement située dans le prestigieux quartier de Cologny, à proximité immédiate de l’école NDL. Nichée sur un terrain paysager de 2’722 m², cette propriété offre une vue panoramique à 180 degrés sur le lac, alliant élégance et sérénité.",
       "description": [
@@ -4490,7 +4490,8 @@
           "The serving kitchen and its storage",
           "The landing and the staircase",
           "The gym"
-        ]
+        ],
+        "prix": "CHF 25,000,000"
       }
     },
     {
