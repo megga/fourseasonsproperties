@@ -3976,7 +3976,7 @@
       "localite_slug": "cologny",
       "categorie_slug": "villas",
       "transaction": "vente",
-      "prix": "Prix sur demande",
+      "prix": "CHF 35’000’000.-",
       "reference": "74A7-6T75",
       "accroche": "À Cologny, face au lac, le projet Serenity réunit deux villas contemporaines semi-individuelles, conçues comme un ensemble harmonieux mais pensées pour vivre indépendamment. Chacune offre plus de 1’300 m² de surface sur une parcelle privative et clôturée. Livrées fin 2025, jamais habitées, elles sont disponibles immédiatement et peuvent être acquises séparément ou réunies.",
       "description": [
@@ -4298,7 +4298,8 @@
           "The tasting area and its wine cellar",
           "The heated pool facing the lake",
           "The roof terrace and its panoramic view"
-        ]
+        ],
+        "prix": "CHF 35,000,000"
       }
     },
     {
