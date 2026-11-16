@@ -2,8 +2,10 @@
 
 Le taux est celui de la Banque centrale européenne du jour (eurofxref-daily.xml, public, sans clé), relu à
 chaque construction des sites. Le dirham n'y est pas : il est arrimé au dollar (3,6725 AED pour 1 USD depuis
-1997), on passe donc par le dollar. Si la BCE ne répond pas, le dernier taux gardé dans
-config/myproperties-taux.json sert, avec sa date : un site se construit toujours.
+1997), on passe donc par le dollar. Si la BCE ne répond pas, le taux de secours de
+config/myproperties-taux.json sert, avec sa date, et la construction le signale : un site se construit
+toujours. Ce fichier ne se réécrit pas tout seul (il est dans le dépôt) : à remettre à jour à la main de temps
+en temps.
 
 La page porte le taux et sa date (attributs de <html>) ; js/myproperties-devise.js montre le menu EUR / CHF
 (ou AED / CHF) en haut à droite et convertit les prix affichés, arrondis au millier.
@@ -38,14 +40,14 @@ def taux(en_ligne=True):
             with urllib.request.urlopen(BCE, timeout=10) as r:
                 t = lire_bce(r.read().decode("utf-8", "replace"))
             if t:
-                with open(FICHIER, "w", encoding="utf-8") as f:
-                    json.dump(t, f, indent=2)
-                    f.write("\n")
                 return t
-        except Exception as e:  # la BCE injoignable : le dernier taux gardé
-            print(f"taux de la BCE indisponible ({e.__class__.__name__}) : dernier taux gardé")
+        except Exception as e:  # la BCE injoignable : le taux de secours
+            print(f"::warning::taux de la BCE indisponible ({e.__class__.__name__}) : taux de secours du dépôt")
     with open(FICHIER, encoding="utf-8") as f:
-        return json.load(f)
+        t = json.load(f)
+    if en_ligne:
+        print(f"::warning::conversion en CHF au taux de secours du {t['date']}")
+    return t
 
 
 def attributs(devise, t):

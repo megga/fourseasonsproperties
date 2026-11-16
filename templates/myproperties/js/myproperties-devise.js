@@ -18,7 +18,7 @@
   // « EUR 9’950’000.- », « AED 12’500’000 », « EUR 5’000.-/mois » : la devise, le montant, la suite.
   const FORME = /^(\s*)(EUR|AED|CHF)\s*([\d’'.,\s]+?)(\.-)?(\s*\/.*)?\s*$/;
   const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, SEP);
-  const prix = () => Array.from(document.querySelectorAll(".mb-prix, .fm-prix"));
+  const prix = () => Array.from(document.querySelectorAll(".mb-prix, .fm-prix, .fm-frais b"));
 
   // Le dernier nœud de texte d'un prix (la fiche a un <small>Prix</small> avant).
   function texteDe(el) {
@@ -26,7 +26,16 @@
     return noeuds[noeuds.length - 1] || null;
   }
 
+  // La fourchette « Prix » de la grille reste dans la devise du site : son bouton le dit quand on lit des francs.
+  function fourchette(choix) {
+    const s = document.querySelector(".mb-prix-bouton span");
+    if (!s) return;
+    if (s.dataset.libelle == null) s.dataset.libelle = s.textContent;
+    s.textContent = choix === "CHF" ? `${s.dataset.libelle} (${devise})` : s.dataset.libelle;
+  }
+
   function afficher(choix) {
+    fourchette(choix);
     for (const el of prix()) {
       const t = texteDe(el);
       if (!t) continue;
