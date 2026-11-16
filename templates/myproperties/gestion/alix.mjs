@@ -28,6 +28,7 @@ export async function alixRoute(request, env, route, session, appeler = fetch) {
   try {
     r = await appeler(`${base}/site/${client}/journal?${new URLSearchParams({ jours, qui })}`, {
       headers: { authorization: `Bearer ${cle}` },
+      redirect: "manual", // la clé ne suit jamais une redirection
     });
   } catch {
     return json({ erreur: "Alix ne répond pas. Réessayez dans un instant." }, 502);
