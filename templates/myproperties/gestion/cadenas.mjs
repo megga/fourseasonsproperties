@@ -1,3 +1,9 @@
+// VERROUILLER SUR LE SITE, DÉVERROUILLER DANS LA GESTION (Greg, 16.11.2026) : le
+// cadenas du site ne fait plus que verrouiller ; le bien disparaît de la grille,
+// qui se recompose. Il se déverrouille dans la gestion, page « Biens bloqués ».
+// L'API refuse donc « verrouille: false », et la session ne reçoit plus les
+// cartes des biens masqués.
+//
 // Le cadenas des annonces (Greg, 15.11.2026) : « un petit cadenas tout en bas à
 // droite de l'annonce de chaque bien ; en cliquant pour le locker et en cliquant
 // de nouveau pour le délocker. Avec mot de passe que je peux modifier depuis le
@@ -184,6 +190,7 @@ export async function cadenasRoute(request, env, config, github) {
 
   const slug = String(corps.slug || "");
   if (!SLUG.test(slug) || typeof corps.verrouille !== "boolean") return json({ erreur: "Requête illisible." }, 400);
+  if (!corps.verrouille) return json({ erreur: "Un bien se déverrouille dans la gestion, page Biens bloqués." }, 403);
   const admin = config.comptes.find((c) => c.role === "admin") || config.comptes[0];
   let apres = null;
   let deja = false;
@@ -213,9 +220,9 @@ export async function cadenasRoute(request, env, config, github) {
 
 // ─── Sur chacun des trois sites ──────────────────────────────────
 //
-// GET  /__cadenas          → {session, verrouilles, cartes} ; sans cookie, {session: false}
+// GET  /__cadenas          → {session, verrouilles} ; sans cookie, {session: false}
 // POST /__cadenas          {motDePasse} : ouvre la session (cookie mp_cadenas)
-//                          {slug, verrouille} : verrouille ou déverrouille
+//                          {slug, verrouille: true} : verrouille (déverrouiller : la gestion)
 //
 // Les cartes des biens déjà masqués ne sont pas dans la grille publique : la
 // chaîne les range dans cadenas/cartes.json (scripts/myproperties-site-marbella.py),
@@ -259,10 +266,6 @@ export async function cadenasSite(request, env, { admis, gestionLocale }) {
       return { status: 502, corps: { erreur: "Le cadenas ne répond pas." } };
     }
   };
-  const cartes = async () => {
-    const r = await env.ASSETS.fetch(new Request(new URL(DOSSIER_CARTES + "cartes.json", url)));
-    return r.ok ? r.json().catch(() => ({})) : {};
-  };
   const effacer = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
   const jeton = cookie(request);
 
@@ -270,7 +273,7 @@ export async function cadenasSite(request, env, { admis, gestionLocale }) {
     if (!jeton) return json({ session: false });
     const r = await appeler("etat", { jeton });
     if (r.status !== 200) return avecCookie(json({ session: false }), effacer);
-    return json({ session: true, verrouilles: r.corps.verrouilles || [], cartes: await cartes() });
+    return json({ session: true, verrouilles: r.corps.verrouilles || [] });
   }
   if (request.method !== "POST") return json({ erreur: "Introuvable." }, 404);
   const origine = request.headers.get("Origin");
@@ -281,7 +284,7 @@ export async function cadenasSite(request, env, { admis, gestionLocale }) {
   if ("motDePasse" in corps) {
     const r = await appeler("entrer", { motDePasse: String(corps.motDePasse || "").slice(0, 200) });
     if (r.status !== 200 || !r.corps.jeton) return json({ erreur: r.corps.erreur || "Mot de passe incorrect." }, r.status === 200 ? 502 : r.status);
-    return avecCookie(json({ session: true, verrouilles: r.corps.verrouilles || [], cartes: await cartes() }),
+    return avecCookie(json({ session: true, verrouilles: r.corps.verrouilles || [] }),
       `${COOKIE}=${r.corps.jeton}; Path=/; HttpOnly; Secure; SameSite=Strict`);
   }
   if (!jeton) return json({ erreur: "Session expirée." }, 401);

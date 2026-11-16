@@ -320,6 +320,26 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   <sc-if value="{{ al.plus }}"><div style="padding:20px 0;color:#787887">{{ al.plusTxt }}</div></sc-if>
 </sc-if>
 
+<sc-if value="{{ isBloques }}">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:12px">
+    <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.05;white-space:nowrap">{{ bq.cntA }}<em style="color:#2a5db0;font-style:normal">{{ bq.cntB }}</em></div>
+  </div>
+  <div style="color:#787887;margin-bottom:28px">Verrouillés par le cadenas d’un site, ils n’y sont plus visibles. Débloquer les rend au site en quelques minutes.</div>
+  <sc-if value="{{ bq.vide }}"><div style="padding:60px 0;text-align:center;color:#787887">Aucun bien bloqué.</div></sc-if>
+  <sc-for list="{{ bq.groupes }}" as="g" hint-placeholder-count="2">
+    <div style="margin-bottom:34px">
+      <div style="display:flex;align-items:baseline;gap:12px;padding-bottom:10px;border-bottom:1px solid #ece7e0"><div style="font-family:'FSP Poppins',system-ui,sans-serif;color:#0c1836;font-size:24px">{{ g.nom }}</div><div style="font-size:13px;color:#787887">{{ g.n }}</div></div>
+      <sc-for list="{{ g.biens }}" as="b" hint-placeholder-count="2">
+        <div style="display:flex;align-items:center;gap:18px;padding:12px 0;border-bottom:1px solid #f3efe9">
+          <div onClick="{{ b.go }}" style="width:104px;height:76px;border-radius:10px;flex:none;background:#efeff3 url({{ b.photo }}) center/cover;cursor:pointer"></div>
+          <div onClick="{{ b.go }}" style="min-width:0;flex:1;cursor:pointer"><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:22px;line-height:1.1">{{ b.titre }}</div><div style="font-size:13px;color:#787887;margin-top:3px">{{ b.loc }}, {{ b.price }}</div></div>
+          <sc-if value="{{ b.peut }}"><button onClick="{{ b.debloquer }}" style="height:40px;padding:0 18px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;white-space:nowrap;transition:background .3s ease-in-out" style-hover="background:#242f4a">Débloquer</button></sc-if>
+        </div>
+      </sc-for>
+    </div>
+  </sc-for>
+</sc-if>
+
 <sc-if value="{{ isFiche }}">
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px">
     <div onClick="{{ fiche.back }}" style="display:inline-flex;align-items:center;gap:10px;height:38px;padding:0 18px;white-space:nowrap;border:1px solid #d8d2c8;border-radius:99px;cursor:pointer;color:#0c1836;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">← Portefeuille</div>
@@ -1921,6 +1941,18 @@ class Component extends DCLogic {
     if (c.mitoyen === false) p.push('pas mitoyen');
     return p.join(', ');
   }
+  // Les biens bloqués (Greg, 16.11.2026) : verrouillés par le cadenas d'un site (ou masqués ici), ils ne se
+  // déverrouillent qu'ici. Groupés par site, dans l'ordre Genève, Dubaï, Marbella ; un clic les rend au site.
+  vBloques() {
+    const sites = [['Genève', d => !/^(marbella|dubai)-/.test(d.id)], ['Dubaï', d => /^dubai-/.test(d.id)], ['Marbella', d => /^marbella-/.test(d.id)]];
+    const tous = this.all().filter(d => d.masquee && this.inScope(d.agent));
+    const groupes = sites.map(([nom, est]) => {
+      const biens = tous.filter(est).map(d => ({titre:d.titre, loc:d.commune, price:this.pTxt(d), photo:this.photo(d),
+        go:() => this.openFiche(d.id), debloquer:() => this.openModal('afficher', {bien:d.id}), peut:this.peutModifier(d)}));
+      return {nom, biens, n:biens.length + (biens.length > 1 ? ' biens' : ' bien'), vide:!biens.length};
+    }).filter(g => !g.vide);
+    return {groupes, vide:!tous.length, cntA:tous.length + ' ', cntB:tous.length > 1 ? 'biens bloqués' : 'bien bloqué'};
+  }
   vRecherches() {
     const s = this.state, cli = s.cli;
     if (!cli) return {charge:true, vide:false, list:[], cntA:'', cntB:'', nouvelle:() => this.openModal('recherche')};
@@ -2036,6 +2068,7 @@ class Component extends DCLogic {
     v.isPipeline = vw === 'pipeline' && nf; v.isContacts = vw === 'contacts' && nf; v.isAgenda = vw === 'agenda' && nf;
     v.isDocs = vw === 'docs' && nf; v.isOm = vw === 'offmarket' && nf; v.isEstim = vw === 'estim' && nf; v.isNet = vw === 'reseau' && nf;
     v.isRecherches = vw === 'recherches' && nf;
+    v.isBloques = vw === 'bloques' && nf;
     v.isAlix = vw === 'alix' && nf && this.peutVoirAlix();
     const sv = (this.props || {}).statsVersion || 'Refonte';
     v.isStats = vw === 'stats' && nf && sv !== 'Actuelle'; v.isStatsOld = vw === 'stats' && nf && sv === 'Actuelle';
@@ -2044,6 +2077,7 @@ class Component extends DCLogic {
       if (v.isDash) v.dash = this.vDash();
       if (v.isPortfolio) v.pf = this.vPortfolio();
       if (v.isRecherches) v.rc = this.vRecherches();
+      if (v.isBloques) v.bq = this.vBloques();
       if (v.isAlix) v.al = this.vAlix();
       if (v.isFiche) v.fiche = this.vFiche();
       if (v.isPipeline) v.pl = this.vPipeline();
@@ -2068,13 +2102,14 @@ class Component extends DCLogic {
       contacts: D.contacts.filter(c => this.inScope(c.agent) && c.chal === 'Chaud').length,
       docs: biens.filter(b => this.mand(b).label !== 'Actif').length,
       offmarket: this.all().filter(d => d.offmarket && this.inScope(d.agent)).length,
-      reseau: s.netReqs.filter(q => q.st === 'pending' && s.netPub.includes(q.bien)).length
+      reseau: s.netReqs.filter(q => q.st === 'pending' && s.netPub.includes(q.bien)).length,
+      bloques: this.all().filter(d => d.masquee && this.inScope(d.agent)).length
     };
-    const N = [['h','Biens'],['portfolio','Portefeuille'],['h','Clients'],['recherches','Recherches'], ...(this.peutVoirAlix() ? [['h','Alix'],['alix','Activité']] : [])];
+    const N = [['h','Biens'],['portfolio','Portefeuille'],['bloques','Bloqués'],['h','Clients'],['recherches','Recherches'], ...(this.peutVoirAlix() ? [['h','Alix'],['alix','Activité']] : [])];
     const act = id => s.ficheId ? id === 'portfolio' : s.view === id;
     // Portefeuille : actif sans pays choisi ; un clic montre tous les pays.
     const actif = id => act(id) && !(id === 'portfolio' && s.fPays && !s.ficheId);
-    const nav = N.map(n => n[0] === 'h' ? {isHead:true, label:n[1]} : {isItem:true, label:n[1], ic:n[0] === 'alix' ? 'M4 5h16v11H9l-5 4z' : this.K.ic[n[0] === 'recherches' ? 'contacts' : n[0]], count:cnt[n[0]] || '', hasCount:!!cnt[n[0]], abg: actif(n[0]) ? 'rgba(255,255,255,.14)' : 'transparent', fs:'normal', fz:23, pl:0, bar: actif(n[0]) ? 18 : 0, gap: actif(n[0]) ? 10 : 0, fg: actif(n[0]) ? '#ffffff' : '#a9b4cf', go: () => { this.go(n[0]); if (n[0] === 'portfolio') this.setState({fPays:'', fCom:''}); }});
+    const nav = N.map(n => n[0] === 'h' ? {isHead:true, label:n[1]} : {isItem:true, label:n[1], ic:n[0] === 'bloques' ? 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3' : n[0] === 'alix' ? 'M4 5h16v11H9l-5 4z' : this.K.ic[n[0] === 'recherches' ? 'contacts' : n[0]], count:cnt[n[0]] || '', hasCount:!!cnt[n[0]], abg: actif(n[0]) ? 'rgba(255,255,255,.14)' : 'transparent', fs:'normal', fz:23, pl:0, bar: actif(n[0]) ? 18 : 0, gap: actif(n[0]) ? 10 : 0, fg: actif(n[0]) ? '#ffffff' : '#a9b4cf', go: () => { this.go(n[0]); if (n[0] === 'portfolio') this.setState({fPays:'', fCom:''}); }});
     // Les pays du portefeuille, sous Portefeuille (Julien, 13.11.2026) : la Suisse d'abord.
     const enPf = this.all().filter(d => this.inScope(d.agent) && ['Mandat signé','En commercialisation','Offre en cours','Masquée'].includes(d.stage));
     const paysPf = [...new Set(enPf.map(d => d.pays).filter(Boolean))].sort((a, b) => (a === 'Suisse' ? -1 : b === 'Suisse' ? 1 : a.localeCompare(b, 'fr')));
@@ -2084,7 +2119,7 @@ class Component extends DCLogic {
       const n = enPf.filter(d => d.pays === p).length;
       return {isItem:true, label:p, count:n, hasCount:n > 0, fs:'normal', fz:16, pl:18, bar: on ? 12 : 0, gap: on ? 8 : 0, fg: on ? '#ffffff' : '#a9b4cf', go: () => { this.go('portfolio'); this.setState({fPays:p, fCom:''}); }};
     }));
-    const titles = {dash:'Tableau de bord', agenda:'Agenda des visites', pipeline:'Pipeline des mandats', contacts:'Contacts et acheteurs', portfolio:'Portefeuille', offmarket:'Off-market', reseau:'Réseau off-market', docs:'Documents et mandats', estim:'Estimation', stats:'Statistiques', recherches:'Recherches clients', alix:'Activité d’Alix'};
+    const titles = {dash:'Tableau de bord', agenda:'Agenda des visites', pipeline:'Pipeline des mandats', contacts:'Contacts et acheteurs', portfolio:'Portefeuille', offmarket:'Off-market', reseau:'Réseau off-market', docs:'Documents et mandats', estim:'Estimation', stats:'Statistiques', recherches:'Recherches clients', bloques:'Biens bloqués', alix:'Activité d’Alix'};
     return {
       isAdmin:!!window.MPG_GESTION && window.MPG_GESTION.moi.role === 'admin' && window.MPG_GESTION.moi.via !== 'alix', motSite:() => this.openModal('motSite'),
       hasReglages:!!window.MPG_GESTION && window.MPG_GESTION.moi.via !== 'alix', reglages:() => this.openModal('reglages'),

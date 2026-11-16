@@ -1063,3 +1063,9 @@ body {
 .mb-barre-dedans > .mb-devise + .mb-langue-haut {
   margin-left: 0;
 }
+/* Une carte verrouillée par le cadenas s'efface avant de quitter la grille (Greg, 16.11.2026). */
+.mb-carte.mb-cadenas-part {
+  opacity: 0;
+  transform: scale(.98);
+  transition: opacity .3s ease-in-out, transform .3s ease-in-out;
+}

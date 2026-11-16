@@ -6,9 +6,9 @@
 // httpOnly jusqu'à la fermeture du navigateur : Greg verrouille et déverrouille
 // ensuite autant de biens qu'il veut. Rien du mot de passe ne reste dans la page.
 //
-// Un bien verrouillé est masqué (gestion/cadenas.mjs) : le visiteur ne le voit
-// plus, Greg le voit encore ici, cadenas fermé, pour le déverrouiller. La carte
-// change tout de suite ; le site se refait en quelques minutes.
+// Un bien verrouillé est masqué (gestion/cadenas.mjs) : sa carte disparaît tout
+// de suite et la grille se recompose, comme s'il n'y avait jamais été. Il se
+// déverrouille dans la gestion, page « Biens bloqués » (Greg, 16.11.2026).
 
 (function () {
   "use strict";
@@ -38,7 +38,7 @@
     const ferme = verrouilles.has(slugDe(carte));
     carte.classList.toggle("mb-verrouille", ferme);
     bouton.innerHTML = forme(ferme);
-    bouton.setAttribute("aria-label", ferme ? "Unlock" : "Lock");
+    bouton.setAttribute("aria-label", ferme ? "Locked" : "Lock");
     bouton.setAttribute("aria-pressed", String(ferme));
   }
 
@@ -47,18 +47,10 @@
     grille.classList.add("mb-cadenas-pose");
   }
 
-  // Les cartes des biens déjà masqués ne sont pas dans la grille publique : le worker
-  // les donne à la session ouverte, et elles prennent place à la fin.
   function recevoir(etat) {
     session = true;
     verrouilles = new Set(etat.verrouilles || []);
-    const cartes = (etat.cartes || {})[langue] || {};
-    const presents = new Set([...grille.querySelectorAll(".mb-carte")].map(slugDe));
-    verrouilles.forEach((slug) => {
-      if (!presents.has(slug) && typeof cartes[slug] === "string") grille.insertAdjacentHTML("beforeend", cartes[slug]);
-    });
     tout();
-    document.dispatchEvent(new Event("fsp-cartes"));
   }
 
   async function envoyer(corps) {
@@ -73,20 +65,23 @@
     const bouton = carte.querySelector(".mb-cadenas");
     if (bouton.disabled) return;
     const slug = slugDe(carte);
-    const ferme = !verrouilles.has(slug);
-    // La carte change d'abord ; elle revient en arrière si le serveur refuse.
-    if (ferme) verrouilles.add(slug); else verrouilles.delete(slug);
-    peindre(carte);
     bouton.disabled = true;
+    verrouilles.add(slug);
+    peindre(carte);
     let r;
     try {
-      r = await envoyer({ slug, verrouille: ferme });
+      r = await envoyer({ slug, verrouille: true });
     } catch (e) {
       r = { status: 0 };
     }
+    if (r.status === 200) {
+      // Le bien disparaît, la grille se recompose (le tri et la fourchette suivent).
+      carte.classList.add("mb-cadenas-part");
+      setTimeout(() => { carte.remove(); document.dispatchEvent(new Event("fsp-cartes")); }, 300);
+      return;
+    }
     bouton.disabled = false;
-    if (r.status === 200) return;
-    if (ferme) verrouilles.delete(slug); else verrouilles.add(slug);
+    verrouilles.delete(slug);
     peindre(carte);
     if (r.status === 401) {
       session = false;
