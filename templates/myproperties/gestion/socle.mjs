@@ -27,5 +27,6 @@ export async function versSocle(env, route, corps) {
     method: "POST",
     headers: { authorization: `Bearer ${s.cle}`, "content-type": "application/json" },
     body: JSON.stringify(corps),
+    redirect: "manual", // la clé ne suit jamais une redirection
   });
 }
