@@ -548,7 +548,7 @@ cas("Grégory le relit pour le copier ; Léa ne voit pas ceux des autres",
 const porteMarbella = (corps, entetes = greg) => appel("/api/gestion/acces/porte/marbella", { methode: "PUT", entetes, corps });
 const objetPorte = () => JSON.parse(new TextDecoder().decode(R2.objets.get("acces/porte-marbella.json").octets));
 cas("un courtier ne ferme pas le site Marbella", (await porteMarbella({ actif: true, motDePasse: "Riviera-2027" }, lea2)).status === 403);
-cas("un site inconnu n'a pas de porte", (await appel("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: true, motDePasse: "Riviera-2027" } })).status === 404);
+cas("un site inconnu n'a pas de porte", (await appel("/api/gestion/acces/porte/lausanne", { methode: "PUT", entetes: greg, corps: { actif: true, motDePasse: "Riviera-2027" } })).status === 404);
 cas("fermer sans aucun mot de passe est refusé", (await porteMarbella({ actif: true })).status === 400);
 const ferme = await porteMarbella({ actif: true, motDePasse: "Riviera-2027" });
 cas("Greg ferme le site Marbella, sans commit", ferme.status === 200 && ferme.corps.actif === true && ferme.corps.motDePasse === "Riviera-2027" && gh.commits.length === 0);
@@ -578,6 +578,37 @@ cas("Greg relit le mot de passe de Dubaï pour le copier",
   (await appel("/api/gestion/acces", { entetes: greg })).corps.portes?.dubai?.motDePasse === "Azur-2027");
 await porteDubai({ actif: false });
 cas("Greg rouvre le site Dubaï", objetDubai().actif === false && objetDubai().empreinte === "");
+
+// Le site de Genève (Greg, 16.11.2026) : fermé par défaut, sous le mot de passe du site ; Greg l'ouvre à tous, et le referme.
+const porteGeneve = (corps, entetes = greg) => appel("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes, corps });
+const objetGeneve = () => JSON.parse(new TextDecoder().decode(R2.objets.get("acces/ouverture-geneve.json").octets));
+const luGeneve = async () => (await appel("/api/gestion/acces", { entetes: greg })).corps.portes?.geneve;
+cas("par défaut, Genève est fermé", !R2.objets.has("acces/ouverture-geneve.json") && (await luGeneve())?.actif === true
+  && (await pageSite("/")).status === 401);
+cas("un courtier n'ouvre pas Genève", (await porteGeneve({ actif: false }, lea2)).status === 403 && (await pageSite("/")).status === 401);
+const ouvreGeneve = await porteGeneve({ actif: false });
+cas("Greg ouvre Genève à tous, sans commit, sans toucher au mot de passe du site",
+  ouvreGeneve.status === 200 && ouvreGeneve.corps.actif === false && ouvreGeneve.corps.motDePasse === null && gh.commits.length === 0
+  && objetGeneve().ouvert === true && (await luGeneve()).actif === false && (await appel("/api/gestion/acces", { entetes: greg })).corps.site === "Lac-Leman-2027");
+cas("Genève ouvert : l'accueil et les pages, sans mot de passe", (await pageSite("/")).status !== 401 && (await pageSite("/en/about")).status !== 401);
+cas("une fiche off-market garde son mot de passe, ses photos aussi",
+  (await pageSite(`/property/${OFF}`)).status === 401 && (await pageSite(`/en/property/${OFF}`)).status === 401
+  && (await pageSite(`/property/${OFF}`, bienOuvert.cookie)).status !== 401);
+cas("la gestion reste fermée sur le site", (await pageSite("/api/gestion/acces")).status !== 200);
+cas("Marbella et Dubaï n'ont pas bougé", objetPorte().actif === false && objetDubai().actif === false);
+const refermeAlix = await porteGeneve({ actif: true, motDePasseSiAbsent: "Autre-0002" }, alix());
+cas("refermé par Alix sans mot de passe neuf : celui du site reste, et ne lui est pas rendu",
+  refermeAlix.status === 200 && refermeAlix.corps.actif === true && refermeAlix.corps.motDePasse === null
+  && !JSON.stringify(refermeAlix.corps).includes("Lac-Leman-2027") && objetGeneve().ouvert === false
+  && (await appel("/api/gestion/acces", { entetes: greg })).corps.site === "Lac-Leman-2027");
+cas("Genève refermé : de nouveau le mot de passe", (await pageSite("/")).status === 401 && (await entrer("/", "Lac-Leman-2027")).status === 303);
+await porteGeneve({ actif: false });
+cas("un mot de passe trop court ne referme rien", (await porteGeneve({ actif: true, motDePasse: "abc" })).status === 400 && objetGeneve().ouvert === true);
+const refermeNeuf = await porteGeneve({ actif: true, motDePasse: "Leman-Neuf-2027" });
+cas("refermé avec un mot de passe neuf : il devient celui du site",
+  refermeNeuf.status === 200 && refermeNeuf.corps.motDePasse === "Leman-Neuf-2027" && objetGeneve().ouvert === false
+  && (await entrer("/", "Leman-Neuf-2027")).status === 303 && (await entrer("/", "Lac-Leman-2027")).status === 401);
+await appel("/api/gestion/acces/site", { methode: "PUT", entetes: greg, corps: { motDePasse: "Lac-Leman-2027" } });
 
 // Alix lit le mot de passe d'un bien privé, pour le message à transférer à un client.
 const luParAlix = await appel(`/api/gestion/annonces/${OFF}/acces`, { entetes: alix() });

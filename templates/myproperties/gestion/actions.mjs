@@ -28,6 +28,8 @@
 //   POST   /api/gestion/annonces/<slug>/videos    {fichier | lien, titre, titre_en} ; DELETE {numero} (gestion/videos.mjs)
 //   GET    /api/gestion/acces                     les mots de passe (site, biens, portes, cadenas), pour les copier
 //   PUT    /api/gestion/acces/site                {motDePasse} → le mot de passe d'entrée du site (admin)
+//   PUT    /api/gestion/acces/porte/<site>        {actif, motDePasse} → fermé sous mot de passe ou ouvert (admin) :
+//                                                 dubai, marbella, et geneve (le site principal, sous celui du site)
 //   PUT    /api/gestion/acces/cadenas             {motDePasse} → celui du cadenas des annonces (admin, gestion/cadenas.mjs)
 //   GET    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} : le mot de passe d'un bien privé
 //   PUT    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} → bien privé ou public, son mot de passe
@@ -52,7 +54,7 @@ import {
 } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
-import { PORTES, cleAccesDe, ecrireAcces, ecrirePorte, erreurMotDePasse, lireAcces } from "./acces.mjs";
+import { PORTES, SITE_PRINCIPAL, cleAccesDe, ecrireAcces, ecrireOuverture, ecrirePorte, erreurMotDePasse, lireAcces, lireOuverture } from "./acces.mjs";
 import { rangerRoute } from "./photos.mjs";
 import { videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
@@ -380,6 +382,8 @@ async function accesRoute(request, env, route, config, session, github) {
     const biens = Object.fromEntries(Object.entries(acces.biens).filter(([slug]) => miennes.has(slug)));
     // La porte de fspmarbella.com : ouverte ou sous mot de passe (administrateur seulement).
     const portes = admin ? Object.fromEntries(PORTES.map((p) => [p, { actif: !!acces.portes[p]?.actif, motDePasse: acces.portes[p]?.motDePasse || "" }])) : null;
+    // Genève : fermé sous le mot de passe du site, ou ouvert à tous (Greg, 16.11.2026).
+    if (portes) portes[SITE_PRINCIPAL] = { actif: !(await lireOuverture(env)), motDePasse: acces.site };
     return json({ site: admin ? acces.site : null, biens, portes, cadenas: admin ? acces.cadenas : null });
   }
 
@@ -412,7 +416,7 @@ async function accesRoute(request, env, route, config, session, github) {
   const porte = /^\/acces\/porte\/([a-z]+)$/.exec(route);
   if (porte) {
     const site = porte[1];
-    if (!PORTES.includes(site)) return json({ erreur: "Site inconnu." }, 404);
+    if (!PORTES.includes(site) && site !== SITE_PRINCIPAL) return json({ erreur: "Site inconnu." }, 404);
     if (!admin) return json({ erreur: "Seul un administrateur ferme ou ouvre le site." }, 403);
     if (typeof corps.actif !== "boolean") return json({ erreur: "Requête illisible." }, 400);
     for (const cle of ["motDePasse", "motDePasseSiAbsent"]) {
@@ -421,6 +425,13 @@ async function accesRoute(request, env, route, config, session, github) {
       if (faute) return json({ erreur: faute }, 400);
     }
     const acces = await lireAcces(env);
+    // Genève (Greg, 16.11.2026) : fermé, il demande le mot de passe du site, qu'un mot de passe neuf remplace ;
+    // ouvert, il n'en demande aucun. La réponse ne rend que le mot de passe reçu : celui du site ne se relit pas.
+    if (site === SITE_PRINCIPAL) {
+      if (corps.actif && corps.motDePasse) await ecrireAcces(env, { ...acces, site: corps.motDePasse });
+      await ecrireOuverture(env, !corps.actif);
+      return json({ ok: true, actif: corps.actif, motDePasse: corps.actif && corps.motDePasse || null });
+    }
     const avant = acces.portes[site] || {};
     const motDePasse = corps.motDePasse || avant.motDePasse || corps.motDePasseSiAbsent || "";
     if (corps.actif && !motDePasse) return json({ erreur: "Choisissez un mot de passe pour le site." }, 400);

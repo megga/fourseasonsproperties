@@ -499,6 +499,11 @@ objetsPorte.set("acces/porte-marbella.json", JSON.stringify({ actif: true, empre
 oublierPorte();
 await statut("porte fermée : l'accueil demande le mot de passe", porteWorker.fetch(requete("/"), envPorte), 401);
 await statut("une fiche aussi", porteWorker.fetch(requete("/property/marbella-villa-marbella"), envPorte), 401);
+objetsPorte.set("acces/ouverture-geneve.json", JSON.stringify({ ouvert: true }));
+oublierPorte();
+await statut("Genève ouvert n'ouvre pas Marbella fermé", porteWorker.fetch(requete("/"), envPorte), 401);
+objetsPorte.delete("acces/ouverture-geneve.json");
+oublierPorte();
 await statut("une photo aussi", porteWorker.fetch(requete("/images/marbella-villa-liora-01.jpg"), envPorte), 401);
 await statut("la vidéo de la page du mot de passe passe", porteWorker.fetch(requete("/videos/marbella-bienvenue-1080.mp4"), envPorte), 200);
 await statut("mauvais mot de passe", porteWorker.fetch(connexion({ pass: "faux-faux", path: "/" }), envPorte), 401);
@@ -597,6 +602,61 @@ console.log("\n— fspgeneva.com : les anciennes adresses y renvoient, l'API d'A
   vrai("www.fspgeneva.com renvoie à fspgeneva.com (301)", www.status === 301 && www.headers.get("Location") === "https://fspgeneva.com/about");
   const gestionHote = await worker.fetch(new Request("https://gestion.fourseasonsproperties.ch/"), env);
   vrai("la gestion garde son adresse", gestionHote.status === 302 && gestionHote.headers.get("Location").endsWith("/gestion/"));
+}
+
+// ── Genève ouvert ou fermé par Greg (16.11.2026) ─────────────
+console.log("\nGenève : fermé par défaut, ouvert à tous quand Greg le veut");
+{
+  const { oublierAcces: oublierGeneve } = await import(pathToFileURL(path.join(path.dirname(WORKER), "gestion", "acces.mjs")));
+  const objets = new Map();
+  const PHOTOS = {
+    get: async (cle) => objets.has(cle) ? { body: new TextEncoder().encode(objets.get(cle)) } : null,
+    put: async (cle, octets) => objets.set(cle, new TextDecoder().decode(octets)),
+  };
+  const envGeneve = { ...env, PHOTOS };
+  const ouvrir = (ouvert) => { objets.set("acces/ouverture-geneve.json", JSON.stringify({ ouvert })); oublierGeneve(); };
+  const demandeGeneve = (cookie, chemin) => worker.fetch(requete("/api/demande", {
+    method: "POST", headers: { ...(cookie ? { Cookie: cookie } : {}), Accept: "application/json" },
+    body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", chemin, langue: "fr" }),
+  }), envGeneve);
+
+  oublierGeneve();
+  await statut("sans objet, Genève reste fermé", worker.fetch(requete("/"), envGeneve), 401);
+  objets.set("acces/ouverture-geneve.json", "illisible");
+  oublierGeneve();
+  await statut("un objet illisible le laisse fermé", worker.fetch(requete("/about"), envGeneve), 401);
+  ouvrir(false);
+  await statut("{ouvert: false} : fermé", worker.fetch(requete("/"), envGeneve), 401);
+  await statut("fermé : une demande sans être entré est refusée", demandeGeneve("", "/property/cologny-demeure-de-prestige-vue-lac"), 403);
+
+  ouvrir(true);
+  const accueil = await statut("ouvert : l'accueil sans mot de passe", worker.fetch(requete("/"), envGeneve), 200);
+  vrai("pas de session à prolonger, rien posé", !accueil.headers.get("Set-Cookie"));
+  await statut("les pages anglaises aussi", worker.fetch(requete("/en/about"), envGeneve), 200);
+  await statut("une fiche off-market garde son mot de passe", worker.fetch(requete(FICHE), envGeneve), 401);
+  await statut("en anglais aussi", worker.fetch(requete(FICHE_EN), envGeneve), 401);
+  await statut("et ses photos", worker.fetch(requete(PHOTO), envGeneve), 401);
+  await statut("avec son cookie, la fiche s'ouvre", worker.fetch(requete(FICHE, { headers: { Cookie: COOKIE_BIEN } }), envGeneve), 200);
+  await statut("la gestion reste fermée sur le site", worker.fetch(requete("/gestion/"), envGeneve), 404);
+  const sessionOuverte = await worker.fetch(requete("/__session", { headers: { Cookie: COOKIE_SITE } }), envGeneve);
+  vrai("/__session : rien à fermer, rien prolongé", (await sessionOuverte.json()).connecte === false && !sessionOuverte.headers.get("Set-Cookie"));
+  const sansSaisie = await statut("le formulaire du site renvoie à la page, sans cookie",
+    worker.fetch(connexion({ pass: "n'importe", path: "/about" }), envGeneve), 303);
+  vrai("…vers la page demandée", sansSaisie.headers.get("Location") === "/about" && !sansSaisie.headers.get("Set-Cookie"));
+  await statut("le mot de passe d'une fiche se vérifie toujours", worker.fetch(connexion({ pass: "faux", path: FICHE }), envGeneve), 401);
+  await statut("ouvert : une demande depuis une page du site est reçue", demandeGeneve("", "/property/cologny-demeure-de-prestige-vue-lac"), 201);
+  await statut("mais pas depuis une fiche off-market sans son cookie", demandeGeneve("", FICHE), 403);
+  await statut("avec son cookie, oui", demandeGeneve(COOKIE_BIEN, FICHE), 201);
+  const sortie = await worker.fetch(requete("/__sortie", { headers: { Cookie: COOKIE_BIEN } }), envGeneve);
+  vrai("/__sortie ferme toujours les fiches ouvertes", sortie.status === 303
+    && (sortie.headers.getSetCookie ? sortie.headers.getSetCookie() : []).join(" ").includes("mp_offmarket_capite=; Path=/; Max-Age=0"));
+
+  ouvrir(false);
+  await statut("refermé : de nouveau le mot de passe", worker.fetch(requete("/"), envGeneve), 401);
+  const revu = await statut("avec le cookie du site, la page", worker.fetch(avecSite("/about"), envGeneve), 200);
+  vrai("refermé : la session de 5 minutes reprend", /mp_acces=[0-9a-f]{64}; Path=\/; Max-Age=300\b/.test(revu.headers.get("Set-Cookie") || ""));
+  objets.clear();
+  oublierGeneve();
 }
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
