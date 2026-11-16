@@ -579,16 +579,22 @@ console.log("\n— la session du site : 5 minutes, prolongée, fermée d'un clic
 console.log("\n— fspgeneva.com : les anciennes adresses y renvoient, l'API d'Alix reste servie —");
 {
   const ancien = await worker.fetch(new Request("https://fourseasonsproperties.ch/property/x?y=1"), env);
-  vrai("fourseasonsproperties.ch renvoie à fspgeneva.com, à la même adresse (301)",
-    ancien.status === 301 && ancien.headers.get("Location") === "https://fspgeneva.com/property/x?y=1");
+  vrai("fourseasonsproperties.ch renvoie à fspgeneva.com, à la même adresse (302 le temps de la bascule)",
+    ancien.status === 302 && ancien.headers.get("Location") === "https://fspgeneva.com/property/x?y=1");
   for (const hote of ["www.fourseasonsproperties.ch", "fourseasonsproperty.ch", "fourseasonsgroup.ch"]) {
     const r = await worker.fetch(new Request(`https://${hote}/`), env);
-    vrai(`${hote} aussi`, r.status === 301 && r.headers.get("Location") === "https://fspgeneva.com/");
+    vrai(`${hote} aussi`, r.status === 302 && r.headers.get("Location") === "https://fspgeneva.com/");
   }
   const api = await worker.fetch(new Request("https://fourseasonsproperties.ch/api/gestion/resume", { headers: { Authorization: "Bearer " + "k".repeat(40) } }), env);
   vrai("l'API de la gestion sous l'ancien domaine, avec une clé : servie, pas renvoyée", api.status !== 301);
   const sansCle = await worker.fetch(new Request("https://fourseasonsproperties.ch/api/gestion/resume"), env);
-  vrai("sans clé, elle est renvoyée comme le reste", sansCle.status === 301);
+  vrai("sans clé, elle est renvoyée comme le reste", sansCle.status === 302);
+  const media = await worker.fetch(new Request("https://fourseasonsproperties.ch/videos/a.mp4?jeton=abc"), env);
+  vrai("un lien signé d'Alix (?jeton=) reste servi sous l'ancien domaine, sans renvoi", ![301, 302, 308].includes(media.status));
+  const envoi = await worker.fetch(new Request("https://fourseasonsproperties.ch/api/demande", { method: "POST", body: "x" }), env);
+  vrai("un envoi (POST) est renvoyé en 308, qui garde la méthode", envoi.status === 308 && envoi.headers.get("Location") === "https://fspgeneva.com/api/demande");
+  const www = await worker.fetch(new Request("https://www.fspgeneva.com/about"), env);
+  vrai("www.fspgeneva.com renvoie à fspgeneva.com (301)", www.status === 301 && www.headers.get("Location") === "https://fspgeneva.com/about");
   const gestionHote = await worker.fetch(new Request("https://gestion.fourseasonsproperties.ch/"), env);
   vrai("la gestion garde son adresse", gestionHote.status === 302 && gestionHote.headers.get("Location").endsWith("/gestion/"));
 }
