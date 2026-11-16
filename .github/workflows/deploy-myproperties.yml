@@ -45,7 +45,10 @@ concurrency:
 
 env:
   CF_PAGES_PROJECT: myproperties-preview
-  CF_CUSTOM_DOMAIN: fourseasonsproperties.ch
+  # fspgeneva.com depuis le 16.11.2026 ; fourseasonsproperties.ch reste rattaché pour renvoyer vers lui, et
+  # porte la gestion (gestion.fourseasonsproperties.ch).
+  CF_CUSTOM_DOMAIN: fspgeneva.com
+  CF_DOMAINE_PRECEDENT: fourseasonsproperties.ch
   SRC: templates/myproperties
   DEPLOY_DIR: _site
 
@@ -200,7 +203,7 @@ jobs:
             --project-name=myproperties-preview
             --branch=main
 
-      - name: Rattacher fourseasonsproperties.ch, son www et la gestion (best-effort, idempotent)
+      - name: Rattacher fspgeneva.com, son www, l'ancien domaine et la gestion (best-effort, idempotent)
         if: ${{ github.event_name == 'push' || inputs.attach_domain }}
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -210,7 +213,7 @@ jobs:
           # Un Custom Domain exige une correspondance exacte du hostname :
           # l'apex ne couvre pas le www, d'où les appels séparés. La gestion a
           # son adresse depuis le 13.11.2026 : gestion.fourseasonsproperties.ch.
-          for d in "$CF_CUSTOM_DOMAIN" "www.$CF_CUSTOM_DOMAIN" "gestion.$CF_CUSTOM_DOMAIN"; do
+          for d in "$CF_CUSTOM_DOMAIN" "www.$CF_CUSTOM_DOMAIN" "$CF_DOMAINE_PRECEDENT" "www.$CF_DOMAINE_PRECEDENT" "gestion.$CF_DOMAINE_PRECEDENT"; do
             echo "::group::Rattacher $d"
             code=$(curl -s -o /tmp/resp.json -w "%{http_code}" -X POST \
               "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/pages/projects/${CF_PAGES_PROJECT}/domains" \

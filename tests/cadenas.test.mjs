@@ -23,7 +23,7 @@ const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "
 const { oublierCaches } = await import(pathToFileURL(path.join(SITE, "gestion", "cadenas.mjs")));
 const { fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
-const SITE_CH = "https://fourseasonsproperties.ch";
+const SITE_CH = "https://fspgeneva.com";
 const GESTION = "https://gestion.fourseasonsproperties.ch";
 const MDP_COMPTE = "mot-de-passe-de-test";
 const MDP_CADENAS = "cadenas-de-test";
