@@ -598,8 +598,14 @@ def main():
         retire_l_ancien_accueil()
         # La page du mot de passe, en anglais seulement (Greg, 14.11.2026).
         ACCES.copie_photo(DOSSIER, os.path.join(RACINE, "templates", "myproperties", "images"))
+        # La vidéo d'un intérieur de villa (Greg, 16.11.2026), servie avant le mot de passe (_worker.js, LIBRES_PORTE).
+        fond = ACCES.fond_video(*ACCES.VIDEO_GENEVE, f"/{ACCES.PHOTO}")
         for relatif in ("401.html", "en/401.html"):
-            ecrire(relatif, ACCES.refait(lire(relatif), phrase=SITE.get("phrase", ACCES.PHRASE)))
+            ecrire(relatif, ACCES.refait(lire(relatif), fond=fond, phrase=SITE.get("phrase", ACCES.PHRASE)))
+        worker = lire("_worker.js")
+        if worker.count("const LIBRES_PORTE = [];") != 1:
+            sys.exit("_worker.js : « const LIBRES_PORTE = []; » introuvable, le worker a changé")
+        ecrire("_worker.js", worker.replace("const LIBRES_PORTE = [];", f"const LIBRES_PORTE = {json.dumps(list(ACCES.VIDEO_GENEVE))};"))
     logos_de_ville()
     versionne()
     verifie(slugs)

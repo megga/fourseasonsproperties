@@ -287,6 +287,8 @@ export default {
       if (await porteOuverte(request, env)) return prolonger(await page(request, env, url), await sessionSite(request, env));
       return pageAcces(env, url, url.pathname, null, 401);
     }
+    // Le fond de la page du mot de passe (la vidéo de Genève), servi avant lui.
+    if (LIBRES_PORTE.includes(url.pathname)) return fichier(request, env, url);
     if (await cookieValide(request, COOKIE_ACCES, await motDePasseSite(env))) {
       return prolonger(prive(await page(request, env, url)), await sessionSite(request, env));
     }
