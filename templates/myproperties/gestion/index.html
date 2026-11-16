@@ -2831,7 +2831,7 @@ class Component extends DCLogic {
         ],
         onCta:() => {
           if (f.done) { done(); return; }
-          const link = 'fourseasonsproperties.ch/s/' + Math.random().toString(36).slice(2, 8);
+          const link = 'fspgeneva.com/s/' + Math.random().toString(36).slice(2, 8);
           this.upd(Dx => { Dx.envois.unshift({id:'e' + (Dx.envois.length + 1), contact:f.contact, biens:ids.slice(), canal:f.canal, date:T, statut:'Envoyé', ouv:0, expire:this.add(T, +f.exp)}); ids.forEach(id => this.ev(Dx, 'a envoyé le bien à ' + (c ? c.nom : '') + ' (' + f.canal.toLowerCase() + ')', id)); });
           this.setState(st => ({form:Object.assign({}, st.form, {done:true, link}), sel:[]}));
         }};

@@ -143,7 +143,7 @@ const LIBRES_PORTE = [];
 const COOKIE_PORTE = "mp_porte";
 
 // fspgeneva.com, l'adresse du site de Genève depuis le 16.11.2026 (Greg) ; fourseasonsproperties.ch et les autres
-// adresses de l'agence y renvoient, à la même adresse (301). L'API de la gestion reste servie sous l'ancien
+// adresses de l'agence y renvoient, à la même adresse (302 le temps de la bascule, puis 301). L'API de la gestion reste servie sous l'ancien
 // domaine pour Alix (même clé), et la gestion garde son adresse, gestion.fourseasonsproperties.ch.
 const DOMAINE = "https://fspgeneva.com";
 const DOMAINE_PRECEDENT = "fourseasonsproperties.ch";

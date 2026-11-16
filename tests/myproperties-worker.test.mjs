@@ -586,7 +586,7 @@ console.log("\n— fspgeneva.com : les anciennes adresses y renvoient, l'API d'A
     vrai(`${hote} aussi`, r.status === 302 && r.headers.get("Location") === "https://fspgeneva.com/");
   }
   const api = await worker.fetch(new Request("https://fourseasonsproperties.ch/api/gestion/resume", { headers: { Authorization: "Bearer " + "k".repeat(40) } }), env);
-  vrai("l'API de la gestion sous l'ancien domaine, avec une clé : servie, pas renvoyée", api.status !== 301);
+  vrai("l'API de la gestion sous l'ancien domaine, avec une clé : servie, pas renvoyée", ![301, 302, 307, 308].includes(api.status));
   const sansCle = await worker.fetch(new Request("https://fourseasonsproperties.ch/api/gestion/resume"), env);
   vrai("sans clé, elle est renvoyée comme le reste", sansCle.status === 302);
   const media = await worker.fetch(new Request("https://fourseasonsproperties.ch/videos/a.mp4?jeton=abc"), env);
