@@ -110,12 +110,20 @@ export function criteresDe(brut) {
     periode: o.transaction === "location" && ["mois", "semaine", "jour", "an"].includes(o.periode) ? o.periode : null,
     chambres: entier(o.chambres),
     surface: entier(o.surface),
+    // Greg, 16.11.2026 : salles de bains, terrain, piscine, vue, mitoyen.
+    sdb: entier(o.sdb),
+    terrain: entier(o.terrain),
+    piscine: o.piscine === true ? true : null,
+    vue: ["lac", "mer", "montagne", "degagee"].includes(plat(o.vue)) ? plat(o.vue) : null,
+    mitoyen: typeof o.mitoyen === "boolean" ? o.mitoyen : null,
   };
   if (c.transaction === "location" && !c.periode) c.periode = "mois";
   if (c.budgetMin && c.budgetMax && c.budgetMin > c.budgetMax) erreurs.push("Le budget minimum dépasse le maximum.");
   for (const k of ["budgetMin", "budgetMax"]) if (c[k] && c[k] > 1e10) erreurs.push("Le budget est invalide.");
   if (c.chambres && c.chambres > 50) erreurs.push("Le nombre de chambres est invalide.");
   if (c.surface && c.surface > 100000) erreurs.push("La surface est invalide.");
+  if (c.sdb && c.sdb > 50) erreurs.push("Le nombre de salles de bains est invalide.");
+  if (c.terrain && c.terrain > 10000000) erreurs.push("La surface du terrain est invalide.");
   return { c, erreurs };
 }
 

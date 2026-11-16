@@ -50,6 +50,10 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
       <sc-if value="{{ sh.hasMe }}" hint-placeholder-val="{{ false }}"><div style="width:40px;height:40px;border-radius:50%;flex:none;background:#242f4a url({{ sh.me.photo }}) center top/cover"></div></sc-if>
       <div style="min-width:0"><div style="font-weight:500">{{ sh.me.nom }}</div></div>
     </div>
+    <div style="display:flex;gap:18px;font-size:13px">
+      <sc-if value="{{ sh.hasReglages }}"><span onClick="{{ sh.reglages }}" style="cursor:pointer;color:#a9b4cf;transition:color .3s ease-in-out" style-hover="color:#ffffff">Réglages</span></sc-if>
+      <a href="/gestion/deconnexion" style="color:#a9b4cf;text-decoration:none;transition:color .3s ease-in-out" style-hover="color:#ffffff">Déconnexion</a>
+    </div>
   </div>
 
   </div>
@@ -67,6 +71,8 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         </sc-if>
       </sc-for>
     </div>
+    <sc-if value="{{ sh.hasReglages }}"><div onClick="{{ sh.reglages }}" title="Réglages" style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#a9b4cf;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:rgba(255,255,255,.1);color:#ffffff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></div></sc-if>
+    <a href="/gestion/deconnexion" title="Déconnexion" style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#a9b4cf;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:rgba(255,255,255,.1);color:#ffffff"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="M16 17l5-5-5-5"></path><path d="M21 12H9"></path></svg></a>
     <sc-if value="{{ sh.hasMe }}" hint-placeholder-val="{{ false }}"><div title="{{ sh.me.nom }}" style="width:40px;height:40px;border-radius:50%;flex:none;background:#242f4a url({{ sh.me.photo }}) center top/cover"></div></sc-if>
   </div>
   </sc-if>
@@ -75,11 +81,6 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   <div style="height:80px;flex:none;display:flex;align-items:center;gap:12px;padding:0 48px">
     <input value="{{ sh.q }}" onChange="{{ sh.setQ }}" placeholder="Rechercher un bien, une commune, une référence" style="flex:0 1 380px;min-width:140px;height:42px;border:1px solid transparent;border-radius:99px;padding:0 20px;background:#f6f1ea">
     <div style="flex:1"></div>
-    <div style="display:flex;border:1px solid #e2ddd5;border-radius:99px;overflow:hidden;background:#fff">
-      <sc-for list="{{ sh.scope }}" as="o" hint-placeholder-count="2"><div onClick="{{ o.go }}" style="padding:0 18px;height:40px;display:flex;align-items:center;cursor:pointer;background:{{ o.bg }};color:{{ o.fg }};transition:background .3s ease-in-out,color .3s ease-in-out">{{ o.label }}</div></sc-for>
-    </div>
-    <sc-if value="{{ sh.hasReglages }}"><button onClick="{{ sh.reglages }}" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Réglages</button></sc-if>
-    <a href="/gestion/deconnexion" style="height:42px;padding:0 24px;border:0;border-radius:99px;background:#0c1836;color:#ffffff;font-weight:500;display:flex;align-items:center;text-decoration:none;transition:background .3s ease-in-out" style-hover="background:#242f4a">Déconnexion</a>
   </div>
   <div data-mp-scroll="1" style="flex:1;overflow:auto;padding:0 48px 80px">
   <sc-if value="{{ sh.showTitle }}" hint-placeholder-val="{{ true }}">
@@ -328,8 +329,8 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
       </div>
     </div>
   </div>
-  <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:44px">
-    <sc-for list="{{ fiche.specs }}" as="sp" hint-placeholder-count="6"><div style="padding:18px 0;border-radius:14px;background:#ffffff"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">{{ sp.l }}</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.1;margin-top:6px">{{ sp.v }}</div></div></sc-for>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:44px">
+    <sc-for list="{{ fiche.specs }}" as="sp" hint-placeholder-count="6"><div style="padding:18px 0;border-radius:14px;background:#ffffff"><div style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#787887">{{ sp.l }}</div><div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:clamp(22px,2.2vw,34px);line-height:1.1;margin-top:6px;overflow-wrap:anywhere">{{ sp.v }}</div></div></sc-for>
   </div>
   <div style="display:flex;gap:38px;margin:60px 0 30px">
     <sc-for list="{{ fiche.tabs }}" as="t" hint-placeholder-count="5"><div onClick="{{ t.go }}" style="cursor:pointer;color:{{ t.fg }};font-style:{{ t.fs }};font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:30px;line-height:1.1;transition:color .3s ease-in-out">{{ t.label }}</div></sc-for>
@@ -1711,7 +1712,7 @@ class Component extends DCLogic {
       window.addEventListener('message', this._mpMsg);
       try { const st = document.createElement('style'); st.textContent = '::-webkit-scrollbar{width:0;height:0}'; document.head.appendChild(st); } catch (e) {}
     }
-    const load = () => { if (window.MPG) { const G = window.MPG_GESTION || {}; this.setState({D: JSON.parse(JSON.stringify(window.MPG)), me: G.moi ? G.moi.courtier : this.state.me, scope: 'mine', view: 'portfolio'}, () => { if (emb) this.mpBoot(q); this.chargerClients(); }); return true; } return false; };
+    const load = () => { if (window.MPG) { const G = window.MPG_GESTION || {}; this.setState({D: JSON.parse(JSON.stringify(window.MPG)), me: G.moi ? G.moi.courtier : this.state.me, scope: 'mine', view: 'portfolio', fPays: 'Suisse'}, () => { if (emb) this.mpBoot(q); this.chargerClients(); }); return true; } return false; };
     if (!load()) { this._i = setInterval(() => { if (load()) clearInterval(this._i); }, 60); }
   }
   // Pilotage par une page parente (étude de cas) : adresse ?embed=1&v=…, puis messages {t:'mp', set, scroll, feat}.
@@ -1828,7 +1829,7 @@ class Component extends DCLogic {
   critTxt(c) {
     c = c || {}; const p = [], n = x => this.n2(x), dev = c.devise || 'CHF', per = c.transaction === 'location' ? ' / ' + (c.periode || 'mois') : '';
     if (c.transaction) p.push(c.transaction === 'location' ? 'Location' : 'Vente');
-    const T = {maison:'Maison', appartement:'Appartement', terrain:'Terrain', bureau:'Bureau'};
+    const T = {maison:'Maison', appartement:'Appartement', immeuble:'Immeuble', terrain:'Terrain', bureau:'Bureau'};
     if ((c.types || []).length) p.push(c.types.map(t => T[t] || t).join(' ou '));
     if ((c.communes || []).length) p.push(c.communes.join(', '));
     if (c.budgetMin && c.budgetMax) p.push(dev + ' ' + n(c.budgetMin) + ' à ' + n(c.budgetMax) + per);
@@ -1836,6 +1837,11 @@ class Component extends DCLogic {
     else if (c.budgetMin) p.push('dès ' + dev + ' ' + n(c.budgetMin) + per);
     if (c.chambres) p.push(c.chambres + (c.chambres > 1 ? ' chambres' : ' chambre') + ' au moins');
     if (c.surface) p.push(c.surface + ' m² au moins');
+    if (c.sdb) p.push(c.sdb + (c.sdb > 1 ? ' salles de bains' : ' salle de bains') + ' au moins');
+    if (c.terrain) p.push('terrain de ' + n(c.terrain) + ' m² au moins');
+    if (c.piscine) p.push('avec piscine');
+    if (c.vue) p.push('vue ' + ({degagee:'dégagée'}[c.vue] || c.vue));
+    if (c.mitoyen === false) p.push('pas mitoyen');
     return p.join(', ');
   }
   vRecherches() {
@@ -1860,7 +1866,14 @@ class Component extends DCLogic {
     if (/^dubai-/.test(slug)) return 'https://fspdubai.com';
     return 'https://fourseasonsproperties.ch';
   }
-  openFiche(id, tab) { this.setState({view:'portfolio', ficheId:id, ficheTab:tab || 'apercu', photo:0, menu:false, modal:null, cOpen:null}); }
+  defilement() { return document.querySelector('[data-mp-scroll]'); }
+  openFiche(id, tab) {
+    // Greg, 16.11.2026 : la fiche s'ouvre en haut ; le retour revient là où il était dans la liste.
+    const el = this.defilement();
+    if (!this.state.ficheId) this._pos = el ? el.scrollTop : 0;
+    this.setState({view:'portfolio', ficheId:id, ficheTab:tab || 'apercu', photo:0, menu:false, modal:null, cOpen:null}, () => { const e = this.defilement(); if (e) e.scrollTop = 0; });
+  }
+  retourListe() { this.setState({ficheId:null, menu:false}, () => { const e = this.defilement(); if (e) e.scrollTop = this._pos || 0; }); }
   opt(label, on, fn) { return {label, on, bg: on ? '#0c1836' : '#ffffff', fg: on ? '#ffffff' : '#0c1836', bd: on ? '#0c1836' : '#e2ddd5', go: fn}; }
   toggleSw(on) { return {bg: on ? '#0c1836' : '#d3d3df', left: on ? 20 : 2}; }
 
@@ -1914,7 +1927,9 @@ class Component extends DCLogic {
       const r = ((s.cli || {}).recherches || []).find(x => x.id === ctx.id) || {}, c = r.client || {}, k = r.criteres || {}, nb = x => (x ? String(x) : '');
       f = {nom:c.nom || '', telephone:c.telephone || '', email:c.email || '', transaction:k.transaction === 'location' ? 'Location' : 'Vente',
         communes:(k.communes || []).join(', '), types:(k.types || []).slice(), budgetMin:nb(k.budgetMin), budgetMax:nb(k.budgetMax), devise:k.devise || 'CHF',
-        periode:k.periode || 'mois', chambres:nb(k.chambres), surface:nb(k.surface), notes:r.notes || '', enCours:false};
+        periode:k.periode || 'mois', chambres:nb(k.chambres), surface:nb(k.surface), sdb:nb(k.sdb), terrain:nb(k.terrain),
+        piscine:k.piscine ? 'Oui' : 'Indifférent', vue:{lac:'Lac', mer:'Mer', montagne:'Montagne', degagee:'Dégagée'}[k.vue] || 'Indifférente',
+        mitoyen:k.mitoyen === false ? 'Non mitoyen' : 'Indifférent', notes:r.notes || '', enCours:false};
     }
     if (kind === 'supprimerRecherche') f = {enCours:false};
     if (kind === 'proprietaire') { const p = (((s.cli || {}).biens || {})[ctx.bien] || {}).proprietaire || {}; f = {nom:p.nom || '', telephone:p.telephone || '', email:p.email || '', adresse:p.adresse || '', enCours:false}; }
@@ -1996,8 +2011,7 @@ class Component extends DCLogic {
       hasReglages:!!window.MPG_GESTION && window.MPG_GESTION.moi.via !== 'alix', reglages:() => this.openModal('reglages'),
       nav, me, hasMe:!!me.photo, open:s.rail, closed:!s.rail, railW:s.rail ? 250 : 76, toggleRail:() => { const r = !this.state.rail; try { localStorage.setItem('mpg-rail', r ? '1' : '0'); } catch (e) {} this.setState({rail:r}); }, ...this.vTitle(titles, me), q: s.q,
       brokers: D.courtiers.map(c => ({id:c.id, nom:c.nom, photo:c.photo, ring: c.id === s.me ? '#a9ccff' : 'transparent', op: c.id === s.me ? 1 : .55, go: () => this.setState({me:c.id})})),
-      scope: [{label:'Agence', on:s.scope==='all', go:() => this.setState({scope:'all'})}, {label:'Mes dossiers', on:s.scope==='mine', go:() => this.setState({scope:'mine'})}].map(o => Object.assign(o, {bg:o.on ? '#0c1836' : '#ffffff', fg:o.on ? '#ffffff' : '#0c1836'})),
-      setQ: e => this.setState({q: e.target.value, view:'portfolio', ficheId:null}),
+      setQ: e => this.setState({q: e.target.value, view:'portfolio', ficheId:null, fPays: e.target.value ? '' : this.state.fPays}),
       newDossier: () => this.openModal('dossier'),
       toProprio: () => { this.setState({role:'proprio', modal:null, prReady:false, prSc:false}); clearTimeout(this._pr); this._pr = setTimeout(() => this.setState({prReady:true}), 250); }
     };
@@ -2082,7 +2096,7 @@ class Component extends DCLogic {
     });
     const sel = s.sel;
     return {
-      count:list.length, cntA:list.length + ' ', cntB:list.length > 1 ? 'biens' : 'bien', types:[['','Tous'],['Villa','Villas'],['Appartement','Appartements'],['Attique','Attiques']].map(x => ({label:x[1], fg:s.fCat === x[0] ? '#2a5db0' : '#787887', fs:s.fCat === x[0] ? 'normal' : 'normal', bd:'transparent', go:() => this.setState({fCat:x[0]})})), cards, isGrid:s.layout === 'grille', isList:s.layout === 'liste', empty:!list.length,
+      count:list.length, cntA:list.length + ' ', cntB:list.length > 1 ? 'biens' : 'bien', types:[['','Tous'],['Villa','Villas'],['Appartement','Appartements'],['Attique','Attiques'],['Immeuble','Immeubles'],['Terrain','Terrains']].map(x => ({label:x[1], fg:s.fCat === x[0] ? '#2a5db0' : '#787887', fs:s.fCat === x[0] ? 'normal' : 'normal', bd:'transparent', go:() => this.setState({fCat:x[0]})})), cards, isGrid:s.layout === 'grille', isList:s.layout === 'liste', empty:!list.length,
       hasQ:!!s.q, q:s.q, clearQ:() => this.setState({q:''}),
       canCreate:!!window.MPG_GESTION, newAnnonce:() => this.openModal('creer'),
       fCom:s.fCom, fCat:s.fCat, fSale:s.fSale, fAgent:s.fAgent, sort:s.sort,
@@ -2142,7 +2156,7 @@ class Component extends DCLogic {
       pieceCount:pcs.filter(p => p.ok).length + ' / ' + pcs.length,
       histo:hist.map(h => ({when:this.dty(h.d) + ' à ' + h.d.slice(11), who:h.who, text:h.text})),
       menuOpen:s.menu, menu, toggleMenu:() => this.setState({menu:!s.menu}),
-      back:() => this.setState({ficheId:null, menu:false}),
+      back:() => this.retourListe(),
       hasSite:!!f.slug && !f.masquee, siteHref:f.slug ? this.siteDuBien(f.slug) + '/property/' + f.slug : '', canEditPrix:false, editPrix:() => this.openModal('prix', {bien:f.id}),
       // Une annonce masquée ne se modifie pas : on l'affiche de nouveau, ou on la supprime.
       canEdit:this.peutModifier(f) && !f.masquee, canGerer:this.peutModifier(f),
@@ -2967,7 +2981,7 @@ class Component extends DCLogic {
     // Les recherches des clients, le propriétaire et le partage d'un bien (gestion/clients.mjs).
     if (m.kind === 'recherche') {
       const G = window.MPG_GESTION, loc = f.transaction === 'Location', nb = k => (String(f[k] || '').replace(/\D/g, '') ? +String(f[k]).replace(/\D/g, '') : null);
-      const types = [['maison','Maison'],['appartement','Appartement'],['terrain','Terrain'],['bureau','Bureau']].map(x => { const on = (f.types || []).includes(x[0]);
+      const types = [['maison','Maison'],['appartement','Appartement'],['immeuble','Immeuble'],['terrain','Terrain'],['bureau','Bureau']].map(x => { const on = (f.types || []).includes(x[0]);
         return {l:x[1], bg:on ? '#0c1836' : '#fff', fg:on ? '#fff' : '#0c1836', bd:on ? '#0c1836' : '#e2ddd5', click:() => this.setForm('types', on ? f.types.filter(t => t !== x[0]) : (f.types || []).concat(x[0]))}; });
       cfg = {title:m.id ? 'Modifier la recherche' : 'Nouvelle recherche', sub:'', cta:f.enCours ? 'Enregistrement…' : 'Enregistrer', ctaOn:!f.enCours && !!String(f.nom || '').trim(),
         fields:[
@@ -2978,12 +2992,17 @@ class Component extends DCLogic {
           inp('budgetMin', 'Budget minimum', {itype:'number', col:'span 1'}), inp('budgetMax', 'Budget maximum', {itype:'number', col:'span 1'}),
           ...(loc ? [seg('periode', 'Période du loyer', ['mois', 'semaine', 'jour', 'an'])] : []),
           inp('chambres', 'Chambres au moins', {itype:'number', col:'span 1'}), inp('surface', 'Surface au moins (m²)', {itype:'number', col:'span 1'}),
+          inp('sdb', 'Salles de bains au moins', {itype:'number', col:'span 1'}), inp('terrain', 'Terrain au moins (m²)', {itype:'number', col:'span 1'}),
+          seg('piscine', 'Piscine', ['Indifférent', 'Oui'], {col:'span 1'}), seg('mitoyen', 'Mitoyen', ['Indifférent', 'Non mitoyen'], {col:'span 1'}),
+          seg('vue', 'Vue', ['Indifférente', 'Lac', 'Mer', 'Montagne', 'Dégagée']),
           fld({isArea:true, label:'Notes', rows:4, value:f.notes || '', onChange:e => this.setForm('notes', e.target.value)})
         ],
         onCta:() => {
           const corps = {client:{nom:f.nom, telephone:f.telephone, email:f.email}, notes:f.notes,
             criteres:{transaction:loc ? 'location' : 'vente', communes:String(f.communes || '').split(',').map(x => x.trim()).filter(Boolean), types:f.types || [],
-              budgetMin:nb('budgetMin'), budgetMax:nb('budgetMax'), devise:f.devise, periode:loc ? f.periode : null, chambres:nb('chambres'), surface:nb('surface')}};
+              budgetMin:nb('budgetMin'), budgetMax:nb('budgetMax'), devise:f.devise, periode:loc ? f.periode : null, chambres:nb('chambres'), surface:nb('surface'),
+              sdb:nb('sdb'), terrain:nb('terrain'), piscine:f.piscine === 'Oui' ? true : null, vue:{Lac:'lac', Mer:'mer', Montagne:'montagne', 'Dégagée':'degagee'}[f.vue] || null,
+              mitoyen:f.mitoyen === 'Non mitoyen' ? false : null}};
           this.setForm('enCours', true);
           G.enregistrerRecherche(m.id || null, corps).then(r => {
             this.majCli(c => { const i = c.recherches.findIndex(x => x.id === r.id); if (i >= 0) c.recherches[i] = r; else c.recherches.unshift(r); });

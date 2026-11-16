@@ -165,6 +165,22 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
   cas("une chambre de moins passe, deux non", biensPour(z, c({ chambres: detailNombre(cible, "Chambres") + 1 })).length === 1 && biensPour(z, c({ chambres: detailNombre(cible, "Chambres") + 2 })).length === 0);
   cas("location ne trouve pas une vente", biensPour(z, c({ transaction: "location" })).length === 0);
   cas("les masqués n'en sont jamais", biensPour({ annonces: [], masquees: [cible] }, c({})).length === 0);
+
+  // Les critères de Greg (16.11.2026) : salles de bains, terrain, piscine, vue, mitoyen.
+  const k = c({ sdb: "3", terrain: "1200", piscine: true, vue: "Dégagée", mitoyen: false, types: ["immeuble", "inconnu"] });
+  cas("les nouveaux critères se gardent, nettoyés", k.sdb === 3 && k.terrain === 1200 && k.piscine === true && k.vue === "degagee"
+    && k.mitoyen === false && k.types.join() === "immeuble" && c({ vue: "jardin", piscine: "oui" }).vue === null && c({ piscine: "oui" }).piscine === null);
+  const bien = (o) => ({ ...cible, details: [["Salles de bains", "3"], ["Surface du terrain", "1’500 m²"]], equipements: [], titre: "Villa", accroche: "", description: [], en: {}, categorie: "Villa", ...o });
+  const un = (a, o) => biensPour({ annonces: [a] }, c(o)).length === 1;
+  cas("salles de bains : une de moins passe, deux non", un(bien(), { sdb: 4 }) && !un(bien(), { sdb: 5 }));
+  cas("terrain : 85 % passe, moins non", un(bien(), { terrain: 1700 }) && !un(bien(), { terrain: 2000 }));
+  cas("piscine : l'équipement ou le texte", !un(bien(), { piscine: true }) && un(bien({ equipements: ["pool"] }), { piscine: true })
+    && un(bien({ accroche: "Une piscine chauffée." }), { piscine: true }));
+  cas("vue : lue dans les textes", !un(bien(), { vue: "mer" }) && un(bien({ titre: "Villa avec vue sur la mer" }), { vue: "mer" })
+    && un(bien({ titre: "Chalet, vue sur les Alpes" }), { vue: "montagne" }) && un(bien({ titre: "Villa face au lac" }), { vue: "lac" }));
+  cas("pas mitoyen : la maison de ville et le texte écartent", un(bien(), { mitoyen: false }) && !un(bien({ categorie: "Maison de ville" }), { mitoyen: false })
+    && !un(bien({ accroche: "Maison mitoyenne." }), { mitoyen: false }) && un(bien({ accroche: "Maison mitoyenne." }), { mitoyen: true }));
+  cas("immeuble : sa propre famille", un(bien({ categorie: "Immeuble" }), { types: ["immeuble"] }) && !un(bien(), { types: ["immeuble"] }));
 }
 
 const supprimee = await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "DELETE" });
