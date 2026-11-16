@@ -310,7 +310,9 @@
 
   let garde = null;
   try { garde = sessionStorage.getItem(CLE); } catch (e) { garde = null; }
-  if (garde && TRIS[garde] && garde !== "ordre") {
+  // Par défaut, du plus cher au moins cher (Greg, 16.11.2026) ; un tri choisi pendant la visite reste.
+  if (!garde || !TRIS[garde]) garde = "prix-desc";
+  if (garde !== "ordre") {
     choix.value = garde;
     trier(garde);
   }
