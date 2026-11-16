@@ -1,0 +1,44 @@
+// La page « Alix » de la gestion (Greg, 16.11.2026) : le journal des conversations, lu sur le socle MEGGA.
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const { alixRoute, relevantDAlix } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "alix.mjs")));
+
+let ok = 0, ko = 0;
+function cas(nom, vrai) { if (vrai) { ok++; console.log("  ok   " + nom); } else { ko++; console.log("  ÉCHEC " + nom); } }
+
+const CLE = "c".repeat(40);
+const ENV = { SOCLE_URL: "https://porte.essai.workers.dev/", SOCLE_SITE_CLE: CLE };
+const ADMIN = { courtier: "gregory-lyonnet", role: "admin" };
+const req = (q = "") => new Request("https://gestion.fourseasonsproperties.ch/api/gestion/alix/journal" + q);
+const appels = [];
+const socle = (statut = 200, corps = null) => async (url, o) => {
+  appels.push({ url, auth: o.headers.authorization });
+  return new Response(JSON.stringify(corps ?? { periode: "aujourd'hui", total: 1, personnes: [
+    { personne: "+41790000031", nom: "Marion", role: "visiteur", dernier: 1794860000, messages: 2, secret: "x",
+      extraits: [{ quand: 1794859000, sens: "recu", texte: "Un appartement à Champel" }, { quand: 1794859100, sens: "autre", texte: "Votre budget ?" }] }] }), { status: statut });
+};
+
+console.log("La page Alix");
+cas("la route", relevantDAlix("/alix/journal") && !relevantDAlix("/alix"));
+let r = await alixRoute(req("?jours=7&qui=Marion"), ENV, "/alix/journal", ADMIN, socle());
+const j = await r.json();
+cas("lu sur la porte, avec la clé du site, sans rien garder", r.status === 200 && r.headers.get("cache-control") === "no-store"
+  && appels[0].url === "https://porte.essai.workers.dev/site/four-seasons-properties/journal?jours=7&qui=Marion" && appels[0].auth === `Bearer ${CLE}`);
+cas("rendu tel quel, borné : rien de plus que les champs attendus", j.total === 1 && j.personnes[0].nom === "Marion" && !("secret" in j.personnes[0])
+  && j.personnes[0].extraits[1].sens === "recu" && j.personnes[0].extraits.length === 2);
+await alixRoute(req("?jours=365"), { ...ENV, SOCLE_CLIENT: "autre-agence" }, "/alix/journal", ADMIN, socle());
+cas("une période inconnue : aujourd'hui ; le client se règle", appels[1].url.endsWith("/site/autre-agence/journal?jours=1&qui="));
+cas("un courtier : non", (await alixRoute(req(), ENV, "/alix/journal", { courtier: "lea", role: "courtier" }, socle())).status === 403);
+cas("Alix elle-même : non", (await alixRoute(req(), ENV, "/alix/journal", { ...ADMIN, via: "alix" }, socle())).status === 403);
+cas("sans réglage : 503, rien n'est appelé", (await alixRoute(req(), {}, "/alix/journal", ADMIN, socle())).status === 503 && appels.length === 2);
+cas("une adresse non https : refusée", (await alixRoute(req(), { ...ENV, SOCLE_URL: "http://porte" }, "/alix/journal", ADMIN, socle())).status === 503);
+const refuse = await alixRoute(req(), ENV, "/alix/journal", ADMIN, socle(401, { erreur: "clé refusée" }));
+cas("la clé refusée par le socle : 502, dit simplement", refuse.status === 502 && /clé du journal/.test((await refuse.json()).erreur));
+const panne = await alixRoute(req(), ENV, "/alix/journal", ADMIN, async () => { throw new Error("réseau"); });
+cas("le socle injoignable : 502", panne.status === 502);
+cas("POST : introuvable", (await alixRoute(new Request("https://g/api/gestion/alix/journal", { method: "POST" }), ENV, "/alix/journal", ADMIN, socle())).status === 404);
+
+console.log(`\n${ok} réussis, ${ko} échoués`);
+if (ko) process.exit(1);

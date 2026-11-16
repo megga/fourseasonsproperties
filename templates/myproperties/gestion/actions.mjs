@@ -58,6 +58,7 @@ import { videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
 import { clientsRoute, relevantDesClients } from "./clients.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
+import { alixRoute, relevantDAlix } from "./alix.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 
@@ -70,6 +71,8 @@ export async function actions(request, env, route, config, session, github, atte
 
   // Les recherches des clients, le propriétaire et le partage d'un bien : privés, chiffrés dans R2 (gestion/clients.mjs).
   if (relevantDesClients(route)) return clientsRoute(request, env, route, config, session, github);
+  // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
+  if (relevantDAlix(route)) return alixRoute(request, env, route, session);
 
   if (route === "/acces" || route === "/acces/site" || route === "/acces/cadenas" || /^\/acces\/porte\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
     return accesRoute(request, env, route, config, session, github);
