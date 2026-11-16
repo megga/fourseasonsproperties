@@ -9,6 +9,7 @@
 //   annonce   un prix demandé, lu sur un portail ou relayé par Greg, avec son lien
 // Nos propres biens en ligne s'y ajoutent à l'analyse (prix demandés), lus dans
 // la gestion. Les chiffres de l'analyse sont calculés ici, jamais par le modèle.
+import { lireTables } from "./export-lecture.js";
 import { Agent } from "agents";
 
 import { court } from "./gestion.js";
@@ -163,6 +164,11 @@ export function comparer(bien, releves, annonces, maintenant = Date.now()) {
 // ─── L'agent du carnet ────────────────────────────────────────────
 
 export class Marche extends Agent {
+  /** L'export vers le socle (export.js) : en lecture seule. */
+  async exporter() {
+    return lireTables(this, ["releves"]);
+  }
+
   creer() {
     this.sql`CREATE TABLE IF NOT EXISTS releves (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
