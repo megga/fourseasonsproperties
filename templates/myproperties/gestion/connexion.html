@@ -114,7 +114,7 @@
           document.querySelector("main > a").style.display = "none";
           formulaire.style.display = "none";
           document.getElementById("ok").classList.add("visible");
-          setTimeout(function () { location.href = x.c.suite || "/gestion/"; }, 1200);
+          location.href = x.c.suite || "/gestion/"; // sans attente (Greg, 16.11.2026)
           return;
         }
         if (x.s !== 401) erreur.textContent = "La connexion n’a pas abouti. Réessayez.";

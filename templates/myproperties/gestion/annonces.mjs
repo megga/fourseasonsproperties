@@ -29,7 +29,7 @@ export const CATEGORIES = {
   "Château": "villas", "Propriété de campagne": "villas",
   "Appartement": "appartements", "Appartement terrasse": "appartements", "Duplex": "appartements", "Studio": "appartements",
   "Attique": "attiques", "Duplex en attique": "attiques",
-  "Terrain": "terrains", "Bureau": "bureaux",
+  "Immeuble": "immeubles", "Terrain": "terrains", "Bureau": "bureaux",
 };
 
 // Les pictogrammes d'équipement du gabarit (cf. ICONES de myproperties-annonces.py).
