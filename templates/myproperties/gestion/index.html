@@ -282,6 +282,44 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   </sc-for>
 </sc-if>
 
+<sc-if value="{{ isAlix }}">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:28px;flex-wrap:wrap">
+    <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.05;white-space:nowrap">{{ al.cntA }}<em style="color:#2a5db0;font-style:normal">{{ al.cntB }}</em></div>
+    <div style="display:flex;gap:8px">
+      <sc-for list="{{ al.periodes }}" as="p" hint-placeholder-count="3"><button onClick="{{ p.click }}" style="height:38px;padding:0 16px;border:1px solid {{ p.bd }};border-radius:99px;background:{{ p.bg }};color:{{ p.fg }};transition:background .3s ease-in-out,color .3s ease-in-out">{{ p.l }}</button></sc-for>
+    </div>
+  </div>
+  <sc-if value="{{ al.charge }}"><div style="padding:60px 0;text-align:center;color:#787887">Chargement…</div></sc-if>
+  <sc-if value="{{ al.hasErreur }}"><div style="padding:60px 0;text-align:center;color:#a3262a">{{ al.erreur }}</div></sc-if>
+  <sc-if value="{{ al.vide }}"><div style="padding:60px 0;text-align:center;color:#787887">Personne n’a écrit à Alix sur cette période.</div></sc-if>
+  <sc-for list="{{ al.list }}" as="r" hint-placeholder-count="3">
+    <div style="border-bottom:1px solid #ece7e0">
+      <div onClick="{{ r.toggle }}" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:16px 0;cursor:pointer;transition:opacity .3s ease-in-out" style-hover="opacity:.72">
+        <div style="min-width:0">
+          <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:26px;line-height:1.05">{{ r.nom }}</div>
+          <div style="font-size:13px;color:#787887;margin-top:3px">{{ r.numero }}, {{ r.quand }}</div>
+        </div>
+        <span style="font-size:12.5px;padding:4px 11px;border-radius:8px;background:#e3efff;color:#0c1836;white-space:nowrap">{{ r.role }}</span>
+      </div>
+      <sc-if value="{{ r.open }}">
+        <div style="padding:0 0 22px">
+          <div style="display:flex;gap:10px;margin-bottom:14px">
+            <a href="{{ r.wa }}" target="_blank" rel="noopener" style="height:38px;padding:0 16px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;display:flex;align-items:center;text-decoration:none">Écrire sur WhatsApp</a>
+            <a href="{{ r.tel }}" style="height:38px;padding:0 16px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;display:flex;align-items:center;text-decoration:none">Appeler</a>
+          </div>
+          <sc-for list="{{ r.extraits }}" as="m" hint-placeholder-count="3">
+            <div style="padding:10px 14px;border-radius:12px;background:{{ m.bg }};margin-top:8px">
+              <div style="font-size:12px;color:#787887">{{ m.qui }}, {{ m.quand }}</div>
+              <div style="color:#0c1836;margin-top:2px;white-space:pre-line">{{ m.texte }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+  </sc-for>
+  <sc-if value="{{ al.plus }}"><div style="padding:20px 0;color:#787887">{{ al.plusTxt }}</div></sc-if>
+</sc-if>
+
 <sc-if value="{{ isFiche }}">
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px">
     <div onClick="{{ fiche.back }}" style="display:inline-flex;align-items:center;gap:10px;height:38px;padding:0 18px;white-space:nowrap;border:1px solid #d8d2c8;border-radius:99px;cursor:pointer;color:#0c1836;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">← Portefeuille</div>
@@ -1713,7 +1751,7 @@ class Component extends DCLogic {
     {id:'q2', bien:'b06', ag:'pa4', agent:'dr', motif:'Acquéreur norvégien résident à Montreux depuis 2019, cherche une propriété avec vue sur le lac.', date:'2026-10-12', st:'ok'},
     {id:'q3', bien:'p6', ag:'pa3', agent:'md', motif:'Famille française, souhaite une résidence principale à Genève pour la rentrée 2027.', date:'2026-10-19', st:'pending'},
     {id:'q4', bien:'p7', ag:'pa2', agent:'ot', motif:'Couple d’expatriés, permis C, budget CHF 6 M.', date:'2026-10-16', st:'pending'}
-  ],omTab:'acces',rail:true,fp:0,D:null,role:'courtier',me:'cm',scope:'all',view:'dash',ficheId:null,ficheTab:'apercu',photo:0,menu:false,q:'',fPays:'',fCom:'',fCat:'',fSale:'',fAgent:'',sort:'recent',layout:'grille',sel:[],modal:null,form:{},toast:'',cq:'',cChal:'',cTab:'acheteurs',cOpen:null,wk:'2026-10-19',vOpen:null,dFilter:'tous',omSel:null,es:{commune:'Cologny',cat:'Villa',surf:400,terr:1500,etat:'Bon état',vue:true,piscine:false},esDone:false,esOpen:null,esHover:null,period:'12m',sAgent:'all',statsIn:true,tip:null,tipLast:null,tipM:null,tipMLast:null,drag:null,over:null,verrou:null,pSigned:false,prReady:false,prSc:false,cli:null,rOpen:null};
+  ],omTab:'acces',rail:true,fp:0,D:null,role:'courtier',me:'cm',scope:'all',view:'dash',ficheId:null,ficheTab:'apercu',photo:0,menu:false,q:'',fPays:'',fCom:'',fCat:'',fSale:'',fAgent:'',sort:'recent',layout:'grille',sel:[],modal:null,form:{},toast:'',cq:'',cChal:'',cTab:'acheteurs',cOpen:null,wk:'2026-10-19',vOpen:null,dFilter:'tous',omSel:null,es:{commune:'Cologny',cat:'Villa',surf:400,terr:1500,etat:'Bon état',vue:true,piscine:false},esDone:false,esOpen:null,esHover:null,period:'12m',sAgent:'all',statsIn:true,tip:null,tipLast:null,tipM:null,tipMLast:null,drag:null,over:null,verrou:null,pSigned:false,prReady:false,prSc:false,cli:null,rOpen:null,jr:null,jrJours:1,jrOpen:null};
 
   componentDidMount() {
     try { if (localStorage.getItem('mpg-rail') === '0') this.setState({rail:false}); } catch (e) {}
@@ -1833,8 +1871,36 @@ class Component extends DCLogic {
   say(msg) { clearTimeout(this._tt); this.setState({toast: msg}); this._tt = setTimeout(() => this.setState({toast: ''}), 3400); }
   ev(D, t, bien, who) { D.events.unshift({d: D.today + ' ' + new Date().toTimeString().slice(0,5), who: who || this.state.me, t, bien}); }
   setForm(k, v) { this.setState(s => ({form: Object.assign({}, s.form, {[k]: v})})); }
-  go(view) { this.setState({view, ficheId:null, sel:[], modal:null, cOpen:null, vOpen:null, menu:false, q:'', statsIn:view !== 'stats', tip:null, tipM:null}); if (view === 'stats') { clearTimeout(this._si); this._si = setTimeout(() => this.setState({statsIn:true}), 160); } if (view === 'recherches') this.chargerClients(); }
+  go(view) { this.setState({view, ficheId:null, sel:[], modal:null, cOpen:null, vOpen:null, menu:false, q:'', statsIn:view !== 'stats', tip:null, tipM:null}); if (view === 'stats') { clearTimeout(this._si); this._si = setTimeout(() => this.setState({statsIn:true}), 160); } if (view === 'recherches') this.chargerClients(); if (view === 'alix') this.chargerJournal(); }
   // Les recherches des clients, le propriétaire et le partage des biens (Greg, 15.11.2026) : privés, lus du serveur.
+  // Le journal d'Alix (Greg, 16.11.2026) : un admin seulement ; lu à chaque ouverture de la page, jamais gardé.
+  peutVoirAlix() { const G = window.MPG_GESTION; return !!(G && G.journalAlix && G.moi.role === 'admin' && G.moi.via !== 'alix'); }
+  chargerJournal(jours) {
+    if (!this.peutVoirAlix()) return;
+    const j = jours || this.state.jrJours;
+    this.setState({jr:null, jrJours:j, jrErreur:''});
+    // Seule la réponse de la dernière période demandée s'affiche (deux clics rapides : 7 puis 30 jours).
+    const n = this._jrN = (this._jrN || 0) + 1;
+    window.MPG_GESTION.journalAlix(j).then(r => { if (n === this._jrN) this.setState({jr:r}); }).catch(e => { if (n === this._jrN) this.setState({jr:{personnes:[], total:0}, jrErreur:e.message}); });
+  }
+  vAlix() {
+    const s = this.state, jr = s.jr;
+    const heure = t => { const d = new Date(t * 1000), z = n => String(n).padStart(2, '0'); return z(d.getDate()) + '.' + z(d.getMonth() + 1) + ' à ' + z(d.getHours()) + ' h ' + z(d.getMinutes()); };
+    const roles = {visiteur:'Visiteur', partenaire:'Partenaire', bloque:'Bloqué'};
+    const periodes = [[1, 'Aujourd’hui'], [7, '7 jours'], [30, '30 jours']].map(p => ({l:p[1], bg:s.jrJours === p[0] ? '#0c1836' : '#fff', fg:s.jrJours === p[0] ? '#fff' : '#0c1836', bd:s.jrJours === p[0] ? '#0c1836' : '#e2ddd5', click:() => this.chargerJournal(p[0])}));
+    if (!jr) return {charge:true, vide:false, list:[], cntA:'', cntB:'', periodes, hasErreur:false};
+    const list = jr.personnes.map(p => {
+      const open = s.jrOpen === p.personne, chiffres = String(p.personne).replace(/\D/g, '');
+      return {nom:p.nom || 'Sans nom WhatsApp', numero:p.personne, tel:'tel:+' + chiffres, wa:'https://wa.me/' + chiffres,
+        role:roles[p.role] || 'Visiteur', quand:'Dernier message le ' + heure(p.dernier) + ', ' + p.messages + (p.messages > 1 ? ' messages' : ' message'),
+        open, toggle:() => this.setState({jrOpen:open ? null : p.personne}),
+        extraits:p.extraits.map(m => ({qui:m.sens === 'envoye' ? 'Alix' : (p.nom || 'Message reçu'), texte:m.texte, quand:heure(m.quand), bg:m.sens === 'envoye' ? '#f6f1ea' : '#e3efff'})),
+        hasExtraits:p.extraits.length > 0};
+    });
+    return {list, vide:!list.length && !s.jrErreur, charge:false, periodes, hasErreur:!!s.jrErreur, erreur:s.jrErreur,
+      cntA:(jr.total || 0) + ' ', cntB:(jr.total || 0) > 1 ? 'personnes ont écrit' : 'personne a écrit',
+      plus:jr.total > list.length, plusTxt:'Et ' + (jr.total - list.length) + ' de plus.'};
+  }
   chargerClients() { const G = window.MPG_GESTION; if (!G || !G.clients || G.moi.via === 'alix') return; G.clients().then(r => this.setState({cli:r})).catch(e => this.say(e.message)); }
   majCli(fn) { this.setState(s => { const c = JSON.parse(JSON.stringify(s.cli || {recherches:[], biens:{}})); fn(c); return {cli:c}; }); }
   critTxt(c) {
@@ -1970,6 +2036,7 @@ class Component extends DCLogic {
     v.isPipeline = vw === 'pipeline' && nf; v.isContacts = vw === 'contacts' && nf; v.isAgenda = vw === 'agenda' && nf;
     v.isDocs = vw === 'docs' && nf; v.isOm = vw === 'offmarket' && nf; v.isEstim = vw === 'estim' && nf; v.isNet = vw === 'reseau' && nf;
     v.isRecherches = vw === 'recherches' && nf;
+    v.isAlix = vw === 'alix' && nf && this.peutVoirAlix();
     const sv = (this.props || {}).statsVersion || 'Refonte';
     v.isStats = vw === 'stats' && nf && sv !== 'Actuelle'; v.isStatsOld = vw === 'stats' && nf && sv === 'Actuelle';
     if (s.role === 'courtier') {
@@ -1977,6 +2044,7 @@ class Component extends DCLogic {
       if (v.isDash) v.dash = this.vDash();
       if (v.isPortfolio) v.pf = this.vPortfolio();
       if (v.isRecherches) v.rc = this.vRecherches();
+      if (v.isAlix) v.al = this.vAlix();
       if (v.isFiche) v.fiche = this.vFiche();
       if (v.isPipeline) v.pl = this.vPipeline();
       if (v.isContacts) v.ct = this.vContacts();
@@ -2002,11 +2070,11 @@ class Component extends DCLogic {
       offmarket: this.all().filter(d => d.offmarket && this.inScope(d.agent)).length,
       reseau: s.netReqs.filter(q => q.st === 'pending' && s.netPub.includes(q.bien)).length
     };
-    const N = [['h','Biens'],['portfolio','Portefeuille'],['h','Clients'],['recherches','Recherches']];
+    const N = [['h','Biens'],['portfolio','Portefeuille'],['h','Clients'],['recherches','Recherches'], ...(this.peutVoirAlix() ? [['h','Alix'],['alix','Activité']] : [])];
     const act = id => s.ficheId ? id === 'portfolio' : s.view === id;
     // Portefeuille : actif sans pays choisi ; un clic montre tous les pays.
     const actif = id => act(id) && !(id === 'portfolio' && s.fPays && !s.ficheId);
-    const nav = N.map(n => n[0] === 'h' ? {isHead:true, label:n[1]} : {isItem:true, label:n[1], ic:this.K.ic[n[0] === 'recherches' ? 'contacts' : n[0]], count:cnt[n[0]] || '', hasCount:!!cnt[n[0]], abg: actif(n[0]) ? 'rgba(255,255,255,.14)' : 'transparent', fs:'normal', fz:23, pl:0, bar: actif(n[0]) ? 18 : 0, gap: actif(n[0]) ? 10 : 0, fg: actif(n[0]) ? '#ffffff' : '#a9b4cf', go: () => { this.go(n[0]); if (n[0] === 'portfolio') this.setState({fPays:'', fCom:''}); }});
+    const nav = N.map(n => n[0] === 'h' ? {isHead:true, label:n[1]} : {isItem:true, label:n[1], ic:n[0] === 'alix' ? 'M4 5h16v11H9l-5 4z' : this.K.ic[n[0] === 'recherches' ? 'contacts' : n[0]], count:cnt[n[0]] || '', hasCount:!!cnt[n[0]], abg: actif(n[0]) ? 'rgba(255,255,255,.14)' : 'transparent', fs:'normal', fz:23, pl:0, bar: actif(n[0]) ? 18 : 0, gap: actif(n[0]) ? 10 : 0, fg: actif(n[0]) ? '#ffffff' : '#a9b4cf', go: () => { this.go(n[0]); if (n[0] === 'portfolio') this.setState({fPays:'', fCom:''}); }});
     // Les pays du portefeuille, sous Portefeuille (Julien, 13.11.2026) : la Suisse d'abord.
     const enPf = this.all().filter(d => this.inScope(d.agent) && ['Mandat signé','En commercialisation','Offre en cours','Masquée'].includes(d.stage));
     const paysPf = [...new Set(enPf.map(d => d.pays).filter(Boolean))].sort((a, b) => (a === 'Suisse' ? -1 : b === 'Suisse' ? 1 : a.localeCompare(b, 'fr')));
@@ -2016,7 +2084,7 @@ class Component extends DCLogic {
       const n = enPf.filter(d => d.pays === p).length;
       return {isItem:true, label:p, count:n, hasCount:n > 0, fs:'normal', fz:16, pl:18, bar: on ? 12 : 0, gap: on ? 8 : 0, fg: on ? '#ffffff' : '#a9b4cf', go: () => { this.go('portfolio'); this.setState({fPays:p, fCom:''}); }};
     }));
-    const titles = {dash:'Tableau de bord', agenda:'Agenda des visites', pipeline:'Pipeline des mandats', contacts:'Contacts et acheteurs', portfolio:'Portefeuille', offmarket:'Off-market', reseau:'Réseau off-market', docs:'Documents et mandats', estim:'Estimation', stats:'Statistiques', recherches:'Recherches clients'};
+    const titles = {dash:'Tableau de bord', agenda:'Agenda des visites', pipeline:'Pipeline des mandats', contacts:'Contacts et acheteurs', portfolio:'Portefeuille', offmarket:'Off-market', reseau:'Réseau off-market', docs:'Documents et mandats', estim:'Estimation', stats:'Statistiques', recherches:'Recherches clients', alix:'Activité d’Alix'};
     return {
       isAdmin:!!window.MPG_GESTION && window.MPG_GESTION.moi.role === 'admin' && window.MPG_GESTION.moi.via !== 'alix', motSite:() => this.openModal('motSite'),
       hasReglages:!!window.MPG_GESTION && window.MPG_GESTION.moi.via !== 'alix', reglages:() => this.openModal('reglages'),

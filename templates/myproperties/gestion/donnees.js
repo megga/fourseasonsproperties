@@ -244,6 +244,11 @@
     return (await appeler(id ? "PUT" : "POST", "/clients/recherches" + (id ? "/" + encodeURIComponent(id) : ""), recherche)).recherche;
   }
 
+  // Le journal des conversations d'Alix (Greg, 16.11.2026), lu sur le socle MEGGA par le serveur (gestion/alix.mjs).
+  async function journalAlix(jours) {
+    return appeler("GET", "/alix/journal?jours=" + encodeURIComponent(jours || 1));
+  }
+
   async function supprimerRecherche(id) {
     return appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id));
   }
@@ -317,7 +322,7 @@
         sha: d.sha, moi: d.moi, choix: d.choix, annonces, communeConnue,
         enregistrer, creer, supprimer, masquer, ajouterPhotos, ajouterDocument, ajouterVideo, retirerVideo, versTexte, depuisTexte, forme,
         acces, motDePasseSite, porteSite, motDePasseCadenas, accesBien, genererMotDePasse, copierAcces, copierTexte,
-        clients, enregistrerRecherche, supprimerRecherche, enregistrerPrive,
+        clients, enregistrerRecherche, supprimerRecherche, enregistrerPrive, journalAlix,
       };
       window.MPG = {
         today: new Date().toISOString().slice(0, 10),
