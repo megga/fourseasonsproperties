@@ -9,6 +9,7 @@
 //
 // Usage : node tests/gestion-clients.test.mjs
 
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -180,6 +181,19 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
     && un(bien({ titre: "Chalet, vue sur les Alpes" }), { vue: "montagne" }) && un(bien({ titre: "Villa face au lac" }), { vue: "lac" }));
   cas("pas mitoyen : la maison de ville et le texte écartent", un(bien(), { mitoyen: false }) && !un(bien({ categorie: "Maison de ville" }), { mitoyen: false })
     && !un(bien({ accroche: "Maison mitoyenne." }), { mitoyen: false }) && un(bien({ accroche: "Maison mitoyenne." }), { mitoyen: true }));
+  cas("mitoyen : ni la description du quartier, ni « non mitoyenne », ni l'anglais « terraced »",
+    un(bien({ description: ["Un quartier où se mêlent villas et maisons mitoyennes."] }), { mitoyen: false })
+    && un(bien({ accroche: "Villa non mitoyenne, au calme." }), { mitoyen: false }) && un(bien({ accroche: "Terraced gardens." }), { mitoyen: false }));
+  cas("vue dégagée et piscine : lues aussi dans les détails", un(bien({ details: [["Vue dégagée", "Oui"]] }), { vue: "degagee" })
+    && un(bien({ details: [["Piscine", "Oui"]] }), { piscine: true }) && !un(bien({ details: [["Piscine", "Non"]] }), { piscine: true }));
+  {
+    const vraies = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8")).annonces;
+    const ecartees = new Set(vraies.filter((a) => !biensPour({ annonces: [a] }, c({ mitoyen: false })).length).map((a) => a.slug));
+    // Les quatre villas indépendantes écartées avant la relecture du 16.11.2026 ; les maisons de ville le restent.
+    cas("sur les vraies annonces, « pas mitoyen » garde les villas indépendantes et écarte les maisons de ville",
+      ["marbella-villa-martina", "marbella-the-ridge", "marbella-villa-olie", "perroy-propriete-vue-panoramique"].every((s) => !ecartees.has(s))
+      && ["marbella-casa-tulu", "cologny-villas-serenity-face-au-lac"].every((s) => ecartees.has(s)));
+  }
   cas("immeuble : sa propre famille", un(bien({ categorie: "Immeuble" }), { types: ["immeuble"] }) && !un(bien(), { types: ["immeuble"] }));
 }
 

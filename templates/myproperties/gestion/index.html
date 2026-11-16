@@ -1712,7 +1712,7 @@ class Component extends DCLogic {
       window.addEventListener('message', this._mpMsg);
       try { const st = document.createElement('style'); st.textContent = '::-webkit-scrollbar{width:0;height:0}'; document.head.appendChild(st); } catch (e) {}
     }
-    const load = () => { if (window.MPG) { const G = window.MPG_GESTION || {}; this.setState({D: JSON.parse(JSON.stringify(window.MPG)), me: G.moi ? G.moi.courtier : this.state.me, scope: 'mine', view: 'portfolio', fPays: 'Suisse'}, () => { if (emb) this.mpBoot(q); this.chargerClients(); }); return true; } return false; };
+    const load = () => { if (window.MPG) { const G = window.MPG_GESTION || {}; this.setState({D: JSON.parse(JSON.stringify(window.MPG)), me: G.moi ? G.moi.courtier : this.state.me, scope: G.moi && G.moi.role === 'admin' ? 'all' : 'mine', view: 'portfolio', fPays: 'Suisse'}, () => { if (emb) this.mpBoot(q); this.chargerClients(); }); return true; } return false; };
     if (!load()) { this._i = setInterval(() => { if (load()) clearInterval(this._i); }, 60); }
   }
   // Pilotage par une page parente (étude de cas) : adresse ?embed=1&v=…, puis messages {t:'mp', set, scroll, feat}.
@@ -1870,7 +1870,7 @@ class Component extends DCLogic {
   openFiche(id, tab) {
     // Greg, 16.11.2026 : la fiche s'ouvre en haut ; le retour revient là où il était dans la liste.
     const el = this.defilement();
-    if (!this.state.ficheId) this._pos = el ? el.scrollTop : 0;
+    if (!this.state.ficheId) this._pos = el && this.state.view === 'portfolio' ? el.scrollTop : 0;
     this.setState({view:'portfolio', ficheId:id, ficheTab:tab || 'apercu', photo:0, menu:false, modal:null, cOpen:null}, () => { const e = this.defilement(); if (e) e.scrollTop = 0; });
   }
   retourListe() { this.setState({ficheId:null, menu:false}, () => { const e = this.defilement(); if (e) e.scrollTop = this._pos || 0; }); }
@@ -2011,7 +2011,7 @@ class Component extends DCLogic {
       hasReglages:!!window.MPG_GESTION && window.MPG_GESTION.moi.via !== 'alix', reglages:() => this.openModal('reglages'),
       nav, me, hasMe:!!me.photo, open:s.rail, closed:!s.rail, railW:s.rail ? 250 : 76, toggleRail:() => { const r = !this.state.rail; try { localStorage.setItem('mpg-rail', r ? '1' : '0'); } catch (e) {} this.setState({rail:r}); }, ...this.vTitle(titles, me), q: s.q,
       brokers: D.courtiers.map(c => ({id:c.id, nom:c.nom, photo:c.photo, ring: c.id === s.me ? '#a9ccff' : 'transparent', op: c.id === s.me ? 1 : .55, go: () => this.setState({me:c.id})})),
-      setQ: e => this.setState({q: e.target.value, view:'portfolio', ficheId:null, fPays: e.target.value ? '' : this.state.fPays}),
+      setQ: e => this.setState({q: e.target.value, view:'portfolio', ficheId:null, fPays: e.target.value ? '' : 'Suisse'}),
       newDossier: () => this.openModal('dossier'),
       toProprio: () => { this.setState({role:'proprio', modal:null, prReady:false, prSc:false}); clearTimeout(this._pr); this._pr = setTimeout(() => this.setState({prReady:true}), 250); }
     };
@@ -2097,7 +2097,7 @@ class Component extends DCLogic {
     const sel = s.sel;
     return {
       count:list.length, cntA:list.length + ' ', cntB:list.length > 1 ? 'biens' : 'bien', types:[['','Tous'],['Villa','Villas'],['Appartement','Appartements'],['Attique','Attiques'],['Immeuble','Immeubles'],['Terrain','Terrains']].map(x => ({label:x[1], fg:s.fCat === x[0] ? '#2a5db0' : '#787887', fs:s.fCat === x[0] ? 'normal' : 'normal', bd:'transparent', go:() => this.setState({fCat:x[0]})})), cards, isGrid:s.layout === 'grille', isList:s.layout === 'liste', empty:!list.length,
-      hasQ:!!s.q, q:s.q, clearQ:() => this.setState({q:''}),
+      hasQ:!!s.q, q:s.q, clearQ:() => this.setState({q:'', fPays:'Suisse'}),
       canCreate:!!window.MPG_GESTION, newAnnonce:() => this.openModal('creer'),
       fCom:s.fCom, fCat:s.fCat, fSale:s.fSale, fAgent:s.fAgent, sort:s.sort,
       setCom:e => this.setState({fCom:e.target.value}), setCat:e => this.setState({fCat:e.target.value}), setSale:e => this.setState({fSale:e.target.value}), setAgent:e => this.setState({fAgent:e.target.value}), setSort:e => this.setState({sort:e.target.value}),
