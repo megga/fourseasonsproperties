@@ -96,7 +96,8 @@ DESTINATIONS = {
               "titre": {"fr": "Dubaï - Four Seasons Properties", "en": "Dubai - Four Seasons Properties"},
               "h1": {"fr": "Les biens de Dubaï", "en": "Properties in Dubai"}, "nom": "Dubaï"},
     # Le site principal : il reste fermé, garde sa gestion et son titre.
-    "suisse": {"domaine": "fourseasonsproperties.ch", "devise": "CHF", "phrase": "Where Swiss Elegance Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
+    # fspgeneva.com depuis le 16.11.2026 (Greg) ; l'ancien domaine y renvoie (_worker.js).
+    "suisse": {"domaine": "fspgeneva.com", "devise": "CHF", "phrase": "Where Swiss Elegance Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
                "titre": None, "h1": {"fr": "Nos biens", "en": "Our properties"}, "nom": "Suisse", "principal": True},
 }
 DESTINATION = sys.argv[sys.argv.index("--destination") + 1] if "--destination" in sys.argv else "marbella"
@@ -477,7 +478,9 @@ def plan_du_site(slugs):
     source = re.sub(r"\s*<url>.*?</url>", lambda m: m.group(0) if garde(m.group(0)) else "", source, flags=re.S)
     ecrire("sitemap.xml", source.replace(ANCIEN, NOUVEAU))
     if PRINCIPAL:
-        return  # son robots.txt reste celui du dépôt
+        # Son robots.txt reste celui du dépôt, au nouveau domaine (fspgeneva.com, 16.11.2026).
+        ecrire("robots.txt", lire("robots.txt").replace(ANCIEN, NOUVEAU).replace("fourseasonsproperties.ch", DOMAINE))
+        return
     ecrire("robots.txt", f"# Four Seasons Properties {SITE['nom']}, {DOMAINE}\n\nUser-agent: *\nDisallow: /__acces\n\n"
                          f"Sitemap: {NOUVEAU}/sitemap.xml\n")
 

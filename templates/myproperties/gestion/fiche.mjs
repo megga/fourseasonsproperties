@@ -84,7 +84,7 @@ export function ficheDe(annonce, { langue = "fr", chassis = {}, communes = {}, c
       fonction: (en ? (contact.en || {}).fonction : contact.fonction) || contact.fonction || "",
       email: contact.email || "",
       telephone: contact.telephone || "",
-      site: "fourseasonsproperties.ch",
+      site: "fspgeneva.com",
     },
   };
 }

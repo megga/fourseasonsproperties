@@ -20,7 +20,7 @@ const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", 
 const { resumeAnglais } = await import(pathToFileURL(path.join(SITE, "gestion", "annonces.mjs")));
 const { fauxGithub, fauxR2, JPEG, PNG, PDF } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
-const ORIGINE = "https://fourseasonsproperties.ch";
+const ORIGINE = "https://fspgeneva.com";
 // La gestion a son adresse : le site lui-même ne la sert plus à un navigateur.
 const GESTION = "https://gestion.fourseasonsproperties.ch";
 const MDP = "mot-de-passe-de-test";
@@ -477,7 +477,7 @@ cas("détails, équipements et photos suivent la page du bien",
   fr.details[0][0] === "Type" && fr.details.length === 17 && fr.equipements.includes("Piscine")
   && fr.photos.length > 5 && fr.photos[0].startsWith("/gestion/images/cologny-01-"));
 cas("les coordonnées sont celles du courtier qui demande la fiche",
-  fr.contact.nom === "Grégory Lyonnet" && fr.contact.email === "gl@fourseasonsgroup.ch" && fr.contact.site === "fourseasonsproperties.ch");
+  fr.contact.nom === "Grégory Lyonnet" && fr.contact.email === "gl@fourseasonsgroup.ch" && fr.contact.site === "fspgeneva.com");
 let en = (await appel(`/api/gestion/annonces/${COLOGNY}/fiche?langue=en`, { entetes: alix() })).corps.fiche;
 cas("en anglais, les textes de l'annonce et le prix du châssis",
   en.titre === "Distinguished residence with lake views" && en.adresse === "1223 Cologny, Geneva"

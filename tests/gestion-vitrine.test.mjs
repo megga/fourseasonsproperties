@@ -24,7 +24,7 @@ const { vitrine, lireCriteres, chiffresPrix, correspondances, FAMILLES } = await
 const { attribuerReferences, nouvelleReference, normaliserReference } = await import(pathToFileURL(path.join(SITE, "gestion", "references.mjs")));
 const { fauxGithub, fauxR2, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
-const ORIGINE = "https://fourseasonsproperties.ch";
+const ORIGINE = "https://fspgeneva.com";
 const HASH = await fabriquerHash("mot-de-passe-de-test");
 const CLE = "k".repeat(40);
 const COMPTES = [

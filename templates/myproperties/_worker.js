@@ -142,8 +142,13 @@ const PORTE_SITE = "";
 const LIBRES_PORTE = [];
 const COOKIE_PORTE = "mp_porte";
 
-const DOMAINE = "https://fourseasonsproperties.ch";
-const ANCIENS_DOMAINES = new Set(["myproperties.ch", "www.myproperties.ch"]);
+// fspgeneva.com, l'adresse du site de Genève depuis le 16.11.2026 (Greg) ; fourseasonsproperties.ch et les autres
+// adresses de l'agence y renvoient, à la même adresse (301). L'API de la gestion reste servie sous l'ancien
+// domaine pour Alix (même clé), et la gestion garde son adresse, gestion.fourseasonsproperties.ch.
+const DOMAINE = "https://fspgeneva.com";
+const DOMAINE_PRECEDENT = "fourseasonsproperties.ch";
+const ANCIENS_DOMAINES = new Set(["myproperties.ch", "www.myproperties.ch", DOMAINE_PRECEDENT, "www." + DOMAINE_PRECEDENT,
+  "fourseasonsproperty.ch", "www.fourseasonsproperty.ch", "fourseasonsgroup.ch", "www.fourseasonsgroup.ch"]);
 // L'adresse Cloudflare du projet du site principal, et celle de chacun de ses
 // déploiements (<id>.myproperties-preview.pages.dev) : retirées à la demande de
 // Julien (13.11.2026), elles renvoient au domaine. Les sites Marbella et Dubaï
@@ -152,8 +157,8 @@ const PAGES_DEV = "myproperties-preview.pages.dev";
 // La gestion a son adresse (Julien, 13.11.2026) : gestion.fourseasonsproperties.ch.
 // Sur le site lui-même, /gestion/ n'ouvre plus rien à un navigateur ; seule
 // Alix, qui présente sa clé (Authorization: Bearer), y passe encore.
-const HOTE_GESTION = "gestion." + new URL(DOMAINE).hostname;
-const HOTES_SITE = new Set([new URL(DOMAINE).hostname, "www." + new URL(DOMAINE).hostname]);
+const HOTE_GESTION = "gestion." + DOMAINE_PRECEDENT;
+const HOTES_SITE = new Set([new URL(DOMAINE).hostname, "www." + new URL(DOMAINE).hostname, DOMAINE_PRECEDENT, "www." + DOMAINE_PRECEDENT]);
 const introuvable = () => new Response("Introuvable.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 export default {
@@ -162,7 +167,11 @@ export default {
 
     // myproperties.ch ne sert plus de site : il renvoie vers le domaine de
     // Four Seasons Properties, à la même adresse.
-    if (ANCIENS_DOMAINES.has(url.hostname)
+    // L'API de la gestion appelée par Alix sous l'ancien domaine (clé Bearer) n'est pas renvoyée : une redirection
+    // ferait perdre la requête (POST, PUT).
+    const apiAncienDomaine = url.hostname.endsWith(DOMAINE_PRECEDENT) && relevantDeLaGestion(url.pathname)
+      && (request.headers.get("authorization") || "").startsWith("Bearer ");
+    if ((ANCIENS_DOMAINES.has(url.hostname) && !apiAncienDomaine)
         || url.hostname === PAGES_DEV || url.hostname.endsWith("." + PAGES_DEV)) {
       return Response.redirect(DOMAINE + url.pathname + url.search, 301);
     }

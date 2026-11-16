@@ -70,7 +70,7 @@ function environnement(variables) {
 }
 
 const requete = (chemin, options = {}) =>
-  new Request("https://fourseasonsproperties.ch" + chemin, options);
+  new Request("https://fspgeneva.com" + chemin, options);
 const connexion = (champs) =>
   requete("/__acces", { method: "POST", body: new URLSearchParams(champs) });
 
@@ -254,7 +254,7 @@ for (const hote of ["myproperties.ch", "www.myproperties.ch",
                     "myproperties-preview.pages.dev", "cdccf16f.myproperties-preview.pages.dev"]) {
   const r = await worker.fetch(new Request(`https://${hote}/property/cologny-villa?x=1`), environnement({}));
   vrai(`${hote} renvoie vers fourseasonsproperties.ch`, r.status === 301
-    && r.headers.get("Location") === "https://fourseasonsproperties.ch/property/cologny-villa?x=1");
+    && r.headers.get("Location") === "https://fspgeneva.com/property/cologny-villa?x=1");
 }
 
 // Les sites Marbella et Dubaï gardent leur adresse Cloudflare.
@@ -268,12 +268,12 @@ for (const hote of ["fsp-marbella.pages.dev", "fsp-dubai.pages.dev", "evilmyprop
   const racine = await worker.fetch(new Request("https://gestion.fourseasonsproperties.ch/"), environnement({}));
   vrai("gestion.fourseasonsproperties.ch ouvre la gestion", racine.status === 302 && racine.headers.get("Location") === "https://gestion.fourseasonsproperties.ch/gestion/");
   const ailleurs = await worker.fetch(new Request("https://gestion.fourseasonsproperties.ch/property/cologny-villa"), environnement({}));
-  vrai("une page du site demandée à la gestion renvoie au site", ailleurs.status === 302 && ailleurs.headers.get("Location") === "https://fourseasonsproperties.ch/property/cologny-villa");
+  vrai("une page du site demandée à la gestion renvoie au site", ailleurs.status === 302 && ailleurs.headers.get("Location") === "https://fspgeneva.com/property/cologny-villa");
   for (const chemin of ["/gestion/", "/gestion/connexion", "/api/gestion/donnees"]) {
-    const r = await worker.fetch(new Request(`https://fourseasonsproperties.ch${chemin}`), environnement({}));
+    const r = await worker.fetch(new Request(`https://fspgeneva.com${chemin}`), environnement({}));
     vrai(`sur le site, ${chemin} n'existe plus pour un navigateur`, r.status === 404);
   }
-  const alix = await worker.fetch(new Request("https://fourseasonsproperties.ch/api/gestion/resume", { headers: { authorization: "Bearer cle" } }), environnement({}));
+  const alix = await worker.fetch(new Request("https://fspgeneva.com/api/gestion/resume", { headers: { authorization: "Bearer cle" } }), environnement({}));
   vrai("sur le site, Alix passe encore avec sa clé", alix.status !== 404);
 }
 
@@ -573,6 +573,24 @@ console.log("\n— la session du site : 5 minutes, prolongée, fermée d'un clic
   vrai("/__sortie ferme aussi le cadenas et les fiches off-market ouvertes, rien d'autre",
     effaces.includes("mp_cadenas=; Path=/; Max-Age=0") && /SameSite=Strict/.test(effaces) && effaces.includes("mp_offmarket_capite=; Path=/; Max-Age=0") && !effaces.includes("autre="));
   vrai("en anglais, à l'accueil anglais", (await worker.fetch(avecSite("/__sortie?l=en"), env)).headers.get("Location") === "/en/");
+}
+
+// ── fspgeneva.com, l'adresse du site depuis le 16.11.2026 ───────────
+console.log("\n— fspgeneva.com : les anciennes adresses y renvoient, l'API d'Alix reste servie —");
+{
+  const ancien = await worker.fetch(new Request("https://fourseasonsproperties.ch/property/x?y=1"), env);
+  vrai("fourseasonsproperties.ch renvoie à fspgeneva.com, à la même adresse (301)",
+    ancien.status === 301 && ancien.headers.get("Location") === "https://fspgeneva.com/property/x?y=1");
+  for (const hote of ["www.fourseasonsproperties.ch", "fourseasonsproperty.ch", "fourseasonsgroup.ch"]) {
+    const r = await worker.fetch(new Request(`https://${hote}/`), env);
+    vrai(`${hote} aussi`, r.status === 301 && r.headers.get("Location") === "https://fspgeneva.com/");
+  }
+  const api = await worker.fetch(new Request("https://fourseasonsproperties.ch/api/gestion/resume", { headers: { Authorization: "Bearer " + "k".repeat(40) } }), env);
+  vrai("l'API de la gestion sous l'ancien domaine, avec une clé : servie, pas renvoyée", api.status !== 301);
+  const sansCle = await worker.fetch(new Request("https://fourseasonsproperties.ch/api/gestion/resume"), env);
+  vrai("sans clé, elle est renvoyée comme le reste", sansCle.status === 301);
+  const gestionHote = await worker.fetch(new Request("https://gestion.fourseasonsproperties.ch/"), env);
+  vrai("la gestion garde son adresse", gestionHote.status === 302 && gestionHote.headers.get("Location").endsWith("/gestion/"));
 }
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
