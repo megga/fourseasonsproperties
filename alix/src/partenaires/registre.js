@@ -22,6 +22,7 @@
 // ses propositions ne gardent que la référence et ce que la vitrine dit du
 // bien ; une recherche, que ses critères : jamais de prix ni d'adresse d'un bien.
 import { Agent } from "agents";
+import { lireTables } from "../export-lecture.js";
 import { correspondances } from "./reseau.js";
 
 const GARDE = 30 * 86_400_000; // une demande sert un mois, puis s'efface
@@ -33,6 +34,11 @@ const jourDe = (t) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Zuric
 const identifiant = () => [...crypto.getRandomValues(new Uint8Array(8))].map((o) => "abcdefghijkmnpqrstuvwxyz23456789"[o % 32]).join("");
 
 export class Partenaires extends Agent {
+  /** L'export vers le socle (export.js) : en lecture seule. */
+  async exporter() {
+    return lireTables(this, ["partenaires", "regles", "demandes", "propositions", "recherches", "suites", "bloques"]);
+  }
+
   tables() {
     if (this.pret) return;
     this.sql`CREATE TABLE IF NOT EXISTS partenaires (numero TEXT PRIMARY KEY, nom TEXT NOT NULL, agence TEXT, par TEXT, ajoute INTEGER, retire INTEGER)`;

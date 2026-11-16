@@ -4,6 +4,7 @@
 // (un courtier envoie souvent ses photos une à une), puis une tâche planifiée
 // les traite en un tour. L'alarme du Durable Object appartient au SDK : on ne
 // la pose jamais soi-même, on passe par schedule().
+import { lireCles, lireTables } from "./export-lecture.js";
 import { Agent } from "agents";
 import { claudeDe, repondre } from "./agent.js";
 import { CONSIGNES_ANNONCES, OUTILS_ANNONCES, compteDe, contexteAnnonces, outilAnnonces } from "./annonces.js";
@@ -73,6 +74,11 @@ export function journalOutil(e) {
 const nouvelle = () => ({ historique: [], derniere: 0, annonces: { medias: [], aConfirmer: null, derniere: null, tour: 0 } });
 
 export class Conversation extends Agent {
+  /** L'export vers le socle (export.js) : en lecture seule. */
+  async exporter() {
+    return { ...lireTables(this, ["souvenirs", "regles"]), ...(await lireCles(this, ["fil", "filBrut", "veilles", "zones", "entrant"])) };
+  }
+
   // Au réveil : des messages restés en attente sans tâche pour les lire (une
   // alarme posée avant le passage au SDK, par exemple) sont lus maintenant.
   async onStart() {

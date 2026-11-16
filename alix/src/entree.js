@@ -27,6 +27,7 @@ import { conversationDe, conversationPartenaireDe, conversationVisiteurDe, regis
 import { envoyerTexte, frais, lireEntrants, signatureValide } from "./meta.js";
 import { REFUS } from "./partenaires/conversation.js";
 import { routeBien } from "./partenaires/reseau.js";
+import { routeExport } from "./export.js";
 
 /** POST /vocal {numero, texte}, Bearer VOCAL_CLE : seulement vers un numéro d'ANNONCES_COMPTES. */
 async function routeVocal(requete, env) {
@@ -53,6 +54,8 @@ export async function recevoir(requete, env) {
   if (url.pathname === "/bien") return routeBien(requete, env);
   // Un vocal à faire dire par Alix à Greg ou Julien (conversation.js, vocal), protégé par VOCAL_CLE.
   if (url.pathname === "/vocal") return routeVocal(requete, env);
+  // L'export vers le socle de MEGGA (export.js), en lecture seule, protégé par EXPORT_CLE.
+  if (url.pathname === "/export") return routeExport(requete, env);
   if (url.pathname !== "/meta") return texte("introuvable", 404);
   if (requete.method !== "POST") return texte("méthode", 405);
   if (!env.META_NUMERO_ID || !env.META_APP_SECRET) return texte("configuration", 503);

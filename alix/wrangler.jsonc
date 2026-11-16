@@ -22,6 +22,12 @@
 //                      vocal de Greg ou de Julien (src/humeur.js)
 //   ANTHROPIC_API_KEY  la clé de l'API Claude (console d'Anthropic, compte MEGGA) :
 //                      la conversation, avec MODELE_CONVERSATION ; sans elle, DeepSeek
+//   EXPORT_CLE         facultatif : la clé de GET /export (src/export.js), en lecture
+//                      seule, pour reprendre les données sur le socle de MEGGA ;
+//                      sans elle (ou plus courte que 32 caractères), la route n'existe pas
+//                      Alix n'ayant pas d'adresse publique, l'export se fait par l'adresse
+//                      workers.dev, activée au tableau de bord le temps de la copie puis
+//                      désactivée ; la clé est retirée ensuite (megga-agents, docs/bascule-fsp.md)
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "fourseasons-alix",
