@@ -334,4 +334,9 @@
     if (choix.value !== "ordre") trier(choix.value);
     filtrer();
   });
+  // Une carte retirée par le cadenas : l'ordre ne change pas, rien ne se rejoue (relecture du 16.11.2026).
+  document.addEventListener("fsp-carte-retiree", () => {
+    cartes = [...grille.querySelectorAll(".mb-carte")];
+    filtrer();
+  });
 })();

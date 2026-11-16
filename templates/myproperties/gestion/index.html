@@ -324,7 +324,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
   <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:12px">
     <div style="font-family:'FSP Poppins',system-ui,sans-serif;letter-spacing:-.01em;color:#0c1836;font-size:34px;line-height:1.05;white-space:nowrap">{{ bq.cntA }}<em style="color:#2a5db0;font-style:normal">{{ bq.cntB }}</em></div>
   </div>
-  <div style="color:#787887;margin-bottom:28px">Verrouillés par le cadenas d’un site, ils n’y sont plus visibles. Débloquer les rend au site en quelques minutes.</div>
+  <div style="color:#787887;margin-bottom:28px">Verrouillés par le cadenas d’un site ou masqués ici, ils n’y sont plus visibles. Débloquer les rend au site en quelques minutes.</div>
   <sc-if value="{{ bq.vide }}"><div style="padding:60px 0;text-align:center;color:#787887">Aucun bien bloqué.</div></sc-if>
   <sc-for list="{{ bq.groupes }}" as="g" hint-placeholder-count="2">
     <div style="margin-bottom:34px">
