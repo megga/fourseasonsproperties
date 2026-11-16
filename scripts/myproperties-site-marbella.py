@@ -189,6 +189,18 @@ def biens_caches():
     return [a for a in masquees if du_site(a) and a.get("photos") and not a.get("prive")]
 
 
+def par_prix(biens):
+    """(rang de la sélection, bien), du plus cher au moins cher (Greg, 16.11.2026) : la grille arrive déjà dans
+    l'ordre du tri par défaut, sans se réordonner au chargement ; le rang garde l'ordre « Sélection ». Sans prix
+    comparable (sur demande, location, confidentiel), à la fin, comme le fait le tri du navigateur."""
+    def prix(a):
+        n = TRI.attributs(a, 0)
+        m = re.search(r'data-prix="(\d+)"', n)
+        return int(m.group(1)) if m else None
+    rangs = list(enumerate(biens))
+    return sorted(rangs, key=lambda x: (prix(x[1]) is None, -(prix(x[1]) or 0), x[0]))
+
+
 def cartes_cachees():
     """Les cartes des biens masqués, par langue, pour la session du cadenas : jamais dans une page."""
     biens = biens_caches()
@@ -316,7 +328,7 @@ def accueil(relatif, biens, langue):
 </div>{bienvenue(langue, prefixe)}
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
-<div class="mb-grille">{''.join(carte(a, langue, i) for i, a in enumerate(a for a in biens if not a.get("prive")))}
+<div class="mb-grille">{''.join(carte(a, langue, i) for i, a in par_prix(a for a in biens if not a.get("prive")))}
 </div>
 </main>
 {pied()}""", "html.parser"))
