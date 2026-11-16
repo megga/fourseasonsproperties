@@ -287,10 +287,22 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     <div onClick="{{ fiche.back }}" style="display:inline-flex;align-items:center;gap:10px;height:38px;padding:0 18px;white-space:nowrap;border:1px solid #d8d2c8;border-radius:99px;cursor:pointer;color:#0c1836;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">← Portefeuille</div>
     <div style="flex:1"></div>
     <sc-if value="{{ fiche.hasSite }}"><a href="{{ fiche.siteHref }}" target="_blank" style="height:42px;padding:0 16px;display:flex;align-items:center;white-space:nowrap;color:#0c1836;text-decoration:none;opacity:.75;transition:opacity .3s ease-in-out" style-hover="opacity:1">Voir sur le site ↗</a></sc-if>
-    <sc-if value="{{ fiche.canVerrouiller }}"><button onClick="{{ fiche.verrouiller }}" title="Verrouiller l’annonce par un mot de passe" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ fiche.verrouLabel }}</button></sc-if>
-    <sc-if value="{{ fiche.canDeverrouiller }}"><button onClick="{{ fiche.deverrouiller }}" title="Rendre l’annonce visible de tous, sans mot de passe" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ fiche.deverrouLabel }}</button></sc-if>
-    <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.acces }}" title="Qui peut voir cette annonce" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">{{ fiche.accesLabel }}</button></sc-if>
-    <sc-if value="{{ fiche.canMasquer }}"><button onClick="{{ fiche.masquer }}" style="height:42px;padding:0 20px;border:1px solid #e2ddd5;border-radius:99px;background:#fff;color:#0c1836;white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">Masquer du site</button></sc-if>
+    <sc-if value="{{ fiche.hasActions }}">
+      <div style="position:relative">
+        <button onClick="{{ fiche.toggleMenu }}" title="Plus d’actions" aria-label="Plus d’actions" style="width:42px;height:42px;padding:0;border:1px solid #e2ddd5;border-radius:50%;background:#fff;color:#0c1836;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;transition:background .3s ease-in-out,color .3s ease-in-out" style-hover="background:#0c1836;color:#ffffff">⋯</button>
+        <sc-if value="{{ fiche.menuOpen }}">
+          <div onClick="{{ fiche.closeMenu }}" style="position:fixed;left:0;top:0;right:0;bottom:0;z-index:20"></div>
+          <div style="position:absolute;right:0;top:50px;z-index:21;min-width:250px;padding:8px;border-radius:14px;background:#fff;box-shadow:0 12px 40px rgba(12,24,54,.16)">
+            <sc-for list="{{ fiche.actions }}" as="a" hint-placeholder-count="4">
+              <div onClick="{{ a.go }}" style="padding:10px 14px;border-radius:10px;cursor:pointer;color:{{ a.fg }};transition:background .3s ease-in-out" style-hover="background:#f6f1ea">
+                <div>{{ a.label }}</div>
+                <sc-if value="{{ a.hasSub }}"><div style="font-size:12.5px;color:#787887;margin-top:2px">{{ a.sub }}</div></sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
     <sc-if value="{{ fiche.canAfficher }}"><button onClick="{{ fiche.afficher }}" style="height:42px;padding:0 22px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;white-space:nowrap;transition:background .3s ease-in-out" style-hover="background:#242f4a">Afficher sur le site</button></sc-if>
     <sc-if value="{{ fiche.canEdit }}"><button onClick="{{ fiche.editAnnonce }}" style="height:42px;padding:0 22px;border:1px solid #0c1836;border-radius:99px;background:#0c1836;color:#fff;white-space:nowrap;transition:background .3s ease-in-out" style-hover="background:#242f4a">Modifier l’annonce</button></sc-if>
   </div>
@@ -454,7 +466,6 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     </div>
   </sc-if>
 
-  <sc-if value="{{ fiche.canGerer }}"><div style="margin-top:72px;text-align:center"><span onClick="{{ fiche.retirer }}" style="cursor:pointer;color:#a3262a;opacity:.7;transition:opacity .3s ease-in-out" style-hover="opacity:1">Supprimer définitivement</span></div></sc-if>
 
   <sc-if value="{{ fiche.isHisto }}">
     <div style="background:#ffffff;border-radius:14px;padding:14px 0 14px">
@@ -2135,9 +2146,16 @@ class Component extends DCLogic {
     const proprio = [pr.nom, pr.telephone, pr.email, ...String(pr.adresse || '').split('\n')].filter(Boolean);
     const partage = pa.mode === 'partage' ? ['Partagé', [pa.agence, pa.agent].filter(Boolean).join(', '), pa.contact].filter(Boolean) : ['En direct'];
     const rech = cli ? cli.recherches.filter(r => (r.biens || []).includes(f.id)).map(r => ({nom:(r.client || {}).nom, go:() => { this.go('recherches'); this.setState({rOpen:r.id}); }})) : [];
-    const menu = [
-      {label:'Partager en co-courtage', sub:'Confrère ou réseau, avec répartition', go:() => this.openModal('cocourt', {dossier:f.id})}
-    ];
+    // Le menu ⋯ de la fiche (Greg, 16.11.2026) : en haut, seulement « Voir sur le site » et l'action principale
+    // (Modifier, ou Afficher une annonce masquée) ; le reste ici, « Supprimer définitivement » en dernier.
+    const gere = this.peutModifier(f), act = (label, sub, go, danger) => ({label, sub, hasSub:!!sub, fg:danger ? '#a3262a' : '#0c1836', go:() => { this.setState({menu:false}); go(); }});
+    const actions = [
+      gere && !f.masquee && !f.offmarket && act(s.verrou === f.id ? 'Verrouillage…' : 'Verrouiller l’annonce', 'Visible seulement avec un mot de passe', () => this.verrouiller(f.id)),
+      gere && !f.masquee && !!f.offmarket && act(s.verrou === f.id ? 'Déverrouillage…' : 'Déverrouiller l’annonce', 'Visible de tous, sans mot de passe', () => this.deverrouiller(f.id)),
+      gere && !f.masquee && act(f.offmarket ? 'Accès privé' : 'Accès public', 'Qui peut voir cette annonce', () => this.openModal('acces', {bien:f.id})),
+      gere && !f.masquee && act('Masquer sur le site', 'Elle disparaît du site, sans être supprimée', () => this.openModal('masquer', {bien:f.id})),
+      gere && act('Supprimer définitivement', '', () => this.openModal('retirer', {bien:f.id}), true),
+    ].filter(Boolean);
     return {
       titre:f.titre, adresse:f.adresse || f.commune, ref:f.ref || '', hasRef:!!f.ref, priceTxt:this.pTxt(f), hasInternal:f.sale !== 'L' && !f.prix && !!f.prixInterne, internal:'Valeur interne confidentielle : ' + this.chf(f.prixInterne || 0),
       photo:photos[idx] ? 'images/' + photos[idx] : '', hasPhoto:!!photos[idx], noPhoto:!photos[idx],
@@ -2155,7 +2173,7 @@ class Component extends DCLogic {
       buyers, hasBuyers:buyers.length > 0, visits, hasVisits:visits.length > 0, pieces:pcs, hasPieces:pcs.length > 0,
       pieceCount:pcs.filter(p => p.ok).length + ' / ' + pcs.length,
       histo:hist.map(h => ({when:this.dty(h.d) + ' à ' + h.d.slice(11), who:h.who, text:h.text})),
-      menuOpen:s.menu, menu, toggleMenu:() => this.setState({menu:!s.menu}),
+      menuOpen:s.menu, actions, hasActions:actions.length > 0, toggleMenu:() => this.setState({menu:!s.menu}), closeMenu:() => this.setState({menu:false}),
       back:() => this.retourListe(),
       hasSite:!!f.slug && !f.masquee, siteHref:f.slug ? this.siteDuBien(f.slug) + '/property/' + f.slug : '', canEditPrix:false, editPrix:() => this.openModal('prix', {bien:f.id}),
       // Une annonce masquée ne se modifie pas : on l'affiche de nouveau, ou on la supprime.
