@@ -72,6 +72,10 @@ _spec = importlib.util.spec_from_file_location(
     "myproperties_tri", os.path.join(os.path.dirname(os.path.abspath(__file__)), "myproperties_tri.py"))
 TRI = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(TRI)
+_spec = importlib.util.spec_from_file_location(
+    "myproperties_devises", os.path.join(os.path.dirname(os.path.abspath(__file__)), "myproperties_devises.py"))
+DEVISES = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(DEVISES)
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 if not ARGS:
@@ -98,6 +102,9 @@ DESTINATION = sys.argv[sys.argv.index("--destination") + 1] if "--destination" i
 if DESTINATION not in DESTINATIONS:
     sys.exit(f"destination inconnue : {DESTINATION!r}")
 SITE = DESTINATIONS[DESTINATION]
+# Les prix en francs suisses, sur demande, pour Marbella et Dubaï (Greg, 16.11.2026) : le taux du jour de la BCE
+# (--hors-ligne : le dernier gardé). Rien pour le site suisse.
+TAUX = DEVISES.attributs(SITE["devise"], DEVISES.taux(en_ligne="--hors-ligne" not in sys.argv)) if SITE["devise"] != "CHF" else {}
 PRINCIPAL = SITE.get("principal", False)
 DOMAINE = SITE["domaine"]
 if "--domaine" in sys.argv:
@@ -124,6 +131,7 @@ SCRIPT = "/js/myproperties-marbella.js"
 # React de Framer Motion, servi depuis le site, puis notre script.
 MOTION = "/js/motion.js"
 SCRIPT_MOTION = "/js/myproperties-motion.js"
+SCRIPT_DEVISE = "/js/myproperties-devise.js"
 GRILLE = "/js/myproperties-grille.js"
 # Le cadenas des cartes (Greg, 15.11.2026) : js/myproperties-cadenas.js, et pour Greg
 # les cartes des biens déjà masqués, que le worker ne sert qu'à sa session (gestion/cadenas.mjs).
@@ -293,6 +301,9 @@ def habille(soup, script=False):
         soup.body.append(soup.new_tag("script", src=SCRIPT, defer=""))
     soup.body.append(soup.new_tag("script", src=MOTION, defer=""))
     soup.body.append(soup.new_tag("script", src=SCRIPT_MOTION, defer=""))
+    if TAUX and soup.html is not None:
+        soup.html.attrs.update(TAUX)
+        soup.body.append(soup.new_tag("script", src=SCRIPT_DEVISE, defer=""))
 
 
 def accueil(relatif, biens, langue):
@@ -459,7 +470,7 @@ def versionne():
     mise à jour (le menu « Trier », Julien, 14.11.2026) n'arrivait pas tout de
     suite chez ceux qui avaient déjà ouvert le site.
     """
-    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, GRILLE, CADENAS)
+    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, SCRIPT_DEVISE, GRILLE, CADENAS)
     empreintes = {}
     for f in fichiers:
         chemin = os.path.join(DOSSIER, f.lstrip("/"))
