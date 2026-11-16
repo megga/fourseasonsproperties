@@ -149,7 +149,7 @@ cas("cookie httpOnly, sans durée (fermeture du navigateur), sans le mot de pass
   /HttpOnly/.test(cookieEntier) && /Secure/.test(cookieEntier) && /SameSite=Strict/.test(cookieEntier) && !/Max-Age|Expires/i.test(cookieEntier)
   && !cookieEntier.includes(MDP_CADENAS) && !entree.texte.includes(MDP_CADENAS) && !entree.texte.includes("jeton"));
 const greg2 = joindre(porte, session);
-cas("la session donne les cartes des biens masqués", (await site("/__cadenas", { cookie: greg2 })).corps.cartes?.fr?.x !== undefined);
+cas("la session ne donne plus les cartes des biens masqués (on ne déverrouille pas sur le site)", (await site("/__cadenas", { cookie: greg2 })).corps.cartes === undefined);
 cas("une autre origine est refusée", (await site("/__cadenas", { methode: "POST", cookie: greg2, origine: "https://ailleurs.example", corps: { slug: PUBLIC, verrouille: true } })).status === 403);
 
 // ── Verrouiller ────────────────────────────────────────────────
@@ -167,14 +167,17 @@ cas("…ni de fiche, en français comme en anglais",
 cas("la gestion le voit masqué", (await gestion(`/api/gestion/annonces/${PUBLIC}`, { entetes: greg })).corps.annonce.masquee === true);
 cas("l'état de Greg le compte parmi les verrouillés", (await site("/__cadenas", { cookie: greg2 })).corps.verrouilles.includes(PUBLIC));
 cas("le fichier des cartes cachées ne se sert jamais tel quel", (await site("/cadenas/cartes.json", { cookie: greg2 })).status === 404);
-const rouvre = await site("/__cadenas", { methode: "POST", cookie: greg2, corps: { slug: PUBLIC, verrouille: false } });
-cas("déverrouiller : de nouveau affichée, liste vidée",
-  rouvre.status === 200 && gh.donnees().annonces.some((a) => a.slug === PUBLIC) && !gh.donnees().masquees?.some((a) => a.slug === PUBLIC)
+// Greg, 16.11.2026 : verrouiller sur le site, déverrouiller seulement dans la gestion.
+const avantRefus = gh.commits.length;
+const refuse = await site("/__cadenas", { methode: "POST", cookie: greg2, corps: { slug: PUBLIC, verrouille: false } });
+cas("le site ne déverrouille plus : refusé, rien ne change",
+  refuse.status === 403 && /gestion/.test(refuse.corps.erreur || "") && gh.commits.length === avantRefus && gh.donnees().masquees?.some((a) => a.slug === PUBLIC));
+await gestion(`/api/gestion/annonces/${PUBLIC}/visibilite`, { methode: "PUT", entetes: greg, corps: { masquee: false } });
+cas("déverrouiller dans la gestion : de nouveau affichée, liste vidée",
+  gh.donnees().annonces.some((a) => a.slug === PUBLIC) && !gh.donnees().masquees?.some((a) => a.slug === PUBLIC)
   && !JSON.parse(new TextDecoder().decode(R2.objets.get("acces/caches.json").octets)).slugs.includes(PUBLIC));
 oublierCaches();
 cas("…et la fiche revient", (await site(`/property/${PUBLIC}`, { cookie: porte })).status === 200);
-const deja = gh.commits.length;
-cas("déverrouiller une annonce affichée ne fait rien", (await site("/__cadenas", { methode: "POST", cookie: greg2, corps: { slug: PUBLIC, verrouille: false } })).status === 200 && gh.commits.length === deja);
 
 // ── Le hors marché ─────────────────────────────────────────────
 console.log("\nle mandat hors marché");
@@ -237,7 +240,7 @@ oublierCaches();
 const visiteurMb = await mb("/");
 cas("le visiteur de Marbella ne le voit plus", !visiteurMb.texte.includes(`property/${AUTRE}"`) && (await mb(`/property/${AUTRE}`)).status === 404);
 cas("un jeton forgé ne passe pas", (await mb("/__cadenas", { methode: "POST", cookie: "mp_cadenas=eyJrIjoiY2FkZW5hcyJ9.faux", corps: { slug: AUTRE, verrouille: false } })).status === 401);
-await mb("/__cadenas", { methode: "POST", cookie: sessionMb, corps: { slug: AUTRE, verrouille: false } });
+await gestion(`/api/gestion/annonces/${AUTRE}/visibilite`, { methode: "PUT", entetes: greg, corps: { masquee: false } });
 
 // Le relais joint l'adresse du visiteur, signée avec la clé partagée : chacun compte pour lui.
 R2.objets.delete("acces/cadenas-essais.json");
