@@ -1026,10 +1026,38 @@ body {
 .mb-accueilli .mb-sortie {
   visibility: hidden;
 }
+.mb-sortie svg {
+  display: none;
+  width: 20px;
+  height: 20px;
+}
+/* Sur téléphone, le logo garde sa place (relecture du 16.11.2026 : il tombait à 11 px avec le menu de devise et
+ * la déconnexion) : la déconnexion devient une icône, le menu de devise se resserre. */
 @media (max-width: 480px) {
+  .mb-logo {
+    flex: 0 1 auto;
+    min-width: 180px;
+  }
   .mb-barre-dedans > .mb-sortie {
-    margin-left: 12px;
-    font-size: 12px;
+    margin-left: 10px;
+    display: flex;
+    align-items: center;
+  }
+  .mb-sortie svg {
+    display: block;
+  }
+  .mb-sortie span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .mb-barre-dedans > .mb-devise {
+    margin-right: 2px;
+    padding-right: 14px;
+    font-size: 13px;
+    letter-spacing: .02em;
   }
 }
 .mb-barre-dedans > .mb-devise + .mb-langue-haut {

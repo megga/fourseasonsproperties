@@ -216,7 +216,11 @@ export default {
     }
     if (url.pathname === CHEMIN_SORTIE) {
       const entetes = new Headers({ Location: url.pathname.startsWith(PREFIXE_MIROIR) || url.searchParams.get("l") === "en" ? "/en/" : "/", "Cache-Control": "no-store" });
-      for (const nom of [COOKIE_ACCES, COOKIE_PORTE]) entetes.append("Set-Cookie", `${nom}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+      // Tout ce que la visite a ouvert : le site, la porte, le cadenas, et chaque fiche off-market (relecture du 16.11.2026).
+      const ouverts = (request.headers.get("Cookie") || "").split(";").map((m) => m.trim().split("=")[0]).filter((n) => /^mp_offmarket_[a-z0-9_-]+$/.test(n));
+      for (const nom of [COOKIE_ACCES, COOKIE_PORTE, "mp_cadenas", ...new Set(ouverts)]) {
+        entetes.append("Set-Cookie", `${nom}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=${nom === "mp_cadenas" ? "Strict" : "Lax"}`);
+      }
       return new Response(null, { status: 303, headers: entetes });
     }
 

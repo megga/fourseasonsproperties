@@ -10,7 +10,10 @@
   const en = (document.documentElement.lang || "").toLowerCase().startsWith("en");
   const SORTIE = "/__sortie" + (en ? "?l=en" : "");
   const INACTIVITE = 5 * 60 * 1000;
-  const fermer = () => { location.href = SORTIE; };
+  // À l'échéance, la page se recharge : le serveur a déjà fermé la session, la page du mot de passe s'affiche et
+  // y ramène. Un autre onglet encore actif garde la sienne ; seul le lien « Déconnexion » ferme tout.
+  const fermer = () => { location.reload(); };
+  const enLecture = () => Array.from(document.querySelectorAll("video")).some((v) => !v.paused && !v.ended);
 
   fetch("/__session", { credentials: "same-origin", cache: "no-store" })
     .then((r) => r.json())
@@ -21,7 +24,10 @@
         const a = document.createElement("a");
         a.className = "mb-sortie";
         a.href = SORTIE;
-        a.textContent = en ? "Log out" : "Déconnexion";
+        a.setAttribute("aria-label", en ? "Log out" : "Déconnexion");
+        a.title = a.getAttribute("aria-label");
+        a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>';
+        a.querySelector("span").textContent = a.title;
         langue.parentNode.insertBefore(a, langue.nextSibling);
       }
       let derniere = Date.now();
@@ -39,7 +45,10 @@
       };
       ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"].forEach((e) =>
         window.addEventListener(e, activite, { passive: true, capture: true }));
-      setInterval(() => { if (Date.now() - derniere >= INACTIVITE) fermer(); }, 5 * 1000);
+      setInterval(() => {
+        if (enLecture()) return activite(); // une vidéo regardée est une activité
+        if (Date.now() - derniere >= INACTIVITE) fermer();
+      }, 5 * 1000);
     })
     .catch(() => {});
 })();

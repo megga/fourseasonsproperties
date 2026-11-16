@@ -550,6 +550,10 @@ console.log("\n— la session du site : 5 minutes, prolongée, fermée d'un clic
   const poses = sortie.headers.getSetCookie ? sortie.headers.getSetCookie() : [sortie.headers.get("Set-Cookie")];
   vrai("/__sortie efface la session et ramène à l'accueil", sortie.status === 303 && sortie.headers.get("Location") === "/"
     && poses.join(" ").includes("mp_acces=; Path=/; Max-Age=0") && poses.join(" ").includes("mp_porte=; Path=/; Max-Age=0"));
+  const tout = await worker.fetch(requete("/__sortie", { headers: { Cookie: COOKIE_SITE + "; mp_cadenas=abc; mp_offmarket_capite=def; autre=1" } }), env);
+  const effaces = (tout.headers.getSetCookie ? tout.headers.getSetCookie() : []).join(" ");
+  vrai("/__sortie ferme aussi le cadenas et les fiches off-market ouvertes, rien d'autre",
+    effaces.includes("mp_cadenas=; Path=/; Max-Age=0") && /SameSite=Strict/.test(effaces) && effaces.includes("mp_offmarket_capite=; Path=/; Max-Age=0") && !effaces.includes("autre="));
   vrai("en anglais, à l'accueil anglais", (await worker.fetch(avecSite("/__sortie?l=en"), env)).headers.get("Location") === "/en/");
 }
 
