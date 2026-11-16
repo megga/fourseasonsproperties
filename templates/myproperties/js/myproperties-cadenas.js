@@ -83,13 +83,21 @@
     if (r.status === 200) {
       // Le bien disparaît, la grille se recompose sans se rejouer ; le focus passe à la carte suivante et
       // un lecteur d'écran l'annonce (relecture du 16.11.2026).
-      carte.classList.add("mb-cadenas-part");
+      // Le fondu en style direct : Motion pose déjà une opacité sur chaque carte, qui l'emporterait sur une classe.
+      carte.style.transition = "opacity .3s ease-in-out, transform .3s ease-in-out";
+      carte.style.opacity = "0";
+      carte.style.transform = "scale(.98)";
       setTimeout(() => {
-        const suivante = carte.nextElementSibling || carte.previousElementSibling;
+        const visibles = [...grille.querySelectorAll(".mb-carte:not([hidden])")];
+        const rang = visibles.indexOf(carte);
+        const suivante = visibles[rang + 1] || visibles[rang - 1] || null;
         carte.remove();
         document.dispatchEvent(new Event("fsp-carte-retiree"));
-        annonce.textContent = langue === "en" ? "Property locked." : "Bien verrouillé.";
+        // Vidée puis remplie : deux verrouillages de suite sont annoncés deux fois.
+        annonce.textContent = "";
+        setTimeout(() => { annonce.textContent = langue === "en" ? "Property locked." : "Bien verrouillé."; }, 50);
         if (suivante) suivante.focus({ preventScroll: true });
+        else { grille.setAttribute("tabindex", "-1"); grille.focus({ preventScroll: true }); }
       }, 300);
       return;
     }
