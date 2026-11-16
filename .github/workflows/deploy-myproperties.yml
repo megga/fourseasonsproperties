@@ -31,6 +31,11 @@ on:
     paths:
       - "config/**"
       - "scripts/myproperties-*"
+      # Les modules de la construction s'écrivent avec un souligné (myproperties_marbella_fiche.py…) : sans eux,
+      # une PR qui ne touchait qu'eux n'était pas déployée (16.11.2026).
+      - "scripts/myproperties_*"
+      - ".github/workflows/deploy-marbella.yml"
+      - ".github/workflows/deploy-dubai.yml"
       - "templates/myproperties/**"
       - ".github/workflows/deploy-myproperties.yml"
 
