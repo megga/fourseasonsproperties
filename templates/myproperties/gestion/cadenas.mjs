@@ -312,13 +312,16 @@ export function ficheDe(chemin) {
 export async function sansBiensCaches(reponse, env, url) {
   if (!ACCUEILS.has(url.pathname) || reponse.status !== 200 || !(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
   const caches = await lireCaches(env);
-  if (!caches.size) return reponse;
+  // Jamais d'empreinte (ETag) sur l'accueil, même sans bien caché (relecture du 17.11.2026) : sinon le navigateur
+  // garde l'accueil d'avant, et la carte d'un bien qu'on vient de cacher revient par un « pas modifié » (304).
+  const entetes = new Headers(reponse.headers);
+  entetes.delete("ETag");
+  entetes.delete("Last-Modified");
+  entetes.set("Cache-Control", "no-cache");
+  if (!caches.size) return new Response(reponse.body, { status: 200, headers: entetes });
   const html = (await reponse.text()).replace(
     /<a\b[^>]*\bclass="mb-carte\b[^"]*"[^>]*\bhref="property\/([a-z0-9-]+)"[^>]*>[\s\S]*?<\/a>/g,
     (carte, slug) => (caches.has(slug) ? "" : carte));
-  const entetes = new Headers(reponse.headers);
   entetes.delete("Content-Length");
-  entetes.delete("ETag");
-  entetes.set("Cache-Control", "no-cache");
   return new Response(html, { status: 200, headers: entetes });
 }

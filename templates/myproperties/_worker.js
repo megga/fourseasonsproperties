@@ -43,7 +43,7 @@
 import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
 // Les mots de passe changés depuis la gestion (R2, chiffrés), avant les
 // variables de Cloudflare. Cf. gestion/acces.mjs.
-import { empreinte, lireAcces, lirePorte } from "./gestion/acces.mjs";
+import { empreinte, lireAcces, lireOuverture, lirePorte } from "./gestion/acces.mjs";
 // Les demandes d'information des fiches (gestion/demandes.mjs).
 import { CHEMIN_DEMANDE, recevoirDemande } from "./gestion/demandes.mjs";
 // Le cadenas des annonces (Greg, 15.11.2026) : les biens cachés par Greg, et ses clics.
@@ -134,7 +134,8 @@ const GESTION_ACTIVE = true;
 // La porte d'un site public (Greg, 14.11.2026) : fspmarbella.com, et depuis
 // le 15.11.2026 fspdubai.com, peuvent être fermés sous mot de passe, et
 // rouverts, depuis la gestion ou par Alix (gestion/acces.mjs, lirePorte).
-// Vide ici : le site principal a sa propre porte.
+// Vide ici : le site principal a sa propre porte, qu'il peut ouvrir à tous
+// depuis le 16.11.2026 (siteOuvert, plus bas).
 // scripts/myproperties-site-marbella.py y met « marbella » ou « dubai » sur la
 // copie de ce site, et dans LIBRES_PORTE le fond de la page du mot de passe
 // (vidéo et affiche, ou photo), servi avant lui.
@@ -166,6 +167,16 @@ const introuvable = () => new Response("Introuvable.", { status: 404, headers: {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    // Une seule forme d'adresse (relecture du 17.11.2026). Cloudflare Pages décode les %xx et fusionne les « // » avant
+    // de servir un fichier, alors que les portes ci-dessous comparent l'adresse telle qu'elle arrive : une fiche
+    // off-market demandée sous /property/…-marke%74 passait à côté de son mot de passe. Aucune adresse du site n'a
+    // besoin de % ni de « // » : on renvoie à la forme propre, qui repasse par les portes, ou 404 si elle n'en a pas.
+    const propre = adressePropre(url.pathname);
+    if (propre === null) return introuvable();
+    if (propre !== url.pathname) {
+      return new Response(null, { status: ["GET", "HEAD"].includes(request.method) ? 301 : 308, headers: { Location: propre + url.search } });
+    }
 
     // myproperties.ch ne sert plus de site : il renvoie vers le domaine de
     // Four Seasons Properties, à la même adresse.
@@ -219,7 +230,8 @@ export default {
     // déjà admis sur le site. Les cartes des biens cachés ne se servent qu'ainsi.
     if (url.pathname === CHEMIN_CADENAS) {
       return cadenasSite(request, env, {
-        admis: async () => SITE_PUBLIC ? porteOuverte(request, env) : cookieValide(request, COOKIE_ACCES, await motDePasseSite(env)),
+        admis: async () => SITE_PUBLIC ? porteOuverte(request, env)
+          : await siteOuvert(env) || cookieValide(request, COOKIE_ACCES, await motDePasseSite(env)),
         gestionLocale: GESTION_ACTIVE ? (requete) => gestion(requete, env) : null,
       });
     }
@@ -258,6 +270,8 @@ export default {
           const visee = bienDe(chemin);
           const motDuBien = visee ? await motDePasseDe(env, visee) : "";
           if (motDuBien && await cookieValide(request, nomCookie(visee), motDuBien)) return true;
+          // Genève ouvert à tous : une demande depuis une page du site, pas depuis une fiche off-market.
+          if (!visee && await siteOuvert(env)) return true;
           return cookieValide(request, COOKIE_ACCES, await motDePasseSite(env));
         },
       });
@@ -289,12 +303,29 @@ export default {
     }
     // Le fond de la page du mot de passe (la vidéo de Genève), servi avant lui.
     if (LIBRES_PORTE.includes(url.pathname)) return fichier(request, env, url);
+    // Genève ouvert à tous par Greg : les pages sans mot de passe, toujours sans les biens masqués.
+    if (await siteOuvert(env)) return page(request, env, url);
     if (await cookieValide(request, COOKIE_ACCES, await motDePasseSite(env))) {
       return prolonger(prive(await page(request, env, url)), await sessionSite(request, env));
     }
     return pageAcces(env, url, url.pathname, null, 401);
   },
 };
+
+/** L'adresse sans %xx ni « // », comme Pages la sert ; null si elle n'a pas de forme propre (caractère hors du site,
+ *  encodage cassé, « . » ou « .. »). Toujours un chemin qui commence par un seul « / ». */
+function adressePropre(chemin) {
+  if (!chemin.includes("%") && !chemin.includes("//")) return chemin;
+  let nu;
+  try {
+    nu = chemin.split("/").map((morceau) => decodeURIComponent(morceau)).join("/");
+  } catch {
+    return null;
+  }
+  nu = nu.replace(/\/{2,}/g, "/");
+  if (!/^\/[A-Za-z0-9._@\/-]*$/.test(nu) || nu.split("/").some((morceau) => morceau === "." || morceau === "..")) return null;
+  return nu;
+}
 
 /** La session du visiteur sur ce site, s'il en a une : {nom, valeur} du cookie qui l'admet. Un site public ouvert
  *  n'en a pas (rien à fermer). */
@@ -304,6 +335,7 @@ async function sessionSite(request, env) {
     const porte = await lirePorte(env, PORTE_SITE);
     return porte.actif && await cookieEgal(request, COOKIE_PORTE, porte.empreinte) ? { nom: COOKIE_PORTE, valeur: porte.empreinte } : null;
   }
+  if (await siteOuvert(env)) return null;
   const valeur = await sha256(await motDePasseSite(env));
   return await cookieEgal(request, COOKIE_ACCES, valeur) ? { nom: COOKIE_ACCES, valeur } : null;
 }
@@ -354,6 +386,11 @@ async function porteOuverte(request, env) {
   if (!PORTE_SITE) return true;
   const porte = await lirePorte(env, PORTE_SITE);
   return !porte.actif || await cookieEgal(request, COOKIE_PORTE, porte.empreinte);
+}
+
+/** Le site de Genève ouvert à tous par Greg (gestion/acces.mjs, lireOuverture). Jamais un site public. */
+async function siteOuvert(env) {
+  return !SITE_PUBLIC && await lireOuverture(env);
 }
 
 async function motDePasseSite(env) {
@@ -481,6 +518,8 @@ async function traiteConnexion(request, env, url) {
       },
     });
   }
+  // Genève ouvert : rien à saisir, le visiteur va à sa page.
+  if (!bien && await siteOuvert(env)) return new Response(null, { status: 303, headers: { Location: destination } });
   const motDePasse = bien ? await motDePasseDe(env, bien) : await motDePasseSite(env);
   const cookie = bien ? nomCookie(bien) : COOKIE_ACCES;
   const duree = bien ? DUREE_COOKIE : DUREE_ACCES;

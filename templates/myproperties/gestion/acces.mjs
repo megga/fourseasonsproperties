@@ -76,6 +76,7 @@ export async function ecrireAcces(env, valeur) {
 export function oublierAcces() {
   cache = { expire: 0, valeur: null };
   cachePortes.clear();
+  cacheOuverture = { expire: 0, valeur: false };
 }
 
 // ─── La porte d'un site public (Greg, 14.11.2026) ─────────────────
@@ -123,6 +124,41 @@ export async function ecrirePorte(env, site, actif, motDePasse) {
   await env.PHOTOS.put(`acces/porte-${site}.json`, new TextEncoder().encode(JSON.stringify(valeur)),
     { httpMetadata: { contentType: "application/json" } });
   cachePortes.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
+}
+
+// ─── Le site de Genève ouvert au public (Greg, 16.11.2026) ─────────
+//
+// « Pouvoir l'activer et le désactiver comme les 2 autres. » Le site de Genève
+// reste fermé par défaut, sous le mot de passe du site (acces.site, ou la
+// variable MYPROPERTIES_ACCES) ; Greg peut l'ouvrir à tous, et le refermer.
+// L'état vit à part, dans « acces/ouverture-geneve.json » : { ouvert: true }.
+// Ouvert seulement si l'objet le dit ; illisible ou absent, le site reste fermé.
+// Les fiches off-market, la gestion et les biens masqués ne changent pas.
+export const SITE_PRINCIPAL = "geneve";
+const CLE_OUVERTURE = "acces/ouverture-geneve.json";
+let cacheOuverture = { expire: 0, valeur: false };
+
+/** Le site de Genève est-il ouvert à tous ? */
+export async function lireOuverture(env) {
+  if (cacheOuverture.expire > Date.now()) return cacheOuverture.valeur;
+  let valeur = false;
+  if (env.PHOTOS) {
+    try {
+      const objet = await env.PHOTOS.get(CLE_OUVERTURE);
+      if (objet) valeur = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer())).ouvert === true;
+    } catch (e) {
+      console.error("ouverture", e.message);
+    }
+  }
+  cacheOuverture = { expire: Date.now() + DUREE_CACHE, valeur };
+  return valeur;
+}
+
+export async function ecrireOuverture(env, ouvert) {
+  if (!env.PHOTOS) throw new Error("Le stockage des mots de passe n'est pas configuré.");
+  await env.PHOTOS.put(CLE_OUVERTURE, new TextEncoder().encode(JSON.stringify({ ouvert: !!ouvert })),
+    { httpMetadata: { contentType: "application/json" } });
+  cacheOuverture = { expire: Date.now() + DUREE_CACHE, valeur: !!ouvert };
 }
 
 /** Un mot de passe acceptable : 6 à 64 caractères, sans espace au bord. */

@@ -256,6 +256,28 @@ cas("sans clé partagée, l'adresse du visiteur n'est pas crue", (await mbSans("
 R2.objets.delete("acces/cadenas-essais.json");
 globalThis.fetch = fetchGithub;
 
+// ── Genève ouvert à tous (Greg, 16.11.2026) : le cadenas répond sans le mot de passe du site ──
+console.log("\nGenève ouvert, puis refermé");
+cas("Genève ouvert par Greg", (await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } })).status === 200);
+const ouvertSansCookie = await site("/__cadenas");
+cas("ouvert : le cadenas répond sans le mot de passe du site, sans session", ouvertSansCookie.status === 200 && ouvertSansCookie.corps.session === false);
+const sessionOuvert = biscuit((await site("/__cadenas", { methode: "POST", corps: { motDePasse: "cadenas-neuf-test" } })).r);
+cas("son mot de passe ouvre toujours la session", /^mp_cadenas=.+/.test(sessionOuvert));
+cas("un faux mot de passe du cadenas, non", (await site("/__cadenas", { methode: "POST", corps: { motDePasse: "pas-le-bon" } })).status === 401);
+const fermeOuvert = await site("/__cadenas", { methode: "POST", cookie: sessionOuvert, corps: { slug: PUBLIC, verrouille: true } });
+oublierCaches();
+cas("Greg verrouille un bien sur le site ouvert", fermeOuvert.status === 200 && gh.donnees().masquees?.some((a) => a.slug === PUBLIC));
+const vueOuvert = await site("/");
+cas("le visiteur du site ouvert ne le voit plus, ni sa fiche",
+  vueOuvert.status === 200 && !vueOuvert.texte.includes(`property/${PUBLIC}"`) && vueOuvert.texte.includes(`property/${AUTRE}"`)
+  && (await site(`/property/${PUBLIC}`)).status === 404);
+cas("le mandat hors marché reste fermé (sans mot de passe configuré ici : refusé)", [401, 503].includes((await site(`/property/${HORS_MARCHE}`)).status));
+await gestion(`/api/gestion/annonces/${PUBLIC}/visibilite`, { methode: "PUT", entetes: greg, corps: { masquee: false } });
+oublierCaches();
+await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
+cas("refermé : sans le mot de passe du site, le cadenas ne répond plus", (await site("/__cadenas")).status === 401 && (await site("/")).status === 401);
+R2.objets.delete("acces/cadenas-essais.json");
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
   console.log(echecs.map((e) => "  - " + e).join("\n"));

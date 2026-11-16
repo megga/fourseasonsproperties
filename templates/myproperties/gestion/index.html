@@ -2018,7 +2018,7 @@ class Component extends DCLogic {
     if (kind === 'reference') { const b = this.get(ctx.bien); f = {reference:(b && b.ref) || '', referenceAvant:(b && b.ref) || '', enCours:false}; }
     if (kind === 'reglages') {
       // Les mots de passe enregistrés arrivent du serveur : celui du site, et ceux des biens privés.
-      f = {motDePasse:'', initial:'', cadenas:'', cadenasInitial:'', biens:{}, charge:true, enCours:false, copie:false, copieBien:''};
+      f = {motDePasse:'', initial:'', cadenas:'', cadenasInitial:'', biens:{}, charge:true, enCours:false, copie:false, copieBien:'', geneve:'Mot de passe', geneveInitial:'Mot de passe'};
       this.K.portes.forEach(p => Object.assign(f, {['porte_' + p.site]:'Ouvert', ['porteInitiale_' + p.site]:'Ouvert', ['mdp_' + p.site]:'', ['mdpInitial_' + p.site]:''}));
       window.MPG_GESTION.acces().then(r => {
         // Les portes de fspdubai.com et fspmarbella.com (Greg, 14.11.2026) ; un mot de passe est proposé s'il n'y en a pas encore.
@@ -2028,7 +2028,9 @@ class Component extends DCLogic {
           Object.assign(portes, {['porte_' + p.site]:etat, ['porteInitiale_' + p.site]:etat,
             ['mdp_' + p.site]:pm.motDePasse || window.MPG_GESTION.genererMotDePasse(), ['mdpInitial_' + p.site]:pm.motDePasse || ''});
         });
-        this.setState(st => st.modal && st.modal.kind === 'reglages' ? {form:Object.assign({}, st.form, {motDePasse:r.site || '', initial:r.site || '', biens:r.biens || {},
+        // Genève, fermé par défaut ; ouvert à tous si Greg l'a voulu (16.11.2026).
+        const geneve = ((r.portes || {}).geneve || {actif:true}).actif ? 'Mot de passe' : 'Ouvert';
+        this.setState(st => st.modal && st.modal.kind === 'reglages' ? {form:Object.assign({}, st.form, {motDePasse:r.site || '', initial:r.site || '', biens:r.biens || {}, geneve, geneveInitial:geneve,
           cadenas:r.cadenas || '', cadenasInitial:r.cadenas || '', ...portes, charge:false})} : {});
       }).catch(e => { this.setForm('charge', false); this.say(e.message); });
     }
@@ -2904,7 +2906,13 @@ class Component extends DCLogic {
     if (m.kind === 'reglages') {
       const G = window.MPG_GESTION, admin = G.moi.role === 'admin';
       const prives = this.all().filter(d => d.offmarket && this.peutModifier(d)).sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
-      const changeSite = admin && !f.charge && mdpOk(f.motDePasse) && f.motDePasse !== f.initial;
+      // Genève : ouvert à tous, ou fermé sous le mot de passe du site (Greg, 16.11.2026).
+      const geneveFerme = f.geneve === 'Mot de passe', mdpSiteSaisi = !!f.motDePasse && f.motDePasse !== f.initial;
+      // Un mot de passe saisi mais invalide bloque l'enregistrement : fermer Genève ne doit pas échouer sans le dire.
+      const mdpSiteInvalide = admin && !f.charge && geneveFerme && mdpSiteSaisi && !mdpOk(f.motDePasse);
+      const changeGeneve = admin && !f.charge && f.geneve !== f.geneveInitial && !mdpSiteInvalide;
+      const mdpSite = geneveFerme && mdpOk(f.motDePasse) && f.motDePasse !== f.initial ? f.motDePasse : '';
+      const changeSite = admin && !f.charge && !changeGeneve && !!mdpSite;
       // Les portes des sites publics, Dubaï puis Marbella : celles qui changent, et qui sont valables.
       const ferme = p => f['porte_' + p.site] === 'Mot de passe';
       const portesChangees = this.K.portes.filter(p => admin && !f.charge
@@ -2913,11 +2921,12 @@ class Component extends DCLogic {
       const changePorte = portesChangees.length > 0 && portesOk;
       // Le cadenas des cartes des trois sites (Greg, 15.11.2026).
       const changeCadenas = admin && !f.charge && mdpOk(f.cadenas) && f.cadenas !== f.cadenasInitial;
-      const change = changeSite || changePorte || changeCadenas;
+      const change = changeGeneve || changeSite || changePorte || changeCadenas;
       cfg = {title:'Réglages', sub:'', moyen:true, sansAnnuler:!change,
-        cta:f.enCours ? 'Enregistrement…' : change ? 'Enregistrer' : 'Fermer', ctaOn:!f.enCours,
+        cta:f.enCours ? 'Enregistrement…' : change || mdpSiteInvalide ? 'Enregistrer' : 'Fermer', ctaOn:!f.enCours && !mdpSiteInvalide,
         fields:[
-          ...(admin ? [partie('Mot de passe du site'), code('motDePasse', '', '/', {col:'1 / -1', hint:!f.charge && !f.initial ? 'L’actuel ne s’affiche pas ici : choisissez-en un nouveau.' : ''})] : []),
+          ...(admin ? [partie('Site Genève'), seg('geneve', '', ['Ouvert', 'Mot de passe'], {col:'1 / -1'}),
+            ...(geneveFerme ? [code('motDePasse', '', '/', {col:'1 / -1', hint:mdpSiteInvalide ? 'De 6 à 64 caractères, sans espace au début ni à la fin.' : !f.charge && !f.initial ? 'L’actuel ne s’affiche pas ici : gardez-le, ou choisissez-en un nouveau.' : ''})] : [])] : []),
           ...(admin ? this.K.portes.flatMap(p => [partie('Site ' + p.nom), seg('porte_' + p.site, '', ['Ouvert', 'Mot de passe'], {col:'1 / -1'}),
             ...(ferme(p) ? [code('mdp_' + p.site, '', 'https://' + p.domaine, {col:'1 / -1'})] : [])]) : []),
           ...(admin ? [partie('Cadenas des annonces'), code('cadenas', '', null, {col:'1 / -1'})] : []),
@@ -2934,12 +2943,17 @@ class Component extends DCLogic {
           if (!change) { done(); return; }
           this.setForm('enCours', true);
           Promise.resolve()
+            .then(() => changeGeneve && G.porteSite('geneve', geneveFerme, mdpSite))
             .then(() => changeSite && G.motDePasseSite(f.motDePasse))
             // Une porte après l'autre : chacune réécrit le magasin des mots de passe.
             .then(() => changePorte && portesChangees.reduce((suite, p) => suite.then(() => G.porteSite(p.site, ferme(p), ferme(p) ? f['mdp_' + p.site] : '')), Promise.resolve()))
             .then(() => changeCadenas && G.motDePasseCadenas(f.cadenas))
-            .then(() => { done(); this.say(changePorte ? portesChangees.map(p => 'Site ' + p.nom + (ferme(p) ? ' sous mot de passe.' : ' ouvert à tous.')).join(' ') + ' Il s’applique tout de suite.'
-              : changeSite ? 'Mot de passe du site enregistré. Il s’applique tout de suite.' : 'Mot de passe du cadenas enregistré. Il s’applique tout de suite.'); })
+            .then(() => { done(); this.say([
+              ...(changeGeneve ? ['Site Genève ' + (geneveFerme ? 'sous mot de passe.' : 'ouvert à tous.')] : []),
+              ...(changeSite ? ['Mot de passe du site enregistré.'] : []),
+              ...(changePorte ? portesChangees.map(p => 'Site ' + p.nom + (ferme(p) ? ' sous mot de passe.' : ' ouvert à tous.')) : []),
+              ...(changeCadenas ? ['Mot de passe du cadenas enregistré.'] : []),
+            ].join(' ') + ' Il s’applique tout de suite.'); })
             .catch(e => { this.setForm('enCours', false); this.say(e.message); });
         }};
     }
