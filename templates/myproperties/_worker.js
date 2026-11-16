@@ -168,6 +168,16 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    // Une seule forme d'adresse (relecture du 17.11.2026). Cloudflare Pages décode les %xx et fusionne les « // » avant
+    // de servir un fichier, alors que les portes ci-dessous comparent l'adresse telle qu'elle arrive : une fiche
+    // off-market demandée sous /property/…-marke%74 passait à côté de son mot de passe. Aucune adresse du site n'a
+    // besoin de % ni de « // » : on renvoie à la forme propre, qui repasse par les portes, ou 404 si elle n'en a pas.
+    const propre = adressePropre(url.pathname);
+    if (propre === null) return introuvable();
+    if (propre !== url.pathname) {
+      return new Response(null, { status: ["GET", "HEAD"].includes(request.method) ? 301 : 308, headers: { Location: propre + url.search } });
+    }
+
     // myproperties.ch ne sert plus de site : il renvoie vers le domaine de
     // Four Seasons Properties, à la même adresse.
     // Sous l'ancien domaine, ce qu'Alix appelle ou envoie reste servi sur place : l'API de la gestion (sa clé) et les
@@ -301,6 +311,21 @@ export default {
     return pageAcces(env, url, url.pathname, null, 401);
   },
 };
+
+/** L'adresse sans %xx ni « // », comme Pages la sert ; null si elle n'a pas de forme propre (caractère hors du site,
+ *  encodage cassé, « . » ou « .. »). Toujours un chemin qui commence par un seul « / ». */
+function adressePropre(chemin) {
+  if (!chemin.includes("%") && !chemin.includes("//")) return chemin;
+  let nu;
+  try {
+    nu = chemin.split("/").map((morceau) => decodeURIComponent(morceau)).join("/");
+  } catch {
+    return null;
+  }
+  nu = nu.replace(/\/{2,}/g, "/");
+  if (!/^\/[A-Za-z0-9._@\/-]*$/.test(nu) || nu.split("/").some((morceau) => morceau === "." || morceau === "..")) return null;
+  return nu;
+}
 
 /** La session du visiteur sur ce site, s'il en a une : {nom, valeur} du cookie qui l'admet. Un site public ouvert
  *  n'en a pas (rien à fermer). */

@@ -2908,8 +2908,9 @@ class Component extends DCLogic {
       const prives = this.all().filter(d => d.offmarket && this.peutModifier(d)).sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
       // Genève : ouvert à tous, ou fermé sous le mot de passe du site (Greg, 16.11.2026).
       const geneveFerme = f.geneve === 'Mot de passe', mdpSiteSaisi = !!f.motDePasse && f.motDePasse !== f.initial;
-      // Fermer avec un mot de passe saisi mais trop court n'enregistre rien.
-      const changeGeneve = admin && !f.charge && f.geneve !== f.geneveInitial && !(geneveFerme && mdpSiteSaisi && !mdpOk(f.motDePasse));
+      // Un mot de passe saisi mais invalide bloque l'enregistrement : fermer Genève ne doit pas échouer sans le dire.
+      const mdpSiteInvalide = admin && !f.charge && geneveFerme && mdpSiteSaisi && !mdpOk(f.motDePasse);
+      const changeGeneve = admin && !f.charge && f.geneve !== f.geneveInitial && !mdpSiteInvalide;
       const mdpSite = geneveFerme && mdpOk(f.motDePasse) && f.motDePasse !== f.initial ? f.motDePasse : '';
       const changeSite = admin && !f.charge && !changeGeneve && !!mdpSite;
       // Les portes des sites publics, Dubaï puis Marbella : celles qui changent, et qui sont valables.
@@ -2922,10 +2923,10 @@ class Component extends DCLogic {
       const changeCadenas = admin && !f.charge && mdpOk(f.cadenas) && f.cadenas !== f.cadenasInitial;
       const change = changeGeneve || changeSite || changePorte || changeCadenas;
       cfg = {title:'Réglages', sub:'', moyen:true, sansAnnuler:!change,
-        cta:f.enCours ? 'Enregistrement…' : change ? 'Enregistrer' : 'Fermer', ctaOn:!f.enCours,
+        cta:f.enCours ? 'Enregistrement…' : change || mdpSiteInvalide ? 'Enregistrer' : 'Fermer', ctaOn:!f.enCours && !mdpSiteInvalide,
         fields:[
           ...(admin ? [partie('Site Genève'), seg('geneve', '', ['Ouvert', 'Mot de passe'], {col:'1 / -1'}),
-            ...(geneveFerme ? [code('motDePasse', '', '/', {col:'1 / -1', hint:!f.charge && !f.initial ? 'L’actuel ne s’affiche pas ici : gardez-le, ou choisissez-en un nouveau.' : ''})] : [])] : []),
+            ...(geneveFerme ? [code('motDePasse', '', '/', {col:'1 / -1', hint:mdpSiteInvalide ? 'De 6 à 64 caractères, sans espace au début ni à la fin.' : !f.charge && !f.initial ? 'L’actuel ne s’affiche pas ici : gardez-le, ou choisissez-en un nouveau.' : ''})] : [])] : []),
           ...(admin ? this.K.portes.flatMap(p => [partie('Site ' + p.nom), seg('porte_' + p.site, '', ['Ouvert', 'Mot de passe'], {col:'1 / -1'}),
             ...(ferme(p) ? [code('mdp_' + p.site, '', 'https://' + p.domaine, {col:'1 / -1'})] : [])]) : []),
           ...(admin ? [partie('Cadenas des annonces'), code('cadenas', '', null, {col:'1 / -1'})] : []),
