@@ -44,7 +44,7 @@ ACCES_STYLE = """
 @font-face{font-family:'FSP Poppins';font-weight:400;font-display:swap;src:url(/fonts/poppins-400-latin.woff2) format('woff2')}
 @font-face{font-family:'FSP Poppins';font-weight:500;font-display:swap;src:url(/fonts/poppins-500-latin.woff2) format('woff2')}
 @font-face{font-family:'FSP Serif';font-weight:400;font-display:swap;src:url(/fonts/instrument-serif-400-latin.woff2) format('woff2')}
-/* Une seule ligne verticale (la marge du logo), l'échelle de l'écran de bienvenue : 40 à 52 selon la largeur (la phrase, trop grande à 64 sur ordinateur, Greg, 16.11.2026 ; dans le sérif du logo), 15 (champ), 12 (le reste). Le nom est déjà dans le logo : pas de titre qui le redise (Julien, 15.11.2026). */
+/* Une seule ligne verticale (la marge du logo), l'échelle de l'écran de bienvenue : 28 à 36 selon la largeur (la phrase, trop grande à 64 puis à 52 sur ordinateur, Greg et Julien, 16.11.2026 ; dans le sérif du logo), 15 (champ), 12 (le reste). Le nom est déjà dans le logo : pas de titre qui le redise (Julien, 15.11.2026). */
 :root{--ac-m:max(16px,4vw);--ac-encre:#0c1836}
 html,body{margin:0;height:100%;background:var(--ac-encre)}
 body{font-family:'FSP Poppins',system-ui,sans-serif;color:#fff;overflow:hidden}
@@ -55,7 +55,7 @@ body{font-family:'FSP Poppins',system-ui,sans-serif;color:#fff;overflow:hidden}
 .ac-barre img{display:block;width:351px;max-width:100%;height:auto}
 .ac-bas label,.ac-bas [type=submit],.ac-pied,.ac-bas .error-message-wrapper{font-size:12px;font-weight:500;letter-spacing:.04em}
 .ac-bas{position:fixed;z-index:2;left:var(--ac-m);right:var(--ac-m);bottom:84px}
-.ac-phrase{margin:0 0 32px;max-width:900px;font-family:'FSP Serif',Georgia,serif;font-size:clamp(40px,3.6vw,52px);font-weight:400;line-height:1.05;letter-spacing:0}
+.ac-phrase{margin:0 0 32px;max-width:900px;font-family:'FSP Serif',Georgia,serif;font-size:clamp(28px,2.4vw,36px);font-weight:400;line-height:1.05;letter-spacing:0}
 .ac-bas .error-message-wrapper{display:none;margin-bottom:16px}
 .ac-bas form{width:min(420px,100%);display:grid;grid-template-columns:1fr auto;column-gap:16px;row-gap:8px;align-items:end}
 .ac-bas label{grid-column:1/-1}
