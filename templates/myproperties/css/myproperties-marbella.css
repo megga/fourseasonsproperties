@@ -849,7 +849,8 @@ body {
   margin: 0;
   max-width: 900px;
   font-family: 'FSP Serif', Georgia, serif;
-  font-size: 64px;
+  /* 64 était trop grand sur ordinateur (Greg, 16.11.2026) ; le téléphone garde ses tailles. */
+  font-size: clamp(40px, 3.6vw, 52px);
   font-weight: 400;
   line-height: 1.05;
   letter-spacing: 0;
@@ -930,6 +931,52 @@ body {
   }
   .mb-bienvenue::after {
     background: #0c1836;
+  }
+}
+/* Le bouton « Revenir en haut », en bas à droite (Greg, 16.11.2026) : js/myproperties-haut.js. */
+.mb-haut-page {
+  position: fixed;
+  z-index: 9;
+  right: max(16px, 2vw);
+  bottom: calc(max(16px, 2vw) + env(safe-area-inset-bottom, 0px));
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: 50%;
+  background: #0c1836;
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity .3s ease-in-out, transform .3s ease-in-out, visibility .3s, background .3s ease-in-out;
+}
+.mb-haut-page svg {
+  width: 20px;
+  height: 20px;
+}
+.mb-haut-page.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.mb-haut-page:hover {
+  background: #242f4a;
+}
+.mb-haut-page:focus-visible {
+  outline: 2px solid #a9ccff;
+  outline-offset: 3px;
+}
+.mb-accueilli .mb-haut-page {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mb-haut-page {
+    transition: none;
   }
 }
 /* Le menu des devises, en haut à droite à côté de FR EN (Greg, 16.11.2026) : js/myproperties-devise.js. */

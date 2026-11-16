@@ -84,18 +84,19 @@ DOSSIER = ARGS[0]
 
 # Ce qui distingue un site de destination de l'autre.
 DESTINATIONS = {
-    "marbella": {"domaine": "fspmarbella.com", "devise": "EUR", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True, "porte": True,
+    # La phrase de l'accueil, une par site (Greg, 16.11.2026), exactement ces majuscules.
+    "marbella": {"domaine": "fspmarbella.com", "devise": "EUR", "phrase": "Where Spanish Elegance Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True, "porte": True,
                  # L'écran de bienvenue : ses deux lignes et son bouton, en anglais pour les deux langues (Greg, 15.11.2026).
                  "bienvenue": {"video": "marbella-bienvenue-1080.mp4", "video_mobile": "marbella-bienvenue-720.mp4", "affiche": "marbella-villa-sienna-01.jpg"},
                  "titre": {"fr": "Marbella - Four Seasons Properties", "en": "Marbella - Four Seasons Properties"},
                  "h1": {"fr": "Les biens de Marbella", "en": "Properties in Marbella"}, "nom": "Marbella"},
     # La porte de Dubaï (Greg, 15.11.2026) : pas de vidéo, une photo de la tour et de Burj Khalifa (R2).
-    "dubai": {"domaine": "fspdubai.com", "devise": "AED", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False, "porte": True,
+    "dubai": {"domaine": "fspdubai.com", "devise": "AED", "phrase": "Where Dubai’s Grandeur Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False, "porte": True,
               "fond_porte": "dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg",
               "titre": {"fr": "Dubaï - Four Seasons Properties", "en": "Dubai - Four Seasons Properties"},
               "h1": {"fr": "Les biens de Dubaï", "en": "Properties in Dubai"}, "nom": "Dubaï"},
     # Le site principal : il reste fermé, garde sa gestion et son titre.
-    "suisse": {"domaine": "fourseasonsproperties.ch", "devise": "CHF", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
+    "suisse": {"domaine": "fourseasonsproperties.ch", "devise": "CHF", "phrase": "Where Swiss Elegance Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
                "titre": None, "h1": {"fr": "Nos biens", "en": "Our properties"}, "nom": "Suisse", "principal": True},
 }
 DESTINATION = sys.argv[sys.argv.index("--destination") + 1] if "--destination" in sys.argv else "marbella"
@@ -131,6 +132,8 @@ SCRIPT = "/js/myproperties-marbella.js"
 # React de Framer Motion, servi depuis le site, puis notre script.
 MOTION = "/js/motion.js"
 SCRIPT_MOTION = "/js/myproperties-motion.js"
+# Le bouton « Revenir en haut », sur toutes les pages des trois sites (Greg, 16.11.2026).
+SCRIPT_HAUT = "/js/myproperties-haut.js"
 SCRIPT_DEVISE = "/js/myproperties-devise.js"
 GRILLE = "/js/myproperties-grille.js"
 # Le cadenas des cartes (Greg, 15.11.2026) : js/myproperties-cadenas.js, et pour Greg
@@ -192,6 +195,18 @@ def biens_caches():
     masquees = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8")).get("masquees") or []
     du_site = (lambda a: a["localite_slug"] not in ("marbella", "dubai")) if PRINCIPAL else (lambda a: a["localite_slug"] == DESTINATION)
     return [a for a in masquees if du_site(a) and a.get("photos") and not a.get("prive")]
+
+
+def par_prix(biens):
+    """(rang de la sélection, bien), du plus cher au moins cher (Greg, 16.11.2026) : la grille arrive déjà dans
+    l'ordre du tri par défaut, sans se réordonner au chargement ; le rang garde l'ordre « Sélection ». Sans prix
+    comparable (sur demande, location, confidentiel), à la fin, comme le fait le tri du navigateur."""
+    def prix(a):
+        n = TRI.attributs(a, 0)
+        m = re.search(r'data-prix="(\d+)"', n)
+        return int(m.group(1)) if m else None
+    rangs = list(enumerate(biens))
+    return sorted(rangs, key=lambda x: (prix(x[1]) is None, -(prix(x[1]) or 0), x[0]))
 
 
 def cartes_cachees():
@@ -301,6 +316,7 @@ def habille(soup, script=False):
         soup.body.append(soup.new_tag("script", src=SCRIPT, defer=""))
     soup.body.append(soup.new_tag("script", src=MOTION, defer=""))
     soup.body.append(soup.new_tag("script", src=SCRIPT_MOTION, defer=""))
+    soup.body.append(soup.new_tag("script", src=SCRIPT_HAUT, defer=""))
     if TAUX and soup.html is not None:
         soup.html.attrs.update(TAUX)
         soup.body.append(soup.new_tag("script", src=SCRIPT_DEVISE, defer=""))
@@ -323,7 +339,7 @@ def accueil(relatif, biens, langue):
 </div>{bienvenue(langue, prefixe)}
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
-<div class="mb-grille">{''.join(carte(a, langue, i) for i, a in enumerate(a for a in biens if not a.get("prive")))}
+<div class="mb-grille">{''.join(carte(a, langue, i) for i, a in par_prix(a for a in biens if not a.get("prive")))}
 </div>
 </main>
 {pied()}""", "html.parser"))
@@ -368,7 +384,7 @@ def bienvenue(langue, prefixe):
     b = SITE.get("bienvenue")
     if not b:
         return ""
-    phrase, bouton = ACCES.PHRASE, ACCES.BOUTON
+    phrase, bouton = SITE.get("phrase", ACCES.PHRASE), ACCES.BOUTON
     return f"""
 <div class="mb-bienvenue" lang="en" role="dialog" aria-modal="true" aria-labelledby="mb-bienvenue-titre" hidden>
 <video poster="/images/{b['affiche']}" autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="/videos/{b['video_mobile']}" media="(max-width: 820px)" type="video/mp4"><source src="/videos/{b['video']}" type="video/mp4"></video>
@@ -470,7 +486,7 @@ def versionne():
     mise à jour (le menu « Trier », Julien, 14.11.2026) n'arrivait pas tout de
     suite chez ceux qui avaient déjà ouvert le site.
     """
-    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, SCRIPT_DEVISE, GRILLE, CADENAS)
+    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, SCRIPT_HAUT, SCRIPT_DEVISE, GRILLE, CADENAS)
     empreintes = {}
     for f in fichiers:
         chemin = os.path.join(DOSSIER, f.lstrip("/"))
@@ -571,13 +587,13 @@ def main():
         fond = (ACCES.fond_video(f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}") if b
                 else ACCES.fond_photo(f"images/{SITE['fond_porte']}"))
         for relatif in ("401.html", "en/401.html"):
-            ecrire(relatif, ACCES.refait(lire(relatif), fond=fond))
+            ecrire(relatif, ACCES.refait(lire(relatif), fond=fond, phrase=SITE.get("phrase", ACCES.PHRASE)))
     if PRINCIPAL:
         retire_l_ancien_accueil()
         # La page du mot de passe, en anglais seulement (Greg, 14.11.2026).
         ACCES.copie_photo(DOSSIER, os.path.join(RACINE, "templates", "myproperties", "images"))
         for relatif in ("401.html", "en/401.html"):
-            ecrire(relatif, ACCES.refait(lire(relatif)))
+            ecrire(relatif, ACCES.refait(lire(relatif), phrase=SITE.get("phrase", ACCES.PHRASE)))
     logos_de_ville()
     versionne()
     verifie(slugs)
