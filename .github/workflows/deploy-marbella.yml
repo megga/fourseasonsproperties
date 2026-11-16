@@ -30,6 +30,9 @@ name: Deploy Four Seasons Properties Marbella
 # fiches a un fond Mapbox ; sans lui, elle garde OpenStreetMap.
 
 on:
+  # Chaque lundi, le site se refait pour reprendre le taux du jour de la BCE (les prix en CHF, Greg, 16.11.2026).
+  schedule:
+    - cron: "0 5 * * 1"
   workflow_run:
     workflows: ["Deploy Four Seasons Properties template (preview)"]
     types: [completed]
@@ -53,7 +56,7 @@ env:
 jobs:
   deploy:
     # Après le site principal : seulement s'il a réussi.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

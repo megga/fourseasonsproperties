@@ -231,10 +231,9 @@ def corps(annonce, langue, quartiers, autre_langue, accroche=True, lieu=None, ma
 
     cachee = ' aria-hidden="true" loading="lazy"'
     une = "".join(f'<img src="{img(f)}" alt="{ESC(l)}"{"" if i == 0 else cachee}>'
-                  for i, (f, l) in enumerate(photos[:5]))
-    fleches = (f'<button class="fm-fleche fm-g" type="button" aria-label="{t["precedente"]}">{icone("g")}</button>'
-               f'<button class="fm-fleche fm-d" type="button" aria-label="{t["suivante"]}">{icone("d")}</button>'
-               if len(photos) > 1 else "")
+                  for i, (f, l) in enumerate(photos[:1]))
+    # Plus de flèches sur la photo de tête (Greg, 16.11.2026) : la galerie et la visionneuse gardent les leurs.
+    fleches = ""
     acces = [f'<a href="#galerie">{t["galerie"]}<span class="fm-vignette"><img src="{img(photos[0][0])}" alt="" loading="lazy"></span></a>']
     if fichier_video:
         apercu = photos[min(1, len(photos) - 1)][0]
