@@ -48,7 +48,7 @@ TEXTES = {
         "ref": "Ref.",
     },
 }
-CATEGORIES_EN = {"Appartement": "Apartment", "Maison de ville": "Townhouse", "Terrain": "Plot", "Maison": "House"}
+CATEGORIES_EN = {"Appartement": "Apartment", "Maison de ville": "Townhouse", "Terrain": "Plot", "Maison": "House", "Immeuble": "Building"}
 POINTS_EN = {"nord": "north", "sud": "south", "est": "east", "ouest": "west"}
 
 TRAIT = 'fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"'
