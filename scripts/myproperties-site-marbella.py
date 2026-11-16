@@ -135,6 +135,8 @@ SCRIPT_MOTION = "/js/myproperties-motion.js"
 # Le bouton « Revenir en haut », sur toutes les pages des trois sites (Greg, 16.11.2026).
 SCRIPT_HAUT = "/js/myproperties-haut.js"
 SCRIPT_DEVISE = "/js/myproperties-devise.js"
+# La déconnexion et les 5 minutes d'un site fermé (Greg, 16.11.2026).
+SCRIPT_SESSION = "/js/myproperties-session.js"
 GRILLE = "/js/myproperties-grille.js"
 # Le cadenas des cartes (Greg, 15.11.2026) : js/myproperties-cadenas.js, et pour Greg
 # les cartes des biens déjà masqués, que le worker ne sert qu'à sa session (gestion/cadenas.mjs).
@@ -316,6 +318,7 @@ def habille(soup, script=False):
         soup.body.append(soup.new_tag("script", src=SCRIPT, defer=""))
     soup.body.append(soup.new_tag("script", src=MOTION, defer=""))
     soup.body.append(soup.new_tag("script", src=SCRIPT_MOTION, defer=""))
+    soup.body.append(soup.new_tag("script", src=SCRIPT_SESSION, defer=""))
     soup.body.append(soup.new_tag("script", src=SCRIPT_HAUT, defer=""))
     if TAUX and soup.html is not None:
         soup.html.attrs.update(TAUX)
@@ -486,7 +489,7 @@ def versionne():
     mise à jour (le menu « Trier », Julien, 14.11.2026) n'arrivait pas tout de
     suite chez ceux qui avaient déjà ouvert le site.
     """
-    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, SCRIPT_HAUT, SCRIPT_DEVISE, GRILLE, CADENAS)
+    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, SCRIPT_HAUT, SCRIPT_DEVISE, SCRIPT_SESSION, GRILLE, CADENAS)
     empreintes = {}
     for f in fichiers:
         chemin = os.path.join(DOSSIER, f.lstrip("/"))

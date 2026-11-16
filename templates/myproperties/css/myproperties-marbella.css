@@ -1005,3 +1005,61 @@ body {
 .mb-accueilli .mb-devise {
   visibility: hidden;
 }
+/* La déconnexion d'un site fermé (Greg, 16.11.2026) : js/myproperties-session.js, après FR EN. */
+.mb-barre-dedans > .mb-sortie {
+  margin-left: 18px;
+  font-family: 'FSP Poppins', system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: .05em;
+  color: #a9ccff;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color .3s ease-in-out;
+}
+.mb-barre-dedans > .mb-sortie:hover {
+  color: #ffffff;
+}
+.mb-barre-dedans > .mb-langue-haut {
+  margin-left: auto;
+}
+.mb-accueilli .mb-sortie {
+  visibility: hidden;
+}
+.mb-sortie svg {
+  display: none;
+  width: 20px;
+  height: 20px;
+}
+/* Sur téléphone, le logo garde sa place (relecture du 16.11.2026 : il tombait à 11 px avec le menu de devise et
+ * la déconnexion) : la déconnexion devient une icône, le menu de devise se resserre. */
+@media (max-width: 480px) {
+  .mb-logo {
+    flex: 0 1 auto;
+    min-width: 180px;
+  }
+  .mb-barre-dedans > .mb-sortie {
+    margin-left: 10px;
+    display: flex;
+    align-items: center;
+  }
+  .mb-sortie svg {
+    display: block;
+  }
+  .mb-sortie span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .mb-barre-dedans > .mb-devise {
+    margin-right: 2px;
+    padding-right: 14px;
+    font-size: 13px;
+    letter-spacing: .02em;
+  }
+}
+.mb-barre-dedans > .mb-devise + .mb-langue-haut {
+  margin-left: 0;
+}
