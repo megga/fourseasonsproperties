@@ -9,6 +9,7 @@
 //
 // Usage : node tests/gestion-clients.test.mjs
 
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -165,6 +166,35 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
   cas("une chambre de moins passe, deux non", biensPour(z, c({ chambres: detailNombre(cible, "Chambres") + 1 })).length === 1 && biensPour(z, c({ chambres: detailNombre(cible, "Chambres") + 2 })).length === 0);
   cas("location ne trouve pas une vente", biensPour(z, c({ transaction: "location" })).length === 0);
   cas("les masqués n'en sont jamais", biensPour({ annonces: [], masquees: [cible] }, c({})).length === 0);
+
+  // Les critères de Greg (16.11.2026) : salles de bains, terrain, piscine, vue, mitoyen.
+  const k = c({ sdb: "3", terrain: "1200", piscine: true, vue: "Dégagée", mitoyen: false, types: ["immeuble", "inconnu"] });
+  cas("les nouveaux critères se gardent, nettoyés", k.sdb === 3 && k.terrain === 1200 && k.piscine === true && k.vue === "degagee"
+    && k.mitoyen === false && k.types.join() === "immeuble" && c({ vue: "jardin", piscine: "oui" }).vue === null && c({ piscine: "oui" }).piscine === null);
+  const bien = (o) => ({ ...cible, details: [["Salles de bains", "3"], ["Surface du terrain", "1’500 m²"]], equipements: [], titre: "Villa", accroche: "", description: [], en: {}, categorie: "Villa", ...o });
+  const un = (a, o) => biensPour({ annonces: [a] }, c(o)).length === 1;
+  cas("salles de bains : une de moins passe, deux non", un(bien(), { sdb: 4 }) && !un(bien(), { sdb: 5 }));
+  cas("terrain : 85 % passe, moins non", un(bien(), { terrain: 1700 }) && !un(bien(), { terrain: 2000 }));
+  cas("piscine : l'équipement ou le texte", !un(bien(), { piscine: true }) && un(bien({ equipements: ["pool"] }), { piscine: true })
+    && un(bien({ accroche: "Une piscine chauffée." }), { piscine: true }));
+  cas("vue : lue dans les textes", !un(bien(), { vue: "mer" }) && un(bien({ titre: "Villa avec vue sur la mer" }), { vue: "mer" })
+    && un(bien({ titre: "Chalet, vue sur les Alpes" }), { vue: "montagne" }) && un(bien({ titre: "Villa face au lac" }), { vue: "lac" }));
+  cas("pas mitoyen : la maison de ville et le texte écartent", un(bien(), { mitoyen: false }) && !un(bien({ categorie: "Maison de ville" }), { mitoyen: false })
+    && !un(bien({ accroche: "Maison mitoyenne." }), { mitoyen: false }) && un(bien({ accroche: "Maison mitoyenne." }), { mitoyen: true }));
+  cas("mitoyen : ni la description du quartier, ni « non mitoyenne », ni l'anglais « terraced »",
+    un(bien({ description: ["Un quartier où se mêlent villas et maisons mitoyennes."] }), { mitoyen: false })
+    && un(bien({ accroche: "Villa non mitoyenne, au calme." }), { mitoyen: false }) && un(bien({ accroche: "Terraced gardens." }), { mitoyen: false }));
+  cas("vue dégagée et piscine : lues aussi dans les détails", un(bien({ details: [["Vue dégagée", "Oui"]] }), { vue: "degagee" })
+    && un(bien({ details: [["Piscine", "Oui"]] }), { piscine: true }) && !un(bien({ details: [["Piscine", "Non"]] }), { piscine: true }));
+  {
+    const vraies = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8")).annonces;
+    const ecartees = new Set(vraies.filter((a) => !biensPour({ annonces: [a] }, c({ mitoyen: false })).length).map((a) => a.slug));
+    // Les quatre villas indépendantes écartées avant la relecture du 16.11.2026 ; les maisons de ville le restent.
+    cas("sur les vraies annonces, « pas mitoyen » garde les villas indépendantes et écarte les maisons de ville",
+      ["marbella-villa-martina", "marbella-the-ridge", "marbella-villa-olie", "perroy-propriete-vue-panoramique"].every((s) => !ecartees.has(s))
+      && ["marbella-casa-tulu", "cologny-villas-serenity-face-au-lac"].every((s) => ecartees.has(s)));
+  }
+  cas("immeuble : sa propre famille", un(bien({ categorie: "Immeuble" }), { types: ["immeuble"] }) && !un(bien(), { types: ["immeuble"] }));
 }
 
 const supprimee = await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "DELETE" });

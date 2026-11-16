@@ -50,6 +50,7 @@ const MAX = 10;
 export const FAMILLES = {
   maison: ["Villa", "Maison", "Maison individuelle", "Maison de ville", "Château", "Propriété de campagne"],
   appartement: ["Appartement", "Appartement terrasse", "Duplex", "Studio", "Attique", "Duplex en attique"],
+  immeuble: ["Immeuble"],
   terrain: ["Terrain"],
   bureau: ["Bureau"],
 };
@@ -123,6 +124,33 @@ export function bienVitrine(a) {
   };
 }
 
+// Les critères ajoutés le 16.11.2026 (Greg) aux recherches des clients : salles de bains, terrain, piscine, vue,
+// mitoyen. Un chiffre que le bien ne donne pas ne l'écarte pas (comme les chambres) ; une piscine, une vue ou une
+// maison mitoyenne se lisent dans les équipements, le type et les textes.
+const VUES = {
+  lac: aVueLac,
+  mer: (a) => /\bvues? (panoramique |imprenable |degagee )?(sur (la )?|de la )?mer\b|\bface a la mer\b|\bbord de mer\b|\bsea views?\b|\bviews? (over|of) the sea\b|\bocean views?\b/.test(texteDe(a)),
+  montagne: (a) => /\bvues? (panoramique |imprenable |degagee )?(sur (les |la )?)?(montagnes?|alpes|jura|saleve)\b|\bmountain views?\b/.test(texteDe(a)),
+  degagee: (a) => detailOui(a, "Vue dégagée") || /\bvues? (degagee|panoramique|imprenable|dominante)\b|\bpanoramic views?\b|\bunobstructed views?\b/.test(texteDe(a)),
+};
+const texteDe = (a) => plat([a.titre, a.accroche, JSON.stringify(a.description ?? ""), JSON.stringify(a.en ?? "")].join(" "));
+const PISCINE = /\bpiscines?\b|\bpools?\b/;
+// Mitoyen : lu dans le titre et l'accroche seulement (une description de quartier parle des maisons voisines), sans
+// « non mitoyen » ni « pas mitoyen » (relecture du 16.11.2026 : quatre villas indépendantes étaient écartées).
+const MITOYEN = /(?<!\b(non|pas) )\bmitoyen(ne)?s?\b|\bsemi detached\b|\btownhouse\b/;
+const detailOui = (a, cle) => (a.details || []).some((d) => d[0] === cle && /^(oui|yes)$/i.test(String(d[1]).trim()));
+
+export function criteresEnPlus(a, c) {
+  const sdb = detailNombre(a, "Salles de bains");
+  if (c.sdb && sdb != null && sdb < c.sdb - MARGE.chambres) return false;
+  const terrain = detailNombre(a, "Surface du terrain");
+  if (c.terrain && terrain != null && terrain < c.terrain * MARGE.surface) return false;
+  if (c.piscine && !(a.equipements || []).includes("pool") && !detailOui(a, "Piscine") && !PISCINE.test(texteDe(a))) return false;
+  if (c.vue && VUES[c.vue] && !VUES[c.vue](a)) return false;
+  if (c.mitoyen === false && (a.categorie === "Maison de ville" || MITOYEN.test(plat([a.titre, a.accroche, a.en?.titre, a.en?.accroche].join(" "))))) return false;
+  return true;
+}
+
 /** La règle « plus ou moins » pour un bien : null s'il ne correspond pas, sinon
  *  son écart (0 = au budget ; 1 = prix sur demande, jugé sur le reste).
  *  Un budget seul (`budget`) : 70 à 110 % ; une fourchette (`budgetMin`,
@@ -133,6 +161,7 @@ export function ecartBien(a, c) {
   if (c.types?.length && !c.types.includes(familleDe(a.categorie))) return null;
   if (c.communes?.length && !c.communes.some((x) => plat(a.localite) === x || plat(a.localite).includes(x) || x.includes(plat(a.localite)))) return null;
   if (c.vueLac && !aVueLac(a)) return null;
+  if (!criteresEnPlus(a, c)) return null;
   const chambres = detailNombre(a, "Chambres");
   if (c.chambres && chambres != null && chambres < c.chambres - MARGE.chambres) return null;
   const surface = detailNombre(a, "Surface habitable");
