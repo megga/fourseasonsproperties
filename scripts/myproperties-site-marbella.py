@@ -124,6 +124,8 @@ SCRIPT = "/js/myproperties-marbella.js"
 # React de Framer Motion, servi depuis le site, puis notre script.
 MOTION = "/js/motion.js"
 SCRIPT_MOTION = "/js/myproperties-motion.js"
+# La déconnexion et les 5 minutes d'un site fermé (Greg, 16.11.2026).
+SCRIPT_SESSION = "/js/myproperties-session.js"
 GRILLE = "/js/myproperties-grille.js"
 # Le cadenas des cartes (Greg, 15.11.2026) : js/myproperties-cadenas.js, et pour Greg
 # les cartes des biens déjà masqués, que le worker ne sert qu'à sa session (gestion/cadenas.mjs).
@@ -293,6 +295,7 @@ def habille(soup, script=False):
         soup.body.append(soup.new_tag("script", src=SCRIPT, defer=""))
     soup.body.append(soup.new_tag("script", src=MOTION, defer=""))
     soup.body.append(soup.new_tag("script", src=SCRIPT_MOTION, defer=""))
+    soup.body.append(soup.new_tag("script", src=SCRIPT_SESSION, defer=""))
 
 
 def accueil(relatif, biens, langue):
@@ -459,7 +462,7 @@ def versionne():
     mise à jour (le menu « Trier », Julien, 14.11.2026) n'arrivait pas tout de
     suite chez ceux qui avaient déjà ouvert le site.
     """
-    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, GRILLE, CADENAS)
+    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, SCRIPT_SESSION, GRILLE, CADENAS)
     empreintes = {}
     for f in fichiers:
         chemin = os.path.join(DOSSIER, f.lstrip("/"))

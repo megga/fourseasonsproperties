@@ -95,7 +95,12 @@ const DUREE_COOKIE = 60 * 60 * 24 * 7; // 7 jours
 const VARIABLE_ACCES = "MYPROPERTIES_ACCES";
 const MOT_DE_PASSE_ACCES = "MEGGA";
 const COOKIE_ACCES = "mp_acces";
-const DUREE_ACCES = 60 * 60 * 24 * 30; // 30 jours — une préversion se relit sur des semaines
+// Fermée après 5 minutes sans activité (Greg, 16.11.2026), comme la gestion : chaque page servie, et
+// /__session tant que la page sert (js/myproperties-session.js), repoussent l'échéance ; /__sortie ferme tout
+// de suite. Elle était de 30 jours.
+const DUREE_ACCES = 5 * 60;
+const CHEMIN_SESSION = "/__session";
+const CHEMIN_SORTIE = "/__sortie";
 
 // L'habillage du gabarit, servi sans mot de passe : feuilles, scripts, fontes,
 // et les images du gabarit (logos, pictogrammes). En ligne, elles sont rangées
@@ -202,6 +207,19 @@ export default {
     }
     if (url.pathname.startsWith(DOSSIER_CARTES)) return introuvable();
 
+    // La session du site (Greg, 16.11.2026) : prolongée tant que la page sert, fermée d'un clic.
+    if (url.pathname === CHEMIN_SESSION) {
+      const s = await sessionSite(request, env);
+      return prolonger(new Response(JSON.stringify({ connecte: !!s }), {
+        headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+      }), s);
+    }
+    if (url.pathname === CHEMIN_SORTIE) {
+      const entetes = new Headers({ Location: url.pathname.startsWith(PREFIXE_MIROIR) || url.searchParams.get("l") === "en" ? "/en/" : "/", "Cache-Control": "no-store" });
+      for (const nom of [COOKIE_ACCES, COOKIE_PORTE]) entetes.append("Set-Cookie", `${nom}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+      return new Response(null, { status: 303, headers: entetes });
+    }
+
     if (url.pathname === CHEMIN_AUTH) {
       return request.method === "POST"
         ? traiteConnexion(request, env, url)
@@ -243,15 +261,36 @@ export default {
     }
     // Un site public (le site Marbella) n'a pas de porte, sauf si Greg l'a fermé.
     if (SITE_PUBLIC) {
-      if (LIBRES_PORTE.includes(url.pathname) || await porteOuverte(request, env)) return page(request, env, url);
+      if (LIBRES_PORTE.includes(url.pathname)) return page(request, env, url);
+      if (await porteOuverte(request, env)) return prolonger(await page(request, env, url), await sessionSite(request, env));
       return pageAcces(env, url, url.pathname, null, 401);
     }
     if (await cookieValide(request, COOKIE_ACCES, await motDePasseSite(env))) {
-      return prive(await page(request, env, url));
+      return prolonger(prive(await page(request, env, url)), await sessionSite(request, env));
     }
     return pageAcces(env, url, url.pathname, null, 401);
   },
 };
+
+/** La session du visiteur sur ce site, s'il en a une : {nom, valeur} du cookie qui l'admet. Un site public ouvert
+ *  n'en a pas (rien à fermer). */
+async function sessionSite(request, env) {
+  if (SITE_PUBLIC) {
+    if (!PORTE_SITE) return null;
+    const porte = await lirePorte(env, PORTE_SITE);
+    return porte.actif && await cookieEgal(request, COOKIE_PORTE, porte.empreinte) ? { nom: COOKIE_PORTE, valeur: porte.empreinte } : null;
+  }
+  const valeur = await sha256(await motDePasseSite(env));
+  return await cookieEgal(request, COOKIE_ACCES, valeur) ? { nom: COOKIE_ACCES, valeur } : null;
+}
+
+/** La réponse, avec le cookie de la session repoussé de DUREE_ACCES. */
+function prolonger(reponse, session) {
+  if (!session) return reponse;
+  const entetes = new Headers(reponse.headers);
+  entetes.append("Set-Cookie", `${session.nom}=${session.valeur}; Path=/; Max-Age=${DUREE_ACCES}; HttpOnly; Secure; SameSite=Lax`);
+  return new Response(reponse.body, { status: reponse.status, statusText: reponse.statusText, headers: entetes });
+}
 
 // ─── Décisions ───────────────────────────────────────────────────
 

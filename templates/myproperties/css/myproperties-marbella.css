@@ -932,3 +932,33 @@ body {
     background: #0c1836;
   }
 }
+/* La déconnexion d'un site fermé (Greg, 16.11.2026) : js/myproperties-session.js, après FR EN. */
+.mb-barre-dedans > .mb-sortie {
+  margin-left: 18px;
+  font-family: 'FSP Poppins', system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: .05em;
+  color: #a9ccff;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color .3s ease-in-out;
+}
+.mb-barre-dedans > .mb-sortie:hover {
+  color: #ffffff;
+}
+.mb-barre-dedans > .mb-langue-haut {
+  margin-left: auto;
+}
+.mb-accueilli .mb-sortie {
+  visibility: hidden;
+}
+@media (max-width: 480px) {
+  .mb-barre-dedans > .mb-sortie {
+    margin-left: 12px;
+    font-size: 12px;
+  }
+}
+.mb-barre-dedans > .mb-devise + .mb-langue-haut {
+  margin-left: 0;
+}

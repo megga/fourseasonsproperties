@@ -532,6 +532,27 @@ const refusAnglais = await (await statut("mot de passe faux",
 vrai("le refus s'affiche, en anglais", /error-message-wrapper[^>]*style="display:block"[^>]*><div>Incorrect password\.<\/div>/.test(refusAnglais));
 vrai("il ne disparaît pas faute d'accroche", refusAnglais.split("error-message-wrapper").length === 2);
 
+// ── La session du site, 5 minutes sans activité (Greg, 16.11.2026) ───────
+console.log("\n— la session du site : 5 minutes, prolongée, fermée d'un clic —");
+{
+  const entree = await worker.fetch(connexion({ pass: MOT_DE_PASSE_SITE, path: "/" }), env);
+  vrai("l'entrée ouvre une session de 5 minutes", /Max-Age=300\b/.test(entree.headers.get("Set-Cookie") || ""));
+  const pageVue = await worker.fetch(avecSite("/about"), env);
+  vrai("chaque page la repousse", pageVue.status === 200 && /mp_acces=[0-9a-f]{64}; Path=\/; Max-Age=300\b/.test(pageVue.headers.get("Set-Cookie") || ""));
+  const s = await worker.fetch(avecSite("/__session"), env);
+  vrai("/__session : connecté, et prolongé", (await s.json()).connecte === true && /Max-Age=300\b/.test(s.headers.get("Set-Cookie") || "")
+    && s.headers.get("Cache-Control") === "no-store");
+  const sans = await worker.fetch(requete("/__session"), env);
+  vrai("/__session sans cookie : pas connecté, rien posé", (await sans.json()).connecte === false && !sans.headers.get("Set-Cookie"));
+  const faux = await worker.fetch(requete("/__session", { headers: { Cookie: "mp_acces=" + "0".repeat(64) } }), env);
+  vrai("un faux cookie ne vaut rien", (await faux.json()).connecte === false);
+  const sortie = await worker.fetch(avecSite("/__sortie"), env);
+  const poses = sortie.headers.getSetCookie ? sortie.headers.getSetCookie() : [sortie.headers.get("Set-Cookie")];
+  vrai("/__sortie efface la session et ramène à l'accueil", sortie.status === 303 && sortie.headers.get("Location") === "/"
+    && poses.join(" ").includes("mp_acces=; Path=/; Max-Age=0") && poses.join(" ").includes("mp_porte=; Path=/; Max-Age=0"));
+  vrai("en anglais, à l'accueil anglais", (await worker.fetch(avecSite("/__sortie?l=en"), env)).headers.get("Location") === "/en/");
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
   console.log("Échecs : " + echecs.join(", "));
