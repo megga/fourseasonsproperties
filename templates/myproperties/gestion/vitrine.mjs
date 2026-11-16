@@ -37,6 +37,7 @@
 // recherches il sert, puis le dit à Greg (« Marc et Sophie avaient un client
 // pour ça »). Le prix ne quitte toujours pas le serveur.
 
+import { socle, versSocle } from "./socle.mjs";
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json } from "./serveur.mjs";
 import { ICONES } from "./fiche.mjs";
@@ -201,9 +202,20 @@ export async function correspondancesRoute(request, config, session, github) {
   return json({ courtier: { nom: c.nom || "", telephone: c.telephone || "" }, biens, correspondances: trouvees });
 }
 
-/** Un bien qui entre en ligne, signalé à Alix ; sans la liaison ALIX ou la clé, rien ne part. */
+/** Un bien qui entre en ligne, signalé à Alix : au socle MEGGA s'il est réglé (gestion/socle.mjs), sinon à
+ *  l'ancien Worker par la liaison ALIX ; sans l'un ni l'autre, rien ne part. */
 export async function signalerBien(env, annonce) {
-  if (!env.ALIX || String(env.GESTION_ALIX_CLE || "").length < 32 || !annonce?.reference) return;
+  if (!annonce?.reference) return;
+  if (socle(env)) {
+    try {
+      const r = await versSocle(env, "bien", { reference: annonce.reference });
+      if (!r.ok) console.error("bien non signalé au socle", r.status, (await r.text()).slice(0, 200));
+    } catch (e) {
+      console.error("bien non signalé au socle", e.message);
+    }
+    return;
+  }
+  if (!env.ALIX || String(env.GESTION_ALIX_CLE || "").length < 32) return;
   try {
     const r = await env.ALIX.fetch("https://fourseasons-alix/bien", {
       method: "POST",
