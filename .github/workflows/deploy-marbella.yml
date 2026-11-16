@@ -30,9 +30,10 @@ name: Deploy Four Seasons Properties Marbella
 # fiches a un fond Mapbox ; sans lui, elle garde OpenStreetMap.
 
 on:
-  # Chaque lundi, le site se refait pour reprendre le taux du jour de la BCE (les prix en CHF, Greg, 16.11.2026).
+  # Chaque lundi après 16 h (la BCE publie vers 16 h), le site se refait pour reprendre le taux du jour (les prix
+  # en CHF, Greg, 16.11.2026).
   schedule:
-    - cron: "0 5 * * 1"
+    - cron: "30 15 * * 1"
   workflow_run:
     workflows: ["Deploy Four Seasons Properties template (preview)"]
     types: [completed]

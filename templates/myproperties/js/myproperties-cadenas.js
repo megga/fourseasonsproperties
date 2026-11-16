@@ -21,6 +21,12 @@
     + 'stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"/>'
     + (ferme ? '<path d="M8 11V8a4 4 0 018 0v3"/>' : '<path d="M8 11V8a4 4 0 017.7-1.5"/>') + "</svg>";
 
+  const annonce = document.createElement("p");
+  annonce.className = "mb-cadenas-annonce";
+  annonce.setAttribute("aria-live", "polite");
+  annonce.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)";
+  grille.after(annonce);
+
   let session = false;
   let verrouilles = new Set();
   let enAttente = null;
@@ -75,9 +81,16 @@
       r = { status: 0 };
     }
     if (r.status === 200) {
-      // Le bien disparaît, la grille se recompose (le tri et la fourchette suivent).
+      // Le bien disparaît, la grille se recompose sans se rejouer ; le focus passe à la carte suivante et
+      // un lecteur d'écran l'annonce (relecture du 16.11.2026).
       carte.classList.add("mb-cadenas-part");
-      setTimeout(() => { carte.remove(); document.dispatchEvent(new Event("fsp-cartes")); }, 300);
+      setTimeout(() => {
+        const suivante = carte.nextElementSibling || carte.previousElementSibling;
+        carte.remove();
+        document.dispatchEvent(new Event("fsp-carte-retiree"));
+        annonce.textContent = langue === "en" ? "Property locked." : "Bien verrouillé.";
+        if (suivante) suivante.focus({ preventScroll: true });
+      }, 300);
       return;
     }
     bouton.disabled = false;
