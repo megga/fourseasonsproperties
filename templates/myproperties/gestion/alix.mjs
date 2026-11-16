@@ -7,23 +7,19 @@
 //   GET /api/gestion/alix/journal[?jours=1|7|30&qui=…]
 
 import { json } from "./serveur.mjs";
-
-const CLIENT = "four-seasons-properties";
+import { socle } from "./socle.mjs";
 
 export const relevantDAlix = (route) => route === "/alix/journal";
 
 export async function alixRoute(request, env, route, session, appeler = fetch) {
   if (request.method !== "GET") return json({ erreur: "Introuvable." }, 404);
   if (session.via === "alix" || session.role !== "admin") return json({ erreur: "Réservé à l'administrateur de l'agence." }, 403);
-  const base = String(env.SOCLE_URL || "").replace(/\/+$/, "");
-  const cle = String(env.SOCLE_SITE_CLE || "");
-  if (!/^https:\/\/[a-z0-9.-]+$/.test(base) || cle.length < 32) {
-    return json({ erreur: "Le journal d'Alix n'est pas encore relié à la gestion (réglage de MEGGA)." }, 503);
-  }
+  const s = socle(env);
+  if (!s) return json({ erreur: "Le journal d'Alix n'est pas encore relié à la gestion (réglage de MEGGA)." }, 503);
+  const { base, cle, client } = s;
   const url = new URL(request.url);
   const jours = ["1", "7", "30"].includes(url.searchParams.get("jours")) ? url.searchParams.get("jours") : "1";
   const qui = String(url.searchParams.get("qui") || "").slice(0, 80);
-  const client = /^[a-z0-9-]{1,60}$/.test(env.SOCLE_CLIENT || "") ? env.SOCLE_CLIENT : CLIENT;
   let r;
   try {
     r = await appeler(`${base}/site/${client}/journal?${new URLSearchParams({ jours, qui })}`, {

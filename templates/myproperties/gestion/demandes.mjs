@@ -22,6 +22,8 @@
 // JSON (js/myproperties-site.js) ; sans JavaScript, le formulaire poste et la
 // réponse ramène le visiteur sur la page.
 
+import { socle, versSocle } from "./socle.mjs";
+
 export const CHEMIN_DEMANDE = "/api/demande";
 
 const COURRIEL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -64,12 +66,22 @@ export async function recevoirDemande(request, env, { admis, attendre = () => {}
   const cle = `demandes/${recue.slice(0, 10)}/${recue.replace(/[:.]/g, "-")}-${hasard}.json`;
   await env.PHOTOS.put(cle, new TextEncoder().encode(JSON.stringify({ ...demande, recue })),
     { httpMetadata: { contentType: "application/json" } });
-  if (env.ALIX && String(env.GESTION_ALIX_CLE || "").length >= 32) attendre(transmettre(env, { ...demande, recue, cle }));
+  if (socle(env) || (env.ALIX && String(env.GESTION_ALIX_CLE || "").length >= 32)) attendre(transmettre(env, { ...demande, recue, cle }));
   return repondre(request, 201, null, demande.chemin);
 }
 
-/** La demande à Alix, avec la clé qu'elle partage déjà avec la gestion. */
+/** La demande à Alix : au socle MEGGA s'il est réglé (gestion/socle.mjs), sinon à l'ancien Worker, avec la clé
+ *  qu'il partage avec la gestion. Elle est déjà rangée dans R2 : un échec ne la perd pas. */
 async function transmettre(env, demande) {
+  if (socle(env)) {
+    try {
+      const r = await versSocle(env, "demande", demande);
+      if (!r.ok) console.error("demande non transmise au socle", r.status, (await r.text()).slice(0, 200));
+    } catch (e) {
+      console.error("demande non transmise au socle", e.message);
+    }
+    return;
+  }
   try {
     const r = await env.ALIX.fetch("https://fourseasons-alix/demande", {
       method: "POST",

@@ -414,6 +414,24 @@ vrai("la demande part à Alix, avec la clé de la gestion",
   avecAlix.status === 201 && transmises.length === 1 && transmises[0].url === "https://fourseasons-alix/demande"
   && transmises[0].o.headers.Authorization === "Bearer " + "k".repeat(40)
   && envoyee.nom === "Paul Durand" && envoyee.langue === "en" && /^demandes\//.test(envoyee.cle) && envoyee.recue);
+// Depuis la bascule (16.11.2026), Alix vit sur le socle MEGGA : réglé, il reçoit la demande, et plus l'ancien Worker.
+{
+  const auSocle = [];
+  const avant = globalThis.fetch;
+  globalThis.fetch = async (url, o) => String(url).startsWith("https://porte.essai") ? (auSocle.push({ url: String(url), o }), new Response("{}", { status: 202 })) : avant(url, o);
+  const enCours2 = [];
+  const envSocle = { ...envAlix, SOCLE_URL: "https://porte.essai.workers.dev", SOCLE_SITE_CLE: "s".repeat(40) };
+  const r = await worker.fetch(requete("/api/demande", {
+    method: "POST", headers: { Cookie: COOKIE_SITE, Accept: "application/json" },
+    body: new URLSearchParams({ Nom: "Anna Roux", Email: "anna@exemple.ch", chemin: "/property/cologny-demeure-de-prestige-vue-lac" }),
+  }), envSocle, { waitUntil: (p) => enCours2.push(p) });
+  await Promise.all(enCours2);
+  globalThis.fetch = avant;
+  const corps = auSocle[0] ? JSON.parse(auSocle[0].o.body) : {};
+  vrai("le socle réglé : la demande part au socle, avec la clé du site, et plus à l'ancien Worker",
+    r.status === 201 && auSocle.length === 1 && auSocle[0].url === "https://porte.essai.workers.dev/site/four-seasons-properties/demande"
+    && auSocle[0].o.headers.authorization === "Bearer " + "s".repeat(40) && corps.nom === "Anna Roux" && corps.recue && transmises.length === 1);
+}
 transmises.length = 0;
 const alixEnPanne = { ...envAlix, ALIX: { fetch: async () => { throw new Error("injoignable"); } } };
 const malgrePanne = await worker.fetch(requete("/api/demande", {

@@ -40,5 +40,22 @@ const panne = await alixRoute(req(), ENV, "/alix/journal", ADMIN, async () => { 
 cas("le socle injoignable : 502", panne.status === 502);
 cas("POST : introuvable", (await alixRoute(new Request("https://g/api/gestion/alix/journal", { method: "POST" }), ENV, "/alix/journal", ADMIN, socle())).status === 404);
 
+// Un bien entré en ligne : au socle s'il est réglé, sinon à l'ancien Worker (liaison ALIX).
+{
+  const { signalerBien } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "vitrine.mjs")));
+  const vus = [], anciens = [];
+  const avant = globalThis.fetch;
+  globalThis.fetch = async (url, o) => (vus.push({ url: String(url), o }), new Response("{}", { status: 202 }));
+  const ALIX = { fetch: async (url) => (anciens.push(url), new Response("ok", { status: 202 })) };
+  await signalerBien({ ...ENV, ALIX, GESTION_ALIX_CLE: "k".repeat(40) }, { reference: "G8LR-2DW8", courtier: "gregory-lyonnet" });
+  cas("un bien entré en ligne : au socle, avec la clé du site", vus.length === 1 && vus[0].url === "https://porte.essai.workers.dev/site/four-seasons-properties/bien"
+    && JSON.parse(vus[0].o.body).reference === "G8LR-2DW8" && vus[0].o.headers.authorization === `Bearer ${CLE}` && anciens.length === 0);
+  await signalerBien({ ALIX, GESTION_ALIX_CLE: "k".repeat(40) }, { reference: "G8LR-2DW8" });
+  cas("sans socle réglé : l'ancien Worker, comme avant", anciens.length === 1 && vus.length === 1);
+  await signalerBien({ ...ENV }, {});
+  cas("sans référence : rien ne part", vus.length === 1);
+  globalThis.fetch = avant;
+}
+
 console.log(`\n${ok} réussis, ${ko} échoués`);
 if (ko) process.exit(1);
