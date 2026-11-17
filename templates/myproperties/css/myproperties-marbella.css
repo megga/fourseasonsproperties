@@ -1069,3 +1069,74 @@ body {
   transform: scale(.98);
   transition: opacity .3s ease-in-out, transform .3s ease-in-out;
 }
+/* La passe mobile (Julien, 17.11.2026). Sur téléphone, les chiffres d'une carte passent en deux colonnes alignées,
+ * lisibles (11 px au lieu de 7,5 px), au lieu d'une ligne qui renvoyait le terrain seul en dessous. FR EN, la devise,
+ * la déconnexion, le prix, le tri et le cadenas gardent leur place mais se touchent sur 44 px, la taille d'un doigt. */
+@media (max-width: 700px) {
+  .mb-chiffres {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  /* L'icône et le nombre sur une ligne, l'intitulé dessous sur toute la colonne : il ne se coupe plus. */
+  .mb-chiffres li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    align-content: start;
+    gap: 2px 6px;
+    min-width: 0;
+  }
+  .mb-n {
+    display: contents;
+  }
+  .mb-ic {
+    width: 17px;
+    height: 17px;
+  }
+  .mb-n b {
+    font-size: 15px;
+  }
+  .mb-n small {
+    grid-column: 1 / -1;
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: .02em;
+    white-space: nowrap;
+  }
+  .mb-cadenas-pose .mb-chiffres {
+    padding-right: 36px;
+  }
+  .mb-cadenas {
+    right: 2px;
+    bottom: 2px;
+    width: 44px;
+    height: 44px;
+    padding: 12px;
+  }
+  .mb-langue a,
+  .mb-langue span {
+    display: inline-block;
+    padding: 12px 5px;
+    margin: -12px -5px;
+  }
+  .mb-barre-dedans > .mb-sortie {
+    padding: 12px;
+    margin: -12px -12px -12px 6px;
+  }
+  .mb-prix-bouton,
+  .mb-tri-bouton {
+    min-height: 44px;
+  }
+  .mb-barre-dedans > .mb-devise {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    margin-top: -8px;
+    margin-bottom: -8px;
+  }
+}
+@media (max-width: 480px) {
+  .mb-barre-dedans > .mb-sortie {
+    margin-left: -2px;
+  }
+}

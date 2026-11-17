@@ -816,3 +816,31 @@ body:has(.fm) {
     transition: none !important;
   }
 }
+
+/* La passe mobile (Julien, 17.11.2026). Sur téléphone, la description n'est plus justifiée : sur une colonne
+ * étroite, la justification coupait les mots (« Bena-havís ») et creusait des blancs. Les petites étiquettes
+ * passent à 12 px, et le prix ne se casse plus entre la devise et le montant : « Prix » au-dessus, le montant
+ * sur une ligne. */
+@media (max-width: 700px) {
+  .fm-texte {
+    text-align: left;
+    -webkit-hyphens: manual;
+    hyphens: manual;
+  }
+  .fm-reperes small,
+  .fm-chiffres small,
+  .fm-frais small {
+    font-size: 12px;
+  }
+  .fm-prix {
+    padding: 14px 20px;
+    font-size: min(24px, 6.4vw);
+    white-space: nowrap;
+  }
+  .fm-prix small {
+    display: block;
+    margin: 0 0 4px;
+    font-size: 13px;
+    letter-spacing: .06em;
+  }
+}
