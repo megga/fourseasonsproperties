@@ -388,8 +388,8 @@ def bienvenue(langue, prefixe):
     en arrière à la main et faisait recharger les téléphones). Sans vidéo
     (Dubaï, 17.11.2026), une photo ; si elle manque, le fond bleu.
 
-    Le bouton n'est sélectionné d'office qu'avec une souris : sur un écran
-    tactile, la sélection l'entourait d'un trait bleu (Greg, 17.11.2026).
+    Le bouton n'est plus sélectionné d'office : la sélection l'entourait d'un
+    trait bleu (Greg, 17.11.2026). Au clavier, Tab y mène.
     """
     b = SITE.get("bienvenue")
     if not b:
@@ -414,7 +414,6 @@ var p=v&&v.play&&v.play();if(p&&p.catch)p.catch(function(){{}});
 b.addEventListener("click",function(){{try{{sessionStorage.setItem("fsp-bienvenue","1");}}catch(x){{}}
 var fin=function(){{e.hidden=true;if(v)v.pause();document.documentElement.classList.remove("mb-accueilli");}};
 if(window.fspSortie)window.fspSortie(e,fin);else fin();}});
-if(window.matchMedia&&matchMedia("(hover: hover) and (pointer: fine)").matches)b.focus();
 }})(document.currentScript.previousElementSibling);</script>"""
 
 

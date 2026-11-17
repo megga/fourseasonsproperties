@@ -884,8 +884,8 @@ body {
   background: var(--mb-encre, #0c1836);
   border-color: var(--mb-encre, #0c1836);
 }
-/* Plus de trait bleu autour de « Enter » (Greg, 17.11.2026) : le bouton n'est plus sélectionné d'office sur un
-   écran tactile ; au clavier, un filet blanc. */
+/* Plus de trait bleu autour de « Enter » (Greg, 17.11.2026) : le bouton n'est plus sélectionné d'office ; au
+   clavier seulement (Tab), un filet blanc. */
 .mb-bienvenue button:focus {
   outline: none;
 }

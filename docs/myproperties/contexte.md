@@ -430,8 +430,8 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   à 351 px (toute la largeur sur téléphone), à 28 px du haut ; FR EN, la
   devise et la déconnexion n'y prennent plus de place. La phrase : 28 à 36 px
   selon la largeur, 30 px sur téléphone (40 était trop grand). Le bouton
-  « Enter » n'est plus sélectionné d'office sur un écran tactile (un trait
-  bleu l'entourait) ; au clavier, un filet blanc.
+  « Enter » n'est plus sélectionné d'office (un trait bleu l'entourait) ; au
+  clavier seulement (Tab), un filet blanc.
 - **La porte de fspmarbella.com** (Greg, 14.11.2026) : public d'ordinaire,
   Greg le ferme sous mot de passe et le rouvre lui-même, dans la gestion
   (Réglages, « Site Marbella » : Ouvert ou Mot de passe) ou par Alix
