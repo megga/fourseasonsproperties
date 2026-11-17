@@ -331,7 +331,9 @@ export function annoncePublique(a) {
 // blocs, dans le même ordre, listes de même longueur — sans quoi la chaîne de
 // génération s'arrête sur l'appariement.
 
-const LONGUEURS = { titre: 140, accroche: 1000, paragraphe: 3000, intertitre: 140, element: 500 };
+// L'accroche et la description sans plafond (Julien, 17.11.2026 : « à l'infini », Greg bloqué à 1000) ; les titres
+// restent courts, ils tiennent sur une carte.
+const LONGUEURS = { titre: 140, accroche: Infinity, paragraphe: Infinity, intertitre: 140, element: Infinity };
 const propre = (v) => String(v == null ? "" : v).replace(/\s+/g, " ").trim();
 
 /** Un bloc de description valide et nettoyé, ou null. */
@@ -372,7 +374,7 @@ export function appliquer(annonce, champs) {
     }
     if ("accroche" in source) {
       const v = propre(source.accroche);
-      if (!v || v.length > LONGUEURS.accroche) erreurs.push(`L'accroche${suffixe} doit faire 1 à ${LONGUEURS.accroche} caractères.`);
+      if (!v || v.length > LONGUEURS.accroche) erreurs.push(`L'accroche${suffixe} ne peut pas être vide.`);
       else cible.accroche = v;
     }
     if ("description" in source) {

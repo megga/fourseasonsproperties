@@ -91,8 +91,10 @@ DESTINATIONS = {
                  "titre": {"fr": "Marbella - Four Seasons Properties", "en": "Marbella - Four Seasons Properties"},
                  "h1": {"fr": "Les biens de Marbella", "en": "Properties in Marbella"}, "nom": "Marbella"},
     # La porte de Dubaï (Greg, 15.11.2026) : pas de vidéo, une photo de la tour et de Burj Khalifa (R2).
+    # Son écran de bienvenue (Greg, vocaux du 17.11.2026) : celui de Marbella, sur la même photo.
     "dubai": {"domaine": "fspdubai.com", "devise": "AED", "phrase": "Where Dubai’s Grandeur Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False, "porte": True,
               "fond_porte": "dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg",
+              "bienvenue": {"photo": "dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg"},
               "titre": {"fr": "Dubaï - Four Seasons Properties", "en": "Dubai - Four Seasons Properties"},
               "h1": {"fr": "Les biens de Dubaï", "en": "Properties in Dubai"}, "nom": "Dubaï"},
     # Le site principal : il reste fermé, garde sa gestion et son titre.
@@ -383,15 +385,23 @@ def bienvenue(langue, prefixe):
     sans quoi (ou sans JavaScript) l'accueil s'affiche directement. La vidéo
     est recoupée sans ses fondus au noir, sans son, et boucle d'elle-même
     (marbella-bienvenue-1080 et -720, 13.11.2026 : l'ancienne boucle revenait
-    en arrière à la main et faisait recharger les téléphones).
+    en arrière à la main et faisait recharger les téléphones). Sans vidéo
+    (Dubaï, 17.11.2026), une photo ; si elle manque, le fond bleu.
+
+    Le bouton n'est plus sélectionné d'office : la sélection l'entourait d'un
+    trait bleu (Greg, 17.11.2026). Au clavier, Tab y mène.
     """
     b = SITE.get("bienvenue")
     if not b:
         return ""
     phrase, bouton = SITE.get("phrase", ACCES.PHRASE), ACCES.BOUTON
+    fond = (f'<video poster="/images/{b["affiche"]}" autoplay muted loop playsinline preload="auto" aria-hidden="true">'
+            f'<source src="/videos/{b["video_mobile"]}" media="(max-width: 820px)" type="video/mp4">'
+            f'<source src="/videos/{b["video"]}" type="video/mp4"></video>') if b.get("video") else (
+            f'<img src="/images/{b["photo"]}" alt="" aria-hidden="true" onerror="this.remove()"/>')
     return f"""
 <div class="mb-bienvenue" lang="en" role="dialog" aria-modal="true" aria-labelledby="mb-bienvenue-titre" hidden>
-<video poster="/images/{b['affiche']}" autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="/videos/{b['video_mobile']}" media="(max-width: 820px)" type="video/mp4"><source src="/videos/{b['video']}" type="video/mp4"></video>
+{fond}
 <div class="mb-bienvenue-bas">
 <h2 id="mb-bienvenue-titre">{ESC(phrase)}</h2>
 <button type="button">{ESC(bouton)}</button>
@@ -400,10 +410,10 @@ def bienvenue(langue, prefixe):
 <script>(function(e){{try{{if(sessionStorage.getItem("fsp-bienvenue"))return;}}catch(x){{}}
 e.hidden=false;document.documentElement.classList.add("mb-accueilli");
 var v=e.querySelector("video"),b=e.querySelector("button");
-var p=v.play&&v.play();if(p&&p.catch)p.catch(function(){{}});
+var p=v&&v.play&&v.play();if(p&&p.catch)p.catch(function(){{}});
 b.addEventListener("click",function(){{try{{sessionStorage.setItem("fsp-bienvenue","1");}}catch(x){{}}
-var fin=function(){{e.hidden=true;v.pause();document.documentElement.classList.remove("mb-accueilli");}};
-if(window.fspSortie)window.fspSortie(e,fin);else fin();}});b.focus();
+var fin=function(){{e.hidden=true;if(v)v.pause();document.documentElement.classList.remove("mb-accueilli");}};
+if(window.fspSortie)window.fspSortie(e,fin);else fin();}});
 }})(document.currentScript.previousElementSibling);</script>"""
 
 
@@ -445,7 +455,7 @@ def ouvre_le_worker():
     # La porte que Greg ferme ou ouvre (14.11.2026), avec ce que sa page montre avant le mot de passe.
     if SITE.get("porte"):
         b = SITE.get("bienvenue")
-        libres = ([f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}"] if b
+        libres = ([f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}"] if b and b.get("video")
                   else [f"/images/{SITE['fond_porte']}"])
         remplacements += [('const PORTE_SITE = "";', f'const PORTE_SITE = "{DESTINATION}";'),
                           ("const LIBRES_PORTE = [];", f"const LIBRES_PORTE = {json.dumps(libres)};")]
@@ -590,7 +600,7 @@ def main():
         # La page du mot de passe, le jour où Greg ferme le site (14.11.2026) : celle du .ch, sur la
         # vidéo de bienvenue (Marbella) ou sur sa photo (Dubaï, 15.11.2026).
         b = SITE.get("bienvenue")
-        fond = (ACCES.fond_video(f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}") if b
+        fond = (ACCES.fond_video(f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}") if b and b.get("video")
                 else ACCES.fond_photo(f"images/{SITE['fond_porte']}"))
         for relatif in ("401.html", "en/401.html"):
             ecrire(relatif, ACCES.refait(lire(relatif), fond=fond, phrase=SITE.get("phrase", ACCES.PHRASE)))

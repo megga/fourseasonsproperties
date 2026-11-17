@@ -34,6 +34,16 @@
   const PAYS = { marbella: "Espagne", dubai: "Émirats arabes unis", chamonix: "France" };
   const paysDe = (a) => PAYS[a.localite_slug] || "Suisse";
 
+  /** L'accroche, puis les blocs de la description : paragraphes, intertitres, listes (« - » par élément). */
+  function presentation(a) {
+    const blocs = (Array.isArray(a.description) ? a.description : []).map((b) =>
+      typeof b === "string" ? b
+        : Array.isArray(b) && b[0] === "titre" ? String(b[1] || "")
+        : Array.isArray(b) && b[0] === "liste" && Array.isArray(b[1]) ? b[1].map((i) => "- " + i).join("\n")
+        : "");
+    return [a.accroche, ...blocs].map((t) => String(t || "").trim()).filter(Boolean).join("\n\n");
+  }
+
   function bien(a) {
     const p = prix(a);
     const location = a.transaction === "location";
@@ -44,7 +54,9 @@
       pays: paysDe(a),
       adresse: a.adresse,
       titre: a.titre,
-      desc: a.accroche,
+      // La présentation de la fiche : l'accroche, puis la description entière (Greg, 17.11.2026 : elle ne montrait que
+      // l'accroche, trois lignes).
+      desc: presentation(a),
       type: a.categorie,
       cat: CATEGORIES[a.categorie_slug] || a.categorie,
       sale: location ? "L" : "V",

@@ -425,6 +425,13 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   par visite (sessionStorage) ; sans JavaScript, l'accueil s'affiche
   directement. Le bouton « Enter » est un filet blanc, rempli du bleu du site
   au survol (Greg, 14.11.2026 : plus de rectangle blanc).
+- **Les mêmes tailles, ouvert ou fermé** (Greg, vocaux du 17.11.2026) : sur
+  l'écran de bienvenue comme sur la page du mot de passe, le logo de la ville
+  à 351 px (toute la largeur sur téléphone), à 28 px du haut ; FR EN, la
+  devise et la déconnexion n'y prennent plus de place. La phrase : 28 à 36 px
+  selon la largeur, 30 px sur téléphone (40 était trop grand). Le bouton
+  « Enter » n'est plus sélectionné d'office (un trait bleu l'entourait) ; au
+  clavier seulement (Tab), un filet blanc.
 - **La porte de fspmarbella.com** (Greg, 14.11.2026) : public d'ordinaire,
   Greg le ferme sous mot de passe et le rouvre lui-même, dans la gestion
   (Réglages, « Site Marbella » : Ouvert ou Mot de passe) ou par Alix
@@ -487,6 +494,11 @@ Même mécanique que le site Marbella (§11), décidée le 13.11.2026 :
   lisible sur le fond bleu : changer `fond_porte` dans
   `scripts/myproperties-site-marbella.py`. Le projet fsp-dubai doit avoir la
   liaison R2 `PHOTOS` (le même bucket que le .ch) pour lire la porte.
+- **L'écran de bienvenue de Dubaï** (Greg, 17.11.2026) : celui de Marbella,
+  avec « Where Dubai’s Grandeur Meets Luxury Real Estate ». Pas encore de
+  vidéo de Dubaï : la photo de la porte en attendant (`bienvenue.photo`).
+  Pour une vidéo, la déposer dans R2 en 1080 et 720 (`videos/`) et remplacer
+  `photo` par `video`, `video_mobile` et `affiche`, comme Marbella.
 
 ## 14. Alix et les trois sites
 
@@ -601,7 +613,7 @@ du site Marbella (§11), sur son domaine, derrière son mot de passe.
   Une photo de Genève en plein écran (`cologny-01-vue-lac.jpg`, copiée au
   déploiement sous `images/charte/acces-geneve.jpg`, seule photo servie avant
   le mot de passe), le logo en haut ; en bas à gauche « Where Elegance Meets
-  Luxury Real Estate » seule, en grand (64 px, 40 px sur téléphone), dans le
+  Luxury Real Estate » seule (28 à 36 px selon la largeur, 30 px sur téléphone depuis le 17.11.2026), dans le
   sérif du logo (Instrument Serif), sur les trois sites et sur l'écran de
   bienvenue de Marbella (Greg, 15.11.2026, à la place de « Where Swiss
   Elegance meets luxury real estate » en 12 px sous le logo ; pas de titre
@@ -669,6 +681,20 @@ Properties Gestion v2 » de `megga/megga-erp`, branchée sur la vraie donnée.
 Un courtier y gère ses annonces ; un compte `admin` les gère toutes. Alix
 Four Seasons fait les mêmes gestes à distance, sur WhatsApp, pour Grégory et
 Julien ; son code est dans ce dépôt, dossier `alix/` (voir plus bas).
+
+**Sur iPad** (Greg, 17.11.2026) : sous 1100 px de large, la gestion prend son
+interface d'une colonne (celle du téléphone), donc aussi sur un iPad tenu
+verticalement (820 à 1024 px) ; au-dessus, l'interface de l'ordinateur, qui
+tient en 1100 px (iPad mini à l'horizontale : 1133). Elle en demandait 1180 :
+un iPad vertical la coupait à droite.
+
+**L'accroche et la description** (Greg, 17.11.2026) : sans plafond de
+caractères (l'accroche était limitée à 1000, un paragraphe à 3000) ; les
+titres restent à 140. La « Présentation » de la fiche d'un bien, dans la
+gestion, montre l'accroche puis la description entière (elle ne montrait que
+l'accroche). Pas de traduction automatique dans la gestion : la description
+anglaise se saisit à la main, avec les mêmes blocs ; Alix, elle, rédige
+l'anglais elle-même.
 
 **La connexion.** Sur toutes les pages publiées, « Login » ouvre une fenêtre
 sur la page même (`dialog#connexion`, posée par `myproperties-portefeuille.py`,
