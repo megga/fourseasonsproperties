@@ -14,6 +14,29 @@
 <style>
 html,body{margin:0;background:#0c1836}
 @media (max-width:760px){html,body{background:#ffffff}}
+/* Le mouvement sur téléphone. D'un écran à l'autre (View Transitions) : on avance, la page arrive de la droite ;
+   on revient, de la gauche ; un onglet se relaie en fondu. La photo d'un bien passe de sa carte au haut de sa fiche.
+   La barre d'onglets et le bouton du bas restent en place. Au toucher, boutons et cartes s'enfoncent un peu. */
+@media (max-width:760px){
+  ::view-transition-group(*){animation-duration:.44s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
+  html[data-passage="avant"]::view-transition-old(root){animation:.26s cubic-bezier(.4,0,1,1) both mpg-sort-gauche}
+  html[data-passage="avant"]::view-transition-new(root){animation:.44s cubic-bezier(.22,.61,.36,1) .04s both mpg-entre-droite}
+  html[data-passage="arriere"]::view-transition-old(root){animation:.26s cubic-bezier(.4,0,1,1) both mpg-sort-droite}
+  html[data-passage="arriere"]::view-transition-new(root){animation:.44s cubic-bezier(.22,.61,.36,1) .04s both mpg-entre-gauche}
+  html[data-passage="onglet"]::view-transition-old(root){animation:.12s ease-in both mpg-efface}
+  html[data-passage="onglet"]::view-transition-new(root){animation:.3s cubic-bezier(.22,.61,.36,1) .06s both mpg-apparait}
+  ::view-transition-old(photo-bien),::view-transition-new(photo-bien){height:100%;object-fit:cover;animation-duration:.44s}
+  [data-mb] button,[data-mb] a,[data-mb] [data-presse],[role="dialog"] button,[role="dialog"] a,[data-mp-fenetre] button{-webkit-tap-highlight-color:transparent;transition:transform .22s cubic-bezier(.22,.61,.36,1),opacity .22s ease}
+  [data-mb] button:active,[data-mb] a:active,[role="dialog"] button:active,[role="dialog"] a:active,[data-mp-fenetre] button:active{transform:scale(.96)}
+  [data-mb] [data-presse]:active{transform:scale(.98)}
+}
+@keyframes mpg-sort-gauche{to{opacity:0;transform:translateX(-14%)}}
+@keyframes mpg-entre-droite{from{opacity:0;transform:translateX(28%)}}
+@keyframes mpg-sort-droite{to{opacity:0;transform:translateX(14%)}}
+@keyframes mpg-entre-gauche{from{opacity:0;transform:translateX(-28%)}}
+@keyframes mpg-efface{to{opacity:0}}
+@keyframes mpg-apparait{from{opacity:0;transform:scale(.985)}}
+@media (prefers-reduced-motion:reduce){[data-mb] *:active,[role="dialog"] *:active{transform:none!important}}
 *{box-sizing:border-box}
 a{color:#0c1836;text-decoration:underline;text-decoration-color:#d3d3df;text-underline-offset:3px}
 a:hover{color:#0c1836;text-decoration-color:#0c1836}
@@ -1600,7 +1623,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 </sc-if>
 
 <sc-if value="{{ mob }}" hint-placeholder-val="{{ false }}">
-<div style="flex:1;min-width:0;display:flex;flex-direction:column;background:#ffffff;color:#0c1836;font-size:15px">
+<div data-mb="1" style="flex:1;min-width:0;display:flex;flex-direction:column;background:#ffffff;color:#0c1836;font-size:15px">
 
   <div data-mp-scroll="1" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch">
 
@@ -1639,8 +1662,8 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 
       <div style="display:flex;flex-direction:column;gap:28px">
         <sc-for list="{{ mb.cards }}" as="c" hint-placeholder-count="2">
-          <div onClick="{{ c.go }}" role="link" style="display:flex;flex-direction:column;gap:12px;cursor:pointer">
-            <sc-if value="{{ c.hasPhoto }}"><div style="width:100%;aspect-ratio:16/10;border-radius:18px;background:#efeff3 url({{ c.photo }}) center/cover"></div></sc-if>
+          <div onClick="{{ c.go }}" role="link" data-presse="1" data-bien="{{ c.id }}" style="display:flex;flex-direction:column;gap:12px;cursor:pointer">
+            <sc-if value="{{ c.hasPhoto }}"><div data-photo="1" style="width:100%;aspect-ratio:16/10;border-radius:18px;background:#efeff3 url({{ c.photo }}) center/cover"></div></sc-if>
             <sc-if value="{{ c.noPhoto }}"><div style="width:100%;aspect-ratio:16/10;border-radius:18px;background:#f3f5f9;display:flex;align-items:center;justify-content:center;color:#626273;font-size:14px">Sans photo</div></sc-if>
             <div style="display:flex;flex-direction:column;gap:4px">
               <span style="font-size:16px;font-weight:500;line-height:1.35">{{ c.titre }}</span>
@@ -1662,8 +1685,8 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
           <span style="font-size:13px;font-weight:500;color:#626273">{{ g.nom }}</span>
           <sc-for list="{{ g.biens }}" as="b" hint-placeholder-count="1">
             <div style="display:flex;align-items:center;gap:14px;padding:12px;border-radius:18px;background:#f3f5f9">
-              <div onClick="{{ b.go }}" role="link" style="flex:1;min-width:0;display:flex;align-items:center;gap:14px;cursor:pointer">
-                <div style="width:64px;height:64px;flex:none;border-radius:12px;background:#e3e7ef url({{ b.photo }}) center/cover"></div>
+              <div onClick="{{ b.go }}" role="link" data-presse="1" style="flex:1;min-width:0;display:flex;align-items:center;gap:14px;cursor:pointer">
+                <div data-photo="1" style="width:64px;height:64px;flex:none;border-radius:12px;background:#e3e7ef url({{ b.photo }}) center/cover"></div>
                 <div style="min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:500;line-height:1.3">{{ b.titre }}</span><span style="font-size:13px;color:#626273">{{ b.loc }}</span></div>
               </div>
               <sc-if value="{{ b.peut }}"><button type="button" onClick="{{ b.debloquer }}" style="flex:none;height:44px;padding:0 16px;border:0;border-radius:22px;background:#0c1836;color:#ffffff;font-size:14px;font-weight:500">Débloquer</button></sc-if>
@@ -1676,8 +1699,8 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 
   <sc-if value="{{ mb.ecFiche }}">
     <div style="padding-bottom:110px">
-      <div onClick="{{ mb.fi.suivante }}" style="position:relative;width:100%;aspect-ratio:4/3;background:#0c1836">
-        <sc-if value="{{ mb.fi.hasPhoto }}"><div style="position:absolute;inset:0;background:#0c1836 url({{ mb.fi.photo }}) center/cover;opacity:{{ mb.fi.op }}"></div></sc-if>
+      <div onClick="{{ mb.fi.suivante }}" style="position:relative;width:100%;aspect-ratio:4/3;background:#0c1836;overflow:hidden">
+        <sc-if value="{{ mb.fi.hasPhoto }}"><div data-parallaxe="1" style="position:absolute;inset:0;background:#0c1836 url({{ mb.fi.photo }}) center/cover;opacity:{{ mb.fi.op }};view-transition-name:photo-bien"></div></sc-if>
         <button type="button" onClick="{{ mb.fi.retour }}" aria-label="Retour aux biens" style="position:absolute;top:calc(12px + env(safe-area-inset-top, 0px));left:16px;width:44px;height:44px;border:0;border-radius:22px;background:#ffffff;color:#0c1836;display:flex;align-items:center;justify-content:center;padding:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
         <sc-if value="{{ mb.fi.hasMenu }}"><button type="button" onClick="{{ mb.fi.ouvrirMenu }}" aria-label="Plus d’actions" style="position:absolute;top:calc(12px + env(safe-area-inset-top, 0px));right:16px;width:44px;height:44px;border:0;border-radius:22px;background:#ffffff;color:#0c1836;display:flex;align-items:center;justify-content:center;padding:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></sc-if>
         <sc-if value="{{ mb.fi.masquee }}"><span style="position:absolute;left:16px;bottom:16px;height:30px;padding:0 12px;border-radius:15px;background:#ffffff;color:#0c1836;font-size:13px;font-weight:500;display:flex;align-items:center">Masquée du site</span></sc-if>
@@ -1747,7 +1770,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         <sc-if value="{{ mb.rc.charge }}"><div style="padding:60px 0;text-align:center;color:#626273">Chargement…</div></sc-if>
         <sc-if value="{{ mb.rc.vide }}"><div style="padding:60px 0;text-align:center;color:#626273">Aucune recherche.</div></sc-if>
         <sc-for list="{{ mb.rc.list }}" as="r" hint-placeholder-count="2">
-          <div onClick="{{ r.go }}" role="link" style="display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:18px;background:#f3f5f9;cursor:pointer">
+          <div onClick="{{ r.go }}" role="link" data-presse="1" style="display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:18px;background:#f3f5f9;cursor:pointer">
             <span style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="font-size:16px;font-weight:500">{{ r.nom }}</span><span style="flex:none;height:28px;padding:0 12px;border-radius:14px;background:#ffffff;color:{{ r.nfg }};font-size:13px;font-weight:500;display:flex;align-items:center">{{ r.n }}</span></span>
             <span style="font-size:14px;line-height:1.5;color:#626273">{{ r.crit }}</span>
           </div>
@@ -1774,8 +1797,8 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
           <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:17px;font-weight:500">Biens compatibles</span><span style="font-size:14px;color:#626273">{{ mb.rc.r.nBiens }}</span></div>
           <div style="display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none">
             <sc-for list="{{ mb.rc.r.biens }}" as="b" hint-placeholder-count="2">
-              <div onClick="{{ b.go }}" role="link" style="flex:none;width:220px;display:flex;flex-direction:column;gap:10px;cursor:pointer">
-                <div style="width:220px;height:150px;border-radius:16px;background:#efeff3 url({{ b.photo }}) center/cover"></div>
+              <div onClick="{{ b.go }}" role="link" data-presse="1" style="flex:none;width:220px;display:flex;flex-direction:column;gap:10px;cursor:pointer">
+                <div data-photo="1" style="width:220px;height:150px;border-radius:16px;background:#efeff3 url({{ b.photo }}) center/cover"></div>
                 <span style="font-size:14px;font-weight:500;line-height:1.35">{{ b.titre }}</span>
                 <span style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span style="color:#626273">{{ b.loc }}</span><span style="font-weight:500">{{ b.price }}</span></span>
               </div>
@@ -1798,7 +1821,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         <sc-if value="{{ mb.al.hasErreur }}"><div style="padding:60px 0;text-align:center;color:#b3261e">{{ mb.al.erreur }}</div></sc-if>
         <sc-if value="{{ mb.al.vide }}"><div style="padding:60px 0;text-align:center;color:#626273">Personne n’a écrit à Alix sur cette période.</div></sc-if>
         <sc-for list="{{ mb.al.list }}" as="p" hint-placeholder-count="3">
-          <div onClick="{{ p.go }}" role="link" style="display:flex;gap:14px;padding:10px 0;cursor:pointer">
+          <div onClick="{{ p.go }}" role="link" data-presse="1" style="display:flex;gap:14px;padding:10px 0;cursor:pointer">
             <span aria-hidden="true" style="flex:none;width:44px;height:44px;border-radius:22px;background:#e3efff;color:#2a5db0;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center">{{ p.ini }}</span>
             <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:500">{{ p.nom }}</span><span style="font-size:13px;color:#626273">{{ p.numero }}</span><span style="font-size:13px;color:#626273">{{ p.quand }}</span></span>
           </div>
@@ -1828,14 +1851,14 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 
   <sc-if value="{{ mb.ecFiche }}">
     <sc-if value="{{ mb.fi.hasCta }}">
-      <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 20px calc(20px + env(safe-area-inset-bottom, 0px));background:#ffffff;box-shadow:0 -10px 30px rgba(12,24,54,.06);z-index:5">
+      <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 20px calc(20px + env(safe-area-inset-bottom, 0px));background:#ffffff;box-shadow:0 -10px 30px rgba(12,24,54,.06);z-index:5;view-transition-name:action-bas">
         <button type="button" onClick="{{ mb.fi.agir }}" style="width:100%;height:52px;border:0;border-radius:26px;background:#0c1836;color:#ffffff;font-size:15px;font-weight:500">{{ mb.fi.cta }}</button>
       </div>
     </sc-if>
   </sc-if>
 
   <sc-if value="{{ mb.avecOnglets }}" hint-placeholder-val="{{ true }}">
-    <nav aria-label="Navigation" style="flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));padding:8px 12px calc(10px + env(safe-area-inset-bottom, 0px));background:#ffffff;box-shadow:0 -10px 30px rgba(12,24,54,.06)">
+    <nav aria-label="Navigation" style="view-transition-name:onglets;flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));padding:8px 12px calc(10px + env(safe-area-inset-bottom, 0px));background:#ffffff;box-shadow:0 -10px 30px rgba(12,24,54,.06)">
       <sc-for list="{{ mb.tabs }}" as="t" hint-placeholder-count="3">
         <button type="button" onClick="{{ t.go }}" style="height:56px;border:0;background:transparent;color:{{ t.fg }};font-size:12px;font-weight:{{ t.fw }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.ic }}"></path></svg>{{ t.label }}</button>
       </sc-for>
@@ -1844,7 +1867,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 
   <sc-if value="{{ mb.fi.menuOuvert }}">
     <div onClick="{{ mb.fi.fermerMenu }}" style="position:fixed;inset:0;background:rgba(12,24,54,.45);z-index:40;display:flex;align-items:flex-end">
-      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Actions sur le bien" style="width:100%;padding:10px 16px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:4px">
+      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Actions sur le bien" data-glisser="1" style="width:100%;padding:10px 16px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:4px">
         <span aria-hidden="true" style="align-self:center;width:40px;height:5px;border-radius:3px;background:#d6dbe6;margin-bottom:8px"></span>
         <sc-for list="{{ mb.fi.menu }}" as="a" hint-placeholder-count="4">
           <sc-if value="{{ a.isBouton }}"><button type="button" onClick="{{ a.go }}" style="min-height:54px;padding:8px 16px;border:0;border-radius:14px;background:#f3f5f9;color:{{ a.fg }};font-size:15px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px">{{ a.label }}<sc-if value="{{ a.hasSub }}"><span style="font-size:13px;color:#626273">{{ a.sub }}</span></sc-if></button></sc-if>
@@ -1856,7 +1879,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 
   <sc-if value="{{ mb.fi.feuilleDocs }}">
     <div onClick="{{ mb.ferme }}" style="position:fixed;inset:0;background:rgba(12,24,54,.45);z-index:40;display:flex;align-items:flex-end">
-      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Documents" style="width:100%;padding:10px 20px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:10px">
+      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Documents" data-glisser="1" style="width:100%;padding:10px 20px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:10px">
         <span aria-hidden="true" style="align-self:center;width:40px;height:5px;border-radius:3px;background:#d6dbe6"></span>
         <span style="font-size:22px;font-weight:500">Documents</span>
         <sc-if value="{{ mb.fi.hasDocs }}"><sc-for list="{{ mb.fi.docs }}" as="d" hint-placeholder-count="2"><a href="{{ d.href }}" target="_blank" rel="noopener" style="min-height:54px;padding:0 16px;border-radius:14px;background:#f3f5f9;color:#0c1836;font-size:15px;display:flex;align-items:center;gap:12px;text-decoration:none"><span style="width:36px;height:36px;border-radius:9px;background:#ffffff;color:#2a5db0;font-size:11px;font-weight:500;display:flex;align-items:center;justify-content:center">PDF</span>{{ d.titre }}</a></sc-for></sc-if>
@@ -1867,7 +1890,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 
   <sc-if value="{{ mb.fi.feuilleVids }}">
     <div onClick="{{ mb.ferme }}" style="position:fixed;inset:0;background:rgba(12,24,54,.45);z-index:40;display:flex;align-items:flex-end">
-      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Vidéos" style="width:100%;padding:10px 20px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:10px">
+      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Vidéos" data-glisser="1" style="width:100%;padding:10px 20px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:10px">
         <span aria-hidden="true" style="align-self:center;width:40px;height:5px;border-radius:3px;background:#d6dbe6"></span>
         <span style="font-size:22px;font-weight:500">Vidéos</span>
         <sc-if value="{{ mb.fi.hasVids }}"><sc-for list="{{ mb.fi.vids }}" as="x" hint-placeholder-count="1"><div style="min-height:54px;padding:0 8px 0 16px;border-radius:14px;background:#f3f5f9;display:flex;align-items:center;gap:12px"><span style="flex:1;font-size:15px">{{ x.titre }}</span><sc-if value="{{ mb.fi.peutGerer }}"><button type="button" onClick="{{ x.retirer }}" style="height:44px;padding:0 14px;border:0;border-radius:22px;background:#ffffff;color:#0c1836;font-size:14px">Retirer</button></sc-if></div></sc-for></sc-if>
@@ -1878,7 +1901,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 
   <sc-if value="{{ mb.filtres }}">
     <div onClick="{{ mb.ferme }}" style="position:fixed;inset:0;background:rgba(12,24,54,.45);z-index:40;display:flex;align-items:flex-end">
-      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Filtres" style="width:100%;max-height:88dvh;padding:10px 0 calc(20px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:12px">
+      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Filtres" data-glisser="1" style="width:100%;max-height:88dvh;padding:10px 0 calc(20px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:12px">
         <span aria-hidden="true" style="flex:none;align-self:center;width:40px;height:5px;border-radius:3px;background:#d6dbe6"></span>
         <div style="flex:1;min-height:0;overflow-y:auto;padding:0 20px 4px;display:flex;flex-direction:column;gap:22px">
         <div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:22px;font-weight:500">Filtres</span><button type="button" onClick="{{ mb.effacer }}" style="height:44px;padding:0;border:0;background:transparent;color:#2a5db0;font-size:15px">Effacer</button></div>
@@ -1894,7 +1917,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 
   <sc-if value="{{ mb.compte }}">
     <div onClick="{{ mb.ferme }}" style="position:fixed;inset:0;background:rgba(12,24,54,.45);z-index:40;display:flex;align-items:flex-end">
-      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Compte" style="width:100%;padding:10px 16px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:6px">
+      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Compte" data-glisser="1" style="width:100%;padding:10px 16px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:6px">
         <span aria-hidden="true" style="align-self:center;width:40px;height:5px;border-radius:3px;background:#d6dbe6;margin-bottom:8px"></span>
         <span style="font-size:20px;font-weight:500;padding:0 4px 10px">{{ mb.nomMoi }}</span>
         <sc-if value="{{ mb.hasReglages }}"><button type="button" onClick="{{ mb.reglages }}" style="min-height:54px;padding:0 16px;border:0;border-radius:14px;background:#f3f5f9;color:#0c1836;font-size:15px;text-align:left">Réglages</button></sc-if>
@@ -2083,6 +2106,42 @@ class Component extends DCLogic {
     {id:'q3', bien:'p6', ag:'pa3', agent:'md', motif:'Famille française, souhaite une résidence principale à Genève pour la rentrée 2027.', date:'2026-10-19', st:'pending'},
     {id:'q4', bien:'p7', ag:'pa2', agent:'ot', motif:'Couple d’expatriés, permis C, budget CHF 6 M.', date:'2026-10-16', st:'pending'}
   ],omTab:'acces',rail:true,fp:0,D:null,role:'courtier',me:'cm',scope:'all',view:'dash',ficheId:null,ficheTab:'apercu',photo:0,menu:false,q:'',fPays:'',fCom:'',fCat:'',fSale:'',fAgent:'',sort:'recent',layout:'grille',sel:[],modal:null,form:{},toast:'',cq:'',cChal:'',cTab:'acheteurs',cOpen:null,wk:'2026-10-19',vOpen:null,dFilter:'tous',omSel:null,es:{commune:'Cologny',cat:'Villa',surf:400,terr:1500,etat:'Bon état',vue:true,piscine:false},esDone:false,esOpen:null,esHover:null,period:'12m',sAgent:'all',statsIn:true,tip:null,tipLast:null,tipM:null,tipMLast:null,drag:null,over:null,verrou:null,pSigned:false,prReady:false,prSc:false,cli:null,rOpen:null,jr:null,jrJours:1,jrOpen:null};
+
+  // Après chaque rendu : la transition d'écran en cours (passer) peut prendre sa seconde image.
+  componentDidUpdate() { const r = this._rendu; if (r) { this._rendu = null; r(); } }
+  // Le passage d'un écran à l'autre sur téléphone (View Transitions). sens : 'avant', 'arriere' ou 'onglet'.
+  // e : le toucher sur une carte, dont la photo devient celle de la fiche. retourId : au retour d'une fiche,
+  // sa photo regagne la carte du bien dans la liste. Sans l'API ou avec « réduire les animations », rien ne bouge.
+  passer(sens, fn, e, retourId) {
+    const d = document, de = d.documentElement;
+    if (!this.state.mob || this.state.role !== 'courtier' || !d.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return fn();
+    if (this._vt) { try { this._vt.skipTransition(); } catch (x) {} }
+    const nommes = [];
+    const carte = e && e.currentTarget && e.currentTarget.querySelector ? e.currentTarget.querySelector('[data-photo]') : null;
+    if (carte) { carte.style.viewTransitionName = 'photo-bien'; nommes.push(carte); }
+    de.dataset.passage = sens;
+    window.MPG_PASSAGE = true;
+    let vt;
+    try {
+      vt = this._vt = d.startViewTransition(() => new Promise(res => {
+        let fait = false;
+        const fin = () => {
+          if (fait) return; fait = true;
+          // La carte d'où venait la fiche reçoit la photo, si elle est là.
+          if (retourId != null) { const c = d.querySelector('[data-bien="' + String(retourId).replace(/"/g, '') + '"] [data-photo]'); if (c && c.getBoundingClientRect().bottom > 0) { c.style.viewTransitionName = 'photo-bien'; nommes.push(c); } }
+          res();
+        };
+        this._rendu = fin;
+        fn();
+        setTimeout(fin, 300);
+      }));
+    } catch (x) { delete de.dataset.passage; window.MPG_PASSAGE = false; nommes.forEach(n => { n.style.viewTransitionName = ''; }); return fn(); }
+    const finir = () => {
+      nommes.forEach(n => { n.style.viewTransitionName = ''; });
+      if (this._vt === vt) { this._vt = null; delete de.dataset.passage; window.MPG_PASSAGE = false; }
+    };
+    vt.finished.then(finir, finir);
+  }
 
   componentDidMount() {
     try { if (localStorage.getItem('mpg-rail') === '0') this.setState({rail:false}); } catch (e) {}
@@ -3081,7 +3140,7 @@ class Component extends DCLogic {
     const IC = {biens:'M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z', recherches:'M9 8a3.5 3.5 0 1 0 0-.01M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2', alix:'M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z'};
     const vw = s.ficheId ? 'portfolio' : s.view;
     const onglet = vw === 'recherches' ? 'recherches' : vw === 'alix' && alix ? 'alix' : 'biens';
-    const aller = vue => { this.go(vue); this.setState({rOpen:null, jrOpen:null, mbFeuille:null}); const e = this.defilement(); if (e) e.scrollTop = 0; };
+    const aller = vue => this.passer('onglet', () => { this.go(vue); this.setState({rOpen:null, jrOpen:null, mbFeuille:null}); const e = this.defilement(); if (e) e.scrollTop = 0; });
     const tabs = [['biens', 'Biens', () => aller('portfolio')], ['recherches', 'Recherches', () => aller('recherches')], ...(alix ? [['alix', 'Alix', () => aller('alix')]] : [])]
       .map(([id, label, go]) => ({label, ic:IC[id], fg:onglet === id ? '#0c1836' : '#626273', fw:onglet === id ? 500 : 400, go}));
     const ferme = () => this.setState({mbFeuille:null});
@@ -3106,12 +3165,12 @@ class Component extends DCLogic {
       const nBloques = this.all().filter(d => d.masquee && this.inScope(d.agent)).length;
       v.puces = [puce('Tous', enPf.length, !s.fPays, () => this.setState({fPays:'', fCom:''})),
         ...pays.map(p => puce(p, enPf.filter(d => d.pays === p).length, s.fPays === p, () => this.setState({fPays:p, fCom:''}))),
-        ...(nBloques ? [puce('Bloqués', nBloques, false, () => this.go('bloques'))] : [])];
+        ...(nBloques ? [puce('Bloqués', nBloques, false, () => this.passer('avant', () => this.go('bloques')))] : [])];
       v.titre = s.q ? 'Recherche' : s.fPays || 'Tous les biens';
       v.count = pf.count;
       v.q = s.q;
       v.setQ = e => this.setState({q:e.target.value, view:'portfolio', ficheId:null});
-      v.cards = pf.cards.map(c => ({titre:c.titre, loc:c.loc, price:c.price, photo:c.photo, hasPhoto:c.hasPhoto, noPhoto:c.noPhoto, go:() => this.openFiche(c.id)}));
+      v.cards = pf.cards.map(c => ({id:c.id, titre:c.titre, loc:c.loc, price:c.price, photo:c.photo, hasPhoto:c.hasPhoto, noPhoto:c.noPhoto, go:e => this.passer('avant', () => this.openFiche(c.id), e)}));
       v.vide = !pf.count;
       v.canCreate = pf.canCreate; v.nouvelle = pf.newAnnonce;
       const tris = [['recent', 'Les plus récents'], ['prix', 'Prix décroissant'], ['surface', 'Surface décroissante']];
@@ -3133,8 +3192,8 @@ class Component extends DCLogic {
     if (v.ecBloques) {
       const bq = this.vBloques();
       v.bq = {vide:bq.vide, n:bq.vide ? '' : String(bq.groupes.reduce((n, g) => n + g.biens.length, 0)),
-        groupes:bq.groupes.map(g => ({nom:g.nom, biens:g.biens.map(b => ({titre:b.titre, loc:b.loc, photo:b.photo, hasPhoto:!!b.photo, go:b.go, debloquer:b.debloquer, peut:b.peut}))})),
-        retour:() => this.go('portfolio')};
+        groupes:bq.groupes.map(g => ({nom:g.nom, biens:g.biens.map(b => ({titre:b.titre, loc:b.loc, photo:b.photo, hasPhoto:!!b.photo, go:e => this.passer('avant', b.go, e), debloquer:b.debloquer, peut:b.peut}))})),
+        retour:() => this.passer('arriere', () => this.go('portfolio'))};
     }
 
     if (v.ecFiche) {
@@ -3157,7 +3216,7 @@ class Component extends DCLogic {
       v.fi = {op:fi.canAfficher ? .45 : 1, titre:fi.titre, sous:[f.commune, fi.ref ? 'réf. ' + fi.ref : ''].filter(Boolean).join(', '), prix:fi.priceTxt,
         photo:fi.photo, hasPhoto:!!fi.hasPhoto, noPhoto:!fi.hasPhoto, pos:fi.pos, hasPos:nPh > 1,
         suivante:() => this.setState({photo:nPh ? (Math.min(s.photo, nPh - 1) + 1) % nPh : 0}),
-        retour:e => { if (e) e.stopPropagation(); fi.back(); }, ouvrirMenu:e => { if (e) e.stopPropagation(); this.setState({menu:true}); }, menuOuvert:!!s.menu, fermerMenu:() => this.setState({menu:false}), menu,
+        retour:e => { if (e) e.stopPropagation(); this.passer('arriere', fi.back, null, s.ficheId); }, ouvrirMenu:e => { if (e) e.stopPropagation(); this.setState({menu:true}); }, menuOuvert:!!s.menu, fermerMenu:() => this.setState({menu:false}), menu,
         hasMenu:menu.length > 0, masquee:!!fi.canAfficher, chiffres, hasChiffres:chiffres.length > 0,
         nPhotos:nPh + (nPh > 1 ? ' photos' : ' photo'), photos:fi.canAddPh || (fi.canEdit && !nPh) ? fi.addPhotos : () => {},
         nDocs:(fi.docs || []).length, docs:(fi.docs || []).map(d => ({titre:d.titre, href:d.href})), hasDocs:(fi.docs || []).length > 0,
@@ -3170,7 +3229,7 @@ class Component extends DCLogic {
             {label:'Mandat', val:(fi.partage || [])[0] || 'En direct', fg:'#626273', go:fi.editPartage}] : []),
           ...(fi.canGerer && !fi.canAfficher ? [{label:'Accès', val:fi.accesLabel === 'Accès privé' ? 'Privé' : 'Public', fg:'#626273', go:fi.acces}] : [])
         ],
-        rech:(fi.rech || []).map(r => ({nom:r.nom, go:r.go})), hasRech:!!fi.hasRech,
+        rech:(fi.rech || []).map(r => ({nom:r.nom, go:() => this.passer('avant', r.go)})), hasRech:!!fi.hasRech,
         cta:fi.canAfficher ? 'Afficher sur le site' : 'Partager le bien', hasCta:!!(fi.canAfficher || lien), agir:fi.canAfficher ? fi.afficher : partager};
       v.fi.hasLignes = v.fi.lignes.length > 0;
     }
@@ -3179,24 +3238,24 @@ class Component extends DCLogic {
       const rc = this.vRecherches(), cli = s.cli || {recherches:[]};
       const ouverte = rc.list.find(r => r.open);
       v.rc = {charge:rc.charge, vide:rc.vide, n:rc.charge ? '' : String(rc.list.length), nouvelle:rc.nouvelle,
-        list:rc.list.map(r => ({nom:r.nom, crit:r.crit, n:r.n, nfg:r.n === 'Aucun bien' ? '#626273' : '#2a5db0', go:r.toggle})),
+        list:rc.list.map(r => ({nom:r.nom, crit:r.crit, n:r.n, nfg:r.n === 'Aucun bien' ? '#626273' : '#2a5db0', go:() => this.passer('avant', r.toggle)})),
         liste:!ouverte, detail:!!ouverte};
       if (ouverte) {
         const brute = cli.recherches.find(x => x.id === s.rOpen) || {};
         const tel = String((brute.client || {}).telephone || '').replace(/[^\d+]/g, '');
         v.rc.r = {nom:ouverte.nom, crit:ouverte.crit, notes:ouverte.notes, hasNotes:ouverte.hasNotes, contact:ouverte.contact, hasContact:ouverte.hasContact,
           hasTel:!!tel, tel:'tel:' + tel, wa:'https://wa.me/' + tel.replace(/^\+/, ''),
-          biens:ouverte.biens.map(b => ({titre:b.titre, loc:b.loc, price:b.price, photo:b.photo, hasPhoto:!!b.photo, go:b.go})), hasBiens:ouverte.biens.length > 0,
-          nBiens:String(ouverte.biens.length), modifier:ouverte.modifier, supprimer:ouverte.supprimer, retour:ouverte.toggle};
+          biens:ouverte.biens.map(b => ({titre:b.titre, loc:b.loc, price:b.price, photo:b.photo, hasPhoto:!!b.photo, go:e => this.passer('avant', b.go, e)})), hasBiens:ouverte.biens.length > 0,
+          nBiens:String(ouverte.biens.length), modifier:ouverte.modifier, supprimer:ouverte.supprimer, retour:() => this.passer('arriere', ouverte.toggle)};
       }
     }
 
     if (v.ecAlix) {
       const al = this.vAlix(), ouverte = al.list.find(p => p.open);
       v.al = {charge:al.charge, vide:al.vide, hasErreur:al.hasErreur, erreur:al.erreur, periodes:al.periodes,
-        list:al.list.map(p => ({nom:p.nom, numero:p.numero, quand:p.quand, ini:String(p.nom || '').split(/\s+/).map(x => x[0] || '').join('').slice(0, 2).toUpperCase(), go:p.toggle})),
+        list:al.list.map(p => ({nom:p.nom, numero:p.numero, quand:p.quand, ini:String(p.nom || '').split(/\s+/).map(x => x[0] || '').join('').slice(0, 2).toUpperCase(), go:() => this.passer('avant', p.toggle)})),
         liste:!ouverte, detail:!!ouverte, plus:al.plus, plusTxt:al.plusTxt};
-      if (ouverte) v.al.p = {nom:ouverte.nom, numero:ouverte.numero, tel:ouverte.tel, wa:ouverte.wa, retour:ouverte.toggle,
+      if (ouverte) v.al.p = {nom:ouverte.nom, numero:ouverte.numero, tel:ouverte.tel, wa:ouverte.wa, retour:() => this.passer('arriere', ouverte.toggle),
         extraits:ouverte.extraits.map(m => ({texte:m.texte, quand:(m.qui === 'Alix' ? 'Alix, ' : '') + m.quand, alix:m.qui === 'Alix', client:m.qui !== 'Alix'}))};
     }
     return v;

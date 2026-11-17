@@ -16,6 +16,11 @@
 //
 // Ce qui flotte ressort aussi en douceur quand on le ferme.
 //
+// Sur téléphone, en plus : une feuille monte du bas et y redescend, et se
+// ferme en la tirant vers le bas ; la photo d'une fiche défile un peu moins
+// vite que la page. Le passage d'un écran à l'autre est l'affaire de la page
+// (View Transitions) : pendant ce temps, rien n'entre ici.
+//
 // Avec « réduire les animations » (préférence du système), rien ne bouge.
 (function () {
   if (!window.matchMedia || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -28,6 +33,7 @@
   const PAS = 45; // ms entre deux éléments d'un même ensemble
   const MAX = 14; // éléments décalés au plus, le reste entre ensemble
   const TELEPHONE = matchMedia("(max-width: 760px)");
+  const FEUILLE = "cubic-bezier(.32,.72,0,1)"; // la courbe d'une feuille qui monte ou qu'on lâche
 
   const visible = (r) => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && r.width > 0 && r.height > 0;
 
@@ -55,7 +61,12 @@
       for (const n of [copie, ...copie.querySelectorAll("*")]) entres.add(n);
       // Remise à sa place, la copie garde la police et les couleurs héritées.
       (parent && parent.isConnected ? parent : document.body).appendChild(copie);
-      copie.animate([...images].reverse(), { duration: 260, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }).onfinish = () => copie.remove();
+      const feuille = TELEPHONE.matches && copie.children.length === 1 ? copie.firstElementChild : null;
+      if (feuille) {
+        // Sur téléphone, la feuille redescend (d'où le doigt l'a laissée), le fond s'éteint.
+        feuille.animate([{ transform: feuille.style.transform || "none" }, { transform: "translateY(100%)" }], { duration: 300, easing: FEUILLE, fill: "forwards" });
+        copie.animate([{ backgroundColor: getComputedStyle(copie).backgroundColor }, { backgroundColor: "rgba(12,24,54,0)" }], { duration: 300, easing: "ease-out", fill: "forwards" }).onfinish = () => copie.remove();
+      } else copie.animate([...images].reverse(), { duration: 260, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }).onfinish = () => copie.remove();
       setTimeout(() => copie.remove(), 800); // si l'onglet passe en arrière-plan entre-temps
     }
   }
@@ -69,9 +80,17 @@
     if (s.position === "fixed") {
       const L = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
       const plein = r.left <= 2 && r.top <= 2 && r.width >= L - 4 && r.height >= H - 4;
+      if (plein && TELEPHONE.matches && el.children.length === 1) {
+        // Sur téléphone, seule la teinte du fond s'allume : la feuille qui monte reste pleine.
+        return ouvrir(el, [{ backgroundColor: "rgba(12,24,54,0)" }, { backgroundColor: s.backgroundColor }], { duration: 280, easing: "ease-out" }, true);
+      }
       if (plein) return ouvrir(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" }, true);
       if (r.right >= L - 40 && r.left > L * 0.3 && r.height > H * 0.6) {
         return ouvrir(el, [{ opacity: 0, transform: "translateX(36px)" }, { opacity: 1, transform: "none" }], { duration: 480, easing: DOUX });
+      }
+      if (TELEPHONE.matches && r.height < 120 && r.bottom >= H - 170 && r.top > H * 0.5) {
+        // Sur téléphone, le message monte au-dessus des onglets, avec un léger rebond.
+        return ouvrir(el, [{ opacity: 0, transform: "translateY(24px) scale(.96)" }, { opacity: 1, transform: "none" }], { duration: 460, easing: "cubic-bezier(.34,1.4,.64,1)" });
       }
       if (r.bottom >= H - 80 && r.height < 120) {
         // Le message garde son propre centrage (translateX(-50%)).
@@ -83,7 +102,10 @@
     if (!visible(r)) return;
     // Sur téléphone (la gestion d'une colonne, sous 760 px), un fondu court et d'un seul tenant : un écran ne se fait
     // pas attendre (Greg, 16.11.2026 : plus d'attente à l'ouverture).
-    if (TELEPHONE.matches) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return true; }
+    if (TELEPHONE.matches) {
+      el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: Math.min(delai, 5 * 35), easing: DOUX, fill: "backwards" });
+      return true;
+    }
     el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 520, delay: delai, easing: DOUX, fill: "backwards" });
     return true; // un rang de plus dans son ensemble
   }
@@ -95,7 +117,7 @@
       if (entres.has(enfant)) continue;
       entres.add(enfant);
       // Sur téléphone, la fenêtre est une feuille posée en bas : elle monte.
-      if (TELEPHONE.matches) enfant.animate([{ transform: "translateY(48px)" }, { transform: "none" }], { duration: 320, easing: DOUX });
+      if (TELEPHONE.matches) enfant.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 460, easing: FEUILLE });
       else enfant.animate([{ opacity: 0, transform: "translateY(8px) scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 60, easing: DOUX, fill: "backwards" });
     }
   }
@@ -110,6 +132,11 @@
   }
 
   function traiter(ajoutes) {
+    // Un passage d'écran (View Transitions) anime déjà la nouvelle page.
+    if (window.MPG_PASSAGE) {
+      for (const el of ajoutes) for (const n of [el, ...el.querySelectorAll("*")]) entres.add(n);
+      return;
+    }
     // Seuls les plus hauts : un élément dont un ancêtre est aussi nouveau
     // entre avec lui.
     const nouveaux = ajoutes.filter((el) => el.isConnected && !ajoutes.some((a) => a !== el && a.contains(el)));
@@ -123,7 +150,7 @@
       let rang = 0;
       const enPlace = (el) => getComputedStyle(el).position !== "fixed";
       for (const el of groupe.flatMap((g) => (enPlace(g) ? morceaux(g) : [g]))) {
-        if (animer(el, Math.min(rang, MAX) * PAS) === true) rang++;
+        if (animer(el, Math.min(rang, MAX) * (TELEPHONE.matches ? 35 : PAS)) === true) rang++;
         if (getComputedStyle(el).position === "fixed" && el.children.length === 1 && el.getBoundingClientRect().width >= document.documentElement.clientWidth - 4) fenetres(el);
       }
     }
@@ -160,6 +187,71 @@
     if (el.getBoundingClientRect().width < 200) return; // pas les vignettes
     el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 420, easing: "ease-out" });
   }
+
+  // Une feuille se ferme en la tirant vers le bas (téléphone, feuilles marquées
+  // data-glisser) : on la prend par le haut (poignée, titre), elle suit le
+  // doigt. Lâchée assez bas ou d'un geste vif, elle se ferme comme d'un toucher
+  // sur le fond ; sinon elle remonte.
+  let tire = null;
+  const remonter = (t) => {
+    t.f.parentElement.style.background = t.fond;
+    t.f.animate([{ transform: "translateY(" + t.dy + "px)" }, { transform: "none" }], { duration: 420, easing: FEUILLE });
+    t.f.style.transform = "";
+  };
+  const relacher = (fermer) => {
+    const t = tire;
+    tire = null;
+    if (!t || !t.actif) return;
+    if (!fermer) return remonter(t);
+    t.f.parentElement.click(); // le fond garde sa teinte du moment : la sortie part de là
+    // Une feuille qui ne se ferme pas d'un toucher sur le fond reprend sa place.
+    setTimeout(() => { if (t.f.isConnected) remonter(t); }, 80);
+  };
+  document.addEventListener("touchstart", (e) => {
+    if (!TELEPHONE.matches || e.touches.length !== 1 || !e.target.closest) return;
+    const f = e.target.closest("[data-glisser]");
+    if (!f || !f.parentElement) return;
+    const y = e.touches[0].clientY;
+    if (y - f.getBoundingClientRect().top > 72) return; // seulement par le haut : le reste défile
+    tire = { f, y0: y, ly: y, lt: e.timeStamp, v: 0, dy: 0, actif: false, fond: f.parentElement.style.background };
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!tire) return;
+    const y = e.touches[0].clientY, brut = y - tire.y0;
+    if (!tire.actif) {
+      if (Math.abs(brut) < 6) return;
+      if (brut < 0) { tire = null; return; }
+      tire.actif = true;
+    }
+    e.preventDefault();
+    tire.v = (y - tire.ly) / Math.max(1, e.timeStamp - tire.lt);
+    tire.ly = y;
+    tire.lt = e.timeStamp;
+    tire.dy = brut > 0 ? brut : brut / 4; // vers le haut, elle résiste
+    tire.f.style.transform = "translateY(" + tire.dy + "px)";
+    const p = Math.max(0, Math.min(1, tire.dy / tire.f.offsetHeight));
+    tire.f.parentElement.style.background = "rgba(12,24,54," + (0.45 * (1 - p)).toFixed(3) + ")";
+  }, { passive: false });
+  document.addEventListener("touchend", () => {
+    if (!tire) return;
+    relacher(tire.actif && (tire.dy > Math.min(140, tire.f.offsetHeight * 0.3) || tire.v > 0.6));
+  });
+  document.addEventListener("touchcancel", () => relacher(false));
+
+  // La photo en haut d'une fiche (téléphone) défile un peu moins vite que la page.
+  let defile = false;
+  document.addEventListener("scroll", (e) => {
+    const c = e.target;
+    if (!TELEPHONE.matches || defile || !(c instanceof Element)) return;
+    const p = c.querySelector("[data-parallaxe]");
+    if (!p) return;
+    defile = true;
+    requestAnimationFrame(() => {
+      defile = false;
+      const y = Math.max(0, c.scrollTop);
+      p.style.transform = y ? "translate3d(0," + Math.round(y * 0.35) + "px,0)" : "";
+    });
+  }, { capture: true, passive: true });
 
   const demarrer = () => observateur.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"], attributeOldValue: true });
   if (document.body) demarrer();
