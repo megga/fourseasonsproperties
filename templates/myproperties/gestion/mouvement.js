@@ -27,6 +27,7 @@
   const DOUX = "cubic-bezier(.22,.61,.36,1)";
   const PAS = 45; // ms entre deux éléments d'un même ensemble
   const MAX = 14; // éléments décalés au plus, le reste entre ensemble
+  const TELEPHONE = matchMedia("(max-width: 760px)");
 
   const visible = (r) => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && r.width > 0 && r.height > 0;
 
@@ -36,19 +37,24 @@
   // Ce qui flotte au-dessus de la page (fond, panneau, fenêtre, message)
   // ressort comme il est entré : la page le retire d'un coup, on en montre
   // une copie le temps de sa sortie.
-  const ouverts = new Map(); // élément → son entrée
-  function ouvrir(el, images, options) {
-    ouverts.set(el, images);
+  const ouverts = new Map(); // élément → son entrée, son parent, s'il couvre l'écran
+  function ouvrir(el, images, options, plein = false) {
+    ouverts.set(el, { images, parent: el.parentElement, plein });
     return el.animate(images, options);
   }
   function fermer() {
-    for (const [el, images] of ouverts) {
+    // Sur téléphone, une feuille qui en remplace une autre (le menu, puis sa
+    // confirmation) entre seule : l'ancienne ne repasse pas par-dessus.
+    const remplacee = TELEPHONE.matches && [...ouverts].some(([e, o]) => o.plein && e.isConnected);
+    for (const [el, { images, parent }] of ouverts) {
       if (el.isConnected) continue;
       ouverts.delete(el);
+      if (remplacee) continue;
       const copie = el.cloneNode(true);
       copie.style.pointerEvents = "none";
       for (const n of [copie, ...copie.querySelectorAll("*")]) entres.add(n);
-      document.body.appendChild(copie);
+      // Remise à sa place, la copie garde la police et les couleurs héritées.
+      (parent && parent.isConnected ? parent : document.body).appendChild(copie);
       copie.animate([...images].reverse(), { duration: 260, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }).onfinish = () => copie.remove();
       setTimeout(() => copie.remove(), 800); // si l'onglet passe en arrière-plan entre-temps
     }
@@ -63,7 +69,7 @@
     if (s.position === "fixed") {
       const L = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
       const plein = r.left <= 2 && r.top <= 2 && r.width >= L - 4 && r.height >= H - 4;
-      if (plein) return ouvrir(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
+      if (plein) return ouvrir(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" }, true);
       if (r.right >= L - 40 && r.left > L * 0.3 && r.height > H * 0.6) {
         return ouvrir(el, [{ opacity: 0, transform: "translateX(36px)" }, { opacity: 1, transform: "none" }], { duration: 480, easing: DOUX });
       }
@@ -75,6 +81,9 @@
       return ouvrir(el, [{ opacity: 0, transform: "scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: DOUX });
     }
     if (!visible(r)) return;
+    // Sur téléphone (la gestion d'une colonne, sous 760 px), un fondu court et d'un seul tenant : un écran ne se fait
+    // pas attendre (Greg, 16.11.2026 : plus d'attente à l'ouverture).
+    if (TELEPHONE.matches) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); return true; }
     el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 520, delay: delai, easing: DOUX, fill: "backwards" });
     return true; // un rang de plus dans son ensemble
   }
@@ -85,7 +94,9 @@
     for (const enfant of fond.children) {
       if (entres.has(enfant)) continue;
       entres.add(enfant);
-      enfant.animate([{ opacity: 0, transform: "translateY(8px) scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 60, easing: DOUX, fill: "backwards" });
+      // Sur téléphone, la fenêtre est une feuille posée en bas : elle monte.
+      if (TELEPHONE.matches) enfant.animate([{ transform: "translateY(48px)" }, { transform: "none" }], { duration: 320, easing: DOUX });
+      else enfant.animate([{ opacity: 0, transform: "translateY(8px) scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 60, easing: DOUX, fill: "backwards" });
     }
   }
 
@@ -122,17 +133,21 @@
   let prevu = false;
   const observateur = new MutationObserver((liste) => {
     for (const m of liste) for (const n of m.addedNodes) if (n.nodeType === 1 && !/^(SCRIPT|STYLE|LINK|META)$/.test(n.tagName)) attente.push(n);
-    if (ouverts.size && liste.some((m) => m.removedNodes.length)) fermer();
+    const retires = ouverts.size && liste.some((m) => m.removedNodes.length);
     for (const m of liste) if (m.type === "attributes") photo(m);
-    if (!attente.length || prevu) return;
-    prevu = true;
-    // Les ajouts d'un même geste sont traités ensemble, avant l'affichage.
-    queueMicrotask(() => {
-      const lot = attente;
-      attente = [];
-      prevu = false;
-      traiter(lot);
-    });
+    if (attente.length && !prevu) {
+      prevu = true;
+      // Les ajouts d'un même geste sont traités ensemble, avant l'affichage.
+      queueMicrotask(() => {
+        const lot = attente;
+        attente = [];
+        prevu = false;
+        traiter(lot);
+      });
+    }
+    // Sur téléphone, la sortie attend l'entrée du même geste, pour savoir si
+    // une autre feuille prend la place.
+    if (retires) TELEPHONE.matches ? queueMicrotask(fermer) : fermer();
   });
 
   // Une photo qui change sur place : la nouvelle apparaît en fondu.

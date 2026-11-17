@@ -69,6 +69,38 @@
   .ok.visible { display: block; }
   .ok svg { display: block; margin-bottom: 16px; }
   a { color: var(--doux); font-size: 13px; display: inline-block; margin-top: 22px; }
+  .champ { display: block; }
+  .oeil { display: none; }
+  /* Sur téléphone (maquette du 17.11.2026) : plein écran blanc, le logo en
+     grand, des champs pleins, l'erreur sous le mot de passe, le bouton en bas
+     sous le pouce. */
+  @media (max-width: 760px) {
+    body { display: block; padding: 0; background: var(--papier); }
+    body::before { display: none; }
+    main {
+      max-width: none; min-height: 100vh; min-height: 100dvh; border-radius: 0; box-shadow: none;
+      padding: 0 24px calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column;
+    }
+    form { display: contents; }
+    img { order: 0; width: 240px; height: auto; margin: min(150px, 16vh) auto min(72px, 8vh); }
+    h1, .ok { order: 1; }
+    h1 { font-size: 28px; font-weight: 500; letter-spacing: -.01em; margin-bottom: 20px; }
+    label, input, .champ { order: 2; }
+    label { color: #626273; margin-bottom: 8px; }
+    input { height: 52px; padding: 0 16px; margin-bottom: 16px; border: 0; border-radius: 14px; background: #f3f5f9; }
+    .champ { display: flex; align-items: center; height: 52px; margin-bottom: 16px; padding: 0 4px 0 16px; border-radius: 14px; background: #f3f5f9; }
+    .champ:focus-within { outline: 1.5px solid var(--encre); outline-offset: 1px; }
+    .champ input { order: 0; flex: 1; min-width: 0; height: 100%; padding: 0; margin: 0; background: transparent; }
+    .champ input:focus { outline: 0; }
+    .oeil {
+      display: flex; align-items: center; justify-content: center; flex: none;
+      width: 44px; height: 44px; margin: 0; border-radius: 12px; background: transparent; color: #626273;
+    }
+    main:has(.erreur.visible) .champ { background: #fbeceb; }
+    .erreur { order: 3; margin: -4px 0 16px; }
+    #bouton { order: 4; height: 52px; margin-top: auto; font-weight: 500; }
+    main > a { order: 5; align-self: center; height: 44px; margin-top: 8px; display: flex; align-items: center; font-size: 14px; color: #626273; text-decoration: none; }
+  }
 </style>
 </head>
 <body>
@@ -85,7 +117,10 @@
     <label for="email">Adresse e-mail</label>
     <input id="email" name="email" type="email" autocomplete="username" required autofocus>
     <label for="pass">Mot de passe</label>
-    <input id="pass" name="pass" type="password" autocomplete="current-password" required>
+    <span class="champ">
+      <input id="pass" name="pass" type="password" autocomplete="current-password" required>
+      <button type="button" class="oeil" id="oeil" aria-label="Afficher le mot de passe" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7s-9-4.5-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+    </span>
     <button type="submit" id="bouton"><span class="tourne" aria-hidden="true"></span><span id="libelle">Se connecter</span></button>
   </form>
   <a href="/">Retour au site</a>
@@ -95,6 +130,14 @@
   // poste en arrière-plan : « Connexion en cours », puis « Vous êtes
   // connecté » avant d'ouvrir la gestion (demande de Julien, 12.11.2026).
   var erreur = document.getElementById("erreur");
+  // L'œil du mot de passe (téléphone) : on vérifie ce qu'on a tapé.
+  var oeil = document.getElementById("oeil"), pass = document.getElementById("pass");
+  oeil.addEventListener("click", function () {
+    var voir = pass.type === "password";
+    pass.type = voir ? "text" : "password";
+    oeil.setAttribute("aria-pressed", String(voir));
+    oeil.setAttribute("aria-label", voir ? "Masquer le mot de passe" : "Afficher le mot de passe");
+  });
   if (new URLSearchParams(location.search).has("erreur")) erreur.classList.add("visible");
   var formulaire = document.getElementById("formulaire");
   var bouton = document.getElementById("bouton");

@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="polices/polices.css">
 <style>
 html,body{margin:0;background:#0c1836}
+@media (max-width:760px){html,body{background:#ffffff}}
 *{box-sizing:border-box}
 a{color:#0c1836;text-decoration:underline;text-decoration-color:#d3d3df;text-underline-offset:3px}
 a:hover{color:#0c1836;text-decoration-color:#0c1836}
@@ -26,7 +27,8 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 <script src="donnees.js"></script>
 <script src="mouvement.js"></script>
 </helmet>
-<div style="display:flex;height:100vh;min-width:1180px;font-family:'FSP Poppins',system-ui,sans-serif;font-size:14px;line-height:1.5;color:#0c1836;background:#0c1836;overflow:hidden;position:relative">
+<div style="display:flex;height:{{ hRoot }};min-width:{{ minW }};font-family:'FSP Poppins',system-ui,sans-serif;font-size:14px;line-height:1.5;color:#0c1836;background:{{ bgRoot }};overflow:hidden;position:relative">
+<sc-if value="{{ ordi }}" hint-placeholder-val="{{ true }}">
 <sc-if value="{{ isCourtier }}" hint-placeholder-val="{{ false }}">
 <aside style="width:{{ sh.railW }}px;flex:none;display:flex;flex-direction:column;padding:32px 0 22px;color:#ffffff;overflow:hidden;transition:width .5s ease-in-out">
   <sc-if value="{{ sh.open }}" hint-placeholder-val="{{ true }}">
@@ -1595,11 +1597,320 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
 </div>
 </sc-if>
 
+</sc-if>
+
+<sc-if value="{{ mob }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;background:#ffffff;color:#0c1836;font-size:15px">
+
+  <div data-mp-scroll="1" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch">
+
+  <sc-if value="{{ mb.ecBiens }}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex;flex-direction:column;gap:16px;padding:calc(18px + env(safe-area-inset-top, 0px)) 20px 28px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <div style="display:flex;align-items:baseline;gap:10px;min-width:0"><span style="font-size:28px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ mb.titre }}</span><span style="font-size:15px;color:#626273">{{ mb.count }}</span></div>
+        <div style="display:flex;align-items:center;gap:10px;flex:none">
+          <sc-if value="{{ mb.canCreate }}"><button type="button" onClick="{{ mb.nouvelle }}" aria-label="Nouvelle annonce" style="width:44px;height:44px;border:0;border-radius:22px;background:#0c1836;color:#ffffff;display:flex;align-items:center;justify-content:center;padding:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></sc-if>
+          <button type="button" onClick="{{ mb.ouvrirCompte }}" aria-label="Compte et réglages" style="width:44px;height:44px;border:0;border-radius:22px;background:#e3efff url({{ mb.photoMoi }}) center top/cover;padding:0"></button>
+        </div>
+      </div>
+
+      <label style="display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:14px;background:#f3f5f9;color:#626273">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input type="search" value="{{ mb.q }}" onChange="{{ mb.setQ }}" placeholder="Bien, commune, référence" aria-label="Rechercher un bien" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:16px;color:#0c1836">
+      </label>
+
+      <div style="display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none">
+        <sc-for list="{{ mb.puces }}" as="p" hint-placeholder-count="4">
+          <button type="button" onClick="{{ p.go }}" style="flex:none;height:38px;padding:0 16px;border:0;border-radius:19px;background:{{ p.bg }};color:{{ p.fg }};font-size:14px;display:flex;align-items:center;gap:6px">{{ p.label }}<sc-if value="{{ p.hasN }}"><span style="color:{{ p.nfg }}">{{ p.n }}</span></sc-if></button>
+        </sc-for>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <button type="button" onClick="{{ mb.ouvrirFiltres }}" style="height:44px;padding:0;border:0;background:transparent;color:#0c1836;font-size:14px;display:flex;align-items:center;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>{{ mb.filtresLabel }}</button>
+        <button type="button" onClick="{{ mb.ouvrirFiltres }}" style="height:44px;padding:0;border:0;background:transparent;color:#0c1836;font-size:14px">{{ mb.triLabel }}</button>
+      </div>
+
+      <sc-if value="{{ mb.vide }}">
+        <div style="padding:60px 0;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;color:#626273">
+          Aucun bien ne correspond à ces filtres.
+          <button type="button" onClick="{{ mb.effacerTout }}" style="height:48px;padding:0 22px;border:0;border-radius:24px;background:#f3f5f9;color:#0c1836;font-size:15px">Effacer les filtres</button>
+        </div>
+      </sc-if>
+
+      <div style="display:flex;flex-direction:column;gap:28px">
+        <sc-for list="{{ mb.cards }}" as="c" hint-placeholder-count="2">
+          <div onClick="{{ c.go }}" role="link" style="display:flex;flex-direction:column;gap:12px;cursor:pointer">
+            <sc-if value="{{ c.hasPhoto }}"><div style="width:100%;aspect-ratio:16/10;border-radius:18px;background:#efeff3 url({{ c.photo }}) center/cover"></div></sc-if>
+            <sc-if value="{{ c.noPhoto }}"><div style="width:100%;aspect-ratio:16/10;border-radius:18px;background:#f3f5f9;display:flex;align-items:center;justify-content:center;color:#626273;font-size:14px">Sans photo</div></sc-if>
+            <div style="display:flex;flex-direction:column;gap:4px">
+              <span style="font-size:16px;font-weight:500;line-height:1.35">{{ c.titre }}</span>
+              <span style="display:flex;justify-content:space-between;gap:12px;font-size:14px"><span style="color:#626273">{{ c.loc }}</span><span style="font-weight:500;white-space:nowrap">{{ c.price }}</span></span>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mb.ecBloques }}">
+    <div style="display:flex;flex-direction:column;gap:20px;padding:calc(10px + env(safe-area-inset-top, 0px)) 20px 28px">
+      <button type="button" onClick="{{ mb.bq.retour }}" aria-label="Retour aux biens" style="width:44px;height:44px;margin-left:-12px;border:0;border-radius:22px;background:transparent;color:#0c1836;display:flex;align-items:center;justify-content:center;padding:0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+      <div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:28px;font-weight:500">Bloqués</span><span style="font-size:15px;color:#626273">{{ mb.bq.n }}</span></div>
+      <sc-if value="{{ mb.bq.vide }}"><div style="padding:60px 0;text-align:center;color:#626273">Aucun bien bloqué.</div></sc-if>
+      <sc-for list="{{ mb.bq.groupes }}" as="g" hint-placeholder-count="1">
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <span style="font-size:13px;font-weight:500;color:#626273">{{ g.nom }}</span>
+          <sc-for list="{{ g.biens }}" as="b" hint-placeholder-count="1">
+            <div style="display:flex;align-items:center;gap:14px;padding:12px;border-radius:18px;background:#f3f5f9">
+              <div onClick="{{ b.go }}" role="link" style="flex:1;min-width:0;display:flex;align-items:center;gap:14px;cursor:pointer">
+                <div style="width:64px;height:64px;flex:none;border-radius:12px;background:#e3e7ef url({{ b.photo }}) center/cover"></div>
+                <div style="min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:500;line-height:1.3">{{ b.titre }}</span><span style="font-size:13px;color:#626273">{{ b.loc }}</span></div>
+              </div>
+              <sc-if value="{{ b.peut }}"><button type="button" onClick="{{ b.debloquer }}" style="flex:none;height:44px;padding:0 16px;border:0;border-radius:22px;background:#0c1836;color:#ffffff;font-size:14px;font-weight:500">Débloquer</button></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mb.ecFiche }}">
+    <div style="padding-bottom:110px">
+      <div onClick="{{ mb.fi.suivante }}" style="position:relative;width:100%;aspect-ratio:4/3;background:#0c1836">
+        <sc-if value="{{ mb.fi.hasPhoto }}"><div style="position:absolute;inset:0;background:#0c1836 url({{ mb.fi.photo }}) center/cover;opacity:{{ mb.fi.op }}"></div></sc-if>
+        <button type="button" onClick="{{ mb.fi.retour }}" aria-label="Retour aux biens" style="position:absolute;top:calc(12px + env(safe-area-inset-top, 0px));left:16px;width:44px;height:44px;border:0;border-radius:22px;background:#ffffff;color:#0c1836;display:flex;align-items:center;justify-content:center;padding:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+        <sc-if value="{{ mb.fi.hasMenu }}"><button type="button" onClick="{{ mb.fi.ouvrirMenu }}" aria-label="Plus d’actions" style="position:absolute;top:calc(12px + env(safe-area-inset-top, 0px));right:16px;width:44px;height:44px;border:0;border-radius:22px;background:#ffffff;color:#0c1836;display:flex;align-items:center;justify-content:center;padding:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></sc-if>
+        <sc-if value="{{ mb.fi.masquee }}"><span style="position:absolute;left:16px;bottom:16px;height:30px;padding:0 12px;border-radius:15px;background:#ffffff;color:#0c1836;font-size:13px;font-weight:500;display:flex;align-items:center">Masquée du site</span></sc-if>
+        <sc-if value="{{ mb.fi.hasPos }}"><span style="position:absolute;right:16px;bottom:16px;height:28px;padding:0 12px;border-radius:14px;background:rgba(12,24,54,.72);color:#ffffff;font-size:12px;display:flex;align-items:center">{{ mb.fi.pos }}</span></sc-if>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:18px;padding:20px">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:22px;font-weight:500;line-height:1.3;letter-spacing:-.01em">{{ mb.fi.titre }}</span>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span style="font-size:14px;color:#626273">{{ mb.fi.sous }}</span><span style="font-size:17px;font-weight:500;white-space:nowrap">{{ mb.fi.prix }}</span></div>
+        </div>
+
+        <sc-if value="{{ mb.fi.hasChiffres }}">
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+            <sc-for list="{{ mb.fi.chiffres }}" as="x" hint-placeholder-count="3">
+              <div style="display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:#f3f5f9"><span style="font-size:16px;font-weight:500">{{ x.v }}</span><span style="font-size:12px;color:#626273">{{ x.l }}</span></div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+          <button type="button" onClick="{{ mb.fi.photos }}" style="position:relative;height:84px;padding:0;border:0;border-radius:14px;overflow:hidden;background:#0c1836 url({{ mb.fi.photo }}) center/cover">
+            <span style="position:absolute;inset:0;background:rgba(12,24,54,.45)"></span>
+            <span style="position:absolute;left:12px;bottom:10px;color:#ffffff;font-size:13px;font-weight:500">{{ mb.fi.nPhotos }}</span>
+          </button>
+          <button type="button" onClick="{{ mb.fi.ouvrirDocs }}" style="height:84px;padding:12px;border:0;border-radius:14px;background:#f3f5f9;color:#0c1836;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg>
+            <span style="font-size:13px">Documents</span>
+          </button>
+          <button type="button" onClick="{{ mb.fi.ouvrirVids }}" style="height:84px;padding:12px;border:0;border-radius:14px;background:#f3f5f9;color:#0c1836;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"></rect><path d="M16 10l5-3v10l-5-3"></path></svg>
+            <span style="font-size:13px">Vidéos</span>
+          </button>
+        </div>
+
+        <sc-if value="{{ mb.fi.hasLignes }}">
+          <div style="display:flex;flex-direction:column;border-radius:18px;background:#f3f5f9;padding:4px 0">
+            <sc-for list="{{ mb.fi.lignes }}" as="l" hint-placeholder-count="3">
+              <button type="button" onClick="{{ l.go }}" style="min-height:50px;padding:0 16px;border:0;background:transparent;color:#0c1836;display:flex;align-items:center;gap:12px;text-align:left">
+                <span style="flex:1;font-size:15px">{{ l.label }}</span>
+                <span style="font-size:14px;color:{{ l.fg }};max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ l.val }}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#626273" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+              </button>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ mb.fi.hasRech }}">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <span style="font-size:13px;font-weight:500;color:#626273">Recherches de clients</span>
+            <sc-for list="{{ mb.fi.rech }}" as="r" hint-placeholder-count="1">
+              <button type="button" onClick="{{ r.go }}" style="min-height:48px;padding:0 16px;border:0;border-radius:14px;background:#f3f5f9;color:#0c1836;font-size:15px;text-align:left">{{ r.nom }}</button>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mb.ecRecherches }}">
+    <sc-if value="{{ mb.rc.liste }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;flex-direction:column;gap:20px;padding:calc(18px + env(safe-area-inset-top, 0px)) 20px 28px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:28px;font-weight:500">Recherches</span><span style="font-size:15px;color:#626273">{{ mb.rc.n }}</span></div>
+          <button type="button" onClick="{{ mb.rc.nouvelle }}" aria-label="Nouvelle recherche" style="width:44px;height:44px;border:0;border-radius:22px;background:#0c1836;color:#ffffff;display:flex;align-items:center;justify-content:center;padding:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+        </div>
+        <sc-if value="{{ mb.rc.charge }}"><div style="padding:60px 0;text-align:center;color:#626273">Chargement…</div></sc-if>
+        <sc-if value="{{ mb.rc.vide }}"><div style="padding:60px 0;text-align:center;color:#626273">Aucune recherche.</div></sc-if>
+        <sc-for list="{{ mb.rc.list }}" as="r" hint-placeholder-count="2">
+          <div onClick="{{ r.go }}" role="link" style="display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:18px;background:#f3f5f9;cursor:pointer">
+            <span style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="font-size:16px;font-weight:500">{{ r.nom }}</span><span style="flex:none;height:28px;padding:0 12px;border-radius:14px;background:#ffffff;color:{{ r.nfg }};font-size:13px;font-weight:500;display:flex;align-items:center">{{ r.n }}</span></span>
+            <span style="font-size:14px;line-height:1.5;color:#626273">{{ r.crit }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{ mb.rc.detail }}">
+      <div style="display:flex;flex-direction:column;gap:20px;padding:calc(10px + env(safe-area-inset-top, 0px)) 20px 28px">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <button type="button" onClick="{{ mb.rc.r.retour }}" aria-label="Retour aux recherches" style="width:44px;height:44px;margin-left:-12px;border:0;border-radius:22px;background:transparent;color:#0c1836;display:flex;align-items:center;justify-content:center;padding:0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+          <button type="button" onClick="{{ mb.rc.r.modifier }}" style="height:44px;padding:0;border:0;background:transparent;color:#2a5db0;font-size:15px">Modifier</button>
+        </div>
+        <span style="font-size:26px;font-weight:500;line-height:1.25">{{ mb.rc.r.nom }}</span>
+        <sc-if value="{{ mb.rc.r.hasTel }}">
+          <div style="display:flex;gap:8px">
+            <a href="{{ mb.rc.r.tel }}" style="height:40px;padding:0 16px;border-radius:20px;background:#f3f5f9;color:#0c1836;font-size:14px;display:flex;align-items:center;text-decoration:none">Appeler</a>
+            <a href="{{ mb.rc.r.wa }}" target="_blank" rel="noopener" style="height:40px;padding:0 16px;border-radius:20px;background:#f3f5f9;color:#0c1836;font-size:14px;display:flex;align-items:center;text-decoration:none">WhatsApp</a>
+          </div>
+        </sc-if>
+        <sc-if value="{{ mb.rc.r.hasContact }}"><span style="font-size:14px;color:#626273">{{ mb.rc.r.contact }}</span></sc-if>
+        <div style="padding:16px;border-radius:16px;background:#e3efff;font-size:14px;line-height:1.55">{{ mb.rc.r.crit }}</div>
+        <sc-if value="{{ mb.rc.r.hasNotes }}"><span style="font-size:14px;line-height:1.55;color:#51515c">{{ mb.rc.r.notes }}</span></sc-if>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:17px;font-weight:500">Biens compatibles</span><span style="font-size:14px;color:#626273">{{ mb.rc.r.nBiens }}</span></div>
+          <div style="display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none">
+            <sc-for list="{{ mb.rc.r.biens }}" as="b" hint-placeholder-count="2">
+              <div onClick="{{ b.go }}" role="link" style="flex:none;width:220px;display:flex;flex-direction:column;gap:10px;cursor:pointer">
+                <div style="width:220px;height:150px;border-radius:16px;background:#efeff3 url({{ b.photo }}) center/cover"></div>
+                <span style="font-size:14px;font-weight:500;line-height:1.35">{{ b.titre }}</span>
+                <span style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span style="color:#626273">{{ b.loc }}</span><span style="font-weight:500">{{ b.price }}</span></span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <button type="button" onClick="{{ mb.rc.r.supprimer }}" style="align-self:flex-start;height:44px;padding:0;border:0;background:transparent;color:#b3261e;font-size:14px">Supprimer la recherche</button>
+      </div>
+    </sc-if>
+  </sc-if>
+
+  <sc-if value="{{ mb.ecAlix }}">
+    <sc-if value="{{ mb.al.liste }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;flex-direction:column;gap:18px;padding:calc(18px + env(safe-area-inset-top, 0px)) 20px 28px">
+        <span style="font-size:28px;font-weight:500">Alix</span>
+        <div style="display:flex;gap:8px">
+          <sc-for list="{{ mb.al.periodes }}" as="p" hint-placeholder-count="3"><button type="button" onClick="{{ p.click }}" style="height:38px;padding:0 14px;border:0;border-radius:19px;background:{{ p.bg }};color:{{ p.fg }};font-size:14px">{{ p.l }}</button></sc-for>
+        </div>
+        <sc-if value="{{ mb.al.charge }}"><div style="padding:60px 0;text-align:center;color:#626273">Chargement…</div></sc-if>
+        <sc-if value="{{ mb.al.hasErreur }}"><div style="padding:60px 0;text-align:center;color:#b3261e">{{ mb.al.erreur }}</div></sc-if>
+        <sc-if value="{{ mb.al.vide }}"><div style="padding:60px 0;text-align:center;color:#626273">Personne n’a écrit à Alix sur cette période.</div></sc-if>
+        <sc-for list="{{ mb.al.list }}" as="p" hint-placeholder-count="3">
+          <div onClick="{{ p.go }}" role="link" style="display:flex;gap:14px;padding:10px 0;cursor:pointer">
+            <span aria-hidden="true" style="flex:none;width:44px;height:44px;border-radius:22px;background:#e3efff;color:#2a5db0;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center">{{ p.ini }}</span>
+            <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:500">{{ p.nom }}</span><span style="font-size:13px;color:#626273">{{ p.numero }}</span><span style="font-size:13px;color:#626273">{{ p.quand }}</span></span>
+          </div>
+        </sc-for>
+        <sc-if value="{{ mb.al.plus }}"><span style="font-size:13px;color:#626273">{{ mb.al.plusTxt }}</span></sc-if>
+      </div>
+    </sc-if>
+    <sc-if value="{{ mb.al.detail }}">
+      <div style="display:flex;flex-direction:column;gap:16px;padding:calc(10px + env(safe-area-inset-top, 0px)) 20px 28px">
+        <button type="button" onClick="{{ mb.al.p.retour }}" aria-label="Retour à l’activité d’Alix" style="width:44px;height:44px;margin-left:-12px;border:0;border-radius:22px;background:transparent;color:#0c1836;display:flex;align-items:center;justify-content:center;padding:0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+        <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:26px;font-weight:500">{{ mb.al.p.nom }}</span><span style="font-size:14px;color:#626273">{{ mb.al.p.numero }}</span></div>
+        <div style="display:flex;gap:8px">
+          <a href="{{ mb.al.p.tel }}" style="height:40px;padding:0 16px;border-radius:20px;background:#f3f5f9;color:#0c1836;font-size:14px;display:flex;align-items:center;text-decoration:none">Appeler</a>
+          <a href="{{ mb.al.p.wa }}" target="_blank" rel="noopener" style="height:40px;padding:0 16px;border-radius:20px;background:#f3f5f9;color:#0c1836;font-size:14px;display:flex;align-items:center;text-decoration:none">WhatsApp</a>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;padding-top:8px">
+          <sc-for list="{{ mb.al.p.extraits }}" as="m" hint-placeholder-count="3">
+            <sc-if value="{{ m.client }}"><div style="align-self:flex-start;max-width:80%;padding:12px 14px;border-radius:18px 18px 18px 6px;background:#f3f5f9;font-size:14px;line-height:1.45">{{ m.texte }}<span style="display:block;margin-top:4px;font-size:11px;color:#626273">{{ m.quand }}</span></div></sc-if>
+            <sc-if value="{{ m.alix }}"><div style="align-self:flex-end;max-width:80%;padding:12px 14px;border-radius:18px 18px 6px 18px;background:#0c1836;color:#ffffff;font-size:14px;line-height:1.45">{{ m.texte }}<span style="display:block;margin-top:4px;font-size:11px;color:#b9c4dc">{{ m.quand }}</span></div></sc-if>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+  </sc-if>
+
+  </div>
+
+  <sc-if value="{{ mb.ecFiche }}">
+    <sc-if value="{{ mb.fi.hasCta }}">
+      <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 20px calc(20px + env(safe-area-inset-bottom, 0px));background:#ffffff;box-shadow:0 -10px 30px rgba(12,24,54,.06);z-index:5">
+        <button type="button" onClick="{{ mb.fi.agir }}" style="width:100%;height:52px;border:0;border-radius:26px;background:#0c1836;color:#ffffff;font-size:15px;font-weight:500">{{ mb.fi.cta }}</button>
+      </div>
+    </sc-if>
+  </sc-if>
+
+  <sc-if value="{{ mb.avecOnglets }}" hint-placeholder-val="{{ true }}">
+    <nav aria-label="Navigation" style="flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));padding:8px 12px calc(10px + env(safe-area-inset-bottom, 0px));background:#ffffff;box-shadow:0 -10px 30px rgba(12,24,54,.06)">
+      <sc-for list="{{ mb.tabs }}" as="t" hint-placeholder-count="3">
+        <button type="button" onClick="{{ t.go }}" style="height:56px;border:0;background:transparent;color:{{ t.fg }};font-size:12px;font-weight:{{ t.fw }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.ic }}"></path></svg>{{ t.label }}</button>
+      </sc-for>
+    </nav>
+  </sc-if>
+
+  <sc-if value="{{ mb.fi.menuOuvert }}">
+    <div onClick="{{ mb.fi.fermerMenu }}" style="position:fixed;inset:0;background:rgba(12,24,54,.45);z-index:40;display:flex;align-items:flex-end">
+      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Actions sur le bien" style="width:100%;padding:10px 16px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:4px">
+        <span aria-hidden="true" style="align-self:center;width:40px;height:5px;border-radius:3px;background:#d6dbe6;margin-bottom:8px"></span>
+        <sc-for list="{{ mb.fi.menu }}" as="a" hint-placeholder-count="4">
+          <sc-if value="{{ a.isBouton }}"><button type="button" onClick="{{ a.go }}" style="min-height:54px;padding:8px 16px;border:0;border-radius:14px;background:#f3f5f9;color:{{ a.fg }};font-size:15px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px">{{ a.label }}<sc-if value="{{ a.hasSub }}"><span style="font-size:13px;color:#626273">{{ a.sub }}</span></sc-if></button></sc-if>
+          <sc-if value="{{ a.isLien }}"><a href="{{ a.href }}" target="_blank" rel="noopener" style="min-height:54px;padding:8px 16px;border-radius:14px;background:#f3f5f9;color:#0c1836;font-size:15px;display:flex;align-items:center;text-decoration:none">{{ a.label }}</a></sc-if>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mb.fi.feuilleDocs }}">
+    <div onClick="{{ mb.ferme }}" style="position:fixed;inset:0;background:rgba(12,24,54,.45);z-index:40;display:flex;align-items:flex-end">
+      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Documents" style="width:100%;padding:10px 20px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:10px">
+        <span aria-hidden="true" style="align-self:center;width:40px;height:5px;border-radius:3px;background:#d6dbe6"></span>
+        <span style="font-size:22px;font-weight:500">Documents</span>
+        <sc-if value="{{ mb.fi.hasDocs }}"><sc-for list="{{ mb.fi.docs }}" as="d" hint-placeholder-count="2"><a href="{{ d.href }}" target="_blank" rel="noopener" style="min-height:54px;padding:0 16px;border-radius:14px;background:#f3f5f9;color:#0c1836;font-size:15px;display:flex;align-items:center;gap:12px;text-decoration:none"><span style="width:36px;height:36px;border-radius:9px;background:#ffffff;color:#2a5db0;font-size:11px;font-weight:500;display:flex;align-items:center;justify-content:center">PDF</span>{{ d.titre }}</a></sc-for></sc-if>
+        <sc-if value="{{ mb.fi.peutGerer }}"><button type="button" onClick="{{ mb.fi.ajouterDoc }}" style="height:52px;margin-top:8px;border:0;border-radius:26px;background:#0c1836;color:#ffffff;font-size:15px;font-weight:500">Ajouter un PDF</button></sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mb.fi.feuilleVids }}">
+    <div onClick="{{ mb.ferme }}" style="position:fixed;inset:0;background:rgba(12,24,54,.45);z-index:40;display:flex;align-items:flex-end">
+      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Vidéos" style="width:100%;padding:10px 20px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:10px">
+        <span aria-hidden="true" style="align-self:center;width:40px;height:5px;border-radius:3px;background:#d6dbe6"></span>
+        <span style="font-size:22px;font-weight:500">Vidéos</span>
+        <sc-if value="{{ mb.fi.hasVids }}"><sc-for list="{{ mb.fi.vids }}" as="x" hint-placeholder-count="1"><div style="min-height:54px;padding:0 8px 0 16px;border-radius:14px;background:#f3f5f9;display:flex;align-items:center;gap:12px"><span style="flex:1;font-size:15px">{{ x.titre }}</span><sc-if value="{{ mb.fi.peutGerer }}"><button type="button" onClick="{{ x.retirer }}" style="height:44px;padding:0 14px;border:0;border-radius:22px;background:#ffffff;color:#0c1836;font-size:14px">Retirer</button></sc-if></div></sc-for></sc-if>
+        <sc-if value="{{ mb.fi.peutGerer }}"><button type="button" onClick="{{ mb.fi.ajouterVid }}" style="height:52px;margin-top:8px;border:0;border-radius:26px;background:#0c1836;color:#ffffff;font-size:15px;font-weight:500">Ajouter une vidéo</button></sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mb.filtres }}">
+    <div onClick="{{ mb.ferme }}" style="position:fixed;inset:0;background:rgba(12,24,54,.45);z-index:40;display:flex;align-items:flex-end">
+      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Filtres" style="width:100%;max-height:88dvh;padding:10px 0 calc(20px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:12px">
+        <span aria-hidden="true" style="flex:none;align-self:center;width:40px;height:5px;border-radius:3px;background:#d6dbe6"></span>
+        <div style="flex:1;min-height:0;overflow-y:auto;padding:0 20px 4px;display:flex;flex-direction:column;gap:22px">
+        <div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:22px;font-weight:500">Filtres</span><button type="button" onClick="{{ mb.effacer }}" style="height:44px;padding:0;border:0;background:transparent;color:#2a5db0;font-size:15px">Effacer</button></div>
+        <div style="display:flex;flex-direction:column;gap:10px"><span style="font-size:13px;font-weight:500;color:#626273">Type</span><div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ mb.types }}" as="o" hint-placeholder-count="5"><button type="button" onClick="{{ o.go }}" style="height:38px;padding:0 16px;border:0;border-radius:19px;background:{{ o.bg }};color:{{ o.fg }};font-size:14px">{{ o.label }}</button></sc-for></div></div>
+        <div style="display:flex;flex-direction:column;gap:10px"><span style="font-size:13px;font-weight:500;color:#626273">Transaction</span><div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ mb.ventes }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.go }}" style="height:38px;padding:0 16px;border:0;border-radius:19px;background:{{ o.bg }};color:{{ o.fg }};font-size:14px">{{ o.label }}</button></sc-for></div></div>
+        <div style="display:flex;flex-direction:column;gap:10px"><span style="font-size:13px;font-weight:500;color:#626273">Commune</span><div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ mb.coms }}" as="o" hint-placeholder-count="5"><button type="button" onClick="{{ o.go }}" style="height:38px;padding:0 16px;border:0;border-radius:19px;background:{{ o.bg }};color:{{ o.fg }};font-size:14px">{{ o.label }}</button></sc-for></div></div>
+        <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;font-weight:500;color:#626273;margin-bottom:4px">Trier par</span><sc-for list="{{ mb.tris }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.go }}" style="height:44px;padding:0;border:0;background:transparent;color:#0c1836;font-size:15px;display:flex;align-items:center;justify-content:space-between">{{ o.label }}<sc-if value="{{ o.on }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2a5db0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></button></sc-for></div>
+        </div>
+        <button type="button" onClick="{{ mb.ferme }}" style="flex:none;height:52px;margin:0 20px;border:0;border-radius:26px;background:#0c1836;color:#ffffff;font-size:15px;font-weight:500">Voir les biens</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mb.compte }}">
+    <div onClick="{{ mb.ferme }}" style="position:fixed;inset:0;background:rgba(12,24,54,.45);z-index:40;display:flex;align-items:flex-end">
+      <div onClick="{{ mb.stop }}" role="dialog" aria-label="Compte" style="width:100%;padding:10px 16px calc(24px + env(safe-area-inset-bottom, 0px));border-radius:24px 24px 0 0;background:#ffffff;display:flex;flex-direction:column;gap:6px">
+        <span aria-hidden="true" style="align-self:center;width:40px;height:5px;border-radius:3px;background:#d6dbe6;margin-bottom:8px"></span>
+        <span style="font-size:20px;font-weight:500;padding:0 4px 10px">{{ mb.nomMoi }}</span>
+        <sc-if value="{{ mb.hasReglages }}"><button type="button" onClick="{{ mb.reglages }}" style="min-height:54px;padding:0 16px;border:0;border-radius:14px;background:#f3f5f9;color:#0c1836;font-size:15px;text-align:left">Réglages</button></sc-if>
+        <a href="/gestion/deconnexion" style="min-height:54px;padding:0 16px;border-radius:14px;background:#f3f5f9;color:#0c1836;font-size:15px;display:flex;align-items:center;text-decoration:none">Déconnexion</a>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+</sc-if>
+
 <sc-if value="{{ md.open }}">
-<div onClick="{{ md.close }}" style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(12,24,54,.5);display:flex;align-items:center;justify-content:center;z-index:50;padding:24px">
-  <div onClick="{{ md.stop }}" style="width:{{ md.w }};max-width:100%;height:{{ md.h }};max-height:92vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 30px 80px rgba(12,24,54,.3)">
-    <div style="padding:{{ md.tp }} 32px 6px;max-width:{{ md.fw }};margin:0 auto">
-      <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:36px;font-weight:400;letter-spacing:-.01em;color:#0c1836;line-height:1.2">{{ md.title }}</div>
+<div onClick="{{ md.close }}" style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(12,24,54,.5);display:flex;align-items:{{ md.ai }};justify-content:center;z-index:50;padding:{{ md.op }}">
+  <div data-mp-fenetre="1" onClick="{{ md.stop }}" style="width:{{ md.w }};max-width:100%;height:{{ md.h }};max-height:{{ md.mh }};overflow:auto;background:#fff;border-radius:{{ md.br }};box-shadow:0 30px 80px rgba(12,24,54,.3)">
+    <div style="padding:{{ md.tp }} {{ md.px }} 6px;max-width:{{ md.fw }};margin:0 auto">
+      <div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:{{ md.tfs }};font-weight:400;letter-spacing:-.01em;color:#0c1836;line-height:1.2">{{ md.title }}</div>
       <sc-if value="{{ md.hasSub }}"><div style="color:#787887;margin-top:4px">{{ md.sub }}</div></sc-if>
     </div>
     <sc-if value="{{ md.hasThumbs }}">
@@ -1613,7 +1924,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
       </div>
     </sc-if>
     <sc-if value="{{ md.showForm }}">
-      <div style="padding:18px 32px 8px;display:grid;grid-template-columns:{{ md.cols }};gap:18px;max-width:{{ md.fw }};margin:0 auto">
+      <div style="padding:18px {{ md.px }} 8px;display:grid;grid-template-columns:{{ md.cols }};gap:18px;max-width:{{ md.fw }};margin:0 auto">
         <sc-for list="{{ md.fields }}" as="f" hint-placeholder-count="4">
           <div style="grid-column:{{ f.col }};min-width:0">
             <sc-if value="{{ f.isSection }}"><div style="font-family:'FSP Poppins',system-ui,sans-serif;font-size:28px;line-height:1.2;letter-spacing:-.01em;padding-top:22px">{{ f.titre }}</div></sc-if>
@@ -1639,7 +1950,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
               </div>
               <input id="mpg-photos" type="file" multiple="{{ f.isPhotos }}" accept="image/jpeg,image/png,image/webp" onChange="{{ f.choose }}" style="display:none">
               <sc-if value="{{ f.hasPhotos }}">
-                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:16px">
+                <div style="display:grid;grid-template-columns:{{ md.phCols }};gap:14px;margin-top:16px">
                   <sc-for list="{{ f.photos }}" as="p" hint-placeholder-count="3">
                     <div draggable="true" onDragStart="{{ p.drag }}" onDragOver="{{ p.over }}" onDrop="{{ p.drop }}" onDragEnd="{{ p.end }}" style="border-radius:14px;background:#ffffff;padding:8px;cursor:grab;opacity:{{ p.op }};box-shadow:{{ p.sh }};transition:opacity .25s ease-in-out,box-shadow .25s ease-in-out">
                       <div style="position:relative;aspect-ratio:4/3;border-radius:10px;background:#efeff3 url({{ p.url }}) center/cover">
@@ -1699,7 +2010,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
       </div>
     </sc-if>
     <sc-if value="{{ md.showRes }}">
-      <div style="padding:18px 32px 8px">
+      <div style="padding:18px {{ md.px }} 8px">
         <div style="background:#e3efff;color:#0c1836;border-radius:12px;padding:16px 18px;font-weight:500">{{ md.res.title }}</div>
         <div style="margin-top:14px;color:#51515c">{{ md.res.text }}</div>
         <sc-if value="{{ md.res.hasLink }}">
@@ -1710,16 +2021,16 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         </sc-if>
       </div>
     </sc-if>
-    <div style="display:flex;justify-content:flex-end;gap:12px;padding:22px 32px 28px;position:sticky;bottom:0;background:#ffffff;max-width:{{ md.fw }};margin:0 auto">
-      <sc-if value="{{ md.hasAnnuler }}"><button onClick="{{ md.close }}" style="height:44px;padding:0 22px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">Annuler</button></sc-if>
-      <button onClick="{{ md.onCta }}" style="height:44px;padding:0 26px;border:0;border-radius:99px;font-weight:500;background:{{ md.ctaBg }};color:#ffffff">{{ md.cta }}</button>
+    <div style="display:flex;flex-direction:{{ md.fdir }};justify-content:flex-end;gap:12px;padding:22px {{ md.px }} {{ md.pb }};position:sticky;bottom:0;background:#ffffff;max-width:{{ md.fw }};margin:0 auto">
+      <sc-if value="{{ md.hasAnnuler }}"><button onClick="{{ md.annuler }}" style="width:{{ md.bw }};height:{{ md.bh }};padding:0 22px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">{{ md.annulerLabel }}</button></sc-if>
+      <button onClick="{{ md.onCta }}" style="width:{{ md.bw }};height:{{ md.bh }};padding:0 26px;border:0;border-radius:99px;font-weight:500;background:{{ md.ctaBg }};color:#ffffff">{{ md.cta }}</button>
     </div>
   </div>
 </div>
 </sc-if>
 
 <sc-if value="{{ hasToast }}">
-<div style="position:fixed;left:50%;bottom:32px;transform:translateX(-50%);background:#0c1836;color:#ffffff;padding:14px 24px;border-radius:12px;box-shadow:0 12px 40px rgba(12,24,54,.35);z-index:60;max-width:560px">{{ toast }}</div>
+<div style="position:fixed;{{ toastPos }};background:#0c1836;color:#ffffff;padding:14px 24px;border-radius:12px;box-shadow:0 12px 40px rgba(12,24,54,.35);z-index:60;max-width:560px">{{ toast }}</div>
 </sc-if>
 </div>
 </x-dc>
@@ -1775,6 +2086,13 @@ class Component extends DCLogic {
 
   componentDidMount() {
     try { if (localStorage.getItem('mpg-rail') === '0') this.setState({rail:false}); } catch (e) {}
+    // Le téléphone (Greg, 15 et 16.11.2026) : sous 760 px, la gestion passe à son interface d'une colonne.
+    try {
+      this._mq = window.matchMedia('(max-width: 760px)');
+      this._mqFn = () => this.setState({mob:this._mq.matches});
+      this._mqFn();
+      if (this._mq.addEventListener) this._mq.addEventListener('change', this._mqFn); else this._mq.addListener(this._mqFn);
+    } catch (e) {}
     const q = new URLSearchParams(location.search), emb = q.get('embed') === '1';
     if (emb) {
       this._mpMsg = e => { const m = e.data; if (m && m.t === 'mp') this.mpApply(m); };
@@ -2093,6 +2411,11 @@ class Component extends DCLogic {
       if (v.isStatsOld) v.so = this.vStatsOld();
     } else { v.pr = this.vProprio(); }
     v.md = this.vModal();
+    // Sur téléphone, l'interface d'une colonne remplace celle de l'ordinateur ; les fenêtres restent communes.
+    v.mob = !!s.mob && s.role === 'courtier'; v.ordi = !v.mob;
+    v.minW = v.mob ? '0' : '1180px'; v.hRoot = v.mob ? '100dvh' : '100vh'; v.bgRoot = v.mob ? '#ffffff' : '#0c1836';
+    v.toastPos = v.mob ? 'left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom, 0px));transform:none' : 'left:50%;bottom:32px;transform:translateX(-50%)';
+    if (v.mob) v.mb = this.vMobile();
     return v;
   }
 
@@ -2750,6 +3073,135 @@ class Component extends DCLogic {
     };
   }
 
+  // La gestion sur téléphone (Greg, 15 et 16.11.2026 ; maquette validée par Julien le 17.11.2026) : une colonne,
+  // trois onglets (Biens, Recherches, Alix), la fiche d'un bien en haut, ses actions dans un menu « ⋯ ». Les données
+  // viennent des vues de l'ordinateur, et les fenêtres (formulaires, confirmations) sont les mêmes, en feuille du bas.
+  vMobile() {
+    const s = this.state, G = window.MPG_GESTION, alix = this.peutVoirAlix();
+    const IC = {biens:'M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z', recherches:'M9 8a3.5 3.5 0 1 0 0-.01M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2', alix:'M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z'};
+    const vw = s.ficheId ? 'portfolio' : s.view;
+    const onglet = vw === 'recherches' ? 'recherches' : vw === 'alix' && alix ? 'alix' : 'biens';
+    const aller = vue => { this.go(vue); this.setState({rOpen:null, jrOpen:null, mbFeuille:null}); const e = this.defilement(); if (e) e.scrollTop = 0; };
+    const tabs = [['biens', 'Biens', () => aller('portfolio')], ['recherches', 'Recherches', () => aller('recherches')], ...(alix ? [['alix', 'Alix', () => aller('alix')]] : [])]
+      .map(([id, label, go]) => ({label, ic:IC[id], fg:onglet === id ? '#0c1836' : '#626273', fw:onglet === id ? 500 : 400, go}));
+    const ferme = () => this.setState({mbFeuille:null});
+    const v = {tabs, feuille:s.mbFeuille || '', ferme, stop:e => e.stopPropagation(),
+      ecFiche:!!s.ficheId, ecBloques:!s.ficheId && vw === 'bloques', ecRecherches:!s.ficheId && onglet === 'recherches',
+      ecAlix:!s.ficheId && onglet === 'alix'};
+    v.ecBiens = !v.ecFiche && !v.ecBloques && !v.ecRecherches && !v.ecAlix;
+    v.fi = {menuOuvert:false, feuilleDocs:false, feuilleVids:false}; v.rc = {}; v.al = {}; v.bq = {};
+    v.avecOnglets = !v.ecFiche;
+    v.compte = s.mbFeuille === 'compte';
+    v.hasReglages = !!G && G.moi.via !== 'alix';
+    v.reglages = () => { this.setState({mbFeuille:null}); this.openModal('reglages'); };
+    v.ouvrirCompte = () => this.setState({mbFeuille:'compte'});
+    v.photoMoi = (this.cour(s.me) || {}).photo || '';
+    v.nomMoi = (this.cour(s.me) || {}).nom || '';
+
+    if (v.ecBiens) {
+      const pf = this.vPortfolio();
+      const enPf = this.all().filter(d => this.inScope(d.agent) && ['Mandat signé','En commercialisation','Offre en cours','Masquée'].includes(d.stage));
+      const pays = [...new Set(enPf.map(d => d.pays).filter(Boolean))].sort((a, b) => (a === 'Suisse' ? -1 : b === 'Suisse' ? 1 : a.localeCompare(b, 'fr')));
+      const puce = (label, n, on, go) => ({label, n, hasN:n != null, bg:on ? '#0c1836' : '#f3f5f9', fg:on ? '#ffffff' : '#0c1836', nfg:on ? '#b9c4dc' : '#626273', go});
+      const nBloques = this.all().filter(d => d.masquee && this.inScope(d.agent)).length;
+      v.puces = [puce('Tous', enPf.length, !s.fPays, () => this.setState({fPays:'', fCom:''})),
+        ...pays.map(p => puce(p, enPf.filter(d => d.pays === p).length, s.fPays === p, () => this.setState({fPays:p, fCom:''}))),
+        ...(nBloques ? [puce('Bloqués', nBloques, false, () => this.go('bloques'))] : [])];
+      v.titre = s.q ? 'Recherche' : s.fPays || 'Tous les biens';
+      v.count = pf.count;
+      v.q = s.q;
+      v.setQ = e => this.setState({q:e.target.value, view:'portfolio', ficheId:null});
+      v.cards = pf.cards.map(c => ({titre:c.titre, loc:c.loc, price:c.price, photo:c.photo, hasPhoto:c.hasPhoto, noPhoto:c.noPhoto, go:() => this.openFiche(c.id)}));
+      v.vide = !pf.count;
+      v.canCreate = pf.canCreate; v.nouvelle = pf.newAnnonce;
+      const tris = [['recent', 'Les plus récents'], ['prix', 'Prix décroissant'], ['surface', 'Surface décroissante']];
+      v.triLabel = (tris.find(t => t[0] === s.sort) || tris[0])[1];
+      const nFiltres = [s.fCat, s.fSale, s.fCom].filter(Boolean).length;
+      v.filtresLabel = nFiltres ? 'Filtres (' + nFiltres + ')' : 'Filtres';
+      v.ouvrirFiltres = () => this.setState({mbFeuille:'filtres'});
+      v.filtres = s.mbFeuille === 'filtres';
+      const choix = (on, go, label) => ({label, bg:on ? '#0c1836' : '#f3f5f9', fg:on ? '#ffffff' : '#0c1836', go});
+      v.types = [['Villa','Villas'],['Appartement','Appartements'],['Attique','Attiques'],['Immeuble','Immeubles'],['Terrain','Terrains']]
+        .map(([k, l]) => choix(s.fCat === k, () => this.setState({fCat:s.fCat === k ? '' : k}), l));
+      v.ventes = [['','Toutes'],['V','À vendre'],['L','À louer']].map(([k, l]) => choix(s.fSale === k, () => this.setState({fSale:k}), l));
+      v.coms = pf.coms.map(c => choix(s.fCom === c, () => this.setState({fCom:s.fCom === c ? '' : c}), c));
+      v.tris = tris.map(([k, l]) => ({label:l, on:s.sort === k, go:() => this.setState({sort:k})}));
+      v.effacer = () => this.setState({fCat:'', fSale:'', fCom:'', sort:'recent'});
+      v.effacerTout = () => this.setState({fCat:'', fSale:'', fCom:'', q:''});
+    }
+
+    if (v.ecBloques) {
+      const bq = this.vBloques();
+      v.bq = {vide:bq.vide, n:bq.vide ? '' : String(bq.groupes.reduce((n, g) => n + g.biens.length, 0)),
+        groupes:bq.groupes.map(g => ({nom:g.nom, biens:g.biens.map(b => ({titre:b.titre, loc:b.loc, photo:b.photo, hasPhoto:!!b.photo, go:b.go, debloquer:b.debloquer, peut:b.peut}))})),
+        retour:() => this.go('portfolio')};
+    }
+
+    if (v.ecFiche) {
+      const fi = this.vFiche(), f = this.get(s.ficheId) || {};
+      const nPh = (fi.thumbs || []).length;
+      const chiffres = (fi.specs || []).filter(x => ['Surface','Chambres','Terrain'].includes(x.l) && x.v && x.v !== '—')
+        .map(x => ({v:x.v, l:{Surface:'habitables', Chambres:'chambres', Terrain:'de terrain'}[x.l]})).slice(0, 3);
+      const lien = fi.siteHref || '';
+      const partager = () => {
+        if (!lien) return;
+        if (navigator.share) { navigator.share({title:fi.titre, url:lien}).catch(() => {}); return; }
+        (G && G.copierTexte ? G.copierTexte(lien) : Promise.reject()).then(() => this.say('Lien copié.')).catch(() => this.say('La copie n’a pas abouti.'));
+      };
+      const menu = [
+        ...(fi.canEdit ? [{label:'Modifier l’annonce', sub:'', fg:'#0c1836', go:() => { this.setState({menu:false}); fi.editAnnonce(); }}] : []),
+        ...(fi.canAfficher ? [{label:'Afficher sur le site', sub:'Elle revient sur le site', fg:'#0c1836', go:() => { this.setState({menu:false}); fi.afficher(); }}] : []),
+        ...(fi.hasSite ? [{label:'Voir sur le site', sub:'', fg:'#0c1836', href:lien, isLien:true}] : []),
+        ...(fi.actions || [])
+      ].map(a => Object.assign({isLien:false, href:'', go:null}, a, {hasSub:!!a.sub, isBouton:!a.isLien}));
+      v.fi = {op:fi.canAfficher ? .45 : 1, titre:fi.titre, sous:[f.commune, fi.ref ? 'réf. ' + fi.ref : ''].filter(Boolean).join(', '), prix:fi.priceTxt,
+        photo:fi.photo, hasPhoto:!!fi.hasPhoto, noPhoto:!fi.hasPhoto, pos:fi.pos, hasPos:nPh > 1,
+        suivante:() => this.setState({photo:nPh ? (Math.min(s.photo, nPh - 1) + 1) % nPh : 0}),
+        retour:e => { if (e) e.stopPropagation(); fi.back(); }, ouvrirMenu:e => { if (e) e.stopPropagation(); this.setState({menu:true}); }, menuOuvert:!!s.menu, fermerMenu:() => this.setState({menu:false}), menu,
+        hasMenu:menu.length > 0, masquee:!!fi.canAfficher, chiffres, hasChiffres:chiffres.length > 0,
+        nPhotos:nPh + (nPh > 1 ? ' photos' : ' photo'), photos:fi.canAddPh || (fi.canEdit && !nPh) ? fi.addPhotos : () => {},
+        nDocs:(fi.docs || []).length, docs:(fi.docs || []).map(d => ({titre:d.titre, href:d.href})), hasDocs:(fi.docs || []).length > 0,
+        ouvrirDocs:() => this.setState({mbFeuille:'docs'}), feuilleDocs:s.mbFeuille === 'docs', ajouterDoc:() => { ferme(); fi.addDoc(); },
+        nVids:(fi.vids || []).length, vids:(fi.vids || []).map(x => ({titre:x.titre, retirer:() => { ferme(); x.retirer(); }})), hasVids:(fi.vids || []).length > 0,
+        ouvrirVids:() => this.setState({mbFeuille:'vids'}), feuilleVids:s.mbFeuille === 'vids', ajouterVid:() => { ferme(); fi.addVid(); },
+        peutGerer:!!fi.canEdit, lignes:[
+          ...(fi.canEdit ? [{label:'Annonce', val:'Français, English', fg:'#626273', go:fi.editAnnonce}] : []),
+          ...(fi.hasPrive ? [{label:'Propriétaire', val:(fi.proprio || [])[0] === 'Non renseigné' ? 'À renseigner' : (fi.proprio || [])[0], fg:(fi.proprio || [])[0] === 'Non renseigné' ? '#2a5db0' : '#626273', go:fi.editProprio},
+            {label:'Mandat', val:(fi.partage || [])[0] || 'En direct', fg:'#626273', go:fi.editPartage}] : []),
+          ...(fi.canGerer && !fi.canAfficher ? [{label:'Accès', val:fi.accesLabel === 'Accès privé' ? 'Privé' : 'Public', fg:'#626273', go:fi.acces}] : [])
+        ],
+        rech:(fi.rech || []).map(r => ({nom:r.nom, go:r.go})), hasRech:!!fi.hasRech,
+        cta:fi.canAfficher ? 'Afficher sur le site' : 'Partager le bien', hasCta:!!(fi.canAfficher || lien), agir:fi.canAfficher ? fi.afficher : partager};
+      v.fi.hasLignes = v.fi.lignes.length > 0;
+    }
+
+    if (v.ecRecherches) {
+      const rc = this.vRecherches(), cli = s.cli || {recherches:[]};
+      const ouverte = rc.list.find(r => r.open);
+      v.rc = {charge:rc.charge, vide:rc.vide, n:rc.charge ? '' : String(rc.list.length), nouvelle:rc.nouvelle,
+        list:rc.list.map(r => ({nom:r.nom, crit:r.crit, n:r.n, nfg:r.n === 'Aucun bien' ? '#626273' : '#2a5db0', go:r.toggle})),
+        liste:!ouverte, detail:!!ouverte};
+      if (ouverte) {
+        const brute = cli.recherches.find(x => x.id === s.rOpen) || {};
+        const tel = String((brute.client || {}).telephone || '').replace(/[^\d+]/g, '');
+        v.rc.r = {nom:ouverte.nom, crit:ouverte.crit, notes:ouverte.notes, hasNotes:ouverte.hasNotes, contact:ouverte.contact, hasContact:ouverte.hasContact,
+          hasTel:!!tel, tel:'tel:' + tel, wa:'https://wa.me/' + tel.replace(/^\+/, ''),
+          biens:ouverte.biens.map(b => ({titre:b.titre, loc:b.loc, price:b.price, photo:b.photo, hasPhoto:!!b.photo, go:b.go})), hasBiens:ouverte.biens.length > 0,
+          nBiens:String(ouverte.biens.length), modifier:ouverte.modifier, supprimer:ouverte.supprimer, retour:ouverte.toggle};
+      }
+    }
+
+    if (v.ecAlix) {
+      const al = this.vAlix(), ouverte = al.list.find(p => p.open);
+      v.al = {charge:al.charge, vide:al.vide, hasErreur:al.hasErreur, erreur:al.erreur, periodes:al.periodes,
+        list:al.list.map(p => ({nom:p.nom, numero:p.numero, quand:p.quand, ini:String(p.nom || '').split(/\s+/).map(x => x[0] || '').join('').slice(0, 2).toUpperCase(), go:p.toggle})),
+        liste:!ouverte, detail:!!ouverte, plus:al.plus, plusTxt:al.plusTxt};
+      if (ouverte) v.al.p = {nom:ouverte.nom, numero:ouverte.numero, tel:ouverte.tel, wa:ouverte.wa, retour:ouverte.toggle,
+        extraits:ouverte.extraits.map(m => ({texte:m.texte, quand:(m.qui === 'Alix' ? 'Alix, ' : '') + m.quand, alix:m.qui === 'Alix', client:m.qui !== 'Alix'}))};
+    }
+    return v;
+  }
+
   vModal() {
     const s = this.state, m = s.modal; if (!m) return {open:false};
     const D = this.D(), T = this.T(), f = s.form, me = this.cour(s.me);
@@ -3086,14 +3538,14 @@ class Component extends DCLogic {
           onCta:() => { this.setForm('enCours', true); G.ajouterVideo(m.bien, f.fichier, f.titre, f.titreEn).then(r => fini(r, 'Vidéo ajoutée. Le site sera à jour dans quelques minutes.')).catch(echec); }};
       }
       if (m.kind === 'retirerVideo') {
-        cfg = {title:'Retirer la vidéo ?', sub:m.titre + (b ? ', ' + b.titre : ''), danger:true, cta:f.enCours ? 'Retrait…' : 'Retirer', ctaOn:!f.enCours,
+        cfg = {title:'Retirer la vidéo ?', sub:m.titre + (b ? ', ' + b.titre : ''), danger:true, cta:f.enCours ? 'Retrait…' : 'Retirer', ctaOn:!f.enCours,
           fields:[fld({label:'', hint:'Elle quitte la fiche du bien dans quelques minutes.'})],
           onCta:() => { this.setForm('enCours', true); G.retirerVideo(m.bien, m.numero).then(r => fini(r, 'Vidéo retirée. Le site sera à jour dans quelques minutes.')).catch(echec); }};
       }
       // Masquer, afficher, supprimer : toujours après confirmation.
       if (m.kind === 'masquer' || m.kind === 'afficher') {
         const cacher = m.kind === 'masquer';
-        cfg = {title:cacher ? 'Masquer l’annonce ?' : 'Afficher l’annonce ?', sub:b ? b.titre + ', ' + b.commune : '',
+        cfg = {title:cacher ? 'Masquer l’annonce ?' : 'Afficher l’annonce ?', sub:b ? b.titre + ', ' + b.commune : '',
           cta:f.enCours ? (cacher ? 'Masquage…' : 'Affichage…') : (cacher ? 'Masquer' : 'Afficher'), ctaOn:!f.enCours,
           fields:[fld({label:'', hint:cacher ? 'Elle quitte le site dans quelques minutes et reste ici, prête à être affichée de nouveau.' : 'Elle revient sur le site dans quelques minutes.'})],
           onCta:() => {
@@ -3102,7 +3554,7 @@ class Component extends DCLogic {
           }};
       }
       if (m.kind === 'retirer') {
-        cfg = {title:'Supprimer définitivement ?', sub:b ? b.titre + ', ' + b.commune : '', danger:true, cta:f.enCours ? 'Suppression…' : 'Supprimer définitivement', ctaOn:!f.enCours,
+        cfg = {title:'Supprimer définitivement ?', sub:b ? b.titre + ', ' + b.commune : '', danger:true, cta:f.enCours ? 'Suppression…' : 'Supprimer définitivement', ctaOn:!f.enCours,
           fields:[fld({label:'', hint:'L’annonce quitte la gestion et le site, avec ses photos et ses documents. Pour la retirer seulement du site, masquez-la.'})],
           onCta:() => {
             this.setForm('enCours', true);
@@ -3147,7 +3599,7 @@ class Component extends DCLogic {
     }
     if (m.kind === 'supprimerRecherche') {
       const r = ((s.cli || {}).recherches || []).find(x => x.id === m.id) || {};
-      cfg = {title:'Supprimer la recherche ?', sub:(r.client || {}).nom || '', danger:true, cta:f.enCours ? 'Suppression…' : 'Supprimer', ctaOn:!f.enCours, fields:[],
+      cfg = {title:'Supprimer la recherche ?', sub:(r.client || {}).nom || '', danger:true, cta:f.enCours ? 'Suppression…' : 'Supprimer', ctaOn:!f.enCours, fields:[],
         onCta:() => {
           this.setForm('enCours', true);
           window.MPG_GESTION.supprimerRecherche(m.id).then(() => { this.majCli(c => { c.recherches = c.recherches.filter(x => x.id !== m.id); }); done(); this.say('Recherche supprimée.'); })
@@ -3207,7 +3659,27 @@ class Component extends DCLogic {
     // La création s'ouvre en grand ; ses champs restent sur une colonne de lecture.
     const taille = cfg.grand ? {w:'min(1180px, calc(100vw - 48px))', h:'calc(100vh - 48px)', fw:'960px', cols:'repeat(4, minmax(0, 1fr))', tp:'36px'}
       : cfg.moyen ? {w:'880px', h:'auto', fw:'none', cols:'1fr 1fr', tp:'28px'} : {w:'620px', h:'auto', fw:'none', cols:'1fr 1fr', tp:'28px'};
-    return Object.assign(taille, {hasSub:!!cfg.sub, hasAnnuler:!cfg.showRes && !cfg.sansAnnuler}, {open:true, title:cfg.title, sub:cfg.sub, fields:cfg.fields, hasThumbs:(m.kind === 'send' || m.kind === 'reassign') && thumbs.length > 0, thumbs, showForm:!cfg.showRes, showRes:!!cfg.showRes, res:cfg.res || {}, cta:cfg.cta, ctaBg:cfg.ctaOn ? (cfg.danger ? '#a3262a' : '#0c1836') : '#a9ccff', onCta:cfg.ctaOn ? cfg.onCta : () => {}, close:() => this.closeModal(), stop:e => e.stopPropagation()});
+    // L'habillage de la fenêtre : au centre sur ordinateur, en feuille du bas sur téléphone (une colonne, boutons pleine largeur).
+    const mob = !!s.mob && s.role === 'courtier';
+    const habit = mob ? {ai:'flex-end', op:'0', mh:'94dvh', br:'24px 24px 0 0', px:'20px', tfs:'26px', fdir:'column-reverse', bw:'100%', bh:'52px', phCols:'repeat(3, minmax(0, 1fr))', pb:'calc(20px + env(safe-area-inset-bottom, 0px))'}
+      : {ai:'center', op:'24px', mh:'92vh', br:'18px', px:'32px', tfs:'36px', fdir:'row', bw:'auto', bh:'44px', phCols:'repeat(auto-fill, minmax(190px, 1fr))', pb:'28px'};
+    if (mob) Object.assign(taille, {w:'100%', h:cfg.grand ? '94dvh' : 'auto', fw:'none', cols:'minmax(0, 1fr)', tp:'24px'});
+    let champs = cfg.fields || [], cta = cfg.cta, ctaOn = cfg.ctaOn, onCta = cfg.onCta;
+    let annuler = () => this.closeModal(), annulerLabel = 'Annuler', titre = cfg.title;
+    if (mob) {
+      champs = champs.map(x => Object.assign({}, x, {col:'1 / -1'}));
+      // Sur téléphone, une grande fenêtre (nouvelle annonce) se remplit partie après partie (maquette du 17.11.2026).
+      const debuts = champs.map((x, i) => x.isSection ? i : -1).filter(i => i >= 0);
+      if (cfg.grand && debuts.length > 1) {
+        const parts = debuts.map((d, k) => champs.slice(d, debuts[k + 1]));
+        if (debuts[0] > 0) parts[0] = champs.slice(0, debuts[1]);
+        const n = parts.length, e = Math.min(f._etape || 0, n - 1);
+        champs = parts[e];
+        if (e < n - 1) { cta = 'Continuer'; ctaOn = true; onCta = () => { this.setForm('_etape', e + 1); const b = document.querySelector('[data-mp-fenetre]'); if (b) b.scrollTop = 0; }; }
+        if (e > 0) { annulerLabel = 'Retour'; annuler = () => this.setForm('_etape', e - 1); }
+      }
+    }
+    return Object.assign(taille, habit, {hasSub:!!cfg.sub, hasAnnuler:!cfg.showRes && (!cfg.sansAnnuler || annulerLabel === 'Retour')}, {open:true, title:titre, sub:cfg.sub, fields:champs, hasThumbs:(m.kind === 'send' || m.kind === 'reassign') && thumbs.length > 0, thumbs, showForm:!cfg.showRes, showRes:!!cfg.showRes, res:cfg.res || {}, cta, ctaBg:ctaOn ? (cfg.danger ? '#a3262a' : '#0c1836') : '#a9ccff', onCta:ctaOn ? onCta : () => {}, close:() => this.closeModal(), annuler, annulerLabel, stop:e => e.stopPropagation()});
   }
 }
 </script>
