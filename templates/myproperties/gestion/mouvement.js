@@ -32,7 +32,9 @@
   const DOUX = "cubic-bezier(.22,.61,.36,1)";
   const PAS = 45; // ms entre deux éléments d'un même ensemble
   const MAX = 14; // éléments décalés au plus, le reste entre ensemble
-  const TELEPHONE = matchMedia("(max-width: 760px)");
+  // L'interface d'une colonne (courtier sur téléphone) : la page pose html[data-telephone]. Un admin sur
+  // téléphone garde l'ordinateur, et son mouvement.
+  const TELEPHONE = { get matches() { return document.documentElement.hasAttribute("data-telephone"); } };
   const FEUILLE = "cubic-bezier(.32,.72,0,1)"; // la courbe d'une feuille qui monte ou qu'on lâche
 
   const visible = (r) => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && r.width > 0 && r.height > 0;
@@ -52,10 +54,10 @@
     // Sur téléphone, une feuille qui en remplace une autre (le menu, puis sa
     // confirmation) entre seule : l'ancienne ne repasse pas par-dessus.
     const remplacee = TELEPHONE.matches && [...ouverts].some(([e, o]) => o.plein && e.isConnected);
-    for (const [el, { images, parent }] of ouverts) {
+    for (const [el, { images, parent, plein }] of ouverts) {
       if (el.isConnected) continue;
       ouverts.delete(el);
-      if (remplacee) continue;
+      if (remplacee && plein) continue;
       const copie = el.cloneNode(true);
       copie.style.pointerEvents = "none";
       for (const n of [copie, ...copie.querySelectorAll("*")]) entres.add(n);
@@ -227,7 +229,7 @@
     tire.v = (y - tire.ly) / Math.max(1, e.timeStamp - tire.lt);
     tire.ly = y;
     tire.lt = e.timeStamp;
-    tire.dy = brut > 0 ? brut : brut / 4; // vers le haut, elle résiste
+    tire.dy = Math.max(0, brut); // collée en bas : elle descend, elle ne monte pas
     tire.f.style.transform = "translateY(" + tire.dy + "px)";
     const p = Math.max(0, Math.min(1, tire.dy / tire.f.offsetHeight));
     tire.f.parentElement.style.background = "rgba(12,24,54," + (0.45 * (1 - p)).toFixed(3) + ")";
@@ -238,18 +240,26 @@
   });
   document.addEventListener("touchcancel", () => relacher(false));
 
-  // La photo en haut d'une fiche (téléphone) défile un peu moins vite que la page.
-  let defile = false;
+  // La photo en haut d'une fiche (téléphone) défile un peu moins vite que la page. Le décalage passe par une
+  // règle de style à part : rien n'est écrit dans les attributs de la page (ni l'observateur réveillé), et une
+  // page sans photo de fiche remet la règle à zéro, pour que la fiche suivante s'ouvre sans décalage.
+  let regle = null, defile = false;
+  const decaler = (y) => {
+    if (!regle) {
+      const st = document.createElement("style");
+      document.head.appendChild(st);
+      st.sheet.insertRule("[data-parallaxe]{}", 0);
+      regle = st.sheet.cssRules[0];
+    }
+    regle.style.transform = y > 0 ? "translate3d(0," + Math.round(y * 0.35) + "px,0)" : "";
+  };
   document.addEventListener("scroll", (e) => {
     const c = e.target;
     if (!TELEPHONE.matches || defile || !(c instanceof Element)) return;
-    const p = c.querySelector("[data-parallaxe]");
-    if (!p) return;
     defile = true;
     requestAnimationFrame(() => {
       defile = false;
-      const y = Math.max(0, c.scrollTop);
-      p.style.transform = y ? "translate3d(0," + Math.round(y * 0.35) + "px,0)" : "";
+      decaler(c.querySelector("[data-parallaxe]") ? c.scrollTop : 0);
     });
   }, { capture: true, passive: true });
 

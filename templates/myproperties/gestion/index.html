@@ -16,7 +16,8 @@ html,body{margin:0;background:#0c1836}
 @media (max-width:760px){html,body{background:#ffffff}}
 /* Le mouvement sur téléphone. D'un écran à l'autre (View Transitions) : on avance, la page arrive de la droite ;
    on revient, de la gauche ; un onglet se relaie en fondu. La photo d'un bien passe de sa carte au haut de sa fiche.
-   La barre d'onglets et le bouton du bas restent en place. Au toucher, boutons et cartes s'enfoncent un peu. */
+   La barre d'onglets et le bouton du bas restent en place. Au toucher, boutons et cartes s'enfoncent un peu.
+   Seulement dans l'interface téléphone (html[data-telephone], posé par la page) : un admin sur téléphone garde l'ordinateur. */
 @media (max-width:760px){
   ::view-transition-group(*){animation-duration:.44s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
   html[data-passage="avant"]::view-transition-old(root){animation:.26s cubic-bezier(.4,0,1,1) both mpg-sort-gauche}
@@ -26,9 +27,9 @@ html,body{margin:0;background:#0c1836}
   html[data-passage="onglet"]::view-transition-old(root){animation:.12s ease-in both mpg-efface}
   html[data-passage="onglet"]::view-transition-new(root){animation:.3s cubic-bezier(.22,.61,.36,1) .06s both mpg-apparait}
   ::view-transition-old(photo-bien),::view-transition-new(photo-bien){height:100%;object-fit:cover;animation-duration:.44s}
-  [data-mb] button,[data-mb] a,[data-mb] [data-presse],[role="dialog"] button,[role="dialog"] a,[data-mp-fenetre] button{-webkit-tap-highlight-color:transparent;transition:transform .22s cubic-bezier(.22,.61,.36,1),opacity .22s ease}
-  [data-mb] button:active,[data-mb] a:active,[role="dialog"] button:active,[role="dialog"] a:active,[data-mp-fenetre] button:active{transform:scale(.96)}
-  [data-mb] [data-presse]:active{transform:scale(.98)}
+  html[data-telephone] [data-mb] button,html[data-telephone] [data-mb] a,html[data-telephone] [data-mb] [data-presse],html[data-telephone] [role="dialog"] button,html[data-telephone] [role="dialog"] a,html[data-telephone] [data-mp-fenetre] button{-webkit-tap-highlight-color:transparent;transition:transform .22s cubic-bezier(.22,.61,.36,1),opacity .22s ease}
+  html[data-telephone] [data-mb] button:active,html[data-telephone] [data-mb] a:active,html[data-telephone] [role="dialog"] button:active,html[data-telephone] [role="dialog"] a:active,html[data-telephone] [data-mp-fenetre] button:active{transform:scale(.96)}
+  html[data-telephone] [data-mb] [data-presse]:active{transform:scale(.98)}
 }
 @keyframes mpg-sort-gauche{to{opacity:0;transform:translateX(-14%)}}
 @keyframes mpg-entre-droite{from{opacity:0;transform:translateX(28%)}}
@@ -1787,7 +1788,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
         <sc-if value="{{ mb.rc.r.hasTel }}">
           <div style="display:flex;gap:8px">
             <a href="{{ mb.rc.r.tel }}" style="height:40px;padding:0 16px;border-radius:20px;background:#f3f5f9;color:#0c1836;font-size:14px;display:flex;align-items:center;text-decoration:none">Appeler</a>
-            <a href="{{ mb.rc.r.wa }}" target="_blank" rel="noopener" style="height:40px;padding:0 16px;border-radius:20px;background:#f3f5f9;color:#0c1836;font-size:14px;display:flex;align-items:center;text-decoration:none">WhatsApp</a>
+            <sc-if value="{{ mb.rc.r.hasWa }}"><a href="{{ mb.rc.r.wa }}" target="_blank" rel="noopener" style="height:40px;padding:0 16px;border-radius:20px;background:#f3f5f9;color:#0c1836;font-size:14px;display:flex;align-items:center;text-decoration:none">WhatsApp</a></sc-if>
           </div>
         </sc-if>
         <sc-if value="{{ mb.rc.r.hasContact }}"><span style="font-size:14px;color:#626273">{{ mb.rc.r.contact }}</span></sc-if>
@@ -2047,6 +2048,7 @@ input:focus,select:focus,textarea:focus{outline:1.5px solid #0c1836;outline-offs
     <div style="display:flex;flex-direction:{{ md.fdir }};justify-content:flex-end;gap:12px;padding:22px {{ md.px }} {{ md.pb }};position:sticky;bottom:0;background:#ffffff;max-width:{{ md.fw }};margin:0 auto">
       <sc-if value="{{ md.hasAnnuler }}"><button onClick="{{ md.annuler }}" style="width:{{ md.bw }};height:{{ md.bh }};padding:0 22px;border:1px solid #e2ddd5;border-radius:99px;background:#fff">{{ md.annulerLabel }}</button></sc-if>
       <button onClick="{{ md.onCta }}" style="width:{{ md.bw }};height:{{ md.bh }};padding:0 26px;border:0;border-radius:99px;font-weight:500;background:{{ md.ctaBg }};color:#ffffff">{{ md.cta }}</button>
+      <sc-if value="{{ md.hasManque }}"><p role="status" style="margin:0;font-size:13px;line-height:1.45;color:#b3261e">{{ md.manqueTxt }}</p></sc-if>
     </div>
   </div>
 </div>
@@ -2108,7 +2110,14 @@ class Component extends DCLogic {
   ],omTab:'acces',rail:true,fp:0,D:null,role:'courtier',me:'cm',scope:'all',view:'dash',ficheId:null,ficheTab:'apercu',photo:0,menu:false,q:'',fPays:'',fCom:'',fCat:'',fSale:'',fAgent:'',sort:'recent',layout:'grille',sel:[],modal:null,form:{},toast:'',cq:'',cChal:'',cTab:'acheteurs',cOpen:null,wk:'2026-10-19',vOpen:null,dFilter:'tous',omSel:null,es:{commune:'Cologny',cat:'Villa',surf:400,terr:1500,etat:'Bon état',vue:true,piscine:false},esDone:false,esOpen:null,esHover:null,period:'12m',sAgent:'all',statsIn:true,tip:null,tipLast:null,tipM:null,tipMLast:null,drag:null,over:null,verrou:null,pSigned:false,prReady:false,prSc:false,cli:null,rOpen:null,jr:null,jrJours:1,jrOpen:null};
 
   // Après chaque rendu : la transition d'écran en cours (passer) peut prendre sa seconde image.
-  componentDidUpdate() { const r = this._rendu; if (r) { this._rendu = null; r(); } }
+  componentDidUpdate() {
+    this.reperer();
+    const r = this._rendu; if (r) { this._rendu = null; r(); }
+  }
+  // html[data-telephone] : l'interface d'une colonne est affichée (courtier, sous 760 px). mouvement.js et les styles du toucher s'y règlent.
+  reperer() {
+    try { document.documentElement.toggleAttribute('data-telephone', !!this.state.mob && this.state.role === 'courtier'); } catch (e) {}
+  }
   // Le passage d'un écran à l'autre sur téléphone (View Transitions). sens : 'avant', 'arriere' ou 'onglet'.
   // e : le toucher sur une carte, dont la photo devient celle de la fiche. retourId : au retour d'une fiche,
   // sa photo regagne la carte du bien dans la liste. Sans l'API ou avec « réduire les animations », rien ne bouge.
@@ -2133,7 +2142,8 @@ class Component extends DCLogic {
         };
         this._rendu = fin;
         fn();
-        setTimeout(fin, 300);
+        // Filet : l'image d'arrivée attend le rendu (componentDidUpdate), au plus une seconde.
+        setTimeout(fin, 1000);
       }));
     } catch (x) { delete de.dataset.passage; window.MPG_PASSAGE = false; nommes.forEach(n => { n.style.viewTransitionName = ''; }); return fn(); }
     const finir = () => {
@@ -2184,7 +2194,9 @@ class Component extends DCLogic {
     if (m.scroll != null) { const el = document.querySelector('[data-mp-scroll]'); if (el) el.scrollTop = m.scroll; }
     if (m.feat != null && this._feat) this._feat.scrollTo({left: m.feat, behavior: 'smooth'});
   }
-  componentWillUnmount() { window.removeEventListener('message', this._mpMsg); clearInterval(this._i); clearTimeout(this._tt); clearTimeout(this._si); clearTimeout(this._pr); (this._nt || []).forEach(clearTimeout); if (this._tw) cancelAnimationFrame(this._tw.raf); }
+  componentWillUnmount() {
+    if (this._mq && this._mqFn) { if (this._mq.removeEventListener) this._mq.removeEventListener('change', this._mqFn); else this._mq.removeListener(this._mqFn); }
+    window.removeEventListener('message', this._mpMsg); clearInterval(this._i); clearTimeout(this._tt); clearTimeout(this._si); clearTimeout(this._pr); (this._nt || []).forEach(clearTimeout); if (this._tw) cancelAnimationFrame(this._tw.raf); }
 
   D() { return this.state.D || this.E; }
   T() { return this.D().today; }
@@ -2451,7 +2463,9 @@ class Component extends DCLogic {
     v.isAlix = vw === 'alix' && nf && this.peutVoirAlix();
     const sv = (this.props || {}).statsVersion || 'Refonte';
     v.isStats = vw === 'stats' && nf && sv !== 'Actuelle'; v.isStatsOld = vw === 'stats' && nf && sv === 'Actuelle';
-    if (s.role === 'courtier') {
+    // Sur téléphone, vMobile calcule ses propres vues : celles de l'ordinateur ne sont pas affichées.
+    const mob = !!s.mob && s.role === 'courtier';
+    if (s.role === 'courtier' && !mob) {
       v.sh = this.vShell();
       if (v.isDash) v.dash = this.vDash();
       if (v.isPortfolio) v.pf = this.vPortfolio();
@@ -2468,10 +2482,10 @@ class Component extends DCLogic {
       if (v.isEstim) v.es = this.vEstim();
       if (v.isStats) v.st = this.vStats();
       if (v.isStatsOld) v.so = this.vStatsOld();
-    } else { v.pr = this.vProprio(); }
+    } else if (s.role !== 'courtier') { v.pr = this.vProprio(); }
     v.md = this.vModal();
     // Sur téléphone, l'interface d'une colonne remplace celle de l'ordinateur ; les fenêtres restent communes.
-    v.mob = !!s.mob && s.role === 'courtier'; v.ordi = !v.mob;
+    v.mob = mob; v.ordi = !mob;
     v.minW = v.mob ? '0' : '1180px'; v.hRoot = v.mob ? '100dvh' : '100vh'; v.bgRoot = v.mob ? '#ffffff' : '#0c1836';
     v.toastPos = v.mob ? 'left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom, 0px));transform:none' : 'left:50%;bottom:32px;transform:translateX(-50%)';
     if (v.mob) v.mb = this.vMobile();
@@ -3243,8 +3257,11 @@ class Component extends DCLogic {
       if (ouverte) {
         const brute = cli.recherches.find(x => x.id === s.rOpen) || {};
         const tel = String((brute.client || {}).telephone || '').replace(/[^\d+]/g, '');
+        // WhatsApp veut l'indicatif : « +41… » et « 0041… » le donnent, un numéro suisse « 079… » devient 4179… ;
+        // un numéro sans indicatif reconnaissable n'a pas de bouton WhatsApp plutôt qu'un lien qui ne mène nulle part.
+        const wa = tel.startsWith('+') ? tel.slice(1) : tel.startsWith('00') ? tel.slice(2) : /^0[1-9]\d{8}$/.test(tel) ? '41' + tel.slice(1) : '';
         v.rc.r = {nom:ouverte.nom, crit:ouverte.crit, notes:ouverte.notes, hasNotes:ouverte.hasNotes, contact:ouverte.contact, hasContact:ouverte.hasContact,
-          hasTel:!!tel, tel:'tel:' + tel, wa:'https://wa.me/' + tel.replace(/^\+/, ''),
+          hasTel:!!tel, tel:'tel:' + tel, hasWa:/^\d{8,15}$/.test(wa), wa:'https://wa.me/' + wa,
           biens:ouverte.biens.map(b => ({titre:b.titre, loc:b.loc, price:b.price, photo:b.photo, hasPhoto:!!b.photo, go:e => this.passer('avant', b.go, e)})), hasBiens:ouverte.biens.length > 0,
           nBiens:String(ouverte.biens.length), modifier:ouverte.modifier, supprimer:ouverte.supprimer, retour:() => this.passer('arriere', ouverte.toggle)};
       }
@@ -3510,11 +3527,19 @@ class Component extends DCLogic {
       const site = SITES[f.site] || null;
       const horsListe = !!String(f.commune || '').trim() && !window.MPG_GESTION.communeConnue(f.commune);
       const choisirSite = v => this.setState(st => ({form:Object.assign({}, st.form, {site:v, devise:(SITES[v] || {devise:'CHF'}).devise})}));
-      cfg = {title:'Nouvelle annonce', sub:'', grand:true,
+      // Ce qui manque pour créer, par partie : la fenêtre en étapes du téléphone le dit à chaque étape.
+      const vide = k => !String(f[k] || '').trim();
+      const manque = [
+        ...((site ? vide('quartier') : vide('commune')) ? [['Le bien', site ? 'Quartier' : 'Commune']] : []),
+        ...(vide('adresse') ? [['Le bien', 'Adresse affichée']] : []), ...(vide('adresseEn') ? [['Le bien', 'Adresse (anglais)']] : []),
+        ...(f.visibilite === 'Privé' && !mdpOk(f.motDePasse) ? [['Le bien', 'Mot de passe']] : []),
+        ...(vide('titre') ? [['Les textes', 'Titre']] : []), ...(vide('titreEn') ? [['Les textes', 'Titre (anglais)']] : []),
+        ...(vide('accroche') ? [['Les textes', 'Accroche']] : []), ...(vide('accrocheEn') ? [['Les textes', 'Accroche (anglais)']] : []),
+        ...(!dFr.length ? [['Les textes', 'Description']] : !memeForme ? [['Les textes', 'Description (anglais), avec les mêmes blocs']] : []),
+        ...(!prixOk ? [['Prix et surfaces', 'Montant']] : [])];
+      cfg = {title:'Nouvelle annonce', sub:'', grand:true, manque,
         cta:f.enCours ? (f.progres ? 'Photos ' + f.progres : 'Création…') : 'Créer l’annonce',
-        ctaOn:!f.enCours && !!(f.titre && f.titreEn && f.accroche && f.accrocheEn && f.adresse && f.adresseEn) && dFr.length > 0 && memeForme && prixOk
-          && (site ? !!String(f.quartier || '').trim() : !!String(f.commune || '').trim())
-          && (f.visibilite !== 'Privé' || mdpOk(f.motDePasse)),
+        ctaOn:!f.enCours && !manque.length,
         fields:[
           partie('Le bien'),
           (() => { const x = seg('site', 'Site', ['Suisse', 'Marbella', 'Dubaï'], {col:tout}); (x.options || []).forEach(o => { o.click = () => choisirSite(o.l); }); return x; })(),
@@ -3724,7 +3749,7 @@ class Component extends DCLogic {
       : {ai:'center', op:'24px', mh:'92vh', br:'18px', px:'32px', tfs:'36px', fdir:'row', bw:'auto', bh:'44px', phCols:'repeat(auto-fill, minmax(190px, 1fr))', pb:'28px'};
     if (mob) Object.assign(taille, {w:'100%', h:cfg.grand ? '94dvh' : 'auto', fw:'none', cols:'minmax(0, 1fr)', tp:'24px'});
     let champs = cfg.fields || [], cta = cfg.cta, ctaOn = cfg.ctaOn, onCta = cfg.onCta;
-    let annuler = () => this.closeModal(), annulerLabel = 'Annuler', titre = cfg.title;
+    let annuler = () => this.closeModal(), annulerLabel = 'Annuler', titre = cfg.title, manqueTxt = '';
     if (mob) {
       champs = champs.map(x => Object.assign({}, x, {col:'1 / -1'}));
       // Sur téléphone, une grande fenêtre (nouvelle annonce) se remplit partie après partie (maquette du 17.11.2026).
@@ -3734,11 +3759,21 @@ class Component extends DCLogic {
         if (debuts[0] > 0) parts[0] = champs.slice(0, debuts[1]);
         const n = parts.length, e = Math.min(f._etape || 0, n - 1);
         champs = parts[e];
-        if (e < n - 1) { cta = 'Continuer'; ctaOn = true; onCta = () => { this.setForm('_etape', e + 1); const b = document.querySelector('[data-mp-fenetre]'); if (b) b.scrollTop = 0; }; }
+        // Ce qui manque à cette étape (« Photos (3) » s'appelle « Photos »), et, à la dernière, tout ce qui manque encore.
+        const nomDe = p => String((p.find(x => x.isSection) || {}).titre || '').replace(/\s*\(\d+\)$/, '');
+        const manque = cfg.manque || [], ici = manque.filter(x => x[0] === nomDe(parts[e])).map(x => x[1]);
+        if (e < n - 1) {
+          cta = 'Continuer'; ctaOn = !ici.length;
+          onCta = ctaOn ? () => { this.setForm('_etape', e + 1); const b = document.querySelector('[data-mp-fenetre]'); if (b) b.scrollTop = 0; } : () => {};
+          if (ici.length) manqueTxt = 'À remplir : ' + ici.join(', ') + '.';
+        } else if (manque.length && !f.enCours) {
+          const parties = [...new Set(manque.map(x => x[0]))];
+          manqueTxt = 'À remplir avant de créer. ' + parties.map(p => p + ' : ' + manque.filter(x => x[0] === p).map(x => x[1]).join(', ')).join('. ') + '.';
+        }
         if (e > 0) { annulerLabel = 'Retour'; annuler = () => this.setForm('_etape', e - 1); }
       }
     }
-    return Object.assign(taille, habit, {hasSub:!!cfg.sub, hasAnnuler:!cfg.showRes && (!cfg.sansAnnuler || annulerLabel === 'Retour')}, {open:true, title:titre, sub:cfg.sub, fields:champs, hasThumbs:(m.kind === 'send' || m.kind === 'reassign') && thumbs.length > 0, thumbs, showForm:!cfg.showRes, showRes:!!cfg.showRes, res:cfg.res || {}, cta, ctaBg:ctaOn ? (cfg.danger ? '#a3262a' : '#0c1836') : '#a9ccff', onCta:ctaOn ? onCta : () => {}, close:() => this.closeModal(), annuler, annulerLabel, stop:e => e.stopPropagation()});
+    return Object.assign(taille, habit, {hasSub:!!cfg.sub, hasManque:!!manqueTxt, manqueTxt, hasAnnuler:!cfg.showRes && (!cfg.sansAnnuler || annulerLabel === 'Retour')}, {open:true, title:titre, sub:cfg.sub, fields:champs, hasThumbs:(m.kind === 'send' || m.kind === 'reassign') && thumbs.length > 0, thumbs, showForm:!cfg.showRes, showRes:!!cfg.showRes, res:cfg.res || {}, cta, ctaBg:ctaOn ? (cfg.danger ? '#a3262a' : '#0c1836') : '#a9ccff', onCta:ctaOn ? onCta : () => {}, close:() => this.closeModal(), annuler, annulerLabel, stop:e => e.stopPropagation()});
   }
 }
 </script>
