@@ -702,5 +702,15 @@ const { changerReference, referencesDe } = await import(pathToFileURL(path.join(
   cas("un homonyme porte son canton", noms.some((n) => /^Buchs \([A-Z]{2}\)$/.test(n)));
 }
 
+{
+  // L'accroche et la description sans plafond (Julien, 17.11.2026 : Greg bloqué à 1000 caractères).
+  const { appliquer } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+  const longue = "Une très longue accroche. ".repeat(400);
+  const a = { titre: "T", accroche: "A", description: ["P"], en: { description: ["P"] } };
+  const erreurs = appliquer(a, { accroche: longue, description: ["Un paragraphe. ".repeat(500)], en: { description: ["A paragraph. ".repeat(500)] } });
+  cas("une accroche de 10 000 caractères et un paragraphe de 7 500 passent", erreurs.length === 0 && a.accroche.length > 9000);
+  cas("une accroche vide reste refusée", appliquer({ titre: "T", accroche: "A", description: ["P"], en: { description: ["P"] } }, { accroche: "  " }).length === 1);
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

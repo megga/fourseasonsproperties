@@ -688,6 +688,14 @@ verticalement (820 à 1024 px) ; au-dessus, l'interface de l'ordinateur, qui
 tient en 1100 px (iPad mini à l'horizontale : 1133). Elle en demandait 1180 :
 un iPad vertical la coupait à droite.
 
+**L'accroche et la description** (Greg, 17.11.2026) : sans plafond de
+caractères (l'accroche était limitée à 1000, un paragraphe à 3000) ; les
+titres restent à 140. La « Présentation » de la fiche d'un bien, dans la
+gestion, montre l'accroche puis la description entière (elle ne montrait que
+l'accroche). Pas de traduction automatique dans la gestion : la description
+anglaise se saisit à la main, avec les mêmes blocs ; Alix, elle, rédige
+l'anglais elle-même.
+
 **La connexion.** Sur toutes les pages publiées, « Login » ouvre une fenêtre
 sur la page même (`dialog#connexion`, posée par `myproperties-portefeuille.py`,
 menée par `js/myproperties-connexion.js`) : adresse et mot de passe, « Connexion
