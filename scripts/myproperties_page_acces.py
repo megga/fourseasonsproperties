@@ -44,7 +44,7 @@ ACCES_STYLE = """
 @font-face{font-family:'FSP Poppins';font-weight:400;font-display:swap;src:url(/fonts/poppins-400-latin.woff2) format('woff2')}
 @font-face{font-family:'FSP Poppins';font-weight:500;font-display:swap;src:url(/fonts/poppins-500-latin.woff2) format('woff2')}
 @font-face{font-family:'FSP Serif';font-weight:400;font-display:swap;src:url(/fonts/instrument-serif-400-latin.woff2) format('woff2')}
-/* Une seule ligne verticale (la marge du logo), l'échelle de l'écran de bienvenue : 28 à 36 selon la largeur (la phrase, trop grande à 64 puis à 52 sur ordinateur, Greg et Julien, 16.11.2026 ; dans le sérif du logo), 15 (champ), 12 (le reste). Le nom est déjà dans le logo : pas de titre qui le redise (Julien, 15.11.2026). */
+/* Une seule ligne verticale (la marge du logo), l'échelle de l'écran de bienvenue : 28 à 36 selon la largeur (la phrase, trop grande à 64 puis à 52 sur ordinateur, Greg et Julien, 16.11.2026 ; dans le sérif du logo), 30 sur téléphone (40 était trop grand, Greg, 17.11.2026), 15 (champ), 12 (le reste). Le nom est déjà dans le logo : pas de titre qui le redise (Julien, 15.11.2026). */
 :root{--ac-m:max(16px,4vw);--ac-encre:#0c1836}
 html,body{margin:0;height:100%;background:var(--ac-encre)}
 body{font-family:'FSP Poppins',system-ui,sans-serif;color:#fff;overflow:hidden}
@@ -62,7 +62,7 @@ body{font-family:'FSP Poppins',system-ui,sans-serif;color:#fff;overflow:hidden}
 .ac-bas [type=password]{width:100%;font:inherit;font-size:15px;line-height:1.6;padding:8px 0;border:0;border-bottom:2px solid #fff;border-radius:0;background:transparent;color:#fff;outline:none}
 .ac-bas [type=submit]{font-family:inherit;padding:12px 28px;border:0;border-radius:0;background:#fff;color:var(--ac-encre);cursor:pointer}
 .ac-pied{position:fixed;z-index:2;left:var(--ac-m);right:var(--ac-m);bottom:28px;margin:0}
-@media(max-width:700px){.ac-phrase{font-size:40px}.ac-fond{object-position:28% 30%}.ac-bas{bottom:112px}.ac-bas form{grid-template-columns:1fr;row-gap:16px}.ac-bas label{margin-bottom:-8px}.ac-bas [type=submit]{width:100%}}
+@media(max-width:700px){.ac-phrase{font-size:30px}.ac-fond{object-position:28% 30%}.ac-bas{bottom:112px}.ac-bas form{grid-template-columns:1fr;row-gap:16px}.ac-bas label{margin-bottom:-8px}.ac-bas [type=submit]{width:100%}}
 """
 
 

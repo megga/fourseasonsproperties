@@ -102,7 +102,7 @@
       return ouvrir(el, [{ opacity: 0, transform: "scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: DOUX });
     }
     if (!visible(r)) return;
-    // Sur téléphone (la gestion d'une colonne, sous 760 px), un fondu court et d'un seul tenant : un écran ne se fait
+    // Sur téléphone (la gestion d'une colonne, sous 1100 px : téléphone et iPad tenu verticalement), un fondu court et d'un seul tenant : un écran ne se fait
     // pas attendre (Greg, 16.11.2026 : plus d'attente à l'ouverture).
     if (TELEPHONE.matches) {
       el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: Math.min(delai, 5 * 35), easing: DOUX, fill: "backwards" });

@@ -13,12 +13,12 @@
 <link rel="stylesheet" href="polices/polices.css">
 <style>
 html,body{margin:0;background:#0c1836}
-@media (max-width:760px){html,body{background:#ffffff}}
+@media (max-width:1099px){html,body{background:#ffffff}}
 /* Le mouvement sur téléphone. D'un écran à l'autre (View Transitions) : on avance, la page arrive de la droite ;
    on revient, de la gauche ; un onglet se relaie en fondu. La photo d'un bien passe de sa carte au haut de sa fiche.
    La barre d'onglets et le bouton du bas restent en place. Au toucher, boutons et cartes s'enfoncent un peu.
    Seulement dans l'interface téléphone (html[data-telephone], posé par la page) : un admin sur téléphone garde l'ordinateur. */
-@media (max-width:760px){
+@media (max-width:1099px){
   ::view-transition-group(*){animation-duration:.44s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
   html[data-passage="avant"]::view-transition-old(root){animation:.26s cubic-bezier(.4,0,1,1) both mpg-sort-gauche}
   html[data-passage="avant"]::view-transition-new(root){animation:.44s cubic-bezier(.22,.61,.36,1) .04s both mpg-entre-droite}
@@ -2114,7 +2114,7 @@ class Component extends DCLogic {
     this.reperer();
     const r = this._rendu; if (r) { this._rendu = null; r(); }
   }
-  // html[data-telephone] : l'interface d'une colonne est affichée (courtier, sous 760 px). mouvement.js et les styles du toucher s'y règlent.
+  // html[data-telephone] : l'interface d'une colonne est affichée (courtier, sous 1100 px : téléphone et iPad tenu verticalement). mouvement.js et les styles du toucher s'y règlent.
   reperer() {
     try { document.documentElement.toggleAttribute('data-telephone', !!this.state.mob && this.state.role === 'courtier'); } catch (e) {}
   }
@@ -2155,9 +2155,11 @@ class Component extends DCLogic {
 
   componentDidMount() {
     try { if (localStorage.getItem('mpg-rail') === '0') this.setState({rail:false}); } catch (e) {}
-    // Le téléphone (Greg, 15 et 16.11.2026) : sous 760 px, la gestion passe à son interface d'une colonne.
+    // Le téléphone (Greg, 15 et 16.11.2026) : sous 760 px, la gestion passe à son interface d'une colonne. L'iPad
+    // tenu verticalement aussi (Greg, 17.11.2026 : 820 à 1024 px, l'interface de l'ordinateur en demandait 1180) :
+    // sous 1100 px. Au-dessus, celle de l'ordinateur tient en 1100 px (iPad mini à l'horizontale : 1133).
     try {
-      this._mq = window.matchMedia('(max-width: 760px)');
+      this._mq = window.matchMedia('(max-width: 1099px)');
       this._mqFn = () => this.setState({mob:this._mq.matches});
       this._mqFn();
       if (this._mq.addEventListener) this._mq.addEventListener('change', this._mqFn); else this._mq.addListener(this._mqFn);
@@ -2486,7 +2488,7 @@ class Component extends DCLogic {
     v.md = this.vModal();
     // Sur téléphone, l'interface d'une colonne remplace celle de l'ordinateur ; les fenêtres restent communes.
     v.mob = mob; v.ordi = !mob;
-    v.minW = v.mob ? '0' : '1180px'; v.hRoot = v.mob ? '100dvh' : '100vh'; v.bgRoot = v.mob ? '#ffffff' : '#0c1836';
+    v.minW = v.mob ? '0' : '1100px'; v.hRoot = v.mob ? '100dvh' : '100vh'; v.bgRoot = v.mob ? '#ffffff' : '#0c1836';
     v.toastPos = v.mob ? 'left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom, 0px));transform:none' : 'left:50%;bottom:32px;transform:translateX(-50%)';
     if (v.mob) v.mb = this.vMobile();
     return v;

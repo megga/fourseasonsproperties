@@ -789,9 +789,19 @@ body {
   right: 0;
   background: transparent;
 }
-/* L'écran de bienvenue est en anglais seulement : sans FR EN (la grille le garde). */
-.mb-accueilli .mb-langue-haut {
-  visibility: hidden;
+/* L'écran de bienvenue est en anglais seulement : sans FR EN (la grille le garde). FR EN, la devise et la
+   déconnexion n'y gardent plus leur place : le logo y a la taille de la page du mot de passe (351 px, toute la
+   largeur sur téléphone), à la même hauteur (Greg, vocaux du 17.11.2026). */
+.mb-accueilli .mb-langue-haut,
+.mb-accueilli .mb-devise,
+.mb-accueilli .mb-sortie {
+  display: none;
+}
+.mb-accueilli .mb-barre {
+  padding-top: 28px;
+}
+.mb-accueilli .mb-logo {
+  flex: 0 1 auto;
 }
 .mb-bienvenue {
   position: fixed;
@@ -805,7 +815,8 @@ body {
 .mb-bienvenue[hidden] {
   display: none;
 }
-.mb-bienvenue video {
+.mb-bienvenue video,
+.mb-bienvenue > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -855,11 +866,6 @@ body {
   line-height: 1.05;
   letter-spacing: 0;
 }
-@media (max-width: 700px) {
-  .mb-bienvenue h2 {
-    font-size: 40px;
-  }
-}
 /* Le bouton « Entrer » : plus de rectangle blanc (Greg, 14.11.2026), un filet
    blanc sur la vidéo, rempli du bleu du site au survol. */
 .mb-bienvenue button {
@@ -878,8 +884,13 @@ body {
   background: var(--mb-encre, #0c1836);
   border-color: var(--mb-encre, #0c1836);
 }
+/* Plus de trait bleu autour de « Enter » (Greg, 17.11.2026) : le bouton n'est plus sélectionné d'office sur un
+   écran tactile ; au clavier, un filet blanc. */
+.mb-bienvenue button:focus {
+  outline: none;
+}
 .mb-bienvenue button:focus-visible {
-  outline: 2px solid #72a5f1;
+  outline: 1px solid #ffffff;
   outline-offset: 4px;
 }
 /* Une carte tient en deux lignes sous le titre : le lieu d'un côté, le prix de
@@ -1002,9 +1013,6 @@ body {
   outline: 2px solid #a9ccff;
   outline-offset: 2px;
 }
-.mb-accueilli .mb-devise {
-  visibility: hidden;
-}
 /* La déconnexion d'un site fermé (Greg, 16.11.2026) : js/myproperties-session.js, après FR EN. */
 .mb-barre-dedans > .mb-sortie {
   margin-left: 18px;
@@ -1022,9 +1030,6 @@ body {
 }
 .mb-barre-dedans > .mb-langue-haut {
   margin-left: auto;
-}
-.mb-accueilli .mb-sortie {
-  visibility: hidden;
 }
 .mb-sortie svg {
   display: none;
