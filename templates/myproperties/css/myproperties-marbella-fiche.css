@@ -843,4 +843,11 @@ body:has(.fm) {
     font-size: 13px;
     letter-spacing: .06em;
   }
+  /* Le prix du panneau garde sa ligne lui aussi : il suit la largeur pour tenir sur 320 px
+   * (« AED 125’000’000.- » compris), sans faire glisser la page de côté. */
+  .fm-panneau .fm-prix {
+    max-width: 100%;
+    padding: 18px 22px;
+    font-size: min(24px, 6.4vw);
+  }
 }
