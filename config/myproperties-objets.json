@@ -7117,8 +7117,17 @@
           "The pool and its pool house",
           "The gym",
           "The château floodlit after dark"
+        ],
+        "documents": [
+          "Brochure"
         ]
-      }
+      },
+      "documents": [
+        [
+          "satigny-chateau-de-choully-doc-20250422-wa0013-djyb.pdf",
+          "Plaquette"
+        ]
+      ]
     },
     {
       "slug": "chamonix-triplex-vue-mont-blanc",
