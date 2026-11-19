@@ -32,6 +32,7 @@
 
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json, peutModifier } from "./serveur.mjs";
+import { coffre } from "./coffre.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
@@ -40,37 +41,17 @@ const MAX_BIENS = 20;
 
 const vide = () => ({ recherches: [], biens: {} });
 
-async function cleChiffrement(secret) {
-  const brut = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("clients:" + secret));
-  return crypto.subtle.importKey("raw", brut, "AES-GCM", false, ["encrypt", "decrypt"]);
-}
-const b64 = (octets) => btoa(String.fromCharCode(...new Uint8Array(octets)));
-const deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-
-function stockage(env) {
-  const secret = env.GESTION_SECRET || "";
-  if (!env.PHOTOS || secret.length < 32) throw Object.assign(new Error("Le stockage privé (R2) n'est pas relié à la gestion."), { statut: 503 });
-  return secret;
-}
+const COFFRE = coffre(CLE_CLIENTS, "clients");
 
 /** { recherches: [...], biens: { <slug>: {proprietaire, partage} } }, déchiffré. */
 export async function lireClients(env) {
-  const secret = stockage(env);
-  const objet = await env.PHOTOS.get(CLE_CLIENTS);
-  if (!objet) return vide();
-  // Illisible (secret changé, objet abîmé) : on s'arrête plutôt que d'écraser.
-  const { iv, donnees } = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
-  const clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deb64(iv) }, await cleChiffrement(secret), deb64(donnees));
-  const lu = JSON.parse(new TextDecoder().decode(clair));
+  const lu = await COFFRE.lire(env);
+  if (!lu) return vide();
   return { recherches: Array.isArray(lu.recherches) ? lu.recherches : [], biens: lu.biens && typeof lu.biens === "object" ? lu.biens : {} };
 }
 
 export async function ecrireClients(env, valeur) {
-  const secret = stockage(env);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const donnees = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cleChiffrement(secret), new TextEncoder().encode(JSON.stringify(valeur)));
-  await env.PHOTOS.put(CLE_CLIENTS, new TextEncoder().encode(JSON.stringify({ v: 1, iv: b64(iv), donnees: b64(donnees) })),
-    { httpMetadata: { contentType: "application/json" } });
+  await COFFRE.ecrire(env, valeur);
 }
 
 // ─── Validation ─────────────────────────────────────────────────

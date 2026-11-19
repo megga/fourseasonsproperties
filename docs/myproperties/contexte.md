@@ -927,6 +927,7 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `templates/myproperties/gestion/bien.mjs` | « Le bien » : chiffres, type, transaction, adresse, commune ou quartier, avec détails, clés, anglais et facettes |
 | `templates/myproperties/gestion/documents.mjs` | retirer un PDF |
 | `templates/myproperties/gestion/alix-reglages.mjs` | les paramètres d'Alix réglés par Greg |
+| `templates/myproperties/gestion/coffre.mjs` | un objet JSON chiffré dans R2 (clients, paramètres d'Alix) |
 | `tests/gestion-bien.test.mjs`, `tests/gestion-fichiers.test.mjs`, `tests/gestion-alix-reglages.test.mjs` | le bien, les PDF et légendes, les paramètres d'Alix |
 | `tests/gestion-navigateur.test.mjs` | le parcours de Greg dans Chromium (connexion puis Genève, sites, fiche, Modifier, photos, nouvelle annonce, réglages, paramètres d'Alix, téléphone et iPad) et la mesure de fluidité : `npm run test:navigateur`, à part de `npm test` |
 | `scripts/gestion-compte.mjs` | fabrique l'entrée d'un compte (empreinte PBKDF2) |

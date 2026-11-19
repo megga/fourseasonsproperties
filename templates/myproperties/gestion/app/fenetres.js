@@ -35,14 +35,14 @@ const champ = (k, label, val, cls = "c2", o = {}) => `<div class="champ ${cls}">
 const champP = (id, label, val, cls, ph) => `<div class="champ ${cls}"><label for="${id}">${label}</label><input class="saisie" id="${id}" value="${esc(val)}"${ph ? ` placeholder="${esc(ph)}"` : ""}></div>`;
 // Les listes déroulantes de la nouvelle annonce : même rôle que les boutons de groupe.
 const liste = (k, label, val, opts, cls = "c2", vide = "") => `<div class="champ ${cls}"><label for="ch-${k}">${label}</label><select class="saisie" id="ch-${k}" data-c="f.${k}">${vide ? `<option value=""${val ? "" : " selected"} disabled>${vide}</option>` : ""}${opts.map(([v, l]) => `<option value="${esc(v)}"${val === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
-const groupe = window.groupeBoutons = (k, label, val, opts, cls = "c2") => `<div class="champ ${cls}"><span class="lab">${label}</span><div class="choix-groupe" role="group">${opts.map(([v, l]) => `<button type="button" data-a="f-choix" data-k="${k}" data-v="${v}" aria-pressed="${val === v}">${l}</button>`).join("")}</div></div>`;
+const groupeBoutons = (k, label, val, opts, cls = "c2") => `<div class="champ ${cls}"><span class="lab">${label}</span><div class="choix-groupe" role="group">${opts.map(([v, l]) => `<button type="button" data-a="f-choix" data-k="${k}" data-v="${v}" aria-pressed="${val === v}">${l}</button>`).join("")}</div></div>`;
 
 /* Modifier ou créer une annonce : la même fenêtre */
 function formDe(b) {
   if (b) return {
     titre: b.titre, accroche: b.accroche, blocs: b.description.map((x) => typeof x === "string" ? { t: "p", v: x } : x[0] === "titre" ? { t: "h", v: x[1] } : { t: "l", v: x[1].join("\n") }),
     transaction: b.transaction, modePrix: b.montant == null ? "demande" : "montant", montant: b.montant == null ? "" : espaces(b.montant), devise: b.devise, periode: b.periode || "mois",
-    type: b.type, site: b.site, commune: b.site === "geneve" ? b.commune : b.quartier, lieuChoisi: b.site === "geneve" ? b.commune : b.quartier, npa: (/^(\d{4,5})\s/.exec(b.adresse) || [])[1] || "", localite: "", adresseAuto: false, adresse: b.adresse, ref: b.ref,
+    type: b.type, site: b.site, commune: b.site === "geneve" ? b.commune : b.quartier, lieuChoisi: b.site === "geneve" ? b.commune : b.quartier, lieuDepart: b.site === "geneve" ? b.commune : b.quartier, npa: (/(?:^|[\s,])(\d{4,5})\s/.exec(b.adresse) || [])[1] || "", localite: "", adresseAuto: false, adresse: b.adresse, ref: b.ref,
     surface: b.surface ?? "", terrain: b.terrain ?? "", pieces: b.pieces ?? "", chambres: b.chambres ?? "", sdb: b.sdb ?? "", parkings: b.parkings ?? "", visibilite: "enligne", photos: [],
   };
   const site = S.site === "tous" ? "geneve" : S.site;
@@ -54,14 +54,18 @@ const lieuValide = (f) => { const q = String(f.commune).trim(); return !!q && (f
 function manqueLieu(f) {
   const m = [], nom = f.site === "geneve" ? "la commune" : "le quartier";
   if (!String(f.commune).trim()) m.push(nom); else if (!lieuValide(f)) m.push(`Choisissez ${nom} dans la liste.`);
-  else if (npasDe(f).length && !String(f.npa).trim()) m.push("le code postal");
+  else if (npasDe(f).length && !String(f.npa).trim() && (f.creation || f.lieuChoisi !== f.lieuDepart)) m.push("le code postal");
   if (!String(f.adresse).trim()) m.push("l’adresse");
   return m;
 }
 function manqueEtape(f, e) {
   if (e === 0) return manqueLieu(f);
   const m = [];
-  if (e === 1) { if (!f.type) m.push("le type"); if (f.modePrix === "montant" && !(+String(f.montant).replace(/\D/g, "") > 0)) m.push("le prix"); }
+  if (e === 1) {
+    if (!f.type) m.push("le type");
+    if (f.modePrix === "montant" && !(+String(f.montant).replace(/\D/g, "") > 0)) m.push("le prix");
+    if (CHIFFRES.some((k) => Number.isNaN(entierDe(f[k])))) m.push("des chiffres en nombres entiers (surface, pièces, chambres…)");
+  }
   if (e === 2) { if (!f.titre.trim()) m.push("le titre"); if (!f.accroche.trim()) m.push("l’accroche"); if (!f.blocs.some((x) => x.v.trim())) m.push("la description"); }
   return m;
 }
@@ -91,6 +95,9 @@ function grillePhotos(liste, creation) {
       ${k > 0 ? `<button type="button" class="mettre" data-a="photo-couverture" data-v="${k}">Mettre en couverture</button>` : ""}
     </div>`).join("")}</div>` : ""}`;
 }
+// Hors de Suisse : une commune de France voisine de la liste, ou un « Autre lieu » qui n'est pas dans la liste
+// (choisi tel quel, il vaut la confirmation « hors de Suisse » que demande le serveur, gestion/communes.mjs).
+const horsDeSuisse = (n) => { const e = entreeLieu("geneve", n); return !e || /France/.test(e[1]); };
 const entreeLieu = (site, n) => { const p = platLieu(n); return p ? LIEUX[site].find((x) => platLieu(x[0]) === p) : null; };
 const regionDe = (site, n) => (entreeLieu(site, n) || [])[1] || "";
 const npasDe = (f) => f.site === "dubai" ? [] : ((entreeLieu(f.site, f.lieuChoisi) || [])[3] || []);
@@ -143,7 +150,7 @@ function rendreSuggestions() {
   box.innerHTML = suggestionsLieu(f.site, q).map(([[n, r, , codes = []], code], k) => {
     const droite = code ? `${code[0]} ${code[1]}, ${r}` : [resumeCodes(codes), r].filter(Boolean).join(", ");
     return `<button type="button" class="sugg${k === 0 ? " actif" : ""}" role="option" data-a="choisir-lieu" data-v="${esc(n)}"${code ? ` data-npa="${code[0]}" data-l="${esc(code[1])}"` : ""}><span>${esc(n)}</span><span>${esc(droite)}</span></button>`;
-  }).join("") + (exact || chiffres ? "" : `<button type="button" class="sugg" role="option" data-a="choisir-lieu" data-v="${esc(q)}"><span>Autre lieu : « ${esc(q)} »</span><span>${f.site === "geneve" ? "hors de la liste" : ""}</span></button>`);
+  }).join("") + (exact || chiffres ? "" : `<button type="button" class="sugg" role="option" data-a="choisir-lieu" data-v="${esc(q)}"><span>Autre lieu : « ${esc(q)} »</span><span>${f.site === "geneve" ? "hors de Suisse" : ""}</span></button>`);
   const etaitCache = box.hidden;
   box.hidden = !box.innerHTML;
   if (etaitCache && !box.hidden) anim(box, { opacity: [0, 1], y: [-8, 0] }, { duration: 0.2 });
@@ -151,7 +158,7 @@ function rendreSuggestions() {
 function ouvrirForm(haut) {
   const f = S.form, creation = !!f.creation, loc = f.transaction === "location";
 
-  const groupe = creation ? liste : window.groupeBoutons;
+  const groupe = creation ? liste : groupeBoutons;
   const prix = `${groupe("transaction", "Transaction", f.transaction, [["vente", "À vendre"], ["location", "À louer"]])}
     ${groupe("modePrix", loc ? "Loyer" : "Prix", f.modePrix, [["montant", "Montant"], ["demande", "Sur demande"]], creation ? "c1" : "c2")}
     ${f.modePrix === "montant" ? champ("montant", "Montant", f.montant, creation ? "c1" : "c2", { num: true }) + groupe("devise", "Devise", f.devise, [["CHF", "CHF"], ["EUR", "EUR"], ["AED", "AED"]], creation ? "c1" : "c2") : ""}
@@ -208,7 +215,10 @@ function ouvrirPhotos() {
 // Ce que le serveur reçoit : la description en blocs (paragraphe, ["titre", …], ["liste", […]]), le prix en montant et devise.
 const blocsServeur = (blocs) => blocs.filter((x) => x.v.trim()).map((x) => x.t === "p" ? x.v.trim() : x.t === "h" ? ["titre", x.v.trim()] : ["liste", x.v.split("\n").map((s) => s.trim()).filter(Boolean)]);
 const prixServeur = (f) => f.modePrix === "demande" ? { surDemande: true } : { montant: +String(f.montant).replace(/\D/g, ""), devise: f.devise, periode: f.periode };
-const entierDe = (v) => +String(v ?? "").replace(/\D/g, "") || null;
+// Un chiffre du bien : un nombre entier (zéro compris), vide pour aucun, NaN pour une saisie qui n'en est pas un
+// (« 5,5 » ne devient pas 55).
+const CHIFFRES = ["surface", "terrain", "pieces", "chambres", "sdb", "parkings"];
+const entierDe = (v) => { const t = String(v ?? "").replace(/[\s\u00a0’']/g, ""); return t === "" ? null : /^\d+$/.test(t) ? +t : NaN; };
 // Modifier : seulement ce qui a changé. L'anglais se traduit côté serveur (traduction.mjs).
 function champsModifies(b, f) {
   const c = {};
@@ -221,11 +231,11 @@ function champsModifies(b, f) {
     || f.transaction !== b.transaction || (loc && f.periode !== (b.periode || "mois"))) c.prix = p;
   if (f.transaction !== b.transaction) c.transaction = f.transaction;
   // Le bien : chiffres (vide pour retirer), type, adresse, commune ou quartier, référence (bien.mjs côté serveur).
-  for (const k of ["surface", "terrain", "pieces", "chambres", "sdb", "parkings"]) { const n = entierDe(f[k]); if (n !== (b[k] ?? null)) c[k] = n; }
+  for (const k of CHIFFRES) { const n = entierDe(f[k]); if (n !== (b[k] ?? null)) c[k] = n; }
   if (f.type !== b.type) c.categorie = f.type;
   if (f.adresse.trim() !== b.adresse) c.adresse = f.adresse.trim();
   const l = String(f.commune).trim();
-  if (b.site === "geneve" && l !== b.commune) { c.localite = String(f.lieuChoisi || l).trim(); if (/France/.test(regionDe("geneve", c.localite))) c.hors_suisse = true; }
+  if (b.site === "geneve" && l !== b.commune) { c.localite = String(f.lieuChoisi || l).trim(); if (horsDeSuisse(c.localite)) c.hors_suisse = true; }
   if (b.site !== "geneve" && l !== b.quartier) c.quartier = l;
   if (f.ref.trim() && f.ref.trim() !== b.ref) c.reference = f.ref.trim();
   return c;
@@ -233,14 +243,13 @@ function champsModifies(b, f) {
 // Créer : le lieu tel que le serveur le connaît (gestion/communes.mjs). Une commune de France voisine choisie dans
 // la liste passe sans autre confirmation ; Dubaï et Marbella portent leur quartier.
 function champsCreation(f) {
-  const region = regionDe(f.site, f.lieuChoisi);
   const c = {
     localite: f.site === "geneve" ? String(f.lieuChoisi || f.commune).trim() : NOM_SITE[f.site], adresse: f.adresse.trim(),
     categorie: f.type, transaction: f.transaction, prix: prixServeur(f), titre: f.titre.trim(), accroche: f.accroche.trim(), description: blocsServeur(f.blocs),
   };
   if (f.site !== "geneve") c.quartier = f.commune.trim();
-  if (/France/.test(region)) c.hors_suisse = true;
-  for (const k of ["surface", "terrain", "pieces", "chambres", "sdb", "parkings"]) { const n = entierDe(f[k]); if (n != null) c[k] = n; }
+  if (f.site === "geneve" && horsDeSuisse(c.localite)) c.hors_suisse = true;
+  for (const k of CHIFFRES) { const n = entierDe(f[k]); if (n != null) c[k] = n; }
   if (f.ref.trim()) c.reference = f.ref.trim();
   if (f.visibilite === "privee") { c.prive = true; c.motDePasse = genererMdp(); }
   return c;

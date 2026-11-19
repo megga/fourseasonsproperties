@@ -56,7 +56,8 @@ document.addEventListener("change", (e) => {
   // Une légende de photo : enregistrée en quittant le champ, traduite côté serveur.
   if (c && c.startsWith("leg.")) {
     const b = bienDe(S.bien), p = b.photos[+c.slice(4)], texte = e.target.value.trim();
-    if (p && texte !== p.legende) agir(() => API.legendes(b.slug, { [p.id]: texte }), (r) => { apres(r); ouvrirPhotos(); toast("Légende enregistrée."); });
+    // Rien n'est redessiné : la fenêtre a pu être fermée, ou Greg écrit déjà la légende suivante.
+    if (p && texte !== p.legende) agir(() => API.legendes(b.slug, { [p.id]: texte }), (r) => { apres(r); toast("Légende enregistrée."); });
   }
   // Un mot de passe de site ou du cadenas saisi à la main : enregistré en quittant le champ.
   if (c && c.startsWith("mdp.")) enregistrerMdp(c.slice(4), e.target.value.trim());

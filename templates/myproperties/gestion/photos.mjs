@@ -24,7 +24,7 @@
 // Importé par gestion/actions.mjs, jamais servi.
 
 import { CHEMIN_DONNEES, CHEMIN_R2, modifierDepot, versJson } from "./depot.mjs";
-import { listeR2, resumesAnglais } from "./annonces.mjs";
+import { listeR2, resumesAnglais, trouverAnnonce } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 
 const estListe = (v) => Array.isArray(v) && v.every((f) => typeof f === "string");
@@ -58,7 +58,7 @@ export function ordonnerPhotos(donnees, annonce, liste) {
   }
   resumesAnglais(donnees);
 
-  const employes = new Set(donnees.annonces.flatMap((a) => [...(a.photos || []).map(([f]) => f), a.carte].filter(Boolean)));
+  const employes = new Set([...donnees.annonces, ...(donnees.masquees || [])].flatMap((a) => [...(a.photos || []).map(([f]) => f), a.carte].filter(Boolean)));
   return { retirees, liberes: candidats.filter((f) => !employes.has(f)) };
 }
 
@@ -74,12 +74,13 @@ export async function rangerRoute(request, slug, config, session, github) {
     return json({ erreur: "Il faut les photos lues (avant) et la nouvelle liste (photos)." }, 400);
   }
   let annonce;
+  let masquee;
   let bilan;
   const r = await modifierDepot(config, github, {
     fichiers: [CHEMIN_DONNEES, CHEMIN_R2],
     modifier: (textes) => {
       const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-      annonce = donnees.annonces.find((a) => a.slug === slug);
+      ({ annonce, masquee } = trouverAnnonce(donnees, slug));
       if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
       if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
       const actuelles = (annonce.photos || []).map(([f]) => f);
@@ -104,8 +105,8 @@ export async function rangerRoute(request, slug, config, session, github) {
     sha: r.sha,
     photos: annonce.photos.length,
     retirees: bilan.retirees,
-    enLigne: annonce.photos.length > 0,
-    annonce: annoncePublique(annonce),
+    enLigne: annonce.photos.length > 0 && !masquee,
+    annonce: { ...annoncePublique(annonce), ...(masquee ? { masquee: true } : {}) },
   });
 }
 

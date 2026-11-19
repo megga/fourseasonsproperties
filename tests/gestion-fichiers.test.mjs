@@ -12,7 +12,7 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { fauxGithub, fauxR2, fauxGemini } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxGithub, fauxR2, fauxGemini, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const GESTION = "https://gestion.fourseasonsproperties.ch";
 const MDP = "mot-de-passe-de-test";
@@ -70,6 +70,29 @@ cas("vidée, elle reprend « titre, photo n »", r.status === 200 && a.photos[1]
 cas("rien de changé est refusé", (await appel("PUT", `${COLOGNY}/legendes`, { legendes: { [f1]: "Le salon face au lac" } })).status === 400);
 gemini.panne = true;
 cas("traduction en panne : rien n'est écrit", (await appel("PUT", `${COLOGNY}/legendes`, { legendes: { [f1]: "Autre" } })).status === 502 && annonce(COLOGNY).photos[0][1] === "Le salon face au lac");
+
+console.log("Une annonce masquée");
+gemini.panne = false;
+gh = fauxGithub(RACINE);
+const MASQUEE = gh.donnees().annonces.find((x) => !x.prive && x.photos.length > 2).slug;
+const masquee = () => (gh.donnees().masquees || []).find((x) => x.slug === MASQUEE);
+r = await appel("PUT", `${MASQUEE}/visibilite`, { masquee: true });
+cas("on la masque", r.status === 200 && !!masquee());
+const sha = (await (await worker.fetch(req("/api/gestion/donnees", { headers: ENTETES }), env())).json()).sha;
+r = await appel("PUT", MASQUEE, { sha, champs: { titre: "Retouchée en coulisse" } });
+cas("elle se modifie, et reste masquée", r.status === 200 && masquee()?.titre === "Retouchée en coulisse" && r.corps.annonce.masquee === true);
+const photosAvant = masquee().photos.map(([f]) => f);
+r = await appel("PUT", `${MASQUEE}/photos`, { avant: photosAvant, photos: [photosAvant[1], photosAvant[0], ...photosAvant.slice(2)] });
+cas("ses photos se rangent", r.status === 200 && masquee().photos[0][0] === photosAvant[1] && r.corps.enLigne === false);
+const lot = new FormData();
+lot.append("fichier", new Blob([JPEG]), "nouvelle.jpg");
+const ajout = await worker.fetch(req(`/api/gestion/annonces/${MASQUEE}/photos`, { method: "POST", headers: { Cookie: ENTETES.Cookie, Origin: GESTION }, body: lot }), env());
+cas("une photo s'y ajoute, sans la mettre en ligne", ajout.status === 201 && (await ajout.json()).enLigne === false && masquee().photos.length === photosAvant.length + 1);
+r = await appel("PUT", `${MASQUEE}/acces`, { prive: true, motDePasse: "Coulisse-2026" });
+cas("elle passe en privé sans revenir sur le site", r.status === 200 && masquee()?.prive === true && r.corps.annonce.masquee === true
+  && !gh.donnees().annonces.some((x) => x.slug === MASQUEE));
+r = await appel("PUT", `${MASQUEE}/visibilite`, { masquee: false });
+cas("puis revient, privée", r.status === 200 && gh.donnees().annonces.find((x) => x.slug === MASQUEE)?.prive === true);
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

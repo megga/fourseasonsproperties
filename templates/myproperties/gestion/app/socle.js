@@ -105,7 +105,7 @@ function bienDepuis(a, prive = {}, mdp = "") {
 function remplacerBien(annonce) {
   const i = BIENS.findIndex((b) => b.slug === annonce.slug), avant = BIENS[i];
   const neuf = bienDepuis(annonce, avant ? { proprietaire: avant.proprietaire, partage: avant.partage } : {}, avant ? avant.motDePasse : "");
-  if (avant) neuf.proprietaire = avant.proprietaire;
+  if (avant) neuf.recherches = avant.recherches;
   if (i >= 0) BIENS[i] = neuf; else BIENS.unshift(neuf);
   return neuf;
 }
@@ -117,8 +117,19 @@ const rechercheDepuis = (r) => ({
   biens: r.biens || [], brut: r,
 });
 
-// Une recherche correspond-elle à un bien ? Le serveur en décide (règle « plus ou moins », vitrine.mjs) : on lit sa liste.
-const correspond = (r, b) => (r.biens || []).includes(b.slug);
+// Une recherche correspond-elle à un bien ? Le serveur en décide (règle « plus ou moins », vitrine.mjs). Sur une fiche,
+// la liste complète des recherches qui veulent ce bien (recherchesDuBien) ; sinon les vingt premiers biens de chaque recherche.
+const correspond = (r, b) => (b.recherches ? b.recherches.includes(r.id) : (r.biens || []).includes(b.slug));
+function recherchesDuBien(slug) {
+  API.prive(slug).then((r) => {
+    const b = bienDe(slug);
+    if (!b) return;
+    b.recherches = (r.recherches || []).map((x) => x.id);
+    if (r.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...r.proprietaire, tel: r.proprietaire.telephone || "" };
+    if (r.partage) b.partage = { mode: "direct", agence: "", agent: "", ...r.partage };
+    if (S.vue === "fiche" && S.bien === slug && $("#voile").hidden) { fondre(".cote"); rendreGarder(); }
+  }).catch(() => {});
+}
 const enM = (n) => milliers(+(n / 1000000).toFixed(2)).replace(".", ",");
 function criteres(r) {
   const budget = r.min >= 1000000 && r.max >= 1000000 ? `${r.devise} ${enM(r.min)} à ${enM(r.max)} millions` : r.min && r.max ? `${r.devise} ${milliers(r.min)} à ${milliers(r.max)}` : r.max ? `jusqu’à ${r.devise} ${milliers(r.max)}` : r.min ? `dès ${r.devise} ${milliers(r.min)}` : "";

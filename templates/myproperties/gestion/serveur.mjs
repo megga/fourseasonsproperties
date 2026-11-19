@@ -44,7 +44,7 @@
 
 import { CHEMIN_DONNEES, lire, modifierDepot, versJson } from "./depot.mjs";
 import { actions, imageGestion } from "./actions.mjs";
-import { choix } from "./annonces.mjs";
+import { choix, trouverAnnonce } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
 import { changerReference } from "./references.mjs";
 import { appliquerBien } from "./bien.mjs";
@@ -276,12 +276,14 @@ async function api(request, env, config, session, github, attendre) {
       return json({ erreur: "Requête illisible." }, 400);
     }
     if (!corps.sha) return json({ erreur: "Il manque la version de la donnée (sha)." }, 400);
-    let modifiee;
+    let modifiee, masquee;
     const r = await modifierDepot(config, github, {
       attendu: corps.sha,
       modifier: async (textes) => {
         const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-        const annonce = donnees.annonces.find((a) => a.slug === m[1]);
+        // Affichée ou masquée : une annonce masquée se retouche avant de revenir (nouvelle gestion, 20.11.2026).
+        let annonce;
+        ({ annonce, masquee } = trouverAnnonce(donnees, m[1]));
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
         const champs = corps.champs || {};
@@ -301,7 +303,7 @@ async function api(request, env, config, session, github, attendre) {
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
-    return json({ sha: r.sha, annonce: annoncePublique(modifiee) });
+    return json({ sha: r.sha, annonce: { ...annoncePublique(modifiee), ...(masquee ? { masquee: true } : {}) } });
   }
 
   return actions(request, env, route, config, session, github, attendre);

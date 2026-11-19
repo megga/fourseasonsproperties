@@ -67,6 +67,8 @@ const API = (() => {
     clients: () => appeler("GET", "/clients"),
     enregistrerRecherche: async (id, recherche) => (await appeler(id ? "PUT" : "POST", "/clients/recherches" + (id ? "/" + encodeURIComponent(id) : ""), recherche)).recherche,
     supprimerRecherche: (id) => appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id)),
+    // Le propriétaire, le partage et toutes les recherches qui veulent ce bien (gestion/clients.mjs).
+    prive: (slug) => appeler("GET", bien(slug) + "/prive"),
     enregistrerPrive: (slug, champs) => appeler("PUT", bien(slug) + "/prive", champs),
     // Les paramètres d'Alix que Greg règle (gestion/alix-reglages.mjs) : Alix les relit avant chaque réponse.
     reglagesAlix: () => appeler("GET", "/alix/reglages"),

@@ -7,12 +7,13 @@
 //   GET /api/gestion/alix/reglages   l'administrateur dans la gestion, ou Alix avec sa clé
 //   PUT /api/gestion/alix/reglages   l'administrateur dans la gestion seulement ; {cle: valeur}, null efface
 //
-// Rangés dans R2, chiffrés (AES-GCM, clé tirée de GESTION_SECRET), comme les clients (clients.mjs). L'accueil des
+// Rangés dans R2, chiffrés comme les clients (coffre.mjs). L'accueil des
 // visiteurs s'écrit en français ; l'anglais se traduit ici (traduction.mjs), paragraphe par paragraphe.
 //
 // Importé par gestion/actions.mjs, jamais servi.
 
 import { json } from "./serveur.mjs";
+import { coffre } from "./coffre.mjs";
 
 export const CLE_REGLAGES = "acces/alix-reglages.json";
 export const relevantDesReglages = (route) => route === "/alix/reglages";
@@ -31,36 +32,12 @@ export const CHOIX = {
 // Comme megga-agents (noyau/config.py, Role.accueil) : de 10 à 1500 caractères par langue, sinon Alix refuserait tout.
 const ACCUEIL = [10, 1500];
 
-async function cleChiffrement(secret) {
-  const brut = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("alix-reglages:" + secret));
-  return crypto.subtle.importKey("raw", brut, "AES-GCM", false, ["encrypt", "decrypt"]);
-}
-const b64 = (octets) => btoa(String.fromCharCode(...new Uint8Array(octets)));
-const deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-
-function stockage(env) {
-  const secret = env.GESTION_SECRET || "";
-  if (!env.PHOTOS || secret.length < 32) throw Object.assign(new Error("Le stockage privé (R2) n'est pas relié à la gestion."), { statut: 503 });
-  return secret;
-}
+const COFFRE = coffre(CLE_REGLAGES, "alix-reglages");
 
 /** Les réglages posés par Greg ({cle: valeur}), déchiffrés ; {} s'il n'y en a aucun. */
 export async function lireReglages(env) {
-  const secret = stockage(env);
-  const objet = await env.PHOTOS.get(CLE_REGLAGES);
-  if (!objet) return {};
-  const { iv, donnees } = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
-  const clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deb64(iv) }, await cleChiffrement(secret), deb64(donnees));
-  const lu = JSON.parse(new TextDecoder().decode(clair));
+  const lu = await COFFRE.lire(env);
   return lu && typeof lu === "object" && !Array.isArray(lu) ? lu : {};
-}
-
-async function ecrireReglages(env, valeur) {
-  const secret = stockage(env);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const donnees = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cleChiffrement(secret), new TextEncoder().encode(JSON.stringify(valeur)));
-  await env.PHOTOS.put(CLE_REGLAGES, new TextEncoder().encode(JSON.stringify({ v: 1, iv: b64(iv), donnees: b64(donnees) })),
-    { httpMetadata: { contentType: "application/json" } });
 }
 
 const paragraphes = (t) => String(t ?? "").replace(/\r/g, "").split(/\n\s*\n/).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -111,7 +88,7 @@ export async function reglagesRoute(request, env, session, traduire) {
       const erreurs = await changerReglages(reglages, corps, env, traduire);
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       reglages.modifie = new Date().toISOString();
-      await ecrireReglages(env, reglages);
+      await COFFRE.ecrire(env, reglages);
       return json({ reglages });
     }
     return json({ erreur: "Introuvable." }, 404);

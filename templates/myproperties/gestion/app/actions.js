@@ -1,21 +1,27 @@
 // Ce que font les boutons de la nouvelle gestion : chaque geste passe par le serveur (api.js), puis l'écran se
 // redessine avec ce que le serveur a enregistré. Une erreur du serveur s'affiche telle quelle.
-let occupe = false;
-async function agir(travail, reussi) {
-  if (occupe) return;
-  occupe = true; document.body.classList.add("occupe");
-  try { const r = await travail(); if (reussi) reussi(r); } catch (e) { toast(e.message); } finally { occupe = false; document.body.classList.remove("occupe"); }
+// Les envois partent l'un après l'autre, dans l'ordre des gestes : aucun n'est perdu pendant qu'un autre attend le
+// serveur. Pendant ce temps, les boutons d'envoi ne répondent pas (app.css, .occupe) : pas de double clic.
+let enCours = 0, file = Promise.resolve();
+function agir(travail, reussi) {
+  enCours++; document.body.classList.add("occupe");
+  file = file.then(async () => {
+    try { const r = await travail(); if (reussi) reussi(r); } catch (e) { toast(e.message); }
+    finally { if (--enCours === 0) document.body.classList.remove("occupe"); }
+  });
+  return file;
 }
 const apres = (r) => { if (r && r.annonce) remplacerBien(r.annonce); };
 const MIS_A_JOUR = "Le site sera à jour dans quelques minutes.";
-// Les paramètres d'Alix ne sont pas encore reliés à Alix (lot 8 du plan d'intégration) : on le dit, sans faire semblant.
+// Les paramètres que la page montre sans qu'Alix sache encore les appliquer : on le dit, sans faire semblant.
 const PAS_ENCORE = "Pas encore relié à Alix : ce réglage arrive avec une prochaine étape.";
 
 // La fiche d'une annonce à jour avec ses photos : la liste des fichiers telle que le serveur la connaît.
 const fichiersPhotos = (b) => b.photos.map((p) => p.id);
 function rangerPhotos(b, nouvelle, message) {
-  agir(() => API.rangerPhotos(b.slug, fichiersPhotos(b), nouvelle), (r) => {
-    apres(r); S.photo = 0; fondre("#voile .photos-grille"); ouvrirPhotos(); rendreGarder(); if (message) toast(r.enLigne === false ? "Dernière photo retirée : l’annonce sort du site." : message);
+  // La liste lue au moment d'envoyer : un rangement en attente derrière un autre part de l'ordre à jour.
+  agir(() => API.rangerPhotos(b.slug, fichiersPhotos(bienDe(b.slug) || b), nouvelle), (r) => {
+    apres(r); S.photo = 0; fondre("#voile .photos-grille"); ouvrirPhotos(); rendreGarder(); if (message) toast(r.photos === 0 && !r.annonce?.masquee ? "Dernière photo retirée : l’annonce sort du site." : message);
   });
 }
 
@@ -31,7 +37,7 @@ const A = {
   affichage: (v) => { S.affichage = v; rendre(); },
   creer: () => { S.form = { ...formDe(null), creation: true }; S.sale = false; ouvrirForm(true); },
   "effacer-q": () => { S.q = ""; $("#q").value = ""; rendre(); },
-  ouvrir: (v) => { S.bien = v; S.photo = 0; S.langue = "fr"; S.vue = "fiche"; rendre(); remonter(); },
+  ouvrir: (v) => { S.bien = v; S.photo = 0; S.langue = "fr"; S.vue = "fiche"; rendre(); remonter(); recherchesDuBien(v); },
   "photo-pas": (v) => { const n = bienDe(S.bien).photos.length; S.photo = (S.photo + +v + n) % n; rendreGarder(); anim(".f-photo", { opacity: [0.35, 1], x: [+v * 18, 0] }, DOUX); },
   "photo-voir": (v) => { S.photo = +v; rendreGarder(); anim(".f-photo", { opacity: [0.35, 1], scale: [1.015, 1] }, DOUX); },
   langue: (v) => { S.langue = v; fondre(".texte"); rendreGarder(); },
@@ -54,16 +60,17 @@ const A = {
   "privee-ok": () => {
     const b = bienDe(S.bien), m = $("#ch-mdp").value.trim();
     if (m.length < 6) return toast("Six caractères au moins pour le mot de passe.");
+    // Privée d'abord, puis de retour sur le site : une annonce masquée n'est jamais publique, même un instant.
     agir(async () => {
-      if (b.statut === "masquee") await API.masquer(b.slug, false);
-      return API.accesBien(b.slug, true, m);
+      const r = await API.accesBien(b.slug, true, m);
+      return b.statut === "masquee" ? API.masquer(b.slug, false) : r;
     }, (r) => { apres(r); bienDe(S.bien).motDePasse = m; fermer(); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Annonce privée. " + MIS_A_JOUR); });
   },
   "masquer-ok": () => agir(() => API.masquer(S.bien, true), (r) => { apres(r); fermer(); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Annonce masquée. Elle n’est plus sur les sites."); }),
   "copier-acces": () => { const b = bienDe(S.bien); copier(LIEN_SITE[b.site] + b.slug + "\nMot de passe : " + b.motDePasse, "Lien et mot de passe copiés."); },
   // Fermer ne redessine pas la page derrière : c'est ce qui la faisait scintiller.
   fermer: () => fermer(),
-  "annuler-fen": () => { if (occupe) return; if (S.form && S.sale) return fenetreAbandon(); fermer(); },
+  "annuler-fen": () => { if (enCours) return; if (S.form && S.sale) return fenetreAbandon(); fermer(); },
   abandonner: () => fermer(),
   reprendre: () => ouvrirForm(),
 
@@ -131,7 +138,7 @@ const A = {
     if (bloque()) return;
     const b = bienDe(S.bien), champs = champsModifies(b, S.form);
     if (!Object.keys(champs).length) return fermer();
-    agir(() => API.enregistrer(b.slug, champs), (r) => { apres(r); fermer(); fondre(".f-tete, .texte, .specs"); rendreGarder(); toast("Enregistré. " + MIS_A_JOUR); });
+    agir(() => API.enregistrer(b.slug, champs), (r) => { apres(r); fermer(); fondre(".f-tete, .texte, .specs"); rendreGarder(); toast("Enregistré. " + MIS_A_JOUR); recherchesDuBien(b.slug); });
   },
   "creer-ok": () => {
     if (bloque()) return;
@@ -147,18 +154,21 @@ const A = {
   },
   "creer-confirme": () => {
     const f = S.form, champs = champsCreation(f), photos = f.photos.filter((p) => p.fichier);
-    agir(async () => {
-      let r = await API.creer(champs);
-      if (photos.length) {
-        const slug = r.annonce.slug;
-        r = await API.ajouterPhotos(slug, photos.map((p) => p.fichier), (n, t) => toast(`Envoi des photos, ${n} sur ${t}.`), photos.map((p) => p.legende || ""));
-      }
-      return r;
-    }, (r) => {
+    // L'annonce d'abord : créée, elle s'ouvre tout de suite ; ses photos partent ensuite. Si elles échouent, l'annonce
+    // reste là (on ne la recrée pas) et Greg les ajoute depuis sa fiche.
+    agir(() => API.creer(champs), (r) => {
       const b = remplacerBien(r.annonce);
       if (champs.prive) b.motDePasse = champs.motDePasse;
       fermer(); S.site = b.site; S.bien = b.slug; S.photo = 0; S.vue = "fiche"; rendre(); remonter();
-      toast(photos.length ? "Annonce créée. Elle sera sur le site dans quelques minutes." : "Annonce créée. Elle passera en ligne avec sa première photo.");
+      if (!photos.length) return toast("Annonce créée. Elle passera en ligne avec sa première photo.");
+      toast("Annonce créée. Envoi des photos.");
+      agir(async () => {
+        try {
+          return await API.ajouterPhotos(b.slug, photos.map((p) => p.fichier), (n, t) => toast(`Envoi des photos, ${n} sur ${t}.`), photos.map((p) => p.legende || ""));
+        } catch (e) {
+          throw new Error("L’annonce est créée, mais ses photos ne sont pas parties : " + e.message + " Ajoutez-les depuis sa fiche.");
+        }
+      }, (r2) => { apres(r2); rendreGarder(); toast("Annonce créée. Elle sera sur le site dans quelques minutes."); });
     });
   },
   supprimer: () => { const garde = S.form; fenetre({ titre: "Supprimer l’annonce ?", sous: "Elle sort des sites et de la gestion.", pied: `<button type="button" class="btn btn-blanc" data-a="reprendre">Annuler</button><button type="button" class="btn btn-rouge" data-a="supprimer-ok">Supprimer</button>` }); S.form = garde; },

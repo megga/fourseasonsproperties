@@ -203,6 +203,104 @@ try {
   cas("l'annonce est créée à Vandœuvres, en villa, au bon prix", !!creee && creee.localite === "Vandœuvres" && creee.categorie === "Villa" && /6’500’000/.test(creee.prix));
   cas("sa fiche s'ouvre", (await page.textContent(".f-titre")) === "Villa d'architecte au calme");
 
+  console.log("Les cas relevés à la relecture");
+  const ouvrirFiche = async (slugFiche) => { await page.evaluate((x) => A.ouvrir(x), slugFiche); await page.waitForSelector(".f-titre"); };
+  // Une adresse qui commence par le quartier (« Champel, 1206 Genève ») : la modification passe.
+  const champel = donnees().annonces.find((a) => /^[A-Za-zÀ-ÿ-]+, \d{4} /.test(a.adresse) && a.photos.length).slug;
+  await ouvrirFiche(champel);
+  await page.click('[data-a="modifier"]');
+  await page.fill("#ch-montant", "3 333 000");
+  await page.click("#form-ok");
+  await toast("Enregistré");
+  cas("« Champel, 1206 Genève » : le prix s'enregistre", /3’333’000/.test(donnees().annonces.find((a) => a.slug === champel).prix));
+  // Zéro place de parc reste un chiffre ; « 5,5 » pièces est refusé, pas changé en 55.
+  await page.click('[data-a="modifier"]');
+  await page.click('[data-a="partie-form"][data-v="bien"]');
+  await page.fill("#ch-parkings", "0");
+  await page.fill("#ch-pieces", "5,5");
+  await page.click("#form-ok");
+  cas("« 5,5 » pièces est refusé", /nombres entiers/.test(await page.textContent("#manque")));
+  await page.fill("#ch-pieces", "");
+  await page.click("#form-ok");
+  await toast("Enregistré");
+  // Zéro reste une ligne : « Parkings : 0 », ou le détail intérieur et extérieur s'il fait déjà zéro ; jamais retirée.
+  const apresParc = donnees().annonces.find((a) => a.slug === champel);
+  cas("zéro place de parc reste un chiffre", apresParc.details.some((d) => /^Parkings/.test(d[0]) && d[1] === "0") && apresParc.cles[3] === "0");
+  // Une annonce masquée passe en privée sans être publique entre les deux.
+  const cachee = donnees().annonces.find((a) => !a.prive && a.photos.length && a.slug !== champel && a.localite_slug !== "marbella" && a.localite_slug !== "dubai").slug;
+  await ouvrirFiche(cachee);
+  await page.click('[data-a="visi"][data-v="masquee"]');
+  await page.click('[data-a="masquer-ok"]');
+  await toast("masquée");
+  const commitsAvant = gh.commits.length;
+  await page.click('[data-a="visi"][data-v="privee"]');
+  await page.click('[data-a="privee-ok"]');
+  await toast("Annonce privée");
+  const etapes = gh.commits.slice(commitsAvant).map((c) => c.message);
+  cas("masquée vers privée : privée d'abord, publique jamais", etapes.length === 2 && /privé/.test(etapes[0]) && /affichée/.test(etapes[1])
+    && donnees().annonces.find((a) => a.slug === cachee)?.prive === true);
+  // Une annonce masquée se modifie.
+  await page.click('[data-a="visi"][data-v="masquee"]');
+  await page.click('[data-a="masquer-ok"]');
+  await toast("masquée");
+  await page.click('[data-a="modifier"]');
+  await page.click('[data-a="partie-form"][data-v="textes"]');
+  await page.fill("#ch-titre", "Retouchée pendant qu'elle est masquée");
+  await page.click("#form-ok");
+  await toast("Enregistré");
+  cas("une annonce masquée se modifie", (donnees().masquees || []).some((a) => a.slug === cachee && a.titre === "Retouchée pendant qu'elle est masquée"));
+  // Un lieu hors de la liste, hors de Suisse.
+  await page.evaluate(() => { A.retour(); A["aller-site"]("geneve"); });
+  await page.click('.filtres [data-a="creer"]');
+  await page.fill("#ch-commune", "Courmayeur");
+  await page.click('#sugg .sugg[data-v="Courmayeur"]');
+  await page.fill("#ch-adresse", "Courmayeur, Italie");
+  await page.click("#form-ok");
+  await page.click("#ch-type-bouton");
+  await page.click('.menu-deroulant .sugg[data-valeur="Villa"]');
+  await page.fill("#ch-montant", "4200000");
+  await page.click("#form-ok");
+  await page.fill("#ch-titre", "Chalet face au Mont-Blanc");
+  await page.fill("#ch-accroche", "Un chalet au pied des pistes.");
+  await page.click("#ch-description");
+  await page.keyboard.type("Un chalet de caractère.");
+  await page.click("#form-ok");
+  await page.click('[data-a="creer-ok"]');
+  await page.click('[data-a="creer-confirme"]');
+  await toast("Annonce créée");
+  cas("« Autre lieu » hors de Suisse se crée", donnees().annonces.some((a) => a.localite === "Courmayeur" && a.titre === "Chalet face au Mont-Blanc"));
+
+  // Des photos refusées après la création : l'annonce reste, ouverte, et ne se crée pas deux fois.
+  await page.click('[data-a="retour"]');
+  await page.click('.filtres [data-a="creer"]');
+  await page.fill("#ch-commune", "Troinex");
+  await page.click('#sugg .sugg[data-a="choisir-lieu"]');
+  await page.click("#form-ok");
+  await page.click("#ch-type-bouton");
+  await page.click('.menu-deroulant .sugg[data-valeur="Appartement"]');
+  await page.fill("#ch-montant", "2100000");
+  await page.click("#form-ok");
+  await page.fill("#ch-titre", "Appartement aux photos refusées");
+  await page.fill("#ch-accroche", "Un appartement lumineux.");
+  await page.click("#ch-description");
+  await page.keyboard.type("Un paragraphe.");
+  await page.click("#form-ok");
+  await page.setInputFiles("#fichier-photos", { name: "faux.jpg", mimeType: "image/jpeg", buffer: Buffer.from("pas une photo") });
+  await page.click('[data-a="creer-ok"]');
+  await page.click('[data-a="creer-confirme"]');
+  await toast("photos ne sont pas parties");
+  const refusees = [...donnees().annonces, ...(donnees().masquees || [])].filter((a) => a.titre === "Appartement aux photos refusées");
+  cas("photos refusées : l'annonce existe une seule fois, sa fiche est ouverte", refusees.length === 1 && (await page.textContent(".f-titre")) === "Appartement aux photos refusées"
+    && await page.evaluate(() => document.querySelector("#voile").hidden));
+  // Une légende écrite puis « Terminé » : la fenêtre reste fermée quand la légende arrive.
+  await ouvrirFiche(slug);
+  await page.click('.f-photo [data-a="photos"]');
+  await page.fill("#leg-0", "La façade au soleil couchant");
+  await page.click('#voile [data-a="fermer"]');
+  await toast("Légende enregistrée");
+  cas("légende : enregistrée, et la fenêtre reste fermée", await page.evaluate(() => document.querySelector("#voile").hidden)
+    && [...donnees().annonces, ...(donnees().masquees || [])].find((a) => a.slug === slug).photos[0][1] === "La façade au soleil couchant");
+
   console.log("Les réglages et les paramètres d'Alix");
   await page.click('.rail-liens [data-a="reglages"]');
   await page.click('#voile [data-a="porte"][data-k="marbella"][data-v="ferme"]');
@@ -229,6 +327,7 @@ try {
     cas(`${nom} : on passe à Marbella`, (await page.textContent("h1.titre-page")).trim() === "Marbella");
   }
 
+  cas("le portrait de Greg s'affiche", await page.evaluate(() => { const i = document.querySelector(".moi img"); return i.complete && i.naturalWidth > 0; }));
   cas("aucune erreur dans la page", !erreurs.length);
   if (erreurs.length) console.log(erreurs.join("\n"));
 } catch (e) {
