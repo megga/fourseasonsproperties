@@ -5,6 +5,8 @@ function rendre() {
   rendreNav();
   $("#vue").innerHTML = { portefeuille: vuePortefeuille, fiche: vueFiche, recherches: vueRecherches, alix: vueAlix, parametres: vueParametres }[S.vue]();
   deroulants(document);
+  marquerPhotos($("#vue"));
+  prechargerVoisines();
   document.querySelectorAll("#vue textarea").forEach(ajuster);
   const page = [S.vue, S.bien, S.partie].join("|"), liste = [S.site, S.groupe, S.lieu, S.trans, S.statut, S.tri, S.affichage].join("|");
   const elements = () => [...document.querySelectorAll("#vue .cartes > .carte, #vue .liste-ligne, #vue .rech-item, #vue .param")].slice(0, 16);

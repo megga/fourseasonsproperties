@@ -57,6 +57,18 @@ const MOTS = ["Leman", "Cedre", "Rive", "Jura", "Saleve", "Bise", "Voile", "Phar
   "Chene", "Erable", "Tilleul", "Olivier", "Lavande", "Glycine", "Riviera", "Lavaux", "Coteau", "Verger", "Jardin", "Terrasse", "Horizon", "Aurore", "Zenith", "Boreal"];
 const genererMdp = () => { const v = crypto.getRandomValues(new Uint32Array(2)); return MOTS[v[0] % MOTS.length] + "-" + String(v[1] % 10000).padStart(4, "0"); };
 const etatPuce = (b, cls = "") => b.statut === "enligne" ? "" : `<span class="puce p-${b.statut} ${cls}">${STATUTS[b.statut]}</span>`;
+// Une photo de carte, de liste ou de vignette : chargée quand elle approche de l'écran, décodée hors du fil principal,
+// puis montrée en fondu (une photo déjà en mémoire s'affiche tout de suite, sans fondu : rien ne clignote au filtre).
+const photo = (src, tot = false) => src ? `<img class="photo" src="${esc(src)}" alt="" draggable="false" decoding="async"${tot ? ' fetchpriority="high"' : ' loading="lazy"'}>` : "";
+// Après un dessin : une photo déjà là s'affiche sans fondu ; les autres se montrent à leur arrivée (evenements.js).
+const marquerPhotos = (racine) => racine.querySelectorAll("img.photo:not(.chargee)").forEach((i) => { if (i.complete && i.naturalWidth) i.classList.add("chargee", "deja"); });
+// La fiche : les photos voisines se chargent d'avance, la suivante s'affiche sans attente.
+function prechargerVoisines() {
+  const b = S.vue === "fiche" && bienDe(S.bien);
+  if (!b || b.photos.length < 2) return;
+  const n = b.photos.length;
+  [1, -1, 2].forEach((d) => { const p = b.photos[(S.photo + d + n) % n]; if (p) new Image().src = p.src; });
+}
 const pluriel = (n, un, plusieurs) => n + " " + (n > 1 ? plusieurs : un);
 const options = (val, liste) => liste.map(([v, t]) => `<option value="${esc(v)}"${val === v ? " selected" : ""}>${esc(t)}</option>`).join("");
 
@@ -68,7 +80,7 @@ const blocsEn = (d) => Array.isArray(d) ? d : [];
 function bienDepuis(a, prive = {}, mdp = "") {
   const site = siteDe(a);
   const prix = String(a.prix || "");
-  const photos = (a.photos || []).map(([f, legende], i) => ({ id: f, src: "../images/" + encodeURIComponent(f), vignette: i === 0 && a.carte ? "../images/" + encodeURIComponent(a.carte) : null, legende: legende || "" }));
+  const photos = (a.photos || []).map(([f, legende], i) => ({ id: f, src: "images/" + encodeURIComponent(f), vignette: i === 0 && a.carte ? "images/" + encodeURIComponent(a.carte) : null, legende: legende || "" }));
   return {
     slug: a.slug, site, titre: a.titre || "", commune: a.localite || "", quartier: detail(a, "Quartier"), adresse: a.adresse || "",
     type: a.categorie || "", transaction: a.transaction === "location" ? "location" : "vente",
@@ -122,7 +134,7 @@ async function charger() {
   S.pret = true;
   rendre();
   const [acces, clients, lieux, alix] = await Promise.all([
-    API.acces().catch(() => null), API.clients().catch(() => null), fetch("lieux.json", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null),
+    API.acces().catch(() => null), API.clients().catch(() => null), fetch("app/lieux.json", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null),
     REGLAGES.admin ? API.reglagesAlix().catch(() => null) : null,
   ]);
   if (alix) lireParametres(alix.reglages);
@@ -136,5 +148,7 @@ async function charger() {
     BIENS.forEach((b) => { const p = clients.biens?.[b.slug]; if (p) { if (p.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...p.proprietaire, tel: p.proprietaire.telephone || "" }; if (p.partage) b.partage = { mode: "direct", agence: "", agent: "", ...p.partage }; } });
     RECHERCHES.splice(0, RECHERCHES.length, ...(clients.recherches || []).map(rechercheDepuis));
   }
-  rendreGarder();
+  // Le portefeuille ne montre rien de ce qui vient d'arriver, hors le nombre de recherches : on ne redessine que le menu,
+  // pour ne pas faire clignoter les cartes juste après l'arrivée.
+  if (S.vue === "portefeuille") rendreNav(); else rendreGarder();
 }

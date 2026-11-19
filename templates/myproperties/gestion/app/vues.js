@@ -12,7 +12,7 @@ function rendreNav() {
     <div class="nav-tete">Alix</div>
     <button type="button" data-a="aller" data-v="alix"${cur(v === "alix")}><span class="barre-active"></span>Activité</button>
     <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>`;
-  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller-site", "tous"], ["recherches", "Recherches", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["reglages", "Réglages", "reglages", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
+  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Recherches", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["reglages", "Réglages", "reglages", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
 }
 
 /* Portefeuille */
@@ -37,17 +37,19 @@ function vuePortefeuille() {
   const nSt = (s) => BIENS.filter((b) => b.statut === s).length;
   const titre = q ? "Recherche" : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site];
   const cartes = l.map((b, i) => { const large = i === 0 && !q && l.length > 2; return `<button type="button" class="carte${large ? " large" : ""}" data-a="ouvrir" data-v="${b.slug}">
-      <div class="carte-photo" style="background-image:url('${large && b.photos[0] ? b.photos[0].src : vignette(b)}')">${b.photos.length ? "" : '<span class="carte-vide">Ajoutez une première photo</span>'}${etatPuce(b, "etat")}</div>
+      <div class="carte-photo">${photo(large && b.photos[0] ? b.photos[0].src : vignette(b), i < 6)}${b.photos.length ? "" : '<span class="carte-vide">Ajoutez une première photo</span>'}${etatPuce(b, "etat")}</div>
       <div class="carte-prix num">${esc(prixTexte(b))}</div>
       <div class="carte-titre">${esc(b.titre)}</div>
       <div class="puces"><span class="puce">${esc(lieu(b))}</span>${b.surface ? `<span class="puce num">${milliers(b.surface)} m²</span>` : ""}${b.chambres ? `<span class="puce">${pluriel(b.chambres, "chambre", "chambres")}</span>` : ""}</div>
     </button>`; }).join("");
   const liste = `<div class="liste-tete"><span>Bien</span><span>Prix</span><span>Visibilité</span></div>` + l.map((b) => `<button type="button" class="liste-ligne" data-a="ouvrir" data-v="${b.slug}">
-      <span class="liste-bien"><span class="liste-photo" style="background-image:url('${vignette(b)}')"></span><span style="min-width:0"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(b.type)}, réf. ${esc(b.ref)}</span></span></span>
+      <span class="liste-bien"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(b.type)}, réf. ${esc(b.ref)}</span></span></span>
       <span class="liste-prix num">${esc(prixTexte(b))}</span>
       <span>${b.statut === "enligne" ? '<span class="sous" style="margin:0">En ligne</span>' : etatPuce(b)}</span>
     </button>`).join("");
-  return `<h1 class="titre-page"><em>${titre}</em></h1>
+  // Sans le menu de gauche (téléphone, tablette), les trois sites en tête, dans leur ordre : Genève, Dubaï, Marbella.
+  const villes = q ? "" : `<div class="choix-groupe villes" role="group" aria-label="Sites">${[...SITES, ["tous", "Tout"]].map(([s, nom]) => `<button type="button" data-a="aller-site" data-v="${s}" aria-pressed="${S.site === s}">${nom}</button>`).join("")}</div>`;
+  return `${villes}<h1 class="titre-page"><em>${titre}</em></h1>
   ${q ? "" : `<div class="ligne-onglets"><div class="onglets" role="group" aria-label="Type de bien">${groupes.map((g) => `<button type="button" data-a="groupe" data-v="${g}" aria-pressed="${S.groupe === g}">${g}</button>`).join("")}</div>
     <div class="vues"><button type="button" data-a="affichage" data-v="grille" aria-pressed="${S.affichage === "grille"}">Grille</button><button type="button" data-a="affichage" data-v="liste" aria-pressed="${S.affichage === "liste"}">Liste</button></div></div>`}
   <div class="ligne-compte">
@@ -86,7 +88,7 @@ function vueFiche() {
       ${n > 1 ? `<button type="button" class="rond gauche" data-a="photo-pas" data-v="-1" aria-label="Photo précédente">←</button><button type="button" class="rond droite" data-a="photo-pas" data-v="1" aria-label="Photo suivante">→</button>` : ""}
       <span class="compteur num">${i + 1} / ${n}</span>` : `<button type="button" class="vide-photo" data-a="photos">Ajouter des photos</button>`}
   </div>
-  ${n > 1 ? `<div class="vignettes">${b.photos.map((p, k) => `<button type="button" data-a="photo-voir" data-v="${k}" aria-pressed="${k === i}" aria-label="Photo ${k + 1}" style="background-image:url('${p.vignette || p.src}')"></button>`).join("")}</div>` : ""}
+  ${n > 1 ? `<div class="vignettes">${b.photos.map((p, k) => `<button type="button" data-a="photo-voir" data-v="${k}" aria-pressed="${k === i}" aria-label="Photo ${k + 1}">${photo(p.vignette || p.src)}</button>`).join("")}</div>` : ""}
   <div class="f-puces"><span class="puce">${esc(b.type)}, ${b.transaction === "vente" ? "À vendre" : "À louer"}</span>${etatPuce(b)}<span class="ref num">Réf. ${esc(b.ref)}</span></div>
   ${b.statut === "privee" ? `<div class="f-mdp"><span>Mot de passe <b class="num">${esc(b.motDePasse)}</b></span><button type="button" class="lien" data-a="copier-acces">Copier le lien et le mot de passe</button><button type="button" class="lien" data-a="changer-mdp">Changer</button></div>` : ""}
   <div class="f-tete">
@@ -132,7 +134,7 @@ function vueRecherches() {
   ${RECHERCHES.length ? RECHERCHES.map((r) => {
     const biens = BIENS.filter((b) => correspond(r, b)), o = S.ouverte === r.id;
     return `<div class="rech-item"><button type="button" class="rech-tete" data-a="deplier" data-v="${r.id}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(criteres(r))}</span></span><span class="puce">${pluriel(biens.length, "bien", "biens")}</span></button>
-      ${o ? `<div class="rech-corps">${biens.map((b) => `<button type="button" class="rech-bien" data-a="ouvrir" data-v="${b.slug}"><span class="liste-photo" style="background-image:url('${vignette(b)}')"></span><span style="min-width:0;flex:1"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(prixTexte(b))}</span></span>${etatPuce(b)}</button>`).join("") || '<div class="sous">Aucun bien ne correspond pour l’instant.</div>'}
+      ${o ? `<div class="rech-corps">${biens.map((b) => `<button type="button" class="rech-bien" data-a="ouvrir" data-v="${b.slug}"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0;flex:1"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(prixTexte(b))}</span></span>${etatPuce(b)}</button>`).join("") || '<div class="sous">Aucun bien ne correspond pour l’instant.</div>'}
         <div class="rech-actions"><button type="button" class="btn" data-a="recherche-form" data-v="${r.id}">Modifier</button><button type="button" class="btn btn-blanc" data-a="recherche-suppr" data-v="${r.id}">Supprimer</button></div></div>` : ""}</div>`;
   }).join("") : '<div class="vide">Aucune recherche.</div>'}`;
 }

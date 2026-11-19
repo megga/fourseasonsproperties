@@ -95,6 +95,10 @@ $("#fichier-photos").addEventListener("change", (e) => { const f = [...e.target.
 $("#fichier-pdf").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) envoyerUnParUn(f, API.ajouterDocument, f.length > 1 ? "PDF ajoutés." : "PDF ajouté."); });
 $("#fichier-video").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) envoyerUnParUn(f, API.ajouterVideo, f.length > 1 ? "Vidéos ajoutées." : "Vidéo ajoutée."); });
 
+// Une photo arrivée se montre en fondu ; une photo introuvable laisse le fond de sa carte.
+document.addEventListener("load", (e) => { if (e.target.classList && e.target.classList.contains("photo")) e.target.classList.add("chargee"); }, true);
+document.addEventListener("error", (e) => { if (e.target.classList && e.target.classList.contains("photo")) e.target.remove(); }, true);
+
 /* Glisser : déposer des photos, ou ranger celles qui sont là */
 let glisse = null;
 document.addEventListener("dragstart", (e) => { const p = e.target.closest("[data-glisser]"); if (!p) return; glisse = +p.dataset.glisser; p.classList.add("glisse"); e.dataTransfer.effectAllowed = "move"; });

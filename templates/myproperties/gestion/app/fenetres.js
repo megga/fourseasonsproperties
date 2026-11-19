@@ -17,6 +17,7 @@ function fenetre({ titre, sous = "", avant = "", corps = "", pied, large = false
   else if (ancienTitre !== titre.replace(/<[^>]+>/g, "")) anim(v.firstElementChild.children, { opacity: [0, 1] }, { duration: 0.22, ease: "easeOut" });
   fermerMenu();
   deroulants(v);
+  marquerPhotos(v);
   v.querySelectorAll("textarea").forEach(ajuster);
   if (!v.querySelector("#form-ok")) rejouerFondu();
   const f = v.querySelector("input:not([type=file]),textarea,select");
@@ -85,7 +86,7 @@ function bloque() {
 function grillePhotos(liste, creation) {
   return `<div class="depot c4" data-a="choisir-photos" role="button" tabindex="0">Glissez vos photos ici, ou cliquez</div>
     ${liste.length ? `<div class="photos-grille">${liste.map((p, k) => `<div class="photo-carte" draggable="true" data-glisser="${k}">
-      <div class="photo-img" style="background-image:url('${p.src}')">${k === 0 ? '<span class="couv">Couverture</span>' : ""}<button type="button" class="retirer" data-a="photo-retirer" data-v="${k}" aria-label="Retirer la photo">×</button></div>
+      <div class="photo-img">${photo(p.src)}${k === 0 ? '<span class="couv">Couverture</span>' : ""}<button type="button" class="retirer" data-a="photo-retirer" data-v="${k}" aria-label="Retirer la photo">×</button></div>
       ${creation ? "" : `<input class="saisie" id="leg-${k}" data-c="leg.${k}" value="${esc(p.legende)}" placeholder="Légende" aria-label="Légende de la photo ${k + 1}">`}
       ${k > 0 ? `<button type="button" class="mettre" data-a="photo-couverture" data-v="${k}">Mettre en couverture</button>` : ""}
     </div>`).join("")}</div>` : ""}`;
