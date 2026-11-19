@@ -55,7 +55,9 @@ import {
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
 import { PORTES, SITE_PRINCIPAL, cleAccesDe, ecrireAcces, ecrireOuverture, ecrirePorte, erreurMotDePasse, lireAcces, lireOuverture } from "./acces.mjs";
-import { rangerRoute } from "./photos.mjs";
+import { legendesRoute, rangerRoute } from "./photos.mjs";
+import { retirerDocumentRoute } from "./documents.mjs";
+import { traduire } from "./traduction.mjs";
 import { videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
 import { clientsRoute, relevantDesClients } from "./clients.mjs";
@@ -143,7 +145,7 @@ export async function actions(request, env, route, config, session, github, atte
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false, ...(commune ? { communeCreee: commune } : {}) }, 201);
   }
 
-  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|visibilite))?$/);
+  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|visibilite|legendes))?$/);
   if (!m) return json({ erreur: "Introuvable." }, 404);
   const [, slug, sous] = m;
 
@@ -219,6 +221,9 @@ export async function actions(request, env, route, config, session, github, atte
 
   // L'ordre, la couverture et le retrait des photos (gestion/photos.mjs).
   if (sous === "photos" && methode === "PUT") return rangerRoute(request, slug, config, session, github);
+  // Les légendes des photos, traduites ici, et le retrait d'un PDF (nouvelle gestion, 19.11.2026).
+  if (sous === "legendes" && methode === "PUT") return legendesRoute(request, env, slug, config, session, github, traduire);
+  if (sous === "documents" && methode === "DELETE") return retirerDocumentRoute(request, slug, config, session, github);
   // Les vidéos : inscrire un fichier déjà dans R2, ou un lien ; en retirer une.
   if (sous === "videos") return videosRoute(request, env, slug, config, session, github);
 

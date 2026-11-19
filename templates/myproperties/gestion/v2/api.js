@@ -57,6 +57,9 @@ const API = (() => {
       const q = new URLSearchParams({ titre, titre_en: titre });
       return appeler("PUT", bien(slug) + "/videos?" + q, fichier, fichier.type || "video/mp4");
     },
+    retirerDocument: (slug, numero) => appeler("DELETE", bien(slug) + "/documents", { numero }),
+    // Les légendes en français : l'anglais se traduit côté serveur (gestion/photos.mjs).
+    legendes: (slug, legendes) => appeler("PUT", bien(slug) + "/legendes", { legendes }),
     retirerVideo: (slug, numero) => appeler("DELETE", bien(slug) + "/videos", { numero }),
     acces: () => appeler("GET", "/acces"),
     porteSite: (site, actif, motDePasse) => appeler("PUT", "/acces/porte/" + encodeURIComponent(site), { actif, motDePasse: motDePasse || "" }),

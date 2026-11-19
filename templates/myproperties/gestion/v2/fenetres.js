@@ -86,6 +86,7 @@ function grillePhotos(liste, creation) {
   return `<div class="depot c4" data-a="choisir-photos" role="button" tabindex="0">Glissez vos photos ici, ou cliquez</div>
     ${liste.length ? `<div class="photos-grille">${liste.map((p, k) => `<div class="photo-carte" draggable="true" data-glisser="${k}">
       <div class="photo-img" style="background-image:url('${p.src}')">${k === 0 ? '<span class="couv">Couverture</span>' : ""}<button type="button" class="retirer" data-a="photo-retirer" data-v="${k}" aria-label="Retirer la photo">×</button></div>
+      ${creation ? "" : `<input class="saisie" id="leg-${k}" data-c="leg.${k}" value="${esc(p.legende)}" placeholder="Légende" aria-label="Légende de la photo ${k + 1}">`}
       ${k > 0 ? `<button type="button" class="mettre" data-a="photo-couverture" data-v="${k}">Mettre en couverture</button>` : ""}
     </div>`).join("")}</div>` : ""}`;
 }

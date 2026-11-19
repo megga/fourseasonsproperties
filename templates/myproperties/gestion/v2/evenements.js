@@ -53,6 +53,11 @@ document.addEventListener("change", (e) => {
   if (["lieu", "trans", "statut", "tri"].includes(c)) { S[c] = e.target.value; rendre(); }
   if (c && c.startsWith("part.")) { LISTES.partenaires[+c.slice(5)].acces = e.target.value; toast(PAS_ENCORE); }
   if (c && c.startsWith("p.")) { PARAM[c.slice(2)] = e.target.value; toast(PAS_ENCORE); }
+  // Une légende de photo : enregistrée en quittant le champ, traduite côté serveur.
+  if (c && c.startsWith("leg.")) {
+    const b = bienDe(S.bien), p = b.photos[+c.slice(4)], texte = e.target.value.trim();
+    if (p && texte !== p.legende) agir(() => API.legendes(b.slug, { [p.id]: texte }), (r) => { apres(r); ouvrirPhotos(); toast("Légende enregistrée."); });
+  }
   // Un mot de passe de site ou du cadenas saisi à la main : enregistré en quittant le champ.
   if (c && c.startsWith("mdp.")) enregistrerMdp(c.slice(4), e.target.value.trim());
   if (e.target.tagName === "SELECT" && c && c.startsWith("f.")) {

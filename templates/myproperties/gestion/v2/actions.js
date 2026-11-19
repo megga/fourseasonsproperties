@@ -81,6 +81,8 @@ const A = {
   },
   "ajouter-pdf": () => $("#fichier-pdf").click(),
   "ajouter-video": () => $("#fichier-video").click(),
+  "retirer-pdf": (v) => fenetre({ titre: "Retirer le PDF ?", sous: bienDe(S.bien).pdf[+v].titre, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="retirer-pdf-ok" data-v="${v}">Retirer</button>` }),
+  "retirer-pdf-ok": (v) => agir(() => API.retirerDocument(S.bien, +v + 1), (r) => { apres(r); fermer(); fondre(".cote"); rendreGarder(); toast("PDF retiré."); }),
   "retirer-video": (v) => fenetre({ titre: "Retirer la vidéo ?", sous: bienDe(S.bien).videos[+v].titre, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="retirer-video-ok" data-v="${v}">Retirer</button>` }),
   "retirer-video-ok": (v) => agir(() => API.retirerVideo(S.bien, +v + 1), (r) => { apres(r); fermer(); fondre(".cote"); rendreGarder(); toast("Vidéo retirée."); }),
   proprietaire: () => {

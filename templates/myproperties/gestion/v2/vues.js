@@ -104,7 +104,7 @@ function vueFiche() {
       </div>
     </div>`,
     [panneau("Documents", b.pdf.length, "ajouter-pdf", "Ajouter un PDF", b.pdf.length
-        ? b.pdf.map((d, k) => `<div class="rangee"><span class="rangee-texte"><b>${esc(d.titre)}</b><span class="sous">PDF</span></span></div>`).join("")
+        ? b.pdf.map((d, k) => `<div class="rangee"><span class="rangee-texte"><b>${esc(d.titre)}</b><span class="sous">PDF</span></span><button type="button" class="lien lien-rouge" data-a="retirer-pdf" data-v="${k}">Retirer</button></div>`).join("")
         : '<p class="non">Aucun PDF, par exemple une plaquette ou des plans.</p>'),
      panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length
         ? b.videos.map((d, k) => `<div class="rangee"><span class="rangee-texte"><b>${esc(d.titre)}</b><span class="sous">Vidéo</span></span><button type="button" class="lien lien-rouge" data-a="retirer-video" data-v="${k}">Retirer</button></div>`).join("")
