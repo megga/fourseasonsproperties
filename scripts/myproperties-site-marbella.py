@@ -90,11 +90,12 @@ DESTINATIONS = {
                  "bienvenue": {"video": "marbella-bienvenue-1080.mp4", "video_mobile": "marbella-bienvenue-720.mp4", "affiche": "marbella-villa-sienna-01.jpg"},
                  "titre": {"fr": "Marbella - Four Seasons Properties", "en": "Marbella - Four Seasons Properties"},
                  "h1": {"fr": "Les biens de Marbella", "en": "Properties in Marbella"}, "nom": "Marbella"},
-    # La porte de Dubaï (Greg, 15.11.2026) : pas de vidéo, une photo de la tour et de Burj Khalifa (R2).
-    # Son écran de bienvenue (Greg, vocaux du 17.11.2026) : celui de Marbella, sur la même photo.
+    # La porte et l'écran de bienvenue de Dubaï (Greg, 15 et 17.11.2026) : une vidéo, comme Marbella. Elle montre l'intérieur de
+    # l'Alba Residence (Marbella), recoupée de sa terrasse et de sa fin (19.11.2026, Julien : « une vidéo de Marbella, si possible à l'intérieur »).
+    # Si elle manque, la photo de la tour et de Burj Khalifa (R2) sert de repli.
     "dubai": {"domaine": "fspdubai.com", "devise": "AED", "phrase": "Where Dubai’s Grandeur Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False, "porte": True,
               "fond_porte": "dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg",
-              "bienvenue": {"photo": "dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg"},
+              "bienvenue": {"video": "dubai-bienvenue-1080.mp4", "video_mobile": "dubai-bienvenue-720.mp4", "affiche": "dubai-bienvenue-affiche.jpg"},
               "titre": {"fr": "Dubaï - Four Seasons Properties", "en": "Dubai - Four Seasons Properties"},
               "h1": {"fr": "Les biens de Dubaï", "en": "Properties in Dubai"}, "nom": "Dubaï"},
     # Le site principal : il reste fermé, garde sa gestion et son titre.

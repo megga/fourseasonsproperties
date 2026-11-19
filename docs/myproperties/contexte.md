@@ -488,10 +488,13 @@ Même mécanique que le site Marbella (§11), décidée le 13.11.2026 :
   oui, confirmé par `confirmer_action` slug « dubai »). Mot de passe chiffré
   dans `portes.dubai`, état et empreinte dans `acces/porte-dubai.json` (R2) ;
   le worker de la copie Dubaï a `PORTE_SITE = "dubai"`. La page du mot de
-  passe est celle des deux autres sites, sur une photo de Burj Khalifa
-  (`dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg`, dans R2, seule
-  photo servie avant le mot de passe). Si ce bien disparaît, la page reste
-  lisible sur le fond bleu : changer `fond_porte` dans
+  passe est celle des deux autres sites, sur la vidéo de bienvenue de Dubaï
+  (`dubai-bienvenue-1080/720.mp4` et son affiche, dans R2, seuls fichiers servis
+  avant le mot de passe). Cette vidéo montre l'intérieur de l'Alba Residence
+  (Marbella), recoupée de sa terrasse (Julien, 19.11.2026 : Greg avait demandé
+  une vidéo ; une vidéo de Marbella, à l'intérieur, faute d'un film de Dubaï).
+  Repli sans vidéo : `fond_porte`, une photo de Burj Khalifa
+  (`dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg`), dans
   `scripts/myproperties-site-marbella.py`. Le projet fsp-dubai doit avoir la
   liaison R2 `PHOTOS` (le même bucket que le .ch) pour lire la porte.
 - **L'écran de bienvenue de Dubaï** (Greg, 17.11.2026) : celui de Marbella,
