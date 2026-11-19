@@ -3,7 +3,7 @@ let clePage = "", cleListe = "";
 function rendre() {
   if (S.vue === "fiche" && !bienDe(S.bien)) { S.vue = "portefeuille"; S.bien = null; }
   rendreNav();
-  $("#vue").innerHTML = { portefeuille: vuePortefeuille, fiche: vueFiche, recherches: vueRecherches, alix: vueAlix, parametres: vueParametres }[S.vue]();
+  $("#vue").innerHTML = { portefeuille: vuePortefeuille, fiche: vueFiche, recherches: vueRecherches, alix: vueAlix, parametres: vueParametres, versions: vueVersions }[S.vue]();
   deroulants(document);
   marquerPhotos($("#vue"));
   prechargerVoisines();

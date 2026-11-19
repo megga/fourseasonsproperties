@@ -37,6 +37,12 @@ em{font-style:normal;color:var(--bleu)}
 .rail-liens{display:flex;gap:18px;font-size:var(--t-13)}
 .rail-liens button{background:none;border:0;padding:0;color:var(--rail-gris);transition:color .3s}
 .rail-liens button:hover{color:var(--blanc)}
+/* Le numéro de version, en petit sous Réglages et Déconnexion : il ouvre la page des versions. */
+.version{align-self:flex-start;background:none;border:0;padding:0;font-size:var(--t-11);letter-spacing:.04em;color:var(--rail-gris);opacity:.7;transition:opacity .3s,color .3s}
+.version:hover{opacity:1;color:var(--blanc)}
+.version-bloc{max-width:760px;padding-bottom:var(--e4)}
+.version-tete{display:flex;align-items:baseline;gap:var(--e2);margin-bottom:var(--e2)}
+.nouveautes{margin:0;padding-left:1.1em;display:grid;gap:10px}
 
 .plan{background:var(--blanc);margin:var(--e2) var(--e2) var(--e2) 0;border-radius:6px;overflow:auto;min-width:0;position:relative}
 .barre{height:80px;box-sizing:border-box;display:flex;align-items:center;padding:0 48px}

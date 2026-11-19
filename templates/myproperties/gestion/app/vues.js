@@ -1,6 +1,7 @@
 /* Navigation */
 const ICONES = { portefeuille: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', recherches: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', alix: '<path d="M4 5h16v11H9l-5 4z"/>', reglages: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' };
 function rendreNav() {
+  $("#version").textContent = VERSIONS[0].numero;
   const v = S.vue === "fiche" ? "portefeuille" : S.vue;
   const cur = (ok) => ok ? ' aria-current="page"' : "";
   const n = (s) => BIENS.filter((b) => s === "tous" || b.site === s).length;
