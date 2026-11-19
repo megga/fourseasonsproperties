@@ -1,0 +1,163 @@
+// Ce que font les boutons de la nouvelle gestion : chaque geste passe par le serveur (api.js), puis l'écran se
+// redessine avec ce que le serveur a enregistré. Une erreur du serveur s'affiche telle quelle.
+let occupe = false;
+async function agir(travail, reussi) {
+  if (occupe) return;
+  occupe = true; document.body.classList.add("occupe");
+  try { const r = await travail(); if (reussi) reussi(r); } catch (e) { toast(e.message); } finally { occupe = false; document.body.classList.remove("occupe"); }
+}
+const apres = (r) => { if (r && r.annonce) remplacerBien(r.annonce); };
+const MIS_A_JOUR = "Le site sera à jour dans quelques minutes.";
+// Les paramètres d'Alix ne sont pas encore reliés à Alix (lot 8 du plan d'intégration) : on le dit, sans faire semblant.
+const PAS_ENCORE = "Pas encore relié à Alix : ce réglage arrive avec une prochaine étape.";
+
+// La fiche d'une annonce à jour avec ses photos : la liste des fichiers telle que le serveur la connaît.
+const fichiersPhotos = (b) => b.photos.map((p) => p.id);
+function rangerPhotos(b, nouvelle, message) {
+  agir(() => API.rangerPhotos(b.slug, fichiersPhotos(b), nouvelle), (r) => {
+    apres(r); S.photo = 0; fondre("#voile .photos-grille"); ouvrirPhotos(); rendreGarder(); if (message) toast(r.enLigne === false ? "Dernière photo retirée : l’annonce sort du site." : message);
+  });
+}
+
+const A = {
+  aller: (v) => { S.vue = v; S.bien = null; rendre(); remonter(); },
+  "aller-site": (v) => { S.site = v; S.lieu = ""; S.groupe = "Tous"; S.vue = "portefeuille"; S.bien = null; rendre(); remonter(); },
+  retour: () => { S.vue = "portefeuille"; S.bien = null; rendre(); remonter(); },
+  reglages: () => REGLAGES.admin ? fenetreReglages() : toast("Réservé à l’administrateur de l’agence."),
+  deconnexion: () => fenetre({ titre: "Se déconnecter ?", pied: `${btnAnnuler}<button type="button" class="btn" data-a="deconnexion-ok">Se déconnecter</button>` }),
+  "deconnexion-ok": () => { location.href = "/gestion/deconnexion"; },
+  toast: (v) => toast(v),
+  groupe: (v) => { S.groupe = v; rendre(); },
+  affichage: (v) => { S.affichage = v; rendre(); },
+  creer: () => { S.form = { ...formDe(null), creation: true }; S.sale = false; ouvrirForm(true); },
+  "effacer-q": () => { S.q = ""; $("#q").value = ""; rendre(); },
+  ouvrir: (v) => { S.bien = v; S.photo = 0; S.langue = "fr"; S.vue = "fiche"; rendre(); remonter(); },
+  "photo-pas": (v) => { const n = bienDe(S.bien).photos.length; S.photo = (S.photo + +v + n) % n; rendreGarder(); anim(".f-photo", { opacity: [0.35, 1], x: [+v * 18, 0] }, DOUX); },
+  "photo-voir": (v) => { S.photo = +v; rendreGarder(); anim(".f-photo", { opacity: [0.35, 1], scale: [1.015, 1] }, DOUX); },
+  langue: (v) => { S.langue = v; fondre(".texte"); rendreGarder(); },
+
+  // La visibilité en un choix : En ligne, Privée (mot de passe), Masquée.
+  visi: (v) => {
+    const b = bienDe(S.bien);
+    if (v === b.statut) return;
+    if (b.statut === "acompleter" && v !== "masquee") { ouvrirPhotos(); return toast("Ajoutez une première photo : l’annonce passera en ligne."); }
+    if (v === "enligne") return agir(async () => {
+      let r = b.statut === "masquee" ? await API.masquer(b.slug, false) : null;
+      if (b.statut === "privee" || (r && r.annonce.prive)) r = await API.accesBien(b.slug, false);
+      return r;
+    }, (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("L’annonce revient sur le site dans quelques minutes."); });
+    if (v === "privee") return fenetrePrivee(b);
+    fenetre({ titre: "Masquer l’annonce ?", sous: "Elle disparaît des sites tout de suite et reste ici, prête à revenir.", pied: `${btnAnnuler}<button type="button" class="btn" data-a="masquer-ok">Masquer</button>` });
+  },
+  "changer-mdp": () => fenetrePrivee(bienDe(S.bien)),
+  regenerer: () => { $("#ch-mdp").value = genererMdp(); },
+  "privee-ok": () => {
+    const b = bienDe(S.bien), m = $("#ch-mdp").value.trim();
+    if (m.length < 6) return toast("Six caractères au moins pour le mot de passe.");
+    agir(async () => {
+      if (b.statut === "masquee") await API.masquer(b.slug, false);
+      return API.accesBien(b.slug, true, m);
+    }, (r) => { apres(r); bienDe(S.bien).motDePasse = m; fermer(); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Annonce privée. " + MIS_A_JOUR); });
+  },
+  "masquer-ok": () => agir(() => API.masquer(S.bien, true), (r) => { apres(r); fermer(); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Annonce masquée. Elle n’est plus sur les sites."); }),
+  "copier-acces": () => { const b = bienDe(S.bien); copier(LIEN_SITE[b.site] + b.slug + "\nMot de passe : " + b.motDePasse, "Lien et mot de passe copiés."); },
+  // Fermer ne redessine pas la page derrière : c'est ce qui la faisait scintiller.
+  fermer: () => fermer(),
+  "annuler-fen": () => { if (occupe) return; if (S.form && S.sale) return fenetreAbandon(); fermer(); },
+  abandonner: () => fermer(),
+  reprendre: () => ouvrirForm(),
+
+  photos: () => ouvrirPhotos(),
+  "choisir-photos": () => $("#fichier-photos").click(),
+  "photo-retirer": (v) => {
+    if (S.form) { S.form.photos.splice(+v, 1); return ouvrirForm(); }
+    const b = bienDe(S.bien), l = fichiersPhotos(b); l.splice(+v, 1);
+    rangerPhotos(b, l, "Photo retirée.");
+  },
+  "photo-couverture": (v) => {
+    if (S.form) { const [p] = S.form.photos.splice(+v, 1); S.form.photos.unshift(p); return ouvrirForm(); }
+    const b = bienDe(S.bien), l = fichiersPhotos(b), [p] = l.splice(+v, 1); l.unshift(p);
+    rangerPhotos(b, l, "Nouvelle couverture. Elle devient aussi la vignette.");
+  },
+  "ajouter-pdf": () => $("#fichier-pdf").click(),
+  "ajouter-video": () => $("#fichier-video").click(),
+  "retirer-video": (v) => fenetre({ titre: "Retirer la vidéo ?", sous: bienDe(S.bien).videos[+v].titre, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="retirer-video-ok" data-v="${v}">Retirer</button>` }),
+  "retirer-video-ok": (v) => agir(() => API.retirerVideo(S.bien, +v + 1), (r) => { apres(r); fermer(); fondre(".cote"); rendreGarder(); toast("Vidéo retirée."); }),
+  proprietaire: () => {
+    const b = bienDe(S.bien), p = b.proprietaire, pa = b.partage;
+    S.prop = pa.mode;
+    fenetre({ titre: "Propriétaire et partage", sous: b.titre,
+      corps: `${champP("p-nom", "Nom", p.nom, "c4")}${champTel("p-tel", "Téléphone", p.tel)}${champP("p-email", "E-mail", p.email, "c4")}${champP("p-adresse", "Adresse", p.adresse, "c4")}<div class="champ c4"><label for="p-note">Note</label><textarea class="saisie" id="p-note" rows="3">${esc(p.note || "")}</textarea></div>
+        <div class="champ c4"><span class="lab">Mandat</span><div class="choix-groupe">${[["direct", "En direct"], ["partage", "Partagé"]].map(([k, l]) => `<button type="button" data-a="p-mode" data-v="${k}" aria-pressed="${pa.mode === k}">${l}</button>`).join("")}</div></div>
+        <div class="champ c2" data-partage${pa.mode === "direct" ? " hidden" : ""}><label for="p-agence">Agence</label><input class="saisie" id="p-agence" value="${esc(pa.agence)}"></div>
+        <div class="champ c2" data-partage${pa.mode === "direct" ? " hidden" : ""}><label for="p-agent">Agent</label><input class="saisie" id="p-agent" value="${esc(pa.agent)}"></div>`,
+      pied: `${btnAnnuler}<button type="button" class="btn" data-a="proprietaire-ok">Enregistrer</button>` });
+  },
+  "p-mode": (v, el) => { S.prop = v; el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v)); document.querySelectorAll("[data-partage]").forEach((x) => (x.hidden = v === "direct")); },
+  "proprietaire-ok": () => {
+    const val = (id) => $("#" + id).value.trim();
+    const corps = { proprietaire: { nom: val("p-nom"), telephone: telDe("p-tel"), email: val("p-email"), adresse: val("p-adresse"), note: $("#p-note").value.trim() },
+      partage: S.prop === "partage" ? { mode: "partage", agence: val("p-agence"), agent: val("p-agent") } : { mode: "direct" } };
+    agir(() => API.enregistrerPrive(S.bien, corps), (r) => {
+      const b = bienDe(r.slug);
+      b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...(r.proprietaire || {}), tel: r.proprietaire?.telephone || "" };
+      b.partage = { mode: "direct", agence: "", agent: "", ...(r.partage || {}) };
+      fermer(); fondre(".cote"); rendreGarder(); toast("Enregistré. Ces informations restent dans la gestion.");
+    });
+  },
+  "voir-recherche": (v) => { S.ouverte = v; A.aller("recherches"); },
+
+  modifier: () => { const b = bienDe(S.bien); S.form = { ...formDe(b), titreOrigine: b.titre + ", " + lieu(b) }; S.sale = false; ouvrirForm(true); },
+  "f-site": (v) => { const f = S.form; if (f.site === v) return; Object.assign(f, { site: v, devise: DEVISE_SITE[v], commune: "", lieuChoisi: null, npa: "", localite: "" }); if (f.adresseAuto) f.adresse = ""; ouvrirForm(); $("#ch-commune").focus(); },
+  "choisir-lieu": (v, el) => {
+    const f = S.form;
+    Object.assign(f, { commune: v, lieuChoisi: v, npa: "", localite: "" });
+    const l = npasDe(f);
+    if (el.dataset.npa) Object.assign(f, { npa: el.dataset.npa, localite: el.dataset.l || "" });
+    else if (l.length === 1) Object.assign(f, { npa: l[0][0], localite: l[0][1] });
+    if (f.adresseAuto || !String(f.adresse).trim()) { f.adresse = adresseDe(f); f.adresseAuto = true; }
+    fondre("#voile .grand-champ, #voile .f-champs > .champ:not(.c4:first-child) ~ .c2");
+    S.sale = true; ouvrirForm();
+  },
+  "choisir-npa": (v, el) => { const f = S.form; fondre("#voile #ch-adresse"); Object.assign(f, { npa: v, localite: el.dataset.l || "" }); if (f.adresseAuto) f.adresse = adresseDe(f); S.sale = true; ouvrirForm(); },
+  continuer: () => { const f = S.form; if (bloque()) return; f.sens = 1; f.etape++; f.max = Math.max(f.max, f.etape); ouvrirForm(true); },
+  etape: (v) => { const f = S.form; if (+v > f.max || +v === f.etape) return; f.sens = +v > f.etape ? 1 : -1; f.etape = +v; ouvrirForm(true); },
+  "retour-etape": () => { S.form.sens = -1; S.form.etape--; ouvrirForm(true); },
+  "f-choix": (v, el) => { S.form[el.dataset.k] = v; if (el.dataset.k === "site") S.form.devise = DEVISE_SITE[v]; S.sale = true; ouvrirForm(); },
+  enregistrer: () => {
+    if (bloque()) return;
+    const b = bienDe(S.bien), champs = champsModifies(b, S.form);
+    if (!Object.keys(champs).length) return fermer();
+    agir(() => API.enregistrer(b.slug, champs), (r) => { apres(r); fermer(); fondre(".f-tete, .texte, .specs"); rendreGarder(); toast("Enregistré. " + MIS_A_JOUR); });
+  },
+  "creer-ok": () => {
+    if (bloque()) return;
+    const f = S.form, garde = f, montant = f.modePrix === "demande" ? "Prix sur demande" : `${f.devise} ${milliers(+String(f.montant).replace(/\D/g, ""))}${f.transaction === "location" ? " par " + f.periode : ""}`;
+    const lignes = [["Lieu", f.adresse], ["Type", `${f.type}, ${f.transaction === "vente" ? "à vendre" : "à louer"}`], ["Prix", montant],
+      ["Chiffres", [f.surface && `${espaces(f.surface)} m²`, f.chambres && pluriel(+f.chambres, "chambre", "chambres")].filter(Boolean).join(", ")],
+      ["Photos", f.photos.length ? pluriel(f.photos.length, "photo", "photos") : "Aucune, l’annonce passera en ligne avec sa première photo"],
+      ["Visibilité", f.visibilite === "privee" ? "Privée, avec un mot de passe" : "En ligne"]].filter((x) => x[1]);
+    fenetre({ titre: "Créer cette annonce ?", large: true, cls: "creation",
+      corps: `${f.photos[0] ? `<div class="c4 recap-photo" style="background-image:url('${f.photos[0].src}')"></div>` : ""}<div class="c4 recap-titre">${esc(f.titre)}</div><dl class="c4 recap">${lignes.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`,
+      pied: `<span class="manque" id="manque" role="status"></span><button type="button" class="btn btn-blanc" data-a="reprendre">Revenir</button><button type="button" class="btn" data-a="creer-confirme">Créer l’annonce</button>` });
+    S.form = garde;
+  },
+  "creer-confirme": () => {
+    const f = S.form, champs = champsCreation(f), photos = f.photos.filter((p) => p.fichier);
+    agir(async () => {
+      let r = await API.creer(champs);
+      if (photos.length) {
+        const slug = r.annonce.slug;
+        r = await API.ajouterPhotos(slug, photos.map((p) => p.fichier), (n, t) => toast(`Envoi des photos, ${n} sur ${t}.`), photos.map((p) => p.legende || ""));
+      }
+      return r;
+    }, (r) => {
+      const b = remplacerBien(r.annonce);
+      if (champs.prive) b.motDePasse = champs.motDePasse;
+      fermer(); S.site = b.site; S.bien = b.slug; S.photo = 0; S.vue = "fiche"; rendre(); remonter();
+      toast(photos.length ? "Annonce créée. Elle sera sur le site dans quelques minutes." : "Annonce créée. Elle passera en ligne avec sa première photo.");
+    });
+  },
+  supprimer: () => { const garde = S.form; fenetre({ titre: "Supprimer l’annonce ?", sous: "Elle sort des sites et de la gestion.", pied: `<button type="button" class="btn btn-blanc" data-a="reprendre">Annuler</button><button type="button" class="btn btn-rouge" data-a="supprimer-ok">Supprimer</button>` }); S.form = garde; },
+  "supprimer-ok": () => agir(() => API.supprimer(S.bien), () => { BIENS.splice(BIENS.findIndex((b) => b.slug === S.bien), 1); fermer(); S.bien = null; S.vue = "portefeuille"; rendre(); remonter(); toast("Annonce supprimée."); }),
+};

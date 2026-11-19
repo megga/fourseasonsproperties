@@ -88,6 +88,8 @@ function coordonnees(brut, { adresse = false, nomRequis = false } = {}) {
   const o = brut && typeof brut === "object" ? brut : {};
   const c = { nom: texte(o.nom, 120), telephone: texte(o.telephone, 40), email: texte(o.email, 120).toLowerCase() };
   if (adresse) c.adresse = String(o.adresse ?? "").split("\n").map((l) => texte(l, 200)).filter(Boolean).join("\n").slice(0, 400);
+  // La note de Greg sur le propriétaire (Julien, 19.11.2026), gardée avec ses coordonnées.
+  if (adresse) c.note = String(o.note ?? "").trim().slice(0, 2000);
   const erreurs = [];
   if (nomRequis && !c.nom) erreurs.push("Il faut le nom du client.");
   if (c.email && !EMAIL.test(c.email)) erreurs.push("L'adresse e-mail n'est pas valide.");

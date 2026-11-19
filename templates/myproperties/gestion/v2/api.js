@@ -1,0 +1,88 @@
+// Les appels de la nouvelle gestion à son serveur (gestion/serveur.mjs, actions.mjs) : les mêmes que l'ancienne
+// (donnees.js). Chaque enregistrement est un commit de la donnée, puis le site se régénère ; les fichiers partent
+// dans R2, côté serveur. La session de 5 minutes et la déconnexion restent celles de l'ancienne gestion.
+const API = (() => {
+  let sha = "";
+  const fin = () => { location.href = "/gestion/connexion"; throw new Error("Session expirée."); };
+
+  async function appeler(methode, chemin, corps, type) {
+    const brut = corps == null || corps instanceof FormData || type;
+    const r = await fetch("/api/gestion" + chemin, {
+      method: methode,
+      headers: type ? { "Content-Type": type } : brut ? {} : { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: brut ? corps : JSON.stringify(corps),
+    });
+    const reponse = await r.json().catch(() => ({}));
+    if (r.status === 401) fin();
+    if (!r.ok) throw new Error(reponse.erreur || "L’enregistrement a échoué.");
+    if (reponse.sha) sha = reponse.sha;
+    return reponse;
+  }
+  const bien = (slug) => "/annonces/" + encodeURIComponent(slug);
+
+  return {
+    async donnees() {
+      const d = await appeler("GET", "/donnees");
+      sha = d.sha;
+      return d;
+    },
+    enregistrer: (slug, champs) => appeler("PUT", bien(slug), { sha, champs }),
+    creer: (champs) => appeler("POST", "/annonces", { champs }),
+    supprimer: (slug) => appeler("DELETE", bien(slug)),
+    masquer: (slug, masquee) => appeler("PUT", bien(slug) + "/visibilite", { masquee }),
+    accesBien: (slug, prive, motDePasse) => appeler("PUT", bien(slug) + "/acces", { prive, motDePasse: motDePasse || "" }),
+    // Les photos par lots de dix : un commit par lot. Chacune peut porter sa légende.
+    async ajouterPhotos(slug, fichiers, progres, legendes) {
+      let r;
+      for (let i = 0; i < fichiers.length; i += 10) {
+        const lot = new FormData();
+        fichiers.slice(i, i + 10).forEach((f, j) => {
+          lot.append("fichier", f, f.name);
+          lot.append("legende", String((legendes || [])[i + j] || "").trim());
+        });
+        r = await appeler("POST", bien(slug) + "/photos", lot);
+        if (progres) progres(Math.min(i + 10, fichiers.length), fichiers.length);
+      }
+      return r;
+    },
+    // L'ordre, la couverture et le retrait : la liste lue (avant) et la nouvelle (gestion/photos.mjs).
+    rangerPhotos: (slug, avant, photos) => appeler("PUT", bien(slug) + "/photos", { avant, photos }),
+    ajouterDocument(slug, fichier, titre) {
+      const q = new URLSearchParams({ titre, titre_en: titre, nom: fichier.name || "document.pdf" });
+      return appeler("POST", bien(slug) + "/documents?" + q, fichier, "application/pdf");
+    },
+    // Une vidéo, envoyée telle quelle (100 Mo au plus) : elle part en flux dans R2.
+    ajouterVideo(slug, fichier, titre) {
+      const q = new URLSearchParams({ titre, titre_en: titre });
+      return appeler("PUT", bien(slug) + "/videos?" + q, fichier, fichier.type || "video/mp4");
+    },
+    retirerVideo: (slug, numero) => appeler("DELETE", bien(slug) + "/videos", { numero }),
+    acces: () => appeler("GET", "/acces"),
+    porteSite: (site, actif, motDePasse) => appeler("PUT", "/acces/porte/" + encodeURIComponent(site), { actif, motDePasse: motDePasse || "" }),
+    motDePasseCadenas: (motDePasse) => appeler("PUT", "/acces/cadenas", { motDePasse }),
+    clients: () => appeler("GET", "/clients"),
+    enregistrerRecherche: async (id, recherche) => (await appeler(id ? "PUT" : "POST", "/clients/recherches" + (id ? "/" + encodeURIComponent(id) : ""), recherche)).recherche,
+    supprimerRecherche: (id) => appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id)),
+    enregistrerPrive: (slug, champs) => appeler("PUT", bien(slug) + "/prive", champs),
+    journalAlix: (jours) => appeler("GET", "/alix/journal?jours=" + encodeURIComponent(jours || 1)),
+  };
+})();
+
+// Fermée après 5 minutes sans activité (Greg, 15.11.2026), comme l'ancienne gestion : le serveur ferme la session au
+// même terme ; tant que la page sert, elle le lui dit au plus toutes les 20 secondes par /gestion/session.
+(() => {
+  const INACTIVITE = 5 * 60 * 1000;
+  let derniere = Date.now(), signalee = Date.now();
+  const fermer = () => { location.href = "/gestion/deconnexion"; };
+  const activite = () => {
+    const t = Date.now();
+    if (t - derniere >= INACTIVITE) return fermer();
+    derniere = t;
+    if (t - signalee < 20 * 1000) return;
+    signalee = t;
+    fetch("/gestion/session", { credentials: "same-origin" }).then((r) => r.json()).then((s) => { if (!s.connecte) fermer(); }).catch(() => {});
+  };
+  ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"].forEach((e) => window.addEventListener(e, activite, { passive: true, capture: true }));
+  setInterval(() => { if (Date.now() - derniere >= INACTIVITE) fermer(); }, 5 * 1000);
+})();

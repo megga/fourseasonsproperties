@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Gestion Four Seasons Properties</title>
+<link rel="stylesheet" href="../polices/polices.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <img class="logo" src="/images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="Four Seasons Properties">
+    <nav class="nav" id="nav" aria-label="Navigation"></nav>
+    <div class="rail-pied">
+      <div class="moi"><img src="/images/equipe-gregory-lyonnet.png" alt="">Greg</div>
+      <div class="rail-liens"><button type="button" data-a="reglages">Réglages</button><button type="button" data-a="deconnexion">Déconnexion</button></div>
+    </div>
+  </aside>
+  <main class="plan" id="plan">
+    <div class="barre"><input id="q" type="search" placeholder="Rechercher un bien, une commune, une référence" autocomplete="off" aria-label="Rechercher"></div>
+    <div class="vue" id="vue"></div>
+  </main>
+  <nav class="bas" id="bas" aria-label="Navigation"></nav>
+</div>
+<div class="voile" id="voile" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<input type="file" id="fichier-photos" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<input type="file" id="fichier-pdf" accept="application/pdf" multiple hidden>
+<input type="file" id="fichier-video" accept="video/*" multiple hidden>
+
+<script src="/js/motion.js"></script>
+<script src="api.js"></script>
+<script src="socle.js"></script>
+<script src="vues.js"></script>
+<script src="parametres.js"></script>
+<script src="fenetres.js"></script>
+<script src="menus.js"></script>
+<script src="actions.js"></script>
+<script src="reglages.js"></script>
+<script src="evenements.js"></script>
+</body>
+</html>
