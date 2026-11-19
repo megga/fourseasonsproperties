@@ -37,7 +37,6 @@ const liste = (k, label, val, opts, cls = "c2", vide = "") => `<div class="champ
 const groupe = window.groupeBoutons = (k, label, val, opts, cls = "c2") => `<div class="champ ${cls}"><span class="lab">${label}</span><div class="choix-groupe" role="group">${opts.map(([v, l]) => `<button type="button" data-a="f-choix" data-k="${k}" data-v="${v}" aria-pressed="${val === v}">${l}</button>`).join("")}</div></div>`;
 
 /* Modifier ou créer une annonce : la même fenêtre */
-const BIEN_MODIFIABLE = false;
 function formDe(b) {
   if (b) return {
     titre: b.titre, accroche: b.accroche, blocs: b.description.map((x) => typeof x === "string" ? { t: "p", v: x } : x[0] === "titre" ? { t: "h", v: x[1] } : { t: "l", v: x[1].join("\n") }),
@@ -151,10 +150,10 @@ function ouvrirForm(haut) {
   const f = S.form, creation = !!f.creation, loc = f.transaction === "location";
 
   const groupe = creation ? liste : window.groupeBoutons;
-  const prix = `${creation ? groupe("transaction", "Transaction", f.transaction, [["vente", "À vendre"], ["location", "À louer"]]) : ""}
+  const prix = `${groupe("transaction", "Transaction", f.transaction, [["vente", "À vendre"], ["location", "À louer"]])}
     ${groupe("modePrix", loc ? "Loyer" : "Prix", f.modePrix, [["montant", "Montant"], ["demande", "Sur demande"]], creation ? "c1" : "c2")}
     ${f.modePrix === "montant" ? champ("montant", "Montant", f.montant, creation ? "c1" : "c2", { num: true }) + groupe("devise", "Devise", f.devise, [["CHF", "CHF"], ["EUR", "EUR"], ["AED", "AED"]], creation ? "c1" : "c2") : ""}
-    ${loc && creation ? groupe("periode", "Période du loyer", f.periode, PERIODES.map((p) => [p, "par " + p]), creation ? "c1" : "c4") : ""}`;
+    ${loc ? groupe("periode", "Période du loyer", f.periode, PERIODES.map((p) => [p, "par " + p]), creation ? "c1" : "c4") : ""}`;
   const chiffres = `${champ("surface", "Surface (m²)", f.surface, "c1", { num: true })}${champ("terrain", "Terrain (m²)", f.terrain, "c1", { num: true })}${champ("pieces", "Pièces", f.pieces, "c1", { num: true })}${champ("chambres", "Chambres", f.chambres, "c1", { num: true })}
     ${champ("sdb", "Salles de bains", f.sdb, "c1", { num: true })}${champ("parkings", "Places de parc", f.parkings, "c1", { num: true })}${champ("ref", "Référence", f.ref, "c2", { ph: "Donnée si vide" })}`;
   const textes = `${champ("titre", "Titre", f.titre, "c4")}
@@ -181,8 +180,6 @@ function ouvrirForm(haut) {
       textes: ["Les textes", `<div class="champ c4"><span class="puce" style="align-self:flex-start">Anglais traduit automatiquement</span></div>${textes}`],
       bien: ["Le bien", `${champLieu(f)}${champNpa(f, "c1")}<div class="champ c1"><label for="ch-type">Type de bien</label><select class="saisie" id="ch-type" data-c="f.type">${TYPES.map((t) => `<option${t === f.type ? " selected" : ""}>${t}</option>`).join("")}</select></div>${adresse("c2")}${chiffres}`],
     };
-    // Le bien (chiffres, type, lieu) s'enregistre quand le serveur saura le faire (lot 3 du plan d'intégration).
-    if (!BIEN_MODIFIABLE) delete parties.bien;
     const partie = f.partie || "prix";
     const onglets = `<div class="etapes" role="group" aria-label="Parties">${Object.entries(parties).map(([k, [l]]) => `<button type="button" data-a="partie-form" data-v="${k}"${k === partie ? ' aria-current="step"' : ""}>${l}</button>`).join("")}</div>`;
     const boutons = `<span class="manque" id="manque" role="status"></span>${btnAnnuler}<button type="button" class="btn" id="form-ok" data-a="enregistrer" disabled>Enregistrer</button>`;
@@ -217,8 +214,18 @@ function champsModifies(b, f) {
   if (f.accroche.trim() !== b.accroche) c.accroche = f.accroche.trim();
   const d = blocsServeur(f.blocs);
   if (JSON.stringify(d) !== JSON.stringify(b.description)) c.description = d;
-  const p = prixServeur(f);
-  if ((f.modePrix === "demande") !== (b.montant == null) || (p.montant && (p.montant !== b.montant || p.devise !== b.devise))) c.prix = p;
+  const p = prixServeur(f), loc = f.transaction === "location";
+  if ((f.modePrix === "demande") !== (b.montant == null) || (p.montant && (p.montant !== b.montant || p.devise !== b.devise))
+    || f.transaction !== b.transaction || (loc && f.periode !== (b.periode || "mois"))) c.prix = p;
+  if (f.transaction !== b.transaction) c.transaction = f.transaction;
+  // Le bien : chiffres (vide pour retirer), type, adresse, commune ou quartier, référence (bien.mjs côté serveur).
+  for (const k of ["surface", "terrain", "pieces", "chambres", "sdb", "parkings"]) { const n = entierDe(f[k]); if (n !== (b[k] ?? null)) c[k] = n; }
+  if (f.type !== b.type) c.categorie = f.type;
+  if (f.adresse.trim() !== b.adresse) c.adresse = f.adresse.trim();
+  const l = String(f.commune).trim();
+  if (b.site === "geneve" && l !== b.commune) { c.localite = String(f.lieuChoisi || l).trim(); if (/France/.test(regionDe("geneve", c.localite))) c.hors_suisse = true; }
+  if (b.site !== "geneve" && l !== b.quartier) c.quartier = l;
+  if (f.ref.trim() && f.ref.trim() !== b.ref) c.reference = f.ref.trim();
   return c;
 }
 // Créer : le lieu tel que le serveur le connaît (gestion/communes.mjs). Une commune de France voisine choisie dans

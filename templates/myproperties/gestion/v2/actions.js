@@ -110,12 +110,13 @@ const A = {
   modifier: () => { const b = bienDe(S.bien); S.form = { ...formDe(b), titreOrigine: b.titre + ", " + lieu(b) }; S.sale = false; ouvrirForm(true); },
   "f-site": (v) => { const f = S.form; if (f.site === v) return; Object.assign(f, { site: v, devise: DEVISE_SITE[v], commune: "", lieuChoisi: null, npa: "", localite: "" }); if (f.adresseAuto) f.adresse = ""; ouvrirForm(); $("#ch-commune").focus(); },
   "choisir-lieu": (v, el) => {
-    const f = S.form;
+    const f = S.form, ancien = f.creation ? "" : String(f.lieuChoisi || "");
     Object.assign(f, { commune: v, lieuChoisi: v, npa: "", localite: "" });
     const l = npasDe(f);
     if (el.dataset.npa) Object.assign(f, { npa: el.dataset.npa, localite: el.dataset.l || "" });
     else if (l.length === 1) Object.assign(f, { npa: l[0][0], localite: l[0][1] });
-    if (f.adresseAuto || !String(f.adresse).trim()) { f.adresse = adresseDe(f); f.adresseAuto = true; }
+    // Modifier : une adresse qui nommait l'ancien lieu prend le nouveau.
+    if (f.adresseAuto || !String(f.adresse).trim() || (ancien && f.adresse.includes(ancien))) { f.adresse = adresseDe(f); f.adresseAuto = true; }
     fondre("#voile .grand-champ, #voile .f-champs > .champ:not(.c4:first-child) ~ .c2");
     S.sale = true; ouvrirForm();
   },
