@@ -47,6 +47,7 @@ import { actions, imageGestion } from "./actions.mjs";
 import { choix } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
 import { changerReference } from "./references.mjs";
+import { completerAnglais } from "./traduction.mjs";
 import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
@@ -277,12 +278,15 @@ async function api(request, env, config, session, github, attendre) {
     let modifiee;
     const r = await modifierDepot(config, github, {
       attendu: corps.sha,
-      modifier: (textes) => {
+      modifier: async (textes) => {
         const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
         const annonce = donnees.annonces.find((a) => a.slug === m[1]);
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
         const champs = corps.champs || {};
+        // L'anglais se traduit ici : le français seul est saisi (traduction.mjs). Ce que donne Alix en `en` reste tel quel.
+        const faute = typeof champs === "object" ? await completerAnglais(env, champs) : null;
+        if (faute) return { statut: 502, erreur: faute };
         const erreurs = [...("reference" in champs ? changerReference(donnees, annonce, champs.reference) : []), ...appliquer(annonce, champs)];
         if (erreurs.length) return { statut: 400, erreur: erreurs.join(" ") };
         modifiee = annonce;

@@ -695,9 +695,16 @@ un iPad vertical la coupait à droite.
 caractères (l'accroche était limitée à 1000, un paragraphe à 3000) ; les
 titres restent à 140. La « Présentation » de la fiche d'un bien, dans la
 gestion, montre l'accroche puis la description entière (elle ne montrait que
-l'accroche). Pas de traduction automatique dans la gestion : la description
-anglaise se saisit à la main, avec les mêmes blocs ; Alix, elle, rédige
-l'anglais elle-même.
+l'accroche). **L'anglais se traduit tout seul** (Julien, 19.11.2026) : la
+gestion ne demande plus que le français (titre, accroche, description,
+adresse) ; à l'enregistrement et à la création, `gestion/traduction.mjs`
+traduit par Gemini (même modèle que la rédactrice d'Alix), avec les mêmes
+blocs que le français. En modification, seuls les champs changés sont
+retraduits. Si la traduction échoue, rien n'est enregistré et la gestion le dit.
+Ce qu'Alix donne en `en` n'est jamais retraduit. Deux réglages sur le projet Pages
+`myproperties-preview` (la gestion ne tourne que là) : `GEMINI_API_KEY` (secret) et,
+facultatif, `GEMINI_MODELE`. Les titres des PDF et des vidéos gardent leur saisie anglaise
+(préremplie : « Brochure », « Tour »).
 
 **La connexion.** Sur toutes les pages publiées, « Login » ouvre une fenêtre
 sur la page même (`dialog#connexion`, posée par `myproperties-portefeuille.py`,
