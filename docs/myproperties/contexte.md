@@ -685,11 +685,37 @@ remettre d'un second clic, avec un mot de passe qu'il change dans la gestion.
 ## 8. La gestion des annonces (`/gestion/`)
 
 Le bouton « Login » du site (à la place de « Déposer une annonce », posé par
-`scripts/myproperties-login.py`) mène à `/gestion/` : l'application « My
-Properties Gestion v2 » de `megga/megga-erp`, branchée sur la vraie donnée.
-Un courtier y gère ses annonces ; un compte `admin` les gère toutes. Alix
-Four Seasons fait les mêmes gestes à distance, sur WhatsApp, pour Grégory et
-Julien ; son code est dans ce dépôt, dossier `alix/` (voir plus bas).
+`scripts/myproperties-login.py`) mène à `/gestion/` : la gestion de Greg,
+branchée sur la vraie donnée. Un courtier y gère ses annonces ; un compte
+`admin` les gère toutes. Alix Four Seasons fait les mêmes gestes à distance,
+sur WhatsApp, pour Greg et Julien ; depuis le 16.11.2026 elle tourne sur la
+plateforme megga-agents (l'ancien code, dossier `alix/`, n'est plus en service).
+
+**L'interface** (refaite le 19 et 20.11.2026, maquette validée par Julien, même
+base que l'ancienne : rail bleu nuit, grands titres, cartes photo) :
+`gestion/index.html` et `gestion/app/`, en JavaScript simple, sans React ni
+Babel ; Motion (`/js/motion.js`) pour les fondus. Greg arrive toujours sur
+**Genève** (à la connexion comme à chaque retour), puis Dubaï, Marbella ou tout
+le portefeuille, dans cet ordre ; sans le rail (téléphone, iPad vertical), les
+trois sites sont en tête de page. La fiche a une colonne à droite (documents,
+vidéos, propriétaire, recherches), la visibilité se choisit en un geste (en
+ligne, privée, masquée), « Modifier » s'ouvre en panneau à droite (Prix, Les
+textes, Le bien), la nouvelle annonce en quatre étapes (le lieu, le bien, les
+textes, les photos) puis « Créer cette annonce ? ». Les listes déroulantes sont
+dessinées (jamais celles du système). Les photos des cartes se chargent à
+l'approche de l'écran et apparaissent en fondu. Mesure du 20.11.2026 (Chromium,
+`npm run test:navigateur`) : chaque geste se calcule en moins de 20 ms et
+s'anime à 60 images par seconde, sans image perdue ; processeur ralenti quatre
+fois, une seule image à 33 ms.
+
+**Les paramètres d'Alix** (lot 8, 19.11.2026) : la page Paramètres de la
+gestion enregistre, par `gestion/alix-reglages.mjs` (R2 chiffré,
+`acces/alix-reglages.json`, administrateur seulement), la voix (modèle,
+vitesse, ton), les modèles (principal, secours), les réactions, l'humeur avec
+Greg, le mot du matin et l'accueil des visiteurs (traduit en anglais). Alix les
+relit avant chaque réponse, avec sa clé, et les pose par-dessus sa version de
+l'atelier sans redémarrer (megga-agents, `packs/immobilier/reglages.py`). Les
+autres paramètres de la page attendent leur code chez Alix et le disent.
 
 **Sur iPad** (Greg, 17.11.2026) : sous 1100 px de large, la gestion prend son
 interface d'une colonne (celle du téléphone), donc aussi sur un iPad tenu
@@ -722,7 +748,7 @@ JavaScript, `/gestion/connexion` fait la même chose sur sa propre page.
 **Fermée après 5 minutes sans activité** (Greg, 15.11.2026). Le cookie de
 session dure 5 minutes et chaque requête de la session le renouvelle
 (`DUREE_SESSION`, `prolonger` dans `gestion/serveur.mjs`). Dans la page,
-`gestion/donnees.js` guette le clavier, la souris, le toucher et le
+`gestion/app/api.js` guette le clavier, la souris, le toucher et le
 défilement : tant qu'il y en a, il le signale au plus toutes les 20 secondes
 par `/gestion/session`, qui prolonge la session ; après 5 minutes sans rien, il
 passe par `/gestion/deconnexion` et revient à l'écran de connexion. Alix, qui
@@ -888,7 +914,7 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `templates/myproperties/gestion/serveur.mjs` | connexion (formulaire ou JSON), sessions (cookie ou clé d'Alix), modification d'une annonce ; importé par `_worker.js`, jamais servi |
 | `templates/myproperties/gestion/signature.mjs` | empreinte PBKDF2 des mots de passe et signature HMAC du cookie de session |
 | `templates/myproperties/gestion/actions.mjs` | les autres routes : résumé, création, retrait, photos, PDF |
-| `templates/myproperties/gestion/photos.mjs` | ranger les photos d'une annonce : ordre, couverture, retrait |
+| `templates/myproperties/gestion/photos.mjs` | ranger les photos d'une annonce : ordre, couverture, retrait ; leurs légendes, traduites |
 | `templates/myproperties/gestion/annonces.mjs` | la logique : construire une annonce, nommer les fichiers, recompter les facettes |
 | `templates/myproperties/gestion/depot.mjs` | lecture et écriture de la donnée dans GitHub (API git data) |
 | `templates/myproperties/gestion/fiche.mjs` | la fiche d'une annonce, en français ou en anglais, pour le PDF d'Alix |
@@ -896,8 +922,15 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `templates/myproperties/gestion/clients.mjs` | les recherches des clients, le propriétaire et le partage des biens : chiffrés dans R2, jamais dans le dépôt |
 | `templates/myproperties/gestion/references.mjs` | les références opaques des biens qui n'en ont pas |
 | `scripts/myproperties-references.mjs` | attribue les références manquantes dans `config/` ; `--verifier` |
-| `templates/myproperties/gestion/index.html` | l'application (adaptée du `.dc.html` de megga-erp) |
-| `templates/myproperties/gestion/donnees.js` | traduit la donnée du site dans la forme qu'attend l'application |
+| `templates/myproperties/gestion/index.html` | la page de la gestion (rail, plan de travail, fenêtres) |
+| `templates/myproperties/gestion/app/` | l'interface : `api.js` (appels, session de 5 minutes), `socle.js` (état, lecture des annonces, Genève par défaut), `vues.js`, `fenetres.js`, `actions.js`, `reglages.js`, `parametres.js`, `menus.js`, `evenements.js`, `app.css`, `lieux.json` (communes suisses avec codes postaux, Haute-Savoie, Ain, quartiers de Dubaï et de Marbella) |
+| `templates/myproperties/gestion/bien.mjs` | « Le bien » : chiffres, type, transaction, adresse, commune ou quartier, avec détails, clés, anglais et facettes |
+| `templates/myproperties/gestion/documents.mjs` | retirer un PDF |
+| `templates/myproperties/gestion/alix-reglages.mjs` | les paramètres d'Alix réglés par Greg |
+| `templates/myproperties/gestion/coffre.mjs` | un objet JSON chiffré dans R2 (clients, paramètres d'Alix) |
+| `templates/myproperties/gestion/app/versions.js` | le numéro de version (V2.1.0 au 20.11.2026), en petit sous Réglages et Déconnexion, et la page des versions : une version de plus, une entrée en tête de la liste, avec sa date et ce qui change |
+| `tests/gestion-bien.test.mjs`, `tests/gestion-fichiers.test.mjs`, `tests/gestion-alix-reglages.test.mjs` | le bien, les PDF et légendes, les paramètres d'Alix |
+| `tests/gestion-navigateur.test.mjs` | le parcours de Greg dans Chromium (connexion puis Genève, sites, fiche, Modifier, photos, nouvelle annonce, réglages, paramètres d'Alix, téléphone et iPad) et la mesure de fluidité : `npm run test:navigateur`, à part de `npm test` |
 | `scripts/gestion-compte.mjs` | fabrique l'entrée d'un compte (empreinte PBKDF2) |
 | `tests/gestion.test.mjs` | 45 cas : connexion (dont la fenêtre du site), droits, conflits, validation, prix, dépôt |
 | `tests/gestion-annonces.test.mjs` | 93 cas : clé d'Alix, création, photos (ajout, ordre, couverture, retrait), PDF, retrait, fiche, mots de passe, facettes |

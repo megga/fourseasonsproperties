@@ -44,9 +44,10 @@
 
 import { CHEMIN_DONNEES, lire, modifierDepot, versJson } from "./depot.mjs";
 import { actions, imageGestion } from "./actions.mjs";
-import { choix } from "./annonces.mjs";
+import { choix, trouverAnnonce } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
 import { changerReference } from "./references.mjs";
+import { appliquerBien } from "./bien.mjs";
 import { completerAnglais } from "./traduction.mjs";
 import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
@@ -275,19 +276,23 @@ async function api(request, env, config, session, github, attendre) {
       return json({ erreur: "Requête illisible." }, 400);
     }
     if (!corps.sha) return json({ erreur: "Il manque la version de la donnée (sha)." }, 400);
-    let modifiee;
+    let modifiee, masquee;
     const r = await modifierDepot(config, github, {
       attendu: corps.sha,
       modifier: async (textes) => {
         const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-        const annonce = donnees.annonces.find((a) => a.slug === m[1]);
+        // Affichée ou masquée : une annonce masquée se retouche avant de revenir (nouvelle gestion, 20.11.2026).
+        let annonce;
+        ({ annonce, masquee } = trouverAnnonce(donnees, m[1]));
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
         const champs = corps.champs || {};
         // L'anglais se traduit ici : le français seul est saisi (traduction.mjs). Ce que donne Alix en `en` reste tel quel.
         const faute = typeof champs === "object" ? await completerAnglais(env, champs) : null;
         if (faute) return { statut: 502, erreur: faute };
-        const erreurs = [...("reference" in champs ? changerReference(donnees, annonce, champs.reference) : []), ...appliquer(annonce, champs)];
+        // Le bien (chiffres, type, transaction, adresse, commune ou quartier) avant le prix, qui suit la transaction.
+        const erreurs = [...("reference" in champs ? changerReference(donnees, annonce, champs.reference) : []), ...appliquerBien(donnees, annonce, champs)];
+        if (!erreurs.length) erreurs.push(...appliquer(annonce, champs));
         if (erreurs.length) return { statut: 400, erreur: erreurs.join(" ") };
         modifiee = annonce;
         return {
@@ -298,7 +303,7 @@ async function api(request, env, config, session, github, attendre) {
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
-    return json({ sha: r.sha, annonce: annoncePublique(modifiee) });
+    return json({ sha: r.sha, annonce: { ...annoncePublique(modifiee), ...(masquee ? { masquee: true } : {}) } });
   }
 
   return actions(request, env, route, config, session, github, attendre);
@@ -393,7 +398,9 @@ export function appliquer(annonce, champs) {
   }
 
   if ("prix" in champs) {
-    const p = formaterPrix(champs.prix, annonce.transaction, periodeDe(annonce.prix));
+    // La période d'un loyer : celle qu'on donne, sinon celle qu'il porte déjà.
+    const periode = ["mois", "semaine", "jour", "an"].includes(champs.prix?.periode) ? champs.prix.periode : periodeDe(annonce.prix);
+    const p = formaterPrix(champs.prix, annonce.transaction, periode);
     if (!p) erreurs.push("Le prix est invalide.");
     else {
       annonce.prix = p.fr;
@@ -409,7 +416,7 @@ export function appliquer(annonce, champs) {
 
 // Un loyer se dit au mois à Genève, à la semaine ou au jour pour les
 // locations saisonnières de Marbella, à l'année à Dubaï. La période d'un loyer est celle qu'il
-// porte déjà : changer le montant ne la change pas.
+// porte déjà, sauf si la gestion en donne une autre (prix.periode) : changer le montant seul ne la change pas.
 const PERIODES = {
   mois: ["/mois", " / month"],
   semaine: ["/semaine", " / week"],

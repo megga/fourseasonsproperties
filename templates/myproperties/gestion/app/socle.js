@@ -1,0 +1,165 @@
+// La nouvelle gestion de Greg (maquette validée par Julien le 19.11.2026) : le socle.
+// Le mouvement, les constantes, l'état de l'écran et la lecture des vraies annonces
+// (config/myproperties-objets.json par /api/gestion/donnees), mises dans la forme de l'écran.
+
+/* Le mouvement : Motion (le moteur de Framer Motion), rien si l'appareil demande moins d'animations. */
+const MO = window.Motion, CALME = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const RESSORT = { type: "spring", stiffness: 420, damping: 36 };
+const DOUX = { duration: 0.32, ease: [0.22, 0.61, 0.36, 1] };
+// Une entrée rend la main au CSS à la fin (survols, états) ; une sortie garde son dernier état jusqu'à disparaître.
+function anim(el, images, options = DOUX, sortie = false) {
+  const cibles = typeof el === "string" ? [...document.querySelectorAll(el)] : el && el.length !== undefined ? [...el] : el ? [el] : [];
+  if (!MO || CALME || !cibles.length) return null;
+  try {
+    const a = MO.animate(cibles, images, options);
+    if (!sortie && a && a.then) a.then(() => cibles.forEach((c) => { c.style.transform = ""; c.style.opacity = ""; }));
+    return a;
+  } catch (e) { return null; }
+}
+let aFondre = "", attenteQ;
+const fondre = (sel) => { aFondre = sel; };
+function rejouerFondu() { if (aFondre) { anim(aFondre, { opacity: [0, 1] }, { duration: 0.26, ease: "easeOut" }); aFondre = ""; } }
+const echelonne = (pas, depart = 0) => (MO && MO.stagger ? MO.stagger(pas, { startDelay: depart }) : 0);
+
+const TAUX = { CHF: 1, EUR: 0.9244, AED: 0.22854 };
+const SITES = [["geneve", "Genève"], ["dubai", "Dubaï"], ["marbella", "Marbella"]];
+const NOM_SITE = Object.fromEntries(SITES);
+const DEVISE_SITE = { geneve: "CHF", dubai: "AED", marbella: "EUR" };
+// Les adresses publiques des biens, comme l'ancienne gestion (siteDuBien).
+const LIEN_SITE = { geneve: "https://fspgeneva.com/property/", dubai: "https://fspdubai.com/property/", marbella: "https://fspmarbella.com/property/" };
+const GROUPES = { "Villa": "Villas", "Maison": "Villas", "Maison individuelle": "Villas", "Maison de ville": "Villas", "Château": "Villas", "Propriété de campagne": "Villas", "Appartement": "Appartements", "Appartement terrasse": "Appartements", "Duplex": "Appartements", "Studio": "Appartements", "Attique": "Attiques", "Duplex en attique": "Attiques", "Immeuble": "Immeubles", "Terrain": "Terrains", "Bureau": "Bureaux" };
+const TYPES = Object.keys(GROUPES);
+const PERIODES = ["mois", "semaine", "jour", "an"];
+const STATUTS = { enligne: "En ligne", privee: "Privée", masquee: "Masquée", acompleter: "Sans photo" };
+
+// Les données vivantes : remplies par charger(), tenues à jour après chaque enregistrement.
+const BIENS = [];
+const RECHERCHES = [];
+let LIEUX = { geneve: [], dubai: [], marbella: [] };
+const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "" }, dubai: { ouvert: true, mdp: "" }, marbella: { ouvert: true, mdp: "" } }, cadenas: "", admin: false };
+const MOI = { role: "", via: "" };
+
+// Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "grille", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false };
+
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const plat = (t) => String(t || "").replace(/œ/g, "oe").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "’");
+const prixTexte = (b) => b.montant == null ? "Prix sur demande" : b.devise + " " + milliers(b.montant) + (b.transaction === "location" && b.periode ? " par " + b.periode : "");
+const lieu = (b) => b.site === "geneve" ? b.commune : (b.quartier || b.commune);
+const lieuFiltre = (b) => S.site === "tous" ? b.commune : lieu(b);
+const vignette = (b) => b.photos[0] ? (b.photos[0].vignette || b.photos[0].src) : "";
+const bienDe = (slug) => BIENS.find((b) => b.slug === slug);
+const famille = (t) => /appartement|attique|duplex|studio|loft/i.test(t) ? "appartement" : /terrain/i.test(t) ? "terrain" : /bureau/i.test(t) ? "bureau" : /immeuble/i.test(t) ? "immeuble" : "maison";
+// Un mot de passe simple, facile à dicter, comme Alix (alix/src/acces.js) : un mot et quatre chiffres.
+const MOTS = ["Leman", "Cedre", "Rive", "Jura", "Saleve", "Bise", "Voile", "Phare", "Iris", "Ambre", "Opale", "Saphir", "Topaze", "Azur", "Nacre", "Perle",
+  "Chene", "Erable", "Tilleul", "Olivier", "Lavande", "Glycine", "Riviera", "Lavaux", "Coteau", "Verger", "Jardin", "Terrasse", "Horizon", "Aurore", "Zenith", "Boreal"];
+const genererMdp = () => { const v = crypto.getRandomValues(new Uint32Array(2)); return MOTS[v[0] % MOTS.length] + "-" + String(v[1] % 10000).padStart(4, "0"); };
+const etatPuce = (b, cls = "") => b.statut === "enligne" ? "" : `<span class="puce p-${b.statut} ${cls}">${STATUTS[b.statut]}</span>`;
+// Une photo de carte, de liste ou de vignette : chargée quand elle approche de l'écran, décodée hors du fil principal,
+// puis montrée en fondu (une photo déjà en mémoire s'affiche tout de suite, sans fondu : rien ne clignote au filtre).
+const photo = (src, tot = false) => src ? `<img class="photo" src="${esc(src)}" alt="" draggable="false" decoding="async"${tot ? ' fetchpriority="high"' : ' loading="lazy"'}>` : "";
+// Après un dessin : une photo déjà là s'affiche sans fondu ; les autres se montrent à leur arrivée (evenements.js).
+const marquerPhotos = (racine) => racine.querySelectorAll("img.photo:not(.chargee)").forEach((i) => { if (i.complete && i.naturalWidth) i.classList.add("chargee", "deja"); });
+// La fiche : les photos voisines se chargent d'avance, la suivante s'affiche sans attente.
+function prechargerVoisines() {
+  const b = S.vue === "fiche" && bienDe(S.bien);
+  if (!b || b.photos.length < 2) return;
+  const n = b.photos.length;
+  [1, -1, 2].forEach((d) => { const p = b.photos[(S.photo + d + n) % n]; if (p) new Image().src = p.src; });
+}
+const pluriel = (n, un, plusieurs) => n + " " + (n > 1 ? plusieurs : un);
+const options = (val, liste) => liste.map(([v, t]) => `<option value="${esc(v)}"${val === v ? " selected" : ""}>${esc(t)}</option>`).join("");
+
+/* Une annonce du site dans la forme de l'écran. */
+const nombre = (t) => { const m = /\d[\d’'\s]*/.exec(String(t || "")); const n = m ? parseInt(m[0].replace(/\D/g, ""), 10) : NaN; return Number.isFinite(n) ? n : null; };
+const detail = (a, ...cles) => { for (const k of cles) { const l = (a.details || []).find((d) => d[0] === k); if (l) return l[1]; } return ""; };
+const siteDe = (a) => a.localite_slug === "marbella" ? "marbella" : a.localite_slug === "dubai" ? "dubai" : "geneve";
+const blocsEn = (d) => Array.isArray(d) ? d : [];
+function bienDepuis(a, prive = {}, mdp = "") {
+  const site = siteDe(a);
+  const prix = String(a.prix || "");
+  const photos = (a.photos || []).map(([f, legende], i) => ({ id: f, src: "images/" + encodeURIComponent(f), vignette: i === 0 && a.carte ? "images/" + encodeURIComponent(a.carte) : null, legende: legende || "" }));
+  return {
+    slug: a.slug, site, titre: a.titre || "", commune: a.localite || "", quartier: detail(a, "Quartier"), adresse: a.adresse || "",
+    type: a.categorie || "", transaction: a.transaction === "location" ? "location" : "vente",
+    montant: /\d/.test(prix) ? nombre(prix.split("/")[0]) : null,
+    devise: /^(EUR|AED)/.exec(prix)?.[1] || (/^CHF/.test(prix) ? "CHF" : DEVISE_SITE[site]),
+    periode: /\/(mois|semaine|jour|an)/.exec(prix)?.[1] || "",
+    ref: a.reference || "", accroche: a.accroche || "", description: Array.isArray(a.description) ? a.description : [],
+    en: { titre: a.en?.titre || "", accroche: a.en?.accroche || "", description: blocsEn(a.en?.description) },
+    surface: nombre(detail(a, "Surface habitable")), terrain: nombre(detail(a, "Surface du terrain")), pieces: nombre(detail(a, "Pièces")),
+    chambres: nombre(detail(a, "Chambres")), sdb: nombre(detail(a, "Salles de bains")), parkings: nombre(detail(a, "Parkings", "Places de parc")),
+    photos,
+    pdf: (a.documents || []).map(([fichier, titre]) => ({ fichier, titre: titre || "Documentation" })),
+    videos: (a.videos || []).map(([fichier, titre]) => ({ fichier, titre: titre || "Vidéo" })),
+    proprietaire: { nom: "", tel: "", email: "", adresse: "", note: "", ...(prive.proprietaire || {}), ...(prive.proprietaire?.telephone ? { tel: prive.proprietaire.telephone } : {}) },
+    partage: { mode: "direct", agence: "", agent: "", ...(prive.partage || {}) },
+    motDePasse: mdp || "",
+    statut: a.masquee ? "masquee" : !photos.length ? "acompleter" : a.prive ? "privee" : "enligne",
+    courtier: a.courtier,
+  };
+}
+// Remplace un bien après un enregistrement, en gardant ce que le serveur ne renvoie pas (propriétaire, mot de passe).
+function remplacerBien(annonce) {
+  const i = BIENS.findIndex((b) => b.slug === annonce.slug), avant = BIENS[i];
+  const neuf = bienDepuis(annonce, avant ? { proprietaire: avant.proprietaire, partage: avant.partage } : {}, avant ? avant.motDePasse : "");
+  if (avant) neuf.recherches = avant.recherches;
+  if (i >= 0) BIENS[i] = neuf; else BIENS.unshift(neuf);
+  return neuf;
+}
+// Une recherche du serveur (gestion/clients.mjs) dans la forme de l'écran.
+const rechercheDepuis = (r) => ({
+  id: r.id, nom: r.client?.nom || "", transaction: r.criteres?.transaction || "vente", lieux: r.criteres?.communes || [],
+  type: (r.criteres?.types || [])[0] || "", min: r.criteres?.budgetMin || null, max: r.criteres?.budgetMax || null,
+  devise: r.criteres?.devise || "CHF", periode: r.criteres?.periode || "", chambres: r.criteres?.chambres || null,
+  biens: r.biens || [], brut: r,
+});
+
+// Une recherche correspond-elle à un bien ? Le serveur en décide (règle « plus ou moins », vitrine.mjs). Sur une fiche,
+// la liste complète des recherches qui veulent ce bien (recherchesDuBien) ; sinon les vingt premiers biens de chaque recherche.
+const correspond = (r, b) => (b.recherches ? b.recherches.includes(r.id) : (r.biens || []).includes(b.slug));
+function recherchesDuBien(slug) {
+  API.prive(slug).then((r) => {
+    const b = bienDe(slug);
+    if (!b) return;
+    b.recherches = (r.recherches || []).map((x) => x.id);
+    if (r.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...r.proprietaire, tel: r.proprietaire.telephone || "" };
+    if (r.partage) b.partage = { mode: "direct", agence: "", agent: "", ...r.partage };
+    if (S.vue === "fiche" && S.bien === slug && $("#voile").hidden) { fondre(".cote"); rendreGarder(); }
+  }).catch(() => {});
+}
+const enM = (n) => milliers(+(n / 1000000).toFixed(2)).replace(".", ",");
+function criteres(r) {
+  const budget = r.min >= 1000000 && r.max >= 1000000 ? `${r.devise} ${enM(r.min)} à ${enM(r.max)} millions` : r.min && r.max ? `${r.devise} ${milliers(r.min)} à ${milliers(r.max)}` : r.max ? `jusqu’à ${r.devise} ${milliers(r.max)}` : r.min ? `dès ${r.devise} ${milliers(r.min)}` : "";
+  return [r.transaction === "vente" ? "Achat" : "Location", r.lieux.join(" ou "), r.type, budget + (budget && r.periode ? " par " + r.periode : ""), r.chambres ? r.chambres + " chambres" : ""].filter(Boolean).join(", ");
+}
+
+/* Le chargement : les annonces d'abord (l'écran s'affiche), puis les accès, les clients et la liste des lieux. */
+async function charger() {
+  const d = await API.donnees();
+  Object.assign(MOI, d.moi || {});
+  REGLAGES.admin = MOI.role === "admin" && MOI.via !== "alix";
+  BIENS.splice(0, BIENS.length, ...d.annonces.map((a) => bienDepuis(a)));
+  S.pret = true;
+  rendre();
+  const [acces, clients, lieux, alix] = await Promise.all([
+    API.acces().catch(() => null), API.clients().catch(() => null), fetch("app/lieux.json", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null),
+    REGLAGES.admin ? API.reglagesAlix().catch(() => null) : null,
+  ]);
+  if (alix) lireParametres(alix.reglages);
+  if (lieux) LIEUX = lieux;
+  if (acces) {
+    BIENS.forEach((b) => { b.motDePasse = acces.biens?.[b.slug] || ""; });
+    if (acces.portes) for (const s of Object.keys(REGLAGES.sites)) { const p = acces.portes[s]; if (p) REGLAGES.sites[s] = { ouvert: !p.actif, mdp: p.motDePasse || "" }; }
+    REGLAGES.cadenas = acces.cadenas || "";
+  }
+  if (clients) {
+    BIENS.forEach((b) => { const p = clients.biens?.[b.slug]; if (p) { if (p.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...p.proprietaire, tel: p.proprietaire.telephone || "" }; if (p.partage) b.partage = { mode: "direct", agence: "", agent: "", ...p.partage }; } });
+    RECHERCHES.splice(0, RECHERCHES.length, ...(clients.recherches || []).map(rechercheDepuis));
+  }
+  // Le portefeuille ne montre rien de ce qui vient d'arriver, hors le nombre de recherches : on ne redessine que le menu,
+  // pour ne pas faire clignoter les cartes juste après l'arrivée.
+  if (S.vue === "portefeuille") rendreNav(); else rendreGarder();
+}

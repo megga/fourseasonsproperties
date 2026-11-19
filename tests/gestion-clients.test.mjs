@@ -122,7 +122,7 @@ cas("Greg (admin) la voit, avec ses biens", listeGreg.corps.recherches.some((r) 
 // ── Le propriétaire et le partage ─────────────────────────────
 console.log("Propriétaire et partage");
 const proprio = await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: {
-  proprietaire: { nom: "Famille Dupraz", telephone: "+41 22 700 00 00", email: "dupraz@exemple.ch", adresse: "Chemin des Hauts 3\n1223 Cologny" },
+  proprietaire: { nom: "Famille Dupraz", telephone: "+41 22 700 00 00", email: "dupraz@exemple.ch", adresse: "Chemin des Hauts 3\n1223 Cologny", note: "Rappeler en janvier" },
 } });
 cas("le propriétaire s'enregistre (adresse sur deux lignes)", proprio.status === 200 && proprio.corps.proprietaire.nom === "Famille Dupraz" && proprio.corps.proprietaire.adresse === "Chemin des Hauts 3\n1223 Cologny");
 cas("en direct par défaut", proprio.corps.partage.mode === "direct");
@@ -132,6 +132,7 @@ cas("partagé avec une agence, le propriétaire reste", partage.status === 200 &
 cas("partagé sans dire avec qui, refusé", (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { partage: { mode: "partage" } } })).status === 400);
 const lu = await appel(`/api/gestion/annonces/${cible.slug}/prive`);
 cas("se relit", lu.corps.partage.agent === "Marc Dupont" && lu.corps.proprietaire.telephone === "+41 22 700 00 00");
+cas("la note sur le propriétaire se garde", lu.corps.proprietaire.note === "Rappeler en janvier");
 cas("aucun commit, et la donnée publique n'en sait rien", commits() === avant && !JSON.stringify(github.donnees()).includes("Dupraz") && !JSON.stringify(github.donnees()).includes("Riviera"));
 cas("un courtier ne lit pas le privé d'un bien qui n'est pas le sien",
   (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { entetes: lea })).status === 403);

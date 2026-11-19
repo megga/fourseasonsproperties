@@ -55,12 +55,15 @@ import {
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
 import { PORTES, SITE_PRINCIPAL, cleAccesDe, ecrireAcces, ecrireOuverture, ecrirePorte, erreurMotDePasse, lireAcces, lireOuverture } from "./acces.mjs";
-import { rangerRoute } from "./photos.mjs";
+import { legendesRoute, rangerRoute } from "./photos.mjs";
+import { retirerDocumentRoute } from "./documents.mjs";
+import { traduire } from "./traduction.mjs";
 import { videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
 import { clientsRoute, relevantDesClients } from "./clients.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
+import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
 import { completerAnglais } from "./traduction.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
@@ -76,6 +79,8 @@ export async function actions(request, env, route, config, session, github, atte
   if (relevantDesClients(route)) return clientsRoute(request, env, route, config, session, github);
   // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
   if (relevantDAlix(route)) return alixRoute(request, env, route, session);
+  // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).
+  if (relevantDesReglages(route)) return reglagesRoute(request, env, session, traduire);
 
   if (route === "/acces" || route === "/acces/site" || route === "/acces/cadenas" || /^\/acces\/porte\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
     return accesRoute(request, env, route, config, session, github);
@@ -143,7 +148,7 @@ export async function actions(request, env, route, config, session, github, atte
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false, ...(commune ? { communeCreee: commune } : {}) }, 201);
   }
 
-  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|visibilite))?$/);
+  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|visibilite|legendes))?$/);
   if (!m) return json({ erreur: "Introuvable." }, 404);
   const [, slug, sous] = m;
 
@@ -219,6 +224,9 @@ export async function actions(request, env, route, config, session, github, atte
 
   // L'ordre, la couverture et le retrait des photos (gestion/photos.mjs).
   if (sous === "photos" && methode === "PUT") return rangerRoute(request, slug, config, session, github);
+  // Les légendes des photos, traduites ici, et le retrait d'un PDF (nouvelle gestion, 19.11.2026).
+  if (sous === "legendes" && methode === "PUT") return legendesRoute(request, env, slug, config, session, github, traduire);
+  if (sous === "documents" && methode === "DELETE") return retirerDocumentRoute(request, slug, config, session, github);
   // Les vidéos : inscrire un fichier déjà dans R2, ou un lien ; en retirer une.
   if (sous === "videos") return videosRoute(request, env, slug, config, session, github);
 
@@ -241,7 +249,7 @@ export async function actions(request, env, route, config, session, github, atte
     // Les fichiers sont déposés avant l'écriture de la donnée, sous des noms
     // neufs : si l'enregistrement échoue, on les retire.
     const etat = await lire(config, github);
-    const avant = JSON.parse(etat.textes[CHEMIN_DONNEES]).annonces.find((a) => a.slug === slug);
+    const { annonce: avant } = trouverAnnonce(JSON.parse(etat.textes[CHEMIN_DONNEES]), slug);
     if (!avant) return json({ erreur: "Annonce introuvable." }, 404);
     if (!peutModifier(session, avant)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
     for (const [i, f] of recus.entries()) {
@@ -250,12 +258,12 @@ export async function actions(request, env, route, config, session, github, atte
     }
     await Promise.all(recus.map((f) => env.PHOTOS.put(f.cle, f.octets, { httpMetadata: { contentType: f.type } })));
 
-    let annonce;
+    let annonce, masquee;
     const r = await modifierDepot(config, github, {
       fichiers: AVEC_R2,
       modifier: (textes) => {
         const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-        annonce = donnees.annonces.find((a) => a.slug === slug);
+        ({ annonce, masquee } = trouverAnnonce(donnees, slug));
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
         const n = (photo ? annonce.photos : annonce.documents || []).length;
@@ -282,14 +290,14 @@ export async function actions(request, env, route, config, session, github, atte
       return json({ erreur: r.erreur }, r.statut);
     }
     // Ses premières photos mettent le bien en ligne : Alix en est prévenue, après la réponse.
-    if (photo && annonce.photos.length === recus.length) attendre(signalerBien(env, annonce));
+    if (photo && annonce.photos.length === recus.length && !masquee) attendre(signalerBien(env, annonce));
     return json({
       sha: r.sha,
       fichiers: recus.map((f) => (photo ? `/images/${f.fichier}` : `/documents/${f.fichier}`)),
       photos: annonce.photos.length,
       documents: (annonce.documents || []).length,
-      enLigne: annonce.photos.length > 0,
-      annonce: annoncePublique(annonce),
+      enLigne: annonce.photos.length > 0 && !masquee,
+      annonce: { ...annoncePublique(annonce), ...(masquee ? { masquee: true } : {}) },
     }, 201);
   }
 
@@ -453,7 +461,8 @@ async function accesRoute(request, env, route, config, session, github) {
     if (faute) return json({ erreur: faute }, 400);
   }
   const { textes } = await lire(config, github);
-  const actuelle = JSON.parse(textes[CHEMIN_DONNEES]).annonces.find((a) => a.slug === slug);
+  // Une annonce masquée aussi : elle passe en privé avant de revenir, sans un instant publique (nouvelle gestion).
+  const { annonce: actuelle, masquee } = trouverAnnonce(JSON.parse(textes[CHEMIN_DONNEES]), slug);
   if (!actuelle) return json({ erreur: "Annonce introuvable." }, 404);
   if (!peutModifier(session, actuelle)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
   // Un mandat hors marché ne devient jamais public par Alix : seulement ici, dans la gestion.
@@ -469,12 +478,12 @@ async function accesRoute(request, env, route, config, session, github) {
 
   // Le passage en privé ou en public change le site : un commit, et le
   // déploiement refait les pages (carte verrouillée, fiche fermée).
-  if (!!actuelle.prive === prive) return json({ annonce: annoncePublique(actuelle), redeploiement: false });
+  if (!!actuelle.prive === prive) return json({ annonce: { ...annoncePublique(actuelle), ...(masquee ? { masquee: true } : {}) }, redeploiement: false });
   let apres;
   const r = await modifierDepot(config, github, {
     modifier: (t) => {
       const donnees = JSON.parse(t[CHEMIN_DONNEES]);
-      const annonce = donnees.annonces.find((a) => a.slug === slug);
+      const { annonce } = trouverAnnonce(donnees, slug);
       if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
       if (prive) {
         annonce.prive = true;
@@ -492,7 +501,7 @@ async function accesRoute(request, env, route, config, session, github) {
     },
   });
   if (r.erreur) return json({ erreur: r.erreur }, r.statut);
-  return json({ sha: r.sha, annonce: annoncePublique(apres), redeploiement: true });
+  return json({ sha: r.sha, annonce: { ...annoncePublique(apres), ...(masquee ? { masquee: true } : {}) }, redeploiement: true });
 }
 
 async function lireJson(request) {

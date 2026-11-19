@@ -24,7 +24,7 @@
 // Importé par gestion/actions.mjs, jamais servi.
 
 import { CHEMIN_DONNEES, CHEMIN_R2, modifierDepot, versJson } from "./depot.mjs";
-import { listeR2, resumesAnglais } from "./annonces.mjs";
+import { listeR2, resumesAnglais, trouverAnnonce } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 
 const estListe = (v) => Array.isArray(v) && v.every((f) => typeof f === "string");
@@ -58,7 +58,7 @@ export function ordonnerPhotos(donnees, annonce, liste) {
   }
   resumesAnglais(donnees);
 
-  const employes = new Set(donnees.annonces.flatMap((a) => [...(a.photos || []).map(([f]) => f), a.carte].filter(Boolean)));
+  const employes = new Set([...donnees.annonces, ...(donnees.masquees || [])].flatMap((a) => [...(a.photos || []).map(([f]) => f), a.carte].filter(Boolean)));
   return { retirees, liberes: candidats.filter((f) => !employes.has(f)) };
 }
 
@@ -74,12 +74,13 @@ export async function rangerRoute(request, slug, config, session, github) {
     return json({ erreur: "Il faut les photos lues (avant) et la nouvelle liste (photos)." }, 400);
   }
   let annonce;
+  let masquee;
   let bilan;
   const r = await modifierDepot(config, github, {
     fichiers: [CHEMIN_DONNEES, CHEMIN_R2],
     modifier: (textes) => {
       const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-      annonce = donnees.annonces.find((a) => a.slug === slug);
+      ({ annonce, masquee } = trouverAnnonce(donnees, slug));
       if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
       if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
       const actuelles = (annonce.photos || []).map(([f]) => f);
@@ -104,7 +105,69 @@ export async function rangerRoute(request, slug, config, session, github) {
     sha: r.sha,
     photos: annonce.photos.length,
     retirees: bilan.retirees,
-    enLigne: annonce.photos.length > 0,
-    annonce: annoncePublique(annonce),
+    enLigne: annonce.photos.length > 0 && !masquee,
+    annonce: { ...annoncePublique(annonce), ...(masquee ? { masquee: true } : {}) },
   });
+}
+
+// ─── Les légendes ───────────────────────────────────────────────
+//
+//   PUT /api/gestion/annonces/<slug>/legendes   {legendes: {<fichier>: <légende>}}
+//
+// Greg écrit la légende en français (nouvelle gestion, 19.11.2026) ; l'anglais se fabrique ici, comme les textes
+// (traduction.mjs) : les légendes changées partent ensemble, en une liste, pour garder leur nombre et leur ordre.
+// Une légende vidée reprend celle d'origine : « <titre>, photo <n> ».
+
+const LEGENDE = 200;
+const propreLegende = (v) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, LEGENDE);
+
+export async function legendesRoute(request, env, slug, config, session, github, traduire) {
+  const corps = await request.json().catch(() => null);
+  const recues = corps?.legendes;
+  if (!recues || typeof recues !== "object" || Array.isArray(recues) || Object.values(recues).some((v) => typeof v !== "string")) {
+    return json({ erreur: "Il faut les légendes : {fichier: légende}." }, 400);
+  }
+  let annonce;
+  const r = await modifierDepot(config, github, {
+    fichiers: [CHEMIN_DONNEES],
+    modifier: async (textes) => {
+      const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+      annonce = [...donnees.annonces, ...(donnees.masquees || [])].find((a) => a.slug === slug);
+      if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+      if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+      const photos = annonce.photos || [];
+      const inconnue = Object.keys(recues).find((f) => !photos.some(([p]) => p === f));
+      if (inconnue) return { statut: 400, erreur: `Photo inconnue sur cette annonce : ${inconnue}.` };
+      const en = (annonce.en = annonce.en || {});
+      en.photos = photos.map(([, l], i) => (en.photos || [])[i] ?? l);
+      const changees = [];
+      photos.forEach(([f, avant], i) => {
+        if (!(f in recues)) return;
+        const fr = propreLegende(recues[f]) || `${annonce.titre}, photo ${i + 1}`;
+        if (fr !== avant) changees.push({ i, fr, vide: !propreLegende(recues[f]) });
+      });
+      if (!changees.length) return { statut: 400, erreur: "Rien à changer." };
+      const aTraduire = changees.filter((c) => !c.vide);
+      let anglais = [];
+      if (aTraduire.length) {
+        try {
+          const t = await traduire(env, { description: [["liste", aTraduire.map((c) => c.fr)]] });
+          anglais = t.description[0][1];
+        } catch (e) {
+          return { statut: 502, erreur: /non réglée/.test(e.message) ? "La traduction en anglais n'est pas réglée sur ce site : prévenez Julien." : "La traduction en anglais n'a pas abouti. Réessayez dans un instant." };
+        }
+      }
+      for (const c of changees) {
+        photos[c.i][1] = c.fr;
+        en.photos[c.i] = c.vide ? `${en.titre || annonce.titre}, photo ${c.i + 1}` : propreLegende(anglais[aTraduire.indexOf(c)]);
+      }
+      return {
+        auteur: auteurDe(donnees, session),
+        fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+        message: `Légendes des photos de l'annonce ${slug} ${provenance(session)}`,
+      };
+    },
+  });
+  if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+  return json({ sha: r.sha, annonce: annoncePublique(annonce) });
 }
