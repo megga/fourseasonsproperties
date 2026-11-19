@@ -2383,13 +2383,13 @@ class Component extends DCLogic {
     if (kind === 'annonce') {
       const a = (window.MPG_GESTION.annonces || {})[ctx.bien] || {}, en = a.en || {};
       const montant = /\d/.test(a.prix || '') ? String(a.prix).replace(/[^\d]/g, '') : '';
-      f = {titre:a.titre || '', titreEn:en.titre || '', accroche:a.accroche || '', accrocheEn:en.accroche || '',
-        description:window.MPG_GESTION.versTexte(a.description), descriptionEn:window.MPG_GESTION.versTexte(en.description),
+      f = {titre:a.titre || '', accroche:a.accroche || '',
+        description:window.MPG_GESTION.versTexte(a.description), avant:{titre:a.titre || '', accroche:a.accroche || '', description:window.MPG_GESTION.versTexte(a.description)},
         modePrix:montant ? 'Montant' : 'Sur demande', montant, devise:(/^(EUR|AED)/.exec(a.prix || '') || [])[1] || 'CHF', reference:a.reference || '', referenceAvant:a.reference || '', enCours:false};
     }
     if (kind === 'creer') {
       const G = window.MPG_GESTION;
-      f = {titre:'', titreEn:'', accroche:'', accrocheEn:'', description:'', descriptionEn:'', adresse:'', adresseEn:'',
+      f = {titre:'', accroche:'', description:'', adresse:'',
         site:'Suisse', quartier:'', commune:'', pays:'Suisse', categorie:'Villa', transaction:'À vendre', modePrix:'Montant', montant:'', devise:'CHF', periode:'mois',
         surface:'', chambres:'', sdb:'', parkings:'', courtier:G.moi.courtier, visibilite:'Public', motDePasse:G.genererMotDePasse(), copie:false, enCours:false,
         photos:[], survol:false, glisse:null, progres:''};
@@ -3394,23 +3394,23 @@ class Component extends DCLogic {
     if (m.kind === 'annonce') {
       const b = this.get(m.bien), loc = b && b.sale === 'L';
       const area = (k, label, o) => fld(Object.assign({isArea:true, label, value:f[k] == null ? '' : f[k], onChange:e => this.setForm(k, e.target.value)}, o || {}));
-      const G = window.MPG_GESTION, dFr = G.depuisTexte(f.description), dEn = G.depuisTexte(f.descriptionEn);
-      const nFr = dFr.length, memeForme = G.forme(dFr) === G.forme(dEn);
+      const G = window.MPG_GESTION, dFr = G.depuisTexte(f.description);
+      const nFr = dFr.length;
       const prixOk = f.modePrix === 'Sur demande' || +String(f.montant).replace(/\D/g, '') > 0;
       cfg = {title:'Modifier l’annonce', sub:b ? b.titre + ', ' + b.commune : '',
-        cta:f.enCours ? 'Enregistrement…' : 'Enregistrer', ctaOn:!f.enCours && !!f.titre && !!f.titreEn && nFr > 0 && memeForme && prixOk,
+        cta:f.enCours ? 'Enregistrement…' : 'Enregistrer', ctaOn:!f.enCours && !!f.titre && nFr > 0 && prixOk,
         fields:[
           inp('reference', 'Référence', {hint:'Affichée sur la fiche du bien. Une ancienne référence reste reconnue.'}),
-          inp('titre', 'Titre'), inp('titreEn', 'Titre (anglais)'),
-          area('accroche', 'Accroche'), area('accrocheEn', 'Accroche (anglais)'),
+          inp('titre', 'Titre', {hint:'Écrivez en français : l’anglais est traduit à l’enregistrement.'}),
+          area('accroche', 'Accroche'),
           area('description', 'Description', {rows:14, hint:'Une ligne vide entre deux blocs. « ## » pour un intertitre, « - » pour chaque élément d’une liste.'}),
-          area('descriptionEn', 'Description (anglais)', {rows:14, hint:memeForme ? 'Mêmes blocs qu’en français, dans le même ordre.' : 'Les blocs ne correspondent pas encore au français : même nombre de paragraphes, d’intertitres et d’éléments de liste, dans le même ordre.'}),
           seg('modePrix', loc ? 'Loyer' : 'Prix', ['Montant', 'Sur demande']),
           ...(f.modePrix === 'Montant' ? [inp('montant', loc ? 'Loyer mensuel' : 'Prix', {itype:'number'}), seg('devise', 'Devise', ['CHF', 'EUR', 'AED'])] : [])
         ],
         onCta:() => {
-          const champs = {titre:f.titre, accroche:f.accroche, description:dFr,
-            en:{titre:f.titreEn, accroche:f.accrocheEn, description:dEn},
+          // Seul le français est envoyé, et seulement ce qui a changé : le serveur traduit l'anglais (traduction.mjs).
+          const av = f.avant || {}, champs = {...(f.titre !== av.titre ? {titre:f.titre} : {}), ...(f.accroche !== av.accroche ? {accroche:f.accroche} : {}),
+            ...(f.description !== av.description ? {description:dFr} : {}),
             prix:f.modePrix === 'Sur demande' ? {surDemande:true} : {montant:+String(f.montant).replace(/\D/g, ''), devise:f.devise}};
           if (String(f.reference || '').trim() && String(f.reference).trim() !== f.referenceAvant) champs.reference = String(f.reference).trim();
           this.setForm('enCours', true);
@@ -3518,7 +3518,7 @@ class Component extends DCLogic {
     if (m.kind === 'creer') {
       const G = window.MPG_GESTION, C = G.choix || {communes:[], categories:[]}, loc = f.transaction === 'À louer';
       const area = (k, label, o) => fld(Object.assign({isArea:true, label, value:f[k] == null ? '' : f[k], onChange:e => this.setForm(k, e.target.value)}, o || {}));
-      const dFr = G.depuisTexte(f.description), dEn = G.depuisTexte(f.descriptionEn), memeForme = G.forme(dFr) === G.forme(dEn);
+      const dFr = G.depuisTexte(f.description);
       const prixOk = f.modePrix === 'Sur demande' || +String(f.montant).replace(/\D/g, '') > 0;
       const nb = k => (String(f[k]).trim() ? +String(f[k]).replace(/\D/g, '') : null);
       const nPh = (f.photos || []).length, demi = 'span 2', quart = 'span 1', tout = '1 / -1';
@@ -3533,11 +3533,11 @@ class Component extends DCLogic {
       const vide = k => !String(f[k] || '').trim();
       const manque = [
         ...((site ? vide('quartier') : vide('commune')) ? [['Le bien', site ? 'Quartier' : 'Commune']] : []),
-        ...(vide('adresse') ? [['Le bien', 'Adresse affichée']] : []), ...(vide('adresseEn') ? [['Le bien', 'Adresse (anglais)']] : []),
+        ...(vide('adresse') ? [['Le bien', 'Adresse affichée']] : []), 
         ...(f.visibilite === 'Privé' && !mdpOk(f.motDePasse) ? [['Le bien', 'Mot de passe']] : []),
-        ...(vide('titre') ? [['Les textes', 'Titre']] : []), ...(vide('titreEn') ? [['Les textes', 'Titre (anglais)']] : []),
-        ...(vide('accroche') ? [['Les textes', 'Accroche']] : []), ...(vide('accrocheEn') ? [['Les textes', 'Accroche (anglais)']] : []),
-        ...(!dFr.length ? [['Les textes', 'Description']] : !memeForme ? [['Les textes', 'Description (anglais), avec les mêmes blocs']] : []),
+        ...(vide('titre') ? [['Les textes', 'Titre']] : []), 
+        ...(vide('accroche') ? [['Les textes', 'Accroche']] : []), 
+        ...(!dFr.length ? [['Les textes', 'Description']] : []),
         ...(!prixOk ? [['Prix et surfaces', 'Montant']] : [])];
       cfg = {title:'Nouvelle annonce', sub:'', grand:true, manque,
         cta:f.enCours ? (f.progres ? 'Photos ' + f.progres : 'Création…') : 'Créer l’annonce',
@@ -3553,12 +3553,11 @@ class Component extends DCLogic {
           seg('transaction', 'Transaction', ['À vendre', 'À louer'], {col:demi}),
           seg('visibilite', 'Visibilité', ['Public', 'Privé'], {col:demi}),
           ...(f.visibilite === 'Privé' ? [code('motDePasse', 'Mot de passe', null, {col:tout})] : []),
-          inp('adresse', 'Adresse affichée', {col:demi, ph:site ? site.ph : '1223 Cologny, Genève'}), inp('adresseEn', 'Adresse (anglais)', {col:demi, ph:site ? site.phEn : '1223 Cologny, Geneva'}),
+          inp('adresse', 'Adresse affichée', {col:demi, ph:site ? site.ph : '1223 Cologny, Genève'}),
           partie('Les textes'),
-          inp('titre', 'Titre', {col:demi}), inp('titreEn', 'Titre (anglais)', {col:demi}),
-          area('accroche', 'Accroche', {rows:3, col:demi}), area('accrocheEn', 'Accroche (anglais)', {rows:3, col:demi}),
+          inp('titre', 'Titre', {col:demi, hint:'Écrivez en français : l’anglais est traduit à la création.'}),
+          area('accroche', 'Accroche', {rows:3, col:demi}),
           area('description', 'Description', {rows:12, col:demi, hint:'Une ligne vide entre deux blocs. « ## » pour un intertitre, « - » pour chaque élément d’une liste.'}),
-          area('descriptionEn', 'Description (anglais)', {rows:12, col:demi, hint:memeForme ? 'Mêmes blocs qu’en français, dans le même ordre.' : 'Les blocs ne correspondent pas encore au français.'}),
           partie('Prix et surfaces'),
           seg('modePrix', loc ? 'Loyer' : 'Prix', ['Montant', 'Sur demande'], {col:demi}),
           ...(f.modePrix === 'Montant' ? [inp('montant', 'Montant', {itype:'number', col:quart}), seg('devise', 'Devise', ['CHF', 'EUR', 'AED'], {col:quart})] : []),
@@ -3574,7 +3573,6 @@ class Component extends DCLogic {
             adresse:f.adresse, titre:f.titre, accroche:f.accroche, description:dFr,
             prix:f.modePrix === 'Sur demande' ? {surDemande:true, periode:f.periode} : {montant:+String(f.montant).replace(/\D/g, ''), devise:f.devise, periode:f.periode},
             surface:nb('surface'), chambres:nb('chambres'), sdb:nb('sdb'), parkings:nb('parkings'),
-            en:{adresse:f.adresseEn, titre:f.titreEn, accroche:f.accrocheEn, description:dEn},
             ...(f.visibilite === 'Privé' ? {prive:true, motDePasse:f.motDePasse} : {})};
           const ph = (f.photos || []).slice();
           this.setForm('enCours', true);

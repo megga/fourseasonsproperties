@@ -18,7 +18,7 @@ const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { resumeAnglais } = await import(pathToFileURL(path.join(SITE, "gestion", "annonces.mjs")));
-const { fauxGithub, fauxR2, JPEG, PNG, PDF } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxGithub, fauxR2, fauxGemini, JPEG, PNG, PDF } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const ORIGINE = "https://fspgeneva.com";
 // La gestion a son adresse : le site lui-même ne la sert plus à un navigateur.
@@ -38,6 +38,7 @@ function env(extra = {}) {
     GESTION_COMPTES: JSON.stringify(COMPTES),
     GESTION_SECRET: "s".repeat(40),
     GESTION_GITHUB_TOKEN: "jeton",
+    GEMINI_API_KEY: "g".repeat(30),
     GESTION_ALIX_CLE: CLE,
     GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch, lea@fourseasonsproperties.ch",
     MYPROPERTIES_ACCES: "preversion",
@@ -157,6 +158,31 @@ for (const [nom, champs] of mauvaises) {
   cas(`refusé : ${nom}`, (await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, ...champs } } })).status === 400);
 }
 cas("un refus n'écrit rien", gh.commits.length === 0);
+// L'anglais se traduit à la création : le français seul suffit (gestion/traduction.mjs).
+console.log("\ntraduction à la création :");
+const gemini = fauxGemini();
+gh = fauxGithub(RACINE);
+const { en: _sansAnglais, ...FRANCAIS } = NOUVELLE;
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: FRANCAIS } });
+let traduite = gh.donnees().annonces.find((a) => a.slug === res.corps.annonce?.slug);
+cas("le français seul suffit : titre, accroche, description et adresse sont traduits",
+  res.status === 201 && traduite.en.titre === "EN: " + NOUVELLE.titre && traduite.en.accroche === "EN: " + NOUVELLE.accroche
+  && traduite.en.adresse === "EN: " + NOUVELLE.adresse && traduite.en.description.length === 3);
+cas("l'anglais garde les blocs du français (paragraphe, intertitre, liste)",
+  traduite.en.description[0] === "EN: Premier paragraphe." && traduite.en.description[1][0] === "titre" && traduite.en.description[2][1].join("|") === "EN: Piscine|EN: Vue lac");
+gemini.appels.length = 0;
+gh = fauxGithub(RACINE);
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: NOUVELLE } });
+cas("un anglais déjà donné (Alix) n'est pas retraduit", res.status === 201 && gemini.appels.length === 0
+  && gh.donnees().annonces.find((a) => a.slug === res.corps.annonce.slug).en.titre === NOUVELLE.en.titre);
+gh = fauxGithub(RACINE);
+gemini.panne = true;
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: FRANCAIS } });
+cas("une traduction en panne : rien n'est créé, la gestion le dit", res.status === 502 && gh.commits.length === 0 && /traduction/i.test(res.corps.erreur));
+gemini.panne = false;
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: FRANCAIS }, e: env({ GEMINI_API_KEY: "" }) });
+cas("sans clé de traduction : message clair, rien de créé", res.status === 502 && /pas réglée/.test(res.corps.erreur) && gh.commits.length === 0);
+gh = fauxGithub(RACINE);
 // Une commune de Suisse que le site ne connaît pas encore : la première annonce la crée.
 console.log("\ncommunes nouvelles :");
 const refus = async (champs) => (await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, ...champs } } })).corps.erreur || "";

@@ -14,7 +14,7 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.join(ICI, "..", "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash, formaterPrix, periodeDe } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { fauxGithub: fauxGithubCommun, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxGithub: fauxGithubCommun, donneesDeTest, fauxGemini } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const DONNEES = donneesDeTest(path.join(ICI, ".."));
 const MDP = "mot-de-passe-de-test";
@@ -38,11 +38,13 @@ function env(extra = {}) {
     GESTION_COMPTES: JSON.stringify(COMPTES),
     GESTION_SECRET: SECRET,
     GESTION_GITHUB_TOKEN: "jeton",
+    GEMINI_API_KEY: "g".repeat(30),
     ...extra,
     ASSETS: { fetch: (r) => new Response(`CONTENU:${new URL(r.url).pathname}`) },
   };
 }
 
+const gemini = fauxGemini();
 const req = (chemin, options = {}) => new Request("https://gestion.fourseasonsproperties.ch" + chemin, options);
 
 async function connecter(email, mdp = MDP, e = env()) {
@@ -152,12 +154,11 @@ let gh = fauxGithub();
 d = await donnees(lea.cookie);
 let r = await modifier(lea.cookie, deLea.slug, d.sha, {
   titre: "  Nouveau   titre ",
-  en: { titre: "New title" },
   prix: { montant: 1950000, devise: "EUR" },
 });
 let ecrit = JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug);
 cas("un courtier modifie sa propre annonce", r.status === 200);
-cas("le titre est nettoyé des espaces en trop", ecrit.titre === "Nouveau titre" && ecrit.en.titre === "New title");
+cas("le titre est nettoyé des espaces en trop", ecrit.titre === "Nouveau titre" && ecrit.en.titre === "EN: Nouveau titre");
 cas("le prix s'écrit dans les deux langues",
   ecrit.prix === (deLea.transaction === "location" ? "EUR 1’950’000.-/mois" : "EUR 1’950’000.-")
   && ecrit.en.prix === (deLea.transaction === "location" ? "EUR 1,950,000 / month" : "EUR 1,950,000"));
@@ -187,13 +188,35 @@ gh = fauxGithub();
 d = await donnees(lea.cookie);
 const desc = deLea.description;
 const descEn = deLea.en.description;
-cas("une description qui casse la forme bilingue est refusée",
-  (await modifier(lea.cookie, deLea.slug, d.sha, { description: desc.concat(["Un paragraphe de plus."]) })).status === 400);
-cas("…mais passe avec sa jumelle anglaise",
+gemini.appels.length = 0;
+cas("une description ajoutée en français est traduite avec les mêmes blocs",
+  (await modifier(lea.cookie, deLea.slug, d.sha, { description: desc.concat(["Un paragraphe de plus."]) })).status === 200
+  && gemini.appels.length === 1
+  && JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug).en.description.at(-1) === "EN: Un paragraphe de plus.");
+gh = fauxGithub();
+d = await donnees(lea.cookie);
+gemini.appels.length = 0;
+cas("l'anglais donné par Alix reste tel quel, sans traduction",
   (await modifier(lea.cookie, deLea.slug, d.sha, {
     description: desc.concat(["Un paragraphe de plus."]),
     en: { description: descEn.concat(["One more paragraph."]) },
-  })).status === 200);
+  })).status === 200 && gemini.appels.length === 0
+  && JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug).en.description.at(-1) === "One more paragraph.");
+gh = fauxGithub();
+d = await donnees(lea.cookie);
+gemini.panne = true;
+r = await modifier(lea.cookie, deLea.slug, d.sha, { titre: "Titre sans traduction" });
+cas("une traduction en panne : rien n'est enregistré, la gestion le dit", r.status === 502 && gh.commits.length === 0 && /traduction/i.test((await r.json()).erreur));
+gemini.panne = false;
+gemini.deforme = true;
+r = await modifier(lea.cookie, deLea.slug, d.sha, { description: desc });
+cas("une traduction qui change les blocs est refusée", r.status === 502 && gh.commits.length === 0);
+gemini.deforme = false;
+gemini.appels.length = 0;
+cas("un courtier ne déclenche pas de traduction sur l'annonce d'un autre",
+  (await modifier(lea.cookie, deGregory.slug, d.sha, { titre: "Piratage" })).status === 403 && gemini.appels.length === 0);
+r = await modifier(lea.cookie, deLea.slug, d.sha, { prix: { surDemande: true } });
+cas("un prix seul ne traduit rien", r.status === 200 && gemini.appels.length === 0);
 d = await donnees(lea.cookie);
 cas("intertitres et listes restent des blocs structurés",
   JSON.stringify(d.annonces.find((a) => a.slug === deLea.slug).description.slice(0, desc.length)) === JSON.stringify(desc));

@@ -61,6 +61,7 @@ import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrine
 import { clientsRoute, relevantDesClients } from "./clients.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
+import { completerAnglais } from "./traduction.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 
@@ -114,8 +115,11 @@ export async function actions(request, env, route, config, session, github, atte
     let creee;
     let commune = null;
     const r = await modifierDepot(config, github, {
-      modifier: (textes) => {
+      modifier: async (textes) => {
         const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+        // L'anglais se traduit ici : le français seul est saisi (traduction.mjs). Ce que donne Alix en `en` reste tel quel.
+        const faute = await completerAnglais(env, champs);
+        if (faute) return { statut: 502, erreur: faute };
         const { annonce, erreurs, communeCreee } = creerAnnonce(donnees, champs, session);
         if (erreurs) return { statut: 400, erreur: erreurs.join(" ") };
         if (privee) {

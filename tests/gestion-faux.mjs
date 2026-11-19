@@ -48,6 +48,7 @@ export function fauxGithub(racine, { bouger = 0 } = {}) {
 
   const repondre = (corps, status = 200) => new Response(JSON.stringify(corps), { status });
   globalThis.fetch = async (url, options = {}) => {
+    if (String(url).startsWith("https://generativelanguage.googleapis.com/")) return reponseGemini(options);
     etat.appels++;
     const u = new URL(String(url));
     const chemin = u.pathname.replace(/^\/repos\/megga\/fourseasonsproperties\//, "");
@@ -138,3 +139,27 @@ export function fauxR2() {
 export const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1]);
 export const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
 export const PDF = new TextEncoder().encode("%PDF-1.7\n%âãÏÓ\n1 0 obj\n");
+
+/**
+ * Un faux Gemini pour la traduction (gestion/traduction.mjs) : « EN: » devant chaque texte, la même forme. Il répond
+ * par le faux fetch de fauxGithub ; `appels` compte les traductions demandées, `panne` les fait échouer.
+ */
+let gemini = null;
+export function fauxGemini() {
+  gemini = { appels: [], panne: false, deforme: false };
+  return gemini;
+}
+function reponseGemini(options) {
+  const traduit = (t) => `EN: ${t}`;
+  if (!gemini) return new Response("pas de Gemini", { status: 404 });
+  const source = JSON.parse(JSON.parse(options.body).contents[0].parts[0].text);
+  gemini.appels.push(source);
+  if (gemini.panne) return new Response("panne", { status: 500 });
+  const sortie = {};
+  for (const k of ["titre", "accroche", "adresse"]) if (source[k] != null) sortie[k] = traduit(source[k]);
+  if (source.description) {
+    sortie.description = source.description.map((b) => (typeof b === "string" ? traduit(b) : b[0] === "titre" ? ["titre", traduit(b[1])] : ["liste", b[1].map(traduit)]));
+    if (gemini.deforme) sortie.description.push("un paragraphe de trop");
+  }
+  return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(sortie) }] } }] }), { status: 200 });
+}
