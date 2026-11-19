@@ -417,6 +417,12 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   le bucket R2 des photos sous `PHOTOS`, et pour les demandes WhatsApp les
   mêmes liaisons qu'en principal (`ALIX`, `GESTION_ALIX_CLE`).
 
+- **L'aperçu des liens** (Greg, 19.11.2026) : chaque site a sa propre image de partage (1200 x 630,
+  `templates/myproperties/images/apercu-{marbella,dubai,geneve}.jpg`, copiée sous `images/charte/apercu.jpg`,
+  servie avant le mot de passe), posée par `apercu()` de `myproperties-site-marbella.py` sur les accueils et les pages
+  du mot de passe. Avant, le château de Choully sortait pour Marbella et Dubaï. Marbella : la Villa Sienna ; Dubaï :
+  la photo de la tour et de Burj Khalifa ; Genève : la vue de Cologny sur la rade. WhatsApp garde les aperçus en
+  mémoire : le suffixe `?v=` suit l'image, mais un lien déjà envoyé garde l'ancien aperçu.
 - **L'écran de bienvenue** (Julien, 13.11.2026) : sur l'accueil, la vidéo de
   la Villa Sienna en plein écran, « Four Seasons Properties » (40 px), « Where
   Elegance Meets Luxury Real Estate » (15 px) et un bouton « Enter », en

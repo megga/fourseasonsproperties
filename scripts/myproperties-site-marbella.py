@@ -88,6 +88,7 @@ DESTINATIONS = {
     "marbella": {"domaine": "fspmarbella.com", "devise": "EUR", "phrase": "Where Spanish Elegance Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True, "porte": True,
                  # L'écran de bienvenue : ses deux lignes et son bouton, en anglais pour les deux langues (Greg, 15.11.2026).
                  "bienvenue": {"video": "marbella-bienvenue-1080.mp4", "video_mobile": "marbella-bienvenue-720.mp4", "affiche": "marbella-villa-sienna-01.jpg"},
+                 "apercu": "apercu-marbella.jpg",
                  "titre": {"fr": "Marbella - Four Seasons Properties", "en": "Marbella - Four Seasons Properties"},
                  "h1": {"fr": "Les biens de Marbella", "en": "Properties in Marbella"}, "nom": "Marbella"},
     # La porte et l'écran de bienvenue de Dubaï (Greg, 15 et 17.11.2026) : une vidéo, comme Marbella. Elle montre l'intérieur de
@@ -96,11 +97,13 @@ DESTINATIONS = {
     "dubai": {"domaine": "fspdubai.com", "devise": "AED", "phrase": "Where Dubai’s Grandeur Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False, "porte": True,
               "fond_porte": "dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg",
               "bienvenue": {"video": "dubai-bienvenue-1080.mp4", "video_mobile": "dubai-bienvenue-720.mp4", "affiche": "dubai-bienvenue-affiche.jpg"},
+              "apercu": "apercu-dubai.jpg",
               "titre": {"fr": "Dubaï - Four Seasons Properties", "en": "Dubai - Four Seasons Properties"},
               "h1": {"fr": "Les biens de Dubaï", "en": "Properties in Dubai"}, "nom": "Dubaï"},
     # Le site principal : il reste fermé, garde sa gestion et son titre.
     # fspgeneva.com depuis le 16.11.2026 (Greg) ; l'ancien domaine y renvoie (_worker.js).
     "suisse": {"domaine": "fspgeneva.com", "devise": "CHF", "phrase": "Where Swiss Elegance Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
+               "apercu": "apercu-geneve.jpg",
                "titre": None, "h1": {"fr": "Nos biens", "en": "Our properties"}, "nom": "Suisse", "principal": True},
 }
 DESTINATION = sys.argv[sys.argv.index("--destination") + 1] if "--destination" in sys.argv else "marbella"
@@ -361,6 +364,28 @@ def accueil(relatif, biens, langue):
     ecrire(relatif, str(soup))
 
 
+def apercu():
+    """L'image d'aperçu du lien (WhatsApp, messageries), propre à chaque site (Greg, 19.11.2026) : le château de Choully
+    sortait pour Marbella et Dubaï. 1200 x 630, rangée sous images/charte/ (que le worker sert avant le mot de passe),
+    et appelée par une adresse complète, comme l'exigent les messageries. Changer l'image change le suffixe ?v=."""
+    src = os.path.join(RACINE, "templates", "myproperties", "images", SITE["apercu"])
+    cible = os.path.join(DOSSIER, "images", "charte", "apercu.jpg")
+    os.makedirs(os.path.dirname(cible), exist_ok=True)
+    shutil.copyfile(src, cible)
+    version = hashlib.sha1(open(src, "rb").read()).hexdigest()[:8]
+    lien = f"https://{DOMAINE}/images/charte/apercu.jpg?v={version}"
+    for relatif in ("index.html", "en/index.html", "401.html", "en/401.html"):
+        if not os.path.exists(os.path.join(DOSSIER, relatif)):
+            continue
+        soup = BeautifulSoup(lire(relatif), "html.parser")
+        for m in soup.select('meta[property="og:image"], meta[name="twitter:image"], meta[property="twitter:image"]'):
+            m["content"] = lien
+        for nom, valeur in (("og:image:width", "1200"), ("og:image:height", "630")):
+            if soup.head is not None and not soup.select(f'meta[property="{nom}"]'):
+                soup.head.append(soup.new_tag("meta", property=nom, content=valeur))
+        ecrire(relatif, str(soup))
+
+
 def fiche(relatif, annonce, langue, quartiers):
     """Une fiche au design du site Marbella : l'en-tête de la page reste, le corps est refait."""
     soup = BeautifulSoup(lire(relatif), "html.parser")
@@ -617,6 +642,7 @@ def main():
         if worker.count("const LIBRES_PORTE = [];") != 1:
             sys.exit("_worker.js : « const LIBRES_PORTE = []; » introuvable, le worker a changé")
         ecrire("_worker.js", worker.replace("const LIBRES_PORTE = [];", f"const LIBRES_PORTE = {json.dumps(list(ACCES.VIDEO_GENEVE))};"))
+    apercu()
     logos_de_ville()
     versionne()
     verifie(slugs)
