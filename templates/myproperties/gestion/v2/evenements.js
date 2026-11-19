@@ -52,7 +52,7 @@ document.addEventListener("change", (e) => {
   const c = e.target.dataset.c;
   if (["lieu", "trans", "statut", "tri"].includes(c)) { S[c] = e.target.value; rendre(); }
   if (c && c.startsWith("part.")) { LISTES.partenaires[+c.slice(5)].acces = e.target.value; toast(PAS_ENCORE); }
-  if (c && c.startsWith("p.")) { PARAM[c.slice(2)] = e.target.value; toast(PAS_ENCORE); }
+  if (c && c.startsWith("p.")) enregistrerParametre(c.slice(2), e.target.value);
   // Une légende de photo : enregistrée en quittant le champ, traduite côté serveur.
   if (c && c.startsWith("leg.")) {
     const b = bienDe(S.bien), p = b.photos[+c.slice(4)], texte = e.target.value.trim();

@@ -68,6 +68,9 @@ const API = (() => {
     enregistrerRecherche: async (id, recherche) => (await appeler(id ? "PUT" : "POST", "/clients/recherches" + (id ? "/" + encodeURIComponent(id) : ""), recherche)).recherche,
     supprimerRecherche: (id) => appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id)),
     enregistrerPrive: (slug, champs) => appeler("PUT", bien(slug) + "/prive", champs),
+    // Les paramètres d'Alix que Greg règle (gestion/alix-reglages.mjs) : Alix les relit avant chaque réponse.
+    reglagesAlix: () => appeler("GET", "/alix/reglages"),
+    reglerAlix: (changes) => appeler("PUT", "/alix/reglages", changes),
     journalAlix: (jours) => appeler("GET", "/alix/journal?jours=" + encodeURIComponent(jours || 1)),
   };
 })();

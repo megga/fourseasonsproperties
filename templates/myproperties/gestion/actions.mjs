@@ -63,6 +63,7 @@ import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrine
 import { clientsRoute, relevantDesClients } from "./clients.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
+import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
 import { completerAnglais } from "./traduction.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
@@ -78,6 +79,8 @@ export async function actions(request, env, route, config, session, github, atte
   if (relevantDesClients(route)) return clientsRoute(request, env, route, config, session, github);
   // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
   if (relevantDAlix(route)) return alixRoute(request, env, route, session);
+  // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).
+  if (relevantDesReglages(route)) return reglagesRoute(request, env, session, traduire);
 
   if (route === "/acces" || route === "/acces/site" || route === "/acces/cadenas" || /^\/acces\/porte\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
     return accesRoute(request, env, route, config, session, github);

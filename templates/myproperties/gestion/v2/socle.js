@@ -121,9 +121,11 @@ async function charger() {
   BIENS.splice(0, BIENS.length, ...d.annonces.map((a) => bienDepuis(a)));
   S.pret = true;
   rendre();
-  const [acces, clients, lieux] = await Promise.all([
+  const [acces, clients, lieux, alix] = await Promise.all([
     API.acces().catch(() => null), API.clients().catch(() => null), fetch("lieux.json", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null),
+    REGLAGES.admin ? API.reglagesAlix().catch(() => null) : null,
   ]);
+  if (alix) lireParametres(alix.reglages);
   if (lieux) LIEUX = lieux;
   if (acces) {
     BIENS.forEach((b) => { b.motDePasse = acces.biens?.[b.slug] || ""; });

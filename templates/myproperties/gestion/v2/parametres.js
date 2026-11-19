@@ -8,13 +8,13 @@ const PARAMETRES = [
     ["langue", "Langue avec Greg", [["auto", "Celle du message reçu"], ["fr", "Français"], ["en", "Anglais"]]],
     ["longueur", "Longueur des réponses écrites", [["courte", "Courte"], ["normale", "Normale"], ["detaillee", "Détaillée"]]],
     ["humeur", "S’accorder à l’humeur de Greg dans ses vocaux", "bascule"],
-    ["reactions", "Réagir aux messages avec un émoji", [["parfois", "Parfois"], ["souvent", "Souvent"], ["jamais", "Jamais"]]],
+    ["reactions", "Réagir aux messages avec un émoji", "bascule"],
     ["attente", "Montrer qu’elle travaille quand une réponse prend du temps", "bascule"],
   ]],
   ["Sa voix", [
-    ["voix", "Voix", [["eleven4", "ElevenLabs v4, avec intonations"], ["eleven2", "ElevenLabs Multilingual v2"], ["telnyx", "Telnyx"]]],
+    ["voix", "Voix", [["eleven_v4", "ElevenLabs v4, avec intonations"], ["eleven_multilingual_v2", "ElevenLabs Multilingual v2"]]],
     ["vitesse", "Vitesse", [["0.8", "Lente"], ["0.9", "Posée"], ["1", "Normale"], ["1.1", "Rapide"]]],
-    ["ton", "Ton", [["0.3", "Très expressif"], ["0.5", "Naturel"], ["0.7", "Régulier"]]],
+    ["ton", "Ton", [["0.3", "Très expressif"], ["0.5", "Naturel"], ["0.7", "Posé"], ["1", "Très régulier"]]],
   ]],
   ["Les visiteurs des sites", [
     ["visiteurs", "Répondre aux visiteurs de Genève, Dubaï et Marbella", "bascule"],
@@ -25,8 +25,8 @@ const PARAMETRES = [
     ["bloques", "Numéros bloqués", "liste"],
   ]],
   ["Son intelligence", [
-    ["modele", "Modèle principal", [["sonnet", "Claude Sonnet 5.5"], ["opus", "Claude Opus 5.5"], ["haiku", "Claude Haiku 5.5"]]],
-    ["secours", "Modèle de secours", [["deepseek", "DeepSeek"], ["haiku", "Claude Haiku 5.5"], ["aucun", "Aucun"]]],
+    ["modele", "Modèle principal", [["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"]]],
+    ["secours", "Modèle de secours", [["deepseek-v4-pro", "DeepSeek"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["aucun", "Aucun"]]],
     ["redaction", "Rédaction des annonces", [["gemini", "Gemini"], ["claude", "Claude"]]],
   ]],
   ["Ce qu’elle fait seule", [
@@ -49,7 +49,7 @@ const PARAMETRES = [
   ["Le suivi", [
     ["recherche", "Prévenir Greg quand un bien sert une recherche", [["direct", "Tout de suite"], ["jour", "Une fois par jour"], ["jamais", "Jamais"]]],
     ["demandes", "Transmettre les demandes du site", [["direct", "Tout de suite"], ["jour", "Une fois par jour"]]],
-    ["point", "Point de la journée", [["non", "Non"], ["8", "À 8 h"], ["18", "À 18 h"], ["20", "À 20 h"]]],
+    ["bonjour", "Mot du matin", [["non", "Non"], ["07:30", "À 7 h 30"], ["08:00", "À 8 h"], ["09:00", "À 9 h"]]],
     ["veille", "Veille du marché", [["non", "Non"], ["jour", "Chaque jour"], ["semaine", "Chaque semaine"]]],
     ["calme", "Heures calmes, sans message à Greg", [["non", "Non"], ["22-7", "De 22 h à 7 h"], ["21-8", "De 21 h à 8 h"], ["20-9", "De 20 h à 9 h"]]],
   ]],
@@ -86,12 +86,36 @@ const telDe = (id) => { const n = $("#" + id).value.replace(/\D/g, "").replace(/
 const LISTE_INFO = { gestionnaires: ["Retirer", "Ajouter une personne", "Numéro de téléphone", "Personne d’autre que Greg."], bloques: ["Débloquer", "Bloquer un numéro", "Numéro à bloquer", "Aucun numéro bloqué."],
   souvenirs: ["Effacer", "Ajouter un souvenir", "Ce qu’Alix doit retenir", "Rien de retenu pour l’instant."], rappels: ["Annuler", "", "", "Aucun rappel programmé."],
   partenaires: ["Retirer", "Ajouter un partenaire", "Nom du partenaire", "Aucun partenaire."] };
-const PARAM = { vocal: "oui", ecrit: "liens", langue: "auto", longueur: "normale", humeur: "oui", reactions: "parfois", attente: "oui", voix: "eleven4", vitesse: "1", ton: "0.5",
-  modele: "sonnet", secours: "deepseek", redaction: "gemini", creer: "oui", modifier: "seule", photos: "seule", masquer: "seule", retirer: "oui", prive: "oui", fiche: "seule",
+const PARAM = { vocal: "oui", ecrit: "liens", langue: "auto", longueur: "normale", humeur: "oui", reactions: "oui", attente: "oui", voix: "eleven_v4", vitesse: "1", ton: "1",
+  modele: "claude-sonnet-5-5", secours: "deepseek-v4-pro", redaction: "gemini", creer: "oui", modifier: "seule", photos: "seule", masquer: "seule", retirer: "oui", prive: "oui", fiche: "seule",
   formulaire: "oui", cartes: "10", partenaires: "oui", horsMarche: "accord", dossier: "toujours", budgetBas: "70", budgetHaut: "110", chambres: "1", surface: "85",
-  recherche: "direct", demandes: "direct", point: "non", veille: "non", memoire: "oui", visiteurs: "oui", calme: "non",
+  recherche: "direct", demandes: "direct", bonjour: "08:00", veille: "non", memoire: "oui", visiteurs: "oui", calme: "non",
   accueil: "Bonjour, je suis Alix, l'assistante de Greg. Nous vous accompagnons dans vos projets d'achat, de location et de vente de biens de prestige à Genève, Dubaï, Marbella ainsi que dans les Alpes suisses et françaises.\n\nJe serais ravie de vous présenter une sélection de propriétés correspondant à vos attentes ou de vous mettre directement en relation avec Greg pour un échange personnalisé.\n\nSouhaitez-vous acheter, louer ou vendre un bien ?" };
+// Les paramètres reliés à Alix (gestion/alix-reglages.mjs, lus par Alix avant chaque réponse) : la clé du serveur, la
+// valeur envoyée, la valeur affichée. Les autres attendent leur code chez Alix (PAS_ENCORE).
+const RELIES = {
+  humeur: ["humeur", (v) => (v === "oui" ? "complice" : "aucune"), (x) => (x === "aucune" ? "non" : "oui")],
+  reactions: ["reactions", (v) => v === "oui", (x) => (x ? "oui" : "non")],
+  voix: ["voix_modele", (v) => v, (x) => x],
+  vitesse: ["voix_vitesse", Number, String],
+  ton: ["voix_stabilite", Number, String],
+  modele: ["modele", (v) => v, (x) => x],
+  secours: ["secours", (v) => (v === "aucun" ? null : v), (x) => (x == null ? "aucun" : x)],
+  bonjour: ["bonjour", (v) => (v === "non" ? null : v), (x) => (x == null ? "non" : x)],
+  accueil: ["accueil", (v) => v, (x) => x.fr],
+};
+// Les réglages déjà posés par Greg remplacent les valeurs de la version en service.
+function lireParametres(reglages) {
+  for (const [k, [cle, , depuis]] of Object.entries(RELIES)) if (reglages && cle in reglages) PARAM[k] = depuis(reglages[cle]);
+}
+function enregistrerParametre(k, v) {
+  PARAM[k] = v;
+  if (!RELIES[k]) return toast(PAS_ENCORE);
+  const [cle, vers] = RELIES[k];
+  agir(() => API.reglerAlix({ [cle]: vers(v) }), (r) => { lireParametres(r.reglages); toast("Enregistré. Alix l’applique dès son prochain message."); });
+}
 function vueParametres() {
+  if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Paramètres</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
   const ajout = (k) => LISTE_INFO[k][1] ? `<button type="button" class="btn btn-blanc ajout-liste" data-a="liste-ajouter" data-k="${k}">${LISTE_INFO[k][1]}</button>` : "";
   const ligne = ([k, label, choix]) => choix === "texte"
     ? `<div class="param param-large"><label for="p-${k}">${label}</label><textarea class="saisie" id="p-${k}" data-c="p.${k}" rows="6">${esc(PARAM[k])}</textarea></div>`

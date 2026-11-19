@@ -57,7 +57,7 @@ Object.assign(A, {
 
   // Les paramètres d'Alix : la page est là, l'enregistrement chez Alix vient avec le lot 8.
   partie: (v) => { S.partie = +v; fondre(".parametres section"); rendre(); },
-  param: (v, el) => { PARAM[el.dataset.k] = v; el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v)); toast(PAS_ENCORE); },
+  param: (v, el) => { el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v)); enregistrerParametre(el.dataset.k, v); },
   "liste-retirer": (v, el) => {
     const k = el.dataset.k, x = LISTES[k][+v], nom = typeof x === "string" ? x : x.nom + (x.tel ? ", " + x.tel : "");
     const titre = { gestionnaires: "Retirer cette personne ?", bloques: "Débloquer ce numéro ?", souvenirs: "Effacer ce souvenir ?", rappels: "Annuler ce rappel ?", partenaires: "Retirer ce partenaire ?" }[k];
