@@ -8,6 +8,7 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const sha1 = (texte) => crypto.createHash("sha1").update(texte).digest("hex");
@@ -24,14 +25,49 @@ const COURTIERES = {
   "camille-mermoud": { slug: "camille-mermoud", nom: "Camille Mermoud", fonction: "Courtière associée", email: "camille@fourseasonsproperties.ch", telephone: null, avatar: "equipe-gregory-lyonnet.png", communes: [], carte: "", biographie: "", en: {} },
 };
 
-/** La donnée du dépôt, avec les deux courtières de test. */
+// Le bien off-market des tests (20.11.2026). Les tests du mot de passe d'un mandat
+// confidentiel tournaient sur un vrai bien du site : quand Greg l'a rendu public depuis la
+// gestion, ils ont échoué et plus rien n'est parti en ligne. Ils ont désormais leur bien
+// d'essai, que ni Greg ni Alix ne peuvent toucher.
+export const BIEN_ESSAI = {
+  slug: "essai-propriete-off-market",
+  cle: "ESSAI",
+  photos: ["/images/essai-off-market-01.jpg", "/images/essai-off-market-card.jpg"],
+};
+
+/** La donnée du dépôt, avec les deux courtières de test, sans annonce masquée, et le bien d'essai off-market. */
 export function donneesDeTest(racine) {
   const d = JSON.parse(fs.readFileSync(path.join(racine, "config", "myproperties-objets.json"), "utf8"));
   for (const [slug, biens] of Object.entries(DE_TEST)) {
     if (!d.courtiers.some((c) => c.slug === slug)) d.courtiers.push(COURTIERES[slug]);
     for (const a of [...d.annonces, ...(d.masquees || [])]) if (biens.includes(a.slug)) a.courtier = slug;
   }
+  // Les tests partent d'un site sans annonce masquée, quoi que Greg ait masqué en ligne.
+  // Une annonce masquée ne compte dans aucune facette : la retirer ne change rien d'autre.
+  delete d.masquees;
+  // Un double d'une vraie annonce de Cologny, sous un autre nom, privé.
+  const modele = d.annonces.find((a) => a.localite_slug === "cologny") || d.annonces[0];
+  d.annonces.push({
+    ...structuredClone(modele), prive: true, slug: BIEN_ESSAI.slug, cle_acces: BIEN_ESSAI.cle,
+    titre: "Propriété d'essai off-market", localite: "Cologny", localite_slug: "cologny",
+    adresse: "Chemin d'essai 1, 1223 Cologny", reference: "ESSA-I000", courtier: "gregory-lyonnet",
+  });
   return JSON.stringify(d, null, 2) + "\n";
+}
+
+/** Une copie du worker et de sa gestion dont la liste protégée est le seul bien d'essai.
+ *  La vraie liste suit les annonces privées de config/, que Greg change à son gré. */
+export function siteDeTest(site, biens = [{ chemin: `/property/${BIEN_ESSAI.slug}`, cle: BIEN_ESSAI.cle, photos: BIEN_ESSAI.photos }]) {
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "mp-site-"));
+  fs.mkdirSync(path.join(dossier, "gestion"));
+  for (const module of fs.readdirSync(path.join(site, "gestion")).filter((f) => f.endsWith(".mjs"))) {
+    fs.copyFileSync(path.join(site, "gestion", module), path.join(dossier, "gestion", module));
+  }
+  const source = fs.readFileSync(path.join(site, "_worker.js"), "utf8");
+  const copie = source.replace(/const BIENS_PROTEGES = .*?\];/s, "const BIENS_PROTEGES = " + JSON.stringify(biens) + ";");
+  if (copie === source && !source.includes(JSON.stringify(biens))) throw new Error("bloc BIENS_PROTEGES introuvable dans _worker.js");
+  fs.writeFileSync(path.join(dossier, "_worker.js"), copie);
+  return dossier;
 }
 
 export function fauxGithub(racine, { bouger = 0 } = {}) {

@@ -16,7 +16,12 @@
 //
 // Le dernier bloc est le plus important : avec plusieurs mandats confidentiels,
 // ouvrir l'un ne doit jamais ouvrir les autres. Il s'exécute sur une copie du
-// worker portant deux biens, puisque le site n'en a qu'un aujourd'hui.
+// worker portant deux biens.
+//
+// Les cas tournent sur une copie du worker dont la liste protégée est un bien
+// d'essai (tests/gestion-faux.mjs), jamais sur un vrai bien du site : Greg rend
+// un bien public ou privé depuis la gestion quand il veut (20.11.2026). Le vrai
+// bloc, lui, est comparé aux annonces privées de config/.
 //
 // Usage : node tests/myproperties-worker.test.mjs
 
@@ -25,8 +30,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { BIEN_ESSAI, siteDeTest } from "./gestion-faux.mjs";
+
 const ICI = path.dirname(fileURLToPath(import.meta.url));
-const WORKER = path.join(ICI, "..", "templates", "myproperties", "_worker.js");
+const RACINE = path.join(ICI, "..");
+const VRAI_WORKER = path.join(RACINE, "templates", "myproperties", "_worker.js");
+const WORKER = path.join(siteDeTest(path.dirname(VRAI_WORKER)), "_worker.js");
 
 // Le corps reprend la forme du vrai 401.html : ce sont ces ancres-là que le
 // worker retouche — les chemins relatifs du gabarit, la phrase d'accroche, le
@@ -43,9 +52,9 @@ const PAGE_401 =
   '<div>Mot de passe incorrect. Merci de réessayer.</div></div>' +
   '</form></body></html>';
 
-const FICHE = "/property/cologny-propriete-off-market";
+const FICHE = `/property/${BIEN_ESSAI.slug}`;
 const FICHE_EN = "/en" + FICHE;
-const PHOTO = "/images/offmarket-01-terrasse-vue.jpg";
+const PHOTO = BIEN_ESSAI.photos[0];
 const MOT_DE_PASSE = "secret-de-test";
 const MOT_DE_PASSE_SITE = "preversion-de-test";
 
@@ -101,7 +110,7 @@ function vrai(nom, condition, detail = "") {
 
 const worker = (await import(pathToFileURL(WORKER))).default;
 const env = environnement({
-  MYPROPERTIES_OFFMARKET_CAPITE: MOT_DE_PASSE,
+  MYPROPERTIES_OFFMARKET_ESSAI: MOT_DE_PASSE,
   MYPROPERTIES_ACCES: MOT_DE_PASSE_SITE,
 });
 
@@ -115,8 +124,15 @@ const avecSite = (chemin) => requete(chemin, { headers: { Cookie: COOKIE_SITE } 
 
 console.log("— la liste protégée est bien celle des données —");
 const source = fs.readFileSync(WORKER, "utf8");
-vrai("le bloc généré porte le bien off-market", source.includes(FICHE));
-vrai("il porte aussi ses photos", source.includes(PHOTO));
+const vraiSource = fs.readFileSync(VRAI_WORKER, "utf8");
+const vraieListe = JSON.parse(vraiSource.match(/const BIENS_PROTEGES = (.*?\]);/s)[1]);
+const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+const privees = donnees.annonces.filter((a) => a.prive);
+vrai("le bloc généré porte exactement les annonces privées de config/",
+  JSON.stringify(vraieListe.map((b) => b.chemin).sort()) === JSON.stringify(privees.map((a) => `/property/${a.slug}`).sort()));
+vrai("chacune avec sa clé et ses photos", privees.every((a) => vraieListe.some((b) =>
+  b.chemin === `/property/${a.slug}` && b.cle === a.cle_acces && b.photos.length > 0)));
+vrai("la copie d'essai porte le bien d'essai et ses photos", source.includes(FICHE) && source.includes(PHOTO));
 
 console.log("\n— la porte du site ferme tout ce qui n'est pas l'habillage —");
 await statut("accueil fermé", worker.fetch(requete("/"), env), 401);
@@ -186,9 +202,9 @@ await statut("variante .html", worker.fetch(requete(FICHE + ".html"), env), 401)
 await statut("slash final", worker.fetch(requete(FICHE + "/"), env), 401);
 await statut("photo du bien", worker.fetch(requete(PHOTO), env), 401);
 await statut("vignette de carte",
-  worker.fetch(requete("/images/offmarket-card.jpg"), env), 401);
+  worker.fetch(requete(BIEN_ESSAI.photos[1]), env), 401);
 await statut("cookie forgé",
-  worker.fetch(requete(FICHE, { headers: { Cookie: "mp_offmarket_capite=n'importe" } }), env),
+  worker.fetch(requete(FICHE, { headers: { Cookie: "mp_offmarket_essai=n'importe" } }), env),
   401);
 
 console.log("\n— le miroir anglais est fermé comme l'original —");
@@ -214,7 +230,7 @@ vrai("cookie HttpOnly", /HttpOnly/.test(entete));
 vrai("cookie Secure", /Secure/.test(entete));
 vrai("cookie SameSite=Lax", /SameSite=Lax/.test(entete));
 vrai("cookie sans le mot de passe en clair", !entete.includes(MOT_DE_PASSE));
-vrai("cookie nommé d'après le bien", entete.startsWith("mp_offmarket_capite="));
+vrai("cookie nommé d'après le bien", entete.startsWith("mp_offmarket_essai="));
 
 const cookie = entete.split(";")[0];
 await statut("fiche avec cookie valide",
@@ -331,7 +347,7 @@ await statut("un autre ne l'est pas",
   worker.fetch(connexion({ pass: "autre", path: "/" }), sansRien), 401);
 
 // ─── Isolation entre mandats ─────────────────────────────────────
-// Le site n'a qu'un bien off-market aujourd'hui ; on éprouve la règle sur une
+// La copie d'essai n'a qu'un bien off-market ; on éprouve la règle sur une
 // copie du worker qui en porte deux, car c'est là que se joue la promesse
 // faite au vendeur : ouvrir un mandat n'en ouvre aucun autre.
 
@@ -574,10 +590,10 @@ console.log("\n— la session du site : 5 minutes, prolongée, fermée d'un clic
   const poses = sortie.headers.getSetCookie ? sortie.headers.getSetCookie() : [sortie.headers.get("Set-Cookie")];
   vrai("/__sortie efface la session et ramène à l'accueil", sortie.status === 303 && sortie.headers.get("Location") === "/"
     && poses.join(" ").includes("mp_acces=; Path=/; Max-Age=0") && poses.join(" ").includes("mp_porte=; Path=/; Max-Age=0"));
-  const tout = await worker.fetch(requete("/__sortie", { headers: { Cookie: COOKIE_SITE + "; mp_cadenas=abc; mp_offmarket_capite=def; autre=1" } }), env);
+  const tout = await worker.fetch(requete("/__sortie", { headers: { Cookie: COOKIE_SITE + "; mp_cadenas=abc; mp_offmarket_essai=def; autre=1" } }), env);
   const effaces = (tout.headers.getSetCookie ? tout.headers.getSetCookie() : []).join(" ");
   vrai("/__sortie ferme aussi le cadenas et les fiches off-market ouvertes, rien d'autre",
-    effaces.includes("mp_cadenas=; Path=/; Max-Age=0") && /SameSite=Strict/.test(effaces) && effaces.includes("mp_offmarket_capite=; Path=/; Max-Age=0") && !effaces.includes("autre="));
+    effaces.includes("mp_cadenas=; Path=/; Max-Age=0") && /SameSite=Strict/.test(effaces) && effaces.includes("mp_offmarket_essai=; Path=/; Max-Age=0") && !effaces.includes("autre="));
   vrai("en anglais, à l'accueil anglais", (await worker.fetch(avecSite("/__sortie?l=en"), env)).headers.get("Location") === "/en/");
 }
 
@@ -650,11 +666,11 @@ console.log("\nGenève : fermé par défaut, ouvert à tous quand Greg le veut")
   await statut("avec son cookie, oui", demandeGeneve(COOKIE_BIEN, FICHE), 201);
   const sortie = await worker.fetch(requete("/__sortie", { headers: { Cookie: COOKIE_BIEN } }), envGeneve);
   vrai("/__sortie ferme toujours les fiches ouvertes", sortie.status === 303
-    && (sortie.headers.getSetCookie ? sortie.headers.getSetCookie() : []).join(" ").includes("mp_offmarket_capite=; Path=/; Max-Age=0"));
+    && (sortie.headers.getSetCookie ? sortie.headers.getSetCookie() : []).join(" ").includes("mp_offmarket_essai=; Path=/; Max-Age=0"));
 
   // Une adresse encodée ou doublée (relecture du 17.11.2026) : Pages la décode avant de servir le fichier.
-  const deguisees = [`/property/cologny-propriete-off-marke%74`, `/property//cologny-propriete-off-market`, `//property/cologny-propriete-off-market`,
-    `/en/property/cologny-propriete-off-marke%74`, `/images/offmarket%2D01-terrasse-vue.jpg`, `/cadena%73/cartes.json`, `//cadenas/cartes.json`,
+  const deguisees = [`${FICHE.slice(0, -1)}%74`, `/property//${BIEN_ESSAI.slug}`, `/${FICHE}`,
+    `/en${FICHE.slice(0, -1)}%74`, PHOTO.replace("-off-market-", "-off%2Dmarket-"), `/cadena%73/cartes.json`, `//cadenas/cartes.json`,
     `/gestion%2Fconnexion`, `/api%2Fgestion/acces`];
   for (const chemin of deguisees) {
     const r = await worker.fetch(requete(chemin), envGeneve);
