@@ -1918,7 +1918,8 @@
         "documents": [
           "idcplg",
           "A2 Rez bât 2",
-          "A2 Rez bât 1"
+          "A2 Rez bât 1",
+          "A2 Etage bât 2"
         ]
       },
       "videos": [
@@ -1951,6 +1952,10 @@
         [
           "perroy-propriete-vue-panoramique-a2-rez-bat-1-zsnd.pdf",
           "A2 Rez bât 1"
+        ],
+        [
+          "perroy-propriete-vue-panoramique-a2-etage-bat-2-hvtp.pdf",
+          "A2 Etage bât 2"
         ]
       ]
     },
