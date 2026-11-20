@@ -5297,3 +5297,4 @@ documents/geneve-attique-champel-ag-2025-bs8-7js2.pdf
 documents/geneve-attique-champel-bs8-attq-fdr-2024-uz6h.pdf
 documents/geneve-attique-champel-ag-2024-bs8-z8bx.pdf
 documents/geneve-studio-champel-plan-beau-soleil-studio-71in.pdf
+documents/geneve-studio-champel-bs8-studio-fdr-2024-afei.pdf

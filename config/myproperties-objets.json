@@ -3265,13 +3265,18 @@
           "The 7 m² balcony"
         ],
         "documents": [
-          "Plan Beau soleil studio"
+          "Plan Beau soleil studio",
+          "BS8 Studio FdR 2024"
         ]
       },
       "documents": [
         [
           "geneve-studio-champel-plan-beau-soleil-studio-71in.pdf",
           "Plan Beau soleil studio"
+        ],
+        [
+          "geneve-studio-champel-bs8-studio-fdr-2024-afei.pdf",
+          "BS8 Studio FdR 2024"
         ]
       ]
     },
