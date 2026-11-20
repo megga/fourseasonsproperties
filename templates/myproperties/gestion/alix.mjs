@@ -1,5 +1,5 @@
 // La page « Alix » de la gestion (Greg, 16.11.2026) : qui a écrit à Alix, son nom WhatsApp, son numéro, ce qu'il a
-// écrit, pour pouvoir le recontacter. Alix vit sur le socle MEGGA : la gestion lit son journal par la porte,
+// écrit, pour pouvoir le recontacter. Et les appels (V2.3.0) : qui a appelé, quand, combien de temps, le résumé envoyé. Alix vit sur le socle MEGGA : la gestion lit son journal par la porte,
 //   GET <SOCLE_URL>/site/<SOCLE_CLIENT>/journal?jours=&qui=     (clé du site, SOCLE_SITE_CLE)
 // et ne garde rien (ni R2, ni cache). Réservée à un admin connecté à la gestion : jamais à Alix elle-même, jamais
 // à un courtier (ce sont les contacts de toute l'agence).
@@ -39,6 +39,10 @@ export async function alixRoute(request, env, route, session, appeler = fetch) {
       personne: texte(p.personne, 24), nom: texte(p.nom, 80), role: texte(p.role, 20), dernier: Number(p.dernier) || 0,
       messages: Number(p.messages) || 0,
       extraits: (Array.isArray(p.extraits) ? p.extraits : []).slice(0, 16).map((m) => ({ quand: Number(m.quand) || 0, sens: m.sens === "envoye" ? "envoye" : "recu", texte: texte(m.texte, 300) })),
+    })),
+    appels: (Array.isArray(j.appels) ? j.appels : []).slice(0, 100).map((a) => ({
+      personne: texte(a.personne, 24), nom: texte(a.nom, 80), role: texte(a.role, 20), quand: Number(a.quand) || 0,
+      duree: Math.max(0, Math.round(Number(a.duree) || 0)), resume: texte(a.resume, 1500), statut: texte(a.statut, 20),
     })),
   }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 }

@@ -59,6 +59,11 @@ cas("mais ne les change pas", (await appel("PUT", alix, { reactions: true })).st
 cas("un courtier ne les voit pas", (await appel("GET", lea)).status === 403);
 cas("une valeur hors des choix est refusée", (await appel("PUT", greg, { voix_vitesse: 3 })).status === 400);
 cas("un réglage inconnu est refusé", (await appel("PUT", greg, { couleur: "bleu" })).status === 400);
+r = await appel("PUT", greg, { appels: false, appels_qui: "tous", appels_duree: 15 });
+cas("les appels se règlent : acceptés ou non, qui, la durée", r.status === 200 && r.corps.reglages.appels === false
+  && r.corps.reglages.appels_qui === "tous" && r.corps.reglages.appels_duree === 15);
+cas("une durée ou un public d'appel hors des choix est refusé", (await appel("PUT", greg, { appels_duree: 60 })).status === 400
+  && (await appel("PUT", greg, { appels_qui: "personne" })).status === 400);
 r = await appel("PUT", greg, { modele: null });
 cas("null efface : Alix reprend sa version", r.status === 200 && !("modele" in r.corps.reglages) && r.corps.reglages.voix_vitesse === 0.9);
 r = await appel("PUT", greg, { accueil: "Bonjour, je suis Alix.\n\nSouhaitez-vous acheter ?" });

@@ -2,6 +2,14 @@
 // dit, pour chacune, sa date et ce qui a changé. Une version de plus : une entrée en tête de la liste.
 const VERSIONS = [
   {
+    numero: "V2.3.0",
+    date: "20 novembre 2026",
+    changements: [
+      "Les appels avec Alix : dans ses paramètres, une partie « Les appels » pour les accepter, choisir qui peut appeler et leur durée maximale.",
+      "Dans l’Activité, les appels à côté des messages, avec leur durée et le résumé qu’Alix envoie après l’appel.",
+    ],
+  },
+  {
     numero: "V2.2.0",
     date: "20 novembre 2026",
     changements: [

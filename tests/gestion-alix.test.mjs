@@ -28,6 +28,7 @@ cas("lu sur la porte, avec la clé du site, sans rien garder", r.status === 200 
   && appels[0].url === "https://porte.essai.workers.dev/site/four-seasons-properties/journal?jours=7&qui=Marion" && appels[0].auth === `Bearer ${CLE}`);
 cas("rendu tel quel, borné : rien de plus que les champs attendus", j.total === 1 && j.personnes[0].nom === "Marion" && !("secret" in j.personnes[0])
   && j.personnes[0].extraits[1].sens === "recu" && j.personnes[0].extraits.length === 2);
+cas("sans appel : une liste vide", Array.isArray(j.appels) && j.appels.length === 0);
 await alixRoute(req("?jours=365"), { ...ENV, SOCLE_CLIENT: "autre-agence" }, "/alix/journal", ADMIN, socle());
 cas("une période inconnue : aujourd'hui ; le client se règle", appels[1].url.endsWith("/site/autre-agence/journal?jours=1&qui="));
 cas("un courtier : non", (await alixRoute(req(), ENV, "/alix/journal", { courtier: "lea", role: "courtier" }, socle())).status === 403);
@@ -39,6 +40,12 @@ cas("la clé refusée par le socle : 502, dit simplement", refuse.status === 502
 const panne = await alixRoute(req(), ENV, "/alix/journal", ADMIN, async () => { throw new Error("réseau"); });
 cas("le socle injoignable : 502", panne.status === 502);
 cas("POST : introuvable", (await alixRoute(new Request("https://g/api/gestion/alix/journal", { method: "POST" }), ENV, "/alix/journal", ADMIN, socle())).status === 404);
+{
+  const avecAppels = await (await alixRoute(req(), ENV, "/alix/journal", ADMIN, socle(200, { periode: "aujourd'hui", total: 0, personnes: [],
+    appels: [{ personne: "+41790000001", nom: "Greg", role: "gestionnaire", quand: 1795130000, duree: 252.4, resume: "On a parlé de Cologny.\n- Fiche envoyée.", statut: "libre", secret: "x" }] }))).json();
+  const a = avecAppels.appels[0];
+  cas("les appels passent aussi, bornés", avecAppels.appels.length === 1 && a.nom === "Greg" && a.duree === 252 && a.resume.startsWith("On a parlé") && !("secret" in a));
+}
 
 // Un bien entré en ligne : au socle s'il est réglé, sinon à l'ancien Worker (liaison ALIX).
 {

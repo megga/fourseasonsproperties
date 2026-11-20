@@ -717,6 +717,15 @@ relit avant chaque réponse, avec sa clé, et les pose par-dessus sa version de
 l'atelier sans redémarrer (megga-agents, `packs/immobilier/reglages.py`). Les
 autres paramètres de la page attendent leur code chez Alix et le disent.
 
+**Les appels** (V2.3.0, 20.11.2026) : Greg appelle Alix sur WhatsApp ; ElevenLabs
+décroche, Alix garde ses outils et sa mémoire (megga-agents, `noyau/appels.py`,
+`docs/appels.md`). Les Paramètres d'Alix ont une partie « Les appels » :
+`appels` (les accepter), `appels_qui` (`gestionnaires` : Greg et Julien, ou
+`tous`), `appels_duree` (5, 10 ou 15 minutes), rangés comme les autres
+réglages et relus par Alix. L'Activité montre les appels à côté des messages,
+le plus récent d'abord, avec leur durée et le résumé envoyé après l'appel :
+`gestion/alix.mjs` passe la clé `appels` du journal du socle, bornée.
+
 **Sur iPad** (Greg, 17.11.2026) : sous 1100 px de large, la gestion prend son
 interface d'une colonne (celle du téléphone), donc aussi sur un iPad tenu
 verticalement (820 à 1024 px) ; au-dessus, l'interface de l'ordinateur, qui

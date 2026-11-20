@@ -24,11 +24,24 @@ const MDP = "mot-de-passe-du-parcours";
 const gh = fauxGithub(RACINE);
 fauxGemini();
 const R2 = fauxR2();
+// Le socle MEGGA (Alix), faux : son journal (messages et appels, V2.3.0) et les biens signalés.
+const SOCLE = "https://porte.essai.test";
+const fetchDesFaux = globalThis.fetch;
+const MAINTENANT = Math.floor(Date.now() / 1000);
+globalThis.fetch = async (url, options = {}) => {
+  if (!String(url).startsWith(SOCLE)) return fetchDesFaux(url, options);
+  if (!String(url).includes("/journal")) return new Response("{}", { status: 202 });
+  return new Response(JSON.stringify({ periode: "aujourd'hui", total: 1, personnes: [{ personne: "+41790000031", nom: "Marion", role: "visiteur",
+    dernier: MAINTENANT - 3600, messages: 1, extraits: [{ quand: MAINTENANT - 3600, sens: "recu", texte: "Un appartement à Champel" }] }],
+  appels: [{ personne: "+41790000001", nom: "Greg", role: "gestionnaire", quand: MAINTENANT - 600, duree: 252,
+    resume: "On a parlé de Cologny.\n- Fiche de la villa envoyée.", statut: "libre" }] }), { status: 200 });
+};
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
   ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
 const env = {
   GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: EMAIL, role: "admin", hash: await fabriquerHash(MDP) }]),
   GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2,
+  SOCLE_URL: SOCLE, SOCLE_SITE_CLE: "c".repeat(40),
   ASSETS: {
     fetch(requete) {
       let p = decodeURIComponent(new URL(requete.url).pathname);
@@ -320,6 +333,21 @@ try {
   await page.click('.menu-deroulant .sugg[data-valeur="0.9"]');
   await toast("Alix l’applique");
   cas("un paramètre d'Alix s'enregistre", lireR2("acces/alix-reglages.json"));
+  await page.click('[data-a="partie"][data-v="2"]');
+  cas("la partie « Les appels » : accepter, qui peut appeler, la durée", (await page.textContent(".parametres section h2")).trim() === "Les appels"
+    && await page.locator('[data-a="param"][data-k="appels"]').count() === 2 && await page.locator("#p-appelsQui-bouton, #p-appelsQui").count() > 0);
+  await page.click('[data-a="param"][data-k="appels"][data-v="non"]');
+  await toast("Alix l’applique");
+  const reglages = await page.evaluate(() => fetch("/api/gestion/alix/reglages").then((r) => r.json()));
+  cas("couper les appels s'enregistre pour Alix", reglages.reglages.appels === false);
+
+  console.log("L'Activité");
+  await page.click('#nav [data-a="aller"][data-v="alix"]');
+  await page.waitForSelector('#vue [data-a="journal-deplier"][data-v^="appel-"]');
+  const activite = await page.textContent("#vue");
+  cas("l'appel de Greg à côté des messages, le plus récent d'abord", /appel de 4 minutes/.test(activite) && activite.indexOf("Greg") < activite.indexOf("Marion"));
+  await page.click('#vue [data-a="journal-deplier"][data-v^="appel-"]');
+  cas("son résumé s'ouvre", /On a parlé de Cologny/.test(await page.textContent("#vue")));
 
   console.log("Téléphone et iPad");
   for (const [nom, largeur, hauteur] of [["téléphone", 375, 812], ["iPad", 820, 1180]]) {

@@ -28,6 +28,10 @@ export const CHOIX = {
   reactions: [true, false],
   humeur: ["complice", "aucune"],
   bonjour: ["07:30", "08:00", "09:00", null],
+  // Les appels WhatsApp (V2.3.0, 20.11.2026) : les accepter, qui peut appeler, la durée maximale en minutes.
+  appels: [true, false],
+  appels_qui: ["gestionnaires", "tous"],
+  appels_duree: [5, 10, 15],
 };
 // Comme megga-agents (noyau/config.py, Role.accueil) : de 10 à 1500 caractères par langue, sinon Alix refuserait tout.
 const ACCUEIL = [10, 1500];
