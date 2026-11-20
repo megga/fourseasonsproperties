@@ -807,8 +807,17 @@
           "A shower room",
           "The fitted kitchen",
           "The laundry room"
+        ],
+        "documents": [
+          "Offer"
         ]
-      }
+      },
+      "documents": [
+        [
+          "geneve-appartement-de-prestige-florissant-0103-route-de-florissant-86-offre-1o1h.pdf",
+          "Offre"
+        ]
+      ]
     },
     {
       "slug": "cologny-propriete-d-exception",
