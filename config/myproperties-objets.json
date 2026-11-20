@@ -2502,7 +2502,8 @@
         ],
         "documents": [
           "AG 2025 BS8",
-          "BS8 Attq FdR 2024"
+          "BS8 Attq FdR 2024",
+          "AG 2024 BS8"
         ]
       },
       "documents": [
@@ -2513,6 +2514,10 @@
         [
           "geneve-attique-champel-bs8-attq-fdr-2024-uz6h.pdf",
           "BS8 Attq FdR 2024"
+        ],
+        [
+          "geneve-attique-champel-ag-2024-bs8-z8bx.pdf",
+          "AG 2024 BS8"
         ]
       ]
     },
