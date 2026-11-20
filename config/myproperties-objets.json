@@ -1914,6 +1914,9 @@
           "Perroy vidéo extérieur",
           "Perroy vidéo annexe",
           "VIDEO-2026-02-17-16-13-40"
+        ],
+        "documents": [
+          "idcplg"
         ]
       },
       "videos": [
@@ -1932,6 +1935,12 @@
         [
           "perroy-propriete-vue-panoramique-video-2a4763.mp4",
           "VIDEO-2026-02-17-16-13-40"
+        ]
+      ],
+      "documents": [
+        [
+          "perroy-propriete-vue-panoramique-idcplg-5jhb.pdf",
+          "idcplg"
         ]
       ]
     },
