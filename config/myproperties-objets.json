@@ -4876,7 +4876,7 @@
       "localite_slug": "vandoeuvres",
       "categorie_slug": "appartements",
       "transaction": "vente",
-      "prix": "Prix sur demande",
+      "prix": "CHF 18’000’000.-",
       "reference": "5396",
       "accroche": "Situé au cœur de la très prisée commune de Vandœuvres, ce somptueux triplex en PPE d’environ 700 m² offre un cadre de vie unique, alliant prestige, confort et sérénité. Au sein d’une résidence ultra sécurisée avec concierge sur place, entourée d’un parc privé de plus d’un hectare, il dispose d’un jardin privatif de plus de 1’000 m² et d’un environnement sans aucun vis-à-vis.",
       "description": [
@@ -5104,7 +5104,8 @@
           "The bespoke dressing room",
           "The garden and its covered terrace",
           "The garage"
-        ]
+        ],
+        "prix": "CHF 18,000,000"
       }
     },
     {
