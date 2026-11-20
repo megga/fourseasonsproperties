@@ -337,7 +337,7 @@ try {
   cas("la partie « Les appels » : accepter, qui peut appeler, la durée", (await page.textContent(".parametres section h2")).trim() === "Les appels"
     && await page.locator('[data-a="param"][data-k="appels"]').count() === 2 && await page.locator("#p-appelsQui-bouton, #p-appelsQui").count() > 0);
   await page.click('[data-a="param"][data-k="appels"][data-v="non"]');
-  await toast("Alix l’applique");
+  await toast("Alix l’applique dès le prochain appel");
   const reglages = await page.evaluate(() => fetch("/api/gestion/alix/reglages").then((r) => r.json()));
   cas("couper les appels s'enregistre pour Alix", reglages.reglages.appels === false);
 

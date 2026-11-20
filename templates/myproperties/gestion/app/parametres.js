@@ -121,7 +121,9 @@ function enregistrerParametre(k, v) {
   PARAM[k] = v;
   if (!RELIES[k]) return toast(PAS_ENCORE);
   const [cle, vers] = RELIES[k];
-  agir(() => API.reglerAlix({ [cle]: vers(v) }), (r) => { lireParametres(r.reglages); toast("Enregistré. Alix l’applique dès son prochain message."); });
+  // Les appels : Alix relit ses réglages à chaque décrochage (megga-agents, noyau/appels.py).
+  const quand = cle.startsWith("appels") ? "dès le prochain appel" : "dès son prochain message";
+  agir(() => API.reglerAlix({ [cle]: vers(v) }), (r) => { lireParametres(r.reglages); toast(`Enregistré. Alix l’applique ${quand}.`); });
 }
 function vueParametres() {
   if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Paramètres</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
