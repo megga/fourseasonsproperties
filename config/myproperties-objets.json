@@ -1911,7 +1911,8 @@
         "prix": "CHF 29,000,000",
         "videos": [
           "Perroy vidéo maison",
-          "Perroy vidéo extérieur"
+          "Perroy vidéo extérieur",
+          "Perroy vidéo annexe"
         ]
       },
       "videos": [
@@ -1922,6 +1923,10 @@
         [
           "perroy-propriete-vue-panoramique-video-b5a21d.mp4",
           "Perroy vidéo extérieur"
+        ],
+        [
+          "perroy-propriete-vue-panoramique-video-2cca9d.mp4",
+          "Perroy vidéo annexe"
         ]
       ]
     },
