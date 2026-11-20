@@ -1908,8 +1908,17 @@
           "The grounds and the view over Lake Geneva",
           "The gardens and the façade"
         ],
-        "prix": "CHF 29,000,000"
-      }
+        "prix": "CHF 29,000,000",
+        "videos": [
+          "Perroy vidéo maison"
+        ]
+      },
+      "videos": [
+        [
+          "perroy-propriete-vue-panoramique-video-812d48.mp4",
+          "Perroy vidéo maison"
+        ]
+      ]
     },
     {
       "slug": "geneve-penthouse-duplex-rive-droite",
