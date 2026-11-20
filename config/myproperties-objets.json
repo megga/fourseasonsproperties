@@ -2501,13 +2501,18 @@
           "The panorama from the terrace"
         ],
         "documents": [
-          "AG 2025 BS8"
+          "AG 2025 BS8",
+          "BS8 Attq FdR 2024"
         ]
       },
       "documents": [
         [
           "geneve-attique-champel-ag-2025-bs8-7js2.pdf",
           "AG 2025 BS8"
+        ],
+        [
+          "geneve-attique-champel-bs8-attq-fdr-2024-uz6h.pdf",
+          "BS8 Attq FdR 2024"
         ]
       ]
     },
