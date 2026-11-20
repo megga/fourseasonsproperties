@@ -1916,7 +1916,8 @@
           "VIDEO-2026-02-17-16-13-40"
         ],
         "documents": [
-          "idcplg"
+          "idcplg",
+          "A2 Rez bât 2"
         ]
       },
       "videos": [
@@ -1941,6 +1942,10 @@
         [
           "perroy-propriete-vue-panoramique-idcplg-5jhb.pdf",
           "idcplg"
+        ],
+        [
+          "perroy-propriete-vue-panoramique-a2-rez-bat-2-ani3.pdf",
+          "A2 Rez bât 2"
         ]
       ]
     },

@@ -5287,3 +5287,4 @@ videos/perroy-propriete-vue-panoramique-video-b5a21d.mp4
 videos/perroy-propriete-vue-panoramique-video-2cca9d.mp4
 videos/perroy-propriete-vue-panoramique-video-2a4763.mp4
 documents/perroy-propriete-vue-panoramique-idcplg-5jhb.pdf
+documents/perroy-propriete-vue-panoramique-a2-rez-bat-2-ani3.pdf
