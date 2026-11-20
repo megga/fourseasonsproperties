@@ -19,7 +19,7 @@ const PARAMETRES = [
   ["Les appels", [
     ["appels", "Accepter les appels WhatsApp", "bascule"],
     ["appelsQui", "Qui peut appeler", [["gestionnaires", "Greg et Julien"], ["tous", "Aussi les partenaires et les visiteurs"]]],
-    ["appelsDuree", "Durée maximale d’un appel", [["5", "5 minutes"], ["10", "10 minutes"], ["15", "15 minutes"]]],
+    ["appelsDuree", "Durée maximale d’un appel", [["5", "5 minutes"], ["10", "10 minutes"]]],
   ]],
   ["Les visiteurs des sites", [
     ["visiteurs", "Répondre aux visiteurs de Genève, Dubaï et Marbella", "bascule"],

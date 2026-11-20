@@ -721,7 +721,7 @@ autres paramètres de la page attendent leur code chez Alix et le disent.
 décroche, Alix garde ses outils et sa mémoire (megga-agents, `noyau/appels.py`,
 `docs/appels.md`). Les Paramètres d'Alix ont une partie « Les appels » :
 `appels` (les accepter), `appels_qui` (`gestionnaires` : Greg et Julien, ou
-`tous`), `appels_duree` (5, 10 ou 15 minutes), rangés comme les autres
+`tous`), `appels_duree` (5 ou 10 minutes), rangés comme les autres
 réglages et relus par Alix. L'Activité montre les appels à côté des messages,
 le plus récent d'abord, avec leur durée et le résumé envoyé après l'appel :
 `gestion/alix.mjs` passe la clé `appels` du journal du socle, bornée.
