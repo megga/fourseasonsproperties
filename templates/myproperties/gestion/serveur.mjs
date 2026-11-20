@@ -86,8 +86,9 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
     return texte("La gestion n'est pas encore configurée.", 503);
   }
 
-  // Les polices et la page de connexion se servent sans session.
-  if (chemin.startsWith(PREFIXE_GESTION + "/polices/")) {
+  // Les polices, la page de connexion et de quoi poser la gestion sur l'écran d'accueil (icônes, manifeste) se servent
+  // sans session : le téléphone les lit avant toute connexion.
+  if (chemin.startsWith(PREFIXE_GESTION + "/polices/") || chemin.startsWith(PREFIXE_GESTION + "/icones/") || chemin === PREFIXE_GESTION + "/manifest.webmanifest") {
     return env.ASSETS.fetch(request);
   }
   if (chemin === PREFIXE_GESTION + "/connexion") {

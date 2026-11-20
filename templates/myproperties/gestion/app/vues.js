@@ -1,5 +1,5 @@
 /* Navigation */
-const ICONES = { portefeuille: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', recherches: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', alix: '<path d="M4 5h16v11H9l-5 4z"/>', reglages: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' };
+const ICONES = { portefeuille: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', recherches: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', alix: '<path d="M4 5h16v11H9l-5 4z"/>', reglages: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', plus: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>' };
 function rendreNav() {
   $("#version").textContent = VERSIONS[0].numero;
   const v = S.vue === "fiche" ? "portefeuille" : S.vue;
@@ -13,10 +13,21 @@ function rendreNav() {
     <div class="nav-tete">Alix</div>
     <button type="button" data-a="aller" data-v="alix"${cur(v === "alix")}><span class="barre-active"></span>Activité</button>
     <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>`;
-  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Recherches", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["reglages", "Réglages", "reglages", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
+  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Recherches", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["plus", "Plus", "plus", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "plus" && ["parametres", "versions"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
 }
 
 /* Portefeuille */
+// Les filtres du portefeuille : dans la page sur ordinateur, dans une feuille sur téléphone (mobile.js). `id` : leur préfixe.
+const filtresActifs = () => [S.lieu, S.trans, S.statut].filter(Boolean).length + (S.tri !== "recent" ? 1 : 0);
+function selectsFiltres(id, avecLieu = true) {
+  const lieux = [...new Set(portee().map(lieuFiltre))].sort((a, b) => a.localeCompare(b, "fr"));
+  const nSt = (s) => BIENS.filter((b) => b.statut === s).length;
+  const cls = id === "f" ? "" : ' class="saisie"';
+  return `${avecLieu ? `<select id="${id}-lieu" data-c="lieu"${cls} aria-label="Commune">${options(S.lieu, [["", S.site === "dubai" || S.site === "marbella" ? "Tous les quartiers" : "Toutes les communes"], ...lieux.map((x) => [x, x])])}</select>` : ""}
+    <select id="${id}-trans" data-c="trans"${cls} aria-label="Transaction">${options(S.trans, [["", "Vente et location"], ["vente", "À vendre"], ["location", "À louer"]])}</select>
+    <select id="${id}-statut" data-c="statut"${cls} aria-label="Visibilité">${options(S.statut, [["", "Toutes les visibilités"], ["enligne", "En ligne (" + nSt("enligne") + ")"], ["privee", "Privées (" + nSt("privee") + ")"], ["masquee", "Masquées (" + nSt("masquee") + ")"], ["acompleter", "Sans photo (" + nSt("acompleter") + ")"]])}</select>
+    <select id="${id}-tri" data-c="tri"${cls} aria-label="Trier">${options(S.tri, [["recent", "Les plus récents"], ["prix", "Prix décroissant"], ["surface", "Surface décroissante"]])}</select>`;
+}
 const portee = () => BIENS.filter((b) => S.site === "tous" || b.site === S.site);
 function filtrer() {
   const q = plat(S.q.trim());
@@ -33,9 +44,7 @@ function vuePortefeuille() {
   const p = portee(), q = S.q.trim();
   const groupes = ["Tous", ...[...new Set(p.map((b) => GROUPES[b.type]))].filter(Boolean)];
   if (!groupes.includes(S.groupe)) S.groupe = "Tous";
-  const lieux = [...new Set(p.map(lieuFiltre))].sort((a, b) => a.localeCompare(b, "fr"));
   const l = filtrer();
-  const nSt = (s) => BIENS.filter((b) => b.statut === s).length;
   const titre = q ? "Recherche" : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site];
   const cartes = l.map((b, i) => { const large = i === 0 && !q && l.length > 2; return `<button type="button" class="carte${large ? " large" : ""}" data-a="ouvrir" data-v="${b.slug}">
       <div class="carte-photo">${photo(large && b.photos[0] ? b.photos[0].src : vignette(b), i < 6)}${b.photos.length ? "" : '<span class="carte-vide">Ajoutez une première photo</span>'}${etatPuce(b, "etat")}</div>
@@ -44,24 +53,22 @@ function vuePortefeuille() {
       <div class="puces"><span class="puce">${esc(lieu(b))}</span>${b.surface ? `<span class="puce num">${milliers(b.surface)} m²</span>` : ""}${b.chambres ? `<span class="puce">${pluriel(b.chambres, "chambre", "chambres")}</span>` : ""}</div>
     </button>`; }).join("");
   const liste = `<div class="liste-tete"><span>Bien</span><span>Prix</span><span>Visibilité</span></div>` + l.map((b) => `<button type="button" class="liste-ligne" data-a="ouvrir" data-v="${b.slug}">
-      <span class="liste-bien"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(b.type)}, réf. ${esc(b.ref)}</span></span></span>
+      <span class="liste-bien"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(b.type)}, réf. ${esc(b.ref)}</span><span class="liste-prix-tel num">${esc(prixTexte(b))}</span></span></span>
       <span class="liste-prix num">${esc(prixTexte(b))}</span>
       <span>${b.statut === "enligne" ? '<span class="sous" style="margin:0">En ligne</span>' : etatPuce(b)}</span>
     </button>`).join("");
   // Sans le menu de gauche (téléphone, tablette), les trois sites en tête, dans leur ordre : Genève, Dubaï, Marbella.
-  const villes = q ? "" : `<div class="choix-groupe villes" role="group" aria-label="Sites">${[...SITES, ["tous", "Tout"]].map(([s, nom]) => `<button type="button" data-a="aller-site" data-v="${s}" aria-pressed="${S.site === s}">${nom}</button>`).join("")}</div>`;
+  const villes = q ? "" : `<div class="choix-groupe villes" role="group" aria-label="Sites">${[...SITES, ["tous", "Tout"]].map(([s, nom]) => `<button type="button" data-a="aller-site" data-v="${s}" aria-pressed="${S.site === s}">${nom}<sup class="num">${BIENS.filter((b) => s === "tous" || b.site === s).length}</sup></button>`).join("")}</div>`;
   return `${villes}<h1 class="titre-page"><em>${titre}</em></h1>
   ${q ? "" : `<div class="ligne-onglets"><div class="onglets" role="group" aria-label="Type de bien">${groupes.map((g) => `<button type="button" data-a="groupe" data-v="${g}" aria-pressed="${S.groupe === g}">${g}</button>`).join("")}</div>
     <div class="vues"><button type="button" data-a="affichage" data-v="grille" aria-pressed="${S.affichage === "grille"}">Grille</button><button type="button" data-a="affichage" data-v="liste" aria-pressed="${S.affichage === "liste"}">Liste</button></div></div>`}
   <div class="ligne-compte">
     <div class="compte num">${l.length} <em>${l.length > 1 ? "biens" : "bien"}</em></div>
     <div class="filtres">
-      ${q ? "" : `<select id="f-lieu" data-c="lieu" aria-label="Commune">${options(S.lieu, [["", S.site === "dubai" || S.site === "marbella" ? "Tous les quartiers" : "Toutes les communes"], ...lieux.map((x) => [x, x])])}</select>`}
-      <select id="f-trans" data-c="trans" aria-label="Transaction">${options(S.trans, [["", "Vente et location"], ["vente", "À vendre"], ["location", "À louer"]])}</select>
-      <select id="f-statut" data-c="statut" aria-label="Visibilité">${options(S.statut, [["", "Toutes les visibilités"], ["enligne", "En ligne (" + nSt("enligne") + ")"], ["privee", "Privées (" + nSt("privee") + ")"], ["masquee", "Masquées (" + nSt("masquee") + ")"], ["acompleter", "Sans photo (" + nSt("acompleter") + ")"]])}</select>
-      <select id="f-tri" data-c="tri" aria-label="Trier">${options(S.tri, [["recent", "Les plus récents"], ["prix", "Prix décroissant"], ["surface", "Surface décroissante"]])}</select>
+      ${selectsFiltres("f", !q)}
       <button type="button" class="btn" data-a="creer">Nouvelle annonce</button>
     </div>
+    <div class="filtres-tel"><button type="button" class="btn btn-blanc" data-a="filtres">Filtres${filtresActifs() ? ` (${filtresActifs()})` : ""}</button><button type="button" class="btn" data-a="creer">Nouvelle annonce</button></div>
   </div>
   ${q ? `<div class="puce-recherche">Recherche : ${esc(S.q)}<button type="button" data-a="effacer-q" aria-label="Effacer la recherche">×</button></div>` : ""}
   ${!l.length ? `<div class="vide">Aucun bien ne correspond à ces filtres.</div>` : S.affichage === "grille" ? `<div class="cartes">${cartes}</div>` : `<div>${liste}</div>`}`;
@@ -83,6 +90,8 @@ function vueFiche() {
     ${surSite ? `<a class="lien" href="${LIEN_SITE[b.site] + b.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ""}
     <div class="choix-groupe" role="group" aria-label="Visibilité">${[["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"]].map(([k, l]) => `<button type="button" data-a="visi" data-v="${k}" aria-pressed="${b.statut === k}">${l}</button>`).join("")}</div>
     <button type="button" class="btn" data-a="modifier">Modifier l’annonce</button>
+    <span class="saut" aria-hidden="true"></span>
+    <span class="visi-tel"><select id="f-visi" class="saisie" data-c="visi" aria-label="Visibilité">${options(b.statut, [...(b.statut === "acompleter" ? [["acompleter", "Sans photo"]] : []), ["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"]])}</select></span>
   </div>
   <div class="f-photo" style="background-image:url('${n ? b.photos[i].src : ""}')">
     ${n ? `<button type="button" class="gerer" data-a="photos">Gérer les photos</button>
@@ -124,8 +133,8 @@ function vueFiche() {
 const dispositionFiche = (pres, panneaux) => `<div class="f-corps">${pres}<aside class="cote">${panneaux.join("")}</aside></div>`;
 
 // Un panneau de la colonne de droite d'une fiche : titre et nombre, une seule action à droite, puis son contenu.
-const panneau = (titre, n, action, libelle, contenu) => `<section class="panneau">
-  <div class="panneau-tete"><h2>${titre}${n ? `<sup class="num">${n}</sup>` : ""}</h2>${action ? `<button type="button" class="btn btn-blanc" data-a="${action}">${libelle}</button>` : ""}</div>
+const panneau = (titre, n, action, libelle, contenu) => `<section class="panneau${S.ouverts.has(titre) ? " ouvert" : ""}">
+  <div class="panneau-tete"><h2><button type="button" class="deplier" data-a="panneau" data-v="${titre}" aria-expanded="${S.ouverts.has(titre)}">${titre}${n ? `<sup class="num">${n}</sup>` : ""}</button></h2>${action ? `<button type="button" class="btn btn-blanc" data-a="${action}">${libelle}</button>` : ""}</div>
   <div class="panneau-corps">${contenu}</div></section>`;
 
 /* Recherches et activité d'Alix */
