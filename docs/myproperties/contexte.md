@@ -421,7 +421,7 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   `templates/myproperties/images/apercu-{marbella,dubai,geneve}.jpg`, copiée sous `images/charte/apercu.jpg`,
   servie avant le mot de passe), posée par `apercu()` de `myproperties-site-marbella.py` sur les accueils et les pages
   du mot de passe. Avant, le château de Choully sortait pour Marbella et Dubaï. Marbella : la Villa Sienna ; Dubaï :
-  la photo de la tour et de Burj Khalifa ; Genève : la vue de Cologny sur la rade. WhatsApp garde les aperçus en
+  la photo de la tour et de Burj Khalifa ; Genève : la piscine à débordement de Perroy sur le lac (Julien, 20.11.2026). WhatsApp garde les aperçus en
   mémoire : le suffixe `?v=` suit l'image, mais un lien déjà envoyé garde l'ancien aperçu.
 - **L'écran de bienvenue** (Julien, 13.11.2026) : sur l'accueil, la vidéo de
   la Villa Sienna en plein écran, « Four Seasons Properties » (40 px), « Where
