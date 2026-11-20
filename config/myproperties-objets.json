@@ -34,7 +34,7 @@
       "en": {
         "nom": "Cologny",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists nine properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists eight properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 112 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 111 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 122 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 121 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -7787,253 +7787,6 @@
           "The garage, another perspective",
           "The driveway and the outdoor parking",
           "The entrance to the residence"
-        ]
-      }
-    },
-    {
-      "slug": "cologny-propriete-unique-parc-1-7-hectare",
-      "titre": "Propriété unique de 2’650 m² sur 1,7 hectare",
-      "localite": "Cologny",
-      "adresse": "1223 Cologny",
-      "categorie": "Villa",
-      "localite_slug": "cologny",
-      "categorie_slug": "villas",
-      "transaction": "vente",
-      "prix": "CHF 75’000’000.-",
-      "reference": "7AHH-NF64",
-      "accroche": "Une propriété d’exception sur plus de 1,7 hectare, dans l’un des quartiers les plus prisés de Genève. Entourée de villas de prestige et parfaitement protégée du vis-à-vis, elle offre une vue panoramique sur le lac Léman et 2’650 m² habitables répartis entre une maison principale, deux bâtiments résidentiels annexes et de vastes installations de loisirs.",
-      "description": [
-        [
-          "titre",
-          "Ce que comprend la propriété"
-        ],
-        [
-          "liste",
-          [
-            "Une maison principale de 2’650 m² sur un terrain de 17’097 m²",
-            "Deux bâtiments résidentiels annexes",
-            "Une piscine intérieure avec vestiaires, un sauna, un jacuzzi et une salle de sport",
-            "Une seconde piscine extérieure",
-            "Un court de tennis",
-            "Un garage très spacieux, doté de sa propre pompe à essence"
-          ]
-        ],
-        [
-          "titre",
-          "La distribution"
-        ],
-        [
-          "liste",
-          [
-            "Sous-sol : cuisine professionnelle, quatre chambres de service, deux locaux techniques, réserve, buanderie et deux caves",
-            "Rez-de-chaussée : hall d’entrée, cinq salons, cuisine, salle à manger et studio de service",
-            "Rez-de-jardin : salon, piscine intérieure, salle de sport et sauna",
-            "Premier étage : quatre très spacieuses chambres, chacune avec dressing et salle de bains en suite",
-            "Deuxième étage : dix chambres supplémentaires et neuf salles de bains"
-          ]
-        ],
-        "La maison s’étend sur plusieurs niveaux desservis par deux ascenseurs.",
-        [
-          "titre",
-          "Ce qui la rend rare"
-        ],
-        [
-          "liste",
-          [
-            "Un emplacement d’exception, entouré de villas de prestige, dans un cadre paisible et sécurisé",
-            "Une vue panoramique sur le lac Léman",
-            "Un vaste terrain qui laisse toute latitude d’aménagement"
-          ]
-        ],
-        "La maison est en excellent état d’entretien, mais demande des travaux de modernisation pour répondre aux goûts d’aujourd’hui. C’est une opportunité rare sur le marché genevois, pour qui cherche une résidence de luxe à personnaliser."
-      ],
-      "cles": [
-        "2’650 m²",
-        "14",
-        "13",
-        "—"
-      ],
-      "details": [
-        [
-          "Type",
-          "Maison individuelle"
-        ],
-        [
-          "Surface habitable",
-          "2’650 m²"
-        ],
-        [
-          "Surface du terrain",
-          "17’097 m²"
-        ],
-        [
-          "Pièces",
-          "26"
-        ],
-        [
-          "Chambres",
-          "14"
-        ],
-        [
-          "Salles de bains",
-          "13"
-        ],
-        [
-          "Ascenseurs",
-          "2"
-        ],
-        [
-          "Année de construction",
-          "1950"
-        ],
-        [
-          "Année de rénovation",
-          "1990"
-        ],
-        [
-          "Type de chauffage",
-          "Radiateur"
-        ],
-        [
-          "Énergie",
-          "Gaz"
-        ],
-        [
-          "État",
-          "Excellent entretien, à moderniser"
-        ]
-      ],
-      "equipements": [
-        "pool",
-        "gym",
-        "kitchen",
-        "laundry",
-        "garage",
-        "garden",
-        "heater",
-        "sports-fields",
-        "elevator"
-      ],
-      "carte": "cologny-propriete-unique-card.jpg",
-      "photos": [
-        [
-          "cologny-propriete-unique-01.jpg",
-          "La demeure et sa pelouse"
-        ],
-        [
-          "cologny-propriete-unique-02.jpg",
-          "La façade et sa cour d’honneur"
-        ],
-        [
-          "cologny-propriete-unique-03.jpg",
-          "La cour d’honneur et sa fontaine"
-        ],
-        [
-          "cologny-propriete-unique-04.jpg",
-          "La demeure et sa piscine extérieure"
-        ],
-        [
-          "cologny-propriete-unique-05.jpg",
-          "Le parc, la piscine et la vue sur le Léman"
-        ],
-        [
-          "cologny-propriete-unique-06.jpg",
-          "La pelouse et la vue sur le lac"
-        ],
-        [
-          "cologny-propriete-unique-07.jpg",
-          "La demeure dans son parc"
-        ],
-        [
-          "cologny-propriete-unique-08.jpg",
-          "L’un des deux bâtiments résidentiels annexes"
-        ],
-        [
-          "cologny-propriete-unique-09.jpg",
-          "Le hall et son enfilade sur le salon"
-        ]
-      ],
-      "courtier": "gregory-lyonnet",
-      "en": {
-        "titre": "Singular 2,650 m² property on 1.7 hectares",
-        "adresse": "1223 Cologny",
-        "prix": "CHF 75,000,000",
-        "accroche": "An exceptional property on more than 1.7 hectares, in one of the most sought-after districts of Geneva. Surrounded by distinguished villas and perfectly shielded from view, it offers a panoramic outlook over Lake Geneva and 2,650 m² of living space divided between a main house, two ancillary residential buildings and extensive leisure facilities.",
-        "cles": [
-          "2,650 m²",
-          "14",
-          "13",
-          "—"
-        ],
-        "description": [
-          [
-            "titre",
-            "What the property comprises"
-          ],
-          [
-            "liste",
-            [
-              "A main house of 2,650 m² on a plot of 17,097 m²",
-              "Two ancillary residential buildings",
-              "An indoor swimming pool with changing rooms, a sauna, a jacuzzi and a gym",
-              "A second outdoor swimming pool",
-              "A tennis court",
-              "A very spacious garage with its own petrol pump"
-            ]
-          ],
-          [
-            "titre",
-            "The layout"
-          ],
-          [
-            "liste",
-            [
-              "Lower ground floor: professional kitchen, four staff bedrooms, two plant rooms, store, laundry room and two cellars",
-              "Ground floor: entrance hall, five drawing rooms, kitchen, dining room and service studio",
-              "Garden level: sitting room, indoor pool, gym and sauna",
-              "First floor: four very spacious bedrooms, each with dressing room and en-suite bathroom",
-              "Second floor: ten further bedrooms and nine bathrooms"
-            ]
-          ],
-          "The house extends over several levels served by two lifts.",
-          [
-            "titre",
-            "What makes it rare"
-          ],
-          [
-            "liste",
-            [
-              "An exceptional setting, surrounded by distinguished villas, peaceful and secure",
-              "A panoramic view over Lake Geneva",
-              "A large plot that leaves every option open"
-            ]
-          ],
-          "The house is in excellent order but calls for modernisation to meet present-day tastes. It is a rare opportunity on the Geneva market for anyone seeking a luxury residence to make their own."
-        ],
-        "details": [
-          null,
-          "2,650 m²",
-          "17,097 m²",
-          "26",
-          "14",
-          "13",
-          "2",
-          "1950",
-          "1990",
-          null,
-          null,
-          "Excellent order, to be modernised"
-        ],
-        "photos": [
-          "The residence and its lawn",
-          "The façade and its forecourt",
-          "The forecourt and its fountain",
-          "The residence and its outdoor pool",
-          "The grounds, the pool and the view over Lake Geneva",
-          "The lawn and the view over the lake",
-          "The residence in its grounds",
-          "One of the two ancillary residential buildings",
-          "The hall and its enfilade towards the drawing room"
         ]
       }
     },
@@ -52931,6 +52684,255 @@
           "Brochure"
         ],
         "prix": "CHF 11,500,000"
+      }
+    }
+  ],
+  "masquees": [
+    {
+      "slug": "cologny-propriete-unique-parc-1-7-hectare",
+      "titre": "Propriété unique de 2’650 m² sur 1,7 hectare",
+      "localite": "Cologny",
+      "adresse": "1223 Cologny",
+      "categorie": "Villa",
+      "localite_slug": "cologny",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "prix": "CHF 75’000’000.-",
+      "reference": "7AHH-NF64",
+      "accroche": "Une propriété d’exception sur plus de 1,7 hectare, dans l’un des quartiers les plus prisés de Genève. Entourée de villas de prestige et parfaitement protégée du vis-à-vis, elle offre une vue panoramique sur le lac Léman et 2’650 m² habitables répartis entre une maison principale, deux bâtiments résidentiels annexes et de vastes installations de loisirs.",
+      "description": [
+        [
+          "titre",
+          "Ce que comprend la propriété"
+        ],
+        [
+          "liste",
+          [
+            "Une maison principale de 2’650 m² sur un terrain de 17’097 m²",
+            "Deux bâtiments résidentiels annexes",
+            "Une piscine intérieure avec vestiaires, un sauna, un jacuzzi et une salle de sport",
+            "Une seconde piscine extérieure",
+            "Un court de tennis",
+            "Un garage très spacieux, doté de sa propre pompe à essence"
+          ]
+        ],
+        [
+          "titre",
+          "La distribution"
+        ],
+        [
+          "liste",
+          [
+            "Sous-sol : cuisine professionnelle, quatre chambres de service, deux locaux techniques, réserve, buanderie et deux caves",
+            "Rez-de-chaussée : hall d’entrée, cinq salons, cuisine, salle à manger et studio de service",
+            "Rez-de-jardin : salon, piscine intérieure, salle de sport et sauna",
+            "Premier étage : quatre très spacieuses chambres, chacune avec dressing et salle de bains en suite",
+            "Deuxième étage : dix chambres supplémentaires et neuf salles de bains"
+          ]
+        ],
+        "La maison s’étend sur plusieurs niveaux desservis par deux ascenseurs.",
+        [
+          "titre",
+          "Ce qui la rend rare"
+        ],
+        [
+          "liste",
+          [
+            "Un emplacement d’exception, entouré de villas de prestige, dans un cadre paisible et sécurisé",
+            "Une vue panoramique sur le lac Léman",
+            "Un vaste terrain qui laisse toute latitude d’aménagement"
+          ]
+        ],
+        "La maison est en excellent état d’entretien, mais demande des travaux de modernisation pour répondre aux goûts d’aujourd’hui. C’est une opportunité rare sur le marché genevois, pour qui cherche une résidence de luxe à personnaliser."
+      ],
+      "cles": [
+        "2’650 m²",
+        "14",
+        "13",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Maison individuelle"
+        ],
+        [
+          "Surface habitable",
+          "2’650 m²"
+        ],
+        [
+          "Surface du terrain",
+          "17’097 m²"
+        ],
+        [
+          "Pièces",
+          "26"
+        ],
+        [
+          "Chambres",
+          "14"
+        ],
+        [
+          "Salles de bains",
+          "13"
+        ],
+        [
+          "Ascenseurs",
+          "2"
+        ],
+        [
+          "Année de construction",
+          "1950"
+        ],
+        [
+          "Année de rénovation",
+          "1990"
+        ],
+        [
+          "Type de chauffage",
+          "Radiateur"
+        ],
+        [
+          "Énergie",
+          "Gaz"
+        ],
+        [
+          "État",
+          "Excellent entretien, à moderniser"
+        ]
+      ],
+      "equipements": [
+        "pool",
+        "gym",
+        "kitchen",
+        "laundry",
+        "garage",
+        "garden",
+        "heater",
+        "sports-fields",
+        "elevator"
+      ],
+      "carte": "cologny-propriete-unique-card.jpg",
+      "photos": [
+        [
+          "cologny-propriete-unique-01.jpg",
+          "La demeure et sa pelouse"
+        ],
+        [
+          "cologny-propriete-unique-02.jpg",
+          "La façade et sa cour d’honneur"
+        ],
+        [
+          "cologny-propriete-unique-03.jpg",
+          "La cour d’honneur et sa fontaine"
+        ],
+        [
+          "cologny-propriete-unique-04.jpg",
+          "La demeure et sa piscine extérieure"
+        ],
+        [
+          "cologny-propriete-unique-05.jpg",
+          "Le parc, la piscine et la vue sur le Léman"
+        ],
+        [
+          "cologny-propriete-unique-06.jpg",
+          "La pelouse et la vue sur le lac"
+        ],
+        [
+          "cologny-propriete-unique-07.jpg",
+          "La demeure dans son parc"
+        ],
+        [
+          "cologny-propriete-unique-08.jpg",
+          "L’un des deux bâtiments résidentiels annexes"
+        ],
+        [
+          "cologny-propriete-unique-09.jpg",
+          "Le hall et son enfilade sur le salon"
+        ]
+      ],
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "Singular 2,650 m² property on 1.7 hectares",
+        "adresse": "1223 Cologny",
+        "prix": "CHF 75,000,000",
+        "accroche": "An exceptional property on more than 1.7 hectares, in one of the most sought-after districts of Geneva. Surrounded by distinguished villas and perfectly shielded from view, it offers a panoramic outlook over Lake Geneva and 2,650 m² of living space divided between a main house, two ancillary residential buildings and extensive leisure facilities.",
+        "cles": [
+          "2,650 m²",
+          "14",
+          "13",
+          "—"
+        ],
+        "description": [
+          [
+            "titre",
+            "What the property comprises"
+          ],
+          [
+            "liste",
+            [
+              "A main house of 2,650 m² on a plot of 17,097 m²",
+              "Two ancillary residential buildings",
+              "An indoor swimming pool with changing rooms, a sauna, a jacuzzi and a gym",
+              "A second outdoor swimming pool",
+              "A tennis court",
+              "A very spacious garage with its own petrol pump"
+            ]
+          ],
+          [
+            "titre",
+            "The layout"
+          ],
+          [
+            "liste",
+            [
+              "Lower ground floor: professional kitchen, four staff bedrooms, two plant rooms, store, laundry room and two cellars",
+              "Ground floor: entrance hall, five drawing rooms, kitchen, dining room and service studio",
+              "Garden level: sitting room, indoor pool, gym and sauna",
+              "First floor: four very spacious bedrooms, each with dressing room and en-suite bathroom",
+              "Second floor: ten further bedrooms and nine bathrooms"
+            ]
+          ],
+          "The house extends over several levels served by two lifts.",
+          [
+            "titre",
+            "What makes it rare"
+          ],
+          [
+            "liste",
+            [
+              "An exceptional setting, surrounded by distinguished villas, peaceful and secure",
+              "A panoramic view over Lake Geneva",
+              "A large plot that leaves every option open"
+            ]
+          ],
+          "The house is in excellent order but calls for modernisation to meet present-day tastes. It is a rare opportunity on the Geneva market for anyone seeking a luxury residence to make their own."
+        ],
+        "details": [
+          null,
+          "2,650 m²",
+          "17,097 m²",
+          "26",
+          "14",
+          "13",
+          "2",
+          "1950",
+          "1990",
+          null,
+          null,
+          "Excellent order, to be modernised"
+        ],
+        "photos": [
+          "The residence and its lawn",
+          "The façade and its forecourt",
+          "The forecourt and its fountain",
+          "The residence and its outdoor pool",
+          "The grounds, the pool and the view over Lake Geneva",
+          "The lawn and the view over the lake",
+          "The residence in its grounds",
+          "One of the two ancillary residential buildings",
+          "The hall and its enfilade towards the drawing room"
+        ]
       }
     }
   ]
