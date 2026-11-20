@@ -3263,8 +3263,17 @@
           "The shower room",
           "The walk-in shower",
           "The 7 m² balcony"
+        ],
+        "documents": [
+          "Plan Beau soleil studio"
         ]
-      }
+      },
+      "documents": [
+        [
+          "geneve-studio-champel-plan-beau-soleil-studio-71in.pdf",
+          "Plan Beau soleil studio"
+        ]
+      ]
     },
     {
       "slug": "geneve-attique-champel-a-louer",
