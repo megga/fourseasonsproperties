@@ -14,11 +14,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
-const SITE = path.join(RACINE, "templates", "myproperties");
+const { fauxGithub, fauxR2, fauxGemini, JPEG, PNG, PDF, BIEN_ESSAI, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+// Une copie du site dont le seul mandat protégé est le bien d'essai : les cas off-market ne
+// dépendent pas des biens que Greg rend publics ou privés (20.11.2026).
+const SITE = siteDeTest(path.join(RACINE, "templates", "myproperties"));
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { resumeAnglais } = await import(pathToFileURL(path.join(SITE, "gestion", "annonces.mjs")));
-const { fauxGithub, fauxR2, fauxGemini, JPEG, PNG, PDF } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const ORIGINE = "https://fspgeneva.com";
 // La gestion a son adresse : le site lui-même ne la sert plus à un navigateur.
@@ -512,7 +514,7 @@ const francais = new Set(fr.details.flat().filter((v) => !/^[\d’',. m²-]+$/.t
 cas("en anglais, aucun libellé ni valeur du tableau ne reste en français",
   en.details.flat().every((v) => !francais.has(v) || v === "Type") && en.details[0][1] === "Detached house"
   && en.chiffres[0].libelle !== "Surface habitable" && en.equipements.includes("Swimming pool"));
-const offMarket = gh.donnees().annonces.find((a) => a.prive);
+const offMarket = gh.donnees().annonces.find((a) => a.slug === BIEN_ESSAI.slug);
 const om = (await appel(`/api/gestion/annonces/${offMarket.slug}/fiche`, { entetes: alix() })).corps.fiche;
 cas("un mandat off-market ne donne que sa commune, et se dit confidentiel",
   om.adresse === `${offMarket.localite}, adresse sur demande` && !JSON.stringify(om).includes(offMarket.adresse)
@@ -526,7 +528,7 @@ gh = fauxGithub(RACINE);
 oublierAcces();
 const greg = await connecter("gl@fourseasonsgroup.ch");
 const lea2 = await connecter("lea@fourseasonsproperties.ch");
-const OFF = "cologny-propriete-off-market";
+const OFF = BIEN_ESSAI.slug;
 const pageSite = (chemin, cookie = "") => worker.fetch(req(chemin, { headers: cookie ? { Cookie: cookie } : {} }), env());
 const entrer = async (chemin, pass) => {
   const r = await worker.fetch(req("/__acces", { method: "POST", body: new URLSearchParams({ pass, path: chemin }) }),
@@ -563,7 +565,7 @@ cas("Alix ne rend jamais public un mandat hors marché, même pour Greg",
   (await appel(`/api/gestion/annonces/${OFF}/acces`, { methode: "PUT", entetes: alix(), corps: { prive: false } })).status === 403 && gh.commits.length === 0);
 const bienOuvert = await entrer(`/property/${OFF}`, "Capite-2027");
 cas("il ouvre la fiche du bien, et seulement elle",
-  bienOuvert.status === 303 && /^mp_offmarket_capite=/.test(bienOuvert.cookie) && (await pageSite(`/property/${OFF}`, bienOuvert.cookie)).status !== 401
+  bienOuvert.status === 303 && /^mp_offmarket_essai=/.test(bienOuvert.cookie) && (await pageSite(`/property/${OFF}`, bienOuvert.cookie)).status !== 401
   && (await pageSite(`/property/${OFF}`, apresSite.cookie)).status === 401);
 const lu = (await appel("/api/gestion/acces", { entetes: greg })).corps;
 cas("Grégory le relit pour le copier ; Léa ne voit pas ceux des autres",

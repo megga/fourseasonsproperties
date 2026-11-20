@@ -260,11 +260,16 @@ print("\n— la confidentialité —")
 objets = json.load(open(os.path.join(RACINE, "config", "myproperties-objets.json"),
                         encoding="utf-8"))
 prives = [a for a in objets["annonces"] if a.get("prive")]
+# Une trace que porte aussi une annonce publique ne trahit rien : « La Zagaleta,
+# Espagne » est l'adresse de plusieurs villas publiques de Marbella (20.11.2026).
+publiques = {a.get(c) for a in objets["annonces"] if not a.get("prive")
+             for c in ("adresse", "carte", "titre")}
 fuites = []
 for annonce in prives:
     fiches = {f"property/{annonce['slug']}.html",
               f"{MIROIR}/property/{annonce['slug']}.html"}
-    tracas = [annonce["adresse"], annonce["carte"], annonce["titre"]]
+    tracas = [t for t in (annonce["adresse"], annonce["carte"], annonce["titre"])
+              if t not in publiques]
     for p in TOUTES:
         if p in fiches:
             continue
