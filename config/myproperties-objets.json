@@ -1920,7 +1920,8 @@
           "A2 Rez bât 2",
           "A2 Rez bât 1",
           "A2 Etage bât 2",
-          "A2 Etage bât 1"
+          "A2 Etage bât 1",
+          "Perroy_343"
         ]
       },
       "videos": [
@@ -1961,6 +1962,10 @@
         [
           "perroy-propriete-vue-panoramique-a2-etage-bat-1-uofn.pdf",
           "A2 Etage bât 1"
+        ],
+        [
+          "perroy-propriete-vue-panoramique-perroy-343-6202.pdf",
+          "Perroy_343"
         ]
       ]
     },
