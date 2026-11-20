@@ -928,6 +928,9 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `templates/myproperties/gestion/documents.mjs` | retirer un PDF |
 | `templates/myproperties/gestion/alix-reglages.mjs` | les paramètres d'Alix réglés par Greg |
 | `templates/myproperties/gestion/coffre.mjs` | un objet JSON chiffré dans R2 (clients, paramètres d'Alix) |
+| `templates/myproperties/gestion/app/mobile.js`, `app/mobile.css` | la gestion au doigt (V2.2.0) : menu « Plus » du bas (réglages, paramètres d'Alix, déconnexion, version), filtres en feuille, liste avec le prix, fiche (photos balayées, visibilité en menu, panneaux repliés avant la description), photos rangées par appui long, champs en 16 px, cibles de 44 px |
+| `templates/myproperties/gestion/manifest.webmanifest`, `gestion/icones/` | la gestion sur l'écran d'accueil (monogramme sur bleu nuit, ouverture en plein écran) ; servis sans session, comme les polices |
+| `tests/gestion-telephone.test.mjs` | le parcours au doigt, iPhone simulé : `npm run test:navigateur` le joue après celui de l'ordinateur |
 | `templates/myproperties/gestion/app/versions.js` | le numéro de version (V2.1.0 au 20.11.2026), en petit sous Réglages et Déconnexion, et la page des versions : une version de plus, une entrée en tête de la liste, avec sa date et ce qui change |
 | `tests/gestion-bien.test.mjs`, `tests/gestion-fichiers.test.mjs`, `tests/gestion-alix-reglages.test.mjs` | le bien, les PDF et légendes, les paramètres d'Alix |
 | `tests/gestion-navigateur.test.mjs` | le parcours de Greg dans Chromium (connexion puis Genève, sites, fiche, Modifier, photos, nouvelle annonce, réglages, paramètres d'Alix, téléphone et iPad) et la mesure de fluidité : `npm run test:navigateur`, à part de `npm test` |

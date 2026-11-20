@@ -1,0 +1,194 @@
+// La gestion au doigt (V2.2.0) : un iPhone simulé (écran tactile, 390 px) dans Chromium. Le menu « Plus », les champs
+// sans zoom, les cibles de 44 px, les filtres en feuille, la liste avec le prix, la fiche (balayage, panneaux, visibilité
+// en menu), les photos rangées par un appui long, et l'écran d'accueil (manifeste et icône sans session).
+//
+// Avec le parcours de l'ordinateur : npm run test:navigateur
+
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromium } from "playwright";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const SITE = path.join(RACINE, "templates", "myproperties");
+const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
+const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { fauxGithub, fauxR2, fauxGemini, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+
+const HOTE = "https://gestion.fourseasonsproperties.ch";
+const EMAIL = "essai@telephone.test";
+const MDP = "mot-de-passe-du-parcours";
+const gh = fauxGithub(RACINE);
+fauxGemini();
+const R2 = fauxR2();
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
+  ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
+const env = {
+  GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: EMAIL, role: "admin", hash: await fabriquerHash(MDP) }]),
+  GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2,
+  ASSETS: {
+    fetch(requete) {
+      let p = decodeURIComponent(new URL(requete.url).pathname);
+      if (p.endsWith("/")) p += "index.html";
+      const f = path.join(SITE, p);
+      if (!f.startsWith(SITE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return new Response("absent", { status: 404 });
+      return new Response(fs.readFileSync(f), { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream" } });
+    },
+  },
+};
+
+// Le serveur local : le navigateur parle à localhost, le worker croit servir gestion.fourseasonsproperties.ch.
+const serveur = http.createServer(async (req, res) => {
+  const morceaux = [];
+  for await (const m of req) morceaux.push(m);
+  const entetes = new Headers();
+  for (const [k, v] of Object.entries(req.headers)) if (k !== "host") entetes.set(k, Array.isArray(v) ? v.join(", ") : v);
+  if (entetes.has("origin")) entetes.set("origin", HOTE);
+  const r = await worker.fetch(new Request(HOTE + req.url, { method: req.method, headers: entetes,
+    body: ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(morceaux), duplex: "half" }), env);
+  const sortie = {};
+  r.headers.forEach((v, k) => { sortie[k] = k === "set-cookie" ? v.replace(/;\s*Secure/i, "") : k === "location" ? v.replace(HOTE, "") : v; });
+  delete sortie["content-encoding"];
+  res.writeHead(r.status, sortie);
+  res.end(Buffer.from(await r.arrayBuffer()));
+});
+await new Promise((ok) => serveur.listen(0, "127.0.0.1", ok));
+const ADRESSE = `http://localhost:${serveur.address().port}`;
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok) {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
+}
+const donnees = () => gh.donnees();
+const lireR2 = (cle) => R2.objets.has(cle);
+
+const navigateur = await chromium.launch();
+const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+const page = await contexte.newPage();
+const cdp = await contexte.newCDPSession(page);
+const erreurs = [];
+page.on("pageerror", (e) => erreurs.push(e.message));
+const att = (ms) => new Promise((r) => setTimeout(r, ms));
+const toast = async (texte) => { await page.locator("#toast", { hasText: texte }).waitFor({ timeout: 8000 }); return true; };
+const toucher = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+const centre = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+// Les cibles visibles de moins de 44 px de haut ou de large, dans une partie de la page.
+const petites = (racine) => page.evaluate((r) => [...document.querySelectorAll(`${r} button, ${r} a, ${r} .deroulant`)].filter((e) => {
+  const b = e.getBoundingClientRect(), s = getComputedStyle(e);
+  return b.width > 0 && b.height > 0 && s.visibility !== "hidden" && !e.closest(".vignettes") && (b.height < 44 || b.width < 44);
+}).map((e) => `${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 20)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`), racine);
+
+try {
+  console.log("L'écran d'accueil");
+  const libre = await navigateur.newContext();
+  const manifeste = await libre.request.get(ADRESSE + "/gestion/manifest.webmanifest");
+  const icone = await libre.request.get(ADRESSE + "/gestion/icones/apple-touch-icon.png");
+  cas("le manifeste et l'icône se lisent sans session", manifeste.status() === 200 && (await manifeste.json()).start_url === "/gestion/" && icone.status() === 200);
+  cas("le reste de la gestion demande toujours la session", (await libre.request.get(ADRESSE + "/gestion/app/socle.js", { maxRedirects: 0 })).status() === 303);
+  await libre.close();
+
+  console.log("Connexion et arrivée");
+  await page.goto(ADRESSE + "/gestion/connexion");
+  cas("la page de connexion porte l'icône d'écran d'accueil", await page.locator('link[rel="apple-touch-icon"]').count() === 1);
+  await page.fill('input[name="email"]', EMAIL);
+  await page.fill('input[name="pass"]', MDP);
+  await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').tap()]);
+  await page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte").length > 0);
+  cas("Genève à l'arrivée, avec le nombre de biens de chaque site", (await page.textContent("h1.titre-page")).trim() === "Genève"
+    && /Genève\s*\d+/.test(await page.textContent(".villes")) && /Marbella\s*\d+/.test(await page.textContent(".villes")));
+  cas("les champs en 16 px : pas de zoom à la saisie", await page.evaluate(() => getComputedStyle(document.querySelector("#q")).fontSize === "16px"));
+  const cibles = await petites("#vue");
+  cas("portefeuille : aucune cible sous 44 px", !cibles.length);
+  if (cibles.length) console.log("       " + cibles.join(" | "));
+
+  console.log("Le menu « Plus »");
+  await page.tap('#bas [data-a="plus"]');
+  cas("Greg, les réglages, les paramètres d'Alix, la déconnexion et la version", /Greg/.test(await page.textContent("#voile"))
+    && await page.locator('#voile [data-v="parametres"]').count() === 1 && await page.locator('#voile [data-a="deconnexion"]').count() === 1
+    && (await page.textContent("#voile .version-feuille")).trim() === "V2.2.0");
+  await page.tap('#voile [data-v="parametres"]');
+  cas("les paramètres d'Alix s'ouvrent depuis le téléphone", (await page.textContent("h1.titre-page")).trim() === "Paramètres");
+  await page.tap('#bas [data-a="plus"]');
+  await page.tap("#voile .version-feuille");
+  cas("la page des versions aussi", (await page.textContent("h1.titre-page")).trim() === "Versions");
+  await page.tap('#bas [data-v="portefeuille"]');
+
+  console.log("Les filtres et la liste");
+  await page.tap('.filtres-tel [data-a="filtres"]');
+  await page.tap("#ff-trans + .deroulant");
+  await page.tap('.menu-deroulant .sugg[data-valeur="location"]');
+  await att(100);
+  const afficher = (await page.textContent("#ff-ok")).trim();
+  cas("la feuille compte les biens au fil des choix", /^Afficher \d+ biens?$|^Aucun bien$/.test(afficher) && await page.evaluate(() => S.trans === "location"));
+  await page.tap("#ff-ok");
+  cas("le bouton dit qu'un filtre est choisi", (await page.textContent('.filtres-tel [data-a="filtres"]')).includes("(1)"));
+  await page.tap('.filtres-tel [data-a="filtres"]');
+  await page.tap('[data-a="filtres-effacer"]');
+  await page.tap("#ff-ok");
+  await page.tap('.vues [data-v="liste"]');
+  cas("la liste montre le prix", await page.evaluate(() => { const p = document.querySelector(".liste-prix-tel"); return !!p && getComputedStyle(p).display !== "none" && /CHF|demande/.test(p.textContent); }));
+  await page.tap('.vues [data-v="grille"]');
+
+  console.log("La fiche");
+  const slug = await page.evaluate(() => BIENS.find((b) => b.site === "geneve" && b.statut === "enligne" && b.photos.length > 3 && b.pdf.length).slug);
+  await page.evaluate((s) => A.ouvrir(s), slug);
+  await page.waitForSelector(".f-titre");
+  const [px, py] = await centre(".f-photo");
+  await toucher("touchStart", px + 100, py); await toucher("touchMove", px - 20, py); await toucher("touchMove", px - 100, py); await toucher("touchEnd");
+  await att(200);
+  cas("on balaie la photo du doigt", /^2 \//.test((await page.textContent(".f-photo .compteur")).trim()));
+  cas("documents, vidéos, propriétaire et recherches avant la description, repliés",
+    await page.evaluate(() => document.querySelector(".cote").getBoundingClientRect().top < document.querySelector(".texte").getBoundingClientRect().top
+      && getComputedStyle(document.querySelector(".panneau .panneau-corps")).display === "none"));
+  await page.tap('.deplier[data-v="Documents"]');
+  cas("un panneau s'ouvre au toucher", await page.evaluate(() => getComputedStyle(document.querySelector(".panneau.ouvert .panneau-corps")).display !== "none"));
+  const ciblesFiche = await petites(".f-haut, #vue .cote");
+  cas("fiche : aucune cible sous 44 px", !ciblesFiche.length);
+  if (ciblesFiche.length) console.log("       " + ciblesFiche.join(" | "));
+  await page.tap("#f-visi + .deroulant");
+  await page.tap('.menu-deroulant .sugg[data-valeur="masquee"]');
+  cas("la visibilité en menu demande confirmation", (await page.textContent("#f-titre")) === "Masquer l’annonce ?");
+  await page.tap('#voile [data-a="annuler-fen"]');
+  cas("annulée, le menu montre toujours « En ligne »", (await page.textContent("#f-visi + .deroulant")).trim() === "En ligne");
+
+  console.log("Les photos au doigt");
+  await page.tap('.f-photo [data-a="photos"]');
+  cas("deux photos par ligne, « Ajouter des photos »", await page.evaluate(() => { const c = [...document.querySelectorAll(".photo-carte")]; return Math.round(c[0].getBoundingClientRect().top) === Math.round(c[1].getBoundingClientRect().top); })
+    && (await page.textContent("#voile .depot")).trim() === "Ajouter des photos");
+  const avant = donnees().annonces.find((a) => a.slug === slug).photos.map(([f]) => f);
+  const [x1, y1] = await centre('.photo-carte[data-glisser="1"] .photo-img');
+  const [x0, y0] = await centre('.photo-carte[data-glisser="0"] .photo-img');
+  await toucher("touchStart", x1, y1); await att(500);
+  for (let k = 1; k <= 6; k++) await toucher("touchMove", x1 + ((x0 - x1) * k) / 6, y1 + ((y0 - y1) * k) / 6);
+  await toucher("touchEnd");
+  await toast("Nouvelle couverture");
+  cas("un appui long puis glisser : la deuxième photo passe en couverture", donnees().annonces.find((a) => a.slug === slug).photos[0][0] === avant[1]);
+  const ciblesPhotos = await petites("#voile");
+  cas("photos : aucune cible sous 44 px", !ciblesPhotos.length);
+  if (ciblesPhotos.length) console.log("       " + [...new Set(ciblesPhotos)].join(" | "));
+  await page.tap('#voile [data-a="fermer"]');
+
+  console.log("Modifier l'annonce");
+  await page.tap('[data-a="modifier"]');
+  cas("Annuler et Enregistrer sur une ligne", await page.evaluate(() => { const [a, e] = [...document.querySelectorAll('#voile .pied .btn')]; return Math.round(a.getBoundingClientRect().top) === Math.round(e.getBoundingClientRect().top); }));
+  await page.tap('[data-a="partie-form"][data-v="bien"]');
+  cas("« Supprimer l'annonce » en bas de l'onglet Le bien", await page.evaluate(() => getComputedStyle(document.querySelector(".supprimer-bien")).display !== "none"));
+  await page.tap('#voile [data-a="annuler-fen"]');
+
+  cas("aucune erreur dans la page", !erreurs.length);
+  if (erreurs.length) console.log(erreurs.join("\n"));
+} catch (e) {
+  echecs.push("parcours interrompu : " + e.message.split("\n")[0]);
+  console.log("  ÉCHEC parcours interrompu : " + e.message.split("\n")[0]);
+} finally {
+  await navigateur.close();
+  serveur.close();
+}
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) process.exit(1);

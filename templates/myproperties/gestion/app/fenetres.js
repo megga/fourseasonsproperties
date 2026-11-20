@@ -88,7 +88,7 @@ function bloque() {
   return true;
 }
 function grillePhotos(liste, creation) {
-  return `<div class="depot c4" data-a="choisir-photos" role="button" tabindex="0">Glissez vos photos ici, ou cliquez</div>
+  return `<div class="depot c4" data-a="choisir-photos" role="button" tabindex="0">${TACTILE ? "Ajouter des photos" : "Glissez vos photos ici, ou cliquez"}</div>
     ${liste.length ? `<div class="photos-grille">${liste.map((p, k) => `<div class="photo-carte" draggable="true" data-glisser="${k}">
       <div class="photo-img">${photo(p.src)}${k === 0 ? '<span class="couv">Couverture</span>' : ""}<button type="button" class="retirer" data-a="photo-retirer" data-v="${k}" aria-label="Retirer la photo">×</button></div>
       ${creation ? "" : `<input class="saisie" id="leg-${k}" data-c="leg.${k}" value="${esc(p.legende)}" placeholder="Légende" aria-label="Légende de la photo ${k + 1}">`}
@@ -187,7 +187,7 @@ function ouvrirForm(haut) {
     const parties = {
       prix: ["Prix", prix],
       textes: ["Les textes", `<div class="champ c4"><span class="puce" style="align-self:flex-start">Anglais traduit automatiquement</span></div>${textes}`],
-      bien: ["Le bien", `${champLieu(f)}${champNpa(f, "c1")}<div class="champ c1"><label for="ch-type">Type de bien</label><select class="saisie" id="ch-type" data-c="f.type">${TYPES.map((t) => `<option${t === f.type ? " selected" : ""}>${t}</option>`).join("")}</select></div>${adresse("c2")}${chiffres}`],
+      bien: ["Le bien", `${champLieu(f)}${champNpa(f, "c1")}<div class="champ c1"><label for="ch-type">Type de bien</label><select class="saisie" id="ch-type" data-c="f.type">${TYPES.map((t) => `<option${t === f.type ? " selected" : ""}>${t}</option>`).join("")}</select></div>${adresse("c2")}${chiffres}<div class="champ c4 supprimer-bien"><button type="button" class="lien lien-rouge" data-a="supprimer">Supprimer l’annonce</button></div>`],
     };
     const partie = f.partie || "prix";
     const onglets = `<div class="etapes" role="group" aria-label="Parties">${Object.entries(parties).map(([k, [l]]) => `<button type="button" data-a="partie-form" data-v="${k}"${k === partie ? ' aria-current="step"' : ""}>${l}</button>`).join("")}</div>`;

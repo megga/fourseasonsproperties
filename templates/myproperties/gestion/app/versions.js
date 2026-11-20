@@ -2,6 +2,19 @@
 // dit, pour chacune, sa date et ce qui a changé. Une version de plus : une entrée en tête de la liste.
 const VERSIONS = [
   {
+    numero: "V2.2.0",
+    date: "20 novembre 2026",
+    changements: [
+      "Sur téléphone, un bouton « Plus » en bas : les réglages des sites, les paramètres d’Alix, la déconnexion et la version.",
+      "Le nombre de biens à côté de Genève, Dubaï et Marbella.",
+      "Des champs qui ne font plus zoomer l’iPhone, et des boutons assez grands pour le doigt.",
+      "Les filtres du portefeuille derrière un seul bouton, et une liste compacte avec le prix.",
+      "Sur la fiche, les photos qui se balaient du doigt, la visibilité en un menu, et les documents, vidéos, propriétaire et recherches avant la description.",
+      "Les photos rangées au doigt par un appui long, deux par ligne.",
+      "Une icône pour l’écran d’accueil : la gestion s’ouvre comme une application.",
+    ],
+  },
+  {
     numero: "V2.1.0",
     date: "20 novembre 2026",
     changements: [

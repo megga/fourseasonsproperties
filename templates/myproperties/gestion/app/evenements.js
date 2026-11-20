@@ -110,11 +110,15 @@ document.addEventListener("drop", (e) => {
   const p = e.target.closest("[data-glisser]"); if (glisse == null || !p) return;
   e.preventDefault();
   const j = +p.dataset.glisser, de = glisse; glisse = null;
+  deplacerPhoto(de, j);
+});
+// Une photo déplacée de la place `de` à la place `j` : à la souris (ci-dessus) ou au doigt (mobile.js).
+function deplacerPhoto(de, j) {
   if (de === j) return;
   if (S.form) { const [x] = S.form.photos.splice(de, 1); S.form.photos.splice(j, 0, x); return ouvrirForm(); }
   const b = bienDe(S.bien), l = fichiersPhotos(b), [x] = l.splice(de, 1); l.splice(j, 0, x);
   rangerPhotos(b, l, j === 0 ? "Nouvelle couverture. Elle devient aussi la vignette." : "Photos remises en ordre.");
-});
+}
 document.addEventListener("dragend", () => { glisse = null; document.querySelectorAll(".glisse").forEach((x) => x.classList.remove("glisse")); });
 
 // Le départ : l'écran de Genève tout de suite, rempli dès que les annonces arrivent.

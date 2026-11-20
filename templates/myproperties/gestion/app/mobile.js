@@ -1,0 +1,85 @@
+// La gestion au doigt (V2.2.0, 20.11.2026, plan mobile validé par Julien) : le menu « Plus » du bas, les filtres en
+// feuille, les panneaux de la fiche repliés, la visibilité en un menu, les photos qu'on balaie et qu'on range au doigt.
+// Le dessin de chaque élément est dans mobile.css ; sur ordinateur, rien de tout cela ne se voit.
+
+Object.assign(A, {
+  // « Plus » : Greg, les réglages des sites, les paramètres d'Alix, la déconnexion et le numéro de version.
+  plus: () => fenetre({ titre: `<span class="moi-feuille"><img src="images/equipe-gregory-lyonnet.png" alt="">Greg</span>`, cls: "feuille",
+    corps: `${REGLAGES.admin ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages des sites</button>
+      <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="parametres">Paramètres d’Alix</button>` : ""}
+      <button type="button" class="ligne-plus c4" data-a="deconnexion">Se déconnecter</button>`,
+    pied: `<button type="button" class="version-feuille" data-a="plus-aller" data-v="versions">${esc(VERSIONS[0].numero)}</button>` }),
+  "plus-aller": (v) => { fermer(); A.aller(v); },
+  "plus-reglages": () => { fermer(); A.reglages(); },
+
+  // Les filtres du portefeuille dans une feuille : les mêmes que sur ordinateur, appliqués au fil des choix.
+  filtres: () => fenetre({ titre: "Filtres", cls: "feuille", corps: `<div class="champ c4 filtres-feuille">${selectsFiltres("ff")}</div>`,
+    pied: `${filtresActifs() ? `<button type="button" class="lien" data-a="filtres-effacer">Tout effacer</button>` : ""}<button type="button" class="btn" id="ff-ok" data-a="fermer">${afficherBiens()}</button>` }),
+  "filtres-effacer": () => { Object.assign(S, { lieu: "", trans: "", statut: "", tri: "recent" }); rendre(); A.filtres(); },
+
+  // Un panneau de la fiche (Documents, Vidéos, Propriétaire, Recherches) s'ouvre ou se replie.
+  panneau: (v) => { if (S.ouverts.has(v)) S.ouverts.delete(v); else S.ouverts.add(v); fondre(".cote .panneau.ouvert .panneau-corps"); rendreGarder(); },
+});
+const afficherBiens = () => { const n = filtrer().length; return n ? `Afficher ${pluriel(n, "bien", "biens")}` : "Aucun bien"; };
+
+document.addEventListener("change", (e) => {
+  const c = e.target.dataset.c;
+  // La feuille des filtres dit, au fil des choix, combien de biens restent.
+  if (["lieu", "trans", "statut", "tri"].includes(c)) setTimeout(() => { if ($("#ff-ok")) $("#ff-ok").textContent = afficherBiens(); });
+  // La visibilité en un menu : le menu revient à l'état réel, le geste suit son chemin (confirmation, mot de passe).
+  if (c === "visi") {
+    const b = bienDe(S.bien), v = e.target.value;
+    e.target.value = b.statut;
+    const bouton = e.target.nextElementSibling;
+    if (bouton) bouton.textContent = libelleSelect(e.target);
+    A.visi(v);
+  }
+});
+
+/* Les photos de la fiche se balaient du doigt. */
+let balayage = null;
+document.addEventListener("touchstart", (e) => {
+  const zone = e.target.closest(".f-photo");
+  balayage = zone && e.touches.length === 1 && !e.target.closest("button") ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (!balayage) return;
+  const t = e.changedTouches[0], dx = t.clientX - balayage.x, dy = t.clientY - balayage.y;
+  balayage = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy) && (bienDe(S.bien)?.photos.length || 0) > 1) A["photo-pas"](dx < 0 ? "1" : "-1");
+}, { passive: true });
+
+/* Ranger les photos au doigt : un appui long sur une photo, puis la faire glisser à sa place. */
+let appui = null;
+const finirAppui = () => {
+  if (!appui) return;
+  clearTimeout(appui.minuteur);
+  document.querySelectorAll(".photo-carte.glisse, .photo-carte.cible").forEach((x) => x.classList.remove("glisse", "cible"));
+  appui = null;
+};
+document.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch") return;
+  const carte = e.target.closest(".photo-carte[data-glisser]");
+  if (!carte || e.target.closest("button, input")) return;
+  appui = { carte, de: +carte.dataset.glisser, x: e.clientX, y: e.clientY, actif: false, cible: null };
+  appui.minuteur = setTimeout(() => { if (appui) { appui.actif = true; carte.classList.add("glisse"); if (navigator.vibrate) navigator.vibrate(10); } }, 350);
+});
+document.addEventListener("pointermove", (e) => {
+  if (!appui || e.pointerType !== "touch") return;
+  if (!appui.actif) { if (Math.hypot(e.clientX - appui.x, e.clientY - appui.y) > 10) finirAppui(); return; }
+  const sous = document.elementFromPoint(e.clientX, e.clientY)?.closest(".photo-carte[data-glisser]");
+  document.querySelectorAll(".photo-carte.cible").forEach((x) => x.classList.remove("cible"));
+  appui.cible = sous && sous !== appui.carte ? +sous.dataset.glisser : null;
+  if (appui.cible != null) sous.classList.add("cible");
+});
+// Pendant qu'une photo glisse, la fenêtre ne défile pas sous le doigt.
+document.addEventListener("touchmove", (e) => { if (appui && appui.actif) e.preventDefault(); }, { passive: false });
+document.addEventListener("pointerup", (e) => {
+  if (!appui || e.pointerType !== "touch") return;
+  const { actif, de, cible } = appui;
+  finirAppui();
+  if (actif && cible != null) deplacerPhoto(de, cible);
+});
+document.addEventListener("pointercancel", finirAppui);
+// L'appui long ne doit pas ouvrir le menu de l'image ni sélectionner du texte.
+document.addEventListener("contextmenu", (e) => { if (e.target.closest(".photo-carte")) e.preventDefault(); });

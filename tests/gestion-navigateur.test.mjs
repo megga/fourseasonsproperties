@@ -93,7 +93,7 @@ try {
   cas("seulement les biens de Genève", await page.evaluate(() => filtrer().every((b) => b.site === "geneve")));
 
   console.log("La version");
-  cas("le numéro de version est sous Réglages et Déconnexion", (await page.textContent("#version")).trim() === "V2.1.0");
+  cas("le numéro de version est sous Réglages et Déconnexion", (await page.textContent("#version")).trim() === await page.evaluate(() => VERSIONS[0].numero) && /^V\d+\.\d+\.\d+$/.test((await page.textContent("#version")).trim()));
   await page.click("#version");
   cas("il ouvre la page des versions, avec la date et les changements", (await page.textContent("h1.titre-page")).trim() === "Versions"
     && /20 novembre 2026/.test(await page.textContent(".version-bloc")) && (await page.locator(".nouveautes li").count()) > 3);
