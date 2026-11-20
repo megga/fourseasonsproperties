@@ -6007,7 +6007,7 @@
       "localite_slug": "conches",
       "categorie_slug": "villas",
       "transaction": "vente",
-      "prix": "Prix sur demande",
+      "prix": "CHF 8’300’000.-",
       "reference": "1693v",
       "accroche": "Nichée dans le quartier très recherché de Conches, cette villa d’exception se situe dans un environnement résidentiel paisible en bordure de forêt. Elle offre un grand espace de vie, complété par une généreuse terrasse de 300 m² avec piscine chauffée.",
       "description": [
@@ -6234,7 +6234,8 @@
           "The study corner and its dressing room",
           "The lower ground floor sitting room",
           "The garage"
-        ]
+        ],
+        "prix": "CHF 8,300,000"
       }
     },
     {
