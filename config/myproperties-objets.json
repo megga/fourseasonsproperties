@@ -106,7 +106,7 @@
       "en": {
         "nom": "Troinex",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists one property in Troinex. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists no properties in Troinex. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 62 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 61 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 122 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 121 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -6236,200 +6236,6 @@
           "The garage"
         ],
         "prix": "CHF 8,300,000"
-      }
-    },
-    {
-      "slug": "troinex-appartement-loft-deux-niveaux",
-      "titre": "Appartement de 338 m² en style loft sur deux niveaux",
-      "localite": "Troinex",
-      "adresse": "1256 Troinex",
-      "categorie": "Appartement",
-      "localite_slug": "troinex",
-      "categorie_slug": "appartements",
-      "transaction": "vente",
-      "prix": "CHF 4’490’000.-",
-      "reference": "4KUA-M2T9",
-      "accroche": "Cet appartement exclusif, aménagé en style loft sur deux niveaux, est idéalement situé à Troinex, à proximité du Vieux-Carouge. Sa position en bout d’immeuble, sans vis-à-vis, et sa hauteur sous plafond de sept mètres en font un bien rare.",
-      "description": [
-        [
-          "titre",
-          "Le premier niveau"
-        ],
-        [
-          "liste",
-          [
-            "Vaste séjour agrémenté d’une cheminée suspendue, sous sept mètres de hauteur",
-            "Salle à manger",
-            "Cuisine ouverte équipée de matériel haut de gamme avec îlot central",
-            "Deux chambres",
-            "Salle de douche à l’italienne et toilettes visiteurs",
-            "Buanderie"
-          ]
-        ],
-        [
-          "titre",
-          "L’étage"
-        ],
-        [
-          "liste",
-          [
-            "Élégante suite parentale avec salle de bains complète (baignoire et douche) et dressing",
-            "Seconde chambre avec salle de douche",
-            "Petite cuisine donnant accès à la terrasse de 85 m²"
-          ]
-        ],
-        "Deux garages fermés, une place de parking extérieure, une cave et deux caves à vin viennent compléter les prestations de cette propriété unique. La terrasse offre une vue imprenable sur le parc de la résidence."
-      ],
-      "cles": [
-        "338 m²",
-        "4",
-        "3",
-        "3"
-      ],
-      "details": [
-        [
-          "Type",
-          "Appartement en duplex"
-        ],
-        [
-          "Surface habitable",
-          "338 m²"
-        ],
-        [
-          "Surface de la terrasse",
-          "85 m²"
-        ],
-        [
-          "Pièces",
-          "7"
-        ],
-        [
-          "Chambres",
-          "4"
-        ],
-        [
-          "Garages fermés",
-          "2"
-        ],
-        [
-          "Parkings extérieurs",
-          "1"
-        ],
-        [
-          "Type de chauffage",
-          "Radiateur"
-        ],
-        [
-          "Énergie",
-          "Gaz"
-        ]
-      ],
-      "equipements": [
-        "chimney",
-        "kitchen",
-        "laundry",
-        "garage",
-        "heater",
-        "garden"
-      ],
-      "carte": "troinex-card.jpg",
-      "photos": [
-        [
-          "troinex-01.jpg",
-          "Le séjour en double hauteur et sa cheminée suspendue"
-        ],
-        [
-          "troinex-02.jpg",
-          "La salle à manger et sa vue sur le parc"
-        ],
-        [
-          "troinex-03.jpg",
-          "La terrasse et son salon d'extérieur"
-        ],
-        [
-          "troinex-04.jpg",
-          "La cuisine et son îlot central"
-        ],
-        [
-          "troinex-05.jpg",
-          "La cuisine ouverte sur le séjour"
-        ],
-        [
-          "troinex-06.jpg",
-          "Une chambre"
-        ],
-        [
-          "troinex-07.jpg",
-          "La salle de bains et sa baignoire îlot"
-        ],
-        [
-          "troinex-08.jpg",
-          "Le parc de la résidence"
-        ]
-      ],
-      "courtier": "gregory-lyonnet",
-      "en": {
-        "titre": "338 m² loft-style apartment on two levels",
-        "adresse": "1256 Troinex",
-        "prix": "CHF 4,490,000",
-        "accroche": "This exclusive apartment, laid out loft-style over two levels, is ideally placed in Troinex, close to Vieux-Carouge. Its position at the end of the building, with no overlooking, and its seven-metre ceiling height make it a rare property.",
-        "cles": [
-          "338 m²",
-          "4",
-          "3",
-          "3"
-        ],
-        "description": [
-          [
-            "titre",
-            "The first level"
-          ],
-          [
-            "liste",
-            [
-              "Vast living room with suspended fireplace, beneath seven metres of ceiling height",
-              "Dining room",
-              "Open kitchen fitted with high-end equipment and a central island",
-              "Two bedrooms",
-              "Walk-in shower room and guest WC",
-              "Laundry room"
-            ]
-          ],
-          [
-            "titre",
-            "The upper level"
-          ],
-          [
-            "liste",
-            [
-              "Elegant master suite with full bathroom (bath and shower) and dressing room",
-              "Second bedroom with shower room",
-              "Small kitchen giving access to the 85 m² terrace"
-            ]
-          ],
-          "Two closed garages, an outdoor parking space, a cellar and two wine cellars complete the appointments of this singular property. The terrace enjoys an uninterrupted view over the residence's grounds."
-        ],
-        "details": [
-          null,
-          "338 m²",
-          "85 m²",
-          "7",
-          "4",
-          "2",
-          "1",
-          null,
-          null
-        ],
-        "photos": [
-          "The double-height living room and its suspended fireplace",
-          "The dining room and its view over the grounds",
-          "The terrace and its outdoor seating",
-          "The kitchen and its central island",
-          "The kitchen open to the living room",
-          "A bedroom",
-          "The bathroom and its freestanding bath",
-          "The residence's grounds"
-        ]
       }
     },
     {
@@ -53058,6 +52864,200 @@
           "The Geneva countryside seen from the property",
           "The residence seen from the street",
           "The balconies and the south façade"
+        ]
+      }
+    },
+    {
+      "slug": "troinex-appartement-loft-deux-niveaux",
+      "titre": "Appartement de 338 m² en style loft sur deux niveaux",
+      "localite": "Troinex",
+      "adresse": "1256 Troinex",
+      "categorie": "Appartement",
+      "localite_slug": "troinex",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "prix": "CHF 4’490’000.-",
+      "reference": "4KUA-M2T9",
+      "accroche": "Cet appartement exclusif, aménagé en style loft sur deux niveaux, est idéalement situé à Troinex, à proximité du Vieux-Carouge. Sa position en bout d’immeuble, sans vis-à-vis, et sa hauteur sous plafond de sept mètres en font un bien rare.",
+      "description": [
+        [
+          "titre",
+          "Le premier niveau"
+        ],
+        [
+          "liste",
+          [
+            "Vaste séjour agrémenté d’une cheminée suspendue, sous sept mètres de hauteur",
+            "Salle à manger",
+            "Cuisine ouverte équipée de matériel haut de gamme avec îlot central",
+            "Deux chambres",
+            "Salle de douche à l’italienne et toilettes visiteurs",
+            "Buanderie"
+          ]
+        ],
+        [
+          "titre",
+          "L’étage"
+        ],
+        [
+          "liste",
+          [
+            "Élégante suite parentale avec salle de bains complète (baignoire et douche) et dressing",
+            "Seconde chambre avec salle de douche",
+            "Petite cuisine donnant accès à la terrasse de 85 m²"
+          ]
+        ],
+        "Deux garages fermés, une place de parking extérieure, une cave et deux caves à vin viennent compléter les prestations de cette propriété unique. La terrasse offre une vue imprenable sur le parc de la résidence."
+      ],
+      "cles": [
+        "338 m²",
+        "4",
+        "3",
+        "3"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement en duplex"
+        ],
+        [
+          "Surface habitable",
+          "338 m²"
+        ],
+        [
+          "Surface de la terrasse",
+          "85 m²"
+        ],
+        [
+          "Pièces",
+          "7"
+        ],
+        [
+          "Chambres",
+          "4"
+        ],
+        [
+          "Garages fermés",
+          "2"
+        ],
+        [
+          "Parkings extérieurs",
+          "1"
+        ],
+        [
+          "Type de chauffage",
+          "Radiateur"
+        ],
+        [
+          "Énergie",
+          "Gaz"
+        ]
+      ],
+      "equipements": [
+        "chimney",
+        "kitchen",
+        "laundry",
+        "garage",
+        "heater",
+        "garden"
+      ],
+      "carte": "troinex-card.jpg",
+      "photos": [
+        [
+          "troinex-01.jpg",
+          "Le séjour en double hauteur et sa cheminée suspendue"
+        ],
+        [
+          "troinex-02.jpg",
+          "La salle à manger et sa vue sur le parc"
+        ],
+        [
+          "troinex-03.jpg",
+          "La terrasse et son salon d'extérieur"
+        ],
+        [
+          "troinex-04.jpg",
+          "La cuisine et son îlot central"
+        ],
+        [
+          "troinex-05.jpg",
+          "La cuisine ouverte sur le séjour"
+        ],
+        [
+          "troinex-06.jpg",
+          "Une chambre"
+        ],
+        [
+          "troinex-07.jpg",
+          "La salle de bains et sa baignoire îlot"
+        ],
+        [
+          "troinex-08.jpg",
+          "Le parc de la résidence"
+        ]
+      ],
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "338 m² loft-style apartment on two levels",
+        "adresse": "1256 Troinex",
+        "prix": "CHF 4,490,000",
+        "accroche": "This exclusive apartment, laid out loft-style over two levels, is ideally placed in Troinex, close to Vieux-Carouge. Its position at the end of the building, with no overlooking, and its seven-metre ceiling height make it a rare property.",
+        "cles": [
+          "338 m²",
+          "4",
+          "3",
+          "3"
+        ],
+        "description": [
+          [
+            "titre",
+            "The first level"
+          ],
+          [
+            "liste",
+            [
+              "Vast living room with suspended fireplace, beneath seven metres of ceiling height",
+              "Dining room",
+              "Open kitchen fitted with high-end equipment and a central island",
+              "Two bedrooms",
+              "Walk-in shower room and guest WC",
+              "Laundry room"
+            ]
+          ],
+          [
+            "titre",
+            "The upper level"
+          ],
+          [
+            "liste",
+            [
+              "Elegant master suite with full bathroom (bath and shower) and dressing room",
+              "Second bedroom with shower room",
+              "Small kitchen giving access to the 85 m² terrace"
+            ]
+          ],
+          "Two closed garages, an outdoor parking space, a cellar and two wine cellars complete the appointments of this singular property. The terrace enjoys an uninterrupted view over the residence's grounds."
+        ],
+        "details": [
+          null,
+          "338 m²",
+          "85 m²",
+          "7",
+          "4",
+          "2",
+          "1",
+          null,
+          null
+        ],
+        "photos": [
+          "The double-height living room and its suspended fireplace",
+          "The dining room and its view over the grounds",
+          "The terrace and its outdoor seating",
+          "The kitchen and its central island",
+          "The kitchen open to the living room",
+          "A bedroom",
+          "The bathroom and its freestanding bath",
+          "The residence's grounds"
         ]
       }
     }
