@@ -6247,7 +6247,7 @@
       "localite_slug": "satigny",
       "categorie_slug": "villas",
       "transaction": "vente",
-      "prix": "Prix sur demande",
+      "prix": "CHF 49’000’000.-",
       "reference": "7BHJ-9VH5",
       "accroche": "Un spectaculaire château du XVIIIᵉ siècle, discrètement posé au milieu des vignes, avec des vues étendues sur le Salève, la ville de Genève et les Alpes. Cette élégante demeure a fait l’objet d’une restauration de neuf ans et réunit aujourd’hui tout le confort moderne sans rien perdre de la majesté voulue par ses bâtisseurs.",
       "description": [
@@ -6580,7 +6580,8 @@
         "documents": [
           "Brochure",
           "DOC-20250422-WA0013."
-        ]
+        ],
+        "prix": "CHF 49,000,000"
       },
       "documents": [
         [
