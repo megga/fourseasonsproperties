@@ -94,7 +94,7 @@
       "en": {
         "nom": "Corsier",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists one property in Corsier. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists no properties in Corsier. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 63 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 62 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 123 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 122 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -6429,225 +6429,6 @@
           "A bedroom",
           "The bathroom and its freestanding bath",
           "The residence's grounds"
-        ]
-      }
-    },
-    {
-      "slug": "corsier-duplex-vue-campagne",
-      "titre": "Grand appartement en duplex avec vue",
-      "localite": "Corsier",
-      "adresse": "1246 Corsier",
-      "categorie": "Appartement",
-      "localite_slug": "corsier",
-      "categorie_slug": "appartements",
-      "transaction": "vente",
-      "prix": "CHF 4’500’000.-",
-      "reference": "Q7SY-2742",
-      "accroche": "Cet élégant appartement en duplex, construit en 2013, offre un confort haut de gamme dans un cadre verdoyant et villageois. Sans vis-à-vis, ses volumes généreux et ses finitions soignées créent une atmosphère chaleureuse et contemporaine.",
-      "description": [
-        [
-          "titre",
-          "Le rez-de-chaussée"
-        ],
-        [
-          "liste",
-          [
-            "Vaste séjour double baigné de lumière grâce à de grandes baies vitrées",
-            "Salle à manger et cuisine moderne parfaitement équipée",
-            "Grande chambre, divisible en deux, ou bureau selon les besoins",
-            "Salle d’eau"
-          ]
-        ],
-        [
-          "titre",
-          "L’étage inférieur"
-        ],
-        [
-          "liste",
-          [
-            "Chambre principale avec dressing, salle de bains et accès à la terrasse et au jardin",
-            "Deux chambres supplémentaires",
-            "Deux élégantes salles de bains"
-          ]
-        ],
-        "La distribution sur deux niveaux permet une séparation idéale entre les espaces de vie et les espaces de nuit. Situé en plein cœur du village de Corsier, le bien bénéficie d’un environnement calme et authentique, à proximité immédiate des commerces, des écoles et des transports. Deux places de parking intérieures sont disponibles en supplément, pour un montant total de CHF 100’000.-."
-      ],
-      "cles": [
-        "360 m²",
-        "5",
-        "4",
-        "2"
-      ],
-      "details": [
-        [
-          "Type",
-          "Appartement en duplex"
-        ],
-        [
-          "Surface habitable",
-          "360 m²"
-        ],
-        [
-          "Pièces",
-          "7"
-        ],
-        [
-          "Chambres",
-          "5"
-        ],
-        [
-          "Salles de bains",
-          "4"
-        ],
-        [
-          "Parkings intérieurs",
-          "2 en supplément, CHF 100’000.-"
-        ],
-        [
-          "Année de construction",
-          "2013"
-        ]
-      ],
-      "equipements": [
-        "kitchen",
-        "garden",
-        "heater",
-        "garage",
-        "elevator"
-      ],
-      "carte": "corsier-card.jpg",
-      "photos": [
-        [
-          "corsier-01.jpg",
-          "Le séjour et sa vue sur la campagne"
-        ],
-        [
-          "corsier-02.jpg",
-          "Le salon ouvert sur la salle à manger"
-        ],
-        [
-          "corsier-03.jpg",
-          "Le séjour et son coin lecture"
-        ],
-        [
-          "corsier-04.jpg",
-          "Les réceptions et leur cheminée de marbre"
-        ],
-        [
-          "corsier-05.jpg",
-          "La cuisine ouverte sur le séjour"
-        ],
-        [
-          "corsier-06.jpg",
-          "Le bureau et sa bibliothèque"
-        ],
-        [
-          "corsier-07.jpg",
-          "Une chambre ouverte sur le jardin"
-        ],
-        [
-          "corsier-08.jpg",
-          "La seconde chambre"
-        ],
-        [
-          "corsier-09.jpg",
-          "Le dressing sur mesure"
-        ],
-        [
-          "corsier-10.jpg",
-          "La salle d'eau en marbre gris"
-        ],
-        [
-          "corsier-11.jpg",
-          "La salle de bains et sa douche à l'italienne"
-        ],
-        [
-          "corsier-12.jpg",
-          "Les façades et le jardin"
-        ],
-        [
-          "corsier-13.jpg",
-          "Le jardin privatif et sa terrasse"
-        ],
-        [
-          "corsier-14.jpg",
-          "La campagne genevoise depuis le bien"
-        ],
-        [
-          "corsier-15.jpg",
-          "La résidence vue de la rue"
-        ],
-        [
-          "corsier-16.jpg",
-          "Les balcons et la façade sud"
-        ]
-      ],
-      "courtier": "gregory-lyonnet",
-      "en": {
-        "titre": "Large duplex apartment with a view",
-        "adresse": "1246 Corsier",
-        "prix": "CHF 4,500,000",
-        "accroche": "This elegant duplex apartment, built in 2013, offers high-end comfort in a green village setting. With no overlooking, its generous volumes and careful finishes create a warm, contemporary atmosphere.",
-        "cles": [
-          "360 m²",
-          "5",
-          "4",
-          "2"
-        ],
-        "description": [
-          [
-            "titre",
-            "The ground floor"
-          ],
-          [
-            "liste",
-            [
-              "Vast double living room bathed in light through large picture windows",
-              "Dining room and modern, fully fitted kitchen",
-              "Large bedroom, divisible in two, or study as required",
-              "Shower room"
-            ]
-          ],
-          [
-            "titre",
-            "The lower floor"
-          ],
-          [
-            "liste",
-            [
-              "Principal bedroom with dressing room, bathroom and access to the terrace and the garden",
-              "Two further bedrooms",
-              "Two elegant bathrooms"
-            ]
-          ],
-          "The layout over two levels gives an ideal separation between living and sleeping areas. In the very heart of the village of Corsier, the property enjoys a calm and authentic setting, immediately close to shops, schools and transport. Two indoor parking spaces are available in addition, for a total of CHF 100,000."
-        ],
-        "details": [
-          null,
-          "360 m²",
-          "7",
-          "5",
-          "4",
-          "2 in addition, CHF 100,000",
-          "2013"
-        ],
-        "photos": [
-          "The living room and its view over the countryside",
-          "The drawing room open to the dining room",
-          "The living room and its reading corner",
-          "The reception rooms and their marble fireplace",
-          "The kitchen open to the living room",
-          "The study and its library",
-          "A bedroom opening onto the garden",
-          "The second bedroom",
-          "The bespoke dressing room",
-          "The grey marble shower room",
-          "The bathroom and its walk-in shower",
-          "The façades and the garden",
-          "The private garden and its terrace",
-          "The Geneva countryside seen from the property",
-          "The residence seen from the street",
-          "The balconies and the south façade"
         ]
       }
     },
@@ -53056,6 +52837,227 @@
           "The residence in its grounds",
           "One of the two ancillary residential buildings",
           "The hall and its enfilade towards the drawing room"
+        ]
+      }
+    }
+  ],
+  "masquees": [
+    {
+      "slug": "corsier-duplex-vue-campagne",
+      "titre": "Grand appartement en duplex avec vue",
+      "localite": "Corsier",
+      "adresse": "1246 Corsier",
+      "categorie": "Appartement",
+      "localite_slug": "corsier",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "prix": "CHF 4’500’000.-",
+      "reference": "Q7SY-2742",
+      "accroche": "Cet élégant appartement en duplex, construit en 2013, offre un confort haut de gamme dans un cadre verdoyant et villageois. Sans vis-à-vis, ses volumes généreux et ses finitions soignées créent une atmosphère chaleureuse et contemporaine.",
+      "description": [
+        [
+          "titre",
+          "Le rez-de-chaussée"
+        ],
+        [
+          "liste",
+          [
+            "Vaste séjour double baigné de lumière grâce à de grandes baies vitrées",
+            "Salle à manger et cuisine moderne parfaitement équipée",
+            "Grande chambre, divisible en deux, ou bureau selon les besoins",
+            "Salle d’eau"
+          ]
+        ],
+        [
+          "titre",
+          "L’étage inférieur"
+        ],
+        [
+          "liste",
+          [
+            "Chambre principale avec dressing, salle de bains et accès à la terrasse et au jardin",
+            "Deux chambres supplémentaires",
+            "Deux élégantes salles de bains"
+          ]
+        ],
+        "La distribution sur deux niveaux permet une séparation idéale entre les espaces de vie et les espaces de nuit. Situé en plein cœur du village de Corsier, le bien bénéficie d’un environnement calme et authentique, à proximité immédiate des commerces, des écoles et des transports. Deux places de parking intérieures sont disponibles en supplément, pour un montant total de CHF 100’000.-."
+      ],
+      "cles": [
+        "360 m²",
+        "5",
+        "4",
+        "2"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement en duplex"
+        ],
+        [
+          "Surface habitable",
+          "360 m²"
+        ],
+        [
+          "Pièces",
+          "7"
+        ],
+        [
+          "Chambres",
+          "5"
+        ],
+        [
+          "Salles de bains",
+          "4"
+        ],
+        [
+          "Parkings intérieurs",
+          "2 en supplément, CHF 100’000.-"
+        ],
+        [
+          "Année de construction",
+          "2013"
+        ]
+      ],
+      "equipements": [
+        "kitchen",
+        "garden",
+        "heater",
+        "garage",
+        "elevator"
+      ],
+      "carte": "corsier-card.jpg",
+      "photos": [
+        [
+          "corsier-01.jpg",
+          "Le séjour et sa vue sur la campagne"
+        ],
+        [
+          "corsier-02.jpg",
+          "Le salon ouvert sur la salle à manger"
+        ],
+        [
+          "corsier-03.jpg",
+          "Le séjour et son coin lecture"
+        ],
+        [
+          "corsier-04.jpg",
+          "Les réceptions et leur cheminée de marbre"
+        ],
+        [
+          "corsier-05.jpg",
+          "La cuisine ouverte sur le séjour"
+        ],
+        [
+          "corsier-06.jpg",
+          "Le bureau et sa bibliothèque"
+        ],
+        [
+          "corsier-07.jpg",
+          "Une chambre ouverte sur le jardin"
+        ],
+        [
+          "corsier-08.jpg",
+          "La seconde chambre"
+        ],
+        [
+          "corsier-09.jpg",
+          "Le dressing sur mesure"
+        ],
+        [
+          "corsier-10.jpg",
+          "La salle d'eau en marbre gris"
+        ],
+        [
+          "corsier-11.jpg",
+          "La salle de bains et sa douche à l'italienne"
+        ],
+        [
+          "corsier-12.jpg",
+          "Les façades et le jardin"
+        ],
+        [
+          "corsier-13.jpg",
+          "Le jardin privatif et sa terrasse"
+        ],
+        [
+          "corsier-14.jpg",
+          "La campagne genevoise depuis le bien"
+        ],
+        [
+          "corsier-15.jpg",
+          "La résidence vue de la rue"
+        ],
+        [
+          "corsier-16.jpg",
+          "Les balcons et la façade sud"
+        ]
+      ],
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "Large duplex apartment with a view",
+        "adresse": "1246 Corsier",
+        "prix": "CHF 4,500,000",
+        "accroche": "This elegant duplex apartment, built in 2013, offers high-end comfort in a green village setting. With no overlooking, its generous volumes and careful finishes create a warm, contemporary atmosphere.",
+        "cles": [
+          "360 m²",
+          "5",
+          "4",
+          "2"
+        ],
+        "description": [
+          [
+            "titre",
+            "The ground floor"
+          ],
+          [
+            "liste",
+            [
+              "Vast double living room bathed in light through large picture windows",
+              "Dining room and modern, fully fitted kitchen",
+              "Large bedroom, divisible in two, or study as required",
+              "Shower room"
+            ]
+          ],
+          [
+            "titre",
+            "The lower floor"
+          ],
+          [
+            "liste",
+            [
+              "Principal bedroom with dressing room, bathroom and access to the terrace and the garden",
+              "Two further bedrooms",
+              "Two elegant bathrooms"
+            ]
+          ],
+          "The layout over two levels gives an ideal separation between living and sleeping areas. In the very heart of the village of Corsier, the property enjoys a calm and authentic setting, immediately close to shops, schools and transport. Two indoor parking spaces are available in addition, for a total of CHF 100,000."
+        ],
+        "details": [
+          null,
+          "360 m²",
+          "7",
+          "5",
+          "4",
+          "2 in addition, CHF 100,000",
+          "2013"
+        ],
+        "photos": [
+          "The living room and its view over the countryside",
+          "The drawing room open to the dining room",
+          "The living room and its reading corner",
+          "The reception rooms and their marble fireplace",
+          "The kitchen open to the living room",
+          "The study and its library",
+          "A bedroom opening onto the garden",
+          "The second bedroom",
+          "The bespoke dressing room",
+          "The grey marble shower room",
+          "The bathroom and its walk-in shower",
+          "The façades and the garden",
+          "The private garden and its terrace",
+          "The Geneva countryside seen from the property",
+          "The residence seen from the street",
+          "The balconies and the south façade"
         ]
       }
     }
