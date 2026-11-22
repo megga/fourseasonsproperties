@@ -197,6 +197,27 @@ cas("la fiche s'ouvre sans rien, la grille n'est plus marquée", (await site(`/p
 const relu = (await gestion("/api/gestion/acces", { entetes: greg })).corps;
 cas("les mots de passe des biens restent, pour la prochaine fois", relu.cles[DEUX] === MDP_DEUX && relu.verrous.geneve === false);
 
+console.log("\ntrop d'essais");
+await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
+oublierAcces();
+const MDP_UN_ICI = (await gestion("/api/gestion/acces", { entetes: greg })).corps.cles[UN];
+const essai = (ip, pass, json = false) => worker.fetch(new Request(SITE_CH + "/__acces", { method: "POST",
+  headers: { "CF-Connecting-IP": ip, ...(json ? { Accept: "application/json" } : {}) }, body: new URLSearchParams({ pass, path: `/property/${UN}` }) }), env());
+for (let i = 0; i < 10; i++) await essai("198.51.100.7", "Faux-" + i);
+const bloque = await essai("198.51.100.7", MDP_UN_ICI);
+cas("dix mauvais mots de passe ferment les biens à cette adresse, même au bon", bloque.status === 429 && !bloque.headers.get("Set-Cookie"));
+cas("sur la carte aussi : 429 en JSON", (await essai("198.51.100.7", MDP_UN_ICI, true)).status === 429);
+cas("une autre adresse entre toujours", (await essai("198.51.100.8", MDP_UN_ICI)).status === 303);
+cas("les adresses ne sont gardées que hachées", !new TextDecoder().decode(R2.objets.get("acces/biens-essais.json").octets).includes("198.51"));
+await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
+await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
+oublierAcces();
+const duSite = await essai("198.51.100.7", "preversion");
+cas("bloquée pour les biens, cette adresse entre encore le mot de passe du site depuis une fiche", duSite.status === 303 && (duSite.headers.get("Set-Cookie") || "").startsWith("mp_acces="));
+await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
+oublierAcces();
+R2.objets.delete("acces/biens-essais.json");
+
 console.log("\nun bien renommé (le château de Satigny)");
 const { RENOMMES, reprendreAnciens, slugActuel } = await import(pathToFileURL(path.join(SITE, "gestion", "renommes.mjs")));
 const [ANCIEN, NOUVEAU] = Object.entries(RENOMMES)[0];

@@ -216,7 +216,7 @@
       window.location.href = carte.href;
       return;
     }
-    erreur.textContent = r && r.status === 401 ? "Incorrect password." : "Unavailable. Try again later.";
+    erreur.textContent = r && r.status === 401 ? "Incorrect password." : r && r.status === 429 ? "Too many attempts. Try again later." : "Unavailable. Try again later.";
     erreur.hidden = false;
     champ.select();
   }
