@@ -4252,15 +4252,15 @@
         "garden",
         "heater"
       ],
-      "carte": "cologny-rive-gauche-02.jpg",
+      "carte": "cologny-rive-gauche-01.jpg",
       "photos": [
-        [
-          "cologny-rive-gauche-02.jpg",
-          "La piscine et la vue sur le lac"
-        ],
         [
           "cologny-rive-gauche-01.jpg",
           "La façade principale et son jardin"
+        ],
+        [
+          "cologny-rive-gauche-02.jpg",
+          "La piscine et la vue sur le lac"
         ],
         [
           "cologny-rive-gauche-03.jpg",
@@ -4335,8 +4335,8 @@
           null
         ],
         "photos": [
-          "The pool and the view over the lake",
           "The main façade and its garden",
+          "The pool and the view over the lake",
           "The living room and its arched windows onto the lake",
           "The kitchen and its island",
           "The serving kitchen and its storage",
