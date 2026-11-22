@@ -52710,7 +52710,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "geneve-appartement-lumineux-avec-terrasse-a-champel-champel-eugene-pittard-nm19.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
       "transaction": "location",
@@ -52751,7 +52756,9 @@
           "1"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 6,600 / month"
       }
     }
