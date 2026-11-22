@@ -359,6 +359,11 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
   .f-champs{grid-template-columns:minmax(0,1fr)}
   .c1,.c2{grid-column:1 / -1}
 }
+/* La fiche d'un contact sur téléphone : les champs courts deux par deux (22.11.2026). */
+@media (max-width:560px){
+  .fenetre-contact .f-champs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fenetre-contact .c1{grid-column:span 1}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .extrait{padding:10px 14px;border-radius:14px;background:var(--glace);margin:0 0 10px;max-width:640px}
 .extrait.envoye{background:var(--sable);margin-left:auto}
@@ -385,7 +390,8 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .contact-faits,.contact-tout{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px 22px}
 .contact-faits>div,.contact-tout>div{display:grid;gap:2px;min-width:0}
 .contact-faits .lab,.contact-tout .lab{font-size:var(--t-13);letter-spacing:.06em;text-transform:uppercase;opacity:.6}
-.contact-tout .rech-bien,.contact-tout .contacts-suite{grid-column:1 / -1}
+.contact-tout .rech-bien,.contact-tout .contacts-suite,.contact-tout .contact-envoi{grid-column:1 / -1}
+.contact-faits .val,.contact-tout .val{overflow-wrap:anywhere}
 .contact-pied{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .lien-tout,.contacts-suite{border:0;background:none;padding:6px 0;color:var(--bleu);font:inherit;cursor:pointer}
 .contacts-suite{display:block;margin:12px auto 0}
