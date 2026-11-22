@@ -5,6 +5,8 @@ const renovation = () => document.querySelectorAll(".r-plus").forEach((x) => { x
 Object.assign(A, {
   "c-filtre": (v) => { S.contacts.filtre = v; S.contacts.n = 30; rendreGarder(); },
   "c-plus": () => { S.contacts.n += 30; $("#contacts-liste").innerHTML = listeContacts(); },
+  "c-ouvrir": (v) => { S.ouverte = v; S.contacts.tout = null; rendre(); window.scrollTo(0, 0); },
+  "c-retour": () => { S.ouverte = null; S.contacts.tout = null; rendre(); },
   "c-tout": (v) => { S.contacts.tout = S.contacts.tout === v ? null : v; rendreGarder(); },
   deplier: (v) => { S.ouverte = S.ouverte === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
   // La fiche d'une recherche, avec les colonnes de Greg (vocal du 22.11.2026) : le client, le bien, le budget, les

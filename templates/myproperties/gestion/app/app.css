@@ -386,7 +386,10 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .puce-relance{background:var(--nuit);color:var(--blanc)}
 .puce-en-attente,.puce-suspendue{background:var(--sable)}
 .puce-conclue{opacity:.6}
-.contact-corps{display:grid;gap:16px}
+.contact-corps{display:grid;gap:22px;margin-top:6px}
+.contact-phrase{margin-top:8px}
+.titre-contact{font-size:var(--t-54);line-height:1.05}
+@media (max-width:560px){.titre-contact{font-size:40px}}
 .contact-faits,.contact-tout{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px 22px}
 .contact-faits>div,.contact-tout>div{display:grid;gap:2px;min-width:0}
 .contact-faits .lab,.contact-tout .lab{font-size:var(--t-13);letter-spacing:.06em;text-transform:uppercase;opacity:.6}

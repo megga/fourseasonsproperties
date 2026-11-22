@@ -321,9 +321,14 @@ try {
   await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-communes", "Cologny"); await page.fill("#r-max", "9000000");
   await page.click('[data-k="types"][data-v="villa"]');
   await page.click('[data-a="recherche-ok"]');
+  await page.locator(".contact-faits").waitFor();
+  cas("ouvert, le contact a sa page : lui seul, quatre faits au plus, le reste derrière « Tout voir »",
+    (await page.textContent("h1.titre-page")).trim() === "Jeanne Martin" && await page.locator(".contact").count() === 0
+    && await page.locator(".contact-faits > div").count() <= 4 && await page.locator(".contact-tout").count() === 0
+    && await page.locator('.contact-pied [data-a="recherche-suppr"]').count() === 1);
+  await page.click('[data-a="c-retour"]');
   await page.locator(".contact").first().waitFor();
-  cas("la ligne du contact : son nom et une phrase courte", /Jeanne Martin/.test(await page.textContent(".contact .rech-nom")) && /Villa à Cologny, 9 M CHF/.test(await page.textContent(".contact .rech-tete .sous")));
-  cas("ouvert : quatre faits au plus, le reste derrière « Tout voir »", await page.locator(".contact-faits > div").count() <= 4 && await page.locator(".contact-tout").count() === 0);
+  cas("« ← Contacts » ramène à la liste : son nom et une phrase courte", /Jeanne Martin/.test(await page.textContent(".contact .rech-nom")) && /Villa à Cologny, 9 M CHF/.test(await page.textContent(".contact .rech-tete .sous")));
   await page.fill("#contacts-q", "zzz");
   cas("la recherche filtre la liste et cache les filtres", /Aucun contact ne correspond/.test(await page.textContent("#contacts-liste")) && await page.locator(".contacts-filtres").isHidden());
   await page.fill("#contacts-q", "");

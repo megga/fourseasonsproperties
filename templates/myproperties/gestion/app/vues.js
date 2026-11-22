@@ -139,6 +139,11 @@ const panneau = (titre, n, action, libelle, contenu) => `<section class="panneau
 
 /* Recherches et activité d'Alix */
 function vueRecherches() {
+  // Un contact ouvert a sa page à lui : rien d'autre que lui (Julien, 22.11.2026).
+  const ouvert = RECHERCHES.find((r) => r.id === S.ouverte);
+  if (ouvert) return `<button type="button" class="retour" data-a="c-retour">← Contacts</button>
+    <div class="contacts-tete"><h1 class="titre-page titre-contact">${esc(ouvert.nom)}</h1>${puceContact(ouvert)}</div>
+    <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${contactOuvert(ouvert)}`;
   const f = filtreContacts(), nb = (k) => RECHERCHES.filter((r) => dansFiltre(r, k)).length;
   return `<div class="contacts-tete"><h1 class="titre-page"><em>Contacts</em></h1><button type="button" class="btn contacts-nouveau" data-a="recherche-form" aria-label="Nouveau contact"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
   ${RECHERCHES.length ? `<input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher" aria-label="Chercher un contact">
@@ -151,12 +156,12 @@ function listeContacts() {
   if (!tous.length) return `<div class="vide">${S.contacts.q ? "Aucun contact ne correspond." : "Aucun contact ici."}</div>`;
   return vus.map(ligneContact).join("") + (reste ? `<button type="button" class="contacts-suite" data-a="c-plus">Voir les ${Math.min(reste, 30)} suivants</button>` : "");
 }
-function ligneContact(r) {
-  const o = S.ouverte === r.id;
-  const puce = r.statut === "en-attente" || r.statut === "suspendue" || r.statut === "conclue" ? `<span class="puce puce-${r.statut}">${STATUT_NOM[r.statut]}</span>`
+function puceContact(r) {
+  return r.statut === "en-attente" || r.statut === "suspendue" || r.statut === "conclue" ? `<span class="puce puce-${r.statut}">${STATUT_NOM[r.statut]}</span>`
     : r.relance ? `<span class="puce${aRelancer(r) ? " puce-relance" : ""}">${dateCourte(r.relance)}</span>` : "";
-  return `<div class="rech-item contact"><button type="button" class="rech-tete" data-a="deplier" data-v="${r.id}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(phraseContact(r))}</span></span>${puce}</button>
-    ${o ? contactOuvert(r) : ""}</div>`;
+}
+function ligneContact(r) {
+  return `<div class="rech-item contact"><button type="button" class="rech-tete" data-a="c-ouvrir" data-v="${r.id}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(phraseContact(r))}</span></span>${puceContact(r)}</button></div>`;
 }
 // Un contact ouvert : quatre faits ; le reste derrière « Tout voir ».
 function contactOuvert(r) {
