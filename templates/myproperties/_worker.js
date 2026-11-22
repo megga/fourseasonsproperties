@@ -53,65 +53,7 @@ import { CHEMIN_CADENAS, DOSSIER_CARTES, cadenasSite, ficheDe, lireCaches, sansB
 // Il se refait à partir des annonces marquées "prive" dans
 // config/myproperties-objets.json : un bien ne peut donc pas être publié off-market
 // en oubliant de le protéger ici.
-const BIENS_PROTEGES = [
-  {
-    "chemin": "/property/marbella-villa-liora",
-    "cle": "MARBELLA_VILLA_LIORA",
-    "photos": [
-      "/images/marbella-villa-liora-01.jpg",
-      "/images/marbella-villa-liora-02.jpg",
-      "/images/marbella-villa-liora-03.jpg",
-      "/images/marbella-villa-liora-04.jpg",
-      "/images/marbella-villa-liora-05.jpg",
-      "/images/marbella-villa-liora-06.jpg",
-      "/images/marbella-villa-liora-07.jpg",
-      "/images/marbella-villa-liora-08.jpg",
-      "/images/marbella-villa-liora-09.jpg",
-      "/images/marbella-villa-liora-10.jpg",
-      "/images/marbella-villa-liora-11.jpg",
-      "/images/marbella-villa-liora-12.jpg",
-      "/images/marbella-villa-liora-13.jpg",
-      "/images/marbella-villa-liora-14.jpg",
-      "/images/marbella-villa-liora-15.jpg",
-      "/images/marbella-villa-liora-16.jpg",
-      "/images/marbella-villa-liora-17.jpg",
-      "/images/marbella-villa-liora-18.jpg",
-      "/images/marbella-villa-liora-19.jpg",
-      "/images/marbella-villa-liora-20.jpg",
-      "/images/marbella-villa-liora-21.jpg",
-      "/images/marbella-villa-liora-22.jpg",
-      "/images/marbella-villa-liora-23.jpg",
-      "/images/marbella-villa-liora-24.jpg",
-      "/images/marbella-villa-liora-25.jpg",
-      "/images/marbella-villa-liora-26.jpg",
-      "/images/marbella-villa-liora-27.jpg",
-      "/images/marbella-villa-liora-28.jpg",
-      "/images/marbella-villa-liora-29.jpg",
-      "/images/marbella-villa-liora-30.jpg",
-      "/images/marbella-villa-liora-31.jpg",
-      "/images/marbella-villa-liora-32.jpg",
-      "/images/marbella-villa-liora-33.jpg",
-      "/images/marbella-villa-liora-34.jpg",
-      "/images/marbella-villa-liora-35.jpg",
-      "/images/marbella-villa-liora-36.jpg",
-      "/images/marbella-villa-liora-37.jpg",
-      "/images/marbella-villa-liora-38.jpg",
-      "/images/marbella-villa-liora-39.jpg",
-      "/images/marbella-villa-liora-40.jpg",
-      "/images/marbella-villa-liora-41.jpg",
-      "/images/marbella-villa-liora-42.jpg",
-      "/images/marbella-villa-liora-43.jpg",
-      "/images/marbella-villa-liora-44.jpg",
-      "/images/marbella-villa-liora-45.jpg",
-      "/images/marbella-villa-liora-46.jpg",
-      "/images/marbella-villa-liora-47.jpg",
-      "/images/marbella-villa-liora-plan-1.jpg",
-      "/images/marbella-villa-liora-plan-2.jpg",
-      "/images/marbella-villa-liora-card.jpg",
-      "/videos/marbella-villa-liora.mp4"
-    ]
-  }
-];
+const BIENS_PROTEGES = [];
 // ─── FIN DU BLOC GÉNÉRÉ ───
 
 const CHEMIN_AUTH = "/__acces";
