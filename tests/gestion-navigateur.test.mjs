@@ -96,7 +96,7 @@ try {
   cas("le numéro de version est sous Réglages et Déconnexion", (await page.textContent("#version")).trim() === await page.evaluate(() => VERSIONS[0].numero) && /^V\d+\.\d+\.\d+$/.test((await page.textContent("#version")).trim()));
   await page.click("#version");
   cas("il ouvre la page des versions, avec la date et les changements", (await page.textContent("h1.titre-page")).trim() === "Versions"
-    && /20 novembre 2026/.test(await page.textContent(".version-bloc")) && (await page.locator(".nouveautes li").count()) > 3);
+    && (await page.textContent(".version-bloc")).includes(await page.evaluate(() => VERSIONS[0].date)) && (await page.locator(".nouveautes li").count()) > 3);
   await page.click('#nav [data-a="aller-site"][data-v="geneve"]');
 
   console.log("Les sites");

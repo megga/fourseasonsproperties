@@ -2,6 +2,14 @@
 // dit, pour chacune, sa date et ce qui a changé. Une version de plus : une entrée en tête de la liste.
 const VERSIONS = [
   {
+    numero: "V2.2.1",
+    date: "22 novembre 2026",
+    changements: [
+      "Alix sort de nouveau les photos d’une plaquette PDF, quel que soit le logiciel qui l’a faite.",
+      "Elle les sort aussi d’un PDF protégé contre la copie ; s’il faut un mot de passe pour l’ouvrir, elle le dit.",
+    ],
+  },
+  {
     numero: "V2.2.0",
     date: "20 novembre 2026",
     changements: [
