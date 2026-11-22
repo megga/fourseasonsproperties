@@ -323,8 +323,12 @@
         "kitchen",
         "lockpad"
       ],
-      "carte": "cologny-card.jpg",
+      "carte": "cologny-10-reception.jpg",
       "photos": [
+        [
+          "cologny-10-reception.jpg",
+          "Les réceptions aux hauteurs sous plafond généreuses"
+        ],
         [
           "cologny-01-vue-lac.jpg",
           "Vue sur le lac et la rade depuis la propriété"
@@ -360,10 +364,6 @@
         [
           "cologny-09-salon-cheminee.jpg",
           "Le salon de réception et sa cheminée"
-        ],
-        [
-          "cologny-10-reception.jpg",
-          "Les réceptions aux hauteurs sous plafond généreuses"
         ],
         [
           "cologny-11-chambre-vue-lac.jpg",
@@ -428,6 +428,7 @@
           "1984"
         ],
         "photos": [
+          "The reception rooms and their generous ceiling heights",
           "The lake and the bay seen from the property",
           "The mature grounds opening onto the lake",
           "Aerial view of the residence and its grounds",
@@ -437,7 +438,6 @@
           "The main façade and its driveway",
           "The terrace overlooking the pool and the lake",
           "The reception room and its fireplace",
-          "The reception rooms and their generous ceiling heights",
           "An en-suite bedroom opening onto the lake",
           "One of the first-floor bedrooms",
           "The living room panelled in wood",
