@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists fifteen properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists sixteen properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 63 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 64 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 122 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 123 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -53139,8 +53139,89 @@
       "equipements": [
         "elevator"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-01-3nt4.jpg",
+      "photos": [
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-01-3nt4.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 1"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-02-owvl.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 2"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-03-bdes.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 3"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-04-j0ch.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 4"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-05-hm48.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 5"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-06-092g.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 6"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-07-xw7z.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 7"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-08-p5g5.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 8"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-09-a27t.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 9"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-10-lbfm.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 10"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-11-goi8.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 11"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-12-fuve.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 12"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-13-gmbx.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 13"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-14-mocy.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 14"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-15-jpn2.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 15"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-16-8fdc.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 16"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-17-cfsd.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 17"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-18-syfr.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 18"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-19-svix.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 19"
+        ],
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-20-hs6u.jpg",
+          "Duplex contemporain avec terrasse en toiture à Champel, photo 20"
+        ]
+      ],
       "documents": [
         [
           "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-duplex-champel-c3-dossier-complet-b8dt.pdf",
@@ -53173,7 +53254,28 @@
           "417 m²",
           "4"
         ],
-        "photos": [],
+        "photos": [
+          "Contemporary duplex with rooftop terrace in Champel, photo 1",
+          "Contemporary duplex with rooftop terrace in Champel, photo 2",
+          "Contemporary duplex with rooftop terrace in Champel, photo 3",
+          "Contemporary duplex with rooftop terrace in Champel, photo 4",
+          "Contemporary duplex with rooftop terrace in Champel, photo 5",
+          "Contemporary duplex with rooftop terrace in Champel, photo 6",
+          "Contemporary duplex with rooftop terrace in Champel, photo 7",
+          "Contemporary duplex with rooftop terrace in Champel, photo 8",
+          "Contemporary duplex with rooftop terrace in Champel, photo 9",
+          "Contemporary duplex with rooftop terrace in Champel, photo 10",
+          "Contemporary duplex with rooftop terrace in Champel, photo 11",
+          "Contemporary duplex with rooftop terrace in Champel, photo 12",
+          "Contemporary duplex with rooftop terrace in Champel, photo 13",
+          "Contemporary duplex with rooftop terrace in Champel, photo 14",
+          "Contemporary duplex with rooftop terrace in Champel, photo 15",
+          "Contemporary duplex with rooftop terrace in Champel, photo 16",
+          "Contemporary duplex with rooftop terrace in Champel, photo 17",
+          "Contemporary duplex with rooftop terrace in Champel, photo 18",
+          "Contemporary duplex with rooftop terrace in Champel, photo 19",
+          "Contemporary duplex with rooftop terrace in Champel, photo 20"
+        ],
         "documents": [
           "Brochure"
         ],
