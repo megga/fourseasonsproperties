@@ -40,7 +40,12 @@
 
   const slugDe = (carte) => (carte.getAttribute("href") || "").split("/").pop();
   const verrouSite = grille.hasAttribute("data-verrou");
-  const ouverts = new Set((grille.dataset.ouverts || "").split(" ").filter(Boolean));
+  // Les biens ouverts par ce visiteur : ceux que le worker connaît (data-ouverts), et ceux ouverts pendant la visite,
+  // gardés dans l'onglet : le retour en arrière réaffiche une grille d'avant, qui ne les connaissait pas encore.
+  const CLE_OUVERTS = "fsp-biens-ouverts";
+  let gardes = [];
+  try { gardes = JSON.parse(sessionStorage.getItem(CLE_OUVERTS) || "[]"); } catch (e) { gardes = []; }
+  const ouverts = new Set([...(grille.dataset.ouverts || "").split(" "), ...(Array.isArray(gardes) ? gardes : [])].filter(Boolean));
 
   function peindre(carte) {
     let bouton = carte.querySelector(".mb-cadenas");
@@ -53,7 +58,8 @@
     const ferme = (verrouSite && !ouverts.has(slugDe(carte))) || verrouilles.has(slugDe(carte));
     carte.classList.toggle("mb-verrouille", ferme && !verrouSite);
     bouton.innerHTML = forme(ferme);
-    bouton.setAttribute("aria-label", verrouSite ? (langue === "en" ? "Unlock with the password" : "Ouvrir avec le mot de passe") : ferme ? "Locked" : "Lock");
+    bouton.setAttribute("aria-label", verrouSite ? (!ferme ? (langue === "en" ? "View the property" : "Voir le bien")
+      : langue === "en" ? "Unlock with the password" : "Ouvrir avec le mot de passe") : ferme ? "Locked" : "Lock");
     bouton.setAttribute("aria-pressed", String(ferme));
   }
 
@@ -202,7 +208,11 @@
     }
     bouton.disabled = false;
     if (r && r.ok) {
+      // Le champ se ferme et le cadenas s'ouvre avant de partir : au retour, la grille n'a plus le mot de passe tapé.
       ouverts.add(slugDe(carte));
+      try { sessionStorage.setItem(CLE_OUVERTS, JSON.stringify([...ouverts])); } catch (x) { /* stockage indisponible */ }
+      fermerPanneau();
+      peindre(carte);
       window.location.href = carte.href;
       return;
     }
@@ -211,6 +221,8 @@
     champ.select();
   }
   document.addEventListener("click", (e) => { if (panneau && !e.target.closest(".mb-carte")) fermerPanneau(); });
+  // Une grille gardée par le navigateur (retour en arrière) revient sans champ ouvert.
+  window.addEventListener("pageshow", (e) => { if (e.persisted) fermerPanneau(); });
 
   grille.addEventListener("click", (e) => {
     const carte = e.target.closest(".mb-carte");
