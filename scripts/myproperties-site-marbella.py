@@ -262,7 +262,7 @@ def carte(annonce, langue, rang=0):
         f'<li><span class="mb-ic">{icone(k)}</span><span class="mb-n"><b>{ESC(v)}</b><small>{t[k]}</small></span></li>'
         for k in SITE["chiffres"] if (v := valeur(annonce, CLES[k], langue)))
     return f"""
-<a class="mb-carte" href="property/{ESC(annonce['slug'])}" {TRI.attributs(annonce, rang)}>
+<a class="mb-carte" href="property/{ESC(annonce['slug'])}" {TRI.attributs(annonce, rang)} data-cherche="{ESC(TRI.cherche(annonce["titre"], annonce.get("en", {}).get("titre"), lieu(annonce)))}">
 <div class="mb-visuel"><img src="{prefixe}images/{ESC(image)}" alt="{ESC(titre)}" loading="lazy" decoding="async"/></div>
 <div class="mb-corps">
 <h2 class="mb-titre{' mb-long' if len(titre) > 34 else ''}">{ESC(titre)}</h2>

@@ -138,6 +138,51 @@ body {
   display: none;
 }
 
+/* La recherche par nom ou titre (Greg, 22.11.2026) : un champ sans cadre, à gauche, souligné d'un trait fin. */
+.mb-cherche {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  width: min(320px, 100%);
+  border-bottom: 1px solid var(--mb-brume);
+  transition: border-color .2s ease-in-out;
+}
+
+.mb-cherche:focus-within {
+  border-bottom-color: var(--mb-encre);
+}
+
+.mb-cherche svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--mb-discret);
+}
+
+.mb-cherche input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--mb-encre);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 6px 0;
+  outline: none;
+}
+
+.mb-cherche input::placeholder {
+  color: var(--mb-discret);
+}
+
+.mb-cherche input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
 /* La fourchette de prix, sur le modèle de RealAdvisor (Greg, 15.11.2026) : un
  * bouton « Prix » ouvre Min et Max, chacun avec sa liste de montants. */
 .mb-filtre-prix {
@@ -308,7 +353,12 @@ body {
 @media (max-width: 600px) {
   .mb-tri {
     justify-content: space-between;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+  }
+  .mb-cherche {
+    width: 100%;
+    margin-right: 0;
   }
   .mb-tri-menu label {
     display: none;
