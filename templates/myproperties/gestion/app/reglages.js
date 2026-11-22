@@ -1,7 +1,11 @@
 // Les gestes des recherches, des réglages des sites, de l'activité et des paramètres d'Alix.
 // Les deux budgets de la rénovation ne se montrent que si le client est prêt à rénover.
-const renovation = () => document.querySelectorAll(".r-reno").forEach((x) => { x.hidden = S.rech.reno !== true; });
+// Ce qui se montre : les champs de « Plus de critères » s'ils sont ouverts, les budgets de rénovation si le client est prêt à rénover.
+const renovation = () => document.querySelectorAll(".r-plus").forEach((x) => { x.hidden = !S.rech.plus || (x.classList.contains("r-reno") && S.rech.reno !== true); });
 Object.assign(A, {
+  "c-filtre": (v) => { S.contacts.filtre = v; S.contacts.n = 30; rendreGarder(); },
+  "c-plus": () => { S.contacts.n += 30; $("#contacts-liste").innerHTML = listeContacts(); },
+  "c-tout": (v) => { S.contacts.tout = S.contacts.tout === v ? null : v; rendreGarder(); },
   deplier: (v) => { S.ouverte = S.ouverte === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
   // La fiche d'une recherche, avec les colonnes de Greg (vocal du 22.11.2026) : le client, le bien, le budget, les
   // critères et le suivi. Les choix se font d'un appui ; un second appui sur le choix pressé le retire.
@@ -13,30 +17,34 @@ Object.assign(A, {
     const choix = (k, val, opts, multi = false) => `<div class="choix-groupe">${opts.map(([o, l]) => `<button type="button" data-a="${multi ? "r-multi" : "r-choix"}" data-k="${k}" data-v="${o}" aria-pressed="${multi ? val.includes(o) : val === o}">${l}</button>`).join("")}</div>`;
     const groupe = (lab, k, val, opts, cls = "c2", multi = false) => `<div class="champ ${cls}"><span class="lab">${lab}</span>${choix(k, val, opts, multi)}</div>`;
     const nb = (x) => (x ? espaces(x) : ""), oui = [["oui", "Oui"], ["non", "Non"]], on = (b) => (b === true ? "oui" : b === false ? "non" : "");
-    const titre = (t) => `<div class="c4 intertitre r-inter">${t}</div>`;
-    const date = (id, label, val) => `<div class="champ c1"><label for="${id}">${label}</label><input class="saisie" type="date" id="${id}" value="${esc(val || "")}"></div>`;
-    fenetre({ titre: v ? "Modifier la recherche" : "Nouvelle recherche", large: true,
-      corps: `${titre("Le client")}${champP("r-prenom", "Prénom", cl.prenom || "", "c1")}${champP("r-nom", "Nom", cl.nom || "", "c1")}
-        ${champP("r-tel", "Téléphone", cl.telephone || "", "c1")}${champP("r-email", "E-mail", cl.email || "", "c1")}
-        ${groupe("Contact direct", "direct", on(S.rech.direct), oui)}${champP("r-apporteur", "Sinon, qui l’a envoyé", cl.apporteur || "", "c2")}
-        ${titre("Le bien")}${groupe("Transaction", "trans", S.rech.trans, [["vente", "Achat"], ["location", "Location"]])}
-        ${groupe("Off-market", "off", on(S.rech.off), oui)}
+    // L'essentiel d'abord (concept A, 22.11.2026) ; les autres colonnes de Greg derrière « Plus de critères ».
+    const P = " r-plus", titre = (t) => `<div class="c4 intertitre r-inter${P}">${t}</div>`;
+    const date = (id, label, val, cls = "c1") => `<div class="champ ${cls}"><label for="${id}">${label}</label><input class="saisie" type="date" id="${id}" value="${esc(val || "")}"></div>`;
+    S.rech.plus = false;
+    fenetre({ titre: v ? "Modifier le contact" : "Nouveau contact", large: true,
+      corps: `${champP("r-prenom", "Prénom", cl.prenom || "", "c1")}${champP("r-nom", "Nom", cl.nom || "", "c1")}
+        ${champP("r-tel", "Téléphone", cl.telephone || "", "c1")}${date("r-relance", "Relance", sv.relance)}
+        ${groupe("Transaction", "trans", S.rech.trans, [["vente", "Achat"], ["location", "Location"]])}
+        ${champP("r-communes", "Où", (c.communes || []).join(", "), "c1", "Cologny, Vandœuvres")}${champP("r-max", "Budget maximum", nb(c.budgetMax), "c1")}
         ${groupe("Type de bien", "types", S.rech.types, [["appartement", "Appartement"], ["villa", "Villa"], ["chalet", "Chalet"], ["terrain", "Terrain"], ["hotel", "Hôtel"], ["immeuble", "Immeuble"]], "c4", true)}
-        ${champP("r-communes", "Communes", (c.communes || []).join(", "), "c2", "Cologny, Vandœuvres")}${champP("r-quartiers", "Quartiers", (c.quartiers || []).join(", "), "c2", "Champel, Florissant")}
-        ${champP("r-surface", "Surface habitable minimum (m²)", nb(c.surface), "c1")}${champP("r-terrain", "Surface de la parcelle (m²)", nb(c.terrain), "c1")}
-        ${champP("r-ch", "Chambres", c.chambres ?? "", "c1")}${champP("r-sdb", "Salles de bains", c.sdb ?? "", "c1")}
-        ${champP("r-parking", "Places de parking", c.parking ?? "", "c1")}${champP("r-garage", "Places de garage", c.garage ?? "", "c1")}
-        ${titre("Le budget")}${champP("r-ideal", "Budget idéal", nb(c.budgetIdeal), "c1")}${champP("r-max", "Budget maximum", nb(c.budgetMax), "c1")}
-        ${groupe("Devise", "devise", S.rech.devise, [["CHF", "CHF"], ["EUR", "EUR"], ["AED", "AED"]])}
-        ${groupe("Prêt à rénover", "reno", on(S.rech.reno), oui)}
-        ${champP("r-hors", "Budget hors rénovation", nb(c.budgetHorsRenovation), "c1 r-reno")}${champP("r-travaux", "Budget de rénovation", nb(c.budgetRenovation), "c1 r-reno")}
-        ${groupe("Délai d’acquisition", "delai", S.rech.delai, [["immediat", "Immédiat"], ["3-mois", "3 mois"], ["6-mois", "6 mois"], ["flexible", "Flexible"]])}
-        ${groupe("Financement", "fin", S.rech.fin, [["confirme", "Confirmé"], ["a-confirmer", "À confirmer"]])}
-        ${titre("Les critères")}${champP("r-indisp", "Indispensables", (c.indispensables || []).join(", "), "c2", "Vue lac, piscine, jardin, ascenseur")}
-        ${champP("r-redhib", "Rédhibitoires", (c.redhibitoires || []).join(", "), "c2", "Maison mitoyenne, route proche")}
-        ${titre("Le suivi")}${groupe("Statut", "statut", S.rech.statut, [["active", "Active"], ["en-attente", "En attente"], ["suspendue", "Suspendue"], ["conclue", "Conclue"]], "c4")}
-        ${date("r-contact", "Dernier contact", sv.dernierContact)}${date("r-relance", "Relance", sv.relance)}
-        <div class="champ c4"><label for="r-notes">Notes</label><textarea class="saisie" id="r-notes" rows="2">${esc(r.notes || "")}</textarea></div>`,
+        <div class="c4"><button type="button" class="lien-tout" data-a="r-plus" aria-expanded="false">Plus de critères</button></div>
+        ${titre("Le client")}${champP("r-email", "E-mail", cl.email || "", "c2" + P)}
+        ${groupe("Contact direct", "direct", on(S.rech.direct), oui, "c2" + P)}${champP("r-apporteur", "Sinon, qui l’a envoyé", cl.apporteur || "", "c2" + P)}
+        ${titre("Le bien")}${groupe("Off-market", "off", on(S.rech.off), oui, "c2" + P)}${champP("r-quartiers", "Quartiers", (c.quartiers || []).join(", "), "c2" + P, "Champel, Florissant")}
+        ${champP("r-surface", "Surface habitable minimum (m²)", nb(c.surface), "c1" + P)}${champP("r-terrain", "Surface de la parcelle (m²)", nb(c.terrain), "c1" + P)}
+        ${champP("r-ch", "Chambres", c.chambres ?? "", "c1" + P)}${champP("r-sdb", "Salles de bains", c.sdb ?? "", "c1" + P)}
+        ${champP("r-parking", "Places de parking", c.parking ?? "", "c1" + P)}${champP("r-garage", "Places de garage", c.garage ?? "", "c1" + P)}
+        ${titre("Le budget")}${champP("r-ideal", "Budget idéal", nb(c.budgetIdeal), "c1" + P)}
+        ${groupe("Devise", "devise", S.rech.devise, [["CHF", "CHF"], ["EUR", "EUR"], ["AED", "AED"]], "c2" + P)}
+        ${groupe("Prêt à rénover", "reno", on(S.rech.reno), oui, "c2" + P)}
+        ${champP("r-hors", "Budget hors rénovation", nb(c.budgetHorsRenovation), "c1 r-reno" + P)}${champP("r-travaux", "Budget de rénovation", nb(c.budgetRenovation), "c1 r-reno" + P)}
+        ${groupe("Délai d’acquisition", "delai", S.rech.delai, [["immediat", "Immédiat"], ["3-mois", "3 mois"], ["6-mois", "6 mois"], ["flexible", "Flexible"]], "c2" + P)}
+        ${groupe("Financement", "fin", S.rech.fin, [["confirme", "Confirmé"], ["a-confirmer", "À confirmer"]], "c2" + P)}
+        ${titre("Les critères")}${champP("r-indisp", "Indispensables", (c.indispensables || []).join(", "), "c2" + P, "Vue lac, piscine, jardin, ascenseur")}
+        ${champP("r-redhib", "Rédhibitoires", (c.redhibitoires || []).join(", "), "c2" + P, "Maison mitoyenne, route proche")}
+        ${titre("Le suivi")}${groupe("Statut", "statut", S.rech.statut, [["active", "Active"], ["en-attente", "En attente"], ["suspendue", "Suspendue"], ["conclue", "Conclue"]], "c4" + P)}
+        ${date("r-contact", "Dernier contact", sv.dernierContact, "c1" + P)}
+        <div class="champ c4${P}"><label for="r-notes">Notes</label><textarea class="saisie" id="r-notes" rows="2">${esc(r.notes || "")}</textarea></div>`,
       pied: `${btnAnnuler}<button type="button" class="btn" data-a="recherche-ok" data-v="${v || ""}">Enregistrer</button>` });
     renovation();
   },
@@ -46,6 +54,7 @@ Object.assign(A, {
     el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", !pris && x.dataset.v === v));
     if (k === "reno") renovation();
   },
+  "r-plus": (v, el) => { S.rech.plus = !S.rech.plus; el.setAttribute("aria-expanded", S.rech.plus); el.textContent = S.rech.plus ? "Moins de critères" : "Plus de critères"; renovation(); },
   "r-multi": (v, el) => {
     const l = S.rech[el.dataset.k], i = l.indexOf(v);
     if (i >= 0) l.splice(i, 1); else l.push(v);
@@ -69,11 +78,11 @@ Object.assign(A, {
     agir(() => API.enregistrerRecherche(v, corps), (brut) => {
       const r = rechercheDepuis(brut), i = RECHERCHES.findIndex((x) => x.id === r.id);
       if (i >= 0) RECHERCHES[i] = r; else RECHERCHES.unshift(r);
-      S.ouverte = r.id; fermer(); fondre(".rech-item"); rendreGarder(); toast("Recherche enregistrée.");
+      S.ouverte = r.id; fermer(); fondre(".rech-item"); rendreGarder(); toast("Contact enregistré.");
     });
   },
-  "recherche-suppr": (v) => fenetre({ titre: "Supprimer la recherche ?", pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="recherche-suppr-ok" data-v="${v}">Supprimer</button>` }),
-  "recherche-suppr-ok": (v) => agir(() => API.supprimerRecherche(v), () => { RECHERCHES.splice(RECHERCHES.findIndex((x) => x.id === v), 1); fermer(); fondre(".rech-item"); rendreGarder(); toast("Recherche supprimée."); }),
+  "recherche-suppr": (v) => fenetre({ titre: "Supprimer le contact ?", pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="recherche-suppr-ok" data-v="${v}">Supprimer</button>` }),
+  "recherche-suppr-ok": (v) => agir(() => API.supprimerRecherche(v), () => { RECHERCHES.splice(RECHERCHES.findIndex((x) => x.id === v), 1); fermer(); fondre(".rech-item"); rendreGarder(); toast("Contact supprimé."); }),
 
   alix: (v) => { S.alix = v; rendre(); },
   "journal-deplier": (v) => { JOURNAL.ouvert = JOURNAL.ouvert === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },

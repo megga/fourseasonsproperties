@@ -36,6 +36,8 @@ document.addEventListener("input", (e) => {
   const t = e.target, c = t.dataset.c;
   if (["ch-montant", "r-min", "r-max", "r-ideal", "r-hors", "r-travaux"].includes(t.id)) formaterMontant(t);
   if (t.id === "q") { clearTimeout(attenteQ); attenteQ = setTimeout(() => anim("#vue .cartes, #vue .liste-ligne, #vue .vide", { opacity: [0.35, 1] }, { duration: 0.24, ease: "easeOut" }), 160); S.q = t.value; if (S.vue !== "portefeuille") { S.vue = "portefeuille"; S.bien = null; } rendre(); return; }
+  // La recherche des contacts : seule la liste se redessine, le champ garde le curseur.
+  if (t.id === "contacts-q") { S.contacts.q = t.value; S.contacts.n = 30; $("#contacts-liste").innerHTML = listeContacts(); $(".contacts-filtres").hidden = !!t.value; return; }
   if (t.tagName === "TEXTAREA") ajuster(t);
   if (t.id === "ch-description" && S.form) { S.form.blocs = lireDescription(t); S.sale = true; etatForm(); return; }
   if (!c) return;

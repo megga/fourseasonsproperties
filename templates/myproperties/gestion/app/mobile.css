@@ -82,3 +82,6 @@
   .feuille .pied{justify-content:space-between}
   .feuille #ff-ok{flex:1}
 }
+
+/* Les filtres des contacts sur une ligne qui défile, au doigt (22.11.2026). */
+@media (max-width:767px){.contacts-filtres{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.contacts-filtres button{flex:none}}

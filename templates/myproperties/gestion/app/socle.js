@@ -40,7 +40,7 @@ const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "" }, dubai: { ouvert: 
 const MOI = { role: "", via: "" };
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "grille", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set() };
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "grille", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 
@@ -126,6 +126,29 @@ const rechercheDepuis = (r) => ({
 // « 1er décembre 2026 » d'une date « 2026-12-01 ».
 const dateLongue = (d) => { const [a, m, j] = d.split("-").map(Number); return `${j === 1 ? "1er" : j} ${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][m - 1]} ${a}`; };
 
+// Les contacts, concept A (Julien, 22.11.2026) : une ligne par contact, une phrase courte, la relance.
+const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const dateCourte = (d) => { const [, m, j] = d.split("-").map(Number); return `${j === 1 ? "1er" : j} ${MOIS_COURTS[m - 1]}`; };
+const jourGeneve = (decalage = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date(Date.now() + decalage * 864e5));
+// À relancer : une relance dans les sept jours (ou passée), sur un contact qui n'est ni conclu ni suspendu.
+const aRelancer = (r) => !!r.relance && r.relance <= jourGeneve(7) && !["conclue", "suspendue"].includes(r.statut);
+const montantCourt = (n, devise) => (n >= 1000000 ? `${enM(n)} M ${devise}` : `${milliers(n)} ${devise}`);
+// « Villa à Cologny, 9 M CHF » ; « Location à Champel, 8 000 CHF ».
+function phraseContact(r) {
+  const c = r.brut?.criteres || {}, t = (c.types || [])[0], lieu = r.lieux[0];
+  const quoi = r.transaction === "location" ? "Location" : t ? (TYPE_NOM[t] || t)[0].toUpperCase() + (TYPE_NOM[t] || t).slice(1) : "Achat";
+  const budget = r.max ? montantCourt(r.max, r.devise) : r.ideal ? montantCourt(r.ideal, r.devise) : "";
+  return [quoi + (lieu ? " à " + lieu : ""), budget].filter(Boolean).join(", ");
+}
+const FILTRES_CONTACTS = [["relancer", "À relancer"], ["active", "Actifs"], ["en-attente", "En attente"], ["suspendue", "Suspendus"], ["conclue", "Conclus"]];
+const dansFiltre = (r, f) => (f === "relancer" ? aRelancer(r) : r.statut === f);
+// Le filtre de départ : « À relancer » s'il y en a, sinon les actifs.
+const filtreContacts = () => S.contacts.filtre || (RECHERCHES.some(aRelancer) ? "relancer" : "active");
+function contactsVisibles() {
+  const q = plat(S.contacts.q), f = filtreContacts();
+  const liste = RECHERCHES.filter((r) => (q ? plat([r.nom, r.lieux.join(" "), phraseContact(r), ...r.envois.map((e) => e.reference)].join(" ")).includes(q) : dansFiltre(r, f)));
+  return liste.sort((a, b) => (a.relance || "9999").localeCompare(b.relance || "9999") || a.nom.localeCompare(b.nom, "fr"));
+}
 // Une recherche correspond-elle à un bien ? Le serveur en décide (règle « plus ou moins », vitrine.mjs). Sur une fiche,
 // la liste complète des recherches qui veulent ce bien (recherchesDuBien) ; sinon les vingt premiers biens de chaque recherche.
 const correspond = (r, b) => (b.recherches ? b.recherches.includes(r.id) : (r.biens || []).includes(b.slug));

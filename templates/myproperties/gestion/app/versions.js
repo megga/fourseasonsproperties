@@ -7,6 +7,7 @@ const VERSIONS = [
     numero: "V2.3.0",
     date: "22 novembre 2026",
     changements: [
+      ["Nouveauté", "Les recherches deviennent les Contacts : une ligne par contact avec la date de relance, une recherche par nom ou commune, des filtres (à relancer, actifs, en attente, suspendus, conclus) et une fiche courte."],
       ["Nouveauté", "Les recherches des clients dans leur propre base, avec toutes les colonnes de Greg : prénom, contact direct ou apporteur, quartiers, chalet, hôtel, parcelle, salles de bains, parking et garage."],
       ["Nouveauté", "Le budget idéal et le budget maximum ; si le client est prêt à rénover, le budget hors rénovation et celui des travaux."],
       ["Nouveauté", "Les critères indispensables et rédhibitoires, le délai d’acquisition, le financement et l’off-market."],

@@ -309,6 +309,24 @@ try {
   cas("légende : enregistrée, et la fenêtre reste fermée", await page.evaluate(() => document.querySelector("#voile").hidden)
     && [...donnees().annonces, ...(donnees().masquees || [])].find((a) => a.slug === slug).photos[0][1] === "La façade au soleil couchant");
 
+  console.log("Les contacts");
+  await page.evaluate(() => A.aller("recherches"));
+  await page.click('[data-a="recherche-form"]');
+  cas("la fiche d'un nouveau contact montre l'essentiel, le reste replié",
+    await page.locator("#r-prenom").isVisible() && await page.locator("#r-relance").isVisible() && !(await page.locator("#r-quartiers").isVisible()));
+  await page.click('[data-a="r-plus"]');
+  cas("« Plus de critères » montre les autres colonnes", await page.locator("#r-quartiers").isVisible() && !(await page.locator("#r-travaux").isVisible()));
+  await page.click('[data-k="reno"][data-v="oui"]');
+  cas("prêt à rénover : ses deux budgets apparaissent", await page.locator("#r-travaux").isVisible());
+  await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-communes", "Cologny"); await page.fill("#r-max", "9000000");
+  await page.click('[data-k="types"][data-v="villa"]');
+  await page.click('[data-a="recherche-ok"]');
+  await page.locator(".contact").first().waitFor();
+  cas("la ligne du contact : son nom et une phrase courte", /Jeanne Martin/.test(await page.textContent(".contact .rech-nom")) && /Villa à Cologny, 9 M CHF/.test(await page.textContent(".contact .rech-tete .sous")));
+  cas("ouvert : quatre faits au plus, le reste derrière « Tout voir »", await page.locator(".contact-faits > div").count() <= 4 && await page.locator(".contact-tout").count() === 0);
+  await page.fill("#contacts-q", "zzz");
+  cas("la recherche filtre la liste et cache les filtres", /Aucun contact ne correspond/.test(await page.textContent("#contacts-liste")) && await page.locator(".contacts-filtres").isHidden());
+  await page.fill("#contacts-q", "");
   console.log("Les réglages et les paramètres d'Alix");
   await page.click('.rail-liens [data-a="reglages"]');
   await page.click('#voile [data-a="porte"][data-k="marbella"][data-v="ferme"]');
