@@ -175,7 +175,7 @@ function ouvrirForm(haut) {
     corps = [
       `<div class="champ c4"><div class="onglets sites" role="group" aria-label="Site">${SITES.map(([s, n]) => `<button type="button" data-a="f-site" data-v="${s}" aria-pressed="${f.site === s}">${n}</button>`).join("")}</div></div>${champLieu(f, true)}${f.lieuChoisi ? champNpa(f, "c1 grand-champ") + adresse((f.site === "dubai" ? "c4" : "c3") + " grand-champ") : ""}`,
       `${liste("type", "Type de bien", f.type, TYPES.map((t) => [t, t]), "c2", "Choisir le type")}${prix}${chiffres}${groupe("visibilite", "Visibilité", f.visibilite, [["enligne", "En ligne"], ["privee", "Privée"]])}`,
-      `<div class="champ c4"><span class="puce" style="align-self:flex-start">Anglais traduit automatiquement</span></div>${textes}`,
+      textes,
       `<div class="champ c4">${grillePhotos(f.photos, true)}</div>`,
     ][f.etape];
     avant = `<div class="etapes" role="group" aria-label="Étapes">${NOM_ETAPES.map((n, k) => `<button type="button" data-a="etape" data-v="${k}"${k === f.etape ? ' aria-current="step"' : ""}${k > f.max ? " disabled" : ""}>${n}</button>`).join("")}</div>`;
@@ -185,7 +185,7 @@ function ouvrirForm(haut) {
     // Modifier une annonce : un panneau qui glisse à droite, la fiche reste visible (choix de Julien).
     const parties = {
       prix: ["Prix", prix],
-      textes: ["Les textes", `<div class="champ c4"><span class="puce" style="align-self:flex-start">Anglais traduit automatiquement</span></div>${textes}`],
+      textes: ["Les textes", textes],
       bien: ["Le bien", `${champLieu(f)}${champNpa(f, "c1")}<div class="champ c1"><label for="ch-type">Type de bien</label><select class="saisie" id="ch-type" data-c="f.type">${TYPES.map((t) => `<option${t === f.type ? " selected" : ""}>${t}</option>`).join("")}</select></div>${adresse("c2")}${chiffres}<div class="champ c4 supprimer-bien"><button type="button" class="lien lien-rouge" data-a="supprimer">Supprimer l’annonce</button></div>`],
     };
     const partie = f.partie || "prix";

@@ -15,6 +15,7 @@ const VERSIONS = [
       ["Amélioration", "En sortant d’un bien, la liste revient sur ce bien, plus tout en haut."],
       ["Amélioration", "Retirer une photo, la déplacer ou la mettre en couverture se voit tout de suite ; l’enregistrement suit sans faire attendre."],
       ["Amélioration", "Plus de champ « Accroche » : le titre et la description suffisent."],
+      ["Amélioration", "Plus de pastille « Anglais traduit automatiquement » dans les textes : la traduction se fait toujours, sans le dire."],
       ["Amélioration", "L’adresse n’est plus sous le titre du bien ; elle se saisit dans « Le bien »."],
       ["Amélioration", "Immeuble et Terrain en tête des types de bien, à côté des maisons et des appartements, et traduits en anglais sur le site."],
       ["Correction", "« Les plus récents » trie enfin par date d’ajout : avant, il ne changeait rien."],
