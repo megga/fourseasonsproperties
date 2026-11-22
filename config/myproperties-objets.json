@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 122 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 123 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -226,7 +226,7 @@
       "en": {
         "nom": "Porrentruy",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists no properties in Porrentruy. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Porrentruy. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -53090,8 +53090,13 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "porrentruy-immeuble-de-rendement-au-coeur-de-porrentruy-01-z67v.png",
+      "photos": [
+        [
+          "porrentruy-immeuble-de-rendement-au-coeur-de-porrentruy-01-z67v.png",
+          "Immeuble de rendement au cœur de Porrentruy, photo 1"
+        ]
+      ],
       "documents": [
         [
           "porrentruy-immeuble-de-rendement-au-coeur-de-porrentruy-presentation-confidentielle-porrentruy-1f74.pdf",
@@ -53132,7 +53137,9 @@
         "details": [
           null
         ],
-        "photos": [],
+        "photos": [
+          "Investment property in the heart of Porrentruy, photo 1"
+        ],
         "documents": [
           "Brochure"
         ],
