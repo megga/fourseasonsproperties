@@ -16,7 +16,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
-const SITE = path.join(RACINE, "templates", "myproperties");
+// Une copie du worker dont la liste protégée est le bien d'essai (tests/gestion-faux.mjs), jamais un vrai bien : Greg
+// rend ses biens publics ou privés quand il veut, et sans plus aucun bien privé ce test bloquait chaque déploiement
+// (21.11.2026, « le mandat hors marché reste fermé »).
+const { siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const SITE = siteDeTest(path.join(RACINE, "templates", "myproperties"));
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
