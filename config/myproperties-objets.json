@@ -1448,8 +1448,12 @@
         "heater",
         "gym"
       ],
-      "carte": "vandoeuvres-maitre-card.jpg",
+      "carte": "vandoeuvres-maitre-13.jpg",
       "photos": [
+        [
+          "vandoeuvres-maitre-13.jpg",
+          "Le salon aux boiseries claires"
+        ],
         [
           "vandoeuvres-maitre-01.jpg",
           "La demeure et sa piscine vues du ciel"
@@ -1493,10 +1497,6 @@
         [
           "vandoeuvres-maitre-12.jpg",
           "Le séjour et sa bibliothèque"
-        ],
-        [
-          "vandoeuvres-maitre-13.jpg",
-          "Le salon aux boiseries claires"
         ],
         [
           "vandoeuvres-maitre-14.jpg",
@@ -1607,6 +1607,7 @@
           "2025"
         ],
         "photos": [
+          "The drawing room with pale panelling",
           "The residence and its pool seen from the sky",
           "The main façade and the garden",
           "The driveway seen from the air",
@@ -1618,7 +1619,6 @@
           "The staircase and the landings",
           "The drawing room and its fireplace",
           "The living room and its library",
-          "The drawing room with pale panelling",
           "The second drawing room",
           "The reception rooms in enfilade",
           "The landing and the staircase",
