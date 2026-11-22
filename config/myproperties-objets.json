@@ -6701,8 +6701,12 @@
         "garage",
         "heater"
       ],
-      "carte": "chamonix-card.jpg",
+      "carte": "chamonix-14.jpg",
       "photos": [
+        [
+          "chamonix-14.jpg",
+          "Le bar et la cuisine ouverte"
+        ],
         [
           "chamonix-01.jpg",
           "Le chalet et le massif du Mont-Blanc"
@@ -6754,10 +6758,6 @@
         [
           "chamonix-13.jpg",
           "Les réceptions vues de la mezzanine"
-        ],
-        [
-          "chamonix-14.jpg",
-          "Le bar et la cuisine ouverte"
         ],
         [
           "chamonix-15.jpg",
@@ -6876,6 +6876,7 @@
           "CHF 212"
         ],
         "photos": [
+          "The bar and the open kitchen",
           "The chalet and the Mont Blanc massif",
           "The terrace and its view of the peaks",
           "The chalet under snow",
@@ -6889,7 +6890,6 @@
           "The bespoke kitchen",
           "The mezzanine and its stone wall",
           "The reception rooms seen from the mezzanine",
-          "The bar and the open kitchen",
           "The dining area and its glass roof",
           "The hall and its panelling",
           "The study and its library",
