@@ -53141,7 +53141,12 @@
       ],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel-duplex-champel-c3-dossier-complet-b8dt.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
       "transaction": "vente",
@@ -53169,7 +53174,9 @@
           "4"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 10,860,000"
       }
     }
