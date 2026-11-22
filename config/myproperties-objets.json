@@ -5209,8 +5209,12 @@
         "lockpad",
         "garden"
       ],
-      "carte": "champel-duplex-card.jpg",
+      "carte": "champel-duplex-03.jpg",
       "photos": [
+        [
+          "champel-duplex-03.jpg",
+          "Le séjour et ses baies cintrées"
+        ],
         [
           "champel-duplex-01.jpg",
           "La résidence et son parc privatif"
@@ -5218,10 +5222,6 @@
         [
           "champel-duplex-02.jpg",
           "La grande terrasse et sa vue sur les montagnes"
-        ],
-        [
-          "champel-duplex-03.jpg",
-          "Le séjour et ses baies cintrées"
         ],
         [
           "champel-duplex-04.jpg",
@@ -5331,9 +5331,9 @@
           "4th and 5th"
         ],
         "photos": [
+          "The living room and its arched windows",
           "The residence and its private grounds",
           "The large terrace and its view of the mountains",
-          "The living room and its arched windows",
           "The dining room and its chandelier",
           "The dual-aspect living room",
           "The kitchen and its dining area",
