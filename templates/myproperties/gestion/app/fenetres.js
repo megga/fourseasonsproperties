@@ -224,6 +224,10 @@ function champsModifies(b, f) {
   if (f.titre.trim() !== b.titre) c.titre = f.titre.trim();
   const d = blocsServeur(f.blocs);
   if (JSON.stringify(d) !== JSON.stringify(b.description)) c.description = d;
+  // L'accroche du site suit la description : une ancienne, écrite à la main, est remplacée au premier enregistrement
+  // (relecture du 22.11.2026 : elle pouvait nommer ce que Greg a retiré du titre, sans champ pour l'effacer).
+  const a = accrocheDe(f);
+  if (a && a !== b.accroche) c.accroche = a;
   const p = prixServeur(f), loc = f.transaction === "location";
   if ((f.modePrix === "demande") !== (b.montant == null) || (p.montant && (p.montant !== b.montant || p.devise !== b.devise))
     || f.transaction !== b.transaction || (loc && f.periode !== (b.periode || "mois"))) c.prix = p;
@@ -239,10 +243,11 @@ function champsModifies(b, f) {
   return c;
 }
 // Plus de champ « Accroche » (Greg, 22.11.2026 : « ça sert à rien ») : le site en garde une, la première phrase de la
-// description (sinon le titre), pour le chapeau de la fiche et l'aperçu des liens.
+// description (sinon le titre), pour le chapeau de la fiche et l'aperçu des liens. Une phrase finit par un point suivi
+// d'une majuscule, ou par la fin du texte : « env. 300 m² » ou « St. » ne la coupent pas.
 function accrocheDe(f) {
   const t = (f.blocs.find((x) => x.t === "p" && x.v.trim()) || f.blocs.find((x) => x.v.trim()) || { v: f.titre }).v.replace(/\s+/g, " ").trim();
-  return (/^.+?[.!?…](?=\s|$)/.exec(t) || [t])[0];
+  return (/^.{20,}?[.!?…](?=\s+[«"A-ZÀ-ÖØ-Þ]|$)/.exec(t) || [t])[0];
 }
 // Créer : le lieu tel que le serveur le connaît (gestion/communes.mjs). Une commune de France voisine choisie dans
 // la liste passe sans autre confirmation ; Dubaï et Marbella portent leur quartier.

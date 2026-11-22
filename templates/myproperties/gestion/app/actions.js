@@ -21,10 +21,17 @@ const fichiersPhotos = (b) => b.photos.map((p) => p.id);
 // Retirer, déplacer ou mettre en couverture une photo (Greg, 22.11.2026, « ça prend un peu de temps ») : l'attente
 // est celle du serveur, qui écrit la donnée sur GitHub (une dizaine d'appels, 2,5 Mo renvoyés à chaque fois). L'écran
 // n'attend plus : la photo change de place ou disparaît tout de suite, l'envoi part derrière, dans l'ordre des gestes.
-// Le serveur reçoit la liste qu'il connaît (`confirmees`) et la nouvelle ; en cas d'échec, les photos reviennent.
-const confirmees = new Map(), enAttente = new Map(), voulues = new Map();
+// Le serveur reçoit la liste qu'il connaît (`confirmees`) et la nouvelle. Si un envoi échoue, les photos reviennent à
+// celles du serveur et les gestes qui attendaient derrière lui sur ce bien ne partent pas : ils avaient été faits sur
+// l'écran refusé (relecture du 22.11.2026).
+const confirmees = new Map(), enAttente = new Map(), voulues = new Map(), echecs = new Map();
+function redessinerPhotos(slug) {
+  if (S.bien !== slug) return;
+  if (!$("#voile").hidden && !S.form && $("#voile .photos-grille, #voile .depot")) ouvrirPhotos();
+  rendreGarder();
+}
 function rangerPhotos(b, nouvelle, message) {
-  const slug = b.slug, avant = bienDe(slug) || b;
+  const slug = b.slug, avant = bienDe(slug) || b, echec = echecs.get(slug) || 0;
   if (!enAttente.get(slug)) confirmees.set(slug, avant.photos.slice());
   enAttente.set(slug, (enAttente.get(slug) || 0) + 1);
   const parId = new Map([...confirmees.get(slug), ...avant.photos].map((p) => [p.id, p]));
@@ -33,21 +40,24 @@ function rangerPhotos(b, nouvelle, message) {
   S.photo = 0; ouvrirPhotos(); rendreGarder(); if (message) toast(message);
   const fin = () => enAttente.set(slug, enAttente.get(slug) - 1);
   agir(async () => {
+    // Un envoi précédent a échoué depuis ce geste : il ne part pas.
+    if ((echecs.get(slug) || 0) !== echec) { fin(); return null; }
     try { return await API.rangerPhotos(slug, confirmees.get(slug).map((p) => p.id), nouvelle); }
     catch (e) {
-      // Ce qui n'est pas parti : l'écran revient aux photos que le serveur connaît, les gestes suivants partent de là.
-      const b2 = bienDe(slug); fin();
-      if (b2) { b2.photos = confirmees.get(slug).slice(); if (S.bien === slug) { if (!$("#voile").hidden && !S.form) ouvrirPhotos(); rendreGarder(); } }
+      echecs.set(slug, echec + 1); fin();
+      const b2 = bienDe(slug);
+      if (b2) { b2.photos = confirmees.get(slug).slice(); redessinerPhotos(slug); }
       throw e;
     }
   }, (r) => {
+    if (!r) return;
     fin();
     const neuf = r.annonce ? remplacerBien(r.annonce) : null;
     if (neuf) confirmees.set(slug, neuf.photos.slice());
     // Un autre geste attend encore : l'écran garde ce que Greg vient de faire.
     if (enAttente.get(slug) && neuf) neuf.photos = voulues.get(slug);
     if (enAttente.get(slug)) return;
-    if (S.bien === slug) { if (!$("#voile").hidden && !S.form && $("#voile .photos-grille, #voile .depot")) ouvrirPhotos(); rendreGarder(); }
+    redessinerPhotos(slug);
     if (r.photos === 0 && !r.annonce?.masquee) toast("Dernière photo retirée : l’annonce sort du site.");
   });
 }
@@ -65,12 +75,13 @@ const A = {
   "aller-site": (v) => {
     if (S.vue === "fiche" && v === S.site && !estOngletStatut()) return A.retour();
     if (estOngletStatut()) S.statut = "";
+    S.onglet = "";
     S.site = v; S.lieu = ""; S.groupe = "Tous"; S.vue = "portefeuille"; S.bien = null; rendre(); remonter();
   },
   // Masqués, Archivés : tous les biens de cet état, d'un appui.
   "aller-statut": (v) => {
-    if (S.vue === "fiche" && S.statut === v) return A.retour();
-    Object.assign(S, { site: "tous", statut: v, lieu: "", trans: "", groupe: "Tous", vue: "portefeuille", bien: null }); rendre(); remonter();
+    if (S.vue === "fiche" && estOngletStatut() && S.statut === v) return A.retour();
+    Object.assign(S, { site: "tous", statut: v, onglet: v, lieu: "", trans: "", groupe: "Tous", vue: "portefeuille", bien: null }); rendre(); remonter();
   },
   retour: () => { const slug = S.bien; S.vue = "portefeuille"; S.bien = null; rendre(); revenirA(slug); },
   reglages: () => REGLAGES.admin ? fenetreReglages() : toast("Réservé à l’administrateur de l’agence."),

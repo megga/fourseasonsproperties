@@ -20,6 +20,9 @@ const VERSIONS = [
       ["Nouveauté", "Sur les trois sites, un menu « Type » à côté de Prix et Trier : villas, appartements, attiques, immeubles, terrains, seulement ceux du site."],
       ["Amélioration", "Immeuble et Terrain en tête des types de bien, à côté des maisons et des appartements, et traduits en anglais sur le site."],
       ["Correction", "« Les plus récents » trie enfin par date d’ajout : avant, il ne changeait rien."],
+      ["Correction", "L’accroche du site suit maintenant la description : une ancienne accroche, écrite à la main, est remplacée au prochain enregistrement."],
+      ["Correction", "Un contact avec un ancien budget minimum s’enregistre de nouveau quand on baisse son budget maximum."],
+      ["Correction", "Choisir « Masquées » dans les filtres d’un site garde le site affiché ; seul l’onglet du menu montre tous les biens masqués."],
     ],
   },
   {

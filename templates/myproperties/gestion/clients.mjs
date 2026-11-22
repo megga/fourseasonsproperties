@@ -341,7 +341,9 @@ async function routes(request, env, route, config, session, github) {
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
     if (!peutModifier(session, annonce)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
     // Le privé des biens vit dans R2 : sans la base des recherches, il se lit et s'écrit quand même, sans les recherches.
-    const [prive, toutes] = await Promise.all([lireClients(env), lesMiennes().catch((e) => { if (e.statut === 503) return []; throw e; })]);
+    // Sans la base, les recherches restent dans R2 : on les réécrit telles quelles, jamais vidées (relecture du 22.11.2026).
+    let avecBase = true;
+    const [prive, toutes] = await Promise.all([lireClients(env), lesMiennes().catch((e) => { if (e.statut === 503) { avecBase = false; return []; } throw e; })]);
     const recherches = () => toutes.filter((r) => biensPour({ annonces: [annonce] }, r.criteres).length).map(resume);
 
     if (methode === "GET") {
@@ -377,8 +379,8 @@ async function routes(request, env, route, config, session, github) {
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       b.modifie = new Date().toISOString();
       prive.biens[slug] = b;
-      // Les recherches sont dans la base (D1) : R2 ne garde que le privé des biens.
-      await ecrireClients(env, { ...prive, recherches: [] });
+      // Les recherches sont dans la base (D1) : R2 ne garde que le privé des biens. Sans la base, elles y restent.
+      await ecrireClients(env, avecBase ? { ...prive, recherches: [] } : prive);
       return json({ slug, proprietaire: b.proprietaire || null, partage: b.partage || { mode: "direct" }, commission: b.commission ?? null, recherches: recherches() });
     }
   }

@@ -185,6 +185,8 @@ try {
   await toast("Enregistré");
   cas("le titre s'enregistre", donnees().annonces.find((a) => a.slug === slug).titre === "Titre changé dans le navigateur");
   cas("la fiche montre le nouveau titre", (await page.textContent(".f-titre")) === "Titre changé dans le navigateur");
+  const premiere = await page.evaluate((x) => { const p = bienDe(x).description.find((d) => typeof d === "string") || ""; return p; }, slug);
+  cas("l'ancienne accroche est remplacée par le début de la description", premiere.startsWith(donnees().annonces.find((a) => a.slug === slug).accroche));
 
   console.log("Commission, PDF, retour, archives");
   await page.click('[data-a="panneau"][data-v="Propriétaire"]').catch(() => {});
@@ -220,6 +222,11 @@ try {
   await page.click('#nav [data-a="aller-statut"][data-v="archivee"]');
   cas("l'onglet « Archivés » le montre directement", (await page.textContent("h1.titre-page")).trim() === "Archivés" && await page.locator(`#vue [data-v="${aArchiver}"]`).count() === 1);
   await page.click('#nav [data-a="aller-statut"][data-v="masquee"]');
+  await page.click('#nav [data-a="aller-site"][data-v="dubai"]');
+  await page.evaluate(() => { S.statut = "masquee"; rendre(); });
+  cas("le filtre « Masquées » d'un site ne devient pas l'onglet", (await page.textContent("h1.titre-page")).trim() === "Dubaï"
+    && await page.locator('#nav [data-a="aller-statut"][aria-current]').count() === 0);
+  await page.click('#nav [data-a="aller-statut"][data-v="masquee"]');
   cas("l'onglet « Masqués » montre les biens masqués", (await page.textContent("h1.titre-page")).trim() === "Masqués" && await page.evaluate(() => filtrer().every((b) => b.statut === "masquee")));
   await page.click('#nav [data-a="aller-site"][data-v="geneve"]');
   await page.evaluate((x) => A.ouvrir(x), slug);
@@ -243,6 +250,20 @@ try {
   const immediat = (await grille()) === avantRetrait - 1, duree = Date.now() - tRetrait;
   await calme();
   cas(`une photo retirée disparaît tout de suite (${duree} ms), et le serveur suit`, immediat && duree < 300 && donnees().annonces.find((a) => a.slug === slug).photos.length === avant);
+  // Un envoi refusé : les photos reviennent, et le geste qui attendait derrière ne part pas.
+  const avantEchec = donnees().annonces.find((a) => a.slug === slug).photos.map((p) => p[0]).join("|");
+  let refuser = true;
+  await page.route("**/api/gestion/annonces/*/photos", async (route) => {
+    if (route.request().method() === "PUT" && refuser) { refuser = false; await new Promise((r) => setTimeout(r, 300)); return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ erreur: "Les photos de l'annonce ont changé entre-temps : relisez-les." }) }); }
+    return route.continue();
+  });
+  await page.click('#voile [data-a="photo-retirer"][data-v="2"]');
+  await page.click('#voile [data-a="photo-couverture"][data-v="3"]');
+  await calme();
+  await page.unroute("**/api/gestion/annonces/*/photos");
+  cas("un rangement refusé : l'écran revient, le geste suivant ne part pas",
+    donnees().annonces.find((a) => a.slug === slug).photos.map((p) => p[0]).join("|") === avantEchec
+    && await page.evaluate((x) => bienDe(x).photos.map((p) => p.id).join("|"), slug) === avantEchec);
   cas("une autre photo passe en couverture", donnees().annonces.find((a) => a.slug === slug).photos[0][0] === seconde);
   await page.click('#voile [data-a="fermer"]');
 

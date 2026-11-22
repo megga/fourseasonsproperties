@@ -34,7 +34,8 @@ const PERIODES = ["mois", "semaine", "jour", "an"];
 const STATUTS = { enligne: "En ligne", privee: "Privée", masquee: "Masquée", archivee: "Archivée", acompleter: "Sans photo" };
 // Les deux onglets du menu de gauche qui montrent directement ces biens (Greg, 22.11.2026).
 const ONGLETS_STATUT = [["masquee", "Masqués"], ["archivee", "Archivés"]];
-const estOngletStatut = () => ONGLETS_STATUT.some(([k]) => k === S.statut);
+// L'onglet est posé par le menu seulement : le filtre « Visibilité » d'un site ne l'allume pas (relecture du 22.11.2026).
+const estOngletStatut = () => !!S.onglet && S.statut === S.onglet;
 
 // Les données vivantes : remplies par charger(), tenues à jour après chaque enregistrement.
 const BIENS = [];
@@ -44,7 +45,7 @@ const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "" }, dubai: { ouvert: 
 const MOI = { role: "", via: "" };
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "liste", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null } };
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 

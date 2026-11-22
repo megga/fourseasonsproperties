@@ -148,6 +148,14 @@ cas("sans la base, le privé d'un bien se lit quand même (R2)", await (async ()
   const lu = await appel(`/api/gestion/annonces/${slug}/prive`, { e: env({ RECHERCHES: undefined }) });
   return lu.status === 200 && Array.isArray(lu.corps.recherches) && lu.corps.recherches.length === 0;
 })());
+cas("sans la base, enregistrer le privé d'un bien garde les recherches de R2 (relecture du 22.11.2026)", await (async () => {
+  const R2b = fauxR2(), sansBase = env({ RECHERCHES: undefined, PHOTOS: R2b });
+  await ecrireClients(sansBase, { recherches: [{ id: "r00000000aa", courtier: "gregory-lyonnet", client: { nom: "Gardée" }, criteres: {} }], biens: {} });
+  const slug = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8")).annonces.find((a) => a.courtier === "gregory-lyonnet").slug;
+  const ecrit = await appel(`/api/gestion/annonces/${slug}/prive`, { methode: "PUT", corps: { commission: "3" }, e: sansBase });
+  const relu = await lireClients(sansBase);
+  return ecrit.status === 200 && relu.recherches.length === 1 && relu.recherches[0].client.nom === "Gardée" && relu.biens[slug].commission === 3;
+})());
 cas("aucune recherche dans R2 depuis la reprise", !(await lireClients(env())).recherches.length && R2.objets.has(CLE_CLIENTS));
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);

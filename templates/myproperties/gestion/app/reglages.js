@@ -70,7 +70,8 @@ Object.assign(A, {
       client: { prenom: val("r-prenom"), nom: val("r-nom"), telephone: val("r-tel"), email: val("r-email"), direct: S.rech.direct, apporteur: S.rech.direct === true ? "" : val("r-apporteur") },
       criteres: { transaction: S.rech.trans, offMarket: S.rech.off, types: S.rech.types, communes: liste("r-communes"), quartiers: liste("r-quartiers"),
         surface: n("r-surface"), terrain: n("r-terrain"), chambres: n("r-ch"), sdb: n("r-sdb"), parking: n("r-parking"), garage: n("r-garage"),
-        budgetIdeal: n("r-ideal"), budgetMax: n("r-max"), devise: S.rech.devise, renovation: reno,
+        // Plus de budget minimum dans la fiche (concept A) : un ancien minimum s'efface, sinon il bloquait un maximum plus bas.
+        budgetMin: null, budgetIdeal: n("r-ideal"), budgetMax: n("r-max"), devise: S.rech.devise, renovation: reno,
         budgetHorsRenovation: reno ? n("r-hors") : null, budgetRenovation: reno ? n("r-travaux") : null,
         delai: S.rech.delai, financement: S.rech.fin, indispensables: liste("r-indisp"), redhibitoires: liste("r-redhib"),
         periode: S.rech.trans === "location" ? (avant?.periode || (S.rech.devise === "AED" ? "an" : "mois")) : null },
