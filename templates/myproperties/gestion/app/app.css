@@ -406,3 +406,5 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
   .contacts-nouveau .plus-signe{display:inline;font-size:26px;line-height:1}
   .contacts-nouveau .plus-mot{display:none}
 }
+/* Sans la barre de recherche des biens (les Contacts), la page garde son air en haut, sur ordinateur. */
+@media (min-width:768px){#vue.sans-barre{padding-top:var(--e5)}}

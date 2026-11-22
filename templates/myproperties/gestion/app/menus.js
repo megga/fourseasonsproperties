@@ -5,6 +5,7 @@ function rendre() {
   rendreNav();
   // Sur les Contacts, une seule recherche, celle des contacts : la recherche des biens se retire (Julien, 22.11.2026).
   $(".barre").hidden = S.vue === "recherches";
+  $("#vue").classList.toggle("sans-barre", S.vue === "recherches");
   $("#vue").innerHTML = { portefeuille: vuePortefeuille, fiche: vueFiche, recherches: vueRecherches, alix: vueAlix, parametres: vueParametres, versions: vueVersions }[S.vue]();
   deroulants(document);
   marquerPhotos($("#vue"));
