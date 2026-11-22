@@ -52820,6 +52820,85 @@
         ],
         "prix": "CHF 6,600 / month"
       }
+    },
+    {
+      "slug": "geneve-appartement-de-standing-avec-terrasse-a-champel",
+      "titre": "Appartement de standing avec terrasse à Champel",
+      "localite": "Genève",
+      "adresse": "Champel, Genève",
+      "categorie": "Appartement",
+      "prix": "CHF 6’600.-/mois",
+      "reference": "NWKZ-2XKM",
+      "accroche": "Au quatrième étage d'une résidence de très haut standing à Champel, un appartement de 90 m² avec terrasse, cuisine ouverte et piscine extérieure.",
+      "description": [
+        "Au quatrième étage d'une résidence de très haut standing, cet appartement de 90 m² compte une chambre. Le séjour réunit salon et salle à manger, avec une cheminée encastrée et une bibliothèque sur mesure. De grandes ouvertures vitrées l'éclairent et donnent sur les arbres.",
+        "La cuisine ouverte sur le séjour présente des façades en bois sombre et une crédence en mosaïque. La chambre et la douche ont été rénovées en 2026.",
+        "Une terrasse de 5 m² prolonge l'appartement, et les résidents disposent d'une piscine extérieure.",
+        "À cinq minutes à pied, la route de Florissant rassemble Coop, Migros, boulangerie, salons de coiffure et agence UBS. Un box individuel fermé en sous-sol sécurisé et une cave complètent le bien. La durée minimale de location est d'un an."
+      ],
+      "cles": [
+        "90 m²",
+        "1",
+        "—",
+        "1"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Quartier",
+          "Champel"
+        ],
+        [
+          "Chambres",
+          "1"
+        ],
+        [
+          "Surface habitable",
+          "90 m²"
+        ],
+        [
+          "Parkings",
+          "1"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "appartements",
+      "transaction": "location",
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "Upscale apartment with terrace in Champel",
+        "adresse": "Champel, Geneva",
+        "accroche": "On the fourth floor of a very high-end residence in Champel, a 90 m² apartment with a terrace, open kitchen and outdoor pool.",
+        "cles": [
+          "90 m²",
+          "1",
+          "—",
+          "1"
+        ],
+        "description": [
+          "On the fourth floor of a very high-end residence, this 90 m² apartment has one bedroom. The living room combines a lounge and dining area, with a built-in fireplace and bespoke bookshelves. Large glazed openings bring in light and look out onto the trees.",
+          "The kitchen, open to the living room, features dark wood fronts and a mosaic backsplash. The bedroom and the shower were renovated in 2026.",
+          "A 5 m² terrace extends the apartment, and residents have access to an outdoor pool.",
+          "Five minutes on foot, the route de Florissant brings together Coop, Migros, a bakery, hair salons and a UBS branch. A private enclosed garage box in a secure basement and a cellar complete the property. The minimum rental period is one year."
+        ],
+        "details": [
+          null,
+          "Champel",
+          "1",
+          "90 m²",
+          "1"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 6,600 / month"
+      }
     }
   ],
   "masquees": [
