@@ -48,6 +48,8 @@ import { empreinte, lireAcces, lireOuverture, lirePorte, lireVerrou } from "./ge
 import { CHEMIN_DEMANDE, recevoirDemande } from "./gestion/demandes.mjs";
 // Le cadenas des annonces (Greg, 15.11.2026) : les biens cachés par Greg, et ses clics.
 import { CHEMIN_CADENAS, DOSSIER_CARTES, cadenasSite, ficheDe, lireCaches, sansBiensCaches } from "./gestion/cadenas.mjs";
+// Les biens renommés : l'ancienne adresse de leur fiche renvoie à la nouvelle (gestion/renommes.mjs).
+import { RENOMMES } from "./gestion/renommes.mjs";
 
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
 // Il se refait à partir des annonces marquées "prive" dans
@@ -171,6 +173,13 @@ export default {
     if (propre === null) return introuvable();
     if (propre !== url.pathname) {
       return new Response(null, { status: ["GET", "HEAD"].includes(request.method) ? 301 : 308, headers: { Location: propre + url.search } });
+    }
+
+    // La fiche d'un bien renommé (le château de Satigny, 22.11.2026) : l'ancienne adresse renvoie à la nouvelle, avant
+    // toute porte, pour que les liens déjà envoyés aux clients marchent encore.
+    const renomme = /^(\/en)?\/property\/([a-z0-9-]+?)(\.html)?\/?$/.exec(url.pathname);
+    if (renomme && RENOMMES[renomme[2]]) {
+      return new Response(null, { status: 301, headers: { Location: `${renomme[1] || ""}/property/${RENOMMES[renomme[2]]}${url.search}` } });
     }
 
     // myproperties.ch ne sert plus de site : il renvoie vers le domaine de

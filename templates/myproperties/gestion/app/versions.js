@@ -4,6 +4,13 @@
 // genre « Nouveauté », « Amélioration » ou « Correction ». Les versions d'avant n'en ont pas.
 const VERSIONS = [
   {
+    numero: "V2.3.3",
+    date: "22 novembre 2026",
+    changements: [
+      ["Correction", "Le château de Satigny ne dit plus son nom : nouvelle adresse de fiche, photos et PDF renommés ; l’ancien lien mène toujours à la fiche."],
+    ],
+  },
+  {
     numero: "V2.3.2",
     date: "22 novembre 2026",
     changements: [

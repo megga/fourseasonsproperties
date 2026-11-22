@@ -197,6 +197,18 @@ cas("la fiche s'ouvre sans rien, la grille n'est plus marquée", (await site(`/p
 const relu = (await gestion("/api/gestion/acces", { entetes: greg })).corps;
 cas("les mots de passe des biens restent, pour la prochaine fois", relu.cles[DEUX] === MDP_DEUX && relu.verrous.geneve === false);
 
+console.log("\nun bien renommé (le château de Satigny)");
+const { RENOMMES, reprendreAnciens, slugActuel } = await import(pathToFileURL(path.join(SITE, "gestion", "renommes.mjs")));
+const [ANCIEN, NOUVEAU] = Object.entries(RENOMMES)[0];
+const renvoi = await site(`/property/${ANCIEN}`);
+cas("l'ancienne adresse de la fiche renvoie à la nouvelle", renvoi.status === 301 && renvoi.r.headers.get("Location") === `/property/${NOUVEAU}`);
+const renvoiEn = await site(`/en/property/${ANCIEN}.html`);
+cas("…en anglais aussi", renvoiEn.status === 301 && renvoiEn.r.headers.get("Location") === `/en/property/${NOUVEAU}`);
+cas("le privé, les mots de passe et les envois suivent le nouveau slug",
+  JSON.stringify(reprendreAnciens({ [ANCIEN]: 1, autre: 2 })) === JSON.stringify({ autre: 2, [NOUVEAU]: 1 })
+  && reprendreAnciens({ [ANCIEN]: 1, [NOUVEAU]: 3 })[NOUVEAU] === 3 && slugActuel(ANCIEN) === NOUVEAU && slugActuel("x") === "x");
+cas("le nouveau slug existe dans la donnée, l'ancien plus", donnees.annonces.some((a) => a.slug === NOUVEAU) && !JSON.stringify(donnees).toLowerCase().includes("choully"));
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
   console.log(echecs.map((e) => "  - " + e).join("\n"));

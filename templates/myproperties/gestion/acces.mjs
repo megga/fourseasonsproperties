@@ -21,6 +21,8 @@
 // changement fait ailleurs s'applique partout en moins de 10 secondes, et
 // tout de suite dans l'instance qui l'a fait.
 
+import { reprendreAnciens } from "./renommes.mjs";
+
 const CLE_R2 = "acces/mots-de-passe.json";
 const DUREE_CACHE = 10 * 1000;
 let cache = { expire: 0, valeur: null };
@@ -52,7 +54,8 @@ export async function lireAcces(env) {
           // Le mot de passe du cadenas des annonces (gestion/cadenas.mjs).
           cadenas: typeof lu.cadenas === "string" ? lu.cadenas : "",
           // Le mot de passe propre à chaque bien, quand son site est verrouillé (verrou, plus bas).
-          cles: lu.cles && typeof lu.cles === "object" ? lu.cles : {} };
+          // Un bien renommé garde le mot de passe rangé sous son ancien slug (gestion/renommes.mjs).
+          cles: reprendreAnciens(lu.cles && typeof lu.cles === "object" ? lu.cles : {}) };
       }
     } catch (e) {
       // Illisible (secret changé, objet abîmé) : on retombe sur les variables.
@@ -198,7 +201,7 @@ export async function lireVerrou(env, site) {
         for (const [slug, h] of Object.entries(lu.biens && typeof lu.biens === "object" ? lu.biens : {})) {
           if (/^[a-z0-9-]{1,120}$/.test(slug) && /^[0-9a-f]{64}$/.test(String(h))) biens[slug] = h;
         }
-        valeur = { actif: lu.actif === true, biens };
+        valeur = { actif: lu.actif === true, biens: reprendreAnciens(biens) };
       }
     } catch (e) {
       console.error("verrou", e.message);
