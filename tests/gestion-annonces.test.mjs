@@ -530,7 +530,8 @@ cas("les quatre chiffres clés du modèle : surface, chambres, salles de bains, 
     { libelle: "Salles de bains", valeur: "6" }, { libelle: "Pièces", valeur: "18" }]));
 cas("détails, équipements et photos suivent la page du bien",
   fr.details[0][0] === "Type" && fr.details.length === 17 && fr.equipements.includes("Piscine")
-  && fr.photos.length > 5 && fr.photos[0].startsWith("/gestion/images/cologny-01-"));
+  // La première photo de la fiche est la couverture du moment : Greg la change dans la gestion (22.11.2026).
+  && fr.photos.length > 5 && fr.photos[0] === "/gestion/images/" + gh.donnees().annonces.find((a) => a.slug === COLOGNY).photos[0][0]);
 cas("les coordonnées sont celles du courtier qui demande la fiche",
   fr.contact.nom === "Grégory Lyonnet" && fr.contact.email === "gl@fourseasonsgroup.ch" && fr.contact.site === "fspgeneva.com");
 let en = (await appel(`/api/gestion/annonces/${COLOGNY}/fiche?langue=en`, { entetes: alix() })).corps.fiche;
