@@ -68,6 +68,7 @@ em{font-style:normal;color:var(--bleu)}
 .puce-recherche{display:inline-flex;align-items:center;gap:10px;margin:-6px 0 18px;padding:6px 8px 6px 14px;border-radius:99px;background:var(--glace)}
 .puce-recherche button{width:22px;height:22px;border-radius:50%;border:0;background:var(--blanc);display:flex;align-items:center;justify-content:center;padding:0}
 
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .btn{height:var(--h);padding:0 22px;border:1px solid var(--nuit);border-radius:99px;background:var(--nuit);color:var(--blanc);white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out}
 .btn:hover{background:var(--nuit-clair)}
 .btn[disabled]{opacity:.3;cursor:default}
@@ -132,7 +133,6 @@ em{font-style:normal;color:var(--bleu)}
 .f-mdp b{font-weight:500;color:var(--nuit)}
 .f-tete{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--e5);align-items:baseline;margin-top:20px}
 .f-titre{font-size:var(--t-54);line-height:1;letter-spacing:-.02em;text-wrap:balance}
-.f-adresse{color:var(--gris);margin-top:18px}
 .f-prix{font-size:var(--t-54);line-height:1;letter-spacing:-.01em}
 .specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:var(--e4)}
 .spec{padding:18px 0}
@@ -238,6 +238,8 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .menu-deroulant .sugg span:last-child{font-size:inherit;color:var(--nuit);white-space:nowrap}
 .menu-deroulant .sugg[aria-selected="true"]{background:var(--glace);font-weight:500}
 .menu-deroulant.creation-menu .sugg{font-size:var(--t-23);padding:12px 18px}
+/* Le type de bien : les six types courants se voient sans dérouler, Immeuble et Terrain compris. */
+.menu-deroulant.creation-menu{max-height:min(420px,70vh)}
 .recap-photo{aspect-ratio:2.1/1;max-width:100%;border-radius:12px;background:var(--fond-photo) center/cover no-repeat}
 .recap-titre{font-size:var(--t-30);line-height:1.15;letter-spacing:-.01em}
 .recap{display:grid;grid-template-columns:140px minmax(0,1fr);gap:var(--e2) var(--e3);margin:0}
@@ -408,3 +410,11 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 }
 /* Sans la barre de recherche des biens (les Contacts), la page garde son air en haut, sur ordinateur. */
 @media (min-width:768px){#vue.sans-barre{padding-top:var(--e5)}}
+
+/* V2.3.1 (Greg, 22.11.2026) : un PDF se voit avant de partir ; le bien qu'on vient de quitter se reconnaît dans la liste. */
+.rangee-voir{border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.rangee-voir:hover b{text-decoration:underline;text-underline-offset:3px}
+.fenetre.large.apercu-pdf{max-width:1100px;width:96vw}
+.apercu{width:100%;height:72vh;border:0;border-radius:10px;background:var(--sable)}
+.quitte{background:var(--sable);transition:background 1.2s ease}
+.p-archivee{background:var(--sable);color:var(--gris)}

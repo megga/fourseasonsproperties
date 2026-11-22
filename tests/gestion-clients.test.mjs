@@ -132,9 +132,16 @@ cas("en direct par défaut", proprio.corps.partage.mode === "direct");
 cas("la recherche de Jeanne y figure", proprio.corps.recherches.some((r) => r.id === r1.id && r.client.nom === "Jeanne Martin"));
 const partage = await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { partage: { mode: "partage", agence: "Riviera Immobilier", agent: "Marc Dupont", contact: "+41 79 555 01 01" } } });
 cas("partagé avec une agence, le propriétaire reste", partage.status === 200 && partage.corps.partage.agence === "Riviera Immobilier" && partage.corps.proprietaire.nom === "Famille Dupraz");
+// La commission reçue sur le bien (Greg, 22.11.2026) : un pourcentage, ou inconnue.
+const commission = await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { commission: "2,5" } });
+cas("la commission s'enregistre en pour cent, le reste demeure", commission.status === 200 && commission.corps.commission === 2.5 && commission.corps.partage.agence === "Riviera Immobilier");
+cas("une commission illisible est refusée", (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { commission: "beaucoup" } })).status === 400
+  && (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { commission: "150" } })).status === 400);
+cas("vide, elle redevient inconnue", (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { commission: "" } })).corps.commission === null);
+await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { commission: 3 } });
 cas("partagé sans dire avec qui, refusé", (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { partage: { mode: "partage" } } })).status === 400);
 const lu = await appel(`/api/gestion/annonces/${cible.slug}/prive`);
-cas("se relit", lu.corps.partage.agent === "Marc Dupont" && lu.corps.proprietaire.telephone === "+41 22 700 00 00");
+cas("se relit", lu.corps.partage.agent === "Marc Dupont" && lu.corps.proprietaire.telephone === "+41 22 700 00 00" && lu.corps.commission === 3);
 cas("la note sur le propriétaire se garde", lu.corps.proprietaire.note === "Rappeler en janvier");
 cas("aucun commit, et la donnée publique n'en sait rien", commits() === avant && !JSON.stringify(github.donnees()).includes("Dupraz") && !JSON.stringify(github.donnees()).includes("Riviera"));
 cas("un courtier ne lit pas le privé d'un bien qui n'est pas le sien",

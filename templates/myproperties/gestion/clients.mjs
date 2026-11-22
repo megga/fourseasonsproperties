@@ -22,8 +22,8 @@
 //   GET    /api/gestion/clients/recherches/<id>/biens    les biens qui lui correspondent
 //   POST   /api/gestion/clients/recherches/<id>/envois   {reference | slug, date?, retour?} un bien envoyé au client
 //   PUT    /api/gestion/clients/recherches/<id>/envois/<n>  {retour} le retour du client sur ce bien
-//   GET    /api/gestion/annonces/<slug>/prive            {proprietaire, partage, recherches}
-//   PUT    /api/gestion/annonces/<slug>/prive            {proprietaire?, partage?}
+//   GET    /api/gestion/annonces/<slug>/prive            {proprietaire, partage, commission, recherches}
+//   PUT    /api/gestion/annonces/<slug>/prive            {proprietaire?, partage?, commission?} (commission : en %, vide si inconnue)
 //
 // Les droits : un courtier voit ses recherches, un admin toutes ; le privé d'un
 // bien suit les droits sur le bien (peutModifier).
@@ -346,7 +346,7 @@ async function routes(request, env, route, config, session, github) {
 
     if (methode === "GET") {
       const b = prive.biens[slug] || {};
-      return json({ slug, proprietaire: b.proprietaire || null, partage: b.partage || { mode: "direct" }, recherches: recherches() });
+      return json({ slug, proprietaire: b.proprietaire || null, partage: b.partage || { mode: "direct" }, commission: b.commission ?? null, recherches: recherches() });
     }
     if (methode === "PUT") {
       const corps = await request.json().catch(() => null);
@@ -366,12 +366,20 @@ async function routes(request, env, route, config, session, github) {
           : { mode: "direct" };
         if (p.mode === "partage" && !b.partage.agence && !b.partage.agent) erreurs.push("Il faut l'agence ou l'agent avec qui le bien est partagé.");
       }
+      // La commission reçue sur le bien, en pour cent (Greg, 22.11.2026) : vide quand on ne s'en souvient pas.
+      if ("commission" in corps) {
+        const t = String(corps.commission ?? "").replace(",", ".").replace(/[%\s]/g, "");
+        const n = Number(t);
+        if (!t) delete b.commission;
+        else if (!/^\d{1,3}(\.\d{1,2})?$/.test(t) || !(n > 0) || n > 100) erreurs.push("La commission est un pourcentage entre 0 et 100, par exemple 3 ou 2,5.");
+        else b.commission = n;
+      }
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       b.modifie = new Date().toISOString();
       prive.biens[slug] = b;
       // Les recherches sont dans la base (D1) : R2 ne garde que le privé des biens.
       await ecrireClients(env, { ...prive, recherches: [] });
-      return json({ slug, proprietaire: b.proprietaire || null, partage: b.partage || { mode: "direct" }, recherches: recherches() });
+      return json({ slug, proprietaire: b.proprietaire || null, partage: b.partage || { mode: "direct" }, commission: b.commission ?? null, recherches: recherches() });
     }
   }
   return json({ erreur: "Introuvable." }, 404);

@@ -81,7 +81,9 @@ const page = await navigateur.newPage({ viewport: { width: 1440, height: 900 } }
 const erreurs = [];
 page.on("pageerror", (e) => erreurs.push(e.message));
 const toast = async (texte) => { await page.locator("#toast", { hasText: texte }).waitFor({ timeout: 8000 }); return true; };
-const pret = () => page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte, .vide").length > 0);
+const pret = () => page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte, .liste-ligne, .vide").length > 0);
+// Les gestes envoyés au serveur sont tous partis (le rangement des photos n'attend plus le serveur pour s'afficher).
+const calme = () => page.waitForFunction(() => !document.body.classList.contains("occupe"));
 
 try {
   console.log("Connexion et arrivée");
@@ -92,6 +94,14 @@ try {
   await pret();
   cas("à la connexion, Greg arrive sur Genève", (await page.textContent("h1.titre-page")).trim() === "Genève");
   cas("seulement les biens de Genève", await page.evaluate(() => filtrer().every((b) => b.site === "geneve")));
+  // V2.3.1 (Greg, 22.11.2026) : la liste par défaut, les derniers biens enregistrés en premier.
+  const derniere = donnees().annonces.filter((a) => a.localite_slug !== "marbella" && a.localite_slug !== "dubai").at(-1).slug;
+  cas("la liste, pas la grille, à l'ouverture", await page.locator("#vue .liste-ligne").count() > 0 && await page.locator("#vue .carte").count() === 0);
+  cas("« Les plus récents » : le dernier bien enregistré en tête", (await page.getAttribute("#vue .liste-ligne", "data-v")) === derniere);
+  await page.evaluate(() => { S.tri = "prix"; rendre(); });
+  const enTetePrix = await page.getAttribute("#vue .liste-ligne", "data-v");
+  await page.evaluate(() => { S.tri = "recent"; rendre(); });
+  cas("…et le tri change bien l'ordre", enTetePrix !== derniere && (await page.getAttribute("#vue .liste-ligne", "data-v")) === derniere);
 
   console.log("La version");
   cas("le numéro de version est sous Réglages et Déconnexion", (await page.textContent("#version")).trim() === await page.evaluate(() => VERSIONS[0].numero) && /^V\d+\.\d+\.\d+$/.test((await page.textContent("#version")).trim()));
@@ -163,16 +173,57 @@ try {
 
   console.log("Une fiche et Modifier");
   const slug = await page.evaluate(() => BIENS.find((b) => b.site === "geneve" && b.statut === "enligne" && b.photos.length > 2).slug);
-  await page.click(`.carte[data-v="${slug}"]`);
+  await page.click(`#vue [data-a="ouvrir"][data-v="${slug}"]`);
   await page.waitForSelector(".f-titre");
   cas("la fiche s'ouvre", (await page.textContent(".f-titre")).length > 5);
+  cas("l'adresse n'est plus sous le titre", await page.locator(".f-tete .f-adresse").count() === 0 && !(await page.textContent(".f-tete")).includes(donnees().annonces.find((a) => a.slug === slug).adresse));
   await page.click('[data-a="modifier"]');
   await page.click('[data-a="partie-form"][data-v="textes"]');
+  cas("plus de champ « Accroche »", await page.locator("#ch-accroche").count() === 0 && await page.locator("#ch-description").count() === 1);
   await page.fill("#ch-titre", "Titre changé dans le navigateur");
   await page.click("#form-ok");
   await toast("Enregistré");
   cas("le titre s'enregistre", donnees().annonces.find((a) => a.slug === slug).titre === "Titre changé dans le navigateur");
   cas("la fiche montre le nouveau titre", (await page.textContent(".f-titre")) === "Titre changé dans le navigateur");
+
+  console.log("Commission, PDF, retour, archives");
+  await page.click('[data-a="panneau"][data-v="Propriétaire"]').catch(() => {});
+  await page.click('[data-a="proprietaire"]');
+  await page.fill("#p-commission", "2,5");
+  await page.click('[data-a="proprietaire-ok"]');
+  await toast("Enregistré");
+  cas("la commission reçue s'enregistre et se lit sur la fiche", (await page.textContent(".fiche-proprio")).includes("2,5 %"));
+  const avecPdf = await page.evaluate(() => (BIENS.find((b) => b.pdf.length) || {}).slug);
+  if (avecPdf) {
+    await page.evaluate((x) => A.ouvrir(x), avecPdf);
+    await page.waitForSelector(".f-titre");
+    await page.click('[data-a="panneau"][data-v="Documents"]').catch(() => {});
+    await page.click('[data-a="voir-pdf"][data-v="0"]');
+    cas("un PDF se voit dans la gestion avant de l'envoyer", /^documents\/.+\.pdf$/.test(await page.getAttribute("#voile iframe.apercu", "src")));
+    await page.click('#voile [data-a="fermer"]');
+    await page.evaluate((x) => A.ouvrir(x), slug);
+    await page.waitForSelector(".f-titre");
+  }
+  await page.click('[data-a="retour"]');
+  cas("en sortant d'un bien, la liste est sur ce bien, pas tout en haut", await page.evaluate((x) => {
+    const el = document.querySelector(`#vue [data-a="ouvrir"][data-v="${x}"]`), r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight && (document.querySelector("#plan").scrollTop > 0 || scrollY > 0);
+  }, slug));
+  const aArchiver = await page.evaluate((x) => BIENS.find((b) => b.site === "geneve" && b.statut === "enligne" && b.photos.length && b.slug !== x).slug, slug);
+  await page.evaluate((x) => A.ouvrir(x), aArchiver);
+  await page.waitForSelector(".f-titre");
+  await page.click('[data-a="visi"][data-v="archivee"]');
+  await toast("archivé");
+  cas("Archiver, d'un clic : le bien sort du site et reste dans la gestion", (donnees().masquees || []).some((a) => a.slug === aArchiver && a.archivee));
+  await page.click('[data-a="retour"]');
+  cas("il n'est plus dans Genève", await page.locator(`#vue [data-v="${aArchiver}"]`).count() === 0);
+  await page.click('#nav [data-a="aller-statut"][data-v="archivee"]');
+  cas("l'onglet « Archivés » le montre directement", (await page.textContent("h1.titre-page")).trim() === "Archivés" && await page.locator(`#vue [data-v="${aArchiver}"]`).count() === 1);
+  await page.click('#nav [data-a="aller-statut"][data-v="masquee"]');
+  cas("l'onglet « Masqués » montre les biens masqués", (await page.textContent("h1.titre-page")).trim() === "Masqués" && await page.evaluate(() => filtrer().every((b) => b.statut === "masquee")));
+  await page.click('#nav [data-a="aller-site"][data-v="geneve"]');
+  await page.evaluate((x) => A.ouvrir(x), slug);
+  await page.waitForSelector(".f-titre");
 
   console.log("Les photos");
   const avant = donnees().annonces.find((a) => a.slug === slug).photos.length;
@@ -180,9 +231,19 @@ try {
   await page.setInputFiles("#fichier-photos", { name: "salon.jpg", mimeType: "image/jpeg", buffer: Buffer.from([...JPEG, ...new Array(64).fill(0)]) });
   await toast("photo ajoutée");
   cas("une photo s'ajoute", donnees().annonces.find((a) => a.slug === slug).photos.length === avant + 1);
+  const seconde = donnees().annonces.find((a) => a.slug === slug).photos[1][0];
   await page.click('#voile [data-a="photo-couverture"][data-v="1"]');
   await toast("Nouvelle couverture");
-  cas("une autre photo passe en couverture", donnees().annonces.find((a) => a.slug === slug).photos.length === avant + 1);
+  await calme();
+  // Retirer une photo ne fait plus attendre le serveur : elle disparaît tout de suite, l'envoi suit.
+  const grille = () => page.locator("#voile .photo-carte").count();
+  const avantRetrait = await grille();
+  const tRetrait = Date.now();
+  await page.click('#voile [data-a="photo-retirer"][data-v="2"]');
+  const immediat = (await grille()) === avantRetrait - 1, duree = Date.now() - tRetrait;
+  await calme();
+  cas(`une photo retirée disparaît tout de suite (${duree} ms), et le serveur suit`, immediat && duree < 300 && donnees().annonces.find((a) => a.slug === slug).photos.length === avant);
+  cas("une autre photo passe en couverture", donnees().annonces.find((a) => a.slug === slug).photos[0][0] === seconde);
   await page.click('#voile [data-a="fermer"]');
 
   console.log("Une nouvelle annonce");
@@ -198,7 +259,6 @@ try {
   await page.fill("#ch-surface", "420");
   await page.click("#form-ok");
   await page.fill("#ch-titre", "Villa d'architecte au calme");
-  await page.fill("#ch-accroche", "Une villa lumineuse entourée de verdure.");
   await page.click("#ch-description");
   await page.keyboard.type("Un premier paragraphe.");
   await page.click("#form-ok");
@@ -210,6 +270,7 @@ try {
   const creee = [...donnees().annonces, ...(donnees().masquees || [])].find((a) => a.titre === "Villa d'architecte au calme");
   cas("l'annonce est créée à Vandœuvres, en villa, au bon prix", !!creee && creee.localite === "Vandœuvres" && creee.categorie === "Villa" && /6’500’000/.test(creee.prix));
   cas("sa fiche s'ouvre", (await page.textContent(".f-titre")) === "Villa d'architecte au calme");
+  cas("sans champ « Accroche », le site garde la première phrase de la description", creee.accroche === "Un premier paragraphe.");
 
   console.log("Les cas relevés à la relecture");
   const ouvrirFiche = async (slugFiche) => { await page.evaluate((x) => A.ouvrir(x), slugFiche); await page.waitForSelector(".f-titre"); };
@@ -269,7 +330,6 @@ try {
   await page.fill("#ch-montant", "4200000");
   await page.click("#form-ok");
   await page.fill("#ch-titre", "Chalet face au Mont-Blanc");
-  await page.fill("#ch-accroche", "Un chalet au pied des pistes.");
   await page.click("#ch-description");
   await page.keyboard.type("Un chalet de caractère.");
   await page.click("#form-ok");
@@ -289,7 +349,6 @@ try {
   await page.fill("#ch-montant", "2100000");
   await page.click("#form-ok");
   await page.fill("#ch-titre", "Appartement aux photos refusées");
-  await page.fill("#ch-accroche", "Un appartement lumineux.");
   await page.click("#ch-description");
   await page.keyboard.type("Un paragraphe.");
   await page.click("#form-ok");

@@ -42,7 +42,7 @@ function ouvrirMenu(b) {
   m.className = "menu-deroulant" + (b.closest(".creation") ? " creation-menu" : ""); m.setAttribute("role", "listbox");
   m.innerHTML = [...sel.options].filter((o) => !o.disabled).map((o) => `<button type="button" class="sugg" role="option" data-valeur="${esc(o.value)}" aria-selected="${o.selected}"><span>${esc(o.textContent)}</span></button>`).join("");
   document.body.append(m);
-  const h = Math.min(m.scrollHeight, 320), bas = innerHeight - r.bottom - 8;
+  const h = Math.min(m.scrollHeight, m.getBoundingClientRect().height || 320), bas = innerHeight - r.bottom - 8;
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - Math.max(r.width, m.offsetWidth) - 8)) + "px";
   m.style.minWidth = r.width + "px";
   m.style.top = (bas >= h || bas >= r.top ? r.bottom + 6 : r.top - h - 6) + "px";

@@ -28,9 +28,13 @@ const DEVISE_SITE = { geneve: "CHF", dubai: "AED", marbella: "EUR" };
 // Les adresses publiques des biens, comme l'ancienne gestion (siteDuBien).
 const LIEN_SITE = { geneve: "https://fspgeneva.com/property/", dubai: "https://fspdubai.com/property/", marbella: "https://fspmarbella.com/property/" };
 const GROUPES = { "Villa": "Villas", "Maison": "Villas", "Maison individuelle": "Villas", "Maison de ville": "Villas", "Château": "Villas", "Propriété de campagne": "Villas", "Appartement": "Appartements", "Appartement terrasse": "Appartements", "Duplex": "Appartements", "Studio": "Appartements", "Attique": "Attiques", "Duplex en attique": "Attiques", "Immeuble": "Immeubles", "Terrain": "Terrains", "Bureau": "Bureaux" };
-const TYPES = Object.keys(GROUPES);
+// Les types les plus courants d'abord : maisons, appartements, immeubles et terrains se voient sans dérouler (Greg, 22.11.2026).
+const TYPES = [...new Set(["Villa", "Maison", "Appartement", "Attique", "Immeuble", "Terrain", ...Object.keys(GROUPES)])];
 const PERIODES = ["mois", "semaine", "jour", "an"];
-const STATUTS = { enligne: "En ligne", privee: "Privée", masquee: "Masquée", acompleter: "Sans photo" };
+const STATUTS = { enligne: "En ligne", privee: "Privée", masquee: "Masquée", archivee: "Archivée", acompleter: "Sans photo" };
+// Les deux onglets du menu de gauche qui montrent directement ces biens (Greg, 22.11.2026).
+const ONGLETS_STATUT = [["masquee", "Masqués"], ["archivee", "Archivés"]];
+const estOngletStatut = () => ONGLETS_STATUT.some(([k]) => k === S.statut);
 
 // Les données vivantes : remplies par charger(), tenues à jour après chaque enregistrement.
 const BIENS = [];
@@ -40,7 +44,7 @@ const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "" }, dubai: { ouvert: 
 const MOI = { role: "", via: "" };
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "grille", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null } };
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "liste", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 
@@ -98,16 +102,20 @@ function bienDepuis(a, prive = {}, mdp = "") {
     videos: (a.videos || []).map(([fichier, titre]) => ({ fichier, titre: titre || "Vidéo" })),
     proprietaire: { nom: "", tel: "", email: "", adresse: "", note: "", ...(prive.proprietaire || {}), ...(prive.proprietaire?.telephone ? { tel: prive.proprietaire.telephone } : {}) },
     partage: { mode: "direct", agence: "", agent: "", ...(prive.partage || {}) },
+    commission: prive.commission ?? null,
+    // L'ordre d'ajout : la date posée à la création, sinon la place dans la donnée (les plus anciens d'abord).
+    ajoutee: a.ajoutee || "", ordre: 0,
     motDePasse: mdp || "",
-    statut: a.masquee ? "masquee" : !photos.length ? "acompleter" : a.prive ? "privee" : "enligne",
+    statut: a.archivee ? "archivee" : a.masquee ? "masquee" : !photos.length ? "acompleter" : a.prive ? "privee" : "enligne",
     courtier: a.courtier,
   };
 }
 // Remplace un bien après un enregistrement, en gardant ce que le serveur ne renvoie pas (propriétaire, mot de passe).
 function remplacerBien(annonce) {
   const i = BIENS.findIndex((b) => b.slug === annonce.slug), avant = BIENS[i];
-  const neuf = bienDepuis(annonce, avant ? { proprietaire: avant.proprietaire, partage: avant.partage } : {}, avant ? avant.motDePasse : "");
-  if (avant) neuf.recherches = avant.recherches;
+  const neuf = bienDepuis(annonce, avant ? { proprietaire: avant.proprietaire, partage: avant.partage, commission: avant.commission } : {}, avant ? avant.motDePasse : "");
+  if (avant) Object.assign(neuf, { recherches: avant.recherches, ordre: avant.ordre });
+  else neuf.ordre = Math.max(0, ...BIENS.map((b) => b.ordre)) + 1;
   if (i >= 0) BIENS[i] = neuf; else BIENS.unshift(neuf);
   return neuf;
 }
@@ -159,6 +167,7 @@ function recherchesDuBien(slug) {
     b.recherches = (r.recherches || []).map((x) => x.id);
     if (r.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...r.proprietaire, tel: r.proprietaire.telephone || "" };
     if (r.partage) b.partage = { mode: "direct", agence: "", agent: "", ...r.partage };
+    if ("commission" in r) b.commission = r.commission;
     if (S.vue === "fiche" && S.bien === slug && $("#voile").hidden) { fondre(".cote"); rendreGarder(); }
   }).catch(() => {});
 }
@@ -173,7 +182,8 @@ async function charger() {
   const d = await API.donnees();
   Object.assign(MOI, d.moi || {});
   REGLAGES.admin = MOI.role === "admin" && MOI.via !== "alix";
-  BIENS.splice(0, BIENS.length, ...d.annonces.map((a) => bienDepuis(a)));
+  // Les affichées viennent dans l'ordre de la donnée (la dernière ajoutée à la fin), puis les masquées.
+  BIENS.splice(0, BIENS.length, ...d.annonces.map((a, i) => Object.assign(bienDepuis(a), { ordre: a.masquee ? i - d.annonces.length : i })));
   S.pret = true;
   rendre();
   const [acces, clients, lieux, alix] = await Promise.all([
@@ -188,7 +198,7 @@ async function charger() {
     REGLAGES.cadenas = acces.cadenas || "";
   }
   if (clients) {
-    BIENS.forEach((b) => { const p = clients.biens?.[b.slug]; if (p) { if (p.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...p.proprietaire, tel: p.proprietaire.telephone || "" }; if (p.partage) b.partage = { mode: "direct", agence: "", agent: "", ...p.partage }; } });
+    BIENS.forEach((b) => { const p = clients.biens?.[b.slug]; if (p) { if (p.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...p.proprietaire, tel: p.proprietaire.telephone || "" }; if (p.partage) b.partage = { mode: "direct", agence: "", agent: "", ...p.partage }; b.commission = p.commission ?? null; } });
     RECHERCHES.splice(0, RECHERCHES.length, ...(clients.recherches || []).map(rechercheDepuis));
   }
   // Le portefeuille ne montre rien de ce qui vient d'arriver, hors le nombre de recherches : on ne redessine que le menu,

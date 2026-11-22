@@ -200,10 +200,10 @@ def biens_du_site():
 
 
 def biens_caches():
-    """Les biens masqués de ce site (pas les mandats hors marché, qui n'ont jamais de carte)."""
+    """Les biens masqués de ce site (pas les mandats hors marché, qui n'ont jamais de carte, ni les archivés)."""
     masquees = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8")).get("masquees") or []
     du_site = (lambda a: a["localite_slug"] not in ("marbella", "dubai")) if PRINCIPAL else (lambda a: a["localite_slug"] == DESTINATION)
-    return [a for a in masquees if du_site(a) and a.get("photos") and not a.get("prive")]
+    return [a for a in masquees if du_site(a) and a.get("photos") and not a.get("prive") and not a.get("archivee")]
 
 
 def par_prix(biens):

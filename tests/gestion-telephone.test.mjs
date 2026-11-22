@@ -99,7 +99,7 @@ try {
   await page.fill('input[name="email"]', EMAIL);
   await page.fill('input[name="pass"]', MDP);
   await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').tap()]);
-  await page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte").length > 0);
+  await page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".liste-ligne").length > 0);
   cas("Genève à l'arrivée, avec le nombre de biens de chaque site", (await page.textContent("h1.titre-page")).trim() === "Genève"
     && /Genève\s*\d+/.test(await page.textContent(".villes")) && /Marbella\s*\d+/.test(await page.textContent(".villes")));
   cas("les champs en 16 px : pas de zoom à la saisie", await page.evaluate(() => getComputedStyle(document.querySelector("#q")).fontSize === "16px"));

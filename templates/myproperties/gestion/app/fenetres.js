@@ -40,13 +40,13 @@ const groupeBoutons = (k, label, val, opts, cls = "c2") => `<div class="champ ${
 /* Modifier ou créer une annonce : la même fenêtre */
 function formDe(b) {
   if (b) return {
-    titre: b.titre, accroche: b.accroche, blocs: b.description.map((x) => typeof x === "string" ? { t: "p", v: x } : x[0] === "titre" ? { t: "h", v: x[1] } : { t: "l", v: x[1].join("\n") }),
+    titre: b.titre, blocs: b.description.map((x) => typeof x === "string" ? { t: "p", v: x } : x[0] === "titre" ? { t: "h", v: x[1] } : { t: "l", v: x[1].join("\n") }),
     transaction: b.transaction, modePrix: b.montant == null ? "demande" : "montant", montant: b.montant == null ? "" : espaces(b.montant), devise: b.devise, periode: b.periode || "mois",
     type: b.type, site: b.site, commune: b.site === "geneve" ? b.commune : b.quartier, lieuChoisi: b.site === "geneve" ? b.commune : b.quartier, lieuDepart: b.site === "geneve" ? b.commune : b.quartier, npa: (/(?:^|[\s,])(\d{4,5})\s/.exec(b.adresse) || [])[1] || "", localite: "", adresseAuto: false, adresse: b.adresse, ref: b.ref,
     surface: b.surface ?? "", terrain: b.terrain ?? "", pieces: b.pieces ?? "", chambres: b.chambres ?? "", sdb: b.sdb ?? "", parkings: b.parkings ?? "", visibilite: "enligne", photos: [],
   };
   const site = S.site === "tous" ? "geneve" : S.site;
-  return { titre: "", accroche: "", blocs: [{ t: "p", v: "" }], transaction: "vente", modePrix: "montant", montant: "", devise: DEVISE_SITE[site], periode: "mois",
+  return { titre: "", blocs: [{ t: "p", v: "" }], transaction: "vente", modePrix: "montant", montant: "", devise: DEVISE_SITE[site], periode: "mois",
     type: "", site, commune: "", lieuChoisi: null, npa: "", localite: "", adresseAuto: true, etape: 0, max: 0, adresse: "", ref: "", surface: "", terrain: "", pieces: "", chambres: "", sdb: "", parkings: "", visibilite: "enligne", photos: [] };
 }
 const platLieu = (t) => plat(t).replace(/[^a-z0-9]+/g, " ").trim();
@@ -66,7 +66,7 @@ function manqueEtape(f, e) {
     if (f.modePrix === "montant" && !(+String(f.montant).replace(/\D/g, "") > 0)) m.push("le prix");
     if (CHIFFRES.some((k) => Number.isNaN(entierDe(f[k])))) m.push("des chiffres en nombres entiers (surface, pièces, chambres…)");
   }
-  if (e === 2) { if (!f.titre.trim()) m.push("le titre"); if (!f.accroche.trim()) m.push("l’accroche"); if (!f.blocs.some((x) => x.v.trim())) m.push("la description"); }
+  if (e === 2) { if (!f.titre.trim()) m.push("le titre"); if (!f.blocs.some((x) => x.v.trim())) m.push("la description"); }
   return m;
 }
 const manque = () => [0, 1, 2].flatMap((e) => manqueEtape(S.form, e));
@@ -166,7 +166,6 @@ function ouvrirForm(haut) {
   const chiffres = `${champ("surface", "Surface (m²)", f.surface, "c1", { num: true })}${champ("terrain", "Terrain (m²)", f.terrain, "c1", { num: true })}${champ("pieces", "Pièces", f.pieces, "c1", { num: true })}${champ("chambres", "Chambres", f.chambres, "c1", { num: true })}
     ${champ("sdb", "Salles de bains", f.sdb, "c1", { num: true })}${champ("parkings", "Places de parc", f.parkings, "c1", { num: true })}${champ("ref", "Référence", f.ref, "c2", { ph: "Donnée si vide" })}`;
   const textes = `${champ("titre", "Titre", f.titre, "c4")}
-    ${champ("accroche", "Accroche", f.accroche, "c4", { area: true, rows: 3 })}
     <div class="champ c4"><span class="lab" id="lab-description">Description</span>
       <div class="editeur-outils" role="toolbar" aria-label="Mise en forme">${[["p", "Texte"], ["h3", "Intertitre"], ["ul", "Liste à puces"]].map(([v, l]) => `<button type="button" data-a="format" data-v="${v}">${l}</button>`).join("")}</div>
       <div class="saisie editeur" id="ch-description" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lab-description">${htmlDescription(f.blocs)}</div></div>`;
@@ -223,7 +222,6 @@ const entierDe = (v) => { const t = String(v ?? "").replace(/[\s\u00a0’']/g, "
 function champsModifies(b, f) {
   const c = {};
   if (f.titre.trim() !== b.titre) c.titre = f.titre.trim();
-  if (f.accroche.trim() !== b.accroche) c.accroche = f.accroche.trim();
   const d = blocsServeur(f.blocs);
   if (JSON.stringify(d) !== JSON.stringify(b.description)) c.description = d;
   const p = prixServeur(f), loc = f.transaction === "location";
@@ -240,12 +238,18 @@ function champsModifies(b, f) {
   if (f.ref.trim() && f.ref.trim() !== b.ref) c.reference = f.ref.trim();
   return c;
 }
+// Plus de champ « Accroche » (Greg, 22.11.2026 : « ça sert à rien ») : le site en garde une, la première phrase de la
+// description (sinon le titre), pour le chapeau de la fiche et l'aperçu des liens.
+function accrocheDe(f) {
+  const t = (f.blocs.find((x) => x.t === "p" && x.v.trim()) || f.blocs.find((x) => x.v.trim()) || { v: f.titre }).v.replace(/\s+/g, " ").trim();
+  return (/^.+?[.!?…](?=\s|$)/.exec(t) || [t])[0];
+}
 // Créer : le lieu tel que le serveur le connaît (gestion/communes.mjs). Une commune de France voisine choisie dans
 // la liste passe sans autre confirmation ; Dubaï et Marbella portent leur quartier.
 function champsCreation(f) {
   const c = {
     localite: f.site === "geneve" ? String(f.lieuChoisi || f.commune).trim() : NOM_SITE[f.site], adresse: f.adresse.trim(),
-    categorie: f.type, transaction: f.transaction, prix: prixServeur(f), titre: f.titre.trim(), accroche: f.accroche.trim(), description: blocsServeur(f.blocs),
+    categorie: f.type, transaction: f.transaction, prix: prixServeur(f), titre: f.titre.trim(), accroche: accrocheDe(f), description: blocsServeur(f.blocs),
   };
   if (f.site !== "geneve") c.quartier = f.commune.trim();
   if (f.site === "geneve" && horsDeSuisse(c.localite)) c.hors_suisse = true;

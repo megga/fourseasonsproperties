@@ -126,6 +126,7 @@ res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), c
 let creee = gh.donnees().annonces.find((a) => a.slug === res.corps?.annonce?.slug);
 cas("Alix crée une annonce au nom de Grégory", res.status === 201 && !!creee && gh.commits.length === 1);
 cas("le commit dit qui et par où", gh.commits[0].author.name === "Grégory Lyonnet" && /par Alix \(WhatsApp\)/.test(gh.commits[0].message));
+cas("elle porte le jour et l'heure de son ajout (la gestion montre les dernières en premier)", /^\d{4}-\d\d-\d\dT/.test(creee?.ajoutee || ""));
 // Les slugs attendus se déduisent de la donnée : ces tests tournent aussi
 // dans le déploiement, sur les vraies annonces.
 const BASE = "cologny-villa-contemporaine-au-bord-du-lac";
@@ -363,6 +364,12 @@ cas("…et se sert en PDF une fois la porte ouverte",
   page.status === 200 && page.headers.get("Content-Type") === "application/pdf" && /inline/.test(page.headers.get("Content-Disposition")));
 page = await worker.fetch(req("/documents/..%2Fconfig.pdf", { headers: { Cookie: cookie } }), env());
 cas("un chemin qui sort de documents/ n'est pas servi", page.status === 404);
+// L'aperçu dans la gestion (Greg, 22.11.2026) : le PDF se voit avant de l'envoyer, avec la session de la gestion.
+page = await worker.fetch(req(`/gestion/documents/${doc}`, { headers: greg3 }), env());
+cas("la gestion montre le PDF dans la page, pour qui y est connecté",
+  page.status === 200 && page.headers.get("Content-Type") === "application/pdf" && /inline/.test(page.headers.get("Content-Disposition") || ""));
+cas("…pas sans session", (await worker.fetch(req(`/gestion/documents/${doc}`), env())).status === 303);
+cas("…ni hors de documents/", (await worker.fetch(req("/gestion/documents/..%2Fconfig.pdf", { headers: greg3 }), env())).status === 404);
 
 // ── Vidéos ─────────────────────────────────────────────────────
 console.log("\n── vidéos ──");
@@ -466,6 +473,26 @@ res = await appel(`/api/gestion/annonces/${aMasquer.slug}`, { methode: "DELETE",
 dd = gh.donnees();
 cas("une annonce masquée se supprime aussi", res.status === 200 && !dd.annonces.some((a) => a.slug === aMasquer.slug) && !("masquees" in dd));
 cas("…et les facettes se recomptent sans elle", dd.facettes.find((f) => f.valeur === communeM).en.resume !== resumeAvant);
+
+// ── Archiver ───────────────────────────────────────────────────
+console.log("\narchiver");
+const archiver = (s2, archivee) => appel(`/api/gestion/annonces/${s2}/visibilite`, { methode: "PUT", entetes: alix(), corps: { archivee } });
+const aArchiver = gh.donnees().annonces.find((a) => a.courtier === "gregory-lyonnet" && a.slug !== slug && a.photos.length && a.localite_slug !== communeM);
+res = await archiver(aArchiver.slug, true);
+dd = gh.donnees();
+cas("archiver : le bien quitte les sites comme une annonce masquée, marqué archivé",
+  res.status === 200 && res.corps.archivee === true && res.corps.masquee === true && !dd.annonces.some((a) => a.slug === aArchiver.slug)
+  && dd.masquees.some((a) => a.slug === aArchiver.slug && a.archivee === true));
+cas("la gestion le voit, archivé", (await appel("/api/gestion/donnees", { entetes: alix() })).corps.annonces.some((a) => a.slug === aArchiver.slug && a.archivee === true));
+cas("le cadenas des sites ne le remontre pas", !JSON.parse(new TextDecoder().decode(R2.objets.get("acces/caches.json").octets)).slugs.includes(aArchiver.slug));
+cas("archiver deux fois répond 400", (await archiver(aArchiver.slug, true)).status === 400);
+res = await archiver(aArchiver.slug, false);
+dd = gh.donnees();
+cas("sorti des archives, il reste masqué", res.status === 200 && res.corps.masquee === true && dd.masquees.some((a) => a.slug === aArchiver.slug && !a.archivee));
+await archiver(aArchiver.slug, true);
+res = await visibilite(aArchiver.slug, false);
+dd = gh.donnees();
+cas("remis en ligne, il n'est plus archivé", res.status === 200 && dd.annonces.some((a) => a.slug === aArchiver.slug && !a.archivee) && !("masquees" in dd));
 
 // ── Supprimer ──────────────────────────────────────────────────
 console.log("\n— supprimer —");

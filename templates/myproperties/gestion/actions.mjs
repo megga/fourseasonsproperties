@@ -17,7 +17,8 @@
 //   GET    /api/gestion/annonces/<slug>           une annonce entière
 //   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → la fiche à mettre en page (PDF d'Alix)
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
-//   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche
+//   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche ;
+//                                                 {archivee} → l'archive (vendue, retirée) ou la sort des archives
 //   DELETE /api/gestion/annonces/<slug>           supprime l'annonce, affichée ou masquée
 //   POST   /api/gestion/annonces/<slug>/photos    corps = l'image ; ?legende=&legende_en=
 //                                                 ou multipart, un champ « fichier » par photo (25 au plus),
@@ -50,7 +51,7 @@ import { CHEMIN_DONNEES, CHEMIN_R2, lire, modifierDepot, versJson } from "./depo
 import {
   MAX_DOCUMENTS, MAX_PHOTOS, POIDS_DOCUMENT, POIDS_PHOTO,
   ajouterDocument, ajouterPhoto, choix, creerAnnonce, estPdf, listeR2, nomDocument, nomPhoto,
-  masquerAnnonce, resumesAnglais, supprimerAnnonce, trouverAnnonce, typePhoto,
+  archiverAnnonce, masquerAnnonce, resumesAnglais, supprimerAnnonce, trouverAnnonce, typePhoto,
 } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
@@ -99,7 +100,7 @@ export async function actions(request, env, route, config, session, github, atte
         en: { fonction: (c.en || {}).fonction || c.fonction },
       })),
       // Les masquées aussi, marquées : Alix peut les afficher de nouveau.
-      annonces: [...donnees.annonces.map(resume), ...(donnees.masquees || []).map((a) => ({ ...resume(a), masquee: true }))],
+      annonces: [...donnees.annonces.map(resume), ...(donnees.masquees || []).map((a) => ({ ...resume(a), masquee: true, ...(a.archivee ? { archivee: true } : {}) }))],
     });
   }
 
@@ -173,8 +174,9 @@ export async function actions(request, env, route, config, session, github, atte
 
   if (sous === "visibilite" && methode === "PUT") {
     const corps = await request.json().catch(() => null);
-    if (typeof corps?.masquee !== "boolean") return json({ erreur: "Il faut masquee: true ou false." }, 400);
-    let annonce, apres;
+    const archive = typeof corps?.archivee === "boolean";
+    if (typeof corps?.masquee !== "boolean" && !archive) return json({ erreur: "Il faut masquee ou archivee : true ou false." }, 400);
+    let annonce, apres, masquee;
     const r = await modifierDepot(config, github, {
       fichiers: [CHEMIN_DONNEES],
       modifier: (textes) => {
@@ -182,20 +184,26 @@ export async function actions(request, env, route, config, session, github, atte
         ({ annonce } = trouverAnnonce(donnees, slug));
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
-        if (!masquerAnnonce(donnees, annonce, corps.masquee)) {
+        if (archive) {
+          if (!archiverAnnonce(donnees, annonce, corps.archivee)) {
+            return { statut: 400, erreur: corps.archivee ? "L'annonce est déjà archivée." : "L'annonce n'est pas archivée." };
+          }
+        } else if (!masquerAnnonce(donnees, annonce, corps.masquee)) {
           return { statut: 400, erreur: corps.masquee ? "L'annonce est déjà masquée." : "L'annonce est déjà affichée." };
         }
+        masquee = trouverAnnonce(donnees, slug).masquee;
+        const quoi = archive ? (corps.archivee ? "archivée" : "sortie des archives") : corps.masquee ? "masquée" : "affichée de nouveau";
         return {
           auteur: auteurDe(donnees, session),
           fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
-          message: `Annonce ${slug} ${corps.masquee ? "masquée" : "affichée de nouveau"} ${provenance(session)}`,
+          message: `Annonce ${slug} ${quoi} ${provenance(session)}`,
         };
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
     // Le cadenas des sites lit la même liste : le visiteur ne voit plus la carte tout de suite.
     await ecrireCaches(env, apres);
-    return json({ sha: r.sha, masquee: corps.masquee, annonce: { ...annoncePublique(annonce), ...(corps.masquee ? { masquee: true } : {}) } });
+    return json({ sha: r.sha, masquee, ...(archive ? { archivee: !!annonce.archivee } : {}), annonce: { ...annoncePublique(annonce), ...(masquee ? { masquee: true } : {}) } });
   }
 
   if (!sous && methode === "DELETE") {
@@ -317,6 +325,17 @@ export async function imageGestion(env, requete) {
   objet.writeHttpMetadata(entetes);
   if (!entetes.has("Content-Type")) entetes.set("Content-Type", "image/jpeg");
   return new Response(objet.body, { headers: entetes });
+}
+
+/** Un PDF d'une annonce, pour l'aperçu de la gestion (Greg, 22.11.2026) : lu dans R2, montré dans la page. */
+export async function documentGestion(env, nom) {
+  if (!env.PHOTOS || !nom || nom.includes("/") || !/\.pdf$/i.test(nom)) return json({ erreur: "Introuvable." }, 404);
+  const objet = await env.PHOTOS.get("documents/" + nom);
+  if (!objet) return json({ erreur: "Introuvable." }, 404);
+  return new Response(objet.body, { headers: {
+    "Content-Type": "application/pdf", "Content-Disposition": "inline", "Cache-Control": "private, max-age=3600",
+    "X-Content-Type-Options": "nosniff",
+  } });
 }
 
 /** Une ligne par annonce : de quoi la reconnaître sans tout charger, et la

@@ -4,6 +4,23 @@
 // genre « Nouveauté », « Amélioration » ou « Correction ». Les versions d'avant n'en ont pas.
 const VERSIONS = [
   {
+    numero: "V2.3.1",
+    date: "22 novembre 2026",
+    changements: [
+      ["Nouveauté", "Archiver un bien vendu ou retiré de la vente, d’un clic sur sa fiche : il sort des sites et reste dans la gestion."],
+      ["Nouveauté", "Deux onglets dans le menu de gauche, « Masqués » et « Archivés » : un appui montre directement ces biens."],
+      ["Nouveauté", "La commission reçue sur un bien, en pour cent, avec le propriétaire et le partage ; « Inconnue » si on ne s’en souvient pas."],
+      ["Nouveauté", "Un PDF ajouté dans « Documents » se voit dans la gestion avant de l’envoyer."],
+      ["Amélioration", "Le portefeuille s’ouvre en liste, les derniers biens enregistrés en premier."],
+      ["Amélioration", "En sortant d’un bien, la liste revient sur ce bien, plus tout en haut."],
+      ["Amélioration", "Retirer une photo, la déplacer ou la mettre en couverture se voit tout de suite ; l’enregistrement suit sans faire attendre."],
+      ["Amélioration", "Plus de champ « Accroche » : le titre et la description suffisent."],
+      ["Amélioration", "L’adresse n’est plus sous le titre du bien ; elle se saisit dans « Le bien »."],
+      ["Amélioration", "Immeuble et Terrain en tête des types de bien, à côté des maisons et des appartements, et traduits en anglais sur le site."],
+      ["Correction", "« Les plus récents » trie enfin par date d’ajout : avant, il ne changeait rien."],
+    ],
+  },
+  {
     numero: "V2.3.0",
     date: "22 novembre 2026",
     changements: [
