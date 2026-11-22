@@ -3650,15 +3650,15 @@
         "heater",
         "garden"
       ],
-      "carte": "cologny-architecte-04.jpg",
+      "carte": "cologny-architecte-01.jpg",
       "photos": [
-        [
-          "cologny-architecte-04.jpg",
-          "La piscine à débordement face au Léman"
-        ],
         [
           "cologny-architecte-01.jpg",
           "Vue aérienne de la villa et de sa piscine à débordement"
+        ],
+        [
+          "cologny-architecte-04.jpg",
+          "La piscine à débordement face au Léman"
         ],
         [
           "cologny-architecte-02.jpg",
@@ -3796,8 +3796,8 @@
           "South-west"
         ],
         "photos": [
-          "The infinity pool facing Lake Geneva",
           "Aerial view of the villa and its infinity pool",
+          "The infinity pool facing Lake Geneva",
           "The villa and its terrace seen from the grounds",
           "The glazed façades and the pool, aerial view",
           "The covered terrace and its pergola",
