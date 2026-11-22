@@ -216,6 +216,18 @@
         "amorce": "Properties",
         "resume": "Four Seasons Properties lists 61 properties for rent. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
+    },
+    {
+      "chemin": "property-location/porrentruy.html",
+      "champ": "localite_slug",
+      "valeur": "porrentruy",
+      "nom": "Porrentruy",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Porrentruy",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists no properties in Porrentruy. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
     }
   ],
   "annonces": [
@@ -53038,6 +53050,86 @@
           "Brochure"
         ],
         "prix": "CHF 10,860,000"
+      }
+    },
+    {
+      "slug": "porrentruy-immeuble-de-rendement-au-coeur-de-porrentruy",
+      "titre": "Immeuble de rendement au cœur de Porrentruy",
+      "localite": "Porrentruy",
+      "adresse": "Vieille ville, Porrentruy",
+      "categorie": "Immeuble",
+      "prix": "CHF 1’480’000.-",
+      "reference": "JM9Z-6GX4",
+      "accroche": "Neuf appartements meublés, mobilier inclus, dans un immeuble d'avant 1850 situé au cœur de la vieille ville de Porrentruy.",
+      "description": [
+        "Cet immeuble résidentiel, construit avant 1850, se trouve au cœur de la vieille ville de Porrentruy, dans le canton du Jura. Sa façade rose, ses volets gris bleu et son balcon en fer forgé s'ouvrent sur une rue pavée.",
+        "Il compte neuf appartements entièrement meublés, ainsi qu'un local annexe. Au rez-de-chaussée, on trouve un loft avec terrasse et jardin, un 1½ pièce et le local annexe. Du premier au troisième étage, chaque niveau accueille un studio et un 1½ pièce. L'attique abrite un 2½ pièces, actuellement en travaux.",
+        [
+          "liste",
+          [
+            "Mobilier inclus dans la vente",
+            "Cuisines refaites",
+            "Balcons et terrasse pour certains logements",
+            "Caves, buanderie et locaux techniques",
+            "Chauffage au mazout",
+            "Toiture contrôlée régulièrement"
+          ]
+        ],
+        "L'immeuble est en excellent état général. Les documents et les conditions de vente sont disponibles sur demande, dans un cadre confidentiel."
+      ],
+      "cles": [
+        "—",
+        "—",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Immeuble"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "porrentruy",
+      "categorie_slug": "immeubles",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-11-22T21:38:37.444Z",
+      "en": {
+        "titre": "Investment property in the heart of Porrentruy",
+        "adresse": "Old Town, Porrentruy",
+        "accroche": "Nine furnished apartments, furniture included, in a building dating from before 1850 in the heart of Porrentruy's old town.",
+        "cles": [
+          "—",
+          "—",
+          "—",
+          "—"
+        ],
+        "description": [
+          "This residential building, constructed before 1850, stands in the heart of the old town of Porrentruy, in the canton of Jura. Its pink facade, blue-grey shutters and wrought-iron balcony look onto a cobbled street.",
+          "It comprises nine fully furnished apartments, as well as an annex unit. On the ground floor are a loft with terrace and garden, a 1½-room apartment and the annex unit. From the first to the third floor, each level has a studio and a 1½-room apartment. The attic houses a 2½-room apartment, currently undergoing renovation work.",
+          [
+            "liste",
+            [
+              "Furniture included in the sale",
+              "Renovated kitchens",
+              "Balconies and terrace for some of the apartments",
+              "Cellars, laundry room and technical rooms",
+              "Oil-fired heating",
+              "Roof inspected regularly"
+            ]
+          ],
+          "The building is in excellent overall condition. Documents and conditions of sale are available on request, in a confidential setting."
+        ],
+        "details": [
+          null
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 1,480,000"
       }
     }
   ],
