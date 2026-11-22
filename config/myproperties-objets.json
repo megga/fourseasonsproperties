@@ -4946,8 +4946,12 @@
         "security-cameras",
         "garage"
       ],
-      "carte": "vandoeuvres-triplex-card.jpg",
+      "carte": "vandoeuvres-triplex-05.jpg",
       "photos": [
+        [
+          "vandoeuvres-triplex-05.jpg",
+          "Le séjour et sa cheminée"
+        ],
         [
           "vandoeuvres-triplex-01.jpg",
           "Les façades et la pelouse"
@@ -4963,10 +4967,6 @@
         [
           "vandoeuvres-triplex-04.jpg",
           "Le hall d'entrée"
-        ],
-        [
-          "vandoeuvres-triplex-05.jpg",
-          "Le séjour et sa cheminée"
         ],
         [
           "vandoeuvres-triplex-06.jpg",
@@ -5081,11 +5081,11 @@
           "2020"
         ],
         "photos": [
+          "The living room and its fireplace",
           "The façades and the lawn",
           "The private garden and its hedges",
           "The drawing room opening onto the grounds",
           "The entrance hall",
-          "The living room and its fireplace",
           "The second drawing room",
           "The reception rooms and the staircase",
           "The dining room opening onto the garden",
