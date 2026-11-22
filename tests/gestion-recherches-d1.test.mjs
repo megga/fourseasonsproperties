@@ -1,0 +1,130 @@
+// La base des recherches des clients de Greg (vocal du 22.11.2026 ; Julien : « D1 séparée ») : une colonne par donnée
+// de Greg, le suivi (statut, dernier contact, relance), les biens envoyés et le retour du client sur chacun, et les
+// recherches rangées jusqu'ici dans R2 reprises une fois, puis retirées de R2.
+//
+// Usage : node tests/gestion-recherches-d1.test.mjs
+
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const SITE = path.join(RACINE, "templates", "myproperties");
+const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
+const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { CLE_CLIENTS, ecrireClients, lireClients } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
+const { fauxD1, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+
+const ORIGINE = "https://gestion.fourseasonsproperties.ch";
+const CLE = "k".repeat(40);
+const HASH = await fabriquerHash("mot-de-passe-de-test");
+const COMPTES = [
+  { courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH },
+  { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
+];
+const R2 = fauxR2();
+const D1 = await fauxD1();
+const env = (extra = {}) => ({
+  GESTION_COMPTES: JSON.stringify(COMPTES), GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton",
+  GESTION_ALIX_CLE: CLE, GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch, lea@fourseasonsproperties.ch",
+  PHOTOS: R2, RECHERCHES: D1, ...extra,
+  ASSETS: { fetch: (r) => new Response(`CONTENU:${new URL(r.url).pathname}`) },
+});
+const alix = (email = "gl@fourseasonsgroup.ch") => ({ Authorization: `Bearer ${CLE}`, "X-Gestion-Compte": email });
+async function appel(chemin, { methode = "GET", entetes = alix(), corps, e = env() } = {}) {
+  const r = await worker.fetch(new Request(ORIGINE + chemin, {
+    method: methode, headers: { ...(corps ? { "Content-Type": "application/json" } : {}), ...entetes },
+    body: corps ? JSON.stringify(corps) : undefined,
+  }), e);
+  return { status: r.status, corps: await r.json().catch(() => null) };
+}
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok) {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
+}
+fauxGithub(RACINE);
+
+console.log("La reprise des recherches rangées dans R2");
+{
+  // Une recherche de l'ancienne forme (16.11.2026), chiffrée dans R2 avec le privé d'un bien.
+  await ecrireClients(env(), {
+    recherches: [{ id: "r0123456789", courtier: "gregory-lyonnet", cree: "2026-11-16T10:00:00.000Z", modifie: "2026-11-16T10:00:00.000Z",
+      client: { nom: "Paul Ancien", telephone: "+41 79 000 00 00", email: "paul@exemple.ch" },
+      criteres: { transaction: "vente", communes: ["Cologny"], types: ["maison"], budgetMin: 3000000, budgetMax: 5000000, devise: "CHF",
+        chambres: 4, piscine: true, vue: "lac", mitoyen: false }, notes: "Ancienne" }],
+    biens: { "un-bien": { proprietaire: { nom: "Famille Test" }, partage: { mode: "direct" } } },
+  });
+  const liste = await appel("/api/gestion/clients");
+  const paul = liste.corps?.recherches?.find((r) => r.id === "r0123456789");
+  cas("l'ancienne recherche passe dans la base, avec ses critères", liste.status === 200 && paul?.client.nom === "Paul Ancien"
+    && paul.criteres.budgetMax === 5000000 && paul.criteres.communes[0] === "Cologny" && paul.notes === "Ancienne");
+  cas("piscine, vue sur le lac et « pas mitoyen » deviennent des critères de Greg",
+    paul.criteres.indispensables.join() === "Piscine,Vue lac" && paul.criteres.redhibitoires.join() === "Maison mitoyenne"
+    && paul.criteres.piscine === true && paul.criteres.vue === "lac" && paul.criteres.mitoyen === false);
+  cas("son statut : active", paul.suivi.statut === "active");
+  const reste = await lireClients(env());
+  cas("R2 ne garde plus les recherches, mais garde le privé des biens", reste.recherches.length === 0 && reste.biens["un-bien"].proprietaire.nom === "Famille Test");
+  cas("une seule fois : la reprise est notée", !!D1.sqlite.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_r2'").get());
+}
+
+console.log("Les colonnes de Greg");
+const r = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: {
+  client: { nom: "Martin", prenom: "Jeanne", telephone: "+41 79 123 45 67", email: "jeanne@exemple.ch", direct: false, apporteur: "Marc Dupont, Riviera Immobilier" },
+  criteres: { transaction: "vente", types: ["Villa", "chalet", "hôtel", "inconnu"], communes: ["Cologny", "Vandœuvres"], quartiers: ["Ruth"],
+    surface: 250, terrain: 1500, chambres: 4, sdb: 3, budgetIdeal: 4500000, budgetMax: 6000000, devise: "CHF",
+    renovation: true, budgetHorsRenovation: 5000000, budgetRenovation: 800000,
+    indispensables: ["Vue lac", "Piscine", "Jardin", "Ascenseur"], redhibitoires: ["Maison mitoyenne", "Route proche"],
+    parking: 2, garage: 2, delai: "3 mois", financement: "a-confirmer", offMarket: true },
+  suivi: { statut: "en-attente", dernierContact: "2026-11-20", relance: "2026-12-01" },
+  notes: "Préfère le calme.",
+} })).corps?.recherche;
+cas("toutes les colonnes se gardent", r?.client.prenom === "Jeanne" && r.client.direct === false && r.client.apporteur === "Marc Dupont, Riviera Immobilier"
+  && r.criteres.types.join() === "villa,chalet,hotel" && r.criteres.quartiers[0] === "Ruth" && r.criteres.terrain === 1500 && r.criteres.sdb === 3
+  && r.criteres.budgetIdeal === 4500000 && r.criteres.renovation === true && r.criteres.budgetRenovation === 800000
+  && r.criteres.indispensables.length === 4 && r.criteres.redhibitoires.length === 2 && r.criteres.parking === 2 && r.criteres.garage === 2
+  && r.criteres.delai === "3-mois" && r.criteres.financement === "a-confirmer" && r.criteres.offMarket === true);
+cas("le suivi : statut, dernier contact, relance", r.suivi.statut === "en-attente" && r.suivi.dernierContact === "2026-11-20" && r.suivi.relance === "2026-12-01");
+cas("une colonne par donnée dans la base", (() => {
+  const l = D1.sqlite.prepare("SELECT * FROM recherches WHERE id = ?").get(r.id);
+  return l.prenom === "Jeanne" && l.contact_direct === 0 && l.budget_ideal === 4500000 && l.places_garage === 2 && l.statut === "en-attente"
+    && l.relance === "2026-12-01" && JSON.parse(l.redhibitoires)[1] === "Route proche";
+})());
+const direct = (await appel(`/api/gestion/clients/recherches/${r.id}`, { methode: "PUT", corps: { client: { direct: true } } })).corps?.recherche;
+cas("en contact direct, l'apporteur s'efface ; le reste du client demeure", direct.client.direct === true && direct.client.apporteur === "" && direct.client.prenom === "Jeanne");
+const sansReno = (await appel(`/api/gestion/clients/recherches/${r.id}`, { methode: "PUT", corps: { criteres: { renovation: false } } })).corps?.recherche;
+cas("sans rénovation, ses deux budgets s'effacent ; les autres critères demeurent", sansReno.criteres.budgetRenovation === null
+  && sansReno.criteres.budgetHorsRenovation === null && sansReno.criteres.quartiers[0] === "Ruth" && sansReno.suivi.statut === "en-attente");
+const conclue = (await appel(`/api/gestion/clients/recherches/${r.id}`, { methode: "PUT", corps: { suivi: { statut: "conclue" } } })).corps?.recherche;
+cas("le statut change seul", conclue.suivi.statut === "conclue" && conclue.suivi.relance === "2026-12-01");
+const ideal = await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "X" }, criteres: { budgetIdeal: 7, budgetMax: 5 } } });
+cas("un budget idéal au-dessus du maximum, refusé", ideal.status === 400 && /idéal/.test(ideal.corps.erreur));
+const valeurs = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "Z" }, criteres: { delai: "demain", financement: "peut-être" },
+  suivi: { statut: "perdue", relance: "1er décembre" } } })).corps?.recherche;
+cas("un délai, un financement, un statut ou une date inconnus ne s'enregistrent pas", valeurs.criteres.delai === null && valeurs.criteres.financement === null
+  && valeurs.suivi.statut === "active" && valeurs.suivi.relance === null);
+
+console.log("Les biens envoyés et le retour du client");
+const envoi = await appel(`/api/gestion/clients/recherches/${r.id}/envois`, { methode: "POST", corps: { reference: "FSP-1234", date: "2026-11-22" } });
+const e1 = envoi.corps?.recherche?.envois?.[0];
+cas("un bien envoyé se note, avec sa date", envoi.status === 201 && e1?.reference === "FSP-1234" && e1.envoye === "2026-11-22" && e1.retour === "");
+cas("le dernier contact suit l'envoi", envoi.corps.recherche.suivi.dernierContact === "2026-11-22");
+const retour = await appel(`/api/gestion/clients/recherches/${r.id}/envois/${e1.id}`, { methode: "PUT", corps: { retour: "Trop de travaux." } });
+cas("le retour du client se note sur ce bien", retour.status === 200 && retour.corps.recherche.envois[0].retour === "Trop de travaux.");
+cas("sans référence, refusé", (await appel(`/api/gestion/clients/recherches/${r.id}/envois`, { methode: "POST", corps: {} })).status === 400);
+const lea = alix("lea@fourseasonsproperties.ch");
+cas("un courtier ne note rien sur la recherche d'un autre", (await appel(`/api/gestion/clients/recherches/${r.id}/envois`, { methode: "POST", entetes: lea, corps: { reference: "X" } })).status === 404
+  && (await appel(`/api/gestion/clients/recherches/${r.id}/envois/${e1.id}`, { methode: "PUT", entetes: lea, corps: { retour: "X" } })).status === 404);
+cas("la liste rend les envois", (await appel("/api/gestion/clients")).corps.recherches.find((x) => x.id === r.id).envois.length === 1);
+await appel(`/api/gestion/clients/recherches/${r.id}`, { methode: "DELETE" });
+cas("la recherche supprimée emporte ses envois", !D1.sqlite.prepare("SELECT 1 FROM envois WHERE recherche = ?").get(r.id));
+
+console.log("Sans la base");
+cas("sans la liaison RECHERCHES : 503", (await appel("/api/gestion/clients", { e: env({ RECHERCHES: undefined }) })).status === 503);
+cas("aucune recherche dans R2 depuis la reprise", !(await lireClients(env())).recherches.length && R2.objets.has(CLE_CLIENTS));
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) process.exit(1);

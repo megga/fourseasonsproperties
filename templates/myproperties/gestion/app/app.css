@@ -43,6 +43,7 @@ em{font-style:normal;color:var(--bleu)}
 .version-bloc{max-width:760px;padding-bottom:var(--e4)}
 .version-tete{display:flex;align-items:baseline;gap:var(--e2);margin-bottom:var(--e2)}
 .nouveautes{margin:0;padding-left:1.1em;display:grid;gap:10px}
+.nouveautes .genre{font-size:var(--t-13);padding:2px 8px;border-radius:6px;background:var(--glace);color:var(--nuit);margin-right:4px;white-space:nowrap}
 
 .plan{background:var(--blanc);margin:var(--e2) var(--e2) var(--e2) 0;border-radius:6px;overflow:auto;min-width:0;position:relative}
 .barre{height:80px;box-sizing:border-box;display:flex;align-items:center;padding:0 48px}

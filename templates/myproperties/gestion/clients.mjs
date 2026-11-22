@@ -3,21 +3,25 @@
 // direct (Greg, 15.11.2026, validé par Julien).
 //
 // Des données personnelles : jamais dans le dépôt (config/ est publié avec le
-// site), jamais sur les sites, jamais vers un visiteur ou un partenaire. Elles
-// sont rangées dans R2, chiffrées (AES-GCM, clé tirée de GESTION_SECRET),
-// sous « acces/clients.json », que le worker ne sert jamais (le « / » de
-// « acces/… » est refusé par fichier() de _worker.js), comme les mots de passe
-// (gestion/acces.mjs).
+// site), jamais sur les sites, jamais vers un visiteur ou un partenaire. Les
+// recherches sont dans leur propre base, Cloudflare D1 « fsp-recherches »
+// (Greg, 22.11.2026 : une colonne par donnée, le suivi, les biens envoyés ;
+// gestion/recherches-d1.mjs). Le privé des biens reste dans R2, chiffré
+// (AES-GCM, clé tirée de GESTION_SECRET), sous « acces/clients.json », que le
+// worker ne sert jamais (le « / » de « acces/… » est refusé par fichier() de
+// _worker.js), comme les mots de passe (gestion/acces.mjs).
 //
 // Importé par gestion/actions.mjs, jamais servi. Mêmes appelants que le reste
 // de la gestion : l'application (cookie) et Alix (clé, Greg et Julien seulement).
 //
 //   GET    /api/gestion/clients                         les recherches visibles (avec les biens qui
 //                                                       leur correspondent) et le privé des biens
-//   POST   /api/gestion/clients/recherches               {client, criteres, notes} → une recherche
+//   POST   /api/gestion/clients/recherches               {client, criteres, suivi, notes} → une recherche
 //   PUT    /api/gestion/clients/recherches/<id>          les champs donnés remplacent les anciens
-//   DELETE /api/gestion/clients/recherches/<id>
+//   DELETE /api/gestion/clients/recherches/<id>          (et ses envois)
 //   GET    /api/gestion/clients/recherches/<id>/biens    les biens qui lui correspondent
+//   POST   /api/gestion/clients/recherches/<id>/envois   {reference | slug, date?, retour?} un bien envoyé au client
+//   PUT    /api/gestion/clients/recherches/<id>/envois/<n>  {retour} le retour du client sur ce bien
 //   GET    /api/gestion/annonces/<slug>/prive            {proprietaire, partage, recherches}
 //   PUT    /api/gestion/annonces/<slug>/prive            {proprietaire?, partage?}
 //
@@ -34,6 +38,7 @@ import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json, peutModifier } from "./serveur.mjs";
 import { coffre } from "./coffre.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
+import { base, compter, creer, lireUne, lister, noterEnvoi, noterRetour, remplacer, supprimer } from "./recherches-d1.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
 const MAX_RECHERCHES = 500;
@@ -78,44 +83,95 @@ function coordonnees(brut, { adresse = false, nomRequis = false } = {}) {
   return { c, erreurs };
 }
 
-/** Les critères d'une recherche, nettoyés. */
+// Les types que Greg cherche (vocal du 22.11.2026), et la famille de biens de chacun pour la correspondance.
+export const TYPES_RECHERCHE = {
+  appartement: "appartement", villa: "maison", maison: "maison", chalet: "maison", terrain: "terrain",
+  immeuble: "immeuble", hotel: "immeuble", bureau: "bureau",
+};
+export const DELAIS = ["immediat", "3-mois", "6-mois", "flexible"];
+export const FINANCEMENTS = ["confirme", "a-confirmer"];
+export const STATUTS = ["active", "en-attente", "suspendue", "conclue"];
+const choix = (v, permis) => (permis.includes(plat(v).replace(/ /g, "-")) ? plat(v).replace(/ /g, "-") : null);
+const ouiNon = (v) => (v === true || v === "oui" ? true : v === false || v === "non" ? false : null);
+const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) && !Number.isNaN(Date.parse(v)) ? String(v) : null);
+const mots = (v, n, max) => [...new Set((Array.isArray(v) ? v : String(v || "").split(",")).map((x) => texte(x, max)).filter(Boolean))].slice(0, n);
+
+/** Le client d'une recherche : ses coordonnées, s'il est en contact direct, sinon qui l'a envoyé. */
+function clientDe(brut) {
+  const o = brut && typeof brut === "object" ? brut : {};
+  const { c, erreurs } = coordonnees(o, { nomRequis: true });
+  c.prenom = texte(o.prenom, 80);
+  c.direct = ouiNon(o.direct);
+  c.apporteur = c.direct === true ? "" : texte(o.apporteur, 160);
+  return { c, erreurs };
+}
+
+/** Les critères d'une recherche, nettoyés. Les anciens champs (piscine, vue, mitoyen) passent dans les listes. */
 export function criteresDe(brut) {
   const o = brut && typeof brut === "object" ? brut : {};
   const erreurs = [];
-  const liste = Array.isArray(o.communes) ? o.communes : String(o.communes || "").split(",");
+  const indispensables = mots(o.indispensables, 12, 60);
+  const redhibitoires = mots(o.redhibitoires, 12, 60);
+  const ancienneVue = choix(o.vue, ["lac", "mer", "montagne", "degagee"]);
+  if (o.piscine === true && !indispensables.some((x) => /piscine/.test(plat(x)))) indispensables.push("Piscine");
+  if (ancienneVue && !indispensables.some((x) => /\bvue\b/.test(plat(x)))) indispensables.push(ancienneVue === "degagee" ? "Vue dégagée" : `Vue ${ancienneVue}`);
+  if (o.mitoyen === false && !redhibitoires.some((x) => /mitoyen/.test(plat(x)))) redhibitoires.push("Maison mitoyenne");
+  const renovation = ouiNon(o.renovation);
   const c = {
     transaction: ["vente", "location"].includes(o.transaction) ? o.transaction : null,
-    communes: [...new Set(liste.map((x) => texte(x, 80)).filter(Boolean))].slice(0, 20),
-    types: [...new Set((Array.isArray(o.types) ? o.types : []).filter((t) => FAMILLES[t]))],
+    types: [...new Set((Array.isArray(o.types) ? o.types : []).map(plat).filter((t) => TYPES_RECHERCHE[t]))],
+    communes: mots(o.communes, 20, 80),
+    quartiers: mots(o.quartiers, 20, 80),
+    surface: entier(o.surface),
+    terrain: entier(o.terrain),
+    chambres: entier(o.chambres),
+    sdb: entier(o.sdb),
     budgetMin: entier(o.budgetMin),
+    budgetIdeal: entier(o.budgetIdeal),
     budgetMax: entier(o.budgetMax),
     devise: ["CHF", "EUR", "AED"].includes(o.devise) ? o.devise : "CHF",
     periode: o.transaction === "location" && ["mois", "semaine", "jour", "an"].includes(o.periode) ? o.periode : null,
-    chambres: entier(o.chambres),
-    surface: entier(o.surface),
-    // Greg, 16.11.2026 : salles de bains, terrain, piscine, vue, mitoyen.
-    sdb: entier(o.sdb),
-    terrain: entier(o.terrain),
-    piscine: o.piscine === true ? true : null,
-    vue: ["lac", "mer", "montagne", "degagee"].includes(plat(o.vue)) ? plat(o.vue) : null,
-    mitoyen: typeof o.mitoyen === "boolean" ? o.mitoyen : null,
+    renovation,
+    budgetHorsRenovation: renovation ? entier(o.budgetHorsRenovation) : null,
+    budgetRenovation: renovation ? entier(o.budgetRenovation) : null,
+    indispensables,
+    redhibitoires,
+    parking: entier(o.parking),
+    garage: entier(o.garage),
+    delai: choix(o.delai, DELAIS),
+    financement: choix(o.financement, FINANCEMENTS),
+    offMarket: ouiNon(o.offMarket),
   };
   if (c.transaction === "location" && !c.periode) c.periode = "mois";
   if (c.budgetMin && c.budgetMax && c.budgetMin > c.budgetMax) erreurs.push("Le budget minimum dépasse le maximum.");
-  for (const k of ["budgetMin", "budgetMax"]) if (c[k] && c[k] > 1e10) erreurs.push("Le budget est invalide.");
+  if (c.budgetIdeal && c.budgetMax && c.budgetIdeal > c.budgetMax) erreurs.push("Le budget idéal dépasse le maximum.");
+  for (const k of ["budgetMin", "budgetIdeal", "budgetMax", "budgetHorsRenovation", "budgetRenovation"]) if (c[k] && c[k] > 1e10) erreurs.push("Le budget est invalide.");
   if (c.chambres && c.chambres > 50) erreurs.push("Le nombre de chambres est invalide.");
   if (c.surface && c.surface > 100000) erreurs.push("La surface est invalide.");
   if (c.sdb && c.sdb > 50) erreurs.push("Le nombre de salles de bains est invalide.");
   if (c.terrain && c.terrain > 10000000) erreurs.push("La surface du terrain est invalide.");
+  if ((c.parking && c.parking > 50) || (c.garage && c.garage > 50)) erreurs.push("Le nombre de places est invalide.");
+  // Ce que la correspondance lit (vitrine.mjs) : la piscine, la vue et le refus du mitoyen, tirés des listes.
+  const indisp = indispensables.map(plat).join(" | ");
+  c.piscine = /piscine/.test(indisp) ? true : null;
+  c.vue = /\bvue (sur (le |la |les )?)?lac\b/.test(indisp) ? "lac" : /\bvue (sur (la )?)?mer\b/.test(indisp) ? "mer"
+    : /\bvue (sur (la |les )?)?(montagne|alpes)/.test(indisp) ? "montagne" : /\bvue degagee\b/.test(indisp) ? "degagee" : null;
+  c.mitoyen = redhibitoires.some((x) => /mitoyen/.test(plat(x))) ? false : o.mitoyen === true ? true : null;
   return { c, erreurs };
 }
 
+/** Le suivi d'une recherche : son statut, le dernier échange avec le client et la date de relance. */
+function suiviDe(brut) {
+  const o = brut && typeof brut === "object" ? brut : {};
+  return { statut: choix(o.statut, STATUTS) || "active", dernierContact: date(o.dernierContact), relance: date(o.relance) };
+}
+
 /** Une recherche complète à partir de l'ancienne (ou rien) et des champs reçus. */
-function recherche(avant, corps, session) {
+export function recherche(avant, corps, session) {
   const erreurs = [];
   const r = avant ? structuredClone(avant) : { id: nouvelId(), courtier: session.courtier, cree: new Date().toISOString() };
   if (!avant || "client" in corps) {
-    const { c, erreurs: e } = coordonnees({ ...(avant?.client || {}), ...(corps.client || {}) }, { nomRequis: true });
+    const { c, erreurs: e } = clientDe({ ...(avant?.client || {}), ...(corps.client || {}) });
     r.client = c;
     erreurs.push(...e);
   }
@@ -124,9 +180,19 @@ function recherche(avant, corps, session) {
     r.criteres = c;
     erreurs.push(...e);
   }
+  if (!avant || "suivi" in corps) r.suivi = suiviDe({ ...(avant?.suivi || {}), ...(corps.suivi || {}) });
   if (!avant || "notes" in corps) r.notes = String(corps.notes ?? "").trim().slice(0, 2000);
   r.modifie = new Date().toISOString();
   return { r, erreurs };
+}
+
+/** Une recherche rangée avant la base (R2), dans la forme d'aujourd'hui, pour la reprise. */
+export function reprise(r) {
+  const { c: client } = clientDe(r.client || {});
+  const { c: criteres } = criteresDe(r.criteres || {});
+  const maintenant = new Date().toISOString();
+  return { id: r.id, courtier: r.courtier, cree: r.cree || maintenant, modifie: r.modifie || maintenant, client: { ...client, nom: client.nom || "Client" },
+    criteres, suivi: suiviDe({}), notes: String(r.notes ?? "").slice(0, 2000) };
 }
 
 const nouvelId = () => "r" + Array.from(crypto.getRandomValues(new Uint8Array(5)), (o) => o.toString(16).padStart(2, "0")).join("");
@@ -137,8 +203,9 @@ const quartier = (a) => (a.details || []).find((d) => d[0] === "Quartier")?.[1] 
 
 /** Les biens (non masqués) qui répondent à une recherche, les plus proches d'abord. */
 export function biensPour(donnees, criteres) {
-  const zones = (criteres.communes || []).map(plat).filter(Boolean);
-  const regle = { ...criteres, communes: [] };
+  const zones = [...(criteres.communes || []), ...(criteres.quartiers || [])].map(plat).filter(Boolean);
+  const types = [...new Set((criteres.types || []).map((t) => TYPES_RECHERCHE[t] || (FAMILLES[t] ? t : null)).filter(Boolean))];
+  const regle = { ...criteres, communes: [], types };
   const trouves = [];
   for (const a of donnees.annonces || []) {
     if (zones.length) {
@@ -183,50 +250,78 @@ async function routes(request, env, route, config, session, github) {
   const methode = request.method;
   const donneesSite = async () => JSON.parse((await lire(config, github)).textes[CHEMIN_DONNEES]);
 
+  // La base des recherches (D1), prête ; les recherches encore dans R2 y passent une fois, puis R2 n'en garde plus.
+  const db = async () => base(env, async () => {
+    const prive = await lireClients(env);
+    if (!prive.recherches.length) return [];
+    return prive.recherches.map(reprise);
+  }, async () => {
+    const prive = await lireClients(env);
+    if (prive.recherches.length) await ecrireClients(env, { ...prive, recherches: [] });
+  });
+  // Une recherche lue, avec ce que la correspondance tire de ses listes (piscine, vue, mitoyen).
+  const pret = (r) => ({ ...r, criteres: criteresDe(r.criteres).c });
+  const lesMiennes = async () => (await lister(await db(), session.role === "admin" ? null : session.courtier)).map(pret);
+  const avecBiens = (r, donnees) => ({ ...r, biens: biensPour(donnees, r.criteres).slice(0, MAX_BIENS).map((a) => a.slug) });
+  const corpsJson = async () => {
+    const corps = await request.json().catch(() => null);
+    if (!corps || typeof corps !== "object") throw Object.assign(new Error("Requête illisible."), { statut: 400 });
+    return corps;
+  };
+
   if (route === "/clients" && methode === "GET") {
-    const [prive, donnees] = await Promise.all([lireClients(env), donneesSite()]);
+    const [prive, donnees, recherches] = await Promise.all([lireClients(env), donneesSite(), lesMiennes()]);
     const miens = new Set([...donnees.annonces, ...(donnees.masquees || [])].filter((a) => peutModifier(session, a)).map((a) => a.slug));
     return json({
-      recherches: prive.recherches.filter((r) => visible(session, r)).map((r) => ({ ...r, biens: biensPour(donnees, r.criteres).slice(0, MAX_BIENS).map((a) => a.slug) })),
+      recherches: recherches.map((r) => avecBiens(r, donnees)),
       biens: Object.fromEntries(Object.entries(prive.biens).filter(([slug]) => miens.has(slug))),
     });
   }
 
   if (route === "/clients/recherches" && methode === "POST") {
-    const corps = await request.json().catch(() => null);
-    if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
+    const corps = await corpsJson();
     const { r, erreurs } = recherche(null, corps, session);
     if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
-    const prive = await lireClients(env);
-    if (prive.recherches.length >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
-    prive.recherches.unshift(r);
-    await ecrireClients(env, prive);
-    return json({ recherche: { ...r, biens: biensPour(await donneesSite(), r.criteres).slice(0, MAX_BIENS).map((a) => a.slug) } }, 201);
+    const base = await db();
+    if (await compter(base) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
+    await creer(base, r);
+    return json({ recherche: avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
   }
 
-  const parId = /^\/clients\/recherches\/(r[0-9a-f]{10})(\/biens)?$/.exec(route);
+  const parId = /^\/clients\/recherches\/(r[0-9a-f]{10})(\/biens|\/envois(?:\/(\d{1,9}))?)?$/.exec(route);
   if (parId) {
-    const [, id, biens] = parId;
-    const prive = await lireClients(env);
-    const i = prive.recherches.findIndex((r) => r.id === id);
-    if (i < 0 || !visible(session, prive.recherches[i])) return json({ erreur: "Recherche introuvable." }, 404);
-    if (biens && methode === "GET") {
-      const trouves = biensPour(await donneesSite(), prive.recherches[i].criteres);
-      return json({ recherche: prive.recherches[i], total: trouves.length, biens: trouves.slice(0, MAX_BIENS).map(bienTrouve) });
+    const [, id, suite, envoi] = parId;
+    const base = await db();
+    const lue = await lireUne(base, id);
+    if (!lue || !visible(session, lue)) return json({ erreur: "Recherche introuvable." }, 404);
+    const avant = pret(lue);
+    if (suite === "/biens" && methode === "GET") {
+      const trouves = biensPour(await donneesSite(), avant.criteres);
+      return json({ recherche: avant, total: trouves.length, biens: trouves.slice(0, MAX_BIENS).map(bienTrouve) });
     }
-    if (!biens && methode === "PUT") {
-      const corps = await request.json().catch(() => null);
-      if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
-      const { r, erreurs } = recherche(prive.recherches[i], corps, session);
+    // Un bien envoyé au client (Alix le note quand Greg l'envoie), puis le retour du client sur ce bien.
+    if (suite === "/envois" && methode === "POST") {
+      const corps = await corpsJson();
+      const reference = texte(corps.reference, 40), slug = /^[a-z0-9-]{1,120}$/.test(corps.slug || "") ? corps.slug : "";
+      if (!reference && !slug) return json({ erreur: "Il faut la référence du bien envoyé." }, 400);
+      const envoye = date(corps.date) || new Date().toISOString().slice(0, 10);
+      await noterEnvoi(base, id, { reference, slug, envoye, retour: String(corps.retour ?? "").trim().slice(0, 1000) });
+      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) }, 201);
+    }
+    if (suite?.startsWith("/envois/") && methode === "PUT") {
+      const corps = await corpsJson();
+      if (!(await noterRetour(base, id, Number(envoi), String(corps.retour ?? "").trim().slice(0, 1000)))) return json({ erreur: "Envoi introuvable." }, 404);
+      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
+    }
+    if (!suite && methode === "PUT") {
+      const { r, erreurs } = recherche(avant, await corpsJson(), session);
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
-      prive.recherches[i] = r;
-      await ecrireClients(env, prive);
-      return json({ recherche: { ...r, biens: biensPour(await donneesSite(), r.criteres).slice(0, MAX_BIENS).map((a) => a.slug) } });
+      await remplacer(base, r);
+      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
     }
-    if (!biens && methode === "DELETE") {
-      const [r] = prive.recherches.splice(i, 1);
-      await ecrireClients(env, prive);
-      return json({ supprimee: id, client: r.client?.nom || "" });
+    if (!suite && methode === "DELETE") {
+      await supprimer(base, id);
+      return json({ supprimee: id, client: avant.client?.nom || "" });
     }
     return json({ erreur: "Introuvable." }, 404);
   }
@@ -238,8 +333,8 @@ async function routes(request, env, route, config, session, github) {
     const annonce = [...donnees.annonces, ...(donnees.masquees || [])].find((a) => a.slug === slug);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
     if (!peutModifier(session, annonce)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
-    const prive = await lireClients(env);
-    const recherches = () => prive.recherches.filter((r) => visible(session, r) && biensPour({ annonces: [annonce] }, r.criteres).length).map(resume);
+    const [prive, toutes] = await Promise.all([lireClients(env), lesMiennes()]);
+    const recherches = () => toutes.filter((r) => biensPour({ annonces: [annonce] }, r.criteres).length).map(resume);
 
     if (methode === "GET") {
       const b = prive.biens[slug] || {};
@@ -266,7 +361,8 @@ async function routes(request, env, route, config, session, github) {
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       b.modifie = new Date().toISOString();
       prive.biens[slug] = b;
-      await ecrireClients(env, prive);
+      // Les recherches sont dans la base (D1) : R2 ne garde que le privé des biens.
+      await ecrireClients(env, { ...prive, recherches: [] });
       return json({ slug, proprietaire: b.proprietaire || null, partage: b.partage || { mode: "direct" }, recherches: recherches() });
     }
   }

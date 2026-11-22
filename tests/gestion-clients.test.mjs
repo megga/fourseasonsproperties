@@ -20,7 +20,7 @@ const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).defa
 const { fabriquerHash, signer, DUREE_SESSION } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { biensPour, criteresDe, CLE_CLIENTS } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
 const { chiffresPrix, detailNombre } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
-const { fauxGithub, fauxR2, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxD1, fauxGithub, fauxR2, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const ORIGINE = "https://gestion.fourseasonsproperties.ch";
 const MDP = "mot-de-passe-de-test";
@@ -32,10 +32,11 @@ const COMPTES = [
   { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
 ];
 const R2 = fauxR2();
+const D1 = await fauxD1();
 const env = (extra = {}) => ({
   GESTION_COMPTES: JSON.stringify(COMPTES), GESTION_SECRET: SECRET, GESTION_GITHUB_TOKEN: "jeton",
   GESTION_ALIX_CLE: CLE, GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch, lea@fourseasonsproperties.ch",
-  PHOTOS: R2, ...extra,
+  PHOTOS: R2, RECHERCHES: D1, ...extra,
   ASSETS: { fetch: (r) => new Response(`CONTENU:${new URL(r.url).pathname}`) },
 });
 const alix = (email = "gl@fourseasonsgroup.ch") => ({ Authorization: `Bearer ${CLE}`, "X-Gestion-Compte": email });
@@ -83,9 +84,11 @@ cas("une recherche se crée (nom nettoyé, e-mail en minuscules)", creee.status 
 cas("le bien visé lui correspond", r1.biens.includes(cible.slug));
 cas("aucun commit : rien ne va dans le dépôt", commits() === avant);
 {
-  const brut = new TextDecoder().decode(R2.objets.get(CLE_CLIENTS).octets);
-  cas("rangée dans R2 sous acces/, chiffrée : ni le nom ni le numéro en clair",
-    CLE_CLIENTS.startsWith("acces/") && !brut.includes("Jeanne") && !brut.includes("123 45 67") && /"iv"/.test(brut));
+  // Greg, 22.11.2026 : les recherches dans leur propre base (D1), une colonne par donnée, plus dans R2.
+  const ligne = D1.sqlite.prepare("SELECT * FROM recherches WHERE id = ?").get(r1.id);
+  cas("rangée dans la base des recherches (D1), une colonne par donnée",
+    ligne?.nom === "Jeanne Martin" && ligne.telephone === "+41 79 123 45 67" && ligne.vente_location === "vente" && ligne.statut === "active"
+    && !R2.objets.has(CLE_CLIENTS));
 }
 {
   const servi = await worker.fetch(new Request(ORIGINE + "/gestion/images/acces%2Fclients.json", { headers: alix() }), env());
@@ -147,7 +150,7 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
   const avantOctets = R2.objets.get(CLE_CLIENTS).octets;
   let refuse;
   try {
-    refuse = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "Y" }, criteres: {} }, e: env({ GESTION_SECRET: "t".repeat(40) }) })).status >= 500;
+    refuse = (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { proprietaire: { nom: "Y" } }, e: env({ GESTION_SECRET: "t".repeat(40) }) })).status >= 500;
   } catch {
     refuse = true;
   }

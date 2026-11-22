@@ -112,12 +112,19 @@ function remplacerBien(annonce) {
   return neuf;
 }
 // Une recherche du serveur (gestion/clients.mjs) dans la forme de l'écran.
+const TYPE_NOM = { appartement: "appartement", villa: "villa", maison: "maison", chalet: "chalet", terrain: "terrain", immeuble: "immeuble", hotel: "hôtel", bureau: "bureau" };
+const STATUT_NOM = { active: "Active", "en-attente": "En attente", suspendue: "Suspendue", conclue: "Conclue" };
 const rechercheDepuis = (r) => ({
-  id: r.id, nom: r.client?.nom || "", transaction: r.criteres?.transaction || "vente", lieux: r.criteres?.communes || [],
-  type: (r.criteres?.types || [])[0] || "", min: r.criteres?.budgetMin || null, max: r.criteres?.budgetMax || null,
+  id: r.id, nom: [r.client?.prenom, r.client?.nom].filter(Boolean).join(" "), transaction: r.criteres?.transaction || "vente",
+  lieux: [...(r.criteres?.communes || []), ...(r.criteres?.quartiers || [])],
+  type: (r.criteres?.types || []).map((t) => TYPE_NOM[t] || t).join(" ou "), min: r.criteres?.budgetMin || null,
+  max: r.criteres?.budgetMax || null, ideal: r.criteres?.budgetIdeal || null,
   devise: r.criteres?.devise || "CHF", periode: r.criteres?.periode || "", chambres: r.criteres?.chambres || null,
+  statut: r.suivi?.statut || "active", relance: r.suivi?.relance || null, envois: r.envois || [],
   biens: r.biens || [], brut: r,
 });
+// « 1er décembre 2026 » d'une date « 2026-12-01 ».
+const dateLongue = (d) => { const [a, m, j] = d.split("-").map(Number); return `${j === 1 ? "1er" : j} ${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][m - 1]} ${a}`; };
 
 // Une recherche correspond-elle à un bien ? Le serveur en décide (règle « plus ou moins », vitrine.mjs). Sur une fiche,
 // la liste complète des recherches qui veulent ce bien (recherchesDuBien) ; sinon les vingt premiers biens de chaque recherche.

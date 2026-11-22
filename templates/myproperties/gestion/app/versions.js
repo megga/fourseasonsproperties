@@ -1,6 +1,18 @@
 // Les versions de la gestion (Julien, 20.11.2026) : le numéro en petit sous Réglages et Déconnexion, et la page qui
 // dit, pour chacune, sa date et ce qui a changé. Une version de plus : une entrée en tête de la liste.
+// Chaque changement dit sa nature, comme les notes de version des logiciels (Julien, 22.11.2026) : [genre, texte],
+// genre « Nouveauté », « Amélioration » ou « Correction ». Les versions d'avant n'en ont pas.
 const VERSIONS = [
+  {
+    numero: "V2.3.0",
+    date: "22 novembre 2026",
+    changements: [
+      ["Nouveauté", "Les recherches des clients dans leur propre base, avec toutes les colonnes de Greg : prénom, contact direct ou apporteur, quartiers, chalet, hôtel, parcelle, salles de bains, parking et garage."],
+      ["Nouveauté", "Le budget idéal et le budget maximum ; si le client est prêt à rénover, le budget hors rénovation et celui des travaux."],
+      ["Nouveauté", "Les critères indispensables et rédhibitoires, le délai d’acquisition, le financement et l’off-market."],
+      ["Nouveauté", "Le suivi de chaque recherche : son statut, le dernier contact, la date de relance, les biens envoyés et le retour du client."],
+    ],
+  },
   {
     numero: "V2.2.1",
     date: "22 novembre 2026",
@@ -44,6 +56,6 @@ function vueVersions() {
   return `<h1 class="titre-page"><em>Versions</em></h1>
   ${VERSIONS.map((v) => `<section class="version-bloc">
     <div class="version-tete"><h2 class="grand">${esc(v.numero)}</h2><span class="sous">${esc(v.date)}</span></div>
-    <ul class="nouveautes">${v.changements.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+    <ul class="nouveautes">${v.changements.map((c) => (Array.isArray(c) ? `<li><span class="genre">${esc(c[0])}</span> ${esc(c[1])}</li>` : `<li>${esc(c)}</li>`)).join("")}</ul>
   </section>`).join("")}`;
 }
