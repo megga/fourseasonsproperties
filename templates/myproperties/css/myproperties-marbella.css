@@ -782,6 +782,68 @@ body {
   outline-offset: 4px;
 }
 
+/* Le champ du mot de passe d'un bien, posé sur la photo de sa carte (Greg, 22.11.2026) : le visiteur reste dans la
+   grille. Les couleurs de la page du mot de passe : l'encre, un filet blanc sous le champ, un bouton blanc. */
+.mb-verrou-panneau {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 16px;
+  background: var(--mb-encre);
+  color: #ffffff;
+  font-family: var(--mb-sans);
+  cursor: default;
+}
+
+.mb-verrou-panneau input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 2px solid #ffffff;
+  border-radius: 0;
+  background: transparent;
+  color: #ffffff;
+  font: 400 15px/1.6 var(--mb-sans);
+  outline: none;
+}
+
+.mb-verrou-panneau input::placeholder {
+  color: rgba(255, 255, 255, .7);
+  opacity: 1;
+}
+
+.mb-verrou-panneau button {
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 0;
+  background: #ffffff;
+  color: var(--mb-encre);
+  font: 500 12px/1.4 var(--mb-sans);
+  letter-spacing: .04em;
+  cursor: pointer;
+  transition: background-color .3s ease-in-out, color .3s ease-in-out;
+}
+
+.mb-verrou-panneau button:hover {
+  background: var(--mb-bleu);
+  color: #ffffff;
+}
+
+.mb-verrou-panneau button:focus-visible {
+  outline: 2px solid var(--mb-bleu);
+  outline-offset: 4px;
+}
+
+.mb-verrou-panneau .mb-cadenas-erreur {
+  flex-basis: 100%;
+}
+
 .mb-cadenas-erreur {
   margin: 0;
   font-size: 12px;

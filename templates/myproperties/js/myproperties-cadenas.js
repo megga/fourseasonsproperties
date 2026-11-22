@@ -12,8 +12,10 @@
 //
 // LE VERROU DU SITE (Greg, 22.11.2026). Quand Greg a verrouillé les biens du site
 // (gestion ou Alix), le worker marque la grille (data-verrou) : chaque carte reste,
-// son cadenas est fermé, et un clic, sur la carte ou le cadenas, mène à la page du
-// mot de passe de ce bien. Le cadenas ne cache alors plus rien.
+// son cadenas est fermé. Un clic, sur la carte ou le cadenas, pose sur la photo un
+// petit champ « Password » : le visiteur reste où il était dans la grille, et le bon
+// mot de passe ouvre la fiche (Greg, 22.11.2026, second vocal). Un bien déjà ouvert
+// par ce visiteur (data-ouverts) mène droit à sa fiche. Le cadenas ne cache alors plus rien.
 
 (function () {
   "use strict";
@@ -38,6 +40,7 @@
 
   const slugDe = (carte) => (carte.getAttribute("href") || "").split("/").pop();
   const verrouSite = grille.hasAttribute("data-verrou");
+  const ouverts = new Set((grille.dataset.ouverts || "").split(" ").filter(Boolean));
 
   function peindre(carte) {
     let bouton = carte.querySelector(".mb-cadenas");
@@ -47,7 +50,7 @@
       bouton.className = "mb-cadenas";
       carte.append(bouton);
     }
-    const ferme = verrouSite || verrouilles.has(slugDe(carte));
+    const ferme = (verrouSite && !ouverts.has(slugDe(carte))) || verrouilles.has(slugDe(carte));
     carte.classList.toggle("mb-verrouille", ferme && !verrouSite);
     bouton.innerHTML = forme(ferme);
     bouton.setAttribute("aria-label", verrouSite ? (langue === "en" ? "Unlock with the password" : "Ouvrir avec le mot de passe") : ferme ? "Locked" : "Lock");
@@ -162,9 +165,64 @@
     champ.select();
   });
 
+  // Le champ du mot de passe d'un bien, posé sur la photo de la carte cliquée (site verrouillé).
+  let panneau = null;
+  function fermerPanneau() {
+    if (panneau) { panneau.remove(); panneau = null; }
+  }
+  function ouvrirPanneau(carte) {
+    if (panneau && panneau.parentElement === carte.querySelector(".mb-visuel")) return panneau.querySelector("input").focus();
+    fermerPanneau();
+    panneau = document.createElement("div");
+    panneau.className = "mb-verrou-panneau";
+    panneau.lang = "en";
+    panneau.innerHTML = '<input type="password" placeholder="Password" aria-label="Password for this property" autocomplete="off" maxlength="64"/>'
+      + '<button type="button">Enter</button><p class="mb-cadenas-erreur" role="alert" hidden></p>';
+    carte.querySelector(".mb-visuel").append(panneau);
+    const champ = panneau.querySelector("input");
+    champ.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); entrer(carte); }
+      else if (e.key === "Escape") { e.preventDefault(); fermerPanneau(); carte.focus(); }
+    });
+    champ.focus();
+  }
+  async function entrer(carte) {
+    const ici = panneau;
+    const champ = ici.querySelector("input"), bouton = ici.querySelector("button"), erreur = ici.querySelector(".mb-cadenas-erreur");
+    if (!champ.value) return champ.focus();
+    bouton.disabled = true;
+    let r;
+    try {
+      r = await fetch("/__acces", {
+        method: "POST", credentials: "same-origin", headers: { Accept: "application/json" },
+        body: new URLSearchParams({ pass: champ.value, path: new URL(carte.href).pathname }),
+      });
+    } catch (x) {
+      r = null;
+    }
+    bouton.disabled = false;
+    if (r && r.ok) {
+      ouverts.add(slugDe(carte));
+      window.location.href = carte.href;
+      return;
+    }
+    erreur.textContent = r && r.status === 401 ? "Incorrect password." : "Unavailable. Try again later.";
+    erreur.hidden = false;
+    champ.select();
+  }
+  document.addEventListener("click", (e) => { if (panneau && !e.target.closest(".mb-carte")) fermerPanneau(); });
+
   grille.addEventListener("click", (e) => {
     const carte = e.target.closest(".mb-carte");
     if (!carte) return;
+    // Le site verrouillé : le champ du mot de passe sur la carte, sauf pour un bien déjà ouvert.
+    if (verrouSite && !ouverts.has(slugDe(carte))) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.target.closest(".mb-verrou-panneau button")) entrer(carte);
+      else if (!e.target.closest(".mb-verrou-panneau")) ouvrirPanneau(carte);
+      return;
+    }
     if (!e.target.closest(".mb-cadenas")) {
       // Un bien verrouillé n'a plus de fiche publique : sa carte ne mène nulle part.
       if (carte.classList.contains("mb-verrouille")) e.preventDefault();
@@ -172,7 +230,7 @@
     }
     e.preventDefault();
     e.stopPropagation();
-    // Le site verrouillé : le cadenas mène au mot de passe du bien, comme la carte.
+    // Le site verrouillé, un bien déjà ouvert : le cadenas mène à la fiche, comme la carte.
     if (verrouSite) { window.location.href = carte.href; return; }
     if (session) basculer(carte);
     else { enAttente = carte; ouvrir(); }
