@@ -912,8 +912,12 @@
         "heater",
         "security-cameras"
       ],
-      "carte": "cologny-exception-card.jpg",
+      "carte": "cologny-exception-15.jpg",
       "photos": [
+        [
+          "cologny-exception-15.jpg",
+          "Le salon panoramique sur le lac"
+        ],
         [
           "cologny-exception-01.jpg",
           "Vue aérienne de la propriété et de sa piscine"
@@ -965,10 +969,6 @@
         [
           "cologny-exception-14.jpg",
           "La cuisine et son coin repas"
-        ],
-        [
-          "cologny-exception-15.jpg",
-          "Le salon panoramique sur le lac"
         ],
         [
           "cologny-exception-16.jpg",
@@ -1076,6 +1076,7 @@
           null
         ],
         "photos": [
+          "The panoramic drawing room over the lake",
           "Aerial view of the property and its pool",
           "The façade at dusk",
           "The grounds and the house seen from the air",
@@ -1089,7 +1090,6 @@
           "The living room and its picture windows",
           "The professional stainless-steel kitchen",
           "The kitchen and its dining area",
-          "The panoramic drawing room over the lake",
           "The lawn and the glazed façades",
           "The dining terrace facing the lake",
           "The glazed landing",
