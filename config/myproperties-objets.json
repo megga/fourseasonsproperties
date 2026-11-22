@@ -3942,15 +3942,15 @@
         "security-cameras",
         "lockpad"
       ],
-      "carte": "cologny-serenity-card.jpg",
+      "carte": "cologny-serenity-02.jpg",
       "photos": [
-        [
-          "cologny-serenity-01.jpg",
-          "Le séjour ouvert sur la terrasse et le lac"
-        ],
         [
           "cologny-serenity-02.jpg",
           "Le salon et sa vue sur le Léman"
+        ],
+        [
+          "cologny-serenity-01.jpg",
+          "Le séjour ouvert sur la terrasse et le lac"
         ],
         [
           "cologny-serenity-03.jpg",
@@ -4125,8 +4125,8 @@
           null
         ],
         "photos": [
-          "The living room opening onto the terrace and the lake",
           "The drawing room and its view over Lake Geneva",
+          "The living room opening onto the terrace and the lake",
           "The reception rooms facing the lake",
           "The dining terrace and its panorama",
           "The dining room and the infinity pool",
