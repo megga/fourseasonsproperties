@@ -4,20 +4,14 @@
 // genre « Nouveauté », « Amélioration » ou « Correction ». Les versions d'avant n'en ont pas.
 const VERSIONS = [
   {
-    numero: "V2.3.3",
-    date: "22 novembre 2026",
-    changements: [
-      ["Correction", "Le château de Satigny ne dit plus son nom : nouvelle adresse de fiche, photos et PDF renommés ; l’ancien lien mène toujours à la fiche."],
-      ["Amélioration", "Le mot de passe d’un bien ne se devine plus en essayant : après dix erreurs en quinze minutes, la personne doit attendre."],
-    ],
-  },
-  {
     numero: "V2.3.2",
     date: "22 novembre 2026",
     changements: [
       ["Nouveauté", "Dans Réglages, un clic par site verrouille les fiches de tous ses biens : chaque carte reste sur le site, mais sa fiche demande le mot de passe de ce bien."],
       ["Nouveauté", "Sur la fiche d’un bien verrouillé, son mot de passe, à copier avec le lien pour le donner à un client, ou à changer."],
       ["Nouveauté", "Sur les trois sites, un champ « Rechercher » trouve un bien par son nom ou son titre."],
+      ["Correction", "Le château de Satigny ne dit plus son nom : nouvelle adresse de fiche, photos et PDF renommés ; l’ancien lien mène toujours à la fiche."],
+      ["Amélioration", "Le mot de passe d’un bien ne se devine plus en essayant : après dix erreurs en quinze minutes, la personne doit attendre."],
     ],
   },
   {
