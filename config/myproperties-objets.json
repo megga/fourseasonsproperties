@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists thirteen properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists fourteen properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 62 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 63 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -214,7 +214,7 @@
       "en": {
         "nom": "For rent",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 60 properties for rent. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 61 properties for rent. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -52865,8 +52865,37 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-appartement-de-standing-avec-terrasse-a-champel-01-9yyw.jpg",
+      "photos": [
+        [
+          "geneve-appartement-de-standing-avec-terrasse-a-champel-01-9yyw.jpg",
+          "Appartement de standing avec terrasse à Champel, photo 1"
+        ],
+        [
+          "geneve-appartement-de-standing-avec-terrasse-a-champel-02-fvhn.jpg",
+          "Appartement de standing avec terrasse à Champel, photo 2"
+        ],
+        [
+          "geneve-appartement-de-standing-avec-terrasse-a-champel-03-j4fs.jpg",
+          "Appartement de standing avec terrasse à Champel, photo 3"
+        ],
+        [
+          "geneve-appartement-de-standing-avec-terrasse-a-champel-04-btz3.jpg",
+          "Appartement de standing avec terrasse à Champel, photo 4"
+        ],
+        [
+          "geneve-appartement-de-standing-avec-terrasse-a-champel-05-83rj.jpg",
+          "Appartement de standing avec terrasse à Champel, photo 5"
+        ],
+        [
+          "geneve-appartement-de-standing-avec-terrasse-a-champel-06-fnrn.jpg",
+          "Appartement de standing avec terrasse à Champel, photo 6"
+        ],
+        [
+          "geneve-appartement-de-standing-avec-terrasse-a-champel-07-3mqt.jpg",
+          "Appartement de standing avec terrasse à Champel, photo 7"
+        ]
+      ],
       "documents": [],
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
@@ -52895,7 +52924,15 @@
           "90 m²",
           "1"
         ],
-        "photos": [],
+        "photos": [
+          "Upscale apartment with terrace in Champel, photo 1",
+          "Upscale apartment with terrace in Champel, photo 2",
+          "Upscale apartment with terrace in Champel, photo 3",
+          "Upscale apartment with terrace in Champel, photo 4",
+          "Upscale apartment with terrace in Champel, photo 5",
+          "Upscale apartment with terrace in Champel, photo 6",
+          "Upscale apartment with terrace in Champel, photo 7"
+        ],
         "documents": [],
         "prix": "CHF 6,600 / month"
       }
