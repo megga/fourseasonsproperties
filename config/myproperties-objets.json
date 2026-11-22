@@ -4456,8 +4456,12 @@
         "heater",
         "garden"
       ],
-      "carte": "cologny-domaine-card.jpg",
+      "carte": "cologny-domaine-11.jpg",
       "photos": [
+        [
+          "cologny-domaine-11.jpg",
+          "La piscine à effet miroir"
+        ],
         [
           "cologny-domaine-01.jpg",
           "La villa et sa piscine à effet miroir, vue aérienne"
@@ -4497,10 +4501,6 @@
         [
           "cologny-domaine-10.jpg",
           "La chambre principale"
-        ],
-        [
-          "cologny-domaine-11.jpg",
-          "La piscine à effet miroir"
         ],
         [
           "cologny-domaine-12.jpg",
@@ -4601,6 +4601,7 @@
           "3"
         ],
         "photos": [
+          "The mirror-effect swimming pool",
           "The villa and its mirror-effect pool, aerial view",
           "The pool and the view over the lake",
           "The sun deck facing Lake Geneva",
@@ -4611,7 +4612,6 @@
           "The drawing room and its panorama",
           "The bathroom and its freestanding bath",
           "The principal bedroom",
-          "The mirror-effect swimming pool",
           "Sunset from the terrace",
           "The property seen from the sky",
           "The living room at sunset",
