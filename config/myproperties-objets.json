@@ -52651,6 +52651,109 @@
           "The hall and its enfilade towards the drawing room"
         ]
       }
+    },
+    {
+      "slug": "geneve-appartement-lumineux-avec-terrasse-a-champel",
+      "titre": "Appartement lumineux avec terrasse à Champel",
+      "localite": "Genève",
+      "adresse": "Avenue Eugène Pittard 46B, 1206 Genève",
+      "categorie": "Appartement",
+      "prix": "CHF 6’600.-/mois",
+      "reference": "4BWP-AFU4",
+      "accroche": "Au quatrième étage d'une résidence de très haut standing avec piscine extérieure, un appartement de 85 m² prolongé par une terrasse.",
+      "description": [
+        "Situé au quatrième étage d'une résidence de très haut standing à Champel, cet appartement de 85 m² offre un cadre de vie soigné, avec accès à la piscine extérieure de la résidence.",
+        "Le grand espace à vivre réunit salon et salle à manger dans une atmosphère chaleureuse, avec bibliothèque sur mesure et foyer encastré. La cuisine ouverte, aux façades en bois sombre et à la crédence en mosaïque, prolonge naturellement la pièce de vie.",
+        "La terrasse de 12 m², agrémentée de plantes en bacs, se prête aux repas en plein air. La chambre, aux tons clairs et doux, a été rénovée en 2026, tout comme la douche.",
+        [
+          "liste",
+          [
+            "Appartement de 85 m² au 4e étage",
+            "Terrasse de 12 m²",
+            "Une chambre",
+            "Grand espace à vivre et cuisine ouverte",
+            "Piscine extérieure dans la résidence",
+            "Box simple fermé en sous-sol sécurisé",
+            "Cave"
+          ]
+        ],
+        "Location pour une durée minimale d'un an."
+      ],
+      "cles": [
+        "85 m²",
+        "1",
+        "—",
+        "1"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Quartier",
+          "Champel"
+        ],
+        [
+          "Chambres",
+          "1"
+        ],
+        [
+          "Surface habitable",
+          "85 m²"
+        ],
+        [
+          "Parkings",
+          "1"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "appartements",
+      "transaction": "location",
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "Bright apartment with terrace in Champel",
+        "adresse": "Avenue Eugène Pittard 46B, 1206 Geneva",
+        "accroche": "On the fourth floor of a very high standard residence with an outdoor pool, an 85 m² apartment extended by a terrace.",
+        "cles": [
+          "85 m²",
+          "1",
+          "—",
+          "1"
+        ],
+        "description": [
+          "Located on the fourth floor of a very high standard residence in Champel, this 85 m² apartment offers a refined living environment, with access to the residence's outdoor pool.",
+          "The large living space brings together lounge and dining areas in a warm atmosphere, with custom shelving and a built-in fireplace. The open kitchen, with dark wood cabinetry and a mosaic splashback, flows naturally into the living area.",
+          "The 12 m² terrace, softened by potted plants, is well suited to dining outdoors. The bedroom, in light and gentle tones, was renovated in 2026, as was the shower.",
+          [
+            "liste",
+            [
+              "85 m² apartment on the 4th floor",
+              "12 m² terrace",
+              "One bedroom",
+              "Large living space and open kitchen",
+              "Outdoor pool in the residence",
+              "Single closed box in a secure basement",
+              "Cellar"
+            ]
+          ],
+          "Rental for a minimum term of one year."
+        ],
+        "details": [
+          null,
+          "Champel",
+          "1",
+          "85 m²",
+          "1"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 6,600 / month"
+      }
     }
   ],
   "masquees": [
