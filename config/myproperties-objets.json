@@ -7304,15 +7304,15 @@
         "kitchen",
         "heater"
       ],
-      "carte": "geneve-quai-gustave-ador-card.jpg",
+      "carte": "geneve-quai-gustave-ador-02.jpg",
       "photos": [
-        [
-          "geneve-quai-gustave-ador-01.jpg",
-          "Le séjour et sa vue sur le lac"
-        ],
         [
           "geneve-quai-gustave-ador-02.jpg",
           "Le Jet d’eau et la rade depuis le balcon"
+        ],
+        [
+          "geneve-quai-gustave-ador-01.jpg",
+          "Le séjour et sa vue sur le lac"
         ],
         [
           "geneve-quai-gustave-ador-03.jpg",
@@ -7456,8 +7456,8 @@
           "Eaux-Vives"
         ],
         "photos": [
-          "The living room and its view over the lake",
           "The Jet d'Eau and the bay from the balcony",
+          "The living room and its view over the lake",
           "The balcony and its ironwork above the quay",
           "The view over the lake from the living room",
           "The drawing room and its seating area",
