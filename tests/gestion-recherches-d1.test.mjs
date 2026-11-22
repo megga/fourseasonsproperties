@@ -4,6 +4,7 @@
 //
 // Usage : node tests/gestion-recherches-d1.test.mjs
 
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -55,7 +56,9 @@ console.log("La reprise des recherches rangées dans R2");
     recherches: [{ id: "r0123456789", courtier: "gregory-lyonnet", cree: "2026-11-16T10:00:00.000Z", modifie: "2026-11-16T10:00:00.000Z",
       client: { nom: "Paul Ancien", telephone: "+41 79 000 00 00", email: "paul@exemple.ch" },
       criteres: { transaction: "vente", communes: ["Cologny"], types: ["maison"], budgetMin: 3000000, budgetMax: 5000000, devise: "CHF",
-        chambres: 4, piscine: true, vue: "lac", mitoyen: false }, notes: "Ancienne" }],
+        chambres: 4, piscine: true, vue: "lac", mitoyen: false }, notes: "Ancienne" },
+      // Une ligne incomplète (ni courtier, ni identifiant valable) : elle ne doit pas bloquer la reprise des autres.
+      { id: "abimee", client: { nom: "Sans Courtier" }, criteres: {} }],
     biens: { "un-bien": { proprietaire: { nom: "Famille Test" }, partage: { mode: "direct" } } },
   });
   const liste = await appel("/api/gestion/clients");
@@ -66,6 +69,8 @@ console.log("La reprise des recherches rangées dans R2");
     paul.criteres.indispensables.join() === "Piscine,Vue lac" && paul.criteres.redhibitoires.join() === "Maison mitoyenne"
     && paul.criteres.piscine === true && paul.criteres.vue === "lac" && paul.criteres.mitoyen === false);
   cas("son statut : active", paul.suivi.statut === "active");
+  const abimee = liste.corps.recherches.find((r) => r.client.nom === "Sans Courtier");
+  cas("une ligne incomplète est reprise aussi, confiée à Greg, avec un identifiant neuf", abimee?.courtier === "gregory-lyonnet" && /^r[0-9a-f]{10}$/.test(abimee.id));
   const reste = await lireClients(env());
   cas("R2 ne garde plus les recherches, mais garde le privé des biens", reste.recherches.length === 0 && reste.biens["un-bien"].proprietaire.nom === "Famille Test");
   cas("une seule fois : la reprise est notée", !!D1.sqlite.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_r2'").get());
@@ -107,6 +112,15 @@ const valeurs = (await appel("/api/gestion/clients/recherches", { methode: "POST
 cas("un délai, un financement, un statut ou une date inconnus ne s'enregistrent pas", valeurs.criteres.delai === null && valeurs.criteres.financement === null
   && valeurs.suivi.statut === "active" && valeurs.suivi.relance === null);
 
+{
+  // Relecture du 22.11.2026 : un critère retiré des listes ne revient pas par les champs qu'on en déduit.
+  const p = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "P" },
+    criteres: { indispensables: ["Piscine", "Vue lac"], redhibitoires: ["Maison mitoyenne"] } } })).corps.recherche;
+  const sans = (await appel(`/api/gestion/clients/recherches/${p.id}`, { methode: "PUT", corps: { criteres: { indispensables: ["Jardin"], redhibitoires: [] } } })).corps.recherche;
+  cas("piscine, vue et « pas mitoyen » retirés restent retirés", sans.criteres.indispensables.join() === "Jardin" && sans.criteres.redhibitoires.length === 0
+    && sans.criteres.piscine === null && sans.criteres.vue === null && sans.criteres.mitoyen === null);
+}
+
 console.log("Les biens envoyés et le retour du client");
 const envoi = await appel(`/api/gestion/clients/recherches/${r.id}/envois`, { methode: "POST", corps: { reference: "FSP-1234", date: "2026-11-22" } });
 const e1 = envoi.corps?.recherche?.envois?.[0];
@@ -114,16 +128,26 @@ cas("un bien envoyé se note, avec sa date", envoi.status === 201 && e1?.referen
 cas("le dernier contact suit l'envoi", envoi.corps.recherche.suivi.dernierContact === "2026-11-22");
 const retour = await appel(`/api/gestion/clients/recherches/${r.id}/envois/${e1.id}`, { methode: "PUT", corps: { retour: "Trop de travaux." } });
 cas("le retour du client se note sur ce bien", retour.status === 200 && retour.corps.recherche.envois[0].retour === "Trop de travaux.");
+{
+  const sansDate = (await appel(`/api/gestion/clients/recherches/${r.id}/envois`, { methode: "POST", corps: { reference: "FSP-9" } })).corps.recherche;
+  const geneve = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
+  cas("sans date, l'envoi est du jour à Genève", sansDate.envois.some((e) => e.reference === "FSP-9" && e.envoye === geneve));
+}
 cas("sans référence, refusé", (await appel(`/api/gestion/clients/recherches/${r.id}/envois`, { methode: "POST", corps: {} })).status === 400);
 const lea = alix("lea@fourseasonsproperties.ch");
 cas("un courtier ne note rien sur la recherche d'un autre", (await appel(`/api/gestion/clients/recherches/${r.id}/envois`, { methode: "POST", entetes: lea, corps: { reference: "X" } })).status === 404
   && (await appel(`/api/gestion/clients/recherches/${r.id}/envois/${e1.id}`, { methode: "PUT", entetes: lea, corps: { retour: "X" } })).status === 404);
-cas("la liste rend les envois", (await appel("/api/gestion/clients")).corps.recherches.find((x) => x.id === r.id).envois.length === 1);
+cas("la liste rend les envois", (await appel("/api/gestion/clients")).corps.recherches.find((x) => x.id === r.id).envois.length === 2);
 await appel(`/api/gestion/clients/recherches/${r.id}`, { methode: "DELETE" });
 cas("la recherche supprimée emporte ses envois", !D1.sqlite.prepare("SELECT 1 FROM envois WHERE recherche = ?").get(r.id));
 
 console.log("Sans la base");
 cas("sans la liaison RECHERCHES : 503", (await appel("/api/gestion/clients", { e: env({ RECHERCHES: undefined }) })).status === 503);
+cas("sans la base, le privé d'un bien se lit quand même (R2)", await (async () => {
+  const slug = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8")).annonces.find((a) => a.courtier === "gregory-lyonnet").slug;
+  const lu = await appel(`/api/gestion/annonces/${slug}/prive`, { e: env({ RECHERCHES: undefined }) });
+  return lu.status === 200 && Array.isArray(lu.corps.recherches) && lu.corps.recherches.length === 0;
+})());
 cas("aucune recherche dans R2 depuis la reprise", !(await lireClients(env())).recherches.length && R2.objets.has(CLE_CLIENTS));
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);

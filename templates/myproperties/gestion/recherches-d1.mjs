@@ -67,7 +67,10 @@ export function depuisLigne(l, envois = []) {
   };
 }
 
-const pretes = new WeakSet(); // une base dont les tables sont faites, par isolat
+// Les tables sont faites, dans cet isolat (un isolat ne sert qu'une base) : sans dépendre de l'objet de liaison, que
+// Pages peut refaire à chaque requête (relecture du 22.11.2026). oublierBase : pour les tests.
+let prete = false;
+export const oublierBase = () => { prete = false; };
 
 /**
  * La base des recherches, prête : ses tables, et les recherches de R2 reprises une fois (lireR2 les donne, ou [] ;
@@ -77,7 +80,7 @@ const pretes = new WeakSet(); // une base dont les tables sont faites, par isola
 export async function base(env, lireR2, apresReprise = async () => {}) {
   const db = env.RECHERCHES;
   if (!db) throw Object.assign(new Error("La base des recherches n'est pas branchée."), { statut: 503 });
-  if (pretes.has(db)) return db;
+  if (prete) return db;
   await db.batch(TABLES.map((t) => db.prepare(t)));
   const fait = await db.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_r2'").first();
   if (!fait) {
@@ -87,7 +90,7 @@ export async function base(env, lireR2, apresReprise = async () => {}) {
     await db.batch(ordres);
     await apresReprise();
   }
-  pretes.add(db);
+  prete = true;
   return db;
 }
 
@@ -124,8 +127,8 @@ export async function lireUne(db, id) {
   return l ? depuisLigne(l, (await envoisDe(db, { id })).get(id)) : null;
 }
 
-export async function compter(db) {
-  return (await db.prepare("SELECT COUNT(*) AS n FROM recherches").first()).n;
+export async function compter(db, courtier) {
+  return (await db.prepare("SELECT COUNT(*) AS n FROM recherches WHERE courtier = ?").bind(courtier).first()).n;
 }
 
 export async function creer(db, r) {

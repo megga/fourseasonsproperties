@@ -41,7 +41,8 @@ import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine
 import { base, compter, creer, lireUne, lister, noterEnvoi, noterRetour, remplacer, supprimer } from "./recherches-d1.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
-const MAX_RECHERCHES = 500;
+const MAX_RECHERCHES = 500; // par courtier
+const COURTIER_PAR_DEFAUT = "gregory-lyonnet"; // une recherche reprise sans courtier revient à Greg
 const MAX_BIENS = 20;
 
 const vide = () => ({ recherches: [], biens: {} });
@@ -191,9 +192,13 @@ export function reprise(r) {
   const { c: client } = clientDe(r.client || {});
   const { c: criteres } = criteresDe(r.criteres || {});
   const maintenant = new Date().toISOString();
-  return { id: r.id, courtier: r.courtier, cree: r.cree || maintenant, modifie: r.modifie || maintenant, client: { ...client, nom: client.nom || "Client" },
+  // Une ligne incomplète ne doit pas bloquer la reprise de toutes les autres (relecture du 22.11.2026).
+  return { id: /^r[0-9a-f]{10}$/.test(r.id || "") ? r.id : nouvelId(), courtier: texte(r.courtier, 80) || COURTIER_PAR_DEFAUT, cree: r.cree || maintenant, modifie: r.modifie || maintenant, client: { ...client, nom: client.nom || "Client" },
     criteres, suivi: suiviDe({}), notes: String(r.notes ?? "").slice(0, 2000) };
 }
+
+// La date du jour à Genève (AAAA-MM-JJ), pas en UTC : un envoi après minuit est du jour même.
+const aujourdhui = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
 
 const nouvelId = () => "r" + Array.from(crypto.getRandomValues(new Uint8Array(5)), (o) => o.toString(16).padStart(2, "0")).join("");
 
@@ -283,7 +288,7 @@ async function routes(request, env, route, config, session, github) {
     const { r, erreurs } = recherche(null, corps, session);
     if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
     const base = await db();
-    if (await compter(base) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
+    if (await compter(base, session.courtier) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
     await creer(base, r);
     return json({ recherche: avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
   }
@@ -304,7 +309,7 @@ async function routes(request, env, route, config, session, github) {
       const corps = await corpsJson();
       const reference = texte(corps.reference, 40), slug = /^[a-z0-9-]{1,120}$/.test(corps.slug || "") ? corps.slug : "";
       if (!reference && !slug) return json({ erreur: "Il faut la référence du bien envoyé." }, 400);
-      const envoye = date(corps.date) || new Date().toISOString().slice(0, 10);
+      const envoye = date(corps.date) || aujourdhui();
       await noterEnvoi(base, id, { reference, slug, envoye, retour: String(corps.retour ?? "").trim().slice(0, 1000) });
       return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) }, 201);
     }
@@ -314,7 +319,9 @@ async function routes(request, env, route, config, session, github) {
       return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
     }
     if (!suite && methode === "PUT") {
-      const { r, erreurs } = recherche(avant, await corpsJson(), session);
+      // Depuis la recherche lue, sans les champs que la correspondance en déduit : sinon une piscine, une vue ou un
+      // « pas mitoyen » retirés des listes y reviendraient (relecture du 22.11.2026).
+      const { r, erreurs } = recherche(lue, await corpsJson(), session);
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       await remplacer(base, r);
       return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
@@ -333,7 +340,8 @@ async function routes(request, env, route, config, session, github) {
     const annonce = [...donnees.annonces, ...(donnees.masquees || [])].find((a) => a.slug === slug);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
     if (!peutModifier(session, annonce)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
-    const [prive, toutes] = await Promise.all([lireClients(env), lesMiennes()]);
+    // Le privé des biens vit dans R2 : sans la base des recherches, il se lit et s'écrit quand même, sans les recherches.
+    const [prive, toutes] = await Promise.all([lireClients(env), lesMiennes().catch((e) => { if (e.statut === 503) return []; throw e; })]);
     const recherches = () => toutes.filter((r) => biensPour({ annonces: [annonce] }, r.criteres).length).map(resume);
 
     if (methode === "GET") {
