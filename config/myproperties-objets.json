@@ -53092,7 +53092,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "porrentruy-immeuble-de-rendement-au-coeur-de-porrentruy-presentation-confidentielle-porrentruy-1f74.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "porrentruy",
       "categorie_slug": "immeubles",
       "transaction": "vente",
@@ -53128,7 +53133,9 @@
           null
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 1,480,000"
       }
     }
