@@ -479,7 +479,11 @@ async function visite(request, env, slug) {
 /** Le visiteur a ouvert au moins un bien sous le verrou de ce site (ses photos et ses vidéos lui sont servies). */
 async function unBienOuvert(request, env) {
   const verrou = await lireVerrou(env, SITE_VERROU);
-  return verrou.actif && Object.keys(visites(request, verrou)).length > 0;
+  if (!verrou.actif) return false;
+  if (Object.keys(visites(request, verrou)).length) return true;
+  // Un bien ouvert sur une autre instance il y a moins de dix secondes : l'état frais, comme pour la fiche.
+  if (!(request.headers.get("Cookie") || "").includes(PREFIXE_COOKIE_BIEN)) return false;
+  return Object.keys(visites(request, await lireVerrou(env, SITE_VERROU, { frais: true }))).length > 0;
 }
 
 /** La fiche ouverte se referme d'elle-même à la fin de la visite (Greg, 22.11.2026 : « au bout de cinq minutes ») : la
