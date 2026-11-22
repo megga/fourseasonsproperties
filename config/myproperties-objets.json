@@ -53034,12 +53034,7 @@
           "Attique contemporain avec terrasse de 85 m² à Champel, Genève, photo 20"
         ]
       ],
-      "documents": [
-        [
-          "geneve-attique-contemporain-avec-terrasse-de-85-m-a-champel-geneve-attique-champel-geneve-dossier-complet-9iie.pdf",
-          "Plaquette"
-        ]
-      ],
+      "documents": [],
       "localite_slug": "geneve",
       "categorie_slug": "attiques",
       "transaction": "vente",
@@ -53098,9 +53093,7 @@
           "Contemporary penthouse with terrace in Champel, photo 16",
           "Contemporary penthouse with terrace in Champel, photo 20"
         ],
-        "documents": [
-          "Brochure"
-        ],
+        "documents": [],
         "prix": "CHF 5,310,000"
       }
     }
