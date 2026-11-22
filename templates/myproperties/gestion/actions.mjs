@@ -64,6 +64,7 @@ import {
 } from "./acces.mjs";
 import { legendesRoute, rangerRoute } from "./photos.mjs";
 import { retirerDocumentRoute } from "./documents.mjs";
+import { slugActuel } from "./renommes.mjs";
 import { traduire } from "./traduction.mjs";
 import { videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
@@ -81,6 +82,9 @@ const POIDS_ENVOI = 95 * 1024 * 1024; // sous la limite de 100 Mo d'une requête
 
 export async function actions(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
+  // Un bien renommé (gestion/renommes.mjs) : appelé sous son ancien slug (Alix, une gestion restée ouverte), il répond
+  // sous le nouveau.
+  route = route.replace(/^\/annonces\/([a-z0-9-]+)(?=\/|$)/, (tout, slug) => `/annonces/${slugActuel(slug)}`);
 
   // Les recherches des clients, le propriétaire et le partage d'un bien : privés, chiffrés dans R2 (gestion/clients.mjs).
   if (relevantDesClients(route)) return clientsRoute(request, env, route, config, session, github);

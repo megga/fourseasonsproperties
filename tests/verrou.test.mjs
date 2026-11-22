@@ -207,6 +207,16 @@ cas("…en anglais aussi", renvoiEn.status === 301 && renvoiEn.r.headers.get("Lo
 cas("le privé, les mots de passe et les envois suivent le nouveau slug",
   JSON.stringify(reprendreAnciens({ [ANCIEN]: 1, autre: 2 })) === JSON.stringify({ autre: 2, [NOUVEAU]: 1 })
   && reprendreAnciens({ [ANCIEN]: 1, [NOUVEAU]: 3 })[NOUVEAU] === 3 && slugActuel(ANCIEN) === NOUVEAU && slugActuel("x") === "x");
+cas("l'API répond sous l'ancien slug (Alix, une gestion restée ouverte)", (await gestion(`/api/gestion/annonces/${ANCIEN}/acces`, { entetes: alix })).status === 200);
+await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
+oublierAcces();
+const MDP_CHATEAU = (await gestion(`/api/gestion/annonces/${NOUVEAU}/acces`, { entetes: alix })).corps.verrou.motDePasse;
+const { empreinte } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
+const vieuxCookie = `mp_bien_${ANCIEN}=${await empreinte(MDP_CHATEAU)}`;
+cas("un client qui avait ouvert la fiche sous l'ancien nom l'ouvre encore", (await site(`/property/${NOUVEAU}`, { cookie: vieuxCookie })).status === 200
+  && (await site("/", { cookie: vieuxCookie })).texte.includes(`data-ouverts="${NOUVEAU}"`));
+await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
+oublierAcces();
 cas("le nouveau slug existe dans la donnée, l'ancien plus", donnees.annonces.some((a) => a.slug === NOUVEAU) && !JSON.stringify(donnees).toLowerCase().includes("choully"));
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
