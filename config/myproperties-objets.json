@@ -52901,6 +52901,114 @@
         "documents": [],
         "prix": "CHF 6,600 / month"
       }
+    },
+    {
+      "slug": "geneve-attique-contemporain-avec-terrasse-de-85-m-a-champel-geneve",
+      "titre": "Attique contemporain avec terrasse de 85 m² à Champel, Genève",
+      "localite": "Genève",
+      "adresse": "Champel, Genève",
+      "categorie": "Attique",
+      "prix": "CHF 5’310’000.-",
+      "reference": "45NM-F3Q9",
+      "accroche": "Au sommet d'une résidence intimiste de Champel, un attique de 210 m² ouvert sur une terrasse de 85 m² et de larges baies vitrées.",
+      "description": [
+        "Cet attique contemporain occupe le dernier niveau d'une résidence intimiste aux lignes contemporaines, à proximité du centre de Genève. Un ascenseur ouvre directement sur l'appartement.",
+        "Les grandes baies vitrées baignent de lumière un séjour ouvert sur la cuisine et la salle à manger. Sur les images, le parquet clair, le bois chaud et la pierre aux veines grises composent une ambiance sobre et enveloppante, rehaussée par un éclairage indirect et une cave à vin vitrée. Armoires et dressings haut de gamme complètent l'ensemble.",
+        "À l'extérieur, un balcon de 45,5 m² et une terrasse de 85 m² prolongent les pièces de vie. Les rendus montrent une terrasse plantée, entourée de verdure, où prendre le soleil ou recevoir.",
+        [
+          "liste",
+          [
+            "Surface annoncée de 210 m²",
+            "De 5,5 à 6,5 pièces, de trois à quatre chambres",
+            "Trois salles de bains",
+            "Ascenseur avec accès direct à l'appartement",
+            "Box double pour deux véhicules, en supplément",
+            "Jacuzzi en option, sous réserve d'autorisation"
+          ]
+        ],
+        "La livraison est prévue au 2e trimestre 2027. Le projet est présenté en images de synthèse."
+      ],
+      "cles": [
+        "210 m²",
+        "4",
+        "3",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Attique"
+        ],
+        [
+          "Quartier",
+          "Champel"
+        ],
+        [
+          "Pièces",
+          "6"
+        ],
+        [
+          "Chambres",
+          "4"
+        ],
+        [
+          "Salles de bains",
+          "3"
+        ],
+        [
+          "Surface habitable",
+          "210 m²"
+        ]
+      ],
+      "equipements": [
+        "elevator"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "attiques",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "Contemporary penthouse with terrace in Champel",
+        "adresse": "Champel, Geneva",
+        "accroche": "At the top of an intimate residence in Champel, a 210 m² penthouse opening onto an 85 m² terrace and large glass walls.",
+        "cles": [
+          "210 m²",
+          "4",
+          "3",
+          "—"
+        ],
+        "description": [
+          "This contemporary penthouse occupies the top level of an intimate residence with contemporary lines, close to the centre of Geneva. An elevator opens directly onto the apartment.",
+          "Large glass walls fill the living room with light, opening onto the kitchen and dining area. In the renderings, light parquet, warm wood and grey-veined stone create a sober and welcoming atmosphere, enhanced by indirect lighting and a glass-enclosed wine cellar. High-end wardrobes and dressing rooms complete the whole.",
+          "Outside, a 45.5 m² balcony and an 85 m² terrace extend the living areas. The renderings show a landscaped terrace surrounded by greenery, ideal for sunbathing or entertaining.",
+          [
+            "liste",
+            [
+              "Stated living area of 210 m²",
+              "From 5.5 to 6.5 rooms, three to four bedrooms",
+              "Three bathrooms",
+              "Elevator with direct access to the apartment",
+              "Double garage box for two vehicles, at an additional cost",
+              "Jacuzzi available as an option, subject to authorisation"
+            ]
+          ],
+          "Delivery is scheduled for the second quarter of 2027. The project is presented in computer-generated images."
+        ],
+        "details": [
+          null,
+          "Champel",
+          "6",
+          "4",
+          "3",
+          "210 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 5,310,000"
+      }
     }
   ],
   "masquees": [
