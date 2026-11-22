@@ -449,6 +449,11 @@ def construis(annonce, courtiers, prototype_html):
         titre = conteneur.find_previous("h2")
         if titre:
             texte(titre, "Galerie")
+    elif galerie and galerie.find_parent("section"):
+        # Une seule photo, sans vidéo (l'immeuble de Porrentruy, 22.11.2026) : la galerie n'aurait que les images
+        # d'exemple du gabarit et son « Aucun article. », sans traduction anglaise, ce qui arrêtait le déploiement.
+        # La section entière (titre, grille, pagination) s'en va ; la photo reste en tête de la fiche.
+        galerie.find_parent("section").decompose()
 
     return str(soup)
 
