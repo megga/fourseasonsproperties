@@ -209,6 +209,13 @@ cas("dix mauvais mots de passe ferment les biens à cette adresse, même au bon"
 cas("sur la carte aussi : 429 en JSON", (await essai("198.51.100.7", MDP_UN_ICI, true)).status === 429);
 cas("une autre adresse entre toujours", (await essai("198.51.100.8", MDP_UN_ICI)).status === 303);
 cas("les adresses ne sont gardées que hachées", !new TextDecoder().decode(R2.objets.get("acces/biens-essais.json").octets).includes("198.51"));
+await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
+await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
+oublierAcces();
+const duSite = await essai("198.51.100.7", "preversion");
+cas("bloquée pour les biens, cette adresse entre encore le mot de passe du site depuis une fiche", duSite.status === 303 && (duSite.headers.get("Set-Cookie") || "").startsWith("mp_acces="));
+await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
+oublierAcces();
 R2.objets.delete("acces/biens-essais.json");
 
 console.log("\nun bien renommé (le château de Satigny)");

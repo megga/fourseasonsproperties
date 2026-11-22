@@ -588,26 +588,25 @@ async function traiteConnexion(request, env, url) {
   const refus = (message, statut) => enJson
     ? new Response(JSON.stringify({ erreur: message }), { status: statut, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } })
     : pageAcces(env, url, destination, message, statut);
-  // La fiche d'un bien sous le verrou de son site : seule l'empreinte de son mot de passe est connue.
-  const verrouille = !bien && ficheDe(destination);
+  // La fiche d'un bien sous le verrou de son site : seule l'empreinte de son mot de passe est connue. Sans verrou,
+  // une fiche demande le mot de passe du site, qui n'est pas compté ici.
+  const verrou = !bien && ficheDe(destination) ? await lireVerrou(env, SITE_VERROU) : { actif: false };
+  const verrouille = verrou.actif && ficheDe(destination);
   // Les mots de passe des biens sont courts : dix échecs en quinze minutes ferment leur porte à ce visiteur.
   if ((bien || verrouille) && await tropDEssais(request, env)) return refus("Trop d'essais. Réessayez plus tard.", 429);
   if (verrouille) {
-    const verrou = await lireVerrou(env, SITE_VERROU);
-    if (verrou.actif) {
-      const attendu = verrou.biens[verrouille] || "";
-      const biscuit = `${PREFIXE_COOKIE_BIEN}${verrouille}=${attendu}; Path=/; Max-Age=${DUREE_COOKIE}; HttpOnly; Secure; SameSite=Lax`;
-      if (!attendu || !egaliteConstante(await empreinte(saisi), attendu)) {
-        await noterEchec(request, env);
-        return refus("Mot de passe incorrect.", 401);
-      }
-      if (enJson) {
-        return new Response(JSON.stringify({ ok: true, destination }), {
-          headers: { "Content-Type": "application/json; charset=utf-8", "Set-Cookie": biscuit, "Cache-Control": "no-store" },
-        });
-      }
-      return new Response(null, { status: 303, headers: { Location: destination, "Set-Cookie": biscuit, "Cache-Control": "no-store" } });
+    const attendu = verrou.biens[verrouille] || "";
+    const biscuit = `${PREFIXE_COOKIE_BIEN}${verrouille}=${attendu}; Path=/; Max-Age=${DUREE_COOKIE}; HttpOnly; Secure; SameSite=Lax`;
+    if (!attendu || !egaliteConstante(await empreinte(saisi), attendu)) {
+      await noterEchec(request, env);
+      return refus("Mot de passe incorrect.", 401);
     }
+    if (enJson) {
+      return new Response(JSON.stringify({ ok: true, destination }), {
+        headers: { "Content-Type": "application/json; charset=utf-8", "Set-Cookie": biscuit, "Cache-Control": "no-store" },
+      });
+    }
+    return new Response(null, { status: 303, headers: { Location: destination, "Set-Cookie": biscuit, "Cache-Control": "no-store" } });
   }
   // La porte d'un site public : seule l'empreinte du mot de passe est connue.
   if (!bien && SITE_PUBLIC) {
