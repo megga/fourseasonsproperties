@@ -15,20 +15,28 @@ JavaScript, le menu ne s'affiche pas et la grille garde son ordre.
 Un prix sur demande, une location ou un mandat confidentiel n'ont pas de prix
 de vente comparable : ils passent après les autres, quel que soit le sens, et
 sortent de la grille dès qu'une fourchette de prix est saisie.
+
+La recherche (Greg, 22.11.2026 : « un petit onglet recherche, qu'on puisse marquer
+le nom de la villa ou le titre de l'annonce ») : un champ, à gauche de la barre,
+qui garde les cartes dont le titre (français ou anglais) ou le lieu contient
+chacun des mots tapés, sans tenir compte des accents ni des majuscules. Chaque
+carte porte ce texte dans data-cherche. Les références des partenaires n'y sont
+pas : elles nommeraient l'agence d'origine.
 """
 import html
 import re
+import unicodedata
 
 ESC = html.escape
 
 MOTS = {
-    "fr": {"prix": "Prix", "min": "Min", "max": "Max", "sans_min": "Pas de min", "sans_max": "Pas de max",
+    "fr": {"chercher": "Rechercher", "chercher_aide": "Rechercher un bien par son nom ou son titre", "prix": "Prix", "min": "Min", "max": "Max", "sans_min": "Pas de min", "sans_max": "Pas de max",
            "effacer": "Effacer", "appliquer": "Appliquer", "des": "Dès", "jusqua": "Jusqu’à",
            "vide": "Aucun bien ne correspond à ces critères.",
            "type": "Type", "tous_types": "Tous les types",
            "trier": "Trier", "choix": [("ordre", "Sélection"), ("prix-desc", "Prix décroissant"), ("prix-asc", "Prix croissant"),
                                         ("surface", "Surface habitable"), ("chambres", "Nombre de chambres")]},
-    "en": {"prix": "Price", "min": "Min", "max": "Max", "sans_min": "No min", "sans_max": "No max",
+    "en": {"chercher": "Search", "chercher_aide": "Search a property by its name or title", "prix": "Price", "min": "Min", "max": "Max", "sans_min": "No min", "sans_max": "No max",
            "effacer": "Clear", "appliquer": "Apply", "des": "From", "jusqua": "Up to",
            "vide": "No property matches these criteria.",
            "type": "Type", "tous_types": "All types",
@@ -47,6 +55,23 @@ def types_de(annonces):
     """Les familles présentes parmi ces biens, dans l'ordre de TYPES."""
     presentes = {a.get("categorie_slug") for a in annonces}
     return [t for t in TYPES if t[0] in presentes]
+
+
+def sans_accents(texte):
+    """« Villa Zéphire » → « villa zephire » : la forme que compare la recherche (js/myproperties-grille.js fait de même)."""
+    lie = str(texte or "").lower().replace("œ", "oe").replace("æ", "ae").replace("ß", "ss")
+    nu = "".join(c for c in unicodedata.normalize("NFD", lie) if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", nu).strip()
+
+
+def cherche(*morceaux):
+    """Le texte de recherche d'une carte : ses morceaux (titres, lieu), sans accents, sans doublon."""
+    vus = []
+    for m in morceaux:
+        s = sans_accents(m)
+        if s and s not in vus:
+            vus.append(s)
+    return " | ".join(vus)
 
 
 def _entier(texte):
@@ -75,6 +100,10 @@ def attributs(annonce, rang):
     return " ".join(f'data-{k}="{v}"' for k, v in valeurs.items() if v is not None)
 
 
+# La loupe du champ de recherche.
+LOUPE = ('<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+         '<path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>')
+
 # Le chevron du menu « Trier » (js/myproperties-grille.js), sur le bouton « Prix ».
 CHEVRON = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
 
@@ -96,6 +125,8 @@ def barre(langue, devise="CHF", types=()):
     mots = {k: m[k] for k in ("prix", "sans_min", "sans_max", "des", "jusqua")}
     donnees = " ".join(f'data-{k.replace("_", "-")}="{ESC(v)}"' for k, v in mots.items())
     return (f'<div class="mb-tri" data-vide="{ESC(m["vide"])}" data-devise="{ESC(devise)}" {donnees} hidden>'
+            f'<div class="mb-cherche">{LOUPE}<input id="mb-cherche" type="search" autocomplete="off" spellcheck="false" '
+            f'enterkeyhint="search" placeholder="{ESC(m["chercher"])}" aria-label="{ESC(m["chercher_aide"])}"/></div>'
             f'<div class="mb-filtre-prix">'
             f'<button type="button" class="mb-prix-bouton" aria-expanded="false" aria-controls="mb-prix-panneau">'
             f'<span>{ESC(m["prix"])}</span>{CHEVRON}</button>'

@@ -1,5 +1,7 @@
 // Four Seasons Properties : le tri de la grille des biens (Julien, 13.11.2026)
 // et la fourchette de prix (Greg, 14.11.2026 ; sur le modèle de RealAdvisor le 15.11.2026).
+// La recherche par nom ou titre (Greg, 22.11.2026) : chaque mot tapé doit se trouver dans le
+// data-cherche de la carte (titres et lieu, sans accents ; scripts/myproperties_tri.py).
 //
 // Les cartes portent leurs chiffres (scripts/myproperties_tri.py) : data-prix,
 // data-surface, data-chambres et data-ordre, l'ordre d'origine. Un bien sans
@@ -89,16 +91,22 @@
     const chiffres = t.replace(/\D/g, "");
     return chiffres ? Number(chiffres) : null;
   };
-  const etat = { min: null, max: null, type: "" };
+  const etat = { min: null, max: null, type: "", mots: [] };
+
+  // La même forme que sans_accents() de scripts/myproperties_tri.py.
+  const sansAccents = (t) => String(t || "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ß/g, "ss")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
   function filtrer() {
-    const { min, max, type } = etat;
+    const { min, max, type, mots } = etat;
     let visibles = 0;
     cartes.forEach((c) => {
       const prix = nombre(c, "prix");
+      const texte = c.dataset.cherche || "";
       const garde = ((min === null && max === null)
         || (prix !== null && (min === null || prix >= min) && (max === null || prix <= max)))
-        && (!type || c.dataset.type === type);
+        && (!type || c.dataset.type === type)
+        && mots.every((m) => texte.includes(m));
       c.hidden = !garde;
       if (garde) visibles += 1;
     });
@@ -329,6 +337,26 @@
       if (t && [...choixType.options].some((o) => o.value === t)) { choixType.value = t; etat.type = t; filtrer(); }
     } catch (e) { /* stockage indisponible : le type ne reste pas */ }
     montrerType();
+  }
+
+  // La recherche : la grille se filtre à chaque lettre ; Échap vide le champ.
+  const CLE_CHERCHE = "fsp-cherche";
+  const champCherche = barre.querySelector("#mb-cherche");
+  if (champCherche) {
+    const chercher = () => {
+      etat.mots = sansAccents(champCherche.value).split(" ").filter(Boolean);
+      filtrer();
+      try { sessionStorage.setItem(CLE_CHERCHE, champCherche.value); } catch (e) { /* stockage indisponible */ }
+    };
+    champCherche.addEventListener("input", chercher);
+    champCherche.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && champCherche.value) { e.preventDefault(); champCherche.value = ""; chercher(); }
+      else if (e.key === "Enter") { e.preventDefault(); champCherche.blur(); }
+    });
+    try {
+      const q = sessionStorage.getItem(CLE_CHERCHE);
+      if (q) { champCherche.value = q; etat.mots = sansAccents(q).split(" ").filter(Boolean); filtrer(); }
+    } catch (e) { /* stockage indisponible : la recherche ne reste pas */ }
   }
 
   let garde = null;
