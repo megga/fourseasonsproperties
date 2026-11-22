@@ -8,6 +8,7 @@ const VERSIONS = [
     date: "22 novembre 2026",
     changements: [
       ["Correction", "Le château de Satigny ne dit plus son nom : nouvelle adresse de fiche, photos et PDF renommés ; l’ancien lien mène toujours à la fiche."],
+      ["Amélioration", "Le mot de passe d’un bien ne se devine plus en essayant : après dix erreurs en quinze minutes, la personne doit attendre."],
     ],
   },
   {

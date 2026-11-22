@@ -50,6 +50,8 @@ import { CHEMIN_DEMANDE, recevoirDemande } from "./gestion/demandes.mjs";
 import { CHEMIN_CADENAS, DOSSIER_CARTES, cadenasSite, ficheDe, lireCaches, sansBiensCaches } from "./gestion/cadenas.mjs";
 // Les biens renommés : l'ancienne adresse de leur fiche renvoie à la nouvelle (gestion/renommes.mjs).
 import { RENOMMES } from "./gestion/renommes.mjs";
+// Les essais de mot de passe sur la fiche d'un bien, comptés (gestion/essais.mjs).
+import { noterEchec, tropDEssais } from "./gestion/essais.mjs";
 
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
 // Il se refait à partir des annonces marquées "prive" dans
@@ -570,19 +572,24 @@ async function traiteConnexion(request, env, url) {
   // demandé en désigne un, celle du site sinon. Deux mots de passe, deux
   // cookies — l'un n'ouvre jamais ce que garde l'autre.
   const bien = bienDe(destination);
+  // Le champ posé sur la carte (js/myproperties-cadenas.js, Greg, 22.11.2026) demande une réponse JSON : le
+  // visiteur reste sur la grille tant que le mot de passe n'est pas le bon.
+  const enJson = (request.headers.get("Accept") || "").includes("application/json");
+  const refus = (message, statut) => enJson
+    ? new Response(JSON.stringify({ erreur: message }), { status: statut, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } })
+    : pageAcces(env, url, destination, message, statut);
   // La fiche d'un bien sous le verrou de son site : seule l'empreinte de son mot de passe est connue.
   const verrouille = !bien && ficheDe(destination);
+  // Les mots de passe des biens sont courts : dix échecs en quinze minutes ferment leur porte à ce visiteur.
+  if ((bien || verrouille) && await tropDEssais(request, env)) return refus("Trop d'essais. Réessayez plus tard.", 429);
   if (verrouille) {
     const verrou = await lireVerrou(env, SITE_VERROU);
     if (verrou.actif) {
       const attendu = verrou.biens[verrouille] || "";
-      // Le champ posé sur la carte (js/myproperties-cadenas.js, Greg, 22.11.2026) demande une réponse JSON : le
-      // visiteur reste sur la grille tant que le mot de passe n'est pas le bon.
-      const enJson = (request.headers.get("Accept") || "").includes("application/json");
       const biscuit = `${PREFIXE_COOKIE_BIEN}${verrouille}=${attendu}; Path=/; Max-Age=${DUREE_COOKIE}; HttpOnly; Secure; SameSite=Lax`;
       if (!attendu || !egaliteConstante(await empreinte(saisi), attendu)) {
-        if (enJson) return new Response(JSON.stringify({ erreur: "Mot de passe incorrect." }), { status: 401, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-        return pageAcces(env, url, destination, "Mot de passe incorrect.", 401);
+        await noterEchec(request, env);
+        return refus("Mot de passe incorrect.", 401);
       }
       if (enJson) {
         return new Response(JSON.stringify({ ok: true, destination }), {
@@ -615,6 +622,7 @@ async function traiteConnexion(request, env, url) {
   const duree = bien ? DUREE_COOKIE : DUREE_ACCES;
 
   if (!motDePasse || !egaliteConstante(saisi, motDePasse)) {
+    if (bien) await noterEchec(request, env);
     return pageAcces(env, url, destination, "Mot de passe incorrect.", 401);
   }
   return new Response(null, {
@@ -698,6 +706,7 @@ async function pageAcces(env, url, destination, erreur, statut) {
 const ERREURS_EN = {
   "Mot de passe incorrect.": "Incorrect password.",
   "Accès non configuré.": "Access not configured.",
+  "Trop d'essais. Réessayez plus tard.": "Too many attempts. Try again later.",
 };
 
 /** Les chemins relatifs d'une page, rendus absolus depuis `racine`.
