@@ -105,6 +105,7 @@ function vueFiche() {
   ${n > 1 ? `<div class="vignettes">${b.photos.map((p, k) => `<button type="button" data-a="photo-voir" data-v="${k}" aria-pressed="${k === i}" aria-label="Photo ${k + 1}">${photo(p.vignette || p.src)}</button>`).join("")}</div>` : ""}
   <div class="f-puces"><span class="puce">${esc(b.type)}, ${b.transaction === "vente" ? "À vendre" : "À louer"}</span>${etatPuce(b)}<span class="ref num">Réf. ${esc(b.ref)}</span></div>
   ${b.statut === "privee" ? `<div class="f-mdp"><span>Mot de passe <b class="num">${esc(b.motDePasse)}</b></span><button type="button" class="lien" data-a="copier-acces">Copier le lien et le mot de passe</button><button type="button" class="lien" data-a="changer-mdp">Changer</button></div>` : ""}
+  ${b.statut !== "privee" && REGLAGES.verrous[b.site] && b.cle ? `<div class="f-mdp"><span>Fiche verrouillée, mot de passe <b class="num">${esc(b.cle)}</b></span><button type="button" class="lien" data-a="copier-cle">Copier le lien et le mot de passe</button><button type="button" class="lien" data-a="changer-cle">Changer</button></div>` : ""}
   <div class="f-tete">
     <div><h1 class="f-titre">${esc(b.titre)}</h1></div>
     <div class="f-prix num">${esc(prixTexte(b))}</div>

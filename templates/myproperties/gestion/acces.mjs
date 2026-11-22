@@ -25,7 +25,7 @@ const CLE_R2 = "acces/mots-de-passe.json";
 const DUREE_CACHE = 10 * 1000;
 let cache = { expire: 0, valeur: null };
 
-const vide = () => ({ site: "", biens: {}, portes: {}, cadenas: "" });
+const vide = () => ({ site: "", biens: {}, portes: {}, cadenas: "", cles: {} });
 
 async function cleChiffrement(secret) {
   const brut = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("acces:" + secret));
@@ -50,7 +50,9 @@ export async function lireAcces(env) {
         valeur = { site: String(lu.site || ""), biens: lu.biens && typeof lu.biens === "object" ? lu.biens : {},
           portes: lu.portes && typeof lu.portes === "object" ? lu.portes : {},
           // Le mot de passe du cadenas des annonces (gestion/cadenas.mjs).
-          cadenas: typeof lu.cadenas === "string" ? lu.cadenas : "" };
+          cadenas: typeof lu.cadenas === "string" ? lu.cadenas : "",
+          // Le mot de passe propre à chaque bien, quand son site est verrouillé (verrou, plus bas).
+          cles: lu.cles && typeof lu.cles === "object" ? lu.cles : {} };
       }
     } catch (e) {
       // Illisible (secret changé, objet abîmé) : on retombe sur les variables.
@@ -76,6 +78,7 @@ export async function ecrireAcces(env, valeur) {
 export function oublierAcces() {
   cache = { expire: 0, valeur: null };
   cachePortes.clear();
+  cacheVerrous.clear();
   cacheOuverture = { expire: 0, valeur: false };
 }
 
@@ -159,6 +162,86 @@ export async function ecrireOuverture(env, ouvert) {
   await env.PHOTOS.put(CLE_OUVERTURE, new TextEncoder().encode(JSON.stringify({ ouvert: !!ouvert })),
     { httpMetadata: { contentType: "application/json" } });
   cacheOuverture = { expire: Date.now() + DUREE_CACHE, valeur: !!ouvert };
+}
+
+// ─── Le verrou des fiches (Greg, 22.11.2026) ──────────────────────
+//
+// « Qu'on puisse locker tous les biens avec un mot de passe différent, pour que
+// si le website est ouvert, les personnes puissent avoir un aperçu de ce qu'il
+// y a en vente, et que s'ils cliquent dessus, ils ne puissent pas avoir plus
+// d'informations. » Un clic par site, depuis la gestion ou par Alix : chaque
+// carte reste dans la grille, mais la fiche de chaque bien demande son propre
+// mot de passe, que Greg donne à qui il veut.
+//
+// « acces/verrou-<site>.json » : { actif, biens: { <slug>: <empreinte> } }. Comme
+// pour la porte d'un site public, seules les empreintes (SHA-256) y sont : les
+// workers de Marbella et Dubaï n'ont pas GESTION_SECRET. Les mots de passe en
+// clair, pour les copier, sont dans le magasin chiffré (cles.<slug>). Un bien
+// sans empreinte reste fermé : la gestion lui en crée une à l'ouverture suivante.
+export const VERROUS = ["geneve", "marbella", "dubai"];
+const cacheVerrous = new Map();
+
+/** Le site d'une annonce : marbella, dubai, ou geneve pour tout le reste. */
+export const siteDe = (annonce) => (["marbella", "dubai"].includes(annonce?.localite_slug) ? annonce.localite_slug : "geneve");
+
+/** Le verrou d'un site : { actif, biens }. Ouvert si l'objet manque ou ne se lit pas. */
+export async function lireVerrou(env, site) {
+  const garde = cacheVerrous.get(site);
+  if (garde && garde.expire > Date.now()) return garde.valeur;
+  let valeur = { actif: false, biens: {} };
+  if (env.PHOTOS) {
+    try {
+      const objet = await env.PHOTOS.get(`acces/verrou-${site}.json`);
+      if (objet) {
+        const lu = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
+        const biens = {};
+        for (const [slug, h] of Object.entries(lu.biens && typeof lu.biens === "object" ? lu.biens : {})) {
+          if (/^[a-z0-9-]{1,120}$/.test(slug) && /^[0-9a-f]{64}$/.test(String(h))) biens[slug] = h;
+        }
+        valeur = { actif: lu.actif === true, biens };
+      }
+    } catch (e) {
+      console.error("verrou", e.message);
+    }
+  }
+  cacheVerrous.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
+  return valeur;
+}
+
+/** Écrit le verrou d'un site : son état, et l'empreinte du mot de passe de chacun de ses biens (cles). */
+export async function ecrireVerrou(env, site, actif, cles) {
+  if (!env.PHOTOS) throw new Error("Le stockage des mots de passe n'est pas configuré.");
+  const biens = {};
+  for (const [slug, mdp] of Object.entries(cles || {})) biens[slug] = await empreinte(mdp);
+  const valeur = { actif: !!actif, biens };
+  await env.PHOTOS.put(`acces/verrou-${site}.json`, new TextEncoder().encode(JSON.stringify(valeur)),
+    { httpMetadata: { contentType: "application/json" } });
+  cacheVerrous.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
+}
+
+// Un mot de passe de bien, facile à dicter, comme ceux de la gestion et d'Alix : un mot et quatre chiffres.
+const MOTS = ["Leman", "Cedre", "Rive", "Jura", "Saleve", "Bise", "Voile", "Phare", "Iris", "Ambre", "Opale", "Saphir", "Topaze", "Azur", "Nacre", "Perle",
+  "Chene", "Erable", "Tilleul", "Olivier", "Lavande", "Glycine", "Riviera", "Lavaux", "Coteau", "Verger", "Jardin", "Terrasse", "Horizon", "Aurore", "Zenith", "Boreal"];
+export function genererMotDePasse() {
+  const v = crypto.getRandomValues(new Uint32Array(2));
+  return MOTS[v[0] % MOTS.length] + "-" + String(v[1] % 10000).padStart(4, "0");
+}
+
+/** Donne un mot de passe à chaque bien de ce site qui n'en a pas, et réécrit le verrou. Rend le magasin à jour. */
+export async function completerVerrou(env, site, annonces, actif) {
+  const acces = await lireAcces(env);
+  const cles = { ...acces.cles };
+  let neuf = false;
+  for (const a of annonces) {
+    if (siteDe(a) !== site || a.prive || cles[a.slug]) continue;
+    cles[a.slug] = genererMotDePasse();
+    neuf = true;
+  }
+  const apres = neuf ? { ...acces, cles } : acces;
+  if (neuf) await ecrireAcces(env, apres);
+  const du = Object.fromEntries(Object.entries(cles).filter(([slug]) => annonces.some((a) => a.slug === slug && siteDe(a) === site)));
+  await ecrireVerrou(env, site, actif, du);
+  return apres;
 }
 
 /** Un mot de passe acceptable : 6 à 64 caractères, sans espace au bord. */

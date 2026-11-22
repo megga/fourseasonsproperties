@@ -642,8 +642,10 @@ body {
   transition: opacity .3s ease-in-out, color .3s ease-in-out;
 }
 
+/* Le site verrouillé (Greg, 22.11.2026) : chaque cadenas fermé, à l'encre ; la photo reste. */
 .mb-cadenas:hover,
-.mb-verrouille .mb-cadenas {
+.mb-verrouille .mb-cadenas,
+.mb-grille[data-verrou] .mb-cadenas {
   color: var(--mb-encre);
   opacity: 1;
 }

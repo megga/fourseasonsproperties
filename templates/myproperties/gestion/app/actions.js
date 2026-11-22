@@ -126,6 +126,9 @@ const A = {
     }, (r) => { apres(r); bienDe(S.bien).motDePasse = m; fermer(); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Annonce privée. " + MIS_A_JOUR); });
   },
   "masquer-ok": () => agir(() => API.masquer(S.bien, true), (r) => { apres(r); fermer(); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Annonce masquée. Elle n’est plus sur les sites."); }),
+  // Le mot de passe propre au bien, sous le verrou de son site (Greg, 22.11.2026).
+  "copier-cle": () => { const b = bienDe(S.bien); copier(LIEN_SITE[b.site] + b.slug + "\nMot de passe : " + b.cle, "Lien et mot de passe copiés."); },
+  "changer-cle": () => { const b = bienDe(S.bien), m = genererMdp(); agir(() => API.cleBien(b.slug, m), () => { b.cle = m; fondre(".f-mdp"); rendreGarder(); toast("Nouveau mot de passe pour ce bien. L’ancien ne l’ouvre plus."); }); },
   "copier-acces": () => { const b = bienDe(S.bien); copier(LIEN_SITE[b.site] + b.slug + "\nMot de passe : " + b.motDePasse, "Lien et mot de passe copiés."); },
   // Fermer ne redessine pas la page derrière : c'est ce qui la faisait scintiller.
   fermer: () => fermer(),

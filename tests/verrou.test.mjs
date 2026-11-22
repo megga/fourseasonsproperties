@@ -1,0 +1,188 @@
+// Le verrou des fiches (Greg, 22.11.2026) : gestion/acces.mjs, gestion/actions.mjs et _worker.js.
+//
+// Ce qui compte : un clic par site (gestion ou Alix) verrouille les fiches de tous ses biens ; les cartes restent
+// dans la grille ; chaque fiche, et ses documents, demandent le mot de passe de ce bien, qui n'ouvre que lui ;
+// Marbella et Dubaï le vérifient sans connaître aucun mot de passe en clair ; un mandat hors marché garde le sien.
+//
+// Usage : node tests/verrou.test.mjs
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const { siteDeTest, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const SITE = siteDeTest(path.join(RACINE, "templates", "myproperties"));
+const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
+const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
+
+const SITE_CH = "https://fspgeneva.com";
+const GESTION = "https://gestion.fourseasonsproperties.ch";
+const MDP_COMPTE = "mot-de-passe-de-test";
+const HASH = await fabriquerHash(MDP_COMPTE);
+const CLE_ALIX = "k".repeat(40);
+const COMPTES = [
+  { courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH },
+  { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
+];
+const R2 = fauxR2();
+let accueil = [];
+const ACCUEIL = () => "<html><body><main class=\"mb-page\"><div class=\"mb-grille\">"
+  + accueil.map((s) => `<a class="mb-carte" href="property/${s}" data-ordre="0"><h2>${s}</h2></a>`).join("") + "</div></main></body></html>";
+const PAGE_401 = "<html><body><p class=\"paragraph-large mg-top-small\">intro</p><form><input type=\"hidden\" name=\"path\" value=\"__chemin__\"></form></body></html>";
+
+function assets(requete) {
+  const chemin = new URL(requete.url).pathname;
+  const html = (t) => new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  if (chemin === "/" || chemin === "/en/") return html(ACCUEIL());
+  if (chemin === "/401.html" || chemin === "/en/401.html") return html(PAGE_401);
+  if (chemin === "/404.html" || chemin === "/en/404.html") return html("<p>404</p>");
+  if (chemin.startsWith("/property/") || chemin.startsWith("/en/property/")) return html("FICHE " + chemin);
+  if (chemin.startsWith("/documents/")) return new Response("%PDF", { headers: { "Content-Type": "application/pdf" } });
+  if (chemin.startsWith("/images/")) return new Response("JPEG", { headers: { "Content-Type": "image/jpeg" } });
+  return new Response("absent", { status: 404 });
+}
+const env = () => ({
+  GESTION_COMPTES: JSON.stringify(COMPTES), GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton",
+  GESTION_ALIX_CLE: CLE_ALIX, GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch", MYPROPERTIES_ACCES: "preversion",
+  PHOTOS: R2, ASSETS: { fetch: assets },
+});
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok) {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
+}
+const biscuit = (r) => (r.headers.get("Set-Cookie") || "").split(";")[0];
+
+async function appel(base, w, e, chemin, { methode = "GET", cookie = "", formulaire } = {}) {
+  const r = await w.fetch(new Request(base + chemin, {
+    method: methode, headers: cookie ? { Cookie: cookie } : {}, body: formulaire ? new URLSearchParams(formulaire) : undefined,
+  }), e);
+  return { r, status: r.status, texte: await r.text() };
+}
+const site = (chemin, o) => appel(SITE_CH, worker, env(), chemin, o);
+async function gestion(chemin, { methode = "GET", corps, entetes = {} } = {}) {
+  const r = await worker.fetch(new Request(GESTION + chemin, {
+    method: methode, headers: { "Content-Type": "application/json", ...entetes }, body: corps ? JSON.stringify(corps) : undefined,
+  }), env());
+  return { status: r.status, corps: await r.json().catch(() => null) };
+}
+async function connecter(email) {
+  const r = await worker.fetch(new Request(GESTION + "/gestion/connexion", { method: "POST", body: new URLSearchParams({ email, pass: MDP_COMPTE }) }), env());
+  return { Cookie: biscuit(r), Origin: GESTION };
+}
+
+const gh = fauxGithub(RACINE);
+const donnees = gh.donnees();
+const geneve = donnees.annonces.filter((a) => !["marbella", "dubai"].includes(a.localite_slug) && !a.prive && a.photos?.length);
+const [UN, DEUX] = geneve.map((a) => a.slug);
+const MB = donnees.annonces.find((a) => a.localite_slug === "marbella" && !a.prive && a.photos?.length).slug;
+const HORS_MARCHE = donnees.annonces.find((a) => a.prive)?.slug;
+accueil = [UN, DEUX];
+const greg = await connecter("gl@fourseasonsgroup.ch");
+const lea = await connecter("lea@fourseasonsproperties.ch");
+const alix = { Authorization: `Bearer ${CLE_ALIX}`, "X-Gestion-Compte": "gl@fourseasonsgroup.ch" };
+
+// Genève ouvert à tous, pour voir le verrou seul.
+await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
+
+console.log("\navant le verrou");
+cas("la fiche s'ouvre sans rien", (await site(`/property/${UN}`)).status === 200);
+
+console.log("\nverrouiller Genève");
+cas("un courtier ne verrouille pas un site", (await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: lea, corps: { actif: true } })).status === 403);
+cas("site inconnu : 404", (await gestion("/api/gestion/acces/verrou/paris", { methode: "PUT", entetes: greg, corps: { actif: true } })).status === 404);
+const clic = await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
+oublierAcces();
+cas("un clic de Greg verrouille Genève", clic.status === 200 && clic.corps.actif === true && clic.corps.biens > 1);
+cas("aucun commit : la donnée ne bouge pas", gh.commits.length === 0);
+const lu = (await gestion("/api/gestion/acces", { entetes: greg })).corps;
+const MDP_UN = lu.cles[UN], MDP_DEUX = lu.cles[DEUX];
+cas("chaque bien a son mot de passe, différent", !!MDP_UN && !!MDP_DEUX && MDP_UN !== MDP_DEUX && lu.verrous.geneve === true);
+cas("un bien de Marbella n'en reçoit pas", !lu.cles[MB]);
+cas("le mandat hors marché n'en reçoit pas", !HORS_MARCHE || !lu.cles[HORS_MARCHE]);
+const objet = new TextDecoder().decode(R2.objets.get("acces/verrou-geneve.json").octets);
+cas("l'objet du verrou ne porte que des empreintes", !objet.includes(MDP_UN) && JSON.parse(objet).biens[UN].length === 64);
+cas("Alix lit le mot de passe d'un bien pour l'envoyer",
+  (await gestion(`/api/gestion/annonces/${UN}/acces`, { entetes: alix })).corps.verrou?.motDePasse === MDP_UN);
+
+console.log("\nce que voit le visiteur");
+const grille = await site("/");
+cas("les cartes restent dans la grille, marquée verrouillée",
+  grille.status === 200 && grille.texte.includes(`property/${UN}"`) && grille.texte.includes(`property/${DEUX}"`) && grille.texte.includes("data-verrou"));
+const fermee = await site(`/property/${UN}`);
+cas("la fiche demande le mot de passe du bien", fermee.status === 401 && fermee.texte.includes("Ce bien est réservé") && !fermee.texte.includes("FICHE"));
+cas("en anglais aussi", (await site(`/en/property/${UN}`)).texte.includes("This property is reserved"));
+cas("ses documents aussi", (await site(`/documents/${UN}-doc-plan-ab12.pdf`)).status === 401);
+const faux = await site("/__acces", { methode: "POST", formulaire: { pass: MDP_DEUX, path: `/property/${UN}` } });
+cas("le mot de passe d'un autre bien ne l'ouvre pas", faux.status === 401 && !faux.r.headers.get("Set-Cookie"));
+const bon = await site("/__acces", { methode: "POST", formulaire: { pass: MDP_UN, path: `/property/${UN}` } });
+const cookie = biscuit(bon.r);
+cas("le sien l'ouvre : un cookie pour ce bien seulement", bon.status === 303 && cookie.startsWith(`mp_bien_${UN}=`) && !cookie.includes(MDP_UN));
+cas("la fiche s'ouvre, en français comme en anglais",
+  (await site(`/property/${UN}`, { cookie })).texte.startsWith("FICHE") && (await site(`/en/property/${UN}`, { cookie })).texte.startsWith("FICHE"));
+cas("…et ses documents", (await site(`/documents/${UN}-doc-plan-ab12.pdf`, { cookie })).status === 200);
+cas("l'autre bien reste fermé", (await site(`/property/${DEUX}`, { cookie })).status === 401);
+
+console.log("\nGenève fermé par sa porte");
+await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
+oublierAcces();
+cas("sans rien, la grille demande le mot de passe du site", (await site("/")).status === 401);
+cas("la fiche ouverte passe avant la porte, comme un mandat hors marché", (await site(`/property/${UN}`, { cookie })).texte.startsWith("FICHE"));
+cas("ses photos aussi", (await site("/images/une-photo.jpg", { cookie })).status === 200);
+cas("sans cookie, une photo reste derrière la porte", (await site("/images/une-photo.jpg")).status === 401);
+await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
+
+console.log("\nchanger le mot de passe d'un bien");
+cas("un courtier ne change pas celui d'un bien qui n'est pas le sien",
+  [403, 404].includes((await gestion(`/api/gestion/annonces/${UN}/cle`, { methode: "PUT", entetes: lea, corps: { motDePasse: "Autre-1234" } })).status)
+  || donnees.annonces.find((a) => a.slug === UN).courtier === "lea-frossard");
+cas("trop court, refusé", (await gestion(`/api/gestion/annonces/${UN}/cle`, { methode: "PUT", entetes: greg, corps: { motDePasse: "abc" } })).status === 400);
+cas("Greg le change", (await gestion(`/api/gestion/annonces/${UN}/cle`, { methode: "PUT", entetes: greg, corps: { motDePasse: "Nouveau-1234" } })).status === 200);
+oublierAcces();
+cas("l'ancien cookie ne l'ouvre plus", (await site(`/property/${UN}`, { cookie })).status === 401);
+cas("le nouveau, si", biscuit((await site("/__acces", { methode: "POST", formulaire: { pass: "Nouveau-1234", path: `/property/${UN}` } })).r).startsWith(`mp_bien_${UN}=`));
+if (HORS_MARCHE) cas("un mandat hors marché garde le sien", (await gestion(`/api/gestion/annonces/${HORS_MARCHE}/cle`, { methode: "PUT", entetes: greg, corps: { motDePasse: "Nouveau-1234" } })).status === 403);
+
+console.log("\nMarbella, sans aucun mot de passe en clair");
+const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "mp-verrou-"));
+fs.mkdirSync(path.join(dossier, "gestion"));
+for (const m of fs.readdirSync(path.join(SITE, "gestion")).filter((f) => f.endsWith(".mjs"))) {
+  fs.copyFileSync(path.join(SITE, "gestion", m), path.join(dossier, "gestion", m));
+}
+fs.writeFileSync(path.join(dossier, "_worker.js"), fs.readFileSync(path.join(SITE, "_worker.js"), "utf8")
+  .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
+  .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
+  .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";'));
+const marbella = (await import(pathToFileURL(path.join(dossier, "_worker.js")))).default;
+const envMb = { PHOTOS: R2, ASSETS: { fetch: assets } };
+const mb = (chemin, o) => appel("https://fspmarbella.com", marbella, envMb, chemin, o);
+cas("Marbella libre tant que Greg ne l'a pas verrouillé", (await mb(`/property/${MB}`)).status === 200);
+cas("Alix verrouille Marbella d'un clic", (await gestion("/api/gestion/acces/verrou/marbella", { methode: "PUT", entetes: alix, corps: { actif: true } })).status === 200);
+oublierAcces();
+// Le worker de Marbella garde ce qu'il a lu dix secondes, comme en ligne.
+(await import(pathToFileURL(path.join(dossier, "gestion", "acces.mjs")))).oublierAcces();
+const MDP_MB = (await gestion(`/api/gestion/annonces/${MB}/acces`, { entetes: alix })).corps.verrou.motDePasse;
+cas("la fiche de Marbella demande son mot de passe", (await mb(`/property/${MB}`)).status === 401);
+const cookieMb = biscuit((await mb("/__acces", { methode: "POST", formulaire: { pass: MDP_MB, path: `/property/${MB}` } })).r);
+cas("le bon l'ouvre, vérifié par son empreinte", (await mb(`/property/${MB}`, { cookie: cookieMb })).texte.startsWith("FICHE"));
+cas("Genève reste verrouillé à part", (await site(`/property/${DEUX}`)).status === 401);
+
+console.log("\ndéverrouiller");
+cas("un clic rend les fiches de Genève libres", (await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } })).status === 200);
+oublierAcces();
+cas("la fiche s'ouvre sans rien, la grille n'est plus marquée", (await site(`/property/${DEUX}`)).status === 200 && !(await site("/")).texte.includes("data-verrou"));
+const relu = (await gestion("/api/gestion/acces", { entetes: greg })).corps;
+cas("les mots de passe des biens restent, pour la prochaine fois", relu.cles[DEUX] === MDP_DEUX && relu.verrous.geneve === false);
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) {
+  console.log(echecs.map((e) => "  - " + e).join("\n"));
+  process.exit(1);
+}

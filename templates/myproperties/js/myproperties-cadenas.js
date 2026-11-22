@@ -9,6 +9,11 @@
 // Un bien verrouillé est masqué (gestion/cadenas.mjs) : sa carte disparaît tout
 // de suite et la grille se recompose, comme s'il n'y avait jamais été. Il se
 // déverrouille dans la gestion, page « Biens bloqués » (Greg, 16.11.2026).
+//
+// LE VERROU DU SITE (Greg, 22.11.2026). Quand Greg a verrouillé les biens du site
+// (gestion ou Alix), le worker marque la grille (data-verrou) : chaque carte reste,
+// son cadenas est fermé, et un clic, sur la carte ou le cadenas, mène à la page du
+// mot de passe de ce bien. Le cadenas ne cache alors plus rien.
 
 (function () {
   "use strict";
@@ -32,6 +37,7 @@
   let enAttente = null;
 
   const slugDe = (carte) => (carte.getAttribute("href") || "").split("/").pop();
+  const verrouSite = grille.hasAttribute("data-verrou");
 
   function peindre(carte) {
     let bouton = carte.querySelector(".mb-cadenas");
@@ -41,10 +47,10 @@
       bouton.className = "mb-cadenas";
       carte.append(bouton);
     }
-    const ferme = verrouilles.has(slugDe(carte));
-    carte.classList.toggle("mb-verrouille", ferme);
+    const ferme = verrouSite || verrouilles.has(slugDe(carte));
+    carte.classList.toggle("mb-verrouille", ferme && !verrouSite);
     bouton.innerHTML = forme(ferme);
-    bouton.setAttribute("aria-label", ferme ? "Locked" : "Lock");
+    bouton.setAttribute("aria-label", verrouSite ? (langue === "en" ? "Unlock with the password" : "Ouvrir avec le mot de passe") : ferme ? "Locked" : "Lock");
     bouton.setAttribute("aria-pressed", String(ferme));
   }
 
@@ -166,11 +172,14 @@
     }
     e.preventDefault();
     e.stopPropagation();
+    // Le site verrouillé : le cadenas mène au mot de passe du bien, comme la carte.
+    if (verrouSite) { window.location.href = carte.href; return; }
     if (session) basculer(carte);
     else { enAttente = carte; ouvrir(); }
   });
 
   tout();
+  if (verrouSite) return;
   fetch(CHEMIN, { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : null))
     .then((etat) => { if (etat && etat.session) recevoir(etat); })
