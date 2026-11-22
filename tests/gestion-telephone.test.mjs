@@ -110,7 +110,7 @@ try {
   await page.tap('#bas [data-a="plus"]');
   cas("Greg, les réglages, les paramètres d'Alix, la déconnexion et la version", /Greg/.test(await page.textContent("#voile"))
     && await page.locator('#voile [data-v="parametres"]').count() === 1 && await page.locator('#voile [data-a="deconnexion"]').count() === 1
-    && (await page.textContent("#voile .version-feuille")).trim() === "V2.2.0");
+    && (await page.textContent("#voile .version-feuille")).trim() === "V2.3.0");
   await page.tap('#voile [data-v="parametres"]');
   cas("les paramètres d'Alix s'ouvrent depuis le téléphone", (await page.textContent("h1.titre-page")).trim() === "Paramètres");
   await page.tap('#bas [data-a="plus"]');

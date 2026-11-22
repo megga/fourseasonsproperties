@@ -148,7 +148,8 @@ function vueRecherches() {
         <div class="rech-actions"><button type="button" class="btn" data-a="recherche-form" data-v="${r.id}">Modifier</button><button type="button" class="btn btn-blanc" data-a="recherche-suppr" data-v="${r.id}">Supprimer</button></div></div>` : ""}</div>`;
   }).join("") : '<div class="vide">Aucune recherche.</div>'}`;
 }
-// L'activité d'Alix : qui lui a écrit, lu sur le socle MEGGA par le serveur (gestion/alix.mjs), administrateur seulement.
+// L'activité d'Alix : qui lui a écrit, et qui l'a appelée (V2.3.0), lu sur le socle MEGGA par le serveur (gestion/alix.mjs),
+// administrateur seulement. Les appels se rangent avec les messages, du plus récent au plus ancien.
 const JOURNAL = { jours: "", donnees: null, erreur: "", ouvert: null };
 const JOURS = { jour: "1", sept: "7", trente: "30" };
 function chargerJournal() {
@@ -159,17 +160,24 @@ function chargerJournal() {
     .catch((e) => { if (JOURNAL.jours === j) { JOURNAL.erreur = e.message; JOURNAL.donnees = { personnes: [], total: 0 }; rendreGarder(); } });
 }
 const heure = (t) => { const d = new Date(t * 1000), z = (n) => String(n).padStart(2, "0"); return `${z(d.getDate())}.${z(d.getMonth() + 1)} à ${z(d.getHours())} h ${z(d.getMinutes())}`; };
+const minutes = (s) => { const m = Math.round(s / 60); return m < 1 ? "moins d’une minute" : `${m} minute${m > 1 ? "s" : ""}`; };
 function vueAlix() {
   if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Activité</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
   chargerJournal();
   const d = JOURNAL.donnees, n = d ? d.total || 0 : 0, roles = { visiteur: "Visiteur", partenaire: "Partenaire", bloque: "Bloqué" };
   const personnes = d ? d.personnes.map((p) => {
     const o = JOURNAL.ouvert === p.personne, chiffres = String(p.personne).replace(/\D/g, "");
-    return `<div class="rech-item"><button type="button" class="rech-tete" data-a="journal-deplier" data-v="${esc(p.personne)}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(p.nom || "Sans nom WhatsApp")}</span><span class="sous">${esc(telephone("+" + chiffres) || p.personne)}, ${esc(roles[p.role] || "Visiteur")}, dernier message le ${heure(p.dernier)}</span></span><span class="puce">${pluriel(p.messages, "message", "messages")}</span></button>
+    return [p.dernier, `<div class="rech-item"><button type="button" class="rech-tete" data-a="journal-deplier" data-v="${esc(p.personne)}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(p.nom || "Sans nom WhatsApp")}</span><span class="sous">${esc(telephone("+" + chiffres) || p.personne)}, ${esc(roles[p.role] || "Visiteur")}, dernier message le ${heure(p.dernier)}</span></span><span class="puce">${pluriel(p.messages, "message", "messages")}</span></button>
       ${o ? `<div class="rech-corps">${p.extraits.map((m) => `<div class="extrait${m.sens === "envoye" ? " envoye" : ""}"><span class="sous">${m.sens === "envoye" ? "Alix" : esc(p.nom || "Message reçu")}, ${heure(m.quand)}</span><p>${esc(m.texte)}</p></div>`).join("")}
-        <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:+${chiffres}">Appeler</a></div></div>` : ""}</div>`;
-  }).join("") : "";
+        <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:+${chiffres}">Appeler</a></div></div>` : ""}</div>`];
+  }) : [];
+  const appels = d ? (d.appels || []).map((a) => {
+    const cle = "appel-" + a.quand, o = JOURNAL.ouvert === cle, chiffres = String(a.personne).replace(/\D/g, "");
+    return [a.quand, `<div class="rech-item"><button type="button" class="rech-tete" data-a="journal-deplier" data-v="${esc(cle)}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(a.nom || "Sans nom WhatsApp")}</span><span class="sous">${esc(telephone("+" + chiffres) || a.personne)}, ${a.statut === "refuse" ? "appel refusé" : "appel de " + minutes(a.duree)}, le ${heure(a.quand)}</span></span><span class="puce">Appel</span></button>
+      ${o && a.resume ? `<div class="rech-corps"><div class="extrait envoye"><span class="sous">Alix, ${heure(a.quand + a.duree)}</span><p>${esc(a.resume).replace(/\n/g, "<br>")}</p></div></div>` : ""}</div>`];
+  }) : [];
+  const lignes = [...personnes, ...appels].sort((x, y) => y[0] - x[0]).map((x) => x[1]).join("");
   return `<h1 class="titre-page"><em>Activité</em></h1>
   <div class="ligne-compte"><div class="compte num">${d ? n : ""} <em>${d ? (n > 1 ? "personnes" : "personne") : ""}</em></div><div class="choix-groupe">${[["jour", "Aujourd’hui"], ["sept", "7 jours"], ["trente", "30 jours"]].map(([k, l]) => `<button type="button" data-a="alix" data-v="${k}" aria-pressed="${S.alix === k}">${l}</button>`).join("")}</div></div>
-  ${JOURNAL.erreur ? `<div class="vide">${esc(JOURNAL.erreur)}</div>` : !d ? "" : personnes || `<div class="vide">Personne n’a écrit à Alix sur cette période.</div>`}`;
+  ${JOURNAL.erreur ? `<div class="vide">${esc(JOURNAL.erreur)}</div>` : !d ? "" : lignes || `<div class="vide">Personne n’a écrit ni appelé Alix sur cette période.</div>`}`;
 }

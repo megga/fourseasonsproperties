@@ -16,6 +16,11 @@ const PARAMETRES = [
     ["vitesse", "Vitesse", [["0.8", "Lente"], ["0.9", "Posée"], ["1", "Normale"], ["1.1", "Rapide"]]],
     ["ton", "Ton", [["0.3", "Très expressif"], ["0.5", "Naturel"], ["0.7", "Posé"], ["1", "Très régulier"]]],
   ]],
+  ["Les appels", [
+    ["appels", "Accepter les appels WhatsApp", "bascule"],
+    ["appelsQui", "Qui peut appeler", [["gestionnaires", "Greg et Julien"], ["tous", "Aussi les partenaires et les visiteurs"]]],
+    ["appelsDuree", "Durée maximale d’un appel", [["5", "5 minutes"], ["10", "10 minutes"]]],
+  ]],
   ["Les visiteurs des sites", [
     ["visiteurs", "Répondre aux visiteurs de Genève, Dubaï et Marbella", "bascule"],
     ["accueil", "Message d’accueil", "texte"],
@@ -90,6 +95,7 @@ const PARAM = { vocal: "oui", ecrit: "liens", langue: "auto", longueur: "normale
   modele: "claude-sonnet-5-5", secours: "deepseek-v4-pro", redaction: "gemini", creer: "oui", modifier: "seule", photos: "seule", masquer: "seule", retirer: "oui", prive: "oui", fiche: "seule",
   formulaire: "oui", cartes: "10", partenaires: "oui", horsMarche: "accord", dossier: "toujours", budgetBas: "70", budgetHaut: "110", chambres: "1", surface: "85",
   recherche: "direct", demandes: "direct", bonjour: "08:00", veille: "non", memoire: "oui", visiteurs: "oui", calme: "non",
+  appels: "oui", appelsQui: "gestionnaires", appelsDuree: "10",
   accueil: "Bonjour, je suis Alix, l'assistante de Greg. Nous vous accompagnons dans vos projets d'achat, de location et de vente de biens de prestige à Genève, Dubaï, Marbella ainsi que dans les Alpes suisses et françaises.\n\nJe serais ravie de vous présenter une sélection de propriétés correspondant à vos attentes ou de vous mettre directement en relation avec Greg pour un échange personnalisé.\n\nSouhaitez-vous acheter, louer ou vendre un bien ?" };
 // Les paramètres reliés à Alix (gestion/alix-reglages.mjs, lus par Alix avant chaque réponse) : la clé du serveur, la
 // valeur envoyée, la valeur affichée. Les autres attendent leur code chez Alix (PAS_ENCORE).
@@ -103,6 +109,9 @@ const RELIES = {
   secours: ["secours", (v) => (v === "aucun" ? null : v), (x) => (x == null ? "aucun" : x)],
   bonjour: ["bonjour", (v) => (v === "non" ? null : v), (x) => (x == null ? "non" : x)],
   accueil: ["accueil", (v) => v, (x) => x.fr],
+  appels: ["appels", (v) => v === "oui", (x) => (x ? "oui" : "non")],
+  appelsQui: ["appels_qui", (v) => v, (x) => x],
+  appelsDuree: ["appels_duree", Number, String],
 };
 // Les réglages déjà posés par Greg remplacent les valeurs de la version en service.
 function lireParametres(reglages) {
@@ -112,7 +121,9 @@ function enregistrerParametre(k, v) {
   PARAM[k] = v;
   if (!RELIES[k]) return toast(PAS_ENCORE);
   const [cle, vers] = RELIES[k];
-  agir(() => API.reglerAlix({ [cle]: vers(v) }), (r) => { lireParametres(r.reglages); toast("Enregistré. Alix l’applique dès son prochain message."); });
+  // Les appels : Alix relit ses réglages à chaque décrochage (megga-agents, noyau/appels.py).
+  const quand = cle.startsWith("appels") ? "dès le prochain appel" : "dès son prochain message";
+  agir(() => API.reglerAlix({ [cle]: vers(v) }), (r) => { lireParametres(r.reglages); toast(`Enregistré. Alix l’applique ${quand}.`); });
 }
 function vueParametres() {
   if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Paramètres</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
