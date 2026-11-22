@@ -48,6 +48,8 @@ import { empreinte, lireAcces, lireOuverture, lirePorte, lireVerrou } from "./ge
 import { CHEMIN_DEMANDE, recevoirDemande } from "./gestion/demandes.mjs";
 // Le cadenas des annonces (Greg, 15.11.2026) : les biens cachés par Greg, et ses clics.
 import { CHEMIN_CADENAS, DOSSIER_CARTES, cadenasSite, ficheDe, lireCaches, sansBiensCaches } from "./gestion/cadenas.mjs";
+// Les biens renommés : l'ancienne adresse de leur fiche renvoie à la nouvelle (gestion/renommes.mjs).
+import { RENOMMES } from "./gestion/renommes.mjs";
 
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
 // Il se refait à partir des annonces marquées "prive" dans
@@ -173,6 +175,13 @@ export default {
       return new Response(null, { status: ["GET", "HEAD"].includes(request.method) ? 301 : 308, headers: { Location: propre + url.search } });
     }
 
+    // La fiche d'un bien renommé (le château de Satigny, 22.11.2026) : l'ancienne adresse renvoie à la nouvelle, avant
+    // toute porte, pour que les liens déjà envoyés aux clients marchent encore.
+    const renomme = /^(\/en)?\/property\/([a-z0-9-]+?)(\.html)?\/?$/.exec(url.pathname);
+    if (renomme && RENOMMES[renomme[2]]) {
+      return new Response(null, { status: 301, headers: { Location: `${renomme[1] || ""}/property/${RENOMMES[renomme[2]]}${url.search}` } });
+    }
+
     // myproperties.ch ne sert plus de site : il renvoie vers le domaine de
     // Four Seasons Properties, à la même adresse.
     // Sous l'ancien domaine, ce qu'Alix appelle ou envoie reste servi sur place : l'API de la gestion (sa clé) et les
@@ -265,7 +274,7 @@ export default {
           const ouverte = ficheDe(chemin || "");
           if (ouverte) {
             const verrou = await lireVerrou(env, SITE_VERROU);
-            if (verrou.actif && verrou.biens[ouverte] && await cookieEgal(request, PREFIXE_COOKIE_BIEN + ouverte, verrou.biens[ouverte])) return true;
+            if (verrou.actif && verrou.biens[ouverte] && await cookieBien(request, ouverte, verrou.biens[ouverte])) return true;
           }
           if (SITE_PUBLIC) return porteOuverte(request, env);
           const visee = bienDe(chemin);
@@ -417,13 +426,22 @@ async function page(request, env, url) {
   const verrouille = slug || bienDuDocument(url.pathname);
   if (verrouille) {
     const verrou = await lireVerrou(env, SITE_VERROU);
-    if (verrou.actif && !(await cookieEgal(request, PREFIXE_COOKIE_BIEN + verrouille, verrou.biens[verrouille] || ""))) {
+    if (verrou.actif && !(await cookieBien(request, verrouille, verrou.biens[verrouille]))) {
       return pageAcces(env, url, slug ? url.pathname : "/property/" + verrouille, null, 401);
     }
     if (verrou.actif) return prive(await fichier(request, env, url));
   }
   const reponse = await sansBiensCaches(await fichier(request, env, url), env, url);
   return marquerVerrou(request, reponse, env, url);
+}
+
+/** Le cookie du verrou pour ce bien : sous son slug, ou sous l'ancien s'il a été renommé (gestion/renommes.mjs). */
+async function cookieBien(request, slug, attendu) {
+  if (!attendu) return false;
+  for (const [ancien, nouveau] of [[slug, slug], ...Object.entries(RENOMMES)]) {
+    if (nouveau === slug && await cookieEgal(request, PREFIXE_COOKIE_BIEN + ancien, attendu)) return true;
+  }
+  return false;
 }
 
 /** Le visiteur a ouvert au moins un bien sous le verrou de ce site (ses photos et ses vidéos lui sont servies). */
@@ -433,7 +451,7 @@ async function unBienOuvert(request, env) {
   for (const morceau of (request.headers.get("Cookie") || "").split(";")) {
     const [cle, ...reste] = morceau.trim().split("=");
     if (!cle.startsWith(PREFIXE_COOKIE_BIEN)) continue;
-    const attendu = verrou.biens[cle.slice(PREFIXE_COOKIE_BIEN.length)];
+    const attendu = verrou.biens[RENOMMES[cle.slice(PREFIXE_COOKIE_BIEN.length)] || cle.slice(PREFIXE_COOKIE_BIEN.length)];
     if (attendu && egaliteConstante(reste.join("="), attendu)) return true;
   }
   return false;
@@ -455,7 +473,8 @@ async function marquerVerrou(request, reponse, env, url) {
   const ouverts = [];
   for (const morceau of (request.headers.get("Cookie") || "").split(";")) {
     const [cle, ...reste] = morceau.trim().split("=");
-    const slug = cle.startsWith(PREFIXE_COOKIE_BIEN) ? cle.slice(PREFIXE_COOKIE_BIEN.length) : "";
+    const nom = cle.startsWith(PREFIXE_COOKIE_BIEN) ? cle.slice(PREFIXE_COOKIE_BIEN.length) : "";
+    const slug = RENOMMES[nom] || nom;
     if (slug && /^[a-z0-9-]+$/.test(slug) && verrou.biens[slug] && egaliteConstante(reste.join("="), verrou.biens[slug])) ouverts.push(slug);
   }
   const html = (await reponse.text()).replace('<div class="mb-grille"', `<div class="mb-grille" data-verrou="" data-ouverts="${ouverts.join(" ")}"`);

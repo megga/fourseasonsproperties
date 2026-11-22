@@ -8,6 +8,8 @@
 //
 // Importé par gestion/clients.mjs, qui garde les routes et les droits.
 
+import { slugActuel } from "./renommes.mjs";
+
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS recherches (
     id TEXT PRIMARY KEY, courtier TEXT NOT NULL, cree TEXT NOT NULL, modifie TEXT NOT NULL,
@@ -62,7 +64,8 @@ export function depuisLigne(l, envois = []) {
       parking: l.places_parking, garage: l.places_garage, delai: l.delai, financement: l.financement, offMarket: lireBool(l.off_market),
     },
     suivi: { statut: l.statut, dernierContact: l.dernier_contact, relance: l.relance },
-    envois: envois.map((e) => ({ id: e.id, reference: e.reference, slug: e.slug, envoye: e.envoye, retour: e.retour })),
+    // Un envoi noté avant le renommage d'un bien suit le bien (gestion/renommes.mjs).
+    envois: envois.map((e) => ({ id: e.id, reference: e.reference, slug: slugActuel(e.slug), envoye: e.envoye, retour: e.retour })),
     notes: l.notes,
   };
 }

@@ -13,8 +13,8 @@
   "chapo": "Vente et location de biens de prestige à Genève, sur La Côte vaudoise et au pied du Mont-Blanc — dont une part | ne paraît nulle part.",
   "images": [
    [
-    "chateau-choully-01.jpg",
-    "Le château de Choully, demeure du XVIIIᵉ siècle posée au milieu des vignes"
+    "satigny-demeure-01.jpg",
+    "Une demeure du XVIIIᵉ siècle posée au milieu des vignes"
    ]
   ],
   "presentation": {
@@ -37,8 +37,8 @@
    "titre": "Commencez par voir | ce qui existe",
    "images": [
     [
-     "chateau-choully-08.jpg",
-     "Porte d'entrée en chêne du château de Choully, à Satigny"
+     "satigny-demeure-08.jpg",
+     "Porte d'entrée en chêne d'une demeure du XVIIIᵉ siècle, à Satigny"
     ],
     [
      "cologny-propriete-unique-09.jpg",
@@ -73,7 +73,7 @@
    "description": "Brokerage of distinguished properties in Geneva, on the Vaud Côte and at the foot of Mont Blanc. Sales, lettings and confidential mandates, each handled by a single broker.",
    "chapo": "Sale and rental of distinguished properties in Geneva, on the Vaud Côte and at the foot of Mont Blanc — part of which | appears nowhere.",
    "images": [
-    "The Château de Choully, an eighteenth-century residence set among the vines"
+    "An eighteenth-century residence set among the vines"
    ],
    "presentation": {
     "titre": "One broker, | not a shop window",
@@ -88,7 +88,7 @@
    "appel": {
     "titre": "Start by seeing | what exists",
     "images": [
-     "Oak front door of the Château de Choully, in Satigny",
+     "Oak front door of an eighteenth-century residence, in Satigny",
      "Enfilade opening onto the lake, in a Cologny property"
     ],
     "chapo": "Manor villas, city-centre penthouses, a château among the vines, a triplex facing Mont Blanc. The portfolio can be filtered by location, | by type and by transaction."
@@ -157,8 +157,8 @@
    "titre": "Notre métier tient | en une phrase",
    "images": [
     [
-     "chateau-choully-13.jpg",
-     "Chambre d'apparat du château de Choully, boiseries et alcôve d'origine"
+     "satigny-demeure-13.jpg",
+     "Chambre d'apparat d'une demeure du XVIIIᵉ siècle, boiseries et alcôve d'origine"
     ],
     [
      "perroy-10.jpg",
@@ -229,7 +229,7 @@
    "but": {
     "titre": "Our work fits | in one sentence",
     "images": [
-     "State bedroom of the Château de Choully, original panelling and alcove",
+     "State bedroom of an eighteenth-century residence, original panelling and alcove",
      "Sculptural staircase of a contemporary property, in Perroy"
     ],
     "corps": "Finding the right buyer for a rare property, | without announcing it to the whole city."
@@ -269,7 +269,7 @@
  "faq": {
   "titre": "Questions fréquentes",
   "description": "Commission, frais d'acquisition, Lex Koller, LDTR, impôt sur les gains immobiliers, zone villas : les réponses de Four Seasons Properties, sources genevoises à l'appui.",
-  "image": "chateau-choully-08.jpg",
+  "image": "satigny-demeure-08.jpg",
   "chapo": "Les questions qui reviennent avant un mandat, avec des réponses qui renvoient au droit genevois | plutôt qu'à un usage.",
   "rubriques": [
    {

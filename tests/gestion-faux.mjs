@@ -17,7 +17,7 @@ const sha1 = (texte) => crypto.createHash("sha1").update(texte).digest("hex");
 // (un courtier ne touche pas aux biens d'un autre) gardent deux courtières fictives, avec
 // les biens qui étaient les leurs ; la vraie donnée n'en sait rien.
 const DE_TEST = {
-  "lea-frossard": ["perroy-propriete-vue-panoramique", "troinex-appartement-loft-deux-niveaux", "satigny-chateau-de-choully", "chamonix-triplex-vue-mont-blanc"],
+  "lea-frossard": ["perroy-propriete-vue-panoramique", "troinex-appartement-loft-deux-niveaux", "satigny-demeure-xviiie-siecle", "chamonix-triplex-vue-mont-blanc"],
   "camille-mermoud": ["geneve-appartement-de-prestige-florissant", "geneve-penthouse-duplex-rive-droite", "geneve-attique-champel", "geneve-appartement-hotel-d-angleterre", "geneve-duplex-proche-du-lac", "geneve-appartement-terrasse-petit-saconnex", "geneve-studio-champel", "geneve-attique-champel-a-louer", "geneve-duplex-champel-parc-prive", "geneve-appartement-quai-wilson", "conches-villa-contemporaine-minergie", "conches-propriete-contemporaine-bord-arve", "conches-villa-moderne-bordure-de-foret", "geneve-appartement-quai-gustave-ador"],
 };
 const COURTIERES = {

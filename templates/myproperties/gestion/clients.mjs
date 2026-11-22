@@ -37,6 +37,7 @@
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json, peutModifier } from "./serveur.mjs";
 import { coffre } from "./coffre.mjs";
+import { reprendreAnciens } from "./renommes.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
 import { base, compter, creer, lireUne, lister, noterEnvoi, noterRetour, remplacer, supprimer } from "./recherches-d1.mjs";
 
@@ -53,7 +54,9 @@ const COFFRE = coffre(CLE_CLIENTS, "clients");
 export async function lireClients(env) {
   const lu = await COFFRE.lire(env);
   if (!lu) return vide();
-  return { recherches: Array.isArray(lu.recherches) ? lu.recherches : [], biens: lu.biens && typeof lu.biens === "object" ? lu.biens : {} };
+  // Un bien renommé retrouve son privé, rangé sous son ancien slug (gestion/renommes.mjs) ; réécrit sous le nouveau
+  // au prochain enregistrement.
+  return { recherches: Array.isArray(lu.recherches) ? lu.recherches : [], biens: reprendreAnciens(lu.biens && typeof lu.biens === "object" ? lu.biens : {}) };
 }
 
 export async function ecrireClients(env, valeur) {
