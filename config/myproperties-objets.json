@@ -52965,7 +52965,12 @@
       ],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "geneve-attique-contemporain-avec-terrasse-de-85-m-a-champel-geneve-attique-champel-geneve-dossier-complet-9iie.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "geneve",
       "categorie_slug": "attiques",
       "transaction": "vente",
@@ -53006,7 +53011,9 @@
           "210 m²"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 5,310,000"
       }
     }
