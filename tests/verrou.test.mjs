@@ -130,6 +130,15 @@ cas("la fiche s'ouvre, en français comme en anglais",
   (await site(`/property/${UN}`, { cookie })).texte.startsWith("FICHE") && (await site(`/en/property/${UN}`, { cookie })).texte.startsWith("FICHE"));
 cas("…et ses documents", (await site(`/documents/${UN}-doc-plan-ab12.pdf`, { cookie })).status === 200);
 cas("l'autre bien reste fermé", (await site(`/property/${DEUX}`, { cookie })).status === 401);
+cas("la grille sait quels biens ce visiteur a ouverts", (await site("/", { cookie })).texte.includes(`data-ouverts="${UN}"`));
+// Le champ posé sur la carte (Greg, 22.11.2026, second vocal) : une réponse JSON, le visiteur reste sur la grille.
+const enJson = (pass) => worker.fetch(new Request(SITE_CH + "/__acces", { method: "POST", headers: { Accept: "application/json" },
+  body: new URLSearchParams({ pass, path: `/property/${DEUX}` }) }), env());
+const fauxJson = await enJson(MDP_UN);
+cas("sur la carte, un mauvais mot de passe : 401 en JSON, pas de cookie", fauxJson.status === 401 && (await fauxJson.json()).erreur && !fauxJson.headers.get("Set-Cookie"));
+const bonJson = await enJson(MDP_DEUX);
+cas("sur la carte, le bon : 200 en JSON et le cookie du bien", bonJson.status === 200 && (await bonJson.json()).ok === true
+  && (bonJson.headers.get("Set-Cookie") || "").startsWith(`mp_bien_${DEUX}=`));
 
 console.log("\nGenève fermé par sa porte");
 await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });

@@ -423,7 +423,7 @@ async function page(request, env, url) {
     if (verrou.actif) return prive(await fichier(request, env, url));
   }
   const reponse = await sansBiensCaches(await fichier(request, env, url), env, url);
-  return marquerVerrou(reponse, env, url);
+  return marquerVerrou(request, reponse, env, url);
 }
 
 /** Le visiteur a ouvert au moins un bien sous le verrou de ce site (ses photos et ses vidéos lui sont servies). */
@@ -446,11 +446,19 @@ function bienDuDocument(chemin) {
 }
 
 /** L'accueil d'un site verrouillé : la grille le sait (data-verrou), le cadenas de chaque carte se ferme. */
-async function marquerVerrou(reponse, env, url) {
+async function marquerVerrou(request, reponse, env, url) {
   if (reponse.status !== 200 || !/^(?:\/|\/index(?:\.html)?|\/en\/?|\/en\/index(?:\.html)?)$/.test(url.pathname)
     || !(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
-  if (!(await lireVerrou(env, SITE_VERROU)).actif) return reponse;
-  const html = (await reponse.text()).replace('<div class="mb-grille"', '<div class="mb-grille" data-verrou=""');
+  const verrou = await lireVerrou(env, SITE_VERROU);
+  if (!verrou.actif) return reponse;
+  // Les biens que ce visiteur a déjà ouverts : leur carte mène droit à la fiche.
+  const ouverts = [];
+  for (const morceau of (request.headers.get("Cookie") || "").split(";")) {
+    const [cle, ...reste] = morceau.trim().split("=");
+    const slug = cle.startsWith(PREFIXE_COOKIE_BIEN) ? cle.slice(PREFIXE_COOKIE_BIEN.length) : "";
+    if (slug && /^[a-z0-9-]+$/.test(slug) && verrou.biens[slug] && egaliteConstante(reste.join("="), verrou.biens[slug])) ouverts.push(slug);
+  }
+  const html = (await reponse.text()).replace('<div class="mb-grille"', `<div class="mb-grille" data-verrou="" data-ouverts="${ouverts.join(" ")}"`);
   const entetes = new Headers(reponse.headers);
   entetes.delete("Content-Length");
   entetes.delete("ETag");
@@ -559,17 +567,20 @@ async function traiteConnexion(request, env, url) {
     const verrou = await lireVerrou(env, SITE_VERROU);
     if (verrou.actif) {
       const attendu = verrou.biens[verrouille] || "";
+      // Le champ posé sur la carte (js/myproperties-cadenas.js, Greg, 22.11.2026) demande une réponse JSON : le
+      // visiteur reste sur la grille tant que le mot de passe n'est pas le bon.
+      const enJson = (request.headers.get("Accept") || "").includes("application/json");
+      const biscuit = `${PREFIXE_COOKIE_BIEN}${verrouille}=${attendu}; Path=/; Max-Age=${DUREE_COOKIE}; HttpOnly; Secure; SameSite=Lax`;
       if (!attendu || !egaliteConstante(await empreinte(saisi), attendu)) {
+        if (enJson) return new Response(JSON.stringify({ erreur: "Mot de passe incorrect." }), { status: 401, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
         return pageAcces(env, url, destination, "Mot de passe incorrect.", 401);
       }
-      return new Response(null, {
-        status: 303,
-        headers: {
-          Location: destination,
-          "Set-Cookie": `${PREFIXE_COOKIE_BIEN}${verrouille}=${attendu}; Path=/; Max-Age=${DUREE_COOKIE}; HttpOnly; Secure; SameSite=Lax`,
-          "Cache-Control": "no-store",
-        },
-      });
+      if (enJson) {
+        return new Response(JSON.stringify({ ok: true, destination }), {
+          headers: { "Content-Type": "application/json; charset=utf-8", "Set-Cookie": biscuit, "Cache-Control": "no-store" },
+        });
+      }
+      return new Response(null, { status: 303, headers: { Location: destination, "Set-Cookie": biscuit, "Cache-Control": "no-store" } });
     }
   }
   // La porte d'un site public : seule l'empreinte du mot de passe est connue.
