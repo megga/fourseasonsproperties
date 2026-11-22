@@ -4467,12 +4467,12 @@
           "La villa et sa piscine à effet miroir, vue aérienne"
         ],
         [
-          "cologny-domaine-02.jpg",
-          "La piscine et la vue sur le lac"
-        ],
-        [
           "cologny-domaine-03.jpg",
           "Le bain de soleil face au Léman"
+        ],
+        [
+          "cologny-domaine-02.jpg",
+          "La piscine et la vue sur le lac"
         ],
         [
           "cologny-domaine-04.jpg",
@@ -4603,8 +4603,8 @@
         "photos": [
           "The mirror-effect swimming pool",
           "The villa and its mirror-effect pool, aerial view",
-          "The pool and the view over the lake",
           "The sun deck facing Lake Geneva",
+          "The pool and the view over the lake",
           "The villa in its estate, aerial view",
           "The living room and its picture windows onto the lake",
           "The dining room open to the kitchen",
