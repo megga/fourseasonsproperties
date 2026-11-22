@@ -140,9 +140,9 @@ const panneau = (titre, n, action, libelle, contenu) => `<section class="panneau
 /* Recherches et activité d'Alix */
 function vueRecherches() {
   const f = filtreContacts(), nb = (k) => RECHERCHES.filter((r) => dansFiltre(r, k)).length;
-  return `<div class="ligne-compte"><h1 class="titre-page"><em>Contacts</em></h1><button type="button" class="btn" data-a="recherche-form">Nouveau</button></div>
-  ${RECHERCHES.length ? `<input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher un nom, une commune, une référence" aria-label="Chercher un contact">
-  <div class="choix-groupe contacts-filtres"${S.contacts.q ? " hidden" : ""}>${FILTRES_CONTACTS.map(([k, l]) => `<button type="button" data-a="c-filtre" data-v="${k}" aria-pressed="${f === k}">${l} <span class="num">${nb(k)}</span></button>`).join("")}</div>
+  return `<div class="contacts-tete"><h1 class="titre-page"><em>Contacts</em></h1><button type="button" class="btn contacts-nouveau" data-a="recherche-form" aria-label="Nouveau contact"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
+  ${RECHERCHES.length ? `<input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher" aria-label="Chercher un contact">
+  <div class="choix-groupe contacts-filtres"${S.contacts.q ? " hidden" : ""}>${FILTRES_CONTACTS.filter(([k]) => k === f || nb(k)).map(([k, l]) => `<button type="button" data-a="c-filtre" data-v="${k}" aria-pressed="${f === k}">${l} <span class="num">${nb(k)}</span></button>`).join("")}</div>
   <div id="contacts-liste">${listeContacts()}</div>` : '<div class="vide">Aucun contact. « Nouveau » en ajoute un, ou dictez-le à Alix.</div>'}`;
 }
 // Les lignes de la liste : 30 à la fois, puis « Voir les suivants ».

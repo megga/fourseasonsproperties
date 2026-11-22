@@ -396,3 +396,11 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .lien-tout,.contacts-suite{border:0;background:none;padding:6px 0;color:var(--bleu);font:inherit;cursor:pointer}
 .contacts-suite{display:block;margin:12px auto 0}
 .contact-suppr{color:inherit;opacity:.6;margin:0;justify-self:start}
+.contacts-tete{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.contacts-tete .titre-page{margin:0}
+.contacts-nouveau .plus-signe{display:none}
+@media (max-width:560px){
+  .contacts-nouveau{width:48px;height:48px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
+  .contacts-nouveau .plus-signe{display:inline;font-size:26px;line-height:1}
+  .contacts-nouveau .plus-mot{display:none}
+}
