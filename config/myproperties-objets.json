@@ -53096,6 +53096,82 @@
         "documents": [],
         "prix": "CHF 5,310,000"
       }
+    },
+    {
+      "slug": "geneve-duplex-contemporain-avec-terrasse-en-toiture-a-champel",
+      "titre": "Duplex contemporain avec terrasse en toiture à Champel",
+      "localite": "Genève",
+      "adresse": "Champel, Genève",
+      "categorie": "Duplex",
+      "prix": "CHF 10’860’000.-",
+      "reference": "KGUU-9VBB",
+      "accroche": "Aux deux derniers niveaux d'une résidence intimiste, un duplex de 417 m² doté d'une terrasse en toiture de 170 m², au cœur de Champel.",
+      "description": [
+        "Le lot C3 occupe les deux derniers niveaux d'une résidence intimiste à l'architecture contemporaine, au cœur de Champel. Les façades aux lignes courbes, les toitures plantées, les sous-faces en bois et les larges baies vitrées dialoguent avec la verdure environnante.",
+        "Le duplex développe 417 m² de surface brute de plancher, pour une surface pondérée annoncée de 582 m². Cinq à six suites sont envisageables, avec des dressings sur mesure. Un ascenseur offre un accès privatif direct au logement.",
+        "Les espaces extérieurs prolongent les pièces de vie : - Une terrasse en toiture de 170 m² - Des balcons totalisant 91 m² - Deux boxes doubles, soit quatre places de stationnement incluses - Parquets, boiseries et dressings personnalisables, ainsi qu'une enveloppe dédiée à la cuisine",
+        "Le projet est annoncé au standard THPE. L'autorisation est en force et le chantier est en cours, pour une livraison prévisionnelle au deuxième trimestre 2027. Les illustrations ne sont pas contractuelles."
+      ],
+      "cles": [
+        "417 m²",
+        "—",
+        "—",
+        "4"
+      ],
+      "details": [
+        [
+          "Type",
+          "Duplex"
+        ],
+        [
+          "Quartier",
+          "Champel"
+        ],
+        [
+          "Surface habitable",
+          "417 m²"
+        ],
+        [
+          "Parkings",
+          "4"
+        ]
+      ],
+      "equipements": [
+        "elevator"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "Contemporary duplex with rooftop terrace in Champel",
+        "adresse": "Champel, Geneva",
+        "accroche": "On the top two floors of an intimate residence, a 417 m² duplex with a 170 m² rooftop terrace, in the heart of Champel.",
+        "cles": [
+          "417 m²",
+          "—",
+          "—",
+          "4"
+        ],
+        "description": [
+          "Lot C3 occupies the top two floors of an intimate residence with contemporary architecture, in the heart of Champel. The curved lines of the facades, the planted roofs, the timber soffits and the wide glazed openings blend with the surrounding greenery.",
+          "The duplex offers 417 m² of gross floor area, with an announced weighted area of 582 m². Five to six suites are possible, with made-to-measure dressing rooms. A lift provides direct private access to the home.",
+          "The outdoor spaces extend the living areas: - A 170 m² rooftop terrace - Balconies totalling 91 m² - Two double garage boxes, for four parking spaces included - Customisable parquet flooring, wood panelling and dressing rooms, along with a dedicated allowance for the kitchen",
+          "The project is announced to the THPE standard. The building permit is final and construction is under way, with delivery forecast for the second quarter of 2027. The illustrations are not contractual."
+        ],
+        "details": [
+          null,
+          "Champel",
+          "417 m²",
+          "4"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 10,860,000"
+      }
     }
   ],
   "masquees": [
