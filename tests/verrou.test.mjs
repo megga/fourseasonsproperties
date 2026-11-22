@@ -130,7 +130,17 @@ cas("la fiche s'ouvre, en français comme en anglais",
   (await site(`/property/${UN}`, { cookie })).texte.startsWith("FICHE") && (await site(`/en/property/${UN}`, { cookie })).texte.startsWith("FICHE"));
 cas("…et ses documents", (await site(`/documents/${UN}-doc-plan-ab12.pdf`, { cookie })).status === 200);
 cas("l'autre bien reste fermé", (await site(`/property/${DEUX}`, { cookie })).status === 401);
-cas("la grille sait quels biens ce visiteur a ouverts", (await site("/", { cookie })).texte.includes(`data-ouverts="${UN}"`));
+cas("la grille sait quels biens ce visiteur a ouverts, et jusqu'à quand", new RegExp(`data-ouverts="${UN}:\\d+"`).test((await site("/", { cookie })).texte));
+cas("le cookie ne dure que cinq minutes", /Max-Age=(29\d|300);/.test(bon.r.headers.get("Set-Cookie") || ""));
+cas("la fiche ouverte se recharge d'elle-même à la fin de la visite", /setTimeout\(function\(\)\{location\.reload\(\);\},\d+\)/.test((await site(`/property/${UN}`, { cookie })).texte));
+// Un mot de passe sert une fois (Greg, 22.11.2026, vocal de 22:29).
+const resservi = await site("/__acces", { methode: "POST", formulaire: { pass: MDP_UN, path: `/property/${UN}` } });
+cas("le même mot de passe ne rouvre pas le bien une seconde fois", resservi.status === 401 && !resservi.r.headers.get("Set-Cookie"));
+oublierAcces();
+const NEUF_UN = (await gestion("/api/gestion/acces", { entetes: greg })).corps.cles[UN];
+cas("la gestion en donne un neuf, et le neuf ouvre le bien", NEUF_UN && NEUF_UN !== MDP_UN
+  && biscuit((await site("/__acces", { methode: "POST", formulaire: { pass: NEUF_UN, path: `/property/${UN}` } })).r).startsWith(`mp_bien_${UN}=`));
+oublierAcces();
 // Le champ posé sur la carte (Greg, 22.11.2026, second vocal) : une réponse JSON, le visiteur reste sur la grille.
 const enJson = (pass) => worker.fetch(new Request(SITE_CH + "/__acces", { method: "POST", headers: { Accept: "application/json" },
   body: new URLSearchParams({ pass, path: `/property/${DEUX}` }) }), env());
@@ -155,14 +165,26 @@ cas("depuis la fiche ouverte, la demande d'information passe", (await demande(co
 cas("pas depuis une autre fiche, ni sans cookie", (await demande(cookie, `/property/${DEUX}`)).status === 403 && (await demande("", `/property/${UN}`)).status === 403);
 await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
 
+console.log("\nla fin de la visite, et le cadenas qui referme");
+const fermer = await worker.fetch(new Request(SITE_CH + "/__fermer-bien", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: UN }) }), env());
+cas("un clic sur le cadenas ouvert efface le cookie du bien", fermer.status === 204 && (fermer.headers.get("Set-Cookie") || "").startsWith(`mp_bien_${UN}=; Path=/; Max-Age=0`));
+const objetVerrou = JSON.parse(new TextDecoder().decode(R2.objets.get("acces/verrou-geneve.json").octets));
+objetVerrou.ouverts[UN] = objetVerrou.ouverts[UN].map((o) => ({ ...o, fin: Math.floor(Date.now() / 1000) - 1 }));
+await R2.put("acces/verrou-geneve.json", new TextEncoder().encode(JSON.stringify(objetVerrou)));
+oublierAcces();
+cas("passé cinq minutes, la fiche redemande un mot de passe", (await site(`/property/${UN}`, { cookie })).status === 401);
+
 console.log("\nchanger le mot de passe d'un bien");
 cas("un courtier ne change pas celui d'un bien qui n'est pas le sien",
   [403, 404].includes((await gestion(`/api/gestion/annonces/${UN}/cle`, { methode: "PUT", entetes: lea, corps: { motDePasse: "Autre-1234" } })).status)
   || donnees.annonces.find((a) => a.slug === UN).courtier === "lea-frossard");
 cas("trop court, refusé", (await gestion(`/api/gestion/annonces/${UN}/cle`, { methode: "PUT", entetes: greg, corps: { motDePasse: "abc" } })).status === 400);
+oublierAcces();
+const ACTUEL_UN = (await gestion("/api/gestion/acces", { entetes: greg })).corps.cles[UN];
+const enCours = biscuit((await site("/__acces", { methode: "POST", formulaire: { pass: ACTUEL_UN, path: `/property/${UN}` } })).r);
 cas("Greg le change", (await gestion(`/api/gestion/annonces/${UN}/cle`, { methode: "PUT", entetes: greg, corps: { motDePasse: "Nouveau-1234" } })).status === 200);
 oublierAcces();
-cas("l'ancien cookie ne l'ouvre plus", (await site(`/property/${UN}`, { cookie })).status === 401);
+cas("une visite en cours dure jusqu'à sa fin, même si le mot de passe change", (await site(`/property/${UN}`, { cookie: enCours })).status === 200);
 cas("le nouveau, si", biscuit((await site("/__acces", { methode: "POST", formulaire: { pass: "Nouveau-1234", path: `/property/${UN}` } })).r).startsWith(`mp_bien_${UN}=`));
 if (HORS_MARCHE) cas("un mandat hors marché garde le sien", (await gestion(`/api/gestion/annonces/${HORS_MARCHE}/cle`, { methode: "PUT", entetes: greg, corps: { motDePasse: "Nouveau-1234" } })).status === 403);
 
@@ -195,7 +217,7 @@ cas("un clic rend les fiches de Genève libres", (await gestion("/api/gestion/ac
 oublierAcces();
 cas("la fiche s'ouvre sans rien, la grille n'est plus marquée", (await site(`/property/${DEUX}`)).status === 200 && !(await site("/")).texte.includes("data-verrou"));
 const relu = (await gestion("/api/gestion/acces", { entetes: greg })).corps;
-cas("les mots de passe des biens restent, pour la prochaine fois", relu.cles[DEUX] === MDP_DEUX && relu.verrous.geneve === false);
+cas("un mot de passe qui a servi est remplacé ; le site est libre", !!relu.cles[DEUX] && relu.cles[DEUX] !== MDP_DEUX && relu.verrous.geneve === false);
 
 console.log("\ntrop d'essais");
 await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
@@ -233,9 +255,11 @@ await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: gre
 oublierAcces();
 const MDP_CHATEAU = (await gestion(`/api/gestion/annonces/${NOUVEAU}/acces`, { entetes: alix })).corps.verrou.motDePasse;
 const { empreinte } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
-const vieuxCookie = `mp_bien_${ANCIEN}=${await empreinte(MDP_CHATEAU)}`;
+// Un client ouvre la fiche ; son cookie porte l'ancien nom (ouvert avant le renommage).
+const ouvertChateau = biscuit((await site("/__acces", { methode: "POST", formulaire: { pass: MDP_CHATEAU, path: `/property/${NOUVEAU}` } })).r);
+const vieuxCookie = ouvertChateau.replace(`mp_bien_${NOUVEAU}=`, `mp_bien_${ANCIEN}=`);
 cas("un client qui avait ouvert la fiche sous l'ancien nom l'ouvre encore", (await site(`/property/${NOUVEAU}`, { cookie: vieuxCookie })).status === 200
-  && (await site("/", { cookie: vieuxCookie })).texte.includes(`data-ouverts="${NOUVEAU}"`));
+  && (await site("/", { cookie: vieuxCookie })).texte.includes(`data-ouverts="${NOUVEAU}:`));
 await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
 oublierAcces();
 cas("le nouveau slug existe dans la donnée, l'ancien plus", donnees.annonces.some((a) => a.slug === NOUVEAU) && !JSON.stringify(donnees).toLowerCase().includes("choully"));

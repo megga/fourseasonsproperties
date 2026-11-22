@@ -15,7 +15,8 @@
 // son cadenas est fermé. Un clic, sur la carte ou le cadenas, pose sur la photo un
 // petit champ « Password » : le visiteur reste où il était dans la grille, et le bon
 // mot de passe ouvre la fiche (Greg, 22.11.2026, second vocal). Un bien déjà ouvert
-// par ce visiteur (data-ouverts) mène droit à sa fiche. Le cadenas ne cache alors plus rien.
+// par ce visiteur (data-ouverts) mène droit à sa fiche, cinq minutes ; un clic sur son cadenas ouvert le referme
+// (Greg, 22.11.2026, vocal de 22:05). Le cadenas ne cache alors plus rien.
 
 (function () {
   "use strict";
@@ -42,10 +43,22 @@
   const verrouSite = grille.hasAttribute("data-verrou");
   // Les biens ouverts par ce visiteur : ceux que le worker connaît (data-ouverts), et ceux ouverts pendant la visite,
   // gardés dans l'onglet : le retour en arrière réaffiche une grille d'avant, qui ne les connaissait pas encore.
+  // Chacun avec la fin de sa visite (en millisecondes) : passé cinq minutes, le bien se referme.
   const CLE_OUVERTS = "fsp-biens-ouverts";
-  let gardes = [];
-  try { gardes = JSON.parse(sessionStorage.getItem(CLE_OUVERTS) || "[]"); } catch (e) { gardes = []; }
-  const ouverts = new Set([...(grille.dataset.ouverts || "").split(" "), ...(Array.isArray(gardes) ? gardes : [])].filter(Boolean));
+  let gardes = {};
+  try { gardes = JSON.parse(sessionStorage.getItem(CLE_OUVERTS) || "{}"); } catch (e) { gardes = {}; }
+  const ouverts = new Map(Object.entries(gardes && typeof gardes === "object" && !Array.isArray(gardes) ? gardes : {}).filter(([, fin]) => Number.isFinite(fin)));
+  for (const morceau of (grille.dataset.ouverts || "").split(" ").filter(Boolean)) {
+    const [slug, fin] = morceau.split(":");
+    if (slug && Number(fin)) ouverts.set(slug, Number(fin) * 1000);
+  }
+  const estOuvert = (slug) => (ouverts.get(slug) || 0) > Date.now();
+  const garder = () => { try { sessionStorage.setItem(CLE_OUVERTS, JSON.stringify(Object.fromEntries(ouverts))); } catch (e) { /* stockage indisponible */ } };
+  // À la fin d'une visite, la carte reprend son cadenas fermé.
+  const surveiller = (slug) => {
+    const reste = (ouverts.get(slug) || 0) - Date.now();
+    if (reste > 0 && reste < 2147483647) setTimeout(() => { grille.querySelectorAll(".mb-carte").forEach((c) => { if (slugDe(c) === slug) peindre(c); }); }, reste + 50);
+  };
 
   function peindre(carte) {
     let bouton = carte.querySelector(".mb-cadenas");
@@ -55,7 +68,7 @@
       bouton.className = "mb-cadenas";
       carte.append(bouton);
     }
-    const ferme = (verrouSite && !ouverts.has(slugDe(carte))) || verrouilles.has(slugDe(carte));
+    const ferme = (verrouSite && !estOuvert(slugDe(carte))) || verrouilles.has(slugDe(carte));
     carte.classList.toggle("mb-verrouille", ferme && !verrouSite);
     bouton.innerHTML = forme(ferme);
     bouton.setAttribute("aria-label", verrouSite ? (!ferme ? (langue === "en" ? "View the property" : "Voir le bien")
@@ -209,8 +222,9 @@
     bouton.disabled = false;
     if (r && r.ok) {
       // Le champ se ferme et le cadenas s'ouvre avant de partir : au retour, la grille n'a plus le mot de passe tapé.
-      ouverts.add(slugDe(carte));
-      try { sessionStorage.setItem(CLE_OUVERTS, JSON.stringify([...ouverts])); } catch (x) { /* stockage indisponible */ }
+      const reponse = await r.json().catch(() => ({}));
+      ouverts.set(slugDe(carte), (Number(reponse.fin) || Math.floor(Date.now() / 1000) + 300) * 1000);
+      garder();
       fermerPanneau();
       peindre(carte);
       window.location.href = carte.href;
@@ -228,7 +242,7 @@
     const carte = e.target.closest(".mb-carte");
     if (!carte) return;
     // Le site verrouillé : le champ du mot de passe sur la carte, sauf pour un bien déjà ouvert.
-    if (verrouSite && !ouverts.has(slugDe(carte))) {
+    if (verrouSite && !estOuvert(slugDe(carte))) {
       e.preventDefault();
       e.stopPropagation();
       if (e.target.closest(".mb-verrou-panneau button")) entrer(carte);
@@ -242,14 +256,22 @@
     }
     e.preventDefault();
     e.stopPropagation();
-    // Le site verrouillé, un bien déjà ouvert : le cadenas mène à la fiche, comme la carte.
-    if (verrouSite) { window.location.href = carte.href; return; }
+    // Le site verrouillé, un bien ouvert : un clic sur son cadenas le referme (Greg, 22.11.2026) ; la carte mène à la fiche.
+    if (verrouSite) {
+      const slug = slugDe(carte);
+      ouverts.delete(slug);
+      garder();
+      peindre(carte);
+      fetch("/__fermer-bien", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug }) })
+        .catch(() => { /* hors ligne : le cookie finira de lui-même au bout de cinq minutes */ });
+      return;
+    }
     if (session) basculer(carte);
     else { enAttente = carte; ouvrir(); }
   });
 
   tout();
-  if (verrouSite) return;
+  if (verrouSite) { ouverts.forEach((fin, slug) => surveiller(slug)); return; }
   fetch(CHEMIN, { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : null))
     .then((etat) => { if (etat && etat.session) recevoir(etat); })

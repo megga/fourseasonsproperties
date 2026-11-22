@@ -12,6 +12,9 @@ const VERSIONS = [
       ["Nouveauté", "Sur les trois sites, un champ « Rechercher » trouve un bien par son nom ou son titre."],
       ["Correction", "Le château de Satigny ne dit plus son nom : nouvelle adresse de fiche, photos et PDF renommés ; l’ancien lien mène toujours à la fiche."],
       ["Amélioration", "Le mot de passe d’un bien ne se devine plus en essayant : après dix erreurs en quinze minutes, la personne doit attendre."],
+      ["Amélioration", "Dans la liste des biens, le mot de passe d’un bien verrouillé et « Copier le lien et le mot de passe » sous le prix, sans ouvrir le bien."],
+      ["Nouveauté", "Le mot de passe d’un bien ne sert qu’une fois : il ouvre la fiche cinq minutes, puis un nouveau le remplace dans la gestion."],
+      ["Amélioration", "Sur le site, un bien ouvert se referme seul après cinq minutes, ou d’un clic sur son cadenas."],
     ],
   },
   {

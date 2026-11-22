@@ -188,38 +188,75 @@ const cacheVerrous = new Map();
 export const siteDe = (annonce) => (["marbella", "dubai"].includes(annonce?.localite_slug) ? annonce.localite_slug : "geneve");
 
 /** Le verrou d'un site : { actif, biens }. Ouvert si l'objet manque ou ne se lit pas. */
-export async function lireVerrou(env, site) {
-  const garde = cacheVerrous.get(site);
-  if (garde && garde.expire > Date.now()) return garde.valeur;
-  let valeur = { actif: false, biens: {} };
-  if (env.PHOTOS) {
-    try {
-      const objet = await env.PHOTOS.get(`acces/verrou-${site}.json`);
-      if (objet) {
-        const lu = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
-        const biens = {};
-        for (const [slug, h] of Object.entries(lu.biens && typeof lu.biens === "object" ? lu.biens : {})) {
-          if (/^[a-z0-9-]{1,120}$/.test(slug) && /^[0-9a-f]{64}$/.test(String(h))) biens[slug] = h;
-        }
-        valeur = { actif: lu.actif === true, biens: reprendreAnciens(biens) };
-      }
-    } catch (e) {
-      console.error("verrou", e.message);
+// UN MOT DE PASSE SERT UNE FOIS, CINQ MINUTES (Greg, 22.11.2026, vocaux de 22:05 et 22:29). Dès qu'il ouvre un bien,
+// le site le « brûle » : son empreinte quitte « biens » et passe dans « brules » ; la gestion (ou Alix) en crée un
+// nouveau à sa prochaine lecture. La visite ouverte reste valable cinq minutes (« ouverts » : l'empreinte du cookie
+// du visiteur et sa fin), puis la fiche se referme.
+export const DUREE_OUVERT = 5 * 60;
+const HEX = /^[0-9a-f]{64}$/;
+const SLUG_VERROU = /^[a-z0-9-]{1,120}$/;
+
+/** L'objet du verrou tel que rangé, nettoyé : { actif, biens, brules, ouverts } (sans les visites finies). */
+async function lireVerrouBrut(env, site) {
+  const vide = { actif: false, biens: {}, brules: {}, ouverts: {} };
+  if (!env.PHOTOS) return vide;
+  try {
+    const objet = await env.PHOTOS.get(`acces/verrou-${site}.json`);
+    if (!objet) return vide;
+    const lu = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
+    const table = (v) => Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter(([slug, h]) => SLUG_VERROU.test(slug) && HEX.test(String(h))));
+    const maintenant = Math.floor(Date.now() / 1000);
+    const ouverts = {};
+    for (const [slug, liste] of Object.entries(lu.ouverts && typeof lu.ouverts === "object" ? lu.ouverts : {})) {
+      const vivants = (Array.isArray(liste) ? liste : []).filter((o) => o && HEX.test(String(o.h)) && Number.isInteger(o.fin) && o.fin > maintenant).slice(-20);
+      if (SLUG_VERROU.test(slug) && vivants.length) ouverts[slug] = vivants;
     }
+    return { actif: lu.actif === true, biens: reprendreAnciens(table(lu.biens)), brules: reprendreAnciens(table(lu.brules)), ouverts: reprendreAnciens(ouverts) };
+  } catch (e) {
+    console.error("verrou", e.message);
+    return vide;
   }
+}
+
+async function poserVerrou(env, site, valeur) {
+  await env.PHOTOS.put(`acces/verrou-${site}.json`, new TextEncoder().encode(JSON.stringify(valeur)),
+    { httpMetadata: { contentType: "application/json" } });
+  cacheVerrous.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
+}
+
+/** Le verrou d'un site : { actif, biens, brules, ouverts }. Ouvert si l'objet manque ou ne se lit pas. */
+export async function lireVerrou(env, site, { frais = false } = {}) {
+  const garde = cacheVerrous.get(site);
+  if (!frais && garde && garde.expire > Date.now()) return garde.valeur;
+  const valeur = await lireVerrouBrut(env, site);
   cacheVerrous.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
   return valeur;
 }
 
-/** Écrit le verrou d'un site : son état, et l'empreinte du mot de passe de chacun de ses biens (cles). */
+/** Écrit le verrou d'un site : son état, et l'empreinte du mot de passe de chacun de ses biens (cles). Un mot de
+ *  passe déjà brûlé ne revient pas ; les visites en cours restent. */
 export async function ecrireVerrou(env, site, actif, cles) {
   if (!env.PHOTOS) throw new Error("Le stockage des mots de passe n'est pas configuré.");
-  const biens = {};
-  for (const [slug, mdp] of Object.entries(cles || {})) biens[slug] = await empreinte(mdp);
-  const valeur = { actif: !!actif, biens };
-  await env.PHOTOS.put(`acces/verrou-${site}.json`, new TextEncoder().encode(JSON.stringify(valeur)),
-    { httpMetadata: { contentType: "application/json" } });
-  cacheVerrous.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
+  const avant = await lireVerrouBrut(env, site);
+  const biens = {}, brules = {};
+  for (const [slug, mdp] of Object.entries(cles || {})) {
+    const h = await empreinte(mdp);
+    if (avant.brules[slug] === h) brules[slug] = h;
+    else biens[slug] = h;
+  }
+  await poserVerrou(env, site, { actif: !!actif, biens, brules, ouverts: avant.ouverts });
+}
+
+/** Le mot de passe d'un bien vient d'ouvrir sa fiche : il est brûlé, et la visite dure DUREE_OUVERT. Rend la fin. */
+export async function brulerCle(env, site, slug, h) {
+  const avant = await lireVerrouBrut(env, site);
+  if (avant.biens[slug] !== h) return null;
+  const fin = Math.floor(Date.now() / 1000) + DUREE_OUVERT;
+  const biens = { ...avant.biens };
+  delete biens[slug];
+  const ouverts = { ...avant.ouverts, [slug]: [...(avant.ouverts[slug] || []), { h, fin }] };
+  await poserVerrou(env, site, { ...avant, biens, brules: { ...avant.brules, [slug]: h }, ouverts });
+  return fin;
 }
 
 // Un mot de passe de bien, facile à dicter, comme ceux de la gestion et d'Alix : un mot et quatre chiffres.
@@ -234,9 +271,12 @@ export function genererMotDePasse() {
 export async function completerVerrou(env, site, annonces, actif) {
   const acces = await lireAcces(env);
   const cles = { ...acces.cles };
+  const { brules } = await lireVerrouBrut(env, site);
   let neuf = false;
   for (const a of annonces) {
-    if (siteDe(a) !== site || a.prive || cles[a.slug]) continue;
+    if (siteDe(a) !== site || a.prive) continue;
+    // Un mot de passe brûlé (il a déjà ouvert le bien) est remplacé par un neuf.
+    if (cles[a.slug] && brules[a.slug] !== await empreinte(cles[a.slug])) continue;
     cles[a.slug] = genererMotDePasse();
     neuf = true;
   }
