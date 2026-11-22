@@ -43,7 +43,7 @@
 import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
 // Les mots de passe changés depuis la gestion (R2, chiffrés), avant les
 // variables de Cloudflare. Cf. gestion/acces.mjs.
-import { empreinte, lireAcces, lireOuverture, lirePorte } from "./gestion/acces.mjs";
+import { empreinte, lireAcces, lireOuverture, lirePorte, lireVerrou } from "./gestion/acces.mjs";
 // Les demandes d'information des fiches (gestion/demandes.mjs).
 import { CHEMIN_DEMANDE, recevoirDemande } from "./gestion/demandes.mjs";
 // Le cadenas des annonces (Greg, 15.11.2026) : les biens cachés par Greg, et ses clics.
@@ -102,6 +102,14 @@ const INTRO_SITE_EN =
   "This site is a private preview. Enter the password you were " +
   '<span class="text-no-wrap">given.</span>';
 
+// La fiche d'un bien sous le verrou de son site (Greg, 22.11.2026).
+const INTRO_BIEN_FR =
+  "Ce bien est réservé. Saisissez le mot de passe qui vous a été " +
+  '<span class="text-no-wrap">communiqué.</span>';
+const INTRO_BIEN_EN =
+  "This property is reserved. Enter the password you were " +
+  '<span class="text-no-wrap">given.</span>';
+
 // ─── Le site Marbella ─────────────────────────────────────────────
 //
 // Le même worker sert un second site, public, qui ne montre que les biens de
@@ -123,6 +131,12 @@ const GESTION_ACTIVE = true;
 const PORTE_SITE = "";
 const LIBRES_PORTE = [];
 const COOKIE_PORTE = "mp_porte";
+
+// Le verrou des fiches (Greg, 22.11.2026, gestion/acces.mjs) : un clic par site ferme la fiche de chaque bien
+// sous son propre mot de passe ; les cartes restent dans la grille. Le site de ce worker : celui de sa porte,
+// sinon Genève. Un cookie par bien (mp_bien_<slug>), qui n'ouvre que lui, sept jours.
+const SITE_VERROU = PORTE_SITE || "geneve";
+const PREFIXE_COOKIE_BIEN = "mp_bien_";
 
 // fspgeneva.com, l'adresse du site de Genève depuis le 16.11.2026 (Greg) ; fourseasonsproperties.ch et les autres
 // adresses de l'agence y renvoient, à la même adresse (302 le temps de la bascule, puis 301). L'API de la gestion reste servie sous l'ancien
@@ -228,7 +242,7 @@ export default {
     if (url.pathname === CHEMIN_SORTIE) {
       const entetes = new Headers({ Location: url.pathname.startsWith(PREFIXE_MIROIR) || url.searchParams.get("l") === "en" ? "/en/" : "/", "Cache-Control": "no-store" });
       // Tout ce que la visite a ouvert : le site, la porte, le cadenas, et chaque fiche off-market (relecture du 16.11.2026).
-      const ouverts = (request.headers.get("Cookie") || "").split(";").map((m) => m.trim().split("=")[0]).filter((n) => /^mp_offmarket_[a-z0-9_-]+$/.test(n));
+      const ouverts = (request.headers.get("Cookie") || "").split(";").map((m) => m.trim().split("=")[0]).filter((n) => /^mp_(?:offmarket|bien)_[a-z0-9_-]+$/.test(n));
       for (const nom of [COOKIE_ACCES, COOKIE_PORTE, "mp_cadenas", ...new Set(ouverts)]) {
         entetes.append("Set-Cookie", `${nom}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=${nom === "mp_cadenas" ? "Strict" : "Lax"}`);
       }
@@ -247,6 +261,12 @@ export default {
       return recevoirDemande(request, env, {
         attendre: (promesse) => ctx?.waitUntil(promesse),
         admis: async (chemin) => {
+          // Une fiche ouverte par le mot de passe de son bien, sous le verrou du site : la demande passe, porte fermée ou non.
+          const ouverte = ficheDe(chemin || "");
+          if (ouverte) {
+            const verrou = await lireVerrou(env, SITE_VERROU);
+            if (verrou.actif && verrou.biens[ouverte] && await cookieEgal(request, PREFIXE_COOKIE_BIEN + ouverte, verrou.biens[ouverte])) return true;
+          }
           if (SITE_PUBLIC) return porteOuverte(request, env);
           const visee = bienDe(chemin);
           const motDuBien = visee ? await motDePasseDe(env, visee) : "";
@@ -275,6 +295,14 @@ export default {
     // Tout le reste du site : la porte de la préversion.
     if (CHEMINS_LIBRES.some((motif) => motif.test(url.pathname))) {
       return env.ASSETS.fetch(request);
+    }
+    // Le verrou des fiches : comme un mandat hors marché, la fiche d'un bien verrouillé passe avant la porte du
+    // site. Son mot de passe l'ouvre, elle et les photos, sans ouvrir le reste du site.
+    if ((ficheDe(url.pathname) || bienDuDocument(url.pathname)) && (await lireVerrou(env, SITE_VERROU)).actif) {
+      return page(request, env, url);
+    }
+    if ((url.pathname.startsWith(PREFIXE_PHOTOS) || url.pathname.startsWith(PREFIXE_VIDEOS)) && await unBienOuvert(request, env)) {
+      return prive(await fichier(request, env, url));
     }
     // Un site public (le site Marbella) n'a pas de porte, sauf si Greg l'a fermé.
     if (SITE_PUBLIC) {
@@ -385,7 +413,49 @@ async function page(request, env, url) {
     const r = await env.ASSETS.fetch(new Request(new URL(url.pathname.startsWith(PREFIXE_MIROIR + "/") ? "/en/404.html" : "/404.html", url)));
     return new Response(r.ok ? r.body : "Introuvable.", { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
   }
-  return sansBiensCaches(await fichier(request, env, url), env, url);
+  // Le verrou des fiches : la fiche d'un bien, et ses documents, demandent son mot de passe.
+  const verrouille = slug || bienDuDocument(url.pathname);
+  if (verrouille) {
+    const verrou = await lireVerrou(env, SITE_VERROU);
+    if (verrou.actif && !(await cookieEgal(request, PREFIXE_COOKIE_BIEN + verrouille, verrou.biens[verrouille] || ""))) {
+      return pageAcces(env, url, slug ? url.pathname : "/property/" + verrouille, null, 401);
+    }
+    if (verrou.actif) return prive(await fichier(request, env, url));
+  }
+  const reponse = await sansBiensCaches(await fichier(request, env, url), env, url);
+  return marquerVerrou(reponse, env, url);
+}
+
+/** Le visiteur a ouvert au moins un bien sous le verrou de ce site (ses photos et ses vidéos lui sont servies). */
+async function unBienOuvert(request, env) {
+  const verrou = await lireVerrou(env, SITE_VERROU);
+  if (!verrou.actif) return false;
+  for (const morceau of (request.headers.get("Cookie") || "").split(";")) {
+    const [cle, ...reste] = morceau.trim().split("=");
+    if (!cle.startsWith(PREFIXE_COOKIE_BIEN)) continue;
+    const attendu = verrou.biens[cle.slice(PREFIXE_COOKIE_BIEN.length)];
+    if (attendu && egaliteConstante(reste.join("="), attendu)) return true;
+  }
+  return false;
+}
+
+/** Le slug du bien d'un document (/documents/<slug>-doc-…pdf), ou null. */
+function bienDuDocument(chemin) {
+  const m = /^\/documents\/([a-z0-9-]+?)-doc-[^/]*$/.exec(chemin);
+  return m ? m[1] : null;
+}
+
+/** L'accueil d'un site verrouillé : la grille le sait (data-verrou), le cadenas de chaque carte se ferme. */
+async function marquerVerrou(reponse, env, url) {
+  if (reponse.status !== 200 || !/^(?:\/|\/index(?:\.html)?|\/en\/?|\/en\/index(?:\.html)?)$/.test(url.pathname)
+    || !(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
+  if (!(await lireVerrou(env, SITE_VERROU)).actif) return reponse;
+  const html = (await reponse.text()).replace('<div class="mb-grille"', '<div class="mb-grille" data-verrou=""');
+  const entetes = new Headers(reponse.headers);
+  entetes.delete("Content-Length");
+  entetes.delete("ETag");
+  entetes.set("Cache-Control", "no-cache");
+  return new Response(html, { status: 200, headers: entetes });
 }
 
 // ─── Les photos stockées dans R2 ─────────────────────────────────
@@ -483,6 +553,25 @@ async function traiteConnexion(request, env, url) {
   // demandé en désigne un, celle du site sinon. Deux mots de passe, deux
   // cookies — l'un n'ouvre jamais ce que garde l'autre.
   const bien = bienDe(destination);
+  // La fiche d'un bien sous le verrou de son site : seule l'empreinte de son mot de passe est connue.
+  const verrouille = !bien && ficheDe(destination);
+  if (verrouille) {
+    const verrou = await lireVerrou(env, SITE_VERROU);
+    if (verrou.actif) {
+      const attendu = verrou.biens[verrouille] || "";
+      if (!attendu || !egaliteConstante(await empreinte(saisi), attendu)) {
+        return pageAcces(env, url, destination, "Mot de passe incorrect.", 401);
+      }
+      return new Response(null, {
+        status: 303,
+        headers: {
+          Location: destination,
+          "Set-Cookie": `${PREFIXE_COOKIE_BIEN}${verrouille}=${attendu}; Path=/; Max-Age=${DUREE_COOKIE}; HttpOnly; Secure; SameSite=Lax`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+  }
   // La porte d'un site public : seule l'empreinte du mot de passe est connue.
   if (!bien && SITE_PUBLIC) {
     const porte = PORTE_SITE ? await lirePorte(env, PORTE_SITE) : { actif: false };
@@ -554,7 +643,12 @@ async function pageAcces(env, url, destination, erreur, statut) {
   // style, ni logo, ni cadenas, et une navigation qui pointe à côté.
   html = absolutise(html, new URL(base, url));
 
-  if (!bienDe(destination)) {
+  const slugVerrou = !bienDe(destination) && ficheDe(destination);
+  if (slugVerrou && (await lireVerrou(env, SITE_VERROU)).actif) {
+    html = remplaceIntro(html, anglais ? INTRO_BIEN_EN : INTRO_BIEN_FR);
+    // La page des trois sites, en anglais, n'a pas d'accroche : son étiquette dit que c'est le mot de passe du bien.
+    html = html.replace('<label for="pass">Password</label>', '<label for="pass">Password for this property</label>');
+  } else if (!bienDe(destination)) {
     html = remplaceIntro(html, anglais ? INTRO_SITE_EN : INTRO_SITE_FR);
   }
 

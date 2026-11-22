@@ -100,6 +100,19 @@ Object.assign(A, {
       toast(ouvert ? `Le site ${NOM_SITE[s]} est visible par tout le monde.` : `Le site ${NOM_SITE[s]} demande maintenant un mot de passe.`);
     });
   },
+  // Le verrou des fiches d'un site (Greg, 22.11.2026) : un clic ; chaque bien reçoit son mot de passe.
+  verrou: (v, el) => {
+    const s = el.dataset.k, actif = v === "verrouillees";
+    if (!!REGLAGES.verrous[s] === actif) return;
+    agir(() => API.verrouSite(s, actif), async () => {
+      REGLAGES.verrous[s] = actif;
+      // Les mots de passe créés pour l'occasion : relus pour les fiches.
+      const acces = await API.acces().catch(() => null);
+      if (acces) BIENS.forEach((b) => { b.cle = acces.cles?.[b.slug] || b.cle || ""; });
+      fenetreReglages();
+      toast(actif ? `Les fiches de ${NOM_SITE[s]} demandent maintenant le mot de passe de chaque bien.` : `Les fiches de ${NOM_SITE[s]} sont de nouveau libres.`);
+    });
+  },
   generer: (v) => enregistrerMdp(v, genererMdp()),
   "copier-mdp": (v) => copier(v === "cadenas" ? REGLAGES.cadenas : REGLAGES.sites[v].mdp, "Mot de passe copié."),
 

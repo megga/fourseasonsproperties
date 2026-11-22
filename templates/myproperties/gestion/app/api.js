@@ -66,6 +66,9 @@ const API = (() => {
     acces: () => appeler("GET", "/acces"),
     porteSite: (site, actif, motDePasse) => appeler("PUT", "/acces/porte/" + encodeURIComponent(site), { actif, motDePasse: motDePasse || "" }),
     motDePasseCadenas: (motDePasse) => appeler("PUT", "/acces/cadenas", { motDePasse }),
+    // Le verrou des fiches d'un site, et le mot de passe propre à un bien (Greg, 22.11.2026).
+    verrouSite: (site, actif) => appeler("PUT", "/acces/verrou/" + encodeURIComponent(site), { actif }),
+    cleBien: (slug, motDePasse) => appeler("PUT", bien(slug) + "/cle", { motDePasse }),
     clients: () => appeler("GET", "/clients"),
     enregistrerRecherche: async (id, recherche) => (await appeler(id ? "PUT" : "POST", "/clients/recherches" + (id ? "/" + encodeURIComponent(id) : ""), recherche)).recherche,
     supprimerRecherche: (id) => appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id)),

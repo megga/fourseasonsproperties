@@ -417,6 +417,12 @@ try {
   await page.click('#voile [data-a="porte"][data-k="marbella"][data-v="ferme"]');
   await toast("demande maintenant un mot de passe");
   cas("le site de Marbella se ferme sous mot de passe", lireR2("acces/mots-de-passe.json"));
+  // Le verrou des fiches (Greg, 22.11.2026) : un clic, chaque bien de Dubaï reçoit son mot de passe.
+  await page.click('#voile [data-a="verrou"][data-k="dubai"][data-v="verrouillees"]');
+  await toast("demandent maintenant le mot de passe de chaque bien");
+  cas("un clic verrouille les fiches de Dubaï", lireR2("acces/verrou-dubai.json")
+    && await page.getAttribute('#voile [data-a="verrou"][data-k="dubai"][data-v="verrouillees"]', "aria-pressed") === "true"
+    && await page.evaluate(() => BIENS.filter((b) => b.site === "dubai" && b.statut !== "privee").every((b) => b.cle)));
   await page.click('#voile [data-a="fermer"]');
   await page.click('#nav [data-a="aller"][data-v="parametres"]');
   await page.click('[data-a="partie"][data-v="1"]');

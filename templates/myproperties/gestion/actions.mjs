@@ -32,7 +32,10 @@
 //   PUT    /api/gestion/acces/porte/<site>        {actif, motDePasse} → fermé sous mot de passe ou ouvert (admin) :
 //                                                 dubai, marbella, et geneve (le site principal, sous celui du site)
 //   PUT    /api/gestion/acces/cadenas             {motDePasse} → celui du cadenas des annonces (admin, gestion/cadenas.mjs)
-//   GET    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} : le mot de passe d'un bien privé
+//   PUT    /api/gestion/acces/verrou/<site>       {actif} → les fiches de tout le site verrouillées, chacune sous son
+//                                                 propre mot de passe, ou libres (admin, gestion ou Alix ; Greg, 22.11.2026)
+//   PUT    /api/gestion/annonces/<slug>/cle       {motDePasse} → le mot de passe propre au bien, sous le verrou de son site
+//   GET    /api/gestion/annonces/<slug>/acces     {prive, motDePasse, verrou: {actif, motDePasse}} : les mots de passe du bien
 //   PUT    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} → bien privé ou public, son mot de passe
 //   …/clients, …/annonces/<slug>/prive            recherches des clients, propriétaire et partage (gestion/clients.mjs)
 //
@@ -55,7 +58,10 @@ import {
 } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
-import { PORTES, SITE_PRINCIPAL, cleAccesDe, ecrireAcces, ecrireOuverture, ecrirePorte, erreurMotDePasse, lireAcces, lireOuverture } from "./acces.mjs";
+import {
+  PORTES, SITE_PRINCIPAL, VERROUS, cleAccesDe, completerVerrou, ecrireAcces, ecrireOuverture, ecrirePorte, ecrireVerrou,
+  erreurMotDePasse, lireAcces, lireOuverture, lireVerrou, siteDe,
+} from "./acces.mjs";
 import { legendesRoute, rangerRoute } from "./photos.mjs";
 import { retirerDocumentRoute } from "./documents.mjs";
 import { traduire } from "./traduction.mjs";
@@ -83,7 +89,7 @@ export async function actions(request, env, route, config, session, github, atte
   // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).
   if (relevantDesReglages(route)) return reglagesRoute(request, env, session, traduire);
 
-  if (route === "/acces" || route === "/acces/site" || route === "/acces/cadenas" || /^\/acces\/porte\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/acces$/.test(route)) {
+  if (route === "/acces" || route === "/acces/site" || route === "/acces/cadenas" || /^\/acces\/(?:porte|verrou)\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/(?:acces|cle)$/.test(route)) {
     return accesRoute(request, env, route, config, session, github);
   }
 
@@ -395,9 +401,9 @@ async function accesRoute(request, env, route, config, session, github) {
     const annonce = JSON.parse(textes[CHEMIN_DONNEES]).annonces.find((a) => a.slug === duBien[1]);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
     if (!peutModifier(session, annonce)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
-    if (!annonce.prive) return json({ prive: false, motDePasse: null });
+    if (!annonce.prive) return json({ prive: false, motDePasse: null, verrou: await verrouDuBien(env, annonce, tousLesBiens(JSON.parse(textes[CHEMIN_DONNEES]))) });
     const variable = annonce.cle_acces ? env["MYPROPERTIES_OFFMARKET_" + annonce.cle_acces] : "";
-    return json({ prive: true, motDePasse: (await lireAcces(env)).biens[annonce.slug] || variable || null });
+    return json({ prive: true, motDePasse: (await lireAcces(env)).biens[annonce.slug] || variable || null, verrou: null });
   }
 
   // Alix change un mot de passe (Julien, 12.11.2026 : verrouiller un bien,
@@ -407,15 +413,25 @@ async function accesRoute(request, env, route, config, session, github) {
   if (session.via === "alix" && methode === "GET") return json({ erreur: "Alix ne relit pas les mots de passe." }, 403);
 
   if (route === "/acces" && methode === "GET") {
-    const acces = await lireAcces(env);
+    let acces = await lireAcces(env);
     const { textes } = await lire(config, github);
-    const miennes = new Set(JSON.parse(textes[CHEMIN_DONNEES]).annonces.filter((a) => peutModifier(session, a)).map((a) => a.slug));
+    const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+    const annonces = donnees.annonces;
+    const tous = tousLesBiens(donnees);
+    // Un site verrouillé : chaque bien arrivé depuis reçoit son mot de passe ici, à l'ouverture de la gestion.
+    const verrous = {};
+    for (const s of VERROUS) {
+      verrous[s] = (await lireVerrou(env, s)).actif;
+      if (verrous[s] && tous.some((a) => siteDe(a) === s && !a.prive && !acces.cles[a.slug])) acces = await completerVerrou(env, s, tous, true);
+    }
+    const miennes = new Set(annonces.filter((a) => peutModifier(session, a)).map((a) => a.slug));
     const biens = Object.fromEntries(Object.entries(acces.biens).filter(([slug]) => miennes.has(slug)));
+    const cles = Object.fromEntries(Object.entries(acces.cles).filter(([slug]) => miennes.has(slug)));
     // La porte de fspmarbella.com : ouverte ou sous mot de passe (administrateur seulement).
     const portes = admin ? Object.fromEntries(PORTES.map((p) => [p, { actif: !!acces.portes[p]?.actif, motDePasse: acces.portes[p]?.motDePasse || "" }])) : null;
     // Genève : fermé sous le mot de passe du site, ou ouvert à tous (Greg, 16.11.2026).
     if (portes) portes[SITE_PRINCIPAL] = { actif: !(await lireOuverture(env)), motDePasse: acces.site };
-    return json({ site: admin ? acces.site : null, biens, portes, cadenas: admin ? acces.cadenas : null });
+    return json({ site: admin ? acces.site : null, biens, portes, cadenas: admin ? acces.cadenas : null, verrous, cles });
   }
 
   const corps = await lireJson(request);
@@ -471,6 +487,41 @@ async function accesRoute(request, env, route, config, session, github) {
     return json({ ok: true, actif: corps.actif, motDePasse: motDePasse || null });
   }
 
+  // Le verrou des fiches d'un site (Greg, 22.11.2026) : un clic, depuis la gestion ou par Alix. Les cartes
+  // restent dans la grille ; chaque fiche demande le mot de passe de son bien, créé ici s'il n'en a pas.
+  const verrou = /^\/acces\/verrou\/([a-z]+)$/.exec(route);
+  if (verrou) {
+    const site = verrou[1];
+    if (!VERROUS.includes(site)) return json({ erreur: "Site inconnu." }, 404);
+    if (!admin) return json({ erreur: "Seul un administrateur verrouille les biens d'un site." }, 403);
+    if (typeof corps.actif !== "boolean") return json({ erreur: "Requête illisible." }, 400);
+    const { textes } = await lire(config, github);
+    const annonces = tousLesBiens(JSON.parse(textes[CHEMIN_DONNEES]));
+    await completerVerrou(env, site, annonces, corps.actif);
+    return json({ ok: true, site, actif: corps.actif, biens: annonces.filter((a) => siteDe(a) === site && !a.prive).length });
+  }
+
+  // Le mot de passe propre à un bien, changé (gestion ou Alix, pour le courtier du bien ou un admin).
+  const cle = /^\/annonces\/([a-z0-9-]+)\/cle$/.exec(route);
+  if (cle) {
+    const faute = erreurMotDePasse(corps.motDePasse);
+    if (faute) return json({ erreur: faute }, 400);
+    const { textes } = await lire(config, github);
+    const annonces = tousLesBiens(JSON.parse(textes[CHEMIN_DONNEES]));
+    const annonce = annonces.find((a) => a.slug === cle[1]);
+    if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
+    if (!peutModifier(session, annonce)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
+    if (annonce.prive) return json({ erreur: "Un mandat hors marché garde son propre mot de passe." }, 403);
+    const acces = await lireAcces(env);
+    const apres = { ...acces, cles: { ...acces.cles, [annonce.slug]: corps.motDePasse } };
+    await ecrireAcces(env, apres);
+    const site = siteDe(annonce);
+    const etat = await lireVerrou(env, site);
+    const du = Object.fromEntries(Object.entries(apres.cles).filter(([s]) => annonces.some((a) => a.slug === s && siteDe(a) === site)));
+    await ecrireVerrou(env, site, etat.actif, du);
+    return json({ ok: true, motDePasse: corps.motDePasse });
+  }
+
   // Un bien : privé ou public, et son mot de passe.
   const slug = route.split("/")[2];
   const prive = corps.prive === true;
@@ -521,6 +572,18 @@ async function accesRoute(request, env, route, config, session, github) {
   });
   if (r.erreur) return json({ erreur: r.erreur }, r.statut);
   return json({ sha: r.sha, annonce: { ...annoncePublique(apres), ...(masquee ? { masquee: true } : {}) }, redeploiement: true });
+}
+
+/** Les biens affichés et masqués (pas les archivés) : un bien masqué au verrouillage a son mot de passe s'il revient. */
+const tousLesBiens = (donnees) => [...donnees.annonces, ...(donnees.masquees || []).filter((a) => !a.archivee)];
+
+/** Le verrou du site d'un bien : { actif, motDePasse }. Site verrouillé et bien sans mot de passe : il en reçoit un. */
+async function verrouDuBien(env, annonce, annonces) {
+  const site = siteDe(annonce);
+  const actif = (await lireVerrou(env, site)).actif;
+  let acces = await lireAcces(env);
+  if (actif && !acces.cles[annonce.slug]) acces = await completerVerrou(env, site, annonces, true);
+  return { actif, motDePasse: acces.cles[annonce.slug] || null };
 }
 
 async function lireJson(request) {
