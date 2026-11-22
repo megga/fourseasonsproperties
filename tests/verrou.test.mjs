@@ -43,6 +43,7 @@ function assets(requete) {
   if (chemin.startsWith("/property/") || chemin.startsWith("/en/property/")) return html("FICHE " + chemin);
   if (chemin.startsWith("/documents/")) return new Response("%PDF", { headers: { "Content-Type": "application/pdf" } });
   if (chemin.startsWith("/images/")) return new Response("JPEG", { headers: { "Content-Type": "image/jpeg" } });
+  if (chemin.startsWith("/videos/")) return new Response("MP4", { headers: { "Content-Type": "video/mp4" } });
   return new Response("absent", { status: 404 });
 }
 const env = () => ({
@@ -137,6 +138,12 @@ cas("sans rien, la grille demande le mot de passe du site", (await site("/")).st
 cas("la fiche ouverte passe avant la porte, comme un mandat hors marché", (await site(`/property/${UN}`, { cookie })).texte.startsWith("FICHE"));
 cas("ses photos aussi", (await site("/images/une-photo.jpg", { cookie })).status === 200);
 cas("sans cookie, une photo reste derrière la porte", (await site("/images/une-photo.jpg")).status === 401);
+cas("ses vidéos aussi", (await site("/videos/une-video.mp4", { cookie })).status === 200);
+cas("sans cookie, une vidéo reste derrière la porte", (await site("/videos/une-video.mp4")).status === 401);
+const demande = (c, chemin) => worker.fetch(new Request(SITE_CH + "/api/demande", { method: "POST", headers: { Accept: "application/json", ...(c ? { Cookie: c } : {}) },
+  body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", Telephone: "+41 22 000 00 00", chemin, langue: "fr" }) }), env());
+cas("depuis la fiche ouverte, la demande d'information passe", (await demande(cookie, `/property/${UN}`)).status === 201);
+cas("pas depuis une autre fiche, ni sans cookie", (await demande(cookie, `/property/${DEUX}`)).status === 403 && (await demande("", `/property/${UN}`)).status === 403);
 await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
 
 console.log("\nchanger le mot de passe d'un bien");

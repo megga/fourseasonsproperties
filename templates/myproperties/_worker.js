@@ -261,6 +261,12 @@ export default {
       return recevoirDemande(request, env, {
         attendre: (promesse) => ctx?.waitUntil(promesse),
         admis: async (chemin) => {
+          // Une fiche ouverte par le mot de passe de son bien, sous le verrou du site : la demande passe, porte fermée ou non.
+          const ouverte = ficheDe(chemin || "");
+          if (ouverte) {
+            const verrou = await lireVerrou(env, SITE_VERROU);
+            if (verrou.actif && verrou.biens[ouverte] && await cookieEgal(request, PREFIXE_COOKIE_BIEN + ouverte, verrou.biens[ouverte])) return true;
+          }
           if (SITE_PUBLIC) return porteOuverte(request, env);
           const visee = bienDe(chemin);
           const motDuBien = visee ? await motDePasseDe(env, visee) : "";
@@ -295,7 +301,7 @@ export default {
     if ((ficheDe(url.pathname) || bienDuDocument(url.pathname)) && (await lireVerrou(env, SITE_VERROU)).actif) {
       return page(request, env, url);
     }
-    if (url.pathname.startsWith(PREFIXE_PHOTOS) && await unBienOuvert(request, env)) {
+    if ((url.pathname.startsWith(PREFIXE_PHOTOS) || url.pathname.startsWith(PREFIXE_VIDEOS)) && await unBienOuvert(request, env)) {
       return prive(await fichier(request, env, url));
     }
     // Un site public (le site Marbella) n'a pas de porte, sauf si Greg l'a fermé.
@@ -420,7 +426,7 @@ async function page(request, env, url) {
   return marquerVerrou(reponse, env, url);
 }
 
-/** Le visiteur a ouvert au moins un bien sous le verrou de ce site (ses photos lui sont servies). */
+/** Le visiteur a ouvert au moins un bien sous le verrou de ce site (ses photos et ses vidéos lui sont servies). */
 async function unBienOuvert(request, env) {
   const verrou = await lireVerrou(env, SITE_VERROU);
   if (!verrou.actif) return false;

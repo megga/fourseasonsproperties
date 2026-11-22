@@ -5,7 +5,7 @@
 const VERSIONS = [
   {
     numero: "V2.3.2",
-    date: "23 novembre 2026",
+    date: "22 novembre 2026",
     changements: [
       ["Nouveauté", "Dans Réglages, un clic par site verrouille les fiches de tous ses biens : chaque carte reste sur le site, mais sa fiche demande le mot de passe de ce bien."],
       ["Nouveauté", "Sur la fiche d’un bien verrouillé, son mot de passe, à copier avec le lien pour le donner à un client, ou à changer."],

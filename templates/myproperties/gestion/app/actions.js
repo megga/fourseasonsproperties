@@ -128,7 +128,14 @@ const A = {
   "masquer-ok": () => agir(() => API.masquer(S.bien, true), (r) => { apres(r); fermer(); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Annonce masquée. Elle n’est plus sur les sites."); }),
   // Le mot de passe propre au bien, sous le verrou de son site (Greg, 22.11.2026).
   "copier-cle": () => { const b = bienDe(S.bien); copier(LIEN_SITE[b.site] + b.slug + "\nMot de passe : " + b.cle, "Lien et mot de passe copiés."); },
-  "changer-cle": () => { const b = bienDe(S.bien), m = genererMdp(); agir(() => API.cleBien(b.slug, m), () => { b.cle = m; fondre(".f-mdp"); rendreGarder(); toast("Nouveau mot de passe pour ce bien. L’ancien ne l’ouvre plus."); }); },
+  "changer-cle": () => fenetre({ titre: "Changer le mot de passe du bien", sous: "L’ancien n’ouvrira plus la fiche.",
+    corps: `<div class="champ c4"><label for="ch-mdp">Mot de passe</label><div class="code"><input class="saisie" id="ch-mdp" value="${esc(genererMdp())}" spellcheck="false" autocomplete="off"><button type="button" class="btn btn-blanc" data-a="regenerer">Générer</button></div></div>`,
+    pied: `${btnAnnuler}<button type="button" class="btn" data-a="cle-ok">Changer</button>` }),
+  "cle-ok": () => {
+    const b = bienDe(S.bien), m = $("#ch-mdp").value.trim();
+    if (m.length < 6) return toast("Six caractères au moins pour le mot de passe.");
+    agir(() => API.cleBien(b.slug, m), () => { b.cle = m; fermer(); fondre(".f-mdp"); rendreGarder(); toast("Nouveau mot de passe pour ce bien. L’ancien ne l’ouvre plus."); });
+  },
   "copier-acces": () => { const b = bienDe(S.bien); copier(LIEN_SITE[b.site] + b.slug + "\nMot de passe : " + b.motDePasse, "Lien et mot de passe copiés."); },
   // Fermer ne redessine pas la page derrière : c'est ce qui la faisait scintiller.
   fermer: () => fermer(),

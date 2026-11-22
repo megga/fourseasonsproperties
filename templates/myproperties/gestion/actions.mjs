@@ -401,7 +401,7 @@ async function accesRoute(request, env, route, config, session, github) {
     const annonce = JSON.parse(textes[CHEMIN_DONNEES]).annonces.find((a) => a.slug === duBien[1]);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
     if (!peutModifier(session, annonce)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
-    if (!annonce.prive) return json({ prive: false, motDePasse: null, verrou: await verrouDuBien(env, annonce, JSON.parse(textes[CHEMIN_DONNEES]).annonces) });
+    if (!annonce.prive) return json({ prive: false, motDePasse: null, verrou: await verrouDuBien(env, annonce, tousLesBiens(JSON.parse(textes[CHEMIN_DONNEES]))) });
     const variable = annonce.cle_acces ? env["MYPROPERTIES_OFFMARKET_" + annonce.cle_acces] : "";
     return json({ prive: true, motDePasse: (await lireAcces(env)).biens[annonce.slug] || variable || null, verrou: null });
   }
@@ -415,12 +415,14 @@ async function accesRoute(request, env, route, config, session, github) {
   if (route === "/acces" && methode === "GET") {
     let acces = await lireAcces(env);
     const { textes } = await lire(config, github);
-    const annonces = JSON.parse(textes[CHEMIN_DONNEES]).annonces;
+    const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+    const annonces = donnees.annonces;
+    const tous = tousLesBiens(donnees);
     // Un site verrouillé : chaque bien arrivé depuis reçoit son mot de passe ici, à l'ouverture de la gestion.
     const verrous = {};
     for (const s of VERROUS) {
       verrous[s] = (await lireVerrou(env, s)).actif;
-      if (verrous[s] && annonces.some((a) => siteDe(a) === s && !a.prive && !acces.cles[a.slug])) acces = await completerVerrou(env, s, annonces, true);
+      if (verrous[s] && tous.some((a) => siteDe(a) === s && !a.prive && !acces.cles[a.slug])) acces = await completerVerrou(env, s, tous, true);
     }
     const miennes = new Set(annonces.filter((a) => peutModifier(session, a)).map((a) => a.slug));
     const biens = Object.fromEntries(Object.entries(acces.biens).filter(([slug]) => miennes.has(slug)));
@@ -494,7 +496,7 @@ async function accesRoute(request, env, route, config, session, github) {
     if (!admin) return json({ erreur: "Seul un administrateur verrouille les biens d'un site." }, 403);
     if (typeof corps.actif !== "boolean") return json({ erreur: "Requête illisible." }, 400);
     const { textes } = await lire(config, github);
-    const annonces = JSON.parse(textes[CHEMIN_DONNEES]).annonces;
+    const annonces = tousLesBiens(JSON.parse(textes[CHEMIN_DONNEES]));
     await completerVerrou(env, site, annonces, corps.actif);
     return json({ ok: true, site, actif: corps.actif, biens: annonces.filter((a) => siteDe(a) === site && !a.prive).length });
   }
@@ -505,7 +507,7 @@ async function accesRoute(request, env, route, config, session, github) {
     const faute = erreurMotDePasse(corps.motDePasse);
     if (faute) return json({ erreur: faute }, 400);
     const { textes } = await lire(config, github);
-    const annonces = JSON.parse(textes[CHEMIN_DONNEES]).annonces;
+    const annonces = tousLesBiens(JSON.parse(textes[CHEMIN_DONNEES]));
     const annonce = annonces.find((a) => a.slug === cle[1]);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
     if (!peutModifier(session, annonce)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
@@ -571,6 +573,9 @@ async function accesRoute(request, env, route, config, session, github) {
   if (r.erreur) return json({ erreur: r.erreur }, r.statut);
   return json({ sha: r.sha, annonce: { ...annoncePublique(apres), ...(masquee ? { masquee: true } : {}) }, redeploiement: true });
 }
+
+/** Les biens affichés et masqués (pas les archivés) : un bien masqué au verrouillage a son mot de passe s'il revient. */
+const tousLesBiens = (donnees) => [...donnees.annonces, ...(donnees.masquees || []).filter((a) => !a.archivee)];
 
 /** Le verrou du site d'un bien : { actif, motDePasse }. Site verrouillé et bien sans mot de passe : il en reçoit un. */
 async function verrouDuBien(env, annonce, annonces) {
