@@ -425,8 +425,10 @@ async function accesRoute(request, env, route, config, session, github) {
     // Un site verrouillé : chaque bien arrivé depuis reçoit son mot de passe ici, à l'ouverture de la gestion.
     const verrous = {};
     for (const s of VERROUS) {
-      verrous[s] = (await lireVerrou(env, s)).actif;
-      if (verrous[s] && tous.some((a) => siteDe(a) === s && !a.prive && !acces.cles[a.slug])) acces = await completerVerrou(env, s, tous, true);
+      const v = await lireVerrou(env, s);
+      verrous[s] = v.actif;
+      // Un bien sans mot de passe, ou dont le mot de passe a déjà servi (brûlé) : il en reçoit un neuf.
+      if (v.actif && (Object.keys(v.brules).length || tous.some((a) => siteDe(a) === s && !a.prive && !acces.cles[a.slug]))) acces = await completerVerrou(env, s, tous, true);
     }
     const miennes = new Set(annonces.filter((a) => peutModifier(session, a)).map((a) => a.slug));
     const biens = Object.fromEntries(Object.entries(acces.biens).filter(([slug]) => miennes.has(slug)));
@@ -584,9 +586,10 @@ const tousLesBiens = (donnees) => [...donnees.annonces, ...(donnees.masquees || 
 /** Le verrou du site d'un bien : { actif, motDePasse }. Site verrouillé et bien sans mot de passe : il en reçoit un. */
 async function verrouDuBien(env, annonce, annonces) {
   const site = siteDe(annonce);
-  const actif = (await lireVerrou(env, site)).actif;
+  const verrou = await lireVerrou(env, site);
+  const actif = verrou.actif;
   let acces = await lireAcces(env);
-  if (actif && !acces.cles[annonce.slug]) acces = await completerVerrou(env, site, annonces, true);
+  if (actif && (!acces.cles[annonce.slug] || verrou.brules[annonce.slug])) acces = await completerVerrou(env, site, annonces, true);
   return { actif, motDePasse: acces.cles[annonce.slug] || null };
 }
 

@@ -50,15 +50,18 @@ function vuePortefeuille() {
   if (!groupes.includes(S.groupe)) S.groupe = "Tous";
   const l = filtrer();
   const titre = q ? "Recherche" : estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site];
+  // Le mot de passe d'un bien sous le verrou de son site (ou d'un bien privé) et son lien, sous le prix : sans ouvrir le
+  // bien (Greg, 22.11.2026, vocal de 22:05).
+  const mdpLigne = (b) => { const m = motDePasseDe(b); return m ? `<span class="liste-mdp"><span>Mot de passe <b class="num">${esc(m)}</b></span><span class="lien" role="button" data-a="copier-acces-de" data-v="${b.slug}">Copier le lien et le mot de passe</span></span>` : ""; };
   const cartes = l.map((b, i) => { const large = i === 0 && !q && l.length > 2; return `<button type="button" class="carte${large ? " large" : ""}" data-a="ouvrir" data-v="${b.slug}">
       <div class="carte-photo">${photo(large && b.photos[0] ? b.photos[0].src : vignette(b), i < 6)}${b.photos.length ? "" : '<span class="carte-vide">Ajoutez une première photo</span>'}${etatPuce(b, "etat")}</div>
-      <div class="carte-prix num">${esc(prixTexte(b))}</div>
+      <div class="carte-prix num">${esc(prixTexte(b))}</div>${mdpLigne(b)}
       <div class="carte-titre">${esc(b.titre)}</div>
       <div class="puces"><span class="puce">${esc(lieu(b))}</span>${b.surface ? `<span class="puce num">${milliers(b.surface)} m²</span>` : ""}${b.chambres ? `<span class="puce">${pluriel(b.chambres, "chambre", "chambres")}</span>` : ""}</div>
     </button>`; }).join("");
   const liste = `<div class="liste-tete"><span>Bien</span><span>Prix</span><span>Visibilité</span></div>` + l.map((b) => `<button type="button" class="liste-ligne" data-a="ouvrir" data-v="${b.slug}">
-      <span class="liste-bien"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(b.type)}, réf. ${esc(b.ref)}</span><span class="liste-prix-tel num">${esc(prixTexte(b))}</span></span></span>
-      <span class="liste-prix num">${esc(prixTexte(b))}</span>
+      <span class="liste-bien"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(b.type)}, réf. ${esc(b.ref)}</span><span class="liste-prix-tel num">${esc(prixTexte(b))}</span><span class="liste-mdp-tel">${mdpLigne(b)}</span></span></span>
+      <span class="liste-col-prix"><span class="liste-prix num">${esc(prixTexte(b))}</span>${mdpLigne(b)}</span>
       <span>${b.statut === "enligne" ? '<span class="sous" style="margin:0">En ligne</span>' : etatPuce(b)}</span>
     </button>`).join("");
   // Sans le menu de gauche (téléphone, tablette), les trois sites en tête, dans leur ordre : Genève, Dubaï, Marbella.

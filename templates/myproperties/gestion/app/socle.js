@@ -58,6 +58,8 @@ const lieu = (b) => b.site === "geneve" ? b.commune : (b.quartier || b.commune);
 const lieuFiltre = (b) => S.site === "tous" ? b.commune : lieu(b);
 const vignette = (b) => b.photos[0] ? (b.photos[0].vignette || b.photos[0].src) : "";
 const bienDe = (slug) => BIENS.find((b) => b.slug === slug);
+// Le mot de passe à donner pour un bien : celui d'un bien privé, sinon celui du verrou de son site s'il est verrouillé.
+const motDePasseDe = (b) => b.statut === "privee" ? b.motDePasse || "" : (REGLAGES.verrous[b.site] && b.cle) || "";
 const famille = (t) => /appartement|attique|duplex|studio|loft/i.test(t) ? "appartement" : /terrain/i.test(t) ? "terrain" : /bureau/i.test(t) ? "bureau" : /immeuble/i.test(t) ? "immeuble" : "maison";
 // Un mot de passe simple, facile à dicter, comme Alix (alix/src/acces.js) : un mot et quatre chiffres.
 const MOTS = ["Leman", "Cedre", "Rive", "Jura", "Saleve", "Bise", "Voile", "Phare", "Iris", "Ambre", "Opale", "Saphir", "Topaze", "Azur", "Nacre", "Perle",
@@ -193,6 +195,7 @@ async function charger() {
   ]);
   if (alix) lireParametres(alix.reglages);
   if (lieux) LIEUX = lieux;
+  if (acces) lireAccesBiens(acces);
   if (acces) {
     BIENS.forEach((b) => { b.motDePasse = acces.biens?.[b.slug] || ""; b.cle = acces.cles?.[b.slug] || ""; });
     if (acces.verrous) Object.assign(REGLAGES.verrous, acces.verrous);
@@ -207,3 +210,21 @@ async function charger() {
   // pour ne pas faire clignoter les cartes juste après l'arrivée.
   if (S.vue === "portefeuille") rendreNav(); else rendreGarder();
 }
+
+// Les mots de passe des biens servent une fois (Greg, 22.11.2026) : un client qui ouvre un bien brûle le sien, et le
+// serveur en crée un neuf à la lecture suivante. En revenant sur la gestion (onglet, application), on les relit ; la
+// page ne se redessine que si l'un d'eux a changé.
+function lireAccesBiens(acces) {
+  let change = false;
+  BIENS.forEach((b) => { const c = acces.cles?.[b.slug] || ""; if (b.cle !== c) { b.cle = c; change = true; } });
+  if (acces.verrous) for (const [s, v] of Object.entries(acces.verrous)) { if (REGLAGES.verrous[s] !== v) { REGLAGES.verrous[s] = v; change = true; } }
+  return change;
+}
+let relectureAcces = 0;
+function relireAcces() {
+  if (!S.pret || document.hidden || Date.now() - relectureAcces < 15000) return;
+  relectureAcces = Date.now();
+  API.acces().then((acces) => { if (acces && lireAccesBiens(acces) && !document.querySelector("#voile:not([hidden])")) rendreGarder(); }).catch(() => {});
+}
+window.addEventListener("focus", relireAcces);
+document.addEventListener("visibilitychange", relireAcces);

@@ -136,6 +136,7 @@ const A = {
     if (m.length < 6) return toast("Six caractères au moins pour le mot de passe.");
     agir(() => API.cleBien(b.slug, m), () => { b.cle = m; fermer(); fondre(".f-mdp"); rendreGarder(); toast("Nouveau mot de passe pour ce bien. L’ancien ne l’ouvre plus."); });
   },
+  "copier-acces-de": (v) => { const b = bienDe(v); if (b) copier(LIEN_SITE[b.site] + b.slug + "\nMot de passe : " + motDePasseDe(b), "Lien et mot de passe copiés."); },
   "copier-acces": () => { const b = bienDe(S.bien); copier(LIEN_SITE[b.site] + b.slug + "\nMot de passe : " + b.motDePasse, "Lien et mot de passe copiés."); },
   // Fermer ne redessine pas la page derrière : c'est ce qui la faisait scintiller.
   fermer: () => fermer(),

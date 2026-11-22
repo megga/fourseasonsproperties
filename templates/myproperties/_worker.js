@@ -43,7 +43,7 @@
 import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
 // Les mots de passe changés depuis la gestion (R2, chiffrés), avant les
 // variables de Cloudflare. Cf. gestion/acces.mjs.
-import { empreinte, lireAcces, lireOuverture, lirePorte, lireVerrou } from "./gestion/acces.mjs";
+import { brulerCle, empreinte, lireAcces, lireOuverture, lirePorte, lireVerrou } from "./gestion/acces.mjs";
 // Les demandes d'information des fiches (gestion/demandes.mjs).
 import { CHEMIN_DEMANDE, recevoirDemande } from "./gestion/demandes.mjs";
 // Le cadenas des annonces (Greg, 15.11.2026) : les biens cachés par Greg, et ses clics.
@@ -141,6 +141,8 @@ const COOKIE_PORTE = "mp_porte";
 // sinon Genève. Un cookie par bien (mp_bien_<slug>), qui n'ouvre que lui, sept jours.
 const SITE_VERROU = PORTE_SITE || "geneve";
 const PREFIXE_COOKIE_BIEN = "mp_bien_";
+// Refermer un bien ouvert d'un clic sur son cadenas (Greg, 22.11.2026) : le cookie de ce bien s'efface.
+const CHEMIN_FERMER_BIEN = "/__fermer-bien";
 
 // fspgeneva.com, l'adresse du site de Genève depuis le 16.11.2026 (Greg) ; fourseasonsproperties.ch et les autres
 // adresses de l'agence y renvoient, à la même adresse (302 le temps de la bascule, puis 301). L'API de la gestion reste servie sous l'ancien
@@ -250,6 +252,16 @@ export default {
         headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
       }), s);
     }
+    // Refermer un bien ouvert, d'un clic sur son cadenas : son cookie s'efface (et celui de son ancien slug).
+    if (url.pathname === CHEMIN_FERMER_BIEN && request.method === "POST") {
+      const slug = String((await request.json().catch(() => ({}))).slug || "");
+      if (!/^[a-z0-9-]{1,120}$/.test(slug)) return new Response(null, { status: 400 });
+      const entetes = new Headers({ "Cache-Control": "no-store" });
+      for (const nom of [slug, ...Object.entries(RENOMMES).filter(([, nouveau]) => nouveau === slug).map(([ancien]) => ancien)]) {
+        entetes.append("Set-Cookie", `${PREFIXE_COOKIE_BIEN}${nom}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+      }
+      return new Response(null, { status: 204, headers: entetes });
+    }
     if (url.pathname === CHEMIN_SORTIE) {
       const entetes = new Headers({ Location: url.pathname.startsWith(PREFIXE_MIROIR) || url.searchParams.get("l") === "en" ? "/en/" : "/", "Cache-Control": "no-store" });
       // Tout ce que la visite a ouvert : le site, la porte, le cadenas, et chaque fiche off-market (relecture du 16.11.2026).
@@ -276,7 +288,7 @@ export default {
           const ouverte = ficheDe(chemin || "");
           if (ouverte) {
             const verrou = await lireVerrou(env, SITE_VERROU);
-            if (verrou.actif && verrou.biens[ouverte] && await cookieBien(request, ouverte, verrou.biens[ouverte])) return true;
+            if (verrou.actif && await visite(request, env, ouverte)) return true;
           }
           if (SITE_PUBLIC) return porteOuverte(request, env);
           const visee = bienDe(chemin);
@@ -428,35 +440,63 @@ async function page(request, env, url) {
   const verrouille = slug || bienDuDocument(url.pathname);
   if (verrouille) {
     const verrou = await lireVerrou(env, SITE_VERROU);
-    if (verrou.actif && !(await cookieBien(request, verrouille, verrou.biens[verrouille]))) {
-      return pageAcces(env, url, slug ? url.pathname : "/property/" + verrouille, null, 401);
+    if (verrou.actif) {
+      const fin = await visite(request, env, verrouille);
+      if (!fin) return pageAcces(env, url, slug ? url.pathname : "/property/" + verrouille, null, 401);
+      return refermerA(prive(await fichier(request, env, url)), fin);
     }
-    if (verrou.actif) return prive(await fichier(request, env, url));
   }
   const reponse = await sansBiensCaches(await fichier(request, env, url), env, url);
   return marquerVerrou(request, reponse, env, url);
 }
 
-/** Le cookie du verrou pour ce bien : sous son slug, ou sous l'ancien s'il a été renommé (gestion/renommes.mjs). */
-async function cookieBien(request, slug, attendu) {
-  if (!attendu) return false;
-  for (const [ancien, nouveau] of [[slug, slug], ...Object.entries(RENOMMES)]) {
-    if (nouveau === slug && await cookieEgal(request, PREFIXE_COOKIE_BIEN + ancien, attendu)) return true;
+/** Les biens que ce visiteur a ouverts sous le verrou de ce site : { <slug>: fin } (secondes). Le cookie d'un bien
+ *  (mp_bien_<slug>, ou celui de son ancien slug, gestion/renommes.mjs) vaut tant que sa visite dure (« ouverts »). */
+function visites(request, verrou) {
+  const ouverts = {};
+  for (const morceau of (request.headers.get("Cookie") || "").split(";")) {
+    const [cle, ...reste] = morceau.trim().split("=");
+    if (!cle.startsWith(PREFIXE_COOKIE_BIEN)) continue;
+    const nom = cle.slice(PREFIXE_COOKIE_BIEN.length);
+    const slug = RENOMMES[nom] || nom;
+    const valeur = reste.join("=");
+    const trouvee = (verrou.ouverts?.[slug] || []).find((o) => egaliteConstante(valeur, o.h));
+    if (trouvee) ouverts[slug] = Math.max(ouverts[slug] || 0, trouvee.fin);
   }
-  return false;
+  return ouverts;
+}
+
+/** La fin de la visite de ce bien pour ce visiteur, ou 0. Un cookie que le verrou gardé en mémoire ne connaît pas encore
+ *  (ouvert sur une autre instance il y a moins de dix secondes) est revu sur l'état frais. */
+async function visite(request, env, slug) {
+  const fin = visites(request, await lireVerrou(env, SITE_VERROU))[slug];
+  if (fin) return fin;
+  const nom = (n) => (request.headers.get("Cookie") || "").includes(PREFIXE_COOKIE_BIEN + n + "=");
+  if (!nom(slug) && !Object.entries(RENOMMES).some(([ancien, nouveau]) => nouveau === slug && nom(ancien))) return 0;
+  return visites(request, await lireVerrou(env, SITE_VERROU, { frais: true }))[slug] || 0;
 }
 
 /** Le visiteur a ouvert au moins un bien sous le verrou de ce site (ses photos et ses vidéos lui sont servies). */
 async function unBienOuvert(request, env) {
   const verrou = await lireVerrou(env, SITE_VERROU);
   if (!verrou.actif) return false;
-  for (const morceau of (request.headers.get("Cookie") || "").split(";")) {
-    const [cle, ...reste] = morceau.trim().split("=");
-    if (!cle.startsWith(PREFIXE_COOKIE_BIEN)) continue;
-    const attendu = verrou.biens[RENOMMES[cle.slice(PREFIXE_COOKIE_BIEN.length)] || cle.slice(PREFIXE_COOKIE_BIEN.length)];
-    if (attendu && egaliteConstante(reste.join("="), attendu)) return true;
-  }
-  return false;
+  if (Object.keys(visites(request, verrou)).length) return true;
+  // Un bien ouvert sur une autre instance il y a moins de dix secondes : l'état frais, comme pour la fiche.
+  if (!(request.headers.get("Cookie") || "").includes(PREFIXE_COOKIE_BIEN)) return false;
+  return Object.keys(visites(request, await lireVerrou(env, SITE_VERROU, { frais: true }))).length > 0;
+}
+
+/** La fiche ouverte se referme d'elle-même à la fin de la visite (Greg, 22.11.2026 : « au bout de cinq minutes ») : la
+ *  page se recharge et redemande le mot de passe. */
+async function refermerA(reponse, fin) {
+  if (!(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
+  const reste = Math.max(1, fin - Math.floor(Date.now() / 1000)) * 1000;
+  const script = `<script>setTimeout(function(){location.reload();},${reste});</script>`;
+  const brut = await reponse.text();
+  const html = /<\/body>/i.test(brut) ? brut.replace(/<\/body>/i, `${script}</body>`) : brut + script;
+  const entetes = new Headers(reponse.headers);
+  entetes.delete("Content-Length");
+  return new Response(html, { status: reponse.status, headers: entetes });
 }
 
 /** Le slug du bien d'un document (/documents/<slug>-doc-…pdf), ou null. */
@@ -471,14 +511,8 @@ async function marquerVerrou(request, reponse, env, url) {
     || !(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
   const verrou = await lireVerrou(env, SITE_VERROU);
   if (!verrou.actif) return reponse;
-  // Les biens que ce visiteur a déjà ouverts : leur carte mène droit à la fiche.
-  const ouverts = [];
-  for (const morceau of (request.headers.get("Cookie") || "").split(";")) {
-    const [cle, ...reste] = morceau.trim().split("=");
-    const nom = cle.startsWith(PREFIXE_COOKIE_BIEN) ? cle.slice(PREFIXE_COOKIE_BIEN.length) : "";
-    const slug = RENOMMES[nom] || nom;
-    if (slug && /^[a-z0-9-]+$/.test(slug) && verrou.biens[slug] && egaliteConstante(reste.join("="), verrou.biens[slug])) ouverts.push(slug);
-  }
+  // Les biens que ce visiteur a ouverts, et la fin de chaque visite : leur carte mène droit à la fiche jusque-là.
+  const ouverts = Object.entries(visites(request, verrou)).filter(([slug]) => /^[a-z0-9-]+$/.test(slug)).map(([slug, fin]) => `${slug}:${fin}`);
   const html = (await reponse.text()).replace('<div class="mb-grille"', `<div class="mb-grille" data-verrou="" data-ouverts="${ouverts.join(" ")}"`);
   const entetes = new Headers(reponse.headers);
   entetes.delete("Content-Length");
@@ -595,14 +629,19 @@ async function traiteConnexion(request, env, url) {
   // Les mots de passe des biens sont courts : dix échecs en quinze minutes ferment leur porte à ce visiteur.
   if ((bien || verrouille) && await tropDEssais(request, env)) return refus("Trop d'essais. Réessayez plus tard.", 429);
   if (verrouille) {
-    const attendu = verrou.biens[verrouille] || "";
-    const biscuit = `${PREFIXE_COOKIE_BIEN}${verrouille}=${attendu}; Path=/; Max-Age=${DUREE_COOKIE}; HttpOnly; Secure; SameSite=Lax`;
+    // L'état frais : un mot de passe déjà brûlé ailleurs ne doit pas resservir.
+    const frais = await lireVerrou(env, SITE_VERROU, { frais: true });
+    const attendu = frais.biens[verrouille] || "";
     if (!attendu || !egaliteConstante(await empreinte(saisi), attendu)) {
       await noterEchec(request, env);
       return refus("Mot de passe incorrect.", 401);
     }
+    // Il sert une fois (Greg, 22.11.2026) : brûlé, il ouvre le bien cinq minutes ; la gestion en donnera un neuf.
+    const fin = await brulerCle(env, SITE_VERROU, verrouille, attendu);
+    if (!fin) return refus("Mot de passe incorrect.", 401);
+    const biscuit = `${PREFIXE_COOKIE_BIEN}${verrouille}=${attendu}; Path=/; Max-Age=${fin - Math.floor(Date.now() / 1000)}; HttpOnly; Secure; SameSite=Lax`;
     if (enJson) {
-      return new Response(JSON.stringify({ ok: true, destination }), {
+      return new Response(JSON.stringify({ ok: true, destination, fin }), {
         headers: { "Content-Type": "application/json; charset=utf-8", "Set-Cookie": biscuit, "Cache-Control": "no-store" },
       });
     }

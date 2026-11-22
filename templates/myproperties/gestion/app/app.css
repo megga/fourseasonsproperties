@@ -110,6 +110,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .liste-titre{display:block;font-size:var(--t-23);line-height:1.1;letter-spacing:-.01em}
 .sous{display:block;font-size:var(--t-13);color:var(--gris);margin-top:3px}
 .liste-prix{font-size:var(--t-23);letter-spacing:-.01em}
+/* Le mot de passe et le lien d'un bien verrouillé, sous le prix (Greg, 22.11.2026). */
+.liste-col-prix{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.liste-mdp{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:var(--t-13);color:var(--gris)}
+.liste-mdp b{font-weight:500;color:var(--nuit)}
+.liste-mdp .lien{white-space:normal;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.liste-mdp-tel{display:none}
 .vide{padding:60px 0;text-align:center;color:var(--gris)}
 
 .f-haut{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:var(--e3)}
@@ -322,7 +328,8 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
   .carte.large .carte-photo{aspect-ratio:1.14/1}
   .liste-tete{display:none}
   .liste-ligne{grid-template-columns:minmax(0,1fr) auto}
-  .liste-ligne .liste-prix{display:none}
+  .liste-ligne .liste-prix,.liste-ligne .liste-col-prix{display:none}
+  .liste-mdp-tel{display:block;margin-top:4px}
   .f-titre,.f-prix{font-size:var(--t-30)}
   .f-tete,.f-corps{grid-template-columns:minmax(0,1fr);gap:var(--e3)}
   .cote{position:static}
