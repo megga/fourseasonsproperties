@@ -91,7 +91,8 @@ export async function lireCaches(env) {
 /** Après un commit : la liste des masquées de la donnée, telle quelle. */
 export async function ecrireCaches(env, donnees) {
   if (!env.PHOTOS) return;
-  const slugs = (donnees.masquees || []).map((a) => a.slug);
+  // Un bien archivé (vendu, retiré) ne se remontre jamais par le cadenas.
+  const slugs = (donnees.masquees || []).filter((a) => !a.archivee).map((a) => a.slug);
   await env.PHOTOS.put(CLE_CACHES, new TextEncoder().encode(JSON.stringify({ slugs })),
     { httpMetadata: { contentType: "application/json" } });
   cache = { expire: Date.now() + DUREE_CACHE, valeur: new Set(slugs) };
@@ -201,6 +202,7 @@ export async function cadenasRoute(request, env, config, github) {
       if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
       // Un mandat hors marché ne passe jamais par le cadenas, dans un sens ni dans l'autre.
       if (annonce.prive) return { statut: 403, erreur: "Un mandat hors marché se gère dans la gestion." };
+      if (annonce.archivee) return { statut: 403, erreur: "Un bien archivé se gère dans la gestion." };
       apres = donnees;
       if (!masquerAnnonce(donnees, annonce, corps.verrouille)) {
         deja = true;

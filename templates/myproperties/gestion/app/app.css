@@ -43,6 +43,7 @@ em{font-style:normal;color:var(--bleu)}
 .version-bloc{max-width:760px;padding-bottom:var(--e4)}
 .version-tete{display:flex;align-items:baseline;gap:var(--e2);margin-bottom:var(--e2)}
 .nouveautes{margin:0;padding-left:1.1em;display:grid;gap:10px}
+.nouveautes .genre{font-size:var(--t-13);padding:2px 8px;border-radius:6px;background:var(--glace);color:var(--nuit);margin-right:4px;white-space:nowrap}
 
 .plan{background:var(--blanc);margin:var(--e2) var(--e2) var(--e2) 0;border-radius:6px;overflow:auto;min-width:0;position:relative}
 .barre{height:80px;box-sizing:border-box;display:flex;align-items:center;padding:0 48px}
@@ -67,6 +68,7 @@ em{font-style:normal;color:var(--bleu)}
 .puce-recherche{display:inline-flex;align-items:center;gap:10px;margin:-6px 0 18px;padding:6px 8px 6px 14px;border-radius:99px;background:var(--glace)}
 .puce-recherche button{width:22px;height:22px;border-radius:50%;border:0;background:var(--blanc);display:flex;align-items:center;justify-content:center;padding:0}
 
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .btn{height:var(--h);padding:0 22px;border:1px solid var(--nuit);border-radius:99px;background:var(--nuit);color:var(--blanc);white-space:nowrap;transition:background .3s ease-in-out,color .3s ease-in-out}
 .btn:hover{background:var(--nuit-clair)}
 .btn[disabled]{opacity:.3;cursor:default}
@@ -131,7 +133,6 @@ em{font-style:normal;color:var(--bleu)}
 .f-mdp b{font-weight:500;color:var(--nuit)}
 .f-tete{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--e5);align-items:baseline;margin-top:20px}
 .f-titre{font-size:var(--t-54);line-height:1;letter-spacing:-.02em;text-wrap:balance}
-.f-adresse{color:var(--gris);margin-top:18px}
 .f-prix{font-size:var(--t-54);line-height:1;letter-spacing:-.01em}
 .specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:var(--e4)}
 .spec{padding:18px 0}
@@ -237,6 +238,8 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .menu-deroulant .sugg span:last-child{font-size:inherit;color:var(--nuit);white-space:nowrap}
 .menu-deroulant .sugg[aria-selected="true"]{background:var(--glace);font-weight:500}
 .menu-deroulant.creation-menu .sugg{font-size:var(--t-23);padding:12px 18px}
+/* Le type de bien : les six types courants se voient sans dérouler, Immeuble et Terrain compris. */
+.menu-deroulant.creation-menu{max-height:min(420px,70vh)}
 .recap-photo{aspect-ratio:2.1/1;max-width:100%;border-radius:12px;background:var(--fond-photo) center/cover no-repeat}
 .recap-titre{font-size:var(--t-30);line-height:1.15;letter-spacing:-.01em}
 .recap{display:grid;grid-template-columns:140px minmax(0,1fr);gap:var(--e2) var(--e3);margin:0}
@@ -358,6 +361,11 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
   .f-champs{grid-template-columns:minmax(0,1fr)}
   .c1,.c2{grid-column:1 / -1}
 }
+/* La fiche d'un contact sur téléphone : les champs courts deux par deux (22.11.2026). */
+@media (max-width:560px){
+  .fenetre-contact .f-champs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fenetre-contact .c1{grid-column:span 1}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .extrait{padding:10px 14px;border-radius:14px;background:var(--glace);margin:0 0 10px;max-width:640px}
 .extrait.envoye{background:var(--sable);margin-left:auto}
@@ -370,3 +378,43 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .35s ease}
 .photo.chargee{opacity:1}
 .photo.deja{transition:none}
+
+/* Les contacts, concept A (22.11.2026) : une ligne par contact, quatre faits à l'ouverture. */
+.contacts-q{width:100%;margin:4px 0 14px}
+.contacts-filtres{margin-bottom:10px}
+.contacts-filtres .num{opacity:.6;margin-left:2px}
+.contact .rech-tete{padding:2px 0}
+.contact .rech-nom{font-size:var(--t-23)}
+.puce-relance{background:var(--nuit);color:var(--blanc)}
+.puce-en-attente,.puce-suspendue{background:var(--sable)}
+.puce-conclue{opacity:.6}
+.contact-corps{display:grid;gap:22px;margin-top:6px}
+.contact-phrase{margin-top:8px}
+.titre-contact{font-size:var(--t-54);line-height:1.05}
+@media (max-width:560px){.titre-contact{font-size:40px}}
+.contact-faits,.contact-tout{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px 22px}
+.contact-faits>div,.contact-tout>div{display:grid;gap:2px;min-width:0}
+.contact-faits .lab,.contact-tout .lab{font-size:var(--t-13);letter-spacing:.06em;text-transform:uppercase;opacity:.6}
+.contact-tout .rech-bien,.contact-tout .contacts-suite,.contact-tout .contact-envoi{grid-column:1 / -1}
+.contact-faits .val,.contact-tout .val{overflow-wrap:anywhere}
+.contact-pied{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.lien-tout,.contacts-suite{border:0;background:none;padding:6px 0;color:var(--bleu);font:inherit;cursor:pointer}
+.contacts-suite{display:block;margin:12px auto 0}
+.contacts-tete{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.contacts-tete .titre-page{margin:0}
+.contacts-nouveau .plus-signe{display:none}
+@media (max-width:560px){
+  .contacts-nouveau{width:48px;height:48px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
+  .contacts-nouveau .plus-signe{display:inline;font-size:26px;line-height:1}
+  .contacts-nouveau .plus-mot{display:none}
+}
+/* Sans la barre de recherche des biens (les Contacts), la page garde son air en haut, sur ordinateur. */
+@media (min-width:768px){#vue.sans-barre{padding-top:var(--e5)}}
+
+/* V2.3.1 (Greg, 22.11.2026) : un PDF se voit avant de partir ; le bien qu'on vient de quitter se reconnaît dans la liste. */
+.rangee-voir{border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.rangee-voir:hover b{text-decoration:underline;text-underline-offset:3px}
+.fenetre.large.apercu-pdf{max-width:1100px;width:96vw}
+.apercu{width:100%;height:72vh;border:0;border-radius:10px;background:var(--sable)}
+.quitte{background:var(--sable);transition:background 1.2s ease}
+.p-archivee{background:var(--sable);color:var(--gris)}

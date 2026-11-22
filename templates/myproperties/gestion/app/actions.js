@@ -16,19 +16,74 @@ const MIS_A_JOUR = "Le site sera à jour dans quelques minutes.";
 // Les paramètres que la page montre sans qu'Alix sache encore les appliquer : on le dit, sans faire semblant.
 const PAS_ENCORE = "Pas encore relié à Alix : ce réglage arrive avec une prochaine étape.";
 
-// La fiche d'une annonce à jour avec ses photos : la liste des fichiers telle que le serveur la connaît.
+// La fiche d'une annonce à jour avec ses photos : la liste des fichiers.
 const fichiersPhotos = (b) => b.photos.map((p) => p.id);
+// Retirer, déplacer ou mettre en couverture une photo (Greg, 22.11.2026, « ça prend un peu de temps ») : l'attente
+// est celle du serveur, qui écrit la donnée sur GitHub (une dizaine d'appels, 2,5 Mo renvoyés à chaque fois). L'écran
+// n'attend plus : la photo change de place ou disparaît tout de suite, l'envoi part derrière, dans l'ordre des gestes.
+// Le serveur reçoit la liste qu'il connaît (`confirmees`) et la nouvelle. Si un envoi échoue, les photos reviennent à
+// celles du serveur et les gestes qui attendaient derrière lui sur ce bien ne partent pas : ils avaient été faits sur
+// l'écran refusé (relecture du 22.11.2026).
+const confirmees = new Map(), enAttente = new Map(), voulues = new Map(), echecs = new Map();
+function redessinerPhotos(slug) {
+  if (S.bien !== slug) return;
+  if (!$("#voile").hidden && !S.form && $("#voile .photos-grille, #voile .depot")) ouvrirPhotos();
+  rendreGarder();
+}
 function rangerPhotos(b, nouvelle, message) {
-  // La liste lue au moment d'envoyer : un rangement en attente derrière un autre part de l'ordre à jour.
-  agir(() => API.rangerPhotos(b.slug, fichiersPhotos(bienDe(b.slug) || b), nouvelle), (r) => {
-    apres(r); S.photo = 0; fondre("#voile .photos-grille"); ouvrirPhotos(); rendreGarder(); if (message) toast(r.photos === 0 && !r.annonce?.masquee ? "Dernière photo retirée : l’annonce sort du site." : message);
+  const slug = b.slug, avant = bienDe(slug) || b, echec = echecs.get(slug) || 0;
+  if (!enAttente.get(slug)) confirmees.set(slug, avant.photos.slice());
+  enAttente.set(slug, (enAttente.get(slug) || 0) + 1);
+  const parId = new Map([...confirmees.get(slug), ...avant.photos].map((p) => [p.id, p]));
+  avant.photos = nouvelle.map((id) => parId.get(id)).filter(Boolean);
+  voulues.set(slug, avant.photos);
+  S.photo = 0; ouvrirPhotos(); rendreGarder(); if (message) toast(message);
+  const fin = () => enAttente.set(slug, enAttente.get(slug) - 1);
+  agir(async () => {
+    // Un envoi précédent a échoué depuis ce geste : il ne part pas.
+    if ((echecs.get(slug) || 0) !== echec) { fin(); return null; }
+    try { return await API.rangerPhotos(slug, confirmees.get(slug).map((p) => p.id), nouvelle); }
+    catch (e) {
+      echecs.set(slug, echec + 1); fin();
+      const b2 = bienDe(slug);
+      if (b2) { b2.photos = confirmees.get(slug).slice(); redessinerPhotos(slug); }
+      throw e;
+    }
+  }, (r) => {
+    if (!r) return;
+    fin();
+    const neuf = r.annonce ? remplacerBien(r.annonce) : null;
+    if (neuf) confirmees.set(slug, neuf.photos.slice());
+    // Un autre geste attend encore : l'écran garde ce que Greg vient de faire.
+    if (enAttente.get(slug) && neuf) neuf.photos = voulues.get(slug);
+    if (enAttente.get(slug)) return;
+    redessinerPhotos(slug);
+    if (r.photos === 0 && !r.annonce?.masquee) toast("Dernière photo retirée : l’annonce sort du site.");
   });
+}
+// Revenir d'une fiche : la liste s'ouvre sur le bien qu'on vient de quitter, pas tout en haut (Greg, 22.11.2026).
+function revenirA(slug) {
+  const el = slug && document.querySelector(`#vue [data-a="ouvrir"][data-v="${CSS.escape(slug)}"]`);
+  if (!el) return remonter();
+  el.scrollIntoView({ block: "center" });
+  el.classList.add("quitte");
+  setTimeout(() => el.classList.remove("quitte"), 1600);
 }
 
 const A = {
-  aller: (v) => { S.vue = v; S.bien = null; rendre(); remonter(); },
-  "aller-site": (v) => { S.site = v; S.lieu = ""; S.groupe = "Tous"; S.vue = "portefeuille"; S.bien = null; rendre(); remonter(); },
-  retour: () => { S.vue = "portefeuille"; S.bien = null; rendre(); remonter(); },
+  aller: (v) => { if (v === "portefeuille" && S.vue === "fiche") return A.retour(); S.vue = v; S.bien = null; rendre(); remonter(); },
+  "aller-site": (v) => {
+    if (S.vue === "fiche" && v === S.site && !estOngletStatut()) return A.retour();
+    if (estOngletStatut()) S.statut = "";
+    S.onglet = "";
+    S.site = v; S.lieu = ""; S.groupe = "Tous"; S.vue = "portefeuille"; S.bien = null; rendre(); remonter();
+  },
+  // Masqués, Archivés : tous les biens de cet état, d'un appui.
+  "aller-statut": (v) => {
+    if (S.vue === "fiche" && estOngletStatut() && S.statut === v) return A.retour();
+    Object.assign(S, { site: "tous", statut: v, onglet: v, lieu: "", trans: "", groupe: "Tous", vue: "portefeuille", bien: null }); rendre(); remonter();
+  },
+  retour: () => { const slug = S.bien; S.vue = "portefeuille"; S.bien = null; rendre(); revenirA(slug); },
   reglages: () => REGLAGES.admin ? fenetreReglages() : toast("Réservé à l’administrateur de l’agence."),
   deconnexion: () => fenetre({ titre: "Se déconnecter ?", pied: `${btnAnnuler}<button type="button" class="btn" data-a="deconnexion-ok">Se déconnecter</button>` }),
   "deconnexion-ok": () => { location.href = "/gestion/deconnexion"; },
@@ -46,9 +101,13 @@ const A = {
   visi: (v) => {
     const b = bienDe(S.bien);
     if (v === b.statut) return;
+    const cache = b.statut === "masquee" || b.statut === "archivee";
+    // Archiver : un clic, le bien sort des sites et va dans « Archivés ». Masquée, depuis les archives : il en sort.
+    if (v === "archivee") return agir(() => API.archiver(b.slug, true), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Bien archivé. Il n’est plus sur les sites et reste dans « Archivés »."); });
+    if (v === "masquee" && b.statut === "archivee") return agir(() => API.archiver(b.slug, false), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Sorti des archives. Le bien reste masqué."); });
     if (b.statut === "acompleter" && v !== "masquee") { ouvrirPhotos(); return toast("Ajoutez une première photo : l’annonce passera en ligne."); }
     if (v === "enligne") return agir(async () => {
-      let r = b.statut === "masquee" ? await API.masquer(b.slug, false) : null;
+      let r = cache ? await API.masquer(b.slug, false) : null;
       if (b.statut === "privee" || (r && r.annonce.prive)) r = await API.accesBien(b.slug, false);
       return r;
     }, (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("L’annonce revient sur le site dans quelques minutes."); });
@@ -63,7 +122,7 @@ const A = {
     // Privée d'abord, puis de retour sur le site : une annonce masquée n'est jamais publique, même un instant.
     agir(async () => {
       const r = await API.accesBien(b.slug, true, m);
-      return b.statut === "masquee" ? API.masquer(b.slug, false) : r;
+      return b.statut === "masquee" || b.statut === "archivee" ? API.masquer(b.slug, false) : r;
     }, (r) => { apres(r); bienDe(S.bien).motDePasse = m; fermer(); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Annonce privée. " + MIS_A_JOUR); });
   },
   "masquer-ok": () => agir(() => API.masquer(S.bien, true), (r) => { apres(r); fermer(); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Annonce masquée. Elle n’est plus sur les sites."); }),
@@ -87,6 +146,13 @@ const A = {
     rangerPhotos(b, l, "Nouvelle couverture. Elle devient aussi la vignette.");
   },
   "ajouter-pdf": () => $("#fichier-pdf").click(),
+  // Voir un PDF avant de l'envoyer : dans une grande fenêtre sur ordinateur, dans un onglet sur téléphone.
+  "voir-pdf": (v) => {
+    const d = bienDe(S.bien).pdf[+v], url = "documents/" + encodeURIComponent(d.fichier);
+    if (TACTILE) return window.open(url, "_blank", "noopener");
+    fenetre({ titre: esc(d.titre), large: true, cls: "apercu-pdf", corps: `<iframe class="c4 apercu" src="${url}" title="${esc(d.titre)}"></iframe>`,
+      pied: `<a class="btn btn-blanc" href="${url}" target="_blank" rel="noopener">Ouvrir dans un onglet</a><button type="button" class="btn" data-a="fermer">Fermer</button>` });
+  },
   "ajouter-video": () => $("#fichier-video").click(),
   "retirer-pdf": (v) => fenetre({ titre: "Retirer le PDF ?", sous: bienDe(S.bien).pdf[+v].titre, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="retirer-pdf-ok" data-v="${v}">Retirer</button>` }),
   "retirer-pdf-ok": (v) => agir(() => API.retirerDocument(S.bien, +v + 1), (r) => { apres(r); fermer(); fondre(".cote"); rendreGarder(); toast("PDF retiré."); }),
@@ -99,18 +165,20 @@ const A = {
       corps: `${champP("p-nom", "Nom", p.nom, "c4")}${champTel("p-tel", "Téléphone", p.tel)}${champP("p-email", "E-mail", p.email, "c4")}${champP("p-adresse", "Adresse", p.adresse, "c4")}<div class="champ c4"><label for="p-note">Note</label><textarea class="saisie" id="p-note" rows="3">${esc(p.note || "")}</textarea></div>
         <div class="champ c4"><span class="lab">Mandat</span><div class="choix-groupe">${[["direct", "En direct"], ["partage", "Partagé"]].map(([k, l]) => `<button type="button" data-a="p-mode" data-v="${k}" aria-pressed="${pa.mode === k}">${l}</button>`).join("")}</div></div>
         <div class="champ c2" data-partage${pa.mode === "direct" ? " hidden" : ""}><label for="p-agence">Agence</label><input class="saisie" id="p-agence" value="${esc(pa.agence)}"></div>
-        <div class="champ c2" data-partage${pa.mode === "direct" ? " hidden" : ""}><label for="p-agent">Agent</label><input class="saisie" id="p-agent" value="${esc(pa.agent)}"></div>`,
+        <div class="champ c2" data-partage${pa.mode === "direct" ? " hidden" : ""}><label for="p-agent">Agent</label><input class="saisie" id="p-agent" value="${esc(pa.agent)}"></div>
+        <div class="champ c2"><label for="p-commission">Commission reçue (%)</label><input class="saisie num" id="p-commission" inputmode="decimal" value="${esc(b.commission == null ? "" : String(b.commission).replace(".", ","))}" placeholder="Inconnue"></div>`,
       pied: `${btnAnnuler}<button type="button" class="btn" data-a="proprietaire-ok">Enregistrer</button>` });
   },
   "p-mode": (v, el) => { S.prop = v; el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v)); document.querySelectorAll("[data-partage]").forEach((x) => (x.hidden = v === "direct")); },
   "proprietaire-ok": () => {
     const val = (id) => $("#" + id).value.trim();
     const corps = { proprietaire: { nom: val("p-nom"), telephone: telDe("p-tel"), email: val("p-email"), adresse: val("p-adresse"), note: $("#p-note").value.trim() },
-      partage: S.prop === "partage" ? { mode: "partage", agence: val("p-agence"), agent: val("p-agent") } : { mode: "direct" } };
+      partage: S.prop === "partage" ? { mode: "partage", agence: val("p-agence"), agent: val("p-agent") } : { mode: "direct" }, commission: val("p-commission") };
     agir(() => API.enregistrerPrive(S.bien, corps), (r) => {
       const b = bienDe(r.slug);
       b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...(r.proprietaire || {}), tel: r.proprietaire?.telephone || "" };
       b.partage = { mode: "direct", agence: "", agent: "", ...(r.partage || {}) };
+      b.commission = r.commission ?? null;
       fermer(); fondre(".cote"); rendreGarder(); toast("Enregistré. Ces informations restent dans la gestion.");
     });
   },

@@ -20,7 +20,7 @@ const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).defa
 const { fabriquerHash, signer, DUREE_SESSION } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { biensPour, criteresDe, CLE_CLIENTS } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
 const { chiffresPrix, detailNombre } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
-const { fauxGithub, fauxR2, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxD1, fauxGithub, fauxR2, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const ORIGINE = "https://gestion.fourseasonsproperties.ch";
 const MDP = "mot-de-passe-de-test";
@@ -32,10 +32,11 @@ const COMPTES = [
   { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
 ];
 const R2 = fauxR2();
+const D1 = await fauxD1();
 const env = (extra = {}) => ({
   GESTION_COMPTES: JSON.stringify(COMPTES), GESTION_SECRET: SECRET, GESTION_GITHUB_TOKEN: "jeton",
   GESTION_ALIX_CLE: CLE, GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch, lea@fourseasonsproperties.ch",
-  PHOTOS: R2, ...extra,
+  PHOTOS: R2, RECHERCHES: D1, ...extra,
   ASSETS: { fetch: (r) => new Response(`CONTENU:${new URL(r.url).pathname}`) },
 });
 const alix = (email = "gl@fourseasonsgroup.ch") => ({ Authorization: `Bearer ${CLE}`, "X-Gestion-Compte": email });
@@ -83,9 +84,11 @@ cas("une recherche se crée (nom nettoyé, e-mail en minuscules)", creee.status 
 cas("le bien visé lui correspond", r1.biens.includes(cible.slug));
 cas("aucun commit : rien ne va dans le dépôt", commits() === avant);
 {
-  const brut = new TextDecoder().decode(R2.objets.get(CLE_CLIENTS).octets);
-  cas("rangée dans R2 sous acces/, chiffrée : ni le nom ni le numéro en clair",
-    CLE_CLIENTS.startsWith("acces/") && !brut.includes("Jeanne") && !brut.includes("123 45 67") && /"iv"/.test(brut));
+  // Greg, 22.11.2026 : les recherches dans leur propre base (D1), une colonne par donnée, plus dans R2.
+  const ligne = D1.sqlite.prepare("SELECT * FROM recherches WHERE id = ?").get(r1.id);
+  cas("rangée dans la base des recherches (D1), une colonne par donnée",
+    ligne?.nom === "Jeanne Martin" && ligne.telephone === "+41 79 123 45 67" && ligne.vente_location === "vente" && ligne.statut === "active"
+    && !R2.objets.has(CLE_CLIENTS));
 }
 {
   const servi = await worker.fetch(new Request(ORIGINE + "/gestion/images/acces%2Fclients.json", { headers: alix() }), env());
@@ -129,9 +132,16 @@ cas("en direct par défaut", proprio.corps.partage.mode === "direct");
 cas("la recherche de Jeanne y figure", proprio.corps.recherches.some((r) => r.id === r1.id && r.client.nom === "Jeanne Martin"));
 const partage = await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { partage: { mode: "partage", agence: "Riviera Immobilier", agent: "Marc Dupont", contact: "+41 79 555 01 01" } } });
 cas("partagé avec une agence, le propriétaire reste", partage.status === 200 && partage.corps.partage.agence === "Riviera Immobilier" && partage.corps.proprietaire.nom === "Famille Dupraz");
+// La commission reçue sur le bien (Greg, 22.11.2026) : un pourcentage, ou inconnue.
+const commission = await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { commission: "2,5" } });
+cas("la commission s'enregistre en pour cent, le reste demeure", commission.status === 200 && commission.corps.commission === 2.5 && commission.corps.partage.agence === "Riviera Immobilier");
+cas("une commission illisible est refusée", (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { commission: "beaucoup" } })).status === 400
+  && (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { commission: "150" } })).status === 400);
+cas("vide, elle redevient inconnue", (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { commission: "" } })).corps.commission === null);
+await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { commission: 3 } });
 cas("partagé sans dire avec qui, refusé", (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { partage: { mode: "partage" } } })).status === 400);
 const lu = await appel(`/api/gestion/annonces/${cible.slug}/prive`);
-cas("se relit", lu.corps.partage.agent === "Marc Dupont" && lu.corps.proprietaire.telephone === "+41 22 700 00 00");
+cas("se relit", lu.corps.partage.agent === "Marc Dupont" && lu.corps.proprietaire.telephone === "+41 22 700 00 00" && lu.corps.commission === 3);
 cas("la note sur le propriétaire se garde", lu.corps.proprietaire.note === "Rappeler en janvier");
 cas("aucun commit, et la donnée publique n'en sait rien", commits() === avant && !JSON.stringify(github.donnees()).includes("Dupraz") && !JSON.stringify(github.donnees()).includes("Riviera"));
 cas("un courtier ne lit pas le privé d'un bien qui n'est pas le sien",
@@ -147,7 +157,7 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
   const avantOctets = R2.objets.get(CLE_CLIENTS).octets;
   let refuse;
   try {
-    refuse = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "Y" }, criteres: {} }, e: env({ GESTION_SECRET: "t".repeat(40) }) })).status >= 500;
+    refuse = (await appel(`/api/gestion/annonces/${cible.slug}/prive`, { methode: "PUT", corps: { proprietaire: { nom: "Y" } }, e: env({ GESTION_SECRET: "t".repeat(40) }) })).status >= 500;
   } catch {
     refuse = true;
   }

@@ -136,6 +136,33 @@ export function fauxGithub(racine, { bouger = 0 } = {}) {
   return etat;
 }
 
+/** Une fausse base D1 : le SQLite de Node en mémoire, avec l'API de D1 (prepare, bind, first, all, run, batch). */
+export async function fauxD1() {
+  const { DatabaseSync } = await import("node:sqlite");
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  const requete = (sql, valeurs = []) => ({
+    sql,
+    bind: (...v) => {
+      if (v.length > 100) throw new Error("D1 : trop de paramètres");
+      return requete(sql, v);
+    },
+    async first() { return sqlite.prepare(sql).get(...valeurs) ?? null; },
+    async all() { return { results: sqlite.prepare(sql).all(...valeurs), success: true }; },
+    async run() { const r = sqlite.prepare(sql).run(...valeurs); return { success: true, meta: { changes: Number(r.changes) } }; },
+    executer() { return /^\s*(select|pragma)/i.test(sql) ? { results: sqlite.prepare(sql).all(...valeurs) } : { meta: { changes: Number(sqlite.prepare(sql).run(...valeurs).changes) } }; },
+  });
+  return {
+    sqlite,
+    prepare: (sql) => requete(sql),
+    // Une transaction : tout passe, ou rien, comme D1.
+    async batch(liste) {
+      sqlite.exec("BEGIN");
+      try { const r = liste.map((q) => q.executer()); sqlite.exec("COMMIT"); return r; } catch (e) { sqlite.exec("ROLLBACK"); throw e; }
+    },
+  };
+}
+
 /** Un faux bucket R2 : put, get (et ses plages), head, delete, en mémoire. */
 export function fauxR2() {
   const objets = new Map();

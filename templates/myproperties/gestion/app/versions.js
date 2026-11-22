@@ -1,6 +1,41 @@
 // Les versions de la gestion (Julien, 20.11.2026) : le numéro en petit sous Réglages et Déconnexion, et la page qui
 // dit, pour chacune, sa date et ce qui a changé. Une version de plus : une entrée en tête de la liste.
+// Chaque changement dit sa nature, comme les notes de version des logiciels (Julien, 22.11.2026) : [genre, texte],
+// genre « Nouveauté », « Amélioration » ou « Correction ». Les versions d'avant n'en ont pas.
 const VERSIONS = [
+  {
+    numero: "V2.3.1",
+    date: "22 novembre 2026",
+    changements: [
+      ["Nouveauté", "Archiver un bien vendu ou retiré de la vente, d’un clic sur sa fiche : il sort des sites et reste dans la gestion."],
+      ["Nouveauté", "Deux onglets dans le menu de gauche, « Masqués » et « Archivés » : un appui montre directement ces biens."],
+      ["Nouveauté", "La commission reçue sur un bien, en pour cent, avec le propriétaire et le partage ; « Inconnue » si on ne s’en souvient pas."],
+      ["Nouveauté", "Un PDF ajouté dans « Documents » se voit dans la gestion avant de l’envoyer."],
+      ["Amélioration", "Le portefeuille s’ouvre en liste, les derniers biens enregistrés en premier."],
+      ["Amélioration", "En sortant d’un bien, la liste revient sur ce bien, plus tout en haut."],
+      ["Amélioration", "Retirer une photo, la déplacer ou la mettre en couverture se voit tout de suite ; l’enregistrement suit sans faire attendre."],
+      ["Amélioration", "Plus de champ « Accroche » : le titre et la description suffisent."],
+      ["Amélioration", "Plus de pastille « Anglais traduit automatiquement » dans les textes : la traduction se fait toujours, sans le dire."],
+      ["Amélioration", "L’adresse n’est plus sous le titre du bien ; elle se saisit dans « Le bien »."],
+      ["Nouveauté", "Sur les trois sites, un menu « Type » à côté de Prix et Trier : villas, appartements, attiques, immeubles, terrains, seulement ceux du site."],
+      ["Amélioration", "Immeuble et Terrain en tête des types de bien, à côté des maisons et des appartements, et traduits en anglais sur le site."],
+      ["Correction", "« Les plus récents » trie enfin par date d’ajout : avant, il ne changeait rien."],
+      ["Correction", "L’accroche du site suit maintenant la description : une ancienne accroche, écrite à la main, est remplacée au prochain enregistrement."],
+      ["Correction", "Un contact avec un ancien budget minimum s’enregistre de nouveau quand on baisse son budget maximum."],
+      ["Correction", "Choisir « Masquées » dans les filtres d’un site garde le site affiché ; seul l’onglet du menu montre tous les biens masqués."],
+    ],
+  },
+  {
+    numero: "V2.3.0",
+    date: "22 novembre 2026",
+    changements: [
+      ["Nouveauté", "Les recherches deviennent les Contacts : une ligne par contact avec la date de relance, une recherche par nom ou commune, des filtres (à relancer, actifs, en attente, suspendus, conclus) et une fiche courte."],
+      ["Nouveauté", "Les recherches des clients dans leur propre base, avec toutes les colonnes de Greg : prénom, contact direct ou apporteur, quartiers, chalet, hôtel, parcelle, salles de bains, parking et garage."],
+      ["Nouveauté", "Le budget idéal et le budget maximum ; si le client est prêt à rénover, le budget hors rénovation et celui des travaux."],
+      ["Nouveauté", "Les critères indispensables et rédhibitoires, le délai d’acquisition, le financement et l’off-market."],
+      ["Nouveauté", "Le suivi de chaque recherche : son statut, le dernier contact, la date de relance, les biens envoyés et le retour du client."],
+    ],
+  },
   {
     numero: "V2.2.1",
     date: "22 novembre 2026",
@@ -44,6 +79,6 @@ function vueVersions() {
   return `<h1 class="titre-page"><em>Versions</em></h1>
   ${VERSIONS.map((v) => `<section class="version-bloc">
     <div class="version-tete"><h2 class="grand">${esc(v.numero)}</h2><span class="sous">${esc(v.date)}</span></div>
-    <ul class="nouveautes">${v.changements.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+    <ul class="nouveautes">${v.changements.map((c) => (Array.isArray(c) ? `<li><span class="genre">${esc(c[0])}</span> ${esc(c[1])}</li>` : `<li>${esc(c)}</li>`)).join("")}</ul>
   </section>`).join("")}`;
 }

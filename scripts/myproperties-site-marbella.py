@@ -200,10 +200,10 @@ def biens_du_site():
 
 
 def biens_caches():
-    """Les biens masqués de ce site (pas les mandats hors marché, qui n'ont jamais de carte)."""
+    """Les biens masqués de ce site (pas les mandats hors marché, qui n'ont jamais de carte, ni les archivés)."""
     masquees = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8")).get("masquees") or []
     du_site = (lambda a: a["localite_slug"] not in ("marbella", "dubai")) if PRINCIPAL else (lambda a: a["localite_slug"] == DESTINATION)
-    return [a for a in masquees if du_site(a) and a.get("photos") and not a.get("prive")]
+    return [a for a in masquees if du_site(a) and a.get("photos") and not a.get("prive") and not a.get("archivee")]
 
 
 def par_prix(biens):
@@ -345,7 +345,7 @@ def accueil(relatif, biens, langue):
     soup.body.append(BeautifulSoup(f"""
 <div class="mb-haut">
 <header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>
-{TRI.barre(langue, SITE["devise"])}
+{TRI.barre(langue, SITE["devise"], TRI.types_de(a for a in biens if not a.get("prive")))}
 </div>{bienvenue(langue, prefixe)}
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>

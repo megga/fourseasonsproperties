@@ -15,7 +15,7 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { fauxGithub, fauxR2, fauxGemini, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxD1, fauxGithub, fauxR2, fauxGemini, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const HOTE = "https://gestion.fourseasonsproperties.ch";
 const EMAIL = "essai@telephone.test";
@@ -23,11 +23,12 @@ const MDP = "mot-de-passe-du-parcours";
 const gh = fauxGithub(RACINE);
 fauxGemini();
 const R2 = fauxR2();
+const D1 = await fauxD1();
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
   ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
 const env = {
   GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: EMAIL, role: "admin", hash: await fabriquerHash(MDP) }]),
-  GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2,
+  GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2, RECHERCHES: D1,
   ASSETS: {
     fetch(requete) {
       let p = decodeURIComponent(new URL(requete.url).pathname);
@@ -98,7 +99,7 @@ try {
   await page.fill('input[name="email"]', EMAIL);
   await page.fill('input[name="pass"]', MDP);
   await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').tap()]);
-  await page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte").length > 0);
+  await page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".liste-ligne").length > 0);
   cas("Genève à l'arrivée, avec le nombre de biens de chaque site", (await page.textContent("h1.titre-page")).trim() === "Genève"
     && /Genève\s*\d+/.test(await page.textContent(".villes")) && /Marbella\s*\d+/.test(await page.textContent(".villes")));
   cas("les champs en 16 px : pas de zoom à la saisie", await page.evaluate(() => getComputedStyle(document.querySelector("#q")).fontSize === "16px"));

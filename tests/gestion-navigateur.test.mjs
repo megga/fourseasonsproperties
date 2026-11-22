@@ -16,7 +16,7 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { fauxGithub, fauxR2, fauxGemini, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxD1, fauxGithub, fauxR2, fauxGemini, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const HOTE = "https://gestion.fourseasonsproperties.ch";
 const EMAIL = "essai@navigateur.test";
@@ -24,11 +24,12 @@ const MDP = "mot-de-passe-du-parcours";
 const gh = fauxGithub(RACINE);
 fauxGemini();
 const R2 = fauxR2();
+const D1 = await fauxD1();
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
   ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
 const env = {
   GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: EMAIL, role: "admin", hash: await fabriquerHash(MDP) }]),
-  GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2,
+  GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2, RECHERCHES: D1,
   ASSETS: {
     fetch(requete) {
       let p = decodeURIComponent(new URL(requete.url).pathname);
@@ -80,7 +81,9 @@ const page = await navigateur.newPage({ viewport: { width: 1440, height: 900 } }
 const erreurs = [];
 page.on("pageerror", (e) => erreurs.push(e.message));
 const toast = async (texte) => { await page.locator("#toast", { hasText: texte }).waitFor({ timeout: 8000 }); return true; };
-const pret = () => page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte, .vide").length > 0);
+const pret = () => page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte, .liste-ligne, .vide").length > 0);
+// Les gestes envoyés au serveur sont tous partis (le rangement des photos n'attend plus le serveur pour s'afficher).
+const calme = () => page.waitForFunction(() => !document.body.classList.contains("occupe"));
 
 try {
   console.log("Connexion et arrivée");
@@ -91,6 +94,14 @@ try {
   await pret();
   cas("à la connexion, Greg arrive sur Genève", (await page.textContent("h1.titre-page")).trim() === "Genève");
   cas("seulement les biens de Genève", await page.evaluate(() => filtrer().every((b) => b.site === "geneve")));
+  // V2.3.1 (Greg, 22.11.2026) : la liste par défaut, les derniers biens enregistrés en premier.
+  const derniere = donnees().annonces.filter((a) => a.localite_slug !== "marbella" && a.localite_slug !== "dubai").at(-1).slug;
+  cas("la liste, pas la grille, à l'ouverture", await page.locator("#vue .liste-ligne").count() > 0 && await page.locator("#vue .carte").count() === 0);
+  cas("« Les plus récents » : le dernier bien enregistré en tête", (await page.getAttribute("#vue .liste-ligne", "data-v")) === derniere);
+  await page.evaluate(() => { S.tri = "prix"; rendre(); });
+  const enTetePrix = await page.getAttribute("#vue .liste-ligne", "data-v");
+  await page.evaluate(() => { S.tri = "recent"; rendre(); });
+  cas("…et le tri change bien l'ordre", enTetePrix !== derniere && (await page.getAttribute("#vue .liste-ligne", "data-v")) === derniere);
 
   console.log("La version");
   cas("le numéro de version est sous Réglages et Déconnexion", (await page.textContent("#version")).trim() === await page.evaluate(() => VERSIONS[0].numero) && /^V\d+\.\d+\.\d+$/.test((await page.textContent("#version")).trim()));
@@ -162,16 +173,64 @@ try {
 
   console.log("Une fiche et Modifier");
   const slug = await page.evaluate(() => BIENS.find((b) => b.site === "geneve" && b.statut === "enligne" && b.photos.length > 2).slug);
-  await page.click(`.carte[data-v="${slug}"]`);
+  await page.click(`#vue [data-a="ouvrir"][data-v="${slug}"]`);
   await page.waitForSelector(".f-titre");
   cas("la fiche s'ouvre", (await page.textContent(".f-titre")).length > 5);
+  cas("l'adresse n'est plus sous le titre", await page.locator(".f-tete .f-adresse").count() === 0 && !(await page.textContent(".f-tete")).includes(donnees().annonces.find((a) => a.slug === slug).adresse));
   await page.click('[data-a="modifier"]');
   await page.click('[data-a="partie-form"][data-v="textes"]');
+  cas("plus de champ « Accroche »", await page.locator("#ch-accroche").count() === 0 && await page.locator("#ch-description").count() === 1);
   await page.fill("#ch-titre", "Titre changé dans le navigateur");
   await page.click("#form-ok");
   await toast("Enregistré");
   cas("le titre s'enregistre", donnees().annonces.find((a) => a.slug === slug).titre === "Titre changé dans le navigateur");
   cas("la fiche montre le nouveau titre", (await page.textContent(".f-titre")) === "Titre changé dans le navigateur");
+  const premiere = await page.evaluate((x) => { const p = bienDe(x).description.find((d) => typeof d === "string") || ""; return p; }, slug);
+  cas("l'ancienne accroche est remplacée par le début de la description", premiere.startsWith(donnees().annonces.find((a) => a.slug === slug).accroche));
+
+  console.log("Commission, PDF, retour, archives");
+  await page.click('[data-a="panneau"][data-v="Propriétaire"]').catch(() => {});
+  await page.click('[data-a="proprietaire"]');
+  await page.fill("#p-commission", "2,5");
+  await page.click('[data-a="proprietaire-ok"]');
+  await toast("Enregistré");
+  cas("la commission reçue s'enregistre et se lit sur la fiche", (await page.textContent(".fiche-proprio")).includes("2,5 %"));
+  const avecPdf = await page.evaluate(() => (BIENS.find((b) => b.pdf.length) || {}).slug);
+  if (avecPdf) {
+    await page.evaluate((x) => A.ouvrir(x), avecPdf);
+    await page.waitForSelector(".f-titre");
+    await page.click('[data-a="panneau"][data-v="Documents"]').catch(() => {});
+    await page.click('[data-a="voir-pdf"][data-v="0"]');
+    cas("un PDF se voit dans la gestion avant de l'envoyer", /^documents\/.+\.pdf$/.test(await page.getAttribute("#voile iframe.apercu", "src")));
+    await page.click('#voile [data-a="fermer"]');
+    await page.evaluate((x) => A.ouvrir(x), slug);
+    await page.waitForSelector(".f-titre");
+  }
+  await page.click('[data-a="retour"]');
+  cas("en sortant d'un bien, la liste est sur ce bien, pas tout en haut", await page.evaluate((x) => {
+    const el = document.querySelector(`#vue [data-a="ouvrir"][data-v="${x}"]`), r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight && (document.querySelector("#plan").scrollTop > 0 || scrollY > 0);
+  }, slug));
+  const aArchiver = await page.evaluate((x) => BIENS.find((b) => b.site === "geneve" && b.statut === "enligne" && b.photos.length && b.slug !== x).slug, slug);
+  await page.evaluate((x) => A.ouvrir(x), aArchiver);
+  await page.waitForSelector(".f-titre");
+  await page.click('[data-a="visi"][data-v="archivee"]');
+  await toast("archivé");
+  cas("Archiver, d'un clic : le bien sort du site et reste dans la gestion", (donnees().masquees || []).some((a) => a.slug === aArchiver && a.archivee));
+  await page.click('[data-a="retour"]');
+  cas("il n'est plus dans Genève", await page.locator(`#vue [data-v="${aArchiver}"]`).count() === 0);
+  await page.click('#nav [data-a="aller-statut"][data-v="archivee"]');
+  cas("l'onglet « Archivés » le montre directement", (await page.textContent("h1.titre-page")).trim() === "Archivés" && await page.locator(`#vue [data-v="${aArchiver}"]`).count() === 1);
+  await page.click('#nav [data-a="aller-statut"][data-v="masquee"]');
+  await page.click('#nav [data-a="aller-site"][data-v="dubai"]');
+  await page.evaluate(() => { S.statut = "masquee"; rendre(); });
+  cas("le filtre « Masquées » d'un site ne devient pas l'onglet", (await page.textContent("h1.titre-page")).trim() === "Dubaï"
+    && await page.locator('#nav [data-a="aller-statut"][aria-current]').count() === 0);
+  await page.click('#nav [data-a="aller-statut"][data-v="masquee"]');
+  cas("l'onglet « Masqués » montre les biens masqués", (await page.textContent("h1.titre-page")).trim() === "Masqués" && await page.evaluate(() => filtrer().every((b) => b.statut === "masquee")));
+  await page.click('#nav [data-a="aller-site"][data-v="geneve"]');
+  await page.evaluate((x) => A.ouvrir(x), slug);
+  await page.waitForSelector(".f-titre");
 
   console.log("Les photos");
   const avant = donnees().annonces.find((a) => a.slug === slug).photos.length;
@@ -179,9 +238,33 @@ try {
   await page.setInputFiles("#fichier-photos", { name: "salon.jpg", mimeType: "image/jpeg", buffer: Buffer.from([...JPEG, ...new Array(64).fill(0)]) });
   await toast("photo ajoutée");
   cas("une photo s'ajoute", donnees().annonces.find((a) => a.slug === slug).photos.length === avant + 1);
+  const seconde = donnees().annonces.find((a) => a.slug === slug).photos[1][0];
   await page.click('#voile [data-a="photo-couverture"][data-v="1"]');
   await toast("Nouvelle couverture");
-  cas("une autre photo passe en couverture", donnees().annonces.find((a) => a.slug === slug).photos.length === avant + 1);
+  await calme();
+  // Retirer une photo ne fait plus attendre le serveur : elle disparaît tout de suite, l'envoi suit.
+  const grille = () => page.locator("#voile .photo-carte").count();
+  const avantRetrait = await grille();
+  const tRetrait = Date.now();
+  await page.click('#voile [data-a="photo-retirer"][data-v="2"]');
+  const immediat = (await grille()) === avantRetrait - 1, duree = Date.now() - tRetrait;
+  await calme();
+  cas(`une photo retirée disparaît tout de suite (${duree} ms), et le serveur suit`, immediat && duree < 300 && donnees().annonces.find((a) => a.slug === slug).photos.length === avant);
+  // Un envoi refusé : les photos reviennent, et le geste qui attendait derrière ne part pas.
+  const avantEchec = donnees().annonces.find((a) => a.slug === slug).photos.map((p) => p[0]).join("|");
+  let refuser = true;
+  await page.route("**/api/gestion/annonces/*/photos", async (route) => {
+    if (route.request().method() === "PUT" && refuser) { refuser = false; await new Promise((r) => setTimeout(r, 300)); return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ erreur: "Les photos de l'annonce ont changé entre-temps : relisez-les." }) }); }
+    return route.continue();
+  });
+  await page.click('#voile [data-a="photo-retirer"][data-v="2"]');
+  await page.click('#voile [data-a="photo-couverture"][data-v="3"]');
+  await calme();
+  await page.unroute("**/api/gestion/annonces/*/photos");
+  cas("un rangement refusé : l'écran revient, le geste suivant ne part pas",
+    donnees().annonces.find((a) => a.slug === slug).photos.map((p) => p[0]).join("|") === avantEchec
+    && await page.evaluate((x) => bienDe(x).photos.map((p) => p.id).join("|"), slug) === avantEchec);
+  cas("une autre photo passe en couverture", donnees().annonces.find((a) => a.slug === slug).photos[0][0] === seconde);
   await page.click('#voile [data-a="fermer"]');
 
   console.log("Une nouvelle annonce");
@@ -197,7 +280,6 @@ try {
   await page.fill("#ch-surface", "420");
   await page.click("#form-ok");
   await page.fill("#ch-titre", "Villa d'architecte au calme");
-  await page.fill("#ch-accroche", "Une villa lumineuse entourée de verdure.");
   await page.click("#ch-description");
   await page.keyboard.type("Un premier paragraphe.");
   await page.click("#form-ok");
@@ -209,6 +291,7 @@ try {
   const creee = [...donnees().annonces, ...(donnees().masquees || [])].find((a) => a.titre === "Villa d'architecte au calme");
   cas("l'annonce est créée à Vandœuvres, en villa, au bon prix", !!creee && creee.localite === "Vandœuvres" && creee.categorie === "Villa" && /6’500’000/.test(creee.prix));
   cas("sa fiche s'ouvre", (await page.textContent(".f-titre")) === "Villa d'architecte au calme");
+  cas("sans champ « Accroche », le site garde la première phrase de la description", creee.accroche === "Un premier paragraphe.");
 
   console.log("Les cas relevés à la relecture");
   const ouvrirFiche = async (slugFiche) => { await page.evaluate((x) => A.ouvrir(x), slugFiche); await page.waitForSelector(".f-titre"); };
@@ -268,7 +351,6 @@ try {
   await page.fill("#ch-montant", "4200000");
   await page.click("#form-ok");
   await page.fill("#ch-titre", "Chalet face au Mont-Blanc");
-  await page.fill("#ch-accroche", "Un chalet au pied des pistes.");
   await page.click("#ch-description");
   await page.keyboard.type("Un chalet de caractère.");
   await page.click("#form-ok");
@@ -288,7 +370,6 @@ try {
   await page.fill("#ch-montant", "2100000");
   await page.click("#form-ok");
   await page.fill("#ch-titre", "Appartement aux photos refusées");
-  await page.fill("#ch-accroche", "Un appartement lumineux.");
   await page.click("#ch-description");
   await page.keyboard.type("Un paragraphe.");
   await page.click("#form-ok");
@@ -308,6 +389,29 @@ try {
   cas("légende : enregistrée, et la fenêtre reste fermée", await page.evaluate(() => document.querySelector("#voile").hidden)
     && [...donnees().annonces, ...(donnees().masquees || [])].find((a) => a.slug === slug).photos[0][1] === "La façade au soleil couchant");
 
+  console.log("Les contacts");
+  await page.evaluate(() => A.aller("recherches"));
+  await page.click('[data-a="recherche-form"]');
+  cas("la fiche d'un nouveau contact montre l'essentiel, le reste replié",
+    await page.locator("#r-prenom").isVisible() && await page.locator("#r-relance").isVisible() && !(await page.locator("#r-quartiers").isVisible()));
+  await page.click('[data-a="r-plus"]');
+  cas("« Plus de critères » montre les autres colonnes", await page.locator("#r-quartiers").isVisible() && !(await page.locator("#r-travaux").isVisible()));
+  await page.click('[data-k="reno"][data-v="oui"]');
+  cas("prêt à rénover : ses deux budgets apparaissent", await page.locator("#r-travaux").isVisible());
+  await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-communes", "Cologny"); await page.fill("#r-max", "9000000");
+  await page.click('[data-k="types"][data-v="villa"]');
+  await page.click('[data-a="recherche-ok"]');
+  await page.locator(".contact-faits").waitFor();
+  cas("ouvert, le contact a sa page : lui seul, quatre faits au plus, le reste derrière « Tout voir »",
+    (await page.textContent("h1.titre-page")).trim() === "Jeanne Martin" && await page.locator(".contact").count() === 0
+    && await page.locator(".contact-faits > div").count() <= 4 && await page.locator(".contact-tout").count() === 0
+    && await page.locator('.contact-pied [data-a="recherche-suppr"]').count() === 1);
+  await page.click('[data-a="c-retour"]');
+  await page.locator(".contact").first().waitFor();
+  cas("« ← Contacts » ramène à la liste : son nom et une phrase courte", /Jeanne Martin/.test(await page.textContent(".contact .rech-nom")) && /Villa à Cologny, 9 M CHF/.test(await page.textContent(".contact .rech-tete .sous")));
+  await page.fill("#contacts-q", "zzz");
+  cas("la recherche filtre la liste et cache les filtres", /Aucun contact ne correspond/.test(await page.textContent("#contacts-liste")) && await page.locator(".contacts-filtres").isHidden());
+  await page.fill("#contacts-q", "");
   console.log("Les réglages et les paramètres d'Alix");
   await page.click('.rail-liens [data-a="reglages"]');
   await page.click('#voile [data-a="porte"][data-k="marbella"][data-v="ferme"]');

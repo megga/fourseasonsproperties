@@ -31,6 +31,8 @@ const API = (() => {
     creer: (champs) => appeler("POST", "/annonces", { champs }),
     supprimer: (slug) => appeler("DELETE", bien(slug)),
     masquer: (slug, masquee) => appeler("PUT", bien(slug) + "/visibilite", { masquee }),
+    // Un bien vendu ou retiré : hors des sites, rangé dans « Archivés » ; false le remet parmi les masqués.
+    archiver: (slug, archivee) => appeler("PUT", bien(slug) + "/visibilite", { archivee }),
     accesBien: (slug, prive, motDePasse) => appeler("PUT", bien(slug) + "/acces", { prive, motDePasse: motDePasse || "" }),
     // Les photos par lots de dix : un commit par lot. Chacune peut porter sa légende.
     async ajouterPhotos(slug, fichiers, progres, legendes) {

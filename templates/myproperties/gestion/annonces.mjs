@@ -173,6 +173,8 @@ export function creerAnnonce(donnees, champs, session) {
     categorie_slug: categorieSlug,
     transaction,
     courtier,
+    // Le jour et l'heure de l'ajout : la gestion montre les derniers biens enregistrés en premier (Greg, 22.11.2026).
+    ajoutee: new Date().toISOString(),
     en: {
       titre: "",
       adresse: adresseEn,
@@ -225,10 +227,12 @@ export function trouverAnnonce(donnees, slug) {
   return masquee ? { annonce: masquee, masquee: true } : { annonce: null, masquee: false };
 }
 
-/** Masque ou affiche l'annonce. Rend false si elle était déjà dans cet état. */
+/** Masque ou affiche l'annonce. Rend false si elle était déjà dans cet état.
+ *  Afficher une annonce archivée la sort aussi des archives. */
 export function masquerAnnonce(donnees, annonce, masquer) {
   const dedans = (liste) => (liste || []).includes(annonce);
   if (masquer ? dedans(donnees.masquees) : dedans(donnees.annonces)) return false;
+  if (!masquer) delete annonce.archivee;
   if (masquer) {
     donnees.annonces = donnees.annonces.filter((a) => a !== annonce);
     donnees.masquees = [...(donnees.masquees || []), annonce];
@@ -238,6 +242,22 @@ export function masquerAnnonce(donnees, annonce, masquer) {
   }
   if (!donnees.masquees.length) delete donnees.masquees;
   resumesAnglais(donnees);
+  return true;
+}
+
+// ─── Archiver ────────────────────────────────────────────────────
+//
+// Un bien vendu ou retiré de la vente (Greg, 22.11.2026) : il sort des sites
+// comme une annonce masquée (il va dans « masquees », marqué « archivee »),
+// mais le cadenas ne le remontre jamais, et la gestion le range à part.
+
+/** Archive l'annonce, ou la sort des archives (elle reste alors masquée). Rend false si rien ne change. */
+export function archiverAnnonce(donnees, annonce, archiver) {
+  if (!!annonce.archivee === archiver) return false;
+  if (archiver) {
+    masquerAnnonce(donnees, annonce, true);
+    annonce.archivee = true;
+  } else delete annonce.archivee;
   return true;
 }
 

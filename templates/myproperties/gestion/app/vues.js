@@ -1,19 +1,20 @@
 /* Navigation */
-const ICONES = { portefeuille: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', recherches: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', alix: '<path d="M4 5h16v11H9l-5 4z"/>', reglages: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', plus: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>' };
+const ICONES = { portefeuille: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', recherches: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', alix: '<path d="M4 5h16v11H9l-5 4z"/>', reglages: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', plus: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>' };
 function rendreNav() {
   $("#version").textContent = VERSIONS[0].numero;
   const v = S.vue === "fiche" ? "portefeuille" : S.vue;
   const cur = (ok) => ok ? ' aria-current="page"' : "";
-  const n = (s) => BIENS.filter((b) => s === "tous" || b.site === s).length;
+  const n = (s) => BIENS.filter((b) => b.statut !== "archivee" && (s === "tous" || b.site === s)).length, onglet = v === "portefeuille" && estOngletStatut();
   $("#nav").innerHTML = `<div class="nav-tete">Biens</div>
-    <button type="button" data-a="aller-site" data-v="tous"${cur(v === "portefeuille" && S.site === "tous")}><span class="barre-active"></span>Portefeuille<sup class="num">${n("tous")}</sup></button>
-    ${SITES.map(([s, nom]) => `<button type="button" class="sous" data-a="aller-site" data-v="${s}"${cur(v === "portefeuille" && S.site === s)}><span class="barre-active"></span>${nom}<sup class="num">${n(s)}</sup></button>`).join("")}
+    <button type="button" data-a="aller-site" data-v="tous"${cur(v === "portefeuille" && S.site === "tous" && !onglet)}><span class="barre-active"></span>Portefeuille<sup class="num">${n("tous")}</sup></button>
+    ${SITES.map(([s, nom]) => `<button type="button" class="sous" data-a="aller-site" data-v="${s}"${cur(v === "portefeuille" && S.site === s && !onglet)}><span class="barre-active"></span>${nom}<sup class="num">${n(s)}</sup></button>`).join("")}
+    ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" data-a="aller-statut" data-v="${k}"${cur(onglet && S.statut === k)}><span class="barre-active"></span>${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
     <div class="nav-tete">Clients</div>
-    <button type="button" data-a="aller" data-v="recherches"${cur(v === "recherches")}><span class="barre-active"></span>Recherches<sup class="num">${RECHERCHES.length}</sup></button>
+    <button type="button" data-a="aller" data-v="recherches"${cur(v === "recherches")}><span class="barre-active"></span>Contacts<sup class="num">${RECHERCHES.length}</sup></button>
     <div class="nav-tete">Alix</div>
     <button type="button" data-a="aller" data-v="alix"${cur(v === "alix")}><span class="barre-active"></span>Activité</button>
     <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>`;
-  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Recherches", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["plus", "Plus", "plus", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "plus" && ["parametres", "versions"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
+  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["plus", "Plus", "plus", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "plus" && ["parametres", "versions"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
 }
 
 /* Portefeuille */
@@ -25,10 +26,11 @@ function selectsFiltres(id, avecLieu = true) {
   const cls = id === "f" ? "" : ' class="saisie"';
   return `${avecLieu ? `<select id="${id}-lieu" data-c="lieu"${cls} aria-label="Commune">${options(S.lieu, [["", S.site === "dubai" || S.site === "marbella" ? "Tous les quartiers" : "Toutes les communes"], ...lieux.map((x) => [x, x])])}</select>` : ""}
     <select id="${id}-trans" data-c="trans"${cls} aria-label="Transaction">${options(S.trans, [["", "Vente et location"], ["vente", "À vendre"], ["location", "À louer"]])}</select>
-    <select id="${id}-statut" data-c="statut"${cls} aria-label="Visibilité">${options(S.statut, [["", "Toutes les visibilités"], ["enligne", "En ligne (" + nSt("enligne") + ")"], ["privee", "Privées (" + nSt("privee") + ")"], ["masquee", "Masquées (" + nSt("masquee") + ")"], ["acompleter", "Sans photo (" + nSt("acompleter") + ")"]])}</select>
+    <select id="${id}-statut" data-c="statut"${cls} aria-label="Visibilité">${options(S.statut, [["", "Toutes les visibilités"], ["enligne", "En ligne (" + nSt("enligne") + ")"], ["privee", "Privées (" + nSt("privee") + ")"], ["masquee", "Masquées (" + nSt("masquee") + ")"], ["archivee", "Archivées (" + nSt("archivee") + ")"], ["acompleter", "Sans photo (" + nSt("acompleter") + ")"]])}</select>
     <select id="${id}-tri" data-c="tri"${cls} aria-label="Trier">${options(S.tri, [["recent", "Les plus récents"], ["prix", "Prix décroissant"], ["surface", "Surface décroissante"]])}</select>`;
 }
-const portee = () => BIENS.filter((b) => S.site === "tous" || b.site === S.site);
+// Les archivés (vendus, retirés) ne se montrent que dans leur onglet.
+const portee = () => BIENS.filter((b) => (S.site === "tous" || b.site === S.site) && (b.statut !== "archivee" || S.statut === "archivee"));
 function filtrer() {
   const q = plat(S.q.trim());
   let l = (q ? BIENS : portee()).filter((b) => (q || S.groupe === "Tous" || GROUPES[b.type] === S.groupe)
@@ -36,16 +38,18 @@ function filtrer() {
     && (!q || plat([b.titre, b.ref, b.commune, b.quartier, b.adresse, b.type].join(" ")).includes(q)));
   const chf = (b) => b.montant == null ? null : b.montant * TAUX[b.devise];
   if (S.tri === "prix") l = [...l].sort((a, b) => { const x = chf(a), y = chf(b); if (x == null) return 1; if (y == null) return -1; return y - x; });
+  // Les plus récents : les derniers biens enregistrés en premier (avant, l'ordre de la donnée restait tel quel).
+  if (S.tri === "recent") l = [...l].sort((a, b) => b.ajoutee.localeCompare(a.ajoutee) || b.ordre - a.ordre);
   if (S.tri === "surface") l = [...l].sort((a, b) => (b.surface || 0) - (a.surface || 0));
   return l;
 }
 function vuePortefeuille() {
   if (!S.pret) return `<h1 class="titre-page"><em>${S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</em></h1>`;
   const p = portee(), q = S.q.trim();
-  const groupes = ["Tous", ...[...new Set(p.map((b) => GROUPES[b.type]))].filter(Boolean)];
+  const groupes = ["Tous", ...[...new Set(p.filter((b) => !estOngletStatut() || b.statut === S.statut).map((b) => GROUPES[b.type]))].filter(Boolean)];
   if (!groupes.includes(S.groupe)) S.groupe = "Tous";
   const l = filtrer();
-  const titre = q ? "Recherche" : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site];
+  const titre = q ? "Recherche" : estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site];
   const cartes = l.map((b, i) => { const large = i === 0 && !q && l.length > 2; return `<button type="button" class="carte${large ? " large" : ""}" data-a="ouvrir" data-v="${b.slug}">
       <div class="carte-photo">${photo(large && b.photos[0] ? b.photos[0].src : vignette(b), i < 6)}${b.photos.length ? "" : '<span class="carte-vide">Ajoutez une première photo</span>'}${etatPuce(b, "etat")}</div>
       <div class="carte-prix num">${esc(prixTexte(b))}</div>
@@ -58,7 +62,7 @@ function vuePortefeuille() {
       <span>${b.statut === "enligne" ? '<span class="sous" style="margin:0">En ligne</span>' : etatPuce(b)}</span>
     </button>`).join("");
   // Sans le menu de gauche (téléphone, tablette), les trois sites en tête, dans leur ordre : Genève, Dubaï, Marbella.
-  const villes = q ? "" : `<div class="choix-groupe villes" role="group" aria-label="Sites">${[...SITES, ["tous", "Tout"]].map(([s, nom]) => `<button type="button" data-a="aller-site" data-v="${s}" aria-pressed="${S.site === s}">${nom}<sup class="num">${BIENS.filter((b) => s === "tous" || b.site === s).length}</sup></button>`).join("")}</div>`;
+  const villes = q || estOngletStatut() ? "" : `<div class="choix-groupe villes" role="group" aria-label="Sites">${[...SITES, ["tous", "Tout"]].map(([s, nom]) => `<button type="button" data-a="aller-site" data-v="${s}" aria-pressed="${S.site === s}">${nom}<sup class="num">${BIENS.filter((b) => b.statut !== "archivee" && (s === "tous" || b.site === s)).length}</sup></button>`).join("")}</div>`;
   return `${villes}<h1 class="titre-page"><em>${titre}</em></h1>
   ${q ? "" : `<div class="ligne-onglets"><div class="onglets" role="group" aria-label="Type de bien">${groupes.map((g) => `<button type="button" data-a="groupe" data-v="${g}" aria-pressed="${S.groupe === g}">${g}</button>`).join("")}</div>
     <div class="vues"><button type="button" data-a="affichage" data-v="grille" aria-pressed="${S.affichage === "grille"}">Grille</button><button type="button" data-a="affichage" data-v="liste" aria-pressed="${S.affichage === "liste"}">Liste</button></div></div>`}
@@ -71,7 +75,7 @@ function vuePortefeuille() {
     <div class="filtres-tel"><button type="button" class="btn btn-blanc" data-a="filtres">Filtres${filtresActifs() ? ` (${filtresActifs()})` : ""}</button><button type="button" class="btn" data-a="creer">Nouvelle annonce</button></div>
   </div>
   ${q ? `<div class="puce-recherche">Recherche : ${esc(S.q)}<button type="button" data-a="effacer-q" aria-label="Effacer la recherche">×</button></div>` : ""}
-  ${!l.length ? `<div class="vide">Aucun bien ne correspond à ces filtres.</div>` : S.affichage === "grille" ? `<div class="cartes">${cartes}</div>` : `<div>${liste}</div>`}`;
+  ${!l.length ? `<div class="vide">${S.statut === "archivee" && !q ? "Aucun bien archivé. « Archivée », sur la fiche d’un bien vendu ou retiré, l’y range." : "Aucun bien ne correspond à ces filtres."}</div>` : S.affichage === "grille" ? `<div class="cartes">${cartes}</div>` : `<div>${liste}</div>`}`;
 }
 
 /* Fiche */
@@ -85,13 +89,13 @@ function vueFiche() {
   const blocs = en ? b.en.description : b.description;
   const pr = b.proprietaire;
   return `<div class="f-haut">
-    <button type="button" class="retour" data-a="retour">← ${S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</button>
+    <button type="button" class="retour" data-a="retour">← ${estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</button>
     <span class="espace"></span>
     ${surSite ? `<a class="lien" href="${LIEN_SITE[b.site] + b.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ""}
-    <div class="choix-groupe" role="group" aria-label="Visibilité">${[["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"]].map(([k, l]) => `<button type="button" data-a="visi" data-v="${k}" aria-pressed="${b.statut === k}">${l}</button>`).join("")}</div>
+    <div class="choix-groupe" role="group" aria-label="Visibilité">${[["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"], ["archivee", "Archivée"]].map(([k, l]) => `<button type="button" data-a="visi" data-v="${k}" aria-pressed="${b.statut === k}">${l}</button>`).join("")}</div>
     <button type="button" class="btn" data-a="modifier">Modifier l’annonce</button>
     <span class="saut" aria-hidden="true"></span>
-    <span class="visi-tel"><select id="f-visi" class="saisie" data-c="visi" aria-label="Visibilité">${options(b.statut, [...(b.statut === "acompleter" ? [["acompleter", "Sans photo"]] : []), ["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"]])}</select></span>
+    <span class="visi-tel"><select id="f-visi" class="saisie" data-c="visi" aria-label="Visibilité">${options(b.statut, [...(b.statut === "acompleter" ? [["acompleter", "Sans photo"]] : []), ["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"], ["archivee", "Archivée"]])}</select></span>
   </div>
   <div class="f-photo" style="background-image:url('${n ? b.photos[i].src : ""}')">
     ${n ? `<button type="button" class="gerer" data-a="photos">Gérer les photos</button>
@@ -102,7 +106,7 @@ function vueFiche() {
   <div class="f-puces"><span class="puce">${esc(b.type)}, ${b.transaction === "vente" ? "À vendre" : "À louer"}</span>${etatPuce(b)}<span class="ref num">Réf. ${esc(b.ref)}</span></div>
   ${b.statut === "privee" ? `<div class="f-mdp"><span>Mot de passe <b class="num">${esc(b.motDePasse)}</b></span><button type="button" class="lien" data-a="copier-acces">Copier le lien et le mot de passe</button><button type="button" class="lien" data-a="changer-mdp">Changer</button></div>` : ""}
   <div class="f-tete">
-    <div><h1 class="f-titre">${esc(b.titre)}</h1><div class="f-adresse">${esc(b.adresse)}</div></div>
+    <div><h1 class="f-titre">${esc(b.titre)}</h1></div>
     <div class="f-prix num">${esc(prixTexte(b))}</div>
   </div>
   ${specs.length ? `<div class="specs">${specs.map(([l, val, u]) => `<div class="spec"><span>${l}</span><b class="num">${milliers(val)}${u}</b></div>`).join("")}</div>` : ""}
@@ -111,24 +115,26 @@ function vueFiche() {
       <div class="bloc-tete"><h2 class="grand"><em>Présentation</em></h2><div class="choix-groupe petit" role="group" aria-label="Langue"><button type="button" data-a="langue" data-v="fr" aria-pressed="${!en}">Français</button><button type="button" data-a="langue" data-v="en" aria-pressed="${en}">Anglais</button></div></div>
       <div class="texte" lang="${S.langue}">
         ${en && b.en.titre ? `<p class="accroche">${esc(b.en.titre)}</p>` : ""}
-        <p class="accroche">${esc(en ? b.en.accroche : b.accroche)}</p>
         ${blocs.map((x) => typeof x === "string" ? `<p>${esc(x)}</p>` : x[0] === "titre" ? `<h3>${esc(x[1])}</h3>` : `<ul>${x[1].map((it) => `<li>${esc(it)}</li>`).join("")}</ul>`).join("")}
       </div>
     </div>`,
     [panneau("Documents", b.pdf.length, "ajouter-pdf", "Ajouter un PDF", b.pdf.length
-        ? b.pdf.map((d, k) => `<div class="rangee"><span class="rangee-texte"><b>${esc(d.titre)}</b><span class="sous">PDF</span></span><button type="button" class="lien lien-rouge" data-a="retirer-pdf" data-v="${k}">Retirer</button></div>`).join("")
+        ? b.pdf.map((d, k) => `<div class="rangee"><button type="button" class="rangee-texte rangee-voir" data-a="voir-pdf" data-v="${k}"><b>${esc(d.titre)}</b><span class="sous">PDF, voir</span></button><button type="button" class="lien lien-rouge" data-a="retirer-pdf" data-v="${k}">Retirer</button></div>`).join("")
         : '<p class="non">Aucun PDF, par exemple une plaquette ou des plans.</p>'),
      panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length
         ? b.videos.map((d, k) => `<div class="rangee"><span class="rangee-texte"><b>${esc(d.titre)}</b><span class="sous">Vidéo</span></span><button type="button" class="lien lien-rouge" data-a="retirer-video" data-v="${k}">Retirer</button></div>`).join("")
         : '<p class="non">Aucune vidéo.</p>'),
      panneau("Propriétaire", "", "proprietaire", pr.nom ? "Modifier" : "Renseigner",
         `<dl class="fiche-proprio">${[["Nom", pr.nom], ["Téléphone", pr.tel], ["E-mail", pr.email], ["Adresse", pr.adresse], ["Note", pr.note]].map(([l, x]) => `<dt>${l}</dt><dd${x ? "" : ' class="non"'}>${x ? esc(x) : "Non renseigné"}</dd>`).join("")}
-          <dt>Mandat</dt><dd>${b.partage.mode === "direct" ? "En direct" : "Partagé avec " + [b.partage.agence, b.partage.agent].filter(Boolean).map(esc).join(", ")}</dd></dl>`),
-     panneau("Recherches", recs.length, "", "", recs.length
+          <dt>Mandat</dt><dd>${b.partage.mode === "direct" ? "En direct" : "Partagé avec " + [b.partage.agence, b.partage.agent].filter(Boolean).map(esc).join(", ")}</dd>
+          <dt>Commission</dt><dd${b.commission == null ? ' class="non"' : ""}>${b.commission == null ? "Inconnue" : esc(pourcent(b.commission))}</dd></dl>`),
+     panneau("Contacts", recs.length, "", "", recs.length
         ? recs.map((r) => `<button type="button" class="rangee rangee-lien" data-a="voir-recherche" data-v="${r.id}"><span class="rangee-texte"><b>${esc(r.nom)}</b><span class="sous">${esc(criteres(r))}</span></span><span class="fleche" aria-hidden="true">→</span></button>`).join("")
         : '<p class="non">Aucun client ne cherche ce bien pour l’instant.</p>')])}`;
 }
 
+// « 2,5 % » d'une commission 2.5.
+const pourcent = (n) => String(n).replace(".", ",") + " %";
 // Les documents, vidéos, propriétaire et recherches d'une fiche : en colonne à droite de la présentation (choix de Julien).
 const dispositionFiche = (pres, panneaux) => `<div class="f-corps">${pres}<aside class="cote">${panneaux.join("")}</aside></div>`;
 
@@ -139,14 +145,58 @@ const panneau = (titre, n, action, libelle, contenu) => `<section class="panneau
 
 /* Recherches et activité d'Alix */
 function vueRecherches() {
-  return `<h1 class="titre-page"><em>Recherches</em></h1>
-  <div class="ligne-compte"><div class="compte num">${RECHERCHES.length} <em>${RECHERCHES.length > 1 ? "recherches" : "recherche"}</em></div><button type="button" class="btn" data-a="recherche-form">Nouvelle recherche</button></div>
-  ${RECHERCHES.length ? RECHERCHES.map((r) => {
-    const biens = BIENS.filter((b) => correspond(r, b)), o = S.ouverte === r.id;
-    return `<div class="rech-item"><button type="button" class="rech-tete" data-a="deplier" data-v="${r.id}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(criteres(r))}</span></span><span class="puce">${pluriel(biens.length, "bien", "biens")}</span></button>
-      ${o ? `<div class="rech-corps">${biens.map((b) => `<button type="button" class="rech-bien" data-a="ouvrir" data-v="${b.slug}"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0;flex:1"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(prixTexte(b))}</span></span>${etatPuce(b)}</button>`).join("") || '<div class="sous">Aucun bien ne correspond pour l’instant.</div>'}
-        <div class="rech-actions"><button type="button" class="btn" data-a="recherche-form" data-v="${r.id}">Modifier</button><button type="button" class="btn btn-blanc" data-a="recherche-suppr" data-v="${r.id}">Supprimer</button></div></div>` : ""}</div>`;
-  }).join("") : '<div class="vide">Aucune recherche.</div>'}`;
+  // Un contact ouvert a sa page à lui : rien d'autre que lui (Julien, 22.11.2026).
+  const ouvert = RECHERCHES.find((r) => r.id === S.ouverte);
+  if (ouvert) return `<button type="button" class="retour" data-a="c-retour">← Contacts</button>
+    <div class="contacts-tete"><h1 class="titre-page titre-contact">${esc(ouvert.nom)}</h1>${puceContact(ouvert)}</div>
+    <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${contactOuvert(ouvert)}`;
+  const f = filtreContacts(), nb = (k) => RECHERCHES.filter((r) => dansFiltre(r, k)).length;
+  return `<div class="contacts-tete"><h1 class="titre-page"><em>Contacts</em></h1><button type="button" class="btn contacts-nouveau" data-a="recherche-form" aria-label="Nouveau contact"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
+  ${RECHERCHES.length ? `<input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher" aria-label="Chercher un contact">
+  <div class="choix-groupe contacts-filtres"${S.contacts.q ? " hidden" : ""}>${FILTRES_CONTACTS.filter(([k]) => k === f || nb(k)).map(([k, l]) => `<button type="button" data-a="c-filtre" data-v="${k}" aria-pressed="${f === k}">${l} <span class="num">${nb(k)}</span></button>`).join("")}</div>
+  <div id="contacts-liste">${listeContacts()}</div>` : '<div class="vide">Aucun contact. « Nouveau » en ajoute un, ou dictez-le à Alix.</div>'}`;
+}
+// Les lignes de la liste : 30 à la fois, puis « Voir les suivants ».
+function listeContacts() {
+  const tous = contactsVisibles(), vus = tous.slice(0, S.contacts.n), reste = tous.length - vus.length;
+  if (!tous.length) return `<div class="vide">${S.contacts.q ? "Aucun contact ne correspond." : "Aucun contact ici."}</div>`;
+  return vus.map(ligneContact).join("") + (reste ? `<button type="button" class="contacts-suite" data-a="c-plus">Voir les ${Math.min(reste, 30)} suivants</button>` : "");
+}
+function puceContact(r) {
+  return r.statut === "en-attente" || r.statut === "suspendue" || r.statut === "conclue" ? `<span class="puce puce-${r.statut}">${STATUT_NOM[r.statut]}</span>`
+    : r.relance ? `<span class="puce${aRelancer(r) ? " puce-relance" : ""}">${dateCourte(r.relance)}</span>` : "";
+}
+function ligneContact(r) {
+  return `<div class="rech-item contact"><button type="button" class="rech-tete" data-a="c-ouvrir" data-v="${r.id}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(phraseContact(r))}</span></span>${puceContact(r)}</button></div>`;
+}
+// Un contact ouvert : quatre faits ; le reste derrière « Tout voir ».
+function contactOuvert(r) {
+  const c = r.brut?.criteres || {}, cl = r.brut?.client || {}, biens = BIENS.filter((b) => correspond(r, b)), tout = S.contacts.tout === r.id;
+  const qui = [cl.telephone, cl.direct === false && cl.apporteur ? "envoyé par " + cl.apporteur : ""].filter(Boolean).join(", ");
+  const types = (c.types || []).map((t) => TYPE_NOM[t] || t).join(" ou ");
+  const budget = r.ideal && r.max ? (r.ideal >= 1000000 ? `${enM(r.ideal)} à ${montantCourt(r.max, r.devise)}` : `${milliers(r.ideal)} à ${montantCourt(r.max, r.devise)}`) : r.max ? "jusqu’à " + montantCourt(r.max, r.devise) : r.ideal ? montantCourt(r.ideal, r.devise) : "";
+  const fait = (lab, val) => (val ? `<div><span class="lab">${lab}</span><span class="val">${esc(val)}</span></div>` : "");
+  const retours = r.envois.filter((e) => e.retour).length;
+  const envois = r.envois.length ? `${pluriel(r.envois.length, "bien envoyé", "biens envoyés")}${retours ? ", " + pluriel(retours, "retour", "retours") : ""}` : "";
+  const details = tout ? `<div class="contact-tout">
+      ${[["Quartiers", (c.quartiers || []).join(", ")], ["Surface", c.surface ? c.surface + " m² au moins" : ""], ["Parcelle", c.terrain ? c.terrain + " m² au moins" : ""],
+        ["Chambres", c.chambres || ""], ["Salles de bains", c.sdb || ""], ["Places", [c.parking ? c.parking + " parking" : "", c.garage ? c.garage + " garage" : ""].filter(Boolean).join(", ")],
+        ["Rénovation", c.renovation ? "Oui" + (c.budgetRenovation ? ", travaux " + montantCourt(c.budgetRenovation, r.devise) : "") : c.renovation === false ? "Non" : ""],
+        ["Indispensable", (c.indispensables || []).join(", ")], ["Refuse", (c.redhibitoires || []).join(", ")],
+        ["Délai", { immediat: "Immédiat", "3-mois": "3 mois", "6-mois": "6 mois", flexible: "Flexible" }[c.delai] || ""],
+        ["Financement", { confirme: "Confirmé", "a-confirmer": "À confirmer" }[c.financement] || ""], ["Off-market", c.offMarket === true ? "Oui" : c.offMarket === false ? "Non" : ""],
+        ["E-mail", cl.email || ""], ["Dernier contact", r.brut?.suivi?.dernierContact ? dateLongue(r.brut.suivi.dernierContact) : ""], ["Notes", r.brut?.notes || ""]]
+        .map(([l, v]) => fait(l, String(v))).join("")}
+      ${r.envois.map((e) => `<div class="contact-envoi"><span class="lab">Envoyé le ${dateLongue(e.envoye)}</span><span class="val">${esc(e.reference || e.slug)}${e.retour ? `, « ${esc(e.retour)} »` : ""}</span></div>`).join("")}
+      ${biens.map((b) => `<button type="button" class="rech-bien" data-a="ouvrir" data-v="${b.slug}"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0;flex:1"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(prixTexte(b))}</span></span>${etatPuce(b)}</button>`).join("")}
+    </div>` : "";
+  return `<div class="rech-corps contact-corps">
+    ${qui ? `<div class="sous">${esc(qui)}</div>` : ""}
+    <div class="contact-faits">${fait("Cherche", [types ? types[0].toUpperCase() + types.slice(1) : "", r.transaction === "location" ? "location" : "achat"].filter(Boolean).join(", "))}${fait("Où", r.lieux.join(", "))}${fait("Budget", budget)}${fait("Relance", r.relance ? dateLongue(r.relance) : "")}</div>
+    <div class="contact-pied"><button type="button" class="btn" data-a="recherche-form" data-v="${r.id}">Modifier</button><button type="button" class="btn btn-blanc" data-a="recherche-suppr" data-v="${r.id}">Supprimer</button>
+      <span class="sous">${[envois, biens.length ? pluriel(biens.length, "bien correspond", "biens correspondent") : ""].filter(Boolean).join(", ")}</span>
+      <button type="button" class="lien-tout" data-a="c-tout" data-v="${r.id}" aria-expanded="${tout}">${tout ? "Moins" : "Tout voir"}</button></div>
+    ${details}</div>`;
 }
 // L'activité d'Alix : qui lui a écrit, lu sur le socle MEGGA par le serveur (gestion/alix.mjs), administrateur seulement.
 const JOURNAL = { jours: "", donnees: null, erreur: "", ouvert: null };

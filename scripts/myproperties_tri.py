@@ -24,15 +24,29 @@ ESC = html.escape
 MOTS = {
     "fr": {"prix": "Prix", "min": "Min", "max": "Max", "sans_min": "Pas de min", "sans_max": "Pas de max",
            "effacer": "Effacer", "appliquer": "Appliquer", "des": "Dès", "jusqua": "Jusqu’à",
-           "vide": "Aucun bien dans cette fourchette de prix.",
+           "vide": "Aucun bien ne correspond à ces critères.",
+           "type": "Type", "tous_types": "Tous les types",
            "trier": "Trier", "choix": [("ordre", "Sélection"), ("prix-desc", "Prix décroissant"), ("prix-asc", "Prix croissant"),
                                         ("surface", "Surface habitable"), ("chambres", "Nombre de chambres")]},
     "en": {"prix": "Price", "min": "Min", "max": "Max", "sans_min": "No min", "sans_max": "No max",
            "effacer": "Clear", "appliquer": "Apply", "des": "From", "jusqua": "Up to",
-           "vide": "No property in this price range.",
+           "vide": "No property matches these criteria.",
+           "type": "Type", "tous_types": "All types",
            "trier": "Sort", "choix": [("ordre", "Featured"), ("prix-desc", "Price, high to low"), ("prix-asc", "Price, low to high"),
                                        ("surface", "Living area"), ("chambres", "Bedrooms")]},
 }
+
+
+# Le filtre « Type » (Greg, 22.11.2026 : « ajouter des immeubles et des terrains ») : les familles de biens,
+# dans cet ordre, celles du site seulement. La famille d'un bien est son categorie_slug (gestion/annonces.mjs).
+TYPES = [("villas", "Villas", "Villas"), ("appartements", "Appartements", "Apartments"), ("attiques", "Attiques", "Penthouses"),
+         ("immeubles", "Immeubles", "Buildings"), ("terrains", "Terrains", "Plots"), ("bureaux", "Bureaux", "Offices")]
+
+
+def types_de(annonces):
+    """Les familles présentes parmi ces biens, dans l'ordre de TYPES."""
+    presentes = {a.get("categorie_slug") for a in annonces}
+    return [t for t in TYPES if t[0] in presentes]
 
 
 def _entier(texte):
@@ -56,7 +70,7 @@ def attributs(annonce, rang):
     prix = None
     if not annonce.get("prive") and annonce.get("transaction") != "location" and "/" not in str(annonce.get("prix") or ""):
         prix = _entier(annonce.get("prix")) if re.search(r"\d", str(annonce.get("prix") or "")) else None
-    valeurs = {"ordre": rang, "prix": prix, "surface": None if annonce.get("prive") else _detail(annonce, "Surface habitable"),
+    valeurs = {"ordre": rang, "type": annonce.get("categorie_slug") or None, "prix": prix, "surface": None if annonce.get("prive") else _detail(annonce, "Surface habitable"),
                "chambres": None if annonce.get("prive") else _detail(annonce, "Chambres")}
     return " ".join(f'data-{k}="{v}"' for k, v in valeurs.items() if v is not None)
 
@@ -65,9 +79,14 @@ def attributs(annonce, rang):
 CHEVRON = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
 
 
-def barre(langue, devise="CHF"):
-    """La fourchette de prix et le menu « Trier », cachés tant que le script ne les a pas montrés."""
+def barre(langue, devise="CHF", types=()):
+    """La fourchette de prix, le menu « Type » (s'il y a au moins deux familles) et le menu « Trier »,
+    cachés tant que le script ne les a pas montrés."""
     m = MOTS.get(langue, MOTS["fr"])
+    familles = "".join(f'<option value="{v}">{ESC(en if langue == "en" else fr)}</option>' for v, fr, en in types)
+    menu_type = (f'<div class="mb-tri-menu mb-type-menu"><label for="mb-type">{ESC(m["type"])}</label>'
+                 f'<select id="mb-type"><option value="">{ESC(m["tous_types"])}</option>{familles}</select></div>'
+                 if len(types) > 1 else "")
     options = "".join(f'<option value="{v}">{ESC(t)}</option>' for v, t in m["choix"])
     champ = lambda cle: (f'<div class="mb-prix-case"><label for="mb-prix-{cle}">{ESC(m[cle])} ({ESC(devise)})</label>'
                          f'<input id="mb-prix-{cle}" class="mb-prix-champ" type="text" inputmode="decimal" autocomplete="off" '
@@ -85,5 +104,6 @@ def barre(langue, devise="CHF"):
             f'<div class="mb-prix-actions"><button type="button" class="mb-prix-effacer">{ESC(m["effacer"])}</button>'
             f'<button type="button" class="mb-prix-appliquer">{ESC(m["appliquer"])}</button></div>'
             f'</div></div>'
+            f'{menu_type}'
             f'<div class="mb-tri-menu"><label for="mb-tri">{ESC(m["trier"])}</label>'
             f'<select id="mb-tri">{options}</select></div></div>')

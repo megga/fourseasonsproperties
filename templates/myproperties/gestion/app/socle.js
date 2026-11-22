@@ -28,9 +28,14 @@ const DEVISE_SITE = { geneve: "CHF", dubai: "AED", marbella: "EUR" };
 // Les adresses publiques des biens, comme l'ancienne gestion (siteDuBien).
 const LIEN_SITE = { geneve: "https://fspgeneva.com/property/", dubai: "https://fspdubai.com/property/", marbella: "https://fspmarbella.com/property/" };
 const GROUPES = { "Villa": "Villas", "Maison": "Villas", "Maison individuelle": "Villas", "Maison de ville": "Villas", "Château": "Villas", "Propriété de campagne": "Villas", "Appartement": "Appartements", "Appartement terrasse": "Appartements", "Duplex": "Appartements", "Studio": "Appartements", "Attique": "Attiques", "Duplex en attique": "Attiques", "Immeuble": "Immeubles", "Terrain": "Terrains", "Bureau": "Bureaux" };
-const TYPES = Object.keys(GROUPES);
+// Les types les plus courants d'abord : maisons, appartements, immeubles et terrains se voient sans dérouler (Greg, 22.11.2026).
+const TYPES = [...new Set(["Villa", "Maison", "Appartement", "Attique", "Immeuble", "Terrain", ...Object.keys(GROUPES)])];
 const PERIODES = ["mois", "semaine", "jour", "an"];
-const STATUTS = { enligne: "En ligne", privee: "Privée", masquee: "Masquée", acompleter: "Sans photo" };
+const STATUTS = { enligne: "En ligne", privee: "Privée", masquee: "Masquée", archivee: "Archivée", acompleter: "Sans photo" };
+// Les deux onglets du menu de gauche qui montrent directement ces biens (Greg, 22.11.2026).
+const ONGLETS_STATUT = [["masquee", "Masqués"], ["archivee", "Archivés"]];
+// L'onglet est posé par le menu seulement : le filtre « Visibilité » d'un site ne l'allume pas (relecture du 22.11.2026).
+const estOngletStatut = () => !!S.onglet && S.statut === S.onglet;
 
 // Les données vivantes : remplies par charger(), tenues à jour après chaque enregistrement.
 const BIENS = [];
@@ -40,7 +45,7 @@ const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "" }, dubai: { ouvert: 
 const MOI = { role: "", via: "" };
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "grille", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set() };
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 
@@ -98,27 +103,61 @@ function bienDepuis(a, prive = {}, mdp = "") {
     videos: (a.videos || []).map(([fichier, titre]) => ({ fichier, titre: titre || "Vidéo" })),
     proprietaire: { nom: "", tel: "", email: "", adresse: "", note: "", ...(prive.proprietaire || {}), ...(prive.proprietaire?.telephone ? { tel: prive.proprietaire.telephone } : {}) },
     partage: { mode: "direct", agence: "", agent: "", ...(prive.partage || {}) },
+    commission: prive.commission ?? null,
+    // L'ordre d'ajout : la date posée à la création, sinon la place dans la donnée (les plus anciens d'abord).
+    ajoutee: a.ajoutee || "", ordre: 0,
     motDePasse: mdp || "",
-    statut: a.masquee ? "masquee" : !photos.length ? "acompleter" : a.prive ? "privee" : "enligne",
+    statut: a.archivee ? "archivee" : a.masquee ? "masquee" : !photos.length ? "acompleter" : a.prive ? "privee" : "enligne",
     courtier: a.courtier,
   };
 }
 // Remplace un bien après un enregistrement, en gardant ce que le serveur ne renvoie pas (propriétaire, mot de passe).
 function remplacerBien(annonce) {
   const i = BIENS.findIndex((b) => b.slug === annonce.slug), avant = BIENS[i];
-  const neuf = bienDepuis(annonce, avant ? { proprietaire: avant.proprietaire, partage: avant.partage } : {}, avant ? avant.motDePasse : "");
-  if (avant) neuf.recherches = avant.recherches;
+  const neuf = bienDepuis(annonce, avant ? { proprietaire: avant.proprietaire, partage: avant.partage, commission: avant.commission } : {}, avant ? avant.motDePasse : "");
+  if (avant) Object.assign(neuf, { recherches: avant.recherches, ordre: avant.ordre });
+  else neuf.ordre = Math.max(0, ...BIENS.map((b) => b.ordre)) + 1;
   if (i >= 0) BIENS[i] = neuf; else BIENS.unshift(neuf);
   return neuf;
 }
 // Une recherche du serveur (gestion/clients.mjs) dans la forme de l'écran.
+const TYPE_NOM = { appartement: "appartement", villa: "villa", maison: "maison", chalet: "chalet", terrain: "terrain", immeuble: "immeuble", hotel: "hôtel", bureau: "bureau" };
+const STATUT_NOM = { active: "Active", "en-attente": "En attente", suspendue: "Suspendue", conclue: "Conclue" };
 const rechercheDepuis = (r) => ({
-  id: r.id, nom: r.client?.nom || "", transaction: r.criteres?.transaction || "vente", lieux: r.criteres?.communes || [],
-  type: (r.criteres?.types || [])[0] || "", min: r.criteres?.budgetMin || null, max: r.criteres?.budgetMax || null,
+  id: r.id, nom: [r.client?.prenom, r.client?.nom].filter(Boolean).join(" "), transaction: r.criteres?.transaction || "vente",
+  lieux: [...(r.criteres?.communes || []), ...(r.criteres?.quartiers || [])],
+  type: (r.criteres?.types || []).map((t) => TYPE_NOM[t] || t).join(" ou "), min: r.criteres?.budgetMin || null,
+  max: r.criteres?.budgetMax || null, ideal: r.criteres?.budgetIdeal || null,
   devise: r.criteres?.devise || "CHF", periode: r.criteres?.periode || "", chambres: r.criteres?.chambres || null,
+  statut: r.suivi?.statut || "active", relance: r.suivi?.relance || null, envois: r.envois || [],
   biens: r.biens || [], brut: r,
 });
+// « 1er décembre 2026 » d'une date « 2026-12-01 ».
+const dateLongue = (d) => { const [a, m, j] = d.split("-").map(Number); return `${j === 1 ? "1er" : j} ${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][m - 1]} ${a}`; };
 
+// Les contacts, concept A (Julien, 22.11.2026) : une ligne par contact, une phrase courte, la relance.
+const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const dateCourte = (d) => { const [, m, j] = d.split("-").map(Number); return `${j === 1 ? "1er" : j} ${MOIS_COURTS[m - 1]}`; };
+const jourGeneve = (decalage = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date(Date.now() + decalage * 864e5));
+// À relancer : une relance dans les sept jours (ou passée), sur un contact qui n'est ni conclu ni suspendu.
+const aRelancer = (r) => !!r.relance && r.relance <= jourGeneve(7) && !["conclue", "suspendue"].includes(r.statut);
+const montantCourt = (n, devise) => (n >= 1000000 ? `${enM(n)} M ${devise}` : `${milliers(n)} ${devise}`);
+// « Villa à Cologny, 9 M CHF » ; « Location à Champel, 8 000 CHF ».
+function phraseContact(r) {
+  const c = r.brut?.criteres || {}, t = (c.types || [])[0], lieu = r.lieux[0];
+  const quoi = r.transaction === "location" ? "Location" : t ? (TYPE_NOM[t] || t)[0].toUpperCase() + (TYPE_NOM[t] || t).slice(1) : "Achat";
+  const budget = r.max ? montantCourt(r.max, r.devise) : r.ideal ? montantCourt(r.ideal, r.devise) : "";
+  return [quoi + (lieu ? " à " + lieu : ""), budget].filter(Boolean).join(", ");
+}
+const FILTRES_CONTACTS = [["relancer", "À relancer"], ["active", "Actifs"], ["en-attente", "En attente"], ["suspendue", "Suspendus"], ["conclue", "Conclus"]];
+const dansFiltre = (r, f) => (f === "relancer" ? aRelancer(r) : r.statut === f);
+// Le filtre de départ : « À relancer » s'il y en a, sinon les actifs.
+const filtreContacts = () => S.contacts.filtre || (RECHERCHES.some(aRelancer) ? "relancer" : "active");
+function contactsVisibles() {
+  const q = plat(S.contacts.q), f = filtreContacts();
+  const liste = RECHERCHES.filter((r) => (q ? plat([r.nom, r.lieux.join(" "), phraseContact(r), ...r.envois.map((e) => e.reference)].join(" ")).includes(q) : dansFiltre(r, f)));
+  return liste.sort((a, b) => (a.relance || "9999").localeCompare(b.relance || "9999") || a.nom.localeCompare(b.nom, "fr"));
+}
 // Une recherche correspond-elle à un bien ? Le serveur en décide (règle « plus ou moins », vitrine.mjs). Sur une fiche,
 // la liste complète des recherches qui veulent ce bien (recherchesDuBien) ; sinon les vingt premiers biens de chaque recherche.
 const correspond = (r, b) => (b.recherches ? b.recherches.includes(r.id) : (r.biens || []).includes(b.slug));
@@ -129,6 +168,7 @@ function recherchesDuBien(slug) {
     b.recherches = (r.recherches || []).map((x) => x.id);
     if (r.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...r.proprietaire, tel: r.proprietaire.telephone || "" };
     if (r.partage) b.partage = { mode: "direct", agence: "", agent: "", ...r.partage };
+    if ("commission" in r) b.commission = r.commission;
     if (S.vue === "fiche" && S.bien === slug && $("#voile").hidden) { fondre(".cote"); rendreGarder(); }
   }).catch(() => {});
 }
@@ -143,7 +183,8 @@ async function charger() {
   const d = await API.donnees();
   Object.assign(MOI, d.moi || {});
   REGLAGES.admin = MOI.role === "admin" && MOI.via !== "alix";
-  BIENS.splice(0, BIENS.length, ...d.annonces.map((a) => bienDepuis(a)));
+  // Les affichées viennent dans l'ordre de la donnée (la dernière ajoutée à la fin), puis les masquées.
+  BIENS.splice(0, BIENS.length, ...d.annonces.map((a, i) => Object.assign(bienDepuis(a), { ordre: a.masquee ? i - d.annonces.length : i })));
   S.pret = true;
   rendre();
   const [acces, clients, lieux, alix] = await Promise.all([
@@ -158,7 +199,7 @@ async function charger() {
     REGLAGES.cadenas = acces.cadenas || "";
   }
   if (clients) {
-    BIENS.forEach((b) => { const p = clients.biens?.[b.slug]; if (p) { if (p.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...p.proprietaire, tel: p.proprietaire.telephone || "" }; if (p.partage) b.partage = { mode: "direct", agence: "", agent: "", ...p.partage }; } });
+    BIENS.forEach((b) => { const p = clients.biens?.[b.slug]; if (p) { if (p.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...p.proprietaire, tel: p.proprietaire.telephone || "" }; if (p.partage) b.partage = { mode: "direct", agence: "", agent: "", ...p.partage }; b.commission = p.commission ?? null; } });
     RECHERCHES.splice(0, RECHERCHES.length, ...(clients.recherches || []).map(rechercheDepuis));
   }
   // Le portefeuille ne montre rien de ce qui vient d'arriver, hors le nombre de recherches : on ne redessine que le menu,

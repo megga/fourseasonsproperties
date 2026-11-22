@@ -43,7 +43,7 @@
 // configuration incomplète ne doit jamais ouvrir la porte.
 
 import { CHEMIN_DONNEES, lire, modifierDepot, versJson } from "./depot.mjs";
-import { actions, imageGestion } from "./actions.mjs";
+import { actions, documentGestion, imageGestion } from "./actions.mjs";
 import { choix, trouverAnnonce } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
 import { changerReference } from "./references.mjs";
@@ -133,6 +133,12 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
   // Les photos du site, sous le chemin relatif qu'emploie l'application.
   if (chemin.startsWith(PREFIXE_GESTION + "/images/")) {
     return imageGestion(env, new Request(new URL(chemin.slice(PREFIXE_GESTION.length), url)));
+  }
+  // Les PDF des annonces, pour les voir avant de les envoyer.
+  if (chemin.startsWith(PREFIXE_GESTION + "/documents/")) {
+    let nom = "";
+    try { nom = decodeURIComponent(chemin.slice(PREFIXE_GESTION.length + "/documents/".length)); } catch {}
+    return documentGestion(env, nom);
   }
   if (chemin === PREFIXE_GESTION) {
     return new Response(null, { status: 308, headers: { Location: PREFIXE_GESTION + "/" } });

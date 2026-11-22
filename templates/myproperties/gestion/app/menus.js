@@ -3,6 +3,9 @@ let clePage = "", cleListe = "";
 function rendre() {
   if (S.vue === "fiche" && !bienDe(S.bien)) { S.vue = "portefeuille"; S.bien = null; }
   rendreNav();
+  // Sur les Contacts, une seule recherche, celle des contacts : la recherche des biens se retire (Julien, 22.11.2026).
+  $(".barre").hidden = S.vue === "recherches";
+  $("#vue").classList.toggle("sans-barre", S.vue === "recherches");
   $("#vue").innerHTML = { portefeuille: vuePortefeuille, fiche: vueFiche, recherches: vueRecherches, alix: vueAlix, parametres: vueParametres, versions: vueVersions }[S.vue]();
   deroulants(document);
   marquerPhotos($("#vue"));
@@ -39,7 +42,7 @@ function ouvrirMenu(b) {
   m.className = "menu-deroulant" + (b.closest(".creation") ? " creation-menu" : ""); m.setAttribute("role", "listbox");
   m.innerHTML = [...sel.options].filter((o) => !o.disabled).map((o) => `<button type="button" class="sugg" role="option" data-valeur="${esc(o.value)}" aria-selected="${o.selected}"><span>${esc(o.textContent)}</span></button>`).join("");
   document.body.append(m);
-  const h = Math.min(m.scrollHeight, 320), bas = innerHeight - r.bottom - 8;
+  const h = Math.min(m.scrollHeight, m.getBoundingClientRect().height || 320), bas = innerHeight - r.bottom - 8;
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - Math.max(r.width, m.offsetWidth) - 8)) + "px";
   m.style.minWidth = r.width + "px";
   m.style.top = (bas >= h || bas >= r.top ? r.bottom + 6 : r.top - h - 6) + "px";

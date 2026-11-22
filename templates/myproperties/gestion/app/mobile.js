@@ -7,10 +7,12 @@ Object.assign(A, {
   plus: () => fenetre({ titre: `<span class="moi-feuille"><img src="images/equipe-gregory-lyonnet.png" alt="">Greg</span>`, cls: "feuille",
     corps: `${REGLAGES.admin ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages des sites</button>
       <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="parametres">Paramètres d’Alix</button>` : ""}
+      ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" class="ligne-plus c4" data-a="plus-statut" data-v="${k}">${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
       <button type="button" class="ligne-plus c4" data-a="deconnexion">Se déconnecter</button>`,
     pied: `<button type="button" class="version-feuille" data-a="plus-aller" data-v="versions">${esc(VERSIONS[0].numero)}</button>` }),
   "plus-aller": (v) => { fermer(); A.aller(v); },
   "plus-reglages": () => { fermer(); A.reglages(); },
+  "plus-statut": (v) => { fermer(); A["aller-statut"](v); },
 
   // Les filtres du portefeuille dans une feuille : les mêmes que sur ordinateur, appliqués au fil des choix.
   filtres: () => fenetre({ titre: "Filtres", cls: "feuille", corps: `<div class="champ c4 filtres-feuille">${selectsFiltres("ff")}</div>`,
