@@ -395,7 +395,6 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .contact-pied{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .lien-tout,.contacts-suite{border:0;background:none;padding:6px 0;color:var(--bleu);font:inherit;cursor:pointer}
 .contacts-suite{display:block;margin:12px auto 0}
-.contact-suppr{color:inherit;opacity:.6;margin:0;justify-self:start}
 .contacts-tete{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .contacts-tete .titre-page{margin:0}
 .contacts-nouveau .plus-signe{display:none}
