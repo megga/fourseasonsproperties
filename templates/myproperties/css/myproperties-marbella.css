@@ -304,11 +304,21 @@ body {
   color: var(--mb-discret);
 }
 
-/* Sur téléphone : le prix à gauche, le tri à droite ; le panneau prend la largeur. */
+/* Sur téléphone : le prix à gauche, le type et le tri à droite, sans leurs étiquettes ; le panneau prend la largeur. */
 @media (max-width: 600px) {
   .mb-tri {
     justify-content: space-between;
     gap: 16px;
+  }
+  .mb-tri-menu label {
+    display: none;
+  }
+  .mb-tri-bouton {
+    white-space: nowrap;
+  }
+  .mb-type-menu .mb-tri-liste {
+    left: 0;
+    right: auto;
   }
   .mb-filtre-prix {
     position: static;

@@ -17,6 +17,7 @@ const VERSIONS = [
       ["Amélioration", "Plus de champ « Accroche » : le titre et la description suffisent."],
       ["Amélioration", "Plus de pastille « Anglais traduit automatiquement » dans les textes : la traduction se fait toujours, sans le dire."],
       ["Amélioration", "L’adresse n’est plus sous le titre du bien ; elle se saisit dans « Le bien »."],
+      ["Nouveauté", "Sur les trois sites, un menu « Type » à côté de Prix et Trier : villas, appartements, attiques, immeubles, terrains, seulement ceux du site."],
       ["Amélioration", "Immeuble et Terrain en tête des types de bien, à côté des maisons et des appartements, et traduits en anglais sur le site."],
       ["Correction", "« Les plus récents » trie enfin par date d’ajout : avant, il ne changeait rien."],
     ],
