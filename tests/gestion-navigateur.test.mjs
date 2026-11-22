@@ -95,7 +95,9 @@ try {
   cas("à la connexion, Greg arrive sur Genève", (await page.textContent("h1.titre-page")).trim() === "Genève");
   cas("seulement les biens de Genève", await page.evaluate(() => filtrer().every((b) => b.site === "geneve")));
   // V2.3.1 (Greg, 22.11.2026) : la liste par défaut, les derniers biens enregistrés en premier.
-  const derniere = donnees().annonces.filter((a) => a.localite_slug !== "marbella" && a.localite_slug !== "dubai").at(-1).slug;
+  // La même règle que la gestion : la date d'ajout d'abord (les biens créés depuis la V2.3.1 en ont une), puis l'ordre.
+  const derniere = donnees().annonces.map((a, i) => ({ ...a, i })).filter((a) => a.localite_slug !== "marbella" && a.localite_slug !== "dubai")
+    .sort((a, b) => (b.ajoutee || "").localeCompare(a.ajoutee || "") || b.i - a.i)[0].slug;
   cas("la liste, pas la grille, à l'ouverture", await page.locator("#vue .liste-ligne").count() > 0 && await page.locator("#vue .carte").count() === 0);
   cas("« Les plus récents » : le dernier bien enregistré en tête", (await page.getAttribute("#vue .liste-ligne", "data-v")) === derniere);
   await page.evaluate(() => { S.tri = "prix"; rendre(); });
