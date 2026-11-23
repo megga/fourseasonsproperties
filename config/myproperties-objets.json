@@ -228,6 +228,18 @@
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists one property in Porrentruy. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
+    },
+    {
+      "chemin": "property-location/anieres.html",
+      "champ": "localite_slug",
+      "valeur": "anieres",
+      "nom": "Anières",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Anières",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists no properties in Anières. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
     }
   ],
   "annonces": [
@@ -53192,6 +53204,96 @@
           "Brochure"
         ],
         "prix": "CHF 1,480,000"
+      }
+    },
+    {
+      "slug": "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres",
+      "titre": "Villa contemporaine pieds dans l'eau à Anières",
+      "localite": "Anières",
+      "adresse": "Anières, Genève",
+      "categorie": "Villa",
+      "prix": "CHF 37’000’000.-",
+      "reference": "C3EY-BH7W",
+      "accroche": "Villa contemporaine ouverte sur le Léman, avec accès privé au lac, ponton et parc arboré de 3’010 m².",
+      "description": [
+        "Au bord du lac à Anières, cette villa contemporaine, conçue par un architecte de renom, offre 629 m² habitables (968 m² utiles) sur deux étages et un sous-sol. Elle s'étend au cœur d'un parc arboré de 3’010 m² et compte 14 pièces, dont quatre suites avec dressing et salle de bains, pour six salles de bains au total.",
+        "De grandes baies vitrées du sol au plafond ouvrent le séjour sur le parc et sur la vue panoramique du Léman. Le parquet en bois et les matériaux naturels donnent aux volumes une atmosphère chaleureuse. La cuisine ouverte, avec son îlot central en pierre et ses façades en bois, se prolonge vers la terrasse.",
+        "La propriété réunit le lac et le bien-être : - Accès privé au lac, ponton privé, deux bouées d'amarrage et abri à bateau - Lake house - Piscine intérieure, sauna, hammam et salle de massage - Fitness et cinéma privé - Piscine à débordement - Garage pour sept véhicules avec ascenseur à voitures",
+        "Les terrasses couvertes, les verrières et le jardin invitent à vivre dehors dès les beaux jours. Anières se trouve à quelques minutes du centre de Genève."
+      ],
+      "cles": [
+        "629 m²",
+        "4",
+        "6",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Villa"
+        ],
+        [
+          "Pièces",
+          "14"
+        ],
+        [
+          "Chambres",
+          "4"
+        ],
+        [
+          "Salles de bains",
+          "6"
+        ],
+        [
+          "Surface habitable",
+          "629 m²"
+        ],
+        [
+          "Surface du terrain",
+          "3’010 m²"
+        ]
+      ],
+      "equipements": [
+        "pool",
+        "garage",
+        "garden",
+        "gym"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "anieres",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-11-23T08:44:18.195Z",
+      "en": {
+        "titre": "Contemporary lakefront villa in Anières",
+        "adresse": "Anières, Geneva",
+        "accroche": "A contemporary villa opening onto Lake Geneva, with private lake access, a jetty and a 3,010 m² wooded park.",
+        "cles": [
+          "629 m²",
+          "4",
+          "6",
+          "—"
+        ],
+        "description": [
+          "On the lakeshore in Anières, this contemporary villa, designed by a renowned architect, offers 629 m² of living space (968 m² of usable area) over two floors and a basement. It stands in a 3,010 m² wooded park and has 14 rooms, including four suites with dressing room and bathroom, for six bathrooms in total.",
+          "Large floor-to-ceiling windows open the living room onto the park and the panoramic view of Lake Geneva. Wooden floors and natural materials give the spaces a warm atmosphere. The open kitchen, with its central stone island and wooden cabinetry, extends toward the terrace.",
+          "The property brings together the lake and well-being: - Private lake access, private jetty, two mooring buoys and a boat shelter - Lake house - Indoor pool, sauna, hammam and massage room - Fitness room and private cinema - Infinity pool - Garage for seven vehicles with a car lift",
+          "The covered terraces, glass roofs and garden invite outdoor living as soon as the fine weather arrives. Anières is a few minutes from the center of Geneva."
+        ],
+        "details": [
+          null,
+          "14",
+          "4",
+          "6",
+          "629 m²",
+          "3,010 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 37,000,000"
       }
     }
   ],
