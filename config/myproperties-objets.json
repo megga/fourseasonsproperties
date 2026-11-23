@@ -53261,7 +53261,12 @@
       ],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-anieres-propriete-lac-ooq9.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "anieres",
       "categorie_slug": "villas",
       "transaction": "vente",
@@ -53292,7 +53297,9 @@
           "3,010 m²"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 37,000,000"
       }
     }
