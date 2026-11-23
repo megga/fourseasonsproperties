@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 112 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 113 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 123 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 124 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -238,7 +238,7 @@
       "en": {
         "nom": "Anières",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists no properties in Anières. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Anières. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -53259,8 +53259,73 @@
         "garden",
         "gym"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-01-bnh7.jpg",
+      "photos": [
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-01-bnh7.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 1"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-02-7xrv.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 2"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-03-0fow.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 3"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-04-4kb6.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 4"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-05-wc9u.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 5"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-06-54z9.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 6"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-07-wvxx.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 7"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-08-uydh.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 8"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-09-qf2o.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 9"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-10-nps0.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 10"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-11-rsoo.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 11"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-12-x7op.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 12"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-13-g8lf.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 13"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-14-xw4t.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 14"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-15-250t.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 15"
+        ],
+        [
+          "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-16-swhj.jpg",
+          "Villa contemporaine pieds dans l'eau à Anières, photo 16"
+        ]
+      ],
       "documents": [
         [
           "anieres-villa-contemporaine-pieds-dans-l-eau-a-anieres-anieres-propriete-lac-ooq9.pdf",
@@ -53296,7 +53361,24 @@
           "629 m²",
           "3,010 m²"
         ],
-        "photos": [],
+        "photos": [
+          "Contemporary lakefront villa in Anières, photo 1",
+          "Contemporary lakefront villa in Anières, photo 2",
+          "Contemporary lakefront villa in Anières, photo 3",
+          "Contemporary lakefront villa in Anières, photo 4",
+          "Contemporary lakefront villa in Anières, photo 5",
+          "Contemporary lakefront villa in Anières, photo 6",
+          "Contemporary lakefront villa in Anières, photo 7",
+          "Contemporary lakefront villa in Anières, photo 8",
+          "Contemporary lakefront villa in Anières, photo 9",
+          "Contemporary lakefront villa in Anières, photo 10",
+          "Contemporary lakefront villa in Anières, photo 11",
+          "Contemporary lakefront villa in Anières, photo 12",
+          "Contemporary lakefront villa in Anières, photo 13",
+          "Contemporary lakefront villa in Anières, photo 14",
+          "Contemporary lakefront villa in Anières, photo 15",
+          "Contemporary lakefront villa in Anières, photo 16"
+        ],
         "documents": [
           "Brochure"
         ],
