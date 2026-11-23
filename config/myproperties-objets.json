@@ -44414,14 +44414,11 @@
       "categorie": "Appartement",
       "prix": "AED 3’200’000.-",
       "reference": "V3E3-D3JY",
-      "accroche": "LMJ Capital Real Estate a le plaisir de présenter cet élégant appartement d’une chambre entièrement meublé à l’Opera Grand, Downtown Dubai.",
+      "accroche": "Appartement d’une chambre entièrement meublé à l’Opera Grand, Downtown Dubai.",
       "description": [
-        "LMJ Capital Real Estate a le plaisir de présenter cet élégant appartement d’une chambre entièrement meublé à l’Opera Grand, Downtown Dubai. Situé à un étage élevé, le logement offre des intérieurs raffinés, une cuisine ouverte moderne équipée, des placards intégrés et un vaste espace salon et salle à manger, complétés par de superbes vues sur la skyline. Idéalement situé à quelques instants du Burj Khalifa et du Dubai Mall, il offre un cadre de vie exceptionnel, entouré des meilleures adresses de Dubaï pour le shopping, la restauration et les loisirs.",
-        "Actuellement loué jusqu’en juin 2027, ce bien représente une opportunité d’investissement attrayante dans l’un des emplacements les plus prestigieux de Dubaï. Les résidents profitent de prestations haut de gamme, dont une piscine, une salle de sport entièrement équipée, une aire de jeux pour enfants, une sécurité 24 h/24 et 7 j/7, un service de conciergerie et des ascenseurs à grande vitesse. Doté d’un parking couvert, cet appartement allie confort contemporain et intérêt d’investissement à long terme. Contactez LMJ Capital Real Estate dès aujourd’hui pour plus de détails ou pour organiser une visite.",
-        [
-          "titre",
-          "Prestations"
-        ],
+        "Appartement d’une chambre entièrement meublé à l’Opera Grand, Downtown Dubai. Situé à un étage élevé, le logement offre des intérieurs raffinés, une cuisine ouverte moderne équipée, des placards intégrés et un vaste espace salon et salle à manger, complétés par de superbes vues sur la skyline. Idéalement situé à quelques instants du Burj Khalifa et du Dubai Mall, il offre un cadre de vie exceptionnel, entouré des meilleures adresses de Dubaï pour le shopping, la restauration et les loisirs.",
+        "Actuellement loué jusqu’en juin 2027, ce bien représente une opportunité d’investissement attrayante dans l’un des emplacements les plus prestigieux de Dubaï. Les résidents profitent de prestations haut de gamme, dont une piscine, une salle de sport entièrement équipée, une aire de jeux pour enfants, une sécurité 24 h/24 et 7 j/7, un service de conciergerie et des ascenseurs à grande vitesse. Doté d’un parking couvert, cet appartement allie confort contemporain et intérêt d’investissement à long terme.",
+        "Prestations",
         [
           "liste",
           [
@@ -44539,7 +44536,7 @@
         "titre": "Furnished 1 BR | High Floor with Spectacular View",
         "adresse": "Opera Grand - Downtown Dubai, United Arab Emirates",
         "prix": "AED 3,200,000",
-        "accroche": "LMJ Capital Real Estate proudly presents this elegant, fully furnished 1-bedroom apartment in Opera Grand, Downtown Dubai.",
+        "accroche": "Fully furnished one-bedroom apartment in Opera Grand, Downtown Dubai.",
         "cles": [
           "67 m²",
           "1",
@@ -44547,24 +44544,21 @@
           "1"
         ],
         "description": [
-          "LMJ Capital Real Estate proudly presents this elegant, fully furnished 1-bedroom apartment in Opera Grand, Downtown Dubai. Situated on a high floor, the residence features stylish interiors, a modern open kitchen with appliances, built-in wardrobes, and a spacious living and dining area, complemented by stunning skyline views. Ideally located moments from Burj Khalifa and The Dubai Mall, it offers an exceptional lifestyle surrounded by Dubai’s finest shopping, dining, and entertainment destinations.",
-          "Currently rented until June 2027, this property presents an attractive investment opportunity in one of Dubai’s most prestigious locations. Residents enjoy premium amenities, including a swimming pool, fully equipped gym, children’s play area, 24/7 security, concierge services, and high-speed elevators. Complete with covered parking, this apartment combines contemporary comfort with long-term investment appeal. Contact LMJ Capital Real Estate today for further details or to arrange a viewing.",
-          [
-            "titre",
-            "Amenities"
-          ],
+          "Fully furnished one-bedroom apartment in Opera Grand, Downtown Dubai. Set on a high floor, the property offers refined interiors, a modern fitted open kitchen, built-in wardrobes and a spacious living and dining area, complemented by superb views of the skyline. Ideally located moments from the Burj Khalifa and the Dubai Mall, it offers an exceptional living environment, surrounded by Dubai's finest shopping, dining and leisure destinations.",
+          "Currently rented until June 2027, this property represents an attractive investment opportunity in one of Dubai's most prestigious locations. Residents benefit from premium amenities, including a swimming pool, a fully equipped gym, a children's play area, 24/7 security, a concierge service and high-speed lifts. Complete with covered parking, this apartment combines contemporary comfort and long-term investment appeal.",
+          "Amenities",
           [
             "liste",
             [
               "Furnished",
-              "Barbecue Area",
-              "Built in Wardrobes",
-              "Central A/C",
-              "Covered Parking",
-              "Shared Pool",
+              "Barbecue area",
+              "Built-in wardrobes",
+              "Central air conditioning",
+              "Covered parking",
+              "Communal swimming pool",
               "Security",
-              "Shared Gym",
-              "Walk-in Closet"
+              "Communal gym",
+              "Dressing room"
             ]
           ]
         ],
