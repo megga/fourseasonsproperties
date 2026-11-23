@@ -45062,14 +45062,10 @@
       "categorie": "Appartement",
       "prix": "AED 4’200’000.-",
       "reference": "ZD7Q-UGRF",
-      "accroche": "L M J Capital Real Estate a le plaisir de présenter ce bel appartement d’une chambre à vendre à Jumeirah Residences Emirates Towers A, l’une des adresses résidentielles les plus prestigieuses de Dubaï.",
+      "accroche": "Appartement d’une chambre à vendre à Jumeirah Residences Emirates Towers A, l’une des adresses résidentielles les plus prestigieuses de Dubaï.",
       "description": [
-        "L M J Capital Real Estate a le plaisir de présenter ce bel appartement d’une chambre à vendre à Jumeirah Residences Emirates Towers A, l’une des adresses résidentielles les plus prestigieuses de Dubaï. Conçu avec une élégance moderne, l’appartement offre un vaste espace salon et salle à manger, une cuisine équipée, des placards intégrés, des finitions contemporaines et un balcon privatif offrant d’excellentes vues. Son emplacement central de premier ordre assure une liaison aisée avec les principaux quartiers d’affaires, commerces et lieux de loisirs de Dubaï, ce qui en fait un choix idéal pour les occupants comme pour les investisseurs.",
-        "Les résidents de Jumeirah Residences Emirates Towers profitent d’un cadre de vie haut de gamme avec accès à une piscine, un centre de fitness entièrement équipé, un salon des résidents, des espaces paysagers, un parking dédié ainsi qu’une sécurité et un service de conciergerie 24 h/24. Alliant luxe, commodité et fort potentiel d’investissement, cette résidence exceptionnelle offre un mode de vie urbain raffiné au cœur de Dubaï. Contactez L M J Capital Real Estate dès aujourd’hui pour plus d’informations.",
-        [
-          "titre",
-          "Prestations"
-        ],
+        "Appartement d’une chambre à vendre à Jumeirah Residences Emirates Towers A, l’une des adresses résidentielles les plus prestigieuses de Dubaï. Conçu avec une élégance moderne, l’appartement offre un vaste espace salon et salle à manger, une cuisine équipée, des placards intégrés, des finitions contemporaines et un balcon privatif offrant d’excellentes vues. Son emplacement central de premier ordre assure une liaison aisée avec les principaux quartiers d’affaires, commerces et lieux de loisirs de Dubaï, ce qui en fait un choix idéal pour les occupants comme pour les investisseurs.",
+        "Les résidents de Jumeirah Residences Emirates Towers profitent d’un cadre de vie haut de gamme avec accès à une piscine, un centre de fitness entièrement équipé, un salon des résidents, des espaces paysagers, un parking dédié ainsi qu’une sécurité et un service de conciergerie 24 h/24. Alliant luxe, commodité et fort potentiel d’investissement, cette résidence exceptionnelle offre un mode de vie urbain raffiné au cœur de Dubaï.",
         [
           "liste",
           [
@@ -45203,7 +45199,7 @@
         "titre": "High Floor 1 BR | Za’abeel & Partial Museum View",
         "adresse": "Jumeirah Residences Emirates Tower A, United Arab Emirates",
         "prix": "AED 4,200,000",
-        "accroche": "L M J Capital Real Estate is delighted to present this beautiful 1-bedroom apartment for sale in Jumeirah Residences Emirates Towers A, one of Dubai’s most prestigious residential destinations.",
+        "accroche": "One-bedroom apartment for sale in Jumeirah Residences Emirates Towers A, one of Dubai’s most prestigious residential addresses.",
         "cles": [
           "81 m²",
           "1",
@@ -45211,27 +45207,23 @@
           "1"
         ],
         "description": [
-          "L M J Capital Real Estate is delighted to present this beautiful 1-bedroom apartment for sale in Jumeirah Residences Emirates Towers A, one of Dubai’s most prestigious residential destinations. Designed with modern elegance, the apartment features a spacious living and dining area, fitted kitchen, built-in wardrobes, contemporary finishes, and a private balcony offering excellent views. Its prime central location provides seamless connectivity to Dubai’s leading business, retail, and leisure destinations, making it an ideal choice for both end-users and investors.",
-          "Residents of Jumeirah Residences Emirates Towers can enjoy a premium lifestyle with access to a swimming pool, fully equipped fitness centre, residents’ lounge, landscaped areas, dedicated parking, and 24-hour security and concierge services. Combining luxury, convenience, and strong investment potential, this exceptional residence offers a sophisticated urban lifestyle in the heart of Dubai. Contact L M J Capital Real Estate today for more information.",
-          [
-            "titre",
-            "Amenities"
-          ],
+          "One-bedroom apartment for sale in Jumeirah Residences Emirates Towers A, one of Dubai’s most prestigious residential addresses. Designed with modern elegance, the apartment offers a spacious living and dining area, a fitted kitchen, built-in wardrobes, contemporary finishes and a private balcony offering excellent views. Its prime central location ensures easy connectivity to Dubai’s main business, shopping and leisure districts, making it an ideal choice for both occupiers and investors.",
+          "Residents of Jumeirah Residences Emirates Towers enjoy a high-end living environment with access to a swimming pool, a fully equipped fitness centre, a residents' lounge, landscaped areas, dedicated parking as well as 24-hour security and concierge services. Combining luxury, convenience and strong investment potential, this exceptional residence offers a refined urban lifestyle in the heart of Dubai.",
           [
             "liste",
             [
               "Balcony",
-              "Barbecue Area",
-              "Built in Wardrobes",
-              "Central A/C",
-              "Covered Parking",
-              "Shared Pool",
+              "Barbecue area",
+              "Built-in wardrobes",
+              "Central air conditioning",
+              "Covered parking",
+              "Communal swimming pool",
               "Security",
-              "Shared Gym",
-              "Walk-in Closet",
-              "Children's Play Area",
-              "Lobby in Building",
-              "Children's Pool"
+              "Communal gym",
+              "Dressing room",
+              "Children's play area",
+              "Entrance hall",
+              "Children's pool"
             ]
           ]
         ],
