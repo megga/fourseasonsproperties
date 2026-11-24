@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists sixteen properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 17 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 113 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 114 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 124 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 125 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -53399,8 +53399,13 @@
       "equipements": [
         "pool"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-maison-avec-piscine-et-vue-sur-le-lac-01-5a3g.jpg",
+      "photos": [
+        [
+          "geneve-maison-avec-piscine-et-vue-sur-le-lac-01-5a3g.jpg",
+          "Maison avec piscine et vue sur le lac, photo 1"
+        ]
+      ],
       "documents": [],
       "localite_slug": "geneve",
       "categorie_slug": "villas",
@@ -53430,7 +53435,9 @@
           "200 m²",
           "1,000 m²"
         ],
-        "photos": [],
+        "photos": [
+          "House with pool and lake view, photo 1"
+        ],
         "documents": [],
         "prix": "CHF 2,000,000"
       }
