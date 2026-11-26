@@ -22,6 +22,14 @@ qui garde les cartes dont le titre (français ou anglais) ou le lieu contient
 chacun des mots tapés, sans tenir compte des accents ni des majuscules. Chaque
 carte porte ce texte dans data-cherche. Les références des partenaires n'y sont
 pas : elles nommeraient l'agence d'origine.
+
+Le choix « Tout », « À vendre », « À louer » (Greg, 26.11.2026 : « un onglet pour
+que l'on puisse choisir entre achats ou location ») : les trois mots de l'ancien
+portefeuille, à côté de la recherche. Chaque carte porte sa transaction dans
+data-transaction. Le choix ne s'affiche que si le site a des biens des deux
+sortes. Un loyer (par jour, semaine, mois ou année) ne se compare pas à un prix
+de vente : sous « À louer », le bouton « Prix » s'efface et sa fourchette ne
+compte pas.
 """
 import html
 import re
@@ -34,12 +42,14 @@ MOTS = {
            "effacer": "Effacer", "appliquer": "Appliquer", "des": "Dès", "jusqua": "Jusqu’à",
            "vide": "Aucun bien ne correspond à ces critères.",
            "type": "Type", "tous_types": "Tous les types",
+           "transaction": "Vente ou location", "transactions": [("", "Tout"), ("vente", "À vendre"), ("location", "À louer")],
            "trier": "Trier", "choix": [("ordre", "Sélection"), ("prix-desc", "Prix décroissant"), ("prix-asc", "Prix croissant"),
                                         ("surface", "Surface habitable"), ("chambres", "Nombre de chambres")]},
     "en": {"chercher": "Search", "chercher_aide": "Search a property by its name or title", "prix": "Price", "min": "Min", "max": "Max", "sans_min": "No min", "sans_max": "No max",
            "effacer": "Clear", "appliquer": "Apply", "des": "From", "jusqua": "Up to",
            "vide": "No property matches these criteria.",
            "type": "Type", "tous_types": "All types",
+           "transaction": "Sale or rent", "transactions": [("", "All"), ("vente", "For sale"), ("location", "For rent")],
            "trier": "Sort", "choix": [("ordre", "Featured"), ("prix-desc", "Price, high to low"), ("prix-asc", "Price, low to high"),
                                        ("surface", "Living area"), ("chambres", "Bedrooms")]},
 }
@@ -55,6 +65,12 @@ def types_de(annonces):
     """Les familles présentes parmi ces biens, dans l'ordre de TYPES."""
     presentes = {a.get("categorie_slug") for a in annonces}
     return [t for t in TYPES if t[0] in presentes]
+
+
+def transactions_de(annonces):
+    """Les transactions présentes parmi ces biens (« vente », « location »), dans cet ordre."""
+    presentes = {a.get("transaction") for a in annonces}
+    return [t for t in ("vente", "location") if t in presentes]
 
 
 def sans_accents(texte):
@@ -95,7 +111,7 @@ def attributs(annonce, rang):
     prix = None
     if not annonce.get("prive") and annonce.get("transaction") != "location" and "/" not in str(annonce.get("prix") or ""):
         prix = _entier(annonce.get("prix")) if re.search(r"\d", str(annonce.get("prix") or "")) else None
-    valeurs = {"ordre": rang, "type": annonce.get("categorie_slug") or None, "prix": prix, "surface": None if annonce.get("prive") else _detail(annonce, "Surface habitable"),
+    valeurs = {"ordre": rang, "type": annonce.get("categorie_slug") or None, "transaction": annonce.get("transaction") or None, "prix": prix, "surface": None if annonce.get("prive") else _detail(annonce, "Surface habitable"),
                "chambres": None if annonce.get("prive") else _detail(annonce, "Chambres")}
     return " ".join(f'data-{k}="{v}"' for k, v in valeurs.items() if v is not None)
 
@@ -108,10 +124,15 @@ LOUPE = ('<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5
 CHEVRON = '<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
 
 
-def barre(langue, devise="CHF", types=()):
-    """La fourchette de prix, le menu « Type » (s'il y a au moins deux familles) et le menu « Trier »,
-    cachés tant que le script ne les a pas montrés."""
+def barre(langue, devise="CHF", types=(), transactions=()):
+    """La recherche, le choix « Tout », « À vendre », « À louer » (si le site a des biens des deux sortes), la
+    fourchette de prix, le menu « Type » (s'il y a au moins deux familles) et le menu « Trier », cachés tant que le
+    script ne les a pas montrés."""
     m = MOTS.get(langue, MOTS["fr"])
+    onglets = (f'<div class="mb-transaction" role="group" aria-label="{ESC(m["transaction"])}">'
+               + "".join(f'<button type="button" data-transaction="{v}" aria-pressed="{"false" if v else "true"}">{ESC(t)}</button>'
+                         for v, t in m["transactions"])
+               + "</div>") if len(transactions) > 1 else ""
     familles = "".join(f'<option value="{v}">{ESC(en if langue == "en" else fr)}</option>' for v, fr, en in types)
     menu_type = (f'<div class="mb-tri-menu mb-type-menu"><label for="mb-type">{ESC(m["type"])}</label>'
                  f'<select id="mb-type"><option value="">{ESC(m["tous_types"])}</option>{familles}</select></div>'
@@ -125,8 +146,9 @@ def barre(langue, devise="CHF", types=()):
     mots = {k: m[k] for k in ("prix", "sans_min", "sans_max", "des", "jusqua")}
     donnees = " ".join(f'data-{k.replace("_", "-")}="{ESC(v)}"' for k, v in mots.items())
     return (f'<div class="mb-tri" data-vide="{ESC(m["vide"])}" data-devise="{ESC(devise)}" {donnees} hidden>'
-            f'<div class="mb-cherche">{LOUPE}<input id="mb-cherche" type="search" autocomplete="off" spellcheck="false" '
-            f'enterkeyhint="search" placeholder="{ESC(m["chercher"])}" aria-label="{ESC(m["chercher_aide"])}"/></div>'
+            f'<div class="mb-tri-gauche"><div class="mb-cherche">{LOUPE}<input id="mb-cherche" type="search" autocomplete="off" '
+            f'spellcheck="false" enterkeyhint="search" placeholder="{ESC(m["chercher"])}" aria-label="{ESC(m["chercher_aide"])}"/></div>'
+            f'{onglets}</div>'
             f'<div class="mb-filtre-prix">'
             f'<button type="button" class="mb-prix-bouton" aria-expanded="false" aria-controls="mb-prix-panneau">'
             f'<span>{ESC(m["prix"])}</span>{CHEVRON}</button>'

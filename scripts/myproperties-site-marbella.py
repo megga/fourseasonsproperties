@@ -345,7 +345,7 @@ def accueil(relatif, biens, langue):
     soup.body.append(BeautifulSoup(f"""
 <div class="mb-haut">
 <header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./"><img src="{prefixe}{LOGO_SOMBRE}" alt="Four Seasons Properties"/></a><nav class="mb-langue mb-langue-haut" aria-label="Langue">{langues("/", langue)}</nav></div></header>
-{TRI.barre(langue, SITE["devise"], TRI.types_de(a for a in biens if not a.get("prive")))}
+{TRI.barre(langue, SITE["devise"], TRI.types_de(a for a in biens if not a.get("prive")), TRI.transactions_de(a for a in biens if not a.get("prive")))}
 </div>{bienvenue(langue, prefixe)}
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>

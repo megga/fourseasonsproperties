@@ -2,6 +2,8 @@
 // et la fourchette de prix (Greg, 14.11.2026 ; sur le modèle de RealAdvisor le 15.11.2026).
 // La recherche par nom ou titre (Greg, 22.11.2026) : chaque mot tapé doit se trouver dans le
 // data-cherche de la carte (titres et lieu, sans accents ; scripts/myproperties_tri.py).
+// Tout, À vendre, À louer (Greg, 26.11.2026) : le data-transaction de la carte. Sous « À louer »,
+// le bouton « Prix » s'efface et sa fourchette ne compte pas : un loyer ne se compare pas à un prix de vente.
 //
 // Les cartes portent leurs chiffres (scripts/myproperties_tri.py) : data-prix,
 // data-surface, data-chambres et data-ordre, l'ordre d'origine. Un bien sans
@@ -91,26 +93,30 @@
     const chiffres = t.replace(/\D/g, "");
     return chiffres ? Number(chiffres) : null;
   };
-  const etat = { min: null, max: null, type: "", mots: [] };
+  const etat = { min: null, max: null, type: "", mots: [], transaction: "" };
 
   // La même forme que sans_accents() de scripts/myproperties_tri.py.
   const sansAccents = (t) => String(t || "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ß/g, "ss")
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
   function filtrer() {
-    const { min, max, type, mots } = etat;
+    const { min, max, type, mots, transaction } = etat;
+    const loyers = transaction === "location";
     let visibles = 0;
     cartes.forEach((c) => {
       const prix = nombre(c, "prix");
       const texte = c.dataset.cherche || "";
-      const garde = ((min === null && max === null)
+      const garde = (loyers || (min === null && max === null)
         || (prix !== null && (min === null || prix >= min) && (max === null || prix <= max)))
+        && (!transaction || c.dataset.transaction === transaction)
         && (!type || c.dataset.type === type)
         && mots.every((m) => texte.includes(m));
       c.hidden = !garde;
       if (garde) visibles += 1;
     });
     vide.hidden = visibles > 0;
+    if (loyers && !panneau.hidden) fermerPanneau(false);
+    filtre.hidden = loyers;
     const dv = d.devise ? `${d.devise} ` : "";
     boutonPrix.firstElementChild.textContent = min !== null && max !== null ? `${dv}${court(min)} - ${court(max)}`
       : min !== null ? `${d.des} ${dv}${court(min)}` : max !== null ? `${d.jusqua} ${dv}${court(max)}` : d.prix;
@@ -338,6 +344,24 @@
     } catch (e) { /* stockage indisponible : le type ne reste pas */ }
     montrerType();
   }
+
+  // Tout, À vendre, À louer (Greg, 26.11.2026) : le choix reste le temps de la visite, comme les autres.
+  const CLE_TRANSACTION = "fsp-transaction";
+  const onglets = [...barre.querySelectorAll(".mb-transaction button")];
+  function choisirTransaction(valeur) {
+    etat.transaction = valeur;
+    onglets.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.transaction === valeur)));
+    filtrer();
+  }
+  onglets.forEach((b) => b.addEventListener("click", () => {
+    choisirTransaction(b.dataset.transaction);
+    if (grille.getBoundingClientRect().top < 0) window.scrollTo({ top: 0 });
+    try { sessionStorage.setItem(CLE_TRANSACTION, etat.transaction); } catch (e) { /* stockage indisponible */ }
+  }));
+  try {
+    const t = sessionStorage.getItem(CLE_TRANSACTION);
+    if (t && onglets.some((b) => b.dataset.transaction === t)) choisirTransaction(t);
+  } catch (e) { /* stockage indisponible : le choix ne reste pas */ }
 
   // La recherche : la grille se filtre à chaque lettre ; Échap vide le champ.
   const CLE_CHERCHE = "fsp-cherche";

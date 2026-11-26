@@ -138,13 +138,23 @@ body {
   display: none;
 }
 
+/* Le côté gauche de la bande : la recherche, puis le choix « Tout », « À vendre », « À louer ». */
+.mb-tri-gauche {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  margin-right: auto;
+  min-width: 0;
+}
+
 /* La recherche par nom ou titre (Greg, 22.11.2026) : un champ sans cadre, à gauche, souligné d'un trait fin. */
 .mb-cherche {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-right: auto;
-  width: min(320px, 100%);
+  flex: 0 1 auto;
+  width: 320px;
+  min-width: 0;
   border-bottom: 1px solid var(--mb-brume);
   transition: border-color .2s ease-in-out;
 }
@@ -181,6 +191,56 @@ body {
 
 .mb-cherche input::-webkit-search-cancel-button {
   -webkit-appearance: none;
+}
+
+/* Tout, À vendre, À louer (Greg, 26.11.2026 : « un onglet pour que l'on puisse choisir entre achats ou location ») :
+ * trois mots à la taille des menus, le choix en encre et souligné, comme « Effacer ». */
+.mb-transaction {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.mb-transaction button {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--mb-discret);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 4px 0;
+  white-space: nowrap;
+  text-decoration: underline transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .2s ease-in-out, text-decoration-color .2s ease-in-out;
+}
+
+.mb-transaction button:hover,
+.mb-transaction button[aria-pressed="true"] {
+  color: var(--mb-encre);
+}
+
+.mb-transaction button[aria-pressed="true"] {
+  text-decoration-color: var(--mb-encre);
+}
+
+.mb-transaction button:focus {
+  outline: none;
+}
+
+.mb-transaction button:focus-visible {
+  outline: 1px solid var(--mb-encre);
+  outline-offset: 4px;
+}
+
+/* Sous « À louer », le prix s'efface : un loyer ne se compare pas à un prix de vente. */
+.mb-filtre-prix[hidden] {
+  display: none;
 }
 
 /* La fourchette de prix, sur le modèle de RealAdvisor (Greg, 15.11.2026) : un
@@ -349,16 +409,32 @@ body {
   color: var(--mb-discret);
 }
 
-/* Sur téléphone : le prix à gauche, le type et le tri à droite, sans leurs étiquettes ; le panneau prend la largeur. */
+/* Sur tablette et téléphone, la bande passe sur deux lignes : la recherche et Tout, À vendre, À louer, puis les menus. */
+@media (max-width: 860px) {
+  .mb-tri {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  .mb-tri-gauche {
+    flex: 1 0 100%;
+    margin-right: 0;
+  }
+  .mb-cherche {
+    flex: 1 1 0;
+    width: auto;
+  }
+}
+
+/* Sur téléphone : dessous, le prix à gauche, le type et le tri à droite, sans leurs étiquettes ; le panneau prend la
+ * largeur. */
 @media (max-width: 600px) {
   .mb-tri {
     justify-content: space-between;
-    flex-wrap: wrap;
     gap: 12px 16px;
   }
-  .mb-cherche {
-    width: 100%;
-    margin-right: 0;
+  .mb-tri-gauche,
+  .mb-transaction {
+    gap: 16px;
   }
   .mb-tri-menu label {
     display: none;
@@ -1254,7 +1330,8 @@ body {
     margin: -12px -12px -12px 6px;
   }
   .mb-prix-bouton,
-  .mb-tri-bouton {
+  .mb-tri-bouton,
+  .mb-transaction button {
     min-height: 44px;
   }
   .mb-barre-dedans > .mb-devise {
