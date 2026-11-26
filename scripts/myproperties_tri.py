@@ -29,7 +29,9 @@ portefeuille, à côté de la recherche. Chaque carte porte sa transaction dans
 data-transaction. Le choix ne s'affiche que si le site a des biens des deux
 sortes. Un loyer (par jour, semaine, mois ou année) ne se compare pas à un prix
 de vente : sous « À louer », le bouton « Prix » s'efface et sa fourchette ne
-compte pas.
+compte pas. Les locations se trient pourtant entre elles (relecture du
+27.11.2026) : chacune porte son loyer ramené au mois dans data-loyer, que
+lisent Prix croissant et Prix décroissant sous « À louer ».
 """
 import html
 import re
@@ -106,12 +108,28 @@ def _detail(annonce, cle):
     return None
 
 
+# Les périodes d'un loyer, celles de la gestion (gestion/serveur.mjs), et ce qu'il faut pour les ramener au mois.
+PAR_MOIS = {"mois": 1, "semaine": 52 / 12, "jour": 30, "an": 1 / 12}
+
+
+def loyer(annonce):
+    """Le loyer d'une location ramené au mois (« EUR 5’000.-/semaine » → 21667, « AED 155’000.-/an » → 12917), ou
+    None : vente, loyer sur demande, mandat confidentiel. La devise reste celle du site."""
+    texte = str(annonce.get("prix") or "")
+    m = re.search(r"/\s*(mois|semaine|jour|an)\s*$", texte)
+    if annonce.get("prive") or annonce.get("transaction") != "location" or not m:
+        return None
+    montant = _entier(texte)
+    return round(montant * PAR_MOIS[m.group(1)]) if montant else None
+
+
 def attributs(annonce, rang):
     """Les attributs de tri d'une carte, à placer dans sa balise <a>."""
     prix = None
     if not annonce.get("prive") and annonce.get("transaction") != "location" and "/" not in str(annonce.get("prix") or ""):
         prix = _entier(annonce.get("prix")) if re.search(r"\d", str(annonce.get("prix") or "")) else None
-    valeurs = {"ordre": rang, "type": annonce.get("categorie_slug") or None, "transaction": annonce.get("transaction") or None, "prix": prix, "surface": None if annonce.get("prive") else _detail(annonce, "Surface habitable"),
+    valeurs = {"ordre": rang, "type": annonce.get("categorie_slug") or None, "transaction": annonce.get("transaction") or None, "prix": prix,
+               "loyer": loyer(annonce), "surface": None if annonce.get("prive") else _detail(annonce, "Surface habitable"),
                "chambres": None if annonce.get("prive") else _detail(annonce, "Chambres")}
     return " ".join(f'data-{k}="{v}"' for k, v in valeurs.items() if v is not None)
 

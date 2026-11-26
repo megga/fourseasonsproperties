@@ -596,6 +596,11 @@ img {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Une famille sans bien dans le choix en cours (Type sous « À louer ») ne s'affiche pas. */
+.mb-tri-liste li[hidden] {
+  display: none;
+}
+
 .mb-tri-liste li:hover,
 .mb-tri-liste li.actif {
   background: #f3f5f9;
