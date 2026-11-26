@@ -42,6 +42,14 @@ body {
   background-color: #ffffff;
 }
 
+/* Les photos ne s'enregistrent plus d'un appui long sur iPhone, ni ne se sélectionnent (Greg, 26.11.2026) ; le
+ * clic droit, l'appui long d'Android et le glisser sont retenus par js/myproperties-photos.js. Rien ne change à l'œil. */
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* La barre bleue et, dessous, le prix et le tri restent en haut pendant le
  * défilement de la grille, sur ordinateur et téléphone (Greg, 15.11.2026). */
 .mb-haut {

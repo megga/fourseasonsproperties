@@ -144,6 +144,9 @@ SCRIPT_HAUT = "/js/myproperties-haut.js"
 SCRIPT_DEVISE = "/js/myproperties-devise.js"
 # La déconnexion et les 5 minutes d'un site fermé (Greg, 16.11.2026).
 SCRIPT_SESSION = "/js/myproperties-session.js"
+# Les photos ne s'enregistrent plus d'un clic droit, d'un appui long ni d'un glisser (Greg, 26.11.2026), sur la
+# grille comme sur les fiches ; la partie CSS est dans la feuille du site.
+SCRIPT_PHOTOS = "/js/myproperties-photos.js"
 GRILLE = "/js/myproperties-grille.js"
 # Le cadenas des cartes (Greg, 15.11.2026) : js/myproperties-cadenas.js, et pour Greg
 # les cartes des biens déjà masqués, que le worker ne sert qu'à sa session (gestion/cadenas.mjs).
@@ -327,6 +330,7 @@ def habille(soup, script=False):
     soup.body.append(soup.new_tag("script", src=SCRIPT_MOTION, defer=""))
     soup.body.append(soup.new_tag("script", src=SCRIPT_SESSION, defer=""))
     soup.body.append(soup.new_tag("script", src=SCRIPT_HAUT, defer=""))
+    soup.body.append(soup.new_tag("script", src=SCRIPT_PHOTOS, defer=""))
     if TAUX and soup.html is not None:
         soup.html.attrs.update(TAUX)
         soup.body.append(soup.new_tag("script", src=SCRIPT_DEVISE, defer=""))
@@ -528,7 +532,7 @@ def versionne():
     mise à jour (le menu « Trier », Julien, 14.11.2026) n'arrivait pas tout de
     suite chez ceux qui avaient déjà ouvert le site.
     """
-    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, SCRIPT_HAUT, SCRIPT_DEVISE, SCRIPT_SESSION, GRILLE, CADENAS)
+    fichiers = (FEUILLE, FEUILLE_FICHE, SCRIPT, MOTION, SCRIPT_MOTION, SCRIPT_HAUT, SCRIPT_DEVISE, SCRIPT_SESSION, SCRIPT_PHOTOS, GRILLE, CADENAS)
     empreintes = {}
     for f in fichiers:
         chemin = os.path.join(DOSSIER, f.lstrip("/"))
@@ -559,6 +563,8 @@ def verifie(slugs):
         for motif in (ANCIEN, "/gestion/", 'id="connexion"', "myproperties-connexion", "Login"):
             if motif in texte and not (PRINCIPAL and motif == ANCIEN):
                 erreurs.append(f"{relatif} : reste « {motif} »")
+        if relatif.split("/")[-1] not in ("401.html", "404.html") and os.path.basename(SCRIPT_PHOTOS) not in texte:
+            erreurs.append(f"{relatif} : les photos n'y sont pas protégées ({os.path.basename(SCRIPT_PHOTOS)})")
     worker = lire("_worker.js")
     if PRINCIPAL:
         # Fermé, avec sa gestion : le mandat confidentiel et la préversion gardent leur porte.
