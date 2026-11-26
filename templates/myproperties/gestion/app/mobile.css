@@ -91,7 +91,8 @@
 /* L'iPhone couché (Greg, 26.11.2026) : « la barre du haut est trop grosse et on n'arrive pas à voir les carrés des
    biens ». Sur un téléphone en paysage, le haut et la barre du bas se resserrent, et une carte tient dans l'écran. */
 @media (max-width:1099px) and (orientation:landscape) and (max-height:500px){
-  .barre{padding-top:var(--e1);padding-bottom:0}
+  /* Le haut se resserre, mais la recherche garde son air au-dessus des villes (Julien, 26.11.2026). */
+  .barre{padding-top:var(--e1);padding-bottom:var(--e2)}
   .villes{margin-bottom:var(--e1)}
   /* La ville choisie est déjà dite par son bouton : le grand titre s'efface. */
   .villes + .titre-page{display:none}

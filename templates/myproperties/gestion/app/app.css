@@ -314,7 +314,7 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
   .villes{display:flex;flex-wrap:nowrap;margin-bottom:var(--e2);overflow-x:auto;scrollbar-width:none}
   .villes button{flex:none}
   .plan{margin:0;border-radius:0;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-  .barre{height:auto;padding:var(--e2) max(16px,env(safe-area-inset-right,0px)) var(--e1) max(16px,env(safe-area-inset-left,0px))}
+  .barre{height:auto;padding:var(--e2) max(16px,env(safe-area-inset-right,0px)) var(--e2) max(16px,env(safe-area-inset-left,0px))}
   .barre input{flex:1;min-width:0}
   .vue{padding:0 max(16px,env(safe-area-inset-right,0px)) var(--e4) max(16px,env(safe-area-inset-left,0px))}
   .titre-page{font-size:var(--t-54);padding-bottom:var(--e3)}
