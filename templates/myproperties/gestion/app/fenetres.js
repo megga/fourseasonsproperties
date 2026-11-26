@@ -186,14 +186,14 @@ function ouvrirForm(haut) {
     const parties = {
       prix: ["Prix", prix],
       textes: ["Les textes", textes],
-      bien: ["Le bien", `${champLieu(f)}${champNpa(f, "c1")}<div class="champ c1"><label for="ch-type">Type de bien</label><select class="saisie" id="ch-type" data-c="f.type">${TYPES.map((t) => `<option${t === f.type ? " selected" : ""}>${t}</option>`).join("")}</select></div>${adresse("c2")}${chiffres}<div class="champ c4 supprimer-bien"><button type="button" class="lien lien-rouge" data-a="supprimer">Supprimer l’annonce</button></div>`],
+      bien: ["Le bien", `${champLieu(f)}${champNpa(f, "c1")}<div class="champ c1"><label for="ch-type">Type de bien</label><select class="saisie" id="ch-type" data-c="f.type">${TYPES.map((t) => `<option${t === f.type ? " selected" : ""}>${t}</option>`).join("")}</select></div>${adresse("c2")}${chiffres}<div class="champ c4 supprimer-bien"><button type="button" class="lien lien-rouge" data-a="supprimer">Effacer le bien</button></div>`],
     };
     const partie = f.partie || "prix";
     const onglets = `<div class="etapes" role="group" aria-label="Parties">${Object.entries(parties).map(([k, [l]]) => `<button type="button" data-a="partie-form" data-v="${k}"${k === partie ? ' aria-current="step"' : ""}>${l}</button>`).join("")}</div>`;
     const boutons = `<span class="manque" id="manque" role="status"></span>${btnAnnuler}<button type="button" class="btn" id="form-ok" data-a="enregistrer" disabled>Enregistrer</button>`;
     avant = onglets;
     corps = parties[partie][1];
-    pied = `<button type="button" class="lien lien-rouge gauche" data-a="supprimer">Supprimer l’annonce</button>${boutons}`;
+    pied = `<button type="button" class="lien lien-rouge gauche" data-a="supprimer">Effacer le bien</button>${boutons}`;
   }
   const sens = f.sens || 0; f.sens = 0;
   const avantFen = $("#voile .fenetre"), y = avantFen && !haut ? avantFen.scrollTop : 0;

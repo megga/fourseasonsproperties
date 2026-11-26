@@ -156,6 +156,13 @@ try {
   cas("la visibilité en menu demande confirmation", (await page.textContent("#f-titre")) === "Masquer l’annonce ?");
   await page.tap('#voile [data-a="annuler-fen"]');
   cas("annulée, le menu montre toujours « En ligne »", (await page.textContent("#f-visi + .deroulant")).trim() === "En ligne");
+  // Effacer un bien (Greg, 26.11.2026) : au bout du même menu, avec Masquée et Archivée.
+  await page.tap("#f-visi + .deroulant");
+  await page.tap('.menu-deroulant .sugg[data-valeur="effacer"]');
+  cas("« Effacer », au bout du menu de la visibilité, demande confirmation", (await page.textContent("#f-titre")) === "Effacer ce bien ?");
+  await page.tap('#voile [data-a="annuler-fen"]');
+  cas("annulé, le bien reste et le menu montre « En ligne »", donnees().annonces.some((a) => a.slug === slug)
+    && (await page.textContent("#f-visi + .deroulant")).trim() === "En ligne");
 
   console.log("Les photos au doigt");
   await page.tap('.f-photo [data-a="photos"]');
@@ -178,8 +185,21 @@ try {
   await page.tap('[data-a="modifier"]');
   cas("Annuler et Enregistrer sur une ligne", await page.evaluate(() => { const [a, e] = [...document.querySelectorAll('#voile .pied .btn')]; return Math.round(a.getBoundingClientRect().top) === Math.round(e.getBoundingClientRect().top); }));
   await page.tap('[data-a="partie-form"][data-v="bien"]');
-  cas("« Supprimer l'annonce » en bas de l'onglet Le bien", await page.evaluate(() => getComputedStyle(document.querySelector(".supprimer-bien")).display !== "none"));
+  cas("« Effacer le bien » en bas de l'onglet Le bien", await page.evaluate(() => getComputedStyle(document.querySelector(".supprimer-bien")).display !== "none"));
   await page.tap('#voile [data-a="annuler-fen"]');
+
+  // L'iPhone couché (Greg, 26.11.2026) : le haut ne mange plus l'écran, une carte y tient.
+  console.log("L'iPhone couché");
+  await page.setViewportSize({ width: 852, height: 393 });
+  await page.evaluate(() => { S.vue = "portefeuille"; S.bien = null; S.affichage = "liste"; rendre(); remonter(); });
+  const sousLeBas = (sel, n) => page.evaluate(([sel, n]) => {
+    const bas = document.querySelector(".bas").getBoundingClientRect().top;
+    return [...document.querySelectorAll(sel)].slice(0, n).every((e) => (n === 1 ? e.getBoundingClientRect().bottom : e.getBoundingClientRect().height) <= bas);
+  }, [sel, n]);
+  cas("en paysage, le premier bien se voit en entier dès l'arrivée, au-dessus de la barre du bas", await sousLeBas(".liste-ligne", 1));
+  await page.evaluate(() => { S.affichage = "grille"; rendre(); });
+  cas("en paysage, une carte de la grille tient dans l'écran", await sousLeBas(".cartes > .carte", 6));
+  await page.setViewportSize({ width: 390, height: 844 });
 
   cas("aucune erreur dans la page", !erreurs.length);
   if (erreurs.length) console.log(erreurs.join("\n"));

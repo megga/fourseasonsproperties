@@ -19,7 +19,8 @@
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
 //   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche ;
 //                                                 {archivee} → l'archive (vendue, retirée) ou la sort des archives
-//   DELETE /api/gestion/annonces/<slug>           supprime l'annonce, affichée ou masquée
+//   DELETE /api/gestion/annonces/<slug>           efface le bien pour de bon, affiché, masqué ou archivé : la donnée,
+//                                                 ses fichiers dans R2, son propriétaire et ses mots de passe
 //   POST   /api/gestion/annonces/<slug>/photos    corps = l'image ; ?legende=&legende_en=
 //                                                 ou multipart, un champ « fichier » par photo (25 au plus),
 //                                                 et un champ « legende » par photo, dans le même ordre
@@ -60,7 +61,7 @@ import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./ser
 import { ficheDe } from "./fiche.mjs";
 import {
   PORTES, SITE_PRINCIPAL, VERROUS, cleAccesDe, completerVerrou, ecrireAcces, ecrireOuverture, ecrirePorte, ecrireVerrou,
-  erreurMotDePasse, lireAcces, lireOuverture, lireVerrou, siteDe,
+  erreurMotDePasse, lireAcces, lireOuverture, lireVerrou, oublierMotsDePasse, siteDe,
 } from "./acces.mjs";
 import { legendesRoute, rangerRoute } from "./photos.mjs";
 import { retirerDocumentRoute } from "./documents.mjs";
@@ -68,13 +69,19 @@ import { slugActuel } from "./renommes.mjs";
 import { traduire } from "./traduction.mjs";
 import { videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
-import { clientsRoute, relevantDesClients } from "./clients.mjs";
+import { clientsRoute, oublierProprietaire, relevantDesClients } from "./clients.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
 import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
 import { completerAnglais } from "./traduction.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
+// Les pages et les articles du site montrent parfois une photo d'un bien : elle survit au bien.
+const CHEMINS_PAGES = ["config/myproperties-pages.json", "config/myproperties-articles.json"];
+// Les sites aussi, hors des fiches (scripts/myproperties-site-marbella.py, DESTINATIONS) : l'affiche de l'accueil de
+// Marbella et le fond de la porte de Dubaï sont des photos de biens. Elles survivent à leur bien ; un test vérifie que
+// cette liste suit le script.
+export const FICHIERS_DES_SITES = ["marbella-villa-sienna-01.jpg", "dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg"];
 
 const AVEC_R2 = [CHEMIN_DONNEES, CHEMIN_R2];
 const FICHIERS_PAR_ENVOI = 25;
@@ -216,17 +223,23 @@ export async function actions(request, env, route, config, session, github, atte
     return json({ sha: r.sha, masquee, ...(archive ? { archivee: !!annonce.archivee } : {}), annonce: { ...annoncePublique(annonce), ...(masquee ? { masquee: true } : {}) } });
   }
 
+  // Effacer un bien, pour de bon (Greg, 26.11.2026) : il sort des sites, de la gestion et de ce qu'Alix lit.
   if (!sous && methode === "DELETE") {
-    let titre, apres;
+    let titre, apres, site, effaces;
     const r = await modifierDepot(config, github, {
-      fichiers: AVEC_R2,
+      fichiers: [...AVEC_R2, ...CHEMINS_PAGES],
       modifier: (textes) => {
         const donnees = apres = JSON.parse(textes[CHEMIN_DONNEES]);
         const { annonce } = trouverAnnonce(donnees, slug);
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
         titre = annonce.titre;
-        const liberes = supprimerAnnonce(donnees, annonce);
+        site = siteDe(annonce);
+        const ailleurs = (f) => FICHIERS_DES_SITES.includes(f) || CHEMINS_PAGES.some((c) => textes[c].includes(f));
+        const liberes = supprimerAnnonce(donnees, annonce).filter((f) => !ailleurs(f));
+        // Seuls les fichiers rangés dans R2 s'y effacent : les photos d'origine vivent dans le dépôt.
+        const dansR2 = new Set(textes[CHEMIN_R2].split("\n").map((l) => l.trim()));
+        effaces = liberes.filter((f) => dansR2.has(f));
         return {
           auteur: auteurDe(donnees, session),
           fichiers: { [CHEMIN_DONNEES]: versJson(donnees), [CHEMIN_R2]: listeR2(textes[CHEMIN_R2], [], liberes) },
@@ -235,8 +248,14 @@ export async function actions(request, env, route, config, session, github, atte
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
-    await ecrireCaches(env, apres);
-    // Les fichiers restent dans R2 : l'annonce se rétablit en annulant le commit.
+    // Le bien est effacé de la donnée : la suite ne doit plus faire échouer la réponse. Sa carte quitte les sites tout de
+    // suite (la liste des cartes cachées), avant que ses photos ne quittent R2.
+    try {
+      await ecrireCaches(env, apres, [slug]);
+    } catch (e) {
+      console.error("effacer", slug, "cartes cachées", e.message);
+    }
+    await effacerTraces(env, slug, site, effaces);
     return json({ sha: r.sha, supprimee: slug, titre });
   }
 
@@ -578,6 +597,17 @@ async function accesRoute(request, env, route, config, session, github) {
   });
   if (r.erreur) return json({ erreur: r.erreur }, r.statut);
   return json({ sha: r.sha, annonce: { ...annoncePublique(apres), ...(masquee ? { masquee: true } : {}) }, redeploiement: true });
+}
+
+/** Ce qui reste d'un bien effacé hors du dépôt : ses fichiers dans R2, son propriétaire, ses mots de passe. Après le
+ *  commit, pour ne rien perdre si l'enregistrement échoue ; un reste qui ne s'efface pas n'arrête rien, il est noté. */
+async function effacerTraces(env, slug, site, fichiers) {
+  const etapes = await Promise.allSettled([
+    ...(env.PHOTOS ? fichiers.map((f) => env.PHOTOS.delete(f)) : []),
+    oublierProprietaire(env, slug),
+    oublierMotsDePasse(env, slug, site),
+  ]);
+  for (const e of etapes) if (e.status === "rejected") console.error("effacer", slug, e.reason?.message || e.reason);
 }
 
 /** Les biens affichés et masqués (pas les archivés) : un bien masqué au verrouillage a son mot de passe s'il revient. */

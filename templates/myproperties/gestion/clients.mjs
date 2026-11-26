@@ -63,6 +63,14 @@ export async function ecrireClients(env, valeur) {
   await COFFRE.ecrire(env, valeur);
 }
 
+/** Le privé d'un bien effacé (Greg, 26.11.2026) : son propriétaire, son partage et sa commission s'en vont avec lui. */
+export async function oublierProprietaire(env, slug) {
+  const prive = await lireClients(env);
+  if (!(slug in prive.biens)) return;
+  delete prive.biens[slug];
+  await ecrireClients(env, prive);
+}
+
 // ─── Validation ─────────────────────────────────────────────────
 
 const texte = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);

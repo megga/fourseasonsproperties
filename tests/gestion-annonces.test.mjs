@@ -505,16 +505,86 @@ res = await appel(`/api/gestion/annonces/${deGreg.slug}`, { methode: "DELETE", e
 cas("…mais pas celle d'un autre", res.status === 403 && gh.donnees().annonces.some((a) => a.slug === deGreg.slug));
 cas("une autre origine ne supprime rien",
   (await appel(`/api/gestion/annonces/${deGreg.slug}`, { methode: "DELETE", entetes: { ...camille, Origin: "https://ailleurs.example" } })).status === 403);
+// Effacer, c'est pour de bon (Greg, 26.11.2026) : ses fichiers, son propriétaire et ses mots de passe partent avec lui.
+const { lireClients } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
+const { lireAcces, oublierAcces: oublierLus } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
+const verrouGeneve = () => JSON.parse(new TextDecoder().decode(R2.objets.get("acces/verrou-geneve.json")?.octets || new TextEncoder().encode("{}")));
+const prive = await appel(`/api/gestion/annonces/${slug}/prive`, { methode: "PUT", entetes: alix(), corps: { proprietaire: { nom: "Propriétaire d'essai" }, commission: 3 } });
+const cleBien = await appel(`/api/gestion/annonces/${slug}/cle`, { methode: "PUT", entetes: alix(), corps: { motDePasse: "Essai-1234" } });
+const photoAvant = await appel(`/api/gestion/annonces/${slug}/photos`, { methode: "POST", entetes: { ...alix(), "Content-Type": "image/jpeg" }, corps: JPEG });
+const videoAvant = await envoiVideo("video/mp4", new Uint8Array(500).map((_, i) => i % 256));
+const photosAvant = gh.donnees().annonces.find((a) => a.slug === slug).photos.map(([f]) => f);
+const videosAvant = (gh.donnees().annonces.find((a) => a.slug === slug).videos || []).map(([f]) => f).filter((f) => !/^https:/.test(f)).map((f) => `videos/${f}`);
+cas("avant d'effacer : le propriétaire, le mot de passe du verrou et les fichiers du bien sont rangés",
+  prive.status === 200 && cleBien.status === 200 && photoAvant.status === 201 && videoAvant.status === 201 && (await lireClients(env())).biens[slug]?.proprietaire?.nom === "Propriétaire d'essai"
+  && (await lireAcces(env())).cles[slug] === "Essai-1234" && slug in (verrouGeneve().biens || {})
+  && photosAvant.length > 0 && photosAvant.every((f) => R2.objets.has(f)) && R2.objets.has(`documents/${doc}`) && videosAvant.length > 0 && videosAvant.every((f) => R2.objets.has(f)));
 const commits = gh.commits.length;
 res = await appel(`/api/gestion/annonces/${slug}`, { methode: "DELETE", entetes: alix() });
 const liste = gh.r2().split("\n");
-cas("retirer une annonce retire ses fichiers de la liste R2, dans le même commit",
+cas("effacer un bien retire ses fichiers de la liste R2, dans le même commit",
   res.status === 200 && gh.commits.length === commits + 1 && !liste.includes(`documents/${doc}`)
   && !liste.some((l) => l.startsWith(slug + "-")));
-cas("…mais les garde dans R2, pour qu'on puisse la rétablir", R2.objets.has(`documents/${doc}`));
+cas("…et les efface de R2 : photos, PDF et vidéo", photosAvant.every((f) => !R2.objets.has(f)) && !R2.objets.has(`documents/${doc}`) && videosAvant.every((f) => !R2.objets.has(f)));
+oublierLus();
+cas("…son propriétaire, son partage et sa commission", !((await lireClients(env())).biens[slug]));
+cas("…et son mot de passe, aussi dans le verrou de Genève", !((await lireAcces(env())).cles[slug]) && !(slug in (verrouGeneve().biens || {})));
 const facette = gh.donnees().facettes.find((f) => f.valeur === "cologny");
 cas("les facettes se recomptent après la suppression", facette.en.resume === avantFacettes);
 cas("une annonce inconnue répond 404", (await appel("/api/gestion/annonces/inconnue", { methode: "DELETE", entetes: alix() })).status === 404);
+
+// Une même vidéo sert parfois à deux villas de Marbella : effacer l'une la garde pour l'autre. La donnée est fabriquée
+// ici, sur deux biens du test : les vraies paires changent quand Greg archive ou efface une villa.
+const ecrireDonnees = (d) => gh.poser("config/myproperties-objets.json", JSON.stringify(d, null, 2) + "\n");
+const ajouterR2 = (f) => gh.poser("config/myproperties-photos-r2.txt", gh.r2().replace(/\n*$/, "\n") + f + "\n");
+let dv = gh.donnees();
+const [premiere, seconde] = dv.annonces.filter((a) => a.courtier === "gregory-lyonnet" && a.slug !== slug && !a.prive).slice(0, 2);
+for (const a of [premiere, seconde]) dv.annonces.find((x) => x.slug === a.slug).videos = [["essai-video-partagee.mp4", "Visite"]];
+ecrireDonnees(dv);
+ajouterR2("videos/essai-video-partagee.mp4");
+await R2.put("videos/essai-video-partagee.mp4", new Uint8Array(10), { httpMetadata: { contentType: "video/mp4" } });
+res = await appel(`/api/gestion/annonces/${premiere.slug}`, { methode: "DELETE", entetes: alix() });
+cas("une vidéo partagée avec un autre bien reste dans R2 et dans la liste",
+  res.status === 200 && gh.donnees().annonces.some((a) => a.slug === seconde.slug) && R2.objets.has("videos/essai-video-partagee.mp4")
+  && gh.r2().split("\n").includes("videos/essai-video-partagee.mp4"));
+cas("la carte du bien effacé quitte les sites tout de suite (cartes cachées)",
+  JSON.parse(new TextDecoder().decode(R2.objets.get("acces/caches.json").octets)).slugs.includes(premiere.slug));
+
+// L'affiche de l'accueil de Marbella et le fond de la porte de Dubaï sont des photos de biens (scripts/myproperties-site-marbella.py) :
+// la gestion les connaît, et effacer leur bien les garde.
+const { FICHIERS_DES_SITES } = await import(pathToFileURL(path.join(SITE, "gestion", "actions.mjs")));
+const scriptSites = fs.readFileSync(path.join(RACINE, "scripts", "myproperties-site-marbella.py"), "utf8");
+const photosDesBiens = new Set([...gh.donnees().annonces, ...(gh.donnees().masquees || [])].flatMap((a) => (a.photos || []).map(([f]) => f)));
+const imagesDesSites = [...scriptSites.matchAll(/"(?:affiche|fond_porte)":\s*"([^"]+)"/g)].map((m) => m[1]);
+cas("les photos de biens que montrent les sites sont toutes connues de la gestion",
+  imagesDesSites.length >= 3 && imagesDesSites.filter((f) => photosDesBiens.has(f)).every((f) => FICHIERS_DES_SITES.includes(f))
+  && FICHIERS_DES_SITES.every((f) => imagesDesSites.includes(f)));
+dv = gh.donnees();
+const affiche = FICHIERS_DES_SITES[0];
+const porteur = dv.annonces.find((a) => a.courtier === "gregory-lyonnet" && a.slug !== slug && a.slug !== seconde.slug && !a.prive && a.photos.length);
+for (const a of [...dv.annonces, ...(dv.masquees || [])]) a.photos = (a.photos || []).filter(([f]) => f !== affiche);
+porteur.photos.push([affiche, "Affiche"]);
+ecrireDonnees(dv);
+if (!gh.r2().split("\n").includes(affiche)) ajouterR2(affiche);
+await R2.put(affiche, JPEG, { httpMetadata: { contentType: "image/jpeg" } });
+res = await appel(`/api/gestion/annonces/${porteur.slug}`, { methode: "DELETE", entetes: alix() });
+cas("effacer le bien de l'affiche de Marbella garde l'affiche, dans R2 et dans la liste",
+  res.status === 200 && R2.objets.has(affiche) && gh.r2().split("\n").includes(affiche));
+
+// Une panne de R2 sur la liste des cartes cachées n'empêche pas d'effacer le reste, et la réponse dit que c'est fait.
+const aPanne = gh.donnees().annonces.find((a) => a.courtier === "gregory-lyonnet" && a.slug !== slug && a.slug !== seconde.slug && !a.prive && a.photos.length);
+const photoPanne = aPanne.photos[0][0];
+await R2.put(photoPanne, JPEG, { httpMetadata: { contentType: "image/jpeg" } });
+if (!gh.r2().split("\n").includes(photoPanne)) ajouterR2(photoPanne);
+const putOrigine = R2.put;
+R2.put = async (cle, ...reste) => { if (cle === "acces/caches.json") throw new Error("R2 en panne"); return putOrigine.call(R2, cle, ...reste); };
+const erreurConsole = console.error;
+console.error = () => {};
+res = await appel(`/api/gestion/annonces/${aPanne.slug}`, { methode: "DELETE", entetes: alix() });
+console.error = erreurConsole;
+R2.put = putOrigine;
+cas("R2 en panne sur les cartes cachées : la réponse dit 200 et les photos s'effacent quand même",
+  res.status === 200 && !gh.donnees().annonces.some((a) => a.slug === aPanne.slug) && !R2.objets.has(photoPanne));
 
 // ── La fiche (PDF d'Alix) ──────────────────────────────────────
 console.log("\n— fiche —");

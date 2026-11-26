@@ -17,8 +17,8 @@
 // si plus rien ne l'emploie. Une annonce sans photo sort du site.
 //
 // Un fichier retiré sort de l'annonce et de config/myproperties-photos-r2.txt,
-// mais reste dans R2 : annuler le commit rétablit tout, comme pour le retrait
-// d'une annonce. Les phrases anglaises des facettes sont recalculées, une
+// mais reste dans R2 : annuler le commit rétablit tout (effacer un bien, lui,
+// efface ses fichiers de R2). Les phrases anglaises des facettes sont recalculées, une
 // annonce pouvant sortir du site ou y revenir.
 //
 // Importé par gestion/actions.mjs, jamais servi.

@@ -88,11 +88,12 @@ export async function lireCaches(env) {
   return valeur;
 }
 
-/** Après un commit : la liste des masquées de la donnée, telle quelle. */
-export async function ecrireCaches(env, donnees) {
+/** Après un commit : la liste des masquées de la donnée, telle quelle, et les biens qu'on vient d'effacer (`effaces`),
+ *  dont la carte et la fiche restent sur les sites jusqu'au redéploiement. */
+export async function ecrireCaches(env, donnees, effaces = []) {
   if (!env.PHOTOS) return;
   // Un bien archivé (vendu, retiré) ne se remontre jamais par le cadenas.
-  const slugs = (donnees.masquees || []).filter((a) => !a.archivee).map((a) => a.slug);
+  const slugs = [...(donnees.masquees || []).filter((a) => !a.archivee).map((a) => a.slug), ...effaces];
   await env.PHOTOS.put(CLE_CACHES, new TextEncoder().encode(JSON.stringify({ slugs })),
     { httpMetadata: { contentType: "application/json" } });
   cache = { expire: Date.now() + DUREE_CACHE, valeur: new Set(slugs) };

@@ -1,8 +1,21 @@
 // Les versions de la gestion (Julien, 20.11.2026) : le numéro en petit sous Réglages et Déconnexion, et la page qui
 // dit, pour chacune, sa date et ce qui a changé. Une version de plus : une entrée en tête de la liste.
 // Chaque changement dit sa nature, comme les notes de version des logiciels (Julien, 22.11.2026) : [genre, texte],
-// genre « Nouveauté », « Amélioration » ou « Correction ». Les versions d'avant n'en ont pas.
+// genre « Nouveauté », « Amélioration » ou « Fix ». Les versions d'avant n'en ont pas.
+// Un fix dit en quelques mots ce qui était cassé, puis ce qui marche, comme dans le développement ; la liste est en
+// tirets (Julien, 26.11.2026).
 const VERSIONS = [
+  {
+    numero: "V2.3.3",
+    date: "26 novembre 2026",
+    changements: [
+      ["Nouveauté", "« Effacer » à côté de Masquée et Archivée sur la fiche d’un bien : après confirmation, le bien disparaît pour de bon des sites, de la gestion et d’Alix, avec ses photos, ses PDF, ses vidéos, son propriétaire et ses mots de passe."],
+      ["Fix", "Sur l’iPhone couché, la barre du haut cachait les biens : le haut et la barre du bas se resserrent, un bien se voit dès l’arrivée et une carte tient dans l’écran."],
+      ["Fix", "Le dossier PDF d’un bien envoyé par Alix s’arrêtait à 11 photos : il part avec toutes, dès le premier envoi, la plus belle en couverture."],
+      ["Fix", "Effacer un bien sortait de la liste des fichiers une vidéo encore employée par un autre bien : elle y reste."],
+      ["Amélioration", "Si une photo ne peut pas entrer dans le dossier, Alix dit combien manquent et pourquoi."],
+    ],
+  },
   {
     numero: "V2.3.2",
     date: "22 novembre 2026",
@@ -10,7 +23,7 @@ const VERSIONS = [
       ["Nouveauté", "Dans Réglages, un clic par site verrouille les fiches de tous ses biens : chaque carte reste sur le site, mais sa fiche demande le mot de passe de ce bien."],
       ["Nouveauté", "Sur la fiche d’un bien verrouillé, son mot de passe, à copier avec le lien pour le donner à un client, ou à changer."],
       ["Nouveauté", "Sur les trois sites, un champ « Rechercher » trouve un bien par son nom ou son titre."],
-      ["Correction", "Le château de Satigny ne dit plus son nom : nouvelle adresse de fiche, photos et PDF renommés ; l’ancien lien mène toujours à la fiche."],
+      ["Fix", "Le château de Satigny ne dit plus son nom : nouvelle adresse de fiche, photos et PDF renommés ; l’ancien lien mène toujours à la fiche."],
       ["Amélioration", "Le mot de passe d’un bien ne se devine plus en essayant : après dix erreurs en quinze minutes, la personne doit attendre."],
       ["Amélioration", "Dans la liste des biens, le mot de passe d’un bien verrouillé et « Copier le lien et le mot de passe » sous le prix, sans ouvrir le bien."],
       ["Nouveauté", "Le mot de passe d’un bien ne sert qu’une fois : il ouvre la fiche cinq minutes, puis un nouveau le remplace dans la gestion."],
@@ -33,10 +46,10 @@ const VERSIONS = [
       ["Amélioration", "L’adresse n’est plus sous le titre du bien ; elle se saisit dans « Le bien »."],
       ["Nouveauté", "Sur les trois sites, un menu « Type » à côté de Prix et Trier : villas, appartements, attiques, immeubles, terrains, seulement ceux du site."],
       ["Amélioration", "Immeuble et Terrain en tête des types de bien, à côté des maisons et des appartements, et traduits en anglais sur le site."],
-      ["Correction", "« Les plus récents » trie enfin par date d’ajout : avant, il ne changeait rien."],
-      ["Correction", "L’accroche du site suit maintenant la description : une ancienne accroche, écrite à la main, est remplacée au prochain enregistrement."],
-      ["Correction", "Un contact avec un ancien budget minimum s’enregistre de nouveau quand on baisse son budget maximum."],
-      ["Correction", "Choisir « Masquées » dans les filtres d’un site garde le site affiché ; seul l’onglet du menu montre tous les biens masqués."],
+      ["Fix", "« Les plus récents » trie enfin par date d’ajout : avant, il ne changeait rien."],
+      ["Fix", "L’accroche du site suit maintenant la description : une ancienne accroche, écrite à la main, est remplacée au prochain enregistrement."],
+      ["Fix", "Un contact avec un ancien budget minimum s’enregistre de nouveau quand on baisse son budget maximum."],
+      ["Fix", "Choisir « Masquées » dans les filtres d’un site garde le site affiché ; seul l’onglet du menu montre tous les biens masqués."],
     ],
   },
   {
