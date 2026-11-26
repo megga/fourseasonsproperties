@@ -10,10 +10,13 @@ const VERSIONS = [
     date: "26 novembre 2026",
     changements: [
       ["Nouveauté", "« Effacer » à côté de Masquée et Archivée sur la fiche d’un bien : après confirmation, le bien disparaît pour de bon des sites, de la gestion et d’Alix, avec ses photos, ses PDF, ses vidéos, son propriétaire et ses mots de passe."],
+      ["Nouveauté", "Sur les trois sites, un choix « Tout, À vendre, À louer » à côté de la recherche, en français et en anglais."],
+      ["Amélioration", "Sous « À louer », le filtre de prix s’efface (un loyer ne se compare pas à un prix de vente), le tri par prix classe les loyers ramenés au mois, et Type ne propose que les familles qui ont une location."],
+      ["Amélioration", "Sur les trois sites, les photos ne s’enregistrent plus d’un clic droit, d’un appui long ni d’un glisser."],
+      ["Amélioration", "Si une photo ne peut pas entrer dans le dossier, Alix dit combien manquent et pourquoi."],
       ["Fix", "Sur l’iPhone couché, la barre du haut cachait les biens : le haut et la barre du bas se resserrent, un bien se voit dès l’arrivée et une carte tient dans l’écran."],
       ["Fix", "Le dossier PDF d’un bien envoyé par Alix s’arrêtait à 11 photos : il part avec toutes, dès le premier envoi, la plus belle en couverture."],
       ["Fix", "Effacer un bien sortait de la liste des fichiers une vidéo encore employée par un autre bien : elle y reste."],
-      ["Amélioration", "Si une photo ne peut pas entrer dans le dossier, Alix dit combien manquent et pourquoi."],
     ],
   },
   {

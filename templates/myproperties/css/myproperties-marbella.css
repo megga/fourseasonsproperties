@@ -42,12 +42,33 @@ body {
   background-color: #ffffff;
 }
 
+/* Les photos ne s'enregistrent plus d'un appui long sur iPhone, ni ne se sélectionnent (Greg, 26.11.2026) ; le
+ * clic droit, l'appui long d'Android et le glisser sont retenus par js/myproperties-photos.js. Rien ne change à l'œil. */
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* La barre bleue et, dessous, le prix et le tri restent en haut pendant le
  * défilement de la grille, sur ordinateur et téléphone (Greg, 15.11.2026). */
 .mb-haut {
   position: sticky;
   top: 0;
   z-index: 5;
+}
+
+/* Le téléphone couché (relecture du 27.11.2026) : sur 375 ou 390 px de haut, la barre et la bande prenaient la
+ * moitié de l'écran. Seule la barre bleue reste en haut ; la bande défile avec la page, avec son air. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mb-haut {
+    display: contents;
+  }
+  .mb-haut > .mb-barre {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
 }
 
 .mb-barre {
@@ -138,13 +159,23 @@ body {
   display: none;
 }
 
+/* Le côté gauche de la bande : la recherche, puis le choix « Tout », « À vendre », « À louer ». */
+.mb-tri-gauche {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  margin-right: auto;
+  min-width: 0;
+}
+
 /* La recherche par nom ou titre (Greg, 22.11.2026) : un champ sans cadre, à gauche, souligné d'un trait fin. */
 .mb-cherche {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-right: auto;
-  width: min(320px, 100%);
+  flex: 0 1 auto;
+  width: 320px;
+  min-width: 0;
   border-bottom: 1px solid var(--mb-brume);
   transition: border-color .2s ease-in-out;
 }
@@ -181,6 +212,56 @@ body {
 
 .mb-cherche input::-webkit-search-cancel-button {
   -webkit-appearance: none;
+}
+
+/* Tout, À vendre, À louer (Greg, 26.11.2026 : « un onglet pour que l'on puisse choisir entre achats ou location ») :
+ * trois mots à la taille des menus, le choix en encre et souligné, comme « Effacer ». */
+.mb-transaction {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.mb-transaction button {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--mb-discret);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 4px 0;
+  white-space: nowrap;
+  text-decoration: underline transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .2s ease-in-out, text-decoration-color .2s ease-in-out;
+}
+
+.mb-transaction button:hover,
+.mb-transaction button[aria-pressed="true"] {
+  color: var(--mb-encre);
+}
+
+.mb-transaction button[aria-pressed="true"] {
+  text-decoration-color: var(--mb-encre);
+}
+
+.mb-transaction button:focus {
+  outline: none;
+}
+
+.mb-transaction button:focus-visible {
+  outline: 1px solid var(--mb-encre);
+  outline-offset: 4px;
+}
+
+/* Sous « À louer », le prix s'efface : un loyer ne se compare pas à un prix de vente. */
+.mb-filtre-prix[hidden] {
+  display: none;
 }
 
 /* La fourchette de prix, sur le modèle de RealAdvisor (Greg, 15.11.2026) : un
@@ -349,26 +430,51 @@ body {
   color: var(--mb-discret);
 }
 
-/* Sur téléphone : le prix à gauche, le type et le tri à droite, sans leurs étiquettes ; le panneau prend la largeur. */
+/* Sur tablette et téléphone, la bande passe sur deux lignes : la recherche et Tout, À vendre, À louer, puis les menus.
+ * De l'air partout, rien de collé (Julien, 26.11.2026) : jamais moins de 16 px entre le choix et ses voisins. Jusqu'à
+ * 1120 px (relecture du 27.11.2026) : sur une ligne, entre 861 et 1045 px, Type et Trier se coupaient en deux. */
+@media (max-width: 1120px) {
+  .mb-tri {
+    flex-wrap: wrap;
+    row-gap: 16px;
+  }
+  .mb-tri-gauche {
+    flex: 1 0 100%;
+    margin-right: 0;
+  }
+  .mb-cherche {
+    flex: 1 1 0;
+    width: auto;
+  }
+}
+
+/* Sur téléphone : dessous, le prix à gauche, le type et le tri à droite, sans leurs étiquettes ; le panneau prend la
+ * largeur. */
 @media (max-width: 600px) {
   .mb-tri {
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px 16px;
+    gap: 16px;
   }
-  .mb-cherche {
-    width: 100%;
-    margin-right: 0;
+  .mb-tri-gauche {
+    gap: 24px;
+  }
+  .mb-transaction {
+    gap: 16px;
   }
   .mb-tri-menu label {
     display: none;
   }
-  .mb-tri-bouton {
-    white-space: nowrap;
+  /* La liste de Type s'ouvre sous la bande, comme le panneau du prix : partie du milieu de la ligne, elle sortait de
+   * l'écran à 320 et 340 px, même fermée. */
+  .mb-type-menu .mb-tri-choix {
+    position: static;
   }
   .mb-type-menu .mb-tri-liste {
-    left: 0;
-    right: auto;
+    left: 16px;
+    right: 16px;
+    top: calc(100% - 6px);
+    min-width: 0;
+    max-width: none;
   }
   .mb-filtre-prix {
     position: static;
@@ -380,6 +486,16 @@ body {
     width: auto;
     max-width: none;
     padding: 24px 16px;
+  }
+}
+
+/* Sous 340 px, « Rechercher » se coupait dans le champ : 16 px entre la recherche et le choix, 12 entre ses mots. */
+@media (max-width: 339px) {
+  .mb-tri-gauche {
+    gap: 16px;
+  }
+  .mb-transaction {
+    gap: 12px;
   }
 }
 
@@ -416,6 +532,11 @@ body {
   padding: 4px 0;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* « Tous les types », « Prix décroissant » : toujours sur une ligne, à toutes les largeurs. */
+.mb-tri-bouton {
+  white-space: nowrap;
 }
 
 .mb-tri-bouton:focus,
@@ -458,9 +579,12 @@ body {
   transition: opacity .2s ease-in-out, visibility .2s ease-in-out;
 }
 
+/* À l'ouverture, la liste devient visible tout de suite, le fondu reste : encore cachée au début de la transition, elle
+ * refusait le focus, et les flèches du clavier n'y entraient pas (relecture du 27.11.2026). */
 .mb-tri-liste.ouverte {
   opacity: 1;
   visibility: visible;
+  transition: opacity .2s ease-in-out, visibility 0s;
 }
 
 .mb-tri-liste li {
@@ -470,6 +594,11 @@ body {
   white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Une famille sans bien dans le choix en cours (Type sous « À louer ») ne s'affiche pas. */
+.mb-tri-liste li[hidden] {
+  display: none;
 }
 
 .mb-tri-liste li:hover,
@@ -1254,7 +1383,8 @@ body {
     margin: -12px -12px -12px 6px;
   }
   .mb-prix-bouton,
-  .mb-tri-bouton {
+  .mb-tri-bouton,
+  .mb-transaction button {
     min-height: 44px;
   }
   .mb-barre-dedans > .mb-devise {

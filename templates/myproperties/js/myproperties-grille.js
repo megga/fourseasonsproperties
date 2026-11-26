@@ -2,6 +2,10 @@
 // et la fourchette de prix (Greg, 14.11.2026 ; sur le modèle de RealAdvisor le 15.11.2026).
 // La recherche par nom ou titre (Greg, 22.11.2026) : chaque mot tapé doit se trouver dans le
 // data-cherche de la carte (titres et lieu, sans accents ; scripts/myproperties_tri.py).
+// Tout, À vendre, À louer (Greg, 26.11.2026) : le data-transaction de la carte. Sous « À louer »,
+// le bouton « Prix » s'efface et sa fourchette ne compte pas : un loyer ne se compare pas à un prix de vente.
+// Les locations se trient alors par leur loyer ramené au mois (data-loyer), et Type ne propose que les
+// familles qui ont au moins un bien dans le choix en cours (relecture du 27.11.2026).
 //
 // Les cartes portent leurs chiffres (scripts/myproperties_tri.py) : data-prix,
 // data-surface, data-chambres et data-ordre, l'ordre d'origine. Un bien sans
@@ -39,9 +43,11 @@
     surface: par("surface", -1),
     chambres: par("chambres", -1),
   };
+  // Sous « À louer », les tris par prix lisent le loyer ramené au mois : les locations n'ont pas de data-prix.
+  const LOYERS = { "prix-desc": par("loyer", -1), "prix-asc": par("loyer", 1) };
 
   function trier(valeur) {
-    const f = TRIS[valeur] || TRIS.ordre;
+    const f = (etat.transaction === "location" && LOYERS[valeur]) || TRIS[valeur] || TRIS.ordre;
     const fragment = document.createDocumentFragment();
     cartes.slice().sort(f).forEach((c) => fragment.appendChild(c));
     grille.appendChild(fragment);
@@ -91,26 +97,30 @@
     const chiffres = t.replace(/\D/g, "");
     return chiffres ? Number(chiffres) : null;
   };
-  const etat = { min: null, max: null, type: "", mots: [] };
+  const etat = { min: null, max: null, type: "", mots: [], transaction: "" };
 
   // La même forme que sans_accents() de scripts/myproperties_tri.py.
   const sansAccents = (t) => String(t || "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ß/g, "ss")
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
   function filtrer() {
-    const { min, max, type, mots } = etat;
+    const { min, max, type, mots, transaction } = etat;
+    const loyers = transaction === "location";
     let visibles = 0;
     cartes.forEach((c) => {
       const prix = nombre(c, "prix");
       const texte = c.dataset.cherche || "";
-      const garde = ((min === null && max === null)
+      const garde = (loyers || (min === null && max === null)
         || (prix !== null && (min === null || prix >= min) && (max === null || prix <= max)))
+        && (!transaction || c.dataset.transaction === transaction)
         && (!type || c.dataset.type === type)
         && mots.every((m) => texte.includes(m));
       c.hidden = !garde;
       if (garde) visibles += 1;
     });
     vide.hidden = visibles > 0;
+    if (loyers && !panneau.hidden) fermerPanneau(false);
+    filtre.hidden = loyers;
     const dv = d.devise ? `${d.devise} ` : "";
     boutonPrix.firstElementChild.textContent = min !== null && max !== null ? `${dv}${court(min)} - ${court(max)}`
       : min !== null ? `${d.des} ${dv}${court(min)}` : max !== null ? `${d.jusqua} ${dv}${court(max)}` : d.prix;
@@ -284,6 +294,12 @@
       lignes.forEach((li, k) => li.classList.toggle("actif", k === actif));
       liste.setAttribute("aria-activedescendant", lignes[actif].id);
     }
+    // Les flèches passent par-dessus les lignes cachées (une famille sans bien dans le choix en cours).
+    const montrees = () => lignes.map((li, k) => (li.hidden ? -1 : k)).filter((k) => k >= 0);
+    function pas(sens) {
+      const v = montrees();
+      activer(v[(v.indexOf(actif) + sens + v.length) % v.length]);
+    }
     function ouvrir() {
       liste.classList.add("ouverte");
       bouton.setAttribute("aria-expanded", "true");
@@ -308,10 +324,10 @@
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) { e.preventDefault(); ouvrir(); }
     });
     liste.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowDown") { e.preventDefault(); activer(actif + 1); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); activer(actif - 1); }
-      else if (e.key === "Home") { e.preventDefault(); activer(0); }
-      else if (e.key === "End") { e.preventDefault(); activer(lignes.length - 1); }
+      if (e.key === "ArrowDown") { e.preventDefault(); pas(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); pas(-1); }
+      else if (e.key === "Home") { e.preventDefault(); activer(montrees()[0]); }
+      else if (e.key === "End") { e.preventDefault(); const v = montrees(); activer(v[v.length - 1]); }
       else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choisir(actif); fermer(true); }
       else if (e.key === "Escape") { e.preventDefault(); fermer(true); }
       else if (e.key === "Tab") fermer(false);
@@ -338,6 +354,47 @@
     } catch (e) { /* stockage indisponible : le type ne reste pas */ }
     montrerType();
   }
+
+  // Type ne propose que les familles qui ont au moins un bien dans le choix en cours (sous « À louer », à Genève,
+  // ni Villas ni Immeubles) ; une famille qui n'y est plus ramène Type à « Tous les types ».
+  function famillesDuChoix() {
+    if (!choixType) return;
+    const presentes = new Set(cartes.filter((c) => !etat.transaction || c.dataset.transaction === etat.transaction).map((c) => c.dataset.type));
+    [...choixType.options].forEach((o) => {
+      const montree = !o.value || presentes.has(o.value);
+      o.hidden = !montree;
+      o.disabled = !montree;
+      const li = document.getElementById(`mb-type-${o.value || "tous"}`);
+      if (li) li.hidden = !montree;
+    });
+    if (choixType.value && !presentes.has(choixType.value)) {
+      choixType.value = "";
+      choixType.dispatchEvent(new Event("change"));
+      montrerType();
+    }
+  }
+
+  // Tout, À vendre, À louer (Greg, 26.11.2026) : le choix reste le temps de la visite, comme les autres.
+  const CLE_TRANSACTION = "fsp-transaction";
+  const onglets = [...barre.querySelectorAll(".mb-transaction button")];
+  function choisirTransaction(valeur) {
+    const avant = etat.transaction;
+    etat.transaction = valeur;
+    onglets.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.transaction === valeur)));
+    famillesDuChoix();
+    filtrer();
+    // Entrer sous « À louer » ou en sortir change ce que lisent les tris par prix (loyer ou prix de vente).
+    if ((avant === "location") !== (valeur === "location") && LOYERS[choix.value]) trier(choix.value);
+  }
+  onglets.forEach((b) => b.addEventListener("click", () => {
+    choisirTransaction(b.dataset.transaction);
+    if (grille.getBoundingClientRect().top < 0) window.scrollTo({ top: 0 });
+    try { sessionStorage.setItem(CLE_TRANSACTION, etat.transaction); } catch (e) { /* stockage indisponible */ }
+  }));
+  try {
+    const t = sessionStorage.getItem(CLE_TRANSACTION);
+    if (t && onglets.some((b) => b.dataset.transaction === t)) choisirTransaction(t);
+  } catch (e) { /* stockage indisponible : le choix ne reste pas */ }
 
   // La recherche : la grille se filtre à chaque lettre ; Échap vide le champ.
   const CLE_CHERCHE = "fsp-cherche";
@@ -383,6 +440,7 @@
   document.addEventListener("fsp-cartes", () => {
     cartes = [...grille.querySelectorAll(".mb-carte")];
     if (choix.value !== "ordre") trier(choix.value);
+    famillesDuChoix();
     filtrer();
   });
   // Une carte retirée par le cadenas : l'ordre ne change pas, rien ne se rejoue (relecture du 16.11.2026).
