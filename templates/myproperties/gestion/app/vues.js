@@ -96,9 +96,10 @@ function vueFiche() {
     <span class="espace"></span>
     ${surSite ? `<a class="lien" href="${LIEN_SITE[b.site] + b.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ""}
     <div class="choix-groupe" role="group" aria-label="Visibilité">${[["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"], ["archivee", "Archivée"]].map(([k, l]) => `<button type="button" data-a="visi" data-v="${k}" aria-pressed="${b.statut === k}">${l}</button>`).join("")}</div>
+    <button type="button" class="lien lien-rouge effacer" data-a="effacer">Effacer</button>
     <button type="button" class="btn" data-a="modifier">Modifier l’annonce</button>
     <span class="saut" aria-hidden="true"></span>
-    <span class="visi-tel"><select id="f-visi" class="saisie" data-c="visi" aria-label="Visibilité">${options(b.statut, [...(b.statut === "acompleter" ? [["acompleter", "Sans photo"]] : []), ["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"], ["archivee", "Archivée"]])}</select></span>
+    <span class="visi-tel"><select id="f-visi" class="saisie" data-c="visi" aria-label="Visibilité">${options(b.statut, [...(b.statut === "acompleter" ? [["acompleter", "Sans photo"]] : []), ["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"], ["archivee", "Archivée"], ["effacer", "Effacer"]])}</select></span>
   </div>
   <div class="f-photo" style="background-image:url('${n ? b.photos[i].src : ""}')">
     ${n ? `<button type="button" class="gerer" data-a="photos">Gérer les photos</button>

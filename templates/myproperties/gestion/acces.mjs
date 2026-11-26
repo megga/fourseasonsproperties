@@ -259,6 +259,19 @@ export async function brulerCle(env, site, slug, h) {
   return fin;
 }
 
+/** Les mots de passe d'un bien effacé (Greg, 26.11.2026) : celui du mandat hors marché, celui du verrou et ses
+ *  empreintes s'en vont avec lui. Recréé plus tard sous le même nom, le bien n'en hérite pas. */
+export async function oublierMotsDePasse(env, slug, site) {
+  const sans = (table) => Object.fromEntries(Object.entries(table).filter(([s]) => s !== slug));
+  const acces = await lireAcces(env);
+  if (slug in acces.biens || slug in acces.cles) await ecrireAcces(env, { ...acces, biens: sans(acces.biens), cles: sans(acces.cles) });
+  if (!env.PHOTOS) return;
+  const verrou = await lireVerrouBrut(env, site);
+  if (slug in verrou.biens || slug in verrou.brules || slug in verrou.ouverts) {
+    await poserVerrou(env, site, { actif: verrou.actif, biens: sans(verrou.biens), brules: sans(verrou.brules), ouverts: sans(verrou.ouverts) });
+  }
+}
+
 // Un mot de passe de bien, facile à dicter, comme ceux de la gestion et d'Alix : un mot et quatre chiffres.
 const MOTS = ["Leman", "Cedre", "Rive", "Jura", "Saleve", "Bise", "Voile", "Phare", "Iris", "Ambre", "Opale", "Saphir", "Topaze", "Azur", "Nacre", "Perle",
   "Chene", "Erable", "Tilleul", "Olivier", "Lavande", "Glycine", "Riviera", "Lavaux", "Coteau", "Verger", "Jardin", "Terrasse", "Horizon", "Aurore", "Zenith", "Boreal"];

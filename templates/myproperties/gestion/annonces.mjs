@@ -261,7 +261,16 @@ export function archiverAnnonce(donnees, annonce, archiver) {
   return true;
 }
 
-/** Retire l'annonce de la donnée, affichée ou masquée. Rend les fichiers R2 qui ne servent plus. */
+/** Les fichiers d'une annonce sous leur nom dans R2 : photos, vignette, PDF, vidéos déposées (pas les liens). */
+const fichiersDe = (annonce) => [
+  ...(annonce.photos || []).map(([f]) => f),
+  annonce.carte,
+  ...(annonce.documents || []).map(([f]) => `documents/${f}`),
+  ...(annonce.videos || []).filter(([f]) => !/^https:/.test(f)).map(([f]) => `videos/${f}`),
+].filter(Boolean);
+
+/** Retire l'annonce de la donnée, affichée ou masquée. Rend ses fichiers qu'aucune autre annonce n'emploie : une même
+ *  vidéo sert parfois à plusieurs villas de Marbella, elle reste. */
 export function supprimerAnnonce(donnees, annonce) {
   donnees.annonces = donnees.annonces.filter((a) => a !== annonce);
   if (donnees.masquees) {
@@ -269,12 +278,8 @@ export function supprimerAnnonce(donnees, annonce) {
     if (!donnees.masquees.length) delete donnees.masquees;
   }
   resumesAnglais(donnees);
-  return [
-    ...(annonce.photos || []).map(([f]) => f),
-    annonce.carte,
-    ...(annonce.documents || []).map(([f]) => `documents/${f}`),
-    ...(annonce.videos || []).filter(([f]) => !/^https:/.test(f)).map(([f]) => `videos/${f}`),
-  ].filter(Boolean);
+  const employes = new Set([...donnees.annonces, ...(donnees.masquees || [])].flatMap(fichiersDe));
+  return [...new Set(fichiersDe(annonce))].filter((f) => !employes.has(f));
 }
 
 // ─── Photos et documents ─────────────────────────────────────────

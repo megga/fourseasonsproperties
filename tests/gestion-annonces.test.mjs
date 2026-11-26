@@ -505,13 +505,39 @@ res = await appel(`/api/gestion/annonces/${deGreg.slug}`, { methode: "DELETE", e
 cas("…mais pas celle d'un autre", res.status === 403 && gh.donnees().annonces.some((a) => a.slug === deGreg.slug));
 cas("une autre origine ne supprime rien",
   (await appel(`/api/gestion/annonces/${deGreg.slug}`, { methode: "DELETE", entetes: { ...camille, Origin: "https://ailleurs.example" } })).status === 403);
+// Effacer, c'est pour de bon (Greg, 26.11.2026) : ses fichiers, son propriétaire et ses mots de passe partent avec lui.
+const { lireClients } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
+const { lireAcces, oublierAcces: oublierLus } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
+const verrouGeneve = () => JSON.parse(new TextDecoder().decode(R2.objets.get("acces/verrou-geneve.json")?.octets || new TextEncoder().encode("{}")));
+const prive = await appel(`/api/gestion/annonces/${slug}/prive`, { methode: "PUT", entetes: alix(), corps: { proprietaire: { nom: "Propriétaire d'essai" }, commission: 3 } });
+const cleBien = await appel(`/api/gestion/annonces/${slug}/cle`, { methode: "PUT", entetes: alix(), corps: { motDePasse: "Essai-1234" } });
+const photoAvant = await appel(`/api/gestion/annonces/${slug}/photos`, { methode: "POST", entetes: { ...alix(), "Content-Type": "image/jpeg" }, corps: JPEG });
+const videoAvant = await envoiVideo("video/mp4", new Uint8Array(500).map((_, i) => i % 256));
+const photosAvant = gh.donnees().annonces.find((a) => a.slug === slug).photos.map(([f]) => f);
+const videosAvant = (gh.donnees().annonces.find((a) => a.slug === slug).videos || []).map(([f]) => f).filter((f) => !/^https:/.test(f)).map((f) => `videos/${f}`);
+cas("avant d'effacer : le propriétaire, le mot de passe du verrou et les fichiers du bien sont rangés",
+  prive.status === 200 && cleBien.status === 200 && photoAvant.status === 201 && videoAvant.status === 201 && (await lireClients(env())).biens[slug]?.proprietaire?.nom === "Propriétaire d'essai"
+  && (await lireAcces(env())).cles[slug] === "Essai-1234" && slug in (verrouGeneve().biens || {})
+  && photosAvant.length > 0 && photosAvant.every((f) => R2.objets.has(f)) && R2.objets.has(`documents/${doc}`) && videosAvant.length > 0 && videosAvant.every((f) => R2.objets.has(f)));
 const commits = gh.commits.length;
 res = await appel(`/api/gestion/annonces/${slug}`, { methode: "DELETE", entetes: alix() });
 const liste = gh.r2().split("\n");
-cas("retirer une annonce retire ses fichiers de la liste R2, dans le même commit",
+cas("effacer un bien retire ses fichiers de la liste R2, dans le même commit",
   res.status === 200 && gh.commits.length === commits + 1 && !liste.includes(`documents/${doc}`)
   && !liste.some((l) => l.startsWith(slug + "-")));
-cas("…mais les garde dans R2, pour qu'on puisse la rétablir", R2.objets.has(`documents/${doc}`));
+cas("…et les efface de R2 : photos, PDF et vidéo", photosAvant.every((f) => !R2.objets.has(f)) && !R2.objets.has(`documents/${doc}`) && videosAvant.every((f) => !R2.objets.has(f)));
+oublierLus();
+cas("…son propriétaire, son partage et sa commission", !((await lireClients(env())).biens[slug]));
+cas("…et son mot de passe, aussi dans le verrou de Genève", !((await lireAcces(env())).cles[slug]) && !(slug in (verrouGeneve().biens || {})));
+// Une même vidéo sert parfois à deux villas de Marbella : effacer l'une la garde pour l'autre.
+const parVideo = new Map();
+for (const a of gh.donnees().annonces) for (const [f] of a.videos || []) if (!/^https:/.test(f)) parVideo.set(f, [...(parVideo.get(f) || []), a.slug]);
+const [partagee, [premiere, seconde]] = [...parVideo].find(([, l]) => l.length > 1);
+await R2.put(`videos/${partagee}`, new Uint8Array(10), { httpMetadata: { contentType: "video/mp4" } });
+res = await appel(`/api/gestion/annonces/${premiere}`, { methode: "DELETE", entetes: alix() });
+cas("une vidéo partagée avec un autre bien reste dans R2 et dans la liste",
+  res.status === 200 && gh.donnees().annonces.some((a) => a.slug === seconde) && R2.objets.has(`videos/${partagee}`)
+  && gh.r2().split("\n").includes(`videos/${partagee}`));
 const facette = gh.donnees().facettes.find((f) => f.valeur === "cologny");
 cas("les facettes se recomptent après la suppression", facette.en.resume === avantFacettes);
 cas("une annonce inconnue répond 404", (await appel("/api/gestion/annonces/inconnue", { methode: "DELETE", entetes: alix() })).status === 404);

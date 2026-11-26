@@ -4,6 +4,15 @@
 // genre « Nouveauté », « Amélioration » ou « Correction ». Les versions d'avant n'en ont pas.
 const VERSIONS = [
   {
+    numero: "V2.3.3",
+    date: "26 novembre 2026",
+    changements: [
+      ["Nouveauté", "« Effacer » à côté de Masquée et Archivée sur la fiche d’un bien : après confirmation, le bien disparaît pour de bon des sites, de la gestion et d’Alix, avec ses photos, ses PDF, ses vidéos, son propriétaire et ses mots de passe."],
+      ["Amélioration", "Sur l’iPhone couché, le haut de la gestion et la barre du bas se resserrent : un bien se voit dès l’arrivée, et une carte tient dans l’écran."],
+      ["Correction", "Effacer un bien ne retire plus une vidéo qu’un autre bien emploie encore."],
+    ],
+  },
+  {
     numero: "V2.3.2",
     date: "22 novembre 2026",
     changements: [
