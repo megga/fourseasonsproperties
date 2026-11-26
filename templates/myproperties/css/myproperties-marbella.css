@@ -58,6 +58,19 @@ img {
   z-index: 5;
 }
 
+/* Le téléphone couché (relecture du 27.11.2026) : sur 375 ou 390 px de haut, la barre et la bande prenaient la
+ * moitié de l'écran. Seule la barre bleue reste en haut ; la bande défile avec la page, avec son air. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mb-haut {
+    display: contents;
+  }
+  .mb-haut > .mb-barre {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+}
+
 .mb-barre {
   background: var(--mb-encre);
   padding: 22px max(16px, env(safe-area-inset-right, 0px)) 22px max(16px, env(safe-area-inset-left, 0px));
@@ -418,8 +431,9 @@ img {
 }
 
 /* Sur tablette et téléphone, la bande passe sur deux lignes : la recherche et Tout, À vendre, À louer, puis les menus.
- * De l'air partout, rien de collé (Julien, 26.11.2026) : jamais moins de 16 px entre le choix et ses voisins. */
-@media (max-width: 860px) {
+ * De l'air partout, rien de collé (Julien, 26.11.2026) : jamais moins de 16 px entre le choix et ses voisins. Jusqu'à
+ * 1120 px (relecture du 27.11.2026) : sur une ligne, entre 861 et 1045 px, Type et Trier se coupaient en deux. */
+@media (max-width: 1120px) {
   .mb-tri {
     flex-wrap: wrap;
     row-gap: 16px;
@@ -450,12 +464,17 @@ img {
   .mb-tri-menu label {
     display: none;
   }
-  .mb-tri-bouton {
-    white-space: nowrap;
+  /* La liste de Type s'ouvre sous la bande, comme le panneau du prix : partie du milieu de la ligne, elle sortait de
+   * l'écran à 320 et 340 px, même fermée. */
+  .mb-type-menu .mb-tri-choix {
+    position: static;
   }
   .mb-type-menu .mb-tri-liste {
-    left: 0;
-    right: auto;
+    left: 16px;
+    right: 16px;
+    top: calc(100% - 6px);
+    min-width: 0;
+    max-width: none;
   }
   .mb-filtre-prix {
     position: static;
@@ -467,6 +486,16 @@ img {
     width: auto;
     max-width: none;
     padding: 24px 16px;
+  }
+}
+
+/* Sous 340 px, « Rechercher » se coupait dans le champ : 16 px entre la recherche et le choix, 12 entre ses mots. */
+@media (max-width: 339px) {
+  .mb-tri-gauche {
+    gap: 16px;
+  }
+  .mb-transaction {
+    gap: 12px;
   }
 }
 
@@ -503,6 +532,11 @@ img {
   padding: 4px 0;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* « Tous les types », « Prix décroissant » : toujours sur une ligne, à toutes les largeurs. */
+.mb-tri-bouton {
+  white-space: nowrap;
 }
 
 .mb-tri-bouton:focus,
@@ -545,9 +579,12 @@ img {
   transition: opacity .2s ease-in-out, visibility .2s ease-in-out;
 }
 
+/* À l'ouverture, la liste devient visible tout de suite, le fondu reste : encore cachée au début de la transition, elle
+ * refusait le focus, et les flèches du clavier n'y entraient pas (relecture du 27.11.2026). */
 .mb-tri-liste.ouverte {
   opacity: 1;
   visibility: visible;
+  transition: opacity .2s ease-in-out, visibility 0s;
 }
 
 .mb-tri-liste li {
