@@ -42,7 +42,7 @@ em{font-style:normal;color:var(--bleu)}
 .version:hover{opacity:1;color:var(--blanc)}
 .version-bloc{max-width:760px;padding-bottom:var(--e4)}
 .version-tete{display:flex;align-items:baseline;gap:var(--e2);margin-bottom:var(--e2)}
-.nouveautes{margin:0;padding-left:1.1em;display:grid;gap:10px}
+.nouveautes{margin:0;padding-left:1.1em;display:grid;gap:10px;list-style-type:"- "}
 .nouveautes .genre{font-size:var(--t-13);padding:2px 8px;border-radius:6px;background:var(--glace);color:var(--nuit);margin-right:4px;white-space:nowrap}
 
 .plan{background:var(--blanc);margin:var(--e2) var(--e2) var(--e2) 0;border-radius:6px;overflow:auto;min-width:0;position:relative}
@@ -135,6 +135,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .vignettes button[aria-pressed="true"]{border-color:var(--nuit);opacity:1}
 .f-puces{display:flex;gap:var(--e1) var(--e2);flex-wrap:wrap;align-items:center;margin-top:var(--e4)}
 .f-puces .ref{font-size:var(--t-13);color:var(--gris)}
+/* Le lien du site, sur la ligne de la référence : « Effacer » a pris sa place en haut (26.11.2026). */
+.f-puces .voir-site{font-size:var(--t-13)}
 .f-mdp{display:flex;gap:var(--e1) var(--e2);flex-wrap:wrap;align-items:center;margin-top:var(--e2);font-size:var(--t-13);color:var(--gris)}
 .f-mdp b{font-weight:500;color:var(--nuit)}
 .f-tete{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--e5);align-items:baseline;margin-top:20px}
