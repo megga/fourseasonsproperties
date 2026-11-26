@@ -474,10 +474,15 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   trois mots à droite de la recherche, sur la grille des trois sites, si le
   site a des biens des deux sortes. Ils se combinent avec la recherche, Type et
   Trier ; sous « À louer », le bouton « Prix » s'efface (un loyer par jour,
-  semaine, mois ou année ne se compare pas à un prix de vente). Sous 860 px, la
-  bande passe sur deux lignes. De l'air, rien de collé (Julien, 26.11.2026) :
-  jamais moins de 16 px entre le choix et la recherche ou les menus, à toutes
-  les largeurs (`scripts/myproperties_tri.py`, `js/myproperties-grille.js`).
+  semaine, mois ou année ne se compare pas à un prix de vente), Prix croissant
+  et décroissant trient les loyers ramenés au mois (`data-loyer` : jour x 30,
+  semaine x 52 / 12, an / 12), et Type ne propose que les familles qui ont une
+  location (sinon il revient à « Tous les types »). Jusqu'à 1120 px, la bande
+  passe sur deux lignes ; les menus ne se coupent jamais. Sur un téléphone
+  couché, seule la barre bleue reste en haut. De l'air, rien de collé (Julien,
+  26.11.2026) : jamais moins de 16 px entre le choix et la recherche ou les
+  menus, à toutes les largeurs (`scripts/myproperties_tri.py`,
+  `js/myproperties-grille.js`).
 - **Les photos protégées** (Greg, 26.11.2026) : sur la grille, les fiches, la
   galerie et la visionneuse, une image n'a plus de menu au clic droit ni à
   l'appui long (iPhone, Android) et ne se glisse plus (`js/myproperties-photos.js`
@@ -953,8 +958,8 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `tests/gestion-vitrine.test.mjs` | 35 cas : références, vitrine (rien ne sort, off-market, masqués, autres courtiers), « plus ou moins », correspondances, signal d'un bien mis en ligne |
 | `tests/gestion-clients.test.mjs` | 43 cas : recherches (création, modification, droits, matching), propriétaire et partage (rien dans le dépôt, chiffré, droits), règle « plus ou moins », session de 5 minutes |
 | `tests/cadenas.test.mjs` | 40 cas : cadenas des cartes (porte, session, essais, masquage, visiteur, hors marché, relais de Marbella) |
-| `tests/sites-grille.test.mjs` | 17 cas : Tout, À vendre, À louer posés par le module de tri (deux langues, absent sans location) et les photos protégées branchées sur la grille et les fiches |
-| `tests/sites-navigateur.test.mjs` | la grille et la fiche des trois sites dans Chromium, ordinateur et iPhone : le choix avec recherche, Type, Prix et Trier ; clic droit, appui long et glisser retenus sur les photos, galerie et visionneuse intactes (`npm run test:navigateur`) |
+| `tests/sites-grille.test.mjs` | 19 cas : Tout, À vendre, À louer posés par le module de tri (deux langues, absent sans location), le loyer ramené au mois, et les photos protégées branchées sur la grille et les fiches |
+| `tests/sites-navigateur.test.mjs` | la grille et la fiche des trois sites dans Chromium, ordinateur, iPhone et iPhone couché : le choix avec recherche, Type, Prix et Trier, les loyers triés au mois, les familles de Type sous « À louer », la bande de 1440 à 320 px en français et en anglais (16 px d'air, rien de coupé ni de débordant) ; clic droit, appui long et glisser retenus sur les photos, galerie et visionneuse intactes (`npm run test:navigateur`) |
 | `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des fichiers de tests |
 
 **Variables** (Cloudflare Pages → `myproperties-preview`, en secret) :

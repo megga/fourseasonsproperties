@@ -40,6 +40,10 @@ print(json.dumps({
   "transactions": TRI.transactions_de(biens),
   "carte_vente": TRI.attributs(biens[0], 0),
   "carte_location": TRI.attributs(biens[1], 1),
+  # Les quatre périodes de la gestion, ramenées au mois ; rien pour une vente, un loyer sur demande, un confidentiel.
+  "loyers": [TRI.loyer({"transaction": "location", "prix": p}) for p in
+             ("CHF 6’600.-/mois", "EUR 5’000.-/semaine", "EUR 176.-/jour", "AED 155’000.-/an", "Prix sur demande")]
+            + [TRI.loyer(biens[0]), TRI.loyer({"transaction": "location", "prix": "CHF 9’000.-/mois", "prive": True})],
 }))
 `;
 const sortie = JSON.parse(execFileSync(process.env.PYTHON || "python3",
@@ -57,6 +61,8 @@ cas("un site sans location n'a pas le choix", !sortie.ventes.includes("mb-transa
 cas("les transactions d'un site, vente d'abord", JSON.stringify(sortie.transactions) === '["vente","location"]');
 cas("chaque carte porte sa transaction", /data-transaction="vente"/.test(sortie.carte_vente) && /data-transaction="location"/.test(sortie.carte_location));
 cas("une location n'a toujours pas de prix de vente comparable", !/data-prix=/.test(sortie.carte_location) && /data-prix="3500000"/.test(sortie.carte_vente));
+cas("une location porte son loyer ramené au mois, une vente n'en a pas", /data-loyer="30000"/.test(sortie.carte_location) && !/data-loyer=/.test(sortie.carte_vente));
+cas("le loyer au mois : mois tel quel, semaine x 52 / 12, jour x 30, an / 12", JSON.stringify(sortie.loyers) === "[6600,21667,5280,12917,null,null,null]");
 
 const grille = fs.readFileSync(path.join(SITE, "js", "myproperties-grille.js"), "utf8");
 cas("la grille filtre par data-transaction et garde le choix le temps de la visite",
