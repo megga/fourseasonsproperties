@@ -8,7 +8,7 @@ const VERSIONS = [
     date: "26 novembre 2026",
     changements: [
       ["Nouveauté", "Sur les trois sites, un choix « Tout, À vendre, À louer » à côté de la recherche, en français et en anglais."],
-      ["Amélioration", "Sous « À louer », le filtre de prix s’efface : un loyer ne se compare pas à un prix de vente."],
+      ["Amélioration", "Sous « À louer », le filtre de prix s’efface (un loyer ne se compare pas à un prix de vente), le tri par prix classe les loyers ramenés au mois, et Type ne propose que les familles qui ont une location."],
       ["Amélioration", "Sur les trois sites, les photos ne s’enregistrent plus d’un clic droit, d’un appui long ni d’un glisser."],
     ],
   },
