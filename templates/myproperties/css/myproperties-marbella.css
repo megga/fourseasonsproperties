@@ -417,11 +417,12 @@ img {
   color: var(--mb-discret);
 }
 
-/* Sur tablette et téléphone, la bande passe sur deux lignes : la recherche et Tout, À vendre, À louer, puis les menus. */
+/* Sur tablette et téléphone, la bande passe sur deux lignes : la recherche et Tout, À vendre, À louer, puis les menus.
+ * De l'air partout, rien de collé (Julien, 26.11.2026) : jamais moins de 16 px entre le choix et ses voisins. */
 @media (max-width: 860px) {
   .mb-tri {
     flex-wrap: wrap;
-    row-gap: 12px;
+    row-gap: 16px;
   }
   .mb-tri-gauche {
     flex: 1 0 100%;
@@ -438,9 +439,11 @@ img {
 @media (max-width: 600px) {
   .mb-tri {
     justify-content: space-between;
-    gap: 12px 16px;
+    gap: 16px;
   }
-  .mb-tri-gauche,
+  .mb-tri-gauche {
+    gap: 24px;
+  }
   .mb-transaction {
     gap: 16px;
   }

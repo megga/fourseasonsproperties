@@ -105,6 +105,15 @@ const ECOUTE = () => {
 };
 const visibles = (page) => page.evaluate(() => [...document.querySelectorAll(".mb-carte")].filter((c) => !c.hidden).map((c) => c.getAttribute("href").slice(1)));
 const gestes = (page) => page.evaluate(() => window.__gestes.splice(0));
+// De l'air, rien de collé (Julien, 26.11.2026) : le plus petit écart entre le choix et la recherche ou un menu visible.
+const air = (page) => page.evaluate(() => {
+  const choix = document.querySelector(".mb-transaction").getBoundingClientRect();
+  const ecart = (b) => Math.max(b.left - choix.right, choix.left - b.right, b.top - choix.bottom, choix.top - b.bottom);
+  return Math.min(...[".mb-cherche", ".mb-filtre-prix", ".mb-type-menu", ".mb-tri-menu:not(.mb-type-menu)"]
+    .map((s) => document.querySelector(s)).filter((e) => e && e.getClientRects().length)
+    .map((e) => ecart(e.getBoundingClientRect())));
+});
+const LARGEURS = [1440, 1280, 1024, 900, 861, 860, 768, 700, 601, 600, 430, 390, 375, 360];
 
 try {
   for (const telephone of [false, true]) {
@@ -157,6 +166,24 @@ try {
     cas("le choix reste le temps de la visite", (await onglet("À louer").getAttribute("aria-pressed")) === "true" && (await visibles(page)).length === 2);
     await onglet("Tout").click();
     cas("rien ne déborde de l'écran", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (!telephone) {
+      // Toutes les largeurs, de l'ordinateur au téléphone, sous Tout puis sous À louer (le prix s'efface).
+      const serres = [];
+      for (const mot of ["Tout", "À louer"]) {
+        await onglet(mot).click();
+        for (const largeur of LARGEURS) {
+          await page.setViewportSize({ width: largeur, height: 900 });
+          const e = await air(page);
+          if (e < 16 || await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) serres.push(`${mot} ${largeur} px : ${Math.round(e)} px`);
+        }
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await onglet("Tout").click();
+      cas("au moins 16 px entre le choix et la recherche ou les menus, de 1440 à 360 px, sans débordement", !serres.length);
+      if (serres.length) console.log("         " + serres.join(" ; "));
+    } else {
+      cas("au moins 16 px entre le choix et la recherche ou les menus", (await air(page)) >= 16);
+    }
     if (telephone) {
       cas("au téléphone, la recherche et le choix sur une ligne, les menus dessous", await page.evaluate(() => {
         const milieu = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return Math.round((b.top + b.bottom) / 2); };

@@ -475,8 +475,9 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   site a des biens des deux sortes. Ils se combinent avec la recherche, Type et
   Trier ; sous « À louer », le bouton « Prix » s'efface (un loyer par jour,
   semaine, mois ou année ne se compare pas à un prix de vente). Sous 860 px, la
-  bande passe sur deux lignes (`scripts/myproperties_tri.py`,
-  `js/myproperties-grille.js`).
+  bande passe sur deux lignes. De l'air, rien de collé (Julien, 26.11.2026) :
+  jamais moins de 16 px entre le choix et la recherche ou les menus, à toutes
+  les largeurs (`scripts/myproperties_tri.py`, `js/myproperties-grille.js`).
 - **Les photos protégées** (Greg, 26.11.2026) : sur la grille, les fiches, la
   galerie et la visionneuse, une image n'a plus de menu au clic droit ni à
   l'appui long (iPhone, Android) et ne se glisse plus (`js/myproperties-photos.js`
