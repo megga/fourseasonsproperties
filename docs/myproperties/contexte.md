@@ -470,6 +470,18 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   (`.mb-haut`), sur ordinateur et téléphone. Le logo y passe de 30 à 38 px de
   haut (351 px de large), moins sur un téléphone étroit, où il laisse la place
   de FR EN.
+- **Tout, À vendre, À louer** (Greg, 26.11.2026 ; All, For sale, For rent) :
+  trois mots à droite de la recherche, sur la grille des trois sites, si le
+  site a des biens des deux sortes. Ils se combinent avec la recherche, Type et
+  Trier ; sous « À louer », le bouton « Prix » s'efface (un loyer par jour,
+  semaine, mois ou année ne se compare pas à un prix de vente). Sous 860 px, la
+  bande passe sur deux lignes (`scripts/myproperties_tri.py`,
+  `js/myproperties-grille.js`).
+- **Les photos protégées** (Greg, 26.11.2026) : sur la grille, les fiches, la
+  galerie et la visionneuse, une image n'a plus de menu au clic droit ni à
+  l'appui long (iPhone, Android) et ne se glisse plus (`js/myproperties-photos.js`
+  et la règle `img` de `css/myproperties-marbella.css`). Rien ne change à l'œil ;
+  une capture d'écran ne se bloque pas depuis une page.
 
 ## 12. Le site Dubaï (fspdubai.com)
 
@@ -940,6 +952,8 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `tests/gestion-vitrine.test.mjs` | 35 cas : références, vitrine (rien ne sort, off-market, masqués, autres courtiers), « plus ou moins », correspondances, signal d'un bien mis en ligne |
 | `tests/gestion-clients.test.mjs` | 43 cas : recherches (création, modification, droits, matching), propriétaire et partage (rien dans le dépôt, chiffré, droits), règle « plus ou moins », session de 5 minutes |
 | `tests/cadenas.test.mjs` | 40 cas : cadenas des cartes (porte, session, essais, masquage, visiteur, hors marché, relais de Marbella) |
+| `tests/sites-grille.test.mjs` | 17 cas : Tout, À vendre, À louer posés par le module de tri (deux langues, absent sans location) et les photos protégées branchées sur la grille et les fiches |
+| `tests/sites-navigateur.test.mjs` | la grille et la fiche des trois sites dans Chromium, ordinateur et iPhone : le choix avec recherche, Type, Prix et Trier ; clic droit, appui long et glisser retenus sur les photos, galerie et visionneuse intactes (`npm run test:navigateur`) |
 | `tests/gestion-faux.mjs` | fausse API GitHub et faux R2 des fichiers de tests |
 
 **Variables** (Cloudflare Pages → `myproperties-preview`, en secret) :
