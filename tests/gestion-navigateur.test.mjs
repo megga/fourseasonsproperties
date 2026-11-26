@@ -178,6 +178,16 @@ try {
   await page.click(`#vue [data-a="ouvrir"][data-v="${slug}"]`);
   await page.waitForSelector(".f-titre");
   cas("la fiche s'ouvre", (await page.textContent(".f-titre")).length > 5);
+  // Effacer (Greg, 26.11.2026) : à côté de la visibilité, avec confirmation ; le lien du site descend sur la ligne de la
+  // référence, pour que le haut de la fiche tienne sur une ligne dès 1280 px.
+  await page.click('.f-haut [data-a="effacer"]');
+  cas("« Effacer » à côté de la visibilité demande confirmation", (await page.textContent("#f-titre")) === "Effacer ce bien ?");
+  await page.click('#voile [data-a="annuler-fen"]');
+  cas("annulé, le bien reste", donnees().annonces.some((a) => a.slug === slug) && await page.locator(".f-titre").count() === 1);
+  cas("« Voir sur le site » est sur la ligne de la référence", await page.locator(".f-puces .voir-site").count() === 1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  cas("à 1280 px, le haut de la fiche tient sur une ligne", await page.evaluate(() => document.querySelector(".f-haut").getBoundingClientRect().height < 60));
+  await page.setViewportSize({ width: 1440, height: 900 });
   cas("l'adresse n'est plus sous le titre", await page.locator(".f-tete .f-adresse").count() === 0 && !(await page.textContent(".f-tete")).includes(donnees().annonces.find((a) => a.slug === slug).adresse));
   await page.click('[data-a="modifier"]');
   await page.click('[data-a="partie-form"][data-v="textes"]');

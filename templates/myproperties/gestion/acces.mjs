@@ -21,7 +21,7 @@
 // changement fait ailleurs s'applique partout en moins de 10 secondes, et
 // tout de suite dans l'instance qui l'a fait.
 
-import { reprendreAnciens } from "./renommes.mjs";
+import { reprendreAnciens, slugActuel } from "./renommes.mjs";
 
 const CLE_R2 = "acces/mots-de-passe.json";
 const DUREE_CACHE = 10 * 1000;
@@ -260,9 +260,11 @@ export async function brulerCle(env, site, slug, h) {
 }
 
 /** Les mots de passe d'un bien effacé (Greg, 26.11.2026) : celui du mandat hors marché, celui du verrou et ses
- *  empreintes s'en vont avec lui. Recréé plus tard sous le même nom, le bien n'en hérite pas. */
+ *  empreintes s'en vont avec lui, rangés sous son slug ou un ancien (gestion/renommes.mjs). Recréé plus tard sous le
+ *  même nom, le bien n'en hérite pas ; seule la variable de repli d'un ancien mandat (MYPROPERTIES_OFFMARKET_<CLE>),
+ *  qui ne se change que chez Cloudflare, survit. */
 export async function oublierMotsDePasse(env, slug, site) {
-  const sans = (table) => Object.fromEntries(Object.entries(table).filter(([s]) => s !== slug));
+  const sans = (table) => Object.fromEntries(Object.entries(table).filter(([s]) => slugActuel(s) !== slug));
   const acces = await lireAcces(env);
   if (slug in acces.biens || slug in acces.cles) await ecrireAcces(env, { ...acces, biens: sans(acces.biens), cles: sans(acces.cles) });
   if (!env.PHOTOS) return;

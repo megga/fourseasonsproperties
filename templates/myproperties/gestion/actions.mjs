@@ -78,6 +78,10 @@ import { completerAnglais } from "./traduction.mjs";
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 // Les pages et les articles du site montrent parfois une photo d'un bien : elle survit au bien.
 const CHEMINS_PAGES = ["config/myproperties-pages.json", "config/myproperties-articles.json"];
+// Les sites aussi, hors des fiches (scripts/myproperties-site-marbella.py, DESTINATIONS) : l'affiche de l'accueil de
+// Marbella et le fond de la porte de Dubaï sont des photos de biens. Elles survivent à leur bien ; un test vérifie que
+// cette liste suit le script.
+export const FICHIERS_DES_SITES = ["marbella-villa-sienna-01.jpg", "dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg"];
 
 const AVEC_R2 = [CHEMIN_DONNEES, CHEMIN_R2];
 const FICHIERS_PAR_ENVOI = 25;
@@ -231,7 +235,7 @@ export async function actions(request, env, route, config, session, github, atte
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
         titre = annonce.titre;
         site = siteDe(annonce);
-        const ailleurs = (f) => CHEMINS_PAGES.some((c) => textes[c].includes(f));
+        const ailleurs = (f) => FICHIERS_DES_SITES.includes(f) || CHEMINS_PAGES.some((c) => textes[c].includes(f));
         const liberes = supprimerAnnonce(donnees, annonce).filter((f) => !ailleurs(f));
         // Seuls les fichiers rangés dans R2 s'y effacent : les photos d'origine vivent dans le dépôt.
         const dansR2 = new Set(textes[CHEMIN_R2].split("\n").map((l) => l.trim()));
@@ -244,7 +248,13 @@ export async function actions(request, env, route, config, session, github, atte
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
-    await ecrireCaches(env, apres);
+    // Le bien est effacé de la donnée : la suite ne doit plus faire échouer la réponse. Sa carte quitte les sites tout de
+    // suite (la liste des cartes cachées), avant que ses photos ne quittent R2.
+    try {
+      await ecrireCaches(env, apres, [slug]);
+    } catch (e) {
+      console.error("effacer", slug, "cartes cachées", e.message);
+    }
     await effacerTraces(env, slug, site, effaces);
     return json({ sha: r.sha, supprimee: slug, titre });
   }

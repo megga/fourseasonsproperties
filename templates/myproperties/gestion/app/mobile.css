@@ -90,7 +90,7 @@
 
 /* L'iPhone couché (Greg, 26.11.2026) : « la barre du haut est trop grosse et on n'arrive pas à voir les carrés des
    biens ». Sur un téléphone en paysage, le haut et la barre du bas se resserrent, et une carte tient dans l'écran. */
-@media (max-width:1099px) and (orientation:landscape) and (max-height:500px){
+@media (max-width:1099px) and (orientation:landscape) and (max-height:500px) and (pointer:coarse){
   /* Le haut se resserre, mais la recherche garde son air au-dessus des villes (Julien, 26.11.2026). */
   .barre{padding-top:var(--e1);padding-bottom:var(--e2)}
   .villes{margin-bottom:var(--e1)}
@@ -99,7 +99,8 @@
   .titre-page{font-size:var(--t-30);padding:var(--e1) 0 var(--e2)}
   .ligne-onglets,.ligne-compte{margin-bottom:var(--e1)}
   .cartes{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--e3) var(--e2)}
-  .carte-photo,.carte.large .carte-photo{aspect-ratio:3/2}
+  /* Dans Safari, hors de l'écran d'accueil, ses barres laissent à peine 340 px : la photo en 16/9. */
+  .carte-photo,.carte.large .carte-photo{aspect-ratio:16/9}
   .carte-titre{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .bas{padding-top:0;padding-bottom:env(safe-area-inset-bottom,0px)}
   .bas button{flex-direction:row;gap:var(--e1);min-height:44px}
