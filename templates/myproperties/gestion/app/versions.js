@@ -10,6 +10,8 @@ const VERSIONS = [
       ["Nouveauté", "« Effacer » à côté de Masquée et Archivée sur la fiche d’un bien : après confirmation, le bien disparaît pour de bon des sites, de la gestion et d’Alix, avec ses photos, ses PDF, ses vidéos, son propriétaire et ses mots de passe."],
       ["Amélioration", "Sur l’iPhone couché, le haut de la gestion et la barre du bas se resserrent : un bien se voit dès l’arrivée, et une carte tient dans l’écran."],
       ["Correction", "Effacer un bien ne retire plus une vidéo qu’un autre bien emploie encore."],
+      ["Correction", "Le dossier PDF d’un bien, envoyé par Alix, part avec toutes ses photos dès le premier envoi, la plus belle en couverture."],
+      ["Amélioration", "Si une photo ne peut pas entrer dans le dossier, Alix dit combien manquent et pourquoi."],
     ],
   },
   {
