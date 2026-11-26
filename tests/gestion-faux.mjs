@@ -132,6 +132,8 @@ export function fauxGithub(racine, { bouger = 0 } = {}) {
     return repondre({ message: "Not Found" }, 404);
   };
   etat.donnees = () => JSON.parse(etat.fichiers["config/myproperties-objets.json"]);
+  // Un fichier de config/ changé pour un test (une donnée fabriquée), comme par un commit fait ailleurs.
+  etat.poser = (chemin, texte) => { etat.fichiers[chemin] = texte; blobs.set(sha1(texte), texte); };
   etat.r2 = () => etat.fichiers["config/myproperties-photos-r2.txt"];
   return etat;
 }

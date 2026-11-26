@@ -21,7 +21,7 @@
 // changement fait ailleurs s'applique partout en moins de 10 secondes, et
 // tout de suite dans l'instance qui l'a fait.
 
-import { reprendreAnciens } from "./renommes.mjs";
+import { reprendreAnciens, slugActuel } from "./renommes.mjs";
 
 const CLE_R2 = "acces/mots-de-passe.json";
 const DUREE_CACHE = 10 * 1000;
@@ -257,6 +257,21 @@ export async function brulerCle(env, site, slug, h) {
   const ouverts = { ...avant.ouverts, [slug]: [...(avant.ouverts[slug] || []), { h, fin }] };
   await poserVerrou(env, site, { ...avant, biens, brules: { ...avant.brules, [slug]: h }, ouverts });
   return fin;
+}
+
+/** Les mots de passe d'un bien effacé (Greg, 26.11.2026) : celui du mandat hors marché, celui du verrou et ses
+ *  empreintes s'en vont avec lui, rangés sous son slug ou un ancien (gestion/renommes.mjs). Recréé plus tard sous le
+ *  même nom, le bien n'en hérite pas ; seule la variable de repli d'un ancien mandat (MYPROPERTIES_OFFMARKET_<CLE>),
+ *  qui ne se change que chez Cloudflare, survit. */
+export async function oublierMotsDePasse(env, slug, site) {
+  const sans = (table) => Object.fromEntries(Object.entries(table).filter(([s]) => slugActuel(s) !== slug));
+  const acces = await lireAcces(env);
+  if (slug in acces.biens || slug in acces.cles) await ecrireAcces(env, { ...acces, biens: sans(acces.biens), cles: sans(acces.cles) });
+  if (!env.PHOTOS) return;
+  const verrou = await lireVerrouBrut(env, site);
+  if (slug in verrou.biens || slug in verrou.brules || slug in verrou.ouverts) {
+    await poserVerrou(env, site, { actif: verrou.actif, biens: sans(verrou.biens), brules: sans(verrou.brules), ouverts: sans(verrou.ouverts) });
+  }
 }
 
 // Un mot de passe de bien, facile à dicter, comme ceux de la gestion et d'Alix : un mot et quatre chiffres.

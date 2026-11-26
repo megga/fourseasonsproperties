@@ -13,6 +13,7 @@ function agir(travail, reussi) {
 }
 const apres = (r) => { if (r && r.annonce) remplacerBien(r.annonce); };
 const MIS_A_JOUR = "Le site sera à jour dans quelques minutes.";
+const EFFACER = "Il quitte les sites, la gestion et Alix, avec ses photos, ses PDF et son propriétaire. C’est définitif.";
 // Les paramètres que la page montre sans qu'Alix sache encore les appliquer : on le dit, sans faire semblant.
 const PAS_ENCORE = "Pas encore relié à Alix : ce réglage arrive avec une prochaine étape.";
 
@@ -101,6 +102,8 @@ const A = {
   visi: (v) => {
     const b = bienDe(S.bien);
     if (v === b.statut) return;
+    // Sur téléphone, « Effacer » est au bout du menu de la visibilité.
+    if (v === "effacer") return A.effacer();
     const cache = b.statut === "masquee" || b.statut === "archivee";
     // Archiver : un clic, le bien sort des sites et va dans « Archivés ». Masquée, depuis les archives : il en sort.
     if (v === "archivee") return agir(() => API.archiver(b.slug, true), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Bien archivé. Il n’est plus sur les sites et reste dans « Archivés »."); });
@@ -250,6 +253,8 @@ const A = {
       }, (r2) => { apres(r2); rendreGarder(); toast("Annonce créée. Elle sera sur le site dans quelques minutes."); });
     });
   },
-  supprimer: () => { const garde = S.form; fenetre({ titre: "Supprimer l’annonce ?", sous: "Elle sort des sites et de la gestion.", pied: `<button type="button" class="btn btn-blanc" data-a="reprendre">Annuler</button><button type="button" class="btn btn-rouge" data-a="supprimer-ok">Supprimer</button>` }); S.form = garde; },
-  "supprimer-ok": () => agir(() => API.supprimer(S.bien), () => { BIENS.splice(BIENS.findIndex((b) => b.slug === S.bien), 1); fermer(); S.bien = null; S.vue = "portefeuille"; rendre(); remonter(); toast("Annonce supprimée."); }),
+  // Effacer un bien, pour de bon (Greg, 26.11.2026) : depuis la fiche, à côté de la visibilité, ou depuis Modifier.
+  effacer: () => fenetre({ titre: "Effacer ce bien ?", sous: EFFACER, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="supprimer-ok">Effacer</button>` }),
+  supprimer: () => { const garde = S.form; fenetre({ titre: "Effacer ce bien ?", sous: EFFACER, pied: `<button type="button" class="btn btn-blanc" data-a="reprendre">Annuler</button><button type="button" class="btn btn-rouge" data-a="supprimer-ok">Effacer</button>` }); S.form = garde; },
+  "supprimer-ok": () => agir(() => API.supprimer(S.bien), () => { BIENS.splice(BIENS.findIndex((b) => b.slug === S.bien), 1); fermer(); S.bien = null; S.vue = "portefeuille"; rendre(); remonter(); toast("Bien effacé."); }),
 };
