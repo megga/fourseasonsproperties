@@ -4,6 +4,15 @@
 // genre « Nouveauté », « Amélioration » ou « Correction ». Les versions d'avant n'en ont pas.
 const VERSIONS = [
   {
+    numero: "V2.3.3",
+    date: "26 novembre 2026",
+    changements: [
+      ["Nouveauté", "Sur les trois sites, un choix « Tout, À vendre, À louer » à côté de la recherche, en français et en anglais."],
+      ["Amélioration", "Sous « À louer », le filtre de prix s’efface : un loyer ne se compare pas à un prix de vente."],
+      ["Amélioration", "Sur les trois sites, les photos ne s’enregistrent plus d’un clic droit, d’un appui long ni d’un glisser."],
+    ],
+  },
+  {
     numero: "V2.3.2",
     date: "22 novembre 2026",
     changements: [
