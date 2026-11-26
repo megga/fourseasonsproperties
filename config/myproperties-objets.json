@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists 17 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists sixteen properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 114 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 113 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 125 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 124 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -53352,95 +53352,6 @@
         ],
         "prix": "CHF 37,000,000"
       }
-    },
-    {
-      "slug": "geneve-maison-avec-piscine-et-vue-sur-le-lac",
-      "titre": "Maison avec piscine et vue sur le lac",
-      "localite": "Genève",
-      "adresse": "Champel",
-      "categorie": "Maison",
-      "prix": "CHF 2’000’000.-",
-      "reference": "Z8J6-WYNN",
-      "accroche": "À Champel, à Genève, une maison de 200 m² sur 1 000 m² de terrain, avec piscine et vue sur le lac.",
-      "description": [
-        "Cette maison est à vendre à Champel, à Genève. Elle développe une surface de 200 m² sur un terrain de 1 000 m².",
-        "Elle compte quatre chambres et trois salles de bain, une organisation pensée pour accueillir une famille ou des invités avec confort.",
-        "À l'extérieur, la piscine offre une vue sur le lac. Une terrasse couverte sous auvent prolonge la maison et permet de profiter du dehors à l'abri.",
-        "En bref : - Maison de 200 m² à Champel, Genève - Terrain de 1 000 m² - 4 chambres et 3 salles de bain - Piscine avec vue sur le lac - Terrasse couverte sous auvent"
-      ],
-      "cles": [
-        "200 m²",
-        "4",
-        "3",
-        "—"
-      ],
-      "details": [
-        [
-          "Type",
-          "Maison"
-        ],
-        [
-          "Chambres",
-          "4"
-        ],
-        [
-          "Salles de bains",
-          "3"
-        ],
-        [
-          "Surface habitable",
-          "200 m²"
-        ],
-        [
-          "Surface du terrain",
-          "1’000 m²"
-        ]
-      ],
-      "equipements": [
-        "pool"
-      ],
-      "carte": "geneve-maison-avec-piscine-et-vue-sur-le-lac-01-5a3g.jpg",
-      "photos": [
-        [
-          "geneve-maison-avec-piscine-et-vue-sur-le-lac-01-5a3g.jpg",
-          "Maison avec piscine et vue sur le lac, photo 1"
-        ]
-      ],
-      "documents": [],
-      "localite_slug": "geneve",
-      "categorie_slug": "villas",
-      "transaction": "vente",
-      "courtier": "gregory-lyonnet",
-      "ajoutee": "2026-11-24T11:35:05.750Z",
-      "en": {
-        "titre": "House with pool and lake view",
-        "adresse": "Champel, Geneva",
-        "accroche": "In Champel, Geneva, a 200 m² house on 1,000 m² of land, with a pool and lake views.",
-        "cles": [
-          "200 m²",
-          "4",
-          "3",
-          "—"
-        ],
-        "description": [
-          "This house is for sale in Champel, Geneva. It offers 200 m² of living space on a 1,000 m² plot.",
-          "It has four bedrooms and three bathrooms, a layout designed to welcome a family or guests in comfort.",
-          "Outside, the pool enjoys a view of the lake. A covered terrace under an awning extends the house and makes it possible to enjoy the outdoors in shelter.",
-          "At a glance: - 200 m² house in Champel, Geneva - 1,000 m² plot - 4 bedrooms and 3 bathrooms - Pool with lake view - Covered terrace under an awning"
-        ],
-        "details": [
-          null,
-          "4",
-          "3",
-          "200 m²",
-          "1,000 m²"
-        ],
-        "photos": [
-          "House with pool and lake view, photo 1"
-        ],
-        "documents": [],
-        "prix": "CHF 2,000,000"
-      }
     }
   ],
   "masquees": [
@@ -54105,6 +54016,96 @@
       },
       "prive": true,
       "cle_acces": "COLOGNY_PROPRIETE_UNIQUE_PARC_1_7_HECTARE"
+    },
+    {
+      "slug": "geneve-maison-avec-piscine-et-vue-sur-le-lac",
+      "titre": "Maison avec piscine et vue sur le lac",
+      "localite": "Genève",
+      "adresse": "Champel",
+      "categorie": "Maison",
+      "prix": "CHF 2’000’000.-",
+      "reference": "Z8J6-WYNN",
+      "accroche": "À Champel, à Genève, une maison de 200 m² sur 1 000 m² de terrain, avec piscine et vue sur le lac.",
+      "description": [
+        "Cette maison est à vendre à Champel, à Genève. Elle développe une surface de 200 m² sur un terrain de 1 000 m².",
+        "Elle compte quatre chambres et trois salles de bain, une organisation pensée pour accueillir une famille ou des invités avec confort.",
+        "À l'extérieur, la piscine offre une vue sur le lac. Une terrasse couverte sous auvent prolonge la maison et permet de profiter du dehors à l'abri.",
+        "En bref : - Maison de 200 m² à Champel, Genève - Terrain de 1 000 m² - 4 chambres et 3 salles de bain - Piscine avec vue sur le lac - Terrasse couverte sous auvent"
+      ],
+      "cles": [
+        "200 m²",
+        "4",
+        "3",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Maison"
+        ],
+        [
+          "Chambres",
+          "4"
+        ],
+        [
+          "Salles de bains",
+          "3"
+        ],
+        [
+          "Surface habitable",
+          "200 m²"
+        ],
+        [
+          "Surface du terrain",
+          "1’000 m²"
+        ]
+      ],
+      "equipements": [
+        "pool"
+      ],
+      "carte": "geneve-maison-avec-piscine-et-vue-sur-le-lac-01-5a3g.jpg",
+      "photos": [
+        [
+          "geneve-maison-avec-piscine-et-vue-sur-le-lac-01-5a3g.jpg",
+          "Maison avec piscine et vue sur le lac, photo 1"
+        ]
+      ],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-11-24T11:35:05.750Z",
+      "en": {
+        "titre": "House with pool and lake view",
+        "adresse": "Champel, Geneva",
+        "accroche": "In Champel, Geneva, a 200 m² house on 1,000 m² of land, with a pool and lake views.",
+        "cles": [
+          "200 m²",
+          "4",
+          "3",
+          "—"
+        ],
+        "description": [
+          "This house is for sale in Champel, Geneva. It offers 200 m² of living space on a 1,000 m² plot.",
+          "It has four bedrooms and three bathrooms, a layout designed to welcome a family or guests in comfort.",
+          "Outside, the pool enjoys a view of the lake. A covered terrace under an awning extends the house and makes it possible to enjoy the outdoors in shelter.",
+          "At a glance: - 200 m² house in Champel, Geneva - 1,000 m² plot - 4 bedrooms and 3 bathrooms - Pool with lake view - Covered terrace under an awning"
+        ],
+        "details": [
+          null,
+          "4",
+          "3",
+          "200 m²",
+          "1,000 m²"
+        ],
+        "photos": [
+          "House with pool and lake view, photo 1"
+        ],
+        "documents": [],
+        "prix": "CHF 2,000,000"
+      },
+      "archivee": true
     }
   ]
 }
