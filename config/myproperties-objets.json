@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists sixteen properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 17 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 64 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 65 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -214,7 +214,7 @@
       "en": {
         "nom": "For rent",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 61 properties for rent. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 62 properties for rent. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -53397,8 +53397,37 @@
         "elevator",
         "garage"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-studio-meuble-a-champel-avec-balcon-01-twld.jpg",
+      "photos": [
+        [
+          "geneve-studio-meuble-a-champel-avec-balcon-01-twld.jpg",
+          "Studio meublé à Champel avec balcon, photo 1"
+        ],
+        [
+          "geneve-studio-meuble-a-champel-avec-balcon-02-wjlv.jpg",
+          "Studio meublé à Champel avec balcon, photo 2"
+        ],
+        [
+          "geneve-studio-meuble-a-champel-avec-balcon-03-xeme.jpg",
+          "Studio meublé à Champel avec balcon, photo 3"
+        ],
+        [
+          "geneve-studio-meuble-a-champel-avec-balcon-04-y812.jpg",
+          "Studio meublé à Champel avec balcon, photo 4"
+        ],
+        [
+          "geneve-studio-meuble-a-champel-avec-balcon-05-nxpq.jpg",
+          "Studio meublé à Champel avec balcon, photo 5"
+        ],
+        [
+          "geneve-studio-meuble-a-champel-avec-balcon-06-fg6f.jpg",
+          "Studio meublé à Champel avec balcon, photo 6"
+        ],
+        [
+          "geneve-studio-meuble-a-champel-avec-balcon-07-fsk8.jpg",
+          "Studio meublé à Champel avec balcon, photo 7"
+        ]
+      ],
       "documents": [
         [
           "geneve-studio-meuble-a-champel-avec-balcon-studio-de-prestige-au-c-ur-de-champel-uqyw.pdf",
@@ -53433,7 +53462,15 @@
           "40 m²",
           "1"
         ],
-        "photos": [],
+        "photos": [
+          "Furnished studio in Champel with balcony, photo 1",
+          "Furnished studio in Champel with balcony, photo 2",
+          "Furnished studio in Champel with balcony, photo 3",
+          "Furnished studio in Champel with balcony, photo 4",
+          "Furnished studio in Champel with balcony, photo 5",
+          "Furnished studio in Champel with balcony, photo 6",
+          "Furnished studio in Champel with balcony, photo 7"
+        ],
         "documents": [
           "Brochure"
         ],
