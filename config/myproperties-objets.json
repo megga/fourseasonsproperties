@@ -53352,6 +53352,86 @@
         ],
         "prix": "CHF 37,000,000"
       }
+    },
+    {
+      "slug": "geneve-studio-meuble-a-champel-avec-balcon",
+      "titre": "Studio meublé à Champel avec balcon",
+      "localite": "Genève",
+      "adresse": "Champel, 1206 Genève",
+      "categorie": "Studio",
+      "prix": "CHF 3’000.-/mois",
+      "reference": "52BQ-5AJ2",
+      "accroche": "Un studio meublé de 40 m² au premier étage d'une résidence de standing, ouvert sur la verdure de Champel.",
+      "description": [
+        "Ce studio meublé de 40 m² se trouve au premier étage d'une résidence de standing construite en 1985, dans le quartier de Champel, à Genève.",
+        "La pièce de vie, éclairée par de larges baies coulissantes, réunit le coin nuit, un salon et un espace bureau. Le sol clair prolonge la lumière, tandis qu'une grande bibliothèque en bois sombre, avec téléviseur intégré, apporte du caractère à l'ensemble.",
+        "La cuisine équipée s'ouvre sur la pièce par un comptoir avec tabourets. Ses façades grises et sa crédence en miroir lui donnent un style contemporain. La salle d'eau, aux rayures noires et blanches, est dotée d'un long plan vasque et de grands miroirs.",
+        "Le balcon de 7 m² donne sur les arbres. Une table et deux chaises y permettent de prendre un café ou un repas au calme.",
+        "Les atouts du bien : - Studio meublé de 40 m² au 1er étage - Cuisine équipée - Balcon de 7 m² - Cave - Box fermé au parking souterrain - Ascenseur"
+      ],
+      "cles": [
+        "40 m²",
+        "—",
+        "—",
+        "1"
+      ],
+      "details": [
+        [
+          "Type",
+          "Studio"
+        ],
+        [
+          "Quartier",
+          "Champel"
+        ],
+        [
+          "Surface habitable",
+          "40 m²"
+        ],
+        [
+          "Parkings",
+          "1"
+        ]
+      ],
+      "equipements": [
+        "elevator",
+        "garage"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "appartements",
+      "transaction": "location",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-02T06:53:49.945Z",
+      "en": {
+        "titre": "Furnished studio in Champel with balcony",
+        "adresse": "Champel, 1206 Geneva",
+        "accroche": "A furnished 40 m² studio on the first floor of a high-end residence, opening onto the greenery of Champel.",
+        "cles": [
+          "40 m²",
+          "—",
+          "—",
+          "1"
+        ],
+        "description": [
+          "This furnished 40 m² studio is located on the first floor of a high-end residence built in 1985, in the Champel district of Geneva.",
+          "The living space, lit by wide sliding glass doors, brings together the sleeping area, a lounge and a desk space. The light floor extends the brightness, while a large dark wood bookcase with a built-in television adds character to the whole.",
+          "The fitted kitchen opens onto the room through a counter with stools. Its grey fronts and mirrored splashback give it a contemporary look. The shower room, with its black and white stripes, features a long vanity top and large mirrors.",
+          "The 7 m² balcony looks out onto the trees. A table and two chairs make it a quiet spot for a coffee or a meal.",
+          "Key features: - Furnished 40 m² studio on the 1st floor - Fitted kitchen - 7 m² balcony - Cellar - Enclosed box in the underground car park - Elevator"
+        ],
+        "details": [
+          null,
+          "Champel",
+          "40 m²",
+          "1"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 3,000 / month"
+      }
     }
   ],
   "masquees": [
