@@ -53399,7 +53399,12 @@
       ],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "geneve-studio-meuble-a-champel-avec-balcon-studio-de-prestige-au-c-ur-de-champel-uqyw.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
       "transaction": "location",
@@ -53429,7 +53434,9 @@
           "1"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 3,000 / month"
       }
     }
