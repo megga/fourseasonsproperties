@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists 17 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 18 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 65 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 66 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 126 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 127 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -53956,8 +53956,33 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-appartement-en-dernier-etage-avec-vue-sur-geneve-01-dvm6.jpg",
+      "photos": [
+        [
+          "geneve-appartement-en-dernier-etage-avec-vue-sur-geneve-01-dvm6.jpg",
+          "Appartement en dernier étage avec vue sur Genève, photo 1"
+        ],
+        [
+          "geneve-appartement-en-dernier-etage-avec-vue-sur-geneve-02-xkx9.jpg",
+          "Appartement en dernier étage avec vue sur Genève, photo 2"
+        ],
+        [
+          "geneve-appartement-en-dernier-etage-avec-vue-sur-geneve-03-03tg.jpg",
+          "Appartement en dernier étage avec vue sur Genève, photo 3"
+        ],
+        [
+          "geneve-appartement-en-dernier-etage-avec-vue-sur-geneve-04-vne1.jpg",
+          "Appartement en dernier étage avec vue sur Genève, photo 4"
+        ],
+        [
+          "geneve-appartement-en-dernier-etage-avec-vue-sur-geneve-05-u8tx.jpg",
+          "Appartement en dernier étage avec vue sur Genève, photo 5"
+        ],
+        [
+          "geneve-appartement-en-dernier-etage-avec-vue-sur-geneve-06-wqme.jpg",
+          "Appartement en dernier étage avec vue sur Genève, photo 6"
+        ]
+      ],
       "documents": [
         [
           "geneve-appartement-en-dernier-etage-avec-vue-sur-geneve-florissant-plaquette-ntks.pdf",
@@ -54004,7 +54029,14 @@
           "620 m²",
           "3"
         ],
-        "photos": [],
+        "photos": [
+          "Top-floor apartment with views over Geneva, photo 1",
+          "Top-floor apartment with views over Geneva, photo 2",
+          "Top-floor apartment with views over Geneva, photo 3",
+          "Top-floor apartment with views over Geneva, photo 4",
+          "Top-floor apartment with views over Geneva, photo 5",
+          "Top-floor apartment with views over Geneva, photo 6"
+        ],
         "documents": [
           "Brochure"
         ],
