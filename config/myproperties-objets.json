@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 113 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 114 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 125 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 126 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -250,7 +250,7 @@
       "en": {
         "nom": "Chêne-Bougeries",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists no properties in Chêne-Bougeries. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Chêne-Bougeries. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -53751,8 +53751,89 @@
         "gym",
         "security-cameras"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-01-klkz.jpg",
+      "photos": [
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-01-klkz.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 1"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-02-6i2i.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 2"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-03-uue7.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 3"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-04-c7sp.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 4"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-05-5acl.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 5"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-06-uuav.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 6"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-07-2q4m.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 7"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-08-1lmt.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 8"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-09-nfrx.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 9"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-10-7shr.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 10"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-11-cfas.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 11"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-12-wtrm.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 12"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-13-bpqn.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 13"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-14-ris2.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 14"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-15-205c.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 15"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-16-2994.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 16"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-17-4hfg.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 17"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-18-ggkk.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 18"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-19-j8da.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 19"
+        ],
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-20-qbww.jpg",
+          "Demeure de 1910 rénovée dans un jardin paysager, photo 20"
+        ]
+      ],
       "documents": [
         [
           "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-privalia-brochure-prestige-m2447-1-tull.pdf",
@@ -53788,7 +53869,28 @@
           "1,000 m²",
           "2,600 m²"
         ],
-        "photos": [],
+        "photos": [
+          "Renovated 1910 residence in a landscaped garden, photo 1",
+          "Renovated 1910 residence in a landscaped garden, photo 2",
+          "Renovated 1910 residence in a landscaped garden, photo 3",
+          "Renovated 1910 residence in a landscaped garden, photo 4",
+          "Renovated 1910 residence in a landscaped garden, photo 5",
+          "Renovated 1910 residence in a landscaped garden, photo 6",
+          "Renovated 1910 residence in a landscaped garden, photo 7",
+          "Renovated 1910 residence in a landscaped garden, photo 8",
+          "Renovated 1910 residence in a landscaped garden, photo 9",
+          "Renovated 1910 residence in a landscaped garden, photo 10",
+          "Renovated 1910 residence in a landscaped garden, photo 11",
+          "Renovated 1910 residence in a landscaped garden, photo 12",
+          "Renovated 1910 residence in a landscaped garden, photo 13",
+          "Renovated 1910 residence in a landscaped garden, photo 14",
+          "Renovated 1910 residence in a landscaped garden, photo 15",
+          "Renovated 1910 residence in a landscaped garden, photo 16",
+          "Renovated 1910 residence in a landscaped garden, photo 17",
+          "Renovated 1910 residence in a landscaped garden, photo 18",
+          "Renovated 1910 residence in a landscaped garden, photo 19",
+          "Renovated 1910 residence in a landscaped garden, photo 20"
+        ],
         "documents": [
           "Brochure"
         ],
