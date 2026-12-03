@@ -34,7 +34,7 @@
       "en": {
         "nom": "Cologny",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists nine properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists ten properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -190,7 +190,7 @@
       "en": {
         "nom": "Penthouses",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists four penthouses. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists five penthouses. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 124 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 125 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -53541,8 +53541,77 @@
       "equipements": [
         "chimney"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-01-zn15.jpg",
+      "photos": [
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-01-zn15.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 1"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-02-wh5y.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 2"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-03-ox24.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 3"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-04-7j6r.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 4"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-05-ozmy.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 5"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-06-dkrw.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 6"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-07-dyeb.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 7"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-08-pwus.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 8"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-09-zhy1.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 9"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-10-juuy.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 10"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-11-vc7c.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 11"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-12-o8ur.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 12"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-13-dzxe.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 13"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-14-wtky.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 14"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-15-3jlz.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 15"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-16-q6wm.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 16"
+        ],
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-17-e6wq.jpg",
+          "Duplex en attique avec vue sur le Mont-Blanc, photo 17"
+        ]
+      ],
       "documents": [
         [
           "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-1129-plaquette-de-vente-mbe-tgxj.pdf",
@@ -53589,7 +53658,25 @@
           "393 m²",
           "4"
         ],
-        "photos": [],
+        "photos": [
+          "Penthouse duplex with Mont Blanc views, photo 1",
+          "Penthouse duplex with Mont Blanc views, photo 2",
+          "Penthouse duplex with Mont Blanc views, photo 3",
+          "Penthouse duplex with Mont Blanc views, photo 4",
+          "Penthouse duplex with Mont Blanc views, photo 5",
+          "Penthouse duplex with Mont Blanc views, photo 6",
+          "Penthouse duplex with Mont Blanc views, photo 7",
+          "Penthouse duplex with Mont Blanc views, photo 8",
+          "Penthouse duplex with Mont Blanc views, photo 9",
+          "Penthouse duplex with Mont Blanc views, photo 10",
+          "Penthouse duplex with Mont Blanc views, photo 11",
+          "Penthouse duplex with Mont Blanc views, photo 12",
+          "Penthouse duplex with Mont Blanc views, photo 13",
+          "Penthouse duplex with Mont Blanc views, photo 14",
+          "Penthouse duplex with Mont Blanc views, photo 15",
+          "Penthouse duplex with Mont Blanc views, photo 16",
+          "Penthouse duplex with Mont Blanc views, photo 17"
+        ],
         "documents": [
           "Brochure"
         ],
