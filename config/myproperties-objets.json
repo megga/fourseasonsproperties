@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 114 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 115 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 127 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 128 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -250,7 +250,7 @@
       "en": {
         "nom": "Chêne-Bougeries",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists one property in Chêne-Bougeries. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists two properties in Chêne-Bougeries. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -54097,8 +54097,41 @@
       "equipements": [
         "garden"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "chene-bougeries-villa-contemporaine-avec-jardin-a-chene-bougeries-01-8djj.png",
+      "photos": [
+        [
+          "chene-bougeries-villa-contemporaine-avec-jardin-a-chene-bougeries-01-8djj.png",
+          "Villa contemporaine avec jardin à Chêne-Bougeries, photo 1"
+        ],
+        [
+          "chene-bougeries-villa-contemporaine-avec-jardin-a-chene-bougeries-02-78i4.png",
+          "Villa contemporaine avec jardin à Chêne-Bougeries, photo 2"
+        ],
+        [
+          "chene-bougeries-villa-contemporaine-avec-jardin-a-chene-bougeries-03-pb00.png",
+          "Villa contemporaine avec jardin à Chêne-Bougeries, photo 3"
+        ],
+        [
+          "chene-bougeries-villa-contemporaine-avec-jardin-a-chene-bougeries-04-gfrd.png",
+          "Villa contemporaine avec jardin à Chêne-Bougeries, photo 4"
+        ],
+        [
+          "chene-bougeries-villa-contemporaine-avec-jardin-a-chene-bougeries-05-gnjr.png",
+          "Villa contemporaine avec jardin à Chêne-Bougeries, photo 5"
+        ],
+        [
+          "chene-bougeries-villa-contemporaine-avec-jardin-a-chene-bougeries-06-r1j4.png",
+          "Villa contemporaine avec jardin à Chêne-Bougeries, photo 6"
+        ],
+        [
+          "chene-bougeries-villa-contemporaine-avec-jardin-a-chene-bougeries-07-haxp.png",
+          "Villa contemporaine avec jardin à Chêne-Bougeries, photo 7"
+        ],
+        [
+          "chene-bougeries-villa-contemporaine-avec-jardin-a-chene-bougeries-08-whis.jpg",
+          "Villa contemporaine avec jardin à Chêne-Bougeries, photo 8"
+        ]
+      ],
       "documents": [],
       "localite_slug": "chene-bougeries",
       "categorie_slug": "villas",
@@ -54130,7 +54163,16 @@
           "195 m²",
           "2"
         ],
-        "photos": [],
+        "photos": [
+          "Contemporary villa with garden in Chêne-Bougeries, photo 1",
+          "Contemporary villa with garden in Chêne-Bougeries, photo 2",
+          "Contemporary villa with garden in Chêne-Bougeries, photo 3",
+          "Contemporary villa with garden in Chêne-Bougeries, photo 4",
+          "Contemporary villa with garden in Chêne-Bougeries, photo 5",
+          "Contemporary villa with garden in Chêne-Bougeries, photo 6",
+          "Contemporary villa with garden in Chêne-Bougeries, photo 7",
+          "Contemporary villa with garden in Chêne-Bougeries, photo 8"
+        ],
         "documents": [],
         "prix": "CHF 2,850,000"
       }
