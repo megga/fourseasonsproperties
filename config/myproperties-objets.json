@@ -53543,7 +53543,12 @@
       ],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc-1129-plaquette-de-vente-mbe-tgxj.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "cologny",
       "categorie_slug": "attiques",
       "transaction": "vente",
@@ -53585,7 +53590,9 @@
           "4"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 6,800,000"
       }
     }
