@@ -240,6 +240,18 @@
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists one property in Anières. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
+    },
+    {
+      "chemin": "property-location/chene-bougeries.html",
+      "champ": "localite_slug",
+      "valeur": "chene-bougeries",
+      "nom": "Chêne-Bougeries",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Chêne-Bougeries",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists no properties in Chêne-Bougeries. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
     }
   ],
   "annonces": [
@@ -53681,6 +53693,99 @@
           "Brochure"
         ],
         "prix": "CHF 6,800,000"
+      }
+    },
+    {
+      "slug": "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager",
+      "titre": "Demeure de 1910 rénovée dans un jardin paysager",
+      "localite": "Chêne-Bougeries",
+      "adresse": "Chêne-Bougeries",
+      "categorie": "Maison individuelle",
+      "prix": "CHF 22’000’000.-",
+      "reference": "UYM4-6RXP",
+      "accroche": "À Chêne-Bougeries, une demeure de 1910 rénovée en 2013, au cœur d'une parcelle paysagée et close d'environ 2 600 m².",
+      "description": [
+        "Édifiée en 1910 et rénovée en 2013, cette maison individuelle de Chêne-Bougeries associe le caractère d'une demeure ancienne à des aménagements contemporains. Sa façade claire, sa toiture sombre et sa fine tourelle lui donnent une silhouette reconnaissable.",
+        "Les volumes offrent près de 1 000 m² utiles, avec 13 pièces, 7 chambres et 7 salles de bains. Dans l'entrée, le sol de marbre clair, le mur de pierre apparente, l'escalier en bois et l'ascenseur vitré composent un ensemble lumineux. Une cheminée et la domotique complètent le confort de la maison.",
+        "Les espaces de détente sont nombreux : - Piscine intérieure avec nage à contre-courant - Spa avec hammam et sauna - Salle de sport - Salle de cinéma - Cave à vin climatisée",
+        "Dehors, le jardin clos s'étend sur une parcelle d'environ 2 600 m². Pelouse, cyprès, haies de buis et allées de gravier y dessinent un cadre soigné, que l'on découvre aussi depuis la terrasse aux balustrades de verre. Un pavillon indépendant d'environ 85 m² et un garage pour deux véhicules avec studio complètent la propriété, qui offre également l'accès à un country club voisin et dispose de caméras de sécurité."
+      ],
+      "cles": [
+        "1’000 m²",
+        "7",
+        "7",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Maison individuelle"
+        ],
+        [
+          "Pièces",
+          "13"
+        ],
+        [
+          "Chambres",
+          "7"
+        ],
+        [
+          "Salles de bains",
+          "7"
+        ],
+        [
+          "Surface habitable",
+          "1’000 m²"
+        ],
+        [
+          "Surface du terrain",
+          "2’600 m²"
+        ]
+      ],
+      "equipements": [
+        "pool",
+        "chimney",
+        "elevator",
+        "garage",
+        "garden",
+        "gym",
+        "security-cameras"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "chene-bougeries",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-03T11:33:55.780Z",
+      "en": {
+        "titre": "Renovated 1910 residence in a landscaped garden",
+        "adresse": "Chêne-Bougeries",
+        "accroche": "In Chêne-Bougeries, a 1910 residence renovated in 2013, set within an enclosed, landscaped plot of approximately 2,600 m².",
+        "cles": [
+          "1,000 m²",
+          "7",
+          "7",
+          "—"
+        ],
+        "description": [
+          "Built in 1910 and renovated in 2013, this detached house in Chêne-Bougeries combines the character of a historic residence with contemporary amenities. Its light facade, dark roof and slender turret give it a distinctive silhouette.",
+          "The interiors offer nearly 1,000 m² of usable space, with 13 rooms, 7 bedrooms and 7 bathrooms. In the entrance hall, the pale marble floor, exposed stone wall, wooden staircase and glass elevator form a bright ensemble. A fireplace and home automation complete the comfort of the house.",
+          "The leisure spaces are numerous: - Indoor swimming pool with counter-current swimming - Spa with hammam and sauna - Gym - Cinema room - Climate-controlled wine cellar",
+          "Outside, the enclosed garden extends over a plot of approximately 2,600 m². Lawn, cypress trees, boxwood hedges and gravel paths create a carefully tended setting, which can also be enjoyed from the terrace with its glass balustrades. An independent pavilion of approximately 85 m² and a garage for two vehicles with a studio complete the property, which also offers access to a neighbouring country club and is equipped with security cameras."
+        ],
+        "details": [
+          null,
+          "13",
+          "7",
+          "7",
+          "1,000 m²",
+          "2,600 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 22,000,000"
       }
     }
   ],
