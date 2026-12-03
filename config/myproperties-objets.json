@@ -53476,6 +53476,118 @@
         ],
         "prix": "CHF 3,000 / month"
       }
+    },
+    {
+      "slug": "cologny-duplex-en-attique-avec-vue-sur-le-mont-blanc",
+      "titre": "Duplex en attique avec vue sur le Mont-Blanc",
+      "localite": "Cologny",
+      "adresse": "Cologny",
+      "categorie": "Duplex en attique",
+      "prix": "CHF 6’800’000.-",
+      "reference": "1129",
+      "accroche": "Sur deux niveaux, un attique de 393 m² entièrement rénové à Cologny, ouvert sur ses terrasses et sur la vue du Mont-Blanc.",
+      "description": [
+        "À Cologny, ce duplex en attique de 10 pièces déploie 393 m² sur deux niveaux, entièrement rénovés. Ses terrasses et balcons, d'une surface totale de 47 m², offrent une vue sur le Mont-Blanc.",
+        "Le double salon profite de grandes baies vitrées qui ouvrent sur la verdure et laissent entrer la lumière. Une cheminée y crée un point de rencontre. Les sols en marbre clair, la palette de noir, de blanc et de gris, et l'escalier aux lignes courbes, éclairé par un luminaire en anneaux de laiton, donnent à l'ensemble une élégance sobre.",
+        "La cuisine équipée haut de gamme s'organise autour d'un îlot central en marbre, sur fond de façades sombres. La suite parentale avec dressings et deux chambres en suite composent l'espace nuit, avec 3 chambres et 4 salles de bains.",
+        [
+          "liste",
+          [
+            "Terrasses et balcons de 47 m² avec vue sur le Mont-Blanc",
+            "Double salon avec cheminée",
+            "Suite parentale avec dressings et deux chambres en suite",
+            "Bureau avec mezzanine et buanderie",
+            "Domotique et sécurité",
+            "4 parkings fermés (boxes) et une cave"
+          ]
+        ]
+      ],
+      "cles": [
+        "393 m²",
+        "3",
+        "4",
+        "4"
+      ],
+      "details": [
+        [
+          "Type",
+          "Duplex en attique"
+        ],
+        [
+          "Référence",
+          "1129"
+        ],
+        [
+          "Pièces",
+          "10"
+        ],
+        [
+          "Chambres",
+          "3"
+        ],
+        [
+          "Salles de bains",
+          "4"
+        ],
+        [
+          "Surface habitable",
+          "393 m²"
+        ],
+        [
+          "Parkings",
+          "4"
+        ]
+      ],
+      "equipements": [
+        "chimney"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "cologny",
+      "categorie_slug": "attiques",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-03T10:29:42.781Z",
+      "en": {
+        "titre": "Penthouse duplex with Mont Blanc views",
+        "adresse": "Cologny",
+        "accroche": "Across two levels, a fully renovated 393 sqm penthouse in Cologny, opening onto its terraces and the view of Mont Blanc.",
+        "cles": [
+          "393 m²",
+          "3",
+          "4",
+          "4"
+        ],
+        "description": [
+          "In Cologny, this 10-room penthouse duplex offers 393 sqm across two fully renovated levels. Its terraces and balconies, totalling 47 sqm, look out towards Mont Blanc.",
+          "The double living room enjoys large glazed openings onto the greenery, letting in plenty of light. A fireplace creates a natural gathering point. The light marble floors, the palette of black, white and grey, and the curving staircase, lit by a chandelier of brass rings, give the whole a restrained elegance.",
+          "The high-end fitted kitchen is organised around a central marble island, set against dark cabinetry. The master suite with dressing rooms and two en suite bedrooms make up the sleeping quarters, with 3 bedrooms and 4 bathrooms.",
+          [
+            "liste",
+            [
+              "Terraces and balconies of 47 sqm with views of Mont Blanc",
+              "Double living room with fireplace",
+              "Master suite with dressing rooms and two en suite bedrooms",
+              "Office with mezzanine and laundry room",
+              "Home automation and security",
+              "4 enclosed parking spaces (boxes) and a cellar"
+            ]
+          ]
+        ],
+        "details": [
+          null,
+          "1129",
+          "10",
+          "3",
+          "4",
+          "393 m²",
+          "4"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 6,800,000"
+      }
     }
   ],
   "masquees": [
