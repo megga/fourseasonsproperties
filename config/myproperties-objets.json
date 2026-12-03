@@ -53753,7 +53753,12 @@
       ],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "chene-bougeries-demeure-de-1910-renovee-dans-un-jardin-paysager-privalia-brochure-prestige-m2447-1-tull.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "chene-bougeries",
       "categorie_slug": "villas",
       "transaction": "vente",
@@ -53784,7 +53789,9 @@
           "2,600 m²"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 22,000,000"
       }
     }
