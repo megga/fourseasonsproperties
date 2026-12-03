@@ -53958,7 +53958,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "geneve-appartement-en-dernier-etage-avec-vue-sur-geneve-florissant-plaquette-ntks.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
       "transaction": "vente",
@@ -54000,7 +54005,9 @@
           "3"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 17,000,000"
       }
     }
