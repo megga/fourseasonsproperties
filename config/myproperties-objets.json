@@ -54042,6 +54042,98 @@
         ],
         "prix": "CHF 17,000,000"
       }
+    },
+    {
+      "slug": "chene-bougeries-villa-contemporaine-avec-jardin-a-chene-bougeries",
+      "titre": "Villa contemporaine avec jardin à Chêne-Bougeries",
+      "localite": "Chêne-Bougeries",
+      "adresse": "Chêne-Bougeries",
+      "categorie": "Villa",
+      "prix": "CHF 2’850’000.-",
+      "reference": "MC9S-HGRA",
+      "accroche": "Construite en 2019 dans le quartier de la Gradelle, cette villa contemporaine associe volumes lumineux, séjour en double hauteur et jardin clos.",
+      "description": [
+        "Cette villa contemporaine de 2019 s'élève sur une parcelle d'environ 195 m², dans le quartier de la Gradelle à Chêne-Bougeries. Elle offre 6 pièces, dont 3 chambres et 3 salles de bains, pour une surface habitable d'environ 120 m² et 185 m² utiles.",
+        "Au rez-de-chaussée, un hall dessert un WC visiteurs, un séjour vitré avec salon en double hauteur et salle à manger, ainsi qu'une cuisine ouverte équipée avec coin repas. Les grandes baies s'ouvrent sur la terrasse et le jardin, et le parquet clair prolonge la lumière dans toutes les pièces. Un escalier aérien en métal et verre mène à l'étage.",
+        "À l'étage, la suite parentale dispose de sa propre salle de bains. Deux chambres avec placards et une seconde salle de bains complètent ce niveau. Le sous-sol accueille une salle polyvalente avec cour anglaise, une salle de jeux, une salle de douche avec buanderie et un local technique.",
+        "Atouts principaux : - Terrasse d'environ 11,5 m² et jardin clos d'environ 60 m² - Couvert à voitures pour 2 véhicules - Normes THPE et panneaux solaires - Chauffage au sol - Domotique et luminaires avec variation"
+      ],
+      "cles": [
+        "120 m²",
+        "3",
+        "3",
+        "2"
+      ],
+      "details": [
+        [
+          "Type",
+          "Villa"
+        ],
+        [
+          "Pièces",
+          "6"
+        ],
+        [
+          "Chambres",
+          "3"
+        ],
+        [
+          "Salles de bains",
+          "3"
+        ],
+        [
+          "Surface habitable",
+          "120 m²"
+        ],
+        [
+          "Surface du terrain",
+          "195 m²"
+        ],
+        [
+          "Parkings",
+          "2"
+        ]
+      ],
+      "equipements": [
+        "garden"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "chene-bougeries",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-03T13:56:16.795Z",
+      "en": {
+        "titre": "Contemporary villa with garden in Chêne-Bougeries",
+        "adresse": "Chêne-Bougeries",
+        "accroche": "Built in 2019 in the Gradelle district, this contemporary villa combines bright volumes, a double-height living room and an enclosed garden.",
+        "cles": [
+          "120 m²",
+          "3",
+          "3",
+          "2"
+        ],
+        "description": [
+          "This contemporary villa, built in 2019, stands on a plot of about 195 m² in the Gradelle district of Chêne-Bougeries. It offers 6 rooms, including 3 bedrooms and 3 bathrooms, with a living area of about 120 m² and 185 m² of usable space.",
+          "On the ground floor, an entrance hall leads to a guest WC, a glazed living room with a double-height lounge and dining area, and an open equipped kitchen with a breakfast area. Large windows open onto the terrace and the garden, and the light wooden flooring carries the daylight through every room. An airy metal and glass staircase leads to the upper floor.",
+          "On the upper floor, the master suite has its own bathroom. Two bedrooms with wardrobes and a second bathroom complete this level. The basement houses a multipurpose room with an English courtyard, a games room, a shower room with laundry and a technical room.",
+          "Main features: - Terrace of about 11.5 m² and enclosed garden of about 60 m² - Carport for 2 vehicles - THPE standards and solar panels - Underfloor heating - Home automation and dimmable lighting"
+        ],
+        "details": [
+          null,
+          "6",
+          "3",
+          "3",
+          "120 m²",
+          "195 m²",
+          "2"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 2,850,000"
+      }
     }
   ],
   "masquees": [
