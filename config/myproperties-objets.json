@@ -53896,6 +53896,113 @@
         ],
         "prix": "CHF 22,000,000"
       }
+    },
+    {
+      "slug": "geneve-appartement-en-dernier-etage-avec-vue-sur-geneve",
+      "titre": "Appartement en dernier étage avec vue sur Genève",
+      "localite": "Genève",
+      "adresse": "Florissant",
+      "categorie": "Appartement",
+      "prix": "CHF 17’000’000.-",
+      "reference": "WVR8-KNAP",
+      "accroche": "Au douzième et dernier étage, un appartement d'environ 620 m² avec vastes terrasses et vue sur Genève, le Jet d'eau et le Mont-Blanc.",
+      "description": [
+        "Situé au 12e et dernier étage, dans le quartier Florissant à Genève, cet appartement d'environ 620 m² offre une vue sur la ville, le Jet d'eau et le Mont-Blanc.",
+        "De vastes terrasses, plantées d'arbustes aux feuillages colorés, prolongent les pièces de réception et s'ouvrent sur le paysage. À l'intérieur, le triple séjour et la salle à manger profitent de grandes baies vitrées qui laissent entrer une belle lumière. Les moulures, les tapis, le plafond peint et le lustre en cristal donnent aux lieux un caractère classique et chaleureux.",
+        "La galerie d'entrée, avec son sol en pierre claire, ses portes en bois et ses colonnes, distribue les différentes pièces. L'appartement compte 5 chambres, 4 salles de bains et 5 WC, ainsi qu'une grande cuisine équipée avec espace repas.",
+        [
+          "liste",
+          [
+            "Environ 620 m² au 12e et dernier étage",
+            "Triple séjour",
+            "Grande cuisine équipée avec espace repas",
+            "5 chambres, 4 salles de bains, 5 WC",
+            "Vastes terrasses avec vue sur Genève, le Jet d'eau et le Mont-Blanc",
+            "3 places de parking et une cave"
+          ]
+        ],
+        "Le mobilier est disponible selon accord."
+      ],
+      "cles": [
+        "620 m²",
+        "5",
+        "4",
+        "3"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Quartier",
+          "Florissant"
+        ],
+        [
+          "Chambres",
+          "5"
+        ],
+        [
+          "Salles de bains",
+          "4"
+        ],
+        [
+          "Surface habitable",
+          "620 m²"
+        ],
+        [
+          "Parkings",
+          "3"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-03T11:36:08.938Z",
+      "en": {
+        "titre": "Top-floor apartment with views over Geneva",
+        "adresse": "Florissant",
+        "accroche": "On the twelfth and top floor, an apartment of about 620 sqm with spacious terraces and views over Geneva, the Jet d'eau and Mont Blanc.",
+        "cles": [
+          "620 m²",
+          "5",
+          "4",
+          "3"
+        ],
+        "description": [
+          "Located on the 12th and top floor, in the Florissant district of Geneva, this apartment of about 620 sqm offers views over the city, the Jet d'eau and Mont Blanc.",
+          "Spacious terraces, planted with shrubs in colourful foliage, extend the reception rooms and open onto the landscape. Inside, the triple living room and the dining room enjoy large picture windows that let in beautiful light. The mouldings, rugs, painted ceiling and crystal chandelier give the rooms a classic, warm character.",
+          "The entrance gallery, with its light stone floor, wooden doors and columns, leads to the various rooms. The apartment has 5 bedrooms, 4 bathrooms and 5 WCs, as well as a large equipped kitchen with a dining area.",
+          [
+            "liste",
+            [
+              "About 620 sqm on the 12th and top floor",
+              "Triple living room",
+              "Large equipped kitchen with dining area",
+              "5 bedrooms, 4 bathrooms, 5 WCs",
+              "Spacious terraces with views over Geneva, the Jet d'eau and Mont Blanc",
+              "3 parking spaces and a cellar"
+            ]
+          ],
+          "Furniture is available by arrangement."
+        ],
+        "details": [
+          null,
+          "Florissant",
+          "5",
+          "4",
+          "620 m²",
+          "3"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 17,000,000"
+      }
     }
   ],
   "masquees": [
