@@ -54176,6 +54176,102 @@
         "documents": [],
         "prix": "CHF 2,850,000"
       }
+    },
+    {
+      "slug": "geneve-appartement-de-standing-avec-terrasse-a-champel-2",
+      "titre": "Appartement de standing avec terrasse à Champel",
+      "localite": "Genève",
+      "adresse": "Champel, Genève",
+      "categorie": "Appartement",
+      "prix": "CHF 6’720’000.-",
+      "reference": "W9GM-H2U7",
+      "accroche": "Au cinquième étage à Champel, un appartement d'environ 300 m² aux larges baies vitrées, ouvert sur la verdure et prolongé par une terrasse.",
+      "description": [
+        "Au cinquième étage d'un immeuble de Champel, à Genève, cet appartement de standing d'environ 300 m² s'ouvre sur les arbres et profite d'une belle luminosité.",
+        "On y entre par un hall de réception, qui mène à un immense salon et à une salle à manger en enfilade. Les grandes baies vitrées, le parquet clair, les moulures et la bibliothèque blanche intégrée aux boiseries composent des pièces de réception sobres et lumineuses. Elles donnent sur une longue terrasse abritée par un store.",
+        "La très grande cuisine habitable est complétée par une buanderie indépendante. Des WC visiteurs facilitent l'accueil.",
+        "L'appartement compte 4 chambres et 3 salles de bains, réparties en deux espaces nuit distincts. La suite parentale dispose d'une salle de bains privative et de deux dressings.",
+        "Parmi les atouts du bien : - Deux box fermés pour trois voitures - Possibilité de louer deux places extérieures auprès de la copropriété - Piscine, jardin et garage"
+      ],
+      "cles": [
+        "300 m²",
+        "4",
+        "3",
+        "4"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Quartier",
+          "Champel"
+        ],
+        [
+          "Chambres",
+          "4"
+        ],
+        [
+          "Salles de bains",
+          "3"
+        ],
+        [
+          "Surface habitable",
+          "300 m²"
+        ],
+        [
+          "Surface du terrain",
+          "0 m²"
+        ],
+        [
+          "Parkings",
+          "4"
+        ]
+      ],
+      "equipements": [
+        "pool",
+        "garage",
+        "garden"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-04T19:18:26.638Z",
+      "en": {
+        "titre": "Upscale apartment with terrace in Champel",
+        "adresse": "Crans-Montana",
+        "accroche": "On the fifth floor in Champel, an apartment of about 300 m² with large picture windows, opening onto greenery and extended by a terrace.",
+        "cles": [
+          "300 m²",
+          "4",
+          "3",
+          "4"
+        ],
+        "description": [
+          "On the fifth floor of a building in Champel, in Geneva, this upscale apartment of about 300 m² opens onto the trees and enjoys beautiful natural light.",
+          "You enter through a reception hall, which leads to an immense living room and a dining room laid out en suite. The large picture windows, light parquet flooring, mouldings and the white bookcase built into the panelling make for restrained, bright reception rooms. They open onto a long terrace sheltered by an awning.",
+          "The very large eat-in kitchen is complemented by a separate laundry room. A guest WC makes welcoming visitors easy.",
+          "The apartment has 4 bedrooms and 3 bathrooms, arranged in two distinct sleeping areas. The master suite has a private bathroom and two dressing rooms.",
+          "Among the property's assets: - Two closed garage boxes for three cars - The option to rent two outdoor parking spaces from the co-ownership - Swimming pool, garden and garage"
+        ],
+        "details": [
+          null,
+          "Champel",
+          "4",
+          "3",
+          "300 m²",
+          "0 m²",
+          "4"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 6,720,000"
+      }
     }
   ],
   "masquees": [
