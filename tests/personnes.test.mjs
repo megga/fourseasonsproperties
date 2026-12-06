@@ -1,0 +1,688 @@
+// Les accès nominatifs aux trois sites (Greg, vocal du 06.12.2026) : gestion/personnes.mjs, gestion/actions.mjs et
+// _worker.js.
+//
+// Ce qui compte : un identifiant et un mot de passe par personne ouvrent les sites choisis, et seulement eux ; rien de
+// lisible sur la personne ni son mot de passe dans R2 ; chaque entrée est comptée ; changer le mot de passe, révoquer,
+// laisser expirer ou effacer ferme les sessions ouvertes ; le mot de passe commun reste un secours tant que Greg ne le
+// coupe pas, et ne se coupe que si un accès permanent ouvre le site ; Marbella et Dubaï vérifient sans GESTION_SECRET
+// et restent publics tant que Greg ne les ferme pas ; les biens hors marché gardent leur mot de passe ; les échecs se
+// comptent par identifiant et par adresse ; les écritures sont conditionnelles ; Greg est prévenu (connexion, veille de
+// l'échéance, trois échecs) sans que l'avis retarde ni empêche l'entrée ; Alix ne fait que ce qui lui revient ; sans
+// ACCES_SECRET, les accès nominatifs restent fermés et le mot de passe commun ouvre comme avant.
+//
+// Usage : node tests/personnes.test.mjs
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const { BIEN_ESSAI, siteDeTest, fauxGithub, fauxR2, fauxD1 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const SITE = siteDeTest(path.join(RACINE, "templates", "myproperties"));
+const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
+const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
+const { oublierPersonnes } = await import(pathToFileURL(path.join(SITE, "gestion", "personnes.mjs")));
+const { oublierCompteurs } = await import(pathToFileURL(path.join(SITE, "gestion", "compteurs.mjs")));
+
+const SITE_CH = "https://fspgeneva.com";
+const GESTION = "https://gestion.fourseasonsproperties.ch";
+const MDP_COMPTE = "mot-de-passe-de-test";
+const HASH = await fabriquerHash(MDP_COMPTE);
+const CLE_ALIX = "k".repeat(40);
+const COMPTES = [
+  { courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH },
+  { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
+];
+// Un R2 qui tient ses etags et ses conditions (onlyIf), comme le vrai : une écriture conditionnelle refusée rend null.
+// Et sa limite : une écriture par seconde sur un même objet, au-delà R2 lève (429, code 10058). L'horloge de cette
+// limite avance d'une seconde à chaque geste de la gestion (un humain ne clique pas deux fois dans la même seconde) ;
+// les visiteurs, eux, arrivent ensemble.
+const BASE = fauxR2();
+let decalage = 0;
+const horloge = () => performance.now() + decalage;
+const derniereEcriture = new Map();
+let ecrituresR2 = 0;
+let versions = 0;
+const etags = new Map();
+const refuser = new Set();
+// `intercepte(genre, cle)` : « refus » rend une écriture refusée (null), « panne » fait lever la lecture ou l'écriture.
+let intercepte = () => undefined;
+const R2 = {
+  objets: BASE.objets,
+  async get(cle, o) {
+    if (intercepte("get", cle) === "panne") throw new Error("R2 injoignable");
+    const r = await BASE.get(cle, o);
+    return r && { ...r, etag: etags.get(cle) };
+  },
+  async put(cle, octets, options = {}) {
+    const si = options.onlyIf;
+    const geste = intercepte("put", cle);
+    if (geste === "panne") throw new Error("R2 injoignable");
+    if (geste === "refus") return null;
+    if (refuser.has(cle)) { refuser.delete(cle); return null; }
+    if (horloge() - (derniereEcriture.get(cle) ?? -Infinity) < 1000) throw new Error("put: We encountered an internal error. (10058)");
+    derniereEcriture.set(cle, horloge());
+    ecrituresR2++;
+    if (si instanceof Headers && si.get("If-None-Match") === "*" && BASE.objets.has(cle)) return null;
+    if (si && !(si instanceof Headers) && si.etagMatches && si.etagMatches !== etags.get(cle)) return null;
+    await BASE.put(cle, octets, options);
+    etags.set(cle, "e" + ++versions);
+    return { key: cle, etag: etags.get(cle) };
+  },
+  head: (cle) => BASE.head(cle),
+  // Pour le test seulement : poser un objet tel quel, hors de la limite.
+  async poser(cle, octets) { await BASE.put(cle, octets); etags.set(cle, "e" + ++versions); },
+  delete: (cle) => { etags.delete(cle); return BASE.delete(cle); },
+};
+// Les avis à Greg : la porte du socle, qui note ce qu'elle reçoit ; `panne` la fait échouer.
+const SOCLE = "https://porte.socle.test";
+const CLE_SOCLE = "c".repeat(40);
+const avis = [];
+let panne = false;
+// `refus` : le nombre de prochains envois auxquels le socle répond 502 (avis non parti, pas noté « vu »).
+let refus = 0;
+let envois = 0;
+// Posé après fauxGithub, qui remplace fetch à son tour : ce qui ne va pas au socle lui est passé.
+function fauxSocle() {
+  const suivant = globalThis.fetch;
+  globalThis.fetch = async (url, o) => {
+    if (!String(url).startsWith(SOCLE)) return suivant(url, o);
+    envois++;
+    if (panne) throw new Error("socle injoignable");
+    if (refus > 0) { refus--; return new Response("non parti", { status: 502 }); }
+    avis.push({ url: String(url), corps: JSON.parse(o.body), cle: o.headers.authorization });
+    return new Response("ok");
+  };
+}
+// La forme de la page déployée (scripts/myproperties_page_acces.py) : le libellé, puis le champ du mot de passe.
+const PAGE_401 = '<html lang="en"><body><div class="error-message-wrapper"><div>Incorrect password.</div></div>'
+  + '<form action="/__acces" method="post"><label for="pass">Password</label><input autofocus id="pass" name="pass" type="password"/>'
+  + '<input name="path" type="hidden" value="__chemin__"/></form></body></html>';
+
+function assets(requete) {
+  const chemin = new URL(requete.url).pathname;
+  const html = (t) => new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  if (chemin === "/401.html" || chemin === "/en/401.html") return html(PAGE_401);
+  if (chemin === "/404.html" || chemin === "/en/404.html") return html("<p>404</p>");
+  return html("PAGE " + chemin);
+}
+// La clé des accès nominatifs, la même sur les trois projets Pages, et la base des compteurs (COMPTEURS, D1).
+const ACCES_SECRET = "a".repeat(40);
+const D1 = await fauxD1();
+let COMPTEURS = D1;
+const MDP_BIEN = "Essai-2026";
+let sansCle = false;
+const env = () => ({
+  GESTION_COMPTES: JSON.stringify(COMPTES), GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton",
+  GESTION_ALIX_CLE: CLE_ALIX, GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch", MYPROPERTIES_ACCES: "preversion",
+  [`MYPROPERTIES_OFFMARKET_${BIEN_ESSAI.cle}`]: MDP_BIEN,
+  PHOTOS: R2, ASSETS: { fetch: assets }, SOCLE_URL: SOCLE, SOCLE_SITE_CLE: CLE_SOCLE, ...(sansCle ? {} : { ACCES_SECRET }),
+  ...(COMPTEURS ? { COMPTEURS } : {}),
+});
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok) {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
+}
+const biscuit = (r) => (r.headers.get("Set-Cookie") || "").split(";")[0];
+
+// Le contexte d'un Worker : ce qui part après la réponse (waitUntil) est attendu avant de rendre la main au test,
+// pour que ce qui s'y fait (la veille, les avis, les connexions) soit vérifié aussi.
+function contexte() {
+  const promesses = [];
+  return { ctx: { waitUntil: (p) => { promesses.push(p); } }, fin: () => Promise.all(promesses) };
+}
+async function appel(base, w, e, chemin, { methode = "GET", cookie = "", formulaire, ip = "203.0.113.1" } = {}) {
+  const { ctx, fin } = contexte();
+  const r = await w.fetch(new Request(base + chemin, {
+    method: methode, headers: { "CF-Connecting-IP": ip, ...(cookie ? { Cookie: cookie } : {}) }, body: formulaire ? new URLSearchParams(formulaire) : undefined,
+  }), e, ctx);
+  const texte = await r.text();
+  await fin();
+  return { r, status: r.status, texte };
+}
+const site = (chemin, o) => appel(SITE_CH, worker, env(), chemin, o);
+const entrer = (formulaire, w = site, ip) => w("/__acces", { methode: "POST", formulaire: { path: "/", ...formulaire }, ...(ip ? { ip } : {}) });
+async function gestion(chemin, { methode = "GET", corps, entetes = {} } = {}) {
+  decalage += 1100;
+  const { ctx, fin } = contexte();
+  const r = await worker.fetch(new Request(GESTION + chemin, {
+    method: methode, headers: { "Content-Type": "application/json", ...entetes }, body: corps ? JSON.stringify(corps) : undefined,
+  }), env(), ctx);
+  const lu = await r.json().catch(() => null);
+  await fin();
+  return { status: r.status, corps: lu };
+}
+async function connecter(email) {
+  const r = await worker.fetch(new Request(GESTION + "/gestion/connexion", { method: "POST", body: new URLSearchParams({ email, pass: MDP_COMPTE }) }), env(), contexte().ctx);
+  return { Cookie: biscuit(r), Origin: GESTION };
+}
+const oublier = () => { oublierAcces(); oublierPersonnes(); };
+// Les compteurs (D1) : les essais (p:, a:, i:), les avis de connexion (c:), les veilles (v:).
+const oublierEssais = () => { D1.sqlite.exec("DELETE FROM acces_compteurs WHERE substr(cle, 1, 2) IN ('p:', 'a:', 'i:')"); oublierCompteurs(); };
+const oublierAvisConnexion = () => D1.sqlite.exec("DELETE FROM acces_compteurs WHERE cle LIKE 'c:%'");
+const comptes = (prefixe) => D1.sqlite.prepare("SELECT COUNT(*) AS n FROM acces_compteurs WHERE cle LIKE ? AND n > 0").get(prefixe + "%").n;
+const texteR2 = (cle) => (R2.objets.get(cle) ? new TextDecoder().decode(R2.objets.get(cle).octets) : "");
+const dans = (s) => Math.floor(Date.now() / 1000) + s;
+const sha256 = async (t) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), (o) => o.toString(16).padStart(2, "0")).join("");
+
+fauxGithub(RACINE);
+fauxSocle();
+const greg = await connecter("gl@fourseasonsgroup.ch");
+const lea = await connecter("lea@fourseasonsproperties.ch");
+const alix = { Authorization: `Bearer ${CLE_ALIX}`, "X-Gestion-Compte": "gl@fourseasonsgroup.ch" };
+
+console.log("avant tout accès");
+let page = await site("/");
+cas("Genève demande le mot de passe", page.status === 401);
+cas("la page ne demande pas d'identifiant tant que personne n'a d'accès", !page.texte.includes('name="identifiant"'));
+const commun = biscuit((await entrer({ pass: "preversion" })).r);
+cas("le mot de passe commun ouvre, comme avant", commun.startsWith("mp_acces=") && (await site("/", { cookie: commun })).status === 200);
+
+console.log("\nles droits");
+cas("un courtier ne voit pas les accès", (await gestion("/api/gestion/personnes", { entetes: lea })).status === 403);
+cas("Alix, avec le compte de Greg, les lit", (await gestion("/api/gestion/personnes", { entetes: alix })).status === 200);
+cas("Greg, si", (await gestion("/api/gestion/personnes", { entetes: greg })).status === 200);
+
+console.log("\ncréer");
+const creer = (corps) => gestion("/api/gestion/personnes", { methode: "POST", entetes: greg, corps });
+const julien = await creer({ nom: "Julien", identifiant: "Julien", motDePasse: "Leman-1234-ab", sites: ["geneve", "marbella", "dubai"], echeance: null });
+cas("un accès permanent aux trois sites", julien.status === 201 && julien.corps.personne.type === "permanent" && julien.corps.personne.identifiant === "julien");
+const avocat = await creer({ nom: "Maître Rochat", identifiant: "rochat", motDePasse: "Cedre-5678-cd", sites: ["geneve"], echeance: null });
+cas("un avocat, Genève seulement", avocat.status === 201);
+const visiteur = await creer({ nom: "Visiteur", identifiant: "visite", motDePasse: "Opale-0000-ef", sites: ["geneve"], echeance: dans(3600) });
+cas("un accès éphémère, avec son échéance", visiteur.status === 201 && visiteur.corps.personne.type === "ephemere" && visiteur.corps.personne.echeance > dans(0));
+cas("un identifiant déjà pris est refusé", (await creer({ nom: "Autre", identifiant: " JULIEN ", motDePasse: "Leman-9999-gh", sites: ["geneve"] })).status === 409);
+cas("moins de douze caractères, refusé", (await creer({ nom: "Autre", identifiant: "autre", motDePasse: "Onze-chars1", sites: ["geneve"] })).status === 400);
+const courant = await creer({ nom: "Autre", identifiant: "autre", motDePasse: "MotDePasse-1234", sites: ["geneve"] });
+cas("un mot de passe courant, refusé", courant.status === 400 && courant.corps.erreur === "Ce mot de passe est trop courant.");
+cas("et une suite de chiffres", (await creer({ nom: "Autre", identifiant: "autre", motDePasse: "1234 5678 9012", sites: ["geneve"] })).status === 400);
+cas("ou un seul signe répété", (await creer({ nom: "Autre", identifiant: "autre", motDePasse: "aaaa-aaaa-aaaa", sites: ["geneve"] })).status === 400);
+const genere = await creer({ nom: "Généré", identifiant: "genere", sites: ["geneve"], echeance: null });
+const mdpGenere = genere.corps?.motDePasse || "";
+cas("sans mot de passe, la gestion en crée un de 80 bits et le rend une fois", genere.status === 201 && /^[a-km-np-z2-9]{4}(-[a-km-np-z2-9]{4}){3}$/.test(mdpGenere));
+cas("sans site, refusé", (await creer({ nom: "Autre", identifiant: "autre", motDePasse: "Leman-9999-gh", sites: [] })).status === 400);
+cas("une échéance passée est refusée", (await creer({ nom: "Autre", identifiant: "autre", motDePasse: "Leman-9999-gh", sites: ["geneve"], echeance: dans(-10) })).status === 400);
+cas("sans nom, refusé", (await creer({ nom: " ", identifiant: "autre", motDePasse: "Leman-9999-gh", sites: ["geneve"] })).status === 400);
+
+console.log("\nrien de lisible dans R2");
+const brut = texteR2("acces/personnes.json") + texteR2("acces/personnes-fiches.json");
+cas("ni nom, ni identifiant, ni mot de passe", brut.length > 0 && !/julien|rochat|leman-1234|cedre-5678/i.test(brut));
+cas("le mot de passe est une empreinte PBKDF2 salée", texteR2("acces/personnes.json").includes("pbkdf2-sha256$100000$"));
+cas("l'empreinte de l'identifiant demande ACCES_SECRET : un SHA-256 sans clé ne la retrouve pas",
+  !texteR2("acces/personnes.json").includes(await sha256("identifiant:julien")) && /"ident":"[0-9a-f]{64}"/.test(texteR2("acces/personnes.json")));
+cas("la liste ne rend jamais d'empreinte", !JSON.stringify((await gestion("/api/gestion/personnes", { entetes: greg })).corps).includes("pbkdf2"));
+
+console.log("\nentrer");
+page = await site("/");
+cas("la page demande maintenant l'identifiant, avant le mot de passe",
+  page.texte.indexOf('name="identifiant"') > 0 && page.texte.indexOf('name="identifiant"') < page.texte.indexOf('id="pass"'));
+cas("l'identifiant prend le focus, le mot de passe le perd", /<input autofocus id="identifiant"/.test(page.texte) && !/<input autofocus id="pass"/.test(page.texte));
+cas("le mot de passe commun ouvre encore, identifiant vide", (await entrer({ pass: "preversion" })).status === 303);
+const mauvais = await entrer({ identifiant: "julien", pass: "Leman-0000-ij" });
+cas("un mauvais mot de passe est refusé", mauvais.status === 401 && mauvais.texte.includes("Incorrect username or password."));
+cas("après une erreur, l'identifiant reste dans son champ, et le mot de passe garde le focus",
+  mauvais.texte.includes('id="identifiant" name="identifiant" type="text" maxlength="64" value="julien"') && /<input autofocus id="pass"/.test(mauvais.texte));
+cas("l'identifiant gardé est échappé", (await entrer({ identifiant: 'a"><script>x', pass: "Leman-0000-ij" })).texte.includes('value="a&quot;&gt;&lt;script&gt;x"'));
+cas("un identifiant inconnu aussi, même message", (await entrer({ identifiant: "personne", pass: "Leman-1234-ab" })).texte.includes("Incorrect username or password."));
+const secours = await entrer({ identifiant: "julien", pass: "preversion" });
+cas("un identifiant et le mot de passe commun ouvrent encore, tant que Greg ne l'a pas coupé : le secours",
+  secours.status === 303 && biscuit(secours.r).startsWith("mp_acces="));
+const entree = await entrer({ identifiant: " Julien ", pass: "Leman-1234-ab", path: "/property/une-villa" });
+const cJulien = biscuit(entree.r);
+cas("le bon identifiant (sans casse ni espace) et son mot de passe ouvrent", entree.status === 303 && cJulien.startsWith("mp_personne=")
+  && entree.r.headers.get("Location") === "/property/une-villa");
+cas("le cookie ne porte ni l'identifiant ni le mot de passe", !/julien|leman/i.test(cJulien));
+const idJ = julien.corps.personne.id;
+const avisJ = avis.filter((a) => a.corps.evenement === "connexion" && a.corps.id === idJ);
+cas("Greg est prévenu de l'entrée : l'id, le site, l'heure, par la porte du socle et la clé du site",
+  avisJ.length === 1 && avisJ[0].url === `${SOCLE}/site/four-seasons-properties/acces` && avisJ[0].corps.site === "geneve"
+  && Number.isInteger(avisJ[0].corps.t) && avisJ[0].cle === `Bearer ${CLE_SOCLE}` && !JSON.stringify(avisJ[0].corps).includes("Julien"));
+cas("un mauvais mot de passe ne prévient pas d'une entrée", !avis.some((a) => a.corps.evenement === "connexion" && a.corps.id !== idJ));
+const servie = await site("/", { cookie: cJulien });
+cas("le site s'ouvre avec ce cookie", servie.status === 200 && servie.texte === "PAGE /");
+cas("la session se prolonge à chaque page", (servie.r.headers.get("Set-Cookie") || "").startsWith(cJulien + "; Path=/; Max-Age=300"));
+cas("un cookie forgé est refusé", (await site("/", { cookie: cJulien.replace(/.$/, (c) => (c === "0" ? "1" : "0")) })).status === 401);
+cas("la sortie le ferme", ((await site("/__sortie")).r.headers.get("Set-Cookie") || "").includes("mp_personne=; Path=/; Max-Age=0"));
+cas("un bien hors marché reste fermé : son mot de passe est demandé", (await site(`/property/${BIEN_ESSAI.slug}`, { cookie: cJulien })).status === 401);
+const { valeur: lesAcces } = { valeur: JSON.parse(texteR2("acces/personnes.json")) };
+const pJ = lesAcces.personnes[julien.corps.personne.id];
+const finJ = dans(3600);
+const forge = `mp_personne=${julien.corps.personne.id}.${pJ.ver}.${finJ}.${(await sha256(`session:${julien.corps.personne.id}:${pJ.ver}:${finJ}:${pJ.hash}`)).slice(0, 40)}`;
+cas("qui lit R2 sans ACCES_SECRET ne fabrique pas de cookie (l'ancien calcul, sans clé)", (await site("/", { cookie: forge })).status === 401);
+cas("l'avocat n'entre que sur ses sites", (await entrer({ identifiant: "rochat", pass: "Cedre-5678-cd" })).status === 303);
+
+console.log("\nla fréquence");
+await entrer({ identifiant: "julien", pass: "Leman-1234-ab" });
+let liste = (await gestion("/api/gestion/personnes", { entetes: greg })).corps.personnes;
+let j = liste.find((p) => p.identifiant === "julien");
+cas("deux entrées comptées, la dernière datée", j.connexions === 2 && j.derniere >= dans(-5) && j.sept === 2);
+cas("le site de chaque entrée est noté", j.recentes.length === 2 && j.recentes.every(([, s]) => s === "geneve"));
+cas("un accès jamais utilisé : zéro", liste.find((p) => p.identifiant === "visite").connexions === 0);
+cas("un échec ne compte pas", liste.find((p) => p.identifiant === "rochat").connexions === 1);
+
+console.log("\nchanger le mot de passe");
+const idJulien = julien.corps.personne.id;
+cas("Greg le change", (await gestion(`/api/gestion/personnes/${idJulien}`, { methode: "PUT", entetes: greg, corps: { motDePasse: "Saphir-4321-kl" } })).status === 200);
+cas("la session ouverte se ferme", (await site("/", { cookie: cJulien })).status === 401);
+cas("l'ancien mot de passe n'ouvre plus", (await entrer({ identifiant: "julien", pass: "Leman-1234-ab" })).status === 401);
+const cJulien2 = biscuit((await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" })).r);
+cas("le nouveau, si", cJulien2.startsWith("mp_personne=") && (await site("/", { cookie: cJulien2 })).status === 200);
+cas("un mot de passe trop court est refusé", (await gestion(`/api/gestion/personnes/${idJulien}`, { methode: "PUT", entetes: greg, corps: { motDePasse: "x" } })).status === 400);
+
+console.log("\nrévoquer");
+const idAvocat = avocat.corps.personne.id;
+const cAvocat = biscuit((await entrer({ identifiant: "rochat", pass: "Cedre-5678-cd" })).r);
+cas("Greg révoque l'avocat", (await gestion(`/api/gestion/personnes/${idAvocat}`, { methode: "PUT", entetes: greg, corps: { revoque: true } })).corps.personne.etat === "revoquee");
+cas("sa session se ferme", (await site("/", { cookie: cAvocat })).status === 401);
+cas("il n'entre plus", (await entrer({ identifiant: "rochat", pass: "Cedre-5678-cd" })).status === 401);
+cas("rétabli, sa session d'avant reste fermée (la version a changé)", (await gestion(`/api/gestion/personnes/${idAvocat}`, { methode: "PUT", entetes: greg, corps: { revoque: false } })).status === 200
+  && (await site("/", { cookie: cAvocat })).status === 401);
+await gestion(`/api/gestion/personnes/${idAvocat}`, { methode: "PUT", entetes: greg, corps: { revoque: true } });
+cas("rétabli, il entre de nouveau", (await gestion(`/api/gestion/personnes/${idAvocat}`, { methode: "PUT", entetes: greg, corps: { revoque: false } })).status === 200
+  && (await entrer({ identifiant: "rochat", pass: "Cedre-5678-cd" })).status === 303);
+
+console.log("\nun accès éphémère expire");
+const cVisite = biscuit((await entrer({ identifiant: "visite", pass: "Opale-0000-ef" })).r);
+cas("avant l'échéance, il ouvre", (await site("/", { cookie: cVisite })).status === 200);
+const vraiMaintenant = Date.now;
+Date.now = () => vraiMaintenant() + 2 * 3600 * 1000;
+oublier();
+cas("après, sa session se ferme", (await site("/", { cookie: cVisite })).status === 401);
+oublierEssais();
+const expire = await entrer({ identifiant: "visite", pass: "Opale-0000-ef" });
+cas("et il n'entre plus, avec le même message", expire.status === 401 && expire.texte.includes("Incorrect username or password."));
+cas("son bon mot de passe, expiré, ne compte pas comme un échec", !comptes("i:") && !comptes("p:"));
+// La session de la gestion se ferme aussi après cinq minutes : Greg se reconnecte.
+const gregPlusTard = await connecter("gl@fourseasonsgroup.ch");
+cas("la gestion le dit expiré", (await gestion("/api/gestion/personnes", { entetes: gregPlusTard })).corps.personnes.find((p) => p.identifiant === "visite").etat === "expiree");
+const renomme = await gestion(`/api/gestion/personnes/${visiteur.corps.personne.id}`, { methode: "PUT", entetes: gregPlusTard, corps: { nom: "Visiteur du jeudi", sites: ["geneve"] } });
+cas("un accès expiré se renomme (sans échéance envoyée)", renomme.status === 200 && renomme.corps.personne.nom === "Visiteur du jeudi" && renomme.corps.personne.etat === "expiree");
+Date.now = vraiMaintenant;
+oublier();
+const idVisite = visiteur.corps.personne.id;
+cas("Greg le prolonge, il ouvre de nouveau", (await gestion(`/api/gestion/personnes/${idVisite}`, { methode: "PUT", entetes: greg, corps: { echeance: dans(7 * 86400) } })).status === 200
+  && (await site("/", { cookie: cVisite })).status === 200);
+cas("ou le rend permanent", (await gestion(`/api/gestion/personnes/${idVisite}`, { methode: "PUT", entetes: greg, corps: { echeance: null } })).corps.personne.type === "permanent");
+
+console.log("\nle mot de passe commun coupé");
+const couper = (s, actif, entetes = greg) => gestion(`/api/gestion/personnes/commun/${s}`, { methode: "PUT", entetes, corps: { actif } });
+cas("Alix ne le coupe pas", (await couper("geneve", false, alix)).status === 403);
+cas("Greg coupe celui de Genève", (await couper("geneve", false)).status === 200);
+cas("le mot de passe commun n'ouvre plus", (await entrer({ pass: "preversion" })).status === 401);
+cas("ni derrière un identifiant", (await entrer({ identifiant: "julien", pass: "preversion" })).status === 401);
+cas("son cookie déjà posé non plus", (await site("/", { cookie: commun })).status === 401);
+cas("la page exige l'identifiant", (await site("/")).texte.includes('autocomplete="username" autocapitalize="none" spellcheck="false" required'));
+cas("les personnes entrent toujours", (await site("/", { cookie: cJulien2 })).status === 200);
+let reglages = (await gestion("/api/gestion/acces", { entetes: greg })).corps;
+cas("Réglages le sait : coupé à Genève, actif ailleurs", reglages.portes.geneve.commun === false && reglages.portes.marbella.commun === true);
+// Dubaï : Julien seul l'ouvre. Éphémère, il ne suffit pas pour couper ; retiré, plus personne n'y entre.
+await gestion(`/api/gestion/personnes/${idJulien}`, { methode: "PUT", entetes: greg, corps: { echeance: dans(86400) } });
+cas("couper un site sans accès permanent est refusé", (await couper("dubai", false)).status === 409);
+await gestion(`/api/gestion/personnes/${idJulien}`, { methode: "PUT", entetes: greg, corps: { echeance: null } });
+cas("avec un accès permanent, accepté", (await couper("dubai", false)).status === 200);
+const dernier = (corps) => gestion(`/api/gestion/personnes/${idJulien}`, { methode: "PUT", entetes: greg, corps });
+cas("révoquer le dernier accès permanent d'un site coupé est refusé", (await dernier({ revoque: true })).status === 409);
+cas("le rendre éphémère aussi", (await dernier({ echeance: dans(86400) })).status === 409);
+cas("le retirer du site aussi", (await dernier({ sites: ["geneve", "marbella"] })).status === 409);
+cas("le supprimer aussi", (await gestion(`/api/gestion/personnes/${idJulien}`, { methode: "DELETE", entetes: greg })).status === 409);
+await couper("dubai", true);
+cas("rétabli, le mot de passe commun ouvre de nouveau", (await couper("geneve", true)).status === 200 && (await entrer({ pass: "preversion" })).status === 303);
+await couper("geneve", false);
+cas("un mot de passe neuf pour Genève (Alix) rétablit le mot de passe commun",
+  (await gestion("/api/gestion/acces/site", { methode: "PUT", entetes: alix, corps: { motDePasse: "preversion" } })).status === 200
+  && (await gestion("/api/gestion/personnes", { entetes: greg })).corps.commun.geneve === true && (await entrer({ pass: "preversion" })).status === 303);
+
+console.log("\nMarbella, sans GESTION_SECRET");
+const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "mp-personnes-"));
+fs.mkdirSync(path.join(dossier, "gestion"));
+for (const m of fs.readdirSync(path.join(SITE, "gestion")).filter((f) => f.endsWith(".mjs"))) {
+  fs.copyFileSync(path.join(SITE, "gestion", m), path.join(dossier, "gestion", m));
+}
+fs.writeFileSync(path.join(dossier, "_worker.js"), fs.readFileSync(path.join(SITE, "_worker.js"), "utf8")
+  .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
+  .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
+  .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";'));
+const marbella = (await import(pathToFileURL(path.join(dossier, "_worker.js")))).default;
+const oublierMb = (await import(pathToFileURL(path.join(dossier, "gestion", "personnes.mjs")))).oublierPersonnes;
+const oublierPorteMb = (await import(pathToFileURL(path.join(dossier, "gestion", "acces.mjs")))).oublierAcces;
+const mb = (chemin, o) => appel("https://fspmarbella.com", marbella, { PHOTOS: R2, ASSETS: { fetch: assets }, SOCLE_URL: SOCLE, SOCLE_SITE_CLE: CLE_SOCLE, ACCES_SECRET, COMPTEURS: D1 }, chemin, o);
+cas("Marbella ouvert : rien à saisir, même avec des accès qui l'ouvrent", (await mb("/")).status === 200 && !(await mb("/")).texte.includes('name="identifiant"'));
+cas("un identifiant posté sur Marbella ouvert mène à la page, sans cookie", (await entrer({ identifiant: "julien", pass: "x" }, mb)).status === 303);
+await couper("marbella", false).then((r) => cas("on peut couper le commun de Marbella fermé ou non", r.status === 200));
+cas("Greg ferme Marbella", (await gestion("/api/gestion/acces/porte/marbella", { methode: "PUT", entetes: greg, corps: { actif: true, motDePasse: "Porte-1111" } })).status === 200);
+cas("fermer Marbella rétablit son mot de passe commun", (await gestion("/api/gestion/personnes", { entetes: greg })).corps.commun.marbella === true);
+oublierMb();
+oublierPorteMb();
+page = await mb("/");
+cas("Marbella demande l'identifiant", page.status === 401 && page.texte.includes('name="identifiant"'));
+avis.length = 0;
+oublierEssais();
+let horsSite = null;
+for (let i = 0; i < 4; i++) horsSite = await entrer({ identifiant: "rochat", pass: "Cedre-5678-cd" }, mb);
+cas("l'avocat (Genève seulement) n'y entre pas, avec le même message", horsSite.status === 401 && horsSite.texte.includes("Incorrect username or password."));
+cas("son bon mot de passe hors de ses sites n'est pas un mot de passe refusé : rien de compté, Greg pas prévenu",
+  !avis.some((a) => a.corps.evenement === "echecs") && !comptes("i:") && !comptes("p:"));
+const secoursMb = await entrer({ identifiant: "julien", pass: "Porte-1111" }, mb);
+cas("un identifiant et le mot de passe de la porte ouvrent Marbella, en secours", secoursMb.status === 303 && biscuit(secoursMb.r).startsWith("mp_porte="));
+const cMb = biscuit((await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" }, mb)).r);
+cas("Julien y entre, vérifié par son empreinte", cMb.startsWith("mp_personne=") && (await mb("/", { cookie: cMb })).status === 200);
+cas("le mot de passe de la porte ouvre encore", biscuit((await entrer({ pass: "Porte-1111" }, mb)).r).startsWith("mp_porte="));
+j = (await gestion("/api/gestion/personnes", { entetes: greg })).corps.personnes.find((p) => p.identifiant === "julien");
+cas("l'entrée sur Marbella est comptée, avec son site", j.recentes[0][1] === "marbella");
+cas("Greg est prévenu de l'entrée sur Marbella, sans nom (pas de GESTION_SECRET là-bas)", avis.some((a) => a.corps.evenement === "connexion" && a.corps.site === "marbella" && a.corps.id === idJulien && !a.corps.nom));
+await couper("marbella", false);
+oublierMb();
+cas("coupé, le mot de passe de la porte n'ouvre plus Marbella", (await entrer({ pass: "Porte-1111" }, mb)).status === 401);
+cas("Julien, si", (await mb("/", { cookie: cMb })).status === 200);
+await couper("marbella", true);
+
+console.log("\nle mot de passe se relit dans la gestion, jamais dans R2");
+const relu = await gestion(`/api/gestion/personnes/${genere.corps.personne.id}/mot-de-passe`, { entetes: greg });
+cas("Greg relit le mot de passe créé", relu.status === 200 && relu.corps.motDePasse === mdpGenere);
+cas("et celui qu'il a changé", (await gestion(`/api/gestion/personnes/${idJulien}/mot-de-passe`, { entetes: greg })).corps.motDePasse === "Saphir-4321-kl");
+cas("il n'est en clair dans aucun objet de R2", ![...R2.objets.keys()].some((k) => texteR2(k).includes(mdpGenere) || texteR2(k).includes("Saphir-4321-kl")));
+cas("un courtier ne le relit pas", (await gestion(`/api/gestion/personnes/${idJulien}/mot-de-passe`, { entetes: lea })).status === 403);
+cas("le mot de passe créé ouvre le site", biscuit((await entrer({ identifiant: "genere", pass: mdpGenere })).r).startsWith("mp_personne="));
+
+console.log("\nAlix, avec ses droits");
+const parAlix = (chemin, methode, corps) => gestion("/api/gestion/personnes" + chemin, { methode, entetes: alix, corps });
+const creeParAlix = await parAlix("", "POST", { nom: "Notaire", identifiant: "notaire", sites: ["geneve"], echeance: dans(7 * 86400) });
+const idNotaire = creeParAlix.corps?.personne?.id;
+cas("Alix crée un accès, le mot de passe créé par la gestion", creeParAlix.status === 201 && /^[a-z2-9-]{19}$/.test(creeParAlix.corps.motDePasse || ""));
+cas("Alix redonne le mot de passe", (await parAlix(`/${idNotaire}/mot-de-passe`, "GET")).corps.motDePasse === creeParAlix.corps.motDePasse);
+cas("Alix prolonge", (await parAlix(`/${idNotaire}`, "PUT", { echeance: dans(30 * 86400) })).status === 200);
+cas("Alix ne renomme pas", (await parAlix(`/${idNotaire}`, "PUT", { nom: "Autre" })).status === 403);
+cas("Alix ne change pas le mot de passe", (await parAlix(`/${idNotaire}`, "PUT", { motDePasse: "Nouveau-mot-de-passe" })).status === 403);
+cas("Alix révoque", (await parAlix(`/${idNotaire}`, "PUT", { revoque: true })).corps?.personne?.etat === "revoquee");
+cas("Alix ne rétablit pas", (await parAlix(`/${idNotaire}`, "PUT", { revoque: false })).status === 403);
+cas("Alix ne supprime pas", (await parAlix(`/${idNotaire}`, "DELETE")).status === 403);
+const parLea = await gestion("/api/gestion/personnes", { entetes: { ...alix, "X-Gestion-Compte": "lea@fourseasonsproperties.ch" } });
+cas("un courtier par Alix, rien", parLea.status === 401 || parLea.status === 403);
+
+console.log("\nles essais, par paire (identifiant, adresse) et par adresse");
+oublierEssais();
+avis.length = 0;
+const idGenere = genere.corps.personne.id;
+for (let i = 0; i < 5; i++) await entrer({ identifiant: "genere", pass: "faux-mot-de-passe" }, site, "198.51.100.7");
+cas("cinq échecs sur un identifiant depuis une adresse ferment cette paire, même au bon mot de passe",
+  (await entrer({ identifiant: "genere", pass: mdpGenere }, site, "198.51.100.7")).status === 429);
+cas("la bonne personne, d'une autre adresse, entre toujours : un tiers qui connaît le nom ne la bloque pas",
+  (await entrer({ identifiant: "genere", pass: mdpGenere }, site, "198.51.100.8")).status === 303);
+cas("les autres identifiants entrent toujours, de la même adresse", (await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" }, site, "198.51.100.7")).status === 303);
+const avisEchecs = avis.filter((a) => a.corps.evenement === "echecs" && a.corps.id === idGenere);
+cas("au troisième échec sur un identifiant qui existe, Greg est prévenu, une fois", avisEchecs.length === 1 && avisEchecs[0].corps.echecs === 3);
+oublierEssais();
+avis.length = 0;
+for (let i = 0; i < 3; i++) await entrer({ identifiant: "genere", pass: "faux-mot-de-passe" }, site, `198.51.100.${20 + i}`);
+cas("trois échecs depuis trois adresses : Greg est prévenu aussi (toutes adresses confondues)",
+  avis.filter((a) => a.corps.evenement === "echecs" && a.corps.id === idGenere).length === 1);
+oublierEssais();
+avis.length = 0;
+for (let i = 0; i < 10; i++) await entrer({ identifiant: "inconnu" + i, pass: "faux-mot-de-passe" }, site, "198.51.100.50");
+cas("dix échecs depuis une adresse ferment cette adresse", (await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" }, site, "198.51.100.50")).status === 429);
+cas("une autre adresse entre : aucun plafond pour tous", (await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" }, site, "198.51.100.51")).status === 303);
+cas("un identifiant inconnu ne prévient pas Greg", !avis.some((a) => a.corps.evenement === "echecs"));
+cas("les essais sont rangés hachés, dans D1, et R2 n'a plus d'objet des essais",
+  !JSON.stringify(D1.sqlite.prepare("SELECT * FROM acces_compteurs").all()).match(/inconnu|genere|198\.51/) && !R2.objets.has("acces/personnes-essais.json"));
+oublierEssais();
+let entrees = [];
+for (let i = 0; i < 7; i++) entrees.push((await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" }, site, "198.51.100.52")).status);
+cas("une entrée réussie ne compte pas comme un essai : sept de suite passent", entrees.every((s) => s === 303));
+oublierEssais();
+const rafale = await Promise.all(Array.from({ length: 20 }, () => entrer({ identifiant: "genere", pass: "faux-mot-de-passe" }, site, "198.51.100.60")));
+const verifies = rafale.filter((r) => r.status === 401).length;
+cas(`vingt essais envoyés ensemble : au plus cinq vérifiés, les autres fermés (${verifies} vérifiés)`,
+  verifies <= 5 && rafale.every((r) => r.status === 401 || r.status === 429));
+cas("après la rafale, la paire reste fermée", (await entrer({ identifiant: "genere", pass: mdpGenere }, site, "198.51.100.60")).status === 429);
+oublierEssais();
+
+console.log("\nles compteurs hors de R2");
+oublierEssais();
+oublierAvisConnexion();
+const avantEcritures = ecrituresR2;
+avis.length = 0;
+const ensemble = await Promise.all([1, 2, 3, 4].map((i) => entrer({ identifiant: "julien", pass: "Saphir-4321-kl" }, site, `198.51.100.${110 + i}`)));
+cas("quatre entrées dans la même seconde passent toutes, sans une écriture dans R2", ensemble.every((r) => r.status === 303) && ecrituresR2 === avantEcritures);
+cas("et Greg n'en est prévenu qu'une fois (dix minutes, par personne et par site)", avis.filter((a) => a.corps.evenement === "connexion").length === 1);
+const nJ = () => D1.sqlite.prepare("SELECT COUNT(*) AS n FROM acces_connexions WHERE id = ?").get(julien.corps.personne.id).n;
+cas("les quatre entrées sont comptées", nJ() >= 4);
+oublierEssais();
+avis.length = 0;
+const troisEnsemble = await Promise.all([1, 2, 3].map((i) => entrer({ identifiant: "genere", pass: "faux-mot-de-passe" }, site, `198.51.100.${120 + i}`)));
+cas("trois échecs dans la même seconde : Greg est prévenu, une fois", troisEnsemble.every((r) => r.status === 401)
+  && avis.filter((a) => a.corps.evenement === "echecs").length === 1);
+oublierEssais();
+// D1 injoignable : le repli en mémoire compte encore, et ne ferme la porte à personne d'autre.
+COMPTEURS = { prepare: () => { throw new Error("D1 injoignable"); }, batch: async () => { throw new Error("D1 injoignable"); } };
+oublierCompteurs();
+for (let i = 0; i < 5; i++) await entrer({ identifiant: "genere", pass: "faux-mot-de-passe" }, site, "198.51.100.130");
+cas("D1 injoignable : le repli compte, la paire se ferme", (await entrer({ identifiant: "genere", pass: mdpGenere }, site, "198.51.100.130")).status === 429);
+cas("et la porte reste ouverte aux autres", (await entrer({ identifiant: "genere", pass: mdpGenere }, site, "198.51.100.131")).status === 303);
+COMPTEURS = D1;
+oublierCompteurs();
+oublierEssais();
+
+console.log("\nIPv6 et ralentissement");
+for (let i = 0; i < 5; i++) await entrer({ identifiant: "genere", pass: "faux-mot-de-passe" }, site, `2001:db8:1:2::${(i + 1).toString(16)}`);
+cas("une adresse IPv6 se compte par son /64", (await entrer({ identifiant: "genere", pass: mdpGenere }, site, "2001:0db8:0001:0002:ffff:1:2:3")).status === 429);
+const debut = performance.now();
+const autreReseau = await entrer({ identifiant: "genere", pass: mdpGenere }, site, "2001:db8:1:3::1");
+const duree = performance.now() - debut;
+cas(`un autre /64 entre, ralenti mais jamais fermé au bon mot de passe (${Math.round(duree)} ms)`, autreReseau.status === 303 && duree >= 550);
+oublierEssais();
+const vite = performance.now();
+await entrer({ identifiant: "genere", pass: mdpGenere }, site, "2001:db8:1:4::1");
+cas("sans échecs, pas de ralentissement", performance.now() - vite < 550);
+oublierEssais();
+// Les essais sur les biens (gestion/essais.mjs).
+await R2.poser("acces/biens-essais.json", new TextEncoder().encode("{abîmé"));
+await entrer({ pass: "Faux-0000", path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.90");
+cas("le compteur des biens abîmé est remplacé au premier échec",
+  (() => { try { return JSON.parse(texteR2("acces/biens-essais.json")).echecs === 1; } catch { return false; } })());
+intercepte = (genre, cle) => (cle === "acces/biens-essais.json" ? "panne" : undefined);
+cas("injoignable, la porte des biens se ferme", (await entrer({ pass: MDP_BIEN, path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.91")).status === 429);
+intercepte = () => undefined;
+cas("rétabli, le bon mot de passe du bien ouvre", (await entrer({ pass: MDP_BIEN, path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.91")).status === 303);
+decalage += 1100;
+R2.delete("acces/biens-essais.json");
+
+console.log("\nla veille de l'échéance");
+const demain = await creer({ nom: "Demain", identifiant: "demain", motDePasse: "Demain-1234-ab", sites: ["geneve"], echeance: dans(20 * 3600) });
+const unJour = await creer({ nom: "Un jour", identifiant: "unjour", motDePasse: "Unjour-1234-ab", sites: ["geneve"], echeance: dans(24 * 3600) });
+const semaine = await creer({ nom: "Semaine", identifiant: "semaine", motDePasse: "Semaine-1234-ab", sites: ["geneve"], echeance: dans(3 * 86400) });
+oublier();
+avis.length = 0;
+await gestion("/api/gestion/personnes", { entetes: greg });
+oublier();
+await site("/", { cookie: cJulien2 });
+cas("un accès de 24 heures ou moins ne s'annonce pas « la veille » dès sa création", !avis.some((a) => a.corps.evenement === "veille"));
+await gestion(`/api/gestion/personnes/${semaine.corps.personne.id}`, { methode: "PUT", entetes: greg, corps: { echeance: dans(20 * 3600) } });
+oublier();
+await site("/", { cookie: cJulien2 });
+cas("ni un accès prolongé (ou raccourci) à moins de 24 heures", !avis.some((a) => a.corps.evenement === "veille"));
+await gestion(`/api/gestion/personnes/${semaine.corps.personne.id}`, { methode: "PUT", entetes: greg, corps: { echeance: dans(3 * 86400) } });
+Date.now = () => vraiMaintenant() + 2.5 * 86400 * 1000;
+oublier();
+const julienPlusTard = biscuit((await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" })).r);
+const veille = avis.filter((a) => a.corps.evenement === "veille");
+cas("un accès de trois jours, le dernier jour : Greg est prévenu (côté site, après la réponse), avec l'échéance",
+  veille.length === 1 && veille[0].corps.id === semaine.corps.personne.id && veille[0].corps.site === "geneve");
+oublier();
+await site("/", { cookie: julienPlusTard });
+const gregDernierJour = await connecter("gl@fourseasonsgroup.ch");
+oublier();
+await gestion("/api/gestion/personnes", { entetes: gregDernierJour });
+cas("une seule fois", avis.filter((a) => a.corps.evenement === "veille").length === 1);
+// Le socle lance la veille toutes les heures, en lisant la liste des accès par Alix : la veille part après la réponse.
+Date.now = vraiMaintenant;
+const parSocle = await creer({ nom: "Par le socle", identifiant: "parsocle", motDePasse: "Parsocle-1234-ab", sites: ["geneve"], echeance: dans(3 * 86400) });
+Date.now = () => vraiMaintenant() + 2.5 * 86400 * 1000;
+oublier();
+avis.length = 0;
+const lueParAlix = await gestion("/api/gestion/personnes", { entetes: alix });
+cas("GET /personnes par le socle lance la veille (waitUntil)", lueParAlix.status === 200
+  && avis.some((a) => a.corps.evenement === "veille" && a.corps.id === parSocle.corps.personne.id));
+Date.now = vraiMaintenant;
+oublier();
+await gestion(`/api/gestion/personnes/${parSocle.corps.personne.id}`, { methode: "DELETE", entetes: greg });
+Date.now = vraiMaintenant;
+oublier();
+// Le socle répond 502 aux deux essais : la veille n'est pas gardée notée, elle repart au passage suivant.
+const bientot = await creer({ nom: "Bientôt", identifiant: "bientot", motDePasse: "Bientot-1234-ab", sites: ["geneve"], echeance: dans(3 * 86400) });
+Date.now = () => vraiMaintenant() + 2.5 * 86400 * 1000;
+oublier();
+avis.length = 0;
+refus = 2;
+await site("/", { cookie: julienPlusTard });
+const notee = (id) => D1.sqlite.prepare("SELECT COUNT(*) AS n FROM acces_compteurs WHERE cle LIKE ? AND n > 0").get(`v:${id}:%`).n > 0;
+cas("une veille que le socle refuse deux fois (502) n'est pas gardée notée", !avis.length && !notee(bientot.corps.personne.id));
+oublier();
+await site("/", { cookie: julienPlusTard });
+cas("elle repart au passage suivant, et se note", avis.filter((a) => a.corps.evenement === "veille" && a.corps.id === bientot.corps.personne.id).length === 1
+  && notee(bientot.corps.personne.id));
+Date.now = vraiMaintenant;
+oublier();
+for (const p of [demain, unJour, semaine, bientot]) await gestion(`/api/gestion/personnes/${p.corps.personne.id}`, { methode: "DELETE", entetes: greg });
+
+console.log("\nun avis qui échoue n'empêche jamais d'entrer");
+panne = true;
+const malgre = await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" });
+cas("Alix injoignable : la personne entre quand même", malgre.status === 303 && biscuit(malgre.r).startsWith("mp_personne="));
+panne = false;
+
+avis.length = 0;
+oublierAvisConnexion();
+refus = 1;
+envois = 0;
+const apres502 = await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" });
+cas("un 502 du socle : l'avis d'entrée repart une fois, après la réponse, et arrive",
+  apres502.status === 303 && envois === 2 && avis.filter((a) => a.corps.evenement === "connexion").length === 1);
+panne = true;
+envois = 0;
+oublierAvisConnexion();
+await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" });
+panne = false;
+cas("une erreur réseau : un second essai aussi, pas plus", envois === 2);
+
+console.log("\nla session a une fin, même prolongée");
+Date.now = () => vraiMaintenant() + 13 * 3600 * 1000;
+oublier();
+cas("après douze heures, le cookie d'un accès permanent ne vaut plus", (await site("/", { cookie: cJulien2 })).status === 401);
+Date.now = vraiMaintenant;
+oublier();
+cas("un cookie à l'ancienne forme (id.empreinte) est refusé", (await site("/", { cookie: `mp_personne=${idJulien}.${"a".repeat(40)}` })).status === 401);
+
+console.log("\ndeux écritures au même instant");
+refuser.add("acces/personnes.json");
+const heurt = await gestion(`/api/gestion/personnes/${idJulien}`, { methode: "PUT", entetes: greg, corps: { nom: "Julien B." } });
+cas("la seconde reçoit 409 « réessayez », sans rien écraser", heurt.status === 409 && /réessayez/.test(heurt.corps.erreur));
+decalage += 1100;
+const deuxFois = await Promise.all([1, 2].map(() => gestion(`/api/gestion/personnes/${idJulien}`, { methode: "PUT", entetes: greg, corps: { nom: "Julien" } })));
+cas("deux gestes dans la même seconde : R2 en refuse un (une écriture par seconde), qui reçoit 409, sans erreur 500",
+  deuxFois.every((r) => r.status === 200 || r.status === 409) && deuxFois.some((r) => r.status === 200));
+
+console.log("\naccès illisibles");
+const sauve = R2.objets.get("acces/personnes.json");
+await R2.poser("acces/personnes.json", new TextEncoder().encode("{abîmé"));
+oublier();
+cas("la gestion répond 503", (await gestion("/api/gestion/personnes", { entetes: greg })).status === 503);
+cas("et n'écrit rien sur un état vide", (await creer({ nom: "X", identifiant: "xx", motDePasse: "Xxxxxxxx-1234", sites: ["geneve"] })).status === 503
+  && texteR2("acces/personnes.json") === "{abîmé");
+cas("le site, sans rien lu avant : le mot de passe commun coupé", (await entrer({ pass: "preversion" })).status === 401);
+cas("et personne n'entre", (await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" })).status === 401);
+R2.objets.set("acces/personnes.json", sauve);
+oublier();
+cas("lu une fois", (await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" })).status === 303);
+await R2.poser("acces/personnes.json", new TextEncoder().encode("{abîmé"));
+cas("puis illisible : la dernière valeur lue sert", (await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" })).status === 303);
+R2.objets.set("acces/personnes.json", sauve);
+etags.set("acces/personnes.json", "e" + ++versions);
+oublier();
+
+console.log("\nun mot de passe changé quand une écriture bute");
+const idG = genere.corps.personne.id;
+const relire = async () => (await gestion(`/api/gestion/personnes/${idG}/mot-de-passe`, { entetes: greg })).corps?.motDePasse;
+// L'accès refuse l'écriture : l'ancien mot de passe ouvre toujours, et c'est lui que la gestion redonne.
+refuser.add("acces/personnes.json");
+cas("l'écriture de l'accès refusée : 409", (await gestion(`/api/gestion/personnes/${idG}`, { methode: "PUT", entetes: greg, corps: { motDePasse: "Topaze-1111-zz" } })).status === 409);
+cas("la gestion redonne l'ancien mot de passe, qui ouvre", (await relire()) === mdpGenere && (await entrer({ identifiant: "genere", pass: mdpGenere })).status === 303);
+// Une seule écriture de la fiche par geste (R2 n'en accepte qu'une par seconde) : le mot de passe neuf y reste « en
+// attente » jusqu'à l'écriture suivante ; la gestion redonne celui qui ouvre.
+const change = await gestion(`/api/gestion/personnes/${idG}`, { methode: "PUT", entetes: greg, corps: { motDePasse: "Topaze-2222-zz" } });
+cas("le changement tient", change.status === 200 && change.corps.personne.change >= dans(-5));
+cas("la gestion redonne le nouveau mot de passe, qui ouvre", (await relire()) === "Topaze-2222-zz" && (await entrer({ identifiant: "genere", pass: "Topaze-2222-zz" })).status === 303);
+cas("l'ancien n'ouvre plus", (await entrer({ identifiant: "genere", pass: mdpGenere })).status === 401);
+await gestion(`/api/gestion/personnes/${idG}`, { methode: "PUT", entetes: greg, corps: { nom: "Généré" } });
+cas("rangé au propre à l'écriture suivante, il se relit toujours", (await relire()) === "Topaze-2222-zz");
+
+console.log("\nsans ACCES_SECRET");
+sansCle = true;
+oublier();
+page = await site("/");
+cas("la page ne demande pas d'identifiant, même avec des accès", page.status === 401 && !page.texte.includes('name="identifiant"'));
+cas("un identifiant et son mot de passe n'ouvrent pas", (await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" })).status === 401);
+cas("son cookie non plus", (await site("/", { cookie: cJulien2 })).status === 401);
+cas("le mot de passe commun ouvre, comme avant", (await entrer({ pass: "preversion" })).status === 303);
+cas("la gestion ne crée pas d'accès", (await creer({ nom: "Sans clé", identifiant: "sanscle", motDePasse: "Sanscle-1234-ab", sites: ["geneve"] })).status === 503);
+sansCle = false;
+await couper("geneve", false);
+sansCle = true;
+oublier();
+cas("le mot de passe commun coupé le reste, même sans la clé", (await entrer({ pass: "preversion" })).status === 401);
+cas("et la page Accès le signale", (await gestion("/api/gestion/personnes", { entetes: greg })).corps.erreur === "Les accès nominatifs ne sont pas configurés.");
+sansCle = false;
+await couper("geneve", true);
+oublier();
+
+console.log("\nun mot de passe neuf pour le site, et le mot de passe commun");
+await couper("geneve", false);
+// L'écriture du mot de passe bute : le mot de passe commun reste coupé (rien n'est rétabli avec l'ancien).
+intercepte = (genre, cle) => (genre === "put" && cle === "acces/mots-de-passe.json" ? "panne" : undefined);
+// (Une écriture qui lève remonte jusqu'au Worker : Pages répond 500.)
+const bute = await gestion("/api/gestion/acces/site", { methode: "PUT", entetes: greg, corps: { motDePasse: "Nouveau-site-1" } }).catch(() => ({ status: 500 }));
+intercepte = () => undefined;
+oublier();
+cas("le mot de passe du site ne s'écrit pas : le commun reste coupé", bute.status !== 200 && (await gestion("/api/gestion/personnes", { entetes: greg })).corps.commun.geneve === false
+  && (await entrer({ pass: "preversion" })).status === 401);
+// acces/personnes.json illisible : le geste passe quand même.
+const garde = R2.objets.get("acces/personnes.json");
+await R2.poser("acces/personnes.json", new TextEncoder().encode("{abîmé"));
+oublier();
+const malgreIllisible = await gestion("/api/gestion/acces/site", { methode: "PUT", entetes: greg, corps: { motDePasse: "Nouveau-site-2" } });
+const porteMb = await gestion("/api/gestion/acces/porte/marbella", { methode: "PUT", entetes: greg, corps: { actif: true, motDePasse: "Porte-2222" } });
+cas("les accès illisibles n'empêchent ni le mot de passe du site, ni de fermer une porte", malgreIllisible.status === 200 && porteMb.status === 200);
+R2.objets.set("acces/personnes.json", garde);
+etags.set("acces/personnes.json", "e" + ++versions);
+oublier();
+await gestion("/api/gestion/acces/porte/marbella", { methode: "PUT", entetes: greg, corps: { actif: false } });
+const remis = await gestion("/api/gestion/acces/site", { methode: "PUT", entetes: greg, corps: { motDePasse: "preversion" } });
+cas("lisibles de nouveau, un mot de passe neuf rétablit le commun", remis.status === 200 && (await gestion("/api/gestion/personnes", { entetes: greg })).corps.commun.geneve === true);
+oublier();
+
+console.log("\neffacer");
+cas("Greg efface l'avocat", (await gestion(`/api/gestion/personnes/${idAvocat}`, { methode: "DELETE", entetes: greg })).status === 200);
+cas("il n'est plus dans la liste", !(await gestion("/api/gestion/personnes", { entetes: greg })).corps.personnes.some((p) => p.id === idAvocat));
+cas("il n'entre plus", (await entrer({ identifiant: "rochat", pass: "Cedre-5678-cd" })).status === 401);
+cas("ses connexions aussi", D1.sqlite.prepare("SELECT COUNT(*) AS n FROM acces_connexions WHERE id = ?").get(idAvocat).n === 0);
+cas("sa fiche chiffrée est partie aussi", (await gestion(`/api/gestion/personnes/${idAvocat}`, { methode: "PUT", entetes: greg, corps: { nom: "X" } })).status === 404);
+// L'accès part, la fiche ne s'efface pas : le DELETE repris finit le ménage.
+let effacements = 0;
+intercepte = (genre, cle) => (genre === "put" && cle === "acces/personnes-fiches.json" && ++effacements <= 3 ? "refus" : undefined);
+cas("la fiche qui ne s'efface pas : 409", (await gestion(`/api/gestion/personnes/${idG}`, { methode: "DELETE", entetes: greg })).status === 409);
+intercepte = () => undefined;
+cas("l'accès est déjà parti", (await entrer({ identifiant: "genere", pass: "Topaze-2222-zz" })).status === 401);
+cas("repris, le DELETE finit proprement (200, pas 404)", (await gestion(`/api/gestion/personnes/${idG}`, { methode: "DELETE", entetes: greg })).status === 200);
+cas("plus de fiche orpheline", (await gestion(`/api/gestion/personnes/${idG}`, { methode: "DELETE", entetes: greg })).status === 404);
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) {
+  console.log(echecs.map((e) => "  - " + e).join("\n"));
+  process.exit(1);
+}

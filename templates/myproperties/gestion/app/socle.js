@@ -41,7 +41,7 @@ const estOngletStatut = () => !!S.onglet && S.statut === S.onglet;
 const BIENS = [];
 const RECHERCHES = [];
 let LIEUX = { geneve: [], dubai: [], marbella: [] };
-const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "" }, dubai: { ouvert: true, mdp: "" }, marbella: { ouvert: true, mdp: "" } }, cadenas: "", admin: false, verrous: { geneve: false, dubai: false, marbella: false } };
+const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "", commun: true }, dubai: { ouvert: true, mdp: "", commun: true }, marbella: { ouvert: true, mdp: "", commun: true } }, cadenas: "", admin: false, verrous: { geneve: false, dubai: false, marbella: false } };
 const MOI = { role: "", via: "" };
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
@@ -199,7 +199,7 @@ async function charger() {
   if (acces) {
     BIENS.forEach((b) => { b.motDePasse = acces.biens?.[b.slug] || ""; b.cle = acces.cles?.[b.slug] || ""; });
     if (acces.verrous) Object.assign(REGLAGES.verrous, acces.verrous);
-    if (acces.portes) for (const s of Object.keys(REGLAGES.sites)) { const p = acces.portes[s]; if (p) REGLAGES.sites[s] = { ouvert: !p.actif, mdp: p.motDePasse || "" }; }
+    if (acces.portes) for (const s of Object.keys(REGLAGES.sites)) { const p = acces.portes[s]; if (p) REGLAGES.sites[s] = { ouvert: !p.actif, mdp: p.motDePasse || "", commun: p.commun !== false }; }
     REGLAGES.cadenas = acces.cadenas || "";
   }
   if (clients) {

@@ -13,8 +13,10 @@ function rendreNav() {
     <button type="button" data-a="aller" data-v="recherches"${cur(v === "recherches")}><span class="barre-active"></span>Contacts<sup class="num">${RECHERCHES.length}</sup></button>
     <div class="nav-tete">Alix</div>
     <button type="button" data-a="aller" data-v="alix"${cur(v === "alix")}><span class="barre-active"></span>Activité</button>
-    <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>`;
-  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["plus", "Plus", "plus", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "plus" && ["parametres", "versions"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
+    <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>
+    ${REGLAGES.admin ? `<div class="nav-tete">Sites</div>
+    <button type="button" data-a="aller" data-v="acces"${cur(v === "acces")}><span class="barre-active"></span>Accès</button>` : ""}`;
+  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["plus", "Plus", "plus", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "plus" && ["parametres", "versions", "acces"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
 }
 
 /* Portefeuille */

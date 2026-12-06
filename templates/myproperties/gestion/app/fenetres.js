@@ -276,7 +276,8 @@ function fenetreReglages() {
       <div class="site-nom"><b>${nom}</b><span class="sous">${DOMAINES[s]}</span></div>
       <div class="choix-groupe" role="group" aria-label="Qui peut voir le site de ${nom}">${[["ouvert", "Tout le monde"], ["ferme", "Avec mot de passe"]].map(([k, l]) => `<button type="button" data-a="porte" data-k="${s}" data-v="${k}" aria-pressed="${(r.ouvert ? "ouvert" : "ferme") === k}">${l}</button>`).join("")}</div>
       <div class="choix-groupe" role="group" aria-label="Les fiches des biens de ${nom}">${[["libres", "Fiches libres"], ["verrouillees", "Fiches verrouillées"]].map(([k, l]) => `<button type="button" data-a="verrou" data-k="${s}" data-v="${k}" aria-pressed="${(REGLAGES.verrous[s] ? "verrouillees" : "libres") === k}">${l}</button>`).join("")}</div>
-      ${r.ouvert ? "" : `<div class="champ site-mdp"><label for="mdp-${s}">Mot de passe à donner aux visiteurs</label>${code("mdp-" + s, r.mdp, "Mot de passe du site " + nom, s)}</div>`}
+      ${r.ouvert ? "" : r.commun === false ? `<div class="champ site-mdp"><span class="lab">Mot de passe commun</span><div class="code"><span class="sous">Coupé</span><button type="button" class="btn btn-blanc" data-a="generer" data-v="${s}">Générer</button></div></div>`
+        : `<div class="champ site-mdp"><label for="mdp-${s}">Mot de passe à donner aux visiteurs</label>${code("mdp-" + s, r.mdp, "Mot de passe du site " + nom, s)}</div>`}
     </div>`; };
   fenetre({ titre: "Réglages", large: true,
     corps: `<div class="section" style="padding-top:0">Qui peut voir les sites</div>${SITES.map(site).join("")}

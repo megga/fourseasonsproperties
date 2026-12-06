@@ -166,6 +166,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .rech-bien:hover{opacity:.72}
 .rech-actions{display:flex;gap:10px;margin-top:14px}
 .rech-actions .btn{height:38px;padding:0 var(--e2)}
+/* Les gestes d'un accès (app/acces.js) passent à la ligne sur téléphone. */
+.acces-actions{flex-wrap:wrap}
 
 .voile{position:fixed;inset:0;z-index:50;background:var(--voile);display:flex;align-items:center;justify-content:center;padding:var(--e3) max(16px,env(safe-area-inset-right,0px)) var(--e3) max(16px,env(safe-area-inset-left,0px))}
 .fenetre{width:100%;max-width:560px;max-height:100%;overflow:auto;background:var(--blanc);border-radius:18px;box-shadow:0 30px 80px rgba(12,24,54,.3);display:flex;flex-direction:column}
@@ -184,6 +186,8 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .saisie.intertitre{font-weight:500}
 .code{display:flex;gap:var(--e1);align-items:center;flex-wrap:wrap}
 .code .saisie{flex:1;min-width:160px;letter-spacing:.04em}
+/* Le mot de passe d'un accès (19 signes) se lit en entier : sur une ligne à lui quand le bouton ne tient pas à côté. */
+.code-acces .saisie{flex-basis:15em}
 .blocs{display:flex;flex-direction:column;gap:var(--e2)}
 .bloc-saisie{display:flex;flex-direction:column;gap:6px}
 .bloc-outils{display:flex;align-items:center;justify-content:space-between;gap:var(--e2);font-size:var(--t-13);color:var(--gris)}
@@ -194,6 +198,8 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .ajouts .btn{height:38px;padding:0 var(--e2)}
 .pied{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding:22px var(--e4) var(--e4);position:sticky;bottom:0;background:var(--blanc);margin-top:auto}
 .pied .manque{margin-right:auto;font-size:var(--t-13);color:#b3261e}
+/* Les fenêtres des accès (app/acces.js) : le message passe au-dessus des boutons, qui restent sur une ligne. */
+.pied .manque.au-dessus:not(:empty){flex-basis:100%;order:-1;margin-right:0;text-align:right}
 .pied .gauche{margin-right:auto}
 .depot{border:1.5px dashed #d8d2c8;border-radius:16px;padding:var(--e4);text-align:center;cursor:pointer;background:var(--blanc);font-size:var(--t-23);line-height:1.2;transition:background .3s}
 .depot:hover,.depot.survol{background:var(--sable)}

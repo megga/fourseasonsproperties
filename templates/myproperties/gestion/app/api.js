@@ -79,6 +79,13 @@ const API = (() => {
     reglagesAlix: () => appeler("GET", "/alix/reglages"),
     reglerAlix: (changes) => appeler("PUT", "/alix/reglages", changes),
     journalAlix: (jours) => appeler("GET", "/alix/journal?jours=" + encodeURIComponent(jours || 1)),
+    // Les accès nominatifs aux sites (gestion/personnes.mjs).
+    personnes: () => appeler("GET", "/personnes"),
+    creerPersonne: (corps) => appeler("POST", "/personnes", corps),
+    modifierPersonne: (id, corps) => appeler("PUT", "/personnes/" + encodeURIComponent(id), corps),
+    motDePassePersonne: (id) => appeler("GET", "/personnes/" + encodeURIComponent(id) + "/mot-de-passe"),
+    effacerPersonne: (id) => appeler("DELETE", "/personnes/" + encodeURIComponent(id)),
+    communSite: (site, actif) => appeler("PUT", "/personnes/commun/" + encodeURIComponent(site), { actif }),
   };
 })();
 

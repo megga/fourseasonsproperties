@@ -6,7 +6,8 @@ Object.assign(A, {
   // « Plus » : Greg, les réglages des sites, les paramètres d'Alix, la déconnexion et le numéro de version.
   plus: () => fenetre({ titre: `<span class="moi-feuille"><img src="images/equipe-gregory-lyonnet.png" alt="">Greg</span>`, cls: "feuille",
     corps: `${REGLAGES.admin ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages des sites</button>
-      <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="parametres">Paramètres d’Alix</button>` : ""}
+      <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="parametres">Paramètres d’Alix</button>
+      <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="acces">Accès aux sites</button>` : ""}
       ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" class="ligne-plus c4" data-a="plus-statut" data-v="${k}">${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
       <button type="button" class="ligne-plus c4" data-a="deconnexion">Se déconnecter</button>`,
     pied: `<button type="button" class="version-feuille" data-a="plus-aller" data-v="versions">${esc(VERSIONS[0].numero)}</button>` }),

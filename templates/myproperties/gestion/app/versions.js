@@ -6,6 +6,19 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.3.5",
+    date: "6 décembre 2026",
+    changements: [
+      ["Nouveauté", "Sites › Accès : un identifiant et un mot de passe par personne, pour Genève, Marbella ou Dubaï, permanent, pour 24 heures, 7 jours ou jusqu’à une date ; le nombre de connexions de chacun, la dernière et sur quel site ; relire ou changer son mot de passe, révoquer, supprimer."],
+      ["Nouveauté", "Alix prévient Greg sur WhatsApp à chaque connexion, la veille de la fin d’un accès et après trois mots de passe faux sur un identifiant ; elle crée, prolonge et révoque un accès, et redonne son mot de passe."],
+      ["Nouveauté", "Le mot de passe commun d’un site fermé se coupe dans Accès quand un accès permanent l’ouvre ; fermer le site ou lui donner un mot de passe neuf le rétablit."],
+      ["Amélioration", "Une annonce créée par Alix prend jusqu’à 80 photos, comme le site, et les photos tirées d’un PDF partent sans leurs données cachées (lieu de prise de vue, auteur)."],
+      ["Fix", "Les biens créés par Alix n’arrivaient plus sur les sites depuis le 3 décembre : ils y repartent dès leur création."],
+      ["Fix", "Sur l’iPhone couché, les cartes étaient trop grandes et la barre bleue trop haute : deux biens entiers tiennent côte à côte, le prix toujours à droite du quartier."],
+      ["Fix", "Alix ne lisait pas les PDF de plus de 20 Mo et ne sortait qu’une partie de leurs photos : elle lit les PDF jusqu’à 100 Mo et renvoie toutes leurs photos, en disant celles qui n’ont pas pu partir et pourquoi."],
+    ],
+  },
+  {
     numero: "V2.3.4",
     date: "6 décembre 2026",
     changements: [

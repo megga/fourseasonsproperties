@@ -52,6 +52,8 @@ import { CHEMIN_CADENAS, DOSSIER_CARTES, cadenasSite, ficheDe, lireCaches, sansB
 import { RENOMMES } from "./gestion/renommes.mjs";
 // Les essais de mot de passe sur la fiche d'un bien, comptés (gestion/essais.mjs).
 import { noterEchec, tropDEssais } from "./gestion/essais.mjs";
+// Les accès nominatifs aux trois sites, un identifiant et un mot de passe par personne (Greg, 06.12.2026).
+import { COOKIE_PERSONNE, ECHECS_AVIS, accesNominatifs, connecterPersonne, libererEssaiPersonne, motCommunActif, noterConnexion, noterEchecPersonne, personneDuJeton, personnesDuSite, prevenir, prevenirConnexion, reserverEssaiPersonne, veillerEcheances } from "./gestion/personnes.mjs";
 
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
 // Il se refait à partir des annonces marquées "prive" dans
@@ -239,7 +241,7 @@ export default {
     if (url.pathname === CHEMIN_CADENAS) {
       return cadenasSite(request, env, {
         admis: async () => SITE_PUBLIC ? porteOuverte(request, env)
-          : await siteOuvert(env) || cookieValide(request, COOKIE_ACCES, await motDePasseSite(env)),
+          : await siteOuvert(env) || !!(await sessionSite(request, env)),
         gestionLocale: GESTION_ACTIVE ? (requete) => gestion(requete, env) : null,
       });
     }
@@ -266,7 +268,7 @@ export default {
       const entetes = new Headers({ Location: url.pathname.startsWith(PREFIXE_MIROIR) || url.searchParams.get("l") === "en" ? "/en/" : "/", "Cache-Control": "no-store" });
       // Tout ce que la visite a ouvert : le site, la porte, le cadenas, et chaque fiche off-market (relecture du 16.11.2026).
       const ouverts = (request.headers.get("Cookie") || "").split(";").map((m) => m.trim().split("=")[0]).filter((n) => /^mp_(?:offmarket|bien)_[a-z0-9_-]+$/.test(n));
-      for (const nom of [COOKIE_ACCES, COOKIE_PORTE, "mp_cadenas", ...new Set(ouverts)]) {
+      for (const nom of [COOKIE_ACCES, COOKIE_PORTE, COOKIE_PERSONNE, "mp_cadenas", ...new Set(ouverts)]) {
         entetes.append("Set-Cookie", `${nom}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=${nom === "mp_cadenas" ? "Strict" : "Lax"}`);
       }
       return new Response(null, { status: 303, headers: entetes });
@@ -274,7 +276,7 @@ export default {
 
     if (url.pathname === CHEMIN_AUTH) {
       return request.method === "POST"
-        ? traiteConnexion(request, env, url)
+        ? traiteConnexion(request, env, url, ctx)
         : new Response(null, { status: 303, headers: { Location: "/" } });
     }
 
@@ -296,7 +298,7 @@ export default {
           if (motDuBien && await cookieValide(request, nomCookie(visee), motDuBien)) return true;
           // Genève ouvert à tous : une demande depuis une page du site, pas depuis une fiche off-market.
           if (!visee && await siteOuvert(env)) return true;
-          return cookieValide(request, COOKIE_ACCES, await motDePasseSite(env));
+          return !!(await sessionSite(request, env));
         },
       });
     }
@@ -330,15 +332,21 @@ export default {
     // Un site public (le site Marbella) n'a pas de porte, sauf si Greg l'a fermé.
     if (SITE_PUBLIC) {
       if (LIBRES_PORTE.includes(url.pathname)) return page(request, env, url);
-      if (await porteOuverte(request, env)) return prolonger(await page(request, env, url), await sessionSite(request, env));
+      if (await porteOuverte(request, env)) {
+        ctx?.waitUntil?.(veillerEcheances(env, SITE_VERROU));
+        return prolonger(await page(request, env, url), await sessionSite(request, env));
+      }
       return pageAcces(env, url, url.pathname, null, 401);
     }
     // Le fond de la page du mot de passe (la vidéo de Genève), servi avant lui.
     if (LIBRES_PORTE.includes(url.pathname)) return fichier(request, env, url);
     // Genève ouvert à tous par Greg : les pages sans mot de passe, toujours sans les biens masqués.
     if (await siteOuvert(env)) return page(request, env, url);
-    if (await cookieValide(request, COOKIE_ACCES, await motDePasseSite(env))) {
-      return prolonger(prive(await page(request, env, url)), await sessionSite(request, env));
+    const session = await sessionSite(request, env);
+    if (session) {
+      // La veille de l'échéance d'un accès éphémère, Greg est prévenu (gestion/personnes.mjs) : vérifié en passant.
+      ctx?.waitUntil?.(veillerEcheances(env, SITE_VERROU));
+      return prolonger(prive(await page(request, env, url)), session);
     }
     return pageAcces(env, url, url.pathname, null, 401);
   },
@@ -360,16 +368,28 @@ function adressePropre(chemin) {
 }
 
 /** La session du visiteur sur ce site, s'il en a une : {nom, valeur} du cookie qui l'admet. Un site public ouvert
- *  n'en a pas (rien à fermer). */
+ *  n'en a pas (rien à fermer). Le cookie du mot de passe commun, tant que Greg ne l'a pas coupé ; sinon celui d'une
+ *  personne (gestion/personnes.mjs), qui vaut tant que son accès ouvre ce site. */
 async function sessionSite(request, env) {
   if (SITE_PUBLIC) {
     if (!PORTE_SITE) return null;
     const porte = await lirePorte(env, PORTE_SITE);
-    return porte.actif && await cookieEgal(request, COOKIE_PORTE, porte.empreinte) ? { nom: COOKIE_PORTE, valeur: porte.empreinte } : null;
+    if (!porte.actif) return null;
+    if (await motCommunActif(env, SITE_VERROU) && await cookieEgal(request, COOKIE_PORTE, porte.empreinte)) return { nom: COOKIE_PORTE, valeur: porte.empreinte };
+    return sessionPersonne(request, env);
   }
   if (await siteOuvert(env)) return null;
-  const valeur = await sha256(await motDePasseSite(env));
-  return await cookieEgal(request, COOKIE_ACCES, valeur) ? { nom: COOKIE_ACCES, valeur } : null;
+  if (await motCommunActif(env, SITE_VERROU)) {
+    const valeur = await sha256(await motDePasseSite(env));
+    if (await cookieEgal(request, COOKIE_ACCES, valeur)) return { nom: COOKIE_ACCES, valeur };
+  }
+  return sessionPersonne(request, env);
+}
+
+/** La session d'une personne sur ce site : son cookie, s'il ouvre encore. */
+async function sessionPersonne(request, env) {
+  const valeur = valeurCookie(request, COOKIE_PERSONNE);
+  return valeur && await personneDuJeton(env, SITE_VERROU, valeur) ? { nom: COOKIE_PERSONNE, valeur } : null;
 }
 
 /** La réponse, avec le cookie de la session repoussé de DUREE_ACCES. */
@@ -417,7 +437,7 @@ async function motDePasseDe(env, bien) {
 async function porteOuverte(request, env) {
   if (!PORTE_SITE) return true;
   const porte = await lirePorte(env, PORTE_SITE);
-  return !porte.actif || await cookieEgal(request, COOKIE_PORTE, porte.empreinte);
+  return !porte.actif || !!(await sessionSite(request, env));
 }
 
 /** Le site de Genève ouvert à tous par Greg (gestion/acces.mjs, lireOuverture). Jamais un site public. */
@@ -604,9 +624,10 @@ function nomCookie(bien) {
   return "mp_offmarket_" + bien.cle.toLowerCase();
 }
 
-async function traiteConnexion(request, env, url) {
+async function traiteConnexion(request, env, url, ctx) {
   const form = await request.formData();
   const saisi = String(form.get("pass") || "");
+  const identifiant = String(form.get("identifiant") || "").trim();
   // `path` est réinjecté par pageAcces() ; on n'accepte qu'un chemin interne,
   // sinon la passerelle deviendrait une redirection ouverte.
   const brut = String(form.get("path") || "/");
@@ -647,10 +668,60 @@ async function traiteConnexion(request, env, url) {
     }
     return new Response(null, { status: 303, headers: { Location: destination, "Set-Cookie": biscuit, "Cache-Control": "no-store" } });
   }
+  // Un site ouvert (public, ou Genève ouvert par Greg) : rien à saisir, le visiteur va à sa page.
+  const porteSite = !bien && SITE_PUBLIC && PORTE_SITE ? await lirePorte(env, PORTE_SITE) : { actif: false };
+  if (!bien && (SITE_PUBLIC ? !porteSite.actif : await siteOuvert(env))) return new Response(null, { status: 303, headers: { Location: destination } });
+  // Une personne, son identifiant et son mot de passe (gestion/personnes.mjs), avec ACCES_SECRET seulement. Ses essais
+  // sont comptés à part de ceux des biens (dans D1, gestion/compteurs.mjs), avant d'être vérifiés : cinq échecs en
+  // quinze minutes sur un identifiant depuis une adresse (un /64 en IPv6), ou dix depuis une adresse, ferment la porte
+  // des identifiants à cette paire ou à cette adresse ; un identifiant qui échoue souvent est ralenti, jamais fermé.
+  // Chaque entrée est notée (combien, quand, sur quel site) et Greg en est prévenu (une fois par dix minutes et par
+  // site) ; ni le compte ni l'avis ne retardent l'entrée, et leur échec ne l'empêche jamais. Un identifiant suivi du mot de passe commun du site ouvre
+  // encore, tant que Greg ne l'a pas coupé : c'est le secours.
+  if (!bien && identifiant && accesNominatifs(env)) {
+    const enFond = (promesse) => (ctx?.waitUntil ? ctx.waitUntil(promesse) : promesse);
+    const essai = await reserverEssaiPersonne(request, env, identifiant);
+    if (!essai) return pageAcces(env, url, destination, "Trop d'essais. Réessayez plus tard.", 429, identifiant);
+    const personne = await connecterPersonne(env, SITE_VERROU, identifiant, saisi);
+    if (!personne.jeton) {
+      const commun = await motCommunCorrect(env, saisi, porteSite);
+      // Le bon mot de passe d'un accès qui n'ouvre pas ce site (autre site, expiré, révoqué), ou le mot de passe
+      // commun : ce n'est pas un mot de passe refusé. L'essai ne compte pas, Greg n'est pas prévenu.
+      if (commun || personne.bon) await libererEssaiPersonne(env, essai);
+      if (!commun) {
+        if (!personne.bon) {
+          const echecs = await noterEchecPersonne(env, essai);
+          // Au troisième échec sur un identifiant qui existe, toutes adresses confondues : Greg est prévenu, une fois
+          // par fenêtre, si l'échec a bien été écrit.
+          if (personne.id && echecs === ECHECS_AVIS) await enFond(prevenir(env, { evenement: "echecs", id: personne.id, site: SITE_VERROU, echecs }));
+        }
+        return pageAcces(env, url, destination, "Identifiant ou mot de passe incorrect.", 401, identifiant);
+      }
+      // Le mot de passe commun : la suite, comme sans identifiant.
+    } else {
+      await enFond(libererEssaiPersonne(env, essai));
+      await enFond(Promise.all([
+        noterConnexion(env, personne.id, SITE_VERROU),
+        prevenirConnexion(env, personne.id, SITE_VERROU),
+        veillerEcheances(env, SITE_VERROU),
+      ]));
+      return new Response(null, {
+        status: 303,
+        headers: {
+          Location: destination,
+          "Set-Cookie": `${COOKIE_PERSONNE}=${personne.jeton}; Path=/; Max-Age=${DUREE_ACCES}; HttpOnly; Secure; SameSite=Lax`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+  }
+  // Le mot de passe commun du site, coupé par Greg une fois les accès nominatifs en usage : il n'ouvre plus rien.
+  if (!bien && !(await motCommunActif(env, SITE_VERROU))) {
+    return pageAcces(env, url, destination, "Identifiant ou mot de passe incorrect.", 401);
+  }
   // La porte d'un site public : seule l'empreinte du mot de passe est connue.
   if (!bien && SITE_PUBLIC) {
-    const porte = PORTE_SITE ? await lirePorte(env, PORTE_SITE) : { actif: false };
-    if (!porte.actif) return new Response(null, { status: 303, headers: { Location: destination } });
+    const porte = porteSite;
     if (!egaliteConstante(await empreinte(saisi), porte.empreinte)) {
       return pageAcces(env, url, destination, "Mot de passe incorrect.", 401);
     }
@@ -663,8 +734,6 @@ async function traiteConnexion(request, env, url) {
       },
     });
   }
-  // Genève ouvert : rien à saisir, le visiteur va à sa page.
-  if (!bien && await siteOuvert(env)) return new Response(null, { status: 303, headers: { Location: destination } });
   const motDePasse = bien ? await motDePasseDe(env, bien) : await motDePasseSite(env);
   const cookie = bien ? nomCookie(bien) : COOKIE_ACCES;
   const duree = bien ? DUREE_COOKIE : DUREE_ACCES;
@@ -685,8 +754,26 @@ async function traiteConnexion(request, env, url) {
   });
 }
 
+/** Le mot de passe commun du site, s'il ouvre encore et que c'est lui qui est saisi (la porte d'un site public, ou
+ *  celui de Genève). */
+async function motCommunCorrect(env, saisi, porteSite) {
+  if (!(await motCommunActif(env, SITE_VERROU))) return false;
+  if (SITE_PUBLIC) return !!porteSite?.empreinte && egaliteConstante(await empreinte(saisi), porteSite.empreinte);
+  const motDePasse = await motDePasseSite(env);
+  return !!motDePasse && egaliteConstante(saisi, motDePasse);
+}
+
 async function cookieValide(request, nom, motDePasse) {
   return cookieEgal(request, nom, await sha256(motDePasse));
+}
+
+/** La valeur du cookie `nom`, ou "". */
+function valeurCookie(request, nom) {
+  for (const morceau of (request.headers.get("Cookie") || "").split(";")) {
+    const [cle, ...reste] = morceau.trim().split("=");
+    if (cle === nom) return reste.join("=");
+  }
+  return "";
 }
 
 /** Le cookie `nom` vaut exactement `attendu` (l'empreinte d'un mot de passe). */
@@ -703,7 +790,7 @@ async function cookieEgal(request, nom, attendu) {
 
 // ─── La page de saisie ───────────────────────────────────────────
 
-async function pageAcces(env, url, destination, erreur, statut) {
+async function pageAcces(env, url, destination, erreur, statut, identifiant = "") {
   // On sert le 401.html du site — déjà mis en page et traduit — plutôt qu'un
   // écran ad hoc : le visiteur reste dans la charte. Et dans sa langue : qui
   // demande une page anglaise reçoit la page d'accès anglaise.
@@ -726,6 +813,10 @@ async function pageAcces(env, url, destination, erreur, statut) {
     html = html.replace('<label for="pass">Password</label>', '<label for="pass">Password for this property</label>');
   } else if (!bienDe(destination)) {
     html = remplaceIntro(html, anglais ? INTRO_SITE_EN : INTRO_SITE_FR);
+    // La porte du site, quand au moins une personne y a son accès : l'identifiant avant le mot de passe. Vide, le mot
+    // de passe commun ouvre encore, tant que Greg ne l'a pas coupé ; coupé, l'identifiant est demandé.
+    // Après une erreur, l'identifiant saisi reste dans son champ.
+    if (await personnesDuSite(env, SITE_VERROU)) html = ajouteIdentifiant(html, !(await motCommunActif(env, SITE_VERROU)), identifiant);
   }
 
   html = remplace(
@@ -755,6 +846,7 @@ const ERREURS_EN = {
   "Mot de passe incorrect.": "Incorrect password.",
   "Accès non configuré.": "Access not configured.",
   "Trop d'essais. Réessayez plus tard.": "Too many attempts. Try again later.",
+  "Identifiant ou mot de passe incorrect.": "Incorrect username or password.",
 };
 
 /** Les chemins relatifs d'une page, rendus absolus depuis `racine`.
@@ -786,6 +878,20 @@ function remplaceIntro(html, texte) {
     /(<p class="paragraph-large mg-top-small">)[\s\S]*?(<\/p>)/,
     (tout, avant, apres) => avant + texte + apres,
   );
+}
+
+/** Le champ de l'identifiant, posé avant celui du mot de passe : la page déployée (scripts/myproperties_page_acces.py)
+ *  a son libellé « Password » devant le champ ; le gabarit, un libellé caché. En anglais, comme la page. Rempli après
+ *  une erreur (`valeur`, échappé) : le mot de passe garde alors le focus, c'est lui qu'on ressaisit. */
+function ajouteIdentifiant(html, requis, valeur = "") {
+  const rempli = String(valeur || "").slice(0, 64);
+  const champ = `<label for="identifiant">Username</label><input${rempli ? "" : " autofocus"} id="identifiant" name="identifiant" type="text" maxlength="64"` +
+    `${rempli ? ` value="${echappe(rempli)}"` : ""} autocomplete="username" autocapitalize="none" spellcheck="false"${requis ? " required" : ""}/>`;
+  const libelle = /<label[^>]*for="pass"[^>]*>/;
+  if (!libelle.test(html)) return html;
+  // Vide, l'identifiant prend le focus de la page : il se saisit en premier.
+  const sansFocus = rempli ? html : html.replace(/<input[^>]*\bid="pass"[^>]*>/, (balise) => balise.replace(/\sautofocus(?:="[^"]*")?/, ""));
+  return remplace(sansFocus, libelle, (tout) => champ + tout);
 }
 
 /** Le message d'erreur, dans l'encart du gabarit — rendu visible, et remonté.
