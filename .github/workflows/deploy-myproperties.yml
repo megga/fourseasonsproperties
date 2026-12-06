@@ -37,6 +37,8 @@ on:
       - ".github/workflows/deploy-marbella.yml"
       - ".github/workflows/deploy-dubai.yml"
       - "templates/myproperties/**"
+      # Les tests jouent dans la reconstruction : un test corrigé seul doit relancer le site (06.12.2026).
+      - "tests/**"
       - ".github/workflows/deploy-myproperties.yml"
 
 concurrency:
