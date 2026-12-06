@@ -483,6 +483,42 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   26.11.2026) : jamais moins de 16 px entre le choix et la recherche ou les
   menus, à toutes les largeurs (`scripts/myproperties_tri.py`,
   `js/myproperties-grille.js`).
+- **L'iPhone couché** (Greg, vocal du 06.12.2026) : deux cartes côte à côte,
+  chacune entière sous la barre, et la barre bleue à 54 à 59 px au lieu de 80,
+  sur la grille comme sur les fiches (voulu). Vaut pour tout écran tactile
+  couché de 500 px de haut au plus et de 560 px de large au moins, Android
+  compris (`pointer: coarse`) : ordinateur, même en fenêtre basse, iPad et
+  téléphone debout, même quand le clavier rétrécit l'écran, ne changent pas ;
+  l'écran de bienvenue garde son logo. Une rangée prend au moins la hauteur de
+  l'écran moins 96 px ; ses deux cartes sont en sous-grille : les photos ont la
+  même hauteur, ce que le plus long des deux textes laisse (56 px au moins), et
+  les titres partent à la même hauteur. Le prix reste toujours à droite du
+  quartier, sur la même ligne, à toutes les tailles (Julien, 15.11.2026, et « Il
+  faut le garder à droite, il faut pas que ça casse. », 06.12.2026) ; le
+  quartier se replie sur autant de lignes qu'il lui faut dans sa colonne, jamais
+  coupé. Sur l'iPhone SE de 2016 (568 x 320), un peu moins d'air sur les côtés
+  de la carte, le quartier en 11 px et le prix en 11,5 px pour que le mot le
+  plus long tienne à gauche du prix. S'il manque encore de la place, la carte
+  grandit plutôt que de couper son texte. Toutes les vraies annonces des trois
+  sites tiennent entières, en français et en anglais, en devise du site comme en
+  francs, jusqu'à 667 x 325 et 728 x 325 (barre de Safari affichée).
+  Exceptions : l'iPhone SE de première génération (568 x 320), où des cartes de
+  Marbella et de Dubaï dépassent, et un titre plus long que les plus longs
+  d'aujourd'hui (95 caractères) : à 140, le maximum de la gestion, la carte
+  dépasse de 1 à 14 px sur les écrans de 325 px de haut. Le mot de passe d'un
+  bien verrouillé se pose au bas de la photo, garde 44 px au champ et au bouton,
+  et la photo grandit de toute sa hauteur et de celle de son erreur : le texte
+  est poussé, jamais couvert. Sans sous-grille (Safari avant iOS 16), les photos
+  d'une rangée peuvent différer, le reste tient ; le test le vérifie en retirant
+  la sous-grille. Avant iOS 15.4, sans `:has()`, l'écart du cadenas sur une
+  carte sans chiffres manque, et sans `svh` la hauteur repasse à `100vh`, plus
+  haute que l'écran quand les barres de Safari sont affichées : les deux cartes
+  n'y sont plus entières. « Revenir en haut » passe à gauche : chaque rangée
+  ayant la hauteur de l'écran, il couvrait à droite le cadenas de la carte de
+  droite. Fin de `css/myproperties-marbella.css`.
+  `tests/sites-navigateur.test.mjs` le vérifie sur les vraies annonces, mais ne
+  tourne pas en CI : le relancer à la main avant de fusionner
+  (`npm run test:navigateur`).
 - **Les photos protégées** (Greg, 26.11.2026) : sur la grille, les fiches, la
   galerie et la visionneuse, une image n'a plus de menu au clic droit ni à
   l'appui long (iPhone, Android) et ne se glisse plus (`js/myproperties-photos.js`

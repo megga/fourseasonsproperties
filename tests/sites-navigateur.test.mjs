@@ -19,7 +19,7 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const PHOTO = path.join(SITE, "images", "cologny-01-vue-lac.jpg");
-const LOGO = "/images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg";
+const LOGO = "/images/65c68ba9c5c43c52f3496be5_logo-dark-mode-geneve.svg"; // le logo de la grille de Genève
 
 // Un site comme Genève (loyers au mois) et un comme Dubaï (loyers à l'année).
 const GENEVE = [
@@ -32,8 +32,11 @@ const GENEVE = [
   { slug: "appartement-cluse", titre: "Appartement Cluse", prix: "CHF 12’000.-/mois", transaction: "location", categorie_slug: "appartements", details: [] },
 ];
 const DUBAI = [
-  { slug: "villa-jumeirah", titre: "Villa Jumeirah", prix: "AED 6’700’000.-", transaction: "vente", categorie_slug: "villas", details: [] },
-  { slug: "appartement-marina", titre: "Marina Apartment", prix: "AED 155’000.-/an", transaction: "location", categorie_slug: "appartements", details: [] },
+  // Les deux premières comme les plus hautes de fspdubai.com : un titre long, un quartier sur deux lignes, quatre chiffres.
+  { slug: "villa-jumeirah", titre: "Livraison prochaine | rangée simple | Villa Jumeirah, plan de paiement 60/40", prix: "AED 6’700’000.-", transaction: "vente", categorie_slug: "villas",
+    details: [["Quartier", "Nad Al Sheba Gardens 4 - Nad Al Sheba"], ["Chambres", "3"], ["Salles de bains", "4"], ["Surface habitable", "309 m²"], ["Parkings", "2"]] },
+  { slug: "appartement-marina", titre: "Élégant appartement type 3B | rangée simple | Marina Apartment", prix: "AED 155’000.-/an", transaction: "location", categorie_slug: "appartements",
+    details: [["Quartier", "Dubai Marina - Marina Promenade"], ["Chambres", "3"], ["Salles de bains", "4"], ["Surface habitable", "399 m²"], ["Parkings", "2"]] },
   { slug: "villa-palm", titre: "Villa Palm", prix: "AED 900’000.-/an", transaction: "location", categorie_slug: "villas", details: [] },
   { slug: "bureau-canal", titre: "Canal Office", prix: "AED 120’000.-/an", transaction: "location", categorie_slug: "bureaux", details: [] },
 ];
@@ -50,15 +53,40 @@ def module(nom, fichier):
 TRI = module("tri", sys.argv[1] + "/myproperties_tri.py")
 FICHE = module("fiche", sys.argv[1] + "/myproperties_marbella_fiche.py")
 sites, fiche = json.loads(sys.argv[2]), json.loads(sys.argv[3])
-def cartes(biens):
-    return "".join(f'<a class="mb-carte" href="#{b["slug"]}" {TRI.attributs(b, i)} data-cherche="{TRI.cherche(b["titre"])}">'
-                   f'<div class="mb-visuel"><img src="/images/{b["slug"]}.jpg" alt="{b["titre"]}"/></div>'
-                   f'<div class="mb-corps"><h2 class="mb-titre">{b["titre"]}</h2><p class="mb-prix">{b["prix"]}</p></div></a>'
+# Les cartes du vrai script des sites (carte() de myproperties-site-marbella.py), une destination par site ; il
+# n'a pas besoin de BeautifulSoup pour une carte.
+try:
+    import bs4
+except ImportError:
+    import types; sys.modules["bs4"] = types.SimpleNamespace(BeautifulSoup=None)
+def cartes(biens, destination):
+    argv, sys.argv = sys.argv, ["site", "--destination", destination, "--hors-ligne"]
+    SITE = module("site_" + destination, argv[1] + "/myproperties-site-marbella.py")
+    sys.argv = argv
+    return "".join(SITE.carte({"localite": "Genève", "photos": [[b["slug"] + ".jpg", ""]], **b}, "fr", i).replace('href="property/', 'href="#')
                    for i, b in enumerate(biens))
+# Les vraies annonces de chaque site (config/myproperties-objets.json), en français et en anglais, dans l'ordre de
+# l'accueil, plus une annonce au titre le plus long que la gestion accepte (140 caractères).
+LONG = {"fr": "Appartement 2 ch. en étage élevé | Logement lumineux avec vue sur le canal et la piscine | prix d’origine (OP) | livraison prochaine en 2027",
+        "en": "Modern 2 BR apartment on a high floor | Bright home with canal and pool view | original price (OP) | handover soon, 2027, easy payment plans"}
+def reels(destination):
+    argv, sys.argv = sys.argv, ["site", "--destination", destination, "--hors-ligne"]
+    SITE = module("reel_" + destination, argv[1] + "/myproperties-site-marbella.py")
+    sys.argv = argv
+    biens = [a for a in SITE.biens_du_site() if not a.get("prive")]
+    long = json.loads(json.dumps(max(biens, key=lambda a: len(a["details"]))))
+    long.update(slug="titre-le-plus-long", titre=LONG["fr"], en={**(long.get("en") or {}), "titre": LONG["en"]})
+    return {"attributs": SITE.TAUX, "ville": SITE.VILLE_LOGO[destination],
+            "langues": {l: {"nav": SITE.langues("/", l),
+                            "barre": TRI.barre(l, SITE.SITE["devise"], TRI.types_de(biens), TRI.transactions_de(biens)),
+                            "cartes": "".join(SITE.carte(a, l, i) for i, a in SITE.par_prix(biens)),
+                            "long": SITE.carte(long, l, 0) + SITE.carte(biens[0], l, 1)} for l in ("fr", "en")}}
+assert all(len(t) == 140 for t in LONG.values())
 print(json.dumps({
   "grilles": {nom: {"barre": {l: TRI.barre(l, devise, TRI.types_de(biens), TRI.transactions_de(biens)) for l in ("fr", "en")},
-                    "cartes": cartes(biens)} for nom, (devise, biens) in sites.items()},
+                    "cartes": cartes(biens, {"geneve": "suisse"}.get(nom, nom))} for nom, (devise, biens) in sites.items()},
   "fiche": FICHE.corps(fiche, "fr", {}, "", lieu="Cologny"),
+  "reels": {d: reels(d) for d in ("suisse", "marbella", "dubai")},
 }))
 `;
 const morceaux = JSON.parse(execFileSync(process.env.PYTHON || "python3",
@@ -70,20 +98,35 @@ const grille = (nom, langue) => tete(langue, ["myproperties-marbella.css"])
   + `<nav class="mb-langue mb-langue-haut" aria-label="Langue"><span aria-current="true">FR</span><a href="/en/">EN</a></nav></div></header>`
   + `${morceaux.grilles[nom].barre[langue]}</div><main class="mb-page"><div class="mb-grille">${morceaux.grilles[nom].cartes}</div></main>`
   + `<script src="/js/myproperties-grille.js" defer></script><script src="/js/myproperties-photos.js" defer></script></body></html>`;
+// Une grille comme l'accueil d'un site : le logo de sa ville, le menu des devises (js/myproperties-devise.js) et la
+// déconnexion (js/myproperties-session.js) dans la barre, les vraies cartes.
+const reelle = (destination, langue, long) => {
+  const r = morceaux.reels[destination], l = r.langues[langue];
+  const attributs = Object.entries(r.attributs).map(([k, v]) => ` ${k}="${v}"`).join("");
+  return tete(langue, ["myproperties-marbella.css"]).replace(`<html lang="${langue}">`, `<html lang="${langue}"${attributs}>`)
+    + `<div class="mb-haut"><header class="mb-barre"><div class="mb-barre-dedans"><a class="mb-logo" href="./">`
+    + `<img src="/images/65c68ba9c5c43c52f3496be5_logo-dark-mode-${r.ville}.svg" alt="Four Seasons Properties"/></a>`
+    + `<nav class="mb-langue mb-langue-haut" aria-label="Langue">${l.nav}</nav></div></header>${l.barre}</div>`
+    + `<main class="mb-page"><div class="mb-grille">${long ? l.long : l.cartes}</div></main>`
+    + `<script src="/js/myproperties-grille.js" defer></script><script src="/js/myproperties-devise.js" defer></script>`
+    + `<script src="/js/myproperties-session.js" defer></script><script src="/js/myproperties-haut.js" defer></script></body></html>`;
+};
 const PAGES = {
+  ...Object.fromEntries(["suisse", "marbella", "dubai"].flatMap((d) => ["fr", "en"].flatMap((l) => [[`/reel/${d}/${l}/`, reelle(d, l)], [`/long/${d}/${l}/`, reelle(d, l, true)]]))),
   "/": grille("geneve", "fr"),
   "/en/": grille("geneve", "en"),
   "/dubai": grille("dubai", "fr"),
-  "/fiche": tete("fr", ["myproperties-marbella.css", "myproperties-marbella-fiche.css"]) + morceaux.fiche.replace("{DOMAINE}", "fspgeneva.com")
+  "/fiche": tete("fr", ["myproperties-marbella.css", "myproperties-marbella-fiche.css"]) + morceaux.fiche.replace("{DOMAINE}", "fspgeneva.com").replace("_logo-dark-mode.svg", "_logo-dark-mode-geneve.svg")
     + `<script src="/js/myproperties-marbella.js" defer></script><script src="/js/myproperties-photos.js" defer></script></body></html>`,
 };
 
 const serveur = http.createServer((req, res) => {
   const chemin = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (PAGES[chemin]) { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(PAGES[chemin]); }
+  if (chemin === "/__session") { res.writeHead(200, { "content-type": "application/json" }); return res.end('{"connecte":true}'); }
   const f = path.join(SITE, chemin);
   const existe = f.startsWith(SITE) && fs.existsSync(f) && fs.statSync(f).isFile();
-  if (chemin.startsWith("/images/") && !existe) { res.writeHead(200, { "content-type": "image/jpeg" }); return res.end(fs.readFileSync(PHOTO)); }
+  if ((chemin.startsWith("/images/") || /\/images\/[^/]+\.(jpe?g|png|webp)$/i.test(chemin)) && !existe) { res.writeHead(200, { "content-type": "image/jpeg" }); return res.end(fs.readFileSync(PHOTO)); }
   if (/^\/(css|js|fonts|images)\//.test(chemin) && existe) {
     res.writeHead(200, { "content-type": { ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".jpg": "image/jpeg" }[path.extname(f)] || "application/octet-stream" });
     return res.end(fs.readFileSync(f));
@@ -376,7 +419,7 @@ try {
 
   // Le téléphone couché (relecture du 27.11.2026) : seule la barre bleue reste en haut, la bande défile avec la page.
   console.log("L'iPhone couché");
-  for (const [largeur, hauteur] of [[844, 390], [667, 375]]) {
+  for (const [largeur, hauteur] of [[844, 390], [932, 430], [667, 375]]) {
     const contexte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     const page = await contexte.newPage();
     await ouvrirPage(page, "/");
@@ -391,6 +434,205 @@ try {
     cas(`${largeur} x ${hauteur} : la barre bleue reste en haut, la bande défile (${m.collant} px restent collés, ${Math.round(haut)} px avant)`,
       m.defile > 0 && m.barreHaut === 0 && m.bandeBas <= 0 && m.collant <= 100, m);
     cas(`${largeur} x ${hauteur} : la bande garde son air et ne déborde pas`, (await air(page)) >= 16 && !(await deborde(page)));
+    await contexte.close();
+  }
+
+  // Deux biens côte à côte, chacun en entier sous la barre, et la barre plus basse (Greg, vocal du 06.12.2026), avec les
+  // vraies annonces de chaque site, en français et en anglais, et une au titre le plus long que la gestion accepte. Le
+  // texte ne sort jamais du cadre ; Safari peut réduire l'écran (844 x 340, 740 x 360, 667 x 325, 728 x 325 sur un
+  // iPhone à encoche). Seul l'iPhone SE de première génération (568 x 320) n'a pas la place de tout (contexte.md).
+  console.log("L'iPhone couché : les vraies cartes des trois sites");
+  const TAILLES = [[844, 390], [932, 430], [667, 375], [844, 340], [740, 360], [667, 325], [728, 325], [568, 320]];
+  for (const [largeur, hauteur] of TAILLES) {
+    const contexte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const page = await contexte.newPage();
+    // « sans » : les vraies cartes sans la sous-grille (Safari avant iOS 16), le bloc @supports retiré de la feuille.
+    // « chf » : les prix de Marbella et de Dubaï en francs, l'autre devise du menu (plus larges qu'en EUR), en dernier :
+    // le choix reste dans l'onglet.
+    for (const genre of ["reel", "long", "sans", "chf"]) for (const destination of ["suisse", "marbella", "dubai"]) for (const langue of ["fr", "en"]) {
+      if (genre === "chf" && destination === "suisse") continue;
+      await page.goto(`${ADRESSE}/${["sans", "chf"].includes(genre) ? "reel" : genre}/${destination}/${langue}/`);
+      if (genre === "chf") {
+        await page.evaluate(() => sessionStorage.setItem("fsp-devise", "CHF"));
+        await page.reload();
+      }
+      await page.locator(".mb-tri:not([hidden])").waitFor();
+      await page.locator(".mb-sortie").waitFor();
+      const c = await page.evaluate(async (sans) => {
+        if (sans) {
+          // Le @supports de la sous-grille est dans le @media de l'iPhone couché.
+          for (const f of document.styleSheets) for (const r of [...f.cssRules].filter((r) => r.cssRules))
+            for (let j = r.cssRules.length - 1; j >= 0; j--) if ((r.cssRules[j].conditionText || "").includes("subgrid")) r.deleteRule(j);
+          if (getComputedStyle(document.querySelector(".mb-carte")).display === "grid") throw new Error("sous-grille encore là");
+        }
+        const grille = document.querySelector(".mb-grille");
+        const barre = document.querySelector(".mb-barre");
+        const cartes = [...document.querySelectorAll(".mb-carte")].filter((x) => !x.hidden);
+        // Le cadenas comme le pose js/myproperties-cadenas.js, et un blanc dans une liste de chiffres vide.
+        for (const x of cartes) { const k = document.createElement("button"); k.className = "mb-cadenas"; x.append(k); }
+        grille.classList.add("mb-cadenas-pose");
+        for (const ul of grille.querySelectorAll(".mb-chiffres")) if (!ul.children.length) ul.append("\n ");
+        window.scrollTo(0, cartes[0].getBoundingClientRect().top + scrollY - barre.getBoundingClientRect().height);
+        await new Promise((ok) => setTimeout(ok, 100));
+        const b = barre.getBoundingClientRect();
+        const place = innerHeight - b.height;
+        const hors = [], trop = [], touche = [], coupes = [], inegales = [], basses = [];
+        // Les deux cartes d'une rangée : photos de même hauteur, titres à la même hauteur.
+        for (let i = 0; i + 1 < cartes.length; i += 2) {
+          const [p, q] = [cartes[i], cartes[i + 1]].map((x) => x.querySelector(".mb-visuel").getBoundingClientRect());
+          const [s, t] = [cartes[i], cartes[i + 1]].map((x) => x.querySelector(".mb-titre").getBoundingClientRect());
+          if (Math.abs(p.top - q.top) > 0.5 || Math.abs(p.height - q.height) > 0.5 || Math.abs(s.top - t.top) > 0.5)
+            inegales.push(`${cartes[i].getAttribute("href").split("/").pop()} ${Math.round(p.height)}/${Math.round(q.height)}`);
+          // La place libre va dans la photo : sous le texte le plus haut de la rangée, aucun vide.
+          const vides = [cartes[i], cartes[i + 1]].map((x) => {
+            const corps = x.querySelector(".mb-corps"), fond = Math.max(...[...corps.children].map((e) => e.getBoundingClientRect().bottom));
+            return corps.getBoundingClientRect().bottom - parseFloat(getComputedStyle(corps).paddingBottom) - fond;
+          });
+          if (Math.min(...vides) > 1) basses.push(`${cartes[i].getAttribute("href").split("/").pop()} vide sous le texte ${Math.round(Math.min(...vides))} px`);
+        }
+        let long = 0;
+        for (const x of cartes) {
+          const r = x.getBoundingClientRect();
+          const slug = x.getAttribute("href").split("/").pop();
+          if (slug === "titre-le-plus-long") long = Math.round(r.height);
+          else if (r.height > place + 0.5) trop.push(`${slug} ${Math.round(r.height)}/${Math.round(place)}`);
+          // Le texte dans la largeur du cadre de 8 px, prix et lieu compris (en hauteur, la carte grandit).
+          for (const el of x.querySelectorAll(".mb-corps *")) {
+            const e = el.getBoundingClientRect();
+            if (e.height && e.right > r.right - 8 + 0.5) { hors.push(`${slug} ${el.className.baseVal ?? el.className ?? el.tagName}`); break; }
+          }
+          // Le quartier en entier, tel qu'on le voit : toutes ses lignes de texte dans sa boîte (une ligne rognée par une
+          // limite de lignes reste posée sous la boîte). 3 px de marge : les lettres débordent un peu d'un interligne serré.
+          const quartier = x.querySelector(".mb-lieu span"), boite = quartier.getBoundingClientRect();
+          const plage = document.createRange();
+          plage.selectNodeContents(quartier);
+          const lignes = [...plage.getClientRects()];
+          if (Math.max(...lignes.map((l) => l.bottom)) > boite.bottom + 3 || Math.max(...lignes.map((l) => l.right)) > boite.right + 1)
+            coupes.push(`${slug} ${quartier.textContent} (${new Set(lignes.map((l) => Math.round(l.top))).size} lignes)`);
+          // Le prix à droite du quartier, sur la même ligne (Julien, 06.12.2026 : « Il faut le garder à droite »), et aucun
+          // mot du quartier hors de sa boîte ni sous le prix.
+          const lieu = x.querySelector(".mb-lieu").getBoundingClientRect(), prix = x.querySelector(".mb-prix").getBoundingClientRect();
+          const droite = Math.max(...lignes.map((l) => l.right));
+          if (!(prix.top < lieu.bottom && prix.bottom > lieu.top) || droite > lieu.right + 0.5 || droite > prix.left + 0.5 || lieu.right > prix.left + 0.5)
+            hors.push(`${slug} prix pas à droite du quartier (${quartier.textContent} | ${x.querySelector(".mb-prix").textContent})`);
+          // La rangée a au moins la hauteur de l'écran moins la barre et l'air (96 px) : la photo prend la place libre.
+          if (slug !== "titre-le-plus-long" && r.height < innerHeight - 96 - 0.5) basses.push(`${slug} ${Math.round(r.height)}/${innerHeight - 96}`);
+          // La photo ne couvre jamais le texte.
+          if (x.querySelector(".mb-visuel").getBoundingClientRect().bottom > x.querySelector(".mb-corps").getBoundingClientRect().top + 0.5) hors.push(`${slug} photo sur le texte`);
+          const k = x.querySelector(".mb-cadenas").getBoundingClientRect();
+          for (const el of x.querySelectorAll(".mb-prix, .mb-lieu span, .mb-chiffres li")) {
+            const e = el.getBoundingClientRect();
+            if (e.right > k.left + 6 && e.left < k.right - 6 && e.bottom > k.top + 6 && e.top < k.bottom - 6) { touche.push(slug); break; }
+          }
+        }
+        // La barre : logo, devise, FR EN et déconnexion dans la largeur.
+        const dedans = [...barre.querySelectorAll(".mb-barre-dedans > *")].every((el) => el.getBoundingClientRect().right <= innerWidth + 0.5);
+        // Le site verrouillé : le mot de passe sur la photo de la carte la plus serrée, avec l'erreur la plus longue
+        // (balisage de js/myproperties-cadenas.js). Champ et bouton à 44 px, rien de coupé.
+        grille.setAttribute("data-verrou", "");
+        const serree = cartes.reduce((m, x) => (x.querySelector(".mb-visuel").getBoundingClientRect().height < m.querySelector(".mb-visuel").getBoundingClientRect().height ? x : m));
+        const visuel = serree.querySelector(".mb-visuel");
+        const avant = Math.round(visuel.getBoundingClientRect().height);
+        const panneau = document.createElement("div");
+        panneau.className = "mb-verrou-panneau";
+        panneau.lang = "en";
+        panneau.innerHTML = '<input type="password" placeholder="Password" aria-label="Password for this property"/><button type="button">Enter</button>'
+          + '<p class="mb-cadenas-erreur" role="alert">Too many attempts. Try again later.</p>';
+        visuel.append(panneau);
+        const mot = (lignes) => {
+          const erreur = panneau.querySelector("p");
+          erreur.style.flex = lignes === 2 ? "0 0 9em" : "";
+          const v = visuel.getBoundingClientRect(), p = panneau.getBoundingClientRect();
+          return { couvre: Math.round(v.bottom - serree.querySelector(".mb-corps").getBoundingClientRect().top), coupe: Math.round(Math.max(v.top - p.top, p.bottom - v.bottom)), lignes: (() => { const r = document.createRange(); r.selectNodeContents(erreur); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; })(),
+            doigt: Math.min(...[...panneau.querySelectorAll("input, button")].map((el) => Math.round(el.getBoundingClientRect().height))) };
+        };
+        const une = mot(1), deux = mot(2);
+        panneau.remove();
+        grille.removeAttribute("data-verrou");
+        // « Revenir en haut » (js/myproperties-haut.js) ne couvre aucun cadenas, à aucune hauteur de défilement : le
+        // bouton est fixe et chaque cadenas passe sous toutes les hauteurs de l'écran, donc aucun ne doit partager sa
+        // colonne.
+        window.scrollTo(0, document.documentElement.scrollHeight / 2);
+        await new Promise((ok) => setTimeout(ok, 400));
+        const haut = document.querySelector(".mb-haut-page"), sousHaut = [];
+        const hautVu = !!haut && haut.classList.contains("visible") && getComputedStyle(haut).visibility === "visible";
+        if (hautVu) {
+          const h = haut.getBoundingClientRect();
+          for (const k of document.querySelectorAll(".mb-carte:not([hidden]) .mb-cadenas")) {
+            const e = k.getBoundingClientRect();
+            if (e.right > h.left && e.left < h.right) sousHaut.push(`${k.closest(".mb-carte").getAttribute("href").split("/").pop()} ${Math.round(e.left)}-${Math.round(e.right)} / ${Math.round(h.left)}-${Math.round(h.right)}`);
+          }
+        }
+        return { barre: Math.round(b.height), logo: barre.querySelector(".mb-logo img").getAttribute("src").split("-").pop(),
+          devise: !!barre.querySelector(".mb-devise"), sortie: !!barre.querySelector(".mb-sortie"), dedans,
+          colonnes: getComputedStyle(grille).gridTemplateColumns.split(" ").length,
+          cartes: cartes.length, trop, hors, touche, coupes, inegales, long, place: Math.round(place),
+          panneau: { photo: avant, une, deux }, basses, haut: { vu: hautVu, sous: sousHaut }, monnaie: (document.querySelector(".mb-prix").textContent.match(/^\s*([A-Z]{3})/) || [])[1] };
+      }, genre === "sans");
+      const ici = `${largeur} x ${hauteur} ${destination} ${langue}${genre === "chf" ? " en CHF" : ""}`;
+      if (genre === "chf" && c.monnaie !== "CHF") cas(`${ici} : les prix passent en francs`, false, c.monnaie);
+      if (genre === "long") {
+        // Le titre le plus long que la gestion accepte : jamais coupé ni hors du cadre ; entier si la place le permet.
+        cas(`${ici} : un titre de 140 caractères reste dans le cadre`, !c.hors.length && !c.touche.length && !c.inegales.length, { hors: c.hors, touche: c.touche, inegales: c.inegales });
+        if (c.long > c.place) console.log(`         (titre de 140 caractères : la carte fait ${c.long} px pour ${c.place})`);
+        continue;
+      }
+      const sans = genre === "sans" ? " sans sous-grille" : "";
+      if (sans) {
+        cas(`${ici}${sans} : le texte dans la carte, le cadenas à l'écart, aucun quartier coupé`, c.colonnes === 2 && !c.hors.length && !c.touche.length && !c.coupes.length,
+          { hors: c.hors.slice(0, 3), touche: c.touche.slice(0, 3), coupes: c.coupes.slice(0, 3) });
+        if (!(largeur === 568 && hauteur === 320)) cas(`${ici}${sans} : chaque vraie carte entière sous la barre (${c.place} px)`, !c.trop.length, c.trop.slice(0, 5));
+      } else {
+        const villeAttendue = { suisse: "geneve.svg", marbella: "marbella.svg", dubai: "dubai.svg" }[destination];
+        cas(`${ici} : la barre en ${c.barre} px (60 au plus), logo de la ville, ${destination === "suisse" ? "" : "devise, "}FR EN et déconnexion`,
+          c.barre <= 60 && c.logo === villeAttendue && c.devise === (destination !== "suisse") && c.sortie && c.dedans, c);
+        cas(`${ici} : ${c.cartes} cartes, deux colonnes, le texte dans le cadre, le cadenas à l'écart`,
+          c.colonnes === 2 && !c.hors.length && !c.touche.length, { colonnes: c.colonnes, hors: c.hors.slice(0, 3), touche: c.touche.slice(0, 3) });
+        cas(`${ici} : dans chaque rangée, les deux photos à la même hauteur et les titres alignés`, !c.inegales.length, c.inegales.slice(0, 5));
+        cas(`${ici} : aucun quartier coupé`, !c.coupes.length, c.coupes.slice(0, 5));
+        if (!(largeur === 568 && hauteur === 320)) cas(`${ici} : chaque vraie carte entière sous la barre (${c.place} px)`, !c.trop.length, c.trop.slice(0, 5));
+        else if (c.trop.length) console.log(`         (iPhone SE 1re génération, exception : ${c.trop.length} cartes sur ${c.cartes} dépassent)`);
+      }
+      cas(`${ici}${sans} : chaque rangée à la hauteur de l'écran moins 96 px au moins, la place libre dans la photo`, !c.basses.length, c.basses.slice(0, 5));
+      cas(`${ici}${sans} : « Revenir en haut » ne couvre aucun cadenas`, c.haut.vu && !c.haut.sous.length, c.haut);
+      cas(`${ici}${sans} : le mot de passe tient sur la photo, en une ligne et en deux (${c.panneau.une.lignes} et ${c.panneau.deux.lignes}), champ et bouton à 44 px, le texte poussé dessous`,
+        c.panneau.une.coupe <= 0 && c.panneau.deux.coupe <= 0 && c.panneau.une.couvre <= 0 && c.panneau.deux.couvre <= 0 && c.panneau.deux.lignes >= 2 && c.panneau.une.doigt >= 44, c.panneau);
+    }
+    await contexte.close();
+  }
+
+  // La fiche prend aussi la barre basse en iPhone couché (voulu, Greg, 06.12.2026).
+  {
+    const contexte = await navigateur.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const page = await contexte.newPage();
+    await page.goto(ADRESSE + "/fiche");
+    const h = await page.evaluate(() => Math.round(document.querySelector(".mb-barre").getBoundingClientRect().height));
+    cas(`844 x 390 : la barre de la fiche tient en ${h} px (60 au plus)`, h <= 60, h);
+    await contexte.close();
+  }
+
+  // Une fenêtre d'ordinateur basse, sans doigt, ne change pas : trois colonnes, la barre entière.
+  {
+    const contexte = await navigateur.newContext({ viewport: { width: 1366, height: 480 } });
+    const page = await contexte.newPage();
+    await ouvrirPage(page, "/");
+    const o = await page.evaluate(() => ({ colonnes: getComputedStyle(document.querySelector(".mb-grille")).gridTemplateColumns.split(" ").length,
+      barre: Math.round(document.querySelector(".mb-barre").getBoundingClientRect().height) }));
+    cas(`1366 x 480 sans tactile : ${o.colonnes} colonnes, barre de ${o.barre} px, comme avant`, o.colonnes === 3 && o.barre > 70, o);
+    await contexte.close();
+  }
+
+  // Un téléphone debout dont l'écran rétrécit avec le clavier (412 x 330, plus large que haut) ne prend pas la grille
+  // couchée : une colonne, la barre et les cartes d'avant.
+  {
+    const contexte = await navigateur.newContext({ viewport: { width: 412, height: 330 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const page = await contexte.newPage();
+    await page.goto(`${ADRESSE}/reel/marbella/fr/`);
+    await page.locator(".mb-tri:not([hidden])").waitFor();
+    const o = await page.evaluate(() => ({ colonnes: getComputedStyle(document.querySelector(".mb-grille")).gridTemplateColumns.split(" ").length,
+      carte: getComputedStyle(document.querySelector(".mb-carte")).display, barre: getComputedStyle(document.querySelector(".mb-barre")).paddingTop,
+      prix: getComputedStyle(document.querySelector(".mb-prix")).fontSize }));
+    cas(`412 x 330 tactile : pas de grille couchée (${o.colonnes} colonne, carte en ${o.carte}, barre ${o.barre}, prix ${o.prix})`, o.colonnes === 1 && o.carte === "flex" && o.barre !== "14px" && o.prix !== "12.5px", o);
     await contexte.close();
   }
 } catch (e) {
