@@ -19,23 +19,38 @@ async function cleDe(sel, secret) {
   return crypto.subtle.importKey("raw", brut, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
-/** Le coffre d'un objet : `lire(env)` rend sa valeur, ou null s'il n'existe pas ; `ecrire(env, valeur)` le remplace. */
+/** Le coffre d'un objet : `lire(env)` rend sa valeur, ou null s'il n'existe pas ; `ecrire(env, valeur)` le remplace.
+ *  `lireAvecEtag` et `ecrireSi` pour une écriture conditionnelle (gestion/personnes.mjs) : `ecrireSi` rend false si
+ *  l'objet a changé depuis la lecture (etag null : s'il existe déjà), sans rien écrire. */
 export function coffre(cleR2, sel) {
+  async function chiffrer(env, valeur) {
+    const secret = secretDe(env);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const donnees = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cleDe(sel, secret), new TextEncoder().encode(JSON.stringify(valeur)));
+    return new TextEncoder().encode(JSON.stringify({ v: 1, iv: b64(iv), donnees: b64(donnees) }));
+  }
+  async function lireAvecEtag(env) {
+    const secret = secretDe(env);
+    const objet = await env.PHOTOS.get(cleR2);
+    if (!objet) return { valeur: null, etag: null };
+    const { iv, donnees } = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
+    const clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deb64(iv) }, await cleDe(sel, secret), deb64(donnees));
+    return { valeur: JSON.parse(new TextDecoder().decode(clair)), etag: objet.etag || null };
+  }
   return {
+    lireAvecEtag,
     async lire(env) {
-      const secret = secretDe(env);
-      const objet = await env.PHOTOS.get(cleR2);
-      if (!objet) return null;
-      const { iv, donnees } = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
-      const clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deb64(iv) }, await cleDe(sel, secret), deb64(donnees));
-      return JSON.parse(new TextDecoder().decode(clair));
+      return (await lireAvecEtag(env)).valeur;
     },
     async ecrire(env, valeur) {
-      const secret = secretDe(env);
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const donnees = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cleDe(sel, secret), new TextEncoder().encode(JSON.stringify(valeur)));
-      await env.PHOTOS.put(cleR2, new TextEncoder().encode(JSON.stringify({ v: 1, iv: b64(iv), donnees: b64(donnees) })),
-        { httpMetadata: { contentType: "application/json" } });
+      await env.PHOTOS.put(cleR2, await chiffrer(env, valeur), { httpMetadata: { contentType: "application/json" } });
+    },
+    async ecrireSi(env, valeur, etag) {
+      const r = await env.PHOTOS.put(cleR2, await chiffrer(env, valeur), {
+        httpMetadata: { contentType: "application/json" },
+        onlyIf: etag ? { etagMatches: etag } : new Headers({ "If-None-Match": "*" }),
+      });
+      return r !== null;
     },
   };
 }

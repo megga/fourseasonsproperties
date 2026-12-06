@@ -1,0 +1,760 @@
+// Les accès nominatifs aux trois sites (Greg, vocal du 06.12.2026) : un identifiant et un mot de passe par personne,
+// pour Genève, Marbella et Dubaï ; combien de fois et quand chacune entre ; un mot de passe que Greg change quand il
+// veut ; un accès permanent (un avocat le garde) ou éphémère (24 heures, 7 jours ou jusqu'à une date) ; révocable.
+// Tout se règle dans la gestion, ou par Alix, sans redéployer. Greg est prévenu de chaque entrée.
+//
+// Dans R2 (le bucket PHOTOS, lié aux trois projets Pages), sous « acces/… », que le worker ne sert jamais (le « / »
+// est refusé par fichier() de _worker.js), ce qui change rarement ; les compteurs, qui changent à chaque entrée, sont
+// dans D1 (gestion/compteurs.mjs) : R2 n'accepte qu'une écriture par seconde sur un même objet.
+//
+//   acces/personnes.json              lu par les trois sites, écrit par la gestion. Rien de lisible sur la personne :
+//                                     { v, commun: { geneve, marbella, dubai }, personnes: { <id>: { ident, hash,
+//                                     sites, echeance, depuis, revoque, ver } } }. « ident » est l'empreinte HMAC
+//                                     (ACCES_SECRET) de l'identifiant, « hash » l'empreinte PBKDF2 salée du mot de
+//                                     passe (signature.mjs, la même que les comptes de la gestion), « depuis » le
+//                                     moment où l'échéance a été posée, « ver » la version de ses sessions. Les
+//                                     workers de Marbella et de Dubaï n'ont pas GESTION_SECRET : ils vérifient avec
+//                                     ACCES_SECRET seul, sans rien connaître en clair.
+//   acces/personnes-fiches.json       la gestion seule, chiffré (coffre.mjs, GESTION_SECRET) : { <id>: { nom,
+//                                     identifiant, mdp, hash, attente?, cree, change } }. Le mot de passe s'y relit,
+//                                     pour le redonner : celui dont le hash est celui de l'accès, jamais un autre.
+//   acces/personnes-connexions.json   les entrées, seulement sans la liaison COMPTEURS (sinon la table
+//                                     acces_connexions de D1) : { <id>: { n, premiere, derniere, sites: { <site>: n },
+//                                     recentes: [[t, site], …] } } (les 50 dernières). Au mieux : une entrée qui ne
+//                                     s'écrit pas est notée dans les journaux.
+//
+// Dans D1 (gestion/compteurs.mjs), hachés (HMAC) : les essais par paire (identifiant, adresse) et par adresse, qui
+// ferment la porte ; les échecs par identifiant, toutes adresses confondues, qui ralentissent et préviennent Greg ;
+// les avis de connexion, un par personne et par site toutes les dix minutes ; les avis de la veille déjà partis.
+//
+// Chaque écriture dans R2 est conditionnelle (etag de la lecture, ou « absent » pour la première) : deux écritures au
+// même instant ne s'effacent pas ; la gestion répond 409 « réessayez », les compteurs relisent et recommencent.
+//
+// Le mot de passe commun de chaque site (MYPROPERTIES_ACCES ou celui de la gestion pour Genève, celui de la porte
+// pour Marbella et Dubaï) reste un accès de secours tant que « commun.<site> » n'est pas false. Greg le coupe dans la
+// gestion quand les accès nominatifs servent, seulement si un accès permanent ouvre ce site ; fermer une porte ou
+// donner un mot de passe neuf au site le rétablit (gestion/actions.mjs).
+//
+// ACCES_SECRET (32 caractères au moins), le même sur les trois projets Pages : la clé des empreintes d'identifiant, des
+// essais et du cookie. Sans lui, les accès nominatifs restent fermés (aucun identifiant demandé, aucun n'ouvre) et le
+// mot de passe commun ouvre comme avant, même coupé.
+//
+// Le cookie d'une personne (mp_personne) : « <id>.<ver>.<fin>.<mac> », le mac étant le HMAC (ACCES_SECRET) de ces
+// trois valeurs et du hash de son mot de passe : qui lit R2 sans la clé ne le fabrique pas. Changer le mot de passe, révoquer, rétablir ou laisser
+// expirer ferme les sessions ouvertes (en dix secondes au plus, le temps du cache) ; une session dure au plus
+// DUREE_JETON, même prolongée à chaque page.
+//
+// Importé par _worker.js (l'entrée des sites) et par gestion/actions.mjs (les routes) :
+//
+//   GET    /api/gestion/personnes                       { personnes: [...], commun }
+//   POST   /api/gestion/personnes                       { nom, identifiant, motDePasse?, sites, echeance } → la
+//                                                       personne ; sans mot de passe, il est créé ici et rendu une fois
+//   GET    /api/gestion/personnes/<id>/mot-de-passe     { motDePasse } (le coffre)
+//   PUT    /api/gestion/personnes/<id>                  { motDePasse?, echeance?, sites?, nom?, revoque? } → la personne
+//   DELETE /api/gestion/personnes/<id>                  l'accès supprimé, avec son historique
+//   PUT    /api/gestion/personnes/commun/<site>         { actif } → le mot de passe commun du site ouvre, ou plus
+//
+// Administrateur seulement. Par Alix (WhatsApp), avec les droits du compte du numéro : la liste, créer, redonner le
+// mot de passe, prolonger, révoquer ; le reste se fait dans la gestion.
+
+import { coffre } from "./coffre.mjs";
+import { ajouter, connexionsBase, connexionsEnBase, effacerConnexionsBase, lire as lireNombre, noterConnexionBase, retirer } from "./compteurs.mjs";
+import { socle, versSocle } from "./socle.mjs";
+import { egal, fabriquerHash, verifierMotDePasse } from "./signature.mjs";
+
+export const SITES_PERSONNES = ["geneve", "marbella", "dubai"];
+export const COOKIE_PERSONNE = "mp_personne";
+const CLE = "acces/personnes.json";
+const CLE_CONNEXIONS = "acces/personnes-connexions.json";
+const FICHES = coffre("acces/personnes-fiches.json", "personnes");
+const DUREE_CACHE = 10 * 1000;
+const MAX_RECENTES = 50;
+const MAX_PERSONNES = 200;
+// Une session dure au plus douze heures, même prolongée à chaque page : la personne ressaisit ensuite.
+export const DUREE_JETON = 12 * 3600;
+// Un accès éphémère dure au plus cinq ans : au-delà, c'est un accès permanent.
+const ECHEANCE_MAX = 5 * 365 * 24 * 3600;
+// Cinq échecs en quinze minutes sur un identifiant depuis une adresse, ou dix depuis une adresse, ferment la porte des
+// identifiants à cette paire ou à cette adresse. Jamais à l'identifiant pour tous : un tiers qui connaît le nom ne
+// ferme pas la porte à la bonne personne. Aucun plafond global non plus. Chaque essai est compté avant d'être vérifié
+// (une écriture atomique dans D1) : des essais envoyés ensemble ne passent pas sous le plafond. Une adresse IPv6 se
+// compte par son /64. Au troisième échec sur un identifiant qui existe, toutes adresses confondues, Greg est prévenu ;
+// au-delà, l'identifiant est ralenti.
+const PAR_PAIRE = 5;
+const PAR_ADRESSE = 10;
+const FENETRE = 15 * 60;
+// Un avis de connexion au plus par personne et par site toutes les dix minutes.
+const AVIS_CONNEXION = 10 * 60;
+export const ECHECS_AVIS = 3;
+const ID = /^[0-9a-f]{12}$/;
+const HEX = /^[0-9a-f]{64}$/;
+// Une alerte « la veille » seulement pour un accès qui durait plus de 24 heures quand son échéance a été posée.
+const VEILLE = 24 * 3600;
+// Un hash quelconque, vérifié quand l'identifiant n'existe pas : la réponse prend le même temps.
+const HASH_FICTIF = "pbkdf2-sha256$100000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+const RELIRE = "Les accès viennent de changer : réessayez.";
+
+let cache = { expire: 0, valeur: null };
+// La dernière valeur lue sans erreur : un objet illisible un instant ne rouvre ni ne ferme rien.
+let dernierBon = null;
+
+const maintenant = () => Math.floor(Date.now() / 1000);
+const vide = () => ({ v: 2, commun: {}, personnes: {} });
+// Rien ne se lit et rien n'a jamais été lu : le mot de passe commun coupé partout, personne n'entre.
+const ferme = () => ({ v: 2, commun: Object.fromEntries(SITES_PERSONNES.map((s) => [s, false])), personnes: {} });
+const conflit = () => Object.assign(new Error(RELIRE), { statut: 409 });
+const condition = (etag) => (etag ? { etagMatches: etag } : new Headers({ "If-None-Match": "*" }));
+
+/** La clé des accès nominatifs, ou "" si elle n'est pas réglée. */
+const secretAcces = (env) => {
+  const s = String(env?.ACCES_SECRET || "");
+  return s.length >= 32 ? s : "";
+};
+/** Les accès nominatifs servent-ils sur ce déploiement ? Seulement avec ACCES_SECRET. */
+export const accesNominatifs = (env) => !!secretAcces(env);
+const fermes = () => Object.assign(new Error("Les accès nominatifs ne sont pas configurés."), { statut: 503 });
+
+const cles = new Map();
+async function hmac(env, texte) {
+  const secret = secretAcces(env);
+  if (!secret) throw fermes();
+  let cle = cles.get(secret);
+  if (!cle) {
+    cle = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    cles.set(secret, cle);
+  }
+  const octets = await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(String(texte)));
+  return Array.from(new Uint8Array(octets)).map((o) => o.toString(16).padStart(2, "0")).join("");
+}
+
+/** L'identifiant tel qu'on le compare : sans espace au bord, en minuscules. */
+export const normaliserIdentifiant = (s) => String(s ?? "").trim().toLowerCase();
+const empreinteIdentifiant = (env, s) => hmac(env, "identifiant:" + normaliserIdentifiant(s));
+
+// ─── Les mots de passe ──────────────────────────────────────────
+
+// 32 signes, sans ceux qui se confondent (l et 1, o et 0) : 5 bits chacun, 16 signes, 80 bits. En quatre groupes de
+// quatre, pour se lire et se dicter. Le même que celui de la gestion (app/acces.js).
+export const SIGNES = "abcdefghijkmnpqrstuvwxyz23456789";
+export function genererMotDePasseAcces() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (o) => SIGNES[o % 32]).join("").replace(/(.{4})(?=.)/g, "$1-");
+}
+
+// Des mots de passe de douze caractères et plus parmi les plus essayés, comparés en minuscules et sans ponctuation.
+const COURANTS = new Set([
+  "123456789012", "1234567890123", "12345678901234", "123456789123", "098765432109", "111111111111", "000000000000",
+  "123123123123", "121212121212", "112233445566", "1q2w3e4r5t6y", "1qaz2wsx3edc", "qwertyuiop12", "qwertyuiop123",
+  "qwerty123456", "qwertyqwerty", "azertyuiop12", "azertyuiop123", "azerty123456", "azertyazerty", "abcdefghijkl",
+  "abc123456789", "abcd12345678", "password1234", "password12345", "password123456", "passwordpassword", "passw0rd1234",
+  "motdepasse12", "motdepasse123", "motdepasse1234", "motdepasse2025", "motdepasse2026", "motdepasse2027",
+  "iloveyou1234", "welcome12345", "bienvenue123", "bienvenue1234", "changeme1234", "letmein12345", "administrator",
+  "admin1234567", "admin12345678", "adminadmin12", "fourseasons1", "fourseasons12", "fourseasons123",
+  "fourseasonsproperties", "fourseasonsgroup", "geneve123456", "marbella1234", "dubai1234567", "megga1234567",
+]);
+/** Le mot de passe d'un accès : douze caractères au moins, et pas un des plus courants. */
+export function erreurMotDePasseAcces(m) {
+  if (typeof m !== "string" || m.trim().length < 12) return "Douze caractères au moins pour le mot de passe.";
+  if (m.length > 128) return "Le mot de passe est trop long.";
+  const nu = m.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (COURANTS.has(nu) || new Set(nu).size < 4) return "Ce mot de passe est trop courant.";
+  return null;
+}
+
+// ─── Lire et écrire ─────────────────────────────────────────────
+
+async function lireJson(env, cle) {
+  const objet = await env.PHOTOS.get(cle);
+  if (!objet) return { valeur: null, etag: null };
+  return { valeur: JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer())), etag: objet.etag || null };
+}
+
+/** Écrit sous condition ; rend false si l'objet a changé, ou si R2 refuse l'écriture (une par seconde par objet :
+ *  429, code 10058) : l'appelant relit, ou répond « réessayez ». */
+async function ecrireJson(env, cle, valeur, etag) {
+  try {
+    const r = await env.PHOTOS.put(cle, new TextEncoder().encode(JSON.stringify(valeur)),
+      { httpMetadata: { contentType: "application/json" }, onlyIf: condition(etag) });
+    return r !== null;
+  } catch (e) {
+    console.error("écriture refusée", cle, e.message);
+    return false;
+  }
+}
+
+/** Un compteur (connexions, essais, avis) : un objet abîmé se lit vide, et sera remplacé à la prochaine écriture,
+ *  plutôt que de bloquer les écritures conditionnelles pour toujours. Un stockage qui ne répond pas lève. */
+async function lireCompteur(env, cle) {
+  const objet = await env.PHOTOS.get(cle);
+  if (!objet) return { valeur: {}, etag: null, abime: false };
+  const texte = new TextDecoder().decode(await new Response(objet.body).arrayBuffer());
+  try {
+    const valeur = JSON.parse(texte);
+    if (valeur && typeof valeur === "object" && !Array.isArray(valeur)) return { valeur, etag: objet.etag || null, abime: false };
+  } catch {}
+  console.error("compteur abîmé, remplacé", cle);
+  return { valeur: {}, etag: objet.etag || null, abime: true };
+}
+
+/** Un compteur changé par `changer(valeur)` (qui rend la nouvelle valeur, ou undefined pour ne rien écrire), relu et
+ *  réécrit si un autre l'a changé entre-temps ; trois essais. Rend true si la valeur voulue est écrite. */
+async function modifierJson(env, cle, changer) {
+  for (let essai = 0; essai < 3; essai++) {
+    const { valeur, etag, abime } = await lireCompteur(env, cle);
+    const neuve = changer(valeur);
+    if (neuve === undefined) return true;
+    // Abîmé et sans etag : remplacé sans condition, comme avant les écritures conditionnelles.
+    if (abime && !etag) {
+      await env.PHOTOS.put(cle, new TextEncoder().encode(JSON.stringify(neuve)), { httpMetadata: { contentType: "application/json" } });
+      return true;
+    }
+    if (await ecrireJson(env, cle, neuve, etag)) return true;
+  }
+  return false;
+}
+
+function nettoyer(lu) {
+  const valeur = vide();
+  if (!lu || typeof lu !== "object") return valeur;
+  for (const s of SITES_PERSONNES) if (lu.commun?.[s] === false) valeur.commun[s] = false;
+  for (const [id, p] of Object.entries(lu.personnes && typeof lu.personnes === "object" ? lu.personnes : {})) {
+    if (!ID.test(id) || !p || !HEX.test(String(p.ident)) || !String(p.hash || "").startsWith("pbkdf2-sha256$")) continue;
+    valeur.personnes[id] = {
+      ident: p.ident, hash: p.hash,
+      sites: (Array.isArray(p.sites) ? p.sites : []).filter((s) => SITES_PERSONNES.includes(s)),
+      echeance: Number.isInteger(p.echeance) ? p.echeance : null,
+      depuis: Number.isInteger(p.depuis) ? p.depuis : null,
+      revoque: Number.isInteger(p.revoque) ? p.revoque : null,
+      ver: Number.isInteger(p.ver) ? p.ver : 0,
+    };
+  }
+  return valeur;
+}
+
+/** Pour la gestion : l'état et son etag. Lève (503) si le stockage manque ou si l'objet ne se lit pas ; jamais un état
+ *  vide qu'une écriture viendrait poser sur les accès existants. Absent, l'état est vide (personne encore). */
+async function lireEtat(env) {
+  if (!env.PHOTOS) throw Object.assign(new Error("Le stockage des accès n'est pas configuré."), { statut: 503 });
+  try {
+    const { valeur, etag } = await lireJson(env, CLE);
+    return { valeur: nettoyer(valeur), etag };
+  } catch (e) {
+    console.error("personnes", e.message);
+    throw Object.assign(new Error("Les accès sont illisibles pour l'instant."), { statut: 503 });
+  }
+}
+
+/** Pour les sites : { commun, personnes }. Objet absent : vide, le mot de passe commun ouvre. Illisible : la dernière
+ *  valeur lue, sinon tout fermé (le mot de passe commun coupé, aucune personne). */
+export async function lirePersonnes(env, { frais = false } = {}) {
+  if (!frais && cache.valeur && cache.expire > Date.now()) return cache.valeur;
+  let valeur = vide();
+  if (env.PHOTOS) {
+    try {
+      valeur = nettoyer((await lireJson(env, CLE)).valeur);
+      dernierBon = valeur;
+    } catch (e) {
+      console.error("personnes", e.message);
+      valeur = dernierBon || ferme();
+    }
+  }
+  cache = { expire: Date.now() + DUREE_CACHE, valeur };
+  return valeur;
+}
+
+async function ecrirePersonnes(env, valeur, etag) {
+  if (!(await ecrireJson(env, CLE, valeur, etag))) throw conflit();
+  cache = { expire: Date.now() + DUREE_CACHE, valeur };
+  dernierBon = valeur;
+}
+
+/** Les fiches (coffre) changées par `changer(fiches)` ; relues et réécrites si elles ont changé entre-temps. */
+async function modifierFiches(env, changer) {
+  for (let essai = 0; essai < 3; essai++) {
+    const { valeur, etag } = await FICHES.lireAvecEtag(env);
+    // Une écriture refusée par R2 (une par seconde sur un même objet) est un conflit comme un autre : on relit.
+    const ecrit = await FICHES.ecrireSi(env, changer({ ...(valeur || {}) }), etag).catch((e) => {
+      console.error("fiches d'accès", e.message);
+      return false;
+    });
+    if (ecrit) return;
+  }
+  throw conflit();
+}
+
+/** Pour les tests : oublier ce qui a été lu. */
+export function oublierPersonnes() {
+  cache = { expire: 0, valeur: null };
+  dernierBon = null;
+  veilleSuivante = 0;
+}
+
+/** active, expiree ou revoquee. */
+export function etatDe(p, t = maintenant()) {
+  if (p.revoque) return "revoquee";
+  if (p.echeance && p.echeance <= t) return "expiree";
+  return "active";
+}
+const ouvre = (p, site, t) => etatDe(p, t) === "active" && p.sites.includes(site);
+const permanentSur = (p, site, t) => ouvre(p, site, t) && !p.echeance;
+
+/** Le mot de passe commun du site ouvre-t-il encore ? Oui tant que Greg ne l'a pas coupé. Coupé, il le reste, même
+ *  sans ACCES_SECRET : la gestion le signale alors sur la page Accès. */
+export async function motCommunActif(env, site) {
+  return (await lirePersonnes(env)).commun[site] !== false;
+}
+
+/** Au moins une personne peut entrer sur ce site : la page du mot de passe demande alors l'identifiant. */
+export async function personnesDuSite(env, site) {
+  if (!accesNominatifs(env)) return false;
+  const t = maintenant();
+  return Object.values((await lirePersonnes(env)).personnes).some((p) => ouvre(p, site, t));
+}
+
+// ─── Entrer ─────────────────────────────────────────────────────
+
+const macDe = async (env, id, p, fin) => (await hmac(env, `session:${id}:${p.ver}:${fin}:${p.hash}`)).slice(0, 40);
+
+/** La valeur du cookie d'une personne : son id, la version de ses sessions, leur fin et leur empreinte. */
+export async function jetonPersonne(env, id, p, t = maintenant()) {
+  const fin = Math.min(t + DUREE_JETON, p.echeance || Infinity);
+  return `${id}.${p.ver}.${fin}.${await macDe(env, id, p, fin)}`;
+}
+
+/** L'identifiant et le mot de passe saisis sur ce site : { id, jeton } si la personne y entre ; { id, bon: true } si
+ *  le mot de passe est le bon mais que l'accès n'ouvre pas ce site (pas ce site, expiré, révoqué) : ce n'est pas un
+ *  mot de passe refusé ; { id } pour un mauvais mot de passe ; {} pour un identifiant inconnu, ou sans ACCES_SECRET. */
+export async function connecterPersonne(env, site, identifiant, motDePasse) {
+  if (!accesNominatifs(env)) return {};
+  const cherche = await empreinteIdentifiant(env, identifiant);
+  const t = maintenant();
+  // L'état frais : un accès révoqué ou un mot de passe changé à l'instant ne doit plus ouvrir.
+  const { personnes } = await lirePersonnes(env, { frais: true });
+  let trouvee = null;
+  for (const [id, p] of Object.entries(personnes)) if (egal(p.ident, cherche)) trouvee = [id, p];
+  const bon = await verifierMotDePasse(String(motDePasse ?? ""), trouvee ? trouvee[1].hash : HASH_FICTIF);
+  if (!trouvee) return {};
+  if (!bon) return { id: trouvee[0] };
+  if (!ouvre(trouvee[1], site, t)) return { id: trouvee[0], bon: true };
+  return { id: trouvee[0], jeton: await jetonPersonne(env, trouvee[0], trouvee[1], t) };
+}
+
+/** Le cookie d'une personne, sur ce site : son id s'il ouvre encore, sinon null. */
+export async function personneDuJeton(env, site, jeton) {
+  const [id, ver, fin, mac, reste] = String(jeton || "").split(".");
+  if (reste !== undefined || !ID.test(id || "") || !/^\d{1,9}$/.test(ver || "") || !/^\d{1,12}$/.test(fin || "") || !mac) return null;
+  const t = maintenant();
+  if (Number(fin) <= t || Number(fin) > t + DUREE_JETON || !accesNominatifs(env)) return null;
+  const p = (await lirePersonnes(env)).personnes[id];
+  if (!p || p.ver !== Number(ver) || !ouvre(p, site, t)) return null;
+  return egal(await macDe(env, id, p, Number(fin)), mac) ? id : null;
+}
+
+/** Une entrée de plus pour cette personne sur ce site : dans D1 (gestion/compteurs.mjs), sinon dans R2 au mieux. Une
+ *  entrée qui ne se compte pas n'empêche jamais d'entrer. */
+export async function noterConnexion(env, id, site) {
+  try {
+    const t = maintenant();
+    if (connexionsEnBase(env)) return await noterConnexionBase(env, id, site, t);
+    if (!env.PHOTOS) return;
+    const ecrit = await modifierJson(env, CLE_CONNEXIONS, (toutes) => {
+      const avant = toutes[id] || { n: 0, premiere: t, derniere: 0, sites: {}, recentes: [] };
+      return { ...toutes, [id]: {
+        n: (avant.n || 0) + 1, premiere: avant.premiere || t, derniere: t,
+        sites: { ...avant.sites, [site]: ((avant.sites || {})[site] || 0) + 1 },
+        recentes: [...(Array.isArray(avant.recentes) ? avant.recentes : []), [t, site]].slice(-MAX_RECENTES),
+      } };
+    });
+    if (!ecrit) console.error("connexions : entrée non comptée");
+  } catch (e) {
+    console.error("connexions", e.message);
+  }
+}
+
+/** Les entrées de chacun, pour la gestion (D1, sinon R2). */
+async function lireConnexions(env) {
+  try {
+    if (connexionsEnBase(env)) return await connexionsBase(env, MAX_RECENTES);
+    return (await lireJson(env, CLE_CONNEXIONS)).valeur || {};
+  } catch (e) {
+    console.error("connexions", e.message);
+    return {};
+  }
+}
+
+/** L'avis d'une entrée, au plus un par personne et par site toutes les dix minutes. */
+export async function prevenirConnexion(env, id, site) {
+  const [n] = await ajouter(env, [`c:${id}:${site}`], AVIS_CONNEXION);
+  if (n !== 1) return false;
+  return prevenir(env, { evenement: "connexion", id, site });
+}
+
+// ─── Les essais ─────────────────────────────────────────────────
+
+// Une adresse IPv6 se compte par son préfixe /64 : un abonné en a souvent des milliers, toutes dans le même /64.
+export function adresseDe(request) {
+  const brute = String(request.headers.get("CF-Connecting-IP") || "inconnue").trim().toLowerCase();
+  if (!brute.includes(":")) return brute;
+  const [tete, queue] = brute.split("::");
+  const a = tete ? tete.split(":") : [], b = queue !== undefined && queue ? queue.split(":") : [];
+  const groupes = queue === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b];
+  return groupes.slice(0, 4).map((g) => (g || "0").replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+const hache = async (env, genre, texte) => (await hmac(env, `essai-${genre}:${texte}`)).slice(0, 24);
+async function clesEssai(request, env, identifiant) {
+  const hi = await hache(env, "identifiant", normaliserIdentifiant(identifiant));
+  const ha = await hache(env, "adresse", adresseDe(request));
+  return { hi: "i:" + hi, ha: "a:" + ha, hp: "p:" + (await hache(env, "paire", `${hi}:${ha}`)) };
+}
+// Le ralentissement d'un identifiant, toutes adresses confondues, à partir du troisième échec : 200 ms de plus par
+// échec, trois secondes au plus. Il retarde la réponse, bonne ou mauvaise : il ne ferme jamais la porte au bon mot de
+// passe, mais rend un essai à la chaîne lent.
+const RALENTI_PAS = 200;
+const RALENTI_MAX = 3000;
+export const ralentissement = (echecs) => Math.min(RALENTI_MAX, Math.max(0, echecs - 2) * RALENTI_PAS);
+
+/** Un essai de plus pour cette paire (identifiant, adresse) et cette adresse, compté avant la vérification
+ *  (gestion/compteurs.mjs, une seule écriture atomique) : rend la réservation, à rendre par libererEssaiPersonne si
+ *  l'essai n'est pas un échec, ou null si la porte est fermée à ce visiteur. Attend d'abord le ralentissement de
+ *  l'identifiant. */
+export async function reserverEssaiPersonne(request, env, identifiant) {
+  const cles = await clesEssai(request, env, identifiant);
+  const [[paire, adresse], echecs] = await Promise.all([ajouter(env, [cles.hp, cles.ha], FENETRE), lireNombre(env, cles.hi, FENETRE)]);
+  const attente = ralentissement(echecs);
+  if (attente) await new Promise((ok) => setTimeout(ok, attente));
+  if (paire > PAR_PAIRE || adresse > PAR_ADRESSE) return null;
+  return cles;
+}
+
+/** L'essai réservé n'était pas un échec (la personne entre, ou son mot de passe était le bon) : il ne compte plus. */
+export async function libererEssaiPersonne(env, cles) {
+  if (!cles?.hp) return;
+  await retirer(env, [cles.hp, cles.ha], FENETRE);
+}
+
+/** Un mot de passe refusé pour cet identifiant, toutes adresses confondues (l'essai, lui, est déjà compté) : rend le
+ *  nombre d'échecs de l'identifiant dans la fenêtre. */
+export async function noterEchecPersonne(env, cles) {
+  if (!cles?.hi) return 0;
+  return (await ajouter(env, [cles.hi], FENETRE))[0];
+}
+
+// ─── Prévenir Greg ──────────────────────────────────────────────
+
+/** Un avis à Greg sur WhatsApp, par Alix : une entrée (connexion), la veille d'une échéance (veille), trois échecs sur
+ *  un identifiant (echecs). Le site ne connaît pas les noms (Marbella et Dubaï n'ont pas GESTION_SECRET) : il envoie
+ *  l'id, qu'Alix retrouve dans la gestion. Par le socle (Alix y répond depuis le 16.11.2026) ; sans socle réglé,
+ *  rien ne part. Le socle répond 502 quand il n'a pas pu l'envoyer (rien n'est noté « vu » là-bas) : sur un 502 ou
+ *  une erreur réseau, un second essai, court, une seule fois (toujours après la réponse, dans le waitUntil). Un avis
+ *  qui ne part pas est noté dans les journaux, et n'empêche jamais rien. */
+const REESSAI_AVIS = 300;
+export async function prevenir(env, avis) {
+  const corps = { ...avis, t: avis.t || maintenant() };
+  if (!socle(env)) {
+    console.error("avis accès : socle non réglé");
+    return false;
+  }
+  for (let essai = 0; essai < 2; essai++) {
+    if (essai) await new Promise((ok) => setTimeout(ok, REESSAI_AVIS));
+    try {
+      const r = await versSocle(env, "acces", corps);
+      if (r.ok) return true;
+      console.error("avis accès, socle", r.status);
+      if (r.status !== 502 && r.status !== 503) return false; // 503 : la porte ne joint pas le conteneur (réveil)
+    } catch (e) {
+      console.error("avis accès", e.message);
+    }
+  }
+  return false;
+}
+
+// Une fois par isolat et par dix minutes au plus : les accès éphémères qui finissent dans les 24 heures, et dont
+// l'avis n'est pas encore parti. Seulement ceux qui duraient plus de 24 heures quand leur échéance a été posée (créés
+// ou prolongés) : un accès de 24 heures ne s'annonce pas « la veille » dès sa création. L'avis est noté avant de
+// partir, dans D1 (gestion/compteurs.mjs, une écriture atomique : un seul site l'envoie) ; s'il ne part pas, la note
+// est retirée et il repart au prochain passage. Le socle lance aussi ce passage, toutes les heures, en lisant la
+// liste des accès (GET /personnes).
+let veilleSuivante = 0;
+export async function veillerEcheances(env, site) {
+  if (Date.now() < veilleSuivante) return;
+  veilleSuivante = Date.now() + 10 * 60 * 1000;
+  try {
+    const t = maintenant();
+    const proches = Object.entries((await lirePersonnes(env)).personnes)
+      .filter(([, p]) => etatDe(p, t) === "active" && p.echeance && p.echeance - t <= VEILLE && p.echeance - (p.depuis || 0) > VEILLE);
+    for (const [id, p] of proches) {
+      const cle = `v:${id}:${p.echeance}`;
+      const [n] = await ajouter(env, [cle], 2 * VEILLE);
+      if (n !== 1) continue;
+      if (!(await prevenir(env, { evenement: "veille", id, site, echeance: p.echeance }))) await retirer(env, [cle], 2 * VEILLE);
+    }
+  } catch (e) {
+    console.error("veille des accès", e.message);
+  }
+}
+
+// ─── La gestion ──────────────────────────────────────────────────
+
+/** Le mot de passe de la fiche qui ouvre cet accès : celui dont le hash est celui de l'accès (le mot de passe rangé,
+ *  ou celui en attente quand l'accès a été écrit sans que la fiche soit mise au propre), sinon null. */
+function motDePasseQuiOuvre(fiche, p) {
+  if (!fiche) return null;
+  for (const c of [fiche.attente, fiche]) if (c?.mdp && c.hash && egal(c.hash, p.hash)) return c.mdp;
+  return null;
+}
+/** La fiche, son mot de passe en attente rangé au propre s'il est celui de l'accès (l'accès a été écrit). Sinon
+ *  l'attente reste : l'accès est peut-être en train de s'écrire ; elle ne sera jamais redonnée tant que son hash
+ *  n'est pas celui de l'accès. */
+function ranger(fiche, p) {
+  if (!fiche?.attente || !fiche.attente.hash || !egal(fiche.attente.hash, p.hash)) return fiche || {};
+  const { attente, ...reste } = fiche;
+  return { ...reste, mdp: attente.mdp, hash: attente.hash, change: attente.change || reste.change };
+}
+
+const nouvelId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (o) => o.toString(16).padStart(2, "0")).join("");
+const IDENTIFIANT = /^[a-z0-9][a-z0-9._@-]{1,63}$/;
+
+function erreurIdentifiant(s) {
+  if (!IDENTIFIANT.test(normaliserIdentifiant(s))) return "Identifiant de 2 à 64 caractères : lettres, chiffres, point, tiret, @.";
+  return null;
+}
+function erreurSites(sites) {
+  if (!Array.isArray(sites) || !sites.length || sites.some((s) => !SITES_PERSONNES.includes(s))) return "Choisissez au moins un site.";
+  return null;
+}
+/** null pour un accès permanent ; sinon une échéance en secondes, dans le futur et à moins de cinq ans. */
+function lireEcheance(v) {
+  if (v === null) return { echeance: null };
+  const t = maintenant();
+  if (!Number.isInteger(v) || v <= t) return { erreur: "L'échéance doit être dans le futur." };
+  if (v > t + ECHEANCE_MAX) return { erreur: "Une échéance à plus de cinq ans : choisissez un accès permanent." };
+  return { echeance: v };
+}
+
+/** Ce que la gestion montre d'une personne : jamais son hash ni son mot de passe. */
+function vue(id, p, fiche = {}, c = {}) {
+  const t = maintenant();
+  const recentes = (Array.isArray(c.recentes) ? c.recentes : []).filter((x) => Array.isArray(x) && Number.isInteger(x[0]));
+  return {
+    id, nom: fiche.nom || "", identifiant: fiche.identifiant || "", sites: p.sites,
+    type: p.echeance ? "ephemere" : "permanent", echeance: p.echeance, etat: etatDe(p, t), revoque: p.revoque,
+    cree: fiche.cree || null, change: fiche.change || null,
+    connexions: c.n || 0, derniere: c.derniere || null, sept: recentes.filter(([x]) => x > t - 7 * 24 * 3600).length,
+    recentes: recentes.slice(-10).reverse(),
+  };
+}
+
+// Sur un site dont le mot de passe commun est coupé, il reste toujours un accès permanent : sans lui, la fin du dernier
+// accès éphémère fermerait le site à tout le monde, sans un signe. Révoquer, supprimer, rendre éphémère ou retirer de
+// ce site le dernier accès permanent est refusé.
+const DERNIER = "C'est le dernier accès permanent de ce site : rétablissez d'abord le mot de passe commun.";
+function dernierAcces(avant, id, neuve) {
+  const t = maintenant();
+  const permanents = (personnes, s) => Object.values(personnes).filter((p) => permanentSur(p, s, t)).length;
+  const apres = { ...avant.personnes };
+  if (neuve) apres[id] = neuve;
+  else delete apres[id];
+  return SITES_PERSONNES.some((s) => avant.commun[s] === false && permanents(avant.personnes, s) > 0 && permanents(apres, s) === 0);
+}
+
+/** Fermer une porte ou donner un mot de passe neuf au site (gestion/actions.mjs) : son mot de passe commun ouvre de
+ *  nouveau. */
+export async function retablirCommun(env, site) {
+  if (!SITES_PERSONNES.includes(site)) return;
+  for (let essai = 0; essai < 3; essai++) {
+    const { valeur, etag } = await lireEtat(env);
+    if (valeur.commun[site] !== false) return;
+    const commun = { ...valeur.commun };
+    delete commun[site];
+    try {
+      await ecrirePersonnes(env, { ...valeur, commun }, etag);
+      return;
+    } catch (e) {
+      if (e.statut !== 409) throw e;
+    }
+  }
+  throw conflit();
+}
+
+/** L'état du mot de passe commun des trois sites, pour Réglages : { geneve: true, … }. */
+export async function etatCommun(env) {
+  const { commun } = await lirePersonnes(env);
+  return Object.fromEntries(SITES_PERSONNES.map((s) => [s, commun[s] !== false]));
+}
+
+export const relevantDesPersonnes = (route) => route === "/personnes"
+  || /^\/personnes\/(?:[0-9a-f]{12}(?:\/mot-de-passe)?|commun\/[a-z]+)$/.test(route);
+
+// Ce qu'Alix peut changer d'un accès : prolonger (une échéance), révoquer.
+const PAR_ALIX = new Set(["echeance", "revoque"]);
+
+/** Les routes de la gestion. `json` vient de serveur.mjs, passé par actions.mjs (pas d'import circulaire). */
+export async function personnesRoute(request, env, route, session, json, { attendre = () => {} } = {}) {
+  if (session.role !== "admin") return json({ erreur: "Réservé à l'administrateur de l'agence." }, 403);
+  const alix = session.via === "alix";
+  const dansLaGestion = () => json({ erreur: "Cela se fait dans la gestion." }, 403);
+  const methode = request.method;
+  try {
+    const { valeur: avant, etag } = await lireEtat(env);
+
+    if (route === "/personnes" && methode === "GET") {
+      const fiches = (await FICHES.lire(env)) || {};
+      const connexions = await lireConnexions(env);
+      const personnes = Object.entries(avant.personnes).map(([id, p]) => vue(id, p, ranger(fiches[id], p), (connexions || {})[id]))
+        .sort((a, b) => (a.etat === "active" ? 0 : 1) - (b.etat === "active" ? 0 : 1) || a.nom.localeCompare(b.nom, "fr"));
+      attendre(veillerEcheances(env, "geneve"));
+      return json({ personnes, commun: Object.fromEntries(SITES_PERSONNES.map((s) => [s, avant.commun[s] !== false])),
+        ...(accesNominatifs(env) ? {} : { erreur: fermes().message }) });
+    }
+
+    const mdp = /^\/personnes\/([0-9a-f]{12})\/mot-de-passe$/.exec(route);
+    if (mdp && methode === "GET") {
+      const p = avant.personnes[mdp[1]];
+      if (!p) return json({ erreur: "Accès introuvable." }, 404);
+      const motDePasse = motDePasseQuiOuvre(((await FICHES.lire(env)) || {})[mdp[1]], p);
+      if (!motDePasse) return json({ erreur: "Ce mot de passe ne se relit pas : changez-le." }, 404);
+      return json({ motDePasse });
+    }
+
+    // Créer un accès, changer son mot de passe ou couper le mot de passe commun demandent ACCES_SECRET : sans lui,
+    // aucun accès nominatif n'ouvre sur les sites.
+    if (route === "/personnes" && methode === "POST" && !accesNominatifs(env)) throw fermes();
+
+    let corps = null;
+    if (methode !== "DELETE") {
+      corps = await request.json().catch(() => null);
+      if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
+    }
+
+    const commun = /^\/personnes\/commun\/([a-z]+)$/.exec(route);
+    if (commun && methode === "PUT") {
+      if (alix) return dansLaGestion();
+      const site = commun[1];
+      if (!SITES_PERSONNES.includes(site)) return json({ erreur: "Site inconnu." }, 404);
+      if (typeof corps.actif !== "boolean") return json({ erreur: "Requête illisible." }, 400);
+      if (!corps.actif && !accesNominatifs(env)) throw fermes();
+      const t = maintenant();
+      if (!corps.actif && !Object.values(avant.personnes).some((p) => permanentSur(p, site, t))) {
+        return json({ erreur: "Créez d'abord un accès permanent pour ce site." }, 409);
+      }
+      const apres = { ...avant, commun: { ...avant.commun } };
+      if (corps.actif) delete apres.commun[site];
+      else apres.commun[site] = false;
+      await ecrirePersonnes(env, apres, etag);
+      return json({ ok: true, site, actif: corps.actif });
+    }
+
+    if (route === "/personnes" && methode === "POST") {
+      const genere = corps.motDePasse == null || corps.motDePasse === "";
+      const motDePasse = genere ? genererMotDePasseAcces() : corps.motDePasse;
+      const faute = erreurIdentifiant(corps.identifiant) || erreurMotDePasseAcces(motDePasse) || erreurSites(corps.sites);
+      if (faute) return json({ erreur: faute }, 400);
+      const nom = String(corps.nom ?? "").trim().slice(0, 80);
+      if (!nom) return json({ erreur: "Indiquez le nom de la personne." }, 400);
+      const { echeance, erreur } = lireEcheance(corps.echeance ?? null);
+      if (erreur) return json({ erreur }, 400);
+      if (Object.keys(avant.personnes).length >= MAX_PERSONNES) return json({ erreur: "Trop d'accès : supprimez-en un d'abord." }, 409);
+      const ident = await empreinteIdentifiant(env, corps.identifiant);
+      if (Object.values(avant.personnes).some((p) => p.ident === ident)) return json({ erreur: "Cet identifiant existe déjà." }, 409);
+      let id = nouvelId();
+      while (avant.personnes[id]) id = nouvelId();
+      const t = maintenant();
+      const p = { ident, hash: await fabriquerHash(motDePasse), sites: [...new Set(corps.sites)], echeance, depuis: echeance ? t : null, revoque: null, ver: 0 };
+      const fiche = { nom, identifiant: normaliserIdentifiant(corps.identifiant), mdp: motDePasse, hash: p.hash, cree: t, change: t };
+      // Le coffre d'abord : un accès qui ouvre sans nom dans la gestion serait un accès qu'on ne voit pas. Une fiche
+      // restée seule (l'écriture des accès refusée) ne s'affiche nulle part, et s'efface ici quand elle le peut.
+      await modifierFiches(env, (fiches) => ({ ...fiches, [id]: fiche }));
+      try {
+        await ecrirePersonnes(env, { ...avant, personnes: { ...avant.personnes, [id]: p } }, etag);
+      } catch (e) {
+        await modifierFiches(env, (fiches) => { delete fiches[id]; return fiches; }).catch(() => {});
+        throw e;
+      }
+      return json({ ok: true, personne: vue(id, p, fiche), ...(genere ? { motDePasse } : {}) }, 201);
+    }
+
+    const une = /^\/personnes\/([0-9a-f]{12})$/.exec(route);
+    if (une) {
+      const id = une[1], p = avant.personnes[id];
+      if (methode === "DELETE") {
+        if (alix) return dansLaGestion();
+        // L'accès d'abord (il n'ouvre plus rien), puis sa fiche et son historique. Un DELETE repris après un échec
+        // entre les deux trouve l'accès déjà parti : il finit le ménage au lieu de répondre 404.
+        if (p) {
+          if (dernierAcces(avant, id, null)) return json({ erreur: DERNIER }, 409);
+          const { [id]: _p, ...personnes } = avant.personnes;
+          await ecrirePersonnes(env, { ...avant, personnes }, etag);
+        }
+        let restait = false;
+        await modifierFiches(env, (fiches) => { restait = id in fiches; delete fiches[id]; return fiches; });
+        if (connexionsEnBase(env)) {
+          if (await effacerConnexionsBase(env, id)) restait = true;
+        }
+        const ecrit = !env.PHOTOS || await modifierJson(env, CLE_CONNEXIONS, (toutes) => {
+          if (!(id in toutes)) return undefined;
+          restait = true;
+          const { [id]: _c, ...restes } = toutes;
+          return restes;
+        });
+        if (!ecrit) throw conflit();
+        if (!p && !restait) return json({ erreur: "Accès introuvable." }, 404);
+        return json({ ok: true });
+      }
+      if (!p) return json({ erreur: "Accès introuvable." }, 404);
+      if (methode !== "PUT") return json({ erreur: "Requête illisible." }, 400);
+      if (alix && (Object.keys(corps).some((k) => !PAR_ALIX.has(k)) || corps.revoque === false)) return dansLaGestion();
+      const neuve = { ...p };
+      const change = {};
+      let attente = null;
+      if (corps.motDePasse != null) {
+        if (!accesNominatifs(env)) throw fermes();
+        const faute = erreurMotDePasseAcces(corps.motDePasse);
+        if (faute) return json({ erreur: faute }, 400);
+        neuve.hash = await fabriquerHash(corps.motDePasse);
+        neuve.ver = p.ver + 1;
+        attente = { mdp: corps.motDePasse, hash: neuve.hash };
+      }
+      if ("echeance" in corps) {
+        const { echeance, erreur } = lireEcheance(corps.echeance);
+        if (erreur) return json({ erreur }, 400);
+        neuve.echeance = echeance;
+        neuve.depuis = echeance ? maintenant() : null;
+      }
+      if (corps.sites != null) {
+        const faute = erreurSites(corps.sites);
+        if (faute) return json({ erreur: faute }, 400);
+        neuve.sites = [...new Set(corps.sites)];
+      }
+      if (corps.nom != null) {
+        const nom = String(corps.nom).trim().slice(0, 80);
+        if (!nom) return json({ erreur: "Indiquez le nom de la personne." }, 400);
+        change.nom = nom;
+      }
+      // Révoquer ou rétablir change la version : les sessions ouvertes avant se ferment, même rétablies.
+      if (typeof corps.revoque === "boolean" && corps.revoque !== !!p.revoque) {
+        neuve.revoque = corps.revoque ? maintenant() : null;
+        neuve.ver = neuve.ver + 1;
+      }
+      if (dernierAcces(avant, id, neuve)) return json({ erreur: DERNIER }, 409);
+      // La fiche d'abord, en une seule écriture (R2 n'en accepte qu'une par seconde sur un même objet) : le nom, et un
+      // mot de passe neuf rangé « en attente » avec son hash, à côté de l'ancien. Puis l'accès. Quelle que soit
+      // l'écriture qui bute, la gestion ne redonne que le mot de passe dont le hash est celui de l'accès
+      // (motDePasseQuiOuvre) : jamais un mot de passe qui n'ouvre pas. L'attente est rangée au propre à l'écriture
+      // suivante de la fiche (ranger).
+      let fiche = null;
+      if (attente || Object.keys(change).length) {
+        await modifierFiches(env, (fiches) => {
+          fiches[id] = { ...ranger(fiches[id], p), ...change, ...(attente ? { attente: { ...attente, change: maintenant() } } : {}) };
+          fiche = fiches[id];
+          return fiches;
+        });
+      }
+      await ecrirePersonnes(env, { ...avant, personnes: { ...avant.personnes, [id]: neuve } }, etag);
+      fiche = fiche || ((await FICHES.lire(env)) || {})[id];
+      const connexions = await lireConnexions(env);
+      return json({ ok: true, personne: vue(id, neuve, ranger(fiche, neuve), (connexions || {})[id]) });
+    }
+    return json({ erreur: "Requête illisible." }, 400);
+  } catch (e) {
+    return json({ erreur: e.statut ? e.message : "Les accès sont illisibles." }, e.statut || 500);
+  }
+}

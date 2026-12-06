@@ -340,6 +340,45 @@ renvoient rien.
       défaut — mais fermé à tout le monde, y compris au prospect à qui le mot de
       passe a été communiqué. Cloudflare → Pages → `myproperties-preview` →
       Settings → Environment variables → Production, en cochant « Encrypt ».
+- [ ] **Régler `ACCES_SECRET` avant la mise en ligne des accès nominatifs
+      (§17).** Un secret d'au moins 32 caractères, le même sur les trois
+      projets Pages (`myproperties-preview`, `fsp-marbella`, `fsp-dubai`) :
+      `npx wrangler pages secret put ACCES_SECRET --project-name <projet>`,
+      puis redéployer. Sans lui, aucun identifiant n'est demandé ni n'ouvre, et
+      le mot de passe commun ouvre comme avant, sauf sur un site où Greg l'a
+      coupé : celui-là reste fermé, et la page Accès de la gestion le dit en
+      tête. Le changer plus tard ferme toutes les sessions et rend les accès
+      créés inutilisables : il faut les recréer.
+- [ ] **Lier une base D1 `COMPTEURS` aux trois projets Pages (proposition,
+      Julien la règle).** Les compteurs des accès nominatifs (§17) n'ont pas
+      leur place dans R2, qui n'accepte qu'une écriture par seconde sur un
+      même objet. Une seule base, la même sur `myproperties-preview`,
+      `fsp-marbella` et `fsp-dubai` : `npx wrangler d1 create
+      fsp-acces-compteurs`, puis Cloudflare → Pages → chaque projet → Settings
+      → Bindings → D1 database, nom `COMPTEURS`, en Production, puis
+      redéployer. Les tables se créent seules à la première requête
+      (`gestion/compteurs.mjs`). Rien dans le dépôt ne montre qu'une liaison
+      D1 existe déjà sur ces projets. Sans elle, les compteurs restent en
+      mémoire, propres à chaque isolat du Worker : la porte reste ouverte au
+      bon mot de passe, mais un essai à la chaîne réparti sur plusieurs isolats
+      est moins bien compté, et les entrées de chacun retournent dans R2
+      (`acces/personnes-connexions.json`), au mieux.
+- [ ] **Essayer `If-None-Match: *` de R2 sur un bucket de test, jamais sur
+      `PHOTOS`.** La première écriture des objets des accès (et des fiches,
+      `coffre.mjs`, et des essais des biens, `essais.mjs`) compte sur
+      `onlyIf: new Headers({ "If-None-Match": "*" })` (« seulement s'il
+      n'existe pas »), que les tests simulent sans l'avoir vu sur le vrai R2.
+      Un essai court : `npx wrangler r2 bucket create fsp-essai-onlyif`, un
+      Worker d'une vingtaine de lignes lié à ce bucket qui fait deux
+      `put("x", "a", { onlyIf: new Headers({ "If-None-Match": "*" }) })` de
+      suite et rend leurs résultats,
+      lancé par `npx wrangler dev --remote`. Attendu : un objet la première
+      fois, `null` la seconde. Puis `npx wrangler r2 bucket delete
+      fsp-essai-onlyif`. Rien en production.
+- [ ] **Proposer à Julien une règle de limite de débit (WAF) sur
+      `POST /__acces`** des trois domaines, en plus des compteurs des essais :
+      par exemple 20 requêtes par minute et par adresse IP, blocage 10
+      minutes. Rien n'est configuré.
 - [ ] **Déclarer `langue_site`** comme dimension personnalisée dans GA4
       (Admin › Définitions personnalisées). Les données partent déjà.
 - [ ] **Savoir que le `robots.txt` servi n'est pas celui du dépôt.** Cloudflare
@@ -699,6 +738,122 @@ remettre d'un second clic, avec un mot de passe qu'il change dans la gestion.
 - **Les portes d'abord** : sur le .ch, le cadenas ne répond qu'à qui a passé
   la porte du site ; sur Marbella et Dubaï fermés par Greg, pareil.
 - Tests : `tests/cadenas.test.mjs`.
+
+## 17. Les accès nominatifs (les trois sites)
+
+Greg, vocal du 06.12.2026 : un identifiant et un mot de passe par personne, pour
+Genève, Marbella et Dubaï ; la fréquence de connexion de chacune ; changer un
+mot de passe quand il veut ; un accès permanent (un avocat le garde) ou
+éphémère : 24 heures, 7 jours ou jusqu'à une date précise. Être prévenu de
+chaque connexion. Tout dans la gestion ou par Alix, sans redéployer.
+
+- **La gestion** : menu « Sites », « Accès » (sur téléphone, « Plus », « Accès
+  aux sites »), administrateur seulement (`gestion/app/acces.js`). La liste se
+  relit à chaque arrivée sur la page. Une ligne par personne : nom,
+  identifiant, sites, « Permanent » ou l'échéance, dernière connexion et son
+  site, nombre de connexions ; en dépliant, les entrées d'avant (date et site)
+  et le nombre des 7 derniers jours s'il diffère du total. Gestes : Nouveau,
+  Mot de passe (relu, à copier, ou Changer), Modifier (nom, sites, durée),
+  Révoquer, Rétablir, Supprimer. Le texte copié : les adresses des sites,
+  « Username: … », « Password: … », en anglais comme la page d'entrée.
+- **Le mot de passe** : 16 signes parmi 32 (sans l ni 1, o ni 0), en quatre
+  groupes, soit 80 bits (`genererMotDePasseAcces`, le même dans la gestion) ;
+  douze caractères au moins pour un mot de passe saisi, et pas un des plus
+  courants (une courte liste, ou moins de quatre signes différents).
+- **Le stockage** (`gestion/personnes.mjs`), dans R2 (`PHOTOS`, déjà lié aux
+  trois projets), sous `acces/` que le worker ne sert jamais :
+  `personnes.json`, lu par les trois sites, ne porte que l'empreinte HMAC
+  (`ACCES_SECRET`) de l'identifiant, l'empreinte PBKDF2 salée du mot de passe
+  (`signature.mjs`), les sites, l'échéance et le moment où elle a été posée,
+  la révocation et la version des sessions ; `personnes-fiches.json`, chiffré
+  (`coffre.mjs`, `GESTION_SECRET`, gestion seule), le nom, l'identifiant et le
+  mot de passe avec son hash, pour le redonner : un mot de passe neuf y est
+  rangé « en attente » avant d'écrire l'accès, et la gestion ne redonne que
+  celui dont le hash est celui de l'accès, jamais un mot de passe qui n'ouvre
+  pas. Un changement de mot de passe n'écrit la fiche qu'une fois : le mot
+  de passe neuf y attend ; la gestion le lit déjà comme rangé, et il l'est
+  dans la fiche au changement suivant. Chaque écriture dans R2 est conditionnelle (etag, ou
+  « absent » pour la première) : la gestion répond 409 « réessayez » sur un
+  conflit. Un objet des accès illisible : la
+  gestion répond 503 sans rien écrire ; les sites gardent la dernière valeur
+  lue, sinon coupent tout (commun compris). Un `personnes.json` illisible
+  n'empêche ni de donner un mot de passe neuf à un site ni de le fermer.
+  Supprimer efface l'accès d'abord, puis la fiche et l'historique ; un DELETE
+  repris finit le ménage. Marbella et Dubaï vérifient sans `GESTION_SECRET`,
+  avec `ACCES_SECRET` seul.
+- **Les compteurs** (`gestion/compteurs.mjs`), hors de R2, qui n'accepte
+  qu'une écriture par seconde sur un même objet : dans D1, par la liaison
+  `COMPTEURS` (§6, proposée, pas encore réglée), une ligne par compteur mise
+  à jour en une requête. Les essais (hachés en HMAC), les échecs par
+  identifiant, les avis de connexion et de la veille déjà partis, et les
+  entrées de chacun (nombre, première et dernière, par site, les 50
+  dernières). Sans la liaison, ou si D1 ne répond pas, un repli en mémoire
+  propre à chaque isolat, noté dans les journaux, et les entrées retournent
+  dans `personnes-connexions.json` de R2, au mieux.
+- **`ACCES_SECRET`** : la clé des empreintes d'identifiant, des essais et du
+  cookie, la même sur les trois projets (§6). Sans elle, les accès nominatifs
+  restent fermés : aucun identifiant demandé, aucun n'ouvre, la gestion n'en
+  crée pas (503) et le mot de passe commun ouvre comme avant, sauf sur un
+  site où il est coupé : celui-là reste fermé, on ne peut plus en couper
+  d'autre, et la page Accès le dit en tête.
+- **L'entrée** (`_worker.js`) : dès qu'une personne a un accès actif au site,
+  la page du mot de passe montre « Username » avant « Password » (16 px d'air
+  entre les deux sur ordinateur) ; après une erreur, l'identifiant reste dans
+  son champ. Le cookie `mp_personne` vaut `id.version.fin.mac` (le mac, un
+  HMAC par `ACCES_SECRET` de ces valeurs et du hash du mot de passe : qui lit R2
+  ne le fabrique pas) : la session de 5 minutes se
+  prolonge à chaque page, jamais au-delà de 12 heures ni de l'échéance ;
+  changer le mot de passe, révoquer, rétablir ou laisser expirer ferme les
+  sessions ouvertes (10 secondes au plus, le cache). Chaque essai est compté
+  avant d'être vérifié : cinq échecs en quinze minutes sur un identifiant
+  depuis une adresse, ou dix depuis une adresse, ferment l'entrée par
+  identifiant à cette paire ou à cette adresse. Une adresse IPv6 compte par
+  son préfixe /64. Jamais à l'identifiant pour tous : un tiers qui connaît le
+  nom ne ferme pas la porte à la bonne personne. Les échecs d'un
+  identifiant, toutes adresses confondues, ralentissent chaque réponse à
+  partir du troisième : 200 ms de plus par échec, 3 secondes au plus, le bon
+  mot de passe passe toujours. Aucun plafond global. Le bon mot de passe d'un
+  accès qui n'ouvre pas ce site (autre site, expiré, révoqué), ou le mot de
+  passe commun du site, ne compte pas comme un échec ; le premier est refusé
+  avec le même message.
+- **Les avis à Greg** : à une entrée (au plus un par personne et par site
+  toutes les dix minutes), la veille de la fin d'un accès
+  éphémère qui durait plus de 24 heures quand son échéance a été posée (créé
+  ou prolongé ; vérifiée en passant, à une entrée, une page servie ou une
+  lecture de la liste par le socle, au plus une fois par dix minutes et par
+  isolat ; le socle la lit toutes les heures dans la branche `greg-acces-socle`
+  de megga-agents, pas encore fusionnée), au troisième échec écrit sur un
+  identifiant qui existe, toutes adresses confondues. Le site envoie `{evenement, id, site, t}` au socle MEGGA
+  (`versSocle(env, "acces", …)`, route `POST /site/<client>/acces` de la
+  porte), où Alix répond depuis le 16.11.2026 ; le socle retrouve le nom dans
+  la gestion et écrit à Greg. Sans `SOCLE_URL` et `SOCLE_SITE_CLE`, rien ne
+  part. Sur un 502 du socle (avis non parti) ou une erreur réseau, un second
+  essai court, une seule fois, après la réponse ; une veille qui ne part pas
+  n'est pas gardée notée et repart au passage suivant. Un avis qui échoue
+  n'empêche jamais d'entrer.
+- **Alix** (socle MEGGA, dépôt megga-agents, `packs/immobilier/acces.py`) :
+  lister, créer, redonner le mot de passe, prolonger, révoquer, avec les
+  droits du compte du numéro (administrateur) ; créer, prolonger et révoquer
+  après un oui. Le mot de passe part seul dans la conversation. Modifier,
+  rétablir, supprimer et couper le mot de passe commun restent à la gestion.
+  L'ancien Worker `fourseasons-alix` ne reçoit plus rien et n'est pas touché.
+- **Le mot de passe commun** (`MYPROPERTIES_ACCES` ou celui de la gestion pour
+  Genève, celui de la porte pour Marbella et Dubaï) reste un secours :
+  identifiant vide, ou après un identifiant, il ouvre comme avant. Greg le coupe site par site (section
+  « Mot de passe commun » de la page Accès, pour les sites fermés seulement),
+  si un accès permanent ouvre ce site ; révoquer, supprimer, rendre éphémère ou
+  retirer de ce site le dernier accès permanent est alors refusé, et la page
+  signale un site coupé sans accès actif. Fermer un site (gestion ou Alix) ou
+  lui donner un mot de passe neuf rétablit son mot de passe commun, une fois
+  le mot de passe du site écrit ; tant qu'il est coupé, Réglages dit « Coupé »
+  au lieu du mot de passe à donner aux visiteurs, avec « Générer » à côté.
+  Couper demande une confirmation.
+- Les biens hors marché et le verrou des fiches gardent leur propre mot de
+  passe et leur compteur (`gestion/essais.mjs`, écriture conditionnelle aussi).
+  Marbella et Dubaï ouverts au public ne demandent rien : les accès nominatifs
+  servent quand Greg les ferme (§11, §12).
+- Tests : `tests/personnes.test.mjs` ; l'écran sur téléphone dans
+  `tests/gestion-telephone.test.mjs`.
 
 ## 8. La gestion des annonces (`/gestion/`)
 

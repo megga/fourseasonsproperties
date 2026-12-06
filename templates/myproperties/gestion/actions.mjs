@@ -39,6 +39,7 @@
 //   GET    /api/gestion/annonces/<slug>/acces     {prive, motDePasse, verrou: {actif, motDePasse}} : les mots de passe du bien
 //   PUT    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} → bien privé ou public, son mot de passe
 //   …/clients, …/annonces/<slug>/prive            recherches des clients, propriétaire et partage (gestion/clients.mjs)
+//   …/personnes                                   les accès nominatifs aux trois sites (gestion/personnes.mjs)
 //
 // Les mots de passe : Alix lit celui d'un bien privé, pour le courtier du bien
 // ou un admin, afin de le joindre au message à transférer à un client ; depuis
@@ -72,6 +73,7 @@ import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrine
 import { clientsRoute, oublierProprietaire, relevantDesClients } from "./clients.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
+import { etatCommun, personnesRoute, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
 import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
 import { completerAnglais } from "./traduction.mjs";
 
@@ -87,6 +89,19 @@ const AVEC_R2 = [CHEMIN_DONNEES, CHEMIN_R2];
 const FICHIERS_PAR_ENVOI = 25;
 const POIDS_ENVOI = 95 * 1024 * 1024; // sous la limite de 100 Mo d'une requête chez Cloudflare
 
+/** Le mot de passe commun d'un site rétabli, après qu'on lui a donné un mot de passe neuf ou qu'on l'a fermé : jamais
+ *  avant, sinon un échec de l'écriture suivante rétablirait l'ancien. Le geste ne dépend pas de acces/personnes.json :
+ *  illisible, ou changé au même instant, le mot de passe commun reste coupé (noté dans les journaux) et Réglages le
+ *  montre « Coupé ». Sans R2 (essais locaux), rien à rétablir. */
+async function rouvrirCommun(env, site) {
+  if (!env.PHOTOS) return;
+  try {
+    await retablirCommun(env, site);
+  } catch (e) {
+    console.error("mot de passe commun non rétabli", site, e.message);
+  }
+}
+
 export async function actions(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
   // Un bien renommé (gestion/renommes.mjs) : appelé sous son ancien slug (Alix, une gestion restée ouverte), il répond
@@ -99,6 +114,8 @@ export async function actions(request, env, route, config, session, github, atte
   if (relevantDAlix(route)) return alixRoute(request, env, route, session);
   // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).
   if (relevantDesReglages(route)) return reglagesRoute(request, env, session, traduire);
+  // Les accès nominatifs aux sites, un identifiant et un mot de passe par personne (Greg, 06.12.2026).
+  if (relevantDesPersonnes(route)) return personnesRoute(request, env, route, session, json, { attendre });
 
   if (route === "/acces" || route === "/acces/site" || route === "/acces/cadenas" || /^\/acces\/(?:porte|verrou)\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/(?:acces|cle)$/.test(route)) {
     return accesRoute(request, env, route, config, session, github);
@@ -456,6 +473,9 @@ async function accesRoute(request, env, route, config, session, github) {
     const portes = admin ? Object.fromEntries(PORTES.map((p) => [p, { actif: !!acces.portes[p]?.actif, motDePasse: acces.portes[p]?.motDePasse || "" }])) : null;
     // Genève : fermé sous le mot de passe du site, ou ouvert à tous (Greg, 16.11.2026).
     if (portes) portes[SITE_PRINCIPAL] = { actif: !(await lireOuverture(env)), motDePasse: acces.site };
+    // Le mot de passe commun de chaque site, coupé ou non dans Accès (gestion/personnes.mjs) : Réglages ne montre pas
+    // un mot de passe qui n'ouvre plus rien.
+    if (portes) for (const [s, actif] of Object.entries(await etatCommun(env))) if (portes[s]) portes[s].commun = actif;
     return json({ site: admin ? acces.site : null, biens, portes, cadenas: admin ? acces.cadenas : null, verrous, cles });
   }
 
@@ -466,8 +486,10 @@ async function accesRoute(request, env, route, config, session, github) {
     if (!admin) return json({ erreur: "Seul un administrateur change le mot de passe du site." }, 403);
     const faute = erreurMotDePasse(corps.motDePasse);
     if (faute) return json({ erreur: faute }, 400);
+    // Un mot de passe neuf pour le site : il ouvre, même si le mot de passe commun était coupé dans Accès.
     const acces = await lireAcces(env);
     await ecrireAcces(env, { ...acces, site: corps.motDePasse });
+    await rouvrirCommun(env, SITE_PRINCIPAL);
     return json({ ok: true });
   }
 
@@ -497,11 +519,15 @@ async function accesRoute(request, env, route, config, session, github) {
       if (faute) return json({ erreur: faute }, 400);
     }
     const acces = await lireAcces(env);
+    // Fermer un site, ou lui donner un mot de passe neuf : son mot de passe commun ouvre de nouveau, même s'il était
+    // coupé dans Accès (gestion/personnes.mjs). Sinon le mot de passe qu'Alix ou Réglages vient de donner n'ouvrirait rien.
+    // Rétabli après les écritures du geste (rouvrirCommun).
     // Genève (Greg, 16.11.2026) : fermé, il demande le mot de passe du site, qu'un mot de passe neuf remplace ;
     // ouvert, il n'en demande aucun. La réponse ne rend que le mot de passe reçu : celui du site ne se relit pas.
     if (site === SITE_PRINCIPAL) {
       if (corps.actif && corps.motDePasse) await ecrireAcces(env, { ...acces, site: corps.motDePasse });
       await ecrireOuverture(env, !corps.actif);
+      if (corps.actif) await rouvrirCommun(env, site);
       return json({ ok: true, actif: corps.actif, motDePasse: corps.actif && corps.motDePasse || null });
     }
     const avant = acces.portes[site] || {};
@@ -509,6 +535,7 @@ async function accesRoute(request, env, route, config, session, github) {
     if (corps.actif && !motDePasse) return json({ erreur: "Choisissez un mot de passe pour le site." }, 400);
     await ecrireAcces(env, { ...acces, portes: { ...acces.portes, [site]: { actif: corps.actif, motDePasse } } });
     await ecrirePorte(env, site, corps.actif, motDePasse);
+    if (corps.actif) await rouvrirCommun(env, site);
     return json({ ok: true, actif: corps.actif, motDePasse: motDePasse || null });
   }
 

@@ -96,7 +96,7 @@ Object.assign(A, {
     if (r.ouvert === ouvert) return;
     const mdp = ouvert ? "" : r.mdp || genererMdp();
     agir(() => API.porteSite(s, !ouvert, mdp), () => {
-      Object.assign(r, { ouvert, mdp: ouvert ? r.mdp : mdp }); fenetreReglages();
+      Object.assign(r, { ouvert, mdp: ouvert ? r.mdp : mdp }, ouvert ? {} : { commun: true }); fenetreReglages();
       toast(ouvert ? `Le site ${NOM_SITE[s]} est visible par tout le monde.` : `Le site ${NOM_SITE[s]} demande maintenant un mot de passe.`);
     });
   },
@@ -164,7 +164,7 @@ function enregistrerMdp(v, m) {
   if (String(m).trim().length < 6) return toast("Six caractères au moins pour le mot de passe.");
   const travail = v === "cadenas" ? () => API.motDePasseCadenas(m) : () => API.porteSite(v, true, m);
   agir(travail, () => {
-    if (v === "cadenas") REGLAGES.cadenas = m; else Object.assign(REGLAGES.sites[v], { ouvert: false, mdp: m });
+    if (v === "cadenas") REGLAGES.cadenas = m; else Object.assign(REGLAGES.sites[v], { ouvert: false, mdp: m, commun: true });
     fenetreReglages(); toast("Nouveau mot de passe enregistré. Les anciens accès sont fermés.");
   });
 }

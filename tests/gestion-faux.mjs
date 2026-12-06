@@ -152,7 +152,8 @@ export async function fauxD1() {
     async first() { return sqlite.prepare(sql).get(...valeurs) ?? null; },
     async all() { return { results: sqlite.prepare(sql).all(...valeurs), success: true }; },
     async run() { const r = sqlite.prepare(sql).run(...valeurs); return { success: true, meta: { changes: Number(r.changes) } }; },
-    executer() { return /^\s*(select|pragma)/i.test(sql) ? { results: sqlite.prepare(sql).all(...valeurs) } : { meta: { changes: Number(sqlite.prepare(sql).run(...valeurs).changes) } }; },
+    // Une lecture, ou une écriture avec RETURNING, rend ses lignes, comme D1.
+    executer() { return /^\s*(select|pragma)|\breturning\b/i.test(sql) ? { results: sqlite.prepare(sql).all(...valeurs) } : { meta: { changes: Number(sqlite.prepare(sql).run(...valeurs).changes) } }; },
   });
   return {
     sqlite,

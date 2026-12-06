@@ -6,6 +6,15 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.3.5",
+    date: "6 décembre 2026",
+    changements: [
+      ["Nouveauté", "Sites › Accès : un identifiant et un mot de passe par personne, pour Genève, Marbella ou Dubaï, permanent, pour 24 heures, 7 jours ou jusqu’à une date ; le nombre de connexions de chacun, la dernière et sur quel site ; relire ou changer son mot de passe, révoquer, supprimer."],
+      ["Nouveauté", "Alix prévient Greg sur WhatsApp à chaque connexion, la veille de la fin d’un accès et après trois mots de passe faux sur un identifiant ; elle crée, prolonge et révoque un accès, et redonne son mot de passe."],
+      ["Nouveauté", "Le mot de passe commun d’un site fermé se coupe dans Accès quand un accès permanent l’ouvre ; fermer le site ou lui donner un mot de passe neuf le rétablit."],
+    ],
+  },
+  {
     numero: "V2.3.3",
     date: "26 novembre 2026",
     changements: [

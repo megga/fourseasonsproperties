@@ -29,6 +29,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const env = {
   GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: EMAIL, role: "admin", hash: await fabriquerHash(MDP) }]),
   GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2, RECHERCHES: D1,
+  ACCES_SECRET: "a".repeat(40), COMPTEURS: D1,
   ASSETS: {
     fetch(requete) {
       let p = decodeURIComponent(new URL(requete.url).pathname);
@@ -187,6 +188,35 @@ try {
   await page.tap('[data-a="partie-form"][data-v="bien"]');
   cas("« Effacer le bien » en bas de l'onglet Le bien", await page.evaluate(() => getComputedStyle(document.querySelector(".supprimer-bien")).display !== "none"));
   await page.tap('#voile [data-a="annuler-fen"]');
+
+  // Les accès nominatifs (Greg, 06.12.2026) : le mot de passe de 19 signes se lit en entier sur l'iPhone, dans les
+  // trois fenêtres qui le montrent ; un accès jamais utilisé ne porte pas de puce « 0 connexion ».
+  console.log("Les accès aux sites");
+  const entier = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); return !!e && e.value.length === 19 && e.scrollWidth <= e.clientWidth; }, sel);
+  await page.tap('#bas [data-a="plus"]');
+  await page.tap('#voile [data-v="acces"]');
+  await page.waitForSelector('[data-a="acces-form"]');
+  await page.tap('.contacts-tete [data-a="acces-form"]');
+  cas("Nouvel accès : le mot de passe se lit en entier", await entier("#p-mdp"));
+  await page.fill("#p-nom", "Maître Rochat");
+  await page.fill("#p-identifiant", "rochat");
+  await page.tap('#voile [data-a="acces-ok"]');
+  await page.waitForSelector("#p-montre");
+  cas("avant transmission : le mot de passe se lit en entier", await entier("#p-montre"));
+  await page.tap('#voile [data-a="acces-mdp"]');
+  await page.waitForSelector('#voile [data-a="acces-mdp-ok"]');
+  cas("Changer le mot de passe : il se lit en entier", await entier("#p-mdp"));
+  await page.tap('#voile [data-a="annuler-fen"]');
+  const jamais = page.locator(".rech-item", { hasText: "Maître Rochat" });
+  cas("jamais venu : « Jamais connecté », sans puce « 0 connexion »", (await jamais.textContent()).includes("Jamais connecté")
+    && await jamais.locator(".puce").count() === 0);
+  cas("Accès : pas de recherche des biens", await page.locator(".barre").isHidden());
+  // La ligne d'un accès qu'on vient de créer est déjà ouverte.
+  if (await jamais.locator('[data-a="acces-deplier"]').getAttribute("aria-expanded") !== "true") await jamais.locator('[data-a="acces-deplier"]').tap();
+  const ciblesAcces = await petites("#vue .acces-actions");
+  cas("Accès : les gestes d'une ligne font 44 px", !ciblesAcces.length && await page.locator("#vue .acces-actions .btn").count() >= 4);
+  if (ciblesAcces.length) console.log("       " + ciblesAcces.join(" | "));
+  await page.tap('#bas [data-v="portefeuille"]');
 
   // L'iPhone couché (Greg, 26.11.2026) : le haut ne mange plus l'écran, une carte y tient.
   console.log("L'iPhone couché");

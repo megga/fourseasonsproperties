@@ -30,6 +30,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const env = {
   GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: EMAIL, role: "admin", hash: await fabriquerHash(MDP) }]),
   GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2, RECHERCHES: D1,
+  ACCES_SECRET: "a".repeat(40), COMPTEURS: D1,
   ASSETS: {
     fetch(requete) {
       let p = decodeURIComponent(new URL(requete.url).pathname);
@@ -442,6 +443,57 @@ try {
   await page.click('.menu-deroulant .sugg[data-valeur="0.9"]');
   await toast("Alix l’applique");
   cas("un paramètre d'Alix s'enregistre", lireR2("acces/alix-reglages.json"));
+
+  // Les accès nominatifs (Greg, 06.12.2026), sur ordinateur : la finition de la page Accès.
+  console.log("Les accès aux sites");
+  await page.evaluate(() => A.aller("acces"));
+  await page.waitForSelector('.contacts-tete [data-a="acces-form"]');
+  cas("Accès : la recherche des biens se retire, comme sur les Contacts", await page.locator(".barre").isHidden());
+  await page.click('.contacts-tete [data-a="acces-form"]');
+  await page.fill("#p-nom", "");
+  await page.click('#voile [data-a="acces-ok"]');
+  const pied = await page.evaluate(() => { const [a, c] = [document.querySelector('#voile [data-a="annuler-fen"]'), document.querySelector('#voile [data-a="acces-ok"]')];
+    const m = document.querySelector("#manque").getBoundingClientRect();
+    return { meme: Math.round(a.getBoundingClientRect().top) === Math.round(c.getBoundingClientRect().top), dessus: m.bottom <= c.getBoundingClientRect().top + 1, texte: document.querySelector("#manque").textContent }; });
+  cas("un manque : « Créer » reste à la hauteur d'« Annuler », le message au-dessus", pied.meme && pied.dessus);
+  cas("le manque relie le dernier élément par « et »", pied.texte === "Il manque le nom et l’identifiant.");
+  await page.fill("#p-nom", "Maître Rochat");
+  await page.fill("#p-identifiant", "rochat");
+  await page.click('#voile [data-a="acces-ok"]');
+  await page.waitForSelector("#p-montre");
+  await page.click('#voile [data-a="acces-mdp"]');
+  await page.fill("#p-mdp", "court");
+  await page.click('#voile [data-a="acces-mdp-ok"]');
+  cas("Changer le mot de passe : « Changer » reste à la hauteur d'« Annuler »", await page.evaluate(() =>
+    Math.round(document.querySelector('#voile [data-a="annuler-fen"]').getBoundingClientRect().top) === Math.round(document.querySelector('#voile [data-a="acces-mdp-ok"]').getBoundingClientRect().top)));
+  await page.click('#voile [data-a="annuler-fen"]');
+  await page.click('.contacts-tete [data-a="acces-form"]');
+  await page.fill("#p-nom", "Visiteur");
+  await page.fill("#p-identifiant", "visiteur");
+  await page.click('#voile [data-a="acces-duree"][data-v="24h"]');
+  await page.click('#voile [data-a="acces-ok"]');
+  await page.waitForSelector("#p-montre");
+  await page.click('#voile [data-a="fermer"]');
+  cas("une fin d'accès à 24 h montre son heure", /Jusqu’au \d{1,2}(er)? \S+ \d{4} à \d{2} h \d{2}/.test(await page.textContent(".rech-item:has-text('Visiteur')")));
+  // Couper le mot de passe commun de Marbella (fermé plus haut) : confirmé d'abord.
+  await page.click('[data-a="acces-commun"][data-k="marbella"][data-v="non"]');
+  cas("« Coupé » demande une confirmation", (await page.textContent("#f-titre")) === "Mot de passe commun de Marbella");
+  await page.click('#voile [data-a="acces-commun-ok"]');
+  await toast("n’ouvre plus Marbella");
+  // Le dernier accès permanent d'un site coupé : le refus arrive confirmation fermée.
+  await page.click('.rech-item:has-text("Maître Rochat") [data-a="acces-deplier"]');
+  await page.click('[data-a="acces-revoquer"]');
+  await page.click('#voile [data-a="acces-revoquer-ok"]');
+  await toast("dernier accès permanent");
+  cas("le refus de révoquer le dernier accès permanent arrive confirmation fermée", await page.locator('#voile [data-a="acces-revoquer-ok"]').count() === 0);
+  // Réglages : « Coupé », et le geste qui le rétablit (un mot de passe neuf).
+  await page.click('.rail-liens [data-a="reglages"]');
+  cas("Réglages : « Coupé » pour Marbella, avec « Générer »", /Coupé/.test(await page.textContent("#voile")) && await page.locator('#voile [data-a="generer"][data-v="marbella"]').count() === 1);
+  await page.click('#voile [data-a="generer"][data-v="marbella"]');
+  await toast("Nouveau mot de passe enregistré");
+  cas("un mot de passe neuf depuis Réglages rétablit le mot de passe commun", await page.locator("#mdp-marbella").count() === 1
+    && await page.evaluate(() => API.personnes().then((r) => r.commun.marbella === true)));
+  await page.click('#voile [data-a="fermer"]');
 
   console.log("Téléphone et iPad");
   for (const [nom, largeur, hauteur] of [["téléphone", 375, 812], ["iPad", 820, 1180]]) {
