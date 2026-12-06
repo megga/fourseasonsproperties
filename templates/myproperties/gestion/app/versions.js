@@ -19,6 +19,13 @@ const VERSIONS = [
     ],
   },
   {
+    numero: "V2.3.4",
+    date: "6 décembre 2026",
+    changements: [
+      ["Nouveauté", "« Prix croissant » dans le menu Trier, à côté de « Prix décroissant »."],
+    ],
+  },
+  {
     numero: "V2.3.3",
     date: "26 novembre 2026",
     changements: [

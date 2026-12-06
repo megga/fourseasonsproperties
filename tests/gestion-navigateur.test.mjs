@@ -105,6 +105,15 @@ try {
   const enTetePrix = await page.getAttribute("#vue .liste-ligne", "data-v");
   await page.evaluate(() => { S.tri = "recent"; rendre(); });
   cas("…et le tri change bien l'ordre", enTetePrix !== derniere && (await page.getAttribute("#vue .liste-ligne", "data-v")) === derniere);
+  // Prix croissant (Greg, 06.12.2026) : l'ordre inverse du décroissant, les prix sur demande toujours en fin de liste.
+  const ordrePrix = (tri) => page.evaluate((t) => { S.tri = t; rendre(); const c = (b) => b.montant == null ? null : b.montant * TAUX[b.devise]; return filtrer().map(c); }, tri);
+  const monte = await ordrePrix("prix-croissant"), descend = await ordrePrix("prix");
+  const chiffres = (l) => l.filter((x) => x != null), finSurDemande = (l) => l.slice(l.findIndex((x) => x == null)).every((x) => x == null) || !l.includes(null);
+  cas("« Prix croissant » : du moins cher au plus cher, les prix sur demande à la fin",
+    chiffres(monte).every((x, i, t) => i === 0 || t[i - 1] <= x) && finSurDemande(monte)
+    && chiffres(descend).every((x, i, t) => i === 0 || t[i - 1] >= x) && finSurDemande(descend) && monte.length === descend.length);
+  cas("« Prix croissant » est dans le menu Trier", await page.evaluate(() => [...document.querySelectorAll("select[data-c=tri] option")].some((o) => o.value === "prix-croissant" && o.textContent === "Prix croissant")));
+  await page.evaluate(() => { S.tri = "recent"; rendre(); });
 
   console.log("La version");
   cas("le numéro de version est sous Réglages et Déconnexion", (await page.textContent("#version")).trim() === await page.evaluate(() => VERSIONS[0].numero) && /^V\d+\.\d+\.\d+$/.test((await page.textContent("#version")).trim()));
