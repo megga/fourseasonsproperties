@@ -27,7 +27,7 @@ function selectsFiltres(id, avecLieu = true) {
   return `${avecLieu ? `<select id="${id}-lieu" data-c="lieu"${cls} aria-label="Commune">${options(S.lieu, [["", S.site === "dubai" || S.site === "marbella" ? "Tous les quartiers" : "Toutes les communes"], ...lieux.map((x) => [x, x])])}</select>` : ""}
     <select id="${id}-trans" data-c="trans"${cls} aria-label="Transaction">${options(S.trans, [["", "Vente et location"], ["vente", "À vendre"], ["location", "À louer"]])}</select>
     <select id="${id}-statut" data-c="statut"${cls} aria-label="Visibilité">${options(S.statut, [["", "Toutes les visibilités"], ["enligne", "En ligne (" + nSt("enligne") + ")"], ["privee", "Privées (" + nSt("privee") + ")"], ["masquee", "Masquées (" + nSt("masquee") + ")"], ["archivee", "Archivées (" + nSt("archivee") + ")"], ["acompleter", "Sans photo (" + nSt("acompleter") + ")"]])}</select>
-    <select id="${id}-tri" data-c="tri"${cls} aria-label="Trier">${options(S.tri, [["recent", "Les plus récents"], ["prix", "Prix décroissant"], ["surface", "Surface décroissante"]])}</select>`;
+    <select id="${id}-tri" data-c="tri"${cls} aria-label="Trier">${options(S.tri, [["recent", "Les plus récents"], ["prix-croissant", "Prix croissant"], ["prix", "Prix décroissant"], ["surface", "Surface décroissante"]])}</select>`;
 }
 // Les archivés (vendus, retirés) ne se montrent que dans leur onglet.
 const portee = () => BIENS.filter((b) => (S.site === "tous" || b.site === S.site) && (b.statut !== "archivee" || S.statut === "archivee"));
@@ -37,7 +37,11 @@ function filtrer() {
     && (q || !S.lieu || lieuFiltre(b) === S.lieu) && (!S.trans || b.transaction === S.trans) && (!S.statut || b.statut === S.statut)
     && (!q || plat([b.titre, b.ref, b.commune, b.quartier, b.adresse, b.type].join(" ")).includes(q)));
   const chf = (b) => b.montant == null ? null : b.montant * TAUX[b.devise];
-  if (S.tri === "prix") l = [...l].sort((a, b) => { const x = chf(a), y = chf(b); if (x == null) return 1; if (y == null) return -1; return y - x; });
+  // Prix croissant ou décroissant (Greg, vocal du 06.12.2026) : « Prix sur demande » reste en fin de liste dans les deux sens.
+  if (S.tri === "prix" || S.tri === "prix-croissant") {
+    const sens = S.tri === "prix" ? -1 : 1;
+    l = [...l].sort((a, b) => { const x = chf(a), y = chf(b); if (x == null) return y == null ? 0 : 1; if (y == null) return -1; return sens * (x - y); });
+  }
   // Les plus récents : les derniers biens enregistrés en premier (avant, l'ordre de la donnée restait tel quel).
   if (S.tri === "recent") l = [...l].sort((a, b) => b.ajoutee.localeCompare(a.ajoutee) || b.ordre - a.ordre);
   if (S.tri === "surface") l = [...l].sort((a, b) => (b.surface || 0) - (a.surface || 0));
