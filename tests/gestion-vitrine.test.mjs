@@ -115,7 +115,9 @@ cas("un bien de la vitrine n'a que sa référence, son type, sa commune, ses chi
   for (const a of siens) {
     const b = vitrine({ annonces: [a] }, GREG, lireCriteres(new URLSearchParams())).biens[0];
     const texte = JSON.stringify(b);
-    for (const x of [a.prix, a.en?.prix, a.adresse, a.en?.adresse, a.slug, a.titre, a.en?.titre]) if (x && /\d|\w{6}/.test(x) && texte.includes(x)) fuites.push(`${a.slug} : ${x}`);
+    // Une adresse réduite à la commune (Alix l'écrit ainsi quand le PDF n'en donne
+    // pas d'autre) n'apprend rien : la commune est dans la vitrine de droit.
+    for (const x of [a.prix, a.en?.prix, a.adresse, a.en?.adresse, a.slug, a.titre, a.en?.titre]) if (x && x !== a.localite && /\d|\w{6}/.test(x) && texte.includes(x)) fuites.push(`${a.slug} : ${x}`);
     const permis = ["Chambres", "Pièces", "Surface habitable", "Surface du terrain"].map((l) => detailNombre(a, l));
     for (const v of Object.values(b)) if (typeof v === "number" && !permis.includes(v)) fuites.push(`${a.slug} : nombre ${v}`);
   }
