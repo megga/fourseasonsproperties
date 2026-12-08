@@ -54349,6 +54349,90 @@
         "documents": [],
         "prix": "CHF 6,720,000"
       }
+    },
+    {
+      "slug": "cologny-appartement-de-prestige-avec-vue-sur-le-lac",
+      "titre": "Appartement de prestige avec vue sur le lac",
+      "localite": "Cologny",
+      "adresse": "Cologny",
+      "categorie": "Appartement",
+      "prix": "CHF 8’500’000.-",
+      "reference": "6F6A-VVG2",
+      "accroche": "Au deuxième étage d'une résidence de luxe, au centre de Cologny, treize pièces et une terrasse de 62 m² avec vue sur le lac.",
+      "description": [
+        "Au deuxième étage d'une résidence de luxe, au centre de Cologny, cet appartement de 300 m² compte treize pièces et cinq salles de bain. Il bénéficie d'une vue sur le lac.",
+        "Une terrasse de 62 m² complète l'appartement. La résidence s'ouvre par un portail en fer forgé et s'entoure de jardins privés, avec pelouses soignées, allées ombragées et massifs fleuris.",
+        "La résidence offre des services et des équipements appréciables au quotidien : - Piscine extérieure chauffée - Salles de fitness et sauna - Club house - Conciergerie et gardiennage 24h/24 - Parking souterrain pour deux voitures, avec garage",
+        "L'appartement est disponible immédiatement."
+      ],
+      "cles": [
+        "300 m²",
+        "—",
+        "5",
+        "2"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Pièces",
+          "13"
+        ],
+        [
+          "Salles de bains",
+          "5"
+        ],
+        [
+          "Surface habitable",
+          "300 m²"
+        ],
+        [
+          "Parkings",
+          "2"
+        ]
+      ],
+      "equipements": [
+        "garage",
+        "pool",
+        "gym"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "cologny",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-08T12:55:02.777Z",
+      "en": {
+        "titre": "Prestige apartment with a view of the lake",
+        "adresse": "Cologny",
+        "accroche": "On the second floor of a luxury residence in the heart of Cologny, thirteen rooms and a 62 m² terrace with a view of the lake.",
+        "cles": [
+          "300 m²",
+          "—",
+          "5",
+          "2"
+        ],
+        "description": [
+          "On the second floor of a luxury residence in the heart of Cologny, this 300 m² apartment has thirteen rooms and five bathrooms. It enjoys a view of the lake.",
+          "A 62 m² terrace completes the apartment. The residence opens through a wrought iron gate and is surrounded by private gardens, with well kept lawns, shaded paths and flowering beds.",
+          "The residence offers services and amenities that make everyday life easier: - Heated outdoor swimming pool - Fitness rooms and sauna - Club house - Concierge service and 24/7 security - Underground parking for two cars, with garage",
+          "The apartment is available immediately."
+        ],
+        "details": [
+          null,
+          "13",
+          "5",
+          "300 m²",
+          "2"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 8,500,000"
+      }
     }
   ],
   "masquees": [
