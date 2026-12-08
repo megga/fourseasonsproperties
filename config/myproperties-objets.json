@@ -55009,7 +55009,7 @@
       "categorie": "Appartement",
       "prix": "CHF 2’300’000.-",
       "reference": "DUJA-QW4A",
-      "accroche": "Au cinquième étage, un appartement lumineux de cinq pièces doté d'un balcon de 18,7 m², au cœur du quartier de Champel.",
+      "accroche": "Situé au 5e étage d'un immeuble résidentiel, au cœur de Champel, cet appartement de 5 pièces s'étend sur 105,7 m².",
       "description": [
         "Situé au 5e étage d'un immeuble résidentiel, au cœur de Champel, cet appartement de 5 pièces s'étend sur 105,7 m². Les teintes claires, les moulures au plafond et les tons doux donnent aux espaces une atmosphère calme et raffinée.",
         "Le séjour et la salle à manger, ouverts l'un sur l'autre, profitent de grandes baies vitrées qui laissent entrer la lumière. Une bibliothèque sur mesure habille un pan de mur du salon. La cuisine est équipée. Les deux chambres, élégamment meublées, s'ouvrent sur l'extérieur, et une salle de bains complète l'ensemble.",
@@ -55020,10 +55020,15 @@
             "Surface de 105,7 m², surface pondérée indicative de 115,05 m²",
             "Balcon de 18,7 m²",
             "Cave privative de 5,1 m²",
-            "Deux chambres et une salle de bains"
+            "Deux chambres et une salle de bains",
+            "Cave privative en sous-sol : 5,1 m²",
+            "Garage au sous-sol"
           ]
         ],
-        "Cette vente confidentielle, off-market, se fait par cession des actions d'une société immobilière (SI). Un financement bancaire est possible, à des conditions spécifiques."
+        "Modalités d’acquisition et de financement",
+        "L’acquisition de ce bien s’effectue exclusivement par cession des actions de la société immobilière (SI).",
+        "En raison de ce mode de détention, les possibilités de financement bancaire sont plus limitées que dans le cadre d’une acquisition immobilière traditionnelle.",
+        "UBS pourrait toutefois envisager un financement sur la base d’une cédule hypothécaire existante de CHF 500’000, sous réserve de l’étude du dossier, du profil financier de l’acquéreur et de l’accord définitif de la banque."
       ],
       "cles": [
         "106 m²",
@@ -55102,7 +55107,7 @@
       "en": {
         "titre": "5-room apartment in the heart of Champel, held through a SI",
         "adresse": "Champel, Geneva",
-        "accroche": "On the fifth floor, a bright five-room apartment with an 18.7 m² balcony, in the heart of the Champel district.",
+        "accroche": "Situated on the 5th floor of a residential building, in the heart of Champel, this 5-room apartment spans 105.7 m².",
         "cles": [
           "106 m²",
           "2",
@@ -55110,19 +55115,24 @@
           "—"
         ],
         "description": [
-          "Located on the 5th floor of a residential building in the heart of Champel, this 5-room apartment extends over 105.7 m². Light tones, ceiling mouldings and soft colours give the spaces a calm, refined atmosphere.",
-          "The living and dining rooms, open to one another, benefit from large picture windows that let the light in. A custom-made bookcase dresses one wall of the living room. The kitchen is fully equipped. The two elegantly furnished bedrooms open onto the outdoors, and a bathroom completes the apartment.",
+          "Situated on the 5th floor of a residential building, in the heart of Champel, this 5-room apartment spans 105.7 m². Light shades, ceiling mouldings and soft tones give the spaces a calm and refined atmosphere.",
+          "The living room and dining room, open to each other, benefit from large floor-to-ceiling windows that let in natural light. A bespoke bookcase lines one wall of the living room. The kitchen is fully equipped. The two bedrooms, elegantly furnished, open onto the balcony, and a bathroom completes the property.",
           [
             "liste",
             [
               "5 rooms on the 5th floor",
-              "Surface area of 105.7 m², indicative weighted surface area of 115.05 m²",
-              "18.7 m² balcony",
-              "5.1 m² private cellar",
-              "Two bedrooms and one bathroom"
+              "Floor area of 105.7 m², indicative weighted area of 115.05 m²",
+              "Balcony of 18.7 m²",
+              "Private cellar of 5.1 m²",
+              "Two bedrooms and one bathroom",
+              "Private basement cellar: 5.1 m²",
+              "Basement garage"
             ]
           ],
-          "This confidential, off-market sale is carried out through the transfer of shares in a real estate company (SI). Bank financing is available on specific terms."
+          "Acquisition and financing terms",
+          "The acquisition of this property takes place exclusively through the transfer of shares in the real estate company (SI).",
+          "Due to this form of ownership, bank financing options are more limited than in a traditional real estate acquisition.",
+          "UBS could, however, consider financing based on an existing mortgage certificate of CHF 500,000, subject to review of the application, the purchaser's financial profile and final approval from the bank."
         ],
         "details": [
           null,
