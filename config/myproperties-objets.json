@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists 19 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 20 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 69 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 70 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 131 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 132 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -55054,8 +55054,45 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-appartement-de-5-pieces-au-coeur-de-champel-01-c5pi.jpg",
+      "photos": [
+        [
+          "geneve-appartement-de-5-pieces-au-coeur-de-champel-01-c5pi.jpg",
+          "Appartement de 5 pièces au cœur de Champel, photo 1"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-au-coeur-de-champel-02-gh59.jpg",
+          "Appartement de 5 pièces au cœur de Champel, photo 2"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-au-coeur-de-champel-03-7bqc.jpg",
+          "Appartement de 5 pièces au cœur de Champel, photo 3"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-au-coeur-de-champel-04-2qzf.jpg",
+          "Appartement de 5 pièces au cœur de Champel, photo 4"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-au-coeur-de-champel-05-rs3m.jpg",
+          "Appartement de 5 pièces au cœur de Champel, photo 5"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-au-coeur-de-champel-06-go2r.jpg",
+          "Appartement de 5 pièces au cœur de Champel, photo 6"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-au-coeur-de-champel-07-iz8z.jpg",
+          "Appartement de 5 pièces au cœur de Champel, photo 7"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-au-coeur-de-champel-08-bidq.jpg",
+          "Appartement de 5 pièces au cœur de Champel, photo 8"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-au-coeur-de-champel-09-tls6.jpg",
+          "Appartement de 5 pièces au cœur de Champel, photo 9"
+        ]
+      ],
       "documents": [],
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
@@ -55094,7 +55131,17 @@
           "1",
           "106 m²"
         ],
-        "photos": [],
+        "photos": [
+          "5-room apartment in the heart of Champel, photo 1",
+          "5-room apartment in the heart of Champel, photo 2",
+          "5-room apartment in the heart of Champel, photo 3",
+          "5-room apartment in the heart of Champel, photo 4",
+          "5-room apartment in the heart of Champel, photo 5",
+          "5-room apartment in the heart of Champel, photo 6",
+          "5-room apartment in the heart of Champel, photo 7",
+          "5-room apartment in the heart of Champel, photo 8",
+          "5-room apartment in the heart of Champel, photo 9"
+        ],
         "documents": [],
         "prix": "CHF 2,300,000"
       }
