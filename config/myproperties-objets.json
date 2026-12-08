@@ -34,7 +34,7 @@
       "en": {
         "nom": "Cologny",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists eleven properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists twelve properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 68 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 69 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 130 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 131 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -54706,8 +54706,89 @@
         "air-conditioner",
         "chimney"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "cologny-appartement-renove-avec-vue-sur-le-lac-01-umnn.jpg",
+      "photos": [
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-01-umnn.jpg",
+          "Appartement rénové avec vue sur le lac, photo 1"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-02-afs1.jpg",
+          "Appartement rénové avec vue sur le lac, photo 2"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-03-vhoj.jpg",
+          "Appartement rénové avec vue sur le lac, photo 3"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-04-c531.jpg",
+          "Appartement rénové avec vue sur le lac, photo 4"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-05-mkbe.jpg",
+          "Appartement rénové avec vue sur le lac, photo 5"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-06-sguh.jpg",
+          "Appartement rénové avec vue sur le lac, photo 6"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-07-i51o.jpg",
+          "Appartement rénové avec vue sur le lac, photo 7"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-08-fvba.jpg",
+          "Appartement rénové avec vue sur le lac, photo 8"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-09-a3qz.jpg",
+          "Appartement rénové avec vue sur le lac, photo 9"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-10-ck86.jpg",
+          "Appartement rénové avec vue sur le lac, photo 10"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-11-riqn.jpg",
+          "Appartement rénové avec vue sur le lac, photo 11"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-12-8feg.jpg",
+          "Appartement rénové avec vue sur le lac, photo 12"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-13-nmyp.jpg",
+          "Appartement rénové avec vue sur le lac, photo 13"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-14-997g.jpg",
+          "Appartement rénové avec vue sur le lac, photo 14"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-15-ummu.jpg",
+          "Appartement rénové avec vue sur le lac, photo 15"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-16-m0hn.jpg",
+          "Appartement rénové avec vue sur le lac, photo 16"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-17-4a9x.jpg",
+          "Appartement rénové avec vue sur le lac, photo 17"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-18-e2xl.jpg",
+          "Appartement rénové avec vue sur le lac, photo 18"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-19-ycfz.jpg",
+          "Appartement rénové avec vue sur le lac, photo 19"
+        ],
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-20-7xrf.jpg",
+          "Appartement rénové avec vue sur le lac, photo 20"
+        ]
+      ],
       "documents": [
         [
           "cologny-appartement-renove-avec-vue-sur-le-lac-documentation-1223-cologny-suisse-2-h5a3.pdf",
@@ -54752,7 +54833,28 @@
           "363 m²",
           "3"
         ],
-        "photos": [],
+        "photos": [
+          "Renovated apartment with lake view, photo 1",
+          "Renovated apartment with lake view, photo 2",
+          "Renovated apartment with lake view, photo 3",
+          "Renovated apartment with lake view, photo 4",
+          "Renovated apartment with lake view, photo 5",
+          "Renovated apartment with lake view, photo 6",
+          "Renovated apartment with lake view, photo 7",
+          "Renovated apartment with lake view, photo 8",
+          "Renovated apartment with lake view, photo 9",
+          "Renovated apartment with lake view, photo 10",
+          "Renovated apartment with lake view, photo 11",
+          "Renovated apartment with lake view, photo 12",
+          "Renovated apartment with lake view, photo 13",
+          "Renovated apartment with lake view, photo 14",
+          "Renovated apartment with lake view, photo 15",
+          "Renovated apartment with lake view, photo 16",
+          "Renovated apartment with lake view, photo 17",
+          "Renovated apartment with lake view, photo 18",
+          "Renovated apartment with lake view, photo 19",
+          "Renovated apartment with lake view, photo 20"
+        ],
         "documents": [
           "Brochure"
         ],
