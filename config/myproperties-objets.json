@@ -54400,7 +54400,12 @@
       ],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-documentation-1223-cologny-suisse-3-u2fm.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "cologny",
       "categorie_slug": "appartements",
       "transaction": "vente",
@@ -54430,7 +54435,9 @@
           "2"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 8,500,000"
       }
     }
