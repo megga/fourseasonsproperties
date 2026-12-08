@@ -55000,6 +55000,104 @@
         ],
         "prix": "CHF 9,500,000"
       }
+    },
+    {
+      "slug": "geneve-appartement-de-5-pieces-au-coeur-de-champel",
+      "titre": "Appartement de 5 pièces au cœur de Champel",
+      "localite": "Genève",
+      "adresse": "Champel",
+      "categorie": "Appartement",
+      "prix": "CHF 2’300’000.-",
+      "reference": "DUJA-QW4A",
+      "accroche": "Au cinquième étage, un appartement lumineux de cinq pièces doté d'un balcon de 18,7 m², au cœur du quartier de Champel.",
+      "description": [
+        "Situé au 5e étage d'un immeuble résidentiel, au cœur de Champel, cet appartement de 5 pièces s'étend sur 105,7 m². Les teintes claires, les moulures au plafond et les tons doux donnent aux espaces une atmosphère calme et raffinée.",
+        "Le séjour et la salle à manger, ouverts l'un sur l'autre, profitent de grandes baies vitrées qui laissent entrer la lumière. Une bibliothèque sur mesure habille un pan de mur du salon. La cuisine est équipée. Les deux chambres, élégamment meublées, s'ouvrent sur l'extérieur, et une salle de bains complète l'ensemble.",
+        [
+          "liste",
+          [
+            "5 pièces au 5e étage",
+            "Surface de 105,7 m², surface pondérée indicative de 115,05 m²",
+            "Balcon de 18,7 m²",
+            "Cave privative de 5,1 m²",
+            "Deux chambres et une salle de bains"
+          ]
+        ],
+        "Cette vente confidentielle, off-market, se fait par cession des actions d'une société immobilière (SI). Un financement bancaire est possible, à des conditions spécifiques."
+      ],
+      "cles": [
+        "106 m²",
+        "2",
+        "1",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Pièces",
+          "5"
+        ],
+        [
+          "Chambres",
+          "2"
+        ],
+        [
+          "Salles de bains",
+          "1"
+        ],
+        [
+          "Surface habitable",
+          "106 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-08T20:58:30.619Z",
+      "en": {
+        "titre": "5-room apartment in the heart of Champel",
+        "adresse": "Champel, Geneva",
+        "accroche": "On the fifth floor, a bright five-room apartment with an 18.7 m² balcony, in the heart of the Champel district.",
+        "cles": [
+          "106 m²",
+          "2",
+          "1",
+          "—"
+        ],
+        "description": [
+          "Located on the 5th floor of a residential building in the heart of Champel, this 5-room apartment extends over 105.7 m². Light tones, ceiling mouldings and soft colours give the spaces a calm, refined atmosphere.",
+          "The living and dining rooms, open to one another, benefit from large picture windows that let the light in. A custom-made bookcase dresses one wall of the living room. The kitchen is fully equipped. The two elegantly furnished bedrooms open onto the outdoors, and a bathroom completes the apartment.",
+          [
+            "liste",
+            [
+              "5 rooms on the 5th floor",
+              "Surface area of 105.7 m², indicative weighted surface area of 115.05 m²",
+              "18.7 m² balcony",
+              "5.1 m² private cellar",
+              "Two bedrooms and one bathroom"
+            ]
+          ],
+          "This confidential, off-market sale is carried out through the transfer of shares in a real estate company (SI). Bank financing is available on specific terms."
+        ],
+        "details": [
+          null,
+          "5",
+          "2",
+          "1",
+          "106 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 2,300,000"
+      }
     }
   ],
   "masquees": [
