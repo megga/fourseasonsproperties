@@ -54708,7 +54708,12 @@
       ],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "cologny-appartement-renove-avec-vue-sur-le-lac-documentation-1223-cologny-suisse-2-h5a3.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "cologny",
       "categorie_slug": "appartements",
       "transaction": "vente",
@@ -54748,7 +54753,9 @@
           "3"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 9,500,000"
       }
     }
