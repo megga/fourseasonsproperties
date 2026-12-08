@@ -34,7 +34,7 @@
       "en": {
         "nom": "Cologny",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists ten properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists eleven properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 67 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 68 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 129 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 130 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -54398,8 +54398,89 @@
         "pool",
         "gym"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "cologny-appartement-de-prestige-avec-vue-sur-le-lac-01-dgti.jpg",
+      "photos": [
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-01-dgti.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 1"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-02-h4tl.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 2"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-03-coil.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 3"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-04-ynu0.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 4"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-05-ua4u.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 5"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-06-dt6o.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 6"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-07-sl0e.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 7"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-08-aarh.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 8"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-09-s6s0.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 9"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-10-b1na.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 10"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-11-f1xa.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 11"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-12-wiw6.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 12"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-13-9mmg.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 13"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-14-cg7t.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 14"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-15-j6et.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 15"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-16-jbci.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 16"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-17-iuo5.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 17"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-18-ghl6.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 18"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-19-qh0p.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 19"
+        ],
+        [
+          "cologny-appartement-de-prestige-avec-vue-sur-le-lac-20-zsxz.jpg",
+          "Appartement de prestige avec vue sur le lac, photo 20"
+        ]
+      ],
       "documents": [
         [
           "cologny-appartement-de-prestige-avec-vue-sur-le-lac-documentation-1223-cologny-suisse-3-u2fm.pdf",
@@ -54434,7 +54515,28 @@
           "300 m²",
           "2"
         ],
-        "photos": [],
+        "photos": [
+          "Prestige apartment with a view of the lake, photo 1",
+          "Prestige apartment with a view of the lake, photo 2",
+          "Prestige apartment with a view of the lake, photo 3",
+          "Prestige apartment with a view of the lake, photo 4",
+          "Prestige apartment with a view of the lake, photo 5",
+          "Prestige apartment with a view of the lake, photo 6",
+          "Prestige apartment with a view of the lake, photo 7",
+          "Prestige apartment with a view of the lake, photo 8",
+          "Prestige apartment with a view of the lake, photo 9",
+          "Prestige apartment with a view of the lake, photo 10",
+          "Prestige apartment with a view of the lake, photo 11",
+          "Prestige apartment with a view of the lake, photo 12",
+          "Prestige apartment with a view of the lake, photo 13",
+          "Prestige apartment with a view of the lake, photo 14",
+          "Prestige apartment with a view of the lake, photo 15",
+          "Prestige apartment with a view of the lake, photo 16",
+          "Prestige apartment with a view of the lake, photo 17",
+          "Prestige apartment with a view of the lake, photo 18",
+          "Prestige apartment with a view of the lake, photo 19",
+          "Prestige apartment with a view of the lake, photo 20"
+        ],
         "documents": [
           "Brochure"
         ],
