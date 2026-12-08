@@ -46,7 +46,7 @@
       "en": {
         "nom": "Vandœuvres",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists five properties in Vandœuvres. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists four properties in Vandœuvres. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 133 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 132 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -55219,13 +55219,8 @@
         ]
       ],
       "equipements": [],
-      "carte": "vandoeuvres-vand-uvres-projet-de-villa-de-prestige-avec-permis-en-forc-01-dcws.png",
-      "photos": [
-        [
-          "vandoeuvres-vand-uvres-projet-de-villa-de-prestige-avec-permis-en-forc-01-dcws.png",
-          "VANDŒUVRES – PROJET DE VILLA DE PRESTIGE AVEC PERMIS EN FORCE, photo 1"
-        ]
-      ],
+      "carte": "",
+      "photos": [],
       "documents": [],
       "localite_slug": "vandoeuvres",
       "categorie_slug": "terrains",
@@ -55283,9 +55278,7 @@
         "details": [
           null
         ],
-        "photos": [
-          "VANDŒUVRES, PRESTIGIOUS VILLA PROJECT WITH VALID BUILDING PERMIT, photo 1"
-        ],
+        "photos": [],
         "documents": [],
         "prix": "CHF 26,000,000"
       }
