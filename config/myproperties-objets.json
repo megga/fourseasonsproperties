@@ -55096,7 +55096,12 @@
           "Appartement de 5 pièces au cœur de Champel, photo 9"
         ]
       ],
-      "documents": [],
+      "documents": [
+        [
+          "geneve-appartement-de-5-pieces-au-coeur-de-champel-photos-robert-de-traz-7uq7.pdf",
+          "Photos Robert de Traz"
+        ]
+      ],
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
       "transaction": "vente",
@@ -55148,7 +55153,9 @@
           "5-room apartment in the heart of Champel, photo 8",
           "5-room apartment in the heart of Champel, photo 9"
         ],
-        "documents": [],
+        "documents": [
+          "Photos Robert de Traz"
+        ],
         "prix": "CHF 2,300,000"
       }
     }
