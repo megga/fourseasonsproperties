@@ -54647,6 +54647,110 @@
         ],
         "prix": "CHF 8,500,000"
       }
+    },
+    {
+      "slug": "cologny-appartement-renove-avec-vue-sur-le-lac",
+      "titre": "Appartement rénové avec vue sur le lac",
+      "localite": "Cologny",
+      "adresse": "Cologny",
+      "categorie": "Appartement",
+      "prix": "CHF 9’500’000.-",
+      "reference": "WV36-8JS5",
+      "accroche": "Sept pièces entièrement rénovées dans une résidence privée sécurisée de Cologny, en pleine nature face au lac.",
+      "description": [
+        "Cet appartement de 7 pièces, entièrement rénové, occupe une résidence privée sécurisée à Cologny. Il bénéficie d'un cadre de pleine nature et d'une vue dégagée sur le lac.",
+        "Le hall en boiseries ouvre sur un séjour avec cheminée et colonnes en marbre. La cuisine est équipée d'un îlot central en marbre. Le parquet habille l'ensemble des pièces.",
+        "La master suite comprend un dressing, et les salles de bains sont en marbre. De vastes terrasses, au total 158 m², prolongent les espaces de vie vers le lac.",
+        [
+          "liste",
+          [
+            "363 m² de surface",
+            "7 pièces et 5 salles de bains",
+            "158 m² de terrasses",
+            "Air conditionné",
+            "Box pour 3 voitures, réduit et cave"
+          ]
+        ],
+        "L'appartement est disponible immédiatement."
+      ],
+      "cles": [
+        "363 m²",
+        "—",
+        "5",
+        "3"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Pièces",
+          "7"
+        ],
+        [
+          "Salles de bains",
+          "5"
+        ],
+        [
+          "Surface habitable",
+          "363 m²"
+        ],
+        [
+          "Parkings",
+          "3"
+        ]
+      ],
+      "equipements": [
+        "garage",
+        "air-conditioner",
+        "chimney"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "cologny",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-08T14:02:55.306Z",
+      "en": {
+        "titre": "Renovated apartment with lake view",
+        "adresse": "Cologny",
+        "accroche": "Seven fully renovated rooms in a secure private residence in Cologny, set in natural surroundings facing the lake.",
+        "cles": [
+          "363 m²",
+          "—",
+          "5",
+          "3"
+        ],
+        "description": [
+          "This fully renovated 7-room apartment is located in a secure private residence in Cologny. It enjoys a setting in the midst of nature and an open view of the lake.",
+          "The wood-panelled hall opens onto a living room with a fireplace and marble columns. The kitchen is fitted with a central marble island. Parquet flooring runs throughout.",
+          "The master suite includes a dressing room, and the bathrooms are finished in marble. Generous terraces, 158 m² in total, extend the living spaces toward the lake.",
+          [
+            "liste",
+            [
+              "363 m² of living space",
+              "7 rooms and 5 bathrooms",
+              "158 m² of terraces",
+              "Air conditioning",
+              "Garage for 3 cars, storage room and cellar"
+            ]
+          ],
+          "The apartment is available immediately."
+        ],
+        "details": [
+          null,
+          "7",
+          "5",
+          "363 m²",
+          "3"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 9,500,000"
+      }
     }
   ],
   "masquees": [
