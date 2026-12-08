@@ -55019,9 +55019,7 @@
             "5 pièces au 5e étage",
             "Surface de 105,7 m², surface pondérée indicative de 115,05 m²",
             "Balcon de 18,7 m²",
-            "Cave privative de 5,1 m²",
             "Deux chambres et une salle de bains",
-            "Cave privative en sous-sol : 5,1 m²",
             "Garage au sous-sol"
           ]
         ],
@@ -55115,24 +55113,22 @@
           "—"
         ],
         "description": [
-          "Situated on the 5th floor of a residential building, in the heart of Champel, this 5-room apartment spans 105.7 m². Light shades, ceiling mouldings and soft tones give the spaces a calm and refined atmosphere.",
-          "The living room and dining room, open to each other, benefit from large floor-to-ceiling windows that let in natural light. A bespoke bookcase lines one wall of the living room. The kitchen is fully equipped. The two bedrooms, elegantly furnished, open onto the balcony, and a bathroom completes the property.",
+          "Situated on the 5th floor of a residential building, in the heart of Champel, this 5-room apartment spans 105.7 m². The light shades, ceiling mouldings and soft tones give the spaces a calm and refined atmosphere.",
+          "The living room and dining room, open to one another, benefit from large picture windows that let light in. A bespoke bookcase adorns one wall of the living room. The kitchen is fully equipped. The two bedrooms, elegantly furnished, open to the outside, and a bathroom completes the property.",
           [
             "liste",
             [
               "5 rooms on the 5th floor",
-              "Floor area of 105.7 m², indicative weighted area of 115.05 m²",
+              "Surface area of 105.7 m², indicative weighted area of 115.05 m²",
               "Balcony of 18.7 m²",
-              "Private cellar of 5.1 m²",
               "Two bedrooms and one bathroom",
-              "Private basement cellar: 5.1 m²",
               "Basement garage"
             ]
           ],
           "Acquisition and financing terms",
-          "The acquisition of this property takes place exclusively through the transfer of shares in the real estate company (SI).",
-          "Due to this form of ownership, bank financing options are more limited than in a traditional real estate acquisition.",
-          "UBS could, however, consider financing based on an existing mortgage certificate of CHF 500,000, subject to review of the application, the purchaser's financial profile and final approval from the bank."
+          "The acquisition of this property is carried out exclusively through the transfer of shares in the real estate company (SI).",
+          "Due to this form of ownership, bank financing options are more limited than in a traditional property acquisition.",
+          "UBS could nevertheless consider financing based on an existing mortgage certificate of CHF 500,000, subject to review of the file, the buyer's financial profile and final approval from the bank."
         ],
         "details": [
           null,
