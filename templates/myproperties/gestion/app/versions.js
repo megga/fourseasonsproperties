@@ -6,6 +6,14 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.3.7",
+    date: "9 décembre 2026",
+    changements: [
+      ["Fix", "Un identifiant avec un accent (« Mélanie ») était refusé à la création d’un accès : il est accepté sans ses accents (« melanie »), et la personne entre en le tapant avec ou sans accent, en majuscules ou en minuscules."],
+      ["Amélioration", "Sites › Accès : le prénom et le nom ont chacun leur champ, et l’identifiant se corrige dans Modifier, sans supprimer l’accès."],
+    ],
+  },
+  {
     numero: "V2.3.6",
     date: "9 décembre 2026",
     changements: [

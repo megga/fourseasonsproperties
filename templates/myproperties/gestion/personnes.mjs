@@ -15,8 +15,8 @@
 //                                     moment où l'échéance a été posée, « ver » la version de ses sessions. Les
 //                                     workers de Marbella et de Dubaï n'ont pas GESTION_SECRET : ils vérifient avec
 //                                     ACCES_SECRET seul, sans rien connaître en clair.
-//   acces/personnes-fiches.json       la gestion seule, chiffré (coffre.mjs, GESTION_SECRET) : { <id>: { nom,
-//                                     identifiant, mdp, hash, attente?, cree, change } }. Le mot de passe s'y relit,
+//   acces/personnes-fiches.json       la gestion seule, chiffré (coffre.mjs, GESTION_SECRET) : { <id>: { prenom?,
+//                                     nom, identifiant, mdp, hash, attente?, attenteIdentifiant?, cree, change } }. Le mot de passe s'y relit,
 //                                     pour le redonner : celui dont le hash est celui de l'accès, jamais un autre.
 //   acces/personnes-connexions.json   les entrées, seulement sans la liaison COMPTEURS (sinon la table
 //                                     acces_connexions de D1) : { <id>: { n, premiere, derniere, sites: { <site>: n },
@@ -47,10 +47,11 @@
 // Importé par _worker.js (l'entrée des sites) et par gestion/actions.mjs (les routes) :
 //
 //   GET    /api/gestion/personnes                       { personnes: [...], commun }
-//   POST   /api/gestion/personnes                       { nom, identifiant, motDePasse?, sites, echeance } → la
+//   POST   /api/gestion/personnes                       { prenom?, nom, identifiant, motDePasse?, sites, echeance } → la
 //                                                       personne ; sans mot de passe, il est créé ici et rendu une fois
 //   GET    /api/gestion/personnes/<id>/mot-de-passe     { motDePasse } (le coffre)
-//   PUT    /api/gestion/personnes/<id>                  { motDePasse?, echeance?, sites?, nom?, revoque? } → la personne
+//   PUT    /api/gestion/personnes/<id>                  { motDePasse?, echeance?, sites?, prenom?, nom?, identifiant?,
+//                                                       revoque? } → la personne
 //   DELETE /api/gestion/personnes/<id>                  l'accès supprimé, avec son historique
 //   PUT    /api/gestion/personnes/commun/<site>         { actif } → le mot de passe commun du site ouvre, ou plus
 //
@@ -127,8 +128,12 @@ async function hmac(env, texte) {
   return Array.from(new Uint8Array(octets)).map((o) => o.toString(16).padStart(2, "0")).join("");
 }
 
-/** L'identifiant tel qu'on le compare : sans espace au bord, en minuscules. */
-export const normaliserIdentifiant = (s) => String(s ?? "").trim().toLowerCase();
+/** L'identifiant tel qu'on le compare : sans espace au bord, en minuscules, sans accents (Greg, 09.12.2026 :
+ *  « Mélanie » était refusé). « Mélanie », « MELANIE » et « melanie » sont le même identifiant, qu'il arrive composé
+ *  (NFC) ou décomposé (NFD, l'iPhone). Un identifiant sans accent reste celui d'avant, et son empreinte aussi. Coupé
+ *  à 256 signes avant tout : NFKD allonge un signe jusqu'à dix-huit fois, et la page d'entrée reçoit n'importe quoi. */
+export const normaliserIdentifiant = (s) => String(s ?? "").slice(0, 256).normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "")
+  .replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ß/g, "ss").replace(/ø/g, "o").replace(/ł/g, "l").replace(/đ/g, "d").trim();
 const empreinteIdentifiant = (env, s) => hmac(env, "identifiant:" + normaliserIdentifiant(s));
 
 // ─── Les mots de passe ──────────────────────────────────────────
@@ -505,9 +510,19 @@ function motDePasseQuiOuvre(fiche, p) {
  *  l'attente reste : l'accès est peut-être en train de s'écrire ; elle ne sera jamais redonnée tant que son hash
  *  n'est pas celui de l'accès. */
 function ranger(fiche, p) {
+  return rangerIdentifiant(rangerMotDePasse(fiche, p), p);
+}
+function rangerMotDePasse(fiche, p) {
   if (!fiche?.attente || !fiche.attente.hash || !egal(fiche.attente.hash, p.hash)) return fiche || {};
   const { attente, ...reste } = fiche;
   return { ...reste, mdp: attente.mdp, hash: attente.hash, change: attente.change || reste.change };
+}
+/** Un identifiant corrigé attend de même (Greg, 09.12.2026) : rangé quand son empreinte est celle de l'accès. */
+function rangerIdentifiant(fiche, p) {
+  const a = fiche.attenteIdentifiant;
+  if (!a?.ident || !egal(a.ident, p.ident)) return fiche;
+  const { attenteIdentifiant, ...reste } = fiche;
+  return { ...reste, identifiant: a.identifiant };
 }
 
 const nouvelId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (o) => o.toString(16).padStart(2, "0")).join("");
@@ -516,6 +531,12 @@ const IDENTIFIANT = /^[a-z0-9][a-z0-9._@-]{1,63}$/;
 function erreurIdentifiant(s) {
   if (!IDENTIFIANT.test(normaliserIdentifiant(s))) return "Identifiant de 2 à 64 caractères : lettres, chiffres, point, tiret, @.";
   return null;
+}
+/** Le prénom et le nom saisis : { prenom, nom }, ou { erreur } si les deux manquent. Sans prénom, « nom » est le
+ *  nom entier (Alix, les accès d'avant). */
+function lireNom(corps) {
+  const prenom = String(corps.prenom ?? "").trim().slice(0, 80), nom = String(corps.nom ?? "").trim().slice(0, 80);
+  return prenom || nom ? { prenom, nom } : { erreur: "Indiquez le nom de la personne." };
 }
 function erreurSites(sites) {
   if (!Array.isArray(sites) || !sites.length || sites.some((s) => !SITES_PERSONNES.includes(s))) return "Choisissez au moins un site.";
@@ -530,12 +551,14 @@ function lireEcheance(v) {
   return { echeance: v };
 }
 
-/** Ce que la gestion montre d'une personne : jamais son hash ni son mot de passe. */
+/** Ce que la gestion montre d'une personne : jamais son hash ni son mot de passe. « nom » est le prénom et le nom
+ *  ensemble ; un accès créé avant le 09.12.2026 n'a que « nom ». */
 function vue(id, p, fiche = {}, c = {}) {
   const t = maintenant();
   const recentes = (Array.isArray(c.recentes) ? c.recentes : []).filter((x) => Array.isArray(x) && Number.isInteger(x[0]));
   return {
-    id, nom: fiche.nom || "", identifiant: fiche.identifiant || "", sites: p.sites,
+    id, nom: [fiche.prenom, fiche.nom].filter(Boolean).join(" "), prenom: fiche.prenom || "", famille: fiche.nom || "",
+    identifiant: fiche.identifiant || "", sites: p.sites,
     type: p.echeance ? "ephemere" : "permanent", echeance: p.echeance, etat: etatDe(p, t), revoque: p.revoque,
     cree: fiche.cree || null, change: fiche.change || null,
     connexions: c.n || 0, derniere: c.derniere || null, sept: recentes.filter(([x]) => x > t - 7 * 24 * 3600).length,
@@ -648,8 +671,9 @@ export async function personnesRoute(request, env, route, session, json, { atten
       const motDePasse = genere ? genererMotDePasseAcces() : corps.motDePasse;
       const faute = erreurIdentifiant(corps.identifiant) || erreurMotDePasseAcces(motDePasse) || erreurSites(corps.sites);
       if (faute) return json({ erreur: faute }, 400);
-      const nom = String(corps.nom ?? "").trim().slice(0, 80);
-      if (!nom) return json({ erreur: "Indiquez le nom de la personne." }, 400);
+      const noms = lireNom(corps);
+      if (noms.erreur) return json({ erreur: noms.erreur }, 400);
+      const { prenom, nom } = noms;
       const { echeance, erreur } = lireEcheance(corps.echeance ?? null);
       if (erreur) return json({ erreur }, 400);
       if (Object.keys(avant.personnes).length >= MAX_PERSONNES) return json({ erreur: "Trop d'accès : supprimez-en un d'abord." }, 409);
@@ -659,7 +683,7 @@ export async function personnesRoute(request, env, route, session, json, { atten
       while (avant.personnes[id]) id = nouvelId();
       const t = maintenant();
       const p = { ident, hash: await fabriquerHash(motDePasse), sites: [...new Set(corps.sites)], echeance, depuis: echeance ? t : null, revoque: null, ver: 0 };
-      const fiche = { nom, identifiant: normaliserIdentifiant(corps.identifiant), mdp: motDePasse, hash: p.hash, cree: t, change: t };
+      const fiche = { ...(prenom ? { prenom } : {}), nom, identifiant: normaliserIdentifiant(corps.identifiant), mdp: motDePasse, hash: p.hash, cree: t, change: t };
       // Le coffre d'abord : un accès qui ouvre sans nom dans la gestion serait un accès qu'on ne voit pas. Une fiche
       // restée seule (l'écriture des accès refusée) ne s'affiche nulle part, et s'efface ici quand elle le peut.
       await modifierFiches(env, (fiches) => ({ ...fiches, [id]: fiche }));
@@ -724,10 +748,25 @@ export async function personnesRoute(request, env, route, session, json, { atten
         if (faute) return json({ erreur: faute }, 400);
         neuve.sites = [...new Set(corps.sites)];
       }
-      if (corps.nom != null) {
-        const nom = String(corps.nom).trim().slice(0, 80);
-        if (!nom) return json({ erreur: "Indiquez le nom de la personne." }, 400);
-        change.nom = nom;
+      if (corps.prenom != null || corps.nom != null) {
+        const noms = lireNom(corps);
+        if (noms.erreur) return json({ erreur: noms.erreur }, 400);
+        Object.assign(change, noms);
+      }
+      // Corriger l'identifiant (Greg, 09.12.2026 : il fallait supprimer l'accès et le recréer). Un identifiant qui
+      // change ferme les sessions ouvertes, comme un mot de passe neuf : l'accès est peut-être passé à quelqu'un d'autre.
+      if (corps.identifiant != null) {
+        const faute = erreurIdentifiant(corps.identifiant);
+        if (faute) return json({ erreur: faute }, 400);
+        const ident = await empreinteIdentifiant(env, corps.identifiant);
+        if (Object.entries(avant.personnes).some(([autre, q]) => autre !== id && q.ident === ident)) return json({ erreur: "Cet identifiant existe déjà." }, 409);
+        // Comme le mot de passe, le nouvel identifiant attend dans la fiche avec son empreinte : la gestion ne le
+        // montre qu'une fois l'accès écrit (ranger), jamais un identifiant qui n'ouvre pas.
+        if (ident !== p.ident) {
+          neuve.ident = ident;
+          neuve.ver = neuve.ver + 1;
+          change.attenteIdentifiant = { identifiant: normaliserIdentifiant(corps.identifiant), ident };
+        }
       }
       // Révoquer ou rétablir change la version : les sessions ouvertes avant se ferment, même rétablies.
       if (typeof corps.revoque === "boolean" && corps.revoque !== !!p.revoque) {

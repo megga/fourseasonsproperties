@@ -719,6 +719,25 @@ try {
   await page.waitForSelector("#p-montre");
   await page.click('#voile [data-a="fermer"]');
   cas("une fin d'accès à 24 h montre son heure", /Jusqu’au \d{1,2}(er)?\s\S+\s\d{4} à \d{2} h \d{2}/.test(await page.textContent(".rech-item:has-text('Visiteur')")));
+  // Greg, 09.12.2026 : prénom, nom et identifiant chacun leur champ ; « Mélanie » passe, et l'identifiant se corrige.
+  await page.click('.contacts-tete [data-a="acces-form"]');
+  cas("Nouvel accès : Prénom, Nom, Identifiant, le prénom d'abord", await page.evaluate(() => [...document.querySelectorAll("#voile .champ label")].slice(0, 3).map((l) => l.textContent).join(",")) === "Prénom,Nom,Identifiant"
+    && await page.evaluate(() => document.activeElement.id) === "p-prenom");
+  await page.fill("#p-prenom", "Mélanie");
+  await page.fill("#p-nom", "Tappin");
+  await page.fill("#p-identifiant", "Mélanie");
+  await page.click('#voile [data-a="acces-duree"][data-v="7j"]');
+  await page.click('#voile [data-a="acces-ok"]');
+  await page.waitForSelector("#p-montre");
+  cas("« Mélanie » crée l'accès, transmis avec « melanie »", (await page.textContent("#voile")).includes("melanie") && (await page.textContent("#f-titre")) === "Mélanie Tappin");
+  await page.click('#voile [data-a="fermer"]');
+  await page.click('.rech-item:has-text("Mélanie Tappin") [data-a="acces-form"]');
+  cas("Modifier : l'identifiant n'est écrit qu'une fois, dans son champ", !(await page.textContent("#voile .f-entete-fen")).includes("melanie"));
+  cas("Modifier montre le prénom, le nom et l'identifiant", (await page.inputValue("#p-prenom")) === "Mélanie" && (await page.inputValue("#p-nom")) === "Tappin" && (await page.inputValue("#p-identifiant")) === "melanie");
+  await page.fill("#p-identifiant", "melanie.t");
+  await page.click('#voile [data-a="acces-ok"]');
+  await toast("Accès enregistré");
+  cas("l'identifiant corrigé s'affiche dans la ligne", (await page.textContent(".rech-item:has-text('Mélanie Tappin')")).includes("melanie.t"));
   // Couper le mot de passe commun de Marbella (fermé plus haut) : confirmé d'abord.
   await page.click('[data-a="acces-commun"][data-k="marbella"][data-v="non"]');
   cas("« Coupé » demande une confirmation", (await page.textContent("#f-titre")) === "Mot de passe commun de Marbella");

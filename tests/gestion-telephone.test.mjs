@@ -198,7 +198,24 @@ try {
   await page.waitForSelector('[data-a="acces-form"]');
   await page.tap('.contacts-tete [data-a="acces-form"]');
   cas("Nouvel accès : le mot de passe se lit en entier", await entier("#p-mdp"));
-  await page.fill("#p-nom", "Maître Rochat");
+  // Prénom, Nom et Identifiant (Greg, 09.12.2026) : trois champs entiers dans la fenêtre, aucun sur l'autre.
+  cas("Nouvel accès : Prénom, Nom et Identifiant ne se chevauchent pas", await page.evaluate(() => {
+    const r = ["p-prenom", "p-nom", "p-identifiant"].map((id) => document.getElementById(id).getBoundingClientRect());
+    const fen = document.querySelector("#voile .champ").parentElement.getBoundingClientRect();
+    const loin = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+    return r.every((a) => a.width >= 100 && a.left >= fen.left - 1 && a.right <= fen.right + 1) && loin(r[0], r[1]) && loin(r[0], r[2]) && loin(r[1], r[2]);
+  }));
+  // Ouverte, la fenêtre reste au-dessus de la barre du bas, sans défiler ; avec le message d'un manque, elle ne défile
+  // pas non plus (elle touchait déjà la barre de 2 px avant le prénom : 782 px pour 780).
+  const mesure = () => page.evaluate(() => { const f = document.querySelector("#voile .fenetre");
+    return { bas: f.getBoundingClientRect().bottom, barre: document.querySelector("#bas").getBoundingClientRect().top, defile: f.scrollHeight - f.clientHeight }; });
+  const ouverte = await mesure();
+  cas("Nouvel accès : au-dessus de la barre du bas, sans défiler", ouverte.bas <= ouverte.barre + 1 && ouverte.defile <= 1);
+  await page.tap('#voile [data-a="acces-ok"]');
+  const manque = await mesure();
+  cas("avec « Il manque… », la fenêtre ne défile pas", (await page.textContent("#manque")).startsWith("Il manque") && manque.defile <= 1 && manque.bas <= manque.barre + 3);
+  await page.fill("#p-prenom", "Maître");
+  await page.fill("#p-nom", "Rochat");
   await page.fill("#p-identifiant", "rochat");
   await page.tap('#voile [data-a="acces-ok"]');
   await page.waitForSelector("#p-montre");

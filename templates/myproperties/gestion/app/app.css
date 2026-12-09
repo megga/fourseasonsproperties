@@ -394,6 +394,11 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
   .fenetre-contact .f-champs{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fenetre-contact .c1{grid-column:span 1}
 }
+/* La fenêtre d'un accès sur téléphone : Prénom et Nom côte à côte (09.12.2026). */
+@media (max-width:560px){
+  .fenetre-acces .f-champs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fenetre-acces .duo{grid-column:span 1}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .extrait{padding:10px 14px;border-radius:14px;background:var(--glace);margin:0 0 10px;max-width:640px}
 .extrait.envoye{background:var(--sable);margin-left:auto}

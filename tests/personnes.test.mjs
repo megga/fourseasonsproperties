@@ -311,6 +311,43 @@ cas("Greg le prolonge, il ouvre de nouveau", (await gestion(`/api/gestion/person
   && (await site("/", { cookie: cVisite })).status === 200);
 cas("ou le rend permanent", (await gestion(`/api/gestion/personnes/${idVisite}`, { methode: "PUT", entetes: greg, corps: { echeance: null } })).corps.personne.type === "permanent");
 
+// Greg, 09.12.2026 : « Mélanie » était refusé (« Identifiant de 2 à 64 caractères… »), et un identifiant faux ne se
+// corrigeait qu'en supprimant l'accès.
+console.log("\nun identifiant avec un accent, et qui se corrige");
+oublierEssais();
+const melanie = await creer({ prenom: "Mélanie", nom: "Tappin", identifiant: "Mélanie", motDePasse: "Lilas-2468-mn", sites: ["geneve"], echeance: null });
+const pMel = melanie.corps?.personne || {};
+cas("« Mélanie » est accepté, rangé sans accent", melanie.status === 201 && pMel.identifiant === "melanie");
+cas("le prénom et le nom, ensemble et chacun à part", pMel.nom === "Mélanie Tappin" && pMel.prenom === "Mélanie" && pMel.famille === "Tappin");
+cas("un accès sans prénom garde son nom entier", (await gestion("/api/gestion/personnes", { entetes: greg })).corps.personnes.find((p) => p.identifiant === "rochat").nom === "Maître Rochat");
+cas("« MELANIE » est déjà pris", (await creer({ nom: "Autre", identifiant: "MELANIE", motDePasse: "Leman-9999-gh", sites: ["geneve"] })).status === 409);
+cas("une espace dans l'identifiant reste refusée", (await creer({ nom: "Autre", identifiant: "mélanie tappin", motDePasse: "Leman-9999-gh", sites: ["geneve"] })).status === 400);
+for (const [comment, saisi] of [["avec l'accent", "Mélanie"], ["avec l'accent décomposé, comme l'iPhone (NFD)", "Me\u0301lanie"], ["en majuscules, sans accent", " MELANIE "]]) {
+  cas(`elle entre ${comment}`, (await entrer({ identifiant: saisi, pass: "Lilas-2468-mn" })).status === 303);
+}
+const idMel = pMel.id;
+const cMel = biscuit((await entrer({ identifiant: "melanie", pass: "Lilas-2468-mn" })).r);
+const corriger = (corps, entetes = greg) => gestion(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes, corps });
+const corrige = await corriger({ identifiant: "Mélanie.T" });
+cas("Greg corrige l'identifiant dans Modifier", corrige.status === 200 && corrige.corps.personne.identifiant === "melanie.t");
+oublier();
+cas("un identifiant changé ferme les sessions ouvertes avec l'ancien", (await site("/", { cookie: cMel })).status === 401);
+cas("le nouvel identifiant ouvre", (await entrer({ identifiant: "melanie.t", pass: "Lilas-2468-mn" })).status === 303);
+cas("l'ancien n'ouvre plus", (await entrer({ identifiant: "melanie", pass: "Lilas-2468-mn" })).status === 401);
+cas("l'identifiant d'un autre est refusé", (await corriger({ identifiant: "Julien" })).status === 409);
+cas("un identifiant illisible est refusé", (await corriger({ identifiant: "m" })).status === 400);
+const renommee = await corriger({ prenom: "Mélanie", nom: "Tappin-Roux", identifiant: "melanie.t" });
+cas("garder son identifiant en changeant le nom", renommee.status === 200 && renommee.corps.personne.nom === "Mélanie Tappin-Roux");
+cas("Alix ne change pas l'identifiant", (await corriger({ identifiant: "melanie" }, alix)).status === 403);
+refuser.add("acces/personnes.json");
+cas("l'écriture de l'accès refusée : 409", (await corriger({ identifiant: "melanie.x" })).status === 409);
+cas("la gestion montre toujours l'identifiant qui ouvre", (await gestion("/api/gestion/personnes", { entetes: greg })).corps.personnes.find((p) => p.id === idMel).identifiant === "melanie.t"
+  && (await entrer({ identifiant: "melanie.t", pass: "Lilas-2468-mn" })).status === 303);
+const debutLong = Date.now();
+cas("un identifiant démesuré à l'entrée est refusé sans s'étendre", (await entrer({ identifiant: "\uFDFA".repeat(200000), pass: "Lilas-2468-mn" })).status === 401 && Date.now() - debutLong < 5000);
+cas("l'accès de Mélanie se supprime", (await gestion(`/api/gestion/personnes/${idMel}`, { methode: "DELETE", entetes: greg })).status === 200);
+oublierEssais();
+
 console.log("\nle mot de passe commun coupé");
 const couper = (s, actif, entetes = greg) => gestion(`/api/gestion/personnes/commun/${s}`, { methode: "PUT", entetes, corps: { actif } });
 cas("Alix ne le coupe pas", (await couper("geneve", false, alix)).status === 403);

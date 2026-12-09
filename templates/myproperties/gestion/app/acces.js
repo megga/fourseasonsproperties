@@ -63,12 +63,15 @@ function vueAcces() {
     ${commun ? `<div class="section">Mot de passe commun</div>${commun}` : ""}`;
 }
 
-// La fenêtre d'un accès : créer (avec son mot de passe) ou modifier (nom, sites, durée).
+// La fenêtre d'un accès : créer (avec son mot de passe) ou modifier (prénom, nom, identifiant, sites, durée). Prénom,
+// nom et identifiant à part, et l'identifiant se corrige (Greg, 09.12.2026).
 function fenetreAccesForm(p) {
   const f = ACCES.form;
   const dates = f.duree === "date" ? `<div class="champ c2"><label for="p-echeance">Expire le</label><input class="saisie" type="date" id="p-echeance" value="${esc(f.echeance)}" min="${isoLocal(Date.now() / 1000 + JOUR)}"></div>` : "";
-  fenetre({ titre: p ? "Modifier l’accès" : "Nouvel accès", sous: p ? p.identifiant : "",
-    corps: `${champP("p-nom", "Nom", f.nom, "c2")}${p ? "" : champP("p-identifiant", "Identifiant", f.identifiant, "c2")}
+  // L'identifiant a son champ : plus de sous-titre qui le répète. Sur téléphone, Prénom et Nom côte à côte : la fenêtre
+  // reste au-dessus de la barre du bas.
+  fenetre({ titre: p ? "Modifier l’accès" : "Nouvel accès", cls: "fenetre-acces",
+    corps: `${champP("p-prenom", "Prénom", f.prenom, "c2 duo")}${champP("p-nom", "Nom", f.nom, "c2 duo")}${champP("p-identifiant", "Identifiant", f.identifiant, "c4")}
       ${p ? "" : `<div class="champ c4"><label for="p-mdp">Mot de passe</label><div class="code code-acces"><input class="saisie" id="p-mdp" value="${esc(f.mdp)}" spellcheck="false" autocomplete="off"><button type="button" class="btn btn-blanc" data-a="acces-generer">Générer</button></div></div>`}
       <div class="champ c4"><span class="lab">Sites</span><div class="choix-groupe">${SITES.map(([s, n]) => `<button type="button" data-a="acces-site" data-v="${s}" aria-pressed="${f.sites.includes(s)}">${n}</button>`).join("")}</div></div>
       <div class="champ c4"><span class="lab">Durée</span><div class="choix-groupe">${DUREES.map(([k, l]) => `<button type="button" data-a="acces-duree" data-v="${k}" aria-pressed="${f.duree === k}">${l}</button>`).join("")}</div></div>${dates}`,
@@ -77,7 +80,7 @@ function fenetreAccesForm(p) {
 // Ce qu'on a saisi reste quand la fenêtre se redessine (un site, la durée).
 function garderSaisie() {
   const f = ACCES.form, val = (id) => ($("#" + id) ? $("#" + id).value : null);
-  for (const [k, id] of [["nom", "p-nom"], ["identifiant", "p-identifiant"], ["mdp", "p-mdp"], ["echeance", "p-echeance"]]) { const v = val(id); if (v != null) f[k] = v; }
+  for (const [k, id] of [["prenom", "p-prenom"], ["nom", "p-nom"], ["identifiant", "p-identifiant"], ["mdp", "p-mdp"], ["echeance", "p-echeance"]]) { const v = val(id); if (v != null) f[k] = v; }
 }
 // L'échéance choisie, en secondes : null pour un accès permanent, NaN si la date manque.
 function echeanceChoisie(f) {
@@ -102,11 +105,12 @@ Object.assign(A, {
   "acces-form": (v) => {
     const p = v ? accesDe(v) : null;
     const septJours = isoLocal(Date.now() / 1000 + 7 * JOUR);
-    ACCES.form = p ? { id: p.id, nom: p.nom, sites: [...p.sites], duree: p.echeance ? "date" : "permanent", echeance: p.echeance ? isoLocal(p.echeance) : septJours }
-      : { nom: "", identifiant: "", mdp: genererMdpAcces(), sites: SITES.map(([s]) => s), duree: "permanent", echeance: septJours };
+    // Un accès d'avant n'a que son nom entier : il reste dans Nom.
+    ACCES.form = p ? { id: p.id, prenom: p.prenom || "", nom: p.famille ?? p.nom, identifiant: p.identifiant, sites: [...p.sites], duree: p.echeance ? "date" : "permanent", echeance: p.echeance ? isoLocal(p.echeance) : septJours }
+      : { prenom: "", nom: "", identifiant: "", mdp: genererMdpAcces(), sites: SITES.map(([s]) => s), duree: "permanent", echeance: septJours };
     if (p) ACCES.form.depart = { duree: ACCES.form.duree, echeance: ACCES.form.echeance };
     fenetreAccesForm(p);
-    if (!p) $("#p-nom").focus();
+    if (!p) $("#p-prenom").focus();
   },
   "acces-generer": () => { $("#p-mdp").value = genererMdpAcces(); },
   "acces-site": (v, el) => {
@@ -118,13 +122,14 @@ Object.assign(A, {
   "acces-ok": (v) => {
     garderSaisie();
     const f = ACCES.form, echeance = echeanceChoisie(f);
-    const manque = [!f.nom.trim() && "le nom", !v && !String(f.identifiant || "").trim() && "l’identifiant", !f.sites.length && "un site", f.duree === "date" && !echeance && "la date"].filter(Boolean);
+    const manque = [!f.prenom.trim() && !f.nom.trim() && "le nom", !v && !String(f.identifiant || "").trim() && "l’identifiant", !f.sites.length && "un site", f.duree === "date" && !echeance && "la date"].filter(Boolean);
     if (manque.length) return ($("#manque").textContent = "Il manque " + manque.join(", ").replace(/, ([^,]*)$/, " et $1") + ".");
     if (!v && String(f.mdp).trim().length < 12) return ($("#manque").textContent = "Douze caractères au moins pour le mot de passe.");
-    const corps = { nom: f.nom.trim(), sites: f.sites };
+    const corps = { prenom: f.prenom.trim(), nom: f.nom.trim(), sites: f.sites };
     // Une modification n'envoie l'échéance que si elle change : renommer un accès expiré reste possible.
     if (!v || f.duree !== f.depart.duree || (f.duree === "date" && f.echeance !== f.depart.echeance)) corps.echeance = echeance;
     if (!v) Object.assign(corps, { identifiant: f.identifiant.trim(), motDePasse: f.mdp });
+    else if (f.identifiant.trim() && f.identifiant.trim() !== accesDe(v)?.identifiant) corps.identifiant = f.identifiant.trim();
     agir(() => v ? API.modifierPersonne(v, corps) : API.creerPersonne(corps), (r) => {
       remplacerAcces(r.personne); ACCES.ouvert = r.personne.id; rendreGarder();
       if (v) { fermer(); toast("Accès enregistré."); } else fenetreTransmettre(r.personne, f.mdp);

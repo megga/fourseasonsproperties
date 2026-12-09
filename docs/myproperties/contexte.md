@@ -802,8 +802,13 @@ chaque connexion. Tout dans la gestion ou par Alix, sans redéployer.
   (`ACCES_SECRET`) de l'identifiant, l'empreinte PBKDF2 salée du mot de passe
   (`signature.mjs`), les sites, l'échéance et le moment où elle a été posée,
   la révocation et la version des sessions ; `personnes-fiches.json`, chiffré
-  (`coffre.mjs`, `GESTION_SECRET`, gestion seule), le nom, l'identifiant et le
-  mot de passe avec son hash, pour le redonner : un mot de passe neuf y est
+  (`coffre.mjs`, `GESTION_SECRET`, gestion seule), le prénom, le nom,
+  l'identifiant et le mot de passe avec son hash, pour le redonner. Un
+  identifiant se corrige dans Modifier (Greg, 09.12.2026) : le nouveau attend
+  dans la fiche avec son empreinte, la gestion ne le montre qu'une fois
+  l'accès écrit, et il ferme les sessions ouvertes. Les accents de
+  l'identifiant tombent (« Mélanie » devient « melanie », NFC ou NFD). Un mot
+  de passe neuf y est
   rangé « en attente » avant d'écrire l'accès, et la gestion ne redonne que
   celui dont le hash est celui de l'accès, jamais un mot de passe qui n'ouvre
   pas. Un changement de mot de passe n'écrit la fiche qu'une fois : le mot
