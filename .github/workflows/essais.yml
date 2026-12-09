@@ -1,0 +1,66 @@
+name: Essais
+
+# Les essais de la gestion et des sites, sur chaque PR vers main et sur main.
+# Aucun secret : le worker tourne sur les faux de tests/gestion-faux.mjs
+# (GitHub, R2, D1, Gemini), avec des clés factices.
+#
+# tests/sites-navigateur.test.mjs n'est pas lancé : il a deux échecs connus
+# sur main à 568 × 320 (09.12.2026). À ajouter quand ils seront corrigés.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    # Chaque enregistrement fait depuis la gestion est un commit de config/ sur
+    # main ; deploy-myproperties.yml relance déjà npm test sur chacun.
+    paths-ignore:
+      - "config/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: essais-${{ github.event.pull_request.number || github.ref }}
+  # Une PR : le nouveau passage annule l'ancien. Main : chaque commit va au bout.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Le Mac tourne à l'heure de Genève ; les essais passent aussi en UTC
+      # (vérifié le 09.12.2026). Fixé pour qu'un essai de date reste stable.
+      TZ: Europe/Zurich
+    steps:
+      - uses: actions/checkout@v4
+
+      # Même version que deploy-myproperties.yml. node:sqlite (le faux D1)
+      # demande Node 22.13 ou plus.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # tests/sites-grille.test.mjs appelle scripts/myproperties_tri.py.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Pas de package-lock.json dans le dépôt : npm install, sans en écrire un.
+      - name: Dépendances
+        run: npm install --no-audit --no-fund --no-package-lock
+
+      - name: npm test
+        run: npm test
+
+      # Le Chromium qui va avec la version de Playwright installée ci-dessus.
+      # chromium.launch() sans option lance le navigateur sans fenêtre : le shell suffit.
+      - name: Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Gestion dans un navigateur
+        run: node tests/gestion-navigateur.test.mjs
+
+      - name: Gestion sur téléphone et iPad
+        run: node tests/gestion-telephone.test.mjs
