@@ -27,6 +27,7 @@
   .photo-img .retirer::before{content:"";position:absolute;inset:8px;border-radius:50%;background:rgba(255,255,255,.94);z-index:-1}
   .deplier{min-height:44px}
   .acces-actions .btn{height:44px}
+  .biens-tout .btn{height:44px}
   .photo-carte{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   .photo-carte.cible{outline:2px solid var(--bleu);outline-offset:2px}
 }

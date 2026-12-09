@@ -198,11 +198,16 @@ const SLUG_VERROU = /^[a-z0-9-]{1,120}$/;
 
 /** L'objet du verrou tel que rangé, nettoyé : { actif, biens, brules, ouverts } (sans les visites finies). */
 async function lireVerrouBrut(env, site) {
+  return (await lireVerrouObjet(env, site)).valeur;
+}
+
+/** Le verrou tel que rangé, avec son etag pour une écriture conditionnelle : { valeur, etag, illisible }. */
+async function lireVerrouObjet(env, site) {
   const vide = { actif: false, biens: {}, brules: {}, ouverts: {} };
-  if (!env.PHOTOS) return vide;
+  if (!env.PHOTOS) return { valeur: vide, etag: null, illisible: true };
   try {
     const objet = await env.PHOTOS.get(`acces/verrou-${site}.json`);
-    if (!objet) return vide;
+    if (!objet) return { valeur: vide, etag: null, illisible: false };
     const lu = JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer()));
     const table = (v) => Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter(([slug, h]) => SLUG_VERROU.test(slug) && HEX.test(String(h))));
     const maintenant = Math.floor(Date.now() / 1000);
@@ -211,10 +216,11 @@ async function lireVerrouBrut(env, site) {
       const vivants = (Array.isArray(liste) ? liste : []).filter((o) => o && HEX.test(String(o.h)) && Number.isInteger(o.fin) && o.fin > maintenant).slice(-20);
       if (SLUG_VERROU.test(slug) && vivants.length) ouverts[slug] = vivants;
     }
-    return { actif: lu.actif === true, biens: reprendreAnciens(table(lu.biens)), brules: reprendreAnciens(table(lu.brules)), ouverts: reprendreAnciens(ouverts) };
+    return { valeur: { actif: lu.actif === true, biens: reprendreAnciens(table(lu.biens)), brules: reprendreAnciens(table(lu.brules)), ouverts: reprendreAnciens(ouverts) },
+      etag: objet.etag || null, illisible: false };
   } catch (e) {
     console.error("verrou", e.message);
-    return vide;
+    return { valeur: vide, etag: null, illisible: true };
   }
 }
 
@@ -300,6 +306,51 @@ export async function completerVerrou(env, site, annonces, actif) {
   const du = Object.fromEntries(Object.entries(cles).filter(([slug]) => annonces.some((a) => a.slug === slug && siteDe(a) === site)));
   await ecrireVerrou(env, site, actif, du);
   return apres;
+}
+
+/** Les biens réservés à des personnes (biens par accès, Greg, 09.12.2026) : chacun reçoit un mot de passe de verrou
+ *  s'il n'en a pas ou si le sien a servi (brûlé), et son empreinte entre dans le verrou de son site si elle n'y est
+ *  pas. Rien d'autre ne change, l'état actif du verrou non plus. Rien à faire : rien n'est écrit. Le verrou s'écrit
+ *  sous condition (etag) : si Greg l'a basculé entre la lecture et l'écriture, son geste l'emporte et rien n'est
+ *  écrit ; la lecture suivante de la gestion recommence. Rend le magasin à jour. */
+export async function completerBiens(env, site, slugs) {
+  let acces = await lireAcces(env);
+  if (!env.PHOTOS || !slugs.length) return acces;
+  const { valeur: avant, etag, illisible } = await lireVerrouObjet(env, site);
+  // Un verrou illisible ne se réécrit pas d'ici : on y perdrait son état.
+  if (illisible) return acces;
+  const cles = { ...acces.cles }, biens = { ...avant.biens }, brules = { ...avant.brules };
+  let neuf = false, change = false;
+  for (const slug of slugs) {
+    if (!cles[slug] || brules[slug] === await empreinte(cles[slug])) {
+      cles[slug] = genererMotDePasse();
+      neuf = true;
+    }
+    const h = await empreinte(cles[slug]);
+    if (biens[slug] !== h) {
+      biens[slug] = h;
+      delete brules[slug];
+      change = true;
+    }
+  }
+  if (!neuf && !change) return acces;
+  // Le verrou d'abord, puis les mots de passe : la gestion ne montre jamais un mot de passe que le verrou ne connaît
+  // pas encore. Le verrou écrit sans les mots de passe (une panne entre les deux), la lecture suivante le reprend.
+  const valeur = { actif: avant.actif, biens, brules, ouverts: avant.ouverts };
+  const ecrit = await env.PHOTOS.put(`acces/verrou-${site}.json`, new TextEncoder().encode(JSON.stringify(valeur)), {
+    httpMetadata: { contentType: "application/json" },
+    onlyIf: etag ? { etagMatches: etag } : new Headers({ "If-None-Match": "*" }),
+  });
+  if (!ecrit) {
+    console.error("verrou", site, "changé pendant qu'on le complétait : rien d'écrit");
+    return acces;
+  }
+  cacheVerrous.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
+  if (neuf) {
+    acces = { ...acces, cles };
+    await ecrireAcces(env, acces);
+  }
+  return acces;
 }
 
 /** Un mot de passe acceptable : 6 à 64 caractères, sans espace au bord. */

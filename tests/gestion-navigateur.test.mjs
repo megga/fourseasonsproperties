@@ -758,6 +758,151 @@ try {
     && await page.evaluate(() => API.personnes().then((r) => r.commun.marbella === true)));
   await page.click('#voile [data-a="fermer"]');
 
+  // Les biens par accès (Greg, vocal du 09.12.2026) : la fenêtre Biens, ce qui part au serveur, la vignette floue, et
+  // la question à la création d'un bien.
+  console.log("Les biens par accès");
+  const envois = [];
+  page.on("request", (r) => { if (r.method() === "PUT" && /\/api\/gestion\/personnes\//.test(r.url())) envois.push({ chemin: new URL(r.url()).pathname.replace("/api/gestion", ""), corps: r.postDataJSON() }); });
+  const BLOQUE = { carte: "cadenas", flou: false, texte: true, mdp: true };
+  const ouvrirBiens = async (nom) => {
+    const ligne = page.locator(".rech-item", { hasText: nom });
+    if (await ligne.locator('[data-a="acces-deplier"]').getAttribute("aria-expanded") !== "true") await ligne.locator('[data-a="acces-deplier"]').click();
+    await ligne.locator('[data-a="acces-biens"]').click();
+    await page.waitForSelector("#biens-liste");
+  };
+  const presse = (sel) => page.evaluate((x) => [...document.querySelectorAll(x)].map((b) => b.getAttribute("aria-pressed")).join(","), sel);
+  const personne = (nom) => page.evaluate((n) => API.personnes().then((r) => r.personnes.find((p) => p.nom === n)), nom);
+  await page.evaluate(() => A.aller("acces"));
+  await page.waitForSelector(".rech-item");
+  await ouvrirBiens("Mélanie Tappin");
+  const tous = await page.evaluate(() => { const p = accesDe(ACCES.biens.id); return BIENS.filter((b) => p.sites.includes(b.site) && !["privee", "archivee"].includes(b.statut)).map((b) => b.slug); });
+  const exclus = await page.evaluate(() => BIENS.filter((b) => ["privee", "archivee"].includes(b.statut)).map((b) => b.slug));
+  const montres = await page.evaluate(() => [...new Set([...document.querySelectorAll('#biens-liste [data-a="biens-etat"]')].map((b) => b.dataset.k))]);
+  cas("Biens : « Biens » ouvre la fenêtre, avec le nom de l'accès", (await page.textContent("#f-titre")) === "Biens" && (await page.textContent("#voile .f-entete-fen p")) === "Mélanie Tappin");
+  cas("Biens : chaque bien des sites de l'accès, sans mandat hors marché ni archivé", montres.length === tous.length && tous.every((x) => montres.includes(x))
+    && exclus.length > 0 && !exclus.some((x) => montres.includes(x)));
+  cas("Biens : tout est ouvert au départ, et la fenêtre le compte", (await page.textContent("#biens-compte")) === `${tous.length} biens ouverts sur ${tous.length}`
+    && !(await presse('#biens-liste [data-v="bloque"]')).includes("true"));
+  // Le bien bloqué avec ses réglages : un bien de Genève dont la photo de carte se charge (même origine que la gestion).
+  const cible = await page.evaluate(async (l) => { for (const s of l) { const b = bienDe(s); if (b.site === "geneve" && vignette(b) && (await fetch(vignette(b))).ok) return { slug: s, titre: b.titre, image: nomImage(vignette(b)) }; } return null; }, tous);
+  const [second, troisieme] = tous.filter((x) => x !== cible.slug);
+  // La fenêtre garde sa hauteur pendant la recherche, même sans résultat.
+  const hauteurFen = () => page.evaluate(() => document.querySelector("#voile .fenetre").getBoundingClientRect().height);
+  const fenAvant = await hauteurFen();
+  await page.fill("#biens-q", "zzzzzz");
+  cas("Biens : la fenêtre garde sa hauteur pendant une recherche sans résultat", await page.locator("#biens-liste .bien-acces").count() === 0
+    && Math.abs((await hauteurFen()) - fenAvant) <= 1);
+  await page.fill("#biens-q", cible.titre);
+  const recherche = await page.evaluate(() => ({ ecart: document.querySelector("#biens-liste").getBoundingClientRect().top - document.querySelector("#biens-q").getBoundingClientRect().bottom,
+    n: new Set([...document.querySelectorAll('#biens-liste [data-a="biens-etat"]')].map((b) => b.dataset.k)).size }));
+  cas("Biens : la recherche trouve le bien, 16 px au moins sous le champ", recherche.n >= 1 && recherche.n < tous.length && recherche.ecart >= 16
+    && await page.locator(`#biens-liste [data-k="${cible.slug}"]`).count() > 0);
+  await page.fill("#biens-q", "");
+  const k = (v, a = "biens-bascule") => `#biens-liste [data-a="${a}"][data-k="${cible.slug}"][data-v="${v}"]`;
+  await page.click(`#biens-liste [data-a="biens-etat"][data-k="${cible.slug}"][data-v="bloque"]`);
+  cas("Bloqué : carte avec cadenas, photo nette, texte visible, mot de passe du bien accepté", (await presse(k("cadenas", "biens-carte"))) === "true"
+    && (await presse(k("flou"))) === "false" && (await presse(k("texte"))) === "false" && (await presse(k("mdp"))) === "true");
+  cas("Bloqué : les quatre réglages s'appellent comme prévu", (await page.evaluate((x) => [...document.querySelectorAll(`#biens-liste .bien-acces-reglages [data-k="${x}"]`)].map((b) => b.textContent).join("|"), cible.slug))
+    === "Carte avec cadenas|Carte masquée|Photo floutée|Texte caché|Mot de passe du bien");
+  await page.click(k("flou")); await page.click(k("texte")); await page.click(k("mdp"));
+  await page.click(k("masquee", "biens-carte"));
+  cas("Carte masquée : plus d'autre réglage", await page.locator(`#biens-liste [data-a="biens-bascule"][data-k="${cible.slug}"]`).count() === 0);
+  await page.click(k("cadenas", "biens-carte"));
+  cas("de retour au cadenas, la photo floutée et le texte caché sont gardés", (await presse(k("flou"))) === "true" && (await presse(k("texte"))) === "true" && (await presse(k("mdp"))) === "false");
+  await page.click(`#biens-liste [data-a="biens-etat"][data-k="${second}"][data-v="bloque"]`);
+  await page.click(`#biens-liste [data-a="biens-etat"][data-k="${troisieme}"][data-v="bloque"]`);
+  await page.click(`#biens-liste [data-a="biens-carte"][data-k="${troisieme}"][data-v="masquee"]`);
+  cas("trois biens bloqués : le compte suit", (await page.textContent("#biens-compte")) === `${tous.length - 3} biens ouverts sur ${tous.length}`);
+  envois.length = 0;
+  await page.click('#voile [data-a="biens-ok"]');
+  await toast("Biens enregistrés");
+  const iFlous = envois.findIndex((e) => e.chemin === "/personnes/flous"), iBiens = envois.findIndex((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin));
+  const flou = iFlous >= 0 ? envois[iFlous].corps.flous : {};
+  cas("la vignette floue de la carte part avant la liste : 16 px de large, en JPEG", iFlous >= 0 && iFlous < iBiens && Object.keys(flou).join() === cible.image
+    && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,4000}$/.test(flou[cible.image])
+    && await page.evaluate((d) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth === 16); i.onerror = () => ok(false); i.src = d; }), flou[cible.image]));
+  cas("la liste envoyée : les autres biens ouverts, les trois biens avec leurs réglages", iBiens >= 0 && JSON.stringify(envois[iBiens].corps) === JSON.stringify({ biens: { autres: "ouvert", liste: {
+    [cible.slug]: { carte: "cadenas", flou: true, texte: false, mdp: false }, [second]: BLOQUE, [troisieme]: { carte: "masquee", flou: false, texte: true, mdp: true } } } }));
+  const lue = await personne("Mélanie Tappin");
+  cas("le serveur garde la liste de l'accès", JSON.stringify(lue.biens?.liste?.[cible.slug]) === JSON.stringify({ carte: "cadenas", flou: true, texte: false, mdp: false }) && lue.biens.autres === "ouvert");
+  cas("la vignette floue est rangée pour les sites", lireR2("acces/flous.json"));
+  cas("la ligne de l'accès dit combien de biens lui sont ouverts", (await page.textContent(".rech-item:has-text('Mélanie Tappin')")).includes(`${tous.length - 3} biens ouverts sur ${tous.length}`));
+  // Un bien bloqué dont le mot de passe ouvre la fiche pour cet accès : la fiche de la gestion montre ce mot de passe.
+  await page.waitForFunction((x) => bienDe(x).reserve && bienDe(x).cle, second, { timeout: 8000 }).catch(() => {});
+  const reserve = await page.evaluate((x) => ({ reserve: !!bienDe(x).reserve, cle: bienDe(x).cle, verrou: REGLAGES.verrous[bienDe(x).site] }), second);
+
+  await page.evaluate((x) => A.ouvrir(x), second); await page.waitForSelector(".f-titre");
+  cas("la fiche d'un bien réservé montre son mot de passe", reserve.reserve && !!reserve.cle && (await page.textContent(".f-mdp")).includes(reserve.cle)
+    && (await page.textContent(".f-mdp")).startsWith(reserve.verrou ? "Fiche verrouillée" : "Mot de passe du bien"));
+  await page.evaluate(() => A.aller("acces"));
+  await page.waitForSelector(".rech-item");
+  await ouvrirBiens("Mélanie Tappin");
+  cas("rouverte, la fenêtre reprend les réglages enregistrés", (await presse(k("flou"))) === "true" && (await presse(k("texte"))) === "true" && (await presse(k("mdp"))) === "false"
+    && (await presse(`#biens-liste [data-a="biens-carte"][data-k="${troisieme}"]`)) === "false,true" && (await presse(`#biens-liste [data-a="biens-bascule"][data-k="${second}"]`)) === "false,false,true");
+  await page.click('#voile [data-a="biens-tout"][data-v="bloquer"]');
+  cas("« Tout bloquer » : aucun bien ouvert", (await page.textContent("#biens-compte")) === `Aucun bien ouvert sur ${tous.length}` && !(await presse('#biens-liste [data-v="ouvert"]')).includes("true"));
+  envois.length = 0;
+  await page.click('#voile [data-a="biens-ok"]');
+  await toast("Biens enregistrés");
+  cas("« Tout bloquer » envoie le blocage pour tous, sans liste", JSON.stringify(envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps) === JSON.stringify({ biens: { autres: BLOQUE, liste: {} } }));
+  await ouvrirBiens("Mélanie Tappin");
+  await page.click('#voile [data-a="biens-tout"][data-v="ouvrir"]');
+  cas("« Tout ouvrir » : tout est ouvert", (await page.textContent("#biens-compte")) === `${tous.length} biens ouverts sur ${tous.length}`);
+  envois.length = 0;
+  await page.click('#voile [data-a="biens-ok"]');
+  await toast("Biens enregistrés");
+  cas("« Tout ouvrir » envoie biens: null, et la ligne ne parle plus de biens", JSON.stringify(envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps) === JSON.stringify({ biens: null })
+    && (await personne("Mélanie Tappin")).biens === null && !(await page.textContent(".rech-item:has-text('Mélanie Tappin')")).includes("ouvert"));
+  // Pour la question : Mélanie bloque tout, Visiteur bloque un seul bien (ses autres restent ouverts).
+  await ouvrirBiens("Mélanie Tappin");
+  await page.click('#voile [data-a="biens-tout"][data-v="bloquer"]');
+  await page.click('#voile [data-a="biens-ok"]'); await toast("Biens enregistrés");
+  await ouvrirBiens("Visiteur");
+  await page.click(`#biens-liste [data-a="biens-etat"][data-k="${second}"][data-v="bloque"]`);
+  await page.click('#voile [data-a="biens-ok"]'); await toast("Biens enregistrés");
+  const creerBien = async (titre) => {
+    await page.evaluate(() => { A["aller-site"]("geneve"); });
+    await page.click('.filtres [data-a="creer"]');
+    await page.fill("#ch-commune", "Vandœuvres");
+    await page.click('#sugg .sugg[data-a="choisir-lieu"]');
+    await page.click("#form-ok");
+    await page.click("#ch-type-bouton");
+    await page.click('.menu-deroulant .sugg[data-valeur="Villa"]');
+    await page.fill("#ch-montant", "7200000");
+    await page.click("#form-ok");
+    await page.fill("#ch-titre", titre);
+    await page.click("#ch-description");
+    await page.keyboard.type("Un paragraphe.");
+    await page.click("#form-ok");
+    await page.click('[data-a="creer-ok"]');
+    await page.click('[data-a="creer-confirme"]');
+    await toast("Annonce créée");
+    return page.evaluate((t) => BIENS.find((b) => b.titre === t).slug, titre);
+  };
+  const neuf = await creerBien("Villa des accès");
+  await page.waitForSelector('#voile [data-a="nouveau-ok"]');
+  cas("la question vient une fois le message « Annonce créée » fermé : il ne couvre pas ses boutons", await page.evaluate(() => document.querySelector("#toast").hidden));
+  const question = await page.evaluate(() => [...document.querySelectorAll("#voile .bien-acces")].map((l) => [l.querySelector(".bien-acces-titre").textContent, l.querySelector('[aria-pressed="true"]').textContent]));
+  cas("à la création, la question vient pour chaque accès qui a une liste", (await page.textContent("#f-titre")) === "Accès à ce bien" && question.length === 2
+    && JSON.stringify(question.sort()) === JSON.stringify([["Mélanie Tappin", "Bloqué"], ["Visiteur", "Ouvert"]]));
+  cas("…avec « Plus tard » et « Enregistrer »", (await page.textContent('#voile [data-a="annuler-fen"]')) === "Plus tard" && await page.locator('#voile [data-a="nouveau-ok"]').count() === 1);
+  await page.click('#voile .bien-acces:has-text("Mélanie Tappin") [data-a="nouveau-choix"][data-v="ouvert"]');
+  envois.length = 0;
+  await page.click('#voile [data-a="nouveau-ok"]');
+  await toast("Accès enregistrés");
+  const parBien = envois.filter((e) => e.chemin.endsWith("/biens/" + neuf));
+  cas("Enregistrer envoie la règle du nouveau bien pour chacun", parBien.length === 2 && parBien.every((e) => e.corps.regle === "ouvert"));
+  cas("le serveur l'ouvre à Mélanie, qui garde le reste bloqué", await page.evaluate((x) => API.personnes().then((r) => { const p = r.personnes.find((q) => q.nom === "Mélanie Tappin"); return p.biens.liste[x] === "ouvert" && p.biens.autres.carte === "cadenas"; }), neuf));
+  const plusTard = await creerBien("Villa remise à plus tard");
+  await page.waitForSelector('#voile [data-a="nouveau-ok"]');
+  envois.length = 0;
+  await page.click('#voile [data-a="annuler-fen"]');
+  cas("« Plus tard » ferme sans rien envoyer : le bien suit les autres", await page.evaluate(() => document.querySelector("#voile").hidden) && !envois.length
+    && await page.evaluate((x) => API.personnes().then((r) => r.personnes.every((p) => !p.biens || !(x in p.biens.liste))), plusTard));
+  // Les accès retrouvent leurs biens ouverts : la suite du parcours n'en dépend pas.
+  for (const nom of ["Mélanie Tappin", "Visiteur"]) await page.evaluate((n) => API.personnes().then((r) => API.biensPersonne(r.personnes.find((p) => p.nom === n).id, null)), nom);
+  await page.evaluate(() => API.acces().then(lireAccesBiens));
+
   console.log("Téléphone et iPad");
   for (const [nom, largeur, hauteur] of [["téléphone", 375, 812], ["iPad", 820, 1180]]) {
     await page.setViewportSize({ width: largeur, height: hauteur });

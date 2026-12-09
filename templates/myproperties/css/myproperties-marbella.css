@@ -844,6 +844,24 @@ img {
   cursor: default;
 }
 
+/* Les biens par accès (Greg, 09.12.2026) : la carte d'un bien bloqué pour la personne a son cadenas fermé, à l'encre.
+   Sa photo floutée (la vignette de 16 px) couvre le visuel, agrandie pour que ses bords ne se voient pas ; sans
+   vignette, le visuel garde sa taille, sur son fond neutre. Rien ne l'ouvre : la carte ne mène nulle part. */
+.mb-carte[data-bloque] .mb-cadenas {
+  color: var(--mb-encre);
+  opacity: 1;
+}
+
+.mb-carte[data-bloque=""] {
+  cursor: default;
+}
+
+.mb-visuel img.mb-flou,
+.mb-carte:hover .mb-visuel img.mb-flou {
+  filter: blur(18px);
+  transform: scale(1.2);
+}
+
 .mb-verrouille .mb-visuel img {
   opacity: .35;
 }

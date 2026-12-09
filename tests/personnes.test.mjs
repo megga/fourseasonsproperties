@@ -172,7 +172,7 @@ const texteR2 = (cle) => (R2.objets.get(cle) ? new TextDecoder().decode(R2.objet
 const dans = (s) => Math.floor(Date.now() / 1000) + s;
 const sha256 = async (t) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), (o) => o.toString(16).padStart(2, "0")).join("");
 
-fauxGithub(RACINE);
+const gh = fauxGithub(RACINE);
 fauxSocle();
 const greg = await connecter("gl@fourseasonsgroup.ch");
 const lea = await connecter("lea@fourseasonsproperties.ch");
@@ -717,6 +717,355 @@ intercepte = () => undefined;
 cas("l'accès est déjà parti", (await entrer({ identifiant: "genere", pass: "Topaze-2222-zz" })).status === 401);
 cas("repris, le DELETE finit proprement (200, pas 404)", (await gestion(`/api/gestion/personnes/${idG}`, { methode: "DELETE", entetes: greg })).status === 200);
 cas("plus de fiche orpheline", (await gestion(`/api/gestion/personnes/${idG}`, { methode: "DELETE", entetes: greg })).status === 404);
+
+// ─── Les biens par accès (Greg, vocal du 09.12.2026, 22 h 43) ────
+// Un site à part, avec son R2, une grille d'accueil comme celle de la construction (scripts/myproperties-site-marbella.py,
+// carte()) et son cadenas/biens.json : rien de ce qui précède ne s'y mêle.
+console.log("\nles biens par accès");
+{
+  const toutes = gh.donnees().annonces;
+  const [A, B, C, D, E] = toutes.filter((a) => !["marbella", "dubai"].includes(a.localite_slug) && !a.prive && a.photos?.length).map((a) => a.slug);
+  const MB = toutes.find((a) => a.localite_slug === "marbella" && !a.prive && a.photos?.length).slug;
+  const SLUGS = [A, B, C, D, E];
+  const carteHtml = (s, en) => `<a class="mb-carte" href="property/${s}" data-ordre="0" data-type="villa" data-transaction="vente" data-prix="4500000" data-cherche="titre ${s} quartier ${s}">`
+    + `<div class="mb-visuel"><img src="${en ? "/" : ""}images/${s}-01.jpg" alt="Titre ${s}" loading="lazy" decoding="async"/></div>`
+    + `<div class="mb-corps"><h2 class="mb-titre">Titre ${s}</h2><div class="mb-ligne"><p class="mb-lieu"><svg viewBox="0 0 16 16"></svg><span>Quartier ${s}</span></p>`
+    + `<p class="mb-prix">Prix ${s}</p></div><ul class="mb-chiffres"><li><span class="mb-n"><b>5</b><small>chambres</small></span></li></ul></div></a>`;
+  const grilleDe = (slugs, en) => `<html lang="${en ? "en" : "fr"}"><body><main class="mb-page"><div class="mb-grille">${slugs.map((s) => carteHtml(s, en)).join("")}</div></main></body></html>`;
+  // Comme la construction : les photos, la carte, les vidéos et les documents de chaque bien. Une vidéo peut porter un
+  // nom sans son slug, ou être partagée par deux biens (marbella-casa-blanche.mp4) ; un document de la gestion
+  // s'appelle « <slug>-<nom>-<4 signes>.pdf » (gestion/annonces.mjs, nomDocument).
+  const manifesteDe = (slugs) => JSON.stringify({ cartes: Object.fromEntries(slugs.map((s) => [s, `${s}-01.jpg`])),
+    photos: Object.fromEntries(slugs.flatMap((s) => [[`${s}-01.jpg`, [s]], [`${s}-02.jpg`, [s]]])),
+    videos: Object.fromEntries([...slugs.map((s) => [`visite-${s}.mp4`, [s]]), ["commune.mp4", [...slugs].sort()]]),
+    documents: Object.fromEntries(slugs.map((s) => [`${s}-plan-du-rez-7js2.pdf`, [s]])) });
+  // Le manifeste peut manquer (lecture ratée) : manifesteAbsent le fait répondre 500.
+  let manifesteAbsent = false;
+  // La page déployée (scripts/myproperties_page_acces.py, ACCES.refait) : sa phrase en <h1 class="ac-phrase">, en
+  // anglais sur les trois sites, l'encart d'erreur, puis le formulaire.
+  const GABARIT_401 = '<html lang="en"><body><header class="ac-barre"><a href="/"><img src="/images/charte/logo-dark-mode.svg" alt="Four Seasons Properties"/></a></header>'
+    + '<main class="ac-bas"><h1 class="ac-phrase">Where Elegance Meets Luxury Real Estate</h1>'
+    + '<div class="error-message-wrapper"><div>Incorrect password. Please try again.</div></div>'
+    + '<form action="/__acces" id="acces" method="post" name="acces"><label for="pass">Password</label>'
+    + '<input autofocus id="pass" maxlength="256" name="pass" type="password" autocomplete="current-password"/>'
+    + '<input type="submit" value="Enter"/><input name="path" type="hidden" value="__chemin__"/></form></main>'
+    + '<p class="ac-pied">© 2026 Four Seasons Properties</p></body></html>';
+  const assetsDe = (slugs) => (requete) => {
+    const chemin = new URL(requete.url).pathname;
+    const html = (t) => new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    if (chemin === "/cadenas/biens.json") return manifesteAbsent ? new Response("panne", { status: 500 })
+      : new Response(manifesteDe(slugs), { headers: { "Content-Type": "application/json" } });
+    if (chemin === "/sitemap.xml") return new Response(`<urlset>${slugs.map((s) => `<url><loc>https://fspgeneva.com/property/${s}</loc></url>`).join("")}</urlset>`, { headers: { "Content-Type": "application/xml" } });
+    if (chemin.includes("~")) return new Response("absent", { status: 404 });
+    if (chemin === "/" || chemin === "/en/") return html(grilleDe(slugs, chemin === "/en/"));
+    if (chemin === "/401.html" || chemin === "/en/401.html") return html(GABARIT_401);
+    if (chemin === "/404.html" || chemin === "/en/404.html") return html("<p>404</p>");
+    if (/^(\/en)?\/property\//.test(chemin)) return html("FICHE " + chemin);
+    if (chemin.startsWith("/documents/")) return new Response("%PDF", { headers: { "Content-Type": "application/pdf" } });
+    if (chemin.startsWith("/images/")) return new Response("JPEG " + chemin, { headers: { "Content-Type": "image/jpeg" } });
+    if (chemin.startsWith("/videos/")) return new Response("MP4 " + chemin, { headers: { "Content-Type": "video/mp4" } });
+    return new Response("absent", { status: 404 });
+  };
+  // Un R2 avec ses etags et ses écritures conditionnelles (onlyIf), comme le vrai ; avantEcritureB(cle) fait un geste
+  // juste avant une écriture (une bascule de Greg, une panne), ecrituresB note chaque écriture.
+  const baseB = fauxR2();
+  const etagsB = new Map();
+  let versionB = 0;
+  let avantEcritureB = null;
+  const ecrituresB = [];
+  const R2b = {
+    objets: baseB.objets,
+    async get(cle, o) { const r = await baseB.get(cle, o); return r && { ...r, etag: etagsB.get(cle) }; },
+    async put(cle, octets, options = {}) {
+      if (avantEcritureB) await avantEcritureB(cle);
+      ecrituresB.push(cle);
+      const si = options.onlyIf;
+      if (si instanceof Headers && si.get("If-None-Match") === "*" && baseB.objets.has(cle)) return null;
+      if (si && !(si instanceof Headers) && si.etagMatches && si.etagMatches !== etagsB.get(cle)) return null;
+      await baseB.put(cle, octets, options);
+      etagsB.set(cle, "b" + ++versionB);
+      return { key: cle, etag: etagsB.get(cle) };
+    },
+    async poser(cle, valeur) { await baseB.put(cle, new TextEncoder().encode(JSON.stringify(valeur))); etagsB.set(cle, "b" + ++versionB); },
+    head: (cle) => baseB.head(cle),
+    delete: (cle) => { etagsB.delete(cle); return baseB.delete(cle); },
+  };
+  const luB = (cle) => JSON.parse(new TextDecoder().decode(baseB.objets.get(cle).octets));
+  const dossierB = siteDeTest(path.join(RACINE, "templates", "myproperties"));
+  const wB = (await import(pathToFileURL(path.join(dossierB, "_worker.js")))).default;
+  const oublierB = (await import(pathToFileURL(path.join(dossierB, "gestion", "personnes.mjs")))).oublierPersonnes;
+  const oublierAccesB = (await import(pathToFileURL(path.join(dossierB, "gestion", "acces.mjs")))).oublierAcces;
+  const oublierCachesB = (await import(pathToFileURL(path.join(dossierB, "gestion", "cadenas.mjs")))).oublierCaches;
+  const envB = () => ({ ...env(), PHOTOS: R2b, ASSETS: { fetch: assetsDe(SLUGS) } });
+  const IP = "198.51.100.7";
+  async function aller(base, w, e, chemin, { methode = "GET", cookie = "", formulaire, corps, entetes = {} } = {}) {
+    const { ctx, fin } = contexte();
+    const r = await w.fetch(new Request(base + chemin, {
+      method: methode, headers: { "CF-Connecting-IP": IP, ...(cookie ? { Cookie: cookie } : {}), ...entetes },
+      body: formulaire ? new URLSearchParams(formulaire) : corps ? JSON.stringify(corps) : undefined,
+    }), e, ctx);
+    const texte = await r.text();
+    await fin();
+    return { r, status: r.status, texte, cache: r.headers.get("Cache-Control") };
+  }
+  const geneveB = (chemin, o) => aller(SITE_CH, wB, envB(), chemin, o);
+  async function gestionB(chemin, { methode = "GET", corps, entetes = {} } = {}) {
+    const { ctx, fin } = contexte();
+    const r = await wB.fetch(new Request(GESTION + chemin, {
+      method: methode, headers: { "Content-Type": "application/json", ...entetes }, body: corps ? JSON.stringify(corps) : undefined,
+    }), envB(), ctx);
+    const lu = await r.json().catch(() => null);
+    await fin();
+    return { status: r.status, corps: lu };
+  }
+  const gregB = { Cookie: biscuit(await wB.fetch(new Request(GESTION + "/gestion/connexion", { method: "POST", body: new URLSearchParams({ email: "gl@fourseasonsgroup.ch", pass: MDP_COMPTE }) }), envB(), contexte().ctx)), Origin: GESTION };
+  const nouvelle = async (identifiant, sites) => (await gestionB("/api/gestion/personnes", { methode: "POST", entetes: gregB,
+    corps: { nom: identifiant, identifiant, motDePasse: `Horizon-${identifiant}-77`, sites, echeance: null } })).corps.personne.id;
+  const idMel = await nouvelle("melanie", ["geneve", "marbella"]);
+  const idPaul = await nouvelle("paul", ["geneve"]);
+  const idLucie = await nouvelle("lucie", ["geneve"]);
+  const cookieDe = async (identifiant, w = geneveB) => biscuit((await w("/__acces", { methode: "POST", formulaire: { identifiant, pass: `Horizon-${identifiant}-77`, path: "/" } })).r);
+  const mel = await cookieDe("melanie"), paul = await cookieDe("paul"), lucie = await cookieDe("lucie");
+  const commun = biscuit((await geneveB("/__acces", { methode: "POST", formulaire: { pass: "preversion", path: "/" } })).r);
+  cas("trois personnes et le mot de passe commun entrent", [mel, paul, lucie].every((c) => c.startsWith("mp_personne=")) && commun.startsWith("mp_acces="));
+
+  const bloque = (o = {}) => ({ carte: "cadenas", flou: false, texte: true, mdp: true, ...o });
+  const reglage = { autres: "ouvert", liste: { [A]: bloque(), [B]: bloque({ flou: true, texte: false, mdp: false }), [C]: bloque({ carte: "masquee" }), [D]: bloque({ texte: false }) } };
+  const pose = await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: gregB, corps: { biens: reglage } });
+  cas("Greg règle les biens de Mélanie", pose.status === 200 && JSON.stringify(pose.corps.personne.biens) === JSON.stringify(reglage));
+  cas("une règle illisible est refusée à l'écriture", (await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: gregB,
+    corps: { biens: { autres: "ouvert", liste: { [A]: { carte: "cadenas" } } } } })).status === 400);
+  cas("la liste des accès porte « biens »", (await gestionB("/api/gestion/personnes", { entetes: gregB })).corps.personnes.find((p) => p.id === idMel).biens?.liste?.[C]?.carte === "masquee");
+  const lu = (await gestionB("/api/gestion/acces", { entetes: gregB })).corps;
+  cas("GET /acces rend les biens réservés avec mot de passe, et leur en donne un, verrou inactif",
+    lu.verrous.geneve === false && [A, D].every((s) => lu.reserves.includes(s) && lu.cles[s]) && ![B, C, E].some((s) => lu.reserves.includes(s)));
+  const MDP_A = lu.cles[A], MDP_D = lu.cles[D];
+  const ecrituresAvant = ecrituresB.length;
+  await gestionB("/api/gestion/acces", { entetes: gregB });
+  cas("relue, GET /acces n'écrit rien quand aucun mot de passe ne manque",
+    !ecrituresB.slice(ecrituresAvant).some((c) => c.startsWith("acces/verrou-") || c === "acces/mots-de-passe.json"));
+  await gestionB(`/api/gestion/personnes/${idLucie}`, { methode: "PUT", entetes: gregB, corps: { biens: { autres: "ouvert", liste: { [D]: bloque({ texte: false }) } } } });
+  const VIGNETTE = "data:image/jpeg;base64,QUJDRA==";
+  cas("Greg pose la vignette floue d'une image", (await gestionB("/api/gestion/personnes/flous", { methode: "PUT", entetes: gregB, corps: { flous: { [`${B}-01.jpg`]: VIGNETTE } } })).status === 200
+    && JSON.parse(new TextDecoder().decode(R2b.objets.get("acces/flous.json").octets))[`${B}-01.jpg`] === VIGNETTE);
+  cas("une vignette qui n'est pas un JPEG en data URI est refusée", (await gestionB("/api/gestion/personnes/flous", { methode: "PUT", entetes: gregB,
+    corps: { flous: { "x.jpg": "data:text/html;base64,PHNjcmlwdD4=" } } })).status === 400);
+
+  console.log("\nl'accueil vu par Mélanie");
+  const base = grilleDe(SLUGS, false);
+  const accueil = await geneveB("/", { cookie: mel });
+  const h = accueil.texte;
+  // La seule photo nette sous jeton est celle de D (B est floutée).
+  const jetonD = (/src="images\/~([0-9a-f]{16})"/.exec(h) || [])[1];
+  cas("privé : private, no-store", accueil.status === 200 && accueil.cache === "private, no-store");
+  cas("le bien ouvert à tous reste tel quel", h.includes(carteHtml(E, false)));
+  cas("la carte avec cadenas, texte visible : marquée data-bloque=\"mdp\", son titre, sa photo nette",
+    h.includes(`<a data-bloque="mdp" class="mb-carte" href="property/${A}"`) && h.includes(`Titre ${A}`) && h.includes(`images/${A}-01.jpg`));
+  cas("la carte masquée a disparu", !h.includes(C));
+  cas("le texte caché : ni slug, ni titre, ni quartier, ni prix, ni data-cherche, ni alt",
+    !h.includes(B) && !h.includes(D) && !/Titre |Quartier |Prix /.test(h.replace(new RegExp(`(Titre|Quartier|Prix) (${A}|${E})`, "g"), "")) && /data-cherche=""/.test(h) && /alt=""/.test(h));
+  cas("ni data-prix sur ces cartes", (h.match(/data-prix=/g) || []).length === 2);
+  cas("la photo floutée remplace la photo de B, sans rien nommer", h.includes(`<img class="mb-flou" src="${VIGNETTE}" alt=""`) && h.includes('data-bloque="" aria-disabled="true" tabindex="-1" class="mb-carte"'));
+  cas("la carte que rien n'ouvre ne se suit pas au clavier ; celle qui s'ouvre par mot de passe, si",
+    (h.match(/tabindex="-1"/g) || []).length === 1 && !/data-bloque="mdp"[^>]*aria-disabled/.test(h));
+  cas("la photo nette de D sous son jeton, la carte aussi", !!jetonD && h.includes(`href="property/~${jetonD}"`));
+  const en = (await geneveB("/en/", { cookie: mel })).texte;
+  cas("en anglais aussi, le jeton sous /images/", en.includes(`src="/images/~${jetonD}"`) && !en.includes(D) && !en.includes(C));
+  cas("Paul (aucune liste) voit l'accueil inchangé", (await geneveB("/", { cookie: paul })).texte === base);
+  cas("le mot de passe commun aussi", (await geneveB("/", { cookie: commun })).texte === base);
+
+  console.log("\nles fiches de Mélanie");
+  const fA = await geneveB(`/property/${A}`, { cookie: mel });
+  cas("la fiche bloquée, par l'adresse directe : la page « réservé » avec le champ du mot de passe du bien",
+    fA.status === 401 && fA.texte.includes('<label for="pass">Password for this property</label>') && fA.texte.includes('id="pass"')
+    && !fA.texte.includes("identifiant") && !fA.texte.includes("FICHE") && fA.cache === "private, no-store");
+  cas("en /en/ aussi", (await geneveB(`/en/property/${A}`, { cookie: mel })).texte.includes("Password for this property"));
+  const docA = await geneveB(`/documents/${A}-plan-du-rez-7js2.pdf`, { cookie: mel });
+  cas("ses documents aussi, sous le nom que leur donne la gestion", docA.status === 401 && !docA.texte.includes("%PDF") && docA.cache === "private, no-store");
+  cas("un document arrivé depuis le déploiement, rattaché par son nom", (await geneveB(`/documents/${A}-acte-de-vente-zz99.pdf`, { cookie: mel })).status === 401);
+  cas("Paul ouvre ces documents comme avant", (await geneveB(`/documents/${A}-plan-du-rez-7js2.pdf`, { cookie: paul })).texte === "%PDF");
+  const jetonB = (/href="property\/~([0-9a-f]{16})"/.exec(h.slice(h.indexOf('data-bloque="" '))) || [])[1];
+  const fB = await geneveB(`/property/~${jetonB}`, { cookie: mel });
+  cas("sans mot de passe qui l'ouvre : « This property is reserved. » à la place de la phrase, sans champ ni bouton", fB.status === 401
+    && fB.texte.includes('<h1 class="ac-phrase">This property is reserved.</h1>') && !fB.texte.includes("Where Elegance")
+    && !fB.texte.includes('id="pass"') && !fB.texte.includes('for="pass"') && !fB.texte.includes('type="submit"'));
+  const fC = await geneveB(`/property/${C}`, { cookie: mel });
+  cas("la carte masquée : 404, en français, en anglais, et ses documents", fC.status === 404 && fC.cache === "private, no-store"
+    && (await geneveB(`/en/property/${C}`, { cookie: mel })).status === 404 && (await geneveB(`/documents/${C}-plan-du-rez-7js2.pdf`, { cookie: mel })).status === 404);
+  const parSonJeton = await geneveB(`/property/~${jetonD}`, { cookie: mel });
+  cas("le jeton de D mène à sa page « réservé », avec le champ (mdp)", parSonJeton.status === 401 && parSonJeton.texte.includes("Password for this property")
+    && parSonJeton.texte.includes(`value="/property/~${jetonD}"`));
+  const parSonSlug = await geneveB(`/property/${D}`, { cookie: mel });
+  cas("le texte caché : son slug répond 404, comme une carte masquée, en anglais et pour ses documents aussi", parSonSlug.status === 404
+    && parSonSlug.cache === "private, no-store" && (await geneveB(`/en/property/${D}`, { cookie: mel })).status === 404
+    && (await geneveB(`/documents/${D}-plan-du-rez-7js2.pdf`, { cookie: mel })).status === 404);
+  const plan = await geneveB("/sitemap.xml", { cookie: mel });
+  cas("le plan du site : 404 pour elle, privé", plan.status === 404 && !plan.texte.includes(D) && plan.cache === "private, no-store");
+  cas("Paul et le mot de passe commun l'ont comme avant", (await geneveB("/sitemap.xml", { cookie: paul })).texte.includes(D)
+    && (await geneveB("/sitemap.xml", { cookie: commun })).texte.includes(D));
+  cas("Paul ouvre ces fiches comme avant", (await geneveB(`/property/${A}`, { cookie: paul })).texte === `FICHE /property/${A}` && (await geneveB(`/property/${C}`, { cookie: paul })).status === 200);
+  cas("le jeton ne se résout pas pour Paul", (await geneveB(`/property/~${jetonD}`, { cookie: paul })).status === 404);
+  cas("ni pour Lucie, qui a D bloqué elle aussi", (await geneveB(`/property/~${jetonD}`, { cookie: lucie })).status === 404
+    && (await geneveB(`/images/~${jetonD}`, { cookie: lucie })).status === 404);
+
+  console.log("\nles photos de Mélanie");
+  const photo = (nom, cookie = mel) => geneveB(`/images/${nom}`, { cookie });
+  cas("la photo de la carte avec cadenas, nette, texte visible, est servie", (await photo(`${A}-01.jpg`)).texte === `JPEG /images/${A}-01.jpg`);
+  cas("ses autres photos : 404, privé", (await photo(`${A}-02.jpg`)).status === 404 && (await photo(`${A}-02.jpg`)).cache === "private, no-store");
+  cas("la photo nette d'une carte floutée : 404", (await photo(`${B}-01.jpg`)).status === 404);
+  cas("la photo d'une carte au texte caché, sous son nom : 404", (await photo(`${D}-01.jpg`)).status === 404);
+  cas("…sous son jeton : servie", (await photo(`~${jetonD}`)).texte === `JPEG /images/${D}-01.jpg`);
+  cas("une photo arrivée après le déploiement, rattachée par son préfixe : 404", (await photo(`${A}-99-neuve.jpg`)).status === 404);
+  cas("une photo d'un bien ouvert : servie", (await photo(`${E}-02.jpg`)).status === 200);
+  cas("Paul voit toutes les photos", (await photo(`${A}-02.jpg`, paul)).status === 200 && (await photo(`${C}-01.jpg`, paul)).status === 200);
+  cas("les vidéos d'un bien bloqué : 404, sous les deux formes de nom", (await geneveB(`/videos/${A}-video-1a2b3c.mp4`, { cookie: mel })).status === 404
+    && (await geneveB(`/videos/${A}.mp4`, { cookie: mel })).status === 404 && (await geneveB(`/videos/${A}.mp4`, { cookie: paul })).status === 200);
+  cas("une vidéo dont le nom ne commence pas par son slug, rattachée par le manifeste : 404", (await geneveB(`/videos/visite-${A}.mp4`, { cookie: mel })).status === 404
+    && (await geneveB(`/videos/visite-${A}.mp4`, { cookie: paul })).status === 200);
+  cas("une vidéo partagée avec un bien ouvert pour elle : servie", (await geneveB("/videos/commune.mp4", { cookie: mel })).status === 200);
+
+  console.log("\nle manifeste manque");
+  {
+    // Un isolat neuf, dont la première lecture du manifeste échoue.
+    const dossierN = siteDeTest(path.join(RACINE, "templates", "myproperties"));
+    const wN = (await import(pathToFileURL(path.join(dossierN, "_worker.js")))).default;
+    const neuf = (chemin, cookie) => aller(SITE_CH, wN, envB(), chemin, { cookie });
+    manifesteAbsent = true;
+    const sansManifeste = await neuf("/images/une-photo-sans-bien.jpg", mel);
+    cas("une photo qu'on ne sait pas rattacher : refusée à Mélanie", sansManifeste.status === 404 && sansManifeste.cache === "private, no-store");
+    cas("…et une vidéo, un document", (await neuf(`/videos/visite-${E}.mp4`, mel)).status === 404 && (await neuf("/documents/brochure-zz11.pdf", mel)).status === 404);
+    cas("servis à Paul et au mot de passe commun, comme avant", (await neuf("/images/une-photo-sans-bien.jpg", paul)).status === 200
+      && (await neuf("/images/une-photo-sans-bien.jpg", commun)).status === 200 && (await neuf("/documents/brochure-zz11.pdf", paul)).status === 200);
+    manifesteAbsent = false;
+    cas("l'échec est gardé trente secondes : pas une lecture du manifeste par photo", (await neuf(`/videos/visite-${E}.mp4`, mel)).status === 404);
+    const avantRelecture = Date.now;
+    Date.now = () => avantRelecture() + 31 * 1000;
+    cas("le manifeste revenu est relu : la vidéo d'un bien ouvert pour elle est servie, celle d'un bien bloqué non",
+      (await neuf(`/videos/visite-${E}.mp4`, mel)).status === 200 && (await neuf(`/videos/visite-${A}.mp4`, mel)).status === 404);
+    Date.now = avantRelecture;
+  }
+
+  console.log("\nle mot de passe du bien");
+  const faux = await geneveB("/__acces", { methode: "POST", cookie: mel, formulaire: { pass: MDP_D, path: `/property/${A}` } });
+  cas("le mot de passe d'un autre bien ne l'ouvre pas", faux.status === 401 && !faux.r.headers.get("Set-Cookie"));
+  const bon = await geneveB("/__acces", { methode: "POST", cookie: mel, formulaire: { pass: MDP_A, path: `/property/${A}` } });
+  const visiteA = biscuit(bon.r);
+  cas("le sien l'ouvre (mdp:true), verrou du site inactif", bon.status === 303 && visiteA.startsWith(`mp_bien_${A}=`));
+  const avecA = `${mel}; ${visiteA}`;
+  const ouverte = await geneveB(`/property/${A}`, { cookie: avecA });
+  cas("la fiche s'ouvre, privée, et se refermera", ouverte.texte.startsWith(`FICHE /property/${A}`) && ouverte.texte.includes("location.reload") && ouverte.cache === "private, no-store");
+  cas("ses photos aussi, le temps de la visite", (await photo(`${A}-02.jpg`, avecA)).status === 200);
+  cas("la grille sait que A est ouvert", new RegExp(`data-ouverts="${A}:\\d+"`).test((await geneveB("/", { cookie: avecA })).texte));
+  cas("le mot de passe brûlé ne rouvre pas", (await geneveB("/__acces", { methode: "POST", cookie: mel, formulaire: { pass: MDP_A, path: `/property/${A}` } })).status === 401);
+  // Le mot de passe de A a servi : la gestion lui en redonne un à sa prochaine lecture. Si R2 refuse l'écriture du
+  // verrou, la réponse vient quand même.
+  avantEcritureB = (cle) => { if (cle === "acces/verrou-geneve.json") throw new Error("R2 injoignable"); };
+  const enPanne = await gestionB("/api/gestion/acces", { entetes: gregB });
+  avantEcritureB = null;
+  cas("une écriture du verrou qui échoue ne fait pas tomber GET /acces", enPanne.status === 200 && Array.isArray(enPanne.corps?.reserves));
+  // Greg verrouille Genève juste pendant que la gestion complète le verrou : son geste l'emporte.
+  avantEcritureB = async (cle) => {
+    if (cle !== "acces/verrou-geneve.json") return;
+    avantEcritureB = null;
+    await R2b.poser(cle, { ...luB(cle), actif: true });
+  };
+  const pendantLaBascule = await gestionB("/api/gestion/acces", { entetes: gregB });
+  cas("GET /acces pendant une bascule du verrou : la réponse vient, la bascule reste", pendantLaBascule.status === 200 && luB("acces/verrou-geneve.json").actif === true);
+  cas("…et la gestion ne montre pas un mot de passe neuf que le verrou ignore", pendantLaBascule.corps.cles[A] === MDP_A);
+  await R2b.poser("acces/verrou-geneve.json", { ...luB("acces/verrou-geneve.json"), actif: false });
+  oublierAccesB();
+  const apres = (await gestionB("/api/gestion/acces", { entetes: gregB })).corps;
+  cas("la lecture suivante complète : A a un mot de passe neuf, dans le verrou, qui reste inactif", !!apres.cles[A] && apres.cles[A] !== MDP_A
+    && luB("acces/verrou-geneve.json").actif === false && !!luB("acces/verrou-geneve.json").biens[A]);
+  const MDP_A2 = apres.cles[A];
+  // Un bien caché pour tous par Greg (le cadenas des annonces) et bloqué pour elle : sa fiche répond 404, et son mot
+  // de passe n'est ni vérifié ni brûlé.
+  await R2b.poser("acces/caches.json", { slugs: [A] });
+  oublierCachesB();
+  const empreinteA = luB("acces/verrou-geneve.json").biens[A];
+  const cacheTous = await geneveB("/__acces", { methode: "POST", cookie: mel, formulaire: { pass: MDP_A2, path: `/property/${A}` } });
+  const cacheJson = await geneveB("/__acces", { methode: "POST", cookie: mel, entetes: { Accept: "application/json" }, formulaire: { pass: MDP_A2, path: `/property/${A}` } });
+  cas("caché pour tous : /__acces refuse sans brûler le mot de passe", cacheTous.status === 404 && !cacheTous.r.headers.get("Set-Cookie")
+    && cacheJson.status === 401 && !cacheJson.r.headers.get("Set-Cookie") && !!empreinteA && luB("acces/verrou-geneve.json").biens[A] === empreinteA);
+  cas("…et sa fiche, 404 pour elle", (await geneveB(`/property/${A}`, { cookie: mel })).status === 404);
+  await R2b.poser("acces/caches.json", { slugs: [] });
+  oublierCachesB();
+  const texteCacheParSlug = await geneveB("/__acces", { methode: "POST", cookie: mel, formulaire: { pass: MDP_D, path: `/property/${D}` } });
+  cas("le texte caché, demandé par son slug : /__acces refuse sans brûler", texteCacheParSlug.status === 404 && !texteCacheParSlug.r.headers.get("Set-Cookie"));
+  cas("Greg donne un mot de passe à B", (await gestionB(`/api/gestion/annonces/${B}/cle`, { methode: "PUT", entetes: gregB, corps: { motDePasse: "Bise-4242" } })).status === 200);
+  const refuseB = await geneveB("/__acces", { methode: "POST", cookie: mel, formulaire: { pass: "Bise-4242", path: `/property/~${jetonB}` } });
+  cas("mdp:false : le bon mot de passe du verrou n'ouvre pas pour Mélanie", refuseB.status === 401 && !refuseB.r.headers.get("Set-Cookie")
+    && refuseB.texte.includes('style="display:block"><div>Incorrect password.</div>') && !refuseB.texte.includes('id="pass"'));
+  const parJeton = await geneveB("/__acces", { methode: "POST", cookie: mel, entetes: { Accept: "application/json" }, formulaire: { pass: MDP_D, path: `/property/~${jetonD}` } });
+  const visiteD = biscuit(parJeton.r);
+  cas("par le champ de la carte, sous le jeton : JSON, un cookie pour D", parJeton.status === 200 && JSON.parse(parJeton.texte).ok === true && visiteD.startsWith(`mp_bien_${D}=`));
+  const avecD = `${mel}; ${visiteD}`;
+  cas("la fiche de D s'ouvre sous son jeton", (await geneveB(`/property/~${jetonD}`, { cookie: avecD })).texte.startsWith(`FICHE /property/${D}`));
+  cas("la grille porte le jeton dans data-ouverts, pas le slug", new RegExp(`data-ouverts="~${jetonD}:\\d+"`).test((await geneveB("/", { cookie: avecD })).texte));
+  const ferme = await geneveB("/__fermer-bien", { methode: "POST", cookie: mel, corps: { slug: `~${jetonD}` }, entetes: { "Content-Type": "application/json" } });
+  cas("/__fermer-bien accepte le jeton", ferme.status === 204 && (ferme.r.headers.get("Set-Cookie") || "").startsWith(`mp_bien_${D}=;`));
+  cas("…pas pour Paul", (await geneveB("/__fermer-bien", { methode: "POST", cookie: paul, corps: { slug: `~${jetonD}` } })).status === 400);
+
+  console.log("\nsous le verrou du site");
+  await gestionB("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: gregB, corps: { actif: true } });
+  cas("la carte masquée reste introuvable", (await geneveB(`/property/${C}`, { cookie: mel })).status === 404);
+  cas("sans mot de passe qui l'ouvre : toujours sans formulaire", !(await geneveB(`/property/~${jetonB}`, { cookie: mel })).texte.includes('id="pass"'));
+  cas("Paul a le verrou d'aujourd'hui, avec son champ", (await geneveB(`/property/${B}`, { cookie: paul })).texte.includes('id="pass"'));
+  cas("une visite ouverte (A) ne sert pas les photos d'un bien bloqué (avant unBienOuvert)", (await photo(`${B}-01.jpg`, avecA)).status === 404
+    && (await photo(`${E}-02.jpg`, avecA)).status === 200);
+  await gestionB("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: gregB, corps: { actif: false } });
+
+  console.log("\nAlix");
+  const alixB = { Authorization: `Bearer ${CLE_ALIX}`, "X-Gestion-Compte": "gl@fourseasonsgroup.ch" };
+  const ouvre = await gestionB(`/api/gestion/personnes/${idMel}/biens/${A}`, { methode: "PUT", entetes: alixB, corps: { regle: "ouvert" } });
+  cas("Alix ouvre un bien à Mélanie", ouvre.status === 200 && ouvre.corps.personne.biens.liste[A] === "ouvert");
+  cas("la fiche s'ouvre pour elle", (await geneveB(`/property/${A}`, { cookie: mel })).texte === `FICHE /property/${A}`);
+  cas("Alix ne change pas la liste entière", (await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: alixB, corps: { biens: null } })).status === 403);
+  cas("ni les vignettes", (await gestionB("/api/gestion/personnes/flous", { methode: "PUT", entetes: alixB, corps: { flous: { "x.jpg": VIGNETTE } } })).status === 403);
+  const paulBloque = await gestionB(`/api/gestion/personnes/${idPaul}/biens/${E}`, { methode: "PUT", entetes: alixB, corps: { regle: bloque() } });
+  cas("une personne sans liste qui reçoit un blocage garde tout le reste ouvert", paulBloque.status === 200
+    && JSON.stringify(paulBloque.corps.personne.biens) === JSON.stringify({ autres: "ouvert", liste: { [E]: bloque() } }));
+  cas("…et ce bien reçoit un mot de passe", !!(await gestionB("/api/gestion/acces", { entetes: gregB })).corps.cles[E]);
+
+  console.log("\nune règle illisible ne rouvre rien");
+  const etat = JSON.parse(new TextDecoder().decode(R2b.objets.get("acces/personnes.json").octets));
+  etat.personnes[idMel].biens.liste[A] = "n'importe quoi";
+  await R2b.put("acces/personnes.json", new TextEncoder().encode(JSON.stringify(etat)));
+  oublierB();
+  cas("une règle abîmée vaut le blocage par défaut", (await geneveB(`/property/${A}`, { cookie: mel })).status === 401);
+  etat.personnes[idMel].biens = "abîmé";
+  await R2b.put("acces/personnes.json", new TextEncoder().encode(JSON.stringify(etat)));
+  oublierB();
+  cas("une liste abîmée bloque tout", (await geneveB(`/property/${E}`, { cookie: mel })).status === 401);
+  cas("tout ouvrir : l'accueil redevient celui de tous", (await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: gregB, corps: { biens: null } })).status === 200
+    && (await geneveB("/", { cookie: mel })).texte === base);
+
+  console.log("\nMarbella, porte fermée");
+  const dossierMb = fs.mkdtempSync(path.join(os.tmpdir(), "mp-biens-mb-"));
+  fs.mkdirSync(path.join(dossierMb, "gestion"));
+  for (const m of fs.readdirSync(path.join(dossierB, "gestion")).filter((f) => f.endsWith(".mjs"))) fs.copyFileSync(path.join(dossierB, "gestion", m), path.join(dossierMb, "gestion", m));
+  fs.writeFileSync(path.join(dossierMb, "_worker.js"), fs.readFileSync(path.join(dossierB, "_worker.js"), "utf8")
+    .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;").replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
+    .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";'));
+  const wMb = (await import(pathToFileURL(path.join(dossierMb, "_worker.js")))).default;
+  const oublierMbB = async () => {
+    (await import(pathToFileURL(path.join(dossierMb, "gestion", "personnes.mjs")))).oublierPersonnes();
+    (await import(pathToFileURL(path.join(dossierMb, "gestion", "acces.mjs")))).oublierAcces();
+  };
+  const marbellaB = (chemin, o) => aller("https://fspmarbella.com", wMb, { PHOTOS: R2b, ASSETS: { fetch: assetsDe([MB, A]) }, ACCES_SECRET, COMPTEURS: D1 }, chemin, o);
+  await gestionB("/api/gestion/acces/porte/marbella", { methode: "PUT", entetes: gregB, corps: { actif: true, motDePasse: "Porte-3333" } });
+  await gestionB(`/api/gestion/personnes/${idMel}/biens/${MB}`, { methode: "PUT", entetes: gregB, corps: { regle: bloque({ carte: "masquee" }) } });
+  await oublierMbB();
+  const melMb = await cookieDe("melanie", marbellaB);
+  const accueilMb = await marbellaB("/", { cookie: melMb });
+  cas("Mélanie entre sur Marbella : la carte masquée n'y est pas, privé", melMb.startsWith("mp_personne=") && accueilMb.status === 200
+    && !accueilMb.texte.includes(MB) && accueilMb.texte.includes(`property/${A}`) && accueilMb.cache === "private, no-store");
+  cas("sa fiche : 404", (await marbellaB(`/property/${MB}`, { cookie: melMb })).status === 404);
+  await gestionB("/api/gestion/acces/porte/marbella", { methode: "PUT", entetes: gregB, corps: { actif: false } });
+  await oublierMbB();
+  cas("porte ouverte, sans session : rien ne change", (await marbellaB(`/property/${MB}`, { cookie: melMb })).status === 200
+    && (await marbellaB("/", { cookie: melMb })).texte.includes(MB));
+}
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {

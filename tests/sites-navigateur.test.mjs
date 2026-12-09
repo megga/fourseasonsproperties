@@ -622,6 +622,34 @@ try {
     await contexte.close();
   }
 
+  // Les biens par accès (Greg, 09.12.2026) : une carte que rien n'ouvre pour la personne (data-bloque="", posé par le
+  // worker avec aria-disabled et tabindex="-1") n'a pas de cadenas atteignable au clavier ; celle qui s'ouvre par le
+  // mot de passe du bien (data-bloque="mdp") et une carte ouverte gardent le leur.
+  {
+    const contexte = await navigateur.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await contexte.newPage();
+    await page.setContent('<html lang="fr"><body><div class="mb-grille">'
+      + '<a data-bloque="" aria-disabled="true" tabindex="-1" class="mb-carte" href="property/~0123456789abcdef"><div class="mb-visuel"></div></a>'
+      + '<a data-bloque="mdp" class="mb-carte" href="property/villa-azur"><div class="mb-visuel"></div></a>'
+      + '<a class="mb-carte" href="property/villa-ecrin"><div class="mb-visuel"></div></a></div></body></html>');
+    await page.addScriptTag({ path: path.join(SITE, "js", "myproperties-cadenas.js") });
+    const o = await page.evaluate(() => [...document.querySelectorAll(".mb-carte")].map((c) => {
+      const b = c.querySelector(".mb-cadenas");
+      return { carte: c.tabIndex, cadenas: b ? b.tabIndex : null, libelle: b ? b.getAttribute("aria-label") : null };
+    }));
+    // Au clavier, depuis le haut de la page : ce qui prend le focus, dans l'ordre.
+    const parcours = [];
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Tab");
+      parcours.push(await page.evaluate(() => { const a = document.activeElement; return a ? (a.closest(".mb-carte")?.getAttribute("href") || "") + (a.classList.contains("mb-cadenas") ? "#cadenas" : "") : ""; }));
+    }
+    cas("une carte que rien n'ouvre : ni elle ni son cadenas « Réservé » ne prennent le focus", o[0].carte === -1 && o[0].cadenas === -1 && o[0].libelle === "Réservé"
+      && !parcours.some((x) => x.startsWith("property/~")), { o, parcours });
+    cas("la carte qui s'ouvre par mot de passe, et la carte ouverte, gardent leur cadenas au clavier", o[1].cadenas === 0 && o[2].cadenas === 0
+      && parcours.includes("property/villa-azur#cadenas"), { o, parcours });
+    await contexte.close();
+  }
+
   // Un téléphone debout dont l'écran rétrécit avec le clavier (412 x 330, plus large que haut) ne prend pas la grille
   // couchée : une colonne, la barre et les cartes d'avant.
   {

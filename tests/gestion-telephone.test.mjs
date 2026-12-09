@@ -233,6 +233,68 @@ try {
   const ciblesAcces = await petites("#vue .acces-actions");
   cas("Accès : les gestes d'une ligne font 44 px", !ciblesAcces.length && await page.locator("#vue .acces-actions .btn").count() >= 4);
   if (ciblesAcces.length) console.log("       " + ciblesAcces.join(" | "));
+
+  // La fenêtre Biens au doigt (Greg, 09.12.2026) : elle tient au-dessus de la barre du bas, la liste défile seule, les
+  // réglages d'un bien bloqué restent dans la fenêtre, chaque geste fait 44 px.
+  console.log("Les biens par accès");
+  await jamais.locator('[data-a="acces-biens"]').tap();
+  await page.waitForSelector("#biens-liste");
+  const fen = () => page.evaluate(() => {
+    const f = document.querySelector("#voile .fenetre"), l = document.querySelector("#voile .biens-liste"), q = document.querySelector("#biens-q");
+    const r = f.getBoundingClientRect();
+    return { bas: r.bottom, barre: document.querySelector("#bas").getBoundingClientRect().top, defile: f.scrollHeight - f.clientHeight,
+      liste: l.scrollHeight > l.clientHeight + 1, hauteur: l.clientHeight, ecart: q ? l.getBoundingClientRect().top - q.getBoundingClientRect().bottom : 99,
+      deborde: [...f.querySelectorAll("button, input")].some((b) => { const x = b.getBoundingClientRect(); return x.width && (x.left < r.left - 1 || x.right > r.right + 1); })
+        || document.documentElement.scrollWidth > innerWidth,
+      clavier: document.activeElement?.id === "biens-q" };
+  });
+  const biensTel = await fen();
+  cas("Biens : au-dessus de la barre du bas, la fenêtre ne défile pas, la liste défile seule", biensTel.bas <= biensTel.barre + 1 && biensTel.defile <= 1 && biensTel.liste && biensTel.hauteur >= 200);
+  cas("Biens : 16 px au moins sous la recherche, le clavier ne s'ouvre pas tout seul", biensTel.ecart >= 16 && !biensTel.clavier);
+  const premierBien = await page.getAttribute('#biens-liste [data-a="biens-etat"]', "data-k");
+  await page.tap(`#biens-liste [data-a="biens-etat"][data-k="${premierBien}"][data-v="bloque"]`);
+  const bloqueTel = await fen();
+  cas("Bloqué au doigt : les réglages tiennent dans la fenêtre, rien ne déborde", await page.locator(`#biens-liste [data-a="biens-bascule"][data-k="${premierBien}"]`).count() === 3 && !bloqueTel.deborde && bloqueTel.defile <= 1);
+  const ciblesBiens = await petites("#voile .fenetre");
+  cas("Biens : chaque geste fait 44 px", !ciblesBiens.length);
+  if (ciblesBiens.length) console.log("       " + ciblesBiens.join(" | "));
+  await page.tap('#voile [data-a="biens-tout"][data-v="bloquer"]');
+  const nTel = await page.evaluate(() => biensDeLAcces(accesDe(ACCES.biens.id)).length);
+  cas("« Tout bloquer » au doigt : aucun bien ouvert", (await page.textContent("#biens-compte")) === `Aucun bien ouvert sur ${nTel}`);
+  await page.tap('#voile [data-a="biens-ok"]');
+  await toast("Biens enregistrés");
+  cas("la ligne de l'accès le dit", (await jamais.textContent()).includes(`Aucun bien ouvert sur ${nTel}`));
+  // Couché (844 × 390), la fenêtre Biens défile en entier, comme « Modifier l'accès » : un bien se voit et se touche.
+  await page.setViewportSize({ width: 844, height: 390 });
+  if (await jamais.locator('[data-a="acces-deplier"]').getAttribute("aria-expanded") !== "true") await jamais.locator('[data-a="acces-deplier"]').tap();
+  await jamais.locator('[data-a="acces-biens"]').tap();
+  await page.waitForSelector("#biens-liste");
+  const couche = page.locator("#biens-liste .bien-acces").first();
+  await couche.scrollIntoViewIfNeeded();
+  const vuCouche = await page.evaluate(() => {
+    const f = document.querySelector("#voile .fenetre").getBoundingClientRect(), l = document.querySelector("#biens-liste").getBoundingClientRect();
+    const b = document.querySelector("#biens-liste .bien-acces").getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    const dedans = (r) => b.top >= r.top - 1 && b.bottom <= r.bottom + 1;
+    return { liste: l.height, entier: dedans(f) && dedans(l), touche: !!document.elementFromPoint(x, y)?.closest("#biens-liste .bien-acces") };
+  });
+  const kCouche = await couche.locator('[data-a="biens-etat"]').first().getAttribute("data-k");
+  await page.tap(`#biens-liste [data-a="biens-etat"][data-k="${kCouche}"][data-v="ouvert"]`);
+  cas("Biens couché : un bien se voit en entier dans la fenêtre et s'ouvre au doigt", vuCouche.liste >= 60 && vuCouche.entier && vuCouche.touche
+    && (await page.getAttribute(`#biens-liste [data-a="biens-etat"][data-k="${kCouche}"][data-v="ouvert"]`, "aria-pressed")) === "true");
+  await page.tap('#voile [data-a="annuler-fen"]');
+  await page.setViewportSize({ width: 390, height: 844 });
+  // La question d'un bien neuf : un nom par ligne, « Plus tard » ne change rien.
+  const neufTel = await page.evaluate(() => { const b = BIENS.find((x) => x.site === "geneve" && x.statut === "enligne"); questionNouveauBien(b); return b.slug; });
+  await page.waitForSelector('#voile [data-a="nouveau-ok"]');
+  const questionTel = await page.evaluate(() => { const f = document.querySelector("#voile .fenetre").getBoundingClientRect(); return { bas: f.bottom, barre: document.querySelector("#bas").getBoundingClientRect().top, deborde: document.documentElement.scrollWidth > innerWidth }; });
+  const ciblesQuestion = await petites("#voile .fenetre");
+  cas("la question d'un bien neuf tient à l'écran, gestes de 44 px", questionTel.bas <= questionTel.barre + 1 && !questionTel.deborde && !ciblesQuestion.length
+    && (await page.textContent('#voile .bien-acces [aria-pressed="true"]')) === "Bloqué");
+  await page.tap('#voile [data-a="annuler-fen"]');
+  cas("« Plus tard » ferme sans rien changer", await page.evaluate(() => document.querySelector("#voile").hidden)
+    && await page.evaluate((x) => API.personnes().then((r) => r.personnes.every((p) => !p.biens || !(x in p.biens.liste))), neufTel));
+  // Rochat retrouve tous ses biens, et la gestion relit les mots de passe des biens qui ne sont plus réservés.
+  await page.evaluate(() => API.biensPersonne(ACCES.donnees.personnes.find((p) => p.nom === "Maître Rochat").id, null).then(() => API.acces()).then(lireAccesBiens));
   await page.tap('#bas [data-v="portefeuille"]');
 
   // Les partenaires (Greg, 09.12.2026) : sans menu de gauche, Clients et Partenaires en tête des Contacts.

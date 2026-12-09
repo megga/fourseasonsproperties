@@ -60,8 +60,9 @@ const lieu = (b) => b.site === "geneve" ? b.commune : (b.quartier || b.commune);
 const lieuFiltre = (b) => S.site === "tous" ? b.commune : lieu(b);
 const vignette = (b) => b.photos[0] ? (b.photos[0].vignette || b.photos[0].src) : "";
 const bienDe = (slug) => BIENS.find((b) => b.slug === slug);
-// Le mot de passe à donner pour un bien : celui d'un bien privé, sinon celui du verrou de son site s'il est verrouillé.
-const motDePasseDe = (b) => b.statut === "privee" ? b.motDePasse || "" : (REGLAGES.verrous[b.site] && b.cle) || "";
+// Le mot de passe à donner pour un bien : celui d'un bien privé, sinon celui du verrou, si son site est verrouillé ou si
+// le bien est bloqué pour un accès qui l'ouvre avec ce mot de passe (`reserves` de GET /acces, 09.12.2026).
+const motDePasseDe = (b) => b.statut === "privee" ? b.motDePasse || "" : ((REGLAGES.verrous[b.site] || b.reserve) && b.cle) || "";
 const famille = (t) => /appartement|attique|duplex|studio|loft/i.test(t) ? "appartement" : /terrain/i.test(t) ? "terrain" : /bureau/i.test(t) ? "bureau" : /immeuble/i.test(t) ? "immeuble" : "maison";
 // Un mot de passe simple, facile à dicter, comme Alix (alix/src/acces.js) : un mot et quatre chiffres.
 const MOTS = ["Leman", "Cedre", "Rive", "Jura", "Saleve", "Bise", "Voile", "Phare", "Iris", "Ambre", "Opale", "Saphir", "Topaze", "Azur", "Nacre", "Perle",
@@ -119,7 +120,7 @@ function bienDepuis(a, prive = {}, mdp = "") {
 function remplacerBien(annonce) {
   const i = BIENS.findIndex((b) => b.slug === annonce.slug), avant = BIENS[i];
   const neuf = bienDepuis(annonce, avant ? { proprietaire: avant.proprietaire, partage: avant.partage, commission: avant.commission } : {}, avant ? avant.motDePasse : "");
-  if (avant) Object.assign(neuf, { recherches: avant.recherches, ordre: avant.ordre });
+  if (avant) Object.assign(neuf, { recherches: avant.recherches, ordre: avant.ordre, cle: avant.cle, reserve: avant.reserve });
   else neuf.ordre = Math.max(0, ...BIENS.map((b) => b.ordre)) + 1;
   if (i >= 0) BIENS[i] = neuf; else BIENS.unshift(neuf);
   return neuf;
@@ -234,7 +235,8 @@ async function charger() {
 // page ne se redessine que si l'un d'eux a changé.
 function lireAccesBiens(acces) {
   let change = false;
-  BIENS.forEach((b) => { const c = acces.cles?.[b.slug] || ""; if (b.cle !== c) { b.cle = c; change = true; } });
+  const reserves = new Set(acces.reserves || []);
+  BIENS.forEach((b) => { const c = acces.cles?.[b.slug] || "", r = reserves.has(b.slug); if (b.cle !== c || !!b.reserve !== r) { b.cle = c; b.reserve = r; change = true; } });
   if (acces.verrous) for (const [s, v] of Object.entries(acces.verrous)) { if (REGLAGES.verrous[s] !== v) { REGLAGES.verrous[s] = v; change = true; } }
   return change;
 }

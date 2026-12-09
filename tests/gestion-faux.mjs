@@ -175,6 +175,8 @@ export function fauxR2() {
       // Un flux (le corps d'une requête, comme pour une vidéo) se lit comme R2 le ferait.
       const lus = octets?.getReader ? await new Response(octets).arrayBuffer() : octets;
       objets.set(cle, { octets: new Uint8Array(lus), type: options.httpMetadata?.contentType });
+      // Comme R2 : l'objet écrit (null seulement quand une condition onlyIf échoue).
+      return { key: cle, size: lus.byteLength ?? lus.length };
     },
     async get(cle, options = {}) {
       const o = objets.get(cle);

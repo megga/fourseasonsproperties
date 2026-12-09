@@ -28,7 +28,9 @@
 //   POST   /api/gestion/annonces/<slug>/documents corps = le PDF ; ?titre=&titre_en=&nom=
 //                                                 ou multipart, un champ « fichier »
 //   POST   /api/gestion/annonces/<slug>/videos    {fichier | lien, titre, titre_en} ; DELETE {numero} (gestion/videos.mjs)
-//   GET    /api/gestion/acces                     les mots de passe (site, biens, portes, cadenas), pour les copier
+//   GET    /api/gestion/acces                     les mots de passe (site, biens, portes, cadenas), pour les copier ;
+//                                                 « reserves » : les biens bloqués pour au moins une personne et
+//                                                 ouverts par leur mot de passe (gestion/personnes.mjs, Greg, 09.12.2026)
 //   PUT    /api/gestion/acces/site                {motDePasse} → le mot de passe d'entrée du site (admin)
 //   PUT    /api/gestion/acces/porte/<site>        {actif, motDePasse} → fermé sous mot de passe ou ouvert (admin) :
 //                                                 dubai, marbella, et geneve (le site principal, sous celui du site)
@@ -62,7 +64,7 @@ import {
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
 import {
-  PORTES, SITE_PRINCIPAL, VERROUS, cleAccesDe, completerVerrou, ecrireAcces, ecrireOuverture, ecrirePorte, ecrireVerrou,
+  PORTES, SITE_PRINCIPAL, VERROUS, cleAccesDe, completerBiens, completerVerrou, ecrireAcces, ecrireOuverture, ecrirePorte, ecrireVerrou,
   erreurMotDePasse, lireAcces, lireOuverture, lireVerrou, oublierMotsDePasse, siteDe,
 } from "./acces.mjs";
 import { legendesRoute, rangerRoute } from "./photos.mjs";
@@ -75,7 +77,7 @@ import { clientsRoute, oublierProprietaire, relevantDesClients } from "./clients
 import { partenairesRoute, relevantDesPartenaires } from "./partenaires.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
-import { etatCommun, personnesRoute, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
+import { etatCommun, etatDe, lirePersonnes, ouvreParMotDePasse, personnesRoute, regleDuBien, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
 import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
 import { completerAnglais } from "./traduction.mjs";
 
@@ -119,7 +121,17 @@ export async function actions(request, env, route, config, session, github, atte
   // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).
   if (relevantDesReglages(route)) return reglagesRoute(request, env, session, traduire);
   // Les accès nominatifs aux sites, un identifiant et un mot de passe par personne (Greg, 06.12.2026).
-  if (relevantDesPersonnes(route)) return personnesRoute(request, env, route, session, json, { attendre });
+  // Un bien ouvert à une personne par son mot de passe en reçoit un ici : personnes.mjs ne lit pas les annonces.
+  if (relevantDesPersonnes(route)) {
+    return personnesRoute(request, env, route, session, json, {
+      attendre,
+      assurerMotsDePasse: async (p) => {
+        const { textes } = await lire(config, github);
+        const tous = tousLesBiens(JSON.parse(textes[CHEMIN_DONNEES]));
+        await completerReserves(env, tous, biensReserves({ p }, tous), await lireAcces(env));
+      },
+    });
+  }
 
   if (route === "/acces" || route === "/acces/site" || route === "/acces/cadenas" || /^\/acces\/(?:porte|verrou)\/[a-z]+$/.test(route) || /^\/annonces\/[a-z0-9-]+\/(?:acces|cle)$/.test(route)) {
     return accesRoute(request, env, route, config, session, github);
@@ -470,6 +482,10 @@ async function accesRoute(request, env, route, config, session, github) {
       // Un bien sans mot de passe, ou dont le mot de passe a déjà servi (brûlé) : il en reçoit un neuf.
       if (v.actif && (Object.keys(v.brules).length || tous.some((a) => siteDe(a) === s && !a.prive && !acces.cles[a.slug]))) acces = await completerVerrou(env, s, tous, true);
     }
+    // Les biens réservés à des personnes (Greg, 09.12.2026), le verrou de leur site actif ou non : un mot de passe neuf
+    // pour ceux qui n'en ont pas ou dont le mot de passe a servi, comme pour un site verrouillé.
+    const reserves = biensReserves((await lirePersonnes(env)).personnes, tous);
+    acces = await completerReserves(env, tous, reserves, acces);
     const miennes = new Set(annonces.filter((a) => peutModifier(session, a)).map((a) => a.slug));
     const biens = Object.fromEntries(Object.entries(acces.biens).filter(([slug]) => miennes.has(slug)));
     const cles = Object.fromEntries(Object.entries(acces.cles).filter(([slug]) => miennes.has(slug)));
@@ -480,7 +496,8 @@ async function accesRoute(request, env, route, config, session, github) {
     // Le mot de passe commun de chaque site, coupé ou non dans Accès (gestion/personnes.mjs) : Réglages ne montre pas
     // un mot de passe qui n'ouvre plus rien.
     if (portes) for (const [s, actif] of Object.entries(await etatCommun(env))) if (portes[s]) portes[s].commun = actif;
-    return json({ site: admin ? acces.site : null, biens, portes, cadenas: admin ? acces.cadenas : null, verrous, cles });
+    return json({ site: admin ? acces.site : null, biens, portes, cadenas: admin ? acces.cadenas : null, verrous, cles,
+      reserves: [...reserves].filter((slug) => miennes.has(slug)) });
   }
 
   const corps = await lireJson(request);
@@ -643,6 +660,30 @@ async function effacerTraces(env, slug, site, fichiers) {
 
 /** Les biens affichés et masqués (pas les archivés) : un bien masqué au verrouillage a son mot de passe s'il revient. */
 const tousLesBiens = (donnees) => [...donnees.annonces, ...(donnees.masquees || []).filter((a) => !a.archivee)];
+
+/** Les biens réservés (Greg, 09.12.2026) : bloqués pour au moins une personne active qui ouvre leur site, et ouverts
+ *  pour elle par le mot de passe du bien. Jamais un mandat hors marché. */
+function biensReserves(personnes, annonces) {
+  const actives = Object.values(personnes).filter((p) => p.biens && etatDe(p) === "active");
+  return new Set(annonces.filter((a) => !a.prive && actives.some((p) => p.sites.includes(siteDe(a)) && ouvreParMotDePasse(regleDuBien(p, a.slug))))
+    .map((a) => a.slug));
+}
+
+/** Un mot de passe de verrou pour chaque bien réservé qui n'en a pas, ou dont le mot de passe a servi (brûlé), sans
+ *  changer l'état du verrou de son site (gestion/acces.mjs, completerBiens : rien d'écrit s'il ne manque rien, et le
+ *  verrou sous condition). Un échec n'empêche pas la réponse : la lecture suivante recommence. Rend le magasin. */
+async function completerReserves(env, tous, reserves, acces) {
+  for (const s of VERROUS) {
+    const slugs = tous.filter((a) => siteDe(a) === s && !a.prive && reserves.has(a.slug)).map((a) => a.slug);
+    if (!slugs.length) continue;
+    try {
+      acces = await completerBiens(env, s, slugs);
+    } catch (e) {
+      console.error("biens réservés", s, e.message);
+    }
+  }
+  return acces;
+}
 
 /** Le verrou du site d'un bien : { actif, motDePasse }. Site verrouillé et bien sans mot de passe : il en reçoit un. */
 async function verrouDuBien(env, annonce, annonces) {

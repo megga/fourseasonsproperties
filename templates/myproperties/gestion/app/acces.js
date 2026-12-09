@@ -47,11 +47,11 @@ function vueAcces() {
   const lignes = d.personnes.map((p) => {
     const o = ACCES.ouvert === p.id, [premiere, ...suite] = p.recentes;
     const derniere = p.derniere ? "Dernière connexion le " + heure(p.derniere) + (premiere ? ", " + nomDeSite(premiere[1]) : "") : "Jamais connecté";
-    return `<div class="rech-item"><button type="button" class="rech-tete" data-a="acces-deplier" data-v="${p.id}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(p.nom)}</span><span class="sous">${esc(p.identifiant)}, ${esc(sitesTexte(p.sites))}, ${esc(echeanceTexte(p))}</span><span class="sous">${esc(derniere)}</span></span>${p.connexions ? `<span class="puce">${pluriel(p.connexions, "connexion", "connexions")}</span>` : ""}</button>
+    return `<div class="rech-item"><button type="button" class="rech-tete" data-a="acces-deplier" data-v="${p.id}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(p.nom)}</span><span class="sous">${esc(p.identifiant)}, ${esc(sitesTexte(p.sites))}, ${esc(echeanceTexte(p))}</span><span class="sous">${esc(derniere)}</span>${p.biens ? `<span class="sous">${esc(ouvertsTexte(p))}</span>` : ""}</span>${p.connexions ? `<span class="puce">${pluriel(p.connexions, "connexion", "connexions")}</span>` : ""}</button>
       ${o ? `<div class="rech-corps">${p.sept !== p.connexions ? `<div class="sous">${pluriel(p.sept, "connexion", "connexions")} ces 7 derniers jours</div>` : ""}
         ${suite.map(([t, s]) => `<div class="sous">${heure(t)}, ${esc(nomDeSite(s))}</div>`).join("")}
         <div class="rech-actions acces-actions">${p.etat === "revoquee" ? `<button type="button" class="btn" data-a="acces-retablir" data-v="${p.id}">Rétablir</button>`
-          : `<button type="button" class="btn" data-a="acces-voir" data-v="${p.id}">Mot de passe</button><button type="button" class="btn btn-blanc" data-a="acces-form" data-v="${p.id}">Modifier</button><button type="button" class="btn btn-blanc" data-a="acces-revoquer" data-v="${p.id}">Révoquer</button>`}
+          : `<button type="button" class="btn" data-a="acces-voir" data-v="${p.id}">Mot de passe</button><button type="button" class="btn btn-blanc" data-a="acces-biens" data-v="${p.id}">Biens</button><button type="button" class="btn btn-blanc" data-a="acces-form" data-v="${p.id}">Modifier</button><button type="button" class="btn btn-blanc" data-a="acces-revoquer" data-v="${p.id}">Révoquer</button>`}
           <button type="button" class="btn btn-blanc" data-a="acces-effacer" data-v="${p.id}">Supprimer</button></div></div>` : ""}</div>`;
   }).join("");
   // Le mot de passe commun ne sert qu'à un site fermé. Coupé sans accès actif, le site ne s'ouvre plus à personne : dit.
@@ -100,7 +100,173 @@ function remplacerAcces(p) {
   if (i >= 0) l[i] = p; else l.unshift(p);
 }
 
+// Les biens qu'un accès ouvre (Greg, vocal du 09.12.2026, format dans acces/personnes.json, gestion/personnes.mjs) :
+// `biens` null ouvre tout ; sinon chaque bien suit sa règle dans `liste`, ou `autres` (un bien neuf, avant qu'on
+// réponde). Un bien bloqué : sa carte avec un cadenas ou masquée, la photo floutée ou non, le texte caché ou non, et le
+// mot de passe du bien (celui du verrou, brûlé après usage) qui l'ouvre ou non pour cette personne. Une carte masquée
+// n'a pas d'autre réglage : sa fiche ne s'ouvre pas pour la personne (gestion/personnes.mjs, ouvreParMotDePasse).
+const BLOCAGE = { carte: "cadenas", flou: false, texte: true, mdp: true };
+// Une règle lue : un bloc illisible reste bloqué, jamais rouvert par erreur.
+const regleNette = (r) => r === "ouvert" ? "ouvert" : r && typeof r === "object"
+  ? { carte: r.carte === "masquee" ? "masquee" : "cadenas", flou: r.flou === true, texte: r.texte !== false, mdp: r.mdp !== false } : { ...BLOCAGE };
+const memeRegle = (a, b) => a === "ouvert" || b === "ouvert" ? a === b : ["carte", "flou", "texte", "mdp"].every((k) => a[k] === b[k]);
+const regleDe = (biens, slug) => biens ? regleNette(biens.liste?.[slug] ?? biens.autres) : "ouvert";
+// Les biens d'un accès : ceux de ses sites, sans les mandats hors marché (leur propre mot de passe) ni les archivés.
+const ORDRE_SITE = Object.fromEntries(SITES.map(([s], i) => [s, i]));
+const biensDeLAcces = (p) => BIENS.filter((b) => p.sites.includes(b.site) && b.statut !== "privee" && b.statut !== "archivee")
+  .sort((a, b) => ORDRE_SITE[a.site] - ORDRE_SITE[b.site] || b.ordre - a.ordre);
+function ouvertsTexte(p, biens = p.biens) {
+  const l = biensDeLAcces(p), n = l.filter((b) => regleDe(biens, b.slug) === "ouvert").length;
+  return (n ? pluriel(n, "bien ouvert", "biens ouverts") : "Aucun bien ouvert") + " sur " + l.length;
+}
+
+// Les vignettes floues des cartes (16 px de large, JPEG), calculées ici depuis la photo de la carte et rangées par le
+// serveur dans acces/flous.json : les sites ne servent jamais la photo nette d'une carte floutée. Celles déjà envoyées
+// depuis l'ouverture de la gestion ne repartent pas.
+const FLOUS = new Set();
+const NOM_IMAGE = /^[A-Za-z0-9._-]{1,200}$/, DATA_FLOU = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,4000}$/;
+const nomImage = (src) => { try { return decodeURIComponent(String(src).replace(/^images\//, "")); } catch (e) { return ""; } };
+const vignetteFloue = (src) => new Promise((ok) => {
+  const i = new Image();
+  i.onload = () => {
+    try {
+      const c = document.createElement("canvas");
+      c.width = 16; c.height = Math.max(1, Math.min(32, Math.round(16 * i.naturalHeight / i.naturalWidth)));
+      c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+      const d = c.toDataURL("image/jpeg", 0.7);
+      ok(DATA_FLOU.test(d) ? d : "");
+    } catch (e) { ok(""); }
+  };
+  i.onerror = () => ok("");
+  i.src = src;
+});
+// Avant d'enregistrer : la vignette de chaque bien flouté qui n'en a pas encore. Un échec n'empêche pas l'envoi des
+// règles ; sans vignette, le site montre la carte sans photo.
+async function envoyerFlous(paires) {
+  const noms = new Map();
+  for (const [b, r] of paires) {
+    const src = vignette(b), nom = nomImage(src);
+    if (r !== "ouvert" && r.carte === "cadenas" && r.flou && src && NOM_IMAGE.test(nom) && !FLOUS.has(nom)) noms.set(nom, src);
+  }
+  const flous = {}, l = [...noms];
+  for (let i = 0; i < l.length; i += 6) {
+    const lot = await Promise.all(l.slice(i, i + 6).map(([, src]) => vignetteFloue(src)));
+    lot.forEach((d, k) => { if (d) flous[l[i + k][0]] = d; });
+  }
+  if (!Object.keys(flous).length) return;
+  try { await API.flous(flous); Object.keys(flous).forEach((n) => FLOUS.add(n)); } catch (e) {}
+}
+
+// La fenêtre Biens : en tête, combien sont ouverts, « Tout ouvrir », « Tout bloquer » et la recherche ; puis les biens,
+// dans une liste qui défile seule. Un geste ne redessine que la liste, qui garde sa place.
+const PRESSE = (v) => `aria-pressed="${!!v}"`;
+function ligneBienAcces(b, r) {
+  const bouton = (a, v, l, on) => `<button type="button" data-a="${a}" data-k="${esc(b.slug)}" data-v="${v}" ${PRESSE(on)}>${l}</button>`;
+  return `<div class="bien-acces">
+    <div class="bien-acces-tete"><span class="bien-acces-photo">${photo(vignette(b))}</span><span class="bien-acces-texte"><span class="bien-acces-titre">${esc(b.titre)}</span><span class="sous">${esc([lieu(b), b.ref && "Réf. " + b.ref].filter(Boolean).join(", "))}</span></span>
+      <div class="choix-groupe petit" role="group" aria-label="${esc(b.titre)}">${bouton("biens-etat", "ouvert", "Ouvert", r === "ouvert")}${bouton("biens-etat", "bloque", "Bloqué", r !== "ouvert")}</div></div>
+    ${r === "ouvert" ? "" : `<div class="bien-acces-reglages">
+      <div class="choix-groupe petit" role="group" aria-label="Carte">${bouton("biens-carte", "cadenas", "Carte avec cadenas", r.carte === "cadenas")}${bouton("biens-carte", "masquee", "Carte masquée", r.carte === "masquee")}</div>
+      ${r.carte === "cadenas" ? `<div class="choix-groupe petit" role="group" aria-label="Réglages">${bouton("biens-bascule", "flou", "Photo floutée", r.flou)}${bouton("biens-bascule", "texte", "Texte caché", !r.texte)}${bouton("biens-bascule", "mdp", "Mot de passe du bien", r.mdp)}</div>` : ""}</div>`}
+  </div>`;
+}
+function listeBiensAcces() {
+  const e = ACCES.biens, p = accesDe(e.id), q = plat(e.q).trim(), plusieurs = new Set(p.sites).size > 1;
+  let site = "";
+  const l = biensDeLAcces(p).filter((b) => !q || plat([b.titre, b.commune, b.quartier, b.ref].join(" ")).includes(q));
+  if (!l.length) return `<div class="sous biens-rien">Aucun bien.</div>`;
+  return l.map((b) => {
+    const tete = plusieurs && b.site !== site ? `<div class="biens-site">${NOM_SITE[b.site]}</div>` : "";
+    site = b.site;
+    return tete + ligneBienAcces(b, regleDe(e, b.slug));
+  }).join("");
+}
+function fenetreBiens() {
+  const e = ACCES.biens, p = accesDe(e.id);
+  fenetre({ titre: "Biens", sous: p.nom, cls: "fenetre-biens",
+    corps: `<div class="biens-tete c4"><span class="sous" id="biens-compte" role="status">${esc(ouvertsTexte(p, e))}</span><span class="biens-tout"><button type="button" class="btn btn-blanc" data-a="biens-tout" data-v="ouvrir">Tout ouvrir</button><button type="button" class="btn btn-blanc" data-a="biens-tout" data-v="bloquer">Tout bloquer</button></span></div>
+      <input class="saisie c4" id="biens-q" type="search" value="${esc(e.q)}" placeholder="Chercher" aria-label="Chercher un bien" autocomplete="off">
+      <div class="biens-liste c4" id="biens-liste">${listeBiensAcces()}</div>`,
+    pied: `${btnAnnuler}<button type="button" class="btn" data-a="biens-ok">Enregistrer</button>` });
+  // Au doigt, le clavier ne s'ouvre pas tout seul sur la recherche.
+  if (TACTILE) document.activeElement?.blur();
+}
+function redessinerBiens() {
+  const l = $("#biens-liste");
+  if (!l || !ACCES.biens) return;
+  const y = l.scrollTop;
+  l.innerHTML = listeBiensAcces(); l.scrollTop = y;
+  marquerPhotos(l);
+  $("#biens-compte").textContent = ouvertsTexte(accesDe(ACCES.biens.id), ACCES.biens);
+}
+// Un bien prend la règle choisie ; s'il retombe sur celle des autres, il quitte la liste.
+function poserRegle(slug, r) {
+  const e = ACCES.biens;
+  if (memeRegle(r, e.autres)) delete e.liste[slug]; else e.liste[slug] = r;
+  redessinerBiens();
+}
+document.addEventListener("input", (ev) => { if (ev.target.id === "biens-q" && ACCES.biens) { ACCES.biens.q = ev.target.value; redessinerBiens(); } });
+// Après un enregistrement : les mots de passe des biens bloqués (le serveur en crée un pour ceux qui l'acceptent).
+const relireCles = () => API.acces().then((a) => { if (a && lireAccesBiens(a) && $("#voile").hidden) rendreGarder(); }).catch(() => {});
+
+// À la création d'un bien (actions.js, creer-confirme) : chaque accès actif qui a une liste et ouvre le site du bien dit
+// s'il l'ouvre, préchoisi d'après ses « autres ». « Plus tard » ne change rien : le bien suit « autres ».
+function questionNouveauBien(b) {
+  if (!REGLAGES.admin || !b || b.statut === "privee" || b.statut === "archivee") return;
+  API.personnes().then((r) => {
+    ACCES.donnees = r;
+    const qui = r.personnes.filter((p) => p.biens && p.etat === "active" && p.sites.includes(b.site));
+    if (!qui.length || !$("#voile").hidden || !bienDe(b.slug)) return;
+    ACCES.nouveau = { slug: b.slug, choix: Object.fromEntries(qui.map((p) => [p.id, regleDe(p.biens, b.slug) === "ouvert" ? "ouvert" : "bloque"])) };
+    fenetre({ titre: "Accès à ce bien", sous: b.titre, cls: "fenetre-biens",
+      corps: `<div class="biens-liste c4">${qui.map((p) => `<div class="bien-acces"><div class="bien-acces-tete"><span class="bien-acces-texte"><span class="bien-acces-titre">${esc(p.nom)}</span><span class="sous">${esc(p.identifiant)}</span></span>
+        <div class="choix-groupe petit" role="group" aria-label="${esc(p.nom)}">${[["ouvert", "Ouvert"], ["bloque", "Bloqué"]].map(([k, l]) => `<button type="button" data-a="nouveau-choix" data-k="${p.id}" data-v="${k}" ${PRESSE(ACCES.nouveau.choix[p.id] === k)}>${l}</button>`).join("")}</div></div></div>`).join("")}</div>`,
+      pied: `<button type="button" class="btn btn-blanc" data-a="annuler-fen">Plus tard</button><button type="button" class="btn" data-a="nouveau-ok">Enregistrer</button>` });
+  }).catch(() => {});
+}
+
 Object.assign(A, {
+  "acces-biens": (v) => {
+    const p = accesDe(v);
+    if (!p) return;
+    ACCES.biens = { id: v, q: "", autres: p.biens ? regleNette(p.biens.autres) : "ouvert",
+      liste: p.biens ? Object.fromEntries(Object.entries(p.biens.liste || {}).map(([k, r]) => [k, regleNette(r)])) : {} };
+    fenetreBiens();
+  },
+  "biens-tout": (v) => { Object.assign(ACCES.biens, { autres: v === "ouvrir" ? "ouvert" : { ...BLOCAGE }, liste: {} }); redessinerBiens(); },
+  "biens-etat": (v, el) => {
+    const slug = el.dataset.k, e = ACCES.biens, r = regleDe(e, slug);
+    if ((r === "ouvert") === (v === "ouvert")) return;
+    poserRegle(slug, v === "ouvert" ? "ouvert" : e.autres !== "ouvert" ? { ...e.autres } : { ...BLOCAGE });
+  },
+  "biens-carte": (v, el) => { const slug = el.dataset.k; poserRegle(slug, { ...regleDe(ACCES.biens, slug), carte: v }); },
+  "biens-bascule": (v, el) => { const slug = el.dataset.k, r = regleDe(ACCES.biens, slug); poserRegle(slug, { ...r, [v]: !r[v] }); },
+  "biens-ok": () => {
+    const e = ACCES.biens, p = accesDe(e.id);
+    const liste = Object.fromEntries(Object.entries(e.liste).filter(([, r]) => !memeRegle(r, e.autres)));
+    const biens = e.autres === "ouvert" && !Object.keys(liste).length ? null : { autres: e.autres, liste };
+    agir(async () => {
+      if (biens) await envoyerFlous(biensDeLAcces(p).map((b) => [b, regleDe(biens, b.slug)]));
+      return API.biensPersonne(e.id, biens);
+    }, (r) => { remplacerAcces(r.personne); ACCES.biens = null; fermer(); rendreGarder(); toast("Biens enregistrés."); relireCles(); });
+  },
+  "nouveau-choix": (v, el) => {
+    ACCES.nouveau.choix[el.dataset.k] = v;
+    el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v));
+  },
+  "nouveau-ok": () => {
+    const n = ACCES.nouveau, b = bienDe(n.slug);
+    agir(async () => {
+      const regles = [];
+      for (const [id, c] of Object.entries(n.choix)) {
+        const p = accesDe(id), autres = p?.biens ? regleNette(p.biens.autres) : "ouvert";
+        const regle = c === "ouvert" ? "ouvert" : autres !== "ouvert" ? autres : { ...BLOCAGE };
+        if (b) regles.push([b, regle]);
+        remplacerAcces((await API.regleBien(id, n.slug, regle)).personne);
+      }
+      if (regles.length) await envoyerFlous(regles);
+    }, () => { ACCES.nouveau = null; fermer(); rendreGarder(); toast("Accès enregistrés."); relireCles(); });
+  },
   "acces-deplier": (v) => { ACCES.ouvert = ACCES.ouvert === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
   "acces-form": (v) => {
     const p = v ? accesDe(v) : null;
