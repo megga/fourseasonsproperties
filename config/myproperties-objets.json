@@ -55289,6 +55289,116 @@
         "documents": [],
         "prix": "CHF 26,000,000"
       }
+    },
+    {
+      "slug": "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac",
+      "titre": "Villa contemporaine Minergie avec vue sur le lac",
+      "localite": "Anières",
+      "adresse": "Anières",
+      "categorie": "Villa",
+      "prix": "CHF 11’900’000.-",
+      "reference": "UWQ2-YPXD",
+      "accroche": "Brique, chêne et grandes baies vitrées composent cette villa contemporaine d'Anières, ouverte sur son jardin, sa piscine et le lac Léman.",
+      "description": [
+        "Au cœur d'Anières, cette villa contemporaine de 2012 répond au standard Minergie. Conçue par un architecte, elle s'étend sur 600 m² au milieu d'un terrain de 1 900 m², avec une vue sur le lac Léman.",
+        "À l'intérieur, les poutres apparentes peintes en blanc, le parquet de chêne et les murs de brique blanchie composent des volumes lumineux et sobres. De grandes baies vitrées ouvrent le salon, la salle à manger et le bureau sur la verdure. La cuisine s'organise autour d'un vaste îlot central, et une cheminée linéaire habille le séjour.",
+        "À l'extérieur, la terrasse dallée entoure une piscine chauffée de 12 x 4,4 m, bordée de chaises longues, de salons d'extérieur et d'une pelouse. Un pool house et un toit-terrasse complètent ces espaces de vie en plein air.",
+        [
+          "liste",
+          [
+            "Onze pièces, cinq suites et cinq salles de bains",
+            "Sauna et hammam",
+            "Salle de sport",
+            "Cave à vin",
+            "Garage",
+            "Jardin et piscine chauffée"
+          ]
+        ]
+      ],
+      "cles": [
+        "600 m²",
+        "5",
+        "5",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Villa"
+        ],
+        [
+          "Pièces",
+          "11"
+        ],
+        [
+          "Chambres",
+          "5"
+        ],
+        [
+          "Salles de bains",
+          "5"
+        ],
+        [
+          "Surface habitable",
+          "600 m²"
+        ],
+        [
+          "Surface du terrain",
+          "1’900 m²"
+        ]
+      ],
+      "equipements": [
+        "pool",
+        "garage",
+        "garden",
+        "gym"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "anieres",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-09T23:11:01.268Z",
+      "en": {
+        "titre": "Contemporary Minergie villa with lake view",
+        "adresse": "Anières",
+        "accroche": "Brick, oak and large glazed bays shape this contemporary villa in Anières, open to its garden, its pool and Lake Geneva.",
+        "cles": [
+          "600 m²",
+          "5",
+          "5",
+          "—"
+        ],
+        "description": [
+          "In the heart of Anières, this contemporary villa dating from 2012 meets the Minergie standard. Designed by an architect, it extends over 600 m² within a 1,900 m² plot, with a view of Lake Geneva.",
+          "Inside, exposed beams painted white, oak parquet and whitewashed brick walls create bright, understated volumes. Large glazed bays open the living room, the dining room and the office onto the greenery. The kitchen is organised around a generous central island, and a linear fireplace graces the living area.",
+          "Outside, the paved terrace surrounds a heated pool measuring 12 x 4.4 m, lined with sun loungers, outdoor lounges and a lawn. A pool house and a rooftop terrace complete these open-air living spaces.",
+          [
+            "liste",
+            [
+              "Eleven rooms, five suites and five bathrooms",
+              "Sauna and hammam",
+              "Gym",
+              "Wine cellar",
+              "Garage",
+              "Garden and heated pool"
+            ]
+          ]
+        ],
+        "details": [
+          null,
+          "11",
+          "5",
+          "5",
+          "600 m²",
+          "1,900 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 11,900,000"
+      }
     }
   ],
   "masquees": [
