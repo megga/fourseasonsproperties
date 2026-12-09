@@ -18,6 +18,7 @@ const SITE = siteDeTest(path.join(RACINE, "templates", "myproperties"));
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
+const { FICHIERS_DES_SITES } = await import(pathToFileURL(path.join(SITE, "gestion", "actions.mjs")));
 
 const SITE_CH = "https://fspgeneva.com";
 const GESTION = "https://gestion.fourseasonsproperties.ch";
@@ -34,9 +35,12 @@ const ACCUEIL = () => "<html><body><main class=\"mb-page\"><div class=\"mb-grill
   + accueil.map((s) => `<a class="mb-carte" href="property/${s}" data-ordre="0"><h2>${s}</h2></a>`).join("") + "</div></main></body></html>";
 const PAGE_401 = "<html><body><p class=\"paragraph-large mg-top-small\">intro</p><form><input type=\"hidden\" name=\"path\" value=\"__chemin__\"></form></body></html>";
 
+// Le manifeste des biens (cadenas/biens.json, scripts/myproperties-site-marbella.py) : posé plus bas, d'après la donnée.
+let manifeste = null;
 function assets(requete) {
   const chemin = new URL(requete.url).pathname;
   const html = (t) => new Response(t, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  if (chemin === "/cadenas/biens.json") return manifeste ? new Response(JSON.stringify(manifeste), { headers: { "Content-Type": "application/json" } }) : new Response("absent", { status: 404 });
   if (chemin === "/" || chemin === "/en/") return html(ACCUEIL());
   if (chemin === "/401.html" || chemin === "/en/401.html") return html(PAGE_401);
   if (chemin === "/404.html" || chemin === "/en/404.html") return html("<p>404</p>");
@@ -86,6 +90,14 @@ const [UN, DEUX] = geneve.map((a) => a.slug);
 const MB = donnees.annonces.find((a) => a.localite_slug === "marbella" && !a.prive && a.photos?.length).slug;
 const HORS_MARCHE = donnees.annonces.find((a) => a.prive)?.slug;
 accueil = [UN, DEUX];
+// Comme la construction : chaque photo, vidéo et document des biens du site, sous leur vrai nom.
+{
+  const table = (cle) => Object.fromEntries(geneve.flatMap((a) => (a[cle] || []).map(([f]) => [f, [a.slug]])));
+  manifeste = { cartes: Object.fromEntries(geneve.map((a) => [a.slug, a.carte || a.photos[0][0]])), photos: table("photos"), videos: table("videos"), documents: table("documents") };
+}
+const PHOTO_UN = geneve[0].photos[0][0], PHOTO_DEUX = geneve[1].photos[0][0];
+// Un document comme la gestion les nomme (gestion/annonces.mjs, nomDocument) : « <slug>-<nom>-<4 signes>.pdf ».
+const DOC_UN = `${UN}-plan-du-rez-ab12.pdf`;
 const greg = await connecter("gl@fourseasonsgroup.ch");
 const lea = await connecter("lea@fourseasonsproperties.ch");
 const alix = { Authorization: `Bearer ${CLE_ALIX}`, "X-Gestion-Compte": "gl@fourseasonsgroup.ch" };
@@ -120,7 +132,9 @@ cas("les cartes restent dans la grille, marquée verrouillée",
 const fermee = await site(`/property/${UN}`);
 cas("la fiche demande le mot de passe du bien", fermee.status === 401 && fermee.texte.includes("Ce bien est réservé") && !fermee.texte.includes("FICHE"));
 cas("en anglais aussi", (await site(`/en/property/${UN}`)).texte.includes("This property is reserved"));
-cas("ses documents aussi", (await site(`/documents/${UN}-doc-plan-ab12.pdf`)).status === 401);
+cas("ses documents aussi, sous le nom que leur donne la gestion", (await site(`/documents/${DOC_UN}`)).status === 401);
+const docReel = geneve.flatMap((a) => (a.documents || []).map(([f]) => [a.slug, f]))[0];
+cas("un document de la donnée, par le manifeste", !docReel || (await site(`/documents/${docReel[1]}`)).status === 401);
 const faux = await site("/__acces", { methode: "POST", formulaire: { pass: MDP_DEUX, path: `/property/${UN}` } });
 cas("le mot de passe d'un autre bien ne l'ouvre pas", faux.status === 401 && !faux.r.headers.get("Set-Cookie"));
 const bon = await site("/__acces", { methode: "POST", formulaire: { pass: MDP_UN, path: `/property/${UN}` } });
@@ -128,7 +142,8 @@ const cookie = biscuit(bon.r);
 cas("le sien l'ouvre : un cookie pour ce bien seulement", bon.status === 303 && cookie.startsWith(`mp_bien_${UN}=`) && !cookie.includes(MDP_UN));
 cas("la fiche s'ouvre, en français comme en anglais",
   (await site(`/property/${UN}`, { cookie })).texte.startsWith("FICHE") && (await site(`/en/property/${UN}`, { cookie })).texte.startsWith("FICHE"));
-cas("…et ses documents", (await site(`/documents/${UN}-doc-plan-ab12.pdf`, { cookie })).status === 200);
+cas("…et ses documents", (await site(`/documents/${DOC_UN}`, { cookie })).status === 200);
+cas("pas ceux d'un autre bien", (await site(`/documents/${DEUX}-plan-cd34.pdf`, { cookie })).status === 401);
 cas("l'autre bien reste fermé", (await site(`/property/${DEUX}`, { cookie })).status === 401);
 cas("la grille sait quels biens ce visiteur a ouverts, et jusqu'à quand", new RegExp(`data-ouverts="${UN}:\\d+"`).test((await site("/", { cookie })).texte));
 cas("le cookie ne dure que cinq minutes", /Max-Age=(29\d|300);/.test(bon.r.headers.get("Set-Cookie") || ""));
@@ -155,10 +170,16 @@ await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg
 oublierAcces();
 cas("sans rien, la grille demande le mot de passe du site", (await site("/")).status === 401);
 cas("la fiche ouverte passe avant la porte, comme un mandat hors marché", (await site(`/property/${UN}`, { cookie })).texte.startsWith("FICHE"));
-cas("ses photos aussi", (await site("/images/une-photo.jpg", { cookie })).status === 200);
-cas("sans cookie, une photo reste derrière la porte", (await site("/images/une-photo.jpg")).status === 401);
-cas("ses vidéos aussi", (await site("/videos/une-video.mp4", { cookie })).status === 200);
-cas("sans cookie, une vidéo reste derrière la porte", (await site("/videos/une-video.mp4")).status === 401);
+cas("ses photos aussi", (await site(`/images/${PHOTO_UN}`, { cookie })).status === 200);
+cas("sans cookie, une photo reste derrière la porte", (await site(`/images/${PHOTO_UN}`)).status === 401);
+cas("ses vidéos aussi", (await site(`/videos/${UN}-video-1a2b3c.mp4`, { cookie })).status === 200);
+cas("sans cookie, une vidéo reste derrière la porte", (await site(`/videos/${UN}-video-1a2b3c.mp4`)).status === 401);
+// Sa fiche ne montre que ses photos : celles des autres biens restent derrière la porte (sans cookie mp_personne,
+// une personne à liste n'ouvre pas ainsi les photos de ses biens bloqués).
+cas("pas les photos d'un autre bien", (await site(`/images/${PHOTO_DEUX}`, { cookie })).status === 401);
+cas("ni ses vidéos, ni une photo que rien ne rattache", (await site(`/videos/${DEUX}.mp4`, { cookie })).status === 401
+  && (await site("/images/une-photo.jpg", { cookie })).status === 401);
+cas("les fichiers communs du site, oui", (await site(`/images/${FICHIERS_DES_SITES[0]}`, { cookie })).status === 200);
 const demande = (c, chemin) => worker.fetch(new Request(SITE_CH + "/api/demande", { method: "POST", headers: { Accept: "application/json", ...(c ? { Cookie: c } : {}) },
   body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", Telephone: "+41 22 000 00 00", chemin, langue: "fr" }) }), env());
 cas("depuis la fiche ouverte, la demande d'information passe", (await demande(cookie, `/property/${UN}`)).status === 201);

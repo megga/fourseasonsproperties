@@ -921,7 +921,11 @@ quand c'est elle qui l'admet) est touchée.
   et Alix, pour la seconde étape sur WhatsApp) ; `PUT /personnes/flous`
   (la gestion seule). `GET /acces` rend `reserves`, les biens bloqués avec
   mot de passe pour au moins un accès, et leur donne un mot de passe de verrou
-  neuf ou non brûlé, sans changer l'état du verrou du site.
+  neuf ou non brûlé, sans changer l'état du verrou du site
+  (`completerBiens`, `gestion/acces.mjs`) : rien n'est écrit s'il ne manque
+  rien, le verrou s'écrit sous condition (etag), une bascule de Greg faite
+  pendant ce temps l'emporte, et un échec d'écriture ne fait pas tomber la
+  réponse (la lecture suivante recommence).
 - **Sur les sites** (`_worker.js`, `biensDeLaPersonne` et `marquerBiens`),
   avant le verrou des fiches et avant les photos servies à qui a ouvert un
   bien sous ce verrou. Carte masquée : la carte disparaît de l'accueil, la
@@ -930,10 +934,20 @@ quand c'est elle qui l'admet) est touchée.
   documents servent la page « Ce bien est réservé. » / « This property is
   reserved. », avec le champ du mot de passe si le mot de passe du bien est
   accepté (le mot de passe du verrou, `cles.<slug>`, brûlé après usage, cinq
-  minutes), sans champ sinon. Les photos et les vidéos d'un bien bloqué sont
+  minutes), sans champ sinon (la phrase de la page devient « This property
+  is reserved. »). Les photos et les vidéos d'un bien bloqué sont
   refusées, sauf la photo nette de sa carte (cadenas, sans flou, texte
   visible) et pendant une visite ouverte. Tout cela par l'adresse directe
-  aussi, et en `Cache-Control: private, no-store`.
+  aussi, et en `Cache-Control: private, no-store`. Un bien au texte caché
+  répond 404 par son slug (fiche, `/en/`, documents) : sa page « réservé »
+  ne s'atteint que par le jeton de sa carte. Un bien caché pour tous (§16)
+  et bloqué pour elle répond 404, sous son jeton aussi, et `/__acces` refuse
+  son mot de passe sans le vérifier ni le brûler, comme pour une carte
+  masquée ou un texte caché demandé par son slug. Le plan du site
+  (`/sitemap.xml`), qui nomme chaque bien, lui répond 404. La carte que rien
+  n'ouvre (`data-bloque=""`) porte `aria-disabled="true"` et
+  `tabindex="-1"`, et son cadenas « Réservé » ne prend pas le focus
+  (`js/myproperties-cadenas.js`).
 - **Le flou** : la carte reçoit, à la place de sa photo, une vignette de
   16 px de large, en JPEG, que le navigateur étire et floute (`.mb-flou`). La
   gestion la calcule dans le navigateur de Greg (canvas) quand il enregistre
@@ -950,10 +964,31 @@ quand c'est elle qui l'admet) est touchée.
 - **Le manifeste** `cadenas/biens.json`, écrit par la construction pour
   chaque site (`scripts/myproperties-site-marbella.py`, `biens_par_photo`) et
   jamais servi (le worker refuse `/cadenas/`) : `{ cartes: { <slug>: image },
-  photos: { image: [<slug>] } }`, l'image de la carte comprise. Le worker le
-  lit une fois par isolat (314 Ko sur Marbella). Une photo ou une vidéo
-  arrivée depuis le dernier déploiement se rattache à son bien par son nom
-  (`<slug>-…` ou `<slug>.…`).
+  photos, videos, documents: { <nom>: [<slug>] } }`, l'image de la carte
+  comprise, les vidéos rangées dans R2 (pas un lien externe) et les PDF de
+  la gestion (`<slug>-<nom>-<4 signes>.pdf`). Une vidéo dont le nom n'est pas
+  son slug (`marbella-villa-aguila.mp4`, du bien
+  `marbella-villa-aguila-monte-halcones`), ou partagée par deux biens
+  (`marbella-casa-blanche.mp4`), se rattache ainsi à chacun. Le worker ne
+  garde en mémoire qu'une lecture réussie, une fois par isolat (environ
+  310 Ko sur Marbella) ; ratée, il le relit à la requête suivante. Un
+  fichier arrivé depuis le dernier déploiement se rattache au plus long slug
+  connu que suit « - » ou « . » au début de son nom. Tant que le manifeste
+  manque, une personne à liste ne reçoit ni photo, ni vidéo, ni document
+  qu'on ne sait pas rattacher ; rien ne change pour les autres.
+- **Le verrou des fiches** s'en sert aussi : les documents d'un bien
+  (manifeste, ou le nom du document et les biens du verrou) demandent son
+  mot de passe sous le verrou, ce que la forme `<slug>-doc-…` attendue
+  jusque-là ne faisait jamais. Qui a ouvert un bien sous le verrou ne reçoit
+  par ce chemin que les photos et les vidéos de ses biens ouverts, et les
+  fichiers communs du site (`FICHIERS_DES_SITES`, le fond de la page
+  d'accès) : sa fiche n'en montre pas d'autre. Le reste suit la porte.
+- **Limite connue** : une personne à liste qui efface son cookie
+  `mp_personne` redevient un visiteur sans session ; sous le verrou du site,
+  le mot de passe de verrou d'un bien (s'il lui a été donné) lui ouvre ce
+  bien comme à n'importe qui, même si sa liste dit `mdp: false`. Le verrou ne
+  sait pas qui tape le mot de passe ; seul ce mot de passe, brûlé après
+  usage, protège le bien.
 - **La gestion** (`gestion/app/acces.js`) : « Biens » dans la ligne dépliée
   d'un accès ouvre la fenêtre Biens (les biens des sites de la personne, sans
   les mandats hors marché ni les archivés ; « Tout ouvrir », « Tout
@@ -969,7 +1004,9 @@ quand c'est elle qui l'admet) est touchée.
   `PUT /personnes/<id>/biens/<slug>`, prête. D'ici là, un bien créé par Alix
   suit `autres`.
 - Tests : `tests/personnes.test.mjs` (les sites et les routes),
+  `tests/verrou.test.mjs` (les documents et les photos sous le verrou),
   `tests/sites-grille.test.mjs` (le manifeste),
+  `tests/sites-navigateur.test.mjs` (le cadenas « Réservé » au clavier),
   `tests/gestion-navigateur.test.mjs` et `tests/gestion-telephone.test.mjs`
   (la fenêtre Biens et la question).
 

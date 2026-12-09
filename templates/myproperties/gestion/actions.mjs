@@ -64,7 +64,7 @@ import {
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
 import {
-  PORTES, SITE_PRINCIPAL, VERROUS, cleAccesDe, completerVerrou, ecrireAcces, ecrireOuverture, ecrirePorte, ecrireVerrou,
+  PORTES, SITE_PRINCIPAL, VERROUS, cleAccesDe, completerBiens, completerVerrou, ecrireAcces, ecrireOuverture, ecrirePorte, ecrireVerrou,
   erreurMotDePasse, lireAcces, lireOuverture, lireVerrou, oublierMotsDePasse, siteDe,
 } from "./acces.mjs";
 import { legendesRoute, rangerRoute } from "./photos.mjs";
@@ -670,13 +670,17 @@ function biensReserves(personnes, annonces) {
 }
 
 /** Un mot de passe de verrou pour chaque bien réservé qui n'en a pas, ou dont le mot de passe a servi (brûlé), sans
- *  changer l'état du verrou de son site. Rend le magasin à jour. */
+ *  changer l'état du verrou de son site (gestion/acces.mjs, completerBiens : rien d'écrit s'il ne manque rien, et le
+ *  verrou sous condition). Un échec n'empêche pas la réponse : la lecture suivante recommence. Rend le magasin. */
 async function completerReserves(env, tous, reserves, acces) {
   for (const s of VERROUS) {
-    const du = tous.filter((a) => siteDe(a) === s && reserves.has(a.slug));
-    if (!du.length) continue;
-    const v = await lireVerrou(env, s, { frais: true });
-    if (du.some((a) => !acces.cles[a.slug] || v.brules[a.slug])) acces = await completerVerrou(env, s, tous, v.actif);
+    const slugs = tous.filter((a) => siteDe(a) === s && !a.prive && reserves.has(a.slug)).map((a) => a.slug);
+    if (!slugs.length) continue;
+    try {
+      acces = await completerBiens(env, s, slugs);
+    } catch (e) {
+      console.error("biens réservés", s, e.message);
+    }
   }
   return acces;
 }

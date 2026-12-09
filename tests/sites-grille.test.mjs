@@ -95,10 +95,17 @@ const OBJETS = {
     { slug: "geneve-confidentiel", localite_slug: "geneve", prive: true, photos: photo("geneve-confidentiel-01.jpg") },
     { slug: "geneve-sans-photo", localite_slug: "geneve", photos: [] },
     { slug: "marbella-villa", localite_slug: "marbella", photos: photo("marbella-villa-01.jpg") },
+    // Comme la donnée : deux biens qui partagent une vidéo dont le nom n'est pas le slug de l'un d'eux, un lien
+    // externe, et les documents de la gestion (« <slug>-<nom>-<4 signes>.pdf »).
+    { slug: "marbella-casa-blanche", localite_slug: "marbella", photos: photo("marbella-casa-blanche-01.jpg"), videos: [["marbella-casa-blanche.mp4", "Vidéo"]] },
+    { slug: "marbella-casa-blanche-aldea-blanca", localite_slug: "marbella", photos: photo("marbella-casa-blanche-aldea-blanca-01.jpg"),
+      videos: [["marbella-casa-blanche.mp4", "Vidéo"], ["https://exemple.test/visite.mp4", "Lien"]],
+      documents: [["marbella-casa-blanche-aldea-blanca-plan-71in.pdf", "Plan"]] },
+    { slug: "marbella-villa-aguila-monte-halcones", localite_slug: "marbella", photos: photo("marbella-villa-aguila-monte-halcones-01.jpg"), videos: [["marbella-villa-aguila.mp4", "Vidéo"]] },
   ],
   masquees: [
-    { slug: "troinex-loft", localite_slug: "troinex", photos: photo("troinex-loft-01.jpg") },
-    { slug: "cologny-parc", localite_slug: "cologny", prive: true, photos: photo("cologny-parc-01.jpg") },
+    { slug: "troinex-loft", localite_slug: "troinex", photos: photo("troinex-loft-01.jpg"), documents: [["troinex-loft-bs8-studio-fdr-2024-afei.pdf", "Plan"]] },
+    { slug: "cologny-parc", localite_slug: "cologny", prive: true, photos: photo("cologny-parc-01.jpg"), documents: [["cologny-parc-acte-x1y2.pdf", "Acte"]] },
     { slug: "geneve-archive", localite_slug: "geneve", archivee: true, photos: photo("geneve-archive-01.jpg") },
   ],
 };
@@ -134,8 +141,15 @@ cas("un bien masqué y est, photos et carte", geneve.cartes["troinex-loft"] === 
 cas("ni mandat hors marché (affiché ou masqué), ni archivé, ni bien sans photo",
   !["geneve-confidentiel", "cologny-parc", "geneve-archive", "geneve-sans-photo"].some((s) => s in geneve.cartes)
   && !["geneve-confidentiel-01.jpg", "cologny-parc-01.jpg", "geneve-archive-01.jpg"].some((n) => n in geneve.photos));
-cas("chaque site n'a que ses biens", !("marbella-villa" in geneve.cartes)
-  && JSON.stringify(Object.keys(marbella.cartes)) === '["marbella-villa"]' && JSON.stringify(Object.keys(marbella.photos)) === '["marbella-villa-01.jpg"]');
+cas("chaque site n'a que ses biens", !("marbella-villa" in geneve.cartes) && !Object.keys(geneve.videos).length
+  && Object.keys(marbella.cartes).every((s) => s.startsWith("marbella-")) && Object.keys(marbella.photos).every((n) => n.startsWith("marbella-")));
+cas("les vidéos de chaque bien, sous leur nom, même sans leur slug", JSON.stringify(marbella.videos["marbella-villa-aguila.mp4"]) === '["marbella-villa-aguila-monte-halcones"]');
+cas("une vidéo partagée par deux biens est rattachée aux deux",
+  JSON.stringify(marbella.videos["marbella-casa-blanche.mp4"]) === '["marbella-casa-blanche","marbella-casa-blanche-aldea-blanca"]');
+cas("pas un lien externe", JSON.stringify(Object.keys(marbella.videos).sort()) === '["marbella-casa-blanche.mp4","marbella-villa-aguila.mp4"]');
+cas("les documents de la gestion, d'un bien affiché comme d'un bien masqué",
+  JSON.stringify(marbella.documents["marbella-casa-blanche-aldea-blanca-plan-71in.pdf"]) === '["marbella-casa-blanche-aldea-blanca"]'
+  && JSON.stringify(geneve.documents) === '{"troinex-loft-bs8-studio-fdr-2024-afei.pdf":["troinex-loft"]}');
 cas("clés triées, même fichier d'une construction à l'autre", manifestes.suisse.stable && manifestes.marbella.stable
   && JSON.stringify(Object.keys(geneve.cartes)) === JSON.stringify(Object.keys(geneve.cartes).sort())
   && manifestes.suisse.texte.indexOf('"cartes"') < manifestes.suisse.texte.indexOf('"photos"'));

@@ -264,6 +264,25 @@ try {
   await page.tap('#voile [data-a="biens-ok"]');
   await toast("Biens enregistrés");
   cas("la ligne de l'accès le dit", (await jamais.textContent()).includes(`Aucun bien ouvert sur ${nTel}`));
+  // Couché (844 × 390), la fenêtre Biens défile en entier, comme « Modifier l'accès » : un bien se voit et se touche.
+  await page.setViewportSize({ width: 844, height: 390 });
+  if (await jamais.locator('[data-a="acces-deplier"]').getAttribute("aria-expanded") !== "true") await jamais.locator('[data-a="acces-deplier"]').tap();
+  await jamais.locator('[data-a="acces-biens"]').tap();
+  await page.waitForSelector("#biens-liste");
+  const couche = page.locator("#biens-liste .bien-acces").first();
+  await couche.scrollIntoViewIfNeeded();
+  const vuCouche = await page.evaluate(() => {
+    const f = document.querySelector("#voile .fenetre").getBoundingClientRect(), l = document.querySelector("#biens-liste").getBoundingClientRect();
+    const b = document.querySelector("#biens-liste .bien-acces").getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    const dedans = (r) => b.top >= r.top - 1 && b.bottom <= r.bottom + 1;
+    return { liste: l.height, entier: dedans(f) && dedans(l), touche: !!document.elementFromPoint(x, y)?.closest("#biens-liste .bien-acces") };
+  });
+  const kCouche = await couche.locator('[data-a="biens-etat"]').first().getAttribute("data-k");
+  await page.tap(`#biens-liste [data-a="biens-etat"][data-k="${kCouche}"][data-v="ouvert"]`);
+  cas("Biens couché : un bien se voit en entier dans la fenêtre et s'ouvre au doigt", vuCouche.liste >= 60 && vuCouche.entier && vuCouche.touche
+    && (await page.getAttribute(`#biens-liste [data-a="biens-etat"][data-k="${kCouche}"][data-v="ouvert"]`, "aria-pressed")) === "true");
+  await page.tap('#voile [data-a="annuler-fen"]');
+  await page.setViewportSize({ width: 390, height: 844 });
   // La question d'un bien neuf : un nom par ligne, « Plus tard » ne change rien.
   const neufTel = await page.evaluate(() => { const b = BIENS.find((x) => x.site === "geneve" && x.statut === "enligne"); questionNouveauBien(b); return b.slug; });
   await page.waitForSelector('#voile [data-a="nouveau-ok"]');

@@ -244,8 +244,14 @@ const A = {
       const b = remplacerBien(r.annonce);
       if (champs.prive) b.motDePasse = champs.motDePasse;
       fermer(); S.site = b.site; S.bien = b.slug; S.photo = 0; S.vue = "fiche"; rendre(); remonter();
-      // Les accès qui ont une liste de biens disent s'ils ouvrent celui-ci (acces.js), une fois les photos parties.
-      const demander = () => questionNouveauBien(bienDe(b.slug));
+      // Les accès qui ont une liste de biens disent s'ils ouvrent celui-ci (acces.js), une fois les photos parties et le
+      // dernier message fermé : il couvrirait les boutons de la question.
+      const demander = () => {
+        const t = $("#toast"), poser = () => questionNouveauBien(bienDe(b.slug));
+        if (t.hidden) return poser();
+        const o = new MutationObserver(() => { if (t.hidden) { o.disconnect(); poser(); } });
+        o.observe(t, { attributes: true, attributeFilter: ["hidden"] });
+      };
       if (!photos.length) { toast("Annonce créée. Elle passera en ligne avec sa première photo."); return demander(); }
       toast("Annonce créée. Envoi des photos.");
       agir(async () => {

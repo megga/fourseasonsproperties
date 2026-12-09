@@ -85,6 +85,9 @@
       : sousMotDePasse(carte) ? (!ferme ? (langue === "en" ? "View the property" : "Voir le bien")
       : langue === "en" ? "Unlock with the password" : "Ouvrir avec le mot de passe") : ferme ? "Locked" : "Lock");
     bouton.setAttribute("aria-pressed", String(ferme));
+    // Le cadenas « Réservé » d'une carte que rien n'ouvre : il ne prend pas le focus, comme sa carte (data-bloque="").
+    if (bloquee(carte) && !parMotDePasse(carte)) bouton.setAttribute("tabindex", "-1");
+    else bouton.removeAttribute("tabindex");
   }
 
   function tout() {

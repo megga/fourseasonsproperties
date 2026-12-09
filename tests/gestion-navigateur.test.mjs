@@ -786,6 +786,12 @@ try {
   // Le bien bloqué avec ses réglages : un bien de Genève dont la photo de carte se charge (même origine que la gestion).
   const cible = await page.evaluate(async (l) => { for (const s of l) { const b = bienDe(s); if (b.site === "geneve" && vignette(b) && (await fetch(vignette(b))).ok) return { slug: s, titre: b.titre, image: nomImage(vignette(b)) }; } return null; }, tous);
   const [second, troisieme] = tous.filter((x) => x !== cible.slug);
+  // La fenêtre garde sa hauteur pendant la recherche, même sans résultat.
+  const hauteurFen = () => page.evaluate(() => document.querySelector("#voile .fenetre").getBoundingClientRect().height);
+  const fenAvant = await hauteurFen();
+  await page.fill("#biens-q", "zzzzzz");
+  cas("Biens : la fenêtre garde sa hauteur pendant une recherche sans résultat", await page.locator("#biens-liste .bien-acces").count() === 0
+    && Math.abs((await hauteurFen()) - fenAvant) <= 1);
   await page.fill("#biens-q", cible.titre);
   const recherche = await page.evaluate(() => ({ ecart: document.querySelector("#biens-liste").getBoundingClientRect().top - document.querySelector("#biens-q").getBoundingClientRect().bottom,
     n: new Set([...document.querySelectorAll('#biens-liste [data-a="biens-etat"]')].map((b) => b.dataset.k)).size }));
@@ -875,6 +881,7 @@ try {
   };
   const neuf = await creerBien("Villa des accès");
   await page.waitForSelector('#voile [data-a="nouveau-ok"]');
+  cas("la question vient une fois le message « Annonce créée » fermé : il ne couvre pas ses boutons", await page.evaluate(() => document.querySelector("#toast").hidden));
   const question = await page.evaluate(() => [...document.querySelectorAll("#voile .bien-acces")].map((l) => [l.querySelector(".bien-acces-titre").textContent, l.querySelector('[aria-pressed="true"]').textContent]));
   cas("à la création, la question vient pour chaque accès qui a une liste", (await page.textContent("#f-titre")) === "Accès à ce bien" && question.length === 2
     && JSON.stringify(question.sort()) === JSON.stringify([["Mélanie Tappin", "Bloqué"], ["Visiteur", "Ouvert"]]));

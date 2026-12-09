@@ -233,18 +233,27 @@ def cartes_cachees():
 
 
 def biens_par_photo():
-    """Les biens par accès (Greg, 9.12.2026) : chaque photo d'un bien du site, affiché ou masqué, et l'image de sa
-    carte, pour que le worker sache à quel bien appartient une image (_worker.js, par env.ASSETS.fetch). Jamais servi
+    """Les biens par accès (Greg, 9.12.2026) : chaque photo d'un bien du site, affiché ou masqué, l'image de sa
+    carte, ses vidéos et ses documents, pour que le worker sache à quel bien appartient un fichier (_worker.js, par
+    env.ASSETS.fetch ; le verrou des fiches s'en sert aussi pour les documents). Jamais servi
     tel quel : le worker refuse /cadenas/. Ni les mandats hors marché, ni les archivés. Clés triées : le fichier
     ne change que si les biens changent."""
     biens = [a for a in biens_du_site() + biens_caches() if not a.get("prive") and not a.get("archivee")]
-    photos, cartes = {}, {}
+    photos, cartes, videos, documents = {}, {}, {}, {}
+    # Les vidéos et les documents d'un bien (PDF de la gestion : « <slug>-<nom>-<4 signes>.pdf ») : un fichier
+    # rangé dans R2, jamais un lien externe. Deux biens peuvent partager une vidéo (marbella-casa-blanche.mp4).
+    fichier = lambda nom: isinstance(nom, str) and nom and "/" not in nom and not nom.startswith("http")
     for a in biens:
         image = a.get("carte") or a["photos"][0][0]
         cartes[a["slug"]] = image
         for nom in {p[0] for p in a["photos"]} | {image}:
             photos.setdefault(nom, set()).add(a["slug"])
-    manifeste = {"photos": {nom: sorted(s) for nom, s in photos.items()}, "cartes": cartes}
+        for table, cle in ((videos, "videos"), (documents, "documents")):
+            for entree in a.get(cle) or []:
+                if entree and fichier(entree[0]):
+                    table.setdefault(entree[0], set()).add(a["slug"])
+    triee = lambda table: {nom: sorted(s) for nom, s in table.items()}
+    manifeste = {"photos": triee(photos), "cartes": cartes, "videos": triee(videos), "documents": triee(documents)}
     os.makedirs(os.path.join(DOSSIER, os.path.dirname(BIENS_PAR_PHOTO)), exist_ok=True)
     ecrire(BIENS_PAR_PHOTO, json.dumps(manifeste, ensure_ascii=False, sort_keys=True))
     return len(cartes)

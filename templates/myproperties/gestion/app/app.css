@@ -176,7 +176,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .biens-tete .sous{margin-top:0}
 .biens-tout{display:flex;gap:var(--e1);flex-wrap:wrap}
 .biens-tout .btn{height:36px;padding:0 14px;font-size:var(--t-13)}
-.biens-liste{max-height:min(48vh,480px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
+.biens-liste{max-height:min(48vh,480px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding:4px;margin:0 -4px -4px}
+/* La liste d'un accès garde sa hauteur pendant la recherche : la fenêtre ne bouge pas. Les 4 px autour laissent l'anneau du
+   focus entier au bord de la liste qui défile, sans décaler l'alignement. */
+#biens-liste{height:min(48vh,480px)}
 .biens-site{font-size:var(--t-13);font-weight:500;color:var(--gris);padding:var(--e2) 0 var(--e1)}
 .biens-site:first-child{padding-top:0}
 .biens-rien{padding:var(--e1) 0}
@@ -202,6 +205,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   .voile:has(.fenetre-biens #biens-liste){padding-bottom:calc(var(--e2) + 64px + env(safe-area-inset-bottom,0px))}
   .fenetre-biens:has(#biens-liste){height:100%}
   .fenetre-biens .biens-liste{max-height:none;min-height:0}
+  .fenetre-biens #biens-liste{height:auto}
+}
+/* Sur un écran bas (téléphone couché), la fenêtre Biens défile en entier, comme « Modifier l'accès ». */
+@media (max-height:500px){
+  .fenetre-biens:has(#biens-liste) .f-champs{flex:none}
+  .fenetre-biens .biens-liste,.fenetre-biens #biens-liste{height:auto;max-height:none;overflow:visible}
 }
 
 .voile{position:fixed;inset:0;z-index:50;background:var(--voile);display:flex;align-items:center;justify-content:center;padding:var(--e3) max(16px,env(safe-area-inset-right,0px)) var(--e3) max(16px,env(safe-area-inset-left,0px))}
