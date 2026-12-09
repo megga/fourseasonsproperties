@@ -27,6 +27,8 @@ em{font-style:normal;color:var(--bleu)}
 .nav-tete{padding:var(--e3) 0 6px;font-size:var(--t-11);letter-spacing:.14em;text-transform:uppercase;color:var(--rail-gris)}
 .nav button{display:flex;align-items:center;background:none;border:0;padding:2px 0;text-align:left;color:var(--rail-gris);font-size:var(--t-23);line-height:1.25;transition:color .3s ease-in-out}
 .nav button.sous{font-size:var(--t-15);padding-left:18px}
+/* Contacts, puis ses deux carnets (Greg, 09.12.2026) : le même écart qu'un intertitre au-dessus. */
+.nav button.nav-groupe{margin-top:var(--e3)}
 .nav button:hover,.nav button[aria-current="page"]{color:var(--blanc)}
 .nav .barre-active{display:block;width:0;height:1px;background:#a9ccff;transition:width .5s ease-in-out,margin .5s ease-in-out}
 .nav button[aria-current="page"] .barre-active{width:12px;margin-right:var(--e1)}
@@ -313,14 +315,25 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .fiche-proprio dd{margin:0;min-width:0;overflow-wrap:anywhere;white-space:pre-line}
 .toast{position:fixed;left:0;right:0;margin-inline:auto;width:max-content;bottom:calc(32px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--nuit);color:var(--blanc);padding:14px var(--e3);border-radius:12px;box-shadow:0 12px 40px rgba(12,24,54,.35);max-width:min(560px,calc(100% - 32px));box-sizing:border-box;text-align:center}
 .bas{display:none}
-.villes{display:none}
+.villes,.carnets{display:none}
+/* Le grand titre des Contacts : le nom du carnet sur ordinateur, « Contacts » quand les pastilles se montrent. */
+.titre-carnets{display:none}
+/* Les notes dans la fiche d'un client ou d'un partenaire : on y tape directement ; « Enregistré » passe près du libellé. */
+.fiche-notes{display:grid;gap:6px;margin:var(--e3) 0 var(--e2);max-width:720px}
+.fiche-notes-tete{display:flex;align-items:baseline;gap:12px}
+.fiche-notes-tete label{font-size:var(--t-13);letter-spacing:.06em;text-transform:uppercase;opacity:.6}
+.notes-etat{font-size:var(--t-13);color:var(--gris);opacity:0;transition:opacity .3s}
+.notes-etat.vu{opacity:1}
+.fiche-notes textarea.saisie{min-height:44px;resize:none}
 
 @media (max-width:1099px){
   body{background:var(--blanc)}
   .app{grid-template-columns:minmax(0,1fr)}
   .rail{display:none}
-  .villes{display:flex;flex-wrap:nowrap;margin-bottom:var(--e2);overflow-x:auto;scrollbar-width:none}
-  .villes button{flex:none}
+  .villes,.carnets{display:flex;flex-wrap:nowrap;margin-bottom:var(--e2);overflow-x:auto;scrollbar-width:none}
+  .villes button,.carnets button{flex:none}
+  .titre-carnets{display:inline}
+  .titre-carnet{display:none}
   .plan{margin:0;border-radius:0;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
   .barre{height:auto;padding:var(--e2) max(16px,env(safe-area-inset-right,0px)) var(--e2) max(16px,env(safe-area-inset-left,0px))}
   .barre input{flex:1;min-width:0}

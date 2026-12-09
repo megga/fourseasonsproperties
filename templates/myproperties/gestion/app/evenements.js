@@ -38,6 +38,7 @@ document.addEventListener("input", (e) => {
   if (t.id === "q") { clearTimeout(attenteQ); attenteQ = setTimeout(() => anim("#vue .cartes, #vue .liste-ligne, #vue .vide", { opacity: [0.35, 1] }, { duration: 0.24, ease: "easeOut" }), 160); S.q = t.value; if (S.vue !== "portefeuille") { S.vue = "portefeuille"; S.bien = null; } rendre(); return; }
   // La recherche des contacts : seule la liste se redessine, le champ garde le curseur.
   if (t.id === "contacts-q") { S.contacts.q = t.value; S.contacts.n = 30; $("#contacts-liste").innerHTML = listeContacts(); $(".contacts-filtres").hidden = !!t.value; return; }
+  if (t.id === "partenaires-q") { S.partenaires.q = t.value; S.partenaires.n = 30; $("#partenaires-liste").innerHTML = listePartenaires(); return; }
   if (t.tagName === "TEXTAREA") ajuster(t);
   if (t.id === "ch-description" && S.form) { S.form.blocs = lireDescription(t); S.sale = true; etatForm(); return; }
   if (!c) return;
@@ -58,6 +59,13 @@ document.addEventListener("change", (e) => {
     if ($("#contacts-liste")) $("#contacts-liste").innerHTML = listeContacts();
     if ($("#contacts-tri")) { $("#contacts-tri").value = S.contacts.tri; const b = $("#contacts-tri + .deroulant"); if (b) b.textContent = libelleSelect($("#contacts-tri")); }
     if ($("#ct-ok")) $("#ct-ok").textContent = afficherContacts();
+  }
+  // Le tri des partenaires, comme celui des clients : à côté de la liste, ou dans la feuille « Trier » sur téléphone.
+  if (e.target.id === "partenaires-tri" || e.target.id === "pt-tri") {
+    S.partenaires.tri = e.target.value; S.partenaires.n = 30;
+    if ($("#partenaires-liste")) $("#partenaires-liste").innerHTML = listePartenaires();
+    if ($("#partenaires-tri")) { $("#partenaires-tri").value = S.partenaires.tri; const b = $("#partenaires-tri + .deroulant"); if (b) b.textContent = libelleSelect($("#partenaires-tri")); }
+    if ($("#pt-tri-ok")) $("#pt-tri-ok").textContent = afficherPartenaires();
   }
   if (c && c.startsWith("part.")) { LISTES.partenaires[+c.slice(5)].acces = e.target.value; toast(PAS_ENCORE); }
   if (c && c.startsWith("p.")) enregistrerParametre(c.slice(2), e.target.value);

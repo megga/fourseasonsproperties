@@ -72,6 +72,10 @@ const API = (() => {
     clients: () => appeler("GET", "/clients"),
     enregistrerRecherche: async (id, recherche) => (await appeler(id ? "PUT" : "POST", "/clients/recherches" + (id ? "/" + encodeURIComponent(id) : ""), recherche)).recherche,
     supprimerRecherche: (id) => appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id)),
+    // Les partenaires de Greg, à part des clients (gestion/partenaires.mjs).
+    partenaires: () => appeler("GET", "/partenaires"),
+    enregistrerPartenaire: async (id, corps) => (await appeler(id ? "PUT" : "POST", "/partenaires" + (id ? "/" + encodeURIComponent(id) : ""), corps)).partenaire,
+    supprimerPartenaire: (id) => appeler("DELETE", "/partenaires/" + encodeURIComponent(id)),
     // Le propriétaire, le partage et toutes les recherches qui veulent ce bien (gestion/clients.mjs).
     prive: (slug) => appeler("GET", bien(slug) + "/prive"),
     enregistrerPrive: (slug, champs) => appeler("PUT", bien(slug) + "/prive", champs),

@@ -1,7 +1,7 @@
 // Les brouillons (Greg, 09.12.2026 : une fiche à retaper après une fausse manœuvre ou une batterie à plat). La saisie
-// en cours d'un contact ou d'une annonce est gardée dans ce navigateur seulement (localStorage), par compte et par
-// fiche : une seconde après chaque saisie, toutes les 30 secondes et quand la page se cache. Rien ne part au serveur
-// avant « Enregistrer ».
+// en cours d'un contact, d'un partenaire ou d'une annonce est gardée dans ce navigateur seulement (localStorage), par
+// compte et par fiche : une seconde après chaque saisie, toutes les 30 secondes et quand la page se cache. Rien ne
+// part au serveur avant « Enregistrer ».
 //
 // Un brouillon ne garde que les champs changés, chacun avec sa valeur d'origine. À la réouverture, un champ revient
 // seulement si la fiche porte encore cette valeur d'origine : une modification faite ailleurs entre-temps gagne. Le
@@ -23,8 +23,11 @@ const BROUILLON = (() => {
     if (!actuel || !actuel.sale) return;
     const v = actuel.lire();
     if (!v) return;
-    const base = {}, val = {};
-    for (const k of Object.keys(v)) if (!pareil(v[k], actuel.base[k])) { base[k] = actuel.base[k] ?? null; val[k] = v[k]; }
+    // garder : la fiche ne suit qu'une partie du brouillon (ses notes) ; les autres champs gardés restent.
+    let ancien = null;
+    if (actuel.garder) try { ancien = JSON.parse(localStorage.getItem(cle(actuel.id))); } catch (e) {}
+    const base = { ...(ancien?.base || {}) }, val = { ...(ancien?.val || {}) };
+    for (const k of Object.keys(v)) { delete base[k]; delete val[k]; if (!pareil(v[k], actuel.base[k])) { base[k] = actuel.base[k] ?? null; val[k] = v[k]; } }
     actuel.sale = false;
     if (!Object.keys(val).length) return oter(cle(actuel.id));
     try { localStorage.setItem(cle(actuel.id), JSON.stringify({ t: Date.now(), base, val })); } catch (e) {}
@@ -46,7 +49,7 @@ const BROUILLON = (() => {
      * Suivre une fiche ouverte et y reprendre son brouillon. lire() : ses valeurs ; poser(k, v) : remet une valeur
      * (faux si elle ne convient pas). Rend vrai si quelque chose est revenu.
      */
-    suivre(id, lire, poser) {
+    suivre(id, lire, poser, garder = false) {
       this.purger();
       const base = lire() || {};
       let b = null, repris = false;
@@ -57,10 +60,20 @@ const BROUILLON = (() => {
           try { if (poser(k, v) !== false) repris = true; } catch (e) {}
         }
       }
-      actuel = { id, lire, base, sale: repris };
-      if (repris) ecrire(); else oter(cle(id));
+      actuel = { id, lire, base, sale: repris, garder };
+      if (repris) ecrire(); else if (!garder) oter(cle(id));
       return repris;
     },
+    /** Une partie suivie avec garder vient d'être enregistrée : ces valeurs sont la nouvelle base. */
+    rebaser(id, valeurs) {
+      if (!actuel || actuel.id !== id || !actuel.garder) return;
+      Object.assign(actuel.base, valeurs);
+      actuel.sale = true; ecrire();
+    },
+    /** Gardé tout de suite (avant un envoi qui peut échouer). */
+    garderMaintenant() { ecrire(); },
+    /** Vrai si cette partie (garder) est bien celle suivie. */
+    suit(id) { return Boolean(actuel && actuel.id === id && actuel.garder); },
     /** Une saisie : gardée une seconde plus tard. */
     marquer() { if (!actuel) return; actuel.sale = true; clearTimeout(attente); attente = setTimeout(ecrire, 1000); },
     /** Enregistré ou abandonné : le brouillon de la fiche disparaît. */
@@ -99,6 +112,16 @@ function poserContact(k, v) {
 }
 function reprendreContact(id) { if (BROUILLON.suivre(id, lireContact, poserContact)) renovation(); }
 
+// Un partenaire : ses champs seulement (« champ:pt-nom »), avec les mêmes règles qu'un contact.
+function lirePartenaire() {
+  if (!$("#voile #pt-nom")) return null;
+  const v = {};
+  $("#voile").querySelectorAll("input[id], textarea[id]").forEach((e) => { v["champ:" + e.id] = e.value; });
+  return v;
+}
+const poserPartenaire = (k, v) => k.startsWith("champ:") && poserContact(k, v);
+function reprendrePartenaire(id) { BROUILLON.suivre(id, lirePartenaire, poserPartenaire); }
+
 // Une annonce : les champs de son formulaire (formDe), sans les photos ni l'étape affichée. Une clé inconnue ou d'une
 // autre forme (un brouillon d'une ancienne version) ne revient pas.
 const HORS_BROUILLON = new Set(["photos", "etape", "max", "sens", "essai", "partie", "creation", "titreOrigine"]);
@@ -122,7 +145,9 @@ function reprendreAnnonce(id) { if (BROUILLON.suivre(id, lireAnnonce, poserAnnon
 {
   const avant = { ...A };
   Object.assign(A, {
-    "recherche-form": (v, el, e) => { avant["recherche-form"](v, el, e); reprendreContact("contact:" + (v || "nouveau")); },
+    // Modifier depuis une fiche : ses notes en cours partent d'abord, et le formulaire montre ce qui est tapé.
+    "recherche-form": (v, el, e) => { const n = notesEnCours("contact", v); avant["recherche-form"](v, el, e); if (n != null) $("#r-notes").value = n; reprendreContact("contact:" + (v || "nouveau")); },
+    "pt-form": (v, el, e) => { const n = notesEnCours("partenaire", v); avant["pt-form"](v, el, e); if (n != null) $("#pt-notes").value = n; reprendrePartenaire("partenaire:" + (v || "nouveau")); },
     creer: () => { avant.creer(); reprendreAnnonce("annonce:nouvelle"); },
     modifier: () => { avant.modifier(); reprendreAnnonce("annonce:" + S.bien); },
     // « Annuler » d'un clic (pas Échap ni un clic à côté) : abandon voulu. Une annonce modifiée passe par « Abandonner ».
@@ -135,3 +160,73 @@ function reprendreAnnonce(id) { if (BROUILLON.suivre(id, lireAnnonce, poserAnnon
 const CHOIX_SAISIE = '[data-a="r-choix"], [data-a="r-multi"], [data-a="f-choix"], [data-a="f-site"], [data-a="choisir-lieu"], [data-a="choisir-npa"]';
 ["input", "change"].forEach((t) => document.addEventListener(t, (e) => { if (e.target.closest?.("#voile")) BROUILLON.marquer(); }));
 document.addEventListener("click", (e) => { if (e.target.closest?.("#voile") && e.target.closest(CHOIX_SAISIE)) BROUILLON.marquer(); });
+
+// Les notes écrites dans la fiche d'un client ou d'un partenaire (Greg et Julien, 09.12.2026). Enregistrées seules (le
+// serveur ne change que les notes) à la sortie du champ et 1,5 seconde après la dernière frappe ; « Enregistré » passe
+// près du libellé. En cas d'échec, le message d'erreur s'affiche et le texte reste. Pendant la saisie, le brouillon de
+// la fiche (contact:<id>, partenaire:<id>, la même clé que son formulaire) les garde, sans toucher ses autres champs.
+const NOTES = { carnet: "", id: "", modele: null, valeur: null, minuteur: 0, etat: 0 };
+const CHAMP_NOTES = { contact: "champ:r-notes", partenaire: "champ:pt-notes" };
+const modeleNotes = (carnet, id) => (carnet === "contact" ? RECHERCHES.find((r) => r.id === id)?.brut?.notes : PARTENAIRES.find((p) => p.id === id)?.notes);
+function suivreNotesFiche() {
+  const t = $("#vue #notes-fiche");
+  // Une fenêtre ouverte (le formulaire du contact) a son propre brouillon : la fiche attend qu'elle se ferme.
+  if (!t || !$("#voile").hidden) return;
+  const { carnet, id } = t.dataset, modele = modeleNotes(carnet, id) ?? "";
+  // La même fiche redessinée, ses notes inchangées ailleurs entre-temps : la saisie en cours reste.
+  if (NOTES.carnet === carnet && NOTES.id === id && NOTES.modele === modele && NOTES.valeur != null) t.value = NOTES.valeur;
+  else Object.assign(NOTES, { carnet, id, modele, valeur: null });
+  const champ = CHAMP_NOTES[carnet];
+  BROUILLON.suivre(carnet + ":" + id, () => ({ [champ]: NOTES.valeur ?? modele }), (k, v) => {
+    if (k !== champ || typeof v !== "string") return false;
+    NOTES.valeur = t.value = v;
+    return true;
+  }, true);
+  grandir(t);
+}
+// La zone suit son contenu, bordure comprise : aucune ligne coupée.
+const grandir = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + (t.offsetHeight - t.clientHeight) + "px"; };
+/** Les notes tapées dans la fiche de ce contact ou partenaire, pas encore enregistrées (ou rien) : elles partent. */
+function notesEnCours(carnet, id) {
+  if (!id || NOTES.carnet !== carnet || NOTES.id !== id || NOTES.valeur == null) return null;
+  enregistrerNotes();
+  return NOTES.valeur;
+}
+function enregistrerNotes() {
+  clearTimeout(NOTES.minuteur);
+  const { carnet, id } = NOTES;
+  if (!id || NOTES.valeur == null || NOTES.valeur.trim() === (modeleNotes(carnet, id) ?? "").trim()) return;
+  // Le brouillon d'abord : si l'envoi échoue, le texte est déjà gardé. « Enregistré » ne reste pas d'un envoi passé.
+  BROUILLON.garderMaintenant();
+  clearTimeout(NOTES.etat);
+  $("#vue #notes-etat")?.classList.remove("vu");
+  if ($("#vue #notes-etat")) $("#vue #notes-etat").textContent = "";
+  agir(() => {
+    const texte = NOTES.valeur;
+    return (carnet === "contact" ? API.enregistrerRecherche(id, { notes: texte }) : API.enregistrerPartenaire(id, { notes: texte })).then((r) => ({ r, texte }));
+  }, ({ r, texte }) => {
+    if (carnet === "contact") { const i = RECHERCHES.findIndex((x) => x.id === id); if (i >= 0) RECHERCHES[i] = rechercheDepuis(r); }
+    else { const i = PARTENAIRES.findIndex((x) => x.id === id); if (i >= 0) PARTENAIRES[i] = partenaireDepuis(r); }
+    if (NOTES.carnet !== carnet || NOTES.id !== id) return;
+    NOTES.modele = modeleNotes(carnet, id) ?? "";
+    BROUILLON.rebaser(carnet + ":" + id, { [CHAMP_NOTES[carnet]]: texte });
+    const e = $("#vue #notes-etat");
+    if (!e || $("#vue #notes-fiche")?.dataset.id !== id) return;
+    e.textContent = "Enregistré"; e.classList.add("vu");
+    clearTimeout(NOTES.etat);
+    NOTES.etat = setTimeout(() => { e.classList.remove("vu"); e.textContent = ""; }, 2000);
+  });
+}
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "notes-fiche") return;
+  const texte = e.target.value, { carnet, id } = e.target.dataset;
+  // Une fenêtre fermée entre-temps a lâché le suivi : la fiche le reprend, sans perdre ce qui vient d'être tapé.
+  if (!BROUILLON.suit(carnet + ":" + id)) suivreNotesFiche();
+  NOTES.valeur = e.target.value = texte;
+  // Après l'ajustement commun des zones de texte (evenements.js), qui oublie la bordure.
+  requestAnimationFrame(() => grandir(e.target));
+  BROUILLON.marquer();
+  clearTimeout(NOTES.minuteur);
+  NOTES.minuteur = setTimeout(enregistrerNotes, 1500);
+});
+document.addEventListener("focusout", (e) => { if (e.target.id === "notes-fiche") enregistrerNotes(); });
