@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 115 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 116 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 133 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 134 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -238,7 +238,7 @@
       "en": {
         "nom": "Anières",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists one property in Anières. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists two properties in Anières. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -55353,8 +55353,89 @@
         "garden",
         "gym"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-01-a75p.jpg",
+      "photos": [
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-01-a75p.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 1"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-02-97oz.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 2"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-03-93ou.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 3"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-04-yavw.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 4"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-05-h7pv.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 5"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-06-hysg.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 6"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-07-p9je.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 7"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-08-3meu.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 8"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-09-974l.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 9"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-10-ioqa.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 10"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-11-ommw.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 11"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-12-loqg.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 12"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-13-75v6.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 13"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-14-n6al.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 14"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-15-kb3y.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 15"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-16-inf5.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 16"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-17-8dnd.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 17"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-18-wqnp.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 18"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-19-6uod.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 19"
+        ],
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-20-tc4y.jpg",
+          "Villa contemporaine Minergie avec vue sur le lac, photo 20"
+        ]
+      ],
       "documents": [
         [
           "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-brochure-86381387-chh-y8jh.pdf",
@@ -55400,7 +55481,28 @@
           "600 m²",
           "1,900 m²"
         ],
-        "photos": [],
+        "photos": [
+          "Contemporary Minergie villa with lake view, photo 1",
+          "Contemporary Minergie villa with lake view, photo 2",
+          "Contemporary Minergie villa with lake view, photo 3",
+          "Contemporary Minergie villa with lake view, photo 4",
+          "Contemporary Minergie villa with lake view, photo 5",
+          "Contemporary Minergie villa with lake view, photo 6",
+          "Contemporary Minergie villa with lake view, photo 7",
+          "Contemporary Minergie villa with lake view, photo 8",
+          "Contemporary Minergie villa with lake view, photo 9",
+          "Contemporary Minergie villa with lake view, photo 10",
+          "Contemporary Minergie villa with lake view, photo 11",
+          "Contemporary Minergie villa with lake view, photo 12",
+          "Contemporary Minergie villa with lake view, photo 13",
+          "Contemporary Minergie villa with lake view, photo 14",
+          "Contemporary Minergie villa with lake view, photo 15",
+          "Contemporary Minergie villa with lake view, photo 16",
+          "Contemporary Minergie villa with lake view, photo 17",
+          "Contemporary Minergie villa with lake view, photo 18",
+          "Contemporary Minergie villa with lake view, photo 19",
+          "Contemporary Minergie villa with lake view, photo 20"
+        ],
         "documents": [
           "Brochure"
         ],
