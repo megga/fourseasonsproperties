@@ -299,7 +299,7 @@ oublierEssais();
 const expire = await entrer({ identifiant: "visite", pass: "Opale-0000-ef" });
 cas("et il n'entre plus, avec le même message", expire.status === 401 && expire.texte.includes("Incorrect username or password."));
 cas("son bon mot de passe, expiré, ne compte pas comme un échec", !comptes("i:") && !comptes("p:"));
-// La session de la gestion se ferme aussi après cinq minutes : Greg se reconnecte.
+// La session de la gestion se ferme aussi après quinze minutes sans activité : Greg se reconnecte.
 const gregPlusTard = await connecter("gl@fourseasonsgroup.ch");
 cas("la gestion le dit expiré", (await gestion("/api/gestion/personnes", { entetes: gregPlusTard })).corps.personnes.find((p) => p.identifiant === "visite").etat === "expiree");
 const renomme = await gestion(`/api/gestion/personnes/${visiteur.corps.personne.id}`, { methode: "PUT", entetes: gregPlusTard, corps: { nom: "Visiteur du jeudi", sites: ["geneve"] } });

@@ -1,6 +1,6 @@
 // Les appels de la nouvelle gestion à son serveur (gestion/serveur.mjs, actions.mjs) : les mêmes que l'ancienne
 // (donnees.js). Chaque enregistrement est un commit de la donnée, puis le site se régénère ; les fichiers partent
-// dans R2, côté serveur. La session de 5 minutes et la déconnexion restent celles de l'ancienne gestion.
+// dans R2, côté serveur. La session (15 minutes sans activité) et la déconnexion restent celles de l'ancienne gestion.
 const API = (() => {
   let sha = "";
   const fin = () => { location.href = "/gestion/connexion"; throw new Error("Session expirée."); };
@@ -89,10 +89,10 @@ const API = (() => {
   };
 })();
 
-// Fermée après 5 minutes sans activité (Greg, 15.11.2026), comme l'ancienne gestion : le serveur ferme la session au
+// Fermée après 15 minutes sans activité (Greg, 15.11.2026 ; 15 au lieu de 5 depuis le 09.12.2026) : le serveur ferme la session au
 // même terme ; tant que la page sert, elle le lui dit au plus toutes les 20 secondes par /gestion/session.
 (() => {
-  const INACTIVITE = 5 * 60 * 1000;
+  const INACTIVITE = 15 * 60 * 1000;
   let derniere = Date.now(), signalee = Date.now();
   const fermer = () => { location.href = "/gestion/deconnexion"; };
   const activite = () => {

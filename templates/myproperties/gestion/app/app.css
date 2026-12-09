@@ -397,6 +397,14 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 /* Les contacts, concept A (22.11.2026) : une ligne par contact, quatre faits à l'ouverture. */
 .contacts-q{width:100%;margin:4px 0 14px}
 .contacts-filtres{margin-bottom:10px}
+/* La barre des contacts : les filtres, et le tri centré sur eux. */
+.contacts-barre{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.contacts-barre .contacts-filtres{flex:1;min-width:0;margin-bottom:0}
+/* La fiche d'un contact : le délai et le financement commencent chacun leur ligne, « Avant le » à côté du délai. */
+.fenetre-contact .r-debut{grid-column:1 / span 2}
+/* Le tri des contacts : dessiné comme les filtres du portefeuille (menus.js, deroulants). */
+.contacts-barre .deroulant{flex:none;margin-left:auto;height:36px;border:0;border-radius:99px;padding:0 32px 0 12px;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%230c1836' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 12px center;transition:background-color .3s}
+.contacts-barre .deroulant:hover{background-color:var(--sable)}
 .contacts-filtres .num{opacity:.6;margin-left:2px}
 .contact .rech-tete{padding:2px 0}
 .contact .rech-nom{font-size:var(--t-23)}
@@ -408,7 +416,9 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .titre-contact{font-size:var(--t-54);line-height:1.05}
 @media (max-width:560px){.titre-contact{font-size:40px}}
 .contact-faits,.contact-tout{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px 22px}
-.contact-faits>div,.contact-tout>div{display:grid;gap:2px;min-width:0}
+.contact-faits>div,.contact-tout>div{display:grid;gap:2px;min-width:0;align-content:start}
+/* Sur ordinateur, le détail (« Tout voir ») sur les quatre colonnes des faits. */
+@media (min-width:1100px){.contact-faits,.contact-tout{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .contact-faits .lab,.contact-tout .lab{font-size:var(--t-13);letter-spacing:.06em;text-transform:uppercase;opacity:.6}
 .contact-tout .rech-bien,.contact-tout .contacts-suite,.contact-tout .contact-envoi{grid-column:1 / -1}
 .contact-faits .val,.contact-tout .val{overflow-wrap:anywhere}

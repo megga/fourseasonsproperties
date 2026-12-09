@@ -954,14 +954,24 @@ en cours » pendant la vérification, puis « Vous êtes connecté » avant d'ou
 la gestion. Une session déjà ouverte est reconnue (`/gestion/session`). Sans
 JavaScript, `/gestion/connexion` fait la même chose sur sa propre page.
 
-**Fermée après 5 minutes sans activité** (Greg, 15.11.2026). Le cookie de
-session dure 5 minutes et chaque requête de la session le renouvelle
+**Fermée après 15 minutes sans activité** (Greg, 15.11.2026 ; 15 minutes au
+lieu de 5 depuis le 09.12.2026). Le cookie de session dure 15 minutes et chaque requête de la session le renouvelle
 (`DUREE_SESSION`, `prolonger` dans `gestion/serveur.mjs`). Dans la page,
 `gestion/app/api.js` guette le clavier, la souris, le toucher et le
 défilement : tant qu'il y en a, il le signale au plus toutes les 20 secondes
-par `/gestion/session`, qui prolonge la session ; après 5 minutes sans rien, il
-passe par `/gestion/deconnexion` et revient à l'écran de connexion. Alix, qui
-n'a pas de cookie, n'est pas concernée.
+par `/gestion/session`, qui prolonge la session ; après 15 minutes sans rien,
+il passe par `/gestion/deconnexion` (en GET) et revient à l'écran de connexion.
+Alix, qui n'a pas de cookie, n'est pas concernée.
+
+**Les brouillons** (Greg, 09.12.2026), `gestion/app/brouillons.js` : la saisie
+en cours d'un contact ou d'une annonce reste dans le navigateur (localStorage),
+par compte et par fiche, champs changés seulement, chacun avec sa valeur
+d'origine ; rien ne part au serveur avant « Enregistrer ». À la réouverture, un
+champ modifié ailleurs entre-temps ne revient pas. Effacés à l'enregistrement,
+à « Annuler » ou « Abandonner », après 24 heures, et à « Se déconnecter » :
+la déconnexion volontaire poste `/gestion/deconnexion`, qui répond
+`Clear-Site-Data: "storage"` (les cookies restent). La fin pour inactivité les
+garde.
 
 **Les mots de passe.** Depuis le 12.11.2026, Grégory les change lui-même dans
 la gestion, et ils s'appliquent tout de suite, sans redéploiement :
@@ -1132,7 +1142,7 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `templates/myproperties/gestion/references.mjs` | les références opaques des biens qui n'en ont pas |
 | `scripts/myproperties-references.mjs` | attribue les références manquantes dans `config/` ; `--verifier` |
 | `templates/myproperties/gestion/index.html` | la page de la gestion (rail, plan de travail, fenêtres) |
-| `templates/myproperties/gestion/app/` | l'interface : `api.js` (appels, session de 5 minutes), `socle.js` (état, lecture des annonces, Genève par défaut), `vues.js`, `fenetres.js`, `actions.js`, `reglages.js`, `parametres.js`, `menus.js`, `evenements.js`, `app.css`, `lieux.json` (communes suisses avec codes postaux, Haute-Savoie, Ain, quartiers de Dubaï et de Marbella) |
+| `templates/myproperties/gestion/app/` | l'interface : `api.js` (appels, session de 15 minutes), `brouillons.js` (saisies en cours), `socle.js` (état, lecture des annonces, Genève par défaut), `vues.js`, `fenetres.js`, `actions.js`, `reglages.js`, `parametres.js`, `menus.js`, `evenements.js`, `app.css`, `lieux.json` (communes suisses avec codes postaux, Haute-Savoie, Ain, quartiers de Dubaï et de Marbella) |
 | `templates/myproperties/gestion/bien.mjs` | « Le bien » : chiffres, type, transaction, adresse, commune ou quartier, avec détails, clés, anglais et facettes |
 | `templates/myproperties/gestion/documents.mjs` | retirer un PDF |
 | `templates/myproperties/gestion/alix-reglages.mjs` | les paramètres d'Alix réglés par Greg |
@@ -1147,7 +1157,7 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `tests/gestion.test.mjs` | 45 cas : connexion (dont la fenêtre du site), droits, conflits, validation, prix, dépôt |
 | `tests/gestion-annonces.test.mjs` | 93 cas : clé d'Alix, création, photos (ajout, ordre, couverture, retrait), PDF, retrait, fiche, mots de passe, facettes |
 | `tests/gestion-vitrine.test.mjs` | 35 cas : références, vitrine (rien ne sort, off-market, masqués, autres courtiers), « plus ou moins », correspondances, signal d'un bien mis en ligne |
-| `tests/gestion-clients.test.mjs` | 43 cas : recherches (création, modification, droits, matching), propriétaire et partage (rien dans le dépôt, chiffré, droits), règle « plus ou moins », session de 5 minutes |
+| `tests/gestion-clients.test.mjs` | 43 cas : recherches (création, modification, droits, matching), propriétaire et partage (rien dans le dépôt, chiffré, droits), règle « plus ou moins », session de 15 minutes |
 | `tests/cadenas.test.mjs` | 40 cas : cadenas des cartes (porte, session, essais, masquage, visiteur, hors marché, relais de Marbella) |
 | `tests/sites-grille.test.mjs` | 19 cas : Tout, À vendre, À louer posés par le module de tri (deux langues, absent sans location), le loyer ramené au mois, et les photos protégées branchées sur la grille et les fiches |
 | `tests/sites-navigateur.test.mjs` | la grille et la fiche des trois sites dans Chromium, ordinateur, iPhone et iPhone couché : le choix avec recherche, Type, Prix et Trier, les loyers triés au mois, les familles de Type sous « À louer », la bande de 1440 à 320 px en français et en anglais (16 px d'air, rien de coupé ni de débordant) ; clic droit, appui long et glisser retenus sur les photos, galerie et visionneuse intactes (`npm run test:navigateur`) |

@@ -20,7 +20,7 @@ const TABLES = [
     budget_min INTEGER, budget_ideal INTEGER, budget_max INTEGER, devise TEXT NOT NULL DEFAULT 'CHF', periode TEXT,
     renovation INTEGER, budget_hors_renovation INTEGER, budget_renovation INTEGER,
     indispensables TEXT NOT NULL DEFAULT '[]', redhibitoires TEXT NOT NULL DEFAULT '[]',
-    places_parking INTEGER, places_garage INTEGER, delai TEXT, financement TEXT, off_market INTEGER,
+    places_parking INTEGER, places_garage INTEGER, delai TEXT, delai_avant TEXT, piscine TEXT, financement TEXT, off_market INTEGER,
     statut TEXT NOT NULL DEFAULT 'active', dernier_contact TEXT, relance TEXT, notes TEXT NOT NULL DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS envois (
     id INTEGER PRIMARY KEY AUTOINCREMENT, recherche TEXT NOT NULL REFERENCES recherches(id) ON DELETE CASCADE,
@@ -28,6 +28,9 @@ const TABLES = [
   "CREATE INDEX IF NOT EXISTS envois_recherche ON envois (recherche)",
   "CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)",
 ];
+
+// Les colonnes ajoutées après la création de la table (09.12.2026) : ajoutées une fois à une base qui ne les a pas.
+const AJOUTS = [["delai_avant", "TEXT"], ["piscine", "TEXT"]];
 
 // Les colonnes, et d'où chacune se lit dans une recherche ({client, criteres, suivi, notes}).
 const COLONNES = [
@@ -42,6 +45,7 @@ const COLONNES = [
   ["budget_renovation", (r) => r.criteres.budgetRenovation],
   ["indispensables", (r) => JSON.stringify(r.criteres.indispensables)], ["redhibitoires", (r) => JSON.stringify(r.criteres.redhibitoires)],
   ["places_parking", (r) => r.criteres.parking], ["places_garage", (r) => r.criteres.garage], ["delai", (r) => r.criteres.delai],
+  ["delai_avant", (r) => r.criteres.delaiAvant], ["piscine", (r) => r.criteres.piscineVoulue],
   ["financement", (r) => r.criteres.financement], ["off_market", (r) => bool(r.criteres.offMarket)],
   ["statut", (r) => r.suivi.statut], ["dernier_contact", (r) => r.suivi.dernierContact], ["relance", (r) => r.suivi.relance],
   ["notes", (r) => r.notes],
@@ -61,7 +65,8 @@ export function depuisLigne(l, envois = []) {
       budgetMin: l.budget_min, budgetIdeal: l.budget_ideal, budgetMax: l.budget_max, devise: l.devise, periode: l.periode,
       renovation: lireBool(l.renovation), budgetHorsRenovation: l.budget_hors_renovation, budgetRenovation: l.budget_renovation,
       indispensables: liste(l.indispensables), redhibitoires: liste(l.redhibitoires),
-      parking: l.places_parking, garage: l.places_garage, delai: l.delai, financement: l.financement, offMarket: lireBool(l.off_market),
+      parking: l.places_parking, garage: l.places_garage, delai: l.delai, delaiAvant: l.delai_avant ?? null,
+      piscineVoulue: l.piscine ?? null, financement: l.financement, offMarket: lireBool(l.off_market),
     },
     suivi: { statut: l.statut, dernierContact: l.dernier_contact, relance: l.relance },
     // Un envoi noté avant le renommage d'un bien suit le bien (gestion/renommes.mjs).
@@ -85,6 +90,13 @@ export async function base(env, lireR2, apresReprise = async () => {}) {
   if (!db) throw Object.assign(new Error("La base des recherches n'est pas branchée."), { statut: 503 });
   if (prete) return db;
   await db.batch(TABLES.map((t) => db.prepare(t)));
+  const { results: cols } = await db.prepare("PRAGMA table_info(recherches)").all();
+  const manquent = AJOUTS.filter(([c]) => !cols.some((x) => x.name === c));
+  // Une par une : deux requêtes en même temps peuvent l'ajouter, la seconde trouve la colonne déjà là.
+  for (const [c, t] of manquent) {
+    try { await db.prepare(`ALTER TABLE recherches ADD COLUMN ${c} ${t}`).run(); }
+    catch (e) { if (!/duplicate column/i.test(String(e?.message || e))) throw e; }
+  }
   const fait = await db.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_r2'").first();
   if (!fait) {
     const anciennes = await lireR2();

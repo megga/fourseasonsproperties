@@ -53,6 +53,12 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", (e) => {
   const c = e.target.dataset.c;
   if (["lieu", "trans", "statut", "tri"].includes(c)) { S[c] = e.target.value; rendre(); }
+  if (e.target.id === "contacts-tri" || e.target.id === "ct-tri") {
+    S.contacts.tri = e.target.value; S.contacts.n = 30;
+    if ($("#contacts-liste")) $("#contacts-liste").innerHTML = listeContacts();
+    if ($("#contacts-tri")) { $("#contacts-tri").value = S.contacts.tri; const b = $("#contacts-tri + .deroulant"); if (b) b.textContent = libelleSelect($("#contacts-tri")); }
+    if ($("#ct-ok")) $("#ct-ok").textContent = afficherContacts();
+  }
   if (c && c.startsWith("part.")) { LISTES.partenaires[+c.slice(5)].acces = e.target.value; toast(PAS_ENCORE); }
   if (c && c.startsWith("p.")) enregistrerParametre(c.slice(2), e.target.value);
   // Une légende de photo : enregistrée en quittant le champ, traduite côté serveur.

@@ -23,7 +23,8 @@ function fenetre({ titre, sous = "", avant = "", corps = "", pied, large = false
   const f = v.querySelector("input:not([type=file]),textarea,select");
   if (f && !large) f.focus();
 }
-const fermer = () => { const v = $("#voile"); v.hidden = true; v.innerHTML = ""; S.form = null; S.sale = false; };
+// Le brouillon de la fenêtre (brouillons.js) garde sa dernière saisie avant qu'elle disparaisse.
+const fermer = () => { BROUILLON.lacher(); const v = $("#voile"); v.hidden = true; v.innerHTML = ""; S.form = null; S.sale = false; };
 const ajuster = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
 const btnAnnuler = `<button type="button" class="btn btn-blanc" data-a="annuler-fen">Annuler</button>`;
 function copier(texte, message) {

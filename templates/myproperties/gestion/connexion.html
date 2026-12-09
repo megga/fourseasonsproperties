@@ -141,6 +141,14 @@
   <a href="/">Retour au site</a>
 </main>
 <script>
+  // Les brouillons de la gestion (app/brouillons.js) de plus de 24 heures s'effacent ici aussi.
+  try {
+    Object.keys(localStorage).filter(function (k) { return k.indexOf("fsp-brouillon:") === 0; }).forEach(function (k) {
+      var b = null;
+      try { b = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+      if (!b || !(Date.now() - b.t < 24 * 3600 * 1000)) localStorage.removeItem(k);
+    });
+  } catch (e) {}
   // Sans JavaScript, le formulaire poste et le serveur redirige. Avec, il
   // poste en arrière-plan : « Connexion en cours », puis « Vous êtes
   // connecté » avant d'ouvrir la gestion (demande de Julien, 12.11.2026).
