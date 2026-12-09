@@ -38,6 +38,22 @@
 // d'accès en a besoin pour s'afficher. Les photographies du site, elles, sont
 // derrière la porte.
 
+// LES BIENS PAR ACCÈS (Greg, 09.12.2026). Une personne entrée avec son identifiant (cookie mp_personne, quand c'est
+// lui qui l'admet) peut avoir une liste de biens (gestion/personnes.mjs, « biens ») : chacun ouvert, ou bloqué pour
+// elle. Le chemin d'une requête de cette personne, avant le verrou des fiches et avant la porte (biensDeLaPersonne) :
+//   - la fiche d'un bien bloqué (/property/<slug>, /en/…, ou /property/~<jeton>) et ses documents : 404 si sa carte
+//     est masquée ; sinon la page « réservé » (le 401 du site), avec le champ du mot de passe du bien si ce mot de
+//     passe l'ouvre pour elle (/__acces le vérifie contre le verrou du site, actif ou non, et le brûle), sans champ
+//     sinon ; une visite ouverte par ce mot de passe sert la fiche, qui se referme à la fin ;
+//   - ses photos : 404, sauf la photo de sa carte (cadenas, nette, texte visible) et pendant une visite ouverte ;
+//     avant le chemin « unBienOuvert » du verrou, qui sert toutes les photos ;
+//   - l'accueil (marquerBiens) : la carte masquée retirée ; la carte avec cadenas marquée (data-bloque), sa photo
+//     floutée (acces/flous.json) ou absente, son titre, son quartier et son prix absents du HTML quand le texte est
+//     caché, et son slug remplacé par un jeton (~<jeton>) qui ne se résout que pour elle.
+// Ces réponses sont privées (private, no-store). Les biens de chaque site, et leurs photos, viennent de
+// cadenas/biens.json (scripts/myproperties-site-marbella.py), lu une fois par isolat, jamais servi. Le mot de passe
+// commun, un site ouvert ou public sans porte ne changent rien.
+
 // La gestion des annonces (/gestion/, /api/gestion/) a sa propre connexion,
 // par courtier : elle passe avant les deux portes. Cf. gestion/serveur.mjs.
 import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
@@ -53,7 +69,9 @@ import { RENOMMES } from "./gestion/renommes.mjs";
 // Les essais de mot de passe sur la fiche d'un bien, comptés (gestion/essais.mjs).
 import { noterEchec, tropDEssais } from "./gestion/essais.mjs";
 // Les accès nominatifs aux trois sites, un identifiant et un mot de passe par personne (Greg, 06.12.2026).
-import { COOKIE_PERSONNE, ECHECS_AVIS, accesNominatifs, connecterPersonne, libererEssaiPersonne, motCommunActif, noterConnexion, noterEchecPersonne, personneDuJeton, personnesDuSite, prevenir, prevenirConnexion, reserverEssaiPersonne, veillerEcheances } from "./gestion/personnes.mjs";
+import { COOKIE_PERSONNE, ECHECS_AVIS, accesNominatifs, connecterPersonne, jetonCarte, libererEssaiPersonne, lireFlous, lirePersonnes, motCommunActif, noterConnexion, noterEchecPersonne, ouvreParMotDePasse, personneDuJeton, personnesDuSite, prevenir, prevenirConnexion, regleDuBien, reserverEssaiPersonne, veillerEcheances } from "./gestion/personnes.mjs";
+// Les photos de biens montrées hors des cartes (l'affiche de l'accueil de Marbella, le fond de la porte de Dubaï).
+import { FICHIERS_DES_SITES } from "./gestion/actions.mjs";
 
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
 // Il se refait à partir des annonces marquées "prive" dans
@@ -115,6 +133,9 @@ const INTRO_BIEN_FR =
 const INTRO_BIEN_EN =
   "This property is reserved. Enter the password you were " +
   '<span class="text-no-wrap">given.</span>';
+// Un bien bloqué pour la personne entrée, que rien n'ouvre pour elle (biens par accès, Greg, 09.12.2026).
+const INTRO_RESERVE_FR = "Ce bien est réservé.";
+const INTRO_RESERVE_EN = "This property is reserved.";
 
 // ─── Le site Marbella ─────────────────────────────────────────────
 //
@@ -256,7 +277,13 @@ export default {
     }
     // Refermer un bien ouvert, d'un clic sur son cadenas : son cookie s'efface (et celui de son ancien slug).
     if (url.pathname === CHEMIN_FERMER_BIEN && request.method === "POST") {
-      const slug = String((await request.json().catch(() => ({}))).slug || "");
+      let slug = String((await request.json().catch(() => ({}))).slug || "");
+      // La carte d'un bien au texte caché porte un jeton (biens par accès) : il ne se résout que pour cette personne.
+      const jeton = /^~([0-9a-f]{16})$/.exec(slug);
+      if (jeton) {
+        const qui = await personneAListe(request, env);
+        slug = (qui && await slugDuJeton(env, url, qui, jeton[1])) || "";
+      }
       if (!/^[a-z0-9-]{1,120}$/.test(slug)) return new Response(null, { status: 400 });
       const entetes = new Headers({ "Cache-Control": "no-store" });
       for (const nom of [slug, ...Object.entries(RENOMMES).filter(([, nouveau]) => nouveau === slug).map(([ancien]) => ancien)]) {
@@ -321,6 +348,10 @@ export default {
     if (CHEMINS_LIBRES.some((motif) => motif.test(url.pathname))) {
       return env.ASSETS.fetch(request);
     }
+    // Les biens bloqués pour la personne entrée (Greg, 09.12.2026) : avant le verrou des fiches, qui passe avant la
+    // porte, et avant les photos servies à qui a ouvert un bien sous le verrou.
+    const reservee = await biensDeLaPersonne(request, env, url);
+    if (reservee) return reservee;
     // Le verrou des fiches : comme un mandat hors marché, la fiche d'un bien verrouillé passe avant la porte du
     // site. Son mot de passe l'ouvre, elle et les photos, sans ouvrir le reste du site.
     if ((ficheDe(url.pathname) || bienDuDocument(url.pathname)) && (await lireVerrou(env, SITE_VERROU)).actif) {
@@ -363,7 +394,7 @@ function adressePropre(chemin) {
     return null;
   }
   nu = nu.replace(/\/{2,}/g, "/");
-  if (!/^\/[A-Za-z0-9._@\/-]*$/.test(nu) || nu.split("/").some((morceau) => morceau === "." || morceau === "..")) return null;
+  if (!/^\/[A-Za-z0-9._@~\/-]*$/.test(nu) || nu.split("/").some((morceau) => morceau === "." || morceau === "..")) return null;
   return nu;
 }
 
@@ -452,10 +483,7 @@ async function motDePasseSite(env) {
 /** Une page du site, sans ce que Greg a caché d'un clic sur le cadenas (gestion/cadenas.mjs). */
 async function page(request, env, url) {
   const slug = ficheDe(url.pathname);
-  if (slug && (await lireCaches(env)).has(slug)) {
-    const r = await env.ASSETS.fetch(new Request(new URL(url.pathname.startsWith(PREFIXE_MIROIR + "/") ? "/en/404.html" : "/404.html", url)));
-    return new Response(r.ok ? r.body : "Introuvable.", { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
-  }
+  if (slug && (await lireCaches(env)).has(slug)) return pageIntrouvable(env, url);
   // Le verrou des fiches : la fiche d'un bien, et ses documents, demandent son mot de passe.
   const verrouille = slug || bienDuDocument(url.pathname);
   if (verrouille) {
@@ -467,7 +495,13 @@ async function page(request, env, url) {
     }
   }
   const reponse = await sansBiensCaches(await fichier(request, env, url), env, url);
-  return marquerVerrou(request, reponse, env, url);
+  return marquerBiens(request, await marquerVerrou(request, reponse, env, url), env, url);
+}
+
+/** La page 404 du site, dans la langue demandée. */
+async function pageIntrouvable(env, url, cache = "no-store") {
+  const r = await env.ASSETS.fetch(new Request(new URL(url.pathname.startsWith(PREFIXE_MIROIR + "/") ? "/en/404.html" : "/404.html", url)));
+  return new Response(r.ok ? r.body : "Introuvable.", { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": cache } });
 }
 
 /** Les biens que ce visiteur a ouverts sous le verrou de ce site : { <slug>: fin } (secondes). Le cookie d'un bien
@@ -523,6 +557,208 @@ async function refermerA(reponse, fin) {
 function bienDuDocument(chemin) {
   const m = /^\/documents\/([a-z0-9-]+?)-doc-[^/]*$/.exec(chemin);
   return m ? m[1] : null;
+}
+
+// ─── Les biens par accès (Greg, 09.12.2026) ─────────────────────
+//
+// Cf. l'en-tête. Une règle par bien et par personne (gestion/personnes.mjs, regleDuBien) : "ouvert", ou
+// { carte: "cadenas" | "masquee", flou, texte, mdp }.
+
+const MANIFESTE = "/cadenas/biens.json";
+const JETON_FICHE = /^(\/en)?\/property\/~([0-9a-f]{16})\/?$/;
+const JETON_PHOTO = /^\/images\/~([0-9a-f]{16})$/;
+const NOM_PHOTO = /^[^/~][^/]{0,299}$/;
+let manifeste = null;
+
+/** Les biens de ce site et leurs photos (cadenas/biens.json, posé par la construction, jamais servi ; l'image de la
+ *  carte y est aussi parmi les photos) : { photos: Map <nom> → [<slug>], cartes: { <slug>: <nom> }, slugs }. Lu et
+ *  décodé une fois par isolat (314 Ko sur Marbella), jamais à chaque photo ; absent ou illisible, vide (les photos se
+ *  rattachent alors à un bien par leur préfixe « <slug>- »). */
+async function lireManifeste(env, url) {
+  if (manifeste) return manifeste;
+  let lu = {};
+  try {
+    const r = await env.ASSETS.fetch(new Request(new URL(MANIFESTE, url)));
+    if (r.ok) lu = JSON.parse(await r.text());
+  } catch (e) {
+    console.error("biens.json", e.message);
+  }
+  const photos = new Map(), cartes = {}, slugs = new Set();
+  for (const [nom, liste] of Object.entries(lu?.photos && typeof lu.photos === "object" ? lu.photos : {})) {
+    const siens = (Array.isArray(liste) ? liste : []).filter((s) => /^[a-z0-9-]{1,120}$/.test(String(s)));
+    if (NOM_PHOTO.test(nom) && siens.length) photos.set(nom, siens);
+    siens.forEach((s) => slugs.add(s));
+  }
+  for (const [slug, nom] of Object.entries(lu?.cartes && typeof lu.cartes === "object" ? lu.cartes : {})) {
+    if (/^[a-z0-9-]{1,120}$/.test(slug) && typeof nom === "string" && NOM_PHOTO.test(nom)) {
+      cartes[slug] = nom;
+      slugs.add(slug);
+    }
+  }
+  manifeste = { photos, cartes, slugs };
+  return manifeste;
+}
+
+/** La personne entrée sur ce site, quand c'est sa session qui l'admet et qu'elle a une liste de biens : { id, p }.
+ *  Le mot de passe commun, un site ouvert à tous ou un site public sans porte : null, rien ne change. */
+async function personneAListe(request, env) {
+  if (!valeurCookie(request, COOKIE_PERSONNE)) return null;
+  const session = await sessionSite(request, env);
+  if (session?.nom !== COOKIE_PERSONNE) return null;
+  const id = session.valeur.split(".")[0];
+  const p = (await lirePersonnes(env)).personnes[id];
+  return p?.biens ? { id, p } : null;
+}
+
+// Les jetons déjà calculés, par personne : { <jeton>: <slug> }. Les slugs d'un déploiement ne changent pas.
+const jetonsCalcules = new Map();
+
+/** Le bien d'un jeton de carte, pour cette personne seulement : parmi les biens du site et ceux de sa liste. */
+async function slugDuJeton(env, url, qui, jeton) {
+  const { slugs } = await lireManifeste(env, url);
+  let table = jetonsCalcules.get(qui.id);
+  if (!table) jetonsCalcules.set(qui.id, (table = { jetons: new Map(), vus: new Set() }));
+  for (const slug of [...slugs, ...Object.keys(qui.p.biens.liste)]) {
+    if (table.vus.has(slug)) continue;
+    table.vus.add(slug);
+    table.jetons.set(await jetonCarte(env, qui.id, slug), slug);
+  }
+  return table.jetons.get(jeton) || null;
+}
+
+/** Les biens d'une photo ou d'une vidéo : ceux du manifeste, sinon celui dont « <slug>- » ou « <slug>. » commence
+ *  son nom (le plus long). */
+function biensDeLaPhoto(manif, nom, autres) {
+  if (manif.photos.has(nom)) return manif.photos.get(nom);
+  let meilleur = "";
+  for (const slug of [...manif.slugs, ...autres]) if ((nom.startsWith(slug + "-") || nom.startsWith(slug + ".")) && slug.length > meilleur.length) meilleur = slug;
+  return meilleur ? [meilleur] : [];
+}
+
+/** La réponse à une requête de la personne qui touche un bien bloqué pour elle, ou null (le chemin habituel). */
+async function biensDeLaPersonne(request, env, url) {
+  const chemin = url.pathname;
+  const jetonFiche = JETON_FICHE.exec(chemin);
+  const jetonPhoto = JETON_PHOTO.exec(chemin);
+  const document = bienDuDocument(chemin);
+  const fiche = ficheDe(chemin) || document;
+  // Les photos, et les vidéos des fiches (« <slug>.mp4 » ou « <slug>-video-… », gestion/videos.mjs).
+  const nom = jetonPhoto ? "" : chemin.startsWith(PREFIXE_PHOTOS) ? chemin.slice(PREFIXE_PHOTOS.length)
+    : chemin.startsWith(PREFIXE_VIDEOS) ? chemin.slice(PREFIXE_VIDEOS.length) : "";
+  if (!jetonFiche && !jetonPhoto && !fiche && !NOM_PHOTO.test(nom)) return null;
+  const qui = await personneAListe(request, env);
+  if (!qui) return null;
+  const sansCache = (reponse) => prive(reponse);
+
+  // Une photo : servie si l'un de ses biens l'est pour elle.
+  if (!jetonFiche && !jetonPhoto && !fiche) {
+    if (LIBRES_PORTE.includes(chemin) || FICHIERS_DES_SITES.includes(nom)) return null;
+    const siens = biensDeLaPhoto(await lireManifeste(env, url), nom, Object.keys(qui.p.biens.liste));
+    if (!siens.length) return null;
+    const manif = await lireManifeste(env, url);
+    let exempte = false;
+    for (const slug of siens) {
+      const r = regleDuBien(qui.p, slug);
+      if (r === "ouvert") return null;
+      if ((r.carte === "cadenas" && !r.flou && r.texte && manif.cartes[slug] === nom)
+        || (ouvreParMotDePasse(r) && await visite(request, env, slug))) exempte = true;
+    }
+    return sansCache(exempte ? await fichier(request, env, url) : await pageIntrouvable(env, url));
+  }
+
+  // La photo de la carte, sous son jeton : la carte nette d'un bien au texte caché.
+  if (jetonPhoto) {
+    const slug = await slugDuJeton(env, url, qui, jetonPhoto[1]);
+    const r = slug ? regleDuBien(qui.p, slug) : null;
+    const carte = slug ? (await lireManifeste(env, url)).cartes[slug] : "";
+    if (!r || !carte || (r !== "ouvert" && (r.carte !== "cadenas" || r.flou))) return sansCache(await pageIntrouvable(env, url));
+    const cible = new URL(PREFIXE_PHOTOS + carte, url);
+    return sansCache(await fichier(new Request(cible, request), env, cible));
+  }
+
+  // La fiche, ou un document du bien.
+  const slug = jetonFiche ? await slugDuJeton(env, url, qui, jetonFiche[2]) : fiche;
+  if (!slug) return sansCache(await pageIntrouvable(env, url));
+  // Un bien que Greg a caché pour tous reste introuvable, par le chemin habituel.
+  if (!jetonFiche && (await lireCaches(env)).has(slug)) return null;
+  const r = regleDuBien(qui.p, slug);
+  if (r === "ouvert") {
+    // Rouvert depuis que la grille a été servie : le jeton mène à la fiche.
+    if (jetonFiche) return new Response(null, { status: 302, headers: { Location: `${jetonFiche[1] || ""}/property/${slug}`, "Cache-Control": "private, no-store" } });
+    return null;
+  }
+  if (r.carte !== "cadenas") return pageIntrouvable(env, url, "private, no-store");
+  const fin = ouvreParMotDePasse(r) ? await visite(request, env, slug) : 0;
+  if (fin) {
+    const cible = jetonFiche ? new URL(`${jetonFiche[1] || ""}/property/${slug}${url.search}`, url) : url;
+    return refermerA(sansCache(await fichier(new Request(cible, request), env, cible)), fin);
+  }
+  const destination = !document ? chemin : r.texte ? "/property/" + slug : "/property/~" + await jetonCarte(env, qui.id, slug);
+  return pageAcces(env, url, destination, null, 401, "", { mdp: ouvreParMotDePasse(r) });
+}
+
+/** L'accueil vu par la personne : ses cartes masquées retirées, les autres bloquées marquées (data-bloque), leur
+ *  photo floutée ou absente, leur texte et leur slug absents quand le texte est caché. */
+async function marquerBiens(request, reponse, env, url) {
+  if (reponse.status !== 200 || !/^(?:\/|\/index(?:\.html)?|\/en\/?|\/en\/index(?:\.html)?)$/.test(url.pathname)
+    || !(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
+  const qui = await personneAListe(request, env);
+  if (!qui) return reponse;
+  const flous = await lireFlous(env);
+  const cles = {};
+  const cartes = [];
+  let html = await reponse.text();
+  for (const m of html.matchAll(/<a\b[^>]*\bclass="mb-carte\b[^"]*"[^>]*>/g)) {
+    const slug = (/\shref="property\/([a-z0-9-]+)"/.exec(m[0]) || [])[1];
+    if (slug) cartes.push(slug);
+  }
+  const jetons = {};
+  for (const slug of cartes) {
+    const r = regleDuBien(qui.p, slug);
+    if (r !== "ouvert" && r.carte === "cadenas" && !r.texte) jetons[slug] = await jetonCarte(env, qui.id, slug);
+  }
+  html = html.replace(/<a\b[^>]*\bclass="mb-carte\b[^"]*"[^>]*>[\s\S]*?<\/a>/g, (carte) => {
+    let ouverture = carte.slice(0, carte.indexOf(">") + 1);
+    const slug = (/\shref="property\/([a-z0-9-]+)"/.exec(ouverture) || [])[1];
+    const r = slug ? regleDuBien(qui.p, slug) : "ouvert";
+    if (r === "ouvert") return carte;
+    if (r.carte !== "cadenas") return "";
+    let corps = carte.slice(ouverture.length);
+    const jeton = jetons[slug];
+    cles[slug] = jeton ? "~" + jeton : slug;
+    ouverture = ouverture.replace(/^<a\b/, `<a data-bloque="${ouvreParMotDePasse(r) ? "mdp" : ""}"`);
+    if (jeton) {
+      ouverture = ouverture.replace(` href="property/${slug}"`, ` href="property/~${jeton}"`)
+        .replace(/\sdata-cherche="[^"]*"/, ' data-cherche=""').replace(/\sdata-(?:prix|loyer)="[^"]*"/g, "");
+      corps = corps.replace(/<h2 class="mb-titre\b[^"]*">[\s\S]*?<\/h2>/, "").replace(/<div class="mb-ligne">[\s\S]*?<\/div>/, "");
+    }
+    corps = corps.replace(/<img\b[^>]*>/, (img) => {
+      if (r.flou) {
+        const nom = (/\ssrc="\/?images\/([^"]+)"/.exec(img) || [])[1] || "";
+        const vignette = flous[nom];
+        return vignette ? `<img class="mb-flou" src="${vignette}" alt="" decoding="async"/>` : "";
+      }
+      if (!jeton) return img;
+      return img.replace(/\ssrc="(\/?)images\/[^"]*"/, ` src="$1images/~${jeton}"`).replace(/\salt="[^"]*"/, ' alt=""');
+    });
+    return ouverture + corps;
+  });
+  // Les visites ouvertes : celles de tous les biens sous le verrou du site, et celles des biens réservés à cette
+  // personne, sous la clé de leur carte (le slug ou le jeton).
+  const verrou = await lireVerrou(env, SITE_VERROU);
+  const ouverts = Object.entries(visites(request, verrou)).flatMap(([slug, fin]) => {
+    if (!/^[a-z0-9-]+$/.test(slug)) return [];
+    const r = regleDuBien(qui.p, slug);
+    if (r === "ouvert") return verrou.actif ? [`${slug}:${fin}`] : [];
+    return ouvreParMotDePasse(r) && cles[slug] ? [`${cles[slug]}:${fin}`] : [];
+  });
+  html = html.replace(/<div class="mb-grille"([^>]*)>/, (tout, attributs) =>
+    `<div class="mb-grille"${attributs.replace(/\sdata-ouverts="[^"]*"/, "")} data-ouverts="${ouverts.join(" ")}">`);
+  const entetes = new Headers(reponse.headers);
+  entetes.delete("Content-Length");
+  entetes.delete("ETag");
+  entetes.set("Cache-Control", "private, no-store");
+  return new Response(html, { status: 200, headers: entetes });
 }
 
 /** L'accueil d'un site verrouillé : la grille le sait (data-verrou), le cadenas de chaque carte se ferme. */
@@ -637,18 +873,29 @@ async function traiteConnexion(request, env, url, ctx) {
   // demandé en désigne un, celle du site sinon. Deux mots de passe, deux
   // cookies — l'un n'ouvre jamais ce que garde l'autre.
   const bien = bienDe(destination);
+  // La fiche d'un bien bloqué pour la personne entrée (biens par accès) : { slug, regle }, le verrou du site actif ou non.
+  const reservee = bien ? null : await bienReserve(request, env, url, destination);
   // Le champ posé sur la carte (js/myproperties-cadenas.js, Greg, 22.11.2026) demande une réponse JSON : le
   // visiteur reste sur la grille tant que le mot de passe n'est pas le bon.
   const enJson = (request.headers.get("Accept") || "").includes("application/json");
   const refus = (message, statut) => enJson
     ? new Response(JSON.stringify({ erreur: message }), { status: statut, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } })
-    : pageAcces(env, url, destination, message, statut);
+    : pageAcces(env, url, destination, message, statut, "", reservee ? { mdp: ouvreParMotDePasse(reservee.regle) } : null);
+  if (reservee && reservee.regle.carte !== "cadenas") {
+    return enJson ? refus("Mot de passe incorrect.", 401) : pageIntrouvable(env, url, "private, no-store");
+  }
   // La fiche d'un bien sous le verrou de son site : seule l'empreinte de son mot de passe est connue. Sans verrou,
   // une fiche demande le mot de passe du site, qui n'est pas compté ici.
-  const verrou = !bien && ficheDe(destination) ? await lireVerrou(env, SITE_VERROU) : { actif: false };
-  const verrouille = verrou.actif && ficheDe(destination);
+  const verrou = !bien && !reservee && ficheDe(destination) ? await lireVerrou(env, SITE_VERROU) : { actif: false };
+  // Un bien réservé à cette personne se vérifie de même, que le verrou du site soit actif ou non.
+  const verrouille = reservee ? reservee.slug : verrou.actif && ficheDe(destination);
   // Les mots de passe des biens sont courts : dix échecs en quinze minutes ferment leur porte à ce visiteur.
   if ((bien || verrouille) && await tropDEssais(request, env)) return refus("Trop d'essais. Réessayez plus tard.", 429);
+  // Rien ne l'ouvre pour elle : refusé, même avec le bon mot de passe du verrou.
+  if (reservee && !ouvreParMotDePasse(reservee.regle)) {
+    await noterEchec(request, env);
+    return refus("Mot de passe incorrect.", 401);
+  }
   if (verrouille) {
     // L'état frais : un mot de passe déjà brûlé ailleurs ne doit pas resservir.
     const frais = await lireVerrou(env, SITE_VERROU, { frais: true });
@@ -754,6 +1001,18 @@ async function traiteConnexion(request, env, url, ctx) {
   });
 }
 
+/** La fiche visée par /__acces (son slug, ou le jeton de sa carte), quand elle est bloquée pour la personne entrée :
+ *  { slug, regle }, sinon null. */
+async function bienReserve(request, env, url, destination) {
+  const jeton = JETON_FICHE.exec(destination);
+  if (!jeton && !ficheDe(destination)) return null;
+  const qui = await personneAListe(request, env);
+  if (!qui) return null;
+  const slug = jeton ? await slugDuJeton(env, url, qui, jeton[2]) : ficheDe(destination);
+  const regle = slug ? regleDuBien(qui.p, slug) : "ouvert";
+  return regle === "ouvert" ? null : { slug, regle };
+}
+
 /** Le mot de passe commun du site, s'il ouvre encore et que c'est lui qui est saisi (la porte d'un site public, ou
  *  celui de Genève). */
 async function motCommunCorrect(env, saisi, porteSite) {
@@ -790,7 +1049,9 @@ async function cookieEgal(request, nom, attendu) {
 
 // ─── La page de saisie ───────────────────────────────────────────
 
-async function pageAcces(env, url, destination, erreur, statut, identifiant = "") {
+/** `reserve` : la fiche d'un bien bloqué pour la personne entrée (biens par accès) : { mdp }, le champ du mot de passe
+ *  du bien seulement si ce mot de passe l'ouvre pour elle ; jamais celui de l'identifiant. */
+async function pageAcces(env, url, destination, erreur, statut, identifiant = "", reserve = null) {
   // On sert le 401.html du site — déjà mis en page et traduit — plutôt qu'un
   // écran ad hoc : le visiteur reste dans la charte. Et dans sa langue : qui
   // demande une page anglaise reçoit la page d'accès anglaise.
@@ -807,7 +1068,14 @@ async function pageAcces(env, url, destination, erreur, statut, identifiant = ""
   html = absolutise(html, new URL(base, url));
 
   const slugVerrou = !bienDe(destination) && ficheDe(destination);
-  if (slugVerrou && (await lireVerrou(env, SITE_VERROU)).actif) {
+  if (reserve && !reserve.mdp) {
+    // Rien ne l'ouvre pour elle : l'accroche dit seulement que le bien est réservé, sans champ à remplir.
+    html = remplaceIntro(html, anglais ? INTRO_RESERVE_EN : INTRO_RESERVE_FR);
+    html = html.replace(/(<h1 class="ac-phrase">)[\s\S]*?(<\/h1>)/, (tout, avant, apres) => avant + "This property is reserved." + apres)
+      .replace(/<label[^>]*\bfor="pass"[^>]*>[\s\S]*?<\/label>/, "")
+      .replace(/<input\b[^>]*\bid="pass"[^>]*>/, "")
+      .replace(/<input\b[^>]*\btype="submit"[^>]*>/, "");
+  } else if (reserve || (slugVerrou && (await lireVerrou(env, SITE_VERROU)).actif)) {
     html = remplaceIntro(html, anglais ? INTRO_BIEN_EN : INTRO_BIEN_FR);
     // La page des trois sites, en anglais, n'a pas d'accroche : son étiquette dit que c'est le mot de passe du bien.
     html = html.replace('<label for="pass">Password</label>', '<label for="pass">Password for this property</label>');
@@ -834,7 +1102,7 @@ async function pageAcces(env, url, destination, erreur, statut, identifiant = ""
     status: statut,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
+      "Cache-Control": reserve ? "private, no-store" : "no-store",
       "X-Robots-Tag": "noindex, nofollow",
     },
   });

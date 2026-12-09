@@ -896,6 +896,83 @@ chaque connexion. Tout dans la gestion ou par Alix, sans redéployer.
 - Tests : `tests/personnes.test.mjs` ; l'écran sur téléphone dans
   `tests/gestion-telephone.test.mjs`.
 
+### 17 bis. Les biens par accès (Greg, vocal du 09.12.2026)
+
+« Je choisis si cette personne, je veux bloquer tous les biens […], je peux
+laisser ouvert quatre, et puis je peux locked les autres. » Pour chaque accès
+nominatif, Greg choisit les biens que la personne ouvre et ceux qui restent
+bloqués pour elle. Rien d'autre ne change : le cadenas qui masque un bien pour
+tous (§16), le verrou des fiches par site, la porte des sites, le mot de passe
+commun et les mandats hors marché restent tels quels. Un visiteur entré par le
+mot de passe commun, un site ouvert à tous ou un site public sans porte ne
+voient aucune différence : seule la session d'une personne (`mp_personne`,
+quand c'est elle qui l'admet) est touchée.
+
+- **Le réglage**, dans `acces/personnes.json` (lu par les trois sites), champ
+  `biens` de chaque accès : `null` (tout ouvert, comme avant) ou
+  `{ autres, liste: { <slug>: règle } }`. Une règle vaut `"ouvert"` ou
+  `{ carte: "cadenas" | "masquee", flou, texte, mdp }` ; `autres` vaut pour
+  tout bien absent de la liste, un bien neuf compris. Bloquer par défaut :
+  carte avec cadenas, photo nette, texte visible, mot de passe du bien
+  accepté. Une règle illisible vaut ce blocage, jamais « ouvert »
+  (`regleDuBien`, `gestion/personnes.mjs`).
+- **Les routes** (administrateur) : `PUT /personnes/<id>` `{ biens }` (la
+  gestion seule) ; `PUT /personnes/<id>/biens/<slug>` `{ regle }` (la gestion
+  et Alix, pour la seconde étape sur WhatsApp) ; `PUT /personnes/flous`
+  (la gestion seule). `GET /acces` rend `reserves`, les biens bloqués avec
+  mot de passe pour au moins un accès, et leur donne un mot de passe de verrou
+  neuf ou non brûlé, sans changer l'état du verrou du site.
+- **Sur les sites** (`_worker.js`, `biensDeLaPersonne` et `marquerBiens`),
+  avant le verrou des fiches et avant les photos servies à qui a ouvert un
+  bien sous ce verrou. Carte masquée : la carte disparaît de l'accueil, la
+  fiche, `/en/`, les documents, les photos et les vidéos répondent 404. Carte
+  avec cadenas : la carte reste avec `data-bloque` ; la fiche, `/en/` et les
+  documents servent la page « Ce bien est réservé. » / « This property is
+  reserved. », avec le champ du mot de passe si le mot de passe du bien est
+  accepté (le mot de passe du verrou, `cles.<slug>`, brûlé après usage, cinq
+  minutes), sans champ sinon. Les photos et les vidéos d'un bien bloqué sont
+  refusées, sauf la photo nette de sa carte (cadenas, sans flou, texte
+  visible) et pendant une visite ouverte. Tout cela par l'adresse directe
+  aussi, et en `Cache-Control: private, no-store`.
+- **Le flou** : la carte reçoit, à la place de sa photo, une vignette de
+  16 px de large, en JPEG, que le navigateur étire et floute (`.mb-flou`). La
+  gestion la calcule dans le navigateur de Greg (canvas) quand il enregistre
+  un bien flouté, et la range dans R2 (`acces/flous.json`, 2 000 au plus). La
+  construction n'a pas les photos de Marbella et de Dubaï (dans R2), et le
+  redimensionnement d'images de Cloudflare demande une URL publique de
+  l'image, que la porte ferme : ni l'un ni l'autre ne sert. Sans vignette, la
+  carte floutée n'a pas de photo, jamais la photo nette.
+- **Le texte caché** : le titre, le quartier, le prix, `alt`, `data-cherche`,
+  `data-prix` et `data-loyer` quittent le HTML envoyé, et le slug aussi : la
+  carte mène à `/property/~<jeton>` et sa photo nette à `/images/~<jeton>`
+  (16 signes du HMAC `ACCES_SECRET` de `carte:<id>:<slug>`), que le worker ne
+  résout que pour cette personne.
+- **Le manifeste** `cadenas/biens.json`, écrit par la construction pour
+  chaque site (`scripts/myproperties-site-marbella.py`, `biens_par_photo`) et
+  jamais servi (le worker refuse `/cadenas/`) : `{ cartes: { <slug>: image },
+  photos: { image: [<slug>] } }`, l'image de la carte comprise. Le worker le
+  lit une fois par isolat (314 Ko sur Marbella). Une photo ou une vidéo
+  arrivée depuis le dernier déploiement se rattache à son bien par son nom
+  (`<slug>-…` ou `<slug>.…`).
+- **La gestion** (`gestion/app/acces.js`) : « Biens » dans la ligne dépliée
+  d'un accès ouvre la fenêtre Biens (les biens des sites de la personne, sans
+  les mandats hors marché ni les archivés ; « Tout ouvrir », « Tout
+  bloquer », la recherche ; chaque bien Ouvert ou Bloqué, puis Carte avec
+  cadenas ou Carte masquée, Photo floutée, Texte caché, Mot de passe du
+  bien). La ligne de l'accès dit « N biens ouverts sur M ». À la création d'un
+  bien, une fenêtre « Accès à ce bien » demande Ouvert ou Bloqué pour chaque
+  accès actif qui a une liste et ouvre ce site ; « Plus tard » le laisse
+  suivre `autres`. La fiche d'un bien de `reserves` montre son mot de passe.
+- **Pas encore** : Alix sur WhatsApp (« ouvre la villa de Cologny à
+  Mélanie », et la question quand elle crée un bien) se fait dans le socle
+  (megga-agents, `packs/immobilier/acces.py`) avec la route
+  `PUT /personnes/<id>/biens/<slug>`, prête. D'ici là, un bien créé par Alix
+  suit `autres`.
+- Tests : `tests/personnes.test.mjs` (les sites et les routes),
+  `tests/sites-grille.test.mjs` (le manifeste),
+  `tests/gestion-navigateur.test.mjs` et `tests/gestion-telephone.test.mjs`
+  (la fenêtre Biens et la question).
+
 ## 8. La gestion des annonces (`/gestion/`)
 
 Le bouton « Login » du site (à la place de « Déposer une annonce », posé par

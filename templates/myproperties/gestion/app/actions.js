@@ -244,7 +244,9 @@ const A = {
       const b = remplacerBien(r.annonce);
       if (champs.prive) b.motDePasse = champs.motDePasse;
       fermer(); S.site = b.site; S.bien = b.slug; S.photo = 0; S.vue = "fiche"; rendre(); remonter();
-      if (!photos.length) return toast("Annonce créée. Elle passera en ligne avec sa première photo.");
+      // Les accès qui ont une liste de biens disent s'ils ouvrent celui-ci (acces.js), une fois les photos parties.
+      const demander = () => questionNouveauBien(bienDe(b.slug));
+      if (!photos.length) { toast("Annonce créée. Elle passera en ligne avec sa première photo."); return demander(); }
       toast("Annonce créée. Envoi des photos.");
       agir(async () => {
         try {
@@ -252,7 +254,7 @@ const A = {
         } catch (e) {
           throw new Error("L’annonce est créée, mais ses photos ne sont pas parties : " + e.message + " Ajoutez-les depuis sa fiche.");
         }
-      }, (r2) => { apres(r2); rendreGarder(); toast("Annonce créée. Elle sera sur le site dans quelques minutes."); });
+      }, (r2) => { apres(r2); rendreGarder(); toast("Annonce créée. Elle sera sur le site dans quelques minutes."); }).then(demander);
     });
   },
   // Effacer un bien, pour de bon (Greg, 26.11.2026) : depuis la fiche, à côté de la visibilité, ou depuis Modifier.

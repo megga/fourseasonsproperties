@@ -17,6 +17,12 @@
 // mot de passe ouvre la fiche (Greg, 22.11.2026, second vocal). Un bien déjà ouvert
 // par ce visiteur (data-ouverts) mène droit à sa fiche, cinq minutes ; un clic sur son cadenas ouvert le referme
 // (Greg, 22.11.2026, vocal de 22:05). Le cadenas ne cache alors plus rien.
+//
+// LES BIENS PAR ACCÈS (Greg, 09.12.2026). Pour une personne entrée avec son identifiant, le worker marque les cartes
+// des biens bloqués pour elle (data-bloque), verrou du site ou non : leur cadenas est fermé. Sur data-bloque="mdp",
+// un clic pose le même petit champ que sous le verrou (le mot de passe du bien l'ouvre pour elle) ; sur
+// data-bloque="", le clic ne mène nulle part. Une carte ouverte (data-ouverts, par son slug ou son jeton) mène à sa
+// fiche, et son cadenas ouvert la referme, comme sous le verrou.
 
 (function () {
   "use strict";
@@ -41,6 +47,10 @@
 
   const slugDe = (carte) => (carte.getAttribute("href") || "").split("/").pop();
   const verrouSite = grille.hasAttribute("data-verrou");
+  // Une carte bloquée pour la personne entrée : "mdp" s'ouvre par le mot de passe du bien, "" par rien.
+  const bloquee = (carte) => carte.hasAttribute("data-bloque");
+  const parMotDePasse = (carte) => carte.getAttribute("data-bloque") === "mdp";
+  const sousMotDePasse = (carte) => verrouSite || bloquee(carte);
   // Les biens ouverts par ce visiteur : ceux que le worker connaît (data-ouverts), et ceux ouverts pendant la visite,
   // gardés dans l'onglet : le retour en arrière réaffiche une grille d'avant, qui ne les connaissait pas encore.
   // Chacun avec la fin de sa visite (en millisecondes) : passé cinq minutes, le bien se referme.
@@ -68,10 +78,11 @@
       bouton.className = "mb-cadenas";
       carte.append(bouton);
     }
-    const ferme = (verrouSite && !estOuvert(slugDe(carte))) || verrouilles.has(slugDe(carte));
-    carte.classList.toggle("mb-verrouille", ferme && !verrouSite);
+    const ferme = (sousMotDePasse(carte) && !estOuvert(slugDe(carte))) || verrouilles.has(slugDe(carte));
+    carte.classList.toggle("mb-verrouille", ferme && !sousMotDePasse(carte));
     bouton.innerHTML = forme(ferme);
-    bouton.setAttribute("aria-label", verrouSite ? (!ferme ? (langue === "en" ? "View the property" : "Voir le bien")
+    bouton.setAttribute("aria-label", bloquee(carte) && !parMotDePasse(carte) && ferme ? (langue === "en" ? "Reserved" : "Réservé")
+      : sousMotDePasse(carte) ? (!ferme ? (langue === "en" ? "View the property" : "Voir le bien")
       : langue === "en" ? "Unlock with the password" : "Ouvrir avec le mot de passe") : ferme ? "Locked" : "Lock");
     bouton.setAttribute("aria-pressed", String(ferme));
   }
@@ -241,10 +252,12 @@
   grille.addEventListener("click", (e) => {
     const carte = e.target.closest(".mb-carte");
     if (!carte) return;
-    // Le site verrouillé : le champ du mot de passe sur la carte, sauf pour un bien déjà ouvert.
-    if (verrouSite && !estOuvert(slugDe(carte))) {
+    // Le site verrouillé, ou un bien bloqué pour la personne : le champ du mot de passe sur la carte, sauf pour un bien
+    // déjà ouvert ; rien du tout pour un bien que rien n'ouvre pour elle.
+    if (sousMotDePasse(carte) && !estOuvert(slugDe(carte))) {
       e.preventDefault();
       e.stopPropagation();
+      if (bloquee(carte) && !parMotDePasse(carte)) return;
       if (e.target.closest(".mb-verrou-panneau button")) entrer(carte);
       else if (!e.target.closest(".mb-verrou-panneau")) ouvrirPanneau(carte);
       return;
@@ -257,7 +270,7 @@
     e.preventDefault();
     e.stopPropagation();
     // Le site verrouillé, un bien ouvert : un clic sur son cadenas le referme (Greg, 22.11.2026) ; la carte mène à la fiche.
-    if (verrouSite) {
+    if (sousMotDePasse(carte)) {
       const slug = slugDe(carte);
       ouverts.delete(slug);
       garder();
@@ -271,7 +284,8 @@
   });
 
   tout();
-  if (verrouSite) { ouverts.forEach((fin, slug) => surveiller(slug)); return; }
+  ouverts.forEach((fin, slug) => surveiller(slug));
+  if (verrouSite) return;
   fetch(CHEMIN, { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : null))
     .then((etat) => { if (etat && etat.session) recevoir(etat); })

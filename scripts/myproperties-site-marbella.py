@@ -152,6 +152,8 @@ GRILLE = "/js/myproperties-grille.js"
 # les cartes des biens déjà masqués, que le worker ne sert qu'à sa session (gestion/cadenas.mjs).
 CADENAS = "/js/myproperties-cadenas.js"
 CARTES_CACHEES = "cadenas/cartes.json"
+# Les biens par accès (Greg, 9.12.2026) : à quel bien appartient chaque photo, lu par le worker.
+BIENS_PAR_PHOTO = "cadenas/biens.json"
 # Posé dans l'en-tête : masque ce qui va apparaître jusqu'à l'arrivée du script,
 # et se retire seul au bout de 3 secondes s'il n'arrive pas.
 ATTENTE_MOTION = ('(function(r){if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;'
@@ -228,6 +230,24 @@ def cartes_cachees():
     os.makedirs(os.path.join(DOSSIER, os.path.dirname(CARTES_CACHEES)), exist_ok=True)
     ecrire(CARTES_CACHEES, json.dumps(cartes, ensure_ascii=False))
     return len(biens)
+
+
+def biens_par_photo():
+    """Les biens par accès (Greg, 9.12.2026) : chaque photo d'un bien du site, affiché ou masqué, et l'image de sa
+    carte, pour que le worker sache à quel bien appartient une image (_worker.js, par env.ASSETS.fetch). Jamais servi
+    tel quel : le worker refuse /cadenas/. Ni les mandats hors marché, ni les archivés. Clés triées : le fichier
+    ne change que si les biens changent."""
+    biens = [a for a in biens_du_site() + biens_caches() if not a.get("prive") and not a.get("archivee")]
+    photos, cartes = {}, {}
+    for a in biens:
+        image = a.get("carte") or a["photos"][0][0]
+        cartes[a["slug"]] = image
+        for nom in {p[0] for p in a["photos"]} | {image}:
+            photos.setdefault(nom, set()).add(a["slug"])
+    manifeste = {"photos": {nom: sorted(s) for nom, s in photos.items()}, "cartes": cartes}
+    os.makedirs(os.path.join(DOSSIER, os.path.dirname(BIENS_PAR_PHOTO)), exist_ok=True)
+    ecrire(BIENS_PAR_PHOTO, json.dumps(manifeste, ensure_ascii=False, sort_keys=True))
+    return len(cartes)
 
 
 def valeur(annonce, cle, langue):
@@ -617,6 +637,7 @@ def main():
     accueil("index.html", biens, "fr")
     accueil("en/index.html", biens, "en")
     caches = cartes_cachees()
+    rattaches = biens_par_photo()
     for annonce in biens:
         fiche(f"property/{annonce['slug']}.html", annonce, "fr", quartiers)
         fiche(f"en/property/{annonce['slug']}.html", annonce, "en", quartiers)
@@ -653,7 +674,7 @@ def main():
     versionne()
     verifie(slugs)
     sans_carte = [] if PRINCIPAL else sorted({FICHE.detail(a, "Quartier", "fr") for a in biens} - set(quartiers))
-    print(f"site {SITE['nom']} : {len(biens)} biens, {caches} masqués, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
+    print(f"site {SITE['nom']} : {len(biens)} biens, {caches} masqués, {rattaches} dans cadenas/biens.json, {retirees} fiches d'ailleurs retirées, domaine {DOMAINE}"
           + (", fond de carte Mapbox" if MAPBOX else "")
           + (f" ; sans carte : {', '.join(sans_carte)}" if sans_carte else ""))
 

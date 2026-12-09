@@ -9,12 +9,26 @@
 //
 //   acces/personnes.json              lu par les trois sites, écrit par la gestion. Rien de lisible sur la personne :
 //                                     { v, commun: { geneve, marbella, dubai }, personnes: { <id>: { ident, hash,
-//                                     sites, echeance, depuis, revoque, ver } } }. « ident » est l'empreinte HMAC
+//                                     sites, echeance, depuis, revoque, ver, biens } } }. « ident » est l'empreinte HMAC
 //                                     (ACCES_SECRET) de l'identifiant, « hash » l'empreinte PBKDF2 salée du mot de
 //                                     passe (signature.mjs, la même que les comptes de la gestion), « depuis » le
 //                                     moment où l'échéance a été posée, « ver » la version de ses sessions. Les
 //                                     workers de Marbella et de Dubaï n'ont pas GESTION_SECRET : ils vérifient avec
 //                                     ACCES_SECRET seul, sans rien connaître en clair.
+//                                     « biens » (Greg, 09.12.2026) : les biens que la personne ouvre, et ceux qui
+//                                     restent bloqués pour elle. null (ou absent) : tout ouvert, comme avant. Sinon
+//                                     { autres: <règle>, liste: { <slug>: <règle> } }, « autres » valant pour tout bien
+//                                     absent de la liste (un bien neuf, avant qu'on réponde). Une règle : "ouvert", ou
+//                                     { carte: "cadenas" | "masquee", flou, texte, mdp } : la carte reste avec son
+//                                     cadenas (photo floutée ou non, titre, quartier et prix visibles ou absents du
+//                                     HTML) ou disparaît pour elle ; « mdp » : le mot de passe du bien sous le verrou
+//                                     (gestion/acces.mjs, cles.<slug>, brûlé après usage) ouvre la fiche pour elle, ou
+//                                     rien ne l'ouvre. Une règle illisible vaut le blocage par défaut : rien ne se
+//                                     rouvre par erreur. Seule sa session (mp_personne) est touchée : le mot de passe
+//                                     commun, un site ouvert ou public ne changent rien (_worker.js).
+//   acces/flous.json                  lu par les trois sites, écrit par la gestion : { <nom d'image>: <data URI> },
+//                                     la vignette floue (16 px de large, JPEG) de la photo de carte d'un bien flouté,
+//                                     calculée dans le navigateur de Greg. Sans vignette, la carte n'a pas de photo.
 //   acces/personnes-fiches.json       la gestion seule, chiffré (coffre.mjs, GESTION_SECRET) : { <id>: { prenom?,
 //                                     nom, identifiant, mdp, hash, attente?, attenteIdentifiant?, cree, change } }. Le mot de passe s'y relit,
 //                                     pour le redonner : celui dont le hash est celui de l'accès, jamais un autre.
@@ -51,12 +65,16 @@
 //                                                       personne ; sans mot de passe, il est créé ici et rendu une fois
 //   GET    /api/gestion/personnes/<id>/mot-de-passe     { motDePasse } (le coffre)
 //   PUT    /api/gestion/personnes/<id>                  { motDePasse?, echeance?, sites?, prenom?, nom?, identifiant?,
-//                                                       revoque? } → la personne
+//                                                       revoque?, biens? } → la personne
+//   PUT    /api/gestion/personnes/<id>/biens/<slug>     { regle } (null : le bien suit « autres ») → { ok, personne } ;
+//                                                       un seul bien, permis à Alix (« ouvre la villa à Mélanie »)
+//   PUT    /api/gestion/personnes/flous                 { flous: { <nom>: <data URI> } } → { ok } (2 000 au plus)
 //   DELETE /api/gestion/personnes/<id>                  l'accès supprimé, avec son historique
 //   PUT    /api/gestion/personnes/commun/<site>         { actif } → le mot de passe commun du site ouvre, ou plus
 //
 // Administrateur seulement. Par Alix (WhatsApp), avec les droits du compte du numéro : la liste, créer, redonner le
-// mot de passe, prolonger, révoquer ; le reste se fait dans la gestion.
+// mot de passe, prolonger, révoquer, ouvrir ou bloquer un bien ; le reste se fait dans la gestion. Une règle qui
+// ouvre un bien par son mot de passe lui en assure un (gestion/actions.mjs, assurerMotsDePasse).
 
 import { coffre } from "./coffre.mjs";
 import { ajouter, connexionsBase, connexionsEnBase, effacerConnexionsBase, lire as lireNombre, noterConnexionBase, retirer } from "./compteurs.mjs";
@@ -67,6 +85,7 @@ export const SITES_PERSONNES = ["geneve", "marbella", "dubai"];
 export const COOKIE_PERSONNE = "mp_personne";
 const CLE = "acces/personnes.json";
 const CLE_CONNEXIONS = "acces/personnes-connexions.json";
+const CLE_FLOUS = "acces/flous.json";
 const FICHES = coffre("acces/personnes-fiches.json", "personnes");
 const DUREE_CACHE = 10 * 1000;
 const MAX_RECENTES = 50;
@@ -94,6 +113,12 @@ const VEILLE = 24 * 3600;
 // Un hash quelconque, vérifié quand l'identifiant n'existe pas : la réponse prend le même temps.
 const HASH_FICTIF = "pbkdf2-sha256$100000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const RELIRE = "Les accès viennent de changer : réessayez.";
+// Les biens par accès (Greg, 09.12.2026).
+const SLUG_BIEN = /^[a-z0-9-]{1,120}$/;
+const MAX_BIENS = 500;
+const NOM_IMAGE = /^[A-Za-z0-9._-]{1,200}$/;
+const DATA_FLOU = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]{1,4000}$/;
+const MAX_FLOUS = 2000;
 
 let cache = { expire: 0, valeur: null };
 // La dernière valeur lue sans erreur : un objet illisible un instant ne rouvre ni ne ferme rien.
@@ -217,6 +242,82 @@ async function modifierJson(env, cle, changer) {
   return false;
 }
 
+// ─── Les biens par accès (Greg, 09.12.2026) ─────────────────────
+
+/** Le blocage par défaut : la carte reste avec son cadenas, photo nette, texte visible, le mot de passe du bien ouvre. */
+export const BLOCAGE = Object.freeze({ carte: "cadenas", flou: false, texte: true, mdp: true });
+
+/** Une règle saisie : "ouvert", un blocage complet, ou null si elle ne se lit pas. */
+function regleSaisie(r) {
+  if (r === "ouvert") return "ouvert";
+  if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+  if (!["cadenas", "masquee"].includes(r.carte) || ![r.flou, r.texte, r.mdp].every((v) => typeof v === "boolean")) return null;
+  return { carte: r.carte, flou: r.flou, texte: r.texte, mdp: r.mdp };
+}
+/** Une règle lue dans R2 : illisible, elle vaut le blocage par défaut, jamais « ouvert ». */
+const regleLue = (r) => regleSaisie(r) || { ...BLOCAGE };
+
+/** Le champ « biens » lu dans R2 : null (tout ouvert) s'il est absent ; illisible en entier, tout bloqué. */
+function biensLus(b) {
+  if (b === null || b === undefined) return null;
+  const bloques = () => ({ autres: { ...BLOCAGE }, liste: {} });
+  if (typeof b !== "object" || Array.isArray(b) || !b.liste || typeof b.liste !== "object" || Array.isArray(b.liste)) return bloques();
+  const entrees = Object.entries(b.liste).filter(([slug]) => SLUG_BIEN.test(slug));
+  if (entrees.length > MAX_BIENS) return bloques();
+  return { autres: regleLue(b.autres), liste: Object.fromEntries(entrees.map(([slug, r]) => [slug, regleLue(r)])) };
+}
+
+/** Le champ « biens » saisi dans la gestion : { biens } (null pour tout ouvrir), ou { erreur }. */
+function biensSaisis(b) {
+  if (b === null) return { biens: null };
+  const illisible = { erreur: "Le réglage des biens est illisible." };
+  if (!b || typeof b !== "object" || Array.isArray(b) || !b.liste || typeof b.liste !== "object" || Array.isArray(b.liste)) return illisible;
+  const autres = regleSaisie(b.autres);
+  const entrees = Object.entries(b.liste);
+  if (!autres || entrees.some(([slug, r]) => !SLUG_BIEN.test(slug) || !regleSaisie(r))) return illisible;
+  if (entrees.length > MAX_BIENS) return { erreur: "Trop de biens dans la liste." };
+  return { biens: { autres, liste: Object.fromEntries(entrees.map(([slug, r]) => [slug, regleSaisie(r)])) } };
+}
+
+/** La règle d'un bien pour une personne : "ouvert", ou son blocage. */
+export function regleDuBien(p, slug) {
+  if (!p?.biens) return "ouvert";
+  return Object.hasOwn(p.biens.liste, slug) ? p.biens.liste[slug] : p.biens.autres;
+}
+
+/** Le mot de passe du bien (le verrou de son site) ouvre-t-il la fiche bloquée ? Seulement une carte avec cadenas. */
+export const ouvreParMotDePasse = (regle) => regle !== "ouvert" && regle.carte === "cadenas" && regle.mdp === true;
+
+/** Une règle au moins qui demande le mot de passe d'un bien : « autres » ou un bien de la liste. */
+const demandeUnMotDePasse = (biens) => !!biens && (ouvreParMotDePasse(biens.autres) || Object.values(biens.liste).some(ouvreParMotDePasse));
+
+/** Le jeton qui remplace le slug d'un bien sur la carte d'une personne quand son texte est caché : les 16 premiers
+ *  signes du HMAC (ACCES_SECRET) de « carte:<id>:<slug> ». Il ne se résout que pour elle (_worker.js). */
+export async function jetonCarte(env, id, slug) {
+  return (await hmac(env, `carte:${id}:${slug}`)).slice(0, 16);
+}
+
+let cacheFlous = { expire: 0, valeur: {} };
+let flousBons = null;
+const flousPropres = (lu) => Object.fromEntries(Object.entries(lu && typeof lu === "object" && !Array.isArray(lu) ? lu : {})
+  .filter(([nom, uri]) => NOM_IMAGE.test(nom) && typeof uri === "string" && DATA_FLOU.test(uri)));
+
+/** Les vignettes floues (acces/flous.json), pour les sites : gardées dix secondes ; illisibles, les dernières lues. */
+export async function lireFlous(env) {
+  if (cacheFlous.expire > Date.now()) return cacheFlous.valeur;
+  let valeur = flousBons || {};
+  if (env.PHOTOS) {
+    try {
+      valeur = flousPropres((await lireJson(env, CLE_FLOUS)).valeur);
+      flousBons = valeur;
+    } catch (e) {
+      console.error("flous", e.message);
+    }
+  }
+  cacheFlous = { expire: Date.now() + DUREE_CACHE, valeur };
+  return valeur;
+}
+
 function nettoyer(lu) {
   const valeur = vide();
   if (!lu || typeof lu !== "object") return valeur;
@@ -230,6 +331,7 @@ function nettoyer(lu) {
       depuis: Number.isInteger(p.depuis) ? p.depuis : null,
       revoque: Number.isInteger(p.revoque) ? p.revoque : null,
       ver: Number.isInteger(p.ver) ? p.ver : 0,
+      biens: biensLus(p.biens),
     };
   }
   return valeur;
@@ -291,6 +393,8 @@ export function oublierPersonnes() {
   cache = { expire: 0, valeur: null };
   dernierBon = null;
   veilleSuivante = 0;
+  cacheFlous = { expire: 0, valeur: {} };
+  flousBons = null;
 }
 
 /** active, expiree ou revoquee. */
@@ -563,6 +667,7 @@ function vue(id, p, fiche = {}, c = {}) {
     cree: fiche.cree || null, change: fiche.change || null,
     connexions: c.n || 0, derniere: c.derniere || null, sept: recentes.filter(([x]) => x > t - 7 * 24 * 3600).length,
     recentes: recentes.slice(-10).reverse(),
+    biens: p.biens ?? null,
   };
 }
 
@@ -605,16 +710,26 @@ export async function etatCommun(env) {
 }
 
 export const relevantDesPersonnes = (route) => route === "/personnes"
-  || /^\/personnes\/(?:[0-9a-f]{12}(?:\/mot-de-passe)?|commun\/[a-z]+)$/.test(route);
+  || /^\/personnes\/(?:[0-9a-f]{12}(?:\/mot-de-passe|\/biens\/[a-z0-9-]{1,120})?|commun\/[a-z]+|flous)$/.test(route);
 
 // Ce qu'Alix peut changer d'un accès : prolonger (une échéance), révoquer.
 const PAR_ALIX = new Set(["echeance", "revoque"]);
 
-/** Les routes de la gestion. `json` vient de serveur.mjs, passé par actions.mjs (pas d'import circulaire). */
-export async function personnesRoute(request, env, route, session, json, { attendre = () => {} } = {}) {
+/** Les routes de la gestion. `json` vient de serveur.mjs, passé par actions.mjs (pas d'import circulaire).
+ *  `assurerMotsDePasse(p)` (actions.mjs, qui lit les annonces) donne un mot de passe de verrou aux biens que la
+ *  personne ouvre par mot de passe ; au mieux : la règle est écrite même s'il échoue, et le bien reste fermé. */
+export async function personnesRoute(request, env, route, session, json, { attendre = () => {}, assurerMotsDePasse = null } = {}) {
   if (session.role !== "admin") return json({ erreur: "Réservé à l'administrateur de l'agence." }, 403);
   const alix = session.via === "alix";
   const dansLaGestion = () => json({ erreur: "Cela se fait dans la gestion." }, 403);
+  const assurer = async (p) => {
+    if (!assurerMotsDePasse) return;
+    try {
+      await assurerMotsDePasse(p);
+    } catch (e) {
+      console.error("mots de passe des biens réservés", e.message);
+    }
+  };
   const methode = request.method;
   try {
     const { valeur: avant, etag } = await lireEtat(env);
@@ -664,6 +779,55 @@ export async function personnesRoute(request, env, route, session, json, { atten
       else apres.commun[site] = false;
       await ecrirePersonnes(env, apres, etag);
       return json({ ok: true, site, actif: corps.actif });
+    }
+
+    // Les vignettes floues des photos de carte, calculées dans le navigateur de Greg : jamais par Alix.
+    if (route === "/personnes/flous" && methode === "PUT") {
+      if (alix) return dansLaGestion();
+      const entrees = Object.entries(corps.flous && typeof corps.flous === "object" && !Array.isArray(corps.flous) ? corps.flous : {});
+      if (!entrees.length || entrees.length > MAX_FLOUS
+        || entrees.some(([nom, uri]) => !NOM_IMAGE.test(nom) || typeof uri !== "string" || !DATA_FLOU.test(uri))) {
+        return json({ erreur: "Vignettes illisibles." }, 400);
+      }
+      let apres = null;
+      // Les plus anciennes partent au-delà de 2 000 ; une vignette refaite passe en dernier.
+      const ecrit = await modifierJson(env, CLE_FLOUS, (toutes) => {
+        const neuves = { ...flousPropres(toutes) };
+        for (const [nom, uri] of entrees) {
+          delete neuves[nom];
+          neuves[nom] = uri;
+        }
+        apres = Object.fromEntries(Object.entries(neuves).slice(-MAX_FLOUS));
+        return apres;
+      });
+      if (!ecrit) throw conflit();
+      cacheFlous = { expire: Date.now() + DUREE_CACHE, valeur: apres };
+      flousBons = apres;
+      return json({ ok: true });
+    }
+
+    // Un bien, pour une personne : ouvert, bloqué, ou retiré de la liste (il suit « autres »). Par la gestion et par
+    // Alix. Une personne qui ouvrait tout et reçoit un blocage garde tout le reste ouvert.
+    const unBien = /^\/personnes\/([0-9a-f]{12})\/biens\/([a-z0-9-]{1,120})$/.exec(route);
+    if (unBien && methode === "PUT") {
+      const [, id, slug] = unBien;
+      const p = avant.personnes[id];
+      if (!p) return json({ erreur: "Accès introuvable." }, 404);
+      const regle = corps.regle === null ? null : regleSaisie(corps.regle);
+      if (!("regle" in corps) || (corps.regle !== null && !regle)) return json({ erreur: "Le réglage du bien est illisible." }, 400);
+      let neuve = p;
+      if (p.biens || (regle !== null && regle !== "ouvert")) {
+        const liste = { ...(p.biens?.liste || {}) };
+        if (regle === null) delete liste[slug];
+        else liste[slug] = regle;
+        if (Object.keys(liste).length > MAX_BIENS) return json({ erreur: "Trop de biens dans la liste." }, 409);
+        neuve = { ...p, biens: { autres: p.biens?.autres || "ouvert", liste } };
+        await ecrirePersonnes(env, { ...avant, personnes: { ...avant.personnes, [id]: neuve } }, etag);
+      }
+      if (ouvreParMotDePasse(regleDuBien(neuve, slug))) await assurer(neuve);
+      const fiche = ((await FICHES.lire(env)) || {})[id];
+      const connexions = await lireConnexions(env);
+      return json({ ok: true, personne: vue(id, neuve, ranger(fiche, neuve), (connexions || {})[id]) });
     }
 
     if (route === "/personnes" && methode === "POST") {
@@ -768,6 +932,13 @@ export async function personnesRoute(request, env, route, session, json, { atten
           change.attenteIdentifiant = { identifiant: normaliserIdentifiant(corps.identifiant), ident };
         }
       }
+      // Les biens qu'elle ouvre (Greg, 09.12.2026) : tout (null), ou une liste. Ses sessions restent ouvertes : les sites
+      // relisent la règle à chaque page (dix secondes de cache au plus).
+      if ("biens" in corps) {
+        const { biens, erreur } = biensSaisis(corps.biens);
+        if (erreur) return json({ erreur }, 400);
+        neuve.biens = biens;
+      }
       // Révoquer ou rétablir change la version : les sessions ouvertes avant se ferment, même rétablies.
       if (typeof corps.revoque === "boolean" && corps.revoque !== !!p.revoque) {
         neuve.revoque = corps.revoque ? maintenant() : null;
@@ -788,6 +959,7 @@ export async function personnesRoute(request, env, route, session, json, { atten
         });
       }
       await ecrirePersonnes(env, { ...avant, personnes: { ...avant.personnes, [id]: neuve } }, etag);
+      if ("biens" in corps && demandeUnMotDePasse(neuve.biens)) await assurer(neuve);
       fiche = fiche || ((await FICHES.lire(env)) || {})[id];
       const connexions = await lireConnexions(env);
       return json({ ok: true, personne: vue(id, neuve, ranger(fiche, neuve), (connexions || {})[id]) });

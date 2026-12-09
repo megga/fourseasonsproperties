@@ -83,5 +83,62 @@ const habille = (/\ndef habille\(([^]*?)\n\n\n/.exec(script) || [])[1] || "";
 cas("la grille et les fiches des trois sites chargent le script", habille.includes("src=SCRIPT_PHOTOS") && script.includes('SCRIPT_PHOTOS = "/js/myproperties-photos.js"'));
 cas("et le déploiement s'arrête s'il manque à une page", script.includes("les photos n'y sont pas protégées"));
 
+// Le manifeste des biens par accès (Greg, 9.12.2026) : cadenas/biens.json, que le worker lit pour savoir à quel bien
+// appartient une photo. Écrit par scripts/myproperties-site-marbella.py sur de faux biens (bs4 remplacé : la fonction
+// n'en a pas besoin, et la CI des essais ne l'installe pas).
+console.log("Le manifeste des biens (cadenas/biens.json)");
+const photo = (...noms) => noms.map((n) => [n, ""]);
+const OBJETS = {
+  annonces: [
+    { slug: "cologny-villa", localite_slug: "cologny", carte: "cologny-villa-card.jpg", photos: photo("cologny-villa-01.jpg", "cologny-villa-02.jpg") },
+    { slug: "geneve-attique", localite_slug: "geneve", photos: photo("geneve-attique-01.jpg", "geneve-attique-02.jpg") },
+    { slug: "geneve-confidentiel", localite_slug: "geneve", prive: true, photos: photo("geneve-confidentiel-01.jpg") },
+    { slug: "geneve-sans-photo", localite_slug: "geneve", photos: [] },
+    { slug: "marbella-villa", localite_slug: "marbella", photos: photo("marbella-villa-01.jpg") },
+  ],
+  masquees: [
+    { slug: "troinex-loft", localite_slug: "troinex", photos: photo("troinex-loft-01.jpg") },
+    { slug: "cologny-parc", localite_slug: "cologny", prive: true, photos: photo("cologny-parc-01.jpg") },
+    { slug: "geneve-archive", localite_slug: "geneve", archivee: true, photos: photo("geneve-archive-01.jpg") },
+  ],
+};
+const MANIFESTE = `
+import importlib.util, json, os, sys, tempfile, types
+script, objets = sys.argv[1], sys.argv[2]
+sys.modules["bs4"] = types.SimpleNamespace(BeautifulSoup=None)
+sortie = {}
+with tempfile.TemporaryDirectory() as tmp:
+    os.makedirs(os.path.join(tmp, "config"))
+    open(os.path.join(tmp, "config", "myproperties-objets.json"), "w").write(objets)
+    for destination in ("suisse", "marbella"):
+        sys.argv = [script, os.path.join(tmp, destination), "--destination", destination, "--hors-ligne"]
+        spec = importlib.util.spec_from_file_location("site_" + destination, script)
+        SITE = importlib.util.module_from_spec(spec); spec.loader.exec_module(SITE)
+        SITE.CONFIG = os.path.join(tmp, "config")
+        SITE.biens_par_photo()
+        texte = open(os.path.join(tmp, destination, "cadenas", "biens.json"), encoding="utf-8").read()
+        SITE.biens_par_photo()
+        sortie[destination] = {"texte": texte, "stable": texte == open(os.path.join(tmp, destination, "cadenas", "biens.json"), encoding="utf-8").read()}
+print(json.dumps(sortie))
+`;
+const manifestes = JSON.parse(execFileSync(process.env.PYTHON || "python3",
+  ["-c", MANIFESTE, path.join(RACINE, "scripts", "myproperties-site-marbella.py"), JSON.stringify(OBJETS)], { encoding: "utf8" }));
+const geneve = JSON.parse(manifestes.suisse.texte);
+const marbella = JSON.parse(manifestes.marbella.texte);
+cas("Genève : chaque photo d'un bien affiché est rattachée à son bien",
+  JSON.stringify(geneve.photos["cologny-villa-02.jpg"]) === '["cologny-villa"]' && JSON.stringify(geneve.photos["geneve-attique-02.jpg"]) === '["geneve-attique"]');
+cas("l'image de la carte : annonce.carte, rattachée elle aussi au bien", geneve.cartes["cologny-villa"] === "cologny-villa-card.jpg"
+  && JSON.stringify(geneve.photos["cologny-villa-card.jpg"]) === '["cologny-villa"]');
+cas("sans annonce.carte, la première photo", geneve.cartes["geneve-attique"] === "geneve-attique-01.jpg");
+cas("un bien masqué y est, photos et carte", geneve.cartes["troinex-loft"] === "troinex-loft-01.jpg" && !!geneve.photos["troinex-loft-01.jpg"]);
+cas("ni mandat hors marché (affiché ou masqué), ni archivé, ni bien sans photo",
+  !["geneve-confidentiel", "cologny-parc", "geneve-archive", "geneve-sans-photo"].some((s) => s in geneve.cartes)
+  && !["geneve-confidentiel-01.jpg", "cologny-parc-01.jpg", "geneve-archive-01.jpg"].some((n) => n in geneve.photos));
+cas("chaque site n'a que ses biens", !("marbella-villa" in geneve.cartes)
+  && JSON.stringify(Object.keys(marbella.cartes)) === '["marbella-villa"]' && JSON.stringify(Object.keys(marbella.photos)) === '["marbella-villa-01.jpg"]');
+cas("clés triées, même fichier d'une construction à l'autre", manifestes.suisse.stable && manifestes.marbella.stable
+  && JSON.stringify(Object.keys(geneve.cartes)) === JSON.stringify(Object.keys(geneve.cartes).sort())
+  && manifestes.suisse.texte.indexOf('"cartes"') < manifestes.suisse.texte.indexOf('"photos"'));
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

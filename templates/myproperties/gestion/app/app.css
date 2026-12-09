@@ -170,6 +170,39 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .rech-actions .btn{height:38px;padding:0 var(--e2)}
 /* Les gestes d'un accès (app/acces.js) passent à la ligne sur téléphone. */
 .acces-actions{flex-wrap:wrap}
+/* La fenêtre Biens d'un accès (app/acces.js, 09.12.2026) : l'en-tête et le pied restent, la liste défile seule. */
+.fenetre.fenetre-biens:has(#biens-liste){max-width:760px}
+.biens-tete{display:flex;align-items:center;justify-content:space-between;gap:var(--e1) var(--e2);flex-wrap:wrap}
+.biens-tete .sous{margin-top:0}
+.biens-tout{display:flex;gap:var(--e1);flex-wrap:wrap}
+.biens-tout .btn{height:36px;padding:0 14px;font-size:var(--t-13)}
+.biens-liste{max-height:min(48vh,480px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
+.biens-site{font-size:var(--t-13);font-weight:500;color:var(--gris);padding:var(--e2) 0 var(--e1)}
+.biens-site:first-child{padding-top:0}
+.biens-rien{padding:var(--e1) 0}
+.bien-acces{display:flex;flex-direction:column;gap:10px;padding:12px 0}
+.bien-acces:first-child{padding-top:0}
+.bien-acces-tete{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--e2);align-items:center}
+.bien-acces-tete:not(:has(.bien-acces-photo)){grid-template-columns:minmax(0,1fr) auto}
+.bien-acces-photo{position:relative;overflow:hidden;width:64px;height:48px;border-radius:8px;flex:none;background:var(--fond-photo)}
+.bien-acces-texte{min-width:0}
+.bien-acces-titre{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bien-acces-texte .sous{margin-top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bien-acces-reglages{display:flex;flex-direction:column;gap:var(--e1);padding-left:80px}
+@media (max-width:560px){
+  .bien-acces-tete{grid-template-columns:auto minmax(0,1fr)}
+  .bien-acces-tete:not(:has(.bien-acces-photo)){grid-template-columns:minmax(0,1fr)}
+  .bien-acces-photo{width:56px;height:42px}
+  .bien-acces-tete .choix-groupe{grid-column:1 / -1}
+  .bien-acces-reglages{padding-left:0}
+}
+/* Sur téléphone, la fenêtre Biens prend la hauteur de l'écran au-dessus de la barre du bas ; la liste prend le reste. */
+.fenetre-biens:has(#biens-liste) .f-champs{flex:1 1 auto;min-height:0;grid-template-rows:auto auto minmax(0,1fr)}
+@media (max-width:560px){
+  .voile:has(.fenetre-biens #biens-liste){padding-bottom:calc(var(--e2) + 64px + env(safe-area-inset-bottom,0px))}
+  .fenetre-biens:has(#biens-liste){height:100%}
+  .fenetre-biens .biens-liste{max-height:none;min-height:0}
+}
 
 .voile{position:fixed;inset:0;z-index:50;background:var(--voile);display:flex;align-items:center;justify-content:center;padding:var(--e3) max(16px,env(safe-area-inset-right,0px)) var(--e3) max(16px,env(safe-area-inset-left,0px))}
 .fenetre{width:100%;max-width:560px;max-height:100%;overflow:auto;background:var(--blanc);border-radius:18px;box-shadow:0 30px 80px rgba(12,24,54,.3);display:flex;flex-direction:column}
