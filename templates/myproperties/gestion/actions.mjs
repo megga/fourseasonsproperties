@@ -40,6 +40,7 @@
 //   PUT    /api/gestion/annonces/<slug>/acces     {prive, motDePasse} → bien privé ou public, son mot de passe
 //   …/clients, …/annonces/<slug>/prive            recherches des clients, propriétaire et partage (gestion/clients.mjs)
 //   …/personnes                                   les accès nominatifs aux trois sites (gestion/personnes.mjs)
+//   …/partenaires                                 le carnet des partenaires de Greg (gestion/partenaires.mjs)
 //
 // Les mots de passe : Alix lit celui d'un bien privé, pour le courtier du bien
 // ou un admin, afin de le joindre au message à transférer à un client ; depuis
@@ -71,6 +72,7 @@ import { traduire } from "./traduction.mjs";
 import { videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
 import { clientsRoute, oublierProprietaire, relevantDesClients } from "./clients.mjs";
+import { partenairesRoute, relevantDesPartenaires } from "./partenaires.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
 import { etatCommun, personnesRoute, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
@@ -110,6 +112,8 @@ export async function actions(request, env, route, config, session, github, atte
 
   // Les recherches des clients, le propriétaire et le partage d'un bien : privés, chiffrés dans R2 (gestion/clients.mjs).
   if (relevantDesClients(route)) return clientsRoute(request, env, route, config, session, github);
+  // Les partenaires de Greg, à part des clients : dans la même base D1 que les recherches (gestion/partenaires.mjs).
+  if (relevantDesPartenaires(route)) return partenairesRoute(request, env, route, session);
   // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
   if (relevantDAlix(route)) return alixRoute(request, env, route, session);
   // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).

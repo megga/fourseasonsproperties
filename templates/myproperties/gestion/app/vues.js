@@ -1,4 +1,11 @@
 /* Navigation */
+// Les deux carnets sous Contacts (Greg, vocal du 09.12.2026) : les clients (les recherches) et les partenaires.
+const CARNETS = [["recherches", "Clients", RECHERCHES], ["partenaires", "Partenaires", PARTENAIRES]];
+// Sans le menu de gauche (téléphone, tablette), le choix du carnet en tête de la vue, comme les sites du portefeuille.
+const choixCarnet = () => `<div class="choix-groupe carnets" role="group" aria-label="Contacts">${CARNETS.map(([k, nom, l]) => `<button type="button" data-a="aller" data-v="${k}" aria-pressed="${S.vue === k}">${nom}<sup class="num">${l.length}</sup></button>`).join("")}</div>`;
+// Le grand titre : « Contacts » avec les pastilles (téléphone, tablette), le nom du carnet sans elles (ordinateur). L'un
+// des deux mots est caché (display:none, app.css) : les lecteurs d'écran n'en lisent qu'un.
+const titreCarnet = (nom) => `<span class="titre-carnets">Contacts</span><span class="titre-carnet">${nom}</span>`;
 const ICONES = { portefeuille: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', recherches: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', alix: '<path d="M4 5h16v11H9l-5 4z"/>', reglages: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', plus: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>' };
 function rendreNav() {
   $("#version").textContent = VERSIONS[0].numero;
@@ -9,14 +16,14 @@ function rendreNav() {
     <button type="button" data-a="aller-site" data-v="tous"${cur(v === "portefeuille" && S.site === "tous" && !onglet)}><span class="barre-active"></span>Portefeuille<sup class="num">${n("tous")}</sup></button>
     ${SITES.map(([s, nom]) => `<button type="button" class="sous" data-a="aller-site" data-v="${s}"${cur(v === "portefeuille" && S.site === s && !onglet)}><span class="barre-active"></span>${nom}<sup class="num">${n(s)}</sup></button>`).join("")}
     ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" data-a="aller-statut" data-v="${k}"${cur(onglet && S.statut === k)}><span class="barre-active"></span>${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
-    <div class="nav-tete">Clients</div>
-    <button type="button" data-a="aller" data-v="recherches"${cur(v === "recherches")}><span class="barre-active"></span>Contacts<sup class="num">${RECHERCHES.length}</sup></button>
+    <button type="button" class="nav-groupe" data-a="aller" data-v="recherches"><span class="barre-active"></span>Contacts</button>
+    ${CARNETS.map(([k, nom, l]) => `<button type="button" class="sous" data-a="aller" data-v="${k}"${cur(v === k)}><span class="barre-active"></span>${nom}<sup class="num">${l.length}</sup></button>`).join("")}
     <div class="nav-tete">Alix</div>
     <button type="button" data-a="aller" data-v="alix"${cur(v === "alix")}><span class="barre-active"></span>Activité</button>
     <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>
     ${REGLAGES.admin ? `<div class="nav-tete">Sites</div>
     <button type="button" data-a="aller" data-v="acces"${cur(v === "acces")}><span class="barre-active"></span>Accès</button>` : ""}`;
-  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["plus", "Plus", "plus", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "plus" && ["parametres", "versions", "acces"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
+  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["plus", "Plus", "plus", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
 }
 
 /* Portefeuille */
@@ -159,9 +166,9 @@ function vueRecherches() {
   const ouvert = RECHERCHES.find((r) => r.id === S.ouverte);
   if (ouvert) return `<button type="button" class="retour" data-a="c-retour">← Contacts</button>
     <div class="contacts-tete"><h1 class="titre-page titre-contact">${esc(ouvert.nom)}</h1>${puceContact(ouvert)}</div>
-    <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${contactOuvert(ouvert)}`;
+    <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${blocNotes("contact", ouvert.id, ouvert.brut?.notes)}${contactOuvert(ouvert)}`;
   const f = filtreContacts(), nb = (k) => RECHERCHES.filter((r) => dansFiltre(r, k)).length;
-  return `<div class="contacts-tete"><h1 class="titre-page"><em>Contacts</em></h1><button type="button" class="btn contacts-nouveau" data-a="recherche-form" aria-label="Nouveau contact"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
+  return `${choixCarnet()}<div class="contacts-tete"><h1 class="titre-page"><em>${titreCarnet("Clients")}</em></h1><button type="button" class="btn contacts-nouveau" data-a="recherche-form" aria-label="Nouveau contact"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
   ${RECHERCHES.length ? `<div class="contacts-q-ligne"><input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher" aria-label="Chercher un contact"><button type="button" class="btn btn-blanc contacts-trier" data-a="c-trier">Trier</button></div>
   <div class="contacts-barre"><div class="choix-groupe contacts-filtres"${S.contacts.q ? " hidden" : ""}>${FILTRES_CONTACTS.filter(([k]) => k === f || nb(k)).map(([k, l]) => `<button type="button" data-a="c-filtre" data-v="${k}" aria-pressed="${f === k}">${l} <span class="num">${nb(k)}</span></button>`).join("")}</div>
   <select id="contacts-tri" class="contacts-tri" aria-label="Trier">${options(S.contacts.tri, TRIS_CONTACTS)}</select></div>
@@ -182,7 +189,7 @@ function puceContact(r) {
 function ligneContact(r) {
   return `<div class="rech-item contact"><button type="button" class="rech-tete" data-a="c-ouvrir" data-v="${r.id}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(phraseContact(r))}</span></span>${puceContact(r)}</button></div>`;
 }
-// Un contact ouvert : quatre faits ; le reste derrière « Tout voir ».
+// Un contact ouvert : quatre faits ; le reste derrière « Tout voir ». Ses notes sont au-dessus (blocNotes).
 function contactOuvert(r) {
   const c = r.brut?.criteres || {}, cl = r.brut?.client || {}, biens = BIENS.filter((b) => correspond(r, b)), tout = S.contacts.tout === r.id;
   const qui = [cl.telephone, cl.direct === false && cl.apporteur ? "envoyé par " + cl.apporteur : ""].filter(Boolean).join(", ");
@@ -199,7 +206,7 @@ function contactOuvert(r) {
         ["Indispensable", (c.indispensables || []).join(", ")], ["Refuse", (c.redhibitoires || []).join(", ")],
         ["Délai", ({ immediat: "Immédiat", "3-mois": "3 mois", "6-mois": "6 mois", flexible: "Flexible" }[c.delai] || "") + (c.delai === "flexible" && c.delaiAvant ? ", avant le " + dateLongue(c.delaiAvant) : "")],
         ["Financement", { confirme: "Confirmé", "a-confirmer": "À confirmer" }[c.financement] || ""], ["Off-market", c.offMarket === true ? "Oui" : c.offMarket === false ? "Non" : ""],
-        ["E-mail", cl.email || ""], ["Dernier contact", r.brut?.suivi?.dernierContact ? dateLongue(r.brut.suivi.dernierContact) : ""], ["Notes", r.brut?.notes || ""]]
+        ["E-mail", cl.email || ""], ["Dernier contact", r.brut?.suivi?.dernierContact ? dateLongue(r.brut.suivi.dernierContact) : ""]]
         .map(([l, v]) => fait(l, String(v))).join("")}
       ${r.envois.map((e) => `<div class="contact-envoi"><span class="lab">Envoyé le ${dateLongue(e.envoye)}</span><span class="val">${esc(e.reference || e.slug)}${e.retour ? `, « ${esc(e.retour)} »` : ""}</span></div>`).join("")}
       ${biens.map((b) => `<button type="button" class="rech-bien" data-a="ouvrir" data-v="${b.slug}"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0;flex:1"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(prixTexte(b))}</span></span>${etatPuce(b)}</button>`).join("")}
@@ -211,6 +218,39 @@ function contactOuvert(r) {
       <span class="sous">${[envois, biens.length ? pluriel(biens.length, "bien correspond", "biens correspondent") : ""].filter(Boolean).join(", ")}</span>
       <button type="button" class="lien-tout" data-a="c-tout" data-v="${r.id}" aria-expanded="${tout}">${tout ? "Moins" : "Tout voir"}</button></div>
     ${details}</div>`;
+}
+// Les notes d'un client ou d'un partenaire, écrites dans sa fiche (Greg et Julien, 09.12.2026) : toujours là, même vides,
+// enregistrées seules à la sortie du champ et après une pause de frappe (brouillons.js, notes de la fiche).
+const blocNotes = (carnet, id, texte) => `<div class="fiche-notes"><div class="fiche-notes-tete"><label for="notes-fiche">Notes</label><span class="notes-etat" id="notes-etat" role="status"></span></div>
+  <textarea class="saisie" id="notes-fiche" data-carnet="${carnet}" data-id="${id}" rows="1" placeholder="Ajouter une note">${esc(texte || "")}</textarea></div>`;
+/* Partenaires : le carnet de ceux avec qui Greg travaille, dessiné comme les clients. */
+function vuePartenaires() {
+  const ouvert = PARTENAIRES.find((p) => p.id === S.partenaires.ouvert);
+  if (ouvert) {
+    const fait = (lab, val) => (val ? `<div><span class="lab">${lab}</span><span class="val">${esc(val)}</span></div>` : "");
+    const societe = ouvert.affiche !== ouvert.societe ? ouvert.societe : "";
+    // Dans l'ordre du formulaire ; les notes sont au-dessus (blocNotes).
+    const faits = fait("E-mail", ouvert.email) + fait("Téléphone", ouvert.telephone);
+    return `<button type="button" class="retour" data-a="pt-retour">← Partenaires</button>
+    <div class="contacts-tete"><h1 class="titre-page titre-contact">${esc(ouvert.affiche)}</h1></div>
+    ${societe ? `<div class="sous contact-phrase">${esc(societe)}</div>` : ""}${blocNotes("partenaire", ouvert.id, ouvert.notes)}
+    <div class="rech-corps contact-corps">
+      ${faits ? `<div class="contact-faits">${faits}</div>` : ""}
+      <div class="contact-pied"><button type="button" class="btn" data-a="pt-form" data-v="${ouvert.id}">Modifier</button><button type="button" class="btn btn-blanc" data-a="pt-suppr" data-v="${ouvert.id}">Supprimer</button></div>
+    </div>`;
+  }
+  return `${choixCarnet()}<div class="contacts-tete"><h1 class="titre-page"><em>${titreCarnet("Partenaires")}</em></h1><button type="button" class="btn contacts-nouveau" data-a="pt-form" aria-label="Nouveau partenaire"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
+  ${PARTENAIRES.length ? `<div class="contacts-q-ligne"><input class="saisie contacts-q" id="partenaires-q" type="search" value="${esc(S.partenaires.q)}" placeholder="Chercher" aria-label="Chercher un partenaire"><button type="button" class="btn btn-blanc contacts-trier" data-a="pt-trier">Trier</button></div>
+  <div class="contacts-barre"><select id="partenaires-tri" class="contacts-tri" aria-label="Trier">${options(S.partenaires.tri, TRIS_CONTACTS)}</select></div>
+  <div id="partenaires-liste">${listePartenaires()}</div>` : '<div class="vide">Aucun partenaire.</div>'}`;
+}
+const afficherPartenaires = () => { const n = partenairesVisibles().length; return n ? `Afficher ${pluriel(n, "partenaire", "partenaires")}` : "Aucun partenaire"; };
+// 30 lignes à la fois, puis « Voir les suivants », comme les clients.
+function listePartenaires() {
+  const tous = partenairesVisibles(), vus = tous.slice(0, S.partenaires.n), reste = tous.length - vus.length;
+  if (!tous.length) return '<div class="vide">Aucun partenaire ne correspond.</div>';
+  return vus.map((p) => `<div class="rech-item contact partenaire"><button type="button" class="rech-tete" data-a="pt-ouvrir" data-v="${p.id}"><span style="min-width:0"><span class="rech-nom">${esc(p.affiche)}</span>${p.affiche !== p.societe && p.societe ? `<span class="sous">${esc(p.societe)}</span>` : ""}</span></button></div>`).join("")
+    + (reste ? `<button type="button" class="contacts-suite" data-a="pt-plus">Voir les ${Math.min(reste, 30)} suivants</button>` : "");
 }
 // L'activité d'Alix : qui lui a écrit, lu sur le socle MEGGA par le serveur (gestion/alix.mjs), administrateur seulement.
 const JOURNAL = { jours: "", donnees: null, erreur: "", ouvert: null };

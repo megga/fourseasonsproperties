@@ -218,6 +218,51 @@ try {
   if (ciblesAcces.length) console.log("       " + ciblesAcces.join(" | "));
   await page.tap('#bas [data-v="portefeuille"]');
 
+  // Les partenaires (Greg, 09.12.2026) : sans menu de gauche, Clients et Partenaires en tête des Contacts.
+  console.log("Les partenaires");
+  await page.tap('#bas [data-v="recherches"]');
+  cas("Contacts : Clients et Partenaires en tête, Clients choisi", await page.locator(".carnets").isVisible()
+    && (await page.getAttribute('.carnets [data-v="recherches"]', "aria-pressed")) === "true" && (await page.innerText("h1.titre-page")).trim() === "Contacts");
+  await page.tap('.carnets [data-v="partenaires"]');
+  cas("Partenaires d'un appui : le titre reste « Contacts », Contacts reste allumé en bas", (await page.innerText("h1.titre-page")).trim() === "Contacts"
+    && (await page.getAttribute('#bas [data-v="recherches"]', "aria-current")) === "page");
+  await page.tap('.contacts-tete [data-a="pt-form"]');
+  await page.fill("#pt-prenom", "Nadia"); await page.fill("#pt-nom", "Keller"); await page.fill("#pt-societe", "Keller Avocats");
+  await page.tap('#voile [data-a="pt-ok"]');
+  await page.waitForSelector(".titre-contact");
+  cas("un partenaire se crée au doigt", (await page.textContent("h1.titre-page")).trim() === "Nadia Keller" && (await page.textContent(".contact-phrase")).trim() === "Keller Avocats");
+  const ciblesFichePartenaire = await petites("#vue .contact-pied");
+  await page.tap('[data-a="pt-retour"]');
+  await page.waitForSelector(".partenaire");
+  // Une ligne sans société (une seule ligne de texte) garde une cible de 44 px.
+  await page.tap('.contacts-tete [data-a="pt-form"]');
+  await page.fill("#pt-societe", "Zénith Conseil");
+  await page.tap('#voile [data-a="pt-ok"]');
+  await page.waitForSelector(".titre-contact");
+  cas("une fiche avec seulement une société : pas de bloc de faits vide", (await page.innerText("h1.titre-page")).trim() === "Zénith Conseil"
+    && await page.locator(".contact-faits").count() === 0 && await page.locator(".contact-phrase").count() === 0);
+  // Les notes s'écrivent dans la fiche, au doigt aussi : une cible d'au moins 44 px, rien ne déborde, même longue.
+  await page.tap("#notes-fiche");
+  await page.fill("#notes-fiche", "De la part de Maître Rochat, notaire à Genève, qui suit aussi la succession de la famille\nRappeler lundi");
+  await page.waitForFunction(() => document.querySelector("#notes-etat")?.textContent === "Enregistré", null, { timeout: 6000 });
+  const zone = await page.evaluate(() => { const t = document.querySelector("#notes-fiche"), b = t.getBoundingClientRect(); return { h: b.height, droite: b.right, plein: t.scrollHeight <= t.clientHeight + 1 }; });
+  cas("Notes dans la fiche au téléphone : 44 px au moins, tout le texte visible, rien ne déborde", zone.h >= 44 && zone.plein && zone.droite <= 390
+    && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+  await page.tap('[data-a="pt-retour"]');
+  await page.waitForSelector(".partenaire");
+  const ligneSeule = await page.evaluate(() => { const b = [...document.querySelectorAll('.partenaire [data-a="pt-ouvrir"]')].find((x) => x.textContent.trim() === "Zénith Conseil").getBoundingClientRect(); return b.height; });
+  const minimum = await page.evaluate(() => getComputedStyle(document.querySelector(".partenaire .rech-tete")).minHeight);
+  cas("une ligne de partenaire sur une seule ligne de texte : 44 px de haut au moins", ligneSeule >= 44 && minimum === "44px");
+  cas("le tri dans la feuille « Trier », comme les clients", await page.locator(".contacts-trier").isVisible() && !(await page.locator(".contacts-barre .deroulant").isVisible()));
+  await page.tap(".contacts-trier");
+  await page.tap("#voile .deroulant"); await page.tap('.menu-deroulant .sugg[data-valeur="alpha"]');
+  cas("la feuille trie, et dit combien de partenaires", (await page.evaluate(() => S.partenaires.tri)) === "alpha" && (await page.textContent("#pt-tri-ok")).trim() === "Afficher 2 partenaires");
+  await page.tap("#pt-tri-ok");
+  const ciblesPartenaires = [...await petites("#vue"), ...ciblesFichePartenaire];
+  cas("Partenaires : rien ne déborde, aucune cible sous 44 px", !ciblesPartenaires.length && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+  if (ciblesPartenaires.length) console.log("       " + ciblesPartenaires.join(" | "));
+  await page.tap('#bas [data-v="portefeuille"]');
+
   // L'iPhone couché (Greg, 26.11.2026) : le haut ne mange plus l'écran, une carte y tient.
   console.log("L'iPhone couché");
   await page.setViewportSize({ width: 852, height: 393 });

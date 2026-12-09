@@ -169,6 +169,7 @@ try {
       await mesurer("fermer", () => A.fermer()),
       await mesurer("retour", () => A.retour()),
       await mesurer("Recherches", () => A.aller("recherches")),
+      await mesurer("Partenaires", () => A.aller("partenaires")),
       await mesurer("Paramètres", () => A.aller("parametres")),
       await mesurer("Nouvelle annonce", () => A.creer()),
       await mesurer("fermer", () => A.fermer()),
@@ -515,6 +516,158 @@ try {
   await page.reload(); await pret();
   await page.waitForFunction(() => !Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")), null, { timeout: 5000 }).catch(() => {});
   cas("au chargement, les brouillons de plus de 24 heures et d'un autre compte s'effacent", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
+  // Les notes d'une fiche (client ou partenaire) : on tape, on quitte le champ, on recharge, la note est là.
+  async function notesFiche(carnet, id, rouvrir, serveur) {
+    const nom = carnet === "contact" ? "client" : "partenaire";
+    const t = page.locator("#vue #notes-fiche");
+    cas(`${nom} : Notes dans la fiche, même vide, juste sous le nom`, await t.isVisible() && (await t.getAttribute("placeholder")) === "Ajouter une note"
+      && (await page.textContent(".fiche-notes label")).trim() === "Notes"
+      && await page.evaluate(() => { const n = document.querySelector(".fiche-notes"); const f = document.querySelector("#vue .contact-faits"); return !f || (n.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }));
+    await page.locator("#toast").waitFor({ state: "hidden", timeout: 8000 });
+    await t.click(); await t.fill("De la part de Maître Rochat\nRappeler lundi");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.querySelector("#notes-etat")?.textContent === "Enregistré");
+    cas(`${nom} : à la sortie du champ, enregistrée, « Enregistré » près du libellé, sans toast`, (await serveur()) === "De la part de Maître Rochat\nRappeler lundi"
+      && !(await page.locator("#toast").isVisible().catch(() => false)));
+    await page.waitForFunction(() => !document.querySelector("#notes-etat")?.textContent, null, { timeout: 4000 });
+    cas(`${nom} : « Enregistré » s'efface`, true);
+    await page.reload(); await page.waitForSelector("#nav");
+    await rouvrir();
+    await t.waitFor();
+    cas(`${nom} : après un rechargement, la note est là, sur plusieurs lignes`, (await t.inputValue()) === "De la part de Maître Rochat\nRappeler lundi"
+      && (await t.evaluate((e) => e.scrollHeight <= e.clientHeight + 1)));
+    // Une pause de frappe suffit.
+    await t.click(); await t.evaluate((e) => e.setSelectionRange(e.value.length, e.value.length)); await page.keyboard.type(" matin");
+    await page.waitForFunction(() => document.querySelector("#notes-etat")?.textContent === "Enregistré", null, { timeout: 5000 });
+    cas(`${nom} : après une pause de frappe, enregistrée sans quitter le champ`, (await serveur()).endsWith("lundi matin"));
+    // Un échec du serveur garde le texte, et le brouillon le protège.
+    await page.route("**/api/gestion/**", (r) => (r.request().method() === "PUT" ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Le serveur ne répond pas." }) }) : r.continue()));
+    await t.fill("Note qui échoue");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Le serveur ne répond pas"));
+    const garde = await page.evaluate((cle) => Object.entries(localStorage).some(([k, v]) => k.endsWith(":" + cle) && v.includes("Note qui échoue")), carnet + ":" + id);
+    cas(`${nom} : un échec du serveur montre l'erreur et garde le texte (et son brouillon)`, (await t.inputValue()) === "Note qui échoue" && !(await page.textContent("#notes-etat")) && garde);
+    await page.unroute("**/api/gestion/**");
+    await page.reload(); await page.waitForSelector("#nav");
+    await rouvrir();
+    await t.waitFor();
+    cas(`${nom} : rechargée après l'échec, la note tapée revient du brouillon`, (await t.inputValue()) === "Note qui échoue");
+    await t.fill("De la part de Maître Rochat\nRappeler lundi"); await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.querySelector("#notes-etat")?.textContent === "Enregistré");
+  }
+
+  console.log("Les notes des clients (Greg, 09.12.2026)");
+  await page.evaluate(() => A.aller("recherches"));
+  await page.click('.contacts-tete [data-a="recherche-form"]');
+  cas("Notes se voit dans le formulaire, sans « Plus de critères »", await page.locator("#r-notes").isVisible()
+    && (await page.getAttribute('[data-a="r-plus"]', "aria-expanded")) === "false");
+  await page.fill("#r-prenom", "Inès"); await page.fill("#r-nom", "Morel");
+  await page.fill("#r-notes", "Rappeler lundi");
+  await page.mouse.click(5, 5);
+  await page.locator("#voile").waitFor({ state: "hidden" });
+  await page.click('.contacts-tete [data-a="recherche-form"]');
+  cas("la note du formulaire est gardée en brouillon", (await page.inputValue("#r-notes")) === "Rappeler lundi");
+  await page.click('[data-a="recherche-ok"]');
+  await page.locator(".titre-contact").waitFor();
+  const morel = await page.evaluate(() => RECHERCHES.find((r) => r.nom === "Inès Morel"));
+  cas("enregistrée sans ouvrir « Plus de critères »", morel?.brut?.notes === "Rappeler lundi");
+  // Les notes s'écrivent dans la fiche (Julien, 09.12.2026 : « il faut que tu le rendes intuitif »).
+  await notesFiche("contact", morel.id, () => page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, morel.id),
+    async () => (await page.evaluate(() => fetch("/api/gestion/clients").then((r) => r.json()))).recherches.find((r) => r.id === morel.id).notes);
+  await page.click('[data-a="c-tout"]');
+  cas("client : les notes ne reviennent pas sous « Tout voir »", !(await page.textContent(".contact-tout")).includes("De la part de"));
+  await page.click('[data-a="c-retour"]');
+
+  console.log("Les partenaires (Greg, 09.12.2026)");
+  const nav = await page.evaluate(() => [...document.querySelectorAll("#nav > *")].map((e) => [e.className, e.textContent.replace(/\d+$/, "").trim()]));
+  const iContacts = nav.findIndex(([, t]) => t === "Contacts");
+  cas("à gauche : Contacts, puis Clients et Partenaires en petit, sans intertitre « Clients »", iContacts > 0
+    && nav[iContacts + 1][0] === "sous" && nav[iContacts + 1][1] === "Clients" && nav[iContacts + 2][0] === "sous" && nav[iContacts + 2][1] === "Partenaires"
+    && !nav.some(([c, t]) => c === "nav-tete" && t === "Clients"));
+  await page.click('#nav [data-v="partenaires"]');
+  cas("Partenaires : un carnet vide, sans la recherche des biens, le titre suit le carnet", (await page.innerText("h1.titre-page")).trim() === "Partenaires"
+    && (await page.textContent("#vue .vide")).trim() === "Aucun partenaire." && await page.locator(".barre").isHidden()
+    && (await page.getAttribute('#nav [data-v="partenaires"]', "aria-current")) === "page");
+  const nouveauPartenaire = async (champs) => {
+    await page.click('.contacts-tete [data-a="pt-form"]');
+    for (const [id, v] of Object.entries(champs)) await page.fill("#" + id, v);
+    await page.click('#voile [data-a="pt-ok"]');
+    await toast("Partenaire enregistré");
+  };
+  await page.click('.contacts-tete [data-a="pt-form"]');
+  cas("la fiche : Prénom, Nom, E-mail, Téléphone, Société et Notes", (await page.textContent("#f-titre")) === "Nouveau partenaire"
+    && JSON.stringify(await page.$$eval("#voile .f-champs label", (l) => l.map((x) => x.textContent))) === JSON.stringify(["Prénom", "Nom", "E-mail", "Téléphone", "Société", "Notes"]));
+  await page.fill("#pt-prenom", "Paul");
+  await page.click('#voile [data-a="pt-ok"]');
+  await toast("Indiquez le nom ou la société");
+  cas("sans nom ni société, rien ne part", !(await page.locator("#voile").isHidden()) && await page.evaluate(() => !PARTENAIRES.length));
+  await page.click('#voile [data-a="annuler-fen"]');
+  await page.click('.contacts-tete [data-a="pt-form"]');
+  cas("« Annuler » efface le brouillon du partenaire", (await page.inputValue("#pt-prenom")) === "");
+  await page.fill("#pt-prenom", "Alain"); await page.fill("#pt-nom", "Berset");
+  await page.mouse.click(5, 5);
+  await page.locator("#voile").waitFor({ state: "hidden" });
+  await page.click('.contacts-tete [data-a="pt-form"]');
+  cas("brouillon : fermée d'un clic à côté, la fiche rouvre avec sa saisie, rien au serveur", (await page.inputValue("#pt-nom")) === "Berset"
+    && await page.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith(":partenaire:nouveau"))) && !(await page.evaluate(() => PARTENAIRES.length)));
+  await page.fill("#pt-email", "Alain@Etude-Berset.ch"); await page.fill("#pt-tel", "+41 22 310 00 00"); await page.fill("#pt-societe", "Étude Berset");
+  await page.click('#voile [data-a="pt-ok"]');
+  await toast("Partenaire enregistré");
+  cas("enregistré : sa fiche courte, la société sous le nom, le brouillon effacé", (await page.textContent("h1.titre-page")).trim() === "Alain Berset"
+    && (await page.textContent(".contact-phrase")).trim() === "Étude Berset" && /\+41 22 310 00 00/.test(await page.textContent(".contact-faits"))
+    && /alain@etude-berset\.ch/.test(await page.textContent(".contact-faits"))
+    && !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
+  cas("rangé côté serveur, dans la base, pas dans le dépôt", D1.sqlite.prepare("SELECT COUNT(*) AS n FROM partenaires WHERE nom = 'Berset'").get().n === 1
+    && !JSON.stringify(donnees()).includes("Berset"));
+  await page.click('[data-a="pt-retour"]');
+  await page.locator(".partenaire").first().waitFor();
+  await nouveauPartenaire({ "pt-societe": "Zénith Conseil" });
+  await page.click('[data-a="pt-retour"]');
+  await page.locator(".partenaire").first().waitFor();
+  const premier = () => page.textContent(".partenaire .rech-nom");
+  cas("« Les plus récents » par défaut : le dernier ajouté d'abord", (await page.inputValue("#partenaires-tri")) === "recent" && (await premier()) === "Zénith Conseil");
+  await page.click(".contacts-barre .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="alpha"]');
+  cas("« Ordre alphabétique »", (await premier()) === "Alain Berset");
+  await page.click(".contacts-barre .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="recent"]');
+  await page.fill("#partenaires-q", "zenith");
+  cas("la recherche par nom", await page.locator(".partenaire").count() === 1 && (await premier()) === "Zénith Conseil");
+  await page.fill("#partenaires-q", "etude berset");
+  cas("la recherche par société", await page.locator(".partenaire").count() === 1 && (await premier()) === "Alain Berset");
+  await page.fill("#partenaires-q", "zzz");
+  cas("aucune correspondance", (await page.textContent("#partenaires-liste")).trim() === "Aucun partenaire ne correspond.");
+  await page.fill("#partenaires-q", "");
+  await page.click('.partenaire [data-a="pt-ouvrir"] >> text=Alain Berset');
+  await page.click('.contact-pied [data-a="pt-form"]');
+  cas("Modifier reprend ses champs", (await page.textContent("#f-titre")) === "Modifier le partenaire" && (await page.inputValue("#pt-societe")) === "Étude Berset");
+  await page.fill("#pt-tel", "+41 79 222 33 44");
+  await page.click('#voile [data-a="pt-ok"]');
+  await page.locator(".contact-faits", { hasText: "+41 79 222 33 44" }).waitFor({ timeout: 8000 });
+  cas("modifié : la fiche et le serveur suivent", /\+41 79 222 33 44/.test(await page.textContent(".contact-faits"))
+    && D1.sqlite.prepare("SELECT telephone FROM partenaires WHERE nom = 'Berset'").get().telephone === "+41 79 222 33 44");
+  const idAlain = await page.evaluate(() => S.partenaires.ouvert);
+  await notesFiche("partenaire", idAlain, () => page.evaluate((id) => { A.aller("partenaires"); A["pt-ouvrir"](id); }, idAlain),
+    async () => D1.sqlite.prepare("SELECT notes FROM partenaires WHERE id = ?").get(idAlain).notes);
+  await page.click('.contact-pied [data-a="pt-form"]');
+  cas("partenaire : Modifier montre la note de la fiche", (await page.inputValue("#pt-notes")) === "De la part de Maître Rochat\nRappeler lundi");
+  await page.click('#voile [data-a="annuler-fen"]');
+  await page.locator("#voile").waitFor({ state: "hidden" });
+  // Un brouillon laissé sur ce partenaire s'efface avec lui.
+  await page.click('.contact-pied [data-a="pt-form"]');
+  await page.fill("#pt-notes", "Brouillon à effacer");
+  await page.mouse.click(5, 5);
+  await page.locator("#voile").waitFor({ state: "hidden" });
+  const brouillonAvant = await page.evaluate((id) => Object.keys(localStorage).some((k) => k.endsWith(":partenaire:" + id)), idAlain);
+  await page.click('.contact-pied [data-a="pt-suppr"]');
+  cas("Supprimer demande confirmation", (await page.textContent("#f-titre")) === "Supprimer le partenaire ?");
+  await page.click('#voile [data-a="pt-suppr-ok"]');
+  await toast("Partenaire supprimé");
+  cas("supprimé : son brouillon s'efface avec lui", brouillonAvant && !(await page.evaluate((id) => Object.keys(localStorage).some((k) => k.endsWith(":partenaire:" + id)), idAlain)));
+  cas("supprimé : hors de la liste et de la base", (await page.innerText("h1.titre-page")).trim() === "Partenaires" && await page.locator(".partenaire").count() === 1
+    && D1.sqlite.prepare("SELECT COUNT(*) AS n FROM partenaires WHERE nom = 'Berset'").get().n === 0);
+  await page.click('#nav .sous[data-v="recherches"]');
+  cas("Clients : les recherches, inchangées, à part des partenaires, le titre suit le carnet", (await page.innerText("h1.titre-page")).trim() === "Clients"
+    && await page.locator(".contact").count() > 0 && !(await page.textContent("#contacts-liste")).includes("Zénith")
+    && (await page.getAttribute('#nav [data-v="recherches"].sous', "aria-current")) === "page");
   await page.evaluate(() => A.aller("recherches"));
   console.log("Les réglages et les paramètres d'Alix");
   await page.click('.rail-liens [data-a="reglages"]');

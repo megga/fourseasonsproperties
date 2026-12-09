@@ -40,12 +40,14 @@ const estOngletStatut = () => !!S.onglet && S.statut === S.onglet;
 // Les données vivantes : remplies par charger(), tenues à jour après chaque enregistrement.
 const BIENS = [];
 const RECHERCHES = [];
+// Les partenaires de Greg (vocal du 09.12.2026) : un carnet à part des clients, sous Contacts.
+const PARTENAIRES = [];
 let LIEUX = { geneve: [], dubai: [], marbella: [] };
 const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "", commun: true }, dubai: { ouvert: true, mdp: "", commun: true }, marbella: { ouvert: true, mdp: "", commun: true } }, cadenas: "", admin: false, verrous: { geneve: false, dubai: false, marbella: false } };
 const MOI = { role: "", via: "" };
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null, tri: "recent" } };
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null, tri: "recent" }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 
@@ -165,6 +167,15 @@ function contactsVisibles() {
   if (S.contacts.tri === "recent") return liste.sort((a, b) => b.cree.localeCompare(a.cree) || parNom(a, b));
   return liste.sort(parNom);
 }
+// Un partenaire du serveur (gestion/partenaires.mjs) : son nom affiché, prénom et nom, sinon sa société.
+const partenaireDepuis = (p) => ({ ...p, affiche: [p.prenom, p.nom].filter(Boolean).join(" ") || p.societe || "" });
+// La recherche par nom ou société ; le dernier ajouté d'abord, ou l'ordre alphabétique, comme les clients.
+function partenairesVisibles() {
+  const q = plat(S.partenaires.q.trim());
+  const liste = PARTENAIRES.filter((p) => !q || plat([p.prenom, p.nom, p.societe].join(" ")).includes(q));
+  const parNom = (a, b) => a.affiche.localeCompare(b.affiche, "fr");
+  return liste.sort(S.partenaires.tri === "recent" ? (a, b) => b.cree.localeCompare(a.cree) || parNom(a, b) : parNom);
+}
 // Une recherche correspond-elle à un bien ? Le serveur en décide (règle « plus ou moins », vitrine.mjs). Sur une fiche,
 // la liste complète des recherches qui veulent ce bien (recherchesDuBien) ; sinon les vingt premiers biens de chaque recherche.
 const correspond = (r, b) => (b.recherches ? b.recherches.includes(r.id) : (r.biens || []).includes(b.slug));
@@ -195,10 +206,11 @@ async function charger() {
   BIENS.splice(0, BIENS.length, ...d.annonces.map((a, i) => Object.assign(bienDepuis(a), { ordre: a.masquee ? i - d.annonces.length : i })));
   S.pret = true;
   rendre();
-  const [acces, clients, lieux, alix] = await Promise.all([
+  const [acces, clients, lieux, alix, partenaires] = await Promise.all([
     API.acces().catch(() => null), API.clients().catch(() => null), fetch("app/lieux.json", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null),
-    REGLAGES.admin ? API.reglagesAlix().catch(() => null) : null,
+    REGLAGES.admin ? API.reglagesAlix().catch(() => null) : null, API.partenaires().catch(() => null),
   ]);
+  if (partenaires) PARTENAIRES.splice(0, PARTENAIRES.length, ...(partenaires.partenaires || []).map(partenaireDepuis));
   if (alix) lireParametres(alix.reglages);
   if (lieux) LIEUX = lieux;
   if (acces) lireAccesBiens(acces);

@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.3.6",
+    date: "9 décembre 2026",
+    changements: [
+      ["Nouveauté", "Contacts › Partenaires : le carnet de ceux avec qui Greg travaille, à part des clients ; prénom, nom, e-mail, téléphone et société, la recherche et le tri comme pour les clients. On écrit les notes d'un client ou d'un partenaire directement dans sa fiche."],
+    ],
+  },
+  {
     numero: "V2.3.5",
     date: "6 décembre 2026",
     changements: [

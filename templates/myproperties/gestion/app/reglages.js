@@ -25,7 +25,8 @@ Object.assign(A, {
     const choix = (k, val, opts, multi = false) => `<div class="choix-groupe">${opts.map(([o, l]) => `<button type="button" data-a="${multi ? "r-multi" : "r-choix"}" data-k="${k}" data-v="${o}" aria-pressed="${multi ? val.includes(o) : val === o}">${l}</button>`).join("")}</div>`;
     const groupe = (lab, k, val, opts, cls = "c2", multi = false) => `<div class="champ ${cls}"><span class="lab">${lab}</span>${choix(k, val, opts, multi)}</div>`;
     const nb = (x) => (x ? espaces(x) : ""), oui = [["oui", "Oui"], ["non", "Non"]], on = (b) => (b === true ? "oui" : b === false ? "non" : "");
-    // L'essentiel d'abord (concept A, 22.11.2026) ; les autres colonnes de Greg derrière « Plus de critères ».
+    // L'essentiel d'abord (concept A, 22.11.2026) ; les autres colonnes de Greg derrière « Plus de critères ». Les notes
+    // restent visibles (Greg, 09.12.2026 : il y écrit de la part de qui vient le client).
     const P = " r-plus", titre = (t) => `<div class="c4 intertitre r-inter${P}">${t}</div>`;
     const date = (id, label, val, cls = "c1") => `<div class="champ ${cls}"><label for="${id}">${label}</label><input class="saisie" type="date" id="${id}" value="${esc(val || "")}"></div>`;
     S.rech.plus = false;
@@ -35,6 +36,7 @@ Object.assign(A, {
         ${groupe("Transaction", "trans", S.rech.trans, [["vente", "Achat"], ["location", "Location"]])}
         ${champP("r-communes", "Où", (c.communes || []).join(", "), "c1", "Cologny, Vandœuvres")}${champP("r-max", "Budget maximum", nb(c.budgetMax), "c1")}
         ${groupe("Type de bien", "types", S.rech.types, [["appartement", "Appartement"], ["villa", "Villa"], ["chalet", "Chalet"], ["terrain", "Terrain"], ["hotel", "Hôtel"], ["immeuble", "Immeuble"]], "c4", true)}
+        <div class="champ c4"><label for="r-notes">Notes</label><textarea class="saisie" id="r-notes" rows="2">${esc(r.notes || "")}</textarea></div>
         <div class="c4"><button type="button" class="lien-tout" data-a="r-plus" aria-expanded="false">Plus de critères</button></div>
         ${titre("Le client")}${champP("r-email", "E-mail", cl.email || "", "c2" + P)}
         ${groupe("Contact direct", "direct", on(S.rech.direct), oui, "c2" + P)}${champP("r-apporteur", "Sinon, qui l’a envoyé", cl.apporteur || "", "c2" + P)}
@@ -53,8 +55,7 @@ Object.assign(A, {
         ${titre("Les critères")}${champP("r-indisp", "Indispensables", (c.indispensables || []).join(", "), "c2" + P, "Vue lac, piscine, jardin, ascenseur")}
         ${champP("r-redhib", "Rédhibitoires", (c.redhibitoires || []).join(", "), "c2" + P, "Maison mitoyenne, route proche")}
         ${titre("Le suivi")}${groupe("Statut", "statut", S.rech.statut, [["active", "Active"], ["en-attente", "En attente"], ["suspendue", "Suspendue"], ["conclue", "Conclue"]], "c4" + P)}
-        ${date("r-contact", "Dernier contact", sv.dernierContact, "c1" + P)}
-        <div class="champ c4${P}"><label for="r-notes">Notes</label><textarea class="saisie" id="r-notes" rows="2">${esc(r.notes || "")}</textarea></div>`,
+        ${date("r-contact", "Dernier contact", sv.dernierContact, "c1" + P)}`,
       pied: `${btnAnnuler}<button type="button" class="btn" data-a="recherche-ok" data-v="${v || ""}">Enregistrer</button>` });
     renovation();
   },
@@ -94,7 +95,39 @@ Object.assign(A, {
     });
   },
   "recherche-suppr": (v) => fenetre({ titre: "Supprimer le contact ?", pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="recherche-suppr-ok" data-v="${v}">Supprimer</button>` }),
-  "recherche-suppr-ok": (v) => agir(() => API.supprimerRecherche(v), () => { RECHERCHES.splice(RECHERCHES.findIndex((x) => x.id === v), 1); fermer(); fondre(".rech-item"); rendreGarder(); toast("Contact supprimé."); }),
+  "recherche-suppr-ok": (v) => agir(() => API.supprimerRecherche(v), () => { BROUILLON.effacer("contact:" + v); RECHERCHES.splice(RECHERCHES.findIndex((x) => x.id === v), 1); fermer(); fondre(".rech-item"); rendreGarder(); toast("Contact supprimé."); }),
+
+  // Les partenaires (Greg, vocal du 09.12.2026) : les mêmes gestes que les clients, sur une fiche courte.
+  "pt-ouvrir": (v) => { S.partenaires.ouvert = v; rendre(); window.scrollTo(0, 0); },
+  "pt-retour": () => { S.partenaires.ouvert = null; rendre(); },
+  "pt-plus": () => { S.partenaires.n += 30; $("#partenaires-liste").innerHTML = listePartenaires(); },
+  "pt-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="pt-tri" aria-label="Trier">${options(S.partenaires.tri, TRIS_CONTACTS)}</select></div>`,
+    pied: `<button type="button" class="btn" id="pt-tri-ok" data-a="fermer">${afficherPartenaires()}</button>` }),
+  "pt-form": (v) => {
+    const p = PARTENAIRES.find((x) => x.id === v) || {};
+    fenetre({ titre: v ? "Modifier le partenaire" : "Nouveau partenaire", cls: "fenetre-partenaire",
+      corps: `${champP("pt-prenom", "Prénom", p.prenom || "", "c2")}${champP("pt-nom", "Nom", p.nom || "", "c2")}
+        ${champP("pt-email", "E-mail", p.email || "", "c2")}${champP("pt-tel", "Téléphone", p.telephone || "", "c2")}
+        ${champP("pt-societe", "Société", p.societe || "", "c4")}
+        <div class="champ c4"><label for="pt-notes">Notes</label><textarea class="saisie" id="pt-notes" rows="2">${esc(p.notes || "")}</textarea></div>`,
+      pied: `${btnAnnuler}<button type="button" class="btn" data-a="pt-ok" data-v="${v || ""}">Enregistrer</button>` });
+  },
+  "pt-ok": (v) => {
+    const val = (id) => $("#" + id).value.trim();
+    if (!val("pt-nom") && !val("pt-societe")) return toast("Indiquez le nom ou la société.");
+    const corps = { prenom: val("pt-prenom"), nom: val("pt-nom"), email: val("pt-email"), telephone: val("pt-tel"), societe: val("pt-societe"), notes: val("pt-notes") };
+    agir(() => API.enregistrerPartenaire(v, corps), (brut) => {
+      BROUILLON.effacer("partenaire:" + (v || "nouveau"));
+      const p = partenaireDepuis(brut), i = PARTENAIRES.findIndex((x) => x.id === p.id);
+      if (i >= 0) PARTENAIRES[i] = p; else PARTENAIRES.unshift(p);
+      S.partenaires.ouvert = p.id; fermer(); rendreGarder(); toast("Partenaire enregistré.");
+    });
+  },
+  "pt-suppr": (v) => fenetre({ titre: "Supprimer le partenaire ?", pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="pt-suppr-ok" data-v="${v}">Supprimer</button>` }),
+  "pt-suppr-ok": (v) => agir(() => API.supprimerPartenaire(v), () => {
+    BROUILLON.effacer("partenaire:" + v); PARTENAIRES.splice(PARTENAIRES.findIndex((x) => x.id === v), 1);
+    S.partenaires.ouvert = null; fermer(); fondre(".rech-item"); rendre(); toast("Partenaire supprimé.");
+  }),
 
   alix: (v) => { S.alix = v; rendre(); },
   "journal-deplier": (v) => { JOURNAL.ouvert = JOURNAL.ouvert === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
