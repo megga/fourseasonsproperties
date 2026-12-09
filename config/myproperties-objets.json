@@ -34,7 +34,7 @@
       "en": {
         "nom": "Cologny",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists twelve properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists eleven properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 116 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 115 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 134 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 133 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -52157,259 +52157,6 @@
       }
     },
     {
-      "slug": "cologny-propriete-off-market",
-      "titre": "Propriété d’exception de 650 m² avec vue panoramique",
-      "localite": "Cologny",
-      "adresse": "Route de la Capite, 1223 Cologny",
-      "categorie": "Maison individuelle",
-      "prix": "Prix sur demande",
-      "reference": "NYBM-5JZK",
-      "accroche": "Opportunité strictement off-market, dossier confidentiel sur demande uniquement. Située à Cologny, l’une des adresses résidentielles les plus exclusives de Suisse, cette propriété privée d’exception offre environ 650 m² habitables sur une parcelle paysagée d’environ 3’000 m², bénéficiant d’une vue panoramique imprenable sur le lac Léman.",
-      "description": [
-        [
-          "titre",
-          "Caractéristiques principales"
-        ],
-        [
-          "liste",
-          [
-            "Environ 650 m² habitables",
-            "Environ 3’000 m² de terrain",
-            "5 chambres dont une vaste suite parentale",
-            "Plusieurs salles de bains en suite",
-            "Piscine intérieure",
-            "Espace fitness",
-            "Salle cinéma & loisirs",
-            "Cave à vin",
-            "Bureau",
-            "Logement pour le personnel",
-            "Garage et plusieurs places de stationnement",
-            "Sous-sol complet et locaux techniques"
-          ]
-        ],
-        [
-          "titre",
-          "Atouts de la localisation"
-        ],
-        [
-          "liste",
-          [
-            "Zone ultra-prime à l’offre extrêmement limitée",
-            "Position dominante garantissant intimité et vue dégagée sur le lac",
-            "À 10 minutes du centre-ville de Genève",
-            "À 25 minutes de l’aéroport international",
-            "Proximité immédiate des écoles internationales renommées",
-            "Accès aux infrastructures sportives de Cologny (tennis, padel, fitness)",
-            "Quartier résidentiel sécurisé, discret et très recherché",
-            "Marché immobilier particulièrement résilient et stable"
-          ]
-        ],
-        [
-          "titre",
-          "Perspective patrimoniale"
-        ],
-        "Cologny demeure l’une des communes les plus exclusives et les plus recherchées du canton. La rareté foncière, la qualité des biens et la demande internationale soutenue en font un micro-marché ultra-prime solide sur le long terme.",
-        "Vente strictement off-market. Aucune diffusion publique. Discrétion absolue requise."
-      ],
-      "cles": [
-        "650 m²",
-        "5",
-        "5",
-        "10"
-      ],
-      "details": [
-        [
-          "Type",
-          "Maison individuelle"
-        ],
-        [
-          "Référence",
-          "NYBM-5JZK"
-        ],
-        [
-          "Chambres",
-          "5"
-        ],
-        [
-          "Salles de bains",
-          "5"
-        ],
-        [
-          "Parkings intérieurs",
-          "5"
-        ],
-        [
-          "Parkings extérieurs",
-          "5"
-        ],
-        [
-          "Surface habitable",
-          "650 m²"
-        ],
-        [
-          "Surface du terrain",
-          "3’000 m²"
-        ],
-        [
-          "Vue dégagée",
-          "Oui"
-        ],
-        [
-          "Piscine",
-          "Oui"
-        ],
-        [
-          "Cave",
-          "Oui"
-        ]
-      ],
-      "equipements": [
-        "pool",
-        "gym",
-        "garage",
-        "garden",
-        "kitchen",
-        "chimney",
-        "lockpad",
-        "cable-tv"
-      ],
-      "carte": "offmarket-card.jpg",
-      "photos": [
-        [
-          "offmarket-01-terrasse-vue.jpg",
-          "La terrasse et sa vue panoramique sur le lac"
-        ],
-        [
-          "offmarket-02-terrasse.jpg",
-          "La terrasse, autre perspective"
-        ],
-        [
-          "offmarket-03-facade-jardin.jpg",
-          "La façade ouverte sur le jardin"
-        ],
-        [
-          "offmarket-04-jardin-vue-lac.jpg",
-          "Le jardin paysager dominant le lac"
-        ],
-        [
-          "offmarket-05-salon.jpg",
-          "Le salon ouvert sur le parc"
-        ],
-        [
-          "offmarket-06-cave-a-vin.jpg",
-          "La cave à vin et son office"
-        ],
-        [
-          "offmarket-07-suite-parentale.jpg",
-          "La suite parentale et son balcon"
-        ],
-        [
-          "offmarket-08-salle-a-manger.jpg",
-          "La salle à manger"
-        ],
-        [
-          "offmarket-09-enfilade.jpg",
-          "L’enfilade des réceptions"
-        ],
-        [
-          "offmarket-10-degagement.jpg",
-          "Les dégagements"
-        ],
-        [
-          "offmarket-11-salle-de-bain.jpg",
-          "Une salle de bain en suite"
-        ]
-      ],
-      "localite_slug": "cologny",
-      "categorie_slug": "villas",
-      "cle_acces": "CAPITE",
-      "transaction": "vente",
-      "courtier": "gregory-lyonnet",
-      "en": {
-        "titre": "Exceptional 650 m² property with panoramic views",
-        "adresse": "Route de la Capite, 1223 Cologny",
-        "accroche": "Strictly off-market, confidential file on request only. Located in Cologny, one of the most exclusive residential addresses in Switzerland, this exceptional private property offers approximately 650 m² of living space on a landscaped plot of around 3,000 m², with uninterrupted panoramic views over Lake Geneva.",
-        "cles": [
-          "650 m²",
-          "5",
-          "5",
-          "10"
-        ],
-        "description": [
-          [
-            "titre",
-            "Principal features"
-          ],
-          [
-            "liste",
-            [
-              "Approximately 650 m² of living space",
-              "Approximately 3,000 m² of land",
-              "5 bedrooms including a vast master suite",
-              "Several en-suite bathrooms",
-              "Indoor swimming pool",
-              "Fitness area",
-              "Cinema and leisure room",
-              "Wine cellar",
-              "Study",
-              "Staff accommodation",
-              "Garage and several parking spaces",
-              "Full lower ground floor and plant rooms"
-            ]
-          ],
-          [
-            "titre",
-            "Advantages of the location"
-          ],
-          [
-            "liste",
-            [
-              "Ultra-prime area with extremely limited supply",
-              "Elevated position guaranteeing privacy and open views over the lake",
-              "10 minutes from central Geneva",
-              "25 minutes from the international airport",
-              "Immediately close to renowned international schools",
-              "Access to the sports facilities of Cologny (tennis, padel, fitness)",
-              "Secure, discreet and highly sought-after residential district",
-              "A particularly resilient and stable property market"
-            ]
-          ],
-          [
-            "titre",
-            "As an asset"
-          ],
-          "Cologny remains one of the most exclusive and sought-after municipalities in the canton. Scarcity of land, the quality of the properties and sustained international demand make it a solid ultra-prime micro-market over the long term.",
-          "Strictly off-market sale. No public marketing. Absolute discretion required."
-        ],
-        "details": [
-          null,
-          "NYBM-5JZK",
-          "5",
-          "5",
-          "5",
-          "5",
-          "650 m²",
-          "3,000 m²",
-          null,
-          null,
-          null
-        ],
-        "photos": [
-          "The terrace and its panoramic view over the lake",
-          "The terrace, another perspective",
-          "The façade opening onto the garden",
-          "The landscaped garden above the lake",
-          "The reception room opening onto the grounds",
-          "The wine cellar and its serving room",
-          "The master suite and its balcony",
-          "The dining room",
-          "The reception rooms in enfilade",
-          "The landings",
-          "An en-suite bathroom"
-        ]
-      }
-    },
-    {
       "slug": "geneve-appartement-lumineux-avec-terrasse-a-champel",
       "titre": "Appartement lumineux avec terrasse à Champel",
       "localite": "Genève",
@@ -56313,6 +56060,260 @@
         ],
         "documents": [],
         "prix": "CHF 2,000,000"
+      },
+      "archivee": true
+    },
+    {
+      "slug": "cologny-propriete-off-market",
+      "titre": "Propriété d’exception de 650 m² avec vue panoramique",
+      "localite": "Cologny",
+      "adresse": "Route de la Capite, 1223 Cologny",
+      "categorie": "Maison individuelle",
+      "prix": "Prix sur demande",
+      "reference": "NYBM-5JZK",
+      "accroche": "Opportunité strictement off-market, dossier confidentiel sur demande uniquement. Située à Cologny, l’une des adresses résidentielles les plus exclusives de Suisse, cette propriété privée d’exception offre environ 650 m² habitables sur une parcelle paysagée d’environ 3’000 m², bénéficiant d’une vue panoramique imprenable sur le lac Léman.",
+      "description": [
+        [
+          "titre",
+          "Caractéristiques principales"
+        ],
+        [
+          "liste",
+          [
+            "Environ 650 m² habitables",
+            "Environ 3’000 m² de terrain",
+            "5 chambres dont une vaste suite parentale",
+            "Plusieurs salles de bains en suite",
+            "Piscine intérieure",
+            "Espace fitness",
+            "Salle cinéma & loisirs",
+            "Cave à vin",
+            "Bureau",
+            "Logement pour le personnel",
+            "Garage et plusieurs places de stationnement",
+            "Sous-sol complet et locaux techniques"
+          ]
+        ],
+        [
+          "titre",
+          "Atouts de la localisation"
+        ],
+        [
+          "liste",
+          [
+            "Zone ultra-prime à l’offre extrêmement limitée",
+            "Position dominante garantissant intimité et vue dégagée sur le lac",
+            "À 10 minutes du centre-ville de Genève",
+            "À 25 minutes de l’aéroport international",
+            "Proximité immédiate des écoles internationales renommées",
+            "Accès aux infrastructures sportives de Cologny (tennis, padel, fitness)",
+            "Quartier résidentiel sécurisé, discret et très recherché",
+            "Marché immobilier particulièrement résilient et stable"
+          ]
+        ],
+        [
+          "titre",
+          "Perspective patrimoniale"
+        ],
+        "Cologny demeure l’une des communes les plus exclusives et les plus recherchées du canton. La rareté foncière, la qualité des biens et la demande internationale soutenue en font un micro-marché ultra-prime solide sur le long terme.",
+        "Vente strictement off-market. Aucune diffusion publique. Discrétion absolue requise."
+      ],
+      "cles": [
+        "650 m²",
+        "5",
+        "5",
+        "10"
+      ],
+      "details": [
+        [
+          "Type",
+          "Maison individuelle"
+        ],
+        [
+          "Référence",
+          "NYBM-5JZK"
+        ],
+        [
+          "Chambres",
+          "5"
+        ],
+        [
+          "Salles de bains",
+          "5"
+        ],
+        [
+          "Parkings intérieurs",
+          "5"
+        ],
+        [
+          "Parkings extérieurs",
+          "5"
+        ],
+        [
+          "Surface habitable",
+          "650 m²"
+        ],
+        [
+          "Surface du terrain",
+          "3’000 m²"
+        ],
+        [
+          "Vue dégagée",
+          "Oui"
+        ],
+        [
+          "Piscine",
+          "Oui"
+        ],
+        [
+          "Cave",
+          "Oui"
+        ]
+      ],
+      "equipements": [
+        "pool",
+        "gym",
+        "garage",
+        "garden",
+        "kitchen",
+        "chimney",
+        "lockpad",
+        "cable-tv"
+      ],
+      "carte": "offmarket-card.jpg",
+      "photos": [
+        [
+          "offmarket-01-terrasse-vue.jpg",
+          "La terrasse et sa vue panoramique sur le lac"
+        ],
+        [
+          "offmarket-02-terrasse.jpg",
+          "La terrasse, autre perspective"
+        ],
+        [
+          "offmarket-03-facade-jardin.jpg",
+          "La façade ouverte sur le jardin"
+        ],
+        [
+          "offmarket-04-jardin-vue-lac.jpg",
+          "Le jardin paysager dominant le lac"
+        ],
+        [
+          "offmarket-05-salon.jpg",
+          "Le salon ouvert sur le parc"
+        ],
+        [
+          "offmarket-06-cave-a-vin.jpg",
+          "La cave à vin et son office"
+        ],
+        [
+          "offmarket-07-suite-parentale.jpg",
+          "La suite parentale et son balcon"
+        ],
+        [
+          "offmarket-08-salle-a-manger.jpg",
+          "La salle à manger"
+        ],
+        [
+          "offmarket-09-enfilade.jpg",
+          "L’enfilade des réceptions"
+        ],
+        [
+          "offmarket-10-degagement.jpg",
+          "Les dégagements"
+        ],
+        [
+          "offmarket-11-salle-de-bain.jpg",
+          "Une salle de bain en suite"
+        ]
+      ],
+      "localite_slug": "cologny",
+      "categorie_slug": "villas",
+      "cle_acces": "CAPITE",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "Exceptional 650 m² property with panoramic views",
+        "adresse": "Route de la Capite, 1223 Cologny",
+        "accroche": "Strictly off-market, confidential file on request only. Located in Cologny, one of the most exclusive residential addresses in Switzerland, this exceptional private property offers approximately 650 m² of living space on a landscaped plot of around 3,000 m², with uninterrupted panoramic views over Lake Geneva.",
+        "cles": [
+          "650 m²",
+          "5",
+          "5",
+          "10"
+        ],
+        "description": [
+          [
+            "titre",
+            "Principal features"
+          ],
+          [
+            "liste",
+            [
+              "Approximately 650 m² of living space",
+              "Approximately 3,000 m² of land",
+              "5 bedrooms including a vast master suite",
+              "Several en-suite bathrooms",
+              "Indoor swimming pool",
+              "Fitness area",
+              "Cinema and leisure room",
+              "Wine cellar",
+              "Study",
+              "Staff accommodation",
+              "Garage and several parking spaces",
+              "Full lower ground floor and plant rooms"
+            ]
+          ],
+          [
+            "titre",
+            "Advantages of the location"
+          ],
+          [
+            "liste",
+            [
+              "Ultra-prime area with extremely limited supply",
+              "Elevated position guaranteeing privacy and open views over the lake",
+              "10 minutes from central Geneva",
+              "25 minutes from the international airport",
+              "Immediately close to renowned international schools",
+              "Access to the sports facilities of Cologny (tennis, padel, fitness)",
+              "Secure, discreet and highly sought-after residential district",
+              "A particularly resilient and stable property market"
+            ]
+          ],
+          [
+            "titre",
+            "As an asset"
+          ],
+          "Cologny remains one of the most exclusive and sought-after municipalities in the canton. Scarcity of land, the quality of the properties and sustained international demand make it a solid ultra-prime micro-market over the long term.",
+          "Strictly off-market sale. No public marketing. Absolute discretion required."
+        ],
+        "details": [
+          null,
+          "NYBM-5JZK",
+          "5",
+          "5",
+          "5",
+          "5",
+          "650 m²",
+          "3,000 m²",
+          null,
+          null,
+          null
+        ],
+        "photos": [
+          "The terrace and its panoramic view over the lake",
+          "The terrace, another perspective",
+          "The façade opening onto the garden",
+          "The landscaped garden above the lake",
+          "The reception room opening onto the grounds",
+          "The wine cellar and its serving room",
+          "The master suite and its balcony",
+          "The dining room",
+          "The reception rooms in enfilade",
+          "The landings",
+          "An en-suite bathroom"
+        ]
       },
       "archivee": true
     }
