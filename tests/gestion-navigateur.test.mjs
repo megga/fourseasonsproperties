@@ -266,12 +266,14 @@ try {
   await calme();
   // Retirer une photo ne fait plus attendre le serveur : elle disparaît tout de suite, l'envoi suit.
   const grille = () => page.locator("#voile .photo-carte").count();
+  // Une machine de GitHub Actions est plus lente que le Mac : 366 ms relevés au premier passage (09.12.2026).
+  const LIMITE_RETRAIT = process.env.CI ? 1000 : 300;
   const avantRetrait = await grille();
   const tRetrait = Date.now();
   await page.click('#voile [data-a="photo-retirer"][data-v="2"]');
   const immediat = (await grille()) === avantRetrait - 1, duree = Date.now() - tRetrait;
   await calme();
-  cas(`une photo retirée disparaît tout de suite (${duree} ms), et le serveur suit`, immediat && duree < 300 && donnees().annonces.find((a) => a.slug === slug).photos.length === avant);
+  cas(`une photo retirée disparaît tout de suite (${duree} ms), et le serveur suit`, immediat && duree < LIMITE_RETRAIT && donnees().annonces.find((a) => a.slug === slug).photos.length === avant);
   // Un envoi refusé : les photos reviennent, et le geste qui attendait derrière ne part pas.
   const avantEchec = donnees().annonces.find((a) => a.slug === slug).photos.map((p) => p[0]).join("|");
   let refuser = true;
