@@ -113,6 +113,48 @@ cas("un délai, un financement, un statut ou une date inconnus ne s'enregistrent
   && valeurs.suivi.statut === "active" && valeurs.suivi.relance === null);
 
 {
+  // Flexible, avec une date limite ; la piscine existante ou possible (Greg, 09.12.2026).
+  const f = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "F" },
+    criteres: { delai: "flexible", delaiAvant: "2027-06-01", piscineVoulue: "piscinable" } } })).corps.recherche;
+  cas("flexible : la date limite et la piscine se gardent", f.criteres.delai === "flexible" && f.criteres.delaiAvant === "2027-06-01"
+    && f.criteres.piscineVoulue === "piscinable" && f.criteres.piscine === null);
+  const relu = (await appel("/api/gestion/clients")).corps.recherches.find((x) => x.id === f.id);
+  cas("relues de la base, la date limite et la piscine demeurent", relu.criteres.delaiAvant === "2027-06-01" && relu.criteres.piscineVoulue === "piscinable");
+  const mois = (await appel(`/api/gestion/clients/recherches/${f.id}`, { methode: "PUT", corps: { criteres: { delai: "3-mois", piscineVoulue: "piscine" } } })).corps.recherche;
+  cas("un autre délai efface la date limite ; une piscine existante filtre les biens", mois.criteres.delaiAvant === null && mois.criteres.piscine === true);
+  const fausse = await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "G" }, criteres: { delai: "flexible", delaiAvant: "juin 2027" } } });
+  cas("une date limite illisible est refusée", fausse.status === 400 && /date limite/.test(fausse.corps.erreur));
+  for (const d of ["2027-02-31", "0000-06-01", "2027-13-01"]) {
+    const r = await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "I" }, criteres: { delai: "flexible", delaiAvant: d } } });
+    cas(`une date impossible (${d}) est refusée`, r.status === 400 && /date limite/.test(r.corps.erreur));
+  }
+  const passee = await appel(`/api/gestion/clients/recherches/${f.id}`, { methode: "PUT", corps: { criteres: { delai: "flexible", delaiAvant: "2020-01-01" } } });
+  cas("une nouvelle date limite déjà passée est refusée", passee.status === 400 && /passée/.test(passee.corps.erreur));
+  D1.sqlite.prepare("UPDATE recherches SET delai = 'flexible', delai_avant = '2020-01-01' WHERE id = ?").run(f.id);
+  const gardee = await appel(`/api/gestion/clients/recherches/${f.id}`, { methode: "PUT", corps: { notes: "Toujours là" } });
+  cas("une date limite passée qu'on ne change pas reste enregistrable", gardee.status === 200 && gardee.corps.recherche.criteres.delaiAvant === "2020-01-01");
+  const choixGagne = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "J" },
+    criteres: { piscineVoulue: "piscinable", indispensables: ["Piscine", "Jardin"] } } })).corps.recherche;
+  cas("« Piscinable » gagne sur « piscine » dans les indispensables : pas de filtre", choixGagne.criteres.piscine === null && choixGagne.criteres.indispensables.includes("Piscine"));
+  const inconnue = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "H" }, criteres: { piscineVoulue: "jacuzzi" } } })).corps.recherche;
+  cas("un choix de piscine inconnu ne s'enregistre pas", inconnue.criteres.piscineVoulue === null);
+}
+{
+  // Une base créée avant le 09.12.2026 reçoit les deux colonnes nouvelles, sans perdre ses lignes.
+  const { fauxD1: neuve } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+  const vieille = await neuve();
+  vieille.sqlite.exec("CREATE TABLE recherches (id TEXT PRIMARY KEY, courtier TEXT NOT NULL, cree TEXT NOT NULL, modifie TEXT NOT NULL, nom TEXT NOT NULL)");
+  const { base, oublierBase } = await import(pathToFileURL(path.join(SITE, "gestion", "recherches-d1.mjs")));
+  oublierBase();
+  // Deux requêtes à la fois : la seconde trouve la colonne déjà ajoutée, sans erreur.
+  const course = await Promise.allSettled([base({ RECHERCHES: vieille }, async () => []), (oublierBase(), base({ RECHERCHES: vieille }, async () => []))]);
+  cas("deux migrations en même temps : aucune erreur", course.every((x) => x.status === "fulfilled"));
+  const cols = vieille.sqlite.prepare("PRAGMA table_info(recherches)").all().map((c) => c.name);
+  cas("une ancienne base reçoit delai_avant et piscine", cols.includes("delai_avant") && cols.includes("piscine"));
+  oublierBase();
+}
+
+{
   // Relecture du 22.11.2026 : un critère retiré des listes ne revient pas par les champs qu'on en déduit.
   const p = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "P" },
     criteres: { indispensables: ["Piscine", "Vue lac"], redhibitoires: ["Maison mitoyenne"] } } })).corps.recherche;

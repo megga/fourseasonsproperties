@@ -1,9 +1,15 @@
 // Les gestes des recherches, des réglages des sites, de l'activité et des paramètres d'Alix.
 // Les deux budgets de la rénovation ne se montrent que si le client est prêt à rénover.
-// Ce qui se montre : les champs de « Plus de critères » s'ils sont ouverts, les budgets de rénovation si le client est prêt à rénover.
-const renovation = () => document.querySelectorAll(".r-plus").forEach((x) => { x.hidden = !S.rech.plus || (x.classList.contains("r-reno") && S.rech.reno !== true); });
+// Ce qui se montre : les champs de « Plus de critères » s'ils sont ouverts, les budgets de rénovation si le client est prêt à rénover,
+// la date limite si le délai est flexible.
+const renovation = () => document.querySelectorAll(".r-plus").forEach((x) => {
+  x.hidden = !S.rech.plus || (x.classList.contains("r-reno") && S.rech.reno !== true) || (x.classList.contains("r-flex") && S.rech.delai !== "flexible");
+});
 Object.assign(A, {
   "c-filtre": (v) => { S.contacts.filtre = v; S.contacts.n = 30; rendreGarder(); },
+  // Le tri sur téléphone : dans une feuille, comme les filtres du portefeuille (mobile.js).
+  "c-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="ct-tri" aria-label="Trier">${options(S.contacts.tri, TRIS_CONTACTS)}</select></div>`,
+    pied: `<button type="button" class="btn" id="ct-ok" data-a="fermer">${afficherContacts()}</button>` }),
   "c-plus": () => { S.contacts.n += 30; $("#contacts-liste").innerHTML = listeContacts(); },
   "c-ouvrir": (v) => { S.ouverte = v; S.contacts.tout = null; rendre(); window.scrollTo(0, 0); },
   "c-retour": () => { S.ouverte = null; S.contacts.tout = null; rendre(); },
@@ -15,7 +21,7 @@ Object.assign(A, {
     const r = (RECHERCHES.find((x) => x.id === v) || {}).brut || { client: {}, criteres: { transaction: "vente", devise: DEVISE_SITE[S.site] || "CHF" }, suivi: { statut: "active" } };
     const cl = r.client || {}, c = r.criteres || {}, sv = r.suivi || {};
     S.rech = { trans: c.transaction || "vente", devise: c.devise || "CHF", direct: cl.direct ?? null, reno: c.renovation ?? null, delai: c.delai || null,
-      fin: c.financement || null, off: c.offMarket ?? null, statut: sv.statut || "active", types: [...(c.types || [])] };
+      piscine: c.piscineVoulue || null, fin: c.financement || null, off: c.offMarket ?? null, statut: sv.statut || "active", types: [...(c.types || [])] };
     const choix = (k, val, opts, multi = false) => `<div class="choix-groupe">${opts.map(([o, l]) => `<button type="button" data-a="${multi ? "r-multi" : "r-choix"}" data-k="${k}" data-v="${o}" aria-pressed="${multi ? val.includes(o) : val === o}">${l}</button>`).join("")}</div>`;
     const groupe = (lab, k, val, opts, cls = "c2", multi = false) => `<div class="champ ${cls}"><span class="lab">${lab}</span>${choix(k, val, opts, multi)}</div>`;
     const nb = (x) => (x ? espaces(x) : ""), oui = [["oui", "Oui"], ["non", "Non"]], on = (b) => (b === true ? "oui" : b === false ? "non" : "");
@@ -36,12 +42,14 @@ Object.assign(A, {
         ${champP("r-surface", "Surface habitable minimum (m²)", nb(c.surface), "c1" + P)}${champP("r-terrain", "Surface de la parcelle (m²)", nb(c.terrain), "c1" + P)}
         ${champP("r-ch", "Chambres", c.chambres ?? "", "c1" + P)}${champP("r-sdb", "Salles de bains", c.sdb ?? "", "c1" + P)}
         ${champP("r-parking", "Places de parking", c.parking ?? "", "c1" + P)}${champP("r-garage", "Places de garage", c.garage ?? "", "c1" + P)}
+        ${groupe("Piscine", "piscine", S.rech.piscine, [["piscine", "Existante"], ["piscinable", "Piscinable"]], "c2" + P)}
         ${titre("Le budget")}${champP("r-ideal", "Budget idéal", nb(c.budgetIdeal), "c1" + P)}
         ${groupe("Devise", "devise", S.rech.devise, [["CHF", "CHF"], ["EUR", "EUR"], ["AED", "AED"]], "c2" + P)}
         ${groupe("Prêt à rénover", "reno", on(S.rech.reno), oui, "c2" + P)}
         ${champP("r-hors", "Budget hors rénovation", nb(c.budgetHorsRenovation), "c1 r-reno" + P)}${champP("r-travaux", "Budget de rénovation", nb(c.budgetRenovation), "c1 r-reno" + P)}
-        ${groupe("Délai d’acquisition", "delai", S.rech.delai, [["immediat", "Immédiat"], ["3-mois", "3 mois"], ["6-mois", "6 mois"], ["flexible", "Flexible"]], "c2" + P)}
-        ${groupe("Financement", "fin", S.rech.fin, [["confirme", "Confirmé"], ["a-confirmer", "À confirmer"]], "c2" + P)}
+        ${groupe("Délai d’acquisition", "delai", S.rech.delai, [["immediat", "Immédiat"], ["3-mois", "3 mois"], ["6-mois", "6 mois"], ["flexible", "Flexible"]], "c2 r-debut" + P)}
+        ${date("r-delai-avant", "Avant le", c.delaiAvant, "c1 r-flex" + P)}
+        ${groupe("Financement", "fin", S.rech.fin, [["confirme", "Confirmé"], ["a-confirmer", "À confirmer"]], "c2 r-debut" + P)}
         ${titre("Les critères")}${champP("r-indisp", "Indispensables", (c.indispensables || []).join(", "), "c2" + P, "Vue lac, piscine, jardin, ascenseur")}
         ${champP("r-redhib", "Rédhibitoires", (c.redhibitoires || []).join(", "), "c2" + P, "Maison mitoyenne, route proche")}
         ${titre("Le suivi")}${groupe("Statut", "statut", S.rech.statut, [["active", "Active"], ["en-attente", "En attente"], ["suspendue", "Suspendue"], ["conclue", "Conclue"]], "c4" + P)}
@@ -51,10 +59,10 @@ Object.assign(A, {
     renovation();
   },
   "r-choix": (v, el) => {
-    const k = el.dataset.k, libre = ["direct", "reno", "delai", "fin", "off"].includes(k), pris = libre && S.rech[k] === (v === "oui" ? true : v === "non" ? false : v);
+    const k = el.dataset.k, libre = ["direct", "reno", "delai", "fin", "off", "piscine"].includes(k), pris = libre && S.rech[k] === (v === "oui" ? true : v === "non" ? false : v);
     S.rech[k] = pris ? null : v === "oui" ? true : v === "non" ? false : v;
     el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", !pris && x.dataset.v === v));
-    if (k === "reno") renovation();
+    if (k === "reno" || k === "delai") renovation();
   },
   "r-plus": (v, el) => { S.rech.plus = !S.rech.plus; el.setAttribute("aria-expanded", S.rech.plus); el.textContent = S.rech.plus ? "Moins de critères" : "Plus de critères"; renovation(); },
   "r-multi": (v, el) => {
@@ -73,12 +81,13 @@ Object.assign(A, {
         // Plus de budget minimum dans la fiche (concept A) : un ancien minimum s'efface, sinon il bloquait un maximum plus bas.
         budgetMin: null, budgetIdeal: n("r-ideal"), budgetMax: n("r-max"), devise: S.rech.devise, renovation: reno,
         budgetHorsRenovation: reno ? n("r-hors") : null, budgetRenovation: reno ? n("r-travaux") : null,
-        delai: S.rech.delai, financement: S.rech.fin, indispensables: liste("r-indisp"), redhibitoires: liste("r-redhib"),
+        delai: S.rech.delai, delaiAvant: S.rech.delai === "flexible" ? val("r-delai-avant") || null : null, piscineVoulue: S.rech.piscine, financement: S.rech.fin, indispensables: liste("r-indisp"), redhibitoires: liste("r-redhib"),
         periode: S.rech.trans === "location" ? (avant?.periode || (S.rech.devise === "AED" ? "an" : "mois")) : null },
       suivi: { statut: S.rech.statut, dernierContact: val("r-contact") || null, relance: val("r-relance") || null },
       notes: val("r-notes"),
     };
     agir(() => API.enregistrerRecherche(v, corps), (brut) => {
+      BROUILLON.effacer("contact:" + (v || "nouveau"));
       const r = rechercheDepuis(brut), i = RECHERCHES.findIndex((x) => x.id === r.id);
       if (i >= 0) RECHERCHES[i] = r; else RECHERCHES.unshift(r);
       S.ouverte = r.id; fermer(); fondre(".rech-item"); rendreGarder(); toast("Contact enregistré.");

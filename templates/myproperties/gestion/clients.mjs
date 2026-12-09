@@ -101,11 +101,19 @@ export const TYPES_RECHERCHE = {
   immeuble: "immeuble", hotel: "immeuble", bureau: "bureau",
 };
 export const DELAIS = ["immediat", "3-mois", "6-mois", "flexible"];
+// La piscine (Greg, 09.12.2026) : déjà là, ou possible à construire. Sans choix, indifférent.
+export const PISCINES = ["piscine", "piscinable"];
 export const FINANCEMENTS = ["confirme", "a-confirmer"];
 export const STATUTS = ["active", "en-attente", "suspendue", "conclue"];
 const choix = (v, permis) => (permis.includes(plat(v).replace(/ /g, "-")) ? plat(v).replace(/ /g, "-") : null);
 const ouiNon = (v) => (v === true || v === "oui" ? true : v === false || v === "non" ? false : null);
-const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) && !Number.isNaN(Date.parse(v)) ? String(v) : null);
+// Une date « 2027-06-01 » qui existe : ni 31 février, ni an 0000.
+const date = (v) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? ""));
+  if (!m || +m[1] < 1) return null;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? String(v) : null;
+};
 const mots = (v, n, max) => [...new Set((Array.isArray(v) ? v : String(v || "").split(",")).map((x) => texte(x, max)).filter(Boolean))].slice(0, n);
 
 /** Le client d'une recherche : ses coordonnées, s'il est en contact direct, sinon qui l'a envoyé. */
@@ -119,7 +127,7 @@ function clientDe(brut) {
 }
 
 /** Les critères d'une recherche, nettoyés. Les anciens champs (piscine, vue, mitoyen) passent dans les listes. */
-export function criteresDe(brut) {
+export function criteresDe(brut, avant = null) {
   const o = brut && typeof brut === "object" ? brut : {};
   const erreurs = [];
   const indispensables = mots(o.indispensables, 12, 60);
@@ -151,10 +159,19 @@ export function criteresDe(brut) {
     parking: entier(o.parking),
     garage: entier(o.garage),
     delai: choix(o.delai, DELAIS),
+    // Flexible, avec une date limite au besoin (Greg, 09.12.2026 : « il doit acheter avant juin 2027 »).
+    delaiAvant: null,
+    piscineVoulue: choix(o.piscineVoulue, PISCINES),
     financement: choix(o.financement, FINANCEMENTS),
     offMarket: ouiNon(o.offMarket),
   };
   if (c.transaction === "location" && !c.periode) c.periode = "mois";
+  if (c.delai === "flexible") {
+    c.delaiAvant = date(o.delaiAvant);
+    if (o.delaiAvant && !c.delaiAvant) erreurs.push("La date limite est invalide.");
+    // Une date limite nouvelle ne peut pas être déjà passée ; celle qu'on garde telle quelle, si.
+    else if (c.delaiAvant && c.delaiAvant !== avant?.delaiAvant && c.delaiAvant < aujourdhui()) erreurs.push("La date limite est déjà passée.");
+  }
   if (c.budgetMin && c.budgetMax && c.budgetMin > c.budgetMax) erreurs.push("Le budget minimum dépasse le maximum.");
   if (c.budgetIdeal && c.budgetMax && c.budgetIdeal > c.budgetMax) erreurs.push("Le budget idéal dépasse le maximum.");
   for (const k of ["budgetMin", "budgetIdeal", "budgetMax", "budgetHorsRenovation", "budgetRenovation"]) if (c[k] && c[k] > 1e10) erreurs.push("Le budget est invalide.");
@@ -165,7 +182,9 @@ export function criteresDe(brut) {
   if ((c.parking && c.parking > 50) || (c.garage && c.garage > 50)) erreurs.push("Le nombre de places est invalide.");
   // Ce que la correspondance lit (vitrine.mjs) : la piscine, la vue et le refus du mitoyen, tirés des listes.
   const indisp = indispensables.map(plat).join(" | ");
-  c.piscine = /piscine/.test(indisp) ? true : null;
+  // « Piscinable » n'écarte aucun bien : la possibilité d'en construire une ne se lit pas dans une annonce. Le choix
+  // explicite gagne sur une « piscine » écrite dans les indispensables.
+  c.piscine = c.piscineVoulue === "piscine" || (c.piscineVoulue !== "piscinable" && /piscine/.test(indisp)) ? true : null;
   c.vue = /\bvue (sur (le |la |les )?)?lac\b/.test(indisp) ? "lac" : /\bvue (sur (la )?)?mer\b/.test(indisp) ? "mer"
     : /\bvue (sur (la |les )?)?(montagne|alpes)/.test(indisp) ? "montagne" : /\bvue degagee\b/.test(indisp) ? "degagee" : null;
   c.mitoyen = redhibitoires.some((x) => /mitoyen/.test(plat(x))) ? false : o.mitoyen === true ? true : null;
@@ -188,7 +207,7 @@ export function recherche(avant, corps, session) {
     erreurs.push(...e);
   }
   if (!avant || "criteres" in corps) {
-    const { c, erreurs: e } = criteresDe({ ...(avant?.criteres || {}), ...(corps.criteres || {}) });
+    const { c, erreurs: e } = criteresDe({ ...(avant?.criteres || {}), ...(corps.criteres || {}) }, avant?.criteres);
     r.criteres = c;
     erreurs.push(...e);
   }

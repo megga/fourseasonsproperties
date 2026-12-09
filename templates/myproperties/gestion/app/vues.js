@@ -162,10 +162,13 @@ function vueRecherches() {
     <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${contactOuvert(ouvert)}`;
   const f = filtreContacts(), nb = (k) => RECHERCHES.filter((r) => dansFiltre(r, k)).length;
   return `<div class="contacts-tete"><h1 class="titre-page"><em>Contacts</em></h1><button type="button" class="btn contacts-nouveau" data-a="recherche-form" aria-label="Nouveau contact"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
-  ${RECHERCHES.length ? `<input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher" aria-label="Chercher un contact">
-  <div class="choix-groupe contacts-filtres"${S.contacts.q ? " hidden" : ""}>${FILTRES_CONTACTS.filter(([k]) => k === f || nb(k)).map(([k, l]) => `<button type="button" data-a="c-filtre" data-v="${k}" aria-pressed="${f === k}">${l} <span class="num">${nb(k)}</span></button>`).join("")}</div>
+  ${RECHERCHES.length ? `<div class="contacts-q-ligne"><input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher" aria-label="Chercher un contact"><button type="button" class="btn btn-blanc contacts-trier" data-a="c-trier">Trier</button></div>
+  <div class="contacts-barre"><div class="choix-groupe contacts-filtres"${S.contacts.q ? " hidden" : ""}>${FILTRES_CONTACTS.filter(([k]) => k === f || nb(k)).map(([k, l]) => `<button type="button" data-a="c-filtre" data-v="${k}" aria-pressed="${f === k}">${l} <span class="num">${nb(k)}</span></button>`).join("")}</div>
+  <select id="contacts-tri" class="contacts-tri" aria-label="Trier">${options(S.contacts.tri, TRIS_CONTACTS)}</select></div>
   <div id="contacts-liste">${listeContacts()}</div>` : '<div class="vide">Aucun contact. « Nouveau » en ajoute un, ou dictez-le à Alix.</div>'}`;
 }
+const TRIS_CONTACTS = [["recent", "Les plus récents"], ["alpha", "Ordre alphabétique"]];
+const afficherContacts = () => { const n = contactsVisibles().length; return n ? `Afficher ${pluriel(n, "contact", "contacts")}` : "Aucun contact"; };
 // Les lignes de la liste : 30 à la fois, puis « Voir les suivants ».
 function listeContacts() {
   const tous = contactsVisibles(), vus = tous.slice(0, S.contacts.n), reste = tous.length - vus.length;
@@ -191,9 +194,10 @@ function contactOuvert(r) {
   const details = tout ? `<div class="contact-tout">
       ${[["Quartiers", (c.quartiers || []).join(", ")], ["Surface", c.surface ? c.surface + " m² au moins" : ""], ["Parcelle", c.terrain ? c.terrain + " m² au moins" : ""],
         ["Chambres", c.chambres || ""], ["Salles de bains", c.sdb || ""], ["Places", [c.parking ? c.parking + " parking" : "", c.garage ? c.garage + " garage" : ""].filter(Boolean).join(", ")],
+        ["Piscine", { piscine: "Existante", piscinable: "Piscinable" }[c.piscineVoulue] || ""],
         ["Rénovation", c.renovation ? "Oui" + (c.budgetRenovation ? ", travaux " + montantCourt(c.budgetRenovation, r.devise) : "") : c.renovation === false ? "Non" : ""],
         ["Indispensable", (c.indispensables || []).join(", ")], ["Refuse", (c.redhibitoires || []).join(", ")],
-        ["Délai", { immediat: "Immédiat", "3-mois": "3 mois", "6-mois": "6 mois", flexible: "Flexible" }[c.delai] || ""],
+        ["Délai", ({ immediat: "Immédiat", "3-mois": "3 mois", "6-mois": "6 mois", flexible: "Flexible" }[c.delai] || "") + (c.delai === "flexible" && c.delaiAvant ? ", avant le " + dateLongue(c.delaiAvant) : "")],
         ["Financement", { confirme: "Confirmé", "a-confirmer": "À confirmer" }[c.financement] || ""], ["Off-market", c.offMarket === true ? "Oui" : c.offMarket === false ? "Non" : ""],
         ["E-mail", cl.email || ""], ["Dernier contact", r.brut?.suivi?.dernierContact ? dateLongue(r.brut.suivi.dernierContact) : ""], ["Notes", r.brut?.notes || ""]]
         .map(([l, v]) => fait(l, String(v))).join("")}

@@ -87,7 +87,8 @@ const A = {
   retour: () => { const slug = S.bien; S.vue = "portefeuille"; S.bien = null; rendre(); revenirA(slug); },
   reglages: () => REGLAGES.admin ? fenetreReglages() : toast("Réservé à l’administrateur de l’agence."),
   deconnexion: () => fenetre({ titre: "Se déconnecter ?", pied: `${btnAnnuler}<button type="button" class="btn" data-a="deconnexion-ok">Se déconnecter</button>` }),
-  "deconnexion-ok": () => { location.href = "/gestion/deconnexion"; },
+  // Posté, comme depuis les pages publiques : le serveur efface aussi les brouillons (serveur.mjs).
+  "deconnexion-ok": () => { const f = document.createElement("form"); f.method = "post"; f.action = "/gestion/deconnexion"; document.body.append(f); f.submit(); },
   toast: (v) => toast(v),
   groupe: (v) => { S.groupe = v; rendre(); },
   affichage: (v) => { S.affichage = v; rendre(); },
@@ -219,8 +220,8 @@ const A = {
   enregistrer: () => {
     if (bloque()) return;
     const b = bienDe(S.bien), champs = champsModifies(b, S.form);
-    if (!Object.keys(champs).length) return fermer();
-    agir(() => API.enregistrer(b.slug, champs), (r) => { apres(r); fermer(); fondre(".f-tete, .texte, .specs"); rendreGarder(); toast("Enregistré. " + MIS_A_JOUR); recherchesDuBien(b.slug); });
+    if (!Object.keys(champs).length) { BROUILLON.effacer("annonce:" + b.slug); return fermer(); }
+    agir(() => API.enregistrer(b.slug, champs), (r) => { BROUILLON.effacer("annonce:" + b.slug); apres(r); fermer(); fondre(".f-tete, .texte, .specs"); rendreGarder(); toast("Enregistré. " + MIS_A_JOUR); recherchesDuBien(b.slug); });
   },
   "creer-ok": () => {
     if (bloque()) return;
@@ -239,6 +240,7 @@ const A = {
     // L'annonce d'abord : créée, elle s'ouvre tout de suite ; ses photos partent ensuite. Si elles échouent, l'annonce
     // reste là (on ne la recrée pas) et Greg les ajoute depuis sa fiche.
     agir(() => API.creer(champs), (r) => {
+      BROUILLON.effacer("annonce:nouvelle");
       const b = remplacerBien(r.annonce);
       if (champs.prive) b.motDePasse = champs.motDePasse;
       fermer(); S.site = b.site; S.bien = b.slug; S.photo = 0; S.vue = "fiche"; rendre(); remonter();
@@ -256,5 +258,5 @@ const A = {
   // Effacer un bien, pour de bon (Greg, 26.11.2026) : depuis la fiche, à côté de la visibilité, ou depuis Modifier.
   effacer: () => fenetre({ titre: "Effacer ce bien ?", sous: EFFACER, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="supprimer-ok">Effacer</button>` }),
   supprimer: () => { const garde = S.form; fenetre({ titre: "Effacer ce bien ?", sous: EFFACER, pied: `<button type="button" class="btn btn-blanc" data-a="reprendre">Annuler</button><button type="button" class="btn btn-rouge" data-a="supprimer-ok">Effacer</button>` }); S.form = garde; },
-  "supprimer-ok": () => agir(() => API.supprimer(S.bien), () => { BIENS.splice(BIENS.findIndex((b) => b.slug === S.bien), 1); fermer(); S.bien = null; S.vue = "portefeuille"; rendre(); remonter(); toast("Bien effacé."); }),
+  "supprimer-ok": () => agir(() => API.supprimer(S.bien), () => { BROUILLON.effacer("annonce:" + S.bien); BIENS.splice(BIENS.findIndex((b) => b.slug === S.bien), 1); fermer(); S.bien = null; S.vue = "portefeuille"; rendre(); remonter(); toast("Bien effacé."); }),
 };

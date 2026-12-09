@@ -56,11 +56,12 @@ export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 export const PREFIXE_GESTION = "/gestion";
 export const PREFIXE_API = "/api/gestion";
 const COOKIE = "mp_gestion";
-// Fermée après 5 minutes sans activité (Greg, 15.11.2026) : chaque requête de
-// la session la prolonge de 5 minutes (un nouveau cookie) ; l'application
-// signale l'activité de la page (clavier, souris) par /gestion/session, et se
-// renvoie elle-même à la connexion au bout de 5 minutes d'inactivité.
-export const DUREE_SESSION = 5 * 60;
+// Fermée après 15 minutes sans activité (Greg, 15.11.2026 ; 15 minutes au lieu
+// de 5 depuis le 09.12.2026) : chaque requête de la session la prolonge de
+// 15 minutes (un nouveau cookie) ; l'application signale l'activité de la page
+// (clavier, souris) par /gestion/session, et se renvoie elle-même à la
+// connexion au bout de 15 minutes d'inactivité.
+export const DUREE_SESSION = 15 * 60;
 
 // ─── Aiguillage ──────────────────────────────────────────────────
 
@@ -103,6 +104,10 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
     const connecte = Boolean(ouverte && ouverte.via !== "alix");
     return connecte ? prolonger(json({ connecte }), ouverte, config) : json({ connecte });
   }
+  // « Se déconnecter » poste (la gestion, les pages publiques) : le serveur efface aussi les brouillons de ce
+  // navigateur (app/brouillons.js), un poste partagé ne garde aucun client. « storage » laisse les cookies ; sur
+  // l'adresse de la gestion, l'application ne garde rien d'autre dans le stockage. La fin pour inactivité arrive en GET (app/api.js)
+  // et garde les brouillons.
   if (chemin === PREFIXE_GESTION + "/deconnexion") {
     return new Response(null, {
       status: 303,
@@ -110,6 +115,7 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
         Location: PREFIXE_GESTION + "/connexion",
         "Set-Cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`,
         "Cache-Control": "no-store",
+        ...(request.method === "POST" ? { "Clear-Site-Data": '"storage"' } : {}),
       },
     });
   }

@@ -434,6 +434,80 @@ try {
   await page.fill("#contacts-q", "zzz");
   cas("la recherche filtre la liste et cache les filtres", /Aucun contact ne correspond/.test(await page.textContent("#contacts-liste")) && await page.locator(".contacts-filtres").isHidden());
   await page.fill("#contacts-q", "");
+
+  console.log("Brouillons, tri, délai flexible, piscine (09.12.2026)");
+  await page.click('[data-a="recherche-form"]');
+  await page.fill("#r-nom", "Zurcher"); await page.fill("#r-prenom", "Zoé");
+  await page.mouse.click(5, 5);
+  await page.locator("#voile").waitFor({ state: "hidden" });
+  await page.click('[data-a="recherche-form"]');
+  cas("fermée d'un clic à côté, la fiche rouvre avec sa saisie", (await page.inputValue("#r-nom")) === "Zurcher" && (await page.inputValue("#r-prenom")) === "Zoé");
+  cas("le brouillon est dans ce navigateur seulement, rien au serveur", await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))
+    && !(await page.evaluate(() => RECHERCHES.some((r) => r.nom === "Zoé Zurcher"))));
+  await page.click('#voile [data-a="annuler-fen"]');
+  await page.click('[data-a="recherche-form"]');
+  cas("« Annuler » efface le brouillon", (await page.inputValue("#r-nom")) === "");
+  await page.fill("#r-nom", "Zurcher"); await page.fill("#r-prenom", "Zoé");
+  await page.click('[data-a="r-plus"]');
+  cas("sans délai flexible, pas de date limite", !(await page.locator("#r-delai-avant").isVisible()));
+  await page.click('[data-k="delai"][data-v="flexible"]');
+  cas("« Flexible » montre la date limite", await page.locator("#r-delai-avant").isVisible() && (await page.getAttribute("#r-delai-avant", "type")) === "date");
+  await page.fill("#r-delai-avant", "2027-06-01");
+  await page.click('[data-k="piscine"][data-v="piscinable"]');
+  await page.click('[data-a="recherche-ok"]');
+  await page.locator(".contact-faits").waitFor();
+  cas("enregistré, le brouillon s'efface", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
+  await page.click('[data-a="c-tout"]');
+  const tout = await page.textContent(".contact-tout");
+  cas("la fiche montre « Flexible, avant le 1er juin 2027 » et la piscine", /Flexible, avant le 1er\u00a0juin\u00a02027/.test(tout) && /Piscinable/.test(tout));
+  await page.click('[data-a="c-retour"]');
+  await page.locator(".contact").first().waitFor();
+  cas("les contacts : le dernier ajouté d'abord", (await page.inputValue("#contacts-tri")) === "recent" && /Zoé Zurcher/.test(await page.textContent(".contact .rech-nom")));
+  const trier = async (v) => { await page.click(".contacts-barre .deroulant"); await page.click(`.menu-deroulant .sugg[data-valeur="${v}"]`); };
+  await trier("alpha");
+  cas("« Ordre alphabétique » : par nom seul", /Jeanne Martin/.test(await page.textContent(".contact .rech-nom")));
+  await trier("recent");
+  cas("« À relancer » garde la relance la plus proche d'abord, quel que soit le tri", await page.evaluate(() => {
+    const garde = [...RECHERCHES], f = S.contacts.filtre, j = jourGeneve(0);
+    RECHERCHES.splice(0, RECHERCHES.length, { id: "a", nom: "Albert", cree: "2026-12-09", relance: j, statut: "active", lieux: [], envois: [] },
+      { id: "b", nom: "Bruno", cree: "2026-12-01", relance: jourGeneve(-2), statut: "active", lieux: [], envois: [] });
+    S.contacts.filtre = "relancer";
+    const ordre = ["recent", "alpha"].map((t) => { S.contacts.tri = t; return contactsVisibles().map((r) => r.nom).join(); });
+    RECHERCHES.splice(0, RECHERCHES.length, ...garde); S.contacts.filtre = f; S.contacts.tri = "recent";
+    return ordre.every((o) => o === "Bruno,Albert");
+  }));
+
+  // Un onglet ou « Plus de critères » n'est pas une saisie : aucun brouillon.
+  await page.click('[data-a="recherche-form"]');
+  await page.click('[data-a="r-plus"]');
+  await page.mouse.click(5, 5);
+  await page.locator("#voile").waitFor({ state: "hidden" });
+  cas("« Plus de critères » seul n'écrit aucun brouillon", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
+  // Une modification faite ailleurs entre-temps gagne : seul le champ resté intact revient.
+  const zoe = await page.evaluate(() => RECHERCHES.find((r) => r.nom === "Zoé Zurcher").id);
+  await page.evaluate((id) => A["recherche-form"](id), zoe);
+  await page.fill("#r-tel", "+41 79 111 22 33");
+  await page.click('[data-a="r-plus"]');
+  await page.fill("#r-notes", "Note du brouillon");
+  await page.mouse.click(5, 5);
+  await page.locator("#voile").waitFor({ state: "hidden" });
+  await page.evaluate(async (id) => { const r = await API.enregistrerRecherche(id, { notes: "Note écrite ailleurs" }); RECHERCHES[RECHERCHES.findIndex((x) => x.id === id)] = rechercheDepuis(r.recherche || r); }, zoe);
+  await page.evaluate((id) => A["recherche-form"](id), zoe);
+  cas("à la reprise, la note changée ailleurs gagne, le téléphone revient", (await page.inputValue("#r-notes")) === "Note écrite ailleurs" && (await page.inputValue("#r-tel")) === "+41 79 111 22 33");
+  await page.click('#voile [data-a="annuler-fen"]');
+  // Un brouillon d'une ancienne version (clés inconnues, formes fausses) ne casse pas la nouvelle annonce.
+  await page.evaluate(() => localStorage.setItem(`fsp-brouillon:${MOI.courtier}:annonce:nouvelle`, JSON.stringify({ t: Date.now(),
+    base: { inconnu: null, blocs: [{ t: "p", v: "" }], titre: "" }, val: { inconnu: 1, blocs: "texte", titre: "Titre repris" } })));
+  await page.evaluate(() => A.creer());
+  cas("un vieux brouillon : seules les clés connues et bien formées reviennent", await page.evaluate(() => S.form.titre === "Titre repris" && Array.isArray(S.form.blocs) && !("inconnu" in S.form)));
+  await page.evaluate(() => { BROUILLON.abandonner(); fermer(); });
+  // Plus de 24 heures ou d'un autre compte : effacé au chargement.
+  await page.evaluate(() => { localStorage.setItem(`fsp-brouillon:${MOI.courtier}:contact:vieux`, JSON.stringify({ t: Date.now() - 25 * 3600e3, base: {}, val: { a: 1 } }));
+    localStorage.setItem("fsp-brouillon:autre-courtier:contact:x", JSON.stringify({ t: Date.now(), base: {}, val: { a: 1 } })); });
+  await page.reload(); await pret();
+  await page.waitForFunction(() => !Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")), null, { timeout: 5000 }).catch(() => {});
+  cas("au chargement, les brouillons de plus de 24 heures et d'un autre compte s'effacent", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
+  await page.evaluate(() => A.aller("recherches"));
   console.log("Les réglages et les paramètres d'Alix");
   await page.click('.rail-liens [data-a="reglages"]');
   await page.click('#voile [data-a="porte"][data-k="marbella"][data-v="ferme"]');
@@ -483,7 +557,7 @@ try {
   await page.click('#voile [data-a="acces-ok"]');
   await page.waitForSelector("#p-montre");
   await page.click('#voile [data-a="fermer"]');
-  cas("une fin d'accès à 24 h montre son heure", /Jusqu’au \d{1,2}(er)? \S+ \d{4} à \d{2} h \d{2}/.test(await page.textContent(".rech-item:has-text('Visiteur')")));
+  cas("une fin d'accès à 24 h montre son heure", /Jusqu’au \d{1,2}(er)?\s\S+\s\d{4} à \d{2} h \d{2}/.test(await page.textContent(".rech-item:has-text('Visiteur')")));
   // Couper le mot de passe commun de Marbella (fermé plus haut) : confirmé d'abord.
   await page.click('[data-a="acces-commun"][data-k="marbella"][data-v="non"]');
   cas("« Coupé » demande une confirmation", (await page.textContent("#f-titre")) === "Mot de passe commun de Marbella");
@@ -515,10 +589,49 @@ try {
     cas(`${nom} : Genève à l'arrivée, rien ne déborde, les sites et le menu du bas`, etat.titre === "Genève" && !etat.deborde && etat.sites && etat.bas);
     await page.click('.villes [data-v="marbella"]');
     cas(`${nom} : on passe à Marbella`, (await page.textContent("h1.titre-page")).trim() === "Marbella");
+    await page.evaluate(() => A.aller("recherches"));
+    const barre = await page.evaluate(() => ({ deborde: document.documentElement.scrollWidth > innerWidth,
+      uneLigne: new Set([...document.querySelectorAll(".contacts-filtres button")].map((b) => b.offsetTop)).size === 1,
+      filtres: document.querySelector(".contacts-filtres").getBoundingClientRect().width, liste: document.querySelector("#contacts-liste").getBoundingClientRect().width }));
+    if (nom === "téléphone") {
+      cas("téléphone : le tri dans une feuille « Trier », les filtres sur toute la largeur", await page.locator(".contacts-trier").isVisible()
+        && !(await page.locator(".contacts-barre .deroulant").isVisible()) && barre.filtres >= barre.liste - 1 && barre.uneLigne && !barre.deborde);
+      await page.click(".contacts-trier");
+      await page.click("#voile .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="alpha"]');
+      cas("téléphone : la feuille trie, et dit combien de contacts", (await page.evaluate(() => S.contacts.tri)) === "alpha" && /Afficher \d+ contacts?/.test(await page.textContent("#ct-ok")));
+      await page.click("#ct-ok");
+      await page.evaluate(() => { S.contacts.tri = "recent"; rendre(); });
+    } else cas(`${nom} : le tri à côté des filtres, sur une ligne, rien ne déborde`, await page.locator(".contacts-barre .deroulant").isVisible() && barre.uneLigne && !barre.deborde);
   }
 
   cas("le portrait de Greg s'affiche", await page.evaluate(() => { const i = document.querySelector(".moi img"); return i.complete && i.naturalWidth > 0; }));
   cas("aucune erreur dans la page", !erreurs.length);
+  // Une annonce en cours de modification survit à une page rechargée (batterie à plat, onglet fermé).
+  const s1 = await page.evaluate(() => BIENS.find((b) => b.statut !== "archivee").slug);
+  await page.evaluate((s) => { A.ouvrir(s); A.modifier(); }, s1);
+  await page.click('#voile [data-a="partie-form"][data-v="textes"]');
+  await page.fill("#ch-titre", "Titre gardé en brouillon");
+  await page.waitForTimeout(1500);
+  await page.reload(); await pret();
+  await page.evaluate((s) => { A.ouvrir(s); A.modifier(); }, s1);
+  await page.click('#voile [data-a="partie-form"][data-v="textes"]');
+  cas("annonce : la saisie revient après une page rechargée", (await page.inputValue("#ch-titre")) === "Titre gardé en brouillon"
+    && !(await page.evaluate(() => document.querySelector("#form-ok").disabled)));
+  await page.click('#voile [data-a="annuler-fen"]');
+  await page.click('#voile [data-a="abandonner"]');
+  await page.evaluate(() => { A.modifier(); A["partie-form"]("textes"); });
+  cas("annonce : « Abandonner » efface le brouillon", (await page.inputValue("#ch-titre")) !== "Titre gardé en brouillon");
+  await page.click('#voile [data-a="annuler-fen"]');
+
+  // « Se déconnecter » efface les brouillons de ce navigateur (poste partagé).
+  await page.evaluate(() => A.aller("recherches"));
+  await page.click('[data-a="recherche-form"]');
+  await page.fill("#r-nom", "Brouillon partagé");
+  await page.mouse.click(5, 5);
+  const garde = await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")));
+  await Promise.all([page.waitForURL(/connexion/), page.evaluate(() => A["deconnexion-ok"]())]);
+  cas("se déconnecter efface les brouillons", garde && !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
+
   if (erreurs.length) console.log(erreurs.join("\n"));
 } catch (e) {
   echecs.push("parcours interrompu : " + e.message.split("\n")[0]);

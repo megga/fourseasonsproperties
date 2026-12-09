@@ -83,11 +83,17 @@
   .fenetre.feuille{max-width:100%;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
   .feuille .f-champs{grid-template-columns:minmax(0,1fr)}
   .feuille .pied{justify-content:space-between}
-  .feuille #ff-ok{flex:1}
+  .feuille #ff-ok,.feuille #ct-ok{flex:1}
 }
 
 /* Les filtres des contacts sur une ligne qui défile, au doigt (22.11.2026). */
-@media (max-width:767px){.contacts-filtres{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.contacts-filtres button{flex:none}}
+/* Sur iPad aussi (09.12.2026) : « Conclus » ne passe plus seul à la ligne. */
+@media (max-width:1099px){.contacts-filtres{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.contacts-filtres button{flex:none}}
+/* Sur téléphone, le tri des contacts passe dans une feuille (« Trier », à côté de « Chercher ») : les filtres ont toute la largeur. */
+.contacts-trier{display:none}
+.contacts-q-ligne{display:flex;align-items:center;gap:var(--e1);margin:4px 0 14px}
+.contacts-q-ligne .contacts-q{margin:0;flex:1;min-width:0}
+@media (max-width:767px){.contacts-barre .deroulant{display:none}.contacts-trier{display:block;flex:none}}
 
 /* L'iPhone couché (Greg, 26.11.2026) : « la barre du haut est trop grosse et on n'arrive pas à voir les carrés des
    biens ». Sur un téléphone en paysage, le haut et la barre du bas se resserrent, et une carte tient dans l'écran. */

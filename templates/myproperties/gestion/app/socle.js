@@ -45,7 +45,7 @@ const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "", commun: true }, dub
 const MOI = { role: "", via: "" };
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null } };
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null, tri: "recent" } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 
@@ -126,7 +126,7 @@ function remplacerBien(annonce) {
 const TYPE_NOM = { appartement: "appartement", villa: "villa", maison: "maison", chalet: "chalet", terrain: "terrain", immeuble: "immeuble", hotel: "hôtel", bureau: "bureau" };
 const STATUT_NOM = { active: "Active", "en-attente": "En attente", suspendue: "Suspendue", conclue: "Conclue" };
 const rechercheDepuis = (r) => ({
-  id: r.id, nom: [r.client?.prenom, r.client?.nom].filter(Boolean).join(" "), transaction: r.criteres?.transaction || "vente",
+  id: r.id, cree: r.cree || "", nom: [r.client?.prenom, r.client?.nom].filter(Boolean).join(" "), transaction: r.criteres?.transaction || "vente",
   lieux: [...(r.criteres?.communes || []), ...(r.criteres?.quartiers || [])],
   type: (r.criteres?.types || []).map((t) => TYPE_NOM[t] || t).join(" ou "), min: r.criteres?.budgetMin || null,
   max: r.criteres?.budgetMax || null, ideal: r.criteres?.budgetIdeal || null,
@@ -134,8 +134,8 @@ const rechercheDepuis = (r) => ({
   statut: r.suivi?.statut || "active", relance: r.suivi?.relance || null, envois: r.envois || [],
   biens: r.biens || [], brut: r,
 });
-// « 1er décembre 2026 » d'une date « 2026-12-01 ».
-const dateLongue = (d) => { const [a, m, j] = d.split("-").map(Number); return `${j === 1 ? "1er" : j} ${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][m - 1]} ${a}`; };
+// « 1er décembre 2026 » d'une date « 2026-12-01 », sans coupure de ligne (espaces insécables).
+const dateLongue = (d) => { const [a, m, j] = d.split("-").map(Number); return `${j === 1 ? "1er" : j}\u00a0${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][m - 1]}\u00a0${a}`; };
 
 // Les contacts, concept A (Julien, 22.11.2026) : une ligne par contact, une phrase courte, la relance.
 const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -158,7 +158,12 @@ const filtreContacts = () => S.contacts.filtre || (RECHERCHES.some(aRelancer) ? 
 function contactsVisibles() {
   const q = plat(S.contacts.q), f = filtreContacts();
   const liste = RECHERCHES.filter((r) => (q ? plat([r.nom, r.lieux.join(" "), phraseContact(r), ...r.envois.map((e) => e.reference)].join(" ")).includes(q) : dansFiltre(r, f)));
-  return liste.sort((a, b) => (a.relance || "9999").localeCompare(b.relance || "9999") || a.nom.localeCompare(b.nom, "fr"));
+  // « À relancer » : la relance la plus proche d'abord, quel que soit le tri (la vue de travail du jour). Ailleurs, le
+  // dernier ajouté d'abord (Greg, 09.12.2026), ou le nom seul.
+  const parNom = (a, b) => a.nom.localeCompare(b.nom, "fr");
+  if (!q && f === "relancer") return liste.sort((a, b) => (a.relance || "9999").localeCompare(b.relance || "9999") || parNom(a, b));
+  if (S.contacts.tri === "recent") return liste.sort((a, b) => b.cree.localeCompare(a.cree) || parNom(a, b));
+  return liste.sort(parNom);
 }
 // Une recherche correspond-elle à un bien ? Le serveur en décide (règle « plus ou moins », vitrine.mjs). Sur une fiche,
 // la liste complète des recherches qui veulent ce bien (recherchesDuBien) ; sinon les vingt premiers biens de chaque recherche.
@@ -184,6 +189,7 @@ function criteres(r) {
 async function charger() {
   const d = await API.donnees();
   Object.assign(MOI, d.moi || {});
+  BROUILLON.purger();
   REGLAGES.admin = MOI.role === "admin" && MOI.via !== "alix";
   // Les affichées viennent dans l'ordre de la donnée (la dernière ajoutée à la fin), puis les masquées.
   BIENS.splice(0, BIENS.length, ...d.annonces.map((a, i) => Object.assign(bienDepuis(a), { ordre: a.masquee ? i - d.annonces.length : i })));

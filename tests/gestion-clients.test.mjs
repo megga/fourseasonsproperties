@@ -1,5 +1,5 @@
 // Les recherches des clients de Greg, le propriétaire et le partage d'un bien
-// (gestion/clients.mjs), et la session fermée après 5 minutes sans activité
+// (gestion/clients.mjs), et la session fermée après 15 minutes sans activité
 // (gestion/serveur.mjs).
 //
 // Ce qu'on garde : ces données ne vont jamais dans le dépôt (aucun commit),
@@ -211,21 +211,25 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
 const supprimee = await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "DELETE" });
 cas("la recherche se supprime", supprimee.status === 200 && !(await appel("/api/gestion/clients")).corps.recherches.some((r) => r.id === r1.id));
 
-// ── La session de 5 minutes ───────────────────────────────────
+// ── La session de 15 minutes ───────────────────────────────────
 console.log("Session");
 const connexion = await worker.fetch(new Request(ORIGINE + "/gestion/connexion", { method: "POST", body: new URLSearchParams({ email: "gl@fourseasonsgroup.ch", pass: MDP }) }), env());
 const setCookie = connexion.headers.get("Set-Cookie") || "";
-cas("le cookie dure 5 minutes", DUREE_SESSION === 300 && /Max-Age=300\b/.test(setCookie));
+cas("le cookie dure 15 minutes", DUREE_SESSION === 900 && /Max-Age=900\b/.test(setCookie));
 const cookie = setCookie.split(";")[0];
 const suite = await worker.fetch(new Request(ORIGINE + "/api/gestion/clients", { headers: { Cookie: cookie } }), env());
-cas("chaque requête de la session la prolonge", suite.status === 200 && /mp_gestion=.+Max-Age=300/.test(suite.headers.get("Set-Cookie") || ""));
+cas("chaque requête de la session la prolonge", suite.status === 200 && /mp_gestion=.+Max-Age=900/.test(suite.headers.get("Set-Cookie") || ""));
 const signal = await worker.fetch(new Request(ORIGINE + "/gestion/session", { headers: { Cookie: cookie } }), env());
-cas("l'activité de la page (/gestion/session) la prolonge aussi", (await signal.json()).connecte === true && /Max-Age=300/.test(signal.headers.get("Set-Cookie") || ""));
+cas("l'activité de la page (/gestion/session) la prolonge aussi", (await signal.json()).connecte === true && /Max-Age=900/.test(signal.headers.get("Set-Cookie") || ""));
 const vieux = `mp_gestion=${await signer({ c: GREG, exp: Math.floor(Date.now() / 1000) - 1 }, SECRET)}`;
 const expire = await worker.fetch(new Request(ORIGINE + "/api/gestion/clients", { headers: { Cookie: vieux } }), env());
-cas("au-delà de 5 minutes sans activité, l'API répond 401", expire.status === 401 && !expire.headers.get("Set-Cookie"));
+cas("au-delà de 15 minutes sans activité, l'API répond 401", expire.status === 401 && !expire.headers.get("Set-Cookie"));
 const page = await worker.fetch(new Request(ORIGINE + "/gestion/", { headers: { Cookie: vieux } }), env());
 cas("et la gestion renvoie à la connexion", page.status === 303 && page.headers.get("Location") === "/gestion/connexion");
+const sortie = await worker.fetch(new Request(ORIGINE + "/gestion/deconnexion", { method: "POST", headers: { Cookie: cookie } }), env());
+cas("se déconnecter (posté) efface le stockage du navigateur, pas les cookies", sortie.status === 303 && sortie.headers.get("Clear-Site-Data") === '"storage"');
+const inactif = await worker.fetch(new Request(ORIGINE + "/gestion/deconnexion", { headers: { Cookie: cookie } }), env());
+cas("la fin pour inactivité (GET) garde les brouillons", inactif.status === 303 && !inactif.headers.get("Clear-Site-Data"));
 cas("Alix n'a pas de cookie : aucune session prolongée", !(await worker.fetch(new Request(ORIGINE + "/api/gestion/clients", { headers: alix() }), env())).headers.get("Set-Cookie"));
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
