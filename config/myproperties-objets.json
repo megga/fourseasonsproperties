@@ -55355,7 +55355,12 @@
       ],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "anieres-villa-contemporaine-minergie-avec-vue-sur-le-lac-brochure-86381387-chh-y8jh.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "anieres",
       "categorie_slug": "villas",
       "transaction": "vente",
@@ -55396,7 +55401,9 @@
           "1,900 m²"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 11,900,000"
       }
     }
