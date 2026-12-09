@@ -581,14 +581,19 @@ const JETON_FICHE = /^(\/en)?\/property\/~([0-9a-f]{16})\/?$/;
 const JETON_PHOTO = /^\/images\/~([0-9a-f]{16})$/;
 const NOM_PHOTO = /^[^/~][^/]{0,299}$/;
 let manifeste = null;
+// Une lecture ratée du manifeste n'est retentée qu'après ce délai : pas une lecture par photo tant qu'il manque.
+const RELIRE_MANIFESTE = 30 * 1000;
+let manifesteRate = { jusqua: 0, valeur: null };
 
 /** Les biens de ce site et leurs fichiers (cadenas/biens.json, posé par la construction, jamais servi) :
  *  { photos, videos, documents: Map <nom> → [<slug>], cartes: { <slug>: <nom> }, slugs, complet }. L'image de la carte
  *  est aussi parmi les photos. Lu et décodé une fois par isolat (314 Ko sur Marbella), jamais à chaque photo. Seule une
  *  lecture réussie est gardée : absent ou illisible, il est relu à la requête suivante, et rendu vide avec
- *  complet = false ; un fichier ne se rattache alors à un bien que par son nom (« <slug>-… » ou « <slug>.… »). */
+ *  complet = false ; un fichier ne se rattache alors à un bien que par son nom (« <slug>-… » ou « <slug>.… »). Cet
+ *  échec est gardé RELIRE_MANIFESTE, puis le fichier est relu. */
 async function lireManifeste(env, url) {
   if (manifeste) return manifeste;
+  if (manifesteRate.valeur && Date.now() < manifesteRate.jusqua) return manifesteRate.valeur;
   let lu = null;
   try {
     const r = await env.ASSETS.fetch(new Request(new URL(MANIFESTE, url)));
@@ -618,6 +623,7 @@ async function lireManifeste(env, url) {
   }
   const resultat = { photos, videos, documents, cartes, slugs, complet };
   if (complet) manifeste = resultat;
+  else manifesteRate = { jusqua: Date.now() + RELIRE_MANIFESTE, valeur: resultat };
   return resultat;
 }
 

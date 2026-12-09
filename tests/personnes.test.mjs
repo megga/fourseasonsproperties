@@ -937,8 +937,12 @@ console.log("\nles biens par accès");
     cas("servis à Paul et au mot de passe commun, comme avant", (await neuf("/images/une-photo-sans-bien.jpg", paul)).status === 200
       && (await neuf("/images/une-photo-sans-bien.jpg", commun)).status === 200 && (await neuf("/documents/brochure-zz11.pdf", paul)).status === 200);
     manifesteAbsent = false;
+    cas("l'échec est gardé trente secondes : pas une lecture du manifeste par photo", (await neuf(`/videos/visite-${E}.mp4`, mel)).status === 404);
+    const avantRelecture = Date.now;
+    Date.now = () => avantRelecture() + 31 * 1000;
     cas("le manifeste revenu est relu : la vidéo d'un bien ouvert pour elle est servie, celle d'un bien bloqué non",
       (await neuf(`/videos/visite-${E}.mp4`, mel)).status === 200 && (await neuf(`/videos/visite-${A}.mp4`, mel)).status === 404);
+    Date.now = avantRelecture;
   }
 
   console.log("\nle mot de passe du bien");
@@ -967,6 +971,7 @@ console.log("\nles biens par accès");
   };
   const pendantLaBascule = await gestionB("/api/gestion/acces", { entetes: gregB });
   cas("GET /acces pendant une bascule du verrou : la réponse vient, la bascule reste", pendantLaBascule.status === 200 && luB("acces/verrou-geneve.json").actif === true);
+  cas("…et la gestion ne montre pas un mot de passe neuf que le verrou ignore", pendantLaBascule.corps.cles[A] === MDP_A);
   await R2b.poser("acces/verrou-geneve.json", { ...luB("acces/verrou-geneve.json"), actif: false });
   oublierAccesB();
   const apres = (await gestionB("/api/gestion/acces", { entetes: gregB })).corps;

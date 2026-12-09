@@ -334,17 +334,22 @@ export async function completerBiens(env, site, slugs) {
     }
   }
   if (!neuf && !change) return acces;
-  if (neuf) {
-    acces = { ...acces, cles };
-    await ecrireAcces(env, acces);
-  }
+  // Le verrou d'abord, puis les mots de passe : la gestion ne montre jamais un mot de passe que le verrou ne connaît
+  // pas encore. Le verrou écrit sans les mots de passe (une panne entre les deux), la lecture suivante le reprend.
   const valeur = { actif: avant.actif, biens, brules, ouverts: avant.ouverts };
   const ecrit = await env.PHOTOS.put(`acces/verrou-${site}.json`, new TextEncoder().encode(JSON.stringify(valeur)), {
     httpMetadata: { contentType: "application/json" },
     onlyIf: etag ? { etagMatches: etag } : new Headers({ "If-None-Match": "*" }),
   });
-  if (ecrit) cacheVerrous.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
-  else console.error("verrou", site, "changé pendant qu'on le complétait : rien d'écrit");
+  if (!ecrit) {
+    console.error("verrou", site, "changé pendant qu'on le complétait : rien d'écrit");
+    return acces;
+  }
+  cacheVerrous.set(site, { expire: Date.now() + DUREE_CACHE, valeur });
+  if (neuf) {
+    acces = { ...acces, cles };
+    await ecrireAcces(env, acces);
+  }
   return acces;
 }
 
