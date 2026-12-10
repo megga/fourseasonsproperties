@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 115 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 116 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 133 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 134 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -251,6 +251,18 @@
         "nom": "Chêne-Bougeries",
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists two properties in Chêne-Bougeries. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
+    },
+    {
+      "chemin": "property-location/crans-montana.html",
+      "champ": "localite_slug",
+      "valeur": "crans-montana",
+      "nom": "Crans-Montana",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Crans-Montana",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists one property in Crans-Montana. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -55307,6 +55319,231 @@
           "Brochure"
         ],
         "prix": "CHF 11,900,000"
+      }
+    },
+    {
+      "slug": "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana",
+      "titre": "Chalet rénové avec vue panoramique à Crans-Montana",
+      "localite": "Crans-Montana",
+      "adresse": "Crans-Montana",
+      "categorie": "Maison",
+      "prix": "CHF 5’900’000.-",
+      "reference": "UG73-HY5E",
+      "accroche": "Entièrement rénové en 2024-2025, ce chalet de 360 m² allie matériaux nobles, esprit valaisan et vue panoramique sur la vallée du Rhône et les Alpes.",
+      "description": [
+        "Situé à quelques pas du Crans Montana Golf Course et du Regent International College, ce chalet a été entièrement rénové en 2024-2025 avec des matériaux nobles et modernes, tout en gardant l'essence du chalet valaisan. Il fait partie des rares chalets à bénéficier d'une vue panoramique sur la vallée du Rhône et les Alpes.",
+        "Les espaces de vie sont ouverts et dotés de fenêtres panoramiques, pour profiter de la vue depuis l'intérieur comme depuis l'extérieur. Plafonds à caissons en bois sculpté, parquet en bois et cheminée centrale donnent aux pièces un caractère chaleureux.",
+        "La maison offre 360 m² habitables, avec 7 chambres (4 à l'étage et 3 au rez inférieur) et 5 salles de bains. Son jardin de 1072 m² offre une intimité complète et se prête à la vie en toute saison. Une possibilité de construire 100 m² supplémentaires existe.",
+        "Une annexe, reliée par le rez inférieur ou accessible par une porte séparée, complète la propriété. Elle comprend un studio entièrement équipé de 24,49 m², un petit bureau, un espace de détente et une belle piscine intérieure chauffée, idéale pour l'après-ski. Un garage pour deux voitures est également présent.",
+        "Une vente comme résidence secondaire est possible.",
+        [
+          "liste",
+          [
+            "360 m² habitables sur un terrain de 1072 m²",
+            "7 chambres et 5 salles de bains",
+            "Vue panoramique sur la vallée du Rhône et les Alpes",
+            "Piscine intérieure chauffée et studio de 24,49 m² dans l'annexe",
+            "Garage pour deux voitures"
+          ]
+        ]
+      ],
+      "cles": [
+        "360 m²",
+        "7",
+        "5",
+        "2"
+      ],
+      "details": [
+        [
+          "Type",
+          "Maison"
+        ],
+        [
+          "Chambres",
+          "7"
+        ],
+        [
+          "Salles de bains",
+          "5"
+        ],
+        [
+          "Surface habitable",
+          "360 m²"
+        ],
+        [
+          "Surface du terrain",
+          "1’072 m²"
+        ],
+        [
+          "Parkings",
+          "2"
+        ]
+      ],
+      "equipements": [
+        "pool",
+        "garage",
+        "garden"
+      ],
+      "carte": "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-01-ae6t.jpg",
+      "photos": [
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-01-ae6t.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 1"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-02-9q7x.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 2"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-03-8b2f.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 3"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-04-cm88.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 4"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-05-47h5.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 5"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-06-0f3i.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 6"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-07-2r7x.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 7"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-08-axg8.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 8"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-09-7lh0.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 9"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-10-j505.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 10"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-11-d1a2.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 11"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-12-qo5e.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 12"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-13-olin.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 13"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-14-w17p.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 14"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-15-rp4a.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 15"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-16-d891.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 16"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-17-df37.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 17"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-18-fq9i.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 18"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-19-nro1.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 19"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-20-3fyc.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 20"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-21-hmiq.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 21"
+        ]
+      ],
+      "documents": [
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-exceptional-chalet-centre-crans-20250504-shkg.pdf",
+          "Plaquette"
+        ]
+      ],
+      "localite_slug": "crans-montana",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-10T21:31:42.807Z",
+      "en": {
+        "titre": "Renovated Chalet with Panoramic Views in Crans-Montana",
+        "adresse": "Crans-Montana",
+        "accroche": "Completely renovated in 2024-2025, this 360 sqm chalet combines noble materials, Valaisan spirit and a panoramic view of the Rhône valley and the Alps.",
+        "cles": [
+          "360 m²",
+          "7",
+          "5",
+          "2"
+        ],
+        "description": [
+          "Located a few steps from the Crans Montana Golf Course and the Regent International College, this chalet was completely renovated in 2024-2025 with noble and modern materials, while retaining the essence of the Valaisan chalet. It is one of the rare chalets to enjoy a panoramic view of the Rhône valley and the Alps.",
+          "The living areas are open and fitted with panoramic windows, to enjoy the view from the inside as well as from the outside. Carved wooden coffered ceilings, wooden flooring and a central fireplace give the rooms a warm character.",
+          "The house offers 360 sqm of living space, with 7 bedrooms (4 upstairs and 3 on the lower ground floor) and 5 bathrooms. Its 1072 sqm garden offers complete privacy and is a pleasant place to live in every season. There is a possibility of building an additional 100 sqm.",
+          "An annex, connected by the lower ground floor or reached by a separate door, completes the property. It comprises a fully equipped studio of 24.49 sqm, a small office, a relaxation area and a beautiful indoor heated swimming pool, ideal for the après-ski. A two-car garage is also available.",
+          "Sale as a second home is possible.",
+          [
+            "liste",
+            [
+              "360 sqm of living space on a 1072 sqm plot",
+              "7 bedrooms and 5 bathrooms",
+              "Panoramic view of the Rhône valley and the Alps",
+              "Indoor heated swimming pool and 24.49 sqm studio in the annex",
+              "Two-car garage"
+            ]
+          ]
+        ],
+        "details": [
+          null,
+          "7",
+          "5",
+          "360 m²",
+          "1,072 m²",
+          "2"
+        ],
+        "photos": [
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 1",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 2",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 3",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 4",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 5",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 6",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 7",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 8",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 9",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 10",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 11",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 12",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 13",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 14",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 15",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 16",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 17",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 18",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 19",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 20",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 21"
+        ],
+        "documents": [
+          "Brochure"
+        ],
+        "prix": "CHF 5,900,000"
       }
     }
   ],
