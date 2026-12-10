@@ -55433,8 +55433,12 @@
         "garage",
         "garden"
       ],
-      "carte": "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-01-ae6t.jpg",
+      "carte": "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-22-rxt9.png",
       "photos": [
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-22-rxt9.png",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 22"
+        ],
         [
           "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-01-ae6t.jpg",
           "Chalet rénové avec vue panoramique à Crans-Montana, photo 1"
@@ -55518,10 +55522,6 @@
         [
           "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-21-hmiq.jpg",
           "Chalet rénové avec vue panoramique à Crans-Montana, photo 21"
-        ],
-        [
-          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-22-rxt9.png",
-          "Chalet rénové avec vue panoramique à Crans-Montana, photo 22"
         ]
       ],
       "documents": [
@@ -55583,6 +55583,7 @@
           "2"
         ],
         "photos": [
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 22",
           "Renovated Chalet with Panoramic Views in Crans-Montana, photo 1",
           "Renovated Chalet with Panoramic Views in Crans-Montana, photo 2",
           "Renovated Chalet with Panoramic Views in Crans-Montana, photo 3",
@@ -55603,8 +55604,7 @@
           "Renovated Chalet with Panoramic Views in Crans-Montana, photo 18",
           "Renovated Chalet with Panoramic Views in Crans-Montana, photo 19",
           "Renovated Chalet with Panoramic Views in Crans-Montana, photo 20",
-          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 21",
-          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 22"
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 21"
         ],
         "documents": [
           "Brochure",
