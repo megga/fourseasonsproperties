@@ -55819,6 +55819,10 @@
         [
           "soyhieres-immeuble-de-rendement-de-six-appartements-renoves-s23011812000-pkyc.pdf",
           "S23011812000"
+        ],
+        [
+          "soyhieres-immeuble-de-rendement-de-six-appartements-renoves-s24071114540-xcqh.pdf",
+          "S24071114540"
         ]
       ],
       "localite_slug": "soyhieres",
@@ -55885,7 +55889,8 @@
           "Brochure",
           "Presentation_confidentielle_Soyhieres_SEPTEMBRE_2026",
           "Etat locatif Soyhières MARS 2026",
-          "S23011812000"
+          "S23011812000",
+          "S24071114540"
         ],
         "prix": "CHF 1,680,000"
       }
