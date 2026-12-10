@@ -55972,7 +55972,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "courgenay-immeuble-residentiel-de-rendement-a-courgenay-presentation-confidentielle-courgenay-se-6o0e.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "courgenay",
       "categorie_slug": "immeubles",
       "transaction": "vente",
@@ -56000,7 +56005,9 @@
           "2,877 m²"
         ],
         "photos": [],
-        "documents": []
+        "documents": [
+          "Brochure"
+        ]
       }
     }
   ],
