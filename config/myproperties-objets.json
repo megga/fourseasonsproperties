@@ -55807,6 +55807,10 @@
         [
           "soyhieres-immeuble-de-rendement-de-six-appartements-renoves-presentation-confidentielle-soyhieres-se-0bic.pdf",
           "Plaquette"
+        ],
+        [
+          "soyhieres-immeuble-de-rendement-de-six-appartements-renoves-presentation-confidentielle-soyhieres-se-vmpx.pdf",
+          "Presentation_confidentielle_Soyhieres_SEPTEMBRE_2026"
         ]
       ],
       "localite_slug": "soyhieres",
@@ -55870,7 +55874,8 @@
           "Income property with six renovated apartments, photo 1"
         ],
         "documents": [
-          "Brochure"
+          "Brochure",
+          "Presentation_confidentielle_Soyhieres_SEPTEMBRE_2026"
         ],
         "prix": "CHF 1,680,000"
       }
