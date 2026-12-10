@@ -50,10 +50,32 @@ const API = (() => {
     },
     // L'ordre, la couverture et le retrait : la liste lue (avant) et la nouvelle (gestion/photos.mjs).
     rangerPhotos: (slug, avant, photos) => appeler("PUT", bien(slug) + "/photos", { avant, photos }),
-    ajouterDocument(slug, fichier, titre) {
-      const q = new URLSearchParams({ titre, titre_en: titre, nom: fichier.name || "document.pdf" });
-      return appeler("POST", bien(slug) + "/documents?" + q, fichier, "application/pdf");
+    // Un document déposé dans Documents : il part seul, dans « Interne » (gestion/documents.mjs). Par XMLHttpRequest,
+    // pour suivre l'avancée de l'envoi (progres, de 0 à 1) ; le serveur reconnaît le type aux premiers octets.
+    envoyerPiece(slug, fichier, progres) {
+      return new Promise((ok, ko) => {
+        const x = new XMLHttpRequest();
+        x.open("POST", "/api/gestion" + bien(slug) + "/pieces?" + new URLSearchParams({ nom: fichier.name || "document" }));
+        x.withCredentials = true;
+        x.setRequestHeader("Content-Type", fichier.type || "application/octet-stream");
+        if (progres) x.upload.onprogress = (e) => { if (e.lengthComputable) progres(e.loaded / e.total); };
+        x.onload = () => {
+          let r = {};
+          try { r = JSON.parse(x.responseText); } catch {}
+          if (x.status === 401) { try { fin(); } catch (e) { return ko(e); } }
+          if (x.status < 200 || x.status >= 300) return ko(new Error(r.erreur || "L’enregistrement a échoué."));
+          ok(r);
+        };
+        x.onerror = () => ko(new Error("L’enregistrement a échoué."));
+        x.send(fichier);
+      });
     },
+    renommerPiece: (slug, fichier, titre) => appeler("PUT", bien(slug) + "/pieces/" + encodeURIComponent(fichier), { titre }),
+    retirerPiece: (slug, fichier) => appeler("DELETE", bien(slug) + "/pieces/" + encodeURIComponent(fichier)),
+    // Une pièce interne (PDF ou image) passe sur le site ; un document public revient dans Interne (numero 1 = le premier).
+    publierPiece: (slug, fichier) => appeler("POST", bien(slug) + "/pieces/" + encodeURIComponent(fichier) + "/publier"),
+    depublierDocument: (slug, numero) => appeler("POST", bien(slug) + "/documents/" + numero + "/interne"),
+    renommerDocument: (slug, numero, titre) => appeler("PUT", bien(slug) + "/documents", { numero, titre }),
     // Une vidéo, envoyée telle quelle (100 Mo au plus) : elle part en flux dans R2.
     ajouterVideo(slug, fichier, titre) {
       const q = new URLSearchParams({ titre, titre_en: titre });

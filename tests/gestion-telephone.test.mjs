@@ -182,6 +182,40 @@ try {
   const ciblesFiche = await petites(".f-haut, #vue .cote");
   cas("fiche : aucune cible sous 44 px", !ciblesFiche.length);
   if (ciblesFiche.length) console.log("       " + ciblesFiche.join(" | "));
+  {
+    // Documents au doigt (Greg, 10.12.2026) : des lignes de 56 px, une feuille aux boutons empilés, « Retirer » au bout.
+    const PANNEAU = '.panneau:has([data-a="ajouter-document"])';
+    await page.setInputFiles("#fichier-pdf", { name: "plaquette.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n" + "%".repeat(2400)) });
+    await toast("Document ajouté.");
+    const lignes = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} .doc-ligne`)].map((l) => ({ h: l.getBoundingClientRect().height,
+      retirer: getComputedStyle(l.querySelector(".doc-retirer-ligne")).display })), PANNEAU);
+    cas("Documents : chaque ligne fait 56 px au moins, sans « Retirer » dedans", lignes.length > 0 && lignes.every((l) => l.h >= 56 && l.retirer === "none"));
+    const ciblesDocs = await petites(PANNEAU);
+    cas("Documents : aucune cible sous 44 px", !ciblesDocs.length);
+    if (ciblesDocs.length) console.log("       " + ciblesDocs.join(" | "));
+    await page.locator(`${PANNEAU} .doc-ligne`, { hasText: /plaquette/i }).locator(".doc-ouvrir").tap();
+    await page.waitForSelector("#voile .fenetre.feuille.doc-fenetre");
+    const feuille = await page.evaluate(() => {
+      const p = document.querySelector("#voile .pied"), l = [...p.children], r = p.getBoundingClientRect();
+      return { textes: l.map((e) => e.textContent.trim()), pleins: l.every((e) => { const b = e.getBoundingClientRect(); return b.height >= 44 && b.width >= r.width - 2 * parseFloat(getComputedStyle(p).paddingLeft) - 1; }),
+        empiles: l.every((e, i) => i === 0 || e.getBoundingClientRect().top >= l[i - 1].getBoundingClientRect().bottom),
+        rouge: l.at(-1).classList.contains("doc-rouge"), focus: document.activeElement?.id,
+        // « Ouvrir » est un lien : il débordait de la feuille (sa largeur sans les marges intérieures).
+        memes: l.every((e) => Math.abs(e.getBoundingClientRect().width - l[0].getBoundingClientRect().width) < 1 && e.getBoundingClientRect().right <= innerWidth) };
+    });
+    cas("feuille : « Ouvrir », « Mettre sur le site », « Renommer », « Retirer » en dernier, empilés pleine largeur, 44 px",
+      feuille.textes.join("|") === "Ouvrir|Mettre sur le site|Renommer|Retirer" && feuille.pleins && feuille.empiles && feuille.rouge && feuille.memes);
+    cas("feuille : le clavier ne s'ouvre pas tout seul", feuille.focus !== "doc-titre");
+    const ciblesFeuille = await petites("#voile .pied");
+    cas("feuille : aucune cible sous 44 px", !ciblesFeuille.length);
+    await page.tap('#voile [data-a="doc-renommer"]');
+    cas("« Renommer » met le titre en saisie", await page.evaluate(() => document.activeElement?.id === "doc-titre"));
+    await page.tap('#voile [data-a="doc-retirer"]');
+    cas("« Retirer » demande confirmation", (await page.textContent("#f-titre")) === "Retirer le document ?");
+    await page.tap('#voile [data-a="doc-retirer-ok"]');
+    await toast("Document retiré.");
+    cas("retiré : la ligne disparaît", await page.locator(`${PANNEAU} .doc-ligne`, { hasText: /plaquette/i }).count() === 0);
+  }
   await page.tap("#f-visi + .deroulant");
   await page.tap('.menu-deroulant .sugg[data-valeur="masquee"]');
   cas("la visibilité en menu demande confirmation", (await page.textContent("#f-titre")) === "Masquer l’annonce ?");

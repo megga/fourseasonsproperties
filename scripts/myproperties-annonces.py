@@ -177,8 +177,11 @@ def bloc_details(soup, prototype_richtext, annonce):
     return bloc
 
 
+EXTENSIONS_OFFICE = {"doc", "docx", "xls", "xlsx", "ppt", "pptx"}
+
+
 def bloc_documents(soup, prototype_richtext, annonce):
-    """Les PDF du bien (plaquette, plans), en liste de liens sous la fiche technique.
+    """Les documents du bien (plaquette, plans, PDF, photos, Office), en liste de liens sous la fiche technique.
 
     Ils vivent dans R2 et se servent sous /documents/<fichier>, derrière les
     mêmes portes que la fiche — d'où un chemin absolu : le miroir anglais
@@ -193,6 +196,9 @@ def bloc_documents(soup, prototype_richtext, annonce):
     for fichier, titre in documents:
         li = soup.new_tag("li")
         a = soup.new_tag("a", href=f"/documents/{fichier}", target="_blank", rel="noopener")
+        # Un fichier Word, Excel ou PowerPoint se télécharge (Greg, 10.12.2026) : le navigateur ne l'affiche pas.
+        if fichier.lower().rsplit(".", 1)[-1] in EXTENSIONS_OFFICE:
+            a["download"] = ""
         a.string = titre
         li.append(a)
         ul.append(li)

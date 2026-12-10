@@ -44,7 +44,7 @@
 
 import { CHEMIN_DONNEES, lire, modifierDepot, versJson } from "./depot.mjs";
 import { actions, documentGestion, imageGestion } from "./actions.mjs";
-import { choix, trouverAnnonce } from "./annonces.mjs";
+import { choix, genreDuFichier, trouverAnnonce } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
 import { changerReference } from "./references.mjs";
 import { appliquerBien } from "./bien.mjs";
@@ -339,9 +339,12 @@ export function auteurDe(donnees, session) {
 }
 
 /** Ce qu'une annonce montre à la gestion : tout, sauf la clé d'accès d'un
- *  mandat confidentiel, qui ne regarde que le worker. */
+ *  mandat confidentiel, qui ne regarde que le worker. Chaque document public
+ *  porte en plus son libellé, d'après son extension : [fichier, titre, genre]
+ *  (« PDF », « Photo », « Word »…, Greg, 10.12.2026). Jamais écrit dans la donnée. */
 export function annoncePublique(a) {
   const { cle_acces, ...reste } = a;
+  if (Array.isArray(a.documents)) reste.documents = a.documents.map(([f, t]) => [f, t, genreDuFichier(f)]);
   return reste;
 }
 

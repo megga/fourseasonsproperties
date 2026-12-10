@@ -19,6 +19,7 @@ document.addEventListener("keydown", (e) => {
     l.forEach((x, k) => x.classList.toggle("actif", k === i));
     return;
   }
+  if (e.key === "Enter" && e.target.id === "doc-titre") { e.preventDefault(); e.target.blur(); return; }
   if (e.key === "Escape" && !$("#voile").hidden) A["annuler-fen"]();
   if ((e.key === "Enter" || e.key === " ") && e.target.matches(".depot")) { e.preventDefault(); A["choisir-photos"](); }
 });
@@ -72,6 +73,8 @@ document.addEventListener("change", (e) => {
   }
   if (c && c.startsWith("part.")) { LISTES.partenaires[+c.slice(5)].acces = e.target.value; toast(PAS_ENCORE); }
   if (c && c.startsWith("p.")) enregistrerParametre(c.slice(2), e.target.value);
+  // Le titre d'un document, changé dans sa fenêtre.
+  if (e.target.id === "doc-titre") enregistrerTitreDocument(e.target);
   // Une légende de photo : enregistrée en quittant le champ, traduite côté serveur.
   if (c && c.startsWith("leg.")) {
     const b = bienDe(S.bien), p = b.photos[+c.slice(4)], texte = e.target.value.trim();
@@ -112,7 +115,49 @@ async function envoyerUnParUn(fichiers, envoi, message) {
     (r) => { apres(r); fondre(".cote"); rendreGarder(); toast(message); });
 }
 $("#fichier-photos").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; ajouterPhotos(f); });
-$("#fichier-pdf").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) envoyerUnParUn(f, API.ajouterDocument, f.length > 1 ? "PDF ajoutés." : "PDF ajouté."); });
+// Documents (Greg, 10.12.2026) : chaque fichier part seul, l'un après l'autre, dans « Interne ». Sa ligne paraît tout de
+// suite avec « Envoi… » et une jauge ; un refus garde la ligne avec la raison du serveur, sans arrêter les suivants.
+// Ces envois ne passent pas par agir() : un long envoi ne bloque pas les autres boutons de la fiche.
+let fileDocuments = Promise.resolve(), numeroEnvoi = 0;
+function envoyerDocuments(fichiers) {
+  const slug = S.bien, b = bienDe(slug);
+  if (!b || !fichiers.length) return;
+  const envois = fichiers.map((fichier) => ({ id: "e" + ++numeroEnvoi, titre: sansExtension(fichier.name || "Document"), progres: 0, erreur: "", fichier }));
+  b.envois = [...(b.envois || []), ...envois];
+  S.ouverts.add("Documents");
+  if (S.vue === "fiche" && S.bien === slug) rendreGarder();
+  const ici = () => S.vue === "fiche" && S.bien === slug;
+  const actuel = () => bienDe(slug);
+  let reussis = 0;
+  fileDocuments = fileDocuments.then(async () => {
+    for (const e of envois) {
+      try {
+        const r = await API.envoyerPiece(slug, e.fichier, (p) => {
+          e.progres = p;
+          const j = document.querySelector(`[data-envoi="${e.id}"] .jauge span`);
+          if (j) j.style.width = Math.round(p * 100) + "%";
+        });
+        const x = actuel();
+        if (x) { x.envois = (x.envois || []).filter((y) => y.id !== e.id); if (Array.isArray(r.pieces)) x.internes = r.pieces; }
+        reussis++;
+      } catch (err) { e.erreur = err.message; delete e.fichier; }
+      if (ici()) rendreGarder();
+    }
+    if (reussis) toast(reussis === 1 ? "Document ajouté." : reussis + " documents ajoutés.");
+  });
+}
+$("#fichier-pdf").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; envoyerDocuments(f); });
+// Sur ordinateur, des fichiers glissés sur le panneau Documents partent de même.
+const panneauDocuments = (t) => { const p = t.closest && t.closest(".panneau"); return p && p.querySelector('[data-a="ajouter-document"]') ? p : null; };
+const fichiersGlisses = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+document.addEventListener("dragover", (e) => { const p = panneauDocuments(e.target); if (p && fichiersGlisses(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; p.classList.add("survol"); } });
+document.addEventListener("dragleave", (e) => { const p = panneauDocuments(e.target); if (p && !p.contains(e.relatedTarget)) p.classList.remove("survol"); });
+document.addEventListener("drop", (e) => {
+  const p = panneauDocuments(e.target);
+  if (!p || !e.dataTransfer.files.length) return;
+  e.preventDefault(); e.stopImmediatePropagation(); p.classList.remove("survol");
+  envoyerDocuments([...e.dataTransfer.files]);
+}, true);
 $("#fichier-video").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) envoyerUnParUn(f, API.ajouterVideo, f.length > 1 ? "Vidéos ajoutées." : "Vidéo ajoutée."); });
 
 // Une photo arrivée se montre en fondu ; une photo introuvable laisse le fond de sa carte.

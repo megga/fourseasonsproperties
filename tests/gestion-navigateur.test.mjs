@@ -301,16 +301,120 @@ try {
     cas("le PDF suit la langue choisie dans Présentation", /langue=en/.test(await page.getAttribute(".f-puces a[data-a=\"pdf-prepare\"]", "href")));
     await page.click('[data-a="langue"][data-v="fr"]');
   }
-  const avecPdf = await page.evaluate(() => (BIENS.find((b) => b.pdf.length) || {}).slug);
-  if (avecPdf) {
-    await page.evaluate((x) => A.ouvrir(x), avecPdf);
-    await page.waitForSelector(".f-titre");
-    await page.click('[data-a="panneau"][data-v="Documents"]').catch(() => {});
-    await page.click('[data-a="voir-pdf"][data-v="0"]');
-    cas("un PDF se voit dans la gestion avant de l'envoyer", /^documents\/.+\.pdf$/.test(await page.getAttribute("#voile iframe.apercu", "src")));
-    await page.click('#voile [data-a="fermer"]');
+  {
+    // Documents : tous les fichiers (Greg, 10.12.2026). Les fiches générées, puis « Sur le site », puis « Interne ».
+    console.log("Documents");
+    const PANNEAU = '.panneau:has([data-a="ajouter-document"])';
+    const pdfOctets = Buffer.from("%PDF-1.7\n" + "%".repeat(2400));
+    const xlsxOctets = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(40000, 1)]);
+    const groupes = () => page.evaluate((sel) => [...document.querySelectorAll(`${sel} .doc-groupe`)].map((g) => ({
+      titre: g.querySelector(".doc-etiquette").textContent,
+      lignes: [...g.querySelectorAll(".doc-ligne, .doc-envoi")].map((l) => ({ titre: l.querySelector("b").textContent, sous: l.querySelector(".sous").textContent, fleche: l.querySelector(".fleche")?.textContent || "" })) })), PANNEAU);
+    const chiffre = () => page.evaluate((sel) => +(document.querySelector(`${sel} sup`)?.textContent || 0), PANNEAU);
+    const interne = () => [...R2.objets.keys()].filter((k) => k.startsWith(`interne/${slug}/`));
+    const nPublics = () => (donnees().annonces.find((a) => a.slug === slug).documents || []).length;
+
+    const sansDoc = await page.evaluate(() => (BIENS.find((b) => !b.pdf.length && b.site === "geneve") || {}).slug);
+    if (sansDoc) {
+      await page.evaluate((x) => A.ouvrir(x), sansDoc);
+      await page.waitForSelector(".f-titre");
+      cas("Documents vide : une seule ligne, aucun groupe", (await page.textContent(`${PANNEAU} .non`)).trim() === "Aucun document, par exemple une plaquette, des plans ou un mandat."
+        && await page.locator(`${PANNEAU} .doc-groupe`).count() === 0);
+    }
     await page.evaluate((x) => A.ouvrir(x), slug);
     await page.waitForSelector(".f-titre");
+    const publics0 = nPublics();
+    cas("« Ajouter » en tête du panneau Documents", (await page.textContent(`${PANNEAU} .panneau-tete .btn`)).trim() === "Ajouter");
+    cas("le choix de fichiers accepte PDF, images, vidéos et Office", /application\/pdf/.test(await page.getAttribute("#fichier-pdf", "accept"))
+      && /\.docx/.test(await page.getAttribute("#fichier-pdf", "accept")) && /video\/mp4/.test(await page.getAttribute("#fichier-pdf", "accept")));
+    const g0 = await groupes();
+    cas("en tête les deux fiches générées, puis « Sur le site » seulement s'il y a des documents publics, pas d'« Interne » vide",
+      await page.locator(`${PANNEAU} a[data-a="pdf-prepare"]`).count() === 2 && !g0.some((g) => g.titre === "Interne")
+      && (publics0 ? g0[0]?.titre === "Sur le site" && g0[0].lignes.length === publics0 : !g0.length));
+
+    // Trois fichiers d'un coup : un PDF, un tableur, et une page web refusée. Chacun part seul ; le refus n'arrête rien.
+    await page.route("**/pieces?*", async (r) => { await new Promise((ok) => setTimeout(ok, 400)); await r.continue(); });
+    await page.setInputFiles("#fichier-pdf", [
+      { name: "plan_du_bien.pdf", mimeType: "application/pdf", buffer: pdfOctets },
+      { name: "piege.html", mimeType: "text/html", buffer: Buffer.from("<script>alert(1)</script>") },
+      { name: "budget-travaux.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: xlsxOctets },
+    ]);
+    const enCours = await groupes();
+    cas("les lignes paraissent tout de suite dans « Interne », avec « Envoi… » et une jauge",
+      enCours.find((g) => g.titre === "Interne")?.lignes.length === 3 && enCours.find((g) => g.titre === "Interne").lignes.every((l) => l.sous === "Envoi…")
+      && await page.locator(`${PANNEAU} .doc-envoi .jauge`).count() === 3);
+    cas("à la fin : « 2 documents ajoutés. »", await toast("2 documents ajoutés."));
+    await page.unroute("**/pieces?*");
+    const g1 = await groupes(), lignes1 = g1.find((g) => g.titre === "Interne")?.lignes || [];
+    cas("les deux fichiers reconnus sont dans « Interne », dans l'ordre de dépôt", lignes1.length === 3 && /plan du bien/i.test(lignes1[0].titre) && /budget travaux/i.test(lignes1[1].titre));
+    cas("sous le titre, le genre et le poids ; → pour un PDF, ↓ pour un tableur",
+      /^PDF, \d+ Ko$/.test(lignes1[0]?.sous) && /^Excel, \d+ Ko$/.test(lignes1[1]?.sous) && lignes1[0]?.fleche === "→" && lignes1[1]?.fleche === "↓");
+    cas("la page web refusée garde sa ligne avec la raison du serveur", /pas accepté/.test(lignes1[2]?.sous || "") && await page.locator(`${PANNEAU} .doc-envoi.refuse [data-a="doc-envoi-effacer"]`).count() === 1);
+    await page.click(`${PANNEAU} [data-a="doc-envoi-effacer"]`);
+    cas("la ligne refusée s'efface d'un clic", await page.locator(`${PANNEAU} .doc-envoi`).count() === 0);
+    cas("le chiffre du panneau compte les deux groupes", await chiffre() === publics0 + 2);
+    cas("le serveur a gardé deux pièces internes, sans toucher aux documents publics", interne().length === 2 && nPublics() === publics0);
+    await page.mouse.move(5, 5);
+    cas("aucun « Retirer » visible dans une ligne au repos", !(await page.locator(`${PANNEAU} .doc-retirer-ligne`).first().isVisible()));
+
+    // L'aperçu, le titre sur place, le pied de la fenêtre.
+    const ligne = (re) => page.locator(`${PANNEAU} .doc-ligne`, { hasText: re }).locator(".doc-ouvrir");
+    await ligne(/plan du bien/i).click();
+    cas("un PDF interne : aperçu dans la fenêtre", /\/pieces\//.test(await page.getAttribute("#voile iframe.apercu", "src") || ""));
+    const pied = await page.evaluate(() => [...document.querySelectorAll("#voile .pied > *")].map((e) => e.textContent.trim()));
+    cas("pied : « Retirer » à gauche, puis « Mettre sur le site » et « Télécharger »", pied.join("|") === "Retirer|Mettre sur le site|Télécharger"
+      && /telecharger=1/.test(await page.getAttribute('#voile .pied a[download]', "href")));
+    await page.fill("#doc-titre", "Plan du rez");
+    await page.press("#doc-titre", "Enter");
+    await toast("Enregistré");
+    cas("le titre se change sur place", (await groupes()).find((g) => g.titre === "Interne").lignes.some((l) => l.titre === "Plan du rez"));
+    await page.click('#voile [data-a="doc-publier"]');
+    await toast("Sur le site.");
+    const g2 = await groupes();
+    cas("« Mettre sur le site » : le PDF passe dans « Sur le site » et dans l'annonce",
+      g2.find((g) => g.titre === "Sur le site")?.lignes.some((l) => l.titre === "Plan du rez") && nPublics() === publics0 + 1 && interne().length === 1);
+    await ligne("Plan du rez").click();
+    cas("un document public : « Retirer du site »", await page.locator('#voile [data-a="doc-depublier"]').count() === 1);
+    await page.click('#voile [data-a="doc-depublier"]');
+    await toast("Retiré du site.");
+    cas("« Retirer du site » : il revient dans « Interne », hors de l'annonce",
+      (await groupes()).find((g) => g.titre === "Interne")?.lignes.some((l) => l.titre === "Plan du rez") && nPublics() === publics0 && interne().length === 2);
+
+    // Un tableur : pas d'aperçu, le genre et le poids sous le titre ; il peut aller sur le site (révision de Julien).
+    await ligne(/budget travaux/i).click();
+    cas("un tableur : pas d'aperçu, « Excel » et le poids sous le titre, « Mettre sur le site » proposé",
+      await page.locator("#voile .doc-apercu").count() === 0 && /^Excel, \d+ Ko$/.test((await page.textContent("#voile .f-entete-fen p")).trim())
+      && await page.locator('#voile [data-a="doc-publier"]').count() === 1);
+    await page.click('#voile [data-a="doc-retirer"]');
+    cas("« Retirer » demande confirmation, le titre dessous", (await page.textContent("#f-titre")) === "Retirer le document ?"
+      && /budget travaux/i.test(await page.textContent("#voile .f-entete-fen p")));
+    await page.click('#voile [data-a="doc-retirer-ok"]');
+    await toast("Document retiré.");
+    cas("retiré : hors de la liste et de R2", interne().length === 1 && !(await groupes()).some((g) => g.lignes.some((l) => /budget travaux/i.test(l.titre))));
+
+    // Au survol, « Retirer » paraît dans la ligne, avant la flèche ; il demande la même confirmation.
+    const rang = page.locator(`${PANNEAU} .doc-ligne`, { hasText: "Plan du rez" });
+    await rang.hover();
+    cas("au survol, « Retirer » paraît dans la ligne", await rang.locator(".doc-retirer-ligne").isVisible());
+    await rang.locator(".doc-retirer-ligne").click();
+    cas("…et demande la même confirmation", (await page.textContent("#f-titre")) === "Retirer le document ?");
+    await page.click('#voile [data-a="doc-retirer-ok"]');
+    await toast("Document retiré.");
+    cas("le dernier document interne retiré, « Interne » disparaît", interne().length === 0 && !(await groupes()).some((g) => g.titre === "Interne"));
+
+    // Des fichiers glissés sur le panneau partent de même.
+    await page.evaluate(({ sel, octets }) => {
+      const t = new DataTransfer();
+      t.items.add(new File([new Uint8Array(octets)], "mandat.pdf", { type: "application/pdf" }));
+      const p = document.querySelector(sel);
+      p.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: t }));
+      p.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: t }));
+    }, { sel: `${PANNEAU} .panneau-corps`, octets: [...pdfOctets] });
+    cas("glissé sur le panneau : « Document ajouté. »", await toast("Document ajouté.") && interne().length === 1);
+    await ligne(/mandat/i).click();
+    await page.click('#voile [data-a="doc-retirer"]');
+    await page.click('#voile [data-a="doc-retirer-ok"]');
+    await toast("Document retiré.");
   }
   await page.click('[data-a="retour"]');
   cas("en sortant d'un bien, la liste est sur ce bien, pas tout en haut", await page.evaluate((x) => {

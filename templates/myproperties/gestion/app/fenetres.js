@@ -292,3 +292,46 @@ function fenetreAbandon() {
   S.form = garde;
 }
 
+
+/* Un document de la fiche (Greg, 10.12.2026) : fenêtre sur ordinateur, feuille sur téléphone. L'aperçu quand le
+   navigateur sait le montrer ; le titre se change sur place ; « Mettre sur le site » pour toute pièce interne sauf
+   une vidéo, « Retirer du site » pour un document public. */
+let DOC_OUVERT = null;
+const ecranEtroit = () => matchMedia("(max-width:1099px)").matches;
+function apercuDocument(d, etroit) {
+  const heic = /hei[cf]/i.test(d.type) || /\.hei[cf]$/i.test(d.fichier);
+  if (d.genre === "PDF") return etroit ? "" : `<iframe class="apercu" src="${d.url}" title="${esc(d.titre)}"></iframe>`;
+  if (d.genre === "Photo" && !heic) return `<img class="apercu-image" src="${d.url}" alt="">`;
+  if (d.genre === "Vidéo") return `<video class="apercu-video" src="${d.url}" controls playsinline preload="metadata"></video>`;
+  return "";
+}
+function fenetreDocument(origine, cle) {
+  const b = bienDe(S.bien), d = b && documentDe(b, origine, cle);
+  if (!d) return;
+  DOC_OUVERT = d;
+  const etroit = ecranEtroit(), apercu = apercuDocument(d, etroit);
+  const site = d.origine === "site" ? `<button type="button" class="btn btn-blanc" data-a="doc-depublier">Retirer du site</button>`
+    : d.genre !== "Vidéo" ? `<button type="button" class="btn btn-blanc" data-a="doc-publier">Mettre sur le site</button>` : "";
+  fenetre({
+    titre: `<input id="doc-titre" class="doc-titre" value="${esc(d.titre)}" aria-label="Titre" autocomplete="off" enterkeyhint="done">`,
+    sous: sousDocument(d), large: !etroit && !!apercu, cls: etroit ? "feuille doc-fenetre" : "doc-fenetre",
+    avant: apercu ? `<div class="doc-apercu">${apercu}</div>` : "",
+    pied: etroit
+      ? `<a class="btn" href="${d.url}" target="_blank" rel="noopener">Ouvrir</a>${site}<button type="button" class="btn btn-blanc" data-a="doc-renommer">Renommer</button><button type="button" class="btn btn-blanc doc-rouge" data-a="doc-retirer">Retirer</button>`
+      : `<button type="button" class="lien lien-rouge gauche" data-a="doc-retirer">Retirer</button>${site}<a class="btn" href="${d.telecharger}" download>Télécharger</a>`,
+  });
+  // Le titre ne prend pas le focus à l'ouverture : au doigt, le clavier ne s'ouvre qu'avec « Renommer ».
+  if (document.activeElement?.id === "doc-titre") document.activeElement.blur();
+}
+// Le titre changé sur place : enregistré en quittant le champ (ou par Entrée) ; vide ou inchangé, il revient.
+function enregistrerTitreDocument(champ) {
+  const d = DOC_OUVERT, slug = S.bien, titre = champ.value.trim();
+  if (!d) return;
+  if (!titre || titre === d.titre) { champ.value = d.titre; return; }
+  const avant = d.titre;
+  d.titre = titre;
+  agir(async () => {
+    try { return await (d.origine === "site" ? API.renommerDocument(slug, +d.cle + 1, titre) : API.renommerPiece(slug, d.fichier, titre)); }
+    catch (e) { d.titre = avant; const c = $("#doc-titre"); if (c) c.value = avant; throw e; }
+  }, (r) => { documentsApres(slug, r); fondre(".cote"); rendreGarder(); toast("Enregistré."); });
+}

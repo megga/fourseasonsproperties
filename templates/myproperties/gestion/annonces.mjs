@@ -294,6 +294,77 @@ export function typePhoto(octets) {
 
 export const estPdf = (octets) => String.fromCharCode(...octets.slice(0, 5)) === "%PDF-";
 
+// ─── Les documents de tout type (Greg, 10.12.2026) ───────────────
+//
+// Le panneau Documents d'un bien prend aussi des photos, des vidéos et des fichiers Office (gestion/pieces.mjs). Le
+// type se reconnaît aux premiers octets, jamais à l'en-tête annoncé ; l'extension du nom d'origine départage seulement
+// les fichiers Office, dont les octets ne disent que « zip » ou « OLE ». Tout le reste est refusé : HTML, SVG, JS,
+// exécutables, zip quelconque.
+
+/** Les types acceptés : extension du fichier rangé, et libellé (« genre ») pour l'écran. */
+export const TYPES_DOCUMENT = {
+  "application/pdf": { ext: "pdf", genre: "PDF" },
+  "image/jpeg": { ext: "jpg", genre: "Photo" },
+  "image/png": { ext: "png", genre: "Photo" },
+  "image/webp": { ext: "webp", genre: "Photo" },
+  "image/heic": { ext: "heic", genre: "Photo" },
+  "image/heif": { ext: "heif", genre: "Photo" },
+  "video/mp4": { ext: "mp4", genre: "Vidéo" },
+  "video/quicktime": { ext: "mov", genre: "Vidéo" },
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": { ext: "docx", genre: "Word" },
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": { ext: "xlsx", genre: "Excel" },
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": { ext: "pptx", genre: "PowerPoint" },
+  "application/msword": { ext: "doc", genre: "Word" },
+  "application/vnd.ms-excel": { ext: "xls", genre: "Excel" },
+  "application/vnd.ms-powerpoint": { ext: "ppt", genre: "PowerPoint" },
+};
+// Tout va sur le site (annonce.documents), sauf une vidéo, qui passe par le panneau Vidéos (Julien, 10.12.2026).
+export const surLeSite = (type) => !!TYPES_DOCUMENT[type] && TYPES_DOCUMENT[type].genre !== "Vidéo";
+
+/** Le type MIME d'un document rangé, d'après son extension (le nom suit toujours le type reconnu à l'envoi). */
+export function typeDuFichier(fichier) {
+  const ext = (/\.([a-z0-9]{1,5})$/i.exec(String(fichier || ""))?.[1] || "").toLowerCase();
+  if (ext === "jpeg") return "image/jpeg";
+  return Object.keys(TYPES_DOCUMENT).find((t) => TYPES_DOCUMENT[t].ext === ext) || null;
+}
+
+/** Le libellé d'un document pour l'écran (« PDF », « Photo », « Word »…), d'après son extension. */
+export const genreDuFichier = (fichier) => TYPES_DOCUMENT[typeDuFichier(fichier)]?.genre || "Document";
+
+/** Ce qu'un navigateur affiche lui-même : un PDF, une photo JPEG, PNG ou WebP, une vidéo. Le reste se télécharge. */
+export const sAffiche = (type) => /^(application\/pdf|image\/(jpeg|png|webp)|video\/)/.test(type || "");
+const OFFICE_ZIP = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" };
+const OFFICE_OLE = { doc: "application/msword", xls: "application/vnd.ms-excel", ppt: "application/vnd.ms-powerpoint" };
+const MARQUES_HEIF = { heic: "image/heic", heix: "image/heic", mif1: "image/heif", msf1: "image/heif" };
+const MARQUE_VIDEO = /^(isom|iso[2-9]|mp4[12v]|avc1|M4V[ HP]?|qt  )$/;
+
+const ascii = (octets, debut, fin) => String.fromCharCode(...octets.slice(debut, fin));
+const commence = (octets, debut) => debut.every((o, i) => octets[i] === o);
+
+/** Le type MIME d'un document d'après ses premiers octets (et l'extension du nom d'origine pour Office), ou null. */
+export function typeDocument(octets, nomOrigine) {
+  if (estPdf(octets)) return "application/pdf";
+  const photo = typePhoto(octets);
+  if (photo) return photo;
+  if (ascii(octets, 4, 8) === "ftyp") {
+    const marque = ascii(octets, 8, 12);
+    if (MARQUES_HEIF[marque]) return MARQUES_HEIF[marque];
+    if (MARQUE_VIDEO.test(marque)) return marque === "qt  " ? "video/quicktime" : "video/mp4";
+    return null;
+  }
+  const ext = (/\.([a-z0-9]{1,5})$/i.exec(String(nomOrigine || "").trim())?.[1] || "").toLowerCase();
+  if (commence(octets, [0x50, 0x4b, 0x03, 0x04])) return OFFICE_ZIP[ext] || null;
+  if (commence(octets, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) return OFFICE_OLE[ext] || null;
+  return null;
+}
+
+/** Le titre tiré d'un nom de fichier : sans dossier ni extension, « _ » et « - » en espaces, majuscule initiale. */
+export function titreDuNom(nomOrigine) {
+  const nom = String(nomOrigine || "").split(/[\\/]/).pop().replace(/\.[a-z0-9]{1,5}$/i, "");
+  const t = nom.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120).trim();
+  return t ? t[0].toUpperCase() + t.slice(1) : "Document";
+}
+
 const hasard = () => Math.random().toString(36).slice(2, 6).padEnd(4, "0");
 
 /** Le nom de fichier d'une nouvelle photo : jamais celui d'un fichier existant. */
@@ -302,10 +373,11 @@ export function nomPhoto(annonce, type, decalage = 0) {
   return `${annonce.slug}-${n}-${hasard()}.${TYPES_PHOTO[type]}`;
 }
 
-/** Le nom de fichier d'un document, d'après le nom donné par le courtier. */
-export function nomDocument(annonce, nomOrigine) {
-  const base = slugifier(String(nomOrigine || "").replace(/\.pdf$/i, ""), 40) || "document";
-  return `${annonce.slug}-${base}-${hasard()}.pdf`;
+/** Le nom de fichier d'un document, d'après le nom donné par le courtier : son extension suit le type reconnu. Il
+ *  commence par le slug du bien : le worker des sites rattache ainsi le document à son bien (_worker.js, biensDuFichier). */
+export function nomDocument(annonce, nomOrigine, ext = "pdf") {
+  const base = slugifier(String(nomOrigine || "").replace(/\.[a-z0-9]{1,5}$/i, ""), 40) || "document";
+  return `${annonce.slug}-${base}-${hasard()}.${ext}`;
 }
 
 /** Inscrit une photo dans l'annonce. La première devient aussi sa carte. */

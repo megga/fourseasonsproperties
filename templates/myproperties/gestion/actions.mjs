@@ -21,13 +21,18 @@
 //   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche ;
 //                                                 {archivee} → l'archive (vendue, retirée) ou la sort des archives
 //   DELETE /api/gestion/annonces/<slug>           efface le bien pour de bon, affiché, masqué ou archivé : la donnée,
-//                                                 ses fichiers dans R2, son propriétaire et ses mots de passe
+//                                                 ses fichiers dans R2, son propriétaire, ses pièces internes et ses
+//                                                 mots de passe
 //   POST   /api/gestion/annonces/<slug>/photos    corps = l'image ; ?legende=&legende_en=
 //                                                 ou multipart, un champ « fichier » par photo (25 au plus),
 //                                                 et un champ « legende » par photo, dans le même ordre
 //   PUT    /api/gestion/annonces/<slug>/photos    {avant, photos} → ordre, couverture, retrait (gestion/photos.mjs)
 //   POST   /api/gestion/annonces/<slug>/documents corps = le PDF ; ?titre=&titre_en=&nom=
-//                                                 ou multipart, un champ « fichier »
+//                                                 ou multipart, un champ « fichier » (PDF publics, Alix)
+//   PUT    /api/gestion/annonces/<slug>/documents {numero, titre} → renomme un document public ;
+//                                                 DELETE {numero} → le retire (gestion/documents.mjs)
+//   …/annonces/<slug>/pieces, …/documents/<n>/interne  les pièces internes d'un bien, tout type, et le passage
+//                                                 d'un document du site à l'interne et retour (gestion/pieces.mjs)
 //   POST   /api/gestion/annonces/<slug>/videos    {fichier | lien, titre, titre_en} ; DELETE {numero} (gestion/videos.mjs)
 //   GET    /api/gestion/acces                     les mots de passe (site, biens, portes, cadenas), pour les copier ;
 //                                                 « reserves » : les biens bloqués pour au moins une personne et
@@ -60,7 +65,7 @@ import { CHEMIN_DONNEES, CHEMIN_R2, lire, modifierDepot, versJson } from "./depo
 import {
   MAX_DOCUMENTS, MAX_PHOTOS, POIDS_DOCUMENT, POIDS_PHOTO,
   ajouterDocument, ajouterPhoto, choix, creerAnnonce, estPdf, listeR2, nomDocument, nomPhoto,
-  archiverAnnonce, masquerAnnonce, resumesAnglais, supprimerAnnonce, trouverAnnonce, typePhoto,
+  archiverAnnonce, masquerAnnonce, resumesAnglais, sAffiche, supprimerAnnonce, surLeSite, trouverAnnonce, typeDuFichier, typePhoto,
 } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
@@ -69,7 +74,8 @@ import {
   erreurMotDePasse, lireAcces, lireOuverture, lireVerrou, oublierMotsDePasse, siteDe,
 } from "./acces.mjs";
 import { legendesRoute, rangerRoute } from "./photos.mjs";
-import { retirerDocumentRoute } from "./documents.mjs";
+import { renommerDocumentRoute, retirerDocumentRoute } from "./documents.mjs";
+import { piecesRoute, relevantDesPieces } from "./pieces.mjs";
 import { slugActuel } from "./renommes.mjs";
 import { traduire } from "./traduction.mjs";
 import { videosRoute } from "./videos.mjs";
@@ -116,6 +122,8 @@ export async function actions(request, env, route, config, session, github, atte
 
   // Les recherches des clients, le propriétaire et le partage d'un bien : privés, chiffrés dans R2 (gestion/clients.mjs).
   if (relevantDesClients(route)) return clientsRoute(request, env, route, config, session, github);
+  // Les documents internes d'un bien, de tout type, rangés dans le même coffre (gestion/pieces.mjs, Greg, 10.12.2026).
+  if (relevantDesPieces(route)) return piecesRoute(request, env, route, config, session, github, traduire);
   // Les partenaires de Greg, à part des clients : dans la même base D1 que les recherches (gestion/partenaires.mjs).
   if (relevantDesPartenaires(route)) return partenairesRoute(request, env, route, session);
   // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
@@ -327,7 +335,8 @@ export async function actions(request, env, route, config, session, github, atte
   if (sous === "photos" && methode === "PUT") return rangerRoute(request, slug, config, session, github);
   // Les légendes des photos, traduites ici, et le retrait d'un PDF (nouvelle gestion, 19.11.2026).
   if (sous === "legendes" && methode === "PUT") return legendesRoute(request, env, slug, config, session, github, traduire);
-  if (sous === "documents" && methode === "DELETE") return retirerDocumentRoute(request, slug, config, session, github);
+  if (sous === "documents" && methode === "DELETE") return retirerDocumentRoute(request, env, slug, config, session, github);
+  if (sous === "documents" && methode === "PUT") return renommerDocumentRoute(request, env, slug, config, session, github, traduire);
   // Les vidéos : inscrire un fichier déjà dans R2, ou un lien ; en retirer une.
   if (sous === "videos") return videosRoute(request, env, slug, config, session, github);
 
@@ -420,14 +429,17 @@ export async function imageGestion(env, requete) {
   return new Response(objet.body, { headers: entetes });
 }
 
-/** Un PDF d'une annonce, pour l'aperçu de la gestion (Greg, 22.11.2026) : lu dans R2, montré dans la page. */
+/** Un document public d'une annonce, pour l'aperçu de la gestion (Greg, 22.11.2026) : lu dans R2. Un PDF ou une photo
+ *  s'ouvre dans la page ; Word, Excel, PowerPoint ou HEIC se télécharge (Greg, 10.12.2026). Le type suit l'extension,
+ *  qui suit toujours le type reconnu à l'envoi. */
 export async function documentGestion(env, nom) {
-  if (!env.PHOTOS || !nom || nom.includes("/") || !/\.pdf$/i.test(nom)) return json({ erreur: "Introuvable." }, 404);
+  const type = typeDuFichier(nom);
+  if (!env.PHOTOS || !nom || nom.includes("/") || !type || !surLeSite(type)) return json({ erreur: "Introuvable." }, 404);
   const objet = await env.PHOTOS.get("documents/" + nom);
   if (!objet) return json({ erreur: "Introuvable." }, 404);
   return new Response(objet.body, { headers: {
-    "Content-Type": "application/pdf", "Content-Disposition": "inline", "Cache-Control": "private, max-age=3600",
-    "X-Content-Type-Options": "nosniff",
+    "Content-Type": type, "Content-Disposition": `${sAffiche(type) ? "inline" : "attachment"}; filename="${nom}"`,
+    "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff",
   } });
 }
 

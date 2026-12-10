@@ -25,6 +25,11 @@
 //   GET    /api/gestion/annonces/<slug>/prive            {proprietaire, partage, commission, recherches}
 //   PUT    /api/gestion/annonces/<slug>/prive            {proprietaire?, partage?, commission?} (commission : en %, vide si inconnue)
 //
+// Les pièces internes d'un bien (Greg, 10.12.2026, gestion/pieces.mjs) vivent aussi ici, dans le privé du bien :
+// biens[<slug>].pieces = [{ fichier, titre, type, poids, date }], leurs octets dans R2 sous « interne/<slug>/<fichier> »
+// (jamais servi : le worker des sites refuse tout nom avec « / »). GET …/prive les rend, avec leur libellé (« genre ») ;
+// Alix ne les voit pas, ni là ni dans GET /clients.
+//
 // Les droits : un courtier voit ses recherches, un admin toutes ; le privé d'un
 // bien suit les droits sur le bien (peutModifier).
 //
@@ -37,7 +42,8 @@
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json, peutModifier } from "./serveur.mjs";
 import { coffre } from "./coffre.mjs";
-import { reprendreAnciens } from "./renommes.mjs";
+import { RENOMMES, reprendreAnciens } from "./renommes.mjs";
+import { TYPES_DOCUMENT } from "./annonces.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
 import { base, compter, creer, lireUne, lister, noterEnvoi, noterRetour, remplacer, supprimer } from "./recherches-d1.mjs";
 
@@ -63,12 +69,51 @@ export async function ecrireClients(env, valeur) {
   await COFFRE.ecrire(env, valeur);
 }
 
-/** Le privé d'un bien effacé (Greg, 26.11.2026) : son propriétaire, son partage et sa commission s'en vont avec lui. */
+/** Lit, change et réécrit le coffre sous condition (etag) : deux gestes au même instant ne s'effacent pas l'un
+ *  l'autre. `changer(prive)` modifie en place et rend ce qu'il veut, ou lève pour tout arrêter sans rien écrire. */
+export async function modifierClients(env, changer) {
+  for (let essai = 0; essai < 5; essai++) {
+    const { valeur, etag } = await COFFRE.lireAvecEtag(env);
+    const lu = valeur || vide();
+    const prive = { recherches: Array.isArray(lu.recherches) ? lu.recherches : [], biens: reprendreAnciens(lu.biens && typeof lu.biens === "object" ? lu.biens : {}) };
+    const rendu = await changer(prive);
+    if (await COFFRE.ecrireSi(env, prive, etag)) return rendu;
+  }
+  throw Object.assign(new Error("Le privé des biens change en ce moment. Réessayez dans un instant."), { statut: 409 });
+}
+
+// ─── Les pièces internes ────────────────────────────────────────
+
+/** La clé R2 d'une pièce interne. */
+export const clePiece = (slug, fichier) => `interne/${slug}/${fichier}`;
+
+/** Les clés où chercher une pièce : sous le slug du bien, puis sous ses anciens slugs (gestion/renommes.mjs). */
+export const clesPiece = (slug, fichier) =>
+  [slug, ...Object.keys(RENOMMES).filter((ancien) => RENOMMES[ancien] === slug)].map((s) => clePiece(s, fichier));
+
+/** Les pièces d'un bien telles que l'écran les montre : avec leur libellé (« PDF », « Photo », « Word »…). */
+export const piecesVues = (b) => (b?.pieces || []).map((p) => ({ ...p, genre: TYPES_DOCUMENT[p.type]?.genre || "Document" }));
+
+/** Le privé d'un bien effacé (Greg, 26.11.2026) : son propriétaire, son partage et sa commission s'en vont avec lui,
+ *  et ses pièces internes (Greg, 10.12.2026) : leurs objets dans R2, puis l'entrée du coffre. */
 export async function oublierProprietaire(env, slug) {
-  const prive = await lireClients(env);
-  if (!(slug in prive.biens)) return;
-  delete prive.biens[slug];
-  await ecrireClients(env, prive);
+  const avant = (await lireClients(env)).biens;
+  const pieces = avant[slug]?.pieces || [];
+  const cles = new Set(pieces.flatMap((p) => clesPiece(slug, p.fichier)));
+  // Une pièce déposée dont l'inscription a échoué n'est pas dans le coffre : la liste du dossier la retrouve.
+  if (env.PHOTOS.list) {
+    let curseur;
+    do {
+      const l = await env.PHOTOS.list({ prefix: clePiece(slug, ""), cursor: curseur });
+      for (const o of l.objects) cles.add(o.key);
+      curseur = l.truncated ? l.cursor : undefined;
+    } while (curseur);
+  }
+  await Promise.all([...cles].map((c) => env.PHOTOS.delete(c)));
+  if (!(slug in avant)) return;
+  await modifierClients(env, (prive) => {
+    delete prive.biens[slug];
+  });
 }
 
 // ─── Validation ─────────────────────────────────────────────────
@@ -309,7 +354,8 @@ async function routes(request, env, route, config, session, github) {
     const miens = new Set([...donnees.annonces, ...(donnees.masquees || [])].filter((a) => peutModifier(session, a)).map((a) => a.slug));
     return json({
       recherches: recherches.map((r) => avecBiens(r, donnees)),
-      biens: Object.fromEntries(Object.entries(prive.biens).filter(([slug]) => miens.has(slug))),
+      // Sans les pièces internes : elles se lisent par le bien (…/prive), et Alix ne les voit pas.
+      biens: Object.fromEntries(Object.entries(prive.biens).filter(([slug]) => miens.has(slug)).map(([slug, { pieces, ...b }]) => [slug, b])),
     });
   }
 
@@ -376,9 +422,11 @@ async function routes(request, env, route, config, session, github) {
     const [prive, toutes] = await Promise.all([lireClients(env), lesMiennes().catch((e) => { if (e.statut === 503) { avecBase = false; return []; } throw e; })]);
     const recherches = () => toutes.filter((r) => biensPour({ annonces: [annonce] }, r.criteres).length).map(resume);
 
+    // Les pièces internes, pour la gestion seulement : Alix ne les voit pas.
+    const avecPieces = (b) => (session.via === "alix" ? {} : { pieces: piecesVues(b) });
     if (methode === "GET") {
       const b = prive.biens[slug] || {};
-      return json({ slug, proprietaire: b.proprietaire || null, partage: b.partage || { mode: "direct" }, commission: b.commission ?? null, recherches: recherches() });
+      return json({ slug, proprietaire: b.proprietaire || null, partage: b.partage || { mode: "direct" }, commission: b.commission ?? null, recherches: recherches(), ...avecPieces(b) });
     }
     if (methode === "PUT") {
       const corps = await request.json().catch(() => null);
@@ -408,10 +456,21 @@ async function routes(request, env, route, config, session, github) {
       }
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       b.modifie = new Date().toISOString();
-      prive.biens[slug] = b;
-      // Les recherches sont dans la base (D1) : R2 ne garde que le privé des biens. Sans la base, elles y restent.
-      await ecrireClients(env, avecBase ? { ...prive, recherches: [] } : prive);
-      return json({ slug, proprietaire: b.proprietaire || null, partage: b.partage || { mode: "direct" }, commission: b.commission ?? null, recherches: recherches() });
+      // Écrit sous condition, sur le coffre relu : une pièce interne déposée au même instant n'est pas perdue. Seuls les
+      // champs reçus remplacent ceux du coffre relu.
+      const ecrit = await modifierClients(env, (relu) => {
+        const neuf = { ...(relu.biens[slug] || {}), modifie: b.modifie };
+        for (const k of ["proprietaire", "partage", "commission"]) {
+          if (!(k in corps)) continue;
+          if (k in b) neuf[k] = b[k];
+          else delete neuf[k];
+        }
+        relu.biens[slug] = neuf;
+        // Les recherches sont dans la base (D1) : R2 ne garde que le privé des biens. Sans la base, elles y restent.
+        if (avecBase) relu.recherches = [];
+        return neuf;
+      });
+      return json({ slug, proprietaire: ecrit.proprietaire || null, partage: ecrit.partage || { mode: "direct" }, commission: ecrit.commission ?? null, recherches: recherches(), ...avecPieces(ecrit) });
     }
   }
   return json({ erreur: "Introuvable." }, 404);

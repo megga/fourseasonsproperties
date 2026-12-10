@@ -497,9 +497,37 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 @media (min-width:768px){#vue.sans-barre{padding-top:var(--e5)}}
 
 /* V2.3.1 (Greg, 22.11.2026) : un PDF se voit avant de partir ; le bien qu'on vient de quitter se reconnaît dans la liste. */
-.rangee-voir{border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}
-.rangee-voir:hover b{text-decoration:underline;text-underline-offset:3px}
-.fenetre.large.apercu-pdf{max-width:1100px;width:96vw}
 .apercu{width:100%;height:72vh;border:0;border-radius:10px;background:var(--sable)}
 .quitte{background:var(--sable);transition:background 1.2s ease}
 .p-archivee{background:var(--sable);color:var(--gris)}
+
+/* Les deux fiches générées sont des liens : ni bleu ni souligné, comme les autres lignes. */
+a.rangee{color:inherit;text-decoration:none}
+/* Documents (Greg, 10.12.2026) : deux groupes sous les fiches, chacun sous une petite étiquette grise. */
+.doc-groupe{display:flex;flex-direction:column;gap:6px;margin-top:var(--e1)}
+.doc-etiquette{font-size:var(--t-11);letter-spacing:.08em;text-transform:uppercase;color:var(--gris);padding:0 2px 2px}
+/* La ligne entière ouvre le document : le bouton du titre s'étend sur toute la rangée ; « Retirer » passe dessus. */
+.doc-ligne{position:relative;cursor:pointer;padding:0 var(--e2) 0 0}
+.doc-ouvrir{flex:1;align-self:stretch;justify-content:center;border:0;background:none;padding:12px 0 12px var(--e2);text-align:left;color:inherit;font:inherit;cursor:pointer}
+.doc-ouvrir::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.doc-ouvrir:focus-visible{outline:none}
+.doc-ligne:has(.doc-ouvrir:focus-visible){outline:2px solid var(--bleu);outline-offset:2px}
+.doc-retirer-ligne{position:relative;z-index:1;font-size:var(--t-13);visibility:hidden}
+.doc-ligne:hover .doc-retirer-ligne,.doc-ligne:focus-within .doc-retirer-ligne{visibility:visible}
+/* Un envoi : « Envoi… » et une jauge fine ; refusé, la raison et une croix. */
+.doc-envoi .rangee-texte{flex:1}
+.jauge{display:block;height:3px;margin-top:8px;border-radius:2px;background:var(--trait);overflow:hidden}
+.jauge span{display:block;height:100%;background:var(--nuit);transition:width .2s ease-out}
+.doc-refus{color:var(--rouge)}
+.doc-effacer{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:none;color:var(--gris);font-size:20px;line-height:1;cursor:pointer;transition:background .3s}
+.doc-effacer:hover{background:var(--blanc)}
+/* Des fichiers glissés sur le panneau : un fond clair, sans rien déplacer. */
+.panneau.survol{background:var(--glace);box-shadow:0 0 0 12px var(--glace);border-radius:2px}
+/* La fenêtre d'un document : le titre se change sur place, l'aperçu dessous. */
+.doc-titre{width:100%;border:0;border-radius:8px;background:none;padding:2px 6px;margin:-2px -6px;font:inherit;color:inherit;letter-spacing:inherit;transition:background .3s}
+.doc-titre:hover,.doc-titre:focus{background:var(--sable);outline:none}
+.doc-fenetre.large{max-width:1100px;width:96vw}
+.doc-apercu{padding:18px var(--e4) 0}
+.apercu-image{display:block;max-width:100%;max-height:72vh;margin:0 auto;border-radius:10px;background:var(--sable)}
+.apercu-video{display:block;width:100%;max-height:72vh;border-radius:10px;background:var(--nuit)}
+.doc-rouge{color:var(--rouge)}
