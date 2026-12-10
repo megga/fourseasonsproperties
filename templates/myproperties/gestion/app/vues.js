@@ -123,7 +123,7 @@ function vueFiche() {
       <span class="compteur num">${i + 1} / ${n}</span>` : `<button type="button" class="vide-photo" data-a="photos">Ajouter des photos</button>`}
   </div>
   ${n > 1 ? `<div class="vignettes">${b.photos.map((p, k) => `<button type="button" data-a="photo-voir" data-v="${k}" aria-pressed="${k === i}" aria-label="Photo ${k + 1}">${photo(p.vignette || p.src)}</button>`).join("")}</div>` : ""}
-  <div class="f-puces"><span class="puce">${esc(b.type)}, ${b.transaction === "vente" ? "À vendre" : "À louer"}</span>${etatPuce(b)}<span class="ref num">Réf. ${esc(b.ref)}</span>${surSite ? `<a class="lien voir-site" href="${LIEN_SITE[b.site] + b.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ""}<a class="lien telecharger-pdf" href="${lienPdf(b)}" download data-a="pdf-prepare">Télécharger le PDF ↓</a></div>
+  <div class="f-puces"><span class="puce">${esc(b.type)}, ${b.transaction === "vente" ? "À vendre" : "À louer"}</span>${etatPuce(b)}<span class="ref num">Réf. ${esc(b.ref)}</span>${surSite ? `<a class="lien voir-site" href="${LIEN_SITE[b.site] + b.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ""}<a class="lien telecharger-pdf" href="${lienPdf(b, "anonyme")}" download data-a="pdf-prepare">Télécharger le PDF ↓</a></div>
   ${b.statut === "privee" ? `<div class="f-mdp"><span>Mot de passe <b class="num">${esc(b.motDePasse)}</b></span><button type="button" class="lien" data-a="copier-acces">Copier le lien et le mot de passe</button><button type="button" class="lien" data-a="changer-mdp">Changer</button></div>` : ""}
   ${b.statut !== "privee" && (REGLAGES.verrous[b.site] || b.reserve) && b.cle ? `<div class="f-mdp"><span>${REGLAGES.verrous[b.site] ? "Fiche verrouillée, mot de passe" : "Mot de passe du bien"} <b class="num">${esc(b.cle)}</b></span><button type="button" class="lien" data-a="copier-cle">Copier le lien et le mot de passe</button><button type="button" class="lien" data-a="changer-cle">Changer</button></div>` : ""}
   <div class="f-tete">
@@ -155,7 +155,8 @@ function vueFiche() {
 }
 
 // La fiche PDF de l'annonce, composée par Alix à la demande (gestion/actions.mjs, sous « pdf »), dans la langue
-// choisie sur la fiche. « marque » porte le logo et les coordonnées du courtier ; « anonyme » n'en a aucun.
+// choisie sur la fiche. « marque » porte le logo et les coordonnées du courtier ; « anonyme » n'en a aucun. Le lien sous
+// le titre donne la fiche anonyme (Greg, vocal du 10.12.2026) ; Documents propose les deux.
 const lienPdf = (b, version = "marque") => `/api/gestion/annonces/${b.slug}/pdf?version=${version}&langue=${S.langue}`;
 const fichesPdf = (b) => [["marque", "Fiche de l’annonce", "avec le logo et vos coordonnées"], ["anonyme", "Fiche anonyme", "sans logo ni coordonnées"]]
   .map(([v, titre, sous]) => `<a class="rangee rangee-lien" href="${lienPdf(b, v)}" download data-a="pdf-prepare"><span class="rangee-texte"><b>${titre}</b><span class="sous">PDF à télécharger, ${S.langue === "en" ? "en anglais" : "en français"}, ${sous}</span></span><span class="fleche" aria-hidden="true">↓</span></a>`).join("");
