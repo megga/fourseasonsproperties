@@ -55778,7 +55778,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "soyhieres-immeuble-de-rendement-de-six-appartements-renoves-presentation-confidentielle-soyhieres-se-0bic.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "soyhieres",
       "categorie_slug": "immeubles",
       "transaction": "vente",
@@ -55817,7 +55822,9 @@
           "675 m²"
         ],
         "photos": [],
-        "documents": []
+        "documents": [
+          "Brochure"
+        ]
       }
     }
   ],
