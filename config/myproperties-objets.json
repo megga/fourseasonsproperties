@@ -55543,8 +55543,17 @@
         "documents": [
           "Brochure"
         ],
-        "prix": "CHF 5,900,000"
-      }
+        "prix": "CHF 5,900,000",
+        "videos": [
+          "Vidéo"
+        ]
+      },
+      "videos": [
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-video-97224f.mov",
+          "Vidéo"
+        ]
+      ]
     }
   ],
   "masquees": [
