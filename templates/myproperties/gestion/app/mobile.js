@@ -59,6 +59,19 @@ document.addEventListener("touchend", (e) => {
   if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy) && (bienDe(S.bien)?.photos.length || 0) > 1) A["photo-pas"](dx < 0 ? "1" : "-1");
 }, { passive: true });
 
+/* L'aperçu plein écran d'un document ou d'une vidéo se balaie aussi : au document voisin. */
+let balayageApercu = null;
+document.addEventListener("touchstart", (e) => {
+  balayageApercu = e.target.closest(".apercu-plein .ap-corps") && e.touches.length === 1 && !e.target.closest("button, video")
+    ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (!balayageApercu) return;
+  const t = e.changedTouches[0], dx = t.clientX - balayageApercu.x, dy = t.clientY - balayageApercu.y;
+  balayageApercu = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) A["ap-pas"](dx < 0 ? "1" : "-1");
+}, { passive: true });
+
 /* Ranger les photos au doigt : un appui long sur une photo, puis la faire glisser à sa place. */
 let appui = null;
 const finirAppui = () => {

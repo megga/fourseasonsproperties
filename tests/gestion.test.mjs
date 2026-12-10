@@ -206,10 +206,18 @@ gh = fauxGithub();
 d = await donnees(lea.cookie);
 gemini.panne = true;
 r = await modifier(lea.cookie, deLea.slug, d.sha, { titre: "Titre sans traduction" });
-cas("une traduction en panne : rien n'est enregistré, la gestion le dit", r.status === 502 && gh.commits.length === 0 && /traduction/i.test((await r.json()).erreur));
+let lu = await r.json();
+ecrit = JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug);
+cas("une traduction en panne : le français passe, l'anglais d'avant est gardé et à revoir, la gestion le dit",
+  r.status === 200 && ecrit.titre === "Titre sans traduction" && ecrit.en.titre === deLea.en.titre
+  && ecrit.en.revoir?.titre === true && lu.annonce.en.revoir.titre === true && /Le texte anglais est gardé/.test(lu.avertissement));
+gh = fauxGithub();
+d = await donnees(lea.cookie);
+r = await modifier(lea.cookie, deLea.slug, d.sha, { description: desc.concat(["Sans anglais possible."]) });
+cas("une traduction en panne sans anglais à garder (bloc nouveau) : rien n'est enregistré", r.status === 502 && gh.commits.length === 0 && /traduction/i.test((await r.json()).erreur));
 gemini.panne = false;
 gemini.deforme = true;
-r = await modifier(lea.cookie, deLea.slug, d.sha, { description: desc });
+r = await modifier(lea.cookie, deLea.slug, d.sha, { description: desc.concat(["Un bloc à traduire."]) });
 cas("une traduction qui change les blocs est refusée", r.status === 502 && gh.commits.length === 0);
 gemini.deforme = false;
 gemini.appels.length = 0;
@@ -226,6 +234,96 @@ cas("un prix négatif est refusé",
 cas("une devise inconnue est refusée",
   (await modifier(lea.cookie, deLea.slug, d.sha, { prix: { montant: 5, devise: "USD" } })).status === 400);
 cas("un refus n'écrit rien", gh.commits.length === 1);
+
+// ── La fiche bilingue (Greg, 10.12.2026) ───────────────────────
+console.log("\n— fiche bilingue —");
+{
+  const anglais = (cookie, slug, geste, corps) => worker.fetch(req(`/api/gestion/annonces/${slug}/${geste}`, {
+    method: "POST",
+    headers: { Cookie: cookie, "Content-Type": "application/json", Origin: "https://gestion.fourseasonsproperties.ch" },
+    body: JSON.stringify(corps),
+  }), env());
+  const lire = () => JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug);
+  gh = fauxGithub();
+  d = await donnees(lea.cookie);
+  const base = d.annonces.find((a) => a.slug === deLea.slug);
+  const fr0 = base.description, en0 = base.en.description;
+  const [p0, p1] = fr0.map((b, i) => (typeof b === "string" ? i : -1)).filter((i) => i >= 0);
+  cas("l'annonce d'essai a deux paragraphes, sans origine ni passage à revoir", p1 > p0 && !base.en.origine && !base.en.revoir);
+
+  // L'anglais écrit seul : ce qui change devient « main », sans traduction.
+  gemini.appels.length = 0;
+  const enMain = en0.map((b, i) => (i === p0 ? "Written by hand." : b));
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { en: { titre: "Hand title", accroche: base.en.accroche, description: enMain } });
+  let a = lire();
+  cas("l'anglais modifié devient « main », le reste reste « auto », sans traduction",
+    r.status === 200 && gemini.appels.length === 0 && a.en.titre === "Hand title" && a.en.description[p0] === "Written by hand."
+    && a.en.origine.titre === "main" && a.en.origine.accroche === "auto" && a.en.origine.description[p0] === "main"
+    && a.en.origine.description.filter((x) => x === "main").length === 1 && !a.en.revoir && a.titre === base.titre);
+  cas("la réponse porte l'origine", (await r.json()).annonce.en.origine.titre === "main");
+  d = await donnees(lea.cookie);
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { en: { description: enMain.concat(["One more."]) } });
+  cas("un anglais d'une autre forme que le français est refusé, avec son message",
+    r.status === 400 && (await r.json()).erreur === "L'anglais doit suivre les mêmes passages que le français.");
+
+  // Le français change : l'« auto » se retraduit, le « main » est gardé et à revoir.
+  gemini.appels.length = 0;
+  const fr1 = fr0.map((b, i) => (i === p0 ? "Premier paragraphe revu." : i === p1 ? "Second paragraphe revu." : b));
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { titre: "Titre revu", description: fr1 });
+  a = lire();
+  cas("le français modifié retraduit l'« auto » seulement",
+    r.status === 200 && gemini.appels.length === 1 && !("titre" in gemini.appels[0])
+    && JSON.stringify(gemini.appels[0].description) === JSON.stringify(["Second paragraphe revu."])
+    && a.en.description[p1] === "EN: Second paragraphe revu.");
+  cas("le « main » est gardé et entre dans « revoir »",
+    a.titre === "Titre revu" && a.en.titre === "Hand title" && a.en.description[p0] === "Written by hand."
+    && a.en.revoir.titre === true && JSON.stringify(a.en.revoir.description) === JSON.stringify([p0]));
+
+  // Un bloc ajouté en tête, le dernier retiré : les blocs se retrouvent par leur texte.
+  gemini.appels.length = 0;
+  d = await donnees(lea.cookie);
+  const fr2 = ["Bloc tout neuf."].concat(fr1.slice(0, -1));
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { description: fr2 });
+  a = lire();
+  cas("bloc ajouté : seul le nouveau se traduit",
+    r.status === 200 && gemini.appels.length === 1 && JSON.stringify(gemini.appels[0].description) === JSON.stringify(["Bloc tout neuf."])
+    && a.en.description[0] === "EN: Bloc tout neuf." && a.en.description.length === fr2.length);
+  cas("bloc retiré et blocs décalés : le « main » garde son anglais, son origine et « revoir »",
+    a.en.description[p0 + 1] === "Written by hand." && a.en.origine.description[p0 + 1] === "main"
+    && a.en.origine.description[0] === "auto" && a.en.origine.description.length === fr2.length
+    && JSON.stringify(a.en.revoir.description) === JSON.stringify([p0 + 1]) && a.en.description[p1 + 1] === "EN: Second paragraphe revu.");
+
+  // Garder et retraduire.
+  r = await anglais(lea.cookie, deLea.slug, "garder", { passages: ["titre"] });
+  a = lire();
+  cas("garder sort le passage de « revoir » sans rien changer",
+    r.status === 200 && a.en.titre === "Hand title" && !a.en.revoir.titre && a.en.origine.titre === "main" && (await r.json()).annonce.en.revoir.description[0] === p0 + 1);
+  const commits = gh.commits.length;
+  r = await anglais(lea.cookie, deLea.slug, "garder", { passages: ["titre"] });
+  cas("garder ce qui n'est pas à revoir n'écrit rien", r.status === 200 && gh.commits.length === commits);
+  gemini.appels.length = 0;
+  r = await anglais(lea.cookie, deLea.slug, "traduire", { passages: [p0 + 1] });
+  a = lire();
+  cas("retraduire repasse le bloc en « auto » et le sort de « revoir »",
+    r.status === 200 && gemini.appels.length === 1 && a.en.description[p0 + 1] === "EN: Premier paragraphe revu."
+    && a.en.origine.description[p0 + 1] === "auto" && !a.en.revoir && a.en.titre === "Hand title");
+  r = await anglais(lea.cookie, deLea.slug, "traduire", { passages: "tout" });
+  a = lire();
+  cas("retraduire tout : tout redevient « auto », l'origine disparaît", r.status === 200 && a.en.titre === "EN: Titre revu" && !a.en.origine && !a.en.revoir);
+  cas("des passages inconnus sont refusés", (await anglais(lea.cookie, deLea.slug, "traduire", { passages: ["prix", 999] })).status === 400);
+  cas("retraduire l'annonce d'un autre est refusé", (await anglais(lea.cookie, deGregory.slug, "traduire", { passages: "tout" })).status === 403);
+  gemini.panne = true;
+  r = await anglais(lea.cookie, deLea.slug, "traduire", { passages: ["titre"] });
+  cas("retraduire en panne : 502, rien d'écrit", r.status === 502 && lire().en.titre === "EN: Titre revu");
+  gemini.panne = false;
+
+  // Alix passe l'anglais avec le français : il est « main », jamais retraduit.
+  gemini.appels.length = 0;
+  d = await donnees(lea.cookie);
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { accroche: "Accroche d'Alix.", en: { accroche: "Alix's hook." } });
+  a = lire();
+  cas("l'anglais d'Alix est « main », sans traduction", r.status === 200 && gemini.appels.length === 0 && a.en.accroche === "Alix's hook." && a.en.origine.accroche === "main");
+}
 
 // ── Le compte admin ────────────────────────────────────────────
 console.log("\n— admin —");

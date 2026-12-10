@@ -213,19 +213,23 @@ export const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x
 export const PDF = new TextEncoder().encode("%PDF-1.7\n%âãÏÓ\n1 0 obj\n");
 
 /**
- * Un faux Gemini pour la traduction (gestion/traduction.mjs) : « EN: » devant chaque texte, la même forme. Il répond
- * par le faux fetch de fauxGithub ; `appels` compte les traductions demandées, `panne` les fait échouer.
+ * Un faux Gemini pour la traduction (gestion/traduction.mjs) : « EN: » devant chaque texte (« FR: » dans l'autre sens,
+ * de l'anglais au français), la même forme. Il répond par le faux fetch de fauxGithub ; `appels` compte les traductions
+ * demandées, `sens` garde le sens de chacune, `panne` les fait échouer.
  */
 let gemini = null;
 export function fauxGemini() {
-  gemini = { appels: [], panne: false, deforme: false };
+  gemini = { appels: [], sens: [], panne: false, deforme: false };
   return gemini;
 }
 function reponseGemini(options) {
-  const traduit = (t) => `EN: ${t}`;
   if (!gemini) return new Response("pas de Gemini", { status: 404 });
-  const source = JSON.parse(JSON.parse(options.body).contents[0].parts[0].text);
+  const corps = JSON.parse(options.body);
+  const versFr = /^Tu traduis de l'anglais au français/.test(corps.systemInstruction.parts[0].text);
+  const traduit = (t) => `${versFr ? "FR" : "EN"}: ${t}`;
+  const source = JSON.parse(corps.contents[0].parts[0].text);
   gemini.appels.push(source);
+  gemini.sens.push(versFr ? "en-fr" : "fr-en");
   if (gemini.panne) return new Response("panne", { status: 500 });
   const sortie = {};
   for (const k of ["titre", "accroche", "adresse"]) if (source[k] != null) sortie[k] = traduit(source[k]);

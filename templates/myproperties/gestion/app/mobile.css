@@ -60,8 +60,8 @@
   .f-haut .visi-tel{display:block;order:5;min-width:150px}
   .f-haut .lien{order:6}
   .f-haut .choix-groupe,.f-haut .effacer{display:none}
-  /* Documents, vidéos, propriétaire, recherches : avant la description, repliés. */
-  .cote{order:-1;gap:0}
+  /* Documents, vidéos, propriétaire, recherches : repliés, après l'annonce (V2.5.0 : Présentation juste après les chiffres). */
+  .cote{gap:0}
   .panneau{gap:0}
   .panneau-tete{min-height:56px}
   .deplier{cursor:pointer;font-size:var(--t-23)}
@@ -126,4 +126,43 @@
   .bas button{flex-direction:row;gap:var(--e1);min-height:44px}
   .plan{padding-bottom:calc(44px + env(safe-area-inset-bottom,0px))}
   .toast{bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+}
+
+/* V2.5.0, la fiche bilingue au doigt. */
+@media (max-width:1099px){
+  /* Les chiffres en bande compacte : trois colonnes, plus petits. */
+  .specs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;margin-top:var(--e3)}
+  .spec{padding:8px 0}
+  .spec span{font-size:10px;letter-spacing:.08em}
+  .spec b{font-size:var(--t-15);margin-top:4px}
+  /* Présentation : la bascule et « Modifier » à 44 px ; la bande à revoir passe ses gestes à la ligne. */
+  .bloc .pres-modifier{height:44px}
+  .bloc .revoir .btn-blanc{height:44px}
+  .revoir{padding:12px var(--e2)}
+  /* Propriétaire sans rien de renseigné : une ligne et « Renseigner », rien à déplier. */
+  .panneau.proprio-vide .panneau-corps{display:none}
+  .panneau.proprio-vide .deplier{cursor:default}
+  .panneau.proprio-vide .deplier::after{display:none}
+  /* Les vignettes : deux par ligne ; la croix toujours là, 44 px au doigt, le même petit carré à l'œil. */
+  .tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tuile-x{opacity:1;top:0;right:0;width:44px;height:44px;background:none;box-shadow:none;isolation:isolate}
+  .tuile-x::before{content:"";position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:6px;background:var(--blanc);box-shadow:0 1px 4px rgba(12,24,54,.18);z-index:-1}
+  /* L'aperçu : pas de flèches (on glisse), des gestes de 44 px, le titre sur sa ligne. */
+  .ap-fleche{display:none}
+  .ap-tete{padding:12px var(--e2)}
+  .ap-nom{order:1;flex:1 1 0}
+  .ap-tete .ap-fermer{order:2}
+  .ap-actions{order:3}
+  .ap-lien,.ap-telecharger{min-height:44px;min-width:44px}
+  .ap-telecharger{height:44px}
+  .ap-fermer{width:44px;height:44px}
+  .ap-actions{width:100%;gap:var(--e1) var(--e2)}
+  .ap-corps{padding:0 0 var(--e2)}
+  .ap-pdf{border-radius:0}
+  .ap-renommer{padding:0 var(--e2) var(--e2)}
+  .ap-renommer .btn{height:44px}
+  /* La feuille « Fiche PDF » : les deux langues l'une sous l'autre, les tuiles à 44 px au moins. */
+  .fenetre-pdf .pdf-tuile{min-height:44px}
+  .fenetre-pdf .pied .btn{flex:1;justify-content:center}
+  .legendes .saisie{height:44px;font-size:16px}
 }

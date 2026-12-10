@@ -174,47 +174,82 @@ try {
   await toucher("touchStart", px + 100, py); await toucher("touchMove", px - 20, py); await toucher("touchMove", px - 100, py); await toucher("touchEnd");
   await att(200);
   cas("on balaie la photo du doigt", /^2 \//.test((await page.textContent(".f-photo .compteur")).trim()));
-  cas("documents, vidéos, propriétaire et recherches avant la description, repliés",
-    await page.evaluate(() => document.querySelector(".cote").getBoundingClientRect().top < document.querySelector(".texte").getBoundingClientRect().top
-      && getComputedStyle(document.querySelector(".panneau .panneau-corps")).display === "none"));
+  // V2.5.0 : l'annonce (Présentation) juste après les chiffres, puis les panneaux, repliés.
+  const ordre = await page.evaluate(() => {
+    const y = (sel) => document.querySelector(sel).getBoundingClientRect().top;
+    return { specs: y(".specs"), pres: y(".bloc"), cote: y(".cote"), replie: getComputedStyle(document.querySelector(".panneau .panneau-corps")).display === "none" };
+  });
+  cas("ordre au téléphone : les chiffres, puis l'annonce, puis les panneaux repliés", ordre.specs < ordre.pres && ordre.pres < ordre.cote && ordre.replie);
+  cas("les chiffres en bande compacte : trois colonnes, plus petits", await page.evaluate(() => {
+    const g = document.querySelector(".specs"), b = g.querySelector(".spec b");
+    return getComputedStyle(g).gridTemplateColumns.split(" ").length === 3 && parseFloat(getComputedStyle(b).fontSize) <= 16;
+  }));
+  cas("Présentation : la bascule et « Modifier » côte à côte, à 44 px", await page.evaluate(() => {
+    const m = document.querySelector('.pres-actions [data-a="modifier"]'), l = document.querySelector('.pres-actions [data-a="langue"]');
+    return !!m && m.getBoundingClientRect().height >= 44 && Math.abs(m.getBoundingClientRect().top - l.getBoundingClientRect().top) < 2;
+  }));
+  // Propriétaire vide : une ligne et « Renseigner », rien à déplier.
+  await page.evaluate((x) => { const b = bienDe(x); b.proprietaire = { nom: "", tel: "", email: "", adresse: "", note: "" }; b.partage = { mode: "direct", agence: "", agent: "" }; b.commission = null; rendreGarder(); }, slug);
+  await page.tap('.deplier[data-v="Propriétaire"]');
+  cas("propriétaire vide : une ligne et « Renseigner », jamais dépliée", await page.evaluate(() => {
+    const p = document.querySelector(".panneau.proprio-vide");
+    return !!p && getComputedStyle(p.querySelector(".panneau-corps")).display === "none" && p.querySelector(".panneau-tete .btn").textContent === "Renseigner" && p.getBoundingClientRect().height < 70;
+  }));
+  await page.evaluate((x) => { const b = bienDe(x); b.proprietaire.nom = "Jean Rempli"; rendreGarder(); }, slug);
+  cas("rempli, le panneau du propriétaire se déplie", await page.evaluate(() => !document.querySelector(".panneau.proprio-vide")
+    && getComputedStyle([...document.querySelectorAll(".panneau")].find((p) => p.querySelector('[data-v="Propriétaire"]')).querySelector(".panneau-corps")).display !== "none"));
+  await page.tap('.deplier[data-v="Propriétaire"]');
   await page.tap('.deplier[data-v="Documents"]');
   cas("un panneau s'ouvre au toucher", await page.evaluate(() => getComputedStyle(document.querySelector(".panneau.ouvert .panneau-corps")).display !== "none"));
-  const ciblesFiche = await petites(".f-haut, #vue .cote");
+  const ciblesFiche = await petites(".f-haut, #vue .cote, #vue .bloc-tete");
   cas("fiche : aucune cible sous 44 px", !ciblesFiche.length);
   if (ciblesFiche.length) console.log("       " + ciblesFiche.join(" | "));
   {
-    // Documents au doigt (Greg, 10.12.2026) : des lignes de 56 px, une feuille aux boutons empilés, « Retirer » au bout.
+    // « PDF ↓ » au doigt : une feuille, « Fiche PDF » et le nom du bien, quatre tuiles.
+    await page.tap("#pdf-bouton");
+    await page.waitForSelector("#voile .fenetre-pdf");
+    const f = await page.evaluate(() => ({ titre: document.querySelector("#f-titre").textContent, liens: [...document.querySelectorAll("#voile a.pdf-tuile")].map((a) => a.getAttribute("href")),
+      bas: Math.abs(document.querySelector("#voile .fenetre").getBoundingClientRect().bottom - innerHeight) < 2 }));
+    cas("PDF ↓ : une feuille posée en bas, « Fiche PDF », quatre liens FR et EN", f.titre === "Fiche PDF" && f.bas && f.liens.length === 4
+      && /version=marque&langue=fr$/.test(f.liens[0]) && /version=anonyme&langue=en$/.test(f.liens[3]));
+    const ciblesPdf = await petites("#voile");
+    cas("feuille PDF : aucune cible sous 44 px", !ciblesPdf.length);
+    await page.tap('#voile [data-a="fermer"]');
+  }
+  {
+    // Documents au doigt (V2.5.0) : vignettes deux par ligne, la croix toujours là, l'aperçu qu'on balaie.
     const PANNEAU = '.panneau:has([data-a="ajouter-document"])';
-    await page.setInputFiles("#fichier-pdf", { name: "plaquette.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n" + "%".repeat(2400)) });
-    await toast("Document ajouté.");
-    const lignes = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} .doc-ligne`)].map((l) => ({ h: l.getBoundingClientRect().height,
-      retirer: getComputedStyle(l.querySelector(".doc-retirer-ligne")).display })), PANNEAU);
-    cas("Documents : chaque ligne fait 56 px au moins, sans « Retirer » dedans", lignes.length > 0 && lignes.every((l) => l.h >= 56 && l.retirer === "none"));
+    await page.setInputFiles("#fichier-pdf", [{ name: "plaquette.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n" + "%".repeat(2400)) },
+      { name: "annexe.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n" + "%".repeat(2600)) }]);
+    await toast("2 documents ajoutés.");
+    const grille = await page.evaluate((sel) => {
+      const g = document.querySelector(`${sel} .tuiles`), x = g.querySelector(".tuile-x"), cs = getComputedStyle(x), r = x.getBoundingClientRect();
+      return { colonnes: getComputedStyle(g).gridTemplateColumns.split(" ").length, croix: +cs.opacity === 1 && r.width >= 44 && r.height >= 44 };
+    }, PANNEAU);
+    cas("Documents : deux vignettes par ligne, la croix toujours visible, 44 px au doigt", grille.colonnes === 2 && grille.croix);
     const ciblesDocs = await petites(PANNEAU);
     cas("Documents : aucune cible sous 44 px", !ciblesDocs.length);
     if (ciblesDocs.length) console.log("       " + ciblesDocs.join(" | "));
-    await page.locator(`${PANNEAU} .doc-ligne`, { hasText: /plaquette/i }).locator(".doc-ouvrir").tap();
-    await page.waitForSelector("#voile .fenetre.feuille.doc-fenetre");
-    const feuille = await page.evaluate(() => {
-      const p = document.querySelector("#voile .pied"), l = [...p.children], r = p.getBoundingClientRect();
-      return { textes: l.map((e) => e.textContent.trim()), pleins: l.every((e) => { const b = e.getBoundingClientRect(); return b.height >= 44 && b.width >= r.width - 2 * parseFloat(getComputedStyle(p).paddingLeft) - 1; }),
-        empiles: l.every((e, i) => i === 0 || e.getBoundingClientRect().top >= l[i - 1].getBoundingClientRect().bottom),
-        rouge: l.at(-1).classList.contains("doc-rouge"), focus: document.activeElement?.id,
-        // « Ouvrir » est un lien : il débordait de la feuille (sa largeur sans les marges intérieures).
-        memes: l.every((e) => Math.abs(e.getBoundingClientRect().width - l[0].getBoundingClientRect().width) < 1 && e.getBoundingClientRect().right <= innerWidth) };
-    });
-    cas("feuille : « Ouvrir », « Mettre sur le site », « Renommer », « Retirer » en dernier, empilés pleine largeur, 44 px",
-      feuille.textes.join("|") === "Ouvrir|Mettre sur le site|Renommer|Retirer" && feuille.pleins && feuille.empiles && feuille.rouge && feuille.memes);
-    cas("feuille : le clavier ne s'ouvre pas tout seul", feuille.focus !== "doc-titre");
-    const ciblesFeuille = await petites("#voile .pied");
-    cas("feuille : aucune cible sous 44 px", !ciblesFeuille.length);
-    await page.tap('#voile [data-a="doc-renommer"]');
-    cas("« Renommer » met le titre en saisie", await page.evaluate(() => document.activeElement?.id === "doc-titre"));
-    await page.tap('#voile [data-a="doc-retirer"]');
-    cas("« Retirer » demande confirmation", (await page.textContent("#f-titre")) === "Retirer le document ?");
-    await page.tap('#voile [data-a="doc-retirer-ok"]');
-    await toast("Document retiré.");
-    cas("retiré : la ligne disparaît", await page.locator(`${PANNEAU} .doc-ligne`, { hasText: /plaquette/i }).count() === 0);
+    await page.locator(`${PANNEAU} .tuile`, { hasText: /plaquette/i }).locator(".tuile-ouvrir").tap();
+    await page.waitForSelector("#voile .apercu-plein");
+    const ap = await page.evaluate(() => ({ fleches: [...document.querySelectorAll(".ap-fleche")].every((f) => getComputedStyle(f).display === "none"), pos: document.querySelector(".ap-pos")?.textContent || "" }));
+    cas("aperçu au téléphone : plein écran, sans flèches", ap.fleches && /^\d+ \/ \d+$/.test(ap.pos));
+    const ciblesAp = await petites("#voile .ap-tete");
+    cas("aperçu : aucune cible sous 44 px", !ciblesAp.length);
+    if (ciblesAp.length) console.log("       " + ciblesAp.join(" | "));
+    // Glisser sur le bord du document (l'iframe d'un PDF garde ses propres gestes).
+    const [cx, cy] = await page.evaluate(() => { const r = document.querySelector(".ap-corps").getBoundingClientRect(); return [r.left + r.width / 2, r.bottom - 6]; });
+    await toucher("touchStart", cx + 100, cy); await toucher("touchMove", cx, cy); await toucher("touchMove", cx - 100, cy); await toucher("touchEnd");
+    await att(200);
+    cas("on glisse d'un document à l'autre", (await page.textContent(".ap-pos")) !== ap.pos);
+    await page.tap('.apercu-plein [data-a="fermer"]');
+    for (const re of [/plaquette/i, /annexe/i]) {
+      await page.locator(`${PANNEAU} .tuile`, { hasText: re }).locator(".tuile-x").tap();
+      cas(`la croix demande confirmation (${re.source})`, (await page.textContent("#f-titre")) === "Retirer le document ?");
+      await page.tap('#voile [data-a="doc-retirer-ok"]');
+      await toast("Document retiré.");
+    }
+    cas("retirés : les vignettes disparaissent", await page.locator(`${PANNEAU} .tuile`, { hasText: /plaquette|annexe/i }).count() === 0);
   }
   await page.tap("#f-visi + .deroulant");
   await page.tap('.menu-deroulant .sugg[data-valeur="masquee"]');

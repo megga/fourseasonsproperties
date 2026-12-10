@@ -282,34 +282,121 @@ try {
   await toast("Enregistré");
   cas("la commission reçue s'enregistre et se lit sur la fiche", (await page.textContent(".fiche-proprio")).includes("2,5 %"));
   {
-    // Le PDF de l'annonce, à télécharger (Greg, 10.12.2026) : composé par Alix, il arrive en fichier.
-    cas("la fiche propose « Télécharger le PDF » sous le titre", (await page.textContent(".f-puces")).includes("Télécharger le PDF"));
-    const [telechargement] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.click('.f-puces a[data-a="pdf-prepare"]')]);
+    // V2.5.0 (Greg, 10.12.2026) : « PDF ↓ » en tête de fiche, quatre fiches (FR, EN, avec coordonnées ou anonyme).
+    console.log("PDF ↓");
+    cas("plus de lien « Télécharger le PDF » sous le titre", !(await page.textContent(".f-puces")).includes("Télécharger le PDF"));
+    const tete = await page.evaluate(() => [...document.querySelectorAll(".f-haut > button:not([hidden])")].filter((e) => e.offsetParent).map((e) => e.dataset.a));
+    cas("« PDF ↓ » à gauche de « Effacer », « Modifier l’annonce » a quitté la tête",
+      tete.indexOf("pdf-menu") >= 0 && tete.indexOf("pdf-menu") === tete.indexOf("effacer") - 1 && !tete.includes("modifier")
+      && (await page.textContent("#pdf-bouton")).trim() === "PDF ↓");
+    await page.click("#pdf-bouton");
+    await page.waitForSelector(".menu-pdf");
+    const menu = await page.evaluate(() => ({
+      titre: document.querySelector(".menu-pdf-tete b").textContent, sous: document.querySelector(".menu-pdf-tete .sous").textContent,
+      langues: [...document.querySelectorAll(".menu-pdf .pdf-langue")].map((l) => l.textContent),
+      liens: [...document.querySelectorAll(".menu-pdf a.pdf-tuile")].map((a) => ({ href: a.getAttribute("href"), lib: a.querySelector(".pdf-lib").textContent, a: a.dataset.a, logo: !!a.querySelector(".pdf-bandeau img") })),
+      focus: document.activeElement?.classList.contains("pdf-tuile"), ouvert: document.querySelector("#pdf-bouton").getAttribute("aria-expanded") }));
+    cas("le menu : « Fiche PDF » et le nom du bien, « FR Français » puis « EN Anglais »", menu.titre === "Fiche PDF" && menu.sous === await page.evaluate((x) => bienDe(x).titre, slug)
+      && menu.langues.join("|") === "FRFrançais|ENAnglais" && menu.focus && menu.ouvert === "true");
+    const attendus = [["marque", "fr", "Avec coordonnées"], ["anonyme", "fr", "Anonyme"], ["marque", "en", "Avec coordonnées"], ["anonyme", "en", "Anonyme"]];
+    cas("quatre liens vers la route PDF, dans l'ordre, avec data-a=\"pdf-prepare\" ; le logo seulement avec coordonnées",
+      menu.liens.length === 4 && menu.liens.every((l, k) => l.href === `/api/gestion/annonces/${slug}/pdf?version=${attendus[k][0]}&langue=${attendus[k][1]}`
+        && l.lib === attendus[k][2] && l.a === "pdf-prepare" && l.logo === (attendus[k][0] === "marque")));
+    await page.keyboard.press("Escape");
+    cas("Échap ferme le menu et rend le focus au bouton", await page.locator(".menu-pdf").count() === 0
+      && await page.evaluate(() => document.activeElement?.id === "pdf-bouton" && document.activeElement.getAttribute("aria-expanded") === "false"));
+    await page.click("#pdf-bouton");
+    const [telechargement] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.click(".menu-pdf a.pdf-tuile >> nth=3")]);
     const octets = fs.readFileSync(await telechargement.path());
-    // Greg, vocal du 10.12.2026 : sous le titre, la fiche anonyme par défaut.
-    cas("le PDF arrive en fichier, la fiche anonyme demandée à Alix pour cette annonce", octets.subarray(0, 5).toString() === "%PDF-" && octets.length > 20000
-      && telechargement.suggestedFilename() === "fiche.pdf" && pdfsComposes.at(-1).version === "anonyme");
+    cas("la fiche anonyme en anglais arrive en fichier, le menu se ferme", octets.subarray(0, 5).toString() === "%PDF-" && octets.length > 20000
+      && pdfsComposes.at(-1).version === "anonyme" && pdfsComposes.at(-1).langue === "en" && await page.locator(".menu-pdf").count() === 0);
     cas("la fin du téléchargement est dite", await toast("PDF téléchargé"));
     socleEnPanne = true;
-    await page.click('.f-puces a[data-a="pdf-prepare"]');
+    await page.click("#pdf-bouton");
+    await page.click(".menu-pdf a.pdf-tuile >> nth=0");
     cas("si Alix échoue, Greg lit pourquoi, sans quitter la fiche", await toast("Réessayez dans un instant") && await page.locator(".f-titre").count() === 1);
     socleEnPanne = false;
-    await page.click('[data-a="panneau"][data-v="Documents"]').catch(() => {});
-    const liens = await page.$$eval('.panneau a[data-a="pdf-prepare"]', (l) => l.map((a) => a.getAttribute("href")));
-    cas("Documents propose la fiche de l'annonce et la fiche anonyme", liens.length === 2 && /version=marque/.test(liens[0]) && /version=anonyme/.test(liens[1]));
-    await page.click('[data-a="langue"][data-v="en"]');
-    cas("le PDF suit la langue choisie dans Présentation", /langue=en/.test(await page.getAttribute(".f-puces a[data-a=\"pdf-prepare\"]", "href")));
-    await page.click('[data-a="langue"][data-v="fr"]');
+    await page.click("#pdf-bouton");
+    await page.click(".f-titre");
+    cas("un clic à côté ferme le menu", await page.locator(".menu-pdf").count() === 0);
   }
   {
-    // Documents : tous les fichiers (Greg, 10.12.2026). Les fiches générées, puis « Sur le site », puis « Interne ».
+    // La fiche bilingue : la bascule sert à lire et à modifier, et reste d'un bien à l'autre.
+    console.log("Fiche bilingue");
+    await page.click('[data-a="langue"][data-v="en"]');
+    const b = await page.evaluate((x) => ({ en: bienDe(x).en, fr: bienDe(x).titre, blocs: bienDe(x).description.length }), slug);
+    cas("en anglais, le grand titre est le titre anglais", (await page.textContent(".f-titre")) === b.en.titre && b.en.titre !== b.fr
+      && await page.getAttribute(".f-titre", "lang") === "en");
+    cas("« Modifier » à côté de la bascule de Présentation", await page.locator('.bloc-tete .pres-actions [data-a="modifier"]').count() === 1);
+    const autre = await page.evaluate((x) => BIENS.find((y) => y.site === "geneve" && y.slug !== x && y.en.titre && y.statut !== "archivee").slug, slug);
+    await page.evaluate((x) => A.retour() || A.ouvrir(x), autre);
+    await page.waitForSelector(".f-titre");
+    cas("la langue reste d'un bien à l'autre", await page.getAttribute('[data-a="langue"][data-v="en"]', "aria-pressed") === "true"
+      && (await page.textContent(".f-titre")) === await page.evaluate((x) => bienDe(x).en.titre, autre));
+    await page.evaluate((x) => A.ouvrir(x), slug);
+    await page.waitForSelector(".f-titre");
+    await page.click('.pres-actions [data-a="modifier"]');
+    const form = await page.evaluate(() => ({ titre: document.querySelector("#f-titre").textContent, champTitre: document.querySelector("#ch-titre").value,
+      blocs: [...document.querySelectorAll("#voile .blocs-en [data-c^='bloc.']")].map((e) => e.value), editeur: !!document.querySelector("#ch-description"),
+      outils: !!document.querySelector("#voile .editeur-outils"), onglets: !!document.querySelector('#voile [data-a="partie-form"]') }));
+    const premier = b.en.description[0];
+    cas("Modifier en anglais : « Modifier l’annonce, anglais », rempli depuis b.en, un champ par bloc, sans outils ni onglets",
+      form.titre === "Modifier l’annonce, anglais" && form.champTitre === b.en.titre && form.blocs.length === b.blocs
+      && form.blocs[0] === (typeof premier === "string" ? premier : Array.isArray(premier[1]) ? premier[1].join("\n") : premier[1])
+      && !form.editeur && !form.outils && !form.onglets);
+    const corps = [];
+    const surPut = (r) => { if (r.method() === "PUT" && r.url().endsWith(`/annonces/${slug}`)) corps.push(r.postDataJSON()); };
+    page.on("request", surPut);
+    await page.fill("#ch-titre", "A light-filled home, rewritten by hand");
+    await page.click("#form-ok");
+    await toast("Enregistré");
+    page.off("request", surPut);
+    const champs = corps.at(-1)?.champs || {};
+    cas("l'enregistrement envoie `en` seul (titre, accroche, description)", Object.keys(champs).join() === "en"
+      && champs.en.titre === "A light-filled home, rewritten by hand" && Array.isArray(champs.en.description) && champs.en.description.length === b.blocs && "accroche" in champs.en);
+    cas("l'anglais change, le français reste", donnees().annonces.find((a) => a.slug === slug).en.titre === "A light-filled home, rewritten by hand"
+      && donnees().annonces.find((a) => a.slug === slug).titre === b.fr);
+
+    // Le bandeau des passages à revoir, en anglais comme en français ; « Retraduire » et « Garder » envoient ces passages.
+    const poser = (revoir) => page.evaluate(([x, r]) => { bienDe(x).en.revoir = r; rendreGarder(); }, [slug, revoir]);
+    await poser({ titre: true, description: [0, 2] });
+    cas("bandeau : « 3 passages en anglais à revoir », « Retraduire » et « Garder »", (await page.textContent(".revoir-texte")) === "3 passages en anglais à revoir"
+      && (await page.textContent('.revoir [data-a="en-retraduire"]')) === "Retraduire" && (await page.textContent('.revoir [data-a="en-garder"]')) === "Garder");
+    await page.click('[data-a="langue"][data-v="fr"]');
+    cas("le bandeau reste en français", await page.locator(".revoir").count() === 1);
+    await poser({ accroche: true });
+    cas("au singulier : « 1 passage en anglais à revoir »", (await page.textContent(".revoir-texte")) === "1 passage en anglais à revoir");
+    await poser({});
+    cas("rien à revoir : pas de bandeau", await page.locator(".revoir").count() === 0);
+    const envoyes = {};
+    await page.route(`**/api/gestion/annonces/${slug}/*`, async (route) => {
+      const u = route.request().url(), quoi = /\/(traduire|garder)$/.exec(u)?.[1];
+      if (!quoi || route.request().method() !== "POST") return route.continue();
+      envoyes[quoi] = route.request().postDataJSON();
+      const annonce = JSON.parse(JSON.stringify(donnees().annonces.find((a) => a.slug === slug)));
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ annonce }) });
+    });
+    await poser({ titre: true, description: [1] });
+    await page.click('.revoir [data-a="en-garder"]');
+    await page.waitForFunction(() => !document.querySelector(".revoir"));
+    cas("« Garder » envoie les passages à revoir et le bandeau disparaît", JSON.stringify(envoyes.garder) === JSON.stringify({ passages: ["titre", 1] }));
+    await poser({ accroche: true, description: [0] });
+    await page.click('.revoir [data-a="en-retraduire"]');
+    await page.waitForFunction(() => !document.querySelector(".revoir"));
+    cas("« Retraduire » envoie les passages à revoir", JSON.stringify(envoyes.traduire) === JSON.stringify({ passages: ["accroche", 0] }));
+    await page.unroute(`**/api/gestion/annonces/${slug}/*`);
+  }
+  {
+    // Documents : vignettes (V2.5.0), groupes « Sur le site » et « Interne » (V2.4.0), aperçu plein écran.
     console.log("Documents");
     const PANNEAU = '.panneau:has([data-a="ajouter-document"])';
     const pdfOctets = Buffer.from("%PDF-1.7\n" + "%".repeat(2400));
     const xlsxOctets = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(40000, 1)]);
     const groupes = () => page.evaluate((sel) => [...document.querySelectorAll(`${sel} .doc-groupe`)].map((g) => ({
       titre: g.querySelector(".doc-etiquette").textContent,
-      lignes: [...g.querySelectorAll(".doc-ligne, .doc-envoi")].map((l) => ({ titre: l.querySelector("b").textContent, sous: l.querySelector(".sous").textContent, fleche: l.querySelector(".fleche")?.textContent || "" })) })), PANNEAU);
+      tuiles: [...g.querySelectorAll(".tuile")].map((t) => ({ titre: t.querySelector(".tuile-titre").textContent, label: t.querySelector(".tuile-ouvrir").getAttribute("aria-label"),
+        badge: t.querySelector(".tuile-badge")?.textContent || "", logo: t.querySelector(".tuile-logo")?.getAttribute("src") || "" })),
+      envois: [...g.querySelectorAll(".doc-envoi")].map((l) => ({ titre: l.querySelector("b").textContent, sous: l.querySelector(".sous").textContent })) })), PANNEAU);
     const chiffre = () => page.evaluate((sel) => +(document.querySelector(`${sel} sup`)?.textContent || 0), PANNEAU);
     const interne = () => [...R2.objets.keys()].filter((k) => k.startsWith(`interne/${slug}/`));
     const nPublics = () => (donnees().annonces.find((a) => a.slug === slug).documents || []).length;
@@ -328,11 +415,10 @@ try {
     cas("le choix de fichiers accepte PDF, images, vidéos et Office", /application\/pdf/.test(await page.getAttribute("#fichier-pdf", "accept"))
       && /\.docx/.test(await page.getAttribute("#fichier-pdf", "accept")) && /video\/mp4/.test(await page.getAttribute("#fichier-pdf", "accept")));
     const g0 = await groupes();
-    cas("en tête les deux fiches générées, puis « Sur le site » seulement s'il y a des documents publics, pas d'« Interne » vide",
-      await page.locator(`${PANNEAU} a[data-a="pdf-prepare"]`).count() === 2 && !g0.some((g) => g.titre === "Interne")
-      && (publics0 ? g0[0]?.titre === "Sur le site" && g0[0].lignes.length === publics0 : !g0.length));
+    cas("les fiches générées ont quitté Documents ; « Sur le site » seulement s'il y a des documents publics",
+      await page.locator(`${PANNEAU} a[data-a="pdf-prepare"]`).count() === 0 && !g0.some((g) => g.titre === "Interne")
+      && (publics0 ? g0[0]?.titre === "Sur le site" && g0[0].tuiles.length === publics0 : !g0.length));
 
-    // Trois fichiers d'un coup : un PDF, un tableur, et une page web refusée. Chacun part seul ; le refus n'arrête rien.
     await page.route("**/pieces?*", async (r) => { await new Promise((ok) => setTimeout(ok, 400)); await r.continue(); });
     await page.setInputFiles("#fichier-pdf", [
       { name: "plan_du_bien.pdf", mimeType: "application/pdf", buffer: pdfOctets },
@@ -340,69 +426,94 @@ try {
       { name: "budget-travaux.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: xlsxOctets },
     ]);
     const enCours = await groupes();
-    cas("les lignes paraissent tout de suite dans « Interne », avec « Envoi… » et une jauge",
-      enCours.find((g) => g.titre === "Interne")?.lignes.length === 3 && enCours.find((g) => g.titre === "Interne").lignes.every((l) => l.sous === "Envoi…")
+    cas("les envois paraissent tout de suite dans « Interne », avec « Envoi… » et une jauge",
+      enCours.find((g) => g.titre === "Interne")?.envois.length === 3 && enCours.find((g) => g.titre === "Interne").envois.every((l) => l.sous === "Envoi…")
       && await page.locator(`${PANNEAU} .doc-envoi .jauge`).count() === 3);
     cas("à la fin : « 2 documents ajoutés. »", await toast("2 documents ajoutés."));
     await page.unroute("**/pieces?*");
-    const g1 = await groupes(), lignes1 = g1.find((g) => g.titre === "Interne")?.lignes || [];
-    cas("les deux fichiers reconnus sont dans « Interne », dans l'ordre de dépôt", lignes1.length === 3 && /plan du bien/i.test(lignes1[0].titre) && /budget travaux/i.test(lignes1[1].titre));
-    cas("sous le titre, le genre et le poids ; → pour un PDF, ↓ pour un tableur",
-      /^PDF, \d+ Ko$/.test(lignes1[0]?.sous) && /^Excel, \d+ Ko$/.test(lignes1[1]?.sous) && lignes1[0]?.fleche === "→" && lignes1[1]?.fleche === "↓");
-    cas("la page web refusée garde sa ligne avec la raison du serveur", /pas accepté/.test(lignes1[2]?.sous || "") && await page.locator(`${PANNEAU} .doc-envoi.refuse [data-a="doc-envoi-effacer"]`).count() === 1);
+    const g1 = await groupes(), in1 = g1.find((g) => g.titre === "Interne") || { tuiles: [], envois: [] };
+    cas("les deux fichiers reconnus sont dans « Interne », en vignettes, dans l'ordre de dépôt", in1.tuiles.length === 2 && /plan du bien/i.test(in1.tuiles[0].titre) && /budget travaux/i.test(in1.tuiles[1].titre));
+    cas("PDF : badge rouge « PDF » ; Excel : son logo local ; genre et poids lus par les lecteurs d'écran",
+      in1.tuiles[0].badge === "PDF" && in1.tuiles[1].logo === "icones/excel.svg" && /, PDF, \d+ Ko$/.test(in1.tuiles[0].label) && /, Excel, \d+ Ko$/.test(in1.tuiles[1].label));
+    cas("le logo Excel se charge", await page.evaluate((sel) => { const i = document.querySelector(`${sel} .tuile-logo`); return !!i && i.complete && i.naturalWidth > 0; }, PANNEAU));
+    cas("la page web refusée garde sa ligne avec la raison du serveur", /pas accepté/.test(in1.envois[0]?.sous || "") && await page.locator(`${PANNEAU} .doc-envoi.refuse [data-a="doc-envoi-effacer"]`).count() === 1);
     await page.click(`${PANNEAU} [data-a="doc-envoi-effacer"]`);
     cas("la ligne refusée s'efface d'un clic", await page.locator(`${PANNEAU} .doc-envoi`).count() === 0);
     cas("le chiffre du panneau compte les deux groupes", await chiffre() === publics0 + 2);
     cas("le serveur a gardé deux pièces internes, sans toucher aux documents publics", interne().length === 2 && nPublics() === publics0);
+    cas("vignettes carrées, trois par ligne sur ordinateur", await page.evaluate((sel) => {
+      const g = document.querySelector(`${sel} .tuiles`), v = g.querySelector(".tuile-visuel").getBoundingClientRect();
+      return getComputedStyle(g).gridTemplateColumns.split(" ").length === 3 && Math.abs(v.width - v.height) < 1.5;
+    }, PANNEAU));
     await page.mouse.move(5, 5);
-    cas("aucun « Retirer » visible dans une ligne au repos", !(await page.locator(`${PANNEAU} .doc-retirer-ligne`).first().isVisible()));
+    const tuile = (re) => page.locator(`${PANNEAU} .tuile`, { hasText: re });
+    const opacite = (re) => tuile(re).locator(".tuile-x").evaluate((x) => +getComputedStyle(x).opacity);
+    cas("au repos, aucune croix visible", await opacite(/plan du bien/i) === 0);
+    await tuile(/plan du bien/i).hover();
+    await page.waitForTimeout(260);
+    cas("au survol : un contour et la croix en haut à droite", await opacite(/plan du bien/i) === 1
+      && await tuile(/plan du bien/i).locator(".tuile-visuel").evaluate((v) => getComputedStyle(v).boxShadow !== "none" && !/transparent|rgba\(0, 0, 0, 0\)/.test(getComputedStyle(v).boxShadow)));
 
-    // L'aperçu, le titre sur place, le pied de la fenêtre.
-    const ligne = (re) => page.locator(`${PANNEAU} .doc-ligne`, { hasText: re }).locator(".doc-ouvrir");
-    await ligne(/plan du bien/i).click();
-    cas("un PDF interne : aperçu dans la fenêtre", /\/pieces\//.test(await page.getAttribute("#voile iframe.apercu", "src") || ""));
-    const pied = await page.evaluate(() => [...document.querySelectorAll("#voile .pied > *")].map((e) => e.textContent.trim()));
-    cas("pied : « Retirer » à gauche, puis « Mettre sur le site » et « Télécharger »", pied.join("|") === "Retirer|Mettre sur le site|Télécharger"
-      && /telecharger=1/.test(await page.getAttribute('#voile .pied a[download]', "href")));
-    await page.fill("#doc-titre", "Plan du rez");
-    await page.press("#doc-titre", "Enter");
+    // L'aperçu plein écran, ouvert au clavier, fermé par Échap : le focus revient à la vignette.
+    await tuile(/plan du bien/i).locator(".tuile-ouvrir").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#voile .apercu-plein");
+    const ap = await page.evaluate(() => ({ src: document.querySelector("#voile iframe.ap-pdf")?.getAttribute("src") || "", titre: document.querySelector("#ap-titre").textContent,
+      pos: document.querySelector(".ap-pos")?.textContent || "", dl: document.querySelector(".ap-telecharger")?.getAttribute("href") || "", dlTexte: document.querySelector(".ap-telecharger")?.textContent,
+      retirer: document.querySelector('.apercu-plein [data-a="doc-retirer"]')?.textContent, site: document.querySelector('.apercu-plein [data-a="doc-publier"]')?.textContent,
+      fond: getComputedStyle(document.querySelector("#voile")).backgroundColor, role: document.querySelector(".apercu-plein").getAttribute("role"), focus: document.activeElement?.classList.contains("ap-fermer") }));
+    cas("aperçu au clavier : le PDF affiché, le titre, « Télécharger ↓ », « Retirer », « Mettre sur le site », fond nuit",
+      /\/pieces\//.test(ap.src) && /plan du bien/i.test(ap.titre) && /telecharger=1/.test(ap.dl) && ap.dlTexte === "Télécharger ↓" && ap.retirer === "Retirer"
+      && ap.site === "Mettre sur le site" && ap.fond === "rgb(12, 24, 54)" && ap.role === "dialog" && ap.focus);
+    cas("le tableur n'a pas d'aperçu : il n'est pas parmi les documents qu'on fait défiler", await page.evaluate(() => APERCU.cles.every((c) => {
+      const i = c.indexOf(":"); return documentDe(bienDe(S.bien), c.slice(0, i), c.slice(i + 1)).genre !== "Excel"; })));
+    await page.keyboard.press("Escape");
+    cas("Échap ferme l'aperçu, le focus revient à la vignette", await page.locator("#voile .apercu-plein").count() === 0
+      && await page.evaluate(() => document.activeElement?.classList.contains("tuile-ouvrir") && /plan du bien/i.test(document.activeElement.getAttribute("aria-label"))));
+    // Renommer depuis l'aperçu.
+    await tuile(/plan du bien/i).locator(".tuile-ouvrir").click();
+    await page.click('.apercu-plein [data-a="ap-renommer"]');
+    cas("Renommer : le français seul pour une pièce interne", await page.locator("#ap-titre-fr").count() === 1 && await page.locator("#ap-titre-en").count() === 0);
+    await page.fill("#ap-titre-fr", "Plan du rez");
+    await page.press("#ap-titre-fr", "Enter");
     await toast("Enregistré");
-    cas("le titre se change sur place", (await groupes()).find((g) => g.titre === "Interne").lignes.some((l) => l.titre === "Plan du rez"));
-    await page.click('#voile [data-a="doc-publier"]');
+    cas("le titre se change depuis l'aperçu", (await groupes()).find((g) => g.titre === "Interne").tuiles.some((t) => t.titre === "Plan du rez")
+      && (await page.textContent("#ap-titre")) === "Plan du rez");
+    await page.click('.apercu-plein [data-a="doc-publier"]');
     await toast("Sur le site.");
     const g2 = await groupes();
     cas("« Mettre sur le site » : le PDF passe dans « Sur le site » et dans l'annonce",
-      g2.find((g) => g.titre === "Sur le site")?.lignes.some((l) => l.titre === "Plan du rez") && nPublics() === publics0 + 1 && interne().length === 1);
-    await ligne("Plan du rez").click();
-    cas("un document public : « Retirer du site »", await page.locator('#voile [data-a="doc-depublier"]').count() === 1);
-    await page.click('#voile [data-a="doc-depublier"]');
+      g2.find((g) => g.titre === "Sur le site")?.tuiles.some((t) => t.titre === "Plan du rez") && nPublics() === publics0 + 1 && interne().length === 1);
+    // Un document du site : Renommer a un champ anglais à côté du français, gardé tel quel.
+    await tuile("Plan du rez").locator(".tuile-ouvrir").click();
+    await page.click('.apercu-plein [data-a="ap-renommer"]');
+    cas("Renommer un document du site : un champ anglais à côté du français", await page.locator("#ap-titre-en").count() === 1);
+    const corpsDoc = [];
+    const surDoc = (r) => { if (r.method() === "PUT" && r.url().endsWith(`/annonces/${slug}/documents`)) corpsDoc.push(r.postDataJSON()); };
+    page.on("request", surDoc);
+    await page.fill("#ap-titre-en", "Ground floor plan");
+    await page.click('.apercu-plein [data-a="ap-renommer-ok"]');
+    await toast("Enregistré");
+    page.off("request", surDoc);
+    cas("le titre anglais part tel quel (titreEn)", corpsDoc.at(-1)?.titreEn === "Ground floor plan" && corpsDoc.at(-1)?.titre === "Plan du rez");
+    cas("un document public : « Retirer du site » dans l'aperçu", await page.locator('.apercu-plein [data-a="doc-depublier"]').count() === 1);
+    await page.click('.apercu-plein [data-a="doc-depublier"]');
     await toast("Retiré du site.");
     cas("« Retirer du site » : il revient dans « Interne », hors de l'annonce",
-      (await groupes()).find((g) => g.titre === "Interne")?.lignes.some((l) => l.titre === "Plan du rez") && nPublics() === publics0 && interne().length === 2);
+      (await groupes()).find((g) => g.titre === "Interne")?.tuiles.some((t) => t.titre === "Plan du rez") && nPublics() === publics0 && interne().length === 2);
 
-    // Un tableur : pas d'aperçu, le genre et le poids sous le titre ; il peut aller sur le site (révision de Julien).
-    await ligne(/budget travaux/i).click();
-    cas("un tableur : pas d'aperçu, « Excel » et le poids sous le titre, « Mettre sur le site » proposé",
-      await page.locator("#voile .doc-apercu").count() === 0 && /^Excel, \d+ Ko$/.test((await page.textContent("#voile .f-entete-fen p")).trim())
-      && await page.locator('#voile [data-a="doc-publier"]').count() === 1);
-    await page.click('#voile [data-a="doc-retirer"]');
-    cas("« Retirer » demande confirmation, le titre dessous", (await page.textContent("#f-titre")) === "Retirer le document ?"
+    // Un tableur : pas d'aperçu, le clic télécharge.
+    const [dlTableur] = await Promise.all([page.waitForEvent("download", { timeout: 15000 }), tuile(/budget travaux/i).locator(".tuile-ouvrir").click()]);
+    cas("un tableur : pas d'aperçu, le clic le télécharge", await page.locator("#voile .apercu-plein").count() === 0 && /xlsx$/.test(dlTableur.suggestedFilename()));
+    await tuile(/budget travaux/i).hover();
+    await tuile(/budget travaux/i).locator(".tuile-x").click();
+    cas("la croix demande confirmation, le titre dessous", (await page.textContent("#f-titre")) === "Retirer le document ?"
       && /budget travaux/i.test(await page.textContent("#voile .f-entete-fen p")));
     await page.click('#voile [data-a="doc-retirer-ok"]');
     await toast("Document retiré.");
-    cas("retiré : hors de la liste et de R2", interne().length === 1 && !(await groupes()).some((g) => g.lignes.some((l) => /budget travaux/i.test(l.titre))));
+    cas("retiré : hors de la liste et de R2", interne().length === 1 && !(await groupes()).some((g) => g.tuiles.some((t) => /budget travaux/i.test(t.titre))));
 
-    // Au survol, « Retirer » paraît dans la ligne, avant la flèche ; il demande la même confirmation.
-    const rang = page.locator(`${PANNEAU} .doc-ligne`, { hasText: "Plan du rez" });
-    await rang.hover();
-    cas("au survol, « Retirer » paraît dans la ligne", await rang.locator(".doc-retirer-ligne").isVisible());
-    await rang.locator(".doc-retirer-ligne").click();
-    cas("…et demande la même confirmation", (await page.textContent("#f-titre")) === "Retirer le document ?");
-    await page.click('#voile [data-a="doc-retirer-ok"]');
-    await toast("Document retiré.");
-    cas("le dernier document interne retiré, « Interne » disparaît", interne().length === 0 && !(await groupes()).some((g) => g.titre === "Interne"));
-
-    // Des fichiers glissés sur le panneau partent de même.
+    // Deux aperçus : ← et → passent de l'un à l'autre, la position suit.
     await page.evaluate(({ sel, octets }) => {
       const t = new DataTransfer();
       t.items.add(new File([new Uint8Array(octets)], "mandat.pdf", { type: "application/pdf" }));
@@ -410,11 +521,24 @@ try {
       p.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: t }));
       p.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: t }));
     }, { sel: `${PANNEAU} .panneau-corps`, octets: [...pdfOctets] });
-    cas("glissé sur le panneau : « Document ajouté. »", await toast("Document ajouté.") && interne().length === 1);
-    await ligne(/mandat/i).click();
-    await page.click('#voile [data-a="doc-retirer"]');
-    await page.click('#voile [data-a="doc-retirer-ok"]');
-    await toast("Document retiré.");
+    cas("glissé sur le panneau : « Document ajouté. »", await toast("Document ajouté.") && interne().length === 2);
+    await tuile("Plan du rez").locator(".tuile-ouvrir").click();
+    const total = await page.evaluate(() => APERCU.cles.length);
+    const pos0 = await page.textContent(".ap-pos");
+    await page.keyboard.press("ArrowRight");
+    const pos1 = await page.textContent(".ap-pos");
+    cas(`aperçu : position « n / ${total} », → passe au suivant`, total >= 2 && pos0 !== pos1 && new RegExp(`/ ${total}$`).test(pos1));
+    await page.keyboard.press("ArrowLeft");
+    cas("← revient", (await page.textContent(".ap-pos")) === pos0);
+    await page.click('.apercu-plein [data-a="fermer"]');
+    cas("« × » ferme l'aperçu", await page.locator("#voile .apercu-plein").count() === 0);
+    for (const re of [/mandat/i, "Plan du rez"]) {
+      await tuile(re).hover();
+      await tuile(re).locator(".tuile-x").click();
+      await page.click('#voile [data-a="doc-retirer-ok"]');
+      await toast("Document retiré.");
+    }
+    cas("le dernier document interne retiré, « Interne » disparaît", interne().length === 0 && !(await groupes()).some((g) => g.titre === "Interne"));
   }
   await page.click('[data-a="retour"]');
   cas("en sortant d'un bien, la liste est sur ce bien, pas tout en haut", await page.evaluate((x) => {
@@ -490,6 +614,9 @@ try {
   cas("le montant s'écrit avec ses espaces", (await page.inputValue("#ch-montant")) === "6 500 000");
   await page.fill("#ch-surface", "420");
   await page.click("#form-ok");
+  cas("étape des textes : « Langue d’origine », Français par défaut", (await page.textContent('label[for="ch-langueOrigine-bouton"]')) === "Langue d’origine"
+    && (await page.inputValue("#ch-langueOrigine")) === "fr" && await page.evaluate(() => [...document.querySelectorAll("#ch-langueOrigine option")].map((o) => o.textContent).join("|")) === "Français|Anglais");
+  cas("écrite en anglais, la création le dit au serveur", await page.evaluate(() => champsCreation({ ...S.form, langueOrigine: "en" }).langueOrigine === "en" && !("langueOrigine" in champsCreation(S.form))));
   await page.fill("#ch-titre", "Villa d'architecte au calme");
   await page.click("#ch-description");
   await page.keyboard.type("Un premier paragraphe.");
@@ -599,6 +726,18 @@ try {
   await toast("Légende enregistrée");
   cas("légende : enregistrée, et la fenêtre reste fermée", await page.evaluate(() => document.querySelector("#voile").hidden)
     && [...donnees().annonces, ...(donnees().masquees || [])].find((a) => a.slug === slug).photos[0][1] === "La façade au soleil couchant");
+  // La légende anglaise, à côté de la française : envoyée telle quelle (legendesEn).
+  await page.click('.f-photo [data-a="photos"]');
+  cas("chaque photo a sa légende anglaise à côté de la française", await page.locator("#leg-en-0").count() === 1
+    && await page.getAttribute("#leg-en-0", "lang") === "en");
+  const corpsLeg = [];
+  const surLeg = (r) => { if (r.method() === "PUT" && r.url().endsWith("/legendes")) corpsLeg.push(r.postDataJSON()); };
+  page.on("request", surLeg);
+  await page.fill("#leg-en-0", "The façade at sunset");
+  await page.click('#voile [data-a="fermer"]');
+  await toast("Légende enregistrée");
+  page.off("request", surLeg);
+  cas("la légende anglaise part seule, dans legendesEn", !!corpsLeg.at(-1)?.legendesEn && Object.values(corpsLeg.at(-1).legendesEn)[0] === "The façade at sunset" && !corpsLeg.at(-1).legendes);
 
   console.log("Les contacts");
   await page.evaluate(() => A.aller("recherches"));

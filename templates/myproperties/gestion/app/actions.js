@@ -96,6 +96,9 @@ const A = {
   // plutôt que par le lien, pour dire ce qui se passe et, en cas d'échec, pourquoi.
   "pdf-prepare": (v, el, e) => {
     e.preventDefault();
+    // Choisi dans le menu « PDF ↓ » (ou sa feuille) : le menu se ferme, le PDF se prépare.
+    if (el.closest(".menu-pdf")) fermerMenuPdf(true);
+    if (el.closest("#voile .fenetre-pdf")) fermer();
     if (el.dataset.enCours) return;
     el.dataset.enCours = "1";
     toast("Le PDF se prépare, comptez une dizaine de secondes.");
@@ -115,10 +118,15 @@ const A = {
   affichage: (v) => { S.affichage = v; rendre(); },
   creer: () => { S.form = { ...formDe(null), creation: true }; S.sale = false; ouvrirForm(true); },
   "effacer-q": () => { S.q = ""; $("#q").value = ""; rendre(); },
-  ouvrir: (v) => { S.bien = v; S.photo = 0; S.langue = "fr"; S.vue = "fiche"; rendre(); remonter(); recherchesDuBien(v); },
+  // La langue lue reste d'un bien à l'autre (V2.5.0).
+  ouvrir: (v) => { S.bien = v; S.photo = 0; S.vue = "fiche"; rendre(); remonter(); recherchesDuBien(v); },
   "photo-pas": (v) => { const n = bienDe(S.bien).photos.length; S.photo = (S.photo + +v + n) % n; rendreGarder(); anim(".f-photo", { opacity: [0.35, 1], x: [+v * 18, 0] }, DOUX); },
   "photo-voir": (v) => { S.photo = +v; rendreGarder(); anim(".f-photo", { opacity: [0.35, 1], scale: [1.015, 1] }, DOUX); },
-  langue: (v) => { S.langue = v; fondre(".texte"); rendreGarder(); },
+  langue: (v) => { S.langue = v; fondre(".texte, .f-titre"); rendreGarder(); },
+  "pdf-menu": (v, el) => menuPdf(el),
+  // Les passages anglais à revoir : retraduits du français (ils redeviennent « auto »), ou gardés tels quels.
+  "en-retraduire": () => { const b = bienDe(S.bien), p = passagesARevoir(b); if (p.length) agir(() => API.traduire(b.slug, p), (r) => { apres(r); fondre(".texte, .f-titre"); rendreGarder(); }); },
+  "en-garder": () => { const b = bienDe(S.bien), p = passagesARevoir(b); if (p.length) agir(() => API.garder(b.slug, p), (r) => { apres(r); rendreGarder(); }); },
 
   // La visibilité en un choix : En ligne, Privée (mot de passe), Masquée.
   visi: (v) => {
@@ -183,9 +191,18 @@ const A = {
   },
   // Documents (Greg, 10.12.2026) : « Ajouter » ouvre le choix de fichiers ; une ligne ouvre sa fenêtre (fenetres.js).
   "ajouter-document": () => $("#fichier-pdf").click(),
-  "doc-voir": (v) => { const i = v.indexOf(":"); fenetreDocument(v.slice(0, i), v.slice(i + 1)); },
+  // Une vignette : l'aperçu plein écran ; sans aperçu possible (Word, Excel, PowerPoint), le fichier se télécharge.
+  "doc-voir": (v, el) => {
+    const i = v.indexOf(":"), b = bienDe(S.bien), d = b && documentDe(b, v.slice(0, i), v.slice(i + 1));
+    if (!d) return;
+    if (!sansApercu(d)) return ouvrirApercu("doc", v, el);
+    const a = document.createElement("a"); a.href = d.telecharger; a.download = d.fichier; document.body.append(a); a.click(); a.remove();
+  },
+  "video-voir": (v, el) => { const d = bienDe(S.bien)?.videos[+v]; if (!d) return; if (lienVideo(d)) return void open(d.fichier, "_blank", "noopener"); ouvrirApercu("video", v, el); },
+  "ap-pas": (v) => { if (!APERCU || APERCU.cles.length < 2) return; const n = APERCU.cles.length; APERCU.i = (APERCU.i + +v + n) % n; APERCU.renommer = false; rendreApercu(); },
+  "ap-renommer": () => { if (!APERCU) return; APERCU.renommer = !APERCU.renommer; rendreApercu(); },
+  "ap-renommer-ok": () => enregistrerRenommer(),
   "doc-envoi-effacer": (v) => { const b = bienDe(S.bien); b.envois = (b.envois || []).filter((e) => e.id !== v); rendreGarder(); },
-  "doc-renommer": () => { const t = $("#doc-titre"); if (t) { t.focus(); t.select(); } },
   "doc-publier": () => {
     const d = DOC_OUVERT, slug = S.bien;
     if (!d) return;
@@ -233,7 +250,8 @@ const A = {
   },
   "voir-recherche": (v) => { S.ouverte = v; A.aller("recherches"); },
 
-  modifier: () => { const b = bienDe(S.bien); S.form = { ...formDe(b), titreOrigine: b.titre + ", " + lieu(b) }; S.sale = false; ouvrirForm(true); },
+  // « Modifier », à côté de la bascule de Présentation : dans la langue lue (V2.5.0).
+  modifier: () => { const b = bienDe(S.bien); S.form = { ...formDe(b, S.langue === "en"), titreOrigine: b.titre + ", " + lieu(b) }; S.sale = false; ouvrirForm(true); },
   "f-site": (v) => { const f = S.form; if (f.site === v) return; Object.assign(f, { site: v, devise: DEVISE_SITE[v], commune: "", lieuChoisi: null, npa: "", localite: "" }); if (f.adresseAuto) f.adresse = ""; ouvrirForm(); $("#ch-commune").focus(); },
   "choisir-lieu": (v, el) => {
     const f = S.form, ancien = f.creation ? "" : String(f.lieuChoisi || "");
@@ -253,9 +271,10 @@ const A = {
   "f-choix": (v, el) => { S.form[el.dataset.k] = v; if (el.dataset.k === "site") S.form.devise = DEVISE_SITE[v]; S.sale = true; ouvrirForm(); },
   enregistrer: () => {
     if (bloque()) return;
-    const b = bienDe(S.bien), champs = champsModifies(b, S.form);
-    if (!Object.keys(champs).length) { BROUILLON.effacer("annonce:" + b.slug); return fermer(); }
-    agir(() => API.enregistrer(b.slug, champs), (r) => { BROUILLON.effacer("annonce:" + b.slug); apres(r); fermer(); fondre(".f-tete, .texte, .specs"); rendreGarder(); toast("Enregistré. " + MIS_A_JOUR); recherchesDuBien(b.slug); });
+    const b = bienDe(S.bien), cle = cleBrouillonAnnonce(b.slug), champs = S.form.anglais ? champsModifiesEn(b, S.form) : champsModifies(b, S.form);
+    if (!Object.keys(champs).length) { BROUILLON.effacer(cle); return fermer(); }
+    // La traduction a échoué mais le français passe : le serveur le dit (l'anglais gardé est à revoir).
+    agir(() => API.enregistrer(b.slug, champs), (r) => { BROUILLON.effacer(cle); apres(r); fermer(); fondre(".f-tete, .texte, .specs"); rendreGarder(); toast(r.avertissement || "Enregistré. " + MIS_A_JOUR); recherchesDuBien(b.slug); });
   },
   "creer-ok": () => {
     if (bloque()) return;
@@ -300,5 +319,5 @@ const A = {
   // Effacer un bien, pour de bon (Greg, 26.11.2026) : depuis la fiche, à côté de la visibilité, ou depuis Modifier.
   effacer: () => fenetre({ titre: "Effacer ce bien ?", sous: EFFACER, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="supprimer-ok">Effacer</button>` }),
   supprimer: () => { const garde = S.form; fenetre({ titre: "Effacer ce bien ?", sous: EFFACER, pied: `<button type="button" class="btn btn-blanc" data-a="reprendre">Annuler</button><button type="button" class="btn btn-rouge" data-a="supprimer-ok">Effacer</button>` }); S.form = garde; },
-  "supprimer-ok": () => agir(() => API.supprimer(S.bien), () => { BROUILLON.effacer("annonce:" + S.bien); BIENS.splice(BIENS.findIndex((b) => b.slug === S.bien), 1); fermer(); S.bien = null; S.vue = "portefeuille"; rendre(); remonter(); toast("Bien effacé."); }),
+  "supprimer-ok": () => agir(() => API.supprimer(S.bien), () => { BROUILLON.effacer("annonce:" + S.bien); BROUILLON.effacer("annonce:" + S.bien + ":en"); BIENS.splice(BIENS.findIndex((b) => b.slug === S.bien), 1); fermer(); S.bien = null; S.vue = "portefeuille"; rendre(); remonter(); toast("Bien effacé."); }),
 };

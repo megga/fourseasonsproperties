@@ -140,6 +140,8 @@ function poserAnnonce(k, v) {
   f[k] = v;
   return true;
 }
+// L'anglais a son brouillon à lui : il ne revient jamais dans le formulaire français, ni l'inverse.
+const cleBrouillonAnnonce = (slug) => "annonce:" + slug + (S.form?.anglais ? ":en" : "");
 function reprendreAnnonce(id) { if (BROUILLON.suivre(id, lireAnnonce, poserAnnonce)) { S.sale = true; ouvrirForm(true); } }
 
 {
@@ -149,7 +151,7 @@ function reprendreAnnonce(id) { if (BROUILLON.suivre(id, lireAnnonce, poserAnnon
     "recherche-form": (v, el, e) => { const n = notesEnCours("contact", v); avant["recherche-form"](v, el, e); if (n != null) $("#r-notes").value = n; reprendreContact("contact:" + (v || "nouveau")); },
     "pt-form": (v, el, e) => { const n = notesEnCours("partenaire", v); avant["pt-form"](v, el, e); if (n != null) $("#pt-notes").value = n; reprendrePartenaire("partenaire:" + (v || "nouveau")); },
     creer: () => { avant.creer(); reprendreAnnonce("annonce:nouvelle"); },
-    modifier: () => { avant.modifier(); reprendreAnnonce("annonce:" + S.bien); },
+    modifier: () => { avant.modifier(); reprendreAnnonce(cleBrouillonAnnonce(S.bien)); },
     // « Annuler » d'un clic (pas Échap ni un clic à côté) : abandon voulu. Une annonce modifiée passe par « Abandonner ».
     "annuler-fen": (v, el, e) => { if (el && !enCours && !(S.form && S.sale)) BROUILLON.abandonner(); avant["annuler-fen"](v, el, e); },
     abandonner: (v, el, e) => { BROUILLON.abandonner(); avant.abandonner(v, el, e); },

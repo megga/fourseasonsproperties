@@ -6,6 +6,21 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.5.0",
+    date: "11 décembre 2026",
+    changements: [
+      ["Nouveauté", "L’anglais d’une annonce se modifie à la main : sur la fiche, choisir « Anglais » puis « Modifier ». Ce qui est écrit en anglais n’est plus jamais retraduit en silence."],
+      ["Nouveauté", "Quand le français change sous un passage anglais écrit à la main, un bandeau le signale : « Retraduire » ou « Garder »."],
+      ["Nouveauté", "Une annonce peut s’écrire d’abord en anglais : « Langue d’origine » à la création, le français se traduit depuis l’anglais."],
+      ["Nouveauté", "Le bouton « PDF ↓ » en haut de la fiche propose les quatre fiches : français ou anglais, avec coordonnées ou anonyme."],
+      ["Amélioration", "Documents et Vidéos en vignettes carrées, avec le logo de Word, Excel ou PowerPoint ; « × » au survol pour retirer. Un appui ouvre l’aperçu en grand, avec le suivant et le précédent."],
+      ["Amélioration", "Les titres des documents, des vidéos et les légendes des photos ont leur champ anglais."],
+      ["Amélioration", "La langue choisie reste d’un bien à l’autre, et le grand titre suit la langue."],
+      ["Amélioration", "Sur téléphone, l’annonce passe juste après les chiffres, qui tiennent sur une bande plus compacte ; un propriétaire non renseigné tient sur une ligne."],
+      ["Fix", "Modifier une annonce écrite en anglais montrait le français et écrasait l’anglais à l’enregistrement : chaque langue se modifie et se garde."],
+    ],
+  },
+  {
     numero: "V2.4.0",
     date: "10 décembre 2026",
     changements: [
