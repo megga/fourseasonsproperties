@@ -55943,9 +55943,9 @@
       "localite": "Courgenay",
       "adresse": "Courgenay, Jura",
       "categorie": "Immeuble",
-      "prix": "Prix sur demande",
+      "prix": "CHF 2’160’000.-",
       "reference": "ZGN6-868A",
-      "accroche": "Huit appartements rénovés entre 2015 et 2020, un box et dix places de stationnement extérieures, dans un cadre résidentiel calme près de Porrentruy.",
+      "accroche": "Construit en 1964, cet immeuble résidentiel de rendement se situe à Courgenay, dans le canton du Jura, dans un environnement résidentiel calme à proximité de Porrentruy.",
       "description": [
         "Construit en 1964, cet immeuble résidentiel de rendement se situe à Courgenay, dans le canton du Jura, dans un environnement résidentiel calme à proximité de Porrentruy. Il s'étend sur deux parcelles représentant environ 2’877 m² selon le dossier initial. La façade blanche aux volets bleus lui donne un caractère simple et soigné.",
         "L'immeuble réunit huit appartements, du studio au 4½ pièces. Le rez-de-chaussée compte un appartement de 1½ pièce et deux de 2½ pièces. Le 1er étage offre un appartement de 4½ pièces, un de 2½ pièces et un studio, et le 2e étage deux appartements de 4½ pièces. Certains logements disposent de terrasses et de jardins privatifs.",
@@ -55991,7 +55991,7 @@
       "en": {
         "titre": "Income-generating residential building in Courgenay",
         "adresse": "Courgenay, Jura",
-        "accroche": "Eight apartments renovated between 2015 and 2020, a garage box and ten outdoor parking spaces, in a quiet residential setting near Porrentruy.",
+        "accroche": "Built in 1964, this residential investment property is located in Courgenay, in the canton of Jura, in a quiet residential area close to Porrentruy.",
         "cles": [
           "—",
           "—",
@@ -56014,7 +56014,8 @@
         ],
         "documents": [
           "Brochure"
-        ]
+        ],
+        "prix": "CHF 2,160,000"
       }
     }
   ],
