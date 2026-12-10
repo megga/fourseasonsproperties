@@ -9,7 +9,8 @@ const VERSIONS = [
     numero: "V2.3.8",
     date: "10 décembre 2026",
     changements: [
-      ["Amélioration", "Filtres : « Prix croissant » et « Prix décroissant » ont leur propre menu : juste sous « Les plus récents » sur téléphone, juste à côté sur ordinateur. « Les plus récents » garde les tris par date et par surface."],
+      ["Amélioration", "Filtres : le prix et la surface ont chacun leur menu, « Trier par prix » et « Trier par surface », juste sous « Les plus récents » sur téléphone, juste à côté sur ordinateur. Chaque menu garde son choix : la liste suit le prix, puis la surface pour les prix égaux ; « Les plus récents » remet les deux à zéro."],
+      ["Amélioration", "Sur téléphone, « Tout effacer » apparaît dans la feuille Filtres dès qu’un filtre est choisi, sans la fermer et la rouvrir."],
       ["Nouveauté", "Sur la fiche d’un bien, « Télécharger le PDF » (sous le titre, et dans Documents) donne directement le PDF de l’annonce, le même qu’Alix envoie sur WhatsApp, avec le logo et vos coordonnées ; « Fiche anonyme » le donne sans logo ni coordonnées. Il suit la langue choisie dans Présentation, français ou anglais."],
       ["Fix", "Sur un site aux fiches verrouillées, les PDF d’un bien s’ouvraient par leur adresse sans le mot de passe du bien : ils demandent maintenant ce mot de passe, comme la fiche. De même, une fois un bien ouvert, seules ses photos et sa vidéo s’affichent, plus celles des autres biens."],
       ["Nouveauté", "Sites › Accès : le bouton « Biens » d’un accès choisit les biens que la personne peut ouvrir et ceux qui restent bloqués, un par un ou d’un coup avec « Tout ouvrir » et « Tout bloquer ». Pour un bien bloqué, la carte garde un cadenas ou disparaît, la photo peut être floutée, le titre, le quartier et le prix peuvent être cachés, et le mot de passe du bien l’ouvre ou non pour elle. La ligne de l’accès dit combien de biens lui sont ouverts."],

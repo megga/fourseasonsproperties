@@ -134,7 +134,8 @@ try {
   // Le tri par prix a son propre réglage, juste sous « Les plus récents », à 16 px au moins (Greg, vocal du 10.12.2026).
   const reglages = await page.evaluate(() => [...document.querySelectorAll("#voile .filtres-feuille .deroulant")].map((d) => { const r = d.getBoundingClientRect(); return { t: d.textContent.trim(), haut: r.top, bas: r.bottom }; }));
   const iRecent = reglages.findIndex((r) => r.t === "Les plus récents");
-  cas("téléphone : « Trier par prix » juste sous « Les plus récents »", iRecent >= 0 && reglages[iRecent + 1]?.t === "Trier par prix");
+  cas("téléphone : « Trier par prix » puis « Trier par surface » juste sous « Les plus récents »", iRecent >= 0 && reglages[iRecent + 1]?.t === "Trier par prix" && reglages[iRecent + 2]?.t === "Trier par surface");
+  cas("sans filtre, pas de « Tout effacer »", !(await page.$('#voile [data-a="filtres-effacer"]')));
   cas("téléphone : 16 px au moins sous chaque réglage", reglages.every((r, i) => i === 0 || r.haut - reglages[i - 1].bas >= 16));
   await page.tap("#ff-tri + .deroulant");
   cas("le menu « Les plus récents » ne propose plus les prix", await page.evaluate(() => ![...document.querySelectorAll(".menu-deroulant .sugg")].some((s) => /^Prix/.test(s.textContent.trim()))));
@@ -143,12 +144,14 @@ try {
   await page.tap("#ff-prix + .deroulant");
   await page.tap('.menu-deroulant .sugg[data-valeur="decroissant"]');
   await att(100);
+  cas("« Tout effacer » apparaît dès le choix, sans rouvrir la feuille", !!(await page.$('#voile [data-a="filtres-effacer"]')));
   cas("« Prix décroissant » se choisit dans son menu et compte comme un filtre", await page.evaluate(() => S.prix === "decroissant" && S.tri === "recent")
     && (await page.textContent("#ff-prix + .deroulant")).trim() === "Prix décroissant" && await page.evaluate(() => filtresActifs() === 1));
   await page.tap("#ff-tri + .deroulant");
   await page.tap('.menu-deroulant .sugg[data-valeur="recent"]');
   await att(100);
   cas("…et choisir « Les plus récents » le remet à « Trier par prix »", await page.evaluate(() => S.prix === "") && (await page.textContent("#ff-prix + .deroulant")).trim() === "Trier par prix");
+  cas("…et « Tout effacer » s'en va quand il ne reste aucun filtre", !(await page.$('#voile [data-a="filtres-effacer"]')));
   await page.tap("#ff-prix + .deroulant");
   await page.tap('.menu-deroulant .sugg[data-valeur="croissant"]');
   await att(100);
