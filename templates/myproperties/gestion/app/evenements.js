@@ -23,6 +23,12 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && /^ap-titre-(fr|en)$/.test(e.target.id)) { e.preventDefault(); A["ap-renommer-ok"](); return; }
   // L'aperçu : ← et → passent au document voisin (hors d'un champ).
   if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && APERCU && $("#voile .apercu-plein") && !e.target.closest("input, textarea, video")) { e.preventDefault(); A["ap-pas"](e.key === "ArrowLeft" ? "-1" : "1"); return; }
+  // L'aperçu est modal : Tab tourne entre ses commandes, sans passer derrière le fond.
+  if (e.key === "Tab" && APERCU && $("#voile .apercu-plein")) {
+    const l = [...$("#voile .apercu-plein").querySelectorAll('button, a[href], input, textarea, iframe, video[controls], [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent);
+    const i = l.indexOf(document.activeElement);
+    if (l.length && (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === l.length - 1))) { e.preventDefault(); l[e.shiftKey ? l.length - 1 : 0].focus(); return; }
+  }
   if (e.key === "Escape" && !$("#voile").hidden) A["annuler-fen"]();
   if ((e.key === "Enter" || e.key === " ") && e.target.matches(".depot")) { e.preventDefault(); A["choisir-photos"](); }
 });

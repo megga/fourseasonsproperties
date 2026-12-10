@@ -437,12 +437,9 @@ function menuPdf(bouton) {
   m.className = "menu-pdf"; m.setAttribute("role", "dialog"); m.setAttribute("aria-labelledby", "menu-pdf-titre");
   m.innerHTML = `<div class="menu-pdf-tete"><b id="menu-pdf-titre">Fiche PDF</b><span class="sous">${esc(b.titre)}</span></div><div class="pdf-blocs">${contenuPdf(b)}</div>`;
   document.body.append(m);
-  const r = bouton.getBoundingClientRect();
-  m.style.top = r.bottom + 8 + "px";
-  // Aligné sur le bord droit du bouton : le menu ne dépasse pas de la page.
-  m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + "px";
-  bouton.setAttribute("aria-expanded", "true");
   MENU_PDF = { m, bouton };
+  placerMenuPdf();
+  bouton.setAttribute("aria-expanded", "true");
   anim(m, { opacity: [0, 1], scale: [0.97, 1], y: [-6, 0] }, { duration: 0.2, ease: [0.22, 0.61, 0.36, 1] });
   m.querySelector("a").focus();
 }
@@ -455,4 +452,14 @@ document.addEventListener("keydown", (e) => {
     if ((e.shiftKey && i === 0) || (!e.shiftKey && i === l.length - 1)) { e.preventDefault(); fermerMenuPdf(true); } }
 }, true);
 addEventListener("resize", () => fermerMenuPdf());
-document.addEventListener("scroll", () => fermerMenuPdf(), true);
+// Un défilement déplace le menu avec le bouton ; il se ferme quand le bouton sort de l'écran. Le fermer au premier
+// défilement le refermait aussitôt ouvert quand le clic venait de faire défiler la page jusqu'au bouton.
+function placerMenuPdf() {
+  if (!MENU_PDF) return;
+  const { m, bouton } = MENU_PDF, r = bouton.getBoundingClientRect();
+  if (!bouton.isConnected || r.bottom < 0 || r.top > innerHeight) return fermerMenuPdf();
+  m.style.top = r.bottom + 8 + "px";
+  // Aligné sur le bord droit du bouton : le menu ne dépasse pas de la page.
+  m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + "px";
+}
+document.addEventListener("scroll", placerMenuPdf, true);
