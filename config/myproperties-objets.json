@@ -55975,6 +55975,10 @@
         [
           "courgenay-immeuble-residentiel-de-rendement-a-courgenay-01-h6a8.jpg",
           "Immeuble résidentiel de rendement à Courgenay, photo 1"
+        ],
+        [
+          "courgenay-immeuble-residentiel-de-rendement-a-courgenay-02-jz5c.png",
+          "Immeuble résidentiel de rendement à Courgenay, photo 2"
         ]
       ],
       "documents": [
@@ -56010,7 +56014,8 @@
           "2,877 m²"
         ],
         "photos": [
-          "Income-generating residential building in Courgenay, photo 1"
+          "Income-generating residential building in Courgenay, photo 1",
+          "Income-generating residential building in Courgenay, photo 2"
         ],
         "documents": [
           "Brochure"
