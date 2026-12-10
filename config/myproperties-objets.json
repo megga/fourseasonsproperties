@@ -55386,7 +55386,12 @@
       ],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-exceptional-chalet-centre-crans-20250504-shkg.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "crans-montana",
       "categorie_slug": "villas",
       "transaction": "vente",
@@ -55428,7 +55433,9 @@
           "2"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 5,900,000"
       }
     }
