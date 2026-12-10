@@ -644,6 +644,27 @@ console.log("\n— PDF à télécharger —");
   cas("si Alix échoue, 502 et un message lisible, sans le détail", r.status === 502 && /réessayez/i.test((await r.json()).erreur));
   r = await pdf("", env({ ALIX: { fetch: async () => { throw new Error("réseau"); } } }));
   cas("si Alix ne répond pas, 502", r.status === 502);
+
+  // Sur le socle MEGGA (là où Alix vit depuis le 16.11.2026), par la porte, avec la clé du site.
+  const SOCLE = { SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40) };
+  const vrai = globalThis.fetch;
+  const vers = [];
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
+    vers.push({ url: new URL(String(url)), init });
+    if (String(url).includes("slug=" + COLOGNY)) return new Response("%PDF-1.7 socle", { headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="demeure-en.pdf"' } });
+    return new Response("introuvable", { status: 404 });
+  };
+  try {
+    r = await pdf("?langue=en", env({ ...SOCLE, ALIX }));
+    const v = vers[0];
+    cas("avec le socle réglé, le PDF vient du socle, pas de l'ancien Worker", r.status === 200 && (await r.text()) === "%PDF-1.7 socle" && appels.length === 3);
+    cas("la porte reçoit la clé du site, le client, l'annonce, la langue et le compte du courtier",
+      v.url.pathname === "/site/four-seasons-properties/fiche-pdf" && v.init.headers.authorization === `Bearer ${"c".repeat(40)}`
+      && v.url.searchParams.get("slug") === COLOGNY && v.url.searchParams.get("langue") === "en" && v.url.searchParams.get("version") === "marque"
+      && v.url.searchParams.get("compte") === "lea@fourseasonsproperties.ch" && v.init.redirect === "manual");
+    cas("le nom du fichier suit celui du socle", /filename="demeure-en\.pdf"/.test(r.headers.get("content-disposition")));
+  } finally { globalThis.fetch = vrai; }
 }
 
 // ── Les mots de passe (site et biens privés) ───────────────────
