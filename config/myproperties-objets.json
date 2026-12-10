@@ -55483,6 +55483,10 @@
         [
           "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-calcul-surface-nette-s8hp.pdf",
           "Calcul_surface_nette"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-sasa181224-z3ik.pdf",
+          "Sasa181224"
         ]
       ],
       "localite_slug": "crans-montana",
@@ -55551,7 +55555,8 @@
         "documents": [
           "Brochure",
           "PROJET~1",
-          "Calcul_surface_nette"
+          "Calcul_surface_nette",
+          "Sasa181224"
         ],
         "prix": "CHF 5,900,000",
         "videos": [
