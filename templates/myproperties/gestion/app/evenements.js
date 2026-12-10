@@ -53,7 +53,10 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", (e) => {
   const c = e.target.dataset.c;
-  if (["lieu", "trans", "statut", "tri"].includes(c)) { S[c] = e.target.value; rendre(); }
+  // Choisir « Les plus récents » ou la surface reprend la main sur le tri par prix, qui revient à « Trier par prix ».
+  if (["lieu", "trans", "statut", "tri", "prix"].includes(c)) { S[c] = e.target.value; if (c === "tri") S.prix = ""; rendre();
+    // La feuille des filtres sur téléphone n'est pas redessinée par rendre() : son menu de prix suit à la main.
+    const p = $("#ff-prix"); if (c === "tri" && p) { p.value = ""; const d = $("#ff-prix + .deroulant"); if (d) d.textContent = libelleSelect(p); } }
   if (e.target.id === "contacts-tri" || e.target.id === "ct-tri") {
     S.contacts.tri = e.target.value; S.contacts.n = 30;
     if ($("#contacts-liste")) $("#contacts-liste").innerHTML = listeContacts();

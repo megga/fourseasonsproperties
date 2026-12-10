@@ -13,7 +13,7 @@ function rendre() {
   marquerPhotos($("#vue"));
   prechargerVoisines();
   document.querySelectorAll("#vue textarea").forEach(ajuster);
-  const page = [S.vue, S.bien, S.partie].join("|"), liste = [S.site, S.groupe, S.lieu, S.trans, S.statut, S.tri, S.affichage].join("|");
+  const page = [S.vue, S.bien, S.partie].join("|"), liste = [S.site, S.groupe, S.lieu, S.trans, S.statut, S.tri, S.prix, S.affichage].join("|");
   const elements = () => [...document.querySelectorAll("#vue .cartes > .carte, #vue .liste-ligne, #vue .rech-item, #vue .param")].slice(0, 16);
   // Changer de page : un seul fondu de toute la page, sans mouvement ; seules les listes filtrées s'animent en cascade.
   if (page !== clePage) anim($("#vue"), { opacity: [0, 1] }, { duration: 0.22, ease: "easeOut" });

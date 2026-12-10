@@ -122,19 +122,52 @@ try {
     .sort((a, b) => (b.ajoutee || "").localeCompare(a.ajoutee || "") || b.i - a.i)[0].slug;
   cas("la liste, pas la grille, à l'ouverture", await page.locator("#vue .liste-ligne").count() > 0 && await page.locator("#vue .carte").count() === 0);
   cas("« Les plus récents » : le dernier bien enregistré en tête", (await page.getAttribute("#vue .liste-ligne", "data-v")) === derniere);
-  await page.evaluate(() => { S.tri = "prix"; rendre(); });
+  await page.evaluate(() => { S.prix = "decroissant"; rendre(); });
   const enTetePrix = await page.getAttribute("#vue .liste-ligne", "data-v");
-  await page.evaluate(() => { S.tri = "recent"; rendre(); });
+  await page.evaluate(() => { S.prix = ""; rendre(); });
   cas("…et le tri change bien l'ordre", enTetePrix !== derniere && (await page.getAttribute("#vue .liste-ligne", "data-v")) === derniere);
   // Prix croissant (Greg, 06.12.2026) : l'ordre inverse du décroissant, les prix sur demande toujours en fin de liste.
-  const ordrePrix = (tri) => page.evaluate((t) => { S.tri = t; rendre(); const c = (b) => b.montant == null ? null : b.montant * TAUX[b.devise]; return filtrer().map(c); }, tri);
-  const monte = await ordrePrix("prix-croissant"), descend = await ordrePrix("prix");
+  const ordrePrix = (sens) => page.evaluate((t) => { S.prix = t; rendre(); const c = (b) => b.montant == null ? null : b.montant * TAUX[b.devise]; return filtrer().map(c); }, sens);
+  const monte = await ordrePrix("croissant"), descend = await ordrePrix("decroissant");
   const chiffres = (l) => l.filter((x) => x != null), finSurDemande = (l) => l.slice(l.findIndex((x) => x == null)).every((x) => x == null) || !l.includes(null);
   cas("« Prix croissant » : du moins cher au plus cher, les prix sur demande à la fin",
     chiffres(monte).every((x, i, t) => i === 0 || t[i - 1] <= x) && finSurDemande(monte)
     && chiffres(descend).every((x, i, t) => i === 0 || t[i - 1] >= x) && finSurDemande(descend) && monte.length === descend.length);
-  cas("« Prix croissant » est dans le menu Trier", await page.evaluate(() => [...document.querySelectorAll("select[data-c=tri] option")].some((o) => o.value === "prix-croissant" && o.textContent === "Prix croissant")));
-  await page.evaluate(() => { S.tri = "recent"; rendre(); });
+  await page.evaluate(() => { S.prix = ""; rendre(); });
+  // Le tri par prix dans son propre menu, juste après « Les plus récents » (Greg, vocal du 10.12.2026).
+  const menus = await page.evaluate(() => [...document.querySelectorAll(".filtres select")].map((s) => [s.dataset.c, [...s.options].map((o) => o.textContent)]));
+  const iTri = menus.findIndex(([c]) => c === "tri");
+  cas("ordinateur : « Les plus récents » sans les prix, puis un menu à part pour le prix",
+    iTri >= 0 && !menus[iTri][1].some((t) => /^Prix/.test(t)) && menus[iTri][1].includes("Les plus récents")
+    && menus[iTri + 1]?.[0] === "prix" && menus[iTri + 1][1].join("|") === "Trier par prix|Prix croissant|Prix décroissant");
+  await page.click("#f-prix + .deroulant");
+  await page.click('.menu-deroulant .sugg[data-valeur="croissant"]');
+  await page.waitForTimeout(100);
+  const ordreAffiche = await page.evaluate(() => [...document.querySelectorAll("#vue .liste-ligne")].map((e) => { const b = bienDe(e.dataset.v); return b.montant == null ? null : b.montant * TAUX[b.devise]; }));
+  const prixAffiches = ordreAffiche.filter((x) => x != null);
+  cas("…choisir « Prix croissant » au clic trie toute la liste affichée par prix", prixAffiches.length > 2 && prixAffiches.every((x, i, t) => i === 0 || t[i - 1] <= x)
+    && (await page.textContent("#f-prix + .deroulant")).trim() === "Prix croissant");
+  // Les lignes de la barre se reconnaissent à leur hauteur (un élément commence une ligne s'il est sous le bas de la
+  // précédente), pas à leur top arrondi : le bouton et les menus d'une même ligne n'ont pas le même top. À 1280 px, la barre
+  // passe à la ligne avec ou sans prix choisi.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const lignesBarre = await page.evaluate(() => {
+    const r = [...document.querySelectorAll(".filtres > .deroulant, .filtres > .btn")].map((e) => e.getBoundingClientRect()).sort((x, y) => x.top - y.top), lignes = [];
+    for (const x of r) { const l = lignes.at(-1); if (l && x.top < l.bas) { l.haut = Math.min(l.haut, x.top); l.bas = Math.max(l.bas, x.bottom); } else lignes.push({ haut: x.top, bas: x.bottom }); }
+    return lignes;
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  cas("…à 1280 px, la barre passe à la ligne avec 16 px au moins entre les deux lignes", lignesBarre.length >= 2 && lignesBarre.every((l, i) => i === 0 || l.haut - lignesBarre[i - 1].bas >= 16));
+  await page.click("#f-tri + .deroulant");
+  await page.click('.menu-deroulant .sugg[data-valeur="surface"]');
+  await page.waitForTimeout(100);
+  cas("…choisir « Surface décroissante » efface aussi le tri par prix", await page.evaluate(() => S.prix === "" && S.tri === "surface")
+    && (await page.textContent("#f-prix + .deroulant")).trim() === "Trier par prix");
+  await page.click("#f-tri + .deroulant");
+  await page.click('.menu-deroulant .sugg[data-valeur="recent"]');
+  await page.waitForTimeout(100);
+  cas("…et revenir à « Les plus récents » efface le tri par prix", await page.evaluate(() => S.prix === "" && S.tri === "recent")
+    && (await page.textContent("#f-prix + .deroulant")).trim() === "Trier par prix" && (await page.getAttribute("#vue .liste-ligne", "data-v")) === derniere);
 
   console.log("La version");
   cas("le numéro de version est sous Réglages et Déconnexion", (await page.textContent("#version")).trim() === await page.evaluate(() => VERSIONS[0].numero) && /^V\d+\.\d+\.\d+$/.test((await page.textContent("#version")).trim()));
