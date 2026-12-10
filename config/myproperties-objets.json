@@ -55569,6 +55569,109 @@
           "Vidéo"
         ]
       ]
+    },
+    {
+      "slug": "geneve-appartement-de-5-pieces-avec-balcon-a-champel",
+      "titre": "Appartement de 5 pièces avec balcon à Champel",
+      "localite": "Genève",
+      "adresse": "Champel, Genève",
+      "categorie": "Appartement",
+      "prix": "CHF 7’500.-/mois",
+      "reference": "S6V7-WDTQ",
+      "accroche": "Au 5e étage d'un immeuble résidentiel au cœur de Champel, cinq pièces et un balcon de 18,7 m² à louer.",
+      "description": [
+        "Cet appartement de 5 pièces, d'une surface de 105,7 m², occupe le 5e étage d'un immeuble résidentiel, au cœur de Champel.",
+        "Le séjour et la salle à manger sont ouverts l'un sur l'autre et bénéficient de grandes baies vitrées. Au salon, une bibliothèque sur mesure habille le mur. Des moulures courent au plafond.",
+        "La cuisine est équipée, avec des façades blanches et un plan de travail sombre. Les deux chambres sont élégamment meublées : l'une avec un lit double, l'autre avec deux lits simples. Une salle de bains complète l'ensemble.",
+        [
+          "liste",
+          [
+            "5 pièces, 105,7 m²",
+            "5e étage d'un immeuble résidentiel",
+            "Balcon de 18,7 m²",
+            "Deux chambres, une salle de bains",
+            "Garage au sous-sol"
+          ]
+        ]
+      ],
+      "cles": [
+        "105 m²",
+        "2",
+        "1",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Quartier",
+          "Champel"
+        ],
+        [
+          "Pièces",
+          "5"
+        ],
+        [
+          "Chambres",
+          "2"
+        ],
+        [
+          "Salles de bains",
+          "1"
+        ],
+        [
+          "Surface habitable",
+          "105 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "appartements",
+      "transaction": "location",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-10T21:56:03.501Z",
+      "en": {
+        "titre": "Five-room apartment with balcony in Champel",
+        "adresse": "Champel, Geneva",
+        "accroche": "On the 5th floor of a residential building in the heart of Champel, five rooms and an 18.7 m² balcony are available to rent.",
+        "cles": [
+          "105 m²",
+          "2",
+          "1",
+          "—"
+        ],
+        "description": [
+          "This 5-room apartment, with a surface area of 105.7 m², is on the 5th floor of a residential building in the heart of Champel.",
+          "The living room and dining room open onto one another and benefit from large picture windows. In the living room, a made-to-measure bookcase lines the wall. Mouldings run along the ceiling.",
+          "The kitchen is fitted, with white cabinet fronts and a dark worktop. The two bedrooms are elegantly furnished: one with a double bed, the other with two single beds. A bathroom completes the apartment.",
+          [
+            "liste",
+            [
+              "5 rooms, 105.7 m²",
+              "5th floor of a residential building",
+              "18.7 m² balcony",
+              "Two bedrooms, one bathroom",
+              "Garage in the basement"
+            ]
+          ]
+        ],
+        "details": [
+          null,
+          "Champel",
+          "5",
+          "2",
+          "1",
+          "105 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 7,500 / month"
+      }
     }
   ],
   "masquees": [
