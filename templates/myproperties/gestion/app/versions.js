@@ -9,7 +9,7 @@ const VERSIONS = [
     numero: "V2.3.8",
     date: "10 décembre 2026",
     changements: [
-      ["Amélioration", "Filtres : « Prix croissant » et « Prix décroissant » ont leur propre menu, juste sous « Les plus récents », qui garde les tris par date et par surface."],
+      ["Amélioration", "Filtres : « Prix croissant » et « Prix décroissant » ont leur propre menu : juste sous « Les plus récents » sur téléphone, juste à côté sur ordinateur. « Les plus récents » garde les tris par date et par surface."],
       ["Fix", "Sur un site aux fiches verrouillées, les PDF d’un bien s’ouvraient par leur adresse sans le mot de passe du bien : ils demandent maintenant ce mot de passe, comme la fiche. De même, une fois un bien ouvert, seules ses photos et sa vidéo s’affichent, plus celles des autres biens."],
       ["Nouveauté", "Sites › Accès : le bouton « Biens » d’un accès choisit les biens que la personne peut ouvrir et ceux qui restent bloqués, un par un ou d’un coup avec « Tout ouvrir » et « Tout bloquer ». Pour un bien bloqué, la carte garde un cadenas ou disparaît, la photo peut être floutée, le titre, le quartier et le prix peuvent être cachés, et le mot de passe du bien l’ouvre ou non pour elle. La ligne de l’accès dit combien de biens lui sont ouverts."],
       ["Nouveauté", "À la création d’un bien, la gestion demande pour chaque accès qui a une liste de biens s’il ouvre le nouveau bien ; « Plus tard » le laisse suivre le choix fait pour les autres biens."],

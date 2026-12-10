@@ -149,6 +149,15 @@ try {
   await page.tap('.menu-deroulant .sugg[data-valeur="recent"]');
   await att(100);
   cas("…et choisir « Les plus récents » le remet à « Trier par prix »", await page.evaluate(() => S.prix === "") && (await page.textContent("#ff-prix + .deroulant")).trim() === "Trier par prix");
+  await page.tap("#ff-prix + .deroulant");
+  await page.tap('.menu-deroulant .sugg[data-valeur="croissant"]');
+  await att(100);
+  await page.tap("#ff-ok");
+  cas("un prix choisi : le bouton dit « Filtres (1) »", (await page.textContent('.filtres-tel [data-a="filtres"]')).trim() === "Filtres (1)");
+  await page.tap('.filtres-tel [data-a="filtres"]');
+  await page.tap('[data-a="filtres-effacer"]');
+  cas("« Tout effacer » enlève aussi le tri par prix", await page.evaluate(() => S.prix === "" && filtresActifs() === 0)
+    && (await page.textContent("#ff-prix + .deroulant")).trim() === "Trier par prix");
   await page.tap("#ff-ok");
   await page.tap('.vues [data-v="liste"]');
   cas("la liste montre le prix", await page.evaluate(() => { const p = document.querySelector(".liste-prix-tel"); return !!p && getComputedStyle(p).display !== "none" && /CHF|demande/.test(p.textContent); }));

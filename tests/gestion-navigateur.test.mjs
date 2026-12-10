@@ -129,13 +129,26 @@ try {
   await page.click("#f-prix + .deroulant");
   await page.click('.menu-deroulant .sugg[data-valeur="croissant"]');
   await page.waitForTimeout(100);
-  const montant = (s) => page.evaluate((x) => { const b = bienDe(x); return b.montant == null ? null : b.montant * TAUX[b.devise]; }, s);
-  const premiers = await page.evaluate(() => [...document.querySelectorAll("#vue .liste-ligne")].slice(0, 2).map((e) => e.dataset.v));
-  const [m1, m2] = [await montant(premiers[0]), await montant(premiers[1])];
-  const ecart = await page.evaluate(() => { const r = [...document.querySelectorAll(".filtres > .deroulant, .filtres > .btn")].map((e) => e.getBoundingClientRect()), lignes = [...new Set(r.map((x) => Math.round(x.top)))];
-    return lignes.length < 2 ? 99 : Math.min(...r.filter((x) => Math.round(x.top) === lignes[1]).map((x) => x.top)) - Math.max(...r.filter((x) => Math.round(x.top) === lignes[0]).map((x) => x.bottom)); });
-  cas("…et si la barre passe à la ligne, 16 px au moins entre les deux lignes", ecart >= 16);
-  cas("…choisir « Prix croissant » au clic trie la liste par prix", m1 != null && m2 != null && m1 <= m2 && (await page.textContent("#f-prix + .deroulant")).trim() === "Prix croissant");
+  const ordreAffiche = await page.evaluate(() => [...document.querySelectorAll("#vue .liste-ligne")].map((e) => { const b = bienDe(e.dataset.v); return b.montant == null ? null : b.montant * TAUX[b.devise]; }));
+  const prixAffiches = ordreAffiche.filter((x) => x != null);
+  cas("…choisir « Prix croissant » au clic trie toute la liste affichée par prix", prixAffiches.length > 2 && prixAffiches.every((x, i, t) => i === 0 || t[i - 1] <= x)
+    && (await page.textContent("#f-prix + .deroulant")).trim() === "Prix croissant");
+  // Les lignes de la barre se reconnaissent à leur hauteur (un élément commence une ligne s'il est sous le bas de la
+  // précédente), pas à leur top arrondi : le bouton et les menus d'une même ligne n'ont pas le même top. À 1280 px, la barre
+  // passe à la ligne avec ou sans prix choisi.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const lignesBarre = await page.evaluate(() => {
+    const r = [...document.querySelectorAll(".filtres > .deroulant, .filtres > .btn")].map((e) => e.getBoundingClientRect()).sort((x, y) => x.top - y.top), lignes = [];
+    for (const x of r) { const l = lignes.at(-1); if (l && x.top < l.bas) { l.haut = Math.min(l.haut, x.top); l.bas = Math.max(l.bas, x.bottom); } else lignes.push({ haut: x.top, bas: x.bottom }); }
+    return lignes;
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  cas("…à 1280 px, la barre passe à la ligne avec 16 px au moins entre les deux lignes", lignesBarre.length >= 2 && lignesBarre.every((l, i) => i === 0 || l.haut - lignesBarre[i - 1].bas >= 16));
+  await page.click("#f-tri + .deroulant");
+  await page.click('.menu-deroulant .sugg[data-valeur="surface"]');
+  await page.waitForTimeout(100);
+  cas("…choisir « Surface décroissante » efface aussi le tri par prix", await page.evaluate(() => S.prix === "" && S.tri === "surface")
+    && (await page.textContent("#f-prix + .deroulant")).trim() === "Trier par prix");
   await page.click("#f-tri + .deroulant");
   await page.click('.menu-deroulant .sugg[data-valeur="recent"]');
   await page.waitForTimeout(100);
