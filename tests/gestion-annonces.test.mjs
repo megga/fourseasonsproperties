@@ -622,48 +622,48 @@ cas("une annonce inconnue n'a pas de fiche", (await appel("/api/gestion/annonces
 // ── Le PDF à télécharger (composé par Alix) ────────────────────
 console.log("\n— PDF à télécharger —");
 {
+  // Alix compose le PDF sur le socle MEGGA ; la gestion le lui demande par la porte, avec la clé du site.
   const sessionLea = await connecter("lea@fourseasonsproperties.ch");
-  const appels = [];
-  const ALIX = { fetch: async (url, init) => { appels.push({ url, init, corps: JSON.parse(init.body) }); return new Response("%PDF-1.7 factice", { status: 200, headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="demeure.pdf"' } }); } };
-  const pdf = (chemin, e, entetes = sessionLea) => worker.fetch(req(`/api/gestion/annonces/${COLOGNY}/pdf${chemin}`, { headers: entetes }), e);
-  let r = await pdf("", env({ ALIX }));
-  cas("un courtier connecté reçoit le PDF en pièce jointe", r.status === 200 && r.headers.get("content-type") === "application/pdf"
-    && /attachment; filename="demeure\.pdf"/.test(r.headers.get("content-disposition")) && (await r.text()).startsWith("%PDF-"));
-  cas("la gestion demande à Alix, avec la clé, l'annonce et l'adresse du courtier qui télécharge",
-    appels[0].url === "https://fourseasons-alix/fiche-pdf" && appels[0].init.headers.Authorization === `Bearer ${CLE}`
-    && appels[0].corps.slug === COLOGNY && appels[0].corps.compte === "lea@fourseasonsproperties.ch"
-    && appels[0].corps.version === "marque" && appels[0].corps.langue === "fr");
-  await (await pdf("?version=anonyme&langue=en", env({ ALIX }))).text();
-  cas("la version anonyme et l'anglais passent à Alix", appels[1].corps.version === "anonyme" && appels[1].corps.langue === "en");
-  await (await pdf("?version=n-importe&langue=de", env({ ALIX }))).text();
-  cas("une valeur inconnue retombe sur marque et français", appels[2].corps.version === "marque" && appels[2].corps.langue === "fr");
-  cas("sans session, pas de PDF", (await pdf("", env({ ALIX }), {})).status === 401);
-  cas("une annonce inconnue répond 404 sans déranger Alix", (await worker.fetch(req("/api/gestion/annonces/inconnue/pdf", { headers: sessionLea }), env({ ALIX }))).status === 404 && appels.length === 3);
-  cas("sans liaison avec Alix, 503 et un message lisible", (await pdf("", env())).status === 503);
-  r = await pdf("", env({ ALIX: { fetch: async () => new Response("boum", { status: 500 }) } }));
-  cas("si Alix échoue, 502 et un message lisible, sans le détail", r.status === 502 && /réessayez/i.test((await r.json()).erreur));
-  r = await pdf("", env({ ALIX: { fetch: async () => { throw new Error("réseau"); } } }));
-  cas("si Alix ne répond pas, 502", r.status === 502);
-
-  // Sur le socle MEGGA (là où Alix vit depuis le 16.11.2026), par la porte, avec la clé du site.
   const SOCLE = { SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40) };
   const vrai = globalThis.fetch;
   const vers = [];
+  let reponse = () => new Response("%PDF-1.7 socle", { headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="demeure-en.pdf"' } });
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
     vers.push({ url: new URL(String(url)), init });
-    if (String(url).includes("slug=" + COLOGNY)) return new Response("%PDF-1.7 socle", { headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="demeure-en.pdf"' } });
-    return new Response("introuvable", { status: 404 });
+    return reponse();
   };
+  const pdf = (chemin, e = env(SOCLE), entetes = sessionLea, slug = COLOGNY) => worker.fetch(req(`/api/gestion/annonces/${slug}/pdf${chemin}`, { headers: entetes }), e);
   try {
-    r = await pdf("?langue=en", env({ ...SOCLE, ALIX }));
+    let r = await pdf("?langue=en");
     const v = vers[0];
-    cas("avec le socle réglé, le PDF vient du socle, pas de l'ancien Worker", r.status === 200 && (await r.text()) === "%PDF-1.7 socle" && appels.length === 3);
+    cas("un courtier connecté reçoit le PDF du socle en pièce jointe", r.status === 200 && r.headers.get("content-type") === "application/pdf"
+      && /attachment; filename="demeure-en\.pdf"/.test(r.headers.get("content-disposition")) && (await r.text()) === "%PDF-1.7 socle");
     cas("la porte reçoit la clé du site, le client, l'annonce, la langue, et le compte du courtier dans un en-tête, jamais dans l'adresse",
       v.url.pathname === "/site/four-seasons-properties/fiche-pdf" && v.init.headers.authorization === `Bearer ${"c".repeat(40)}`
       && v.url.searchParams.get("slug") === COLOGNY && v.url.searchParams.get("langue") === "en" && v.url.searchParams.get("version") === "marque"
-      && v.init.headers["x-gestion-compte"] === "lea@fourseasonsproperties.ch" && !v.url.search.includes("@") && !v.url.searchParams.has("compte") && v.init.redirect === "manual");
-    cas("le nom du fichier suit celui du socle", /filename="demeure-en\.pdf"/.test(r.headers.get("content-disposition")));
+      && v.init.headers["x-gestion-compte"] === "lea@fourseasonsproperties.ch" && !v.url.search.includes("@") && v.init.redirect === "manual");
+    await (await pdf("?version=anonyme")).text();
+    cas("la version anonyme passe, en français par défaut", vers[1].url.searchParams.get("version") === "anonyme" && vers[1].url.searchParams.get("langue") === "fr");
+    await (await pdf("?version=n-importe&langue=de")).text();
+    cas("une valeur inconnue retombe sur marque et français", vers[2].url.searchParams.get("version") === "marque" && vers[2].url.searchParams.get("langue") === "fr");
+    cas("sans session, pas de PDF", (await pdf("", env(SOCLE), {})).status === 401);
+    cas("une annonce inconnue répond 404 sans déranger le socle", (await pdf("", env(SOCLE), sessionLea, "inconnue")).status === 404 && vers.length === 3);
+    const masquee = gh.donnees().annonces.find((a) => a.slug !== COLOGNY && !a.prive).slug;
+    await appel(`/api/gestion/annonces/${masquee}/visibilite`, { methode: "PUT", entetes: alix(), corps: { masquee: true } });
+    r = await pdf("", env(SOCLE), sessionLea, masquee);
+    cas("une annonce masquée a son PDF aussi", (gh.donnees().masquees || []).some((a) => a.slug === masquee) && r.status === 200 && vers.at(-1).url.searchParams.get("slug") === masquee);
+    cas("et sa fiche se lit pour Alix", (await appel(`/api/gestion/annonces/${masquee}/fiche`, { entetes: alix() })).status === 200);
+    cas("sans socle réglé, 503 et un message lisible", (await pdf("", env())).status === 503);
+    reponse = () => Response.json({ erreur: "annonce inconnue" }, { status: 404 });
+    cas("une annonce inconnue du socle répond 404", (await pdf("")).status === 404);
+    reponse = () => new Response("boum", { status: 502 });
+    r = await pdf("");
+    cas("si le socle échoue, 502 et un message lisible, sans le détail", r.status === 502 && /réessayez/i.test((await r.json()).erreur));
+    reponse = () => Response.json({ ok: true });
+    cas("une réponse qui n'est pas un PDF est refusée", (await pdf("")).status === 502);
+    reponse = () => { throw new Error("réseau"); };
+    cas("si le socle ne répond pas, 502", (await pdf("")).status === 502);
   } finally { globalThis.fetch = vrai; }
 }
 

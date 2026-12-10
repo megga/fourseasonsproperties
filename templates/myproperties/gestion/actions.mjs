@@ -16,7 +16,7 @@
 // un client pour lui (gestion/vitrine.mjs, signalerBien).
 //   GET    /api/gestion/annonces/<slug>           une annonce entière
 //   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → la fiche à mettre en page (PDF d'Alix)
-//   GET    /api/gestion/annonces/<slug>/pdf       ?langue=fr|en&version=marque|anonyme → le PDF lui-même, à télécharger (composé par Alix, sur le socle)
+//   GET    /api/gestion/annonces/<slug>/pdf       ?langue=fr|en&version=marque|anonyme → le PDF lui-même, à télécharger (composé par Alix sur le socle MEGGA)
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
 //   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche ;
 //                                                 {archivee} → l'archive (vendue, retirée) ou la sort des archives
@@ -216,7 +216,8 @@ export async function actions(request, env, route, config, session, github, atte
     const langue = new URL(request.url).searchParams.get("langue") === "en" ? "en" : "fr";
     const { textes } = await lire(config, github, [CHEMIN_DONNEES, CHEMIN_CHASSIS]);
     const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-    const annonce = donnees.annonces.find((a) => a.slug === slug);
+    // Masquée ou archivée aussi : la gestion en télécharge le PDF (Greg, 10.12.2026).
+    const { annonce } = trouverAnnonce(donnees, slug);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
     const communes = Object.fromEntries(donnees.facettes.filter((f) => f.champ === "localite_slug").map((f) => [f.nom, (f.en || {}).nom || f.nom]));
     // Les coordonnées sont celles du courtier qui demande la fiche.
@@ -224,30 +225,21 @@ export async function actions(request, env, route, config, session, github, atte
     return json({ fiche: ficheDe(annonce, { langue, chassis: JSON.parse(textes[CHEMIN_CHASSIS]), communes, contact }) });
   }
 
-  // Le PDF de l'annonce, à télécharger : Alix le compose, sur le socle MEGGA par la porte (GET /site/<client>/fiche-pdf,
-  // clé du site), comme son outil fiche_pdf, sans passer par WhatsApp. Sans socle réglé, l'ancien Worker par la liaison ALIX.
+  // Le PDF de l'annonce, à télécharger : Alix le compose sur le socle MEGGA (GET /site/<client>/fiche-pdf de la porte,
+  // clé du site), comme son outil fiche_pdf, sans rien envoyer sur WhatsApp. Une annonce masquée ou archivée aussi.
   if (sous === "pdf" && methode === "GET") {
     const s = socle(env);
-    const lie = env.ALIX && String(env.GESTION_ALIX_CLE || "").length >= 32;
-    if (!s && !lie) return json({ erreur: "Le PDF n'est pas disponible ici : Alix n'est pas reliée à cette gestion." }, 503);
+    if (!s) return json({ erreur: "Le PDF n'est pas disponible ici : Alix n'est pas reliée à cette gestion (réglage de MEGGA)." }, 503);
     const { textes } = await lire(config, github, [CHEMIN_DONNEES]);
-    if (!JSON.parse(textes[CHEMIN_DONNEES]).annonces.some((a) => a.slug === slug)) return json({ erreur: "Annonce introuvable." }, 404);
+    if (!trouverAnnonce(JSON.parse(textes[CHEMIN_DONNEES]), slug).annonce) return json({ erreur: "Annonce introuvable." }, 404);
     const q = new URL(request.url).searchParams;
-    // Les coordonnées de la version « marque » sont celles du courtier qui télécharge.
-    const compte = config.comptes.find((c) => c.courtier === session.courtier);
-    const demande = { slug, compte: compte?.email || "", langue: q.get("langue") === "en" ? "en" : "fr", version: q.get("version") === "anonyme" ? "anonyme" : "marque" };
+    // Les coordonnées de la version « marque » sont celles du courtier qui télécharge ; son adresse part dans un
+    // en-tête, jamais dans l'URL, qui finit dans les journaux.
+    const compte = config.comptes.find((c) => c.courtier === session.courtier)?.email || "";
+    const params = new URLSearchParams({ slug, langue: q.get("langue") === "en" ? "en" : "fr", version: q.get("version") === "anonyme" ? "anonyme" : "marque" });
     let r;
     try {
-      r = s
-        // Le compte dans un en-tête : jamais d'adresse e-mail dans l'URL, qui finit dans les journaux.
-        ? await fetch(`${s.base}/site/${s.client}/fiche-pdf?${new URLSearchParams({ slug, langue: demande.langue, version: demande.version })}`, {
-          headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": demande.compte }, redirect: "manual",
-        })
-        : await env.ALIX.fetch("https://fourseasons-alix/fiche-pdf", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${env.GESTION_ALIX_CLE}`, "Content-Type": "application/json" },
-          body: JSON.stringify(demande),
-        });
+      r = await fetch(`${s.base}/site/${s.client}/fiche-pdf?${params}`, { headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": compte }, redirect: "manual" });
     } catch (e) {
       console.error("PDF d'Alix injoignable", e.message);
       return json({ erreur: "Alix ne répond pas. Réessayez dans un instant." }, 502);
