@@ -16,6 +16,7 @@
 // un client pour lui (gestion/vitrine.mjs, signalerBien).
 //   GET    /api/gestion/annonces/<slug>           une annonce entière
 //   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → la fiche à mettre en page (PDF d'Alix)
+//   GET    /api/gestion/annonces/<slug>/pdf       ?langue=fr|en&version=marque|anonyme → le PDF lui-même, à télécharger (composé par Alix sur le socle MEGGA)
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
 //   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche ;
 //                                                 {archivee} → l'archive (vendue, retirée) ou la sort des archives
@@ -80,6 +81,7 @@ import { alixRoute, relevantDAlix } from "./alix.mjs";
 import { etatCommun, etatDe, lirePersonnes, ouvreParMotDePasse, personnesRoute, regleDuBien, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
 import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
 import { completerAnglais } from "./traduction.mjs";
+import { socle } from "./socle.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
 // Les pages et les articles du site montrent parfois une photo d'un bien : elle survit au bien.
@@ -199,7 +201,7 @@ export async function actions(request, env, route, config, session, github, atte
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false, ...(commune ? { communeCreee: commune } : {}) }, 201);
   }
 
-  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|visibilite|legendes))?$/);
+  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|pdf|visibilite|legendes))?$/);
   if (!m) return json({ erreur: "Introuvable." }, 404);
   const [, slug, sous] = m;
 
@@ -214,12 +216,41 @@ export async function actions(request, env, route, config, session, github, atte
     const langue = new URL(request.url).searchParams.get("langue") === "en" ? "en" : "fr";
     const { textes } = await lire(config, github, [CHEMIN_DONNEES, CHEMIN_CHASSIS]);
     const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-    const annonce = donnees.annonces.find((a) => a.slug === slug);
+    // Masquée ou archivée aussi : la gestion en télécharge le PDF (Greg, 10.12.2026).
+    const { annonce } = trouverAnnonce(donnees, slug);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
     const communes = Object.fromEntries(donnees.facettes.filter((f) => f.champ === "localite_slug").map((f) => [f.nom, (f.en || {}).nom || f.nom]));
     // Les coordonnées sont celles du courtier qui demande la fiche.
     const contact = donnees.courtiers.find((c) => c.slug === session.courtier) || null;
     return json({ fiche: ficheDe(annonce, { langue, chassis: JSON.parse(textes[CHEMIN_CHASSIS]), communes, contact }) });
+  }
+
+  // Le PDF de l'annonce, à télécharger : Alix le compose sur le socle MEGGA (GET /site/<client>/fiche-pdf de la porte,
+  // clé du site), comme son outil fiche_pdf, sans rien envoyer sur WhatsApp. Une annonce masquée ou archivée aussi.
+  if (sous === "pdf" && methode === "GET") {
+    const s = socle(env);
+    if (!s) return json({ erreur: "Le PDF n'est pas disponible ici : Alix n'est pas reliée à cette gestion (réglage de MEGGA)." }, 503);
+    const { textes } = await lire(config, github, [CHEMIN_DONNEES]);
+    if (!trouverAnnonce(JSON.parse(textes[CHEMIN_DONNEES]), slug).annonce) return json({ erreur: "Annonce introuvable." }, 404);
+    const q = new URL(request.url).searchParams;
+    // Les coordonnées de la version « marque » sont celles du courtier qui télécharge ; son adresse part dans un
+    // en-tête, jamais dans l'URL, qui finit dans les journaux.
+    const compte = config.comptes.find((c) => c.courtier === session.courtier)?.email || "";
+    const params = new URLSearchParams({ slug, langue: q.get("langue") === "en" ? "en" : "fr", version: q.get("version") === "anonyme" ? "anonyme" : "marque" });
+    let r;
+    try {
+      r = await fetch(`${s.base}/site/${s.client}/fiche-pdf?${params}`, { headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": compte }, redirect: "manual" });
+    } catch (e) {
+      console.error("PDF d'Alix injoignable", e.message);
+      return json({ erreur: "Alix ne répond pas. Réessayez dans un instant." }, 502);
+    }
+    if (r.status === 404) return json({ erreur: "Annonce introuvable." }, 404);
+    if (!r.ok || !String(r.headers.get("Content-Type") || "").includes("application/pdf")) {
+      console.error("PDF d'Alix refusé", r.status, (await r.text()).slice(0, 200));
+      return json({ erreur: "Le PDF n'a pas pu être composé. Réessayez dans un instant." }, 502);
+    }
+    const nom = /filename="([a-z0-9-]{1,80}\.pdf)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || `${slug}.pdf`;
+    return new Response(r.body, { status: 200, headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${nom}"`, "Cache-Control": "no-store" } });
   }
 
   if (sous === "visibilite" && methode === "PUT") {

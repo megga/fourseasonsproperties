@@ -27,10 +27,24 @@ const R2 = fauxR2();
 const D1 = await fauxD1();
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
   ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
+// Alix compose le PDF d'une annonce sur le socle MEGGA ; ici, la porte simulée rend un PDF de sa forme et garde ce
+// que la gestion lui a demandé. La composition elle-même est testée dans megga-agents.
+const pdfsComposes = [];
+let socleEnPanne = false;
+{
+  const vrai = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
+    pdfsComposes.push(Object.fromEntries(new URL(String(url)).searchParams));
+    if (socleEnPanne) return new Response("boum", { status: 502 });
+    return new Response("%PDF-1.7\n" + "%".repeat(30000), { headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="fiche.pdf"' } });
+  };
+}
 const env = {
   GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: EMAIL, role: "admin", hash: await fabriquerHash(MDP) }]),
   GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2, RECHERCHES: D1,
   ACCES_SECRET: "a".repeat(40), COMPTEURS: D1,
+  SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40),
   ASSETS: {
     fetch(requete) {
       let p = decodeURIComponent(new URL(requete.url).pathname);
@@ -225,6 +239,25 @@ try {
   await page.click('[data-a="proprietaire-ok"]');
   await toast("Enregistré");
   cas("la commission reçue s'enregistre et se lit sur la fiche", (await page.textContent(".fiche-proprio")).includes("2,5 %"));
+  {
+    // Le PDF de l'annonce, à télécharger (Greg, 10.12.2026) : composé par Alix, il arrive en fichier.
+    cas("la fiche propose « Télécharger le PDF » sous le titre", (await page.textContent(".f-puces")).includes("Télécharger le PDF"));
+    const [telechargement] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.click('.f-puces a[data-a="pdf-prepare"]')]);
+    const octets = fs.readFileSync(await telechargement.path());
+    cas("le PDF arrive en fichier, demandé à Alix pour cette annonce", octets.subarray(0, 5).toString() === "%PDF-" && octets.length > 20000
+      && telechargement.suggestedFilename() === "fiche.pdf" && pdfsComposes.at(-1).version === "marque");
+    cas("la fin du téléchargement est dite", await toast("PDF téléchargé"));
+    socleEnPanne = true;
+    await page.click('.f-puces a[data-a="pdf-prepare"]');
+    cas("si Alix échoue, Greg lit pourquoi, sans quitter la fiche", await toast("Réessayez dans un instant") && await page.locator(".f-titre").count() === 1);
+    socleEnPanne = false;
+    await page.click('[data-a="panneau"][data-v="Documents"]').catch(() => {});
+    const liens = await page.$$eval('.panneau a[data-a="pdf-prepare"]', (l) => l.map((a) => a.getAttribute("href")));
+    cas("Documents propose la fiche de l'annonce et la fiche anonyme", liens.length === 2 && /version=marque/.test(liens[0]) && /version=anonyme/.test(liens[1]));
+    await page.click('[data-a="langue"][data-v="en"]');
+    cas("le PDF suit la langue choisie dans Présentation", /langue=en/.test(await page.getAttribute(".f-puces a[data-a=\"pdf-prepare\"]", "href")));
+    await page.click('[data-a="langue"][data-v="fr"]');
+  }
   const avecPdf = await page.evaluate(() => (BIENS.find((b) => b.pdf.length) || {}).slug);
   if (avecPdf) {
     await page.evaluate((x) => A.ouvrir(x), avecPdf);
