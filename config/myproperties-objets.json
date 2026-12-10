@@ -276,6 +276,18 @@
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists one property in Soyhières. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
+    },
+    {
+      "chemin": "property-location/courgenay.html",
+      "champ": "localite_slug",
+      "valeur": "courgenay",
+      "nom": "Courgenay",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Courgenay",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists no properties in Courgenay. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
     }
   ],
   "annonces": [
@@ -55923,6 +55935,72 @@
           "S24071114530"
         ],
         "prix": "CHF 1,680,000"
+      }
+    },
+    {
+      "slug": "courgenay-immeuble-residentiel-de-rendement-a-courgenay",
+      "titre": "Immeuble résidentiel de rendement à Courgenay",
+      "localite": "Courgenay",
+      "adresse": "Courgenay, Jura",
+      "categorie": "Immeuble",
+      "prix": "Prix sur demande",
+      "reference": "ZGN6-868A",
+      "accroche": "Huit appartements rénovés entre 2015 et 2020, un box et dix places de stationnement extérieures, dans un cadre résidentiel calme près de Porrentruy.",
+      "description": [
+        "Construit en 1964, cet immeuble résidentiel de rendement se situe à Courgenay, dans le canton du Jura, dans un environnement résidentiel calme à proximité de Porrentruy. Il s'étend sur deux parcelles représentant environ 2’877 m² selon le dossier initial. La façade blanche aux volets bleus lui donne un caractère simple et soigné.",
+        "L'immeuble réunit huit appartements, du studio au 4½ pièces. Le rez-de-chaussée compte un appartement de 1½ pièce et deux de 2½ pièces. Le 1er étage offre un appartement de 4½ pièces, un de 2½ pièces et un studio, et le 2e étage deux appartements de 4½ pièces. Certains logements disposent de terrasses et de jardins privatifs.",
+        "Tous les appartements ont fait l'objet d'une rénovation complète entre 2015 et 2020, et l'ensemble se présente dans un excellent état général. Les principaux travaux : - 2015 à 2020 : cuisines, salles de bains, peintures, isolation et autres finitions - 2016 : remplacement de la chaudière et rénovation intégrale de la cage d'escalier - 2019 : remplacement des cuves à mazout - 2024 : réfection de la buanderie",
+        "Le stationnement comprend un box et dix places extérieures. L'immeuble dispose également de caves, d'une buanderie, de locaux techniques et d'un chauffage central au mazout. Côté exploitation, l'immeuble bénéficie d'une exploitation locative établie : 85 à 90 % des loyers sont versés avant le premier jour du mois concerné, et un locataire règle son loyer avec six mois d'avance.",
+        "Plusieurs appartements sont meublés, et le mobilier correspondant est inclus dans la vente. Les documents complémentaires et les conditions de vente sont disponibles sur demande, dans un cadre confidentiel."
+      ],
+      "cles": [
+        "—",
+        "—",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Immeuble"
+        ],
+        [
+          "Surface du terrain",
+          "2’877 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "courgenay",
+      "categorie_slug": "immeubles",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-10T22:56:44.552Z",
+      "en": {
+        "titre": "Income-generating residential building in Courgenay",
+        "adresse": "Courgenay, Jura",
+        "accroche": "Eight apartments renovated between 2015 and 2020, a garage box and ten outdoor parking spaces, in a quiet residential setting near Porrentruy.",
+        "cles": [
+          "—",
+          "—",
+          "—",
+          "—"
+        ],
+        "description": [
+          "Built in 1964, this residential investment building is located in Courgenay, in the canton of Jura, in a quiet residential environment close to Porrentruy. It stands on two parcels representing approximately 2,877 m² according to the initial file. The white façade with blue shutters gives it a simple, well-kept character.",
+          "The building comprises eight apartments, from studio to 4½ rooms. The ground floor has one 1½-room apartment and two 2½-room apartments. The 1st floor offers one 4½-room apartment, one 2½-room apartment and a studio, and the 2nd floor two 4½-room apartments. Some units have private terraces and gardens.",
+          "All the apartments underwent a complete renovation between 2015 and 2020, and the property as a whole is in excellent general condition. The main works: - 2015 to 2020: kitchens, bathrooms, painting, insulation and other finishes - 2016: replacement of the boiler and full renovation of the stairwell - 2019: replacement of the oil tanks - 2024: refurbishment of the laundry room",
+          "Parking comprises one garage box and ten outdoor spaces. The building also has cellars, a laundry room, technical rooms and oil-fired central heating. On the rental side, the building has an established rental operation: 85 to 90% of rents are paid before the first day of the month concerned, and one tenant pays their rent six months in advance.",
+          "Several apartments are furnished, and the corresponding furniture is included in the sale. Additional documents and the terms of sale are available on request, in a confidential setting."
+        ],
+        "details": [
+          null,
+          "2,877 m²"
+        ],
+        "photos": [],
+        "documents": []
       }
     }
   ],
