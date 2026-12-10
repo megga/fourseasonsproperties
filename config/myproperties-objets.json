@@ -55475,6 +55475,10 @@
         [
           "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-exceptional-chalet-centre-crans-20250504-shkg.pdf",
           "Plaquette"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-projet-1-uihz.pdf",
+          "PROJET~1"
         ]
       ],
       "localite_slug": "crans-montana",
@@ -55541,7 +55545,8 @@
           "Renovated Chalet with Panoramic Views in Crans-Montana, photo 21"
         ],
         "documents": [
-          "Brochure"
+          "Brochure",
+          "PROJET~1"
         ],
         "prix": "CHF 5,900,000",
         "videos": [
