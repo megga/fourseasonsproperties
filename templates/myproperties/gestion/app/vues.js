@@ -139,9 +139,7 @@ function vueFiche() {
         ${blocs.map((x) => typeof x === "string" ? `<p>${esc(x)}</p>` : x[0] === "titre" ? `<h3>${esc(x[1])}</h3>` : `<ul>${x[1].map((it) => `<li>${esc(it)}</li>`).join("")}</ul>`).join("")}
       </div>
     </div>`,
-    [panneau("Documents", b.pdf.length, "ajouter-pdf", "Ajouter un PDF", fichesPdf(b) + (b.pdf.length
-        ? b.pdf.map((d, k) => `<div class="rangee"><button type="button" class="rangee-texte rangee-voir" data-a="voir-pdf" data-v="${k}"><b>${esc(d.titre)}</b><span class="sous">PDF, voir</span></button><button type="button" class="lien lien-rouge" data-a="retirer-pdf" data-v="${k}">Retirer</button></div>`).join("")
-        : '<p class="non">Aucun PDF déposé, par exemple une plaquette ou des plans.</p>')),
+    [panneau("Documents", b.pdf.length + (b.internes || []).length, "ajouter-document", "Ajouter", fichesPdf(b) + listeDocuments(b)),
      panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length
         ? b.videos.map((d, k) => `<div class="rangee"><span class="rangee-texte"><b>${esc(d.titre)}</b><span class="sous">Vidéo</span></span><button type="button" class="lien lien-rouge" data-a="retirer-video" data-v="${k}">Retirer</button></div>`).join("")
         : '<p class="non">Aucune vidéo.</p>'),
@@ -160,6 +158,50 @@ function vueFiche() {
 const lienPdf = (b, version = "marque") => `/api/gestion/annonces/${b.slug}/pdf?version=${version}&langue=${S.langue}`;
 const fichesPdf = (b) => [["marque", "Fiche de l’annonce", "avec le logo et vos coordonnées"], ["anonyme", "Fiche anonyme", "sans logo ni coordonnées"]]
   .map(([v, titre, sous]) => `<a class="rangee rangee-lien" href="${lienPdf(b, v)}" download data-a="pdf-prepare"><span class="rangee-texte"><b>${titre}</b><span class="sous">PDF à télécharger, ${S.langue === "en" ? "en anglais" : "en français"}, ${sous}</span></span><span class="fleche" aria-hidden="true">↓</span></a>`).join("");
+
+// Les fichiers déposés dans Documents (Greg, 10.12.2026) : « Sur le site » (annonce.documents, liés sur la page du bien),
+// puis « Interne » (les pièces du coffre, lues avec le propriétaire, socle.js), et les envois en cours au bout d'Interne.
+// Un groupe vide ne s'affiche pas. Une ligne entière ouvre la fenêtre du document (fenetres.js, fenetreDocument).
+// Le genre d'un document public suit son extension (la même règle que le serveur) : PDF, image ou fichier Office.
+const GENRE_EXT = { pdf: "PDF", jpg: "Photo", jpeg: "Photo", png: "Photo", webp: "Photo", heic: "Photo", heif: "Photo",
+  doc: "Word", docx: "Word", xls: "Excel", xlsx: "Excel", ppt: "PowerPoint", pptx: "PowerPoint", mp4: "Vidéo", mov: "Vidéo" };
+const genreFichier = (fichier) => GENRE_EXT[(/\.([a-z0-9]+)$/i.exec(fichier || "")?.[1] || "").toLowerCase()] || "PDF";
+// « 2,4 Mo », « 40 Ko ».
+function poidsTexte(n) {
+  if (!(n > 0)) return "";
+  if (n < 1000 * 1000) return Math.max(1, Math.round(n / 1000)) + " Ko";
+  const mo = n / (1000 * 1000);
+  return (mo < 10 ? mo.toFixed(1).replace(".", ",").replace(/,0$/, "") : String(Math.round(mo))) + " Mo";
+}
+const AVEC_APERCU = new Set(["PDF", "Photo", "Vidéo"]);
+// Un document de la fiche, public (« site », par son rang) ou interne (par son fichier), dans une seule forme.
+function documentDe(b, origine, cle) {
+  if (origine === "site") {
+    const d = b.pdf[+cle];
+    if (!d) return null;
+    const url = "documents/" + encodeURIComponent(d.fichier);
+    return { origine, cle: String(cle), fichier: d.fichier, titre: d.titre, genre: d.genre || genreFichier(d.fichier), poids: d.poids || 0, type: "", url, telecharger: url };
+  }
+  const p = (b.internes || []).find((x) => x.fichier === cle);
+  if (!p) return null;
+  const url = `/api/gestion/annonces/${encodeURIComponent(b.slug)}/pieces/${encodeURIComponent(p.fichier)}`;
+  return { origine, cle, fichier: p.fichier, titre: p.titre, genre: p.genre || "PDF", poids: p.poids || 0, type: p.type || "", url, telecharger: url + "?telecharger=1" };
+}
+const sousDocument = (d) => [d.genre, poidsTexte(d.poids)].filter(Boolean).join(", ");
+// La ligne entière ouvre le document (le bouton s'étend sur toute la rangée, app.css) ; sur ordinateur, « Retirer »
+// paraît au survol ou au focus, avant la flèche (Julien, 10.12.2026) ; au doigt, il reste dans la feuille.
+const ligneDocument = (d) => `<div class="rangee rangee-lien doc-ligne"><button type="button" class="rangee-texte doc-ouvrir" data-a="doc-voir" data-v="${d.origine}:${esc(d.cle)}"><b>${esc(d.titre)}</b><span class="sous">${esc(sousDocument(d))}</span></button><button type="button" class="lien lien-rouge doc-retirer-ligne" data-a="doc-retirer-ligne" data-v="${d.origine}:${esc(d.cle)}">Retirer</button><span class="fleche" aria-hidden="true">${AVEC_APERCU.has(d.genre) ? "→" : "↓"}</span></div>`;
+// Un fichier qui part : « Envoi… » et une jauge fine ; refusé, la raison du serveur et une croix pour effacer la ligne.
+const ligneEnvoi = (e) => `<div class="rangee doc-envoi${e.erreur ? " refuse" : ""}" data-envoi="${e.id}"><span class="rangee-texte"><b>${esc(e.titre)}</b>${e.erreur
+  ? `<span class="sous doc-refus">${esc(e.erreur)}</span>` : `<span class="sous">Envoi…</span><span class="jauge" aria-hidden="true"><span style="width:${Math.round(e.progres * 100)}%"></span></span>`}</span>${e.erreur
+  ? `<button type="button" class="doc-effacer" data-a="doc-envoi-effacer" data-v="${e.id}" aria-label="Effacer">×</button>` : ""}</div>`;
+const groupeDocuments = (titre, lignes) => lignes.length ? `<div class="doc-groupe"><span class="doc-etiquette">${titre}</span>${lignes.join("")}</div>` : "";
+function listeDocuments(b) {
+  const site = b.pdf.map((x, k) => ligneDocument(documentDe(b, "site", k)));
+  const interne = [...(b.internes || []).map((p) => ligneDocument(documentDe(b, "interne", p.fichier))), ...(b.envois || []).map(ligneEnvoi)];
+  if (!site.length && !interne.length) return '<p class="non">Aucun document, par exemple une plaquette, des plans ou un mandat.</p>';
+  return groupeDocuments("Sur le site", site) + groupeDocuments("Interne", interne);
+}
 
 // « 2,5 % » d'une commission 2.5.
 const pourcent = (n) => String(n).replace(".", ",") + " %";

@@ -197,6 +197,10 @@ export function fauxR2() {
       const o = objets.get(cle);
       return o ? { size: o.octets.length } : null;
     },
+    // Comme R2 : les clés d'un préfixe, d'une page (les essais n'en ont jamais plus).
+    async list({ prefix = "" } = {}) {
+      return { objects: [...objets.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })), truncated: false };
+    },
     async delete(cle) {
       objets.delete(cle);
     },

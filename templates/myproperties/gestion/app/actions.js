@@ -12,6 +12,8 @@ function agir(travail, reussi) {
   return file;
 }
 const apres = (r) => { if (r && r.annonce) remplacerBien(r.annonce); };
+// Une réponse des routes de Documents : l'annonce (documents publics) et, s'il y est, la liste des pièces internes.
+const documentsApres = (slug, r) => { apres(r); const b = bienDe(slug); if (b && r && Array.isArray(r.pieces)) b.internes = r.pieces; };
 const MIS_A_JOUR = "Le site sera à jour dans quelques minutes.";
 const EFFACER = "Il quitte les sites, la gestion et Alix, avec ses photos, ses PDF et son propriétaire. C’est définitif.";
 // Les paramètres que la page montre sans qu'Alix sache encore les appliquer : on le dit, sans faire semblant.
@@ -179,17 +181,30 @@ const A = {
     const b = bienDe(S.bien), l = fichiersPhotos(b), [p] = l.splice(+v, 1); l.unshift(p);
     rangerPhotos(b, l, "Nouvelle couverture. Elle devient aussi la vignette.");
   },
-  "ajouter-pdf": () => $("#fichier-pdf").click(),
-  // Voir un PDF avant de l'envoyer : dans une grande fenêtre sur ordinateur, dans un onglet sur téléphone.
-  "voir-pdf": (v) => {
-    const d = bienDe(S.bien).pdf[+v], url = "documents/" + encodeURIComponent(d.fichier);
-    if (TACTILE) return window.open(url, "_blank", "noopener");
-    fenetre({ titre: esc(d.titre), large: true, cls: "apercu-pdf", corps: `<iframe class="c4 apercu" src="${url}" title="${esc(d.titre)}"></iframe>`,
-      pied: `<a class="btn btn-blanc" href="${url}" target="_blank" rel="noopener">Ouvrir dans un onglet</a><button type="button" class="btn" data-a="fermer">Fermer</button>` });
+  // Documents (Greg, 10.12.2026) : « Ajouter » ouvre le choix de fichiers ; une ligne ouvre sa fenêtre (fenetres.js).
+  "ajouter-document": () => $("#fichier-pdf").click(),
+  "doc-voir": (v) => { const i = v.indexOf(":"); fenetreDocument(v.slice(0, i), v.slice(i + 1)); },
+  "doc-envoi-effacer": (v) => { const b = bienDe(S.bien); b.envois = (b.envois || []).filter((e) => e.id !== v); rendreGarder(); },
+  "doc-renommer": () => { const t = $("#doc-titre"); if (t) { t.focus(); t.select(); } },
+  "doc-publier": () => {
+    const d = DOC_OUVERT, slug = S.bien;
+    if (!d) return;
+    agir(() => API.publierPiece(slug, d.fichier), (r) => { documentsApres(slug, r); fermer(); fondre(".cote"); rendreGarder(); toast("Sur le site."); });
+  },
+  "doc-depublier": () => {
+    const d = DOC_OUVERT, slug = S.bien;
+    if (!d) return;
+    agir(() => API.depublierDocument(slug, +d.cle + 1), (r) => { documentsApres(slug, r); fermer(); fondre(".cote"); rendreGarder(); toast("Retiré du site."); });
+  },
+  "doc-retirer-ligne": (v) => { const i = v.indexOf(":"), b = bienDe(S.bien); DOC_OUVERT = b && documentDe(b, v.slice(0, i), v.slice(i + 1)); A["doc-retirer"](); },
+  "doc-retirer": () => { const d = DOC_OUVERT; if (d) fenetre({ titre: "Retirer le document ?", sous: d.titre, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="doc-retirer-ok">Retirer</button>` }); },
+  "doc-retirer-ok": () => {
+    const d = DOC_OUVERT, slug = S.bien;
+    if (!d) return;
+    agir(() => d.origine === "site" ? API.retirerDocument(slug, +d.cle + 1) : API.retirerPiece(slug, d.fichier),
+      (r) => { documentsApres(slug, r); fermer(); fondre(".cote"); rendreGarder(); toast("Document retiré."); });
   },
   "ajouter-video": () => $("#fichier-video").click(),
-  "retirer-pdf": (v) => fenetre({ titre: "Retirer le PDF ?", sous: bienDe(S.bien).pdf[+v].titre, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="retirer-pdf-ok" data-v="${v}">Retirer</button>` }),
-  "retirer-pdf-ok": (v) => agir(() => API.retirerDocument(S.bien, +v + 1), (r) => { apres(r); fermer(); fondre(".cote"); rendreGarder(); toast("PDF retiré."); }),
   "retirer-video": (v) => fenetre({ titre: "Retirer la vidéo ?", sous: bienDe(S.bien).videos[+v].titre, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="retirer-video-ok" data-v="${v}">Retirer</button>` }),
   "retirer-video-ok": (v) => agir(() => API.retirerVideo(S.bien, +v + 1), (r) => { apres(r); fermer(); fondre(".cote"); rendreGarder(); toast("Vidéo retirée."); }),
   proprietaire: () => {

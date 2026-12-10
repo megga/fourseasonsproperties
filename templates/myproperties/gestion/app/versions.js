@@ -6,6 +6,18 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.4.0",
+    date: "10 décembre 2026",
+    changements: [
+      ["Nouveauté", "Sur la fiche d’un bien, Documents accepte tous les fichiers : PDF, photos, vidéos jusqu’à 30 Mo, Word, Excel, PowerPoint. « Ajouter » en prend plusieurs à la fois, ou on les glisse sur le panneau ; chacun montre son envoi, et un fichier refusé dit pourquoi."],
+      ["Nouveauté", "Documents se range en deux groupes : « Sur le site », que voient les visiteurs de la page du bien, et « Interne », que seule la gestion voit. Un fichier ajouté arrive dans « Interne » ; « Mettre sur le site » le publie, sauf une vidéo, qui passe par le panneau Vidéos. « Retirer du site » le ramène en interne."],
+      ["Amélioration", "Un document s’ouvre d’un appui : aperçu du PDF, de la photo ou de la vidéo, titre modifiable sur place, « Télécharger ». Sur ordinateur, « Retirer » apparaît au survol de la ligne."],
+      ["Amélioration", "Sur le site, un Word, un Excel ou un PowerPoint se télécharge au lieu de s’ouvrir dans le navigateur."],
+      ["Fix", "Les fiches générées de Documents (« Fiche de l’annonce », « Fiche anonyme ») s’affichaient en lien bleu souligné : elles ont repris le style des autres lignes."],
+      ["Fix", "Un document retiré restait lisible à son ancienne adresse : il est maintenant effacé."],
+    ],
+  },
+  {
     numero: "V2.3.9",
     date: "10 décembre 2026",
     changements: [

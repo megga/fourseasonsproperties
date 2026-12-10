@@ -104,7 +104,8 @@ function bienDepuis(a, prive = {}, mdp = "") {
     surface: nombre(detail(a, "Surface habitable")), terrain: nombre(detail(a, "Surface du terrain")), pieces: nombre(detail(a, "Pièces")),
     chambres: nombre(detail(a, "Chambres")), sdb: nombre(detail(a, "Salles de bains")), parkings: nombre(detail(a, "Parkings", "Places de parc")),
     photos,
-    pdf: (a.documents || []).map(([fichier, titre]) => ({ fichier, titre: titre || "Documentation" })),
+    // Un document public : [fichier, titre, genre] (« PDF », « Photo », « Word »…) ; sans genre, il suit l'extension (vues.js).
+    pdf: (a.documents || []).map(([fichier, titre, genre]) => ({ fichier, titre: titre || "Documentation", genre: genre || "" })),
     videos: (a.videos || []).map(([fichier, titre]) => ({ fichier, titre: titre || "Vidéo" })),
     proprietaire: { nom: "", tel: "", email: "", adresse: "", note: "", ...(prive.proprietaire || {}), ...(prive.proprietaire?.telephone ? { tel: prive.proprietaire.telephone } : {}) },
     partage: { mode: "direct", agence: "", agent: "", ...(prive.partage || {}) },
@@ -120,7 +121,7 @@ function bienDepuis(a, prive = {}, mdp = "") {
 function remplacerBien(annonce) {
   const i = BIENS.findIndex((b) => b.slug === annonce.slug), avant = BIENS[i];
   const neuf = bienDepuis(annonce, avant ? { proprietaire: avant.proprietaire, partage: avant.partage, commission: avant.commission } : {}, avant ? avant.motDePasse : "");
-  if (avant) Object.assign(neuf, { recherches: avant.recherches, ordre: avant.ordre, cle: avant.cle, reserve: avant.reserve });
+  if (avant) Object.assign(neuf, { recherches: avant.recherches, ordre: avant.ordre, cle: avant.cle, reserve: avant.reserve, internes: avant.internes, envois: avant.envois });
   else neuf.ordre = Math.max(0, ...BIENS.map((b) => b.ordre)) + 1;
   if (i >= 0) BIENS[i] = neuf; else BIENS.unshift(neuf);
   return neuf;
@@ -188,6 +189,8 @@ function recherchesDuBien(slug) {
     if (r.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...r.proprietaire, tel: r.proprietaire.telephone || "" };
     if (r.partage) b.partage = { mode: "direct", agence: "", agent: "", ...r.partage };
     if ("commission" in r) b.commission = r.commission;
+    // Les documents internes du bien (gestion seulement), comme le propriétaire : panneau Documents, groupe « Interne ».
+    if (Array.isArray(r.pieces)) b.internes = r.pieces;
     if (S.vue === "fiche" && S.bien === slug && $("#voile").hidden) { fondre(".cote"); rendreGarder(); }
   }).catch(() => {});
 }

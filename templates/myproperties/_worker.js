@@ -854,9 +854,11 @@ async function marquerVerrou(request, reponse, env, url) {
 // autres : on ne va les chercher qu'une fois le visiteur admis, et seulement
 // si le fichier n'est pas dans le site déployé.
 const PREFIXE_PHOTOS = "/images/";
-// Les PDF déposés depuis la gestion ou par Alix (plaquettes, plans) suivent
-// le même chemin : rangés dans R2 sous « documents/<fichier> », servis sous
-// /documents/<fichier>, derrière les mêmes portes que la fiche du bien.
+// Les documents déposés depuis la gestion ou par Alix (PDF, photos, Word,
+// Excel, PowerPoint) suivent le même chemin : rangés dans R2 sous
+// « documents/<fichier> », servis sous /documents/<fichier>, derrière les mêmes
+// portes que la fiche du bien. Les pièces internes (« interne/<slug>/… ») ne
+// se servent jamais : le « / » d'un nom est refusé.
 const PREFIXE_DOCUMENTS = "/documents/";
 // Les vidéos déposées par Alix : rangées sous « videos/<fichier> », servies
 // sous /videos/<fichier>, par morceaux (Range) pour qu'on puisse avancer dans
@@ -881,8 +883,13 @@ async function fichier(request, env, url) {
   objet.writeHttpMetadata(entetes);
   entetes.set("ETag", objet.httpEtag);
   if (!entetes.has("Content-Type")) entetes.set("Content-Type", document ? "application/pdf" : video ? "video/mp4" : "image/jpeg");
-  // Un PDF s'ouvre dans le navigateur, sous son nom.
-  if (document) entetes.set("Content-Disposition", `inline; filename="${nom.replace(/"/g, "")}"`);
+  // Un PDF ou une image s'ouvre dans le navigateur, sous son nom ; un fichier Word, Excel, PowerPoint ou HEIC se
+  // télécharge (Greg, 10.12.2026). Le type est celui posé à l'envoi, jamais deviné par le navigateur.
+  if (document) {
+    const affiche = /\.(pdf|jpe?g|png|webp)$/i.test(nom);
+    entetes.set("Content-Disposition", `${affiche ? "inline" : "attachment"}; filename="${nom.replace(/"/g, "")}"`);
+    entetes.set("X-Content-Type-Options", "nosniff");
+  }
   if (!video) return new Response(request.method === "HEAD" ? null : objet.body, { headers: entetes });
   entetes.set("Accept-Ranges", "bytes");
   const corps = request.method === "HEAD" ? null : objet.body;

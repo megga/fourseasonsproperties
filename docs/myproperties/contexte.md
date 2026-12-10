@@ -1520,7 +1520,16 @@ les clients en mémoire (`clients_pour_bien`) restent à part.
 une annonce du site ou les photos et la description envoyées dans la
 conversation, demande la version (à nos couleurs : logo et coordonnées du
 courtier ; ou anonyme : rien de l'agence, métadonnées comprises) et la langue,
-puis envoie le PDF. Dans la gestion, « Télécharger le PDF » sous le titre d'un
+puis envoie le PDF. Les PDF qu'Alix joint à une annonce vont sur le site, comme
+avant. Dans la gestion, le panneau Documents d'un bien (Greg, 10.12.2026)
+prend tous les fichiers (PDF, photos, vidéos jusqu'à 30 Mo, Word, Excel,
+PowerPoint ; le type se reconnaît aux octets, HTML et SVG refusés) et les range
+en « Sur le site » (`annonce.documents`, R2 `documents/`, liés sur la page du
+bien) et « Interne » (R2 `interne/<slug>/`, jamais servi par les sites, liste
+dans le coffre chiffré `acces/clients.json`, `biens[slug].pieces`, aucun
+commit). Un fichier ajouté arrive en interne ; « Mettre sur le site » le publie
+(sauf une vidéo), « Retirer du site » l'y ramène, et l'objet public est effacé.
+Routes : `gestion/pieces.mjs`. Alix ne voit pas les pièces internes. Dans la gestion, « Télécharger le PDF » sous le titre d'un
 bien donne la fiche anonyme (Greg, vocal du 10.12.2026) ; le panneau Documents
 propose les deux versions. Mise en page du modèle « Refonte design My Properties » des
 fiches de Grégory (A4 ; couverture photo, titre, quatre chiffres clés, prix ;
