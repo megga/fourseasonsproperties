@@ -138,7 +138,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .f-puces{display:flex;gap:var(--e1) var(--e2);flex-wrap:wrap;align-items:center;margin-top:var(--e4)}
 .f-puces .ref{font-size:var(--t-13);color:var(--gris)}
 /* Le lien du site, sur la ligne de la référence : « Effacer » a pris sa place en haut (26.11.2026). */
-.f-puces .voir-site{font-size:var(--t-13)}
+.f-puces .voir-site,.f-puces .telecharger-pdf{font-size:var(--t-13)}
 .f-mdp{display:flex;gap:var(--e1) var(--e2);flex-wrap:wrap;align-items:center;margin-top:var(--e2);font-size:var(--t-13);color:var(--gris)}
 .f-mdp b{font-weight:500;color:var(--nuit)}
 .f-tete{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--e5);align-items:baseline;margin-top:20px}

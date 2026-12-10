@@ -90,6 +90,25 @@ const A = {
   // Posté, comme depuis les pages publiques : le serveur efface aussi les brouillons (serveur.mjs).
   "deconnexion-ok": () => { const f = document.createElement("form"); f.method = "post"; f.action = "/gestion/deconnexion"; document.body.append(f); f.submit(); },
   toast: (v) => toast(v),
+  // Le PDF d'une annonce est composé à la demande (photos choisies, mise en page), en une dizaine de secondes : lu ici
+  // plutôt que par le lien, pour dire ce qui se passe et, en cas d'échec, pourquoi.
+  "pdf-prepare": (v, el, e) => {
+    e.preventDefault();
+    if (el.dataset.enCours) return;
+    el.dataset.enCours = "1";
+    toast("Le PDF se prépare, comptez une dizaine de secondes.");
+    fetch(el.getAttribute("href"), { credentials: "same-origin" }).then(async (r) => {
+      if (r.status === 401) { location.href = "/gestion/connexion"; return; }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur || "Le PDF n’a pas pu être composé.");
+      const nom = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || "fiche.pdf";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await r.blob());
+      a.download = nom;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      toast("PDF téléchargé.");
+    }).catch((x) => toast(x.message)).finally(() => { delete el.dataset.enCours; });
+  },
   groupe: (v) => { S.groupe = v; rendre(); },
   affichage: (v) => { S.affichage = v; rendre(); },
   creer: () => { S.form = { ...formDe(null), creation: true }; S.sale = false; ouvrirForm(true); },
