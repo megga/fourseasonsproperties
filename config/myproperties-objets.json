@@ -55738,7 +55738,7 @@
       "localite": "Soyhières",
       "adresse": "Soyhières, Jura",
       "categorie": "Immeuble",
-      "prix": "Prix sur demande",
+      "prix": "CHF 1’680’000.-",
       "reference": "ZFNN-HR44",
       "accroche": "Situé au centre de Soyhières, dans le canton du Jura, à quelques kilomètres de Delémont, cet immeuble résidentiel de rendement s'élève sur une parcelle d'environ 675 m².",
       "description": [
@@ -55871,7 +55871,8 @@
         ],
         "documents": [
           "Brochure"
-        ]
+        ],
+        "prix": "CHF 1,680,000"
       }
     }
   ],
