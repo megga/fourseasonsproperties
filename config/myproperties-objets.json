@@ -52896,6 +52896,10 @@
         [
           "porrentruy-immeuble-de-rendement-au-coeur-de-porrentruy-s24071112091-1a5v.pdf",
           "S24071112091"
+        ],
+        [
+          "porrentruy-immeuble-de-rendement-au-coeur-de-porrentruy-s24071112090-mwk0.pdf",
+          "S24071112090"
         ]
       ],
       "localite_slug": "porrentruy",
@@ -52962,7 +52966,8 @@
         "documents": [
           "Brochure",
           "S24071112100",
-          "S24071112091"
+          "S24071112091",
+          "S24071112090"
         ],
         "prix": "CHF 1,480,000"
       }
