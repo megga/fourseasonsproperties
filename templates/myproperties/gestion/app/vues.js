@@ -112,8 +112,8 @@ function vueFiche() {
     <button type="button" class="retour" data-a="retour">← ${estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</button>
     <span class="espace"></span>
     <div class="choix-groupe" role="group" aria-label="Visibilité">${[["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"], ["archivee", "Archivée"]].map(([k, l]) => `<button type="button" data-a="visi" data-v="${k}" aria-pressed="${b.statut === k}">${l}</button>`).join("")}</div>
+    <button type="button" class="btn btn-pdf" id="pdf-bouton" data-a="pdf-menu" aria-haspopup="dialog" aria-expanded="false">PDF ↓</button>
     <button type="button" class="lien lien-rouge effacer" data-a="effacer">Effacer</button>
-    <button type="button" class="btn" data-a="modifier">Modifier l’annonce</button>
     <span class="saut" aria-hidden="true"></span>
     <span class="visi-tel"><select id="f-visi" class="saisie" data-c="visi" aria-label="Visibilité">${options(b.statut, [...(b.statut === "acompleter" ? [["acompleter", "Sans photo"]] : []), ["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"], ["archivee", "Archivée"], ["effacer", "Effacer"]])}</select></span>
   </div>
@@ -123,41 +123,48 @@ function vueFiche() {
       <span class="compteur num">${i + 1} / ${n}</span>` : `<button type="button" class="vide-photo" data-a="photos">Ajouter des photos</button>`}
   </div>
   ${n > 1 ? `<div class="vignettes">${b.photos.map((p, k) => `<button type="button" data-a="photo-voir" data-v="${k}" aria-pressed="${k === i}" aria-label="Photo ${k + 1}">${photo(p.vignette || p.src)}</button>`).join("")}</div>` : ""}
-  <div class="f-puces"><span class="puce">${esc(b.type)}, ${b.transaction === "vente" ? "À vendre" : "À louer"}</span>${etatPuce(b)}<span class="ref num">Réf. ${esc(b.ref)}</span>${surSite ? `<a class="lien voir-site" href="${LIEN_SITE[b.site] + b.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ""}<a class="lien telecharger-pdf" href="${lienPdf(b, "anonyme")}" download data-a="pdf-prepare">Télécharger le PDF ↓</a></div>
+  <div class="f-puces"><span class="puce">${esc(b.type)}, ${b.transaction === "vente" ? "À vendre" : "À louer"}</span>${etatPuce(b)}<span class="ref num">Réf. ${esc(b.ref)}</span>${surSite ? `<a class="lien voir-site" href="${LIEN_SITE[b.site] + b.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ""}</div>
   ${b.statut === "privee" ? `<div class="f-mdp"><span>Mot de passe <b class="num">${esc(b.motDePasse)}</b></span><button type="button" class="lien" data-a="copier-acces">Copier le lien et le mot de passe</button><button type="button" class="lien" data-a="changer-mdp">Changer</button></div>` : ""}
   ${b.statut !== "privee" && (REGLAGES.verrous[b.site] || b.reserve) && b.cle ? `<div class="f-mdp"><span>${REGLAGES.verrous[b.site] ? "Fiche verrouillée, mot de passe" : "Mot de passe du bien"} <b class="num">${esc(b.cle)}</b></span><button type="button" class="lien" data-a="copier-cle">Copier le lien et le mot de passe</button><button type="button" class="lien" data-a="changer-cle">Changer</button></div>` : ""}
   <div class="f-tete">
-    <div><h1 class="f-titre">${esc(b.titre)}</h1></div>
+    <div><h1 class="f-titre" lang="${S.langue}">${esc(en && b.en.titre ? b.en.titre : b.titre)}</h1></div>
     <div class="f-prix num">${esc(prixTexte(b))}</div>
   </div>
   ${specs.length ? `<div class="specs">${specs.map(([l, val, u]) => `<div class="spec"><span>${l}</span><b class="num">${milliers(val)}${u}</b></div>`).join("")}</div>` : ""}
   ${dispositionFiche(
     `<div class="bloc">
-      <div class="bloc-tete"><h2 class="grand"><em>Présentation</em></h2><div class="choix-groupe petit" role="group" aria-label="Langue"><button type="button" data-a="langue" data-v="fr" aria-pressed="${!en}">Français</button><button type="button" data-a="langue" data-v="en" aria-pressed="${en}">Anglais</button></div></div>
+      <div class="bloc-tete"><h2 class="grand"><em>Présentation</em></h2><div class="pres-actions"><div class="choix-groupe petit" role="group" aria-label="Langue"><button type="button" data-a="langue" data-v="fr" aria-pressed="${!en}">Français</button><button type="button" data-a="langue" data-v="en" aria-pressed="${en}">Anglais</button></div><button type="button" class="btn btn-blanc pres-modifier" data-a="modifier">Modifier</button></div></div>
+      ${bandeauRevoir(b)}
       <div class="texte" lang="${S.langue}">
-        ${en && b.en.titre ? `<p class="accroche">${esc(b.en.titre)}</p>` : ""}
         ${blocs.map((x) => typeof x === "string" ? `<p>${esc(x)}</p>` : x[0] === "titre" ? `<h3>${esc(x[1])}</h3>` : `<ul>${x[1].map((it) => `<li>${esc(it)}</li>`).join("")}</ul>`).join("")}
       </div>
     </div>`,
-    [panneau("Documents", b.pdf.length + (b.internes || []).length, "ajouter-document", "Ajouter", fichesPdf(b) + listeDocuments(b)),
+    [panneau("Documents", b.pdf.length + (b.internes || []).length, "ajouter-document", "Ajouter", listeDocuments(b)),
      panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length
-        ? b.videos.map((d, k) => `<div class="rangee"><span class="rangee-texte"><b>${esc(d.titre)}</b><span class="sous">Vidéo</span></span><button type="button" class="lien lien-rouge" data-a="retirer-video" data-v="${k}">Retirer</button></div>`).join("")
+        ? `<div class="tuiles tuiles-videos">${b.videos.map((d, k) => tuileVideo(d, k)).join("")}</div>`
         : '<p class="non">Aucune vidéo.</p>'),
      panneau("Propriétaire", "", "proprietaire", pr.nom ? "Modifier" : "Renseigner",
         `<dl class="fiche-proprio">${[["Nom", pr.nom], ["Téléphone", pr.tel], ["E-mail", pr.email], ["Adresse", pr.adresse], ["Note", pr.note]].map(([l, x]) => `<dt>${l}</dt><dd${x ? "" : ' class="non"'}>${x ? esc(x) : "Non renseigné"}</dd>`).join("")}
           <dt>Mandat</dt><dd>${b.partage.mode === "direct" ? "En direct" : "Partagé avec " + [b.partage.agence, b.partage.agent].filter(Boolean).map(esc).join(", ")}</dd>
-          <dt>Commission</dt><dd${b.commission == null ? ' class="non"' : ""}>${b.commission == null ? "Inconnue" : esc(pourcent(b.commission))}</dd></dl>`),
+          <dt>Commission</dt><dd${b.commission == null ? ' class="non"' : ""}>${b.commission == null ? "Inconnue" : esc(pourcent(b.commission))}</dd></dl>`,
+        // Rien de renseigné : au téléphone, une seule ligne avec « Renseigner », sans rien à déplier (mobile.css).
+        proprietaireVide(b) ? "proprio-vide" : ""),
      panneau("Contacts", recs.length, "", "", recs.length
         ? recs.map((r) => `<button type="button" class="rangee rangee-lien" data-a="voir-recherche" data-v="${r.id}"><span class="rangee-texte"><b>${esc(r.nom)}</b><span class="sous">${esc(criteres(r))}</span></span><span class="fleche" aria-hidden="true">→</span></button>`).join("")
         : '<p class="non">Aucun client ne cherche ce bien pour l’instant.</p>')])}`;
 }
 
-// La fiche PDF de l'annonce, composée par Alix à la demande (gestion/actions.mjs, sous « pdf »), dans la langue
-// choisie sur la fiche. « marque » porte le logo et les coordonnées du courtier ; « anonyme » n'en a aucun. Le lien sous
-// le titre donne la fiche anonyme (Greg, vocal du 10.12.2026) ; Documents propose les deux.
-const lienPdf = (b, version = "marque") => `/api/gestion/annonces/${b.slug}/pdf?version=${version}&langue=${S.langue}`;
-const fichesPdf = (b) => [["marque", "Fiche de l’annonce", "avec le logo et vos coordonnées"], ["anonyme", "Fiche anonyme", "sans logo ni coordonnées"]]
-  .map(([v, titre, sous]) => `<a class="rangee rangee-lien" href="${lienPdf(b, v)}" download data-a="pdf-prepare"><span class="rangee-texte"><b>${titre}</b><span class="sous">PDF à télécharger, ${S.langue === "en" ? "en anglais" : "en français"}, ${sous}</span></span><span class="fleche" aria-hidden="true">↓</span></a>`).join("");
+// La fiche PDF de l'annonce, composée par Alix à la demande (gestion/actions.mjs, sous « pdf »). « marque » porte le logo
+// et les coordonnées du courtier ; « anonyme » n'en a aucun. Les quatre se choisissent depuis « PDF ↓ » en tête de fiche
+// (fenetres.js, menuPdf), en français ou en anglais, quelle que soit la langue lue dans Présentation.
+const lienPdf = (b, version, langue) => `/api/gestion/annonces/${b.slug}/pdf?version=${version}&langue=${langue}`;
+// Les passages anglais à revoir (écrits à la main, leur français a changé depuis) : « titre », « accroche », rangs des blocs.
+function passagesARevoir(b) {
+  const r = b.en.revoir || {};
+  return [...(r.titre ? ["titre"] : []), ...(r.accroche ? ["accroche"] : []), ...(Array.isArray(r.description) ? r.description : [])];
+}
+const bandeauRevoir = (b) => { const n = passagesARevoir(b).length; return n ? `<div class="revoir" role="status"><span class="revoir-texte">${pluriel(n, "passage", "passages")} en anglais à revoir</span><span class="revoir-actions"><button type="button" class="btn btn-blanc" data-a="en-retraduire">Retraduire</button><button type="button" class="btn btn-blanc" data-a="en-garder">Garder</button></span></div>` : ""; };
+const proprietaireVide = (b) => { const p = b.proprietaire; return !p.nom && !p.tel && !p.email && !p.adresse && !p.note && b.partage.mode === "direct" && b.commission == null; };
 
 // Les fichiers déposés dans Documents (Greg, 10.12.2026) : « Sur le site » (annonce.documents, liés sur la page du bien),
 // puis « Interne » (les pièces du coffre, lues avec le propriétaire, socle.js), et les envois en cours au bout d'Interne.
@@ -188,20 +195,39 @@ function documentDe(b, origine, cle) {
   return { origine, cle, fichier: p.fichier, titre: p.titre, genre: p.genre || "PDF", poids: p.poids || 0, type: p.type || "", url, telecharger: url + "?telecharger=1" };
 }
 const sousDocument = (d) => [d.genre, poidsTexte(d.poids)].filter(Boolean).join(", ");
-// La ligne entière ouvre le document (le bouton s'étend sur toute la rangée, app.css) ; sur ordinateur, « Retirer »
-// paraît au survol ou au focus, avant la flèche (Julien, 10.12.2026) ; au doigt, il reste dans la feuille.
-const ligneDocument = (d) => `<div class="rangee rangee-lien doc-ligne"><button type="button" class="rangee-texte doc-ouvrir" data-a="doc-voir" data-v="${d.origine}:${esc(d.cle)}"><b>${esc(d.titre)}</b><span class="sous">${esc(sousDocument(d))}</span></button><button type="button" class="lien lien-rouge doc-retirer-ligne" data-a="doc-retirer-ligne" data-v="${d.origine}:${esc(d.cle)}">Retirer</button><span class="fleche" aria-hidden="true">${AVEC_APERCU.has(d.genre) ? "→" : "↓"}</span></div>`;
 // Un fichier qui part : « Envoi… » et une jauge fine ; refusé, la raison du serveur et une croix pour effacer la ligne.
 const ligneEnvoi = (e) => `<div class="rangee doc-envoi${e.erreur ? " refuse" : ""}" data-envoi="${e.id}"><span class="rangee-texte"><b>${esc(e.titre)}</b>${e.erreur
   ? `<span class="sous doc-refus">${esc(e.erreur)}</span>` : `<span class="sous">Envoi…</span><span class="jauge" aria-hidden="true"><span style="width:${Math.round(e.progres * 100)}%"></span></span>`}</span>${e.erreur
   ? `<button type="button" class="doc-effacer" data-a="doc-envoi-effacer" data-v="${e.id}" aria-label="Effacer">×</button>` : ""}</div>`;
-const groupeDocuments = (titre, lignes) => lignes.length ? `<div class="doc-groupe"><span class="doc-etiquette">${titre}</span>${lignes.join("")}</div>` : "";
+const groupeDocuments = (titre, tuiles, envois = []) => tuiles.length || envois.length ? `<div class="doc-groupe"><span class="doc-etiquette">${titre}</span>${tuiles.length ? `<div class="tuiles">${tuiles.join("")}</div>` : ""}${envois.join("")}</div>` : "";
 function listeDocuments(b) {
-  const site = b.pdf.map((x, k) => ligneDocument(documentDe(b, "site", k)));
-  const interne = [...(b.internes || []).map((p) => ligneDocument(documentDe(b, "interne", p.fichier))), ...(b.envois || []).map(ligneEnvoi)];
-  if (!site.length && !interne.length) return '<p class="non">Aucun document, par exemple une plaquette, des plans ou un mandat.</p>';
-  return groupeDocuments("Sur le site", site) + groupeDocuments("Interne", interne);
+  const site = b.pdf.map((x, k) => tuileDocument(documentDe(b, "site", k)));
+  const interne = (b.internes || []).map((p) => tuileDocument(documentDe(b, "interne", p.fichier)));
+  const envois = (b.envois || []).map(ligneEnvoi);
+  if (!site.length && !interne.length && !envois.length) return '<p class="non">Aucun document, par exemple une plaquette, des plans ou un mandat.</p>';
+  return groupeDocuments("Sur le site", site) + groupeDocuments("Interne", interne, envois);
 }
+// Les vignettes de Documents et Vidéos (V2.5.0) : carrées, le titre dessous pour un document, dessus pour une vidéo. Au
+// survol (ordinateur), un contour et la croix en haut à droite ; au doigt, la croix toujours là (mobile.css).
+// Un PDF : une page stylisée et le badge rouge ; Word, Excel, PowerPoint : leur logo (icones/), centré, sur fond sable.
+const LOGO_GENRE = { Word: "icones/word.svg", Excel: "icones/excel.svg", PowerPoint: "icones/powerpoint.svg" };
+const estHeic = (d) => /hei[cf]/i.test(d.type || "") || /\.hei[cf]$/i.test(d.fichier || "");
+const pageStylisee = '<span class="tuile-page" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
+function visuelDocument(d) {
+  if (d.genre === "Photo" && !estHeic(d)) return `<img class="tuile-img" src="${d.url}" alt="" loading="lazy">`;
+  if (LOGO_GENRE[d.genre]) return `<img class="tuile-logo" src="${LOGO_GENRE[d.genre]}" alt="">`;
+  if (d.genre === "Vidéo") return '<span class="tuile-lecture" aria-hidden="true"></span>';
+  return pageStylisee + (d.genre === "PDF" ? '<span class="tuile-badge" aria-hidden="true">PDF</span>' : "");
+}
+// Word, Excel, PowerPoint, et une photo que le navigateur ne sait pas montrer : pas d'aperçu, le clic télécharge.
+const sansApercu = (d) => !AVEC_APERCU.has(d.genre) || (d.genre === "Photo" && estHeic(d));
+const tuileDocument = (d) => `<div class="tuile tuile-doc tuile-${d.genre === "PowerPoint" ? "ppt" : plat(d.genre)}"><button type="button" class="tuile-ouvrir" data-a="doc-voir" data-v="${d.origine}:${esc(d.cle)}" aria-label="${esc(d.titre)}, ${esc(sousDocument(d))}"><span class="tuile-visuel">${visuelDocument(d)}</span><span class="tuile-titre" aria-hidden="true">${esc(d.titre)}</span></button><button type="button" class="tuile-x" data-a="doc-retirer-ligne" data-v="${d.origine}:${esc(d.cle)}" aria-label="Retirer ${esc(d.titre)}">×</button></div>`;
+// Une vidéo : déposée (servie sous videos/), ou un lien vers un autre site, qui s'ouvre à part.
+const lienVideo = (d) => /^https?:\/\//i.test(d.fichier);
+const urlVideo = (d) => lienVideo(d) ? d.fichier : "videos/" + encodeURIComponent(d.fichier);
+// Sur ordinateur, sa première image (preload="metadata", la durée s'écrit à son arrivée, evenements.js) ; au doigt,
+// l'icône de lecture seule : rien ne se charge.
+const tuileVideo = (d, k) => `<div class="tuile tuile-video"><button type="button" class="tuile-ouvrir" data-a="video-voir" data-v="${k}" aria-label="${esc(d.titre)}, Vidéo"><span class="tuile-visuel">${!lienVideo(d) && !ecranEtroit() ? `<video class="tuile-film" src="${urlVideo(d)}#t=0.1" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true"></video>` : ""}<span class="tuile-lecture" aria-hidden="true"></span><span class="tuile-sur" aria-hidden="true"><b>${esc(d.titre)}</b><span class="tuile-duree num"></span></span></span></button><button type="button" class="tuile-x" data-a="retirer-video" data-v="${k}" aria-label="Retirer ${esc(d.titre)}">×</button></div>`;
 
 // « 2,5 % » d'une commission 2.5.
 const pourcent = (n) => String(n).replace(".", ",") + " %";
@@ -209,7 +235,7 @@ const pourcent = (n) => String(n).replace(".", ",") + " %";
 const dispositionFiche = (pres, panneaux) => `<div class="f-corps">${pres}<aside class="cote">${panneaux.join("")}</aside></div>`;
 
 // Un panneau de la colonne de droite d'une fiche : titre et nombre, une seule action à droite, puis son contenu.
-const panneau = (titre, n, action, libelle, contenu) => `<section class="panneau${S.ouverts.has(titre) ? " ouvert" : ""}">
+const panneau = (titre, n, action, libelle, contenu, cls = "") => `<section class="panneau${S.ouverts.has(titre) ? " ouvert" : ""}${cls ? " " + cls : ""}">
   <div class="panneau-tete"><h2><button type="button" class="deplier" data-a="panneau" data-v="${titre}" aria-expanded="${S.ouverts.has(titre)}">${titre}${n ? `<sup class="num">${n}</sup>` : ""}</button></h2>${action ? `<button type="button" class="btn btn-blanc" data-a="${action}">${libelle}</button>` : ""}</div>
   <div class="panneau-corps">${contenu}</div></section>`;
 

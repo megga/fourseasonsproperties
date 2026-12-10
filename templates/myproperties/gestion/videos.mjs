@@ -19,6 +19,7 @@
 
 import { CHEMIN_DONNEES, CHEMIN_R2, modifierDepot, versJson } from "./depot.mjs";
 import { listeR2, trouverAnnonce } from "./annonces.mjs";
+import { titreAnglais } from "./pieces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
 
 export const MAX_VIDEOS = 10;
@@ -26,6 +27,12 @@ export const POIDS_VIDEO = 100 * 1024 * 1024; // comme sur WhatsApp, et la limit
 const TYPES_VIDEO = { "video/mp4": "mp4", "video/quicktime": "mov", "video/x-m4v": "m4v", "video/webm": "webm" };
 const hasard = () => Array.from(crypto.getRandomValues(new Uint8Array(3)), (o) => o.toString(16).padStart(2, "0")).join("");
 const FICHIER = /^[a-z0-9-]+\.(mp4|mov|m4v|webm)$/;
+
+/** Le type d'une vidéo déposée, d'après son nom (toujours posé ici, extension comprise) ; null pour tout autre nom. */
+export function typeDeVideo(nom) {
+  const m = FICHIER.exec(String(nom ?? ""));
+  return m ? Object.keys(TYPES_VIDEO).find((t) => TYPES_VIDEO[t] === m[1]) : null;
+}
 
 const propre = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -120,12 +127,61 @@ async function deposerVideo(request, env, slug, config, session, github) {
   return r;
 }
 
-export async function videosRoute(request, env, slug, config, session, github) {
-  if (request.method === "PUT") return deposerVideo(request, env, slug, config, session, github);
+/** Renomme une vidéo { numero, titre?, titreEn? } : le titre anglais donné tel quel, sinon traduit du français
+ *  comme celui d'un document (la fiche bilingue, 10.12.2026). */
+async function renommer(env, slug, config, session, github, corps, traduire) {
+  const titre = corps.titre == null ? null : propre(corps.titre, 120);
+  const titreEn = corps.titreEn == null ? null : propre(corps.titreEn, 120);
+  if (titre === "" || titreEn === "" || (titre == null && titreEn == null)) return json({ erreur: "Il faut un titre." }, 400);
+  const i = Number(corps.numero) - 1;
+  let annonce, masquee, sansChangement = false;
+  try {
+    const r = await modifierDepot(config, github, {
+      fichiers: [CHEMIN_DONNEES],
+      modifier: async (textes) => {
+        const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+        ({ annonce, masquee } = trouverAnnonce(donnees, slug));
+        if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+        if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+        const videos = annonce.videos || [];
+        if (!Number.isInteger(i) || i < 0 || i >= videos.length) return { statut: 400, erreur: "Pas de vidéo à ce numéro." };
+        const enAvant = (annonce.en?.videos || [])[i] ?? videos[i][1];
+        const frChange = titre != null && videos[i][1] !== titre;
+        if (!frChange && (titreEn == null || titreEn === enAvant)) {
+          sansChangement = true;
+          return { statut: 200, erreur: "rien" };
+        }
+        const anglais = titreEn ?? (await titreAnglais(env, titre, traduire));
+        if (frChange) videos[i][1] = titre;
+        annonce.en = annonce.en || {};
+        annonce.en.videos = videos.map(([, t], j) => (annonce.en.videos || [])[j] ?? t);
+        annonce.en.videos[i] = anglais;
+        return {
+          auteur: auteurDe(donnees, session),
+          fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+          message: `Vidéo renommée sur l'annonce ${slug} ${provenance(session)}`,
+        };
+      },
+    });
+    const vue = () => ({ ...annoncePublique(annonce), ...(masquee ? { masquee: true } : {}) });
+    if (sansChangement) return json({ annonce: vue() });
+    if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+    return json({ sha: r.sha, annonce: vue() });
+  } catch (e) {
+    if (e.statut) return json({ erreur: e.message }, e.statut);
+    throw e;
+  }
+}
+
+export async function videosRoute(request, env, slug, config, session, github, traduire) {
+  // PUT : un fichier vidéo en flux ; en JSON, le renommage d'une vidéo inscrite.
+  const enJson = String(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json");
+  if (request.method === "PUT" && !enJson) return deposerVideo(request, env, slug, config, session, github);
   const corps = await request.json().catch(() => null);
   if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
 
   if (request.method === "POST") return inscrire(env, slug, config, session, github, corps);
+  if (request.method === "PUT") return renommer(env, slug, config, session, github, corps, traduire);
 
   if (request.method === "DELETE") {
     let annonce;

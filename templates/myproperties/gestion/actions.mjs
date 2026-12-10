@@ -67,7 +67,7 @@ import {
   ajouterDocument, ajouterPhoto, choix, creerAnnonce, estPdf, listeR2, nomDocument, nomPhoto,
   archiverAnnonce, masquerAnnonce, resumesAnglais, sAffiche, supprimerAnnonce, surLeSite, trouverAnnonce, typeDuFichier, typePhoto,
 } from "./annonces.mjs";
-import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
+import { annoncePublique, auteurDe, json, peutModifier, provenance, tropDeBlocs } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
 import {
   PORTES, SITE_PRINCIPAL, VERROUS, cleAccesDe, completerBiens, completerVerrou, ecrireAcces, ecrireOuverture, ecrirePorte, ecrireVerrou,
@@ -78,7 +78,7 @@ import { renommerDocumentRoute, retirerDocumentRoute } from "./documents.mjs";
 import { piecesRoute, relevantDesPieces } from "./pieces.mjs";
 import { slugActuel } from "./renommes.mjs";
 import { traduire } from "./traduction.mjs";
-import { videosRoute } from "./videos.mjs";
+import { typeDeVideo, videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
 import { clientsRoute, oublierProprietaire, relevantDesClients } from "./clients.mjs";
 import { partenairesRoute, relevantDesPartenaires } from "./partenaires.mjs";
@@ -86,7 +86,7 @@ import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
 import { etatCommun, etatDe, lirePersonnes, ouvreParMotDePasse, personnesRoute, regleDuBien, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
 import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
-import { completerAnglais } from "./traduction.mjs";
+import { completerCreation, ecrireOrigine, garder, messageTraduction, passagesDe, retraduire } from "./traduction.mjs";
 import { socle } from "./socle.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
@@ -183,11 +183,21 @@ export async function actions(request, env, route, config, session, github, atte
     const r = await modifierDepot(config, github, {
       modifier: async (textes) => {
         const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-        // L'anglais se traduit ici : le français seul est saisi (traduction.mjs). Ce que donne Alix en `en` reste tel quel.
-        const faute = await completerAnglais(env, champs);
-        if (faute) return { statut: 502, erreur: faute };
+        // L'autre langue se traduit ici (traduction.mjs) : l'anglais du français, ou le français de l'anglais quand
+        // l'annonce naît en anglais (langueOrigine "en"). Ce que donne Alix en `en` reste tel quel.
+        const trop = tropDeBlocs(champs);
+        if (trop) return { statut: 400, erreur: trop };
+        const anglais = await completerCreation(env, champs);
+        if (anglais.erreur) return { statut: anglais.statut, erreur: anglais.erreur };
         const { annonce, erreurs, communeCreee } = creerAnnonce(donnees, champs, session);
         if (erreurs) return { statut: 400, erreur: erreurs.join(" ") };
+        if (anglais.langue === "en") annonce.langueOrigine = "en";
+        const { main } = anglais;
+        ecrireOrigine(annonce, {
+          titre: main.titre ? "main" : "auto",
+          accroche: main.accroche ? "main" : "auto",
+          description: annonce.description.map(() => (main.description ? "main" : "auto")),
+        }, { description: [] });
         if (privee) {
           annonce.prive = true;
           annonce.cle_acces = cleAccesDe(annonce.slug);
@@ -209,7 +219,7 @@ export async function actions(request, env, route, config, session, github, atte
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false, ...(commune ? { communeCreee: commune } : {}) }, 201);
   }
 
-  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|pdf|visibilite|legendes))?$/);
+  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|pdf|visibilite|legendes|traduire|garder))?$/);
   if (!m) return json({ erreur: "Introuvable." }, 404);
   const [, slug, sous] = m;
 
@@ -337,8 +347,10 @@ export async function actions(request, env, route, config, session, github, atte
   if (sous === "legendes" && methode === "PUT") return legendesRoute(request, env, slug, config, session, github, traduire);
   if (sous === "documents" && methode === "DELETE") return retirerDocumentRoute(request, env, slug, config, session, github);
   if (sous === "documents" && methode === "PUT") return renommerDocumentRoute(request, env, slug, config, session, github, traduire);
-  // Les vidéos : inscrire un fichier déjà dans R2, ou un lien ; en retirer une.
-  if (sous === "videos") return videosRoute(request, env, slug, config, session, github);
+  // Les vidéos : inscrire un fichier déjà dans R2, ou un lien ; en retirer une ; la renommer.
+  if (sous === "videos") return videosRoute(request, env, slug, config, session, github, traduire);
+  // L'anglais de la fiche (Greg, 10.12.2026) : retraduire des passages du français, ou garder l'anglais écrit à la main.
+  if ((sous === "traduire" || sous === "garder") && methode === "POST") return anglaisRoute(request, env, slug, sous, config, session, github);
 
   if (sous && methode === "POST") {
     if (!env.PHOTOS) return json({ erreur: "Le stockage des fichiers (R2) n'est pas relié à la gestion." }, 503);
@@ -441,6 +453,32 @@ export async function documentGestion(env, nom) {
     "Content-Type": type, "Content-Disposition": `${sAffiche(type) ? "inline" : "attachment"}; filename="${nom}"`,
     "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff",
   } });
+}
+
+/** Une vidéo déposée (R2 « videos/<nom> »), servie à la gestion par morceaux (Range), comme fichier() du worker :
+ *  206 et Content-Range pour une plage. Le type suit l'extension (mp4, mov, m4v, webm), jamais ce que porte l'objet ;
+ *  tout autre nom répond 404. */
+export async function videoGestion(env, request, nom) {
+  const type = typeDeVideo(nom);
+  if (!env.PHOTOS || !type) return json({ erreur: "Introuvable." }, 404);
+  const morceau = request.headers.has("Range");
+  const objet = await env.PHOTOS.get("videos/" + nom, morceau ? { range: request.headers } : undefined);
+  if (!objet) return json({ erreur: "Introuvable." }, 404);
+  const entetes = new Headers();
+  objet.writeHttpMetadata(entetes);
+  entetes.set("Content-Type", type);
+  entetes.set("Accept-Ranges", "bytes");
+  entetes.set("Cache-Control", "private, max-age=3600");
+  entetes.set("X-Content-Type-Options", "nosniff");
+  const corps = request.method === "HEAD" ? null : objet.body;
+  if (morceau && objet.range && objet.range.length !== undefined) {
+    const debut = objet.range.offset ?? 0;
+    entetes.set("Content-Range", `bytes ${debut}-${debut + objet.range.length - 1}/${objet.size}`);
+    entetes.set("Content-Length", String(objet.range.length));
+    return new Response(corps, { status: 206, headers: entetes });
+  }
+  entetes.set("Content-Length", String(objet.size));
+  return new Response(corps, { headers: entetes });
 }
 
 /** Une ligne par annonce : de quoi la reconnaître sans tout charger, et la
@@ -736,6 +774,50 @@ async function verrouDuBien(env, annonce, annonces) {
   let acces = await lireAcces(env);
   if (actif && (!acces.cles[annonce.slug] || verrou.brules[annonce.slug])) acces = await completerVerrou(env, site, annonces, true);
   return { actif, motDePasse: acces.cles[annonce.slug] || null };
+}
+
+/**
+ * POST /annonces/<slug>/traduire { passages } : retraduit ces passages du français, qui repassent « auto » et sortent
+ * de `revoir`. POST /annonces/<slug>/garder { passages } : les sort de `revoir` sans rien changer. passages vaut
+ * « tout » ou une liste de "titre", "accroche" et d'indices de blocs de la description. Rend {sha, annonce}.
+ */
+async function anglaisRoute(request, env, slug, geste, config, session, github) {
+  const corps = await lireJson(request);
+  if (!corps) return json({ erreur: "Requête illisible." }, 400);
+  let annonce, masquee, sansChangement = false;
+  const r = await modifierDepot(config, github, {
+    fichiers: [CHEMIN_DONNEES],
+    modifier: async (textes) => {
+      const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+      ({ annonce, masquee } = trouverAnnonce(donnees, slug));
+      if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+      if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+      const passages = passagesDe(annonce, corps.passages);
+      if (!passages) return { statut: 400, erreur: "Passages inconnus : « tout », ou titre, accroche et numéros de blocs." };
+      if (geste === "garder") {
+        if (!garder(annonce, passages)) {
+          sansChangement = true;
+          return { statut: 200, erreur: "rien" };
+        }
+      } else {
+        try {
+          await retraduire(env, annonce, passages);
+        } catch (e) {
+          console.error("traduction", e.message);
+          return { statut: 502, erreur: messageTraduction(e) };
+        }
+      }
+      return {
+        auteur: auteurDe(donnees, session),
+        fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+        message: `Anglais ${geste === "garder" ? "gardé" : "retraduit"} sur l'annonce ${slug} ${provenance(session)}`,
+      };
+    },
+  });
+  const vue = () => ({ ...annoncePublique(annonce), ...(masquee ? { masquee: true } : {}) });
+  if (sansChangement) return json({ annonce: vue() });
+  if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+  return json({ sha: r.sha, annonce: vue() });
 }
 
 async function lireJson(request) {

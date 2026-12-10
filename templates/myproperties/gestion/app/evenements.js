@@ -19,7 +19,16 @@ document.addEventListener("keydown", (e) => {
     l.forEach((x, k) => x.classList.toggle("actif", k === i));
     return;
   }
-  if (e.key === "Enter" && e.target.id === "doc-titre") { e.preventDefault(); e.target.blur(); return; }
+  // Renommer dans l'aperçu : Entrée enregistre.
+  if (e.key === "Enter" && /^ap-titre-(fr|en)$/.test(e.target.id)) { e.preventDefault(); A["ap-renommer-ok"](); return; }
+  // L'aperçu : ← et → passent au document voisin (hors d'un champ).
+  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && APERCU && $("#voile .apercu-plein") && !e.target.closest("input, textarea, video")) { e.preventDefault(); A["ap-pas"](e.key === "ArrowLeft" ? "-1" : "1"); return; }
+  // L'aperçu est modal : Tab tourne entre ses commandes, sans passer derrière le fond.
+  if (e.key === "Tab" && APERCU && $("#voile .apercu-plein")) {
+    const l = [...$("#voile .apercu-plein").querySelectorAll('button, a[href], input, textarea, iframe, video[controls], [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent);
+    const i = l.indexOf(document.activeElement);
+    if (l.length && (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === l.length - 1))) { e.preventDefault(); l[e.shiftKey ? l.length - 1 : 0].focus(); return; }
+  }
   if (e.key === "Escape" && !$("#voile").hidden) A["annuler-fen"]();
   if ((e.key === "Enter" || e.key === " ") && e.target.matches(".depot")) { e.preventDefault(); A["choisir-photos"](); }
 });
@@ -73,13 +82,16 @@ document.addEventListener("change", (e) => {
   }
   if (c && c.startsWith("part.")) { LISTES.partenaires[+c.slice(5)].acces = e.target.value; toast(PAS_ENCORE); }
   if (c && c.startsWith("p.")) enregistrerParametre(c.slice(2), e.target.value);
-  // Le titre d'un document, changé dans sa fenêtre.
-  if (e.target.id === "doc-titre") enregistrerTitreDocument(e.target);
   // Une légende de photo : enregistrée en quittant le champ, traduite côté serveur.
   if (c && c.startsWith("leg.")) {
     const b = bienDe(S.bien), p = b.photos[+c.slice(4)], texte = e.target.value.trim();
     // Rien n'est redessiné : la fenêtre a pu être fermée, ou Greg écrit déjà la légende suivante.
     if (p && texte !== p.legende) agir(() => API.legendes(b.slug, { [p.id]: texte }), (r) => { apres(r); toast("Légende enregistrée."); });
+  }
+  // Une légende anglaise : gardée telle quelle (plus retraduite).
+  if (c && c.startsWith("legEn.")) {
+    const b = bienDe(S.bien), p = b.photos[+c.slice(6)], texte = e.target.value.trim();
+    if (p && texte !== p.legendeEn) agir(() => API.legendes(b.slug, null, { [p.id]: texte }), (r) => { apres(r); toast("Légende enregistrée."); });
   }
   // Un mot de passe de site ou du cadenas saisi à la main : enregistré en quittant le champ.
   if (c && c.startsWith("mdp.")) enregistrerMdp(c.slice(4), e.target.value.trim());
@@ -160,6 +172,13 @@ document.addEventListener("drop", (e) => {
 }, true);
 $("#fichier-video").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) envoyerUnParUn(f, API.ajouterVideo, f.length > 1 ? "Vidéos ajoutées." : "Vidéo ajoutée."); });
 
+// La durée d'une vidéo s'écrit sur sa vignette dès que le navigateur la connaît (« 1:24 »).
+document.addEventListener("loadedmetadata", (e) => {
+  const v = e.target;
+  if (!v.classList || !v.classList.contains("tuile-film") || !isFinite(v.duration)) return;
+  const s = Math.round(v.duration), d = v.closest(".tuile")?.querySelector(".tuile-duree");
+  if (d) d.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}, true);
 // Une photo arrivée se montre en fondu ; une photo introuvable laisse le fond de sa carte.
 document.addEventListener("load", (e) => { if (e.target.classList && e.target.classList.contains("photo")) e.target.classList.add("chargee"); }, true);
 document.addEventListener("error", (e) => { if (e.target.classList && e.target.classList.contains("photo")) e.target.remove(); }, true);

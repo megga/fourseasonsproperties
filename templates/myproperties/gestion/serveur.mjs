@@ -43,12 +43,12 @@
 // configuration incomplète ne doit jamais ouvrir la porte.
 
 import { CHEMIN_DONNEES, lire, modifierDepot, versJson } from "./depot.mjs";
-import { actions, documentGestion, imageGestion } from "./actions.mjs";
+import { actions, documentGestion, imageGestion, videoGestion } from "./actions.mjs";
 import { choix, genreDuFichier, trouverAnnonce } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
 import { changerReference } from "./references.mjs";
 import { appliquerBien } from "./bien.mjs";
-import { completerAnglais } from "./traduction.mjs";
+import { completerAnglais, ecrireOrigine, TITRE_MAX } from "./traduction.mjs";
 import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
@@ -145,6 +145,12 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
     let nom = "";
     try { nom = decodeURIComponent(chemin.slice(PREFIXE_GESTION.length + "/documents/".length)); } catch {}
     return documentGestion(env, nom);
+  }
+  // Les vidéos déposées, pour leur vignette et leur aperçu, par morceaux (Range) comme sur le site.
+  if (chemin.startsWith(PREFIXE_GESTION + "/videos/")) {
+    let nom = "";
+    try { nom = decodeURIComponent(chemin.slice(PREFIXE_GESTION.length + "/videos/".length)); } catch {}
+    return videoGestion(env, request, nom);
   }
   if (chemin === PREFIXE_GESTION) {
     return new Response(null, { status: 308, headers: { Location: PREFIXE_GESTION + "/" } });
@@ -289,7 +295,7 @@ async function api(request, env, config, session, github, attendre) {
       return json({ erreur: "Requête illisible." }, 400);
     }
     if (!corps.sha) return json({ erreur: "Il manque la version de la donnée (sha)." }, 400);
-    let modifiee, masquee;
+    let modifiee, masquee, avertissement;
     const r = await modifierDepot(config, github, {
       attendu: corps.sha,
       modifier: async (textes) => {
@@ -299,14 +305,19 @@ async function api(request, env, config, session, github, attendre) {
         ({ annonce, masquee } = trouverAnnonce(donnees, m[1]));
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
-        const champs = corps.champs || {};
-        // L'anglais se traduit ici : le français seul est saisi (traduction.mjs). Ce que donne Alix en `en` reste tel quel.
-        const faute = typeof champs === "object" ? await completerAnglais(env, champs) : null;
-        if (faute) return { statut: 502, erreur: faute };
+        const champs = corps.champs && typeof corps.champs === "object" ? corps.champs : {};
+        const trop = tropDeBlocs(champs);
+        if (trop) return { statut: 400, erreur: trop };
+        // L'anglais suit l'origine de chaque passage (traduction.mjs) : l'« auto » se retraduit quand le français change,
+        // le « main » (écrit par Greg ou Alix, reçu en `en`) est gardé et signalé à revoir.
+        const anglais = await completerAnglais(env, champs, annonce);
+        if (anglais.erreur) return { statut: 502, erreur: anglais.erreur };
         // Le bien (chiffres, type, transaction, adresse, commune ou quartier) avant le prix, qui suit la transaction.
         const erreurs = [...("reference" in champs ? changerReference(donnees, annonce, champs.reference) : []), ...appliquerBien(donnees, annonce, champs)];
         if (!erreurs.length) erreurs.push(...appliquer(annonce, champs));
         if (erreurs.length) return { statut: 400, erreur: erreurs.join(" ") };
+        ecrireOrigine(annonce, anglais.origine, anglais.revoir);
+        avertissement = anglais.avertissement;
         modifiee = annonce;
         return {
           auteur: auteurDe(donnees, session),
@@ -316,7 +327,7 @@ async function api(request, env, config, session, github, attendre) {
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
-    return json({ sha: r.sha, annonce: { ...annoncePublique(modifiee), ...(masquee ? { masquee: true } : {}) } });
+    return json({ sha: r.sha, annonce: { ...annoncePublique(modifiee), ...(masquee ? { masquee: true } : {}) }, ...(avertissement ? { avertissement } : {}) });
   }
 
   return actions(request, env, route, config, session, github, attendre);
@@ -358,7 +369,15 @@ export function annoncePublique(a) {
 
 // L'accroche et la description sans plafond (Julien, 17.11.2026 : « à l'infini », Greg bloqué à 1000) ; les titres
 // restent courts, ils tiennent sur une carte.
-const LONGUEURS = { titre: 140, accroche: Infinity, paragraphe: Infinity, intertitre: 140, element: Infinity };
+// Au plus 200 blocs : de quoi écrire la plus longue annonce, sans laisser passer une requête démesurée vers la traduction.
+const LONGUEURS = { titre: TITRE_MAX, accroche: Infinity, paragraphe: Infinity, intertitre: 140, element: Infinity, blocs: 200 };
+const TROP_DE_BLOCS = `La description ne peut pas dépasser ${LONGUEURS.blocs} blocs.`;
+
+/** Le refus d'une description trop longue (française ou anglaise), ou null : vérifié avant toute traduction. */
+export function tropDeBlocs(champs) {
+  const n = (d) => (Array.isArray(d) ? d.length : 0);
+  return Math.max(n(champs?.description), n(champs?.en?.description)) > LONGUEURS.blocs ? TROP_DE_BLOCS : null;
+}
 const propre = (v) => String(v == null ? "" : v).replace(/\s+/g, " ").trim();
 
 /** Un bloc de description valide et nettoyé, ou null. */
@@ -404,13 +423,16 @@ export function appliquer(annonce, champs) {
     }
     if ("description" in source) {
       const blocs = Array.isArray(source.description) ? source.description.map(bloc) : [];
-      if (!blocs.length || blocs.includes(null)) {
+      if (blocs.length > LONGUEURS.blocs) erreurs.push(TROP_DE_BLOCS);
+      else if (!blocs.length || blocs.includes(null)) {
         erreurs.push(`La description${suffixe} est vide ou contient un bloc trop long.`);
       } else cible.description = blocs;
     }
   }
   if (forme(annonce.description) !== forme(enAvant.description)) {
-    erreurs.push("La description française et l'anglaise doivent avoir les mêmes blocs, dans le même ordre (paragraphes, intertitres, listes de même longueur).");
+    // L'anglais écrit seul (la fiche en anglais) suit les blocs du français, sans en ajouter ni en retirer.
+    if (champs.en && "description" in champs.en && !("description" in champs)) erreurs.push("L'anglais doit suivre les mêmes passages que le français.");
+    else erreurs.push("La description française et l'anglaise doivent avoir les mêmes blocs, dans le même ordre (paragraphes, intertitres, listes de même longueur).");
   }
 
   if ("prix" in champs) {

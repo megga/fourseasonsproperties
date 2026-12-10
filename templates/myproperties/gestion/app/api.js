@@ -75,15 +75,20 @@ const API = (() => {
     // Une pièce interne (PDF ou image) passe sur le site ; un document public revient dans Interne (numero 1 = le premier).
     publierPiece: (slug, fichier) => appeler("POST", bien(slug) + "/pieces/" + encodeURIComponent(fichier) + "/publier"),
     depublierDocument: (slug, numero) => appeler("POST", bien(slug) + "/documents/" + numero + "/interne"),
-    renommerDocument: (slug, numero, titre) => appeler("PUT", bien(slug) + "/documents", { numero, titre }),
+    // Le titre anglais donné ici reste tel quel (plus retraduit) ; absent, il suit le français comme avant.
+    renommerDocument: (slug, numero, titre, titreEn) => appeler("PUT", bien(slug) + "/documents", { numero, titre, ...(titreEn != null ? { titreEn } : {}) }),
+    renommerVideo: (slug, numero, titre, titreEn) => appeler("PUT", bien(slug) + "/videos", { numero, titre, ...(titreEn != null ? { titreEn } : {}) }),
+    // Les passages anglais (« titre », « accroche », rang d'un bloc) : retraduits du français, ou gardés tels quels.
+    traduire: (slug, passages) => appeler("POST", bien(slug) + "/traduire", { passages }),
+    garder: (slug, passages) => appeler("POST", bien(slug) + "/garder", { passages }),
     // Une vidéo, envoyée telle quelle (100 Mo au plus) : elle part en flux dans R2.
     ajouterVideo(slug, fichier, titre) {
       const q = new URLSearchParams({ titre, titre_en: titre });
       return appeler("PUT", bien(slug) + "/videos?" + q, fichier, fichier.type || "video/mp4");
     },
     retirerDocument: (slug, numero) => appeler("DELETE", bien(slug) + "/documents", { numero }),
-    // Les légendes en français : l'anglais se traduit côté serveur (gestion/photos.mjs).
-    legendes: (slug, legendes) => appeler("PUT", bien(slug) + "/legendes", { legendes }),
+    // Les légendes en français (l'anglais se traduit côté serveur, gestion/photos.mjs), ou en anglais, gardées telles quelles.
+    legendes: (slug, legendes, legendesEn) => appeler("PUT", bien(slug) + "/legendes", { ...(legendes ? { legendes } : {}), ...(legendesEn ? { legendesEn } : {}) }),
     retirerVideo: (slug, numero) => appeler("DELETE", bien(slug) + "/videos", { numero }),
     acces: () => appeler("GET", "/acces"),
     porteSite: (site, actif, motDePasse) => appeler("PUT", "/acces/porte/" + encodeURIComponent(site), { actif, motDePasse: motDePasse || "" }),

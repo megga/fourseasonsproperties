@@ -123,8 +123,11 @@ const propreLegende = (v) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0
 
 export async function legendesRoute(request, env, slug, config, session, github, traduire) {
   const corps = await request.json().catch(() => null);
-  const recues = corps?.legendes;
-  if (!recues || typeof recues !== "object" || Array.isArray(recues) || Object.values(recues).some((v) => typeof v !== "string")) {
+  // Le français à traduire (legendes), l'anglais tel quel (legendesEn, la fiche bilingue, 10.12.2026), ou les deux.
+  const objet = (v) => v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "string");
+  const recues = corps?.legendes ?? {};
+  const recuesEn = corps?.legendesEn ?? {};
+  if (!objet(recues) || !objet(recuesEn) || !Object.keys({ ...recues, ...recuesEn }).length) {
     return json({ erreur: "Il faut les légendes : {fichier: légende}." }, 400);
   }
   let annonce;
@@ -136,18 +139,22 @@ export async function legendesRoute(request, env, slug, config, session, github,
       if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
       if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
       const photos = annonce.photos || [];
-      const inconnue = Object.keys(recues).find((f) => !photos.some(([p]) => p === f));
+      const inconnue = Object.keys({ ...recues, ...recuesEn }).find((f) => !photos.some(([p]) => p === f));
       if (inconnue) return { statut: 400, erreur: `Photo inconnue sur cette annonce : ${inconnue}.` };
       const en = (annonce.en = annonce.en || {});
       en.photos = photos.map(([, l], i) => (en.photos || [])[i] ?? l);
       const changees = [];
+      const anglaisDonnes = [];
       photos.forEach(([f, avant], i) => {
+        // Une légende anglaise vide reprend celle par défaut ; donnée, elle n'est jamais retraduite.
+        const enDonne = f in recuesEn ? propreLegende(recuesEn[f]) || `${en.titre || annonce.titre}, photo ${i + 1}` : null;
+        if (enDonne != null && enDonne !== en.photos[i]) anglaisDonnes.push({ i, en: enDonne });
         if (!(f in recues)) return;
         const fr = propreLegende(recues[f]) || `${annonce.titre}, photo ${i + 1}`;
-        if (fr !== avant) changees.push({ i, fr, vide: !propreLegende(recues[f]) });
+        if (fr !== avant) changees.push({ i, fr, vide: !propreLegende(recues[f]), enDonne });
       });
-      if (!changees.length) return { statut: 400, erreur: "Rien à changer." };
-      const aTraduire = changees.filter((c) => !c.vide);
+      if (!changees.length && !anglaisDonnes.length) return { statut: 400, erreur: "Rien à changer." };
+      const aTraduire = changees.filter((c) => !c.vide && c.enDonne == null);
       let anglais = [];
       if (aTraduire.length) {
         try {
@@ -159,8 +166,9 @@ export async function legendesRoute(request, env, slug, config, session, github,
       }
       for (const c of changees) {
         photos[c.i][1] = c.fr;
-        en.photos[c.i] = c.vide ? `${en.titre || annonce.titre}, photo ${c.i + 1}` : propreLegende(anglais[aTraduire.indexOf(c)]);
+        if (c.enDonne == null) en.photos[c.i] = c.vide ? `${en.titre || annonce.titre}, photo ${c.i + 1}` : propreLegende(anglais[aTraduire.indexOf(c)]);
       }
+      for (const a of anglaisDonnes) en.photos[a.i] = a.en;
       return {
         auteur: auteurDe(donnees, session),
         fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },

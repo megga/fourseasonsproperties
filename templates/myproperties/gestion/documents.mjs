@@ -52,12 +52,15 @@ export async function retirerDocumentRoute(request, env, slug, config, session, 
   return json({ sha: r.sha, annonce: annoncePublique(annonce) });
 }
 
-/** Renomme un document public : le titre français reçu, l'anglais retraduit comme les légendes des photos. */
+/** Renomme un document public : le titre français reçu, l'anglais retraduit comme les légendes des photos. Un titre
+ *  anglais donné (titreEn, la fiche bilingue, 10.12.2026) est pris tel quel ; l'un ou l'autre peut venir seul. */
 export async function renommerDocumentRoute(request, env, slug, config, session, github, traduire) {
   const corps = await request.json().catch(() => null);
   if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
-  const titre = String(corps.titre ?? "").replace(/\s+/g, " ").trim().slice(0, 120).trim();
-  if (!titre) return json({ erreur: "Il faut un titre." }, 400);
+  const nettoyer = (v) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 120).trim();
+  const titre = corps.titre == null ? null : nettoyer(corps.titre);
+  const titreEn = corps.titreEn == null ? null : nettoyer(corps.titreEn);
+  if (titre === "" || titreEn === "" || (titre == null && titreEn == null)) return json({ erreur: "Il faut un titre." }, 400);
   const i = Number(corps.numero) - 1;
   let annonce, masquee, sansChangement = false;
   try {
@@ -70,12 +73,14 @@ export async function renommerDocumentRoute(request, env, slug, config, session,
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
         const docs = annonce.documents || [];
         if (!Number.isInteger(i) || i < 0 || i >= docs.length) return { statut: 400, erreur: "Pas de document à ce numéro." };
-        if (docs[i][1] === titre) {
+        const enAvant = (annonce.en?.documents || [])[i] ?? docs[i][1];
+        const frChange = titre != null && docs[i][1] !== titre;
+        if (!frChange && (titreEn == null || titreEn === enAvant)) {
           sansChangement = true;
           return { statut: 200, erreur: "rien" };
         }
-        const anglais = await titreAnglais(env, titre, traduire);
-        docs[i][1] = titre;
+        const anglais = titreEn ?? (await titreAnglais(env, titre, traduire));
+        if (frChange) docs[i][1] = titre;
         annonce.en = annonce.en || {};
         annonce.en.documents = docs.map(([, t], j) => (annonce.en.documents || [])[j] ?? t);
         annonce.en.documents[i] = anglais;

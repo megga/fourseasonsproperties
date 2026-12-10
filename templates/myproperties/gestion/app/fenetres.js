@@ -24,7 +24,11 @@ function fenetre({ titre, sous = "", avant = "", corps = "", pied, large = false
   if (f && !large) f.focus();
 }
 // Le brouillon de la fenêtre (brouillons.js) garde sa dernière saisie avant qu'elle disparaisse.
-const fermer = () => { BROUILLON.lacher(); const v = $("#voile"); v.hidden = true; v.innerHTML = ""; S.form = null; S.sale = false; };
+const fermer = () => {
+  BROUILLON.lacher(); const v = $("#voile"); v.hidden = true; v.innerHTML = ""; S.form = null; S.sale = false;
+  // L'aperçu fermé rend le focus à la vignette qui l'a ouvert (si elle est encore là).
+  if (APERCU) { const r = APERCU.retour; APERCU = null; DOC_OUVERT = null; if (r && r.isConnected) r.focus(); }
+};
 const ajuster = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
 const btnAnnuler = `<button type="button" class="btn btn-blanc" data-a="annuler-fen">Annuler</button>`;
 function copier(texte, message) {
@@ -39,7 +43,14 @@ const liste = (k, label, val, opts, cls = "c2", vide = "") => `<div class="champ
 const groupeBoutons = (k, label, val, opts, cls = "c2") => `<div class="champ ${cls}"><span class="lab">${label}</span><div class="choix-groupe" role="group">${opts.map(([v, l]) => `<button type="button" data-a="f-choix" data-k="${k}" data-v="${v}" aria-pressed="${val === v}">${l}</button>`).join("")}</div></div>`;
 
 /* Modifier ou créer une annonce : la même fenêtre */
-function formDe(b) {
+function formDe(b, anglais) {
+  if (b && anglais) {
+    // En anglais : les mêmes blocs que le français, remplis depuis b.en ; la forme ne change pas ici.
+    const f = formDe(b), en = b.en.description;
+    f.blocs = b.description.map((x, k) => { const y = en[k], t = typeof x === "string" ? "p" : x[0] === "titre" ? "h" : "l";
+      return { t, v: y == null ? "" : typeof y === "string" ? y : Array.isArray(y[1]) ? y[1].join("\n") : String(y[1] ?? "") }; });
+    return Object.assign(f, { titre: b.en.titre, anglais: true });
+  }
   if (b) return {
     titre: b.titre, blocs: b.description.map((x) => typeof x === "string" ? { t: "p", v: x } : x[0] === "titre" ? { t: "h", v: x[1] } : { t: "l", v: x[1].join("\n") }),
     transaction: b.transaction, modePrix: b.montant == null ? "demande" : "montant", montant: b.montant == null ? "" : espaces(b.montant), devise: b.devise, periode: b.periode || "mois",
@@ -47,7 +58,7 @@ function formDe(b) {
     surface: b.surface ?? "", terrain: b.terrain ?? "", pieces: b.pieces ?? "", chambres: b.chambres ?? "", sdb: b.sdb ?? "", parkings: b.parkings ?? "", visibilite: "enligne", photos: [],
   };
   const site = S.site === "tous" ? "geneve" : S.site;
-  return { titre: "", blocs: [{ t: "p", v: "" }], transaction: "vente", modePrix: "montant", montant: "", devise: DEVISE_SITE[site], periode: "mois",
+  return { titre: "", langueOrigine: "fr", blocs: [{ t: "p", v: "" }], transaction: "vente", modePrix: "montant", montant: "", devise: DEVISE_SITE[site], periode: "mois",
     type: "", site, commune: "", lieuChoisi: null, npa: "", localite: "", adresseAuto: true, etape: 0, max: 0, adresse: "", ref: "", surface: "", terrain: "", pieces: "", chambres: "", sdb: "", parkings: "", visibilite: "enligne", photos: [] };
 }
 const platLieu = (t) => plat(t).replace(/[^a-z0-9]+/g, " ").trim();
@@ -92,7 +103,7 @@ function grillePhotos(liste, creation) {
   return `<div class="depot c4" data-a="choisir-photos" role="button" tabindex="0">${TACTILE ? "Ajouter des photos" : "Glissez vos photos ici, ou cliquez"}</div>
     ${liste.length ? `<div class="photos-grille">${liste.map((p, k) => `<div class="photo-carte" draggable="true" data-glisser="${k}">
       <div class="photo-img">${photo(p.src)}${k === 0 ? '<span class="couv">Couverture</span>' : ""}<button type="button" class="retirer" data-a="photo-retirer" data-v="${k}" aria-label="Retirer la photo">×</button></div>
-      ${creation ? "" : `<input class="saisie" id="leg-${k}" data-c="leg.${k}" value="${esc(p.legende)}" placeholder="Légende" aria-label="Légende de la photo ${k + 1}">`}
+      ${creation ? "" : `<div class="legendes"><input class="saisie" id="leg-${k}" data-c="leg.${k}" value="${esc(p.legende)}" placeholder="Légende" aria-label="Légende de la photo ${k + 1}"><input class="saisie" id="leg-en-${k}" data-c="legEn.${k}" lang="en" value="${esc(p.legendeEn || "")}" placeholder="Légende, anglais" aria-label="Légende anglaise de la photo ${k + 1}"></div>`}
       ${k > 0 ? `<button type="button" class="mettre" data-a="photo-couverture" data-v="${k}">Mettre en couverture</button>` : ""}
     </div>`).join("")}</div>` : ""}`;
 }
@@ -170,18 +181,28 @@ function ouvrirForm(haut) {
     <div class="champ c4"><span class="lab" id="lab-description">Description</span>
       <div class="editeur-outils" role="toolbar" aria-label="Mise en forme">${[["p", "Texte"], ["h3", "Intertitre"], ["ul", "Liste à puces"]].map(([v, l]) => `<button type="button" data-a="format" data-v="${v}">${l}</button>`).join("")}</div>
       <div class="saisie editeur" id="ch-description" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lab-description">${htmlDescription(f.blocs)}</div></div>`;
+  // En anglais : un champ par bloc, sans ajout, retrait ni déplacement ; la forme se décide en français.
+  const nomBloc = { p: "Texte", h: "Intertitre", l: "Liste à puces" };
+  const textesEn = `${champ("titre", "Titre", f.titre, "c4")}
+    <div class="champ c4"><span class="lab" id="lab-description">Description</span><div class="blocs blocs-en">${f.blocs.map((x, k) => x.t === "h"
+      ? `<input class="saisie bloc-intertitre" data-c="bloc.${k}" lang="en" value="${esc(x.v)}" aria-label="${nomBloc.h} ${k + 1}">`
+      : `<textarea class="saisie" data-c="bloc.${k}" lang="en" rows="${x.t === "l" ? Math.max(2, x.v.split("\n").length) : 3}" aria-label="${nomBloc[x.t]} ${k + 1}">${esc(x.v)}</textarea>`).join("")}</div></div>`;
   const adresse = (cls) => champ("adresse", "Adresse affichée", f.adresse, cls, { ph: f.site === "geneve" ? "1223 Cologny, Genève" : f.site === "dubai" ? "Dubai Marina, Émirats arabes unis" : "Nueva Andalucía, Espagne" });
   let corps, avant = "", pied;
   if (creation) {
     corps = [
       `<div class="champ c4"><div class="onglets sites" role="group" aria-label="Site">${SITES.map(([s, n]) => `<button type="button" data-a="f-site" data-v="${s}" aria-pressed="${f.site === s}">${n}</button>`).join("")}</div></div>${champLieu(f, true)}${f.lieuChoisi ? champNpa(f, "c1 grand-champ") + adresse((f.site === "dubai" ? "c4" : "c3") + " grand-champ") : ""}`,
       `${liste("type", "Type de bien", f.type, TYPES.map((t) => [t, t]), "c2", "Choisir le type")}${prix}${chiffres}${groupe("visibilite", "Visibilité", f.visibilite, [["enligne", "En ligne"], ["privee", "Privée"]])}`,
-      textes,
+      groupe("langueOrigine", "Langue d’origine", f.langueOrigine || "fr", [["fr", "Français"], ["en", "Anglais"]], "c4") + textes,
       `<div class="champ c4">${grillePhotos(f.photos, true)}</div>`,
     ][f.etape];
     avant = `<div class="etapes" role="group" aria-label="Étapes">${NOM_ETAPES.map((n, k) => `<button type="button" data-a="etape" data-v="${k}"${k === f.etape ? ' aria-current="step"' : ""}${k > f.max ? " disabled" : ""}>${n}</button>`).join("")}</div>`;
     const der = f.etape === 3;
     pied = `<span class="manque" id="manque" role="status"></span>${f.etape ? `<button type="button" class="btn btn-blanc" data-a="retour-etape">Retour</button>` : btnAnnuler}<button type="button" class="btn" id="form-ok" data-a="${der ? "creer-ok" : "continuer"}" disabled>${der ? "Créer l’annonce" : "Continuer"}</button>`;
+  } else if (f.anglais) {
+    // Modifier en anglais : les textes seuls (prix et bien ne changent pas d'une langue à l'autre).
+    corps = textesEn;
+    pied = `<span class="manque" id="manque" role="status"></span>${btnAnnuler}<button type="button" class="btn" id="form-ok" data-a="enregistrer" disabled>Enregistrer</button>`;
   } else {
     // Modifier une annonce : un panneau qui glisse à droite, la fiche reste visible (choix de Julien).
     const parties = {
@@ -198,7 +219,7 @@ function ouvrirForm(haut) {
   }
   const sens = f.sens || 0; f.sens = 0;
   const avantFen = $("#voile .fenetre"), y = avantFen && !haut ? avantFen.scrollTop : 0;
-  fenetre({ titre: creation ? "Nouvelle annonce" : "Modifier l’annonce", sous: "", large: true, avant, corps, pied, cls: creation ? "creation" : "panneau-droite" });
+  fenetre({ titre: creation ? "Nouvelle annonce" : f.anglais ? "Modifier l’annonce, anglais" : "Modifier l’annonce", sous: "", large: true, avant, corps, pied, cls: creation ? "creation" : "panneau-droite" });
   $("#voile .fenetre").scrollTop = y;
   if (sens) anim("#voile .f-champs", { opacity: [0, 1], x: [sens * 48, 0] }, RESSORT);
   rejouerFondu();
@@ -243,6 +264,21 @@ function champsModifies(b, f) {
   if (f.ref.trim() && f.ref.trim() !== b.ref) c.reference = f.ref.trim();
   return c;
 }
+// Modifier en anglais : `en` seul, avec ce qui a changé (titre, description, les blocs à leur place, vides compris) ;
+// rien s'il n'a pas changé. Le serveur passe en « main » chaque passage envoyé.
+function champsModifiesEn(b, f) {
+  const description = f.blocs.map((x) => x.t === "p" ? x.v.trim() : x.t === "h" ? ["titre", x.v.trim()] : ["liste", x.v.split("\n").map((l) => l.trim()).filter(Boolean)]);
+  const en = {};
+  if (f.titre.trim() !== (b.en.titre || "")) en.titre = f.titre.trim();
+  if (JSON.stringify(description) !== JSON.stringify(b.en.description || [])) {
+    en.description = description;
+    // L'accroche suit la première phrase de la description : envoyée seulement si celle-ci a changé.
+    const blocsAvant = (b.en.description || []).map((x) => typeof x === "string" ? { t: "p", v: x } : x[0] === "titre" ? { t: "h", v: x[1] } : { t: "l", v: [].concat(x[1]).join("\n") });
+    const premiere = (blocs) => accrocheDe({ blocs, titre: "" });
+    if (premiere(f.blocs) !== premiere(blocsAvant)) en.accroche = accrocheDe(f);
+  }
+  return Object.keys(en).length ? { en } : {};
+}
 // Plus de champ « Accroche » (Greg, 22.11.2026 : « ça sert à rien ») : le site en garde une, la première phrase de la
 // description (sinon le titre), pour le chapeau de la fiche et l'aperçu des liens. Une phrase finit par un point suivi
 // d'une majuscule, ou par la fin du texte : « env. 300 m² » ou « St. » ne la coupent pas.
@@ -261,6 +297,8 @@ function champsCreation(f) {
   if (f.site === "geneve" && horsDeSuisse(c.localite)) c.hors_suisse = true;
   for (const k of CHIFFRES) { const n = entierDe(f[k]); if (n != null) c[k] = n; }
   if (f.ref.trim()) c.reference = f.ref.trim();
+  // Écrite en anglais : les textes reçus sont de l'anglais, le français se traduit côté serveur.
+  if (f.langueOrigine === "en") c.langueOrigine = "en";
   if (f.visibilite === "privee") { c.prive = true; c.motDePasse = genererMdp(); }
   return c;
 }
@@ -293,45 +331,141 @@ function fenetreAbandon() {
 }
 
 
-/* Un document de la fiche (Greg, 10.12.2026) : fenêtre sur ordinateur, feuille sur téléphone. L'aperçu quand le
-   navigateur sait le montrer ; le titre se change sur place ; « Mettre sur le site » pour toute pièce interne sauf
-   une vidéo, « Retirer du site » pour un document public. */
-let DOC_OUVERT = null;
+/* L'aperçu plein écran d'un document ou d'une vidéo (V2.5.0) : fond nuit, le titre et la position (« 2 / 4 »),
+   « Télécharger ↓ », « Retirer », fermer ; flèches et clavier (← →, Échap) sur ordinateur, glisser au téléphone
+   (mobile.js). Renommer (français et anglais), mettre sur le site ou le retirer du site restent ici. Word, Excel,
+   PowerPoint n'ont pas d'aperçu : le clic télécharge (actions.js). */
+let DOC_OUVERT = null, APERCU = null;
 const ecranEtroit = () => matchMedia("(max-width:1099px)").matches;
-function apercuDocument(d, etroit) {
-  const heic = /hei[cf]/i.test(d.type) || /\.hei[cf]$/i.test(d.fichier);
-  if (d.genre === "PDF") return etroit ? "" : `<iframe class="apercu" src="${d.url}" title="${esc(d.titre)}"></iframe>`;
-  if (d.genre === "Photo" && !heic) return `<img class="apercu-image" src="${d.url}" alt="">`;
-  if (d.genre === "Vidéo") return `<video class="apercu-video" src="${d.url}" controls playsinline preload="metadata"></video>`;
+function apercuDocument(d) {
+  if (d.genre === "PDF") return `<iframe class="ap-pdf" src="${d.url}" title="${esc(d.titre)}"></iframe>`;
+  if (d.genre === "Photo") return `<img class="ap-image" src="${d.url}" alt="${esc(d.titre)}">`;
+  if (d.genre === "Vidéo") return `<video class="ap-video" src="${d.url}" controls playsinline preload="metadata"></video>`;
   return "";
 }
-function fenetreDocument(origine, cle) {
-  const b = bienDe(S.bien), d = b && documentDe(b, origine, cle);
-  if (!d) return;
-  DOC_OUVERT = d;
-  const etroit = ecranEtroit(), apercu = apercuDocument(d, etroit);
-  const site = d.origine === "site" ? `<button type="button" class="btn btn-blanc" data-a="doc-depublier">Retirer du site</button>`
-    : d.genre !== "Vidéo" ? `<button type="button" class="btn btn-blanc" data-a="doc-publier">Mettre sur le site</button>` : "";
-  fenetre({
-    titre: `<input id="doc-titre" class="doc-titre" value="${esc(d.titre)}" aria-label="Titre" autocomplete="off" enterkeyhint="done">`,
-    sous: sousDocument(d), large: !etroit && !!apercu, cls: etroit ? "feuille doc-fenetre" : "doc-fenetre",
-    avant: apercu ? `<div class="doc-apercu">${apercu}</div>` : "",
-    pied: etroit
-      ? `<a class="btn" href="${d.url}" target="_blank" rel="noopener">Ouvrir</a>${site}<button type="button" class="btn btn-blanc" data-a="doc-renommer">Renommer</button><button type="button" class="btn btn-blanc doc-rouge" data-a="doc-retirer">Retirer</button>`
-      : `<button type="button" class="lien lien-rouge gauche" data-a="doc-retirer">Retirer</button>${site}<a class="btn" href="${d.telecharger}" download>Télécharger</a>`,
-  });
-  // Le titre ne prend pas le focus à l'ouverture : au doigt, le clavier ne s'ouvre qu'avec « Renommer ».
-  if (document.activeElement?.id === "doc-titre") document.activeElement.blur();
+// Ce que l'aperçu montre : les documents de la fiche qui en ont un (dans l'ordre des vignettes), ou ses vidéos.
+function elementsApercu(b, type) {
+  if (type === "video") return b.videos.map((v, k) => ({ v, k })).filter((x) => !lienVideo(x.v)).map((x) => String(x.k));
+  return [...b.pdf.map((x, k) => documentDe(b, "site", k)), ...(b.internes || []).map((p) => documentDe(b, "interne", p.fichier))]
+    .filter((d) => d && !sansApercu(d)).map((d) => d.origine + ":" + d.cle);
 }
-// Le titre changé sur place : enregistré en quittant le champ (ou par Entrée) ; vide ou inchangé, il revient.
-function enregistrerTitreDocument(champ) {
-  const d = DOC_OUVERT, slug = S.bien, titre = champ.value.trim();
-  if (!d) return;
-  if (!titre || titre === d.titre) { champ.value = d.titre; return; }
-  const avant = d.titre;
-  d.titre = titre;
-  agir(async () => {
-    try { return await (d.origine === "site" ? API.renommerDocument(slug, +d.cle + 1, titre) : API.renommerPiece(slug, d.fichier, titre)); }
-    catch (e) { d.titre = avant; const c = $("#doc-titre"); if (c) c.value = avant; throw e; }
-  }, (r) => { documentsApres(slug, r); fondre(".cote"); rendreGarder(); toast("Enregistré."); });
+function ouvrirApercu(type, cle, retour) {
+  const b = bienDe(S.bien);
+  if (!b) return;
+  const cles = elementsApercu(b, type), i = cles.indexOf(cle);
+  if (i < 0) return;
+  APERCU = { type, cles, i, renommer: false, retour: retour || APERCU?.retour || document.activeElement };
+  rendreApercu(true);
 }
+function rendreApercu(nouveau) {
+  const b = bienDe(S.bien), A_ = APERCU;
+  if (!b || !A_) return;
+  const cle = A_.cles[A_.i], n = A_.cles.length;
+  let titre, titreEn = null, media, telecharger, actions = "", retirer;
+  if (A_.type === "video") {
+    const v = b.videos[+cle];
+    if (!v) return fermer();
+    DOC_OUVERT = null;
+    titre = v.titre; titreEn = v.titreEn || "";
+    media = `<video class="ap-video" src="${urlVideo(v)}" controls playsinline preload="metadata"></video>`;
+    telecharger = urlVideo(v);
+    retirer = `data-a="retirer-video" data-v="${cle}"`;
+  } else {
+    const j = cle.indexOf(":"), d = documentDe(b, cle.slice(0, j), cle.slice(j + 1));
+    if (!d) return fermer();
+    DOC_OUVERT = d;
+    titre = d.titre;
+    if (d.origine === "site") titreEn = b.pdf[+d.cle]?.titreEn || "";
+    media = apercuDocument(d);
+    telecharger = d.telecharger;
+    actions = d.origine === "site" ? `<button type="button" class="ap-lien" data-a="doc-depublier">Retirer du site</button>`
+      : d.genre !== "Vidéo" ? `<button type="button" class="ap-lien" data-a="doc-publier">Mettre sur le site</button>` : "";
+    retirer = `data-a="doc-retirer"`;
+  }
+  const renommer = A_.renommer ? `<div class="ap-renommer"><label class="ap-champ"><span>Français</span><input class="saisie" id="ap-titre-fr" value="${esc(titre)}" autocomplete="off" enterkeyhint="done"></label>${titreEn != null
+    ? `<label class="ap-champ"><span>Anglais</span><input class="saisie" id="ap-titre-en" lang="en" value="${esc(titreEn)}" autocomplete="off" enterkeyhint="done"></label>` : ""}<button type="button" class="btn" data-a="ap-renommer-ok">Enregistrer</button></div>` : "";
+  const fleches = n > 1 ? `<button type="button" class="ap-fleche gauche" data-a="ap-pas" data-v="-1" aria-label="Précédent">←</button><button type="button" class="ap-fleche droite" data-a="ap-pas" data-v="1" aria-label="Suivant">→</button>` : "";
+  const v = $("#voile");
+  v.innerHTML = `<div class="apercu-plein" role="dialog" aria-modal="true" aria-labelledby="ap-titre">
+    <div class="ap-tete"><div class="ap-nom"><h2 id="ap-titre">${esc(titre)}</h2>${n > 1 ? `<span class="ap-pos num">${A_.i + 1} / ${n}</span>` : ""}</div>
+      <div class="ap-actions"><button type="button" class="ap-lien" data-a="ap-renommer" aria-expanded="${A_.renommer}">Renommer</button>${actions}<button type="button" class="ap-lien ap-rouge" ${retirer}>Retirer</button><a class="btn ap-telecharger" href="${telecharger}" download>Télécharger ↓</a></div><button type="button" class="ap-fermer" data-a="fermer" aria-label="Fermer">×</button></div>
+    ${renommer}<div class="ap-corps">${media}${fleches}</div></div>`;
+  v.hidden = false;
+  if (nouveau) anim(v, { opacity: [0, 1] }, { duration: 0.18, ease: "easeOut" });
+  else anim("#voile .ap-corps > :first-child", { opacity: [0.4, 1] }, { duration: 0.2, ease: "easeOut" });
+  fermerMenu();
+  (A_.renommer ? $("#ap-titre-fr") : $("#voile .ap-fermer")).focus();
+}
+// Renommer depuis l'aperçu : le français, et l'anglais à côté pour un document du site ou une vidéo (gardé tel quel).
+function enregistrerRenommer() {
+  const b = bienDe(S.bien), A_ = APERCU, slug = S.bien;
+  if (!b || !A_) return;
+  const fr = $("#ap-titre-fr")?.value.trim() || "", champEn = $("#ap-titre-en"), en = champEn ? champEn.value.trim() : null;
+  const cle = A_.cles[A_.i];
+  const finir = (r) => { documentsApres(slug, r); if (APERCU) { APERCU.renommer = false; rendreApercu(); } fondre(".cote"); rendreGarder(); toast("Enregistré."); };
+  if (A_.type === "video") {
+    const v = b.videos[+cle];
+    if (!fr || (fr === v.titre && (en == null || en === (v.titreEn || "")))) { A_.renommer = false; return rendreApercu(); }
+    return agir(() => API.renommerVideo(slug, +cle + 1, fr, en != null && en !== (v.titreEn || "") ? en : undefined), finir);
+  }
+  const d = DOC_OUVERT;
+  if (!d) return;
+  const enAvant = d.origine === "site" ? b.pdf[+d.cle]?.titreEn || "" : null;
+  if (!fr || (fr === d.titre && (en == null || en === enAvant))) { A_.renommer = false; return rendreApercu(); }
+  agir(() => d.origine === "site" ? API.renommerDocument(slug, +d.cle + 1, fr, en != null && en !== enAvant ? en : undefined) : API.renommerPiece(slug, d.fichier, fr), finir);
+}
+
+/* « PDF ↓ » en tête de fiche : les quatre fiches, en français et en anglais, avec coordonnées ou anonymes. Un menu
+   sous le bouton sur ordinateur, une feuille sur téléphone. Chaque tuile montre une page miniature : la photo de
+   couverture, et le bandeau du logo pour la version avec coordonnées. */
+function contenuPdf(b) {
+  const p = b.photos[0], couv = p ? (p.vignette || p.src) : "";
+  const tuile = (langue, version) => `<a class="pdf-tuile" href="${lienPdf(b, version, langue)}" download data-a="pdf-prepare"><span class="pdf-page" aria-hidden="true">${version === "marque"
+    ? `<span class="pdf-bandeau"><img src="images/65c68ba9c5c43c52f3496be5_logo-dark-mode-${b.site}.svg" alt=""></span>` : ""}<span class="pdf-couv"${couv ? ` style="background-image:url('${couv}')"` : ""}></span><i></i><i></i><i></i></span><span class="pdf-lib">${version === "marque" ? "Avec coordonnées" : "Anonyme"}</span></a>`;
+  const bloc = (langue, code, nom) => `<div class="pdf-bloc" lang="${langue}"><div class="pdf-langue"><span class="pdf-code">${code}</span><span lang="fr">${nom}</span></div><div class="pdf-tuiles">${tuile(langue, "marque")}${tuile(langue, "anonyme")}</div></div>`;
+  return bloc("fr", "FR", "Français") + bloc("en", "EN", "Anglais");
+}
+let MENU_PDF = null;
+function fermerMenuPdf(rendreFocus) {
+  if (!MENU_PDF) return;
+  const { m, bouton } = MENU_PDF;
+  MENU_PDF = null; m.remove();
+  bouton.setAttribute("aria-expanded", "false");
+  if (rendreFocus && bouton.isConnected) bouton.focus();
+}
+function menuPdf(bouton) {
+  const b = bienDe(S.bien);
+  if (!b) return;
+  if (MENU_PDF) return fermerMenuPdf(true);
+  if (ecranEtroit()) return fenetre({ titre: "Fiche PDF", sous: b.titre, cls: "feuille fenetre-pdf", corps: `<div class="c4 pdf-blocs">${contenuPdf(b)}</div>`,
+    pied: `<button type="button" class="btn btn-blanc" data-a="fermer">Fermer</button>` });
+  const m = document.createElement("div");
+  m.className = "menu-pdf"; m.setAttribute("role", "dialog"); m.setAttribute("aria-labelledby", "menu-pdf-titre");
+  m.innerHTML = `<div class="menu-pdf-tete"><b id="menu-pdf-titre">Fiche PDF</b><span class="sous">${esc(b.titre)}</span></div><div class="pdf-blocs">${contenuPdf(b)}</div>`;
+  document.body.append(m);
+  MENU_PDF = { m, bouton };
+  placerMenuPdf();
+  bouton.setAttribute("aria-expanded", "true");
+  anim(m, { opacity: [0, 1], scale: [0.97, 1], y: [-6, 0] }, { duration: 0.2, ease: [0.22, 0.61, 0.36, 1] });
+  m.querySelector("a").focus();
+}
+document.addEventListener("click", (e) => { if (MENU_PDF && !MENU_PDF.m.contains(e.target) && !e.target.closest("#pdf-bouton")) fermerMenuPdf(); }, true);
+document.addEventListener("keydown", (e) => {
+  if (!MENU_PDF) return;
+  if (e.key === "Escape") { e.stopImmediatePropagation(); fermerMenuPdf(true); return; }
+  // Tab au-delà du premier ou du dernier lien ferme le menu et rend le focus au bouton.
+  if (e.key === "Tab") { const l = [...MENU_PDF.m.querySelectorAll("a")], i = l.indexOf(document.activeElement);
+    if ((e.shiftKey && i === 0) || (!e.shiftKey && i === l.length - 1)) { e.preventDefault(); fermerMenuPdf(true); } }
+}, true);
+addEventListener("resize", () => fermerMenuPdf());
+// Un défilement déplace le menu avec le bouton ; il se ferme quand le bouton sort de l'écran. Le fermer au premier
+// défilement le refermait aussitôt ouvert quand le clic venait de faire défiler la page jusqu'au bouton.
+function placerMenuPdf() {
+  if (!MENU_PDF) return;
+  const { m, bouton } = MENU_PDF, r = bouton.getBoundingClientRect();
+  if (!bouton.isConnected || r.bottom < 0 || r.top > innerHeight) return fermerMenuPdf();
+  m.style.top = r.bottom + 8 + "px";
+  // Aligné sur le bord droit du bouton : le menu ne dépasse pas de la page.
+  m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + "px";
+}
+document.addEventListener("scroll", placerMenuPdf, true);

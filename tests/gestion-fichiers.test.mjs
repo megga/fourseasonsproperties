@@ -70,8 +70,19 @@ r = await appel("PUT", `${COLOGNY}/legendes`, { legendes: { [f2]: "" } });
 a = annonce(COLOGNY);
 cas("vidée, elle reprend « titre, photo n »", r.status === 200 && a.photos[1][1] === `${a.titre}, photo 2` && a.en.photos[1] === `${a.en.titre}, photo 2`);
 cas("rien de changé est refusé", (await appel("PUT", `${COLOGNY}/legendes`, { legendes: { [f1]: "Le salon face au lac" } })).status === 400);
+gemini.appels.length = 0;
+r = await appel("PUT", `${COLOGNY}/legendes`, { legendesEn: { [f1]: "The drawing room" } });
+a = annonce(COLOGNY);
+cas("une légende anglaise seule se prend telle quelle, sans traduction",
+  r.status === 200 && gemini.appels.length === 0 && a.en.photos[0] === "The drawing room" && a.photos[0][1] === "Le salon face au lac");
+r = await appel("PUT", `${COLOGNY}/legendes`, { legendes: { [f1]: "Le grand salon", [f2]: "La terrasse" }, legendesEn: { [f1]: "The great room" } });
+a = annonce(COLOGNY);
+cas("français et anglais ensemble : l'anglais donné n'est pas retraduit, l'autre l'est",
+  r.status === 200 && a.photos[0][1] === "Le grand salon" && a.en.photos[0] === "The great room" && a.en.photos[1] === "EN: La terrasse"
+  && JSON.stringify(gemini.appels.at(-1).description) === JSON.stringify([["liste", ["La terrasse"]]]));
+cas("une légende anglaise d'une photo inconnue est refusée", (await appel("PUT", `${COLOGNY}/legendes`, { legendesEn: { "autre.jpg": "X" } })).status === 400);
 gemini.panne = true;
-cas("traduction en panne : rien n'est écrit", (await appel("PUT", `${COLOGNY}/legendes`, { legendes: { [f1]: "Autre" } })).status === 502 && annonce(COLOGNY).photos[0][1] === "Le salon face au lac");
+cas("traduction en panne : rien n'est écrit", (await appel("PUT", `${COLOGNY}/legendes`, { legendes: { [f1]: "Autre" } })).status === 502 && annonce(COLOGNY).photos[0][1] === "Le grand salon");
 
 console.log("Une annonce masquée");
 gemini.panne = false;
@@ -257,6 +268,20 @@ cas("puis revient, privée", r.status === 200 && gh.donnees().annonces.find((x) 
     && (await surSite(`/documents/${fPdfInterne}`)).status === 404);
   rep = await brut("GET", `/gestion/documents/${fDocx}`);
   cas("l'aperçu de la gestion : un Word se télécharge", rep.status === 200 && rep.headers.get("Content-Type") === deposees.docx.type && rep.headers.get("Content-Disposition").startsWith("attachment"));
+  R2.objets.set("videos/essai-video.mp4", { octets: new TextEncoder().encode("0123456789"), type: "video/quicktime" });
+  rep = await brut("GET", "/gestion/videos/essai-video.mp4");
+  cas("une vidéo se sert entière à la gestion, son type suit l'extension, sans devinette",
+    rep.status === 200 && rep.headers.get("Content-Type") === "video/mp4" && rep.headers.get("Accept-Ranges") === "bytes"
+    && rep.headers.get("X-Content-Type-Options") === "nosniff" && rep.headers.get("Cache-Control").startsWith("private") && (await rep.text()) === "0123456789");
+  rep = await brut("GET", "/gestion/videos/essai-video.mp4", { entetes: { Range: "bytes=2-5" } });
+  cas("une vidéo se sert par morceaux (Range) : 206 et Content-Range",
+    rep.status === 206 && rep.headers.get("Content-Range") === "bytes 2-5/10" && (await rep.text()) === "2345");
+  R2.objets.set("videos/essai-video.mov", { octets: new TextEncoder().encode("0123"), type: "text/html" });
+  R2.objets.set("videos/essai-video.html", { octets: new TextEncoder().encode("<p>"), type: "text/html" });
+  cas("une vidéo .mov se sert en video/quicktime, quel que soit le type déposé",
+    (await brut("GET", "/gestion/videos/essai-video.mov")).headers.get("Content-Type") === "video/quicktime");
+  cas("un nom qui n'est pas une vidéo ne se sert pas (404)", (await brut("GET", "/gestion/videos/essai-video.html")).status === 404);
+  cas("une vidéo hors de « videos/ » ne se sert pas", (await brut("GET", `/gestion/videos/..%2Finterne%2F${BIEN}%2F${fPdfInterne}`)).status === 404);
   rep = await brut("GET", `/gestion/documents/${fJpg}`);
   cas("l'aperçu de la gestion : une photo s'affiche", rep.status === 200 && rep.headers.get("Content-Type") === "image/jpeg" && rep.headers.get("Content-Disposition").startsWith("inline"));
 
@@ -266,6 +291,31 @@ cas("puis revient, privée", r.status === 200 && gh.donnees().annonces.find((x) 
   a = annonceDe();
   cas("le titre change, l'anglais est retraduit", d.status === 200 && a.documents[nDocx - 1][1] === "Bail de 2026" && a.en.documents[nDocx - 1] === "EN: Bail de 2026" && d.corps.annonce.documents[nDocx - 1][1] === "Bail de 2026");
   cas("un numéro absent est refusé", (await brut("PUT", `${API}/documents`, { corps: JSON.stringify({ numero: 99, titre: "X" }) })).status === 400);
+  gemini.appels.length = 0;
+  d = await jsonDe(await brut("PUT", `${API}/documents`, { corps: JSON.stringify({ numero: nDocx, titreEn: "2026 lease" }) }));
+  a = annonceDe();
+  cas("le titre anglais seul se prend tel quel, sans traduction",
+    d.status === 200 && gemini.appels.length === 0 && a.en.documents[nDocx - 1] === "2026 lease" && a.documents[nDocx - 1][1] === "Bail de 2026");
+  d = await jsonDe(await brut("PUT", `${API}/documents`, { corps: JSON.stringify({ numero: nDocx, titre: "Bail signé", titreEn: "Signed lease" }) }));
+  a = annonceDe();
+  cas("les deux titres ensemble : l'anglais n'est pas retraduit",
+    d.status === 200 && gemini.appels.length === 0 && a.documents[nDocx - 1][1] === "Bail signé" && a.en.documents[nDocx - 1] === "Signed lease");
+  cas("un titre anglais vide est refusé", (await brut("PUT", `${API}/documents`, { corps: JSON.stringify({ numero: nDocx, titreEn: " " }) })).status === 400);
+  d = await jsonDe(await brut("PUT", `${API}/documents`, { corps: JSON.stringify({ numero: nDocx, titre: "Bail de 2026" }) }));
+  cas("le français seul se retraduit encore", d.status === 200 && annonceDe().en.documents[nDocx - 1] === "EN: Bail de 2026");
+
+  console.log("Vidéos : renommer");
+  d = await jsonDe(await brut("POST", `${API}/videos`, { corps: JSON.stringify({ lien: "https://www.youtube.com/watch?v=essai123", titre: "Visite" }) }));
+  const nVideo = (annonceDe().videos || []).length;
+  cas("une vidéo par lien s'inscrit", d.status === 201 && nVideo > 0);
+  gemini.appels.length = 0;
+  d = await jsonDe(await brut("PUT", `${API}/videos`, { entetes: { "Content-Type": "application/json" }, corps: JSON.stringify({ numero: nVideo, titreEn: "Guided tour" }) }));
+  a = annonceDe();
+  cas("le titre anglais d'une vidéo se prend tel quel", d.status === 200 && gemini.appels.length === 0 && a.en.videos[nVideo - 1] === "Guided tour" && a.videos[nVideo - 1][1] === "Visite");
+  d = await jsonDe(await brut("PUT", `${API}/videos`, { entetes: { "Content-Type": "application/json" }, corps: JSON.stringify({ numero: nVideo, titre: "Visite du jardin" }) }));
+  a = annonceDe();
+  cas("le titre français d'une vidéo se traduit", d.status === 200 && a.videos[nVideo - 1][1] === "Visite du jardin" && a.en.videos[nVideo - 1] === "EN: Visite du jardin");
+  cas("une vidéo absente est refusée", (await brut("PUT", `${API}/videos`, { entetes: { "Content-Type": "application/json" }, corps: JSON.stringify({ numero: 99, titre: "X" }) })).status === 400);
 
   console.log("Documents : ramener en interne");
   d = await jsonDe(await brut("POST", `${API}/documents/${nDocx}/interne`));

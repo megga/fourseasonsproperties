@@ -92,7 +92,7 @@ const blocsEn = (d) => Array.isArray(d) ? d : [];
 function bienDepuis(a, prive = {}, mdp = "") {
   const site = siteDe(a);
   const prix = String(a.prix || "");
-  const photos = (a.photos || []).map(([f, legende], i) => ({ id: f, src: "images/" + encodeURIComponent(f), vignette: i === 0 && a.carte ? "images/" + encodeURIComponent(a.carte) : null, legende: legende || "" }));
+  const photos = (a.photos || []).map(([f, legende], i) => ({ id: f, src: "images/" + encodeURIComponent(f), vignette: i === 0 && a.carte ? "images/" + encodeURIComponent(a.carte) : null, legende: legende || "", legendeEn: a.en?.photos?.[i] || "" }));
   return {
     slug: a.slug, site, titre: a.titre || "", commune: a.localite || "", quartier: detail(a, "Quartier"), adresse: a.adresse || "",
     type: a.categorie || "", transaction: a.transaction === "location" ? "location" : "vente",
@@ -100,13 +100,18 @@ function bienDepuis(a, prive = {}, mdp = "") {
     devise: /^(EUR|AED)/.exec(prix)?.[1] || (/^CHF/.test(prix) ? "CHF" : DEVISE_SITE[site]),
     periode: /\/(mois|semaine|jour|an)/.exec(prix)?.[1] || "",
     ref: a.reference || "", accroche: a.accroche || "", description: Array.isArray(a.description) ? a.description : [],
-    en: { titre: a.en?.titre || "", accroche: a.en?.accroche || "", description: blocsEn(a.en?.description) },
+    // L'anglais de l'annonce (fiche bilingue, V2.5.0) : ses textes, l'origine de chaque passage (« auto » traduit,
+    // « main » écrit à la main) et les passages écrits à la main dont le français a changé depuis (`revoir`).
+    en: { titre: a.en?.titre || "", accroche: a.en?.accroche || "", description: blocsEn(a.en?.description),
+      origine: a.en?.origine || {}, revoir: a.en?.revoir || {} },
+    langueOrigine: a.langueOrigine === "en" ? "en" : "fr",
     surface: nombre(detail(a, "Surface habitable")), terrain: nombre(detail(a, "Surface du terrain")), pieces: nombre(detail(a, "Pièces")),
     chambres: nombre(detail(a, "Chambres")), sdb: nombre(detail(a, "Salles de bains")), parkings: nombre(detail(a, "Parkings", "Places de parc")),
     photos,
     // Un document public : [fichier, titre, genre] (« PDF », « Photo », « Word »…) ; sans genre, il suit l'extension (vues.js).
-    pdf: (a.documents || []).map(([fichier, titre, genre]) => ({ fichier, titre: titre || "Documentation", genre: genre || "" })),
-    videos: (a.videos || []).map(([fichier, titre]) => ({ fichier, titre: titre || "Vidéo" })),
+    // Le titre anglais d'un document ou d'une vidéo est à la même place dans en.documents, en.videos.
+    pdf: (a.documents || []).map(([fichier, titre, genre], i) => ({ fichier, titre: titre || "Documentation", genre: genre || "", titreEn: a.en?.documents?.[i] || "" })),
+    videos: (a.videos || []).map(([fichier, titre], i) => ({ fichier, titre: titre || "Vidéo", titreEn: a.en?.videos?.[i] || "" })),
     proprietaire: { nom: "", tel: "", email: "", adresse: "", note: "", ...(prive.proprietaire || {}), ...(prive.proprietaire?.telephone ? { tel: prive.proprietaire.telephone } : {}) },
     partage: { mode: "direct", agence: "", agent: "", ...(prive.partage || {}) },
     commission: prive.commission ?? null,

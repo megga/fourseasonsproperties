@@ -185,6 +185,28 @@ cas("une traduction en panne : rien n'est créé, la gestion le dit", res.status
 gemini.panne = false;
 res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: FRANCAIS }, e: env({ GEMINI_API_KEY: "" }) });
 cas("sans clé de traduction : message clair, rien de créé", res.status === 502 && /pas réglée/.test(res.corps.erreur) && gh.commits.length === 0);
+// Une annonce qui naît en anglais (Greg, 10.12.2026) : l'anglais reçu est « main », le français se traduit de l'anglais.
+gh = fauxGithub(RACINE);
+gemini.appels.length = 0;
+gemini.sens.length = 0;
+// L'adresse vient de l'écran, en français, quelle que soit la langue d'origine : elle se traduit vers l'anglais.
+const ANGLAISE = { ...FRANCAIS, langueOrigine: "en", titre: NOUVELLE.en.titre, accroche: NOUVELLE.en.accroche, adresse: NOUVELLE.adresse, description: NOUVELLE.en.description };
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: ANGLAISE } });
+traduite = gh.donnees().annonces.find((a) => a.slug === res.corps.annonce?.slug);
+cas("créée en anglais : l'anglais reçu reste tel quel, le français se traduit de l'anglais",
+  res.status === 201 && gemini.sens.join() === "en-fr,fr-en" && !("adresse" in gemini.appels[0]) && traduite.langueOrigine === "en"
+  && traduite.en.titre === NOUVELLE.en.titre && traduite.titre === "FR: " + NOUVELLE.en.titre
+  && traduite.description[2][1].join("|") === "FR: Pool|FR: Lake view" && traduite.en.description[0] === "First paragraph.");
+cas("créée en anglais : l'adresse reste française et se traduit vers l'anglais",
+  traduite.adresse === NOUVELLE.adresse && traduite.en.adresse === "EN: " + NOUVELLE.adresse);
+cas("créée en anglais : tout l'anglais est « main »", traduite.en.origine?.titre === "main" && traduite.en.origine.accroche === "main"
+  && traduite.en.origine.description.join() === "main,main,main" && !traduite.en.revoir && res.corps.annonce.en.origine.titre === "main");
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...ANGLAISE, langueOrigine: "de" } } });
+cas("une langue d'origine inconnue est refusée", res.status === 400);
+gh = fauxGithub(RACINE);
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: FRANCAIS } });
+traduite = gh.donnees().annonces.find((a) => a.slug === res.corps.annonce?.slug);
+cas("créée en français : pas de langue d'origine écrite, tout est « auto »", res.status === 201 && !("langueOrigine" in traduite) && !traduite.en.origine);
 gh = fauxGithub(RACINE);
 // Une commune de Suisse que le site ne connaît pas encore : la première annonce la crée.
 console.log("\ncommunes nouvelles :");
