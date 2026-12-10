@@ -239,7 +239,10 @@ export async function actions(request, env, route, config, session, github, atte
     let r;
     try {
       r = s
-        ? await fetch(`${s.base}/site/${s.client}/fiche-pdf?${new URLSearchParams(demande)}`, { headers: { authorization: `Bearer ${s.cle}` }, redirect: "manual" })
+        // Le compte dans un en-tête : jamais d'adresse e-mail dans l'URL, qui finit dans les journaux.
+        ? await fetch(`${s.base}/site/${s.client}/fiche-pdf?${new URLSearchParams({ slug, langue: demande.langue, version: demande.version })}`, {
+          headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": demande.compte }, redirect: "manual",
+        })
         : await env.ALIX.fetch("https://fourseasons-alix/fiche-pdf", {
           method: "POST",
           headers: { Authorization: `Bearer ${env.GESTION_ALIX_CLE}`, "Content-Type": "application/json" },

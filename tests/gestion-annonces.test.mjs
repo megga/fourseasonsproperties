@@ -659,10 +659,10 @@ console.log("\n— PDF à télécharger —");
     r = await pdf("?langue=en", env({ ...SOCLE, ALIX }));
     const v = vers[0];
     cas("avec le socle réglé, le PDF vient du socle, pas de l'ancien Worker", r.status === 200 && (await r.text()) === "%PDF-1.7 socle" && appels.length === 3);
-    cas("la porte reçoit la clé du site, le client, l'annonce, la langue et le compte du courtier",
+    cas("la porte reçoit la clé du site, le client, l'annonce, la langue, et le compte du courtier dans un en-tête, jamais dans l'adresse",
       v.url.pathname === "/site/four-seasons-properties/fiche-pdf" && v.init.headers.authorization === `Bearer ${"c".repeat(40)}`
       && v.url.searchParams.get("slug") === COLOGNY && v.url.searchParams.get("langue") === "en" && v.url.searchParams.get("version") === "marque"
-      && v.url.searchParams.get("compte") === "lea@fourseasonsproperties.ch" && v.init.redirect === "manual");
+      && v.init.headers["x-gestion-compte"] === "lea@fourseasonsproperties.ch" && !v.url.search.includes("@") && !v.url.searchParams.has("compte") && v.init.redirect === "manual");
     cas("le nom du fichier suit celui du socle", /filename="demeure-en\.pdf"/.test(r.headers.get("content-disposition")));
   } finally { globalThis.fetch = vrai; }
 }
