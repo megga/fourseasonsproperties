@@ -270,12 +270,17 @@ cas("puis revient, privée", r.status === 200 && gh.donnees().annonces.find((x) 
   cas("l'aperçu de la gestion : un Word se télécharge", rep.status === 200 && rep.headers.get("Content-Type") === deposees.docx.type && rep.headers.get("Content-Disposition").startsWith("attachment"));
   R2.objets.set("videos/essai-video.mp4", { octets: new TextEncoder().encode("0123456789"), type: "video/quicktime" });
   rep = await brut("GET", "/gestion/videos/essai-video.mp4");
-  cas("une vidéo se sert entière à la gestion, avec son type et sans devinette",
-    rep.status === 200 && rep.headers.get("Content-Type") === "video/quicktime" && rep.headers.get("Accept-Ranges") === "bytes"
+  cas("une vidéo se sert entière à la gestion, son type suit l'extension, sans devinette",
+    rep.status === 200 && rep.headers.get("Content-Type") === "video/mp4" && rep.headers.get("Accept-Ranges") === "bytes"
     && rep.headers.get("X-Content-Type-Options") === "nosniff" && rep.headers.get("Cache-Control").startsWith("private") && (await rep.text()) === "0123456789");
   rep = await brut("GET", "/gestion/videos/essai-video.mp4", { entetes: { Range: "bytes=2-5" } });
   cas("une vidéo se sert par morceaux (Range) : 206 et Content-Range",
     rep.status === 206 && rep.headers.get("Content-Range") === "bytes 2-5/10" && (await rep.text()) === "2345");
+  R2.objets.set("videos/essai-video.mov", { octets: new TextEncoder().encode("0123"), type: "text/html" });
+  R2.objets.set("videos/essai-video.html", { octets: new TextEncoder().encode("<p>"), type: "text/html" });
+  cas("une vidéo .mov se sert en video/quicktime, quel que soit le type déposé",
+    (await brut("GET", "/gestion/videos/essai-video.mov")).headers.get("Content-Type") === "video/quicktime");
+  cas("un nom qui n'est pas une vidéo ne se sert pas (404)", (await brut("GET", "/gestion/videos/essai-video.html")).status === 404);
   cas("une vidéo hors de « videos/ » ne se sert pas", (await brut("GET", `/gestion/videos/..%2Finterne%2F${BIEN}%2F${fPdfInterne}`)).status === 404);
   rep = await brut("GET", `/gestion/documents/${fJpg}`);
   cas("l'aperçu de la gestion : une photo s'affiche", rep.status === 200 && rep.headers.get("Content-Type") === "image/jpeg" && rep.headers.get("Content-Disposition").startsWith("inline"));

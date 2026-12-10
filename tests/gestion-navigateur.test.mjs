@@ -311,6 +311,21 @@ try {
     cas("la fiche anonyme en anglais arrive en fichier, le menu se ferme", octets.subarray(0, 5).toString() === "%PDF-" && octets.length > 20000
       && pdfsComposes.at(-1).version === "anonyme" && pdfsComposes.at(-1).langue === "en" && await page.locator(".menu-pdf").count() === 0);
     cas("la fin du téléchargement est dite", await toast("PDF téléchargé"));
+    // Rouvrir « PDF ↓ » et recliquer pendant la préparation ne lance pas un second PDF.
+    let demandes = 0, lacher;
+    const retenu = new Promise((r) => { lacher = r; });
+    await page.route(`**/api/gestion/annonces/${slug}/pdf?*`, async (route) => { demandes++; await retenu; return route.continue(); });
+    const fin = page.waitForEvent("download", { timeout: 60000 });
+    await page.click("#pdf-bouton");
+    await page.click(".menu-pdf a.pdf-tuile >> nth=2");
+    await page.click("#pdf-bouton");
+    await page.click(".menu-pdf a.pdf-tuile >> nth=2");
+    await page.waitForTimeout(300);
+    lacher();
+    await fin;
+    cas("un second clic pendant la préparation ne relance pas le PDF", demandes === 1);
+    await page.unroute(`**/api/gestion/annonces/${slug}/pdf?*`);
+    await toast("PDF téléchargé");
     socleEnPanne = true;
     await page.click("#pdf-bouton");
     await page.click(".menu-pdf a.pdf-tuile >> nth=0");
@@ -352,8 +367,30 @@ try {
     await toast("Enregistré");
     page.off("request", surPut);
     const champs = corps.at(-1)?.champs || {};
-    cas("l'enregistrement envoie `en` seul (titre, accroche, description)", Object.keys(champs).join() === "en"
-      && champs.en.titre === "A light-filled home, rewritten by hand" && Array.isArray(champs.en.description) && champs.en.description.length === b.blocs && "accroche" in champs.en);
+    cas("le titre anglais seul changé : `en` n'envoie que le titre", Object.keys(champs).join() === "en"
+      && Object.keys(champs.en).join() === "titre" && champs.en.titre === "A light-filled home, rewritten by hand");
+    // L'accroche suit la première phrase de la description anglaise : envoyée seulement quand celle-ci change.
+    const [k0, k1] = await page.evaluate((x) => { const d = bienDe(x).en.description, p = d.findIndex((e) => typeof e === "string" && e.trim());
+      return [p, d.findIndex((e, k) => k > p && typeof e === "string")]; }, slug);
+    const enregistrerEn = async (k, texte) => {
+      await page.click('.pres-actions [data-a="modifier"]');
+      await page.waitForSelector("#voile .blocs-en");
+      const n = corps.length;
+      page.on("request", surPut);
+      await page.fill(`#voile .blocs-en [data-c="bloc.${k}"]`, texte);
+      await page.click("#form-ok");
+      await page.waitForFunction(() => !document.querySelector("#voile .blocs-en"));
+      page.off("request", surPut);
+      return corps.length > n ? corps.at(-1).champs.en : null;
+    };
+    if (k1 > 0) {
+      const sansAccroche = await enregistrerEn(k1, "A later paragraph, changed by hand.");
+      cas("un bloc après la première phrase changé : la description part, pas l'accroche", !!sansAccroche
+        && Array.isArray(sansAccroche.description) && !("accroche" in sansAccroche) && !("titre" in sansAccroche));
+    }
+    const avecAccroche = await enregistrerEn(k0, "A brand new opening sentence for the English listing. The rest follows.");
+    cas("la première phrase changée : l'accroche part avec la description", !!avecAccroche
+      && avecAccroche.accroche === "A brand new opening sentence for the English listing." && Array.isArray(avecAccroche.description));
     cas("l'anglais change, le français reste", donnees().annonces.find((a) => a.slug === slug).en.titre === "A light-filled home, rewritten by hand"
       && donnees().annonces.find((a) => a.slug === slug).titre === b.fr);
 

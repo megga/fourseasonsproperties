@@ -27,6 +27,8 @@ const fichiersPhotos = (b) => b.photos.map((p) => p.id);
 // Le serveur reçoit la liste qu'il connaît (`confirmees`) et la nouvelle. Si un envoi échoue, les photos reviennent à
 // celles du serveur et les gestes qui attendaient derrière lui sur ce bien ne partent pas : ils avaient été faits sur
 // l'écran refusé (relecture du 22.11.2026).
+// Les PDF en préparation, par lien (bien, version, langue) : un second clic n'en lance pas un autre.
+const PDF_EN_COURS = new Set();
 const confirmees = new Map(), enAttente = new Map(), voulues = new Map(), echecs = new Map();
 function redessinerPhotos(slug) {
   if (S.bien !== slug) return;
@@ -99,8 +101,10 @@ const A = {
     // Choisi dans le menu « PDF ↓ » (ou sa feuille) : le menu se ferme, le PDF se prépare.
     if (el.closest(".menu-pdf")) fermerMenuPdf(true);
     if (el.closest("#voile .fenetre-pdf")) fermer();
-    if (el.dataset.enCours) return;
-    el.dataset.enCours = "1";
+    // Le menu ou la feuille vient de se fermer : le verrou tient au PDF demandé (bien, version, langue), pas à la tuile.
+    const cle = el.getAttribute("href");
+    if (PDF_EN_COURS.has(cle)) return;
+    PDF_EN_COURS.add(cle);
     toast("Le PDF se prépare, comptez une dizaine de secondes.");
     fetch(el.getAttribute("href"), { credentials: "same-origin" }).then(async (r) => {
       if (r.status === 401) { location.href = "/gestion/connexion"; return; }
@@ -112,7 +116,7 @@ const A = {
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       toast("PDF téléchargé.");
-    }).catch((x) => toast(x.message)).finally(() => { delete el.dataset.enCours; });
+    }).catch((x) => toast(x.message)).finally(() => { PDF_EN_COURS.delete(cle); });
   },
   groupe: (v) => { S.groupe = v; rendre(); },
   affichage: (v) => { S.affichage = v; rendre(); },

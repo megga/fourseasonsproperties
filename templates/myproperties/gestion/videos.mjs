@@ -28,6 +28,12 @@ const TYPES_VIDEO = { "video/mp4": "mp4", "video/quicktime": "mov", "video/x-m4v
 const hasard = () => Array.from(crypto.getRandomValues(new Uint8Array(3)), (o) => o.toString(16).padStart(2, "0")).join("");
 const FICHIER = /^[a-z0-9-]+\.(mp4|mov|m4v|webm)$/;
 
+/** Le type d'une vidéo déposée, d'après son nom (toujours posé ici, extension comprise) ; null pour tout autre nom. */
+export function typeDeVideo(nom) {
+  const m = FICHIER.exec(String(nom ?? ""));
+  return m ? Object.keys(TYPES_VIDEO).find((t) => TYPES_VIDEO[t] === m[1]) : null;
+}
+
 const propre = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /** Un lien de vidéo acceptable : https, sans identifiants. */

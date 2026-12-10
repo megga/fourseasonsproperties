@@ -323,6 +323,60 @@ console.log("\n— fiche bilingue —");
   r = await modifier(lea.cookie, deLea.slug, d.sha, { accroche: "Accroche d'Alix.", en: { accroche: "Alix's hook." } });
   a = lire();
   cas("l'anglais d'Alix est « main », sans traduction", r.status === 200 && gemini.appels.length === 0 && a.en.accroche === "Alix's hook." && a.en.origine.accroche === "main");
+
+  // Un paragraphe inséré juste avant un bloc « main » retouché : le retouché garde son anglais, l'inséré se traduit.
+  gh = fauxGithub();
+  d = await donnees(lea.cookie);
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { en: { description: en0.map((b, i) => (i === p0 ? "Written by hand." : b)) } });
+  d = await donnees(lea.cookie);
+  gemini.appels.length = 0;
+  const insere = "Une piscine chauffée prolonge la terrasse plein sud.";
+  const retouche = fr0[p0] + " Retouché.";
+  const fr3 = [...fr0.slice(0, p0), insere, retouche, ...fr0.slice(p0 + 1)];
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { description: fr3 });
+  a = lire();
+  cas("bloc inséré avant un « main » retouché : l'inséré se traduit, le retouché garde son anglais et passe à revoir",
+    r.status === 200 && gemini.appels.length === 1 && JSON.stringify(gemini.appels[0].description) === JSON.stringify([insere])
+    && a.en.description[p0] === "EN: " + insere && a.en.origine.description[p0] === "auto"
+    && a.en.description[p0 + 1] === "Written by hand." && a.en.origine.description[p0 + 1] === "main"
+    && JSON.stringify(a.en.revoir?.description) === JSON.stringify([p0 + 1]));
+
+  // L'accroche anglaise que l'écran envoie : la première phrase de la description anglaise, pas une saisie à la main.
+  gh = fauxGithub();
+  d = await donnees(lea.cookie);
+  const enBase = d.annonces.find((x) => x.slug === deLea.slug).en;
+  const premierePhrase = (blocs) => {
+    const t = String((blocs.find((b) => typeof b === "string" && b.trim()) ?? "")).replace(/\s+/g, " ").trim();
+    return (/^.{20,}?[.!?…](?=\s+[«"A-ZÀ-ÖØ-Þ]|$)/.exec(t) || [t])[0];
+  };
+  const accrocheEcran = premierePhrase(enBase.description);
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { en: { titre: "Only the title", accroche: accrocheEcran, description: enBase.description } });
+  a = lire();
+  cas("l'accroche qui suit la description anglaise n'est pas « main »",
+    r.status === 200 && accrocheEcran !== enBase.accroche && a.en.titre === "Only the title" && a.en.origine?.titre === "main"
+    && a.en.origine.accroche === "auto" && !a.en.revoir);
+  d = await donnees(lea.cookie);
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { accroche: "Une accroche française revue." });
+  a = lire();
+  cas("puis le français de l'accroche change : elle se retraduit, rien à revoir",
+    r.status === 200 && a.en.accroche === "EN: Une accroche française revue." && !a.en.revoir);
+
+  // Retraduire borne le titre anglais comme l'enregistrement (140 caractères).
+  gh = fauxGithub();
+  d = await donnees(lea.cookie);
+  const long = "Villa ".repeat(23).trim();
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { titre: long, en: { titre: "Hand" } });
+  r = await anglais(lea.cookie, deLea.slug, "traduire", { passages: ["titre"] });
+  a = lire();
+  cas("retraduire borne le titre anglais à 140 caractères",
+    long.length <= 140 && ("EN: " + long).length > 140 && r.status === 200 && a.en.titre.length <= 140 && a.en.titre.startsWith("EN: Villa"));
+
+  // Une description de plus de 200 blocs est refusée, sans traduction.
+  gemini.appels.length = 0;
+  d = await donnees(lea.cookie);
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { description: Array.from({ length: 201 }, (_, i) => `Bloc ${i}.`) });
+  cas("une description de plus de 200 blocs est refusée (400), sans traduction",
+    r.status === 400 && /200 blocs/.test((await r.json()).erreur) && gemini.appels.length === 0);
 }
 
 // ── Le compte admin ────────────────────────────────────────────

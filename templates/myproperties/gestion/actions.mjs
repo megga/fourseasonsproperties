@@ -67,7 +67,7 @@ import {
   ajouterDocument, ajouterPhoto, choix, creerAnnonce, estPdf, listeR2, nomDocument, nomPhoto,
   archiverAnnonce, masquerAnnonce, resumesAnglais, sAffiche, supprimerAnnonce, surLeSite, trouverAnnonce, typeDuFichier, typePhoto,
 } from "./annonces.mjs";
-import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
+import { annoncePublique, auteurDe, json, peutModifier, provenance, tropDeBlocs } from "./serveur.mjs";
 import { ficheDe } from "./fiche.mjs";
 import {
   PORTES, SITE_PRINCIPAL, VERROUS, cleAccesDe, completerBiens, completerVerrou, ecrireAcces, ecrireOuverture, ecrirePorte, ecrireVerrou,
@@ -78,7 +78,7 @@ import { renommerDocumentRoute, retirerDocumentRoute } from "./documents.mjs";
 import { piecesRoute, relevantDesPieces } from "./pieces.mjs";
 import { slugActuel } from "./renommes.mjs";
 import { traduire } from "./traduction.mjs";
-import { videosRoute } from "./videos.mjs";
+import { typeDeVideo, videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
 import { clientsRoute, oublierProprietaire, relevantDesClients } from "./clients.mjs";
 import { partenairesRoute, relevantDesPartenaires } from "./partenaires.mjs";
@@ -185,6 +185,8 @@ export async function actions(request, env, route, config, session, github, atte
         const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
         // L'autre langue se traduit ici (traduction.mjs) : l'anglais du français, ou le français de l'anglais quand
         // l'annonce naît en anglais (langueOrigine "en"). Ce que donne Alix en `en` reste tel quel.
+        const trop = tropDeBlocs(champs);
+        if (trop) return { statut: 400, erreur: trop };
         const anglais = await completerCreation(env, champs);
         if (anglais.erreur) return { statut: anglais.statut, erreur: anglais.erreur };
         const { annonce, erreurs, communeCreee } = creerAnnonce(donnees, champs, session);
@@ -454,15 +456,17 @@ export async function documentGestion(env, nom) {
 }
 
 /** Une vidéo déposée (R2 « videos/<nom> »), servie à la gestion par morceaux (Range), comme fichier() du worker :
- *  206 et Content-Range pour une plage, le type posé à l'envoi, sinon video/mp4. */
+ *  206 et Content-Range pour une plage. Le type suit l'extension (mp4, mov, m4v, webm), jamais ce que porte l'objet ;
+ *  tout autre nom répond 404. */
 export async function videoGestion(env, request, nom) {
-  if (!env.PHOTOS || !nom || nom.includes("/")) return json({ erreur: "Introuvable." }, 404);
+  const type = typeDeVideo(nom);
+  if (!env.PHOTOS || !type) return json({ erreur: "Introuvable." }, 404);
   const morceau = request.headers.has("Range");
   const objet = await env.PHOTOS.get("videos/" + nom, morceau ? { range: request.headers } : undefined);
   if (!objet) return json({ erreur: "Introuvable." }, 404);
   const entetes = new Headers();
   objet.writeHttpMetadata(entetes);
-  if (!entetes.has("Content-Type")) entetes.set("Content-Type", "video/mp4");
+  entetes.set("Content-Type", type);
   entetes.set("Accept-Ranges", "bytes");
   entetes.set("Cache-Control", "private, max-age=3600");
   entetes.set("X-Content-Type-Options", "nosniff");

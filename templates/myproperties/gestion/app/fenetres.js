@@ -264,14 +264,20 @@ function champsModifies(b, f) {
   if (f.ref.trim() && f.ref.trim() !== b.ref) c.reference = f.ref.trim();
   return c;
 }
-// Modifier en anglais : `en` seul (titre, accroche, description), les blocs à leur place, vides compris ; rien s'il
-// n'a pas changé. Le serveur passe en « main » chaque passage changé.
+// Modifier en anglais : `en` seul, avec ce qui a changé (titre, description, les blocs à leur place, vides compris) ;
+// rien s'il n'a pas changé. Le serveur passe en « main » chaque passage envoyé.
 function champsModifiesEn(b, f) {
   const description = f.blocs.map((x) => x.t === "p" ? x.v.trim() : x.t === "h" ? ["titre", x.v.trim()] : ["liste", x.v.split("\n").map((l) => l.trim()).filter(Boolean)]);
-  const en = { titre: f.titre.trim(), accroche: accrocheDe(f), description };
-  const avant = { titre: b.en.titre, accroche: b.en.accroche, description: b.en.description };
-  // L'accroche suit la description : seuls le titre et les blocs décident s'il y a quelque chose à envoyer.
-  return en.titre === avant.titre && JSON.stringify(description) === JSON.stringify(avant.description) ? {} : { en };
+  const en = {};
+  if (f.titre.trim() !== (b.en.titre || "")) en.titre = f.titre.trim();
+  if (JSON.stringify(description) !== JSON.stringify(b.en.description || [])) {
+    en.description = description;
+    // L'accroche suit la première phrase de la description : envoyée seulement si celle-ci a changé.
+    const blocsAvant = (b.en.description || []).map((x) => typeof x === "string" ? { t: "p", v: x } : x[0] === "titre" ? { t: "h", v: x[1] } : { t: "l", v: [].concat(x[1]).join("\n") });
+    const premiere = (blocs) => accrocheDe({ blocs, titre: "" });
+    if (premiere(f.blocs) !== premiere(blocsAvant)) en.accroche = accrocheDe(f);
+  }
+  return Object.keys(en).length ? { en } : {};
 }
 // Plus de champ « Accroche » (Greg, 22.11.2026 : « ça sert à rien ») : le site en garde une, la première phrase de la
 // description (sinon le titre), pour le chapeau de la fiche et l'aperçu des liens. Une phrase finit par un point suivi

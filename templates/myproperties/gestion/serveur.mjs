@@ -48,7 +48,7 @@ import { choix, genreDuFichier, trouverAnnonce } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
 import { changerReference } from "./references.mjs";
 import { appliquerBien } from "./bien.mjs";
-import { completerAnglais, ecrireOrigine } from "./traduction.mjs";
+import { completerAnglais, ecrireOrigine, TITRE_MAX } from "./traduction.mjs";
 import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
@@ -306,6 +306,8 @@ async function api(request, env, config, session, github, attendre) {
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
         const champs = corps.champs && typeof corps.champs === "object" ? corps.champs : {};
+        const trop = tropDeBlocs(champs);
+        if (trop) return { statut: 400, erreur: trop };
         // L'anglais suit l'origine de chaque passage (traduction.mjs) : l'« auto » se retraduit quand le français change,
         // le « main » (écrit par Greg ou Alix, reçu en `en`) est gardé et signalé à revoir.
         const anglais = await completerAnglais(env, champs, annonce);
@@ -367,7 +369,15 @@ export function annoncePublique(a) {
 
 // L'accroche et la description sans plafond (Julien, 17.11.2026 : « à l'infini », Greg bloqué à 1000) ; les titres
 // restent courts, ils tiennent sur une carte.
-const LONGUEURS = { titre: 140, accroche: Infinity, paragraphe: Infinity, intertitre: 140, element: Infinity };
+// Au plus 200 blocs : de quoi écrire la plus longue annonce, sans laisser passer une requête démesurée vers la traduction.
+const LONGUEURS = { titre: TITRE_MAX, accroche: Infinity, paragraphe: Infinity, intertitre: 140, element: Infinity, blocs: 200 };
+const TROP_DE_BLOCS = `La description ne peut pas dépasser ${LONGUEURS.blocs} blocs.`;
+
+/** Le refus d'une description trop longue (française ou anglaise), ou null : vérifié avant toute traduction. */
+export function tropDeBlocs(champs) {
+  const n = (d) => (Array.isArray(d) ? d.length : 0);
+  return Math.max(n(champs?.description), n(champs?.en?.description)) > LONGUEURS.blocs ? TROP_DE_BLOCS : null;
+}
 const propre = (v) => String(v == null ? "" : v).replace(/\s+/g, " ").trim();
 
 /** Un bloc de description valide et nettoyé, ou null. */
@@ -413,7 +423,8 @@ export function appliquer(annonce, champs) {
     }
     if ("description" in source) {
       const blocs = Array.isArray(source.description) ? source.description.map(bloc) : [];
-      if (!blocs.length || blocs.includes(null)) {
+      if (blocs.length > LONGUEURS.blocs) erreurs.push(TROP_DE_BLOCS);
+      else if (!blocs.length || blocs.includes(null)) {
         erreurs.push(`La description${suffixe} est vide ou contient un bloc trop long.`);
       } else cible.description = blocs;
     }

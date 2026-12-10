@@ -161,6 +161,20 @@ export function ecrireOrigine(annonce, origine, revoir) {
   else delete en.revoir;
 }
 
+/** Les mots d'un bloc (trois lettres ou plus, sans casse ni accents), pour comparer deux textes. */
+const mots = (b) => new Set((typeof b === "string" ? b : JSON.stringify(b ?? "")).toLowerCase().normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]{3,}/gu) || []);
+/** La ressemblance de deux blocs, de 0 à 1 : la part de mots communs (Dice). */
+function ressemblance(a, b) {
+  const x = mots(a), y = mots(b);
+  if (!x.size || !y.size) return 0;
+  let communs = 0;
+  for (const m of x) if (y.has(m)) communs++;
+  return (2 * communs) / (x.size + y.size);
+}
+/** En dessous, deux blocs sont deux textes différents. */
+const RESSEMBLANCE = 0.4;
+
 /**
  * Rapproche les blocs d'une nouvelle description française des anciens, par leur texte : pour chaque nouveau bloc,
  * l'indice de l'ancien (-1 : bloc nouveau) et s'il a changé. Les blocs inchangés se retrouvent même déplacés ; entre
@@ -187,18 +201,54 @@ export function rapprocher(anciens, nouveaux) {
     const i = ka.findIndex((x, n) => x === k && !pris.has(n));
     if (i >= 0) { lien[j] = i; pris.add(i); }
   });
-  // Un bloc modifié : entre les mêmes voisins inchangés, l'ancien libre de même forme, dans l'ordre.
+  // Un bloc modifié : entre les mêmes voisins inchangés, un ancien libre de même forme. Autant de nouveaux que
+  // d'anciens libres : ils se lient dans l'ordre (un bloc retouché sur place). Sinon (un bloc inséré ou retiré à côté
+  // d'un bloc retouché), chacun va à l'ancien dont le texte lui ressemble le plus, et seulement s'il lui ressemble :
+  // un paragraphe inséré ne prend jamais l'anglais de son voisin.
+  const fixe = [...lien];
+  const groupes = new Map();
   for (let j = 0; j < kn.length; j++) {
-    if (lien[j] >= 0) continue;
+    if (fixe[j] >= 0) continue;
     let debut = -1;
-    for (let p = j - 1; p >= 0; p--) if (lien[p] >= 0) { debut = lien[p]; break; }
+    for (let p = j - 1; p >= 0; p--) if (fixe[p] >= 0) { debut = fixe[p]; break; }
     let fin = ka.length;
-    for (let p = j + 1; p < kn.length; p++) if (lien[p] >= 0 && ka[lien[p]] === kn[p]) { fin = lien[p]; break; }
-    for (let i = debut + 1; i < fin; i++) {
-      if (!pris.has(i) && jeton(anciens[i]) === jeton(nouveaux[j])) { lien[j] = i; pris.add(i); break; }
+    for (let p = j + 1; p < kn.length; p++) if (fixe[p] >= 0) { fin = fixe[p]; break; }
+    const cle = debut + ":" + fin;
+    if (!groupes.has(cle)) groupes.set(cle, { debut, fin, nouveaux: [] });
+    groupes.get(cle).nouveaux.push(j);
+  }
+  for (const { debut, fin, nouveaux: ns } of groupes.values()) {
+    const libres = [];
+    for (let i = debut + 1; i < fin; i++) if (!pris.has(i)) libres.push(i);
+    if (libres.length === ns.length) {
+      for (const j of ns) {
+        const i = libres.find((x) => !pris.has(x) && jeton(anciens[x]) === jeton(nouveaux[j]));
+        if (i != null) { lien[j] = i; pris.add(i); }
+      }
+      continue;
     }
+    const paires = [];
+    for (const j of ns) for (const i of libres) {
+      if (jeton(anciens[i]) !== jeton(nouveaux[j])) continue;
+      const r = ressemblance(anciens[i], nouveaux[j]);
+      if (r >= RESSEMBLANCE) paires.push([r, j, i]);
+    }
+    paires.sort((x, y) => y[0] - x[0] || x[1] - y[1] || x[2] - y[2]);
+    for (const [, j, i] of paires) if (lien[j] < 0 && !pris.has(i)) { lien[j] = i; pris.add(i); }
   }
   return lien.map((i, j) => ({ ancien: i, change: i < 0 || ka[i] !== kn[j] }));
+}
+
+/** L'accroche que l'écran tire d'une description (app/fenetres.js, accrocheDe) : la première phrase du premier
+ *  paragraphe (sinon du premier bloc), et l'indice de ce bloc ; null sans texte. */
+export function premierePhrase(description) {
+  const blocs = Array.isArray(description) ? description : [];
+  const texte = (b) => net(typeof b === "string" ? b : Array.isArray(b) ? [].concat(b[1] ?? "").join(" ") : "");
+  let i = blocs.findIndex((b) => typeof b === "string" && texte(b));
+  if (i < 0) i = blocs.findIndex((b) => texte(b));
+  if (i < 0) return null;
+  const t = texte(blocs[i]);
+  return { phrase: (/^.{20,}?[.!?…](?=\s+[«"A-ZÀ-ÖØ-Þ]|$)/.exec(t) || [t])[0], indice: i };
 }
 
 /**
@@ -220,7 +270,12 @@ export async function completerAnglais(env, champs, annonce, envoi = fetch) {
   // Ce qui se garde si la traduction échoue : passage → fonction qui garde, ou null (rien à garder).
   const repli = {};
 
+  // L'accroche anglaise que l'écran tire de la description anglaise n'est pas une saisie : elle suit son bloc.
+  const descEnRecue = Array.isArray(recu.description) ? recu.description : avant.description;
+  const tiree = "accroche" in recu ? premierePhrase(descEnRecue) : null;
+  const suiveuse = tiree && net(recu.accroche) === net(tiree.phrase) ? tiree.indice : -1;
   for (const k of ["titre", "accroche"]) {
+    if (k === "accroche" && suiveuse >= 0) continue;
     if (k in recu) {
       if (net(recu[k]) !== net(avant[k])) { origine[k] = "main"; revoir[k] = false; }
     } else if (k in champs && (net(champs[k]) !== net(annonce[k]) || !avant[k])) {
@@ -281,6 +336,8 @@ export async function completerAnglais(env, champs, annonce, envoi = fetch) {
     if (aTraduire.length) source.description = aTraduire.map((j) => descFr[j]);
   }
 
+  if (suiveuse >= 0) { origine.accroche = origine.description[suiveuse] === "main" ? "main" : "auto"; revoir.accroche = false; }
+
   let avertissement;
   if (Object.keys(source).length) {
     try {
@@ -315,14 +372,26 @@ export async function completerCreation(env, champs, envoi = fetch) {
   const langue = champs.langueOrigine === "en" ? "en" : "fr";
   const champsTexte = ["titre", "accroche", "description", "adresse"];
   if (langue === "en") {
+    // L'adresse vient de l'écran, en français (« Dubai Marina, Émirats arabes unis ») : elle reste française et se
+    // traduit vers l'anglais, comme pour une annonce écrite en français.
     const anglais = {};
-    for (const k of champsTexte) if (champs[k] != null) anglais[k] = champs[k];
+    for (const k of ["titre", "accroche", "description"]) if (champs[k] != null) anglais[k] = champs[k];
+    const recuEn = champs.en && typeof champs.en === "object" ? champs.en : {};
     try {
       const fr = await traduire(env, anglais, envoi, "en-fr");
       for (const k of champsTexte) if (k in fr) champs[k] = fr[k];
     } catch (e) {
       console.error("traduction", e.message);
       return { statut: 502, erreur: /non réglée/.test(e.message) ? NON_REGLEE : "La traduction en français n'a pas abouti. Réessayez dans un instant." };
+    }
+    if (recuEn.adresse != null) anglais.adresse = recuEn.adresse;
+    else if (champs.adresse != null) {
+      try {
+        anglais.adresse = (await traduire(env, { adresse: champs.adresse }, envoi)).adresse;
+      } catch (e) {
+        console.error("traduction", e.message);
+        return { statut: 502, erreur: messageTraduction(e) };
+      }
     }
     champs.en = anglais;
     return { langue, main: { titre: true, accroche: true, description: true } };
@@ -357,6 +426,17 @@ export function passagesDe(annonce, passages) {
   return p;
 }
 
+/** La longueur d'un titre, en français comme en anglais (serveur.mjs, LONGUEURS) : il tient sur une carte. */
+export const TITRE_MAX = 140;
+
+/** Un titre traduit ramené à TITRE_MAX, coupé entre deux mots quand c'est possible. */
+export function bornerTitre(t) {
+  if (t.length <= TITRE_MAX) return t;
+  const coupe = t.slice(0, TITRE_MAX + 1);
+  const espace = coupe.lastIndexOf(" ");
+  return (espace > TITRE_MAX / 2 ? coupe.slice(0, espace) : coupe.slice(0, TITRE_MAX)).replace(/[\s,;:.\-]+$/, "");
+}
+
 /** Retraduit ces passages du français : ils repassent « auto » et sortent de `revoir`. Lève si la traduction échoue. */
 export async function retraduire(env, annonce, passages, envoi = fetch) {
   const origine = origineDe(annonce);
@@ -370,6 +450,7 @@ export async function retraduire(env, annonce, passages, envoi = fetch) {
   if (indices.length) source.description = indices.map((i) => annonce.description[i]);
   if (!Object.keys(source).length) return;
   const t = await traduire(env, source, envoi);
+  if ("titre" in t) t.titre = bornerTitre(t.titre);
   for (const k of ["titre", "accroche"]) if (k in t) { en[k] = t[k]; origine[k] = "auto"; revoir[k] = false; }
   if (indices.length) {
     const desc = toute ? [] : [...en.description];
