@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists 20 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 21 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 70 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 71 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -214,7 +214,7 @@
       "en": {
         "nom": "For rent",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 62 properties for rent. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 63 properties for rent. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -55627,8 +55627,45 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-appartement-de-5-pieces-avec-balcon-a-champel-01-125x.jpg",
+      "photos": [
+        [
+          "geneve-appartement-de-5-pieces-avec-balcon-a-champel-01-125x.jpg",
+          "Appartement de 5 pièces avec balcon à Champel, photo 1"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-avec-balcon-a-champel-02-hqtx.jpg",
+          "Appartement de 5 pièces avec balcon à Champel, photo 2"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-avec-balcon-a-champel-03-byxl.jpg",
+          "Appartement de 5 pièces avec balcon à Champel, photo 3"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-avec-balcon-a-champel-04-lvcy.jpg",
+          "Appartement de 5 pièces avec balcon à Champel, photo 4"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-avec-balcon-a-champel-05-ct74.jpg",
+          "Appartement de 5 pièces avec balcon à Champel, photo 5"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-avec-balcon-a-champel-06-g5v0.jpg",
+          "Appartement de 5 pièces avec balcon à Champel, photo 6"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-avec-balcon-a-champel-07-8e4z.jpg",
+          "Appartement de 5 pièces avec balcon à Champel, photo 7"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-avec-balcon-a-champel-08-tvao.jpg",
+          "Appartement de 5 pièces avec balcon à Champel, photo 8"
+        ],
+        [
+          "geneve-appartement-de-5-pieces-avec-balcon-a-champel-09-ta53.jpg",
+          "Appartement de 5 pièces avec balcon à Champel, photo 9"
+        ]
+      ],
       "documents": [],
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
@@ -55668,7 +55705,17 @@
           "1",
           "105 m²"
         ],
-        "photos": [],
+        "photos": [
+          "Five-room apartment with balcony in Champel, photo 1",
+          "Five-room apartment with balcony in Champel, photo 2",
+          "Five-room apartment with balcony in Champel, photo 3",
+          "Five-room apartment with balcony in Champel, photo 4",
+          "Five-room apartment with balcony in Champel, photo 5",
+          "Five-room apartment with balcony in Champel, photo 6",
+          "Five-room apartment with balcony in Champel, photo 7",
+          "Five-room apartment with balcony in Champel, photo 8",
+          "Five-room apartment with balcony in Champel, photo 9"
+        ],
         "documents": [],
         "prix": "CHF 7,500 / month"
       }
