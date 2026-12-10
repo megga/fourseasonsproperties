@@ -27,10 +27,28 @@ const R2 = fauxR2();
 const D1 = await fauxD1();
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
   ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
+// Alix, la vraie (alix/src/entree.js) : elle compose le PDF d'une annonce à partir de la gestion, qu'elle lit ici
+// par le worker lui-même, sans réseau. La liaison de service ALIX du projet Pages l'appelle de la même façon.
+await import(pathToFileURL(path.join(RACINE, "alix", "test", "bouchons", "enregistrer.js"))); // « cloudflare:workers » et « agents », hors Workers
+const { recevoir: alixRecevoir } = await import(pathToFileURL(path.join(RACINE, "alix", "src", "entree.js")));
+const CLE_ALIX = "k".repeat(40);
+const pdfsComposes = [];
+const ALIX = {
+  async fetch(url, init) {
+    const vrai = globalThis.fetch;
+    globalThis.fetch = (u, i) => String(u).startsWith(HOTE) ? worker.fetch(new Request(String(u), i), env) : vrai(u, i);
+    try {
+      const r = await alixRecevoir(new Request(url, init), { GESTION_ALIX_CLE: CLE_ALIX, GESTION_URL: HOTE, ANNONCES_COMPTES: JSON.stringify({ "+41790000000": EMAIL }) });
+      pdfsComposes.push(r.status);
+      return r;
+    } finally { globalThis.fetch = vrai; }
+  },
+};
 const env = {
   GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: EMAIL, role: "admin", hash: await fabriquerHash(MDP) }]),
   GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2, RECHERCHES: D1,
   ACCES_SECRET: "a".repeat(40), COMPTEURS: D1,
+  GESTION_ALIX_CLE: CLE_ALIX, GESTION_ALIX_COMPTES: EMAIL, ALIX,
   ASSETS: {
     fetch(requete) {
       let p = decodeURIComponent(new URL(requete.url).pathname);
@@ -225,6 +243,21 @@ try {
   await page.click('[data-a="proprietaire-ok"]');
   await toast("Enregistré");
   cas("la commission reçue s'enregistre et se lit sur la fiche", (await page.textContent(".fiche-proprio")).includes("2,5 %"));
+  {
+    // Le PDF de l'annonce, à télécharger (Greg, 10.12.2026) : composé par Alix, il arrive en fichier.
+    cas("la fiche propose « Télécharger le PDF » sous le titre", (await page.textContent(".f-puces")).includes("Télécharger le PDF"));
+    const [telechargement] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.click('.f-puces a[data-a="pdf-prepare"]')]);
+    await toast("Le PDF se prépare");
+    const octets = fs.readFileSync(await telechargement.path());
+    cas("le PDF arrive en fichier, composé par Alix à partir de l'annonce", octets.subarray(0, 5).toString() === "%PDF-" && octets.length > 20000
+      && /\.pdf$/.test(telechargement.suggestedFilename()) && pdfsComposes.at(-1) === 200);
+    await page.click('[data-a="panneau"][data-v="Documents"]').catch(() => {});
+    const liens = await page.$$eval('.panneau a[data-a="pdf-prepare"]', (l) => l.map((a) => a.getAttribute("href")));
+    cas("Documents propose la fiche de l'annonce et la fiche anonyme", liens.length === 2 && /version=marque/.test(liens[0]) && /version=anonyme/.test(liens[1]));
+    await page.click('[data-a="langue"][data-v="en"]');
+    cas("le PDF suit la langue choisie dans Présentation", /langue=en/.test(await page.getAttribute(".f-puces a[data-a=\"pdf-prepare\"]", "href")));
+    await page.click('[data-a="langue"][data-v="fr"]');
+  }
   const avecPdf = await page.evaluate(() => (BIENS.find((b) => b.pdf.length) || {}).slug);
   if (avecPdf) {
     await page.evaluate((x) => A.ouvrir(x), avecPdf);

@@ -90,6 +90,8 @@ const A = {
   // Posté, comme depuis les pages publiques : le serveur efface aussi les brouillons (serveur.mjs).
   "deconnexion-ok": () => { const f = document.createElement("form"); f.method = "post"; f.action = "/gestion/deconnexion"; document.body.append(f); f.submit(); },
   toast: (v) => toast(v),
+  // Le PDF d'une annonce est composé à la demande (photos choisies, mise en page) : le lien suit son cours, on prévient du délai.
+  "pdf-prepare": () => toast("Le PDF se prépare, comptez une dizaine de secondes."),
   groupe: (v) => { S.groupe = v; rendre(); },
   affichage: (v) => { S.affichage = v; rendre(); },
   creer: () => { S.form = { ...formDe(null), creation: true }; S.sale = false; ouvrirForm(true); },

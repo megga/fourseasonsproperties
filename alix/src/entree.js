@@ -21,13 +21,15 @@
 // (visiteurs/ ; sans la liaison CONVERSATIONS_VISITEURS, le refus poli, une
 // fois par jour). Sur le numéro partagé avec le
 // support MEGGA (aujourd'hui), seuls Greg et Julien : le reste est au support.
-import { compteDe } from "./annonces.js";
+import { anonymiser, compteDe } from "./annonces.js";
 import { egal, routeDemande } from "./demandes.js";
 import { conversationDe, conversationPartenaireDe, conversationVisiteurDe, registreDe } from "./joindre.js";
 import { envoyerTexte, frais, lireEntrants, signatureValide } from "./meta.js";
 import { REFUS } from "./partenaires/conversation.js";
 import { routeBien } from "./partenaires/reseau.js";
 import { routeExport } from "./export.js";
+import { ficheDuSite, slugFichier } from "./fiche/site.js";
+import { composerFiche } from "./fiche/pdf.js";
 
 /** POST /vocal {numero, texte}, Bearer VOCAL_CLE : seulement vers un numéro d'ANNONCES_COMPTES. */
 async function routeVocal(requete, env) {
@@ -42,6 +44,42 @@ async function routeVocal(requete, env) {
   return texte(await (await conversationDe(env, numero)).vocal(numero, dit));
 }
 
+/**
+ * POST /fiche-pdf {slug, compte, langue, version}, Bearer GESTION_ALIX_CLE : le PDF d'une annonce du site,
+ * demandé par la gestion (bouton « Télécharger le PDF »), par la liaison de service. Même fiche que celle
+ * qu'Alix envoie sur WhatsApp (annonces.js, fiche_pdf). Le compte est celui du courtier qui télécharge, s'il
+ * est l'un de ceux d'ANNONCES_COMPTES (ses coordonnées vont sur la version « marque »), sinon le premier.
+ */
+export async function routeFichePdf(requete, env) {
+  if (requete.method !== "POST") return texte("méthode", 405);
+  const cle = String(env.GESTION_ALIX_CLE || "");
+  const donnee = (requete.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (cle.length < 32 || !egal(donnee, cle)) return texte("clé", 401);
+  const corps = await requete.json().catch(() => null);
+  const slug = String(corps?.slug ?? "").trim();
+  if (!/^[a-z0-9-]{1,120}$/.test(slug)) return texte("slug", 400);
+  let comptes = [];
+  try {
+    comptes = Object.values(JSON.parse(env.ANNONCES_COMPTES || "{}")).map(String);
+  } catch {}
+  if (!comptes.length || !env.GESTION_URL) return texte("configuration", 503);
+  const voulu = String(corps?.compte ?? "").trim().toLowerCase();
+  const compte = comptes.find((c) => c.toLowerCase() === voulu) ?? comptes[0];
+  const langue = corps?.langue === "en" ? "en" : "fr";
+  const version = corps?.version === "anonyme" ? "anonyme" : "marque";
+  try {
+    const { fiche, photos } = await ficheDuSite(env, compte, slug, { langue });
+    if (version === "anonyme") anonymiser(fiche);
+    const octets = await composerFiche(fiche, photos, { version });
+    const nom = `${slugFichier(fiche.titre)}${langue === "en" ? "-en" : ""}.pdf`;
+    return new Response(octets, { status: 200, headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${nom}"` } });
+  } catch (e) {
+    console.error("fiche-pdf", slug, e.message);
+    const absente = /404|introuvable/i.test(e.message);
+    return texte(absente ? "introuvable" : "erreur", absente ? 404 : 500);
+  }
+}
+
 const texte = (t, status = 200) => new Response(t, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
 /** Un webhook transmis par megga-whatsapp. */
@@ -50,6 +88,8 @@ export async function recevoir(requete, env) {
   if (url.pathname === "/" && requete.method === "GET") return texte("ok");
   // Une demande d'information du site (liaison de service ALIX du projet Pages).
   if (url.pathname === "/demande") return routeDemande(requete, env);
+  // Le PDF d'une annonce, pour le bouton de la gestion (liaison de service ALIX).
+  if (url.pathname === "/fiche-pdf") return routeFichePdf(requete, env);
   // Un bien qui entre en ligne, signalé par le site (partenaires/reseau.js).
   if (url.pathname === "/bien") return routeBien(requete, env);
   // Un vocal à faire dire par Alix à Greg ou Julien (conversation.js, vocal), protégé par VOCAL_CLE.

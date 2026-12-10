@@ -619,6 +619,33 @@ cas("un mandat off-market ne donne que sa commune, et se dit confidentiel",
   && om.confidentiel === "Document confidentiel, mandat off-market");
 cas("une annonce inconnue n'a pas de fiche", (await appel("/api/gestion/annonces/inconnue/fiche", { entetes: alix() })).status === 404);
 
+// ── Le PDF à télécharger (composé par Alix) ────────────────────
+console.log("\n— PDF à télécharger —");
+{
+  const sessionLea = await connecter("lea@fourseasonsproperties.ch");
+  const appels = [];
+  const ALIX = { fetch: async (url, init) => { appels.push({ url, init, corps: JSON.parse(init.body) }); return new Response("%PDF-1.7 factice", { status: 200, headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="demeure.pdf"' } }); } };
+  const pdf = (chemin, e, entetes = sessionLea) => worker.fetch(req(`/api/gestion/annonces/${COLOGNY}/pdf${chemin}`, { headers: entetes }), e);
+  let r = await pdf("", env({ ALIX }));
+  cas("un courtier connecté reçoit le PDF en pièce jointe", r.status === 200 && r.headers.get("content-type") === "application/pdf"
+    && /attachment; filename="demeure\.pdf"/.test(r.headers.get("content-disposition")) && (await r.text()).startsWith("%PDF-"));
+  cas("la gestion demande à Alix, avec la clé, l'annonce et l'adresse du courtier qui télécharge",
+    appels[0].url === "https://fourseasons-alix/fiche-pdf" && appels[0].init.headers.Authorization === `Bearer ${CLE}`
+    && appels[0].corps.slug === COLOGNY && appels[0].corps.compte === "lea@fourseasonsproperties.ch"
+    && appels[0].corps.version === "marque" && appels[0].corps.langue === "fr");
+  await (await pdf("?version=anonyme&langue=en", env({ ALIX }))).text();
+  cas("la version anonyme et l'anglais passent à Alix", appels[1].corps.version === "anonyme" && appels[1].corps.langue === "en");
+  await (await pdf("?version=n-importe&langue=de", env({ ALIX }))).text();
+  cas("une valeur inconnue retombe sur marque et français", appels[2].corps.version === "marque" && appels[2].corps.langue === "fr");
+  cas("sans session, pas de PDF", (await pdf("", env({ ALIX }), {})).status === 401);
+  cas("une annonce inconnue répond 404 sans déranger Alix", (await worker.fetch(req("/api/gestion/annonces/inconnue/pdf", { headers: sessionLea }), env({ ALIX }))).status === 404 && appels.length === 3);
+  cas("sans liaison avec Alix, 503 et un message lisible", (await pdf("", env())).status === 503);
+  r = await pdf("", env({ ALIX: { fetch: async () => new Response("boum", { status: 500 }) } }));
+  cas("si Alix échoue, 502 et un message lisible, sans le détail", r.status === 502 && /réessayez/i.test((await r.json()).erreur));
+  r = await pdf("", env({ ALIX: { fetch: async () => { throw new Error("réseau"); } } }));
+  cas("si Alix ne répond pas, 502", r.status === 502);
+}
+
 // ── Les mots de passe (site et biens privés) ───────────────────
 console.log("\n— mots de passe —");
 const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));

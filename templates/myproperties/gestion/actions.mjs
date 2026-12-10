@@ -16,6 +16,7 @@
 // un client pour lui (gestion/vitrine.mjs, signalerBien).
 //   GET    /api/gestion/annonces/<slug>           une annonce entière
 //   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → la fiche à mettre en page (PDF d'Alix)
+//   GET    /api/gestion/annonces/<slug>/pdf       ?langue=fr|en&version=marque|anonyme → le PDF lui-même, à télécharger (composé par Alix)
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
 //   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche ;
 //                                                 {archivee} → l'archive (vendue, retirée) ou la sort des archives
@@ -199,7 +200,7 @@ export async function actions(request, env, route, config, session, github, atte
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false, ...(commune ? { communeCreee: commune } : {}) }, 201);
   }
 
-  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|visibilite|legendes))?$/);
+  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|pdf|visibilite|legendes))?$/);
   if (!m) return json({ erreur: "Introuvable." }, 404);
   const [, slug, sous] = m;
 
@@ -220,6 +221,32 @@ export async function actions(request, env, route, config, session, github, atte
     // Les coordonnées sont celles du courtier qui demande la fiche.
     const contact = donnees.courtiers.find((c) => c.slug === session.courtier) || null;
     return json({ fiche: ficheDe(annonce, { langue, chassis: JSON.parse(textes[CHEMIN_CHASSIS]), communes, contact }) });
+  }
+
+  // Le PDF de l'annonce, à télécharger : Alix le compose (pdf-lib, polices, logo) et le renvoie par la liaison de service.
+  if (sous === "pdf" && methode === "GET") {
+    if (!env.ALIX || String(env.GESTION_ALIX_CLE || "").length < 32) return json({ erreur: "Le PDF n'est pas disponible ici : Alix n'est pas reliée à cette gestion." }, 503);
+    const { textes } = await lire(config, github, [CHEMIN_DONNEES]);
+    if (!JSON.parse(textes[CHEMIN_DONNEES]).annonces.some((a) => a.slug === slug)) return json({ erreur: "Annonce introuvable." }, 404);
+    const q = new URL(request.url).searchParams;
+    // Les coordonnées de la version « marque » sont celles du courtier qui télécharge.
+    const compte = config.comptes.find((c) => c.courtier === session.courtier);
+    let r;
+    try {
+      r = await env.ALIX.fetch("https://fourseasons-alix/fiche-pdf", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env.GESTION_ALIX_CLE}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ slug, compte: compte?.email || "", langue: q.get("langue") === "en" ? "en" : "fr", version: q.get("version") === "anonyme" ? "anonyme" : "marque" }),
+      });
+    } catch (e) {
+      console.error("PDF d'Alix injoignable", e.message);
+      return json({ erreur: "Alix ne répond pas. Réessayez dans un instant." }, 502);
+    }
+    if (!r.ok) {
+      console.error("PDF d'Alix refusé", r.status, (await r.text()).slice(0, 200));
+      return json({ erreur: "Le PDF n'a pas pu être composé. Réessayez dans un instant." }, 502);
+    }
+    return new Response(r.body, { status: 200, headers: { "Content-Type": "application/pdf", "Content-Disposition": r.headers.get("Content-Disposition") || `attachment; filename="${slug}.pdf"`, "Cache-Control": "no-store" } });
   }
 
   if (sous === "visibilite" && methode === "PUT") {
