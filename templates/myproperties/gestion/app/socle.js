@@ -47,7 +47,7 @@ const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "", commun: true }, dub
 const MOI = { role: "", via: "" };
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null, tri: "recent" }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null } };
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", prix: "", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null, tri: "recent" }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 

@@ -41,7 +41,7 @@
   .filtres{display:none}
   .filtres-tel{display:flex;gap:var(--e1);flex-wrap:wrap}
   .ligne-compte{align-items:center;flex-wrap:wrap;gap:var(--e2)}
-  .filtres-feuille{display:grid;gap:var(--e1)}
+  .filtres-feuille{display:grid;gap:var(--e2)}
 
   /* La vue liste : une ligne compacte, le titre sur deux lignes, le prix dessous. */
   .liste-ligne{grid-template-columns:minmax(0,1fr) auto;gap:var(--e2);padding:12px 0}

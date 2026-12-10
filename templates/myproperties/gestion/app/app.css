@@ -63,7 +63,7 @@ em{font-style:normal;color:var(--bleu)}
 .vues button[aria-pressed="true"],.vues button:hover{color:var(--nuit)}
 .ligne-compte{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);flex-wrap:wrap;margin-bottom:28px}
 .compte{font-size:var(--t-30);line-height:1.1;letter-spacing:-.01em;white-space:nowrap}
-.filtres{display:flex;align-items:center;gap:2px;flex-wrap:wrap;justify-content:flex-end}
+.filtres{display:flex;align-items:center;gap:var(--e2) 2px;flex-wrap:wrap;justify-content:flex-end}
 .filtres select{height:36px;max-width:220px;border:0;border-radius:99px;padding:0 12px;background:transparent;transition:background .3s ease-in-out}
 .filtres select:hover{background:var(--sable)}
 .filtres .btn{margin-left:14px}
