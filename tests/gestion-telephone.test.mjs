@@ -261,6 +261,17 @@ try {
   // La ligne d'un accès qu'on vient de créer est déjà ouverte.
   if (await jamais.locator('[data-a="acces-deplier"]').getAttribute("aria-expanded") !== "true") await jamais.locator('[data-a="acces-deplier"]').tap();
   const ciblesAcces = await petites("#vue .acces-actions");
+  // Un second accès, pour trier (Greg, vocal du 10.12.2026) ; la liste se relit.
+  await page.evaluate(() => API.creerPersonne({ prenom: "Anne", nom: "Aubert", identifiant: "aubert", motDePasse: "essai-tri-acces-1234", sites: ["geneve"], echeance: null })
+    .then(() => chargerAcces(true)));
+  await page.waitForSelector('.rech-item:has-text("Anne Aubert")');
+  {
+    cas("Accès : le tri dans la feuille « Trier », comme les clients", await page.locator(".acces-barre .contacts-trier").isVisible() && !(await page.locator(".acces-barre .deroulant").isVisible()));
+    await page.tap(".acces-barre .contacts-trier");
+    await page.tap("#voile .deroulant"); await page.tap('.menu-deroulant .sugg[data-valeur="alpha"]');
+    cas("Accès : la feuille trie, et dit combien d'accès", (await page.evaluate(() => ACCES.tri)) === "alpha" && /^Afficher \d+ accès$/.test((await page.textContent('#voile .btn[data-a="fermer"]')).trim()));
+    await page.tap('#voile .btn[data-a="fermer"]');
+  }
   cas("Accès : les gestes d'une ligne font 44 px", !ciblesAcces.length && await page.locator("#vue .acces-actions .btn").count() >= 4);
   if (ciblesAcces.length) console.log("       " + ciblesAcces.join(" | "));
 

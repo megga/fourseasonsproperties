@@ -6,6 +6,14 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.3.9",
+    date: "10 décembre 2026",
+    changements: [
+      ["Amélioration", "Sites › Accès : la liste se trie comme les clients, « Les plus récents » (le dernier accès donné d’abord) ou « Ordre alphabétique » ; à côté de la liste sur ordinateur, sous « Trier » sur téléphone. Les accès révoqués ou expirés restent en bas."],
+      ["Amélioration", "Sur la fiche d’un bien, « Télécharger le PDF » sous le titre donne la fiche anonyme, sans logo ni coordonnées. Documents propose toujours les deux : la fiche avec vos coordonnées et la fiche anonyme."],
+    ],
+  },
+  {
     numero: "V2.3.8",
     date: "10 décembre 2026",
     changements: [

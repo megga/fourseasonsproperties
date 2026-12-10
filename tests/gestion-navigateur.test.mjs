@@ -286,8 +286,9 @@ try {
     cas("la fiche propose « Télécharger le PDF » sous le titre", (await page.textContent(".f-puces")).includes("Télécharger le PDF"));
     const [telechargement] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.click('.f-puces a[data-a="pdf-prepare"]')]);
     const octets = fs.readFileSync(await telechargement.path());
-    cas("le PDF arrive en fichier, demandé à Alix pour cette annonce", octets.subarray(0, 5).toString() === "%PDF-" && octets.length > 20000
-      && telechargement.suggestedFilename() === "fiche.pdf" && pdfsComposes.at(-1).version === "marque");
+    // Greg, vocal du 10.12.2026 : sous le titre, la fiche anonyme par défaut.
+    cas("le PDF arrive en fichier, la fiche anonyme demandée à Alix pour cette annonce", octets.subarray(0, 5).toString() === "%PDF-" && octets.length > 20000
+      && telechargement.suggestedFilename() === "fiche.pdf" && pdfsComposes.at(-1).version === "anonyme");
     cas("la fin du téléchargement est dite", await toast("PDF téléchargé"));
     socleEnPanne = true;
     await page.click('.f-puces a[data-a="pdf-prepare"]');
@@ -813,6 +814,17 @@ try {
   await page.click('#voile [data-a="acces-ok"]');
   await toast("Accès enregistré");
   cas("l'identifiant corrigé s'affiche dans la ligne", (await page.textContent(".rech-item:has-text('Mélanie Tappin')")).includes("melanie.t"));
+  // Le tri des accès (Greg, vocal du 10.12.2026), comme les clients : le dernier accès donné d'abord, ou l'alphabet.
+  const nomsAcces = () => page.$$eval("#vue .rech-item .rech-nom", (l) => l.map((x) => x.textContent));
+  const actifs = await page.evaluate(() => ACCES.donnees.personnes.filter((p) => p.etat === "active").map((p) => p.nom));
+  // La date de création est à la seconde : deux accès créés dans la même seconde se départagent par le nom.
+  const recents = await page.evaluate(() => { const l = ACCES.donnees.personnes, cree = (n) => l.find((p) => p.nom === n).cree, max = Math.max(...l.map((p) => p.cree || 0));
+    return { premier: cree(document.querySelector("#vue .rech-item .rech-nom").textContent), melanie: cree("Mélanie Tappin"), max }; });
+  cas("Accès : « Les plus récents » par défaut, le dernier accès donné d'abord", (await page.inputValue("#acces-tri")) === "recent" && recents.premier === recents.max && recents.melanie === recents.max);
+  await page.click(".acces-barre .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="alpha"]');
+  const alpha = await nomsAcces();
+  cas("Accès : « Ordre alphabétique », les révoqués en bas", alpha.slice(0, actifs.length).join("|") === [...actifs].sort((a, b) => a.localeCompare(b, "fr")).join("|"));
+  await page.click(".acces-barre .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="recent"]');
   // Couper le mot de passe commun de Marbella (fermé plus haut) : confirmé d'abord.
   await page.click('[data-a="acces-commun"][data-k="marbella"][data-v="non"]');
   cas("« Coupé » demande une confirmation", (await page.textContent("#f-titre")) === "Mot de passe commun de Marbella");

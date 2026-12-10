@@ -95,6 +95,7 @@
 .contacts-q-ligne{display:flex;align-items:center;gap:var(--e1);margin:4px 0 14px}
 .contacts-q-ligne .contacts-q{margin:0;flex:1;min-width:0}
 @media (max-width:767px){.contacts-barre .deroulant{display:none}.contacts-trier{display:block;flex:none}}
+.acces-barre .contacts-trier{margin-left:auto}
 /* Au doigt, une ligne de partenaire sans société garde une cible de 44 px ; les lignes de clients ne changent pas. */
 @media (max-width:1099px){.partenaire .rech-tete{min-height:44px}}
 /* Clients et Partenaires en tête des Contacts : le même air au-dessus que le titre qu'ils précèdent. */

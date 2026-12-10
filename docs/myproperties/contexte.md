@@ -792,6 +792,10 @@ chaque connexion. Tout dans la gestion ou par Alix, sans redéployer.
   Mot de passe (relu, à copier, ou Changer), Modifier (nom, sites, durée),
   Révoquer, Rétablir, Supprimer. Le texte copié : les adresses des sites,
   « Username: … », « Password: … », en anglais comme la page d'entrée.
+- **Le tri** (Greg, vocal du 10.12.2026), comme les clients : « Les plus
+  récents » (le dernier accès créé d'abord, champ `cree`) ou « Ordre
+  alphabétique » ; un menu à côté de la liste sur ordinateur, la feuille
+  « Trier » sur téléphone. Les accès révoqués ou expirés restent en bas.
 - **Le mot de passe** : 16 signes parmi 32 (sans l ni 1, o ni 0), en quatre
   groupes, soit 80 bits (`genererMotDePasseAcces`, le même dans la gestion) ;
   douze caractères au moins pour un mot de passe saisi, et pas un des plus
@@ -1516,7 +1520,9 @@ les clients en mémoire (`clients_pour_bien`) restent à part.
 une annonce du site ou les photos et la description envoyées dans la
 conversation, demande la version (à nos couleurs : logo et coordonnées du
 courtier ; ou anonyme : rien de l'agence, métadonnées comprises) et la langue,
-puis envoie le PDF. Mise en page du modèle « Refonte design My Properties » des
+puis envoie le PDF. Dans la gestion, « Télécharger le PDF » sous le titre d'un
+bien donne la fiche anonyme (Greg, vocal du 10.12.2026) ; le panneau Documents
+propose les deux versions. Mise en page du modèle « Refonte design My Properties » des
 fiches de Grégory (A4 ; couverture photo, titre, quatre chiffres clés, prix ;
 texte ; détails et équipements ; photos deux par page). Titres, chiffres, prix
 (en italique) et contact en Instrument Serif, texte en Poppins. Pour une

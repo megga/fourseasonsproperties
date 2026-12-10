@@ -3,7 +3,7 @@
 // relire ou changer son mot de passe, révoquer, supprimer. Le mot de passe commun de chaque site fermé reste un
 // secours, que Greg coupe ici. Le serveur : gestion/personnes.mjs. Administrateur seulement.
 
-const ACCES = { donnees: null, erreur: "", charge: false, ouvert: null, form: null };
+const ACCES = { donnees: null, erreur: "", charge: false, ouvert: null, form: null, tri: "recent" };
 const JOUR = 24 * 3600;
 const ETAT_NOM = { expiree: "Expiré", revoquee: "Révoqué" };
 const DUREES = [["permanent", "Permanent"], ["24h", "24 h"], ["7j", "7 jours"], ["date", "Date précise"]];
@@ -44,7 +44,7 @@ function vueAcces() {
   if (ACCES.erreur && !d.personnes.length) return tete + `<div class="vide">${esc(ACCES.erreur)}</div>`;
   // Sans ACCES_SECRET, les accès nominatifs n'ouvrent rien : la page le dit, au-dessus de la liste.
   const alerte = d.erreur ? `<div class="vide">${esc(d.erreur)}</div>` : "";
-  const lignes = d.personnes.map((p) => {
+  const lignes = accesTries().map((p) => {
     const o = ACCES.ouvert === p.id, [premiere, ...suite] = p.recentes;
     const derniere = p.derniere ? "Dernière connexion le " + heure(p.derniere) + (premiere ? ", " + nomDeSite(premiere[1]) : "") : "Jamais connecté";
     return `<div class="rech-item"><button type="button" class="rech-tete" data-a="acces-deplier" data-v="${p.id}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(p.nom)}</span><span class="sous">${esc(p.identifiant)}, ${esc(sitesTexte(p.sites))}, ${esc(echeanceTexte(p))}</span><span class="sous">${esc(derniere)}</span>${p.biens ? `<span class="sous">${esc(ouvertsTexte(p))}</span>` : ""}</span>${p.connexions ? `<span class="puce">${pluriel(p.connexions, "connexion", "connexions")}</span>` : ""}</button>
@@ -59,9 +59,26 @@ function vueAcces() {
   const actif = (s) => d.personnes.some((p) => p.etat === "active" && p.sites.includes(s));
   const commun = fermes.map(([s, nom]) => `<div class="site-reglage"><div class="site-nom"><b>${nom}</b>${d.commun[s] === false && !actif(s) ? `<span class="sous">Aucun accès actif</span>` : ""}</div>
     <div class="choix-groupe" role="group" aria-label="Mot de passe commun de ${nom}">${[["oui", "Actif"], ["non", "Coupé"]].map(([k, l]) => `<button type="button" data-a="acces-commun" data-k="${s}" data-v="${k}" aria-pressed="${(d.commun[s] !== false ? "oui" : "non") === k}">${l}</button>`).join("")}</div></div>`).join("");
-  return `${tete}${alerte}${lignes || (alerte ? "" : `<div class="vide">Aucun accès.</div>`)}
+  const tri = d.personnes.length > 1 ? `<div class="contacts-barre acces-barre"><button type="button" class="btn btn-blanc contacts-trier" data-a="acces-trier">Trier</button>
+    <select id="acces-tri" class="contacts-tri" aria-label="Trier">${options(ACCES.tri, TRIS_CONTACTS)}</select></div>` : "";
+  return `${tete}${alerte}${tri}${lignes || (alerte ? "" : `<div class="vide">Aucun accès.</div>`)}
     ${commun ? `<div class="section">Mot de passe commun</div>${commun}` : ""}`;
 }
+
+// Le tri des accès (Greg, vocal du 10.12.2026), comme celui des clients : le dernier accès créé d'abord, ou l'ordre
+// alphabétique ; à côté de la liste, ou dans la feuille « Trier » sur téléphone. Les accès révoqués ou expirés restent
+// en bas. Un accès créé avant que la date de création soit gardée passe après les autres.
+function accesTries() {
+  const actif = (p) => (p.etat === "active" ? 0 : 1), parNom = (a, b) => a.nom.localeCompare(b.nom, "fr");
+  return [...ACCES.donnees.personnes].sort((a, b) => actif(a) - actif(b)
+    || (ACCES.tri === "recent" ? (b.cree || 0) - (a.cree || 0) || parNom(a, b) : parNom(a, b)));
+}
+const afficherAcces = () => `Afficher ${pluriel(ACCES.donnees?.personnes.length || 0, "accès", "accès")}`;
+document.addEventListener("change", (ev) => {
+  if (ev.target.id !== "acces-tri" && ev.target.id !== "at-tri") return;
+  ACCES.tri = ev.target.value;
+  if (S.vue === "acces") rendreGarder();
+});
 
 // La fenêtre d'un accès : créer (avec son mot de passe) ou modifier (prénom, nom, identifiant, sites, durée). Prénom,
 // nom et identifiant à part, et l'identifiant se corrige (Greg, 09.12.2026).
@@ -267,6 +284,8 @@ Object.assign(A, {
       if (regles.length) await envoyerFlous(regles);
     }, () => { ACCES.nouveau = null; fermer(); rendreGarder(); toast("Accès enregistrés."); relireCles(); });
   },
+  "acces-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="at-tri" aria-label="Trier">${options(ACCES.tri, TRIS_CONTACTS)}</select></div>`,
+    pied: `<button type="button" class="btn" data-a="fermer">${afficherAcces()}</button>` }),
   "acces-deplier": (v) => { ACCES.ouvert = ACCES.ouvert === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
   "acces-form": (v) => {
     const p = v ? accesDe(v) : null;
