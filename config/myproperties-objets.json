@@ -52888,6 +52888,10 @@
         [
           "porrentruy-immeuble-de-rendement-au-coeur-de-porrentruy-presentation-confidentielle-porrentruy-1f74.pdf",
           "Plaquette"
+        ],
+        [
+          "porrentruy-immeuble-de-rendement-au-coeur-de-porrentruy-s24071112100-ia9j.pdf",
+          "S24071112100"
         ]
       ],
       "localite_slug": "porrentruy",
@@ -52952,7 +52956,8 @@
           "Investment property in the heart of Porrentruy, photo 1"
         ],
         "documents": [
-          "Brochure"
+          "Brochure",
+          "S24071112100"
         ],
         "prix": "CHF 1,480,000"
       }
