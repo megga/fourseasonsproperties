@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 135 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 136 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -286,7 +286,7 @@
       "en": {
         "nom": "Courgenay",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists no properties in Courgenay. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Courgenay. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -55970,8 +55970,13 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "courgenay-immeuble-residentiel-de-rendement-a-courgenay-01-h6a8.jpg",
+      "photos": [
+        [
+          "courgenay-immeuble-residentiel-de-rendement-a-courgenay-01-h6a8.jpg",
+          "Immeuble résidentiel de rendement à Courgenay, photo 1"
+        ]
+      ],
       "documents": [
         [
           "courgenay-immeuble-residentiel-de-rendement-a-courgenay-presentation-confidentielle-courgenay-se-6o0e.pdf",
@@ -56004,7 +56009,9 @@
           null,
           "2,877 m²"
         ],
-        "photos": [],
+        "photos": [
+          "Income-generating residential building in Courgenay, photo 1"
+        ],
         "documents": [
           "Brochure"
         ]
