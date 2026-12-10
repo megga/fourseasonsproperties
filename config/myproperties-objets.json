@@ -264,6 +264,18 @@
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists one property in Crans-Montana. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
+    },
+    {
+      "chemin": "property-location/soyhieres.html",
+      "champ": "localite_slug",
+      "valeur": "soyhieres",
+      "nom": "Soyhières",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Soyhières",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists no properties in Soyhières. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
     }
   ],
   "annonces": [
@@ -55718,6 +55730,94 @@
         ],
         "documents": [],
         "prix": "CHF 7,500 / month"
+      }
+    },
+    {
+      "slug": "soyhieres-immeuble-de-rendement-de-six-appartements-renoves",
+      "titre": "Immeuble de rendement de six appartements rénovés",
+      "localite": "Soyhières",
+      "adresse": "Soyhières, Jura",
+      "categorie": "Immeuble",
+      "prix": "Prix sur demande",
+      "reference": "ZFNN-HR44",
+      "accroche": "Au centre du village de Soyhières, un immeuble résidentiel de rendement dont les six appartements ont tous été entièrement rénovés.",
+      "description": [
+        "Situé au centre de Soyhières, dans le canton du Jura, à quelques kilomètres de Delémont, cet immeuble résidentiel de rendement s'élève sur une parcelle d'environ 675 m². Il bénéficie d'un environnement villageois paisible, avec un accès aux commerces, aux transports et aux infrastructures régionales.",
+        "L'ensemble se présente dans un excellent état général. Les six appartements ont tous été entièrement rénovés :",
+        [
+          "liste",
+          [
+            "3 duplex de 3½ pièces",
+            "1 duplex de 4½ pièces",
+            "1 appartement de 3½ pièces en rez-de-jardin",
+            "1 appartement de 2 pièces au rez-de-chaussée",
+            "Jardins, espaces extérieurs, caves et locaux techniques",
+            "7 places de stationnement annoncées dans l'état locatif, réparties sur 6 postes de location",
+            "Chauffage au mazout"
+          ]
+        ],
+        "L'immeuble fait l'objet de rénovations et d'améliorations régulières depuis 2018 : chaudière remplacée en 2018, toiture refaite en 2019 (selon le dossier initial), cuves à mazout remplacées en 2020, puis interventions en 2021 et 2024 sur l'étanchéité, les canalisations, les places de parc et leur revêtement en asphalte. Les barrières, les terrasses et les garde-corps en bois ont également été repris. En 2026, les avant-toits, une partie haute de la façade avant côté parking et le chéneau du parking en cuivre ont été refaits.",
+        "Selon l'état locatif de septembre 2026, cinq appartements sont non meublés et un est partiellement meublé ; les stationnements font l'objet de locations distinctes. Entre 85 et 90 % des loyers sont versés avant le premier jour du mois concerné. Le mobilier existant est inclus dans la vente. Le dossier technique et les conditions de vente sont disponibles sur demande, dans un cadre confidentiel."
+      ],
+      "cles": [
+        "—",
+        "—",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Immeuble"
+        ],
+        [
+          "Surface du terrain",
+          "675 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "soyhieres",
+      "categorie_slug": "immeubles",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-10T22:14:38.354Z",
+      "en": {
+        "titre": "Income property with six renovated apartments",
+        "adresse": "Soyhières, Jura",
+        "accroche": "In the centre of the village of Soyhières, a residential investment building whose six apartments have all been fully renovated.",
+        "cles": [
+          "—",
+          "—",
+          "—",
+          "—"
+        ],
+        "description": [
+          "Located in the centre of Soyhières, in the canton of Jura, a few kilometres from Delémont, this residential investment building stands on a plot of approximately 675 m². It enjoys a peaceful village setting, with access to shops, public transport and regional infrastructure.",
+          "The property is in excellent overall condition. All six apartments have been fully renovated:",
+          [
+            "liste",
+            [
+              "3 duplexes of 3½ rooms",
+              "1 duplex of 4½ rooms",
+              "1 garden-level apartment of 3½ rooms",
+              "1 ground-floor apartment of 2 rooms",
+              "Gardens, outdoor areas, cellars and technical rooms",
+              "7 parking spaces listed in the rental statement, spread over 6 rental units",
+              "Oil heating"
+            ]
+          ],
+          "The building has undergone regular renovation and improvement work since 2018: boiler replaced in 2018, roof redone in 2019 (according to the initial file), oil tanks replaced in 2020, followed by work in 2021 and 2024 on waterproofing, drainage pipes, parking spaces and their asphalt surfacing. The railings, terraces and wooden balustrades have also been reworked. In 2026, the eaves, an upper section of the front facade on the parking side and the copper gutter of the parking area were redone.",
+          "According to the rental statement of September 2026, five apartments are unfurnished and one is partially furnished; the parking spaces are rented separately. Between 85 and 90% of rents are paid before the first day of the month concerned. The existing furniture is included in the sale. The technical file and the conditions of sale are available on request, in a confidential setting."
+        ],
+        "details": [
+          null,
+          "675 m²"
+        ],
+        "photos": [],
+        "documents": []
       }
     }
   ],
