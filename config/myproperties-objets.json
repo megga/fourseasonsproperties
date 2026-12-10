@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 134 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 135 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -274,7 +274,7 @@
       "en": {
         "nom": "Soyhières",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists no properties in Soyhières. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Soyhières. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -55776,8 +55776,13 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "soyhieres-immeuble-de-rendement-de-six-appartements-renoves-01-0rso.jpg",
+      "photos": [
+        [
+          "soyhieres-immeuble-de-rendement-de-six-appartements-renoves-01-0rso.jpg",
+          "Immeuble de rendement de six appartements rénovés, photo 1"
+        ]
+      ],
       "documents": [
         [
           "soyhieres-immeuble-de-rendement-de-six-appartements-renoves-presentation-confidentielle-soyhieres-se-0bic.pdf",
@@ -55821,7 +55826,9 @@
           null,
           "675 m²"
         ],
-        "photos": [],
+        "photos": [
+          "Income property with six renovated apartments, photo 1"
+        ],
         "documents": [
           "Brochure"
         ]
