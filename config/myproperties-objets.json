@@ -252,6 +252,18 @@
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists two properties in Chêne-Bougeries. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
+    },
+    {
+      "chemin": "property-location/crans-montana.html",
+      "champ": "localite_slug",
+      "valeur": "crans-montana",
+      "nom": "Crans-Montana",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Crans-Montana",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists no properties in Crans-Montana. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
     }
   ],
   "annonces": [
@@ -55307,6 +55319,117 @@
           "Brochure"
         ],
         "prix": "CHF 11,900,000"
+      }
+    },
+    {
+      "slug": "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana",
+      "titre": "Chalet rénové avec vue panoramique à Crans-Montana",
+      "localite": "Crans-Montana",
+      "adresse": "Crans-Montana",
+      "categorie": "Maison",
+      "prix": "CHF 5’900’000.-",
+      "reference": "UG73-HY5E",
+      "accroche": "Entièrement rénové en 2024-2025, ce chalet de 360 m² allie matériaux nobles, esprit valaisan et vue panoramique sur la vallée du Rhône et les Alpes.",
+      "description": [
+        "Situé à quelques pas du Crans Montana Golf Course et du Regent International College, ce chalet a été entièrement rénové en 2024-2025 avec des matériaux nobles et modernes, tout en gardant l'essence du chalet valaisan. Il fait partie des rares chalets à bénéficier d'une vue panoramique sur la vallée du Rhône et les Alpes.",
+        "Les espaces de vie sont ouverts et dotés de fenêtres panoramiques, pour profiter de la vue depuis l'intérieur comme depuis l'extérieur. Plafonds à caissons en bois sculpté, parquet en bois et cheminée centrale donnent aux pièces un caractère chaleureux.",
+        "La maison offre 360 m² habitables, avec 7 chambres (4 à l'étage et 3 au rez inférieur) et 5 salles de bains. Son jardin de 1072 m² offre une intimité complète et se prête à la vie en toute saison. Une possibilité de construire 100 m² supplémentaires existe.",
+        "Une annexe, reliée par le rez inférieur ou accessible par une porte séparée, complète la propriété. Elle comprend un studio entièrement équipé de 24,49 m², un petit bureau, un espace de détente et une belle piscine intérieure chauffée, idéale pour l'après-ski. Un garage pour deux voitures est également présent.",
+        "Une vente comme résidence secondaire est possible.",
+        [
+          "liste",
+          [
+            "360 m² habitables sur un terrain de 1072 m²",
+            "7 chambres et 5 salles de bains",
+            "Vue panoramique sur la vallée du Rhône et les Alpes",
+            "Piscine intérieure chauffée et studio de 24,49 m² dans l'annexe",
+            "Garage pour deux voitures"
+          ]
+        ]
+      ],
+      "cles": [
+        "360 m²",
+        "7",
+        "5",
+        "2"
+      ],
+      "details": [
+        [
+          "Type",
+          "Maison"
+        ],
+        [
+          "Chambres",
+          "7"
+        ],
+        [
+          "Salles de bains",
+          "5"
+        ],
+        [
+          "Surface habitable",
+          "360 m²"
+        ],
+        [
+          "Surface du terrain",
+          "1’072 m²"
+        ],
+        [
+          "Parkings",
+          "2"
+        ]
+      ],
+      "equipements": [
+        "pool",
+        "garage",
+        "garden"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "crans-montana",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-10T21:31:42.807Z",
+      "en": {
+        "titre": "Renovated Chalet with Panoramic Views in Crans-Montana",
+        "adresse": "Crans-Montana",
+        "accroche": "Completely renovated in 2024-2025, this 360 sqm chalet combines noble materials, Valaisan spirit and a panoramic view of the Rhône valley and the Alps.",
+        "cles": [
+          "360 m²",
+          "7",
+          "5",
+          "2"
+        ],
+        "description": [
+          "Located a few steps from the Crans Montana Golf Course and the Regent International College, this chalet was completely renovated in 2024-2025 with noble and modern materials, while retaining the essence of the Valaisan chalet. It is one of the rare chalets to enjoy a panoramic view of the Rhône valley and the Alps.",
+          "The living areas are open and fitted with panoramic windows, to enjoy the view from the inside as well as from the outside. Carved wooden coffered ceilings, wooden flooring and a central fireplace give the rooms a warm character.",
+          "The house offers 360 sqm of living space, with 7 bedrooms (4 upstairs and 3 on the lower ground floor) and 5 bathrooms. Its 1072 sqm garden offers complete privacy and is a pleasant place to live in every season. There is a possibility of building an additional 100 sqm.",
+          "An annex, connected by the lower ground floor or reached by a separate door, completes the property. It comprises a fully equipped studio of 24.49 sqm, a small office, a relaxation area and a beautiful indoor heated swimming pool, ideal for the après-ski. A two-car garage is also available.",
+          "Sale as a second home is possible.",
+          [
+            "liste",
+            [
+              "360 sqm of living space on a 1072 sqm plot",
+              "7 bedrooms and 5 bathrooms",
+              "Panoramic view of the Rhône valley and the Alps",
+              "Indoor heated swimming pool and 24.49 sqm studio in the annex",
+              "Two-car garage"
+            ]
+          ]
+        ],
+        "details": [
+          null,
+          "7",
+          "5",
+          "360 m²",
+          "1,072 m²",
+          "2"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 5,900,000"
       }
     }
   ],
