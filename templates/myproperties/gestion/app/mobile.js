@@ -18,7 +18,7 @@ Object.assign(A, {
   // Les filtres du portefeuille dans une feuille : les mêmes que sur ordinateur, appliqués au fil des choix.
   filtres: () => fenetre({ titre: "Filtres", cls: "feuille", corps: `<div class="champ c4 filtres-feuille">${selectsFiltres("ff")}</div>`,
     pied: `${filtresActifs() ? `<button type="button" class="lien" data-a="filtres-effacer">Tout effacer</button>` : ""}<button type="button" class="btn" id="ff-ok" data-a="fermer">${afficherBiens()}</button>` }),
-  "filtres-effacer": () => { Object.assign(S, { lieu: "", trans: "", statut: "", tri: "recent", prix: "" }); rendre(); A.filtres(); },
+  "filtres-effacer": () => { Object.assign(S, { lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "" }); rendre(); A.filtres(); },
 
   // Un panneau de la fiche (Documents, Vidéos, Propriétaire, Recherches) s'ouvre ou se replie.
   panneau: (v) => { if (S.ouverts.has(v)) S.ouverts.delete(v); else S.ouverts.add(v); fondre(".cote .panneau.ouvert .panneau-corps"); rendreGarder(); },
@@ -28,7 +28,14 @@ const afficherBiens = () => { const n = filtrer().length; return n ? `Afficher $
 document.addEventListener("change", (e) => {
   const c = e.target.dataset.c;
   // La feuille des filtres dit, au fil des choix, combien de biens restent.
-  if (["lieu", "trans", "statut", "tri", "prix"].includes(c)) setTimeout(() => { if ($("#ff-ok")) $("#ff-ok").textContent = afficherBiens(); });
+  // « Tout effacer » apparaît dès qu'un filtre est choisi, et disparaît quand il n'en reste aucun (Julien, 10.12.2026).
+  if (["lieu", "trans", "statut", "tri", "prix", "surface"].includes(c)) setTimeout(() => {
+    const ok = $("#ff-ok"); if (!ok) return;
+    ok.textContent = afficherBiens();
+    const effacer = ok.parentElement.querySelector('[data-a="filtres-effacer"]');
+    if (filtresActifs() && !effacer) ok.insertAdjacentHTML("beforebegin", `<button type="button" class="lien" data-a="filtres-effacer">Tout effacer</button>`);
+    if (!filtresActifs() && effacer) effacer.remove();
+  });
   // La visibilité en un menu : le menu revient à l'état réel, le geste suit son chemin (confirmation, mot de passe).
   if (c === "visi") {
     const b = bienDe(S.bien), v = e.target.value;

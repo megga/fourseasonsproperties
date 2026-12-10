@@ -9,7 +9,8 @@ const VERSIONS = [
     numero: "V2.3.8",
     date: "10 décembre 2026",
     changements: [
-      ["Amélioration", "Filtres : « Prix croissant » et « Prix décroissant » ont leur propre menu : juste sous « Les plus récents » sur téléphone, juste à côté sur ordinateur. « Les plus récents » garde les tris par date et par surface."],
+      ["Amélioration", "Filtres : le prix et la surface ont chacun leur menu, « Trier par prix » et « Trier par surface », juste sous « Les plus récents » sur téléphone, juste à côté sur ordinateur. Chaque menu garde son choix : la liste suit le prix, puis la surface pour les prix égaux ; « Les plus récents » remet les deux à zéro."],
+      ["Amélioration", "Sur téléphone, « Tout effacer » apparaît dans la feuille Filtres dès qu’un filtre est choisi, sans la fermer et la rouvrir."],
       ["Nouveauté", "Sur la fiche d’un bien, « Télécharger le PDF » (sous le titre, et dans Documents) donne directement le PDF de l’annonce, le même qu’Alix envoie sur WhatsApp, avec le logo et vos coordonnées ; « Fiche anonyme » le donne sans logo ni coordonnées. Il suit la langue choisie dans Présentation, français ou anglais."],
       ["Fix", "La fiche PDF d’un bien envoyée par Alix ne se composait plus quand un texte portait un caractère qu’aucune police de la fiche n’a, comme le « ᵉ » de « 4ᵉ et 5ᵉ » : elle se compose, et ce caractère s’écrit « e » (« 4e et 5e »)."],
       ["Fix", "Sur un site aux fiches verrouillées, les PDF d’un bien s’ouvraient par leur adresse sans le mot de passe du bien : ils demandent maintenant ce mot de passe, comme la fiche. De même, une fois un bien ouvert, seules ses photos et sa vidéo s’affichent, plus celles des autres biens."],
