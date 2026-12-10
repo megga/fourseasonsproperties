@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 115 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 116 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 133 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 134 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -262,7 +262,7 @@
       "en": {
         "nom": "Crans-Montana",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists no properties in Crans-Montana. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Crans-Montana. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -55384,8 +55384,89 @@
         "garage",
         "garden"
       ],
-      "carte": "",
-      "photos": [],
+      "carte": "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-01-ae6t.jpg",
+      "photos": [
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-01-ae6t.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 1"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-02-9q7x.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 2"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-03-8b2f.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 3"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-04-cm88.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 4"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-05-47h5.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 5"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-06-0f3i.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 6"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-07-2r7x.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 7"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-08-axg8.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 8"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-09-7lh0.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 9"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-10-j505.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 10"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-11-d1a2.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 11"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-12-qo5e.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 12"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-13-olin.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 13"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-14-w17p.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 14"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-15-rp4a.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 15"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-16-d891.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 16"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-17-df37.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 17"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-18-fq9i.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 18"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-19-nro1.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 19"
+        ],
+        [
+          "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-20-3fyc.jpg",
+          "Chalet rénové avec vue panoramique à Crans-Montana, photo 20"
+        ]
+      ],
       "documents": [
         [
           "crans-montana-chalet-renove-avec-vue-panoramique-a-crans-montana-exceptional-chalet-centre-crans-20250504-shkg.pdf",
@@ -55432,7 +55513,28 @@
           "1,072 m²",
           "2"
         ],
-        "photos": [],
+        "photos": [
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 1",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 2",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 3",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 4",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 5",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 6",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 7",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 8",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 9",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 10",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 11",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 12",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 13",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 14",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 15",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 16",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 17",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 18",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 19",
+          "Renovated Chalet with Panoramic Views in Crans-Montana, photo 20"
+        ],
         "documents": [
           "Brochure"
         ],
