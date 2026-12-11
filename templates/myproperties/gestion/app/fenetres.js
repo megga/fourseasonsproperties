@@ -421,7 +421,7 @@ function enregistrerRenommer() {
 function contenuPdf(b) {
   const p = b.photos[0], couv = p ? (p.vignette || p.src) : "";
   const tuile = (langue, version) => `<a class="pdf-tuile" href="${lienPdf(b, version, langue)}" download data-a="pdf-prepare"><span class="pdf-page" aria-hidden="true">${version === "marque"
-    ? `<span class="pdf-bandeau"><img src="images/65c68ba9c5c43c52f3496be5_logo-dark-mode-${b.site}.svg" alt=""></span>` : ""}<span class="pdf-couv"${couv ? ` style="background-image:url('${couv}')"` : ""}></span><i></i><i></i><i></i></span><span class="pdf-lib">${version === "marque" ? "Avec coordonnées" : "Anonyme"}</span></a>`;
+    ? `<span class="pdf-bandeau"><img src="${esc(document.querySelector(".rail .logo, img.logo")?.getAttribute("src") || "")}" alt=""></span>` : ""}<span class="pdf-couv"${couv ? ` style="background-image:url('${couv}')"` : ""}></span><i></i><i></i><i></i></span><span class="pdf-lib">${version === "marque" ? "Avec coordonnées" : "Anonyme"}</span></a>`;
   const bloc = (langue, code, nom) => `<div class="pdf-bloc" lang="${langue}"><div class="pdf-langue"><span class="pdf-code">${code}</span><span lang="fr">${nom}</span></div><div class="pdf-tuiles">${tuile(langue, "marque")}${tuile(langue, "anonyme")}</div></div>`;
   return bloc("fr", "FR", "Français") + bloc("en", "EN", "Anglais");
 }
