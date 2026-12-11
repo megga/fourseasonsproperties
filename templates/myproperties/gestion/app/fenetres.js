@@ -92,8 +92,11 @@ function etatForm() {
   if (e) e.textContent = !montrer || !m.length ? "" : conseil || "Il manque " + m.join(", ").replace(/, ([^,]*)$/, " et $1") + ".";
   if (b) b.disabled = !f.creation && !S.sale;
 }
+// L'anglais suit les mêmes passages que le français : même nombre, même sorte (texte, intertitre, liste).
+const formeEnOk = (b, f) => f.blocs.length === b.description.length && f.blocs.every((x, k) => x.t === (typeof b.description[k] === "string" ? "p" : b.description[k][0] === "titre" ? "h" : "l"));
 function bloque() {
   const f = S.form;
+  if (f.anglais && S.bien && !formeEnOk(bienDe(S.bien), f)) { f.essai = true; const e = $("#manque"); if (e) e.textContent = "L’anglais garde les mêmes passages que le français : même nombre, même sorte."; return true; }
   if (!manqueActuel(f).length) return false;
   f.essai = f.creation ? f.etape : true;
   etatForm();
@@ -181,12 +184,8 @@ function ouvrirForm(haut) {
     <div class="champ c4"><span class="lab" id="lab-description">Description</span>
       <div class="editeur-outils" role="toolbar" aria-label="Mise en forme">${[["p", "Texte"], ["h3", "Intertitre"], ["ul", "Liste à puces"]].map(([v, l]) => `<button type="button" data-a="format" data-v="${v}">${l}</button>`).join("")}</div>
       <div class="saisie editeur" id="ch-description" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lab-description">${htmlDescription(f.blocs)}</div></div>`;
-  // En anglais : un champ par bloc, sans ajout, retrait ni déplacement ; la forme se décide en français.
-  const nomBloc = { p: "Texte", h: "Intertitre", l: "Liste à puces" };
-  const textesEn = `${champ("titre", "Titre", f.titre, "c4")}
-    <div class="champ c4"><span class="lab" id="lab-description">Description</span><div class="blocs blocs-en">${f.blocs.map((x, k) => x.t === "h"
-      ? `<input class="saisie bloc-intertitre" data-c="bloc.${k}" lang="en" value="${esc(x.v)}" aria-label="${nomBloc.h} ${k + 1}">`
-      : `<textarea class="saisie" data-c="bloc.${k}" lang="en" rows="${x.t === "l" ? Math.max(2, x.v.split("\n").length) : 3}" aria-label="${nomBloc[x.t]} ${k + 1}">${esc(x.v)}</textarea>`).join("")}</div></div>`;
+  // En anglais : le même éditeur d'un seul cadre ; les passages doivent rester ceux du français (voir formeEnOk).
+  const textesEn = textes.replace('id="ch-description" contenteditable', 'id="ch-description" lang="en" contenteditable');
   const adresse = (cls) => champ("adresse", "Adresse affichée", f.adresse, cls, { ph: f.site === "geneve" ? "1223 Cologny, Genève" : f.site === "dubai" ? "Dubai Marina, Émirats arabes unis" : "Nueva Andalucía, Espagne" });
   let corps, avant = "", pied;
   if (creation) {
