@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.5.1",
+    date: "11 décembre 2026",
+    changements: [
+      ["Amélioration", "Modifier l’annonce en anglais : la description tient dans un seul cadre, avec Texte, Intertitre et Liste à puces, comme en français. Les cases séparées, une par passage, disparaissent."],
+    ],
+  },
+  {
     numero: "V2.5.0",
     date: "11 décembre 2026",
     changements: [

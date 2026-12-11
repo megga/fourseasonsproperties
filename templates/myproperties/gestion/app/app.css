@@ -618,6 +618,4 @@ a.rangee{color:inherit;text-decoration:none}
 .pdf-page i:nth-child(odd){width:80%}
 
 /* Modifier en anglais : un champ par bloc, dans l'ordre du français. Les légendes : le français, puis l'anglais. */
-.blocs-en{gap:var(--e1)}
-.blocs-en .bloc-intertitre{font-weight:500}
 .legendes{display:flex;flex-direction:column;gap:6px}

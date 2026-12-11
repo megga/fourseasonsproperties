@@ -352,13 +352,13 @@ try {
     await page.waitForSelector(".f-titre");
     await page.click('.pres-actions [data-a="modifier"]');
     const form = await page.evaluate(() => ({ titre: document.querySelector("#f-titre").textContent, champTitre: document.querySelector("#ch-titre").value,
-      blocs: [...document.querySelectorAll("#voile .blocs-en [data-c^='bloc.']")].map((e) => e.value), editeur: !!document.querySelector("#ch-description"),
+      blocs: [...document.querySelectorAll("#ch-description > *")].map((e) => e.innerText.trim()), editeur: !!document.querySelector("#ch-description"), plusieursCadres: document.querySelectorAll("#voile textarea").length,
       outils: !!document.querySelector("#voile .editeur-outils"), onglets: !!document.querySelector('#voile [data-a="partie-form"]') }));
     const premier = b.en.description[0];
-    cas("Modifier en anglais : « Modifier l’annonce, anglais », rempli depuis b.en, un champ par bloc, sans outils ni onglets",
+    cas("Modifier en anglais : « Modifier l’annonce, anglais », rempli depuis b.en, un seul cadre comme en français, avec les outils, sans onglets",
       form.titre === "Modifier l’annonce, anglais" && form.champTitre === b.en.titre && form.blocs.length === b.blocs
-      && form.blocs[0] === (typeof premier === "string" ? premier : Array.isArray(premier[1]) ? premier[1].join("\n") : premier[1])
-      && !form.editeur && !form.outils && !form.onglets);
+      && form.blocs[0] === (typeof premier === "string" ? premier : Array.isArray(premier[1]) ? premier[1].join("\n") : premier[1]).trim()
+      && form.editeur && form.outils && !form.plusieursCadres && !form.onglets);
     const corps = [];
     const surPut = (r) => { if (r.method() === "PUT" && r.url().endsWith(`/annonces/${slug}`)) corps.push(r.postDataJSON()); };
     page.on("request", surPut);
@@ -374,12 +374,12 @@ try {
       return [p, d.findIndex((e, k) => k > p && typeof e === "string")]; }, slug);
     const enregistrerEn = async (k, texte) => {
       await page.click('.pres-actions [data-a="modifier"]');
-      await page.waitForSelector("#voile .blocs-en");
+      await page.waitForSelector("#voile #ch-description");
       const n = corps.length;
       page.on("request", surPut);
-      await page.fill(`#voile .blocs-en [data-c="bloc.${k}"]`, texte);
+      await page.evaluate(([k, t]) => { const ed = document.querySelector("#ch-description"); ed.children[k].textContent = t; ed.dispatchEvent(new Event("input", { bubbles: true })); }, [k, texte]);
       await page.click("#form-ok");
-      await page.waitForFunction(() => !document.querySelector("#voile .blocs-en"));
+      await page.waitForFunction(() => !document.querySelector("#voile #ch-description"));
       page.off("request", surPut);
       return corps.length > n ? corps.at(-1).champs.en : null;
     };
