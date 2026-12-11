@@ -116,7 +116,7 @@ function ajouterPhotos(fichiers) {
   }
   const b = bienDe(S.bien), premiere = b.statut === "acompleter";
   agir(() => API.ajouterPhotos(b.slug, f, (n, t) => t > 10 && toast(`Envoi des photos, ${n} sur ${t}.`)), (r) => {
-    apres(r); ouvrirPhotos(); rendreGarder();
+    apres(r); photosAjoutees(b.slug); ouvrirPhotos(); rendreGarder();
     toast(premiere ? "Première photo ajoutée : l’annonce passe en ligne dans quelques minutes." : pluriel(f.length, "photo ajoutée.", "photos ajoutées."));
   });
 }

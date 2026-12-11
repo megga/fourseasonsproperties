@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.5.2",
+    date: "11 décembre 2026",
+    changements: [
+      ["Fix", "Des photos retirées revenaient sur l’annonce quand on en ajoutait d’autres sans attendre la fin de l’enregistrement : elles restent retirées, et les nouvelles restent."],
+    ],
+  },
+  {
     numero: "V2.5.1",
     date: "11 décembre 2026",
     changements: [

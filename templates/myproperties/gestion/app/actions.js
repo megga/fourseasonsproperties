@@ -24,32 +24,50 @@ const fichiersPhotos = (b) => b.photos.map((p) => p.id);
 // Retirer, déplacer ou mettre en couverture une photo (Greg, 22.11.2026, « ça prend un peu de temps ») : l'attente
 // est celle du serveur, qui écrit la donnée sur GitHub (une dizaine d'appels, 2,5 Mo renvoyés à chaque fois). L'écran
 // n'attend plus : la photo change de place ou disparaît tout de suite, l'envoi part derrière, dans l'ordre des gestes.
-// Le serveur reçoit la liste qu'il connaît (`confirmees`) et la nouvelle. Si un envoi échoue, les photos reviennent à
-// celles du serveur et les gestes qui attendaient derrière lui sur ce bien ne partent pas : ils avaient été faits sur
-// l'écran refusé (relecture du 22.11.2026).
+// Chaque geste part avec la liste que le serveur a confirmée (`confirmees`) au moment de l'envoi, et non celle de
+// l'écran au moment du clic : des photos ajoutées entre-temps (Greg, 11.12.2026) restent, à la suite, et les photos
+// retirées ne reviennent pas. Si un envoi échoue, les photos reviennent à celles du serveur et les gestes qui
+// attendaient derrière lui sur ce bien ne partent pas : ils avaient été faits sur l'écran refusé (relecture du 22.11.2026).
 // Les PDF en préparation, par lien (bien, version, langue) : un second clic n'en lance pas un autre.
 const PDF_EN_COURS = new Set();
-const confirmees = new Map(), enAttente = new Map(), voulues = new Map(), echecs = new Map();
+const confirmees = new Map(), gestes = new Map(), echecs = new Map();
+const gestesDe = (slug) => gestes.get(slug) || gestes.set(slug, []).get(slug);
+// Un geste rejoué sur une liste de fichiers : les siens dans son ordre, puis ceux qu'il n'a pas vus (ajoutés depuis),
+// sans ceux qu'il retire.
+const rejouer = (liste, g) => [...g.nouvelle.filter((id) => liste.includes(id)), ...liste.filter((id) => !g.nouvelle.includes(id) && !g.retirees.includes(id))];
+// Ce que l'écran montre : les photos du serveur, avec les gestes qui attendent encore.
+function photosVoulues(slug, photos) {
+  const parId = new Map(photos.map((p) => [p.id, p]));
+  return gestesDe(slug).reduce(rejouer, photos.map((p) => p.id)).map((id) => parId.get(id));
+}
+// Des photos ajoutées pendant que des gestes attendent : elles rejoignent la liste confirmée, l'écran garde les gestes.
+function photosAjoutees(slug) {
+  const b = bienDe(slug);
+  if (!b || !gestesDe(slug).length) return;
+  confirmees.set(slug, b.photos.slice());
+  b.photos = photosVoulues(slug, b.photos);
+}
 function redessinerPhotos(slug) {
   if (S.bien !== slug) return;
   if (!$("#voile").hidden && !S.form && $("#voile .photos-grille, #voile .depot")) ouvrirPhotos();
   rendreGarder();
 }
 function rangerPhotos(b, nouvelle, message) {
-  const slug = b.slug, avant = bienDe(slug) || b, echec = echecs.get(slug) || 0;
-  if (!enAttente.get(slug)) confirmees.set(slug, avant.photos.slice());
-  enAttente.set(slug, (enAttente.get(slug) || 0) + 1);
-  const parId = new Map([...confirmees.get(slug), ...avant.photos].map((p) => [p.id, p]));
-  avant.photos = nouvelle.map((id) => parId.get(id)).filter(Boolean);
-  voulues.set(slug, avant.photos);
+  const slug = b.slug, avant = bienDe(slug) || b, echec = echecs.get(slug) || 0, attente = gestesDe(slug);
+  if (!attente.length) confirmees.set(slug, avant.photos.slice());
+  const g = { nouvelle, retirees: avant.photos.map((p) => p.id).filter((id) => !nouvelle.includes(id)) };
+  attente.push(g);
+  avant.photos = photosVoulues(slug, confirmees.get(slug));
   S.photo = 0; ouvrirPhotos(); rendreGarder(); if (message) toast(message);
-  const fin = () => enAttente.set(slug, enAttente.get(slug) - 1);
+  const fin = () => { const i = attente.indexOf(g); if (i >= 0) attente.splice(i, 1); };
   agir(async () => {
     // Un envoi précédent a échoué depuis ce geste : il ne part pas.
     if ((echecs.get(slug) || 0) !== echec) { fin(); return null; }
-    try { return await API.rangerPhotos(slug, confirmees.get(slug).map((p) => p.id), nouvelle); }
+    const lues = confirmees.get(slug).map((p) => p.id), cible = rejouer(lues, g);
+    if (cible.join("\n") === lues.join("\n")) { fin(); return null; }
+    try { return await API.rangerPhotos(slug, lues, cible); }
     catch (e) {
-      echecs.set(slug, echec + 1); fin();
+      echecs.set(slug, echec + 1); attente.length = 0;
       const b2 = bienDe(slug);
       if (b2) { b2.photos = confirmees.get(slug).slice(); redessinerPhotos(slug); }
       throw e;
@@ -60,8 +78,7 @@ function rangerPhotos(b, nouvelle, message) {
     const neuf = r.annonce ? remplacerBien(r.annonce) : null;
     if (neuf) confirmees.set(slug, neuf.photos.slice());
     // Un autre geste attend encore : l'écran garde ce que Greg vient de faire.
-    if (enAttente.get(slug) && neuf) neuf.photos = voulues.get(slug);
-    if (enAttente.get(slug)) return;
+    if (attente.length) { if (neuf) neuf.photos = photosVoulues(slug, neuf.photos); return; }
     redessinerPhotos(slug);
     if (r.photos === 0 && !r.annonce?.masquee) toast("Dernière photo retirée : l’annonce sort du site.");
   });
