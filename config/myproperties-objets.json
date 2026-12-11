@@ -55724,7 +55724,7 @@
       "en": {
         "titre": "Five-room apartment with balcony in Champel",
         "adresse": "Champel, Geneva",
-        "accroche": "This 5-room apartment, with a surface area of 105.7 sq m, occupies the 6th floor of a residential building, in the heart of Champel.",
+        "accroche": "This 5-room apartment, offering 105.7 m² of living space, is situated on the sixth floor of a residential building in the heart of Champel.",
         "cles": [
           "105 m²",
           "2",
@@ -55732,17 +55732,17 @@
           "—"
         ],
         "description": [
-          "This 5-room apartment, with a surface area of 105.7 sq m, occupies the 6th floor of a residential building, in the heart of Champel.",
-          "The living and dining room are open to one another and benefit from large bay windows. In the living room, a bespoke bookcase dresses the wall. Mouldings run along the ceiling.",
-          "The kitchen is fully fitted, with white fronts and a dark worktop. Both bedrooms are elegantly furnished: one with a double bed, the other with two single beds. A bathroom completes the apartment.",
+          "This 5-room apartment, offering 105.7 m² of living space, is situated on the sixth floor of a residential building in the heart of Champel.",
+          "The living and dining areas feature an open-plan layout and benefit from large windows that allow natural light to flood the interiors. A bespoke bookcase enhances the living room, while decorative ceiling mouldings add a touch of elegance.",
+          "The fully equipped kitchen features white cabinetry and a dark worktop. Both bedrooms are elegantly furnished, one with a double bed and the other with two single beds. A bathroom completes the property.",
           [
             "liste",
             [
-              "5 rooms, 105.7 sq m",
-              "6th floor of a residential building",
-              "Balcony of 18.7 sq m",
+              "5 rooms, 105.7 m² of living space",
+              "Sixth floor of a residential building",
+              "18.7 m² balcony",
               "Two bedrooms, one bathroom",
-              "Basement garage"
+              "Underground garage"
             ]
           ]
         ],
@@ -55766,7 +55766,17 @@
           "Five-room apartment with balcony in Champel, photo 9"
         ],
         "documents": [],
-        "prix": "CHF 7,500 / month"
+        "prix": "CHF 7,500 / month",
+        "origine": {
+          "titre": "auto",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
       }
     },
     {
