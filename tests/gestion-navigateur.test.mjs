@@ -637,6 +637,24 @@ try {
     donnees().annonces.find((a) => a.slug === slug).photos.map((p) => p[0]).join("|") === avantEchec
     && await page.evaluate((x) => bienDe(x).photos.map((p) => p.id).join("|"), slug) === avantEchec);
   cas("une autre photo passe en couverture", donnees().annonces.find((a) => a.slug === slug).photos[0][0] === seconde);
+  // Greg retire les vieilles photos une à une et ajoute les nouvelles sans attendre le serveur (11.12.2026) : les
+  // photos retirées ne reviennent pas, la nouvelle reste.
+  const photosServeur = () => donnees().annonces.find((a) => a.slug === slug).photos.map((p) => p[0]);
+  const photosEcran = () => page.evaluate((x) => bienDe(x).photos.map((p) => p.id), slug);
+  await page.route("**/api/gestion/annonces/*/photos", async (route) => {
+    await new Promise((r) => setTimeout(r, 400));
+    return route.continue();
+  });
+  const avantMelange = photosServeur(), [vieille1, vieille2] = (await photosEcran()).slice(1, 3);
+  await page.click('#voile [data-a="photo-retirer"][data-v="1"]');
+  await page.setInputFiles("#fichier-photos", { name: "cuisine.jpg", mimeType: "image/jpeg", buffer: Buffer.from([...JPEG, ...new Array(80).fill(1)]) });
+  await page.click('#voile [data-a="photo-retirer"][data-v="1"]');
+  await calme();
+  await page.unroute("**/api/gestion/annonces/*/photos");
+  const apresMelange = photosServeur();
+  cas("retirer, ajouter, retirer sans attendre : les vieilles photos ne reviennent pas, la nouvelle reste",
+    !apresMelange.includes(vieille1) && !apresMelange.includes(vieille2) && apresMelange.some((f) => !avantMelange.includes(f))
+    && (await photosEcran()).join("|") === apresMelange.join("|"));
   await page.click('#voile [data-a="fermer"]');
 
   console.log("Une nouvelle annonce");
