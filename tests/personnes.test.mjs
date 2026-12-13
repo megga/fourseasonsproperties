@@ -427,6 +427,21 @@ cas("et celui qu'il a changé", (await gestion(`/api/gestion/personnes/${idJulie
 cas("il n'est en clair dans aucun objet de R2", ![...R2.objets.keys()].some((k) => texteR2(k).includes(mdpGenere) || texteR2(k).includes("Saphir-4321-kl")));
 cas("un courtier ne le relit pas", (await gestion(`/api/gestion/personnes/${idJulien}/mot-de-passe`, { entetes: lea })).status === 403);
 cas("le mot de passe créé ouvre le site", biscuit((await entrer({ identifiant: "genere", pass: mdpGenere })).r).startsWith("mp_personne="));
+// Un mot de passe créé par la gestion se recopie et se dicte (Greg, 12.12.2026 : trois refus pour Maryline) : ses
+// tirets, des espaces ou des majuscules en trop ne le font pas refuser. Un mot de passe choisi reste exact.
+const nu = mdpGenere.replace(/-/g, "");
+const ouvreAvec = async (pass, ip) => (await entrer({ identifiant: "genere", pass }, site, ip)).status;
+cas("un mot de passe créé ouvre sans ses tirets", (await ouvreAvec(nu, "198.51.100.200")) === 303);
+cas("en majuscules, comme un téléphone le saisit", (await ouvreAvec(mdpGenere.toUpperCase(), "198.51.100.200")) === 303);
+cas("avec des espaces au lieu des tirets, et autour", (await ouvreAvec(` ${mdpGenere.replace(/-/g, " ")} `, "198.51.100.200")) === 303);
+cas("avec le tiret long d'un clavier de téléphone", (await ouvreAvec(mdpGenere.replace(/-/g, "\u2013"), "198.51.100.200")) === 303);
+cas("ces entrées ne comptent aucun échec : cinq de suite, la paire reste ouverte",
+  (await Promise.all([1, 2, 3, 4, 5].map(() => ouvreAvec(nu.toUpperCase(), "198.51.100.200")))).every((x) => x === 303));
+cas("un signe faux reste refusé", (await ouvreAvec(nu.slice(0, 15) + (nu[15] === "a" ? "b" : "a"), "198.51.100.201")) === 401);
+cas("un signe en moins aussi", (await ouvreAvec(nu.slice(0, 15), "198.51.100.201")) === 401);
+cas("un mot de passe choisi reste comparé au signe près : ni sans tirets, ni en minuscules",
+  (await entrer({ identifiant: "julien", pass: "Leman1234ab" }, site, "198.51.100.202")).status === 401
+  && (await entrer({ identifiant: "julien", pass: "leman-1234-ab" }, site, "198.51.100.202")).status === 401);
 
 console.log("\nAlix, avec ses droits");
 const parAlix = (chemin, methode, corps) => gestion("/api/gestion/personnes" + chemin, { methode, entetes: alix, corps });

@@ -170,6 +170,16 @@ export function genererMotDePasseAcces() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (o) => SIGNES[o % 32]).join("").replace(/(.{4})(?=.)/g, "$1-");
 }
 
+/** Un mot de passe créé par la gestion, tel qu'il a pu être recopié ou dicté (Greg, 12.12.2026 : trois refus sur un
+ *  identifiant) : sans ses tirets, avec des espaces, un tiret long ou des majuscules. Rend sa forme exacte, en quatre
+ *  groupes de quatre ; null si la saisie n'est pas seize signes de SIGNES. Rien n'y perd : ces mots de passe n'ont ni
+ *  majuscule ni autre signe, les 80 bits restent. Un mot de passe choisi, lui, se compare toujours tel quel. */
+const SEIZE_SIGNES = new RegExp(`^[${SIGNES}]{16}$`);
+export function formeCreee(saisi) {
+  const nu = String(saisi ?? "").slice(0, 128).replace(/[\s\p{Pd}\u2212_.]/gu, "").toLowerCase();
+  return SEIZE_SIGNES.test(nu) ? nu.replace(/(.{4})(?=.)/g, "$1-") : null;
+}
+
 // Des mots de passe de douze caractères et plus parmi les plus essayés, comparés en minuscules et sans ponctuation.
 const COURANTS = new Set([
   "123456789012", "1234567890123", "12345678901234", "123456789123", "098765432109", "111111111111", "000000000000",
@@ -440,7 +450,13 @@ export async function connecterPersonne(env, site, identifiant, motDePasse) {
   const { personnes } = await lirePersonnes(env, { frais: true });
   let trouvee = null;
   for (const [id, p] of Object.entries(personnes)) if (egal(p.ident, cherche)) trouvee = [id, p];
-  const bon = await verifierMotDePasse(String(motDePasse ?? ""), trouvee ? trouvee[1].hash : HASH_FICTIF);
+  const saisi = String(motDePasse ?? "");
+  const hash = trouvee ? trouvee[1].hash : HASH_FICTIF;
+  let bon = await verifierMotDePasse(saisi, hash);
+  // Refusé tel quel : la même saisie, remise à la forme d'un mot de passe créé (formeCreee). Identifiant connu ou non,
+  // la seconde vérification se fait : la réponse prend le même temps.
+  const creee = bon ? null : formeCreee(saisi);
+  if (creee && creee !== saisi) bon = await verifierMotDePasse(creee, hash);
   if (!trouvee) return {};
   if (!bon) return { id: trouvee[0] };
   if (!ouvre(trouvee[1], site, t)) return { id: trouvee[0], bon: true };
