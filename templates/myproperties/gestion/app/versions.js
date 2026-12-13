@@ -6,6 +6,14 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.6.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "Match, sous Contacts : les biens qui répondent aux recherches de vos clients, les plus récents d’abord. Un point bleu signale ce qui est nouveau, et le menu en donne le nombre."],
+      ["Nouveauté", "Pour chaque client, Valider ou Écarter. Valider note le bien dans sa recherche, visible dans Contacts ; Écarter le retire de Match pour de bon. Les deux s’annulent pendant six secondes. Rien ne part vers le client : vous le contactez vous-même."],
+    ],
+  },
+  {
     numero: "V2.5.4",
     date: "13 décembre 2026",
     changements: [

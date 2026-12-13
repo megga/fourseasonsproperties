@@ -183,6 +183,43 @@ cas("la liste rend les envois", (await appel("/api/gestion/clients")).corps.rech
 await appel(`/api/gestion/clients/recherches/${r.id}`, { methode: "DELETE" });
 cas("la recherche supprimée emporte ses envois", !D1.sqlite.prepare("SELECT 1 FROM envois WHERE recherche = ?").get(r.id));
 
+console.log("Match : les correspondances");
+{
+  const CHENE = "chene-bougeries-maison-de-maitre-renovee-avec-piscine-et-jardin";
+  const criteres = { transaction: "location", types: ["maison"], communes: ["Chêne-Bougeries"], budgetMin: 12000, budgetMax: 18000, devise: "CHF", periode: "mois" };
+  const claire = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "Claire Match" }, criteres } })).corps.recherche;
+  const premier = await appel("/api/gestion/clients/correspondances");
+  const c1 = premier.corps?.correspondances?.find((c) => c.recherche === claire.id && c.slug === CHENE);
+  cas("la paire recherche et bien apparaît dans Match", premier.status === 200 && !!c1 && !!c1.apparue && c1.ecartee === null);
+  cas("la toute première fois, les paires se notent déjà vues", !!c1.vue);
+  const paolo = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "Paolo Match" }, criteres } })).corps.recherche;
+  const second = (await appel("/api/gestion/clients/correspondances")).corps.correspondances;
+  const c2 = second.find((c) => c.recherche === paolo.id && c.slug === CHENE);
+  cas("une paire neuve arrive nouvelle, en tête de liste", !!c2 && c2.vue === null && second[0].apparue >= second[second.length - 1].apparue);
+  cas("relire ne la duplique pas", D1.sqlite.prepare("SELECT COUNT(*) AS n FROM correspondances WHERE recherche = ? AND slug = ?").get(paolo.id, CHENE).n === 1);
+  const vue = await appel("/api/gestion/clients/correspondances", { methode: "PUT", corps: { paires: [[paolo.id, CHENE]], vue: true } });
+  cas("Greg la regarde : vue", vue.status === 200 && !!(await appel("/api/gestion/clients/correspondances")).corps.correspondances.find((c) => c.recherche === paolo.id && c.slug === CHENE).vue);
+  await appel("/api/gestion/clients/correspondances", { methode: "PUT", corps: { paires: [[paolo.id, CHENE]], ecartee: true } });
+  cas("écartée, elle le reste", !!(await appel("/api/gestion/clients/correspondances")).corps.correspondances.find((c) => c.recherche === paolo.id && c.slug === CHENE).ecartee);
+  await appel("/api/gestion/clients/correspondances", { methode: "PUT", corps: { paires: [[paolo.id, CHENE]], ecartee: false } });
+  cas("« Annuler » la remet", (await appel("/api/gestion/clients/correspondances")).corps.correspondances.find((c) => c.recherche === paolo.id && c.slug === CHENE).ecartee === null);
+  cas("un courtier ne touche pas aux paires d'un autre", (await appel("/api/gestion/clients/correspondances", { methode: "PUT", entetes: lea, corps: { paires: [[paolo.id, CHENE]], ecartee: true } })).status === 404);
+  cas("sans paire ni geste : refusé", (await appel("/api/gestion/clients/correspondances", { methode: "PUT", corps: { paires: [] } })).status === 400
+    && (await appel("/api/gestion/clients/correspondances", { methode: "PUT", corps: { paires: [[paolo.id, CHENE]] } })).status === 400);
+  // Valider : un envoi du bien, retiré si Greg annule.
+  const valide = (await appel(`/api/gestion/clients/recherches/${claire.id}/envois`, { methode: "POST", corps: { slug: CHENE } })).corps.recherche;
+  const ev = valide.envois.find((e) => e.slug === CHENE);
+  cas("Valider note l'envoi du bien", !!ev);
+  const retire = await appel(`/api/gestion/clients/recherches/${claire.id}/envois/${ev.id}`, { methode: "DELETE" });
+  cas("annuler Valider retire l'envoi", retire.status === 200 && !retire.corps.recherche.envois.some((e) => e.slug === CHENE));
+  cas("un envoi d'une autre recherche ne se retire pas", (await appel(`/api/gestion/clients/recherches/${paolo.id}/envois/${ev.id}`, { methode: "DELETE" })).status === 404);
+  // Un contact conclu ne cherche plus : ses paires quittent Match.
+  await appel(`/api/gestion/clients/recherches/${paolo.id}`, { methode: "PUT", corps: { suivi: { statut: "conclue" } } });
+  cas("un contact conclu sort de Match", !(await appel("/api/gestion/clients/correspondances")).corps.correspondances.some((c) => c.recherche === paolo.id));
+  await appel(`/api/gestion/clients/recherches/${claire.id}`, { methode: "DELETE" });
+  cas("la recherche supprimée emporte ses paires", !D1.sqlite.prepare("SELECT 1 FROM correspondances WHERE recherche = ?").get(claire.id));
+}
+
 console.log("Sans la base");
 cas("sans la liaison RECHERCHES : 503", (await appel("/api/gestion/clients", { e: env({ RECHERCHES: undefined }) })).status === 503);
 cas("sans la base, le privé d'un bien se lit quand même (R2)", await (async () => {
