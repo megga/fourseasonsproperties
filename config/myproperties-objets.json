@@ -57261,7 +57261,7 @@
       "en": {
         "titre": "Renovated manor house with pool and garden",
         "adresse": "Route de Chêne 124, 1224 Chêne-Bougeries",
-        "accroche": "Manor house dating from 1750, fully renovated in 2025, with a pool and a fenced, tree-lined garden on 1,500 m² of land, in Chêne-Bougeries.",
+        "accroche": "Dating back to 1750 and fully renovated in 2025, this elegant manor house offers over 400 m² of living space across nine rooms, including four bathrooms.",
         "cles": [
           "400 m²",
           "—",
@@ -57269,11 +57269,19 @@
           "5"
         ],
         "description": [
-          "This manor house offers over 400 m² of living space, with 9 rooms and 4 bathrooms. Built in 1750 and fully renovated in 2025, it stands in a quiet, green setting on a 1,500 m² plot. Its light facade, grey-green shutters, stone window surrounds and cobbled courtyard give it an old-world character.",
-          "On the ground floor are an entrance hall, a guest WC, a spacious multipurpose room of approximately 100 m² with access to the terrace and garden, as well as a laundry room and storage rooms. The 1st floor brings together a closed kitchen, fully fitted and equipped, a dining room, a storage room / pantry and a spacious living room with fireplace, with access to the balcony, the terrace and the garden. It also includes a guest WC and an independent studio with kitchenette and adjoining shower room / WC.",
-          "On the 2nd floor are 2 spacious bedrooms, a bathroom / WC, a bedroom with its adjoining bathroom / WC and a master bedroom with its adjoining bathroom / WC.",
-          "The outdoor areas include: - A new outdoor pool with changing room (WC and shower) - A fully fenced, tree-lined garden with lawn - A double garage with automatic door and 3 outdoor parking spaces - An automatic gate and automatic irrigation",
-          "Service charges are individual. Routine upkeep (pool, garden, gate, etc.) is estimated at approximately CHF 2,500 per month. Agency fees are payable in addition. Availability on request."
+          "Dating back to 1750 and fully renovated in 2025, this elegant manor house offers over 400 m² of living space across nine rooms, including four bathrooms. Set on a 1,500 m² plot, the property enjoys a peaceful setting surrounded by greenery. Its light-coloured façade, sage-grey shutters, natural stone surrounds and cobbled courtyard lend it timeless period charm.",
+          "The ground floor comprises an entrance hall, a guest WC and a spacious multipurpose room of approximately 100 m² with direct access to the terrace and garden, as well as a laundry room and several storage areas.",
+          "The first floor features a separate, fully fitted and equipped kitchen, a dining room, a pantry and a generous living room with a fireplace and access to the balcony, terrace and garden. A guest WC and an independent studio with a kitchenette and an en-suite shower room complete this level.",
+          "The second floor accommodates two spacious bedrooms sharing a bathroom, a further bedroom with an en-suite bathroom and a principal suite with its own private bathroom.",
+          "Outdoor features",
+          "Brand-new outdoor swimming pool with changing facilities, WC and shower",
+          "Fully enclosed landscaped garden with mature trees and a lawn",
+          "Double garage with an automatic door",
+          "Three outdoor parking spaces",
+          "Electric entrance gate",
+          "Automatic irrigation system",
+          "Additional costs",
+          "Utilities are billed individually. Routine maintenance costs, including the swimming pool, garden and electric gate, are estimated at approximately CHF 2,500 per month."
         ],
         "details": [
           null,
@@ -57322,12 +57330,6 @@
             "main",
             "main",
             "main"
-          ]
-        },
-        "revoir": {
-          "accroche": true,
-          "description": [
-            4
           ]
         }
       }
