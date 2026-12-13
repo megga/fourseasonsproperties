@@ -57107,13 +57107,13 @@
       "categorie": "Maison",
       "prix": "CHF 16’500.-/mois",
       "reference": "8N6D-5NRX",
-      "accroche": "Maison de maître de 1750, entièrement rénovée en 2025, avec piscine et jardin clôturé et arboré sur 1'500 m² de terrain, à Chêne-Bougeries.",
+      "accroche": "Cette maison de maître de plus de 400 m² habitables compte 9 pièces et 4 salles de bain.",
       "description": [
         "Cette maison de maître de plus de 400 m² habitables compte 9 pièces et 4 salles de bain. Érigée en 1750 et entièrement rénovée en 2025, elle se situe au calme, dans un cadre verdoyant, sur une parcelle de 1'500 m². Sa façade claire, ses volets vert-gris, ses encadrements en pierre et sa cour pavée lui donnent un caractère ancien.",
         "Au rez-de-chaussée, on trouve un hall d'entrée, un WC visiteurs, une spacieuse pièce polyvalente d'environ 100 m² avec accès à la terrasse et au jardin, ainsi qu'une buanderie et des réduits. Le 1er étage réunit une cuisine fermée, entièrement agencée et équipée, une salle à manger, un réduit / garde-manger et un spacieux séjour avec cheminée, accès au balcon, à la terrasse et au jardin. Il comprend aussi un WC visiteurs et un studio indépendant avec kitchenette et salle de douches / WC attenante.",
         "Au 2ème étage se trouvent 2 spacieuses chambres, une salle de bains / WC, une chambre à coucher avec sa salle de bains / WC attenante et une chambre parentale avec sa salle de bains / WC attenante.",
         "Les extérieurs comprennent : - Une piscine extérieure neuve avec vestiaire (WC et douche) - Un jardin entièrement clôturé et arboré, avec pelouse - Un garage double avec porte automatique et 3 places de parking extérieures - Un portail automatique et un arrosage automatique",
-        "Les charges sont individuelles. Les entretiens courants (piscine, jardin, portail, etc.) sont estimés à environ CHF 2'500 par mois. Les frais d'agence sont en sus. Disponibilité sur demande."
+        "Les charges sont individuelles. Les entretiens courants (piscine, jardin, portail, etc.) sont estimés à environ CHF 2'500 par mois."
       ],
       "cles": [
         "400 m²",
@@ -57322,6 +57322,12 @@
             "main",
             "main",
             "main"
+          ]
+        },
+        "revoir": {
+          "accroche": true,
+          "description": [
+            4
           ]
         }
       }
