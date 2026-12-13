@@ -56705,7 +56705,7 @@
       "categorie": "Villa",
       "prix": "CHF 42’000.-/mois",
       "reference": "B44X-2G9Z",
-      "accroche": "Villa individuelle de 1899, rénovée en 2022, sur une parcelle de plus de 15'800 m² à Conches, avec espace SPA et piscine chauffée.",
+      "accroche": "Située dans le quartier de Conches, à proximité immédiate de Florissant et de ses commodités (commerces, banque, cafés, restaurants), cette villa individuelle de 1899, rénovée en 2022, s'élève sur trois niveaux et un sous-sol.",
       "description": [
         "Située dans le quartier de Conches, à proximité immédiate de Florissant et de ses commodités (commerces, banque, cafés, restaurants), cette villa individuelle de 1899, rénovée en 2022, s'élève sur trois niveaux et un sous-sol.",
         "Elle compte 11 pièces, dont 6 chambres à coucher et 6 salles de bain, pour environ 654 m² habitables. Le vaste séjour dispose d'une cheminée fonctionnelle et d'un parquet en chevrons. La cuisine professionnelle est fermée, entièrement agencée et équipée. Un ascenseur dessert tous les étages.",
@@ -56720,7 +56720,7 @@
             "Buanderie équipée de 2 lave-linges et 2 sèche-linges"
           ]
         ],
-        "Bien en location, disponible immédiatement. Charges et charges d'entretien en sus. Frais d'agence en sus."
+        "Bien en location, disponible immédiatement. Charges et charges d'entretien en sus."
       ],
       "cles": [
         "654 m²",
@@ -57083,6 +57083,12 @@
             "main",
             "main",
             "main"
+          ]
+        },
+        "revoir": {
+          "accroche": true,
+          "description": [
+            4
           ]
         }
       }
