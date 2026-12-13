@@ -56087,7 +56087,7 @@
       "categorie": "Maison",
       "prix": "CHF 17’000.-/mois",
       "reference": "3UQQ-J8VE",
-      "accroche": "Maison de maître de 1900 rénovée en 2024, sur un terrain paysager de 1 265 m² à Champel, proposée à la location.",
+      "accroche": "Au cœur de Champel, quartier recherché, cette maison de maître de 1900 a été rénovée en 2024.",
       "description": [
         "Au cœur de Champel, quartier recherché, cette maison de maître de 1900 a été rénovée en 2024. Elle offre environ 400 m² habitables répartis en 10 pièces, sur un terrain paysager de 1 265 m².",
         "Hauts plafonds, moulures, parquets massifs et cheminée fonctionnelle lui donnent son cachet. La façade s'orne d'une tourelle et d'un balcon à garde-corps en fer forgé, et la cage d'escalier, avec sa rampe en fer forgé, est éclairée par un lustre.",
@@ -56096,7 +56096,7 @@
       ],
       "cles": [
         "400 m²",
-        "—",
+        "5",
         "—",
         "—"
       ],
@@ -56112,6 +56112,10 @@
         [
           "Pièces",
           "10"
+        ],
+        [
+          "Chambres",
+          "5"
         ],
         [
           "Surface habitable",
@@ -56271,7 +56275,7 @@
         "accroche": "A 1900 mansion renovated in 2024, set on 1,265 m² of landscaped grounds in Champel, available for rent.",
         "cles": [
           "400 m²",
-          "—",
+          "5",
           "—",
           "—"
         ],
@@ -56285,6 +56289,7 @@
           null,
           "Champel",
           "10",
+          "5",
           "400 m²",
           "1,265 m²"
         ],
@@ -56335,6 +56340,9 @@
             "main",
             "main"
           ]
+        },
+        "revoir": {
+          "accroche": true
         }
       }
     }
