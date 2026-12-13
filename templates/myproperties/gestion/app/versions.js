@@ -6,6 +6,14 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.5.4",
+    date: "13 décembre 2026",
+    changements: [
+      ["Amélioration", "Alix remplit l’onglet Propriétaire : quand vous lui donnez l’adresse d’un bien, ou le nom, le téléphone ou l’e-mail du propriétaire, même en passant ou dans un vocal, elle les note sur le bien et vous le dit en une ligne. Ce que vous lui avez déjà donné, elle ne le redemande plus."],
+      ["Amélioration", "Alix garde ces informations dans la gestion, avec le bien : elle les retrouve d’une conversation à l’autre, et elles ne partent jamais vers un client, un partenaire ou un visiteur. Le site, lui, montre toujours la commune seule, jamais la rue."],
+    ],
+  },
+  {
     numero: "V2.5.3",
     date: "13 décembre 2026",
     changements: [
