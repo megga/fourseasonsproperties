@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists 23 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 24 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 117 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 118 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -214,7 +214,7 @@
       "en": {
         "nom": "For rent",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 64 properties for rent. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 65 properties for rent. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -56763,8 +56763,89 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-01-cdng.jpg",
+      "photos": [
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-01-cdng.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 1"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-02-6usq.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 2"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-03-qboz.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 3"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-04-211a.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 4"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-05-3au7.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 5"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-06-ty5u.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 6"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-07-zj0c.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 7"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-08-374h.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 8"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-09-4x5g.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 9"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-10-8bun.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 10"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-11-aa37.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 11"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-12-c5p7.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 12"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-13-klel.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 13"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-14-d79n.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 14"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-15-v0p9.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 15"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-16-cbqg.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 16"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-17-t1j6.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 17"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-18-h42i.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 18"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-19-zfl3.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 19"
+        ],
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-20-mi9e.jpg",
+          "Villa de 1899 avec parc et piscine à Conches, photo 20"
+        ]
+      ],
       "documents": [
         [
           "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-documentation-route-de-florissant-1231-g-7eqe.pdf",
@@ -56812,7 +56893,28 @@
           "15,831 m²",
           "9"
         ],
-        "photos": [],
+        "photos": [
+          "1899 villa with park and pool in Conches, photo 1",
+          "1899 villa with park and pool in Conches, photo 2",
+          "1899 villa with park and pool in Conches, photo 3",
+          "1899 villa with park and pool in Conches, photo 4",
+          "1899 villa with park and pool in Conches, photo 5",
+          "1899 villa with park and pool in Conches, photo 6",
+          "1899 villa with park and pool in Conches, photo 7",
+          "1899 villa with park and pool in Conches, photo 8",
+          "1899 villa with park and pool in Conches, photo 9",
+          "1899 villa with park and pool in Conches, photo 10",
+          "1899 villa with park and pool in Conches, photo 11",
+          "1899 villa with park and pool in Conches, photo 12",
+          "1899 villa with park and pool in Conches, photo 13",
+          "1899 villa with park and pool in Conches, photo 14",
+          "1899 villa with park and pool in Conches, photo 15",
+          "1899 villa with park and pool in Conches, photo 16",
+          "1899 villa with park and pool in Conches, photo 17",
+          "1899 villa with park and pool in Conches, photo 18",
+          "1899 villa with park and pool in Conches, photo 19",
+          "1899 villa with park and pool in Conches, photo 20"
+        ],
         "documents": [
           "Brochure"
         ],
