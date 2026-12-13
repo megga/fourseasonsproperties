@@ -56125,7 +56125,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "geneve-maison-de-maitre-1900-renovee-miremont19-jvq5.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "geneve",
       "categorie_slug": "villas",
       "transaction": "location",
@@ -56155,7 +56160,9 @@
           "1,265 m²"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 17,000 / month",
         "origine": {
           "titre": "main",
