@@ -56696,6 +56696,132 @@
           ]
         }
       }
+    },
+    {
+      "slug": "geneve-villa-de-1899-avec-parc-et-piscine-a-conches",
+      "titre": "Villa de 1899 avec parc et piscine à Conches",
+      "localite": "Genève",
+      "adresse": "Route de Florissant 158, 1206 Genève",
+      "categorie": "Villa",
+      "prix": "CHF 42’000.-/mois",
+      "reference": "B44X-2G9Z",
+      "accroche": "Villa individuelle de 1899, rénovée en 2022, sur une parcelle de plus de 15'800 m² à Conches, avec espace SPA et piscine chauffée.",
+      "description": [
+        "Située dans le quartier de Conches, à proximité immédiate de Florissant et de ses commodités (commerces, banque, cafés, restaurants), cette villa individuelle de 1899, rénovée en 2022, s'élève sur trois niveaux et un sous-sol.",
+        "Elle compte 11 pièces, dont 6 chambres à coucher et 6 salles de bain, pour environ 654 m² habitables. Le vaste séjour dispose d'une cheminée fonctionnelle et d'un parquet en chevrons. La cuisine professionnelle est fermée, entièrement agencée et équipée. Un ascenseur dessert tous les étages.",
+        "La parcelle de 15'831 m² comprend une forêt de plus de 6'000 m². On y accède par une allée bordée d'arbres taillés. La propriété, entièrement clôturée, offre plusieurs terrasses et une piscine extérieure chauffée. Au sous-sol, l'espace SPA réunit espace détente, jacuzzi, sauna et kitchenette, avec accès à la terrasse et à la piscine par de grandes baies vitrées.",
+        [
+          "liste",
+          [
+            "Studio indépendant d'environ 60 m²",
+            "Garage extérieur pouvant accueillir 2 véhicules",
+            "Cour de 7 places de parking extérieures",
+            "Système de sécurité complet : alarme, caméras, portes sécurisées",
+            "Buanderie équipée de 2 lave-linges et 2 sèche-linges"
+          ]
+        ],
+        "Bien en location, disponible immédiatement. Charges et charges d'entretien en sus. Frais d'agence en sus."
+      ],
+      "cles": [
+        "654 m²",
+        "6",
+        "6",
+        "9"
+      ],
+      "details": [
+        [
+          "Type",
+          "Villa"
+        ],
+        [
+          "Quartier",
+          "Conches"
+        ],
+        [
+          "Pièces",
+          "11"
+        ],
+        [
+          "Chambres",
+          "6"
+        ],
+        [
+          "Salles de bains",
+          "6"
+        ],
+        [
+          "Surface habitable",
+          "654 m²"
+        ],
+        [
+          "Surface du terrain",
+          "15’831 m²"
+        ],
+        [
+          "Parkings",
+          "9"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "villas",
+      "transaction": "location",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-13T21:20:15.922Z",
+      "en": {
+        "titre": "1899 villa with park and pool in Conches",
+        "adresse": "Route de Florissant, 1231 Geneva",
+        "accroche": "Detached villa built in 1899 and renovated in 2022, on a plot of over 15,800 m² in Conches, with a SPA area and a heated pool.",
+        "cles": [
+          "654 m²",
+          "6",
+          "6",
+          "9"
+        ],
+        "description": [
+          "Located in the Conches neighbourhood, in the immediate vicinity of Florissant and its amenities (shops, bank, cafés, restaurants), this detached villa, built in 1899 and renovated in 2022, rises over three levels plus a basement.",
+          "It offers 11 rooms, including 6 bedrooms and 6 bathrooms, with approximately 654 m² of living space. The spacious living room has a working fireplace and herringbone parquet flooring. The professional kitchen is closed, fully fitted and equipped. A lift serves all floors.",
+          "The 15,831 m² plot includes a forest of over 6,000 m². It is reached by an avenue lined with trimmed trees. The fully fenced property offers several terraces and a heated outdoor pool. In the basement, the SPA area combines a relaxation space, jacuzzi, sauna and kitchenette, with access to the terrace and the pool through large glass bays.",
+          [
+            "liste",
+            [
+              "Independent studio of approximately 60 m²",
+              "Outdoor garage for 2 vehicles",
+              "Courtyard with 7 outdoor parking spaces",
+              "Complete security system: alarm, cameras, secured doors",
+              "Laundry room equipped with 2 washing machines and 2 tumble dryers"
+            ]
+          ],
+          "Property for rent, available immediately. Service charges and maintenance charges are not included. Agency fees are not included."
+        ],
+        "details": [
+          null,
+          "Conches",
+          "11",
+          "6",
+          "6",
+          "654 m²",
+          "15,831 m²",
+          "9"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 42,000 / month",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
     }
   ],
   "masquees": [
