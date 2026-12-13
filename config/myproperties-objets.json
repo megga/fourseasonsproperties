@@ -57342,12 +57342,12 @@
       "categorie": "Villa",
       "prix": "CHF 8’500.-/mois",
       "reference": "X3ZQ-M5B2",
-      "accroche": "Villa mitoyenne de caractère d'environ 300 m² sur trois niveaux, dans un chemin privé calme et verdoyant du quartier de Conches, avec jardin privatif.",
+      "accroche": "Au coeur du quartier résidentiel de Conches, à Chêne-Bougeries, dans un petit chemin privé calme et verdoyant, cette villa mitoyenne de caractère offre environ 300 m² sur trois niveaux, avec dix pièces, trois salles de bains et un jardin privatif d'environ 740 m².",
       "description": [
         "Au coeur du quartier résidentiel de Conches, à Chêne-Bougeries, dans un petit chemin privé calme et verdoyant, cette villa mitoyenne de caractère offre environ 300 m² sur trois niveaux, avec dix pièces, trois salles de bains et un jardin privatif d'environ 740 m².",
         "La maison séduit par son cachet, ses généreux volumes, ses parquets, ses cheminées, ses poutres apparentes et sa luminosité. Un arrêt de transports publics se trouve à 120 m, et le centre-ville, les écoles et les commerces sont à proximité.",
         "La villa se compose comme suit : - Rez-de-chaussée : hall d'entrée, grande cuisine entièrement agencée et équipée, salle à manger, vaste séjour avec cheminée et accès vers l'extérieur, véranda ouverte sur le jardin et WC visiteurs - 1er étage : trois chambres, deux salles de bains ou salles d'eau et une grande terrasse - Combles : vaste suite avec chambre, espace salon, salle de bains et rangements, sous des poutres apparentes - Sous-sol : local technique et grande cave",
-        "Les extérieurs doivent faire l'objet d'un important réaménagement, avec un nouveau jardin paysager, une piscine et un pool house, dont la livraison est prévue à l'été 2027. Pendant les travaux, d'une durée d'environ 9 mois, le jardin ne sera temporairement pas accessible aux locataires et un chantier extérieur sera en cours ; le loyer est de CHF 8'500 par mois, charges comprises, pendant cette période, puis de CHF 14'000 par mois, charges comprises, après la livraison des aménagements extérieurs. Location non meublée. Frais d'agence en sus."
+        "Les extérieurs doivent faire l'objet d'un important réaménagement, avec un nouveau jardin paysager, une piscine et un pool house, dont la livraison est prévue à l'été 2027. Pendant les travaux, d'une durée d'environ 9 mois, le jardin ne sera temporairement pas accessible aux locataires et un chantier extérieur sera en cours ; le loyer est de CHF 8'500 par mois, charges comprises, pendant cette période, puis de CHF 14'000 par mois, charges comprises, après la livraison des aménagements extérieurs. Location non meublée."
       ],
       "cles": [
         "300 m²",
@@ -57494,6 +57494,12 @@
             "main",
             "main",
             "main"
+          ]
+        },
+        "revoir": {
+          "accroche": true,
+          "description": [
+            3
           ]
         }
       }
