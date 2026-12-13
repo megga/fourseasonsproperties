@@ -10,6 +10,7 @@ const VERSIONS = [
     date: "13 décembre 2026",
     changements: [
       ["Amélioration", "Alix remplit l’onglet Propriétaire : quand vous lui donnez l’adresse d’un bien, ou le nom, le téléphone ou l’e-mail du propriétaire, même en passant ou dans un vocal, elle les note sur le bien et vous le dit en une ligne. Ce que vous lui avez déjà donné, elle ne le redemande plus."],
+      ["Fix", "Depuis 21 h 55, les changements de l’attique duplex de Champel et de la villa de Conches ne passaient pas sur le site : un contrôle prenait leur description anglaise, découpée autrement que la française, pour une traduction manquante. Ils sont en ligne, et les prochains passent."],
       ["Amélioration", "Alix garde ces informations dans la gestion, avec le bien : elle les retrouve d’une conversation à l’autre, et elles ne partent jamais vers un client, un partenaire ou un visiteur. Le site, lui, montre toujours la commune seule, jamais la rue."],
     ],
   },
