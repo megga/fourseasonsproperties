@@ -57150,7 +57150,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "chene-bougeries-maison-de-maitre-renovee-avec-piscine-et-jardin-documentation-route-de-chene-124-1224-ch-xjap.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "chene-bougeries",
       "categorie_slug": "villas",
       "transaction": "location",
@@ -57182,7 +57187,9 @@
           "5"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 16,500 / month",
         "origine": {
           "titre": "main",
