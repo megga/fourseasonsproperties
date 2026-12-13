@@ -56342,6 +56342,119 @@
           ]
         }
       }
+    },
+    {
+      "slug": "cologny-appartement-avec-terrasse-et-vue-sur-le-lac",
+      "titre": "Appartement avec terrasse et vue sur le lac",
+      "localite": "Cologny",
+      "adresse": "Chemin Byron, 1223 Cologny",
+      "categorie": "Appartement",
+      "prix": "CHF 10’500’000.-",
+      "reference": "GJJU-B2FN",
+      "accroche": "Un appartement de 380 m² à l'étage supérieur d'une résidence sécurisée, prolongé par une terrasse de 180 m² avec vue sur le lac.",
+      "description": [
+        "À Cologny, à l'étage supérieur d'une résidence sécurisée, cet appartement de 380 m² habitables compte 7 pièces. Rénové en 2023, il est décrit comme neuf et calme, et chauffé par le sol.",
+        "Le salon et la salle à manger s'ouvrent sur une terrasse de 180 m², aménagée en lames de bois et protégée par un store banne. De grandes baies vitrées coulissantes et un parquet clair accompagnent la lumière jusqu'au cœur des pièces de réception. La vue embrasse le lac et le Jet d'Eau.",
+        "L'espace nuit réunit quatre chambres et quatre salles de bains. La suite parentale dispose d'un dressing sur mesure et d'une salle de bains privative. Deux autres chambres ont chacune leur salle de bains attenante. La quatrième chambre, une chambre de service, a elle aussi sa salle de bains et un accès indépendant.",
+        [
+          "liste",
+          [
+            "Terrasse de 180 m²",
+            "Vue sur le lac et le Jet d'Eau",
+            "Résidence sécurisée",
+            "Double box fermé",
+            "Cave à vins"
+          ]
+        ]
+      ],
+      "cles": [
+        "380 m²",
+        "4",
+        "4",
+        "2"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Pièces",
+          "7"
+        ],
+        [
+          "Chambres",
+          "4"
+        ],
+        [
+          "Salles de bains",
+          "4"
+        ],
+        [
+          "Surface habitable",
+          "380 m²"
+        ],
+        [
+          "Parkings",
+          "2"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "cologny",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-13T19:49:59.088Z",
+      "en": {
+        "titre": "Apartment with 180 m² terrace facing the lake",
+        "adresse": "Chemin Byron, 1223 Cologny",
+        "accroche": "A 380 m² apartment on the upper floor of a secure residence, extended by a 180 m² terrace with a view over the lake.",
+        "cles": [
+          "380 m²",
+          "4",
+          "4",
+          "2"
+        ],
+        "description": [
+          "In Cologny, on the upper floor of a secure residence, this 380 m² apartment offers 7 rooms of living space. Renovated in 2023, it is described as like new and quiet, with underfloor heating.",
+          "The living room and dining room open onto a 180 m² terrace, laid with wooden decking and shaded by an awning. Large sliding glass doors and a light parquet floor carry the daylight deep into the reception rooms. The view takes in the lake and the Jet d'Eau.",
+          "The sleeping area comprises four bedrooms and four bathrooms. The primary suite has a bespoke dressing room and a private bathroom. Two further bedrooms each have their own adjoining bathroom. The fourth bedroom, a staff bedroom, also has its own bathroom and a separate entrance.",
+          [
+            "liste",
+            [
+              "180 m² terrace",
+              "View over the lake and the Jet d'Eau",
+              "Secure residence",
+              "Double enclosed garage",
+              "Wine cellar"
+            ]
+          ]
+        ],
+        "details": [
+          null,
+          "7",
+          "4",
+          "4",
+          "380 m²",
+          "2"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 10,500,000",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
     }
   ],
   "masquees": [
