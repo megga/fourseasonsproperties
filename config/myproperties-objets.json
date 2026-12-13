@@ -56984,7 +56984,7 @@
       "en": {
         "titre": "1899 villa with park and pool in Conches",
         "adresse": "Route de Florissant, 1231 Geneva",
-        "accroche": "Detached villa built in 1899 and renovated in 2022, on a plot of over 15,800 m² in Conches, with a SPA area and a heated pool.",
+        "accroche": "Located in the sought-after neighbourhood of Conches, just moments from Florissant and its amenities, including shops, banking facilities, cafés and restaurants, this elegant detached villa dates back to 1899 and was renovated in 2022.",
         "cles": [
           "654 m²",
           "6",
@@ -56992,20 +56992,23 @@
           "9"
         ],
         "description": [
-          "Located in the Conches neighbourhood, in the immediate vicinity of Florissant and its amenities (shops, bank, cafés, restaurants), this detached villa, built in 1899 and renovated in 2022, rises over three levels plus a basement.",
-          "It offers 11 rooms, including 6 bedrooms and 6 bathrooms, with approximately 654 m² of living space. The spacious living room has a working fireplace and herringbone parquet flooring. The professional kitchen is closed, fully fitted and equipped. A lift serves all floors.",
-          "The 15,831 m² plot includes a forest of over 6,000 m². It is reached by an avenue lined with trimmed trees. The fully fenced property offers several terraces and a heated outdoor pool. In the basement, the SPA area combines a relaxation space, jacuzzi, sauna and kitchenette, with access to the terrace and the pool through large glass bays.",
+          "Located in the sought-after neighbourhood of Conches, just moments from Florissant and its amenities, including shops, banking facilities, cafés and restaurants, this elegant detached villa dates back to 1899 and was renovated in 2022. The property is arranged over three floors and a basement.",
+          "Offering approximately 654 m² of living space, the villa comprises 11 rooms, including six bedrooms and six bathrooms. The spacious living room features a working fireplace and chevron parquet flooring. The separate professional-grade kitchen is fully fitted and equipped. A lift serves all floors.",
+          "Set within 15,831 m² of private grounds, including over 6,000 m² of woodland, the property is approached via a driveway lined with carefully manicured trees. The fully enclosed estate features several terraces and a heated outdoor swimming pool.",
+          "The lower level is dedicated in part to a private spa, featuring a relaxation area, a Jacuzzi, a sauna and a kitchenette. Large glass doors provide direct access to the terrace and swimming pool.",
+          "Key features",
           [
             "liste",
             [
               "Independent studio of approximately 60 m²",
-              "Outdoor garage for 2 vehicles",
-              "Courtyard with 7 outdoor parking spaces",
-              "Complete security system: alarm, cameras, secured doors",
-              "Laundry room equipped with 2 washing machines and 2 tumble dryers"
+              "Detached double garage",
+              "Private courtyard with seven outdoor parking spaces",
+              "Comprehensive security system, including an alarm, surveillance cameras and reinforced doors",
+              "Fully equipped laundry room with two washing machines and two tumble dryers"
             ]
           ],
-          "Property for rent, available immediately. Service charges and maintenance charges are not included. Agency fees are not included."
+          "Available for rent with immediate occupancy.",
+          "Service charges and maintenance costs are payable in addition to the rent."
         ],
         "details": [
           null,
@@ -57083,12 +57086,6 @@
             "main",
             "main",
             "main"
-          ]
-        },
-        "revoir": {
-          "accroche": true,
-          "description": [
-            4
           ]
         }
       }
