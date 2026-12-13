@@ -56632,7 +56632,7 @@
       "en": {
         "titre": "Duplex penthouse with a 170 m² terrace",
         "adresse": "Route du Bout-du-Monde 13, 1206 Geneva",
-        "accroche": "A 146 m² duplex penthouse in a high-end residence built in 2007, with a 55 m² balcony and a 170 m² terrace.",
+        "accroche": "Located in Geneva, close to the Crêts de Champel, this five-room duplex penthouse is set within a prestigious residence built in 2007.",
         "cles": [
           "146 m²",
           "3",
@@ -56640,10 +56640,23 @@
           "1"
         ],
         "description": [
-          "This 5-room duplex penthouse is located in Geneva, near Les Crêts de Champel, in a high-end residence built in 2007. It offers 146 m² of living space, finished with quality materials, 3 bedrooms and 2 bathrooms.",
-          "The living areas combine a lounge, a dining area and an open kitchen, with an island and bar stools. A 55 m² balcony is accessible through large floor-to-ceiling windows. The flooring is travertine, with underfloor heating. A spiral staircase links the two levels.",
-          "The upper floor, accessible by an internal staircase, opens onto a summer kitchen and a laundry area, as well as a 170 m² terrace fitted with a Jacuzzi and an outdoor shower. The terrace is wooden and lined with planters. The view is open over the hills.",
-          "Key features at a glance: - Air conditioning in the bedrooms - Cellar - Outdoor parking space - Available immediately, free of any occupant"
+          "Located in Geneva, close to the Crêts de Champel, this five-room duplex penthouse is set within a prestigious residence built in 2007. It offers 146 m² of living space, finished with high-quality materials, and comprises three bedrooms and two bathrooms.",
+          "The open-plan living area encompasses a lounge, a dining area and a contemporary kitchen with a central island and bar seating. Large sliding glass doors open onto a spacious 55 m² balcony. Travertine flooring, underfloor heating and a spiral staircase connecting the two levels complete the interior.",
+          "The upper level, accessible via an internal staircase, features a summer kitchen, a laundry room and an expansive 170 m² rooftop terrace equipped with a Jacuzzi and an outdoor shower. Finished with timber decking and bordered by landscaped planters, the terrace enjoys unobstructed views over the surrounding hills.",
+          "Key features",
+          [
+            "liste",
+            [
+              "170 m² rooftop terrace with Jacuzzi and outdoor shower",
+              "55 m² balcony",
+              "Unobstructed views over the surrounding hills",
+              "Air conditioning in all bedrooms",
+              "Underfloor heating",
+              "Private storage cellar",
+              "Outdoor parking space",
+              "Vacant and available immediately"
+            ]
+          ]
         ],
         "details": [
           null,
