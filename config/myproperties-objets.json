@@ -57333,6 +57333,96 @@
           ]
         }
       }
+    },
+    {
+      "slug": "chene-bougeries-villa-mitoyenne-de-charme-a-conches",
+      "titre": "Villa mitoyenne de charme à Conches",
+      "localite": "Chêne-Bougeries",
+      "adresse": "1231 Chêne-Bougeries",
+      "categorie": "Villa",
+      "prix": "CHF 8’500.-/mois",
+      "reference": "X3ZQ-M5B2",
+      "accroche": "Villa mitoyenne de caractère d'environ 300 m² sur trois niveaux, dans un chemin privé calme et verdoyant du quartier de Conches, avec jardin privatif.",
+      "description": [
+        "Au coeur du quartier résidentiel de Conches, à Chêne-Bougeries, dans un petit chemin privé calme et verdoyant, cette villa mitoyenne de caractère offre environ 300 m² sur trois niveaux, avec dix pièces, trois salles de bains et un jardin privatif d'environ 740 m².",
+        "La maison séduit par son cachet, ses généreux volumes, ses parquets, ses cheminées, ses poutres apparentes et sa luminosité. Un arrêt de transports publics se trouve à 120 m, et le centre-ville, les écoles et les commerces sont à proximité.",
+        "La villa se compose comme suit : - Rez-de-chaussée : hall d'entrée, grande cuisine entièrement agencée et équipée, salle à manger, vaste séjour avec cheminée et accès vers l'extérieur, véranda ouverte sur le jardin et WC visiteurs - 1er étage : trois chambres, deux salles de bains ou salles d'eau et une grande terrasse - Combles : vaste suite avec chambre, espace salon, salle de bains et rangements, sous des poutres apparentes - Sous-sol : local technique et grande cave",
+        "Les extérieurs doivent faire l'objet d'un important réaménagement, avec un nouveau jardin paysager, une piscine et un pool house, dont la livraison est prévue à l'été 2027. Pendant les travaux, d'une durée d'environ 9 mois, le jardin ne sera temporairement pas accessible aux locataires et un chantier extérieur sera en cours ; le loyer est de CHF 8'500 par mois, charges comprises, pendant cette période, puis de CHF 14'000 par mois, charges comprises, après la livraison des aménagements extérieurs. Location non meublée. Frais d'agence en sus."
+      ],
+      "cles": [
+        "300 m²",
+        "—",
+        "3",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Villa"
+        ],
+        [
+          "Pièces",
+          "10"
+        ],
+        [
+          "Salles de bains",
+          "3"
+        ],
+        [
+          "Surface habitable",
+          "300 m²"
+        ],
+        [
+          "Surface du terrain",
+          "740 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "chene-bougeries",
+      "categorie_slug": "villas",
+      "transaction": "location",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-13T22:00:38.992Z",
+      "en": {
+        "titre": "Charming semi-detached villa in Conches",
+        "adresse": "1231 Chêne-Bougeries",
+        "accroche": "Characterful semi-detached villa of about 300 m² on three levels, on a quiet, leafy private lane in the Conches district, with a private garden.",
+        "cles": [
+          "300 m²",
+          "—",
+          "3",
+          "—"
+        ],
+        "description": [
+          "In the heart of the Conches residential district, in Chêne-Bougeries, on a small, quiet and leafy private lane, this characterful semi-detached villa offers about 300 m² on three levels, with ten rooms, three bathrooms and a private garden of about 740 m².",
+          "The house charms with its character, generous volumes, parquet floors, fireplaces, exposed beams and brightness. A public transport stop is 120 m away, and the city centre, schools and shops are nearby.",
+          "The villa is laid out as follows: - Ground floor: entrance hall, large fully fitted and equipped kitchen, dining room, spacious living room with fireplace and access to the outside, veranda opening onto the garden, and guest WC - 1st floor: three bedrooms, two bathrooms or shower rooms and a large terrace - Attic level: spacious suite with bedroom, sitting area, bathroom and storage, beneath exposed beams - Basement: technical room and large cellar",
+          "The outdoor areas are due to be extensively redeveloped, with a new landscaped garden, a swimming pool and a pool house, scheduled for delivery in summer 2027. During the works, which are expected to last about 9 months, the garden will be temporarily inaccessible to tenants and an outdoor construction site will be in progress; the rent is CHF 8,500 per month, charges included, during this period, then CHF 14,000 per month, charges included, after delivery of the outdoor works. Unfurnished rental. Agency fees are additional."
+        ],
+        "details": [
+          null,
+          "10",
+          "3",
+          "300 m²",
+          "740 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 8,500 / month",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
     }
   ],
   "masquees": [
