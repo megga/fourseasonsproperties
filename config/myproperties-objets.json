@@ -56514,6 +56514,106 @@
           ]
         }
       }
+    },
+    {
+      "slug": "geneve-attique-duplex-moderne-avec-terrasse-de-170-m",
+      "titre": "Attique duplex moderne avec terrasse de 170 m²",
+      "localite": "Genève",
+      "adresse": "Route du Bout-du-Monde 13, 1206 Genève",
+      "categorie": "Duplex en attique",
+      "prix": "CHF 3’300’000.-",
+      "reference": "PT6B-FQGX",
+      "accroche": "Un attique duplex de 146 m² dans une résidence de standing de 2007, avec balcon de 55 m² et terrasse de 170 m².",
+      "description": [
+        "Cet attique duplex de 5 pièces se situe à Genève, proche des Crêts de Champel, dans une résidence de standing construite en 2007. Il offre 146 m² habitables, réalisés avec des matériaux de qualité, 3 chambres et 2 salles de bains.",
+        "Les espaces de vie réunissent salon, salle à manger et cuisine ouverte, avec un îlot et des tabourets. Un balcon de 55 m² est accessible par de grandes baies vitrées. Le sol est en travertin, avec un chauffage au sol. Un escalier en colimaçon relie les deux niveaux.",
+        "L'étage supérieur, accessible par un escalier interne, s'ouvre sur une cuisine d'été et une buanderie, ainsi que sur une terrasse de 170 m² aménagée d'un Jacuzzi et d'une douche extérieure. La terrasse est en bois et bordée de bacs plantés. La vue est dégagée sur les collines.",
+        "Les atouts en un coup d'œil : - Climatisation dans les chambres - Cave - Place de parking extérieure - Libre immédiatement, libre de tout occupant"
+      ],
+      "cles": [
+        "146 m²",
+        "3",
+        "2",
+        "1"
+      ],
+      "details": [
+        [
+          "Type",
+          "Duplex en attique"
+        ],
+        [
+          "Quartier",
+          "Crêts de Champel"
+        ],
+        [
+          "Pièces",
+          "5"
+        ],
+        [
+          "Chambres",
+          "3"
+        ],
+        [
+          "Salles de bains",
+          "2"
+        ],
+        [
+          "Surface habitable",
+          "146 m²"
+        ],
+        [
+          "Parkings",
+          "1"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "attiques",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-13T20:51:20.132Z",
+      "en": {
+        "titre": "Duplex penthouse with a 170 m² terrace",
+        "adresse": "Route du Bout-du-Monde 13, 1206 Geneva",
+        "accroche": "A 146 m² duplex penthouse in a high-end residence built in 2007, with a 55 m² balcony and a 170 m² terrace.",
+        "cles": [
+          "146 m²",
+          "3",
+          "2",
+          "1"
+        ],
+        "description": [
+          "This 5-room duplex penthouse is located in Geneva, near Les Crêts de Champel, in a high-end residence built in 2007. It offers 146 m² of living space, finished with quality materials, 3 bedrooms and 2 bathrooms.",
+          "The living areas combine a lounge, a dining area and an open kitchen, with an island and bar stools. A 55 m² balcony is accessible through large floor-to-ceiling windows. The flooring is travertine, with underfloor heating. A spiral staircase links the two levels.",
+          "The upper floor, accessible by an internal staircase, opens onto a summer kitchen and a laundry area, as well as a 170 m² terrace fitted with a Jacuzzi and an outdoor shower. The terrace is wooden and lined with planters. The view is open over the hills.",
+          "Key features at a glance: - Air conditioning in the bedrooms - Cellar - Outdoor parking space - Available immediately, free of any occupant"
+        ],
+        "details": [
+          null,
+          "Crêts de Champel",
+          "5",
+          "3",
+          "2",
+          "146 m²",
+          "1"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 3,300,000",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
     }
   ],
   "masquees": [
