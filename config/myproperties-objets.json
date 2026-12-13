@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists 22 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 23 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -190,7 +190,7 @@
       "en": {
         "nom": "Penthouses",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists five penthouses. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists six penthouses. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 137 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 138 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -56567,8 +56567,57 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-01-4896.jpg",
+      "photos": [
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-01-4896.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 1"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-02-gx5o.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 2"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-03-llqa.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 3"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-04-pxk3.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 4"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-05-e6h2.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 5"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-06-jzb9.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 6"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-07-kd0f.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 7"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-08-c75w.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 8"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-09-ea6r.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 9"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-10-jrf5.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 10"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-11-gkpa.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 11"
+        ],
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-12-sjar.jpg",
+          "Attique duplex moderne avec terrasse de 170 m², photo 12"
+        ]
+      ],
       "documents": [
         [
           "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-gaechner-immobilier-bdm13-1-7l2i.pdf",
@@ -56605,7 +56654,20 @@
           "146 m²",
           "1"
         ],
-        "photos": [],
+        "photos": [
+          "Duplex penthouse with a 170 m² terrace, photo 1",
+          "Duplex penthouse with a 170 m² terrace, photo 2",
+          "Duplex penthouse with a 170 m² terrace, photo 3",
+          "Duplex penthouse with a 170 m² terrace, photo 4",
+          "Duplex penthouse with a 170 m² terrace, photo 5",
+          "Duplex penthouse with a 170 m² terrace, photo 6",
+          "Duplex penthouse with a 170 m² terrace, photo 7",
+          "Duplex penthouse with a 170 m² terrace, photo 8",
+          "Duplex penthouse with a 170 m² terrace, photo 9",
+          "Duplex penthouse with a 170 m² terrace, photo 10",
+          "Duplex penthouse with a 170 m² terrace, photo 11",
+          "Duplex penthouse with a 170 m² terrace, photo 12"
+        ],
         "documents": [
           "Brochure"
         ],
