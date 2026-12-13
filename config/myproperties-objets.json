@@ -34,7 +34,7 @@
       "en": {
         "nom": "Cologny",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists eleven properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists twelve properties in Cologny. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 71 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 72 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 136 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 137 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -56400,8 +56400,49 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-01-a4vl.jpg",
+      "photos": [
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-01-a4vl.jpg",
+          "Appartement avec terrasse et vue sur le lac, photo 1"
+        ],
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-02-rg9l.jpg",
+          "Appartement avec terrasse et vue sur le lac, photo 2"
+        ],
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-03-itha.jpg",
+          "Appartement avec terrasse et vue sur le lac, photo 3"
+        ],
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-04-jboy.jpg",
+          "Appartement avec terrasse et vue sur le lac, photo 4"
+        ],
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-05-4f32.jpg",
+          "Appartement avec terrasse et vue sur le lac, photo 5"
+        ],
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-06-jzyj.jpg",
+          "Appartement avec terrasse et vue sur le lac, photo 6"
+        ],
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-07-7aa5.jpg",
+          "Appartement avec terrasse et vue sur le lac, photo 7"
+        ],
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-08-ycgw.jpg",
+          "Appartement avec terrasse et vue sur le lac, photo 8"
+        ],
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-09-qoqj.jpg",
+          "Appartement avec terrasse et vue sur le lac, photo 9"
+        ],
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-10-oo40.jpg",
+          "Appartement avec terrasse et vue sur le lac, photo 10"
+        ]
+      ],
       "documents": [
         [
           "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-gaechner-immobilier-gecolb-2-h428.pdf",
@@ -56446,7 +56487,18 @@
           "380 m²",
           "2"
         ],
-        "photos": [],
+        "photos": [
+          "Apartment with 180 m² terrace facing the lake, photo 1",
+          "Apartment with 180 m² terrace facing the lake, photo 2",
+          "Apartment with 180 m² terrace facing the lake, photo 3",
+          "Apartment with 180 m² terrace facing the lake, photo 4",
+          "Apartment with 180 m² terrace facing the lake, photo 5",
+          "Apartment with 180 m² terrace facing the lake, photo 6",
+          "Apartment with 180 m² terrace facing the lake, photo 7",
+          "Apartment with 180 m² terrace facing the lake, photo 8",
+          "Apartment with 180 m² terrace facing the lake, photo 9",
+          "Apartment with 180 m² terrace facing the lake, photo 10"
+        ],
         "documents": [
           "Brochure"
         ],
