@@ -57380,7 +57380,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "chene-bougeries-villa-mitoyenne-de-charme-a-conches-documentation-1231-chene-bougeries-suiss-4j80.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "chene-bougeries",
       "categorie_slug": "villas",
       "transaction": "location",
@@ -57410,7 +57415,9 @@
           "740 m²"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 8,500 / month",
         "origine": {
           "titre": "main",
