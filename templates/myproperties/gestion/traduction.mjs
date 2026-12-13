@@ -349,7 +349,7 @@ export async function completerAnglais(env, champs, annonce, envoi = fetch) {
     if (aTraduire.length) source.description = aTraduire.map((j) => descFr[j]);
   }
 
-  if (suiveuse >= 0) { origine.accroche = origine.description[suiveuse] === "main" ? "main" : "auto"; revoir.accroche = false; }
+  if (suiveuse >= 0) { origine.accroche = libreRecu || origine.description[suiveuse] === "main" ? "main" : "auto"; revoir.accroche = false; }
 
   let avertissement;
   if (Object.keys(source).length) {
