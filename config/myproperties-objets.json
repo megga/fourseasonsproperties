@@ -57447,7 +57447,7 @@
       "en": {
         "titre": "Charming semi-detached villa in Conches",
         "adresse": "1231 Chêne-Bougeries",
-        "accroche": "Characterful semi-detached villa of about 300 m² on three levels, on a quiet, leafy private lane in the Conches district, with a private garden.",
+        "accroche": "Nestled along a quiet, leafy private lane in the heart of the prestigious residential neighbourhood of Conches, in Chêne-Bougeries, this charming semi-detached villa offers approximately 300 m² of living space across three levels, comprising ten rooms, three bathrooms and a private garden of approximately 740 m².",
         "cles": [
           "300 m²",
           "—",
@@ -57455,10 +57455,30 @@
           "—"
         ],
         "description": [
-          "In the heart of the Conches residential district, in Chêne-Bougeries, on a small, quiet and leafy private lane, this characterful semi-detached villa offers about 300 m² on three levels, with ten rooms, three bathrooms and a private garden of about 740 m².",
-          "The house charms with its character, generous volumes, parquet floors, fireplaces, exposed beams and brightness. A public transport stop is 120 m away, and the city centre, schools and shops are nearby.",
-          "The villa is laid out as follows: - Ground floor: entrance hall, large fully fitted and equipped kitchen, dining room, spacious living room with fireplace and access to the outside, veranda opening onto the garden, and guest WC - 1st floor: three bedrooms, two bathrooms or shower rooms and a large terrace - Attic level: spacious suite with bedroom, sitting area, bathroom and storage, beneath exposed beams - Basement: technical room and large cellar",
-          "The outdoor areas are due to be extensively redeveloped, with a new landscaped garden, a swimming pool and a pool house, scheduled for delivery in summer 2027. During the works, which are expected to last about 9 months, the garden will be temporarily inaccessible to tenants and an outdoor construction site will be in progress; the rent is CHF 8,500 per month, charges included, during this period, then CHF 14,000 per month, charges included, after delivery of the outdoor works. Unfurnished rental. Agency fees are additional."
+          "Nestled along a quiet, leafy private lane in the heart of the prestigious residential neighbourhood of Conches, in Chêne-Bougeries, this charming semi-detached villa offers approximately 300 m² of living space across three levels, comprising ten rooms, three bathrooms and a private garden of approximately 740 m².",
+          "The property stands out for its timeless character, generous proportions, parquet flooring, fireplaces, exposed wooden beams and abundance of natural light. A public transport stop is located just 120 metres away, with the city centre, schools and shops all within easy reach.",
+          "Property layout",
+          [
+            "liste",
+            [
+              "Ground floor: Entrance hall, spacious fully fitted and equipped kitchen, dining room, generous living room with a fireplace and direct outdoor access, a conservatory opening onto the garden and a guest WC.",
+              "First floor: Three bedrooms, two bathrooms or shower rooms and a large terrace.",
+              "Attic floor: An expansive suite featuring a bedroom, a private lounge area, a bathroom and ample storage, enhanced by exposed wooden beams.",
+              "Basement: Technical room and a spacious cellar."
+            ]
+          ],
+          "Outdoor amenities",
+          "The outdoor areas are scheduled to undergo extensive redevelopment, including a newly landscaped garden, a swimming pool and a pool house, with completion expected in summer 2027.",
+          "During the renovation period, estimated at approximately nine months, the garden will be temporarily unavailable to tenants, and external construction works will be underway.",
+          "Rental conditions",
+          [
+            "liste",
+            [
+              "During the works: CHF 8,500 per month, including charges",
+              "Upon completion of the outdoor amenities: CHF 14,000 per month, including charges",
+              "Expected completion: Summer 2027"
+            ]
+          ]
         ],
         "details": [
           null,
@@ -57494,12 +57514,6 @@
             "main",
             "main",
             "main"
-          ]
-        },
-        "revoir": {
-          "accroche": true,
-          "description": [
-            3
           ]
         }
       }
