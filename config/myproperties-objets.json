@@ -56078,6 +56078,96 @@
         ],
         "prix": "CHF 2,160,000"
       }
+    },
+    {
+      "slug": "geneve-maison-de-maitre-1900-renovee",
+      "titre": "Maison de maître 1900 rénovée",
+      "localite": "Genève",
+      "adresse": "Miremont 19, 1206 Genève",
+      "categorie": "Maison",
+      "prix": "CHF 17’000.-/mois",
+      "reference": "3UQQ-J8VE",
+      "accroche": "Maison de maître de 1900 rénovée en 2024, sur un terrain paysager de 1 265 m² à Champel, proposée à la location.",
+      "description": [
+        "Au cœur de Champel, quartier recherché, cette maison de maître de 1900 a été rénovée en 2024. Elle offre environ 400 m² habitables répartis en 10 pièces, sur un terrain paysager de 1 265 m².",
+        "Hauts plafonds, moulures, parquets massifs et cheminée fonctionnelle lui donnent son cachet. La façade s'orne d'une tourelle et d'un balcon à garde-corps en fer forgé, et la cage d'escalier, avec sa rampe en fer forgé, est éclairée par un lustre.",
+        "Le premier étage est entièrement dédié à une suite parentale avec dressing et salle de bains privée. Le second étage accueille trois chambres et deux salles de bains. Un pavillon indépendant comprend une chambre ou un bureau et une salle de bains, et peut servir d'espace d'hôtes ou professionnel.",
+        "Le sous-sol réunit un studio pour le personnel, deux pièces polyvalentes (salle de jeux ou bureau), une salle de bains, une buanderie et une cave à vin en bois. Un double box dans le jardin complète la propriété."
+      ],
+      "cles": [
+        "400 m²",
+        "—",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Maison"
+        ],
+        [
+          "Quartier",
+          "Champel"
+        ],
+        [
+          "Pièces",
+          "10"
+        ],
+        [
+          "Surface habitable",
+          "400 m²"
+        ],
+        [
+          "Surface du terrain",
+          "1’265 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "villas",
+      "transaction": "location",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-13T18:45:08.677Z",
+      "en": {
+        "titre": "Renovated 1900 Mansion in Champel",
+        "adresse": "Miremont 19, 1206 Geneva",
+        "accroche": "A 1900 mansion renovated in 2024, set on 1,265 m² of landscaped grounds in Champel, available for rent.",
+        "cles": [
+          "400 m²",
+          "—",
+          "—",
+          "—"
+        ],
+        "description": [
+          "In the heart of Champel, a sought-after neighbourhood, this 1900 mansion was renovated in 2024. It offers approximately 400 m² of living space across 10 rooms, on 1,265 m² of landscaped grounds.",
+          "High ceilings, mouldings, solid wood floors and a working fireplace give it its character. The façade features a turret and a balcony with a wrought iron railing, and the stairwell, with its wrought iron banister, is lit by a chandelier.",
+          "The first floor is entirely devoted to a master suite with a dressing room and private bathroom. The second floor has three bedrooms and two bathrooms. A detached pavilion includes a bedroom or office and a bathroom, and can serve as a guest or professional space.",
+          "The basement comprises a staff studio, two versatile rooms (playroom or office), a bathroom, a laundry room and a wooden wine cellar. A double garage box in the garden completes the property."
+        ],
+        "details": [
+          null,
+          "Champel",
+          "10",
+          "400 m²",
+          "1,265 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 17,000 / month",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
     }
   ],
   "masquees": [
