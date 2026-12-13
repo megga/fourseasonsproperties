@@ -56569,7 +56569,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "geneve-attique-duplex-moderne-avec-terrasse-de-170-m-gaechner-immobilier-bdm13-1-7l2i.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "geneve",
       "categorie_slug": "attiques",
       "transaction": "vente",
@@ -56601,7 +56606,9 @@
           "1"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 3,300,000",
         "origine": {
           "titre": "main",
