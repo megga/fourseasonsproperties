@@ -93,10 +93,20 @@ function etatForm() {
   if (b) b.disabled = !f.creation && !S.sale;
 }
 // L'anglais suit les mêmes passages que le français : même nombre, même sorte (texte, intertitre, liste).
-const formeEnOk = (b, f) => f.blocs.length === b.description.length && f.blocs.every((x, k) => x.t === (typeof b.description[k] === "string" ? "p" : b.description[k][0] === "titre" ? "h" : "l"));
+const formeEnOk = (b, f) => f.blocs.length === b.description.length && f.blocs.every((x, k) => x.t === (typeof b.description[k] === "string" ? "p" : b.description[k][0] === "titre" ? "h" : "l") && (x.t !== "l" || x.v.split("\n").filter((l) => l.trim()).length === b.description[k][1].length));
+// Dit où l'anglais s'écarte du français, pour que l'on sache quoi corriger.
+const SORTE = { p: "un paragraphe", h: "un intertitre", l: "une liste à puces" };
+function ecartEn(b, f) {
+  const fr = b.description.map((d) => typeof d === "string" ? "p" : d[0] === "titre" ? "h" : "l"), en = f.blocs.map((x) => x.t);
+  const k = fr.findIndex((t, i) => t !== en[i]);
+  if (k >= 0 && k < en.length) return `Passage ${k + 1} : le français a ${SORTE[fr[k]]}, l’anglais ${SORTE[en[k]]}. Pour une liste, commencez chaque ligne par un tiret.`;
+  const l = fr.findIndex((t, i) => t === "l" && f.blocs[i].v.split("\n").filter((x) => x.trim()).length !== b.description[i][1].length);
+  if (l >= 0 && fr.length === en.length) return `La liste du passage ${l + 1} a ${b.description[l][1].length} lignes en français : gardez-en autant en anglais.`;
+  return `Le français a ${fr.length} passages, l’anglais ${en.length}. Gardez le même découpage.`;
+}
 function bloque() {
   const f = S.form;
-  if (f.anglais && S.bien && !formeEnOk(bienDe(S.bien), f)) { f.essai = true; const e = $("#manque"); if (e) e.textContent = "L’anglais garde les mêmes passages que le français : même nombre, même sorte."; return true; }
+  if (f.anglais && S.bien && !formeEnOk(bienDe(S.bien), f)) { f.essai = true; const e = $("#manque"); if (e) e.textContent = ecartEn(bienDe(S.bien), f); return true; }
   if (!manqueActuel(f).length) return false;
   f.essai = f.creation ? f.etape : true;
   etatForm();
@@ -118,14 +128,25 @@ const regionDe = (site, n) => (entreeLieu(site, n) || [])[1] || "";
 const npasDe = (f) => f.site === "dubai" ? [] : ((entreeLieu(f.site, f.lieuChoisi) || [])[3] || []);
 // La description s'écrit comme dans un document : du texte, des intertitres et des listes à puces, sans blocs à déplacer.
 const htmlDescription = (blocs) => (blocs.filter((x) => x.v.trim()).map((x) => x.t === "h" ? `<h3>${esc(x.v)}</h3>` : x.t === "l" ? `<ul>${x.v.split("\n").filter((l) => l.trim()).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p>${esc(x.v)}</p>`).join("")) || "<p><br></p>";
+// Un texte collé arrive en lignes brutes : les lignes qui commencent par un tiret ou une puce (- – • *) deviennent une liste.
+const PUCE = /^\s*[-–—•*·]\s+/;
 function lireDescription(el) {
   const blocs = [];
+  const ligne = (t) => {
+    t = t.replace(/\u00a0/g, " ").trim();
+    if (!t) return;
+    const der = blocs[blocs.length - 1];
+    if (PUCE.test(t)) { const v = t.replace(PUCE, "").trim(); if (der && der.t === "l" && der.puces) der.v += "\n" + v; else blocs.push({ t: "l", v, puces: true }); }
+    else blocs.push({ t: "p", v: t });
+  };
   el.childNodes.forEach((n) => {
     const t = (n.textContent || "").replace(/\u00a0/g, " ").trim();
     if (n.nodeName === "UL" || n.nodeName === "OL") { const items = [...n.querySelectorAll("li")].map((li) => li.textContent.trim()).filter(Boolean); if (items.length) blocs.push({ t: "l", v: items.join("\n") }); }
     else if (/^H[1-6]$/.test(n.nodeName)) { if (t) blocs.push({ t: "h", v: t }); }
-    else if (t) blocs.push({ t: "p", v: t });
+    else if (n.nodeType === 1) (n.innerText ?? n.textContent).split("\n").forEach(ligne);
+    else (n.textContent || "").split("\n").forEach(ligne);
   });
+  blocs.forEach((b) => delete b.puces);
   return blocs.length ? blocs : [{ t: "p", v: "" }];
 }
 const NOM_ETAPES = ["Le lieu", "Le bien", "Les textes", "Les photos"];
