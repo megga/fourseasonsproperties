@@ -56765,7 +56765,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "geneve-villa-de-1899-avec-parc-et-piscine-a-conches-documentation-route-de-florissant-1231-g-7eqe.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "geneve",
       "categorie_slug": "villas",
       "transaction": "location",
@@ -56808,7 +56813,9 @@
           "9"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 42,000 / month",
         "origine": {
           "titre": "main",
