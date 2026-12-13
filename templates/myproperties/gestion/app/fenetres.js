@@ -45,10 +45,9 @@ const groupeBoutons = (k, label, val, opts, cls = "c2") => `<div class="champ ${
 /* Modifier ou créer une annonce : la même fenêtre */
 function formDe(b, anglais) {
   if (b && anglais) {
-    // En anglais : les mêmes blocs que le français, remplis depuis b.en ; la forme ne change pas ici.
-    const f = formDe(b), en = b.en.description;
-    f.blocs = b.description.map((x, k) => { const y = en[k], t = typeof x === "string" ? "p" : x[0] === "titre" ? "h" : "l";
-      return { t, v: y == null ? "" : typeof y === "string" ? y : Array.isArray(y[1]) ? y[1].join("\n") : String(y[1] ?? "") }; });
+    // En anglais : la description anglaise telle qu'elle est, avec son propre découpage (Greg, 13.12.2026).
+    const f = formDe(b), en = b.en.description || [];
+    f.blocs = en.length ? en.map((y) => typeof y === "string" ? { t: "p", v: y } : y[0] === "titre" ? { t: "h", v: String(y[1] ?? "") } : { t: "l", v: [].concat(y[1] ?? []).join("\n") }) : [{ t: "p", v: "" }];
     return Object.assign(f, { titre: b.en.titre, anglais: true });
   }
   if (b) return {
@@ -92,11 +91,8 @@ function etatForm() {
   if (e) e.textContent = !montrer || !m.length ? "" : conseil || "Il manque " + m.join(", ").replace(/, ([^,]*)$/, " et $1") + ".";
   if (b) b.disabled = !f.creation && !S.sale;
 }
-// L'anglais suit les mêmes passages que le français : même nombre, même sorte (texte, intertitre, liste).
-const formeEnOk = (b, f) => f.blocs.length === b.description.length && f.blocs.every((x, k) => x.t === (typeof b.description[k] === "string" ? "p" : b.description[k][0] === "titre" ? "h" : "l"));
 function bloque() {
   const f = S.form;
-  if (f.anglais && S.bien && !formeEnOk(bienDe(S.bien), f)) { f.essai = true; const e = $("#manque"); if (e) e.textContent = "L’anglais garde les mêmes passages que le français : même nombre, même sorte."; return true; }
   if (!manqueActuel(f).length) return false;
   f.essai = f.creation ? f.etape : true;
   etatForm();
@@ -118,14 +114,25 @@ const regionDe = (site, n) => (entreeLieu(site, n) || [])[1] || "";
 const npasDe = (f) => f.site === "dubai" ? [] : ((entreeLieu(f.site, f.lieuChoisi) || [])[3] || []);
 // La description s'écrit comme dans un document : du texte, des intertitres et des listes à puces, sans blocs à déplacer.
 const htmlDescription = (blocs) => (blocs.filter((x) => x.v.trim()).map((x) => x.t === "h" ? `<h3>${esc(x.v)}</h3>` : x.t === "l" ? `<ul>${x.v.split("\n").filter((l) => l.trim()).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p>${esc(x.v)}</p>`).join("")) || "<p><br></p>";
+// Un texte collé arrive en lignes brutes : les lignes qui commencent par un tiret ou une puce (- – • *) deviennent une liste.
+const PUCE = /^\s*[-–—•*·]\s+/;
 function lireDescription(el) {
   const blocs = [];
+  const ligne = (t) => {
+    t = t.replace(/\u00a0/g, " ").trim();
+    if (!t) return;
+    const der = blocs[blocs.length - 1];
+    if (PUCE.test(t)) { const v = t.replace(PUCE, "").trim(); if (der && der.t === "l" && der.puces) der.v += "\n" + v; else blocs.push({ t: "l", v, puces: true }); }
+    else blocs.push({ t: "p", v: t });
+  };
   el.childNodes.forEach((n) => {
     const t = (n.textContent || "").replace(/\u00a0/g, " ").trim();
     if (n.nodeName === "UL" || n.nodeName === "OL") { const items = [...n.querySelectorAll("li")].map((li) => li.textContent.trim()).filter(Boolean); if (items.length) blocs.push({ t: "l", v: items.join("\n") }); }
     else if (/^H[1-6]$/.test(n.nodeName)) { if (t) blocs.push({ t: "h", v: t }); }
-    else if (t) blocs.push({ t: "p", v: t });
+    else if (n.nodeType === 1) (n.innerText ?? n.textContent).split("\n").forEach(ligne);
+    else (n.textContent || "").split("\n").forEach(ligne);
   });
+  blocs.forEach((b) => delete b.puces);
   return blocs.length ? blocs : [{ t: "p", v: "" }];
 }
 const NOM_ETAPES = ["Le lieu", "Le bien", "Les textes", "Les photos"];
@@ -184,7 +191,7 @@ function ouvrirForm(haut) {
     <div class="champ c4"><span class="lab" id="lab-description">Description</span>
       <div class="editeur-outils" role="toolbar" aria-label="Mise en forme">${[["p", "Texte"], ["h3", "Intertitre"], ["ul", "Liste à puces"]].map(([v, l]) => `<button type="button" data-a="format" data-v="${v}">${l}</button>`).join("")}</div>
       <div class="saisie editeur" id="ch-description" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lab-description">${htmlDescription(f.blocs)}</div></div>`;
-  // En anglais : le même éditeur d'un seul cadre ; les passages doivent rester ceux du français (voir formeEnOk).
+  // En anglais : le même éditeur d'un seul cadre, découpage libre.
   const textesEn = textes.replace('id="ch-description" contenteditable', 'id="ch-description" lang="en" contenteditable');
   const adresse = (cls) => champ("adresse", "Adresse affichée", f.adresse, cls, { ph: f.site === "geneve" ? "1223 Cologny, Genève" : f.site === "dubai" ? "Dubai Marina, Émirats arabes unis" : "Nueva Andalucía, Espagne" });
   let corps, avant = "", pied;

@@ -152,7 +152,6 @@ const mauvaises = [
   ["une commune hors de Suisse, sans confirmation", { localite: "Sainte-Ondine-sur-Lune" }],
   ["un type inconnu", { categorie: "Yacht" }],
   ["une devise inconnue", { prix: { montant: 5, devise: "USD" } }],
-  ["une description sans jumelle anglaise", { description: ["Un.", "Deux."] }],
   ["une adresse anglaise manquante", { en: { ...NOUVELLE.en, adresse: "" } }],
   ["un équipement inconnu", { equipements: ["jacuzzi"] }],
 ];

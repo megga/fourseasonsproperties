@@ -5,8 +5,9 @@
 //   GEMINI_API_KEY   la clé de l'API Gemini (secret)
 //   GEMINI_MODELE    facultatif : gemini-3.6-flash par défaut
 //
-// La description garde exactement la forme du français (mêmes paragraphes, intertitres et listes, dans le même
-// ordre) : sans quoi la chaîne de génération du site s'arrête sur l'appariement (serveur.mjs, appliquer).
+// La traduction automatique garde exactement la forme du français (mêmes paragraphes, intertitres et listes, dans le
+// même ordre), pour suivre chaque passage. L'anglais écrit à la main peut avoir son propre découpage (Greg,
+// 13.12.2026) : il compte alors comme un seul passage, et le site le pose tel quel (scripts/myproperties-anglais.py).
 // Alix, qui rédige déjà l'anglais elle-même, passe ses textes dans `en` : ils ne sont jamais retraduits.
 //
 // La fiche bilingue (Greg, 10.12.2026) : Greg écrit aussi l'anglais à la main. Chaque passage anglais (titre, accroche,
@@ -299,7 +300,19 @@ export async function completerAnglais(env, champs, annonce, envoi = fetch) {
   const anciensEn = Array.isArray(avant.description) ? avant.description : [];
   let aTraduire = [];
   let desc = null;
-  if ("description" in recu && Array.isArray(recu.description)) {
+  // Un anglais libre (Greg, 13.12.2026) : écrit à la main avec un autre découpage que le français. Il compte comme un
+  // seul passage « main » ; quand le français change, il est gardé et entre dans `revoir` sous l'indice 0, et
+  // retraduire le refait en entier (retraduire, plus bas).
+  const libreRecu = "description" in recu && Array.isArray(recu.description) && forme(recu.description) !== forme(descFr || anciensFr);
+  const libreAvant = !("description" in recu) && anciensEn.length > 0 && forme(anciensEn) !== forme(anciensFr);
+  if (libreRecu) {
+    origine.description = (descFr || anciensFr).map(() => "main");
+    revoir.description = [];
+  } else if (libreAvant && descFr) {
+    const change = JSON.stringify(descFr.map(cleBloc)) !== JSON.stringify(anciensFr.map(cleBloc));
+    origine.description = descFr.map(() => "main");
+    revoir.description = change || revoir.description.length ? [0] : [];
+  } else if ("description" in recu && Array.isArray(recu.description)) {
     // L'anglais écrit : bloc par bloc, ce qui change devient « main ».
     const fr = descFr || anciensFr;
     const aRevoir = new Set(revoir.description);
@@ -336,7 +349,7 @@ export async function completerAnglais(env, champs, annonce, envoi = fetch) {
     if (aTraduire.length) source.description = aTraduire.map((j) => descFr[j]);
   }
 
-  if (suiveuse >= 0) { origine.accroche = origine.description[suiveuse] === "main" ? "main" : "auto"; revoir.accroche = false; }
+  if (suiveuse >= 0) { origine.accroche = libreRecu || origine.description[suiveuse] === "main" ? "main" : "auto"; revoir.accroche = false; }
 
   let avertissement;
   if (Object.keys(source).length) {

@@ -6,6 +6,14 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.5.3",
+    date: "13 décembre 2026",
+    changements: [
+      ["Fix", "Une liste collée en anglais avec des tirets restait du texte, et l’enregistrement refusait l’annonce : les lignes qui commencent par un tiret ou une puce deviennent une liste à puces."],
+      ["Amélioration", "La description anglaise a son propre découpage : des paragraphes, intertitres et listes différents du français s’enregistrent tels quels et s’affichent ainsi sur le site. Quand le français change ensuite, l’anglais est gardé et signalé à revoir, avec le choix de le retraduire ou de le garder."],
+    ],
+  },
+  {
     numero: "V2.5.2",
     date: "11 décembre 2026",
     changements: [
