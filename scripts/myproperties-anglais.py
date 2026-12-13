@@ -578,6 +578,30 @@ def descriptions_anglaises():
             if (a.get("en") or {}).get("description")}
 
 
+def descriptions_posees():
+    """Les passages français d'une description que produis() remplace en bloc.
+
+    Quand la description anglaise a son propre découpage, ses passages ne
+    s'apparient pas : la page anglaise reçoit l'anglaise entière. L'audit du
+    contenu ne doit donc pas compter le français comme laissé à l'écran.
+    """
+    objets = json.load(open(os.path.join(RACINE, "config", "myproperties-objets.json"),
+                            encoding="utf-8"))
+    sortie = set()
+    for a in objets["annonces"]:
+        en = (a.get("en") or {}).get("description")
+        if not en or forme(a.get("description")) == forme(en):
+            continue
+        for b in a.get("description") or []:
+            if isinstance(b, str):
+                sortie.add(b.strip())
+            elif b[0] == "titre":
+                sortie.add(str(b[1]).strip())
+            else:
+                sortie.update(str(x).strip() for x in b[1])
+    return sortie
+
+
 def pose_description(soup, description):
     """Remplace le corps de la description française par l'anglaise.
 
@@ -714,7 +738,7 @@ def audit(racine, contenu=None):
 def main():
     if CONTENU_ETAT:
         table, sans = paires_du_contenu()
-        restes = audit(ROOT, table)
+        restes = audit(ROOT, set(table) | descriptions_posees())
         traduits = sum(1 for _ in table)
         print(f"{len(TRADUCTIONS)} correspondances de châssis, "
               f"{traduits} de contenu.")
