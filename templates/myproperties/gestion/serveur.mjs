@@ -363,9 +363,8 @@ export function annoncePublique(a) {
 //
 // Une liste fermée. La description est une suite de blocs : un paragraphe
 // (une chaîne), un intertitre (["titre", texte]) ou une liste (["liste",
-// [éléments]]). Le français et l'anglais doivent garder la même forme — mêmes
-// blocs, dans le même ordre, listes de même longueur — sans quoi la chaîne de
-// génération s'arrête sur l'appariement.
+// [éléments]]). L'anglais peut avoir son propre découpage (Greg, 13.12.2026) :
+// le site pose chaque description telle quelle (scripts/myproperties-anglais.py).
 
 // L'accroche et la description sans plafond (Julien, 17.11.2026 : « à l'infini », Greg bloqué à 1000) ; les titres
 // restent courts, ils tiennent sur une carte.
@@ -397,11 +396,6 @@ function bloc(b) {
   return null;
 }
 
-/** La forme d'une description : « p », « t », « l3 »… pour comparer les langues. */
-function forme(description) {
-  return (description || []).map((b) => (typeof b === "string" ? "p" : b[0] === "titre" ? "t" : "l" + b[1].length)).join(",");
-}
-
 export function appliquer(annonce, champs) {
   const erreurs = [];
   const enAvant = annonce.en || {};
@@ -428,11 +422,6 @@ export function appliquer(annonce, champs) {
         erreurs.push(`La description${suffixe} est vide ou contient un bloc trop long.`);
       } else cible.description = blocs;
     }
-  }
-  if (forme(annonce.description) !== forme(enAvant.description)) {
-    // L'anglais écrit seul (la fiche en anglais) suit les blocs du français, sans en ajouter ni en retirer.
-    if (champs.en && "description" in champs.en && !("description" in champs)) erreurs.push("L'anglais doit suivre les mêmes passages que le français.");
-    else erreurs.push("La description française et l'anglaise doivent avoir les mêmes blocs, dans le même ordre (paragraphes, intertitres, listes de même longueur).");
   }
 
   if ("prix" in champs) {

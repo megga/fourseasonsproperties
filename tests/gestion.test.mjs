@@ -262,9 +262,6 @@ console.log("\n— fiche bilingue —");
     && a.en.origine.description.filter((x) => x === "main").length === 1 && !a.en.revoir && a.titre === base.titre);
   cas("la réponse porte l'origine", (await r.json()).annonce.en.origine.titre === "main");
   d = await donnees(lea.cookie);
-  r = await modifier(lea.cookie, deLea.slug, d.sha, { en: { description: enMain.concat(["One more."]) } });
-  cas("un anglais d'une autre forme que le français est refusé, avec son message",
-    r.status === 400 && (await r.json()).erreur === "L'anglais doit suivre les mêmes passages que le français.");
 
   // Le français change : l'« auto » se retraduit, le « main » est gardé et à revoir.
   gemini.appels.length = 0;
@@ -340,6 +337,28 @@ console.log("\n— fiche bilingue —");
     && a.en.description[p0] === "EN: " + insere && a.en.origine.description[p0] === "auto"
     && a.en.description[p0 + 1] === "Written by hand." && a.en.origine.description[p0 + 1] === "main"
     && JSON.stringify(a.en.revoir?.description) === JSON.stringify([p0 + 1]));
+
+  // L'anglais libre (Greg, 13.12.2026) : un autre découpage que le français est accepté, compte comme un seul passage
+  // « main », passe à revoir quand le français change, et se retraduit en entier.
+  gh = fauxGithub();
+  d = await donnees(lea.cookie);
+  gemini.appels.length = 0;
+  const enLibre = [en0[p0] + " " + en0[p1], ["liste", ["Pool", "Lake view", "Garage"]], "One more paragraph by hand."];
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { en: { description: enLibre } });
+  a = lire();
+  cas("un anglais d'un autre découpage est accepté tel quel, tout « main », sans traduction",
+    r.status === 200 && gemini.appels.length === 0 && JSON.stringify(a.en.description) === JSON.stringify(enLibre)
+    && a.en.origine.description.length === fr0.length && a.en.origine.description.every((x) => x === "main") && !a.en.revoir);
+  d = await donnees(lea.cookie);
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { description: fr0.map((b, i) => (i === p0 ? "Premier paragraphe changé." : b)) });
+  a = lire();
+  cas("le français change : l'anglais libre est gardé, sans traduction, et passe à revoir en un seul passage",
+    r.status === 200 && gemini.appels.length === 0 && JSON.stringify(a.en.description) === JSON.stringify(enLibre)
+    && JSON.stringify(a.en.revoir?.description) === "[0]");
+  r = await anglais(lea.cookie, deLea.slug, "traduire", { passages: [0] });
+  a = lire();
+  cas("retraduire l'anglais libre le refait en entier, au découpage du français",
+    r.status === 200 && a.en.description.length === a.description.length && a.en.description[p0] === "EN: Premier paragraphe changé." && !a.en.revoir);
 
   // L'accroche anglaise que l'écran envoie : la première phrase de la description anglaise, pas une saisie à la main.
   gh = fauxGithub();

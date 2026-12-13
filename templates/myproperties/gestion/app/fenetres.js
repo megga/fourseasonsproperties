@@ -45,10 +45,9 @@ const groupeBoutons = (k, label, val, opts, cls = "c2") => `<div class="champ ${
 /* Modifier ou créer une annonce : la même fenêtre */
 function formDe(b, anglais) {
   if (b && anglais) {
-    // En anglais : les mêmes blocs que le français, remplis depuis b.en ; la forme ne change pas ici.
-    const f = formDe(b), en = b.en.description;
-    f.blocs = b.description.map((x, k) => { const y = en[k], t = typeof x === "string" ? "p" : x[0] === "titre" ? "h" : "l";
-      return { t, v: y == null ? "" : typeof y === "string" ? y : Array.isArray(y[1]) ? y[1].join("\n") : String(y[1] ?? "") }; });
+    // En anglais : la description anglaise telle qu'elle est, avec son propre découpage (Greg, 13.12.2026).
+    const f = formDe(b), en = b.en.description || [];
+    f.blocs = en.length ? en.map((y) => typeof y === "string" ? { t: "p", v: y } : y[0] === "titre" ? { t: "h", v: String(y[1] ?? "") } : { t: "l", v: [].concat(y[1] ?? []).join("\n") }) : [{ t: "p", v: "" }];
     return Object.assign(f, { titre: b.en.titre, anglais: true });
   }
   if (b) return {
@@ -92,21 +91,8 @@ function etatForm() {
   if (e) e.textContent = !montrer || !m.length ? "" : conseil || "Il manque " + m.join(", ").replace(/, ([^,]*)$/, " et $1") + ".";
   if (b) b.disabled = !f.creation && !S.sale;
 }
-// L'anglais suit les mêmes passages que le français : même nombre, même sorte (texte, intertitre, liste).
-const formeEnOk = (b, f) => f.blocs.length === b.description.length && f.blocs.every((x, k) => x.t === (typeof b.description[k] === "string" ? "p" : b.description[k][0] === "titre" ? "h" : "l") && (x.t !== "l" || x.v.split("\n").filter((l) => l.trim()).length === b.description[k][1].length));
-// Dit où l'anglais s'écarte du français, pour que l'on sache quoi corriger.
-const SORTE = { p: "un paragraphe", h: "un intertitre", l: "une liste à puces" };
-function ecartEn(b, f) {
-  const fr = b.description.map((d) => typeof d === "string" ? "p" : d[0] === "titre" ? "h" : "l"), en = f.blocs.map((x) => x.t);
-  const k = fr.findIndex((t, i) => t !== en[i]);
-  if (k >= 0 && k < en.length) return `Passage ${k + 1} : le français a ${SORTE[fr[k]]}, l’anglais ${SORTE[en[k]]}. Pour une liste, commencez chaque ligne par un tiret.`;
-  const l = fr.findIndex((t, i) => t === "l" && f.blocs[i].v.split("\n").filter((x) => x.trim()).length !== b.description[i][1].length);
-  if (l >= 0 && fr.length === en.length) return `La liste du passage ${l + 1} a ${b.description[l][1].length} lignes en français : gardez-en autant en anglais.`;
-  return `Le français a ${fr.length} passages, l’anglais ${en.length}. Gardez le même découpage.`;
-}
 function bloque() {
   const f = S.form;
-  if (f.anglais && S.bien && !formeEnOk(bienDe(S.bien), f)) { f.essai = true; const e = $("#manque"); if (e) e.textContent = ecartEn(bienDe(S.bien), f); return true; }
   if (!manqueActuel(f).length) return false;
   f.essai = f.creation ? f.etape : true;
   etatForm();
@@ -205,7 +191,7 @@ function ouvrirForm(haut) {
     <div class="champ c4"><span class="lab" id="lab-description">Description</span>
       <div class="editeur-outils" role="toolbar" aria-label="Mise en forme">${[["p", "Texte"], ["h3", "Intertitre"], ["ul", "Liste à puces"]].map(([v, l]) => `<button type="button" data-a="format" data-v="${v}">${l}</button>`).join("")}</div>
       <div class="saisie editeur" id="ch-description" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lab-description">${htmlDescription(f.blocs)}</div></div>`;
-  // En anglais : le même éditeur d'un seul cadre ; les passages doivent rester ceux du français (voir formeEnOk).
+  // En anglais : le même éditeur d'un seul cadre, découpage libre.
   const textesEn = textes.replace('id="ch-description" contenteditable', 'id="ch-description" lang="en" contenteditable');
   const adresse = (cls) => champ("adresse", "Adresse affichée", f.adresse, cls, { ph: f.site === "geneve" ? "1223 Cologny, Genève" : f.site === "dubai" ? "Dubai Marina, Émirats arabes unis" : "Nueva Andalucía, Espagne" });
   let corps, avant = "", pied;

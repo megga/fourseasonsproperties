@@ -421,6 +421,12 @@ def paires_du_contenu():
         if not isinstance(o, dict):
             return
         if "en" in o:
+            # La description anglaise d'une annonce peut avoir son propre
+            # découpage (Greg, 13.12.2026) : elle ne s'apparie alors pas, et
+            # produis() la pose telle quelle sur la page de l'annonce.
+            if (nom.startswith("myproperties-objets.json:annonces[")
+                    and forme(o.get("description")) != forme(o["en"].get("description"))):
+                o = {k: v for k, v in o.items() if k != "description"}
             for fr, en in paires_de(o, o["en"], nom):
                 table[fr] = en
         else:
@@ -554,6 +560,40 @@ myproperties-francais.py retraduirait ces pages en français.
 """
 
 
+_ANNONCES = None
+
+
+def forme(description):
+    """« p », « t », « l3 »… : le découpage d'une description, comme la gestion."""
+    return ",".join("p" if isinstance(b, str) else "t" if b[0] == "titre"
+                    else f"l{len(b[1])}" for b in (description or []))
+
+
+def descriptions_anglaises():
+    """La description anglaise de chaque annonce, par page : property/<slug>.html."""
+    objets = json.load(open(os.path.join(RACINE, "config", "myproperties-objets.json"),
+                            encoding="utf-8"))
+    return {f"property/{a['slug']}.html": a["en"]["description"]
+            for a in objets["annonces"]
+            if (a.get("en") or {}).get("description")}
+
+
+def pose_description(soup, description):
+    """Remplace le corps de la description française par l'anglaise.
+
+    Le bloc rich-text garde son <h2> (déjà traduit par la table) ; ce qui suit
+    est la description, rendue comme le fait myproperties-annonces.py.
+    """
+    richtext = soup.select_one(".rich-text.w-richtext")
+    if not richtext:
+        return
+    for enfant in list(richtext.find_all(recursive=False))[1:]:
+        enfant.decompose()
+    global _ANNONCES
+    _ANNONCES = _ANNONCES or _module("myproperties-annonces.py")
+    _ANNONCES.rend_description(soup, richtext, description)
+
+
 def produis():
     """Refait le miroir à partir de l'arbre français. Renvoie ce qui a bougé."""
     table = dict(TRADUCTIONS)
@@ -561,6 +601,7 @@ def produis():
     table.update(contenu)
     globals()["TRADUCTIONS"] = table
 
+    descriptions = descriptions_anglaises()
     racine = os.path.join(ROOT, MIROIR)
     attendues, ecrites, inchangees = set(), 0, 0
     for chemin in pages(ROOT):
@@ -568,6 +609,8 @@ def produis():
         attendues.add(relatif)
         soup = BeautifulSoup(open(chemin, encoding="utf-8").read(), "html.parser")
         traduis(soup)
+        if relatif in descriptions:
+            pose_description(soup, descriptions[relatif])
         absolutise(soup, relatif)
         canonique(soup, relatif)
         retourne_la_bascule(soup, relatif)

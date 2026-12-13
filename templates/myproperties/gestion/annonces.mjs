@@ -72,7 +72,7 @@ const milliers = (n, sep) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 /**
  * Ajoute une annonce à la donnée. `champs` :
  *   titre, accroche, description, adresse          en français
- *   en: {titre, accroche, description, adresse}    en anglais, même forme
+ *   en: {titre, accroche, description, adresse}    en anglais, découpage libre
  *   localite      slug d'une commune du site (« cologny », « marbella »…)
  *   categorie     un type de CATEGORIES (« Villa », « Appartement »…)
  *   transaction   « vente » ou « location »
