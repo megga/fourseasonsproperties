@@ -56272,7 +56272,7 @@
       "en": {
         "titre": "Renovated 1900 Mansion in Champel",
         "adresse": "Miremont 19, 1206 Geneva",
-        "accroche": "A 1900 mansion renovated in 2024, set on 1,265 m² of landscaped grounds in Champel, available for rent.",
+        "accroche": "In the heart of Champel, a sought-after neighbourhood, this 1900 mansion was renovated in 2024.",
         "cles": [
           "400 m²",
           "5",
@@ -56333,16 +56333,13 @@
         "prix": "CHF 17,000 / month",
         "origine": {
           "titre": "main",
-          "accroche": "main",
+          "accroche": "auto",
           "description": [
             "main",
             "main",
             "main",
             "main"
           ]
-        },
-        "revoir": {
-          "accroche": true
         }
       }
     }
