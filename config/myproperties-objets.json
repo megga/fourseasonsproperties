@@ -56402,7 +56402,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "cologny-appartement-avec-terrasse-et-vue-sur-le-lac-gaechner-immobilier-gecolb-2-h428.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "cologny",
       "categorie_slug": "appartements",
       "transaction": "vente",
@@ -56442,7 +56447,9 @@
           "2"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 10,500,000",
         "origine": {
           "titre": "main",
