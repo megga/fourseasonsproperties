@@ -288,6 +288,18 @@
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists one property in Courgenay. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
+    },
+    {
+      "chemin": "property-location/pregny-chambesy.html",
+      "champ": "localite_slug",
+      "valeur": "pregny-chambesy",
+      "nom": "Pregny-Chambésy",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Pregny-Chambésy",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists no properties in Pregny-Chambésy. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
     }
   ],
   "annonces": [
@@ -57661,6 +57673,81 @@
           "Brochure"
         ],
         "prix": "CHF 8,500 / month",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
+    },
+    {
+      "slug": "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy",
+      "titre": "Domaine avec maison de maître à Chambésy",
+      "localite": "Pregny-Chambésy",
+      "adresse": "Chambésy",
+      "categorie": "Propriété de campagne",
+      "prix": "CHF 16’950’000.-",
+      "reference": "WJTV-BGA7",
+      "accroche": "Deux habitations et une dépendance au cœur du village de Chambésy, dans un parc privatif de 5'100 m2 parfaitement arboré.",
+      "description": [
+        "Au cœur du village de Chambésy, ce domaine s'étend sur une parcelle de plus de 5'100 m2, parfaitement arborée et intimiste. Il se compose de deux habitations distinctes et d'une dépendance.",
+        "La maison principale, maison de maître, offre une surface habitable de 500 m2, des volumes généreux, un vaste jardin et une vue sur la campagne environnante.",
+        "La décoration, de style néoclassique, reprend les formes et les motifs de l'Antiquité classique gréco-romaine, entre élégance et sobriété. Les photos montrent une cheminée en pierre, un parquet, un escalier en pierre à rampe en fer forgé et un lustre en cristal. Au dehors, une terrasse dallée, ornée d'urnes en pierre, borde la pelouse.",
+        "Le domaine se trouve à quelques minutes du centre-ville de Genève et à deux minutes d'un arrêt de transport public (ligne 20) menant à la gare Cornavin."
+      ],
+      "cles": [
+        "—",
+        "—",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Propriété de campagne"
+        ],
+        [
+          "Surface du terrain",
+          "5’100 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "pregny-chambesy",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-14T21:38:52.483Z",
+      "en": {
+        "titre": "Estate with Manor House in Chambésy",
+        "adresse": "Chambésy",
+        "accroche": "Two homes and an outbuilding in the heart of the village of Chambésy, set in a private, well-wooded park of 5,100 m2.",
+        "cles": [
+          "—",
+          "—",
+          "—",
+          "—"
+        ],
+        "description": [
+          "In the heart of the village of Chambésy, this estate stands on a plot of more than 5,100 m2, well wooded and private. It comprises two separate homes and an outbuilding.",
+          "The main house, a manor house, offers 500 m2 of living space, generous volumes, a large garden and a view of the surrounding countryside.",
+          "The decor, in a neoclassical style, draws on the forms and motifs of Greco-Roman classical Antiquity, balancing elegance and restraint. The photos show a stone fireplace, a wooden floor, a stone staircase with a wrought iron banister and a crystal chandelier. Outside, a paved terrace, decorated with stone urns, borders the lawn.",
+          "The estate is a few minutes from the centre of Geneva and two minutes from a public transport stop (line 20) leading to Cornavin station."
+        ],
+        "details": [
+          null,
+          "5,100 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 16,950,000",
         "origine": {
           "titre": "main",
           "accroche": "main",
