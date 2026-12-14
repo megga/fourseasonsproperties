@@ -515,5 +515,7 @@ function pagePrivee(reponse) {
   entetes.set("Cache-Control", "private, no-store");
   entetes.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   entetes.set("X-Frame-Options", "DENY");
+  // Le micro, pour la dictée en direct (gestion/dictee.mjs) : la gestion seule, jamais un cadre d'ailleurs.
+  entetes.set("Permissions-Policy", "microphone=(self)");
   return new Response(reponse.body, { status: reponse.status, headers: entetes });
 }
