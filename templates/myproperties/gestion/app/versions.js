@@ -15,6 +15,13 @@ const VERSIONS = [
     ],
   },
   {
+    numero: "V2.10.2",
+    date: "14 décembre 2026",
+    changements: [
+      ["Amélioration", "Sur la fiche d’un bien, dans le cadre bleu du bas, le lieu passe sous le titre avec son repère, et l’accroche s’écrit en blanc, en texte courant, au lieu de capitales bleues."],
+    ],
+  },
+  {
     numero: "V2.10.1",
     date: "14 décembre 2026",
     changements: [
