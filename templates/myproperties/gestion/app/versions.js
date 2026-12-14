@@ -6,6 +6,17 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.11.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "Au bureau, les notes se posent librement sur une toile : vous les déplacez, les redimensionnez par le coin, et chacune garde sa place d’un appareil à l’autre."],
+      ["Nouveauté", "La toile se zoome par la barre en bas à droite ou avec Ctrl et la molette ; « Tout voir » montre toutes les notes, « Ranger » les aligne."],
+      ["Amélioration", "Un double-clic sur la toile pose une note à cet endroit ; une note envoyée par Alix arrive en haut à droite de la vue."],
+      ["Amélioration", "Le réglage « Pleine largeur » ou « Parmi les notes » disparaît : chaque groupe reste où vous l’avez posé."],
+      ["Fix", "La nouvelle note naissait sous les groupes, hors de l’écran ; elle naît maintenant au centre de la vue."],
+    ],
+  },
+  {
     numero: "V2.10.5",
     date: "14 décembre 2026",
     changements: [

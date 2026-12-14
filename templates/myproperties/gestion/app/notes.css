@@ -21,9 +21,16 @@
 .n-icone-b:hover{background:var(--sable)}
 .n-nouvelle{display:inline-flex;align-items:center;gap:var(--e1);margin-left:var(--e1)}
 .n-zone{position:relative;flex:1;min-height:0;margin:0 16px 16px;border-radius:10px;overflow:hidden;background-color:#faf8f4;background-image:radial-gradient(circle,var(--trait) 1px,transparent 1.2px);background-size:24px 24px}
-.n-defile{position:absolute;inset:0;overflow:auto;padding:64px 24px 80px;box-sizing:border-box}
-.n-colonnes{display:flex;align-items:flex-start;gap:24px}
-.n-col{width:300px;flex:none;display:flex;flex-direction:column;gap:24px}
+.n-defile{position:absolute;inset:0;overflow:hidden}
+/* La toile libre (V2.11.0) : le monde suit la vue (déplacement et zoom), les points du fond aussi. */
+.n-monde{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+.n-monde.n-anime{transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.n-zone.n-anime{transition:background-position .4s cubic-bezier(.2,.8,.2,1),background-size .4s cubic-bezier(.2,.8,.2,1)}
+.n-zone.n-main,.n-zone.n-main *{cursor:grab!important}
+.n-lasso{position:absolute;z-index:14;box-sizing:border-box;background:rgba(42,93,176,.08);border:1px solid rgba(42,93,176,.45);border-radius:4px;pointer-events:none}
+.n-zoom{position:absolute;right:14px;bottom:14px;z-index:15;display:flex;align-items:center;gap:2px;padding:4px;background:var(--blanc);border-radius:12px;box-shadow:0 6px 20px rgba(12,24,54,.12),0 0 0 1px rgba(12,24,54,.05)}
+.n-zoom .n-zoom-t{width:52px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.n-zoom-sep{width:1px;height:16px;background:#e8e3db;margin:0 2px}
 .n-filtres{position:absolute;left:14px;top:14px;display:flex;gap:6px;z-index:4;transition:opacity .2s}
 .n-filtres.cache{opacity:0;pointer-events:none}
 .n-filtre{height:32px;padding:0 12px;border:1px solid #e8e3db;border-radius:99px;background:var(--blanc);font-size:var(--t-13);color:var(--gris-texte);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
@@ -35,7 +42,13 @@
 .n-vide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--gris);pointer-events:none}
 
 /* Une note */
-.n-carte{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 12px 10px 18px;border-radius:12px;background:var(--sable);color:var(--nuit);cursor:default;outline:none;box-shadow:0 1px 2px rgba(12,24,54,.06);transition:box-shadow .25s,transform .25s}
+.n-carte{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:14px 12px 10px 18px;border-radius:12px;background:var(--sable);color:var(--nuit);cursor:grab;outline:none;box-shadow:0 1px 2px rgba(12,24,54,.06);transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),width .3s,box-shadow .25s,transform .25s,opacity .3s}
+.n-carte.edition{cursor:default}
+.n-carte.n-tenue{transition:box-shadow .2s;box-shadow:0 0 0 2px var(--bleu),0 18px 40px rgba(12,24,54,.2);pointer-events:none}
+.n-carte.n-sans-place{visibility:hidden;transition:none}
+.n-carte.n-pale{opacity:.18}
+.n-redim{position:absolute;right:2px;bottom:2px;width:18px;height:18px;cursor:nwse-resize;opacity:0;transition:opacity .2s}
+.n-carte:hover .n-redim,.n-carte.choisie .n-redim{opacity:.55}
 .n-carte:hover{box-shadow:0 10px 30px rgba(12,24,54,.12)}
 .n-carte:focus-visible{box-shadow:0 0 0 2px var(--bleu)}
 .n-carte.choisie{box-shadow:0 0 0 2px var(--bleu),0 14px 34px rgba(12,24,54,.14)}
@@ -79,8 +92,8 @@
 .n-ic:hover{background:#f1ede6}
 .n-ic.actif{background:#e8eef9;color:var(--bleu)}
 .n-sep-v{width:1px;height:20px;background:var(--trait);margin:0 4px}
-.n-col .n-carte.choisie{z-index:5}
 .n-outils.dessous{bottom:auto;top:calc(100% + 8px)}
+.n-outils.droite{left:auto;right:0}
 
 /* Les panneaux près d'une note : le rappel, le calendrier, les options, les noms à lier */
 .n-calque{position:absolute;inset:0;pointer-events:none;z-index:20}
@@ -402,38 +415,48 @@
 .n-t4{--g-fond:rgba(110,90,190,.08);--g-fort:rgba(110,90,190,.16);--g-encre:#5b4bb0}
 .n-t5{--g-fond:rgba(12,24,54,.045);--g-fort:rgba(12,24,54,.1);--g-encre:#4a5468}
 
-/* La barre : la disposition et « Groupe » */
+/* La barre : « Groupe » et « Ranger » */
 .n-place{display:contents}
-.n-seg{display:flex;gap:2px;padding:3px;border-radius:99px;background:var(--sable)}
-.n-seg button{height:30px;padding:0 12px;border:0;border-radius:99px;background:none;font-size:13px;color:var(--gris-texte);white-space:nowrap;transition:background .15s,color .15s}
-.n-seg button[aria-pressed=true]{background:var(--blanc);color:var(--nuit);box-shadow:0 1px 3px rgba(12,24,54,.12)}
 .n-btn-groupe{height:42px;padding:0 16px;border:0;border-radius:99px;background:none;opacity:.75;white-space:nowrap;transition:background .15s,opacity .15s}
 .n-btn-groupe:hover{opacity:1}
 .n-btn-groupe[aria-pressed=true]{background:#eef3fb;opacity:1}
 
-/* La toile : les grilles et les groupes l'un sous l'autre, 24 px entre eux */
-.n-toile{display:flex;flex-direction:column;align-items:flex-start;gap:24px}
-.n-groupe{box-sizing:border-box;width:fit-content;max-width:100%;border-radius:22px;padding:12px 20px 20px;background:var(--g-fond);transition:background .15s,box-shadow .15s}
-.n-g-tete{height:30px;display:flex;align-items:center;gap:2px;margin:0 0 12px -8px;min-width:0;color:var(--g-encre)}
+/* Les groupes de la toile : le cadre teinté à 22 px autour des notes, l'en-tête 36 px au-dessus ; plié, la pile */
+.n-cadre{position:absolute;z-index:0;box-sizing:border-box;border-radius:22px;background:var(--g-fond);cursor:grab;transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1),background .2s,box-shadow .2s,opacity .3s}
+.n-tete-g{position:absolute;z-index:4000;height:30px;color:var(--g-encre);cursor:grab;user-select:none;-webkit-user-select:none;transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1),opacity .3s}
+body.n-glisse-en-cours .n-cadre,body.n-glisse-en-cours .n-tete-g,body.n-glisse-en-cours .n-pile-g{transition:background .2s,box-shadow .2s}
+.n-cadre.n-pale,.n-tete-g.n-pale{opacity:.18}
+.n-g-tete{height:30px;display:flex;align-items:center;gap:2px;min-width:0;color:var(--g-encre)}
 .n-g-ic{width:26px;height:26px;flex:none;border:0;border-radius:8px;background:none;color:inherit;padding:0;display:flex;align-items:center;justify-content:center;transition:background .15s,opacity .12s}
 .n-g-ic:hover{background:var(--g-fort)}
 .n-g-chev svg{transition:transform .15s}
 .n-g-chev.plie svg{transform:rotate(-90deg)}
 .n-g-nom{min-width:0;padding:3px 6px;border-radius:7px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .n-g-nb{flex:none;font-size:12px;opacity:.75;padding:0 6px 0 2px;white-space:nowrap}
-.n-g-opt{margin-left:auto;opacity:0}
-.n-g-tete:hover .n-g-opt,.n-g-opt:focus-visible,.n-g-opt[aria-expanded=true]{opacity:1}
+.n-g-opt{opacity:0}
+.n-tete-g:hover .n-g-opt,.n-g-opt:focus-visible,.n-g-opt[aria-expanded=true]{opacity:1}
 @media (hover:none){.n-g-opt{opacity:1}}
 .n-g-nomedit{height:26px;width:240px;min-width:0;box-sizing:border-box;margin:0 8px 0 2px;padding:0 6px;border:0;border-radius:7px;background:var(--blanc);box-shadow:0 0 0 1px rgba(12,24,54,.12);font-size:14px;font-weight:600;color:inherit;outline:none}
 .n-g-nomedit::selection{background:rgba(42,93,176,.22)}
-.n-g-grille{display:flex;align-items:flex-start;gap:16px}
-.n-g-col{width:292px;flex:none;display:flex;flex-direction:column;gap:16px}
-.n-rangee{display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px}
-.n-tuile{width:300px;flex:none;box-sizing:border-box;padding:10px 16px 16px;border-radius:18px;background:var(--g-fond);transition:background .15s,box-shadow .15s}
-.n-tuile .n-g-tete{margin:0 0 10px -8px}
-.n-tuile .n-g-nomedit{flex:1;width:auto}
-.n-g-pilecol{display:flex;flex-direction:column;gap:12px}
-/* La pile d'un groupe plié : la carte du dessus, les bords des suivantes ; rien de vide sous elle */
+.n-pile-g{position:absolute;z-index:2;width:264px;height:80px;cursor:pointer;outline:none;transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1),transform .25s cubic-bezier(.2,.8,.2,1)}
+.n-pile-g:focus-visible .n-pg-carte{box-shadow:0 0 0 2px var(--bleu)}
+.n-pg-feuille{position:absolute;left:10px;right:10px;bottom:-7px;height:20px;border-radius:14px;background:var(--g-fort);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.n-pg-carte{position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 14px 0 12px;background:var(--blanc);border-radius:18px;box-shadow:0 1px 2px rgba(12,24,54,.06),0 10px 26px rgba(12,24,54,.08),0 0 0 .5px rgba(12,24,54,.1);transition:box-shadow .25s}
+.n-pg-jeu{position:relative;flex:none;width:58px;height:56px}
+.n-pg-mini{position:absolute;left:10px;top:4px;width:38px;height:48px;box-sizing:border-box;padding:7px 6px;border-radius:8px;background:var(--sable);color:var(--nuit);box-shadow:0 1px 3px rgba(12,24,54,.14),0 0 0 .5px rgba(12,24,54,.12);transform:rotate(var(--r)) translateX(var(--x));transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.n-pg-mini i{display:block;height:3px;margin-bottom:4px;border-radius:2px;background:currentColor;opacity:.22}
+.n-pg-mini i:first-child{width:70%;opacity:.4}
+.n-pg-mini i:last-child{width:55%}
+.n-pg-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.n-pg-nom{font-size:15px;font-weight:600;color:var(--nuit);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n-pg-nb{margin-top:2px;font-size:12.5px;color:var(--g-encre)}
+.n-pg-carte svg{flex:none;color:var(--nuit);opacity:.35;transition:opacity .2s,transform .25s}
+.n-pile-g:hover{transform:translateY(-2px)}
+.n-pile-g:hover .n-pg-feuille{transform:translateY(2px)}
+.n-pile-g:hover .n-pg-mini{transform:rotate(var(--r2)) translateX(var(--x2))}
+.n-pile-g:hover .n-pg-carte{box-shadow:0 1px 2px rgba(12,24,54,.06),0 16px 34px rgba(12,24,54,.12),0 0 0 .5px rgba(12,24,54,.1)}
+.n-pile-g:hover .n-pg-carte svg{opacity:.7;transform:translateY(1px)}
+/* La pile d'un groupe plié, sur l'iPhone : la carte du dessus, les bords des suivantes ; rien de vide sous elle */
 .n-pile{position:relative;display:block;width:100%;box-sizing:border-box;margin:0;padding:0;border:0;background:none;text-align:left;border-radius:12px;color:var(--nuit)}
 .n-pile:focus-visible{outline:2px solid var(--bleu);outline-offset:2px}
 .n-bord{position:absolute;height:24px;border-radius:12px;background:var(--sable);box-shadow:0 1px 3px rgba(12,24,54,.12),0 0 0 .5px rgba(12,24,54,.16)}
@@ -442,13 +465,14 @@
 .n-accueille{animation:n-accueille .5s ease-out}
 @keyframes n-accueille{40%{transform:scale(1.015)}}
 
-/* Le glisser : la carte qui suit, son creux, la cible allumée (contour d'un point à l'accent) */
+/* Le glisser : la carte qui suit (iPhone), son creux, la cible allumée (contour d'un point à l'accent) */
 .n-fantome{position:fixed!important;z-index:200;margin:0;pointer-events:none;transform:rotate(-2deg);box-shadow:0 18px 40px rgba(12,24,54,.2),0 2px 6px rgba(12,24,54,.08);transition:none;animation:none}
 .n-carte-t.n-fantome{transform:rotate(2deg) scale(1.04);box-shadow:0 24px 50px rgba(12,24,54,.3),0 0 0 .5px rgba(12,24,54,.12)}
 .n-creux{background:rgba(12,24,54,.035)!important;box-shadow:inset 0 0 0 1px rgba(12,24,54,.14)!important;animation:none!important}
 .n-creux > *{visibility:hidden}
 .n-carte.n-vise,.n-carte-t.n-vise{transform:scale(1.03);box-shadow:0 0 0 1px var(--bleu),0 14px 34px rgba(12,24,54,.16)}
-.n-groupe.n-vise,.n-tuile.n-vise,.n-groupe-t.n-vise,.n-tuile-t.n-vise{background:var(--g-fort);box-shadow:0 0 0 1px var(--bleu)}
+.n-cadre.n-vise,.n-groupe-t.n-vise,.n-tuile-t.n-vise{background:var(--g-fort);box-shadow:0 0 0 1px var(--bleu)}
+.n-pile-g.n-vise .n-pg-carte{box-shadow:0 0 0 1px var(--bleu),0 16px 34px rgba(12,24,54,.12)}
 body.n-glisse-en-cours,body.n-glisse-en-cours *{user-select:none;-webkit-user-select:none;cursor:grabbing}
 
 /* La sélection multiple */
@@ -519,4 +543,4 @@ body.n-glisse-en-cours,body.n-glisse-en-cours *{user-select:none;-webkit-user-se
 .n-rond.t{width:12px;height:12px}
 .n-mini.t{width:16px;height:20px}
 .n-f-titre-s{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6b6b79;padding:20px 20px 8px;box-shadow:inset 0 .5px 0 #efebe4}
-@media (prefers-reduced-motion:reduce){.n-accueille,.n-selbar{animation:none!important}.n-carte.n-vise,.n-carte-t.n-vise{transform:none}}
+@media (prefers-reduced-motion:reduce){.n-accueille,.n-selbar{animation:none!important}.n-carte.n-vise,.n-carte-t.n-vise{transform:none}.n-carte,.n-cadre,.n-tete-g,.n-pile-g,.n-monde.n-anime,.n-zone.n-anime{transition:none!important}}
