@@ -2,7 +2,7 @@
   "type": "module",
   "scripts": {
     "test:navigateur": "node tests/gestion-navigateur.test.mjs && node tests/gestion-telephone.test.mjs && node tests/sites-navigateur.test.mjs",
-    "test": "node tests/myproperties-worker.test.mjs && node tests/cadenas.test.mjs && node tests/verrou.test.mjs && node tests/personnes.test.mjs && node tests/gestion.test.mjs && node tests/gestion-annonces.test.mjs && node tests/gestion-bien.test.mjs && node tests/gestion-fichiers.test.mjs && node tests/gestion-alix-reglages.test.mjs && node tests/gestion-vitrine.test.mjs && node tests/gestion-clients.test.mjs && node tests/gestion-partenaires.test.mjs && node tests/gestion-recherches-d1.test.mjs && node tests/gestion-alix.test.mjs && node tests/sites-grille.test.mjs"
+    "test": "node tests/myproperties-worker.test.mjs && node tests/cadenas.test.mjs && node tests/verrou.test.mjs && node tests/personnes.test.mjs && node tests/gestion.test.mjs && node tests/gestion-annonces.test.mjs && node tests/gestion-bien.test.mjs && node tests/gestion-fichiers.test.mjs && node tests/gestion-alix-reglages.test.mjs && node tests/gestion-vitrine.test.mjs && node tests/gestion-clients.test.mjs && node tests/gestion-partenaires.test.mjs && node tests/gestion-notes.test.mjs && node tests/gestion-recherches-d1.test.mjs && node tests/gestion-alix.test.mjs && node tests/sites-grille.test.mjs"
   },
   "dependencies": {
     "playwright": "^1.60.0"

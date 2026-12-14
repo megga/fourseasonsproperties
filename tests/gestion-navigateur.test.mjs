@@ -76,6 +76,8 @@ const ADRESSE = `http://localhost:${serveur.address().port}`;
 
 let reussis = 0;
 const echecs = [];
+// Les captures d'écran des essais, dans le dossier CAPTURES quand il est donné.
+const capture = async (nom) => { if (process.env.CAPTURES) await page.screenshot({ path: path.join(process.env.CAPTURES, nom + ".png") }); };
 function cas(nom, ok) {
   if (ok) reussis++;
   else echecs.push(nom);
@@ -871,12 +873,12 @@ try {
   await page.evaluate((id) => A["recherche-form"](id), zoe);
   await page.fill("#r-tel", "+41 79 111 22 33");
   await page.click('[data-a="r-plus"]');
-  await page.fill("#r-notes", "Note du brouillon");
+  await page.fill("#r-email", "brouillon@exemple.ch");
   await page.mouse.click(5, 5);
   await page.locator("#voile").waitFor({ state: "hidden" });
-  await page.evaluate(async (id) => { const r = await API.enregistrerRecherche(id, { notes: "Note écrite ailleurs" }); RECHERCHES[RECHERCHES.findIndex((x) => x.id === id)] = rechercheDepuis(r.recherche || r); }, zoe);
+  await page.evaluate(async (id) => { const r = await API.enregistrerRecherche(id, { client: { email: "ailleurs@exemple.ch" } }); RECHERCHES[RECHERCHES.findIndex((x) => x.id === id)] = rechercheDepuis(r.recherche || r); }, zoe);
   await page.evaluate((id) => A["recherche-form"](id), zoe);
-  cas("à la reprise, la note changée ailleurs gagne, le téléphone revient", (await page.inputValue("#r-notes")) === "Note écrite ailleurs" && (await page.inputValue("#r-tel")) === "+41 79 111 22 33");
+  cas("à la reprise, l'e-mail changé ailleurs gagne, le téléphone revient", (await page.inputValue("#r-email")) === "ailleurs@exemple.ch" && (await page.inputValue("#r-tel")) === "+41 79 111 22 33");
   await page.click('#voile [data-a="annuler-fen"]');
   // Un brouillon d'une ancienne version (clés inconnues, formes fausses) ne casse pas la nouvelle annonce.
   await page.evaluate(() => localStorage.setItem(`fsp-brouillon:${MOI.courtier}:annonce:nouvelle`, JSON.stringify({ t: Date.now(),
@@ -930,27 +932,192 @@ try {
     await page.waitForFunction(() => document.querySelector("#notes-etat")?.textContent === "Enregistré");
   }
 
-  console.log("Les notes des clients (Greg, 09.12.2026)");
+  console.log("Les notes des clients : le panneau Notes de la fiche (étape 2)");
   await page.evaluate(() => A.aller("recherches"));
   await page.click('.contacts-tete [data-a="recherche-form"]');
-  cas("Notes se voit dans le formulaire, sans « Plus de critères »", await page.locator("#r-notes").isVisible()
-    && (await page.getAttribute('[data-a="r-plus"]', "aria-expanded")) === "false");
+  cas("le formulaire n'a plus de champ Notes", (await page.locator("#r-notes").count()) === 0);
   await page.fill("#r-prenom", "Inès"); await page.fill("#r-nom", "Morel");
-  await page.fill("#r-notes", "Rappeler lundi");
-  await page.mouse.click(5, 5);
-  await page.locator("#voile").waitFor({ state: "hidden" });
-  await page.click('.contacts-tete [data-a="recherche-form"]');
-  cas("la note du formulaire est gardée en brouillon", (await page.inputValue("#r-notes")) === "Rappeler lundi");
+  const corpsForm = page.waitForRequest((r) => r.url().includes("/api/gestion/clients") && r.method() === "POST");
   await page.click('[data-a="recherche-ok"]');
+  cas("le formulaire n'envoie plus « notes »", !("notes" in ((await corpsForm).postDataJSON() || {})));
   await page.locator(".titre-contact").waitFor();
   const morel = await page.evaluate(() => RECHERCHES.find((r) => r.nom === "Inès Morel"));
-  cas("enregistrée sans ouvrir « Plus de critères »", morel?.brut?.notes === "Rappeler lundi");
-  // Les notes s'écrivent dans la fiche (Julien, 09.12.2026 : « il faut que tu le rendes intuitif »).
-  await notesFiche("contact", morel.id, () => page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, morel.id),
-    async () => (await page.evaluate(() => fetch("/api/gestion/clients").then((r) => r.json()))).recherches.find((r) => r.id === morel.id).notes);
+  const notesDuClient = async (id) => (await page.evaluate((c) => fetch("/api/gestion/notes?client=" + encodeURIComponent(c)).then((r) => r.json()), id)).notes;
+  const compose = page.locator("#vue #nf-texte.nf-compose");
+  await compose.waitFor();
+  await page.waitForTimeout(600);
+  cas("client sans note : pas de 0 près de « Notes », comme les autres panneaux", await page.evaluate(() => { const n = document.querySelector("#nf-panneau .nf-nb"); return !!n && (n.hidden || n.textContent === "") && !/\d/.test(document.querySelector("#nf-panneau label").textContent); }));
+  cas("client : « Notes » sous le nom, le champ « Ajouter une note » relié à son libellé, avant les faits", (await compose.getAttribute("placeholder")) === "Ajouter une note"
+    && (await page.textContent("#nf-panneau label[for=nf-texte]")).trim().startsWith("Notes")
+    && await page.evaluate(() => { const n = document.querySelector("#nf-panneau"); const t = document.querySelector("#vue .titre-contact"); const f = document.querySelector("#vue .contact-faits");
+      return (t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 && (!f || (n.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) > 0); }));
+  cas("client : plus d'ancien champ de notes dans la fiche", (await page.locator("#vue #notes-fiche").count()) === 0);
+  await compose.click(); await page.keyboard.type("De la part de Maître Rochat");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector("#nf-etat")?.textContent === "Enregistré");
+  let surServeur = await notesDuClient(morel.id);
+  cas("client : Entrée crée une note liée au client, « Enregistré » passe, le champ se vide", surServeur.length === 1 && surServeur[0].texte === "De la part de Maître Rochat"
+    && surServeur[0].liens.some((l) => l.genre === "client" && l.cible === morel.id) && (await compose.inputValue()) === "");
+  cas("client : la carte de la note, « À l’instant »", (await page.textContent("#nf-cartes .nf-carte")).includes("De la part de Maître Rochat")
+    && (await page.textContent("#nf-cartes .nf-date")) === "À l’instant" && (await page.getAttribute("#nf-cartes .nf-carte", "aria-label")) === "Ouvrir De la part de Maître Rochat");
+  await compose.click(); await page.keyboard.type("Rappeler lundi");
+  await page.keyboard.press("Tab");
+  await page.waitForFunction((id) => fetch("/api/gestion/notes?client=" + id).then((r) => r.json()).then((j) => j.notes.length === 2), morel.id, { timeout: 5000 }).catch(() => {});
+  surServeur = await notesDuClient(morel.id);
+  cas("client : quitter le champ crée aussi la note", surServeur.length === 2);
+  cas("client : « Voir les 2 notes dans Notes → »", (await page.textContent("#nf-panneau .nf-voir")) === "Voir les 2 notes dans Notes →"
+    && (await page.textContent("#nf-panneau .nf-nb")) === "2");
+  // Un échec du serveur : le message, et le texte revient dans le champ.
+  await page.route("**/api/gestion/notes", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Le serveur ne répond pas." }) }) : r.continue()));
+  await compose.click(); await page.keyboard.type("Note qui échoue"); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Le serveur ne répond pas"));
+  await page.waitForFunction(() => document.querySelector("#nf-texte")?.value === "Note qui échoue", null, { timeout: 3000 }).catch(() => {});
+  cas("client : un échec du serveur montre l'erreur, le texte revient", (await compose.inputValue()) === "Note qui échoue" && (await notesDuClient(morel.id)).length === 2);
+  await page.unroute("**/api/gestion/notes");
+  await compose.fill("");
+  // Le brouillon de la saisie (relecture du 14.12.2026) : le texte en cours survit à un rechargement, sans créer de note ;
+  // il s'efface quand la note part.
+  const rouvrirClient = async () => { await page.reload(); await page.waitForSelector("#nav"); await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, morel.id); await compose.waitFor(); };
+  const avantBrouillon = (await notesDuClient(morel.id)).length;
+  await compose.click(); await page.keyboard.type("Brouillon du client");
+  await page.waitForTimeout(1300);
+  await rouvrirClient();
+  cas("client : le texte en cours revient dans « Ajouter une note » après un rechargement, aucune note créée", (await compose.inputValue()) === "Brouillon du client"
+    && (await notesDuClient(morel.id)).length === avantBrouillon && !(await compose.evaluate((e) => document.activeElement === e)));
+  await compose.click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector("#nf-etat")?.textContent === "Enregistré");
+  await rouvrirClient();
+  cas("client : la note partie, son brouillon s'efface : une seule note, la saisie vide au rechargement", (await compose.inputValue()) === ""
+    && (await notesDuClient(morel.id)).filter((n) => n.texte === "Brouillon du client").length === 1
+    && await page.evaluate((id) => localStorage.getItem(`fsp-brouillon:${MOI.courtier}:note:client:${id}`) === null, morel.id));
+  // Un brouillon du champ Notes de l'ancien formulaire (« champ:r-notes ») revient dans la saisie, ce qui a été ajouté seulement.
+  await page.evaluate((id) => localStorage.setItem(`fsp-brouillon:${MOI.courtier}:contact:${id}`, JSON.stringify({ t: Date.now(),
+    base: { "champ:r-notes": "Texte d'origine", "champ:r-tel": "" }, val: { "champ:r-notes": "Texte d'origine\nÀ rappeler jeudi", "champ:r-tel": "+41 79 000 00 00" } })), morel.id);
+  await rouvrirClient();
+  const resteContact = await page.evaluate((id) => JSON.parse(localStorage.getItem(`fsp-brouillon:${MOI.courtier}:contact:${id}`) || "null"), morel.id);
+  cas("client : un ancien brouillon du champ Notes du formulaire revient dans « Ajouter une note », sans le texte d'origine ; le reste du brouillon reste",
+    (await compose.inputValue()) === "À rappeler jeudi" && resteContact?.val?.["champ:r-tel"] === "+41 79 000 00 00" && !("champ:r-notes" in (resteContact?.val || {})));
+  await page.evaluate((id) => localStorage.removeItem(`fsp-brouillon:${MOI.courtier}:contact:${id}`), morel.id);
+  await compose.fill("");
+  // La note de la fiche (fiche_de) : « Notes de la fiche », en tête, épinglée.
+  const avecFiche = await page.evaluate((id) => API.enregistrerRecherche(id, { notes: "Ancien champ\nDeux lignes" }).then(() => true), morel.id).catch(() => false);
+  const ficheNote = (await notesDuClient(morel.id)).find((n) => n.fiche_de === morel.id);
+  if (ficheNote) {
+    await page.reload(); await page.waitForSelector("#nav");
+    await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, morel.id);
+    await page.waitForFunction(() => document.querySelectorAll("#nf-cartes .nf-carte").length === 3);
+    const premiere = page.locator("#nf-cartes .nf-carte").first();
+    cas("client : « Notes de la fiche » en tête, épinglée, son texte en dessous", (await premiere.locator(".nf-titre").textContent()) === "Notes de la fiche"
+      && (await premiere.locator('[role="img"][aria-label="Épinglée"]').count()) === 1 && (await premiere.locator(".nf-texte").textContent()).startsWith("Ancien champ"));
+  } else cas("client : la note de la fiche s'écrit par le serveur (PUT notes)", false && avecFiche);
+  // La relecture (?depuis=) : une note écrite ailleurs arrive dans la fiche ouverte ; le texte en cours ne bouge pas.
+  await compose.click(); await page.keyboard.type("En cours");
+  await page.evaluate((id) => fetch("/api/gestion/notes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ texte: "Écrite ailleurs\npar Greg", liens: [{ genre: "client", cible: id }] }) }), morel.id);
+  await page.waitForFunction(() => document.querySelector("#nf-cartes")?.textContent.includes("Écrite ailleurs"), null, { timeout: 5000 }).catch(() => {});
+  cas("client : une note écrite ailleurs arrive dans la fiche, sans toucher le texte en cours", (await page.textContent("#nf-cartes")).includes("Écrite ailleurs")
+    && (await compose.inputValue()) === "En cours" && await compose.evaluate((e) => document.activeElement === e));
+  await compose.fill(""); await page.mouse.click(5, 5);
+  // « Voir les … notes » : l'espace Notes filtré sur le client, « ← Nom » ramène à la fiche.
+  const nbClient = (await notesDuClient(morel.id)).length;
+  // Une note d'un bien seulement : elle compte dans Notes, pas dans la vue filtrée sur ce client.
+  await page.evaluate((s) => API.creerNote({ texte: "Note d'un autre bien\nPour @[bien:" + s + "]", liens: [{ genre: "bien", cible: s }] }), await page.evaluate(() => BIENS[BIENS.length - 1].slug));
+  await page.click("#nf-panneau .nf-voir");
+  await page.waitForSelector(".n-retour-fiche");
+  await page.waitForFunction(() => ESPACE_NOTES.liste.some((n) => n.texte.startsWith("Note d'un autre bien")), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  await capture("4-bureau-notes-filtrees");
+  // Les puces de filtre comptent les notes de la fiche, comme le sous-titre (relecture du 14.12.2026).
+  cas("client : en vue filtrée, les puces de filtre comptent les notes de la fiche", await page.evaluate((nb) => {
+    const p = [...document.querySelectorAll(".n-filtres .n-filtre:not(.n-tout)")].map((b) => [b.dataset.v, +b.querySelector(".nb").textContent]);
+    return p.some(([k, n]) => k === "client" && n === nb) && !p.some(([k]) => k === "bien") && p.every(([, n]) => n <= nb);
+  }, nbClient));
+  cas("client : « Voir les notes » ouvre Notes filtré, « ← Inès Morel » et « Filtré sur Inès Morel »", (await page.textContent(".n-retour-fiche")) === "← Inès Morel"
+    && (await page.textContent("#n-sous-fiche")) === `Filtré sur Inès Morel, ${nbClient} notes` && (await page.locator("#n-defile .n-carte").count()) === nbClient);
+  await page.click(".n-retour-fiche");
+  await page.waitForSelector("#nf-panneau");
+  cas("client : « ← Inès Morel » ramène à sa fiche", await page.evaluate((id) => S.vue === "recherches" && S.ouverte === id, morel.id));
+  // Une carte ouvre sa note dans Notes, au centre, sans filtre.
+  await page.locator("#nf-cartes .nf-carte").nth(1).click();
+  await page.waitForSelector(".n-retour-fiche");
+  cas("client : une carte ouvre sa note dans Notes, choisie", await page.evaluate(() => S.vue === "notes" && !!ESPACE_NOTES.choix && document.activeElement?.dataset.carte === ESPACE_NOTES.choix));
+  await page.click(".n-retour-fiche"); await page.waitForSelector("#nf-panneau");
+  // Une autre vue efface le retour.
+  await page.evaluate(() => { A.aller("notes"); });
+  cas("Notes ouvert depuis le menu : ni retour ni filtre", (await page.locator(".n-retour-fiche").count()) === 0 && (await page.locator("#n-sous-fiche").count()) === 0);
+  await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, morel.id);
+  await page.waitForSelector("#nf-panneau");
+  // L'encart à jour au retour de Notes (relecture du 14.12.2026) : la note de la fiche changée dans Notes, puis une note
+  // créée dans Notes filtré sur le client.
+  await page.locator("#nf-cartes .nf-carte").first().click();
+  await page.waitForSelector(".n-retour-fiche");
+  const nfFiche = await page.evaluate(() => ESPACE_NOTES.liste.find((n) => n.id === ESPACE_NOTES.choix));
+  await page.evaluate((n) => API.modifierNote(n.id, { texte: "Changée dans Notes", version: n.version }), nfFiche);
+  await page.waitForFunction((id) => ESPACE_NOTES.liste.find((n) => n.id === id)?.texte === "Changée dans Notes", nfFiche.id, { timeout: 5000 }).catch(() => {});
+  await page.click(".n-retour-fiche"); await page.waitForSelector("#nf-panneau");
+  await page.waitForFunction(() => document.querySelector("#nf-cartes .nf-carte .nf-texte")?.textContent.includes("Changée dans Notes"), null, { timeout: 2500 }).catch(() => {});
+  cas("client : de retour de Notes, l'encart montre le texte changé là-bas", nfFiche.fiche_de === morel.id && (await page.textContent("#nf-cartes .nf-carte .nf-texte")).includes("Changée dans Notes"));
+  const nbAvantNotes = await page.evaluate(() => +(document.querySelector("#nf-panneau .nf-nb").textContent || 0));
+  await page.click("#nf-panneau .nf-voir"); await page.waitForSelector(".n-retour-fiche");
+  await page.evaluate((id) => API.creerNote({ texte: "Créée dans Notes filtré", liens: [{ genre: "client", cible: id }] }), morel.id);
+  await page.waitForFunction(() => ESPACE_NOTES.liste.some((n) => n.texte === "Créée dans Notes filtré"), null, { timeout: 5000 }).catch(() => {});
+  await page.click(".n-retour-fiche"); await page.waitForSelector("#nf-panneau");
+  await page.waitForFunction((nb) => document.querySelector("#nf-panneau .nf-nb")?.textContent === String(nb + 1), nbAvantNotes, { timeout: 2500 }).catch(() => {});
+  cas("client : de retour de Notes, la note créée là-bas compte et paraît dans l'encart", (await page.textContent("#nf-panneau .nf-nb")) === String(nbAvantNotes + 1)
+    && (await page.textContent("#nf-cartes")).includes("Créée dans Notes filtré"));
   await page.click('[data-a="c-tout"]');
   cas("client : les notes ne reviennent pas sous « Tout voir »", !(await page.textContent(".contact-tout")).includes("De la part de"));
   await page.click('[data-a="c-retour"]');
+
+  console.log("Les notes d'un bien : le panneau Notes de la fiche (étape 2)");
+  const slugBien = await page.evaluate(() => BIENS[0].slug), nomBien = await page.evaluate(() => BIENS[0].titre);
+  await page.evaluate((s) => A.ouvrir(s), slugBien);
+  await page.waitForSelector("#nf-panneau");
+  cas("bien : « Notes » est le premier panneau de la colonne, avec « Écrire »", await page.evaluate(() => { const p = document.querySelector("#nf-panneau"); return !p.previousElementSibling || !p.previousElementSibling.classList.contains("panneau"); })
+    && (await page.textContent('#nf-panneau [data-a="nf-ecrire"]')) === "Écrire");
+  await page.click('#nf-panneau [data-a="nf-ecrire"]');
+  const ecrit = page.locator("#nf-saisie #nf-texte");
+  cas("bien : « Écrire » pose une carte à remplir, le nom du bien en puce, le curseur dedans", (await ecrit.getAttribute("aria-label")) === `Nouvelle note sur ${nomBien}`
+    && (await ecrit.getAttribute("placeholder")) === "Écrire ici, @ pour lier un bien ou un client" && await ecrit.evaluate((e) => document.activeElement === e)
+    && (await page.textContent("#nf-puces-saisie")).includes(nomBien));
+  await page.keyboard.type("Visite samedi\nAvec @Inès");
+  await page.waitForSelector('.nf-sugg[role="listbox"][aria-label="Lier un bien ou un client"] [role="option"]');
+  cas("bien : @ propose les noms, sans le bien lui-même", (await page.textContent(".nf-sugg")).includes("Inès Morel") && !(await page.textContent(".nf-sugg")).includes(nomBien));
+  await page.keyboard.press("Enter");
+  cas("bien : Entrée insère le nom, la puce s'ajoute", (await ecrit.inputValue()).endsWith("@Inès Morel ") && (await page.textContent("#nf-puces-saisie")).includes("Inès Morel"));
+  await page.mouse.click(5, 5);
+  await page.waitForFunction(() => document.querySelector("#nf-etat")?.textContent === "Enregistré");
+  const notesBien = (await page.evaluate((s) => fetch("/api/gestion/notes?bien=" + encodeURIComponent(s)).then((r) => r.json()), slugBien)).notes;
+  const nb0 = notesBien.find((n) => n.texte.startsWith("Visite samedi"));
+  cas("bien : quitter le champ crée la note, liée au bien et au client mentionné", !!nb0 && nb0.liens.some((l) => l.genre === "bien" && l.cible === slugBien)
+    && nb0.liens.some((l) => l.genre === "client" && l.cible === morel.id) && nb0.texte.includes(`@[client:${morel.id}]`));
+  const carte0 = page.locator("#nf-cartes .nf-carte", { hasText: "Visite samedi" });
+  cas("bien : la carte, son titre, le client en puce, sans le bien", (await carte0.locator(".nf-titre").textContent()) === "Visite samedi"
+    && (await carte0.locator(".nf-pied").textContent()).includes("Inès Morel") && !(await carte0.locator(".nf-pied").textContent()).includes(nomBien));
+  // Une note vide ne part pas.
+  await page.click('#nf-panneau [data-a="nf-ecrire"]'); await page.mouse.click(5, 5);
+  cas("bien : une carte laissée vide se referme sans rien créer", (await page.locator("#nf-saisie #nf-texte").count()) === 0
+    && (await page.evaluate((s) => fetch("/api/gestion/notes?bien=" + encodeURIComponent(s)).then((r) => r.json()), slugBien)).notes.length === notesBien.length);
+  // Le brouillon de la carte à remplir : elle revient ouverte avec son texte après un rechargement, sans le curseur ni note.
+  await page.click('#nf-panneau [data-a="nf-ecrire"]'); await page.keyboard.type("Brouillon du bien");
+  await page.waitForTimeout(1300);
+  await page.reload(); await page.waitForSelector("#nav");
+  await page.evaluate((s) => A.ouvrir(s), slugBien); await page.waitForSelector("#nf-panneau");
+  cas("bien : la carte à remplir revient avec son texte après un rechargement, sans prendre le curseur ni créer de note", (await page.locator("#nf-saisie #nf-texte").count()) === 1
+    && (await ecrit.inputValue()) === "Brouillon du bien" && !(await ecrit.evaluate((e) => document.activeElement === e))
+    && (await page.evaluate((s) => fetch("/api/gestion/notes?bien=" + encodeURIComponent(s)).then((r) => r.json()), slugBien)).notes.length === notesBien.length);
+  await ecrit.fill(""); await page.mouse.click(5, 5);
+  await page.waitForTimeout(1200);
+  cas("bien : la carte vidée, son brouillon s'efface", await page.evaluate((s) => localStorage.getItem(`fsp-brouillon:${MOI.courtier}:note:bien:${s}`) === null, slugBien));
+  // Le retour depuis Notes revient au même endroit de la fiche.
+  await page.evaluate(() => { document.querySelector("#plan").scrollTop = 120; });
+  await carte0.scrollIntoViewIfNeeded();
+  const y0 = await page.evaluate(() => document.querySelector("#plan").scrollTop);
+  await carte0.click();
+  await page.waitForSelector(".n-retour-fiche");
+  cas("bien : la carte ouvre sa note dans Notes, « ← " + nomBien + " »", (await page.textContent(".n-retour-fiche")) === "← " + nomBien && await page.evaluate((id) => ESPACE_NOTES.choix === id, nb0.id));
+  await page.click(".n-retour-fiche"); await page.waitForSelector("#nf-panneau");
+  cas("bien : le retour rouvre la fiche, au même endroit", await page.evaluate((s) => S.vue === "fiche" && S.bien === s, slugBien) && Math.abs((await page.evaluate(() => document.querySelector("#plan").scrollTop)) - y0) < 2);
+  cas("bien et client : aucune erreur dans la page", !erreurs.length || (console.log(erreurs), false));
 
   console.log("Les partenaires (Greg, 09.12.2026)");
   const nav = await page.evaluate(() => [...document.querySelectorAll("#nav > *")].map((e) => [e.className, e.textContent.replace(/\d+$/, "").trim()]));
@@ -1287,6 +1454,196 @@ try {
   // Les accès retrouvent leurs biens ouverts : la suite du parcours n'en dépend pas.
   for (const nom of ["Mélanie Tappin", "Visiteur"]) await page.evaluate((n) => API.personnes().then((r) => API.biensPersonne(r.personnes.find((p) => p.nom === n).id, null)), nom);
   await page.evaluate(() => API.acces().then(lireAccesBiens));
+
+  // L'espace Notes (étape 1 du plan Notes, Alix et WhatsApp, 14.12.2026) : la toile du bureau, contre le vrai serveur
+  // des notes (gestion/notes.mjs) et sa base D1.
+  console.log("L'espace Notes");
+  const notesServeur = () => page.evaluate(() => API.notes().then((r) => r.notes));
+  const appelNotes = (m, c, corps) => page.evaluate(async ([m, c, corps]) => { const r = await fetch("/api/gestion" + c, { method: m, headers: { "Content-Type": "application/json" }, body: corps ? JSON.stringify(corps) : undefined }); return { statut: r.status, ...(await r.json()) }; }, [m, c, corps]);
+  // page.waitForFunction prend la promesse d'un prédicat asynchrone pour un succès, même si elle donne false : ces
+  // attentes-ci interrogent le serveur depuis Node.
+  const nAttendre = async (f, delai = 8000) => { for (const fin = Date.now() + delai; Date.now() < fin; await page.waitForTimeout(150)) if (await f()) return true; return false; };
+  const nTexte = async (id) => (await appelNotes("GET", "/notes/" + id)).note;
+  const avancerNote = async (id, ordre) => { await D1.prepare("UPDATE notes_sequence SET n = n + 1 WHERE id = 1").run(); await D1.prepare(ordre).bind(id).run(); };
+  await page.goto(ADRESSE + "/gestion/");
+  await pret();
+  cas("Notes dans le menu, après les Contacts", await page.evaluate(() => { const b = [...document.querySelectorAll("#nav button")]; const i = b.findIndex((x) => x.dataset.v === "notes"); return i > b.findIndex((x) => x.dataset.v === "partenaires") && i < b.findIndex((x) => x.dataset.v === "alix"); }));
+  await page.click('#nav [data-v="notes"]');
+  await page.waitForSelector(".n-bureau");
+  cas("l'écran Notes : sa recherche, « Nouvelle note », sans la recherche des biens", await page.locator('#n-q[placeholder="Rechercher dans les notes"]').isVisible()
+    && (await page.textContent('[data-a="n-nouvelle"]')).trim() === "Nouvelle note" && await page.locator(".barre").isHidden());
+  if (!(await notesServeur()).length) cas("sans note, la toile le dit", (await page.textContent(".n-zone")).includes("Double-cliquez pour poser une note."));
+  const nBien = await page.evaluate(() => BIENS.find((b) => b.statut !== "archivee"));
+  await page.click('[data-a="n-nouvelle"]');
+  await page.keyboard.type("Visite samedi");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Rappeler pour @" + nBien.titre.split(" ")[0]);
+  await page.waitForSelector('.n-sugg-liste[aria-label="Lier un bien ou un client"] .n-sugg');
+  cas("@ ouvre la liste des biens et des clients", (await page.textContent(".n-sugg-liste")).includes(nBien.titre.split(" ")[0]));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.querySelectorAll(".n-carte").length && !ESPACE_NOTES.ed);
+  await page.waitForFunction(() => API.notes().then((r) => r.notes.some((n) => n.texte.startsWith("Visite samedi"))), null, { timeout: 8000 });
+  let nNote = (await notesServeur()).find((n) => n.texte.startsWith("Visite samedi"));
+  const nBienLie = nNote.texte.match(/@\[bien:([^\]]+)\]/);
+  cas("le texte part avec le marqueur du bien, et le lien suit", !!nBienLie && nNote.liens.some((l) => l.genre === "bien" && l.cible === nBienLie[1]));
+  const nCarte = `[data-carte="${nNote.id}"]`;
+  cas("la carte montre le nom du bien, jamais le marqueur", await page.evaluate(([c, slug]) => { const t = document.querySelector(c).innerText; return t.includes("@" + bienDe(slug).titre) && !t.includes("@["); }, [nCarte, nBienLie[1]]));
+  // L'épingle et le rappel, depuis la barre de la note choisie.
+  await page.click(nCarte + " .n-date");
+  await page.click(nCarte + ' [data-a="n-panneau"][data-v="plus"]');
+  await page.click('#n-calque [data-a="n-epingler"]');
+  await page.waitForFunction((id) => API.notes().then((r) => r.notes.find((n) => n.id === id).epinglee_le), nNote.id, { timeout: 8000 });
+  await page.waitForSelector(nCarte + ' .n-epingle[aria-label="Épinglée"]');
+  cas("« Épingler » : la note épinglée passe en tête", (await notesServeur())[0].id === nNote.id);
+  await page.click(nCarte + ' [data-a="n-panneau"][data-v="rappel"]');
+  cas("le rappel : « Me rappeler » et ses quatre choix, puis « Choisir une date »", (await page.textContent("#n-calque .n-pop")).replace(/\s+/g, " ").includes("Dans 1 heure")
+    && (await page.textContent("#n-calque .n-pop")).includes("Lundi matin") && (await page.textContent("#n-calque .n-pop")).includes("Choisir une date"));
+  cas("le panneau se pose à 12 px de la carte, la barre d'outils au-dessus d'elle", await page.evaluate((c) => {
+    const rc = document.querySelector(c).getBoundingClientRect(), rp = document.querySelector("#n-calque .n-pop").getBoundingClientRect(), ro = document.querySelector(c + " .n-outils").getBoundingClientRect();
+    return (Math.abs(rp.left - rc.right - 12) < 1 || Math.abs(rc.left - rp.right - 12) < 1) && ro.bottom <= rc.top;
+  }, nCarte));
+  await page.click('#n-calque [data-a="n-rappel-choix"][data-v="2"]');
+  await page.locator(".n-toast", { hasText: "Rappel : demain 09:00" }).waitFor({ timeout: 8000 });
+  nNote = (await notesServeur()).find((n) => n.id === nNote.id);
+  const nDemain9 = new Date(); nDemain9.setDate(nDemain9.getDate() + 1); nDemain9.setHours(9, 0, 0, 0);
+  cas("« Demain matin » : le rappel est réglé à 9 h, la puce le dit", nNote.rappel && Date.parse(nNote.rappel.le) === nDemain9.getTime()
+    && (await page.textContent(nCarte + " .n-p-rappel")).trim() === "Demain 09:00");
+  await page.click(nCarte + " .n-p-rappel");
+  await page.click('#n-calque [data-a="n-rappel-retirer"]');
+  await page.waitForFunction((id) => API.notes().then((r) => !r.notes.find((n) => n.id === id).rappel), nNote.id, { timeout: 8000 });
+  cas("« Retirer le rappel » l'enlève", await page.locator(nCarte + " .n-p-rappel").count() === 0);
+  // Une note écrite ailleurs juste avant une écriture de l'écran : la relecture la trouve quand même (la rev ne suit
+  // que la relecture, jamais la réponse d'une écriture).
+  const nSansRelecture = (u) => u.searchParams.has("depuis");
+  await page.route(nSansRelecture, (r) => r.abort());
+  const nPendant = await appelNotes("POST", "/notes", { texte: "Écrite pendant un envoi" });
+  await page.evaluate((id) => A["n-epingler"](id), nNote.id);
+  await page.waitForFunction((id) => !ESPACE_NOTES.liste.find((n) => n.id === id).epinglee_le, nNote.id, { timeout: 8000 });
+  await page.unroute(nSansRelecture);
+  cas("une note écrite ailleurs avant une écriture de l'écran paraît quand même", await page.waitForSelector(`[data-carte="${nPendant.note.id}"]`, { timeout: 5000 }).then(() => true, () => false));
+  // Une note neuve : ce que Greg tape pendant sa création (POST retenu) part aussi, la file des envois ne se bloque pas.
+  let nLacher, nEnVol;
+  const nRetenu = new Promise((ok) => { nLacher = ok; }), nPostParti = new Promise((ok) => { nEnVol = ok; });
+  const nCreation = (u) => u.pathname === "/api/gestion/notes";
+  await page.route(nCreation, async (r) => { if (r.request().method() === "POST") { nEnVol(); await nRetenu; } await r.continue(); });
+  await page.click('[data-a="n-nouvelle"]');
+  await page.keyboard.type("Neuve en vol");
+  await nPostParti;
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Tapé pendant la création");
+  nLacher();
+  cas("note neuve : ce qui est tapé pendant sa création part aussi", await nAttendre(async () => (await notesServeur()).some((n) => n.texte === "Neuve en vol\nTapé pendant la création")));
+  await page.unroute(nCreation);
+  await page.keyboard.type(" puis encore");
+  await page.keyboard.press("Escape");
+  cas("…et la file des envois continue après", await nAttendre(async () => (await notesServeur()).some((n) => n.texte === "Neuve en vol\nTapé pendant la création puis encore")));
+  // La relecture chaque seconde : une note écrite nAilleurs (Alix, un autre onglet) paraît sans rien toucher.
+  const nAilleurs = await appelNotes("POST", "/notes", { texte: "Écrite nAilleurs\nPar un autre onglet" });
+  await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"]`, { timeout: 5000 });
+  cas("une note écrite ailleurs paraît d'elle-même, en moins de cinq secondes", true);
+  // La marque d'Alix : une note créée depuis un vocal, puis complétée.
+  await avancerNote(nAilleurs.note.id, "UPDATE notes SET origine = 'whatsapp_vocal', rev = (SELECT n FROM notes_sequence WHERE id = 1) WHERE id = ?1");
+  await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"] .n-p-alix`, { timeout: 5000 });
+  cas("une note créée par Alix porte sa marque, qui dit d'où elle vient", (await page.getAttribute(`[data-carte="${nAilleurs.note.id}"] .n-p-alix`, "title")) === "Créée par Alix depuis un vocal WhatsApp");
+  // Ce qu'un visiteur a dit de sa recherche, transmis par Alix : pas la marque d'Alix.
+  const nVisiteur = await appelNotes("POST", "/notes", { texte: "Vue lac" });
+  await avancerNote(nVisiteur.note.id, "UPDATE notes SET origine = 'whatsapp_texte', auteur = 'visiteur', texte = 'Vue lac, dit par un visiteur', rev = (SELECT n FROM notes_sequence WHERE id = 1) WHERE id = ?1");
+  await page.waitForFunction((id) => document.querySelector(`[data-carte="${id}"]`)?.textContent.includes("dit par un visiteur"), nVisiteur.note.id, { timeout: 5000 });
+  cas("une note d'auteur visiteur ne porte pas la marque d'Alix", (await page.locator(`[data-carte="${nVisiteur.note.id}"] .n-p-alix`).count()) === 0);
+  await appelNotes("POST", `/notes/${nVisiteur.note.id}/corbeille`);
+  await appelNotes("DELETE", `/notes/${nVisiteur.note.id}`);
+  await avancerNote(nAilleurs.note.id, "INSERT INTO notes_ajouts (note, texte, cle, cree_le, rev) VALUES (?1, 'Les plans arrivent jeudi.', 'essai-ajout', '2026-12-14T00:01:00Z', (SELECT n FROM notes_sequence WHERE id = 1))");
+  await D1.prepare("UPDATE notes SET rev = (SELECT n FROM notes_sequence WHERE id = 1) WHERE id = ?1").bind(nAilleurs.note.id).run();
+  await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"] .n-ajout`, { timeout: 5000 });
+  cas("ce qu'Alix ajoute s'affiche à part, sous le texte, avec « Alix » et l'heure", /Alix\s*\d\d\.12 à \d\d:\d\d/.test(await page.textContent(`[data-carte="${nAilleurs.note.id}"] .n-ajout`))
+    && (await page.textContent(`[data-carte="${nAilleurs.note.id}"] .n-ajout`)).includes("Les plans arrivent jeudi."));
+  // Le conflit (409) : la note change nAilleurs pendant que Greg écrit ; rien de ce qu'il tape ne se perd.
+  await page.dblclick(`[data-carte="${nNote.id}"] .n-corps`);
+  await page.waitForSelector("#n-texte");
+  nNote = (await notesServeur()).find((n) => n.id === nNote.id);
+  await appelNotes("PUT", "/notes/" + nNote.id, { texte: "Visite samedi\nChangée nAilleurs", version: nNote.version });
+  await page.locator("#n-texte").press("End");
+  await page.keyboard.type(" et le notaire");
+  await page.waitForSelector(`[data-carte="${nNote.id}"] .n-conflit`, { timeout: 8000 });
+  cas("409 : la note à jour s'affiche, le texte de Greg reste dans l'éditeur", (await page.textContent(`[data-carte="${nNote.id}"] .n-conflit`)).includes("Changée nAilleurs")
+    && (await page.inputValue("#n-texte")).endsWith(" et le notaire"));
+  await page.keyboard.press("Escape");
+  await page.waitForFunction((id) => API.notes().then((r) => r.notes.find((n) => n.id === id).texte.endsWith(" et le notaire")), nNote.id, { timeout: 8000 });
+  cas("…et ce qu'il a écrit part au serveur avec la bonne version", true);
+  // La corbeille : y mettre, annuler, remettre, effacer pour de bon.
+  await page.click(`[data-carte="${nAilleurs.note.id}"] .n-date`);
+  await page.click(`[data-carte="${nAilleurs.note.id}"] [data-a="n-panneau"][data-v="plus"]`);
+  await page.click('#n-calque [data-a="n-supprimer"]');
+  await page.locator(".n-toast", { hasText: "Note mise à la corbeille" }).waitFor({ timeout: 8000 });
+  cas("« Supprimer » met la note à la corbeille, avec « Annuler »", await page.locator('.n-toast [data-a="n-toast-annuler"]').isVisible()
+    && await page.locator(`[data-carte="${nAilleurs.note.id}"]`).count() === 0 && /Corbeille, 1 note/.test(await page.getAttribute(".n-bac", "aria-label")));
+  await page.click('.n-toast [data-a="n-toast-annuler"]');
+  await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"]`, { timeout: 8000 });
+  cas("« Annuler » la remet sur la toile", true);
+  await page.click(`[data-carte="${nAilleurs.note.id}"] .n-date`);
+  await page.click(`[data-carte="${nAilleurs.note.id}"] [data-a="n-panneau"][data-v="plus"]`);
+  await page.click('#n-calque [data-a="n-supprimer"]');
+  await page.waitForSelector(".n-bac");
+  await page.click(".n-bac");
+  cas("la corbeille liste la note", (await page.textContent(".n-corbeille")).includes("Écrite nAilleurs"));
+  await page.hover(".n-c-ligne");
+  await page.click('.n-corbeille [aria-label="Remettre sur le tableau"]');
+  await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"]`, { timeout: 8000 });
+  cas("« Remettre sur le tableau » la rend", !(await notesServeur()).find((n) => n.id === nAilleurs.note.id).supprimee_le);
+  await appelNotes("POST", "/notes/" + nAilleurs.note.id + "/corbeille");
+  await page.waitForFunction(() => ESPACE_NOTES.corbeille.length > 0, null, { timeout: 5000 });
+  if (!(await page.locator(".n-corbeille").count())) await page.click(".n-bac");
+  await page.hover(".n-c-ligne");
+  await page.click('.n-corbeille [aria-label="Supprimer pour de bon"]');
+  await page.waitForFunction((id) => fetch("/api/gestion/notes/" + id).then((r) => r.status === 404), nAilleurs.note.id, { timeout: 8000 });
+  cas("« Supprimer pour de bon » l'efface du serveur", await page.locator(".n-c-ligne").count() === 0);
+  await page.keyboard.press("Escape");
+  // « Supprimer » pendant l'écriture : le texte tapé part d'abord, la note va à la corbeille telle que Greg l'a laissée.
+  const nVite = (await appelNotes("POST", "/notes", { texte: "Jetée vite\nAvant" })).note.id;
+  await page.waitForSelector(`[data-carte="${nVite}"]`, { timeout: 5000 });
+  await page.dblclick(`[data-carte="${nVite}"] .n-corps`);
+  await page.waitForSelector("#n-texte");
+  await page.locator("#n-texte").press("End");
+  await page.keyboard.type(" et après");
+  await page.click(`[data-carte="${nVite}"] [data-a="n-panneau"][data-v="plus"]`);
+  await page.click('#n-calque [data-a="n-supprimer"]');
+  cas("« Supprimer » pendant l'écriture : le texte tapé part avant la corbeille", await nAttendre(async () => { const n = await nTexte(nVite); return !!n.supprimee_le && n.texte === "Jetée vite\nAvant et après"; }));
+  // Mise à la corbeille ailleurs pendant que Greg écrit (plan, section 5) : la note reste ouverte, le texte part, puis
+  // elle retourne à la corbeille à la fermeture, avec « Annuler ».
+  const nJetee = (await appelNotes("POST", "/notes", { texte: "Jetée ailleurs\nPremière ligne" })).note.id;
+  await page.waitForSelector(`[data-carte="${nJetee}"]`, { timeout: 5000 });
+  await page.dblclick(`[data-carte="${nJetee}"] .n-corps`);
+  await page.waitForSelector("#n-texte");
+  await appelNotes("POST", "/notes/" + nJetee + "/corbeille");
+  await page.locator("#n-texte").press("End");
+  await page.keyboard.type(" et la suite");
+  const nPartie = await nAttendre(async () => { const n = await nTexte(nJetee); return n.texte.endsWith(" et la suite") && !n.supprimee_le; });
+  cas("mise à la corbeille ailleurs pendant l'écriture : la note reste ouverte, le texte part", nPartie && await page.locator(`[data-carte="${nJetee}"] #n-texte`).count() === 1);
+  await page.keyboard.press("Escape");
+  await page.locator(".n-toast", { hasText: "Note mise à la corbeille" }).waitFor({ timeout: 8000 });
+  cas("…puis elle retourne à la corbeille à la fermeture, avec « Annuler »", await page.locator('.n-toast [data-a="n-toast-annuler"]').isVisible()
+    && await nAttendre(async () => !!(await nTexte(nJetee)).supprimee_le));
+  // Le passage en arrière-plan : l'envoi en attente part en keepalive, il survit à la fermeture de l'onglet.
+  await page.dblclick(`[data-carte="${nNote.id}"] .n-corps`);
+  await page.waitForSelector("#n-texte");
+  await page.locator("#n-texte").press("End");
+  await page.keyboard.type(" en partant");
+  const nGarde = await page.evaluate(async () => {
+    const vrai = window.fetch, vus = [];
+    window.fetch = (u, o) => { if (String(u).startsWith("/api/gestion/notes/")) vus.push(!!(o && o.keepalive)); return vrai(u, o); };
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    delete document.visibilityState;
+    window.fetch = vrai;
+    return vus;
+  });
+  cas("passage en arrière-plan : le texte part en keepalive", nGarde.length === 1 && nGarde[0] === true && await nAttendre(async () => (await nTexte(nNote.id)).texte.endsWith(" en partant")));
+  await page.keyboard.press("Escape");
+  cas("ni point médian ni marqueur dans l'écran Notes", await page.evaluate(() => !/·|@\[/.test(document.querySelector("#vue").innerText)));
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => A.aller("portefeuille"));
 
   console.log("Téléphone et iPad");
   for (const [nom, largeur, hauteur] of [["téléphone", 375, 812], ["iPad", 820, 1180]]) {

@@ -6,12 +6,46 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
-    numero: "V2.6.0",
+    numero: "V2.10.0",
     date: "14 décembre 2026",
     changements: [
       ["Nouveauté", "Match, sous Contacts : les biens qui répondent aux recherches de vos clients, les plus récents d’abord. Un point bleu signale ce qui est nouveau, et le menu en donne le nombre."],
       ["Nouveauté", "Pour chaque client, Valider ou Écarter. Valider note le bien dans sa recherche, visible dans Contacts ; Écarter le retire de Match pour de bon. Les deux s’annulent pendant six secondes. Rien ne part vers le client : vous le contactez vous-même."],
       ["Amélioration", "Dans Contacts, un bien envoyé à un client se lit par son titre, plus par sa référence."],
+    ],
+  },
+  {
+    numero: "V2.9.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "Le rappel d’une note arrive dans WhatsApp à son heure, envoyé par Alix, sans bouton à toucher. Répondez « fait », « reporte à demain » ou « supprime », par écrit ou en vocal, et Alix s’occupe du dernier rappel reçu. « Reporte à demain » garde la même heure."],
+      ["Nouveauté", "Demandez à Alix de vous rappeler quelque chose : elle en fait une note avec rappel, liée au bien ou au client nommé, visible dans la gestion."],
+      ["Amélioration", "Une note dit où en est son rappel. « Envoyé sur WhatsApp » : il est parti. « Au prochain message » : WhatsApp n’a pas permis de l’envoyer, et il part dès que vous écrivez à Alix. « Non envoyé » : il n’a pas pu partir, ou il avait plus d’un jour de retard."],
+      ["Amélioration", "Un toucher termine un rappel « Envoyé sur WhatsApp ». « Au prochain message » et « Non envoyé » restent sur la note jusqu’à « Retirer le rappel », pour qu’un rappel manqué ne disparaisse pas."],
+    ],
+  },
+  {
+    numero: "V2.8.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "Alix tient vos notes depuis WhatsApp : dictez ou écrivez-lui une note, elle la met au propre, la lie au bien ou au client nommé, et elle paraît dans la gestion en une seconde. Elle retrouve une note, la complète, ou la met à la corbeille et vous dit laquelle ; « remets-la » la fait revenir."],
+      ["Amélioration", "Ce qu’Alix ajoute à une note se range sous votre texte, marqué « Alix » et daté. Un vocal reçu deux fois ne crée ni deux notes ni deux ajouts."],
+    ],
+  },
+  {
+    numero: "V2.7.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "Les fiches des biens et des clients ont leur encart Notes, sur l’ordinateur et sur l’iPhone : les dernières notes liées, une note à écrire sur place, déjà liée à la fiche, et un lien vers toutes les notes de ce bien ou de ce client."],
+      ["Amélioration", "Les notes d’un client sont devenues « Notes de la fiche », une note épinglée en tête de son encart, jusqu’à 10 000 caractères au lieu de 2 000."],
+      ["Fix", "Ce qu’Alix notait sur un client s’ajoutait au bout des notes de sa fiche, et s’arrêtait à 2 000 caractères : chaque fois, elle crée maintenant une note à part, liée au client."],
+    ],
+  },
+  {
+    numero: "V2.6.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "L’espace Notes, sur l’ordinateur et sur l’iPhone : vos notes au même endroit, épinglées en tête si vous le voulez, avec un rappel, et les biens ou les clients nommés par @. Une note écrite sur un appareil paraît sur l’autre en une seconde. Une note jetée reste 30 jours dans la corbeille."],
     ],
   },
   {

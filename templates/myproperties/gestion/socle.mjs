@@ -7,6 +7,10 @@
 //
 //   POST <SOCLE_URL>/site/<client>/bien      {reference}           un bien entré en ligne (rapprochement, partenaires)
 //   POST <SOCLE_URL>/site/<client>/demande   {nom, email, …}       une demande d'information d'une fiche
+//   POST <SOCLE_URL>/site/<client>/acces     {evenement, id, …}    un avis d'accès à Greg (gestion/personnes.mjs)
+//   POST <SOCLE_URL>/site/<client>/notes     {note}                le rappel d'une note posé, changé ou retiré, ou la
+//                                                                  note qui le porte jetée ou restaurée : Alix relit
+//                                                                  les rappels (gestion/notes.mjs, étape 4)
 //   GET  <SOCLE_URL>/site/<client>/journal   ?jours=&qui=          le journal des conversations (gestion/alix.mjs)
 
 const CLIENT = "four-seasons-properties";
@@ -19,7 +23,7 @@ export function socle(env) {
   return { base, cle, client: /^[a-z0-9-]{1,60}$/.test(env.SOCLE_CLIENT || "") ? env.SOCLE_CLIENT : CLIENT };
 }
 
-/** Un envoi au socle (bien, demande) ; rend la réponse, ou lève si le socle n'est pas réglé. */
+/** Un envoi au socle (bien, demande, acces, notes) ; rend la réponse, ou lève si le socle n'est pas réglé. */
 export async function versSocle(env, route, corps) {
   const s = socle(env);
   if (!s) throw new Error("socle non réglé");
