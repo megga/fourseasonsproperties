@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 121 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 122 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 139 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 140 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -310,7 +310,7 @@
       "en": {
         "nom": "Chexbres",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists no properties in Chexbres. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Chexbres. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -58121,8 +58121,21 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "chexbres-villa-de-caractere-avec-vue-spectaculaire-sur-le-leman-et-les-01-3qdp.jpg",
+      "photos": [
+        [
+          "chexbres-villa-de-caractere-avec-vue-spectaculaire-sur-le-leman-et-les-01-3qdp.jpg",
+          "Villa de caractère avec vue spectaculaire sur le Léman et les Alpes, photo 1"
+        ],
+        [
+          "chexbres-villa-de-caractere-avec-vue-spectaculaire-sur-le-leman-et-les-02-o3bj.jpg",
+          "Villa de caractère avec vue spectaculaire sur le Léman et les Alpes, photo 2"
+        ],
+        [
+          "chexbres-villa-de-caractere-avec-vue-spectaculaire-sur-le-leman-et-les-03-0jai.jpg",
+          "Villa de caractère avec vue spectaculaire sur le Léman et les Alpes, photo 3"
+        ]
+      ],
       "documents": [],
       "localite_slug": "chexbres",
       "categorie_slug": "villas",
@@ -58159,7 +58172,11 @@
           "7",
           "1,305 m²"
         ],
-        "photos": [],
+        "photos": [
+          "House with lake view in Chexbres, photo 1",
+          "House with lake view in Chexbres, photo 2",
+          "House with lake view in Chexbres, photo 3"
+        ],
         "documents": [],
         "prix": "CHF 12,900,000",
         "origine": {
