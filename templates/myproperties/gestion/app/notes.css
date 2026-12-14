@@ -41,7 +41,7 @@
 .n-carte.choisie{box-shadow:0 0 0 2px var(--bleu),0 14px 34px rgba(12,24,54,.14)}
 .n-carte.sonne{animation:n-sonne 1.6s ease-in-out infinite}
 .n-tete{display:flex;align-items:flex-start;gap:8px}
-.n-titre{flex:1;min-width:0;font-size:19px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.n-titre{flex:1;min-width:0;font-size:19px;font-weight:500;line-height:1.3;overflow-wrap:anywhere;text-wrap:pretty}
 .n-titre.vide{opacity:.45}
 .n-epingle{flex:none;margin-top:4px;opacity:.75;display:flex}
 .n-titre-champ{flex:1;min-width:0;border:0;background:none;padding:0;font-size:19px;font-weight:500;line-height:1.3;outline:none}
@@ -380,3 +380,131 @@
 @keyframes n-pulse{50%{opacity:.55}}
 @keyframes n-sonne{0%,100%{box-shadow:0 0 0 2px #e0a100,0 10px 28px rgba(138,90,0,.18)}50%{box-shadow:0 0 0 6px rgba(224,161,0,.35),0 10px 28px rgba(138,90,0,.18)}}
 @media (prefers-reduced-motion:reduce){.n-carte,.n-carte-t,.n-pop,.n-feuille,.n-menu,.n-toast,.nav .n-point{animation:none!important}}
+
+/* ─── Les groupes (étape des groupes), d'après « Bureau, à essayer » et « iPhone, à essayer » du 14.12.2026 ─── */
+/* Les six teintes, dans l'ordre de la base : Bleu, Sable, Vert, Rose, Lavande, Gris. */
+.n-t0{--g-fond:rgba(42,93,176,.07);--g-fort:rgba(42,93,176,.14);--g-encre:#2a5db0}
+.n-t1{--g-fond:rgba(176,132,40,.09);--g-fort:rgba(176,132,40,.17);--g-encre:#8a6514}
+.n-t2{--g-fond:rgba(46,140,90,.08);--g-fort:rgba(46,140,90,.16);--g-encre:#2e7d55}
+.n-t3{--g-fond:rgba(200,70,110,.07);--g-fort:rgba(200,70,110,.14);--g-encre:#ad3a62}
+.n-t4{--g-fond:rgba(110,90,190,.08);--g-fort:rgba(110,90,190,.16);--g-encre:#5b4bb0}
+.n-t5{--g-fond:rgba(12,24,54,.045);--g-fort:rgba(12,24,54,.1);--g-encre:#4a5468}
+
+/* La barre : la disposition et « Groupe » */
+.n-place{display:contents}
+.n-seg{display:flex;gap:2px;padding:3px;border-radius:99px;background:var(--sable)}
+.n-seg button{height:30px;padding:0 12px;border:0;border-radius:99px;background:none;font-size:13px;color:var(--gris-texte);white-space:nowrap;transition:background .15s,color .15s}
+.n-seg button[aria-pressed=true]{background:var(--blanc);color:var(--nuit);box-shadow:0 1px 3px rgba(12,24,54,.12)}
+.n-btn-groupe{height:42px;padding:0 16px;border:0;border-radius:99px;background:none;opacity:.75;white-space:nowrap;transition:background .15s,opacity .15s}
+.n-btn-groupe:hover{opacity:1}
+.n-btn-groupe[aria-pressed=true]{background:#eef3fb;opacity:1}
+
+/* La toile : les grilles et les groupes l'un sous l'autre, 24 px entre eux */
+.n-toile{display:flex;flex-direction:column;align-items:flex-start;gap:24px}
+.n-groupe{box-sizing:border-box;width:fit-content;max-width:100%;border-radius:22px;padding:12px 20px 20px;background:var(--g-fond);transition:background .15s,box-shadow .15s}
+.n-g-tete{height:30px;display:flex;align-items:center;gap:2px;margin:0 0 12px -8px;min-width:0;color:var(--g-encre)}
+.n-g-ic{width:26px;height:26px;flex:none;border:0;border-radius:8px;background:none;color:inherit;padding:0;display:flex;align-items:center;justify-content:center;transition:background .15s,opacity .12s}
+.n-g-ic:hover{background:var(--g-fort)}
+.n-g-chev svg{transition:transform .15s}
+.n-g-chev.plie svg{transform:rotate(-90deg)}
+.n-g-nom{min-width:0;padding:3px 6px;border-radius:7px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n-g-nb{flex:none;font-size:12px;opacity:.75;padding:0 6px 0 2px;white-space:nowrap}
+.n-g-opt{margin-left:auto;opacity:0}
+.n-g-tete:hover .n-g-opt,.n-g-opt:focus-visible,.n-g-opt[aria-expanded=true]{opacity:1}
+@media (hover:none){.n-g-opt{opacity:1}}
+.n-g-nomedit{height:26px;width:240px;min-width:0;box-sizing:border-box;margin:0 8px 0 2px;padding:0 6px;border:0;border-radius:7px;background:var(--blanc);box-shadow:0 0 0 1px rgba(12,24,54,.12);font-size:14px;font-weight:600;color:inherit;outline:none}
+.n-g-nomedit::selection{background:rgba(42,93,176,.22)}
+.n-g-grille{display:flex;align-items:flex-start;gap:16px}
+.n-g-col{width:292px;flex:none;display:flex;flex-direction:column;gap:16px}
+.n-rangee{display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px}
+.n-tuile{width:300px;flex:none;box-sizing:border-box;padding:10px 16px 16px;border-radius:18px;background:var(--g-fond);transition:background .15s,box-shadow .15s}
+.n-tuile .n-g-tete{margin:0 0 10px -8px}
+.n-tuile .n-g-nomedit{flex:1;width:auto}
+.n-g-pilecol{display:flex;flex-direction:column;gap:12px}
+/* La pile d'un groupe plié : la carte du dessus, les bords des suivantes ; rien de vide sous elle */
+.n-pile{position:relative;display:block;width:100%;box-sizing:border-box;margin:0;padding:0;border:0;background:none;text-align:left;border-radius:12px;color:var(--nuit)}
+.n-pile:focus-visible{outline:2px solid var(--bleu);outline-offset:2px}
+.n-bord{position:absolute;height:24px;border-radius:12px;background:var(--sable);box-shadow:0 1px 3px rgba(12,24,54,.12),0 0 0 .5px rgba(12,24,54,.16)}
+.n-dessus{position:relative;z-index:2;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;border-radius:12px;padding:14px 12px 10px 18px;background:var(--sable);box-shadow:0 1px 2px rgba(12,24,54,.06),0 6px 16px rgba(12,24,54,.06)}
+.n-dessus .n-titre{flex:none}
+.n-accueille{animation:n-accueille .5s ease-out}
+@keyframes n-accueille{40%{transform:scale(1.015)}}
+
+/* Le glisser : la carte qui suit, son creux, la cible allumée (contour d'un point à l'accent) */
+.n-fantome{position:fixed!important;z-index:200;margin:0;pointer-events:none;transform:rotate(-2deg);box-shadow:0 18px 40px rgba(12,24,54,.2),0 2px 6px rgba(12,24,54,.08);transition:none;animation:none}
+.n-carte-t.n-fantome{transform:rotate(2deg) scale(1.04);box-shadow:0 24px 50px rgba(12,24,54,.3),0 0 0 .5px rgba(12,24,54,.12)}
+.n-creux{background:rgba(12,24,54,.035)!important;box-shadow:inset 0 0 0 1px rgba(12,24,54,.14)!important;animation:none!important}
+.n-creux > *{visibility:hidden}
+.n-carte.n-vise,.n-carte-t.n-vise{transform:scale(1.03);box-shadow:0 0 0 1px var(--bleu),0 14px 34px rgba(12,24,54,.16)}
+.n-groupe.n-vise,.n-tuile.n-vise,.n-groupe-t.n-vise,.n-tuile-t.n-vise{background:var(--g-fort);box-shadow:0 0 0 1px var(--bleu)}
+body.n-glisse-en-cours,body.n-glisse-en-cours *{user-select:none;-webkit-user-select:none;cursor:grabbing}
+
+/* La sélection multiple */
+.n-selbar{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:16;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 18px;background:var(--blanc);border-radius:14px;white-space:nowrap;box-shadow:0 6px 20px rgba(12,24,54,.12),0 0 0 1px rgba(12,24,54,.05);animation:n-pop .18s ease-out}
+.n-sel-txt{font-size:14px;padding-right:10px}
+.n-sel-annuler{height:34px;padding:0 14px;border:0;border-radius:99px;background:none;font-size:14px;color:var(--nuit);opacity:.7}
+.n-sel-annuler:hover{opacity:1}
+.n-sel-jeter{width:34px;height:34px;border:0;border-radius:99px;background:none;padding:0;display:flex;align-items:center;justify-content:center;color:var(--rouge)}
+.n-sel-grouper{height:34px;padding:0 18px;border:0;border-radius:99px;background:var(--nuit);color:var(--blanc);font-size:14px}
+.n-sel-jeter:disabled,.n-sel-grouper[aria-disabled=true]{opacity:.4;cursor:default}
+.n-coche{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:inset 0 0 0 1.5px rgba(12,24,54,.3);color:transparent;display:grid;place-items:center;z-index:5;pointer-events:none}
+.n-coche.oui{background:var(--bleu);color:var(--blanc);box-shadow:0 2px 6px rgba(42,93,176,.35)}
+.n-carte.sel{cursor:pointer}
+.n-carte.sel > :not(.n-coche){pointer-events:none}
+.n-carte.sel .n-tete{padding-right:28px}
+
+/* Les menus des groupes, au bureau : « Déplacer vers un groupe » et les options d'un groupe */
+.n-pop{overflow-y:auto}
+.n-pop-deplacer{width:268px}
+.n-ligne-m .nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.n-ligne-m.bleu{color:var(--bleu)}
+.n-ligne-m.bleu svg{opacity:1}
+.n-ligne-m:disabled{cursor:default;background:none}
+.n-rond{flex:none;width:10px;height:10px;border-radius:50%;background:var(--g-encre)}
+.n-mini{flex:none;width:14px;height:18px;border-radius:4px;background:var(--sable);box-shadow:0 1px 2px rgba(12,24,54,.14),0 0 0 .5px rgba(12,24,54,.14)}
+.n-g-pop{width:220px}
+.n-teintes{display:flex;gap:4px;padding:4px 6px}
+.n-teinte{width:28px;height:28px;flex:none;border:0;padding:0;background:none;display:grid;place-items:center;border-radius:50%}
+.n-teinte > span{width:20px;height:20px;border-radius:50%;background:var(--g-encre);color:var(--blanc);display:grid;place-items:center;transition:transform .15s}
+.n-teinte:hover > span{transform:scale(1.1)}
+.n-g-conf{font-size:14px;font-weight:600;padding:8px 10px 4px}
+.n-g-conf-act{display:flex;justify-content:flex-end;gap:16px;padding:8px 10px 6px}
+
+/* Les groupes de l'iPhone : des sections teintées, les pliés en tuiles de la demi-largeur */
+.n-haut .n-btn-sel{margin-left:auto}
+.n-groupe-t{margin:0 16px;border-radius:20px;padding:0 0 16px;background:var(--g-fond);transition:background .15s,box-shadow .15s}
+.n-gt-tete{height:50px;display:flex;align-items:center;gap:2px;padding:0 4px 0 6px;color:var(--g-encre)}
+.n-gt-chev{height:44px;min-width:44px;flex:none;border:0;background:none;padding:0 4px;display:flex;align-items:center;color:inherit;border-radius:12px;-webkit-tap-highlight-color:transparent}
+.n-gt-chev svg{margin:0 6px}
+.n-gt-nom{flex:1;min-width:0;padding:4px 6px;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n-gt-tete > .n-gt-nom:first-child{padding-left:12px}
+.n-gt-nb{flex:none;font-size:13px;opacity:.75;padding:0 2px;white-space:nowrap}
+.n-g-opt-t{flex:none;width:44px;height:44px;-webkit-tap-highlight-color:transparent;border:0;background:none;border-radius:12px;color:inherit;display:flex;align-items:center;justify-content:center;padding:0}
+.n-g-nomedit.t{flex:1;height:30px;width:auto;margin:0 8px 0 0;font-size:16px;border-radius:8px}
+.n-rangee-t{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;padding:20px 16px 0}
+.n-tuile-t{box-sizing:border-box;width:calc((100% - 10px) / 2);border-radius:18px;padding:4px 16px 16px;background:var(--g-fort);transition:background .15s,box-shadow .15s}
+.n-tt-tete{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin:0 -10px 8px 0;padding-top:8px;color:var(--g-encre)}
+.n-tt-nom{grid-column:1 / -1;min-width:0;height:44px;margin:-11px 10px -11px 0;padding:0;border:0;background:none;text-align:left;color:inherit;font-size:15px;font-weight:600;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n-tt-tete .n-g-nomedit{grid-column:1 / -1;margin:0 10px 0 0}
+.n-tt-nb{font-size:12px;line-height:1.3;opacity:.75}
+.n-tt-tete .n-g-opt-t{margin:-6px 0}
+.n-tuile-t .n-bord{height:18px;border-radius:10px}
+.n-tuile-t .n-dessus{gap:4px;padding:10px 11px;box-shadow:0 0 0 .5px rgba(12,24,54,.12),0 1px 2px rgba(12,24,54,.05),0 6px 14px rgba(12,24,54,.06)}
+.n-tuile-t .n-dessus .n-titre{font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.n-tuile-t .n-dessus .n-date{font-size:10.5px}
+.n-carte-t.sel-oui{box-shadow:0 0 0 2.5px var(--bleu)}
+.n-bas-g{min-width:76px}
+.n-btn-t:disabled{opacity:.35;cursor:default}
+/* Le menu d'un groupe et la feuille « Déplacer vers un groupe » (iPhone) */
+.n-teintes.t{justify-content:space-between;gap:0;padding:0 8px}
+.n-teintes.t .n-teinte{width:38px;height:44px;border-radius:12px}
+.n-teintes.t .n-teinte > span{width:24px;height:24px}
+.n-g-conf-t{padding:14px 16px 4px;font-size:15px;font-weight:600}
+.n-g-conf-act-t{display:flex;justify-content:flex-end;gap:8px;padding:4px 8px 8px}
+.n-ligne-f .nom{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n-ligne-f.bleu{color:var(--bleu)}
+.n-ligne-f:disabled{cursor:default}
+.n-rond.t{width:12px;height:12px}
+.n-mini.t{width:16px;height:20px}
+.n-f-titre-s{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6b6b79;padding:20px 20px 8px;box-shadow:inset 0 .5px 0 #efebe4}
+@media (prefers-reduced-motion:reduce){.n-accueille,.n-selbar{animation:none!important}.n-carte.n-vise,.n-carte-t.n-vise{transform:none}}
