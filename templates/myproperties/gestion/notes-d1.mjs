@@ -161,11 +161,16 @@ export const nouvelId = () => "n" + Array.from(crypto.getRandomValues(new Uint8A
 
 /** Le conflit d'une écriture gardée : la note n'a pas été écrite, rien du batch n'est resté. */
 export class Conflit extends Error {}
+/** Le groupe visé n'est plus un groupe actif du compte : sa garde insère NULL dans notes_garde (« NOT NULL »), celle
+ *  d'une note insère 0 (« ok = 1 ») ; le même aller dit lequel des deux a manqué. */
+export class GroupeDisparu extends Conflit {}
 const gardee = async (db, ordres) => {
   try {
     return await db.batch(ordres);
   } catch (e) {
-    if (/ok = 1/.test(String(e?.message || e))) throw new Conflit("La note a changé entre-temps.");
+    const message = String(e?.message || e);
+    if (/NOT NULL constraint failed: notes_garde\.ok/.test(message)) throw new GroupeDisparu("Le groupe a changé entre-temps.");
+    if (/ok = 1/.test(message)) throw new Conflit("La note a changé entre-temps.");
     throw e;
   }
 };
@@ -401,7 +406,7 @@ export async function effacer(db, id, courtier) {
     avancerSi(db, conditions, id, courtier),
     db.prepare(`DELETE FROM notes WHERE ${conditions} RETURNING id`).bind(id, courtier),
     ...copie(db, id),
-    defaireVides(db, courtier, new Date().toISOString()),
+    ...defaireVidesPuisAvancer(db, courtier, new Date().toISOString()),
   ]);
   return r[1].results.length > 0;
 }
@@ -418,7 +423,7 @@ export function purge(db, courtier, maintenant = new Date()) {
     : [];
   return [
     avancerSi(db, conditions, limite, courtier), ...fiches, db.prepare(`DELETE FROM notes WHERE ${conditions} RETURNING id`).bind(limite, courtier),
-    defaireVides(db, courtier, maintenant.toISOString()),
+    ...defaireVidesPuisAvancer(db, courtier, maintenant.toISOString()),
   ];
 }
 
@@ -499,6 +504,14 @@ export const nouvelIdGroupe = () => "g" + nouvelId().slice(1);
 // qui les a vidés. Ni nom ni place ne changent : « Annuler » les rend tels quels.
 const defaireVides = (db, courtier, maintenant) => db.prepare(`UPDATE notes_groupes SET defait_le = ?2, rev = ${SEQ}
     WHERE courtier = ?1 AND defait_le IS NULL AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.groupe = notes_groupes.id)`).bind(courtier, maintenant);
+// Après une suppression pour de bon (effacer, purge) : le groupe défait prend la séquence, qui avance encore d'un cran.
+// Sinon ?depuis rendrait une rev égale à celle du groupe, et les écrans ne rechargeraient pas : la note effacée
+// resterait dans leur corbeille. Sans groupe défait, la séquence ne bouge pas.
+const defaireVidesPuisAvancer = (db, courtier, maintenant) => [
+  defaireVides(db, courtier, maintenant),
+  db.prepare("UPDATE notes_sequence SET n = n + 1 WHERE id = 1 AND EXISTS (SELECT 1 FROM notes_groupes WHERE courtier = ?1 AND defait_le = ?2 AND rev = n)")
+    .bind(courtier, maintenant),
+];
 const rattraper = (db) => db.prepare("UPDATE notes_sequence SET n = max(n, (SELECT COALESCE(MAX(rev), 0) FROM notes)) WHERE id = 1");
 // Des notes réécrites ensemble : choisies par « choix » (une requête sur notes qui rend id), rev = séquence + depart,
 // + 1, … dans l'ordre des ids. Rend les ids écrits.
@@ -583,12 +596,14 @@ export async function jeterGroupe(db, id, courtier, maintenant) {
 }
 
 /** Une note mise dans un groupe actif de son compte, ou sortie (groupe null), sans version ; le groupe quitté est
- *  défait s'il se vide. Lève Conflit si la note est à la corbeille ou si le groupe n'est pas un groupe actif du compte. */
+ *  défait s'il se vide. Lève GroupeDisparu si le groupe n'est pas un groupe actif du compte, Conflit si la note est à
+ *  la corbeille. */
 export async function deplacer(db, id, courtier, groupe, maintenant) {
   await gardee(db, [
     db.prepare(AVANCER),
-    db.prepare(`INSERT INTO notes_garde (ok) SELECT count(*) FROM notes WHERE id = ?1 AND courtier = ?2 AND supprimee_le IS NULL
-        AND (?3 IS NULL OR EXISTS (SELECT 1 FROM notes_groupes g WHERE g.id = ?3 AND g.courtier = ?2 AND g.defait_le IS NULL))`).bind(id, courtier, groupe),
+    db.prepare(`INSERT INTO notes_garde (ok) SELECT CASE WHEN ?3 IS NULL
+        OR EXISTS (SELECT 1 FROM notes_groupes g WHERE g.id = ?3 AND g.courtier = ?2 AND g.defait_le IS NULL) THEN 1 END`).bind(id, courtier, groupe),
+    db.prepare("INSERT INTO notes_garde (ok) SELECT count(*) FROM notes WHERE id = ?1 AND courtier = ?2 AND supprimee_le IS NULL").bind(id, courtier),
     db.prepare(`UPDATE notes SET groupe = ?3, rev = ${SEQ} WHERE id = ?1 AND courtier = ?2`).bind(id, courtier, groupe),
     defaireVides(db, courtier, maintenant),
     finGarde(db),

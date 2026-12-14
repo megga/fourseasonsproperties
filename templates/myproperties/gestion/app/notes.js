@@ -829,7 +829,7 @@
         <button type="button" class="n-item" role="menuitem" data-a="n-g-degrouper" data-v="${g.id}"><span>Dégrouper</span>${IC.degrouper(18)}</button>
         <div class="n-sep"></div>
         <button type="button" class="n-item rouge" role="menuitem" data-a="n-g-supprimer" data-v="${g.id}"><span>Supprimer le groupe</span>${IC.supprimerG(18)}</button>`;
-    return `<button type="button" class="n-menu-fond" data-a="n-g-menu-fermer" aria-label="Fermer le menu"></button><div class="n-menu n-g-menu" role="menu" aria-label="Options du groupe" style="left:${gauche}px;top:${haut}px">${corps}</div>`;
+    return `<button type="button" class="n-menu-fond flou" data-a="n-g-menu-fermer" aria-label="Fermer le menu"></button><div class="n-menu n-g-menu" role="menu" aria-label="Options du groupe" style="left:${gauche}px;top:${haut}px">${corps}</div>`;
   }
   function rendreCalqueTel() {
     const r = racineTel();
@@ -1171,7 +1171,7 @@
     if (glisse && e.pointerId === glisse.pid) { glisse.x = e.clientX; glisse.y = e.clientY; placerFantome(); viser(); }
   });
   document.addEventListener("pointerup", (e) => { prise = null; if (glisse && e.pointerId === glisse.pid) lacher(); });
-  document.addEventListener("pointercancel", (e) => { prise = null; if (glisse && e.pointerId === glisse.pid) { finirGlisse(true); if (NOTES.attente) redessiner(); } if (appuiN && e.pointerId === appuiN.pid) { clearTimeout(appuiN.minuteur); if (appuiN.fait) appuiN.leve = true; else appuiN = null; } });
+  document.addEventListener("pointercancel", (e) => { prise = null; if (glisse && e.pointerId === glisse.pid) { finirGlisse(true); if (NOTES.attente) redessiner(); } if (appuiN && e.pointerId === appuiN.pid) { clearTimeout(appuiN.minuteur); if (!appuiN.fait) appuiN = null; else if (!glisse) { appuiN.leve = true; if (NOTES.attente) redessiner(); } } });
   // Le clic qui suit un glisser ne choisit rien.
   document.addEventListener("click", (e) => { if (bloquerClic) { bloquerClic = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
@@ -1312,9 +1312,14 @@
     if (ids.includes(NOTES.choix)) NOTES.choix = null;
     toastN("Groupe supprimé", () => gesteG(async () => { for (const id of ids) integrerTout(await API.restaurerNote(id)); }), 8000);
   }
+  // Une erreur au milieu : celles déjà jetées gardent leur « Annuler », puis l'erreur s'affiche.
   async function jeterChoisies(ids) {
-    for (const id of ids) { const n = noteDe(await API.mettreNoteCorbeille(id)); if (n) integrer(n); }
-    toastN(ids.length > 1 ? ids.length + " notes mises à la corbeille" : "Note mise à la corbeille", () => gesteG(async () => { for (const id of ids) integrerTout(await API.restaurerNote(id)); }), 8000);
+    const jetees = [];
+    try {
+      for (const id of ids) { const n = noteDe(await API.mettreNoteCorbeille(id)); if (n) integrer(n); jetees.push(id); }
+    } finally {
+      if (jetees.length) toastN(jetees.length > 1 ? jetees.length + " notes mises à la corbeille" : "Note mise à la corbeille", () => gesteG(async () => { for (const id of jetees) integrerTout(await API.restaurerNote(id)); }), 8000);
+    }
   }
   // Le nom : Entrée ou un clic ailleurs le garde, Échap laisse le nom d'avant ; un nom vidé ne remplace rien.
   function validerNom() {
@@ -1322,7 +1327,7 @@
     if (!e) return;
     NOTES.nomEdit = null;
     const g = groupe(e.id), nom = e.val.trim().slice(0, 80);
-    if (g && nom && nom !== g.nom) { g.nom = nom; gesteG(async () => integrerTout(await GR.modifier(g.id, { nom }))); } else apres();
+    if (g && nom && nom !== g.nom) changerGroupe(g.id, { nom }); else apres();
   }
   // Un champ quitté pendant un clic se valide après ce clic : le redessin ne le mange pas.
   let pointeurBas = false, nomAValider = false;
@@ -1333,9 +1338,16 @@
   function changerGroupe(gid, champs) {
     const g = groupe(gid);
     if (!g) return;
+    // Sur une erreur, l'écran revient à l'état d'avant, sauf pour un champ qu'une relecture a changé entre-temps.
+    const avant = Object.fromEntries(Object.keys(champs).map((k) => [k, g[k]]));
     Object.assign(g, champs);
     apres();
-    GR.modifier(gid, champs).then((r) => { if (r && r.groupe) { integrerGroupe(r.groupe); } }).catch((e) => toast(e.message));
+    GR.modifier(gid, champs).then((r) => { if (r && r.groupe) integrerGroupe(r.groupe); }).catch((e) => {
+      const ici = groupe(gid);
+      if (ici) for (const k in avant) if (ici[k] === champs[k]) ici[k] = avant[k];
+      apres();
+      toast(e.message);
+    });
   }
   // Un clic hors du menu d'un groupe le ferme.
   document.addEventListener("click", (e) => {

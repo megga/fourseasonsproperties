@@ -886,6 +886,27 @@ console.log("Les groupes");
   cas("…et le renommer : 404", (await appel(`/notes/groupes/${g2.id}`, { methode: "PUT", corps: { nom: "x" } })).status === 404);
   cas("une note à la corbeille ne change pas de groupe : 409", (await appel(`/notes/${jeteeG.id}/groupe`, { methode: "PUT", corps: { groupe: g.id } })).status === 409
     && sequence() === sD && groupeDe(jeteeG.id) === null);
+  {
+    // Le groupe défait entre la lecture de la route et le batch : 404 « Groupe introuvable. », rien d'écrit.
+    const lib = await nouvelle("Course avec un dégroupement");
+    const cible = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [await nouvelle("Garde le groupe").then((n) => n.id)] } })).corps.groupe;
+    const sC = sequence();
+    const batch = D1.batch;
+    D1.batch = async (liste) => {
+      D1.batch = batch;
+      D1.sqlite.prepare("UPDATE notes_groupes SET defait_le = ? WHERE id = ?").run(new Date().toISOString(), cible.id);
+      return batch(liste);
+    };
+    const course = await appel(`/notes/${lib.id}/groupe`, { methode: "PUT", corps: { groupe: cible.id } });
+    D1.batch = batch;
+    cas("PUT …/groupe vers un groupe défait entre la lecture et le batch : 404 « Groupe introuvable. », rien d'écrit", course.status === 404
+      && course.corps.erreur === "Groupe introuvable." && sequence() === sC && groupeDe(lib.id) === null && compter("SELECT count(*) n FROM notes_garde") === 0);
+    const { deplacer, Conflit, GroupeDisparu } = d1;
+    await appel(`/notes/${lib.id}/corbeille`, { methode: "POST" });
+    let deLaNote = null;
+    try { await deplacer(D1, lib.id, GREG, null, new Date().toISOString()); } catch (e) { deLaNote = e; }
+    cas("…une note passée à la corbeille avant le batch reste un conflit de la note (409)", deLaNote instanceof Conflit && !(deLaNote instanceof GroupeDisparu));
+  }
   const d = await nouvelle("Seule dans son groupe");
   const g3 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [d.id], nom: "Trois" } })).corps.groupe;
   const g4 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [d.id], nom: "Quatre" } })).corps.groupe;
@@ -905,7 +926,11 @@ console.log("Les groupes");
   await appel(`/notes/${e.id}/corbeille`, { methode: "POST" });
   const sEf = sequence();
   await appel(`/notes/${e.id}`, { methode: "DELETE" });
-  cas("effacée pour de bon, sa dernière note : le groupe est défait dans le même batch", !!ligneG(g5.id).defait_le && ligneG(g5.id).rev === sEf + 1 && sequence() === sEf + 1);
+  cas("effacée pour de bon, sa dernière note : le groupe est défait dans le même batch, et la séquence passe au-delà de sa rev",
+    !!ligneG(g5.id).defait_le && ligneG(g5.id).rev === sEf + 1 && sequence() === sEf + 2);
+  const vuEf = (await appel(`/notes?depuis=${sEf}`)).corps;
+  cas("…?depuis= rend le groupe défait, sans la note effacée, et rev dépasse ce qui est rendu : l'écran et Alix rechargent tout",
+    !vuEf.notes.length && vuEf.groupes.map((x) => x.id).join() === g5.id && vuEf.groupes[0].defait_le && vuEf.rev > maxRev(vuEf));
   const f = await nouvelle("Purgée dans un groupe"), f2 = await nouvelle("Reste dans un autre groupe");
   const g6 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [f.id], nom: "Six" } })).corps.groupe;
   const g7 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [f2.id], nom: "Sept" } })).corps.groupe;
@@ -916,9 +941,10 @@ console.log("Les groupes");
   const apresPurge = (await appel("/notes")).corps;
   const vuP = (await appel(`/notes?depuis=${rP}`)).corps;
   cas("la purge de la corbeille : le groupe vidé est défait dans le même batch ; celui dont la note est encore à la corbeille reste",
-    compter("SELECT count(*) n FROM notes WHERE id = ?", f.id) === 0 && !!ligneG(g6.id).defait_le && ligneG(g6.id).rev === rP + 1 && sequence() === rP + 1
+    compter("SELECT count(*) n FROM notes WHERE id = ?", f.id) === 0 && !!ligneG(g6.id).defait_le && ligneG(g6.id).rev === rP + 1 && sequence() === rP + 2
     && !ligneG(g7.id).defait_le && !apresPurge.groupes.some((x) => x.id === g6.id) && apresPurge.groupes.some((x) => x.id === g7.id));
-  cas("…?depuis= rend le groupe défait et rev ne dépasse pas sa rev : pas de rechargement", vuP.groupes.map((x) => x.id).join() === g6.id && vuP.rev === maxRev(vuP));
+  cas("…?depuis= rend le groupe défait, et rev dépasse sa rev : la note purgée a disparu, l'écran et Alix rechargent tout",
+    vuP.groupes.map((x) => x.id).join() === g6.id && !vuP.notes.length && vuP.rev > maxRev(vuP));
   await appel(`/notes/${f2.id}/restaurer`, { methode: "POST" });
   const rEf = sequence();
   const h = await nouvelle("Effacée, le groupe garde une note");

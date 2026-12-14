@@ -352,6 +352,40 @@ try {
   const sx = await liste(), corb = (await api("GET", "/notes?corbeille=1")).notes.find((n) => n.id === X2);
   cas("« Annuler » après « Dégrouper », une note à la corbeille : le groupe revit avec les autres, sans refus", sx.groupes.some((x) => x.id === gx) && sx.notes.find((n) => n.id === X1).groupe === gx && corb && corb.groupe == null
     && await page.evaluate(() => document.querySelector("#toast").hidden));
+  // Une erreur du serveur sur le pli, la teinte ou le nom : l'écran revient à l'état d'avant, avec le message.
+  const refuser = (r) => r.request().method() === "PUT" ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Refusé pour l'essai" }) }) : r.continue();
+  await page.route(`**/api/gestion/notes/groupes/${gid}`, refuser);
+  await page.click(`${g} [data-a="n-g-plier"]`);
+  await page.waitForFunction((gid) => !!document.querySelector(`#n-zone .n-groupe[data-groupe="${gid}"]`) && !document.querySelector("#toast").hidden, gid, { timeout: 4000 });
+  cas("pli refusé par le serveur : le groupe revient déplié, le message s'affiche", !(await liste()).groupes.find((x) => x.id === gid).plie && await page.locator(`#n-zone .n-tuile[data-groupe="${gid}"]`).count() === 0);
+  await page.hover(`${g} .n-g-tete`);
+  await page.click(`${g} [data-a="n-g-menu"]`);
+  await page.click('#n-calque [data-a="n-g-teinte"][data-v$="|4"]');
+  await page.waitForFunction((g) => document.querySelector(g).classList.contains("n-t3"), g, { timeout: 4000 });
+  cas("teinte refusée : la teinte d'avant revient", (await liste()).groupes.find((x) => x.id === gid).teinte === 3);
+  await page.hover(`${g} .n-g-tete`);
+  await page.click(`${g} [data-a="n-g-menu"]`);
+  await page.click('#n-calque [data-a="n-g-renommer"]');
+  await page.waitForSelector("#n-g-nom");
+  await page.fill("#n-g-nom", "Nom refusé");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction((g) => document.querySelector(`${g} .n-g-nom`)?.textContent === "Affaires de Cologny", g, { timeout: 4000 });
+  cas("nom refusé : le nom d'avant revient", (await liste()).groupes.find((x) => x.id === gid).nom === "Affaires de Cologny");
+  await page.unroute(`**/api/gestion/notes/groupes/${gid}`, refuser);
+  // La corbeille de la sélection, refusée à la deuxième note : la première garde son « Annuler ».
+  const J1 = await cree("À jeter un\nPremière."), J2 = await cree("À jeter deux\nDeuxième.");
+  await page.waitForSelector(carte(J2));
+  const refuserJ2 = (r) => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Refusé pour l'essai" }) });
+  await page.route(`**/api/gestion/notes/${J2}/corbeille`, refuserJ2);
+  await page.click('[data-a="n-sel"].n-btn-groupe');
+  await page.click(carte(J1)); await page.click(carte(J2));
+  await page.click(".n-sel-jeter");
+  cas("corbeille de la sélection interrompue : « Note mise à la corbeille » pour celle déjà jetée", await toastVu("Note mise à la corbeille") && !(await liste()).notes.some((n) => n.id === J1) && (await liste()).notes.some((n) => n.id === J2));
+  await page.click('#n-toast [data-a="n-toast-annuler"]');
+  await page.waitForSelector(carte(J1));
+  cas("« Annuler » la remet", (await liste()).notes.some((n) => n.id === J1));
+  await page.unroute(`**/api/gestion/notes/${J2}/corbeille`, refuserJ2);
+  await calme();
   cas("bureau : ni point médian ni crochets", await sansSignes(page));
   cas("bureau : rien ne déborde", !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   await capture("groupes-bureau-10-fin");
@@ -369,7 +403,7 @@ try {
   for (let i = 0; i < 8; i++) await T.api("POST", "/notes", { texte: `Note de remplissage ${i + 1}\nUne ligne de texte pour la hauteur.` });
   const L = await T.api("POST", "/notes", { texte: "Clés\nChez la régie, passer avant 17 h." });
   await tel.evaluate(() => A.aller("notes"));
-  await tel.waitForFunction(() => ESPACE_NOTES.charge && document.querySelectorAll(".n-carte-t").length > 8);
+  await tel.waitForFunction((l) => ESPACE_NOTES.charge && !!document.querySelector(`.n-carte-t[data-carte="${l}"]`), L.note.id);
   cas("iPhone : « Sélectionner » en haut à droite", (await tel.textContent(".n-haut .n-btn-sel")).trim() === "Sélectionner");
   let mt = await T.marges("#n-sections .n-groupe-t");
   cas("iPhone : groupes en sections, 16 px au moins entre une note et les bords, 8 px entre deux notes", mt.length >= 1 && mt.every((x) => x.gauche >= 16 && x.droite >= 16 && x.bas >= 16 && (x.n < 2 || x.entre >= 8)));
@@ -452,6 +486,18 @@ try {
   await T.capture("groupes-iphone-8-menu-groupe");
   await tel.touchscreen.tap(8, 420); await att(150);
   cas("iPhone : un toucher à côté ferme le menu du groupe", await tel.locator("#n-tel-calque .n-g-menu").count() === 0);
+  // Un appui long interrompu par le système (pointercancel) : ce qui est arrivé pendant l'appui s'affiche.
+  const libre1 = (await tel.evaluate(() => [...document.querySelectorAll("#n-sections .n-carte-t")].filter((c) => !c.closest("[data-groupe]")).map((c) => c.dataset.carte)))[0];
+  await tel.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center" }), cT(libre1));
+  [tx, ty] = await T.centre(cT(libre1));
+  await toucher("touchStart", tx, ty); await att(550);
+  await T.api("PUT", "/notes/groupes/" + gT, { nom: "Arrivé pendant l'appui" });
+  await att(1500);
+  const figeAvant = await tel.evaluate(() => ![...document.querySelectorAll(".n-gt-nom, .n-tt-nom")].some((x) => x.textContent === "Arrivé pendant l'appui"));
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  await tel.waitForFunction(() => [...document.querySelectorAll(".n-gt-nom, .n-tt-nom")].some((x) => x.textContent === "Arrivé pendant l'appui"), null, { timeout: 3000 }).catch(() => {});
+  cas("iPhone : appui long interrompu par le système, la liste reprend ce qui est arrivé", figeAvant && await tel.evaluate(() => [...document.querySelectorAll(".n-gt-nom, .n-tt-nom")].some((x) => x.textContent === "Arrivé pendant l'appui")));
+  await tel.touchscreen.tap(8, 420); await att(200);
   const petites = await tel.evaluate(() => [...document.querySelectorAll(".n-tel button")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && (b.height < 44 || b.width < 44) && !e.closest(".n-chips") && !e.classList.contains("n-puce") && !e.classList.contains("n-case"); }).map((e) => (e.textContent || e.getAttribute("aria-label")).trim().slice(0, 20) + " " + Math.round(e.getBoundingClientRect().width) + "x" + Math.round(e.getBoundingClientRect().height)));
   cas("iPhone : les commandes des groupes font 44 px au moins", !petites.length);
   if (petites.length) console.log("       " + petites.join(" | "));

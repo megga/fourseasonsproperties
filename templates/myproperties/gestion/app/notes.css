@@ -41,7 +41,7 @@
 .n-carte.choisie{box-shadow:0 0 0 2px var(--bleu),0 14px 34px rgba(12,24,54,.14)}
 .n-carte.sonne{animation:n-sonne 1.6s ease-in-out infinite}
 .n-tete{display:flex;align-items:flex-start;gap:8px}
-.n-titre{flex:1;min-width:0;font-size:19px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.n-titre{flex:1;min-width:0;font-size:19px;font-weight:500;line-height:1.3;overflow-wrap:anywhere;text-wrap:pretty}
 .n-titre.vide{opacity:.45}
 .n-epingle{flex:none;margin-top:4px;opacity:.75;display:flex}
 .n-titre-champ{flex:1;min-width:0;border:0;background:none;padding:0;font-size:19px;font-weight:500;line-height:1.3;outline:none}

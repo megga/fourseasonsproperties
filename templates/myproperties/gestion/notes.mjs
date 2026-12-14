@@ -79,7 +79,7 @@ import { json } from "./serveur.mjs";
 import { slugActuel } from "./renommes.mjs";
 import { socle, versSocle } from "./socle.mjs";
 import {
-  Conflit, DISPOSITIONS, ETATS_RAPPEL, MAX_NOM_GROUPE, MAX_TEXTE, TEINTES, ajouter, baseNotes, cibleRangee, cibleValide, completer, corbeille,
+  Conflit, DISPOSITIONS, GroupeDisparu, ETATS_RAPPEL, MAX_NOM_GROUPE, MAX_TEXTE, TEINTES, ajouter, baseNotes, cibleRangee, cibleValide, completer, corbeille,
   creer, defaire, deplacer, depuis, ecrireDisposition, ecrireEtatRappel, effacer, grouper, jeterGroupe, lireGroupe, lireLigne, lireLignes,
   lister, modifier, modifierGroupe, nouvelId, nouvelIdGroupe, noteDeLAjout, reglerRappel, reserverRappel, sortieGroupe, sorties,
 } from "./notes-d1.mjs";
@@ -411,6 +411,8 @@ async function routes(request, env, route, config, session, github, attendre) {
     try {
       await deplacer(db, id, courtier, corps.groupe, new Date().toISOString());
     } catch (e) {
+      // Le groupe défait entre la lecture et le batch : introuvable, comme avant le batch.
+      if (e instanceof GroupeDisparu) return json({ erreur: "Groupe introuvable." }, 404);
       if (e instanceof Conflit) return conflit();
       throw e;
     }
