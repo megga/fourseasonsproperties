@@ -18,6 +18,7 @@ function rendreNav() {
     ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" data-a="aller-statut" data-v="${k}"${cur(onglet && S.statut === k)}><span class="barre-active"></span>${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
     <button type="button" class="nav-groupe" data-a="aller" data-v="recherches"><span class="barre-active"></span>Contacts</button>
     ${CARNETS.map(([k, nom, l]) => `<button type="button" class="sous" data-a="aller" data-v="${k}"${cur(v === k)}><span class="barre-active"></span>${nom}<sup class="num">${l.length}</sup></button>`).join("")}
+    ${navNotes(cur(v === "notes"))}
     <div class="nav-tete">Alix</div>
     <button type="button" data-a="aller" data-v="alix"${cur(v === "alix")}><span class="barre-active"></span>Activité</button>
     <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>

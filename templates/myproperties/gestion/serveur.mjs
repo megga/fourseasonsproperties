@@ -50,6 +50,7 @@ import { changerReference } from "./references.mjs";
 import { appliquerBien } from "./bien.mjs";
 import { completerAnglais, ecrireOrigine, TITRE_MAX } from "./traduction.mjs";
 import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
+import { estUneRelecture } from "./notes.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
@@ -133,7 +134,9 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
   }
 
   if (chemin.startsWith(PREFIXE_API + "/")) {
-    return prolonger(await api(request, env, config, session, github, attendre), session, config);
+    const reponse = await api(request, env, config, session, github, attendre);
+    // La relecture des notes, chaque seconde tant que l'écran est visible, ne prolonge pas la session (gestion/notes.mjs).
+    return estUneRelecture(request, chemin.slice(PREFIXE_API.length)) ? reponse : prolonger(reponse, session, config);
   }
 
   // Les photos du site, sous le chemin relatif qu'emploie l'application.

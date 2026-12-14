@@ -452,6 +452,88 @@ try {
   if (ciblesPartenaires.length) console.log("       " + ciblesPartenaires.join(" | "));
   await page.tap('#bas [data-v="portefeuille"]');
 
+  // L'espace Notes sur l'iPhone (étape 1 du plan Notes, Alix et WhatsApp, 14.12.2026) : la liste en deux colonnes,
+  // la note ouverte en plein écran, le rappel et la corbeille en feuilles.
+  console.log("L'espace Notes");
+  const appelNotesT = (m, c, corps) => page.evaluate(async ([m, c, corps]) => { const r = await fetch("/api/gestion" + c, { method: m, headers: { "Content-Type": "application/json" }, body: corps ? JSON.stringify(corps) : undefined }); return { statut: r.status, ...(await r.json()) }; }, [m, c, corps]);
+  const tBien = await page.evaluate(() => BIENS.find((b) => b.statut !== "archivee"));
+  const tEp = await appelNotesT("POST", "/notes", { texte: "Appels du jour\n[x] Notaire\n[] Confirmer la visite", epinglee: true });
+  const tLiee = await appelNotesT("POST", "/notes", { texte: `Visite de M. Rochat\nPour @[bien:${tBien.slug}]` });
+  await page.tap('#bas [data-a="plus"]');
+  cas("« Notes » dans le menu « Plus »", await page.locator('#voile [data-a="plus-aller"][data-v="notes"]').count() === 1);
+  await page.tap('#voile [data-a="plus-aller"][data-v="notes"]');
+  await page.waitForSelector(".n-tel .n-carte-t");
+  cas("l'écran Notes : « Gestion », le titre, la recherche, la barre du bas à la place du menu", (await page.textContent(".n-tel .n-haut [data-a=\"n-gestion\"]")).trim() === "Gestion"
+    && (await page.textContent(".n-grand-titre")).trim() === "Notes" && await page.locator('.n-cherche input[placeholder="Rechercher dans les notes"]').isVisible()
+    && await page.locator("#bas").isHidden() && await page.locator(".n-bas").isVisible());
+  cas("au moins 16 px sous la recherche", await page.evaluate(() => document.querySelector(".n-chips button").getBoundingClientRect().top - document.querySelector(".n-cherche").getBoundingClientRect().bottom >= 16));
+  cas("« Épinglées » d'abord, puis « Notes »", await page.evaluate(([a, b]) => { const s = [...document.querySelectorAll(".n-section")]; return s[0].querySelector(".n-titre-s").textContent === "Épinglées" && !!s[0].querySelector(`[data-carte="${a}"]`) && s[1].querySelector(".n-titre-s").textContent === "Notes" && !!s[1].querySelector(`[data-carte="${b}"]`); }, [tEp.note.id, tLiee.note.id]));
+  cas("la carte nomme le bien, sans marqueur", await page.evaluate(([id, titre]) => { const t = document.querySelector(`[data-carte="${id}"]`).innerText; return t.includes("@" + titre) && !t.includes("@["); }, [tLiee.note.id, tBien.titre]));
+  // Les puces, les cases et les filtres gardent la taille des maquettes à l'œil ; leur zone de toucher passe à 44 px
+  // par un ::before qui déborde (comme dans la maquette iPhone). C'est cette zone qui se mesure ici.
+  const petitesNotes = (racine) => page.evaluate((r) => [...document.querySelectorAll(`${r} button, ${r} a`)].filter((e) => {
+    const b = e.getBoundingClientRect(), s = getComputedStyle(e), a = getComputedStyle(e, "::before");
+    if (!(b.width > 0 && b.height > 0 && s.visibility !== "hidden")) return false;
+    const px = (v) => (a.content !== "none" && a.position === "absolute" ? Math.max(0, -parseFloat(v) || 0) : 0);
+    return b.height + px(a.top) + px(a.bottom) < 44 || b.width + px(a.left) + px(a.right) < 44;
+  }).map((e) => `${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 20)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`), racine);
+  const ciblesNotes = await petitesNotes(".n-tel");
+  cas("liste des notes : aucune cible sous 44 px", !ciblesNotes.length);
+  if (ciblesNotes.length) console.log("       " + ciblesNotes.join(" | "));
+  // La note ouverte : lire, écrire, @.
+  await page.tap(`[data-carte="${tLiee.note.id}"] .n-ouvrir`);
+  await page.waitForSelector(".n-page");
+  cas("la note s'ouvre en plein écran : « Notes », son titre, « Modifiée le »", (await page.textContent('.n-page [data-a="n-fermer"]')).trim() === "Notes"
+    && (await page.inputValue("#n-titre")) === "Visite de M. Rochat" && /^Modifiée le \d\d\.\d\d\.\d{4} à \d\d:\d\d$/.test((await page.textContent(".n-page-date")).trim()));
+  await page.tap('.n-page [data-a="n-editer"]');
+  await page.waitForSelector("#n-texte");
+  await page.locator("#n-texte").press("End");
+  await page.keyboard.type(" puis @" + tBien.titre.split(" ")[0]);
+  await page.waitForSelector(".n-mentions .n-sugg-t");
+  cas("@ ouvre la barre des noms au-dessus des outils", (await page.textContent(".n-mentions")).includes(tBien.titre.split(" ")[0]));
+  await page.tap(".n-mentions .n-sugg-t");
+  await page.tap('.n-page [data-a="n-ok"]');
+  await page.waitForFunction((id) => API.notes().then((r) => (r.notes.find((n) => n.id === id).texte.match(/@\[bien:/g) || []).length === 2), tLiee.note.id, { timeout: 8000 });
+  cas("« OK » : le texte part avec ses deux marqueurs", true);
+  // Le rappel, depuis le menu de la note.
+  await page.tap('.n-page [data-a="n-menu"]');
+  await page.tap('.n-menu [data-a="n-feuille"][data-v="rappel"]');
+  await page.waitForSelector('.n-feuille[aria-label="Me rappeler"]');
+  await page.tap('.n-feuille [data-a="n-cal"]');
+  await page.waitForSelector('.n-feuille[aria-label="Date et heure"]');
+  await page.tap(".n-feuille .n-jour:not(.passe):not(.autre):not(.auj)");
+  await page.tap('.n-feuille [data-a="n-heure"][data-v="1080"]');
+  const tTexte = (await page.textContent(".n-feuille .n-valider")).trim();
+  cas("le calendrier : un jour, « 18 h », « Rappeler le … à 18:00 »", /^Rappeler le .+ à 18:00$/.test(tTexte));
+  await page.tap(".n-feuille .n-valider");
+  await page.waitForFunction((id) => API.notes().then((r) => r.notes.find((n) => n.id === id).rappel), tLiee.note.id, { timeout: 8000 });
+  cas("le rappel est réglé, la puce le montre", await page.locator(".n-page .n-p-rappel").count() === 1 && new Date((await page.evaluate((id) => API.notes().then((r) => r.notes.find((n) => n.id === id).rappel.le), tLiee.note.id))).getHours() === 18);
+  const ciblesPage = await petitesNotes(".n-page");
+  cas("note ouverte : aucune cible sous 44 px", !ciblesPage.length);
+  if (ciblesPage.length) console.log("       " + ciblesPage.join(" | "));
+  // Supprimer depuis le menu, puis la corbeille en feuille.
+  await page.tap('.n-page [data-a="n-menu"]');
+  await page.tap('.n-menu [data-a="n-supprimer"]');
+  await page.locator(".n-toast", { hasText: "Note mise à la corbeille" }).waitFor({ timeout: 8000 });
+  cas("« Supprimer » ferme la note et la met à la corbeille", await page.locator(".n-page").count() === 0 && /Corbeille, 1 note/.test(await page.getAttribute('.n-bas [data-a="n-bac"]', "aria-label")));
+  await page.tap('.n-bas [data-a="n-bac"]');
+  await page.waitForSelector('.n-feuille[aria-label="Corbeille"]');
+  await page.tap(`.n-feuille [aria-label="Remettre Visite de M. Rochat"]`);
+  await page.waitForSelector(`.n-tel [data-carte="${tLiee.note.id}"]`, { timeout: 8000 });
+  cas("la corbeille : « Remettre » rend la note", true);
+  await appelNotesT("POST", "/notes/" + tEp.note.id + "/corbeille");
+  await page.waitForFunction(() => ESPACE_NOTES.corbeille.length === 1, null, { timeout: 5000 });
+  await page.tap('.n-feuille [data-a="n-vider"]');
+  cas("« Vider » demande « Tout supprimer ? »", (await page.textContent(".n-feuille .n-conf")).includes("Tout supprimer ?"));
+  await page.tap('.n-feuille [data-a="n-vider-oui"]');
+  await page.waitForFunction((id) => fetch("/api/gestion/notes/" + id).then((r) => r.status === 404), tEp.note.id, { timeout: 8000 });
+  cas("…puis efface la corbeille pour de bon", (await page.textContent(".n-feuille")).includes("Vide"));
+  await page.tap('.n-feuille .n-f-fermer');
+  cas("ni point médian ni marqueur dans l'écran Notes", await page.evaluate(() => !/·|@\[/.test(document.body.innerText)));
+  cas("Notes : rien ne déborde", !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+  await page.tap('.n-haut [data-a="n-gestion"]');
+  cas("« Gestion » ramène à l'écran d'avant, avec le menu du bas", await page.locator("#bas").isVisible() && await page.locator(".n-tel").count() === 0);
+
   // L'iPhone couché (Greg, 26.11.2026) : le haut ne mange plus l'écran, une carte y tient.
   console.log("L'iPhone couché");
   await page.setViewportSize({ width: 852, height: 393 });

@@ -18,7 +18,7 @@
 //                                                       leur correspondent) et le privé des biens
 //   POST   /api/gestion/clients/recherches               {client, criteres, suivi, notes} → une recherche
 //   PUT    /api/gestion/clients/recherches/<id>          les champs donnés remplacent les anciens
-//   DELETE /api/gestion/clients/recherches/<id>          (et ses envois)
+//   DELETE /api/gestion/clients/recherches/<id>          (et ses envois ; les liens des notes se détachent)
 //   GET    /api/gestion/clients/recherches/<id>/biens    les biens qui lui correspondent
 //   POST   /api/gestion/clients/recherches/<id>/envois   {reference | slug, date?, retour?} un bien envoyé au client
 //   PUT    /api/gestion/clients/recherches/<id>/envois/<n>  {retour} le retour du client sur ce bien
@@ -46,6 +46,7 @@ import { RENOMMES, reprendreAnciens } from "./renommes.mjs";
 import { TYPES_DOCUMENT } from "./annonces.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
 import { base, compter, creer, lireUne, lister, noterEnvoi, noterRetour, remplacer, supprimer } from "./recherches-d1.mjs";
+import { detacher } from "./notes-d1.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
 const MAX_RECHERCHES = 500; // par courtier
@@ -411,6 +412,9 @@ async function routes(request, env, route, config, session, github) {
     }
     if (!suite && methode === "DELETE") {
       await supprimer(base, id);
+      // Les notes qui la nomment gardent le lien, détaché sous le nom du client (gestion/notes-d1.mjs).
+      await detacher(env, "client", id, `${avant.client?.prenom || ""} ${avant.client?.nom || ""}`.trim())
+        .catch((e) => console.error("notes détachées", id, e.message));
       return json({ supprimee: id, client: avant.client?.nom || "" });
     }
     return json({ erreur: "Introuvable." }, 404);

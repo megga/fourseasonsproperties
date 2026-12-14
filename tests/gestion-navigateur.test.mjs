@@ -1288,6 +1288,113 @@ try {
   for (const nom of ["Mélanie Tappin", "Visiteur"]) await page.evaluate((n) => API.personnes().then((r) => API.biensPersonne(r.personnes.find((p) => p.nom === n).id, null)), nom);
   await page.evaluate(() => API.acces().then(lireAccesBiens));
 
+  // L'espace Notes (étape 1 du plan Notes, Alix et WhatsApp, 14.12.2026) : la toile du bureau, contre le vrai serveur
+  // des notes (gestion/notes.mjs) et sa base D1.
+  console.log("L'espace Notes");
+  const notesServeur = () => page.evaluate(() => API.notes().then((r) => r.notes));
+  const appelNotes = (m, c, corps) => page.evaluate(async ([m, c, corps]) => { const r = await fetch("/api/gestion" + c, { method: m, headers: { "Content-Type": "application/json" }, body: corps ? JSON.stringify(corps) : undefined }); return { statut: r.status, ...(await r.json()) }; }, [m, c, corps]);
+  const avancerNote = async (id, ordre) => { await D1.prepare("UPDATE notes_sequence SET n = n + 1 WHERE id = 1").run(); await D1.prepare(ordre).bind(id).run(); };
+  await page.goto(ADRESSE + "/gestion/");
+  await pret();
+  cas("Notes dans le menu, après les Contacts", await page.evaluate(() => { const b = [...document.querySelectorAll("#nav button")]; const i = b.findIndex((x) => x.dataset.v === "notes"); return i > b.findIndex((x) => x.dataset.v === "partenaires") && i < b.findIndex((x) => x.dataset.v === "alix"); }));
+  await page.click('#nav [data-v="notes"]');
+  await page.waitForSelector(".n-bureau");
+  cas("l'écran Notes : sa recherche, « Nouvelle note », sans la recherche des biens", await page.locator('#n-q[placeholder="Rechercher dans les notes"]').isVisible()
+    && (await page.textContent('[data-a="n-nouvelle"]')).trim() === "Nouvelle note" && await page.locator(".barre").isHidden());
+  if (!(await notesServeur()).length) cas("sans note, la toile le dit", (await page.textContent(".n-zone")).includes("Double-cliquez pour poser une note."));
+  const nBien = await page.evaluate(() => BIENS.find((b) => b.statut !== "archivee"));
+  await page.click('[data-a="n-nouvelle"]');
+  await page.keyboard.type("Visite samedi");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Rappeler pour @" + nBien.titre.split(" ")[0]);
+  await page.waitForSelector('.n-sugg-liste[aria-label="Lier un bien ou un client"] .n-sugg');
+  cas("@ ouvre la liste des biens et des clients", (await page.textContent(".n-sugg-liste")).includes(nBien.titre.split(" ")[0]));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.querySelectorAll(".n-carte").length && !ESPACE_NOTES.ed);
+  await page.waitForFunction(() => API.notes().then((r) => r.notes.some((n) => n.texte.startsWith("Visite samedi"))), null, { timeout: 8000 });
+  let nNote = (await notesServeur()).find((n) => n.texte.startsWith("Visite samedi"));
+  const nBienLie = nNote.texte.match(/@\[bien:([^\]]+)\]/);
+  cas("le texte part avec le marqueur du bien, et le lien suit", !!nBienLie && nNote.liens.some((l) => l.genre === "bien" && l.cible === nBienLie[1]));
+  const nCarte = `[data-carte="${nNote.id}"]`;
+  cas("la carte montre le nom du bien, jamais le marqueur", await page.evaluate(([c, slug]) => { const t = document.querySelector(c).innerText; return t.includes("@" + bienDe(slug).titre) && !t.includes("@["); }, [nCarte, nBienLie[1]]));
+  // L'épingle et le rappel, depuis la barre de la note choisie.
+  await page.click(nCarte + " .n-date");
+  await page.click(nCarte + ' [data-a="n-panneau"][data-v="plus"]');
+  await page.click('#n-calque [data-a="n-epingler"]');
+  await page.waitForFunction((id) => API.notes().then((r) => r.notes.find((n) => n.id === id).epinglee_le), nNote.id, { timeout: 8000 });
+  await page.waitForSelector(nCarte + ' .n-epingle[aria-label="Épinglée"]');
+  cas("« Épingler » : la note épinglée passe en tête", (await notesServeur())[0].id === nNote.id);
+  await page.click(nCarte + ' [data-a="n-panneau"][data-v="rappel"]');
+  cas("le rappel : « Me rappeler » et ses quatre choix, puis « Choisir une date »", (await page.textContent("#n-calque .n-pop")).replace(/\s+/g, " ").includes("Dans 1 heure")
+    && (await page.textContent("#n-calque .n-pop")).includes("Lundi matin") && (await page.textContent("#n-calque .n-pop")).includes("Choisir une date"));
+  await page.click('#n-calque [data-a="n-rappel-choix"][data-v="2"]');
+  await page.locator(".n-toast", { hasText: "Rappel : demain 09:00" }).waitFor({ timeout: 8000 });
+  nNote = (await notesServeur()).find((n) => n.id === nNote.id);
+  const nDemain9 = new Date(); nDemain9.setDate(nDemain9.getDate() + 1); nDemain9.setHours(9, 0, 0, 0);
+  cas("« Demain matin » : le rappel est réglé à 9 h, la puce le dit", nNote.rappel && Date.parse(nNote.rappel.le) === nDemain9.getTime()
+    && (await page.textContent(nCarte + " .n-p-rappel")).trim() === "Demain 09:00");
+  await page.click(nCarte + " .n-p-rappel");
+  await page.click('#n-calque [data-a="n-rappel-retirer"]');
+  await page.waitForFunction((id) => API.notes().then((r) => !r.notes.find((n) => n.id === id).rappel), nNote.id, { timeout: 8000 });
+  cas("« Retirer le rappel » l'enlève", await page.locator(nCarte + " .n-p-rappel").count() === 0);
+  // La relecture chaque seconde : une note écrite nAilleurs (Alix, un autre onglet) paraît sans rien toucher.
+  const nAilleurs = await appelNotes("POST", "/notes", { texte: "Écrite nAilleurs\nPar un autre onglet" });
+  await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"]`, { timeout: 5000 });
+  cas("une note écrite ailleurs paraît d'elle-même, en moins de cinq secondes", true);
+  // La marque d'Alix : une note créée depuis un vocal, puis complétée.
+  await avancerNote(nAilleurs.note.id, "UPDATE notes SET origine = 'whatsapp_vocal', rev = (SELECT n FROM notes_sequence WHERE id = 1) WHERE id = ?1");
+  await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"] .n-p-alix`, { timeout: 5000 });
+  cas("une note créée par Alix porte sa marque, qui dit d'où elle vient", (await page.getAttribute(`[data-carte="${nAilleurs.note.id}"] .n-p-alix`, "title")) === "Créée par Alix depuis un vocal WhatsApp");
+  await avancerNote(nAilleurs.note.id, "INSERT INTO notes_ajouts (note, texte, cle, cree_le, rev) VALUES (?1, 'Les plans arrivent jeudi.', 'essai-ajout', '2026-12-14T00:01:00Z', (SELECT n FROM notes_sequence WHERE id = 1))");
+  await D1.prepare("UPDATE notes SET rev = (SELECT n FROM notes_sequence WHERE id = 1) WHERE id = ?1").bind(nAilleurs.note.id).run();
+  await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"] .n-ajout`, { timeout: 5000 });
+  cas("ce qu'Alix ajoute s'affiche à part, sous le texte, avec « Alix » et l'heure", /Alix\s*\d\d\.12 à \d\d:\d\d/.test(await page.textContent(`[data-carte="${nAilleurs.note.id}"] .n-ajout`))
+    && (await page.textContent(`[data-carte="${nAilleurs.note.id}"] .n-ajout`)).includes("Les plans arrivent jeudi."));
+  // Le conflit (409) : la note change nAilleurs pendant que Greg écrit ; rien de ce qu'il tape ne se perd.
+  await page.dblclick(`[data-carte="${nNote.id}"] .n-corps`);
+  await page.waitForSelector("#n-texte");
+  nNote = (await notesServeur()).find((n) => n.id === nNote.id);
+  await appelNotes("PUT", "/notes/" + nNote.id, { texte: "Visite samedi\nChangée nAilleurs", version: nNote.version });
+  await page.locator("#n-texte").press("End");
+  await page.keyboard.type(" et le notaire");
+  await page.waitForSelector(`[data-carte="${nNote.id}"] .n-conflit`, { timeout: 8000 });
+  cas("409 : la note à jour s'affiche, le texte de Greg reste dans l'éditeur", (await page.textContent(`[data-carte="${nNote.id}"] .n-conflit`)).includes("Changée nAilleurs")
+    && (await page.inputValue("#n-texte")).endsWith(" et le notaire"));
+  await page.keyboard.press("Escape");
+  await page.waitForFunction((id) => API.notes().then((r) => r.notes.find((n) => n.id === id).texte.endsWith(" et le notaire")), nNote.id, { timeout: 8000 });
+  cas("…et ce qu'il a écrit part au serveur avec la bonne version", true);
+  // La corbeille : y mettre, annuler, remettre, effacer pour de bon.
+  await page.click(`[data-carte="${nAilleurs.note.id}"] .n-date`);
+  await page.click(`[data-carte="${nAilleurs.note.id}"] [data-a="n-panneau"][data-v="plus"]`);
+  await page.click('#n-calque [data-a="n-supprimer"]');
+  await page.locator(".n-toast", { hasText: "Note mise à la corbeille" }).waitFor({ timeout: 8000 });
+  cas("« Supprimer » met la note à la corbeille, avec « Annuler »", await page.locator('.n-toast [data-a="n-toast-annuler"]').isVisible()
+    && await page.locator(`[data-carte="${nAilleurs.note.id}"]`).count() === 0 && /Corbeille, 1 note/.test(await page.getAttribute(".n-bac", "aria-label")));
+  await page.click('.n-toast [data-a="n-toast-annuler"]');
+  await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"]`, { timeout: 8000 });
+  cas("« Annuler » la remet sur la toile", true);
+  await page.click(`[data-carte="${nAilleurs.note.id}"] .n-date`);
+  await page.click(`[data-carte="${nAilleurs.note.id}"] [data-a="n-panneau"][data-v="plus"]`);
+  await page.click('#n-calque [data-a="n-supprimer"]');
+  await page.waitForSelector(".n-bac");
+  await page.click(".n-bac");
+  cas("la corbeille liste la note", (await page.textContent(".n-corbeille")).includes("Écrite nAilleurs"));
+  await page.hover(".n-c-ligne");
+  await page.click('.n-corbeille [aria-label="Remettre sur le tableau"]');
+  await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"]`, { timeout: 8000 });
+  cas("« Remettre sur le tableau » la rend", !(await notesServeur()).find((n) => n.id === nAilleurs.note.id).supprimee_le);
+  await appelNotes("POST", "/notes/" + nAilleurs.note.id + "/corbeille");
+  await page.waitForFunction(() => ESPACE_NOTES.corbeille.length > 0, null, { timeout: 5000 });
+  if (!(await page.locator(".n-corbeille").count())) await page.click(".n-bac");
+  await page.hover(".n-c-ligne");
+  await page.click('.n-corbeille [aria-label="Supprimer pour de bon"]');
+  await page.waitForFunction((id) => fetch("/api/gestion/notes/" + id).then((r) => r.status === 404), nAilleurs.note.id, { timeout: 8000 });
+  cas("« Supprimer pour de bon » l'efface du serveur", await page.locator(".n-c-ligne").count() === 0);
+  cas("ni point médian ni marqueur dans l'écran Notes", await page.evaluate(() => !/·|@\[/.test(document.querySelector("#vue").innerText)));
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => A.aller("portefeuille"));
+
   console.log("Téléphone et iPad");
   for (const [nom, largeur, hauteur] of [["téléphone", 375, 812], ["iPad", 820, 1180]]) {
     await page.setViewportSize({ width: largeur, height: hauteur });

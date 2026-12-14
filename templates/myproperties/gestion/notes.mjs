@@ -1,0 +1,220 @@
+// L'espace Notes de la gestion (plan de l'espace Notes, section 4 ; contrat de l'étape 1, 14.12.2026) : les notes de
+// Greg, liées à ses biens et à ses clients, avec une corbeille de 30 jours et un rappel par note. Rangées dans la base
+// des recherches (gestion/notes-d1.mjs) : ni dans le dépôt, ni dans R2.
+//
+// Importé par gestion/actions.mjs, jamais servi. Les droits (section 10, point 10 : « Les notes sont à Grégory
+// seul ») : chaque compte ne voit et n'écrit que ses notes, un admin compris. Alix (clé) a les droits du compte au nom
+// duquel elle appelle, sauf l'effacement pour de bon.
+//
+//   GET    /api/gestion/notes                  les notes hors corbeille, épinglées d'abord, puis la plus récemment
+//                                              modifiée : {rev, notes} ; purge d'abord la corbeille de plus de 30 jours
+//          ?bien=<slug> | ?client=<id>         celles qui ont un lien actif vers ce bien ou ce client
+//          ?corbeille=1                        celles de la corbeille, la plus récente d'abord
+//          ?depuis=<rev>                       celles dont la rev dépasse, corbeille comprise : {rev, notes} ; sans
+//                                              changement, ne lit que la séquence et l'index sur rev, ni le dépôt ni
+//                                              les annonces, et ne prolonge pas la session (gestion/serveur.mjs).
+//                                              Une note effacée pour de bon (DELETE, purge) avance la séquence sans
+//                                              laisser de note : quand rev dépasse la plus grande rev des notes rendues,
+//                                              l'écran recharge tout
+//   GET    /api/gestion/notes/<id>
+//   POST   /api/gestion/notes                  {texte, liens?, epinglee?, rappel?, cle?} → 201 ; une clé déjà employée
+//                                              rend la note existante (200, deja: true)
+//   PUT    /api/gestion/notes/<id>             {texte?, liens?, epinglee?, version} : 409 et la note à jour si la
+//                                              version a changé
+//   POST   /api/gestion/notes/<id>/corbeille
+//   POST   /api/gestion/notes/<id>/restaurer
+//   DELETE /api/gestion/notes/<id>             depuis la corbeille seulement (409 sinon), refusé à Alix
+//   PUT    /api/gestion/notes/<id>/rappel      {quand, si?} : quand en UTC à la minute ; avec si, seulement si le
+//                                              rappel vaut encore si (409 sinon)
+//   DELETE /api/gestion/notes/<id>/rappel
+//
+// Une note rendue garde les marqueurs @[bien:<slug>] et @[client:<id>] dans « texte » ; « texte_lu » y met le nom
+// d'aujourd'hui (titre du bien, prénom et nom du client), ou le dernier nom d'une cible supprimée.
+
+import { CHEMIN_DONNEES, lire } from "./depot.mjs";
+import { json } from "./serveur.mjs";
+import { slugActuel } from "./renommes.mjs";
+import {
+  Conflit, MAX_TEXTE, baseNotes, cibleRangee, cibleValide, completer, corbeille, creer, depuis, effacer, lireLigne, lister, modifier,
+  nouvelId, reglerRappel, sorties,
+} from "./notes-d1.mjs";
+
+const MAX_LIENS = 50;
+const ID = "(n[0-9a-f]{12}|fr[0-9a-f]{10})";
+const PAR_ID = new RegExp(`^/notes/${ID}(/corbeille|/restaurer|/rappel)?$`);
+
+export function relevantDesNotes(route) {
+  return route === "/notes" || route.startsWith("/notes/");
+}
+
+/** La relecture de l'écran, chaque seconde : elle ne prolonge pas la session (plan, section 5). */
+export function estUneRelecture(request, route) {
+  return request.method === "GET" && route === "/notes" && new URL(request.url).searchParams.has("depuis");
+}
+
+export async function notesRoute(request, env, route, config, session, github) {
+  try {
+    return await routes(request, env, route, config, session, github);
+  } catch (e) {
+    if (e.statut) return json({ erreur: e.message }, e.statut);
+    throw e;
+  }
+}
+
+const refus = (message, statut = 400) => Object.assign(new Error(message), { statut });
+
+// ─── Validation ─────────────────────────────────────────────────
+
+// La longueur comme la base la compte : en caractères, pas en unités UTF-16.
+function texteDe(v) {
+  if (typeof v !== "string") throw refus("Requête illisible.");
+  const t = v.trim();
+  if (!t) throw refus("La note est vide.");
+  if ([...t].length > MAX_TEXTE) throw refus("La note dépasse 10 000 caractères.");
+  return t;
+}
+
+function liensDe(v) {
+  if (!Array.isArray(v) || v.length > MAX_LIENS) throw refus("Requête illisible.");
+  const vus = new Map();
+  for (const l of v) {
+    if (!l || typeof l !== "object" || !cibleValide(l.genre, l.cible)) throw refus("Requête illisible.");
+    const cible = cibleRangee(l.genre, l.cible);
+    vus.set(`${l.genre}:${cible}`, { genre: l.genre, cible });
+  }
+  return [...vus.values()];
+}
+
+// Une date en UTC (« Z »), ramenée à la minute : 2026-12-15T08:00Z.
+const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?Z$/;
+function minuteDe(v) {
+  const m = ISO.exec(typeof v === "string" ? v : "");
+  if (!m) throw refus("La date du rappel est invalide.");
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3] || d.getUTCHours() !== +m[4] || d.getUTCMinutes() !== +m[5]) {
+    throw refus("La date du rappel est invalide.");
+  }
+  return d.toISOString().slice(0, 16) + "Z";
+}
+
+// ─── Les routes ─────────────────────────────────────────────────
+
+async function routes(request, env, route, config, session, github) {
+  const methode = request.method;
+  const url = new URL(request.url);
+  const courtier = session.courtier;
+  const alix = session.via === "alix";
+  const corpsJson = async () => {
+    const corps = await request.json().catch(() => null);
+    if (!corps || typeof corps !== "object" || Array.isArray(corps)) throw refus("Requête illisible.");
+    return corps;
+  };
+  // Les titres des biens, lus dans le dépôt seulement quand une note nomme un bien.
+  const lireBiens = async () => {
+    const donnees = JSON.parse((await lire(config, github)).textes[CHEMIN_DONNEES]);
+    return new Map([...donnees.annonces, ...(donnees.masquees || [])].map((a) => [a.slug, a.titre || ""]));
+  };
+  const db = await baseNotes(env);
+  const uneNote = async (id) => {
+    const l = await lireLigne(db, id);
+    return l && l.courtier === courtier ? (await sorties(db, [l], lireBiens))[0] : null;
+  };
+  const introuvable = () => json({ erreur: "Note introuvable." }, 404);
+
+  if (route === "/notes" && methode === "GET") {
+    const q = url.searchParams;
+    if (q.has("depuis")) {
+      const rev = q.get("depuis");
+      if (!/^\d{1,15}$/.test(rev)) throw refus("Requête illisible.");
+      const r = await depuis(db, courtier, Number(rev));
+      // La relecture ne lit jamais le dépôt (plan, section 5) : les biens n'y sont pas nommés, l'écran a leurs titres.
+      return json({ rev: r.rev, notes: await sorties(db, r.lignes, async () => new Map()) });
+    }
+    let filtre = {};
+    if (q.has("bien")) {
+      if (!cibleValide("bien", q.get("bien"))) throw refus("Requête illisible.");
+      filtre = { genre: "bien", cible: slugActuel(q.get("bien")) };
+    } else if (q.has("client")) {
+      if (!cibleValide("client", q.get("client"))) throw refus("Requête illisible.");
+      filtre = { genre: "client", cible: q.get("client") };
+    } else if (q.get("corbeille") === "1") filtre = { aLaCorbeille: true };
+    const r = await lister(db, courtier, filtre);
+    return json({ rev: r.rev, notes: await sorties(db, r.lignes, lireBiens) });
+  }
+
+  if (route === "/notes" && methode === "POST") {
+    const corps = await corpsJson();
+    const texte = texteDe(corps.texte);
+    const liens = "liens" in corps ? liensDe(corps.liens) : [];
+    const quand = corps.rappel == null ? null : minuteDe(typeof corps.rappel === "object" ? corps.rappel.quand : corps.rappel);
+    if ("cle" in corps && (typeof corps.cle !== "string" || !corps.cle || corps.cle.length > 200)) throw refus("Requête illisible.");
+    // L'écran écrit « gestion » ; Alix dit si la note vient d'un texte ou d'un vocal (étape 3).
+    const origine = alix ? (["whatsapp_texte", "whatsapp_vocal"].includes(corps.origine) ? corps.origine : "whatsapp_texte") : "gestion";
+    const r = await creer(db, {
+      id: nouvelId(), courtier, texte, liens, epinglee: corps.epinglee === true, origine, auteur: alix ? "alix" : courtier,
+      rappel: quand, cle: corps.cle ?? null, maintenant: new Date().toISOString(),
+    });
+    // Une clé d'un autre compte ne rend jamais sa note.
+    if (r.courtier !== courtier) return json({ erreur: "Clé déjà employée." }, 409);
+    const note = await uneNote(r.id);
+    return r.neuve ? json({ note }, 201) : json({ note, deja: true });
+  }
+
+  const parId = PAR_ID.exec(route);
+  if (!parId) return json({ erreur: "Introuvable." }, 404);
+  const [, id, suite] = parId;
+  // Effacer pour de bon reste à Greg, dans la gestion.
+  if (!suite && methode === "DELETE" && alix) return json({ erreur: "Réservé à la gestion." }, 403);
+  const avant = await lireLigne(db, id);
+  if (!avant || avant.courtier !== courtier) return introuvable();
+  const rendre = async (statut = 200) => json({ note: await uneNote(id) }, statut);
+  const conflit = async () => json({ erreur: "La note a changé entre-temps.", note: await uneNote(id) }, 409);
+
+  if (!suite && methode === "GET") return rendre();
+
+  if (!suite && methode === "PUT") {
+    const corps = await corpsJson();
+    if (!Number.isInteger(corps.version)) throw refus("Il manque la version de la note.");
+    const m = {
+      version: corps.version, maintenant: new Date().toISOString(), par: alix ? "alix" : courtier,
+      texte: "texte" in corps ? texteDe(corps.texte) : null,
+      liens: "liens" in corps ? liensDe(corps.liens) : null,
+      epinglee: typeof corps.epinglee === "boolean" ? corps.epinglee : null,
+    };
+    if (corps.version !== avant.version || avant.supprimee_le) return conflit();
+    const { liens } = await completer(db, [avant]);
+    try {
+      await modifier(db, { ...avant, liens: liens.get(id) || [] }, m);
+    } catch (e) {
+      if (e instanceof Conflit) return conflit();
+      throw e;
+    }
+    return rendre();
+  }
+
+  if ((suite === "/corbeille" || suite === "/restaurer") && methode === "POST") {
+    await corbeille(db, id, courtier, suite === "/corbeille", new Date().toISOString());
+    return rendre();
+  }
+
+  if (!suite && methode === "DELETE") {
+    if (!avant.supprimee_le || !(await effacer(db, id, courtier))) return json({ erreur: "La note n'est pas à la corbeille." }, 409);
+    return json({ supprimee: id });
+  }
+
+  if (suite === "/rappel" && (methode === "PUT" || methode === "DELETE")) {
+    const corps = methode === "PUT" ? await corpsJson() : {};
+    const quand = methode === "PUT" ? minuteDe(corps.quand) : null;
+    const avecSi = methode === "PUT" && "si" in corps;
+    const si = avecSi && corps.si !== null ? minuteDe(corps.si) : null;
+    try {
+      await reglerRappel(db, id, courtier, quand, { avecSi, si });
+    } catch (e) {
+      if (e instanceof Conflit) return conflit();
+      throw e;
+    }
+    return rendre();
+  }
+
+  return json({ erreur: "Introuvable." }, 404);
+}

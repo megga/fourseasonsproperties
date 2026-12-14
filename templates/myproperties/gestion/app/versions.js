@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.6.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "L’espace Notes, sur l’ordinateur et sur l’iPhone : vos notes au même endroit, épinglées en tête si vous le voulez, avec un rappel, et les biens ou les clients nommés par @. Une note écrite sur un appareil paraît sur l’autre en une seconde. Une note jetée reste 30 jours dans la corbeille."],
+    ],
+  },
+  {
     numero: "V2.5.5",
     date: "14 décembre 2026",
     changements: [

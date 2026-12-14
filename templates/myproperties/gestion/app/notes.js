@@ -1,0 +1,967 @@
+// L'espace Notes (étape 1 du plan Notes, Alix et WhatsApp, 14.12.2026) : la liste des notes de Greg, leur écriture avec
+// les mentions @ (un bien, un client), l'épingle, le rappel, la corbeille et la marque d'Alix. Deux écrans d'après les
+// maquettes validées par Julien : « Notes, version bureau » (une toile pointillée, les notes en cartes) et « Notes,
+// version iPhone » (deux colonnes, la note ouverte en plein écran). Le serveur : gestion/notes.mjs (contrat de l'étape 1).
+//
+// Le texte d'une note garde ses mentions en marqueurs, @[bien:<slug>] ou @[client:<id>] ; l'écran montre « @ » suivi du
+// nom actuel, et remet les marqueurs à l'envoi. La première ligne du texte sert de titre. Tant que l'écran Notes est
+// visible, il relit les changements chaque seconde (?depuis=<rev>) ; une note en cours d'écriture ne bouge pas.
+
+(() => {
+  const NOTES = {
+    liste: [], corbeille: [], rev: 0, charge: false, enCharge: false, erreur: "",
+    q: "", filtre: "",
+    choix: null, ed: null, panneau: "", cal: null, mention: null,
+    bac: false, confVider: false, plein: false, attente: false, ordre: [],
+    ouverte: null, feuille: "", ctx: null, precedente: "portefeuille",
+  };
+  // Exposé sous un autre nom : NOTES est déjà pris par les notes des fiches (app/brouillons.js).
+  window.ESPACE_NOTES = NOTES;
+
+  /* Les outils */
+  const telephone = () => matchMedia("(max-width:1099px)").matches;
+  const deux = (v) => String(v).padStart(2, "0");
+  const ts = (iso) => (iso ? Date.parse(iso) || 0 : 0);
+  const quand = (t) => { const d = new Date(t); return `${deux(d.getDate())}.${deux(d.getMonth() + 1)}.${d.getFullYear()} à ${deux(d.getHours())}:${deux(d.getMinutes())}`; };
+  const courtJour = (t) => { const d = new Date(t); return `${deux(d.getDate())}.${deux(d.getMonth() + 1)} à ${deux(d.getHours())}:${deux(d.getMinutes())}`; };
+  const hhmm = (m) => deux(Math.floor(m / 60)) + ":" + deux(m % 60);
+  const memeJour = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const minuit = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const aHeure = (jours, h) => { const d = new Date(); d.setDate(d.getDate() + jours); d.setHours(h, 0, 0, 0); return d.getTime(); };
+  const lundi = () => { const d = new Date(); d.setDate(d.getDate() + (((8 - d.getDay()) % 7) || 7)); d.setHours(9, 0, 0, 0); return d.getTime(); };
+  // Le rappel part au serveur en UTC, à la minute (2026-12-15T08:00:00Z).
+  const isoMinute = (t) => new Date(t).toISOString().slice(0, 16) + ":00Z";
+  const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const libelleRappel = (t) => {
+    const now = Date.now();
+    if (t <= now) return "Maintenant";
+    const d = new Date(t), h = deux(d.getHours()) + ":" + deux(d.getMinutes());
+    if (memeJour(d, new Date(now))) return "Aujourd’hui " + h;
+    if (memeJour(d, new Date(now + 864e5))) return "Demain " + h;
+    return deux(d.getDate()) + "." + deux(d.getMonth() + 1) + " à " + h;
+  };
+  const rappelDe = (n) => (n && n.rappel && n.rappel.le ? ts(n.rappel.le) : 0);
+  const rappelDu = (n) => { const t = rappelDe(n); return !!t && t <= Date.now() && !n.rappel.fait_le; };
+  const alixCree = (n) => n.origine === "whatsapp_texte" || n.origine === "whatsapp_vocal";
+  const origineAlix = (n) => (n.origine === "whatsapp_vocal" ? "Créée par Alix depuis un vocal WhatsApp" : "Créée par Alix depuis un message WhatsApp");
+  const noteDe = (r) => (r && r.note ? r.note : r && r.id ? r : null);
+  const CASE = /^\[( |x|X)?\]\s?/;
+  const MARQUEUR = /@\[(bien|client):([^\]\s]+)\]/g;
+  const URL_RE = /(?:https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?)»’']/gi;
+  const courte = (u) => { const c = u.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/[?#].*$/, "").replace(/\/$/, ""); if (c.length <= 28) return c; const b = c.slice(0, 27), k = Math.max(b.lastIndexOf("/"), b.lastIndexOf("-"), b.lastIndexOf("_")); return (k > c.indexOf("/") ? b.slice(0, k) : b) + "…"; };
+  // Une ligne de texte, ses adresses en liens bleus soulignés, raccourcies, sans aperçu (section 10).
+  const avecLiens = (t) => {
+    t = String(t); let i = 0, out = "";
+    for (const m of t.matchAll(URL_RE)) {
+      out += esc(t.slice(i, m.index));
+      const href = /^www\./i.test(m[0]) ? "https://" + m[0] : m[0];
+      out += `<a class="n-lien" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(href)}">${esc(courte(m[0]))}</a>`;
+      i = m.index + m[0].length;
+    }
+    return out + esc(t.slice(i));
+  };
+  const sansAccent = (t) => plat(t);
+
+  /* Les noms : un marqueur montre le nom actuel du bien ou du client. */
+  function nomDe(genre, cible, n) {
+    const l = n && (n.liens || []).find((x) => x.genre === genre && x.cible === cible);
+    // Une cible supprimée garde le nom qu'elle avait (le libellé de son lien).
+    if (l && l.detache_le) return l.libelle || cible;
+    // Un bien se nomme toujours d'après BIENS : la relecture (?depuis=) ne lit pas le dépôt et rend son nom vide.
+    if (genre === "bien") { const b = bienDe(cible); return (b && b.titre) || (l && l.libelle) || cible; }
+    if (l && l.nom) return l.nom;
+    if (genre === "client") { const r = RECHERCHES.find((x) => x.id === cible); if (r && r.nom) return r.nom; }
+    return (l && l.libelle) || cible;
+  }
+  const lisible = (texte, n) => String(texte || "").replace(MARQUEUR, (m, g, c) => "@" + nomDe(g, c, n));
+  // Les mentions d'un texte, dans l'ordre : pour l'éditeur (« @Nom » ↔ marqueur).
+  const jetonsDe = (texte, n) => [...String(texte || "").matchAll(MARQUEUR)].map((m) => ({ aff: "@" + nomDe(m[1], m[2], n), marqueur: m[0], genre: m[1], cible: m[2] }));
+  const versMarqueurs = (t, jetons) => {
+    const vus = new Set();
+    // Les noms les plus longs d'abord : « @Villa Minergie Anières » avant « @Villa Minergie ».
+    [...jetons].sort((a, b) => b.aff.length - a.aff.length).forEach((j) => { if (vus.has(j.aff)) return; vus.add(j.aff); t = t.split(j.aff).join(j.marqueur); });
+    return t;
+  };
+  // Le répertoire des mentions : les biens et les clients, par leur nom seul (Julien, 14.12.2026).
+  const repertoire = () => [
+    ...BIENS.filter((b) => b.titre).map((b) => ({ nom: b.titre, genre: "bien", cible: b.slug })),
+    ...RECHERCHES.filter((r) => r.nom).map((r) => ({ nom: r.nom, genre: "client", cible: r.id })),
+  ];
+  // Les puces de noms d'une note : ses liens actifs (le serveur les refait d'après les marqueurs), ou, en écriture,
+  // les mentions du texte en cours.
+  function liensDe(n) {
+    const ed = NOTES.ed && NOTES.ed.id === n.id ? NOTES.ed : null;
+    if (ed) {
+      const t = ed.titre + "\n" + ed.corps, vus = new Set();
+      return ed.jetons.filter((j) => t.includes(j.aff) && !vus.has(j.genre + j.cible) && vus.add(j.genre + j.cible)).map((j) => ({ genre: j.genre, cible: j.cible, nom: j.aff.slice(1) }));
+    }
+    return (n.liens || []).filter((l) => !l.detache_le).map((l) => ({ genre: l.genre, cible: l.cible, nom: nomDe(l.genre, l.cible, n) }));
+  }
+
+  /* Le titre et les lignes : la première ligne du texte est le titre. */
+  function decouper(n) {
+    const lignes = lisible(n.texte, n).split("\n");
+    return { titre: (lignes[0] || "").trim(), lignes: lignes.slice(1), brutes: String(n.texte || "").split("\n") };
+  }
+  const titreDe = (n) => decouper(n).titre || "Sans titre";
+
+  /* Les données */
+  const tri = (a, b) => (b.epinglee_le ? 1 : 0) - (a.epinglee_le ? 1 : 0) || ts(b.epinglee_le) - ts(a.epinglee_le) || ts(b.modifie_le) - ts(a.modifie_le);
+  function integrer(n) {
+    if (!n || !n.id) return;
+    NOTES.liste = NOTES.liste.filter((x) => x.id !== n.id);
+    NOTES.corbeille = NOTES.corbeille.filter((x) => x.id !== n.id);
+    (n.supprimee_le ? NOTES.corbeille : NOTES.liste).push(n);
+    if (n.rev > NOTES.rev) NOTES.rev = n.rev;
+  }
+  const retirer = (id) => { NOTES.liste = NOTES.liste.filter((x) => x.id !== id); NOTES.corbeille = NOTES.corbeille.filter((x) => x.id !== id); };
+  const note = (id) => NOTES.liste.find((x) => x.id === id) || NOTES.corbeille.find((x) => x.id === id) || (NOTES.ed && NOTES.ed.id === id ? NOTES.ed.brouillon : null);
+
+  function charger(force) {
+    if ((NOTES.charge || NOTES.enCharge) && !force) return;
+    NOTES.enCharge = true;
+    Promise.all([API.notes(), API.notesCorbeille()]).then(([a, b]) => {
+      NOTES.liste = (a.notes || []).filter((n) => !n.supprimee_le);
+      NOTES.corbeille = b.notes || [];
+      NOTES.rev = Math.max(a.rev || 0, b.rev || 0, ...NOTES.liste.map((n) => n.rev || 0), ...NOTES.corbeille.map((n) => n.rev || 0));
+      NOTES.charge = true; NOTES.erreur = "";
+      redessiner();
+    }).catch((e) => { NOTES.erreur = e.message; if (S.vue === "notes" && !NOTES.charge) redessiner(); })
+      .finally(() => { NOTES.enCharge = false; });
+  }
+
+  // La relecture : chaque seconde tant que l'écran Notes est visible, et tout de suite au retour sur la page.
+  let enVol = false;
+  function sonder() {
+    if (S.vue !== "notes" || document.visibilityState !== "visible" || enVol) return;
+    if (!NOTES.charge) return charger();
+    enVol = true;
+    API.notesDepuis(NOTES.rev).then((r) => {
+      const arrivees = r.notes || [], connue = NOTES.rev;
+      // Une suppression définitive avance la séquence sans laisser de note : une rev rendue au-delà de la plus grande
+      // rev reçue (et de celle qu'on connaît) fait tout relire.
+      const plusGrande = Math.max(connue, ...arrivees.map((n) => n.rev || 0));
+      if ((r.rev || 0) > plusGrande) return charger(true);
+      arrivees.forEach(integrer);
+      if (arrivees.length) redessiner();
+    }).catch(() => {}).finally(() => { enVol = false; });
+  }
+  setInterval(sonder, 1000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sonder(); else if (NOTES.ed) envoyer(NOTES.ed); });
+
+  /* L'écriture */
+  let attenteEnvoi = null, file = Promise.resolve();
+  const composer = (ed) => {
+    const titre = ed.titre.replace(/\s*\n\s*/g, " ").trim(), corps = ed.corps.replace(/\s+$/, "");
+    // Le serveur rend le texte sans blanc autour : la comparaison avec ce qu'il a se fait de même.
+    return versMarqueurs(titre ? titre + (corps.trim() ? "\n" + corps : "") : corps, ed.jetons).trim();
+  };
+  function commencer(id, champ) {
+    if (NOTES.ed && NOTES.ed.id === id) return;
+    terminer(true);
+    const n = id === "neuve" ? { id: "neuve", texte: "", liens: [], ajouts: [], origine: "gestion", modifie_le: new Date().toISOString(), version: 0 } : note(id);
+    if (!n) return;
+    const d = decouper(n), corps = d.lignes.join("\n");
+    NOTES.ed = { id, version: n.version, base: n.texte || "", titre: d.titre, corps, jetons: jetonsDe(n.texte, n), conflit: null, cle: id === "neuve" ? "g" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random()) : "", brouillon: id === "neuve" ? n : null, champ: champ || "texte", lecture: false };
+    NOTES.choix = id; NOTES.panneau = ""; NOTES.mention = null;
+  }
+  // Fin de l'écriture : le texte part (s'il a changé), l'écran reprend ce qui est arrivé entre-temps.
+  function terminer(sansDessin) {
+    const ed = NOTES.ed;
+    if (!ed) return;
+    NOTES.ed = null; NOTES.mention = null;
+    if (ed.id === "neuve" && !composer(ed).trim()) { if (NOTES.choix === "neuve") NOTES.choix = null; }
+    else envoyer(ed, true);
+    if (!sansDessin) redessiner();
+  }
+  const planifier = (ed) => { clearTimeout(attenteEnvoi); attenteEnvoi = setTimeout(() => envoyer(ed), 1200); };
+  // Les envois d'une note partent l'un après l'autre ; chacun lit le texte au moment de partir.
+  function envoyer(ed, final) {
+    clearTimeout(attenteEnvoi);
+    file = file.then(async () => {
+      const texte = composer(ed);
+      if (ed.id === "neuve") {
+        if (!texte.trim()) return;
+        const n = noteDe(await API.creerNote({ texte, cle: ed.cle }));
+        if (!n) return;
+        ed.id = n.id; ed.version = n.version; ed.base = n.texte; ed.brouillon = null;
+        if (NOTES.choix === "neuve") NOTES.choix = n.id;
+        if (NOTES.ouverte === "neuve") NOTES.ouverte = n.id;
+        integrer(n);
+        document.querySelectorAll('[data-carte="neuve"]').forEach((c) => { c.dataset.carte = n.id; });
+        if (!NOTES.ed || NOTES.ed !== ed) redessiner(); else rendreNav();
+        if (composer(ed) !== ed.base) return envoyer(ed, final);
+        return;
+      }
+      if (texte === ed.base) return;
+      // Une note vidée part à la corbeille quand Greg la quitte (le serveur refuse un texte vide).
+      if (!texte.trim()) { if (final) await jeter(ed.id); return; }
+      await modifier(ed, texte, true);
+    }).catch((e) => toast(e.message));
+    return file;
+  }
+  async function modifier(ed, texte, reessayer) {
+    try {
+      const n = noteDe(await API.modifierNote(ed.id, { texte, version: ed.version }));
+      if (n) { ed.version = n.version; ed.base = n.texte; integrer(n); if (NOTES.ed !== ed) redessiner(); else { majPuces(); rendreNav(); } }
+    } catch (e) {
+      const srv = e.statut === 409 && e.reponse && e.reponse.note;
+      if (!srv) throw e;
+      integrer(srv);
+      ed.version = srv.version;
+      // Le texte n'a pas changé ailleurs (un ajout d'Alix, une épingle) : l'envoi repart avec la nouvelle version.
+      if (srv.texte === ed.base && reessayer) return modifier(ed, texte, false);
+      // Le texte a changé ailleurs : la note à jour s'affiche sous ce que Greg écrit, rien de ce qu'il tape ne se perd.
+      ed.base = srv.texte; ed.conflit = srv;
+      if (NOTES.ed === ed) majConflit(); else redessiner();
+    }
+  }
+  // Un geste sur une note (épingle, case) : la version de l'écriture en cours si c'est elle, sinon celle de la note.
+  async function changer(id, champs, reessayer = true) {
+    const ed = NOTES.ed && NOTES.ed.id === id ? NOTES.ed : null, n = note(id);
+    if (!n) return;
+    try {
+      const r = noteDe(await API.modifierNote(id, { ...champs, version: ed ? ed.version : n.version }));
+      if (r) { if (ed) ed.version = r.version; integrer(r); }
+    } catch (e) {
+      const srv = e.statut === 409 && e.reponse && e.reponse.note;
+      if (!srv) throw e;
+      integrer(srv);
+      if (ed) ed.version = srv.version;
+      if (reessayer && !("texte" in champs)) return changer(id, champs, false);
+    }
+  }
+  // Une note qui n'existe pas encore sur le serveur (« Nouvelle note » à peine ouverte) y part avant un geste.
+  async function existante(id) {
+    if (id !== "neuve") return id;
+    const ed = NOTES.ed;
+    if (!ed || !composer(ed).trim()) { toastN("La note est vide"); return null; }
+    await envoyer(ed);
+    return ed.id === "neuve" ? null : ed.id;
+  }
+  const geste = (travail) => travail().catch((e) => toast(e.message)).finally(() => redessiner());
+
+  async function jeter(id) {
+    const n = noteDe(await API.mettreNoteCorbeille(id));
+    if (n) integrer(n); else { const x = note(id); if (x) integrer({ ...x, supprimee_le: new Date().toISOString() }); }
+    if (NOTES.choix === id) NOTES.choix = null;
+    toastN("Note mise à la corbeille", () => geste(async () => integrer(noteDe(await API.restaurerNote(id)))));
+    redessiner();
+  }
+  function mettreALaCorbeille(id) {
+    if (NOTES.ed && NOTES.ed.id === id) { const ed = NOTES.ed; NOTES.ed = null; if (id === "neuve" || ed.id === "neuve") { NOTES.choix = null; redessiner(); return; } }
+    NOTES.panneau = ""; NOTES.feuille = "";
+    geste(() => jeter(id));
+  }
+  async function dupliquer(id) {
+    const n = note(id);
+    if (!n) return;
+    integrer(noteDe(await API.creerNote({ texte: n.texte, cle: "g" + (crypto.randomUUID ? crypto.randomUUID() : Date.now()) })));
+  }
+  async function regler(id, t) {
+    id = await existante(id);
+    if (!id) return;
+    integrer(noteDe(await API.rappelNote(id, isoMinute(t))));
+  }
+  async function retirerRappel(id) { integrer(noteDe(await API.retirerRappelNote(id))); }
+  // Un rappel échu touché : il s'arrête (« Rappel terminé »).
+  const finirRappel = (id) => geste(async () => { await retirerRappel(id); toastN("Rappel terminé"); });
+
+  function basculerCase(id, i) {
+    const n = note(id);
+    if (!n || (NOTES.ed && NOTES.ed.id === id)) return;
+    const l = String(n.texte).split("\n"), m = (l[i] || "").match(CASE);
+    if (!m) return;
+    l[i] = (m[1] && m[1].trim() ? "[] " : "[x] ") + l[i].slice(m[0].length);
+    const avant = n.texte;
+    n.texte = l.join("\n");
+    redessiner();
+    changer(id, { texte: n.texte }).catch((e) => { n.texte = avant; toast(e.message); }).finally(redessiner);
+  }
+
+  /* Les rappels : les choix rapides et le calendrier, les mêmes au bureau et sur l'iPhone. */
+  function choixRappel() {
+    const h1 = new Date(Date.now() + 3600000);
+    return [["Dans 1 heure", hhmm(h1.getHours() * 60 + h1.getMinutes()), () => Date.now() + 3600000],
+      ["Ce soir", "18:00", () => aHeure(new Date().getHours() >= 18 ? 1 : 0, 18)], ["Demain matin", "9:00", () => aHeure(1, 9)], ["Lundi matin", "9:00", lundi]];
+  }
+  function ouvrirCal(id) {
+    const n = note(id), base = rappelDe(n) > Date.now() ? rappelDe(n) : null, d = new Date(base || Date.now());
+    NOTES.cal = { mois: new Date(d.getFullYear(), d.getMonth(), 1).getTime(), jour: base ? minuit(base) : null, min: base ? d.getHours() * 60 + d.getMinutes() : 540 };
+  }
+  function calendrier(tel) {
+    const cal = NOTES.cal, m0 = new Date(cal.mois), an = m0.getFullYear(), mo = m0.getMonth(), decal = (m0.getDay() + 6) % 7, nb = new Date(an, mo + 1, 0).getDate();
+    const auj = minuit(Date.now()), cases = Math.ceil((decal + nb) / 7) * 7, t = cal.jour != null ? cal.jour + cal.min * 60000 : null, ok = t != null && t > Date.now();
+    let jours = "";
+    for (let i = 0; i < cases; i++) {
+      const d = new Date(an, mo, 1 - decal + i), j = d.getTime(), passe = j < auj, choisi = cal.jour === j;
+      jours += `<button type="button" class="n-jour${d.getMonth() !== mo ? " autre" : ""}${passe ? " passe" : ""}${j === auj ? " auj" : ""}${choisi ? " choisi" : ""}" data-a="n-jour" data-v="${j}" aria-label="${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))}" aria-pressed="${choisi}" aria-disabled="${passe}">${d.getDate()}</button>`;
+    }
+    const texte = cal.jour == null ? "Choisissez un jour" : !ok ? "Heure déjà passée" : "Rappeler le " + new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + " à " + hhmm(cal.min);
+    const heures = [[540, "9 h"], [720, "12 h"], [840, "14 h"], [1080, "18 h"], [1200, "20 h"]].map(([m, nom]) => `<button type="button" class="n-heure-c${cal.min === m ? " on" : ""}" data-a="n-heure" data-v="${m}">${nom}</button>`).join("");
+    const fleche = (sens, nom) => `<button type="button" class="n-fleche" data-a="n-mois" data-v="${sens}" aria-label="${nom}">${sens < 0 ? IC.gauche : IC.droite}</button>`;
+    return `<div class="n-cal${tel ? " tel" : ""}">
+      <div class="n-cal-mois">${tel ? `<div class="n-cal-titre">${MOIS[mo]} ${an}</div><div class="n-cal-fleches">${fleche(-1, "Mois précédent")}${fleche(1, "Mois suivant")}</div>` : `${fleche(-1, "Mois précédent")}<div class="n-cal-titre">${MOIS[mo]} ${an}</div>${fleche(1, "Mois suivant")}`}</div>
+      <div class="n-cal-grille">${["L", "M", "M", "J", "V", "S", "D"].map((x) => `<div class="n-cal-js">${x}</div>`).join("")}${jours}</div>
+      ${tel ? "" : `<div class="n-trait"></div><div class="n-cal-heure"><span>Heure</span><button type="button" class="n-fleche bord" data-a="n-pas" data-v="-15" aria-label="Plus tôt">${IC.moins}</button><span class="n-heure-t num" aria-live="polite">${hhmm(cal.min)}</span><button type="button" class="n-fleche bord" data-a="n-pas" data-v="15" aria-label="Plus tard">${IC.plus}</button></div>`}
+      <div class="n-heures">${heures}</div>
+      <button type="button" class="n-valider${ok ? "" : " off"}" data-a="n-cal-ok" aria-disabled="${!ok}">${texte}</button></div>`;
+  }
+
+  /* Les icônes (celles des maquettes) */
+  const svg = (d, t = 16, w = 2, plein = false) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="${plein ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const P_EPINGLE = '<path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2v.8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>';
+  const P_CLOCHE = '<path d="M10.3 21a2 2 0 0 0 3.4 0"/><path d="M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.7 7.3"/>';
+  const P_CORBEILLE = '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2"/>';
+  const P_COCHE = '<path d="M20 6 9 17l-5-5"/>';
+  const P_CASES = '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>';
+  const P_REMETTRE = '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>';
+  const P_DUPLIQUER = '<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>';
+  const IC = {
+    epingle: svg(P_EPINGLE, 16, 2, true), cloche: (t = 13) => svg(P_CLOCHE, t, 2.4), coche: (t = 13) => svg(P_COCHE, t, 3),
+    corbeille: (t = 16) => svg(P_CORBEILLE, t, 2), cases: (t = 17) => svg(P_CASES, t, 2), remettre: (t = 15) => svg(P_REMETTRE, t, 2),
+    croix: (t = 15, w = 2.2) => svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', t, w), dupliquer: svg(P_DUPLIQUER, 16, 2),
+    plusRond: svg('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>', 17, 2.4),
+    calendrier: (t = 16) => svg('<path d="M8 2v4"/><path d="M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/>', t, 2),
+    chevron: svg('<path d="m9 18 6-6-6-6"/>', 15, 2), gauche: svg('<path d="m15 18-6-6 6-6"/>', 18, 2.2), droite: svg('<path d="m9 18 6-6-6-6"/>', 18, 2.2),
+    moins: svg('<path d="M5 12h14"/>', 14, 2.4), plus: svg('<path d="M5 12h14"/><path d="M12 5v14"/>', 14, 2.4), nouvelle: svg('<path d="M5 12h14"/><path d="M12 5v14"/>', 16, 2.2),
+    plein: (on) => svg(`<path d="${on ? "M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3" : "M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"}"/>`, 18, 2),
+    retour: '<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>',
+    loupe: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 17, 2.2),
+    ecrire: svg('<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/>', 23, 1.9),
+    options: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="7.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="16.5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>',
+    arobase: svg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>', 22, 2),
+    petitChevron: '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 1 6 6-6 6"/></svg>',
+  };
+
+  /* Ce qui est commun aux deux écrans : les filtres, la recherche, les puces, le corps d'une note. */
+  const FILTRES = [["rappel", "Avec rappel"], ["bien", "Biens"], ["client", "Clients"]];
+  const dansFiltre = (n, f) => (f === "rappel" ? !!rappelDe(n) : liensDe(n).some((l) => l.genre === f));
+  function visibles() {
+    const q = sansAccent(NOTES.q.trim());
+    return NOTES.liste.filter((n) => (!NOTES.filtre || dansFiltre(n, NOTES.filtre))
+      && (!q || sansAccent([lisible(n.texte, n), ...(n.ajouts || []).map((a) => a.texte), ...liensDe(n).map((l) => l.nom)].join(" ")).includes(q)));
+  }
+  // L'ordre : épinglées, puis la plus récemment modifiée. Pendant qu'une note est choisie ou s'écrit, rien ne change de
+  // place ; une note arrivée se met en tête.
+  function ordonner(liste) {
+    const trie = [...liste].sort(tri);
+    if (!(NOTES.ed || NOTES.choix) || !NOTES.ordre.length) { NOTES.ordre = trie.map((n) => n.id); return trie; }
+    const pos = new Map(NOTES.ordre.map((id, i) => [id, i]));
+    const r = [...trie.filter((n) => !pos.has(n.id)), ...trie.filter((n) => pos.has(n.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id))];
+    NOTES.ordre = r.map((n) => n.id);
+    return r;
+  }
+  const liste = () => {
+    const l = ordonner(visibles());
+    if (NOTES.ed && NOTES.ed.id === "neuve") l.unshift(NOTES.ed.brouillon);
+    return l;
+  };
+  const ligneHtml = (id, ligne, i, tel) => {
+    const m = ligne.match(CASE);
+    if (!m) return `<div class="n-ligne">${ligne ? avecLiens(ligne) : "&nbsp;"}</div>`;
+    const coche = !!(m[1] && m[1].trim()), t = ligne.slice(m[0].length);
+    return `<div class="n-ligne-case"><button type="button" class="n-case${coche ? " coche" : ""}" role="checkbox" aria-checked="${coche}" aria-label="${esc(t || " ")}" data-a="n-case" data-v="${id}|${i}">${IC.coche(tel ? 11 : 13)}</button><span class="n-l-case${coche ? " coche" : ""}">${avecLiens(t) || "&nbsp;"}</span></div>`;
+  };
+  const ajoutsHtml = (n) => (n.ajouts || []).map((a) => `<div class="n-ajout"><div class="n-ajout-tete">${IC.coche(12)}<span>Alix</span><span class="n-ajout-date">${courtJour(ts(a.cree_le))}</span></div>${String(a.texte || "").split("\n").map((l) => `<div class="n-ajout-l">${avecLiens(lisible(l, n)) || "&nbsp;"}</div>`).join("")}</div>`).join("");
+  // La note à jour après un conflit (409) : sous l'éditeur, son texte et l'heure de sa modification.
+  const conflitHtml = (ed) => (ed && ed.conflit ? `<div class="n-conflit" role="status"><div class="n-conflit-tete">${esc(quand(ts(ed.conflit.modifie_le)))}</div>${lisible(ed.conflit.texte, ed.conflit).split("\n").map((l) => `<div>${avecLiens(l) || "&nbsp;"}</div>`).join("")}</div>` : "");
+  function pucesHtml(n, tel, grand) {
+    const du = rappelDu(n), r = rappelDe(n), cls = "n-puce" + (grand ? " g" : "");
+    const liens = liensDe(n).slice(0, tel && !grand ? 2 : 99);
+    const marque = tel && !grand ? alixCree(n) || (n.ajouts || []).length : alixCree(n);
+    const h = [
+      r ? `<button type="button" class="${cls} n-p-rappel${du ? " du" : ""}" data-a="n-rappel" data-v="${n.id}">${IC.cloche(grand ? 13 : tel ? 11 : 13)}${esc(libelleRappel(r))}</button>` : "",
+      ...liens.map((l) => `<button type="button" class="${cls}" title="Ouvrir la fiche" data-a="n-fiche" data-v="${l.genre}|${esc(l.cible)}"><span class="n-puce-nom">${esc(l.nom)}</span></button>`),
+      marque ? `<button type="button" class="${cls} n-p-alix"${alixCree(n) ? ` title="${esc(origineAlix(n))}"` : ""} data-a="n-alix" data-v="${n.id}">${IC.coche(grand ? 13 : tel ? 11 : 13)}Alix</button>` : "",
+    ].join("");
+    return h ? `<div class="n-puces">${h}</div>` : "";
+  }
+
+  /* L'écran du bureau : la toile pointillée, les notes en cartes. */
+  const LARGEUR = 300, ECART = 24;
+  function colonnes(l, largeur, min, ecart, estimer) {
+    const nb = Math.max(1, Math.floor((largeur + ecart) / (min + ecart)));
+    const cols = Array.from({ length: nb }, () => ({ h: 0, l: [] }));
+    l.forEach((n) => { const c = cols.reduce((a, b) => (b.h < a.h ? b : a)); c.l.push(n); c.h += estimer(n); });
+    return cols.map((c) => c.l);
+  }
+  const estimerBureau = (n) => { const d = decouper(n); return 80 + d.lignes.reduce((s, l) => s + 22 * Math.max(1, Math.ceil(l.length / 30)), 0) + (liensDe(n).length || rappelDe(n) || alixCree(n) ? 34 : 0) + (n.ajouts || []).length * 70; };
+
+  function carteBureau(n) {
+    const ed = NOTES.ed && NOTES.ed.id === n.id ? NOTES.ed : null, choisie = NOTES.choix === n.id, du = rappelDu(n), d = decouper(n);
+    const corps = ed ? `<textarea class="n-texte-champ" id="n-texte" rows="2" aria-label="Contenu de la note" placeholder="Écrire ici. @ pour lier un bien ou un client, [] pour une case">${esc(ed.corps)}</textarea>`
+      : `<div class="n-corps">${d.lignes.map((l, i) => ligneHtml(n.id, l, i + 1)).join("")}</div>`;
+    const titre = ed ? `<input class="n-titre-champ" id="n-titre" aria-label="Titre de la note" placeholder="Sans titre" value="${esc(ed.titre)}" autocomplete="off">`
+      : `<div class="n-titre${d.titre ? "" : " vide"}">${esc(d.titre || "Sans titre")}</div>`;
+    const barre = choisie && !NOTES.mention ? `<div class="n-outils" role="toolbar" aria-label="Outils de la note">
+        <button type="button" class="n-ic" data-a="n-ajouter-case" data-v="${n.id}" aria-label="Ajouter une case à cocher" title="Case à cocher">${IC.cases()}</button>
+        <button type="button" class="n-ic${NOTES.panneau === "rappel" || NOTES.panneau === "cal" ? " actif" : ""}" data-a="n-panneau" data-v="rappel" aria-label="Rappel" title="Rappel" aria-expanded="${NOTES.panneau === "rappel" || NOTES.panneau === "cal"}">${svg(P_CLOCHE, 17, 2)}</button>
+        <span class="n-sep-v"></span>
+        <button type="button" class="n-ic${NOTES.panneau === "plus" ? " actif" : ""}" data-a="n-panneau" data-v="plus" aria-label="Plus d’options" title="Plus" aria-expanded="${NOTES.panneau === "plus"}">${IC.plusRond}</button></div>` : "";
+    return `<div class="n-carte${choisie ? " choisie" : ""}${ed ? " edition" : ""}${du ? " sonne" : ""}" data-a="n-choisir" data-v="${n.id}" data-carte="${n.id}" tabindex="0" aria-label="${esc(titreDe(n))}">
+      ${barre}
+      <div class="n-tete">${titre}${n.epinglee_le ? `<span class="n-epingle" role="img" aria-label="Épinglée">${IC.epingle}</span>` : ""}</div>
+      ${corps}${ajoutsHtml(n)}${conflitHtml(ed)}
+      <div class="n-puces-place">${pucesHtml(n, false)}</div>
+      <div class="n-date">${esc(quand(ts(n.modifie_le)))}</div></div>`;
+  }
+  function filtresHtml(tel) {
+    const nb = (f) => NOTES.liste.filter((n) => dansFiltre(n, f)).length;
+    const chips = FILTRES.filter(([k]) => tel || nb(k) || NOTES.filtre === k).map(([k, nom]) => `<button type="button" class="${tel ? "n-chip" : "n-filtre"}${NOTES.filtre === k ? " on" : ""}" data-a="n-filtre" data-v="${k}" aria-pressed="${NOTES.filtre === k}">${nom}<span class="nb num">${nb(k)}</span></button>`).join("");
+    return chips + (!tel && NOTES.filtre ? `<button type="button" class="n-filtre n-tout" data-a="n-filtre" data-v="">Tout afficher</button>` : "");
+  }
+  function corbeilleBureau() {
+    const c = [...NOTES.corbeille].sort((a, b) => ts(b.supprimee_le) - ts(a.supprimee_le));
+    const bac = c.length || NOTES.bac ? `<button type="button" class="n-bac" data-a="n-bac" aria-label="Corbeille, ${c.length} note(s)" title="Corbeille" aria-expanded="${NOTES.bac}">${IC.corbeille(17)}<span class="num">${c.length || ""}</span></button>` : "";
+    if (!NOTES.bac) return bac;
+    const tete = NOTES.confVider ? `<span class="n-c-titre conf">Tout supprimer ?</span><button type="button" class="n-c-lien gris" data-a="n-vider-non">Annuler</button><button type="button" class="n-c-lien fort" data-a="n-vider-oui">Vider</button>`
+      : `<span class="n-c-titre">Corbeille</span>${c.length ? `<button type="button" class="n-c-lien" data-a="n-vider">Vider</button>` : ""}`;
+    return bac + `<div class="n-corbeille" role="dialog" aria-label="Corbeille"><div class="n-c-tete">${tete}</div><div class="n-c-liste">${c.map((n) => `<div class="n-c-ligne"><span class="n-c-pt"></span><span class="n-c-nom">${esc(titreDe(n))}</span><span class="n-c-act"><button type="button" class="n-ic" data-a="n-remettre" data-v="${n.id}" aria-label="Remettre sur le tableau" title="Remettre sur le tableau">${IC.remettre()}</button><button type="button" class="n-ic" data-a="n-effacer" data-v="${n.id}" aria-label="Supprimer pour de bon" title="Supprimer pour de bon">${IC.croix()}</button></span></div>`).join("")}${c.length ? "" : '<div class="n-c-vide">Vide</div>'}</div></div>`;
+  }
+  // Ce qui s'ouvre près d'une note : le rappel, le calendrier, les options, les noms à lier.
+  function calqueBureau() {
+    const id = NOTES.choix, n = id && note(id);
+    if (!n) return "";
+    if (NOTES.mention) {
+      const s = suggestions(6);
+      return `<div class="n-pop n-sugg-liste" role="listbox" aria-label="Lier un bien ou un client" data-pour="${id}">${s.map((r, i) => `<button type="button" class="n-sugg${i === NOTES.mention.actif ? " actif" : ""}" role="option" aria-selected="${i === NOTES.mention.actif}" data-a="n-mention" data-v="${i}">${esc(r.nom)}</button>`).join("")}${s.length ? "" : '<div class="n-sugg-vide">Aucun bien ni client à ce nom</div>'}</div>`;
+    }
+    if (NOTES.panneau === "rappel") {
+      const r = rappelDe(n);
+      return `<div class="n-pop" role="dialog" aria-label="Rappel" data-pour="${id}"><div class="n-pop-titre">Me rappeler</div>
+        ${choixRappel().map(([nom, q], i) => `<button type="button" class="n-ligne-m" data-a="n-rappel-choix" data-v="${i}">${nom}<span class="fin">${q}</span></button>`).join("")}
+        <div class="n-trait"></div>
+        <button type="button" class="n-ligne-m" data-a="n-cal">${IC.calendrier()}Choisir une date<span class="fin">${IC.chevron}</span></button>
+        ${r ? `<button type="button" class="n-ligne-m rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleRappel(r))}</span></button>` : ""}</div>`;
+    }
+    if (NOTES.panneau === "cal") return `<div class="n-pop large" role="dialog" aria-label="Rappel" data-pour="${id}"><div class="n-pop-retour"><button type="button" class="n-ic" data-a="n-panneau" data-v="rappel" aria-label="Retour">${svg('<path d="m15 18-6-6 6-6"/>', 16, 2.2)}</button><span>Date et heure</span></div>${calendrier(false)}</div>`;
+    if (NOTES.panneau === "plus") return `<div class="n-pop" role="dialog" aria-label="Options" data-pour="${id}">
+        <button type="button" class="n-ligne-m" data-a="n-epingler" data-v="${id}">${svg(P_EPINGLE, 16, 2)}${n.epinglee_le ? "Désépingler" : "Épingler"}</button>
+        <button type="button" class="n-ligne-m" data-a="n-dupliquer" data-v="${id}">${IC.dupliquer}Dupliquer</button>
+        <div class="n-trait"></div>
+        <button type="button" class="n-ligne-m rouge" data-a="n-supprimer" data-v="${id}">${svg('<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2"/><path d="M10 11v6"/><path d="M14 11v6"/>', 16, 2)}Supprimer</button></div>`;
+    return "";
+  }
+  function zoneBureau() {
+    const plan = $("#plan"), largeur = Math.max(LARGEUR, (plan ? plan.clientWidth : innerWidth - 282) - 32 - 2 * ECART);
+    const l = liste();
+    const cols = colonnes(l, largeur, LARGEUR, ECART, estimerBureau);
+    const vide = !NOTES.charge ? (NOTES.erreur ? esc(NOTES.erreur) : "") : !NOTES.liste.length && !(NOTES.ed && NOTES.ed.id === "neuve") ? "Double-cliquez pour poser une note." : !l.length ? "" : "";
+    return `<div class="n-defile" id="n-defile" data-a="n-fond"><div class="n-colonnes" data-a="n-fond">${cols.map((c) => `<div class="n-col" data-a="n-fond">${c.map(carteBureau).join("")}</div>`).join("")}</div></div>
+      <div class="n-filtres${NOTES.choix ? " cache" : ""}">${filtresHtml(false)}</div>
+      ${vide ? `<div class="n-vide">${vide}</div>` : ""}
+      ${corbeilleBureau()}
+      <div class="n-calque" id="n-calque">${calqueBureau()}</div>`;
+  }
+  const pageBureau = () => `<div class="n-bureau">
+    <div class="n-barre"><input type="search" id="n-q" class="n-q" aria-label="Rechercher dans les notes" placeholder="Rechercher dans les notes" value="${esc(NOTES.q)}" autocomplete="off">
+      <div class="n-espace"></div>
+      <button type="button" class="n-icone-b" data-a="n-plein" aria-label="${NOTES.plein ? "Afficher le menu" : "Plein écran"}" title="${NOTES.plein ? "Afficher le menu" : "Plein écran"}" aria-pressed="${NOTES.plein}">${IC.plein(NOTES.plein)}</button>
+      <button type="button" class="btn n-nouvelle" data-a="n-nouvelle">${IC.nouvelle}Nouvelle note</button></div>
+    <div class="n-zone" id="n-zone">${zoneBureau()}</div></div>`;
+
+  /* L'écran de l'iPhone : deux colonnes, les épinglées d'abord, la note ouverte en plein écran. */
+  const estimerTel = (n) => { const d = decouper(n); return 60 + Math.min(6, d.lignes.length) * 34 + (liensDe(n).length || rappelDe(n) ? 28 : 0); };
+  function carteTel(n) {
+    const d = decouper(n), du = rappelDu(n);
+    return `<div class="n-carte-t${du ? " sonne" : ""}${NOTES.ctx === n.id ? " souleve" : ""}" data-carte="${n.id}">
+      <button type="button" class="n-ouvrir" data-a="n-ouvrir" data-v="${n.id}" aria-label="Ouvrir la note ${esc(titreDe(n))}"></button>
+      <div class="n-int"><div class="n-tete"><div class="n-titre${d.titre ? "" : " vide"}">${esc(d.titre || "Sans titre")}</div>${n.epinglee_le ? `<span class="n-epingle" role="img" aria-label="Épinglée">${svg(P_EPINGLE, 13, 2, true)}</span>` : ""}</div>
+        <div class="n-corps">${d.lignes.slice(0, 6).map((l, i) => ligneHtml(n.id, l, i + 1, true)).join("")}</div>
+        ${pucesHtml(n, true)}<div class="n-date">${esc(quand(ts(n.modifie_le)))}</div></div></div>`;
+  }
+  function sectionsTel() {
+    const l = ordonner(visibles());
+    if (!NOTES.charge) return NOTES.erreur ? `<div class="n-vide-t">${esc(NOTES.erreur)}</div>` : "";
+    if (!l.length) return `<div class="n-vide-t">${NOTES.liste.length ? "Aucune note ne correspond." : "Aucune note"}</div>`;
+    const largeur = Math.max(300, ($("#plan") ? $("#plan").clientWidth : innerWidth) - 32);
+    const grille = (x) => `<div class="n-grille">${colonnes(x, largeur, 165, 10, estimerTel).map((c) => `<div class="n-col-t">${c.map(carteTel).join("")}</div>`).join("")}</div>`;
+    const ep = l.filter((n) => n.epinglee_le), autres = l.filter((n) => !n.epinglee_le);
+    return (ep.length ? `<div class="n-section"><div class="n-titre-s">Épinglées</div>${grille(ep)}</div>` : "")
+      + (autres.length ? `<div class="n-section">${ep.length ? '<div class="n-titre-s">Notes</div>' : ""}${grille(autres)}</div>` : "");
+  }
+  const pageTel = () => `<div class="n-tel">
+    <div class="n-haut"><button type="button" class="n-btn-t" data-a="n-gestion">${IC.retour}<span>Gestion</span></button><div class="n-petit-titre">Notes</div></div>
+    <h1 class="n-grand-titre">Notes</h1>
+    <label class="n-cherche">${IC.loupe}<input type="search" id="n-q" aria-label="Rechercher dans les notes" placeholder="Rechercher dans les notes" value="${esc(NOTES.q)}" autocomplete="off"></label>
+    <div class="n-chips">${filtresHtml(true)}</div>
+    <div id="n-sections">${sectionsTel()}</div>
+    <div class="n-bas"><button type="button" class="n-btn-t sombre" data-a="n-bac" aria-label="Corbeille, ${NOTES.corbeille.length} note(s)">${IC.corbeille(21)}${NOTES.corbeille.length ? `<span class="n-nb-bac num">${NOTES.corbeille.length}</span>` : ""}</button>
+      <span class="n-compte">${NOTES.charge ? NOTES.liste.length + (NOTES.liste.length > 1 ? " notes" : " note") : ""}</span>
+      <button type="button" class="n-btn-t sombre" data-a="n-nouvelle" aria-label="Nouvelle note">${IC.ecrire}</button></div></div>`;
+
+  // La note ouverte et les feuilles de l'iPhone vivent hors de #vue : la liste peut se redessiner dessous.
+  const racineTel = () => document.getElementById("n-tel-calque") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "n-tel-calque" }));
+  function pageNote() {
+    const id = NOTES.ouverte, ed = NOTES.ed && NOTES.ed.id === id ? NOTES.ed : null, n = note(id);
+    if (!n || !ed) return "";
+    const d = decouper(n);
+    const corps = ed.lecture ? `<div class="n-page-lecture"><button type="button" class="n-page-editer" data-a="n-editer" aria-label="Modifier le texte"></button><div class="n-page-lignes">${d.lignes.length ? d.lignes.map((l, i) => ligneHtml(n.id, l, i + 1, false)).join("") : '<div class="n-ligne vide">Écrire ici</div>'}</div></div>`
+      : `<textarea class="n-page-texte" id="n-texte" aria-label="Contenu de la note" placeholder="Écrire ici. @ pour lier un bien ou un client, [] pour une case">${esc(ed.corps)}</textarea>`;
+    return `<div class="n-page" role="dialog" aria-label="${esc(titreDe(n))}">
+      <div class="n-page-haut"><button type="button" class="n-btn-t" data-a="n-fermer">${IC.retour}<span>Notes</span></button><div class="n-espace"></div>
+        <button type="button" class="n-btn-t n-sans-clavier" data-a="n-menu" aria-label="Plus d’options" aria-expanded="${NOTES.feuille === "menu"}">${IC.options}</button>
+        <button type="button" class="n-btn-t n-avec-clavier fort" data-a="n-ok">OK</button></div>
+      <div class="n-page-defile">
+        <input class="n-page-titre" id="n-titre" aria-label="Titre de la note" placeholder="Sans titre" value="${esc(ed.titre)}" autocomplete="off">
+        <div class="n-page-date">Modifiée le ${esc(quand(ts(n.modifie_le)))}</div>
+        <div class="n-puces-place">${pucesHtml(n, true, true)}</div>
+        ${corps}${ajoutsHtml(n)}<div class="n-conflit-place">${conflitHtml(ed)}</div>
+      </div>
+      <div class="n-mentions" id="n-mentions">${barreMentions()}</div>
+      <div class="n-page-outils" role="toolbar" aria-label="Outils de la note">
+        <button type="button" class="n-acc" data-a="n-ajouter-case" data-v="${id}" aria-label="Ajouter une case à cocher">${IC.cases(22)}</button>
+        <button type="button" class="n-acc" data-a="n-arobase" aria-label="Lier un bien ou un client">${IC.arobase}</button></div>
+      ${NOTES.feuille === "menu" ? menuNote(n) : ""}</div>`;
+  }
+  const menuNote = (n, ctx) => `<button type="button" class="n-menu-fond${ctx ? " flou" : ""}" data-a="n-menu-fermer" aria-label="Fermer le menu"></button>
+    <div class="n-menu" role="menu"${ctx ? ` style="${ctx}"` : ""}>
+      <button type="button" class="n-item" role="menuitem" data-a="n-epingler" data-v="${n.id}"><span>${n.epinglee_le ? "Désépingler" : "Épingler"}</span>${svg(P_EPINGLE, 18, 2)}</button>
+      <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="rappel"><span>Rappel</span>${rappelDe(n) ? `<span class="fin">${esc(libelleRappel(rappelDe(n)))}</span>` : svg(P_CLOCHE, 18, 2)}</button>
+      <button type="button" class="n-item" role="menuitem" data-a="n-dupliquer" data-v="${n.id}"><span>Dupliquer</span>${svg(P_DUPLIQUER, 18, 2)}</button>
+      <div class="n-sep"></div>
+      <button type="button" class="n-item rouge" role="menuitem" data-a="n-supprimer" data-v="${n.id}"><span>Supprimer</span>${IC.corbeille(18)}</button></div>`;
+  function barreMentions() {
+    if (!NOTES.mention) return "";
+    const s = suggestions(8);
+    return s.map((r, i) => `<button type="button" class="n-sugg-t" data-a="n-mention" data-v="${i}">${esc(r.nom)}</button>`).join("") || '<div class="n-sugg-vide">Aucun bien ni client à ce nom</div>';
+  }
+  function feuilleTel() {
+    const f = NOTES.feuille, id = NOTES.ouverte || NOTES.ctx, n = id && note(id);
+    if (!f || f === "menu") return "";
+    let titre = "", corps = "", gauche = "", droite = "";
+    if (f === "rappel" && n) {
+      const r = rappelDe(n);
+      titre = "Me rappeler";
+      corps = `<div class="n-f-liste">${choixRappel().map(([nom, q], i) => `<button type="button" class="n-ligne-f" data-a="n-rappel-choix" data-v="${i}">${nom}<span class="fin">${q}</span></button>`).join("")}
+        <button type="button" class="n-ligne-f" data-a="n-cal">${IC.calendrier(19)}Choisir une date<span class="fin">${IC.petitChevron}</span></button>
+        ${r ? `<button type="button" class="n-ligne-f rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleRappel(r))}</span></button>` : ""}</div>`;
+    } else if (f === "cal" && n) {
+      titre = "Date et heure";
+      gauche = `<button type="button" class="n-btn-t" data-a="n-feuille" data-v="rappel" aria-label="Retour">${svg('<path d="m15 18-6-6 6-6"/>', 20, 2.2)}</button>`;
+      corps = `<div class="n-f-cal">${calendrier(true)}</div>`;
+    } else if (f === "corbeille") {
+      const c = [...NOTES.corbeille].sort((a, b) => ts(b.supprimee_le) - ts(a.supprimee_le));
+      titre = "Corbeille";
+      droite = c.length && !NOTES.confVider ? `<button type="button" class="n-btn-t rouge" data-a="n-vider">Vider</button>` : "";
+      corps = (NOTES.confVider ? `<div class="n-conf"><span>Tout supprimer ?</span><button type="button" class="n-btn-t gris" data-a="n-vider-non">Annuler</button><button type="button" class="n-btn-t rouge fort" data-a="n-vider-oui">Vider</button></div>` : "")
+        + `<div class="n-f-liste corbeille">${c.map((x) => `<div class="n-glisse" data-glisse="${x.id}"><div class="n-glisse-fond" aria-hidden="true"><span>Remettre</span><span>Supprimer</span></div><div class="n-glisse-ligne"><span class="n-c-pt"></span><span class="n-c-nom">${esc(titreDe(x))}</span><button type="button" class="n-btn-t gris" data-a="n-remettre" data-v="${x.id}" aria-label="Remettre ${esc(titreDe(x))}">${svg(P_REMETTRE, 18, 2)}</button></div></div>`).join("")}${c.length ? "" : '<div class="n-c-vide t">Vide</div>'}</div>`;
+    } else return "";
+    return `<button type="button" class="n-voile" data-a="n-feuille-fermer" aria-label="Fermer"></button>
+      <div class="n-feuille" role="dialog" aria-label="${titre}"><div class="n-poignee"><span></span></div>
+        <div class="n-f-tete">${gauche}<div class="n-f-titre">${titre}</div>${droite}<button type="button" class="n-f-fermer" data-a="n-feuille-fermer" aria-label="Fermer"><span>${IC.croix(13, 3)}</span></button></div>${corps}</div>`;
+  }
+  function ctxTel() {
+    const n = NOTES.ctx && !NOTES.ouverte && NOTES.feuille === "menu" ? note(NOTES.ctx) : null;
+    if (!n) return "";
+    const c = document.querySelector(`[data-carte="${NOTES.ctx}"]`), r = c ? c.getBoundingClientRect() : { left: 16, bottom: 200, right: 270 };
+    const gauche = Math.max(12, Math.min(r.left, innerWidth - 266)), haut = Math.min(r.bottom + 8, innerHeight - 260);
+    return menuNote(n, `left:${gauche}px;top:${Math.max(60, haut)}px`);
+  }
+  function rendreCalqueTel() {
+    const r = racineTel();
+    if (S.vue !== "notes" || !telephone()) { r.innerHTML = ""; return; }
+    r.innerHTML = pageNote() + (NOTES.ouverte ? "" : ctxTel()) + feuilleTel();
+    r.querySelectorAll("textarea").forEach(ajuster);
+  }
+
+  /* Le dessin */
+  window.vueNotes = () => { charger(!!NOTES.erreur); return telephone() ? pageTel() : pageBureau(); };
+  // Après un changement : la zone des notes seulement (le champ de recherche garde le curseur). Une note en cours
+  // d'écriture ne se redessine pas : ce qui arrive attend qu'elle soit finie.
+  function redessiner() {
+    rendreNav();
+    if (S.vue !== "notes") return;
+    if (telephone()) {
+      const s = $("#n-sections");
+      if (!s) return;
+      s.innerHTML = sectionsTel();
+      const bas = $(".n-tel .n-bas");
+      if (bas) { const t = document.createElement("div"); t.innerHTML = pageTel(); bas.replaceWith(t.querySelector(".n-bas")); }
+      const ch = $(".n-tel .n-chips"); if (ch) ch.innerHTML = filtresHtml(true);
+      // La note ouverte ne bouge pas pendant l'écriture ; les feuilles suivent.
+      if (!NOTES.ed || !NOTES.ouverte) rendreCalqueTel();
+      else { const r = racineTel(), f = feuilleTel(), ancienne = r.querySelector(".n-feuille"); r.querySelectorAll(".n-voile, .n-feuille").forEach((x) => x.remove()); if (f) r.insertAdjacentHTML("beforeend", f); if (ancienne && f) r.querySelector(".n-feuille").style.animation = "none"; }
+      return;
+    }
+    const z = $("#n-zone");
+    if (!z) return;
+    if (NOTES.ed && document.getElementById("n-texte")) { NOTES.attente = true; majEpingle(); majPuces(); majCalque(); return; }
+    const y = $("#n-defile") ? $("#n-defile").scrollTop : 0;
+    z.innerHTML = zoneBureau();
+    if ($("#n-defile")) $("#n-defile").scrollTop = y;
+    placerCalque();
+    NOTES.attente = false;
+  }
+  // La carte en écriture : ses puces suivent le texte, sans redessiner l'éditeur.
+  function majPuces() {
+    const ed = NOTES.ed; if (!ed) return;
+    const n = note(ed.id); if (!n) return;
+    const tel = telephone();
+    document.querySelectorAll(tel ? "#n-tel-calque .n-puces-place" : `[data-carte="${ed.id}"] .n-puces-place, [data-carte="neuve"] .n-puces-place`).forEach((p) => { p.innerHTML = pucesHtml(n, tel, tel); });
+  }
+  // L'épingle de la note en écriture suit le serveur, sans redessiner l'éditeur.
+  function majEpingle() {
+    const ed = NOTES.ed, n = ed && note(ed.id), t = n && document.querySelector(`[data-carte="${ed.id}"] .n-tete`);
+    if (!t) return;
+    const ici = t.querySelector(".n-epingle");
+    if (n.epinglee_le && !ici) t.insertAdjacentHTML("beforeend", `<span class="n-epingle" role="img" aria-label="Épinglée">${IC.epingle}</span>`);
+    else if (!n.epinglee_le && ici) ici.remove();
+  }
+  function majConflit() {
+    const ed = NOTES.ed; if (!ed) return;
+    const p = telephone() ? $("#n-tel-calque .n-conflit-place") : null;
+    if (p) { p.innerHTML = conflitHtml(ed); return; }
+    const c = document.querySelector(`[data-carte="${ed.id}"]`);
+    if (!c) return;
+    c.querySelector(".n-conflit")?.remove();
+    c.querySelector(".n-puces-place").insertAdjacentHTML("beforebegin", conflitHtml(ed));
+  }
+  function majCalque() {
+    if (telephone()) { const m = $("#n-mentions"); if (m) m.innerHTML = barreMentions(); return; }
+    const c = $("#n-calque"); if (!c) return;
+    c.innerHTML = calqueBureau(); placerCalque();
+    // La barre d'outils de la carte se cache pendant le choix d'un nom, comme dans la maquette.
+    const carte = NOTES.choix && document.querySelector(`[data-carte="${NOTES.choix}"]`);
+    if (carte) { const o = carte.querySelector(".n-outils"); if (o) o.hidden = !!NOTES.mention; }
+  }
+  // Le panneau d'une note se pose sous sa barre d'outils, et reste dans la toile.
+  function placerCalque() {
+    const z = $("#n-zone"), pop = $("#n-calque .n-pop");
+    if (!z || !pop) return;
+    const carte = document.querySelector(`[data-carte="${pop.dataset.pour}"]`);
+    if (!carte) return;
+    const rz = z.getBoundingClientRect(), rc = carte.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
+    let x = rc.left - rz.left, y = NOTES.mention ? rc.bottom - rz.top + 8 : rc.top - rz.top + 2;
+    x = Math.max(8, Math.min(x, rz.width - w - 8));
+    y = Math.max(8, Math.min(y, rz.height - h - 8));
+    pop.style.left = x + "px"; pop.style.top = y + "px";
+  }
+  document.addEventListener("scroll", (e) => { if (e.target && e.target.id === "n-defile") placerCalque(); }, true);
+  let attenteTaille;
+  addEventListener("resize", () => { clearTimeout(attenteTaille); attenteTaille = setTimeout(() => { if (S.vue === "notes" && !NOTES.ed) rendreGarder(); }, 150); });
+  matchMedia("(max-width:1099px)").addEventListener("change", () => { if (S.vue === "notes") { terminer(true); NOTES.ouverte = null; NOTES.feuille = ""; NOTES.choix = null; rendreGarder(); } });
+
+  // Le menu de gauche : le nombre de notes, et le point d'un rappel échu.
+  window.navNotes = (cur) => `<button type="button" class="nav-groupe" data-a="aller" data-v="notes"${cur}><span class="barre-active"></span>Notes${NOTES.charge ? `<sup class="num">${NOTES.liste.length}</sup>` : ""}${NOTES.liste.some(rappelDu) ? '<span class="n-point" role="img" aria-label="Rappel en cours"></span>' : ""}</button>`;
+  window.nombreNotes = () => (NOTES.charge ? NOTES.liste.length : "");
+  let dusAvant = "";
+  setInterval(() => { const d = NOTES.liste.filter(rappelDu).map((n) => n.id).join(); if (d !== dusAvant) { dusAvant = d; if (S.pret) { if (S.vue === "notes" && !NOTES.ed) redessiner(); else rendreNav(); } } }, 15000);
+
+  // Appelé par rendre() (menus.js) : la classe de la vue, et la sortie de l'écran Notes.
+  window.apresRendreNotes = () => {
+    const ici = S.vue === "notes", tel = telephone();
+    $("#vue").classList.toggle("vue-notes", ici);
+    document.querySelector(".app").classList.toggle("notes-tel", ici && tel);
+    document.querySelector(".app").classList.toggle("notes-plein", ici && !tel && NOTES.plein);
+    if (!ici) {
+      if (NOTES.ed) terminer(true);
+      NOTES.choix = null; NOTES.panneau = ""; NOTES.ouverte = null; NOTES.feuille = ""; NOTES.ctx = null; NOTES.bac = false;
+      const r = document.getElementById("n-tel-calque"); if (r) r.innerHTML = "";
+      cacherToastN();
+      return;
+    }
+    if (tel) { rendreCalqueTel(); suivreDefilement(); } else placerCalque();
+    if (NOTES.ed && !tel) focusEditeur();
+  };
+  const allerAvantNotes = A.aller;
+  A.aller = (v) => { if (v === "notes" && S.vue !== "notes") NOTES.precedente = S.vue === "fiche" ? "portefeuille" : S.vue; allerAvantNotes(v); };
+
+  /* L'éditeur : le focus, les mentions, les cases. */
+  function focusEditeur(champ) {
+    const ed = NOTES.ed; if (!ed) return;
+    const el = document.getElementById((champ || ed.champ) === "titre" ? "n-titre" : "n-texte") || document.getElementById("n-titre");
+    if (!el || document.activeElement === el) return;
+    el.focus({ preventScroll: true });
+    if (el.tagName === "TEXTAREA" && ed.pos == null) { const p = el.value.length; el.setSelectionRange(p, p); }
+    else if (el.tagName === "TEXTAREA" && ed.pos != null) { el.setSelectionRange(ed.pos, ed.pos); ed.pos = null; }
+  }
+  function suggestions(max) {
+    const m = NOTES.mention; if (!m) return [];
+    const q = sansAccent(m.q);
+    return repertoire().filter((r) => sansAccent(r.nom).includes(q)).slice(0, max);
+  }
+  function verifierMention(t) {
+    const ed = NOTES.ed; if (!ed || t.id !== "n-texte") return;
+    const pos = t.selectionStart, m = t.value.slice(0, pos).match(/(^|\s)@([^\s@]{0,30})$/);
+    const avant = JSON.stringify(NOTES.mention);
+    NOTES.mention = m ? { debut: pos - m[2].length - 1, fin: pos, q: m[2], actif: NOTES.mention && NOTES.mention.q === m[2] ? NOTES.mention.actif : 0 } : null;
+    if (JSON.stringify(NOTES.mention) !== avant) majCalque();
+  }
+  function insererMention(i) {
+    const ed = NOTES.ed, m = NOTES.mention, r = suggestions(telephone() ? 8 : 6)[i], t = document.getElementById("n-texte");
+    if (!ed || !m || !r || !t) return;
+    const aff = "@" + r.nom, avant = t.value.slice(0, m.debut) + aff + " ";
+    t.value = avant + t.value.slice(m.fin);
+    ed.corps = t.value;
+    if (!ed.jetons.some((j) => j.aff === aff && j.genre === r.genre && j.cible === r.cible)) ed.jetons.push({ aff, marqueur: `@[${r.genre}:${r.cible}]`, genre: r.genre, cible: r.cible });
+    NOTES.mention = null;
+    t.focus(); t.setSelectionRange(avant.length, avant.length); ajuster(t);
+    majCalque(); majPuces(); planifier(ed);
+  }
+  function ajouterCase(id) {
+    if (!NOTES.ed || NOTES.ed.id !== id) { commencer(id); if (telephone()) { NOTES.ed.lecture = false; rendreCalqueTel(); } else redessiner(); }
+    const ed = NOTES.ed, t = document.getElementById("n-texte");
+    if (!t) return;
+    const pos = t.selectionStart ?? t.value.length, debut = t.value.lastIndexOf("\n", pos - 1) + 1;
+    const ajout = t.value.slice(debut, pos).trim() || debut === pos && !t.value.slice(debut).trim() ? "[] " : "\n[] ";
+    const ici = t.value.slice(debut).match(CASE) ? null : (t.value.slice(debut, pos).trim() ? null : debut);
+    if (ici != null) { t.value = t.value.slice(0, ici) + "[] " + t.value.slice(ici); t.setSelectionRange(pos + 3, pos + 3); }
+    else { t.value = t.value.slice(0, pos) + ajout + t.value.slice(pos); t.setSelectionRange(pos + ajout.length, pos + ajout.length); }
+    ed.corps = t.value; t.focus(); ajuster(t); planifier(ed);
+  }
+
+  document.addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.id === "n-q") {
+      NOTES.q = t.value;
+      if (telephone()) { $("#n-sections").innerHTML = sectionsTel(); return; }
+      const z = $("#n-zone"); if (z && !NOTES.ed) { z.innerHTML = zoneBureau(); placerCalque(); } else if (z) { NOTES.attente = true; }
+      return;
+    }
+    const ed = NOTES.ed;
+    if (!ed || (t.id !== "n-texte" && t.id !== "n-titre")) return;
+    if (t.id === "n-titre") ed.titre = t.value; else { ed.corps = t.value; verifierMention(t); }
+    majPuces(); planifier(ed);
+  });
+  document.addEventListener("keyup", (e) => { if (e.target.id === "n-texte" && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) verifierMention(e.target); });
+  document.addEventListener("click", (e) => { if (e.target.id === "n-texte") verifierMention(e.target); });
+  document.addEventListener("keydown", (e) => {
+    if (S.vue !== "notes") return;
+    const t = e.target, ed = NOTES.ed;
+    if (ed && NOTES.mention && t.id === "n-texte") {
+      const s = suggestions(telephone() ? 8 : 6);
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && s.length) { e.preventDefault(); NOTES.mention.actif = (NOTES.mention.actif + (e.key === "ArrowDown" ? 1 : s.length - 1)) % s.length; majCalque(); return; }
+      if ((e.key === "Enter" || e.key === "Tab") && s.length) { e.preventDefault(); insererMention(NOTES.mention.actif || 0); return; }
+      if (e.key === "Escape") { e.preventDefault(); NOTES.mention = null; majCalque(); return; }
+    }
+    if (ed && t.id === "n-titre" && e.key === "Enter") { e.preventDefault(); const x = document.getElementById("n-texte"); if (x) { x.focus(); x.setSelectionRange(0, 0); } else if (telephone()) A["n-editer"](); return; }
+    // Entrée sur une ligne à case continue la liste ; sur une case vide, elle la termine.
+    if (ed && t.id === "n-texte" && e.key === "Enter" && !e.shiftKey) {
+      const v = t.value, pos = t.selectionStart, debut = v.lastIndexOf("\n", pos - 1) + 1, ligne = v.slice(debut, pos), m = ligne.match(CASE);
+      if (!m) return;
+      e.preventDefault();
+      if (!ligne.slice(m[0].length).trim()) { t.value = v.slice(0, debut) + v.slice(pos); t.setSelectionRange(debut, debut); }
+      else { t.value = v.slice(0, pos) + "\n[] " + v.slice(pos); t.setSelectionRange(pos + 4, pos + 4); }
+      ed.corps = t.value; ajuster(t); planifier(ed); return;
+    }
+    if (e.key === "Escape") {
+      if (NOTES.panneau || NOTES.feuille) { e.preventDefault(); NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; telephone() ? rendreCalqueTel() : majCalque(); if (!telephone()) redessiner(); return; }
+      if (ed && !telephone()) { e.preventDefault(); const id = ed.id; terminer(); const c = document.querySelector(`[data-carte="${NOTES.choix || id}"]`); if (c) c.focus({ preventScroll: true }); return; }
+      if (NOTES.bac) { NOTES.bac = false; NOTES.confVider = false; redessiner(); return; }
+      if (NOTES.choix && !telephone()) { NOTES.choix = null; redessiner(); }
+    }
+    if (e.key === "Enter" && t.matches && t.matches(".n-carte") && !ed) { e.preventDefault(); A["n-editer-carte"](t.dataset.v); }
+  });
+  // Choisir un nom dans la liste garde le curseur dans le texte.
+  document.addEventListener("mousedown", (e) => { if (e.target.closest(".n-sugg, .n-sugg-t, .n-acc")) e.preventDefault(); });
+  document.addEventListener("dblclick", (e) => {
+    if (S.vue !== "notes" || telephone()) return;
+    const c = e.target.closest(".n-carte");
+    if (c) { if (!e.target.closest("button, a, input, textarea")) A["n-editer-carte"](c.dataset.v); return; }
+    if (e.target.closest(".n-defile") && !e.target.closest(".n-pop, .n-corbeille, .n-bac, .n-filtres")) A["n-nouvelle"]();
+  });
+  // La note ouverte de l'iPhone : « OK » quand le clavier est là, les options sinon.
+  document.addEventListener("focusin", (e) => { const p = e.target.closest && e.target.closest(".n-page"); if (p && e.target.matches("input, textarea")) { p.classList.add("clavier"); if (NOTES.ed) NOTES.ed.champ = e.target.id === "n-titre" ? "titre" : "texte"; } });
+  document.addEventListener("focusout", (e) => { const p = e.target.closest && e.target.closest(".n-page"); if (p) setTimeout(() => { if (!p.contains(document.activeElement)) p.classList.remove("clavier"); }, 0); });
+  // Le clavier de l'iPhone : la barre d'outils de la note reste au-dessus.
+  if (window.visualViewport) {
+    const suivre = () => document.documentElement.style.setProperty("--n-clavier", Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + "px");
+    visualViewport.addEventListener("resize", suivre); visualViewport.addEventListener("scroll", suivre);
+  }
+  // Le petit titre de l'iPhone paraît quand le grand titre passe sous la barre.
+  function suivreDefilement() { const p = $("#plan"); if (!p || p.dataset.nSuivi) return; p.dataset.nSuivi = "1"; p.addEventListener("scroll", () => { const h = document.querySelector(".n-tel .n-haut"); if (h) h.classList.toggle("defile", p.scrollTop > 36); }, { passive: true }); }
+
+  /* Le toast des notes : un message, et « Annuler » quand le geste se défait. */
+  let minuteurN, annulerN = null;
+  function toastN(texte, annuler) {
+    let e = document.getElementById("n-toast");
+    if (!e) { e = document.createElement("div"); e.id = "n-toast"; e.className = "n-toast"; e.setAttribute("role", "status"); document.body.append(e); }
+    const nouveau = e.hidden !== false;
+    annulerN = annuler || null;
+    e.innerHTML = `<span>${esc(texte)}</span>${annuler ? '<button type="button" data-a="n-toast-annuler">Annuler</button>' : ""}`;
+    e.hidden = false;
+    if (nouveau) anim(e, { opacity: [0, 1], y: [8, 0] }, { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] });
+    clearTimeout(minuteurN);
+    minuteurN = setTimeout(cacherToastN, annuler ? 6000 : 3000);
+  }
+  function cacherToastN() { const e = document.getElementById("n-toast"); if (e) e.hidden = true; annulerN = null; }
+
+  /* L'appui long sur une carte de l'iPhone : le menu de la note. */
+  let appuiN = null;
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".n-carte-t .n-ouvrir");
+    if (!b || e.pointerType === "mouse") return;
+    appuiN = { id: b.dataset.v, x: e.clientX, y: e.clientY, minuteur: setTimeout(() => { if (!appuiN) return; appuiN.fait = true; NOTES.ctx = appuiN.id; NOTES.feuille = "menu"; if (navigator.vibrate) navigator.vibrate(10); redessiner(); rendreCalqueTel(); }, 450) };
+  });
+  document.addEventListener("pointermove", (e) => { if (appuiN && !appuiN.fait && Math.hypot(e.clientX - appuiN.x, e.clientY - appuiN.y) > 10) { clearTimeout(appuiN.minuteur); appuiN = null; } });
+  document.addEventListener("pointerup", () => { if (appuiN && !appuiN.fait) { clearTimeout(appuiN.minuteur); appuiN = null; } });
+  document.addEventListener("contextmenu", (e) => { if (e.target.closest(".n-carte-t")) e.preventDefault(); });
+
+  /* La corbeille de l'iPhone : une ligne glissée à gauche se supprime, à droite elle revient. */
+  let glisseN = null;
+  document.addEventListener("pointerdown", (e) => {
+    const g = e.target.closest(".n-glisse");
+    if (!g || e.target.closest("button")) return;
+    glisseN = { g, id: g.dataset.glisse, x: e.clientX, y: e.clientY, dx: 0, ligne: g.querySelector(".n-glisse-ligne") };
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!glisseN) return;
+    const dx = e.clientX - glisseN.x;
+    if (!glisseN.parti && Math.abs(e.clientY - glisseN.y) > Math.abs(dx)) { glisseN = null; return; }
+    glisseN.parti = true; glisseN.dx = dx;
+    glisseN.ligne.style.transition = "none"; glisseN.ligne.style.transform = `translateX(${dx}px)`;
+    glisseN.g.classList.toggle("gauche", dx < 0);
+  });
+  document.addEventListener("pointerup", () => {
+    if (!glisseN) return;
+    const { dx, id, ligne } = glisseN; glisseN = null;
+    ligne.style.transition = ""; ligne.style.transform = "";
+    if (dx < -90) A["n-effacer"](id); else if (dx > 90) A["n-remettre"](id);
+  });
+
+  /* Les gestes */
+  const ouvrirFiche = (v) => {
+    const [genre, cible] = v.split("|");
+    terminer(true);
+    NOTES.ouverte = null; NOTES.feuille = "";
+    if (genre === "bien" && bienDe(cible)) return A.ouvrir(cible);
+    if (genre === "client" && RECHERCHES.some((r) => r.id === cible)) { S.ouverte = cible; return A.aller("recherches"); }
+  };
+  Object.assign(A, {
+    "n-nouvelle": () => {
+      commencer("neuve", "titre");
+      if (telephone()) { NOTES.ouverte = "neuve"; NOTES.ed.lecture = false; rendreCalqueTel(); anim("#n-tel-calque .n-page", { x: ["100%", "0%"] }, { duration: 0.42, ease: [0.32, 0.72, 0, 1] }); setTimeout(() => focusEditeur("titre"), 30); return; }
+      const d = $("#n-defile"); if (d) d.scrollTop = 0;
+      redessiner(); focusEditeur("titre");
+    },
+    "n-fond": (v, el, e) => {
+      if (e && e.target.closest(".n-carte, .n-pop, .n-filtres, .n-corbeille, .n-bac")) return;
+      if (NOTES.ed) terminer(true);
+      if (NOTES.choix || NOTES.panneau || NOTES.bac) { NOTES.choix = null; NOTES.panneau = ""; NOTES.bac = false; NOTES.confVider = false; }
+      redessiner();
+    },
+    "n-choisir": (id, el, e) => {
+      if (e && e.target.closest("input, textarea, a")) return;
+      if (NOTES.ed && NOTES.ed.id === id) return;
+      const n = note(id);
+      if (n && rappelDu(n)) finirRappel(id);
+      if (NOTES.choix === id && !NOTES.ed) return;
+      if (NOTES.ed) terminer(true);
+      NOTES.choix = id; NOTES.panneau = ""; NOTES.bac = false;
+      redessiner();
+    },
+    "n-editer-carte": (id) => { if (!note(id)) return; commencer(id); redessiner(); focusEditeur(); },
+    "n-panneau": (v) => {
+      if (v === "rappel" && NOTES.choix) { const n = note(NOTES.choix); if (n && rappelDu(n) && NOTES.panneau !== "cal") return finirRappel(NOTES.choix); }
+      NOTES.panneau = NOTES.panneau === v ? "" : v; NOTES.mention = null;
+      if (NOTES.ed) { majCalque(); const c = document.querySelector(`[data-carte="${NOTES.choix}"] .n-outils`); if (c) c.querySelectorAll(".n-ic[aria-expanded]").forEach((b) => { const on = b.dataset.v === "rappel" ? NOTES.panneau === "rappel" || NOTES.panneau === "cal" : NOTES.panneau === b.dataset.v; b.classList.toggle("actif", on); b.setAttribute("aria-expanded", on); }); }
+      else redessiner();
+    },
+    "n-filtre": (v) => { NOTES.filtre = NOTES.filtre === v ? "" : v; NOTES.choix = null; NOTES.panneau = ""; if (telephone()) { redessiner(); } else redessiner(); },
+    "n-plein": () => { NOTES.plein = !NOTES.plein; document.querySelector(".app").classList.toggle("notes-plein", NOTES.plein); const b = document.querySelector('[data-a="n-plein"]'); if (b) { const t = NOTES.plein ? "Afficher le menu" : "Plein écran"; b.setAttribute("aria-label", t); b.title = t; b.setAttribute("aria-pressed", NOTES.plein); b.innerHTML = IC.plein(NOTES.plein); } setTimeout(() => { if (!NOTES.ed) redessiner(); }, 460); },
+    "n-case": (v) => { const [id, i] = v.split("|"); basculerCase(id, +i); },
+    "n-ajouter-case": (id) => ajouterCase(id === "neuve" && NOTES.ed ? NOTES.ed.id : id),
+    "n-rappel": (id) => {
+      const n = note(id);
+      if (n && rappelDu(n)) return finirRappel(id);
+      if (telephone()) { NOTES.feuille = "rappel"; if (!NOTES.ouverte) NOTES.ctx = id; rendreCalqueTel(); return; }
+      NOTES.choix = id; NOTES.panneau = "rappel"; if (NOTES.ed && NOTES.ed.id !== id) terminer(true);
+      NOTES.ed ? majCalque() : redessiner();
+    },
+    "n-rappel-choix": (i) => {
+      const id = NOTES.ouverte || NOTES.ctx || NOTES.choix, [, , calc] = choixRappel()[+i], t = calc();
+      NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null;
+      geste(async () => { await regler(id, t); toastN("Rappel : " + libelleRappel(t).toLowerCase()); }).then(() => telephone() && rendreCalqueTel());
+      telephone() ? rendreCalqueTel() : majCalque();
+    },
+    "n-rappel-retirer": () => {
+      const id = NOTES.ouverte || NOTES.ctx || NOTES.choix;
+      NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null;
+      geste(() => retirerRappel(id)).then(() => telephone() && rendreCalqueTel());
+      telephone() ? rendreCalqueTel() : majCalque();
+    },
+    "n-cal": () => { const id = NOTES.ouverte || NOTES.ctx || NOTES.choix; ouvrirCal(id); if (telephone()) { NOTES.feuille = "cal"; rendreCalqueTel(); } else { NOTES.panneau = "cal"; majCalque(); } },
+    "n-jour": (v, el) => { if (el.getAttribute("aria-disabled") === "true") return; const j = +v, d = new Date(j); Object.assign(NOTES.cal, { jour: j, mois: new Date(d.getFullYear(), d.getMonth(), 1).getTime() }); telephone() ? rendreCalqueTel() : majCalque(); },
+    "n-mois": (v) => {
+      const d = new Date(NOTES.cal.mois), t = new Date(d.getFullYear(), d.getMonth() + +v, 1).getTime(), now = new Date();
+      if (t >= new Date(now.getFullYear(), now.getMonth(), 1).getTime()) NOTES.cal.mois = t;
+      telephone() ? rendreCalqueTel() : majCalque();
+    },
+    "n-pas": (v) => { NOTES.cal.min = (NOTES.cal.min + 1440 + +v) % 1440; majCalque(); },
+    "n-heure": (v) => { NOTES.cal.min = +v; telephone() ? rendreCalqueTel() : majCalque(); },
+    "n-cal-ok": () => {
+      const c = NOTES.cal, t = c && c.jour != null ? c.jour + c.min * 60000 : 0;
+      if (!t || t <= Date.now()) return;
+      const id = NOTES.ouverte || NOTES.ctx || NOTES.choix;
+      NOTES.panneau = ""; NOTES.feuille = ""; NOTES.cal = null; NOTES.ctx = null;
+      geste(async () => { await regler(id, t); toastN("Rappel " + libelleRappel(t)); }).then(() => telephone() && rendreCalqueTel());
+      telephone() ? rendreCalqueTel() : majCalque();
+    },
+    "n-epingler": (id) => {
+      NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null;
+      geste(async () => { id = await existante(id); if (!id) return; const n = note(id); await changer(id, { epinglee: !(n && n.epinglee_le) }); }).then(() => telephone() && rendreCalqueTel());
+      telephone() ? rendreCalqueTel() : majCalque();
+    },
+    "n-dupliquer": (id) => {
+      NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null;
+      geste(async () => { id = await existante(id); if (!id) return; await dupliquer(id); if (telephone()) toastN("Note dupliquée"); }).then(() => telephone() && rendreCalqueTel());
+      telephone() ? rendreCalqueTel() : majCalque();
+    },
+    "n-supprimer": (id) => {
+      if (telephone() && NOTES.ouverte) { const ed = NOTES.ed; NOTES.ed = null; NOTES.ouverte = null; NOTES.feuille = ""; rendreCalqueTel(); if (ed && ed.id !== "neuve") geste(async () => { await envoyer(ed); await jeter(ed.id); }); return; }
+      NOTES.ctx = null; mettreALaCorbeille(id);
+      if (telephone()) rendreCalqueTel();
+    },
+    "n-bac": () => { if (telephone()) { NOTES.feuille = "corbeille"; NOTES.confVider = false; rendreCalqueTel(); return; } NOTES.bac = !NOTES.bac; NOTES.confVider = false; NOTES.choix = null; NOTES.panneau = ""; terminer(true); redessiner(); },
+    "n-vider": () => { NOTES.confVider = true; telephone() ? rendreCalqueTel() : redessiner(); },
+    "n-vider-non": () => { NOTES.confVider = false; telephone() ? rendreCalqueTel() : redessiner(); },
+    "n-vider-oui": () => {
+      const ids = NOTES.corbeille.map((n) => n.id);
+      NOTES.confVider = false;
+      geste(async () => { for (const id of ids) { await API.effacerNote(id); retirer(id); } }).then(() => telephone() && rendreCalqueTel());
+    },
+    "n-remettre": (id) => geste(async () => integrer(noteDe(await API.restaurerNote(id)))).then(() => telephone() && rendreCalqueTel()),
+    "n-effacer": (id) => geste(async () => { await API.effacerNote(id); retirer(id); }).then(() => telephone() && rendreCalqueTel()),
+    "n-mention": (i) => insererMention(+i),
+    "n-fiche": (v) => ouvrirFiche(v),
+    "n-alix": (id) => { const n = note(id); if (n && alixCree(n)) toastN(origineAlix(n)); },
+    "n-toast-annuler": () => { const f = annulerN; cacherToastN(); if (f) f(); },
+    // L'iPhone
+    "n-gestion": () => A.aller(NOTES.precedente && NOTES.precedente !== "notes" ? NOTES.precedente : "portefeuille"),
+    "n-ouvrir": (id) => {
+      if (appuiN && appuiN.fait) { appuiN = null; return; }
+      const n = note(id); if (!n) return;
+      if (rappelDu(n)) finirRappel(id);
+      commencer(id); NOTES.ouverte = id; NOTES.ed.lecture = true;
+      rendreCalqueTel();
+      anim("#n-tel-calque .n-page", { x: ["100%", "0%"] }, { duration: 0.42, ease: [0.32, 0.72, 0, 1] });
+    },
+    "n-editer": () => { const ed = NOTES.ed; if (!ed) return; ed.lecture = false; const p = $("#n-tel-calque .n-page-defile"), y = p ? p.scrollTop : 0; rendreCalqueTel(); const q = $("#n-tel-calque .n-page-defile"); if (q) q.scrollTop = y; focusEditeur("texte"); },
+    "n-ok": () => { const a = document.activeElement; if (a && a.blur) a.blur(); const ed = NOTES.ed; if (ed) { envoyer(ed); ed.lecture = true; NOTES.mention = null; rendreCalqueTel(); } },
+    "n-fermer": () => {
+      const page = $("#n-tel-calque .n-page");
+      terminer(true); NOTES.ouverte = null; NOTES.feuille = "";
+      const fin = () => { rendreCalqueTel(); redessiner(); };
+      const a = page && anim(page, { x: ["0%", "100%"] }, { duration: 0.32, ease: [0.4, 0, 1, 1] }, true);
+      if (a && a.then) a.then(fin); else fin();
+    },
+    "n-menu": () => { NOTES.feuille = NOTES.feuille === "menu" ? "" : "menu"; rendreCalqueTel(); },
+    "n-menu-fermer": () => { NOTES.feuille = ""; NOTES.ctx = null; redessiner(); rendreCalqueTel(); },
+    "n-feuille": (v) => { if (v === "rappel") { const id = NOTES.ouverte || NOTES.ctx, n = note(id); if (n && rappelDu(n)) { NOTES.feuille = ""; NOTES.ctx = null; rendreCalqueTel(); return finirRappel(id); } } NOTES.feuille = v; rendreCalqueTel(); },
+    "n-feuille-fermer": () => { NOTES.feuille = ""; NOTES.ctx = null; NOTES.confVider = false; rendreCalqueTel(); redessiner(); },
+    "n-arobase": () => {
+      const ed = NOTES.ed; if (!ed) return;
+      if (ed.lecture) A["n-editer"]();
+      const t = document.getElementById("n-texte"); if (!t) return;
+      const pos = t.selectionStart ?? t.value.length, avant = t.value.slice(0, pos), espace = avant && !/\s$/.test(avant) ? " " : "";
+      t.value = avant + espace + "@" + t.value.slice(pos);
+      t.focus(); t.setSelectionRange(pos + espace.length + 1, pos + espace.length + 1);
+      ed.corps = t.value; verifierMention(t); ajuster(t);
+    },
+  });
+
+  // Les notes se lisent dès l'arrivée : le menu montre leur nombre, et le point d'un rappel échu.
+  charger();
+})();

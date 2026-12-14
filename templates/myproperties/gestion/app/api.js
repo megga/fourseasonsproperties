@@ -15,11 +15,13 @@ const API = (() => {
     });
     const reponse = await r.json().catch(() => ({}));
     if (r.status === 401) fin();
-    if (!r.ok) throw new Error(reponse.erreur || "L’enregistrement a échoué.");
+    // Le statut et la réponse suivent l'erreur : un 409 des notes porte la note à jour (gestion/notes.mjs).
+    if (!r.ok) throw Object.assign(new Error(reponse.erreur || "L’enregistrement a échoué."), { statut: r.status, reponse });
     if (reponse.sha) sha = reponse.sha;
     return reponse;
   }
   const bien = (slug) => "/annonces/" + encodeURIComponent(slug);
+  const note = (id) => "/notes/" + encodeURIComponent(id);
 
   return {
     async donnees() {
@@ -121,6 +123,17 @@ const API = (() => {
     biensPersonne: (id, biens) => appeler("PUT", "/personnes/" + encodeURIComponent(id), { biens }),
     regleBien: (id, slug, regle) => appeler("PUT", "/personnes/" + encodeURIComponent(id) + "/biens/" + encodeURIComponent(slug), { regle }),
     flous: (flous) => appeler("PUT", "/personnes/flous", { flous }),
+    // L'espace Notes (gestion/notes.mjs) : la liste, la corbeille, la relecture des changements, l'écriture, le rappel.
+    notes: () => appeler("GET", "/notes"),
+    notesCorbeille: () => appeler("GET", "/notes?corbeille=1"),
+    notesDepuis: (rev) => appeler("GET", "/notes?depuis=" + encodeURIComponent(rev)),
+    creerNote: (corps) => appeler("POST", "/notes", corps),
+    modifierNote: (id, corps) => appeler("PUT", note(id), corps),
+    mettreNoteCorbeille: (id) => appeler("POST", note(id) + "/corbeille"),
+    restaurerNote: (id) => appeler("POST", note(id) + "/restaurer"),
+    effacerNote: (id) => appeler("DELETE", note(id)),
+    rappelNote: (id, quand) => appeler("PUT", note(id) + "/rappel", { quand }),
+    retirerRappelNote: (id) => appeler("DELETE", note(id) + "/rappel"),
   };
 })();
 
