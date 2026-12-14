@@ -325,6 +325,38 @@ export async function reglerRappel(db, id, courtier, quand, { avecSi = false, si
   ]);
 }
 
+export const ETATS_RAPPEL = ["envoye", "en_attente", "en_echec"];
+
+/**
+ * L'envoi d'un rappel réservé par Alix (contrat de l'étape 4, section 3) : rappel_fait_le posé, l'état reste
+ * « programme », seulement si le rappel vaut encore si, n'est pas déjà réservé et que la note n'est pas à la corbeille.
+ * Lève Conflit sinon : rien n'est écrit, la séquence reste. rev avance, version reste.
+ */
+export async function reserverRappel(db, id, courtier, si, maintenant) {
+  await gardee(db, [
+    db.prepare(AVANCER),
+    db.prepare(`UPDATE notes SET rappel_fait_le = ?4, rev = ${SEQ} WHERE id = ?1 AND courtier = ?2 AND rappel_le = ?3
+        AND rappel_etat = 'programme' AND rappel_fait_le IS NULL AND supprimee_le IS NULL`)
+      .bind(id, courtier, si, maintenant),
+    ...garde(db, id),
+    finGarde(db),
+  ]);
+}
+
+/**
+ * L'état d'un rappel réservé, écrit par Alix après l'envoi (envoye, en_attente, en_echec), seulement si le rappel vaut
+ * encore si et qu'il est réservé : un rappel reprogrammé entre-temps reste « programme ». Lève Conflit sinon.
+ */
+export async function ecrireEtatRappel(db, id, courtier, si, etat) {
+  await gardee(db, [
+    db.prepare(AVANCER),
+    db.prepare(`UPDATE notes SET rappel_etat = ?4, rev = ${SEQ} WHERE id = ?1 AND courtier = ?2 AND rappel_le = ?3 AND rappel_fait_le IS NOT NULL`)
+      .bind(id, courtier, si, etat),
+    ...garde(db, id),
+    finGarde(db),
+  ]);
+}
+
 // Une suppression pour de bon avance la séquence, seulement si une note part vraiment : les autres écrans voient une
 // rev plus grande que celle de leurs notes, et rechargent tout. Sans rien à supprimer, rien ne bouge.
 const avancerSi = (db, conditions, ...valeurs) =>
