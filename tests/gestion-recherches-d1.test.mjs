@@ -12,7 +12,7 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
-const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { fabriquerHash, signer } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { CLE_CLIENTS, ecrireClients, lireClients } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
 const { fauxD1, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
@@ -237,6 +237,22 @@ console.log("Match : les correspondances");
   cas("un contact conclu sort de Match", !(await appel("/api/gestion/clients/correspondances")).corps.correspondances.some((c) => c.recherche === paolo.id));
   await appel(`/api/gestion/clients/recherches/${claire.id}`, { methode: "DELETE" });
   cas("la recherche supprimée emporte ses paires", !D1.sqlite.prepare("SELECT 1 FROM correspondances WHERE recherche = ?").get(claire.id));
+}
+
+console.log("Les notes : Alix ajoute, la gestion remplace");
+{
+  // Ce que le client a dit à Alix s'ajoute aux notes de Greg ; Greg, dans la gestion, les réécrit (Julien, 14.12.2026).
+  const greg = { Cookie: `mp_gestion=${await signer({ c: "gregory-lyonnet", exp: Math.floor(Date.now() / 1000) + 600 }, "s".repeat(40))}` };
+  const n = (await appel("/api/gestion/clients/recherches", { methode: "POST", entetes: greg, corps: { client: { nom: "N" }, notes: "Note de Greg" } })).corps.recherche;
+  const ajout = (await appel(`/api/gestion/clients/recherches/${n.id}`, { methode: "PUT", corps: { notes: "Veut un garage" } })).corps.recherche;
+  cas("Alix ajoute à la suite des notes de Greg", ajout.notes === "Note de Greg\nVeut un garage");
+  const redit = (await appel(`/api/gestion/clients/recherches/${n.id}`, { methode: "PUT", corps: { notes: "Veut un garage" } })).corps.recherche;
+  cas("Alix ne double pas un texte déjà là", redit.notes === "Note de Greg\nVeut un garage");
+  const plein = await appel(`/api/gestion/clients/recherches/${n.id}`, { methode: "PUT", corps: { notes: "x".repeat(1990) } });
+  cas("au-delà de 2 000 caractères, Alix est refusée et les notes de Greg restent entières", plein.status === 400 && /2 000/.test(plein.corps.erreur)
+    && (await appel("/api/gestion/clients")).corps.recherches.find((x) => x.id === n.id).notes === "Note de Greg\nVeut un garage");
+  const remplace = (await appel(`/api/gestion/clients/recherches/${n.id}`, { methode: "PUT", entetes: greg, corps: { notes: "Réécrite par Greg" } })).corps.recherche;
+  cas("la gestion remplace toujours les notes", remplace.notes === "Réécrite par Greg");
 }
 
 console.log("Sans la base");
