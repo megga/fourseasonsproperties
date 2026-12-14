@@ -6,7 +6,7 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
-    numero: "V2.13.0",
+    numero: "V2.12.0",
     date: "14 décembre 2026",
     changements: [
       ["Nouveauté", "La dictée dans les notes, sur l’ordinateur et sur l’iPhone : touchez le micro de la note et parlez. Le texte s’écrit à l’endroit du curseur pendant que vous parlez, puis il est remis au propre. Le bouton d’arrêt montre le temps écoulé, et la dictée n’a pas de limite de durée."],
