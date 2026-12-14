@@ -180,6 +180,8 @@ console.log("Le relais vers 4:30, sans coupure ni perte");
   prises[1].demarrer(); await videTout();
   await b.temps.avancer(9_900);
   cas("…et la session suivante attend aussi sa moitié", b.sessions === 2);
+  await b.temps.avancer(100);
+  cas("…puis elle est relayée à sa moitié à son tour (une troisième session)", b.sessions === 3 && prises.length === 3);
 }
 {
   const b = await aEcoute();

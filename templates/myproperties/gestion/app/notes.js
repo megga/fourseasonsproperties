@@ -235,7 +235,9 @@
   };
   function commencer(id, champ) {
     if (NOTES.ed && NOTES.ed.id === id) return;
-    terminer(true);
+    // L'écriture d'une autre note se ferme et l'écran se redessine aussitôt : son champ ne reste pas à l'écran pour
+    // recevoir ce que Greg tape dans la note qui s'ouvre (redessiner s'arrête sur un champ encore là).
+    terminer();
     // La note rouverte pendant que sa dictée se termine : l'écran reprend son écriture, avec le texte dicté (une seule
     // écriture par note tant que la dictée n'est pas finie).
     const reprise = repriseDictee(id);
@@ -672,7 +674,7 @@
     if (NOTES.panneau === "plus") return `<div class="n-pop" role="dialog" aria-label="Options" data-pour="${id}">
         <button type="button" class="n-ligne-m" data-a="n-epingler" data-v="${id}">${svg(P_EPINGLE, 16, 2)}${n.epinglee_le ? "Désépingler" : "Épingler"}</button>
         <button type="button" class="n-ligne-m" data-a="n-dupliquer" data-v="${id}">${IC.dupliquer}Dupliquer</button>
-        ${moteur ? `<button type="button" class="n-ligne-m" data-a="n-dicter" data-v="${id}">${IC.micro(16)}${DT.dicter}</button>` : ""}
+        ${moteur ? `<button type="button" class="n-ligne-m" data-a="n-dicter" data-v="${id}"${dicteeAilleurs() ? " disabled" : ""}>${IC.micro(16)}${DT.dicter}</button>` : ""}
         <button type="button" class="n-ligne-m" data-a="n-panneau" data-v="deplacer">${IC.versGroupe()}<span class="nom">Déplacer vers un groupe</span><span class="fin">${IC.chevron}</span></button>
         ${groupeDe(n) ? `<button type="button" class="n-ligne-m" data-a="n-g-retirer" data-v="${id}">${IC.horsGroupe()}Retirer du groupe</button>` : ""}
         <div class="n-trait"></div>
@@ -786,7 +788,7 @@
       ${groupeDe(n) ? `<button type="button" class="n-item" role="menuitem" data-a="n-g-retirer" data-v="${n.id}"><span>Retirer du groupe</span>${IC.horsGroupe(18)}</button>` : ""}` : ""}
       <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="rappel"><span>Rappel</span>${rappelDe(n) ? `<span class="fin">${esc(libelleNote(n))}</span>` : ctx ? svg(P_CLOCHE, 18, 2) : ""}</button>
       <button type="button" class="n-item" role="menuitem" data-a="n-dupliquer" data-v="${n.id}"><span>Dupliquer</span>${ctx ? svg(P_DUPLIQUER, 18, 2) : ""}</button>
-      ${moteur && !ctx ? `<button type="button" class="n-item" role="menuitem" data-a="n-dicter" data-v="${n.id}"><span>${DT.dicter}</span></button>` : ""}
+      ${moteur && !ctx ? `<button type="button" class="n-item" role="menuitem" data-a="n-dicter" data-v="${n.id}"${dicteeAilleurs() ? " disabled" : ""}><span>${DT.dicter}</span></button>` : ""}
       <div class="n-sep"></div>
       <button type="button" class="n-item rouge" role="menuitem" data-a="n-supprimer" data-v="${n.id}"><span>Supprimer</span>${ctx ? IC.corbeille(18) : ""}</button></div>`;
   function barreMentions() {
@@ -1041,6 +1043,14 @@
     if (!NOTES.ed || NOTES.ed.id !== id) { commencer(id); if (telephone()) { NOTES.ed.lecture = false; rendreCalqueTel(); } else redessiner(); }
     const ed = NOTES.ed, t = document.getElementById("n-texte");
     if (!t) return;
+    // La note rouverte pendant que sa dictée se termine : la case va au bout de la note, dans le texte d'après la
+    // dictée, que la mise au propre et la pose gardent.
+    if (dicteeDe(ed)) {
+      const dicte = joindreD(moteur.texteNet(), moteur.texteGris(), moteur.provisoire()), tout = DI.avant + regionD(dicte) + DI.apres;
+      DI.apres += !tout.trim() || /\n$/.test(tout) ? "[] " : "\n[] ";
+      sauverDictee(); t.value = ed.corps; dessinerDictee();
+      return;
+    }
     const pos = t.selectionStart ?? t.value.length, debut = t.value.lastIndexOf("\n", pos - 1) + 1;
     const ajout = t.value.slice(debut, pos).trim() || debut === pos && !t.value.slice(debut).trim() ? "[] " : "\n[] ";
     const ici = t.value.slice(debut).match(CASE) ? null : (t.value.slice(debut, pos).trim() ? null : debut);
@@ -1166,6 +1176,8 @@
   // L'écriture d'une note dont la dictée n'est pas finie, pour la rouvrir telle quelle (une note neuve rouverte est une
   // autre note neuve).
   function repriseDictee(id) { return moteur && moteur.occupe && DI.ed && id !== "neuve" && DI.ed.id === id ? DI.ed : null; }
+  // Une dictée qui se termine dans une autre note (fermée) : le micro et « Dicter » de celle-ci attendent, grisés.
+  const dicteeAilleurs = () => !!(moteur && moteur.occupe && !(DI.ed && NOTES.ed === DI.ed));
 
   function microHtml(id, tel) {
     if (!moteur) return "";
@@ -1246,6 +1258,7 @@
     if (DI.ed && NOTES.ed === DI.ed) return;
     const tel = telephone();
     document.querySelectorAll("[data-dictee-micro]").forEach((b) => { b.outerHTML = microHtml(NOTES.ed ? NOTES.ed.id : NOTES.choix, tel); });
+    document.querySelectorAll('.n-ligne-m[data-a="n-dicter"], .n-item[data-a="n-dicter"]').forEach((b) => { b.disabled = dicteeAilleurs(); });
   }
   function majDictee() {
     suivreDictee();
@@ -1279,7 +1292,9 @@
     ed.corps = DI.avant + regionD(final) + DI.apres;
     moteur.oublier(); DI.vu = "repos"; DI.ed = null;
     rendreChamp(ed, fin);
-    envoyer(ed);
+    // La note fermée entre-temps : son envoi est le dernier (celui de sa fermeture), elle retourne à la corbeille si
+    // elle y a été mise pendant la mise au propre (plan, section 5).
+    envoyer(ed, NOTES.ed !== ed);
     // La note fermée entre-temps : le texte part, sans toast (ni « Annuler » ni « Reprendre » n'auraient de note).
     if (NOTES.ed !== ed) return;
     DI.toastEd = ed;

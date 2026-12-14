@@ -411,6 +411,47 @@ try {
   await att(1600);
   cas("…et part au serveur, sans conflit montré à Greg", (await T.texteSrv(id)).includes("Dicté puis rouvert.") && await page.locator(".n-conflit").count() === 0);
 
+  // Une autre note ouverte en édition, puis la note de la dictée rouverte avant la pose : l'autre se ferme à l'écran,
+  // ce que Greg tape ne va dans aucune des deux, chacune garde son texte et son titre.
+  SOCLE.delaiPropre = 4000;
+  const titreA = (await T.texteSrv(id)).split("\n")[0], texteB = await T.texteSrv(idB);
+  await page.click('[data-a="n-dicter"]'); await T.attendreEcoute();
+  await T.ws(() => __ws.at(-1).fige("euh repris depuis une autre note"));
+  await page.click('[data-a="n-dicter-stop"]');
+  await page.waitForSelector(".n-dictee-place .n-puce-d", { timeout: 3000 });
+  await fermerRouvrir();
+  await page.click(`[data-carte="${idB}"] .n-titre`);
+  await page.evaluate((idB) => A["n-editer-carte"](idB), idB);
+  await att(200);
+  await page.click(`[data-carte="${id}"] .n-titre`);
+  await att(200);
+  const reprise = await page.evaluate(({ id, idB }) => ({ ed: ESPACE_NOTES.ed && ESPACE_NOTES.ed.id, champB: !!document.querySelector(`[data-carte="${idB}"] #n-texte, [data-carte="${idB}"] #n-titre`), vueA: !!document.querySelector(`[data-carte="${id}"] #n-dictee-vue`) }), { id, idB });
+  cas("note de la dictée rouverte depuis une autre note en édition : l'autre se ferme à l'écran, la dictée s'y montre", reprise.ed === id && !reprise.champB && reprise.vueA);
+  if (!(reprise.ed === id && !reprise.champB && reprise.vueA)) console.log("       " + JSON.stringify(reprise));
+  // Greg tape dans ce que l'écran montre de l'autre note (rien, si elle est bien fermée).
+  await page.evaluate((idB) => { for (const c of document.querySelectorAll(`[data-carte="${idB}"] #n-texte, [data-carte="${idB}"] #n-titre`)) { if (c.readOnly) continue; c.value += " Tapé dans l'autre note."; c.dispatchEvent(new Event("input", { bubbles: true })); } }, idB);
+  await page.waitForFunction(() => { const t = document.getElementById("n-texte"); return t && !t.hidden && t.value.includes("Repris depuis une autre note."); }, null, { timeout: 7000 }).catch(() => {});
+  await att(1600);
+  const apresA = await T.texteSrv(id), apresB = await T.texteSrv(idB), carteB = await page.evaluate((idB) => document.querySelector(`[data-carte="${idB}"]`).innerText, idB);
+  cas("…à la pose, le texte dicté va dans sa note, l'autre garde le sien, sur le serveur et à l'écran", apresA.includes("Repris depuis une autre note.") && !apresA.includes("Tapé dans l'autre note.") && apresB === texteB && !carteB.includes("Repris depuis une autre note."));
+  cas("…et la note de la dictée garde son titre", apresA.split("\n")[0] === titreA);
+  if (apresA.split("\n")[0] !== titreA || apresB !== texteB) console.log("       " + JSON.stringify({ apresA, apresB, titreA, texteB }));
+
+  // « Case à cocher » sur la note rouverte pendant sa mise au propre : la case reste après la pose.
+  SOCLE.delaiPropre = 3000;
+  await page.click('[data-a="n-dicter"]'); await T.attendreEcoute();
+  await T.ws(() => __ws.at(-1).fige("euh avec une case ensuite"));
+  await page.click('[data-a="n-dicter-stop"]');
+  await page.waitForSelector(".n-dictee-place .n-puce-d", { timeout: 3000 });
+  await fermerRouvrir();
+  await page.evaluate((id) => A["n-ajouter-case"](id), id);
+  cas("case ajoutée pendant la mise au propre : elle se montre au bout de la note", (await page.evaluate(() => (document.getElementById("n-dictee-vue") || {}).textContent || "")).endsWith("\n[] "));
+  await page.waitForFunction(() => { const t = document.getElementById("n-texte"); return t && !t.hidden && t.value.includes("Avec une case ensuite."); }, null, { timeout: 6000 }).catch(() => {});
+  await att(1600);
+  const avecCase = await T.texteSrv(id);
+  cas("…et elle reste après la pose, sur le serveur", /Avec une case ensuite\.\n\[\]$/.test(avecCase));
+  if (!/Avec une case ensuite\.\n\[\]$/.test(avecCase)) console.log("       " + JSON.stringify(avecCase.slice(-80)));
+
   // Une autre note ouverte pendant que la dictée de la première se termine : son micro attend, ce que Greg y écrit part.
   SOCLE.delaiPropre = 3000;
   await page.click('[data-a="n-dicter"]'); await T.attendreEcoute();
@@ -421,12 +462,16 @@ try {
   await page.click(`[data-carte="${idB}"] .n-titre`);
   await page.evaluate((idB) => A["n-editer-carte"](idB), idB);
   cas("une autre note ouverte pendant la mise au propre : son micro est grisé", await page.locator(`[data-carte="${idB}"] [data-dictee-micro]:disabled`).count() === 1);
+  await page.click(`[data-carte="${idB}"] [data-a="n-panneau"][data-v="plus"]`);
+  cas("…et « Dicter » de son menu Plus aussi", await page.locator('.n-pop [data-a="n-dicter"]:disabled').count() === 1);
   // Greg écrit 600 ms avant la fin de la mise au propre : son envoi est prévu 600 ms après.
   for (let i = 0; i < 60 && SOCLE.propres.at(-1) !== "euh dicté avant de changer de note"; i++) await att(50);
   const t0 = SOCLE.propreLe;
   await att(Math.max(0, t0 + 2400 - Date.now()));
   await page.evaluate(() => { const t = document.getElementById("n-texte"); t.value += " Écrit pendant la mise au propre."; t.dispatchEvent(new Event("input", { bubbles: true })); });
   cas("…et revient à « Dicter » quand la dictée de l'autre note est finie", await page.waitForFunction((idB) => { const b = document.querySelector(`[data-carte="${idB}"] [data-dictee-micro]`); return b && !b.disabled && b.getAttribute("aria-label") === "Dicter"; }, idB, { timeout: 6000 }).then(() => true, () => false));
+  cas("…comme « Dicter » de son menu Plus", await page.locator('.n-pop [data-a="n-dicter"]:not(:disabled)').count() === 1);
+  await page.click(`[data-carte="${idB}"] [data-a="n-panneau"][data-v="plus"]`);
   await att(Math.max(0, t0 + 5000 - Date.now()));
   cas("ce que Greg écrit dans l'autre note part au serveur (la dictée n'annule pas son envoi)", (await T.texteSrv(idB)).includes("Écrit pendant la mise au propre.") && (await T.texteSrv(id)).includes("Dicté avant de changer de note."));
 
@@ -499,6 +544,35 @@ try {
   await page.click(`#n-sections [data-carte="${id}"] .n-ouvrir`);
   cas("…et les clics de la gestion marchent ensuite", await page.waitForSelector("#n-tel-calque .n-page", { timeout: 4000 }).then(() => true, () => false));
   SOCLE.propre = "ok";
+
+  // Sur l'iPhone, une note fermée pendant sa mise au propre : « Dicter » du menu d'une autre note attend ; mise à la
+  // corbeille, elle y reste, avec le texte dicté (plan, section 5).
+  await page.click('#n-tel-calque [data-a="n-fermer"]').catch(() => {});
+  await page.waitForFunction(() => !document.querySelector("#n-tel-calque .n-page"), null, { timeout: 4000 }).catch(() => {});
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await att(400);
+  await page.click(`[data-carte="${id}"] .n-titre`);
+  await page.waitForSelector(`[data-carte="${id}"] .n-outils`);
+  SOCLE.delaiPropre = 4000;
+  await page.click('[data-a="n-dicter"]'); await T.attendreEcoute();
+  await T.ws(() => __ws.at(-1).fige("euh dicté avant la corbeille"));
+  await page.click('[data-a="n-dicter-stop"]');
+  await page.waitForSelector(".n-dictee-place .n-puce-d", { timeout: 3000 });
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await att(300);
+  await page.click(`#n-sections [data-carte="${idB}"] .n-ouvrir`);
+  await page.waitForSelector("#n-tel-calque .n-page");
+  await page.click('#n-tel-calque [data-a="n-menu"]');
+  cas("iPhone : « Dicter » du menu d'une autre note est grisé pendant la mise au propre", await page.locator('.n-menu [data-a="n-dicter"]:disabled').count() === 1);
+  await page.click(".n-menu-fond");
+  await page.click('#n-tel-calque [data-a="n-fermer"]');
+  await page.waitForFunction(() => !document.querySelector("#n-tel-calque .n-page"), null, { timeout: 4000 }).catch(() => {});
+  await page.evaluate((id) => A["n-supprimer"](id), id);
+  SOCLE.delaiPropre = 0;
+  await att(5000);
+  const jetee = (await T.api("GET", "/notes?corbeille=1")).notes.find((n) => n.id === id);
+  cas("iPhone : la note mise à la corbeille pendant sa mise au propre y reste, avec le texte dicté", !!jetee && jetee.texte.includes("Dicté avant la corbeille.") && !(await T.api("GET", "/notes")).notes.some((n) => n.id === id));
+  if (!jetee) console.log("       la note n'est plus à la corbeille");
   await ctxB.close();
 
   /* ─── L'iPhone ─── */

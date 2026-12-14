@@ -512,6 +512,7 @@ body.n-glisse-en-cours,body.n-glisse-en-cours *{user-select:none;-webkit-user-se
 /* La dictée (toile « Notes, la dictée », 14.12.2026) : le micro de la barre, le minuteur de l'écoute, la vue du texte
    dicté (le provisoire en gris), la puce de la mise au propre, le choix après un échec. */
 .n-micro:disabled{cursor:default;color:#b3aea6}
+.n-ligne-m[data-a="n-dicter"]:disabled,.n-item[data-a="n-dicter"]:disabled{cursor:default;color:#b3aea6;background:none}
 .n-micro[aria-busy="true"]{color:#6b6b79}
 .n-micro.bloque{color:var(--rouge)}
 .n-micro-on{height:32px;padding:0 10px 0 8px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:8px;background:var(--rouge-fond);color:var(--rouge);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
