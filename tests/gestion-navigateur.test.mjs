@@ -1552,6 +1552,7 @@ try {
   await page.waitForFunction((id) => document.querySelector(`[data-carte="${id}"]`)?.textContent.includes("dit par un visiteur"), nVisiteur.note.id, { timeout: 5000 });
   cas("une note d'auteur visiteur ne porte pas la marque d'Alix", (await page.locator(`[data-carte="${nVisiteur.note.id}"] .n-p-alix`).count()) === 0);
   await appelNotes("POST", `/notes/${nVisiteur.note.id}/corbeille`);
+  await appelNotes("DELETE", `/notes/${nVisiteur.note.id}`);
   await avancerNote(nAilleurs.note.id, "INSERT INTO notes_ajouts (note, texte, cle, cree_le, rev) VALUES (?1, 'Les plans arrivent jeudi.', 'essai-ajout', '2026-12-14T00:01:00Z', (SELECT n FROM notes_sequence WHERE id = 1))");
   await D1.prepare("UPDATE notes SET rev = (SELECT n FROM notes_sequence WHERE id = 1) WHERE id = ?1").bind(nAilleurs.note.id).run();
   await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"] .n-ajout`, { timeout: 5000 });
