@@ -802,7 +802,7 @@ img {
   position: relative;
 }
 
-.mb-cadenas-pose .mb-chiffres {
+.mb-avec-cadenas .mb-chiffres {
   padding-right: 30px;
 }
 
@@ -1380,7 +1380,7 @@ img {
     letter-spacing: .02em;
     white-space: nowrap;
   }
-  .mb-cadenas-pose .mb-chiffres {
+  .mb-avec-cadenas .mb-chiffres {
     padding-right: 36px;
   }
   .mb-cadenas {
@@ -1516,7 +1516,7 @@ img {
     left: max(16px, 2vw, env(safe-area-inset-left, 0px));
   }
   /* Sans chiffres, le prix est en bas de la carte : il laisse la place du cadenas. */
-  .mb-cadenas-pose .mb-corps:not(:has(.mb-chiffres li)) .mb-ligne {
+  .mb-avec-cadenas .mb-corps:not(:has(.mb-chiffres li)) .mb-ligne {
     padding-right: 36px;
   }
   /* Les deux cartes d'une rangée en sous-grille : une ligne pour les photos, une pour les textes, à la hauteur du
