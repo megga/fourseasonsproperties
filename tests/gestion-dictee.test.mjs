@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 const GESTION = path.join(RACINE, "templates", "myproperties", "gestion");
-const { dicteeRoute, relevantDeLaDictee, borner, motsCles, oublierBiens, MAX_MOTS, MAX_CARACTERES_MOTS } = await import(pathToFileURL(path.join(GESTION, "dictee.mjs")));
+const { dicteeRoute, relevantDeLaDictee, borner, motsCles, lieuxDu, oublierBiens, MAX_MOTS, MAX_CARACTERES_MOTS } = await import(pathToFileURL(path.join(GESTION, "dictee.mjs")));
 const { base, oublierBase } = await import(pathToFileURL(path.join(GESTION, "recherches-d1.mjs")));
 const { CHEMIN_DONNEES } = await import(pathToFileURL(path.join(GESTION, "depot.mjs")));
 const { fauxD1, fauxGithub } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
@@ -119,6 +119,12 @@ cas(`bornés : ${MAX_MOTS} au plus, ${MAX_CARACTERES_MOTS} caractères en tout, 
 const cent = borner(Array.from({ length: 300 }, (_, i) => `m${i}`));
 cas("100 termes au plus même courts", cent.length === 100 && cent[0] === "m0");
 cas("un terme trop long est sauté, le suivant gardé", JSON.stringify(borner(["x".repeat(51), "un deux trois quatre cinq six", "ok"])) === '["ok"]');
+// Les lieux d'un bien (Julien, 14.12.2026) : sa commune, son quartier, sa rue, sans numéro ni code postal.
+cas("les lieux d'un bien : commune, quartier, rue, sans numéro ni code postal",
+  JSON.stringify(lieuxDu({ localite: "Genève", adresse: "Florissant, 1206 Genève" })) === '["Genève","Florissant","Genève"]'
+  && JSON.stringify(lieuxDu({ localite: "Chêne-Bougeries", adresse: "route de Chêne 124, 1224 Chêne-Bougeries" })) === '["Chêne-Bougeries","route de Chêne","Chêne-Bougeries"]'
+  && JSON.stringify(lieuxDu({ adresse: "12 rue du Rhône 3bis, 1204 Genève" })) === '["rue du Rhône","Genève"]'
+  && JSON.stringify(lieuxDu({ localite: "Cologny" })) === '["Cologny"]' && lieuxDu({}).length === 0);
 cas("un nom sans lettre latine est gardé, ses doublons retirés", JSON.stringify(borner(["Иван Петров", "иван петров", "محمد علي"])) === '["Иван Петров","محمد علي"]');
 // Un tiers de la liste réservé aux communes (Julien, 14.12.2026) : 150 clients ne les chassent plus.
 for (let k = 0; k < 150; k++) poser("zoe-part", `Prénom${k}`, `Nom${k}`, [`Commune${k}`]);

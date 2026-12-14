@@ -203,7 +203,7 @@ const longueur = (termes) => termes.reduce((n, t) => n + [...t].length, 0);
 // et ce que les clients laissent revient aux communes.
 const PART_COMMUNES = { mots: Math.floor(MAX_MOTS / 3), caracteres: Math.floor(MAX_CARACTERES_MOTS / 3) };
 
-/** Les mots-clés du courtier connecté : ses clients, les communes de ses biens, celles de ses recherches. */
+/** Les mots-clés du courtier connecté : ses clients, les lieux de ses biens (commune, quartier, rue), les communes de ses recherches. */
 export async function motsCles(env, config, session, github) {
   const borne = (p) => { let t; return Promise.race([p, new Promise((ok) => { t = setTimeout(ok, DELAI_MOTS, []); })]).finally(() => clearTimeout(t)); };
   const [recherches, communesBiens] = await Promise.all([borne(recherchesDe(env, session.courtier)), borne(communesDesBiens(config, github, session.courtier))]);
@@ -241,6 +241,13 @@ async function recherchesDe(env, courtier) {
 let biens = { quand: 0, par: null };
 export const oublierBiens = () => { biens = { quand: 0, par: null }; };
 
+// Les lieux d'un bien : sa commune, puis les morceaux de son adresse (quartier, rue), sans les numéros ni le code postal
+// (Julien, 14.12.2026 : « route de Floris » pour Florissant). « Florissant, 1206 Genève » donne Florissant et Genève.
+export function lieuxDu(a) {
+  const morceaux = String(a?.adresse || "").split(",").map((m) => m.replace(/\b\d+\w*/gu, " ").replace(/\s+/g, " ").trim());
+  return [a?.localite, ...morceaux].filter((m) => typeof m === "string" && /\p{L}/u.test(m)).map((m) => m.trim());
+}
+
 async function communesDesBiens(config, github, courtier) {
   try {
     if (!biens.par || Date.now() - biens.quand > DUREE_BIENS) {
@@ -248,9 +255,9 @@ async function communesDesBiens(config, github, courtier) {
       const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
       const par = new Map();
       for (const a of [...(donnees.annonces || []), ...(donnees.masquees || [])]) {
-        if (!a?.courtier || !a.localite) continue;
+        if (!a?.courtier) continue;
         if (!par.has(a.courtier)) par.set(a.courtier, []);
-        par.get(a.courtier).push(a.localite);
+        par.get(a.courtier).push(...lieuxDu(a));
       }
       biens = { quand: Date.now(), par };
     }
