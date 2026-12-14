@@ -259,18 +259,37 @@ def biens_par_photo():
     return len(cartes)
 
 
+# Les chiffres d'une carte (Julien, 14.12.2026 : des cartes presque vides). Le détail au nom exact d'abord ; sinon son
+# autre nom (« Surface de la parcelle » pour le terrain) ; sinon le chiffre clé que la gestion pose pour la fiche
+# (annonce["cles"] : surface, chambres, salles de bains, parkings). Un nombre de pièces ne garde que son chiffre
+# (« 4 chambres et un bureau » → « 4 »).
+AUTRES_NOMS = {"Surface du terrain": ("Surface de la parcelle",)}
+RANG_CLE = {"Surface habitable": 0, "Chambres": 1, "Salles de bains": 2, "Parkings": 3}
+VIDE = ("", "0", "\u2014", "\u2013")
+
+
 def valeur(annonce, cle, langue):
-    """La valeur d'un détail (« Chambres »…), en anglais si la traduction en porte une."""
-    for i, (k, v) in enumerate(annonce["details"]):
-        if k != cle:
-            continue
-        if langue == "en":
-            en = (annonce.get("en", {}).get("details") or [])
-            if i < len(en) and en[i]:
-                v = en[i]
-        v = FICHE.nombre(v).strip()
-        return None if v in ("", "\u2014", "\u2013") else v
-    return None
+    """La valeur d'un chiffre de la carte (« Chambres »…), en anglais si la traduction en porte une, ou None."""
+    def propre(v):
+        v = FICHE.nombre(str(v or "")).strip()
+        if cle != "Surface habitable" and cle != "Surface du terrain":
+            m = re.match(r"\d+", v)
+            v = m.group(0) if m else v
+        return None if v in VIDE else v
+
+    en = annonce.get("en", {}) if langue == "en" else {}
+    for nom in (cle, *AUTRES_NOMS.get(cle, ())):
+        for i, (k, v) in enumerate(annonce["details"]):
+            if k != nom:
+                continue
+            traduits = en.get("details") or []
+            if i < len(traduits) and traduits[i]:
+                v = traduits[i]
+            if (v := propre(v)) is not None:
+                return v
+    rang = RANG_CLE.get(cle)
+    cles = en.get("cles") or annonce.get("cles") or []
+    return propre(cles[rang]) if rang is not None and rang < len(cles) else None
 
 
 def lieu(annonce):

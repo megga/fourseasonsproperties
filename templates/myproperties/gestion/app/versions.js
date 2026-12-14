@@ -6,6 +6,14 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.10.3",
+    date: "14 décembre 2026",
+    changements: [
+      ["Fix", "Sur le site de Genève, 18 cartes étaient presque vides : la surface, les chambres, les salles de bains ou le terrain manquaient. La carte reprend aussi les chiffres clés de la fiche et la surface de la parcelle, et dix annonces ont reçu les chiffres que donnaient leur description ou leur plaquette."],
+      ["Fix", "Une carte affichait « 4 chambres et un bureau » en entier, ou « 0 m² terrain » : elle affiche « 4 » chambres, et rien quand le chiffre vaut zéro."],
+    ],
+  },
+  {
     numero: "V2.10.2",
     date: "14 décembre 2026",
     changements: [
