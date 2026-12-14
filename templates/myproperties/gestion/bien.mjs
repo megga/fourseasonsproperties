@@ -7,7 +7,7 @@
 // anglaises qui comptent les biens (resumesAnglais). Une valeur nulle retire la ligne.
 //
 // Importé par gestion/serveur.mjs, jamais servi.
-import { CATEGORIES, resumesAnglais } from "./annonces.mjs";
+import { CATEGORIES, etageAnglais, etageDe, libelleEtage, resumesAnglais } from "./annonces.mjs";
 import { erreurCommune, facetteCommune, slugCommune, trouverCommune } from "./communes.mjs";
 
 const NOMBRES = {
@@ -19,7 +19,7 @@ const NOMBRES = {
   parkings: { libelle: "Parkings", max: 500, cle: 3 },
 };
 // L'ordre des lignes à la création (annonces.mjs) : une ligne nouvelle s'y range.
-const ORDRE = ["Type", "Quartier", "Référence", "Pièces", "Chambres", "Salles de bains", "Surface habitable", "Surface du terrain", "Parkings"];
+const ORDRE = ["Type", "Quartier", "Référence", "Pièces", "Chambres", "Salles de bains", "Surface habitable", "Surface du terrain", "Étage", "Étages", "Parkings"];
 const PARKINGS_DETAILLES = ["Parkings intérieurs", "Parkings extérieurs"];
 const SITES_A_QUARTIER = ["dubai", "marbella"];
 
@@ -89,6 +89,17 @@ export function appliquerBien(donnees, annonce, champs) {
     }
     poser(annonce, n.libelle, fr, en);
     if (n.cle != null) cle(annonce, n.cle, fr, en);
+  }
+
+  // L'étage, du texte (« 4ᵉ et 5ᵉ ») : une ligne « Étage », ou « Étages » pour un duplex ; vide, la ligne part.
+  if ("etage" in champs) {
+    const t = champs.etage == null || champs.etage === "" ? null : etageDe(champs.etage);
+    if (champs.etage && !t) erreurs.push("L'étage fait 60 caractères au plus.");
+    else {
+      poser(annonce, "Étage", null);
+      poser(annonce, "Étages", null);
+      if (t) poser(annonce, libelleEtage(t), t, etageAnglais(t));
+    }
   }
 
   if ("categorie" in champs) {

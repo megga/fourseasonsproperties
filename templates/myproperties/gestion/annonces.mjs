@@ -67,6 +67,24 @@ const entier = (v) => {
 };
 const milliers = (n, sep) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 
+// L'étage, écrit comme Greg l'écrit : « 4 », « 4 et 5 », « 4ᵉ et 5ᵉ », « Rez-de-chaussée » (Greg, 14.12.2026 :
+// un duplex au 4ᵉ et au 5ᵉ). Du texte, pas un nombre : rien ne refuse « 4 et 5 ». Deux étages font la ligne « Étages ».
+export const etageDe = (v) => propre(v, 60);
+export const libelleEtage = (t) => (/\d\D+\d|(^|\s)et(\s|$)/i.test(t) ? "Étages" : "Étage");
+/** L'étage en anglais : « 4ᵉ et 5ᵉ » → « 4th and 5th », « Rez-de-chaussée » → « Ground floor ». */
+export function etageAnglais(t) {
+  const rang = (n) => n + (/1[123]$/.test(n) ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n.slice(-1)] || "th");
+  const en = t
+    .replace(/rez[- ]de[- ]chauss[ée]e\s+sup[ée]rieur/gi, "upper ground floor")
+    .replace(/rez[- ]de[- ]chauss[ée]e\s+inf[ée]rieur/gi, "lower ground floor")
+    .replace(/rez[- ]de[- ]chauss[ée]e/gi, "ground floor")
+    .replace(/sous[- ]sol/gi, "basement")
+    .replace(/(\d+)\s*(?:ᵉʳ|ʳᵉ|ᵉ|ème|eme|ère|ere|er|re|e|è)(?![a-zà-ÿ])/gi, (_, n) => rang(n))
+    .replace(/(^|\s)étage(s?)(?=\s|$|[,.])/gi, "$1floor$2")
+    .replace(/(^|\s)et(?=\s|$)/gi, "$1and");
+  return /^[A-ZÀ-Ý]/.test(t) ? en.charAt(0).toUpperCase() + en.slice(1) : en;
+}
+
 // ─── Créer ───────────────────────────────────────────────────────
 
 /**
@@ -78,6 +96,7 @@ const milliers = (n, sep) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
  *   transaction   « vente » ou « location »
  *   prix          {montant, devise[, periode]} ou {surDemande: true}
  *   surface, terrain, pieces, chambres, sdb, parkings   entiers, facultatifs
+ *   etage         texte, facultatif : « 4 », « 4ᵉ et 5ᵉ »
  *   equipements   pictogrammes d'EQUIPEMENTS, facultatif
  *   quartier      facultatif : le quartier ou la résidence ; les sites de
  *                 Marbella et de Dubaï le montrent à la place de l'adresse
@@ -124,6 +143,8 @@ export function creerAnnonce(donnees, champs, session) {
     nombres[k] = entier(champs[k]);
     if (Number.isNaN(nombres[k])) erreurs.push(`« ${k} » doit être un nombre entier.`);
   }
+  const etage = champs.etage == null || champs.etage === "" ? null : etageDe(champs.etage);
+  if (champs.etage && !etage) erreurs.push("L'étage fait 60 caractères au plus.");
   const equipements = Array.isArray(champs.equipements) ? [...new Set(champs.equipements)] : [];
   if (equipements.some((e) => !EQUIPEMENTS.includes(e))) erreurs.push(`Équipement inconnu : choisissez parmi ${EQUIPEMENTS.join(", ")}.`);
   const quartier = propre(champs.quartier, 80);
@@ -149,6 +170,7 @@ export function creerAnnonce(donnees, champs, session) {
     nombres.sdb != null && ["Salles de bains", String(nombres.sdb), String(nombres.sdb)],
     nombres.surface != null && ["Surface habitable", m2(nombres.surface, "’"), m2(nombres.surface, ",")],
     nombres.terrain != null && ["Surface du terrain", m2(nombres.terrain, "’"), m2(nombres.terrain, ",")],
+    etage && [libelleEtage(etage), etage, etageAnglais(etage)],
     nombres.parkings != null && ["Parkings", String(nombres.parkings), String(nombres.parkings)],
   ].filter(Boolean);
   const cle = (n, f = String) => (n == null ? "—" : f(n));

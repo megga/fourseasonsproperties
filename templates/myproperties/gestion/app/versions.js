@@ -12,6 +12,7 @@ const VERSIONS = [
       ["Nouveauté", "Dans la fiche d’un client, chaque note a son menu « … » : Épingler, Rappel, Supprimer. Supprimer l’efface aussi de Notes. Une note qui parle de deux clients quitte seulement la fiche de celui-ci."],
       ["Nouveauté", "Dans Notes, une note liée à un client se retire avec « Retirer de Notes » : elle reste dans la fiche du client, avec son rappel WhatsApp."],
       ["Amélioration", "Les notes de la fiche d’un client se rangent de la plus récente à la plus ancienne, les épinglées d’abord. « Notes de la fiche » n’est plus forcée en tête."],
+      ["Nouveauté", "Un champ « Étage » dans « Le bien », à la création et dans « Modifier » : « 4 », « 4 et 5 » ou « 4ᵉ et 5ᵉ » pour un duplex s’enregistrent tels quels. Deux étages font la ligne « Étages » sur la fiche, traduite en anglais (« 4th and 5th »)."],
     ],
   },
   {
