@@ -1289,6 +1289,15 @@ try {
   await page.click(".acces-barre .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="alpha"]');
   const alpha = await nomsAcces();
   cas("Accès : « Ordre alphabétique », les révoqués en bas", alpha.slice(0, actifs.length).join("|") === [...actifs].sort((a, b) => a.localeCompare(b, "fr")).join("|"));
+  // La dernière connexion d'abord, sur l'un des trois sites (Greg, 14.12.2026) ; jamais connecté, après. Les accès
+  // d'essai ne se sont jamais connectés : la dernière connexion est posée ici, sauf pour le premier par l'alphabet.
+  const connectes = await page.evaluate(() => { const l = ACCES.donnees.personnes.filter((p) => p.etat === "active").sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+    l.forEach((p, i) => { p.derniere = i ? 1_800_000_000 + i * 60 : null; }); return l.slice(1).reverse().map((p) => p.nom).concat(l[0].nom); });
+  await page.click(".acces-barre .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="connexion"]');
+  const parConnexion = await page.evaluate(() => [...document.querySelectorAll("#vue .rech-item .rech-nom")].map((x) => ACCES.donnees.personnes.find((p) => p.nom === x.textContent))
+    .filter((p) => p.etat === "active").map((p) => p.derniere || 0));
+  cas("Accès : « Dernière connexion », la plus récente en tête, jamais connecté après", parConnexion.length === actifs.length && parConnexion.every((t, i) => i === 0 || parConnexion[i - 1] >= t)
+    && (await nomsAcces()).slice(0, actifs.length).join("|") === connectes.join("|"));
   await page.click(".acces-barre .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="recent"]');
   // Couper le mot de passe commun de Marbella (fermé plus haut) : confirmé d'abord.
   await page.click('[data-a="acces-commun"][data-k="marbella"][data-v="non"]');

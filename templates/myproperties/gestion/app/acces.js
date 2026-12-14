@@ -60,18 +60,20 @@ function vueAcces() {
   const commun = fermes.map(([s, nom]) => `<div class="site-reglage"><div class="site-nom"><b>${nom}</b>${d.commun[s] === false && !actif(s) ? `<span class="sous">Aucun accès actif</span>` : ""}</div>
     <div class="choix-groupe" role="group" aria-label="Mot de passe commun de ${nom}">${[["oui", "Actif"], ["non", "Coupé"]].map(([k, l]) => `<button type="button" data-a="acces-commun" data-k="${s}" data-v="${k}" aria-pressed="${(d.commun[s] !== false ? "oui" : "non") === k}">${l}</button>`).join("")}</div></div>`).join("");
   const tri = d.personnes.length > 1 ? `<div class="contacts-barre acces-barre"><button type="button" class="btn btn-blanc contacts-trier" data-a="acces-trier">Trier</button>
-    <select id="acces-tri" class="contacts-tri" aria-label="Trier">${options(ACCES.tri, TRIS_CONTACTS)}</select></div>` : "";
+    <select id="acces-tri" class="contacts-tri" aria-label="Trier">${options(ACCES.tri, TRIS_ACCES)}</select></div>` : "";
   return `${tete}${alerte}${tri}${lignes || (alerte ? "" : `<div class="vide">Aucun accès.</div>`)}
     ${commun ? `<div class="section">Mot de passe commun</div>${commun}` : ""}`;
 }
 
 // Le tri des accès (Greg, vocal du 10.12.2026), comme celui des clients : le dernier accès créé d'abord, ou l'ordre
 // alphabétique ; à côté de la liste, ou dans la feuille « Trier » sur téléphone. Les accès révoqués ou expirés restent
-// en bas. Un accès créé avant que la date de création soit gardée passe après les autres.
+// en bas. Un accès créé avant que la date de création soit gardée passe après les autres. La dernière connexion, sur
+// l'un des trois sites, d'abord (Greg, 14.12.2026) : qui ne s'est jamais connecté passe après.
+const TRIS_ACCES = [...TRIS_CONTACTS.slice(0, 1), ["connexion", "Dernière connexion"], ...TRIS_CONTACTS.slice(1)];
 function accesTries() {
   const actif = (p) => (p.etat === "active" ? 0 : 1), parNom = (a, b) => a.nom.localeCompare(b.nom, "fr");
-  return [...ACCES.donnees.personnes].sort((a, b) => actif(a) - actif(b)
-    || (ACCES.tri === "recent" ? (b.cree || 0) - (a.cree || 0) || parNom(a, b) : parNom(a, b)));
+  const ordre = { recent: (a, b) => (b.cree || 0) - (a.cree || 0), connexion: (a, b) => (b.derniere || 0) - (a.derniere || 0) }[ACCES.tri];
+  return [...ACCES.donnees.personnes].sort((a, b) => actif(a) - actif(b) || (ordre ? ordre(a, b) : 0) || parNom(a, b));
 }
 const afficherAcces = () => `Afficher ${pluriel(ACCES.donnees?.personnes.length || 0, "accès", "accès")}`;
 document.addEventListener("change", (ev) => {
@@ -284,7 +286,7 @@ Object.assign(A, {
       if (regles.length) await envoyerFlous(regles);
     }, () => { ACCES.nouveau = null; fermer(); rendreGarder(); toast("Accès enregistrés."); relireCles(); });
   },
-  "acces-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="at-tri" aria-label="Trier">${options(ACCES.tri, TRIS_CONTACTS)}</select></div>`,
+  "acces-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="at-tri" aria-label="Trier">${options(ACCES.tri, TRIS_ACCES)}</select></div>`,
     pied: `<button type="button" class="btn" data-a="fermer">${afficherAcces()}</button>` }),
   "acces-deplier": (v) => { ACCES.ouvert = ACCES.ouvert === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
   "acces-form": (v) => {

@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.10.2",
+    date: "14 décembre 2026",
+    changements: [
+      ["Amélioration", "Dans « Accès », un tri de plus : « Dernière connexion » met en tête la personne qui s’est connectée le plus récemment, sur l’un des trois sites."],
+    ],
+  },
+  {
     numero: "V2.10.1",
     date: "14 décembre 2026",
     changements: [
