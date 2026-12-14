@@ -128,6 +128,8 @@ const API = (() => {
     // L'espace Notes (gestion/notes.mjs) : la liste, la corbeille, la relecture des changements, l'écriture, le rappel.
     notes: () => appeler("GET", "/notes"),
     notesCorbeille: () => appeler("GET", "/notes?corbeille=1"),
+    // Les notes liées à un bien ou à un client : le panneau Notes de sa fiche (notes-fiches.js).
+    notesDe: (genre, cible) => appeler("GET", "/notes?" + (genre === "bien" ? "bien=" : "client=") + encodeURIComponent(cible)),
     notesDepuis: (rev) => appeler("GET", "/notes?depuis=" + encodeURIComponent(rev)),
     creerNote: (corps, garder) => appeler("POST", "/notes", corps, undefined, garder),
     modifierNote: (id, corps, garder) => appeler("PUT", note(id), corps, undefined, garder),

@@ -16,8 +16,8 @@
 //
 //   GET    /api/gestion/clients                         les recherches visibles (avec les biens qui
 //                                                       leur correspondent) et le privé des biens
-//   POST   /api/gestion/clients/recherches               {client, criteres, suivi, notes} → une recherche
-//   PUT    /api/gestion/clients/recherches/<id>          les champs donnés remplacent les anciens
+//   POST   /api/gestion/clients/recherches               {client, criteres, suivi, notes?} → une recherche
+//   PUT    /api/gestion/clients/recherches/<id>          les champs donnés remplacent les anciens ; notes : voir plus bas
 //   DELETE /api/gestion/clients/recherches/<id>          (et ses envois ; les liens des notes se détachent)
 //   GET    /api/gestion/clients/recherches/<id>/biens    les biens qui lui correspondent
 //   POST   /api/gestion/clients/recherches/<id>/envois   {reference | slug, date?, retour?} un bien envoyé au client
@@ -29,6 +29,14 @@
 // biens[<slug>].pieces = [{ fichier, titre, type, poids, date }], leurs octets dans R2 sous « interne/<slug>/<fichier> »
 // (jamais servi : le worker des sites refuse tout nom avec « / »). GET …/prive les rend, avec leur libellé (« genre ») ;
 // Alix ne les voit pas, ni là ni dans GET /clients.
+//
+// « notes » (l'ancien champ Notes de la fiche, étape 2 de l'espace Notes) passe dans les notes (gestion/notes-d1.mjs),
+// après l'écriture de la recherche. Depuis la gestion, il remplace le texte de la note de la fiche (f + id de la
+// recherche), sans version ; il la crée si elle manque ; vide, il la met à la corbeille. Depuis Alix, un texte non vide
+// crée une nouvelle note liée au client, origine whatsapp_texte, auteur alix, sans toucher la fiche ; le même texte
+// rejoué sur la même recherche rend la note déjà créée (clé dérivée du texte, en attendant la clé wamid de l'étape 3).
+// 10 000 caractères au plus : 400 au-delà, avant toute écriture. La note appartient au compte de la recherche. La
+// recherche rendue est relue après la note : son « notes » est la copie de la note de la fiche.
 //
 // Les droits : un courtier voit ses recherches, un admin toutes ; le privé d'un
 // bien suit les droits sur le bien (peutModifier).
@@ -46,7 +54,7 @@ import { RENOMMES, reprendreAnciens } from "./renommes.mjs";
 import { TYPES_DOCUMENT } from "./annonces.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
 import { base, compter, creer, lireUne, lister, noterEnvoi, noterRetour, remplacer, supprimer } from "./recherches-d1.mjs";
-import { detacher } from "./notes-d1.mjs";
+import { MAX_TEXTE, baseNotes, creer as creerNote, detacher, ecrireFiche, nouvelId as nouvelIdNote } from "./notes-d1.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
 const MAX_RECHERCHES = 500; // par courtier
@@ -243,10 +251,11 @@ function suiviDe(brut) {
   return { statut: choix(o.statut, STATUTS) || "active", dernierContact: date(o.dernierContact), relance: date(o.relance) };
 }
 
-/** Une recherche complète à partir de l'ancienne (ou rien) et des champs reçus. */
+/** Une recherche complète à partir de l'ancienne (ou rien) et des champs reçus. notes : le texte reçu, nettoyé, à
+ *  écrire dans les notes (ecrireNotes), ou null sans champ notes ; la recherche garde les siennes (la copie). */
 export function recherche(avant, corps, session) {
   const erreurs = [];
-  const r = avant ? structuredClone(avant) : { id: nouvelId(), courtier: session.courtier, cree: new Date().toISOString() };
+  const r = avant ? structuredClone(avant) : { id: nouvelId(), courtier: session.courtier, cree: new Date().toISOString(), notes: "" };
   if (!avant || "client" in corps) {
     const { c, erreurs: e } = clientDe({ ...(avant?.client || {}), ...(corps.client || {}) });
     r.client = c;
@@ -258,16 +267,38 @@ export function recherche(avant, corps, session) {
     erreurs.push(...e);
   }
   if (!avant || "suivi" in corps) r.suivi = suiviDe({ ...(avant?.suivi || {}), ...(corps.suivi || {}) });
-  if (!avant || "notes" in corps) {
-    const notes = String(corps.notes ?? "").trim(), deja = String(avant?.notes ?? "").trim();
-    // Alix ajoute ce que le client a dit à la suite des notes de Greg, sans les remplacer ni les couper.
-    if (session.via === "alix" && deja) {
-      r.notes = deja.includes(notes) ? deja : `${deja}\n${notes}`;
-      if (r.notes.length > 2000) erreurs.push("Les notes dépasseraient 2 000 caractères : rien n'est ajouté.");
-    } else r.notes = notes.slice(0, 2000);
+  let notes = null;
+  if ("notes" in corps) {
+    notes = String(corps.notes ?? "").trim();
+    // La limite des notes, comptée comme la base la compte : en caractères (gestion/notes.mjs).
+    if ([...notes].length > MAX_TEXTE) erreurs.push("La note dépasse 10 000 caractères.");
   }
   r.modifie = new Date().toISOString();
-  return { r, erreurs };
+  return { r, erreurs, notes };
+}
+
+// L'empreinte d'un texte (SHA-256, en hexadécimal) : la clé d'une note d'Alix rejouée.
+async function empreinte(t) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return Array.from(new Uint8Array(h), (o) => o.toString(16).padStart(2, "0")).join("");
+}
+
+/** Le champ notes d'une recherche écrite, dans les notes (voir l'en-tête). r : la recherche telle que rangée. */
+async function ecrireNotes(env, r, notes, session) {
+  if (notes == null) return;
+  const db = await baseNotes(env);
+  if (session.via !== "alix") {
+    await ecrireFiche(db, { recherche: r, texte: notes, par: session.courtier });
+    return;
+  }
+  // Alix n'efface rien : un texte vide ne fait rien.
+  if (!notes) return;
+  await creerNote(db, {
+    id: nouvelIdNote(), courtier: r.courtier, texte: notes, liens: [{ genre: "client", cible: r.id }], epinglee: false,
+    origine: "whatsapp_texte", auteur: "alix", rappel: null, maintenant: new Date().toISOString(),
+    // Rangée sous le compte, comme les clés de gestion/notes.mjs.
+    cle: `${r.courtier}:fiche-alix:${r.id}:${await empreinte(notes)}`,
+  });
 }
 
 /** Une recherche rangée avant la base (R2), dans la forme d'aujourd'hui, pour la reprise. */
@@ -369,11 +400,12 @@ async function routes(request, env, route, config, session, github) {
 
   if (route === "/clients/recherches" && methode === "POST") {
     const corps = await corpsJson();
-    const { r, erreurs } = recherche(null, corps, session);
+    const { r, erreurs, notes } = recherche(null, corps, session);
     if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
     const base = await db();
     if (await compter(base, session.courtier) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
     await creer(base, r);
+    await ecrireNotes(env, r, notes, session);
     return json({ recherche: avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
   }
 
@@ -405,9 +437,10 @@ async function routes(request, env, route, config, session, github) {
     if (!suite && methode === "PUT") {
       // Depuis la recherche lue, sans les champs que la correspondance en déduit : sinon une piscine, une vue ou un
       // « pas mitoyen » retirés des listes y reviendraient (relecture du 22.11.2026).
-      const { r, erreurs } = recherche(lue, await corpsJson(), session);
+      const { r, erreurs, notes } = recherche(lue, await corpsJson(), session);
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       await remplacer(base, r);
+      await ecrireNotes(env, r, notes, session);
       return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
     }
     if (!suite && methode === "DELETE") {

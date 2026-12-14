@@ -14,7 +14,9 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash, signer } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { ajouter, baseNotes, oublierBaseNotes } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
+const { ajouter, baseNotes, creer: creerNote, ecartsFiche, ecrireFiche, oublierBaseNotes } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
+const { base: baseRecherches, oublierBase } = await import(pathToFileURL(path.join(SITE, "gestion", "recherches-d1.mjs")));
+const { reprise: repriseR2 } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
 const { fauxD1, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const ORIGINE = "https://gestion.fourseasonsproperties.ch";
@@ -42,6 +44,12 @@ async function appel(chemin, { methode = "GET", qui = GREG, alix = false, corps,
     body: brut ?? (corps ? JSON.stringify(corps) : undefined),
   }), e);
   return { status: r.status, corps: await r.json().catch(() => null), cookie: r.headers.get("Set-Cookie") };
+}
+
+// La note de la fiche mise à la corbeille, directement (une base sans les routes).
+async function corbeilleB(db, id) {
+  const { corbeille } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
+  return corbeille(db, id, "gregory-lyonnet", true, new Date().toISOString());
 }
 
 let reussis = 0;
@@ -330,6 +338,217 @@ cas("un bien supprimé : le lien reste, détaché, sous son titre", supprimeBien
 cas("texte_lu d'une cible détachée : le libellé", apresBien.texte_lu === `Rappeler Anne Martin pour ${bien.titre} (à faire)`);
 const sansMention = await appel(`/notes/${nomme.id}`, { methode: "PUT", corps: { texte: "Plus de mention", version: apresBien.version } });
 cas("une mention détachée que le texte ne nomme plus s'en va", sansMention.status === 200 && sansMention.corps.note.liens.length === 0);
+
+console.log("La note de la fiche : la double écriture (étape 2)");
+{
+  const rid = autreClient.id, fid = "f" + autreClient.id;
+  const copieDe = (id) => D1.sqlite.prepare("SELECT notes FROM recherches WHERE id = ?").get(id).notes;
+  const ligneF = () => D1.sqlite.prepare("SELECT * FROM notes WHERE id = ?").get(fid);
+  const sans = async () => (await ecartsFiche(D1)).length === 0;
+  const fiche = { id: rid, courtier: GREG };
+  cas("avant toute écriture : la fiche est vide, aucun écart", copieDe(rid) === "" && !ligneF() && await sans());
+
+  const s0 = sequence();
+  const ecrite = await ecrireFiche(D1, { recherche: fiche, texte: "  Cherche au calme  ", par: GREG });
+  const f1 = ligneF();
+  cas("ecrireFiche crée la note de la fiche : f<id>, épinglée, origine gestion, liée au client par la fiche, copiée", ecrite === fid
+    && f1.fiche_de === rid && f1.epinglee_le && f1.origine === "gestion" && f1.auteur === GREG && f1.texte === "Cherche au calme" && f1.version === 1
+    && f1.rev === s0 + 1 && sequence() === s0 + 1 && copieDe(rid) === "Cherche au calme" && await sans()
+    && compter("SELECT count(*) n FROM notes_liens WHERE note = ? AND genre = 'client' AND cible = ? AND par = 'fiche'", fid, rid) === 1);
+  const parClient = (await appel(`/notes?client=${rid}`)).corps.notes;
+  cas("elle se trouve par le client, en tête (épinglée)", parClient[0]?.id === fid && parClient[0].fiche_de === rid);
+
+  const s1 = sequence();
+  cas("le même texte : rien d'écrit, la séquence ne bouge pas", (await ecrireFiche(D1, { recherche: fiche, texte: "Cherche au calme", par: GREG })) === null
+    && sequence() === s1 && ligneF().version === 1);
+
+  await ecrireFiche(D1, { recherche: fiche, texte: `Cherche au calme, voir @[bien:${autreBien.slug}]`, par: "alix" });
+  const f2 = ligneF();
+  cas("un autre texte le remplace sans version : version 2, rev neuve, mention refaite, copie", f2.version === 2 && f2.rev === s1 + 1 && f2.modifie_par === "alix"
+    && f2.epinglee_le === f1.epinglee_le && copieDe(rid) === f2.texte && await sans()
+    && compter("SELECT count(*) n FROM notes_liens WHERE note = ? AND genre = 'bien' AND cible = ? AND par = 'mention'", fid, autreBien.slug) === 1);
+
+  const put = await appel(`/notes/${fid}`, { methode: "PUT", corps: { texte: "Réécrite dans l'espace Notes", version: 2 } });
+  cas("un PUT de l'espace Notes recopie le texte dans la fiche", put.status === 200 && copieDe(rid) === "Réécrite dans l'espace Notes" && await sans());
+  const perimee = await appel(`/notes/${fid}`, { methode: "PUT", corps: { texte: "Sur une version périmée", version: 2 } });
+  let refusee = false;
+  try {
+    const { modifier } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
+    await modifier(D1, { ...ligneF(), liens: [] }, { version: 2, texte: "concurrente", maintenant: new Date().toISOString(), par: GREG });
+  } catch (e) { refusee = e.constructor.name === "Conflit"; }
+  cas("une écriture refusée par la garde ne laisse pas sa copie", perimee.status === 409 && refusee && copieDe(rid) === "Réécrite dans l'espace Notes");
+
+  await appel(`/notes/${fid}/corbeille`, { methode: "POST" });
+  cas("à la corbeille : la fiche montre ''", copieDe(rid) === "" && await sans());
+  await appel(`/notes/${fid}/restaurer`, { methode: "POST" });
+  cas("restaurée : la fiche montre son texte", copieDe(rid) === "Réécrite dans l'espace Notes" && await sans());
+
+  const sV = sequence();
+  cas("ecrireFiche d'un texte vide la met à la corbeille, avec la copie", (await ecrireFiche(D1, { recherche: fiche, texte: "  ", par: GREG })) === fid
+    && ligneF().supprimee_le && sequence() === sV + 1 && copieDe(rid) === "" && await sans());
+  const sV2 = sequence();
+  cas("…une seconde fois : rien, la séquence ne bouge pas", (await ecrireFiche(D1, { recherche: fiche, texte: "", par: GREG })) === null && sequence() === sV2);
+  const vRevenue = ligneF().version;
+  await ecrireFiche(D1, { recherche: fiche, texte: "Réécrite dans l'espace Notes", par: GREG });
+  cas("un texte, même identique, la sort de la corbeille : version + 1, copie", !ligneF().supprimee_le && ligneF().version === vRevenue + 1
+    && copieDe(rid) === "Réécrite dans l'espace Notes" && await sans());
+
+  const lienFiche = () => compter("SELECT count(*) n FROM notes_liens WHERE note = ? AND genre = 'client' AND cible = ? AND par = 'fiche' AND detache_le IS NULL", fid, rid);
+  const sansLeClient = await appel(`/notes/${fid}`, { methode: "PUT", corps: { liens: [{ genre: "bien", cible: autreBien.slug }], version: ligneF().version } });
+  const parLeClient = (await appel(`/notes?client=${rid}`)).corps.notes;
+  cas("un PUT dont les liens omettent le client : la note de la fiche garde son lien, et se trouve encore par le client",
+    sansLeClient.status === 200 && lienFiche() === 1 && parLeClient.some((n) => n.id === fid)
+    && sansLeClient.corps.note.liens.some((l) => l.genre === "bien" && l.cible === autreBien.slug && l.par === "fiche"));
+  const videListe = await appel(`/notes/${fid}`, { methode: "PUT", corps: { liens: [], version: ligneF().version } });
+  cas("…même avec une liste vide : seul le lien du client reste", videListe.status === 200 && lienFiche() === 1
+    && compter("SELECT count(*) n FROM notes_liens WHERE note = ? AND par = 'fiche'", fid) === 1);
+  // Un lien perdu autrement (une base d'avant ce correctif) : ecrireFiche le rend.
+  D1.sqlite.prepare("DELETE FROM notes_liens WHERE note = ? AND par = 'fiche'").run(fid);
+  const sansLien = compter("SELECT count(*) n FROM notes_liens WHERE note = ? AND par = 'fiche'", fid);
+  await ecrireFiche(D1, { recherche: fiche, texte: "Le lien revient", par: GREG });
+  cas("ecrireFiche rend son lien de fiche à la note qui l'a perdu", sansLien === 0
+    && compter("SELECT count(*) n FROM notes_liens WHERE note = ? AND genre = 'client' AND cible = ? AND par = 'fiche'", fid, rid) === 1);
+
+  await ajouter(D1, { note: fid, courtier: GREG, texte: "Ajout d'Alix", cle: "wamid.FICHE#1" });
+  cas("un ajout d'Alix sur la note de la fiche : la copie reste le texte de Greg", copieDe(rid) === "Le lien revient" && await sans());
+
+  await appel(`/notes/${fid}/corbeille`, { methode: "POST" });
+  D1.sqlite.prepare("UPDATE recherches SET notes = 'périmée' WHERE id = ?").run(rid);
+  const effacee = await appel(`/notes/${fid}`, { methode: "DELETE" });
+  cas("effacée pour de bon : la fiche montre ''", effacee.status === 200 && !ligneF() && copieDe(rid) === "" && await sans());
+
+  await ecrireFiche(D1, { recherche: fiche, texte: "Recréée", par: GREG });
+  cas("après l'effacement, ecrireFiche la recrée en version 1", ligneF()?.version === 1 && copieDe(rid) === "Recréée" && await sans());
+  await appel(`/notes/${fid}/corbeille`, { methode: "POST" });
+  D1.sqlite.prepare("UPDATE notes SET supprimee_le = ? WHERE id = ?").run(new Date(Date.now() - 31 * 864e5).toISOString(), fid);
+  D1.sqlite.prepare("UPDATE recherches SET notes = 'périmée' WHERE id = ?").run(rid);
+  await appel("/notes");
+  cas("purgée après 30 jours : la fiche montre ''", !ligneF() && copieDe(rid) === "" && await sans());
+
+  D1.sqlite.prepare("UPDATE recherches SET notes = 'à la main' WHERE id = ?").run(rid);
+  const vus = await ecartsFiche(D1);
+  D1.sqlite.prepare("UPDATE recherches SET notes = '' WHERE id = ?").run(rid);
+  cas("ecartsFiche rend la recherche dont la fiche diffère de sa note", vus.join() === rid && await sans());
+
+  // Une note ordinaire, de bout en bout : aucune instruction n'écrit dans recherches.
+  const envoyees = [];
+  const prepare = D1.prepare;
+  D1.prepare = (sql) => { envoyees.push(sql); return prepare(sql); };
+  const o = (await appel("/notes", { methode: "POST", corps: { texte: `Ordinaire, @[bien:${autreBien.slug}]`, liens: [{ genre: "client", cible: rid }] } })).corps.note;
+  await appel(`/notes/${o.id}`, { methode: "PUT", corps: { texte: "Ordinaire, réécrite", version: 1 } });
+  await appel(`/notes/${o.id}/rappel`, { methode: "PUT", corps: { quand: "2027-01-04T08:00Z" } });
+  await ajouter(D1, { note: o.id, courtier: GREG, texte: "Ajout", cle: "wamid.ORDINAIRE#1" });
+  await appel(`/notes/${o.id}/corbeille`, { methode: "POST" });
+  await appel(`/notes/${o.id}/restaurer`, { methode: "POST" });
+  await appel(`/notes/${o.id}/corbeille`, { methode: "POST" });
+  await appel(`/notes/${o.id}`, { methode: "DELETE" });
+  D1.prepare = prepare;
+  cas("une note ordinaire n'écrit jamais dans recherches", envoyees.length > 10 && !envoyees.some((q) => /(UPDATE|INTO|FROM)\s+recherches\b/i.test(q) && !/^\s*SELECT/i.test(q))
+    && copieDe(rid) === "" && await sans());
+}
+
+console.log("La note de la fiche : la reprise (étape 2)");
+{
+  const B = await fauxD1();
+  const reglage = () => B.sqlite.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_notes_fiche'").get();
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: B });
+  cas("sans table des recherches : les tables des notes se font, rien n'est repris ni marqué", !reglage()
+    && B.sqlite.prepare("SELECT count(*) n FROM notes").get().n === 0 && !B.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name = 'recherches'").get());
+  // Une note ordinaire déjà là, et la liste complète (sa purge) : rien ne touche à une table des recherches absente.
+  const deja = await creerNote(B, { id: "n0000000000b1", courtier: GREG, texte: "Déjà là", liens: [], origine: "gestion", auteur: GREG, maintenant: "2026-12-14T09:00:00.000Z", rappel: null, cle: null });
+  const { lister } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
+  const liste = await lister(B, GREG);
+  cas("sans table des recherches, la liste et sa purge passent", deja.neuve && liste.lignes.length === 1 && liste.rev === 1 && (await ecartsFiche(B)).length === 0);
+
+  // Les recherches arrivent (reprise de R2) : deux avec des notes, une sans.
+  oublierBase();
+  const anciennes = [
+    { id: "r00000000b2", courtier: GREG, client: { nom: "Deux" }, criteres: {}, notes: "Notes de Deux", modifie: "2026-12-01T10:00:00.000Z" },
+    { id: "r00000000b1", courtier: GREG, client: { nom: "Un" }, criteres: {}, notes: "Notes d'Un", modifie: "2026-12-02T10:00:00.000Z" },
+    { id: "r00000000b3", courtier: LEA, client: { nom: "Trois" }, criteres: {}, notes: "" },
+  ].map(repriseR2);
+  await baseRecherches({ RECHERCHES: B }, async () => anciennes);
+  oublierBase();
+  cas("avant la reprise des notes : deux écarts", (await ecartsFiche(B)).join() === "r00000000b1,r00000000b2");
+
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: B });
+  const fiches = B.sqlite.prepare("SELECT * FROM notes WHERE fiche_de IS NOT NULL ORDER BY id").all();
+  const seqB = () => B.sqlite.prepare("SELECT n FROM notes_sequence").get().n;
+  cas("la reprise crée une note épinglée par recherche qui a des notes, après la séquence", fiches.length === 2
+    && fiches.map((f) => f.id).join() === "fr00000000b1,fr00000000b2" && fiches.every((f) => f.origine === "reprise" && f.epinglee_le && f.version === 1)
+    && fiches[0].texte === "Notes d'Un" && fiches[0].courtier === GREG && fiches.map((f) => f.rev).join() === "2,3" && seqB() === 3);
+  cas("…liées au client par la fiche, marquée, sans écart", B.sqlite.prepare("SELECT count(*) n FROM notes_liens WHERE par = 'fiche' AND genre = 'client'").get().n === 2
+    && / 2$/.test(reglage()?.valeur || "") && (await ecartsFiche(B)).length === 0);
+
+  const photo = () => JSON.stringify([B.sqlite.prepare("SELECT * FROM notes ORDER BY id").all(), B.sqlite.prepare("SELECT * FROM notes_liens ORDER BY note, genre, cible").all(), seqB()]);
+  const avant = photo();
+  const envoyees = [];
+  const prepare = B.prepare;
+  B.prepare = (sql) => { envoyees.push(sql); return prepare(sql); };
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: B });
+  B.prepare = prepare;
+  cas("marquée, elle ne se rejoue pas", photo() === avant && !envoyees.some((q) => /INSERT OR IGNORE INTO notes \(/.test(q)));
+  B.sqlite.prepare("DELETE FROM reglages WHERE cle = 'reprise_notes_fiche'").run();
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: B });
+  cas("rejouée quand même (la marque effacée), elle ne change rien", photo() === avant && !!reglage());
+
+  // La double écriture sur une note reprise.
+  const f = "fr00000000b1";
+  await corbeilleB(B, f);
+  cas("une note reprise mise à la corbeille : copie ''", B.sqlite.prepare("SELECT notes FROM recherches WHERE id = 'r00000000b1'").get().notes === "" && (await ecartsFiche(B)).length === 0);
+  oublierBaseNotes();
+}
+{
+  // Les recherches de R2 passent dans la base avec la marque reprise_r2 : sans elle, la reprise des notes attend.
+  const C = await fauxD1();
+  C.sqlite.exec("CREATE TABLE recherches (id TEXT PRIMARY KEY, courtier TEXT NOT NULL, modifie TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '')");
+  C.sqlite.exec("CREATE TABLE reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)");
+  C.sqlite.prepare("INSERT INTO recherches VALUES ('r00000000c1', ?, '2026-12-01T10:00:00.000Z', 'Notes de C1')").run(GREG);
+  const marque = () => C.sqlite.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_notes_fiche'").get();
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: C });
+  cas("sans la marque reprise_r2 : rien n'est repris ni marqué", !marque() && C.sqlite.prepare("SELECT count(*) n FROM notes").get().n === 0);
+  C.sqlite.prepare("INSERT INTO reglages VALUES ('reprise_r2', '2026-12-14T10:00:00.000Z 1')").run();
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: C });
+  cas("la marque posée : la reprise se joue", !!marque() && C.sqlite.prepare("SELECT texte FROM notes WHERE id = 'fr00000000c1'").get()?.texte === "Notes de C1");
+  oublierBaseNotes();
+}
+{
+  // Une suppression pour de bon avance la séquence au-delà de la plus grande rev ; la reprise ne la fait pas reculer.
+  const { corbeille: jeter, effacer } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
+  const seqDe = (b) => b.sqlite.prepare("SELECT n FROM notes_sequence").get().n;
+  const preparer = async (avecNotes) => {
+    const b = await fauxD1();
+    b.sqlite.exec("CREATE TABLE recherches (id TEXT PRIMARY KEY, courtier TEXT NOT NULL, modifie TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '')");
+    b.sqlite.exec("CREATE TABLE reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)");
+    oublierBaseNotes();
+    await baseNotes({ RECHERCHES: b });
+    for (const id of ["n0000000000d1", "n0000000000d2"]) {
+      await creerNote(b, { id, courtier: GREG, texte: id, liens: [], origine: "gestion", auteur: GREG, maintenant: "2026-12-14T09:00:00.000Z", rappel: null, cle: null });
+    }
+    await jeter(b, "n0000000000d2", GREG, true, "2026-12-14T09:01:00.000Z");
+    await effacer(b, "n0000000000d2", GREG);
+    b.sqlite.prepare("INSERT INTO recherches VALUES ('r00000000d1', ?, '2026-12-01T10:00:00.000Z', ?)").run(GREG, avecNotes ? "Notes de D1" : "");
+    b.sqlite.prepare("INSERT INTO reglages VALUES ('reprise_r2', '2026-12-14T10:00:00.000Z 1')").run();
+    const s = seqDe(b);
+    const max = b.sqlite.prepare("SELECT max(rev) m FROM notes").get().m;
+    oublierBaseNotes();
+    await baseNotes({ RECHERCHES: b });
+    oublierBaseNotes();
+    return { b, s, max };
+  };
+  const sans = await preparer(false);
+  cas("après une suppression pour de bon, une reprise sans note à reprendre laisse la séquence où elle est", sans.s > sans.max && seqDe(sans.b) === sans.s
+    && !!sans.b.sqlite.prepare("SELECT 1 FROM reglages WHERE cle = 'reprise_notes_fiche'").get());
+  const avec = await preparer(true);
+  const repris = avec.b.sqlite.prepare("SELECT rev FROM notes WHERE id = 'fr00000000d1'").get();
+  cas("…avec une note à reprendre : sa rev et la séquence passent au-delà", avec.s > avec.max && repris?.rev === avec.s + 1 && seqDe(avec.b) === avec.s + 1);
+}
 
 console.log("La base");
 oublierBaseNotes();

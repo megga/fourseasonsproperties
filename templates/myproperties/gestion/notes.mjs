@@ -20,7 +20,7 @@
 //   POST   /api/gestion/notes                  {texte, liens?, epinglee?, rappel?, cle?} → 201 ; une clé déjà employée
 //                                              rend la note existante (200, deja: true)
 //   PUT    /api/gestion/notes/<id>             {texte?, liens?, epinglee?, version} : 409 et la note à jour si la
-//                                              version a changé
+//                                              version a changé ; la note de la fiche garde son lien vers le client
 //   POST   /api/gestion/notes/<id>/corbeille
 //   POST   /api/gestion/notes/<id>/restaurer
 //   DELETE /api/gestion/notes/<id>             depuis la corbeille seulement (409 sinon), refusé à Alix
@@ -187,6 +187,11 @@ async function routes(request, env, route, config, session, github) {
       liens: "liens" in corps ? liensDe(corps.liens) : null,
       epinglee: typeof corps.epinglee === "boolean" ? corps.epinglee : null,
     };
+    // La note de la fiche garde toujours son lien vers le client, même si l'écran ne le renvoie pas : sans lui,
+    // ?client= ne la trouverait plus.
+    if (m.liens && avant.fiche_de && !m.liens.some((l) => l.genre === "client" && l.cible === avant.fiche_de)) {
+      m.liens.push({ genre: "client", cible: avant.fiche_de });
+    }
     if (corps.version !== avant.version || avant.supprimee_le) return conflit();
     const { liens } = await completer(db, [avant]);
     try {

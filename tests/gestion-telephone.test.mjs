@@ -177,9 +177,11 @@ try {
   // V2.5.0 : l'annonce (Présentation) juste après les chiffres, puis les panneaux, repliés.
   const ordre = await page.evaluate(() => {
     const y = (sel) => document.querySelector(sel).getBoundingClientRect().top;
-    return { specs: y(".specs"), pres: y(".bloc"), cote: y(".cote"), replie: getComputedStyle(document.querySelector(".panneau .panneau-corps")).display === "none" };
+    return { specs: y(".specs"), pres: y(".bloc"), cote: y(".cote"), replie: getComputedStyle(document.querySelector(".panneau:not(.nf-panneau) .panneau-corps")).display === "none",
+      notes: document.querySelector(".cote .panneau")?.id === "nf-panneau" && getComputedStyle(document.querySelector("#nf-panneau .panneau-corps")).display !== "none" };
   });
-  cas("ordre au téléphone : les chiffres, puis l'annonce, puis les panneaux repliés", ordre.specs < ordre.pres && ordre.pres < ordre.cote && ordre.replie);
+  // Étape 2 de l'espace Notes : le panneau Notes en premier, ouvert (maquette « Fiche d'un bien sur l'iPhone »).
+  cas("ordre au téléphone : les chiffres, puis l'annonce, puis Notes ouvert, puis les panneaux repliés", ordre.specs < ordre.pres && ordre.pres < ordre.cote && ordre.replie && ordre.notes);
   cas("les chiffres en bande compacte : trois colonnes, plus petits", await page.evaluate(() => {
     const g = document.querySelector(".specs"), b = g.querySelector(".spec b");
     return getComputedStyle(g).gridTemplateColumns.split(" ").length === 3 && parseFloat(getComputedStyle(b).fontSize) <= 16;
@@ -542,6 +544,67 @@ try {
   cas("Notes : rien ne déborde", !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   await page.tap('.n-haut [data-a="n-gestion"]');
   cas("« Gestion » ramène à l'écran d'avant, avec le menu du bas", await page.locator("#bas").isVisible() && await page.locator(".n-tel").count() === 0);
+
+  // Les notes dans les fiches sur l'iPhone (étape 2) : le panneau Notes d'un bien, la feuille « Nouvelle note », et celui
+  // d'un client ; l'aller-retour avec l'espace Notes.
+  console.log("Les notes dans les fiches");
+  await page.evaluate((s) => A.ouvrir(s), tBien.slug);
+  await page.waitForSelector("#nf-panneau");
+  cas("bien : le panneau Notes est ouvert, ses cartes (deux au plus) visibles", await page.locator("#nf-panneau.ouvert").count() === 1
+    && (await page.locator("#nf-cartes .nf-carte").count()) >= 1 && (await page.locator("#nf-cartes .nf-carte").count()) <= 2);
+  await page.tap('#nf-panneau [data-a="nf-ecrire"]');
+  await page.waitForSelector('#nf-calque [role="dialog"][aria-label="Nouvelle note"]');
+  cas("bien : « Écrire » ouvre la feuille « Nouvelle note » : Annuler, OK, Titre, le texte, le bien en puce",
+    (await page.textContent("#nf-calque .nf-f-titre")) === "Nouvelle note" && await page.locator('#nf-calque [data-a="nf-ok"]').isVisible()
+    && (await page.getAttribute("#nf-titre", "placeholder")) === "Titre" && (await page.getAttribute("#nf-texte", "aria-label")) === "Texte de la note"
+    && (await page.textContent("#nf-puces-saisie")).includes(tBien.titre));
+  await page.fill("#nf-titre", "Clés chez le concierge");
+  await page.tap("#nf-texte"); await page.keyboard.type("Code 2468");
+  const ciblesFeuille = await petites("#nf-calque .nf-f-tete");
+  await page.tap('#nf-calque [data-a="nf-ok"]');
+  await page.waitForFunction(() => document.querySelector("#nf-cartes")?.textContent.includes("Clés chez le concierge"), null, { timeout: 5000 }).catch(() => {});
+  const surBien = (await appelNotesT("GET", "/notes?bien=" + encodeURIComponent(tBien.slug))).notes;
+  cas("bien : « OK » crée la note (le titre, puis le texte), liée au bien, la carte arrive", surBien.some((n) => n.texte === "Clés chez le concierge\nCode 2468")
+    && (await page.locator("#nf-calque .nf-feuille").count()) === 0 && (await page.textContent("#nf-cartes")).includes("Clés chez le concierge"));
+  await page.tap('#nf-panneau [data-a="nf-ecrire"]');
+  await page.waitForSelector("#nf-calque .nf-feuille");
+  await page.tap('#nf-calque .nf-f-tete [data-a="nf-annuler"]');
+  cas("bien : « Annuler » ferme la feuille sans rien créer", (await page.locator("#nf-calque .nf-feuille").count()) === 0
+    && (await appelNotesT("GET", "/notes?bien=" + encodeURIComponent(tBien.slug))).notes.length === surBien.length);
+  const ciblesBien = [...await petites("#nf-panneau"), ...ciblesFeuille];
+  cas("bien : aucune cible sous 44 px dans le panneau et la feuille, rien ne déborde", !ciblesBien.length && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+  if (ciblesBien.length) console.log("       " + ciblesBien.join(" | "));
+  cas("bien : « Voir les N notes »", (await page.textContent("#nf-panneau .nf-voir")) === `Voir les ${surBien.length} notes`);
+  // Une carte ouvre sa note en plein écran ; le retour porte le nom du bien et ramène à la fiche.
+  await page.tap("#nf-cartes .nf-carte");
+  await page.waitForSelector(".n-page");
+  cas("bien : une carte ouvre sa note, le retour dit « " + tBien.titre + " »", (await page.textContent('.n-page [data-a="n-fermer"]')).trim() === tBien.titre);
+  await page.tap('.n-page [data-a="n-fermer"]');
+  await page.waitForSelector("#nf-panneau");
+  cas("bien : le retour ramène à la fiche du bien", await page.evaluate((s) => S.vue === "fiche" && S.bien === s, tBien.slug));
+  await page.tap("#nf-panneau .nf-voir");
+  await page.waitForSelector(".n-tel #n-sous-fiche");
+  cas("bien : « Voir les notes » : la liste filtrée, son sous-titre, le retour au nom du bien", (await page.textContent("#n-sous-fiche")) === `Filtré sur ${tBien.titre}, ${surBien.length} notes`
+    && (await page.textContent('.n-haut [data-a="n-retour-fiche"]')).trim() === tBien.titre && (await page.locator(".n-tel .n-carte-t").count()) === surBien.length);
+  await page.tap('.n-haut [data-a="n-retour-fiche"]');
+  await page.waitForSelector("#nf-panneau");
+  // Un client.
+  const tClient = await page.evaluate(() => API.enregistrerRecherche(null, { client: { prenom: "Léa", nom: "Favre" }, criteres: {}, suivi: {} }));
+  await page.evaluate((id) => { RECHERCHES.push(rechercheDepuis(id)); }, tClient).catch(() => {});
+  await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, tClient.id);
+  const tCompose = page.locator("#vue #nf-texte.nf-compose");
+  await tCompose.waitFor();
+  cas("client : « Ajouter une note », 44 px au moins, 16 px (sans zoom)", await tCompose.evaluate((e) => e.getBoundingClientRect().height >= 44 && getComputedStyle(e).fontSize === "16px")
+    && (await tCompose.getAttribute("placeholder")) === "Ajouter une note");
+  await tCompose.tap(); await page.keyboard.type("Préfère les appels le matin");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector("#nf-cartes")?.textContent.includes("Préfère les appels"), null, { timeout: 5000 }).catch(() => {});
+  cas("client : la note part, sa carte arrive", (await appelNotesT("GET", "/notes?client=" + encodeURIComponent(tClient.id))).notes.length === 1
+    && (await page.textContent("#nf-cartes")).includes("Préfère les appels"));
+  const ciblesClient = await petites("#nf-panneau");
+  cas("client : aucune cible sous 44 px, rien ne déborde", !ciblesClient.length && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+  if (ciblesClient.length) console.log("       " + ciblesClient.join(" | "));
+  cas("les fiches : ni point médian ni marqueur", await page.evaluate(() => !/·|@\[/.test(document.body.innerText)));
 
   // L'iPhone couché (Greg, 26.11.2026) : le haut ne mange plus l'écran, une carte y tient.
   console.log("L'iPhone couché");

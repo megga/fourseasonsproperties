@@ -147,8 +147,9 @@ function reprendreAnnonce(id) { if (BROUILLON.suivre(id, lireAnnonce, poserAnnon
 {
   const avant = { ...A };
   Object.assign(A, {
-    // Modifier depuis une fiche : ses notes en cours partent d'abord, et le formulaire montre ce qui est tapé.
-    "recherche-form": (v, el, e) => { const n = notesEnCours("contact", v); avant["recherche-form"](v, el, e); if (n != null) $("#r-notes").value = n; reprendreContact("contact:" + (v || "nouveau")); },
+    // Modifier depuis la fiche d'un partenaire : ses notes en cours partent d'abord, et le formulaire montre ce qui est
+    // tapé. Les notes d'un client ne sont plus dans son formulaire (le panneau Notes, notes-fiches.js).
+    "recherche-form": (v, el, e) => { avant["recherche-form"](v, el, e); reprendreContact("contact:" + (v || "nouveau")); },
     "pt-form": (v, el, e) => { const n = notesEnCours("partenaire", v); avant["pt-form"](v, el, e); if (n != null) $("#pt-notes").value = n; reprendrePartenaire("partenaire:" + (v || "nouveau")); },
     creer: () => { avant.creer(); reprendreAnnonce("annonce:nouvelle"); },
     modifier: () => { avant.modifier(); reprendreAnnonce(cleBrouillonAnnonce(S.bien)); },
@@ -163,13 +164,14 @@ const CHOIX_SAISIE = '[data-a="r-choix"], [data-a="r-multi"], [data-a="f-choix"]
 ["input", "change"].forEach((t) => document.addEventListener(t, (e) => { if (e.target.closest?.("#voile")) BROUILLON.marquer(); }));
 document.addEventListener("click", (e) => { if (e.target.closest?.("#voile") && e.target.closest(CHOIX_SAISIE)) BROUILLON.marquer(); });
 
-// Les notes écrites dans la fiche d'un client ou d'un partenaire (Greg et Julien, 09.12.2026). Enregistrées seules (le
-// serveur ne change que les notes) à la sortie du champ et 1,5 seconde après la dernière frappe ; « Enregistré » passe
-// près du libellé. En cas d'échec, le message d'erreur s'affiche et le texte reste. Pendant la saisie, le brouillon de
-// la fiche (contact:<id>, partenaire:<id>, la même clé que son formulaire) les garde, sans toucher ses autres champs.
+// Les notes écrites dans la fiche d'un partenaire (Greg et Julien, 09.12.2026). Enregistrées seules (le serveur ne
+// change que les notes) à la sortie du champ et 1,5 seconde après la dernière frappe ; « Enregistré » passe près du
+// libellé. En cas d'échec, le message d'erreur s'affiche et le texte reste. Pendant la saisie, le brouillon de la fiche
+// (partenaire:<id>, la même clé que son formulaire) les garde, sans toucher ses autres champs. Celles d'un client sont
+// devenues des notes de l'espace Notes (étape 2) : le panneau Notes de sa fiche (notes-fiches.js).
 const NOTES = { carnet: "", id: "", modele: null, valeur: null, minuteur: 0, etat: 0 };
-const CHAMP_NOTES = { contact: "champ:r-notes", partenaire: "champ:pt-notes" };
-const modeleNotes = (carnet, id) => (carnet === "contact" ? RECHERCHES.find((r) => r.id === id)?.brut?.notes : PARTENAIRES.find((p) => p.id === id)?.notes);
+const CHAMP_NOTES = { partenaire: "champ:pt-notes" };
+const modeleNotes = (carnet, id) => PARTENAIRES.find((p) => p.id === id)?.notes;
 function suivreNotesFiche() {
   const t = $("#vue #notes-fiche");
   // Une fenêtre ouverte (le formulaire du contact) a son propre brouillon : la fiche attend qu'elle se ferme.
@@ -188,7 +190,7 @@ function suivreNotesFiche() {
 }
 // La zone suit son contenu, bordure comprise : aucune ligne coupée.
 const grandir = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + (t.offsetHeight - t.clientHeight) + "px"; };
-/** Les notes tapées dans la fiche de ce contact ou partenaire, pas encore enregistrées (ou rien) : elles partent. */
+/** Les notes tapées dans la fiche de ce partenaire, pas encore enregistrées (ou rien) : elles partent. */
 function notesEnCours(carnet, id) {
   if (!id || NOTES.carnet !== carnet || NOTES.id !== id || NOTES.valeur == null) return null;
   enregistrerNotes();
@@ -205,10 +207,9 @@ function enregistrerNotes() {
   if ($("#vue #notes-etat")) $("#vue #notes-etat").textContent = "";
   agir(() => {
     const texte = NOTES.valeur;
-    return (carnet === "contact" ? API.enregistrerRecherche(id, { notes: texte }) : API.enregistrerPartenaire(id, { notes: texte })).then((r) => ({ r, texte }));
+    return API.enregistrerPartenaire(id, { notes: texte }).then((r) => ({ r, texte }));
   }, ({ r, texte }) => {
-    if (carnet === "contact") { const i = RECHERCHES.findIndex((x) => x.id === id); if (i >= 0) RECHERCHES[i] = rechercheDepuis(r); }
-    else { const i = PARTENAIRES.findIndex((x) => x.id === id); if (i >= 0) PARTENAIRES[i] = partenaireDepuis(r); }
+    const i = PARTENAIRES.findIndex((x) => x.id === id); if (i >= 0) PARTENAIRES[i] = partenaireDepuis(r);
     if (NOTES.carnet !== carnet || NOTES.id !== id) return;
     NOTES.modele = modeleNotes(carnet, id) ?? "";
     BROUILLON.rebaser(carnet + ":" + id, { [CHAMP_NOTES[carnet]]: texte });

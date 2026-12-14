@@ -21,6 +21,7 @@ const { fabriquerHash, signer, DUREE_SESSION } = await import(pathToFileURL(path
 const { biensPour, criteresDe, CLE_CLIENTS } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
 const { chiffresPrix, detailNombre } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
 const { fauxD1, fauxGithub, fauxR2, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { ecartsFiche } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
 
 const ORIGINE = "https://gestion.fourseasonsproperties.ch";
 const MDP = "mot-de-passe-de-test";
@@ -104,7 +105,7 @@ cas("un e-mail invalide, refusé", mail.status === 400 && /e-mail/.test(mail.cor
 
 // Modifier : seuls les champs donnés changent.
 const modif = await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "PUT", corps: { criteres: { budgetMax: Math.round(prix * 0.5), budgetMin: null } } });
-cas("modifier garde le client et les autres critères", modif.status === 200 && modif.corps.recherche.client.nom === "Jeanne Martin" && modif.corps.recherche.criteres.communes[0] === cible.localite && modif.corps.recherche.notes === "Rentrée 2027");
+cas("modifier garde le client et les autres critères", modif.status === 200 && modif.corps.recherche.client.nom === "Jeanne Martin" && modif.corps.recherche.criteres.communes[0] === cible.localite);
 cas("un budget bien plus bas : le bien ne correspond plus", !modif.corps.recherche.biens.includes(cible.slug));
 await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "PUT", corps: { criteres: { budgetMax: prix } } });
 
@@ -121,6 +122,82 @@ cas("ni ne la lit, ni ne la modifie, ni ne la supprime",
   && (await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "DELETE", entetes: lea })).status === 404);
 const listeGreg = await appel("/api/gestion/clients");
 cas("Greg (admin) la voit, avec ses biens", listeGreg.corps.recherches.some((r) => r.id === r1.id && r.biens.includes(cible.slug)));
+
+// ── Le champ notes des recherches (étape 2 de l'espace Notes) ──
+console.log("Le champ notes des recherches");
+{
+  const greg = { Cookie: `mp_gestion=${await signer({ c: GREG, exp: Math.floor(Date.now() / 1000) + 600 }, SECRET)}` };
+  const POST = "/api/gestion/clients/recherches";
+  const fiche = (rid) => D1.sqlite.prepare("SELECT * FROM notes WHERE id = ?").get("f" + rid);
+  const duClient = (rid) => D1.sqlite.prepare(`SELECT * FROM notes WHERE id IN (SELECT note FROM notes_liens WHERE genre = 'client' AND cible = ? AND par = 'fiche')
+    ORDER BY rev`).all(rid);
+  const copie = (rid) => D1.sqlite.prepare("SELECT notes FROM recherches WHERE id = ?").get(rid).notes;
+  const sequence = () => D1.sqlite.prepare("SELECT n FROM notes_sequence WHERE id = 1").get().n;
+  const sansEcart = async () => (await ecartsFiche(D1)).length === 0;
+
+  // Depuis la gestion : la note de la fiche.
+  const g = await appel(POST, { methode: "POST", entetes: greg, corps: { client: { nom: "Notes Gestion" }, notes: "  Préfère le calme  " } });
+  const gid = g.corps?.recherche?.id;
+  const f1 = gid && fiche(gid);
+  cas("gestion, POST : notes devient la note de la fiche (épinglée, liée au client), et la recherche rendue montre la copie", g.status === 201
+    && f1?.texte === "Préfère le calme" && f1.fiche_de === gid && f1.origine === "gestion" && f1.auteur === GREG && !!f1.epinglee_le && f1.courtier === GREG
+    && g.corps.recherche.notes === "Préfère le calme" && copie(gid) === "Préfère le calme" && duClient(gid).length === 1 && await sansEcart());
+  const p1 = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { notes: "Veut un garage" } });
+  cas("gestion, PUT : le texte de la note de la fiche est remplacé, sans nouvelle note", p1.status === 200 && fiche(gid).texte === "Veut un garage"
+    && fiche(gid).version === f1.version + 1 && p1.corps.recherche.notes === "Veut un garage" && duClient(gid).length === 1 && await sansEcart());
+  const sP = sequence();
+  const p2 = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { suivi: { statut: "en-attente" } } });
+  cas("un PUT sans notes ne touche pas aux notes", p2.status === 200 && sequence() === sP && p2.corps.recherche.notes === "Veut un garage");
+  const p3 = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { notes: "  " } });
+  cas("gestion, texte vide : la note de la fiche va à la corbeille, la fiche montre ''", p3.status === 200 && !!fiche(gid).supprimee_le
+    && p3.corps.recherche.notes === "" && copie(gid) === "" && await sansEcart());
+  const p4 = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { notes: "De retour" } });
+  cas("…un texte la sort de la corbeille", p4.status === 200 && !fiche(gid).supprimee_le && p4.corps.recherche.notes === "De retour" && await sansEcart());
+  const gv = await appel(POST, { methode: "POST", entetes: greg, corps: { client: { nom: "Sans notes" }, notes: "" } });
+  cas("gestion, POST avec des notes vides : aucune note", gv.status === 201 && !fiche(gv.corps.recherche.id) && duClient(gv.corps.recherche.id).length === 0);
+
+  // Depuis Alix : une nouvelle note liée au client, la fiche intacte.
+  const a = await appel(POST, { methode: "POST", corps: { client: { nom: "Notes Alix" }, notes: "Cherche un jardin" } });
+  const aid = a.corps?.recherche?.id;
+  const na = aid ? duClient(aid) : [];
+  cas("Alix, POST : une nouvelle note liée au client (whatsapp_texte, alix, non épinglée), sans note de la fiche", a.status === 201 && !fiche(aid)
+    && na.length === 1 && na[0].id.startsWith("n") && na[0].texte === "Cherche un jardin" && na[0].origine === "whatsapp_texte" && na[0].auteur === "alix"
+    && na[0].modifie_par === "alix" && !na[0].epinglee_le && !na[0].fiche_de && na[0].courtier === GREG
+    && a.corps.recherche.notes === "" && copie(aid) === "" && await sansEcart());
+  const fAvant = fiche(gid);
+  const ap = await appel(`${POST}/${gid}`, { methode: "PUT", corps: { notes: "Le client a vendu son appartement" } });
+  const nouvelles = duClient(gid).filter((n) => n.id !== "f" + gid);
+  cas("Alix, PUT : une nouvelle note à côté de la note de la fiche, qui ne change pas", ap.status === 200 && nouvelles.length === 1
+    && nouvelles[0].texte === "Le client a vendu son appartement" && nouvelles[0].origine === "whatsapp_texte" && nouvelles[0].auteur === "alix"
+    && JSON.stringify(fiche(gid)) === JSON.stringify(fAvant) && ap.corps.recherche.notes === "De retour" && copie(gid) === "De retour" && await sansEcart());
+  const rejeu = await appel(`${POST}/${gid}`, { methode: "PUT", corps: { notes: "  Le client a vendu son appartement " } });
+  const rejeuPost = await appel(`${POST}/${aid}`, { methode: "PUT", corps: { notes: "Cherche un jardin" } });
+  cas("Alix rejouée (même texte, même recherche) : aucune note de plus", rejeu.status === 200 && rejeuPost.status === 200
+    && duClient(gid).length === 2 && duClient(aid).length === 1);
+  const ailleurs = await appel(`${POST}/${gv.corps.recherche.id}`, { methode: "PUT", corps: { notes: "Cherche un jardin" } });
+  cas("le même texte sur une autre recherche : une note pour celle-ci", ailleurs.status === 200 && duClient(gv.corps.recherche.id).length === 1);
+  const sVide = sequence();
+  const alixVide = await appel(`${POST}/${gid}`, { methode: "PUT", corps: { notes: "" } });
+  cas("Alix avec un texte vide : rien, la note de la fiche reste", alixVide.status === 200 && sequence() === sVide && !fiche(gid).supprimee_le && copie(gid) === "De retour");
+  const liste = (await appel(`/api/gestion/notes?client=${gid}`, { entetes: greg })).corps?.notes || [];
+  cas("l'espace Notes trouve les deux par le client, la note de la fiche en tête", liste.length === 2 && liste[0].id === "f" + gid && liste[1].auteur === "alix");
+
+  // 10 000 caractères au plus, refus avant toute écriture.
+  const nRecherches = () => D1.sqlite.prepare("SELECT count(*) n FROM recherches").get().n;
+  const sL = sequence(), rL = nRecherches(), modifieAvant = D1.sqlite.prepare("SELECT modifie FROM recherches WHERE id = ?").get(gid).modifie;
+  const long = "x".repeat(10001);
+  const lg = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { notes: long, suivi: { statut: "suspendue" } } });
+  const la = await appel(POST, { methode: "POST", corps: { client: { nom: "Trop long" }, notes: long } });
+  cas("10 001 caractères : 400, ni la recherche ni les notes ne changent", lg.status === 400 && la.status === 400 && /10 000 caractères/.test(lg.corps.erreur)
+    && la.corps.erreur === lg.corps.erreur && sequence() === sL && nRecherches() === rL && fiche(gid).texte === "De retour"
+    && D1.sqlite.prepare("SELECT modifie, statut FROM recherches WHERE id = ?").get(gid).modifie === modifieAvant);
+  const juste = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { notes: "é".repeat(10000) } });
+  cas("10 000 caractères (accentués) passent, sans coupe", juste.status === 200 && [...fiche(gid).texte].length === 10000 && juste.corps.recherche.notes === "é".repeat(10000)
+    && await sansEcart());
+  cas("aucune coupe à 2 000 : 3 000 caractères d'Alix se gardent entiers", (await appel(`${POST}/${aid}`, { methode: "PUT", corps: { notes: "y".repeat(3000) } })).status === 200
+    && duClient(aid).some((n) => n.texte === "y".repeat(3000)));
+  cas("au bout : aucun écart entre les fiches et leurs notes", await sansEcart());
+}
 
 // ── Le propriétaire et le partage ─────────────────────────────
 console.log("Propriétaire et partage");
