@@ -9,9 +9,10 @@ const VERSIONS = [
     numero: "V2.9.0",
     date: "14 décembre 2026",
     changements: [
-      ["Nouveauté", "Le rappel d’une note arrive dans WhatsApp à l’heure dite, sans bouton à toucher. Répondez « fait », « reporte à demain » ou « supprime », par écrit ou en vocal, et Alix s’en occupe."],
+      ["Nouveauté", "Le rappel d’une note arrive dans WhatsApp à son heure, envoyé par Alix, sans bouton à toucher. Répondez « fait », « reporte à demain » ou « supprime », par écrit ou en vocal, et Alix s’occupe du dernier rappel reçu. « Reporte à demain » garde la même heure."],
       ["Nouveauté", "Demandez à Alix de vous rappeler quelque chose : elle en fait une note avec rappel, liée au bien ou au client nommé, visible dans la gestion."],
-      ["Amélioration", "Une note dont le rappel est parti le dit dans la gestion : envoyé, en attente ou en échec."],
+      ["Amélioration", "Une note dit où en est son rappel. « Envoyé sur WhatsApp » : il est parti. « Au prochain message » : WhatsApp n’a pas permis de l’envoyer, et il part dès que vous écrivez à Alix. « Non envoyé » : il n’a pas pu partir, ou il avait plus d’un jour de retard."],
+      ["Amélioration", "Un toucher termine un rappel « Envoyé sur WhatsApp ». « Au prochain message » et « Non envoyé » restent sur la note jusqu’à « Retirer le rappel », pour qu’un rappel manqué ne disparaisse pas."],
     ],
   },
   {
