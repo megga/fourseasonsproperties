@@ -153,7 +153,7 @@ const outils = (page) => {
   const texteSrv = async (id) => (await api("GET", "/notes")).notes.find((n) => n.id === id).texte;
   const toast = () => page.evaluate(() => { const t = document.getElementById("n-toast"); return t && !t.hidden ? t.innerText.replace(/\s+/g, " ").trim() : ""; });
   const toastVu = (texte) => page.waitForFunction((t) => { const e = document.getElementById("n-toast"); return e && !e.hidden && e.innerText.includes(t); }, texte, { timeout: 6000 }).then(() => true, () => false);
-  const ws = (code) => page.evaluate(code);
+  const ws = (code, arg) => page.evaluate(code, arg);
   const etat = () => page.evaluate(() => (window.ESPACE_NOTES && document.querySelector("[data-dictee-micro]") ? document.querySelector("[data-dictee-micro]").getAttribute("aria-label") + "|" + document.querySelector("[data-dictee-micro]").textContent.trim() : ""));
   const attendreEcoute = () => page.waitForFunction(() => { const b = document.querySelector("[data-dictee-micro]"); return b && b.getAttribute("aria-label") === "Arrêter la dictée"; }, null, { timeout: 8000 }).then(() => true, () => false);
   const attendreRepos = () => page.waitForFunction(() => { const b = document.querySelector("[data-dictee-micro]"); return b && b.getAttribute("aria-label") === "Dicter" && !b.disabled; }, null, { timeout: 10000 }).then(() => true, () => false);
@@ -575,6 +575,159 @@ try {
   if (!jetee) console.log("       la note n'est plus à la corbeille");
   await ctxB.close();
 
+  /* ─── Les gestes de la toile pendant la dictée, la dictée longue (bureau, 1440 x 900) ─── */
+  console.log("Les gestes de la toile pendant la dictée");
+  const ctxG = await navigateur.newContext({ viewport: { width: 1440, height: 900 } });
+  const pg = await connecter(ctxG);
+  const G = outils(pg);
+  const placer = async (texte, x, y) => (await G.api("POST", "/notes", { texte, x, y })).note.id;
+  const idL = await placer("Suivi Cologny\nLa note de la dictée.", 60, 60);
+  const idO = await placer("Autre note\nÀ côté.", 420, 60);
+  const idG1 = await placer("Groupe un\nPremière.", 820, 80), idG2 = await placer("Groupe deux\nSeconde.", 820, 300);
+  const gidE = (await G.api("POST", "/notes/groupes", { notes: [idG1, idG2], nom: "Essai" })).groupe.id;
+  const idP1 = await placer("Pile un\nA.", 60, 520), idP2 = await placer("Pile deux\nB.", 360, 520);
+  const gidP = (await G.api("POST", "/notes/groupes", { notes: [idP1, idP2], nom: "Pile" })).groupe.id;
+  await G.api("PUT", "/notes/groupes/" + gidP, { plie: true });
+  await pg.evaluate(() => A.aller("notes"));
+  await pg.waitForFunction((id) => document.querySelector(`#n-monde [data-carte="${id}"]`), idL);
+  await pg.waitForSelector(`#n-monde .n-pile-g[data-groupe="${gidP}"]`);
+  const boiteG = (sel) => pg.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, b: r.bottom }; }, sel);
+  const ouverteL = () => pg.evaluate((id) => !!(ESPACE_NOTES.ed && ESPACE_NOTES.ed.id === id), idL);
+  const glisser = async (x, y, dx, dy, avant) => { await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + 6, y + 6); await pg.mouse.move(x + dx, y + dy, { steps: 8 }); if (avant) await avant(); await pg.mouse.up(); };
+  // Un lasso sur le fond, qui passe sur l'autre note.
+  const lasso = async () => { const o = await boiteG(`#n-monde [data-carte="${idO}"]`); await glisser(o.x + o.w + 60, o.y + o.h + 60, -(o.w / 2 + 60), -(o.h / 2 + 60)); };
+  const dicter = async (texte) => { await pg.click(`[data-carte="${idL}"] [data-a="n-dicter"]`); await G.attendreEcoute(); if (texte) await G.ws((t) => __ws.at(-1).fige(t), texte); };
+  await pg.click(`[data-carte="${idL}"] .n-titre`);
+  await pg.waitForSelector(`[data-carte="${idL}"] .n-outils`);
+
+  // Le lasso : en écoute, il arrête l'écoute et la note reste ouverte ; pendant la mise au propre et le choix, rien.
+  await dicter("euh un lasso pendant l'écoute");
+  await lasso();
+  cas("lasso sur le fond pendant l'écoute : l'écoute s'arrête, la note reste ouverte, rien n'est choisi", await G.toastVu("Texte remis au propre") && await ouverteL() && !(await pg.evaluate(() => ESPACE_NOTES.sel)));
+  cas("…et le texte dicté se pose dans la note", (await G.champ()).includes("Un lasso pendant l'écoute."));
+  SOCLE.delaiPropre = 2500;
+  await dicter("euh un lasso pendant la mise au propre");
+  await pg.click('[data-a="n-dicter-stop"]');
+  await pg.waitForSelector(".n-dictee-place .n-puce-d", { timeout: 3000 });
+  await lasso();
+  cas("lasso pendant la mise au propre : rien ne bouge, la puce reste, la note reste ouverte", await ouverteL() && !(await pg.evaluate(() => ESPACE_NOTES.sel)) && await pg.locator(".n-dictee-place .n-puce-d").count() === 1 && await pg.locator("#n-lasso:not([hidden])").count() === 0);
+  SOCLE.delaiPropre = 0;
+  await G.toastVu("Texte remis au propre");
+  await att(1600);
+  const avantLasso = await G.texteSrv(idL);
+  SOCLE.propre = "panne";
+  await dicter("euh un lasso pendant le choix");
+  await pg.click('[data-a="n-dicter-stop"]');
+  await pg.waitForSelector(".n-choix-d", { timeout: 6000 });
+  await lasso();
+  await att(1600);
+  cas("lasso pendant le choix d'un échec : rien n'est enregistré, le choix reste, la note reste ouverte", await ouverteL() && await pg.locator(".n-choix-d").count() === 1 && (await G.texteSrv(idL)) === avantLasso && !(await pg.evaluate(() => ESPACE_NOTES.sel)));
+  await pg.click('[data-a="n-dictee-supprimer"]');
+  SOCLE.propre = "ok";
+  await G.attendreRepos();
+
+  // Les autres gestes au pointeur : un groupe pris par son en-tête, une pile, une autre note ; la note reste ouverte.
+  await dicter("euh les autres gestes");
+  const tete = await boiteG(`#n-monde [data-tete="${gidE}"] .n-g-nb`);
+  await glisser(tete.x + tete.w / 2, tete.y + tete.h / 2, 40, 30);
+  await att(300);
+  const apresGroupe = await ouverteL();
+  const pile = await boiteG(`#n-monde .n-pile-g[data-groupe="${gidP}"]`);
+  await glisser(pile.x + 30, pile.y + 40, 40, 20);
+  await att(300);
+  const apresPile = await ouverteL();
+  const autre = await boiteG(`#n-monde [data-carte="${idO}"] .n-titre`);
+  await glisser(autre.x + 10, autre.y + 6, 30, 200);
+  await att(300);
+  cas("pendant la dictée, prendre un groupe, une pile ou une autre note ne ferme pas la note", apresGroupe && apresPile && await ouverteL() && !!(await pg.$("#n-dictee-vue, #n-texte")));
+  if (!(apresGroupe && apresPile)) console.log("       " + JSON.stringify({ apresGroupe, apresPile }));
+  if (await pg.locator('[data-a="n-dicter-stop"]').count()) await pg.click('[data-a="n-dicter-stop"]');
+  await G.attendreRepos();
+
+  // Échap pendant un glisser : la carte revient, l'écoute continue ; sans glisser, Échap arrête l'écoute.
+  await dicter("euh échap");
+  const avantEchap = await boiteG(`#n-monde [data-carte="${idO}"]`);
+  const titreO = await boiteG(`#n-monde [data-carte="${idO}"] .n-titre`);
+  let pendant = null;
+  await glisser(titreO.x + 10, titreO.y + 6, 120, 160, async () => { pendant = await boiteG(`#n-monde [data-carte="${idO}"]`); await pg.keyboard.press("Escape"); await att(50); });
+  // La carte revient en glissant (0,45 s).
+  await att(700);
+  const apresEchap = await boiteG(`#n-monde [data-carte="${idO}"]`);
+  cas("Échap pendant le glisser d'une autre note : elle revient à sa place, l'écoute continue", Math.abs(pendant.x - avantEchap.x) > 50 && Math.abs(apresEchap.x - avantEchap.x) < 1 && Math.abs(apresEchap.y - avantEchap.y) < 1
+    && await pg.locator('[data-dictee-micro][aria-label="Arrêter la dictée"]').count() === 1 && await ouverteL());
+  if (!(Math.abs(apresEchap.x - avantEchap.x) < 1)) console.log("       " + JSON.stringify({ avantEchap, pendant, apresEchap }));
+  await pg.keyboard.press("Escape");
+  cas("Échap sans glisser : l'écoute s'arrête, la note reste ouverte", await G.toastVu("Texte remis au propre") && await ouverteL());
+
+  // « Case à cocher » de la note dictée, d'un vrai clic : pendant la mise au propre, puis après un échec.
+  const caseL = `[data-carte="${idL}"] [data-a="n-ajouter-case"]`;
+  SOCLE.delaiPropre = 2500;
+  await dicter("euh une case au clic");
+  await pg.click('[data-a="n-dicter-stop"]');
+  await pg.waitForSelector(".n-dictee-place .n-puce-d", { timeout: 3000 });
+  await pg.click(caseL);
+  cas("clic sur « Case à cocher » pendant la mise au propre : la case se montre au bout de la note", (await G.vue() || { texte: "" }).texte.endsWith("\n[] "));
+  SOCLE.delaiPropre = 0;
+  await G.toastVu("Texte remis au propre");
+  await att(1600);
+  cas("…et reste après la pose, sur le serveur", /Une case au clic\.\n\[\]$/.test(await G.texteSrv(idL)));
+  const avantCase = await G.texteSrv(idL);
+  SOCLE.propre = "panne";
+  await dicter("euh une case après un échec");
+  await pg.click('[data-a="n-dicter-stop"]');
+  await pg.waitForSelector(".n-choix-d", { timeout: 6000 });
+  await pg.click(caseL);
+  await att(1600);
+  cas("clic sur « Case à cocher » après un échec : la case se montre, rien n'est enregistré avant le choix", (await G.vue() || { texte: "" }).texte.endsWith("[] ") && await pg.locator(".n-choix-d").count() === 1 && (await G.texteSrv(idL)) === avantCase);
+  await pg.click('[data-a="n-dictee-garder"]');
+  await att(1600);
+  const garde = await G.texteSrv(idL), cases = (t) => t.split("[]").length - 1;
+  cas("…« Garder tel quel » : le texte dicté et la case partent ensemble", garde.includes("euh une case après un échec") && cases(garde) === cases(avantCase) + 1 && /\[\]$/.test(garde));
+  if (!(garde.includes("euh une case après un échec") && cases(garde) === cases(avantCase) + 1)) console.log("       " + JSON.stringify(garde.slice(-80)));
+  SOCLE.propre = "ok";
+  await G.attendreRepos();
+
+  // La dictée longue : la dernière ligne, le gris compris, reste à l'écran ; puis le choix après un échec.
+  const finD = () => pg.evaluate(() => {
+    const f = document.querySelector("#n-dictee-vue .n-fin-d"), p = [...document.querySelectorAll("#n-dictee-vue .n-prov")].at(-1), z = document.getElementById("n-zone").getBoundingClientRect();
+    return { fin: f ? Math.round(f.getBoundingClientRect().bottom) : 0, gris: p ? Math.round(p.getBoundingClientRect().bottom) : 0, bas: Math.round(Math.min(z.bottom, innerHeight)), haut: Math.round(z.top), vue: ESPACE_NOTES.vue.y };
+  });
+  const phrase = (i) => `phrase numéro ${i} de la longue dictée sur la villa de Cologny et son jardin`;
+  await dicter();
+  let pire = 0, derniere = null, vues = [];
+  for (let i = 1; i <= 30; i++) {
+    await G.ws(([t, p]) => { __ws.at(-1).fige(t); __ws.at(-1).partiel(p); }, [phrase(i), "et le provisoire " + i]);
+    await att(60);
+    derniere = await finD();
+    vues.push(derniere.vue);
+    pire = Math.max(pire, derniere.fin - derniere.bas, derniere.gris - derniere.bas);
+  }
+  const pas = vues.slice(1).map((v, i) => vues[i] - v).filter((d) => d > 0);
+  cas(`bureau 1440 x 900 : pendant l'écoute, la dernière ligne et le gris restent dans la vue (dépassement le plus grand : ${pire} px)`, pire <= 0 && derniere.fin > derniere.haut && derniere.gris > derniere.haut);
+  cas(`…la toile avance d'une ligne à la fois, sans recentrer (pas le plus grand : ${Math.max(0, ...pas)} px)`, pas.length > 0 && Math.max(...pas) <= 120);
+  await G.capture("dictee-bureau-12-longue");
+  // Greg déplace la toile pendant l'écoute : elle ne bouge plus d'elle-même.
+  const vz = await boiteG("#n-zone");
+  await pg.mouse.move(vz.x + vz.w - 80, vz.y + 200);
+  await pg.mouse.wheel(0, -300);
+  await att(100);
+  const vueGreg = (await finD()).vue;
+  for (let i = 31; i <= 36; i++) { await G.ws((t) => __ws.at(-1).fige(t), phrase(i)); await att(60); }
+  cas("…Greg déplace la toile pendant l'écoute : elle ne suit plus d'elle-même", (await finD()).vue === vueGreg);
+  SOCLE.propre = "panne";
+  await pg.click('[data-a="n-dicter-stop"]');
+  await pg.waitForSelector(".n-choix-d", { timeout: 8000 });
+  await att(100);
+  const choixB = await pg.evaluate(() => { const c = document.querySelector(".n-choix-d").getBoundingClientRect(), p = document.querySelector(".n-dictee-place .n-puce-d").getBoundingClientRect(), z = document.getElementById("n-zone").getBoundingClientRect(); return { choix: Math.round(c.bottom), puce: Math.round(p.top), bas: Math.round(Math.min(z.bottom, innerHeight)), haut: Math.round(z.top) }; });
+  cas("…après un échec, la puce et les trois choix arrivent à l'écran", choixB.choix <= choixB.bas && choixB.puce >= choixB.haut);
+  if (!(choixB.choix <= choixB.bas && choixB.puce >= choixB.haut)) console.log("       " + JSON.stringify(choixB));
+  await G.capture("dictee-bureau-13-longue-echec");
+  await pg.click('[data-a="n-dictee-supprimer"]');
+  SOCLE.propre = "ok";
+  await G.attendreRepos();
+  cas("aucune erreur dans la page (gestes de la toile)", !erreurs.length);
+  await ctxG.close();
+
   /* ─── L'iPhone ─── */
   console.log("La dictée sur l'iPhone");
   const ctxT = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
@@ -631,6 +784,34 @@ try {
   SOCLE.propre = "ok";
   await tel.tap('[data-a="n-dictee-reessayer"]');
   await P.toastVu("Texte remis au propre");
+
+  // La dictée longue sur l'iPhone (390 x 844) : la dernière ligne, le gris compris, reste au-dessus de la barre des
+  // outils ; après un échec, la puce et les trois choix arrivent à l'écran.
+  const finT = () => tel.evaluate(() => {
+    const f = document.querySelector("#n-dictee-vue .n-fin-d"), p = [...document.querySelectorAll("#n-dictee-vue .n-prov")].at(-1), o = document.querySelector(".n-page-outils").getBoundingClientRect(), h = document.querySelector(".n-page-haut").getBoundingClientRect();
+    return { fin: f ? Math.round(f.getBoundingClientRect().bottom) : 0, gris: p ? Math.round(p.getBoundingClientRect().bottom) : 0, bas: Math.round(o.top), haut: Math.round(h.bottom), defile: document.querySelector(".n-page-defile").scrollTop };
+  });
+  await tel.tap('.n-page-outils [data-a="n-dicter"]'); await P.attendreEcoute();
+  let pireT = 0, derniereT = null;
+  for (let i = 1; i <= 24; i++) {
+    await P.ws(([t, p]) => { __ws.at(-1).fige(t); __ws.at(-1).partiel(p); }, [`phrase numéro ${i} de la longue dictée sur la villa de Cologny`, "et le provisoire " + i]);
+    await att(60);
+    derniereT = await finT();
+    pireT = Math.max(pireT, derniereT.fin - derniereT.bas, derniereT.gris - derniereT.bas);
+  }
+  cas(`iPhone 390 x 844 : pendant l'écoute, la dernière ligne et le gris restent au-dessus de la barre (dépassement le plus grand : ${pireT} px)`, pireT <= 0 && derniereT.fin > derniereT.haut && derniereT.defile > 0);
+  await P.capture("dictee-iphone-12-longue");
+  SOCLE.propre = "panne";
+  await tel.tap('[data-a="n-dicter-stop"]');
+  await tel.waitForSelector(".n-choix-d", { timeout: 8000 });
+  await att(100);
+  const choixT = await tel.evaluate(() => { const c = document.querySelector(".n-choix-d").getBoundingClientRect(), o = document.querySelector(".n-page-outils").getBoundingClientRect(), h = document.querySelector(".n-page-haut").getBoundingClientRect(); return { choix: Math.round(c.bottom), haut: Math.round(c.top), barre: Math.round(o.top), page: Math.round(h.bottom) }; });
+  cas("iPhone : après un échec, les trois choix arrivent au-dessus de la barre", choixT.choix <= choixT.barre && choixT.haut >= choixT.page);
+  if (!(choixT.choix <= choixT.barre)) console.log("       " + JSON.stringify(choixT));
+  await P.capture("dictee-iphone-13-longue-echec");
+  await tel.tap('[data-a="n-dictee-supprimer"]');
+  SOCLE.propre = "ok";
+  await P.attendreRepos();
 
   // L'arrière-plan : la gestion quittée pendant la dictée.
   await tel.tap('.n-page-outils [data-a="n-dicter"]'); await P.attendreEcoute();

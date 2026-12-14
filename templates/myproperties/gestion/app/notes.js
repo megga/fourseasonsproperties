@@ -1407,7 +1407,9 @@
     if (dicteeDe(ed)) {
       const dicte = joindreD(moteur.texteNet(), moteur.texteGris(), moteur.provisoire()), tout = DI.avant + regionD(dicte) + DI.apres;
       DI.apres += !tout.trim() || /\n$/.test(tout) ? "[] " : "\n[] ";
-      sauverDictee(); t.value = ed.corps; dessinerDictee();
+      // Après un échec, rien ne part au serveur avant le choix de Greg : la case attend avec le texte dicté.
+      if (moteur.etat === "echec") ed.corps = DI.avant + regionD(moteur.texteNet()) + DI.apres; else sauverDictee();
+      t.value = ed.corps; dessinerDictee();
       return;
     }
     const pos = t.selectionStart ?? t.value.length, debut = t.value.lastIndexOf("\n", pos - 1) + 1;
@@ -1526,7 +1528,7 @@
      geste ailleurs arrête l'écoute, sans rien faire d'autre. Fermée quand même (la fenêtre qui change de taille), elle
      se rouvre avec sa dictée tant que celle-ci n'est pas finie (repriseDictee). */
   const DT = window.Dictee ? Dictee.TEXTES : {};
-  const DI = { ed: null, avant: "", apres: "", sepA: "", sepB: "", bloque: false, vu: "repos", tic: null, toast: null, toastEd: null };
+  const DI = { ed: null, avant: "", apres: "", sepA: "", sepB: "", bloque: false, vu: "repos", tic: null, toast: null, toastEd: null, libre: false, suivi: "" };
   const moteur = window.Dictee && window.WebSocket ? Dictee.creer({
     ouvrir: () => API.dictee(),
     propre: (texte) => API.dicteePropre(texte).then((r) => r.texte),
@@ -1565,7 +1567,7 @@
     if (!dicteeVisible(ed)) return "";
     const ecoute = moteur.etat === "ecoute", net = moteur.texteNet(), gris = moteur.texteGris(), prov = moteur.provisoire();
     const noir = ecoute ? joindreD(net, gris) : net, pale = ecoute ? prov : joindreD(gris, prov), tout = joindreD(noir, pale);
-    return `<div class="${tel ? "n-page-texte" : "n-texte-champ"} n-dictee-vue" id="n-dictee-vue">${esc(DI.avant)}${tout ? esc(DI.sepA) : ""}${esc(noir)}${noir && pale ? " " : ""}${pale ? `<span class="n-prov">${esc(pale)}</span>` : ""}${tout ? esc(DI.sepB) : ""}${esc(DI.apres)}</div>`;
+    return `<div class="${tel ? "n-page-texte" : "n-texte-champ"} n-dictee-vue" id="n-dictee-vue">${esc(DI.avant)}${tout ? esc(DI.sepA) : ""}${esc(noir)}${noir && pale ? " " : ""}${pale ? `<span class="n-prov">${esc(pale)}</span>` : ""}<span class="n-fin-d"></span>${tout ? esc(DI.sepB) : ""}${esc(DI.apres)}</div>`;
   }
   const puceD = (texte, rouge, roue) => `<span class="n-puce-d${rouge ? " rouge" : ""}">${roue ? IC.roue(12) : ""}${texte}</span>`;
   const choixD = () => `<div class="n-choix-d" role="group" aria-label="${DT.nonEnregistree}"><button type="button" class="n-choix fort" data-a="n-dictee-reessayer">${DT.reessayer}</button><button type="button" class="n-choix" data-a="n-dictee-garder">${DT.garder}</button><button type="button" class="n-choix" data-a="n-dictee-supprimer">${DT.supprimer}</button></div>`;
@@ -1596,8 +1598,35 @@
     document.querySelectorAll(".n-dictee-place").forEach((p) => { p.innerHTML = dicteePlace(ed, tel); });
     document.querySelectorAll(".n-dictee-haut").forEach((p) => { p.innerHTML = dicteeHaut(ed); });
     document.querySelectorAll(".n-dictee-puce").forEach((p) => { p.innerHTML = dicteePuce(ed); });
+    suivreFinDictee(ed, tel);
     clearInterval(DI.tic);
     if (moteur.etat === "ecoute") DI.tic = setInterval(() => { document.querySelectorAll("[data-dictee-micro] .num").forEach((s) => { s.textContent = moteur.minuteur(); }); }, 250);
+  }
+  // La fin du texte dicté (le gris compris), puis la puce et le choix, restent à l'écran : la vue avance juste de ce
+  // qui dépasse. Au bureau, la toile glisse vers le haut, sauf si Greg l'a déplacée lui-même pendant cette dictée (le
+  // choix qui suit un échec arrive quand même à l'écran, une fois) ; sur l'iPhone, la page défile, au-dessus de la barre
+  // des outils, qui monte avec le clavier (--n-clavier).
+  function suivreFinDictee(ed, tel) {
+    const e = moteur.etat, arrivee = e === "echec" && DI.suivi !== "echec";
+    DI.suivi = e;
+    if (!dicteeVisible(ed) || (!tel && DI.libre && !arrivee)) return;
+    const place = [...document.querySelectorAll(".n-dictee-place")].find((p) => p.firstElementChild);
+    const cible = place || document.querySelector("#n-dictee-vue .n-fin-d");
+    if (!cible) return;
+    const bas = cible.getBoundingClientRect().bottom;
+    if (tel) {
+      const d = cible.closest(".n-page-defile");
+      if (!d) return;
+      const clavier = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--n-clavier")) || 0;
+      const lim = Math.min(d.getBoundingClientRect().bottom, innerHeight - clavier) - 16;
+      if (bas > lim) d.scrollTop += Math.ceil(bas - lim);
+      return;
+    }
+    const z = zoneEl();
+    if (!z) return;
+    // 64 px : la barre du zoom, en bas à droite, ne couvre pas la dernière ligne.
+    const lim = Math.min(z.getBoundingClientRect().bottom, innerHeight) - 64;
+    if (bas > lim) { NOTES.vue = { ...NOTES.vue, y: NOTES.vue.y - Math.ceil(bas - lim) }; appliquerVue(false); }
   }
   // Le champ reprend la main : le texte de l'écriture, le curseur après le texte dicté.
   function rendreChamp(ed, curseur) {
@@ -1702,7 +1731,7 @@
     const ed = NOTES.ed, t = document.getElementById("n-texte");
     if (!ed || !t) return;
     const v = t.value, pos = document.activeElement === t ? t.selectionStart : ed.curseur != null ? Math.min(ed.curseur, v.length) : v.length;
-    DI.ed = ed; DI.avant = v.slice(0, pos); DI.apres = v.slice(pos);
+    DI.ed = ed; DI.avant = v.slice(0, pos); DI.apres = v.slice(pos); DI.libre = false; DI.suivi = "";
     // À la fin du texte, la dictée commence une ligne (toile, « Écoute ») ; au milieu, ou à la reprise, un espace.
     DI.sepA = DI.avant && !/\s$/.test(DI.avant) ? (DI.apres || ed.suite ? " " : "\n") : "";
     ed.suite = false;
@@ -1719,7 +1748,8 @@
 
   // Un geste ailleurs pendant la dictée : l'écoute s'arrête, la note reste ouverte. Les gestes de la dictée, et ceux
   // de la note elle-même, passent.
-  const gesteDictee = (b) => /^n-dict/.test(b.dataset.a) || (["n-choisir", "n-editer-carte"].includes(b.dataset.a) && DI.ed && b.dataset.v === DI.ed.id);
+  const gesteDictee = (b) => /^n-dict/.test(b.dataset.a) || (["n-choisir", "n-editer-carte"].includes(b.dataset.a) && DI.ed && b.dataset.v === DI.ed.id)
+    || (b.dataset.a === "n-ajouter-case" && DI.ed && (b.dataset.v === DI.ed.id || (b.dataset.v === "neuve" && NOTES.ed === DI.ed)));
   // Le filet ne tient que la note de la dictée, et seulement tant qu'elle est ouverte.
   const filetD = () => !!(moteur && moteur.occupe && DI.ed && DI.ed === NOTES.ed);
   for (const type of ["click", "dblclick"]) document.addEventListener(type, (e) => {
@@ -1731,7 +1761,8 @@
     if (moteur.etat === "ecoute" || moteur.etat === "ouverture") moteur.arreter();
   }, true);
   document.addEventListener("keydown", (e) => {
-    if (!filetD() || e.key !== "Escape") return;
+    // Un glisser ou une prise en cours : Échap l'annule (plus bas), et rien d'autre.
+    if (!filetD() || e.key !== "Escape" || glisse || tenue) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (moteur.etat === "ecoute" || moteur.etat === "ouverture") moteur.arreter();
   }, true);
@@ -1937,7 +1968,11 @@
     }
     const tg = e.target.closest("#n-monde .n-tete-g, #n-monde .n-cadre, #n-monde .n-pile-g");
     if (tg) { if (e.target.closest("button, input")) return; priseT = { ...base, mode: "groupe", gid: tg.dataset.tete || tg.dataset.groupe }; return; }
-    if (e.target.closest("#n-defile")) priseT = { ...base, mode: "lasso" };
+    if (!e.target.closest("#n-defile")) return;
+    // Pendant la dictée, le fond ne lance pas de lasso (il fermerait la note) : en écoute, le geste arrête l'écoute ;
+    // pendant la mise au propre ou le choix, il ne fait rien.
+    if (filetD()) { if (moteur.etat === "ecoute" || moteur.etat === "ouverture") moteur.arreter(); return; }
+    priseT = { ...base, mode: "lasso" };
   });
   document.addEventListener("pointermove", (e) => {
     if (priseT && !tenue && e.pointerId === priseT.pid) {
@@ -1978,7 +2013,7 @@
   function bougerTenue(x, y) {
     const t = tenue, z = NOTES.vue.z, dx = (x - t.x0) / z, dy = (y - t.y0) / z;
     t.bouge = true; t.x = x; t.y = y;
-    if (t.mode === "vue") { NOTES.vue = { z, x: t.vx + x - t.x0, y: t.vy + y - t.y0 }; appliquerVue(false); return; }
+    if (t.mode === "vue") { NOTES.vue = { z, x: t.vx + x - t.x0, y: t.vy + y - t.y0 }; if (filetD()) DI.libre = true; appliquerVue(false); return; }
     if (t.mode === "note") {
       const n = note(t.id); if (!n) return;
       n.x = Math.round(t.ox + dx); n.y = Math.round(t.oy + dy);
@@ -2060,9 +2095,16 @@
   function annulerTenue() {
     const t = finirTenue();
     if (!t) return;
-    if (t.mode === "note") { const n = note(t.id); if (n) { n.x = t.ox; n.y = t.oy; } }
-    if (t.mode === "taille") { const n = note(t.id); if (n) { n.w = t.wn; n.h = t.hn; } }
-    if (t.mode === "groupe") { const g = groupe(t.gid); if (t.pile && g) { g.px = t.gx; g.py = t.gy; } t.dedans.forEach((m) => { const n = note(m.id); if (n) { n.x = m.x; n.y = m.y; } }); }
+    // Une note ouverte retient le dessin (redessiner attend) : les places reviennent aussi à l'écran.
+    const poser = (id, x, y) => { const c = document.querySelector(`#n-monde [data-carte="${CSS.escape(id)}"]`); if (c) { c.style.left = x + "px"; c.style.top = y + "px"; } };
+    if (t.mode === "note") { const n = note(t.id); if (n) { n.x = t.ox; n.y = t.oy; poser(n.id, n.x, n.y); t.carte.style.zIndex = zDe(n); } }
+    if (t.mode === "taille") { const n = note(t.id); if (n) { n.w = t.wn; n.h = t.hn; t.carte.style.width = largeurN(n) + "px"; t.carte.style.minHeight = (n.h || 0) + "px"; } }
+    if (t.mode === "groupe") {
+      const g = groupe(t.gid);
+      if (t.pile && g) { g.px = t.gx; g.py = t.gy; const e = document.querySelector(`#n-monde .n-pile-g[data-groupe="${CSS.escape(t.gid)}"]`); if (e) { e.style.left = g.px + "px"; e.style.top = g.py + "px"; } }
+      t.dedans.forEach((m) => { const n = note(m.id); if (n) { n.x = m.x; n.y = m.y; poser(n.id, n.x, n.y); } });
+    }
+    majCadres();
     redessiner();
   }
   function lacherTenue() {
@@ -2103,6 +2145,8 @@
       const nz = Math.min(Z_MAX, Math.max(Z_MIN, v.z * Math.exp(-e.deltaY * 0.01)));
       NOTES.vue = { z: nz, x: mx - (mx - v.x) * nz / v.z, y: my - (my - v.y) * nz / v.z };
     } else NOTES.vue = { z: v.z, x: v.x - e.deltaX, y: v.y - e.deltaY };
+    // Greg déplace la toile pendant la dictée : elle ne suit plus le texte dicté (suivreFinDictee).
+    if (filetD()) DI.libre = true;
     appliquerVue(false);
   }, { passive: false });
   // La toile ne défile jamais : un champ qui prend la main et la ferait défiler déplace la vue à la place.

@@ -556,7 +556,8 @@ body.n-glisse-en-cours,body.n-glisse-en-cours *{user-select:none;-webkit-user-se
 .n-tourne{animation:n-tourne 1s linear infinite}
 @keyframes n-tourne{to{transform:rotate(360deg)}}
 .n-dictee-vue{white-space:pre-wrap;overflow-wrap:anywhere;cursor:default}
-.n-page-texte.n-dictee-vue{min-height:0}
+/* La vue ne rétrécit pas dans la page de l'iPhone (une colonne flexible) : une dictée longue la fait défiler. */
+.n-page-texte.n-dictee-vue{min-height:0;flex:none}
 .n-prov{color:#5c6377}
 .n-dictee-place:empty,.n-dictee-puce:empty{display:none}
 .n-dictee-place{display:flex;flex-direction:column;align-items:flex-start;gap:16px;margin-top:10px}
