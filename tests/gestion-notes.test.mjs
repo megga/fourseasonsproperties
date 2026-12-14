@@ -2,7 +2,8 @@
 // routes, les droits (chaque compte ses notes seules, admin compris ; Alix comme le compte, sans l'effacement pour de
 // bon), la garde de version (409, la séquence inchangée), la clé rejouée, la corbeille et sa purge à 30 jours, la
 // relecture ?depuis= (légère, sans prolonger la session), le rappel, les mentions refaites, les noms d'aujourd'hui, et
-// le détachement d'un lien quand un client ou un bien est supprimé.
+// le détachement d'un lien quand un client ou un bien est supprimé. Étape 4 : la réservation de l'envoi d'un rappel et
+// son état (réservés à Alix), et le signal au socle après les écritures qui touchent un rappel.
 //
 // Usage : node tests/gestion-notes.test.mjs
 
@@ -37,12 +38,12 @@ const env = (extra = {}) => ({
 const GREG = "gregory-lyonnet", LEA = "lea-frossard";
 const cookie = async (courtier) => `mp_gestion=${await signer({ c: courtier, exp: Math.floor(Date.now() / 1000) + 600 }, "s".repeat(40))}`;
 const ALIX = { Authorization: `Bearer ${CLE}`, "X-Gestion-Compte": "gl@fourseasonsgroup.ch" };
-async function appel(chemin, { methode = "GET", qui = GREG, alix = false, corps, brut, e = env() } = {}) {
+async function appel(chemin, { methode = "GET", qui = GREG, alix = false, corps, brut, e = env(), ctx } = {}) {
   const r = await worker.fetch(new Request(ORIGINE + "/api/gestion" + chemin, {
     method: methode,
     headers: { ...(alix ? ALIX : { Cookie: await cookie(qui) }), ...(corps || brut ? { "Content-Type": "application/json" } : {}) },
     body: brut ?? (corps ? JSON.stringify(corps) : undefined),
-  }), e);
+  }), e, ctx);
   return { status: r.status, corps: await r.json().catch(() => null), cookie: r.headers.get("Set-Cookie") };
 }
 
@@ -239,6 +240,64 @@ const apresAjout = (await appel(`/notes/${avantAjout.id}`)).corps.note;
 cas("un ajout d'Alix est gardé à part, une seule fois, et la version avance", neuf && !rejoue && apresAjout.version === avantAjout.version + 1
   && apresAjout.modifie_par === "alix" && apresAjout.ajouts.length === 1 && apresAjout.ajouts[0].texte === "Le notaire confirme jeudi" && apresAjout.texte === avantAjout.texte);
 cas("un ajout sur la note d'un autre compte ne s'écrit pas", !(await ajouter(D1, { note: deLea.id, courtier: GREG, texte: "x", cle: "wamid.AJOUT#2" })));
+
+console.log("La route des ajouts (étape 3)");
+{
+  const cible = (await appel(`/notes/${parAlix.corps.note.id}`)).corps.note;
+  const sA = sequence();
+  const r0A = (await appel("/notes")).corps.rev;
+  const ajoute = await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "  Le vendeur baisse à 1,2 M  ", cle: "wamid.ROUTE#1" } });
+  const a = ajoute.corps?.note;
+  cas("POST /notes/<id>/ajouts par Alix : 201, l'ajout rangé sous le texte, la version avance d'un cran", ajoute.status === 201 && a?.id === cible.id
+    && a.version === cible.version + 1 && a.texte === cible.texte && a.modifie_par === "alix" && a.ajouts.length === cible.ajouts.length + 1
+    && a.ajouts.at(-1).texte === "Le vendeur baisse à 1,2 M" && sequence() === sA + 1 && a.rev === sA + 1
+    && compter("SELECT count(*) n FROM notes_ajouts WHERE cle = ?", `${GREG}:wamid.ROUTE#1`) === 1);
+  const vu = (await appel(`/notes?depuis=${r0A}`)).corps;
+  cas("…et la note complétée revient dans ?depuis=, avec son ajout", vu.notes.length === 1 && vu.notes[0].id === cible.id
+    && vu.notes[0].ajouts.at(-1)?.texte === "Le vendeur baisse à 1,2 M" && vu.rev === a.rev);
+  const rejouee = await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Le vendeur baisse à 1,2 M", cle: "wamid.ROUTE#1" } });
+  cas("la même clé rejouée : 200, deja, un seul ajout, la version avancée une seule fois", rejouee.status === 200 && rejouee.corps.deja === true
+    && rejouee.corps.note.id === cible.id && rejouee.corps.note.version === cible.version + 1 && rejouee.corps.note.ajouts.length === a.ajouts.length
+    && compter("SELECT count(*) n FROM notes_ajouts WHERE cle = ?", `${GREG}:wamid.ROUTE#1`) === 1);
+  const autreNote = (await appel("/notes", { methode: "POST", corps: { texte: "Une autre note" } })).corps.note;
+  const sK = sequence();
+  const volee = await appel(`/notes/${autreNote.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Le vendeur baisse à 1,2 M", cle: "wamid.ROUTE#1" } });
+  cas("la même clé sur une autre note : 409, l'erreur et la note demandée, rien d'ajouté", volee.status === 409
+    && volee.corps.erreur === "Cette clé sert déjà à une autre note." && volee.corps.deja === undefined
+    && volee.corps.note?.id === autreNote.id && volee.corps.note.ajouts.length === 0 && volee.corps.note.version === autreNote.version
+    && sequence() === sK && compter("SELECT count(*) n FROM notes_ajouts WHERE note = ?", autreNote.id) === 0);
+  await appel(`/notes/${autreNote.id}/corbeille`, { methode: "POST" });
+  const voleeJetee = await appel(`/notes/${autreNote.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "x", cle: "wamid.ROUTE#1" } });
+  cas("…et sur une autre note à la corbeille : le même 409", voleeJetee.status === 409 && voleeJetee.corps.erreur === "Cette clé sert déjà à une autre note."
+    && voleeJetee.corps.note?.id === autreNote.id && voleeJetee.corps.note.supprimee_le !== null);
+  await appel(`/notes/${autreNote.id}`, { methode: "DELETE" });
+  const sH = sequence();
+  cas("hors Alix : 403, rien d'écrit", (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", corps: { texte: "Par l'écran", cle: "wamid.ROUTE#2" } })).status === 403
+    && compter("SELECT count(*) n FROM notes_ajouts WHERE cle LIKE '%wamid.ROUTE#2'") === 0 && sequence() === sH);
+  const sans = await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Sans clé" } });
+  cas("sans clé, avec une clé trop longue, un texte vide ou trop long : 400, rien d'écrit", sans.status === 400
+    && (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "x", cle: "c".repeat(201) } })).status === 400
+    && (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "   ", cle: "wamid.ROUTE#3" } })).status === 400
+    && (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "a".repeat(10001), cle: "wamid.ROUTE#3" } })).status === 400
+    && sequence() === sH && (await appel(`/notes/${cible.id}`)).corps.note.version === cible.version + 1);
+  cas("la note d'un autre compte : 404", (await appel(`/notes/${deLea.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "x", cle: "wamid.ROUTE#4" } })).status === 404
+    && (await appel("/notes/n000000000000/ajouts", { methode: "POST", alix: true, corps: { texte: "x", cle: "wamid.ROUTE#4" } })).status === 404
+    && compter("SELECT count(*) n FROM notes_ajouts WHERE note = ?", deLea.id) === 0);
+  const jetee = (await appel("/notes", { methode: "POST", corps: { texte: "À jeter" } })).corps.note;
+  await appel(`/notes/${jetee.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Avant la corbeille", cle: "wamid.ROUTE#5" } });
+  await appel(`/notes/${jetee.id}/corbeille`, { methode: "POST" });
+  const sJ = sequence();
+  const refusee = await appel(`/notes/${jetee.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Après", cle: "wamid.ROUTE#6" } });
+  const rejoueeJetee = await appel(`/notes/${jetee.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Avant la corbeille", cle: "wamid.ROUTE#5" } });
+  cas("une note à la corbeille : 409 et la note, rien d'ajouté ; une clé déjà employée y rend deja", refusee.status === 409 && refusee.corps.note?.id === jetee.id
+    && refusee.corps.note.supprimee_le !== null && refusee.corps.note.ajouts.length === 1 && sequence() === sJ
+    && rejoueeJetee.status === 200 && rejoueeJetee.corps.deja === true && rejoueeJetee.corps.note.ajouts.length === 1);
+  // La garde du batch lui-même : la note passée à la corbeille juste après la lecture de la route.
+  cas("ajouter() refuse dans son batch une note à la corbeille", !(await ajouter(D1, { note: jetee.id, courtier: GREG, texte: "x", cle: "wamid.ROUTE#7" }))
+    && compter("SELECT count(*) n FROM notes_ajouts WHERE note = ?", jetee.id) === 1);
+  cas("un GET sur …/ajouts : 404", (await appel(`/notes/${cible.id}/ajouts`, { alix: true })).status === 404);
+  await appel(`/notes/${jetee.id}`, { methode: "DELETE" });
+}
 
 console.log("La purge à 30 jours");
 const vieille = (await appel("/notes", { methode: "POST", corps: { texte: `Vieille note sur @[bien:${bien.slug}]`, liens: [{ genre: "client", cible: client.id }] } })).corps.note;
@@ -548,6 +607,136 @@ console.log("La note de la fiche : la reprise (étape 2)");
   const avec = await preparer(true);
   const repris = avec.b.sqlite.prepare("SELECT rev FROM notes WHERE id = 'fr00000000d1'").get();
   cas("…avec une note à reprendre : sa rev et la séquence passent au-delà", avec.s > avec.max && repris?.rev === avec.s + 1 && seqDe(avec.b) === avec.s + 1);
+}
+
+console.log("Le rappel jusqu'à WhatsApp (étape 4)");
+{
+  const SOCLE = { SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40) };
+  const vrai = globalThis.fetch, erreur = console.error;
+  const vers = [], journal = [];
+  let reponse = async () => new Response(JSON.stringify({ signale: true }), { status: 202 });
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
+    vers.push({ url: String(url), init, corps: JSON.parse(init.body) });
+    return reponse();
+  };
+  console.error = (...a) => journal.push(a.join(" "));
+  // Ce qui part après la réponse (waitUntil), attendu avant de regarder le faux socle.
+  const apres = [];
+  const ctx = { waitUntil: (p) => apres.push(p) };
+  const ecrire = async (chemin, o = {}) => {
+    const r = await appel(chemin, { e: env(SOCLE), ctx, ...o });
+    await Promise.all(apres.splice(0));
+    return r;
+  };
+  const signaux = () => vers.splice(0).map((v) => v.corps.note);
+  try {
+    const sans = (await ecrire("/notes", { methode: "POST", corps: { texte: "Sans rappel" } })).corps.note;
+    cas("une note créée sans rappel n'est pas signalée", !!sans && !vers.length);
+    const cree = await ecrire("/notes", { methode: "POST", corps: { texte: "Appeler le notaire", rappel: "2026-12-22T08:00Z" } });
+    const r4 = cree.corps.note;
+    const v = vers[0];
+    cas("une note créée avec un rappel est signalée après la réponse : POST /site/<client>/notes {note}, la clé du site, sans redirection",
+      cree.status === 201 && vers.length === 1 && v.url === "https://porte.socle.test/site/four-seasons-properties/notes" && v.init.method === "POST"
+      && JSON.stringify(v.corps) === JSON.stringify({ note: r4.id }) && v.init.headers.authorization === `Bearer ${"c".repeat(40)}` && v.init.redirect === "manual");
+    signaux();
+    cas("une clé rejouée avec un rappel n'est pas signalée deux fois", (await ecrire("/notes", { methode: "POST", corps: { texte: "x", rappel: "2026-12-22T08:00Z", cle: "wamid.E4#1" } })).status === 201
+      && signaux().length === 1 && (await ecrire("/notes", { methode: "POST", corps: { texte: "x", rappel: "2026-12-22T08:00Z", cle: "wamid.E4#1" } })).corps.deja === true && !vers.length);
+    const change = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", corps: { quand: "2026-12-22T09:00Z" } });
+    cas("un rappel changé est signalé", change.status === 200 && signaux().join() === r4.id);
+    const perime = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", corps: { quand: "2026-12-23T09:00Z", si: "2026-12-22T08:00Z" } });
+    cas("un rappel refusé (409) n'est pas signalé", perime.status === 409 && !vers.length);
+    const reporteAlix = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps: { quand: "2026-12-22T10:00Z" } });
+    cas("un rappel reporté par Alix ({quand}) est signalé", reporteAlix.status === 200 && signaux().join() === r4.id);
+
+    console.log("  la réservation");
+    const sAvant = sequence();
+    const perimee = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps: { reserver: true, si: "2026-12-22T09:00Z" } });
+    cas("une réservation périmée (Greg a changé l'heure) : 409 et la note à jour, rien d'écrit", perimee.status === 409 && perimee.corps.erreur
+      && perimee.corps.note?.rappel?.le === "2026-12-22T10:00Z" && perimee.corps.note.rappel.fait_le === null && sequence() === sAvant);
+    const avantRes = (await appel(`/notes/${r4.id}`)).corps.note;
+    const res = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps: { reserver: true, si: "2026-12-22T10:00Z" } });
+    cas("une réservation acceptée : 200, fait_le posé, l'état reste « programme » ; rev avance, version reste", res.status === 200
+      && res.corps.note.rappel.le === "2026-12-22T10:00Z" && !!res.corps.note.rappel.fait_le && res.corps.note.rappel.etat === "programme"
+      && res.corps.note.version === avantRes.version && res.corps.note.rev === sAvant + 1 && sequence() === sAvant + 1);
+    cas("la réservation n'est pas signalée au socle", !vers.length);
+    const sRes = sequence();
+    const deux = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps: { reserver: true, si: "2026-12-22T10:00Z" } });
+    cas("une seconde réservation du même rappel : 409, une seule passe", deux.status === 409 && deux.corps.note.rappel.fait_le === res.corps.note.rappel.fait_le && sequence() === sRes);
+    {
+      // Deux conteneurs au même instant : une seule des deux passe.
+      const c = (await ecrire("/notes", { methode: "POST", corps: { texte: "Course", rappel: "2026-12-22T11:00Z" } })).corps.note;
+      signaux();
+      const duo = await Promise.all([1, 2].map(() => appel(`/notes/${c.id}/rappel`, { methode: "PUT", alix: true, corps: { reserver: true, si: "2026-12-22T11:00Z" } })));
+      cas("deux réservations au même instant : une 200, une 409", duo.map((r) => r.status).sort().join() === "200,409");
+      await ecrire(`/notes/${c.id}/corbeille`, { methode: "POST" });
+      signaux();
+    }
+
+    console.log("  l'état");
+    const sEtat = sequence();
+    const envoye = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps: { etat: "envoye", si: "2026-12-22T10:00Z" } });
+    cas("l'état s'écrit : 200, « envoye » ; rev avance, rien n'est signalé", envoye.status === 200 && envoye.corps.note.rappel.etat === "envoye"
+      && D1.sqlite.prepare("SELECT rappel_etat e FROM notes WHERE id = ?").get(r4.id).e === "envoye" && sequence() === sEtat + 1 && !vers.length);
+    const attente = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps: { etat: "en_attente", si: "2026-12-22T10:00Z" } });
+    cas("…puis « en_attente » et « en_echec », sans accent", attente.corps.note.rappel.etat === "en_attente"
+      && (await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps: { etat: "en_echec", si: "2026-12-22T10:00Z" } })).corps.note.rappel.etat === "en_echec");
+    // Greg reprogramme pendant l'envoi : son nouveau rappel reste « programme ».
+    await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", corps: { quand: "2026-12-23T08:00Z" } });
+    signaux();
+    const sRepro = sequence();
+    const tard = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps: { etat: "envoye", si: "2026-12-22T10:00Z" } });
+    cas("l'état après une reprogrammation : 409, le nouveau rappel reste « programme », rien d'écrit", tard.status === 409
+      && tard.corps.note.rappel.le === "2026-12-23T08:00Z" && tard.corps.note.rappel.etat === "programme" && tard.corps.note.rappel.fait_le === null && sequence() === sRepro);
+    cas("l'état d'un rappel pas encore réservé : 409", (await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps: { etat: "envoye", si: "2026-12-23T08:00Z" } })).status === 409);
+
+    console.log("  les droits et les corps");
+    const sDroits = sequence();
+    const g1 = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", corps: { reserver: true, si: "2026-12-23T08:00Z" } });
+    const g2 = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", corps: { etat: "envoye", si: "2026-12-23T08:00Z" } });
+    cas("la gestion ne réserve pas et n'écrit pas l'état : 403 « Réservé à Alix. », rien d'écrit", g1.status === 403 && g2.status === 403
+      && g1.corps.erreur === "Réservé à Alix." && g2.corps.erreur === "Réservé à Alix." && sequence() === sDroits && !vers.length);
+    const illisibles = await Promise.all([
+      { reserver: false, si: "2026-12-23T08:00Z" }, { reserver: true }, { etat: "programme", si: "2026-12-23T08:00Z" }, { etat: "envoyé", si: "2026-12-23T08:00Z" },
+      { reserver: true, etat: "envoye", si: "2026-12-23T08:00Z" }, { reserver: true, quand: "2026-12-24T08:00Z", si: "2026-12-23T08:00Z" },
+    ].map((corps) => appel(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps })));
+    cas("un corps mal formé (reserver faux, sans si, un état inconnu ou accentué, deux gestes à la fois) : 400, rien d'écrit",
+      illisibles.every((r) => r.status === 400) && sequence() === sDroits);
+    const deLea = (await appel("/notes", { methode: "POST", qui: LEA, corps: { texte: "Léa", rappel: "2026-12-23T08:00Z" } })).corps.note;
+    cas("la note d'un autre compte : 404", (await appel(`/notes/${deLea.id}/rappel`, { methode: "PUT", alix: true, corps: { reserver: true, si: "2026-12-23T08:00Z" } })).status === 404);
+
+    console.log("  la corbeille et le retrait");
+    const jetee = await ecrire(`/notes/${r4.id}/corbeille`, { methode: "POST" });
+    cas("une note qui a un rappel, mise à la corbeille : signalée", jetee.status === 200 && signaux().join() === r4.id);
+    cas("…et sa réservation est refusée : 409", (await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", alix: true, corps: { reserver: true, si: "2026-12-23T08:00Z" } })).status === 409);
+    cas("…restaurée : signalée", (await ecrire(`/notes/${r4.id}/restaurer`, { methode: "POST" })).status === 200 && signaux().join() === r4.id);
+    cas("…restaurée une seconde fois (rien ne change) : pas de signal", (await ecrire(`/notes/${r4.id}/restaurer`, { methode: "POST" })).status === 200 && !vers.length);
+    cas("une note sans rappel, mise à la corbeille et restaurée : pas de signal", (await ecrire(`/notes/${sans.id}/corbeille`, { methode: "POST" })).status === 200
+      && (await ecrire(`/notes/${sans.id}/restaurer`, { methode: "POST" })).status === 200 && !vers.length);
+    const retire = await ecrire(`/notes/${r4.id}/rappel`, { methode: "DELETE" });
+    cas("un rappel retiré : signalé", retire.status === 200 && retire.corps.note.rappel === null && signaux().join() === r4.id);
+
+    console.log("  un socle en panne");
+    reponse = async () => new Response("panne", { status: 503 });
+    journal.length = 0;
+    const p1 = await ecrire(`/notes/${r4.id}/rappel`, { methode: "PUT", corps: { quand: "2026-12-24T08:00Z" } });
+    cas("le socle répond 503 : la réponse reste 200 et la note, une ligne au journal", p1.status === 200 && p1.corps.note.rappel.le === "2026-12-24T08:00Z"
+      && vers.length === 1 && journal.length === 1 && /note non signalée au socle 503/.test(journal[0]));
+    signaux();
+    reponse = async () => { throw new Error("réseau coupé"); };
+    journal.length = 0;
+    const p2 = await ecrire("/notes", { methode: "POST", corps: { texte: "Panne", rappel: "2026-12-24T09:00Z" } });
+    cas("le socle injoignable : 201 et la note, une ligne au journal", p2.status === 201 && p2.corps.note.rappel.le === "2026-12-24T09:00Z"
+      && journal.length === 1 && /réseau coupé/.test(journal[0]));
+    signaux();
+    journal.length = 0;
+    const p3 = await appel(`/notes/${r4.id}/rappel`, { methode: "DELETE", ctx });
+    await Promise.all(apres.splice(0));
+    cas("le socle non réglé : 200, rien ne part, une ligne au journal", p3.status === 200 && !vers.length && journal.length === 1 && /socle non réglé/.test(journal[0]));
+  } finally {
+    globalThis.fetch = vrai;
+    console.error = erreur;
+  }
 }
 
 console.log("La base");

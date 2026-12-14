@@ -1546,6 +1546,13 @@ try {
   await avancerNote(nAilleurs.note.id, "UPDATE notes SET origine = 'whatsapp_vocal', rev = (SELECT n FROM notes_sequence WHERE id = 1) WHERE id = ?1");
   await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"] .n-p-alix`, { timeout: 5000 });
   cas("une note créée par Alix porte sa marque, qui dit d'où elle vient", (await page.getAttribute(`[data-carte="${nAilleurs.note.id}"] .n-p-alix`, "title")) === "Créée par Alix depuis un vocal WhatsApp");
+  // Ce qu'un visiteur a dit de sa recherche, transmis par Alix : pas la marque d'Alix.
+  const nVisiteur = await appelNotes("POST", "/notes", { texte: "Vue lac" });
+  await avancerNote(nVisiteur.note.id, "UPDATE notes SET origine = 'whatsapp_texte', auteur = 'visiteur', texte = 'Vue lac, dit par un visiteur', rev = (SELECT n FROM notes_sequence WHERE id = 1) WHERE id = ?1");
+  await page.waitForFunction((id) => document.querySelector(`[data-carte="${id}"]`)?.textContent.includes("dit par un visiteur"), nVisiteur.note.id, { timeout: 5000 });
+  cas("une note d'auteur visiteur ne porte pas la marque d'Alix", (await page.locator(`[data-carte="${nVisiteur.note.id}"] .n-p-alix`).count()) === 0);
+  await appelNotes("POST", `/notes/${nVisiteur.note.id}/corbeille`);
+  await appelNotes("DELETE", `/notes/${nVisiteur.note.id}`);
   await avancerNote(nAilleurs.note.id, "INSERT INTO notes_ajouts (note, texte, cle, cree_le, rev) VALUES (?1, 'Les plans arrivent jeudi.', 'essai-ajout', '2026-12-14T00:01:00Z', (SELECT n FROM notes_sequence WHERE id = 1))");
   await D1.prepare("UPDATE notes SET rev = (SELECT n FROM notes_sequence WHERE id = 1) WHERE id = ?1").bind(nAilleurs.note.id).run();
   await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"] .n-ajout`, { timeout: 5000 });

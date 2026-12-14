@@ -118,7 +118,7 @@
     const autres = (n.liens || []).filter((l) => !l.detache_le && !(l.genre === P.genre && l.cible === P.cible));
     const alix = o.alixCree(n) || (n.ajouts || []).length;
     const pied = [
-      r ? `<span class="nf-puce nf-rappel${o.rappelDu(n) ? " du" : ""}">${tel ? "" : o.IC.cloche(12)}<span>${esc(o.libelleRappel(r))}</span></span>` : "",
+      r ? `<span class="nf-puce nf-rappel${o.rappelDu(n) ? " du" : ""}">${tel ? "" : o.IC.cloche(12)}<span>${esc(o.libelleNote(n))}</span></span>` : "",
       ...autres.map((l) => `<span class="nf-puce"><span>${esc(o.nomDe(l.genre, l.cible, n))}</span></span>`),
       alix ? `<span class="nf-puce nf-alix">${o.IC.coche(11)}<span>Alix</span></span>` : "",
       `<span class="nf-date">${esc(dateCarte(n))}</span>`,
