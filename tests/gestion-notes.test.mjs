@@ -5,7 +5,9 @@
 // le détachement d'un lien quand un client ou un bien est supprimé. Étape 4 : la réservation de l'envoi d'un rappel et
 // son état (réservés à Alix), et le signal au socle après les écritures qui touchent un rappel. Étape des groupes : la
 // table des groupes et la colonne notes.groupe (ajoutée sur une base d'avant), leurs routes et leurs refus, ?depuis=
-// avec les groupes et la règle de rechargement, un groupe vidé (sortie, effacement, purge) et « Annuler ».
+// avec les groupes et la règle de rechargement, un groupe vidé (sortie, effacement, purge) et « Annuler ». La toile
+// libre (docs/myproperties/notes-toile-libre.md) : les places au POST, PUT /notes/places (bornes, 400, notes et groupes
+// ignorés, version et modifie_le inchangés, rev qui avance, relecture), les colonnes ajoutées sur une base d'avant.
 //
 // Usage : node tests/gestion-notes.test.mjs
 
@@ -1042,6 +1044,159 @@ console.log("Les groupes");
   oublierBaseNotes();
 }
 
+console.log("La toile libre : les places");
+{
+  const ligne = (id) => D1.sqlite.prepare("SELECT * FROM notes WHERE id = ?").get(id);
+  const sansPlace = await appel("/notes", { methode: "POST", corps: { texte: "Sans place" } });
+  cas("une note neuve sans place : x, y, w, h à null", sansPlace.status === 201 && ["x", "y", "w", "h"].every((c) => sansPlace.corps.note[c] === null));
+  const placee = await appel("/notes", { methode: "POST", corps: { texte: "Née à sa place", x: -40, y: 120, w: 260, h: 200 } });
+  cas("POST /notes avec x, y, w, h : la note naît à sa place, rendue et gardée", placee.status === 201
+    && placee.corps.note.x === -40 && placee.corps.note.y === 120 && placee.corps.note.w === 260 && placee.corps.note.h === 200
+    && ligne(placee.corps.note.id).x === -40 && ligne(placee.corps.note.id).h === 200);
+  const enPartie = await appel("/notes", { methode: "POST", corps: { texte: "En partie", x: 10, y: 20, w: null } });
+  cas("POST /notes : un champ absent ou null reste sans place", enPartie.status === 201 && enPartie.corps.note.x === 10 && enPartie.corps.note.w === null && enPartie.corps.note.h === null);
+  const sPost = sequence();
+  const refusesPost = await Promise.all([{ x: 1.5 }, { x: "3" }, { w: 159 }, { h: 6001 }, { y: 1000001 }].map((p) => appel("/notes", { methode: "POST", corps: { texte: "Hors bornes", ...p } })));
+  cas("POST /notes hors bornes ou non entier : 400, rien d'écrit", refusesPost.every((r) => r.status === 400) && sequence() === sPost);
+
+  // a et b de Greg, c à la corbeille, d de Léa, un groupe G avec a, un groupe défait, un groupe de Léa.
+  const nouvelle = async (texte, qui = GREG) => (await appel("/notes", { methode: "POST", qui, corps: { texte } })).corps.note;
+  const a = await nouvelle("Note a"), b = await nouvelle("Note b"), c = await nouvelle("Note c"), d = await nouvelle("Note de Léa", LEA), e = await nouvelle("Note e");
+  await appel(`/notes/${c.id}/corbeille`, { methode: "POST" });
+  const G = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [a.id], nom: "Visites" } })).corps.groupe;
+  const defait = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [e.id] } })).corps.groupe;
+  await appel(`/notes/groupes/${defait.id}/defaire`, { methode: "POST" });
+  const deLea = (await appel("/notes/groupes", { methode: "POST", qui: LEA, corps: { notes: [d.id] } })).corps.groupe;
+  cas("un groupe neuf porte px et py à null", G.px === null && G.py === null && (await appel("/notes")).corps.groupes.find((x) => x.id === G.id)?.px === null);
+  const avantLea = D1.sqlite.prepare("SELECT * FROM notes_groupes WHERE id = ?").get(deLea.id);
+  const avantDefait = D1.sqlite.prepare("SELECT * FROM notes_groupes WHERE id = ?").get(defait.id);
+  // a et b nées dans la même milliseconde se départagent par rev, comme après un rappel ou une corbeille : le tri ne
+  // dépend que de modifie_le quand elles en ont deux.
+  D1.sqlite.prepare("UPDATE notes SET modifie_le = ? WHERE id = ?").run("2026-12-14T08:00:00.002Z", a.id);
+  D1.sqlite.prepare("UPDATE notes SET modifie_le = ? WHERE id = ?").run("2026-12-14T08:00:00.001Z", b.id);
+  const avantA = ligne(a.id), avantB = ligne(b.id), avantC = ligne(c.id), avantD = ligne(d.id);
+  const ordreAvant = (await appel("/notes")).corps.notes.map((n) => n.id).join();
+  const s0 = sequence();
+  const place = (id, x, y, w = 260, h = 200) => ({ id, x, y, w, h });
+  const mis = await appel("/notes/places", { methode: "PUT", corps: {
+    notes: [place(b.id, 300, 40), place(a.id, 0, 0), place(a.id, -1000000, 1000000, 160, 6000), place(c.id, 5, 5), place(d.id, 6, 6), place("n00000000beef", 7, 7)],
+    groupes: [{ id: G.id, px: -20, py: 30 }, { id: deLea.id, px: 1, py: 1 }, { id: defait.id, px: 2, py: 2 }, { id: "g00000000beef", px: 3, py: 3 }],
+  } });
+  const [ra, rb] = [ligne(a.id), ligne(b.id)];
+  const ids = [a.id, b.id].sort();
+  cas("PUT /notes/places : 200, les seules lignes écrites (a et b, le groupe G)", mis.status === 200
+    && mis.corps.notes.map((n) => n.id).sort().join() === ids.join() && mis.corps.groupes.map((x) => x.id).join() === G.id);
+  cas("un id donné deux fois : la dernière place gagne, aux bornes exactes", ra.x === -1000000 && ra.y === 1000000 && ra.w === 160 && ra.h === 6000
+    && mis.corps.notes.find((n) => n.id === a.id).x === -1000000 && rb.x === 300 && rb.y === 40 && rb.w === 260 && rb.h === 200);
+  cas("la réponse porte x, y, w, h des notes et px, py du groupe", mis.corps.notes.find((n) => n.id === b.id).h === 200
+    && mis.corps.groupes[0].px === -20 && mis.corps.groupes[0].py === 30 && mis.corps.groupes[0].nom === "Visites");
+  cas("ni version ni modifie_le ne bougent, ni modifie_par", ra.version === avantA.version && rb.version === avantB.version
+    && ra.modifie_le === avantA.modifie_le && rb.modifie_le === avantB.modifie_le && ra.modifie_par === avantA.modifie_par
+    && D1.sqlite.prepare("SELECT modifie_le FROM notes_groupes WHERE id = ?").get(G.id).modifie_le === G.modifie_le);
+  cas("chaque note écrite prend une rev neuve, dans l'ordre des ids ; le groupe et la séquence la plus grande", sequence() === s0 + 2
+    && ligne(ids[0]).rev === s0 + 1 && ligne(ids[1]).rev === s0 + 2 && D1.sqlite.prepare("SELECT rev FROM notes_groupes WHERE id = ?").get(G.id).rev === s0 + 2);
+  cas("la note à la corbeille et celle de Léa sont ignorées, rien n'y change", JSON.stringify(ligne(c.id)) === JSON.stringify(avantC)
+    && JSON.stringify(ligne(d.id)) === JSON.stringify(avantD) && !D1.sqlite.prepare("SELECT 1 FROM notes WHERE id = 'n00000000beef'").get());
+  cas("le groupe de Léa, le groupe défait et l'inconnu sont ignorés", JSON.stringify(D1.sqlite.prepare("SELECT * FROM notes_groupes WHERE id = ?").get(deLea.id)) === JSON.stringify(avantLea)
+    && JSON.stringify(D1.sqlite.prepare("SELECT * FROM notes_groupes WHERE id = ?").get(defait.id)) === JSON.stringify(avantDefait)
+    && !D1.sqlite.prepare("SELECT 1 FROM notes_groupes WHERE id = 'g00000000beef'").get() && compter("SELECT count(*) n FROM notes_garde") === 0);
+  cas("le tri « plus récent » ne change pas", (await appel("/notes")).corps.notes.map((n) => n.id).join() === ordreAvant);
+  const relue = await appel(`/notes?depuis=${s0}`);
+  cas("la relecture ?depuis= porte les places des notes et du groupe aux autres écrans", relue.status === 200 && relue.corps.rev === s0 + 2
+    && relue.corps.notes.map((n) => n.id).join() === ids.join() && relue.corps.notes.find((n) => n.id === b.id).x === 300
+    && relue.corps.groupes.length === 1 && relue.corps.groupes[0].id === G.id && relue.corps.groupes[0].px === -20 && relue.corps.groupes[0].py === 30);
+  cas("Léa ne relit rien de ce que Greg a placé", (await appel(`/notes?depuis=${s0}`, { qui: LEA })).corps.notes.length === 0
+    && (await appel(`/notes?depuis=${s0}`, { qui: LEA })).corps.groupes.length === 0);
+  const liste = (await appel("/notes")).corps;
+  cas("GET /notes rend les places des notes et des groupes", liste.notes.find((n) => n.id === b.id)?.y === 40 && liste.groupes.find((x) => x.id === G.id)?.py === 30);
+
+  // Un texte écrit avec la version lue avant le déplacement passe : la place ne fait pas échouer l'écriture.
+  const texte = await appel(`/notes/${b.id}`, { methode: "PUT", corps: { texte: "Note b, reprise", version: b.version } });
+  cas("une écriture de texte à la version d'avant le déplacement : 200, la place reste", texte.status === 200 && texte.corps.note.texte === "Note b, reprise"
+    && texte.corps.note.x === 300 && texte.corps.note.w === 260 && texte.corps.note.version === b.version + 1);
+  cas("le texte écrit ensuite change modifie_le, pas la place", ligne(b.id).modifie_le !== avantB.modifie_le && ligne(b.id).x === 300);
+
+  const s1 = sequence();
+  const rien = await appel("/notes/places", { methode: "PUT", corps: { notes: [place(c.id, 1, 1), place(d.id, 1, 1)], groupes: [{ id: defait.id, px: 0, py: 0 }] } });
+  const vide = await appel("/notes/places", { methode: "PUT", corps: {} });
+  cas("rien à écrire (tout ignoré, ou corps vide) : 200, listes vides, la séquence ne bouge pas", rien.status === 200 && !rien.corps.notes.length && !rien.corps.groupes.length
+    && vide.status === 200 && !vide.corps.notes.length && sequence() === s1);
+  const seulGroupe = await appel("/notes/places", { methode: "PUT", corps: { groupes: [{ id: G.id, px: 100, py: 200 }] } });
+  cas("un groupe seul : la séquence avance d'un cran, le groupe la prend, ?depuis le rend", seulGroupe.status === 200 && sequence() === s1 + 1
+    && seulGroupe.corps.groupes[0].rev === s1 + 1 && (await appel(`/notes?depuis=${s1}`)).corps.groupes[0]?.px === 100);
+
+  const s2 = sequence();
+  const refuses = await Promise.all([
+    { notes: [place(a.id, 1000001, 0)] }, { notes: [place(a.id, 0, -1000001)] }, { notes: [place(a.id, 0, 0, 159)] }, { notes: [place(a.id, 0, 0, 1201)] },
+    { notes: [place(a.id, 0, 0, 260, 99)] }, { notes: [place(a.id, 0, 0, 260, 6001)] }, { notes: [place(a.id, 0.5, 0)] }, { notes: [place(a.id, "1", 0)] },
+    { notes: [{ id: a.id, x: 0, y: 0, w: 260 }] }, { notes: [place(a.id, null, 0)] }, { notes: [place("pas-un-id", 0, 0)] }, { notes: [place(G.id, 0, 0)] },
+    { notes: "a" }, { notes: [null] }, { groupes: [{ id: G.id, px: 0 }] }, { groupes: [{ id: G.id, px: 1000001, py: 0 }] }, { groupes: [{ id: G.id, px: -1000001, py: 0 }] },
+    { groupes: [{ id: G.id, px: 0, py: 1.2 }] }, { groupes: [{ id: a.id, px: 0, py: 0 }] }, { groupes: {} },
+    // Une note valide et un groupe hors bornes : tout le corps est refusé.
+    { notes: [place(a.id, 1, 1)], groupes: [{ id: G.id, px: 0, py: 1e7 }] },
+  ].map((corps) => appel("/notes/places", { methode: "PUT", corps })));
+  const illisible = await appel("/notes/places", { methode: "PUT", brut: "[1, 2]" });
+  cas("hors bornes, non entier, champ manquant, id mal formé ou corps illisible : 400, rien d'écrit", refuses.every((r) => r.status === 400) && illisible.status === 400
+    && sequence() === s2 && ligne(a.id).x === -1000000 && D1.sqlite.prepare("SELECT px FROM notes_groupes WHERE id = ?").get(G.id).px === 100);
+
+  // 500 éléments en tout passent en un batch (bien plus de 100 notes : une seule valeur liée par liste), 501 non.
+  for (let i = 0; i < 499; i++) {
+    await creerNote(D1, { id: `n${(0xa00000000000 + i).toString(16)}`, courtier: GREG, texte: `Lot ${i}`, liens: [], origine: "gestion", auteur: GREG, maintenant: "2026-12-14T10:00:00.000Z", rappel: null, cle: null });
+  }
+  const lot = Array.from({ length: 499 }, (_, i) => place(`n${(0xa00000000000 + i).toString(16)}`, i * 10, i * 5));
+  const s3 = sequence();
+  const trop = await appel("/notes/places", { methode: "PUT", corps: { notes: [...lot, place(a.id, 0, 0)], groupes: [{ id: G.id, px: 0, py: 0 }] } });
+  cas("501 éléments : 400, rien d'écrit", trop.status === 400 && sequence() === s3);
+  const cinqCents = await appel("/notes/places", { methode: "PUT", corps: { notes: lot, groupes: [{ id: G.id, px: 7, py: 8 }] } });
+  const revs = D1.sqlite.prepare("SELECT rev FROM notes WHERE texte LIKE 'Lot %' ORDER BY id").all().map((x) => x.rev);
+
+  cas("500 éléments : 200, 499 notes et le groupe en un batch, des rev qui se suivent", cinqCents.status === 200 && cinqCents.corps.notes.length === 499
+    && cinqCents.corps.groupes[0]?.px === 7 && sequence() === s3 + 499 && revs.every((r, i) => r === s3 + 1 + i)
+    && D1.sqlite.prepare("SELECT x FROM notes WHERE id = ?").get(lot[498].id).x === 4980);
+  for (const { id } of lot) D1.sqlite.prepare("DELETE FROM notes WHERE id = ?").run(id);
+}
+{
+  // Une base d'avant la toile : x, y, w, h sur notes et px, py sur notes_groupes s'ajoutent, une fois, sans rien perdre.
+  const B = await fauxD1();
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: B });
+  await creerNote(B, { id: "n0000000000f2", courtier: GREG, texte: "D'avant la toile", liens: [], origine: "gestion", auteur: GREG, maintenant: "2026-12-14T09:00:00.000Z", rappel: null, cle: null });
+  B.sqlite.prepare("INSERT INTO notes_groupes (id, courtier, cree_le, modifie_le, rev) VALUES ('g0000000000f2', ?, '2026-12-14', '2026-12-14', 1)").run(GREG);
+  B.sqlite.exec("ALTER TABLE notes DROP COLUMN x; ALTER TABLE notes DROP COLUMN y; ALTER TABLE notes DROP COLUMN w; ALTER TABLE notes DROP COLUMN h;"
+    + " ALTER TABLE notes_groupes DROP COLUMN px; ALTER TABLE notes_groupes DROP COLUMN py");
+  const colonnes = (t) => B.sqlite.prepare(`PRAGMA table_info(${t})`).all();
+  const nom = (t) => colonnes(t).map((c) => c.name);
+  const sans = !["x", "y", "w", "h"].some((c) => nom("notes").includes(c)) && !["px", "py"].some((c) => nom("notes_groupes").includes(c));
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: B });
+  const note = B.sqlite.prepare("SELECT * FROM notes WHERE id = 'n0000000000f2'").get();
+  const groupe = B.sqlite.prepare("SELECT * FROM notes_groupes WHERE id = 'g0000000000f2'").get();
+  const entieres = (t, cs) => cs.every((c) => colonnes(t).filter((x) => x.name === c).length === 1 && colonnes(t).find((x) => x.name === c).type === "INTEGER"
+    && colonnes(t).find((x) => x.name === c).notnull === 0 && colonnes(t).find((x) => x.name === c).dflt_value === null);
+  cas("une base sans les colonnes de la toile : elles s'ajoutent (INTEGER, NULL), la note et le groupe restent, sans place", sans
+    && entieres("notes", ["x", "y", "w", "h"]) && entieres("notes_groupes", ["px", "py"])
+    && note?.texte === "D'avant la toile" && note.rev === 1 && note.version === 1 && [note.x, note.y, note.w, note.h].every((v) => v === null)
+    && groupe?.px === null && groupe.py === null && groupe.rev === 1);
+  const formeApres = JSON.stringify([colonnes("notes"), colonnes("notes_groupes")]);
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: B });
+  cas("rejouée : rien ne change", JSON.stringify([colonnes("notes"), colonnes("notes_groupes")]) === formeApres && B.sqlite.prepare("SELECT count(*) n FROM notes").get().n === 1);
+  // Un autre isolat a ajouté les colonnes entre la lecture et l'ALTER : « duplicate column », pris pour fait.
+  const prepare = B.prepare;
+  B.prepare = (sql) => prepare(/PRAGMA table_info/.test(sql) ? "SELECT 1 WHERE 0" : sql);
+  oublierBaseNotes();
+  let passe = true;
+  try { await baseNotes({ RECHERCHES: B }); } catch { passe = false; }
+  B.prepare = prepare;
+  cas("les colonnes ajoutées entre-temps par un autre isolat : pas d'erreur, rien en double", passe && JSON.stringify([colonnes("notes"), colonnes("notes_groupes")]) === formeApres);
+  // Les routes marchent sur la base migrée.
+  const { placer } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
+  const placee = await placer(B, GREG, [{ id: "n0000000000f2", x: 12, y: 1, w: 260, h: 200 }], [{ id: "g0000000000f2", px: 34, py: 0 }]);
+  cas("sur la base migrée, les places s'écrivent", placee.notes.length === 1 && placee.groupes.length === 1
+    && B.sqlite.prepare("SELECT x FROM notes WHERE id = 'n0000000000f2'").get().x === 12 && B.sqlite.prepare("SELECT px FROM notes_groupes").get().px === 34);
+  oublierBaseNotes();
+}
+
 console.log("La migration à 100 000 caractères");
 {
   // La base de l'essai, pleine de tout (notes, liens, ajouts, groupes, notes de la fiche, corbeille), remise à l'ancien
@@ -1109,6 +1264,8 @@ console.log("La migration à 100 000 caractères");
   cas("migrée : plus aucun CHECK à 10 000, la marque posée avec les comptes", anciens() === 0
     && marque() === `${marque().split(" ")[0]} ${nAvant.notes} ${nAvant.notes_liens} ${nAvant.notes_ajouts}`);
   cas("chaque ligne est là, à l'identique (notes, liens, ajouts, groupes, séquence, recherches)", TOUTES.every((t) => apres[t] === avant[t]));
+  cas("les places de la toile passent la migration (notes et groupes placés)", S.prepare("SELECT count(*) n FROM notes WHERE x IS NOT NULL AND w IS NOT NULL").get().n > 0
+    && S.prepare("SELECT count(*) n FROM notes_groupes WHERE px IS NOT NULL").get().n > 0);
   cas("la même forme qu'une base neuve : colonnes, index partiels, UNIQUE, clés étrangères vers notes", forme() === formeNeuve
     && S.prepare("PRAGMA foreign_key_list(notes_liens)").get().table === "notes" && S.prepare("PRAGMA foreign_key_list(notes_ajouts)").get().table === "notes"
     && !S.prepare("SELECT 1 FROM sqlite_master WHERE name LIKE '%\\_m' ESCAPE '\\'").get() && S.prepare("PRAGMA foreign_key_check").all().length === 0
@@ -1180,6 +1337,83 @@ console.log("La migration à 100 000 caractères");
   oublierBaseNotes();
   await baseNotes(env());
   cas("la ligne orpheline retirée : la migration passe au premier appel suivant", anciens() === 0 && forme() === formeNeuve);
+}
+
+console.log("Effacer depuis la fiche d'un client ou depuis Notes (décision de Julien du 14.12.2026)");
+{
+  oublierBaseNotes();
+  const c1 = (await appel("/clients/recherches", { methode: "POST", corps: { client: { prenom: "Claire", nom: "Martin" } } })).corps.recherche;
+  const c2 = (await appel("/clients/recherches", { methode: "POST", corps: { client: { prenom: "Marc", nom: "Rochat" } } })).corps.recherche;
+  const lire = (id) => D1.sqlite.prepare("SELECT * FROM notes WHERE id = ?").get(id);
+  const lien = (id, c) => D1.sqlite.prepare("SELECT * FROM notes_liens WHERE note = ? AND genre = 'client' AND cible = ?").get(id, c);
+  const deux = (await appel("/notes", { methode: "POST", corps: { texte: `Visite avec @[client:${c1.id}] et @[client:${c2.id}]` } })).corps.note;
+  const une = (await appel("/notes", { methode: "POST", corps: { texte: "Rappeler", liens: [{ genre: "client", cible: c1.id }], rappel: "2026-12-30T08:00Z" } })).corps.note;
+  const libre = (await appel("/notes", { methode: "POST", corps: { texte: "Sans client" } })).corps.note;
+  cas("la colonne hors_notes_le existe, vide pour une note neuve", deux.hors_notes_le === null && lire(deux.id).hors_notes_le === null);
+
+  console.log("  Retirer de Notes");
+  const s0 = sequence();
+  const hors = await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: true } });
+  cas("POST /hors-notes {hors: true} : posée, la note reste liée, son rappel reste, rev avance, version reste", hors.status === 200 && !!hors.corps.note.hors_notes_le
+    && hors.corps.note.rappel?.le === une.rappel?.le && !!une.rappel && hors.corps.note.version === une.version && hors.corps.note.rev === s0 + 1 && sequence() === s0 + 1
+    && !lien(une.id, c1.id).detache_le && !hors.corps.note.supprimee_le);
+  const fiche1 = (await appel(`/notes?client=${c1.id}`)).corps.notes.map((n) => n.id);
+  cas("sortie de Notes, elle reste dans la fiche du client (GET ?client=)", fiche1.includes(une.id) && fiche1.includes(deux.id));
+  const s1 = sequence();
+  cas("une note sans client : 409, rien ne change", (await appel(`/notes/${libre.id}/hors-notes`, { methode: "POST", corps: { hors: true } })).status === 409
+    && lire(libre.id).hors_notes_le === null && sequence() === s1);
+  cas("un corps sans booléen : 400", (await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: "oui" } })).status === 400);
+  cas("une autre courtière : 404", (await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", qui: LEA, corps: { hors: false } })).status === 404
+    && !!lire(une.id).hors_notes_le);
+  const remise = await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: false } });
+  cas("« Annuler » : {hors: false} la remet dans Notes", remise.status === 200 && remise.corps.note.hors_notes_le === null);
+  await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: true } });
+  await appel(`/notes/${une.id}`, { methode: "PUT", corps: { texte: "Rappeler, sans client", liens: [], version: lire(une.id).version } });
+  cas("son dernier client retiré, elle revient dans Notes pour de bon", lire(une.id).hors_notes_le === null);
+  await appel(`/notes/${une.id}`, { methode: "PUT", corps: { texte: "Rappeler", liens: [{ genre: "client", cible: c1.id }], version: lire(une.id).version } });
+
+  console.log("  Supprimer depuis la fiche d'un client");
+  const s2 = sequence();
+  const quitte = await appel(`/notes/${deux.id}/quitter`, { methode: "POST", corps: { client: c1.id } });
+  const l1 = lien(deux.id, c1.id);
+  cas("liée à deux clients : elle quitte cette fiche seule, sous le nom du client, hors de la corbeille", quitte.status === 200 && quitte.corps.quitte === true
+    && !!l1.detache_le && l1.libelle === "Claire Martin" && !lien(deux.id, c2.id).detache_le && !lire(deux.id).supprimee_le
+    && quitte.corps.note.rev === s2 + 1 && sequence() === s2 + 1);
+  cas("…elle n'est plus dans la fiche de ce client, encore dans l'autre", !(await appel(`/notes?client=${c1.id}`)).corps.notes.some((n) => n.id === deux.id)
+    && (await appel(`/notes?client=${c2.id}`)).corps.notes.some((n) => n.id === deux.id));
+  const s3 = sequence();
+  cas("…une seconde fois pour ce client : 409, rien ne change", (await appel(`/notes/${deux.id}/quitter`, { methode: "POST", corps: { client: c1.id } })).status === 409
+    && sequence() === s3);
+  const revenue = await appel(`/notes/${deux.id}/revenir`, { methode: "POST", corps: { client: c1.id } });
+  cas("« Annuler » : /revenir rattache le lien", revenue.status === 200 && !lien(deux.id, c1.id).detache_le && lien(deux.id, c1.id).libelle === ""
+    && revenue.corps.note.liens.filter((l) => l.genre === "client" && !l.detache_le).length === 2);
+  cas("un client mal écrit : 400 ; un client sans lien avec la note : 409", (await appel(`/notes/${deux.id}/quitter`, { methode: "POST", corps: { client: "x" } })).status === 400
+    && (await appel(`/notes/${libre.id}/quitter`, { methode: "POST", corps: { client: c1.id } })).status === 409);
+  await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: true } });
+  const jetee = await appel(`/notes/${une.id}/quitter`, { methode: "POST", corps: { client: c1.id } });
+  cas("liée à ce seul client : à la corbeille, partout, sortie de Notes ou non ; le rappel reste", jetee.status === 200 && jetee.corps.quitte === false
+    && !!lire(une.id).supprimee_le && jetee.corps.note.rappel?.le === une.rappel.le && !(await appel(`/notes?client=${c1.id}`)).corps.notes.some((n) => n.id === une.id));
+  cas("…à la corbeille : /quitter et /hors-notes répondent 409", (await appel(`/notes/${une.id}/quitter`, { methode: "POST", corps: { client: c1.id } })).status === 409
+    && (await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: true } })).status === 409);
+  cas("…« Annuler » : /restaurer la rend à la fiche", (await appel(`/notes/${une.id}/restaurer`, { methode: "POST" })).status === 200
+    && (await appel(`/notes?client=${c1.id}`)).corps.notes.some((n) => n.id === une.id));
+  // La note de la fiche ne quitte pas la sienne, même liée à un autre client : elle va à la corbeille.
+  await ecrireFiche(D1, { recherche: { id: c1.id, courtier: GREG }, texte: `Notes de Claire, voir @[client:${c2.id}]`, par: GREG });
+  const fid = "f" + c1.id;
+  const ficheJetee = await appel(`/notes/${fid}/quitter`, { methode: "POST", corps: { client: c1.id } });
+  cas("la note de la fiche, liée à un autre client aussi : à la corbeille", ficheJetee.status === 200 && ficheJetee.corps.quitte === false && !!lire(fid).supprimee_le);
+  await appel(`/notes/${fid}/restaurer`, { methode: "POST" });
+
+  console.log("  Supprimer le groupe, et un client supprimé");
+  const g = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [deux.id, libre.id] } })).corps.groupe;
+  const jete = await appel(`/notes/groupes/${g.id}/corbeille`, { methode: "POST" });
+  cas("« Supprimer le groupe » : la note liée à un client sort de Notes seulement, l'autre va à la corbeille", jete.status === 200 && jete.corps.notes.length === 2
+    && !!lire(deux.id).hors_notes_le && !lire(deux.id).supprimee_le && !!lire(libre.id).supprimee_le);
+  await appel(`/notes/groupes/${g.id}/defaire`, { methode: "POST" });
+  await appel(`/notes/${deux.id}/quitter`, { methode: "POST", corps: { client: c1.id } });
+  await appel(`/clients/recherches/${c2.id}`, { methode: "DELETE" });
+  cas("son dernier client supprimé, une note sortie de Notes y revient", lire(deux.id).hors_notes_le === null && !!lien(deux.id, c2.id).detache_le);
+  cas("…et /revenir vers un client supprimé : 409", (await appel(`/notes/${deux.id}/revenir`, { methode: "POST", corps: { client: c2.id } })).status === 409);
 }
 
 console.log("La base");

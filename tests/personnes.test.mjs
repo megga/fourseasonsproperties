@@ -256,6 +256,25 @@ const pJ = lesAcces.personnes[julien.corps.personne.id];
 const finJ = dans(3600);
 const forge = `mp_personne=${julien.corps.personne.id}.${pJ.ver}.${finJ}.${(await sha256(`session:${julien.corps.personne.id}:${pJ.ver}:${finJ}:${pJ.hash}`)).slice(0, 40)}`;
 cas("qui lit R2 sans ACCES_SECRET ne fabrique pas de cookie (l'ancien calcul, sans clé)", (await site("/", { cookie: forge })).status === 401);
+// L'accès de Greg n'est plus déconnecté (Julien, 14.12.2026) : le même accès que Julien, sous l'id de Greg.
+{
+  const avant = texteR2("acces/personnes.json");
+  const tous = JSON.parse(avant);
+  tous.personnes["02722ae8fff0"] = tous.personnes[idJ];
+  await R2.poser("acces/personnes.json", new TextEncoder().encode(JSON.stringify(tous)));
+  oublier();
+  const g = await entrer({ identifiant: "julien", pass: "Leman-1234-ab" });
+  const cGreg = biscuit(g.r);
+  cas("l'accès de Greg : un cookie de 30 jours", cGreg.startsWith("mp_personne=02722ae8fff0.") && /Max-Age=2592000\b/.test(g.r.headers.get("Set-Cookie") || ""));
+  const pg = await site("/", { cookie: cGreg });
+  cas("chaque page le repousse de 30 jours", pg.status === 200 && (pg.r.headers.get("Set-Cookie") || "").startsWith(cGreg + "; Path=/; Max-Age=2592000"));
+  const sg = JSON.parse((await site("/__session", { cookie: cGreg })).texte);
+  cas("la page reçoit sa durée : plus de fermeture après 5 minutes", sg.connecte === true && sg.duree === 2592000);
+  const sj = JSON.parse((await site("/__session", { cookie: cJulien })).texte);
+  cas("les autres accès gardent 5 minutes", sj.connecte === true && sj.duree === 300);
+  await R2.poser("acces/personnes.json", new TextEncoder().encode(avant));
+  oublier();
+}
 cas("l'avocat n'entre que sur ses sites", (await entrer({ identifiant: "rochat", pass: "Cedre-5678-cd" })).status === 303);
 
 console.log("\nla fréquence");

@@ -5,8 +5,17 @@
 // Six tables STRICT, créées au premier appel : « notes », « notes_liens » (vers un bien, un client, un partenaire),
 // « notes_ajouts » (ce qu'Alix ajoute à une note), « notes_groupes » (les groupes de notes, contrat de l'étape des
 // groupes), « notes_sequence » (le compteur de rev) et « notes_garde » (vide hors d'un batch : la garde des écritures).
-// La colonne notes.groupe s'ajoute au premier appel si elle manque (une base d'avant les groupes). Une base d'avant
-// les 100 000 caractères (10 000 dans les CHECK) migre au premier appel aussi (migrerTexte).
+// La colonne notes.groupe s'ajoute au premier appel si elle manque (une base d'avant les groupes), comme
+// notes.hors_notes_le (une base d'avant « Retirer de Notes »). Une base d'avant les 100 000 caractères (10 000 dans les
+// CHECK) migre au premier appel aussi (migrerTexte).
+//
+// Effacer une note (décision de Julien du 14.12.2026) : depuis la fiche d'un client, la note part à la corbeille, sauf
+// si elle est liée à un autre client aussi : elle quitte alors cette fiche seule (son lien vers ce client se détache,
+// avec son nom). Depuis l'espace Notes, une note liée à un client n'en sort que de l'espace : hors_notes_le posé, elle
+// reste dans la fiche, avec son rappel. Sans lien actif vers un client, hors_notes_le ne cache plus rien.
+// Les places de la toile (docs/myproperties/notes-toile-libre.md, « Contrat entre la base et la toile ») :
+// notes.x, y, w, h et notes_groupes.px, py, INTEGER, NULL tant que rien n'est placé, ajoutées au premier appel de la
+// même façon (ajouterColonnes).
 //
 // Les règles d'écriture vérifiées sur D1 :
 // - chaque écriture est un seul db.batch() : la séquence avance, la note prend rev = séquence ;
@@ -112,12 +121,27 @@ const TABLES = [
 // une colonne ajoutée entre-temps par un autre isolat (« duplicate column »). L'index ne peut venir qu'après elle.
 const COLONNE_GROUPE = "ALTER TABLE notes ADD COLUMN groupe TEXT";
 const INDEX_GROUPE = "CREATE INDEX IF NOT EXISTS notes_groupe ON notes (groupe) WHERE groupe IS NOT NULL";
-async function ajouterColonneGroupe(db) {
+// La colonne notes.hors_notes_le (NULL : la note se montre dans l'espace Notes), de la même façon, sans index.
+const COLONNE_HORS_NOTES = "ALTER TABLE notes ADD COLUMN hors_notes_le TEXT";
+async function ajouterColonne(db, colonne, index = null) {
   try {
-    await db.batch([db.prepare(COLONNE_GROUPE), db.prepare(INDEX_GROUPE)]);
+    await db.batch([db.prepare(colonne), ...(index ? [db.prepare(index)] : [])]);
   } catch (e) {
     if (!/duplicate column/i.test(String(e?.message || e))) throw e;
-    await db.prepare(INDEX_GROUPE).run();
+    if (index) await db.prepare(index).run();
+  }
+}
+
+// Les places de la toile : sur notes (x, y, w, h) et sur notes_groupes (px, py), INTEGER, NULL par défaut. Une à une,
+// parce qu'un ALTER refusé (« duplicate column », un autre isolat est passé) ferait échouer tout un batch.
+export const PLACES = { notes: ["x", "y", "w", "h"], notes_groupes: ["px", "py"] };
+async function ajouterColonnes(db, table, vues) {
+  for (const c of PLACES[table].filter((c) => !vues.includes(c))) {
+    try {
+      await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${c} INTEGER`).run();
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e?.message || e))) throw e;
+    }
   }
 }
 
@@ -130,7 +154,8 @@ async function ajouterColonneGroupe(db) {
 // la retirer, cascades comprises : supprimer l'ancienne notes effacerait les liens et les ajouts. La migration ne
 // supprime donc jamais une table encore visée par une clé étrangère :
 //  1. trois tables neuves, notes_m, notes_liens_m et notes_ajouts_m, ces deux-là pointant vers notes_m ;
-//  2. la copie, colonne par colonne (id, rev, version, groupe, ids des ajouts compris), puis le contrôle des comptes ;
+//  2. la copie, colonne par colonne (id, rev, version, groupe, places, ids des ajouts compris), puis le contrôle des
+//     comptes ;
 //  3. les anciennes notes_liens et notes_ajouts supprimées, puis l'ancienne notes, que plus rien ne vise ;
 //  4. notes_m renommée notes : SQLite récrit les REFERENCES des deux autres, puis elles prennent leur nom ;
 //  5. les index refaits (les partiels et notes_courtier compris ; les UNIQUE sont dans les tables), la marque posée.
@@ -140,7 +165,7 @@ async function ajouterColonneGroupe(db) {
 const ANCIEN_CHECK = "%length(texte) <= 10000)%";
 const COLONNES = {
   notes: ["id", "courtier", "texte", "fiche_de", "epinglee_le", "origine", "auteur", "modifie_par", "cree_le", "modifie_le", "rappel_le",
-    "rappel_fait_le", "rappel_etat", "supprimee_le", "actions", "cle", "version", "rev", "groupe"],
+    "rappel_fait_le", "rappel_etat", "supprimee_le", "actions", "cle", "version", "rev", "groupe", "hors_notes_le", ...PLACES.notes],
   notes_liens: ["note", "genre", "cible", "par", "libelle", "detache_le"],
   notes_ajouts: ["id", "note", "texte", "cle", "cree_le", "rev"],
 };
@@ -161,7 +186,7 @@ export async function migrerTexte(db, quand = new Date().toISOString()) {
   try {
     await db.batch([
       db.prepare(`INSERT INTO notes_garde (ok) SELECT n > 0 FROM (${ANCIENNES})`).bind(ANCIEN_CHECK),
-      db.prepare(tableNotes("notes_m", ",\n    groupe TEXT")),
+      db.prepare(tableNotes("notes_m", `,\n    groupe TEXT,\n    hors_notes_le TEXT${PLACES.notes.map((c) => `,\n    ${c} INTEGER`).join("")}`)),
       db.prepare(tableLiens("notes_liens_m", "notes_m")),
       db.prepare(tableAjouts("notes_ajouts_m", "notes_m")),
       ...Object.keys(COLONNES).map((t) => db.prepare(copier(t))),
@@ -228,11 +253,16 @@ export async function baseNotes(env) {
     db.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_r2'"),
     db.prepare(ANCIENNES).bind(ANCIEN_CHECK),
     db.prepare("PRAGMA table_info(notes)"),
+    db.prepare("PRAGMA table_info(notes_groupes)"),
   ]);
-  const [faite, table, r2] = r.slice(-5, -2).map((x) => x.results.length > 0);
-  if (!r.at(-1).results.some((c) => c.name === "groupe")) await ajouterColonneGroupe(db);
-  // Après la colonne groupe : la migration la recopie.
-  if (r.at(-2).results[0].n > 0) await migrerTexte(db);
+  const [faite, table, r2] = r.slice(-6, -3).map((x) => x.results.length > 0);
+  const colonnes = r.at(-2).results.map((c) => c.name);
+  if (!colonnes.includes("groupe")) await ajouterColonne(db, COLONNE_GROUPE, INDEX_GROUPE);
+  if (!colonnes.includes("hors_notes_le")) await ajouterColonne(db, COLONNE_HORS_NOTES);
+  await ajouterColonnes(db, "notes", colonnes);
+  await ajouterColonnes(db, "notes_groupes", r.at(-1).results.map((c) => c.name));
+  // Après les colonnes groupe, hors_notes_le et les places : la migration les recopie.
+  if (r.at(-3).results[0].n > 0) await migrerTexte(db);
   if (table && r2 && !faite) await db.batch(REPRISE(db, new Date().toISOString()));
   avecRecherches = table;
   prete = true;
@@ -311,7 +341,8 @@ function insererLiens(db, note, liens, par, fin) {
 }
 
 /**
- * Une note neuve, avec ses liens (fiche) et ses mentions, en un batch. Avec une clé déjà employée (un vocal rejoué),
+ * Une note neuve, avec ses liens (fiche) et ses mentions, en un batch ; place : { x, y, w, h } facultatifs (la note naît
+ * à sa place sur la toile). Avec une clé déjà employée (un vocal rejoué),
  * rien n'est écrit : rend { id, neuve: false } de la note existante. La clé porte déjà le compte (gestion/notes.mjs).
  */
 export async function creer(db, n) {
@@ -322,9 +353,10 @@ export async function creer(db, n) {
   const siNeuve = `WHERE EXISTS (SELECT 1 FROM notes WHERE id = ?1 AND rev = ${SEQ}) ON CONFLICT DO NOTHING`;
   const r = await db.batch([
     db.prepare(AVANCER),
-    db.prepare(`INSERT INTO notes (id, courtier, texte, epinglee_le, origine, auteur, modifie_par, cree_le, modifie_le, rappel_le, rappel_etat, cle, version, rev)
-      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?7, ?8, ?9, ?10, 1, ${SEQ}) ON CONFLICT(cle) DO NOTHING RETURNING id`)
-      .bind(n.id, n.courtier, n.texte, n.epinglee ? n.maintenant : null, n.origine, n.auteur, n.maintenant, n.rappel, n.rappel ? "programme" : null, n.cle),
+    db.prepare(`INSERT INTO notes (id, courtier, texte, epinglee_le, origine, auteur, modifie_par, cree_le, modifie_le, rappel_le, rappel_etat, cle, version, rev, x, y, w, h)
+      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?7, ?8, ?9, ?10, 1, ${SEQ}, ?11, ?12, ?13, ?14) ON CONFLICT(cle) DO NOTHING RETURNING id`)
+      .bind(n.id, n.courtier, n.texte, n.epinglee ? n.maintenant : null, n.origine, n.auteur, n.maintenant, n.rappel, n.rappel ? "programme" : null, n.cle,
+        ...PLACES.notes.map((c) => n.place?.[c] ?? null)),
     ...insererLiens(db, n.id, fiches, "fiche", siNeuve),
     ...insererLiens(db, n.id, parMention, "mention", siNeuve),
     db.prepare("SELECT id FROM notes WHERE id = ?1 OR (?2 IS NOT NULL AND cle = ?2)").bind(n.id, n.cle),
@@ -359,6 +391,8 @@ export async function modifier(db, avant, m) {
     ordres.push(...insererLiens(db, avant.id, m.liens, "fiche", "WHERE true ON CONFLICT(note, genre, cible) DO UPDATE SET par = 'fiche' WHERE notes_liens.detache_le IS NULL"));
   }
   ordres.push(...refaireMentions(db, avant.id, texte, avant.liens));
+  // Sortie de Notes, elle n'a plus de client : elle y revient pour de bon (un client nommé plus tard ne la cache pas).
+  ordres.push(db.prepare(`UPDATE notes SET hors_notes_le = NULL WHERE id = ?1 AND hors_notes_le IS NOT NULL AND NOT ${AVEC_CLIENT}`).bind(avant.id));
   ordres.push(...copie(db, avant.id));
   ordres.push(finGarde(db));
   await gardee(db, ordres);
@@ -425,6 +459,62 @@ export async function corbeille(db, id, courtier, jeter, maintenant) {
     ...copie(db, id),
   ]);
   return r[1].results.length > 0;
+}
+
+// Une note qui a un lien actif vers un client (dans une requête sur notes).
+const AVEC_CLIENT = "EXISTS (SELECT 1 FROM notes_liens l WHERE l.note = notes.id AND l.genre = 'client' AND l.detache_le IS NULL)";
+
+/**
+ * La note sortie de l'espace Notes (hors), ou remise dedans : elle reste dans la fiche de ses clients. Sortir demande
+ * un lien actif vers un client et une note hors de la corbeille ; Conflit sinon. rev avance, version reste.
+ */
+export async function sortirDeNotes(db, id, courtier, hors, maintenant) {
+  await gardee(db, [
+    db.prepare(AVANCER),
+    db.prepare(`UPDATE notes SET hors_notes_le = CASE WHEN ?3 = 1 THEN COALESCE(hors_notes_le, ?4) ELSE NULL END, rev = ${SEQ}
+        WHERE id = ?1 AND courtier = ?2 AND (?3 = 0 OR (supprimee_le IS NULL AND ${AVEC_CLIENT}))`).bind(id, courtier, hors ? 1 : 0, maintenant),
+    ...garde(db, id),
+    finGarde(db),
+  ]);
+}
+
+/**
+ * La note retirée de la fiche d'un client, quand un autre client la garde : son lien vers ce client se détache, avec
+ * son nom (libelle), comme pour un client supprimé ; le texte garde son marqueur, qui se lit sous ce nom. Une note de
+ * la fiche (fiche_de) ne quitte pas la sienne. Conflit si la note n'a pas d'autre client actif, n'est plus liée à
+ * celui-ci ou est à la corbeille. rev avance, version reste.
+ */
+export async function quitterFiche(db, id, courtier, client, libelle, maintenant) {
+  await gardee(db, [
+    db.prepare(AVANCER),
+    db.prepare(`UPDATE notes_liens SET detache_le = ?4, libelle = ?5
+        WHERE note = ?1 AND genre = 'client' AND cible = ?3 AND detache_le IS NULL
+          AND EXISTS (SELECT 1 FROM notes n WHERE n.id = ?1 AND n.courtier = ?2 AND n.supprimee_le IS NULL AND n.fiche_de IS NULL)
+          AND EXISTS (SELECT 1 FROM notes_liens a WHERE a.note = ?1 AND a.genre = 'client' AND a.cible <> ?3 AND a.detache_le IS NULL)`)
+      .bind(id, courtier, client, maintenant, String(libelle ?? "")),
+    // La rev seulement si le lien vient de se détacher, à cet instant.
+    db.prepare(`UPDATE notes SET rev = ${SEQ} WHERE id = ?1 AND courtier = ?2
+        AND EXISTS (SELECT 1 FROM notes_liens l WHERE l.note = ?1 AND l.genre = 'client' AND l.cible = ?3 AND l.detache_le = ?4)`)
+      .bind(id, courtier, client, maintenant),
+    ...garde(db, id),
+    finGarde(db),
+  ]);
+}
+
+/** « Annuler » après quitterFiche : le lien vers ce client redevient actif, si le client existe encore. Conflit sinon,
+ *  ou si la note est à la corbeille. rev avance, version reste. */
+export async function revenirFiche(db, id, courtier, client) {
+  await gardee(db, [
+    db.prepare(AVANCER),
+    db.prepare(`UPDATE notes_liens SET detache_le = NULL, libelle = ''
+        WHERE note = ?1 AND genre = 'client' AND cible = ?3 AND detache_le IS NOT NULL
+          AND EXISTS (SELECT 1 FROM notes n WHERE n.id = ?1 AND n.courtier = ?2 AND n.supprimee_le IS NULL)
+          AND EXISTS (SELECT 1 FROM recherches r WHERE r.id = ?3 AND r.courtier = ?2)`).bind(id, courtier, client),
+    db.prepare(`UPDATE notes SET rev = ${SEQ} WHERE id = ?1 AND courtier = ?2
+        AND EXISTS (SELECT 1 FROM notes_liens l WHERE l.note = ?1 AND l.genre = 'client' AND l.cible = ?3 AND l.detache_le IS NULL)`).bind(id, courtier, client),
+    ...garde(db, id),
+    finGarde(db),
+  ]);
 }
 
 /**
@@ -550,6 +640,9 @@ export async function detacher(env, genre, cible, libelle, courtier = null) {
     db.prepare(`UPDATE notes SET rev = ${SEQ}
         + (SELECT count(*) FROM notes_liens l WHERE l.genre = ?1 AND l.cible = ?2 AND l.detache_le = ?3 AND l.note <= notes.id)
       WHERE id IN (SELECT note FROM notes_liens WHERE genre = ?1 AND cible = ?2 AND detache_le = ?3)`).bind(genre, cibleRangee(genre, cible), quand),
+    // Une note sortie de Notes dont c'était le dernier client y revient.
+    db.prepare(`UPDATE notes SET hors_notes_le = NULL WHERE hors_notes_le IS NOT NULL AND NOT ${AVEC_CLIENT}
+      AND id IN (SELECT note FROM notes_liens WHERE genre = ?1 AND cible = ?2 AND detache_le = ?3)`).bind(genre, cibleRangee(genre, cible), quand),
     db.prepare("UPDATE notes_sequence SET n = max(n, (SELECT COALESCE(MAX(rev), 0) FROM notes)) WHERE id = 1"),
   ]);
   return r[0].results.length;
@@ -659,8 +752,9 @@ export async function defaire(db, id, courtier, maintenant) {
   return r[2].results.map((x) => x.id);
 }
 
-/** « Supprimer le groupe » : ses notes hors corbeille y vont, en gardant leur groupe, qui reste actif. Lève Conflit si
- *  le groupe n'est pas actif. La séquence n'avance que si une note part à la corbeille. Rend leurs ids. */
+/** « Supprimer le groupe » : ses notes hors corbeille y vont, en gardant leur groupe, qui reste actif ; celles qui ont un
+ *  lien actif vers un client sortent seulement de l'espace Notes et restent dans leur fiche (hors_notes_le). Lève
+ *  Conflit si le groupe n'est pas actif. La séquence n'avance que si une note change. Rend leurs ids. */
 export async function jeterGroupe(db, id, courtier, maintenant) {
   // Les notes de la fiche jetées : leur fiche montre '' (la copie de la double écriture).
   const fiches = avecRecherches
@@ -669,12 +763,15 @@ export async function jeterGroupe(db, id, courtier, maintenant) {
     : [];
   const r = await gardee(db, [
     garderGroupeActif(db, id, courtier),
-    reecrire(db, "SELECT id FROM notes WHERE groupe = ?1 AND courtier = ?2 AND supprimee_le IS NULL", "supprimee_le = ?3", 1, id, courtier, maintenant),
+    reecrire(db, `SELECT id FROM notes WHERE groupe = ?1 AND courtier = ?2 AND supprimee_le IS NULL AND hors_notes_le IS NULL AND ${AVEC_CLIENT}`,
+      "hors_notes_le = ?3", 1, id, courtier, maintenant),
+    rattraper(db),
+    reecrire(db, `SELECT id FROM notes WHERE groupe = ?1 AND courtier = ?2 AND supprimee_le IS NULL AND NOT ${AVEC_CLIENT}`, "supprimee_le = ?3", 1, id, courtier, maintenant),
     rattraper(db),
     ...fiches,
     finGarde(db),
   ]);
-  return r[1].results.map((x) => x.id);
+  return [...r[1].results, ...r[3].results].map((x) => x.id);
 }
 
 /** Une note mise dans un groupe actif de son compte, ou sortie (groupe null), sans version ; le groupe quitté est
@@ -690,6 +787,35 @@ export async function deplacer(db, id, courtier, groupe, maintenant) {
     defaireVides(db, courtier, maintenant),
     finGarde(db),
   ]);
+}
+
+/**
+ * Les places de la toile (contrat de docs/myproperties/notes-toile-libre.md) : notes [{ id, x, y, w, h }] et groupes
+ * [{ id, px, py }], validées par la route, en un batch. Les notes à la corbeille, d'un autre compte ou inconnues, et
+ * les groupes défaits, d'un autre compte ou inconnus, sont ignorés. Chaque note écrite prend une rev neuve (séquence +
+ * 0, + 1, … dans l'ordre des ids, puis la séquence les rattrape), chaque groupe écrit la séquence rattrapée ; ni
+ * version ni modifie_le ne bougent : déplacer une note ne fait pas échouer une écriture de texte en cours. Rien
+ * d'écrit : la séquence reste. Rend { notes: [ids], groupes: [lignes] }.
+ */
+export async function placer(db, courtier, notes, groupes) {
+  const n = JSON.stringify(notes), g = JSON.stringify(groupes);
+  const valeurs = (champs) => champs.map((c) => `json_extract(value, '$.${c}') AS ${c}`).join(", ");
+  const r = await db.batch([
+    // La séquence n'avance que si une note ou un groupe sera écrit.
+    db.prepare(`UPDATE notes_sequence SET n = n + 1 WHERE id = 1 AND (
+        EXISTS (SELECT 1 FROM notes WHERE id IN (SELECT json_extract(value, '$.id') FROM json_each(?1)) AND courtier = ?3 AND supprimee_le IS NULL)
+        OR EXISTS (SELECT 1 FROM notes_groupes WHERE id IN (SELECT json_extract(value, '$.id') FROM json_each(?2)) AND courtier = ?3 AND defait_le IS NULL))`)
+      .bind(n, g, courtier),
+    db.prepare(`WITH v AS (SELECT ${valeurs(["id", ...PLACES.notes])} FROM json_each(?1)),
+        c AS (SELECT v.*, row_number() OVER (ORDER BY v.id) - 1 AS k FROM v CROSS JOIN notes ON notes.id = v.id
+          WHERE notes.courtier = ?2 AND notes.supprimee_le IS NULL)
+      UPDATE notes SET x = c.x, y = c.y, w = c.w, h = c.h, rev = ${SEQ} + c.k FROM c WHERE notes.id = c.id RETURNING notes.id`).bind(n, courtier),
+    rattraper(db),
+    db.prepare(`WITH v AS (SELECT ${valeurs(["id", ...PLACES.notes_groupes])} FROM json_each(?1))
+      UPDATE notes_groupes SET px = v.px, py = v.py, rev = ${SEQ} FROM v
+      WHERE notes_groupes.id = v.id AND notes_groupes.courtier = ?2 AND notes_groupes.defait_le IS NULL RETURNING *`).bind(g, courtier),
+  ]);
+  return { notes: r[1].results.map((x) => x.id), groupes: r[3].results };
 }
 
 export const DISPOSITIONS = ["pleine", "parmi"];
@@ -714,6 +840,7 @@ export async function lireLignes(db, ids) {
 /** Un groupe tel que l'API le rend. */
 export const sortieGroupe = (g) => ({
   id: g.id, nom: g.nom, teinte: g.teinte, plie: g.plie === 1, cree_le: g.cree_le, modifie_le: g.modifie_le, defait_le: g.defait_le, rev: g.rev,
+  px: g.px ?? null, py: g.py ?? null,
 });
 
 // ─── Les lectures ───────────────────────────────────────────────
@@ -827,7 +954,8 @@ export function sortie(l, liens = [], ajouts = [], noms = { client: new Map(), b
     id: l.id, texte: l.texte, texte_lu: texteLu, fiche_de: l.fiche_de, epinglee_le: l.epinglee_le, origine: l.origine,
     auteur: l.auteur, modifie_par: l.modifie_par, cree_le: l.cree_le, modifie_le: l.modifie_le,
     rappel: l.rappel_le ? { le: l.rappel_le, fait_le: l.rappel_fait_le, etat: l.rappel_etat } : null,
-    supprimee_le: l.supprimee_le, actions, version: l.version, rev: l.rev, groupe: l.groupe ?? null,
+    supprimee_le: l.supprimee_le, hors_notes_le: l.hors_notes_le ?? null, actions, version: l.version, rev: l.rev, groupe: l.groupe ?? null,
+    x: l.x ?? null, y: l.y ?? null, w: l.w ?? null, h: l.h ?? null,
     liens: liens.map((x) => ({ genre: x.genre, cible: x.cible, par: x.par, libelle: x.libelle, detache_le: x.detache_le, nom: x.detache_le ? "" : actuel(x.genre, x.cible) })),
     ajouts: ajouts.map((a) => ({ id: a.id, texte: a.texte, cree_le: a.cree_le })),
   };
