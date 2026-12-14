@@ -72,7 +72,7 @@ import { RENOMMES } from "./gestion/renommes.mjs";
 // Les essais de mot de passe sur la fiche d'un bien, comptés (gestion/essais.mjs).
 import { noterEchec, tropDEssais } from "./gestion/essais.mjs";
 // Les accès nominatifs aux trois sites, un identifiant et un mot de passe par personne (Greg, 06.12.2026).
-import { COOKIE_PERSONNE, ECHECS_AVIS, accesNominatifs, connecterPersonne, jetonCarte, libererEssaiPersonne, lireFlous, lirePersonnes, motCommunActif, noterConnexion, noterEchecPersonne, ouvreParMotDePasse, personneDuJeton, personnesDuSite, prevenir, prevenirConnexion, regleDuBien, reserverEssaiPersonne, veillerEcheances } from "./gestion/personnes.mjs";
+import { COOKIE_PERSONNE, ECHECS_AVIS, accesNominatifs, connecterPersonne, jetonCarte, libererEssaiPersonne, lireFlous, lirePersonnes, motCommunActif, noterConnexion, noterEchecPersonne, ouvreParMotDePasse, personneDuJeton, personnesDuSite, sansDeconnexion, DUREE_SANS_FIN, prevenir, prevenirConnexion, regleDuBien, reserverEssaiPersonne, veillerEcheances } from "./gestion/personnes.mjs";
 // Les photos de biens montrées hors des cartes (l'affiche de l'accueil de Marbella, le fond de la porte de Dubaï).
 import { FICHIERS_DES_SITES } from "./gestion/actions.mjs";
 
@@ -107,6 +107,9 @@ const COOKIE_ACCES = "mp_acces";
 // /__session tant que la page sert (js/myproperties-session.js), repoussent l'échéance ; /__sortie ferme tout
 // de suite. Elle était de 30 jours.
 const DUREE_ACCES = 5 * 60;
+// Sauf l'accès de Greg (gestion/personnes.mjs, sansDeconnexion ; Julien, 14.12.2026) : 30 jours, sans échéance
+// d'inactivité ; « Déconnexion » le ferme.
+const dureeAcces = (session) => session?.duree || DUREE_ACCES;
 const CHEMIN_SESSION = "/__session";
 const CHEMIN_SORTIE = "/__sortie";
 
@@ -271,7 +274,8 @@ export default {
     // La session du site (Greg, 16.11.2026) : prolongée tant que la page sert, fermée d'un clic.
     if (url.pathname === CHEMIN_SESSION) {
       const s = await sessionSite(request, env);
-      return prolonger(new Response(JSON.stringify({ connecte: !!s }), {
+      // La durée dit à la page quand se fermer (js/myproperties-session.js).
+      return prolonger(new Response(JSON.stringify(s ? { connecte: true, duree: dureeAcces(s) } : { connecte: false }), {
         headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
       }), s);
     }
@@ -425,14 +429,16 @@ async function sessionSite(request, env) {
 /** La session d'une personne sur ce site : son cookie, s'il ouvre encore. */
 async function sessionPersonne(request, env) {
   const valeur = valeurCookie(request, COOKIE_PERSONNE);
-  return valeur && await personneDuJeton(env, SITE_VERROU, valeur) ? { nom: COOKIE_PERSONNE, valeur } : null;
+  const id = valeur && await personneDuJeton(env, SITE_VERROU, valeur);
+  if (!id) return null;
+  return sansDeconnexion(id) ? { nom: COOKIE_PERSONNE, valeur, duree: DUREE_SANS_FIN } : { nom: COOKIE_PERSONNE, valeur };
 }
 
-/** La réponse, avec le cookie de la session repoussé de DUREE_ACCES. */
+/** La réponse, avec le cookie de la session repoussé de DUREE_ACCES (30 jours pour Greg). */
 function prolonger(reponse, session) {
   if (!session) return reponse;
   const entetes = new Headers(reponse.headers);
-  entetes.append("Set-Cookie", `${session.nom}=${session.valeur}; Path=/; Max-Age=${DUREE_ACCES}; HttpOnly; Secure; SameSite=Lax`);
+  entetes.append("Set-Cookie", `${session.nom}=${session.valeur}; Path=/; Max-Age=${dureeAcces(session)}; HttpOnly; Secure; SameSite=Lax`);
   return new Response(reponse.body, { status: reponse.status, statusText: reponse.statusText, headers: entetes });
 }
 
@@ -1032,7 +1038,7 @@ async function traiteConnexion(request, env, url, ctx) {
         status: 303,
         headers: {
           Location: destination,
-          "Set-Cookie": `${COOKIE_PERSONNE}=${personne.jeton}; Path=/; Max-Age=${DUREE_ACCES}; HttpOnly; Secure; SameSite=Lax`,
+          "Set-Cookie": `${COOKIE_PERSONNE}=${personne.jeton}; Path=/; Max-Age=${sansDeconnexion(personne.id) ? DUREE_SANS_FIN : DUREE_ACCES}; HttpOnly; Secure; SameSite=Lax`,
           "Cache-Control": "no-store",
         },
       });

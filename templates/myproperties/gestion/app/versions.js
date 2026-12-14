@@ -10,6 +10,7 @@ const VERSIONS = [
     date: "14 décembre 2026",
     changements: [
       ["Amélioration", "Vous n’êtes plus déconnecté après 15 minutes sans activité : la gestion reste ouverte jusqu’à ce que vous cliquiez sur « Déconnexion »."],
+      ["Amélioration", "Sur les trois sites aussi, votre accès n’est plus déconnecté après 5 minutes sans activité : le site reste ouvert jusqu’à ce que vous cliquiez sur « Déconnexion ». Les accès de vos clients se ferment toujours après 5 minutes."],
       ["Amélioration", "Sur les trois sites, le menu « Trier » propose « Les plus récents » : le dernier bien ajouté passe en tête. En anglais, « Newest »."],
     ],
   },

@@ -9,7 +9,9 @@
   "use strict";
   const en = (document.documentElement.lang || "").toLowerCase().startsWith("en");
   const SORTIE = "/__sortie" + (en ? "?l=en" : "");
-  const INACTIVITE = 5 * 60 * 1000;
+  // Le serveur donne la durée de la session : 30 jours pour l'accès de Greg, qui n'est plus déconnecté (Julien,
+  // 14.12.2026) ; « Déconnexion » reste.
+  let INACTIVITE = 5 * 60 * 1000;
   // À l'échéance, la page se recharge : le serveur a déjà fermé la session, la page du mot de passe s'affiche et
   // y ramène. Un autre onglet encore actif garde la sienne ; seul le lien « Déconnexion » ferme tout.
   const fermer = () => { location.reload(); };
@@ -19,6 +21,7 @@
     .then((r) => r.json())
     .then((s) => {
       if (!s.connecte) return;
+      if (s.duree > 0) INACTIVITE = s.duree * 1000;
       const langue = document.querySelector(".mb-barre-dedans .mb-langue-haut");
       if (langue) {
         const a = document.createElement("a");
