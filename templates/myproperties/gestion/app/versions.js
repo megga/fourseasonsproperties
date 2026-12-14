@@ -6,10 +6,17 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
-    numero: "V2.10.4",
+    numero: "V2.10.5",
     date: "14 décembre 2026",
     changements: [
       ["Amélioration", "Un changement enregistré dans la gestion arrive sur les trois sites en 2 à 3 minutes, au lieu de 6 à 7. Genève, Marbella et Dubaï se publient en même temps."],
+    ],
+  },
+  {
+    numero: "V2.10.4",
+    date: "14 décembre 2026",
+    changements: [
+      ["Amélioration", "Vous n’êtes plus déconnecté après 15 minutes sans activité : la gestion reste ouverte jusqu’à ce que vous cliquiez sur « Déconnexion »."],
     ],
   },
   {
@@ -18,6 +25,7 @@ const VERSIONS = [
     changements: [
       ["Fix", "Sur le site de Genève, 18 cartes étaient presque vides : la surface, les chambres, les salles de bains ou le terrain manquaient. La carte reprend aussi les chiffres clés de la fiche et la surface de la parcelle, et dix annonces ont reçu les chiffres que donnaient leur description ou leur plaquette."],
       ["Fix", "Une carte affichait « 4 chambres et un bureau » en entier, ou « 0 m² terrain » : elle affiche « 4 » chambres, et rien quand le chiffre vaut zéro."],
+      ["Amélioration", "Les cartes des trois sites sont alignées : un titre court ou long a la même taille, et la place de deux lignes. Le quartier, le prix et les chiffres tombent à la même hauteur d’une carte à l’autre."],
     ],
   },
   {

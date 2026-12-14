@@ -143,9 +143,12 @@ const API = (() => {
 
 // Fermée après 15 minutes sans activité (Greg, 15.11.2026 ; 15 au lieu de 5 depuis le 09.12.2026) : le serveur ferme la session au
 // même terme ; tant que la page sert, elle le lui dit au plus toutes les 20 secondes par /gestion/session.
+// Le serveur donne la durée du compte : 30 jours pour Greg, qui n'est plus déconnecté (Julien, 14.12.2026).
 (() => {
-  const INACTIVITE = 15 * 60 * 1000;
+  let INACTIVITE = 15 * 60 * 1000;
   let derniere = Date.now(), signalee = Date.now();
+  fetch("/gestion/session", { credentials: "same-origin" }).then((r) => r.json())
+    .then((s) => { if (s.connecte && s.duree > 0) INACTIVITE = s.duree * 1000; }).catch(() => {});
   const fermer = () => { location.href = "/gestion/deconnexion"; };
   const activite = () => {
     const t = Date.now();
