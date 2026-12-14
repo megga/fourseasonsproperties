@@ -72,6 +72,20 @@ a = annonce(COLOGNY);
 cas("une ligne nouvelle se range à sa place", a.details.findIndex((d) => d[0] === "Pièces") < a.details.findIndex((d) => d[0] === "Chambres"));
 cas("un nombre faux est refusé", (await modifier(COLOGNY, { chambres: -2 })).status === 400);
 
+console.log("L'étage, du texte (Greg, 14.12.2026 : un duplex au 4ᵉ et au 5ᵉ)");
+r = await modifier(COLOGNY, { etage: "4 et 5" });
+a = annonce(COLOGNY);
+cas("« 4 et 5 » s'enregistre, en ligne « Étages »", r.status === 200 && ligne(a, "Étages")?.[0] === "4 et 5" && ligne(a, "Étages")?.[1] === "4 and 5" && aligne(a));
+r = await modifier(COLOGNY, { etage: "4ᵉ et 5ᵉ" });
+a = annonce(COLOGNY);
+cas("« 4ᵉ et 5ᵉ » aussi, « 4th and 5th » en anglais", r.status === 200 && ligne(a, "Étages")?.[1] === "4th and 5th");
+r = await modifier(COLOGNY, { etage: "4" });
+a = annonce(COLOGNY);
+cas("un seul étage fait la ligne « Étage », sans doublon", r.status === 200 && ligne(a, "Étage")?.[0] === "4" && !ligne(a, "Étages") && aligne(a));
+r = await modifier(COLOGNY, { etage: "" });
+a = annonce(COLOGNY);
+cas("vide, la ligne part", r.status === 200 && !ligne(a, "Étage") && !ligne(a, "Étages") && aligne(a));
+
 console.log("Le type, la transaction, l'adresse");
 r = await modifier(COLOGNY, { categorie: "Appartement" });
 cas("un autre type recompte aussi ses pages", r.status === 200 && annonce(COLOGNY).categorie_slug === "appartements");
