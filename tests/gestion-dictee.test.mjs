@@ -39,10 +39,11 @@ const DONNEES = {
   ],
   masquees: [{ slug: "d", courtier: "gregory-lyonnet", localite: "Perroy" }],
 };
-let lecturesGithub = 0, githubEnPanne = false;
+let lecturesGithub = 0, githubEnPanne = false, githubSuspendu = false;
 const github = async (config, methode, chemin) => {
   lecturesGithub++;
   if (githubEnPanne) return { ok: false, status: 500, corps: null };
+  if (githubSuspendu) return new Promise(() => {});
   if (chemin.startsWith("git/ref/")) return { ok: true, status: 200, corps: { object: { sha: "c0" } } };
   if (chemin.startsWith("contents/config")) return { ok: true, status: 200, corps: [{ path: CHEMIN_DONNEES, sha: "b1" }] };
   if (chemin === "git/blobs/b1") return { ok: true, status: 200, corps: { content: Buffer.from(JSON.stringify(DONNEES)).toString("base64") } };
@@ -77,6 +78,7 @@ const req = (route, corps, entetes = {}) => new Request("https://gestion.foursea
 const dicter = (session = GREG, appeler = socle(), env = ENV, corps) => dicteeRoute(req("/dictee", corps), env, "/dictee", CONFIG, session, github, appeler);
 const propre = (corps, appeler = socle({ texte: "Un texte propre." }), session = GREG, env = ENV) => dicteeRoute(req("/dictee/propre", corps), env, "/dictee/propre", CONFIG, session, github, appeler);
 const rendus = [];
+const delai = (ms) => new Promise((ok) => setTimeout(ok, ms, "délai"));
 const lu = async (r) => { const t = await r.text(); rendus.push(t); try { return JSON.parse(t); } catch { return null; } };
 
 console.log("La dictée en direct");
@@ -129,6 +131,16 @@ githubEnPanne = false;
 const avant = lecturesGithub;
 await dicter();
 cas("la panne n'est pas gardée : le dépôt est relu", lecturesGithub === avant + 3 && appels.at(-1).corps.mots.includes("Cologny"));
+// Le dépôt sans réponse : les mots-clés attendent 3 s au plus, et la requête suivante ne partage pas la lecture suspendue.
+oublierBiens();
+githubSuspendu = true;
+const debut = Date.now();
+r = await Promise.race([dicter(), delai(5000)]);
+cas("le dépôt sans réponse : 200 en moins de 4 s, sans les communes des biens", r !== "délai" && r.status === 200 && Date.now() - debut < 4000
+  && appels.at(-1).corps.mots[0] === "Tour" && !appels.at(-1).corps.mots.includes("Cologny"));
+githubSuspendu = false;
+r = await Promise.race([dicter(), delai(2000)]);
+cas("la requête suivante relit le dépôt elle-même", r !== "délai" && r.status === 200 && appels.at(-1).corps.mots.includes("Cologny"));
 
 // Les refus.
 const nAppels = appels.length;
@@ -156,6 +168,7 @@ for (const [nom, corps] of mauvaises) {
   const x = await dicter(GREG, socle(corps));
   cas(`${nom} : 502`, x.status === 502 && !(await lu(x)).jeton);
 }
+cas("un mot de 50 caractères en émojis (100 en UTF-16) : accepté", (await dicter(GREG, socle({ ...BONNE, mots: ["😀".repeat(50)] }))).status === 200);
 cas("l'adresse en Europe est acceptée", (await dicter(GREG, socle({ ...BONNE, adresse: BONNE.adresse.replace("api.", "api.eu.residency.") }))).status === 200);
 for (const statut of [201, 400, 401, 404, 500, 502]) {
   const x = await dicter(GREG, socle({ erreur: "détail interne du socle" }, statut));
@@ -178,9 +191,15 @@ const refus = [
 for (const [nom, corps] of refus) cas(`${nom} : 400`, (await propre(corps)).status === 400);
 cas("aucun de ces refus n'appelle le socle", appels.length === avantPropre);
 cas("10 000 caractères tout juste : accepté", (await propre({ texte: "a".repeat(10000) })).status === 200);
-await propre({ texte: "\"".repeat(7500) }, socle({ texte: "ok" }), { courtier: "borne", role: "courtier" });
-cas("le corps envoyé reste sous 16 Kio : les derniers mots-clés cèdent", appels.at(-1).corps.texte.length === 7500
-  && new TextEncoder().encode(appels.at(-1).o.body).length <= 16 * 1024 && appels.at(-1).corps.mots.length < bornes.length);
+await propre({ texte: "\"".repeat(8000) }, socle({ texte: "ok" }), { courtier: "borne", role: "courtier" });
+cas("un corps de plus de 16 Kio sous les 64 Kio de la porte : tous les mots-clés gardés", appels.at(-1).corps.texte.length === 8000
+  && new TextEncoder().encode(appels.at(-1).o.body).length > 16 * 1024 && new TextEncoder().encode(appels.at(-1).o.body).length <= 64 * 1024
+  && appels.at(-1).corps.mots.length === bornes.length);
+let tires = 0;
+const sansFin = new ReadableStream({ pull(c) { if (++tires > 200) c.close(); else c.enqueue(new Uint8Array(1024).fill(32)); } });
+const flot = new Request("https://gestion.fourseasonsproperties.ch/api/gestion/dictee/propre", { method: "POST", body: sansFin, duplex: "half" });
+const x = await Promise.race([dicteeRoute(flot, ENV, "/dictee/propre", CONFIG, GREG, github, socle()), delai(2000)]);
+cas("un corps sans Content-Length lu jusqu'à 64 Kio seulement : 400", x !== "délai" && x.status === 400 && tires <= 70);
 r = await propre({ texte: "  euh, Marion Dubwa veut voir Cologny  ", mots: ["choisi par la page"] });
 j = await lu(r);
 const versPropre = appels.at(-1);
@@ -194,6 +213,13 @@ for (const [nom, corps] of [["un texte qui n'est pas du texte", { texte: 3 }], [
 cas("la remise au propre refusée par le socle : 502", (await propre({ texte: "bonjour" }, socle({ erreur: "x" }, 502))).status === 502);
 limite = await propre({ texte: "bonjour" }, socle({}, 429, { "retry-after": "5" }));
 cas("la remise au propre bornée : 429, Retry-After repris", limite.status === 429 && limite.headers.get("retry-after") === "5");
+const delais = [];
+const timeoutVrai = AbortSignal.timeout;
+AbortSignal.timeout = (ms) => { delais.push(ms); return timeoutVrai.call(AbortSignal, ms); };
+await dicter();
+await propre({ texte: "bonjour" });
+AbortSignal.timeout = timeoutVrai;
+cas("délais vers le socle : 15 s pour le jeton, 90 s pour la remise au propre", JSON.stringify(delais) === "[15000,90000]");
 
 // ─── Par le worker : la session, Alix, l'origine, le micro des pages privées ──
 {

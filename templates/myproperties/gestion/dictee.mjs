@@ -10,7 +10,7 @@
 // ou rend une réponse d'une autre forme (une adresse hors du service de transcription comprise) ; 429 avec le même
 // Retry-After quand le socle borne le compte. Le corps de POST /dictee est ignoré : la page ne choisit ni les mots ni
 // la durée. Le texte à remettre au propre : 10 000 caractères et 15 000 octets UTF-8 au plus, sinon 400 sans appeler le
-// socle ; la porte coupe un corps à 16 Kio, les derniers mots-clés cèdent la place au texte. L'adresse du compte part
+// socle ; la porte coupe un corps à 64 Kio, les derniers mots-clés cèdent la place au texte. L'adresse du compte part
 // dans l'en-tête X-Gestion-Compte, pour la borne par compte du socle, jamais dans l'URL. Le journal ne garde que le
 // statut : ni jeton, ni adresse, ni texte, ni mots, ni le corps d'une réponse du socle. Rien n'est gardé, tout part en
 // no-store.
@@ -22,8 +22,8 @@
 // conditionnent pas : une base ou un dépôt illisible donne moins de mots, jamais une erreur.
 //
 // Ce que coûte un appel : une lecture D1 (les recherches du courtier) ; le dépôt (trois appels à GitHub, dont la donnée
-// de plus d'un mégaoctet) une fois par isolat et par 10 minutes au plus, les communes des biens étant gardées en mémoire
-// le temps de la dictée et de sa remise au propre.
+// de plus d'un mégaoctet) une fois par isolat et par 10 minutes, les communes des biens étant gardées en mémoire le temps
+// de la dictée et de sa remise au propre. Les mots-clés attendent 3 s au plus : au-delà, ceux déjà lus.
 
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json } from "./serveur.mjs";
@@ -39,7 +39,8 @@ export const MAX_CARACTERES_MOTS = 1000;
 const MAX_TERME = 50;
 const MAX_MOTS_TERME = 5;
 const DUREE_BIENS = 10 * 60 * 1000;
-const POIDS_PORTE = 16 * 1024 - 256; // la porte coupe un corps à 16 Kio
+const DELAI_MOTS = 3000;
+const POIDS_PORTE = 64 * 1024 - 256; // la porte coupe un corps à 64 Kio
 const POIDS_CORPS = 64 * 1024; // 10 000 caractères, même tous sur 4 octets et échappés, y tiennent
 
 export const relevantDeLaDictee = (route) => route === "/dictee" || route === "/dictee/propre";
@@ -64,7 +65,7 @@ export async function dicteeRoute(request, env, route, config, session, github, 
 
   if (route === "/dictee") {
     const mots = await motsCles(env, config, session, github);
-    const j = await versLeSocle(appeler, s, compte, "dictee", { mots }, 10_000);
+    const j = await versLeSocle(appeler, s, compte, "dictee", { mots }, 15_000);
     if (j.erreur) return j.erreur;
     const session_ = sessionDeDictee(j.corps);
     if (!session_) return refuse("réponse d'une autre forme");
@@ -78,9 +79,9 @@ export async function dicteeRoute(request, env, route, config, session, github, 
   if (!texte) return json({ erreur: ERREURS.vide }, 400);
   if ([...texte].length > MAX_TEXTE || new TextEncoder().encode(texte).length > MAX_OCTETS) return json({ erreur: ERREURS.long }, 400);
   const mots = await motsCles(env, config, session, github);
-  // Le corps entier sous la coupe de la porte (16 Kio) : les derniers mots-clés cèdent la place au texte.
+  // Le corps entier sous la coupe de la porte (64 Kio) : les derniers mots-clés cèdent la place au texte.
   while (mots.length && new TextEncoder().encode(JSON.stringify({ texte, mots })).length > POIDS_PORTE) mots.pop();
-  const j = await versLeSocle(appeler, s, compte, "dictee/propre", { texte, mots }, 30_000);
+  const j = await versLeSocle(appeler, s, compte, "dictee/propre", { texte, mots }, 90_000);
   if (j.erreur) return j.erreur;
   const rendu = j.corps.texte;
   if (typeof rendu !== "string" || !rendu.trim() || [...rendu].length > 2 * MAX_TEXTE) return refuse("réponse d'une autre forme");
@@ -94,8 +95,20 @@ function refuse(raison) {
 
 async function corpsJson(request) {
   if (Number(request.headers.get("content-length") || 0) > POIDS_CORPS) return null;
-  const brut = await request.text().catch(() => "");
-  if (brut.length > POIDS_CORPS) return null;
+  // Lu par morceaux, arrêté à la borne : un corps sans Content-Length n'est pas lu en entier.
+  const decodeur = new TextDecoder();
+  let brut = "", taille = 0;
+  try {
+    const lecteur = request.body?.getReader();
+    for (let m; lecteur && !(m = await lecteur.read()).done;) {
+      taille += m.value.byteLength;
+      if (taille > POIDS_CORPS) { lecteur.cancel().catch(() => {}); return null; }
+      brut += decodeur.decode(m.value, { stream: true });
+    }
+    brut += decodeur.decode();
+  } catch {
+    return null;
+  }
   try {
     const o = JSON.parse(brut);
     return o && typeof o === "object" && !Array.isArray(o) ? o : null;
@@ -149,7 +162,7 @@ function sessionDeDictee(j) {
   try { u = new URL(adresse); } catch { return null; }
   if (u.protocol !== "wss:" || u.username || u.password || u.searchParams.get("token") !== jeton) return null;
   if (!Number.isInteger(duree) || duree <= 0 || duree > 3600) return null;
-  if (!Array.isArray(mots) || mots.length > MAX_MOTS || mots.some((m) => typeof m !== "string" || m.length > MAX_TERME)) return null;
+  if (!Array.isArray(mots) || mots.length > MAX_MOTS || mots.some((m) => typeof m !== "string" || [...m].length > MAX_TERME)) return null;
   return { jeton, adresse, mots, duree };
 }
 
@@ -184,7 +197,8 @@ export function borner(candidats) {
 
 /** Les mots-clés du courtier connecté : ses clients, les communes de ses biens, celles de ses recherches. */
 export async function motsCles(env, config, session, github) {
-  const [recherches, communesBiens] = await Promise.all([recherchesDe(env, session.courtier), communesDesBiens(config, github, session.courtier)]);
+  const borne = (p) => { let t; return Promise.race([p, new Promise((ok) => { t = setTimeout(ok, DELAI_MOTS, []); })]).finally(() => clearTimeout(t)); };
+  const [recherches, communesBiens] = await Promise.all([borne(recherchesDe(env, session.courtier)), borne(communesDesBiens(config, github, session.courtier))]);
   return borner([
     // « Prénom Nom », ou le nom seul si le tout ne tient pas dans un terme.
     ...recherches.map((r) => [`${r.prenom || ""} ${r.nom || ""}`, r.nom || ""]),
@@ -212,14 +226,15 @@ async function recherchesDe(env, courtier) {
   }
 }
 
-// Les communes des biens, par courtier, lues dans le dépôt une fois par isolat et par 10 minutes. Un échec n'est pas
-// gardé : le dépôt est relu à l'appel suivant.
-let biens = { quand: 0, lecture: null };
-export const oublierBiens = () => { biens = { quand: 0, lecture: null }; };
+// Les communes des biens, par courtier, lues dans le dépôt et gardées 10 minutes par isolat. Seul le résultat est
+// gardé, jamais une lecture en cours : chaque requête sans résultat valable lit elle-même. Un échec n'est pas gardé.
+let biens = { quand: 0, par: null };
+export const oublierBiens = () => { biens = { quand: 0, par: null }; };
 
 async function communesDesBiens(config, github, courtier) {
-  if (!biens.lecture || Date.now() - biens.quand > DUREE_BIENS) {
-    const lecture = lire(config, github).then(({ textes }) => {
+  try {
+    if (!biens.par || Date.now() - biens.quand > DUREE_BIENS) {
+      const { textes } = await lire(config, github);
       const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
       const par = new Map();
       for (const a of [...(donnees.annonces || []), ...(donnees.masquees || [])]) {
@@ -227,13 +242,9 @@ async function communesDesBiens(config, github, courtier) {
         if (!par.has(a.courtier)) par.set(a.courtier, []);
         par.get(a.courtier).push(a.localite);
       }
-      return par;
-    });
-    biens = { quand: Date.now(), lecture };
-    lecture.catch(() => { if (biens.lecture === lecture) oublierBiens(); });
-  }
-  try {
-    return (await biens.lecture).get(courtier) || [];
+      biens = { quand: Date.now(), par };
+    }
+    return biens.par.get(courtier) || [];
   } catch (e) {
     console.error("dictée : biens illisibles", e.message);
     return [];
