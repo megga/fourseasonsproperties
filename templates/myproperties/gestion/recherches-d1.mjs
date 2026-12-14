@@ -193,9 +193,9 @@ export async function retirerEnvoi(db, id, envoi) {
 // ─── Match ──────────────────────────────────────────────────────
 
 /**
- * L'état des paires [recherche, slug] données : celles qu'on n'avait pas encore se notent, apparues maintenant. La toute
- * première fois (aucune paire notée pour ces recherches), elles se notent déjà vues : Match ne s'ouvre pas sur des
- * dizaines de « nouvelles » qui n'en sont pas. Rend [{recherche, slug, apparue, vue, ecartee}].
+ * L'état des paires [recherche, slug] données : celles qu'on n'avait pas encore se notent, apparues maintenant et
+ * nouvelles, y compris au tout premier passage (Julien, 14.12.2026 : les correspondances déjà là arrivent dans Match
+ * pour que Greg les traite). Rend [{recherche, slug, apparue, vue, ecartee}].
  */
 export async function etatCorrespondances(db, paires) {
   const ids = [...new Set(paires.map(([r]) => r))];
@@ -207,27 +207,40 @@ export async function etatCorrespondances(db, paires) {
     const { results } = await db.prepare(`SELECT * FROM correspondances WHERE recherche IN (${lot.map(() => "?").join(", ")})`).bind(...lot).all();
     connues.push(...results);
   }
-  const deja = new Set(connues.map((c) => c.recherche + " " + c.slug));
-  const maintenant = new Date().toISOString(), premiere = !connues.length;
-  const neuves = paires.filter(([r, s]) => !deja.has(r + " " + s)).map(([recherche, slug]) => ({ recherche, slug, apparue: maintenant, vue: premiere ? maintenant : null, ecartee: null }));
-  for (let i = 0; i < neuves.length; i += 50) {
-    await db.batch(neuves.slice(i, i + 50).map((c) => db.prepare("INSERT OR IGNORE INTO correspondances (recherche, slug, apparue, vue, ecartee) VALUES (?, ?, ?, ?, ?)")
-      .bind(c.recherche, c.slug, c.apparue, c.vue, c.ecartee)));
+  const ordres = [], maintenant = new Date().toISOString();
+  // Un bien renommé (renommes.mjs) garde son état : sa ligne prend le nouveau slug.
+  for (const c of connues) {
+    const actuel = slugActuel(c.slug);
+    if (actuel !== c.slug) {
+      ordres.push(db.prepare("UPDATE OR IGNORE correspondances SET slug = ? WHERE recherche = ? AND slug = ?").bind(actuel, c.recherche, c.slug));
+      c.slug = actuel;
+    }
   }
+  const deja = new Set(connues.map((c) => c.recherche + " " + c.slug));
+  const neuves = paires.filter(([r, s]) => !deja.has(r + " " + s)).map(([recherche, slug]) => ({ recherche, slug, apparue: maintenant, vue: null, ecartee: null }));
+  // Une instruction par paquet de 500 paires (D1 compte chaque instruction d'un lot) ; une recherche supprimée entre-temps
+  // est sautée plutôt que de faire échouer le lot sur sa clé étrangère.
+  for (let i = 0; i < neuves.length; i += 500) {
+    ordres.push(db.prepare(`INSERT OR IGNORE INTO correspondances (recherche, slug, apparue)
+      SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), ? FROM json_each(?) j
+      WHERE EXISTS (SELECT 1 FROM recherches WHERE id = json_extract(j.value, '$[0]'))`)
+      .bind(maintenant, JSON.stringify(neuves.slice(i, i + 500).map((c) => [c.recherche, c.slug]))));
+  }
+  if (ordres.length) await db.batch(ordres);
   const voulues = new Set(paires.map(([r, s]) => r + " " + s));
   return [...connues.filter((c) => voulues.has(c.recherche + " " + c.slug)), ...neuves]
-    .map(({ recherche, slug, apparue, vue, ecartee }) => ({ recherche, slug: slugActuel(slug), apparue, vue, ecartee }));
+    .map(({ recherche, slug, apparue, vue, ecartee }) => ({ recherche, slug, apparue, vue, ecartee }));
 }
 
-/** Vue ou écartée (ou plus écartée : ecartee false) : les paires données, déjà notées. Rend le nombre changé. */
+/** Vue ou écartée (ou plus écartée : ecartee false) : les paires données, déjà notées, en une instruction. Rend le nombre changé. */
 export async function marquerCorrespondances(db, paires, { vue = false, ecartee } = {}) {
-  const maintenant = new Date().toISOString(), ordres = [];
-  for (const [r, s] of paires) {
-    if (vue) ordres.push(db.prepare("UPDATE correspondances SET vue = COALESCE(vue, ?) WHERE recherche = ? AND slug = ?").bind(maintenant, r, s));
-    if (ecartee === true) ordres.push(db.prepare("UPDATE correspondances SET ecartee = ?, vue = COALESCE(vue, ?) WHERE recherche = ? AND slug = ?").bind(maintenant, maintenant, r, s));
-    if (ecartee === false) ordres.push(db.prepare("UPDATE correspondances SET ecartee = NULL WHERE recherche = ? AND slug = ?").bind(r, s));
-  }
-  if (!ordres.length) return 0;
-  const res = await db.batch(ordres);
-  return res.reduce((n, x) => n + (x.meta?.changes || 0), 0);
+  const maintenant = new Date().toISOString(), champs = [], valeurs = [];
+  if (ecartee === true) { champs.push("ecartee = ?"); valeurs.push(maintenant); }
+  if (ecartee === false) champs.push("ecartee = NULL");
+  if (vue || ecartee === true) { champs.push("vue = COALESCE(vue, ?)"); valeurs.push(maintenant); }
+  if (!champs.length || !paires.length) return 0;
+  const r = await db.prepare(`UPDATE correspondances SET ${champs.join(", ")}
+    WHERE recherche || ' ' || slug IN (SELECT json_extract(value, '$[0]') || ' ' || json_extract(value, '$[1]') FROM json_each(?))`)
+    .bind(...valeurs, JSON.stringify(paires)).run();
+  return r.meta?.changes || 0;
 }

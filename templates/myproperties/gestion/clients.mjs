@@ -58,6 +58,7 @@ const MAX_BIENS = 20;
 // Match ne montre que les recherches en cours : un contact conclu ou suspendu ne cherche plus.
 const CHERCHE_ENCORE = new Set(["active", "en-attente"]);
 const MAX_PAIRES = 500; // par geste de Match
+const MAX_PAR_RECHERCHE = 60, MAX_MATCH = 3000; // une recherche sans critère répondrait à tous les biens
 
 const vide = () => ({ recherches: [], biens: {} });
 
@@ -380,13 +381,17 @@ async function routes(request, env, route, config, session, github) {
   if (route === "/clients/correspondances" && methode === "GET") {
     const [donnees, recherches] = await Promise.all([donneesSite(), lesMiennes()]);
     const paires = recherches.filter((r) => CHERCHE_ENCORE.has(r.suivi?.statut || "active"))
-      .flatMap((r) => biensPour(donnees, r.criteres).map((a) => [r.id, a.slug]));
+      .flatMap((r) => biensPour(donnees, r.criteres).slice(0, MAX_PAR_RECHERCHE).map((a) => [r.id, a.slug])).slice(0, MAX_MATCH);
     const etats = await etatCorrespondances(await db(), paires);
     return json({ correspondances: etats.sort((a, b) => b.apparue.localeCompare(a.apparue)) });
   }
   if (route === "/clients/correspondances" && methode === "PUT") {
+    // Match est un geste de Greg dans la gestion : Alix ne marque ni n'écarte.
+    if (session.via === "alix") return json({ erreur: "Réservé à la gestion." }, 403);
     const corps = await corpsJson();
-    const paires = Array.isArray(corps.paires) ? corps.paires.filter((p) => Array.isArray(p) && /^r[0-9a-f]{10}$/.test(p[0]) && /^[a-z0-9-]{1,120}$/.test(p[1])) : [];
+    const valide = (p) => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && typeof p[1] === "string"
+      && /^r[0-9a-f]{10}$/.test(p[0]) && /^[a-z0-9-]{1,120}$/.test(p[1]);
+    const paires = Array.isArray(corps.paires) && corps.paires.every(valide) ? corps.paires : [];
     if (!paires.length) return json({ erreur: "Aucune correspondance donnée." }, 400);
     if (paires.length > MAX_PAIRES) return json({ erreur: `${MAX_PAIRES} correspondances au plus à la fois.` }, 400);
     if (corps.vue !== true && typeof corps.ecartee !== "boolean") return json({ erreur: "Vue ou écartée ?" }, 400);
@@ -419,6 +424,7 @@ async function routes(request, env, route, config, session, github) {
       return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) }, 201);
     }
     if (suite?.startsWith("/envois/") && methode === "DELETE") {
+      if (session.via === "alix") return json({ erreur: "Réservé à la gestion." }, 403);
       if (!(await retirerEnvoi(base, id, Number(envoi)))) return json({ erreur: "Envoi introuvable." }, 404);
       return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
     }
