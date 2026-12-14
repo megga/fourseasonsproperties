@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.10.4",
+    date: "14 décembre 2026",
+    changements: [
+      ["Amélioration", "Un changement enregistré dans la gestion arrive sur les trois sites en 2 à 3 minutes, au lieu de 6 à 7. Genève, Marbella et Dubaï se publient en même temps."],
+    ],
+  },
+  {
     numero: "V2.10.3",
     date: "14 décembre 2026",
     changements: [

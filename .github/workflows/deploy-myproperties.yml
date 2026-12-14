@@ -55,11 +55,18 @@ env:
   DEPLOY_DIR: _site
 
 jobs:
-  deploy:
+  # Les pages se refont une fois ; Genève, Marbella et Dubaï partent ensuite en
+  # même temps, depuis le commit des pages régénérées (14.12.2026). Avant, les
+  # deux autres sites attendaient la fin de Genève : 6 à 7 minutes entre un
+  # enregistrement de Grégory et le site.
+  construire:
     runs-on: ubuntu-latest
     permissions:
       # Pour recommiter les pages régénérées.
       contents: write
+    outputs:
+      sha: ${{ steps.recommit.outputs.sha }}
+      donnees_seules: ${{ steps.nature.outputs.donnees_seules }}
     steps:
       - uses: actions/checkout@v4
 
@@ -71,7 +78,30 @@ jobs:
         with:
           node-version: "22"
 
+      # Un push qui ne touche que les fichiers écrits par la gestion ou par Alix
+      # est un commit de données : la suite de tests du code n'a rien à en dire
+      # et tourne à part (job « tests »), sans retenir la publication.
+      - name: Commit de données ou de code ?
+        id: nature
+        env:
+          AVANT: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          seules=false
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ -n "${AVANT}" ] && [ "${AVANT}" != "0000000000000000000000000000000000000000" ]; then
+            if git fetch --quiet --depth=1 origin "${AVANT}"; then
+              fichiers=$(git diff --name-only "${AVANT}" "${GITHUB_SHA}")
+              echo "Fichiers du push :"; echo "${fichiers}"
+              autres=$(grep -vxE 'config/myproperties-(objets|articles|pages|chassis)\.json|config/myproperties-photos-r2\.txt' <<<"${fichiers}" || true)
+              [ -n "${fichiers}" ] && [ -z "${autres}" ] && seules=true
+            fi
+          fi
+          echo "Données seules : ${seules}"
+          echo "donnees_seules=${seules}" >> "$GITHUB_OUTPUT"
+
       - name: Régénérer le site depuis config/ et le vérifier
+        env:
+          SANS_TESTS: ${{ steps.nature.outputs.donnees_seules == 'true' && '1' || '0' }}
         run: |
           set -euo pipefail
           pip install --quiet "beautifulsoup4==4.15.0"
@@ -80,17 +110,77 @@ jobs:
       # Le dépôt reste le reflet de ce qui est en ligne. Le commit fait avec le
       # GITHUB_TOKEN ne relance pas ce workflow.
       - name: Recommiter les pages régénérées
+        id: recommit
         run: |
           set -euo pipefail
           if [ -z "$(git status --porcelain templates/myproperties)" ]; then
-            echo "Pages inchangées."; exit 0
+            echo "Pages inchangées."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898181+github-actions[bot]@users.noreply.github.com"
+            git add templates/myproperties
+            git commit -m "Pages régénérées après ${GITHUB_SHA::7}"
+            git pull --rebase --quiet origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898181+github-actions[bot]@users.noreply.github.com"
-          git add templates/myproperties
-          git commit -m "Pages régénérées après ${GITHUB_SHA::7}"
-          git pull --rebase --quiet origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # La suite de tests d'un commit de données : elle signale un échec sans
+  # retenir les sites. Un commit de code, lui, la passe avant de publier.
+  tests:
+    needs: construire
+    if: ${{ needs.construire.outputs.donnees_seules == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.construire.outputs.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          pip install --quiet "beautifulsoup4==4.15.0"
+          npm test --silent | tail -2
+
+  marbella:
+    needs: construire
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-marbella.yml
+    with:
+      ref: ${{ needs.construire.outputs.sha }}
+    secrets: inherit
+
+  dubai:
+    needs: construire
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-dubai.yml
+    with:
+      ref: ${{ needs.construire.outputs.sha }}
+    secrets: inherit
+
+  deploy:
+    needs: construire
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.construire.outputs.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer de quoi préparer le dossier
+        run: pip install --quiet "beautifulsoup4==4.15.0"
 
       - name: Préparer le dossier de déploiement
         run: |
