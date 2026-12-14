@@ -17,7 +17,7 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
-const { fabriquerHash, signer, DUREE_SESSION } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { fabriquerHash, signer, DUREE_SESSION, DUREE_SANS_FIN } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { biensPour, criteresDe, CLE_CLIENTS } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
 const { chiffresPrix, detailNombre } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
 const { fauxD1, fauxGithub, fauxR2, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
@@ -315,19 +315,26 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
 const supprimee = await appel(`/api/gestion/clients/recherches/${r1.id}`, { methode: "DELETE" });
 cas("la recherche se supprime", supprimee.status === 200 && !(await appel("/api/gestion/clients")).corps.recherches.some((r) => r.id === r1.id));
 
-// ── La session de 15 minutes ───────────────────────────────────
+// ── La session : 15 minutes, 30 jours pour Greg ───────────────────────────────────
 console.log("Session");
 const connexion = await worker.fetch(new Request(ORIGINE + "/gestion/connexion", { method: "POST", body: new URLSearchParams({ email: "gl@fourseasonsgroup.ch", pass: MDP }) }), env());
 const setCookie = connexion.headers.get("Set-Cookie") || "";
-cas("le cookie dure 15 minutes", DUREE_SESSION === 900 && /Max-Age=900\b/.test(setCookie));
+cas("le cookie de Greg dure 30 jours : plus de déconnexion pour inactivité", DUREE_SANS_FIN === 2592000 && /Max-Age=2592000\b/.test(setCookie));
+{
+  const lea = await worker.fetch(new Request(ORIGINE + "/gestion/connexion", { method: "POST", body: new URLSearchParams({ email: "lea@fourseasonsproperties.ch", pass: MDP }) }), env());
+  const cookieLea = (lea.headers.get("Set-Cookie") || "").split(";")[0];
+  cas("les autres comptes gardent 15 minutes", DUREE_SESSION === 900 && /Max-Age=900\b/.test(lea.headers.get("Set-Cookie") || ""));
+  const s = await worker.fetch(new Request(ORIGINE + "/gestion/session", { headers: { Cookie: cookieLea } }), env());
+  cas("la session dit sa durée à l'application", (await s.json()).duree === 900);
+}
 const cookie = setCookie.split(";")[0];
 const suite = await worker.fetch(new Request(ORIGINE + "/api/gestion/clients", { headers: { Cookie: cookie } }), env());
-cas("chaque requête de la session la prolonge", suite.status === 200 && /mp_gestion=.+Max-Age=900/.test(suite.headers.get("Set-Cookie") || ""));
+cas("chaque requête de la session la prolonge", suite.status === 200 && /mp_gestion=.+Max-Age=2592000/.test(suite.headers.get("Set-Cookie") || ""));
 const signal = await worker.fetch(new Request(ORIGINE + "/gestion/session", { headers: { Cookie: cookie } }), env());
-cas("l'activité de la page (/gestion/session) la prolonge aussi", (await signal.json()).connecte === true && /Max-Age=900/.test(signal.headers.get("Set-Cookie") || ""));
+cas("l'activité de la page (/gestion/session) la prolonge aussi", (await signal.json()).duree === 2592000 && /Max-Age=2592000/.test(signal.headers.get("Set-Cookie") || ""));
 const vieux = `mp_gestion=${await signer({ c: GREG, exp: Math.floor(Date.now() / 1000) - 1 }, SECRET)}`;
 const expire = await worker.fetch(new Request(ORIGINE + "/api/gestion/clients", { headers: { Cookie: vieux } }), env());
-cas("au-delà de 15 minutes sans activité, l'API répond 401", expire.status === 401 && !expire.headers.get("Set-Cookie"));
+cas("une session échue : l'API répond 401", expire.status === 401 && !expire.headers.get("Set-Cookie"));
 const page = await worker.fetch(new Request(ORIGINE + "/gestion/", { headers: { Cookie: vieux } }), env());
 cas("et la gestion renvoie à la connexion", page.status === 303 && page.headers.get("Location") === "/gestion/connexion");
 const sortie = await worker.fetch(new Request(ORIGINE + "/gestion/deconnexion", { method: "POST", headers: { Cookie: cookie } }), env());
