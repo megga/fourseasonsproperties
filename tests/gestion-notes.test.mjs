@@ -1124,9 +1124,11 @@ console.log("La migration à 100 000 caractères");
   try { S.prepare("UPDATE notes SET texte = ? WHERE id = ?").run("a".repeat(100001), cent.corps.note.id); } catch (e) { refusBase = e.message; }
   cas("un ajout de 100 000 caractères passe ; la base refuse 100 001", ajoutLong && /CHECK constraint failed/.test(refusBase));
   // Les cascades tiennent : une note effacée pour de bon emporte ses liens et ses ajouts.
+  S.prepare("INSERT INTO notes_liens (note, genre, cible, par) VALUES (?, 'bien', 'cascade', 'mention')").run(cent.corps.note.id);
   await appel(`/notes/${cent.corps.note.id}/corbeille`, { methode: "POST" });
   await appel(`/notes/${cent.corps.note.id}`, { methode: "DELETE" });
-  cas("après la migration, l'effacement emporte encore les ajouts (ON DELETE CASCADE)", !S.prepare("SELECT 1 FROM notes_ajouts WHERE note = ?").get(cent.corps.note.id)
+  cas("après la migration, l'effacement emporte encore les liens et les ajouts (ON DELETE CASCADE)", !S.prepare("SELECT 1 FROM notes_ajouts WHERE note = ?").get(cent.corps.note.id)
+    && !S.prepare("SELECT 1 FROM notes_liens WHERE note = ?").get(cent.corps.note.id)
     && !S.prepare("SELECT 1 FROM notes WHERE id = ?").get(cent.corps.note.id));
 
   // Rejouée : rien ne change. Deux isolats l'un après l'autre : le second trouve le nouveau schéma.
@@ -1154,17 +1156,27 @@ console.log("La migration à 100 000 caractères");
     && TOUTES.every((t) => lignes(t) === avant3[t]));
   S.exec("ALTER TABLE notes_ajouts DROP COLUMN autre");
 
-  // Une ligne perdue à la copie (simulée : une ligne de liens dont la note manque, que la copie ne peut pas garder) :
-  // tout le batch échoue, l'ancien schéma reste.
+  // Une ligne de liens dont la note manque : sa copie viole la clé étrangère de notes_liens_m, tout le batch échoue,
+  // l'ancien schéma reste.
   S.exec("PRAGMA foreign_keys = OFF");
   S.prepare("INSERT INTO notes_liens (note, genre, cible, par) VALUES ('n00000000dead', 'bien', 'perdu', 'mention')").run();
   S.exec("PRAGMA foreign_keys = ON");
   const avant4 = photo();
   let echec = "";
   try { await migrerTexte(D1); } catch (e) { echec = e.message; }
-  cas("une ligne orpheline : la migration échoue d'un bloc, l'ancien schéma et ses lignes restent", echec !== "" && anciens() === 2
+  cas("une ligne orpheline : la clé étrangère fait échouer la migration d'un bloc, l'ancien schéma et ses lignes restent", /FOREIGN KEY/.test(echec) && anciens() === 2
     && TOUTES.every((t) => lignes(t) === avant4[t]) && !S.prepare("SELECT 1 FROM sqlite_master WHERE name LIKE '%\\_m' ESCAPE '\\'").get());
   S.prepare("DELETE FROM notes_liens WHERE note = 'n00000000dead'").run();
+
+  // Une copie qui perd des lignes (simulée : la copie des liens ne copie rien) : le contrôle des comptes fait échouer
+  // tout le batch, avec son message.
+  const troue = { ...D1, prepare: (sql) => D1.prepare(/^INSERT INTO notes_liens_m /.test(sql) ? "SELECT 1" : sql) };
+  const avant5 = photo();
+  let manque = "";
+  try { await migrerTexte(troue); } catch (e) { manque = e.message; }
+  cas("une copie incomplète : le contrôle des comptes arrête la migration, rien ne bouge",
+    S.prepare("SELECT count(*) n FROM notes_liens").get().n > 0 && /la copie n'a pas toutes les lignes/.test(manque) && anciens() === 2
+    && TOUTES.every((t) => lignes(t) === avant5[t]) && !S.prepare("SELECT 1 FROM sqlite_master WHERE name LIKE '%\\_m' ESCAPE '\\'").get());
   oublierBaseNotes();
   await baseNotes(env());
   cas("la ligne orpheline retirée : la migration passe au premier appel suivant", anciens() === 0 && forme() === formeNeuve);
