@@ -17,7 +17,7 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash, signer } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { ajouter, baseNotes, creer: creerNote, ecartsFiche, ecrireFiche, oublierBaseNotes } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
+const { ajouter, baseNotes, creer: creerNote, ecartsFiche, ecrireFiche, migrerTexte, oublierBaseNotes } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
 const { base: baseRecherches, oublierBase } = await import(pathToFileURL(path.join(SITE, "gestion", "recherches-d1.mjs")));
 const { reprise: repriseR2 } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
 const { fauxD1, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
@@ -102,11 +102,11 @@ cas("?client= : la note liée par mention, et celle liée par la fiche", (await 
 cas("rien dans le dépôt ni dans R2", github.commits.length === 0 && ![...R2.objets.keys()].some((k) => k.includes("note")));
 
 cas("un texte vide : 400", (await appel("/notes", { methode: "POST", corps: { texte: "   " } })).status === 400);
-const trop = await appel("/notes", { methode: "POST", corps: { texte: "a".repeat(10001) } });
-cas("un texte de plus de 10 000 caractères : 400, rien d'écrit", trop.status === 400 && /10 000/.test(trop.corps.erreur) && sequence() === 1);
-// 10 000 caractères, dont des emojis : deux unités UTF-16 chacun, un caractère pour la base.
-const juste = await appel("/notes", { methode: "POST", corps: { texte: "🏠".repeat(10) + "a".repeat(9990) } });
-cas("10 000 caractères, emojis compris, passent", juste.status === 201);
+const trop = await appel("/notes", { methode: "POST", corps: { texte: "a".repeat(100001) } });
+cas("un texte de plus de 100 000 caractères : 400, rien d'écrit", trop.status === 400 && /100 000/.test(trop.corps.erreur) && sequence() === 1);
+// 100 000 caractères, dont des emojis : deux unités UTF-16 chacun, un caractère pour la base.
+const juste = await appel("/notes", { methode: "POST", corps: { texte: "🏠".repeat(10) + "a".repeat(99990) } });
+cas("100 000 caractères, emojis compris, passent", juste.status === 201);
 await appel(`/notes/${juste.corps.note.id}/corbeille`, { methode: "POST" });
 await appel(`/notes/${juste.corps.note.id}`, { methode: "DELETE" });
 cas("une requête illisible ou un lien mal formé : 400", (await appel("/notes", { methode: "POST", brut: "{pas du json" })).status === 400
@@ -173,7 +173,7 @@ try { await modifier(D1, { ...ligne, liens: [] }, { version: 1, texte: "concurre
 cas("la garde du batch refuse une écriture sur une version périmée, sans rien laisser", refusee && sequence() === s1
   && D1.sqlite.prepare("SELECT texte FROM notes WHERE id = ?").get(n1.id).texte === n2.texte);
 cas("sans version : 400", (await appel(`/notes/${n1.id}`, { methode: "PUT", corps: { texte: "x" } })).status === 400);
-cas("un texte trop long au PUT : 400", (await appel(`/notes/${n1.id}`, { methode: "PUT", corps: { texte: "b".repeat(10001), version: 2 } })).status === 400);
+cas("un texte trop long au PUT : 400", (await appel(`/notes/${n1.id}`, { methode: "PUT", corps: { texte: "b".repeat(100001), version: 2 } })).status === 400);
 const liensSeuls = await appel(`/notes/${n1.id}`, { methode: "PUT", corps: { liens: [{ genre: "bien", cible: bien.slug }], version: 2 } });
 const n3 = liensSeuls.corps?.note;
 cas("les liens donnés remplacent ceux de la fiche ; les mentions du texte restent", liensSeuls.status === 200 && n3.version === 3 && n3.texte === n2.texte
@@ -280,7 +280,7 @@ console.log("La route des ajouts (étape 3)");
   cas("sans clé, avec une clé trop longue, un texte vide ou trop long : 400, rien d'écrit", sans.status === 400
     && (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "x", cle: "c".repeat(201) } })).status === 400
     && (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "   ", cle: "wamid.ROUTE#3" } })).status === 400
-    && (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "a".repeat(10001), cle: "wamid.ROUTE#3" } })).status === 400
+    && (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "a".repeat(100001), cle: "wamid.ROUTE#3" } })).status === 400
     && sequence() === sH && (await appel(`/notes/${cible.id}`)).corps.note.version === cible.version + 1);
   cas("la note d'un autre compte : 404", (await appel(`/notes/${deLea.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "x", cle: "wamid.ROUTE#4" } })).status === 404
     && (await appel("/notes/n000000000000/ajouts", { methode: "POST", alix: true, corps: { texte: "x", cle: "wamid.ROUTE#4" } })).status === 404
@@ -1040,6 +1040,134 @@ console.log("Les groupes");
   B.prepare = prepare;
   cas("la colonne ajoutée entre-temps par un autre isolat : pas d'erreur, l'index se fait", passe && index() && colonnes().filter((c) => c === "groupe").length === 1);
   oublierBaseNotes();
+}
+
+console.log("La migration à 100 000 caractères");
+{
+  // La base de l'essai, pleine de tout (notes, liens, ajouts, groupes, notes de la fiche, corbeille), remise à l'ancien
+  // schéma (10 000 dans les deux CHECK), comme la base de production avant le déploiement. Ici, et ici seulement, les
+  // clés étrangères se coupent le temps de la remise : D1 ne le permet pas, la migration fait sans.
+  const S = D1.sqlite;
+  const TROIS = ["notes", "notes_liens", "notes_ajouts"];
+  const versAncien = () => {
+    // Un texte de plus de 10 000 caractères (les essais d'avant celui-ci) n'existe pas sous l'ancien schéma.
+    for (const t of ["notes", "notes_ajouts"]) S.exec(`UPDATE ${t} SET texte = substr(texte, 1, 10000) WHERE length(texte) > 10000`);
+    const index = S.prepare(`SELECT sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL AND tbl_name IN ('notes', 'notes_liens', 'notes_ajouts')`).all();
+    S.exec("PRAGMA foreign_keys = OFF");
+    S.exec("BEGIN");
+    for (const t of TROIS) {
+      const sql = S.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(t).sql;
+      S.exec(sql.replaceAll("<= 100000)", "<= 10000)").replace(/^CREATE TABLE "?\w+"?/, `CREATE TABLE ${t}_v`));
+      S.exec(`INSERT INTO ${t}_v SELECT * FROM ${t}; DROP TABLE ${t}; ALTER TABLE ${t}_v RENAME TO ${t}`);
+    }
+    for (const { sql } of index) S.exec(sql);
+    S.exec("COMMIT");
+    S.exec("PRAGMA foreign_keys = ON");
+  };
+  const lignes = (t) => JSON.stringify(S.prepare(`SELECT * FROM ${t} ORDER BY ${S.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name).join(", ")}`).all());
+  const TOUTES = [...TROIS, "notes_groupes", "notes_sequence", "recherches"];
+  const photo = () => Object.fromEntries(TOUTES.map((t) => [t, lignes(t)]));
+  const comptes = () => Object.fromEntries(TOUTES.map((t) => [t, S.prepare(`SELECT count(*) n FROM ${t}`).get().n]));
+  // La forme des trois tables : colonnes, index (UNIQUE et partiels compris), clés étrangères, et le texte des index.
+  const forme = () => JSON.stringify(TROIS.map((t) => [
+    S.prepare(`PRAGMA table_info(${t})`).all(),
+    S.prepare(`PRAGMA index_list(${t})`).all().map(({ seq, ...i }) => i).sort((a, b) => a.name.localeCompare(b.name)),
+    S.prepare(`PRAGMA foreign_key_list(${t})`).all(),
+    S.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL ORDER BY name").all(t),
+  ]));
+  const anciens = () => S.prepare("SELECT count(*) n FROM sqlite_master WHERE type = 'table' AND sql LIKE '%length(texte) <= 10000)%'").get().n;
+  const marque = () => S.prepare("SELECT valeur FROM reglages WHERE cle = 'notes_texte_100000'").get()?.valeur ?? null;
+
+  // Le piège que la migration évite : clés étrangères allumées (comme sur D1), DROP TABLE d'une table visée vide d'abord
+  // la table, cascades comprises, même avec defer_foreign_keys.
+  {
+    const P = await fauxD1();
+    await P.batch(["CREATE TABLE p (id TEXT PRIMARY KEY)", "CREATE TABLE e (p TEXT REFERENCES p(id) ON DELETE CASCADE)",
+      "INSERT INTO p VALUES ('x')", "INSERT INTO e VALUES ('x')"].map((q) => P.prepare(q)));
+    await P.batch(["PRAGMA defer_foreign_keys = ON", "CREATE TABLE p2 (id TEXT PRIMARY KEY)", "INSERT INTO p2 SELECT * FROM p", "DROP TABLE p",
+      "ALTER TABLE p2 RENAME TO p"].map((q) => P.prepare(q)));
+    cas("le piège est réel ici : DROP TABLE de la table visée efface les lignes qui la visent", P.sqlite.prepare("SELECT count(*) n FROM e").get().n === 0);
+  }
+  // Une note de la fiche, comme celles reprises de recherches.notes en production.
+  const recherche = S.prepare("SELECT id, courtier FROM recherches LIMIT 1").get();
+  await ecrireFiche(D1, { recherche, texte: "La fiche, avant la migration", par: recherche.courtier });
+  const formeNeuve = forme();
+  versAncien();
+  const avant = photo(), nAvant = comptes();
+  cas("la base remise à l'ancien schéma : deux CHECK à 10 000, et de tout dedans", anciens() === 2 && forme() === formeNeuve
+    && nAvant.notes > 5 && nAvant.notes_liens > 0 && nAvant.notes_ajouts > 0 && nAvant.notes_groupes > 0 && nAvant.recherches > 0
+    && S.prepare("SELECT count(*) n FROM notes WHERE fiche_de IS NOT NULL").get().n > 0 && S.prepare("SELECT count(*) n FROM notes WHERE groupe IS NOT NULL").get().n > 0
+    && S.prepare("SELECT count(*) n FROM notes WHERE supprimee_le IS NOT NULL").get().n > 0 && marque() === null);
+  let refus = "";
+  try { S.prepare("UPDATE notes SET texte = ? WHERE id = (SELECT min(id) FROM notes)").run("a".repeat(10001)); } catch (e) { refus = e.message; }
+  cas("l'ancien schéma refuse 10 001 caractères", /CHECK constraint failed/.test(refus));
+
+  // La migration, au premier appel de baseNotes, comme au déploiement.
+  oublierBaseNotes();
+  await baseNotes(env());
+  const apres = photo();
+  cas("migrée : plus aucun CHECK à 10 000, la marque posée avec les comptes", anciens() === 0
+    && marque() === `${marque().split(" ")[0]} ${nAvant.notes} ${nAvant.notes_liens} ${nAvant.notes_ajouts}`);
+  cas("chaque ligne est là, à l'identique (notes, liens, ajouts, groupes, séquence, recherches)", TOUTES.every((t) => apres[t] === avant[t]));
+  cas("la même forme qu'une base neuve : colonnes, index partiels, UNIQUE, clés étrangères vers notes", forme() === formeNeuve
+    && S.prepare("PRAGMA foreign_key_list(notes_liens)").get().table === "notes" && S.prepare("PRAGMA foreign_key_list(notes_ajouts)").get().table === "notes"
+    && !S.prepare("SELECT 1 FROM sqlite_master WHERE name LIKE '%\\_m' ESCAPE '\\'").get() && S.prepare("PRAGMA foreign_key_check").all().length === 0
+    && S.prepare("PRAGMA integrity_check").get().integrity_check === "ok" && !S.prepare("SELECT 1 FROM notes_garde").get());
+
+  const s0 = sequence();
+  const cent = await appel("/notes", { methode: "POST", corps: { texte: "é".repeat(100000) } });
+  const plus = await appel("/notes", { methode: "POST", corps: { texte: "é".repeat(100001) } });
+  cas("après la migration : 100 000 caractères passent, 100 001 non", cent.status === 201 && [...cent.corps.note.texte].length === 100000
+    && plus.status === 400 && /100 000/.test(plus.corps.erreur) && sequence() === s0 + 1);
+  const ajoutLong = await ajouter(D1, { note: cent.corps.note.id, courtier: GREG, texte: "o".repeat(100000), cle: "wamid.MIGRATION#1" });
+  let refusBase = "";
+  try { S.prepare("UPDATE notes SET texte = ? WHERE id = ?").run("a".repeat(100001), cent.corps.note.id); } catch (e) { refusBase = e.message; }
+  cas("un ajout de 100 000 caractères passe ; la base refuse 100 001", ajoutLong && /CHECK constraint failed/.test(refusBase));
+  // Les cascades tiennent : une note effacée pour de bon emporte ses liens et ses ajouts.
+  await appel(`/notes/${cent.corps.note.id}/corbeille`, { methode: "POST" });
+  await appel(`/notes/${cent.corps.note.id}`, { methode: "DELETE" });
+  cas("après la migration, l'effacement emporte encore les ajouts (ON DELETE CASCADE)", !S.prepare("SELECT 1 FROM notes_ajouts WHERE note = ?").get(cent.corps.note.id)
+    && !S.prepare("SELECT 1 FROM notes WHERE id = ?").get(cent.corps.note.id));
+
+  // Rejouée : rien ne change. Deux isolats l'un après l'autre : le second trouve le nouveau schéma.
+  const rejouee = photo(), formeRejouee = forme(), marqueRejouee = marque();
+  oublierBaseNotes();
+  await baseNotes(env());
+  const second = await migrerTexte(D1);
+  cas("rejouée (baseNotes, puis migrerTexte d'un second isolat) : rien ne change", second === false && forme() === formeRejouee
+    && marque() === marqueRejouee && TOUTES.every((t) => lignes(t) === rejouee[t]) && !S.prepare("SELECT 1 FROM notes_garde").get());
+
+  // Deux isolats qui lisent l'ancien schéma en même temps : le premier batch migre, le second ne fait rien.
+  versAncien();
+  const avant2 = photo();
+  const [a, b] = await Promise.all([migrerTexte(D1), migrerTexte(D1)]);
+  cas("deux migrations lancées ensemble : une seule fait, rien de perdu", [a, b].filter(Boolean).length === 1 && anciens() === 0
+    && TOUTES.every((t) => lignes(t) === avant2[t]) && forme() === formeNeuve);
+
+  // Une colonne que la migration ne connaît pas : elle s'arrête, sans rien toucher.
+  versAncien();
+  S.exec("ALTER TABLE notes_ajouts ADD COLUMN autre TEXT");
+  const avant3 = photo();
+  let arret = "";
+  try { await migrerTexte(D1); } catch (e) { arret = e.message; }
+  cas("une colonne inconnue : la migration s'arrête, rien ne bouge", /Migration des notes arrêtée : notes_ajouts/.test(arret) && anciens() === 2
+    && TOUTES.every((t) => lignes(t) === avant3[t]));
+  S.exec("ALTER TABLE notes_ajouts DROP COLUMN autre");
+
+  // Une ligne perdue à la copie (simulée : une ligne de liens dont la note manque, que la copie ne peut pas garder) :
+  // tout le batch échoue, l'ancien schéma reste.
+  S.exec("PRAGMA foreign_keys = OFF");
+  S.prepare("INSERT INTO notes_liens (note, genre, cible, par) VALUES ('n00000000dead', 'bien', 'perdu', 'mention')").run();
+  S.exec("PRAGMA foreign_keys = ON");
+  const avant4 = photo();
+  let echec = "";
+  try { await migrerTexte(D1); } catch (e) { echec = e.message; }
+  cas("une ligne orpheline : la migration échoue d'un bloc, l'ancien schéma et ses lignes restent", echec !== "" && anciens() === 2
+    && TOUTES.every((t) => lignes(t) === avant4[t]) && !S.prepare("SELECT 1 FROM sqlite_master WHERE name LIKE '%\\_m' ESCAPE '\\'").get());
+  S.prepare("DELETE FROM notes_liens WHERE note = 'n00000000dead'").run();
+  oublierBaseNotes();
+  await baseNotes(env());
+  cas("la ligne orpheline retirée : la migration passe au premier appel suivant", anciens() === 0 && forme() === formeNeuve);
 }
 
 console.log("La base");

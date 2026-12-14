@@ -136,7 +136,7 @@ function texteDe(v) {
   if (typeof v !== "string") throw refus("Requête illisible.");
   const t = v.trim();
   if (!t) throw refus("La note est vide.");
-  if ([...t].length > MAX_TEXTE) throw refus("La note dépasse 10 000 caractères.");
+  if ([...t].length > MAX_TEXTE) throw refus("La note dépasse 100 000 caractères.");
   return t;
 }
 
