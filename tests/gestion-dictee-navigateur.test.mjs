@@ -5,7 +5,8 @@
 // texte que l'essai lui dicte. Au bureau (1440 px) et sur un iPhone simulé (390 px, écran tactile) : le micro dans la
 // barre, l'écoute et son minuteur, le texte en direct au curseur, la mise au propre, « Annuler », l'échec et le choix
 // (rien d'enregistré avant), le relais de session, le micro refusé, la coupure, 429, le service sans réponse,
-// l'arrière-plan de l'iPhone, et les marges.
+// l'arrière-plan de l'iPhone, la note fermée puis rouverte pendant la mise au propre, une autre note écrite pendant ce
+// temps, et les marges.
 //
 // node tests/gestion-dictee-navigateur.test.mjs ; CAPTURES=<dossier> garde les captures.
 
@@ -52,7 +53,7 @@ const nettoyer = (t) => { const s = t.replace(/\beuh\s+/gi, "").trim(); return s
     }
     if (chemin.endsWith("/dictee/propre")) {
       const { texte } = JSON.parse(init.body);
-      SOCLE.propres.push(texte);
+      SOCLE.propres.push(texte); SOCLE.propreLe = Date.now();
       if (SOCLE.delaiPropre) await att(SOCLE.delaiPropre);
       if (SOCLE.propre === "panne") return new Response("{}", { status: 502 });
       return Response.json({ texte: nettoyer(texte) });
@@ -171,6 +172,7 @@ try {
   const page = await connecter(ctxB);
   const T = outils(page);
   const id = (await T.api("POST", "/notes", { texte: "Marion Dubois\n" + CORPS })).note.id;
+  const idB = (await T.api("POST", "/notes", { texte: "Seconde note\nÀ compléter." })).note.id;
   await page.evaluate(() => A.aller("notes"));
   await page.waitForFunction((id) => document.querySelector(`[data-carte="${id}"]`), id);
   await page.click(`[data-carte="${id}"] .n-titre`);
@@ -243,6 +245,8 @@ try {
   await page.click('[data-a="n-dicter-stop"]');
   await T.toastVu("Texte remis au propre");
   cas("posé au curseur, propre", await page.evaluate(() => document.getElementById("n-texte").value) === "Villa de Cologny Au bord du lac., suivi après la visite du 12.12.");
+  await page.evaluate(() => A["n-dicter"]("note-absente"));
+  cas("une dictée qui ne se lance pas laisse le toast « Annuler » de la précédente", (await T.toast()) === "Texte remis au propre Annuler");
   await att(8300);
   cas("« Annuler » disparaît au bout de 8 s", (await T.toast()) === "");
 
@@ -275,11 +279,10 @@ try {
   await T.toastVu("Texte remis au propre");
   await page.mouse.click(1300, 900);
   await page.waitForFunction(() => !ESPACE_NOTES.ed, null, { timeout: 3000 }).catch(() => {});
-  await att(1600);
-  await page.click('#n-toast [data-a="n-toast-annuler"]').catch(() => {});
+  cas("la note fermée : le toast « Annuler » de sa dictée s'en va avec elle", (await T.toast()) === "");
   await att(1600);
   const ferme = await T.texteSrv(id);
-  cas("« Annuler » après la fermeture de la note ne touche plus au texte", ferme.includes("Fermer la note.") && !ferme.includes("euh fermer"));
+  cas("…et le texte remis au propre reste enregistré", ferme.includes("Fermer la note.") && !ferme.includes("euh fermer"));
   await page.click(`[data-carte="${id}"] .n-titre`);
   await page.waitForSelector(`[data-carte="${id}"] .n-outils`);
 
@@ -302,8 +305,10 @@ try {
   const choix = await page.evaluate(() => [...document.querySelectorAll(".n-choix-d button")].map((b) => b.textContent).join("|"));
   cas("échec : « Non enregistrée », Réessayer, Garder tel quel, Supprimer", choix === "Réessayer|Garder tel quel|Supprimer" && await page.locator(".n-dictee-place .n-puce-d.rouge", { hasText: "Non enregistrée" }).count() === 1);
   await T.capture("dictee-bureau-10b-echec-choix");
-  const m = await page.evaluate(() => { const v = document.getElementById("n-dictee-vue").getBoundingClientRect(), p = document.querySelector(".n-dictee-place .n-puce-d").getBoundingClientRect(), c = document.querySelector(".n-choix-d").getBoundingClientRect(); return { texte: Math.round(p.top - v.bottom), puce: Math.round(c.top - p.bottom) }; });
+  const m = await page.evaluate(() => { const v = document.getElementById("n-dictee-vue").getBoundingClientRect(), p = document.querySelector(".n-dictee-place .n-puce-d").getBoundingClientRect(), c = document.querySelector(".n-choix-d").getBoundingClientRect(), b = document.querySelector(".n-dictee-place").getBoundingClientRect(), d = document.querySelector(".n-dictee-place").closest(".n-carte").querySelector(".n-date").getBoundingClientRect(); return { texte: Math.round(p.top - v.bottom), puce: Math.round(c.top - p.bottom), date: Math.round(d.top - b.bottom) }; });
   cas("16 px au moins entre le texte, la puce et le choix", m.texte >= 16 && m.puce >= 16);
+  cas("16 px entre le choix et la date", m.date === 16);
+  if (m.date !== 16) console.log("       " + JSON.stringify(m));
   await att(2000);
   cas("rien n'est enregistré tant que Greg n'a pas choisi", (await T.texteSrv(id)) === avantEchec && SOCLE.propres.at(-1) === "euh un texte qui ne passe pas" && SOCLE.propres.filter((t) => t === "euh un texte qui ne passe pas").length === 1);
   await page.click(`[data-carte="${id}"] [data-a="n-panneau"][data-v="rappel"]`).catch(() => {});
@@ -356,15 +361,17 @@ try {
   cas("Reprendre relance la dictée à la suite", await T.attendreEcoute());
   await page.click('[data-a="n-dicter-stop"]'); await T.attendreRepos();
 
-  // Le relais : une session de 34 s, le relais part 30 s avant sa fin (à 0:04).
-  SOCLE.duree = 34;
+  // Le relais : une session de 12 s, le relais part à sa moitié (à 0:06), jamais avant.
+  SOCLE.duree = 12;
   const avantRelais = await T.ws(() => __ws.length);
   await page.click('[data-a="n-dicter"]'); await T.attendreEcoute();
   await T.ws(() => __ws.at(-1).fige("première session"));
-  await att(5800);
+  await att(4500);
+  cas("une session courte n'est pas relayée avant sa moitié", (await T.ws(() => __ws.length)) === avantRelais + 1);
+  await att(3300);
   const relais = await T.ws(() => ({ n: __ws.length, ancienne: __ws.at(-2).recus.some((m) => m.commit), fermee: __ws.at(-2).ferme }));
   cas("relais : une seconde session s'ouvre d'elle-même, l'ancienne fige et se ferme", relais.n === avantRelais + 2 && relais.ancienne && relais.fermee);
-  cas("le minuteur continue pendant le relais", /\|0:0[5-7]$/.test(await T.etat()));
+  cas("le minuteur continue pendant le relais", /\|0:0[6-8]$/.test(await T.etat()));
   await T.ws(() => __ws.at(-1).fige("seconde session"));
   await att(100);
   const apresRelais = (await T.vue()).texte;
@@ -384,6 +391,65 @@ try {
   cas("le micro autorisé ensuite : l'écoute repart", await T.attendreEcoute());
   await page.click('[data-a="n-dicter-stop"]'); await T.attendreRepos();
   cas("ni point médian, ni tiret long, ni nom de service dans la page", await sansSignes(page));
+
+  // La note fermée pendant la mise au propre, puis rouverte : la même écriture reprend, avec la dictée.
+  const fermerRouvrir = async () => { await page.setViewportSize({ width: 900, height: 1000 }); await att(300); await page.setViewportSize({ width: 1440, height: 1000 }); await att(400); };
+  SOCLE.delaiPropre = 3000;
+  await page.click('[data-a="n-dicter"]'); await T.attendreEcoute();
+  await T.ws(() => __ws.at(-1).fige("euh dicté puis rouvert"));
+  await page.click('[data-a="n-dicter-stop"]');
+  await page.waitForSelector(".n-dictee-place .n-puce-d", { timeout: 3000 });
+  const ecartDate = await page.evaluate((id) => { const c = document.querySelector(`[data-carte="${id}"]`), p = c.querySelector(".n-dictee-place").getBoundingClientRect(), d = c.querySelector(".n-date").getBoundingClientRect(); return Math.round(d.top - p.bottom); }, id);
+  const ecartSans = await page.evaluate((id) => { const d = document.querySelector(`[data-carte="${id}"] .n-date`); let a = d.previousElementSibling; while (a && !a.getBoundingClientRect().height) a = a.previousElementSibling; return Math.round(d.getBoundingClientRect().top - a.getBoundingClientRect().bottom); }, idB);
+  cas("au bureau, 16 px entre la puce « Mise au propre » et la date ; une carte sans dictée garde ses 8 px", ecartDate === 16 && ecartSans === 8);
+  if (ecartDate !== 16 || ecartSans !== 8) console.log("       " + JSON.stringify({ ecartDate, ecartSans }));
+  await fermerRouvrir();
+  await page.click(`[data-carte="${id}"] .n-titre`);
+  const rouverte = await page.evaluate((id) => { const c = document.querySelector(`[data-carte="${id}"]`), v = c && c.querySelector("#n-dictee-vue"); return { vue: v ? v.textContent : "", puce: !!(c && c.querySelector(".n-dictee-place .n-puce-d")), micro: !!(c && c.querySelector("[data-dictee-micro]:disabled")) }; }, id);
+  cas("note rouverte pendant la mise au propre : la même écriture, le texte dicté en gris, la puce, le micro grisé", rouverte.vue.includes("euh dicté puis rouvert") && rouverte.puce && rouverte.micro);
+  cas("…le texte remis au propre s'y pose", await page.waitForFunction(() => { const t = document.getElementById("n-texte"); return t && !t.hidden && t.value.includes("Dicté puis rouvert."); }, null, { timeout: 6000 }).then(() => true, () => false));
+  await att(1600);
+  cas("…et part au serveur, sans conflit montré à Greg", (await T.texteSrv(id)).includes("Dicté puis rouvert.") && await page.locator(".n-conflit").count() === 0);
+
+  // Une autre note ouverte pendant que la dictée de la première se termine : son micro attend, ce que Greg y écrit part.
+  SOCLE.delaiPropre = 3000;
+  await page.click('[data-a="n-dicter"]'); await T.attendreEcoute();
+  await T.ws(() => __ws.at(-1).fige("euh dicté avant de changer de note"));
+  await page.click('[data-a="n-dicter-stop"]');
+  await page.waitForSelector(".n-dictee-place .n-puce-d", { timeout: 3000 });
+  await fermerRouvrir();
+  await page.click(`[data-carte="${idB}"] .n-titre`);
+  await page.evaluate((idB) => A["n-editer-carte"](idB), idB);
+  cas("une autre note ouverte pendant la mise au propre : son micro est grisé", await page.locator(`[data-carte="${idB}"] [data-dictee-micro]:disabled`).count() === 1);
+  // Greg écrit 600 ms avant la fin de la mise au propre : son envoi est prévu 600 ms après.
+  for (let i = 0; i < 60 && SOCLE.propres.at(-1) !== "euh dicté avant de changer de note"; i++) await att(50);
+  const t0 = SOCLE.propreLe;
+  await att(Math.max(0, t0 + 2400 - Date.now()));
+  await page.evaluate(() => { const t = document.getElementById("n-texte"); t.value += " Écrit pendant la mise au propre."; t.dispatchEvent(new Event("input", { bubbles: true })); });
+  cas("…et revient à « Dicter » quand la dictée de l'autre note est finie", await page.waitForFunction((idB) => { const b = document.querySelector(`[data-carte="${idB}"] [data-dictee-micro]`); return b && !b.disabled && b.getAttribute("aria-label") === "Dicter"; }, idB, { timeout: 6000 }).then(() => true, () => false));
+  await att(Math.max(0, t0 + 5000 - Date.now()));
+  cas("ce que Greg écrit dans l'autre note part au serveur (la dictée n'annule pas son envoi)", (await T.texteSrv(idB)).includes("Écrit pendant la mise au propre.") && (await T.texteSrv(id)).includes("Dicté avant de changer de note."));
+
+  // Une note neuve fermée pendant sa mise au propre, puis une autre « Nouvelle note » : chacune reste la sienne.
+  await page.mouse.click(1300, 900);
+  await page.waitForFunction(() => !ESPACE_NOTES.ed, null, { timeout: 3000 });
+  await page.evaluate(() => A["n-nouvelle"]());
+  await page.waitForSelector('[data-carte="neuve"] [data-a="n-dicter"]');
+  await page.click('[data-carte="neuve"] [data-a="n-dicter"]'); await T.attendreEcoute();
+  await T.ws(() => __ws.at(-1).fige("euh note neuve dictée"));
+  await page.click('[data-a="n-dicter-stop"]');
+  await page.waitForSelector(".n-dictee-place .n-puce-d", { timeout: 3000 });
+  await fermerRouvrir();
+  await page.evaluate(() => A["n-nouvelle"]());
+  await page.waitForSelector('[data-carte="neuve"]');
+  await att(4000);
+  const neuves = await page.evaluate(() => ({ choix: ESPACE_NOTES.choix, ed: ESPACE_NOTES.ed && ESPACE_NOTES.ed.id, carte: !!document.querySelector('[data-carte="neuve"].choisie #n-titre') }));
+  cas("la note neuve dictée est créée sans prendre la place de la nouvelle note ouverte", neuves.choix === "neuve" && neuves.ed === "neuve" && neuves.carte
+    && (await T.api("GET", "/notes")).notes.some((n) => n.texte.includes("Note neuve dictée.")));
+  if (!(neuves.choix === "neuve" && neuves.carte)) console.log("       " + JSON.stringify(neuves));
+  SOCLE.delaiPropre = 0;
+  await page.click(`[data-carte="${id}"] .n-titre`);
+  await page.waitForSelector(`[data-carte="${id}"] .n-outils`);
 
   // La fenêtre passe sous 1 099 px pendant l'écoute : la note se ferme, la dictée ne reste pas orpheline.
   await page.click('[data-a="n-dicter"]'); await T.attendreEcoute();
@@ -411,6 +477,7 @@ try {
   await att(300);
   await page.click(`#n-sections [data-carte="${id}"] .n-ouvrir`);
   cas("note fermée pendant la mise au propre : les clics de la gestion passent aussitôt", await page.waitForSelector("#n-tel-calque .n-page", { timeout: 1500 }).then(() => true, () => false));
+  cas("…et la note rouverte sur l'iPhone montre sa dictée", await page.locator("#n-tel-calque #n-dictee-vue").count() === 1);
   SOCLE.delaiPropre = 0;
   await att(4500);
   cas("…et le texte remis au propre se pose dans la note", (await T.texteSrv(id)).includes("Posé après la fermeture."));
@@ -471,6 +538,7 @@ try {
   SOCLE.delaiPropre = 0;
   cas("texte posé, « Annuler »", await P.toastVu("Texte remis au propre") && (await tel.evaluate(() => document.getElementById("n-texte").value)).endsWith("Rappeler Marion Dubois jeudi pour la villa."));
   cas("« Annuler » du toast fait 44 px de haut au moins", (await P.boutonToast()) >= 44);
+  cas("le toast de la dictée s'arrondit à 16 px, comme la toile", await tel.evaluate(() => getComputedStyle(document.getElementById("n-toast")).borderTopLeftRadius) === "16px");
   cas("le clavier ne revient pas tout seul", await tel.evaluate(() => document.activeElement.id !== "n-texte"));
   await P.capture("dictee-iphone-5-texte-pose");
 
@@ -482,6 +550,9 @@ try {
   await tel.waitForSelector(".n-choix-d", { timeout: 6000 }).catch(() => {});
   const hauteurs = await tel.evaluate(() => [...document.querySelectorAll(".n-choix-d button")].map((b) => Math.round(b.getBoundingClientRect().height)));
   cas("échec : « Non enregistrée » au-dessus du texte, le choix dessous, en 44 px", await tel.locator(".n-dictee-puce .n-puce-d", { hasText: "Non enregistrée" }).count() === 1 && hauteurs.length === 3 && hauteurs.every((x) => x >= 44));
+  const mt = await tel.evaluate(() => { const d = document.querySelector(".n-page-date").getBoundingClientRect(), p = document.querySelector(".n-dictee-puce").getBoundingClientRect(), v = document.getElementById("n-dictee-vue").getBoundingClientRect(); return { date: Math.round(p.top - d.bottom), texte: Math.round(v.top - p.bottom) }; });
+  cas("16 px entre la date et la puce, et entre la puce et le texte", mt.date === 16 && mt.texte === 16);
+  if (mt.date !== 16 || mt.texte !== 16) console.log("       " + JSON.stringify(mt));
   await P.capture("dictee-iphone-10b-echec-choix");
   SOCLE.propre = "ok";
   await tel.tap('[data-a="n-dictee-reessayer"]');

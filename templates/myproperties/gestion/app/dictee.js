@@ -8,8 +8,9 @@
 // Le service rend un texte provisoire (partial_transcript), puis le fige à chaque pause (committed_transcript).
 //
 // Aucune limite de durée (décision 52). Une session dure au plus `duree` secondes : 30 s avant sa fin (4:30 pour 300 s),
-// le moteur demande un nouveau jeton, ouvre une seconde session, y passe l'audio dès qu'elle est prête, puis demande à
-// l'ancienne de figer ce qu'elle a entendu avant de la fermer. Le texte des deux sessions reste dans l'ordre ; le
+// et jamais avant sa moitié (une session de 20 s est relayée à 10 s), le moteur demande un nouveau jeton, ouvre une
+// seconde session, y passe l'audio dès qu'elle est prête, puis demande à l'ancienne de figer ce qu'elle a entendu avant
+// de la fermer. Le texte des deux sessions reste dans l'ordre ; le
 // minuteur continue. Si le jeton manque, il réessaie toutes les 2 s tant que l'ancienne session vit.
 //
 // La remise au propre (POST /api/gestion/dictee/propre) se fait par morceaux pendant la dictée : dès que le texte figé
@@ -252,9 +253,12 @@
       return nettoyage;
     }
 
+    // Le relais part `avance` secondes avant la fin, jamais avant la moitié de la session : une session courte (30 s ou
+    // moins) est relayée à sa moitié, pas à chaque seconde.
     function planifierRelais(g, p) {
       h.annuler(minuteurRelais);
-      minuteurRelais = h.attendre(() => relayer(g), Math.max(1, (p.duree || 300) - avance) * 1000);
+      const duree = p.duree || 300;
+      minuteurRelais = h.attendre(() => relayer(g), Math.max(duree - avance, duree / 2) * 1000);
     }
     async function relayer(g) {
       if (g !== generation || etat !== "ecoute") return;

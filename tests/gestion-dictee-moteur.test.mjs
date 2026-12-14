@@ -55,7 +55,7 @@ class FauxWS {
 }
 
 // Un banc : le moteur, ses doublures, et ce qu'il a fait.
-function banc({ duree = 300, refus = null, ouvertures = [], propre = null } = {}) {
+function banc({ duree = 300, refus = null, ouvertures = [], propre = null, capteur = null } = {}) {
   const temps = fauxTemps();
   prises = [];
   const b = { temps, sessions: 0, nettoyes: [], morceauxSauves: 0, etats: [], capte: null, arrete: 0, paquets: 0, ouvertures: [...ouvertures], propre };
@@ -63,6 +63,7 @@ function banc({ duree = 300, refus = null, ouvertures = [], propre = null } = {}
     horloge: temps,
     WebSocket: FauxWS,
     capteur: (surAudio, surFin) => {
+      if (capteur) return capteur(surAudio, surFin);
       if (refus) return Promise.reject(Object.assign(new Error("refus"), { name: refus }));
       b.capte = surAudio; b.finMicro = surFin;
       return Promise.resolve({ arreter() { b.arrete++; } });
@@ -169,6 +170,17 @@ console.log("La découpe en morceaux, à une pause");
 }
 
 console.log("Le relais vers 4:30, sans coupure ni perte");
+{
+  // Une session courte (20 s) : le relais attend sa moitié, il ne part pas à chaque seconde.
+  const b = await aEcoute({ duree: 20 });
+  await b.temps.avancer(9_900);
+  cas("une session de 20 s : rien avant 10 s (jamais avant la moitié de la session)", b.sessions === 1 && prises.length === 1);
+  await b.temps.avancer(100);
+  cas("…le relais part à 10 s", b.sessions === 2 && prises.length === 2);
+  prises[1].demarrer(); await videTout();
+  await b.temps.avancer(9_900);
+  cas("…et la session suivante attend aussi sa moitié", b.sessions === 2);
+}
 {
   const b = await aEcoute();
   b.parler(10);
@@ -388,11 +400,6 @@ console.log("Le micro refusé, et les erreurs du service");
   b.finMicro(); await b.temps.avancer(2_000);
   cas("la piste du micro qui s'arrête : la dictée s'arrête comme une coupure, le texte est gardé", b.moteur.etat === "pose" && b.moteur.raison === "coupee" && b.moteur.texteFinal() === "P[Dicté avant la fin du micro.]" && prises[0].ferme);
 }
-{
-  const b = banc({ refus: "TimeoutError" });
-  b.moteur.demarrer(); await videTout();
-  cas("le micro qui ne répond pas (délai) : repos, erreur « panne »", b.moteur.etat === "repos" && b.moteur.erreur === "panne" && b.sessions === 0);
-}
 
 console.log("Le micro du navigateur (Safari muet, piste arrêtée)");
 {
@@ -418,6 +425,14 @@ console.log("Le micro du navigateur (Safari muet, piste arrêtée)");
   cas("le micro qui ne répond pas : échec « délai » à son terme, le son refermé", !!(r.ko && r.ko.name === "TimeoutError" && f.ctx.ferme));
   f.tard(); await videTout();
   cas("…et le flux obtenu trop tard est arrêté aussitôt", f.pistes.length === 1 && f.pistes[0].arretee);
+  {
+    // Le moteur branché sur le vrai capteur, avec un micro qui ne répond jamais : le délai le ramène au repos.
+    const m = fauxSon({ micro: "muet" });
+    const b = banc({ capteur: (surAudio, surFin) => capteurNavigateur(surAudio, surFin, m.d) });
+    b.moteur.demarrer();
+    await new Promise((r) => setTimeout(r, 120)); await videTout();
+    cas("le micro qui ne répond pas (délai) : le moteur revient au repos, erreur « panne », sans session", b.moteur.etat === "repos" && b.moteur.erreur === "panne" && b.sessions === 0);
+  }
   f = fauxSon({ reveil: "muet" });
   r = await issue(capteurNavigateur(() => {}, null, f.d));
   cas("le son qui ne se réveille pas (resume) : échec « délai », le flux déjà obtenu arrêté", !!(r.ko && r.ko.name === "TimeoutError" && f.pistes[0].arretee && f.ctx.ferme));
