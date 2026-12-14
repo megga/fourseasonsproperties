@@ -187,6 +187,28 @@ console.log("Le champ notes des recherches");
   const liste = (await appel(`/api/gestion/notes?client=${gid}`, { entetes: greg })).corps?.notes || [];
   cas("l'espace Notes trouve les deux par le client, la note de la fiche en tête", liste.length === 2 && liste[0].id === "f" + gid && liste[1].auteur === "alix");
 
+  // Ce qu'un visiteur inconnu a dit de sa recherche, transmis par Alix : une note d'auteur « visiteur ».
+  const v = await appel(POST, { methode: "POST", corps: { client: { nom: "Visiteur" }, notes: "Veut une vue lac", notes_de: "visiteur" } });
+  const vid = v.corps?.recherche?.id;
+  const nv = vid ? duClient(vid) : [];
+  cas("Alix, POST avec notes_de visiteur : une note d'auteur visiteur, le reste comme pour Alix", v.status === 201 && !fiche(vid)
+    && nv.length === 1 && nv[0].texte === "Veut une vue lac" && nv[0].auteur === "visiteur" && nv[0].origine === "whatsapp_texte"
+    && !nv[0].epinglee_le && !nv[0].fiche_de && nv[0].courtier === GREG && nv[0].cle === `${GREG}:fiche-alix:visiteur:${vid}:${nv[0].cle.split(":").at(-1)}`
+    && await sansEcart());
+  const vRejeu = await appel(`${POST}/${vid}`, { methode: "PUT", corps: { notes: "Veut une vue lac", notes_de: "visiteur" } });
+  cas("Alix, PUT avec notes_de visiteur rejoué : aucune note de plus", vRejeu.status === 200 && duClient(vid).length === 1);
+  const vDAlix = await appel(`${POST}/${vid}`, { methode: "PUT", corps: { notes: "Veut une vue lac" } });
+  const deux = duClient(vid);
+  cas("le même texte, d'Alix cette fois, sur la même recherche : une seconde note, d'auteur alix, à la clé distincte", vDAlix.status === 200
+    && deux.length === 2 && deux.filter((n) => n.auteur === "alix").length === 1 && deux.filter((n) => n.auteur === "visiteur").length === 1
+    && new Set(deux.map((n) => n.cle)).size === 2 && deux.find((n) => n.auteur === "alix").cle.startsWith(`${GREG}:fiche-alix:${vid}:`));
+  const vAutre = await appel(`${POST}/${vid}`, { methode: "PUT", corps: { notes: "Pas de rez", notes_de: "quelqu'un" } });
+  cas("une autre valeur de notes_de : ignorée, la note est d'Alix", vAutre.status === 200 && duClient(vid).find((n) => n.texte === "Pas de rez")?.auteur === "alix");
+  const fVis = fiche(gid);
+  const gVis = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { notes: "De retour", notes_de: "visiteur" } });
+  cas("hors Alix, notes_de est ignoré : la note de la fiche reste de Greg", gVis.status === 200 && fiche(gid).auteur === GREG
+    && fiche(gid).texte === "De retour" && fiche(gid).auteur === fVis.auteur && !duClient(gid).some((n) => n.auteur === "visiteur"));
+
   // 10 000 caractères au plus, refus avant toute écriture.
   const nRecherches = () => D1.sqlite.prepare("SELECT count(*) n FROM recherches").get().n;
   const sL = sequence(), rL = nRecherches(), modifieAvant = D1.sqlite.prepare("SELECT modifie FROM recherches WHERE id = ?").get(gid).modifie;

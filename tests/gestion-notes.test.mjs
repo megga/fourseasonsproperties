@@ -258,6 +258,18 @@ console.log("La route des ajouts (étape 3)");
   cas("la même clé rejouée : 200, deja, un seul ajout, la version avancée une seule fois", rejouee.status === 200 && rejouee.corps.deja === true
     && rejouee.corps.note.id === cible.id && rejouee.corps.note.version === cible.version + 1 && rejouee.corps.note.ajouts.length === a.ajouts.length
     && compter("SELECT count(*) n FROM notes_ajouts WHERE cle = ?", `${GREG}:wamid.ROUTE#1`) === 1);
+  const autreNote = (await appel("/notes", { methode: "POST", corps: { texte: "Une autre note" } })).corps.note;
+  const sK = sequence();
+  const volee = await appel(`/notes/${autreNote.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Le vendeur baisse à 1,2 M", cle: "wamid.ROUTE#1" } });
+  cas("la même clé sur une autre note : 409, l'erreur et la note demandée, rien d'ajouté", volee.status === 409
+    && volee.corps.erreur === "Cette clé sert déjà à une autre note." && volee.corps.deja === undefined
+    && volee.corps.note?.id === autreNote.id && volee.corps.note.ajouts.length === 0 && volee.corps.note.version === autreNote.version
+    && sequence() === sK && compter("SELECT count(*) n FROM notes_ajouts WHERE note = ?", autreNote.id) === 0);
+  await appel(`/notes/${autreNote.id}/corbeille`, { methode: "POST" });
+  const voleeJetee = await appel(`/notes/${autreNote.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "x", cle: "wamid.ROUTE#1" } });
+  cas("…et sur une autre note à la corbeille : le même 409", voleeJetee.status === 409 && voleeJetee.corps.erreur === "Cette clé sert déjà à une autre note."
+    && voleeJetee.corps.note?.id === autreNote.id && voleeJetee.corps.note.supprimee_le !== null);
+  await appel(`/notes/${autreNote.id}`, { methode: "DELETE" });
   const sH = sequence();
   cas("hors Alix : 403, rien d'écrit", (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", corps: { texte: "Par l'écran", cle: "wamid.ROUTE#2" } })).status === 403
     && compter("SELECT count(*) n FROM notes_ajouts WHERE cle LIKE '%wamid.ROUTE#2'") === 0 && sequence() === sH);

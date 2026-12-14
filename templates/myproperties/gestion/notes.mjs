@@ -24,7 +24,8 @@
 //   POST   /api/gestion/notes/<id>/corbeille
 //   POST   /api/gestion/notes/<id>/restaurer
 //   POST   /api/gestion/notes/<id>/ajouts      {texte, cle} : réservé à Alix (403 sinon) ; 201 {note} ; une clé déjà
-//                                              employée n'ajoute rien (200, deja: true) ; 409 et la note si elle est
+//                                              employée sur cette note n'ajoute rien (200, deja: true), employée sur
+//                                              une autre note : 409 et la note demandée ; 409 et la note si elle est
 //                                              à la corbeille. La note de la fiche garde sa copie : un ajout ne change
 //                                              pas son texte
 //   DELETE /api/gestion/notes/<id>             depuis la corbeille seulement (409 sinon), refusé à Alix
@@ -225,14 +226,20 @@ async function routes(request, env, route, config, session, github) {
     if (typeof corps.cle !== "string" || !corps.cle || corps.cle.length > 200) throw refus("Requête illisible.");
     // Rangée sous le compte, comme au POST /notes.
     const cle = `${courtier}:${corps.cle}`;
-    // Une clé déjà employée (un vocal rejoué) rend la note qui la porte, même si elle est passée à la corbeille depuis.
+    // Une clé déjà employée sur cette note (un vocal rejoué) la rend, même si elle est passée à la corbeille depuis ;
+    // employée sur une autre note, elle est refusée : 409 et la note demandée.
     const deja = async () => {
       const de = await noteDeLAjout(db, cle);
-      const note = de && (await uneNote(de));
+      if (!de) return null;
+      if (de !== id) return json({ erreur: "Cette clé sert déjà à une autre note.", note: await uneNote(id) }, 409);
+      const note = await uneNote(id);
       return note ? json({ note, deja: true }) : null;
     };
     const aLaCorbeille = async () => json({ erreur: "La note est à la corbeille.", note: await uneNote(id) }, 409);
-    if (avant.supprimee_le) return (await deja()) || aLaCorbeille();
+    // Lue avant ajouter(), dont le batch avance la séquence même quand la clé est prise.
+    const dejaLa = await deja();
+    if (dejaLa) return dejaLa;
+    if (avant.supprimee_le) return aLaCorbeille();
     // ajouter() refuse, dans son batch, une note d'un autre compte ou passée à la corbeille entre-temps.
     if (await ajouter(db, { note: id, courtier, texte, cle, maintenant: new Date().toISOString() })) return rendre(201);
     const r = await deja();

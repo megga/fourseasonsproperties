@@ -16,7 +16,7 @@
 //
 //   GET    /api/gestion/clients                         les recherches visibles (avec les biens qui
 //                                                       leur correspondent) et le privé des biens
-//   POST   /api/gestion/clients/recherches               {client, criteres, suivi, notes?} → une recherche
+//   POST   /api/gestion/clients/recherches               {client, criteres, suivi, notes?, notes_de?} → une recherche
 //   PUT    /api/gestion/clients/recherches/<id>          les champs donnés remplacent les anciens ; notes : voir plus bas
 //   DELETE /api/gestion/clients/recherches/<id>          (et ses envois ; les liens des notes se détachent)
 //   GET    /api/gestion/clients/recherches/<id>/biens    les biens qui lui correspondent
@@ -35,6 +35,8 @@
 // recherche), sans version ; il la crée si elle manque ; vide, il la met à la corbeille. Depuis Alix, un texte non vide
 // crée une nouvelle note liée au client, origine whatsapp_texte, auteur alix, sans toucher la fiche ; le même texte
 // rejoué sur la même recherche rend la note déjà créée (clé dérivée du texte, en attendant la clé wamid de l'étape 3).
+// Avec « notes_de: "visiteur" » (POST et PUT, pris en compte d'Alix seulement), le texte vient de ce qu'un visiteur
+// inconnu a dit de sa recherche : la note a pour auteur « visiteur », pas « alix », et sa clé porte cette provenance.
 // 10 000 caractères au plus : 400 au-delà, avant toute écriture. La note appartient au compte de la recherche. La
 // recherche rendue est relue après la note : son « notes » est la copie de la note de la fiche.
 //
@@ -252,7 +254,8 @@ function suiviDe(brut) {
 }
 
 /** Une recherche complète à partir de l'ancienne (ou rien) et des champs reçus. notes : le texte reçu, nettoyé, à
- *  écrire dans les notes (ecrireNotes), ou null sans champ notes ; la recherche garde les siennes (la copie). */
+ *  écrire dans les notes (ecrireNotes), ou null sans champ notes ; la recherche garde les siennes (la copie).
+ *  auteur : l'auteur d'une note écrite par Alix, « visiteur » si notes_de le dit, « alix » sinon (null hors Alix). */
 export function recherche(avant, corps, session) {
   const erreurs = [];
   const r = avant ? structuredClone(avant) : { id: nouvelId(), courtier: session.courtier, cree: new Date().toISOString(), notes: "" };
@@ -274,7 +277,8 @@ export function recherche(avant, corps, session) {
     if ([...notes].length > MAX_TEXTE) erreurs.push("La note dépasse 10 000 caractères.");
   }
   r.modifie = new Date().toISOString();
-  return { r, erreurs, notes };
+  const auteur = session.via === "alix" ? (corps.notes_de === "visiteur" ? "visiteur" : "alix") : null;
+  return { r, erreurs, notes, auteur };
 }
 
 // L'empreinte d'un texte (SHA-256, en hexadécimal) : la clé d'une note d'Alix rejouée.
@@ -284,14 +288,14 @@ async function empreinte(t) {
 }
 
 /** Le champ notes d'une recherche écrite, dans les notes (voir l'en-tête). r : la recherche telle que rangée. */
-async function ecrireNotes(env, r, notes, session) {
+async function ecrireNotes(env, r, notes, session, auteur) {
   if (notes == null) return;
   const db = await baseNotes(env);
   if (session.via !== "alix") {
     await ecrireFiche(db, { recherche: r, texte: notes, par: session.courtier });
     return;
   }
-  await notesDAlix(db, r, notes);
+  await notesDAlix(db, r, notes, auteur);
 }
 
 /**
@@ -300,14 +304,15 @@ async function ecrireNotes(env, r, notes, session) {
  * gestion/notes-d1.mjs) dans la note de la fiche, « f » + id de la recherche, sans toucher son texte ni sa copie. Tout
  * se décide ici, le reste de la recherche n'en dépend pas.
  */
-async function notesDAlix(db, r, notes) {
+async function notesDAlix(db, r, notes, auteur = "alix") {
   // Alix n'efface rien : un texte vide ne fait rien.
   if (!notes) return;
   await creerNote(db, {
     id: nouvelIdNote(), courtier: r.courtier, texte: notes, liens: [{ genre: "client", cible: r.id }], epinglee: false,
-    origine: "whatsapp_texte", auteur: "alix", rappel: null, maintenant: new Date().toISOString(),
-    // Rangée sous le compte, comme les clés de gestion/notes.mjs.
-    cle: `${r.courtier}:fiche-alix:${r.id}:${await empreinte(notes)}`,
+    origine: "whatsapp_texte", auteur, rappel: null, maintenant: new Date().toISOString(),
+    // Rangée sous le compte, comme les clés de gestion/notes.mjs. La clé d'Alix reste celle d'avant ; celle d'un
+    // visiteur porte sa provenance, pour que le même texte des deux provenances fasse deux notes.
+    cle: `${r.courtier}:fiche-alix:${auteur === "visiteur" ? "visiteur:" : ""}${r.id}:${await empreinte(notes)}`,
   });
 }
 
@@ -410,12 +415,12 @@ async function routes(request, env, route, config, session, github) {
 
   if (route === "/clients/recherches" && methode === "POST") {
     const corps = await corpsJson();
-    const { r, erreurs, notes } = recherche(null, corps, session);
+    const { r, erreurs, notes, auteur } = recherche(null, corps, session);
     if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
     const base = await db();
     if (await compter(base, session.courtier) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
     await creer(base, r);
-    await ecrireNotes(env, r, notes, session);
+    await ecrireNotes(env, r, notes, session, auteur);
     return json({ recherche: avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
   }
 
@@ -447,10 +452,10 @@ async function routes(request, env, route, config, session, github) {
     if (!suite && methode === "PUT") {
       // Depuis la recherche lue, sans les champs que la correspondance en déduit : sinon une piscine, une vue ou un
       // « pas mitoyen » retirés des listes y reviendraient (relecture du 22.11.2026).
-      const { r, erreurs, notes } = recherche(lue, await corpsJson(), session);
+      const { r, erreurs, notes, auteur } = recherche(lue, await corpsJson(), session);
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       await remplacer(base, r);
-      await ecrireNotes(env, r, notes, session);
+      await ecrireNotes(env, r, notes, session, auteur);
       return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
     }
     if (!suite && methode === "DELETE") {

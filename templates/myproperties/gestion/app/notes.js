@@ -44,7 +44,8 @@
   };
   const rappelDe = (n) => (n && n.rappel && n.rappel.le ? ts(n.rappel.le) : 0);
   const rappelDu = (n) => { const t = rappelDe(n); return !!t && t <= Date.now() && !n.rappel.fait_le; };
-  const alixCree = (n) => n.origine === "whatsapp_texte" || n.origine === "whatsapp_vocal";
+  // Une note née de ce qu'un visiteur a dit de sa recherche passe par Alix sans être d'elle (gestion/clients.mjs).
+  const alixCree = (n) => n.auteur !== "visiteur" && (n.origine === "whatsapp_texte" || n.origine === "whatsapp_vocal");
   const origineAlix = (n) => (n.origine === "whatsapp_vocal" ? "Créée par Alix depuis un vocal WhatsApp" : "Créée par Alix depuis un message WhatsApp");
   const noteDe = (r) => (r && r.note ? r.note : r && r.id ? r : null);
   const CASE = /^\[( |x|X)?\]\s?/;
