@@ -23,10 +23,10 @@ const LOGO = "/images/65c68ba9c5c43c52f3496be5_logo-dark-mode-geneve.svg"; // le
 
 // Un site comme Genève (loyers au mois) et un comme Dubaï (loyers à l'année).
 const GENEVE = [
-  { slug: "immeuble-plainpalais", titre: "Immeuble Plainpalais", prix: "CHF 12’000’000.-", transaction: "vente", categorie_slug: "immeubles", details: [] },
-  { slug: "villa-azur", titre: "Villa Azur", prix: "CHF 3’500’000.-", transaction: "vente", categorie_slug: "villas", details: [["Surface habitable", "300 m²"], ["Chambres", "5"]] },
-  { slug: "appartement-bellevue", titre: "Appartement Bellevue", prix: "CHF 1’200’000.-", transaction: "vente", categorie_slug: "appartements", details: [["Chambres", "3"]] },
-  { slug: "villa-ecrin", titre: "Villa Écrin", prix: "Prix sur demande", transaction: "vente", categorie_slug: "villas", details: [] },
+  { _recent: 3, slug: "immeuble-plainpalais", titre: "Immeuble Plainpalais", prix: "CHF 12’000’000.-", transaction: "vente", categorie_slug: "immeubles", details: [] },
+  { _recent: 1, slug: "villa-azur", titre: "Villa Azur", prix: "CHF 3’500’000.-", transaction: "vente", categorie_slug: "villas", details: [["Surface habitable", "300 m²"], ["Chambres", "5"]] },
+  { _recent: 6, slug: "appartement-bellevue", titre: "Appartement Bellevue", prix: "CHF 1’200’000.-", transaction: "vente", categorie_slug: "appartements", details: [["Chambres", "3"]] },
+  { _recent: 2, slug: "villa-ecrin", titre: "Villa Écrin", prix: "Prix sur demande", transaction: "vente", categorie_slug: "villas", details: [] },
   { slug: "attique-champel", titre: "Attique à Champel", prix: "CHF 30’000.-/mois", transaction: "location", categorie_slug: "attiques", details: [] },
   { slug: "appartement-dome", titre: "Appartement Dôme", prix: "CHF 6’600.-/mois", transaction: "location", categorie_slug: "appartements", details: [] },
   { slug: "appartement-cluse", titre: "Appartement Cluse", prix: "CHF 12’000.-/mois", transaction: "location", categorie_slug: "appartements", details: [] },
@@ -228,6 +228,11 @@ try {
     await menu(page, "mb-tri", "prix-asc");
     cas("avec Trier : prix croissant, le prix sur demande à la fin",
       JSON.stringify(await visibles(page)) === '["appartement-bellevue","villa-azur","immeuble-plainpalais","villa-ecrin"]', await visibles(page));
+    // Les plus récents (Greg, 14.12.2026) : le rang d'ajout posé par scripts/myproperties-site-marbella.py.
+    await menu(page, "mb-tri", "recent");
+    cas("avec Trier : les plus récents, le dernier bien ajouté d'abord",
+      JSON.stringify(await visibles(page)) === '["appartement-bellevue","immeuble-plainpalais","villa-ecrin","villa-azur"]', await visibles(page));
+    await menu(page, "mb-tri", "prix-asc");
     await page.locator(".mb-prix-bouton").click();
     await page.locator("#mb-prix-min").fill("2000000");
     await page.locator(".mb-prix-appliquer").click();
@@ -469,7 +474,7 @@ try {
         const barre = document.querySelector(".mb-barre");
         const cartes = [...document.querySelectorAll(".mb-carte")].filter((x) => !x.hidden);
         // Le cadenas comme le pose js/myproperties-cadenas.js, et un blanc dans une liste de chiffres vide.
-        for (const x of cartes) { const k = document.createElement("button"); k.className = "mb-cadenas"; x.append(k); }
+        for (const x of cartes) { const k = document.createElement("button"); k.className = "mb-cadenas"; x.append(k); x.classList.add("mb-avec-cadenas"); }
         grille.classList.add("mb-cadenas-pose");
         for (const ul of grille.querySelectorAll(".mb-chiffres")) if (!ul.children.length) ul.append("\n ");
         window.scrollTo(0, cartes[0].getBoundingClientRect().top + scrollY - barre.getBoundingClientRect().height);
@@ -624,7 +629,8 @@ try {
 
   // Les biens par accès (Greg, 09.12.2026) : une carte que rien n'ouvre pour la personne (data-bloque="", posé par le
   // worker avec aria-disabled et tabindex="-1") n'a pas de cadenas atteignable au clavier ; celle qui s'ouvre par le
-  // mot de passe du bien (data-bloque="mdp") et une carte ouverte gardent le leur.
+  // mot de passe du bien (data-bloque="mdp") garde le leur. Une carte ouverte n'a pas de cadenas pour un visiteur
+  // (Julien, 14.12.2026) : seul un bien fermé en porte un.
   {
     const contexte = await navigateur.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await contexte.newPage();
@@ -645,8 +651,9 @@ try {
     }
     cas("une carte que rien n'ouvre : ni elle ni son cadenas « Réservé » ne prennent le focus", o[0].carte === -1 && o[0].cadenas === -1 && o[0].libelle === "Réservé"
       && !parcours.some((x) => x.startsWith("property/~")), { o, parcours });
-    cas("la carte qui s'ouvre par mot de passe, et la carte ouverte, gardent leur cadenas au clavier", o[1].cadenas === 0 && o[2].cadenas === 0
+    cas("la carte qui s'ouvre par mot de passe garde son cadenas au clavier", o[1].cadenas === 0
       && parcours.includes("property/villa-azur#cadenas"), { o, parcours });
+    cas("une carte ouverte n'a pas de cadenas pour un visiteur", o[2].cadenas === null && !parcours.includes("property/villa-ecrin#cadenas"), { o, parcours });
     await contexte.close();
   }
 

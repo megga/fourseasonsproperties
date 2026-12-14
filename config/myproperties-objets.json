@@ -5196,41 +5196,65 @@
       "transaction": "vente",
       "prix": "CHF 8’950’000.-",
       "reference": "M8VN-JGOK",
-      "accroche": "Occupant les 4ème et 5ème étages, l’appartement développe une surface utile d’environ 430 m², complétée par plus de 120 m² de terrasses.",
+      "accroche": "Champel – Duplex d’exception avec terrasses panoramiques et parc privé au bord de l’Arve",
       "description": [
-        "Occupant les 4ème et 5ème étages, l’appartement développe une surface utile d’environ 430 m², complétée par plus de 120 m² de terrasses. Ces espaces extérieurs généreux permettent de profiter de vues dégagées sur les montagnes environnantes et apportent une luminosité remarquable aux volumes de réception, spacieux et traversants.",
-        [
-          "titre",
-          "Le niveau principal"
-        ],
+        "Champel – Duplex d’exception avec terrasses panoramiques et parc privé au bord de l’Arve",
+        "Dans l’un des quartiers résidentiels les plus recherchés de Genève, cette propriété de prestige s’inscrit dans une résidence à l’architecture singulière, bénéficiant d’un environnement particulièrement préservé.",
+        "À quelques minutes du centre-ville, les résidents profitent d’un remarquable parc privé longeant les rives de l’Arve. Un cadre confidentiel et verdoyant, offrant un équilibre rare entre nature et vie urbaine.",
+        "Réparti sur les 4e et 5e étages, ce duplex développe une surface de 429 m² PPE, agrémentée de plusieurs terrasses représentant plus de 120 m² d’espaces extérieurs, avec de magnifiques perspectives sur les montagnes environnantes.",
+        "La générosité des volumes, la noblesse des matériaux et la qualité des aménagements sur mesure témoignent du soin apporté à la réalisation de cet appartement. Omniprésente, la lumière naturelle souligne l’élégance des intérieurs et contribue à créer une atmosphère à la fois raffinée et accueillante.",
+        "La configuration des espaces se prête aussi bien à une vie familiale qu’à l’organisation de réceptions.",
+        "Espaces de vie et de réception – 5e étage",
+        "L’entrée principale s’ouvre sur un vaste hall prolongé par une galerie de distribution desservant les différents espaces de l’appartement.",
         [
           "liste",
           [
-            "Hall d’entrée spacieux et couloir de distribution",
-            "WC visiteurs",
-            "Cuisine entièrement aménagée et équipée avec espace repas",
-            "Salle à manger attenante",
-            "Séjour traversant avec accès direct à la terrasse",
-            "Deux chambres avec dressings",
-            "Une chambre avec salle de douche attenante",
+            "Vaste séjour traversant ouvrant sur une terrasse",
+            "Salle à manger attenante à la cuisine",
+            "Cuisine entièrement équipée avec accès direct à une seconde terrasse",
+            "Deux chambres bénéficiant chacune d’un dressing",
+            "Une chambre avec salle de douche privative",
             "Deux salles de bains",
-            "Suite parentale avec dressing, bureau et accès extérieur"
+            "Toilettes visiteurs"
           ]
         ],
-        [
-          "titre",
-          "Le niveau inférieur"
-        ],
+        "Suite parentale",
+        "Véritable espace privé au sein de l’appartement, la suite parentale se distingue par ses dimensions généreuses et le raffinement de ses aménagements.",
+        "Elle comprend notamment un dressing réalisé sur mesure dans une essence de bois rare, une salle de douche indépendante ainsi qu’une élégante salle de bains équipée d’un jacuzzi.",
+        "Un bureau attenant et un accès privatif à une verrière et à son jardin viennent compléter cet espace, offrant à ses occupants une intimité particulièrement appréciable.",
+        "Espace de loisirs et dépendances – 4e étage",
+        "Accessible par un escalier intérieur, le niveau inférieur est consacré aux loisirs et aux espaces fonctionnels.",
         [
           "liste",
           [
-            "Salle de cinéma",
+            "Salle de cinéma privée",
             "Salle de douche avec WC",
-            "Buanderie et local technique",
-            "Cave et espaces de rangement"
+            "Buanderie",
+            "Local technique",
+            "Cave",
+            "Espace de rangement"
           ]
         ],
-        "La suite parentale dispose d’un dressing sur mesure réalisé dans une essence de bois rare, d’une salle de douche, d’une salle de bains avec jacuzzi et d’un bureau attenant, avec accès direct à une verrière et à un jardin privatif. La résidence dispose d’un haut niveau de sécurité : deux ascenseurs à véhicules donnent un accès direct aux niveaux de stationnement intérieurs. Deux places de parking privatives et deux caves complètent ce bien."
+        "Résidence et prestations",
+        "Entièrement sécurisée, la résidence dispose d’équipements modernes, dont deux ascenseurs à véhicules desservant les différents niveaux du parking intérieur, garantissant un accès discret et confortable.",
+        "Deux places de stationnement privatives et deux caves complètent la propriété.",
+        "Caractéristiques principales",
+        [
+          "liste",
+          [
+            "Surface PPE – 429 m²",
+            "Terrasses – Plus de 120 m²",
+            "Étages – 4e et 5e",
+            "Chambres – 4",
+            "Salles de bains et de douche – 6",
+            "Bureau – 1",
+            "Salle de cinéma privée",
+            "Verrière et jardin privatif",
+            "Parc privé en bordure de l’Arve",
+            "Places de stationnement intérieures – 2",
+            "Caves – 2"
+          ]
+        ]
       ],
       "cles": [
         "430 m²",
@@ -5354,7 +5378,7 @@
         "titre": "Exceptional duplex with terraces and private grounds",
         "adresse": "Champel, 1206 Geneva",
         "prix": "CHF 8,950,000",
-        "accroche": "Occupying the 4th and 5th floors, the apartment offers a usable floor area of approximately 430 sq m, complemented by more than 120 sq m of terraces.",
+        "accroche": "Champel – Exceptional Duplex with Panoramic Terraces and Private Park along the Arve River",
         "cles": [
           "430 m²",
           "4",
@@ -5362,39 +5386,63 @@
           "2"
         ],
         "description": [
-          "Occupying the 4th and 5th floors, the apartment offers a usable floor area of approximately 430 sq m, complemented by more than 120 sq m of terraces. These generous outdoor spaces provide unobstructed views of the surrounding mountains and bring remarkable brightness to the spacious, dual-aspect reception rooms.",
-          [
-            "titre",
-            "The main level"
-          ],
+          "Champel – Exceptional Duplex with Panoramic Terraces and Private Park along the Arve River",
+          "Located in one of Geneva’s most sought-after residential neighbourhoods, this prestigious property is set within an architecturally distinctive residence surrounded by beautifully preserved natural surroundings.",
+          "Just minutes from the city centre, residents enjoy exclusive access to a magnificent private park along the banks of the Arve River. This secluded, leafy setting offers a rare balance between nature and urban living.",
+          "Occupying the 4th and 5th floors, this exceptional duplex offers 429 m² of PPE floor area, complemented by several terraces totalling over 120 m² of outdoor space, with breathtaking views of the surrounding mountains.",
+          "Generous proportions, fine materials and bespoke finishes reflect the meticulous attention to detail throughout the apartment. Abundant natural light enhances the elegance of the interiors, creating a refined yet welcoming atmosphere.",
+          "The thoughtfully designed layout lends itself equally well to family living and elegant entertaining.",
+          "Living and Reception Areas – 5th Floor",
+          "The main entrance opens onto a spacious reception hall leading to a gallery connecting the various areas of the apartment.",
           [
             "liste",
             [
-              "Spacious entrance hall and distribution hallway",
-              "Guest WC",
-              "Fully fitted and equipped kitchen with dining area",
-              "Adjoining dining room",
-              "Dual-aspect living room with direct access to the terrace",
-              "Two bedrooms with walk-in wardrobes",
-              "One bedroom with en-suite shower room",
+              "Expansive dual-aspect living room opening onto a terrace",
+              "Dining room adjacent to the kitchen",
+              "Fully fitted and equipped kitchen with direct access to a second terrace",
+              "Two bedrooms, each with its own dressing room",
+              "One bedroom with an en-suite shower room",
               "Two bathrooms",
-              "Master suite with walk-in wardrobe, study and outdoor access"
+              "Guest WC"
             ]
           ],
-          [
-            "titre",
-            "The lower level"
-          ],
+          "Principal Suite",
+          "Designed as a private retreat, the principal suite is distinguished by its generous proportions and sophisticated finishes.",
+          "It features a bespoke dressing room crafted from rare wood, a separate shower room and an elegant bathroom complete with a Jacuzzi.",
+          "An adjoining private office and exclusive access to a conservatory and its private garden further enhance the sense of privacy and tranquillity.",
+          "Leisure and Utility Areas – 4th Floor",
+          "Connected by an internal staircase, the lower level is dedicated to leisure and practical amenities.",
           [
             "liste",
             [
-              "Cinema room",
+              "Private home cinema",
               "Shower room with WC",
-              "Laundry room and utility room",
-              "Cellar and storage spaces"
+              "Laundry room",
+              "Technical room",
+              "Cellar",
+              "Additional storage space"
             ]
           ],
-          "The master suite features a bespoke walk-in wardrobe crafted from a rare wood species, a shower room, a bathroom with a Jacuzzi and an adjoining study, with direct access to a glasshouse and a private garden. The residence offers a high level of security: two car lifts provide direct access to the indoor parking levels. Two private parking spaces and two cellars complete this property."
+          "Residence and Amenities",
+          "The fully secured residence features modern facilities, including two car lifts serving the various levels of the indoor parking garage, ensuring both convenience and discretion.",
+          "Two private indoor parking spaces and two cellars complete the property.",
+          "Key Features",
+          [
+            "liste",
+            [
+              "PPE Floor Area – 429 m²",
+              "Terraces – Over 120 m²",
+              "Floors – 4th and 5th",
+              "Bedrooms – 4",
+              "Bathrooms – 6",
+              "Private Office – 1",
+              "Private Home Cinema",
+              "Conservatory and Private Garden",
+              "Private Riverside Park along the Arve",
+              "Indoor Parking Spaces – 2",
+              "Cellars – 2"
+            ]
+          ]
         ],
         "details": [
           null,
@@ -5428,7 +5476,34 @@
           "CAHIER PPE 18 EDOUARD TAVAN",
           "Décompte de l'exercice 2025",
           "Plan No 0191"
-        ]
+        ],
+        "origine": {
+          "titre": "auto",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
       },
       "documents": [
         [

@@ -140,6 +140,10 @@ const API = (() => {
     modifierNote: (id, corps, garder) => appeler("PUT", note(id), corps, undefined, garder),
     mettreNoteCorbeille: (id) => appeler("POST", note(id) + "/corbeille"),
     restaurerNote: (id) => appeler("POST", note(id) + "/restaurer"),
+    // Effacer une note (décision de Julien, 14.12.2026) : hors de l'espace Notes, ou depuis la fiche d'un client.
+    sortirDeNotes: (id, hors) => appeler("POST", note(id) + "/hors-notes", { hors }),
+    quitterFiche: (id, client) => appeler("POST", note(id) + "/quitter", { client }),
+    revenirFiche: (id, client) => appeler("POST", note(id) + "/revenir", { client }),
     effacerNote: (id) => appeler("DELETE", note(id)),
     rappelNote: (id, quand) => appeler("PUT", note(id) + "/rappel", { quand }),
     retirerRappelNote: (id) => appeler("DELETE", note(id) + "/rappel"),
