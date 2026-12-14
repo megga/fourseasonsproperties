@@ -195,8 +195,20 @@ def ecrire(relatif, texte):
 
 # ── Les biens ─────────────────────────────────────────────────────
 
+def objets():
+    """La donnée des biens, chaque annonce avec son rang d'ajout (_recent, lu par « Les plus récents ») : comme dans
+    la gestion (app/vues.js), la date d'ajout d'abord, sinon la place dans la donnée ; les biens masqués, rangés à
+    part, passent avant tous les autres."""
+    d = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8"))
+    annonces, masquees = d.get("annonces") or [], d.get("masquees") or []
+    places = [(a.get("ajoutee") or "", i - len(masquees), a) for i, a in enumerate(masquees)] + [(a.get("ajoutee") or "", i, a) for i, a in enumerate(annonces)]
+    for rang, (_, _, a) in enumerate(sorted(places, key=lambda x: (x[0], x[1]))):
+        a["_recent"] = rang
+    return d
+
+
 def biens_du_site():
-    annonces = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8"))["annonces"]
+    annonces = objets()["annonces"]
     if PRINCIPAL:
         # Les biens suisses (et Chamonix) : ni Marbella ni Dubaï. Le mandat
         # confidentiel en est pour sa fiche, mais n'a pas de carte dans la grille.
@@ -206,7 +218,7 @@ def biens_du_site():
 
 def biens_caches():
     """Les biens masqués de ce site (pas les mandats hors marché, qui n'ont jamais de carte, ni les archivés)."""
-    masquees = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8")).get("masquees") or []
+    masquees = objets().get("masquees") or []
     du_site = (lambda a: a["localite_slug"] not in ("marbella", "dubai")) if PRINCIPAL else (lambda a: a["localite_slug"] == DESTINATION)
     return [a for a in masquees if du_site(a) and a.get("photos") and not a.get("prive") and not a.get("archivee")]
 
