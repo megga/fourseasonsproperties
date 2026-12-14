@@ -257,7 +257,14 @@ export function recherche(avant, corps, session) {
     erreurs.push(...e);
   }
   if (!avant || "suivi" in corps) r.suivi = suiviDe({ ...(avant?.suivi || {}), ...(corps.suivi || {}) });
-  if (!avant || "notes" in corps) r.notes = String(corps.notes ?? "").trim().slice(0, 2000);
+  if (!avant || "notes" in corps) {
+    const notes = String(corps.notes ?? "").trim(), deja = String(avant?.notes ?? "").trim();
+    // Alix ajoute ce que le client a dit à la suite des notes de Greg, sans les remplacer ni les couper.
+    if (session.via === "alix" && deja) {
+      r.notes = deja.includes(notes) ? deja : `${deja}\n${notes}`;
+      if (r.notes.length > 2000) erreurs.push("Les notes dépasseraient 2 000 caractères : rien n'est ajouté.");
+    } else r.notes = notes.slice(0, 2000);
+  }
   r.modifie = new Date().toISOString();
   return { r, erreurs };
 }
