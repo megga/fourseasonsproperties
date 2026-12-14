@@ -23,6 +23,10 @@
 //                                              version a changé ; la note de la fiche garde son lien vers le client
 //   POST   /api/gestion/notes/<id>/corbeille
 //   POST   /api/gestion/notes/<id>/restaurer
+//   POST   /api/gestion/notes/<id>/ajouts      {texte, cle} : réservé à Alix (403 sinon) ; 201 {note} ; une clé déjà
+//                                              employée n'ajoute rien (200, deja: true) ; 409 et la note si elle est
+//                                              à la corbeille. La note de la fiche garde sa copie : un ajout ne change
+//                                              pas son texte
 //   DELETE /api/gestion/notes/<id>             depuis la corbeille seulement (409 sinon), refusé à Alix
 //   PUT    /api/gestion/notes/<id>/rappel      {quand, si?} : quand en UTC à la minute ; avec si, seulement si le
 //                                              rappel vaut encore si (409 sinon)
@@ -35,13 +39,13 @@ import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json } from "./serveur.mjs";
 import { slugActuel } from "./renommes.mjs";
 import {
-  Conflit, MAX_TEXTE, baseNotes, cibleRangee, cibleValide, completer, corbeille, creer, depuis, effacer, lireLigne, lister, modifier,
-  nouvelId, reglerRappel, sorties,
+  Conflit, MAX_TEXTE, ajouter, baseNotes, cibleRangee, cibleValide, completer, corbeille, creer, depuis, effacer, lireLigne, lister,
+  modifier, noteDeLAjout, nouvelId, reglerRappel, sorties,
 } from "./notes-d1.mjs";
 
 const MAX_LIENS = 50;
 const ID = "(n[0-9a-f]{12}|fr[0-9a-f]{10})";
-const PAR_ID = new RegExp(`^/notes/${ID}(/corbeille|/restaurer|/rappel)?$`);
+const PAR_ID = new RegExp(`^/notes/${ID}(/corbeille|/restaurer|/rappel|/ajouts)?$`);
 
 export function relevantDesNotes(route) {
   return route === "/notes" || route.startsWith("/notes/");
@@ -171,6 +175,8 @@ async function routes(request, env, route, config, session, github) {
   const [, id, suite] = parId;
   // Effacer pour de bon reste à Greg, dans la gestion.
   if (!suite && methode === "DELETE" && alix) return json({ erreur: "Réservé à la gestion." }, 403);
+  // Compléter une note est le geste d'Alix : l'écran modifie le texte (PUT).
+  if (suite === "/ajouts" && methode === "POST" && !alix) return json({ erreur: "Réservé à Alix." }, 403);
   const avant = await lireLigne(db, id);
   if (!avant || avant.courtier !== courtier) return introuvable();
   const rendre = async (statut = 200) => json({ note: await uneNote(id) }, statut);
@@ -211,6 +217,28 @@ async function routes(request, env, route, config, session, github) {
   if (!suite && methode === "DELETE") {
     if (!avant.supprimee_le || !(await effacer(db, id, courtier))) return json({ erreur: "La note n'est pas à la corbeille." }, 409);
     return json({ supprimee: id });
+  }
+
+  if (suite === "/ajouts" && methode === "POST") {
+    const corps = await corpsJson();
+    const texte = texteDe(corps.texte);
+    if (typeof corps.cle !== "string" || !corps.cle || corps.cle.length > 200) throw refus("Requête illisible.");
+    // Rangée sous le compte, comme au POST /notes.
+    const cle = `${courtier}:${corps.cle}`;
+    // Une clé déjà employée (un vocal rejoué) rend la note qui la porte, même si elle est passée à la corbeille depuis.
+    const deja = async () => {
+      const de = await noteDeLAjout(db, cle);
+      const note = de && (await uneNote(de));
+      return note ? json({ note, deja: true }) : null;
+    };
+    const aLaCorbeille = async () => json({ erreur: "La note est à la corbeille.", note: await uneNote(id) }, 409);
+    if (avant.supprimee_le) return (await deja()) || aLaCorbeille();
+    // ajouter() refuse, dans son batch, une note d'un autre compte ou passée à la corbeille entre-temps.
+    if (await ajouter(db, { note: id, courtier, texte, cle, maintenant: new Date().toISOString() })) return rendre(201);
+    const r = await deja();
+    if (r) return r;
+    const apres = await lireLigne(db, id);
+    return apres && apres.courtier === courtier ? aLaCorbeille() : introuvable();
   }
 
   if (suite === "/rappel" && (methode === "PUT" || methode === "DELETE")) {

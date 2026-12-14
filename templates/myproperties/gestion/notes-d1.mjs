@@ -370,6 +370,11 @@ export async function ajouter(db, { note, courtier, texte, cle, maintenant = new
   return r[1].results.length > 0;
 }
 
+/** La note qui porte déjà un ajout de cette clé (rangée avec le compte), ou null. */
+export async function noteDeLAjout(db, cle) {
+  return (await db.prepare("SELECT note FROM notes_ajouts WHERE cle = ?1").bind(cle).first())?.note ?? null;
+}
+
 /**
  * Un bien ou un client supprimé : ses liens se détachent au lieu de partir (section 3), avec son dernier nom, parce
  * qu'un slug libéré est repris par le prochain bien du même nom. Chaque note touchée prend une rev neuve, pour que

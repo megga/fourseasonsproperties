@@ -6,6 +6,14 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.8.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "Alix tient vos notes depuis WhatsApp : dictez ou écrivez-lui une note, elle la met au propre, la lie au bien ou au client nommé, et elle paraît dans la gestion en une seconde. Elle retrouve une note, la complète, ou la met à la corbeille et vous dit laquelle ; « remets-la » la fait revenir."],
+      ["Amélioration", "Ce qu’Alix ajoute à une note se range sous votre texte, marqué « Alix » et daté. Un vocal reçu deux fois ne crée ni deux notes ni deux ajouts."],
+    ],
+  },
+  {
     numero: "V2.7.0",
     date: "14 décembre 2026",
     changements: [

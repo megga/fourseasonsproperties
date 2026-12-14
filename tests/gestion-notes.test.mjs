@@ -240,6 +240,52 @@ cas("un ajout d'Alix est gardé à part, une seule fois, et la version avance", 
   && apresAjout.modifie_par === "alix" && apresAjout.ajouts.length === 1 && apresAjout.ajouts[0].texte === "Le notaire confirme jeudi" && apresAjout.texte === avantAjout.texte);
 cas("un ajout sur la note d'un autre compte ne s'écrit pas", !(await ajouter(D1, { note: deLea.id, courtier: GREG, texte: "x", cle: "wamid.AJOUT#2" })));
 
+console.log("La route des ajouts (étape 3)");
+{
+  const cible = (await appel(`/notes/${parAlix.corps.note.id}`)).corps.note;
+  const sA = sequence();
+  const r0A = (await appel("/notes")).corps.rev;
+  const ajoute = await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "  Le vendeur baisse à 1,2 M  ", cle: "wamid.ROUTE#1" } });
+  const a = ajoute.corps?.note;
+  cas("POST /notes/<id>/ajouts par Alix : 201, l'ajout rangé sous le texte, la version avance d'un cran", ajoute.status === 201 && a?.id === cible.id
+    && a.version === cible.version + 1 && a.texte === cible.texte && a.modifie_par === "alix" && a.ajouts.length === cible.ajouts.length + 1
+    && a.ajouts.at(-1).texte === "Le vendeur baisse à 1,2 M" && sequence() === sA + 1 && a.rev === sA + 1
+    && compter("SELECT count(*) n FROM notes_ajouts WHERE cle = ?", `${GREG}:wamid.ROUTE#1`) === 1);
+  const vu = (await appel(`/notes?depuis=${r0A}`)).corps;
+  cas("…et la note complétée revient dans ?depuis=, avec son ajout", vu.notes.length === 1 && vu.notes[0].id === cible.id
+    && vu.notes[0].ajouts.at(-1)?.texte === "Le vendeur baisse à 1,2 M" && vu.rev === a.rev);
+  const rejouee = await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Le vendeur baisse à 1,2 M", cle: "wamid.ROUTE#1" } });
+  cas("la même clé rejouée : 200, deja, un seul ajout, la version avancée une seule fois", rejouee.status === 200 && rejouee.corps.deja === true
+    && rejouee.corps.note.id === cible.id && rejouee.corps.note.version === cible.version + 1 && rejouee.corps.note.ajouts.length === a.ajouts.length
+    && compter("SELECT count(*) n FROM notes_ajouts WHERE cle = ?", `${GREG}:wamid.ROUTE#1`) === 1);
+  const sH = sequence();
+  cas("hors Alix : 403, rien d'écrit", (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", corps: { texte: "Par l'écran", cle: "wamid.ROUTE#2" } })).status === 403
+    && compter("SELECT count(*) n FROM notes_ajouts WHERE cle LIKE '%wamid.ROUTE#2'") === 0 && sequence() === sH);
+  const sans = await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Sans clé" } });
+  cas("sans clé, avec une clé trop longue, un texte vide ou trop long : 400, rien d'écrit", sans.status === 400
+    && (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "x", cle: "c".repeat(201) } })).status === 400
+    && (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "   ", cle: "wamid.ROUTE#3" } })).status === 400
+    && (await appel(`/notes/${cible.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "a".repeat(10001), cle: "wamid.ROUTE#3" } })).status === 400
+    && sequence() === sH && (await appel(`/notes/${cible.id}`)).corps.note.version === cible.version + 1);
+  cas("la note d'un autre compte : 404", (await appel(`/notes/${deLea.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "x", cle: "wamid.ROUTE#4" } })).status === 404
+    && (await appel("/notes/n000000000000/ajouts", { methode: "POST", alix: true, corps: { texte: "x", cle: "wamid.ROUTE#4" } })).status === 404
+    && compter("SELECT count(*) n FROM notes_ajouts WHERE note = ?", deLea.id) === 0);
+  const jetee = (await appel("/notes", { methode: "POST", corps: { texte: "À jeter" } })).corps.note;
+  await appel(`/notes/${jetee.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Avant la corbeille", cle: "wamid.ROUTE#5" } });
+  await appel(`/notes/${jetee.id}/corbeille`, { methode: "POST" });
+  const sJ = sequence();
+  const refusee = await appel(`/notes/${jetee.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Après", cle: "wamid.ROUTE#6" } });
+  const rejoueeJetee = await appel(`/notes/${jetee.id}/ajouts`, { methode: "POST", alix: true, corps: { texte: "Avant la corbeille", cle: "wamid.ROUTE#5" } });
+  cas("une note à la corbeille : 409 et la note, rien d'ajouté ; une clé déjà employée y rend deja", refusee.status === 409 && refusee.corps.note?.id === jetee.id
+    && refusee.corps.note.supprimee_le !== null && refusee.corps.note.ajouts.length === 1 && sequence() === sJ
+    && rejoueeJetee.status === 200 && rejoueeJetee.corps.deja === true && rejoueeJetee.corps.note.ajouts.length === 1);
+  // La garde du batch lui-même : la note passée à la corbeille juste après la lecture de la route.
+  cas("ajouter() refuse dans son batch une note à la corbeille", !(await ajouter(D1, { note: jetee.id, courtier: GREG, texte: "x", cle: "wamid.ROUTE#7" }))
+    && compter("SELECT count(*) n FROM notes_ajouts WHERE note = ?", jetee.id) === 1);
+  cas("un GET sur …/ajouts : 404", (await appel(`/notes/${cible.id}/ajouts`, { alix: true })).status === 404);
+  await appel(`/notes/${jetee.id}`, { methode: "DELETE" });
+}
+
 console.log("La purge à 30 jours");
 const vieille = (await appel("/notes", { methode: "POST", corps: { texte: `Vieille note sur @[bien:${bien.slug}]`, liens: [{ genre: "client", cible: client.id }] } })).corps.note;
 await ajouter(D1, { note: vieille.id, courtier: GREG, texte: "ajout qui partira", cle: "wamid.AJOUT#purge" });

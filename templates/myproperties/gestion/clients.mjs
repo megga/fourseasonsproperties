@@ -291,6 +291,16 @@ async function ecrireNotes(env, r, notes, session) {
     await ecrireFiche(db, { recherche: r, texte: notes, par: session.courtier });
     return;
   }
+  await notesDAlix(db, r, notes);
+}
+
+/**
+ * Le champ notes qu'Alix écrit dans une recherche : aujourd'hui, une nouvelle note liée au client, à côté de la note de
+ * la fiche. L'autre voie, décision encore ouverte de Julien (étape 2, décision 1) : un ajout d'Alix (ajouter() de
+ * gestion/notes-d1.mjs) dans la note de la fiche, « f » + id de la recherche, sans toucher son texte ni sa copie. Tout
+ * se décide ici, le reste de la recherche n'en dépend pas.
+ */
+async function notesDAlix(db, r, notes) {
   // Alix n'efface rien : un texte vide ne fait rien.
   if (!notes) return;
   await creerNote(db, {
