@@ -44,8 +44,9 @@
   };
   const rappelDe = (n) => (n && n.rappel && n.rappel.le ? ts(n.rappel.le) : 0);
   const rappelDu = (n) => { const t = rappelDe(n); return !!t && t <= Date.now() && !n.rappel.fait_le; };
-  // Échu, ou parti dans WhatsApp (réservé par Alix, étape 4) : le toucher le termine (« Rappel terminé »).
-  const rappelEchu = (n) => { const t = rappelDe(n); return !!t && (t <= Date.now() || !!n.rappel.fait_le); };
+  // Échu et pas encore parti, ou parti et reçu (« envoye ») : le toucher le termine (« Rappel terminé »).
+  // En attente ou en échec, il reste jusqu'à « Retirer le rappel ».
+  const rappelEchu = (n) => rappelDu(n) || (!!rappelDe(n) && !!n.rappel.fait_le && n.rappel.etat === "envoye");
   // Libellés provisoires, à écrire par Julien (plan, section 9).
   const ETATS_RAPPEL = { envoye: "Envoyé", en_attente: "En attente", en_echec: "En échec" };
   // Le libellé du rappel d'une note : son état une fois parti dans WhatsApp, sinon son heure.
