@@ -52680,7 +52680,7 @@
       "categorie": "Duplex",
       "prix": "CHF 10’860’000.-",
       "reference": "KGUU-9VBB",
-      "accroche": "Aux deux derniers niveaux d'une résidence intimiste, un duplex de 417 m² doté d'une terrasse en toiture de 170 m², au cœur de Champel.",
+      "accroche": "Le duplex occupe les deux derniers niveaux d'une résidence intimiste à l'architecture contemporaine, au cœur de Champel.",
       "description": [
         "Le duplex occupe les deux derniers niveaux d'une résidence intimiste à l'architecture contemporaine, au cœur de Champel. Les façades aux lignes courbes, les toitures plantées, les sous-faces en bois et les larges baies vitrées dialoguent avec la verdure environnante.",
         "Il développe 417 m² de surface brute de plancher, pour une surface pondérée annoncée de 582 m². Cinq à six suites sont envisageables, avec des dressings sur mesure. Un ascenseur offre un accès privatif direct au logement.",
@@ -52689,7 +52689,7 @@
       ],
       "cles": [
         "417 m²",
-        "—",
+        "5",
         "—",
         "4"
       ],
@@ -52701,6 +52701,10 @@
         [
           "Quartier",
           "Champel"
+        ],
+        [
+          "Chambres",
+          "5"
         ],
         [
           "Surface habitable",
@@ -52814,10 +52818,10 @@
       "en": {
         "titre": "Contemporary duplex in Champel",
         "adresse": "Champel, Geneva",
-        "accroche": "On the top two floors of an intimate residence, a 417 m² duplex with a 170 m² rooftop terrace, in the heart of Champel.",
+        "accroche": "The duplex occupies the top two levels of an intimate residence with contemporary architecture, in the heart of Champel.",
         "cles": [
           "417 m²",
-          "—",
+          "5",
           "—",
           "4"
         ],
@@ -52830,6 +52834,7 @@
         "details": [
           null,
           "Champel",
+          "5",
           "417 m²",
           "4"
         ],
