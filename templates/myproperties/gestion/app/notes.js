@@ -20,7 +20,7 @@
     bac: false, confVider: false, plein: false, attente: false, ordre: [], cols: null,
     ouverte: null, feuille: "", ctx: null, precedente: "portefeuille",
     // Venue d'une fiche (étape 2) : retour, la fiche où revenir { genre, cible, nom, y } ; cible, le filtre sur elle.
-    retour: null, cible: null,
+    retour: null, cible: null, depuisFiche: null,
     // Les groupes (étape des groupes, 14.12.2026) : les groupes actifs, la disposition du bureau, la sélection multiple,
     // le nom en cours d'écriture { id, val, choisir }, le menu d'un groupe { id, conf, r }.
     groupes: [], disposition: "pleine", sel: false, choisies: [], nomEdit: null, menuG: null, ordreG: [],
@@ -143,6 +143,22 @@
   }
   const retirer = (id) => { NOTES.liste = NOTES.liste.filter((x) => x.id !== id); NOTES.corbeille = NOTES.corbeille.filter((x) => x.id !== id); };
   const note = (id) => NOTES.liste.find((x) => x.id === id) || NOTES.corbeille.find((x) => x.id === id) || (NOTES.ed && NOTES.ed.id === id ? NOTES.ed.brouillon : null);
+
+  /* Effacer une note (décision de Julien, 14.12.2026) : depuis l'espace Notes, une note liée à un client en sort
+     seulement (hors_notes_le) et reste dans sa fiche ; depuis la fiche d'un client, « Supprimer » la met à la corbeille,
+     ou la retire de cette fiche seule si un autre client la garde. Une note sortie se montre encore quand Greg vient de
+     sa fiche (l'espace filtré sur elle, ou la note ouverte depuis une carte). Sans lien actif vers un client, plus rien
+     ne la cache. */
+  const clientsDe = (n) => (n.liens || []).filter((l) => !l.detache_le && l.genre === "client");
+  const horsNotes = (n) => !!n.hors_notes_le && clientsDe(n).length > 0;
+  const dansNotes = (n) => !horsNotes(n) || !!(NOTES.ed && NOTES.ed.id === n.id)
+    || (!!NOTES.retour && (NOTES.cible ? lieeA(n, NOTES.cible) : n.id === NOTES.depuisFiche));
+  const affichees = () => NOTES.liste.filter(dansNotes);
+  // Venue de la fiche de ce client : « Supprimer » y suit la règle de la fiche. Sinon, une note liée à un client sort
+  // seulement de l'espace Notes.
+  const deLaFiche = (n) => !!NOTES.retour && NOTES.retour.genre === "client" && clientsDe(n).some((l) => l.cible === NOTES.retour.cible);
+  const effacement = (n) => (deLaFiche(n) ? "fiche" : clientsDe(n).length ? "retirer" : "corbeille");
+  const nomsClients = (n, sauf) => { const l = clientsDe(n).filter((x) => x.cible !== sauf).map((x) => nomDe("client", x.cible, n)); return l.length > 1 ? l.slice(0, -1).join(", ") + " et " + l.at(-1) : l[0] || ""; };
 
   /* Les groupes : une table à part, chaque note dit le sien (groupe, ou null pour une note libre). Un groupe défait
      (defait_le) ne s'affiche plus ; un groupe dont toutes les notes sont à la corbeille reste, caché. */
@@ -326,6 +342,31 @@
   }
   const geste = (travail) => travail().catch((e) => toast(e.message)).finally(() => redessiner());
 
+  // « Retirer de Notes » : la note reste dans la fiche de ses clients. « Annuler » la remet dans l'espace.
+  async function sortirLaNote(id) {
+    const n = noteDe(await API.sortirDeNotes(id, true));
+    if (n) integrer(n);
+    if (NOTES.choix === id) NOTES.choix = null;
+    toastN("Retirée de Notes. Elle reste dans la fiche de " + nomsClients(n || note(id)) + ".", () => geste(async () => integrer(noteDe(await API.sortirDeNotes(id, false)))));
+  }
+  // « Supprimer » venu de la fiche d'un client : à la corbeille, ou hors de cette fiche seule si un autre client la garde.
+  async function quitterLaFiche(id) {
+    const client = NOTES.retour.cible, avant = note(id);
+    const r = await API.quitterFiche(id, client), n = noteDe(r);
+    if (n) integrer(n);
+    if (NOTES.choix === id) NOTES.choix = null;
+    if (r.quitte) toastN("Retirée de cette fiche. Elle reste dans la fiche de " + nomsClients(avant, client) + ".", () => geste(async () => integrer(noteDe(await API.revenirFiche(id, client)))));
+    else toastN("Note supprimée, aussi de Notes.", () => geste(async () => integrer(noteDe(await API.restaurerNote(id)))));
+  }
+  // Le geste qui efface, selon d'où vient Greg (effacement) ; le texte en attente part d'abord.
+  function effacerSelon(id) {
+    const n = note(id), mode = n && id !== "neuve" ? effacement(n) : "corbeille";
+    if (mode === "corbeille") return mettreALaCorbeille(id);
+    const ed = NOTES.ed && NOTES.ed.id === id ? NOTES.ed : null;
+    if (ed) NOTES.ed = null;
+    NOTES.panneau = ""; NOTES.feuille = "";
+    geste(async () => { if (ed) await envoyer(ed); await (mode === "retirer" ? sortirLaNote(id) : quitterLaFiche(id)); });
+  }
   async function jeter(id) {
     const n = noteDe(await API.mettreNoteCorbeille(id));
     if (n) integrer(n); else { const x = note(id); if (x) integrer({ ...x, supprimee_le: new Date().toISOString() }); }
@@ -412,6 +453,7 @@
   const P_REMETTRE = '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>';
   const P_DUPLIQUER = '<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>';
   const IC = {
+    sortir: (t = 16) => svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>', t, 2),
     epingle: svg(P_EPINGLE, 16, 2, true), cloche: (t = 13) => svg(P_CLOCHE, t, 2.4), coche: (t = 13) => svg(P_COCHE, t, 3),
     corbeille: (t = 16) => svg(P_CORBEILLE, t, 2), cases: (t = 17) => svg(P_CASES, t, 2), remettre: (t = 15) => svg(P_REMETTRE, t, 2),
     croix: (t = 15, w = 2.2) => svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', t, w), dupliquer: svg(P_DUPLIQUER, 16, 2),
@@ -438,12 +480,12 @@
   // Liée à une fiche : un lien actif vers elle (comme ?bien= et ?client= du serveur), ou la note en cours d'écriture.
   const lieeA = (n, c) => (n.liens || []).some((l) => !l.detache_le && l.genre === c.genre && l.cible === c.cible) || !!(NOTES.ed && NOTES.ed.id === n.id);
   // Les notes que l'écran compte : celles de la fiche quand il est filtré sur elle, toutes sinon (sous-titre, puces, bas).
-  const comptees = () => (NOTES.cible ? NOTES.liste.filter((x) => lieeA(x, NOTES.cible)) : NOTES.liste);
+  const comptees = () => (NOTES.cible ? affichees().filter((x) => lieeA(x, NOTES.cible)) : affichees());
   const sousFiltre = () => { const n = comptees().length; return `Filtré sur ${esc(NOTES.cible.nom)}, ${n} ${n > 1 ? "notes" : "note"}`; };
   const dansFiltre = (n, f) => (f === "rappel" ? !!rappelDe(n) : liensDe(n).some((l) => l.genre === f));
   function visibles() {
     const q = sansAccent(NOTES.q.trim());
-    return NOTES.liste.filter((n) => (!NOTES.cible || lieeA(n, NOTES.cible)) && (!NOTES.filtre || dansFiltre(n, NOTES.filtre))
+    return affichees().filter((n) => (!NOTES.cible || lieeA(n, NOTES.cible)) && (!NOTES.filtre || dansFiltre(n, NOTES.filtre))
       && (!q || sansAccent([lisible(n.texte, n), ...(n.ajouts || []).map((a) => a.texte), ...liensDe(n).map((l) => l.nom)].join(" ")).includes(q)));
   }
   // L'ordre : épinglées, puis la plus récemment modifiée. Pendant qu'une note est choisie ou s'écrit, rien ne change de
@@ -612,7 +654,7 @@
   function choixDeplacer(id) {
     const n = note(id), g0 = groupeDe(n);
     const groupes = NOTES.groupes.filter((g) => membres(g.id).length).sort((a, b) => recentG(b, membres(b.id)) - recentG(a, membres(a.id)));
-    const libres = NOTES.liste.filter((x) => x.id !== id && !groupeDe(x)).sort(tri);
+    const libres = affichees().filter((x) => x.id !== id && !groupeDe(x)).sort(tri);
     return { g0, groupes, libres };
   }
   const teintesHtml = (g, tel) => `<div class="n-teintes${tel ? " t" : ""}" role="group" aria-label="Couleur du groupe">${TEINTES.map((t, i) => `<button type="button" class="n-teinte n-t${i}" role="menuitemradio" aria-checked="${(g.teinte || 0) === i}" aria-label="${t}" title="${t}" data-a="n-g-teinte" data-v="${g.id}|${i}"><span>${(g.teinte || 0) === i ? svg(P_COCHE, 11, 3.5) : ""}</span></button>`).join("")}</div>`;
@@ -658,12 +700,13 @@
         <button type="button" class="n-ligne-m" data-a="n-panneau" data-v="deplacer">${IC.versGroupe()}<span class="nom">Déplacer vers un groupe</span><span class="fin">${IC.chevron}</span></button>
         ${groupeDe(n) ? `<button type="button" class="n-ligne-m" data-a="n-g-retirer" data-v="${id}">${IC.horsGroupe()}Retirer du groupe</button>` : ""}
         <div class="n-trait"></div>
-        <button type="button" class="n-ligne-m rouge" data-a="n-supprimer" data-v="${id}">${svg('<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2"/><path d="M10 11v6"/><path d="M14 11v6"/>', 16, 2)}Supprimer</button></div>`;
+        ${effacement(n) === "retirer" ? `<button type="button" class="n-ligne-m" data-a="n-retirer-notes" data-v="${id}">${IC.sortir()}Retirer de Notes</button>`
+          : `<button type="button" class="n-ligne-m rouge" data-a="n-supprimer" data-v="${id}">${svg('<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2"/><path d="M10 11v6"/><path d="M14 11v6"/>', 16, 2)}Supprimer</button>`}</div>`;
     return "";
   }
   function zoneBureau() {
     const plan = $("#plan"), largeur = Math.max(LARGEUR, (plan ? plan.clientWidth : innerWidth - 282) - 32 - 2 * ECART);
-    const vide = !NOTES.charge ? (NOTES.erreur ? esc(NOTES.erreur) : "") : !NOTES.liste.length && !(NOTES.ed && NOTES.ed.id === "neuve") ? "Double-cliquez pour poser une note." : "";
+    const vide = !NOTES.charge ? (NOTES.erreur ? esc(NOTES.erreur) : "") : !affichees().length && !(NOTES.ed && NOTES.ed.id === "neuve") ? "Double-cliquez pour poser une note." : "";
     return `<div class="n-defile" id="n-defile" data-a="n-fond"><div class="n-toile" data-a="n-fond">${toileBureau(largeur)}</div></div>
       <div class="n-filtres${NOTES.choix || NOTES.sel ? " cache" : ""}">${filtresHtml(false)}</div>${barreSel()}
       ${vide ? `<div class="n-vide">${vide}</div>` : ""}
@@ -701,7 +744,7 @@
   function sectionsTel() {
     if (!NOTES.charge) return NOTES.erreur ? `<div class="n-vide-t">${esc(NOTES.erreur)}</div>` : "";
     const R = repartition(true);
-    if (!R.ep.length && !R.autres.length && !R.groupes.length) return `<div class="n-vide-t">${NOTES.liste.length ? "Aucune note ne correspond." : "Aucune note"}</div>`;
+    if (!R.ep.length && !R.autres.length && !R.groupes.length) return `<div class="n-vide-t">${affichees().length ? "Aucune note ne correspond." : "Aucune note"}</div>`;
     // La largeur de la liste fixe le nombre de colonnes, le même dans les groupes.
     const largeur = Math.max(300, ($("#plan") ? $("#plan").clientWidth : innerWidth) - 32);
     const grille = (x) => `<div class="n-grille">${colonnes(x, largeur, 165, 10, estimerTel).map((c) => `<div class="n-col-t">${c.map(carteTel).join("")}</div>`).join("")}</div>`;
@@ -767,7 +810,8 @@
       <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="rappel"><span>Rappel</span>${rappelDe(n) ? `<span class="fin">${esc(libelleNote(n))}</span>` : ctx ? svg(P_CLOCHE, 18, 2) : ""}</button>
       <button type="button" class="n-item" role="menuitem" data-a="n-dupliquer" data-v="${n.id}"><span>Dupliquer</span>${ctx ? svg(P_DUPLIQUER, 18, 2) : ""}</button>
       <div class="n-sep"></div>
-      <button type="button" class="n-item rouge" role="menuitem" data-a="n-supprimer" data-v="${n.id}"><span>Supprimer</span>${ctx ? IC.corbeille(18) : ""}</button></div>`;
+      ${effacement(n) === "retirer" ? `<button type="button" class="n-item" role="menuitem" data-a="n-retirer-notes" data-v="${n.id}"><span>Retirer de Notes</span>${ctx ? IC.sortir(18) : ""}</button>`
+        : `<button type="button" class="n-item rouge" role="menuitem" data-a="n-supprimer" data-v="${n.id}"><span>Supprimer</span>${ctx ? IC.corbeille(18) : ""}</button>`}</div>`;
   function barreMentions() {
     if (!NOTES.mention) return "";
     const s = suggestions(8);
@@ -956,8 +1000,8 @@
   matchMedia("(max-width:1099px)").addEventListener("change", () => { if (S.vue === "notes") { terminer(true); if (glisse) finirGlisse(false); NOTES.ouverte = null; NOTES.feuille = ""; NOTES.choix = null; NOTES.menuG = null; NOTES.nomEdit = null; rendreGarder(); } });
 
   // Le menu de gauche : le nombre de notes, et le point d'un rappel échu.
-  window.navNotes = (cur) => `<button type="button" class="nav-groupe" data-a="aller" data-v="notes"${cur}><span class="barre-active"></span>Notes${NOTES.charge ? `<sup class="num">${NOTES.liste.length}</sup>` : ""}${NOTES.liste.some(rappelDu) ? '<span class="n-point" role="img" aria-label="Rappel en cours"></span>' : ""}</button>`;
-  window.nombreNotes = () => (NOTES.charge ? NOTES.liste.length : "");
+  window.navNotes = (cur) => `<button type="button" class="nav-groupe" data-a="aller" data-v="notes"${cur}><span class="barre-active"></span>Notes${NOTES.charge ? `<sup class="num">${NOTES.liste.filter((n) => !horsNotes(n)).length}</sup>` : ""}${NOTES.liste.some(rappelDu) ? '<span class="n-point" role="img" aria-label="Rappel en cours"></span>' : ""}</button>`;
+  window.nombreNotes = () => (NOTES.charge ? NOTES.liste.filter((n) => !horsNotes(n)).length : "");
   let dusAvant = "";
   setInterval(() => { const d = NOTES.liste.filter(rappelDu).map((n) => n.id).join(); if (d !== dusAvant) { dusAvant = d; if (S.pret) { if (S.vue === "notes" && !NOTES.ed) redessiner(); else rendreNav(); } } }, 15000);
 
@@ -970,7 +1014,7 @@
     if (!ici) {
       if (NOTES.ed) terminer(true);
       NOTES.choix = null; NOTES.panneau = ""; NOTES.ouverte = null; NOTES.feuille = ""; NOTES.ctx = null; NOTES.bac = false;
-      NOTES.retour = null; NOTES.cible = null;
+      NOTES.retour = null; NOTES.cible = null; NOTES.depuisFiche = null;
       if (glisse) finirGlisse(false);
       NOTES.sel = false; NOTES.choisies = []; NOTES.menuG = null; NOTES.nomEdit = null; appuiN = null;
       const r = document.getElementById("n-tel-calque"); if (r) r.innerHTML = "";
@@ -1305,19 +1349,36 @@
     NOTES.groupes = NOTES.groupes.filter((x) => x.id !== gid);
     toastN("Groupe défait", () => gesteG(async () => integrerTout(await GR.creer({ id: gid, notes: ids }))), 8000);
   }
+  // Les notes liées à un client sortent seulement de l'espace Notes (gestion/notes-d1.mjs, jeterGroupe) ; « Annuler »
+  // remet chacune comme avant.
   async function supprimerGroupe(gid) {
-    const ids = membres(gid).map((n) => n.id);
+    const ids = membres(gid).filter((n) => !horsNotes(n)).map((n) => n.id);
     integrerTout(await GR.corbeille(gid));
     if (ids.includes(NOTES.choix)) NOTES.choix = null;
-    toastN("Groupe supprimé", () => gesteG(async () => { for (const id of ids) integrerTout(await API.restaurerNote(id)); }), 8000);
+    const restent = ids.filter((id) => { const n = note(id); return n && !n.supprimee_le; }).length;
+    const remettre = async (id) => { const n = note(id); integrerTout(n && !n.supprimee_le ? await API.sortirDeNotes(id, false) : await API.restaurerNote(id)); };
+    toastN(restent ? `Groupe supprimé. ${restent > 1 ? restent + " notes restent dans leur fiche" : "Une note reste dans sa fiche"}.` : "Groupe supprimé",
+      () => gesteG(async () => { for (const id of ids) await remettre(id); }), 8000);
   }
   // Une erreur au milieu : celles déjà jetées gardent leur « Annuler », puis l'erreur s'affiche.
+  // Une note liée à un client sort seulement de l'espace Notes, comme par son menu ; venue de sa fiche, elle suit la
+  // règle de la fiche.
   async function jeterChoisies(ids) {
-    const jetees = [];
+    const faits = [];
     try {
-      for (const id of ids) { const n = noteDe(await API.mettreNoteCorbeille(id)); if (n) integrer(n); jetees.push(id); }
+      for (const id of ids) {
+        const avant = note(id), mode = avant ? effacement(avant) : "corbeille";
+        if (mode === "retirer") { integrer(noteDe(await API.sortirDeNotes(id, true))); faits.push({ id, mode }); continue; }
+        if (mode === "fiche") { const r = await API.quitterFiche(id, NOTES.retour.cible); integrer(noteDe(r)); faits.push({ id, mode: r.quitte ? "quitte" : "corbeille", client: NOTES.retour.cible }); continue; }
+        const n = noteDe(await API.mettreNoteCorbeille(id)); if (n) integrer(n); faits.push({ id, mode });
+      }
     } finally {
-      if (jetees.length) toastN(jetees.length > 1 ? jetees.length + " notes mises à la corbeille" : "Note mise à la corbeille", () => gesteG(async () => { for (const id of jetees) integrerTout(await API.restaurerNote(id)); }), 8000);
+      const k = faits.length, jetees = faits.filter((f) => f.mode === "corbeille").length;
+      const texte = jetees === k ? (k > 1 ? k + " notes mises à la corbeille" : "Note mise à la corbeille")
+        : !jetees ? (k > 1 ? k + " notes retirées, elles restent dans leur fiche" : "Note retirée, elle reste dans sa fiche")
+          : `${k} notes : ${jetees} à la corbeille, ${k - jetees} ${k - jetees > 1 ? "restent dans leur fiche" : "reste dans sa fiche"}`;
+      const defaire = (f) => (f.mode === "retirer" ? API.sortirDeNotes(f.id, false) : f.mode === "quitte" ? API.revenirFiche(f.id, f.client) : API.restaurerNote(f.id));
+      if (k) toastN(texte, () => gesteG(async () => { for (const f of faits) integrerTout(await defaire(f)); }), 8000);
     }
   }
   // Le nom : Entrée ou un clic ailleurs le garde, Échap laisse le nom d'avant ; un nom vidé ne remplace rien.
@@ -1385,6 +1446,7 @@
     const plan = $("#plan");
     NOTES.retour = { ...fiche, y: plan ? plan.scrollTop : 0 };
     NOTES.cible = id ? null : { genre: fiche.genre, cible: fiche.cible, nom: fiche.nom };
+    NOTES.depuisFiche = id || null;
     NOTES.q = ""; NOTES.filtre = ""; NOTES.choix = null; NOTES.panneau = ""; NOTES.bac = false; NOTES.ouverte = null; NOTES.feuille = "";
     if (n) integrer(n);
     if (id && !telephone()) NOTES.choix = id;
@@ -1405,6 +1467,12 @@
     c.addEventListener("animationend", () => c.classList.remove("n-accueil"), { once: true });
     c.focus({ preventScroll: true });
     placerCalque();
+  };
+  // « Rappel » dans le menu d'une carte de la fiche : la note s'ouvre comme d'un clic, son rappel ouvert.
+  window.rappelDepuisFiche = (fiche, id, n) => {
+    notesDepuisFiche(fiche, id, n);
+    if (!note(id)) return;
+    if (telephone()) { NOTES.feuille = "rappel"; rendreCalqueTel(); } else { NOTES.panneau = "rappel"; majCalque(); }
   };
   function retourFiche() {
     const r = NOTES.retour;
@@ -1511,10 +1579,16 @@
       telephone() ? rendreCalqueTel() : majCalque();
     },
     "n-supprimer": (id) => {
-      if (telephone() && NOTES.ouverte) { const ed = NOTES.ed; NOTES.ed = null; NOTES.ouverte = null; NOTES.feuille = ""; rendreCalqueTel(); if (ed && ed.id !== "neuve") geste(async () => { await envoyer(ed); await jeter(ed.id); }); return; }
-      NOTES.ctx = null; mettreALaCorbeille(id);
+      if (telephone() && NOTES.ouverte) {
+        const ed = NOTES.ed, n = ed && note(ed.id), mode = n && ed.id !== "neuve" ? effacement(n) : "corbeille";
+        NOTES.ed = null; NOTES.ouverte = null; NOTES.feuille = ""; rendreCalqueTel();
+        if (ed && ed.id !== "neuve") geste(async () => { await envoyer(ed); await (mode === "retirer" ? sortirLaNote(ed.id) : mode === "fiche" ? quitterLaFiche(ed.id) : jeter(ed.id)); });
+        return;
+      }
+      NOTES.ctx = null; effacerSelon(id);
       if (telephone()) rendreCalqueTel();
     },
+    "n-retirer-notes": (id) => A["n-supprimer"](id),
     "n-bac": () => { if (telephone()) { NOTES.feuille = "corbeille"; NOTES.confVider = false; rendreCalqueTel(); return; } NOTES.bac = !NOTES.bac; NOTES.confVider = false; NOTES.choix = null; NOTES.panneau = ""; terminer(true); redessiner(); },
     "n-vider": () => { NOTES.confVider = true; telephone() ? rendreCalqueTel() : redessiner(); },
     "n-vider-non": () => { NOTES.confVider = false; telephone() ? rendreCalqueTel() : redessiner(); },
@@ -1523,7 +1597,8 @@
       NOTES.confVider = false;
       geste(async () => { for (const id of ids) { await API.effacerNote(id); retirer(id); } }).then(() => telephone() && rendreCalqueTel());
     },
-    "n-remettre": (id) => geste(async () => integrer(noteDe(await API.restaurerNote(id)))).then(() => telephone() && rendreCalqueTel()),
+    // Remise depuis la corbeille de l'espace Notes : elle y revient, même sortie de Notes avant.
+    "n-remettre": (id) => geste(async () => { let n = noteDe(await API.restaurerNote(id)); if (n && n.hors_notes_le) n = noteDe(await API.sortirDeNotes(id, false)) || n; integrer(n); }).then(() => telephone() && rendreCalqueTel()),
     "n-effacer": (id) => geste(async () => { await API.effacerNote(id); retirer(id); }).then(() => telephone() && rendreCalqueTel()),
     "n-mention": (i) => insererMention(+i),
     "n-fiche": (v) => ouvrirFiche(v),
@@ -1600,7 +1675,7 @@
   });
 
   // Les outils que partage le panneau Notes des fiches (app/notes-fiches.js).
-  window.OUTILS_NOTES = { decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, rappelEchu, libelleRappel, libelleNote, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
+  window.OUTILS_NOTES = { clientsDe, nomsClients, decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, rappelEchu, libelleRappel, libelleNote, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
 
   // Les notes se lisent dès l'arrivée : le menu montre leur nombre, et le point d'un rappel échu.
   charger();

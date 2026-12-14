@@ -4,8 +4,10 @@
 // note liée à la fiche (POST /notes, liens) ; une carte ouvre sa note dans l'espace Notes, « Voir les … notes » ouvre
 // l'espace filtré sur la fiche, et « ← Nom » y ramène (app/notes.js, notesDepuisFiche).
 //
-// Chez un client, la note de la fiche (fiche_de, l'ancien champ Notes repris) s'intitule « Notes de la fiche » et reste
-// en tête. Tant que la fiche est visible, la relecture de l'espace Notes (?depuis=, chaque seconde) apporte ici ce qui
+// Chez un client, la note de la fiche (fiche_de, l'ancien champ Notes repris) s'intitule « Notes de la fiche » et se
+// range comme les autres, la plus récente d'abord (Julien, 14.12.2026). Chaque carte d'un client a son menu « … »
+// (Épingler, Rappel, Supprimer) : « Supprimer » la met à la corbeille, partout, ou la retire de cette fiche seule si un
+// autre client la garde (gestion/notes.mjs, /quitter). Tant que la fiche est visible, la relecture de l'espace Notes (?depuis=, chaque seconde) apporte ici ce qui
 // change ailleurs ; la saisie en cours ne bouge pas : seules les cartes se redessinent.
 
 (() => {
@@ -15,6 +17,8 @@
     // La saisie : ecriture (bureau, fiche d'un bien), feuille (iPhone, fiche d'un bien), texte et titre en cours, les
     // noms liés par @ (jetons), la liste des noms ouverte (mention).
     ecriture: false, feuille: false, texte: "", titre: "", jetons: [], mention: null, envoi: false, vu: 0, neuves: new Set(),
+    // Le menu « … » ouvert : l'id de sa carte.
+    menu: null,
   };
   // Le panneau Notes est ouvert d'office sur l'iPhone, comme dans la maquette.
   S.ouverts.add("Notes");
@@ -38,7 +42,7 @@
       return;
     }
     clearTimeout(attenteBrouillon);
-    Object.assign(P, { cle, genre, cible, notes: [], charge: false, hors: false, repris: false, erreur: "", ecriture: false, feuille: false, texte: "", titre: "", jetons: [], mention: null, neuves: new Set() });
+    Object.assign(P, { cle, genre, cible, menu: null, notes: [], charge: false, hors: false, repris: false, erreur: "", ecriture: false, feuille: false, texte: "", titre: "", jetons: [], mention: null, neuves: new Set() });
     // En attendant le serveur, ce que l'espace Notes connaît déjà de cette fiche : rien ne clignote.
     const E = window.ESPACE_NOTES;
     if (E && E.charge) P.notes = E.liste.filter(liee);
@@ -100,8 +104,8 @@
     if (P.genre === "bien" && !telephone()) { P.ecriture = true; P.repris = true; }
   }
 
-  /* L'ordre : la note de la fiche en tête, puis comme l'espace Notes (épinglées, puis la plus récemment modifiée). */
-  const ordre = () => [...P.notes].sort((a, b) => (b.fiche_de ? 1 : 0) - (a.fiche_de ? 1 : 0) || O().tri(a, b));
+  /* L'ordre : comme l'espace Notes, les épinglées, puis la plus récemment modifiée. */
+  const ordre = () => [...P.notes].sort(O().tri);
 
   /* Une carte : le titre, deux ou trois lignes du texte, le rappel, les autres noms liés, la marque d'Alix, la date. */
   const deux = (v) => String(v).padStart(2, "0");
@@ -124,10 +128,19 @@
       `<span class="nf-date">${esc(dateCarte(n))}</span>`,
     ].join("");
     const epingle = n.epinglee_le ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="Épinglée">${o.P_EPINGLE.replace('<path d="M12 17v5"/>', '<path d="M12 17v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>')}</svg>` : "";
-    return `<button type="button" class="nf-carte${P.neuves.has(n.id) && Date.now() - o.ts(n.modifie_le) < 2000 ? " nf-neuve" : ""}" data-a="nf-ouvrir" data-v="${esc(n.id)}" aria-label="Ouvrir ${esc(d.titre || "Sans titre")}">
-      <span class="nf-tete"><span class="nf-titre">${esc(d.titre || "Sans titre")}</span>${epingle}</span>
+    const titre = esc(d.titre || "Sans titre"), id = esc(n.id), ouvert = P.menu === n.id;
+    const bouton = `<button type="button" class="nf-carte${P.neuves.has(n.id) && Date.now() - o.ts(n.modifie_le) < 2000 ? " nf-neuve" : ""}" data-a="nf-ouvrir" data-v="${id}" aria-label="Ouvrir ${titre}">
+      <span class="nf-tete"><span class="nf-titre">${titre}</span>${epingle}</span>
       ${texte ? `<span class="nf-texte">${esc(texte)}</span>` : ""}
       <span class="nf-pied">${pied}</span></button>`;
+    if (!client) return bouton;
+    return `<div class="nf-c">${bouton}
+      <button type="button" class="nf-plus${ouvert ? " ouvert" : ""}" data-a="nf-menu" data-v="${id}" aria-label="Actions de ${titre}" aria-haspopup="menu" aria-expanded="${ouvert}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+      ${ouvert ? `<div class="nf-menu" role="menu" aria-label="Actions">
+        <button type="button" class="nf-item" role="menuitem" data-a="nf-epingler" data-v="${id}">${n.epinglee_le ? "Désépingler" : "Épingler"}</button>
+        <button type="button" class="nf-item" role="menuitem" data-a="nf-rappel" data-v="${id}">Rappel</button>
+        <div class="nf-sep"></div>
+        <button type="button" class="nf-item rouge" role="menuitem" data-a="nf-supprimer" data-v="${id}">Supprimer</button></div>` : ""}</div>`;
   }
   // Les cartes (trois au bureau, deux sur l'iPhone) et « Voir les … notes ».
   function cartesHtml(client) {
@@ -292,6 +305,41 @@
 
   /* Les gestes */
   const fiche = () => ({ genre: P.genre, cible: P.cible, nom: P.nom });
+  // Une réponse du serveur : l'espace Notes et la fiche la prennent toutes deux.
+  const prendre = (r) => { const n = O().noteDe(r); if (n) { O().integrer(n); recevoir(n); } majCartes(); return n; };
+  // Un geste du menu : une erreur s'affiche dans le toast, la fiche se relit.
+  const geste = (f) => Promise.resolve().then(f).catch((e) => { O().toastN(e.message || "Erreur"); charger(); });
+  const fermerMenu = () => { if (P.menu) { P.menu = null; majCartes(); } };
+  document.addEventListener("click", (e) => { if (P.menu && !e.target.closest(".nf-menu, .nf-plus")) fermerMenu(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !P.menu) return;
+    const id = P.menu; fermerMenu();
+    const b = document.querySelector(`.nf-plus[data-v="${CSS.escape(id)}"]`); if (b) b.focus();
+  });
+  async function epingler(id, reessayer = true) {
+    const n = P.notes.find((x) => x.id === id); if (!n) return;
+    try {
+      prendre(await API.modifierNote(id, { epinglee: !n.epinglee_le, version: n.version }));
+    } catch (e) {
+      const srv = e.statut === 409 && e.reponse && e.reponse.note;
+      if (!srv) throw e;
+      prendre(srv);
+      if (reessayer) return epingler(id, false);
+    }
+  }
+  // « Supprimer » : à la corbeille, aussi dans Notes ; ou hors de cette fiche seule, si un autre client la garde.
+  async function supprimer(id) {
+    const client = P.cible, avant = P.notes.find((x) => x.id === id);
+    const r = await API.quitterFiche(id, client);
+    prendre(r);
+    if (r.quitte) {
+      const noms = O().nomsClients(avant, client);
+      O().toastN("Retirée de cette fiche. Elle reste dans la fiche de " + noms + ".", () => geste(async () => prendre(await API.revenirFiche(id, client))));
+    } else {
+      P.notes = P.notes.filter((x) => x.id !== id); majCartes();
+      O().toastN("Note supprimée, aussi de Notes.", () => geste(async () => prendre(await API.restaurerNote(id))));
+    }
+  }
   Object.assign(A, {
     // Ce qui était en cours (un brouillon repris, un envoi échoué) revient dans la saisie.
     "nf-ecrire": () => {
@@ -304,6 +352,10 @@
     "nf-mention": (i) => inserer(+i),
     "nf-ouvrir": (id) => { const n = P.notes.find((x) => x.id === id); if (n) notesDepuisFiche(fiche(), id, n); },
     "nf-voir": () => notesDepuisFiche(fiche(), null),
+    "nf-menu": (id) => { P.menu = P.menu === id ? null : id; majCartes(); if (P.menu) { const m = document.querySelector(".nf-menu .nf-item"); if (m) m.focus(); } },
+    "nf-epingler": (id) => { P.menu = null; majCartes(); geste(() => epingler(id)); },
+    "nf-rappel": (id) => { P.menu = null; majCartes(); const n = P.notes.find((x) => x.id === id); if (n) rappelDepuisFiche(fiche(), id, n); },
+    "nf-supprimer": (id) => { P.menu = null; majCartes(); geste(() => supprimer(id)); },
   });
 
   document.addEventListener("input", (e) => {
