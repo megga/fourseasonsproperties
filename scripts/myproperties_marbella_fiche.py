@@ -312,8 +312,8 @@ def corps(annonce, langue, quartiers, autre_langue, accroche=True, lieu=None, ma
 <div class="fm-recap-photo"><img src="{img(recap_photo)}" alt="" loading="lazy"></div>
 <div class="fm-panneau">
 <h2{long}>{ESC(titre)}</h2>
+<p class="fm-lieu2"><span class="fm-ic">{icone("lieu")}</span>{ESC(lieu)}</p>
 {f'<p class="fm-accroche">{ESC(accroche)}</p>' if accroche else ''}
-<p class="fm-lieu2">{ESC(lieu)}</p>
 <ul class="fm-chiffres">{chiffres}</ul>
 <div class="fm-frais">{f'<ul>{frais}</ul>' if frais else '<span></span>'}<p class="fm-prix">{ESC(prix)}</p></div>
 </div>
