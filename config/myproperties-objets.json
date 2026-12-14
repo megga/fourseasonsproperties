@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 120 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 121 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 138 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 139 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -298,7 +298,7 @@
       "en": {
         "nom": "Pregny-Chambésy",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists no properties in Pregny-Chambésy. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Pregny-Chambésy. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -57717,8 +57717,45 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-01-3s4y.jpg",
+      "photos": [
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-01-3s4y.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 1"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-02-38sw.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 2"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-03-4dwz.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 3"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-04-viz2.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 4"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-05-sptw.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 5"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-06-cbu3.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 6"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-07-jq31.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 7"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-08-kyyx.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 8"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-09-dijn.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 9"
+        ]
+      ],
       "documents": [],
       "localite_slug": "pregny-chambesy",
       "categorie_slug": "villas",
@@ -57745,7 +57782,17 @@
           null,
           "5,100 m²"
         ],
-        "photos": [],
+        "photos": [
+          "Estate with Manor House in Chambésy, photo 1",
+          "Estate with Manor House in Chambésy, photo 2",
+          "Estate with Manor House in Chambésy, photo 3",
+          "Estate with Manor House in Chambésy, photo 4",
+          "Estate with Manor House in Chambésy, photo 5",
+          "Estate with Manor House in Chambésy, photo 6",
+          "Estate with Manor House in Chambésy, photo 7",
+          "Estate with Manor House in Chambésy, photo 8",
+          "Estate with Manor House in Chambésy, photo 9"
+        ],
         "documents": [],
         "prix": "CHF 16,950,000",
         "origine": {
