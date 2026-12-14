@@ -1,6 +1,7 @@
 // Four Seasons Properties : le cadenas des cartes (Greg, 15.11.2026).
 //
-// Un petit cadenas en bas à droite de chaque carte de la grille. Le premier clic
+// Un petit cadenas en bas à droite de la carte d'un bien fermé (Julien, 14.12.2026 : plus de cadenas ouvert pour un
+// visiteur), et de chaque carte pour Greg une fois sa session ouverte. Le premier clic
 // demande le mot de passe du cadenas (en anglais, comme la page du mot de passe
 // des trois sites) ; le worker ouvre alors une session, gardée dans un cookie
 // httpOnly jusqu'à la fermeture du navigateur : Greg verrouille et déverrouille
@@ -71,15 +72,23 @@
   };
 
   function peindre(carte) {
+    const ferme = (sousMotDePasse(carte) && !estOuvert(slugDe(carte))) || verrouilles.has(slugDe(carte));
+    carte.classList.toggle("mb-verrouille", ferme && !sousMotDePasse(carte));
+    // Le cadenas seulement sur un bien fermé (Julien, 14.12.2026) : un visiteur ne voit pas de cadenas ouvert. Greg,
+    // sa session du cadenas ouverte, garde le cadenas ouvert de chaque carte pour verrouiller un bien.
     let bouton = carte.querySelector(".mb-cadenas");
+    const montre = ferme || (session && !sousMotDePasse(carte));
+    carte.classList.toggle("mb-avec-cadenas", montre);
+    if (!montre) {
+      if (bouton) bouton.remove();
+      return;
+    }
     if (!bouton) {
       bouton = document.createElement("button");
       bouton.type = "button";
       bouton.className = "mb-cadenas";
       carte.append(bouton);
     }
-    const ferme = (sousMotDePasse(carte) && !estOuvert(slugDe(carte))) || verrouilles.has(slugDe(carte));
-    carte.classList.toggle("mb-verrouille", ferme && !sousMotDePasse(carte));
     bouton.innerHTML = forme(ferme);
     bouton.setAttribute("aria-label", bloquee(carte) && !parMotDePasse(carte) && ferme ? (langue === "en" ? "Reserved" : "Réservé")
       : sousMotDePasse(carte) ? (!ferme ? (langue === "en" ? "View the property" : "Voir le bien")
@@ -292,5 +301,5 @@
   fetch(CHEMIN, { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : null))
     .then((etat) => { if (etat && etat.session) recevoir(etat); })
-    .catch(() => { /* pas de session : les cadenas restent ouverts */ });
+    .catch(() => { /* pas de session : seuls les biens fermés ont un cadenas */ });
 })();

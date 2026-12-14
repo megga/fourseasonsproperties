@@ -32,6 +32,11 @@ de vente : sous « À louer », le bouton « Prix » s'efface et sa fourchette n
 compte pas. Les locations se trient pourtant entre elles (relecture du
 27.11.2026) : chacune porte son loyer ramené au mois dans data-loyer, que
 lisent Prix croissant et Prix décroissant sous « À louer ».
+
+« Les plus récents » (Greg, 14.12.2026) : le dernier bien ajouté d'abord, comme dans la
+gestion. Chaque carte porte son rang d'ajout dans data-recent, posé par
+scripts/myproperties-site-marbella.py : la date d'ajout (ajoutee), sinon la place dans
+la donnée, les biens masqués avant tous les autres.
 """
 import html
 import re
@@ -45,14 +50,14 @@ MOTS = {
            "vide": "Aucun bien ne correspond à ces critères.",
            "type": "Type", "tous_types": "Tous les types",
            "transaction": "Vente ou location", "transactions": [("", "Tout"), ("vente", "À vendre"), ("location", "À louer")],
-           "trier": "Trier", "choix": [("ordre", "Sélection"), ("prix-desc", "Prix décroissant"), ("prix-asc", "Prix croissant"),
+           "trier": "Trier", "choix": [("ordre", "Sélection"), ("recent", "Les plus récents"), ("prix-desc", "Prix décroissant"), ("prix-asc", "Prix croissant"),
                                         ("surface", "Surface habitable"), ("chambres", "Nombre de chambres")]},
     "en": {"chercher": "Search", "chercher_aide": "Search a property by its name or title", "prix": "Price", "min": "Min", "max": "Max", "sans_min": "No min", "sans_max": "No max",
            "effacer": "Clear", "appliquer": "Apply", "des": "From", "jusqua": "Up to",
            "vide": "No property matches these criteria.",
            "type": "Type", "tous_types": "All types",
            "transaction": "Sale or rent", "transactions": [("", "All"), ("vente", "For sale"), ("location", "For rent")],
-           "trier": "Sort", "choix": [("ordre", "Featured"), ("prix-desc", "Price, high to low"), ("prix-asc", "Price, low to high"),
+           "trier": "Sort", "choix": [("ordre", "Featured"), ("recent", "Newest"), ("prix-desc", "Price, high to low"), ("prix-asc", "Price, low to high"),
                                        ("surface", "Living area"), ("chambres", "Bedrooms")]},
 }
 
@@ -130,7 +135,7 @@ def attributs(annonce, rang):
         prix = _entier(annonce.get("prix")) if re.search(r"\d", str(annonce.get("prix") or "")) else None
     valeurs = {"ordre": rang, "type": annonce.get("categorie_slug") or None, "transaction": annonce.get("transaction") or None, "prix": prix,
                "loyer": loyer(annonce), "surface": None if annonce.get("prive") else _detail(annonce, "Surface habitable"),
-               "chambres": None if annonce.get("prive") else _detail(annonce, "Chambres")}
+               "chambres": None if annonce.get("prive") else _detail(annonce, "Chambres"), "recent": annonce.get("_recent")}
     return " ".join(f'data-{k}="{v}"' for k, v in valeurs.items() if v is not None)
 
 

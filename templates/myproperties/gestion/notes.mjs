@@ -26,6 +26,15 @@
 //                                              version a changé ; la note de la fiche garde son lien vers le client
 //   POST   /api/gestion/notes/<id>/corbeille
 //   POST   /api/gestion/notes/<id>/restaurer
+//   POST   /api/gestion/notes/<id>/hors-notes  {hors: true | false} : la note sort de l'espace Notes (hors_notes_le) et
+//                                              reste dans la fiche de ses clients, ou y revient ; sortir demande un lien
+//                                              actif vers un client et une note hors corbeille (409 et la note sinon)
+//   POST   /api/gestion/notes/<id>/quitter     {client} : « Supprimer » depuis la fiche de ce client (décision de Julien
+//                                              du 14.12.2026). Liée à un autre client aussi, et pas note de la fiche :
+//                                              elle quitte cette fiche seule (son lien se détache), {note, quitte: true} ;
+//                                              sinon elle va à la corbeille, {note, quitte: false}. 409 si elle n'est pas
+//                                              liée à ce client ou est déjà à la corbeille
+//   POST   /api/gestion/notes/<id>/revenir     {client} : « Annuler » après quitte: true, le lien redevient actif
 //   POST   /api/gestion/notes/<id>/ajouts      {texte, cle} : réservé à Alix (403 sinon) ; 201 {note} ; une clé déjà
 //                                              employée sur cette note n'ajoute rien (200, deja: true), employée sur
 //                                              une autre note : 409 et la note demandée ; 409 et la note si elle est
@@ -81,13 +90,15 @@ import { socle, versSocle } from "./socle.mjs";
 import {
   Conflit, DISPOSITIONS, GroupeDisparu, ETATS_RAPPEL, MAX_NOM_GROUPE, MAX_TEXTE, TEINTES, ajouter, baseNotes, cibleRangee, cibleValide, completer, corbeille,
   creer, defaire, deplacer, depuis, ecrireDisposition, ecrireEtatRappel, effacer, grouper, jeterGroupe, lireGroupe, lireLigne, lireLignes,
-  lister, modifier, modifierGroupe, nouvelId, nouvelIdGroupe, noteDeLAjout, reglerRappel, reserverRappel, sortieGroupe, sorties,
+  lister, modifier, modifierGroupe, nouvelId, nouvelIdGroupe, noteDeLAjout, quitterFiche, reglerRappel, reserverRappel, revenirFiche, sortieGroupe,
+  sortirDeNotes, sorties,
 } from "./notes-d1.mjs";
 
 const MAX_LIENS = 50;
 const MAX_NOTES_GROUPE = 100;
 const ID = "(n[0-9a-f]{12}|fr[0-9a-f]{10})";
-const PAR_ID = new RegExp(`^/notes/${ID}(/corbeille|/restaurer|/rappel|/ajouts|/groupe)?$`);
+const PAR_ID = new RegExp(`^/notes/${ID}(/corbeille|/restaurer|/rappel|/ajouts|/groupe|/hors-notes|/quitter|/revenir)?$`);
+const CLIENT = /^r[0-9a-f]{10}$/;
 const UNE_NOTE = new RegExp(`^${ID}$`);
 const GROUPE = /^g[0-9a-f]{12}$/;
 const PAR_GROUPE = /^\/notes\/groupes\/(g[0-9a-f]{12})(\/defaire|\/corbeille)?$/;
@@ -364,6 +375,43 @@ async function routes(request, env, route, config, session, github, attendre) {
   if ((suite === "/corbeille" || suite === "/restaurer") && methode === "POST") {
     if ((await corbeille(db, id, courtier, suite === "/corbeille", new Date().toISOString())) && avant.rappel_le) signaler(id);
     return rendre();
+  }
+
+  if (suite === "/hors-notes" && methode === "POST") {
+    const corps = await corpsJson();
+    if (typeof corps.hors !== "boolean") throw refus("Requête illisible.");
+    try {
+      await sortirDeNotes(db, id, courtier, corps.hors, new Date().toISOString());
+    } catch (e) {
+      if (e instanceof Conflit) return conflit();
+      throw e;
+    }
+    return rendre();
+  }
+
+  if ((suite === "/quitter" || suite === "/revenir") && methode === "POST") {
+    const corps = await corpsJson();
+    if (typeof corps.client !== "string" || !CLIENT.test(corps.client)) throw refus("Requête illisible.");
+    const { liens } = await completer(db, [avant]);
+    const actifs = (liens.get(id) || []).filter((l) => l.genre === "client" && !l.detache_le);
+    try {
+      if (suite === "/revenir") {
+        await revenirFiche(db, id, courtier, corps.client);
+        return rendre();
+      }
+      if (avant.supprimee_le || !actifs.some((l) => l.cible === corps.client)) return conflit();
+      // Un autre client la garde : elle quitte cette fiche seule, sous le nom du client, qui reste lisible dans le texte.
+      if (!avant.fiche_de && actifs.some((l) => l.cible !== corps.client)) {
+        const c = await db.prepare("SELECT prenom, nom FROM recherches WHERE id = ?1 AND courtier = ?2").bind(corps.client, courtier).first();
+        await quitterFiche(db, id, courtier, corps.client, c ? `${c.prenom || ""} ${c.nom || ""}`.trim() : "", new Date().toISOString());
+        return json({ note: await uneNote(id), quitte: true });
+      }
+    } catch (e) {
+      if (e instanceof Conflit) return conflit();
+      throw e;
+    }
+    if ((await corbeille(db, id, courtier, true, new Date().toISOString())) && avant.rappel_le) signaler(id);
+    return json({ note: await uneNote(id), quitte: false });
   }
 
   if (!suite && methode === "DELETE") {

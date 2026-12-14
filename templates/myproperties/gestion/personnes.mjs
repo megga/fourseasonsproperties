@@ -92,6 +92,12 @@ const MAX_RECENTES = 50;
 const MAX_PERSONNES = 200;
 // Une session dure au plus douze heures, même prolongée à chaque page : la personne ressaisit ensuite.
 export const DUREE_JETON = 12 * 3600;
+// L'accès de Greg n'est plus déconnecté (Julien, 14.12.2026, comme sa gestion) : sa session dure 30 jours depuis
+// son entrée ; les autres accès gardent les 5 minutes sans activité (_worker.js) et DUREE_JETON au plus.
+export const DUREE_SANS_FIN = 30 * 24 * 3600;
+const SANS_DECONNEXION = new Set(["02722ae8fff0"]);
+export const sansDeconnexion = (id) => SANS_DECONNEXION.has(id);
+const dureeJeton = (id) => (sansDeconnexion(id) ? DUREE_SANS_FIN : DUREE_JETON);
 // Un accès éphémère dure au plus cinq ans : au-delà, c'est un accès permanent.
 const ECHEANCE_MAX = 5 * 365 * 24 * 3600;
 // Cinq échecs en quinze minutes sur un identifiant depuis une adresse, ou dix depuis une adresse, ferment la porte des
@@ -435,7 +441,7 @@ const macDe = async (env, id, p, fin) => (await hmac(env, `session:${id}:${p.ver
 
 /** La valeur du cookie d'une personne : son id, la version de ses sessions, leur fin et leur empreinte. */
 export async function jetonPersonne(env, id, p, t = maintenant()) {
-  const fin = Math.min(t + DUREE_JETON, p.echeance || Infinity);
+  const fin = Math.min(t + dureeJeton(id), p.echeance || Infinity);
   return `${id}.${p.ver}.${fin}.${await macDe(env, id, p, fin)}`;
 }
 
@@ -468,7 +474,7 @@ export async function personneDuJeton(env, site, jeton) {
   const [id, ver, fin, mac, reste] = String(jeton || "").split(".");
   if (reste !== undefined || !ID.test(id || "") || !/^\d{1,9}$/.test(ver || "") || !/^\d{1,12}$/.test(fin || "") || !mac) return null;
   const t = maintenant();
-  if (Number(fin) <= t || Number(fin) > t + DUREE_JETON || !accesNominatifs(env)) return null;
+  if (Number(fin) <= t || Number(fin) > t + dureeJeton(id) || !accesNominatifs(env)) return null;
   const p = (await lirePersonnes(env)).personnes[id];
   if (!p || p.ver !== Number(ver) || !ouvre(p, site, t)) return null;
   return egal(await macDe(env, id, p, Number(fin)), mac) ? id : null;

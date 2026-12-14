@@ -1182,6 +1182,83 @@ console.log("La migration à 100 000 caractères");
   cas("la ligne orpheline retirée : la migration passe au premier appel suivant", anciens() === 0 && forme() === formeNeuve);
 }
 
+console.log("Effacer depuis la fiche d'un client ou depuis Notes (décision de Julien du 14.12.2026)");
+{
+  oublierBaseNotes();
+  const c1 = (await appel("/clients/recherches", { methode: "POST", corps: { client: { prenom: "Claire", nom: "Martin" } } })).corps.recherche;
+  const c2 = (await appel("/clients/recherches", { methode: "POST", corps: { client: { prenom: "Marc", nom: "Rochat" } } })).corps.recherche;
+  const lire = (id) => D1.sqlite.prepare("SELECT * FROM notes WHERE id = ?").get(id);
+  const lien = (id, c) => D1.sqlite.prepare("SELECT * FROM notes_liens WHERE note = ? AND genre = 'client' AND cible = ?").get(id, c);
+  const deux = (await appel("/notes", { methode: "POST", corps: { texte: `Visite avec @[client:${c1.id}] et @[client:${c2.id}]` } })).corps.note;
+  const une = (await appel("/notes", { methode: "POST", corps: { texte: "Rappeler", liens: [{ genre: "client", cible: c1.id }], rappel: "2026-12-30T08:00Z" } })).corps.note;
+  const libre = (await appel("/notes", { methode: "POST", corps: { texte: "Sans client" } })).corps.note;
+  cas("la colonne hors_notes_le existe, vide pour une note neuve", deux.hors_notes_le === null && lire(deux.id).hors_notes_le === null);
+
+  console.log("  Retirer de Notes");
+  const s0 = sequence();
+  const hors = await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: true } });
+  cas("POST /hors-notes {hors: true} : posée, la note reste liée, son rappel reste, rev avance, version reste", hors.status === 200 && !!hors.corps.note.hors_notes_le
+    && hors.corps.note.rappel?.le === une.rappel?.le && !!une.rappel && hors.corps.note.version === une.version && hors.corps.note.rev === s0 + 1 && sequence() === s0 + 1
+    && !lien(une.id, c1.id).detache_le && !hors.corps.note.supprimee_le);
+  const fiche1 = (await appel(`/notes?client=${c1.id}`)).corps.notes.map((n) => n.id);
+  cas("sortie de Notes, elle reste dans la fiche du client (GET ?client=)", fiche1.includes(une.id) && fiche1.includes(deux.id));
+  const s1 = sequence();
+  cas("une note sans client : 409, rien ne change", (await appel(`/notes/${libre.id}/hors-notes`, { methode: "POST", corps: { hors: true } })).status === 409
+    && lire(libre.id).hors_notes_le === null && sequence() === s1);
+  cas("un corps sans booléen : 400", (await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: "oui" } })).status === 400);
+  cas("une autre courtière : 404", (await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", qui: LEA, corps: { hors: false } })).status === 404
+    && !!lire(une.id).hors_notes_le);
+  const remise = await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: false } });
+  cas("« Annuler » : {hors: false} la remet dans Notes", remise.status === 200 && remise.corps.note.hors_notes_le === null);
+  await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: true } });
+  await appel(`/notes/${une.id}`, { methode: "PUT", corps: { texte: "Rappeler, sans client", liens: [], version: lire(une.id).version } });
+  cas("son dernier client retiré, elle revient dans Notes pour de bon", lire(une.id).hors_notes_le === null);
+  await appel(`/notes/${une.id}`, { methode: "PUT", corps: { texte: "Rappeler", liens: [{ genre: "client", cible: c1.id }], version: lire(une.id).version } });
+
+  console.log("  Supprimer depuis la fiche d'un client");
+  const s2 = sequence();
+  const quitte = await appel(`/notes/${deux.id}/quitter`, { methode: "POST", corps: { client: c1.id } });
+  const l1 = lien(deux.id, c1.id);
+  cas("liée à deux clients : elle quitte cette fiche seule, sous le nom du client, hors de la corbeille", quitte.status === 200 && quitte.corps.quitte === true
+    && !!l1.detache_le && l1.libelle === "Claire Martin" && !lien(deux.id, c2.id).detache_le && !lire(deux.id).supprimee_le
+    && quitte.corps.note.rev === s2 + 1 && sequence() === s2 + 1);
+  cas("…elle n'est plus dans la fiche de ce client, encore dans l'autre", !(await appel(`/notes?client=${c1.id}`)).corps.notes.some((n) => n.id === deux.id)
+    && (await appel(`/notes?client=${c2.id}`)).corps.notes.some((n) => n.id === deux.id));
+  const s3 = sequence();
+  cas("…une seconde fois pour ce client : 409, rien ne change", (await appel(`/notes/${deux.id}/quitter`, { methode: "POST", corps: { client: c1.id } })).status === 409
+    && sequence() === s3);
+  const revenue = await appel(`/notes/${deux.id}/revenir`, { methode: "POST", corps: { client: c1.id } });
+  cas("« Annuler » : /revenir rattache le lien", revenue.status === 200 && !lien(deux.id, c1.id).detache_le && lien(deux.id, c1.id).libelle === ""
+    && revenue.corps.note.liens.filter((l) => l.genre === "client" && !l.detache_le).length === 2);
+  cas("un client mal écrit : 400 ; un client sans lien avec la note : 409", (await appel(`/notes/${deux.id}/quitter`, { methode: "POST", corps: { client: "x" } })).status === 400
+    && (await appel(`/notes/${libre.id}/quitter`, { methode: "POST", corps: { client: c1.id } })).status === 409);
+  await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: true } });
+  const jetee = await appel(`/notes/${une.id}/quitter`, { methode: "POST", corps: { client: c1.id } });
+  cas("liée à ce seul client : à la corbeille, partout, sortie de Notes ou non ; le rappel reste", jetee.status === 200 && jetee.corps.quitte === false
+    && !!lire(une.id).supprimee_le && jetee.corps.note.rappel?.le === une.rappel.le && !(await appel(`/notes?client=${c1.id}`)).corps.notes.some((n) => n.id === une.id));
+  cas("…à la corbeille : /quitter et /hors-notes répondent 409", (await appel(`/notes/${une.id}/quitter`, { methode: "POST", corps: { client: c1.id } })).status === 409
+    && (await appel(`/notes/${une.id}/hors-notes`, { methode: "POST", corps: { hors: true } })).status === 409);
+  cas("…« Annuler » : /restaurer la rend à la fiche", (await appel(`/notes/${une.id}/restaurer`, { methode: "POST" })).status === 200
+    && (await appel(`/notes?client=${c1.id}`)).corps.notes.some((n) => n.id === une.id));
+  // La note de la fiche ne quitte pas la sienne, même liée à un autre client : elle va à la corbeille.
+  await ecrireFiche(D1, { recherche: { id: c1.id, courtier: GREG }, texte: `Notes de Claire, voir @[client:${c2.id}]`, par: GREG });
+  const fid = "f" + c1.id;
+  const ficheJetee = await appel(`/notes/${fid}/quitter`, { methode: "POST", corps: { client: c1.id } });
+  cas("la note de la fiche, liée à un autre client aussi : à la corbeille", ficheJetee.status === 200 && ficheJetee.corps.quitte === false && !!lire(fid).supprimee_le);
+  await appel(`/notes/${fid}/restaurer`, { methode: "POST" });
+
+  console.log("  Supprimer le groupe, et un client supprimé");
+  const g = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [deux.id, libre.id] } })).corps.groupe;
+  const jete = await appel(`/notes/groupes/${g.id}/corbeille`, { methode: "POST" });
+  cas("« Supprimer le groupe » : la note liée à un client sort de Notes seulement, l'autre va à la corbeille", jete.status === 200 && jete.corps.notes.length === 2
+    && !!lire(deux.id).hors_notes_le && !lire(deux.id).supprimee_le && !!lire(libre.id).supprimee_le);
+  await appel(`/notes/groupes/${g.id}/defaire`, { methode: "POST" });
+  await appel(`/notes/${deux.id}/quitter`, { methode: "POST", corps: { client: c1.id } });
+  await appel(`/clients/recherches/${c2.id}`, { methode: "DELETE" });
+  cas("son dernier client supprimé, une note sortie de Notes y revient", lire(deux.id).hors_notes_le === null && !!lien(deux.id, c2.id).detache_le);
+  cas("…et /revenir vers un client supprimé : 409", (await appel(`/notes/${deux.id}/revenir`, { methode: "POST", corps: { client: c2.id } })).status === 409);
+}
+
 console.log("La base");
 oublierBaseNotes();
 cas("sans la base branchée : 503", (await appel("/notes", { e: env({ RECHERCHES: undefined }) })).status === 503);
