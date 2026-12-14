@@ -133,14 +133,16 @@ function vueFiche() {
   </div>
   ${specs.length ? `<div class="specs">${specs.map(([l, val, u]) => `<div class="spec"><span>${l}</span><b class="num">${milliers(val)}${u}</b></div>`).join("")}</div>` : ""}
   ${dispositionFiche(
-    `<div class="bloc">
+    // Sur l'iPhone, Notes juste après les chiffres, avant la présentation (maquette « Fiche d'un bien sur l'iPhone ») ;
+    // au bureau, le premier panneau de la colonne de droite.
+    `${ecranEtroit() ? panneauNotesBien(b) : ""}<div class="bloc">
       <div class="bloc-tete"><h2 class="grand"><em>Présentation</em></h2><div class="pres-actions"><div class="choix-groupe petit" role="group" aria-label="Langue"><button type="button" data-a="langue" data-v="fr" aria-pressed="${!en}">Français</button><button type="button" data-a="langue" data-v="en" aria-pressed="${en}">Anglais</button></div><button type="button" class="btn btn-blanc pres-modifier" data-a="modifier">Modifier</button></div></div>
       ${bandeauRevoir(b)}
       <div class="texte" lang="${S.langue}">
         ${blocs.map((x) => typeof x === "string" ? `<p>${esc(x)}</p>` : x[0] === "titre" ? `<h3>${esc(x[1])}</h3>` : `<ul>${x[1].map((it) => `<li>${esc(it)}</li>`).join("")}</ul>`).join("")}
       </div>
     </div>`,
-    [panneauNotesBien(b),
+    [ecranEtroit() ? "" : panneauNotesBien(b),
      panneau("Documents", b.pdf.length + (b.internes || []).length, "ajouter-document", "Ajouter", listeDocuments(b)),
      panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length
         ? `<div class="tuiles tuiles-videos">${b.videos.map((d, k) => tuileVideo(d, k)).join("")}</div>`

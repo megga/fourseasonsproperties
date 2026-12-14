@@ -10,7 +10,7 @@ const VERSIONS = [
     date: "14 décembre 2026",
     changements: [
       ["Nouveauté", "Les fiches des biens et des clients ont leur encart Notes, sur l’ordinateur et sur l’iPhone : les dernières notes liées, une note à écrire sur place, déjà liée à la fiche, et un lien vers toutes les notes de ce bien ou de ce client."],
-      ["Amélioration", "Les notes d’un client sont devenues « Notes de la fiche », une note épinglée en tête de son encart, sans limite de 2 000 caractères."],
+      ["Amélioration", "Les notes d’un client sont devenues « Notes de la fiche », une note épinglée en tête de son encart, jusqu’à 10 000 caractères au lieu de 2 000."],
       ["Fix", "Ce qu’Alix notait sur un client s’ajoutait au bout des notes de sa fiche, et s’arrêtait à 2 000 caractères : chaque fois, elle crée maintenant une note à part, liée au client."],
     ],
   },

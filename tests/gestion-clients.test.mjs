@@ -154,6 +154,11 @@ console.log("Le champ notes des recherches");
   const p4 = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { notes: "De retour" } });
   cas("…un texte la sort de la corbeille", p4.status === 200 && !fiche(gid).supprimee_le && p4.corps.recherche.notes === "De retour" && await sansEcart());
   const gv = await appel(POST, { methode: "POST", entetes: greg, corps: { client: { nom: "Sans notes" }, notes: "" } });
+  const gs = await appel(POST, { methode: "POST", entetes: greg, corps: { client: { nom: "À supprimer" }, notes: "Note qui part" } });
+  const gsid = gs.corps.recherche.id;
+  const gsd = await appel(`${POST}/${gsid}`, { methode: "DELETE", entetes: greg });
+  cas("la recherche supprimée : la note de sa fiche va à la corbeille, son lien se détache", gsd.status === 200 && !!fiche(gsid)?.supprimee_le
+    && D1.sqlite.prepare("SELECT detache_le FROM notes_liens WHERE note = ?").get("f" + gsid)?.detache_le != null && await sansEcart());
   cas("gestion, POST avec des notes vides : aucune note", gv.status === 201 && !fiche(gv.corps.recherche.id) && duClient(gv.corps.recherche.id).length === 0);
 
   // Depuis Alix : une nouvelle note liée au client, la fiche intacte.

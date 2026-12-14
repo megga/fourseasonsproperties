@@ -76,6 +76,8 @@ const ADRESSE = `http://localhost:${serveur.address().port}`;
 
 let reussis = 0;
 const echecs = [];
+// Les captures d'écran des essais, dans le dossier CAPTURES quand il est donné.
+const capture = async (nom) => { if (process.env.CAPTURES) await page.screenshot({ path: path.join(process.env.CAPTURES, nom + ".png") }); };
 function cas(nom, ok) {
   if (ok) reussis++;
   else echecs.push(nom);
@@ -943,6 +945,8 @@ try {
   const notesDuClient = async (id) => (await page.evaluate((c) => fetch("/api/gestion/notes?client=" + encodeURIComponent(c)).then((r) => r.json()), id)).notes;
   const compose = page.locator("#vue #nf-texte.nf-compose");
   await compose.waitFor();
+  await page.waitForTimeout(600);
+  cas("client sans note : pas de 0 près de « Notes », comme les autres panneaux", await page.evaluate(() => { const n = document.querySelector("#nf-panneau .nf-nb"); return !!n && (n.hidden || n.textContent === "") && !/\d/.test(document.querySelector("#nf-panneau label").textContent); }));
   cas("client : « Notes » sous le nom, le champ « Ajouter une note » relié à son libellé, avant les faits", (await compose.getAttribute("placeholder")) === "Ajouter une note"
     && (await page.textContent("#nf-panneau label[for=nf-texte]")).trim().startsWith("Notes")
     && await page.evaluate(() => { const n = document.querySelector("#nf-panneau"); const t = document.querySelector("#vue .titre-contact"); const f = document.querySelector("#vue .contact-faits");
@@ -971,6 +975,30 @@ try {
   cas("client : un échec du serveur montre l'erreur, le texte revient", (await compose.inputValue()) === "Note qui échoue" && (await notesDuClient(morel.id)).length === 2);
   await page.unroute("**/api/gestion/notes");
   await compose.fill("");
+  // Le brouillon de la saisie (relecture du 14.12.2026) : le texte en cours survit à un rechargement, sans créer de note ;
+  // il s'efface quand la note part.
+  const rouvrirClient = async () => { await page.reload(); await page.waitForSelector("#nav"); await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, morel.id); await compose.waitFor(); };
+  const avantBrouillon = (await notesDuClient(morel.id)).length;
+  await compose.click(); await page.keyboard.type("Brouillon du client");
+  await page.waitForTimeout(1300);
+  await rouvrirClient();
+  cas("client : le texte en cours revient dans « Ajouter une note » après un rechargement, aucune note créée", (await compose.inputValue()) === "Brouillon du client"
+    && (await notesDuClient(morel.id)).length === avantBrouillon && !(await compose.evaluate((e) => document.activeElement === e)));
+  await compose.click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector("#nf-etat")?.textContent === "Enregistré");
+  await rouvrirClient();
+  cas("client : la note partie, son brouillon s'efface : une seule note, la saisie vide au rechargement", (await compose.inputValue()) === ""
+    && (await notesDuClient(morel.id)).filter((n) => n.texte === "Brouillon du client").length === 1
+    && await page.evaluate((id) => localStorage.getItem(`fsp-brouillon:${MOI.courtier}:note:client:${id}`) === null, morel.id));
+  // Un brouillon du champ Notes de l'ancien formulaire (« champ:r-notes ») revient dans la saisie, ce qui a été ajouté seulement.
+  await page.evaluate((id) => localStorage.setItem(`fsp-brouillon:${MOI.courtier}:contact:${id}`, JSON.stringify({ t: Date.now(),
+    base: { "champ:r-notes": "Texte d'origine", "champ:r-tel": "" }, val: { "champ:r-notes": "Texte d'origine\nÀ rappeler jeudi", "champ:r-tel": "+41 79 000 00 00" } })), morel.id);
+  await rouvrirClient();
+  const resteContact = await page.evaluate((id) => JSON.parse(localStorage.getItem(`fsp-brouillon:${MOI.courtier}:contact:${id}`) || "null"), morel.id);
+  cas("client : un ancien brouillon du champ Notes du formulaire revient dans « Ajouter une note », sans le texte d'origine ; le reste du brouillon reste",
+    (await compose.inputValue()) === "À rappeler jeudi" && resteContact?.val?.["champ:r-tel"] === "+41 79 000 00 00" && !("champ:r-notes" in (resteContact?.val || {})));
+  await page.evaluate((id) => localStorage.removeItem(`fsp-brouillon:${MOI.courtier}:contact:${id}`), morel.id);
+  await compose.fill("");
   // La note de la fiche (fiche_de) : « Notes de la fiche », en tête, épinglée.
   const avecFiche = await page.evaluate((id) => API.enregistrerRecherche(id, { notes: "Ancien champ\nDeux lignes" }).then(() => true), morel.id).catch(() => false);
   const ficheNote = (await notesDuClient(morel.id)).find((n) => n.fiche_de === morel.id);
@@ -991,8 +1019,18 @@ try {
   await compose.fill(""); await page.mouse.click(5, 5);
   // « Voir les … notes » : l'espace Notes filtré sur le client, « ← Nom » ramène à la fiche.
   const nbClient = (await notesDuClient(morel.id)).length;
+  // Une note d'un bien seulement : elle compte dans Notes, pas dans la vue filtrée sur ce client.
+  await page.evaluate((s) => API.creerNote({ texte: "Note d'un autre bien\nPour @[bien:" + s + "]", liens: [{ genre: "bien", cible: s }] }), await page.evaluate(() => BIENS[BIENS.length - 1].slug));
   await page.click("#nf-panneau .nf-voir");
   await page.waitForSelector(".n-retour-fiche");
+  await page.waitForFunction(() => ESPACE_NOTES.liste.some((n) => n.texte.startsWith("Note d'un autre bien")), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  await capture("4-bureau-notes-filtrees");
+  // Les puces de filtre comptent les notes de la fiche, comme le sous-titre (relecture du 14.12.2026).
+  cas("client : en vue filtrée, les puces de filtre comptent les notes de la fiche", await page.evaluate((nb) => {
+    const p = [...document.querySelectorAll(".n-filtres .n-filtre:not(.n-tout)")].map((b) => [b.dataset.v, +b.querySelector(".nb").textContent]);
+    return p.some(([k, n]) => k === "client" && n === nb) && !p.some(([k]) => k === "bien") && p.every(([, n]) => n <= nb);
+  }, nbClient));
   cas("client : « Voir les notes » ouvre Notes filtré, « ← Inès Morel » et « Filtré sur Inès Morel »", (await page.textContent(".n-retour-fiche")) === "← Inès Morel"
     && (await page.textContent("#n-sous-fiche")) === `Filtré sur Inès Morel, ${nbClient} notes` && (await page.locator("#n-defile .n-carte").count()) === nbClient);
   await page.click(".n-retour-fiche");
@@ -1008,6 +1046,24 @@ try {
   cas("Notes ouvert depuis le menu : ni retour ni filtre", (await page.locator(".n-retour-fiche").count()) === 0 && (await page.locator("#n-sous-fiche").count()) === 0);
   await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, morel.id);
   await page.waitForSelector("#nf-panneau");
+  // L'encart à jour au retour de Notes (relecture du 14.12.2026) : la note de la fiche changée dans Notes, puis une note
+  // créée dans Notes filtré sur le client.
+  await page.locator("#nf-cartes .nf-carte").first().click();
+  await page.waitForSelector(".n-retour-fiche");
+  const nfFiche = await page.evaluate(() => ESPACE_NOTES.liste.find((n) => n.id === ESPACE_NOTES.choix));
+  await page.evaluate((n) => API.modifierNote(n.id, { texte: "Changée dans Notes", version: n.version }), nfFiche);
+  await page.waitForFunction((id) => ESPACE_NOTES.liste.find((n) => n.id === id)?.texte === "Changée dans Notes", nfFiche.id, { timeout: 5000 }).catch(() => {});
+  await page.click(".n-retour-fiche"); await page.waitForSelector("#nf-panneau");
+  await page.waitForFunction(() => document.querySelector("#nf-cartes .nf-carte .nf-texte")?.textContent.includes("Changée dans Notes"), null, { timeout: 2500 }).catch(() => {});
+  cas("client : de retour de Notes, l'encart montre le texte changé là-bas", nfFiche.fiche_de === morel.id && (await page.textContent("#nf-cartes .nf-carte .nf-texte")).includes("Changée dans Notes"));
+  const nbAvantNotes = await page.evaluate(() => +(document.querySelector("#nf-panneau .nf-nb").textContent || 0));
+  await page.click("#nf-panneau .nf-voir"); await page.waitForSelector(".n-retour-fiche");
+  await page.evaluate((id) => API.creerNote({ texte: "Créée dans Notes filtré", liens: [{ genre: "client", cible: id }] }), morel.id);
+  await page.waitForFunction(() => ESPACE_NOTES.liste.some((n) => n.texte === "Créée dans Notes filtré"), null, { timeout: 5000 }).catch(() => {});
+  await page.click(".n-retour-fiche"); await page.waitForSelector("#nf-panneau");
+  await page.waitForFunction((nb) => document.querySelector("#nf-panneau .nf-nb")?.textContent === String(nb + 1), nbAvantNotes, { timeout: 2500 }).catch(() => {});
+  cas("client : de retour de Notes, la note créée là-bas compte et paraît dans l'encart", (await page.textContent("#nf-panneau .nf-nb")) === String(nbAvantNotes + 1)
+    && (await page.textContent("#nf-cartes")).includes("Créée dans Notes filtré"));
   await page.click('[data-a="c-tout"]');
   cas("client : les notes ne reviennent pas sous « Tout voir »", !(await page.textContent(".contact-tout")).includes("De la part de"));
   await page.click('[data-a="c-retour"]');
@@ -1041,6 +1097,17 @@ try {
   await page.click('#nf-panneau [data-a="nf-ecrire"]'); await page.mouse.click(5, 5);
   cas("bien : une carte laissée vide se referme sans rien créer", (await page.locator("#nf-saisie #nf-texte").count()) === 0
     && (await page.evaluate((s) => fetch("/api/gestion/notes?bien=" + encodeURIComponent(s)).then((r) => r.json()), slugBien)).notes.length === notesBien.length);
+  // Le brouillon de la carte à remplir : elle revient ouverte avec son texte après un rechargement, sans le curseur ni note.
+  await page.click('#nf-panneau [data-a="nf-ecrire"]'); await page.keyboard.type("Brouillon du bien");
+  await page.waitForTimeout(1300);
+  await page.reload(); await page.waitForSelector("#nav");
+  await page.evaluate((s) => A.ouvrir(s), slugBien); await page.waitForSelector("#nf-panneau");
+  cas("bien : la carte à remplir revient avec son texte après un rechargement, sans prendre le curseur ni créer de note", (await page.locator("#nf-saisie #nf-texte").count()) === 1
+    && (await ecrit.inputValue()) === "Brouillon du bien" && !(await ecrit.evaluate((e) => document.activeElement === e))
+    && (await page.evaluate((s) => fetch("/api/gestion/notes?bien=" + encodeURIComponent(s)).then((r) => r.json()), slugBien)).notes.length === notesBien.length);
+  await ecrit.fill(""); await page.mouse.click(5, 5);
+  await page.waitForTimeout(1200);
+  cas("bien : la carte vidée, son brouillon s'efface", await page.evaluate((s) => localStorage.getItem(`fsp-brouillon:${MOI.courtier}:note:bien:${s}`) === null, slugBien));
   // Le retour depuis Notes revient au même endroit de la fiche.
   await page.evaluate(() => { document.querySelector("#plan").scrollTop = 120; });
   await carte0.scrollIntoViewIfNeeded();

@@ -27,11 +27,29 @@
   function suivre(genre, cible, nom) {
     const cle = genre + ":" + cible;
     P.nom = nom;
-    if (P.cle === cle) return;
-    Object.assign(P, { cle, genre, cible, notes: [], charge: false, erreur: "", ecriture: false, feuille: false, texte: "", titre: "", jetons: [], mention: null, neuves: new Set() });
+    if (P.cle === cle) {
+      // Le retour sur la fiche (depuis l'espace Notes, la liste) : ce qui a changé entre-temps se montre tout de suite, le
+      // serveur relit derrière (apresRendreNotesFiche).
+      if (P.hors) {
+        fusionnerEspace();
+        // La carte à remplir d'un bien, quittée en cours de frappe, revient avec son texte.
+        if (P.genre === "bien" && !telephone() && (P.texte || P.titre)) { P.ecriture = true; P.repris = true; }
+      }
+      return;
+    }
+    clearTimeout(attenteBrouillon);
+    Object.assign(P, { cle, genre, cible, notes: [], charge: false, hors: false, repris: false, erreur: "", ecriture: false, feuille: false, texte: "", titre: "", jetons: [], mention: null, neuves: new Set() });
     // En attendant le serveur, ce que l'espace Notes connaît déjà de cette fiche : rien ne clignote.
     const E = window.ESPACE_NOTES;
     if (E && E.charge) P.notes = E.liste.filter(liee);
+    reprendreBrouillon();
+  }
+  // Ce que l'espace Notes connaît (ses écritures, ses relectures) : seul le plus récent de chaque note compte (recevoir).
+  // seules : les notes de ces id (la lecture du serveur, qui ne rend que les notes liées : une note détachée depuis ne
+  // revient pas d'une copie plus ancienne).
+  function fusionnerEspace(seules) {
+    const E = window.ESPACE_NOTES;
+    if (E && E.charge) [...E.liste, ...E.corbeille].filter((n) => !seules || seules.has(n.id)).forEach(recevoir);
   }
   const liee = (n) => !n.supprimee_le && (n.liens || []).some((l) => !l.detache_le && l.genre === P.genre && l.cible === P.cible);
   function charger() {
@@ -40,6 +58,8 @@
     return API.notesDe(genre, cible).then((r) => {
       if (P.cle !== cle || P.demande !== demande) return;
       P.notes = (r.notes || []).filter((n) => !n.supprimee_le);
+      // Une écriture partie de l'espace Notes juste avant cette lecture y est déjà : elle ne recule pas.
+      fusionnerEspace(new Set(P.notes.map((n) => n.id)));
       P.charge = true; P.erreur = "";
       majCartes();
     }).catch((e) => { if (P.cle !== cle) return; P.erreur = e.message; majCartes(); });
@@ -56,6 +76,29 @@
   window.panneauNotesVisible = () => !!document.getElementById("nf-panneau") && (S.vue === "fiche" || S.vue === "recherches");
   window.notesArrivees = (arrivees) => { if (!P.cle || !panneauNotesVisible()) return; if (arrivees.filter(recevoir).length) majCartes(); };
   window.notesARelire = () => { if (P.cle && panneauNotesVisible()) charger(); };
+
+  /* Le brouillon de la saisie (brouillons.js, « note:<genre>:<cible> ») : ce qui est tapé et pas encore parti survit à
+     un rechargement ou à l'iPhone mis en arrière-plan ; il revient dans la saisie à la réouverture de la fiche. Gardé une
+     seconde après la dernière frappe et quand la page se cache ; effacé quand la note part ou à « Annuler ». */
+  const B = () => { try { return BROUILLON; } catch (e) { return null; } };
+  let attenteBrouillon = 0;
+  function garderBrouillon(cle = P.cle, val = { texte: P.texte, titre: P.titre, jetons: P.jetons }) {
+    clearTimeout(attenteBrouillon);
+    if (cle && B()) B().garderNote("note:" + cle, val);
+  }
+  const marquerBrouillon = () => { clearTimeout(attenteBrouillon); attenteBrouillon = setTimeout(garderBrouillon, 1000); };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && attenteBrouillon) garderBrouillon(); });
+  window.addEventListener("pagehide", () => { if (attenteBrouillon) garderBrouillon(); });
+  function reprendreBrouillon() {
+    if (!B()) return;
+    if (P.genre === "client" && window.notesDuFormulaire) notesDuFormulaire(P.cible);
+    const v = B().lireNote("note:" + P.cle);
+    if (!v) return;
+    P.texte = v.texte; P.titre = typeof v.titre === "string" ? v.titre : "";
+    P.jetons = Array.isArray(v.jetons) ? v.jetons.filter((j) => j && typeof j.aff === "string" && typeof j.marqueur === "string") : [];
+    // Au bureau, la carte à remplir d'un bien revient ouverte, sans prendre le curseur : rien ne part sans un geste.
+    if (P.genre === "bien" && !telephone()) { P.ecriture = true; P.repris = true; }
+  }
 
   /* L'ordre : la note de la fiche en tête, puis comme l'espace Notes (épinglées, puis la plus récemment modifiée). */
   const ordre = () => [...P.notes].sort((a, b) => (b.fiche_de ? 1 : 0) - (a.fiche_de ? 1 : 0) || O().tri(a, b));
@@ -93,7 +136,8 @@
     const voir = nb > 1 ? `<button type="button" class="nf-voir" data-a="nf-voir">${tel ? `Voir les ${nb} notes` : `Voir les ${nb} notes dans Notes →`}</button>` : "";
     return `<div class="nf-cartes">${l.slice(0, tel ? 2 : 3).map((n) => carte(n, client)).join("")}</div>${voir}`;
   }
-  const nombre = () => (P.charge || P.notes.length ? P.notes.length : "");
+  // Le nombre près du titre ; aucun 0, comme les autres panneaux.
+  const nombre = () => P.notes.length || "";
   function majCartes() {
     const c = document.getElementById("nf-cartes");
     if (!c) return;
@@ -133,7 +177,7 @@
     t.value = avant + t.value.slice(m.fin);
     P.texte = t.value;
     if (!P.jetons.some((j) => j.aff === aff && j.genre === r.genre && j.cible === r.cible)) P.jetons.push({ aff, marqueur: `@[${r.genre}:${r.cible}]`, genre: r.genre, cible: r.cible });
-    P.mention = null;
+    P.mention = null; marquerBrouillon();
     t.focus(); t.setSelectionRange(avant.length, avant.length); ajuster(t);
     majSugg(); majPucesSaisie();
   }
@@ -148,6 +192,8 @@
     if (!texte || P.envoi) return;
     const garde = { texte: P.texte, titre: P.titre, jetons: P.jetons }, cle = P.cle;
     P.envoi = true; P.texte = ""; P.titre = ""; P.jetons = []; P.mention = null;
+    // Le brouillon s'efface au départ : rien ne se renvoie deux fois après un rechargement. Un échec le remet.
+    garderBrouillon(cle, null);
     const t = document.getElementById("nf-texte");
     if (t && t.classList.contains("nf-compose")) { t.value = ""; ajuster(t); }
     majSugg();
@@ -160,10 +206,13 @@
       // « À l'instant » passe à la date au bout d'une minute.
       setTimeout(() => { if (P.cle === cle) majCartes(); }, 61000);
     }).catch((e) => {
-      toast(e.message);
-      // Le texte revient dans la saisie si elle est restée vide entre-temps.
-      if (P.cle !== cle || P.texte || P.titre) return;
+      // Sur l'iPhone, la feuille « Nouvelle note » revient : le message passe devant elle (le toast des notes).
+      (P.genre === "bien" && telephone() ? O().toastN : toast)(e.message);
+      // Le texte revient dans la saisie si elle est restée vide entre-temps ; une autre fiche ouverte : dans son brouillon.
+      if (P.cle !== cle) { if (B() && !B().lireNote("note:" + cle)) garderBrouillon(cle, garde); return; }
+      if (P.texte || P.titre) return;
       Object.assign(P, garde);
+      garderBrouillon();
       const x = document.getElementById("nf-texte");
       if (x) { x.value = P.texte; ajuster(x); } else if (P.genre === "bien") { P.ecriture = !telephone(); P.feuille = telephone(); dessinerSaisie(); }
     }).finally(() => { P.envoi = false; });
@@ -230,24 +279,27 @@
   // Après chaque dessin de la page (menus.js, rendre) : la fiche suivie se lit, la saisie retrouve sa taille.
   window.apresRendreNotesFiche = () => {
     const el = document.getElementById("nf-panneau");
-    if (!el || !panneauNotesVisible()) { fermerFeuille(); P.ecriture = false; P.mention = null; return; }
-    if (!P.charge && P.cle) charger();
+    if (!el || !panneauNotesVisible()) { fermerFeuille(); P.ecriture = false; P.mention = null; P.hors = !!P.cle; return; }
+    // La fiche reparaît après un passage ailleurs (l'espace Notes, la liste) : relue, comme à la première ouverture.
+    if (P.cle && (!P.charge || P.hors)) { P.hors = false; charger(); }
     const t = document.getElementById("nf-texte");
     if (t) ajuster(t);
-    if (P.ecriture && t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+    if (P.ecriture && t && !P.repris) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
   };
+  document.addEventListener("focusin", (e) => { if (e.target.id === "nf-texte") P.repris = false; });
   // La taille de l'écran passe le seuil de l'iPhone : le panneau se redessine (trois ou deux cartes, la feuille).
   matchMedia("(max-width:1099px)").addEventListener("change", () => { if (panneauNotesVisible()) { fermerFeuille(); P.ecriture = false; rendreGarder(); } });
 
   /* Les gestes */
   const fiche = () => ({ genre: P.genre, cible: P.cible, nom: P.nom });
   Object.assign(A, {
+    // Ce qui était en cours (un brouillon repris, un envoi échoué) revient dans la saisie.
     "nf-ecrire": () => {
-      P.texte = ""; P.titre = ""; P.jetons = []; P.mention = null;
+      P.mention = null; P.repris = false;
       if (telephone()) { P.feuille = true; dessinerSaisie(); return; }
       P.ecriture = true; dessinerSaisie();
     },
-    "nf-annuler": () => { P.texte = ""; P.titre = ""; P.jetons = []; P.mention = null; fermerFeuille(); },
+    "nf-annuler": () => { P.texte = ""; P.titre = ""; P.jetons = []; P.mention = null; garderBrouillon(P.cle, null); fermerFeuille(); },
     "nf-ok": () => { const a = document.activeElement; if (a && a.blur) a.blur(); creer(); fermerFeuille(); },
     "nf-mention": (i) => inserer(+i),
     "nf-ouvrir": (id) => { const n = P.notes.find((x) => x.id === id); if (n) notesDepuisFiche(fiche(), id, n); },
@@ -256,9 +308,9 @@
 
   document.addEventListener("input", (e) => {
     const t = e.target;
-    if (t.id === "nf-titre") { P.titre = t.value; majPucesSaisie(); return; }
+    if (t.id === "nf-titre") { P.titre = t.value; majPucesSaisie(); marquerBrouillon(); return; }
     if (t.id !== "nf-texte") return;
-    P.texte = t.value;
+    P.texte = t.value; marquerBrouillon();
     const avant = JSON.stringify(P.mention);
     P.mention = detecter(t.value, t.selectionStart);
     if (JSON.stringify(P.mention) !== avant) majSugg();
@@ -299,6 +351,9 @@
   document.addEventListener("focusout", (e) => {
     const t = e.target;
     if (t.id !== "nf-texte" || !t.isConnected || t.closest(".nf-feuille")) return;
+    // La fenêtre perd la main (une autre application, l'iPhone en arrière-plan) : le champ reste le champ actif, rien ne
+    // part ; le brouillon garde le texte.
+    if (document.activeElement === t || document.visibilityState === "hidden") { garderBrouillon(); return; }
     P.mention = null;
     if (P.genre === "bien") { P.ecriture = false; creer(); const s = document.getElementById("nf-saisie"); if (s) s.innerHTML = ""; return; }
     majSugg(); creer();

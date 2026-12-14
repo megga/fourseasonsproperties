@@ -374,7 +374,9 @@
   const FILTRES = [["rappel", "Avec rappel"], ["bien", "Biens"], ["client", "Clients"]];
   // Liée à une fiche : un lien actif vers elle (comme ?bien= et ?client= du serveur), ou la note en cours d'écriture.
   const lieeA = (n, c) => (n.liens || []).some((l) => !l.detache_le && l.genre === c.genre && l.cible === c.cible) || !!(NOTES.ed && NOTES.ed.id === n.id);
-  const sousFiltre = () => { const n = NOTES.liste.filter((x) => lieeA(x, NOTES.cible)).length; return `Filtré sur ${esc(NOTES.cible.nom)}, ${n} ${n > 1 ? "notes" : "note"}`; };
+  // Les notes que l'écran compte : celles de la fiche quand il est filtré sur elle, toutes sinon (sous-titre, puces, bas).
+  const comptees = () => (NOTES.cible ? NOTES.liste.filter((x) => lieeA(x, NOTES.cible)) : NOTES.liste);
+  const sousFiltre = () => { const n = comptees().length; return `Filtré sur ${esc(NOTES.cible.nom)}, ${n} ${n > 1 ? "notes" : "note"}`; };
   const dansFiltre = (n, f) => (f === "rappel" ? !!rappelDe(n) : liensDe(n).some((l) => l.genre === f));
   function visibles() {
     const q = sansAccent(NOTES.q.trim());
@@ -446,7 +448,7 @@
       <div class="n-date">${esc(quand(ts(n.modifie_le)))}</div></div>`;
   }
   function filtresHtml(tel) {
-    const nb = (f) => NOTES.liste.filter((n) => dansFiltre(n, f)).length;
+    const nb = (f) => comptees().filter((n) => dansFiltre(n, f)).length;
     const chips = FILTRES.filter(([k]) => tel || nb(k) || NOTES.filtre === k).map(([k, nom]) => `<button type="button" class="${tel ? "n-chip" : "n-filtre"}${NOTES.filtre === k ? " on" : ""}" data-a="n-filtre" data-v="${k}" aria-pressed="${NOTES.filtre === k}">${nom}<span class="nb num">${nb(k)}</span></button>`).join("");
     return chips + (!tel && NOTES.filtre ? `<button type="button" class="n-filtre n-tout" data-a="n-filtre" data-v="">Tout afficher</button>` : "");
   }
@@ -535,7 +537,7 @@
     <div class="n-chips">${filtresHtml(true)}</div>
     <div id="n-sections">${sectionsTel()}</div>
     <div class="n-bas"><button type="button" class="n-btn-t sombre" data-a="n-bac" aria-label="Corbeille, ${NOTES.corbeille.length} note(s)">${IC.corbeille(21)}${NOTES.corbeille.length ? `<span class="n-nb-bac num">${NOTES.corbeille.length}</span>` : ""}</button>
-      <span class="n-compte">${NOTES.charge ? NOTES.liste.length + (NOTES.liste.length > 1 ? " notes" : " note") : ""}</span>
+      <span class="n-compte">${NOTES.charge ? comptees().length + (comptees().length > 1 ? " notes" : " note") : ""}</span>
       <button type="button" class="n-btn-t sombre" data-a="n-nouvelle" aria-label="Nouvelle note">${IC.ecrire}</button></div></div>`;
 
   // La note ouverte et les feuilles de l'iPhone vivent hors de #vue : la liste peut se redessiner dessous.
@@ -1063,7 +1065,7 @@
   });
 
   // Les outils que partage le panneau Notes des fiches (app/notes-fiches.js).
-  window.OUTILS_NOTES = { decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, libelleRappel, alixCree, integrer, noteDe, ts, deux, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
+  window.OUTILS_NOTES = { decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, libelleRappel, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
 
   // Les notes se lisent dès l'arrivée : le menu montre leur nombre, et le point d'un rappel échu.
   charger();

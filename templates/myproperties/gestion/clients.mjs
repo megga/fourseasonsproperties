@@ -54,7 +54,7 @@ import { RENOMMES, reprendreAnciens } from "./renommes.mjs";
 import { TYPES_DOCUMENT } from "./annonces.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
 import { base, compter, creer, lireUne, lister, noterEnvoi, noterRetour, remplacer, supprimer } from "./recherches-d1.mjs";
-import { MAX_TEXTE, baseNotes, creer as creerNote, detacher, ecrireFiche, nouvelId as nouvelIdNote } from "./notes-d1.mjs";
+import { MAX_TEXTE, baseNotes, corbeille as corbeilleNote, creer as creerNote, detacher, ecrireFiche, nouvelId as nouvelIdNote } from "./notes-d1.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
 const MAX_RECHERCHES = 500; // par courtier
@@ -448,6 +448,10 @@ async function routes(request, env, route, config, session, github) {
       // Les notes qui la nomment gardent le lien, détaché sous le nom du client (gestion/notes-d1.mjs).
       await detacher(env, "client", id, `${avant.client?.prenom || ""} ${avant.client?.nom || ""}`.trim(), avant.courtier)
         .catch((e) => console.error("notes détachées", id, e.message));
+      // La note de sa fiche part avec elle, à la corbeille (30 jours) : l'ancien champ partait avec la recherche, et
+      // une note épinglée sans client ne dirait plus de qui elle parle.
+      await baseNotes(env).then((dbn) => corbeilleNote(dbn, "f" + id, avant.courtier, true, new Date().toISOString()))
+        .catch((e) => console.error("note de la fiche à la corbeille", id, e.message));
       return json({ supprimee: id, client: avant.client?.nom || "" });
     }
     return json({ erreur: "Introuvable." }, 404);

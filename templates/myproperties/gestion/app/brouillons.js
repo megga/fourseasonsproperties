@@ -82,6 +82,23 @@ const BROUILLON = (() => {
     /** La fenêtre se ferme sans abandon (clic à côté, Échap) : la dernière saisie reste gardée. */
     lacher() { ecrire(); actuel = null; },
     toutEffacer() { clearTimeout(attente); actuel = null; cles().forEach(oter); },
+    // Une note en cours d'écriture dans une fiche (notes-fiches.js, « note:<genre>:<cible> ») : gardée à part, hors du
+    // suivi d'une fiche ouverte, avec le même âge, le même compte et la même déconnexion. val : { texte, titre, jetons }.
+    lireNote(id) { try { const b = JSON.parse(localStorage.getItem(cle(id))); return b && b.val && typeof b.val.texte === "string" ? b.val : null; } catch (e) { return null; } },
+    garderNote(id, val) {
+      if (!val || !(String(val.texte || "").trim() || String(val.titre || "").trim())) return oter(cle(id));
+      try { localStorage.setItem(cle(id), JSON.stringify({ t: Date.now(), base: {}, val })); } catch (e) {}
+    },
+    /** Retire un champ d'un brouillon gardé (sans le suivre) et rend sa valeur et celle d'origine, ou null. */
+    extraire(id, champ) {
+      let b = null;
+      try { b = JSON.parse(localStorage.getItem(cle(id))); } catch (e) {}
+      if (!b || !b.val || typeof b.val[champ] !== "string") return null;
+      const r = { val: b.val[champ], base: typeof b.base?.[champ] === "string" ? b.base[champ] : "" };
+      delete b.val[champ]; if (b.base) delete b.base[champ];
+      if (Object.keys(b.val).length) { try { localStorage.setItem(cle(id), JSON.stringify(b)); } catch (e) {} } else oter(cle(id));
+      return r;
+    },
   };
 })();
 
@@ -111,6 +128,19 @@ function poserContact(k, v) {
   return true;
 }
 function reprendreContact(id) { if (BROUILLON.suivre(id, lireContact, poserContact)) renovation(); }
+// Les notes tapées dans le formulaire d'un client avant l'étape 2 (« champ:r-notes ») : ce champ n'existe plus, son
+// brouillon va dans la saisie du panneau Notes de ce client (notes-fiches.js) au lieu de se perdre. Seul ce qui a été
+// ajouté au texte d'origine part, quand il le prolonge : le texte d'origine est déjà la note de la fiche.
+function notesDuFormulaire(id) {
+  if (!id || id === "nouveau") return;
+  const r = BROUILLON.extraire("contact:" + id, "champ:r-notes");
+  if (!r) return;
+  const base = r.base.trim(), ajout = base && r.val.trim().startsWith(base) ? r.val.trim().slice(base.length).trim() : r.val.trim();
+  if (!ajout) return;
+  const deja = BROUILLON.lireNote("note:client:" + id);
+  const texte = deja && deja.texte.trim() ? deja.texte.replace(/\s+$/, "") + "\n" + ajout : ajout;
+  BROUILLON.garderNote("note:client:" + id, { texte, titre: "", jetons: deja?.jetons || [] });
+}
 
 // Un partenaire : ses champs seulement (« champ:pt-nom »), avec les mêmes règles qu'un contact.
 function lirePartenaire() {
@@ -149,7 +179,7 @@ function reprendreAnnonce(id) { if (BROUILLON.suivre(id, lireAnnonce, poserAnnon
   Object.assign(A, {
     // Modifier depuis la fiche d'un partenaire : ses notes en cours partent d'abord, et le formulaire montre ce qui est
     // tapé. Les notes d'un client ne sont plus dans son formulaire (le panneau Notes, notes-fiches.js).
-    "recherche-form": (v, el, e) => { avant["recherche-form"](v, el, e); reprendreContact("contact:" + (v || "nouveau")); },
+    "recherche-form": (v, el, e) => { notesDuFormulaire(v); avant["recherche-form"](v, el, e); reprendreContact("contact:" + (v || "nouveau")); },
     "pt-form": (v, el, e) => { const n = notesEnCours("partenaire", v); avant["pt-form"](v, el, e); if (n != null) $("#pt-notes").value = n; reprendrePartenaire("partenaire:" + (v || "nouveau")); },
     creer: () => { avant.creer(); reprendreAnnonce("annonce:nouvelle"); },
     modifier: () => { avant.modifier(); reprendreAnnonce(cleBrouillonAnnonce(S.bien)); },

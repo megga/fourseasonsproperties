@@ -61,6 +61,8 @@ const ADRESSE = `http://localhost:${serveur.address().port}`;
 
 let reussis = 0;
 const echecs = [];
+// Les captures d'écran des essais, dans le dossier CAPTURES quand il est donné.
+const capture = async (nom) => { if (process.env.CAPTURES) await page.screenshot({ path: path.join(process.env.CAPTURES, nom + ".png") }); };
 function cas(nom, ok) {
   if (ok) reussis++;
   else echecs.push(nom);
@@ -177,11 +179,15 @@ try {
   // V2.5.0 : l'annonce (Présentation) juste après les chiffres, puis les panneaux, repliés.
   const ordre = await page.evaluate(() => {
     const y = (sel) => document.querySelector(sel).getBoundingClientRect().top;
-    return { specs: y(".specs"), pres: y(".bloc"), cote: y(".cote"), replie: getComputedStyle(document.querySelector(".panneau:not(.nf-panneau) .panneau-corps")).display === "none",
-      notes: document.querySelector(".cote .panneau")?.id === "nf-panneau" && getComputedStyle(document.querySelector("#nf-panneau .panneau-corps")).display !== "none" };
+    const n = document.querySelector("#nf-panneau");
+    return { specs: y(".specs"), notes: y("#nf-panneau"), pres: y(".bloc"), cote: y(".cote"), replie: getComputedStyle(document.querySelector(".panneau:not(.nf-panneau) .panneau-corps")).display === "none",
+      ouvert: getComputedStyle(document.querySelector("#nf-panneau .panneau-corps")).display !== "none",
+      apresSpecs: n.previousElementSibling === null && n.parentElement.previousElementSibling?.classList.contains("specs") };
   });
-  // Étape 2 de l'espace Notes : le panneau Notes en premier, ouvert (maquette « Fiche d'un bien sur l'iPhone »).
-  cas("ordre au téléphone : les chiffres, puis l'annonce, puis Notes ouvert, puis les panneaux repliés", ordre.specs < ordre.pres && ordre.pres < ordre.cote && ordre.replie && ordre.notes);
+  // Étape 2 de l'espace Notes : Notes juste après les chiffres, ouvert, puis l'annonce (maquette « Fiche d'un bien sur l'iPhone »).
+  if (process.env.CAPTURES) { const y = await page.evaluate(() => { const p = document.querySelector("#plan"), y = p.scrollTop; document.querySelector(".specs").scrollIntoView(); p.scrollTop -= 80; return y; }); await capture("5-iphone-bien-notes"); await page.evaluate((y) => { document.querySelector("#plan").scrollTop = y; }, y); }
+  cas("ordre au téléphone : les chiffres, puis Notes ouvert, puis l'annonce, puis les panneaux repliés", ordre.specs < ordre.notes && ordre.notes < ordre.pres && ordre.pres < ordre.cote
+    && ordre.apresSpecs && ordre.replie && ordre.ouvert);
   cas("les chiffres en bande compacte : trois colonnes, plus petits", await page.evaluate(() => {
     const g = document.querySelector(".specs"), b = g.querySelector(".spec b");
     return getComputedStyle(g).gridTemplateColumns.split(" ").length === 3 && parseFloat(getComputedStyle(b).fontSize) <= 16;
@@ -582,12 +588,46 @@ try {
   await page.tap('.n-page [data-a="n-fermer"]');
   await page.waitForSelector("#nf-panneau");
   cas("bien : le retour ramène à la fiche du bien", await page.evaluate((s) => S.vue === "fiche" && S.bien === s, tBien.slug));
+  // Une note d'un autre bien : elle compte dans Notes, pas dans la vue filtrée sur celui-ci.
+  await page.evaluate((s) => API.creerNote({ texte: "Note d'un autre bien", liens: [{ genre: "bien", cible: BIENS.find((b) => b.slug !== s).slug }] }), tBien.slug);
   await page.tap("#nf-panneau .nf-voir");
   await page.waitForSelector(".n-tel #n-sous-fiche");
+  await page.waitForFunction(() => ESPACE_NOTES.liste.some((n) => n.texte === "Note d'un autre bien"), null, { timeout: 5000 }).catch(() => {});
+  await att(300);
+  await capture("4-iphone-notes-filtrees");
+  // Tous les nombres de l'écran filtré comptent les notes de la fiche : les puces et le compte du bas (relecture du 14.12.2026).
+  cas("bien : en vue filtrée, les puces et le compte du bas comptent les notes du bien", (await page.textContent(".n-tel .n-compte")) === `${surBien.length} notes`
+    && await page.evaluate((nb) => { const p = [...document.querySelectorAll(".n-tel .n-chip")].map((b) => [b.dataset.v, +b.querySelector(".nb").textContent]); return p.some(([k, n]) => k === "bien" && n === nb) && p.every(([, n]) => n <= nb); }, surBien.length));
   cas("bien : « Voir les notes » : la liste filtrée, son sous-titre, le retour au nom du bien", (await page.textContent("#n-sous-fiche")) === `Filtré sur ${tBien.titre}, ${surBien.length} notes`
     && (await page.textContent('.n-haut [data-a="n-retour-fiche"]')).trim() === tBien.titre && (await page.locator(".n-tel .n-carte-t").count()) === surBien.length);
   await page.tap('.n-haut [data-a="n-retour-fiche"]');
   await page.waitForSelector("#nf-panneau");
+  // Un échec à la création depuis la feuille : le message passe devant la feuille revenue (relecture du 14.12.2026).
+  await page.route("**/api/gestion/notes", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Le serveur ne répond pas." }) }) : r.continue()));
+  await page.tap('#nf-panneau [data-a="nf-ecrire"]'); await page.waitForSelector("#nf-calque .nf-feuille");
+  await page.fill("#nf-titre", "Note qui échoue"); await page.tap('#nf-calque [data-a="nf-ok"]');
+  await page.waitForFunction(() => [...document.querySelectorAll("#toast, #n-toast")].some((e) => !e.hidden && e.textContent.includes("Le serveur ne répond pas")), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForSelector("#nf-calque .nf-feuille", { timeout: 3000 }).catch(() => {});
+  await att(400);
+  await capture("3-iphone-feuille-erreur");
+  cas("bien : un échec depuis la feuille, le message se voit devant elle, le titre revient", await page.evaluate(() => {
+    const t = [...document.querySelectorAll("#toast, #n-toast")].find((e) => !e.hidden && e.textContent.includes("Le serveur ne répond pas"));
+    if (!t || !document.querySelector("#nf-calque .nf-feuille")) return false;
+    const r = t.getBoundingClientRect(), dessus = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return t.contains(dessus) && document.querySelector("#nf-titre").value === "Note qui échoue";
+  }));
+  await page.unroute("**/api/gestion/notes");
+  await page.tap('#nf-calque .nf-f-tete [data-a="nf-annuler"]');
+  // Le brouillon de la feuille : le titre en cours revient après un rechargement, « Annuler » l'efface.
+  await page.tap('#nf-panneau [data-a="nf-ecrire"]'); await page.waitForSelector("#nf-calque .nf-feuille");
+  await page.fill("#nf-titre", "Titre en cours"); await att(1300);
+  await page.reload(); await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+  await page.evaluate((s) => A.ouvrir(s), tBien.slug); await page.waitForSelector("#nf-panneau");
+  await page.tap('#nf-panneau [data-a="nf-ecrire"]'); await page.waitForSelector("#nf-calque .nf-feuille");
+  cas("bien : le titre en cours revient dans la feuille après un rechargement, sans note créée", (await page.inputValue("#nf-titre")) === "Titre en cours"
+    && (await appelNotesT("GET", "/notes?bien=" + encodeURIComponent(tBien.slug))).notes.length === surBien.length);
+  await page.tap('#nf-calque .nf-f-tete [data-a="nf-annuler"]');
+  cas("bien : « Annuler » efface le brouillon", await page.evaluate((s) => localStorage.getItem(`fsp-brouillon:${MOI.courtier}:note:bien:${s}`) === null, tBien.slug));
   // Un client.
   const tClient = await page.evaluate(() => API.enregistrerRecherche(null, { client: { prenom: "Léa", nom: "Favre" }, criteres: {}, suivi: {} }));
   await page.evaluate((id) => { RECHERCHES.push(rechercheDepuis(id)); }, tClient).catch(() => {});
@@ -601,6 +641,18 @@ try {
   await page.waitForFunction(() => document.querySelector("#nf-cartes")?.textContent.includes("Préfère les appels"), null, { timeout: 5000 }).catch(() => {});
   cas("client : la note part, sa carte arrive", (await appelNotesT("GET", "/notes?client=" + encodeURIComponent(tClient.id))).notes.length === 1
     && (await page.textContent("#nf-cartes")).includes("Préfère les appels"));
+  // L'iPhone en arrière-plan pendant la frappe : le texte est gardé tout de suite, rien ne part ; il revient au rechargement.
+  await tCompose.tap(); await page.keyboard.type("Rappeler sa notaire");
+  await page.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  const garde = await page.evaluate((id) => JSON.parse(localStorage.getItem(`fsp-brouillon:${MOI.courtier}:note:client:${id}`) || "null")?.val?.texte, tClient.id);
+  await page.evaluate(() => { delete document.visibilityState; document.dispatchEvent(new Event("visibilitychange")); });
+  await page.reload(); await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+  await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, tClient.id);
+  await tCompose.waitFor();
+  cas("client : l'iPhone en arrière-plan garde le texte en cours, il revient au rechargement, aucune note créée", garde === "Rappeler sa notaire" && (await tCompose.inputValue()) === "Rappeler sa notaire"
+    && (await appelNotesT("GET", "/notes?client=" + encodeURIComponent(tClient.id))).notes.length === 1);
+  await tCompose.fill("");
+  await att(1200);
   const ciblesClient = await petites("#nf-panneau");
   cas("client : aucune cible sous 44 px, rien ne déborde", !ciblesClient.length && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   if (ciblesClient.length) console.log("       " + ciblesClient.join(" | "));
