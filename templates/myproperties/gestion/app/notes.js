@@ -108,13 +108,14 @@
   /* Les données */
   const tri = (a, b) => (b.epinglee_le ? 1 : 0) - (a.epinglee_le ? 1 : 0) || ts(b.epinglee_le) - ts(a.epinglee_le) || ts(b.modifie_le) - ts(a.modifie_le);
   function integrer(n) {
-    if (!n || !n.id) return;
+    if (!n || !n.id) return false;
     // Une réponse en retard ne remplace pas une note plus récente (ou la même) déjà reçue.
     const garde = NOTES.liste.find((x) => x.id === n.id) || NOTES.corbeille.find((x) => x.id === n.id);
-    if (garde && (garde.rev || 0) >= (n.rev || 0)) return;
+    if (garde && (garde.rev || 0) >= (n.rev || 0)) return false;
     NOTES.liste = NOTES.liste.filter((x) => x.id !== n.id);
     NOTES.corbeille = NOTES.corbeille.filter((x) => x.id !== n.id);
     (n.supprimee_le ? NOTES.corbeille : NOTES.liste).push(n);
+    return true;
   }
   const retirer = (id) => { NOTES.liste = NOTES.liste.filter((x) => x.id !== id); NOTES.corbeille = NOTES.corbeille.filter((x) => x.id !== id); };
   const note = (id) => NOTES.liste.find((x) => x.id === id) || NOTES.corbeille.find((x) => x.id === id) || (NOTES.ed && NOTES.ed.id === id ? NOTES.ed.brouillon : null);
@@ -145,9 +146,10 @@
       // rev reçue (et de celle qu'on connaît) fait tout relire.
       const plusGrande = Math.max(connue, ...arrivees.map((n) => n.rev || 0));
       if ((r.rev || 0) > plusGrande) return charger(true);
-      arrivees.forEach(integrer);
+      // Les écritures de cet écran reviennent ici déjà connues : rien à redessiner pour elles.
+      const nouvelles = arrivees.filter(integrer).length;
       NOTES.rev = plusGrande;
-      if (arrivees.length) redessiner();
+      if (nouvelles) redessiner();
     }).catch(() => {}).finally(() => { enVol = false; });
   }
   setInterval(sonder, 1000);
@@ -261,7 +263,11 @@
   // Le texte en attente part d'abord : la note va à la corbeille telle que Greg l'a laissée.
   function mettreALaCorbeille(id) {
     const ed = NOTES.ed && NOTES.ed.id === id ? NOTES.ed : null;
-    if (ed) { NOTES.ed = null; if (id === "neuve") { NOTES.choix = null; redessiner(); return; } }
+    if (ed) {
+      NOTES.ed = null;
+      // Une note neuve jetée avant sa création n'est pas créée ; jetée pendant sa création, elle part à la corbeille dès qu'elle existe.
+      if (id === "neuve") { clearTimeout(attenteEnvoi); NOTES.choix = null; redessiner(); file.then(() => { if (ed.id !== "neuve") geste(() => jeter(ed.id)); }); return; }
+    }
     NOTES.panneau = ""; NOTES.feuille = "";
     geste(async () => { if (ed) await envoyer(ed); await jeter(id); });
   }
