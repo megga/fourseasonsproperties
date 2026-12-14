@@ -80,7 +80,8 @@ page.on("pageerror", (e) => erreurs.push(e.message));
 const att = (ms) => new Promise((r) => setTimeout(r, ms));
 const toast = async (texte) => { await page.locator("#toast", { hasText: texte }).waitFor({ timeout: 8000 }); return true; };
 const toucher = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-const centre = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+// L'élément attendu visible avant d'être mesuré : sur la CI, la fiche ouverte n'a parfois pas encore de boîte (14.12.2026).
+const centre = async (sel) => { const l = page.locator(sel).first(); await l.waitFor({ state: "visible" }); const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 // Les cibles visibles de moins de 44 px de haut ou de large, dans une partie de la page.
 const petites = (racine) => page.evaluate((r) => [...document.querySelectorAll(`${r} button, ${r} a, ${r} .deroulant`)].filter((e) => {
   const b = e.getBoundingClientRect(), s = getComputedStyle(e);

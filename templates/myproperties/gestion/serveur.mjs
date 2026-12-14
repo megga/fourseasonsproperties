@@ -63,6 +63,11 @@ const COOKIE = "mp_gestion";
 // (clavier, souris) par /gestion/session, et se renvoie elle-même à la
 // connexion au bout de 15 minutes d'inactivité.
 export const DUREE_SESSION = 15 * 60;
+// Greg n'est plus déconnecté pour inactivité (Julien, 14.12.2026) : sa session dure 30 jours, prolongée de même à
+// chaque requête. Les autres comptes gardent les 15 minutes.
+export const DUREE_SANS_FIN = 30 * 24 * 3600;
+const SANS_DECONNEXION = new Set(["gregory-lyonnet"]);
+export const dureeSession = (courtier) => (SANS_DECONNEXION.has(courtier) ? DUREE_SANS_FIN : DUREE_SESSION);
 
 // ─── Aiguillage ──────────────────────────────────────────────────
 
@@ -103,7 +108,8 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
   if (chemin === PREFIXE_GESTION + "/session") {
     const ouverte = await lireSession(request, config);
     const connecte = Boolean(ouverte && ouverte.via !== "alix");
-    return connecte ? prolonger(json({ connecte }), ouverte, config) : json({ connecte });
+    // La durée dit à l'application quand se renvoyer à la connexion (app/api.js).
+    return connecte ? prolonger(json({ connecte, duree: dureeSession(ouverte.courtier) }), ouverte, config) : json({ connecte });
   }
   // « Se déconnecter » poste (la gestion, les pages publiques) : le serveur efface aussi les brouillons de ce
   // navigateur (app/brouillons.js), un poste partagé ne garde aucun client. « storage » laisse les cookies ; sur
@@ -161,10 +167,11 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
   return prolonger(pagePrivee(await env.ASSETS.fetch(request)), session, config);
 }
 
-/** Le cookie d'une session ouverte : valable DUREE_SESSION secondes. */
+/** Le cookie d'une session ouverte : valable DUREE_SESSION secondes (DUREE_SANS_FIN pour Greg). */
 async function cookieSession(courtier, config) {
-  const jeton = await signer({ c: courtier, exp: maintenant() + DUREE_SESSION }, config.secret);
-  return `${COOKIE}=${jeton}; Path=/; Max-Age=${DUREE_SESSION}; HttpOnly; Secure; SameSite=Strict`;
+  const duree = dureeSession(courtier);
+  const jeton = await signer({ c: courtier, exp: maintenant() + duree }, config.secret);
+  return `${COOKIE}=${jeton}; Path=/; Max-Age=${duree}; HttpOnly; Secure; SameSite=Strict`;
 }
 
 /** Une requête de la session la prolonge (pas celles d'Alix, qui n'a pas de cookie). */

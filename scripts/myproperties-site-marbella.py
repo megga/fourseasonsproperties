@@ -195,8 +195,20 @@ def ecrire(relatif, texte):
 
 # ── Les biens ─────────────────────────────────────────────────────
 
+def objets():
+    """La donnée des biens, chaque annonce avec son rang d'ajout (_recent, lu par « Les plus récents ») : comme dans
+    la gestion (app/vues.js), la date d'ajout d'abord, sinon la place dans la donnée ; les biens masqués, rangés à
+    part, passent avant tous les autres."""
+    d = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8"))
+    annonces, masquees = d.get("annonces") or [], d.get("masquees") or []
+    places = [(a.get("ajoutee") or "", i - len(masquees), a) for i, a in enumerate(masquees)] + [(a.get("ajoutee") or "", i, a) for i, a in enumerate(annonces)]
+    for rang, (_, _, a) in enumerate(sorted(places, key=lambda x: (x[0], x[1]))):
+        a["_recent"] = rang
+    return d
+
+
 def biens_du_site():
-    annonces = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8"))["annonces"]
+    annonces = objets()["annonces"]
     if PRINCIPAL:
         # Les biens suisses (et Chamonix) : ni Marbella ni Dubaï. Le mandat
         # confidentiel en est pour sa fiche, mais n'a pas de carte dans la grille.
@@ -206,7 +218,7 @@ def biens_du_site():
 
 def biens_caches():
     """Les biens masqués de ce site (pas les mandats hors marché, qui n'ont jamais de carte, ni les archivés)."""
-    masquees = json.load(open(os.path.join(CONFIG, "myproperties-objets.json"), encoding="utf-8")).get("masquees") or []
+    masquees = objets().get("masquees") or []
     du_site = (lambda a: a["localite_slug"] not in ("marbella", "dubai")) if PRINCIPAL else (lambda a: a["localite_slug"] == DESTINATION)
     return [a for a in masquees if du_site(a) and a.get("photos") and not a.get("prive") and not a.get("archivee")]
 
@@ -259,18 +271,37 @@ def biens_par_photo():
     return len(cartes)
 
 
+# Les chiffres d'une carte (Julien, 14.12.2026 : des cartes presque vides). Le détail au nom exact d'abord ; sinon son
+# autre nom (« Surface de la parcelle » pour le terrain) ; sinon le chiffre clé que la gestion pose pour la fiche
+# (annonce["cles"] : surface, chambres, salles de bains, parkings). Un nombre de pièces ne garde que son chiffre
+# (« 4 chambres et un bureau » → « 4 »).
+AUTRES_NOMS = {"Surface du terrain": ("Surface de la parcelle",)}
+RANG_CLE = {"Surface habitable": 0, "Chambres": 1, "Salles de bains": 2, "Parkings": 3}
+VIDE = ("", "0", "\u2014", "\u2013")
+
+
 def valeur(annonce, cle, langue):
-    """La valeur d'un détail (« Chambres »…), en anglais si la traduction en porte une."""
-    for i, (k, v) in enumerate(annonce["details"]):
-        if k != cle:
-            continue
-        if langue == "en":
-            en = (annonce.get("en", {}).get("details") or [])
-            if i < len(en) and en[i]:
-                v = en[i]
-        v = FICHE.nombre(v).strip()
-        return None if v in ("", "\u2014", "\u2013") else v
-    return None
+    """La valeur d'un chiffre de la carte (« Chambres »…), en anglais si la traduction en porte une, ou None."""
+    def propre(v):
+        v = FICHE.nombre(str(v or "")).strip()
+        if cle != "Surface habitable" and cle != "Surface du terrain":
+            m = re.match(r"\d+", v)
+            v = m.group(0) if m else v
+        return None if v in VIDE else v
+
+    en = annonce.get("en", {}) if langue == "en" else {}
+    for nom in (cle, *AUTRES_NOMS.get(cle, ())):
+        for i, (k, v) in enumerate(annonce["details"]):
+            if k != nom:
+                continue
+            traduits = en.get("details") or []
+            if i < len(traduits) and traduits[i]:
+                v = traduits[i]
+            if (v := propre(v)) is not None:
+                return v
+    rang = RANG_CLE.get(cle)
+    cles = en.get("cles") or annonce.get("cles") or []
+    return propre(cles[rang]) if rang is not None and rang < len(cles) else None
 
 
 def lieu(annonce):

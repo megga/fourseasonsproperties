@@ -505,16 +505,34 @@ body:has(.fm) {
   text-transform: uppercase;
 }
 
-.fm-accroche {
+/* Le lieu sous le titre, avec son repère ; puis l'accroche en texte courant,
+ * en blanc (Julien, 14.12.2026 : elle était en capitales bleues). */
+.fm-lieu2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
   font-weight: 500;
-  font-size: clamp(18px, 1.9vw, 26px);
+  font-size: 15px;
+  letter-spacing: .12em;
   text-transform: uppercase;
+  color: var(--brume);
+}
+
+.fm-lieu2 .fm-ic {
+  flex: none;
+  width: 20px;
+  height: 20px;
   color: var(--bleu);
 }
 
-.fm-lieu2 {
-  font-size: 18px;
-  text-transform: uppercase;
+.fm-accroche {
+  max-width: 62ch;
+  margin-top: 14px;
+  font-size: clamp(16px, 1.25vw, 18px);
+  line-height: 1.65;
+  color: #ffffff;
+  text-wrap: pretty;
 }
 
 .fm-chiffres {

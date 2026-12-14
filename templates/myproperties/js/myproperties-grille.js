@@ -38,6 +38,8 @@
   };
   const TRIS = {
     ordre: par("ordre", 1),
+    // Les plus récents (Greg, 14.12.2026) : le rang d'ajout, posé par scripts/myproperties-site-marbella.py.
+    recent: par("recent", -1),
     "prix-desc": par("prix", -1),
     "prix-asc": par("prix", 1),
     surface: par("surface", -1),
