@@ -2068,7 +2068,7 @@
       "cles": [
         "492 m²",
         "5",
-        "—",
+        "5",
         "2"
       ],
       "details": [
@@ -2123,6 +2123,10 @@
         [
           "Année de construction",
           "2015"
+        ],
+        [
+          "Salles de bains",
+          "5"
         ]
       ],
       "equipements": [
@@ -2221,7 +2225,7 @@
         "cles": [
           "492 m²",
           "5",
-          "—",
+          "5",
           "2"
         ],
         "description": [
@@ -2245,7 +2249,8 @@
           null,
           null,
           null,
-          "2015"
+          "2015",
+          "5"
         ],
         "photos": [
           "The double-height drawing room",
@@ -52062,9 +52067,9 @@
         ]
       ],
       "cles": [
-        "—",
-        "—",
-        "—",
+        "390 m²",
+        "5",
+        "3",
         "—"
       ],
       "details": [
@@ -52075,6 +52080,22 @@
         [
           "Référence",
           "6003"
+        ],
+        [
+          "Chambres",
+          "5"
+        ],
+        [
+          "Salles de bains",
+          "3"
+        ],
+        [
+          "Surface habitable",
+          "390 m²"
+        ],
+        [
+          "Surface du terrain",
+          "1’250 m²"
         ]
       ],
       "equipements": [],
@@ -52140,9 +52161,9 @@
         "adresse": "Mont-Blanc 10, Geneva",
         "accroche": "A unique and rare green haven: an early 20th century mansion in absolute calm, on a 1,250 m² plot.",
         "cles": [
-          "—",
-          "—",
-          "—",
+          "390 m²",
+          "5",
+          "3",
           "—"
         ],
         "description": [
@@ -52171,7 +52192,11 @@
         ],
         "details": [
           null,
-          "6003"
+          "6003",
+          "5",
+          "3",
+          "390 m²",
+          "1,250 m²"
         ],
         "photos": [
           "Renovated villa with large garden and pool in Geneva, photo 1",
@@ -52213,7 +52238,7 @@
       "cles": [
         "85 m²",
         "1",
-        "—",
+        "1",
         "1"
       ],
       "details": [
@@ -52235,6 +52260,10 @@
         ],
         [
           "Parkings",
+          "1"
+        ],
+        [
+          "Salles de bains",
           "1"
         ]
       ],
@@ -52291,7 +52320,7 @@
         "cles": [
           "85 m²",
           "1",
-          "—",
+          "1",
           "1"
         ],
         "description": [
@@ -52308,6 +52337,7 @@
           "Champel",
           "1",
           "85 m²",
+          "1",
           "1"
         ],
         "photos": [
@@ -52344,7 +52374,7 @@
       "cles": [
         "90 m²",
         "1",
-        "—",
+        "1",
         "1"
       ],
       "details": [
@@ -52366,6 +52396,10 @@
         ],
         [
           "Parkings",
+          "1"
+        ],
+        [
+          "Salles de bains",
           "1"
         ]
       ],
@@ -52413,7 +52447,7 @@
         "cles": [
           "90 m²",
           "1",
-          "—",
+          "1",
           "1"
         ],
         "description": [
@@ -52427,6 +52461,7 @@
           "Champel",
           "1",
           "90 m²",
+          "1",
           "1"
         ],
         "photos": [
@@ -53192,7 +53227,7 @@
       "cles": [
         "40 m²",
         "—",
-        "—",
+        "1",
         "1"
       ],
       "details": [
@@ -53210,6 +53245,10 @@
         ],
         [
           "Parkings",
+          "1"
+        ],
+        [
+          "Salles de bains",
           "1"
         ]
       ],
@@ -53266,7 +53305,7 @@
         "cles": [
           "40 m²",
           "—",
-          "—",
+          "1",
           "1"
         ],
         "description": [
@@ -53280,6 +53319,7 @@
           null,
           "Champel",
           "40 m²",
+          "1",
           "1"
         ],
         "photos": [
@@ -54483,7 +54523,7 @@
       ],
       "cles": [
         "363 m²",
-        "—",
+        "4",
         "5",
         "3"
       ],
@@ -54507,6 +54547,10 @@
         [
           "Parkings",
           "3"
+        ],
+        [
+          "Chambres",
+          "4"
         ]
       ],
       "equipements": [
@@ -54726,7 +54770,7 @@
         "accroche": "Seven fully renovated rooms in a secure private residence in Cologny, set in natural surroundings facing the lake.",
         "cles": [
           "363 m²",
-          "—",
+          "4",
           "5",
           "3"
         ],
@@ -54751,7 +54795,8 @@
           "7",
           "5",
           "363 m²",
-          "3"
+          "3",
+          "4"
         ],
         "photos": [
           "Renovated apartment with lake view, photo 1",
@@ -55016,14 +55061,26 @@
       ],
       "cles": [
         "—",
-        "—",
-        "—",
+        "5",
+        "6",
         "—"
       ],
       "details": [
         [
           "Type",
           "Terrain"
+        ],
+        [
+          "Chambres",
+          "5"
+        ],
+        [
+          "Salles de bains",
+          "6"
+        ],
+        [
+          "Surface du terrain",
+          "4’942 m²"
         ]
       ],
       "equipements": [],
@@ -55046,8 +55103,8 @@
         "accroche": "VANDŒUVRES, PRESTIGIOUS VILLA PROJECT WITH VALID BUILDING PERMIT",
         "cles": [
           "—",
-          "—",
-          "—",
+          "5",
+          "6",
           "—"
         ],
         "description": [
@@ -55089,7 +55146,10 @@
           "CHF 26,000,000, plot with building permit in force."
         ],
         "details": [
-          null
+          null,
+          "5",
+          "6",
+          "4,942 m²"
         ],
         "photos": [
           "VANDŒUVRES, PRESTIGIOUS VILLA PROJECT WITH VALID BUILDING PERMIT, photo 1"
@@ -56097,7 +56157,7 @@
       "cles": [
         "400 m²",
         "5",
-        "—",
+        "5",
         "—"
       ],
       "details": [
@@ -56124,6 +56184,10 @@
         [
           "Surface du terrain",
           "1’265 m²"
+        ],
+        [
+          "Salles de bains",
+          "5"
         ]
       ],
       "equipements": [],
@@ -56276,7 +56340,7 @@
         "cles": [
           "400 m²",
           "5",
-          "—",
+          "5",
           "—"
         ],
         "description": [
@@ -56291,7 +56355,8 @@
           "10",
           "5",
           "400 m²",
-          "1,265 m²"
+          "1,265 m²",
+          "5"
         ],
         "photos": [
           "Renovated 1900 Mansion in Champel, photo 3",
@@ -57117,7 +57182,7 @@
       ],
       "cles": [
         "400 m²",
-        "—",
+        "4",
         "4",
         "5"
       ],
@@ -57145,6 +57210,10 @@
         [
           "Parkings",
           "5"
+        ],
+        [
+          "Chambres",
+          "4"
         ]
       ],
       "equipements": [],
@@ -57264,7 +57333,7 @@
         "accroche": "Dating back to 1750 and fully renovated in 2025, this elegant manor house offers over 400 m² of living space across nine rooms, including four bathrooms.",
         "cles": [
           "400 m²",
-          "—",
+          "4",
           "4",
           "5"
         ],
@@ -57289,7 +57358,8 @@
           "4",
           "400 m²",
           "1,500 m²",
-          "5"
+          "5",
+          "4"
         ],
         "photos": [
           "Renovated manor house with pool and garden, photo 7",
@@ -57351,7 +57421,7 @@
       ],
       "cles": [
         "300 m²",
-        "—",
+        "4",
         "3",
         "—"
       ],
@@ -57375,6 +57445,10 @@
         [
           "Surface du terrain",
           "740 m²"
+        ],
+        [
+          "Chambres",
+          "4"
         ]
       ],
       "equipements": [],
@@ -57450,7 +57524,7 @@
         "accroche": "Nestled along a quiet, leafy private lane in the heart of the prestigious residential neighbourhood of Conches, in Chêne-Bougeries, this charming semi-detached villa offers approximately 300 m² of living space across three levels, comprising ten rooms, three bathrooms and a private garden of approximately 740 m².",
         "cles": [
           "300 m²",
-          "—",
+          "4",
           "3",
           "—"
         ],
@@ -57485,7 +57559,8 @@
           "10",
           "3",
           "300 m²",
-          "740 m²"
+          "740 m²",
+          "4"
         ],
         "photos": [
           "Charming semi-detached villa in Conches, photo 1",
