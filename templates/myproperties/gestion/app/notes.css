@@ -343,6 +343,18 @@
 .nf-client .nf-cartes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:6px}
 .nf-client .nf-texte{-webkit-line-clamp:3;white-space:pre-line}
 .nf-client .nf-pied{margin-top:auto}
+/* La carte d'un client et son menu « … » (maquette « Supprimer une note », 14.12.2026) */
+.nf-c{position:relative;display:flex;min-width:0}
+.nf-c .nf-carte{padding-right:44px}
+.nf-plus{position:absolute;top:8px;right:8px;width:32px;height:32px;border:0;border-radius:8px;background:none;color:var(--nuit);display:flex;align-items:center;justify-content:center;opacity:.55;transition:opacity .2s,background .2s}
+.nf-plus:hover,.nf-plus.ouvert,.nf-plus:focus-visible{opacity:1;background:rgba(12,24,54,.07)}
+.nf-menu{position:absolute;top:44px;right:8px;width:200px;box-sizing:border-box;padding:4px;background:var(--blanc);border-radius:12px;box-shadow:0 16px 40px rgba(12,24,54,.2);z-index:6;animation:n-pop .18s ease-out}
+.nf-item{display:flex;align-items:center;width:100%;min-height:40px;box-sizing:border-box;border:0;background:none;border-radius:8px;padding:0 12px;text-align:left;font:inherit;font-size:14px;color:var(--nuit)}
+.nf-item:hover,.nf-item:focus-visible{background:var(--sable)}
+.nf-item.rouge{color:#b42318}
+.nf-sep{height:1px;background:#ece8e1;margin:4px 6px}
+/* Sur l'iPhone : 44 px au doigt */
+@media (max-width:1099px){.nf-plus{top:2px;right:2px;width:44px;height:44px}.nf-menu{top:48px}.nf-item{min-height:44px}}
 /* La feuille « Nouvelle note » de l'iPhone */
 .nf-feuille{height:min(600px,calc(100% - 40px));max-height:none}
 .nf-f-tete{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 8px}
@@ -379,7 +391,7 @@
 @keyframes n-feuille{from{transform:translateY(100%)}}
 @keyframes n-pulse{50%{opacity:.55}}
 @keyframes n-sonne{0%,100%{box-shadow:0 0 0 2px #e0a100,0 10px 28px rgba(138,90,0,.18)}50%{box-shadow:0 0 0 6px rgba(224,161,0,.35),0 10px 28px rgba(138,90,0,.18)}}
-@media (prefers-reduced-motion:reduce){.n-carte,.n-carte-t,.n-pop,.n-feuille,.n-menu,.n-toast,.nav .n-point{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.n-carte,.n-carte-t,.n-pop,.n-feuille,.n-menu,.nf-menu,.n-toast,.nav .n-point{animation:none!important}}
 
 /* ─── Les groupes (étape des groupes), d'après « Bureau, à essayer » et « iPhone, à essayer » du 14.12.2026 ─── */
 /* Les six teintes, dans l'ordre de la base : Bleu, Sable, Vert, Rose, Lavande, Gris. */

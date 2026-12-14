@@ -6,6 +6,15 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.10.5",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "Dans la fiche d’un client, chaque note a son menu « … » : Épingler, Rappel, Supprimer. Supprimer l’efface aussi de Notes. Une note qui parle de deux clients quitte seulement la fiche de celui-ci."],
+      ["Nouveauté", "Dans Notes, une note liée à un client se retire avec « Retirer de Notes » : elle reste dans la fiche du client, avec son rappel WhatsApp."],
+      ["Amélioration", "Les notes de la fiche d’un client se rangent de la plus récente à la plus ancienne, les épinglées d’abord. « Notes de la fiche » n’est plus forcée en tête."],
+    ],
+  },
+  {
     numero: "V2.10.4",
     date: "14 décembre 2026",
     changements: [
