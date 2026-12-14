@@ -209,17 +209,17 @@ console.log("Le champ notes des recherches");
   cas("hors Alix, notes_de est ignoré : la note de la fiche reste de Greg", gVis.status === 200 && fiche(gid).auteur === GREG
     && fiche(gid).texte === "De retour" && fiche(gid).auteur === fVis.auteur && !duClient(gid).some((n) => n.auteur === "visiteur"));
 
-  // 10 000 caractères au plus, refus avant toute écriture.
+  // 100 000 caractères au plus, refus avant toute écriture.
   const nRecherches = () => D1.sqlite.prepare("SELECT count(*) n FROM recherches").get().n;
   const sL = sequence(), rL = nRecherches(), modifieAvant = D1.sqlite.prepare("SELECT modifie FROM recherches WHERE id = ?").get(gid).modifie;
-  const long = "x".repeat(10001);
+  const long = "x".repeat(100001);
   const lg = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { notes: long, suivi: { statut: "suspendue" } } });
   const la = await appel(POST, { methode: "POST", corps: { client: { nom: "Trop long" }, notes: long } });
-  cas("10 001 caractères : 400, ni la recherche ni les notes ne changent", lg.status === 400 && la.status === 400 && /10 000 caractères/.test(lg.corps.erreur)
+  cas("100 001 caractères : 400, ni la recherche ni les notes ne changent", lg.status === 400 && la.status === 400 && /100 000 caractères/.test(lg.corps.erreur)
     && la.corps.erreur === lg.corps.erreur && sequence() === sL && nRecherches() === rL && fiche(gid).texte === "De retour"
     && D1.sqlite.prepare("SELECT modifie, statut FROM recherches WHERE id = ?").get(gid).modifie === modifieAvant);
-  const juste = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { notes: "é".repeat(10000) } });
-  cas("10 000 caractères (accentués) passent, sans coupe", juste.status === 200 && [...fiche(gid).texte].length === 10000 && juste.corps.recherche.notes === "é".repeat(10000)
+  const juste = await appel(`${POST}/${gid}`, { methode: "PUT", entetes: greg, corps: { notes: "é".repeat(100000) } });
+  cas("100 000 caractères (accentués) passent, sans coupe", juste.status === 200 && [...fiche(gid).texte].length === 100000 && juste.corps.recherche.notes === "é".repeat(100000)
     && await sansEcart());
   cas("aucune coupe à 2 000 : 3 000 caractères d'Alix se gardent entiers", (await appel(`${POST}/${aid}`, { methode: "PUT", corps: { notes: "y".repeat(3000) } })).status === 200
     && duClient(aid).some((n) => n.texte === "y".repeat(3000)));
