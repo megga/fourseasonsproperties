@@ -7,7 +7,7 @@
 // L'audio part en PCM 16 kHz par paquets de 100 ms ; ce qui est dit avant l'ouverture attend dans un tampon.
 // Le service rend un texte provisoire (partial_transcript), puis le fige à chaque pause (committed_transcript).
 //
-// Aucune limite de durée (décision 52). Une session dure au plus `duree` secondes : 10 s avant sa fin (4:50 pour 300 s),
+// Aucune limite de durée (décision 52). Une session dure au plus `duree` secondes : 30 s avant sa fin (4:30 pour 300 s),
 // le moteur demande un nouveau jeton, ouvre une seconde session, y passe l'audio dès qu'elle est prête, puis demande à
 // l'ancienne de figer ce qu'elle a entendu avant de la fermer. Le texte des deux sessions reste dans l'ordre ; le
 // minuteur continue. Si le jeton manque, il réessaie toutes les 2 s tant que l'ancienne session vit.
@@ -16,7 +16,8 @@
 // atteint 4 000 caractères, il part au moment d'une pause (un texte figé finit toujours à une pause). Les morceaux
 // partent l'un après l'autre. À l'arrêt, le reste part à son tour (coupé sous 9 000 caractères s'il le faut), et un
 // morceau qui avait échoué est retenté une fois. Si un morceau échoue encore, le moteur attend le choix de Greg :
-// réessayer, garder tel quel, supprimer.
+// réessayer, garder tel quel, supprimer. Le choix vaut pour ce que l'écran montre en gris : tout ce qui suit le premier
+// morceau en échec (les morceaux d'avant restent propres).
 //
 // Le moteur ne garde rien et n'enregistre rien : il dit à l'écran ce qui est propre (texteNet), ce qui ne l'est pas
 // encore (texteGris) et ce qui est provisoire (provisoire). Les dépendances (le micro, le WebSocket, les appels, le
@@ -46,7 +47,9 @@
 
   const TAILLE = 4000; // un morceau remis au propre pendant la dictée (décision 52)
   const MAX_APPEL = 9000; // sous les 10 000 caractères de /dictee/propre
-  const AVANCE = 10; // le relais part 10 s avant la fin d'une session
+  const MAX_OCTETS = 15000; // et sous 15 000 octets UTF-8 par appel
+  const AVANCE = 30; // le relais part 30 s avant la fin d'une session
+  const ATTENTE_MICRO = 15000; // le micro (accord compris) et le réveil du son : 15 s au plus par étape (Safari reste parfois muet)
   const ATTENTE_OUVERTURE = 10000; // une session qui ne démarre pas en 10 s : le service ne répond pas
   const ATTENTE_FIN = 3000; // le texte figé demandé à l'arrêt, attendu 3 s au plus
   const GRACE = 400; // après un texte figé, un provisoire qui suit encore
@@ -57,15 +60,27 @@
     "session_time_limit_exceeded", "input_error", "invalid_request", "chunk_size_exceeded", "insufficient_audio_activity", "transcriber_error"]);
 
   const joindre = (parts) => parts.map((p) => String(p || "").trim()).filter(Boolean).join(" ");
-  // Un texte trop long pour un appel, coupé à une fin de phrase, sinon à un blanc.
-  function couperLong(texte, max = MAX_APPEL) {
+  // La plus longue tête de t sous max caractères et maxOctets octets UTF-8, sans couper une lettre en deux.
+  function borne(t, max, maxOctets) {
+    let i = 0, o = 0;
+    while (i < t.length && i < max) {
+      const c = t.codePointAt(i), n = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4, l = c > 0xffff ? 2 : 1;
+      if (o + n > maxOctets || i + l > max) break;
+      o += n; i += l;
+    }
+    return i;
+  }
+  // Un texte trop long pour un appel (caractères ou octets), coupé à une fin de phrase, sinon à un blanc.
+  function couperLong(texte, max = MAX_APPEL, maxOctets = MAX_OCTETS) {
     const sortie = [];
     let t = texte.trim();
-    while (t.length > max) {
-      const bout = t.slice(0, max);
+    for (;;) {
+      const lim = borne(t, max, maxOctets);
+      if (lim >= t.length) break;
+      const bout = t.slice(0, lim);
       let k = Math.max(bout.lastIndexOf(". "), bout.lastIndexOf("? "), bout.lastIndexOf("! "));
-      k = k > max / 2 ? k + 1 : bout.lastIndexOf(" ");
-      if (k <= 0) k = max;
+      k = k > lim / 2 ? k + 1 : bout.lastIndexOf(" ");
+      if (k <= 0) k = lim;
       sortie.push(t.slice(0, k).trim());
       t = t.slice(k).trim();
     }
@@ -157,7 +172,8 @@
         };
         ws.onclose = () => {
           p.fermee = true;
-          if (!p.prete) { h.annuler(delai); ko(new Error("fermée")); return; }
+          // Une session fermée avant d'être prête (un relais raté) est retirée : elle ne retient plus la découpe.
+          if (!p.prete) { p.retiree = true; h.annuler(delai); ko(new Error("fermée")); return; }
           perdue(g, p);
         };
         ws.onerror = () => {};
@@ -178,9 +194,11 @@
       if (p === courante && etat === "ecoute") finir("coupee");
     }
     // La fin d'une session : elle fige ce qu'elle a entendu (un paquet de silence avec commit), puis se ferme. Ce qui
-    // reste provisoire au bout de l'attente est gardé tel quel : rien ne se perd.
+    // reste provisoire au bout de l'attente est gardé tel quel : rien ne se perd. Une session ne se termine qu'une fois,
+    // même si l'arrêt tombe pendant un relais.
     function terminerPiste(p) {
-      return new Promise((ok) => {
+      if (p.fin) return p.fin;
+      return (p.fin = new Promise((ok) => {
         let grace = null, limite = null;
         const fin = () => {
           h.annuler(grace); h.annuler(limite);
@@ -195,7 +213,7 @@
         p.surPartiel = () => h.annuler(grace);
         envoyerWs(p, paquet(SILENCE, true));
         limite = h.attendre(fin, p.partiel ? ATTENTE_FIN : ATTENTE_FIN / 2);
-      });
+      }));
     }
 
     // Le texte figé part en morceau : pendant la dictée, à 4 000 caractères, quand aucune ancienne session n'est encore
@@ -278,7 +296,7 @@
       etat = "ouverture"; raison = ""; erreur = ""; morceaux = []; debut = null; finLe = null; relais = 0;
       signaler();
       let cap;
-      try { cap = Promise.resolve(o.capteur((pcm) => audio(g, pcm))); } catch (e) { cap = Promise.reject(e); }
+      try { cap = Promise.resolve(o.capteur((pcm) => audio(g, pcm), () => microPerdu(g))); } catch (e) { cap = Promise.reject(e); }
       cap.then(async (c) => {
         if (g !== generation || etat !== "ouverture") { try { c.arreter(); } catch {} return; }
         capteur = c;
@@ -294,7 +312,14 @@
       return true;
     }
 
-    // La fin de l'écoute : par Greg (stop), une coupure (coupee), la page quittée sur l'iPhone (arriere-plan).
+    // Le micro qui s'arrête de lui-même (la piste finie : un autre appareil, un appel) : comme une coupure.
+    function microPerdu(g) {
+      if (g !== generation) return;
+      if (etat === "ecoute") finir("coupee");
+      else if (etat === "ouverture") echouerOuverture(new Error("micro"));
+    }
+    // La fin de l'écoute : par Greg (stop), une coupure (coupee), la page quittée sur l'iPhone (arriere-plan), la note
+    // fermée (fermee).
     async function finir(r) {
       if (etat === "ouverture") { generation++; remettreAZero(); etat = "repos"; signaler(); return; }
       if (etat !== "ecoute") return;
@@ -327,14 +352,17 @@
       await nettoyer();
       if (g === generation) conclure();
     }
+    // Le choix porte sur le texte gris, tout ce qui suit le premier morceau en échec : « Garder tel quel » le pose tel
+    // que dicté (jamais une version propre que Greg n'a pas vue), « Supprimer » le retire en entier (sans trou).
     function garder() {
       if (etat !== "echec") return;
-      morceaux.forEach((m) => { if (m.propre == null) m.propre = m.brut; });
+      const k = prefixe();
+      morceaux.forEach((m, i) => { if (i >= k) m.propre = m.brut; });
       raison = "garde"; etat = "pose"; signaler();
     }
     function supprimer() {
       if (etat !== "echec") return;
-      morceaux = morceaux.filter((m) => m.propre != null);
+      morceaux = morceaux.slice(0, prefixe());
       raison = "supprime"; etat = morceaux.length ? "pose" : "repos"; signaler();
     }
     // Retour au repos après le texte posé (l'écran l'a repris), ou abandon de tout.
@@ -370,29 +398,45 @@
   }
 
   /* Le micro du navigateur : PCM 16 bits, 16 kHz, mono, par paquets de 100 ms (app/dictee-capteur.js). L'AudioContext
-     naît dans le geste de Greg (Safari le veut), avant la demande du micro. */
-  function capteurNavigateur(surAudio) {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(Object.assign(new Error("micro"), { name: "NotSupportedError" }));
+     naît dans le geste de Greg (Safari le veut), avant la demande du micro. Le micro et le réveil du son ont chacun
+     15 s : au-delà, le flux déjà obtenu est arrêté et la dictée revient au repos (« ne répond pas »). Une piste qui
+     s'arrête d'elle-même appelle surFin. d : les doublures des essais (Ctx, mediaDevices, Noeud, attente). */
+  function capteurNavigateur(surAudio, surFin, d = {}) {
+    const g = globalThis, Ctx = d.Ctx || g.AudioContext || g.webkitAudioContext, Noeud = d.Noeud || g.AudioWorkletNode;
+    const md = d.mediaDevices || (g.navigator && g.navigator.mediaDevices), attente = d.attente || ATTENTE_MICRO;
+    if (!Ctx || !md || !md.getUserMedia) return Promise.reject(Object.assign(new Error("micro"), { name: "NotSupportedError" }));
     const ctx = new Ctx();
-    return navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    const arreterFlux = (f) => { try { f.getTracks().forEach((t) => t.stop()); } catch {} };
+    // Une étape bornée : au-delà du délai elle échoue ; ce qu'elle rend trop tard est passé à tard().
+    const borner = (promesse, tard) => new Promise((ok, ko) => {
+      let fini = false;
+      const t = setTimeout(() => { fini = true; ko(Object.assign(new Error("délai"), { name: "TimeoutError" })); }, attente);
+      promesse.then((v) => { if (fini) { if (tard) tard(v); return; } fini = true; clearTimeout(t); ok(v); },
+        (e) => { if (fini) return; fini = true; clearTimeout(t); ko(e); });
+    });
+    const demande = md.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    return borner(demande, arreterFlux)
       .then(async (flux) => {
+        let fin = false;
         try {
-          if (ctx.state === "suspended") await ctx.resume();
+          if (ctx.state === "suspended") await borner(Promise.resolve(ctx.resume()));
           await ctx.audioWorklet.addModule("app/dictee-capteur.js");
           const source = ctx.createMediaStreamSource(flux);
-          const noeud = new AudioWorkletNode(ctx, "dictee-capteur", { processorOptions: { taux: TAUX } });
+          const noeud = new Noeud(ctx, "dictee-capteur", { processorOptions: { taux: TAUX } });
           const muet = ctx.createGain(); muet.gain.value = 0;
           noeud.port.onmessage = (e) => surAudio(new Int16Array(e.data));
           source.connect(noeud); noeud.connect(muet); muet.connect(ctx.destination);
-          return { arreter() { flux.getTracks().forEach((t) => t.stop()); try { noeud.port.onmessage = null; source.disconnect(); } catch {} ctx.close().catch(() => {}); } };
+          const pistes = flux.getAudioTracks ? flux.getAudioTracks() : flux.getTracks();
+          pistes.forEach((t) => t.addEventListener("ended", () => { if (!fin && surFin) { fin = true; surFin(); } }));
+          return { arreter() { fin = true; arreterFlux(flux); try { noeud.port.onmessage = null; source.disconnect(); } catch {} ctx.close().catch(() => {}); } };
         } catch (e) {
-          flux.getTracks().forEach((t) => t.stop());
+          fin = true;
+          arreterFlux(flux);
           throw e;
         }
       })
-      .catch((e) => { ctx.close().catch(() => {}); throw e; });
+      .catch((e) => { Promise.resolve(ctx.close()).catch(() => {}); throw e; });
   }
 
-  globalThis.Dictee = { creer, capteurNavigateur, minuteur, couperLong, TEXTES, TAILLE };
+  globalThis.Dictee = { creer, capteurNavigateur, minuteur, couperLong, TEXTES, TAILLE, MAX_OCTETS };
 })();

@@ -1,5 +1,5 @@
 // Le moteur de la dictée en direct (app/dictee.js, étape 6 de l'espace Notes), sans navigateur : un faux micro, un faux
-// WebSocket et un faux temps. Le minuteur, le relais des sessions vers 4:50 sans perte, la découpe en morceaux à une
+// WebSocket et un faux temps. Le minuteur, le relais des sessions vers 4:30 sans perte, la découpe en morceaux à une
 // pause, la mise au propre et son échec, le choix de Greg, le refus du micro et les erreurs du service.
 //
 // node tests/gestion-dictee-moteur.test.mjs (lancé par npm test)
@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "app", "dictee.js")));
-const { creer, minuteur, couperLong, TEXTES } = globalThis.Dictee;
+const { creer, minuteur, couperLong, capteurNavigateur, TEXTES } = globalThis.Dictee;
 
 let ok = 0, ko = 0;
 function cas(nom, vrai) { if (vrai) { ok++; console.log("  ok   " + nom); } else { ko++; console.log("  ÉCHEC " + nom); } }
@@ -62,9 +62,9 @@ function banc({ duree = 300, refus = null, ouvertures = [], propre = null } = {}
   b.moteur = creer({
     horloge: temps,
     WebSocket: FauxWS,
-    capteur: (surAudio) => {
+    capteur: (surAudio, surFin) => {
       if (refus) return Promise.reject(Object.assign(new Error("refus"), { name: refus }));
-      b.capte = surAudio;
+      b.capte = surAudio; b.finMicro = surFin;
       return Promise.resolve({ arreter() { b.arrete++; } });
     },
     ouvrir: async () => {
@@ -147,6 +147,13 @@ console.log("La découpe en morceaux, à une pause");
   cas("le morceau suivant part au passage des 4 000 suivants", b.nettoyes.length === 2 && b.nettoyes[1].startsWith("Phrase 5") && b.nettoyes[1].endsWith("x".repeat(1000)));
   cas("chaque appel reste sous 10 000 caractères", b.nettoyes.every((t) => t.length < 10000));
   cas("couperLong coupe à une fin de phrase, sous la borne", couperLong(("Une phrase assez longue. ").repeat(800)).every((t) => t.length <= 9000 && t.endsWith(".")));
+  const lourd = ("Prix : €€€€€€€€€€€€€€€€€€€€ 🏠🏠🏠 à Genève. ").repeat(900), bouts = couperLong(lourd);
+  cas("couperLong reste aussi sous 15 000 octets UTF-8, sans couper une lettre, sans rien perdre", bouts.length > 1 && bouts.every((t) => Buffer.byteLength(t) <= 15000 && t.length <= 9000 && Buffer.from(t).toString() === t && t.endsWith(".")) && bouts.join(" ") === lourd.trim());
+}
+{
+  const b = await aEcoute();
+  prises[0].fige("€".repeat(6000)); await videTout();
+  cas("un morceau dicté en lettres lourdes part en appels sous 15 000 octets", b.nettoyes.length >= 1 && b.nettoyes.every((t) => Buffer.byteLength(t) <= 15000));
 }
 {
   // Les morceaux partent l'un après l'autre : le second attend le premier.
@@ -161,15 +168,15 @@ console.log("La découpe en morceaux, à une pause");
   cas("le second part après le premier, et le net garde l'ordre", b.nettoyes.length === 2 && b.moteur.texteNet() === "propre A propre B");
 }
 
-console.log("Le relais vers 4:50, sans coupure ni perte");
+console.log("Le relais vers 4:30, sans coupure ni perte");
 {
   const b = await aEcoute();
   b.parler(10);
   prises[0].fige("Début de la dictée.");
-  await b.temps.avancer(289_000);
-  cas("rien avant 4:50", b.sessions === 1 && prises.length === 1);
+  await b.temps.avancer(269_000);
+  cas("rien avant 4:30", b.sessions === 1 && prises.length === 1);
   await b.temps.avancer(1_000);
-  cas("à 4:50, un nouveau jeton et une seconde session", b.sessions === 2 && prises.length === 2 && prises[1].adresse.endsWith("token=j2"));
+  cas("à 4:30, un nouveau jeton et une seconde session", b.sessions === 2 && prises.length === 2 && prises[1].adresse.endsWith("token=j2"));
   prises[0].partiel("la fin de la");
   b.parler(4);
   cas("tant que la seconde n'a pas démarré, l'audio va à la première", prises[0].audio().length === 14 && prises[1].recus.length === 0);
@@ -184,19 +191,19 @@ console.log("Le relais vers 4:50, sans coupure ni perte");
   await b.temps.avancer(500);
   cas("la première se ferme après avoir figé son reste", prises[0].ferme && !prises[1].ferme);
   cas("le texte des deux sessions reste dans l'ordre", b.moteur.texteGris() === "Début de la dictée. la fin de la phrase. Et la suite dans la seconde.");
-  cas("l'écoute continue, le minuteur aussi", b.moteur.etat === "ecoute" && b.moteur.minuteur() === "4:50" && b.moteur.relais === 1);
-  await b.temps.avancer(290_000);
-  cas("la seconde session prend son propre relais à 4:50 de sa vie", b.sessions === 3 && prises.length === 3);
+  cas("l'écoute continue, le minuteur aussi", b.moteur.etat === "ecoute" && b.moteur.minuteur() === "4:30" && b.moteur.relais === 1);
+  await b.temps.avancer(270_000);
+  cas("la seconde session prend son propre relais à 4:30 de sa vie", b.sessions === 3 && prises.length === 3);
   prises[2].demarrer(); await videTout();
   await b.temps.avancer(3_000);
-  cas("la session sans reste à figer se ferme aussi", prises[1].ferme && b.moteur.minuteur() === "9:43");
-  for (let k = 0; k < 4; k++) { await b.temps.avancer(290_000); prises[prises.length - 1].demarrer(); await videTout(); }
-  cas("une heure de plus, toujours en écoute, sans limite", b.moteur.etat === "ecoute" && b.moteur.relais === 6 && /^29:/.test(b.moteur.minuteur()));
+  cas("la session sans reste à figer se ferme aussi", prises[1].ferme && b.moteur.minuteur() === "9:03");
+  for (let k = 0; k < 4; k++) { await b.temps.avancer(270_000); prises[prises.length - 1].demarrer(); await videTout(); }
+  cas("une heure de plus, toujours en écoute, sans limite", b.moteur.etat === "ecoute" && b.moteur.relais === 6 && /^27:/.test(b.moteur.minuteur()));
 }
 {
   // La première ne répond jamais à la demande de figer : son provisoire est gardé.
   const b = await aEcoute();
-  await b.temps.avancer(290_000);
+  await b.temps.avancer(270_000);
   prises[0].partiel("mot en suspens");
   prises[1].demarrer(); await videTout();
   await b.temps.avancer(3_000);
@@ -206,7 +213,7 @@ console.log("Le relais vers 4:50, sans coupure ni perte");
   // Le jeton du relais refusé (429), puis accordé.
   const b = await aEcoute();
   b.ouvertures.push(Object.assign(new Error("trop"), { statut: 429 }));
-  await b.temps.avancer(290_000);
+  await b.temps.avancer(270_000);
   cas("le jeton du relais refusé : l'écoute continue sur la première session", b.sessions === 2 && prises.length === 1 && b.moteur.etat === "ecoute");
   await b.temps.avancer(2_000);
   cas("nouvel essai 2 s plus tard, la seconde session s'ouvre", b.sessions === 3 && prises.length === 2);
@@ -214,11 +221,27 @@ console.log("Le relais vers 4:50, sans coupure ni perte");
 {
   // La seconde session s'ouvre mal : l'écoute continue, un nouvel essai suit.
   const b = await aEcoute();
-  await b.temps.avancer(290_000);
+  await b.temps.avancer(270_000);
   prises[1].couper(); await videTout();
   cas("une seconde session fermée avant de démarrer ne coupe pas l'écoute", b.moteur.etat === "ecoute" && !prises[0].ferme);
   await b.temps.avancer(2_000);
   cas("et le relais repart", prises.length === 3);
+  prises[2].demarrer(); await videTout();
+  await b.temps.avancer(3_000);
+  prises[2].fige("R".repeat(4100)); await videTout();
+  cas("après un relais raté puis réussi, un morceau de 4 000 caractères part encore pendant la dictée", b.nettoyes.length === 1 && b.nettoyes[0] === "R".repeat(4100) && b.moteur.etat === "ecoute");
+}
+{
+  // L'arrêt tombe pendant le relais : l'ancienne session n'est terminée qu'une fois.
+  const b = await aEcoute();
+  await b.temps.avancer(270_000);
+  prises[0].partiel("la fin");
+  prises[1].demarrer(); await videTout();
+  b.moteur.arreter(); await videTout();
+  cas("un arrêt pendant le relais ne demande qu'une fois à l'ancienne session de figer", prises[0].commits().length === 1 && prises[1].commits().length === 1);
+  prises[0].fige("la fin de la phrase."); prises[1].fige("Et la suite.");
+  await b.temps.avancer(4_000);
+  cas("…et le texte des deux sessions se pose, dans l'ordre", b.moteur.etat === "pose" && b.nettoyes.length === 1 && b.nettoyes[0] === "la fin de la phrase. Et la suite.");
 }
 
 console.log("L'arrêt et la mise au propre");
@@ -269,6 +292,23 @@ console.log("L'échec de la mise au propre : rien d'enregistré avant le choix")
   b.moteur.arreter(); await b.temps.avancer(2_000);
   b.moteur.supprimer();
   cas("Supprimer : retour au repos, rien ne reste", b.moteur.etat === "repos" && b.moteur.texteFinal() === "");
+}
+{
+  // A propre, B en échec, C propre : le choix porte sur ce que l'écran montre en gris, B et C.
+  const A = "A".repeat(4100), B = "B".repeat(4100), C = "C".repeat(4100);
+  const abc = async () => {
+    const b = await aEcoute({ propre: (t) => { if (t.startsWith("B")) throw new Error("502"); return "P" + t[0]; } });
+    for (const t of [A, B, C]) { prises[0].fige(t); await videTout(); }
+    b.moteur.arreter(); await b.temps.avancer(2_000);
+    return b;
+  };
+  let b = await abc();
+  cas("A propre, B en échec, C propre : A propre à l'écran, B et C en gris", b.moteur.etat === "echec" && b.moteur.texteNet() === "PA" && b.moteur.texteGris() === B + " " + C);
+  b.moteur.garder();
+  cas("Garder tel quel : A propre, puis B et C tels que dictés (jamais le C propre jamais vu)", b.moteur.etat === "pose" && b.moteur.texteFinal() === "PA " + B + " " + C);
+  b = await abc();
+  b.moteur.supprimer();
+  cas("Supprimer : B et C retirés ensemble, A reste propre, pas de trou", b.moteur.etat === "pose" && b.moteur.raison === "supprime" && b.moteur.texteFinal() === "PA");
 }
 {
   // Un morceau en échec pendant la dictée est retenté à l'arrêt ; les morceaux propres d'avant restent.
@@ -340,6 +380,54 @@ console.log("Le micro refusé, et les erreurs du service");
   b.moteur.couper("arriere-plan"); await videTout();
   prises[0].demarrer(); await videTout();
   cas("quitter pendant l'ouverture abandonne, sans écouter", b.moteur.etat === "repos" && b.moteur.erreur === "" && prises[0].ferme);
+}
+
+{
+  const b = await aEcoute();
+  prises[0].fige("Dicté avant la fin du micro.");
+  b.finMicro(); await b.temps.avancer(2_000);
+  cas("la piste du micro qui s'arrête : la dictée s'arrête comme une coupure, le texte est gardé", b.moteur.etat === "pose" && b.moteur.raison === "coupee" && b.moteur.texteFinal() === "P[Dicté avant la fin du micro.]" && prises[0].ferme);
+}
+{
+  const b = banc({ refus: "TimeoutError" });
+  b.moteur.demarrer(); await videTout();
+  cas("le micro qui ne répond pas (délai) : repos, erreur « panne »", b.moteur.etat === "repos" && b.moteur.erreur === "panne" && b.sessions === 0);
+}
+
+console.log("Le micro du navigateur (Safari muet, piste arrêtée)");
+{
+  // Des doublures du navigateur : le micro, l'AudioContext, le nœud. attente : 30 ms au lieu de 15 s.
+  function fauxSon({ micro = "ok", reveil = "ok" } = {}) {
+    const f = { pistes: [], ctx: null, tard: null };
+    const flux = () => { const t = { arretee: false, ecoute: {}, stop() { this.arretee = true; }, addEventListener(n, g) { this.ecoute[n] = g; } }; f.pistes.push(t); return { getTracks: () => [t], getAudioTracks: () => [t] }; };
+    const mediaDevices = { getUserMedia: () => (micro === "muet" ? new Promise((r) => { f.tard = () => r(flux()); }) : Promise.resolve(flux())) };
+    class Ctx {
+      constructor() { this.state = "suspended"; this.ferme = false; this.audioWorklet = { addModule: async () => {} }; this.destination = {}; f.ctx = this; }
+      resume() { if (reveil === "muet") return new Promise(() => {}); this.state = "running"; return Promise.resolve(); }
+      close() { this.ferme = true; return Promise.resolve(); }
+      createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+      createGain() { return { gain: {}, connect() {} }; }
+    }
+    class Noeud { constructor() { this.port = {}; } connect() {} }
+    f.d = { Ctx, mediaDevices, Noeud, attente: 30 };
+    return f;
+  }
+  const issue = (p) => Promise.race([p.then((v) => ({ ok: v }), (e) => ({ ko: e })), new Promise((r) => setTimeout(() => r({ pend: true }), 500))]);
+  let f = fauxSon({ micro: "muet" });
+  let r = await issue(capteurNavigateur(() => {}, null, f.d));
+  cas("le micro qui ne répond pas : échec « délai » à son terme, le son refermé", !!(r.ko && r.ko.name === "TimeoutError" && f.ctx.ferme));
+  f.tard(); await videTout();
+  cas("…et le flux obtenu trop tard est arrêté aussitôt", f.pistes.length === 1 && f.pistes[0].arretee);
+  f = fauxSon({ reveil: "muet" });
+  r = await issue(capteurNavigateur(() => {}, null, f.d));
+  cas("le son qui ne se réveille pas (resume) : échec « délai », le flux déjà obtenu arrêté", !!(r.ko && r.ko.name === "TimeoutError" && f.pistes[0].arretee && f.ctx.ferme));
+  f = fauxSon();
+  let fins = 0;
+  r = await issue(capteurNavigateur(() => {}, () => fins++, f.d));
+  if (r.ok) { f.pistes[0].ecoute.ended && f.pistes[0].ecoute.ended(); f.pistes[0].ecoute.ended && f.pistes[0].ecoute.ended(); }
+  cas("la piste du micro qui s'arrête prévient le moteur, une fois", !!r.ok && fins === 1);
+  if (r.ok) r.ok.arreter();
+  cas("arrêter : la piste s'arrête, le son se referme", f.pistes[0].arretee && f.ctx.ferme);
 }
 
 console.log("Les textes");

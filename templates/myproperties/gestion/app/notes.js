@@ -248,6 +248,7 @@
   function terminer(sansDessin) {
     const ed = NOTES.ed;
     if (!ed) return;
+    fermerDictee(ed);
     NOTES.ed = null; NOTES.mention = null;
     if (ed.id === "neuve" && !composer(ed).trim()) { if (NOTES.choix === "neuve") NOTES.choix = null; }
     else envoyer(ed, true);
@@ -1113,9 +1114,10 @@
   let minuteurN, annulerN = null;
   // duree : 8 s pour les gestes des groupes (contrat de l'étape des groupes), 6 s pour les autres gestes annulables.
   // libelle : le bouton du toast, « Annuler » par défaut (« Reprendre » pour la dictée).
-  function toastN(texte, annuler, duree, libelle) {
+  function toastN(texte, annuler, duree, libelle, classe) {
     let e = document.getElementById("n-toast");
-    if (!e) { e = document.createElement("div"); e.id = "n-toast"; e.className = "n-toast"; e.setAttribute("role", "status"); document.body.append(e); }
+    if (!e) { e = document.createElement("div"); e.id = "n-toast"; e.setAttribute("role", "status"); document.body.append(e); }
+    e.className = "n-toast" + (classe ? " " + classe : "");
     const nouveau = e.hidden !== false;
     annulerN = annuler || null;
     e.innerHTML = `<span>${esc(texte)}</span>${annuler ? `<button type="button" data-a="n-toast-annuler">${esc(libelle || "Annuler")}</button>` : ""}`;
@@ -1135,7 +1137,7 @@
      propre). Tant que la dictée écoute, met au propre ou attend un choix, la note reste ouverte : un geste ailleurs
      arrête l'écoute, sans rien faire d'autre. */
   const DT = window.Dictee ? Dictee.TEXTES : {};
-  const DI = { ed: null, avant: "", apres: "", sepA: "", sepB: "", bloque: false, vu: "repos", tic: null };
+  const DI = { ed: null, avant: "", apres: "", sepA: "", sepB: "", bloque: false, vu: "repos", tic: null, toast: null };
   const moteur = window.Dictee && window.WebSocket ? Dictee.creer({
     ouvrir: () => API.dictee(),
     propre: (texte) => API.dicteePropre(texte).then((r) => r.texte),
@@ -1212,6 +1214,8 @@
       if (curseur != null && !telephone()) { t.focus({ preventScroll: true }); t.setSelectionRange(curseur, curseur); }
     }
     if (curseur != null) ed.curseur = curseur;
+    // Une note fermée pendant la dictée : l'écran montre déjà une autre note, il n'a rien à reprendre.
+    if (NOTES.ed !== ed) return;
     document.querySelectorAll(".n-dictee-place, .n-dictee-haut, .n-dictee-puce").forEach((p) => { p.innerHTML = ""; });
     document.querySelectorAll("[data-dictee-micro]").forEach((b) => { b.outerHTML = microHtml(ed.id, telephone()); });
   }
@@ -1226,6 +1230,8 @@
     DI.vu = e;
     if (!ed) return;
     if (e === "ecoute") DI.bloque = false;
+    // La note est fermée et la mise au propre a échoué : personne ne peut choisir, le texte dicté est gardé tel quel.
+    if (e === "echec" && NOTES.ed !== ed) { moteur.garder(); return; }
     if (e === "pose") return poserDictee();
     if (e === "repos" && avant !== "repos") {
       const erreur = moteur.erreur;
@@ -1248,19 +1254,23 @@
     moteur.oublier(); DI.vu = "repos"; DI.ed = null;
     rendreChamp(ed, fin);
     envoyer(ed);
-    if (raison === "stop") toastN(DT.pose, () => annulerDictee(g), 8000);
+    // La note fermée entre-temps : le texte part, sans toast (ni « Annuler » ni « Reprendre » n'auraient de note).
+    if (NOTES.ed !== ed) return;
+    if (raison === "stop") toastN(DT.pose, (DI.toast = () => annulerDictee(g)), 8000, "", "n-toast-d");
     else if (raison === "coupee" || raison === "arriere-plan") {
-      const montrer = () => toastN(raison === "coupee" ? DT.coupee : DT.arrierePlan, () => reprendreDictee(ed, fin), 8000, DT.reprendre);
+      const montrer = () => { if (NOTES.ed === ed) toastN(raison === "coupee" ? DT.coupee : DT.arrierePlan, (DI.toast = () => reprendreDictee(ed, fin)), 8000, DT.reprendre, "n-toast-d"); };
       if (document.visibilityState === "hidden") document.addEventListener("visibilitychange", function une() { if (document.visibilityState !== "visible") return; document.removeEventListener("visibilitychange", une); montrer(); });
       else montrer();
     }
   }
-  // « Annuler » : le texte dicté tel quel à la place du texte remis au propre, s'il est encore là.
+  // « Annuler » : le texte dicté tel quel à la place du texte remis au propre, là où il a été posé, s'il y est encore,
+  // et seulement dans l'écriture encore ouverte.
   function annulerDictee(g) {
-    const ed = g.ed, propre = g.avant + regionD(g.final, g.sepA, g.sepB) + g.apres;
-    if (ed.corps === propre) ed.corps = g.avant + regionD(g.brut, g.sepA, g.sepB) + g.apres;
-    else if (g.final && ed.corps.includes(g.final)) ed.corps = ed.corps.replace(g.final, g.brut);
-    else return;
+    const ed = g.ed;
+    if (NOTES.ed !== ed || !g.final) return;
+    const k = g.avant.length + g.sepA.length;
+    if (ed.corps.slice(k, k + g.final.length) !== g.final) return;
+    ed.corps = ed.corps.slice(0, k) + g.brut + ed.corps.slice(k + g.final.length);
     const t = NOTES.ed === ed && document.getElementById("n-texte");
     if (t) { t.value = ed.corps; ajuster(t); }
     envoyer(ed);
@@ -1272,6 +1282,9 @@
   }
   function lancerDictee(id) {
     if (!moteur || moteur.occupe) return;
+    // Le toast d'une dictée précédente (« Annuler », « Reprendre ») s'en va : il viserait un texte qui va bouger.
+    if (DI.toast && annulerN === DI.toast) cacherToastN();
+    DI.toast = null;
     if (telephone()) {
       const ed = NOTES.ed;
       if (!ed || !NOTES.ouverte) return;
@@ -1297,9 +1310,11 @@
 
   // Un geste ailleurs pendant la dictée : l'écoute s'arrête, la note reste ouverte. Les gestes de la dictée, et ceux
   // de la note elle-même, passent.
-  const gesteDictee = (b) => /^n-dict/.test(b.dataset.a) || b.dataset.a === "n-toast-annuler" || (["n-choisir", "n-editer-carte"].includes(b.dataset.a) && DI.ed && b.dataset.v === DI.ed.id);
+  const gesteDictee = (b) => /^n-dict/.test(b.dataset.a) || (["n-choisir", "n-editer-carte"].includes(b.dataset.a) && DI.ed && b.dataset.v === DI.ed.id);
+  // Le filet ne tient que la note de la dictée, et seulement tant qu'elle est ouverte.
+  const filetD = () => !!(moteur && moteur.occupe && DI.ed && DI.ed === NOTES.ed);
   for (const type of ["click", "dblclick"]) document.addEventListener(type, (e) => {
-    if (!moteur || !moteur.occupe) return;
+    if (!filetD()) return;
     const b = e.target.closest && e.target.closest("[data-a]");
     if (type === "click" && (!b || gesteDictee(b))) return;
     if (type === "dblclick" && e.target.closest && e.target.closest(".n-dictee-vue, .n-texte-champ")) return;
@@ -1307,10 +1322,18 @@
     if (moteur.etat === "ecoute" || moteur.etat === "ouverture") moteur.arreter();
   }, true);
   document.addEventListener("keydown", (e) => {
-    if (!moteur || !moteur.occupe || e.key !== "Escape") return;
+    if (!filetD() || e.key !== "Escape") return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (moteur.etat === "ecoute" || moteur.etat === "ouverture") moteur.arreter();
   }, true);
+  // La note fermée pendant la dictée (la fenêtre qui passe sous 1 099 px, une autre vue) : rien ne reste orphelin.
+  // Pendant l'écoute, la dictée s'arrête (micro et session fermés) et le texte dicté est gardé, comme une coupure ; en
+  // échec, il est gardé tel quel ; pendant la mise au propre, elle finit et se pose dans la note fermée.
+  function fermerDictee(ed) {
+    if (!moteur || DI.ed !== ed || !moteur.occupe) return;
+    if (moteur.etat === "ecoute" || moteur.etat === "ouverture") moteur.couper("fermee");
+    else if (moteur.etat === "echec") moteur.garder();
+  }
   // L'iPhone qui quitte la gestion coupe le micro : la dictée s'arrête et le texte dicté est gardé.
   const quitter = () => { if (moteur && telephone() && (moteur.etat === "ecoute" || moteur.etat === "ouverture")) moteur.couper("arriere-plan"); };
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") quitter(); });

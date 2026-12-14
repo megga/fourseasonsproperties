@@ -533,4 +533,6 @@ body.n-glisse-en-cours,body.n-glisse-en-cours *{user-select:none;-webkit-user-se
 .n-choix{height:36px;padding:0 14px;border:1px solid #d9d3c9;border-radius:10px;background:var(--blanc);font-size:13px;color:var(--nuit);white-space:nowrap}
 .n-choix.fort{background:var(--nuit);border-color:var(--nuit);color:var(--blanc)}
 .n-page .n-choix{height:44px}
+/* Sur l'iPhone, « Annuler » et « Reprendre » des toasts de la dictée : 44 px de haut au moins. */
+@media (max-width:1099px){.n-toast-d{padding-block:4px}.n-toast-d button{min-height:44px;padding-inline:12px}}
 @media (prefers-reduced-motion:reduce){.n-tourne{animation:none}}
