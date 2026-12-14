@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.10.4",
+    date: "14 décembre 2026",
+    changements: [
+      ["Amélioration", "Vous n’êtes plus déconnecté après 15 minutes sans activité : la gestion reste ouverte jusqu’à ce que vous cliquiez sur « Déconnexion »."],
+    ],
+  },
+  {
     numero: "V2.10.3",
     date: "14 décembre 2026",
     changements: [
