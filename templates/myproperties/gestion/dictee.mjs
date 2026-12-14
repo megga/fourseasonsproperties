@@ -176,18 +176,19 @@ export function terme(t) {
 }
 
 /** Les termes dans l'ordre donné, chacun une fois (casse et accents confondus), dans les bornes de la liste. Un
- *  candidat est un terme, ou une liste de variantes dont la première qui tient est gardée. */
-export function borner(candidats) {
-  const vus = new Set();
+ *  candidat est un terme, ou une liste de variantes dont la première qui tient est gardée. `mots` et `caracteres` :
+ *  les bornes de cette part ; `deja` : les termes déjà pris ailleurs, qui ne reviennent pas. */
+export function borner(candidats, { mots = MAX_MOTS, caracteres = MAX_CARACTERES_MOTS, deja = [] } = {}) {
+  const vus = new Set(deja.map(cleDe));
   const garde = [];
   let total = 0;
   for (const c of candidats) {
-    if (garde.length >= MAX_MOTS) break;
+    if (garde.length >= mots) break;
     const t = (Array.isArray(c) ? c : [c]).map(terme).find(Boolean);
     if (!t) continue;
-    const cle = plat(t);
+    const cle = cleDe(t);
     const n = [...t].length;
-    if (!cle || vus.has(cle) || total + n > MAX_CARACTERES_MOTS) continue;
+    if (!cle || vus.has(cle) || total + n > caracteres) continue;
     vus.add(cle);
     garde.push(t);
     total += n;
@@ -195,16 +196,25 @@ export function borner(candidats) {
   return garde;
 }
 
+// Le doublon se juge sans casse ni accents ; un nom sans lettre latine (cyrillique, arabe), en minuscules.
+const cleDe = (t) => plat(t) || String(t).toLowerCase();
+const longueur = (termes) => termes.reduce((n, t) => n + [...t].length, 0);
+// La part réservée aux communes (Julien, 14.12.2026) : un tiers de la liste ; ce qu'elles ne prennent pas va aux clients,
+// et ce que les clients laissent revient aux communes.
+const PART_COMMUNES = { mots: Math.floor(MAX_MOTS / 3), caracteres: Math.floor(MAX_CARACTERES_MOTS / 3) };
+
 /** Les mots-clés du courtier connecté : ses clients, les communes de ses biens, celles de ses recherches. */
 export async function motsCles(env, config, session, github) {
   const borne = (p) => { let t; return Promise.race([p, new Promise((ok) => { t = setTimeout(ok, DELAI_MOTS, []); })]).finally(() => clearTimeout(t)); };
   const [recherches, communesBiens] = await Promise.all([borne(recherchesDe(env, session.courtier)), borne(communesDesBiens(config, github, session.courtier))]);
-  return borner([
-    // « Prénom Nom », ou le nom seul si le tout ne tient pas dans un terme.
-    ...recherches.map((r) => [`${r.prenom || ""} ${r.nom || ""}`, r.nom || ""]),
-    ...communesBiens,
-    ...recherches.flatMap((r) => r.communes),
-  ]);
+  // « Prénom Nom », ou le nom seul si le tout ne tient pas dans un terme.
+  const clients = recherches.map((r) => [`${r.prenom || ""} ${r.nom || ""}`, r.nom || ""]);
+  const communes = [...communesBiens, ...recherches.flatMap((r) => r.communes)];
+  const reste = (pris) => ({ mots: MAX_MOTS - pris.length, caracteres: MAX_CARACTERES_MOTS - longueur(pris), deja: pris });
+  const part = borner(communes, PART_COMMUNES);
+  const noms = borner(clients, reste(part));
+  const suite = borner(communes, reste([...part, ...noms]));
+  return [...noms, ...part, ...suite];
 }
 
 // Les recherches du courtier, la plus récemment changée d'abord : une lecture, sans créer de table ni reprendre R2

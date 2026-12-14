@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 const GESTION = path.join(RACINE, "templates", "myproperties", "gestion");
-const { dicteeRoute, relevantDeLaDictee, borner, oublierBiens, MAX_MOTS, MAX_CARACTERES_MOTS } = await import(pathToFileURL(path.join(GESTION, "dictee.mjs")));
+const { dicteeRoute, relevantDeLaDictee, borner, motsCles, oublierBiens, MAX_MOTS, MAX_CARACTERES_MOTS } = await import(pathToFileURL(path.join(GESTION, "dictee.mjs")));
 const { base, oublierBase } = await import(pathToFileURL(path.join(GESTION, "recherches-d1.mjs")));
 const { CHEMIN_DONNEES } = await import(pathToFileURL(path.join(GESTION, "depot.mjs")));
 const { fauxD1, fauxGithub } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
@@ -119,6 +119,13 @@ cas(`bornés : ${MAX_MOTS} au plus, ${MAX_CARACTERES_MOTS} caractères en tout, 
 const cent = borner(Array.from({ length: 300 }, (_, i) => `m${i}`));
 cas("100 termes au plus même courts", cent.length === 100 && cent[0] === "m0");
 cas("un terme trop long est sauté, le suivant gardé", JSON.stringify(borner(["x".repeat(51), "un deux trois quatre cinq six", "ok"])) === '["ok"]');
+cas("un nom sans lettre latine est gardé, ses doublons retirés", JSON.stringify(borner(["Иван Петров", "иван петров", "محمد علي"])) === '["Иван Петров","محمد علي"]');
+// Un tiers de la liste réservé aux communes (Julien, 14.12.2026) : 150 clients ne les chassent plus.
+for (let k = 0; k < 150; k++) poser("zoe-part", `Prénom${k}`, `Nom${k}`, [`Commune${k}`]);
+const part = await motsCles({ RECHERCHES: D1 }, CONFIG, { courtier: "zoe-part", role: "courtier" }, github);
+const nbCommunes = part.filter((m) => m.startsWith("Commune")).length;
+cas("150 clients : un tiers de communes garde sa place, les bornes tiennent",
+  nbCommunes >= 30 && part.length <= MAX_MOTS && [...part.join("")].length <= MAX_CARACTERES_MOTS && part.some((m) => m.startsWith("Prénom")));
 
 // Sans base, ou le dépôt en panne : moins de mots, jamais une erreur ; une panne n'est pas gardée.
 r = await dicter(GREG, socle(), ENV_SOCLE);
