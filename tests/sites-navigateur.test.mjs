@@ -469,7 +469,7 @@ try {
         const barre = document.querySelector(".mb-barre");
         const cartes = [...document.querySelectorAll(".mb-carte")].filter((x) => !x.hidden);
         // Le cadenas comme le pose js/myproperties-cadenas.js, et un blanc dans une liste de chiffres vide.
-        for (const x of cartes) { const k = document.createElement("button"); k.className = "mb-cadenas"; x.append(k); }
+        for (const x of cartes) { const k = document.createElement("button"); k.className = "mb-cadenas"; x.append(k); x.classList.add("mb-avec-cadenas"); }
         grille.classList.add("mb-cadenas-pose");
         for (const ul of grille.querySelectorAll(".mb-chiffres")) if (!ul.children.length) ul.append("\n ");
         window.scrollTo(0, cartes[0].getBoundingClientRect().top + scrollY - barre.getBoundingClientRect().height);
@@ -624,7 +624,8 @@ try {
 
   // Les biens par accès (Greg, 09.12.2026) : une carte que rien n'ouvre pour la personne (data-bloque="", posé par le
   // worker avec aria-disabled et tabindex="-1") n'a pas de cadenas atteignable au clavier ; celle qui s'ouvre par le
-  // mot de passe du bien (data-bloque="mdp") et une carte ouverte gardent le leur.
+  // mot de passe du bien (data-bloque="mdp") garde le leur. Une carte ouverte n'a pas de cadenas pour un visiteur
+  // (Julien, 14.12.2026) : seul un bien fermé en porte un.
   {
     const contexte = await navigateur.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await contexte.newPage();
@@ -645,8 +646,9 @@ try {
     }
     cas("une carte que rien n'ouvre : ni elle ni son cadenas « Réservé » ne prennent le focus", o[0].carte === -1 && o[0].cadenas === -1 && o[0].libelle === "Réservé"
       && !parcours.some((x) => x.startsWith("property/~")), { o, parcours });
-    cas("la carte qui s'ouvre par mot de passe, et la carte ouverte, gardent leur cadenas au clavier", o[1].cadenas === 0 && o[2].cadenas === 0
+    cas("la carte qui s'ouvre par mot de passe garde son cadenas au clavier", o[1].cadenas === 0
       && parcours.includes("property/villa-azur#cadenas"), { o, parcours });
+    cas("une carte ouverte n'a pas de cadenas pour un visiteur", o[2].cadenas === null && !parcours.includes("property/villa-ecrin#cadenas"), { o, parcours });
     await contexte.close();
   }
 
