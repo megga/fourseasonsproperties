@@ -6,6 +6,17 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.10.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "Les groupes de notes : posez une note sur une autre et un groupe se forme, nommé d’après la note qui la reçoit et prêt à être renommé. Posez une note sur un groupe et elle y entre ; sortez-la du cadre et elle redevient libre. « Annuler » défait le geste pendant 8 secondes."],
+      ["Nouveauté", "Sur iPhone, un appui long sur une note ouvre son menu ; bougez le doigt et elle vous suit, jusqu’à la note ou au groupe voulu. Le menu propose aussi « Déplacer vers un groupe »."],
+      ["Nouveauté", "Choisissez plusieurs notes pour les grouper d’un coup ou les mettre à la corbeille."],
+      ["Amélioration", "Un groupe se replie en une pile, et reste replié sur le bureau comme sur l’iPhone. Au bureau, les groupes se placent en pleine largeur ou parmi les notes, à votre choix."],
+      ["Nouveauté", "Alix range une note dans un groupe, ou crée un groupe, quand vous le lui demandez dans WhatsApp."],
+    ],
+  },
+  {
     numero: "V2.9.0",
     date: "14 décembre 2026",
     changements: [

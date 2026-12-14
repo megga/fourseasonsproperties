@@ -7,15 +7,18 @@
 // duquel elle appelle, sauf l'effacement pour de bon.
 //
 //   GET    /api/gestion/notes                  les notes hors corbeille, épinglées d'abord, puis la plus récemment
-//                                              modifiée : {rev, notes} ; purge d'abord la corbeille de plus de 30 jours
-//          ?bien=<slug> | ?client=<id>         celles qui ont un lien actif vers ce bien ou ce client
-//          ?corbeille=1                        celles de la corbeille, la plus récente d'abord
-//          ?depuis=<rev>                       celles dont la rev dépasse, corbeille comprise : {rev, notes} ; sans
-//                                              changement, ne lit que la séquence et l'index sur rev, ni le dépôt ni
-//                                              les annonces, et ne prolonge pas la session (gestion/serveur.mjs).
-//                                              Une note effacée pour de bon (DELETE, purge) avance la séquence sans
-//                                              laisser de note : quand rev dépasse la plus grande rev des notes rendues,
-//                                              l'écran recharge tout
+//                                              modifiée, et les groupes actifs, le plus récemment modifié d'abord :
+//                                              {rev, notes, groupes, disposition} ; purge d'abord la corbeille de plus
+//                                              de 30 jours (un groupe qu'elle vide est défait dans le même batch)
+//          ?bien=<slug> | ?client=<id>         celles qui ont un lien actif vers ce bien ou ce client : {rev, notes, groupes}
+//          ?corbeille=1                        celles de la corbeille, la plus récente d'abord : {rev, notes, groupes}
+//          ?depuis=<rev>                       les notes et les groupes dont la rev dépasse, corbeille et groupes défaits
+//                                              compris : {rev, notes, groupes} ; sans changement, ne lit que la
+//                                              séquence et les index sur rev, ni le dépôt ni les annonces, et ne
+//                                              prolonge pas la session (gestion/serveur.mjs). Une note effacée pour de
+//                                              bon (DELETE, purge) avance la séquence sans laisser de note : quand rev
+//                                              dépasse la plus grande rev des notes ET des groupes rendus, l'écran et
+//                                              Alix rechargent tout
 //   GET    /api/gestion/notes/<id>
 //   POST   /api/gestion/notes                  {texte, liens?, epinglee?, rappel?, cle?} → 201 ; une clé déjà employée
 //                                              rend la note existante (200, deja: true)
@@ -39,6 +42,29 @@
 //                                              sinon), l'état écrit seulement si le rappel vaut encore si et qu'il est
 //                                              réservé ; 409 et la note sinon (Greg a reprogrammé entre-temps)
 //   DELETE /api/gestion/notes/<id>/rappel
+//   PUT    /api/gestion/notes/<id>/groupe      {groupe: <id> | null} → 200 {note} : dans un groupe actif du compte
+//                                              (404 sinon), ou libre ; sans version ; le groupe quitté est défait s'il
+//                                              se vide ; 409 et la note si elle est à la corbeille
+//
+// Les groupes (contrat de l'étape des groupes) : un groupe est à un compte ; une note n'entre que dans un groupe de son
+// compte et garde son groupe à la corbeille. Un groupe qui n'a plus aucune note (corbeille comprise) est défait
+// (defait_le) dans le batch de l'écriture qui l'a vidé, effacement et purge compris. Un groupe rendu :
+// {id, nom, teinte (0 à 5), plie (booléen), cree_le, modifie_le, defait_le, rev}.
+//
+//   POST   /api/gestion/notes/groupes          {notes: [id, …] (1 à 100), nom?, teinte?, id?} → 201 {groupe, notes} :
+//                                              le groupe créé avec ces notes, qui quittent leur groupe d'avant ; une
+//                                              note d'un autre compte ou inconnue : 404, à la corbeille : 409, rien
+//                                              d'écrit. Avec id : un groupe défait de ce compte revit avec ces notes
+//                                              (« Annuler » après « Dégrouper »), 409 sinon
+//   PUT    /api/gestion/notes/groupes/<id>     {nom?, teinte?, plie?} → 200 {groupe} ; sans version ; 404 si défait
+//   POST   /api/gestion/notes/groupes/<id>/defaire    → 200 {notes} : ses notes, corbeille comprise, redeviennent
+//                                              libres et le groupe est défait ; 404 si déjà défait
+//   POST   /api/gestion/notes/groupes/<id>/corbeille  → 200 {notes} : ses notes hors corbeille y vont, en gardant
+//                                              leur groupe ; 404 si défait. « Annuler » : …/<note>/restaurer pour chacune
+//   PUT    /api/gestion/notes/reglages         {disposition: "pleine" | "parmi"} → 200 {disposition}, par compte
+//
+// Seule « Supprimer le groupe » est signalée au socle, après la réponse, si une note jetée a un rappel (un signal par
+// appel, au nom de la première) ; les autres routes des groupes ne changent aucun rappel.
 //
 // Un rappel posé, changé ou retiré (POST avec rappel, PUT {quand} et DELETE …/rappel), et une note qui a un rappel
 // jetée ou restaurée, sont signalés au socle après la réponse (POST /site/<client>/notes, gestion/socle.mjs) : Alix
@@ -53,13 +79,18 @@ import { json } from "./serveur.mjs";
 import { slugActuel } from "./renommes.mjs";
 import { socle, versSocle } from "./socle.mjs";
 import {
-  Conflit, ETATS_RAPPEL, MAX_TEXTE, ajouter, baseNotes, cibleRangee, cibleValide, completer, corbeille, creer, depuis, ecrireEtatRappel,
-  effacer, lireLigne, lister, modifier, noteDeLAjout, nouvelId, reglerRappel, reserverRappel, sorties,
+  Conflit, DISPOSITIONS, ETATS_RAPPEL, MAX_NOM_GROUPE, MAX_TEXTE, TEINTES, ajouter, baseNotes, cibleRangee, cibleValide, completer, corbeille,
+  creer, defaire, deplacer, depuis, ecrireDisposition, ecrireEtatRappel, effacer, grouper, jeterGroupe, lireGroupe, lireLigne, lireLignes,
+  lister, modifier, modifierGroupe, nouvelId, nouvelIdGroupe, noteDeLAjout, reglerRappel, reserverRappel, sortieGroupe, sorties,
 } from "./notes-d1.mjs";
 
 const MAX_LIENS = 50;
+const MAX_NOTES_GROUPE = 100;
 const ID = "(n[0-9a-f]{12}|fr[0-9a-f]{10})";
-const PAR_ID = new RegExp(`^/notes/${ID}(/corbeille|/restaurer|/rappel|/ajouts)?$`);
+const PAR_ID = new RegExp(`^/notes/${ID}(/corbeille|/restaurer|/rappel|/ajouts|/groupe)?$`);
+const UNE_NOTE = new RegExp(`^${ID}$`);
+const GROUPE = /^g[0-9a-f]{12}$/;
+const PAR_GROUPE = /^\/notes\/groupes\/(g[0-9a-f]{12})(\/defaire|\/corbeille)?$/;
 
 export function relevantDesNotes(route) {
   return route === "/notes" || route.startsWith("/notes/");
@@ -120,6 +151,19 @@ function liensDe(v) {
   return [...vus.values()];
 }
 
+// Le nom d'un groupe : vide permis (l'écran montre « Sans titre »), 80 caractères au plus.
+function nomDe(v) {
+  if (typeof v !== "string") throw refus("Requête illisible.");
+  const t = v.trim();
+  if ([...t].length > MAX_NOM_GROUPE) throw refus("Le nom dépasse 80 caractères.");
+  return t;
+}
+
+function teinteDe(v) {
+  if (!Number.isInteger(v) || v < 0 || v >= TEINTES) throw refus("Requête illisible.");
+  return v;
+}
+
 // Une date en UTC (« Z »), ramenée à la minute : 2026-12-15T08:00Z.
 const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?Z$/;
 function minuteDe(v) {
@@ -171,7 +215,7 @@ async function routes(request, env, route, config, session, github, attendre) {
       if (!/^\d{1,15}$/.test(rev)) throw refus("Requête illisible.");
       const r = await depuis(db, courtier, Number(rev));
       // La relecture ne lit jamais le dépôt (plan, section 5) : les biens n'y sont pas nommés, l'écran a leurs titres.
-      return json({ rev: r.rev, notes: await sorties(db, r.lignes, async () => new Map()) });
+      return json({ rev: r.rev, notes: await sorties(db, r.lignes, async () => new Map()), groupes: r.groupes.map(sortieGroupe) });
     }
     let filtre = {};
     if (q.has("bien")) {
@@ -182,7 +226,9 @@ async function routes(request, env, route, config, session, github, attendre) {
       filtre = { genre: "client", cible: q.get("client") };
     } else if (q.get("corbeille") === "1") filtre = { aLaCorbeille: true };
     const r = await lister(db, courtier, filtre);
-    return json({ rev: r.rev, notes: await sorties(db, r.lignes, lireBiens) });
+    const reponse = { rev: r.rev, notes: await sorties(db, r.lignes, lireBiens), groupes: r.groupes.map(sortieGroupe) };
+    // La disposition des groupes au bureau : seulement avec la liste complète, celle de l'écran Notes.
+    return json(Object.keys(filtre).length ? reponse : { ...reponse, disposition: r.disposition });
   }
 
   if (route === "/notes" && methode === "POST") {
@@ -201,6 +247,79 @@ async function routes(request, env, route, config, session, github, attendre) {
     const note = await uneNote(r.id);
     if (r.neuve && quand) signaler(r.id);
     return r.neuve ? json({ note }, 201) : json({ note, deja: true });
+  }
+
+  if (route === "/notes/reglages" && methode === "PUT") {
+    const corps = await corpsJson();
+    if (!DISPOSITIONS.includes(corps.disposition)) throw refus("Requête illisible.");
+    await ecrireDisposition(db, courtier, corps.disposition);
+    return json({ disposition: corps.disposition });
+  }
+
+  // ─── Les groupes (contrat de l'étape des groupes) ───
+  const sansBiens = async () => new Map();
+  const notesDe = async (ids) => sorties(db, await lireLignes(db, ids), sansBiens);
+  const groupeIntrouvable = () => json({ erreur: "Groupe introuvable." }, 404);
+
+  if (route === "/notes/groupes" && methode === "POST") {
+    const corps = await corpsJson();
+    const v = corps.notes;
+    if (!Array.isArray(v) || !v.length || v.length > MAX_NOTES_GROUPE || !v.every((x) => typeof x === "string" && UNE_NOTE.test(x))) throw refus("Requête illisible.");
+    const ids = [...new Set(v)];
+    const nom = "nom" in corps ? nomDe(corps.nom) : null;
+    const teinte = "teinte" in corps ? teinteDe(corps.teinte) : null;
+    const revivre = "id" in corps;
+    if (revivre && !(typeof corps.id === "string" && GROUPE.test(corps.id))) throw refus("Requête illisible.");
+    // Avec id : seulement un groupe défait de ce compte (« Annuler » après « Dégrouper »).
+    if (revivre) {
+      const g = await lireGroupe(db, corps.id);
+      if (!g || g.courtier !== courtier || !g.defait_le) return json({ erreur: "Le groupe n'est pas défait." }, 409);
+    }
+    const lignes = await lireLignes(db, ids);
+    if (lignes.length !== ids.length || lignes.some((l) => l.courtier !== courtier)) return introuvable();
+    if (lignes.some((l) => l.supprimee_le)) return json({ erreur: "La note est à la corbeille." }, 409);
+    const id = revivre ? corps.id : nouvelIdGroupe();
+    try {
+      await grouper(db, { id, courtier, notes: ids, nom, teinte, revivre, maintenant: new Date().toISOString() });
+    } catch (e) {
+      if (e instanceof Conflit) return json({ erreur: "Les notes ont changé entre-temps." }, 409);
+      throw e;
+    }
+    return json({ groupe: sortieGroupe(await lireGroupe(db, id)), notes: await notesDe(ids) }, 201);
+  }
+
+  const parGroupe = PAR_GROUPE.exec(route);
+  if (parGroupe) {
+    const [, gid, geste] = parGroupe;
+    const g = await lireGroupe(db, gid);
+    // Un groupe d'un autre compte, ou défait : introuvable pour ces gestes.
+    if (!g || g.courtier !== courtier || g.defait_le) return groupeIntrouvable();
+    const maintenant = new Date().toISOString();
+    try {
+      if (!geste && methode === "PUT") {
+        const corps = await corpsJson();
+        if (!["nom", "teinte", "plie"].some((k) => k in corps)) throw refus("Requête illisible.");
+        if ("plie" in corps && typeof corps.plie !== "boolean") throw refus("Requête illisible.");
+        await modifierGroupe(db, gid, courtier, {
+          nom: "nom" in corps ? nomDe(corps.nom) : null, teinte: "teinte" in corps ? teinteDe(corps.teinte) : null, plie: corps.plie ?? null,
+        }, maintenant);
+        return json({ groupe: sortieGroupe(await lireGroupe(db, gid)) });
+      }
+      if (geste === "/defaire" && methode === "POST") return json({ notes: await notesDe(await defaire(db, gid, courtier, maintenant)) });
+      if (geste === "/corbeille" && methode === "POST") {
+        const lignes = await lireLignes(db, await jeterGroupe(db, gid, courtier, maintenant));
+        // Comme la corbeille d'une note seule : un signal au socle, après la réponse, si une note jetée a un rappel.
+        // Un seul : le socle relit tous les rappels.
+        const avecRappel = lignes.find((l) => l.rappel_le);
+        if (avecRappel) signaler(avecRappel.id);
+        return json({ notes: await sorties(db, lignes, sansBiens) });
+      }
+    } catch (e) {
+      // Défait entre la lecture et le batch.
+      if (e instanceof Conflit) return groupeIntrouvable();
+      throw e;
+    }
+    return json({ erreur: "Introuvable." }, 404);
   }
 
   const parId = PAR_ID.exec(route);
@@ -278,6 +397,24 @@ async function routes(request, env, route, config, session, github, attendre) {
     if (r) return r;
     const apres = await lireLigne(db, id);
     return apres && apres.courtier === courtier ? aLaCorbeille() : introuvable();
+  }
+
+  if (suite === "/groupe" && methode === "PUT") {
+    const corps = await corpsJson();
+    if (!("groupe" in corps) || (corps.groupe !== null && !(typeof corps.groupe === "string" && GROUPE.test(corps.groupe)))) throw refus("Requête illisible.");
+    if (avant.supprimee_le) return conflit();
+    // Une note n'entre que dans un groupe actif de son compte.
+    if (corps.groupe) {
+      const g = await lireGroupe(db, corps.groupe);
+      if (!g || g.courtier !== courtier || g.defait_le) return json({ erreur: "Groupe introuvable." }, 404);
+    }
+    try {
+      await deplacer(db, id, courtier, corps.groupe, new Date().toISOString());
+    } catch (e) {
+      if (e instanceof Conflit) return conflit();
+      throw e;
+    }
+    return rendre();
   }
 
   if (suite === "/rappel" && (methode === "PUT" || methode === "DELETE")) {

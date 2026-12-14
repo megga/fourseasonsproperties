@@ -3,7 +3,9 @@
 // bon), la garde de version (409, la séquence inchangée), la clé rejouée, la corbeille et sa purge à 30 jours, la
 // relecture ?depuis= (légère, sans prolonger la session), le rappel, les mentions refaites, les noms d'aujourd'hui, et
 // le détachement d'un lien quand un client ou un bien est supprimé. Étape 4 : la réservation de l'envoi d'un rappel et
-// son état (réservés à Alix), et le signal au socle après les écritures qui touchent un rappel.
+// son état (réservés à Alix), et le signal au socle après les écritures qui touchent un rappel. Étape des groupes : la
+// table des groupes et la colonne notes.groupe (ajoutée sur une base d'avant), leurs routes et leurs refus, ?depuis=
+// avec les groupes et la règle de rechargement, un groupe vidé (sortie, effacement, purge) et « Annuler ».
 //
 // Usage : node tests/gestion-notes.test.mjs
 
@@ -330,11 +332,15 @@ const prepare = D1.prepare;
 D1.prepare = (sql) => { envoyees.push(sql.replace(/\s+/g, " ").trim()); return prepare(sql); };
 const rien = await appel(`/notes?depuis=${r0}`);
 D1.prepare = prepare;
-cas("sans changement : {rev, notes} seulement, liste vide, sans lire le dépôt", rien.status === 200 && rien.corps.rev === r0 && Array.isArray(rien.corps.notes)
-  && !rien.corps.notes.length && Object.keys(rien.corps).sort().join() === "notes,rev" && github.appels === appelsAvant);
+cas("sans changement : {rev, notes, groupes} seulement, listes vides, sans lire le dépôt", rien.status === 200 && rien.corps.rev === r0 && Array.isArray(rien.corps.notes)
+  && !rien.corps.notes.length && Array.isArray(rien.corps.groupes) && !rien.corps.groupes.length && Object.keys(rien.corps).sort().join() === "groupes,notes,rev"
+  && github.appels === appelsAvant);
 const plan = D1.sqlite.prepare("EXPLAIN QUERY PLAN " + envoyees[1]).all(r0, GREG).map((l) => l.detail).join(" | ");
-cas("…et ne lit que la séquence et l'index sur rev", envoyees.length === 2 && /FROM notes_sequence WHERE id = 1/.test(envoyees[0])
-  && /^SELECT \* FROM notes WHERE rev > \?1/.test(envoyees[1]) && /USING INDEX sqlite_autoindex_notes_\d+ \(rev>\?\)/.test(plan) && !envoyees.some((q) => /count\(/i.test(q)));
+const planGroupes = D1.sqlite.prepare("EXPLAIN QUERY PLAN " + envoyees[2]).all(r0, GREG).map((l) => l.detail).join(" | ");
+cas("…et ne lit que la séquence et les index sur rev (notes, groupes)", envoyees.length === 3 && /FROM notes_sequence WHERE id = 1/.test(envoyees[0])
+  && /^SELECT \* FROM notes WHERE rev > \?1/.test(envoyees[1]) && /USING INDEX sqlite_autoindex_notes_\d+ \(rev>\?\)/.test(plan)
+  && /^SELECT \* FROM notes_groupes WHERE courtier = \?2 AND rev > \?1/.test(envoyees[2]) && /USING INDEX notes_groupes_courtier \(courtier=\? AND rev>\?\)/.test(planGroupes)
+  && !envoyees.some((q) => /count\(/i.test(q)));
 cas("la relecture ne prolonge pas la session ; une autre lecture, si", rien.cookie === null && (await appel("/notes")).cookie?.startsWith("mp_gestion="));
 await appel(`/notes/${recente.id}/restaurer`, { methode: "POST" });
 const change = await appel(`/notes?depuis=${r0}`);
@@ -713,6 +719,26 @@ console.log("Le rappel jusqu'à WhatsApp (étape 4)");
     cas("…restaurée une seconde fois (rien ne change) : pas de signal", (await ecrire(`/notes/${r4.id}/restaurer`, { methode: "POST" })).status === 200 && !vers.length);
     cas("une note sans rappel, mise à la corbeille et restaurée : pas de signal", (await ecrire(`/notes/${sans.id}/corbeille`, { methode: "POST" })).status === 200
       && (await ecrire(`/notes/${sans.id}/restaurer`, { methode: "POST" })).status === 200 && !vers.length);
+    {
+      // « Supprimer le groupe » : un signal si une note jetée a un rappel, aucun sinon.
+      const avecR = (await ecrire("/notes", { methode: "POST", corps: { texte: "Groupe, avec rappel", rappel: "2026-12-26T08:00Z" } })).corps.note;
+      const sansR = (await ecrire("/notes", { methode: "POST", corps: { texte: "Groupe, sans rappel" } })).corps.note;
+      const sansR2 = (await ecrire("/notes", { methode: "POST", corps: { texte: "Groupe, sans rappel non plus" } })).corps.note;
+      signaux();
+      const gR = (await ecrire("/notes/groupes", { methode: "POST", corps: { notes: [avecR.id, sansR.id] } })).corps.groupe;
+      const gS = (await ecrire("/notes/groupes", { methode: "POST", corps: { notes: [sansR2.id] } })).corps.groupe;
+      cas("créer un groupe n'est pas signalé, même avec une note qui a un rappel", !!gR && !!gS && !vers.length);
+      const jeteR = await ecrire(`/notes/groupes/${gR.id}/corbeille`, { methode: "POST" });
+      cas("« Supprimer le groupe » avec une note qui a un rappel : un signal après la réponse", jeteR.status === 200 && jeteR.corps.notes.length === 2
+        && signaux().join() === avecR.id);
+      const jeteS = await ecrire(`/notes/groupes/${gS.id}/corbeille`, { methode: "POST" });
+      cas("« Supprimer le groupe » sans aucun rappel : aucun signal", jeteS.status === 200 && jeteS.corps.notes.length === 1 && !vers.length);
+      cas("…ni une seconde fois, quand plus rien ne part à la corbeille", (await ecrire(`/notes/groupes/${gR.id}/corbeille`, { methode: "POST" })).corps.notes.length === 0
+        && !vers.length);
+      // Défaits, pour que les essais des groupes partent d'un compte sans groupe actif.
+      for (const x of [gR, gS]) await ecrire(`/notes/groupes/${x.id}/defaire`, { methode: "POST" });
+      cas("…et « Dégrouper » n'est pas signalé", !vers.length);
+    }
     const retire = await ecrire(`/notes/${r4.id}/rappel`, { methode: "DELETE" });
     cas("un rappel retiré : signalé", retire.status === 200 && retire.corps.note.rappel === null && signaux().join() === r4.id);
 
@@ -737,6 +763,257 @@ console.log("Le rappel jusqu'à WhatsApp (étape 4)");
     globalThis.fetch = vrai;
     console.error = erreur;
   }
+}
+
+
+console.log("Les groupes");
+{
+  const d1 = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
+  const nouvelle = async (texte, qui = GREG) => (await appel("/notes", { methode: "POST", qui, corps: { texte } })).corps.note;
+  const ligneG = (id) => D1.sqlite.prepare("SELECT * FROM notes_groupes WHERE id = ?").get(id);
+  const groupeDe = (id) => D1.sqlite.prepare("SELECT groupe FROM notes WHERE id = ?").get(id)?.groupe ?? null;
+  const ids = (notes) => notes.map((n) => n.id).sort().join();
+  const maxRev = (r) => Math.max(0, ...r.notes.map((n) => n.rev), ...r.groupes.map((g) => g.rev));
+
+  const a = await nouvelle("Groupe, première"), b = await nouvelle("Groupe, deuxième"), c = await nouvelle("Groupe, troisième");
+  const liste0 = (await appel("/notes")).corps;
+  cas("GET /notes : {rev, notes, groupes, disposition}, « pleine » par défaut, chaque note dit son groupe (null)", Object.keys(liste0).sort().join() === "disposition,groupes,notes,rev"
+    && liste0.disposition === "pleine" && Array.isArray(liste0.groupes) && !liste0.groupes.length && liste0.notes.every((n) => n.groupe === null));
+  cas("?bien=, ?client= et ?corbeille=1 rendent aussi les groupes, sans la disposition", (await Promise.all([`/notes?bien=${autreBien.slug}`, `/notes?client=${autreClient.id}`, "/notes?corbeille=1"]
+    .map((q) => appel(q)))).every((r) => r.status === 200 && Object.keys(r.corps).sort().join() === "groupes,notes,rev"));
+
+  console.log("  la création");
+  const s0 = sequence();
+  const r0 = (await appel("/notes")).corps.rev;
+  const cree = await appel("/notes/groupes", { methode: "POST", corps: { notes: [a.id, b.id, a.id], nom: "  Affaires  " } });
+  const g = cree.corps?.groupe;
+  cas("POST groupes : 201, le groupe (g + 12 hexadécimaux, nom rogné, teinte 0, déplié) et ses notes, doublon compris une fois", cree.status === 201
+    && /^g[0-9a-f]{12}$/.test(g?.id || "") && g.nom === "Affaires" && g.teinte === 0 && g.plie === false && g.defait_le === null && g.cree_le === g.modifie_le
+    && ids(cree.corps.notes) === [a.id, b.id].sort().join() && cree.corps.notes.every((n) => n.groupe === g.id && n.version === 1));
+  cas("…en un batch : deux rev de notes qui se suivent, le groupe prend la séquence rattrapée", sequence() === s0 + 2
+    && cree.corps.notes.map((n) => n.rev).sort().join() === `${s0 + 1},${s0 + 2}` && g.rev === s0 + 2);
+  const vu0 = (await appel(`/notes?depuis=${r0}`)).corps;
+  cas("?depuis= rend les notes et le groupe, et rev ne dépasse pas la plus grande rev rendue : pas de rechargement", ids(vu0.notes) === [a.id, b.id].sort().join()
+    && vu0.groupes.map((x) => x.id).join() === g.id && vu0.rev === maxRev(vu0));
+  const g2 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [c.id] } })).corps.groupe;
+  cas("un groupe neuf sans teinte prend la première qu'aucun groupe actif n'a ; sans nom : ''", g2.teinte === 1 && g2.nom === "");
+  cas("GET /notes : les groupes actifs, le plus récemment modifié d'abord", (await appel("/notes")).corps.groupes.map((x) => x.id).join() === [g2.id, g.id].join());
+  const parAlixG = await appel("/notes/groupes", { methode: "POST", alix: true, corps: { notes: [parAlix.corps.note.id], nom: "Dictées", teinte: 4 } });
+  cas("Alix crée un groupe au nom de Greg, teinte donnée", parAlixG.status === 201 && parAlixG.corps.groupe.teinte === 4
+    && ligneG(parAlixG.corps.groupe.id).courtier === GREG);
+
+  console.log("  les refus de la création");
+  const sR = sequence();
+  const jeteeG = await nouvelle("À la corbeille avant le groupe");
+  await appel(`/notes/${jeteeG.id}/corbeille`, { methode: "POST" });
+  const sR2 = sequence();
+  const refus = await Promise.all([
+    appel("/notes/groupes", { methode: "POST", corps: { notes: [a.id, deLea.id] } }),
+    appel("/notes/groupes", { methode: "POST", corps: { notes: ["n000000000000"] } }),
+    appel("/notes/groupes", { methode: "POST", qui: LEA, corps: { notes: [a.id] } }),
+  ]);
+  const corbeilleRefus = await appel("/notes/groupes", { methode: "POST", corps: { notes: [a.id, jeteeG.id] } });
+  cas("une note d'un autre compte ou inconnue : 404 ; à la corbeille : 409 ; rien d'écrit", refus.every((r) => r.status === 404) && corbeilleRefus.status === 409
+    && sequence() === sR2 && groupeDe(a.id) === g.id && groupeDe(jeteeG.id) === null && sR2 === sR + 2);
+  const illisibles = await Promise.all([
+    {}, { notes: [] }, { notes: "x" }, { notes: [a.id, "pas-un-id"] }, { notes: Array.from({ length: 101 }, (_, i) => "n" + i.toString(16).padStart(12, "0")) },
+    { notes: [a.id], teinte: 6 }, { notes: [a.id], teinte: "1" }, { notes: [a.id], nom: "x".repeat(81) }, { notes: [a.id], nom: 3 }, { notes: [a.id], id: "g123" },
+  ].map((corps) => appel("/notes/groupes", { methode: "POST", corps })));
+  cas("un corps mal formé (sans notes, plus de 100, un id faux, teinte hors de 0 à 5, nom de plus de 80 caractères, id mal formé) : 400, rien d'écrit",
+    illisibles.every((r) => r.status === 400) && sequence() === sR2);
+  cas("80 caractères, emojis compris, passent", (await appel(`/notes/groupes/${g2.id}`, { methode: "PUT", corps: { nom: "🏠".repeat(80) } })).corps.groupe?.nom === "🏠".repeat(80));
+  {
+    const { grouper, deplacer, Conflit } = d1;
+    const sB = sequence();
+    let refuseGrouper = false, refuseDeplacer = false;
+    try { await grouper(D1, { id: "g0000000000e1", courtier: GREG, notes: [a.id, deLea.id], maintenant: new Date().toISOString() }); } catch (e) { refuseGrouper = e instanceof Conflit; }
+    const groupeLea = (await appel("/notes/groupes", { methode: "POST", qui: LEA, corps: { notes: [deLea.id] } })).corps.groupe;
+    const sB2 = sequence();
+    try { await deplacer(D1, a.id, GREG, groupeLea.id, new Date().toISOString()); } catch (e) { refuseDeplacer = e instanceof Conflit; }
+    cas("la garde du batch refuse une note d'un autre compte, et un groupe d'un autre compte, sans rien laisser", refuseGrouper && refuseDeplacer
+      && sB2 === sB + 1 && sequence() === sB2 && !ligneG("g0000000000e1") && groupeDe(a.id) === g.id && groupeDe(deLea.id) === groupeLea.id
+      && compter("SELECT count(*) n FROM notes_garde") === 0);
+    const versLea = await appel(`/notes/${a.id}/groupe`, { methode: "PUT", corps: { groupe: groupeLea.id } });
+    cas("PUT …/groupe vers un groupe d'un autre compte : 404, rien d'écrit", versLea.status === 404 && sequence() === sB2 && groupeDe(a.id) === g.id);
+    cas("le groupe d'un autre compte : 404 pour le renommer, le défaire ou le jeter", (await Promise.all([
+      appel(`/notes/groupes/${groupeLea.id}`, { methode: "PUT", corps: { nom: "x" } }),
+      appel(`/notes/groupes/${groupeLea.id}/defaire`, { methode: "POST" }),
+      appel(`/notes/groupes/${groupeLea.id}/corbeille`, { methode: "POST" }),
+    ])).every((r) => r.status === 404) && ligneG(groupeLea.id).nom === "" && !ligneG(groupeLea.id).defait_le && sequence() === sB2);
+    const sansLea = (await appel("/notes")).corps;
+    cas("…et il ne paraît ni dans la liste ni dans ?depuis= de Greg", !sansLea.groupes.some((x) => x.id === groupeLea.id)
+      && !(await appel("/notes?depuis=0")).corps.groupes.some((x) => x.id === groupeLea.id));
+  }
+  {
+    // Les six teintes prises : la suivante prend 0.
+    const sept = [];
+    for (let i = 0; i < 7; i++) sept.push((await appel("/notes/groupes", { methode: "POST", qui: LEA, corps: { notes: [(await nouvelle(`Léa ${i}`, LEA)).id] } })).corps.groupe.teinte);
+    cas("les six teintes prises par des groupes actifs : la suivante prend 0", sept.join() === "1,2,3,4,5,0,0");
+  }
+
+  console.log("  la modification");
+  const sM = sequence();
+  const renomme = await appel(`/notes/groupes/${g.id}`, { methode: "PUT", corps: { nom: "Ventes", teinte: 3 } });
+  cas("PUT groupes/<id> : 200, nom et teinte, modifie_le et rev changent", renomme.status === 200 && renomme.corps.groupe.nom === "Ventes"
+    && renomme.corps.groupe.teinte === 3 && renomme.corps.groupe.modifie_le > g.modifie_le && renomme.corps.groupe.rev === sM + 1 && sequence() === sM + 1);
+  const r1 = sequence();
+  const plie = await appel(`/notes/groupes/${g.id}`, { methode: "PUT", alix: true, corps: { plie: true } });
+  cas("le pli : plie vrai, modifie_le reste (le rang des groupes ne bouge pas)", plie.status === 200 && plie.corps.groupe.plie === true
+    && plie.corps.groupe.modifie_le === renomme.corps.groupe.modifie_le && ligneG(g.id).plie === 1);
+  const vu1 = (await appel(`/notes?depuis=${r1}`)).corps;
+  cas("?depuis= : le groupe seul, et pas de rechargement", !vu1.notes.length && vu1.groupes.map((x) => x.id).join() === g.id && vu1.rev === maxRev(vu1));
+  const sP = sequence();
+  cas("un corps vide, plie non booléen, une teinte hors bornes : 400, rien d'écrit", (await Promise.all([{}, { plie: 1 }, { teinte: 9 }, { nom: null }]
+    .map((corps) => appel(`/notes/groupes/${g.id}`, { methode: "PUT", corps })))).every((r) => r.status === 400) && sequence() === sP);
+  cas("un id de groupe inconnu : 404", (await appel("/notes/groupes/g000000000000", { methode: "PUT", corps: { nom: "x" } })).status === 404
+    && (await appel(`/notes/groupes/${g.id}`)).status === 404);
+
+  console.log("  la note dans un groupe, et le groupe vidé");
+  const rV = sequence();
+  const entre = await appel(`/notes/${c.id}/groupe`, { methode: "PUT", corps: { groupe: g.id } });
+  const g2Apres = ligneG(g2.id);
+  cas("PUT …/groupe : la note entre, sans version ; son groupe d'avant, vidé, est défait dans le même batch", entre.status === 200 && entre.corps.note.groupe === g.id
+    && entre.corps.note.version === c.version && sequence() === rV + 1 && !!g2Apres.defait_le && g2Apres.rev === entre.corps.note.rev);
+  const vuV = (await appel(`/notes?depuis=${rV}`)).corps;
+  cas("?depuis= rend le groupe défait, avec defait_le, et la note", vuV.groupes.length === 1 && vuV.groupes[0].id === g2.id && vuV.groupes[0].defait_le === g2Apres.defait_le
+    && vuV.notes.map((n) => n.id).join() === c.id && vuV.rev === maxRev(vuV));
+  cas("un groupe défait ne paraît plus dans la liste", !(await appel("/notes")).corps.groupes.some((x) => x.id === g2.id));
+  const sD = sequence();
+  cas("vers un groupe défait, inconnu, ou un corps mal formé : 404, 404, 400, rien d'écrit", (await appel(`/notes/${a.id}/groupe`, { methode: "PUT", corps: { groupe: g2.id } })).status === 404
+    && (await appel(`/notes/${a.id}/groupe`, { methode: "PUT", corps: { groupe: "g000000000000" } })).status === 404
+    && (await Promise.all([{}, { groupe: "x" }, { groupe: 1 }].map((corps) => appel(`/notes/${a.id}/groupe`, { methode: "PUT", corps })))).every((r) => r.status === 400)
+    && sequence() === sD && groupeDe(a.id) === g.id);
+  cas("…et le renommer : 404", (await appel(`/notes/groupes/${g2.id}`, { methode: "PUT", corps: { nom: "x" } })).status === 404);
+  cas("une note à la corbeille ne change pas de groupe : 409", (await appel(`/notes/${jeteeG.id}/groupe`, { methode: "PUT", corps: { groupe: g.id } })).status === 409
+    && sequence() === sD && groupeDe(jeteeG.id) === null);
+  const d = await nouvelle("Seule dans son groupe");
+  const g3 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [d.id], nom: "Trois" } })).corps.groupe;
+  const g4 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [d.id], nom: "Quatre" } })).corps.groupe;
+  cas("POST groupes avec la dernière note d'un autre groupe : celui-ci est défait dans le même batch", !!ligneG(g3.id).defait_le && ligneG(g3.id).rev === g4.rev
+    && groupeDe(d.id) === g4.id);
+  const sortie = await appel(`/notes/${d.id}/groupe`, { methode: "PUT", corps: { groupe: null } });
+  cas("la dernière note sortie (groupe null) : la note est libre, le groupe défait", sortie.status === 200 && sortie.corps.note.groupe === null
+    && !!ligneG(g4.id).defait_le && ligneG(g4.id).rev === sortie.corps.note.rev);
+
+  console.log("  la corbeille, l'effacement et la purge");
+  const e = await nouvelle("Dans un groupe, puis à la corbeille");
+  const g5 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [e.id], nom: "Cinq" } })).corps.groupe;
+  await appel(`/notes/${e.id}/corbeille`, { methode: "POST" });
+  cas("une note à la corbeille garde son groupe, qui reste actif", groupeDe(e.id) === g5.id && !ligneG(g5.id).defait_le);
+  const restauree = await appel(`/notes/${e.id}/restaurer`, { methode: "POST" });
+  cas("…restaurée, elle y revient", restauree.corps.note.groupe === g5.id);
+  await appel(`/notes/${e.id}/corbeille`, { methode: "POST" });
+  const sEf = sequence();
+  await appel(`/notes/${e.id}`, { methode: "DELETE" });
+  cas("effacée pour de bon, sa dernière note : le groupe est défait dans le même batch", !!ligneG(g5.id).defait_le && ligneG(g5.id).rev === sEf + 1 && sequence() === sEf + 1);
+  const f = await nouvelle("Purgée dans un groupe"), f2 = await nouvelle("Reste dans un autre groupe");
+  const g6 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [f.id], nom: "Six" } })).corps.groupe;
+  const g7 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [f2.id], nom: "Sept" } })).corps.groupe;
+  await appel(`/notes/${f.id}/corbeille`, { methode: "POST" });
+  await appel(`/notes/${f2.id}/corbeille`, { methode: "POST" });
+  D1.sqlite.prepare("UPDATE notes SET supprimee_le = ? WHERE id = ?").run(new Date(Date.now() - 31 * 864e5).toISOString(), f.id);
+  const rP = sequence();
+  const apresPurge = (await appel("/notes")).corps;
+  const vuP = (await appel(`/notes?depuis=${rP}`)).corps;
+  cas("la purge de la corbeille : le groupe vidé est défait dans le même batch ; celui dont la note est encore à la corbeille reste",
+    compter("SELECT count(*) n FROM notes WHERE id = ?", f.id) === 0 && !!ligneG(g6.id).defait_le && ligneG(g6.id).rev === rP + 1 && sequence() === rP + 1
+    && !ligneG(g7.id).defait_le && !apresPurge.groupes.some((x) => x.id === g6.id) && apresPurge.groupes.some((x) => x.id === g7.id));
+  cas("…?depuis= rend le groupe défait et rev ne dépasse pas sa rev : pas de rechargement", vuP.groupes.map((x) => x.id).join() === g6.id && vuP.rev === maxRev(vuP));
+  await appel(`/notes/${f2.id}/restaurer`, { methode: "POST" });
+  const rEf = sequence();
+  const h = await nouvelle("Effacée, le groupe garde une note");
+  await appel(`/notes/${h.id}/groupe`, { methode: "PUT", corps: { groupe: g7.id } });
+  await appel(`/notes/${h.id}/corbeille`, { methode: "POST" });
+  const rH = sequence();
+  await appel(`/notes/${h.id}`, { methode: "DELETE" });
+  const vuH = (await appel(`/notes?depuis=${rH}`)).corps;
+  cas("une note effacée d'un groupe qui garde des notes : rev dépasse ce qui est rendu, l'écran recharge tout", rEf < rH && !vuH.notes.length && !vuH.groupes.length
+    && vuH.rev > maxRev(vuH) && !ligneG(g7.id).defait_le);
+
+  console.log("  « Supprimer le groupe »");
+  const i1 = await nouvelle("Groupe jeté, une"), i2 = await nouvelle("Groupe jeté, deux"), i3 = await nouvelle("Groupe jeté, déjà à la corbeille");
+  const g8 = (await appel("/notes/groupes", { methode: "POST", corps: { notes: [i1.id, i2.id, i3.id], nom: "Huit" } })).corps.groupe;
+  await appel(`/notes/${i3.id}/corbeille`, { methode: "POST" });
+  const sJ = sequence();
+  const jete = await appel(`/notes/groupes/${g8.id}/corbeille`, { methode: "POST" });
+  cas("POST groupes/<id>/corbeille : ses notes hors corbeille y vont, en gardant leur groupe ; le groupe reste actif", jete.status === 200
+    && ids(jete.corps.notes) === [i1.id, i2.id].sort().join() && jete.corps.notes.every((n) => n.supprimee_le && n.groupe === g8.id)
+    && sequence() === sJ + 2 && !ligneG(g8.id).defait_le && ligneG(g8.id).rev === g8.rev);
+  const sJ2 = sequence();
+  cas("…une seconde fois : aucune note, la séquence ne bouge pas", (await appel(`/notes/groupes/${g8.id}/corbeille`, { methode: "POST" })).corps.notes.length === 0 && sequence() === sJ2);
+  const annule = await Promise.all([i1, i2].map((n) => appel(`/notes/${n.id}/restaurer`, { methode: "POST" })));
+  cas("« Annuler » : chaque note restaurée revient dans son groupe", annule.every((r) => r.status === 200 && r.corps.note.groupe === g8.id && r.corps.note.supprimee_le === null));
+
+  console.log("  « Dégrouper » et « Annuler »");
+  const avantDefaire = (await appel("/notes")).corps.notes.filter((n) => n.groupe === g8.id);
+  const sDf = sequence();
+  const defait = await appel(`/notes/groupes/${g8.id}/defaire`, { methode: "POST" });
+  cas("POST groupes/<id>/defaire : toutes ses notes, corbeille comprise, redeviennent libres ; le groupe est défait, en un batch", defait.status === 200
+    && ids(defait.corps.notes) === [i1.id, i2.id, i3.id].sort().join() && defait.corps.notes.every((n) => n.groupe === null)
+    && !!ligneG(g8.id).defait_le && sequence() === sDf + 3 && ligneG(g8.id).rev === sDf + 3);
+  const vuDf = (await appel(`/notes?depuis=${sDf}`)).corps;
+  cas("…?depuis= rend les trois notes et le groupe défait, sans rechargement", vuDf.notes.length === 3 && vuDf.groupes.map((x) => x.id).join() === g8.id
+    && vuDf.groupes[0].defait_le && vuDf.rev === maxRev(vuDf));
+  cas("un groupe défait : 404 pour le défaire, le jeter ou le modifier", (await Promise.all([
+    appel(`/notes/groupes/${g8.id}/defaire`, { methode: "POST" }), appel(`/notes/groupes/${g8.id}/corbeille`, { methode: "POST" }),
+    appel(`/notes/groupes/${g8.id}`, { methode: "PUT", corps: { plie: true } }),
+  ])).every((r) => r.status === 404));
+  const sAn = sequence();
+  const revit = await appel("/notes/groupes", { methode: "POST", corps: { id: g8.id, notes: avantDefaire.map((n) => n.id) } });
+  cas("« Annuler » (POST groupes avec id et les notes d'avant) : 201, le même groupe revit, nom, teinte et rang gardés", revit.status === 201
+    && revit.corps.groupe.id === g8.id && revit.corps.groupe.defait_le === null && revit.corps.groupe.nom === "Huit" && revit.corps.groupe.teinte === g8.teinte
+    && revit.corps.groupe.modifie_le === g8.modifie_le && ids(revit.corps.notes) === ids(avantDefaire) && revit.corps.notes.every((n) => n.groupe === g8.id)
+    && sequence() === sAn + 2 && revit.corps.groupe.rev === sAn + 2 && (await appel("/notes")).corps.groupes.some((x) => x.id === g8.id));
+  const sAn2 = sequence();
+  cas("avec l'id d'un groupe actif, d'un groupe inconnu ou d'un autre compte : 409, rien d'écrit", (await Promise.all([
+    appel("/notes/groupes", { methode: "POST", corps: { id: g8.id, notes: [i1.id] } }),
+    appel("/notes/groupes", { methode: "POST", corps: { id: "g000000000000", notes: [i1.id] } }),
+    appel("/notes/groupes", { methode: "POST", qui: LEA, corps: { id: g2.id, notes: [deLea.id] } }),
+  ])).every((r) => r.status === 409) && sequence() === sAn2);
+  {
+    const { grouper, Conflit } = d1;
+    let refuse = false;
+    try { await grouper(D1, { id: g8.id, courtier: GREG, notes: [i1.id], revivre: true, maintenant: new Date().toISOString() }); } catch (e) { refuse = e instanceof Conflit; }
+    cas("la garde du batch refuse de faire revivre un groupe actif, sans rien laisser", refuse && sequence() === sAn2 && compter("SELECT count(*) n FROM notes_garde") === 0);
+  }
+
+  console.log("  la disposition");
+  const parmi = await appel("/notes/reglages", { methode: "PUT", corps: { disposition: "parmi" } });
+  cas("PUT /notes/reglages : 200, gardée par compte, hors de la séquence", parmi.status === 200 && parmi.corps.disposition === "parmi"
+    && (await appel("/notes")).corps.disposition === "parmi" && (await appel("/notes", { qui: LEA })).corps.disposition === "pleine"
+    && D1.sqlite.prepare("SELECT valeur FROM reglages WHERE cle = ?").get(`notes_disposition:${GREG}`)?.valeur === "parmi");
+  cas("une disposition inconnue : 400", (await appel("/notes/reglages", { methode: "PUT", corps: { disposition: "grille" } })).status === 400
+    && (await appel("/notes/reglages", { methode: "PUT", corps: {} })).status === 400 && (await appel("/notes")).corps.disposition === "parmi");
+  await appel("/notes/reglages", { methode: "PUT", corps: { disposition: "pleine" } });
+}
+{
+  // Une base d'avant les groupes : la colonne notes.groupe et son index s'ajoutent, une fois, sans rien perdre.
+  const B = await fauxD1();
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: B });
+  await creerNote(B, { id: "n0000000000f1", courtier: GREG, texte: "D'avant les groupes", liens: [], origine: "gestion", auteur: GREG, maintenant: "2026-12-14T09:00:00.000Z", rappel: null, cle: null });
+  B.sqlite.exec("DROP INDEX notes_groupe; ALTER TABLE notes DROP COLUMN groupe");
+  const colonnes = () => B.sqlite.prepare("PRAGMA table_info(notes)").all().map((c) => c.name);
+  const index = () => !!B.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'notes_groupe'").get();
+  const sans = !colonnes().includes("groupe") && !index();
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: B });
+  const note = B.sqlite.prepare("SELECT * FROM notes WHERE id = 'n0000000000f1'").get();
+  cas("une base sans la colonne : groupe et son index s'ajoutent, la note reste, libre", sans && colonnes().filter((c) => c === "groupe").length === 1 && index()
+    && note?.texte === "D'avant les groupes" && note.groupe === null && note.rev === 1);
+  oublierBaseNotes();
+  await baseNotes({ RECHERCHES: B });
+  cas("rejouée : rien ne change", colonnes().filter((c) => c === "groupe").length === 1 && B.sqlite.prepare("SELECT count(*) n FROM notes").get().n === 1);
+  // Un autre isolat a ajouté la colonne entre la lecture des colonnes et l'ALTER : « duplicate column », pris pour fait.
+  B.sqlite.exec("DROP INDEX notes_groupe");
+  const prepare = B.prepare;
+  B.prepare = (sql) => prepare(/PRAGMA table_info/.test(sql) ? "SELECT 1 WHERE 0" : sql);
+  oublierBaseNotes();
+  let passe = true;
+  try { await baseNotes({ RECHERCHES: B }); } catch { passe = false; }
+  B.prepare = prepare;
+  cas("la colonne ajoutée entre-temps par un autre isolat : pas d'erreur, l'index se fait", passe && index() && colonnes().filter((c) => c === "groupe").length === 1);
+  oublierBaseNotes();
 }
 
 console.log("La base");

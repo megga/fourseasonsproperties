@@ -6,6 +6,11 @@
 // Le texte d'une note garde ses mentions en marqueurs, @[bien:<slug>] ou @[client:<id>] ; l'écran montre « @ » suivi du
 // nom actuel, et remet les marqueurs à l'envoi. La première ligne du texte sert de titre. Tant que l'écran Notes est
 // visible, il relit les changements chaque seconde (?depuis=<rev>) ; une note en cours d'écriture ne bouge pas.
+//
+// Les groupes (étape des groupes, planches « Bureau, à essayer » et « iPhone, à essayer » validées par Julien le
+// 14.12.2026) : glisser une note sur une autre les groupe, sur un groupe l'y met, hors de son groupe l'en sort ; le menu
+// de la note et la sélection multiple font de même sans glisser. Au bureau, le rangement reste automatique.
+// Les routes : gestion/notes.mjs (contrat de l'étape des groupes).
 
 (() => {
   const NOTES = {
@@ -16,6 +21,9 @@
     ouverte: null, feuille: "", ctx: null, precedente: "portefeuille",
     // Venue d'une fiche (étape 2) : retour, la fiche où revenir { genre, cible, nom, y } ; cible, le filtre sur elle.
     retour: null, cible: null,
+    // Les groupes (étape des groupes, 14.12.2026) : les groupes actifs, la disposition du bureau, la sélection multiple,
+    // le nom en cours d'écriture { id, val, choisir }, le menu d'un groupe { id, conf, r }.
+    groupes: [], disposition: "pleine", sel: false, choisies: [], nomEdit: null, menuG: null, ordreG: [],
   };
   // Exposé sous un autre nom : NOTES est déjà pris par les notes des fiches (app/brouillons.js).
   window.ESPACE_NOTES = NOTES;
@@ -137,12 +145,55 @@
   const retirer = (id) => { NOTES.liste = NOTES.liste.filter((x) => x.id !== id); NOTES.corbeille = NOTES.corbeille.filter((x) => x.id !== id); };
   const note = (id) => NOTES.liste.find((x) => x.id === id) || NOTES.corbeille.find((x) => x.id === id) || (NOTES.ed && NOTES.ed.id === id ? NOTES.ed.brouillon : null);
 
+  /* Les groupes : une table à part, chaque note dit le sien (groupe, ou null pour une note libre). Un groupe défait
+     (defait_le) ne s'affiche plus ; un groupe dont toutes les notes sont à la corbeille reste, caché. */
+  const TEINTES = ["Bleu", "Sable", "Vert", "Rose", "Lavande", "Gris"];
+  const groupe = (id) => (id && NOTES.groupes.find((g) => g.id === id)) || null;
+  const groupeDe = (n) => (n ? groupe(n.groupe) : null);
+  const nomGroupe = (g) => (g && g.nom) || "Sans titre";
+  const nbNotes = (k) => k + (k > 1 ? " notes" : " note");
+  // Les notes d'un groupe hors corbeille, et toutes (corbeille comprise).
+  const membres = (gid) => NOTES.liste.filter((n) => n.groupe === gid);
+  const tousMembres = (gid) => [...NOTES.liste, ...NOTES.corbeille].filter((n) => n.groupe === gid);
+  function integrerGroupe(g) {
+    if (!g || !g.id) return false;
+    const garde = groupe(g.id);
+    if (garde && (garde.rev || 0) >= (g.rev || 0)) return false;
+    NOTES.groupes = NOTES.groupes.filter((x) => x.id !== g.id);
+    if (!g.defait_le) NOTES.groupes.push(g);
+    return !!garde || !g.defait_le;
+  }
+  // Un groupe vidé par une écriture de cet écran prend defait_le au serveur ; l'écran l'oublie aussitôt.
+  const oublierVides = () => { NOTES.groupes = NOTES.groupes.filter((g) => tousMembres(g.id).length); };
+  const integrerTout = (r) => { (r && r.notes || []).forEach(integrer); if (r && r.note) integrer(r.note); if (r && r.groupe) integrerGroupe(r.groupe); oublierVides(); };
+
+  // Les routes des groupes (gestion/notes.mjs, contrat de l'étape des groupes). Elles passent par le même chemin
+  // que celles de app/api.js : la session expirée ramène à la connexion, l'erreur garde son statut et sa réponse.
+  async function appelG(methode, chemin, corps) {
+    const r = await fetch("/api/gestion/notes" + chemin, { method: methode, credentials: "same-origin",
+      headers: corps ? { "Content-Type": "application/json" } : {}, body: corps ? JSON.stringify(corps) : undefined });
+    const reponse = await r.json().catch(() => ({}));
+    if (r.status === 401) { location.href = "/gestion/connexion"; throw new Error("Session expirée."); }
+    if (!r.ok) throw Object.assign(new Error(reponse.erreur || "L’enregistrement a échoué."), { statut: r.status, reponse });
+    return reponse;
+  }
+  const GR = {
+    creer: (corps) => appelG("POST", "/groupes", corps),
+    modifier: (id, corps) => appelG("PUT", "/groupes/" + encodeURIComponent(id), corps),
+    defaire: (id) => appelG("POST", "/groupes/" + encodeURIComponent(id) + "/defaire"),
+    corbeille: (id) => appelG("POST", "/groupes/" + encodeURIComponent(id) + "/corbeille"),
+    ranger: (id, gid) => appelG("PUT", "/" + encodeURIComponent(id) + "/groupe", { groupe: gid || null }),
+    disposition: (disposition) => appelG("PUT", "/reglages", { disposition }),
+  };
+
   // Un seul rechargement à la fois, même forcé : celui qui est en cours sert à tous.
   function charger(force) {
     if (NOTES.enCharge || (NOTES.charge && !force)) return NOTES.enCharge || Promise.resolve();
     return (NOTES.enCharge = Promise.all([API.notes(), API.notesCorbeille()]).then(([a, b]) => {
       NOTES.liste = (a.notes || []).filter((n) => !n.supprimee_le);
       NOTES.corbeille = b.notes || [];
+      NOTES.groupes = (a.groupes || []).filter((g) => !g.defait_le);
+      if (a.disposition === "pleine" || a.disposition === "parmi") NOTES.disposition = a.disposition;
       // Les deux lectures partent ensemble : la plus petite des deux rev, pour ne rien manquer entre elles.
       NOTES.rev = Math.min(a.rev || 0, b.rev || 0);
       NOTES.charge = true; NOTES.erreur = "";
@@ -160,13 +211,13 @@
     if (!NOTES.charge) return charger();
     enVol = true;
     API.notesDepuis(NOTES.rev).then((r) => {
-      const arrivees = r.notes || [], connue = NOTES.rev;
+      const arrivees = r.notes || [], groupes = r.groupes || [], connue = NOTES.rev;
       // Une suppression définitive avance la séquence sans laisser de note : une rev rendue au-delà de la plus grande
-      // rev reçue (et de celle qu'on connaît) fait tout relire.
-      const plusGrande = Math.max(connue, ...arrivees.map((n) => n.rev || 0));
+      // rev reçue, notes et groupes (et de celle qu'on connaît), fait tout relire.
+      const plusGrande = Math.max(connue, ...arrivees.map((n) => n.rev || 0), ...groupes.map((g) => g.rev || 0));
       if ((r.rev || 0) > plusGrande) { if (window.notesARelire) notesARelire(); return charger(true); }
       // Les écritures de cet écran reviennent ici déjà connues : rien à redessiner pour elles.
-      const nouvelles = arrivees.filter(integrer).length;
+      const nouvelles = arrivees.filter(integrer).length + groupes.filter(integrerGroupe).length;
       if (window.notesArrivees) notesArrivees(arrivees);
       NOTES.rev = plusGrande;
       if (nouvelles) redessiner();
@@ -375,6 +426,11 @@
     ecrire: svg('<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/>', 23, 1.9),
     options: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="7.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="16.5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>',
     arobase: svg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>', 22, 2),
+    bas: svg('<path d="m6 9 6 6 6-6"/>', 14, 2.4), points: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+    versGroupe: (t = 16) => svg('<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8M12 8v8"/>', t, 2), horsGroupe: (t = 16) => svg('<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8"/>', t, 2),
+    renommer: (t = 16) => svg('<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', t, 2), plier: (t = 16) => svg('<path d="m7 15 5-5 5 5"/><path d="M5 20h14"/>', t, 2),
+    degrouper: (t = 16) => svg('<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>', t, 2),
+    supprimerG: (t = 16) => svg('<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>', t, 2),
     petitChevron: '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 1 6 6-6 6"/></svg>',
   };
 
@@ -406,6 +462,24 @@
     if (NOTES.ed && NOTES.ed.id === "neuve") l.unshift(NOTES.ed.brouillon);
     return l;
   };
+  // Les notes à l'écran, rangées comme sur les deux maquettes : les épinglées libres, puis les groupes qui ont une note
+  // qui passe (le plus récemment changé d'abord), puis les autres notes. Recherche ou filtre : un groupe se montre
+  // déplié, avec ses notes trouvées seules, et son nombre les compte.
+  const filtreActif = () => !!(NOTES.q.trim() || NOTES.filtre || NOTES.cible);
+  const recentG = (g, notes) => Math.max(ts(g.modifie_le), ...notes.map((n) => ts(n.modifie_le)));
+  function repartition(tel) {
+    const l = tel ? ordonner(visibles()) : liste(), filtre = filtreActif(), par = new Map(), libres = [];
+    l.forEach((n) => { const g = groupeDe(n); if (!g) return libres.push(n); if (!par.has(g.id)) par.set(g.id, []); par.get(g.id).push(n); });
+    let gs = NOTES.groupes.filter((g) => par.has(g.id)).sort((a, b) => recentG(b, par.get(b.id)) - recentG(a, par.get(a.id)));
+    // Comme les notes : pendant qu'une note est choisie ou s'écrit, les groupes ne changent pas de place.
+    if ((NOTES.ed || NOTES.choix) && NOTES.ordreG.length) {
+      const pos = new Map(NOTES.ordreG.map((id, i) => [id, i]));
+      gs = [...gs.filter((g) => !pos.has(g.id)), ...gs.filter((g) => pos.has(g.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id))];
+    }
+    NOTES.ordreG = gs.map((g) => g.id);
+    return { ep: libres.filter((n) => n.epinglee_le), autres: libres.filter((n) => !n.epinglee_le),
+      groupes: gs.map((g) => ({ g, notes: par.get(g.id), plie: !!g.plie && !filtre, filtre })) };
+  }
   const ligneHtml = (id, ligne, i, tel) => {
     const m = ligne.match(CASE);
     if (!m) return `<div class="n-ligne">${ligne ? avecLiens(ligne) : "&nbsp;"}</div>`;
@@ -447,13 +521,79 @@
         <button type="button" class="n-ic" data-a="n-ajouter-case" data-v="${n.id}" aria-label="Ajouter une case à cocher" title="Case à cocher">${IC.cases()}</button>
         <button type="button" class="n-ic${NOTES.panneau === "rappel" || NOTES.panneau === "cal" ? " actif" : ""}" data-a="n-panneau" data-v="rappel" aria-label="Rappel" title="Rappel" aria-expanded="${NOTES.panneau === "rappel" || NOTES.panneau === "cal"}">${svg(P_CLOCHE, 17, 2)}</button>
         <span class="n-sep-v"></span>
-        <button type="button" class="n-ic${NOTES.panneau === "plus" ? " actif" : ""}" data-a="n-panneau" data-v="plus" aria-label="Plus d’options" title="Plus" aria-expanded="${NOTES.panneau === "plus"}">${IC.plusRond}</button></div>` : "";
-    return `<div class="n-carte${choisie ? " choisie" : ""}${ed ? " edition" : ""}${du ? " sonne" : ""}" data-a="n-choisir" data-v="${n.id}" data-carte="${n.id}" tabindex="0" aria-label="${esc(titreDe(n))}">
-      ${barre}
+        <button type="button" class="n-ic${NOTES.panneau === "plus" || NOTES.panneau === "deplacer" ? " actif" : ""}" data-a="n-panneau" data-v="plus" aria-label="Plus d’options" title="Plus" aria-expanded="${NOTES.panneau === "plus" || NOTES.panneau === "deplacer"}">${IC.plusRond}</button></div>` : "";
+    const coche = NOTES.sel ? `<span class="n-coche${NOTES.choisies.includes(n.id) ? " oui" : ""}" aria-hidden="true">${svg(P_COCHE, 13, 3.2)}</span>` : "";
+    return `<div class="n-carte${choisie ? " choisie" : ""}${ed ? " edition" : ""}${du ? " sonne" : ""}${NOTES.sel ? " sel" : ""}" data-a="n-choisir" data-v="${n.id}" data-carte="${n.id}" tabindex="0" aria-label="${esc(titreDe(n))}"${NOTES.sel ? ` aria-pressed="${NOTES.choisies.includes(n.id)}"` : ""}>
+      ${barre}${coche}
       <div class="n-tete">${titre}${n.epinglee_le ? `<span class="n-epingle" role="img" aria-label="Épinglée">${IC.epingle}</span>` : ""}</div>
       ${corps}${ajoutsHtml(n)}${conflitHtml(ed)}
       <div class="n-puces-place">${pucesHtml(n, false)}</div>
       <div class="n-date">${esc(quand(ts(n.modifie_le)))}</div></div>`;
+  }
+  // Une grille de cartes en colonnes. Pendant qu'une note est choisie ou s'écrit, chaque carte (ou groupe) garde sa
+  // colonne, comme l'ordre ; une arrivée prend la sienne. cle : la grille (épinglées, autres, un groupe, « parmi »).
+  function grilleStable(cle, items, largeur, min, ecart, estimer, idDe) {
+    let cols = colonnes(items, largeur, min, ecart, estimer);
+    const avant = NOTES.cols && NOTES.cols[cle];
+    if ((NOTES.ed || NOTES.choix) && avant && avant.nb === cols.length) {
+      const ici = new Map(cols.flatMap((c, i) => c.map((x) => [idDe(x), i])));
+      cols = cols.map(() => []);
+      items.forEach((x) => cols[avant.ou.has(idDe(x)) ? avant.ou.get(idDe(x)) : ici.get(idDe(x))].push(x));
+    }
+    (NOTES.cols || (NOTES.cols = {}))[cle] = { nb: cols.length, ou: new Map(cols.flatMap((c, i) => c.map((x) => [idDe(x), i]))) };
+    return cols;
+  }
+
+  /* Les groupes du bureau (planche « Bureau, à essayer ») : déplié, un cadre teinté autour de ses notes rangées en
+     colonnes ; plié, une tuile avec la pile de ses cartes. 20 px de marge intérieure sur les côtés et en bas. */
+  const LARGEUR_G = 292, ECART_G = 16, BORD_G = 20;
+  const classeG = (g) => `n-t${(g.teinte || 0) % 6}${NOTES.accueil === g.id ? " n-accueille" : ""}`;
+  const champNom = (tel) => `<input class="n-g-nomedit${tel ? " t" : ""}" id="n-g-nom" aria-label="Nom du groupe" value="${esc(NOTES.nomEdit ? NOTES.nomEdit.val : "")}" maxlength="80" autocomplete="off" enterkeyhint="done">`;
+  function teteGroupe(x) {
+    const { g, notes, plie, filtre } = x, nom = esc(nomGroupe(g)), ed = NOTES.nomEdit && NOTES.nomEdit.id === g.id;
+    const bascule = filtre ? "" : `<button type="button" class="n-g-ic n-g-chev${plie ? " plie" : ""}" data-a="n-g-plier" data-v="${g.id}" aria-label="${plie ? "Déplier" : "Replier"} le groupe ${nom}" aria-expanded="${!plie}">${IC.bas}</button>`;
+    return `<div class="n-g-tete">${bascule}${ed ? champNom(false) : `<span class="n-g-nom">${nom}</span><span class="n-g-nb">${nbNotes(notes.length)}</span>`}<button type="button" class="n-g-ic n-g-opt" data-a="n-g-menu" data-v="${g.id}" aria-label="Options du groupe" aria-expanded="${!!(NOTES.menuG && NOTES.menuG.id === g.id)}">${IC.points}</button></div>`;
+  }
+  // La pile d'un groupe plié : la carte du dessus (titre et date), les bords des deux suivantes dessous.
+  function pileHtml(x, tel) {
+    const { g, notes } = x, dessus = notes[0], K = Math.min(2, notes.length - 1), pas = tel ? 6 : 8, bas = tel ? 5 : 6;
+    const bords = Array.from({ length: K }, (_, i) => K - i).map((k) => `<span class="n-bord" aria-hidden="true" style="left:${pas * k}px;right:${pas * k}px;bottom:${bas * (K - k)}px"></span>`).join("");
+    return `<button type="button" class="n-pile" data-a="n-g-plier" data-v="${g.id}" aria-label="Déplier le groupe ${esc(nomGroupe(g))}" style="padding-bottom:${bas * K}px">${bords}<span class="n-dessus"><span class="n-titre">${esc(titreDe(dessus))}</span><span class="n-date">${esc(quand(ts(dessus.modifie_le)))}</span></span></button>`;
+  }
+  function groupeBureau(x, largeur, tuile) {
+    const { g, notes, plie } = x, attr = `data-groupe="${g.id}" data-a="n-fond" aria-label="Groupe ${esc(nomGroupe(g))}"`;
+    if (plie) return `<section class="n-tuile ${classeG(g)}" ${attr}>${teteGroupe(x)}${pileHtml(x)}</section>`;
+    if (tuile) return `<section class="n-tuile ${classeG(g)}" ${attr}>${teteGroupe(x)}<div class="n-g-pilecol">${notes.map(carteBureau).join("")}</div></section>`;
+    const max = Math.max(1, Math.floor((largeur - 2 * BORD_G + ECART_G) / (LARGEUR_G + ECART_G))), nb = Math.min(max, notes.length);
+    const cols = grilleStable("g:" + g.id, notes, nb * (LARGEUR_G + ECART_G) - ECART_G, LARGEUR_G, ECART_G, estimerBureau, (n) => n.id);
+    return `<section class="n-groupe ${classeG(g)}" ${attr}>${teteGroupe(x)}<div class="n-g-grille">${cols.map((c) => `<div class="n-g-col">${c.map(carteBureau).join("")}</div>`).join("")}</div></section>`;
+  }
+  // Les notes et les groupes de la toile, dans la disposition choisie : groupes en pleine largeur entre les épinglées et
+  // les autres notes (les groupes pliés côte à côte), ou groupes en tuiles parmi les notes.
+  function toileBureau(largeur) {
+    const R = repartition(false), id = (n) => n.id;
+    const grille = (cle, l) => (l.length ? `<div class="n-colonnes" data-a="n-fond">${grilleStable(cle, l, largeur, LARGEUR, ECART, estimerBureau, id).map((c) => `<div class="n-col" data-a="n-fond">${c.map(carteBureau).join("")}</div>`).join("")}</div>` : "");
+    if (NOTES.disposition === "parmi") {
+      const items = [...R.ep.map((n) => ({ n })), ...R.groupes.map((x) => ({ x })), ...R.autres.map((n) => ({ n }))];
+      const estimer = (it) => (it.n ? estimerBureau(it.n) : 56 + (it.x.plie ? 96 : it.x.notes.reduce((t, n) => t + estimerBureau(n) + 12, 0)));
+      const cols = grilleStable("parmi", items, largeur, LARGEUR, ECART, estimer, (it) => (it.n ? it.n.id : "g:" + it.x.g.id));
+      return `<div class="n-colonnes" data-a="n-fond">${cols.map((c) => `<div class="n-col" data-a="n-fond">${c.map((it) => (it.n ? carteBureau(it.n) : groupeBureau(it.x, largeur, true))).join("")}</div>`).join("")}</div>`;
+    }
+    let blocs = "", rangee = [];
+    const vider = () => { if (rangee.length) blocs += `<div class="n-rangee" data-a="n-fond">${rangee.join("")}</div>`; rangee = []; };
+    R.groupes.forEach((x) => { if (x.plie) rangee.push(groupeBureau(x, largeur)); else { vider(); blocs += groupeBureau(x, largeur); } });
+    vider();
+    return grille("ep", R.ep) + blocs + grille("autres", R.autres);
+  }
+  // La barre de l'écran : la disposition des groupes et le mode « Grouper des notes ».
+  const segHtml = () => `<div class="n-seg" role="group" aria-label="Disposition des groupes"><button type="button" data-a="n-disposition" data-v="pleine" aria-pressed="${NOTES.disposition === "pleine"}">Pleine largeur</button><button type="button" data-a="n-disposition" data-v="parmi" aria-pressed="${NOTES.disposition === "parmi"}">Parmi les notes</button></div>`;
+  const btnGroupeHtml = () => `<button type="button" class="n-btn-groupe" data-a="n-sel" aria-pressed="${NOTES.sel}" title="Grouper des notes">Groupe</button>`;
+  function majBarre() { const a = $("#n-seg-place"), b = $("#n-btn-g-place"); if (a) a.innerHTML = segHtml(); if (b) b.innerHTML = btnGroupeHtml(); }
+  // La barre de la sélection multiple, en haut de la toile.
+  function barreSel() {
+    if (!NOTES.sel) return "";
+    const k = NOTES.choisies.length;
+    return `<div class="n-selbar" role="toolbar" aria-label="Grouper des notes"><span class="n-sel-txt num" aria-live="polite">${k ? k + (k > 1 ? " notes choisies" : " note choisie") : "Touchez les notes à grouper"}</span><button type="button" class="n-sel-annuler" data-a="n-sel">Annuler</button><button type="button" class="n-sel-jeter" data-a="n-sel-jeter" aria-label="Mettre à la corbeille" title="Mettre à la corbeille"${k ? "" : " disabled"}>${IC.corbeille(16)}</button><button type="button" class="n-sel-grouper" data-a="n-sel-grouper" aria-disabled="${!k}">Grouper</button></div>`;
   }
   function filtresHtml(tel) {
     const nb = (f) => comptees().filter((n) => dansFiltre(n, f)).length;
@@ -469,7 +609,28 @@
     return bac + `<div class="n-corbeille" role="dialog" aria-label="Corbeille"><div class="n-c-tete">${tete}</div><div class="n-c-liste">${c.map((n) => `<div class="n-c-ligne"><span class="n-c-pt"></span><span class="n-c-nom">${esc(titreDe(n))}</span><span class="n-c-act"><button type="button" class="n-ic" data-a="n-remettre" data-v="${n.id}" aria-label="Remettre sur le tableau" title="Remettre sur le tableau">${IC.remettre()}</button><button type="button" class="n-ic" data-a="n-effacer" data-v="${n.id}" aria-label="Supprimer pour de bon" title="Supprimer pour de bon">${IC.croix()}</button></span></div>`).join("")}${c.length ? "" : '<div class="n-c-vide">Vide</div>'}</div></div>`;
   }
   // Ce qui s'ouvre près d'une note : le rappel, le calendrier, les options, les noms à lier.
+  // « Déplacer vers un groupe » : les groupes (« Ici » pour le sien), « Nouveau groupe », puis les notes libres.
+  function choixDeplacer(id) {
+    const n = note(id), g0 = groupeDe(n);
+    const groupes = NOTES.groupes.filter((g) => membres(g.id).length).sort((a, b) => recentG(b, membres(b.id)) - recentG(a, membres(a.id)));
+    const libres = NOTES.liste.filter((x) => x.id !== id && !groupeDe(x)).sort(tri);
+    return { g0, groupes, libres };
+  }
+  const teintesHtml = (g, tel) => `<div class="n-teintes${tel ? " t" : ""}" role="group" aria-label="Couleur du groupe">${TEINTES.map((t, i) => `<button type="button" class="n-teinte n-t${i}" role="menuitemradio" aria-checked="${(g.teinte || 0) === i}" aria-label="${t}" title="${t}" data-a="n-g-teinte" data-v="${g.id}|${i}"><span>${(g.teinte || 0) === i ? svg(P_COCHE, 11, 3.5) : ""}</span></button>`).join("")}</div>`;
+  // Le menu d'un groupe, au bureau : la couleur, Renommer, Replier ou Déplier, Dégrouper, Supprimer le groupe.
+  function menuGroupeBureau() {
+    const m = NOTES.menuG, g = m && groupe(m.id);
+    if (!g) return "";
+    if (m.conf) return `<div class="n-pop n-g-pop" role="dialog" aria-label="Supprimer le groupe" data-groupe-pour="${g.id}"><div class="n-g-conf">Supprimer le groupe ?</div><div class="n-g-conf-act"><button type="button" class="n-c-lien gris" data-a="n-g-conf-non">Annuler</button><button type="button" class="n-c-lien fort" data-a="n-g-supprimer-oui" data-v="${g.id}">Supprimer</button></div></div>`;
+    return `<div class="n-pop n-g-pop" role="menu" aria-label="Options du groupe" data-groupe-pour="${g.id}">${teintesHtml(g)}<div class="n-trait"></div>
+      <button type="button" class="n-ligne-m" role="menuitem" data-a="n-g-renommer" data-v="${g.id}">${IC.renommer()}Renommer</button>
+      ${filtreActif() ? "" : `<button type="button" class="n-ligne-m" role="menuitem" data-a="n-g-plier" data-v="${g.id}">${IC.plier()}${g.plie ? "Déplier" : "Replier"}</button>`}
+      <button type="button" class="n-ligne-m" role="menuitem" data-a="n-g-degrouper" data-v="${g.id}">${IC.degrouper()}Dégrouper</button>
+      <div class="n-trait"></div>
+      <button type="button" class="n-ligne-m rouge" role="menuitem" data-a="n-g-supprimer" data-v="${g.id}">${IC.supprimerG()}Supprimer le groupe</button></div>`;
+  }
   function calqueBureau() {
+    if (NOTES.menuG) return menuGroupeBureau();
     const id = NOTES.choix, n = id && note(id);
     if (!n) return "";
     if (NOTES.mention) {
@@ -485,28 +646,27 @@
         ${r ? `<button type="button" class="n-ligne-m rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleNote(n))}</span></button>` : ""}</div>`;
     }
     if (NOTES.panneau === "cal") return `<div class="n-pop large" role="dialog" aria-label="Rappel" data-pour="${id}"><div class="n-pop-retour"><button type="button" class="n-ic" data-a="n-panneau" data-v="rappel" aria-label="Retour">${svg('<path d="m15 18-6-6 6-6"/>', 16, 2.2)}</button><span>Date et heure</span></div>${calendrier(false)}</div>`;
+    if (NOTES.panneau === "deplacer") {
+      const c = choixDeplacer(id);
+      return `<div class="n-pop n-pop-deplacer" role="dialog" aria-label="Déplacer vers un groupe" data-pour="${id}"><div class="n-pop-retour"><button type="button" class="n-ic" data-a="n-panneau" data-v="plus" aria-label="Retour">${svg('<path d="m15 18-6-6 6-6"/>', 16, 2.2)}</button><span>Déplacer vers un groupe</span></div>
+        ${c.groupes.map((g) => { const ici = !!c.g0 && c.g0.id === g.id; return `<button type="button" class="n-ligne-m n-t${(g.teinte || 0) % 6}" data-a="n-g-entrer" data-v="${id}|${g.id}"${ici ? " disabled" : ""}><span class="n-rond"></span><span class="nom">${esc(nomGroupe(g))}</span><span class="fin">${ici ? "Ici" : membres(g.id).length}</span></button>`; }).join("")}
+        <button type="button" class="n-ligne-m bleu" data-a="n-g-nouveau" data-v="${id}">${IC.nouvelle}<span class="nom">Nouveau groupe</span></button>
+        ${c.libres.length ? `<div class="n-trait"></div><div class="n-pop-titre">Avec une note</div>${c.libres.map((x) => `<button type="button" class="n-ligne-m" data-a="n-g-avec" data-v="${id}|${x.id}"><span class="n-mini"></span><span class="nom">${esc(titreDe(x))}</span></button>`).join("")}` : ""}</div>`;
+    }
     if (NOTES.panneau === "plus") return `<div class="n-pop" role="dialog" aria-label="Options" data-pour="${id}">
         <button type="button" class="n-ligne-m" data-a="n-epingler" data-v="${id}">${svg(P_EPINGLE, 16, 2)}${n.epinglee_le ? "Désépingler" : "Épingler"}</button>
         <button type="button" class="n-ligne-m" data-a="n-dupliquer" data-v="${id}">${IC.dupliquer}Dupliquer</button>
+        <button type="button" class="n-ligne-m" data-a="n-panneau" data-v="deplacer">${IC.versGroupe()}<span class="nom">Déplacer vers un groupe</span><span class="fin">${IC.chevron}</span></button>
+        ${groupeDe(n) ? `<button type="button" class="n-ligne-m" data-a="n-g-retirer" data-v="${id}">${IC.horsGroupe()}Retirer du groupe</button>` : ""}
         <div class="n-trait"></div>
         <button type="button" class="n-ligne-m rouge" data-a="n-supprimer" data-v="${id}">${svg('<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2"/><path d="M10 11v6"/><path d="M14 11v6"/>', 16, 2)}Supprimer</button></div>`;
     return "";
   }
   function zoneBureau() {
     const plan = $("#plan"), largeur = Math.max(LARGEUR, (plan ? plan.clientWidth : innerWidth - 282) - 32 - 2 * ECART);
-    const l = liste();
-    let cols = colonnes(l, largeur, LARGEUR, ECART, estimerBureau);
-    // Pendant qu'une note est choisie ou s'écrit, chaque carte garde sa colonne (comme l'ordre) ; une arrivée prend la sienne.
-    const avant = NOTES.cols;
-    if ((NOTES.ed || NOTES.choix) && avant && avant.nb === cols.length) {
-      const ici = new Map(cols.flatMap((c, i) => c.map((n) => [n.id, i])));
-      cols = cols.map(() => []);
-      l.forEach((n) => cols[avant.ou.has(n.id) ? avant.ou.get(n.id) : ici.get(n.id)].push(n));
-    }
-    NOTES.cols = { nb: cols.length, ou: new Map(cols.flatMap((c, i) => c.map((n) => [n.id, i]))) };
-    const vide = !NOTES.charge ? (NOTES.erreur ? esc(NOTES.erreur) : "") : !NOTES.liste.length && !(NOTES.ed && NOTES.ed.id === "neuve") ? "Double-cliquez pour poser une note." : !l.length ? "" : "";
-    return `<div class="n-defile" id="n-defile" data-a="n-fond"><div class="n-colonnes" data-a="n-fond">${cols.map((c) => `<div class="n-col" data-a="n-fond">${c.map(carteBureau).join("")}</div>`).join("")}</div></div>
-      <div class="n-filtres${NOTES.choix ? " cache" : ""}">${filtresHtml(false)}</div>
+    const vide = !NOTES.charge ? (NOTES.erreur ? esc(NOTES.erreur) : "") : !NOTES.liste.length && !(NOTES.ed && NOTES.ed.id === "neuve") ? "Double-cliquez pour poser une note." : "";
+    return `<div class="n-defile" id="n-defile" data-a="n-fond"><div class="n-toile" data-a="n-fond">${toileBureau(largeur)}</div></div>
+      <div class="n-filtres${NOTES.choix || NOTES.sel ? " cache" : ""}">${filtresHtml(false)}</div>${barreSel()}
       ${vide ? `<div class="n-vide">${vide}</div>` : ""}
       ${corbeilleBureau()}
       <div class="n-calque" id="n-calque">${calqueBureau()}</div>`;
@@ -514,7 +674,9 @@
   const pageBureau = () => `<div class="n-bureau">
     <div class="n-barre">${NOTES.retour ? `<button type="button" class="n-retour-fiche" data-a="n-retour-fiche">← ${esc(NOTES.retour.nom)}</button>` : ""}<input type="search" id="n-q" class="n-q" aria-label="Rechercher dans les notes" placeholder="Rechercher dans les notes" value="${esc(NOTES.q)}" autocomplete="off">
       ${NOTES.cible ? `<span class="n-sous-fiche" id="n-sous-fiche">${sousFiltre()}</span>` : ""}<div class="n-espace"></div>
+      <span class="n-place" id="n-seg-place">${segHtml()}</span>
       <button type="button" class="n-icone-b" data-a="n-plein" aria-label="${NOTES.plein ? "Afficher le menu" : "Plein écran"}" title="${NOTES.plein ? "Afficher le menu" : "Plein écran"}" aria-pressed="${NOTES.plein}">${IC.plein(NOTES.plein)}</button>
+      <span class="n-place" id="n-btn-g-place">${btnGroupeHtml()}</span>
       <button type="button" class="btn n-nouvelle" data-a="n-nouvelle">${IC.nouvelle}Nouvelle note</button></div>
     <div class="n-zone" id="n-zone">${zoneBureau()}</div></div>`;
 
@@ -522,31 +684,57 @@
   const estimerTel = (n) => { const d = decouper(n); return 60 + Math.min(6, d.lignes.length) * 34 + (liensDe(n).length || rappelDe(n) ? 28 : 0); };
   function carteTel(n) {
     const d = decouper(n), du = rappelDu(n);
-    return `<div class="n-carte-t${du ? " sonne" : ""}${NOTES.ctx === n.id ? " souleve" : ""}" data-carte="${n.id}">
-      <button type="button" class="n-ouvrir" data-a="n-ouvrir" data-v="${n.id}" aria-label="Ouvrir la note ${esc(titreDe(n))}"></button>
+    const oui = NOTES.sel && NOTES.choisies.includes(n.id);
+    return `<div class="n-carte-t${du ? " sonne" : ""}${NOTES.ctx === n.id ? " souleve" : ""}${oui ? " sel-oui" : ""}" data-carte="${n.id}">
+      <button type="button" class="n-ouvrir" data-a="n-ouvrir" data-v="${n.id}" aria-label="${NOTES.sel ? esc(titreDe(n)) : "Ouvrir la note " + esc(titreDe(n))}"${NOTES.sel ? ` aria-pressed="${oui}"` : ""}></button>
       <div class="n-int"><div class="n-tete"><div class="n-titre${d.titre ? "" : " vide"}">${esc(d.titre || "Sans titre")}</div>${n.epinglee_le ? `<span class="n-epingle" role="img" aria-label="Épinglée">${svg(P_EPINGLE, 13, 2, true)}</span>` : ""}</div>
         <div class="n-corps">${d.lignes.slice(0, 6).map((l, i) => ligneHtml(n.id, l, i + d.decal, true)).join("")}</div>
         ${pucesHtml(n, true)}<div class="n-date">${esc(quand(ts(n.modifie_le)))}</div></div></div>`;
   }
+  // Un groupe sur l'iPhone (planche « iPhone, à essayer ») : déplié, une section teintée avec ses notes en deux
+  // colonnes ; plié, une tuile de la demi-largeur avec sa pile. 16 px entre une note et le bord du groupe.
+  function groupeTel(x, grille) {
+    const { g, notes, plie, filtre } = x, nom = esc(nomGroupe(g)), ed = NOTES.nomEdit && NOTES.nomEdit.id === g.id;
+    const opt = `<button type="button" class="n-g-opt-t" data-a="n-g-menu" data-v="${g.id}" aria-label="Options du groupe" aria-expanded="${!!(NOTES.menuG && NOTES.menuG.id === g.id)}">${IC.points}</button>`;
+    if (plie) return `<div class="n-tuile-t ${classeG(g)}" data-groupe="${g.id}" aria-label="Groupe ${nom}"><div class="n-tt-tete">${ed ? champNom(true) : `<button type="button" class="n-tt-nom" data-a="n-g-plier" data-v="${g.id}" aria-label="Déplier le groupe ${nom}" aria-expanded="false">${nom}</button>`}<span class="n-tt-nb">${nbNotes(notes.length)}</span>${opt}</div>${pileHtml(x, true)}</div>`;
+    return `<div class="n-section"><section class="n-groupe-t ${classeG(g)}" data-groupe="${g.id}" aria-label="Groupe ${nom}"><div class="n-gt-tete">${filtre ? "" : `<button type="button" class="n-gt-chev" data-a="n-g-plier" data-v="${g.id}" aria-label="Replier le groupe ${nom}" aria-expanded="true">${svg('<path d="m6 9 6 6 6-6"/>', 16, 2.4)}</button>`}${ed ? champNom(true) : `<div class="n-gt-nom">${nom}</div>`}<span class="n-gt-nb">${nbNotes(notes.length)}</span>${opt}</div>${grille(notes)}</section></div>`;
+  }
   function sectionsTel() {
-    const l = ordonner(visibles());
     if (!NOTES.charge) return NOTES.erreur ? `<div class="n-vide-t">${esc(NOTES.erreur)}</div>` : "";
-    if (!l.length) return `<div class="n-vide-t">${NOTES.liste.length ? "Aucune note ne correspond." : "Aucune note"}</div>`;
+    const R = repartition(true);
+    if (!R.ep.length && !R.autres.length && !R.groupes.length) return `<div class="n-vide-t">${NOTES.liste.length ? "Aucune note ne correspond." : "Aucune note"}</div>`;
+    // La largeur de la liste fixe le nombre de colonnes, le même dans les groupes.
     const largeur = Math.max(300, ($("#plan") ? $("#plan").clientWidth : innerWidth) - 32);
     const grille = (x) => `<div class="n-grille">${colonnes(x, largeur, 165, 10, estimerTel).map((c) => `<div class="n-col-t">${c.map(carteTel).join("")}</div>`).join("")}</div>`;
-    const ep = l.filter((n) => n.epinglee_le), autres = l.filter((n) => !n.epinglee_le);
-    return (ep.length ? `<div class="n-section"><div class="n-titre-s">Épinglées</div>${grille(ep)}</div>` : "")
-      + (autres.length ? `<div class="n-section">${ep.length ? '<div class="n-titre-s">Notes</div>' : ""}${grille(autres)}</div>` : "");
+    let h = R.ep.length ? `<div class="n-section"><div class="n-titre-s">Épinglées</div>${grille(R.ep)}</div>` : "", rangee = [];
+    const vider = () => { if (rangee.length) h += `<div class="n-rangee-t">${rangee.join("")}</div>`; rangee = []; };
+    R.groupes.forEach((x) => { if (x.plie) rangee.push(groupeTel(x, grille)); else { vider(); h += groupeTel(x, grille); } });
+    vider();
+    return h + (R.autres.length ? `<div class="n-section">${R.ep.length || R.groupes.length ? '<div class="n-titre-s">Notes</div>' : ""}${grille(R.autres)}</div>` : "");
   }
+  const toutesTel = () => ordonner(visibles()).map((n) => n.id);
+  const hautTel = () => {
+    const tout = NOTES.sel && NOTES.choisies.length && NOTES.choisies.length === toutesTel().length;
+    const gauche = NOTES.sel ? `<button type="button" class="n-btn-t" data-a="n-sel-tout">${tout ? "Aucune" : "Tout"}</button>`
+      : NOTES.retour ? `<button type="button" class="n-btn-t n-btn-fiche" data-a="n-retour-fiche">${IC.retour}<span>${esc(NOTES.retour.nom)}</span></button>` : `<button type="button" class="n-btn-t" data-a="n-gestion">${IC.retour}<span>Gestion</span></button>`;
+    return `<div class="n-haut">${gauche}<div class="n-petit-titre">Notes</div><button type="button" class="n-btn-t n-btn-sel${NOTES.sel ? " fort" : ""}" data-a="n-sel">${NOTES.sel ? "OK" : "Sélectionner"}</button></div>`;
+  };
+  const basTel = () => {
+    if (NOTES.sel) {
+      const k = NOTES.choisies.length;
+      return `<div class="n-bas"><button type="button" class="n-btn-t n-bas-g" data-a="n-sel-grouper"${k ? "" : " disabled"}>Grouper</button><span class="n-compte num">${k + (k > 1 ? " notes" : " note")}</span><button type="button" class="n-btn-t rouge n-bas-g" data-a="n-sel-jeter" aria-label="Mettre à la corbeille"${k ? "" : " disabled"}>${IC.corbeille(21)}</button></div>`;
+    }
+    return `<div class="n-bas"><button type="button" class="n-btn-t sombre" data-a="n-bac" aria-label="Corbeille, ${NOTES.corbeille.length} note(s)">${IC.corbeille(21)}${NOTES.corbeille.length ? `<span class="n-nb-bac num">${NOTES.corbeille.length}</span>` : ""}</button>
+      <span class="n-compte">${NOTES.charge ? comptees().length + (comptees().length > 1 ? " notes" : " note") : ""}</span>
+      <button type="button" class="n-btn-t sombre" data-a="n-nouvelle" aria-label="Nouvelle note">${IC.ecrire}</button></div>`;
+  };
   const pageTel = () => `<div class="n-tel">
-    <div class="n-haut">${NOTES.retour ? `<button type="button" class="n-btn-t n-btn-fiche" data-a="n-retour-fiche">${IC.retour}<span>${esc(NOTES.retour.nom)}</span></button>` : `<button type="button" class="n-btn-t" data-a="n-gestion">${IC.retour}<span>Gestion</span></button>`}<div class="n-petit-titre">Notes</div></div>
+    ${hautTel()}
     <h1 class="n-grand-titre">Notes</h1>${NOTES.cible ? `<div class="n-sous-fiche-t" id="n-sous-fiche">${sousFiltre()}</div>` : ""}
     <label class="n-cherche">${IC.loupe}<input type="search" id="n-q" aria-label="Rechercher dans les notes" placeholder="Rechercher dans les notes" value="${esc(NOTES.q)}" autocomplete="off"></label>
     <div class="n-chips">${filtresHtml(true)}</div>
     <div id="n-sections">${sectionsTel()}</div>
-    <div class="n-bas"><button type="button" class="n-btn-t sombre" data-a="n-bac" aria-label="Corbeille, ${NOTES.corbeille.length} note(s)">${IC.corbeille(21)}${NOTES.corbeille.length ? `<span class="n-nb-bac num">${NOTES.corbeille.length}</span>` : ""}</button>
-      <span class="n-compte">${NOTES.charge ? comptees().length + (comptees().length > 1 ? " notes" : " note") : ""}</span>
-      <button type="button" class="n-btn-t sombre" data-a="n-nouvelle" aria-label="Nouvelle note">${IC.ecrire}</button></div></div>`;
+    ${basTel()}</div>`;
 
   // La note ouverte et les feuilles de l'iPhone vivent hors de #vue : la liste peut se redessiner dessous.
   const racineTel = () => document.getElementById("n-tel-calque") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "n-tel-calque" }));
@@ -575,6 +763,8 @@
   const menuNote = (n, ctx) => `<button type="button" class="n-menu-fond${ctx ? " flou" : ""}" data-a="n-menu-fermer" aria-label="Fermer le menu"></button>
     <div class="n-menu" role="menu"${ctx ? ` style="${ctx}"` : ""}>
       <button type="button" class="n-item" role="menuitem" data-a="n-epingler" data-v="${n.id}"><span>${n.epinglee_le ? "Désépingler" : "Épingler"}</span>${ctx ? svg(P_EPINGLE, 18, 2) : ""}</button>
+      ${ctx ? `<button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="deplacer"><span>Déplacer vers un groupe</span>${IC.versGroupe(18)}</button>
+      ${groupeDe(n) ? `<button type="button" class="n-item" role="menuitem" data-a="n-g-retirer" data-v="${n.id}"><span>Retirer du groupe</span>${IC.horsGroupe(18)}</button>` : ""}` : ""}
       <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="rappel"><span>Rappel</span>${rappelDe(n) ? `<span class="fin">${esc(libelleNote(n))}</span>` : ctx ? svg(P_CLOCHE, 18, 2) : ""}</button>
       <button type="button" class="n-item" role="menuitem" data-a="n-dupliquer" data-v="${n.id}"><span>Dupliquer</span>${ctx ? svg(P_DUPLIQUER, 18, 2) : ""}</button>
       <div class="n-sep"></div>
@@ -598,6 +788,13 @@
       titre = "Date et heure";
       gauche = `<button type="button" class="n-btn-t" data-a="n-feuille" data-v="rappel" aria-label="Retour">${svg('<path d="m15 18-6-6 6-6"/>', 20, 2.2)}</button>`;
       corps = `<div class="n-f-cal">${calendrier(true)}</div>`;
+    } else if (f === "deplacer" && n) {
+      const c = choixDeplacer(n.id);
+      titre = "Déplacer vers un groupe";
+      corps = `<div class="n-f-liste">${c.groupes.map((g) => { const ici = !!c.g0 && c.g0.id === g.id; return `<button type="button" class="n-ligne-f n-t${(g.teinte || 0) % 6}" data-a="n-g-entrer" data-v="${n.id}|${g.id}"${ici ? " disabled" : ""}><span class="n-rond t"></span><span class="nom">${esc(nomGroupe(g))}</span><span class="fin">${ici ? "Ici" : membres(g.id).length}</span></button>`; }).join("")}
+        <button type="button" class="n-ligne-f bleu" data-a="n-g-nouveau" data-v="${n.id}">${svg('<path d="M12 5v14"/><path d="M5 12h14"/>', 19, 2.2)}<span class="nom">Nouveau groupe</span></button>
+        ${c.g0 ? `<button type="button" class="n-ligne-f rouge" data-a="n-g-retirer" data-v="${n.id}">Retirer du groupe</button>` : ""}
+        ${c.libres.length ? `<div class="n-f-titre-s">Avec une note</div>${c.libres.map((x) => `<button type="button" class="n-ligne-f" data-a="n-g-avec" data-v="${n.id}|${x.id}"><span class="n-mini t" aria-hidden="true"></span><span class="nom">${esc(titreDe(x))}</span></button>`).join("")}` : ""}</div>`;
     } else if (f === "corbeille") {
       const c = [...NOTES.corbeille].sort((a, b) => ts(b.supprimee_le) - ts(a.supprimee_le));
       titre = "Corbeille";
@@ -613,13 +810,31 @@
     const n = NOTES.ctx && !NOTES.ouverte && NOTES.feuille === "menu" ? note(NOTES.ctx) : null;
     if (!n) return "";
     const c = document.querySelector(`[data-carte="${NOTES.ctx}"]`), r = c ? c.getBoundingClientRect() : { left: 16, bottom: 200, right: 270 };
-    const gauche = Math.max(12, Math.min(r.left, innerWidth - 266)), haut = Math.min(r.bottom + 8, innerHeight - 260);
+    // La hauteur du menu : ses lignes de 44 px et le séparateur ; il reste au-dessus de la barre du bas.
+    const h = 44 * (groupeDe(n) ? 6 : 5) + 7;
+    const gauche = Math.max(12, Math.min(r.left, innerWidth - 266)), haut = Math.min(r.bottom + 8, innerHeight - 92 - h);
     return menuNote(n, `left:${gauche}px;top:${Math.max(60, haut)}px`);
+  }
+  // Le menu d'un groupe, sur l'iPhone : sous ses options (au-dessus s'il manque de place).
+  function menuGroupeTel() {
+    const m = NOTES.menuG, g = m && groupe(m.id);
+    if (!g) return "";
+    const b = document.querySelector(`#n-sections [data-a="n-g-menu"][data-v="${g.id}"]`), r = b ? b.getBoundingClientRect() : { right: innerWidth - 16, top: 200, bottom: 200 };
+    const h = m.conf ? 104 : 44 * 4 + 7 * 2 + 60, gauche = Math.max(16, Math.min(r.right - 254, innerWidth - 270));
+    const haut = r.bottom + 6 + h <= innerHeight - 92 ? r.bottom + 6 : Math.max(60, r.top - 6 - h);
+    const corps = m.conf ? `<div class="n-g-conf-t">Supprimer le groupe ?</div><div class="n-g-conf-act-t"><button type="button" class="n-btn-t gris" data-a="n-g-conf-non">Annuler</button><button type="button" class="n-btn-t rouge fort" data-a="n-g-supprimer-oui" data-v="${g.id}">Supprimer</button></div>`
+      : `${teintesHtml(g, true)}<div class="n-sep"></div>
+        <button type="button" class="n-item" role="menuitem" data-a="n-g-renommer" data-v="${g.id}"><span>Renommer</span>${IC.renommer(18)}</button>
+        ${filtreActif() ? "" : `<button type="button" class="n-item" role="menuitem" data-a="n-g-plier" data-v="${g.id}"><span>${g.plie ? "Déplier" : "Replier"}</span>${IC.plier(18)}</button>`}
+        <button type="button" class="n-item" role="menuitem" data-a="n-g-degrouper" data-v="${g.id}"><span>Dégrouper</span>${IC.degrouper(18)}</button>
+        <div class="n-sep"></div>
+        <button type="button" class="n-item rouge" role="menuitem" data-a="n-g-supprimer" data-v="${g.id}"><span>Supprimer le groupe</span>${IC.supprimerG(18)}</button>`;
+    return `<button type="button" class="n-menu-fond" data-a="n-g-menu-fermer" aria-label="Fermer le menu"></button><div class="n-menu n-g-menu" role="menu" aria-label="Options du groupe" style="left:${gauche}px;top:${haut}px">${corps}</div>`;
   }
   function rendreCalqueTel() {
     const r = racineTel();
     if (S.vue !== "notes" || !telephone()) { r.innerHTML = ""; return; }
-    r.innerHTML = pageNote() + (NOTES.ouverte ? "" : ctxTel()) + feuilleTel();
+    r.innerHTML = pageNote() + (NOTES.ouverte ? "" : ctxTel() + menuGroupeTel()) + feuilleTel();
     r.querySelectorAll("textarea").forEach(ajuster);
   }
 
@@ -627,30 +842,48 @@
   window.vueNotes = () => { charger(!!NOTES.erreur); return telephone() ? pageTel() : pageBureau(); };
   // Après un changement : la zone des notes seulement (le champ de recherche garde le curseur). Une note en cours
   // d'écriture ne se redessine pas : ce qui arrive attend qu'elle soit finie.
+  // Pendant un glisser, ou tant que le doigt tient une note sur l'iPhone, rien ne bouge : ce qui arrive attend. Le nom
+  // d'un groupe en cours d'écriture ne se redessine pas non plus.
+  const fige = () => !!(glisse || (appuiN && appuiN.fait && !appuiN.leve));
+  const nomEnCours = () => !!(NOTES.nomEdit && document.activeElement && document.activeElement.id === "n-g-nom");
   function redessiner() {
     rendreNav();
     if (S.vue !== "notes") return;
+    if (fige() || nomEnCours()) { NOTES.attente = true; return; }
     const sf = $("#n-sous-fiche"); if (sf && NOTES.cible) sf.innerHTML = sousFiltre();
     if (telephone()) {
       const s = $("#n-sections");
       if (!s) return;
+      NOTES.attente = false;
       s.innerHTML = sectionsTel();
-      const bas = $(".n-tel .n-bas");
-      if (bas) { const t = document.createElement("div"); t.innerHTML = pageTel(); bas.replaceWith(t.querySelector(".n-bas")); }
+      const bas = $(".n-tel .n-bas"), haut = $(".n-tel .n-haut");
+      if (bas) { const t = document.createElement("div"); t.innerHTML = basTel(); bas.replaceWith(t.firstElementChild); }
+      if (haut) { const t = document.createElement("div"); t.innerHTML = hautTel(); const p = $("#plan"); t.firstElementChild.classList.toggle("defile", !!p && p.scrollTop > 36); haut.replaceWith(t.firstElementChild); }
       const ch = $(".n-tel .n-chips"); if (ch) ch.innerHTML = filtresHtml(true);
       // La note ouverte ne bouge pas pendant l'écriture ; les feuilles suivent.
       if (!NOTES.ed || !NOTES.ouverte) rendreCalqueTel();
       else { const r = racineTel(), f = feuilleTel(), ancienne = r.querySelector(".n-feuille"); r.querySelectorAll(".n-voile, .n-feuille").forEach((x) => x.remove()); if (f) r.insertAdjacentHTML("beforeend", f); if (ancienne && f) r.querySelector(".n-feuille").style.animation = "none"; }
+      focusNom();
       return;
     }
     const z = $("#n-zone");
     if (!z) return;
+    majBarre();
     if (NOTES.ed && document.getElementById("n-texte")) { NOTES.attente = true; majEpingle(); majPuces(); majCalque(); return; }
     const y = $("#n-defile") ? $("#n-defile").scrollTop : 0;
     z.innerHTML = zoneBureau();
     if ($("#n-defile")) $("#n-defile").scrollTop = y;
     placerCalque();
     NOTES.attente = false;
+    focusNom();
+  }
+  // Le nom d'un groupe qui vient de naître (ou qu'on renomme) : le champ prend la main, le texte choisi.
+  function focusNom() {
+    const e = NOTES.nomEdit, i = document.getElementById("n-g-nom");
+    if (!e || !i || !e.choisir) return;
+    e.choisir = false;
+    i.focus({ preventScroll: true }); i.select();
+    i.scrollIntoView({ block: telephone() ? "center" : "nearest" });
   }
   // La carte en écriture : ses puces suivent le texte, sans redessiner l'éditeur.
   function majPuces() {
@@ -693,6 +926,18 @@
     if (outils) outils.classList.toggle("dessous", outils.parentElement.getBoundingClientRect().top - rz.top < 52);
     const pop = $("#n-calque .n-pop");
     if (!pop) return;
+    pop.style.maxHeight = Math.max(160, rz.height - 16) + "px";
+    // Le menu d'un groupe : sous ses options, aligné à droite ; au-dessus s'il manque de place.
+    if (pop.dataset.groupePour) {
+      const b = document.querySelector(`#n-zone [data-a="n-g-menu"][data-v="${pop.dataset.groupePour}"]`);
+      if (!b) return;
+      const rb = b.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
+      let y = rb.bottom - rz.top + 6;
+      if (y + h > rz.height - 8) y = rb.top - rz.top - 6 - h;
+      pop.style.left = Math.max(8, Math.min(rb.right - rz.left - w, rz.width - w - 8)) + "px";
+      pop.style.top = Math.max(8, Math.min(y, rz.height - h - 8)) + "px";
+      return;
+    }
     const carte = document.querySelector(`[data-carte="${pop.dataset.pour}"]`);
     if (!carte) return;
     const rc = carte.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
@@ -709,7 +954,7 @@
   document.addEventListener("scroll", (e) => { if (e.target && e.target.id === "n-defile") placerCalque(); }, true);
   let attenteTaille;
   addEventListener("resize", () => { clearTimeout(attenteTaille); attenteTaille = setTimeout(() => { if (S.vue === "notes" && !NOTES.ed) rendreGarder(); }, 150); });
-  matchMedia("(max-width:1099px)").addEventListener("change", () => { if (S.vue === "notes") { terminer(true); NOTES.ouverte = null; NOTES.feuille = ""; NOTES.choix = null; rendreGarder(); } });
+  matchMedia("(max-width:1099px)").addEventListener("change", () => { if (S.vue === "notes") { terminer(true); if (glisse) finirGlisse(false); NOTES.ouverte = null; NOTES.feuille = ""; NOTES.choix = null; NOTES.menuG = null; NOTES.nomEdit = null; rendreGarder(); } });
 
   // Le menu de gauche : le nombre de notes, et le point d'un rappel échu.
   window.navNotes = (cur) => `<button type="button" class="nav-groupe" data-a="aller" data-v="notes"${cur}><span class="barre-active"></span>Notes${NOTES.charge ? `<sup class="num">${NOTES.liste.length}</sup>` : ""}${NOTES.liste.some(rappelDu) ? '<span class="n-point" role="img" aria-label="Rappel en cours"></span>' : ""}</button>`;
@@ -727,11 +972,14 @@
       if (NOTES.ed) terminer(true);
       NOTES.choix = null; NOTES.panneau = ""; NOTES.ouverte = null; NOTES.feuille = ""; NOTES.ctx = null; NOTES.bac = false;
       NOTES.retour = null; NOTES.cible = null;
+      if (glisse) finirGlisse(false);
+      NOTES.sel = false; NOTES.choisies = []; NOTES.menuG = null; NOTES.nomEdit = null; appuiN = null;
       const r = document.getElementById("n-tel-calque"); if (r) r.innerHTML = "";
       cacherToastN();
       return;
     }
     if (tel) { rendreCalqueTel(); suivreDefilement(); } else placerCalque();
+    focusNom();
     if (NOTES.ed && !tel) focusEditeur();
   };
   const allerAvantNotes = A.aller;
@@ -783,6 +1031,7 @@
 
   document.addEventListener("input", (e) => {
     const t = e.target;
+    if (t.id === "n-g-nom") { if (NOTES.nomEdit) NOTES.nomEdit.val = t.value; return; }
     if (t.id === "n-q") {
       NOTES.q = t.value;
       if (telephone()) { $("#n-sections").innerHTML = sectionsTel(); return; }
@@ -799,6 +1048,14 @@
   document.addEventListener("keydown", (e) => {
     if (S.vue !== "notes") return;
     const t = e.target, ed = NOTES.ed;
+    if (glisse && e.key === "Escape") { e.preventDefault(); finirGlisse(true); if (NOTES.attente) redessiner(); return; }
+    if (t.id === "n-g-nom") {
+      if (e.key === "Enter") { e.preventDefault(); validerNom(); }
+      else if (e.key === "Escape") { e.preventDefault(); NOTES.nomEdit = null; apres(); }
+      return;
+    }
+    if (e.key === "Escape" && NOTES.menuG) { e.preventDefault(); NOTES.menuG = null; telephone() ? rendreCalqueTel() : majCalque(); return; }
+    if (e.key === "Escape" && NOTES.sel && !NOTES.feuille) { e.preventDefault(); NOTES.sel = false; NOTES.choisies = []; apres(); return; }
     if (ed && NOTES.mention && t.id === "n-texte") {
       const s = suggestions(telephone() ? 8 : 6);
       if ((e.key === "ArrowDown" || e.key === "ArrowUp") && s.length) { e.preventDefault(); NOTES.mention.actif = (NOTES.mention.actif + (e.key === "ArrowDown" ? 1 : s.length - 1)) % s.length; majCalque(); return; }
@@ -829,7 +1086,7 @@
     if (S.vue !== "notes" || telephone()) return;
     const c = e.target.closest(".n-carte");
     if (c) { if (!e.target.closest("button, a, input, textarea")) A["n-editer-carte"](c.dataset.v); return; }
-    if (e.target.closest(".n-defile") && !e.target.closest(".n-pop, .n-corbeille, .n-bac, .n-filtres")) A["n-nouvelle"]();
+    if (e.target.closest(".n-defile") && !e.target.closest(".n-pop, .n-corbeille, .n-bac, .n-filtres, [data-groupe], .n-selbar")) A["n-nouvelle"]();
   });
   // La note ouverte de l'iPhone : « OK » quand le clavier est là, les options sinon.
   document.addEventListener("focusin", (e) => { const p = e.target.closest && e.target.closest(".n-page"); if (p && e.target.matches("input, textarea")) { p.classList.add("clavier"); if (NOTES.ed) NOTES.ed.champ = e.target.id === "n-titre" ? "titre" : "texte"; const t = document.getElementById("n-texte"); if (t) t.placeholder = e.target.id === "n-titre" ? "Écrire ici" : AIDE; } });
@@ -844,7 +1101,8 @@
 
   /* Le toast des notes : un message, et « Annuler » quand le geste se défait. */
   let minuteurN, annulerN = null;
-  function toastN(texte, annuler) {
+  // duree : 8 s pour les gestes des groupes (contrat de l'étape des groupes), 6 s pour les autres gestes annulables.
+  function toastN(texte, annuler, duree) {
     let e = document.getElementById("n-toast");
     if (!e) { e = document.createElement("div"); e.id = "n-toast"; e.className = "n-toast"; e.setAttribute("role", "status"); document.body.append(e); }
     const nouveau = e.hidden !== false;
@@ -853,19 +1111,238 @@
     e.hidden = false;
     if (nouveau) anim(e, { opacity: [0, 1], y: [8, 0] }, { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] });
     clearTimeout(minuteurN);
-    minuteurN = setTimeout(cacherToastN, annuler ? 6000 : 3000);
+    minuteurN = setTimeout(cacherToastN, duree || (annuler ? 6000 : 3000));
   }
   function cacherToastN() { const e = document.getElementById("n-toast"); if (e) e.hidden = true; annulerN = null; }
 
-  /* L'appui long sur une carte de l'iPhone : le menu de la note. */
+  /* L'appui long sur une carte de l'iPhone : le menu de la note. Si le doigt bouge ensuite de plus de 10 px, le menu se
+     ferme et la note suit le doigt (le glisser, plus bas) ; un mouvement de plus de 10 px avant 450 ms reste un
+     défilement. Tant que le doigt tient la note, la liste ne se redessine pas : elle garde l'élément touché. */
   let appuiN = null;
+  const vibrer = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (x) { /* rien */ } };
   document.addEventListener("pointerdown", (e) => {
+    if (appuiN && appuiN.leve) appuiN = null; // l'appui d'avant est fini : il ne retient plus le clic suivant
     const b = e.target.closest(".n-carte-t .n-ouvrir");
-    if (!b || e.pointerType === "mouse") return;
-    appuiN = { id: b.dataset.v, x: e.clientX, y: e.clientY, minuteur: setTimeout(() => { if (!appuiN) return; appuiN.fait = true; NOTES.ctx = appuiN.id; NOTES.feuille = "menu"; if (navigator.vibrate) navigator.vibrate(10); redessiner(); rendreCalqueTel(); }, 450) };
+    if (!b || e.pointerType === "mouse" || NOTES.sel || glisse) return;
+    const carte = b.closest(".n-carte-t");
+    appuiN = { id: b.dataset.v, pid: e.pointerId, carte, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, minuteur: setTimeout(() => {
+      if (!appuiN) return;
+      Object.assign(appuiN, { fait: true, mx: appuiN.cx, my: appuiN.cy });
+      NOTES.ctx = appuiN.id; NOTES.feuille = "menu"; NOTES.menuG = null; vibrer(10);
+      carte.classList.add("souleve"); rendreCalqueTel();
+    }, 450) };
   });
-  document.addEventListener("pointermove", (e) => { if (appuiN && !appuiN.fait && Math.hypot(e.clientX - appuiN.x, e.clientY - appuiN.y) > 10) { clearTimeout(appuiN.minuteur); appuiN = null; } });
-  document.addEventListener("pointerup", () => { if (appuiN && !appuiN.fait) { clearTimeout(appuiN.minuteur); appuiN = null; } });
+  document.addEventListener("pointermove", (e) => {
+    if (!appuiN || e.pointerId !== appuiN.pid) return;
+    appuiN.cx = e.clientX; appuiN.cy = e.clientY;
+    if (!appuiN.fait) { if (Math.hypot(e.clientX - appuiN.x, e.clientY - appuiN.y) > 10) { clearTimeout(appuiN.minuteur); appuiN = null; } return; }
+    if (glisse || appuiN.leve || Math.hypot(e.clientX - appuiN.mx, e.clientY - appuiN.my) <= 10) return;
+    const a = appuiN;
+    NOTES.feuille = ""; NOTES.ctx = null; rendreCalqueTel();
+    a.carte.classList.remove("souleve");
+    commencerGlisse({ id: a.id, carte: a.carte, x0: a.x, y0: a.y, pid: a.pid }, e.clientX, e.clientY, true);
+  });
+  document.addEventListener("pointerup", (e) => {
+    if (!appuiN || e.pointerId !== appuiN.pid) return;
+    if (!appuiN.fait) { clearTimeout(appuiN.minuteur); appuiN = null; return; }
+    // Doigt levé sans bouger : le menu reste ouvert ; la liste reprend ce qui est arrivé.
+    if (glisse) return;
+    appuiN.leve = true;
+    // Le clic que certains navigateurs envoient au doigt levé tomberait sur le fond du menu et le fermerait.
+    bloquerClic = true; setTimeout(() => { bloquerClic = false; }, 350);
+    if (NOTES.attente) redessiner();
+  });
+  // Le doigt qui tient une note ne fait pas défiler la liste.
+  document.addEventListener("touchmove", (e) => { if (((glisse && glisse.tel) || (appuiN && appuiN.fait && !appuiN.leve)) && e.cancelable) e.preventDefault(); }, { passive: false });
+
+  /* Le glisser (planches « à essayer ») : une note lâchée sur une note libre forme un groupe avec elle, sur un groupe
+     (ou une de ses notes) elle y entre, hors de son groupe elle en sort ; ailleurs, elle revient à sa place. Au bureau,
+     6 px de mouvement le commencent. La cible d'une note s'allume après 300 ms (une note traversée ne réagit pas),
+     celle d'un groupe tout de suite. La liste défile seule à 60 px de ses bords. Échap annule. */
+  let glisse = null, prise = null, bloquerClic = false;
+  document.addEventListener("pointerdown", (e) => {
+    if (S.vue !== "notes" || telephone() || e.pointerType !== "mouse" || e.button !== 0 || glisse || NOTES.sel) return;
+    const c = e.target.closest("#n-zone .n-carte[data-carte]");
+    if (!c || c.classList.contains("edition") || c.dataset.carte === "neuve" || e.target.closest("button, a, input, textarea")) return;
+    prise = { id: c.dataset.carte, carte: c, x0: e.clientX, y0: e.clientY, pid: e.pointerId };
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (prise && !glisse && e.pointerId === prise.pid && Math.hypot(e.clientX - prise.x0, e.clientY - prise.y0) > 6) { const p = prise; prise = null; commencerGlisse(p, e.clientX, e.clientY, false); }
+    if (glisse && e.pointerId === glisse.pid) { glisse.x = e.clientX; glisse.y = e.clientY; placerFantome(); viser(); }
+  });
+  document.addEventListener("pointerup", (e) => { prise = null; if (glisse && e.pointerId === glisse.pid) lacher(); });
+  document.addEventListener("pointercancel", (e) => { prise = null; if (glisse && e.pointerId === glisse.pid) { finirGlisse(true); if (NOTES.attente) redessiner(); } if (appuiN && e.pointerId === appuiN.pid) { clearTimeout(appuiN.minuteur); if (appuiN.fait) appuiN.leve = true; else appuiN = null; } });
+  // Le clic qui suit un glisser ne choisit rien.
+  document.addEventListener("click", (e) => { if (bloquerClic) { bloquerClic = false; e.stopPropagation(); e.preventDefault(); } }, true);
+
+  function commencerGlisse(p, x, y, tel) {
+    const r = p.carte.getBoundingClientRect(), f = p.carte.cloneNode(true);
+    [f, ...f.querySelectorAll("*")].forEach((el) => { el.removeAttribute("data-a"); el.removeAttribute("data-carte"); el.removeAttribute("id"); el.removeAttribute("tabindex"); });
+    f.querySelectorAll(".n-outils").forEach((el) => el.remove());
+    f.classList.remove("choisie", "souleve", "sonne"); f.classList.add("n-fantome"); f.setAttribute("aria-hidden", "true");
+    Object.assign(f.style, { width: p.carte.offsetWidth + "px", left: r.left + "px", top: r.top + "px" });
+    document.body.append(f);
+    p.carte.classList.add("n-creux");
+    if (!tel) { NOTES.panneau = ""; const c = $("#n-calque"); if (c) c.innerHTML = ""; }
+    NOTES.menuG = null;
+    const g0 = groupeDe(note(p.id));
+    glisse = { id: p.id, pid: p.pid, carte: p.carte, f, ox: p.x0 - r.left, oy: p.y0 - r.top, x, y, cand: "", cible: "", dans: "", tel, g0: g0 ? g0.id : "", scroller: tel ? $("#plan") : $("#n-defile") };
+    if (appuiN && tel) appuiN.leve = false;
+    document.body.classList.add("n-glisse-en-cours");
+    const sel = getSelection && getSelection(); if (sel) sel.removeAllRanges();
+    placerFantome(); viser();
+    glisse.raf = requestAnimationFrame(defileAuto);
+  }
+  function placerFantome() { const g = glisse; if (g) { g.f.style.left = g.x - g.ox + "px"; g.f.style.top = g.y - g.oy + "px"; } }
+  const cibleEl = (v) => document.querySelector(v[0] === "g" ? `[data-groupe="${v.slice(2)}"]` : `[data-carte="${v.slice(2)}"]`);
+  // La cible allumée : son contour, et ce qu'en dit un lecteur d'écran.
+  function allumer(v) {
+    const g = glisse;
+    if (!g || g.cible === v) return;
+    document.querySelectorAll(".n-vise").forEach((a) => { a.classList.remove("n-vise"); if (a.dataset.ariaAvant != null) { a.setAttribute("aria-label", a.dataset.ariaAvant); delete a.dataset.ariaAvant; } });
+    g.cible = v;
+    const b = v && cibleEl(v);
+    if (!b) return;
+    b.classList.add("n-vise");
+    b.dataset.ariaAvant = b.getAttribute("aria-label") || "";
+    b.setAttribute("aria-label", v[0] === "g" ? "Lâcher pour ajouter à " + nomGroupe(groupe(v.slice(2))) : "Lâcher pour grouper avec " + titreDe(note(v.slice(2))));
+    if (g.tel) vibrer(8);
+  }
+  function viser() {
+    const g = glisse;
+    if (!g) return;
+    const el = document.elementFromPoint(g.x, g.y), zone = el && el.closest(g.tel ? "#n-sections" : "#n-zone");
+    const ge = zone && el.closest("[data-groupe]"), gid = ge ? ge.dataset.groupe : "";
+    g.dans = gid;
+    let v = "";
+    if (gid && gid !== g.g0) v = "g:" + gid;
+    else if (!gid && zone) { const c = el.closest("[data-carte]"); if (c && c.dataset.carte !== g.id && c.dataset.carte !== "neuve" && !c.classList.contains("n-creux")) v = "n:" + c.dataset.carte; }
+    if (v[0] === "g") { clearTimeout(g.vise); g.cand = v; allumer(v); return; }
+    if (v[0] === "n") {
+      if (g.cand === v) return;
+      g.cand = v; clearTimeout(g.vise); allumer("");
+      g.vise = setTimeout(() => { if (glisse === g && g.cand === v) allumer(v); }, 300);
+      return;
+    }
+    g.cand = ""; clearTimeout(g.vise); allumer("");
+  }
+  function defileAuto() {
+    const g = glisse;
+    if (!g) return;
+    const l = g.scroller;
+    if (l) {
+      const r = l.getBoundingClientRect(), haut = r.top + (g.tel ? 54 : 0), bas = r.bottom - (g.tel ? 84 : 0);
+      let v = 0;
+      if (g.y < haut + 60) v = -Math.ceil((haut + 60 - g.y) / 5);
+      else if (g.y > bas - 60) v = Math.ceil((g.y - (bas - 60)) / 5);
+      if (v) { v = Math.max(-14, Math.min(14, v)); const avant = l.scrollTop; l.scrollTop = avant + v; if (l.scrollTop !== avant) viser(); }
+    }
+    g.raf = requestAnimationFrame(defileAuto);
+  }
+  // La fin du glisser ; retour : la carte revient à sa place, sans rien changer.
+  function finirGlisse(retour) {
+    const g = glisse;
+    if (!g) return;
+    allumer("");
+    glisse = null; clearTimeout(g.vise); cancelAnimationFrame(g.raf);
+    if (g.tel) appuiN = null;
+    document.body.classList.remove("n-glisse-en-cours");
+    const carte = g.carte.isConnected ? g.carte : document.querySelector(`[data-carte="${g.id}"]`);
+    const fin = () => { g.f.remove(); if (carte) carte.classList.remove("n-creux"); };
+    if (retour && carte && g.f.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const r = carte.getBoundingClientRect(), a = g.f.getBoundingClientRect();
+      const an = g.f.animate([{}, { transform: `translate(${r.left - a.left}px, ${r.top - a.top}px)` }], { duration: 180, easing: "ease-out" });
+      an.onfinish = fin;
+    } else fin();
+  }
+  function lacher() {
+    const g = glisse;
+    if (!g) return;
+    const v = g.cible, src = g.id, sortie = g.g0 && g.dans !== g.g0;
+    finirGlisse(!v && !sortie);
+    bloquerClic = true; setTimeout(() => { bloquerClic = false; }, 0);
+    if (v[0] === "n") return gesteG(() => creerGroupe([v.slice(2), src], v.slice(2)));
+    if (v[0] === "g") return gesteG(() => entrer(src, v.slice(2)));
+    if (sortie) return gesteG(() => sortir(src));
+    if (NOTES.attente) redessiner();
+  }
+
+  /* Les gestes sur les groupes : chacun montre le toast avec « Annuler » (8 s) ; seul le dernier s'annule. */
+  const apres = () => { redessiner(); if (telephone()) rendreCalqueTel(); setTimeout(() => { NOTES.accueil = null; }, 600); };
+  const gesteG = (travail) => travail().catch((e) => toast(e.message)).finally(apres);
+  const nomPropose = (id) => (decouper(note(id) || { texte: "" }).titre || "").slice(0, 80);
+  async function creerGroupe(ids, cible) {
+    const nom = nomPropose(cible), r = await GR.creer({ notes: ids, nom });
+    integrerTout(r);
+    const g = r.groupe;
+    if (!g) return;
+    NOTES.nomEdit = { id: g.id, val: nom, choisir: true };
+    toastN("Groupe créé", () => gesteG(async () => { if (NOTES.nomEdit && NOTES.nomEdit.id === g.id) NOTES.nomEdit = null; integrerTout(await GR.defaire(g.id)); NOTES.groupes = NOTES.groupes.filter((x) => x.id !== g.id); }), 8000);
+  }
+  // Annuler une entrée ou une sortie : la note revient où elle était ; un groupe qu'elle avait vidé revit.
+  async function remettre(id, gid) {
+    if (!gid || groupe(gid)) return integrerTout(await GR.ranger(id, gid));
+    integrerTout(await GR.creer({ id: gid, notes: [id] }));
+  }
+  async function entrer(id, gid) {
+    id = await existante(id);
+    const g = groupe(gid), n = id && note(id);
+    if (!g || !n || n.groupe === gid) return;
+    const avant = groupeDe(n) ? n.groupe : null;
+    integrerTout(await GR.ranger(id, gid));
+    NOTES.accueil = gid;
+    toastN("Ajoutée à " + nomGroupe(g), () => gesteG(() => remettre(id, avant)), 8000);
+  }
+  async function sortir(id) {
+    const g = groupeDe(note(id));
+    if (!g) return;
+    integrerTout(await GR.ranger(id, null));
+    toastN("Retirée de " + nomGroupe(g), () => gesteG(() => remettre(id, g.id)), 8000);
+  }
+  async function degrouper(gid) {
+    // « Annuler » ne renvoie que les notes hors corbeille : une note à la corbeille ferait tout refuser (409).
+    const ids = membres(gid).map((n) => n.id);
+    integrerTout(await GR.defaire(gid));
+    NOTES.groupes = NOTES.groupes.filter((x) => x.id !== gid);
+    toastN("Groupe défait", () => gesteG(async () => integrerTout(await GR.creer({ id: gid, notes: ids }))), 8000);
+  }
+  async function supprimerGroupe(gid) {
+    const ids = membres(gid).map((n) => n.id);
+    integrerTout(await GR.corbeille(gid));
+    if (ids.includes(NOTES.choix)) NOTES.choix = null;
+    toastN("Groupe supprimé", () => gesteG(async () => { for (const id of ids) integrerTout(await API.restaurerNote(id)); }), 8000);
+  }
+  async function jeterChoisies(ids) {
+    for (const id of ids) { const n = noteDe(await API.mettreNoteCorbeille(id)); if (n) integrer(n); }
+    toastN(ids.length > 1 ? ids.length + " notes mises à la corbeille" : "Note mise à la corbeille", () => gesteG(async () => { for (const id of ids) integrerTout(await API.restaurerNote(id)); }), 8000);
+  }
+  // Le nom : Entrée ou un clic ailleurs le garde, Échap laisse le nom d'avant ; un nom vidé ne remplace rien.
+  function validerNom() {
+    const e = NOTES.nomEdit;
+    if (!e) return;
+    NOTES.nomEdit = null;
+    const g = groupe(e.id), nom = e.val.trim().slice(0, 80);
+    if (g && nom && nom !== g.nom) { g.nom = nom; gesteG(async () => integrerTout(await GR.modifier(g.id, { nom }))); } else apres();
+  }
+  // Un champ quitté pendant un clic se valide après ce clic : le redessin ne le mange pas.
+  let pointeurBas = false, nomAValider = false;
+  document.addEventListener("pointerdown", () => { pointeurBas = true; }, true);
+  document.addEventListener("pointerup", () => { pointeurBas = false; if (nomAValider) { nomAValider = false; setTimeout(validerNom, 0); } }, true);
+  document.addEventListener("focusout", (e) => { if (e.target.id !== "n-g-nom" || !NOTES.nomEdit) return; if (pointeurBas) nomAValider = true; else setTimeout(() => { if (!nomEnCours()) validerNom(); }, 0); });
+  // Un geste qui ne demande pas d'attendre le serveur : l'écran change tout de suite, le serveur suit.
+  function changerGroupe(gid, champs) {
+    const g = groupe(gid);
+    if (!g) return;
+    Object.assign(g, champs);
+    apres();
+    GR.modifier(gid, champs).then((r) => { if (r && r.groupe) { integrerGroupe(r.groupe); } }).catch((e) => toast(e.message));
+  }
+  // Un clic hors du menu d'un groupe le ferme.
+  document.addEventListener("click", (e) => {
+    if (!NOTES.menuG || e.target.closest(".n-g-pop, .n-g-menu, [data-a='n-g-menu'], [data-a='n-g-menu-fermer']")) return;
+    NOTES.menuG = null;
+    if (telephone()) rendreCalqueTel(); else majCalque();
+  });
   document.addEventListener("contextmenu", (e) => { if (e.target.closest(".n-carte-t")) e.preventDefault(); });
 
   /* La corbeille de l'iPhone : une ligne glissée à gauche se supprime, à droite elle revient. */
@@ -930,6 +1407,10 @@
   }
 
   /* Les gestes */
+  function cocher(id) {
+    NOTES.choisies = NOTES.choisies.includes(id) ? NOTES.choisies.filter((x) => x !== id) : [...NOTES.choisies, id];
+    redessiner();
+  }
   const ouvrirFiche = (v) => {
     const [genre, cible] = v.split("|");
     terminer(true);
@@ -945,12 +1426,13 @@
       redessiner(); focusEditeur("titre");
     },
     "n-fond": (v, el, e) => {
-      if (e && e.target.closest(".n-carte, .n-pop, .n-filtres, .n-corbeille, .n-bac")) return;
+      if (e && e.target.closest(".n-carte, .n-pop, .n-filtres, .n-corbeille, .n-bac, .n-selbar, input")) return;
       if (NOTES.ed) terminer(true);
       if (NOTES.choix || NOTES.panneau || NOTES.bac) { NOTES.choix = null; NOTES.panneau = ""; NOTES.bac = false; NOTES.confVider = false; }
       redessiner();
     },
     "n-choisir": (id, el, e) => {
+      if (NOTES.sel) return cocher(id);
       if (e && e.target.closest("input, textarea, a")) return;
       if (NOTES.ed && NOTES.ed.id === id) return;
       const n = note(id);
@@ -1041,6 +1523,7 @@
     "n-gestion": () => A.aller(NOTES.precedente && NOTES.precedente !== "notes" ? NOTES.precedente : "portefeuille"),
     "n-ouvrir": (id) => {
       if (appuiN && appuiN.fait) { appuiN = null; return; }
+      if (NOTES.sel) return cocher(id);
       const n = note(id); if (!n) return;
       if (rappelEchu(n)) finirRappel(id);
       commencer(id); NOTES.ouverte = id; NOTES.ed.lecture = true;
@@ -1058,9 +1541,42 @@
       if (a && a.then) a.then(fin); else fin();
     },
     "n-menu": () => { NOTES.feuille = NOTES.feuille === "menu" ? "" : "menu"; rendreCalqueTel(); },
-    "n-menu-fermer": () => { NOTES.feuille = ""; NOTES.ctx = null; redessiner(); rendreCalqueTel(); },
+    "n-menu-fermer": () => { NOTES.feuille = ""; NOTES.ctx = null; appuiN = null; redessiner(); rendreCalqueTel(); },
     "n-feuille": (v) => { if (v === "rappel") { const id = NOTES.ouverte || NOTES.ctx, n = note(id); if (n && rappelEchu(n)) { NOTES.feuille = ""; NOTES.ctx = null; rendreCalqueTel(); return finirRappel(id); } } NOTES.feuille = v; rendreCalqueTel(); },
     "n-feuille-fermer": () => { NOTES.feuille = ""; NOTES.ctx = null; NOTES.confVider = false; rendreCalqueTel(); redessiner(); },
+    // Les groupes
+    "n-disposition": (v) => {
+      if (v !== "pleine" && v !== "parmi" || NOTES.disposition === v) return;
+      NOTES.disposition = v; redessiner();
+      GR.disposition(v).catch((e) => toast(e.message));
+    },
+    "n-g-plier": (gid) => { const g = groupe(gid); if (!g) return; validerNom(); NOTES.menuG = null; changerGroupe(gid, { plie: !g.plie }); },
+    "n-g-teinte": (v) => { const [gid, i] = v.split("|"); NOTES.menuG = null; changerGroupe(gid, { teinte: +i }); },
+    "n-g-menu": (gid) => {
+      if (NOTES.nomEdit) validerNom();
+      NOTES.menuG = NOTES.menuG && NOTES.menuG.id === gid ? null : { id: gid, conf: false };
+      NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null;
+      if (telephone()) rendreCalqueTel(); else redessiner();
+    },
+    "n-g-menu-fermer": () => { NOTES.menuG = null; rendreCalqueTel(); },
+    "n-g-renommer": (gid) => { const g = groupe(gid); if (!g) return; NOTES.menuG = null; NOTES.nomEdit = { id: gid, val: g.nom || "", choisir: true }; apres(); },
+    "n-g-degrouper": (gid) => { NOTES.menuG = null; gesteG(() => degrouper(gid)); },
+    "n-g-supprimer": (gid) => { NOTES.menuG = { id: gid, conf: true }; telephone() ? rendreCalqueTel() : majCalque(); },
+    "n-g-conf-non": () => { NOTES.menuG = null; telephone() ? rendreCalqueTel() : majCalque(); },
+    "n-g-supprimer-oui": (gid) => { NOTES.menuG = null; gesteG(() => supprimerGroupe(gid)); },
+    "n-g-entrer": (v) => { const [id, gid] = v.split("|"); NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; gesteG(() => entrer(id, gid)); },
+    "n-g-nouveau": (id) => { NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; gesteG(async () => { id = await existante(id); if (id) await creerGroupe([id], id); }); },
+    "n-g-avec": (v) => { const [id, x] = v.split("|"); NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; gesteG(async () => { const src = await existante(id); if (src) await creerGroupe([x, src], x); }); },
+    "n-g-retirer": (id) => { NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; gesteG(() => sortir(id)); },
+    // La sélection multiple : « Groupe » au bureau, « Sélectionner » sur l'iPhone ; « Grouper » ou la corbeille.
+    "n-sel": () => {
+      NOTES.sel = !NOTES.sel; NOTES.choisies = [];
+      if (NOTES.sel) { terminer(true); NOTES.choix = null; NOTES.panneau = ""; NOTES.menuG = null; NOTES.feuille = ""; NOTES.ctx = null; }
+      apres();
+    },
+    "n-sel-tout": () => { const t = toutesTel(); NOTES.choisies = NOTES.choisies.length === t.length ? [] : t; redessiner(); },
+    "n-sel-grouper": () => { const ids = [...NOTES.choisies]; if (!ids.length) return; NOTES.sel = false; NOTES.choisies = []; gesteG(() => creerGroupe(ids, ids[0])); },
+    "n-sel-jeter": () => { const ids = [...NOTES.choisies]; if (!ids.length) return; NOTES.sel = false; NOTES.choisies = []; gesteG(() => jeterChoisies(ids)); },
     "n-arobase": () => {
       const ed = NOTES.ed; if (!ed) return;
       if (ed.lecture) A["n-editer"]();
