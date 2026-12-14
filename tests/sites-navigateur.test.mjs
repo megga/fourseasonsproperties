@@ -23,10 +23,10 @@ const LOGO = "/images/65c68ba9c5c43c52f3496be5_logo-dark-mode-geneve.svg"; // le
 
 // Un site comme Genève (loyers au mois) et un comme Dubaï (loyers à l'année).
 const GENEVE = [
-  { slug: "immeuble-plainpalais", titre: "Immeuble Plainpalais", prix: "CHF 12’000’000.-", transaction: "vente", categorie_slug: "immeubles", details: [] },
-  { slug: "villa-azur", titre: "Villa Azur", prix: "CHF 3’500’000.-", transaction: "vente", categorie_slug: "villas", details: [["Surface habitable", "300 m²"], ["Chambres", "5"]] },
-  { slug: "appartement-bellevue", titre: "Appartement Bellevue", prix: "CHF 1’200’000.-", transaction: "vente", categorie_slug: "appartements", details: [["Chambres", "3"]] },
-  { slug: "villa-ecrin", titre: "Villa Écrin", prix: "Prix sur demande", transaction: "vente", categorie_slug: "villas", details: [] },
+  { _recent: 3, slug: "immeuble-plainpalais", titre: "Immeuble Plainpalais", prix: "CHF 12’000’000.-", transaction: "vente", categorie_slug: "immeubles", details: [] },
+  { _recent: 1, slug: "villa-azur", titre: "Villa Azur", prix: "CHF 3’500’000.-", transaction: "vente", categorie_slug: "villas", details: [["Surface habitable", "300 m²"], ["Chambres", "5"]] },
+  { _recent: 6, slug: "appartement-bellevue", titre: "Appartement Bellevue", prix: "CHF 1’200’000.-", transaction: "vente", categorie_slug: "appartements", details: [["Chambres", "3"]] },
+  { _recent: 2, slug: "villa-ecrin", titre: "Villa Écrin", prix: "Prix sur demande", transaction: "vente", categorie_slug: "villas", details: [] },
   { slug: "attique-champel", titre: "Attique à Champel", prix: "CHF 30’000.-/mois", transaction: "location", categorie_slug: "attiques", details: [] },
   { slug: "appartement-dome", titre: "Appartement Dôme", prix: "CHF 6’600.-/mois", transaction: "location", categorie_slug: "appartements", details: [] },
   { slug: "appartement-cluse", titre: "Appartement Cluse", prix: "CHF 12’000.-/mois", transaction: "location", categorie_slug: "appartements", details: [] },
@@ -228,6 +228,11 @@ try {
     await menu(page, "mb-tri", "prix-asc");
     cas("avec Trier : prix croissant, le prix sur demande à la fin",
       JSON.stringify(await visibles(page)) === '["appartement-bellevue","villa-azur","immeuble-plainpalais","villa-ecrin"]', await visibles(page));
+    // Les plus récents (Greg, 14.12.2026) : le rang d'ajout posé par scripts/myproperties-site-marbella.py.
+    await menu(page, "mb-tri", "recent");
+    cas("avec Trier : les plus récents, le dernier bien ajouté d'abord",
+      JSON.stringify(await visibles(page)) === '["appartement-bellevue","immeuble-plainpalais","villa-ecrin","villa-azur"]', await visibles(page));
+    await menu(page, "mb-tri", "prix-asc");
     await page.locator(".mb-prix-bouton").click();
     await page.locator("#mb-prix-min").fill("2000000");
     await page.locator(".mb-prix-appliquer").click();
