@@ -20,8 +20,14 @@
 //                                              dépasse la plus grande rev des notes ET des groupes rendus, l'écran et
 //                                              Alix rechargent tout
 //   GET    /api/gestion/notes/<id>
-//   POST   /api/gestion/notes                  {texte, liens?, epinglee?, rappel?, cle?} → 201 ; une clé déjà employée
-//                                              rend la note existante (200, deja: true)
+//   POST   /api/gestion/notes                  {texte, liens?, epinglee?, rappel?, cle?, x?, y?, w?, h?} → 201 ; une
+//                                              clé déjà employée rend la note existante (200, deja: true), sans
+//                                              toucher sa place
+//   PUT    /api/gestion/notes/places           {notes?: [{id, x, y, w, h}], groupes?: [{id, px, py}]} (500 en tout
+//                                              au plus) → 200 {notes, groupes} : les lignes écrites, en un batch ; une
+//                                              note à la corbeille, d'un autre compte ou inconnue, un groupe défait,
+//                                              d'un autre compte ou inconnu sont ignorés ; rev avance, ni version ni
+//                                              modifie_le ; hors bornes ou non entier : 400
 //   PUT    /api/gestion/notes/<id>             {texte?, liens?, epinglee?, version} : 409 et la note à jour si la
 //                                              version a changé ; la note de la fiche garde son lien vers le client
 //   POST   /api/gestion/notes/<id>/corbeille
@@ -82,6 +88,9 @@
 //
 // Une note rendue garde les marqueurs @[bien:<slug>] et @[client:<id>] dans « texte » ; « texte_lu » y met le nom
 // d'aujourd'hui (titre du bien, prénom et nom du client), ou le dernier nom d'une cible supprimée.
+//
+// La toile du bureau (docs/myproperties/notes-toile-libre.md, « Contrat entre la base et la toile ») : chaque note
+// rendue porte x, y, w, h, chaque groupe px, py (null tant que rien n'est placé).
 
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json } from "./serveur.mjs";
@@ -90,12 +99,13 @@ import { socle, versSocle } from "./socle.mjs";
 import {
   Conflit, DISPOSITIONS, GroupeDisparu, ETATS_RAPPEL, MAX_NOM_GROUPE, MAX_TEXTE, TEINTES, ajouter, baseNotes, cibleRangee, cibleValide, completer, corbeille,
   creer, defaire, deplacer, depuis, ecrireDisposition, ecrireEtatRappel, effacer, grouper, jeterGroupe, lireGroupe, lireLigne, lireLignes,
-  lister, modifier, modifierGroupe, nouvelId, nouvelIdGroupe, noteDeLAjout, quitterFiche, reglerRappel, reserverRappel, revenirFiche, sortieGroupe,
-  sortirDeNotes, sorties,
+  lister, modifier, modifierGroupe, nouvelId, nouvelIdGroupe, noteDeLAjout, placer, quitterFiche, reglerRappel, reserverRappel,
+  revenirFiche, sortieGroupe, sortirDeNotes, sorties,
 } from "./notes-d1.mjs";
 
 const MAX_LIENS = 50;
 const MAX_NOTES_GROUPE = 100;
+const MAX_PLACES = 500;
 const ID = "(n[0-9a-f]{12}|fr[0-9a-f]{10})";
 const PAR_ID = new RegExp(`^/notes/${ID}(/corbeille|/restaurer|/rappel|/ajouts|/groupe|/hors-notes|/quitter|/revenir)?$`);
 const CLIENT = /^r[0-9a-f]{10}$/;
@@ -175,6 +185,22 @@ function teinteDe(v) {
   return v;
 }
 
+// Les bornes de la toile : une coordonnée, une largeur, une hauteur (contrat de la toile).
+const BORNES = {
+  x: [-1000000, 1000000], y: [-1000000, 1000000], px: [-1000000, 1000000], py: [-1000000, 1000000], w: [160, 1200], h: [100, 6000],
+};
+function placeDe(v, champ) {
+  const [min, max] = BORNES[champ];
+  if (!Number.isInteger(v) || v < min || v > max) throw refus("Requête illisible.");
+  return v;
+}
+
+// Les places d'un élément de PUT /notes/places : un objet, son id, chaque champ entier dans ses bornes.
+function placesDe(v, forme, champs) {
+  if (!v || typeof v !== "object" || Array.isArray(v) || typeof v.id !== "string" || !forme.test(v.id)) throw refus("Requête illisible.");
+  return Object.fromEntries([["id", v.id], ...champs.map((c) => [c, placeDe(v[c], c)])]);
+}
+
 // Une date en UTC (« Z »), ramenée à la minute : 2026-12-15T08:00Z.
 const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?Z$/;
 function minuteDe(v) {
@@ -250,8 +276,10 @@ async function routes(request, env, route, config, session, github, attendre) {
     if ("cle" in corps && (typeof corps.cle !== "string" || !corps.cle || corps.cle.length > 200)) throw refus("Requête illisible.");
     // L'écran écrit « gestion » ; Alix dit si la note vient d'un texte ou d'un vocal (étape 3).
     const origine = alix ? (["whatsapp_texte", "whatsapp_vocal"].includes(corps.origine) ? corps.origine : "whatsapp_texte") : "gestion";
+    // La place sur la toile, facultative, champ par champ : absent ou null, pas de place.
+    const place = Object.fromEntries(["x", "y", "w", "h"].map((c) => [c, corps[c] == null ? null : placeDe(corps[c], c)]));
     const r = await creer(db, {
-      id: nouvelId(), courtier, texte, liens, epinglee: corps.epinglee === true, origine, auteur: alix ? "alix" : courtier,
+      id: nouvelId(), courtier, texte, liens, place, epinglee: corps.epinglee === true, origine, auteur: alix ? "alix" : courtier,
       // La clé rangée porte le compte : deux comptes emploient la même sans se gêner.
       rappel: quand, cle: corps.cle == null ? null : `${courtier}:${corps.cle}`, maintenant: new Date().toISOString(),
     });
@@ -270,6 +298,23 @@ async function routes(request, env, route, config, session, github, attendre) {
   // ─── Les groupes (contrat de l'étape des groupes) ───
   const sansBiens = async () => new Map();
   const notesDe = async (ids) => sorties(db, await lireLignes(db, ids), sansBiens);
+
+  // Les places de la toile, en un batch. Un id donné deux fois : la dernière place gagne.
+  if (route === "/notes/places" && methode === "PUT") {
+    const corps = await corpsJson();
+    const liste = (k) => {
+      if (!(k in corps)) return [];
+      if (!Array.isArray(corps[k])) throw refus("Requête illisible.");
+      return corps[k];
+    };
+    const n = liste("notes"), g = liste("groupes");
+    if (n.length + g.length > MAX_PLACES) throw refus("Requête illisible.");
+    const parId = (l) => [...new Map(l.map((x) => [x.id, x])).values()];
+    const notes = parId(n.map((x) => placesDe(x, UNE_NOTE, ["x", "y", "w", "h"])));
+    const groupes = parId(g.map((x) => placesDe(x, GROUPE, ["px", "py"])));
+    const r = await placer(db, courtier, notes, groupes);
+    return json({ notes: await notesDe(r.notes), groupes: r.groupes.map(sortieGroupe) });
+  }
   const groupeIntrouvable = () => json({ erreur: "Groupe introuvable." }, 404);
 
   if (route === "/notes/groupes" && methode === "POST") {

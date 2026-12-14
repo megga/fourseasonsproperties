@@ -6,10 +6,21 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
-    numero: "V2.10.6",
+    numero: "V2.11.1",
     date: "14 décembre 2026",
     changements: [
       ["Amélioration", "Un changement enregistré dans la gestion arrive sur les trois sites en 2 à 3 minutes, au lieu de 6 à 7. Genève, Marbella et Dubaï se publient en même temps."],
+    ],
+  },
+  {
+    numero: "V2.11.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "Au bureau, les notes se posent librement sur une toile : vous les déplacez, les redimensionnez par le coin, et chacune garde sa place d’un appareil à l’autre."],
+      ["Nouveauté", "La toile se zoome par la barre en bas à droite ou avec Ctrl et la molette ; « Tout voir » montre toutes les notes, « Ranger » les aligne."],
+      ["Amélioration", "Un double-clic sur la toile pose une note à cet endroit ; une note envoyée par Alix arrive en haut à droite de la vue."],
+      ["Amélioration", "Le réglage « Pleine largeur » ou « Parmi les notes » disparaît : chaque groupe reste où vous l’avez posé."],
+      ["Fix", "La nouvelle note naissait sous les groupes, hors de l’écran ; elle naît maintenant au centre de la vue."],
     ],
   },
   {
@@ -19,6 +30,7 @@ const VERSIONS = [
       ["Nouveauté", "Dans la fiche d’un client, chaque note a son menu « … » : Épingler, Rappel, Supprimer. Supprimer l’efface aussi de Notes. Une note qui parle de deux clients quitte seulement la fiche de celui-ci."],
       ["Nouveauté", "Dans Notes, une note liée à un client se retire avec « Retirer de Notes » : elle reste dans la fiche du client, avec son rappel WhatsApp."],
       ["Amélioration", "Les notes de la fiche d’un client se rangent de la plus récente à la plus ancienne, les épinglées d’abord. « Notes de la fiche » n’est plus forcée en tête."],
+      ["Nouveauté", "Un champ « Étage » dans « Le bien », à la création et dans « Modifier » : « 4 », « 4 et 5 » ou « 4ᵉ et 5ᵉ » pour un duplex s’enregistrent tels quels. Deux étages font la ligne « Étages » sur la fiche, traduite en anglais (« 4th and 5th »)."],
     ],
   },
   {

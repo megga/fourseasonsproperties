@@ -1567,6 +1567,10 @@ try {
   await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"] .n-ajout`, { timeout: 5000 });
   cas("ce qu'Alix ajoute s'affiche à part, sous le texte, avec « Alix » et l'heure", /Alix\s*\d\d\.12 à \d\d:\d\d/.test(await page.textContent(`[data-carte="${nAilleurs.note.id}"] .n-ajout`))
     && (await page.textContent(`[data-carte="${nAilleurs.note.id}"] .n-ajout`)).includes("Les plans arrivent jeudi."));
+  // Les notes arrivées par la relecture se posent en haut à droite de la toile (V2.11.0), en cascade : « Ranger »
+  // les aligne avant la suite, pour qu'aucune n'en couvre une autre.
+  await page.click('[data-a="n-ranger"]');
+  await page.waitForTimeout(900);
   // Le conflit (409) : la note change nAilleurs pendant que Greg écrit ; rien de ce qu'il tape ne se perd.
   await page.dblclick(`[data-carte="${nNote.id}"] .n-corps`);
   await page.waitForSelector("#n-texte");
@@ -1580,6 +1584,9 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForFunction((id) => API.notes().then((r) => r.notes.find((n) => n.id === id).texte.endsWith(" et le notaire")), nNote.id, { timeout: 8000 });
   cas("…et ce qu'il a écrit part au serveur avec la bonne version", true);
+  // La note a grandi (le conflit affiché) : « Ranger » de nouveau, pour qu'elle ne couvre pas celle du dessous.
+  await page.click('[data-a="n-ranger"]');
+  await page.waitForTimeout(900);
   // La corbeille : y mettre, annuler, remettre, effacer pour de bon.
   await page.click(`[data-carte="${nAilleurs.note.id}"] .n-date`);
   await page.click(`[data-carte="${nAilleurs.note.id}"] [data-a="n-panneau"][data-v="plus"]`);

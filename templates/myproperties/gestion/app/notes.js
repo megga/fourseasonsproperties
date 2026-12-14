@@ -9,21 +9,24 @@
 //
 // Les groupes (étape des groupes, planches « Bureau, à essayer » et « iPhone, à essayer » validées par Julien le
 // 14.12.2026) : glisser une note sur une autre les groupe, sur un groupe l'y met, hors de son groupe l'en sort ; le menu
-// de la note et la sélection multiple font de même sans glisser. Au bureau, le rangement reste automatique.
-// Les routes : gestion/notes.mjs (contrat de l'étape des groupes).
+// de la note et la sélection multiple font de même sans glisser. Les routes : gestion/notes.mjs (contrat de l'étape
+// des groupes).
+//
+// La toile libre (V2.11.0, docs/myproperties/notes-toile-libre.md) : au bureau, chaque note a sa place sur la toile,
+// Greg la déplace, la redimensionne, zoome et range ; l'iPhone garde ses deux colonnes.
 
 (() => {
   const NOTES = {
     liste: [], corbeille: [], rev: 0, charge: false, enCharge: false, erreur: "",
     q: "", filtre: "",
     choix: null, ed: null, panneau: "", cal: null, mention: null,
-    bac: false, confVider: false, plein: false, attente: false, ordre: [], cols: null,
+    bac: false, confVider: false, plein: false, attente: false, ordre: [],
     ouverte: null, feuille: "", ctx: null, precedente: "portefeuille",
     // Venue d'une fiche (étape 2) : retour, la fiche où revenir { genre, cible, nom, y } ; cible, le filtre sur elle.
     retour: null, cible: null, depuisFiche: null,
-    // Les groupes (étape des groupes, 14.12.2026) : les groupes actifs, la disposition du bureau, la sélection multiple,
-    // le nom en cours d'écriture { id, val, choisir }, le menu d'un groupe { id, conf, r }.
-    groupes: [], disposition: "pleine", sel: false, choisies: [], nomEdit: null, menuG: null, ordreG: [],
+    // Les groupes (étape des groupes, 14.12.2026) : les groupes actifs, la sélection multiple, le nom en cours
+    // d'écriture { id, val, choisir }, le menu d'un groupe { id, conf, r }. La vue de la toile : NOTES.vue (plus bas).
+    groupes: [], sel: false, choisies: [], nomEdit: null, menuG: null, ordreG: [],
   };
   // Exposé sous un autre nom : NOTES est déjà pris par les notes des fiches (app/brouillons.js).
   window.ESPACE_NOTES = NOTES;
@@ -136,6 +139,10 @@
     // Une réponse en retard ne remplace pas une note plus récente (ou la même) déjà reçue.
     const garde = NOTES.liste.find((x) => x.id === n.id) || NOTES.corbeille.find((x) => x.id === n.id);
     if (garde && (garde.rev || 0) >= (n.rev || 0)) return false;
+    // La place sur la toile : celle en route vers le serveur l'emporte ; une réponse sans place garde celle connue.
+    const p = PLACES.get(n.id);
+    if (p) Object.assign(n, { x: p.x, y: p.y, w: p.w, h: p.h });
+    else if (garde && !placee(n) && placee(garde)) Object.assign(n, { x: garde.x, y: garde.y, w: garde.w, h: garde.h });
     NOTES.liste = NOTES.liste.filter((x) => x.id !== n.id);
     NOTES.corbeille = NOTES.corbeille.filter((x) => x.id !== n.id);
     (n.supprimee_le ? NOTES.corbeille : NOTES.liste).push(n);
@@ -174,6 +181,9 @@
     if (!g || !g.id) return false;
     const garde = groupe(g.id);
     if (garde && (garde.rev || 0) >= (g.rev || 0)) return false;
+    const p = PLACES_G.get(g.id);
+    if (p) Object.assign(g, { px: p.px, py: p.py });
+    else if (garde && !Number.isFinite(g.px) && Number.isFinite(garde.px)) Object.assign(g, { px: garde.px, py: garde.py });
     NOTES.groupes = NOTES.groupes.filter((x) => x.id !== g.id);
     if (!g.defait_le) NOTES.groupes.push(g);
     return !!garde || !g.defait_le;
@@ -198,7 +208,6 @@
     defaire: (id) => appelG("POST", "/groupes/" + encodeURIComponent(id) + "/defaire"),
     corbeille: (id) => appelG("POST", "/groupes/" + encodeURIComponent(id) + "/corbeille"),
     ranger: (id, gid) => appelG("PUT", "/" + encodeURIComponent(id) + "/groupe", { groupe: gid || null }),
-    disposition: (disposition) => appelG("PUT", "/reglages", { disposition }),
   };
 
   // Un seul rechargement à la fois, même forcé : celui qui est en cours sert à tous.
@@ -208,7 +217,6 @@
       NOTES.liste = (a.notes || []).filter((n) => !n.supprimee_le);
       NOTES.corbeille = b.notes || [];
       NOTES.groupes = (a.groupes || []).filter((g) => !g.defait_le);
-      if (a.disposition === "pleine" || a.disposition === "parmi") NOTES.disposition = a.disposition;
       // Les deux lectures partent ensemble : la plus petite des deux rev, pour ne rien manquer entre elles.
       NOTES.rev = Math.min(a.rev || 0, b.rev || 0);
       NOTES.charge = true; NOTES.erreur = "";
@@ -218,7 +226,7 @@
   }
 
   // La relecture : chaque seconde tant que l'écran Notes est visible, et tout de suite au retour sur la page.
-  let enVol = false;
+  let enVol = false, toileLue = 0;
   // Une fiche avec son panneau Notes (app/notes-fiches.js) relit aussi, tant qu'elle est visible (plan, section 5).
   function sonder() {
     const ici = S.vue === "notes" || (window.panneauNotesVisible && panneauNotesVisible());
@@ -231,10 +239,15 @@
       // rev reçue, notes et groupes (et de celle qu'on connaît), fait tout relire.
       const plusGrande = Math.max(connue, ...arrivees.map((n) => n.rev || 0), ...groupes.map((g) => g.rev || 0));
       if ((r.rev || 0) > plusGrande) { if (window.notesARelire) notesARelire(); return charger(true); }
+      // Une note inconnue, sans place, arrivée pendant que la toile est ouverte (la relecture précédente l'était déjà,
+      // moins de 3 s avant) : elle se pose en haut à droite de la vue. À l'ouverture, elle se pose comme « Ranger ».
+      const ouverte = S.vue === "notes" && !telephone();
+      if (ouverte && Date.now() - toileLue < 3000) arrivees.forEach((n) => { if (!note(n.id) && !n.supprimee_le && !placee(n)) ARRIVEES.add(n.id); });
       // Les écritures de cet écran reviennent ici déjà connues : rien à redessiner pour elles.
       const nouvelles = arrivees.filter(integrer).length + groupes.filter(integrerGroupe).length;
       if (window.notesArrivees) notesArrivees(arrivees);
       NOTES.rev = plusGrande;
+      toileLue = ouverte ? Date.now() : 0;
       if (nouvelles) redessiner();
     }).catch(() => {}).finally(() => { enVol = false; });
   }
@@ -278,9 +291,12 @@
       const texte = composer(ed);
       if (ed.id === "neuve") {
         if (!texte.trim()) return;
-        const n = noteDe(await API.creerNote({ texte, cle: ed.cle, ...(ed.liens ? { liens: ed.liens } : {}) }, garder));
+        const b = ed.brouillon, place = placee(b) ? { x: borne(b.x, "x"), y: borne(b.y, "y"), w: borne(largeurN(b), "w"), h: borne(b.h || NOTE_H, "h") } : null;
+        const n = noteDe(await API.creerNote({ texte, cle: ed.cle, ...(ed.liens ? { liens: ed.liens } : {}), ...(place || {}) }, garder));
         if (!n) return;
         ed.id = n.id; ed.version = n.version; ed.base = n.texte; ed.brouillon = null;
+        // Un serveur qui n'a pas gardé la place : elle repart par PUT /notes/places.
+        if (place && !placee(n)) { Object.assign(n, place); envoyerPlaces([n]); }
         if (NOTES.choix === "neuve") NOTES.choix = n.id;
         if (NOTES.ouverte === "neuve") NOTES.ouverte = n.id;
         integrer(n);
@@ -388,7 +404,11 @@
   async function dupliquer(id) {
     const n = note(id);
     if (!n) return;
-    integrer(noteDe(await API.creerNote({ texte: n.texte, cle: "g" + (crypto.randomUUID ? crypto.randomUUID() : Date.now()) })));
+    // Au bureau, la copie se pose 32 px plus bas et à droite, de la même taille.
+    const place = placee(n) && !telephone() ? { x: borne(n.x + 32, "x"), y: borne(n.y + 32, "y"), w: borne(largeurN(n), "w"), h: borne(n.h || hauteurN(n), "h") } : null;
+    const c = noteDe(await API.creerNote({ texte: n.texte, cle: "g" + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), ...(place || {}) }));
+    if (c && place && !placee(c)) { Object.assign(c, place); envoyerPlaces([c]); }
+    integrer(c);
   }
   async function regler(id, t) {
     id = await existante(id);
@@ -542,18 +562,126 @@
     return h ? `<div class="n-puces">${h}</div>` : "";
   }
 
-  /* L'écran du bureau : la toile pointillée, les notes en cartes. */
-  const LARGEUR = 300, ECART = 24;
+  /* L'écran du bureau : la toile libre de la maquette « Notes, version bureau » (V2.11.0). Chaque note a sa place
+     (x, y, largeur, hauteur), gardée au serveur à la fin d'un geste (PUT /notes/places, docs/myproperties/
+     notes-toile-libre.md) ; chaque groupe plié, celle de sa pile (px, py). La vue (x, y, zoom) reste dans ce navigateur.
+     Un groupe déplié : un cadre teinté à 22 px autour de ses notes, son en-tête 36 px au-dessus ; plié, une pile. */
   function colonnes(l, largeur, min, ecart, estimer) {
     const nb = Math.max(1, Math.floor((largeur + ecart) / (min + ecart)));
     const cols = Array.from({ length: nb }, () => ({ h: 0, l: [] }));
     l.forEach((n) => { const c = cols.reduce((a, b) => (b.h < a.h ? b : a)); c.l.push(n); c.h += estimer(n); });
     return cols.map((c) => c.l);
   }
-  const estimerBureau = (n) => { const d = decouper(n); return 80 + d.lignes.reduce((s, l) => s + 22 * Math.max(1, Math.ceil(l.length / 30)), 0) + (liensDe(n).length || rappelDe(n) || alixCree(n) ? 34 : 0) + (n.ajouts || []).length * 70; };
+  const estimerBureau = (n) => { const d = decouper(n); return 80 + d.lignes.reduce((s, l) => s + 22 * Math.max(1, Math.ceil(l.length / 26)), 0) + (liensDe(n).length || rappelDe(n) || alixCree(n) ? 34 : 0) + (n.ajouts || []).length * 70; };
+  const NOTE_W = 260, NOTE_H = 200, PAD_G = 22, PILE_W = 264, PILE_H = 80, Z_MIN = 0.25, Z_MAX = 2, CLE_VUE = "fsp-notes-vue";
+  // Les bornes du contrat de la toile : au-delà, le serveur refuse (400).
+  const BORNES = { x: [-1000000, 1000000], y: [-1000000, 1000000], px: [-1000000, 1000000], py: [-1000000, 1000000], w: [160, 1200], h: [100, 6000] };
+  const borne = (v, c) => Math.max(BORNES[c][0], Math.min(BORNES[c][1], Math.round(v)));
+  const placee = (n) => !!n && Number.isFinite(n.x) && Number.isFinite(n.y);
+  // La hauteur d'une note : celle mesurée à l'écran (son texte peut dépasser la hauteur donnée), sinon une estimation.
+  const HAUTS = new Map();
+  const largeurN = (n) => n.w || NOTE_W;
+  const hauteurN = (n) => HAUTS.get(n.id) || n.h || estimerBureau(n);
+  function lireVue() {
+    try { const v = JSON.parse(localStorage.getItem(CLE_VUE)); if (v && Number.isFinite(v.x) && Number.isFinite(v.y) && v.z >= Z_MIN && v.z <= Z_MAX) return { x: v.x, y: v.y, z: v.z }; } catch (e) { /* rien */ }
+    return { x: 0, y: 36, z: 1 };
+  }
+  NOTES.vue = lireVue();
+  let attenteVue;
+  const ecrireVue = () => { clearTimeout(attenteVue); attenteVue = 0; try { localStorage.setItem(CLE_VUE, JSON.stringify(NOTES.vue)); } catch (e) { /* rien */ } };
+  const garderVue = () => { clearTimeout(attenteVue); attenteVue = setTimeout(ecrireVue, 250); };
+  addEventListener("pagehide", () => { if (attenteVue) ecrireVue(); });
 
-  function carteBureau(n) {
-    const ed = NOTES.ed && NOTES.ed.id === n.id ? NOTES.ed : null, choisie = NOTES.choix === n.id, du = rappelDu(n), d = decouper(n);
+  // Les places en route vers le serveur : une relecture ou une réponse plus ancienne ne les défait pas (integrer).
+  const PLACES = new Map(), PLACES_G = new Map();
+  function envoyerPlaces(ns, gs) {
+    const notes = [], groupes = [];
+    (ns || []).forEach((n) => {
+      if (!n || !n.id || n.id === "neuve" || !placee(n)) return;
+      const p = { id: n.id, x: borne(n.x, "x"), y: borne(n.y, "y"), w: borne(largeurN(n), "w"), h: borne(n.h || hauteurN(n), "h") };
+      Object.assign(n, p); PLACES.set(n.id, p); notes.push(p);
+    });
+    (gs || []).forEach((g) => {
+      if (!g || !Number.isFinite(g.px) || !Number.isFinite(g.py)) return;
+      const p = { id: g.id, px: borne(g.px, "px"), py: borne(g.py, "py") };
+      Object.assign(g, p); PLACES_G.set(g.id, p); groupes.push(p);
+    });
+    // 500 éléments au plus par appel (contrat).
+    const tout = [...notes.map((p) => ["notes", p]), ...groupes.map((p) => ["groupes", p])], lots = [];
+    for (let i = 0; i < tout.length; i += 500) {
+      const l = tout.slice(i, i + 500), corps = {};
+      l.forEach(([k, p]) => { (corps[k] || (corps[k] = [])).push(p); });
+      lots.push(corps);
+    }
+    if (!lots.length) return Promise.resolve();
+    // La réponse avance la révision des notes et des groupes : ce qu'elle apporte d'autre que la place (un groupe,
+    // un texte changés ailleurs entre-temps) ne reviendra pas par la relecture, l'écran se redessine donc ici.
+    const autre = (a, b, cles) => !!a && cles.some((k) => JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null));
+    return Promise.all(lots.map((c) => API.notesPlaces(c).then((r) => {
+      let change = false;
+      (r && r.notes || []).forEach((n) => { const a = note(n.id); if (integrer(n) && autre(a, n, ["texte", "groupe", "epinglee_le", "rappel", "supprimee_le"])) change = true; });
+      (r && r.groupes || []).forEach((g) => { const a = groupe(g.id); if (integrerGroupe(g) && autre(a, g, ["nom", "teinte", "plie", "defait_le"])) change = true; });
+      if (change && S.vue === "notes") redessiner();
+    })))
+      .catch((e) => toast(e.message))
+      .finally(() => {
+        notes.forEach((p) => { if (PLACES.get(p.id) === p) PLACES.delete(p.id); });
+        groupes.forEach((p) => { if (PLACES_G.get(p.id) === p) PLACES_G.delete(p.id); });
+      });
+  }
+  // Une place posée mais pas encore envoyée : la relecture ne la défait pas (integrer), envoyerPlaces la remplace.
+  const reserver = (n) => { if (n && placee(n)) PLACES.set(n.id, { id: n.id, x: n.x, y: n.y, w: largeurN(n), h: n.h || Math.round(hauteurN(n)) }); };
+  // Une place qui accompagne un changement de groupe part après lui : la réponse des places, plus récente, ne
+  // défait pas le groupe encore en route.
+  function placesApres(travail, ids) {
+    if (telephone()) return travail();
+    ids.forEach((id) => reserver(note(id)));
+    return Promise.resolve().then(travail).finally(() => envoyerPlaces(ids.map(note)));
+  }
+  // Une note arrivée par la relecture pendant que la toile est ouverte (Alix, un autre onglet) se pose en haut à droite.
+  const ARRIVEES = new Set();
+
+  /* Ce que la toile montre : les notes (celles de la fiche seulement quand l'écran est filtré sur elle), les groupes
+     dépliés en cadres, les pliés en piles. La recherche et les filtres pâlissent les autres notes ; un groupe qui a
+     une note trouvée se déplie, et compte ses notes trouvées. */
+  const vuesDe = (gid) => affichees().filter((n) => n.groupe === gid && (!NOTES.cible || lieeA(n, NOTES.cible)));
+  function scene() {
+    const filtre = filtreActif(), vis = new Set(visibles().map((n) => n.id));
+    if (NOTES.ed) vis.add(NOTES.ed.id);
+    let ns = affichees().filter((n) => !NOTES.cible || lieeA(n, NOTES.cible));
+    if (NOTES.ed && NOTES.ed.id === "neuve" && NOTES.ed.brouillon) ns = [...ns, NOTES.ed.brouillon];
+    const groupes = [];
+    NOTES.groupes.forEach((g) => {
+      const tous = ns.filter((n) => n.groupe === g.id);
+      if (!tous.length) return;
+      const trouvees = tous.filter((n) => vis.has(n.id));
+      if (filtre && !trouvees.length) return groupes.push({ g, notes: tous, tous, plie: false, filtre, pale: true });
+      groupes.push({ g, notes: filtre ? trouvees : tous, tous, plie: !!g.plie && !filtre, filtre });
+    });
+    const cachees = new Set(groupes.filter((x) => x.plie).flatMap((x) => x.tous.map((n) => n.id)));
+    return { notes: ns.filter((n) => !cachees.has(n.id)), groupes, vis, filtre };
+  }
+  function bornesG(ns) {
+    const l = ns.filter(placee);
+    if (!l.length) return null;
+    const x0 = Math.min(...l.map((n) => n.x)), y0 = Math.min(...l.map((n) => n.y));
+    const x1 = Math.max(...l.map((n) => n.x + largeurN(n))), y1 = Math.max(...l.map((n) => n.y + hauteurN(n)));
+    return { x: x0 - PAD_G, y: y0 - PAD_G, w: x1 - x0 + PAD_G * 2, h: y1 - y0 + PAD_G * 2 };
+  }
+  // La pile d'un groupe plié : sa place, ou celle de son cadre (comme au moment du pli).
+  function pileXY(g, ms) {
+    if (Number.isFinite(g.px) && Number.isFinite(g.py)) return { x: g.px, y: g.py };
+    const b = bornesG(ms || vuesDe(g.id));
+    return b ? { x: Math.round(b.x + 12), y: Math.round(b.y + 8) } : { x: 40, y: 40 };
+  }
+  // L'ordre des notes : la note prise passe devant, les épinglées au-dessus des autres et des en-têtes de groupe.
+  let zHaut = 0;
+  const Z = new Map();
+  const zDe = (n) => (NOTES.choix === n.id || (tenue && tenue.id === n.id) ? 9000 : (n.epinglee_le ? 5000 : 10) + Math.min(3800, Z.get(n.id) || 0));
+  const devant = (id) => { Z.set(id, ++zHaut); };
+
+  function carteBureau(n, pale) {
+    const ed = NOTES.ed && NOTES.ed.id === n.id ? NOTES.ed : null, choisie = NOTES.choix === n.id, du = rappelDu(n), d = decouper(n), ici = placee(n);
     const corps = ed ? `<textarea class="n-texte-champ" id="n-texte" rows="2" aria-label="Contenu de la note" placeholder="${AIDE}">${esc(ed.corps)}</textarea>`
       : `<div class="n-corps">${d.lignes.map((l, i) => ligneHtml(n.id, l, i + d.decal)).join("")}</div>`;
     const titre = ed ? `<input class="n-titre-champ" id="n-titre" aria-label="Titre de la note" placeholder="Sans titre" value="${esc(ed.titre)}" autocomplete="off"${ed.fiche ? " readonly" : ""}>`
@@ -564,30 +692,16 @@
         <span class="n-sep-v"></span>
         <button type="button" class="n-ic${NOTES.panneau === "plus" || NOTES.panneau === "deplacer" ? " actif" : ""}" data-a="n-panneau" data-v="plus" aria-label="Plus d’options" title="Plus" aria-expanded="${NOTES.panneau === "plus" || NOTES.panneau === "deplacer"}">${IC.plusRond}</button></div>` : "";
     const coche = NOTES.sel ? `<span class="n-coche${NOTES.choisies.includes(n.id) ? " oui" : ""}" aria-hidden="true">${svg(P_COCHE, 13, 3.2)}</span>` : "";
-    return `<div class="n-carte${choisie ? " choisie" : ""}${ed ? " edition" : ""}${du ? " sonne" : ""}${NOTES.sel ? " sel" : ""}" data-a="n-choisir" data-v="${n.id}" data-carte="${n.id}" tabindex="0" aria-label="${esc(titreDe(n))}"${NOTES.sel ? ` aria-pressed="${NOTES.choisies.includes(n.id)}"` : ""}>
+    const place = `${ici ? `left:${n.x}px;top:${n.y}px;` : ""}width:${largeurN(n)}px;min-height:${n.h || 0}px;z-index:${zDe(n)}`;
+    return `<div class="n-carte${choisie ? " choisie" : ""}${ed ? " edition" : ""}${du ? " sonne" : ""}${NOTES.sel ? " sel" : ""}${pale ? " n-pale" : ""}${ici ? "" : " n-sans-place"}" data-a="n-choisir" data-v="${n.id}" data-carte="${n.id}" tabindex="0" aria-label="${esc(titreDe(n))}"${NOTES.sel ? ` aria-pressed="${NOTES.choisies.includes(n.id)}"` : ""} style="${place}">
       ${barre}${coche}
       <div class="n-tete">${titre}${n.epinglee_le ? `<span class="n-epingle" role="img" aria-label="Épinglée">${IC.epingle}</span>` : ""}</div>
       ${corps}${ajoutsHtml(n)}${conflitHtml(ed)}
       <div class="n-puces-place">${pucesHtml(n, false)}</div>
-      <div class="n-date">${esc(quand(ts(n.modifie_le)))}</div></div>`;
-  }
-  // Une grille de cartes en colonnes. Pendant qu'une note est choisie ou s'écrit, chaque carte (ou groupe) garde sa
-  // colonne, comme l'ordre ; une arrivée prend la sienne. cle : la grille (épinglées, autres, un groupe, « parmi »).
-  function grilleStable(cle, items, largeur, min, ecart, estimer, idDe) {
-    let cols = colonnes(items, largeur, min, ecart, estimer);
-    const avant = NOTES.cols && NOTES.cols[cle];
-    if ((NOTES.ed || NOTES.choix) && avant && avant.nb === cols.length) {
-      const ici = new Map(cols.flatMap((c, i) => c.map((x) => [idDe(x), i])));
-      cols = cols.map(() => []);
-      items.forEach((x) => cols[avant.ou.has(idDe(x)) ? avant.ou.get(idDe(x)) : ici.get(idDe(x))].push(x));
-    }
-    (NOTES.cols || (NOTES.cols = {}))[cle] = { nb: cols.length, ou: new Map(cols.flatMap((c, i) => c.map((x) => [idDe(x), i]))) };
-    return cols;
+      <div class="n-date">${esc(quand(ts(n.modifie_le)))}</div>${n.id === "neuve" ? "" : `<svg class="n-redim" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 6L6 14M14 11l-3 3"/></svg>`}</div>`;
   }
 
-  /* Les groupes du bureau (planche « Bureau, à essayer ») : déplié, un cadre teinté autour de ses notes rangées en
-     colonnes ; plié, une tuile avec la pile de ses cartes. 20 px de marge intérieure sur les côtés et en bas. */
-  const LARGEUR_G = 292, ECART_G = 16, BORD_G = 20;
+  /* Les groupes du bureau (planches « Bureau, à essayer », puis « Notes, version bureau ») */
   const classeG = (g) => `n-t${(g.teinte || 0) % 6}${NOTES.accueil === g.id ? " n-accueille" : ""}`;
   const champNom = (tel) => `<input class="n-g-nomedit${tel ? " t" : ""}" id="n-g-nom" aria-label="Nom du groupe" value="${esc(NOTES.nomEdit ? NOTES.nomEdit.val : "")}" maxlength="80" autocomplete="off" enterkeyhint="done">`;
   function teteGroupe(x) {
@@ -595,41 +709,32 @@
     const bascule = filtre ? "" : `<button type="button" class="n-g-ic n-g-chev${plie ? " plie" : ""}" data-a="n-g-plier" data-v="${g.id}" aria-label="${plie ? "Déplier" : "Replier"} le groupe ${nom}" aria-expanded="${!plie}">${IC.bas}</button>`;
     return `<div class="n-g-tete">${bascule}${ed ? champNom(false) : `<span class="n-g-nom">${nom}</span><span class="n-g-nb">${nbNotes(notes.length)}</span>`}<button type="button" class="n-g-ic n-g-opt" data-a="n-g-menu" data-v="${g.id}" aria-label="Options du groupe" aria-expanded="${!!(NOTES.menuG && NOTES.menuG.id === g.id)}">${IC.points}</button></div>`;
   }
-  // La pile d'un groupe plié : la carte du dessus (titre et date), les bords des deux suivantes dessous.
+  // La pile d'un groupe plié sur l'iPhone : la carte du dessus (titre et date), les bords des deux suivantes dessous.
   function pileHtml(x, tel) {
     const { g, notes } = x, dessus = notes[0], K = Math.min(2, notes.length - 1), pas = tel ? 6 : 8, bas = tel ? 5 : 6;
     const bords = Array.from({ length: K }, (_, i) => K - i).map((k) => `<span class="n-bord" aria-hidden="true" style="left:${pas * k}px;right:${pas * k}px;bottom:${bas * (K - k)}px"></span>`).join("");
     return `<button type="button" class="n-pile" data-a="n-g-plier" data-v="${g.id}" aria-label="Déplier le groupe ${esc(nomGroupe(g))}" style="padding-bottom:${bas * K}px">${bords}<span class="n-dessus"><span class="n-titre">${esc(titreDe(dessus))}</span><span class="n-date">${esc(quand(ts(dessus.modifie_le)))}</span></span></button>`;
   }
-  function groupeBureau(x, largeur, tuile) {
-    const { g, notes, plie } = x, attr = `data-groupe="${g.id}" data-a="n-fond" aria-label="Groupe ${esc(nomGroupe(g))}"`;
-    if (plie) return `<section class="n-tuile ${classeG(g)}" ${attr}>${teteGroupe(x)}${pileHtml(x)}</section>`;
-    if (tuile) return `<section class="n-tuile ${classeG(g)}" ${attr}>${teteGroupe(x)}<div class="n-g-pilecol">${notes.map(carteBureau).join("")}</div></section>`;
-    const max = Math.max(1, Math.floor((largeur - 2 * BORD_G + ECART_G) / (LARGEUR_G + ECART_G))), nb = Math.min(max, notes.length);
-    const cols = grilleStable("g:" + g.id, notes, nb * (LARGEUR_G + ECART_G) - ECART_G, LARGEUR_G, ECART_G, estimerBureau, (n) => n.id);
-    return `<section class="n-groupe ${classeG(g)}" ${attr}>${teteGroupe(x)}<div class="n-g-grille">${cols.map((c) => `<div class="n-g-col">${c.map(carteBureau).join("")}</div>`).join("")}</div></section>`;
+  // La pile du bureau (maquette) : trois petites cartes en éventail, le nom du groupe et son nombre de notes.
+  function pileBureau(x) {
+    const { g, tous } = x, nom = esc(nomGroupe(g)), k = Math.min(3, tous.length), p = pileXY(g, tous);
+    const R = [[0], [-7, 7], [-9, 0, 9]][k - 1] || [0], X = [[0], [-4, 4], [-7, 0, 7]][k - 1] || [0];
+    const minis = R.slice(0, k).map((r, i) => `<span class="n-pg-mini" style="--r:${r}deg;--x:${X[i]}px;--r2:${r * 1.7}deg;--x2:${X[i] * 1.8}px;z-index:${i === Math.floor(k / 2) ? 3 : 1}"><i></i><i></i><i></i></span>`).join("");
+    return `<div class="n-pile-g ${classeG(g)}" role="button" tabindex="0" data-groupe="${g.id}" data-a="n-g-plier" data-v="${g.id}" aria-label="Déplier le groupe ${nom}" style="left:${p.x}px;top:${p.y}px"><span class="n-pg-feuille" aria-hidden="true"></span><span class="n-pg-carte"><span class="n-pg-jeu" aria-hidden="true">${minis}</span><span class="n-pg-txt"><span class="n-pg-nom">${nom}</span><span class="n-pg-nb">${nbNotes(tous.length)}</span></span>${svg('<path d="m6 9 6 6 6-6"/>', 16, 2.2)}</span></div>`;
   }
-  // Les notes et les groupes de la toile, dans la disposition choisie : groupes en pleine largeur entre les épinglées et
-  // les autres notes (les groupes pliés côte à côte), ou groupes en tuiles parmi les notes.
-  function toileBureau(largeur) {
-    const R = repartition(false), id = (n) => n.id;
-    const grille = (cle, l) => (l.length ? `<div class="n-colonnes" data-a="n-fond">${grilleStable(cle, l, largeur, LARGEUR, ECART, estimerBureau, id).map((c) => `<div class="n-col" data-a="n-fond">${c.map(carteBureau).join("")}</div>`).join("")}</div>` : "");
-    if (NOTES.disposition === "parmi") {
-      const items = [...R.ep.map((n) => ({ n })), ...R.groupes.map((x) => ({ x })), ...R.autres.map((n) => ({ n }))];
-      const estimer = (it) => (it.n ? estimerBureau(it.n) : 56 + (it.x.plie ? 96 : it.x.notes.reduce((t, n) => t + estimerBureau(n) + 12, 0)));
-      const cols = grilleStable("parmi", items, largeur, LARGEUR, ECART, estimer, (it) => (it.n ? it.n.id : "g:" + it.x.g.id));
-      return `<div class="n-colonnes" data-a="n-fond">${cols.map((c) => `<div class="n-col" data-a="n-fond">${c.map((it) => (it.n ? carteBureau(it.n) : groupeBureau(it.x, largeur, true))).join("")}</div>`).join("")}</div>`;
-    }
-    let blocs = "", rangee = [];
-    const vider = () => { if (rangee.length) blocs += `<div class="n-rangee" data-a="n-fond">${rangee.join("")}</div>`; rangee = []; };
-    R.groupes.forEach((x) => { if (x.plie) rangee.push(groupeBureau(x, largeur)); else { vider(); blocs += groupeBureau(x, largeur); } });
-    vider();
-    return grille("ep", R.ep) + blocs + grille("autres", R.autres);
+  function groupeBureau(x) {
+    const { g } = x, b = bornesG(x.tous);
+    if (!b) return "";
+    return `<div class="n-cadre ${classeG(g)}${x.pale ? " n-pale" : ""}" data-groupe="${g.id}" data-a="n-fond" aria-label="Groupe ${esc(nomGroupe(g))}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"></div>
+      <div class="n-tete-g ${classeG(g)}${x.pale ? " n-pale" : ""}" data-tete="${g.id}" style="left:${b.x}px;top:${b.y - 36}px">${teteGroupe(x)}</div>`;
   }
-  // La barre de l'écran : la disposition des groupes et le mode « Grouper des notes ».
-  const segHtml = () => `<div class="n-seg" role="group" aria-label="Disposition des groupes"><button type="button" data-a="n-disposition" data-v="pleine" aria-pressed="${NOTES.disposition === "pleine"}">Pleine largeur</button><button type="button" data-a="n-disposition" data-v="parmi" aria-pressed="${NOTES.disposition === "parmi"}">Parmi les notes</button></div>`;
+  function mondeHtml() {
+    const sc = scene();
+    return sc.groupes.map((x) => (x.plie ? pileBureau(x) : groupeBureau(x))).join("") + sc.notes.map((n) => carteBureau(n, sc.filtre && !sc.vis.has(n.id))).join("");
+  }
+  // La barre de l'écran : le mode « Grouper des notes » et « Ranger ».
   const btnGroupeHtml = () => `<button type="button" class="n-btn-groupe" data-a="n-sel" aria-pressed="${NOTES.sel}" title="Grouper des notes">Groupe</button>`;
-  function majBarre() { const a = $("#n-seg-place"), b = $("#n-btn-g-place"); if (a) a.innerHTML = segHtml(); if (b) b.innerHTML = btnGroupeHtml(); }
+  function majBarre() { const b = $("#n-btn-g-place"); if (b) b.innerHTML = btnGroupeHtml(); }
   // La barre de la sélection multiple, en haut de la toile.
   function barreSel() {
     if (!NOTES.sel) return "";
@@ -704,23 +809,229 @@
           : `<button type="button" class="n-ligne-m rouge" data-a="n-supprimer" data-v="${id}">${svg('<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2"/><path d="M10 11v6"/><path d="M14 11v6"/>', 16, 2)}Supprimer</button>`}</div>`;
     return "";
   }
+  // La barre du zoom, en bas à droite (maquette) : Dézoomer, le zoom (Revenir à 100 %), Zoomer, Tout voir.
+  const zoomHtml = () => `<div class="n-zoom">
+      <button type="button" class="n-ic" data-a="n-zoom" data-v="moins" aria-label="Dézoomer" title="Dézoomer">${svg('<path d="M5 12h14"/>', 16, 2.2)}</button>
+      <button type="button" class="n-ic n-zoom-t num" id="n-zoom-t" data-a="n-zoom" data-v="cent" aria-label="Revenir à 100 %" title="Revenir à 100 %">${Math.round(NOTES.vue.z * 100)} %</button>
+      <button type="button" class="n-ic" data-a="n-zoom" data-v="plus" aria-label="Zoomer" title="Zoomer">${svg('<path d="M5 12h14"/><path d="M12 5v14"/>', 16, 2.2)}</button>
+      <span class="n-zoom-sep"></span>
+      <button type="button" class="n-ic" data-a="n-tout-voir" aria-label="Tout voir" title="Tout voir">${svg('<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/>', 16, 2)}</button></div>`;
+  const vueCss = () => `translate(${NOTES.vue.x}px, ${NOTES.vue.y}px) scale(${NOTES.vue.z})`;
+  const fondCss = () => `background-position:${NOTES.vue.x}px ${NOTES.vue.y}px;background-size:${24 * NOTES.vue.z}px ${24 * NOTES.vue.z}px`;
   function zoneBureau() {
-    const plan = $("#plan"), largeur = Math.max(LARGEUR, (plan ? plan.clientWidth : innerWidth - 282) - 32 - 2 * ECART);
     const vide = !NOTES.charge ? (NOTES.erreur ? esc(NOTES.erreur) : "") : !affichees().length && !(NOTES.ed && NOTES.ed.id === "neuve") ? "Double-cliquez pour poser une note." : "";
-    return `<div class="n-defile" id="n-defile" data-a="n-fond"><div class="n-toile" data-a="n-fond">${toileBureau(largeur)}</div></div>
+    return `<div class="n-defile" id="n-defile" data-a="n-fond"><div class="n-monde" id="n-monde" style="transform:${vueCss()}">${mondeHtml()}</div></div>
+      <div class="n-lasso" id="n-lasso" hidden></div>
       <div class="n-filtres${NOTES.choix || NOTES.sel ? " cache" : ""}">${filtresHtml(false)}</div>${barreSel()}
       ${vide ? `<div class="n-vide">${vide}</div>` : ""}
       ${corbeilleBureau()}
+      ${zoomHtml()}
       <div class="n-calque" id="n-calque">${calqueBureau()}</div>`;
   }
   const pageBureau = () => `<div class="n-bureau">
     <div class="n-barre">${NOTES.retour ? `<button type="button" class="n-retour-fiche" data-a="n-retour-fiche">← ${esc(NOTES.retour.nom)}</button>` : ""}<input type="search" id="n-q" class="n-q" aria-label="Rechercher dans les notes" placeholder="Rechercher dans les notes" value="${esc(NOTES.q)}" autocomplete="off">
       ${NOTES.cible ? `<span class="n-sous-fiche" id="n-sous-fiche">${sousFiltre()}</span>` : ""}<div class="n-espace"></div>
-      <span class="n-place" id="n-seg-place">${segHtml()}</span>
       <button type="button" class="n-icone-b" data-a="n-plein" aria-label="${NOTES.plein ? "Afficher le menu" : "Plein écran"}" title="${NOTES.plein ? "Afficher le menu" : "Plein écran"}" aria-pressed="${NOTES.plein}">${IC.plein(NOTES.plein)}</button>
       <span class="n-place" id="n-btn-g-place">${btnGroupeHtml()}</span>
+      <button type="button" class="n-btn-groupe" data-a="n-ranger">Ranger</button>
       <button type="button" class="btn n-nouvelle" data-a="n-nouvelle">${IC.nouvelle}Nouvelle note</button></div>
-    <div class="n-zone" id="n-zone">${zoneBureau()}</div></div>`;
+    <div class="n-zone" id="n-zone" style="${fondCss()}">${zoneBureau()}</div></div>`;
+
+  /* La vue de la toile : déplacer (molette, Espace ou bouton du milieu), zoomer (barre, Ctrl ou ⌘ et molette), tout voir. */
+  const zoneEl = () => document.getElementById("n-zone");
+  const tailleZone = () => { const z = zoneEl(); return z ? { L: z.clientWidth, H: z.clientHeight } : { L: innerWidth - 314, H: innerHeight - 128 }; };
+  const versToile = (cx, cy) => { const r = zoneEl().getBoundingClientRect(), v = NOTES.vue; return { x: (cx - r.left - v.x) / v.z, y: (cy - r.top - v.y) / v.z }; };
+  let finAnime;
+  function appliquerVue(anime) {
+    const m = document.getElementById("n-monde"), z = zoneEl(), v = NOTES.vue;
+    if (!m || !z) return;
+    clearTimeout(finAnime);
+    m.classList.toggle("n-anime", !!anime); z.classList.toggle("n-anime", !!anime);
+    if (anime) finAnime = setTimeout(() => { m.classList.remove("n-anime"); z.classList.remove("n-anime"); placerCalque(); }, 420);
+    m.style.transform = vueCss();
+    z.style.backgroundPosition = `${v.x}px ${v.y}px`; z.style.backgroundSize = `${24 * v.z}px ${24 * v.z}px`;
+    const t = document.getElementById("n-zoom-t"); if (t) t.textContent = Math.round(v.z * 100) + " %";
+    placerCalque(); garderVue();
+  }
+  function allerVue(v) {
+    NOTES.vue = v;
+    if (NOTES.panneau) { NOTES.panneau = ""; majCalque(); }
+    appliquerVue(true);
+  }
+  function zoomVers(z) {
+    const v = NOTES.vue, { L, H } = tailleZone(), mx = L / 2, my = H / 2;
+    z = Math.min(Z_MAX, Math.max(Z_MIN, z));
+    allerVue({ z, x: mx - (mx - v.x) * z / v.z, y: my - (my - v.y) * z / v.z });
+  }
+  // Tout voir : les notes, les cadres (avec leur en-tête) et les piles, à 70 px des bords, sans dépasser 100 %.
+  function toutVoir() {
+    const sc = scene(), b = [];
+    sc.notes.forEach((n) => { if (placee(n)) b.push([n.x, n.y, n.x + largeurN(n), n.y + hauteurN(n)]); });
+    sc.groupes.forEach((x) => {
+      if (x.plie) { const p = pileXY(x.g, x.tous); b.push([p.x, p.y, p.x + PILE_W, p.y + PILE_H]); return; }
+      const r = bornesG(x.tous); if (r) b.push([r.x, r.y - 34, r.x + r.w, r.y + r.h]);
+    });
+    if (!b.length) return allerVue({ x: 0, y: 0, z: 1 });
+    const x0 = Math.min(...b.map((r) => r[0])), y0 = Math.min(...b.map((r) => r[1])), x1 = Math.max(...b.map((r) => r[2])), y1 = Math.max(...b.map((r) => r[3]));
+    const { L, H } = tailleZone(), marge = 70;
+    const z = Math.min(1, Math.max(Z_MIN, Math.min((L - marge * 2) / Math.max(1, x1 - x0), (H - marge * 2) / Math.max(1, y1 - y0))));
+    allerVue({ z, x: (L - (x1 - x0) * z) / 2 - x0 * z, y: (H - (y1 - y0) * z) / 2 - y0 * z });
+  }
+  // Une note ou un en-tête hors de la vue : la vue le rejoint (le centre, ou 40 px du bord).
+  function centrerSur(n) {
+    if (!placee(n)) return;
+    const { L, H } = tailleZone(), v = NOTES.vue;
+    NOTES.vue = { z: v.z, x: L / 2 - (n.x + largeurN(n) / 2) * v.z, y: H / 2 - (n.y + hauteurN(n) / 2) * v.z };
+    appliquerVue(false);
+  }
+  function montrer(el) {
+    const z = zoneEl();
+    if (!z || !el) return;
+    const rz = z.getBoundingClientRect(), r = el.getBoundingClientRect(), v = { ...NOTES.vue };
+    if (r.top < rz.top + 8) v.y += rz.top + 48 - r.top; else if (r.bottom > rz.bottom - 8) v.y -= r.bottom - rz.bottom + 48;
+    if (r.left < rz.left + 8) v.x += rz.left + 40 - r.left; else if (r.right > rz.right - 8) v.x -= r.right - rz.right + 40;
+    if (v.x !== NOTES.vue.x || v.y !== NOTES.vue.y) { NOTES.vue = v; appliquerVue(false); }
+  }
+
+  /* Le rangement (« Ranger », maquette) : des unités (une note, un groupe déplié, une pile) posées en rangées depuis
+     40 px du bord, 32 px entre elles, les épinglées d'abord puis de haut en bas ; dans un groupe, trois notes au plus
+     par rangée, 24 px entre elles. La même règle pose les notes qui n'ont pas encore de place. */
+  function uniteGroupe(g, ms) {
+    const l = ms.slice().sort((a, b) => (b.epinglee_le ? 1 : 0) - (a.epinglee_le ? 1 : 0) || (placee(a) && placee(b) ? a.y - b.y || a.x - b.x : tri(a, b)));
+    const par = Math.min(3, l.length), local = {};
+    let x = PAD_G, y = PAD_G + 34, ligne = 0, lmax = 0;
+    l.forEach((n, i) => { if (i && i % par === 0) { x = PAD_G; y += ligne + 24; ligne = 0; } local[n.id] = { x, y }; x += largeurN(n) + 24; lmax = Math.max(lmax, x); ligne = Math.max(ligne, hauteurN(n)); });
+    return { g, local, w: lmax - 24 + PAD_G, h: y + ligne + PAD_G };
+  }
+  function disposer(unites, x0, y0, larg) {
+    const pos = {}, piles = {};
+    let x = x0, y = y0, ligne = 0;
+    unites.forEach((u) => {
+      if (x + u.w > larg && x > x0) { x = x0; y += ligne + 32; ligne = 0; }
+      if (u.n) pos[u.n.id] = { x, y };
+      else if (u.pile) { const dx = x - u.px, dy = y + 34 - u.py; u.ms.forEach((n) => { if (placee(n)) pos[n.id] = { x: n.x + dx, y: n.y + dy }; }); piles[u.g.id] = { px: x, py: y + 34 }; }
+      else Object.keys(u.local).forEach((k) => { pos[k] = { x: x + u.local[k].x, y: y + u.local[k].y }; });
+      x += u.w + 32; ligne = Math.max(ligne, u.h + (u.pile ? 34 : 0));
+    });
+    return { pos, piles };
+  }
+  const largeurRangee = () => Math.max(900, tailleZone().L / Math.min(1, NOTES.vue.z)) - 40;
+  // Les nouvelles places s'appliquent aux cartes et aux piles déjà dessinées : elles glissent (transition de la carte).
+  function poser(pos, piles) {
+    const bougees = [], gBouges = [];
+    Object.entries(pos).forEach(([id, p]) => {
+      const n = note(id); if (!n) return;
+      n.x = Math.round(p.x); n.y = Math.round(p.y); if (!n.w) n.w = NOTE_W; if (!n.h) n.h = Math.max(BORNES.h[0], Math.round(hauteurN(n)));
+      reserver(n);
+      bougees.push(n);
+      const c = document.querySelector(`#n-monde [data-carte="${CSS.escape(id)}"]`);
+      if (c) { c.style.left = n.x + "px"; c.style.top = n.y + "px"; c.style.width = n.w + "px"; }
+    });
+    Object.entries(piles || {}).forEach(([gid, p]) => {
+      const g = groupe(gid); if (!g) return;
+      g.px = Math.round(p.px); g.py = Math.round(p.py); gBouges.push(g);
+      const e = document.querySelector(`#n-monde .n-pile-g[data-groupe="${CSS.escape(gid)}"]`);
+      if (e) { e.style.left = g.px + "px"; e.style.top = g.py + "px"; }
+    });
+    majCadres();
+    return [bougees, gBouges];
+  }
+  function ranger() {
+    if (NOTES.ed) terminer(true);
+    NOTES.choix = null; NOTES.panneau = ""; NOTES.menuG = null;
+    redessiner();
+    const unites = [];
+    NOTES.groupes.forEach((g) => {
+      const ms = membres(g.id).filter(placee);
+      if (!ms.length) return;
+      if (g.plie) { const p = pileXY(g, ms); unites.push({ g, pile: true, w: PILE_W, h: PILE_H, px: p.x, py: p.y, ms, x0: p.x, y0: p.y }); return; }
+      const b = bornesG(ms);
+      unites.push({ ...uniteGroupe(g, ms), x0: b.x, y0: b.y });
+    });
+    affichees().filter((n) => placee(n) && !groupe(n.groupe)).forEach((n) => unites.push({ n, w: largeurN(n), h: hauteurN(n), x0: n.x, y0: n.y }));
+    unites.sort((a, b) => (b.n && b.n.epinglee_le ? 1 : 0) - (a.n && a.n.epinglee_le ? 1 : 0) || a.y0 - b.y0 || a.x0 - b.x0);
+    const { pos, piles } = disposer(unites, 40, 40, largeurRangee());
+    const [ns, gs] = poser(pos, piles);
+    envoyerPlaces(ns, gs);
+    toutVoir();
+  }
+  // La place d'une note qui entre dans un groupe (maquette) : à droite de la dernière rangée, ou dessous quand elle en a trois.
+  function placeDans(n, base) {
+    const b = base.filter((m) => placee(m) && m.id !== n.id).map((m) => ({ x: m.x, y: m.y, w: largeurN(m), h: hauteurN(m) }));
+    if (!b.length) return null;
+    const x0 = Math.min(...b.map((m) => m.x)), haut = Math.max(...b.map((m) => m.y)), rang = b.filter((m) => m.y > haut - 60), bas = Math.max(...b.map((m) => m.y + m.h));
+    return rang.length >= 3 ? { x: x0, y: bas + 24 } : { x: Math.max(...rang.map((m) => m.x + m.w)) + 24, y: Math.min(...rang.map((m) => m.y)) };
+  }
+  // La place d'avant un geste sur les groupes : « Annuler » y remet la note (rendrePlace).
+  let origine = null;
+  const retenir = (n) => { if (n && placee(n) && (!origine || origine.id !== n.id)) origine = { id: n.id, x: n.x, y: n.y }; };
+  const prendreOrigine = () => { const o = origine; origine = null; return o; };
+  function rendrePlace(o) {
+    const n = o && note(o.id);
+    if (!n || telephone() || (n.x === o.x && n.y === o.y)) return;
+    const [ns] = poser({ [o.id]: { x: o.x, y: o.y } });
+    envoyerPlaces(ns);
+  }
+  function rapprocher(id, base) {
+    if (telephone()) return;
+    const n = note(id), p = n && placeDans(n, base);
+    if (!p) return;
+    retenir(n);
+    poser({ [id]: p });
+  }
+  // Les notes sans place à l'ouverture se posent comme « Ranger », après celles qui en ont une ; une note arrivée par la
+  // relecture se pose en haut à droite de la vue (x = largeur visible − 320, y = 70). Puis leurs places partent.
+  function placerNouvelles() {
+    const monde = document.getElementById("n-monde");
+    if (!monde || telephone()) return;
+    const sans = [...monde.querySelectorAll(".n-carte.n-sans-place")].map((c) => { const n = note(c.dataset.carte); if (n) HAUTS.set(n.id, c.offsetHeight); return n; })
+      .filter((n) => n && n.id !== "neuve" && !placee(n));
+    const pilesSans = NOTES.groupes.filter((g) => g.plie && !filtreActif() && !Number.isFinite(g.px) && vuesDe(g.id).length && !vuesDe(g.id).some(placee));
+    if (!sans.length && !pilesSans.length) return;
+    const { L } = tailleZone(), v = NOTES.vue, pos = {};
+    const arrivees = sans.filter((n) => ARRIVEES.has(n.id) && !groupe(n.groupe)).sort(tri);
+    arrivees.forEach((n, i) => { pos[n.id] = { x: (L - 320 - v.x) / v.z - i * 28, y: (70 - v.y) / v.z + i * 24 }; });
+    const reste = sans.filter((n) => !arrivees.includes(n)), unites = [], parG = new Map();
+    reste.forEach((n) => { if (groupe(n.groupe)) { if (!parG.has(n.groupe)) parG.set(n.groupe, []); parG.get(n.groupe).push(n); } else unites.push({ n, w: largeurN(n), h: hauteurN(n), t: n }); });
+    parG.forEach((ms, gid) => {
+      const g = groupe(gid), deja = vuesDe(gid).filter(placee);
+      if (deja.length) { ms.sort(tri).forEach((n) => { const p = placeDans(n, deja); if (p) { pos[n.id] = p; deja.push({ ...n, ...p }); } }); return; }
+      unites.push({ ...uniteGroupe(g, ms), t: ms.slice().sort(tri)[0] });
+    });
+    pilesSans.forEach((g) => unites.push({ g, pile: true, w: PILE_W, h: PILE_H, px: 0, py: 0, ms: [], t: vuesDe(g.id).sort(tri)[0] }));
+    unites.sort((a, b) => tri(a.t, b.t));
+    const fonds = [...affichees().filter((n) => placee(n) && !sans.includes(n)).map((n) => n.y + hauteurN(n)),
+      ...NOTES.groupes.filter((g) => g.plie && Number.isFinite(g.py)).map((g) => g.py + PILE_H)];
+    const r = disposer(unites, 40, fonds.length ? Math.max(...fonds) + 64 : 40, largeurRangee());
+    Object.assign(pos, r.pos);
+    // Les cartes posées sans glisser depuis le coin : la place d'abord, la transition ensuite.
+    const [ns, gs] = poser(pos, r.piles);
+    ns.forEach((n) => { ARRIVEES.delete(n.id); const c = monde.querySelector(`[data-carte="${CSS.escape(n.id)}"]`); if (c) { void c.offsetHeight; c.classList.remove("n-sans-place"); } });
+    envoyerPlaces(ns, gs);
+    // Un groupe dont aucune note n'avait de place n'avait ni cadre ni pile : la toile se redessine avec.
+    const sansCadre = scene().groupes.some((x) => !monde.querySelector(`[data-groupe="${CSS.escape(x.g.id)}"]`) && (x.plie ? pileXY(x.g, x.tous) : bornesG(x.tous)));
+    if (sansCadre) { monde.innerHTML = mondeHtml(); majCadres(); placerCalque(); }
+  }
+  // Les cadres suivent leurs notes : la hauteur mesurée de chaque carte, puis le cadre et l'en-tête de chaque groupe.
+  function majCadres() {
+    const m = document.getElementById("n-monde");
+    if (!m) return;
+    m.querySelectorAll(".n-carte[data-carte]").forEach((c) => { if (!c.classList.contains("n-sans-place")) HAUTS.set(c.dataset.carte, c.offsetHeight); });
+    m.querySelectorAll(".n-cadre[data-groupe]").forEach((f) => {
+      const gid = f.dataset.groupe, b = bornesG(vuesDe(gid)), t = m.querySelector(`[data-tete="${CSS.escape(gid)}"]`);
+      if (!b) return;
+      Object.assign(f.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+      if (t) Object.assign(t.style, { left: b.x + "px", top: b.y - 36 + "px" });
+    });
+  }
+  // Après chaque dessin de la toile : la vue, les hauteurs, les notes à poser, les panneaux.
+  function apresDessin() {
+    if (telephone() || !document.getElementById("n-monde")) return;
+    appliquerVue(false);
+    majCadres();
+    placerNouvelles();
+    placerCalque();
+  }
 
   /* L'écran de l'iPhone : deux colonnes, les épinglées d'abord, la note ouverte en plein écran. */
   const estimerTel = (n) => { const d = decouper(n); return 60 + Math.min(6, d.lignes.length) * 34 + (liensDe(n).length || rappelDe(n) ? 28 : 0); };
@@ -887,7 +1198,7 @@
   // d'écriture ne se redessine pas : ce qui arrive attend qu'elle soit finie.
   // Pendant un glisser, ou tant que le doigt tient une note sur l'iPhone, rien ne bouge : ce qui arrive attend. Le nom
   // d'un groupe en cours d'écriture ne se redessine pas non plus.
-  const fige = () => !!(glisse || (appuiN && appuiN.fait && !appuiN.leve));
+  const fige = () => !!(glisse || tenue || (appuiN && appuiN.fait && !appuiN.leve));
   const nomEnCours = () => !!(NOTES.nomEdit && document.activeElement && document.activeElement.id === "n-g-nom");
   function redessiner() {
     rendreNav();
@@ -913,10 +1224,8 @@
     if (!z) return;
     majBarre();
     if (NOTES.ed && document.getElementById("n-texte")) { NOTES.attente = true; majEpingle(); majPuces(); majCalque(); return; }
-    const y = $("#n-defile") ? $("#n-defile").scrollTop : 0;
     z.innerHTML = zoneBureau();
-    if ($("#n-defile")) $("#n-defile").scrollTop = y;
-    placerCalque();
+    apresDessin();
     NOTES.attente = false;
     focusNom();
   }
@@ -926,7 +1235,7 @@
     if (!e || !i || !e.choisir) return;
     e.choisir = false;
     i.focus({ preventScroll: true }); i.select();
-    i.scrollIntoView({ block: telephone() ? "center" : "nearest" });
+    if (telephone()) i.scrollIntoView({ block: "center" }); else montrer(i);
   }
   // La carte en écriture : ses puces suivent le texte, sans redessiner l'éditeur.
   function majPuces() {
@@ -966,7 +1275,13 @@
     const z = $("#n-zone");
     if (!z) return;
     const rz = z.getBoundingClientRect(), outils = NOTES.choix && document.querySelector(`[data-carte="${NOTES.choix}"] .n-outils`);
-    if (outils) outils.classList.toggle("dessous", outils.parentElement.getBoundingClientRect().top - rz.top < 52);
+    // La barre garde sa taille quel que soit le zoom ; près du bord droit, elle s'aligne à droite de la carte.
+    if (outils) {
+      const rc = outils.parentElement.getBoundingClientRect(), dessous = rc.top - rz.top < 52, droite = rc.left - rz.left + 200 > rz.width;
+      outils.classList.toggle("dessous", dessous); outils.classList.toggle("droite", droite);
+      outils.style.transform = NOTES.vue.z === 1 ? "" : `scale(${1 / NOTES.vue.z})`;
+      outils.style.transformOrigin = `${droite ? "right" : "left"} ${dessous ? "top" : "bottom"}`;
+    }
     const pop = $("#n-calque .n-pop");
     if (!pop) return;
     pop.style.maxHeight = Math.max(160, rz.height - 16) + "px";
@@ -994,10 +1309,9 @@
     y = Math.max(8, Math.min(y, rz.height - h - 8));
     pop.style.left = x + "px"; pop.style.top = y + "px";
   }
-  document.addEventListener("scroll", (e) => { if (e.target && e.target.id === "n-defile") placerCalque(); }, true);
   let attenteTaille;
   addEventListener("resize", () => { clearTimeout(attenteTaille); attenteTaille = setTimeout(() => { if (S.vue === "notes" && !NOTES.ed) rendreGarder(); }, 150); });
-  matchMedia("(max-width:1099px)").addEventListener("change", () => { if (S.vue === "notes") { terminer(true); if (glisse) finirGlisse(false); NOTES.ouverte = null; NOTES.feuille = ""; NOTES.choix = null; NOTES.menuG = null; NOTES.nomEdit = null; rendreGarder(); } });
+  matchMedia("(max-width:1099px)").addEventListener("change", () => { if (S.vue === "notes") { terminer(true); if (glisse) finirGlisse(false); if (tenue) annulerTenue(); NOTES.ouverte = null; NOTES.feuille = ""; NOTES.choix = null; NOTES.menuG = null; NOTES.nomEdit = null; rendreGarder(); } });
 
   // Le menu de gauche : le nombre de notes, et le point d'un rappel échu.
   window.navNotes = (cur) => `<button type="button" class="nav-groupe" data-a="aller" data-v="notes"${cur}><span class="barre-active"></span>Notes${NOTES.charge ? `<sup class="num">${NOTES.liste.filter((n) => !horsNotes(n)).length}</sup>` : ""}${NOTES.liste.some(rappelDu) ? '<span class="n-point" role="img" aria-label="Rappel en cours"></span>' : ""}</button>`;
@@ -1016,12 +1330,13 @@
       NOTES.choix = null; NOTES.panneau = ""; NOTES.ouverte = null; NOTES.feuille = ""; NOTES.ctx = null; NOTES.bac = false;
       NOTES.retour = null; NOTES.cible = null; NOTES.depuisFiche = null;
       if (glisse) finirGlisse(false);
+      if (tenue) finirTenue();
       NOTES.sel = false; NOTES.choisies = []; NOTES.menuG = null; NOTES.nomEdit = null; appuiN = null;
       const r = document.getElementById("n-tel-calque"); if (r) r.innerHTML = "";
       cacherToastN();
       return;
     }
-    if (tel) { rendreCalqueTel(); suivreDefilement(); } else placerCalque();
+    if (tel) { rendreCalqueTel(); suivreDefilement(); } else apresDessin();
     focusNom();
     if (NOTES.ed && !tel) focusEditeur();
   };
@@ -1078,13 +1393,15 @@
     if (t.id === "n-q") {
       NOTES.q = t.value;
       if (telephone()) { $("#n-sections").innerHTML = sectionsTel(); return; }
-      const z = $("#n-zone"); if (z && !NOTES.ed) { z.innerHTML = zoneBureau(); placerCalque(); } else if (z) { NOTES.attente = true; }
+      const z = $("#n-zone"); if (z && !NOTES.ed) { z.innerHTML = zoneBureau(); apresDessin(); } else if (z) { NOTES.attente = true; }
       return;
     }
     const ed = NOTES.ed;
     if (!ed || (t.id !== "n-texte" && t.id !== "n-titre")) return;
     if (t.id === "n-titre") ed.titre = t.value; else { ed.corps = t.value; verifierMention(t); }
     majPuces(); planifier(ed);
+    // Au bureau, le cadre du groupe suit la carte qui grandit.
+    if (!telephone()) majCadres();
   });
   document.addEventListener("keyup", (e) => { if (e.target.id === "n-texte" && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) verifierMention(e.target); });
   document.addEventListener("click", (e) => { if (e.target.id === "n-texte") verifierMention(e.target); });
@@ -1092,6 +1409,7 @@
     if (S.vue !== "notes") return;
     const t = e.target, ed = NOTES.ed;
     if (glisse && e.key === "Escape") { e.preventDefault(); finirGlisse(true); if (NOTES.attente) redessiner(); return; }
+    if (tenue && e.key === "Escape") { e.preventDefault(); annulerTenue(); return; }
     if (t.id === "n-g-nom") {
       if (e.key === "Enter") { e.preventDefault(); validerNom(); }
       else if (e.key === "Escape") { e.preventDefault(); NOTES.nomEdit = null; apres(); }
@@ -1129,7 +1447,12 @@
     if (S.vue !== "notes" || telephone()) return;
     const c = e.target.closest(".n-carte");
     if (c) { if (!e.target.closest("button, a, input, textarea")) A["n-editer-carte"](c.dataset.v); return; }
-    if (e.target.closest(".n-defile") && !e.target.closest(".n-pop, .n-corbeille, .n-bac, .n-filtres, [data-groupe], .n-selbar")) A["n-nouvelle"]();
+  });
+  // Le double-clic sur le fond pose la note sous le pointeur (maquette). Le premier clic redessine le fond, si bien
+  // que le navigateur n'envoie pas de « dblclick » : le second clic (detail 2) suffit, après « n-fond » qui ferme tout.
+  document.addEventListener("click", (e) => {
+    if (e.detail !== 2 || S.vue !== "notes" || telephone() || NOTES.sel) return;
+    if (e.target.closest(".n-defile") && !e.target.closest(".n-carte, .n-pop, .n-corbeille, .n-bac, .n-filtres, [data-groupe], [data-tete], .n-selbar, .n-zoom")) { const p = versToile(e.clientX, e.clientY); setTimeout(() => nouvelle({ x: p.x - 130, y: p.y - 24 }), 0); }
   });
   // La note ouverte de l'iPhone : « OK » quand le clavier est là, les options sinon.
   document.addEventListener("focusin", (e) => { const p = e.target.closest && e.target.closest(".n-page"); if (p && e.target.matches("input, textarea")) { p.classList.add("clavier"); if (NOTES.ed) NOTES.ed.champ = e.target.id === "n-titre" ? "titre" : "texte"; const t = document.getElementById("n-texte"); if (t) t.placeholder = e.target.id === "n-titre" ? "Écrire ici" : AIDE; } });
@@ -1198,23 +1521,14 @@
   // Le doigt qui tient une note ne fait pas défiler la liste.
   document.addEventListener("touchmove", (e) => { if (((glisse && glisse.tel) || (appuiN && appuiN.fait && !appuiN.leve)) && e.cancelable) e.preventDefault(); }, { passive: false });
 
-  /* Le glisser (planches « à essayer ») : une note lâchée sur une note libre forme un groupe avec elle, sur un groupe
-     (ou une de ses notes) elle y entre, hors de son groupe elle en sort ; ailleurs, elle revient à sa place. Au bureau,
-     6 px de mouvement le commencent. La cible d'une note s'allume après 300 ms (une note traversée ne réagit pas),
-     celle d'un groupe tout de suite. La liste défile seule à 60 px de ses bords. Échap annule. */
-  let glisse = null, prise = null, bloquerClic = false;
-  document.addEventListener("pointerdown", (e) => {
-    if (S.vue !== "notes" || telephone() || e.pointerType !== "mouse" || e.button !== 0 || glisse || NOTES.sel) return;
-    const c = e.target.closest("#n-zone .n-carte[data-carte]");
-    if (!c || c.classList.contains("edition") || c.dataset.carte === "neuve" || e.target.closest("button, a, input, textarea")) return;
-    prise = { id: c.dataset.carte, carte: c, x0: e.clientX, y0: e.clientY, pid: e.pointerId };
-  });
-  document.addEventListener("pointermove", (e) => {
-    if (prise && !glisse && e.pointerId === prise.pid && Math.hypot(e.clientX - prise.x0, e.clientY - prise.y0) > 6) { const p = prise; prise = null; commencerGlisse(p, e.clientX, e.clientY, false); }
-    if (glisse && e.pointerId === glisse.pid) { glisse.x = e.clientX; glisse.y = e.clientY; placerFantome(); viser(); }
-  });
-  document.addEventListener("pointerup", (e) => { prise = null; if (glisse && e.pointerId === glisse.pid) lacher(); });
-  document.addEventListener("pointercancel", (e) => { prise = null; if (glisse && e.pointerId === glisse.pid) { finirGlisse(true); if (NOTES.attente) redessiner(); } if (appuiN && e.pointerId === appuiN.pid) { clearTimeout(appuiN.minuteur); if (!appuiN.fait) appuiN = null; else if (!glisse) { appuiN.leve = true; if (NOTES.attente) redessiner(); } } });
+  /* Le glisser de l'iPhone (planche « iPhone, à essayer ») : une note lâchée sur une note libre forme un groupe avec
+     elle, sur un groupe (ou une de ses notes) elle y entre, hors de son groupe elle en sort ; ailleurs, elle revient à
+     sa place. La cible d'une note s'allume après 300 ms (une note traversée ne réagit pas), celle d'un groupe tout de
+     suite. La liste défile seule à 60 px de ses bords. Le bureau a ses propres gestes (la toile, plus bas). */
+  let glisse = null, bloquerClic = false;
+  document.addEventListener("pointermove", (e) => { if (glisse && e.pointerId === glisse.pid) { glisse.x = e.clientX; glisse.y = e.clientY; placerFantome(); viser(); } });
+  document.addEventListener("pointerup", (e) => { if (glisse && e.pointerId === glisse.pid) lacher(); });
+  document.addEventListener("pointercancel", (e) => { if (glisse && e.pointerId === glisse.pid) { finirGlisse(true); if (NOTES.attente) redessiner(); } if (appuiN && e.pointerId === appuiN.pid) { clearTimeout(appuiN.minuteur); if (!appuiN.fait) appuiN = null; else if (!glisse) { appuiN.leve = true; if (NOTES.attente) redessiner(); } } });
   // Le clic qui suit un glisser ne choisit rien.
   document.addEventListener("click", (e) => { if (bloquerClic) { bloquerClic = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
@@ -1240,7 +1554,7 @@
   const cibleEl = (v) => document.querySelector(v[0] === "g" ? `[data-groupe="${v.slice(2)}"]` : `[data-carte="${v.slice(2)}"]`);
   // La cible allumée : son contour, et ce qu'en dit un lecteur d'écran.
   function allumer(v) {
-    const g = glisse;
+    const g = glisse || tenue;
     if (!g || g.cible === v) return;
     document.querySelectorAll(".n-vise").forEach((a) => { a.classList.remove("n-vise"); if (a.dataset.ariaAvant != null) { a.setAttribute("aria-label", a.dataset.ariaAvant); delete a.dataset.ariaAvant; } });
     g.cible = v;
@@ -1310,17 +1624,225 @@
     if (NOTES.attente) redessiner();
   }
 
+  /* Les gestes de la toile, au bureau (maquette « Notes, version bureau ») : une note se prend et se pose où l'on veut
+     (4 px de mouvement le commencent) ; lâchée sur une note libre, elle forme un groupe avec elle (la cible s'allume
+     après 300 ms), sur un groupe elle y entre, hors de son cadre elle en sort. La poignée du coin redimensionne. Un
+     groupe se déplace par son en-tête ou son cadre, une pile par elle-même. Sur le fond : le lasso choisit des notes ;
+     Espace ou le bouton du milieu déplace la vue. Les places partent au serveur à la fin du geste. Échap annule. */
+  let tenue = null, priseT = null, espace = false;
+  const dansChamp = (t) => !!(t && t.closest && t.closest("input, textarea, [contenteditable]"));
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== " " || S.vue !== "notes" || telephone() || dansChamp(e.target) || e.target.closest?.("button")) return;
+    e.preventDefault();
+    if (!espace) { espace = true; const z = zoneEl(); if (z) z.classList.add("n-main"); }
+  });
+  document.addEventListener("keyup", (e) => { if (e.key === " " && espace) { espace = false; const z = zoneEl(); if (z) z.classList.remove("n-main"); } });
+  document.addEventListener("pointerdown", (e) => {
+    if (S.vue !== "notes" || telephone() || e.pointerType !== "mouse" || tenue || glisse) return;
+    const zone = e.target.closest("#n-zone");
+    if (!zone || e.target.closest(".n-pop, .n-corbeille, .n-bac, .n-filtres, .n-selbar, .n-zoom")) return;
+    const base = { x0: e.clientX, y0: e.clientY, pid: e.pointerId };
+    if ((espace || e.button === 1) && e.target.closest("#n-defile")) { e.preventDefault(); priseT = { ...base, mode: "vue", vx: NOTES.vue.x, vy: NOTES.vue.y }; return; }
+    if (e.button !== 0) return;
+    const c = e.target.closest("#n-monde .n-carte[data-carte]");
+    if (c) {
+      const n = note(c.dataset.carte);
+      if (!n || !placee(n) || c.dataset.carte === "neuve") return;
+      if (e.target.closest(".n-redim")) { e.preventDefault(); priseT = { ...base, mode: "taille", id: n.id, carte: c, w0: largeurN(n), h0: c.offsetHeight }; return; }
+      if (NOTES.sel || c.classList.contains("edition") || e.target.closest("button, a, input, textarea")) return;
+      priseT = { ...base, mode: "note", id: n.id, carte: c };
+      return;
+    }
+    const tg = e.target.closest("#n-monde .n-tete-g, #n-monde .n-cadre, #n-monde .n-pile-g");
+    if (tg) { if (e.target.closest("button, input")) return; priseT = { ...base, mode: "groupe", gid: tg.dataset.tete || tg.dataset.groupe }; return; }
+    if (e.target.closest("#n-defile")) priseT = { ...base, mode: "lasso" };
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (priseT && !tenue && e.pointerId === priseT.pid) {
+      if (priseT.mode !== "vue" && Math.abs(e.clientX - priseT.x0) + Math.abs(e.clientY - priseT.y0) < 4) return;
+      commencerTenue(priseT); priseT = null;
+    }
+    if (tenue && e.pointerId === tenue.pid) bougerTenue(e.clientX, e.clientY);
+  });
+  document.addEventListener("pointerup", (e) => { if (priseT && e.pointerId === priseT.pid) priseT = null; if (tenue && e.pointerId === tenue.pid) lacherTenue(); });
+  document.addEventListener("pointercancel", (e) => { if (priseT && e.pointerId === priseT.pid) priseT = null; if (tenue && e.pointerId === tenue.pid) annulerTenue(); });
+
+  function commencerTenue(p) {
+    const t = { ...p, cand: "", cible: "", dans: "", bouge: false };
+    document.body.classList.add("n-glisse-en-cours");
+    const sel = getSelection && getSelection(); if (sel) sel.removeAllRanges();
+    if (p.mode === "note") {
+      const n = note(p.id);
+      Object.assign(t, { ox: n.x, oy: n.y, g0: groupe(n.groupe) ? n.groupe : "" });
+      devant(n.id);
+      p.carte.classList.add("n-tenue"); p.carte.style.zIndex = 9000;
+      NOTES.panneau = ""; NOTES.menuG = null; const c = $("#n-calque"); if (c) c.innerHTML = "";
+    } else if (p.mode === "groupe") {
+      const g = groupe(p.gid);
+      if (!g) return;
+      const pile = !!g.plie && !filtreActif();
+      const q = pileXY(g);
+      Object.assign(t, { pile, gx: q.x, gy: q.y, dedans: pile ? [] : vuesDe(g.id).filter(placee).map((n) => ({ id: n.id, x: n.x, y: n.y })) });
+      t.dedans.forEach((m) => devant(m.id));
+      NOTES.panneau = ""; NOTES.menuG = null; const c = $("#n-calque"); if (c) c.innerHTML = "";
+    } else if (p.mode === "taille") {
+      const n = note(p.id);
+      Object.assign(t, { wn: n.w, hn: n.h });
+    } else if (p.mode === "lasso") {
+      t.base = NOTES.sel ? [...NOTES.choisies] : [];
+    }
+    tenue = t;
+  }
+  function bougerTenue(x, y) {
+    const t = tenue, z = NOTES.vue.z, dx = (x - t.x0) / z, dy = (y - t.y0) / z;
+    t.bouge = true; t.x = x; t.y = y;
+    if (t.mode === "vue") { NOTES.vue = { z, x: t.vx + x - t.x0, y: t.vy + y - t.y0 }; appliquerVue(false); return; }
+    if (t.mode === "note") {
+      const n = note(t.id); if (!n) return;
+      n.x = Math.round(t.ox + dx); n.y = Math.round(t.oy + dy);
+      t.carte.style.left = n.x + "px"; t.carte.style.top = n.y + "px";
+      viserTenue(x, y);
+      return;
+    }
+    if (t.mode === "taille") {
+      const n = note(t.id); if (!n) return;
+      n.w = borne(Math.max(200, t.w0 + dx), "w"); n.h = borne(Math.max(140, t.h0 + dy), "h");
+      t.carte.style.width = n.w + "px"; t.carte.style.minHeight = n.h + "px";
+      majCadres();
+      return;
+    }
+    if (t.mode === "groupe") {
+      if (t.pile) {
+        const g = groupe(t.gid), e = document.querySelector(`#n-monde .n-pile-g[data-groupe="${CSS.escape(t.gid)}"]`);
+        if (!g) return;
+        g.px = Math.round(t.gx + dx); g.py = Math.round(t.gy + dy);
+        if (e) { e.style.left = g.px + "px"; e.style.top = g.py + "px"; }
+        return;
+      }
+      t.dedans.forEach((m) => {
+        const n = note(m.id); if (!n) return;
+        n.x = Math.round(m.x + dx); n.y = Math.round(m.y + dy);
+        const c = document.querySelector(`#n-monde [data-carte="${CSS.escape(m.id)}"]`);
+        if (c) { c.style.left = n.x + "px"; c.style.top = n.y + "px"; }
+      });
+      majCadres();
+      return;
+    }
+    if (t.mode === "lasso") {
+      const zr = zoneEl().getBoundingClientRect(), x1 = Math.min(x, t.x0), y1 = Math.min(y, t.y0), x2 = Math.max(x, t.x0), y2 = Math.max(y, t.y0);
+      const l = $("#n-lasso");
+      if (l) { l.hidden = false; Object.assign(l.style, { left: x1 - zr.left + "px", top: y1 - zr.top + "px", width: x2 - x1 + "px", height: y2 - y1 + "px" }); }
+      t.pris = [...document.querySelectorAll("#n-monde .n-carte[data-carte]")].filter((c) => {
+        const r = c.getBoundingClientRect();
+        return c.dataset.carte !== "neuve" && r.right > x1 && r.left < x2 && r.bottom > y1 && r.top < y2;
+      }).map((c) => c.dataset.carte);
+    }
+  }
+  // La cible sous le pointeur : une note libre (après 300 ms), un groupe (son cadre, son en-tête, une de ses notes,
+  // sa pile ; tout de suite). Le cadre du groupe de la note reste figé pendant le geste.
+  function viserTenue(x, y) {
+    const t = tenue, el = document.elementFromPoint(x, y), zone = el && el.closest("#n-zone");
+    const c = zone && el.closest("#n-monde .n-carte[data-carte]"), m = c && note(c.dataset.carte);
+    let gid = m && groupe(m.groupe) ? m.groupe : "";
+    if (!gid && zone && !el.closest(".n-zoom, .n-filtres, .n-bac, .n-corbeille, .n-selbar")) {
+      const f = [...document.querySelectorAll("#n-monde [data-groupe], #n-monde [data-tete]")].find((f) => { const r = f.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+      if (f) gid = f.dataset.groupe || f.dataset.tete;
+    }
+    t.dans = gid;
+    let v = "";
+    if (m && !groupe(m.groupe) && m.id !== t.id && m.id !== "neuve") v = "n:" + m.id;
+    else if (gid && gid !== t.g0) v = "g:" + gid;
+    if (v[0] === "g") { clearTimeout(t.vise); t.cand = v; allumer(v); return; }
+    if (v[0] === "n") {
+      if (t.cand === v) return;
+      t.cand = v; clearTimeout(t.vise); allumer("");
+      t.vise = setTimeout(() => { if (tenue === t && t.cand === v) allumer(v); }, 300);
+      return;
+    }
+    t.cand = ""; clearTimeout(t.vise); allumer("");
+  }
+  function finirTenue() {
+    const t = tenue;
+    if (!t) return null;
+    const cible = t.cible;
+    allumer("");
+    t.cible = cible;
+    tenue = null; clearTimeout(t.vise);
+    document.body.classList.remove("n-glisse-en-cours");
+    if (t.carte) { t.carte.classList.remove("n-tenue"); }
+    const l = $("#n-lasso"); if (l) l.hidden = true;
+    if (t.bouge) { bloquerClic = true; setTimeout(() => { bloquerClic = false; }, 0); }
+    return t;
+  }
+  // Échap : tout revient où c'était, rien ne part au serveur.
+  function annulerTenue() {
+    const t = finirTenue();
+    if (!t) return;
+    if (t.mode === "note") { const n = note(t.id); if (n) { n.x = t.ox; n.y = t.oy; } }
+    if (t.mode === "taille") { const n = note(t.id); if (n) { n.w = t.wn; n.h = t.hn; } }
+    if (t.mode === "groupe") { const g = groupe(t.gid); if (t.pile && g) { g.px = t.gx; g.py = t.gy; } t.dedans.forEach((m) => { const n = note(m.id); if (n) { n.x = m.x; n.y = m.y; } }); }
+    redessiner();
+  }
+  function lacherTenue() {
+    const t = finirTenue();
+    if (!t) return;
+    if (t.mode === "vue" || !t.bouge) { if (NOTES.attente) redessiner(); return; }
+    if (t.mode === "lasso") {
+      const ids = [...new Set([...(t.base || []), ...(t.pris || [])])];
+      if (!t.pris || !t.pris.length) { if (NOTES.attente) redessiner(); return; }
+      terminer(true);
+      NOTES.sel = true; NOTES.choisies = ids; NOTES.choix = null; NOTES.panneau = ""; NOTES.menuG = null;
+      return apres();
+    }
+    if (t.mode === "taille") { const n = note(t.id); if (n) { HAUTS.delete(n.id); envoyerPlaces([n]); } return redessiner(); }
+    if (t.mode === "groupe") {
+      const g = groupe(t.gid);
+      if (t.pile) envoyerPlaces([], [g]); else envoyerPlaces(t.dedans.map((m) => note(m.id)));
+      return redessiner();
+    }
+    const v = t.cible, n = note(t.id);
+    origine = { id: t.id, x: t.ox, y: t.oy };
+    if (v[0] === "n") { rapprocher(t.id, [note(v.slice(2))]); return gesteG(() => placesApres(() => creerGroupe([v.slice(2), t.id], v.slice(2)), [t.id])); }
+    if (v[0] === "g") return gesteG(() => placesApres(() => entrer(t.id, v.slice(2)), [t.id]));
+    if (t.g0 && t.dans !== t.g0) return gesteG(() => placesApres(() => sortir(t.id), [t.id]));
+    envoyerPlaces([n]);
+    origine = null;
+    redessiner();
+  }
+  // La molette déplace la vue ; avec Ctrl (ou ⌘), elle zoome vers le pointeur.
+  document.addEventListener("wheel", (e) => {
+    if (S.vue !== "notes" || telephone()) return;
+    const z = e.target.closest && e.target.closest("#n-zone");
+    if (!z || e.target.closest(".n-pop, .n-corbeille, textarea")) return;
+    e.preventDefault();
+    const v = NOTES.vue;
+    if (e.ctrlKey || e.metaKey) {
+      const r = z.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+      const nz = Math.min(Z_MAX, Math.max(Z_MIN, v.z * Math.exp(-e.deltaY * 0.01)));
+      NOTES.vue = { z: nz, x: mx - (mx - v.x) * nz / v.z, y: my - (my - v.y) * nz / v.z };
+    } else NOTES.vue = { z: v.z, x: v.x - e.deltaX, y: v.y - e.deltaY };
+    appliquerVue(false);
+  }, { passive: false });
+  // La toile ne défile jamais : un champ qui prend la main et la ferait défiler déplace la vue à la place.
+  document.addEventListener("scroll", (e) => {
+    const d = e.target;
+    if (!d || d.id !== "n-defile") return;
+    if (d.scrollLeft || d.scrollTop) { NOTES.vue = { ...NOTES.vue, x: NOTES.vue.x - d.scrollLeft, y: NOTES.vue.y - d.scrollTop }; d.scrollLeft = 0; d.scrollTop = 0; appliquerVue(false); }
+  }, true);
+  // La pile se déplie aussi au clavier.
+  document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("n-pile-g")) { e.preventDefault(); e.stopPropagation(); e.target.click(); } }, true);
+
   /* Les gestes sur les groupes : chacun montre le toast avec « Annuler » (8 s) ; seul le dernier s'annule. */
   const apres = () => { redessiner(); if (telephone()) rendreCalqueTel(); setTimeout(() => { NOTES.accueil = null; }, 600); };
   const gesteG = (travail) => travail().catch((e) => toast(e.message)).finally(apres);
   const nomPropose = (id) => (decouper(note(id) || { texte: "" }).titre || "").slice(0, 80);
   async function creerGroupe(ids, cible) {
-    const nom = nomPropose(cible), r = await GR.creer({ notes: ids, nom });
+    const nom = nomPropose(cible), pl = prendreOrigine(), r = await GR.creer({ notes: ids, nom });
     integrerTout(r);
     const g = r.groupe;
     if (!g) return;
     NOTES.nomEdit = { id: g.id, val: nom, choisir: true };
-    toastN("Groupe créé", () => gesteG(async () => { if (NOTES.nomEdit && NOTES.nomEdit.id === g.id) NOTES.nomEdit = null; integrerTout(await GR.defaire(g.id)); NOTES.groupes = NOTES.groupes.filter((x) => x.id !== g.id); }), 8000);
+    toastN("Groupe créé", () => gesteG(async () => { if (NOTES.nomEdit && NOTES.nomEdit.id === g.id) NOTES.nomEdit = null; integrerTout(await GR.defaire(g.id)); NOTES.groupes = NOTES.groupes.filter((x) => x.id !== g.id); rendrePlace(pl); }), 8000);
   }
   // Annuler une entrée ou une sortie : la note revient où elle était ; un groupe qu'elle avait vidé revit.
   async function remettre(id, gid) {
@@ -1332,15 +1854,18 @@
     const g = groupe(gid), n = id && note(id);
     if (!g || !n || n.groupe === gid) return;
     const avant = groupeDe(n) ? n.groupe : null;
+    rapprocher(id, membres(gid));
+    const pl = prendreOrigine();
     integrerTout(await GR.ranger(id, gid));
     NOTES.accueil = gid;
-    toastN("Ajoutée à " + nomGroupe(g), () => gesteG(() => remettre(id, avant)), 8000);
+    toastN("Ajoutée à " + nomGroupe(g), () => gesteG(async () => { await remettre(id, avant); rendrePlace(pl); }), 8000);
   }
   async function sortir(id) {
     const g = groupeDe(note(id));
     if (!g) return;
+    const pl = prendreOrigine();
     integrerTout(await GR.ranger(id, null));
-    toastN("Retirée de " + nomGroupe(g), () => gesteG(() => remettre(id, g.id)), 8000);
+    toastN("Retirée de " + nomGroupe(g), () => gesteG(async () => { await remettre(id, g.id); rendrePlace(pl); }), 8000);
   }
   async function degrouper(gid) {
     // « Annuler » ne renvoie que les notes hors corbeille : une note à la corbeille ferait tout refuser (409).
@@ -1402,7 +1927,7 @@
     const avant = Object.fromEntries(Object.keys(champs).map((k) => [k, g[k]]));
     Object.assign(g, champs);
     apres();
-    GR.modifier(gid, champs).then((r) => { if (r && r.groupe) integrerGroupe(r.groupe); }).catch((e) => {
+    return GR.modifier(gid, champs).then((r) => { if (r && r.groupe) integrerGroupe(r.groupe); }).catch((e) => {
       const ici = groupe(gid);
       if (ici) for (const k in avant) if (ici[k] === champs[k]) ici[k] = avant[k];
       apres();
@@ -1459,10 +1984,10 @@
       anim("#n-tel-calque .n-page", { x: ["100%", "0%"] }, { duration: 0.42, ease: [0.32, 0.72, 0, 1] });
       return;
     }
-    // Au bureau : la note choisie au milieu de la toile, un halo l'accueille.
+    // Au bureau : la vue se centre sur la note choisie, un halo l'accueille.
+    centrerSur(note(id));
     const c = document.querySelector(`.n-carte[data-carte="${id}"]`);
     if (!c) return;
-    c.scrollIntoView({ block: "center", inline: "center" });
     c.classList.add("n-accueil");
     c.addEventListener("animationend", () => c.classList.remove("n-accueil"), { once: true });
     c.focus({ preventScroll: true });
@@ -1497,15 +2022,24 @@
     if (genre === "bien" && bienDe(cible)) return A.ouvrir(cible);
     if (genre === "client" && RECHERCHES.some((r) => r.id === cible)) { S.ouverte = cible; return A.aller("recherches"); }
   };
+  // « Nouvelle note » : au bureau, elle naît au centre de la vue (décalée pour les suivantes), ou sous le pointeur
+  // après un double-clic sur le fond (maquette).
+  function nouvelle(place) {
+    commencer("neuve", "titre");
+    if (telephone()) { NOTES.ouverte = "neuve"; NOTES.ed.lecture = false; rendreCalqueTel(); anim("#n-tel-calque .n-page", { x: ["100%", "0%"] }, { duration: 0.42, ease: [0.32, 0.72, 0, 1] }); setTimeout(() => focusEditeur("titre"), 30); return; }
+    const b = NOTES.ed && NOTES.ed.brouillon;
+    if (b) {
+      const { L, H } = tailleZone(), v = NOTES.vue, k = NOTES.liste.length % 6;
+      const p = place || { x: (L / 2 - v.x) / v.z - 130 + k * 28, y: (H / 2 - v.y) / v.z - 110 + k * 24 };
+      Object.assign(b, { x: Math.round(p.x), y: Math.round(p.y), w: NOTE_W, h: NOTE_H });
+      devant("neuve");
+    }
+    redessiner(); focusEditeur("titre");
+  }
   Object.assign(A, {
-    "n-nouvelle": () => {
-      commencer("neuve", "titre");
-      if (telephone()) { NOTES.ouverte = "neuve"; NOTES.ed.lecture = false; rendreCalqueTel(); anim("#n-tel-calque .n-page", { x: ["100%", "0%"] }, { duration: 0.42, ease: [0.32, 0.72, 0, 1] }); setTimeout(() => focusEditeur("titre"), 30); return; }
-      const d = $("#n-defile"); if (d) d.scrollTop = 0;
-      redessiner(); focusEditeur("titre");
-    },
+    "n-nouvelle": () => nouvelle(),
     "n-fond": (v, el, e) => {
-      if (e && e.target.closest(".n-carte, .n-pop, .n-filtres, .n-corbeille, .n-bac, .n-selbar, input")) return;
+      if (e && e.target.closest(".n-carte, .n-pop, .n-filtres, .n-corbeille, .n-bac, .n-selbar, .n-zoom, .n-tete-g, input")) return;
       if (NOTES.ed) terminer(true);
       if (NOTES.choix || NOTES.panneau || NOTES.bac) { NOTES.choix = null; NOTES.panneau = ""; NOTES.bac = false; NOTES.confVider = false; }
       redessiner();
@@ -1597,8 +2131,9 @@
       NOTES.confVider = false;
       geste(async () => { for (const id of ids) { await API.effacerNote(id); retirer(id); } }).then(() => telephone() && rendreCalqueTel());
     },
-    // Remise depuis la corbeille de l'espace Notes : elle y revient, même sortie de Notes avant.
-    "n-remettre": (id) => geste(async () => { let n = noteDe(await API.restaurerNote(id)); if (n && n.hors_notes_le) n = noteDe(await API.sortirDeNotes(id, false)) || n; integrer(n); }).then(() => telephone() && rendreCalqueTel()),
+    // Remise depuis la corbeille de l'espace Notes : elle y revient, même sortie de Notes avant. Au bureau, la note
+    // remise reprend sa place ; la vue la rejoint si elle est hors de l'écran.
+    "n-remettre": (id) => geste(async () => { let n = noteDe(await API.restaurerNote(id)); if (n && n.hors_notes_le) n = noteDe(await API.sortirDeNotes(id, false)) || n; integrer(n); }).then(() => { if (telephone()) rendreCalqueTel(); else montrer(document.querySelector(`#n-monde [data-carte="${CSS.escape(id)}"]`)); }),
     "n-effacer": (id) => geste(async () => { await API.effacerNote(id); retirer(id); }).then(() => telephone() && rendreCalqueTel()),
     "n-mention": (i) => insererMention(+i),
     "n-fiche": (v) => ouvrirFiche(v),
@@ -1631,12 +2166,20 @@
     "n-feuille": (v) => { if (v === "rappel") { const id = NOTES.ouverte || NOTES.ctx, n = note(id); if (n && rappelEchu(n)) { NOTES.feuille = ""; NOTES.ctx = null; rendreCalqueTel(); return finirRappel(id); } } NOTES.feuille = v; rendreCalqueTel(); },
     "n-feuille-fermer": () => { NOTES.feuille = ""; NOTES.ctx = null; NOTES.confVider = false; rendreCalqueTel(); redessiner(); },
     // Les groupes
-    "n-disposition": (v) => {
-      if (v !== "pleine" && v !== "parmi" || NOTES.disposition === v) return;
-      NOTES.disposition = v; redessiner();
-      GR.disposition(v).catch((e) => toast(e.message));
+    // La toile : le zoom, Tout voir, Ranger.
+    "n-zoom": (v) => { const z = NOTES.vue.z; zoomVers(v === "plus" ? z * 1.25 : v === "moins" ? z / 1.25 : 1); },
+    "n-tout-voir": () => toutVoir(),
+    "n-ranger": () => ranger(),
+    // Au bureau, un groupe qui se plie pose sa pile au coin de son cadre (maquette), et cette place part au serveur.
+    "n-g-plier": (gid) => {
+      const g = groupe(gid); if (!g) return;
+      validerNom(); NOTES.menuG = null;
+      const b = !g.plie && !telephone() && bornesG(vuesDe(gid));
+      if (b) { g.px = Math.round(b.x + 12); g.py = Math.round(b.y + 8); }
+      const fait = changerGroupe(gid, { plie: !g.plie });
+      // La place de la pile part après le pli, pour que sa réponse ne le défasse pas.
+      if (b && fait) fait.then(() => { const ici = groupe(gid); if (ici && ici.plie) envoyerPlaces([], [ici]); });
     },
-    "n-g-plier": (gid) => { const g = groupe(gid); if (!g) return; validerNom(); NOTES.menuG = null; changerGroupe(gid, { plie: !g.plie }); },
     "n-g-teinte": (v) => { const [gid, i] = v.split("|"); NOTES.menuG = null; changerGroupe(gid, { teinte: +i }); },
     "n-g-menu": (gid) => {
       if (NOTES.nomEdit) validerNom();
@@ -1650,10 +2193,17 @@
     "n-g-supprimer": (gid) => { NOTES.menuG = { id: gid, conf: true }; telephone() ? rendreCalqueTel() : majCalque(); },
     "n-g-conf-non": () => { NOTES.menuG = null; telephone() ? rendreCalqueTel() : majCalque(); },
     "n-g-supprimer-oui": (gid) => { NOTES.menuG = null; gesteG(() => supprimerGroupe(gid)); },
-    "n-g-entrer": (v) => { const [id, gid] = v.split("|"); NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; gesteG(() => entrer(id, gid)); },
+    "n-g-entrer": (v) => { const [id, gid] = v.split("|"); NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; gesteG(() => placesApres(() => entrer(id, gid), [id])); },
     "n-g-nouveau": (id) => { NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; gesteG(async () => { id = await existante(id); if (id) await creerGroupe([id], id); }); },
-    "n-g-avec": (v) => { const [id, x] = v.split("|"); NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; gesteG(async () => { const src = await existante(id); if (src) await creerGroupe([x, src], x); }); },
-    "n-g-retirer": (id) => { NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; gesteG(() => sortir(id)); },
+    "n-g-avec": (v) => { const [id, x] = v.split("|"); NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null; gesteG(async () => { const src = await existante(id); if (src) { rapprocher(src, [note(x)]); await placesApres(() => creerGroupe([x, src], x), [src]); } }); },
+    // Au bureau, la note retirée sort du cadre : 24 px à sa droite.
+    "n-g-retirer": (id) => {
+      NOTES.panneau = ""; NOTES.feuille = ""; NOTES.ctx = null;
+      const n = note(id), g = n && groupeDe(n), b = g && !telephone() && bornesG(vuesDe(g.id));
+      const ici = !!(b && placee(n));
+      if (ici) { retenir(n); poser({ [id]: { x: b.x + b.w + 24, y: n.y } }); }
+      gesteG(() => placesApres(() => sortir(id), ici ? [id] : []));
+    },
     // La sélection multiple : « Groupe » au bureau, « Sélectionner » sur l'iPhone ; « Grouper » ou la corbeille.
     "n-sel": () => {
       NOTES.sel = !NOTES.sel; NOTES.choisies = [];

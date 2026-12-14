@@ -107,6 +107,8 @@ function bienDepuis(a, prive = {}, mdp = "") {
     langueOrigine: a.langueOrigine === "en" ? "en" : "fr",
     surface: nombre(detail(a, "Surface habitable")), terrain: nombre(detail(a, "Surface du terrain")), pieces: nombre(detail(a, "Pièces")),
     chambres: nombre(detail(a, "Chambres")), sdb: nombre(detail(a, "Salles de bains")), parkings: nombre(detail(a, "Parkings", "Places de parc")),
+    // « Étages » garde son libellé : un duplex (« 4ᵉ et 5ᵉ ») ou, sur une villa, le nombre de niveaux.
+    etage: detail(a, "Étage", "Étages"), etageLibelle: (a.details || []).some((d) => d[0] === "Étage") ? "Étage" : "Étages",
     photos,
     // Un document public : [fichier, titre, genre] (« PDF », « Photo », « Word »…) ; sans genre, il suit l'extension (vues.js).
     // Le titre anglais d'un document ou d'une vidéo est à la même place dans en.documents, en.videos.
