@@ -61,11 +61,11 @@ function formDe(b, anglais) {
     titre: b.titre, blocs: b.description.map((x) => typeof x === "string" ? { t: "p", v: x } : x[0] === "titre" ? { t: "h", v: x[1] } : { t: "l", v: x[1].join("\n") }),
     transaction: b.transaction, modePrix: b.montant == null ? "demande" : "montant", montant: b.montant == null ? "" : espaces(b.montant), devise: b.devise, periode: b.periode || "mois",
     type: b.type, site: b.site, commune: b.site === "geneve" ? b.commune : b.quartier, lieuChoisi: b.site === "geneve" ? b.commune : b.quartier, lieuDepart: b.site === "geneve" ? b.commune : b.quartier, npa: (/(?:^|[\s,])(\d{4,5})\s/.exec(b.adresse) || [])[1] || "", localite: "", adresseAuto: false, adresse: b.adresse, ref: b.ref,
-    surface: b.surface ?? "", terrain: b.terrain ?? "", pieces: b.pieces ?? "", chambres: b.chambres ?? "", sdb: b.sdb ?? "", parkings: b.parkings ?? "", visibilite: "enligne", photos: [],
+    surface: b.surface ?? "", terrain: b.terrain ?? "", pieces: b.pieces ?? "", chambres: b.chambres ?? "", sdb: b.sdb ?? "", parkings: b.parkings ?? "", etage: b.etage || "", visibilite: "enligne", photos: [],
   };
   const site = S.site === "tous" ? "geneve" : S.site;
   return { titre: "", langueOrigine: "fr", blocs: [{ t: "p", v: "" }], transaction: "vente", modePrix: "montant", montant: "", devise: DEVISE_SITE[site], periode: "mois",
-    type: "", site, commune: "", lieuChoisi: null, npa: "", localite: "", adresseAuto: true, etape: 0, max: 0, adresse: "", ref: "", surface: "", terrain: "", pieces: "", chambres: "", sdb: "", parkings: "", visibilite: "enligne", photos: [] };
+    type: "", site, commune: "", lieuChoisi: null, npa: "", localite: "", adresseAuto: true, etape: 0, max: 0, adresse: "", ref: "", surface: "", terrain: "", pieces: "", chambres: "", sdb: "", parkings: "", etage: "", visibilite: "enligne", photos: [] };
 }
 const platLieu = (t) => plat(t).replace(/[^a-z0-9]+/g, " ").trim();
 const lieuValide = (f) => { const q = String(f.commune).trim(); return !!q && (f.lieuChoisi === q || LIEUX[f.site].some((x) => platLieu(x[0]) === platLieu(q))); };
@@ -193,7 +193,7 @@ function ouvrirForm(haut) {
     ${f.modePrix === "montant" ? champ("montant", "Montant", f.montant, creation ? "c1" : "c2", { num: true }) + groupe("devise", "Devise", f.devise, [["CHF", "CHF"], ["EUR", "EUR"], ["AED", "AED"]], creation ? "c1" : "c2") : ""}
     ${loc ? groupe("periode", "Période du loyer", f.periode, PERIODES.map((p) => [p, "par " + p]), creation ? "c1" : "c4") : ""}`;
   const chiffres = `${champ("surface", "Surface (m²)", f.surface, "c1", { num: true })}${champ("terrain", "Terrain (m²)", f.terrain, "c1", { num: true })}${champ("pieces", "Pièces", f.pieces, "c1", { num: true })}${champ("chambres", "Chambres", f.chambres, "c1", { num: true })}
-    ${champ("sdb", "Salles de bains", f.sdb, "c1", { num: true })}${champ("parkings", "Places de parc", f.parkings, "c1", { num: true })}${champ("ref", "Référence", f.ref, "c2", { ph: "Donnée si vide" })}`;
+    ${champ("sdb", "Salles de bains", f.sdb, "c1", { num: true })}${champ("parkings", "Places de parc", f.parkings, "c1", { num: true })}${champ("etage", "Étage", f.etage, "c1")}${champ("ref", "Référence", f.ref, "c1", { ph: "Donnée si vide" })}`;
   const textes = `${champ("titre", "Titre", f.titre, "c4")}
     <div class="champ c4"><span class="lab" id="lab-description">Description</span>
       <div class="editeur-outils" role="toolbar" aria-label="Mise en forme">${[["p", "Texte"], ["h3", "Intertitre"], ["ul", "Liste à puces"]].map(([v, l]) => `<button type="button" data-a="format" data-v="${v}">${l}</button>`).join("")}</div>
@@ -269,6 +269,9 @@ function champsModifies(b, f) {
   if (f.transaction !== b.transaction) c.transaction = f.transaction;
   // Le bien : chiffres (vide pour retirer), type, adresse, commune ou quartier, référence (bien.mjs côté serveur).
   for (const k of CHIFFRES) { const n = entierDe(f[k]); if (n !== (b[k] ?? null)) c[k] = n; }
+  // L'étage est du texte : « 4 et 5 » ou « 4ᵉ et 5ᵉ » pour un duplex (Greg, 14.12.2026).
+  const etage = String(f.etage || "").replace(/\s+/g, " ").trim();
+  if (etage !== (b.etage || "")) c.etage = etage;
   if (f.type !== b.type) c.categorie = f.type;
   if (f.adresse.trim() !== b.adresse) c.adresse = f.adresse.trim();
   const l = String(f.commune).trim();
@@ -309,6 +312,7 @@ function champsCreation(f) {
   if (f.site !== "geneve") c.quartier = f.commune.trim();
   if (f.site === "geneve" && horsDeSuisse(c.localite)) c.hors_suisse = true;
   for (const k of CHIFFRES) { const n = entierDe(f[k]); if (n != null) c[k] = n; }
+  if (String(f.etage || "").trim()) c.etage = String(f.etage).replace(/\s+/g, " ").trim();
   if (f.ref.trim()) c.reference = f.ref.trim();
   // Écrite en anglais : les textes reçus sont de l'anglais, le français se traduit côté serveur.
   if (f.langueOrigine === "en") c.langueOrigine = "en";

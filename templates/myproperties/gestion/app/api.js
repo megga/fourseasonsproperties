@@ -147,6 +147,8 @@ const API = (() => {
     effacerNote: (id) => appeler("DELETE", note(id)),
     rappelNote: (id, quand) => appeler("PUT", note(id) + "/rappel", { quand }),
     retirerRappelNote: (id) => appeler("DELETE", note(id) + "/rappel"),
+    // Les places de la toile du bureau, en un appel : { notes: [{ id, x, y, w, h }], groupes: [{ id, px, py }] }.
+    notesPlaces: (corps) => appeler("PUT", "/notes/places", corps),
   };
 })();
 

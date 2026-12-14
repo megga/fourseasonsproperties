@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 120 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 121 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 138 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 139 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -287,6 +287,18 @@
         "nom": "Courgenay",
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists one property in Courgenay. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
+    },
+    {
+      "chemin": "property-location/pregny-chambesy.html",
+      "champ": "localite_slug",
+      "valeur": "pregny-chambesy",
+      "nom": "Pregny-Chambésy",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Pregny-Chambésy",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists one property in Pregny-Chambésy. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -57665,6 +57677,377 @@
           "titre": "main",
           "accroche": "main",
           "description": [
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
+    },
+    {
+      "slug": "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy",
+      "titre": "Domaine avec maison de maître à Chambésy",
+      "localite": "Pregny-Chambésy",
+      "adresse": "Chambésy",
+      "categorie": "Propriété de campagne",
+      "prix": "CHF 16’950’000.-",
+      "reference": "WJTV-BGA7",
+      "accroche": "Chambésy – Domaine privé de prestige au cœur d’un écrin de verdure",
+      "description": [
+        "Chambésy – Domaine privé de prestige au cœur d’un écrin de verdure",
+        "Au cœur du charmant village de Chambésy, à quelques minutes du centre de Genève, ce remarquable domaine privé s’étend sur une parcelle de plus de 5’100 m², dans un environnement verdoyant et particulièrement intimiste.",
+        "À l’abri des regards, la propriété réunit une élégante maison de maître d’inspiration néoclassique, une seconde villa entièrement indépendante ainsi qu’une dépendance destinée au personnel de maison. L’ensemble s’inscrit dans un magnifique parc arboré, sublimé par la présence d’arbres majestueux et de vastes espaces paysagers.",
+        "La singularité de son architecture, la générosité de ses volumes et la configuration de ses différentes habitations confèrent à ce domaine un caractère rare sur le marché immobilier genevois.",
+        "Sa situation privilégiée permet de profiter de la quiétude de la campagne genevoise tout en bénéficiant d’une excellente proximité avec le centre-ville. Un arrêt de transports publics desservant directement la gare de Cornavin se trouve à seulement deux minutes.",
+        "La maison de maître – 500 m²",
+        "Pièce maîtresse du domaine, cette demeure de caractère développe une surface habitable de 500 m² et bénéficie de magnifiques perspectives sur le jardin et la campagne environnante.",
+        "Son architecture intérieure s’inspire des codes du néoclassicisme, où la symétrie des lignes, les références à l’Antiquité gréco-romaine et la richesse des éléments décoratifs se conjuguent avec une élégance intemporelle.",
+        "Les cheminées d’époque, les volumes majestueux et les pièces de réception en enfilade témoignent du caractère aristocratique de cette demeure.",
+        "Rez-de-chaussée – Espaces de réception",
+        "Dès l’entrée, un remarquable escalier en pierre de taille, entièrement façonné à la main, donne le ton de cette résidence de prestige.",
+        [
+          "liste",
+          [
+            "Majestueux hall d’entrée",
+            "Salon de réception agrémenté d’une imposante cheminée d’époque",
+            "Deux salons en enfilade avec cheminée et bibliothèque",
+            "Vaste salle à manger pouvant accueillir plus de 16 convives",
+            "Grande cuisine avec arrière-cuisine ouvrant sur la cour intérieure"
+          ]
+        ],
+        "Niveau intermédiaire",
+        [
+          "liste",
+          [
+            "Spacieux bureau de 59 m²"
+          ]
+        ],
+        "Étage – Espaces privés",
+        "Entièrement consacré à l’espace nuit, ce niveau développe une surface habitable de 190 m².",
+        [
+          "liste",
+          [
+            "Somptueuse suite parentale de plus de 80 m² avec dressing et salle de bains privative",
+            "Trois chambres à coucher supplémentaires",
+            "Salle de bains"
+          ]
+        ],
+        "La maison de maître a fait l’objet d’une rénovation complète en 1985 et ne dispose pas de sous-sol.",
+        "La villa indépendante – Plus de 320 m²",
+        "Implantée dans la partie nord-ouest du domaine, cette seconde résidence bénéficie d’une parfaite autonomie, avec sa propre entrée, une cour intérieure privative et plusieurs places de stationnement.",
+        "Édifiée en 1995, elle développe une surface habitable brute de plus de 320 m² répartie sur trois niveaux hors sol.",
+        "Sa configuration permet d’accueillir une seconde famille ou des invités dans un cadre préservant l’intimité de chacun.",
+        "Rez-de-chaussée",
+        [
+          "liste",
+          [
+            "Vaste hall d’entrée",
+            "Premier salon avec cheminée",
+            "Second salon de réception de 59 m² avec cheminée",
+            "Cuisine",
+            "Dressing",
+            "Toilettes visiteurs"
+          ]
+        ],
+        "Étage",
+        "L’espace nuit s’organise autour de deux ailes distinctes, assurant une agréable séparation des espaces privés.",
+        [
+          "liste",
+          [
+            "Suite parentale avec dressing et salle de bains privative",
+            "Deux chambres à coucher",
+            "Salle de bains",
+            "Dressing"
+          ]
+        ],
+        "Rez-de-jardin",
+        [
+          "liste",
+          [
+            "Hall d’entrée",
+            "Deux chambres à coucher, dont une avec salle de bains attenante",
+            "Grande salle de jeux avec rangements intégrés",
+            "Toilettes visiteurs",
+            "Buanderie et local technique",
+            "Espace de rangement",
+            "Cave"
+          ]
+        ],
+        "La dépendance – Logement de personnel",
+        "Attenante à la maison de maître, cette dépendance répartie sur deux niveaux offre actuellement une surface habitable de 41 m².",
+        "Le rez-de-chaussée accueille un appartement indépendant de trois pièces comprenant une cuisine, une chambre à coucher et une salle de bains.",
+        "L’étage, actuellement à l’état brut, présente un potentiel d’aménagement permettant d’envisager la création d’un second appartement de configuration similaire, sous réserve des autorisations nécessaires.",
+        "Le parc et les aménagements extérieurs",
+        "Les généreux espaces extérieurs participent pleinement au charme et à la confidentialité du domaine.",
+        "À l’entrée de la propriété, un espace boisé privatif d’environ 700 m² forme un écran naturel qui renforce le sentiment d’intimité dès l’arrivée.",
+        "Plusieurs places de stationnement couvertes et extérieures, ainsi qu’un garage fermé, complètent les prestations de la propriété.",
+        "Potentiel de développement",
+        "Au-delà de ses qualités architecturales et résidentielles, ce domaine présente un intéressant potentiel de valorisation.",
+        "La configuration de la parcelle permet d’envisager différentes perspectives de développement, qu’il s’agisse de la transformation des bâtiments existants ou de la réalisation d’une nouvelle construction, sous réserve des dispositions réglementaires et des autorisations en vigueur.",
+        "Caractéristiques principales",
+        [
+          "liste",
+          [
+            "Surface de la parcelle – Plus de 5’100 m²",
+            "Maison de maître – 500 m² habitables",
+            "Villa indépendante – Plus de 320 m² habitables bruts",
+            "Dépendance – 41 m² habitables",
+            "Chambres à coucher – 10",
+            "Salles de bains – 6",
+            "Suite parentale principale – Plus de 80 m²",
+            "Bureau – 59 m²",
+            "Espace boisé privatif – Environ 700 m²",
+            "Garage fermé",
+            "Nombreuses places de stationnement",
+            "Potentiel de développement"
+          ]
+        ],
+        "Une adresse confidentielle à proximité immédiate de Genève, destinée à une clientèle internationale en quête d’espace, de caractère et de discrétion."
+      ],
+      "cles": [
+        "—",
+        "—",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Propriété de campagne"
+        ],
+        [
+          "Surface du terrain",
+          "5’100 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-03-4dwz.jpg",
+      "photos": [
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-03-4dwz.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 3"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-04-viz2.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 4"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-01-3s4y.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 1"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-05-sptw.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 5"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-09-dijn.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 9"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-06-cbu3.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 6"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-07-jq31.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 7"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-08-kyyx.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 8"
+        ],
+        [
+          "pregny-chambesy-domaine-avec-maison-de-maitre-a-chambesy-02-38sw.jpg",
+          "Domaine avec maison de maître à Chambésy, photo 2"
+        ]
+      ],
+      "documents": [],
+      "localite_slug": "pregny-chambesy",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-14T21:38:52.483Z",
+      "en": {
+        "titre": "Estate with Manor House in Chambésy",
+        "adresse": "Chambésy",
+        "accroche": "Chambésy – Exceptional Private Estate Set Amid Beautifully Landscaped Grounds",
+        "cles": [
+          "—",
+          "—",
+          "—",
+          "—"
+        ],
+        "description": [
+          "Chambésy – Exceptional Private Estate Set Amid Beautifully Landscaped Grounds",
+          "Nestled in the heart of the charming village of Chambésy, just minutes from Geneva city centre, this remarkable private estate occupies a plot of over 5,100 m², offering an exceptional setting of tranquillity and privacy.",
+          "Secluded from view, the estate comprises an elegant neoclassical manor house, a fully independent second villa and a separate staff residence. The buildings are surrounded by beautifully landscaped grounds, mature trees and expansive gardens.",
+          "The architectural character, impressive proportions and distinctive configuration of the residences make this estate a rare offering on Geneva’s luxury property market.",
+          "Its privileged location combines the tranquillity of the Geneva countryside with convenient access to the city centre. A public transport stop providing direct connections to Cornavin railway station is just two minutes away.",
+          "The Manor House – 500 m²",
+          "The centrepiece of the estate, this distinguished manor house offers 500 m² of living space, with magnificent views over the gardens and surrounding countryside.",
+          "Its interiors embrace the principles of neoclassical design, blending architectural symmetry, classical Greco-Roman influences and intricate decorative details with timeless elegance.",
+          "Period fireplaces, impressive proportions and adjoining reception rooms reflect the distinguished character of this remarkable residence.",
+          "Ground Floor – Reception Areas",
+          "Upon entering, a magnificent, entirely hand-carved stone staircase sets the tone for this prestigious residence.",
+          [
+            "liste",
+            [
+              "Grand entrance hall",
+              "Formal reception room with an impressive period fireplace",
+              "Two adjoining reception rooms with a fireplace and library",
+              "Spacious formal dining room accommodating more than 16 guests",
+              "Large kitchen with a separate preparation area opening onto the courtyard"
+            ]
+          ],
+          "Mezzanine Level",
+          [
+            "liste",
+            [
+              "Generously proportioned private office of 59 m²"
+            ]
+          ],
+          "Upper Floor – Private Quarters",
+          "Entirely dedicated to the sleeping quarters, this level offers 190 m² of living space.",
+          [
+            "liste",
+            [
+              "Exceptional principal suite of over 80 m² with a dressing room and en-suite bathroom",
+              "Three additional bedrooms",
+              "Family bathroom"
+            ]
+          ],
+          "The manor house was fully renovated in 1985 and has no basement.",
+          "The Independent Villa – Over 320 m²",
+          "Situated in the northwestern part of the estate, this second residence enjoys complete independence, with its own entrance, private courtyard and several parking spaces.",
+          "Built in 1995, the villa offers over 320 m² of gross living space arranged across three above-ground levels.",
+          "Its layout makes it particularly well suited to accommodating extended family or guests while preserving the privacy of each residence.",
+          "Ground Floor",
+          [
+            "liste",
+            [
+              "Spacious entrance hall",
+              "First living room with a fireplace",
+              "Second reception room of 59 m² with a fireplace",
+              "Kitchen",
+              "Dressing room",
+              "Guest WC"
+            ]
+          ],
+          "Upper Floor",
+          "The sleeping quarters are arranged across two distinct wings, providing a natural separation between the private living areas.",
+          [
+            "liste",
+            [
+              "Principal suite with a dressing room and en-suite bathroom",
+              "Two additional bedrooms",
+              "Bathroom",
+              "Dressing room"
+            ]
+          ],
+          "Lower Ground Floor",
+          [
+            "liste",
+            [
+              "Entrance hall",
+              "Two bedrooms, including one with an en-suite bathroom",
+              "Spacious games room with built-in storage",
+              "Guest WC",
+              "Laundry and utility room",
+              "Storage room",
+              "Cellar"
+            ]
+          ],
+          "Staff Accommodation",
+          "Adjoining the manor house, this two-storey annex currently offers 41 m² of living space.",
+          "The ground floor comprises a self-contained one-bedroom apartment with a kitchen and bathroom.",
+          "The upper floor remains unfinished, offering the potential to create a second apartment of a similar layout, subject to the necessary approvals.",
+          "Grounds and Outdoor Amenities",
+          "The expansive grounds are an integral part of the estate’s charm and exceptional sense of privacy.",
+          "At the entrance to the property, approximately 700 m² of private woodland creates a natural screen, enhancing the estate’s secluded atmosphere from the moment of arrival.",
+          "Several covered and outdoor parking spaces, together with an enclosed garage, complete the property.",
+          "Development Potential",
+          "Beyond its architectural and residential appeal, the estate offers attractive opportunities for future enhancement.",
+          "The configuration of the plot presents several development possibilities, including the transformation of the existing buildings or the construction of an additional residence, subject to applicable planning regulations and the necessary approvals.",
+          "Key Features",
+          [
+            "liste",
+            [
+              "Land Area – Over 5,100 m²",
+              "Manor House – 500 m² of living space",
+              "Independent Villa – Over 320 m² of gross living space",
+              "Staff Accommodation – 41 m² of living space",
+              "Bedrooms – 10",
+              "Bathrooms – 6",
+              "Principal Suite – Over 80 m²",
+              "Private Office – 59 m²",
+              "Private Woodland – Approximately 700 m²",
+              "Enclosed Garage",
+              "Ample Parking",
+              "Development Potential"
+            ]
+          ],
+          "A discreet and prestigious address on the doorstep of Geneva, offering a rare combination of architectural elegance, generous living spaces and exceptional privacy."
+        ],
+        "details": [
+          null,
+          "5,100 m²"
+        ],
+        "photos": [
+          "Estate with Manor House in Chambésy, photo 3",
+          "Estate with Manor House in Chambésy, photo 4",
+          "Estate with Manor House in Chambésy, photo 1",
+          "Estate with Manor House in Chambésy, photo 5",
+          "Estate with Manor House in Chambésy, photo 9",
+          "Estate with Manor House in Chambésy, photo 6",
+          "Estate with Manor House in Chambésy, photo 7",
+          "Estate with Manor House in Chambésy, photo 8",
+          "Estate with Manor House in Chambésy, photo 2"
+        ],
+        "documents": [],
+        "prix": "CHF 16,950,000",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
             "main",
             "main",
             "main",

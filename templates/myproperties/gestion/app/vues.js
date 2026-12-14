@@ -105,7 +105,8 @@ function vueFiche() {
   const b = bienDe(S.bien);
   const n = b.photos.length, i = Math.min(S.photo, Math.max(n - 1, 0));
   const recs = RECHERCHES.filter((r) => correspond(r, b));
-  const specs = [["Surface", b.surface, " m²"], ["Terrain", b.terrain, " m²"], ["Pièces", b.pieces, ""], ["Chambres", b.chambres, ""], ["Salles de bains", b.sdb, ""], ["Places de parc", b.parkings, ""]].filter((x) => x[1] != null);
+  const specs = [["Surface", b.surface, " m²"], ["Terrain", b.terrain, " m²"], ["Pièces", b.pieces, ""], ["Chambres", b.chambres, ""], ["Salles de bains", b.sdb, ""], ["Places de parc", b.parkings, ""],
+    [b.etageLibelle, b.etage || null, ""]].filter((x) => x[1] != null);
   const surSite = b.statut === "enligne" || b.statut === "privee";
   const en = S.langue === "en";
   const blocs = en ? b.en.description : b.description;
