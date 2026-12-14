@@ -145,7 +145,7 @@ function insererLiens(db, note, liens, par, fin) {
 
 /**
  * Une note neuve, avec ses liens (fiche) et ses mentions, en un batch. Avec une clé déjà employée (un vocal rejoué),
- * rien n'est écrit : rend { id, neuve: false, courtier } de la note existante.
+ * rien n'est écrit : rend { id, neuve: false } de la note existante. La clé porte déjà le compte (gestion/notes.mjs).
  */
 export async function creer(db, n) {
   const fiches = n.liens;
@@ -160,11 +160,11 @@ export async function creer(db, n) {
       .bind(n.id, n.courtier, n.texte, n.epinglee ? n.maintenant : null, n.origine, n.auteur, n.maintenant, n.rappel, n.rappel ? "programme" : null, n.cle),
     ...insererLiens(db, n.id, fiches, "fiche", siNeuve),
     ...insererLiens(db, n.id, parMention, "mention", siNeuve),
-    db.prepare("SELECT id, courtier FROM notes WHERE id = ?1 OR (?2 IS NOT NULL AND cle = ?2)").bind(n.id, n.cle),
+    db.prepare("SELECT id FROM notes WHERE id = ?1 OR (?2 IS NOT NULL AND cle = ?2)").bind(n.id, n.cle),
   ]);
-  if (r[1].results.length) return { id: n.id, neuve: true, courtier: n.courtier };
+  if (r[1].results.length) return { id: n.id, neuve: true };
   const existante = r[r.length - 1].results.find((x) => x.id !== n.id) || r[r.length - 1].results[0];
-  return { id: existante.id, neuve: false, courtier: existante.courtier };
+  return { id: existante.id, neuve: false };
 }
 
 /**
@@ -270,15 +270,18 @@ export async function ajouter(db, { note, courtier, texte, cle, maintenant = new
 /**
  * Un bien ou un client supprimé : ses liens se détachent au lieu de partir (section 3), avec son dernier nom, parce
  * qu'un slug libéré est repris par le prochain bien du même nom. Chaque note touchée prend une rev neuve, pour que
- * les écrans ouverts la relisent. Sans la base (essais locaux), rien. Rend le nombre de liens détachés.
+ * les écrans ouverts la relisent. Avec courtier (un client), le libellé ne s'écrit que dans les notes de ce compte ;
+ * les autres comptes gardent un lien détaché sans nom. Sans la base (essais locaux), rien. Rend le nombre de liens détachés.
  */
-export async function detacher(env, genre, cible, libelle) {
+export async function detacher(env, genre, cible, libelle, courtier = null) {
   if (!env.RECHERCHES) return 0;
   const db = await baseNotes(env);
   const quand = new Date().toISOString();
   const r = await db.batch([
-    db.prepare("UPDATE notes_liens SET detache_le = ?3, libelle = ?4 WHERE genre = ?1 AND cible = ?2 AND detache_le IS NULL RETURNING note")
-      .bind(genre, cibleRangee(genre, cible), quand, String(libelle ?? "")),
+    db.prepare(`UPDATE notes_liens SET detache_le = ?3,
+        libelle = CASE WHEN ?5 IS NULL OR (SELECT courtier FROM notes WHERE id = notes_liens.note) = ?5 THEN ?4 ELSE '' END
+      WHERE genre = ?1 AND cible = ?2 AND detache_le IS NULL RETURNING note`)
+      .bind(genre, cibleRangee(genre, cible), quand, String(libelle ?? ""), courtier),
     // Une rev par note, dans l'ordre des ids, au-delà de la séquence ; puis la séquence les rattrape.
     db.prepare(`UPDATE notes SET rev = ${SEQ}
         + (SELECT count(*) FROM notes_liens l WHERE l.genre = ?1 AND l.cible = ?2 AND l.detache_le = ?3 AND l.note <= notes.id)
@@ -347,7 +350,8 @@ export async function completer(db, lignes) {
 }
 
 /**
- * Les noms d'aujourd'hui des cibles nommées dans ces notes : les clients dans la table des recherches, les biens par
+ * Les noms d'aujourd'hui des cibles nommées dans ces notes, toutes d'un même compte : ses clients seuls, dans la table
+ * des recherches ; les biens par
  * lireBiens() (la donnée du dépôt : Map slug → titre), appelé seulement si une note nomme un bien.
  */
 export async function nommer(db, lignes, liensParNote, lireBiens) {
@@ -361,7 +365,8 @@ export async function nommer(db, lignes, liensParNote, lireBiens) {
   const noms = { client: new Map(), bien: new Map() };
   if (clients.size) {
     try {
-      const r = await db.batch(parCent([...clients]).map((ids) => db.prepare(`SELECT id, prenom, nom FROM recherches WHERE id IN (${dans(ids.length)})`).bind(...ids)));
+      const r = await db.batch(parCent([...clients]).map((ids) => db.prepare(`SELECT id, prenom, nom FROM recherches WHERE id IN (${dans(ids.length)}) AND courtier = ?${ids.length + 1}`)
+        .bind(...ids, lignes[0].courtier)));
       for (const x of r) for (const c of x.results) noms.client.set(c.id, `${c.prenom || ""} ${c.nom || ""}`.trim());
     } catch (e) {
       // Une base sans recherches encore (la table se crée à la première recherche) : aucun client à nommer.

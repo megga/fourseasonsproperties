@@ -109,15 +109,22 @@ async function routes(request, env, route, config, session, github) {
     if (!corps || typeof corps !== "object" || Array.isArray(corps)) throw refus("Requête illisible.");
     return corps;
   };
-  // Les titres des biens, lus dans le dépôt seulement quand une note nomme un bien.
+  // Les titres des biens, lus dans le dépôt seulement par les lectures (pour Alix) et quand une note nomme un bien ;
+  // le dépôt illisible, les biens ne sont pas nommés.
   const lireBiens = async () => {
-    const donnees = JSON.parse((await lire(config, github)).textes[CHEMIN_DONNEES]);
-    return new Map([...donnees.annonces, ...(donnees.masquees || [])].map((a) => [a.slug, a.titre || ""]));
+    try {
+      const donnees = JSON.parse((await lire(config, github)).textes[CHEMIN_DONNEES]);
+      return new Map([...donnees.annonces, ...(donnees.masquees || [])].map((a) => [a.slug, a.titre || ""]));
+    } catch (e) {
+      console.error("notes : biens illisibles", e.message);
+      return new Map();
+    }
   };
   const db = await baseNotes(env);
-  const uneNote = async (id) => {
+  // La réponse d'une écriture ne lit pas le dépôt, comme ?depuis= : l'écran a les titres.
+  const uneNote = async (id, biens = async () => new Map()) => {
     const l = await lireLigne(db, id);
-    return l && l.courtier === courtier ? (await sorties(db, [l], lireBiens))[0] : null;
+    return l && l.courtier === courtier ? (await sorties(db, [l], biens))[0] : null;
   };
   const introuvable = () => json({ erreur: "Note introuvable." }, 404);
 
@@ -152,10 +159,9 @@ async function routes(request, env, route, config, session, github) {
     const origine = alix ? (["whatsapp_texte", "whatsapp_vocal"].includes(corps.origine) ? corps.origine : "whatsapp_texte") : "gestion";
     const r = await creer(db, {
       id: nouvelId(), courtier, texte, liens, epinglee: corps.epinglee === true, origine, auteur: alix ? "alix" : courtier,
-      rappel: quand, cle: corps.cle ?? null, maintenant: new Date().toISOString(),
+      // La clé rangée porte le compte : deux comptes emploient la même sans se gêner.
+      rappel: quand, cle: corps.cle == null ? null : `${courtier}:${corps.cle}`, maintenant: new Date().toISOString(),
     });
-    // Une clé d'un autre compte ne rend jamais sa note.
-    if (r.courtier !== courtier) return json({ erreur: "Clé déjà employée." }, 409);
     const note = await uneNote(r.id);
     return r.neuve ? json({ note }, 201) : json({ note, deja: true });
   }
@@ -170,7 +176,7 @@ async function routes(request, env, route, config, session, github) {
   const rendre = async (statut = 200) => json({ note: await uneNote(id) }, statut);
   const conflit = async () => json({ erreur: "La note a changé entre-temps.", note: await uneNote(id) }, 409);
 
-  if (!suite && methode === "GET") return rendre();
+  if (!suite && methode === "GET") return json({ note: await uneNote(id, lireBiens) });
 
   if (!suite && methode === "PUT") {
     const corps = await corpsJson();

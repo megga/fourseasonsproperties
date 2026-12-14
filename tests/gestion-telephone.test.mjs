@@ -477,6 +477,7 @@ try {
     const px = (v) => (a.content !== "none" && a.position === "absolute" ? Math.max(0, -parseFloat(v) || 0) : 0);
     return b.height + px(a.top) + px(a.bottom) < 44 || b.width + px(a.left) + px(a.right) < 44;
   }).map((e) => `${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 20)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`), racine);
+  cas("la liste finit 24 px au-dessus de la barre du bas", await page.evaluate(() => getComputedStyle(document.querySelector(".n-tel")).paddingBottom === "108px"));
   const ciblesNotes = await petitesNotes(".n-tel");
   cas("liste des notes : aucune cible sous 44 px", !ciblesNotes.length);
   if (ciblesNotes.length) console.log("       " + ciblesNotes.join(" | "));
@@ -485,6 +486,7 @@ try {
   await page.waitForSelector(".n-page");
   cas("la note s'ouvre en plein écran : « Notes », son titre, « Modifiée le »", (await page.textContent('.n-page [data-a="n-fermer"]')).trim() === "Notes"
     && (await page.inputValue("#n-titre")) === "Visite de M. Rochat" && /^Modifiée le \d\d\.\d\d\.\d{4} à \d\d:\d\d$/.test((await page.textContent(".n-page-date")).trim()));
+  cas("sans ajout d'Alix, le texte de la note ouverte tient 220 px", await page.evaluate(() => getComputedStyle(document.querySelector(".n-page-lecture")).minHeight === "220px"));
   await page.tap('.n-page [data-a="n-editer"]');
   await page.waitForSelector("#n-texte");
   await page.locator("#n-texte").press("End");
@@ -497,6 +499,7 @@ try {
   cas("« OK » : le texte part avec ses deux marqueurs", true);
   // Le rappel, depuis le menu de la note.
   await page.tap('.n-page [data-a="n-menu"]');
+  cas("le menu ⋯ de la note ouverte, sans icônes", await page.locator(".n-page .n-menu .n-item").count() === 4 && await page.locator(".n-page .n-menu svg").count() === 0);
   await page.tap('.n-menu [data-a="n-feuille"][data-v="rappel"]');
   await page.waitForSelector('.n-feuille[aria-label="Me rappeler"]');
   await page.tap('.n-feuille [data-a="n-cal"]');
@@ -529,6 +532,12 @@ try {
   await page.waitForFunction((id) => fetch("/api/gestion/notes/" + id).then((r) => r.status === 404), tEp.note.id, { timeout: 8000 });
   cas("…puis efface la corbeille pour de bon", (await page.textContent(".n-feuille")).includes("Vide"));
   await page.tap('.n-feuille .n-f-fermer');
+  // Une note neuve : tant que le titre a le curseur, le texte indicatif dit seulement « Écrire ici ».
+  await page.tap('.n-bas [data-a="n-nouvelle"]');
+  await page.waitForSelector(".n-page #n-texte");
+  cas("note neuve : « Écrire ici » sous le titre qui a le curseur", await page.waitForFunction(() => document.activeElement.id === "n-titre" && document.getElementById("n-texte").placeholder === "Écrire ici", null, { timeout: 3000 }).then(() => true, () => false));
+  await page.tap('.n-page [data-a="n-fermer"]');
+  await page.waitForFunction(() => !document.querySelector(".n-page"));
   cas("ni point médian ni marqueur dans l'écran Notes", await page.evaluate(() => !/·|@\[/.test(document.body.innerText)));
   cas("Notes : rien ne déborde", !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   await page.tap('.n-haut [data-a="n-gestion"]');

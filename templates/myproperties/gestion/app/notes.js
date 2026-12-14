@@ -12,7 +12,7 @@
     liste: [], corbeille: [], rev: 0, charge: false, enCharge: false, erreur: "",
     q: "", filtre: "",
     choix: null, ed: null, panneau: "", cal: null, mention: null,
-    bac: false, confVider: false, plein: false, attente: false, ordre: [],
+    bac: false, confVider: false, plein: false, attente: false, ordre: [], cols: null,
     ouverte: null, feuille: "", ctx: null, precedente: "portefeuille",
   };
   // Exposé sous un autre nom : NOTES est déjà pris par les notes des fiches (app/brouillons.js).
@@ -109,25 +109,28 @@
   const tri = (a, b) => (b.epinglee_le ? 1 : 0) - (a.epinglee_le ? 1 : 0) || ts(b.epinglee_le) - ts(a.epinglee_le) || ts(b.modifie_le) - ts(a.modifie_le);
   function integrer(n) {
     if (!n || !n.id) return;
+    // Une réponse en retard ne remplace pas une note plus récente (ou la même) déjà reçue.
+    const garde = NOTES.liste.find((x) => x.id === n.id) || NOTES.corbeille.find((x) => x.id === n.id);
+    if (garde && (garde.rev || 0) >= (n.rev || 0)) return;
     NOTES.liste = NOTES.liste.filter((x) => x.id !== n.id);
     NOTES.corbeille = NOTES.corbeille.filter((x) => x.id !== n.id);
     (n.supprimee_le ? NOTES.corbeille : NOTES.liste).push(n);
-    if (n.rev > NOTES.rev) NOTES.rev = n.rev;
   }
   const retirer = (id) => { NOTES.liste = NOTES.liste.filter((x) => x.id !== id); NOTES.corbeille = NOTES.corbeille.filter((x) => x.id !== id); };
   const note = (id) => NOTES.liste.find((x) => x.id === id) || NOTES.corbeille.find((x) => x.id === id) || (NOTES.ed && NOTES.ed.id === id ? NOTES.ed.brouillon : null);
 
+  // Un seul rechargement à la fois, même forcé : celui qui est en cours sert à tous.
   function charger(force) {
-    if ((NOTES.charge || NOTES.enCharge) && !force) return;
-    NOTES.enCharge = true;
-    Promise.all([API.notes(), API.notesCorbeille()]).then(([a, b]) => {
+    if (NOTES.enCharge || (NOTES.charge && !force)) return NOTES.enCharge || Promise.resolve();
+    return (NOTES.enCharge = Promise.all([API.notes(), API.notesCorbeille()]).then(([a, b]) => {
       NOTES.liste = (a.notes || []).filter((n) => !n.supprimee_le);
       NOTES.corbeille = b.notes || [];
-      NOTES.rev = Math.max(a.rev || 0, b.rev || 0, ...NOTES.liste.map((n) => n.rev || 0), ...NOTES.corbeille.map((n) => n.rev || 0));
+      // Les deux lectures partent ensemble : la plus petite des deux rev, pour ne rien manquer entre elles.
+      NOTES.rev = Math.min(a.rev || 0, b.rev || 0);
       NOTES.charge = true; NOTES.erreur = "";
       redessiner();
     }).catch((e) => { NOTES.erreur = e.message; if (S.vue === "notes" && !NOTES.charge) redessiner(); })
-      .finally(() => { NOTES.enCharge = false; });
+      .finally(() => { NOTES.enCharge = false; }));
   }
 
   // La relecture : chaque seconde tant que l'écran Notes est visible, et tout de suite au retour sur la page.
@@ -143,11 +146,12 @@
       const plusGrande = Math.max(connue, ...arrivees.map((n) => n.rev || 0));
       if ((r.rev || 0) > plusGrande) return charger(true);
       arrivees.forEach(integrer);
+      NOTES.rev = plusGrande;
       if (arrivees.length) redessiner();
     }).catch(() => {}).finally(() => { enVol = false; });
   }
   setInterval(sonder, 1000);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sonder(); else if (NOTES.ed) envoyer(NOTES.ed); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sonder(); else if (NOTES.ed) envoyer(NOTES.ed, false, true); });
 
   /* L'écriture */
   let attenteEnvoi = null, file = Promise.resolve();
@@ -176,13 +180,14 @@
   }
   const planifier = (ed) => { clearTimeout(attenteEnvoi); attenteEnvoi = setTimeout(() => envoyer(ed), 1200); };
   // Les envois d'une note partent l'un après l'autre ; chacun lit le texte au moment de partir.
-  function envoyer(ed, final) {
+  // garder : l'envoi survit à la fermeture de l'onglet (keepalive).
+  function envoyer(ed, final, garder) {
     clearTimeout(attenteEnvoi);
     file = file.then(async () => {
       const texte = composer(ed);
       if (ed.id === "neuve") {
         if (!texte.trim()) return;
-        const n = noteDe(await API.creerNote({ texte, cle: ed.cle }));
+        const n = noteDe(await API.creerNote({ texte, cle: ed.cle }, garder));
         if (!n) return;
         ed.id = n.id; ed.version = n.version; ed.base = n.texte; ed.brouillon = null;
         if (NOTES.choix === "neuve") NOTES.choix = n.id;
@@ -190,27 +195,32 @@
         integrer(n);
         document.querySelectorAll('[data-carte="neuve"]').forEach((c) => { c.dataset.carte = n.id; });
         if (!NOTES.ed || NOTES.ed !== ed) redessiner(); else rendreNav();
-        if (composer(ed) !== ed.base) return envoyer(ed, final);
+        // Ce que Greg a tapé pendant la création part tout de suite, sans repasser par la file (elle attend cet envoi).
+        if (composer(ed) !== ed.base && composer(ed).trim()) await modifier(ed, composer(ed), true, garder);
         return;
       }
-      if (texte === ed.base) return;
+      if (texte === ed.base) { if (final && ed.recorbeille) await jeter(ed.id); return; }
       // Une note vidée part à la corbeille quand Greg la quitte (le serveur refuse un texte vide).
       if (!texte.trim()) { if (final) await jeter(ed.id); return; }
-      await modifier(ed, texte, true);
+      await modifier(ed, texte, true, garder);
+      if (final && ed.recorbeille) await jeter(ed.id);
     }).catch((e) => toast(e.message));
     return file;
   }
-  async function modifier(ed, texte, reessayer) {
+  async function modifier(ed, texte, reessayer, garder) {
     try {
-      const n = noteDe(await API.modifierNote(ed.id, { texte, version: ed.version }));
+      const n = noteDe(await API.modifierNote(ed.id, { texte, version: ed.version }, garder));
       if (n) { ed.version = n.version; ed.base = n.texte; integrer(n); if (NOTES.ed !== ed) redessiner(); else { majPuces(); rendreNav(); } }
     } catch (e) {
-      const srv = e.statut === 409 && e.reponse && e.reponse.note;
+      let srv = e.statut === 409 && e.reponse && e.reponse.note;
       if (!srv) throw e;
+      // Mise à la corbeille ailleurs pendant l'écriture (plan, section 5) : la note revient le temps que le texte
+      // parte, et retourne à la corbeille quand Greg la ferme.
+      if (srv.supprimee_le) { srv = noteDe(await API.restaurerNote(ed.id)) || srv; ed.recorbeille = true; }
       integrer(srv);
       ed.version = srv.version;
       // Le texte n'a pas changé ailleurs (un ajout d'Alix, une épingle) : l'envoi repart avec la nouvelle version.
-      if (srv.texte === ed.base && reessayer) return modifier(ed, texte, false);
+      if (srv.texte === ed.base && reessayer) return modifier(ed, texte, false, garder);
       // Le texte a changé ailleurs : la note à jour s'affiche sous ce que Greg écrit, rien de ce qu'il tape ne se perd.
       ed.base = srv.texte; ed.conflit = srv;
       if (NOTES.ed === ed) majConflit(); else redessiner();
@@ -248,10 +258,12 @@
     toastN("Note mise à la corbeille", () => geste(async () => integrer(noteDe(await API.restaurerNote(id)))));
     redessiner();
   }
+  // Le texte en attente part d'abord : la note va à la corbeille telle que Greg l'a laissée.
   function mettreALaCorbeille(id) {
-    if (NOTES.ed && NOTES.ed.id === id) { const ed = NOTES.ed; NOTES.ed = null; if (id === "neuve" || ed.id === "neuve") { NOTES.choix = null; redessiner(); return; } }
+    const ed = NOTES.ed && NOTES.ed.id === id ? NOTES.ed : null;
+    if (ed) { NOTES.ed = null; if (id === "neuve") { NOTES.choix = null; redessiner(); return; } }
     NOTES.panneau = ""; NOTES.feuille = "";
-    geste(() => jeter(id));
+    geste(async () => { if (ed) await envoyer(ed); await jeter(id); });
   }
   async function dupliquer(id) {
     const n = note(id);
@@ -307,6 +319,9 @@
       <div class="n-heures">${heures}</div>
       <button type="button" class="n-valider${ok ? "" : " off"}" data-a="n-cal-ok" aria-disabled="${!ok}">${texte}</button></div>`;
   }
+
+  // Le texte indicatif de l'éditeur, coupé comme dans les maquettes : « ou un client, » et « [] pour » ne se séparent pas.
+  const AIDE = "Écrire ici. @ pour lier un bien ou\u00a0un\u00a0client, []\u00a0pour une case";
 
   /* Les icônes (celles des maquettes) */
   const svg = (d, t = 16, w = 2, plein = false) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="${plein ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -390,7 +405,7 @@
 
   function carteBureau(n) {
     const ed = NOTES.ed && NOTES.ed.id === n.id ? NOTES.ed : null, choisie = NOTES.choix === n.id, du = rappelDu(n), d = decouper(n);
-    const corps = ed ? `<textarea class="n-texte-champ" id="n-texte" rows="2" aria-label="Contenu de la note" placeholder="Écrire ici. @ pour lier un bien ou un client, [] pour une case">${esc(ed.corps)}</textarea>`
+    const corps = ed ? `<textarea class="n-texte-champ" id="n-texte" rows="2" aria-label="Contenu de la note" placeholder="${AIDE}">${esc(ed.corps)}</textarea>`
       : `<div class="n-corps">${d.lignes.map((l, i) => ligneHtml(n.id, l, i + 1)).join("")}</div>`;
     const titre = ed ? `<input class="n-titre-champ" id="n-titre" aria-label="Titre de la note" placeholder="Sans titre" value="${esc(ed.titre)}" autocomplete="off">`
       : `<div class="n-titre${d.titre ? "" : " vide"}">${esc(d.titre || "Sans titre")}</div>`;
@@ -446,7 +461,15 @@
   function zoneBureau() {
     const plan = $("#plan"), largeur = Math.max(LARGEUR, (plan ? plan.clientWidth : innerWidth - 282) - 32 - 2 * ECART);
     const l = liste();
-    const cols = colonnes(l, largeur, LARGEUR, ECART, estimerBureau);
+    let cols = colonnes(l, largeur, LARGEUR, ECART, estimerBureau);
+    // Pendant qu'une note est choisie ou s'écrit, chaque carte garde sa colonne (comme l'ordre) ; une arrivée prend la sienne.
+    const avant = NOTES.cols;
+    if ((NOTES.ed || NOTES.choix) && avant && avant.nb === cols.length) {
+      const ici = new Map(cols.flatMap((c, i) => c.map((n) => [n.id, i])));
+      cols = cols.map(() => []);
+      l.forEach((n) => cols[avant.ou.has(n.id) ? avant.ou.get(n.id) : ici.get(n.id)].push(n));
+    }
+    NOTES.cols = { nb: cols.length, ou: new Map(cols.flatMap((c, i) => c.map((n) => [n.id, i]))) };
     const vide = !NOTES.charge ? (NOTES.erreur ? esc(NOTES.erreur) : "") : !NOTES.liste.length && !(NOTES.ed && NOTES.ed.id === "neuve") ? "Double-cliquez pour poser une note." : !l.length ? "" : "";
     return `<div class="n-defile" id="n-defile" data-a="n-fond"><div class="n-colonnes" data-a="n-fond">${cols.map((c) => `<div class="n-col" data-a="n-fond">${c.map(carteBureau).join("")}</div>`).join("")}</div></div>
       <div class="n-filtres${NOTES.choix ? " cache" : ""}">${filtresHtml(false)}</div>
@@ -498,7 +521,7 @@
     if (!n || !ed) return "";
     const d = decouper(n);
     const corps = ed.lecture ? `<div class="n-page-lecture"><button type="button" class="n-page-editer" data-a="n-editer" aria-label="Modifier le texte"></button><div class="n-page-lignes">${d.lignes.length ? d.lignes.map((l, i) => ligneHtml(n.id, l, i + 1, false)).join("") : '<div class="n-ligne vide">Écrire ici</div>'}</div></div>`
-      : `<textarea class="n-page-texte" id="n-texte" aria-label="Contenu de la note" placeholder="Écrire ici. @ pour lier un bien ou un client, [] pour une case">${esc(ed.corps)}</textarea>`;
+      : `<textarea class="n-page-texte" id="n-texte" aria-label="Contenu de la note" placeholder="${ed.champ === "titre" ? "Écrire ici" : AIDE}">${esc(ed.corps)}</textarea>`;
     return `<div class="n-page" role="dialog" aria-label="${esc(titreDe(n))}">
       <div class="n-page-haut"><button type="button" class="n-btn-t" data-a="n-fermer">${IC.retour}<span>Notes</span></button><div class="n-espace"></div>
         <button type="button" class="n-btn-t n-sans-clavier" data-a="n-menu" aria-label="Plus d’options" aria-expanded="${NOTES.feuille === "menu"}">${IC.options}</button>
@@ -517,11 +540,11 @@
   }
   const menuNote = (n, ctx) => `<button type="button" class="n-menu-fond${ctx ? " flou" : ""}" data-a="n-menu-fermer" aria-label="Fermer le menu"></button>
     <div class="n-menu" role="menu"${ctx ? ` style="${ctx}"` : ""}>
-      <button type="button" class="n-item" role="menuitem" data-a="n-epingler" data-v="${n.id}"><span>${n.epinglee_le ? "Désépingler" : "Épingler"}</span>${svg(P_EPINGLE, 18, 2)}</button>
-      <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="rappel"><span>Rappel</span>${rappelDe(n) ? `<span class="fin">${esc(libelleRappel(rappelDe(n)))}</span>` : svg(P_CLOCHE, 18, 2)}</button>
-      <button type="button" class="n-item" role="menuitem" data-a="n-dupliquer" data-v="${n.id}"><span>Dupliquer</span>${svg(P_DUPLIQUER, 18, 2)}</button>
+      <button type="button" class="n-item" role="menuitem" data-a="n-epingler" data-v="${n.id}"><span>${n.epinglee_le ? "Désépingler" : "Épingler"}</span>${ctx ? svg(P_EPINGLE, 18, 2) : ""}</button>
+      <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="rappel"><span>Rappel</span>${rappelDe(n) ? `<span class="fin">${esc(libelleRappel(rappelDe(n)))}</span>` : ctx ? svg(P_CLOCHE, 18, 2) : ""}</button>
+      <button type="button" class="n-item" role="menuitem" data-a="n-dupliquer" data-v="${n.id}"><span>Dupliquer</span>${ctx ? svg(P_DUPLIQUER, 18, 2) : ""}</button>
       <div class="n-sep"></div>
-      <button type="button" class="n-item rouge" role="menuitem" data-a="n-supprimer" data-v="${n.id}"><span>Supprimer</span>${IC.corbeille(18)}</button></div>`;
+      <button type="button" class="n-item rouge" role="menuitem" data-a="n-supprimer" data-v="${n.id}"><span>Supprimer</span>${ctx ? IC.corbeille(18) : ""}</button></div>`;
   function barreMentions() {
     if (!NOTES.mention) return "";
     const s = suggestions(8);
@@ -626,14 +649,24 @@
     const carte = NOTES.choix && document.querySelector(`[data-carte="${NOTES.choix}"]`);
     if (carte) { const o = carte.querySelector(".n-outils"); if (o) o.hidden = !!NOTES.mention; }
   }
-  // Le panneau d'une note se pose sous sa barre d'outils, et reste dans la toile.
+  // Comme la maquette : la barre d'outils passe sous la carte quand celle-ci est à moins de 52 px du haut de la toile ;
+  // le panneau se pose à 12 px à droite de la carte (à gauche s'il manque de place), la liste des noms sous la carte.
   function placerCalque() {
-    const z = $("#n-zone"), pop = $("#n-calque .n-pop");
-    if (!z || !pop) return;
+    const z = $("#n-zone");
+    if (!z) return;
+    const rz = z.getBoundingClientRect(), outils = NOTES.choix && document.querySelector(`[data-carte="${NOTES.choix}"] .n-outils`);
+    if (outils) outils.classList.toggle("dessous", outils.parentElement.getBoundingClientRect().top - rz.top < 52);
+    const pop = $("#n-calque .n-pop");
+    if (!pop) return;
     const carte = document.querySelector(`[data-carte="${pop.dataset.pour}"]`);
     if (!carte) return;
-    const rz = z.getBoundingClientRect(), rc = carte.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
-    let x = rc.left - rz.left, y = NOTES.mention ? rc.bottom - rz.top + 8 : rc.top - rz.top + 2;
+    const rc = carte.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
+    let x = rc.left - rz.left, y = NOTES.mention ? rc.bottom - rz.top + 8 : rc.top - rz.top;
+    if (!NOTES.mention) {
+      x = rc.right - rz.left + 12;
+      if (x + w > rz.width - 8) x = rc.left - rz.left - w - 12;
+      if (x < 8) x = rc.left - rz.left;
+    }
     x = Math.max(8, Math.min(x, rz.width - w - 8));
     y = Math.max(8, Math.min(y, rz.height - h - 8));
     pop.style.left = x + "px"; pop.style.top = y + "px";
@@ -763,7 +796,7 @@
     if (e.target.closest(".n-defile") && !e.target.closest(".n-pop, .n-corbeille, .n-bac, .n-filtres")) A["n-nouvelle"]();
   });
   // La note ouverte de l'iPhone : « OK » quand le clavier est là, les options sinon.
-  document.addEventListener("focusin", (e) => { const p = e.target.closest && e.target.closest(".n-page"); if (p && e.target.matches("input, textarea")) { p.classList.add("clavier"); if (NOTES.ed) NOTES.ed.champ = e.target.id === "n-titre" ? "titre" : "texte"; } });
+  document.addEventListener("focusin", (e) => { const p = e.target.closest && e.target.closest(".n-page"); if (p && e.target.matches("input, textarea")) { p.classList.add("clavier"); if (NOTES.ed) NOTES.ed.champ = e.target.id === "n-titre" ? "titre" : "texte"; const t = document.getElementById("n-texte"); if (t) t.placeholder = e.target.id === "n-titre" ? "Écrire ici" : AIDE; } });
   document.addEventListener("focusout", (e) => { const p = e.target.closest && e.target.closest(".n-page"); if (p) setTimeout(() => { if (!p.contains(document.activeElement)) p.classList.remove("clavier"); }, 0); });
   // Le clavier de l'iPhone : la barre d'outils de la note reste au-dessus.
   if (window.visualViewport) {

@@ -5,13 +5,15 @@ const API = (() => {
   let sha = "";
   const fin = () => { location.href = "/gestion/connexion"; throw new Error("Session expirée."); };
 
-  async function appeler(methode, chemin, corps, type) {
+  // garder : la requête survit à la fermeture de l'onglet (keepalive), pour l'envoi d'une note.
+  async function appeler(methode, chemin, corps, type, garder) {
     const brut = corps == null || corps instanceof FormData || type;
     const r = await fetch("/api/gestion" + chemin, {
       method: methode,
       headers: type ? { "Content-Type": type } : brut ? {} : { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: brut ? corps : JSON.stringify(corps),
+      keepalive: garder === true,
     });
     const reponse = await r.json().catch(() => ({}));
     if (r.status === 401) fin();
@@ -127,8 +129,8 @@ const API = (() => {
     notes: () => appeler("GET", "/notes"),
     notesCorbeille: () => appeler("GET", "/notes?corbeille=1"),
     notesDepuis: (rev) => appeler("GET", "/notes?depuis=" + encodeURIComponent(rev)),
-    creerNote: (corps) => appeler("POST", "/notes", corps),
-    modifierNote: (id, corps) => appeler("PUT", note(id), corps),
+    creerNote: (corps, garder) => appeler("POST", "/notes", corps, undefined, garder),
+    modifierNote: (id, corps, garder) => appeler("PUT", note(id), corps, undefined, garder),
     mettreNoteCorbeille: (id) => appeler("POST", note(id) + "/corbeille"),
     restaurerNote: (id) => appeler("POST", note(id) + "/restaurer"),
     effacerNote: (id) => appeler("DELETE", note(id)),

@@ -413,7 +413,7 @@ async function routes(request, env, route, config, session, github) {
     if (!suite && methode === "DELETE") {
       await supprimer(base, id);
       // Les notes qui la nomment gardent le lien, détaché sous le nom du client (gestion/notes-d1.mjs).
-      await detacher(env, "client", id, `${avant.client?.prenom || ""} ${avant.client?.nom || ""}`.trim())
+      await detacher(env, "client", id, `${avant.client?.prenom || ""} ${avant.client?.nom || ""}`.trim(), avant.courtier)
         .catch((e) => console.error("notes détachées", id, e.message));
       return json({ supprimee: id, client: avant.client?.nom || "" });
     }

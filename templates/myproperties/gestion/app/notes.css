@@ -80,13 +80,13 @@
 .n-ic.actif{background:#e8eef9;color:var(--bleu)}
 .n-sep-v{width:1px;height:20px;background:var(--trait);margin:0 4px}
 .n-col .n-carte.choisie{z-index:5}
-.n-col:first-child .n-carte:first-child .n-outils{bottom:auto;top:calc(100% + 8px)}
+.n-outils.dessous{bottom:auto;top:calc(100% + 8px)}
 
 /* Les panneaux près d'une note : le rappel, le calendrier, les options, les noms à lier */
 .n-calque{position:absolute;inset:0;pointer-events:none;z-index:20}
 .n-pop{position:absolute;pointer-events:auto;width:248px;box-sizing:border-box;padding:6px;background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:14px;box-shadow:0 14px 40px rgba(12,24,54,.16),0 2px 6px rgba(12,24,54,.06),0 0 0 .5px rgba(12,24,54,.12);animation:n-pop .18s ease-out}
 .n-pop.large{width:300px;padding:8px 12px 12px}
-.n-pop-titre{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--gris);padding:6px 10px 4px}
+.n-pop-titre{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8a8a96;padding:2px 10px 6px}
 .n-pop-retour{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;padding:2px 0 6px}
 .n-ligne-m{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;height:36px;padding:0 10px;border:0;border-radius:8px;background:none;font-size:14px;color:var(--nuit);text-align:left;white-space:nowrap;transition:background .15s}
 .n-ligne-m:hover{background:#f4f1ec}
@@ -114,11 +114,11 @@
 .n-jour.autre{color:#b3aea6}
 .n-jour.passe{color:#d3cec6;cursor:default}
 .n-jour.passe:hover{background:none}
-.n-jour.auj{color:var(--bleu);font-weight:600}
-.n-jour.choisi{background:var(--nuit);color:var(--blanc);font-weight:600}
+.n-jour.auj{color:var(--bleu);font-weight:600;box-shadow:inset 0 0 0 1.5px var(--bleu)}
+.n-jour.choisi{background:var(--nuit);color:var(--blanc);font-weight:600;box-shadow:none}
 .n-cal-heure{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0}
 .n-cal-heure > span:first-child{margin-right:auto;color:var(--gris)}
-.n-heure-t{min-width:46px;text-align:center;font-size:15px}
+.n-heure-t{min-width:54px;text-align:center;font-size:17px;font-weight:600}
 .n-heures{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0}
 .n-heure-c{height:30px;padding:0 10px;border:1px solid var(--trait);border-radius:99px;background:var(--blanc);font-size:13px;color:var(--nuit);transition:background .15s,border-color .15s,color .15s}
 .n-heure-c:hover{border-color:var(--nuit)}
@@ -157,7 +157,7 @@
 #n-tel-calque:empty{display:none}
 .app.notes-tel .bas{display:none}
 .app.notes-tel .plan{padding-bottom:0}
-.n-tel{position:relative;min-height:100%;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--blanc)}
+.n-tel{position:relative;min-height:100%;padding-bottom:calc(108px + env(safe-area-inset-bottom,0px));background:var(--blanc)}
 .n-haut{position:sticky;top:0;z-index:10;display:flex;align-items:center;height:54px;padding:calc(env(safe-area-inset-top,0px)) 8px 0;background:rgba(255,255,255,.84);-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8)}
 .n-petit-titre{position:absolute;left:50%;transform:translateX(-50%);font-size:16px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
 .n-haut.defile .n-petit-titre{opacity:1}
@@ -221,7 +221,8 @@
 .n-puce.g{height:30px;padding:0 12px;font-size:13px;gap:6px;position:relative}
 .n-puce.g::before{content:"";position:absolute;inset:-7px -2px}
 .n-page-texte{display:block;width:100%;box-sizing:border-box;border:0;background:none;padding:0;resize:none;outline:none;font-size:16px;line-height:1.5;min-height:40vh;overflow:hidden}
-.n-page-lecture{position:relative;min-height:40vh}
+.n-page-lecture{position:relative;min-height:220px}
+.n-page-lecture:has(~ .n-ajout){min-height:0}
 .n-page-editer{position:absolute;inset:0;border:0;background:none;padding:0;z-index:0}
 .n-page-lignes{position:relative;z-index:1;pointer-events:none;display:flex;flex-direction:column;gap:4px;font-size:16px;line-height:1.5}
 .n-page-lignes button,.n-page-lignes a{pointer-events:auto}
@@ -271,6 +272,7 @@
 .n-cal.tel .n-cal-titre{font-size:17px}
 .n-cal.tel .n-fleche{width:44px;height:44px;color:var(--bleu)}
 .n-cal.tel .n-jour{height:44px;border-radius:50%;font-size:15px}
+.n-cal.tel .n-jour.auj{box-shadow:none}
 .n-cal.tel .n-heure-c{height:44px;padding:0 15px;font-size:14px}
 .n-cal.tel .n-valider{height:50px;border-radius:14px;font-size:16px}
 .n-conf{display:flex;align-items:center;gap:4px;padding:0 6px 8px 20px;font-size:15px}

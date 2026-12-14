@@ -1293,6 +1293,10 @@ try {
   console.log("L'espace Notes");
   const notesServeur = () => page.evaluate(() => API.notes().then((r) => r.notes));
   const appelNotes = (m, c, corps) => page.evaluate(async ([m, c, corps]) => { const r = await fetch("/api/gestion" + c, { method: m, headers: { "Content-Type": "application/json" }, body: corps ? JSON.stringify(corps) : undefined }); return { statut: r.status, ...(await r.json()) }; }, [m, c, corps]);
+  // page.waitForFunction prend la promesse d'un prédicat asynchrone pour un succès, même si elle donne false : ces
+  // attentes-ci interrogent le serveur depuis Node.
+  const nAttendre = async (f, delai = 8000) => { for (const fin = Date.now() + delai; Date.now() < fin; await page.waitForTimeout(150)) if (await f()) return true; return false; };
+  const nTexte = async (id) => (await appelNotes("GET", "/notes/" + id)).note;
   const avancerNote = async (id, ordre) => { await D1.prepare("UPDATE notes_sequence SET n = n + 1 WHERE id = 1").run(); await D1.prepare(ordre).bind(id).run(); };
   await page.goto(ADRESSE + "/gestion/");
   await pret();
@@ -1328,6 +1332,10 @@ try {
   await page.click(nCarte + ' [data-a="n-panneau"][data-v="rappel"]');
   cas("le rappel : « Me rappeler » et ses quatre choix, puis « Choisir une date »", (await page.textContent("#n-calque .n-pop")).replace(/\s+/g, " ").includes("Dans 1 heure")
     && (await page.textContent("#n-calque .n-pop")).includes("Lundi matin") && (await page.textContent("#n-calque .n-pop")).includes("Choisir une date"));
+  cas("le panneau se pose à 12 px de la carte, la barre d'outils au-dessus d'elle", await page.evaluate((c) => {
+    const rc = document.querySelector(c).getBoundingClientRect(), rp = document.querySelector("#n-calque .n-pop").getBoundingClientRect(), ro = document.querySelector(c + " .n-outils").getBoundingClientRect();
+    return (Math.abs(rp.left - rc.right - 12) < 1 || Math.abs(rc.left - rp.right - 12) < 1) && ro.bottom <= rc.top;
+  }, nCarte));
   await page.click('#n-calque [data-a="n-rappel-choix"][data-v="2"]');
   await page.locator(".n-toast", { hasText: "Rappel : demain 09:00" }).waitFor({ timeout: 8000 });
   nNote = (await notesServeur()).find((n) => n.id === nNote.id);
@@ -1338,6 +1346,31 @@ try {
   await page.click('#n-calque [data-a="n-rappel-retirer"]');
   await page.waitForFunction((id) => API.notes().then((r) => !r.notes.find((n) => n.id === id).rappel), nNote.id, { timeout: 8000 });
   cas("« Retirer le rappel » l'enlève", await page.locator(nCarte + " .n-p-rappel").count() === 0);
+  // Une note écrite ailleurs juste avant une écriture de l'écran : la relecture la trouve quand même (la rev ne suit
+  // que la relecture, jamais la réponse d'une écriture).
+  const nSansRelecture = (u) => u.searchParams.has("depuis");
+  await page.route(nSansRelecture, (r) => r.abort());
+  const nPendant = await appelNotes("POST", "/notes", { texte: "Écrite pendant un envoi" });
+  await page.evaluate((id) => A["n-epingler"](id), nNote.id);
+  await page.waitForFunction((id) => !ESPACE_NOTES.liste.find((n) => n.id === id).epinglee_le, nNote.id, { timeout: 8000 });
+  await page.unroute(nSansRelecture);
+  cas("une note écrite ailleurs avant une écriture de l'écran paraît quand même", await page.waitForSelector(`[data-carte="${nPendant.note.id}"]`, { timeout: 5000 }).then(() => true, () => false));
+  // Une note neuve : ce que Greg tape pendant sa création (POST retenu) part aussi, la file des envois ne se bloque pas.
+  let nLacher, nEnVol;
+  const nRetenu = new Promise((ok) => { nLacher = ok; }), nPostParti = new Promise((ok) => { nEnVol = ok; });
+  const nCreation = (u) => u.pathname === "/api/gestion/notes";
+  await page.route(nCreation, async (r) => { if (r.request().method() === "POST") { nEnVol(); await nRetenu; } await r.continue(); });
+  await page.click('[data-a="n-nouvelle"]');
+  await page.keyboard.type("Neuve en vol");
+  await nPostParti;
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Tapé pendant la création");
+  nLacher();
+  cas("note neuve : ce qui est tapé pendant sa création part aussi", await nAttendre(async () => (await notesServeur()).some((n) => n.texte === "Neuve en vol\nTapé pendant la création")));
+  await page.unroute(nCreation);
+  await page.keyboard.type(" puis encore");
+  await page.keyboard.press("Escape");
+  cas("…et la file des envois continue après", await nAttendre(async () => (await notesServeur()).some((n) => n.texte === "Neuve en vol\nTapé pendant la création puis encore")));
   // La relecture chaque seconde : une note écrite nAilleurs (Alix, un autre onglet) paraît sans rien toucher.
   const nAilleurs = await appelNotes("POST", "/notes", { texte: "Écrite nAilleurs\nPar un autre onglet" });
   await page.waitForSelector(`[data-carte="${nAilleurs.note.id}"]`, { timeout: 5000 });
@@ -1391,6 +1424,49 @@ try {
   await page.click('.n-corbeille [aria-label="Supprimer pour de bon"]');
   await page.waitForFunction((id) => fetch("/api/gestion/notes/" + id).then((r) => r.status === 404), nAilleurs.note.id, { timeout: 8000 });
   cas("« Supprimer pour de bon » l'efface du serveur", await page.locator(".n-c-ligne").count() === 0);
+  await page.keyboard.press("Escape");
+  // « Supprimer » pendant l'écriture : le texte tapé part d'abord, la note va à la corbeille telle que Greg l'a laissée.
+  const nVite = (await appelNotes("POST", "/notes", { texte: "Jetée vite\nAvant" })).note.id;
+  await page.waitForSelector(`[data-carte="${nVite}"]`, { timeout: 5000 });
+  await page.dblclick(`[data-carte="${nVite}"] .n-corps`);
+  await page.waitForSelector("#n-texte");
+  await page.locator("#n-texte").press("End");
+  await page.keyboard.type(" et après");
+  await page.click(`[data-carte="${nVite}"] [data-a="n-panneau"][data-v="plus"]`);
+  await page.click('#n-calque [data-a="n-supprimer"]');
+  cas("« Supprimer » pendant l'écriture : le texte tapé part avant la corbeille", await nAttendre(async () => { const n = await nTexte(nVite); return !!n.supprimee_le && n.texte === "Jetée vite\nAvant et après"; }));
+  // Mise à la corbeille ailleurs pendant que Greg écrit (plan, section 5) : la note reste ouverte, le texte part, puis
+  // elle retourne à la corbeille à la fermeture, avec « Annuler ».
+  const nJetee = (await appelNotes("POST", "/notes", { texte: "Jetée ailleurs\nPremière ligne" })).note.id;
+  await page.waitForSelector(`[data-carte="${nJetee}"]`, { timeout: 5000 });
+  await page.dblclick(`[data-carte="${nJetee}"] .n-corps`);
+  await page.waitForSelector("#n-texte");
+  await appelNotes("POST", "/notes/" + nJetee + "/corbeille");
+  await page.locator("#n-texte").press("End");
+  await page.keyboard.type(" et la suite");
+  const nPartie = await nAttendre(async () => { const n = await nTexte(nJetee); return n.texte.endsWith(" et la suite") && !n.supprimee_le; });
+  cas("mise à la corbeille ailleurs pendant l'écriture : la note reste ouverte, le texte part", nPartie && await page.locator(`[data-carte="${nJetee}"] #n-texte`).count() === 1);
+  await page.keyboard.press("Escape");
+  await page.locator(".n-toast", { hasText: "Note mise à la corbeille" }).waitFor({ timeout: 8000 });
+  cas("…puis elle retourne à la corbeille à la fermeture, avec « Annuler »", await page.locator('.n-toast [data-a="n-toast-annuler"]').isVisible()
+    && await nAttendre(async () => !!(await nTexte(nJetee)).supprimee_le));
+  // Le passage en arrière-plan : l'envoi en attente part en keepalive, il survit à la fermeture de l'onglet.
+  await page.dblclick(`[data-carte="${nNote.id}"] .n-corps`);
+  await page.waitForSelector("#n-texte");
+  await page.locator("#n-texte").press("End");
+  await page.keyboard.type(" en partant");
+  const nGarde = await page.evaluate(async () => {
+    const vrai = window.fetch, vus = [];
+    window.fetch = (u, o) => { if (String(u).startsWith("/api/gestion/notes/")) vus.push(!!(o && o.keepalive)); return vrai(u, o); };
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    delete document.visibilityState;
+    window.fetch = vrai;
+    return vus;
+  });
+  cas("passage en arrière-plan : le texte part en keepalive", nGarde.length === 1 && nGarde[0] === true && await nAttendre(async () => (await nTexte(nNote.id)).texte.endsWith(" en partant")));
+  await page.keyboard.press("Escape");
   cas("ni point médian ni marqueur dans l'écran Notes", await page.evaluate(() => !/·|@\[/.test(document.querySelector("#vue").innerText)));
   await page.keyboard.press("Escape");
   await page.evaluate(() => A.aller("portefeuille"));

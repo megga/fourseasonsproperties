@@ -70,18 +70,22 @@ const vide = await appel("/notes");
 cas("au premier appel, les tables se créent et la liste est vide", vide.status === 200 && vide.corps.rev === 0 && Array.isArray(vide.corps.notes) && !vide.corps.notes.length
   && ["notes", "notes_liens", "notes_ajouts", "notes_sequence", "notes_garde"].every((t) => D1.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)));
 
+const appelsPost = github.appels;
 const creee = await appel("/notes", { methode: "POST", corps: { texte: `  Visite de @[bien:${bien.slug}] avec @[client:${client.id}] jeudi  `, liens: [{ genre: "client", cible: autreClient.id }] } });
 const n1 = creee.corps?.note;
+cas("la réponse du POST ne lit pas le dépôt : le bien y garde son slug, le client a son nom", github.appels === appelsPost
+  && n1?.texte_lu === `Visite de ${bien.slug} avec Anne Martin jeudi` && n1.liens.find((l) => l.genre === "bien").nom === "");
+const lu1 = (await appel(`/notes/${n1.id}`)).corps.note;
 cas("une note se crée : 201, son id, son texte, sa version et sa rev", creee.status === 201 && /^n[0-9a-f]{12}$/.test(n1.id)
   && n1.texte === `Visite de @[bien:${bien.slug}] avec @[client:${client.id}] jeudi` && n1.version === 1 && n1.rev === 1 && sequence() === 1
   && n1.origine === "gestion" && n1.auteur === GREG && n1.modifie_par === GREG && n1.rappel === null && n1.supprimee_le === null
   && Array.isArray(n1.actions) && !n1.actions.length && Array.isArray(n1.ajouts) && !n1.ajouts.length && n1.fiche_de === null && n1.epinglee_le === null);
-cas("texte_lu porte le titre du bien et le prénom et le nom du client", n1.texte_lu === `Visite de ${bien.titre} avec Anne Martin jeudi`);
+cas("GET /notes/<id> : texte_lu porte le titre du bien et le prénom et le nom du client", lu1.texte_lu === `Visite de ${bien.titre} avec Anne Martin jeudi`);
 const lien = (n, genre, cible) => n.liens.find((l) => l.genre === genre && l.cible === cible);
-cas("les mentions deviennent des liens « mention », les liens donnés des liens « fiche », avec leur nom", n1.liens.length === 3
-  && lien(n1, "bien", bien.slug)?.par === "mention" && lien(n1, "bien", bien.slug).nom === bien.titre
-  && lien(n1, "client", client.id)?.par === "mention" && lien(n1, "client", client.id).nom === "Anne Martin"
-  && lien(n1, "client", autreClient.id)?.par === "fiche" && lien(n1, "client", autreClient.id).nom === "Paul Rochat" && lien(n1, "client", autreClient.id).detache_le === null);
+cas("les mentions deviennent des liens « mention », les liens donnés des liens « fiche », avec leur nom", lu1.liens.length === 3
+  && lien(lu1, "bien", bien.slug)?.par === "mention" && lien(lu1, "bien", bien.slug).nom === bien.titre
+  && lien(lu1, "client", client.id)?.par === "mention" && lien(lu1, "client", client.id).nom === "Anne Martin"
+  && lien(lu1, "client", autreClient.id)?.par === "fiche" && lien(lu1, "client", autreClient.id).nom === "Paul Rochat" && lien(lu1, "client", autreClient.id).detache_le === null);
 cas("?client= : la note liée par mention, et celle liée par la fiche", (await appel(`/notes?client=${client.id}`)).corps.notes.map((n) => n.id).join() === n1.id
   && (await appel(`/notes?client=${autreClient.id}`)).corps.notes.map((n) => n.id).join() === n1.id);
 cas("rien dans le dépôt ni dans R2", github.commits.length === 0 && ![...R2.objets.keys()].some((k) => k.includes("note")));
@@ -104,11 +108,23 @@ const avecCle = await appel("/notes", { methode: "POST", corps: { texte: `Appele
 const rejouee = await appel("/notes", { methode: "POST", corps: { texte: "Autre texte", cle: "wamid.HBgM#1" } });
 cas("une clé rejouée rend la note existante (200, deja), sans en créer une autre ni toucher ses liens", avecCle.status === 201 && rejouee.status === 200 && rejouee.corps.deja === true
   && rejouee.corps.note.id === avecCle.corps.note.id && rejouee.corps.note.texte === avecCle.corps.note.texte
-  && compter("SELECT count(*) n FROM notes WHERE cle = 'wamid.HBgM#1'") === 1 && compter("SELECT count(*) n FROM notes_liens WHERE note = ?", avecCle.corps.note.id) === 1);
-const cleVolee = await appel("/notes", { methode: "POST", qui: LEA, corps: { texte: "Essai", cle: "wamid.HBgM#1" } });
-cas("la clé d'un autre compte ne rend jamais sa note : 409", cleVolee.status === 409 && !cleVolee.corps.note);
+  && compter("SELECT count(*) n FROM notes WHERE cle = ?", `${GREG}:wamid.HBgM#1`) === 1 && compter("SELECT count(*) n FROM notes_liens WHERE note = ?", avecCle.corps.note.id) === 1);
+const cleDeLea = await appel("/notes", { methode: "POST", qui: LEA, corps: { texte: "Essai", cle: "wamid.HBgM#1" } });
+const rejoueeLea = await appel("/notes", { methode: "POST", qui: LEA, corps: { texte: "Essai encore", cle: "wamid.HBgM#1" } });
+cas("la même clé chez Greg et chez Léa : deux notes, chacune rejouée chez son compte", cleDeLea.status === 201 && cleDeLea.corps.note.id !== avecCle.corps.note.id
+  && cleDeLea.corps.note.texte === "Essai" && rejoueeLea.status === 200 && rejoueeLea.corps.deja === true && rejoueeLea.corps.note.id === cleDeLea.corps.note.id
+  && compter("SELECT count(*) n FROM notes WHERE cle LIKE '%:wamid.HBgM#1'") === 2
+  && (await appel("/notes", { methode: "POST", corps: { texte: "x", cle: "wamid.HBgM#1" } })).corps.note.id === avecCle.corps.note.id);
+await appel(`/notes/${cleDeLea.corps.note.id}/corbeille`, { methode: "POST", qui: LEA });
+await appel(`/notes/${cleDeLea.corps.note.id}`, { methode: "DELETE", qui: LEA });
 
 console.log("Les droits");
+const deLeaMention = await appel("/notes", { methode: "POST", qui: LEA, corps: { texte: `Appeler @[client:${autreClient.id}]` } });
+const listeLea = (await appel("/notes", { qui: LEA })).corps.notes.find((n) => n.id === deLeaMention.corps.note.id);
+cas("Léa ne reçoit pas le nom d'un client de Greg, ni à l'écriture ni dans la liste", deLeaMention.status === 201
+  && [deLeaMention.corps.note, listeLea].every((n) => n?.texte_lu === `Appeler ${autreClient.id}` && n.liens[0].nom === ""));
+await appel(`/notes/${deLeaMention.corps.note.id}/corbeille`, { methode: "POST", qui: LEA });
+await appel(`/notes/${deLeaMention.corps.note.id}`, { methode: "DELETE", qui: LEA });
 const deLea = (await appel("/notes", { methode: "POST", qui: LEA, corps: { texte: "Note de Léa" } })).corps.note;
 cas("un autre courtier ne voit ni ne touche une note de Greg : 404", (await appel(`/notes/${n1.id}`, { qui: LEA })).status === 404
   && (await appel(`/notes/${n1.id}`, { methode: "PUT", qui: LEA, corps: { texte: "x", version: 1 } })).status === 404
@@ -127,10 +143,11 @@ cas("l'écran ne choisit pas l'origine", (await appel("/notes", { methode: "POST
 
 console.log("La modification gardée par la version");
 const s0 = sequence();
+const appelsPut = github.appels;
 const modifiee = await appel(`/notes/${n1.id}`, { methode: "PUT", corps: { texte: `Visite de @[bien:${autreBien.slug}] seulement`, version: 1 } });
 const n2 = modifiee.corps?.note;
-cas("un PUT à la bonne version : version 2, rev = la séquence avancée d'un cran", modifiee.status === 200 && n2.version === 2 && n2.rev === s0 + 1 && sequence() === s0 + 1
-  && n2.texte_lu === `Visite de ${autreBien.titre} seulement`);
+cas("un PUT à la bonne version : version 2, rev = la séquence avancée d'un cran", modifiee.status === 200 && n2.version === 2 && n2.rev === s0 + 1 && sequence() === s0 + 1);
+cas("la réponse du PUT ne lit pas le dépôt : le bien y garde son slug", github.appels === appelsPut && n2.texte_lu === `Visite de ${autreBien.slug} seulement`);
 cas("les mentions sont refaites d'après le texte, le lien de la fiche reste", n2.liens.length === 2 && lien(n2, "bien", autreBien.slug)?.par === "mention"
   && !lien(n2, "bien", bien.slug) && !lien(n2, "client", client.id) && lien(n2, "client", autreClient.id)?.par === "fiche");
 const s1 = sequence();
@@ -166,10 +183,20 @@ cas("un filtre mal formé : 400", (await appel("/notes?client=x")).status === 40
 
 console.log("Le bien renommé");
 const ancienne = await appel("/notes", { methode: "POST", corps: { texte: "Revoir @[bien:satigny-chateau-de-choully] avant vendredi" } });
+const ancienneLue = (await appel(`/notes/${ancienne.corps.note.id}`)).corps.note;
 cas("un marqueur sous l'ancien slug porte le titre d'aujourd'hui, le lien est rangé sous le nouveau slug", ancienne.status === 201
-  && ancienne.corps.note.texte === "Revoir @[bien:satigny-chateau-de-choully] avant vendredi"
-  && ancienne.corps.note.texte_lu === `Revoir ${renomme.titre} avant vendredi`
-  && ancienne.corps.note.liens[0].cible === "satigny-demeure-xviiie-siecle" && ancienne.corps.note.liens[0].nom === renomme.titre);
+  && ancienneLue.texte === "Revoir @[bien:satigny-chateau-de-choully] avant vendredi"
+  && ancienneLue.texte_lu === `Revoir ${renomme.titre} avant vendredi`
+  && ancienneLue.liens[0].cible === "satigny-demeure-xviiie-siecle" && ancienneLue.liens[0].nom === renomme.titre);
+{
+  const fetchGithub = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("GitHub en panne"); };
+  const enPanne = await appel("/notes");
+  const uneEnPanne = await appel(`/notes/${ancienne.corps.note.id}`);
+  globalThis.fetch = fetchGithub;
+  cas("GitHub en panne : GET /notes et GET /notes/<id> répondent 200, les biens sous leur slug", enPanne.status === 200 && uneEnPanne.status === 200
+    && uneEnPanne.corps.note.texte_lu === "Revoir satigny-chateau-de-choully avant vendredi");
+}
 cas("…et se retrouve par l'un ou l'autre slug", (await appel("/notes?bien=satigny-chateau-de-choully")).corps.notes.some((n) => n.id === ancienne.corps.note.id)
   && (await appel("/notes?bien=satigny-demeure-xviiie-siecle")).corps.notes.some((n) => n.id === ancienne.corps.note.id));
 
@@ -282,11 +309,15 @@ cas("un rappel donné à la création", avecRappel.status === 201 && avecRappel.
 
 console.log("Le détachement");
 const nomme = (await appel("/notes", { methode: "POST", corps: { texte: `Rappeler @[client:${client.id}] pour @[bien:${bien.slug}]` } })).corps.note;
+const chezLea = (await appel("/notes", { methode: "POST", qui: LEA, corps: { texte: `Revoir @[client:${client.id}]` } })).corps.note;
 const rD = (await appel("/notes")).corps.rev;
 const supp = await appel(`/clients/recherches/${client.id}`, { methode: "DELETE" });
 const apresClient = (await appel(`/notes/${nomme.id}`)).corps.note;
 const lc = lien(apresClient, "client", client.id);
 cas("un client supprimé : le lien reste, détaché, sous son dernier nom", supp.status === 200 && lc?.detache_le && lc.libelle === "Anne Martin" && lc.nom === "");
+const lcLea = (await appel(`/notes/${chezLea.id}`, { qui: LEA })).corps.note;
+cas("chez un autre compte, le lien se détache sans libellé : le nom du client ne lui parvient pas", lcLea.liens[0].detache_le && lcLea.liens[0].libelle === ""
+  && lcLea.texte_lu === `Revoir ${client.id}`);
 cas("texte_lu garde le dernier nom, le texte ne change pas", apresClient.texte_lu === `Rappeler Anne Martin pour ${bien.titre}` && apresClient.texte === nomme.texte);
 cas("la note ne se trouve plus par ce client, et revient dans ?depuis= avec une rev neuve", !(await appel(`/notes?client=${client.id}`)).corps.notes.length
   && (await appel(`/notes?depuis=${rD}`)).corps.notes.some((n) => n.id === nomme.id) && apresClient.version === nomme.version);
