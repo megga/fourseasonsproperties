@@ -20,6 +20,20 @@ export const CHEMIN_DONNEES = "config/myproperties-objets.json";
 export const CHEMIN_R2 = "config/myproperties-photos-r2.txt";
 const ESSAIS = 3;
 
+// LA MÉMOIRE. Un blob ne change jamais : son sha est celui de son contenu. Son texte, une fois lu, est gardé dans
+// l'isolat et ne se télécharge plus ; la tête de la branche et le dossier config/ se demandent à chaque lecture, pour
+// savoir quel blob lire. Le PDF d'une annonce téléchargeait le fichier des annonces (2,7 Mo) trois fois de suite, 3 à
+// 5 s chacune (mesure du 14.12.2026).
+const MEMOIRE_BLOBS = 6;
+const blobs = new Map(); // sha du blob → texte
+
+function garder(memoire, cle, valeur, max) {
+  memoire.delete(cle);
+  memoire.set(cle, valeur);
+  while (memoire.size > max) memoire.delete(memoire.keys().next().value);
+  return valeur;
+}
+
 /** Lit des fichiers de config/ tels qu'ils sont au dernier commit de la branche. */
 export async function lire(config, github, chemins = [CHEMIN_DONNEES]) {
   const ref = await github(config, "GET", `git/ref/heads/${encodeURIComponent(config.branche)}`);
@@ -35,10 +49,14 @@ export async function lire(config, github, chemins = [CHEMIN_DONNEES]) {
   for (const chemin of chemins) {
     const sha = parNom[chemin];
     if (!sha) throw new Error(`${chemin} absent du dépôt`);
-    const blob = await github(config, "GET", `git/blobs/${sha}`);
-    if (!blob.ok) throw new Error(`Lecture de ${chemin} impossible (${blob.status})`);
+    let texte = blobs.get(sha);
+    if (texte === undefined) {
+      const blob = await github(config, "GET", `git/blobs/${sha}`);
+      if (!blob.ok) throw new Error(`Lecture de ${chemin} impossible (${blob.status})`);
+      texte = debase64(blob.corps.content);
+    }
     shas[chemin] = sha;
-    textes[chemin] = debase64(blob.corps.content);
+    textes[chemin] = garder(blobs, sha, texte, MEMOIRE_BLOBS);
   }
   return { tete, shas, textes };
 }

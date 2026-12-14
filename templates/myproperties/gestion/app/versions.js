@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.10.2",
+    date: "14 décembre 2026",
+    changements: [
+      ["Fix", "Le PDF d’une annonce mettait près de 30 secondes à arriver, car la liste des annonces était relue trois fois avant de le composer : elle n’est plus lue qu’une fois, et le PDF arrive plus vite."],
+    ],
+  },
+  {
     numero: "V2.10.1",
     date: "14 décembre 2026",
     changements: [
