@@ -807,7 +807,7 @@ export async function placer(db, courtier, notes, groupes) {
         OR EXISTS (SELECT 1 FROM notes_groupes WHERE id IN (SELECT json_extract(value, '$.id') FROM json_each(?2)) AND courtier = ?3 AND defait_le IS NULL))`)
       .bind(n, g, courtier),
     db.prepare(`WITH v AS (SELECT ${valeurs(["id", ...PLACES.notes])} FROM json_each(?1)),
-        c AS (SELECT v.*, row_number() OVER (ORDER BY v.id) - 1 AS k FROM v JOIN notes ON notes.id = v.id
+        c AS (SELECT v.*, row_number() OVER (ORDER BY v.id) - 1 AS k FROM v CROSS JOIN notes ON notes.id = v.id
           WHERE notes.courtier = ?2 AND notes.supprimee_le IS NULL)
       UPDATE notes SET x = c.x, y = c.y, w = c.w, h = c.h, rev = ${SEQ} + c.k FROM c WHERE notes.id = c.id RETURNING notes.id`).bind(n, courtier),
     rattraper(db),
