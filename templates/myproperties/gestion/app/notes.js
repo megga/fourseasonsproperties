@@ -44,6 +44,12 @@
   };
   const rappelDe = (n) => (n && n.rappel && n.rappel.le ? ts(n.rappel.le) : 0);
   const rappelDu = (n) => { const t = rappelDe(n); return !!t && t <= Date.now() && !n.rappel.fait_le; };
+  // Échu et pas encore parti, ou parti et reçu (« envoye ») : le toucher le termine (« Rappel terminé »).
+  // En attente ou en échec, il reste jusqu'à « Retirer le rappel ».
+  const rappelEchu = (n) => rappelDu(n) || (!!rappelDe(n) && !!n.rappel.fait_le && n.rappel.etat === "envoye");
+  const ETATS_RAPPEL = { envoye: "Envoyé sur WhatsApp", en_attente: "Au prochain message", en_echec: "Non envoyé" };
+  // Le libellé du rappel d'une note : son état une fois parti dans WhatsApp, sinon son heure.
+  const libelleNote = (n) => (n.rappel && n.rappel.fait_le && ETATS_RAPPEL[n.rappel.etat]) || libelleRappel(rappelDe(n));
   // Une note née de ce qu'un visiteur a dit de sa recherche passe par Alix sans être d'elle (gestion/clients.mjs).
   const alixCree = (n) => n.auteur !== "visiteur" && (n.origine === "whatsapp_texte" || n.origine === "whatsapp_vocal");
   const origineAlix = (n) => (n.origine === "whatsapp_vocal" ? "Créée par Alix depuis un vocal WhatsApp" : "Créée par Alix depuis un message WhatsApp");
@@ -413,7 +419,7 @@
     const liens = liensDe(n).slice(0, tel && !grand ? 2 : 99);
     const marque = tel && !grand ? alixCree(n) || (n.ajouts || []).length : alixCree(n);
     const h = [
-      r ? `<button type="button" class="${cls} n-p-rappel${du ? " du" : ""}" data-a="n-rappel" data-v="${n.id}">${IC.cloche(grand ? 13 : tel ? 11 : 13)}${esc(libelleRappel(r))}</button>` : "",
+      r ? `<button type="button" class="${cls} n-p-rappel${du ? " du" : ""}" data-a="n-rappel" data-v="${n.id}">${IC.cloche(grand ? 13 : tel ? 11 : 13)}${esc(libelleNote(n))}</button>` : "",
       ...liens.map((l) => `<button type="button" class="${cls}" title="Ouvrir la fiche" data-a="n-fiche" data-v="${l.genre}|${esc(l.cible)}"><span class="n-puce-nom">${esc(l.nom)}</span></button>`),
       marque ? `<button type="button" class="${cls} n-p-alix"${alixCree(n) ? ` title="${esc(origineAlix(n))}"` : ""} data-a="n-alix" data-v="${n.id}">${IC.coche(grand ? 13 : tel ? 11 : 13)}Alix</button>` : "",
     ].join("");
@@ -475,7 +481,7 @@
         ${choixRappel().map(([nom, q], i) => `<button type="button" class="n-ligne-m" data-a="n-rappel-choix" data-v="${i}">${nom}<span class="fin">${q}</span></button>`).join("")}
         <div class="n-trait"></div>
         <button type="button" class="n-ligne-m" data-a="n-cal">${IC.calendrier()}Choisir une date<span class="fin">${IC.chevron}</span></button>
-        ${r ? `<button type="button" class="n-ligne-m rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleRappel(r))}</span></button>` : ""}</div>`;
+        ${r ? `<button type="button" class="n-ligne-m rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleNote(n))}</span></button>` : ""}</div>`;
     }
     if (NOTES.panneau === "cal") return `<div class="n-pop large" role="dialog" aria-label="Rappel" data-pour="${id}"><div class="n-pop-retour"><button type="button" class="n-ic" data-a="n-panneau" data-v="rappel" aria-label="Retour">${svg('<path d="m15 18-6-6 6-6"/>', 16, 2.2)}</button><span>Date et heure</span></div>${calendrier(false)}</div>`;
     if (NOTES.panneau === "plus") return `<div class="n-pop" role="dialog" aria-label="Options" data-pour="${id}">
@@ -568,7 +574,7 @@
   const menuNote = (n, ctx) => `<button type="button" class="n-menu-fond${ctx ? " flou" : ""}" data-a="n-menu-fermer" aria-label="Fermer le menu"></button>
     <div class="n-menu" role="menu"${ctx ? ` style="${ctx}"` : ""}>
       <button type="button" class="n-item" role="menuitem" data-a="n-epingler" data-v="${n.id}"><span>${n.epinglee_le ? "Désépingler" : "Épingler"}</span>${ctx ? svg(P_EPINGLE, 18, 2) : ""}</button>
-      <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="rappel"><span>Rappel</span>${rappelDe(n) ? `<span class="fin">${esc(libelleRappel(rappelDe(n)))}</span>` : ctx ? svg(P_CLOCHE, 18, 2) : ""}</button>
+      <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="rappel"><span>Rappel</span>${rappelDe(n) ? `<span class="fin">${esc(libelleNote(n))}</span>` : ctx ? svg(P_CLOCHE, 18, 2) : ""}</button>
       <button type="button" class="n-item" role="menuitem" data-a="n-dupliquer" data-v="${n.id}"><span>Dupliquer</span>${ctx ? svg(P_DUPLIQUER, 18, 2) : ""}</button>
       <div class="n-sep"></div>
       <button type="button" class="n-item rouge" role="menuitem" data-a="n-supprimer" data-v="${n.id}"><span>Supprimer</span>${ctx ? IC.corbeille(18) : ""}</button></div>`;
@@ -586,7 +592,7 @@
       titre = "Me rappeler";
       corps = `<div class="n-f-liste">${choixRappel().map(([nom, q], i) => `<button type="button" class="n-ligne-f" data-a="n-rappel-choix" data-v="${i}">${nom}<span class="fin">${q}</span></button>`).join("")}
         <button type="button" class="n-ligne-f" data-a="n-cal">${IC.calendrier(19)}Choisir une date<span class="fin">${IC.petitChevron}</span></button>
-        ${r ? `<button type="button" class="n-ligne-f rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleRappel(r))}</span></button>` : ""}</div>`;
+        ${r ? `<button type="button" class="n-ligne-f rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleNote(n))}</span></button>` : ""}</div>`;
     } else if (f === "cal" && n) {
       titre = "Date et heure";
       gauche = `<button type="button" class="n-btn-t" data-a="n-feuille" data-v="rappel" aria-label="Retour">${svg('<path d="m15 18-6-6 6-6"/>', 20, 2.2)}</button>`;
@@ -947,7 +953,7 @@
       if (e && e.target.closest("input, textarea, a")) return;
       if (NOTES.ed && NOTES.ed.id === id) return;
       const n = note(id);
-      if (n && rappelDu(n)) finirRappel(id);
+      if (n && rappelEchu(n)) finirRappel(id);
       if (NOTES.choix === id && !NOTES.ed) return;
       if (NOTES.ed) terminer(true);
       NOTES.choix = id; NOTES.panneau = ""; NOTES.bac = false;
@@ -955,7 +961,7 @@
     },
     "n-editer-carte": (id) => { if (!note(id)) return; commencer(id); redessiner(); focusEditeur(); },
     "n-panneau": (v) => {
-      if (v === "rappel" && NOTES.choix) { const n = note(NOTES.choix); if (n && rappelDu(n) && NOTES.panneau !== "cal") return finirRappel(NOTES.choix); }
+      if (v === "rappel" && NOTES.choix) { const n = note(NOTES.choix); if (n && rappelEchu(n) && NOTES.panneau !== "cal") return finirRappel(NOTES.choix); }
       NOTES.panneau = NOTES.panneau === v ? "" : v; NOTES.mention = null;
       if (NOTES.ed) { majCalque(); const c = document.querySelector(`[data-carte="${NOTES.choix}"] .n-outils`); if (c) c.querySelectorAll(".n-ic[aria-expanded]").forEach((b) => { const on = b.dataset.v === "rappel" ? NOTES.panneau === "rappel" || NOTES.panneau === "cal" : NOTES.panneau === b.dataset.v; b.classList.toggle("actif", on); b.setAttribute("aria-expanded", on); }); }
       else redessiner();
@@ -966,7 +972,7 @@
     "n-ajouter-case": (id) => ajouterCase(id === "neuve" && NOTES.ed ? NOTES.ed.id : id),
     "n-rappel": (id) => {
       const n = note(id);
-      if (n && rappelDu(n)) return finirRappel(id);
+      if (n && rappelEchu(n)) return finirRappel(id);
       if (telephone()) { NOTES.feuille = "rappel"; if (!NOTES.ouverte) NOTES.ctx = id; rendreCalqueTel(); return; }
       NOTES.choix = id; NOTES.panneau = "rappel"; if (NOTES.ed && NOTES.ed.id !== id) terminer(true);
       NOTES.ed ? majCalque() : redessiner();
@@ -1035,7 +1041,7 @@
     "n-ouvrir": (id) => {
       if (appuiN && appuiN.fait) { appuiN = null; return; }
       const n = note(id); if (!n) return;
-      if (rappelDu(n)) finirRappel(id);
+      if (rappelEchu(n)) finirRappel(id);
       commencer(id); NOTES.ouverte = id; NOTES.ed.lecture = true;
       rendreCalqueTel();
       anim("#n-tel-calque .n-page", { x: ["100%", "0%"] }, { duration: 0.42, ease: [0.32, 0.72, 0, 1] });
@@ -1052,7 +1058,7 @@
     },
     "n-menu": () => { NOTES.feuille = NOTES.feuille === "menu" ? "" : "menu"; rendreCalqueTel(); },
     "n-menu-fermer": () => { NOTES.feuille = ""; NOTES.ctx = null; redessiner(); rendreCalqueTel(); },
-    "n-feuille": (v) => { if (v === "rappel") { const id = NOTES.ouverte || NOTES.ctx, n = note(id); if (n && rappelDu(n)) { NOTES.feuille = ""; NOTES.ctx = null; rendreCalqueTel(); return finirRappel(id); } } NOTES.feuille = v; rendreCalqueTel(); },
+    "n-feuille": (v) => { if (v === "rappel") { const id = NOTES.ouverte || NOTES.ctx, n = note(id); if (n && rappelEchu(n)) { NOTES.feuille = ""; NOTES.ctx = null; rendreCalqueTel(); return finirRappel(id); } } NOTES.feuille = v; rendreCalqueTel(); },
     "n-feuille-fermer": () => { NOTES.feuille = ""; NOTES.ctx = null; NOTES.confVider = false; rendreCalqueTel(); redessiner(); },
     "n-arobase": () => {
       const ed = NOTES.ed; if (!ed) return;
@@ -1066,7 +1072,7 @@
   });
 
   // Les outils que partage le panneau Notes des fiches (app/notes-fiches.js).
-  window.OUTILS_NOTES = { decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, libelleRappel, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
+  window.OUTILS_NOTES = { decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, rappelEchu, libelleRappel, libelleNote, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
 
   // Les notes se lisent dès l'arrivée : le menu montre leur nombre, et le point d'un rappel échu.
   charger();

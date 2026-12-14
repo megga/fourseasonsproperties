@@ -31,7 +31,19 @@
 //   DELETE /api/gestion/notes/<id>             depuis la corbeille seulement (409 sinon), refusé à Alix
 //   PUT    /api/gestion/notes/<id>/rappel      {quand, si?} : quand en UTC à la minute ; avec si, seulement si le
 //                                              rappel vaut encore si (409 sinon)
+//                                              {reserver: true, si} : réservé à Alix (403 sinon), l'envoi réservé
+//                                              (rappel_fait_le posé, l'état reste « programme ») seulement si le rappel
+//                                              vaut encore si, est « programme », pas encore réservé, hors corbeille ;
+//                                              409 et la note sinon
+//                                              {etat: envoye | en_attente | en_echec, si} : réservé à Alix (403
+//                                              sinon), l'état écrit seulement si le rappel vaut encore si et qu'il est
+//                                              réservé ; 409 et la note sinon (Greg a reprogrammé entre-temps)
 //   DELETE /api/gestion/notes/<id>/rappel
+//
+// Un rappel posé, changé ou retiré (POST avec rappel, PUT {quand} et DELETE …/rappel), et une note qui a un rappel
+// jetée ou restaurée, sont signalés au socle après la réponse (POST /site/<client>/notes, gestion/socle.mjs) : Alix
+// relit les rappels. La réservation et l'état, qui viennent d'Alix, ne le sont pas. Un socle en panne ou non réglé
+// ne change pas la réponse : une ligne au journal.
 //
 // Une note rendue garde les marqueurs @[bien:<slug>] et @[client:<id>] dans « texte » ; « texte_lu » y met le nom
 // d'aujourd'hui (titre du bien, prénom et nom du client), ou le dernier nom d'une cible supprimée.
@@ -39,9 +51,10 @@
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json } from "./serveur.mjs";
 import { slugActuel } from "./renommes.mjs";
+import { socle, versSocle } from "./socle.mjs";
 import {
-  Conflit, MAX_TEXTE, ajouter, baseNotes, cibleRangee, cibleValide, completer, corbeille, creer, depuis, effacer, lireLigne, lister,
-  modifier, noteDeLAjout, nouvelId, reglerRappel, sorties,
+  Conflit, ETATS_RAPPEL, MAX_TEXTE, ajouter, baseNotes, cibleRangee, cibleValide, completer, corbeille, creer, depuis, ecrireEtatRappel,
+  effacer, lireLigne, lister, modifier, noteDeLAjout, nouvelId, reglerRappel, reserverRappel, sorties,
 } from "./notes-d1.mjs";
 
 const MAX_LIENS = 50;
@@ -57,9 +70,9 @@ export function estUneRelecture(request, route) {
   return request.method === "GET" && route === "/notes" && new URL(request.url).searchParams.has("depuis");
 }
 
-export async function notesRoute(request, env, route, config, session, github) {
+export async function notesRoute(request, env, route, config, session, github, attendre = () => {}) {
   try {
-    return await routes(request, env, route, config, session, github);
+    return await routes(request, env, route, config, session, github, attendre);
   } catch (e) {
     if (e.statut) return json({ erreur: e.message }, e.statut);
     throw e;
@@ -67,6 +80,23 @@ export async function notesRoute(request, env, route, config, session, github) {
 }
 
 const refus = (message, statut = 400) => Object.assign(new Error(message), { statut });
+
+/** Le rappel d'une note signalé au socle, après la réponse (contrat de l'étape 4, section 1). Ne lève jamais : un
+ *  socle non réglé ou en panne laisse une ligne au journal, et Alix rattrape à sa relecture suivante. */
+export async function signalerNote(env, id) {
+  if (!socle(env)) {
+    console.error("note non signalée au socle : socle non réglé");
+    return false;
+  }
+  try {
+    const r = await versSocle(env, "notes", { note: id });
+    if (r.ok) return true;
+    console.error("note non signalée au socle", r.status);
+  } catch (e) {
+    console.error("note non signalée au socle", e.message);
+  }
+  return false;
+}
 
 // ─── Validation ─────────────────────────────────────────────────
 
@@ -104,7 +134,7 @@ function minuteDe(v) {
 
 // ─── Les routes ─────────────────────────────────────────────────
 
-async function routes(request, env, route, config, session, github) {
+async function routes(request, env, route, config, session, github, attendre) {
   const methode = request.method;
   const url = new URL(request.url);
   const courtier = session.courtier;
@@ -132,6 +162,7 @@ async function routes(request, env, route, config, session, github) {
     return l && l.courtier === courtier ? (await sorties(db, [l], biens))[0] : null;
   };
   const introuvable = () => json({ erreur: "Note introuvable." }, 404);
+  const signaler = (id) => attendre(signalerNote(env, id));
 
   if (route === "/notes" && methode === "GET") {
     const q = url.searchParams;
@@ -168,6 +199,7 @@ async function routes(request, env, route, config, session, github) {
       rappel: quand, cle: corps.cle == null ? null : `${courtier}:${corps.cle}`, maintenant: new Date().toISOString(),
     });
     const note = await uneNote(r.id);
+    if (r.neuve && quand) signaler(r.id);
     return r.neuve ? json({ note }, 201) : json({ note, deja: true });
   }
 
@@ -211,7 +243,7 @@ async function routes(request, env, route, config, session, github) {
   }
 
   if ((suite === "/corbeille" || suite === "/restaurer") && methode === "POST") {
-    await corbeille(db, id, courtier, suite === "/corbeille", new Date().toISOString());
+    if ((await corbeille(db, id, courtier, suite === "/corbeille", new Date().toISOString())) && avant.rappel_le) signaler(id);
     return rendre();
   }
 
@@ -250,6 +282,21 @@ async function routes(request, env, route, config, session, github) {
 
   if (suite === "/rappel" && (methode === "PUT" || methode === "DELETE")) {
     const corps = methode === "PUT" ? await corpsJson() : {};
+    // La réservation de l'envoi et son état : les gestes d'Alix (contrat de l'étape 4, section 3), sans signal.
+    if ("reserver" in corps || "etat" in corps) {
+      if (!alix) return json({ erreur: "Réservé à Alix." }, 403);
+      if ("quand" in corps || ("reserver" in corps && "etat" in corps)) throw refus("Requête illisible.");
+      if ("reserver" in corps ? corps.reserver !== true : !ETATS_RAPPEL.includes(corps.etat)) throw refus("Requête illisible.");
+      const si = minuteDe(corps.si);
+      try {
+        if (corps.reserver === true) await reserverRappel(db, id, courtier, si, new Date().toISOString());
+        else await ecrireEtatRappel(db, id, courtier, si, corps.etat);
+      } catch (e) {
+        if (e instanceof Conflit) return conflit();
+        throw e;
+      }
+      return rendre();
+    }
     const quand = methode === "PUT" ? minuteDe(corps.quand) : null;
     const avecSi = methode === "PUT" && "si" in corps;
     const si = avecSi && corps.si !== null ? minuteDe(corps.si) : null;
@@ -259,6 +306,7 @@ async function routes(request, env, route, config, session, github) {
       if (e instanceof Conflit) return conflit();
       throw e;
     }
+    signaler(id);
     return rendre();
   }
 
