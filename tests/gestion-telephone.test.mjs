@@ -507,7 +507,7 @@ try {
   cas("« OK » : le texte part avec ses deux marqueurs", true);
   // Le rappel, depuis le menu de la note.
   await page.tap('.n-page [data-a="n-menu"]');
-  cas("le menu ⋯ de la note ouverte, sans icônes", await page.locator(".n-page .n-menu .n-item").count() === 4 && await page.locator(".n-page .n-menu svg").count() === 0);
+  cas("le menu ⋯ de la note ouverte, sans icônes", await page.locator(".n-page .n-menu .n-item").count() === 5 && await page.locator('.n-page .n-menu [data-a="n-dicter"]').count() === 1 && await page.locator(".n-page .n-menu svg").count() === 0);
   await page.tap('.n-menu [data-a="n-feuille"][data-v="rappel"]');
   await page.waitForSelector('.n-feuille[aria-label="Me rappeler"]');
   await page.tap('.n-feuille [data-a="n-cal"]');
