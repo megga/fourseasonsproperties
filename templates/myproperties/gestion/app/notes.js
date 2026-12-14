@@ -47,8 +47,7 @@
   // Échu et pas encore parti, ou parti et reçu (« envoye ») : le toucher le termine (« Rappel terminé »).
   // En attente ou en échec, il reste jusqu'à « Retirer le rappel ».
   const rappelEchu = (n) => rappelDu(n) || (!!rappelDe(n) && !!n.rappel.fait_le && n.rappel.etat === "envoye");
-  // Libellés provisoires, à écrire par Julien (plan, section 9).
-  const ETATS_RAPPEL = { envoye: "Envoyé", en_attente: "En attente", en_echec: "En échec" };
+  const ETATS_RAPPEL = { envoye: "Envoyé sur WhatsApp", en_attente: "Au prochain message", en_echec: "Non envoyé" };
   // Le libellé du rappel d'une note : son état une fois parti dans WhatsApp, sinon son heure.
   const libelleNote = (n) => (n.rappel && n.rappel.fait_le && ETATS_RAPPEL[n.rappel.etat]) || libelleRappel(rappelDe(n));
   // Une note née de ce qu'un visiteur a dit de sa recherche passe par Alix sans être d'elle (gestion/clients.mjs).
