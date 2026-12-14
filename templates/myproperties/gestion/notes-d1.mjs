@@ -5,7 +5,8 @@
 // Six tables STRICT, créées au premier appel : « notes », « notes_liens » (vers un bien, un client, un partenaire),
 // « notes_ajouts » (ce qu'Alix ajoute à une note), « notes_groupes » (les groupes de notes, contrat de l'étape des
 // groupes), « notes_sequence » (le compteur de rev) et « notes_garde » (vide hors d'un batch : la garde des écritures).
-// La colonne notes.groupe s'ajoute au premier appel si elle manque (une base d'avant les groupes).
+// La colonne notes.groupe s'ajoute au premier appel si elle manque (une base d'avant les groupes). Une base d'avant
+// les 100 000 caractères (10 000 dans les CHECK) migre au premier appel aussi (migrerTexte).
 //
 // Les règles d'écriture vérifiées sur D1 :
 // - chaque écriture est un seul db.batch() : la séquence avance, la note prend rev = séquence ;
@@ -25,16 +26,17 @@
 
 import { slugActuel } from "./renommes.mjs";
 
-export const MAX_TEXTE = 10000;
+export const MAX_TEXTE = 100000;
 export const ORIGINES = ["gestion", "whatsapp_texte", "whatsapp_vocal", "reprise"];
 export const GENRES = ["bien", "client", "partenaire"];
 export const CORBEILLE_JOURS = 30;
 
-const TABLES = [
-  `CREATE TABLE IF NOT EXISTS notes (
+// Les trois tables qui portent un texte ou un lien vers une note, par leur nom : la base neuve les crée sous leur nom,
+// la migration à 100 000 caractères (migrerTexte, plus bas) les recrée à côté avant de les renommer.
+const tableNotes = (nom, plus = "") => `CREATE TABLE ${nom} (
     id TEXT PRIMARY KEY,
     courtier TEXT NOT NULL,
-    texte TEXT NOT NULL CHECK (length(texte) <= 10000),
+    texte TEXT NOT NULL CHECK (length(texte) <= 100000),
     fiche_de TEXT UNIQUE,
     epinglee_le TEXT,
     origine TEXT NOT NULL CHECK (origine IN ('gestion','whatsapp_texte','whatsapp_vocal','reprise')),
@@ -49,33 +51,44 @@ const TABLES = [
     actions TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(actions)),
     cle TEXT UNIQUE,
     version INTEGER NOT NULL DEFAULT 1,
-    rev INTEGER NOT NULL UNIQUE
-  ) STRICT`,
-  `CREATE TABLE IF NOT EXISTS notes_liens (
-    note TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    rev INTEGER NOT NULL UNIQUE${plus}
+  ) STRICT`;
+const tableLiens = (nom, parent) => `CREATE TABLE ${nom} (
+    note TEXT NOT NULL REFERENCES ${parent}(id) ON DELETE CASCADE,
     genre TEXT NOT NULL CHECK (genre IN ('bien','client','partenaire')),
     cible TEXT NOT NULL,
     par TEXT NOT NULL CHECK (par IN ('mention','fiche')),
     libelle TEXT NOT NULL DEFAULT '',
     detache_le TEXT,
     PRIMARY KEY (note, genre, cible)
-  ) STRICT, WITHOUT ROWID`,
-  `CREATE TABLE IF NOT EXISTS notes_ajouts (
+  ) STRICT, WITHOUT ROWID`;
+const tableAjouts = (nom, parent) => `CREATE TABLE ${nom} (
     id INTEGER PRIMARY KEY,
-    note TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
-    texte TEXT NOT NULL CHECK (length(texte) <= 10000),
+    note TEXT NOT NULL REFERENCES ${parent}(id) ON DELETE CASCADE,
+    texte TEXT NOT NULL CHECK (length(texte) <= 100000),
     cle TEXT NOT NULL UNIQUE,
     cree_le TEXT NOT NULL,
     rev INTEGER NOT NULL
-  ) STRICT`,
+  ) STRICT`;
+
+// Les index des trois tables, par leur nom : refaits par la migration, qui les perd avec les anciennes tables.
+const INDEX_NOTES = [
   "CREATE INDEX IF NOT EXISTS notes_ajouts_note ON notes_ajouts (note)",
   "CREATE INDEX IF NOT EXISTS notes_liens_cible ON notes_liens (genre, cible)",
-  "CREATE TABLE IF NOT EXISTS notes_sequence (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL) STRICT",
-  "INSERT OR IGNORE INTO notes_sequence VALUES (1, 0)",
-  "CREATE TABLE IF NOT EXISTS notes_garde (ok INTEGER NOT NULL CHECK (ok = 1)) STRICT",
   "CREATE INDEX IF NOT EXISTS notes_courtier ON notes (courtier, modifie_le) WHERE supprimee_le IS NULL",
   "CREATE INDEX IF NOT EXISTS notes_rappels_dus ON notes (rappel_le) WHERE rappel_fait_le IS NULL AND supprimee_le IS NULL AND rappel_le IS NOT NULL",
   "CREATE INDEX IF NOT EXISTS notes_corbeille ON notes (supprimee_le) WHERE supprimee_le IS NOT NULL",
+];
+
+const TABLES = [
+  tableNotes("IF NOT EXISTS notes"),
+  tableLiens("IF NOT EXISTS notes_liens", "notes"),
+  tableAjouts("IF NOT EXISTS notes_ajouts", "notes"),
+  ...INDEX_NOTES.slice(0, 2),
+  "CREATE TABLE IF NOT EXISTS notes_sequence (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL) STRICT",
+  "INSERT OR IGNORE INTO notes_sequence VALUES (1, 0)",
+  "CREATE TABLE IF NOT EXISTS notes_garde (ok INTEGER NOT NULL CHECK (ok = 1)) STRICT",
+  ...INDEX_NOTES.slice(2),
   // La même que dans gestion/recherches-d1.mjs : la reprise des notes de la fiche s'y marque.
   "CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)",
   // Les groupes de notes (contrat de l'étape des groupes) : un compte chacun ; defait_le posé par « Dégrouper » ou
@@ -105,6 +118,72 @@ async function ajouterColonneGroupe(db) {
   } catch (e) {
     if (!/duplicate column/i.test(String(e?.message || e))) throw e;
     await db.prepare(INDEX_GROUPE).run();
+  }
+}
+
+// ─── La migration à 100 000 caractères ──────────────────────────
+//
+// Décision de Julien du 14.12.2026 : une note passe de 10 000 à 100 000 caractères (la dictée n'a plus de limite de
+// durée). SQLite ne change pas un CHECK : notes et notes_ajouts se recréent, et notes_liens avec elles, parce qu'elle
+// pointe vers notes. D1 garde les clés étrangères allumées, et « PRAGMA defer_foreign_keys » ne fait que reporter les
+// contrôles : il n'arrête pas les ON DELETE CASCADE (doc D1, SQL statements). Or DROP TABLE vide la table avant de
+// la retirer, cascades comprises : supprimer l'ancienne notes effacerait les liens et les ajouts. La migration ne
+// supprime donc jamais une table encore visée par une clé étrangère :
+//  1. trois tables neuves, notes_m, notes_liens_m et notes_ajouts_m, ces deux-là pointant vers notes_m ;
+//  2. la copie, colonne par colonne (id, rev, version, groupe, ids des ajouts compris), puis le contrôle des comptes ;
+//  3. les anciennes notes_liens et notes_ajouts supprimées, puis l'ancienne notes, que plus rien ne vise ;
+//  4. notes_m renommée notes : SQLite récrit les REFERENCES des deux autres, puis elles prennent leur nom ;
+//  5. les index refaits (les partiels et notes_courtier compris ; les UNIQUE sont dans les tables), la marque posée.
+// Tout tient en un batch, donc une transaction : une erreur, et rien n'a bougé. La séquence ne change pas.
+// Deux isolats en même temps : D1 passe les batchs l'un après l'autre ; le second trouve le nouveau schéma, sa
+// première garde échoue (« ok = 1 ») et il la prend pour faite.
+const ANCIEN_CHECK = "%length(texte) <= 10000)%";
+const COLONNES = {
+  notes: ["id", "courtier", "texte", "fiche_de", "epinglee_le", "origine", "auteur", "modifie_par", "cree_le", "modifie_le", "rappel_le",
+    "rappel_fait_le", "rappel_etat", "supprimee_le", "actions", "cle", "version", "rev", "groupe"],
+  notes_liens: ["note", "genre", "cible", "par", "libelle", "detache_le"],
+  notes_ajouts: ["id", "note", "texte", "cle", "cree_le", "rev"],
+};
+const ANCIENNES = "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('notes', 'notes_ajouts') AND sql LIKE ?1";
+
+/** Les notes passées à 100 000 caractères sur une base qui a encore l'ancien CHECK. Rend vrai si ce batch l'a faite. */
+export async function migrerTexte(db, quand = new Date().toISOString()) {
+  // Une colonne que la migration ne connaît pas se perdrait à la copie : rien ne se fait.
+  const infos = await db.batch(Object.keys(COLONNES).map((t) => db.prepare(`PRAGMA table_info(${t})`)));
+  Object.entries(COLONNES).forEach(([t, attendues], i) => {
+    const vues = infos[i].results.map((c) => c.name);
+    if (vues.length !== attendues.length || !attendues.every((c) => vues.includes(c))) {
+      throw new Error(`Migration des notes arrêtée : ${t} a les colonnes ${vues.join(", ")}.`);
+    }
+  });
+  const copier = (t) => `INSERT INTO ${t}_m (${COLONNES[t].join(", ")}) SELECT ${COLONNES[t].join(", ")} FROM ${t}`;
+  const memeCompte = Object.keys(COLONNES).map((t) => `(SELECT count(*) FROM ${t}_m) = (SELECT count(*) FROM ${t})`).join(" AND ");
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO notes_garde (ok) SELECT n > 0 FROM (${ANCIENNES})`).bind(ANCIEN_CHECK),
+      db.prepare(tableNotes("notes_m", ",\n    groupe TEXT")),
+      db.prepare(tableLiens("notes_liens_m", "notes_m")),
+      db.prepare(tableAjouts("notes_ajouts_m", "notes_m")),
+      ...Object.keys(COLONNES).map((t) => db.prepare(copier(t))),
+      // Une ligne manque à la copie : NULL dans notes_garde (« NOT NULL »), et tout le batch échoue.
+      db.prepare(`INSERT INTO notes_garde (ok) SELECT CASE WHEN ${memeCompte} THEN 1 END`),
+      db.prepare("DROP TABLE notes_liens"),
+      db.prepare("DROP TABLE notes_ajouts"),
+      db.prepare("DROP TABLE notes"),
+      db.prepare("ALTER TABLE notes_m RENAME TO notes"),
+      db.prepare("ALTER TABLE notes_liens_m RENAME TO notes_liens"),
+      db.prepare("ALTER TABLE notes_ajouts_m RENAME TO notes_ajouts"),
+      ...INDEX_NOTES.map((i) => db.prepare(i)),
+      db.prepare(INDEX_GROUPE),
+      db.prepare("INSERT OR IGNORE INTO reglages (cle, valeur) VALUES ('notes_texte_100000', ?1 || ' ' || (SELECT count(*) FROM notes) || ' ' || (SELECT count(*) FROM notes_liens) || ' ' || (SELECT count(*) FROM notes_ajouts))").bind(quand),
+      db.prepare("DELETE FROM notes_garde"),
+    ]);
+    return true;
+  } catch (e) {
+    const message = String(e?.message || e);
+    if (/ok = 1/.test(message)) return false;
+    if (/NOT NULL constraint failed: notes_garde\.ok/.test(message)) throw new Error("Migration des notes arrêtée : la copie n'a pas toutes les lignes.");
+    throw e;
   }
 }
 
@@ -147,10 +226,13 @@ export async function baseNotes(env) {
     // Les recherches de R2 passent dans la base au même batch que cette marque (gestion/recherches-d1.mjs) : avant
     // elle, des notes de R2 manqueraient à la reprise.
     db.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_r2'"),
+    db.prepare(ANCIENNES).bind(ANCIEN_CHECK),
     db.prepare("PRAGMA table_info(notes)"),
   ]);
-  const [faite, table, r2] = r.slice(-4, -1).map((x) => x.results.length > 0);
+  const [faite, table, r2] = r.slice(-5, -2).map((x) => x.results.length > 0);
   if (!r.at(-1).results.some((c) => c.name === "groupe")) await ajouterColonneGroupe(db);
+  // Après la colonne groupe : la migration la recopie.
+  if (r.at(-2).results[0].n > 0) await migrerTexte(db);
   if (table && r2 && !faite) await db.batch(REPRISE(db, new Date().toISOString()));
   avecRecherches = table;
   prete = true;

@@ -15,6 +15,13 @@ const VERSIONS = [
     ],
   },
   {
+    numero: "V2.10.1",
+    date: "14 décembre 2026",
+    changements: [
+      ["Amélioration", "Une note peut contenir jusqu’à 100 000 caractères, au lieu de 10 000."],
+    ],
+  },
+  {
     numero: "V2.10.0",
     date: "14 décembre 2026",
     changements: [

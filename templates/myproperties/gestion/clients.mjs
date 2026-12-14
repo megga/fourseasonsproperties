@@ -41,7 +41,7 @@
 // rejoué sur la même recherche rend la note déjà créée (clé dérivée du texte, en attendant la clé wamid de l'étape 3).
 // Avec « notes_de: "visiteur" » (POST et PUT, pris en compte d'Alix seulement), le texte vient de ce qu'un visiteur
 // inconnu a dit de sa recherche : la note a pour auteur « visiteur », pas « alix », et sa clé porte cette provenance.
-// 10 000 caractères au plus : 400 au-delà, avant toute écriture. La note appartient au compte de la recherche. La
+// 100 000 caractères au plus : 400 au-delà, avant toute écriture. La note appartient au compte de la recherche. La
 // recherche rendue est relue après la note : son « notes » est la copie de la note de la fiche.
 //
 // Les droits : un courtier voit ses recherches, un admin toutes ; le privé d'un
@@ -282,7 +282,7 @@ export function recherche(avant, corps, session) {
   if ("notes" in corps) {
     notes = String(corps.notes ?? "").trim();
     // La limite des notes, comptée comme la base la compte : en caractères (gestion/notes.mjs).
-    if ([...notes].length > MAX_TEXTE) erreurs.push("La note dépasse 10 000 caractères.");
+    if ([...notes].length > MAX_TEXTE) erreurs.push("La note dépasse 100 000 caractères.");
   }
   r.modifie = new Date().toISOString();
   const auteur = session.via === "alix" ? (corps.notes_de === "visiteur" ? "visiteur" : "alix") : null;
