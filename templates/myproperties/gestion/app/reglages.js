@@ -26,7 +26,7 @@ Object.assign(A, {
     const groupe = (lab, k, val, opts, cls = "c2", multi = false) => `<div class="champ ${cls}"><span class="lab">${lab}</span>${choix(k, val, opts, multi)}</div>`;
     const nb = (x) => (x ? espaces(x) : ""), oui = [["oui", "Oui"], ["non", "Non"]], on = (b) => (b === true ? "oui" : b === false ? "non" : "");
     // L'essentiel d'abord (concept A, 22.11.2026) ; les autres colonnes de Greg derrière « Plus de critères ». Les notes
-    // restent visibles (Greg, 09.12.2026 : il y écrit de la part de qui vient le client).
+    // ne sont plus ici (étape 2 de l'espace Notes) : elles s'écrivent dans le panneau Notes de la fiche (notes-fiches.js).
     const P = " r-plus", titre = (t) => `<div class="c4 intertitre r-inter${P}">${t}</div>`;
     const date = (id, label, val, cls = "c1") => `<div class="champ ${cls}"><label for="${id}">${label}</label><input class="saisie" type="date" id="${id}" value="${esc(val || "")}"></div>`;
     S.rech.plus = false;
@@ -36,7 +36,6 @@ Object.assign(A, {
         ${groupe("Transaction", "trans", S.rech.trans, [["vente", "Achat"], ["location", "Location"]])}
         ${champP("r-communes", "Où", (c.communes || []).join(", "), "c1", "Cologny, Vandœuvres")}${champP("r-max", "Budget maximum", nb(c.budgetMax), "c1")}
         ${groupe("Type de bien", "types", S.rech.types, [["appartement", "Appartement"], ["villa", "Villa"], ["chalet", "Chalet"], ["terrain", "Terrain"], ["hotel", "Hôtel"], ["immeuble", "Immeuble"]], "c4", true)}
-        <div class="champ c4"><label for="r-notes">Notes</label><textarea class="saisie" id="r-notes" rows="2">${esc(r.notes || "")}</textarea></div>
         <div class="c4"><button type="button" class="lien-tout" data-a="r-plus" aria-expanded="false">Plus de critères</button></div>
         ${titre("Le client")}${champP("r-email", "E-mail", cl.email || "", "c2" + P)}
         ${groupe("Contact direct", "direct", on(S.rech.direct), oui, "c2" + P)}${champP("r-apporteur", "Sinon, qui l’a envoyé", cl.apporteur || "", "c2" + P)}
@@ -75,6 +74,7 @@ Object.assign(A, {
     const val = (id) => $("#" + id).value.trim(), n = (id) => +val(id).replace(/\D/g, "") || null, liste = (id) => val(id).split(",").map((s) => s.trim()).filter(Boolean);
     if (!val("r-nom")) return toast("Indiquez le nom du client.");
     const avant = RECHERCHES.find((x) => x.id === v), reno = S.rech.reno;
+    // Sans « notes » : le serveur garde la note de la fiche telle qu'elle est (le panneau Notes l'écrit).
     const corps = {
       client: { prenom: val("r-prenom"), nom: val("r-nom"), telephone: val("r-tel"), email: val("r-email"), direct: S.rech.direct, apporteur: S.rech.direct === true ? "" : val("r-apporteur") },
       criteres: { transaction: S.rech.trans, offMarket: S.rech.off, types: S.rech.types, communes: liste("r-communes"), quartiers: liste("r-quartiers"),
@@ -85,7 +85,6 @@ Object.assign(A, {
         delai: S.rech.delai, delaiAvant: S.rech.delai === "flexible" ? val("r-delai-avant") || null : null, piscineVoulue: S.rech.piscine, financement: S.rech.fin, indispensables: liste("r-indisp"), redhibitoires: liste("r-redhib"),
         periode: S.rech.trans === "location" ? (avant?.periode || (S.rech.devise === "AED" ? "an" : "mois")) : null },
       suivi: { statut: S.rech.statut, dernierContact: val("r-contact") || null, relance: val("r-relance") || null },
-      notes: val("r-notes"),
     };
     agir(() => API.enregistrerRecherche(v, corps), (brut) => {
       BROUILLON.effacer("contact:" + (v || "nouveau"));

@@ -183,20 +183,24 @@ cas("la liste rend les envois", (await appel("/api/gestion/clients")).corps.rech
 await appel(`/api/gestion/clients/recherches/${r.id}`, { methode: "DELETE" });
 cas("la recherche supprimée emporte ses envois", !D1.sqlite.prepare("SELECT 1 FROM envois WHERE recherche = ?").get(r.id));
 
-console.log("Les notes : Alix ajoute, la gestion remplace");
+console.log("La colonne notes : écrite par la note de la fiche seule");
 {
-  // Ce que le client a dit à Alix s'ajoute aux notes de Greg ; Greg, dans la gestion, les réécrit (Julien, 14.12.2026).
-  const greg = { Cookie: `mp_gestion=${await signer({ c: "gregory-lyonnet", exp: Math.floor(Date.now() / 1000) + 600 }, "s".repeat(40))}` };
-  const n = (await appel("/api/gestion/clients/recherches", { methode: "POST", entetes: greg, corps: { client: { nom: "N" }, notes: "Note de Greg" } })).corps.recherche;
-  const ajout = (await appel(`/api/gestion/clients/recherches/${n.id}`, { methode: "PUT", corps: { notes: "Veut un garage" } })).corps.recherche;
-  cas("Alix ajoute à la suite des notes de Greg", ajout.notes === "Note de Greg\nVeut un garage");
-  const redit = (await appel(`/api/gestion/clients/recherches/${n.id}`, { methode: "PUT", corps: { notes: "Veut un garage" } })).corps.recherche;
-  cas("Alix ne double pas un texte déjà là", redit.notes === "Note de Greg\nVeut un garage");
-  const plein = await appel(`/api/gestion/clients/recherches/${n.id}`, { methode: "PUT", corps: { notes: "x".repeat(1990) } });
-  cas("au-delà de 2 000 caractères, Alix est refusée et les notes de Greg restent entières", plein.status === 400 && /2 000/.test(plein.corps.erreur)
-    && (await appel("/api/gestion/clients")).corps.recherches.find((x) => x.id === n.id).notes === "Note de Greg\nVeut un garage");
-  const remplace = (await appel(`/api/gestion/clients/recherches/${n.id}`, { methode: "PUT", entetes: greg, corps: { notes: "Réécrite par Greg" } })).corps.recherche;
-  cas("la gestion remplace toujours les notes", remplace.notes === "Réécrite par Greg");
+  // Étape 2 de l'espace Notes : l'ancien champ passe dans la note de la fiche (gestion/notes-d1.mjs). La base des
+  // recherches ne l'écrit plus qu'à la reprise de R2 ; le comportement des routes (Alix, vieil onglet) est dans
+  // gestion/clients.mjs et ses tests.
+  const rd1 = await import(pathToFileURL(path.join(SITE, "gestion", "recherches-d1.mjs")));
+  const ligne = (id) => D1.sqlite.prepare("SELECT * FROM recherches WHERE id = ?").get(id);
+  const neuve = { id: "r00000000c1", courtier: "gregory-lyonnet", cree: "2026-12-14T10:00:00.000Z", modifie: "2026-12-14T10:00:00.000Z",
+    client: { nom: "Colonne", prenom: "", telephone: "", email: "", apporteur: "" },
+    criteres: { types: [], communes: [], quartiers: [], indispensables: [], redhibitoires: [], devise: "CHF" }, suivi: { statut: "active" }, notes: "Ne doit pas s'écrire" };
+  await rd1.creer(D1, neuve);
+  cas("creer() laisse les notes vides", ligne(neuve.id)?.notes === "" && ligne(neuve.id).nom === "Colonne");
+  D1.sqlite.prepare("UPDATE recherches SET notes = 'Copie de la note' WHERE id = ?").run(neuve.id);
+  await rd1.remplacer(D1, { ...neuve, client: { ...neuve.client, nom: "Colonne bis" }, notes: "Autre texte", modifie: "2026-12-14T11:00:00.000Z" });
+  cas("remplacer() réécrit les autres colonnes sans toucher aux notes", ligne(neuve.id).nom === "Colonne bis" && ligne(neuve.id).modifie === "2026-12-14T11:00:00.000Z"
+    && ligne(neuve.id).notes === "Copie de la note");
+  cas("la reprise de R2 garde les notes (inserer)", ligne("r0123456789")?.notes === "Ancienne");
+  await rd1.supprimer(D1, neuve.id);
 }
 
 console.log("Sans la base");

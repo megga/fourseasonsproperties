@@ -5,21 +5,25 @@ const API = (() => {
   let sha = "";
   const fin = () => { location.href = "/gestion/connexion"; throw new Error("Session expirée."); };
 
-  async function appeler(methode, chemin, corps, type) {
+  // garder : la requête survit à la fermeture de l'onglet (keepalive), pour l'envoi d'une note.
+  async function appeler(methode, chemin, corps, type, garder) {
     const brut = corps == null || corps instanceof FormData || type;
     const r = await fetch("/api/gestion" + chemin, {
       method: methode,
       headers: type ? { "Content-Type": type } : brut ? {} : { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: brut ? corps : JSON.stringify(corps),
+      keepalive: garder === true,
     });
     const reponse = await r.json().catch(() => ({}));
     if (r.status === 401) fin();
-    if (!r.ok) throw new Error(reponse.erreur || "L’enregistrement a échoué.");
+    // Le statut et la réponse suivent l'erreur : un 409 des notes porte la note à jour (gestion/notes.mjs).
+    if (!r.ok) throw Object.assign(new Error(reponse.erreur || "L’enregistrement a échoué."), { statut: r.status, reponse });
     if (reponse.sha) sha = reponse.sha;
     return reponse;
   }
   const bien = (slug) => "/annonces/" + encodeURIComponent(slug);
+  const note = (id) => "/notes/" + encodeURIComponent(id);
 
   return {
     async donnees() {
@@ -121,6 +125,19 @@ const API = (() => {
     biensPersonne: (id, biens) => appeler("PUT", "/personnes/" + encodeURIComponent(id), { biens }),
     regleBien: (id, slug, regle) => appeler("PUT", "/personnes/" + encodeURIComponent(id) + "/biens/" + encodeURIComponent(slug), { regle }),
     flous: (flous) => appeler("PUT", "/personnes/flous", { flous }),
+    // L'espace Notes (gestion/notes.mjs) : la liste, la corbeille, la relecture des changements, l'écriture, le rappel.
+    notes: () => appeler("GET", "/notes"),
+    notesCorbeille: () => appeler("GET", "/notes?corbeille=1"),
+    // Les notes liées à un bien ou à un client : le panneau Notes de sa fiche (notes-fiches.js).
+    notesDe: (genre, cible) => appeler("GET", "/notes?" + (genre === "bien" ? "bien=" : "client=") + encodeURIComponent(cible)),
+    notesDepuis: (rev) => appeler("GET", "/notes?depuis=" + encodeURIComponent(rev)),
+    creerNote: (corps, garder) => appeler("POST", "/notes", corps, undefined, garder),
+    modifierNote: (id, corps, garder) => appeler("PUT", note(id), corps, undefined, garder),
+    mettreNoteCorbeille: (id) => appeler("POST", note(id) + "/corbeille"),
+    restaurerNote: (id) => appeler("POST", note(id) + "/restaurer"),
+    effacerNote: (id) => appeler("DELETE", note(id)),
+    rappelNote: (id, quand) => appeler("PUT", note(id) + "/rappel", { quand }),
+    retirerRappelNote: (id) => appeler("DELETE", note(id) + "/rappel"),
   };
 })();
 

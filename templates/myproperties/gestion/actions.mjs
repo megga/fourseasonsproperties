@@ -49,6 +49,7 @@
 //   …/clients, …/annonces/<slug>/prive            recherches des clients, propriétaire et partage (gestion/clients.mjs)
 //   …/personnes                                   les accès nominatifs aux trois sites (gestion/personnes.mjs)
 //   …/partenaires                                 le carnet des partenaires de Greg (gestion/partenaires.mjs)
+//   …/notes                                       l'espace Notes de Greg (gestion/notes.mjs)
 //
 // Les mots de passe : Alix lit celui d'un bien privé, pour le courtier du bien
 // ou un admin, afin de le joindre au message à transférer à un client ; depuis
@@ -82,6 +83,8 @@ import { typeDeVideo, videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
 import { clientsRoute, oublierProprietaire, relevantDesClients } from "./clients.mjs";
 import { partenairesRoute, relevantDesPartenaires } from "./partenaires.mjs";
+import { notesRoute, relevantDesNotes } from "./notes.mjs";
+import { detacher } from "./notes-d1.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
 import { etatCommun, etatDe, lirePersonnes, ouvreParMotDePasse, personnesRoute, regleDuBien, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
@@ -126,6 +129,8 @@ export async function actions(request, env, route, config, session, github, atte
   if (relevantDesPieces(route)) return piecesRoute(request, env, route, config, session, github, traduire);
   // Les partenaires de Greg, à part des clients : dans la même base D1 que les recherches (gestion/partenaires.mjs).
   if (relevantDesPartenaires(route)) return partenairesRoute(request, env, route, session);
+  // Les notes de Greg, dans la même base D1 (gestion/notes.mjs).
+  if (relevantDesNotes(route)) return notesRoute(request, env, route, config, session, github, attendre);
   // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
   if (relevantDAlix(route)) return alixRoute(request, env, route, session);
   // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).
@@ -337,7 +342,7 @@ export async function actions(request, env, route, config, session, github, atte
     } catch (e) {
       console.error("effacer", slug, "cartes cachées", e.message);
     }
-    await effacerTraces(env, slug, site, effaces);
+    await effacerTraces(env, slug, site, effaces, titre);
     return json({ sha: r.sha, supprimee: slug, titre });
   }
 
@@ -728,13 +733,15 @@ async function accesRoute(request, env, route, config, session, github) {
   return json({ sha: r.sha, annonce: { ...annoncePublique(apres), ...(masquee ? { masquee: true } : {}) }, redeploiement: true });
 }
 
-/** Ce qui reste d'un bien effacé hors du dépôt : ses fichiers dans R2, son propriétaire, ses mots de passe. Après le
- *  commit, pour ne rien perdre si l'enregistrement échoue ; un reste qui ne s'efface pas n'arrête rien, il est noté. */
-async function effacerTraces(env, slug, site, fichiers) {
+/** Ce qui reste d'un bien effacé hors du dépôt : ses fichiers dans R2, son propriétaire, ses mots de passe, et les
+ *  liens des notes vers lui, détachés sous son titre (gestion/notes-d1.mjs). Après le commit, pour ne rien perdre si
+ *  l'enregistrement échoue ; un reste qui ne s'efface pas n'arrête rien, il est noté. */
+async function effacerTraces(env, slug, site, fichiers, titre) {
   const etapes = await Promise.allSettled([
     ...(env.PHOTOS ? fichiers.map((f) => env.PHOTOS.delete(f)) : []),
     oublierProprietaire(env, slug),
     oublierMotsDePasse(env, slug, site),
+    detacher(env, "bien", slug, titre),
   ]);
   for (const e of etapes) if (e.status === "rejected") console.error("effacer", slug, e.reason?.message || e.reason);
 }
