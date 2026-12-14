@@ -6,6 +6,9 @@
 // client sur chacun, dans « envois ». Les tables se créent au premier appel ; les recherches rangées jusqu'ici dans R2
 // (acces/clients.json, chiffré) y passent une fois, au même moment, et le fichier garde le privé des biens.
 //
+// La colonne « notes » (l'ancien champ Notes de la fiche) ne s'écrit plus que par la reprise de R2 et par la copie de la
+// note de la fiche (gestion/notes-d1.mjs, étape 2 de l'espace Notes) : creer() la laisse vide, remplacer() n'y touche pas.
+//
 // Importé par gestion/clients.mjs, qui garde les routes et les droits.
 
 import { slugActuel } from "./renommes.mjs";
@@ -146,13 +149,18 @@ export async function compter(db, courtier) {
   return (await db.prepare("SELECT COUNT(*) AS n FROM recherches WHERE courtier = ?").bind(courtier).first()).n;
 }
 
+/** Une recherche neuve, les notes vides : la note de la fiche les y recopie (gestion/notes-d1.mjs, ecrireFiche). */
 export async function creer(db, r) {
-  await inserer(db, r).run();
+  await inserer(db, { ...r, notes: "" }).run();
 }
 
+// Toutes les colonnes de Greg, sauf les notes.
+const SANS_NOTES = COLONNES.filter(([c]) => c !== "notes");
+
+/** Une recherche réécrite, sans toucher à ses notes. */
 export async function remplacer(db, r) {
-  const sets = ["modifie = ?", ...COLONNES.map(([c]) => `${c} = ?`)];
-  await db.prepare(`UPDATE recherches SET ${sets.join(", ")} WHERE id = ?`).bind(r.modifie, ...COLONNES.map(([, f]) => f(r) ?? null), r.id).run();
+  const sets = ["modifie = ?", ...SANS_NOTES.map(([c]) => `${c} = ?`)];
+  await db.prepare(`UPDATE recherches SET ${sets.join(", ")} WHERE id = ?`).bind(r.modifie, ...SANS_NOTES.map(([, f]) => f(r) ?? null), r.id).run();
 }
 
 export async function supprimer(db, id) {

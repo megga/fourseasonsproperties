@@ -14,6 +14,8 @@
     choix: null, ed: null, panneau: "", cal: null, mention: null,
     bac: false, confVider: false, plein: false, attente: false, ordre: [], cols: null,
     ouverte: null, feuille: "", ctx: null, precedente: "portefeuille",
+    // Venue d'une fiche (étape 2) : retour, la fiche où revenir { genre, cible, nom, y } ; cible, le filtre sur elle.
+    retour: null, cible: null,
   };
   // Exposé sous un autre nom : NOTES est déjà pris par les notes des fiches (app/brouillons.js).
   window.ESPACE_NOTES = NOTES;
@@ -42,7 +44,14 @@
   };
   const rappelDe = (n) => (n && n.rappel && n.rappel.le ? ts(n.rappel.le) : 0);
   const rappelDu = (n) => { const t = rappelDe(n); return !!t && t <= Date.now() && !n.rappel.fait_le; };
-  const alixCree = (n) => n.origine === "whatsapp_texte" || n.origine === "whatsapp_vocal";
+  // Échu et pas encore parti, ou parti et reçu (« envoye ») : le toucher le termine (« Rappel terminé »).
+  // En attente ou en échec, il reste jusqu'à « Retirer le rappel ».
+  const rappelEchu = (n) => rappelDu(n) || (!!rappelDe(n) && !!n.rappel.fait_le && n.rappel.etat === "envoye");
+  const ETATS_RAPPEL = { envoye: "Envoyé sur WhatsApp", en_attente: "Au prochain message", en_echec: "Non envoyé" };
+  // Le libellé du rappel d'une note : son état une fois parti dans WhatsApp, sinon son heure.
+  const libelleNote = (n) => (n.rappel && n.rappel.fait_le && ETATS_RAPPEL[n.rappel.etat]) || libelleRappel(rappelDe(n));
+  // Une note née de ce qu'un visiteur a dit de sa recherche passe par Alix sans être d'elle (gestion/clients.mjs).
+  const alixCree = (n) => n.auteur !== "visiteur" && (n.origine === "whatsapp_texte" || n.origine === "whatsapp_vocal");
   const origineAlix = (n) => (n.origine === "whatsapp_vocal" ? "Créée par Alix depuis un vocal WhatsApp" : "Créée par Alix depuis un message WhatsApp");
   const noteDe = (r) => (r && r.note ? r.note : r && r.id ? r : null);
   const CASE = /^\[( |x|X)?\]\s?/;
@@ -93,15 +102,22 @@
     const ed = NOTES.ed && NOTES.ed.id === n.id ? NOTES.ed : null;
     if (ed) {
       const t = ed.titre + "\n" + ed.corps, vus = new Set();
-      return ed.jetons.filter((j) => t.includes(j.aff) && !vus.has(j.genre + j.cible) && vus.add(j.genre + j.cible)).map((j) => ({ genre: j.genre, cible: j.cible, nom: j.aff.slice(1) }));
+      // Les liens de fiche (étape 2) restent pendant l'écriture : seules les mentions suivent le texte.
+      const fiche = [...(n.liens || []).filter((l) => l.par === "fiche" && !l.detache_le), ...(ed.liens || [])]
+        .filter((l) => !vus.has(l.genre + l.cible) && vus.add(l.genre + l.cible)).map((l) => ({ genre: l.genre, cible: l.cible, nom: nomDe(l.genre, l.cible, n) }));
+      return fiche.concat(ed.jetons.filter((j) => t.includes(j.aff) && !vus.has(j.genre + j.cible) && vus.add(j.genre + j.cible)).map((j) => ({ genre: j.genre, cible: j.cible, nom: j.aff.slice(1) })));
     }
     return (n.liens || []).filter((l) => !l.detache_le).map((l) => ({ genre: l.genre, cible: l.cible, nom: nomDe(l.genre, l.cible, n) }));
   }
 
   /* Le titre et les lignes : la première ligne du texte est le titre. */
+  // La note de la fiche d'un client (fiche_de, étape 2) s'intitule « Notes de la fiche » : tout son texte est le corps.
+  // decal : le rang, dans le texte, de la première ligne du corps (pour cocher une case).
+  const TITRE_FICHE = "Notes de la fiche";
   function decouper(n) {
     const lignes = lisible(n.texte, n).split("\n");
-    return { titre: (lignes[0] || "").trim(), lignes: lignes.slice(1), brutes: String(n.texte || "").split("\n") };
+    if (n.fiche_de) return { titre: TITRE_FICHE, lignes: String(n.texte || "").trim() ? lignes : [], brutes: String(n.texte || "").split("\n"), decal: 0, fiche: true };
+    return { titre: (lignes[0] || "").trim(), lignes: lignes.slice(1), brutes: String(n.texte || "").split("\n"), decal: 1 };
   }
   const titreDe = (n) => decouper(n).titre || "Sans titre";
 
@@ -136,8 +152,10 @@
 
   // La relecture : chaque seconde tant que l'écran Notes est visible, et tout de suite au retour sur la page.
   let enVol = false;
+  // Une fiche avec son panneau Notes (app/notes-fiches.js) relit aussi, tant qu'elle est visible (plan, section 5).
   function sonder() {
-    if (S.vue !== "notes" || document.visibilityState !== "visible" || enVol) return;
+    const ici = S.vue === "notes" || (window.panneauNotesVisible && panneauNotesVisible());
+    if (!ici || document.visibilityState !== "visible" || enVol) return;
     if (!NOTES.charge) return charger();
     enVol = true;
     API.notesDepuis(NOTES.rev).then((r) => {
@@ -145,9 +163,10 @@
       // Une suppression définitive avance la séquence sans laisser de note : une rev rendue au-delà de la plus grande
       // rev reçue (et de celle qu'on connaît) fait tout relire.
       const plusGrande = Math.max(connue, ...arrivees.map((n) => n.rev || 0));
-      if ((r.rev || 0) > plusGrande) return charger(true);
+      if ((r.rev || 0) > plusGrande) { if (window.notesARelire) notesARelire(); return charger(true); }
       // Les écritures de cet écran reviennent ici déjà connues : rien à redessiner pour elles.
       const nouvelles = arrivees.filter(integrer).length;
+      if (window.notesArrivees) notesArrivees(arrivees);
       NOTES.rev = plusGrande;
       if (nouvelles) redessiner();
     }).catch(() => {}).finally(() => { enVol = false; });
@@ -158,6 +177,7 @@
   /* L'écriture */
   let attenteEnvoi = null, file = Promise.resolve();
   const composer = (ed) => {
+    if (ed.fiche) return versMarqueurs(ed.corps.replace(/\s+$/, ""), ed.jetons).trim();
     const titre = ed.titre.replace(/\s*\n\s*/g, " ").trim(), corps = ed.corps.replace(/\s+$/, "");
     // Le serveur rend le texte sans blanc autour : la comparaison avec ce qu'il a se fait de même.
     return versMarqueurs(titre ? titre + (corps.trim() ? "\n" + corps : "") : corps, ed.jetons).trim();
@@ -168,7 +188,9 @@
     const n = id === "neuve" ? { id: "neuve", texte: "", liens: [], ajouts: [], origine: "gestion", modifie_le: new Date().toISOString(), version: 0 } : note(id);
     if (!n) return;
     const d = decouper(n), corps = d.lignes.join("\n");
-    NOTES.ed = { id, version: n.version, base: n.texte || "", titre: d.titre, corps, jetons: jetonsDe(n.texte, n), conflit: null, cle: id === "neuve" ? "g" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random()) : "", brouillon: id === "neuve" ? n : null, champ: champ || "texte", lecture: false };
+    NOTES.ed = { id, version: n.version, base: n.texte || "", titre: d.titre, corps, fiche: !!d.fiche, jetons: jetonsDe(n.texte, n), conflit: null,
+      // Une note neuve écrite sur l'espace filtré d'une fiche est liée à cette fiche.
+      liens: id === "neuve" && NOTES.cible ? [{ genre: NOTES.cible.genre, cible: NOTES.cible.cible }] : null, cle: id === "neuve" ? "g" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random()) : "", brouillon: id === "neuve" ? n : null, champ: champ || "texte", lecture: false };
     NOTES.choix = id; NOTES.panneau = ""; NOTES.mention = null;
   }
   // Fin de l'écriture : le texte part (s'il a changé), l'écran reprend ce qui est arrivé entre-temps.
@@ -189,7 +211,7 @@
       const texte = composer(ed);
       if (ed.id === "neuve") {
         if (!texte.trim()) return;
-        const n = noteDe(await API.creerNote({ texte, cle: ed.cle }, garder));
+        const n = noteDe(await API.creerNote({ texte, cle: ed.cle, ...(ed.liens ? { liens: ed.liens } : {}) }, garder));
         if (!n) return;
         ed.id = n.id; ed.version = n.version; ed.base = n.texte; ed.brouillon = null;
         if (NOTES.choix === "neuve") NOTES.choix = n.id;
@@ -357,10 +379,15 @@
 
   /* Ce qui est commun aux deux écrans : les filtres, la recherche, les puces, le corps d'une note. */
   const FILTRES = [["rappel", "Avec rappel"], ["bien", "Biens"], ["client", "Clients"]];
+  // Liée à une fiche : un lien actif vers elle (comme ?bien= et ?client= du serveur), ou la note en cours d'écriture.
+  const lieeA = (n, c) => (n.liens || []).some((l) => !l.detache_le && l.genre === c.genre && l.cible === c.cible) || !!(NOTES.ed && NOTES.ed.id === n.id);
+  // Les notes que l'écran compte : celles de la fiche quand il est filtré sur elle, toutes sinon (sous-titre, puces, bas).
+  const comptees = () => (NOTES.cible ? NOTES.liste.filter((x) => lieeA(x, NOTES.cible)) : NOTES.liste);
+  const sousFiltre = () => { const n = comptees().length; return `Filtré sur ${esc(NOTES.cible.nom)}, ${n} ${n > 1 ? "notes" : "note"}`; };
   const dansFiltre = (n, f) => (f === "rappel" ? !!rappelDe(n) : liensDe(n).some((l) => l.genre === f));
   function visibles() {
     const q = sansAccent(NOTES.q.trim());
-    return NOTES.liste.filter((n) => (!NOTES.filtre || dansFiltre(n, NOTES.filtre))
+    return NOTES.liste.filter((n) => (!NOTES.cible || lieeA(n, NOTES.cible)) && (!NOTES.filtre || dansFiltre(n, NOTES.filtre))
       && (!q || sansAccent([lisible(n.texte, n), ...(n.ajouts || []).map((a) => a.texte), ...liensDe(n).map((l) => l.nom)].join(" ")).includes(q)));
   }
   // L'ordre : épinglées, puis la plus récemment modifiée. Pendant qu'une note est choisie ou s'écrit, rien ne change de
@@ -392,7 +419,7 @@
     const liens = liensDe(n).slice(0, tel && !grand ? 2 : 99);
     const marque = tel && !grand ? alixCree(n) || (n.ajouts || []).length : alixCree(n);
     const h = [
-      r ? `<button type="button" class="${cls} n-p-rappel${du ? " du" : ""}" data-a="n-rappel" data-v="${n.id}">${IC.cloche(grand ? 13 : tel ? 11 : 13)}${esc(libelleRappel(r))}</button>` : "",
+      r ? `<button type="button" class="${cls} n-p-rappel${du ? " du" : ""}" data-a="n-rappel" data-v="${n.id}">${IC.cloche(grand ? 13 : tel ? 11 : 13)}${esc(libelleNote(n))}</button>` : "",
       ...liens.map((l) => `<button type="button" class="${cls}" title="Ouvrir la fiche" data-a="n-fiche" data-v="${l.genre}|${esc(l.cible)}"><span class="n-puce-nom">${esc(l.nom)}</span></button>`),
       marque ? `<button type="button" class="${cls} n-p-alix"${alixCree(n) ? ` title="${esc(origineAlix(n))}"` : ""} data-a="n-alix" data-v="${n.id}">${IC.coche(grand ? 13 : tel ? 11 : 13)}Alix</button>` : "",
     ].join("");
@@ -412,8 +439,8 @@
   function carteBureau(n) {
     const ed = NOTES.ed && NOTES.ed.id === n.id ? NOTES.ed : null, choisie = NOTES.choix === n.id, du = rappelDu(n), d = decouper(n);
     const corps = ed ? `<textarea class="n-texte-champ" id="n-texte" rows="2" aria-label="Contenu de la note" placeholder="${AIDE}">${esc(ed.corps)}</textarea>`
-      : `<div class="n-corps">${d.lignes.map((l, i) => ligneHtml(n.id, l, i + 1)).join("")}</div>`;
-    const titre = ed ? `<input class="n-titre-champ" id="n-titre" aria-label="Titre de la note" placeholder="Sans titre" value="${esc(ed.titre)}" autocomplete="off">`
+      : `<div class="n-corps">${d.lignes.map((l, i) => ligneHtml(n.id, l, i + d.decal)).join("")}</div>`;
+    const titre = ed ? `<input class="n-titre-champ" id="n-titre" aria-label="Titre de la note" placeholder="Sans titre" value="${esc(ed.titre)}" autocomplete="off"${ed.fiche ? " readonly" : ""}>`
       : `<div class="n-titre${d.titre ? "" : " vide"}">${esc(d.titre || "Sans titre")}</div>`;
     const barre = choisie && !NOTES.mention ? `<div class="n-outils" role="toolbar" aria-label="Outils de la note">
         <button type="button" class="n-ic" data-a="n-ajouter-case" data-v="${n.id}" aria-label="Ajouter une case à cocher" title="Case à cocher">${IC.cases()}</button>
@@ -428,7 +455,7 @@
       <div class="n-date">${esc(quand(ts(n.modifie_le)))}</div></div>`;
   }
   function filtresHtml(tel) {
-    const nb = (f) => NOTES.liste.filter((n) => dansFiltre(n, f)).length;
+    const nb = (f) => comptees().filter((n) => dansFiltre(n, f)).length;
     const chips = FILTRES.filter(([k]) => tel || nb(k) || NOTES.filtre === k).map(([k, nom]) => `<button type="button" class="${tel ? "n-chip" : "n-filtre"}${NOTES.filtre === k ? " on" : ""}" data-a="n-filtre" data-v="${k}" aria-pressed="${NOTES.filtre === k}">${nom}<span class="nb num">${nb(k)}</span></button>`).join("");
     return chips + (!tel && NOTES.filtre ? `<button type="button" class="n-filtre n-tout" data-a="n-filtre" data-v="">Tout afficher</button>` : "");
   }
@@ -454,7 +481,7 @@
         ${choixRappel().map(([nom, q], i) => `<button type="button" class="n-ligne-m" data-a="n-rappel-choix" data-v="${i}">${nom}<span class="fin">${q}</span></button>`).join("")}
         <div class="n-trait"></div>
         <button type="button" class="n-ligne-m" data-a="n-cal">${IC.calendrier()}Choisir une date<span class="fin">${IC.chevron}</span></button>
-        ${r ? `<button type="button" class="n-ligne-m rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleRappel(r))}</span></button>` : ""}</div>`;
+        ${r ? `<button type="button" class="n-ligne-m rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleNote(n))}</span></button>` : ""}</div>`;
     }
     if (NOTES.panneau === "cal") return `<div class="n-pop large" role="dialog" aria-label="Rappel" data-pour="${id}"><div class="n-pop-retour"><button type="button" class="n-ic" data-a="n-panneau" data-v="rappel" aria-label="Retour">${svg('<path d="m15 18-6-6 6-6"/>', 16, 2.2)}</button><span>Date et heure</span></div>${calendrier(false)}</div>`;
     if (NOTES.panneau === "plus") return `<div class="n-pop" role="dialog" aria-label="Options" data-pour="${id}">
@@ -484,8 +511,8 @@
       <div class="n-calque" id="n-calque">${calqueBureau()}</div>`;
   }
   const pageBureau = () => `<div class="n-bureau">
-    <div class="n-barre"><input type="search" id="n-q" class="n-q" aria-label="Rechercher dans les notes" placeholder="Rechercher dans les notes" value="${esc(NOTES.q)}" autocomplete="off">
-      <div class="n-espace"></div>
+    <div class="n-barre">${NOTES.retour ? `<button type="button" class="n-retour-fiche" data-a="n-retour-fiche">← ${esc(NOTES.retour.nom)}</button>` : ""}<input type="search" id="n-q" class="n-q" aria-label="Rechercher dans les notes" placeholder="Rechercher dans les notes" value="${esc(NOTES.q)}" autocomplete="off">
+      ${NOTES.cible ? `<span class="n-sous-fiche" id="n-sous-fiche">${sousFiltre()}</span>` : ""}<div class="n-espace"></div>
       <button type="button" class="n-icone-b" data-a="n-plein" aria-label="${NOTES.plein ? "Afficher le menu" : "Plein écran"}" title="${NOTES.plein ? "Afficher le menu" : "Plein écran"}" aria-pressed="${NOTES.plein}">${IC.plein(NOTES.plein)}</button>
       <button type="button" class="btn n-nouvelle" data-a="n-nouvelle">${IC.nouvelle}Nouvelle note</button></div>
     <div class="n-zone" id="n-zone">${zoneBureau()}</div></div>`;
@@ -497,7 +524,7 @@
     return `<div class="n-carte-t${du ? " sonne" : ""}${NOTES.ctx === n.id ? " souleve" : ""}" data-carte="${n.id}">
       <button type="button" class="n-ouvrir" data-a="n-ouvrir" data-v="${n.id}" aria-label="Ouvrir la note ${esc(titreDe(n))}"></button>
       <div class="n-int"><div class="n-tete"><div class="n-titre${d.titre ? "" : " vide"}">${esc(d.titre || "Sans titre")}</div>${n.epinglee_le ? `<span class="n-epingle" role="img" aria-label="Épinglée">${svg(P_EPINGLE, 13, 2, true)}</span>` : ""}</div>
-        <div class="n-corps">${d.lignes.slice(0, 6).map((l, i) => ligneHtml(n.id, l, i + 1, true)).join("")}</div>
+        <div class="n-corps">${d.lignes.slice(0, 6).map((l, i) => ligneHtml(n.id, l, i + d.decal, true)).join("")}</div>
         ${pucesHtml(n, true)}<div class="n-date">${esc(quand(ts(n.modifie_le)))}</div></div></div>`;
   }
   function sectionsTel() {
@@ -511,13 +538,13 @@
       + (autres.length ? `<div class="n-section">${ep.length ? '<div class="n-titre-s">Notes</div>' : ""}${grille(autres)}</div>` : "");
   }
   const pageTel = () => `<div class="n-tel">
-    <div class="n-haut"><button type="button" class="n-btn-t" data-a="n-gestion">${IC.retour}<span>Gestion</span></button><div class="n-petit-titre">Notes</div></div>
-    <h1 class="n-grand-titre">Notes</h1>
+    <div class="n-haut">${NOTES.retour ? `<button type="button" class="n-btn-t n-btn-fiche" data-a="n-retour-fiche">${IC.retour}<span>${esc(NOTES.retour.nom)}</span></button>` : `<button type="button" class="n-btn-t" data-a="n-gestion">${IC.retour}<span>Gestion</span></button>`}<div class="n-petit-titre">Notes</div></div>
+    <h1 class="n-grand-titre">Notes</h1>${NOTES.cible ? `<div class="n-sous-fiche-t" id="n-sous-fiche">${sousFiltre()}</div>` : ""}
     <label class="n-cherche">${IC.loupe}<input type="search" id="n-q" aria-label="Rechercher dans les notes" placeholder="Rechercher dans les notes" value="${esc(NOTES.q)}" autocomplete="off"></label>
     <div class="n-chips">${filtresHtml(true)}</div>
     <div id="n-sections">${sectionsTel()}</div>
     <div class="n-bas"><button type="button" class="n-btn-t sombre" data-a="n-bac" aria-label="Corbeille, ${NOTES.corbeille.length} note(s)">${IC.corbeille(21)}${NOTES.corbeille.length ? `<span class="n-nb-bac num">${NOTES.corbeille.length}</span>` : ""}</button>
-      <span class="n-compte">${NOTES.charge ? NOTES.liste.length + (NOTES.liste.length > 1 ? " notes" : " note") : ""}</span>
+      <span class="n-compte">${NOTES.charge ? comptees().length + (comptees().length > 1 ? " notes" : " note") : ""}</span>
       <button type="button" class="n-btn-t sombre" data-a="n-nouvelle" aria-label="Nouvelle note">${IC.ecrire}</button></div></div>`;
 
   // La note ouverte et les feuilles de l'iPhone vivent hors de #vue : la liste peut se redessiner dessous.
@@ -526,14 +553,14 @@
     const id = NOTES.ouverte, ed = NOTES.ed && NOTES.ed.id === id ? NOTES.ed : null, n = note(id);
     if (!n || !ed) return "";
     const d = decouper(n);
-    const corps = ed.lecture ? `<div class="n-page-lecture"><button type="button" class="n-page-editer" data-a="n-editer" aria-label="Modifier le texte"></button><div class="n-page-lignes">${d.lignes.length ? d.lignes.map((l, i) => ligneHtml(n.id, l, i + 1, false)).join("") : '<div class="n-ligne vide">Écrire ici</div>'}</div></div>`
+    const corps = ed.lecture ? `<div class="n-page-lecture"><button type="button" class="n-page-editer" data-a="n-editer" aria-label="Modifier le texte"></button><div class="n-page-lignes">${d.lignes.length ? d.lignes.map((l, i) => ligneHtml(n.id, l, i + d.decal, false)).join("") : '<div class="n-ligne vide">Écrire ici</div>'}</div></div>`
       : `<textarea class="n-page-texte" id="n-texte" aria-label="Contenu de la note" placeholder="${ed.champ === "titre" ? "Écrire ici" : AIDE}">${esc(ed.corps)}</textarea>`;
     return `<div class="n-page" role="dialog" aria-label="${esc(titreDe(n))}">
-      <div class="n-page-haut"><button type="button" class="n-btn-t" data-a="n-fermer">${IC.retour}<span>Notes</span></button><div class="n-espace"></div>
+      <div class="n-page-haut"><button type="button" class="n-btn-t n-btn-fiche" data-a="n-fermer">${IC.retour}<span>${NOTES.retour ? esc(NOTES.retour.nom) : "Notes"}</span></button><div class="n-espace"></div>
         <button type="button" class="n-btn-t n-sans-clavier" data-a="n-menu" aria-label="Plus d’options" aria-expanded="${NOTES.feuille === "menu"}">${IC.options}</button>
         <button type="button" class="n-btn-t n-avec-clavier fort" data-a="n-ok">OK</button></div>
       <div class="n-page-defile">
-        <input class="n-page-titre" id="n-titre" aria-label="Titre de la note" placeholder="Sans titre" value="${esc(ed.titre)}" autocomplete="off">
+        <input class="n-page-titre" id="n-titre" aria-label="Titre de la note" placeholder="Sans titre" value="${esc(ed.titre)}" autocomplete="off"${ed.fiche ? " readonly" : ""}>
         <div class="n-page-date">Modifiée le ${esc(quand(ts(n.modifie_le)))}</div>
         <div class="n-puces-place">${pucesHtml(n, true, true)}</div>
         ${corps}${ajoutsHtml(n)}<div class="n-conflit-place">${conflitHtml(ed)}</div>
@@ -547,7 +574,7 @@
   const menuNote = (n, ctx) => `<button type="button" class="n-menu-fond${ctx ? " flou" : ""}" data-a="n-menu-fermer" aria-label="Fermer le menu"></button>
     <div class="n-menu" role="menu"${ctx ? ` style="${ctx}"` : ""}>
       <button type="button" class="n-item" role="menuitem" data-a="n-epingler" data-v="${n.id}"><span>${n.epinglee_le ? "Désépingler" : "Épingler"}</span>${ctx ? svg(P_EPINGLE, 18, 2) : ""}</button>
-      <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="rappel"><span>Rappel</span>${rappelDe(n) ? `<span class="fin">${esc(libelleRappel(rappelDe(n)))}</span>` : ctx ? svg(P_CLOCHE, 18, 2) : ""}</button>
+      <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="rappel"><span>Rappel</span>${rappelDe(n) ? `<span class="fin">${esc(libelleNote(n))}</span>` : ctx ? svg(P_CLOCHE, 18, 2) : ""}</button>
       <button type="button" class="n-item" role="menuitem" data-a="n-dupliquer" data-v="${n.id}"><span>Dupliquer</span>${ctx ? svg(P_DUPLIQUER, 18, 2) : ""}</button>
       <div class="n-sep"></div>
       <button type="button" class="n-item rouge" role="menuitem" data-a="n-supprimer" data-v="${n.id}"><span>Supprimer</span>${ctx ? IC.corbeille(18) : ""}</button></div>`;
@@ -565,7 +592,7 @@
       titre = "Me rappeler";
       corps = `<div class="n-f-liste">${choixRappel().map(([nom, q], i) => `<button type="button" class="n-ligne-f" data-a="n-rappel-choix" data-v="${i}">${nom}<span class="fin">${q}</span></button>`).join("")}
         <button type="button" class="n-ligne-f" data-a="n-cal">${IC.calendrier(19)}Choisir une date<span class="fin">${IC.petitChevron}</span></button>
-        ${r ? `<button type="button" class="n-ligne-f rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleRappel(r))}</span></button>` : ""}</div>`;
+        ${r ? `<button type="button" class="n-ligne-f rouge" data-a="n-rappel-retirer">Retirer le rappel<span class="fin">${esc(libelleNote(n))}</span></button>` : ""}</div>`;
     } else if (f === "cal" && n) {
       titre = "Date et heure";
       gauche = `<button type="button" class="n-btn-t" data-a="n-feuille" data-v="rappel" aria-label="Retour">${svg('<path d="m15 18-6-6 6-6"/>', 20, 2.2)}</button>`;
@@ -602,6 +629,7 @@
   function redessiner() {
     rendreNav();
     if (S.vue !== "notes") return;
+    const sf = $("#n-sous-fiche"); if (sf && NOTES.cible) sf.innerHTML = sousFiltre();
     if (telephone()) {
       const s = $("#n-sections");
       if (!s) return;
@@ -697,6 +725,7 @@
     if (!ici) {
       if (NOTES.ed) terminer(true);
       NOTES.choix = null; NOTES.panneau = ""; NOTES.ouverte = null; NOTES.feuille = ""; NOTES.ctx = null; NOTES.bac = false;
+      NOTES.retour = null; NOTES.cible = null;
       const r = document.getElementById("n-tel-calque"); if (r) r.innerHTML = "";
       cacherToastN();
       return;
@@ -860,6 +889,45 @@
     if (dx < -90) A["n-effacer"](id); else if (dx > 90) A["n-remettre"](id);
   });
 
+  /* L'aller-retour avec une fiche (étape 2, maquette « Aller-retour entre la fiche et l'espace Notes ») : une carte du
+     panneau ouvre sa note, « Voir les … notes » ouvre l'espace filtré sur la fiche ; « ← Nom » y ramène, au même endroit. */
+  window.notesDepuisFiche = (fiche, id, n) => {
+    terminer(true);
+    const plan = $("#plan");
+    NOTES.retour = { ...fiche, y: plan ? plan.scrollTop : 0 };
+    NOTES.cible = id ? null : { genre: fiche.genre, cible: fiche.cible, nom: fiche.nom };
+    NOTES.q = ""; NOTES.filtre = ""; NOTES.choix = null; NOTES.panneau = ""; NOTES.bac = false; NOTES.ouverte = null; NOTES.feuille = "";
+    if (n) integrer(n);
+    if (id && !telephone()) NOTES.choix = id;
+    A.aller("notes");
+    if (!id) return;
+    if (telephone()) {
+      if (!note(id)) return;
+      commencer(id); NOTES.ouverte = id; NOTES.ed.lecture = true;
+      rendreCalqueTel();
+      anim("#n-tel-calque .n-page", { x: ["100%", "0%"] }, { duration: 0.42, ease: [0.32, 0.72, 0, 1] });
+      return;
+    }
+    // Au bureau : la note choisie au milieu de la toile, un halo l'accueille.
+    const c = document.querySelector(`.n-carte[data-carte="${id}"]`);
+    if (!c) return;
+    c.scrollIntoView({ block: "center", inline: "center" });
+    c.classList.add("n-accueil");
+    c.addEventListener("animationend", () => c.classList.remove("n-accueil"), { once: true });
+    c.focus({ preventScroll: true });
+    placerCalque();
+  };
+  function retourFiche() {
+    const r = NOTES.retour;
+    if (!r) return;
+    terminer(true);
+    NOTES.ouverte = null; NOTES.feuille = "";
+    if (r.genre === "bien" && bienDe(r.cible)) A.ouvrir(r.cible);
+    else if (r.genre === "client" && RECHERCHES.some((x) => x.id === r.cible)) { S.ouverte = r.cible; A.aller("recherches"); }
+    else A.aller("portefeuille");
+    const plan = $("#plan"); if (plan) plan.scrollTop = r.y || 0;
+  }
+
   /* Les gestes */
   const ouvrirFiche = (v) => {
     const [genre, cible] = v.split("|");
@@ -885,7 +953,7 @@
       if (e && e.target.closest("input, textarea, a")) return;
       if (NOTES.ed && NOTES.ed.id === id) return;
       const n = note(id);
-      if (n && rappelDu(n)) finirRappel(id);
+      if (n && rappelEchu(n)) finirRappel(id);
       if (NOTES.choix === id && !NOTES.ed) return;
       if (NOTES.ed) terminer(true);
       NOTES.choix = id; NOTES.panneau = ""; NOTES.bac = false;
@@ -893,7 +961,7 @@
     },
     "n-editer-carte": (id) => { if (!note(id)) return; commencer(id); redessiner(); focusEditeur(); },
     "n-panneau": (v) => {
-      if (v === "rappel" && NOTES.choix) { const n = note(NOTES.choix); if (n && rappelDu(n) && NOTES.panneau !== "cal") return finirRappel(NOTES.choix); }
+      if (v === "rappel" && NOTES.choix) { const n = note(NOTES.choix); if (n && rappelEchu(n) && NOTES.panneau !== "cal") return finirRappel(NOTES.choix); }
       NOTES.panneau = NOTES.panneau === v ? "" : v; NOTES.mention = null;
       if (NOTES.ed) { majCalque(); const c = document.querySelector(`[data-carte="${NOTES.choix}"] .n-outils`); if (c) c.querySelectorAll(".n-ic[aria-expanded]").forEach((b) => { const on = b.dataset.v === "rappel" ? NOTES.panneau === "rappel" || NOTES.panneau === "cal" : NOTES.panneau === b.dataset.v; b.classList.toggle("actif", on); b.setAttribute("aria-expanded", on); }); }
       else redessiner();
@@ -904,7 +972,7 @@
     "n-ajouter-case": (id) => ajouterCase(id === "neuve" && NOTES.ed ? NOTES.ed.id : id),
     "n-rappel": (id) => {
       const n = note(id);
-      if (n && rappelDu(n)) return finirRappel(id);
+      if (n && rappelEchu(n)) return finirRappel(id);
       if (telephone()) { NOTES.feuille = "rappel"; if (!NOTES.ouverte) NOTES.ctx = id; rendreCalqueTel(); return; }
       NOTES.choix = id; NOTES.panneau = "rappel"; if (NOTES.ed && NOTES.ed.id !== id) terminer(true);
       NOTES.ed ? majCalque() : redessiner();
@@ -965,6 +1033,7 @@
     "n-effacer": (id) => geste(async () => { await API.effacerNote(id); retirer(id); }).then(() => telephone() && rendreCalqueTel()),
     "n-mention": (i) => insererMention(+i),
     "n-fiche": (v) => ouvrirFiche(v),
+    "n-retour-fiche": () => retourFiche(),
     "n-alix": (id) => { const n = note(id); if (n && alixCree(n)) toastN(origineAlix(n)); },
     "n-toast-annuler": () => { const f = annulerN; cacherToastN(); if (f) f(); },
     // L'iPhone
@@ -972,7 +1041,7 @@
     "n-ouvrir": (id) => {
       if (appuiN && appuiN.fait) { appuiN = null; return; }
       const n = note(id); if (!n) return;
-      if (rappelDu(n)) finirRappel(id);
+      if (rappelEchu(n)) finirRappel(id);
       commencer(id); NOTES.ouverte = id; NOTES.ed.lecture = true;
       rendreCalqueTel();
       anim("#n-tel-calque .n-page", { x: ["100%", "0%"] }, { duration: 0.42, ease: [0.32, 0.72, 0, 1] });
@@ -982,13 +1051,14 @@
     "n-fermer": () => {
       const page = $("#n-tel-calque .n-page");
       terminer(true); NOTES.ouverte = null; NOTES.feuille = "";
-      const fin = () => { rendreCalqueTel(); redessiner(); };
+      // Venue d'une fiche : le retour y ramène (maquette « Aller-retour entre la fiche et l'espace Notes »).
+      const fin = NOTES.retour ? () => { rendreCalqueTel(); retourFiche(); } : () => { rendreCalqueTel(); redessiner(); };
       const a = page && anim(page, { x: ["0%", "100%"] }, { duration: 0.32, ease: [0.4, 0, 1, 1] }, true);
       if (a && a.then) a.then(fin); else fin();
     },
     "n-menu": () => { NOTES.feuille = NOTES.feuille === "menu" ? "" : "menu"; rendreCalqueTel(); },
     "n-menu-fermer": () => { NOTES.feuille = ""; NOTES.ctx = null; redessiner(); rendreCalqueTel(); },
-    "n-feuille": (v) => { if (v === "rappel") { const id = NOTES.ouverte || NOTES.ctx, n = note(id); if (n && rappelDu(n)) { NOTES.feuille = ""; NOTES.ctx = null; rendreCalqueTel(); return finirRappel(id); } } NOTES.feuille = v; rendreCalqueTel(); },
+    "n-feuille": (v) => { if (v === "rappel") { const id = NOTES.ouverte || NOTES.ctx, n = note(id); if (n && rappelEchu(n)) { NOTES.feuille = ""; NOTES.ctx = null; rendreCalqueTel(); return finirRappel(id); } } NOTES.feuille = v; rendreCalqueTel(); },
     "n-feuille-fermer": () => { NOTES.feuille = ""; NOTES.ctx = null; NOTES.confVider = false; rendreCalqueTel(); redessiner(); },
     "n-arobase": () => {
       const ed = NOTES.ed; if (!ed) return;
@@ -1000,6 +1070,9 @@
       ed.corps = t.value; verifierMention(t); ajuster(t);
     },
   });
+
+  // Les outils que partage le panneau Notes des fiches (app/notes-fiches.js).
+  window.OUTILS_NOTES = { decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, rappelEchu, libelleRappel, libelleNote, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
 
   // Les notes se lisent dès l'arrivée : le menu montre leur nombre, et le point d'un rappel échu.
   charger();

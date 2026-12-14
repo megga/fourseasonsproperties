@@ -130,7 +130,7 @@ export async function actions(request, env, route, config, session, github, atte
   // Les partenaires de Greg, à part des clients : dans la même base D1 que les recherches (gestion/partenaires.mjs).
   if (relevantDesPartenaires(route)) return partenairesRoute(request, env, route, session);
   // Les notes de Greg, dans la même base D1 (gestion/notes.mjs).
-  if (relevantDesNotes(route)) return notesRoute(request, env, route, config, session, github);
+  if (relevantDesNotes(route)) return notesRoute(request, env, route, config, session, github, attendre);
   // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
   if (relevantDAlix(route)) return alixRoute(request, env, route, session);
   // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).

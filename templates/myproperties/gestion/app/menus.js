@@ -21,8 +21,10 @@ function rendre() {
   else if (liste !== cleListe) anim(elements(), { opacity: [0, 1], y: [14, 0], scale: [0.985, 1] }, { ...DOUX, delay: echelonne(0.025) });
   clePage = page; cleListe = liste;
   rejouerFondu();
-  // Les notes d'une fiche de client ou de partenaire : suivies en brouillon, enregistrées seules (brouillons.js).
+  // Les notes d'une fiche de partenaire : suivies en brouillon, enregistrées seules (brouillons.js). Celles d'un bien et
+  // d'un client : le panneau Notes (notes-fiches.js).
   suivreNotesFiche();
+  apresRendreNotesFiche();
 }
 /* Les menus déroulants dessinés : le <select> reste caché et garde la valeur, un bouton l'affiche, un menu l'ouvre. */
 const libelleSelect = (sel) => (sel.selectedOptions[0] || sel.options[0] || {}).textContent || "";

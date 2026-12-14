@@ -13,6 +13,12 @@
 // - on compte par RETURNING, jamais par meta.changes, que D1 gonfle des lignes supprimées en cascade ;
 // - pas plus de 100 valeurs liées par instruction : une longue liste se découpe dans le même batch.
 //
+// La note de la fiche (contrat de l'étape 2) : l'ancien champ Notes d'une recherche (recherches.notes) devient une note
+// épinglée, id « f » + id de la recherche, fiche_de = la recherche, liée au client par la fiche. Une reprise unique la
+// crée au premier appel ; tant que dure la double écriture, chaque écriture qui change son texte ou son état recopie,
+// dans le même batch, ce que la fiche montrerait dans recherches.notes : son texte hors de la corbeille, '' sinon.
+// Aucune autre note n'écrit dans recherches (la table peut manquer). ecartsFiche() rend les recherches en écart.
+//
 // Importé par gestion/notes.mjs, qui garde les routes et les droits ; detacher() par gestion/clients.mjs et
 // gestion/actions.mjs, quand une recherche ou un bien est supprimé.
 
@@ -69,22 +75,53 @@ const TABLES = [
   "CREATE INDEX IF NOT EXISTS notes_courtier ON notes (courtier, modifie_le) WHERE supprimee_le IS NULL",
   "CREATE INDEX IF NOT EXISTS notes_rappels_dus ON notes (rappel_le) WHERE rappel_fait_le IS NULL AND supprimee_le IS NULL AND rappel_le IS NOT NULL",
   "CREATE INDEX IF NOT EXISTS notes_corbeille ON notes (supprimee_le) WHERE supprimee_le IS NOT NULL",
+  // La même que dans gestion/recherches-d1.mjs : la reprise des notes de la fiche s'y marque.
+  "CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)",
 ];
 
 // La valeur de la séquence, dans une instruction du batch.
 const SEQ = "(SELECT n FROM notes_sequence WHERE id = 1)";
 const AVANCER = "UPDATE notes_sequence SET n = n + 1 WHERE id = 1";
 
-// Les tables sont faites, dans cet isolat (comme gestion/recherches-d1.mjs). oublierBaseNotes : pour les tests.
-let prete = false;
-export const oublierBaseNotes = () => { prete = false; };
+// La reprise des notes de la fiche (étape 0, essai sur D1 : constante REPRISE), en un batch : une note épinglée par
+// recherche dont les notes ne sont pas vides, avec des rev qui suivent la séquence, la séquence rattrapée, les liens de
+// la fiche, puis la reprise marquée. Rejouée, elle ne change rien.
+const REPRISE = (db, quand) => [
+  db.prepare(`INSERT OR IGNORE INTO notes (id, courtier, texte, fiche_de, epinglee_le, origine, auteur, modifie_par, cree_le, modifie_le, version, rev)
+    SELECT 'f' || r.id, r.courtier, r.notes, r.id, r.modifie, 'reprise', r.courtier, r.courtier, r.modifie, r.modifie, 1,
+           ${SEQ} + row_number() OVER (ORDER BY r.id)
+    FROM recherches r WHERE r.notes <> '' AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.fiche_de = r.id)`),
+  // Jamais en arrière : une suppression pour de bon a pu avancer la séquence au-delà de la plus grande rev.
+  db.prepare("UPDATE notes_sequence SET n = max(n, (SELECT COALESCE(MAX(rev), 0) FROM notes)) WHERE id = 1"),
+  db.prepare("INSERT OR IGNORE INTO notes_liens (note, genre, cible, par) SELECT id, 'client', fiche_de, 'fiche' FROM notes WHERE fiche_de IS NOT NULL"),
+  db.prepare("INSERT OR IGNORE INTO reglages (cle, valeur) VALUES ('reprise_notes_fiche', ?1 || ' ' || (SELECT count(*) FROM notes WHERE origine = 'reprise'))").bind(quand),
+];
 
-/** La base des notes, prête. 503 sans la liaison RECHERCHES. */
+// Les tables sont faites, dans cet isolat (comme gestion/recherches-d1.mjs). oublierBaseNotes : pour les tests.
+// avecRecherches : la table des recherches existait à l'ouverture (ou une note de la fiche s'est écrite depuis).
+let prete = false;
+let avecRecherches = false;
+export const oublierBaseNotes = () => { prete = false; avecRecherches = false; };
+
+/**
+ * La base des notes, prête : ses tables, et les notes de la fiche reprises une fois, si la table des recherches existe
+ * (sans elle : rien, rien de marqué). 503 sans la liaison RECHERCHES.
+ */
 export async function baseNotes(env) {
   const db = env.RECHERCHES;
   if (!db) throw Object.assign(new Error("La base des notes n'est pas branchée."), { statut: 503 });
   if (prete) return db;
-  await db.batch(TABLES.map((t) => db.prepare(t)));
+  const r = await db.batch([
+    ...TABLES.map((t) => db.prepare(t)),
+    db.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_notes_fiche'"),
+    db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'recherches'"),
+    // Les recherches de R2 passent dans la base au même batch que cette marque (gestion/recherches-d1.mjs) : avant
+    // elle, des notes de R2 manqueraient à la reprise.
+    db.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_r2'"),
+  ]);
+  const [faite, table, r2] = r.slice(-3).map((x) => x.results.length > 0);
+  if (table && r2 && !faite) await db.batch(REPRISE(db, new Date().toISOString()));
+  avecRecherches = table;
   prete = true;
   return db;
 }
@@ -105,6 +142,18 @@ const garde = (db, id) => [
   db.prepare(`INSERT INTO notes_garde (ok) SELECT count(*) FROM notes WHERE id = ?1 AND rev = ${SEQ}`).bind(id),
 ];
 const finGarde = (db) => db.prepare("DELETE FROM notes_garde");
+
+// ─── La copie dans la fiche ─────────────────────────────────────
+
+// La recherche d'une note de la fiche, d'après son id (« f » + id de la recherche) ; null pour une autre note.
+const ficheDe = (id) => (/^fr[0-9a-f]{10}$/.test(String(id)) ? String(id).slice(1) : null);
+
+// Ce que la fiche montre, recopié dans recherches.notes après l'écriture de la note : son texte hors de la corbeille,
+// '' sinon (effacée comprise). Rien pour une note qui n'est pas celle d'une fiche.
+const copie = (db, id) => {
+  const recherche = ficheDe(id);
+  return recherche ? [db.prepare("UPDATE recherches SET notes = COALESCE((SELECT texte FROM notes WHERE id = ?1 AND supprimee_le IS NULL), '') WHERE id = ?2").bind(id, recherche)] : [];
+};
 
 // ─── Les mentions ───────────────────────────────────────────────
 
@@ -183,7 +232,7 @@ export async function modifier(db, avant, m) {
       .bind(texte, m.epinglee == null ? null : m.epinglee ? 1 : 0, m.maintenant, m.par, avant.id, avant.courtier, m.version),
     ...garde(db, avant.id),
   ];
-  const retirer = (l) => db.prepare("DELETE FROM notes_liens WHERE note = ?1 AND genre = ?2 AND cible = ?3").bind(avant.id, l.genre, l.cible);
+  const retirer = (l) => retirerLien(db, avant.id, l);
   if (m.liens) {
     const voulus = new Set(m.liens.map(cleLien));
     ordres.push(db.prepare("DELETE FROM notes_liens WHERE note = ?1 AND par = 'fiche' AND detache_le IS NULL").bind(avant.id));
@@ -191,14 +240,61 @@ export async function modifier(db, avant, m) {
     ordres.push(...avant.liens.filter((l) => l.par === "fiche" && l.detache_le && !voulus.has(cleLien(l))).map(retirer));
     ordres.push(...insererLiens(db, avant.id, m.liens, "fiche", "WHERE true ON CONFLICT(note, genre, cible) DO UPDATE SET par = 'fiche' WHERE notes_liens.detache_le IS NULL"));
   }
-  // Les mentions se refont d'après le texte. Un lien de la fiche garde la cible, même nommée dans le texte.
-  const nommes = mentions(texte);
-  const restent = new Set(nommes.map(cleLien));
-  ordres.push(db.prepare("DELETE FROM notes_liens WHERE note = ?1 AND par = 'mention' AND detache_le IS NULL").bind(avant.id));
-  ordres.push(...avant.liens.filter((l) => l.par === "mention" && l.detache_le && !restent.has(cleLien(l))).map(retirer));
-  ordres.push(...insererLiens(db, avant.id, nommes, "mention", "WHERE true ON CONFLICT DO NOTHING"));
+  ordres.push(...refaireMentions(db, avant.id, texte, avant.liens));
+  ordres.push(...copie(db, avant.id));
   ordres.push(finGarde(db));
   await gardee(db, ordres);
+}
+
+const retirerLien = (db, note, l) => db.prepare("DELETE FROM notes_liens WHERE note = ?1 AND genre = ?2 AND cible = ?3").bind(note, l.genre, l.cible);
+
+// Les mentions refaites d'après le texte. Un lien de la fiche garde la cible, même nommée dans le texte. Une mention
+// détachée que le texte ne nomme plus s'en va ; encore nommée, elle reste détachée. liensAvant : les liens lus avant.
+function refaireMentions(db, note, texte, liensAvant) {
+  const nommes = mentions(texte);
+  const restent = new Set(nommes.map(cleLien));
+  return [
+    db.prepare("DELETE FROM notes_liens WHERE note = ?1 AND par = 'mention' AND detache_le IS NULL").bind(note),
+    ...liensAvant.filter((l) => l.par === "mention" && l.detache_le && !restent.has(cleLien(l))).map((l) => retirerLien(db, note, l)),
+    ...insererLiens(db, note, nommes, "mention", "WHERE true ON CONFLICT DO NOTHING"),
+  ];
+}
+
+/**
+ * L'ancien champ Notes d'une recherche (vieil onglet, formulaire), écrit dans la note de sa fiche, sans version : le
+ * dernier qui écrit gagne. La note manque : elle se crée, épinglée, liée au client par la fiche. Elle existe : son texte
+ * est remplacé (version + 1, rev neuve, mentions refaites), et elle sort de la corbeille. Un texte vide la met à la
+ * corbeille. Un texte identique, hors de la corbeille, ne change rien. Toujours avec la copie, en un batch.
+ * Rend l'id de la note écrite, ou null.
+ */
+export async function ecrireFiche(db, { recherche, texte, par, maintenant = new Date().toISOString() }) {
+  const id = "f" + recherche.id;
+  const t = String(texte ?? "").trim();
+  avecRecherches = true;
+  if (!t) {
+    const conditions = "id = ?1 AND courtier = ?2 AND supprimee_le IS NULL";
+    const r = await db.batch([
+      avancerSi(db, conditions, id, recherche.courtier),
+      db.prepare(`UPDATE notes SET supprimee_le = ?3, rev = ${SEQ} WHERE ${conditions} RETURNING id`).bind(id, recherche.courtier, maintenant),
+      ...copie(db, id),
+    ]);
+    return r[1].results.length ? id : null;
+  }
+  const { results: liensAvant } = await db.prepare("SELECT * FROM notes_liens WHERE note = ?1").bind(id).all();
+  const r = await db.batch([
+    // La séquence n'avance que si la note change : les écrans ouverts ne rechargent pas pour rien.
+    db.prepare(`UPDATE notes_sequence SET n = n + 1 WHERE id = 1 AND NOT EXISTS (SELECT 1 FROM notes WHERE id = ?1 AND texte = ?2 AND supprimee_le IS NULL)`).bind(id, t),
+    db.prepare(`INSERT INTO notes (id, courtier, texte, fiche_de, epinglee_le, origine, auteur, modifie_par, cree_le, modifie_le, version, rev)
+        VALUES (?1, ?3, ?2, ?4, ?5, 'gestion', ?6, ?6, ?5, ?5, 1, ${SEQ})
+      ON CONFLICT(id) DO UPDATE SET texte = excluded.texte, version = notes.version + 1, rev = excluded.rev, modifie_le = excluded.modifie_le,
+        modifie_par = excluded.modifie_par, supprimee_le = NULL
+        WHERE notes.courtier = excluded.courtier AND (notes.texte <> excluded.texte OR notes.supprimee_le IS NOT NULL)
+      RETURNING id`).bind(id, t, recherche.courtier, recherche.id, maintenant, par),
+    ...insererLiens(db, id, [{ genre: "client", cible: recherche.id }], "fiche", "WHERE true ON CONFLICT(note, genre, cible) DO UPDATE SET par = 'fiche' WHERE notes_liens.detache_le IS NULL"),
+    ...refaireMentions(db, id, t, liensAvant),
+    ...copie(db, id),
+  ]);
+  return r[1].results.length ? id : null;
 }
 
 /** La note à la corbeille, ou sortie de la corbeille : rev avance, version reste. Rend vrai si la note a changé. */
@@ -208,6 +304,7 @@ export async function corbeille(db, id, courtier, jeter, maintenant) {
     jeter
       ? db.prepare(`UPDATE notes SET supprimee_le = ?3, rev = ${SEQ} WHERE id = ?1 AND courtier = ?2 AND supprimee_le IS NULL RETURNING id`).bind(id, courtier, maintenant)
       : db.prepare(`UPDATE notes SET supprimee_le = NULL, rev = ${SEQ} WHERE id = ?1 AND courtier = ?2 AND supprimee_le IS NOT NULL RETURNING id`).bind(id, courtier),
+    ...copie(db, id),
   ]);
   return r[1].results.length > 0;
 }
@@ -228,6 +325,38 @@ export async function reglerRappel(db, id, courtier, quand, { avecSi = false, si
   ]);
 }
 
+export const ETATS_RAPPEL = ["envoye", "en_attente", "en_echec"];
+
+/**
+ * L'envoi d'un rappel réservé par Alix (contrat de l'étape 4, section 3) : rappel_fait_le posé, l'état reste
+ * « programme », seulement si le rappel vaut encore si, n'est pas déjà réservé et que la note n'est pas à la corbeille.
+ * Lève Conflit sinon : rien n'est écrit, la séquence reste. rev avance, version reste.
+ */
+export async function reserverRappel(db, id, courtier, si, maintenant) {
+  await gardee(db, [
+    db.prepare(AVANCER),
+    db.prepare(`UPDATE notes SET rappel_fait_le = ?4, rev = ${SEQ} WHERE id = ?1 AND courtier = ?2 AND rappel_le = ?3
+        AND rappel_etat = 'programme' AND rappel_fait_le IS NULL AND supprimee_le IS NULL`)
+      .bind(id, courtier, si, maintenant),
+    ...garde(db, id),
+    finGarde(db),
+  ]);
+}
+
+/**
+ * L'état d'un rappel réservé, écrit par Alix après l'envoi (envoye, en_attente, en_echec), seulement si le rappel vaut
+ * encore si et qu'il est réservé : un rappel reprogrammé entre-temps reste « programme ». Lève Conflit sinon.
+ */
+export async function ecrireEtatRappel(db, id, courtier, si, etat) {
+  await gardee(db, [
+    db.prepare(AVANCER),
+    db.prepare(`UPDATE notes SET rappel_etat = ?4, rev = ${SEQ} WHERE id = ?1 AND courtier = ?2 AND rappel_le = ?3 AND rappel_fait_le IS NOT NULL`)
+      .bind(id, courtier, si, etat),
+    ...garde(db, id),
+    finGarde(db),
+  ]);
+}
+
 // Une suppression pour de bon avance la séquence, seulement si une note part vraiment : les autres écrans voient une
 // rev plus grande que celle de leurs notes, et rechargent tout. Sans rien à supprimer, rien ne bouge.
 const avancerSi = (db, conditions, ...valeurs) =>
@@ -239,16 +368,21 @@ export async function effacer(db, id, courtier) {
   const r = await db.batch([
     avancerSi(db, conditions, id, courtier),
     db.prepare(`DELETE FROM notes WHERE ${conditions} RETURNING id`).bind(id, courtier),
+    ...copie(db, id),
   ]);
   return r[1].results.length > 0;
 }
 
-/** La corbeille d'un compte vidée de ce qui y est depuis plus de 30 jours : deux instructions, à mettre dans un batch,
- *  la séquence avancée d'abord si une note part. */
+/** La corbeille d'un compte vidée de ce qui y est depuis plus de 30 jours : des instructions à mettre dans un batch,
+ *  la séquence avancée d'abord si une note part, la fiche d'une note de la fiche purgée recopiée vide, puis la purge.
+ *  La copie ne part que si la table des recherches existe : sans elle, aucune note de la fiche. */
 export function purge(db, courtier, maintenant = new Date()) {
   const conditions = "supprimee_le IS NOT NULL AND supprimee_le < ?1 AND courtier = ?2";
   const limite = new Date(maintenant.getTime() - CORBEILLE_JOURS * 864e5).toISOString();
-  return [avancerSi(db, conditions, limite, courtier), db.prepare(`DELETE FROM notes WHERE ${conditions} RETURNING id`).bind(limite, courtier)];
+  const fiches = avecRecherches
+    ? [db.prepare(`UPDATE recherches SET notes = '' WHERE id IN (SELECT fiche_de FROM notes WHERE ${conditions} AND fiche_de IS NOT NULL)`).bind(limite, courtier)]
+    : [];
+  return [avancerSi(db, conditions, limite, courtier), ...fiches, db.prepare(`DELETE FROM notes WHERE ${conditions} RETURNING id`).bind(limite, courtier)];
 }
 
 /**
@@ -263,8 +397,14 @@ export async function ajouter(db, { note, courtier, texte, cle, maintenant = new
       ON CONFLICT(cle) DO NOTHING RETURNING id`).bind(note, texte, cle, maintenant, courtier),
     db.prepare(`UPDATE notes SET version = version + 1, rev = ${SEQ}, modifie_par = 'alix', modifie_le = ?3
       WHERE id = ?1 AND EXISTS (SELECT 1 FROM notes_ajouts WHERE cle = ?2 AND rev = ${SEQ})`).bind(note, cle, maintenant),
+    ...copie(db, note),
   ]);
   return r[1].results.length > 0;
+}
+
+/** La note qui porte déjà un ajout de cette clé (rangée avec le compte), ou null. */
+export async function noteDeLAjout(db, cle) {
+  return (await db.prepare("SELECT note FROM notes_ajouts WHERE cle = ?1").bind(cle).first())?.note ?? null;
 }
 
 /**
@@ -289,6 +429,22 @@ export async function detacher(env, genre, cible, libelle, courtier = null) {
     db.prepare("UPDATE notes_sequence SET n = max(n, (SELECT COALESCE(MAX(rev), 0) FROM notes)) WHERE id = 1"),
   ]);
   return r[0].results.length;
+}
+
+/**
+ * La requête de contrôle de la double écriture : les ids des recherches dont notes diffère du texte de leur note de la
+ * fiche hors de la corbeille ('' sans elle). 0 écart attendu avant d'arrêter la double écriture. Sans table des
+ * recherches : aucun.
+ */
+export async function ecartsFiche(db) {
+  try {
+    const { results } = await db.prepare(`SELECT r.id FROM recherches r LEFT JOIN notes n ON n.id = 'f' || r.id AND n.supprimee_le IS NULL
+      WHERE r.notes IS NOT COALESCE(n.texte, '') ORDER BY r.id`).all();
+    return results.map((x) => x.id);
+  } catch (e) {
+    if (/no such table/i.test(String(e?.message || e))) return [];
+    throw e;
+  }
 }
 
 // ─── Les lectures ───────────────────────────────────────────────

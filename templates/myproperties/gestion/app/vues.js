@@ -133,14 +133,17 @@ function vueFiche() {
   </div>
   ${specs.length ? `<div class="specs">${specs.map(([l, val, u]) => `<div class="spec"><span>${l}</span><b class="num">${milliers(val)}${u}</b></div>`).join("")}</div>` : ""}
   ${dispositionFiche(
-    `<div class="bloc">
+    // Sur l'iPhone, Notes juste après les chiffres, avant la présentation (maquette « Fiche d'un bien sur l'iPhone ») ;
+    // au bureau, le premier panneau de la colonne de droite.
+    `${ecranEtroit() ? panneauNotesBien(b) : ""}<div class="bloc">
       <div class="bloc-tete"><h2 class="grand"><em>Présentation</em></h2><div class="pres-actions"><div class="choix-groupe petit" role="group" aria-label="Langue"><button type="button" data-a="langue" data-v="fr" aria-pressed="${!en}">Français</button><button type="button" data-a="langue" data-v="en" aria-pressed="${en}">Anglais</button></div><button type="button" class="btn btn-blanc pres-modifier" data-a="modifier">Modifier</button></div></div>
       ${bandeauRevoir(b)}
       <div class="texte" lang="${S.langue}">
         ${blocs.map((x) => typeof x === "string" ? `<p>${esc(x)}</p>` : x[0] === "titre" ? `<h3>${esc(x[1])}</h3>` : `<ul>${x[1].map((it) => `<li>${esc(it)}</li>`).join("")}</ul>`).join("")}
       </div>
     </div>`,
-    [panneau("Documents", b.pdf.length + (b.internes || []).length, "ajouter-document", "Ajouter", listeDocuments(b)),
+    [ecranEtroit() ? "" : panneauNotesBien(b),
+     panneau("Documents", b.pdf.length + (b.internes || []).length, "ajouter-document", "Ajouter", listeDocuments(b)),
      panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length
         ? `<div class="tuiles tuiles-videos">${b.videos.map((d, k) => tuileVideo(d, k)).join("")}</div>`
         : '<p class="non">Aucune vidéo.</p>'),
@@ -246,7 +249,7 @@ function vueRecherches() {
   const ouvert = RECHERCHES.find((r) => r.id === S.ouverte);
   if (ouvert) return `<button type="button" class="retour" data-a="c-retour">← Contacts</button>
     <div class="contacts-tete"><h1 class="titre-page titre-contact">${esc(ouvert.nom)}</h1>${puceContact(ouvert)}</div>
-    <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${blocNotes("contact", ouvert.id, ouvert.brut?.notes)}${contactOuvert(ouvert)}`;
+    <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${panneauNotesClient(ouvert)}${contactOuvert(ouvert)}`;
   const f = filtreContacts(), nb = (k) => RECHERCHES.filter((r) => dansFiltre(r, k)).length;
   return `${choixCarnet()}<div class="contacts-tete"><h1 class="titre-page"><em>${titreCarnet("Clients")}</em></h1><button type="button" class="btn contacts-nouveau" data-a="recherche-form" aria-label="Nouveau contact"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
   ${RECHERCHES.length ? `<div class="contacts-q-ligne"><input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher" aria-label="Chercher un contact"><button type="button" class="btn btn-blanc contacts-trier" data-a="c-trier">Trier</button></div>
@@ -269,7 +272,8 @@ function puceContact(r) {
 function ligneContact(r) {
   return `<div class="rech-item contact"><button type="button" class="rech-tete" data-a="c-ouvrir" data-v="${r.id}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(phraseContact(r))}</span></span>${puceContact(r)}</button></div>`;
 }
-// Un contact ouvert : quatre faits ; le reste derrière « Tout voir ». Ses notes sont au-dessus (blocNotes).
+// Un contact ouvert : quatre faits ; le reste derrière « Tout voir ». Ses notes sont au-dessus (le panneau Notes,
+// notes-fiches.js).
 function contactOuvert(r) {
   const c = r.brut?.criteres || {}, cl = r.brut?.client || {}, biens = BIENS.filter((b) => correspond(r, b)), tout = S.contacts.tout === r.id;
   const qui = [cl.telephone, cl.direct === false && cl.apporteur ? "envoyé par " + cl.apporteur : ""].filter(Boolean).join(", ");
@@ -299,8 +303,9 @@ function contactOuvert(r) {
       <button type="button" class="lien-tout" data-a="c-tout" data-v="${r.id}" aria-expanded="${tout}">${tout ? "Moins" : "Tout voir"}</button></div>
     ${details}</div>`;
 }
-// Les notes d'un client ou d'un partenaire, écrites dans sa fiche (Greg et Julien, 09.12.2026) : toujours là, même vides,
-// enregistrées seules à la sortie du champ et après une pause de frappe (brouillons.js, notes de la fiche).
+// Les notes d'un partenaire, écrites dans sa fiche (Greg et Julien, 09.12.2026) : toujours là, même vides, enregistrées
+// seules à la sortie du champ et après une pause de frappe (brouillons.js, notes de la fiche). Celles d'un client sont
+// devenues des notes de l'espace Notes (étape 2, notes-fiches.js).
 const blocNotes = (carnet, id, texte) => `<div class="fiche-notes"><div class="fiche-notes-tete"><label for="notes-fiche">Notes</label><span class="notes-etat" id="notes-etat" role="status"></span></div>
   <textarea class="saisie" id="notes-fiche" data-carnet="${carnet}" data-id="${id}" rows="1" placeholder="Ajouter une note">${esc(texte || "")}</textarea></div>`;
 /* Partenaires : le carnet de ceux avec qui Greg travaille, dessiné comme les clients. */
