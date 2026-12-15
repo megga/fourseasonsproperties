@@ -577,7 +577,10 @@ try {
       await page.click('#voile [data-a="doc-retirer-ok"]');
       await toast("Document retiré.");
     }
-    cas("le dernier document interne retiré, « Interne » disparaît", interne().length === 0 && !(await groupes()).some((g) => g.titre === "Interne"));
+    // Le toast du premier retrait est encore là au second : on attend la grille redessinée, pas le toast.
+    const sansInterne = await page.waitForFunction((sel) => ![...document.querySelectorAll(`${sel} .doc-etiquette`)].some((e) => e.textContent === "Interne"),
+      PANNEAU, { timeout: 8000 }).then(() => true, () => false);
+    cas("le dernier document interne retiré, « Interne » disparaît", sansInterne && interne().length === 0);
   }
   await page.click('[data-a="retour"]');
   cas("en sortant d'un bien, la liste est sur ce bien, pas tout en haut", await page.evaluate((x) => {
