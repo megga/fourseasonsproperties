@@ -272,6 +272,17 @@ cas("qui lit R2 sans ACCES_SECRET ne fabrique pas de cookie (l'ancien calcul, sa
   cas("la page reçoit sa durée : plus de fermeture après 5 minutes", sg.connecte === true && sg.duree === 2592000);
   const sj = JSON.parse((await site("/__session", { cookie: cJulien })).texte);
   cas("les autres accès gardent 5 minutes", sj.connecte === true && sj.duree === 300);
+  // Son accès du téléphone aussi (Julien, 15.12.2026).
+  const tel = JSON.parse(avant);
+  tel.personnes["ea8f534c8003"] = tel.personnes[idJ];
+  delete tel.personnes[idJ];
+  await R2.poser("acces/personnes.json", new TextEncoder().encode(JSON.stringify(tel)));
+  oublier();
+  const gt = await entrer({ identifiant: "julien", pass: "Leman-1234-ab" });
+  const cTel = biscuit(gt.r);
+  cas("l'accès du téléphone de Greg : un cookie de 30 jours", cTel.startsWith("mp_personne=ea8f534c8003.") && /Max-Age=2592000\b/.test(gt.r.headers.get("Set-Cookie") || ""));
+  const st = JSON.parse((await site("/__session", { cookie: cTel })).texte);
+  cas("son téléphone ne se ferme plus après 5 minutes", st.connecte === true && st.duree === 2592000);
   await R2.poser("acces/personnes.json", new TextEncoder().encode(avant));
   oublier();
 }

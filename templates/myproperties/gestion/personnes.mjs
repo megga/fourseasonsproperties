@@ -95,7 +95,9 @@ export const DUREE_JETON = 12 * 3600;
 // L'accès de Greg n'est plus déconnecté (Julien, 14.12.2026, comme sa gestion) : sa session dure 30 jours depuis
 // son entrée ; les autres accès gardent les 5 minutes sans activité (_worker.js) et DUREE_JETON au plus.
 export const DUREE_SANS_FIN = 30 * 24 * 3600;
-const SANS_DECONNEXION = new Set(["02722ae8fff0"]);
+// Greg a deux accès : 02722ae8fff0 (les trois sites) et ea8f534c8003, celui de son téléphone (Genève ; Julien,
+// 15.12.2026).
+const SANS_DECONNEXION = new Set(["02722ae8fff0", "ea8f534c8003"]);
 export const sansDeconnexion = (id) => SANS_DECONNEXION.has(id);
 const dureeJeton = (id) => (sansDeconnexion(id) ? DUREE_SANS_FIN : DUREE_JETON);
 // Un accès éphémère dure au plus cinq ans : au-delà, c'est un accès permanent.

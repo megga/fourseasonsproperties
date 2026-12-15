@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.13.5",
+    date: "15 décembre 2026",
+    changements: [
+      ["Fix", "Sur votre téléphone, le site de Genève vous déconnectait encore après 5 minutes sans activité : la règle d’hier ne couvrait que votre premier accès. Votre accès du téléphone reste maintenant ouvert jusqu’à ce que vous cliquiez sur « Déconnexion »."],
+    ],
+  },
+  {
     numero: "V2.13.4",
     date: "15 décembre 2026",
     changements: [
