@@ -1,12 +1,19 @@
 // Les fenêtres : messages, champs, nouvelle annonce en quatre étapes, panneau « Modifier », photos, accès, réglages.
 /* Fenêtres */
 let minuteur;
-function toast(t) {
+// Un geste qui se défait (Match) : le message porte son bouton, « Annuler », et reste six secondes.
+function toast(t, action) {
   const e = $("#toast"), etaitCache = e.hidden;
   e.textContent = t; e.hidden = false;
+  if (action) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "toast-action"; b.textContent = action.libelle;
+    b.addEventListener("click", () => { clearTimeout(minuteur); e.hidden = true; action.faire(); });
+    e.append(b);
+  }
   anim(e, etaitCache ? { opacity: [0, 1], y: [24, 0], scale: [0.96, 1] } : { scale: [1.03, 1] }, RESSORT);
   clearTimeout(minuteur);
-  minuteur = setTimeout(() => { const a = anim(e, { opacity: [1, 0], y: [0, 12] }, { duration: 0.22 }, true); setTimeout(() => (e.hidden = true), a ? 230 : 0); }, 3600);
+  minuteur = setTimeout(() => { const a = anim(e, { opacity: [1, 0], y: [0, 12] }, { duration: 0.22 }, true); setTimeout(() => (e.hidden = true), a ? 230 : 0); }, action ? 6000 : 3600);
 }
 function fenetre({ titre, sous = "", avant = "", corps = "", pied, large = false, cls = "" }) {
   const v = $("#voile"), nouvelle = v.hidden, ancienTitre = v.querySelector("#f-titre")?.textContent;

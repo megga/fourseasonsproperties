@@ -18,13 +18,14 @@ function rendreNav() {
     ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" data-a="aller-statut" data-v="${k}"${cur(onglet && S.statut === k)}><span class="barre-active"></span>${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
     <button type="button" class="nav-groupe" data-a="aller" data-v="recherches"><span class="barre-active"></span>Contacts</button>
     ${CARNETS.map(([k, nom, l]) => `<button type="button" class="sous" data-a="aller" data-v="${k}"${cur(v === k)}><span class="barre-active"></span>${nom}<sup class="num">${l.length}</sup></button>`).join("")}
+    <button type="button" class="nav-groupe" data-a="aller" data-v="match"${cur(v === "match")}><span class="barre-active"></span>Match${nbNouvellesMatch() ? `<sup class="num m-compte">${nbNouvellesMatch()}</sup>` : ""}</button>
     ${navNotes(cur(v === "notes"))}
     <div class="nav-tete">Alix</div>
     <button type="button" data-a="aller" data-v="alix"${cur(v === "alix")}><span class="barre-active"></span>Activité</button>
     <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>
     ${REGLAGES.admin ? `<div class="nav-tete">Sites</div>
     <button type="button" data-a="aller" data-v="acces"${cur(v === "acces")}><span class="barre-active"></span>Accès</button>` : ""}`;
-  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["plus", "Plus", "plus", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
+  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["plus", "Plus", "plus", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces", "match"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
 }
 
 /* Portefeuille */
@@ -293,7 +294,7 @@ function contactOuvert(r) {
         ["Financement", { confirme: "Confirmé", "a-confirmer": "À confirmer" }[c.financement] || ""], ["Off-market", c.offMarket === true ? "Oui" : c.offMarket === false ? "Non" : ""],
         ["E-mail", cl.email || ""], ["Dernier contact", r.brut?.suivi?.dernierContact ? dateLongue(r.brut.suivi.dernierContact) : ""]]
         .map(([l, v]) => fait(l, String(v))).join("")}
-      ${r.envois.map((e) => `<div class="contact-envoi"><span class="lab">Envoyé le ${dateLongue(e.envoye)}</span><span class="val">${esc(e.reference || e.slug)}${e.retour ? `, « ${esc(e.retour)} »` : ""}</span></div>`).join("")}
+      ${r.envois.map((e) => `<div class="contact-envoi"><span class="lab">Envoyé le ${dateLongue(e.envoye)}</span><span class="val">${esc(bienDe(e.slug)?.titre || e.reference || e.slug)}${e.retour ? `, « ${esc(e.retour)} »` : ""}</span></div>`).join("")}
       ${biens.map((b) => `<button type="button" class="rech-bien" data-a="ouvrir" data-v="${b.slug}"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0;flex:1"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(prixTexte(b))}</span></span>${etatPuce(b)}</button>`).join("")}
     </div>` : "";
   return `<div class="rech-corps contact-corps">

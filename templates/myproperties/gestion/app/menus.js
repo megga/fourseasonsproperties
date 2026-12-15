@@ -5,10 +5,10 @@ function rendre() {
   rendreNav();
   // Sur les Contacts, une seule recherche, celle des contacts : la recherche des biens se retire (Julien, 22.11.2026).
   // Sur Accès non plus, elle n'a rien à chercher. Les Notes ont la leur (app/notes.js).
-  const sansBarre = S.vue === "recherches" || S.vue === "partenaires" || S.vue === "acces" || S.vue === "notes";
+  const sansBarre = S.vue === "recherches" || S.vue === "partenaires" || S.vue === "acces" || S.vue === "notes" || S.vue === "match";
   $(".barre").hidden = sansBarre;
   $("#vue").classList.toggle("sans-barre", sansBarre);
-  $("#vue").innerHTML = { portefeuille: vuePortefeuille, fiche: vueFiche, recherches: vueRecherches, partenaires: vuePartenaires, alix: vueAlix, parametres: vueParametres, versions: vueVersions, acces: vueAcces, notes: vueNotes }[S.vue]();
+  $("#vue").innerHTML = { portefeuille: vuePortefeuille, fiche: vueFiche, recherches: vueRecherches, partenaires: vuePartenaires, alix: vueAlix, parametres: vueParametres, versions: vueVersions, acces: vueAcces, notes: vueNotes, match: vueMatch }[S.vue]();
   apresRendreNotes();
   deroulants(document);
   marquerPhotos($("#vue"));
@@ -21,6 +21,8 @@ function rendre() {
   else if (liste !== cleListe) anim(elements(), { opacity: [0, 1], y: [14, 0], scale: [0.985, 1] }, { ...DOUX, delay: echelonne(0.025) });
   clePage = page; cleListe = liste;
   rejouerFondu();
+  // Match : le bien montré, ses correspondances nouvelles deviennent vues.
+  if (S.vue === "match") voirMatch();
   // Les notes d'une fiche de partenaire : suivies en brouillon, enregistrées seules (brouillons.js). Celles d'un bien et
   // d'un client : le panneau Notes (notes-fiches.js).
   suivreNotesFiche();

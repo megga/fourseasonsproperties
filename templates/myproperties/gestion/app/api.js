@@ -103,6 +103,11 @@ const API = (() => {
     clients: () => appeler("GET", "/clients"),
     enregistrerRecherche: async (id, recherche) => (await appeler(id ? "PUT" : "POST", "/clients/recherches" + (id ? "/" + encodeURIComponent(id) : ""), recherche)).recherche,
     supprimerRecherche: (id) => appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id)),
+    // Match (gestion/clients.mjs) : les paires recherche et bien, leur état ; Valider note un envoi, Annuler le retire.
+    correspondances: () => appeler("GET", "/clients/correspondances"),
+    marquerCorrespondances: (paires, geste) => appeler("PUT", "/clients/correspondances", { paires, ...geste }),
+    noterEnvoi: (id, slug, reference) => appeler("POST", "/clients/recherches/" + encodeURIComponent(id) + "/envois", { slug, reference: reference || "" }),
+    retirerEnvoi: (id, envoi) => appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id) + "/envois/" + envoi),
     // Les partenaires de Greg, à part des clients (gestion/partenaires.mjs).
     partenaires: () => appeler("GET", "/partenaires"),
     enregistrerPartenaire: async (id, corps) => (await appeler(id ? "PUT" : "POST", "/partenaires" + (id ? "/" + encodeURIComponent(id) : ""), corps)).partenaire,

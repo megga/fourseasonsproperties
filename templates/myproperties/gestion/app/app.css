@@ -619,3 +619,66 @@ a.rangee{color:inherit;text-decoration:none}
 
 /* Modifier en anglais : un champ par bloc, dans l'ordre du français. Les légendes : le français, puis l'anglais. */
 .legendes{display:flex;flex-direction:column;gap:6px}
+
+/* Match (Greg, vocal du 13.12.2026) : les biens à gauche, le bien choisi et ses clients à droite. */
+.match{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:var(--e4);align-items:start}
+.m-liste{padding-bottom:var(--e3)}
+.m-biens{display:flex;flex-direction:column;gap:4px}
+.m-bien{display:flex;align-items:center;gap:14px;width:100%;padding:10px;border:0;border-radius:14px;background:none;text-align:left;transition:background .2s ease-in-out}
+.m-bien:hover{background:color-mix(in srgb,var(--sable) 55%,var(--blanc))}
+.m-bien[aria-current="true"]{background:var(--sable)}
+.m-vignette{position:relative;width:64px;height:64px;flex:none;border-radius:12px;overflow:hidden;background:var(--fond-photo)}
+.m-bien.petit .m-vignette{width:48px;height:48px;border-radius:10px}
+.m-vignette .photo,.m-photo .photo{width:100%;height:100%;object-fit:cover;display:block}
+.m-bien-texte{flex:1;min-width:0}
+.m-bien-titre{display:block;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-bien.petit .m-bien-titre{font-size:var(--t-13)}
+.m-point{width:8px;height:8px;flex:none;border-radius:50%;background:var(--bleu);opacity:0;transition:opacity .3s}
+.m-point.allume{opacity:1}
+.m-traites{margin-top:var(--e3);padding-top:12px;border-top:1px solid var(--trait)}
+.m-traites .m-biens{opacity:.65}
+.m-plier{display:flex;align-items:center;gap:6px;background:none;border:0;padding:8px 10px;font-size:var(--t-13);color:var(--gris)}
+.m-plier svg{transition:transform .2s}
+.m-plier[aria-expanded="true"] svg{transform:rotate(90deg)}
+/* La fiche reste en vue quand la liste des biens défile (relecture du 14.12.2026). */
+.m-detail{position:sticky;top:var(--e2);max-width:720px;padding-top:var(--e2)}
+.m-retour{display:none}
+.m-tete{display:flex;gap:var(--e3);align-items:center;flex-wrap:wrap}
+.m-photo{position:relative;width:240px;aspect-ratio:4/3;flex:none;padding:0;border:0;border-radius:16px;overflow:hidden;background:var(--fond-photo)}
+.m-tete-texte{flex:1 1 240px;min-width:0}
+.m-titre{font-size:var(--t-30);line-height:1.15;letter-spacing:-.01em;text-wrap:pretty}
+.m-titre button{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit}
+.m-titre button:hover{color:var(--bleu)}
+.m-lieu{font-size:var(--t-15);margin-top:var(--e1)}
+.m-section{margin:var(--e4) 0 var(--e1);font-size:var(--t-11);font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gris)}
+.m-client{display:flex;align-items:center;gap:var(--e2);padding:var(--e2) 0;border-top:1px solid var(--trait)}
+.m-client.fait{opacity:.65}
+.m-initiales{width:44px;height:44px;flex:none;border-radius:50%;background:var(--glace);color:var(--bleu);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500}
+.m-client-texte{flex:1;min-width:0}
+.m-nom-ligne{display:flex;align-items:center;gap:var(--e1)}
+.m-nom{background:none;border:0;padding:0;font-weight:500;text-align:left;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:4px;transition:text-decoration-color .2s}
+.m-nom:hover{text-decoration-color:var(--trait)}
+.m-neuf{width:7px;height:7px;border-radius:50%;background:var(--bleu)}
+.m-valider{height:40px;padding:0 20px;border-color:var(--nuit)}
+.m-valider:hover{background:var(--nuit);color:var(--blanc)}
+.m-ecarter{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:none;color:var(--gris);display:flex;align-items:center;justify-content:center;transition:background .2s,color .2s}
+.m-ecarter:hover{background:var(--sable);color:var(--nuit)}
+.m-valide{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:var(--t-13);color:var(--gris-texte);white-space:nowrap}
+.m-valide svg{color:var(--bleu)}
+.nav .m-compte{color:#a9ccff}
+/* Le message d'un geste qui se défait : une pilule sur une ligne, « Validé » puis Annuler (maquette MatchD). */
+.toast:has(.toast-action){display:flex;align-items:center;gap:var(--e2);padding:10px 10px 10px 20px;border-radius:99px;white-space:nowrap}
+.toast-action{height:32px;padding:0 14px;border:0;border-radius:99px;background:var(--nuit-clair);color:var(--blanc);font-size:var(--t-13)}
+.occupe .m-valider,.occupe .m-ecarter{opacity:.55;pointer-events:none}
+.m-fini{display:flex;flex-direction:column;align-items:center;gap:var(--e2);padding-top:140px}
+.m-fini svg{color:var(--bleu)}
+@media (max-width:1099px){
+  .match{grid-template-columns:minmax(0,1fr);gap:0}
+  .m-detail{position:static}
+  .match-ouvert .m-liste,.match:not(.match-ouvert) .m-detail{display:none}
+  .m-retour{display:inline-flex;margin-bottom:var(--e2)}
+  .m-photo{width:100%}
+  .m-client{flex-wrap:wrap}
+  .m-client-texte{flex:1 1 180px}
+  .m-valider,.m-valide{margin-left:60px}
+}
