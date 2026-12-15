@@ -222,6 +222,7 @@
   // La relecture : chaque seconde tant que l'écran Notes est visible, et tout de suite au retour sur la page.
   let enVol = false;
   // Une fiche avec son panneau Notes (app/notes-fiches.js) relit aussi, tant qu'elle est visible (plan, section 5).
+  let gl = null; // la ligne qui glisse (plus bas, « Glisser une ligne »)
   function sonder() {
     const ici = S.vue === "notes" || (window.panneauNotesVisible && panneauNotesVisible());
     if (!ici || document.visibilityState !== "visible" || enVol) return;
@@ -237,7 +238,8 @@
       const nouvelles = arrivees.filter(integrer).length + groupes.filter(integrerGroupe).length;
       if (window.notesArrivees) notesArrivees(arrivees);
       NOTES.rev = plusGrande;
-      if (nouvelles) redessiner();
+      // Pendant qu'une ligne glisse sous le doigt, la liste attend : elle se redessine quand la ligne est lâchée.
+      if (nouvelles) { if (gl && gl.parti) gl.attente = true; else redessiner(); }
     }).catch(() => {}).finally(() => { enVol = false; });
   }
   setInterval(sonder, 1000);
@@ -1957,6 +1959,90 @@
       ed.corps = t.value; verifierMention(t); ajuster(t);
     },
   });
+
+  /* Glisser une ligne de la liste (Julien, 15.12.2026), comme dans Notes et Mail : vers la gauche, le fond rouge, la
+     note part à la corbeille (ou sort de Notes, ou de la fiche, comme le menu Plus) ; vers la droite, le fond bleu, elle
+     s'épingle ou se désépingle ; dans la corbeille, vers la droite, elle revient. Le geste ne part qu'au bout (60 % de
+     la ligne) ; avant, la ligne revient. Pas de boîte de confirmation : le toast garde son Annuler. Le menu Plus reste
+     la voie du clavier. */
+  const GL_BOUT = 0.6;
+  function glActions(id, corb) {
+    const n = note(id);
+    if (!n) return {};
+    if (corb) return { droite: { libelle: "Remettre", ic: IC.remettre(18), teinte: "bleu", faire: () => A["n-remettre"](id) } };
+    const mode = effacement(n);
+    return {
+      gauche: { libelle: mode === "corbeille" ? "Corbeille" : "Retirer", ic: mode === "retirer" ? IC.sortir(18) : IC.corbeille(18), teinte: "rouge", part: true, faire: () => { NOTES.panneau = ""; NOTES.feuille = ""; effacerSelon(id); } },
+      droite: { libelle: n.epinglee_le ? "Désépingler" : "Épingler", ic: svg(P_EPINGLE, 18, 2), teinte: "bleu", faire: () => A["n-epingler"](id) },
+    };
+  }
+  function glPoser(g, dx, anime) {
+    const w = g.b.offsetWidth, sens = dx < 0 ? "gauche" : "droite", act = g.actions[sens];
+    // Sans action de ce côté, la ligne résiste : elle ne suit le doigt qu'à peine.
+    const x = act ? dx : dx / 6;
+    g.b.style.transition = anime ? "transform .22s cubic-bezier(.32,.72,0,1)" : "none";
+    g.b.style.transform = x ? `translateX(${x}px)` : "";
+    const f = g.fond;
+    if (!act || !x) { f.className = "n-gl-fond"; f.innerHTML = ""; return; }
+    const bout = Math.abs(dx) >= w * GL_BOUT;
+    f.className = `n-gl-fond ${act.teinte} ${sens}${bout ? " bout" : ""}`;
+    if (f.dataset.sens !== sens) { f.dataset.sens = sens; f.innerHTML = `<span class="n-gl-q">${act.ic}<span>${esc(act.libelle)}</span></span>`; }
+  }
+  function glFin(g, garder) {
+    const fini = () => { g.fond.remove(); g.b.style.transition = ""; g.b.style.transform = ""; g.b.classList.remove("n-gl-en"); if (g.attente && !garder) redessiner(); };
+    if (garder) return fini();
+    glPoser(g, 0, true);
+    setTimeout(fini, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 230);
+  }
+  let glClic = 0;
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest && e.target.closest(".n-ln");
+    if ((gl && gl.parti) || !b || NOTES.sel || e.button > 0 || S.vue !== "notes") return;
+    const id = b.dataset.v;
+    if (!id || id === "neuve" || (DI.ed && DI.ed.id === id)) return;
+    gl = { b, id, x: e.clientX, y: e.clientY, dx: 0, pid: e.pointerId, parti: false, corb: NOTES.dossier === "corb" };
+  });
+  document.addEventListener("pointermove", (e) => {
+    const g = gl;
+    if (!g || e.pointerId !== g.pid) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.parti) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { gl = null; return; }
+      if (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy)) return;
+      g.actions = glActions(g.id, g.corb);
+      if (!g.actions.gauche && !g.actions.droite) { gl = null; return; }
+      g.parti = true; g.x = e.clientX - Math.sign(dx) * 10;
+      try { g.b.setPointerCapture(g.pid); } catch {}
+      g.fond = document.createElement("div");
+      g.fond.className = "n-gl-fond"; g.fond.setAttribute("aria-hidden", "true");
+      g.fond.style.top = g.b.offsetTop + "px"; g.fond.style.height = g.b.offsetHeight + "px";
+      g.fond.style.left = g.b.offsetLeft + "px"; g.fond.style.width = g.b.offsetWidth + "px";
+      g.b.parentNode.insertBefore(g.fond, g.b);
+      g.b.classList.add("n-gl-en");
+    }
+    e.preventDefault();
+    g.dx = e.clientX - g.x;
+    glPoser(g, g.dx, false);
+  });
+  const glLacher = (e, annule) => {
+    const g = gl;
+    if (!g || e.pointerId !== g.pid) return;
+    gl = null;
+    if (!g.parti) return;
+    glClic = Date.now();
+    const w = g.b.offsetWidth, sens = g.dx < 0 ? "gauche" : "droite", act = g.actions[sens];
+    if (annule || !act || Math.abs(g.dx) < w * GL_BOUT) return glFin(g, false);
+    // Au bout : la ligne qui part sort de la liste, l'autre revient en place ; puis le geste se fait.
+    const doux = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (act.part) { g.b.style.transition = doux ? "none" : "transform .2s ease-in"; g.b.style.transform = `translateX(${Math.sign(g.dx) * (w + 24)}px)`; }
+    else glPoser(g, 0, !doux);
+    // La ligne partie reste hors de la liste jusqu'au redessin du geste (geste() redessine toujours, même refusé).
+    setTimeout(() => { if (act.part) g.fond.remove(); else glFin(g, true); act.faire(); }, doux ? 0 : 210);
+  };
+  document.addEventListener("pointerup", (e) => glLacher(e, false));
+  document.addEventListener("pointercancel", (e) => glLacher(e, true));
+  // Le clic qui suit un glisser n'ouvre pas la note.
+  document.addEventListener("click", (e) => { if (Date.now() - glClic < 400 && e.target.closest && e.target.closest(".n-ln")) { e.stopPropagation(); e.preventDefault(); glClic = 0; } }, true);
 
   // Les outils que partage le panneau Notes des fiches (app/notes-fiches.js).
   window.OUTILS_NOTES = { clientsDe, nomsClients, decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, rappelEchu, libelleRappel, libelleNote, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };

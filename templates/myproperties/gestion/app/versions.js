@@ -11,6 +11,7 @@ const VERSIONS = [
     changements: [
       ["Nouveauté", "Notes se range comme les Notes du Mac : vos dossiers à gauche, la liste au milieu, la note ouverte à droite. Sur l’iPhone, Dossiers, la liste puis la note s’enchaînent, avec un retour en haut à gauche."],
       ["Nouveauté", "Une note d’Alix montre d’où elle vient : touchez la barre au-dessus du titre pour voir ce qu’Alix a fait et ses ajouts."],
+      ["Nouveauté", "Glissez une note dans la liste : jusqu’au bout vers la gauche, elle part à la corbeille ; vers la droite, elle s’épingle. Dans la corbeille, vers la droite, elle revient."],
       ["Amélioration", "Les liens vers vos biens et vos clients et le rappel ont des bulles plus sobres."],
       ["Amélioration", "La toile libre, le zoom et « Plein écran » s’en vont : chaque note se retrouve dans la liste, de la plus récente à la plus ancienne."],
     ],

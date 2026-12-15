@@ -304,6 +304,35 @@ try {
   cas("« Annuler » la remet", (await liste()).notes.some((n) => n.id === J1));
   await page.unroute(`**/api/gestion/notes/${J2}/corbeille`, refuserJ2);
   if (await page.evaluate(() => ESPACE_NOTES.sel)) await page.click('.n-col-liste [data-a="n-sel"]');
+  // Glisser une ligne (15.12.2026) : au bout à gauche, la corbeille ; à moitié, rien ; à droite, l'épingle ; dans la
+  // corbeille, à droite, elle revient.
+  const glisser = async (id, part, capt) => {
+    const b = await page.locator(ligne(id)).boundingBox(), y = b.y + b.height / 2, x0 = b.x + b.width / 2;
+    await page.mouse.move(x0, y); await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(x0 + (part * b.width * i) / 12, y);
+    if (capt) await capture(capt);
+    await page.mouse.up(); await att(450);
+  };
+  const G1 = await cree("À glisser\nUne note pour le geste.");
+  await page.waitForSelector(ligne(G1));
+  await glisser(G1, -0.3);
+  cas("glisser à moitié vers la gauche : la ligne revient, la note reste", (await liste()).notes.some((n) => n.id === G1) && await page.locator(ligne(G1)).count() === 1 && !(await page.locator(".n-gl-fond").count()));
+  await glisser(G1, 0.75);
+  cas("glisser au bout vers la droite : la note est épinglée", await page.waitForFunction((s) => !!document.querySelector(s + " .n-ln-i"), ligne(G1), { timeout: 4000 }).then(() => true, () => false) && !!(await noteSrv(G1)).epinglee_le);
+  await glisser(G1, -0.75, "groupes-glisser-bureau");
+  cas("glisser au bout vers la gauche : « Note mise à la corbeille », la ligne part", await toastVu("Note mise à la corbeille") && !(await liste()).notes.some((n) => n.id === G1) && await page.locator(ligne(G1)).count() === 0);
+  await page.click('#n-toast [data-a="n-toast-annuler"]');
+  await page.waitForSelector(ligne(G1));
+  cas("« Annuler » la remet dans la liste", (await liste()).notes.some((n) => n.id === G1));
+  await page.click(ligne(G1));
+  cas("un clic simple ouvre toujours la note", await page.waitForFunction((id) => ESPACE_NOTES.choix === id, G1, { timeout: 3000 }).then(() => true, () => false));
+  await glisser(G1, -0.75);
+  await toastVu("Note mise à la corbeille");
+  await page.click('#n-nav [data-a="n-dossier"][data-v="corb"]');
+  await page.waitForSelector(ligne(G1));
+  await glisser(G1, 0.75);
+  cas("dans la corbeille, glisser au bout vers la droite : « Note remise »", await toastVu("Note remise") && (await liste()).notes.some((n) => n.id === G1));
+  await page.click('#n-nav [data-a="n-dossier"][data-v="tout"]');
   cas("bureau : ni point médian ni crochets", await sansSignes(page));
   cas("bureau : rien ne déborde, l'écran ne défile pas", !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight + 1)));
   await capture("groupes-3-bureau-fin");
@@ -336,6 +365,25 @@ try {
   await tel.waitForSelector(".n-tel-liste");
   cas("iPhone : la liste a son titre, « Dossiers » pour revenir, « Sélectionner »", (await tel.textContent(".n-tel-liste .n-grand-titre")).trim() === "Toutes les notes"
     && (await tel.textContent('.n-haut [data-a="n-dossiers"]')).includes("Dossiers") && (await tel.textContent(".n-haut .n-btn-sel")).trim() === "Sélectionner");
+  // Le doigt qui glisse une ligne (CDP, de vrais touchers) : au bout à gauche, la corbeille ; Annuler la remet.
+  const cdp = await ctxT.newCDPSession(tel);
+  const doigt = async (id, part, capt) => {
+    await tel.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center" }), lT(id));
+    const b = await tel.locator(lT(id)).boundingBox(), y = Math.round(b.y + b.height / 2), x0 = Math.round(b.x + b.width / 2);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y }] });
+    for (let i = 1; i <= 12; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: Math.round(x0 + (part * b.width * i) / 12), y }] }); await att(16); }
+    if (capt) await T.capture(capt);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await att(450);
+  };
+  await doigt(L.note.id, -0.3);
+  cas("iPhone : glisser à moitié, la ligne revient, la note reste", !!(await T.noteSrv(L.note.id)) && await tel.locator(lT(L.note.id)).count() === 1 && await tel.locator("#n-tel-calque .n-page").count() === 0);
+  await doigt(L.note.id, -0.45, "groupes-iphone-glisser");
+  await doigt(L.note.id, -0.75);
+  cas("iPhone : glisser au bout vers la gauche, « Note mise à la corbeille »", await T.toastVu("Note mise à la corbeille") && !(await T.noteSrv(L.note.id)) && await tel.locator(lT(L.note.id)).count() === 0);
+  await tel.tap('#n-toast [data-a="n-toast-annuler"]');
+  await tel.waitForSelector(lT(L.note.id));
+  cas("iPhone : « Annuler » la remet", !!(await T.noteSrv(L.note.id)));
   await tel.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center" }), lT(L.note.id));
   await tel.tap(lT(L.note.id));
   await tel.waitForSelector("#n-tel-calque .n-page");

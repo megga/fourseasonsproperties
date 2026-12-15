@@ -47,13 +47,25 @@
 .n-conf-v{display:flex;align-items:center;gap:8px;margin:4px 16px 6px;padding:6px 6px 6px 12px;border-radius:10px;background:var(--rouge-fond);font-size:13px}
 .n-conf-v > span{flex:1}
 .n-info-corb{margin:4px 16px 6px;padding:10px 12px;border-radius:10px;background:var(--sable);font-size:13px;line-height:1.45;color:var(--gris-texte)}
-.n-liste-defile{flex:1;min-height:0;overflow-y:auto;padding:0 8px 12px}
+.n-liste-defile{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 8px 12px}
 .n-sec-t{font-size:12px;font-weight:600;color:var(--gris);padding:16px 12px 4px}
 .n-ln{position:relative;display:flex;align-items:flex-start;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px 11px;border:0;border-radius:8px;background:none;text-align:left;color:var(--nuit);transition:background .12s}
 .n-ln::before{content:"";position:absolute;left:12px;right:12px;top:0;height:1px;background:#efebe4}
 .n-sec > .n-ln:first-child::before,.n-sec-t + .n-ln::before,.n-ln.on::before,.n-ln.on + .n-ln::before{display:none}
 @media (hover:hover){.n-ln:hover{background:rgba(12,24,54,.03)}}
 .n-ln.on{background:var(--glace)}
+.n-sec{position:relative}
+.n-ln{touch-action:pan-y}
+.n-ln.n-gl-en{z-index:1;background:var(--blanc);will-change:transform}
+.n-ln.n-gl-en.on{background:var(--glace)}
+.n-gl-fond{position:absolute;z-index:0;display:flex;align-items:center;border-radius:8px;overflow:hidden;color:#fff;font-size:13px;font-weight:600;pointer-events:none;background:transparent;transition:background .15s}
+.n-gl-fond.rouge{background:#a3262a}
+.n-gl-fond.bleu{background:#2a5db0}
+.n-gl-fond.gauche{justify-content:flex-end;padding-right:20px}
+.n-gl-fond.droite{justify-content:flex-start;padding-left:20px}
+.n-gl-q{display:flex;flex-direction:column;align-items:center;gap:3px;transition:transform .15s}
+.n-gl-fond.bout .n-gl-q{transform:scale(1.12)}
+@media (prefers-reduced-motion:reduce){.n-gl-fond,.n-gl-q{transition:none}}
 .n-ln-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .n-ln-t{display:flex;align-items:center;gap:6px;min-width:0;font-size:15px;font-weight:600;line-height:1.35}
 .n-ln-nom{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
