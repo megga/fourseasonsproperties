@@ -312,6 +312,18 @@
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists one property in Chexbres. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
+    },
+    {
+      "chemin": "property-location/bellevue.html",
+      "champ": "localite_slug",
+      "valeur": "bellevue",
+      "nom": "Bellevue",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Bellevue",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists no properties in Bellevue. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
     }
   ],
   "annonces": [
@@ -58188,6 +58200,84 @@
           "description": [
             "main",
             "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
+    },
+    {
+      "slug": "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue",
+      "titre": "Immeuble de bureaux avec terrain constructible à Bellevue",
+      "localite": "Bellevue",
+      "adresse": "1293 Bellevue",
+      "categorie": "Immeuble",
+      "prix": "CHF 40’000’000.-",
+      "reference": "DFU2-FMF4",
+      "accroche": "Un immeuble d'environ 8'000 m² avec espace bien-être et piscine intérieure, sur 55'528 m² de terrain et une autorisation de construire en force.",
+      "description": [
+        "À Bellevue, dans le canton de Genève, cette propriété s'étend sur 55'528 m² répartis en 7 parcelles. Elle comprend un immeuble existant d'environ 8'000 m², construit entre 1981 et 1985 et agrandi en 2008. Il est actuellement vacant.",
+        "L'immeuble compte 3 niveaux hors sol et 2 sous-sols. Il réunit des bureaux, des espaces de réunion, un appartement et des installations de bien-être : - un appartement de 241 m² au deuxième étage - une salle de conférence de 98 m² et une terrasse de 347 m² sur ce même niveau - une piscine intérieure, un espace bien-être et un fitness - une restauration / cuisine et un abri - 3 ascenseurs et 1 monte-charge - 56 places de stationnement intérieures sur deux niveaux et 12 places extérieures",
+        "À l'intérieur, un hall d'entrée aux marches de marbre vert, une salle de réunion ronde sous un lustre et une piscine ouverte sur un patio planté, avec jacuzzi et plafond étoilé, donnent le ton. Le chauffage est assuré par une chaudière fioul, avec des groupes froids.",
+        "Le terrain relève de la zone de développement 4B et de la zone de bois et forêts, selon les parcelles. Sur la parcelle 4211, l'autorisation de construire DD 111664 est en force depuis le 17 octobre 2025. Elle porte sur un immeuble administratif d'environ 5'000 m² et un garage souterrain, et couvre aussi l'abattage d'arbres.",
+        "La gare CEVA Les Tuileries se trouve à 700 m. L'aéroport de Genève est à 5 km, le centre de Genève à 6 km et les organisations internationales à 4 km."
+      ],
+      "cles": [
+        "—",
+        "—",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Immeuble"
+        ],
+        [
+          "Surface du terrain",
+          "55’528 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "bellevue",
+      "categorie_slug": "immeubles",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-15T17:10:22.875Z",
+      "en": {
+        "titre": "Office building with developable land in Bellevue",
+        "adresse": "1293 Bellevue, Geneva",
+        "accroche": "A building of about 8'000 m² with a wellness area and indoor pool, on 55'528 m² of land with a building permit in force.",
+        "cles": [
+          "—",
+          "—",
+          "—",
+          "—"
+        ],
+        "description": [
+          "In Bellevue, in the canton of Geneva, this property extends over 55'528 m² divided into 7 parcels. It includes an existing building of about 8'000 m², built between 1981 and 1985 and extended in 2008. It is currently vacant.",
+          "The building has 3 floors above ground and 2 basement levels. It brings together offices, meeting spaces, an apartment and wellness facilities: - a 241 m² apartment on the second floor - a 98 m² conference room and a 347 m² terrace on the same level - an indoor pool, a wellness area and a fitness room - catering / kitchen and a shelter - 3 lifts and 1 goods lift - 56 indoor parking spaces on two levels and 12 outdoor spaces",
+          "Inside, an entrance hall with green marble steps, a round meeting room beneath a chandelier and a pool opening onto a planted courtyard, with a jacuzzi and a starry ceiling, set the tone. Heating is provided by an oil-fired boiler, with chillers.",
+          "The land lies in development zone 4B and in the woods and forests zone, depending on the parcel. On parcel 4211, building permit DD 111664 has been in force since 17 October 2025. It covers an office building of about 5'000 m² and an underground garage, and also covers the felling of trees.",
+          "The Les Tuileries CEVA station is 700 m away. Geneva Airport is 5 km away, the centre of Geneva 6 km and the international organisations 4 km."
+        ],
+        "details": [
+          null,
+          "55,528 m²"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 40,000,000",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
             "main",
             "main",
             "main",
