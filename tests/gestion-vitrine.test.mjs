@@ -142,6 +142,66 @@ if (off) {
   await appel(`/api/gestion/annonces/${cible.slug}/visibilite`, { methode: "PUT", corps: { masquee: true } });
   const apres = (await appel(`/api/gestion/vitrine?reference=${encodeURIComponent(cible.reference)}`)).corps;
   cas("un bien masqué n'est plus dans la vitrine", gh.donnees().masquees?.some((a) => a.slug === cible.slug) && apres.biens.length === 0 && apres.total === 0);
+  cas("sa référence cherchée ne le compte pas parmi les masqués", apres.masques === 0);
+  const commune = (await appel(`/api/gestion/vitrine?communes=${encodeURIComponent(cible.localite)}`)).corps;
+  const affiches = siens.filter((a) => a.localite === cible.localite).length;
+  cas("dans sa commune, il est compté parmi les masqués, sans rien de lui",
+    commune.total === affiches - 1 && commune.masques === 1 && !JSON.stringify(commune).includes(normaliserReference(cible.reference))
+    && !JSON.stringify(commune).includes(cible.reference) && commune.biens.every((b) => b.reference !== cible.reference));
+}
+
+// ── Le nombre des masqués (Julien, 15.12.2026) ─────────────────
+console.log("\nMasqués comptés");
+{
+  const q = (p) => lireCriteres(new URLSearchParams(p));
+  const [a, b, c, d, e] = siens.filter((x) => x.localite === siens[0].localite).concat(siens).slice(0, 5).map((x) => structuredClone(x));
+  const ref = (x, n) => ({ ...x, slug: `masque-${n}`, reference: `MASQ-UE0${n}` });
+  const masquees = [
+    ref(a, 1), ref(b, 2),
+    { ...ref(c, 3), archivee: true },
+    { ...ref(d, 4), courtier: "lea-frossard" },
+    { ...ref(e, 5), photos: [] },
+    { ...ref(a, 6), localite: "Satigny" },
+  ];
+  const lieu = siens[0].localite;
+  const v = vitrine({ ...donnees, masquees }, GREG, q(`communes=${encodeURIComponent(lieu)}`));
+  const attendu = masquees.filter((m) => !m.archivee && m.courtier === GREG && m.photos.length && m.localite === lieu).length;
+  cas("masques compte les masqués du courtier dans la commune, sans les archivés, ceux d'un autre ni ceux sans photo",
+    v.masques === attendu && attendu >= 1);
+  cas("total et biens ne changent pas avec les masqués",
+    v.total === vitrine(donnees, GREG, q(`communes=${encodeURIComponent(lieu)}`)).total && v.biens.every((x) => !/^MASQ/.test(x.reference)));
+  const texte = JSON.stringify(v);
+  cas("aucune référence, aucun titre ni commune d'un masqué ne sort",
+    !/MASQ/.test(texte) && !masquees.some((m) => m.titre && texte.includes(m.titre)) && !v.communes.includes("Satigny"));
+  cas("une référence de masqué cherchée : rien, ni bien ni nombre",
+    (() => { const r = vitrine({ ...donnees, masquees }, GREG, q("reference=MASQUE01")); return r.total === 0 && r.masques === 0 && !r.biens.length; })());
+  cas("sans masquées dans la donnée, masques vaut 0", vitrine(donnees, GREG, q("")).masques === 0);
+  // Contre le tâtonnement : seuls la transaction, le type et la commune trient les masqués.
+  const seul = [ref(a, 7)];
+  const pm = chiffresPrix(a.prix), lieuA = encodeURIComponent(a.localite), fam = Object.keys(FAMILLES).find((f) => FAMILLES[f].includes(a.categorie));
+  const n = (p) => vitrine({ ...donnees, masquees: seul }, GREG, q(`transaction=${a.transaction}&types=${fam}&communes=${lieuA}&${p}`)).masques;
+  const variantes = ["", `budget=1000&devise=${pm.devise}`, `budget=${pm.montant || 1000}&devise=${pm.devise}`, `budget=999999999&devise=EUR`,
+    "chambres=40", "chambres=1", "surface=50000", "surface=10", "vue=lac"];
+  cas("changer le budget, les chambres ou la surface ne change pas masques", variantes.every((v) => n(v) === 1));
+  cas("la transaction, le type et la commune, eux, trient les masqués",
+    vitrine({ ...donnees, masquees: seul }, GREG, q(`transaction=${a.transaction === "vente" ? "location" : "vente"}`)).masques === 0
+    && vitrine({ ...donnees, masquees: seul }, GREG, q(`types=${fam === "maison" ? "appartement" : "maison"}`)).masques === 0
+    && vitrine({ ...donnees, masquees: seul }, GREG, q("communes=Satigny")).masques === 0);
+  cas("une commune tronquée (« co ») ne compte pas les masqués, la commune entière oui",
+    vitrine({ ...donnees, masquees: seul }, GREG, q(`communes=${encodeURIComponent(a.localite.slice(0, 2))}`)).masques === 0
+    && vitrine({ ...donnees, masquees: seul }, GREG, q(`communes=${lieuA}`)).masques === 1);
+  cas("un masqué sans commune n'est jamais compté",
+    vitrine({ ...donnees, masquees: [{ ...ref(a, 7), localite: "" }] }, GREG, q(`communes=${lieuA}`)).masques === 0
+    && vitrine({ ...donnees, masquees: [{ ...ref(a, 7), localite: "" }] }, GREG, q("")).masques === 0);
+}
+{
+  // Sur la vraie donnée du dépôt (masquées comprises) : la commune de Cologny, comme dans la gestion.
+  const vraie = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+  const v = vitrine(vraie, GREG, lireCriteres(new URLSearchParams("communes=Cologny")));
+  const affiches = vraie.annonces.filter((a) => a.courtier === GREG && a.localite === "Cologny" && a.photos?.length).length;
+  const masques = (vraie.masquees || []).filter((a) => a.courtier === GREG && a.localite === "Cologny" && !a.archivee && a.photos?.length).length;
+  console.log(`    Cologny : ${v.total} affichés, ${v.masques} masqués`);
+  cas("Cologny, sur la vraie donnée : les affichés dans total, les masqués non archivés dans masques", v.total === affiches && v.masques === masques);
 }
 
 // ── « Plus ou moins » ──────────────────────────────────────────

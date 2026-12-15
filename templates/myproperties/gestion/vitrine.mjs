@@ -4,7 +4,7 @@
 //
 // Importé par gestion/actions.mjs, jamais servi.
 //
-//   GET /api/gestion/vitrine   → {courtier, communes, total, biens}
+//   GET /api/gestion/vitrine   → {courtier, communes, total, masques, biens}
 //
 // Un bien de la vitrine : sa référence, son type, vente ou location, sa
 // commune, ses chiffres (chambres, pièces, surfaces), deux ou trois atouts,
@@ -12,6 +12,18 @@
 // texte ni de photo (Julien et Greg, 12.11.2026). Les biens off-market en
 // sont, sans plus de détail ; les biens masqués et ceux qui ne sont pas
 // encore en ligne (sans photo) n'en sont pas.
+//
+// Des masqués, la vitrine ne donne que leur nombre, `masques` (décision de
+// Julien du 15.12.2026) : à un partenaire inscrit qui demande « combien
+// Greg a-t-il de biens à Cologny ? », Alix répond `total` plus `masques`.
+// Un visiteur n'entend que `total` : Alix ignore `masques` pour lui, pour
+// qu'on ne dresse pas, commune par commune, la carte des biens cachés.
+// D'eux, ni référence ni chiffres ; les archivés (vendus, retirés) n'en
+// sont pas. Ils se comptent sur la transaction, le type et la commune
+// seulement, la commune écrite en entier (pas « co » pour Cologny) : ni
+// budget, ni chambres, ni surface, ni aucun autre critère, pour qu'en
+// relançant la recherche on ne devine pas leur prix ou leurs chiffres.
+// Une recherche par référence ne les compte jamais.
 //
 // La recherche d'un partenaire se fait ici aussi, puisque le prix ne quitte
 // pas le serveur. Un bien « correspond plus ou moins » quand :
@@ -181,10 +193,19 @@ export function ecartBien(a, c) {
   return Math.abs(p.montant / (c.budgetMax || c.budgetMin) - 1) / 2;
 }
 
-/** La vitrine d'un courtier, et les biens qui répondent aux critères, les plus proches d'abord. */
+// Un bien du courtier, avec ses photos et sa référence : la même règle pour les affichés et pour les masqués comptés.
+const duCourtier = (courtier) => (a) => a.courtier === courtier && (a.photos || []).length && normaliserReference(a.reference);
+
+/** La vitrine d'un courtier, et les biens qui répondent aux critères, les plus proches d'abord. `masques` : le nombre
+ *  de ses biens masqués (non archivés) de la même transaction, du même type et de la même commune, et rien d'autre d'eux. */
 export function vitrine(donnees, courtier, c) {
-  // Les masquées n'en sont jamais : elles ne sont même pas lues.
-  const siens = (donnees.annonces || []).filter((a) => a.courtier === courtier && (a.photos || []).length && normaliserReference(a.reference));
+  const siens = (donnees.annonces || []).filter(duCourtier(courtier));
+  // Les masquées ne servent qu'à ce nombre ; rien d'elles n'entre dans `communes` ni dans `biens`. Seuls la
+  // transaction, le type et la commune les trient : un budget, des chambres ou une surface changés n'y changent rien.
+  const tri = { transaction: c.transaction, types: c.types };
+  const memeCommune = (a) => a.localite && (!c.communes?.length || c.communes.includes(plat(a.localite)));
+  const masques = c.reference ? 0
+    : (donnees.masquees || []).filter((a) => !a.archivee && duCourtier(courtier)(a) && memeCommune(a) && ecartBien(a, tri) != null).length;
   const communes = [...new Set(siens.map((a) => a.localite))];
   let trouves;
   if (c.reference) {
@@ -197,7 +218,7 @@ export function vitrine(donnees, courtier, c) {
     }
     trouves.sort((x, y) => x.ecart - y.ecart);
   }
-  return { communes, total: trouves.length, biens: trouves.slice(0, MAX).map(({ a }) => bienVitrine(a)) };
+  return { communes, total: trouves.length, masques, biens: trouves.slice(0, MAX).map(({ a }) => bienVitrine(a)) };
 }
 
 /** Les recherches gardées auxquelles répondent les biens `parmi` : [{recherche, reference}]. */

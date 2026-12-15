@@ -6,6 +6,14 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.13.4",
+    date: "15 décembre 2026",
+    changements: [
+      ["Amélioration", "Alix dit aux partenaires de Greg combien de ses biens répondent, masqués compris, sans rien en montrer. Les visiteurs n’entendent que les biens affichés."],
+      ["Fix", "Une question d’un visiteur arrivait à Greg avec un code, comme « Question d’un visiteur (9N7) », même quand Alix connaissait son nom. Elle arrive maintenant à son nom, par exemple « Question de Tania », et Greg répond en nommant la personne."],
+    ],
+  },
+  {
     numero: "V2.13.3",
     date: "15 décembre 2026",
     changements: [
