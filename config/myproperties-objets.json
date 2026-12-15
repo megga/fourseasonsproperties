@@ -58611,15 +58611,14 @@
     },
     {
       "slug": "geneve-appartement-contemporain-en-double-hauteur-au-coeur-de-geneve",
-      "titre": "Appartement contemporain en double hauteur au cœur de Genève",
+      "titre": "Genève – Appartement de prestige à quelques pas du Léman",
       "localite": "Genève",
       "adresse": "Genève",
       "categorie": "Appartement",
       "prix": "CHF 7’450’000.-",
       "reference": "HJ9F-FQFT",
-      "accroche": "Genève – Appartement de prestige à quelques pas du Léman",
+      "accroche": "Au cœur de Genève, à quelques pas des rives du lac Léman, cet appartement de 325 m² associe architecture contemporaine, volumes remarquables et prestations de grand standing.",
       "description": [
-        "Genève – Appartement de prestige à quelques pas du Léman",
         "Au cœur de Genève, à quelques pas des rives du lac Léman, cet appartement de 325 m² associe architecture contemporaine, volumes remarquables et prestations de grand standing.",
         "Dès l'entrée, le regard est attiré par la spectaculaire double hauteur de l'espace de réception. De larges baies vitrées baignent les intérieurs de lumière naturelle et offrent de belles perspectives sur les façades genevoises.",
         "Le salon et la salle à manger se déploient dans un vaste espace ouvert, propice à la vie quotidienne comme à la réception. Un escalier aux lignes épurées et une passerelle vitrée soulignent le caractère architectural des lieux.",
@@ -58766,7 +58765,6 @@
           "2"
         ],
         "description": [
-          "Geneva, prestigious apartment a few steps from Lake Geneva",
           "In the heart of Geneva, a few steps from the lake, this 325 m² apartment is located in the Gevray 1 residence, a contemporary address.",
           "Right from the entrance, the eye is drawn to the spectacular double height of the reception area. Large bay windows flood the interiors with natural light and offer fine views of the Geneva facades.",
           "The spacious double-height living room is filled with natural light thanks to its monumental windows. The lounge and dining area form a large reception space opening onto the surrounding Geneva façades. A staircase with clean lines and a glass walkway extend this space.",
@@ -58822,7 +58820,6 @@
           "titre": "main",
           "accroche": "main",
           "description": [
-            "auto",
             "main",
             "auto",
             "main",
@@ -58846,13 +58843,14 @@
           ]
         },
         "revoir": {
+          "titre": true,
           "accroche": true,
           "description": [
-            1,
+            0,
+            2,
             3,
             4,
-            5,
-            6
+            5
           ]
         }
       }
