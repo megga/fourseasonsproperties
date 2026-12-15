@@ -20,7 +20,7 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { vitrine, lireCriteres, chiffresPrix, correspondances, FAMILLES } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
+const { vitrine, lireCriteres, chiffresPrix, correspondances, FAMILLES, familleDe, plat } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
 const { attribuerReferences, nouvelleReference, normaliserReference } = await import(pathToFileURL(path.join(SITE, "gestion", "references.mjs")));
 const { fauxGithub, fauxR2, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
@@ -121,7 +121,9 @@ cas("un bien de la vitrine n'a que sa référence, son type, sa commune, ses chi
     const permis = ["Chambres", "Pièces", "Surface habitable", "Surface du terrain"].map((l) => detailNombre(a, l));
     for (const v of Object.values(b)) if (typeof v === "number" && !permis.includes(v)) fuites.push(`${a.slug} : nombre ${v}`);
   }
-  cas("aucun prix, montant, adresse, slug, lien ni titre dans toute la vitrine", fuites.length === 0 && !/property\/|https?:|\.jpg|prix|Prix/.test(tout));
+  // Le mot « prix » n'est interdit que dans les biens : le résumé a sa fourchette (Julien, 15.12.2026).
+  cas("aucun prix, montant, adresse, slug, lien ni titre dans toute la vitrine",
+    fuites.length === 0 && !/property\/|https?:|\.jpg/.test(tout) && !/prix|Prix/.test(JSON.stringify(res.corps.biens)));
 }
 const off = donnees.annonces.find((a) => a.prive && a.courtier === GREG && a.photos.length);
 if (off) {
@@ -202,6 +204,213 @@ console.log("\nMasqués comptés");
   const masques = (vraie.masquees || []).filter((a) => a.courtier === GREG && a.localite === "Cologny" && !a.archivee && a.photos?.length).length;
   console.log(`    Cologny : ${v.total} affichés, ${v.masques} masqués`);
   cas("Cologny, sur la vraie donnée : les affichés dans total, les masqués non archivés dans masques", v.total === affiches && v.masques === masques);
+  const somme = (o) => Object.values(o).reduce((x, y) => x + y, 0);
+  console.log(`    Résumé de Cologny : ${JSON.stringify(v.resume)}`);
+  cas("Cologny, sur la vraie donnée : le résumé compte les affichés seuls, les masqués à part dans masques_types",
+    v.resume.total === affiches && somme(v.resume.types) === affiches && somme(v.resume.masques_types) === masques);
+  // Les cases (commune, famille, devise, période) des affichés hors off-market, recalculées ici à la main ; la fourchette
+  // se déduit de celles d'au moins 3 biens (la donnée change avec Greg : pas de montant écrit ici).
+  const casesDe = (annonces) => {
+    const m = new Map();
+    for (const a of annonces.filter((x) => x.courtier === GREG && x.photos?.length && !x.prive && x.localite)) {
+      const p = chiffresPrix(a.prix);
+      if (p.montant == null) continue;
+      const cle = [plat(a.localite), familleDe(a.categorie) || "autre", p.devise, a.transaction === "location" ? p.periode || "mois" : ""].join("|");
+      m.set(cle, [...(m.get(cle) || []), p.montant]);
+    }
+    return m;
+  };
+  const cases = casesDe(vraie.annonces);
+  const pleines = [...cases].filter(([cle, l]) => cle.startsWith("cologny|") && cle.endsWith("|CHF|") && l.length >= 3);
+  const montants = pleines.flatMap(([, l]) => l);
+  const famillesCologny = pleines.map(([cle]) => cle.split("|")[1]).sort();
+  console.log(`    Cases de Cologny : ${JSON.stringify(Object.fromEntries([...cases].filter(([k]) => k.startsWith("cologny|")).map(([k, l]) => [k, l.length])))}`);
+  const attenduPrix = montants.length ? [{ devise: "CHF", periode: null, min: Math.min(...montants), max: Math.max(...montants), communes: ["Cologny"], familles: famillesCologny }] : [];
+  cas("Cologny, sur la vraie donnée : la fourchette CHF des affichés hors off-market, les ventes dans transactions",
+    JSON.stringify(v.resume.prix.filter((g) => g.devise === "CHF" && !g.periode)) === JSON.stringify(attenduPrix)
+    && somme(v.resume.transactions) === affiches && somme(v.resume.masques_transactions) === masques);
+  const fin = vitrine(vraie, GREG, lireCriteres(new URLSearchParams("communes=Cologny&chambres=8&surface=600&budget=48000000")));
+  cas("Cologny, sur la vraie donnée : chambres, surface et budget ne changent pas la fourchette",
+    fin.total < v.total && JSON.stringify(fin.resume.prix) === JSON.stringify(v.resume.prix));
+  // Le contrôle qui manquait : chaque montant de resume.prix vient d'une case d'au moins 3 biens affichés non off-market,
+  // quelle que soit la recherche (une recherche prend ou laisse une case entière : commune, type et transaction).
+  const permis = new Set([...cases.values()].filter((l) => l.length >= 3).flat());
+  const recherches = ["", "communes=Cologny", "communes=Cologny&types=maison", "communes=Cologny&types=appartement", "transaction=location",
+    "communes=Vandoeuvres", "communes=Geneve", "communes=Cologny,Vandoeuvres&chambres=6", "types=terrain", "budget=10000000&devise=CHF"];
+  const horsPermis = recherches.flatMap((r) => vitrine(vraie, GREG, lireCriteres(new URLSearchParams(r))).resume.prix.flatMap((g) => [g.min, g.max]))
+    .filter((m) => !permis.has(m));
+  cas("sur la vraie donnée, aucun min ni max de resume.prix ne vient d'une case de moins de 3 biens ni d'un off-market", horsPermis.length === 0);
+  const avecSatigny = vitrine(vraie, GREG, lireCriteres(new URLSearchParams("communes=Cologny,Satigny"))).resume.prix;
+  console.log(`    Prix de Cologny + Satigny : ${JSON.stringify(avecSatigny)}`);
+  cas("sur la vraie donnée, Cologny + Satigny garde la fourchette de Cologny (le bien seul de Satigny n'y entre pas)",
+    JSON.stringify(avecSatigny) === JSON.stringify(v.resume.prix));
+  const prixVrai = (r) => JSON.stringify(vitrine(vraie, GREG, lireCriteres(new URLSearchParams(r))).resume.prix);
+  const isoles = Object.keys(FAMILLES).filter((f) => f !== "maison" && prixVrai(`communes=Cologny&types=${f}`) === "[]");
+  cas("sur la vraie donnée, types=maison,X n'ajoute pas le prix d'un type isolé à Cologny",
+    isoles.length > 0 && isoles.every((f) => prixVrai(`communes=Cologny&types=maison,${f}`) === prixVrai("communes=Cologny&types=maison")));
+  // D'où viennent les montants (relecture du 15.12.2026 : à 8 M, « les appartements vont de 6,8 à 48 M », or 48 M est une maison).
+  const resumeVrai = (r) => vitrine(vraie, GREG, lireCriteres(new URLSearchParams(r))).resume;
+  const deCologny = (p) => p.length === 1 && JSON.stringify(p[0].communes) === JSON.stringify(["Cologny"]) && JSON.stringify(p[0].familles) === JSON.stringify(famillesCologny);
+  cas("sur la vraie donnée, la fourchette de Cologny dit ses communes et ses familles", deCologny(v.resume.prix) && !("prix_ecartes" in v.resume));
+  const huit = resumeVrai("communes=Cologny&budget=8000000");
+  cas("sur la vraie donnée, à 8 M à Cologny : même fourchette, avec toutes les familles dont elle vient",
+    JSON.stringify(huit.prix) === JSON.stringify(v.resume.prix) && deCologny(huit.prix));
+  const voisines = ["Vandœuvres", "Collonge-Bellerive"];
+  const petites = voisines.every((x) => [...cases].filter(([cle]) => cle.startsWith(`${plat(x)}|`)).every(([, l]) => l.length < 3));
+  const avecVoisines = resumeVrai(`communes=Cologny,${voisines.join(",")}`);
+  console.log(`    Résumé de Cologny + voisines : ${JSON.stringify(avecVoisines)}`);
+  cas("sur la vraie donnée, Cologny + Vandœuvres + Collonge-Bellerive : la fourchette ne vient que de Cologny (voisines sous 3 par case)",
+    !petites || (JSON.stringify(avecVoisines.prix) === JSON.stringify(v.resume.prix) && deCologny(avecVoisines.prix)));
+  const vandoeuvres = resumeVrai("communes=Vandœuvres");
+  console.log(`    Résumé de Vandœuvres : ${JSON.stringify(vandoeuvres)}`);
+  const chiffresVand = [...cases].filter(([cle]) => cle.startsWith("vandoeuvres|"));
+  cas("sur la vraie donnée, Vandœuvres seule : prix [] et prix_ecartes, des biens chiffrés mais aucune case de 3",
+    chiffresVand.length > 0 && chiffresVand.every(([, l]) => l.length < 3) ? vandoeuvres.prix.length === 0 && vandoeuvres.prix_ecartes === true
+      : !vandoeuvres.prix_ecartes);
+}
+
+// ── Le résumé (Julien, 15.12.2026) ─────────────────────────────
+console.log("\nRésumé");
+{
+  const q = (p) => lireCriteres(new URLSearchParams(p));
+  const bien = (ref, categorie, prix, chambres, extra = {}) => ({
+    slug: `resume-${ref}`, reference: ref, courtier: GREG, photos: ["x.jpg"], localite: "Cologny", transaction: "vente",
+    categorie, prix, details: chambres == null ? [] : [["Chambres", String(chambres)]], ...extra,
+  });
+  const annonces = [
+    bien("RES-0001", "Villa", "CHF 12’500’000.-", 6),
+    bien("RES-0002", "Maison", "CHF 48’000’000.-", 8),
+    bien("RES-0003", "Appartement", "CHF 6’800’000.-", 3),
+    bien("RES-0004", "Attique", "EUR 9’000’000.-", 4),
+    bien("RES-0005", "Duplex", "Prix sur demande", null),
+    bien("RES-0006", "Grange", "CHF 7’000’000.-", 5),
+    bien("RES-0007", "Villa", "CHF 20’000’000.-", 5),
+  ];
+  // Le masqué : une maison bien plus chère et plus grande, pour qu'on voie s'il fuit.
+  const masquees = [bien("RES-0099", "Villa", "CHF 95’000’000.-", 12)];
+  const d = { courtiers: donnees.courtiers, annonces, masquees };
+  const v = vitrine(d, GREG, q("communes=Cologny"));
+  const r = v.resume;
+  // Les masqués ne se comptent qu'à part, pour les partenaires (Julien, 15.12.2026).
+  cas("résumé : le total compte les trouvés, sans les masqués", r.total === 7 && r.total === v.total && v.masques === 1);
+  cas("résumé : par famille, les trouvés seuls, « autre » hors familles",
+    JSON.stringify(r.types) === JSON.stringify({ maison: 3, appartement: 3, autre: 1 }));
+  cas("résumé : le masqué compté à part, dans masques_types", JSON.stringify(r.masques_types) === JSON.stringify({ maison: 1 }));
+  cas("résumé : seule la case des 3 maisons CHF fait la fourchette ; l'appartement CHF, la grange et l'EUR, seuls, et le masqué n'y sont pas",
+    JSON.stringify(r.prix) === JSON.stringify([{ devise: "CHF", periode: null, min: 12500000, max: 48000000, communes: ["Cologny"], familles: ["maison"] }]));
+  cas("résumé : transactions compte les trouvés, masques_transactions les masqués",
+    JSON.stringify(r.transactions) === JSON.stringify({ vente: 7 }) && JSON.stringify(r.masques_transactions) === JSON.stringify({ vente: 1 }));
+  cas("résumé : un bien sans montant compte dans sur_demande", r.sur_demande === 1);
+  cas("résumé : fourchette des chambres sans le masqué", r.chambres?.min === 3 && r.chambres?.max === 8);
+  cas("résumé : rien du masqué ne sort", !JSON.stringify(v).includes("95000000") && !JSON.stringify(v).includes("RES0099") && !/\b12\b/.test(JSON.stringify(r)));
+  // Le résumé porte sur tous les trouvés, pas seulement les 10 de biens.
+  const beaucoup = Array.from({ length: 14 }, (_, i) => bien(`RES-10${String(i).padStart(2, "0")}`, "Villa", `CHF ${(i + 1) * 1000000}.-`, 2 + (i % 5)));
+  const w = vitrine({ courtiers: donnees.courtiers, annonces: beaucoup }, GREG, q("communes=Cologny"));
+  cas("résumé : sur tous les trouvés, au-delà des 10 biens",
+    w.biens.length === 10 && w.resume.total === 14 && w.resume.prix[0].max === 14000000 && w.resume.chambres.max === 6);
+  // Une location : deux périodes, « mois » par défaut.
+  const loc = (ref, prix) => bien(ref, "Appartement", prix, 3, { transaction: "location" });
+  const l = vitrine({ courtiers: donnees.courtiers, annonces: [loc("RES-2001", "CHF 30’000.-/mois"), loc("RES-2002", "CHF 12’000.-"), loc("RES-2005", "CHF 20’000.-/mois"),
+    loc("RES-2003", "CHF 9’000.-/semaine"), loc("RES-2004", "CHF 15’000.-/semaine"), loc("RES-2006", "CHF 11’000.-/semaine")] }, GREG, q("transaction=location&communes=Cologny")).resume;
+  cas("résumé : une location groupe ses prix par période, mois par défaut",
+    JSON.stringify(l.prix) === JSON.stringify([
+      { devise: "CHF", periode: "mois", min: 12000, max: 30000, communes: ["Cologny"], familles: ["appartement"] },
+      { devise: "CHF", periode: "semaine", min: 9000, max: 15000, communes: ["Cologny"], familles: ["appartement"] },
+    ]));
+  // Une recherche par référence : le bien trouvé compté, sans masqués, et ni son prix ni ses chambres.
+  const parRef = vitrine(d, GREG, q("reference=RES-0003"));
+  cas("résumé : recherche par référence, le bien compté, masqués 0, ni prix ni chambres",
+    parRef.masques === 0 && parRef.resume.total === 1 && JSON.stringify(parRef.resume.types) === JSON.stringify({ appartement: 1 })
+    && !Object.keys(parRef.resume.masques_types).length
+    && !parRef.resume.prix.length && parRef.resume.sur_demande === 0 && parRef.resume.chambres === null
+    && JSON.stringify(parRef.resume.transactions) === JSON.stringify({ vente: 1 }) && !Object.keys(parRef.resume.masques_transactions).length
+    && !JSON.stringify(parRef.resume).includes("6800000"));
+  // Un off-market : compté dans total et types, jamais dans les chiffres.
+  const off = bien("RES-0050", "Villa", "CHF 80’000’000.-", 11, { prive: true });
+  const avecOff = vitrine({ ...d, annonces: [...annonces, off] }, GREG, q("communes=Cologny")).resume;
+  cas("résumé : un off-market compte dans total et types, ni dans prix, sur_demande ni chambres",
+    avecOff.total === 8 && avecOff.types.maison === 4 && JSON.stringify(avecOff.prix) === JSON.stringify(r.prix)
+    && avecOff.sur_demande === r.sur_demande && JSON.stringify(avecOff.chambres) === JSON.stringify(r.chambres)
+    && !JSON.stringify(avecOff).includes("80000000"));
+  const offSansPrix = vitrine({ courtiers: donnees.courtiers, annonces: [bien("RES-0051", "Villa", "Prix sur demande", 5, { prive: true })] }, GREG, q("communes=Cologny")).resume;
+  cas("résumé : un off-market sans prix ne compte pas dans sur_demande", offSansPrix.total === 1 && offSansPrix.sur_demande === 0 && offSansPrix.chambres === null);
+  const refMasquee = vitrine(d, GREG, q("reference=RES-0099")).resume;
+  cas("résumé : la référence d'un masqué cherchée ne donne rien",
+    refMasquee.total === 0 && !Object.keys(refMasquee.types).length && !Object.keys(refMasquee.masques_types).length);
+  // Rien trouvé.
+  const rien = vitrine(d, GREG, q("communes=Satigny")).resume;
+  cas("résumé : rien trouvé ni masqué",
+    JSON.stringify(rien) === JSON.stringify({ total: 0, types: {}, transactions: {}, masques_types: {}, masques_transactions: {}, prix: [], sur_demande: 0, chambres: null }));
+  // Seulement des masqués : rien dans le total ni les types, leur famille à part, aucun chiffre.
+  const seuls = vitrine({ courtiers: donnees.courtiers, annonces: [], masquees }, GREG, q("communes=Cologny")).resume;
+  // La fourchette ne dépend que de la transaction, du type et de la commune (Julien, 15.12.2026) : chambres=8 isolait la
+  // maison à 48 M, min = max = son prix ; deux recherches voisines (deux budgets) se comparaient.
+  const prixDe = (p) => JSON.stringify(vitrine(d, GREG, q(p)).resume.prix);
+  const fins = ["chambres=8", "chambres=1", "budget=48000000", "budget=7000000", "budget=1000&devise=EUR", "surface=500", "surface=10", "vue=lac",
+    "chambres=8&budget=48000000&surface=400"];
+  // Piscine, terrain, salles de bains et vue des recherches gardées n'arrivent pas par l'adresse : passés tels quels.
+  const enPlus = [{ piscine: true }, { terrain: 5000 }, { sdb: 6 }, { vue: "mer" }, { mitoyen: false }]
+    .map((x) => JSON.stringify(vitrine(d, GREG, { ...q("communes=Cologny"), ...x }).resume.prix));
+  cas("résumé : chambres, budget, surface, vue, piscine ou terrain ajoutés ne bougent pas la fourchette",
+    fins.every((f) => prixDe(`communes=Cologny&${f}`) === JSON.stringify(r.prix)) && enPlus.every((x) => x === JSON.stringify(r.prix))
+    && vitrine(d, GREG, { ...q("communes=Cologny"), piscine: true }).total === 0);
+  const isole = vitrine(d, GREG, q("communes=Cologny&chambres=8"));
+  cas("résumé : un bien isolé par ses chambres ne donne pas son prix, la fourchette reste celle de la commune",
+    isole.total < r.total && isole.biens[0].reference === "RES-0002" && JSON.stringify(isole.resume.prix) === JSON.stringify(r.prix)
+    && !isole.resume.prix.some((g) => g.min === g.max));
+  const deux = { courtiers: donnees.courtiers, annonces: annonces.slice(0, 2) };
+  cas("résumé : une case de 2 biens chiffrables (deux maisons) n'est pas dans prix",
+    vitrine(deux, GREG, q("communes=Cologny")).resume.prix.length === 0
+    && vitrine(deux, GREG, q("communes=Cologny&types=maison&chambres=8")).resume.prix.length === 0);
+  cas("résumé : la fourchette suit le type et la transaction",
+    prixDe("communes=Cologny&types=maison") === JSON.stringify(r.prix)
+    && prixDe("communes=Cologny&types=appartement") === JSON.stringify([])
+    && prixDe("communes=Cologny&transaction=location") === JSON.stringify([]));
+  cas("résumé : une commune tronquée (« co ») ne donne pas de fourchette", prixDe("communes=co") === JSON.stringify([]));
+  cas("résumé : à 8 M, les appartements trouvés, la fourchette dit qu'elle vient des maisons",
+    (() => { const x = vitrine(d, GREG, q("communes=Cologny&budget=8000000")).resume; return JSON.stringify(x.types) !== JSON.stringify({ maison: x.total }) && JSON.stringify(x.prix) === JSON.stringify(r.prix) && x.prix[0].familles.join() === "maison"; })());
+  cas("résumé : prix_ecartes quand des biens chiffrés n'atteignent aucune case de 3, absent sinon",
+    vitrine(deux, GREG, q("communes=Cologny")).resume.prix_ecartes === true && !("prix_ecartes" in r)
+    && !("prix_ecartes" in vitrine(d, GREG, q("communes=Satigny")).resume) && !("prix_ecartes" in vitrine(d, GREG, q("reference=RES-0003")).resume)
+    && !("prix_ecartes" in vitrine({ courtiers: donnees.courtiers, annonces: [bien("RES-0005", "Duplex", "Prix sur demande", null)] }, GREG, q("communes=Cologny")).resume));
+  {
+    // Le seuil vaut pour chaque case (commune, famille, devise, période), pas pour leur union : une commune ou un type à
+    // un seul bien, ajouté à Cologny, livrait son prix en bout de fourchette (Cologny + Satigny : 49 M).
+    const satigny = (ref, prix) => bien(ref, "Villa", prix, 6, { localite: "Satigny" });
+    const avecUn = { ...d, annonces: [...annonces, satigny("RES-4001", "CHF 49’000’000.-")] };
+    const p = (donnees, r) => JSON.stringify(vitrine(donnees, GREG, q(r)).resume.prix);
+    cas("résumé : Cologny + Satigny (un seul bien) garde la fourchette de Cologny", p(avecUn, "communes=Cologny,Satigny") === JSON.stringify(r.prix));
+    cas("résumé : types=maison,appartement n'ajoute pas l'appartement CHF isolé (6,8 M)",
+      p(d, "communes=Cologny&types=maison,appartement") === JSON.stringify(r.prix) && !p(d, "communes=Cologny&types=maison,appartement").includes("6800000"));
+    const avecTrois = { ...d, annonces: [...annonces, satigny("RES-4001", "CHF 49’000’000.-"), satigny("RES-4002", "CHF 50’000’000.-"), satigny("RES-4003", "CHF 51’000’000.-")] };
+    cas("résumé : une case de 3 biens dans l'autre commune, elle, s'unit",
+      p(avecTrois, "communes=Cologny,Satigny") === JSON.stringify([{ devise: "CHF", periode: null, min: 12500000, max: 51000000, communes: ["Cologny", "Satigny"], familles: ["maison"] }]));
+    const granges = { ...d, annonces: [...annonces, bien("RES-4011", "Grange", "CHF 8’000’000.-", 4), bien("RES-4012", "Grange", "CHF 9’000’000.-", 4)] };
+    cas("résumé : un bien sans famille compte dans la case « autre » de sa commune",
+      p(granges, "communes=Cologny") === JSON.stringify([{ devise: "CHF", periode: null, min: 7000000, max: 48000000, communes: ["Cologny"], familles: ["autre", "maison"] }])
+      && p({ ...d, annonces: [...annonces, bien("RES-4011", "Grange", "CHF 8’000’000.-", 4)] }, "communes=Cologny") === JSON.stringify(r.prix));
+  }
+  {
+    // Off-market et masqués hors des prix : avec eux, la fourchette est celle des seuls affichés.
+    const chers = [bien("RES-0060", "Villa", "CHF 90’000’000.-", 9, { prive: true }), bien("RES-0061", "Villa", "CHF 1’000’000.-", 2, { prive: true })];
+    const avec = vitrine({ ...d, annonces: [...annonces, ...chers] }, GREG, q("communes=Cologny")).resume;
+    cas("résumé : off-market et masqués n'entrent pas dans la fourchette",
+      JSON.stringify(avec.prix) === JSON.stringify(r.prix) && !/90000000|95000000|\b1000000\b/.test(JSON.stringify(avec.prix)));
+    const troisOff = vitrine({ courtiers: donnees.courtiers, annonces: [...chers, bien("RES-0062", "Villa", "CHF 5’000’000.-", 4, { prive: true })],
+      masquees: [bien("RES-0098", "Villa", "CHF 3’000’000.-", 4), bien("RES-0097", "Villa", "CHF 4’000’000.-", 4), bien("RES-0096", "Villa", "CHF 6’000’000.-", 4)] }, GREG, q("communes=Cologny")).resume;
+    cas("résumé : trois off-market et trois masqués ne font pas une fourchette", troisOff.prix.length === 0);
+  }
+  {
+    // Ventes et locations mêlées : transactions les sépare.
+    const mele = vitrine({ courtiers: donnees.courtiers, annonces: [...annonces, loc("RES-3001", "CHF 30’000.-/mois"), loc("RES-3002", "CHF 20’000.-/mois")],
+      masquees: [...masquees, loc("RES-3099", "CHF 25’000.-/mois")] }, GREG, q("communes=Cologny")).resume;
+    cas("résumé : ventes et locations comptées à part, masqués compris",
+      JSON.stringify(mele.transactions) === JSON.stringify({ vente: 7, location: 2 })
+      && JSON.stringify(mele.masques_transactions) === JSON.stringify({ vente: 1, location: 1 }) && mele.total === 9);
+  }
+  cas("résumé : seulement des masqués, total 0, leur famille dans masques_types, ni prix ni chambres",
+    seuls.total === 0 && !Object.keys(seuls.types).length && JSON.stringify(seuls.masques_types) === JSON.stringify({ maison: 1 })
+    && !seuls.prix.length && seuls.sur_demande === 0 && seuls.chambres === null);
 }
 
 // ── « Plus ou moins » ──────────────────────────────────────────

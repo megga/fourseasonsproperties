@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.13.6",
+    date: "15 décembre 2026",
+    changements: [
+      ["Amélioration", "À « combien de biens à Cologny ? », Alix donne le nombre de biens affichés, leurs types et leurs chambres, et une fourchette de prix par commune et type dès 3 biens."],
+    ],
+  },
+  {
     numero: "V2.13.5",
     date: "15 décembre 2026",
     changements: [
