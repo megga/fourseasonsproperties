@@ -17,12 +17,13 @@
 // Julien du 15.12.2026) : à un partenaire inscrit qui demande « combien
 // Greg a-t-il de biens à Cologny ? », Alix répond `total` plus `masques`.
 // Un visiteur n'entend que `total` : Alix ignore `masques` pour lui, pour
-// qu'on ne dresse pas, commune par commune, la carte des biens cachés. Ni leur référence, ni leur commune, ni leurs chiffres ;
-// les archivés (vendus, retirés) n'en sont pas. Les masqués se comptent sur
-// la transaction, le type et la commune seulement : ni budget, ni chambres,
-// ni surface, ni aucun autre critère, pour qu'en relançant la recherche on
-// ne devine pas leur prix ou leurs chiffres. Une recherche par référence ne
-// les compte jamais, pour qu'une référence masquée n'apprenne rien.
+// qu'on ne dresse pas, commune par commune, la carte des biens cachés.
+// D'eux, ni référence ni chiffres ; les archivés (vendus, retirés) n'en
+// sont pas. Ils se comptent sur la transaction, le type et la commune
+// seulement, la commune écrite en entier (pas « co » pour Cologny) : ni
+// budget, ni chambres, ni surface, ni aucun autre critère, pour qu'en
+// relançant la recherche on ne devine pas leur prix ou leurs chiffres.
+// Une recherche par référence ne les compte jamais.
 //
 // La recherche d'un partenaire se fait ici aussi, puisque le prix ne quitte
 // pas le serveur. Un bien « correspond plus ou moins » quand :
@@ -201,9 +202,10 @@ export function vitrine(donnees, courtier, c) {
   const siens = (donnees.annonces || []).filter(duCourtier(courtier));
   // Les masquées ne servent qu'à ce nombre ; rien d'elles n'entre dans `communes` ni dans `biens`. Seuls la
   // transaction, le type et la commune les trient : un budget, des chambres ou une surface changés n'y changent rien.
-  const tri = { transaction: c.transaction, types: c.types, communes: c.communes };
+  const tri = { transaction: c.transaction, types: c.types };
+  const memeCommune = (a) => a.localite && (!c.communes?.length || c.communes.includes(plat(a.localite)));
   const masques = c.reference ? 0
-    : (donnees.masquees || []).filter((a) => !a.archivee && duCourtier(courtier)(a) && ecartBien(a, tri) != null).length;
+    : (donnees.masquees || []).filter((a) => !a.archivee && duCourtier(courtier)(a) && memeCommune(a) && ecartBien(a, tri) != null).length;
   const communes = [...new Set(siens.map((a) => a.localite))];
   let trouves;
   if (c.reference) {
