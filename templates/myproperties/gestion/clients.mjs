@@ -22,6 +22,10 @@
 //   GET    /api/gestion/clients/recherches/<id>/biens    les biens qui lui correspondent
 //   POST   /api/gestion/clients/recherches/<id>/envois   {reference | slug, date?, retour?} un bien envoyé au client
 //   PUT    /api/gestion/clients/recherches/<id>/envois/<n>  {retour} le retour du client sur ce bien
+//   DELETE /api/gestion/clients/recherches/<id>/envois/<n>  l'envoi retiré (« Valider » annulé, dans Match)
+//   GET    /api/gestion/clients/correspondances          Match : chaque paire recherche et bien qui se correspondent,
+//                                                       {recherche, slug, apparue, vue, ecartee}, la plus récente d'abord
+//   PUT    /api/gestion/clients/correspondances          {paires: [[recherche, slug]], vue?: true, ecartee?: true|false}
 //   GET    /api/gestion/annonces/<slug>/prive            {proprietaire, partage, commission, recherches}
 //   PUT    /api/gestion/annonces/<slug>/prive            {proprietaire?, partage?, commission?} (commission : en %, vide si inconnue)
 //
@@ -55,13 +59,17 @@ import { coffre } from "./coffre.mjs";
 import { RENOMMES, reprendreAnciens } from "./renommes.mjs";
 import { TYPES_DOCUMENT } from "./annonces.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
-import { base, compter, creer, lireUne, lister, noterEnvoi, noterRetour, remplacer, supprimer } from "./recherches-d1.mjs";
+import { base, compter, creer, etatCorrespondances, lireUne, lister, marquerCorrespondances, noterEnvoi, noterRetour, remplacer, retirerEnvoi, supprimer } from "./recherches-d1.mjs";
 import { MAX_TEXTE, baseNotes, corbeille as corbeilleNote, creer as creerNote, detacher, ecrireFiche, nouvelId as nouvelIdNote } from "./notes-d1.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
 const MAX_RECHERCHES = 500; // par courtier
 const COURTIER_PAR_DEFAUT = "gregory-lyonnet"; // une recherche reprise sans courtier revient à Greg
 const MAX_BIENS = 20;
+// Match ne montre que les recherches en cours : un contact conclu ou suspendu ne cherche plus.
+const CHERCHE_ENCORE = new Set(["active", "en-attente"]);
+const MAX_PAIRES = 500; // par geste de Match
+const MAX_PAR_RECHERCHE = 60, MAX_MATCH = 3000; // une recherche sans critère répondrait à tous les biens
 
 const vide = () => ({ recherches: [], biens: {} });
 
@@ -424,6 +432,32 @@ async function routes(request, env, route, config, session, github) {
     return json({ recherche: avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
   }
 
+  // Match : les paires des recherches en cours, sur tous les biens qui leur répondent (pas seulement les vingt premiers).
+  if (route === "/clients/correspondances" && methode === "GET") {
+    const [donnees, recherches] = await Promise.all([donneesSite(), lesMiennes()]);
+    const paires = recherches.filter((r) => CHERCHE_ENCORE.has(r.suivi?.statut || "active"))
+      .flatMap((r) => biensPour(donnees, r.criteres).slice(0, MAX_PAR_RECHERCHE).map((a) => [r.id, a.slug])).slice(0, MAX_MATCH);
+    const etats = await etatCorrespondances(await db(), paires);
+    return json({ correspondances: etats.sort((a, b) => b.apparue.localeCompare(a.apparue)) });
+  }
+  if (route === "/clients/correspondances" && methode === "PUT") {
+    // Match est un geste de Greg dans la gestion : Alix ne marque ni n'écarte.
+    if (session.via === "alix") return json({ erreur: "Réservé à la gestion." }, 403);
+    const corps = await corpsJson();
+    const valide = (p) => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && typeof p[1] === "string"
+      && /^r[0-9a-f]{10}$/.test(p[0]) && /^[a-z0-9-]{1,120}$/.test(p[1]);
+    const paires = Array.isArray(corps.paires) && corps.paires.every(valide) ? corps.paires : [];
+    if (!paires.length) return json({ erreur: "Aucune correspondance donnée." }, 400);
+    if (paires.length > MAX_PAIRES) return json({ erreur: `${MAX_PAIRES} correspondances au plus à la fois.` }, 400);
+    if (corps.vue !== true && typeof corps.ecartee !== "boolean") return json({ erreur: "Vue ou écartée ?" }, 400);
+    // Seulement les recherches de ce courtier (toutes pour un admin).
+    const miennes = new Set((await lesMiennes()).map((r) => r.id));
+    const permises = paires.filter(([r]) => miennes.has(r));
+    if (permises.length < paires.length) return json({ erreur: "Recherche introuvable." }, 404);
+    const changees = await marquerCorrespondances(await db(), permises, { vue: corps.vue === true, ecartee: corps.ecartee });
+    return json({ changees });
+  }
+
   const parId = /^\/clients\/recherches\/(r[0-9a-f]{10})(\/biens|\/envois(?:\/(\d{1,9}))?)?$/.exec(route);
   if (parId) {
     const [, id, suite, envoi] = parId;
@@ -443,6 +477,11 @@ async function routes(request, env, route, config, session, github) {
       const envoye = date(corps.date) || aujourdhui();
       await noterEnvoi(base, id, { reference, slug, envoye, retour: String(corps.retour ?? "").trim().slice(0, 1000) });
       return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) }, 201);
+    }
+    if (suite?.startsWith("/envois/") && methode === "DELETE") {
+      if (session.via === "alix") return json({ erreur: "Réservé à la gestion." }, 403);
+      if (!(await retirerEnvoi(base, id, Number(envoi)))) return json({ erreur: "Envoi introuvable." }, 404);
+      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
     }
     if (suite?.startsWith("/envois/") && methode === "PUT") {
       const corps = await corpsJson();

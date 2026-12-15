@@ -5,7 +5,8 @@
 Object.assign(A, {
   // « Plus » : Greg, les réglages des sites, les paramètres d'Alix, la déconnexion et le numéro de version.
   plus: () => fenetre({ titre: `<span class="moi-feuille"><img src="images/equipe-gregory-lyonnet.png" alt="">Greg</span>`, cls: "feuille",
-    corps: `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="notes">Notes${nombreNotes() !== "" ? `<sup class="num">${nombreNotes()}</sup>` : ""}</button>
+    corps: `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="match">Match${nbNouvellesMatch() ? `<sup class="num">${nbNouvellesMatch()}</sup>` : ""}</button>
+      <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="notes">Notes${nombreNotes() !== "" ? `<sup class="num">${nombreNotes()}</sup>` : ""}</button>
       ${REGLAGES.admin ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages des sites</button>
       <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="parametres">Paramètres d’Alix</button>
       <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="acces">Accès aux sites</button>` : ""}
