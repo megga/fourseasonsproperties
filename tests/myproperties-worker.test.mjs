@@ -348,7 +348,9 @@ await statut("photo R2 fermée sans le cookie du site",
 const photoR2 = await statut("photo R2 servie avec le cookie du site",
   worker.fetch(avecSite(PHOTO_R2), avecR2), 200);
 vrai("son contenu vient du bucket", (await photoR2.text()) === "OCTETS-R2");
-vrai("et elle reste privée", photoR2.headers.get("Cache-Control") === "private, no-store");
+// Privée, et gardée une heure par le navigateur du visiteur (Julien, 15.12.2026).
+vrai("et elle reste privée, une heure dans le navigateur", photoR2.headers.get("Cache-Control") === "private, max-age=3600");
+vrai("sans index de moteur", photoR2.headers.get("X-Robots-Tag") === "noindex, nofollow, noarchive");
 await statut("une photo absente des deux répond 404",
   worker.fetch(avecSite("/images/marbella-inconnue.jpg"), avecR2), 404);
 

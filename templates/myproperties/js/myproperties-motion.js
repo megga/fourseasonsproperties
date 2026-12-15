@@ -36,6 +36,17 @@
       { duration: 0.9, ease: DOUX, delay: stagger(0.08) });
   }
 
+  // Les photos des cartes (Julien, 15.12.2026) : la carte arrivait, cadre vide, puis la photo tombait d'un coup
+  // quelques centaines de millisecondes plus tard. Une photo pas encore chargée attend sur le fond de la carte et
+  // arrive en fondu quand elle est là ; une photo déjà en cache s'affiche telle quelle.
+  document.querySelectorAll(".mb-visuel img").forEach((img) => {
+    if (img.complete && img.naturalWidth) return;
+    img.style.opacity = "0";
+    const montre = () => animate(img, { opacity: [0, 1] }, { duration: 0.5, ease: DOUX });
+    img.addEventListener("load", montre, { once: true });
+    img.addEventListener("error", () => { img.style.opacity = ""; }, { once: true });
+  });
+
   function demarre() {
     const tous = [...document.querySelectorAll(CIBLES)];
     const haut = window.innerHeight;
@@ -52,6 +63,8 @@
     let prevu = false;
     tous.filter((el) => !visibles.includes(el)).forEach((el) => {
       inView(el, () => {
+        // Déjà montrée (un tri choisi par le visiteur fait apparaître toute la grille) : on ne la rejoue pas.
+        if (getComputedStyle(el).opacity !== "0") return;
         lot.push(el);
         if (!prevu) {
           prevu = true;
