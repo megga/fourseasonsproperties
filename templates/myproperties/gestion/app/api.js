@@ -131,6 +131,9 @@ const API = (() => {
     // Les notes liées à un bien ou à un client : le panneau Notes de sa fiche (notes-fiches.js).
     notesDe: (genre, cible) => appeler("GET", "/notes?" + (genre === "bien" ? "bien=" : "client=") + encodeURIComponent(cible)),
     notesDepuis: (rev) => appeler("GET", "/notes?depuis=" + encodeURIComponent(rev)),
+    // La dictée (gestion/dictee.mjs) : une session de transcription, puis la remise au propre d'un morceau dicté.
+    dictee: () => appeler("POST", "/dictee", {}),
+    dicteePropre: (texte) => appeler("POST", "/dictee/propre", { texte }),
     creerNote: (corps, garder) => appeler("POST", "/notes", corps, undefined, garder),
     modifierNote: (id, corps, garder) => appeler("PUT", note(id), corps, undefined, garder),
     mettreNoteCorbeille: (id) => appeler("POST", note(id) + "/corbeille"),

@@ -166,7 +166,7 @@
       "en": {
         "nom": "Villas",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 121 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 122 villas. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 139 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 140 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -299,6 +299,18 @@
         "nom": "Pregny-Chambésy",
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists one property in Pregny-Chambésy. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
+    },
+    {
+      "chemin": "property-location/chexbres.html",
+      "champ": "localite_slug",
+      "valeur": "chexbres",
+      "nom": "Chexbres",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Chexbres",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists one property in Chexbres. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -58045,6 +58057,132 @@
             "main",
             "main",
             "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
+    },
+    {
+      "slug": "chexbres-villa-de-caractere-avec-vue-spectaculaire-sur-le-leman-et-les",
+      "titre": "Villa de caractère avec vue spectaculaire sur le Léman et les Alpes",
+      "localite": "Chexbres",
+      "adresse": "Chexbres",
+      "categorie": "Villa",
+      "prix": "CHF 12’900’000.-",
+      "reference": "J2GK-5WQQ",
+      "accroche": "À Chexbres, maison de 7 pièces et 1305 m² habitables, entourée d'un jardin soigné et ouverte sur le lac et les montagnes.",
+      "description": [
+        "Dans le cadre privilégié de Chexbres, cette villa de 7 pièces bénéficie d'un panorama exceptionnel sur le lac Léman et les montagnes, offrant un cadre de vie où sérénité, élégance et nature se rencontrent.",
+        "L'architecture intérieure révèle une harmonie subtile entre la chaleur des boiseries, l'authenticité des piliers en pierre naturelle et la sobriété des sols en pierre grise. De généreuses baies vitrées baignent les espaces de réception de lumière et invitent le paysage à pénétrer au cœur de la demeure, créant une remarquable continuité entre intérieur et extérieur.",
+        "Prolongeant les espaces de vie, la terrasse couverte, habillée d'un élégant plafond en bois, constitue un lieu privilégié pour recevoir et partager des moments de convivialité face à un panorama saisissant.",
+        "Le jardin paysager dévoile une composition végétale raffinée, associant pelouse, arbustes sculptés, érable rouge et pin majestueux. Un muret en pierre naturelle souligne délicatement les contours de la propriété côté lac.",
+        "Une demeure de caractère, où la noblesse des matériaux et la beauté du paysage composent un cadre de vie singulier.",
+        [
+          "titre",
+          "Caractéristiques principales"
+        ],
+        [
+          "liste",
+          [
+            "7 pièces",
+            "Vue panoramique sur le lac Léman et les Alpes",
+            "Généreuse terrasse couverte",
+            "Jardin paysager soigneusement entretenu",
+            "Grandes baies vitrées",
+            "Boiseries et pierre naturelle",
+            "Environnement privilégié au cœur du Lavaux"
+          ]
+        ]
+      ],
+      "cles": [
+        "1’305 m²",
+        "—",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Villa"
+        ],
+        [
+          "Pièces",
+          "7"
+        ],
+        [
+          "Surface habitable",
+          "1’305 m²"
+        ]
+      ],
+      "equipements": [],
+      "carte": "chexbres-villa-de-caractere-avec-vue-spectaculaire-sur-le-leman-et-les-01-3qdp.jpg",
+      "photos": [
+        [
+          "chexbres-villa-de-caractere-avec-vue-spectaculaire-sur-le-leman-et-les-01-3qdp.jpg",
+          "Villa de caractère avec vue spectaculaire sur le Léman et les Alpes, photo 1"
+        ],
+        [
+          "chexbres-villa-de-caractere-avec-vue-spectaculaire-sur-le-leman-et-les-02-o3bj.jpg",
+          "Villa de caractère avec vue spectaculaire sur le Léman et les Alpes, photo 2"
+        ],
+        [
+          "chexbres-villa-de-caractere-avec-vue-spectaculaire-sur-le-leman-et-les-03-0jai.jpg",
+          "Villa de caractère avec vue spectaculaire sur le Léman et les Alpes, photo 3"
+        ]
+      ],
+      "documents": [],
+      "localite_slug": "chexbres",
+      "categorie_slug": "villas",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-14T22:44:38.568Z",
+      "en": {
+        "titre": "House with lake view in Chexbres",
+        "adresse": "Chexbres",
+        "accroche": "In Chexbres, a 7-room house with 1305 m² of living space, surrounded by a well-kept garden and open to the lake and the mountains.",
+        "cles": [
+          "1,305 m²",
+          "—",
+          "—",
+          "—"
+        ],
+        "description": [
+          "This 7-room house offers 1305 m² of living space in Chexbres. Its setting opens onto an unobstructed view of the lake and the mountains.",
+          "Inside, wood and stone dominate. Warm wooden ceilings and paneling, a natural stone pillar and stone tile floors create bright volumes. Large bay windows bring the landscape into the living areas.",
+          "Outside, a covered terrace under a wooden ceiling extends the living room and welcomes large gatherings around the table. A terrace paved in grey stone runs along the façade.",
+          "The garden is carefully landscaped: lawn, shrubs clipped into rounded shapes, a tree with red foliage, a tall pine and a small pond surrounded by rocks. A low stone wall borders the property on the lake side.",
+          [
+            "liste",
+            [
+              "7 rooms, 1305 m² of living space",
+              "View of the lake and the mountains",
+              "Covered terrace and stone-paved terrace",
+              "Landscaped garden with pond"
+            ]
+          ]
+        ],
+        "details": [
+          null,
+          "7",
+          "1,305 m²"
+        ],
+        "photos": [
+          "House with lake view in Chexbres, photo 1",
+          "House with lake view in Chexbres, photo 2",
+          "House with lake view in Chexbres, photo 3"
+        ],
+        "documents": [],
+        "prix": "CHF 12,900,000",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
             "main",
             "main",
             "main",

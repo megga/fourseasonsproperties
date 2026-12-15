@@ -544,3 +544,39 @@ body.n-glisse-en-cours,body.n-glisse-en-cours *{user-select:none;-webkit-user-se
 .n-mini.t{width:16px;height:20px}
 .n-f-titre-s{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6b6b79;padding:20px 20px 8px;box-shadow:inset 0 .5px 0 #efebe4}
 @media (prefers-reduced-motion:reduce){.n-accueille,.n-selbar{animation:none!important}.n-carte.n-vise,.n-carte-t.n-vise{transform:none}.n-carte,.n-cadre,.n-tete-g,.n-pile-g,.n-monde.n-anime,.n-zone.n-anime{transition:none!important}}
+
+/* La dictée (toile « Notes, la dictée », 14.12.2026) : le micro de la barre, le minuteur de l'écoute, la vue du texte
+   dicté (le provisoire en gris), la puce de la mise au propre, le choix après un échec. */
+.n-micro:disabled{cursor:default;color:#b3aea6}
+.n-ligne-m[data-a="n-dicter"]:disabled,.n-item[data-a="n-dicter"]:disabled{cursor:default;color:#b3aea6;background:none}
+.n-micro[aria-busy="true"]{color:#6b6b79}
+.n-micro.bloque{color:var(--rouge)}
+.n-micro-on{height:32px;padding:0 10px 0 8px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:8px;background:var(--rouge-fond);color:var(--rouge);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.n-acc-on{height:44px;padding:0 14px 0 12px;border:0;border-radius:12px;display:flex;align-items:center;gap:8px;background:var(--rouge-fond);color:var(--rouge);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+.n-tourne{animation:n-tourne 1s linear infinite}
+@keyframes n-tourne{to{transform:rotate(360deg)}}
+.n-dictee-vue{white-space:pre-wrap;overflow-wrap:anywhere;cursor:default}
+/* La vue ne rétrécit pas dans la page de l'iPhone (une colonne flexible) : une dictée longue la fait défiler. */
+.n-page-texte.n-dictee-vue{min-height:0;flex:none}
+.n-prov{color:#5c6377}
+.n-dictee-place:empty,.n-dictee-puce:empty{display:none}
+.n-dictee-place{display:flex;flex-direction:column;align-items:flex-start;gap:16px;margin-top:10px}
+.n-page .n-dictee-place{margin-top:8px}
+/* Au bureau, 16 px entre la puce (ou le choix) et ce qui suit, la date comprise : 6 px d'écart de la carte, 8 px ici,
+   2 px au-dessus de la date. Une carte sans dictée n'a pas ce bloc (vide, il n'est pas affiché). */
+.n-carte > .n-dictee-place{margin-bottom:8px}
+.n-dictee-haut{display:flex;justify-content:center}
+.n-puce-d{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:99px;background:rgba(12,24,54,.07);color:var(--nuit);font-size:12px;white-space:nowrap}
+.n-puce-d.rouge{background:var(--rouge-fond);color:var(--rouge)}
+.n-page .n-puce-d{height:22px;padding:0 8px;font-size:11px;gap:4px}
+.n-dictee-puce{display:flex}
+/* Sur l'iPhone, 16 px entre la puce et la date au-dessus, et le texte en dessous (8 px d'écart de la page, 8 px ici). */
+.n-dictee-puce:not(:empty){margin-block:8px}
+.n-choix-d{display:flex;flex-wrap:wrap;gap:8px}
+.n-choix{height:36px;padding:0 14px;border:1px solid #d9d3c9;border-radius:10px;background:var(--blanc);font-size:13px;color:var(--nuit);white-space:nowrap}
+.n-choix.fort{background:var(--nuit);border-color:var(--nuit);color:var(--blanc)}
+.n-page .n-choix{height:44px}
+/* Sur l'iPhone, « Annuler » et « Reprendre » des toasts de la dictée : 44 px de haut au moins. */
+/* Leur toast s'arrondit à 16 px, comme la toile : sur deux lignes, il ne garde pas la forme d'une pilule. */
+@media (max-width:1099px){.n-toast-d{padding-block:4px;border-radius:16px}.n-toast-d button{min-height:44px;padding-inline:12px}}
+@media (prefers-reduced-motion:reduce){.n-tourne{animation:none}}
