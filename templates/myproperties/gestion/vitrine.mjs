@@ -45,9 +45,10 @@
 // biens affichés du courtier triés comme les masqués, par la transaction, le
 // type et la commune écrite en entier, jamais par le budget, les chambres,
 // la surface, la vue ni rien d'autre ; groupé par devise et, pour une
-// location, par période (« mois » par défaut, comme ecartBien). Un groupe de
-// moins de SEUIL_PRIX biens chiffrés n'y est pas : c'est une fourchette par
-// commune et type, dès 3 biens, jamais le prix d'un bien. Les masqués et les
+// location, par période (« mois » par défaut, comme ecartBien). Il n'unit
+// que les cases (commune, famille, devise, période) d'au moins SEUIL_PRIX
+// biens chiffrés, un bien sans famille dans la case « autre » de sa commune :
+// une fourchette par commune et type, dès 3 biens, jamais le prix d'un bien. Les masqués et les
 // off-market n'entrent ni dans `prix`, ni dans `sur_demande`, ni dans
 // `chambres`. Une recherche par référence n'a que les comptes (prix [],
 // sur_demande 0, chambres null). Rien trouvé : total 0, comptes {}, prix
@@ -87,7 +88,7 @@ import { normaliserReference, referencesDe } from "./references.mjs";
 export const FOURCHETTE = { bas: 0.7, haut: 1.1 };
 const MARGE = { chambres: 1, surface: 0.85, budgetMin: 0.9 };
 const MAX = 10;
-// En deçà, un groupe de `resume.prix` (devise, période) n'est pas donné : deux biens livreraient chacun le leur.
+// En deçà, une case de `resume.prix` (commune, famille, devise, période) n'y entre pas : deux biens livreraient chacun le leur.
 export const SEUIL_PRIX = 3;
 
 // « Même type » : les catégories du site, par famille.
@@ -262,7 +263,8 @@ export function vitrine(donnees, courtier, c) {
 /** Le résumé de la recherche. Les comptes, `sur_demande` et `chambres` portent sur tous les biens trouvés (pas seulement
  *  les MAX de `biens`) ; les masqués n'entrent que dans `masques_types` et `masques_transactions`, à part, pour les seuls
  *  partenaires ; les off-market dans les comptes, jamais dans les chiffres. `prix` porte sur `pourPrix`, les biens
- *  affichés triés par la seule transaction, le type et la commune, et ne garde que les groupes d'au moins SEUIL_PRIX biens.
+ *  affichés triés par la seule transaction, le type et la commune, et n'unit que les cases (commune, famille, devise,
+ *  période) d'au moins SEUIL_PRIX biens chiffrés.
  *  Sans `chiffres` (une recherche par référence), ni sur_demande ni chambres : un bien précis n'y livre rien. */
 export function resumer(trouves, masquees = [], { chiffres = true, pourPrix = [] } = {}) {
   const parFamille = (biens) => {
@@ -281,18 +283,29 @@ export function resumer(trouves, masquees = [], { chiffres = true, pourPrix = []
     }
     return n;
   };
-  const groupes = new Map();
+  // D'abord des cases (commune, famille, devise, période) ; seules celles d'au moins SEUIL_PRIX biens chiffrés s'unissent
+  // ensuite par devise et période. Sinon, une commune ou un type à un seul bien, ajouté à Cologny, livrait son prix en
+  // bout de fourchette (Cologny + Satigny : le maximum passait à 49 M).
+  const cases = new Map();
   for (const a of pourPrix) {
     if (a.prive) continue;
     const p = chiffresPrix(a.prix);
     if (p.montant == null) continue;
     const periode = a.transaction === "location" ? p.periode || "mois" : null;
-    const cle = `${p.devise}|${periode ?? ""}`;
-    const g = groupes.get(cle);
-    if (g) { g.n++; g.min = Math.min(g.min, p.montant); g.max = Math.max(g.max, p.montant); }
-    else groupes.set(cle, { devise: p.devise, periode, min: p.montant, max: p.montant, n: 1 });
+    const cle = [plat(a.localite), familleDe(a.categorie) || "autre", p.devise, periode ?? ""].join("|");
+    const k = cases.get(cle);
+    if (k) { k.n++; k.min = Math.min(k.min, p.montant); k.max = Math.max(k.max, p.montant); }
+    else cases.set(cle, { devise: p.devise, periode, min: p.montant, max: p.montant, n: 1 });
   }
-  const prix = [...groupes.values()].filter((g) => g.n >= SEUIL_PRIX).map(({ n, ...g }) => g)
+  const groupes = new Map();
+  for (const k of cases.values()) {
+    if (k.n < SEUIL_PRIX) continue;
+    const cle = `${k.devise}|${k.periode ?? ""}`;
+    const g = groupes.get(cle);
+    if (g) { g.min = Math.min(g.min, k.min); g.max = Math.max(g.max, k.max); }
+    else groupes.set(cle, { devise: k.devise, periode: k.periode, min: k.min, max: k.max });
+  }
+  const prix = [...groupes.values()]
     .sort((x, y) => x.devise.localeCompare(y.devise) || String(x.periode ?? "").localeCompare(String(y.periode ?? "")));
   const chiffrables = chiffres ? trouves.filter((a) => !a.prive) : [];
   const surDemande = chiffrables.filter((a) => chiffresPrix(a.prix).montant == null).length;
