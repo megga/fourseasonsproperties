@@ -58531,7 +58531,7 @@
       "en": {
         "titre": "Administrative building set in a wooded park",
         "adresse": "1293 Bellevue, Geneva",
-        "accroche": "Administrative building constructed in 2010, on a wooded plot of approximately 13,500 m², in Bellevue.",
+        "accroche": "Contemporary Office Building in a Landscaped Setting",
         "cles": [
           "5,047 m²",
           "—",
@@ -58539,41 +58539,38 @@
           "53"
         ],
         "description": [
-          "Bellevue, contemporary administrative building in a green setting",
-          "Situated in the sought-after municipality of Bellevue, close to Lake Geneva, this administrative building constructed in 2010 benefits from a wooded environment and a strategic location on the outskirts of Geneva.",
-          "Constructed in 2010 in Bellevue (1293), this administrative building is organised over three levels, ground floor and two upper floors, complemented by a basement. Its total surface area is approximately 5,047 m², on a plot of approximately 13,500 m² in a wooded setting, close to Lake Geneva.",
-          "Its contemporary architecture emphasises brightness, functionality and the modularity of space. Large openings, highlighted by red frames, offer attractive views of the surrounding greenery and confer a distinctive architectural identity upon the building.",
-          "The floor plates are to be fitted out according to needs. On the 1st floor, the plan shows two office areas of approximately 500 m² each, around a core of circulation and services. Large windows with red frames open the spaces onto the greenery.",
-          "Breakdown of areas",
-          [
-            "liste",
-            [
-              "Ground floor: 1,139 m²",
-              "First floor: 1,122 m²",
-              "Second floor: 1,122 m²",
-              "Total above-ground area: 3,383 m²",
-              "Basement: 1,664 m²",
-              "Total building area: 5,047 m²",
-              "Plot area: approximately 13,500 m²"
-            ]
-          ],
-          "Features and amenities",
-          [
-            "liste",
-            [
-              "Modular office floor plates",
-              "Geothermal heat pump",
-              "Ventilation and cooling system",
-              "Raised access flooring",
-              "Kitchen and break areas",
-              "Passenger lift and goods lift",
-              "Limited communal area space",
-              "53 parking spaces, including 29 indoor and 24 outdoor"
-            ]
-          ],
-          "A strategic location",
-          "Close to the A1 motorway, Geneva International Airport, and railway and public transport networks, the property benefits from excellent accessibility while offering a leafy working environment.",
-          "Combining architectural quality, layout flexibility and high-performance technical infrastructure, this real estate complex represents a prime opportunity for an international company, an institutional investor or an organisation looking to establish its headquarters in a privileged environment in the Geneva region."
+          "Contemporary Office Building in a Landscaped Setting",
+          "Located in the prestigious municipality of Bellevue in the canton of Geneva, close to Lake Geneva, this contemporary office building, constructed in 2010, enjoys a peaceful, leafy setting and a strategic location on the outskirts of Geneva.",
+          "Set within grounds of approximately 13,500 sqm, the building offers a total floor area of 5,047 sqm, arranged over three above-ground levels and a basement dedicated to service areas and parking facilities.",
+          "Its contemporary architecture emphasises natural light, functionality and spatial flexibility. Expansive windows framed in distinctive red tones offer attractive views of the surrounding greenery, lending the building a unique architectural identity.",
+          "The generous office floor plates provide considerable flexibility, allowing the interiors to be configured according to the requirements of future occupants. The first floor notably comprises two office areas of approximately 500 sqm each, arranged around a central circulation and service core.",
+          "Floor Area Breakdown",
+          "Ground floor: 1,139 sqm",
+          "First floor: 1,122 sqm",
+          "Second floor: 1,122 sqm",
+          "Total above-ground floor area: 3,383 sqm",
+          "Basement: 1,664 sqm",
+          "Total building area: 5,047 sqm",
+          "Land area: approximately 13,500 sqm",
+          "Key Features and Amenities",
+          "Flexible office floor plates",
+          "Geothermal heat pump",
+          "Ventilation and cooling systems",
+          "Raised access flooring",
+          "Kitchen and breakout areas",
+          "Passenger lift and goods lift",
+          "Limited common areas",
+          "53 parking spaces, including 29 indoor and 24 outdoor spaces",
+          "A Strategic Location",
+          "Ideally situated on the right bank of Lake Geneva, the property benefits from excellent connectivity to Geneva’s principal economic, diplomatic and institutional centres.",
+          "The municipality is served by Les Tuileries and Genthod-Bellevue railway stations, both integrated into the Léman Express network, providing direct connections to Geneva-Cornavin, Coppet and neighbouring France.",
+          "Les Tuileries railway station – Léman Express",
+          "Genthod-Bellevue railway station – Léman Express",
+          "Geneva public transport network (TPG)",
+          "Close proximity to the A1 motorway",
+          "Easy access to Geneva International Airport",
+          "Convenient connections to Geneva city centre and international organisations",
+          "Combining architectural quality, flexible office accommodation, modern technical infrastructure and a strategic location, this property represents a compelling opportunity for an international corporation, institutional investor or organisation seeking to establish its headquarters in a distinguished, landscaped setting on the outskirts of Geneva."
         ],
         "details": [
           null,
@@ -58596,25 +58593,18 @@
           "titre": "main",
           "accroche": "main",
           "description": [
-            "auto",
-            "auto",
             "main",
-            "auto",
             "main",
-            "auto",
-            "auto",
-            "auto",
-            "auto",
-            "auto",
-            "auto",
-            "auto"
-          ]
-        },
-        "revoir": {
-          "accroche": true,
-          "description": [
-            2,
-            4
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
           ]
         }
       }
