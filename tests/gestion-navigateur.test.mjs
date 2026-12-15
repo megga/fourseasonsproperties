@@ -458,7 +458,13 @@ try {
       await page.locator(`${PANNEAU} a[data-a="pdf-prepare"]`).count() === 0 && !g0.some((g) => g.titre === "Interne")
       && (publics0 ? g0[0]?.titre === "Sur le site" && g0[0].tuiles.length === publics0 : !g0.length));
 
-    await page.route("**/pieces?*", async (r) => { await new Promise((ok) => setTimeout(ok, 400)); await r.continue(); });
+    const diag = [], t0 = Date.now(), st = () => `${Date.now() - t0} ms`;
+    page.on("console", (m) => diag.push(`${st()} console ${m.type()} ${m.text()}`));
+    page.on("pageerror", (e) => diag.push(`${st()} pageerror ${e.message}`));
+    page.on("request", (q) => /pieces|session|api\//.test(q.url()) && diag.push(`${st()} → ${q.method()} ${q.url().replace(ADRESSE, "")}`));
+    page.on("requestfailed", (q) => diag.push(`${st()} ✗ ${q.method()} ${q.url().replace(ADRESSE, "")} ${q.failure()?.errorText}`));
+    page.on("response", (r) => /pieces|session|api\//.test(r.url()) && diag.push(`${st()} ← ${r.status()} ${r.request().method()} ${r.url().replace(ADRESSE, "")}`));
+    await page.route("**/pieces?*", async (r) => { diag.push(`${st()} route ${r.request().url().replace(ADRESSE, "")}`); await new Promise((ok) => setTimeout(ok, 400)); await r.continue(); diag.push(`${st()} route continuée`); });
     await page.setInputFiles("#fichier-pdf", [
       { name: "plan_du_bien.pdf", mimeType: "application/pdf", buffer: pdfOctets },
       { name: "piege.html", mimeType: "text/html", buffer: Buffer.from("<script>alert(1)</script>") },
@@ -468,7 +474,14 @@ try {
     cas("les envois paraissent tout de suite dans « Interne », avec « Envoi… » et une jauge",
       enCours.find((g) => g.titre === "Interne")?.envois.length === 3 && enCours.find((g) => g.titre === "Interne").envois.every((l) => l.sous === "Envoi…")
       && await page.locator(`${PANNEAU} .doc-envoi .jauge`).count() === 3);
-    cas("à la fin : « 2 documents ajoutés. »", await toast("2 documents ajoutés."));
+    const toastVu = await toast("2 documents ajoutés.").catch(async (e) => {
+      console.log("DIAG toast manquant après " + st());
+      console.log("DIAG #toast : " + JSON.stringify(await page.evaluate(() => { const t = document.querySelector("#toast"); return { texte: t?.textContent, hidden: t?.hidden, url: location.pathname, vue: S.vue, bien: S.bien, envois: (bienDe(S.bien)?.envois || []).map((x) => ({ t: x.titre, p: x.progres, e: x.erreur })), internes: (bienDe(S.bien)?.internes || []).length }; }).catch((x) => "évaluation : " + x.message)));
+      console.log("DIAG groupes : " + JSON.stringify(await groupes().catch(() => null)));
+      for (const l of diag) console.log("DIAG " + l);
+      throw e;
+    });
+    cas("à la fin : « 2 documents ajoutés. »", toastVu);
     await page.unroute("**/pieces?*");
     const g1 = await groupes(), in1 = g1.find((g) => g.titre === "Interne") || { tuiles: [], envois: [] };
     cas("les deux fichiers reconnus sont dans « Interne », en vignettes, dans l'ordre de dépôt", in1.tuiles.length === 2 && /plan du bien/i.test(in1.tuiles[0].titre) && /budget travaux/i.test(in1.tuiles[1].titre));

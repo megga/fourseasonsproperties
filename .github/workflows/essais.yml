@@ -60,7 +60,10 @@ jobs:
         run: npx playwright install --with-deps --only-shell chromium
 
       - name: Gestion dans un navigateur
-        run: node tests/gestion-navigateur.test.mjs
+        run: |
+          r=0
+          for i in $(seq 1 12); do echo "=== tour $i"; node tests/gestion-navigateur.test.mjs > tour.log 2>&1 || { r=1; grep -E "ÉCHEC|DIAG|réussis" tour.log; }; grep -E "réussis" tour.log; done
+          exit $r
 
       - name: Gestion sur téléphone et iPad
         run: node tests/gestion-telephone.test.mjs
