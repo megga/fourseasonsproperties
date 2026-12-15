@@ -32,7 +32,8 @@
 // seulement les 10 de `biens` :
 //   {total, types: {famille: n}, transactions: {vente: n, location: n},
 //    masques_types: {famille: n}, masques_transactions: {vente: n, location: n},
-//    prix: [{devise, periode, min, max}], sur_demande, chambres: {min, max} | null}
+//    prix: [{devise, periode, min, max, communes, familles}], prix_ecartes?,
+//    sur_demande, chambres: {min, max} | null}
 // `total` vaut `total` ; `types` compte par famille (« autre » hors
 // familles) et `transactions` par transaction les trouvés seuls (une
 // transaction sans bien n'y est pas). `masques_types` et
@@ -48,7 +49,13 @@
 // location, par période (« mois » par défaut, comme ecartBien). Il n'unit
 // que les cases (commune, famille, devise, période) d'au moins SEUIL_PRIX
 // biens chiffrés, un bien sans famille dans la case « autre » de sa commune :
-// une fourchette par commune et type, dès 3 biens, jamais le prix d'un bien. Les masqués et les
+// une fourchette par commune et type, dès 3 biens, jamais le prix d'un bien.
+// Chaque fourchette porte `communes` (les noms écrits dans les annonces) et
+// `familles` (« autre » compris) des cases unies, triés : ses montants n'en
+// viennent pas d'ailleurs, même quand les biens trouvés sont d'un autre type.
+// `prix_ecartes: true` dit qu'il y avait des biens chiffrés mais qu'aucune
+// case n'atteint SEUIL_PRIX (Alix dit alors « prix sur demande ») ; absent
+// sinon. Les masqués et les
 // off-market n'entrent ni dans `prix`, ni dans `sur_demande`, ni dans
 // `chambres`. Une recherche par référence n'a que les comptes (prix [],
 // sur_demande 0, chambres null). Rien trouvé : total 0, comptes {}, prix
@@ -292,21 +299,28 @@ export function resumer(trouves, masquees = [], { chiffres = true, pourPrix = []
     const p = chiffresPrix(a.prix);
     if (p.montant == null) continue;
     const periode = a.transaction === "location" ? p.periode || "mois" : null;
-    const cle = [plat(a.localite), familleDe(a.categorie) || "autre", p.devise, periode ?? ""].join("|");
+    const famille = familleDe(a.categorie) || "autre";
+    const cle = [plat(a.localite), famille, p.devise, periode ?? ""].join("|");
     const k = cases.get(cle);
-    if (k) { k.n++; k.min = Math.min(k.min, p.montant); k.max = Math.max(k.max, p.montant); }
-    else cases.set(cle, { devise: p.devise, periode, min: p.montant, max: p.montant, n: 1 });
+    if (k) { k.n++; k.min = Math.min(k.min, p.montant); k.max = Math.max(k.max, p.montant); k.communes.add(a.localite); }
+    else cases.set(cle, { devise: p.devise, periode, min: p.montant, max: p.montant, n: 1, communes: new Set([a.localite]), famille });
   }
+  // Chaque fourchette dit de quelles communes et de quelles familles viennent ses montants (relecture du 15.12.2026 : à
+  // un budget de 8 M, Alix disait « les appartements vont de 6,8 à 48 M », or 48 M est une maison).
   const groupes = new Map();
   for (const k of cases.values()) {
     if (k.n < SEUIL_PRIX) continue;
     const cle = `${k.devise}|${k.periode ?? ""}`;
-    const g = groupes.get(cle);
-    if (g) { g.min = Math.min(g.min, k.min); g.max = Math.max(g.max, k.max); }
-    else groupes.set(cle, { devise: k.devise, periode: k.periode, min: k.min, max: k.max });
+    const g = groupes.get(cle) || groupes.set(cle, { devise: k.devise, periode: k.periode, min: k.min, max: k.max, communes: new Set(), familles: new Set() }).get(cle);
+    g.min = Math.min(g.min, k.min); g.max = Math.max(g.max, k.max);
+    for (const c of k.communes) g.communes.add(c);
+    g.familles.add(k.famille);
   }
-  const prix = [...groupes.values()]
+  const trie = (ens) => [...ens].sort((x, y) => x.localeCompare(y, "fr"));
+  const prix = [...groupes.values()].map((g) => ({ ...g, communes: trie(g.communes), familles: trie(g.familles) }))
     .sort((x, y) => x.devise.localeCompare(y.devise) || String(x.periode ?? "").localeCompare(String(y.periode ?? "")));
+  // Des biens chiffrés, mais aucune case de SEUIL_PRIX : Alix dit « prix sur demande » plutôt que de se taire.
+  const ecartes = !prix.length && cases.size > 0;
   const chiffrables = chiffres ? trouves.filter((a) => !a.prive) : [];
   const surDemande = chiffrables.filter((a) => chiffresPrix(a.prix).montant == null).length;
   const nombres = chiffrables.map((a) => detailNombre(a, "Chambres")).filter((n) => n != null);
@@ -317,6 +331,7 @@ export function resumer(trouves, masquees = [], { chiffres = true, pourPrix = []
     masques_types: parFamille(masquees),
     masques_transactions: parTransaction(masquees),
     prix,
+    ...(ecartes ? { prix_ecartes: true } : {}),
     sur_demande: surDemande,
     chambres: nombres.length ? { min: Math.min(...nombres), max: Math.max(...nombres) } : null,
   };
