@@ -37,7 +37,8 @@ function fermerDessus() {
     if (!($("#nf-titre")?.value.trim() || $("#nf-texte")?.value.trim())) A["nf-annuler"]();
     return true;
   }
-  if (S.vue === "notes" && document.querySelector("#n-tel-calque .n-page")) { A["n-fermer"](); return true; }
+  // Notes sur l'iPhone : la note ouverte se ferme, puis la liste ramène à « Dossiers ».
+  if (window.notesArriere && notesArriere()) return true;
   return false;
 }
 addEventListener("popstate", (e) => {
