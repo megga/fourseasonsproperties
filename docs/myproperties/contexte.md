@@ -609,9 +609,9 @@ Depuis le 13.11.2026 (Julien : « elle doit gérer les trois sites de A à Z »)
 - **Une seule gestion** (`/api/gestion` du .ch) pour les trois sites. Un bien
   va sur le site de sa commune ; son slug commence par elle (`marbella-…`,
   `dubai-…`).
-- **Les trois sites se mettent à jour** après chaque changement : le .ch se
-  redéploie au commit de la donnée, Marbella et Dubaï à la fin de ce
-  déploiement (`workflow_run`).
+- **Les trois sites se mettent à jour** après chaque changement : au commit
+  de la donnée, le workflow du .ch régénère les pages, puis publie le .ch,
+  Marbella et Dubaï en même temps, au même commit (`workflow_call`).
 - **Les liens d'Alix** (carrousel, message à transférer, vidéo) et le nom du
   site sur la fiche PDF suivent le site du bien : `alix/src/gestion.js`
   (`siteDuBien`, `lienFiche`), réglages `SITE_MARBELLA` et `SITE_DUBAI` dans
@@ -1124,9 +1124,12 @@ un PDF part d'abord dans R2, puis s'inscrit dans l'annonce et dans
 `config/myproperties-photos-r2.txt`, dans le même commit. Si la branche a
 bougé entre-temps (le déploiement recommite les pages), l'écriture est
 relue et rejouée, trois fois au plus. Le workflow de déploiement
-rejoue alors `scripts/myproperties-reconstruire.sh` (toute la chaîne,
-vérifications comprises), recommite les pages régénérées et republie. Le site
-est à jour quelques minutes après l'enregistrement. Pas de base de données :
+rejoue alors `scripts/myproperties-reconstruire.sh`, recommite les pages
+régénérées et republie les trois sites. Quand le commit ne touche que
+`objets.json` et `photos-r2.txt`, `npm test` tourne à part (job `tests`,
+qui passe au rouge sans retenir les sites) ; un commit de code, lui, passe
+les tests avant de publier. Le site est à jour quelques minutes après
+l'enregistrement. Pas de base de données :
 l'historique des annonces est celui du dépôt.
 
 **Ce qui se modifie** : titre, accroche, description (paragraphes, intertitres

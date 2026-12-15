@@ -41,4 +41,11 @@ for mode in --audit --contenu; do
 done
 echo "traductions : complètes"
 
-npm test --silent | tail -2
+# Un commit de la gestion ne change que des données : le déploiement passe
+# SANS_TESTS=1 et lance la suite de tests à côté, sans attendre son verdict
+# pour publier (14.12.2026 : 2 minutes gagnées sur chaque enregistrement).
+if [ "${SANS_TESTS:-0}" = "1" ]; then
+  echo "tests : lancés à part (commit de données)"
+else
+  npm test --silent | tail -2
+fi
