@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 142 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 141 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -322,7 +322,7 @@
       "en": {
         "nom": "Bellevue",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists two properties in Bellevue. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Bellevue. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -58266,13 +58266,8 @@
         ]
       ],
       "equipements": [],
-      "carte": "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-12-oty3.jpg",
-      "photos": [
-        [
-          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-12-oty3.jpg",
-          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 12"
-        ]
-      ],
+      "carte": "",
+      "photos": [],
       "documents": [
         [
           "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-bellevue-presentation-a-l-acquisition-f3tw.pdf",
@@ -58329,9 +58324,7 @@
           null,
           "55,528 m²"
         ],
-        "photos": [
-          "Office building with developable land in Bellevue, photo 12"
-        ],
+        "photos": [],
         "documents": [
           "Brochure"
         ],
