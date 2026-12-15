@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 142 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 141 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -322,7 +322,7 @@
       "en": {
         "nom": "Bellevue",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists two properties in Bellevue. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Bellevue. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -58473,13 +58473,8 @@
         ]
       ],
       "equipements": [],
-      "carte": "bellevue-immeuble-administratif-dans-un-parc-arborise-05-wdpl.jpg",
-      "photos": [
-        [
-          "bellevue-immeuble-administratif-dans-un-parc-arborise-05-wdpl.jpg",
-          "Immeuble administratif dans un parc arborisé, photo 5"
-        ]
-      ],
+      "carte": "",
+      "photos": [],
       "documents": [
         [
           "bellevue-immeuble-administratif-dans-un-parc-arborise-collex-45-plaquette-commerciale-i1yk.pdf",
@@ -58523,9 +58518,7 @@
           "13,500 m²",
           "53"
         ],
-        "photos": [
-          "Administrative building set in a wooded park, photo 5"
-        ],
+        "photos": [],
         "documents": [
           "Brochure"
         ],
