@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.13.5",
+    date: "15 décembre 2026",
+    changements: [
+      ["Amélioration", "À « combien de biens à Cologny ? », Alix répond comme Greg les voit dans la gestion : le nombre, les types, la fourchette de prix et celle des chambres. Les chiffres des biens masqués et off-market n’y entrent pas."],
+    ],
+  },
+  {
     numero: "V2.13.4",
     date: "15 décembre 2026",
     changements: [

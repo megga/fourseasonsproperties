@@ -4,7 +4,7 @@
 //
 // Importé par gestion/actions.mjs, jamais servi.
 //
-//   GET /api/gestion/vitrine   → {courtier, communes, total, masques, biens}
+//   GET /api/gestion/vitrine   → {courtier, communes, total, masques, resume, biens}
 //
 // Un bien de la vitrine : sa référence, son type, vente ou location, sa
 // commune, ses chiffres (chambres, pièces, surfaces), deux ou trois atouts,
@@ -13,16 +13,38 @@
 // sont, sans plus de détail ; les biens masqués et ceux qui ne sont pas
 // encore en ligne (sans photo) n'en sont pas.
 //
-// Des masqués, la vitrine ne donne que leur nombre, `masques` (décision de
-// Julien du 15.12.2026) : à un partenaire inscrit qui demande « combien
-// Greg a-t-il de biens à Cologny ? », Alix répond `total` plus `masques`.
-// Un visiteur n'entend que `total` : Alix ignore `masques` pour lui, pour
-// qu'on ne dresse pas, commune par commune, la carte des biens cachés. Ni leur référence, ni leur commune, ni leurs chiffres ;
-// les archivés (vendus, retirés) n'en sont pas. Les masqués se comptent sur
-// la transaction, le type et la commune seulement : ni budget, ni chambres,
-// ni surface, ni aucun autre critère, pour qu'en relançant la recherche on
-// ne devine pas leur prix ou leurs chiffres. Une recherche par référence ne
+// Des masqués, la vitrine ne donne que leur nombre, `masques`, et leur
+// nombre par famille, `resume.masques_types` (décision de Julien du
+// 15.12.2026) : à « combien Greg a-t-il de biens à Cologny ? », Alix
+// répond à un partenaire inscrit le même nombre que la gestion, masqués
+// compris : `total` plus `masques`. Un visiteur n'entend que `total`, sans
+// aucune trace des masqués (Julien, même jour). Ni leur référence, ni leur
+// commune, ni leurs chiffres ; les archivés (vendus, retirés) n'en sont
+// pas. Les masqués se comptent sur la transaction, le type et la commune
+// seulement : ni budget, ni chambres, ni surface, ni aucun autre critère,
+// pour qu'en relançant la recherche on ne devine pas leur prix ou leurs
+// chiffres. Une recherche par référence ne
 // les compte jamais, pour qu'une référence masquée n'apprenne rien.
+//
+// `resume` (Julien, 15.12.2026) : ce que Greg voit dans la gestion, pour
+// qu'Alix réponde à « combien de biens à Cologny ? » sans lister les biens.
+// Il porte sur tous les biens trouvés, pas seulement les 10 de `biens` :
+//   {total, types: {famille: n}, masques_types: {famille: n},
+//    prix: [{devise, periode, min, max}], sur_demande, chambres: {min, max} | null}
+// `total` vaut `total` ; `types` compte par famille (« autre » hors
+// familles) les trouvés seuls. `masques_types` compte de même les masqués
+// de `masques`, sur le même tri ({} sans eux) : Alix ne les ajoute que pour
+// un partenaire inscrit.
+// `prix` groupe les montants des trouvés par devise et, pour une
+// location, par période (« mois » par défaut, comme ecartBien), en
+// fourchette exacte ; `sur_demande` compte les trouvés sans montant ;
+// `chambres` est la fourchette des trouvés qui en donnent. Les masqués et
+// les off-market n'entrent ni dans `prix`, ni dans `sur_demande`, ni dans
+// `chambres` : rien de leurs chiffres ne se devine. Une recherche par
+// référence n'a que `total` et `types` (prix [], sur_demande 0, chambres
+// null) : un bien précis ne livre jamais son prix par le résumé. Rien
+// trouvé : total 0, types {}, masques_types {}, prix [], sur_demande 0,
+// chambres null.
 //
 // La recherche d'un partenaire se fait ici aussi, puisque le prix ne quitte
 // pas le serveur. Un bien « correspond plus ou moins » quand :
@@ -199,11 +221,12 @@ const duCourtier = (courtier) => (a) => a.courtier === courtier && (a.photos || 
  *  de ses biens masqués (non archivés) de la même transaction, du même type et de la même commune, et rien d'autre d'eux. */
 export function vitrine(donnees, courtier, c) {
   const siens = (donnees.annonces || []).filter(duCourtier(courtier));
-  // Les masquées ne servent qu'à ce nombre ; rien d'elles n'entre dans `communes` ni dans `biens`. Seuls la
+  // Les masquées ne servent qu'à ce nombre et à leur famille dans `resume.masques_types` ; rien d'elles n'entre dans `communes` ni dans `biens`. Seuls la
   // transaction, le type et la commune les trient : un budget, des chambres ou une surface changés n'y changent rien.
   const tri = { transaction: c.transaction, types: c.types, communes: c.communes };
-  const masques = c.reference ? 0
-    : (donnees.masquees || []).filter((a) => !a.archivee && duCourtier(courtier)(a) && ecartBien(a, tri) != null).length;
+  const masquees = c.reference ? []
+    : (donnees.masquees || []).filter((a) => !a.archivee && duCourtier(courtier)(a) && ecartBien(a, tri) != null);
+  const masques = masquees.length;
   const communes = [...new Set(siens.map((a) => a.localite))];
   let trouves;
   if (c.reference) {
@@ -216,7 +239,48 @@ export function vitrine(donnees, courtier, c) {
     }
     trouves.sort((x, y) => x.ecart - y.ecart);
   }
-  return { communes, total: trouves.length, masques, biens: trouves.slice(0, MAX).map(({ a }) => bienVitrine(a)) };
+  return {
+    communes, total: trouves.length, masques,
+    resume: resumer(trouves.map(({ a }) => a), masquees, { chiffres: !c.reference }),
+    biens: trouves.slice(0, MAX).map(({ a }) => bienVitrine(a)),
+  };
+}
+
+/** Le résumé de la recherche, sur tous les biens trouvés (pas seulement les MAX de `biens`) : ce que Greg voit dans la
+ *  gestion. Les masqués n'entrent que dans `masques_types`, à part, pour les seuls partenaires ; les off-market dans
+ *  `total` et `types`. Ni les uns ni les autres dans les prix ni les chambres.
+ *  Sans `chiffres` (une recherche par référence), ni prix ni chambres du tout : un bien précis n'y livre pas son prix. */
+export function resumer(trouves, masquees = [], { chiffres = true } = {}) {
+  const parFamille = (biens) => {
+    const n = {};
+    for (const a of biens) {
+      const f = familleDe(a.categorie) || "autre";
+      n[f] = (n[f] || 0) + 1;
+    }
+    return n;
+  };
+  const groupes = new Map();
+  let surDemande = 0;
+  const chiffrables = chiffres ? trouves.filter((a) => !a.prive) : [];
+  for (const a of chiffrables) {
+    const p = chiffresPrix(a.prix);
+    if (p.montant == null) { surDemande++; continue; }
+    const periode = a.transaction === "location" ? p.periode || "mois" : null;
+    const cle = `${p.devise}|${periode ?? ""}`;
+    const g = groupes.get(cle);
+    if (g) { g.min = Math.min(g.min, p.montant); g.max = Math.max(g.max, p.montant); }
+    else groupes.set(cle, { devise: p.devise, periode, min: p.montant, max: p.montant });
+  }
+  const prix = [...groupes.values()].sort((x, y) => x.devise.localeCompare(y.devise) || String(x.periode ?? "").localeCompare(String(y.periode ?? "")));
+  const nombres = chiffrables.map((a) => detailNombre(a, "Chambres")).filter((n) => n != null);
+  return {
+    total: trouves.length,
+    types: parFamille(trouves),
+    masques_types: parFamille(masquees),
+    prix,
+    sur_demande: surDemande,
+    chambres: nombres.length ? { min: Math.min(...nombres), max: Math.max(...nombres) } : null,
+  };
 }
 
 /** Les recherches gardées auxquelles répondent les biens `parmi` : [{recherche, reference}]. */
