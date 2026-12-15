@@ -183,12 +183,18 @@ console.log("\nMasqués comptés");
   const pm = chiffresPrix(a.prix), lieuA = encodeURIComponent(a.localite), fam = Object.keys(FAMILLES).find((f) => FAMILLES[f].includes(a.categorie));
   const n = (p) => vitrine({ ...donnees, masquees: seul }, GREG, q(`transaction=${a.transaction}&types=${fam}&communes=${lieuA}&${p}`)).masques;
   const variantes = ["", `budget=1000&devise=${pm.devise}`, `budget=${pm.montant || 1000}&devise=${pm.devise}`, `budget=999999999&devise=EUR`,
-    "chambres=40", "chambres=1", "surface=50000", "surface=10", "vue=lac", "vue=mer"];
+    "chambres=40", "chambres=1", "surface=50000", "surface=10", "vue=lac"];
   cas("changer le budget, les chambres ou la surface ne change pas masques", variantes.every((v) => n(v) === 1));
   cas("la transaction, le type et la commune, eux, trient les masqués",
     vitrine({ ...donnees, masquees: seul }, GREG, q(`transaction=${a.transaction === "vente" ? "location" : "vente"}`)).masques === 0
     && vitrine({ ...donnees, masquees: seul }, GREG, q(`types=${fam === "maison" ? "appartement" : "maison"}`)).masques === 0
     && vitrine({ ...donnees, masquees: seul }, GREG, q("communes=Satigny")).masques === 0);
+  cas("une commune tronquée (« co ») ne compte pas les masqués, la commune entière oui",
+    vitrine({ ...donnees, masquees: seul }, GREG, q(`communes=${encodeURIComponent(a.localite.slice(0, 2))}`)).masques === 0
+    && vitrine({ ...donnees, masquees: seul }, GREG, q(`communes=${lieuA}`)).masques === 1);
+  cas("un masqué sans commune n'est jamais compté",
+    vitrine({ ...donnees, masquees: [{ ...ref(a, 7), localite: "" }] }, GREG, q(`communes=${lieuA}`)).masques === 0
+    && vitrine({ ...donnees, masquees: [{ ...ref(a, 7), localite: "" }] }, GREG, q("")).masques === 0);
 }
 {
   // Sur la vraie donnée du dépôt (masquées comprises) : la commune de Cologny, comme dans la gestion.

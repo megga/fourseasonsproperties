@@ -15,16 +15,16 @@
 //
 // Des masqués, la vitrine ne donne que leur nombre, `masques`, et leur
 // nombre par famille, `resume.masques_types` (décision de Julien du
-// 15.12.2026) : à « combien Greg a-t-il de biens à Cologny ? », Alix
-// répond à un partenaire inscrit le même nombre que la gestion, masqués
-// compris : `total` plus `masques`. Un visiteur n'entend que `total`, sans
-// aucune trace des masqués (Julien, même jour). Ni leur référence, ni leur
-// commune, ni leurs chiffres ; les archivés (vendus, retirés) n'en sont
-// pas. Les masqués se comptent sur la transaction, le type et la commune
-// seulement : ni budget, ni chambres, ni surface, ni aucun autre critère,
-// pour qu'en relançant la recherche on ne devine pas leur prix ou leurs
-// chiffres. Une recherche par référence ne
-// les compte jamais, pour qu'une référence masquée n'apprenne rien.
+// 15.12.2026) : à un partenaire inscrit qui demande « combien Greg a-t-il de
+// biens à Cologny ? », Alix répond `total` plus `masques`, le même nombre que
+// la gestion. Un visiteur n'entend que `total` : Alix ignore les masqués pour
+// lui, pour qu'on ne dresse pas, commune par commune, la carte des biens
+// cachés. D'eux, ni référence ni chiffres ; les archivés (vendus, retirés)
+// n'en sont pas. Ils se comptent sur la transaction, le type et la commune
+// seulement, la commune écrite en entier (pas « co » pour Cologny) : ni
+// budget, ni chambres, ni surface, ni aucun autre critère, pour qu'en
+// relançant la recherche on ne devine pas leur prix ou leurs chiffres.
+// Une recherche par référence ne les compte jamais.
 //
 // `resume` (Julien, 15.12.2026) : ce que Greg voit dans la gestion, pour
 // qu'Alix réponde à « combien de biens à Cologny ? » sans lister les biens.
@@ -223,9 +223,10 @@ export function vitrine(donnees, courtier, c) {
   const siens = (donnees.annonces || []).filter(duCourtier(courtier));
   // Les masquées ne servent qu'à ce nombre et à leur famille dans `resume.masques_types` ; rien d'elles n'entre dans `communes` ni dans `biens`. Seuls la
   // transaction, le type et la commune les trient : un budget, des chambres ou une surface changés n'y changent rien.
-  const tri = { transaction: c.transaction, types: c.types, communes: c.communes };
+  const tri = { transaction: c.transaction, types: c.types };
+  const memeCommune = (a) => a.localite && (!c.communes?.length || c.communes.includes(plat(a.localite)));
   const masquees = c.reference ? []
-    : (donnees.masquees || []).filter((a) => !a.archivee && duCourtier(courtier)(a) && ecartBien(a, tri) != null);
+    : (donnees.masquees || []).filter((a) => !a.archivee && duCourtier(courtier)(a) && memeCommune(a) && ecartBien(a, tri) != null);
   const masques = masquees.length;
   const communes = [...new Set(siens.map((a) => a.localite))];
   let trouves;
