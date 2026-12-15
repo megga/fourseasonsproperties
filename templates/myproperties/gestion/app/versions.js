@@ -6,10 +6,18 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
-    numero: "V2.13.1",
+    numero: "V2.13.2",
     date: "15 décembre 2026",
     changements: [
       ["Amélioration", "Un changement enregistré dans la gestion arrive sur les trois sites en 2 à 3 minutes, au lieu de 6 à 7. Genève, Marbella et Dubaï se publient en même temps."],
+    ],
+  },
+  {
+    numero: "V2.13.1",
+    date: "15 décembre 2026",
+    changements: [
+      ["Fix", "Sur l’iPad et l’iPhone, le retour arrière du navigateur quittait la gestion au lieu de revenir à la page d’avant. Il revient maintenant à la page précédente, à l’endroit où vous l’aviez laissée : de la fiche d’un bien à la liste, d’un client à vos contacts. L’avance rouvre la page suivante."],
+      ["Amélioration", "Une fenêtre ou une feuille ouverte, comme « Plus », se ferme d’abord au retour arrière, comme dans une application. Une note commencée dans une fiche reste ouverte pour ne rien perdre."],
     ],
   },
   {

@@ -27,6 +27,8 @@ function rendre() {
   // d'un client : le panneau Notes (notes-fiches.js).
   suivreNotesFiche();
   apresRendreNotesFiche();
+  // Le retour arrière du navigateur : la page prend sa place dans l'historique (historique.js).
+  noterPage();
 }
 /* Les menus déroulants dessinés : le <select> reste caché et garde la valeur, un bouton l'affiche, un menu l'ouvre. */
 const libelleSelect = (sel) => (sel.selectedOptions[0] || sel.options[0] || {}).textContent || "";
