@@ -58608,6 +58608,99 @@
           ]
         }
       }
+    },
+    {
+      "slug": "geneve-appartement-contemporain-en-double-hauteur-au-coeur-de-geneve",
+      "titre": "Appartement contemporain en double hauteur au cœur de Genève",
+      "localite": "Genève",
+      "adresse": "Genève",
+      "categorie": "Appartement",
+      "prix": "CHF 7’450’000.-",
+      "reference": "HJ9F-FQFT",
+      "accroche": "Un appartement de 325 m² au cœur de Genève, à quelques pas du lac, dont le séjour en double hauteur accueille la lumière naturelle.",
+      "description": [
+        "Au cœur de Genève, à quelques pas du lac, cet appartement de 325 m² se trouve dans la résidence Gevray 1, une adresse contemporaine.",
+        "Le vaste séjour en double hauteur est baigné de lumière naturelle grâce à ses fenêtres monumentales. Le salon et la salle à manger forment un grand espace de réception ouvert sur les façades genevoises alentour. Un escalier aux lignes épurées et une passerelle vitrée prolongent cet espace.",
+        "La cuisine équipée s'organise autour d'un grand îlot central, avec électroménager intégré et cave à vin. Le parquet à larges lames, les nombreux rangements intégrés et l'éclairage encastré complètent l'ensemble.",
+        "L'appartement compte quatre chambres, chacune avec sa salle de bains : douche vitrée, double vasque ou baignoire indépendante selon la chambre.",
+        "Les atouts : - Service de conciergerie et de portier 24 h sur 24, 7 jours sur 7 - Deux places de parc - Proche du lac et des commodités du centre-ville"
+      ],
+      "cles": [
+        "325 m²",
+        "4",
+        "4",
+        "2"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Chambres",
+          "4"
+        ],
+        [
+          "Salles de bains",
+          "4"
+        ],
+        [
+          "Surface habitable",
+          "325 m²"
+        ],
+        [
+          "Parkings",
+          "2"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-15T23:19:02.563Z",
+      "en": {
+        "titre": "Contemporary double-height apartment in central Geneva",
+        "adresse": "Geneva",
+        "accroche": "A 325 m² apartment in the heart of Geneva, a few steps from the lake, whose double-height living room welcomes natural light.",
+        "cles": [
+          "325 m²",
+          "4",
+          "4",
+          "2"
+        ],
+        "description": [
+          "In the heart of Geneva, a few steps from the lake, this 325 m² apartment is located in the Gevray 1 residence, a contemporary address.",
+          "The spacious double-height living room is filled with natural light thanks to its monumental windows. The lounge and dining area form a large reception space opening onto the surrounding Geneva façades. A staircase with clean lines and a glass walkway extend this space.",
+          "The fitted kitchen is organized around a large central island, with integrated appliances and a wine cellar. The wide-plank parquet floor, the many built-in storage units and the recessed lighting complete the whole.",
+          "The apartment has four bedrooms, each with its own bathroom: glass-enclosed shower, double vanity or freestanding bathtub depending on the bedroom.",
+          "Key features: - Concierge and doorman service, 24 hours a day, 7 days a week - Two parking spaces - Close to the lake and to the amenities of the city center"
+        ],
+        "details": [
+          null,
+          "4",
+          "4",
+          "325 m²",
+          "2"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 7,450,000",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
     }
   ],
   "masquees": [
