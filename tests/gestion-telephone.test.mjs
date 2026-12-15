@@ -258,7 +258,9 @@ try {
       await page.tap('#voile [data-a="doc-retirer-ok"]');
       await toast("Document retiré.");
     }
-    cas("retirés : les vignettes disparaissent", await page.locator(`${PANNEAU} .tuile`, { hasText: /plaquette|annexe/i }).count() === 0);
+    // Le toast du premier retrait est encore là au second : on attend la grille redessinée, pas le toast.
+    cas("retirés : les vignettes disparaissent", await page.waitForFunction((sel) => ![...document.querySelectorAll(`${sel} .tuile`)].some((t) => /plaquette|annexe/i.test(t.textContent)),
+      PANNEAU, { timeout: 8000 }).then(() => true, () => false));
   }
   await page.tap("#f-visi + .deroulant");
   await page.tap('.menu-deroulant .sugg[data-valeur="masquee"]');
