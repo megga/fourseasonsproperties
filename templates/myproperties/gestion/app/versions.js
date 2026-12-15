@@ -6,12 +6,20 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
-    numero: "V2.12.0",
-    date: "14 décembre 2026",
+    numero: "V2.13.0",
+    date: "15 décembre 2026",
     changements: [
       ["Nouveauté", "Match, sous Contacts : les biens qui répondent aux recherches de vos clients, les plus récents d’abord. Un point bleu signale ce qui est nouveau, et le menu en donne le nombre."],
       ["Nouveauté", "Pour chaque client, Valider ou Écarter. Valider note le bien dans sa recherche, visible dans Contacts ; Écarter le retire de Match pour de bon. Les deux s’annulent pendant six secondes. Rien ne part vers le client : vous le contactez vous-même."],
       ["Amélioration", "Dans Contacts, un bien envoyé à un client se lit par son titre, plus par sa référence."],
+    ],
+  },
+  {
+    numero: "V2.12.0",
+    date: "14 décembre 2026",
+    changements: [
+      ["Nouveauté", "La dictée dans les notes, sur l’ordinateur et sur l’iPhone : touchez le micro de la note et parlez. Le texte s’écrit à l’endroit du curseur pendant que vous parlez, puis il est remis au propre. Le bouton d’arrêt montre le temps écoulé, et la dictée n’a pas de limite de durée."],
+      ["Nouveauté", "Après la mise au propre, « Annuler » remet pendant 8 secondes le texte tel que vous l’avez dit. Si la mise au propre échoue, rien n’est enregistré avant votre choix : réessayer, garder le texte tel quel ou le supprimer."],
     ],
   },
   {
