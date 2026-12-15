@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 141 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 142 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -322,7 +322,7 @@
       "en": {
         "nom": "Bellevue",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists one property in Bellevue. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists two properties in Bellevue. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -58406,8 +58406,29 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "bellevue-immeuble-administratif-dans-un-parc-arborise-01-7hdz.jpg",
+      "photos": [
+        [
+          "bellevue-immeuble-administratif-dans-un-parc-arborise-01-7hdz.jpg",
+          "Immeuble administratif dans un parc arborisé, photo 1"
+        ],
+        [
+          "bellevue-immeuble-administratif-dans-un-parc-arborise-02-3uei.jpg",
+          "Immeuble administratif dans un parc arborisé, photo 2"
+        ],
+        [
+          "bellevue-immeuble-administratif-dans-un-parc-arborise-03-ktzi.jpg",
+          "Immeuble administratif dans un parc arborisé, photo 3"
+        ],
+        [
+          "bellevue-immeuble-administratif-dans-un-parc-arborise-04-9gyi.jpg",
+          "Immeuble administratif dans un parc arborisé, photo 4"
+        ],
+        [
+          "bellevue-immeuble-administratif-dans-un-parc-arborise-05-wdpl.jpg",
+          "Immeuble administratif dans un parc arborisé, photo 5"
+        ]
+      ],
       "documents": [
         [
           "bellevue-immeuble-administratif-dans-un-parc-arborise-collex-45-plaquette-commerciale-i1yk.pdf",
@@ -58451,7 +58472,13 @@
           "13,500 m²",
           "53"
         ],
-        "photos": [],
+        "photos": [
+          "Administrative building set in a wooded park, photo 1",
+          "Administrative building set in a wooded park, photo 2",
+          "Administrative building set in a wooded park, photo 3",
+          "Administrative building set in a wooded park, photo 4",
+          "Administrative building set in a wooded park, photo 5"
+        ],
         "documents": [
           "Brochure"
         ],
