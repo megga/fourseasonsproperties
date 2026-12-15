@@ -659,6 +659,39 @@ try {
   if (ciblesClient.length) console.log("       " + ciblesClient.join(" | "));
   cas("les fiches : ni point médian ni marqueur", await page.evaluate(() => !/·|@\[/.test(document.body.innerText)));
 
+  // Le retour arrière du navigateur et l'avance (Greg, 15.12.2026, sur iPad) : comme sur un site.
+  console.log("Le retour arrière");
+  const retour = async () => { await page.evaluate(() => history.back()); await att(250); };
+  const avance = async () => { await page.evaluate(() => history.forward()); await att(250); };
+  await page.evaluate(() => { fermer(); S.affichage = "liste"; S.ouverte = null; });
+  await page.tap('#bas [data-v="portefeuille"]');
+  await page.locator(".liste-ligne").nth(6).waitFor();
+  await page.evaluate(() => { $("#plan").scrollTop = 420; });
+  await att(150);
+  const yListe = await page.evaluate(() => $("#plan").scrollTop);
+  await page.locator(".liste-ligne").nth(6).tap();
+  const bienOuvert = await page.evaluate(() => S.vue === "fiche" && S.bien);
+  await retour();
+  cas("retour depuis une fiche : la liste, à l'endroit quitté", await page.evaluate(() => S.vue) === "portefeuille"
+    && Math.abs(await page.evaluate(() => $("#plan").scrollTop) - yListe) < 40);
+  await avance();
+  cas("avance : la même fiche revient", !!bienOuvert && await page.evaluate((b) => S.vue === "fiche" && S.bien === b, bienOuvert));
+  await page.tap('#bas [data-a="plus"]');
+  await retour();
+  cas("retour avec la feuille « Plus » ouverte : elle se ferme, la fiche reste", await page.evaluate((b) => $("#voile").hidden && S.vue === "fiche" && S.bien === b, bienOuvert));
+  await retour();
+  cas("le retour suivant ramène à la liste", await page.evaluate(() => S.vue) === "portefeuille");
+  await page.tap('#bas [data-v="recherches"]');
+  await page.locator('[data-a="c-ouvrir"]').first().tap();
+  const clientOuvert = await page.evaluate(() => S.ouverte);
+  await retour();
+  cas("retour depuis un client : la liste des clients", await page.evaluate(() => S.vue === "recherches" && !S.ouverte));
+  await retour();
+  cas("puis le portefeuille", await page.evaluate(() => S.vue) === "portefeuille");
+  await avance(); await avance();
+  cas("avance deux fois : le client revient", !!clientOuvert && await page.evaluate((c) => S.vue === "recherches" && S.ouverte === c, clientOuvert));
+  await page.tap('#bas [data-v="portefeuille"]');
+
   // L'iPhone couché (Greg, 26.11.2026) : le haut ne mange plus l'écran, une carte y tient.
   console.log("L'iPhone couché");
   await page.setViewportSize({ width: 852, height: 393 });
