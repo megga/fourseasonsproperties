@@ -314,7 +314,12 @@ def lieu(annonce):
     return annonce["localite"]
 
 
-def carte(annonce, langue, rang=0):
+# Les photos de la première rangée se chargent tout de suite, la première en priorité (Julien, 15.12.2026) : en
+# « lazy », le navigateur attend la mise en page pour les demander, et la grille arrivait sans ses photos.
+PREMIERES = 4
+
+
+def carte(annonce, langue, rang=0, place=PREMIERES):
     t = TEXTES[langue]
     en = annonce.get("en", {}) if langue == "en" else {}
     titre = en.get("titre") or annonce["titre"]
@@ -324,9 +329,10 @@ def carte(annonce, langue, rang=0):
     chiffres = "".join(
         f'<li><span class="mb-ic">{icone(k)}</span><span class="mb-n"><b>{ESC(v)}</b><small>{t[k]}</small></span></li>'
         for k in SITE["chiffres"] if (v := valeur(annonce, CLES[k], langue)))
+    chargement = 'loading="lazy"' if place >= PREMIERES else ('fetchpriority="high"' if place == 0 else 'loading="eager"')
     return f"""
 <a class="mb-carte" href="property/{ESC(annonce['slug'])}" {TRI.attributs(annonce, rang)} data-cherche="{ESC(TRI.cherche(annonce["titre"], annonce.get("en", {}).get("titre"), lieu(annonce)))}">
-<div class="mb-visuel"><img src="{prefixe}images/{ESC(image)}" alt="{ESC(titre)}" loading="lazy" decoding="async"/></div>
+<div class="mb-visuel"><img src="{prefixe}images/{ESC(image)}" alt="{ESC(titre)}" {chargement} decoding="async"/></div>
 <div class="mb-corps">
 <h2 class="mb-titre{' mb-long' if len(titre) > 34 else ''}">{ESC(titre)}</h2>
 <div class="mb-ligne"><p class="mb-lieu">{icone("lieu")}<span>{ESC(lieu(annonce))}</span></p><p class="mb-prix">{ESC(prix)}</p></div>
@@ -413,7 +419,7 @@ def accueil(relatif, biens, langue):
 </div>{bienvenue(langue, prefixe)}
 <main class="mb-page">
 <h1 class="mb-h1">{t['h1']}</h1>
-<div class="mb-grille">{''.join(carte(a, langue, i) for i, a in par_prix(a for a in biens if not a.get("prive")))}
+<div class="mb-grille">{''.join(carte(a, langue, i, place) for place, (i, a) in enumerate(par_prix(a for a in biens if not a.get("prive"))))}
 </div>
 </main>
 {pied()}""", "html.parser"))

@@ -402,7 +402,7 @@ const site = {
     if (session) {
       // La veille de l'échéance d'un accès éphémère, Greg est prévenu (gestion/personnes.mjs) : vérifié en passant.
       ctx?.waitUntil?.(veillerEcheances(env, SITE_VERROU));
-      return prolonger(prive(await page(request, env, url)), session);
+      return prolonger(photoEnCache(prive(await page(request, env, url)), url), session);
     }
     return pageAcces(env, url, url.pathname, null, 401);
   },
@@ -948,6 +948,17 @@ function prive(reponse) {
   const entetes = new Headers(reponse.headers);
   entetes.set("Cache-Control", "private, no-store");
   entetes.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  return new Response(reponse.body, { status: reponse.status, headers: entetes });
+}
+
+/** Une photo servie à un visiteur admis reste une heure dans son navigateur (Julien, 15.12.2026) : en no-store,
+ *  l'accueil retéléchargeait ses quelque 120 photos à chaque retour, chacune repassant par le worker et R2. Toujours
+ *  « private » : aucun cache partagé ne la garde. Les pages, les refus et les autres fichiers restent en no-store. */
+function photoEnCache(reponse, url) {
+  if (reponse.status !== 200 || !url.pathname.startsWith(PREFIXE_PHOTOS)
+    || !(reponse.headers.get("Content-Type") || "").startsWith("image/")) return reponse;
+  const entetes = new Headers(reponse.headers);
+  entetes.set("Cache-Control", "private, max-age=3600");
   return new Response(reponse.body, { status: reponse.status, headers: entetes });
 }
 

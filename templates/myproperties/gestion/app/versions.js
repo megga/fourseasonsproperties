@@ -6,6 +6,15 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.13.3",
+    date: "15 décembre 2026",
+    changements: [
+      ["Fix", "Sur l’accueil des trois sites, les biens plus bas dans la grille clignotaient en arrivant à l’écran : ils disparaissaient puis revenaient en fondu. Ils arrivent maintenant une seule fois, en douceur."],
+      ["Fix", "La carte d’un bien s’affichait vide, puis sa photo tombait d’un coup. La photo arrive maintenant en fondu dès qu’elle est chargée, et celles de la première rangée se chargent tout de suite."],
+      ["Amélioration", "Pour un visiteur connecté à Genève, les photos des biens restent une heure dans son navigateur. Revenir à l’accueil ne les recharge plus une par une."],
+    ],
+  },
+  {
     numero: "V2.13.2",
     date: "15 décembre 2026",
     changements: [

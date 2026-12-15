@@ -48,14 +48,16 @@
   // Sous « À louer », les tris par prix lisent le loyer ramené au mois : les locations n'ont pas de data-prix.
   const LOYERS = { "prix-desc": par("loyer", -1), "prix-asc": par("loyer", 1) };
 
-  function trier(valeur) {
+  function trier(valeur, fondu = true) {
     const f = (etat.transaction === "location" && LOYERS[valeur]) || TRIS[valeur] || TRIS.ordre;
     const fragment = document.createDocumentFragment();
     cartes.slice().sort(f).forEach((c) => fragment.appendChild(c));
     grille.appendChild(fragment);
-    // Un fondu sur place, sans mouvement (Motion, s'il est là, et sans « réduire les animations »).
+    // Un fondu sur place, sans mouvement (Motion, s'il est là, et sans « réduire les animations ») : seulement quand
+    // le visiteur change le tri. Au chargement, la grille arrive déjà dans l'ordre (par_prix) : rejouer le fondu sur
+    // toutes les cartes écrasait leur arrivée, et celles plus bas clignotaient en entrant à l'écran (Julien, 15.12.2026).
     const calme = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (window.Motion && !calme) window.Motion.animate(cartes, { opacity: [0, 1] }, { duration: 0.4 });
+    if (fondu && window.Motion && !calme) window.Motion.animate(cartes, { opacity: [0, 1] }, { duration: 0.4 });
   }
 
   // La fourchette de prix, sur le modèle de RealAdvisor (Greg, 15.11.2026) : un bouton
@@ -424,7 +426,7 @@
   if (!garde || !TRIS[garde]) garde = "prix-desc";
   if (garde !== "ordre") {
     choix.value = garde;
-    trier(garde);
+    trier(garde, false);
   }
   try {
     const prix = JSON.parse(sessionStorage.getItem(CLE_PRIX) || "null");
@@ -441,7 +443,7 @@
   // elles suivent le tri et la fourchette comme les autres.
   document.addEventListener("fsp-cartes", () => {
     cartes = [...grille.querySelectorAll(".mb-carte")];
-    if (choix.value !== "ordre") trier(choix.value);
+    if (choix.value !== "ordre") trier(choix.value, false);
     famillesDuChoix();
     filtrer();
   });
