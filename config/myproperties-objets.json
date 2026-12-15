@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 140 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 141 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -322,7 +322,7 @@
       "en": {
         "nom": "Bellevue",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists no properties in Bellevue. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists one property in Bellevue. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     }
   ],
@@ -58242,8 +58242,57 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-01-ci2l.jpg",
+      "photos": [
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-01-ci2l.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 1"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-02-hdpw.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 2"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-03-ne10.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 3"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-04-3ul4.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 4"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-05-ugip.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 5"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-06-p6dl.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 6"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-07-llx1.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 7"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-08-q0qg.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 8"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-09-olko.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 9"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-10-9yur.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 10"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-11-ogol.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 11"
+        ],
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-12-oty3.jpg",
+          "Immeuble de bureaux avec terrain constructible à Bellevue, photo 12"
+        ]
+      ],
       "documents": [
         [
           "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-bellevue-presentation-a-l-acquisition-f3tw.pdf",
@@ -58276,7 +58325,20 @@
           null,
           "55,528 m²"
         ],
-        "photos": [],
+        "photos": [
+          "Office building with developable land in Bellevue, photo 1",
+          "Office building with developable land in Bellevue, photo 2",
+          "Office building with developable land in Bellevue, photo 3",
+          "Office building with developable land in Bellevue, photo 4",
+          "Office building with developable land in Bellevue, photo 5",
+          "Office building with developable land in Bellevue, photo 6",
+          "Office building with developable land in Bellevue, photo 7",
+          "Office building with developable land in Bellevue, photo 8",
+          "Office building with developable land in Bellevue, photo 9",
+          "Office building with developable land in Bellevue, photo 10",
+          "Office building with developable land in Bellevue, photo 11",
+          "Office building with developable land in Bellevue, photo 12"
+        ],
         "documents": [
           "Brochure"
         ],
