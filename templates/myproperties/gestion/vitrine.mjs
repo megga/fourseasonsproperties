@@ -14,10 +14,11 @@
 // encore en ligne (sans photo) n'en sont pas.
 //
 // Des masqués, la vitrine ne donne que leur nombre, `masques`, et leur
-// nombre par famille, `resume.masques_types` (décision de Julien du
-// 15.12.2026) : à un partenaire inscrit qui demande « combien Greg a-t-il de
-// biens à Cologny ? », Alix répond `total` plus `masques`, le même nombre que
-// la gestion. Un visiteur n'entend que `total` : Alix ignore les masqués pour
+// nombre par famille et par transaction, `resume.masques_types` et
+// `resume.masques_transactions` (décision de Julien du 15.12.2026) : à un
+// partenaire inscrit qui demande « combien Greg a-t-il de biens à
+// Cologny ? », Alix répond `total` plus `masques`, le même nombre que la
+// gestion. Un visiteur n'entend que `total` : Alix ignore les masqués pour
 // lui, pour qu'on ne dresse pas, commune par commune, la carte des biens
 // cachés. D'eux, ni référence ni chiffres ; les archivés (vendus, retirés)
 // n'en sont pas. Ils se comptent sur la transaction, le type et la commune
@@ -26,28 +27,35 @@
 // relançant la recherche on ne devine pas leur prix ou leurs chiffres.
 // Une recherche par référence ne les compte jamais.
 //
-// `resume` (Julien, 15.12.2026) : ce que Greg voit dans la gestion, pour
-// qu'Alix réponde à « combien de biens à Cologny ? » sans lister les biens.
-// Il porte sur tous les biens trouvés, pas seulement les 10 de `biens` :
-//   {total, types: {famille: n}, masques_types: {famille: n},
+// `resume` (Julien, 15.12.2026) : à « combien de biens à Cologny ? », Alix
+// répond sans lister les biens. Il porte sur tous les biens trouvés, pas
+// seulement les 10 de `biens` :
+//   {total, types: {famille: n}, transactions: {vente: n, location: n},
+//    masques_types: {famille: n}, masques_transactions: {vente: n, location: n},
 //    prix: [{devise, periode, min, max}], sur_demande, chambres: {min, max} | null}
 // `total` vaut `total` ; `types` compte par famille (« autre » hors
-// familles) les trouvés seuls. `masques_types` compte de même les masqués
-// de `masques`, sur le même tri ({} sans eux) : Alix ne les ajoute que pour
-// un partenaire inscrit.
-// `prix` groupe les montants des trouvés par devise et, pour une
-// location, par période (« mois » par défaut, comme ecartBien), en
-// fourchette exacte ; `sur_demande` compte les trouvés sans montant ;
-// `chambres` est la fourchette des trouvés qui en donnent. Les masqués et
-// les off-market n'entrent ni dans `prix`, ni dans `sur_demande`, ni dans
-// `chambres` : rien de leurs chiffres ne se devine. Une recherche par
-// référence n'a que `total` et `types` (prix [], sur_demande 0, chambres
-// null) : un bien précis ne livre jamais son prix par le résumé. Rien
-// trouvé : total 0, types {}, masques_types {}, prix [], sur_demande 0,
-// chambres null.
+// familles) et `transactions` par transaction les trouvés seuls (une
+// transaction sans bien n'y est pas). `masques_types` et
+// `masques_transactions` comptent de même les masqués de `masques`, sur le
+// même tri ({} sans eux) : Alix ne les ajoute que pour un partenaire inscrit.
+// `sur_demande` compte les trouvés sans montant ; `chambres` est la
+// fourchette des trouvés qui en donnent.
+// `prix` ne dépend pas des critères fins (Julien, 15.12.2026 : en isolant un
+// bien par ses chambres, on lisait son prix exact). Il se calcule sur les
+// biens affichés du courtier triés comme les masqués, par la transaction, le
+// type et la commune écrite en entier, jamais par le budget, les chambres,
+// la surface, la vue ni rien d'autre ; groupé par devise et, pour une
+// location, par période (« mois » par défaut, comme ecartBien). Un groupe de
+// moins de SEUIL_PRIX biens chiffrés n'y est pas : c'est une fourchette par
+// commune et type, dès 3 biens, jamais le prix d'un bien. Les masqués et les
+// off-market n'entrent ni dans `prix`, ni dans `sur_demande`, ni dans
+// `chambres`. Une recherche par référence n'a que les comptes (prix [],
+// sur_demande 0, chambres null). Rien trouvé : total 0, comptes {}, prix
+// selon la commune et le type, sur_demande 0, chambres null.
 //
-// La recherche d'un partenaire se fait ici aussi, puisque le prix ne quitte
-// pas le serveur. Un bien « correspond plus ou moins » quand :
+// La recherche d'un partenaire se fait ici aussi, puisque le prix d'un bien
+// ne quitte pas le serveur (seule la fourchette de `resume.prix` en sort).
+// Un bien « correspond plus ou moins » quand :
 //   - son prix est entre 70 % et 110 % du budget, dans la même devise (et,
 //     pour un loyer, la même période) ; un prix sur demande se juge sur le reste ;
 //   - il est du même type (maison, appartement, terrain, bureau) ;
@@ -68,7 +76,7 @@
 // moins ». Quand un bien entre en ligne (sa première photo), le site le
 // signale à Alix (signalerBien, liaison ALIX) ; Alix demande ici quelles
 // recherches il sert, puis le dit à Greg (« Marc et Sophie avaient un client
-// pour ça »). Le prix ne quitte toujours pas le serveur.
+// pour ça »). Ici, aucun prix ni aucune fourchette ne sort.
 
 import { socle, versSocle } from "./socle.mjs";
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
@@ -79,6 +87,8 @@ import { normaliserReference, referencesDe } from "./references.mjs";
 export const FOURCHETTE = { bas: 0.7, haut: 1.1 };
 const MARGE = { chambres: 1, surface: 0.85, budgetMin: 0.9 };
 const MAX = 10;
+// En deçà, un groupe de `resume.prix` (devise, période) n'est pas donné : deux biens livreraient chacun le leur.
+export const SEUIL_PRIX = 3;
 
 // « Même type » : les catégories du site, par famille.
 export const FAMILLES = {
@@ -221,8 +231,8 @@ const duCourtier = (courtier) => (a) => a.courtier === courtier && (a.photos || 
  *  de ses biens masqués (non archivés) de la même transaction, du même type et de la même commune, et rien d'autre d'eux. */
 export function vitrine(donnees, courtier, c) {
   const siens = (donnees.annonces || []).filter(duCourtier(courtier));
-  // Les masquées ne servent qu'à ce nombre et à leur famille dans `resume.masques_types` ; rien d'elles n'entre dans `communes` ni dans `biens`. Seuls la
-  // transaction, le type et la commune les trient : un budget, des chambres ou une surface changés n'y changent rien.
+  // Les masquées ne servent qu'à ce nombre, à leur famille et à leur transaction dans `resume` ; rien d'elles n'entre dans `communes`, `biens` ni
+  // `resume.prix`. Seuls la transaction, le type et la commune les trient (et `resume.prix`) : un budget, des chambres ou une surface n'y changent rien.
   const tri = { transaction: c.transaction, types: c.types };
   const memeCommune = (a) => a.localite && (!c.communes?.length || c.communes.includes(plat(a.localite)));
   const masquees = c.reference ? []
@@ -240,18 +250,21 @@ export function vitrine(donnees, courtier, c) {
     }
     trouves.sort((x, y) => x.ecart - y.ecart);
   }
+  // La fourchette de prix : les affichés du courtier hors off-market, triés comme les masqués, quels que soient les autres critères.
+  const pourPrix = c.reference ? [] : siens.filter((a) => !a.prive && memeCommune(a) && ecartBien(a, tri) != null);
   return {
     communes, total: trouves.length, masques,
-    resume: resumer(trouves.map(({ a }) => a), masquees, { chiffres: !c.reference }),
+    resume: resumer(trouves.map(({ a }) => a), masquees, { chiffres: !c.reference, pourPrix }),
     biens: trouves.slice(0, MAX).map(({ a }) => bienVitrine(a)),
   };
 }
 
-/** Le résumé de la recherche, sur tous les biens trouvés (pas seulement les MAX de `biens`) : ce que Greg voit dans la
- *  gestion. Les masqués n'entrent que dans `masques_types`, à part, pour les seuls partenaires ; les off-market dans
- *  `total` et `types`. Ni les uns ni les autres dans les prix ni les chambres.
- *  Sans `chiffres` (une recherche par référence), ni prix ni chambres du tout : un bien précis n'y livre pas son prix. */
-export function resumer(trouves, masquees = [], { chiffres = true } = {}) {
+/** Le résumé de la recherche. Les comptes, `sur_demande` et `chambres` portent sur tous les biens trouvés (pas seulement
+ *  les MAX de `biens`) ; les masqués n'entrent que dans `masques_types` et `masques_transactions`, à part, pour les seuls
+ *  partenaires ; les off-market dans les comptes, jamais dans les chiffres. `prix` porte sur `pourPrix`, les biens
+ *  affichés triés par la seule transaction, le type et la commune, et ne garde que les groupes d'au moins SEUIL_PRIX biens.
+ *  Sans `chiffres` (une recherche par référence), ni sur_demande ni chambres : un bien précis n'y livre rien. */
+export function resumer(trouves, masquees = [], { chiffres = true, pourPrix = [] } = {}) {
   const parFamille = (biens) => {
     const n = {};
     for (const a of biens) {
@@ -260,24 +273,36 @@ export function resumer(trouves, masquees = [], { chiffres = true } = {}) {
     }
     return n;
   };
+  const parTransaction = (biens) => {
+    const n = {};
+    for (const t of ["vente", "location"]) {
+      const k = biens.filter((a) => (a.transaction === "location" ? "location" : "vente") === t).length;
+      if (k) n[t] = k;
+    }
+    return n;
+  };
   const groupes = new Map();
-  let surDemande = 0;
-  const chiffrables = chiffres ? trouves.filter((a) => !a.prive) : [];
-  for (const a of chiffrables) {
+  for (const a of pourPrix) {
+    if (a.prive) continue;
     const p = chiffresPrix(a.prix);
-    if (p.montant == null) { surDemande++; continue; }
+    if (p.montant == null) continue;
     const periode = a.transaction === "location" ? p.periode || "mois" : null;
     const cle = `${p.devise}|${periode ?? ""}`;
     const g = groupes.get(cle);
-    if (g) { g.min = Math.min(g.min, p.montant); g.max = Math.max(g.max, p.montant); }
-    else groupes.set(cle, { devise: p.devise, periode, min: p.montant, max: p.montant });
+    if (g) { g.n++; g.min = Math.min(g.min, p.montant); g.max = Math.max(g.max, p.montant); }
+    else groupes.set(cle, { devise: p.devise, periode, min: p.montant, max: p.montant, n: 1 });
   }
-  const prix = [...groupes.values()].sort((x, y) => x.devise.localeCompare(y.devise) || String(x.periode ?? "").localeCompare(String(y.periode ?? "")));
+  const prix = [...groupes.values()].filter((g) => g.n >= SEUIL_PRIX).map(({ n, ...g }) => g)
+    .sort((x, y) => x.devise.localeCompare(y.devise) || String(x.periode ?? "").localeCompare(String(y.periode ?? "")));
+  const chiffrables = chiffres ? trouves.filter((a) => !a.prive) : [];
+  const surDemande = chiffrables.filter((a) => chiffresPrix(a.prix).montant == null).length;
   const nombres = chiffrables.map((a) => detailNombre(a, "Chambres")).filter((n) => n != null);
   return {
     total: trouves.length,
     types: parFamille(trouves),
+    transactions: parTransaction(trouves),
     masques_types: parFamille(masquees),
+    masques_transactions: parTransaction(masquees),
     prix,
     sur_demande: surDemande,
     chambres: nombres.length ? { min: Math.min(...nombres), max: Math.max(...nombres) } : null,

@@ -6,8 +6,10 @@
 // appelants : l'application /gestion/ (cookie) et Alix sur WhatsApp (clé).
 //
 //   GET    /api/gestion/resume                    la liste courte et les choix possibles
-//   GET    /api/gestion/vitrine                   les biens du courtier pour ses partenaires,
-//                                                 sans prix ni adresse (gestion/vitrine.mjs)
+//   GET    /api/gestion/vitrine                   les biens du courtier pour ses partenaires, sans
+//                                                 prix ni adresse ; une fourchette de prix par commune
+//                                                 et type, dès 3 biens, jamais le prix d'un bien
+//                                                 (gestion/vitrine.mjs)
 //   POST   /api/gestion/vitrine/correspondances   {parmi, recherches} → les recherches gardées
 //                                                 par Alix auxquelles un bien répond
 //
