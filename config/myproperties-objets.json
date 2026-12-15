@@ -58617,13 +58617,29 @@
       "categorie": "Appartement",
       "prix": "CHF 7’450’000.-",
       "reference": "HJ9F-FQFT",
-      "accroche": "Un appartement de 325 m² au cœur de Genève, à quelques pas du lac, dont le séjour en double hauteur accueille la lumière naturelle.",
+      "accroche": "Genève – Appartement de prestige à quelques pas du Léman",
       "description": [
-        "Au cœur de Genève, à quelques pas du lac, cet appartement de 325 m² se trouve dans la résidence Gevray 1, une adresse contemporaine.",
-        "Le vaste séjour en double hauteur est baigné de lumière naturelle grâce à ses fenêtres monumentales. Le salon et la salle à manger forment un grand espace de réception ouvert sur les façades genevoises alentour. Un escalier aux lignes épurées et une passerelle vitrée prolongent cet espace.",
-        "La cuisine équipée s'organise autour d'un grand îlot central, avec électroménager intégré et cave à vin. Le parquet à larges lames, les nombreux rangements intégrés et l'éclairage encastré complètent l'ensemble.",
-        "L'appartement compte quatre chambres, chacune avec sa salle de bains : douche vitrée, double vasque ou baignoire indépendante selon la chambre.",
-        "Les atouts : - Service de conciergerie et de portier 24 h sur 24, 7 jours sur 7 - Deux places de parc - Proche du lac et des commodités du centre-ville"
+        "Genève – Appartement de prestige à quelques pas du Léman",
+        "Au cœur de Genève, à quelques pas des rives du lac Léman, cet appartement de 325 m² associe architecture contemporaine, volumes remarquables et prestations de grand standing.",
+        "Dès l'entrée, le regard est attiré par la spectaculaire double hauteur de l'espace de réception. De larges baies vitrées baignent les intérieurs de lumière naturelle et offrent de belles perspectives sur les façades genevoises.",
+        "Le salon et la salle à manger se déploient dans un vaste espace ouvert, propice à la vie quotidienne comme à la réception. Un escalier aux lignes épurées et une passerelle vitrée soulignent le caractère architectural des lieux.",
+        "Organisée autour d'un généreux îlot central, la cuisine entièrement équipée se distingue par son design épuré, son électroménager intégré et sa cave à vins. Les parquets à larges lames, les rangements sur mesure et les éclairages encastrés composent un intérieur à l'esthétique contemporaine et chaleureuse.",
+        "L'espace nuit comprend quatre chambres en suite, chacune disposant de sa propre salle de bains, préservant ainsi le confort et l'intimité de chacun. Les salles de bains présentent des lignes sobres et raffinées, avec, selon les pièces, douche vitrée, double vasque ou baignoire îlot.",
+        "La résidence bénéficie d'un service de conciergerie et de portier assuré 24 heures sur 24, 7 jours sur 7.",
+        "Deux places de stationnement complètent la propriété.",
+        "Par ses volumes, son architecture et la qualité de ses prestations, cet appartement offre un cadre de vie privilégié au cœur de Genève, à proximité immédiate du lac et des commodités du centre-ville.",
+        "Caractéristiques et prestations",
+        "Surface de 325 m²",
+        "Vaste espace de réception en double hauteur",
+        "Grandes baies vitrées",
+        "Quatre chambres en suite",
+        "Quatre salles de bains",
+        "Cuisine équipée avec îlot central et cave à vins",
+        "Nombreux rangements intégrés",
+        "Escalier architectural et passerelle vitrée",
+        "Service de conciergerie et de portier 24 h/24 et 7 j/7",
+        "Deux places de stationnement",
+        "Emplacement privilégié à quelques pas du lac Léman"
       ],
       "cles": [
         "325 m²",
@@ -58750,11 +58766,27 @@
           "2"
         ],
         "description": [
+          "Geneva, prestigious apartment a few steps from Lake Geneva",
           "In the heart of Geneva, a few steps from the lake, this 325 m² apartment is located in the Gevray 1 residence, a contemporary address.",
+          "Right from the entrance, the eye is drawn to the spectacular double height of the reception area. Large bay windows flood the interiors with natural light and offer fine views of the Geneva facades.",
           "The spacious double-height living room is filled with natural light thanks to its monumental windows. The lounge and dining area form a large reception space opening onto the surrounding Geneva façades. A staircase with clean lines and a glass walkway extend this space.",
           "The fitted kitchen is organized around a large central island, with integrated appliances and a wine cellar. The wide-plank parquet floor, the many built-in storage units and the recessed lighting complete the whole.",
           "The apartment has four bedrooms, each with its own bathroom: glass-enclosed shower, double vanity or freestanding bathtub depending on the bedroom.",
-          "Key features: - Concierge and doorman service, 24 hours a day, 7 days a week - Two parking spaces - Close to the lake and to the amenities of the city center"
+          "Key features: - Concierge and doorman service, 24 hours a day, 7 days a week - Two parking spaces - Close to the lake and to the amenities of the city center",
+          "Two parking spaces complete the property.",
+          "Through its volumes, its architecture and the quality of its features, this apartment offers a privileged living environment in the heart of Geneva, in close proximity to the lake and city centre amenities.",
+          "Features and amenities",
+          "Surface area of 325 m²",
+          "Vast double-height reception area",
+          "Large bay windows",
+          "Four en-suite bedrooms",
+          "Four bathrooms",
+          "Fitted kitchen with central island and wine cellar",
+          "Numerous built-in storage units",
+          "Architectural staircase and glass walkway",
+          "24/7 concierge and porter service",
+          "Two parking spaces",
+          "Privileged location a few steps from Lake Geneva"
         ],
         "details": [
           null,
@@ -58790,11 +58822,37 @@
           "titre": "main",
           "accroche": "main",
           "description": [
+            "auto",
+            "main",
+            "auto",
             "main",
             "main",
             "main",
             "main",
-            "main"
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto"
+          ]
+        },
+        "revoir": {
+          "accroche": true,
+          "description": [
+            1,
+            3,
+            4,
+            5,
+            6
           ]
         }
       }
