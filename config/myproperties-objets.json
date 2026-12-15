@@ -58408,7 +58408,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "bellevue-immeuble-administratif-dans-un-parc-arborise-collex-45-plaquette-commerciale-i1yk.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "bellevue",
       "categorie_slug": "immeubles",
       "transaction": "vente",
@@ -58447,7 +58452,9 @@
           "53"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 23,000,000",
         "origine": {
           "titre": "main",
