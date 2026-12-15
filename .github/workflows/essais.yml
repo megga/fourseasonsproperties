@@ -28,7 +28,11 @@ concurrency:
 jobs:
   essais:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        copie: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       # Le Mac tourne à l'heure de Genève ; les essais passent aussi en UTC
       # (vérifié le 09.12.2026). Fixé pour qu'un essai de date reste stable.
@@ -62,7 +66,7 @@ jobs:
       - name: Gestion dans un navigateur
         run: |
           r=0
-          for i in $(seq 1 12); do echo "=== tour $i"; node tests/gestion-navigateur.test.mjs > tour.log 2>&1 || { r=1; grep -E "ÉCHEC|DIAG|réussis" tour.log; }; grep -E "réussis" tour.log; done
+          for i in $(seq 1 4); do echo "=== tour $i"; node tests/gestion-navigateur.test.mjs > tour.log 2>&1 || { r=1; grep -E "ÉCHEC|DIAG|réussis" tour.log; }; grep -E "réussis" tour.log; done
           exit $r
 
       - name: Gestion sur téléphone et iPad
