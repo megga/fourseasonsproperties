@@ -58431,22 +58431,43 @@
       "categorie": "Immeuble",
       "prix": "CHF 23’000’000.-",
       "reference": "4BQU-9JR5",
-      "accroche": "Immeuble administratif construit en 2010, sur une parcelle arborisée d'environ 13'500 m², à Bellevue.",
+      "accroche": "Bellevue – Immeuble administratif contemporain dans un écrin de verdure",
       "description": [
-        "Construit en 2010 à Bellevue (1293), cet immeuble administratif s'organise sur trois niveaux, rez-de-chaussée et deux étages, complétés par un sous-sol. Sa surface totale est d'environ 5'047 m², sur une parcelle d'environ 13'500 m² dans un cadre arborisé, à proximité du Léman.",
-        "Les surfaces au sol se répartissent ainsi : 1'139 m² au rez-de-chaussée, 1'122 m² au 1er étage et 1'122 m² au 2e étage, soit 3'383 m² hors sol. Le sous-sol, de service et de stationnement, compte 1'664 m².",
-        "Les plateaux sont à aménager selon les besoins. Au 1er étage, le plan présente deux ensembles de bureaux d'environ 500 m² chacun, autour d'un noyau de circulation et de services. Les grandes fenêtres à cadres rouges ouvrent les espaces sur la verdure.",
-        "Le stationnement compte 53 places, dont 29 intérieures et 24 extérieures. Le secteur de Bellevue bénéficie de la proximité de l'A1 et de l'aéroport de Genève, ainsi que de gares et d'un réseau de bus.",
+        "Bellevue – Immeuble administratif contemporain dans un écrin de verdure",
+        "Situé au sein de la commune prisée de Bellevue, à proximité du lac Léman, cet immeuble administratif édifié en 2010 bénéficie d'un environnement arboré et d'une situation stratégique aux portes de Genève.",
+        "Implanté sur une parcelle d'environ 13’500 m², le bâtiment développe une surface totale de 5’047 m², répartie sur trois niveaux hors sol et un niveau en sous-sol dédié aux espaces de service et au stationnement.",
+        "Son architecture contemporaine privilégie la luminosité, la fonctionnalité et la modularité des espaces. De larges ouvertures, soulignées par des encadrements rouges, offrent de belles perspectives sur la végétation environnante et confèrent au bâtiment une identité architecturale distinctive.",
+        "Les généreux plateaux de bureaux offrent une grande liberté d'aménagement, permettant d'adapter les espaces aux exigences de leurs futurs occupants. Le premier étage présente notamment deux ensembles de bureaux d'environ 500 m² chacun, articulés autour d'un noyau central regroupant les circulations et les services.",
+        "Répartition des surfaces",
         [
           "liste",
           [
-            "Pompe à chaleur géothermique, ventilation et rafraîchissement",
-            "Faux planchers techniques",
-            "Espaces cuisines et repos",
-            "Ascenseur et monte-charge",
-            "Peu de parties communes"
+            "Rez-de-chaussée : 1’139 m²",
+            "Premier étage : 1’122 m²",
+            "Deuxième étage : 1’122 m²",
+            "Surface totale hors sol : 3’383 m²",
+            "Sous-sol : 1’664 m²",
+            "Surface totale du bâtiment : 5’047 m²",
+            "Surface de la parcelle : environ 13’500 m²"
           ]
-        ]
+        ],
+        "Caractéristiques et prestations",
+        [
+          "liste",
+          [
+            "Plateaux de bureaux modulables",
+            "Pompe à chaleur géothermique",
+            "Système de ventilation et de rafraîchissement",
+            "Faux planchers techniques",
+            "Espaces de cuisine et de détente",
+            "Ascenseur et monte-charge",
+            "Surface de parties communes limitée",
+            "53 places de stationnement, dont 29 intérieures et 24 extérieures"
+          ]
+        ],
+        "Une situation stratégique",
+        "À proximité de l'autoroute A1, de l'aéroport international de Genève et des réseaux ferroviaires et de transports publics, la propriété bénéficie d'une excellente accessibilité, tout en offrant un environnement de travail verdoyant.",
+        "Associant qualité architecturale, flexibilité d'aménagement et infrastructures techniques performantes, cet ensemble immobilier constitue une opportunité de choix pour une entreprise internationale, un investisseur institutionnel ou une organisation souhaitant établir son siège dans un environnement privilégié de la région genevoise."
       ],
       "cles": [
         "5’047 m²",
@@ -58518,20 +58539,41 @@
           "53"
         ],
         "description": [
+          "Bellevue, contemporary administrative building in a green setting",
+          "Situated in the sought-after municipality of Bellevue, close to Lake Geneva, this administrative building constructed in 2010 benefits from a wooded environment and a strategic location on the outskirts of Geneva.",
           "Constructed in 2010 in Bellevue (1293), this administrative building is organised over three levels, ground floor and two upper floors, complemented by a basement. Its total surface area is approximately 5,047 m², on a plot of approximately 13,500 m² in a wooded setting, close to Lake Geneva.",
-          "The floor areas break down as follows: 1,139 m² on the ground floor, 1,122 m² on the 1st floor and 1,122 m² on the 2nd floor, i.e. 3,383 m² above ground. The basement, used for services and parking, covers 1,664 m².",
+          "Its contemporary architecture emphasises brightness, functionality and the modularity of space. Large openings, highlighted by red frames, offer attractive views of the surrounding greenery and confer a distinctive architectural identity upon the building.",
           "The floor plates are to be fitted out according to needs. On the 1st floor, the plan shows two office areas of approximately 500 m² each, around a core of circulation and services. Large windows with red frames open the spaces onto the greenery.",
-          "Parking comprises 53 spaces, of which 29 indoor and 24 outdoor. The Bellevue area benefits from proximity to the A1 motorway and Geneva airport, as well as railway stations and a bus network.",
+          "Breakdown of areas",
           [
             "liste",
             [
-              "Geothermal heat pump, ventilation and cooling",
-              "Raised technical floors",
-              "Kitchen and rest areas",
-              "Passenger lift and goods lift",
-              "Few common areas"
+              "Ground floor: 1,139 m²",
+              "First floor: 1,122 m²",
+              "Second floor: 1,122 m²",
+              "Total above-ground area: 3,383 m²",
+              "Basement: 1,664 m²",
+              "Total building area: 5,047 m²",
+              "Plot area: approximately 13,500 m²"
             ]
-          ]
+          ],
+          "Features and amenities",
+          [
+            "liste",
+            [
+              "Modular office floor plates",
+              "Geothermal heat pump",
+              "Ventilation and cooling system",
+              "Raised access flooring",
+              "Kitchen and break areas",
+              "Passenger lift and goods lift",
+              "Limited communal area space",
+              "53 parking spaces, including 29 indoor and 24 outdoor"
+            ]
+          ],
+          "A strategic location",
+          "Close to the A1 motorway, Geneva International Airport, and railway and public transport networks, the property benefits from excellent accessibility while offering a leafy working environment.",
+          "Combining architectural quality, layout flexibility and high-performance technical infrastructure, this real estate complex represents a prime opportunity for an international company, an institutional investor or an organisation looking to establish its headquarters in a privileged environment in the Geneva region."
         ],
         "details": [
           null,
@@ -58554,11 +58596,25 @@
           "titre": "main",
           "accroche": "main",
           "description": [
+            "auto",
+            "auto",
             "main",
+            "auto",
             "main",
-            "main",
-            "main",
-            "main"
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto",
+            "auto"
+          ]
+        },
+        "revoir": {
+          "accroche": true,
+          "description": [
+            2,
+            4
           ]
         }
       }
