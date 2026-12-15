@@ -58355,6 +58355,112 @@
           ]
         }
       }
+    },
+    {
+      "slug": "bellevue-immeuble-administratif-dans-un-parc-arborise",
+      "titre": "Immeuble administratif dans un parc arborisé",
+      "localite": "Bellevue",
+      "adresse": "1293 Bellevue",
+      "categorie": "Immeuble",
+      "prix": "CHF 23’000’000.-",
+      "reference": "4BQU-9JR5",
+      "accroche": "Immeuble administratif construit en 2010, sur une parcelle arborisée d'environ 13'500 m², à Bellevue.",
+      "description": [
+        "Construit en 2010 à Bellevue (1293), cet immeuble administratif s'organise sur trois niveaux, rez-de-chaussée et deux étages, complétés par un sous-sol. Sa surface totale est d'environ 5'047 m², sur une parcelle d'environ 13'500 m² dans un cadre arborisé, à proximité du Léman.",
+        "Les surfaces au sol se répartissent ainsi : 1'139 m² au rez-de-chaussée, 1'122 m² au 1er étage et 1'122 m² au 2e étage, soit 3'383 m² hors sol. Le sous-sol, de service et de stationnement, compte 1'664 m².",
+        "Les plateaux sont à aménager selon les besoins. Au 1er étage, le plan présente deux ensembles de bureaux d'environ 500 m² chacun, autour d'un noyau de circulation et de services. Les grandes fenêtres à cadres rouges ouvrent les espaces sur la verdure.",
+        "Le stationnement compte 53 places, dont 29 intérieures et 24 extérieures. Le secteur de Bellevue bénéficie de la proximité de l'A1 et de l'aéroport de Genève, ainsi que de gares et d'un réseau de bus.",
+        [
+          "liste",
+          [
+            "Pompe à chaleur géothermique, ventilation et rafraîchissement",
+            "Faux planchers techniques",
+            "Espaces cuisines et repos",
+            "Ascenseur et monte-charge",
+            "Peu de parties communes"
+          ]
+        ]
+      ],
+      "cles": [
+        "5’047 m²",
+        "—",
+        "—",
+        "53"
+      ],
+      "details": [
+        [
+          "Type",
+          "Immeuble"
+        ],
+        [
+          "Surface habitable",
+          "5’047 m²"
+        ],
+        [
+          "Surface du terrain",
+          "13’500 m²"
+        ],
+        [
+          "Parkings",
+          "53"
+        ]
+      ],
+      "equipements": [],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "bellevue",
+      "categorie_slug": "immeubles",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-15T17:14:06.048Z",
+      "en": {
+        "titre": "Administrative building set in a wooded park",
+        "adresse": "1293 Bellevue, Geneva",
+        "accroche": "Administrative building constructed in 2010, on a wooded plot of approximately 13,500 m², in Bellevue.",
+        "cles": [
+          "5,047 m²",
+          "—",
+          "—",
+          "53"
+        ],
+        "description": [
+          "Constructed in 2010 in Bellevue (1293), this administrative building is organised over three levels, ground floor and two upper floors, complemented by a basement. Its total surface area is approximately 5,047 m², on a plot of approximately 13,500 m² in a wooded setting, close to Lake Geneva.",
+          "The floor areas break down as follows: 1,139 m² on the ground floor, 1,122 m² on the 1st floor and 1,122 m² on the 2nd floor, i.e. 3,383 m² above ground. The basement, used for services and parking, covers 1,664 m².",
+          "The floor plates are to be fitted out according to needs. On the 1st floor, the plan shows two office areas of approximately 500 m² each, around a core of circulation and services. Large windows with red frames open the spaces onto the greenery.",
+          "Parking comprises 53 spaces, of which 29 indoor and 24 outdoor. The Bellevue area benefits from proximity to the A1 motorway and Geneva airport, as well as railway stations and a bus network.",
+          [
+            "liste",
+            [
+              "Geothermal heat pump, ventilation and cooling",
+              "Raised technical floors",
+              "Kitchen and rest areas",
+              "Passenger lift and goods lift",
+              "Few common areas"
+            ]
+          ]
+        ],
+        "details": [
+          null,
+          "5,047 m²",
+          "13,500 m²",
+          "53"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 23,000,000",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main",
+            "main"
+          ]
+        }
+      }
     }
   ],
   "masquees": [
