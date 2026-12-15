@@ -58669,8 +58669,12 @@
         ]
       ],
       "equipements": [],
-      "carte": "geneve-appartement-contemporain-en-double-hauteur-au-coeur-de-geneve-01-rgdx.jpg",
+      "carte": "geneve-appartement-contemporain-en-double-hauteur-au-coeur-de-geneve-04-otu0.jpg",
       "photos": [
+        [
+          "geneve-appartement-contemporain-en-double-hauteur-au-coeur-de-geneve-04-otu0.jpg",
+          "Appartement contemporain en double hauteur au cœur de Genève, photo 4"
+        ],
         [
           "geneve-appartement-contemporain-en-double-hauteur-au-coeur-de-geneve-01-rgdx.jpg",
           "Appartement contemporain en double hauteur au cœur de Genève, photo 1"
@@ -58682,10 +58686,6 @@
         [
           "geneve-appartement-contemporain-en-double-hauteur-au-coeur-de-geneve-03-5f0e.jpg",
           "Appartement contemporain en double hauteur au cœur de Genève, photo 3"
-        ],
-        [
-          "geneve-appartement-contemporain-en-double-hauteur-au-coeur-de-geneve-04-otu0.jpg",
-          "Appartement contemporain en double hauteur au cœur de Genève, photo 4"
         ],
         [
           "geneve-appartement-contemporain-en-double-hauteur-au-coeur-de-geneve-05-ykqh.jpg",
@@ -58794,10 +58794,10 @@
           "2"
         ],
         "photos": [
+          "Contemporary double-height apartment in central Geneva, photo 4",
           "Contemporary double-height apartment in central Geneva, photo 1",
           "Contemporary double-height apartment in central Geneva, photo 2",
           "Contemporary double-height apartment in central Geneva, photo 3",
-          "Contemporary double-height apartment in central Geneva, photo 4",
           "Contemporary double-height apartment in central Geneva, photo 5",
           "Contemporary double-height apartment in central Geneva, photo 6",
           "Contemporary double-height apartment in central Geneva, photo 7",
