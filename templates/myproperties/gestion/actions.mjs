@@ -87,6 +87,7 @@ import { notesRoute, relevantDesNotes } from "./notes.mjs";
 import { detacher } from "./notes-d1.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
+import { dicteeRoute, relevantDeLaDictee } from "./dictee.mjs";
 import { etatCommun, etatDe, lirePersonnes, ouvreParMotDePasse, personnesRoute, regleDuBien, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
 import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
 import { completerCreation, ecrireOrigine, garder, messageTraduction, passagesDe, retraduire } from "./traduction.mjs";
@@ -133,6 +134,8 @@ export async function actions(request, env, route, config, session, github, atte
   if (relevantDesNotes(route)) return notesRoute(request, env, route, config, session, github, attendre);
   // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
   if (relevantDAlix(route)) return alixRoute(request, env, route, session);
+  // La dictée en direct : la session et la remise au propre, par le socle MEGGA (gestion/dictee.mjs).
+  if (relevantDeLaDictee(route)) return dicteeRoute(request, env, route, config, session, github);
   // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).
   if (relevantDesReglages(route)) return reglagesRoute(request, env, session, traduire);
   // Les accès nominatifs aux sites, un identifiant et un mot de passe par personne (Greg, 06.12.2026).

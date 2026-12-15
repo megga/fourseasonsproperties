@@ -191,7 +191,23 @@ const HOTE_GESTION = "gestion." + DOMAINE_PRECEDENT;
 const HOTES_SITE = new Set([new URL(DOMAINE).hostname, "www." + new URL(DOMAINE).hostname, DOMAINE_PRECEDENT, "www." + DOMAINE_PRECEDENT]);
 const introuvable = () => new Response("Introuvable.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
+// Le micro : la gestion partage l'origine du site, et seules ses pages l'ouvrent
+// (gestion/serveur.mjs, microphone=(self)). Les pages du site, qui chargent des scripts d'ailleurs, le ferment.
 export default {
+  async fetch(request, env, ctx) {
+    const reponse = await site.fetch(request, env, ctx);
+    return relevantDeLaGestion(new URL(request.url).pathname) ? reponse : sansMicro(reponse);
+  },
+};
+
+function sansMicro(reponse) {
+  if (!(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
+  const entetes = new Headers(reponse.headers);
+  entetes.set("Permissions-Policy", "microphone=()");
+  return new Response(reponse.body, { status: reponse.status, statusText: reponse.statusText, headers: entetes });
+}
+
+const site = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 

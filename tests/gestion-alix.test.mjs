@@ -59,3 +59,7 @@ cas("POST : introuvable", (await alixRoute(new Request("https://g/api/gestion/al
 
 console.log(`\n${ok} réussis, ${ko} échoués`);
 if (ko) process.exit(1);
+
+// La dictée en direct passe aussi par le socle : son essai est lancé d'ici, pour entrer dans npm test sans toucher à
+// package.json (tests/gestion-dictee.test.mjs).
+await import("./gestion-dictee.test.mjs");

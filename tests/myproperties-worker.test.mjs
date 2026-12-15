@@ -196,6 +196,19 @@ await statut("photo servie avec le cookie du site",
 await statut("page anglaise servie avec le même cookie",
   worker.fetch(avecSite("/en/about"), env), 200);
 
+console.log("\n— les pages du site ferment le micro, la gestion seule l'ouvre —");
+{
+  const micro = async (r) => (await r).headers.get("Permissions-Policy");
+  vrai("la page d'accès du site : microphone=()", (await micro(worker.fetch(requete("/about"), env))) === "microphone=()");
+  vrai("une page servie avec le cookie du site : microphone=()", (await micro(worker.fetch(avecSite("/about"), env))) === "microphone=()");
+  vrai("la page anglaise aussi", (await micro(worker.fetch(avecSite("/en/about"), env))) === "microphone=()");
+  vrai("la page d'accès d'une fiche off-market aussi", (await micro(worker.fetch(requete(FICHE), env))) === "microphone=()");
+  const css = await worker.fetch(requete("/css/myproperties.css"), { ...env, ASSETS: { fetch: () => new Response("a{}", { headers: { "Content-Type": "text/css" } }) } });
+  vrai("une feuille de style n'en reçoit pas", css.status === 200 && css.headers.get("Permissions-Policy") === null);
+  const gestionVue = await worker.fetch(requete("/gestion/"), env);
+  vrai("une réponse de la gestion n'est pas touchée", gestionVue.headers.get("Permissions-Policy") !== "microphone=()", `(${gestionVue.status} ${gestionVue.headers.get("Permissions-Policy")})`);
+}
+
 console.log("\n— la fiche off-market est fermée, sous toutes ses URL —");
 await statut("sans cookie", worker.fetch(requete(FICHE), env), 401);
 await statut("variante .html", worker.fetch(requete(FICHE + ".html"), env), 401);
