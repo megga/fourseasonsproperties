@@ -92,7 +92,7 @@ jobs:
             if git fetch --quiet --depth=1 origin "${AVANT}"; then
               fichiers=$(git diff --name-only "${AVANT}" "${GITHUB_SHA}")
               echo "Fichiers du push :"; echo "${fichiers}"
-              autres=$(grep -vxE 'config/myproperties-(objets|articles|pages|chassis)\.json|config/myproperties-photos-r2\.txt' <<<"${fichiers}" || true)
+              autres=$(grep -vxE 'config/myproperties-objets\.json|config/myproperties-photos-r2\.txt' <<<"${fichiers}" || true)
               [ -n "${fichiers}" ] && [ -z "${autres}" ] && seules=true
             fi
           fi
@@ -144,6 +144,7 @@ jobs:
         with:
           node-version: "22"
       - run: |
+          set -euo pipefail
           pip install --quiet "beautifulsoup4==4.15.0"
           npm test --silent | tail -2
 
