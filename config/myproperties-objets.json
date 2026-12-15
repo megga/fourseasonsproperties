@@ -58244,7 +58244,12 @@
       "equipements": [],
       "carte": "",
       "photos": [],
-      "documents": [],
+      "documents": [
+        [
+          "bellevue-immeuble-de-bureaux-avec-terrain-constructible-a-bellevue-bellevue-presentation-a-l-acquisition-f3tw.pdf",
+          "Plaquette"
+        ]
+      ],
       "localite_slug": "bellevue",
       "categorie_slug": "immeubles",
       "transaction": "vente",
@@ -58272,7 +58277,9 @@
           "55,528 m²"
         ],
         "photos": [],
-        "documents": [],
+        "documents": [
+          "Brochure"
+        ],
         "prix": "CHF 40,000,000",
         "origine": {
           "titre": "main",
