@@ -223,7 +223,7 @@ const A = {
   "ap-pas": (v) => { if (!APERCU || APERCU.cles.length < 2) return; const n = APERCU.cles.length; APERCU.i = (APERCU.i + +v + n) % n; APERCU.renommer = false; rendreApercu(); },
   "ap-renommer": () => { if (!APERCU) return; APERCU.renommer = !APERCU.renommer; rendreApercu(); },
   "ap-renommer-ok": () => enregistrerRenommer(),
-  "doc-envoi-effacer": (v) => { const b = bienDe(S.bien); b.envois = (b.envois || []).filter((e) => e.id !== v); rendreGarder(); },
+  "doc-envoi-effacer": (v) => { const b = bienDe(S.bien); for (const l of ["envois", "envoisVideos"]) b[l] = (b[l] || []).filter((e) => e.id !== v); rendreGarder(); },
   "doc-publier": () => {
     const d = DOC_OUVERT, slug = S.bien;
     if (!d) return;

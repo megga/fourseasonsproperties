@@ -146,8 +146,8 @@ function vueFiche() {
     </div>`,
     [ecranEtroit() ? "" : panneauNotesBien(b),
      panneau("Documents", b.pdf.length + (b.internes || []).length, "ajouter-document", "Ajouter", listeDocuments(b)),
-     panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length
-        ? `<div class="tuiles tuiles-videos">${b.videos.map((d, k) => tuileVideo(d, k)).join("")}</div>`
+     panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length || (b.envoisVideos || []).length
+        ? `${b.videos.length ? `<div class="tuiles tuiles-videos">${b.videos.map((d, k) => tuileVideo(d, k)).join("")}</div>` : ""}${(b.envoisVideos || []).map(ligneEnvoi).join("")}`
         : '<p class="non">Aucune vidéo.</p>'),
      panneau("Propriétaire", "", "proprietaire", pr.nom ? "Modifier" : "Renseigner",
         `<dl class="fiche-proprio">${[["Nom", pr.nom], ["Téléphone", pr.tel], ["E-mail", pr.email], ["Adresse", pr.adresse], ["Note", pr.note]].map(([l, x]) => `<dt>${l}</dt><dd${x ? "" : ' class="non"'}>${x ? esc(x) : "Non renseigné"}</dd>`).join("")}

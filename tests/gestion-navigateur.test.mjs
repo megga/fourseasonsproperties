@@ -586,6 +586,33 @@ try {
       PANNEAU, { timeout: 8000 }).then(() => true, () => false);
     cas("le dernier document interne retiré, « Interne » disparaît", sansInterne && interne().length === 0);
   }
+  {
+    // Vidéos (Greg, 16.12.2026 : un .mov de 219 Mo refusé) : en parties, avec la ligne « Envoi… » et la jauge de Documents.
+    // Le serveur coupe en parties de 50 Mo ; ici, la réponse d'ouverture est retouchée à 1000 octets pour en voir trois.
+    console.log("Vidéos");
+    const PANNEAU = '.panneau:has([data-a="ajouter-video"])';
+    const videos = () => donnees().annonces.find((a) => a.slug === slug).videos || [];
+    const avant = videos().length, parties = [];
+    const ouverture = (u) => u.pathname.endsWith(`/annonces/${slug}/videos/envoi`) && !u.search;
+    const partie = (u) => u.pathname.endsWith(`/annonces/${slug}/videos/envoi`) && u.searchParams.has("partie");
+    await page.route(ouverture, async (r) => {
+      if (r.request().method() !== "POST") return r.continue();
+      const rep = await r.fetch();
+      await r.fulfill({ response: rep, json: { ...(await rep.json()), taille: 1000 } });
+    });
+    await page.route(partie, async (r) => { parties.push(r.request().postDataBuffer()?.length); await new Promise((ok) => setTimeout(ok, 300)); await r.continue(); });
+    await page.setInputFiles("#fichier-video", [{ name: "visite.mov", mimeType: "video/quicktime", buffer: Buffer.alloc(2500, 7) }]);
+    cas("la vidéo paraît tout de suite dans Vidéos, avec « Envoi… » et une jauge",
+      await page.locator(`${PANNEAU} .doc-envoi .jauge`).count() === 1 && (await page.textContent(`${PANNEAU} .doc-envoi .sous`)).trim() === "Envoi…");
+    const fini = await page.waitForFunction((sel) => !document.querySelector(`${sel} .doc-envoi`), PANNEAU, { timeout: 30000 }).then(() => true, () => false);
+    cas("à la fin : « Vidéo ajoutée. »", fini && await toast("Vidéo ajoutée.").catch(() => false));
+    const v = videos().at(-1) || [];
+    cas("elle est partie en trois parties, dans l'ordre, et s'est inscrite avec son titre",
+      JSON.stringify(parties) === "[1000,1000,500]" && videos().length === avant + 1 && /-video-[0-9a-f]{6}\.mov$/.test(v[0]) && v[1] === "visite"
+      && R2.objets.get(`videos/${v[0]}`)?.octets.length === 2500 && await page.locator(`${PANNEAU} .tuiles-videos .tuile`).count() === avant + 1);
+    await page.unroute(ouverture);
+    await page.unroute(partie);
+  }
   await page.click('[data-a="retour"]');
   cas("en sortant d'un bien, la liste est sur ce bien, pas tout en haut", await page.evaluate((x) => {
     const el = document.querySelector(`#vue [data-a="ouvrir"][data-v="${x}"]`), r = el.getBoundingClientRect();

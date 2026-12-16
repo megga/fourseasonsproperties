@@ -121,42 +121,45 @@ function ajouterPhotos(fichiers) {
   });
 }
 const sansExtension = (nom) => nom.replace(/\.[a-z0-9]+$/i, "");
-async function envoyerUnParUn(fichiers, envoi, message) {
-  const slug = S.bien;
-  agir(async () => { let r; for (const x of fichiers) r = await envoi(slug, x, sansExtension(x.name)); return r; },
-    (r) => { apres(r); fondre(".cote"); rendreGarder(); toast(message); });
-}
 $("#fichier-photos").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; ajouterPhotos(f); });
 // Documents (Greg, 10.12.2026) : chaque fichier part seul, l'un après l'autre, dans « Interne ». Sa ligne paraît tout de
 // suite avec « Envoi… » et une jauge ; un refus garde la ligne avec la raison du serveur, sans arrêter les suivants.
 // Ces envois ne passent pas par agir() : un long envoi ne bloque pas les autres boutons de la fiche.
-let fileDocuments = Promise.resolve(), numeroEnvoi = 0;
-function envoyerDocuments(fichiers) {
+// Les vidéos partent de même, en parties, avec leur ligne dans Vidéos (Greg, 16.12.2026 : un .mov de 219 Mo).
+let fileEnvois = Promise.resolve(), numeroEnvoi = 0;
+function envoyerEnFile(fichiers, { liste, panneau, envoi, recu, message }) {
   const slug = S.bien, b = bienDe(slug);
   if (!b || !fichiers.length) return;
   const envois = fichiers.map((fichier) => ({ id: "e" + ++numeroEnvoi, titre: sansExtension(fichier.name || "Document"), progres: 0, erreur: "", fichier }));
-  b.envois = [...(b.envois || []), ...envois];
-  S.ouverts.add("Documents");
+  b[liste] = [...(b[liste] || []), ...envois];
+  S.ouverts.add(panneau);
   if (S.vue === "fiche" && S.bien === slug) rendreGarder();
   const ici = () => S.vue === "fiche" && S.bien === slug;
   const actuel = () => bienDe(slug);
   let reussis = 0;
-  fileDocuments = fileDocuments.then(async () => {
+  fileEnvois = fileEnvois.then(async () => {
     for (const e of envois) {
       try {
-        const r = await API.envoyerPiece(slug, e.fichier, (p) => {
+        const r = await envoi(slug, e.fichier, e.titre, (p) => {
           e.progres = p;
           const j = document.querySelector(`[data-envoi="${e.id}"] .jauge span`);
           if (j) j.style.width = Math.round(p * 100) + "%";
         });
+        recu(r);
         const x = actuel();
-        if (x) { x.envois = (x.envois || []).filter((y) => y.id !== e.id); if (Array.isArray(r.pieces)) x.internes = r.pieces; }
+        if (x) x[liste] = (x[liste] || []).filter((y) => y.id !== e.id);
         reussis++;
       } catch (err) { e.erreur = err.message; delete e.fichier; }
       if (ici()) rendreGarder();
     }
-    if (reussis) toast(reussis === 1 ? "Document ajouté." : reussis + " documents ajoutés.");
+    if (reussis) toast(message(reussis));
   });
+}
+function envoyerDocuments(fichiers) {
+  const slug = S.bien;
+  envoyerEnFile(fichiers, { liste: "envois", panneau: "Documents", envoi: (s, f, t, p) => API.envoyerPiece(s, f, p),
+    recu: (r) => { const x = bienDe(slug); if (x && Array.isArray(r.pieces)) x.internes = r.pieces; },
+    message: (n) => n === 1 ? "Document ajouté." : n + " documents ajoutés." });
 }
 $("#fichier-pdf").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; envoyerDocuments(f); });
 // Sur ordinateur, des fichiers glissés sur le panneau Documents partent de même.
@@ -170,7 +173,10 @@ document.addEventListener("drop", (e) => {
   e.preventDefault(); e.stopImmediatePropagation(); p.classList.remove("survol");
   envoyerDocuments([...e.dataTransfer.files]);
 }, true);
-$("#fichier-video").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) envoyerUnParUn(f, API.ajouterVideo, f.length > 1 ? "Vidéos ajoutées." : "Vidéo ajoutée."); });
+$("#fichier-video").addEventListener("change", (e) => {
+  const f = [...e.target.files]; e.target.value = "";
+  envoyerEnFile(f, { liste: "envoisVideos", panneau: "Vidéos", envoi: API.ajouterVideo, recu: apres, message: (n) => n === 1 ? "Vidéo ajoutée." : "Vidéos ajoutées." });
+});
 
 // La durée d'une vidéo s'écrit sur sa vignette dès que le navigateur la connaît (« 1:24 »).
 document.addEventListener("loadedmetadata", (e) => {

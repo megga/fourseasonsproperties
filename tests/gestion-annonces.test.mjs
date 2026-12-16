@@ -462,6 +462,83 @@ cas("retirer la première : elle sort de l'annonce et de la liste R2, le lien re
   && !gh.r2().split("\n").includes(`videos/${VIDEO}`)
   && (await appel(`/api/gestion/annonces/${slug}/videos`, { methode: "DELETE", entetes: alix(), corps: { numero: 5 } })).status === 400);
 
+// Une vidéo de plus de 100 Mo, envoyée en parties depuis la gestion (Greg, 16.12.2026 : un .mov de 219 Mo).
+{
+  const ENVOI = `/api/gestion/annonces/${slug}/videos/envoi`;
+  const ouvrir = (corps, entetes = alix(), s2 = slug) => appel(`/api/gestion/annonces/${s2}/videos/envoi`, { methode: "POST", entetes, corps });
+  const partie = (envoi, n, octets, entetes = alix(), poids = String(octets.length)) => appel(`${ENVOI}?partie=${n}`, {
+    methode: "PUT", entetes: { ...entetes, "X-Envoi": envoi, "Content-Type": "application/octet-stream", "Content-Length": poids }, corps: octets });
+  const terminer = (corps, entetes = alix(), s2 = slug) => appel(`/api/gestion/annonces/${s2}/videos/envoi/fin`, { methode: "POST", entetes, corps });
+  const octets = (n, decalage = 0) => new Uint8Array(n).map((_, i) => (i + decalage) % 256);
+  const videosDe = (s2 = slug) => gh.donnees().annonces.find((a) => a.slug === s2).videos || [];
+  const avant = videosDe().length;
+
+  let o = await ouvrir({ type: "video/quicktime", poids: 219 * 1024 * 1024 });
+  const envoi = o.corps?.envoi;
+  const recues = [];
+  for (const [n, x] of [[1, octets(1000)], [2, octets(1000, 1000)], [3, octets(500, 2000)]]) recues.push(await partie(envoi, n, x));
+  res = await terminer({ envoi, parties: recues.map((r) => r.corps), titre: "Visite du jardin", titre_en: "Garden tour" });
+  const enParties = videosDe().at(-1) || [];
+  const objet = R2.objets.get(`videos/${enParties[0]}`);
+  cas("une vidéo de 219 Mo s'ouvre en parties, de 50 Mo chacune",
+    o.status === 201 && typeof envoi === "string" && o.corps.taille === 50 * 1024 * 1024);
+  cas("…ses trois parties s'assemblent dans R2 sous « videos/<slug>-video-… », dans l'ordre, au bon type",
+    recues.every((r) => r.status === 200) && new RegExp(`^${slug}-video-[0-9a-f]{6}\\.mov$`).test(enParties[0])
+    && objet?.octets.length === 2500 && objet.octets[1500] === 1500 % 256 && objet.octets[2499] === 2499 % 256 && objet.type === "video/quicktime");
+  cas("…et la vidéo s'inscrit sur l'annonce et dans la liste R2, avec ses titres, sans envoi resté ouvert",
+    res.status === 201 && videosDe().length === avant + 1 && enParties[1] === "Visite du jardin"
+    && gh.donnees().annonces.find((a) => a.slug === slug).en.videos.at(-1) === "Garden tour"
+    && gh.r2().split("\n").includes(`videos/${enParties[0]}`) && R2.envois.size === 0);
+
+  const ouverts = R2.envois.size;
+  cas("un autre format, ou plus de 2 Go, est refusé sans rien ouvrir",
+    (await ouvrir({ type: "application/pdf", poids: 1000 })).status === 415
+    && (await ouvrir({ type: "video/mp4", poids: 2 * 1024 * 1024 * 1024 + 1 })).corps?.erreur === "La vidéo dépasse 2 Go."
+    && (await ouvrir({ type: "video/mp4", poids: 0 })).status === 400
+    && R2.envois.size === ouverts);
+  cas("l'annonce d'un autre courtier ne s'ouvre pas", (await ouvrir({ type: "video/mp4", poids: 1000 }, lea)).status === 403 && R2.envois.size === ouverts);
+
+  o = await ouvrir({ type: "video/mp4", poids: 3000 });
+  const e2 = o.corps.envoi;
+  cas("une partie de plus de 50 Mo, ou hors des numéros, est refusée",
+    (await partie(e2, 1, octets(10), alix(), String(50 * 1024 * 1024 + 1))).status === 413
+    && (await partie(e2, 0, octets(10))).status === 400 && (await partie(e2, 42, octets(10))).status === 400
+    && [...R2.envois.values()].every((x) => x.parties.size === 0));
+  cas("un jeton d'envoi faux, ou porté par un autre courtier, n'écrit rien",
+    (await partie(e2 + "x", 1, octets(10))).status === 403 && (await partie(e2, 1, octets(10), lea)).status === 403
+    && [...R2.envois.values()].every((x) => x.parties.size === 0));
+  const p1 = await partie(e2, 1, octets(3000));
+  const autre = gh.donnees().annonces.find((a) => a.slug !== slug && a.courtier === "gregory-lyonnet").slug;
+  const videosAutre = videosDe(autre).length;
+  res = await terminer({ envoi: e2, parties: [p1.corps], titre: "Ailleurs" }, alix(), autre);
+  cas("l'envoi d'un bien ne se termine pas pour un autre", res.status === 403 && videosDe(autre).length === videosAutre && R2.envois.size === ouverts + 1);
+  cas("…ni ne s'annule depuis un autre",
+    (await appel(`/api/gestion/annonces/${autre}/videos/envoi`, { methode: "DELETE", entetes: alix(), corps: { envoi: e2 } })).status === 403
+    && R2.envois.size === ouverts + 1);
+  res = await appel(ENVOI, { methode: "DELETE", entetes: alix(), corps: { envoi: e2 } });
+  cas("annuler un envoi le ferme dans R2, sans rien inscrire", res.status === 200 && R2.envois.size === ouverts && videosDe().length === avant + 1);
+
+  // L'inscription échoue (dix vidéos entre-temps) : l'objet assemblé quitte R2.
+  o = await ouvrir({ type: "video/mp4", poids: 800 });
+  const e3 = o.corps.envoi;
+  const p3 = await partie(e3, 1, octets(800));
+  const d = gh.donnees();
+  const pleine = d.annonces.find((a) => a.slug === slug);
+  const garde = { videos: pleine.videos, en: pleine.en.videos };
+  pleine.videos = Array.from({ length: 10 }, (_, i) => [`https://exemple.ch/v${i}`, "V"]);
+  pleine.en.videos = pleine.videos.map(() => "V");
+  gh.poser("config/myproperties-objets.json", JSON.stringify(d, null, 2) + "\n");
+  const objetsAvant = new Set(R2.objets.keys());
+  res = await terminer({ envoi: e3, parties: [p3.corps] });
+  cas("une inscription refusée retire la vidéo assemblée de R2",
+    res.status === 400 && [...R2.objets.keys()].every((k) => objetsAvant.has(k)) && R2.envois.size === ouverts
+    && !gh.r2().split("\n").some((l) => !objetsAvant.has(l) && l.startsWith(`videos/${slug}-video-`) && l.endsWith(".mp4")));
+  const d2 = gh.donnees();
+  Object.assign(d2.annonces.find((a) => a.slug === slug), { videos: garde.videos });
+  d2.annonces.find((a) => a.slug === slug).en.videos = garde.en;
+  gh.poser("config/myproperties-objets.json", JSON.stringify(d2, null, 2) + "\n");
+}
+
 // ── Masquer, afficher ──────────────────────────────────────────
 console.log("\nmasquer, afficher");
 const visibilite = (s2, masquee, entetes = alix()) => appel(`/api/gestion/annonces/${s2}/visibilite`, { methode: "PUT", entetes, corps: { masquee } });

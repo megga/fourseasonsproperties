@@ -169,6 +169,7 @@ export async function fauxD1() {
 /** Un faux bucket R2 : put, get (et ses plages), head, delete, en mémoire. */
 export function fauxR2() {
   const objets = new Map();
+  const envois = new Map();
   return {
     objets,
     async put(cle, octets, options = {}) {
@@ -203,6 +204,50 @@ export function fauxR2() {
     },
     async delete(cle) {
       objets.delete(cle);
+    },
+    // L'envoi en parties, comme R2 : un identifiant lié à sa clé, des parties numérotées, toutes de la même taille sauf
+    // la dernière ; complete() assemble l'objet, abort() oublie l'envoi. `envois` garde ceux qui restent ouverts.
+    envois,
+    async createMultipartUpload(cle, options = {}) {
+      const uploadId = "envoi-" + crypto.randomUUID();
+      envois.set(uploadId, { cle, type: options.httpMetadata?.contentType, parties: new Map() });
+      return this.resumeMultipartUpload(cle, uploadId);
+    },
+    resumeMultipartUpload(cle, uploadId) {
+      const ouvert = () => {
+        const e = envois.get(uploadId);
+        if (!e || e.cle !== cle) throw new Error("NoSuchUpload");
+        return e;
+      };
+      return {
+        key: cle,
+        uploadId,
+        async uploadPart(numero, octets) {
+          const e = ouvert();
+          const lus = new Uint8Array(octets?.getReader ? await new Response(octets).arrayBuffer() : octets);
+          const etag = "etag-" + numero + "-" + lus.length;
+          e.parties.set(numero, { octets: lus, etag });
+          return { partNumber: numero, etag };
+        },
+        async complete(parties) {
+          const e = ouvert();
+          const morceaux = parties.map((p) => {
+            const x = e.parties.get(p.partNumber);
+            if (!x || x.etag !== p.etag) throw new Error("InvalidPart");
+            return x.octets;
+          });
+          if (morceaux.slice(0, -1).some((m) => m.length !== morceaux[0].length)) throw new Error("InvalidPart");
+          const tout = new Uint8Array(morceaux.reduce((n, m) => n + m.length, 0));
+          morceaux.reduce((o, m) => (tout.set(m, o), o + m.length), 0);
+          envois.delete(uploadId);
+          objets.set(cle, { octets: tout, type: e.type });
+          return { key: cle, size: tout.length };
+        },
+        async abort() {
+          ouvert();
+          envois.delete(uploadId);
+        },
+      };
     },
   };
 }

@@ -128,7 +128,7 @@ function bienDepuis(a, prive = {}, mdp = "") {
 function remplacerBien(annonce) {
   const i = BIENS.findIndex((b) => b.slug === annonce.slug), avant = BIENS[i];
   const neuf = bienDepuis(annonce, avant ? { proprietaire: avant.proprietaire, partage: avant.partage, commission: avant.commission } : {}, avant ? avant.motDePasse : "");
-  if (avant) Object.assign(neuf, { recherches: avant.recherches, ordre: avant.ordre, cle: avant.cle, reserve: avant.reserve, internes: avant.internes, envois: avant.envois });
+  if (avant) Object.assign(neuf, { recherches: avant.recherches, ordre: avant.ordre, cle: avant.cle, reserve: avant.reserve, internes: avant.internes, envois: avant.envois, envoisVideos: avant.envoisVideos });
   else neuf.ordre = Math.max(0, ...BIENS.map((b) => b.ordre)) + 1;
   if (i >= 0) BIENS[i] = neuf; else BIENS.unshift(neuf);
   return neuf;
