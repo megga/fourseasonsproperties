@@ -98,8 +98,17 @@ const API = (() => {
       try {
         for (let debut = 0, n = 1; debut < fichier.size; debut += taille, n++) {
           const morceau = fichier.slice(debut, debut + taille);
-          parties.push(await envoyer("PUT", voie + "?partie=" + n, morceau, "application/octet-stream",
-            progres && ((p) => progres((debut + p * morceau.size) / fichier.size)), { "X-Envoi": envoi }));
+          // Une partie qui échoue repart, jusqu'à trois fois (une coupure brève sur un téléphone ne perd pas tout).
+          for (let essai = 1; ; essai++) {
+            try {
+              parties.push(await envoyer("PUT", voie + "?partie=" + n, morceau, "application/octet-stream",
+                progres && ((p) => progres((debut + p * morceau.size) / fichier.size)), { "X-Envoi": envoi }));
+              break;
+            } catch (e) {
+              if (essai >= 3) throw e;
+              await new Promise((r) => setTimeout(r, 2000 * essai));
+            }
+          }
         }
         return await appeler("POST", voie + "/fin", { envoi, parties, titre, titre_en: titre });
       } catch (e) {

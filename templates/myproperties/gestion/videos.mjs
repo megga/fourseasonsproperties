@@ -105,7 +105,7 @@ async function inscrire(env, slug, config, session, github, corps) {
       if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
       if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
       if ((annonce.videos || []).length >= MAX_VIDEOS) return { statut: 400, erreur: `${MAX_VIDEOS} vidéos au plus par annonce.` };
-      if ((annonce.videos || []).some(([v]) => v === ref)) return { statut: 400, erreur: "Cette vidéo est déjà sur l'annonce." };
+      if ((annonce.videos || []).some(([v]) => v === ref)) return { statut: 400, erreur: DEJA };
       ajouterVideo(annonce, ref, corps.titre, corps.titre_en);
       return {
         auteur: auteurDe(donnees, session),
@@ -148,10 +148,14 @@ async function deposerVideo(request, env, slug, config, session, github) {
  * l'envoi R2. Une partie, la fin ou l'annulation n'écrivent donc que sous la clé de ce bien, pour ce courtier, et la fin
  * repasse par inscrire(), qui revérifie les droits sur l'annonce.
  */
+const DEJA = "Cette vidéo est déjà sur l'annonce.";
+// Une clé à part (comme celle du cadenas) : signé avec config.secret, un jeton d'envoi passerait pour un cookie de session
+// (lireSession ne lit que le courtier et l'échéance), et pour 24 h (relecture de sécurité du 16.12.2026).
+const cleEnvoi = (config) => "video:" + config.secret;
 const FICHIER_ENVOYE = (slug) => new RegExp(`^${slug}-video-[0-9a-f]{6}\\.(mp4|mov|m4v|webm)$`);
 
 async function lireEnvoi(jeton, slug, config, session) {
-  const c = await verifierSignature(jeton || "", config.secret);
+  const c = await verifierSignature(jeton || "", cleEnvoi(config));
   if (!c || c.g !== "video" || c.s !== slug || c.c !== session.courtier || !(c.exp > maintenant())) return null;
   if (!FICHIER_ENVOYE(slug).test(String(c.f)) || typeof c.u !== "string" || !c.u) return null;
   return { fichier: c.f, cle: `videos/${c.f}`, uploadId: c.u };
@@ -174,7 +178,7 @@ async function ouvrirEnvoi(request, env, slug, config, session, github) {
   if ((annonce.videos || []).length >= MAX_VIDEOS) return json({ erreur: `${MAX_VIDEOS} vidéos au plus par annonce.` }, 400);
   const fichier = `${slug}-video-${hasard()}.${ext}`;
   const envoi = await env.PHOTOS.createMultipartUpload(`videos/${fichier}`, { httpMetadata: { contentType: type } });
-  const jeton = await signer({ g: "video", s: slug, c: session.courtier, f: fichier, u: envoi.uploadId, exp: maintenant() + DUREE_ENVOI }, config.secret);
+  const jeton = await signer({ g: "video", s: slug, c: session.courtier, f: fichier, u: envoi.uploadId, exp: maintenant() + DUREE_ENVOI }, cleEnvoi(config));
   return json({ envoi: jeton, taille: TAILLE_PARTIE }, 201);
 }
 
@@ -219,7 +223,8 @@ async function terminerEnvoi(request, env, slug, config, session, github) {
     return json({ erreur: "La vidéo dépasse 2 Go." }, 413);
   }
   const r = await inscrire(env, slug, config, session, github, { fichier: e.fichier, titre: corps.titre, titre_en: corps.titre_en });
-  if (r.status >= 300) await env.PHOTOS.delete(e.cle).catch(() => {});
+  // Une fin reçue deux fois trouve la vidéo déjà inscrite : celle-là reste dans R2, la fiche la montre.
+  if (r.status >= 300 && (await r.clone().json().catch(() => ({}))).erreur !== DEJA) await env.PHOTOS.delete(e.cle).catch(() => {});
   return r;
 }
 

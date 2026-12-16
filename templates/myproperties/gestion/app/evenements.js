@@ -126,7 +126,9 @@ $("#fichier-photos").addEventListener("change", (e) => { const f = [...e.target.
 // suite avec « Envoi… » et une jauge ; un refus garde la ligne avec la raison du serveur, sans arrêter les suivants.
 // Ces envois ne passent pas par agir() : un long envoi ne bloque pas les autres boutons de la fiche.
 // Les vidéos partent de même, en parties, avec leur ligne dans Vidéos (Greg, 16.12.2026 : un .mov de 219 Mo).
-let fileEnvois = Promise.resolve(), numeroEnvoi = 0;
+// Une file par panneau : un document n'attend pas la fin d'une vidéo de 2 Go.
+const filesEnvois = {};
+let numeroEnvoi = 0;
 function envoyerEnFile(fichiers, { liste, panneau, envoi, recu, message }) {
   const slug = S.bien, b = bienDe(slug);
   if (!b || !fichiers.length) return;
@@ -137,7 +139,7 @@ function envoyerEnFile(fichiers, { liste, panneau, envoi, recu, message }) {
   const ici = () => S.vue === "fiche" && S.bien === slug;
   const actuel = () => bienDe(slug);
   let reussis = 0;
-  fileEnvois = fileEnvois.then(async () => {
+  filesEnvois[liste] = (filesEnvois[liste] || Promise.resolve()).then(async () => {
     for (const e of envois) {
       try {
         const r = await envoi(slug, e.fichier, e.titre, (p) => {

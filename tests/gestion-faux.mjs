@@ -205,8 +205,8 @@ export function fauxR2() {
     async delete(cle) {
       objets.delete(cle);
     },
-    // L'envoi en parties, comme R2 : un identifiant lié à sa clé, des parties numérotées, toutes de la même taille sauf
-    // la dernière ; complete() assemble l'objet, abort() oublie l'envoi. `envois` garde ceux qui restent ouverts.
+    // L'envoi en parties, presque comme R2 : un identifiant lié à sa clé, des parties numérotées, toutes de la même
+    // taille sauf la dernière (sans le minimum de 5 Mio du vrai R2, pour des essais légers ; la gestion coupe à 50 Mio) ; complete() assemble l'objet, abort() oublie l'envoi. `envois` garde ceux qui restent ouverts.
     envois,
     async createMultipartUpload(cle, options = {}) {
       const uploadId = "envoi-" + crypto.randomUUID();
