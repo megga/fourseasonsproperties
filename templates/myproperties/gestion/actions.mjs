@@ -39,6 +39,7 @@
 //   …/annonces/<slug>/pieces, …/documents/<n>/interne  les pièces internes d'un bien, tout type, et le passage
 //                                                 d'un document du site à l'interne et retour (gestion/pieces.mjs)
 //   POST   /api/gestion/annonces/<slug>/videos    {fichier | lien, titre, titre_en} ; DELETE {numero} (gestion/videos.mjs)
+//   …/annonces/<slug>/videos/envoi                une vidéo envoyée en parties depuis la gestion, 2 Go au plus (gestion/videos.mjs)
 //   GET    /api/gestion/acces                     les mots de passe (site, biens, portes, cadenas), pour les copier ;
 //                                                 « reserves » : les biens bloqués pour au moins une personne et
 //                                                 ouverts par leur mot de passe (gestion/personnes.mjs, Greg, 09.12.2026)
@@ -84,7 +85,7 @@ import { renommerDocumentRoute, retirerDocumentRoute } from "./documents.mjs";
 import { piecesRoute, relevantDesPieces } from "./pieces.mjs";
 import { slugActuel } from "./renommes.mjs";
 import { traduire } from "./traduction.mjs";
-import { typeDeVideo, videosRoute } from "./videos.mjs";
+import { envoiVideoRoute, typeDeVideo, videosRoute } from "./videos.mjs";
 import { chiffresPrix, correspondancesRoute, detailNombre, signalerBien, vitrineRoute } from "./vitrine.mjs";
 import { clientsRoute, oublierProprietaire, relevantDesClients } from "./clients.mjs";
 import { partenairesRoute, relevantDesPartenaires } from "./partenaires.mjs";
@@ -232,7 +233,7 @@ export async function actions(request, env, route, config, session, github, atte
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false, ...(commune ? { communeCreee: commune } : {}) }, 201);
   }
 
-  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|fiche|pdf|visibilite|legendes|traduire|garder))?$/);
+  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|videos\/envoi|videos\/envoi\/fin|fiche|pdf|visibilite|legendes|traduire|garder))?$/);
   if (!m) return json({ erreur: "Introuvable." }, 404);
   const [, slug, sous] = m;
 
@@ -406,6 +407,8 @@ export async function actions(request, env, route, config, session, github, atte
   if (sous === "documents" && methode === "PUT") return renommerDocumentRoute(request, env, slug, config, session, github, traduire);
   // Les vidéos : inscrire un fichier déjà dans R2, ou un lien ; en retirer une ; la renommer.
   if (sous === "videos") return videosRoute(request, env, slug, config, session, github, traduire);
+  // Une vidéo de plus de 100 Mo, envoyée en parties depuis la gestion (gestion/videos.mjs, Greg, 16.12.2026).
+  if (sous === "videos/envoi" || sous === "videos/envoi/fin") return envoiVideoRoute(request, env, slug, sous.endsWith("/fin"), config, session, github);
   // L'anglais de la fiche (Greg, 10.12.2026) : retraduire des passages du français, ou garder l'anglais écrit à la main.
   if ((sous === "traduire" || sous === "garder") && methode === "POST") return anglaisRoute(request, env, slug, sous, config, session, github);
 

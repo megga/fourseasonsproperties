@@ -5,7 +5,12 @@
 //                                                ou {lien, titre, titre_en}
 //   DELETE /api/gestion/annonces/<slug>/videos   {numero} (1 = la première)
 //   PUT    /api/gestion/annonces/<slug>/videos   corps = la vidéo ; ?titre=&titre_en=
-//                                                (depuis la gestion web)
+//                                                (d'un seul tenant, 100 Mo au plus)
+//   POST   /api/gestion/annonces/<slug>/videos/envoi       {type, poids} → {envoi, taille}
+//   PUT    /api/gestion/annonces/<slug>/videos/envoi?partie=<n>  corps = la partie n ; en-tête X-Envoi
+//   POST   /api/gestion/annonces/<slug>/videos/envoi/fin   {envoi, parties: [{numero, etag}], titre, titre_en}
+//   DELETE /api/gestion/annonces/<slug>/videos/envoi       {envoi}
+//                                                (depuis la gestion web : une vidéo en parties, 2 Go au plus)
 //
 // Un fichier est déposé dans R2 par Alix elle-même, sous « videos/<fichier> »
 // (elle y écrit directement, en flux, sans faire passer 100 Mo par ici) ;
@@ -17,13 +22,20 @@
 //
 // Importé par gestion/actions.mjs, jamais servi.
 
-import { CHEMIN_DONNEES, CHEMIN_R2, modifierDepot, versJson } from "./depot.mjs";
+import { CHEMIN_DONNEES, CHEMIN_R2, lire, modifierDepot, versJson } from "./depot.mjs";
 import { listeR2, trouverAnnonce } from "./annonces.mjs";
 import { titreAnglais } from "./pieces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance } from "./serveur.mjs";
+import { maintenant, signer, verifierSignature } from "./signature.mjs";
 
 export const MAX_VIDEOS = 10;
-export const POIDS_VIDEO = 100 * 1024 * 1024; // comme sur WhatsApp, et la limite d'une requête Pages
+export const POIDS_VIDEO = 100 * 1024 * 1024; // d'un seul tenant : comme sur WhatsApp, et la limite d'une requête Pages
+// En parties (Greg, 16.12.2026 : un .mov de 219 Mo refusé) : chaque partie reste sous la limite d'une requête Pages.
+// R2 veut des parties toutes de la même taille, sauf la dernière, et d'au moins 5 Mio.
+export const POIDS_VIDEO_EN_PARTIES = 2 * 1024 * 1024 * 1024;
+export const TAILLE_PARTIE = 50 * 1024 * 1024;
+const PARTIES_MAX = Math.ceil(POIDS_VIDEO_EN_PARTIES / TAILLE_PARTIE);
+const DUREE_ENVOI = 24 * 3600;
 const TYPES_VIDEO = { "video/mp4": "mp4", "video/quicktime": "mov", "video/x-m4v": "m4v", "video/webm": "webm" };
 const hasard = () => Array.from(crypto.getRandomValues(new Uint8Array(3)), (o) => o.toString(16).padStart(2, "0")).join("");
 const FICHIER = /^[a-z0-9-]+\.(mp4|mov|m4v|webm)$/;
@@ -93,7 +105,7 @@ async function inscrire(env, slug, config, session, github, corps) {
       if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
       if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
       if ((annonce.videos || []).length >= MAX_VIDEOS) return { statut: 400, erreur: `${MAX_VIDEOS} vidéos au plus par annonce.` };
-      if ((annonce.videos || []).some(([v]) => v === ref)) return { statut: 400, erreur: "Cette vidéo est déjà sur l'annonce." };
+      if ((annonce.videos || []).some(([v]) => v === ref)) return { statut: 400, erreur: DEJA };
       ajouterVideo(annonce, ref, corps.titre, corps.titre_en);
       return {
         auteur: auteurDe(donnees, session),
@@ -125,6 +137,123 @@ async function deposerVideo(request, env, slug, config, session, github) {
   const r = await inscrire(env, slug, config, session, github, { fichier, titre: q.get("titre"), titre_en: q.get("titre_en") });
   if (r.status >= 300) await env.PHOTOS.delete(`videos/${fichier}`).catch(() => {});
   return r;
+}
+
+/**
+ * Une vidéo envoyée en parties depuis la gestion (Greg, 16.12.2026) : au-delà de 100 Mo, une requête ne passe plus chez
+ * Cloudflare. L'envoi s'ouvre dans R2 sous « videos/<slug>-video-<hasard>.<ext> », reçoit ses parties l'une après
+ * l'autre, puis se termine et s'inscrit par la même voie que le PUT d'un seul tenant ; il peut aussi s'annuler.
+ *
+ * Le jeton de l'envoi (« envoi ») est signé par la gestion : il porte le bien, le courtier, la clé et l'identifiant de
+ * l'envoi R2. Une partie, la fin ou l'annulation n'écrivent donc que sous la clé de ce bien, pour ce courtier, et la fin
+ * repasse par inscrire(), qui revérifie les droits sur l'annonce.
+ */
+const DEJA = "Cette vidéo est déjà sur l'annonce.";
+// Une clé à part (comme celle du cadenas) : signé avec config.secret, un jeton d'envoi passerait pour un cookie de session
+// (lireSession ne lit que le courtier et l'échéance), et pour 24 h (relecture de sécurité du 16.12.2026).
+const cleEnvoi = (config) => "video:" + config.secret;
+const FICHIER_ENVOYE = (slug) => new RegExp(`^${slug}-video-[0-9a-f]{6}\\.(mp4|mov|m4v|webm)$`);
+
+async function lireEnvoi(jeton, slug, config, session) {
+  const c = await verifierSignature(jeton || "", cleEnvoi(config));
+  if (!c || c.g !== "video" || c.s !== slug || c.c !== session.courtier || !(c.exp > maintenant())) return null;
+  if (!FICHIER_ENVOYE(slug).test(String(c.f)) || typeof c.u !== "string" || !c.u) return null;
+  return { fichier: c.f, cle: `videos/${c.f}`, uploadId: c.u };
+}
+
+async function ouvrirEnvoi(request, env, slug, config, session, github) {
+  const corps = await request.json().catch(() => null);
+  if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
+  const type = String(corps.type || "").split(";")[0].trim().toLowerCase();
+  const ext = TYPES_VIDEO[type];
+  if (!ext) return json({ erreur: "Format de vidéo refusé : MP4, MOV, M4V ou WebM." }, 415);
+  const poids = Number(corps.poids);
+  if (!Number.isFinite(poids) || poids <= 0) return json({ erreur: "Vidéo vide." }, 400);
+  if (poids > POIDS_VIDEO_EN_PARTIES) return json({ erreur: "La vidéo dépasse 2 Go." }, 413);
+  // Les droits avant d'écrire quoi que ce soit : 2 Go ne partent pas pour être refusés à la fin.
+  const { textes } = await lire(config, github);
+  const { annonce } = trouverAnnonce(JSON.parse(textes[CHEMIN_DONNEES]), slug);
+  if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
+  if (!peutModifier(session, annonce)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
+  if ((annonce.videos || []).length >= MAX_VIDEOS) return json({ erreur: `${MAX_VIDEOS} vidéos au plus par annonce.` }, 400);
+  const fichier = `${slug}-video-${hasard()}.${ext}`;
+  const envoi = await env.PHOTOS.createMultipartUpload(`videos/${fichier}`, { httpMetadata: { contentType: type } });
+  const jeton = await signer({ g: "video", s: slug, c: session.courtier, f: fichier, u: envoi.uploadId, exp: maintenant() + DUREE_ENVOI }, cleEnvoi(config));
+  return json({ envoi: jeton, taille: TAILLE_PARTIE }, 201);
+}
+
+async function recevoirPartie(request, env, slug, config, session) {
+  const e = await lireEnvoi(request.headers.get("X-Envoi"), slug, config, session);
+  if (!e) return json({ erreur: "Envoi de vidéo refusé." }, 403);
+  const numero = Number(new URL(request.url).searchParams.get("partie"));
+  if (!Number.isInteger(numero) || numero < 1 || numero > PARTIES_MAX) return json({ erreur: "Partie de vidéo refusée." }, 400);
+  const poids = Number(request.headers.get("Content-Length"));
+  if (!Number.isFinite(poids) || poids <= 0) return json({ erreur: "Vidéo vide." }, 400);
+  if (poids > TAILLE_PARTIE) return json({ erreur: "Partie de vidéo trop grosse." }, 413);
+  try {
+    const partie = await env.PHOTOS.resumeMultipartUpload(e.cle, e.uploadId).uploadPart(numero, request.body);
+    return json({ numero: partie.partNumber, etag: partie.etag });
+  } catch (err) {
+    console.error("partie de vidéo", e.cle, numero, err.message);
+    return json({ erreur: "L'envoi de la vidéo a échoué." }, 502);
+  }
+}
+
+async function terminerEnvoi(request, env, slug, config, session, github) {
+  const corps = await request.json().catch(() => null);
+  if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
+  const e = await lireEnvoi(corps.envoi, slug, config, session);
+  if (!e) return json({ erreur: "Envoi de vidéo refusé." }, 403);
+  const parties = Array.isArray(corps.parties) ? corps.parties : [];
+  const valides = parties.length >= 1 && parties.length <= PARTIES_MAX && parties.every((p, i) => p && p.numero === i + 1
+    && typeof p.etag === "string" && p.etag.length > 0 && p.etag.length <= 200);
+  if (!valides) return json({ erreur: "Parties de vidéo refusées." }, 400);
+  // La fin se rejoue sans rien perdre (relecture du 16.12.2026) : une vidéo déjà assemblée ne se réassemble pas, et un
+  // échec d'assemblage laisse l'envoi ouvert pour un nouvel essai (R2 ferme les envois oubliés au bout de 7 jours).
+  let objet = await env.PHOTOS.head(e.cle);
+  if (!objet) {
+    try {
+      objet = await env.PHOTOS.resumeMultipartUpload(e.cle, e.uploadId).complete(parties.map((p) => ({ partNumber: p.numero, etag: p.etag })));
+    } catch (err) {
+      console.error("fin de vidéo", e.cle, err.message);
+      return json({ erreur: "L'envoi de la vidéo a échoué." }, 502);
+    }
+  }
+  // Des parties ajoutées hors de la gestion ne font pas passer plus que la limite.
+  if (!(objet?.size > 0) || objet.size > POIDS_VIDEO_EN_PARTIES) {
+    await env.PHOTOS.delete(e.cle).catch(() => {});
+    return json({ erreur: "La vidéo dépasse 2 Go." }, 413);
+  }
+  const r = await inscrire(env, slug, config, session, github, { fichier: e.fichier, titre: corps.titre, titre_en: corps.titre_en });
+  if (r.status < 300) return r;
+  // Une fin rejouée trouve la vidéo déjà inscrite (sa première réponse s'est perdue) : c'est un succès.
+  if ((await r.clone().json().catch(() => ({}))).erreur === DEJA) {
+    const { textes } = await lire(config, github);
+    const { annonce } = trouverAnnonce(JSON.parse(textes[CHEMIN_DONNEES]), slug);
+    if (annonce) return json({ videos: (annonce.videos || []).length, annonce: annoncePublique(annonce) }, 201);
+  }
+  // Un refus (droits, dix vidéos) retire la vidéo ; une panne passagère (GitHub, conflit) la garde pour un nouvel essai.
+  if (r.status < 500 && r.status !== 409) await env.PHOTOS.delete(e.cle).catch(() => {});
+  return r;
+}
+
+async function annulerEnvoi(request, env, slug, config, session) {
+  const corps = await request.json().catch(() => null);
+  const e = await lireEnvoi(corps?.envoi, slug, config, session);
+  if (!e) return json({ erreur: "Envoi de vidéo refusé." }, 403);
+  await env.PHOTOS.resumeMultipartUpload(e.cle, e.uploadId).abort().catch(() => {});
+  return json({ annule: true });
+}
+
+/** …/videos/envoi (fin = …/videos/envoi/fin) : ouvrir, une partie, terminer, annuler. */
+export async function envoiVideoRoute(request, env, slug, fin, config, session, github) {
+  if (!env.PHOTOS) return json({ erreur: "Le stockage des fichiers (R2) n'est pas relié à la gestion." }, 503);
+  const m = request.method;
+  if (fin) return m === "POST" ? terminerEnvoi(request, env, slug, config, session, github) : json({ erreur: "Méthode." }, 405);
+  if (m === "POST") return ouvrirEnvoi(request, env, slug, config, session, github);
+  if (m === "PUT") return recevoirPartie(request, env, slug, config, session);
+  if (m === "DELETE") return annulerEnvoi(request, env, slug, config, session);
+  return json({ erreur: "Méthode." }, 405);
 }
 
 /** Renomme une vidéo { numero, titre?, titreEn? } : le titre anglais donné tel quel, sinon traduit du français

@@ -22,6 +22,35 @@ const API = (() => {
     if (reponse.sha) sha = reponse.sha;
     return reponse;
   }
+  // Un fichier par XMLHttpRequest, pour suivre l'avancée de l'envoi (progres, de 0 à 1). entetes : en plus du type.
+  function envoyer(methode, chemin, corps, type, progres, entetes = {}) {
+    return new Promise((ok, ko) => {
+      const x = new XMLHttpRequest();
+      x.open(methode, "/api/gestion" + chemin);
+      x.withCredentials = true;
+      x.setRequestHeader("Content-Type", type);
+      for (const [k, v] of Object.entries(entetes)) x.setRequestHeader(k, v);
+      if (progres) x.upload.onprogress = (e) => { if (e.lengthComputable) progres(e.loaded / e.total); };
+      x.onload = () => {
+        let r = {};
+        try { r = JSON.parse(x.responseText); } catch {}
+        if (x.status === 401) { try { fin(); } catch (e) { return ko(e); } }
+        if (x.status < 200 || x.status >= 300) return ko(Object.assign(new Error(r.erreur || "L’enregistrement a échoué."), { statut: x.status }));
+        ok(r);
+      };
+      x.onerror = () => ko(new Error("L’enregistrement a échoué."));
+      x.send(corps);
+    });
+  }
+  // Une coupure réseau, une panne du serveur ou un conflit repart, jusqu'à trois fois ; un refus net, non.
+  async function reessayer(f) {
+    for (let essai = 1; ; essai++) {
+      try { return await f(); } catch (e) {
+        if (essai >= 3 || (e.statut && e.statut < 500 && e.statut !== 409)) throw e;
+        await new Promise((r) => setTimeout(r, 2000 * essai));
+      }
+    }
+  }
   const bien = (slug) => "/annonces/" + encodeURIComponent(slug);
   const note = (id) => "/notes/" + encodeURIComponent(id);
 
@@ -56,24 +85,8 @@ const API = (() => {
     rangerPhotos: (slug, avant, photos) => appeler("PUT", bien(slug) + "/photos", { avant, photos }),
     // Un document déposé dans Documents : il part seul, dans « Interne » (gestion/documents.mjs). Par XMLHttpRequest,
     // pour suivre l'avancée de l'envoi (progres, de 0 à 1) ; le serveur reconnaît le type aux premiers octets.
-    envoyerPiece(slug, fichier, progres) {
-      return new Promise((ok, ko) => {
-        const x = new XMLHttpRequest();
-        x.open("POST", "/api/gestion" + bien(slug) + "/pieces?" + new URLSearchParams({ nom: fichier.name || "document" }));
-        x.withCredentials = true;
-        x.setRequestHeader("Content-Type", fichier.type || "application/octet-stream");
-        if (progres) x.upload.onprogress = (e) => { if (e.lengthComputable) progres(e.loaded / e.total); };
-        x.onload = () => {
-          let r = {};
-          try { r = JSON.parse(x.responseText); } catch {}
-          if (x.status === 401) { try { fin(); } catch (e) { return ko(e); } }
-          if (x.status < 200 || x.status >= 300) return ko(new Error(r.erreur || "L’enregistrement a échoué."));
-          ok(r);
-        };
-        x.onerror = () => ko(new Error("L’enregistrement a échoué."));
-        x.send(fichier);
-      });
-    },
+    envoyerPiece: (slug, fichier, progres) => envoyer("POST", bien(slug) + "/pieces?" + new URLSearchParams({ nom: fichier.name || "document" }),
+      fichier, fichier.type || "application/octet-stream", progres),
     renommerPiece: (slug, fichier, titre) => appeler("PUT", bien(slug) + "/pieces/" + encodeURIComponent(fichier), { titre }),
     retirerPiece: (slug, fichier) => appeler("DELETE", bien(slug) + "/pieces/" + encodeURIComponent(fichier)),
     // Une pièce interne (PDF ou image) passe sur le site ; un document public revient dans Interne (numero 1 = le premier).
@@ -85,10 +98,24 @@ const API = (() => {
     // Les passages anglais (« titre », « accroche », rang d'un bloc) : retraduits du français, ou gardés tels quels.
     traduire: (slug, passages) => appeler("POST", bien(slug) + "/traduire", { passages }),
     garder: (slug, passages) => appeler("POST", bien(slug) + "/garder", { passages }),
-    // Une vidéo, envoyée telle quelle (100 Mo au plus) : elle part en flux dans R2.
-    ajouterVideo(slug, fichier, titre) {
-      const q = new URLSearchParams({ titre, titre_en: titre });
-      return appeler("PUT", bien(slug) + "/videos?" + q, fichier, fichier.type || "video/mp4");
+    // Une vidéo, en parties (2 Go au plus ; une requête ne passe pas 100 Mo chez Cloudflare) : l'envoi s'ouvre, chaque
+    // partie part à son tour, puis l'envoi se termine et la vidéo s'inscrit (gestion/videos.mjs). Un échec l'annule.
+    async ajouterVideo(slug, fichier, titre, progres) {
+      const voie = bien(slug) + "/videos/envoi";
+      const { envoi, taille } = await appeler("POST", voie, { type: fichier.type || "video/mp4", poids: fichier.size });
+      const parties = [];
+      try {
+        for (let debut = 0, n = 1; debut < fichier.size; debut += taille, n++) {
+          const morceau = fichier.slice(debut, debut + taille);
+          // Une partie, comme la fin, repart après une coupure brève (sur un téléphone, rien n'est perdu).
+          parties.push(await reessayer(() => envoyer("PUT", voie + "?partie=" + n, morceau, "application/octet-stream",
+            progres && ((p) => progres((debut + p * morceau.size) / fichier.size)), { "X-Envoi": envoi })));
+        }
+        return await reessayer(() => appeler("POST", voie + "/fin", { envoi, parties, titre, titre_en: titre }));
+      } catch (e) {
+        appeler("DELETE", voie, { envoi }).catch(() => {});
+        throw e;
+      }
     },
     retirerDocument: (slug, numero) => appeler("DELETE", bien(slug) + "/documents", { numero }),
     // Les légendes en français (l'anglais se traduit côté serveur, gestion/photos.mjs), ou en anglais, gardées telles quelles.
