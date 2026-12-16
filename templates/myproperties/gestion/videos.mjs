@@ -208,14 +208,16 @@ async function terminerEnvoi(request, env, slug, config, session, github) {
   const valides = parties.length >= 1 && parties.length <= PARTIES_MAX && parties.every((p, i) => p && p.numero === i + 1
     && typeof p.etag === "string" && p.etag.length > 0 && p.etag.length <= 200);
   if (!valides) return json({ erreur: "Parties de vidéo refusées." }, 400);
-  const envoi = env.PHOTOS.resumeMultipartUpload(e.cle, e.uploadId);
-  let objet;
-  try {
-    objet = await envoi.complete(parties.map((p) => ({ partNumber: p.numero, etag: p.etag })));
-  } catch (err) {
-    console.error("fin de vidéo", e.cle, err.message);
-    await envoi.abort().catch(() => {});
-    return json({ erreur: "L'envoi de la vidéo a échoué." }, 400);
+  // La fin se rejoue sans rien perdre (relecture du 16.12.2026) : une vidéo déjà assemblée ne se réassemble pas, et un
+  // échec d'assemblage laisse l'envoi ouvert pour un nouvel essai (R2 ferme les envois oubliés au bout de 7 jours).
+  let objet = await env.PHOTOS.head(e.cle);
+  if (!objet) {
+    try {
+      objet = await env.PHOTOS.resumeMultipartUpload(e.cle, e.uploadId).complete(parties.map((p) => ({ partNumber: p.numero, etag: p.etag })));
+    } catch (err) {
+      console.error("fin de vidéo", e.cle, err.message);
+      return json({ erreur: "L'envoi de la vidéo a échoué." }, 502);
+    }
   }
   // Des parties ajoutées hors de la gestion ne font pas passer plus que la limite.
   if (!(objet?.size > 0) || objet.size > POIDS_VIDEO_EN_PARTIES) {
@@ -223,8 +225,15 @@ async function terminerEnvoi(request, env, slug, config, session, github) {
     return json({ erreur: "La vidéo dépasse 2 Go." }, 413);
   }
   const r = await inscrire(env, slug, config, session, github, { fichier: e.fichier, titre: corps.titre, titre_en: corps.titre_en });
-  // Une fin reçue deux fois trouve la vidéo déjà inscrite : celle-là reste dans R2, la fiche la montre.
-  if (r.status >= 300 && (await r.clone().json().catch(() => ({}))).erreur !== DEJA) await env.PHOTOS.delete(e.cle).catch(() => {});
+  if (r.status < 300) return r;
+  // Une fin rejouée trouve la vidéo déjà inscrite (sa première réponse s'est perdue) : c'est un succès.
+  if ((await r.clone().json().catch(() => ({}))).erreur === DEJA) {
+    const { textes } = await lire(config, github);
+    const { annonce } = trouverAnnonce(JSON.parse(textes[CHEMIN_DONNEES]), slug);
+    if (annonce) return json({ videos: (annonce.videos || []).length, annonce: annoncePublique(annonce) }, 201);
+  }
+  // Un refus (droits, dix vidéos) retire la vidéo ; une panne passagère (GitHub, conflit) la garde pour un nouvel essai.
+  if (r.status < 500 && r.status !== 409) await env.PHOTOS.delete(e.cle).catch(() => {});
   return r;
 }
 

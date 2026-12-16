@@ -35,12 +35,21 @@ const API = (() => {
         let r = {};
         try { r = JSON.parse(x.responseText); } catch {}
         if (x.status === 401) { try { fin(); } catch (e) { return ko(e); } }
-        if (x.status < 200 || x.status >= 300) return ko(new Error(r.erreur || "L’enregistrement a échoué."));
+        if (x.status < 200 || x.status >= 300) return ko(Object.assign(new Error(r.erreur || "L’enregistrement a échoué."), { statut: x.status }));
         ok(r);
       };
       x.onerror = () => ko(new Error("L’enregistrement a échoué."));
       x.send(corps);
     });
+  }
+  // Une coupure réseau, une panne du serveur ou un conflit repart, jusqu'à trois fois ; un refus net, non.
+  async function reessayer(f) {
+    for (let essai = 1; ; essai++) {
+      try { return await f(); } catch (e) {
+        if (essai >= 3 || (e.statut && e.statut < 500 && e.statut !== 409)) throw e;
+        await new Promise((r) => setTimeout(r, 2000 * essai));
+      }
+    }
   }
   const bien = (slug) => "/annonces/" + encodeURIComponent(slug);
   const note = (id) => "/notes/" + encodeURIComponent(id);
@@ -98,19 +107,11 @@ const API = (() => {
       try {
         for (let debut = 0, n = 1; debut < fichier.size; debut += taille, n++) {
           const morceau = fichier.slice(debut, debut + taille);
-          // Une partie qui échoue repart, jusqu'à trois fois (une coupure brève sur un téléphone ne perd pas tout).
-          for (let essai = 1; ; essai++) {
-            try {
-              parties.push(await envoyer("PUT", voie + "?partie=" + n, morceau, "application/octet-stream",
-                progres && ((p) => progres((debut + p * morceau.size) / fichier.size)), { "X-Envoi": envoi }));
-              break;
-            } catch (e) {
-              if (essai >= 3) throw e;
-              await new Promise((r) => setTimeout(r, 2000 * essai));
-            }
-          }
+          // Une partie, comme la fin, repart après une coupure brève (sur un téléphone, rien n'est perdu).
+          parties.push(await reessayer(() => envoyer("PUT", voie + "?partie=" + n, morceau, "application/octet-stream",
+            progres && ((p) => progres((debut + p * morceau.size) / fichier.size)), { "X-Envoi": envoi })));
         }
-        return await appeler("POST", voie + "/fin", { envoi, parties, titre, titre_en: titre });
+        return await reessayer(() => appeler("POST", voie + "/fin", { envoi, parties, titre, titre_en: titre }));
       } catch (e) {
         appeler("DELETE", voie, { envoi }).catch(() => {});
         throw e;

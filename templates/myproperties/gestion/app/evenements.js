@@ -177,7 +177,7 @@ document.addEventListener("drop", (e) => {
 }, true);
 $("#fichier-video").addEventListener("change", (e) => {
   const f = [...e.target.files]; e.target.value = "";
-  envoyerEnFile(f, { liste: "envoisVideos", panneau: "Vidéos", envoi: API.ajouterVideo, recu: apres, message: (n) => n === 1 ? "Vidéo ajoutée." : "Vidéos ajoutées." });
+  envoyerEnFile(f, { liste: "envoisVideos", panneau: "Vidéos", envoi: API.ajouterVideo, recu: (r) => { apres(r); fondre(".cote"); }, message: (n) => n === 1 ? "Vidéo ajoutée." : "Vidéos ajoutées." });
 });
 
 // La durée d'une vidéo s'écrit sur sa vignette dès que le navigateur la connaît (« 1:24 »).

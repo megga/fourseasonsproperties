@@ -490,8 +490,8 @@ cas("retirer la première : elle sort de l'annonce et de la liste R2, le lien re
     && gh.donnees().annonces.find((a) => a.slug === slug).en.videos.at(-1) === "Garden tour"
     && gh.r2().split("\n").includes(`videos/${enParties[0]}`) && R2.envois.size === 0);
   const deuxieme = await terminer({ envoi, parties: recues.map((r) => r.corps), titre: "Visite du jardin" });
-  cas("une fin reçue deux fois laisse la vidéo inscrite dans R2", deuxieme.status >= 400 && R2.objets.has(`videos/${enParties[0]}`)
-    && videosDe().length === avant + 1);
+  cas("une fin rejouée réussit sans inscrire la vidéo deux fois, ni l'effacer", deuxieme.status === 201 && deuxieme.corps?.annonce
+    && R2.objets.has(`videos/${enParties[0]}`) && videosDe().length === avant + 1);
   const commeSession = await worker.fetch(req("/gestion/session", { headers: { Cookie: `mp_gestion=${envoi}`, Origin: GESTION } }), env());
   cas("un jeton d'envoi n'ouvre pas de session (relecture de sécurité du 16.12.2026)",
     !(await commeSession.json().catch(() => ({}))).connecte && !/mp_gestion=/.test(commeSession.headers.get("Set-Cookie") || ""));
