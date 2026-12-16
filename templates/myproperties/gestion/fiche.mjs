@@ -98,6 +98,11 @@ export function ficheDe(annonce, { langue = "fr", chassis = {}, communes = {}, c
 // gestion : aucune page des sites ne le lit (scripts/myproperties-*.py prennent leurs champs un à un).
 
 export const CHAMPS_FICHE = ["titre", "accroche", "description", "details", "equipements", "photos"];
+// Les blocs d'un seul mot de la description d'une fiche (étape 3 du plan de la fiche PDF, validée par Julien le
+// 16.12.2026) : ["saut"], un saut de page à cet endroit ; ["details"] et ["equipements"], l'endroit du tableau des
+// détails et des équipements, une fois chacun (absents : après le texte, dans cet ordre). Le compositeur du socle les
+// dessine (fiche/src/typst) ; la page des biens ne lit jamais la fiche.
+const MARQUES = ["saut", "details", "equipements"];
 // Les plafonds du compositeur de la fiche (socle MEGGA) : au-delà, il refuse de la composer. CARACTERES_FICHE et
 // MOT_FICHE comme CARACTERES_MAX et MOT_MAX de fiche/src/typst/commun.mjs (tropDeTexte), comptés sur la fiche telle
 // qu'elle se lit, adresse, mention de confidentialité, chiffres et prix compris ; le contact n'y entre pas, il vient du
@@ -142,8 +147,14 @@ export function erreurFiche(f, photos) {
   if (!Array.isArray(f.description)) return "La description de la fiche est illisible.";
   for (const b of f.description) {
     const bon = plein(b) || (Array.isArray(b) && b.length === 2 && b[0] === "titre" && plein(b[1]))
-      || (Array.isArray(b) && b.length === 2 && b[0] === "liste" && Array.isArray(b[1]) && b[1].length && b[1].every(plein));
-    if (!bon) return "Un bloc de la description est illisible : un paragraphe, un intertitre ou une liste.";
+      || (Array.isArray(b) && b.length === 2 && b[0] === "liste" && Array.isArray(b[1]) && b[1].length && b[1].every(plein))
+      || (Array.isArray(b) && b.length === 1 && MARQUES.includes(b[0]));
+    if (!bon) return "Un bloc de la description est illisible : un paragraphe, un intertitre, une liste, un saut de page, ou la place des détails ou des équipements.";
+  }
+  for (const m of ["details", "equipements"]) {
+    if (f.description.filter((b) => Array.isArray(b) && b[0] === m).length > 1) {
+      return `La place ${m === "details" ? "des détails" : "des équipements"} apparaît deux fois dans la description.`;
+    }
   }
 
   if (!Array.isArray(f.details)) return "Les détails de la fiche sont illisibles.";
@@ -198,8 +209,8 @@ function textesImprimes(fiche) {
   return a.map(nettoyer).filter(Boolean);
 }
 
-/** Les éléments du flux, comme composerFicheTypst les compte : l'accroche, chaque paragraphe, intertitre, puce et
- *  ligne de détails, le titre des équipements et une rangée par trois équipements, et le contact (compté toujours :
+/** Les éléments du flux, comme composerFicheTypst les compte : l'accroche, chaque paragraphe, intertitre, puce, saut
+ *  de page et ligne de détails, le titre des équipements et une rangée par trois équipements, et le contact (compté toujours :
  *  la version à la marque le porte). */
 function elementsDuFlux(fiche) {
   const { accroche, blocs } = texteCourant(fiche);
@@ -208,6 +219,7 @@ function elementsDuFlux(fiche) {
     if (typeof x === "string") n += nettoyer(x) ? 1 : 0;
     else if (x[0] === "titre") n += nettoyer(x[1]) ? 1 : 0;
     else if (x[0] === "liste") n += x[1].filter((t) => nettoyer(t)).length;
+    else if (x[0] === "saut") n += 1;
   }
   n += (fiche.details || []).length;
   const equipements = (fiche.equipements || []).filter((t) => nettoyer(t)).length;
