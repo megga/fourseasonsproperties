@@ -17,7 +17,10 @@
 // Alix (liaison ALIX, POST /bien), qui dit à Greg quels partenaires avaient
 // un client pour lui (gestion/vitrine.mjs, signalerBien).
 //   GET    /api/gestion/annonces/<slug>           une annonce entière
-//   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → la fiche à mettre en page (PDF d'Alix)
+//   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → {fiche, sha, enregistree} : la fiche à mettre en page
+//                                                 (PDF d'Alix), l'enregistrée si elle l'a été (gestion/fiche.mjs)
+//   PUT    /api/gestion/annonces/<slug>/fiche     {langue, sha, fiche} → enregistre la fiche dans cette langue, sous
+//                                                 `fiche` de l'annonce, sans toucher à la description du site
 //   GET    /api/gestion/annonces/<slug>/pdf       ?langue=fr|en&version=marque|anonyme → le PDF lui-même, à télécharger (composé par Alix sur le socle MEGGA)
 //   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
 //   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche ;
@@ -71,7 +74,7 @@ import {
   archiverAnnonce, masquerAnnonce, resumesAnglais, sAffiche, supprimerAnnonce, surLeSite, trouverAnnonce, typeDuFichier, typePhoto,
 } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance, tropDeBlocs } from "./serveur.mjs";
-import { ficheDe } from "./fiche.mjs";
+import { CHAMPS_FICHE, erreurFiche, ficheDe, ficheLue, tropPourLaFiche } from "./fiche.mjs";
 import {
   PORTES, SITE_PRINCIPAL, VERROUS, cleAccesDe, completerBiens, completerVerrou, ecrireAcces, ecrireOuverture, ecrirePorte, ecrireVerrou,
   erreurMotDePasse, lireAcces, lireOuverture, lireVerrou, oublierMotsDePasse, siteDe,
@@ -242,15 +245,59 @@ export async function actions(request, env, route, config, session, github, atte
 
   if (sous === "fiche" && methode === "GET") {
     const langue = new URL(request.url).searchParams.get("langue") === "en" ? "en" : "fr";
-    const { textes } = await lire(config, github, [CHEMIN_DONNEES, CHEMIN_CHASSIS]);
+    const { textes, shas } = await lire(config, github, [CHEMIN_DONNEES, CHEMIN_CHASSIS]);
     const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
     // Masquée ou archivée aussi : la gestion en télécharge le PDF (Greg, 10.12.2026).
     const { annonce } = trouverAnnonce(donnees, slug);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
-    const communes = Object.fromEntries(donnees.facettes.filter((f) => f.champ === "localite_slug").map((f) => [f.nom, (f.en || {}).nom || f.nom]));
-    // Les coordonnées sont celles du courtier qui demande la fiche.
-    const contact = donnees.courtiers.find((c) => c.slug === session.courtier) || null;
-    return json({ fiche: ficheDe(annonce, { langue, chassis: JSON.parse(textes[CHEMIN_CHASSIS]), communes, contact }) });
+    return json({ ...vueFiche(donnees, annonce, langue, textes[CHEMIN_CHASSIS], session), sha: shas[CHEMIN_DONNEES] });
+  }
+
+  // La fiche enregistrée dans une langue (plan de la fiche PDF, étape 2) : elle seule change, jamais la description
+  // du site ni un autre champ. Le même verrou que la modification d'une annonce : rien n'est écrit si la donnée a
+  // changé depuis la lecture (409).
+  if (sous === "fiche" && methode === "PUT") {
+    const corps = await lireJson(request);
+    if (!corps) return json({ erreur: "Requête illisible." }, 400);
+    if (!corps.sha) return json({ erreur: "Il manque la version de la donnée (sha)." }, 400);
+    const langue = corps.langue;
+    if (langue !== "fr" && langue !== "en") return json({ erreur: "La langue de la fiche est fr ou en." }, 400);
+    let vue, sansChangement = false;
+    const r = await modifierDepot(config, github, {
+      fichiers: [CHEMIN_DONNEES, CHEMIN_CHASSIS],
+      attendu: corps.sha,
+      modifier: (textes) => {
+        const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+        const { annonce } = trouverAnnonce(donnees, slug);
+        if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+        if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+        const photos = ficheDe(annonce).photos;
+        const faute = erreurFiche(corps.fiche, photos);
+        if (faute) return { statut: 400, erreur: faute };
+        // Les photos de l'annonce à l'enregistrement, prises ici, jamais du client : à la lecture, elles disent
+        // lesquelles ont été ajoutées depuis (gestion/fiche.mjs, ficheLue).
+        const rangee = { ...Object.fromEntries(CHAMPS_FICHE.map((c) => [c, corps.fiche[c]])), photosAnnonce: photos };
+        // Les plafonds du compositeur, sur la fiche telle qu'elle se lira.
+        const trop = tropPourLaFiche(vueFiche(donnees, { ...annonce, fiche: { ...annonce.fiche, [langue]: rangee } }, langue, textes[CHEMIN_CHASSIS], session).fiche);
+        if (trop) return { statut: 400, erreur: trop };
+        if (JSON.stringify(annonce.fiche?.[langue]) === JSON.stringify(rangee)) {
+          // La même fiche : pas de commit, qui referait les trois sites pour rien.
+          sansChangement = true;
+          vue = vueFiche(donnees, annonce, langue, textes[CHEMIN_CHASSIS], session);
+          return { statut: 200, erreur: "rien" };
+        }
+        annonce.fiche = { ...annonce.fiche, [langue]: rangee };
+        vue = vueFiche(donnees, annonce, langue, textes[CHEMIN_CHASSIS], session);
+        return {
+          auteur: auteurDe(donnees, session),
+          fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+          message: `Fiche ${langue === "en" ? "anglaise" : "française"} de l'annonce ${slug} enregistrée ${provenance(session)}`,
+        };
+      },
+    });
+    if (sansChangement) return json({ sha: corps.sha, ...vue });
+    if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+    return json({ sha: r.sha, ...vue });
   }
 
   // Le PDF de l'annonce, à télécharger : Alix le compose sur le socle MEGGA (GET /site/<client>/fiche-pdf de la porte,
@@ -489,6 +536,15 @@ export async function videoGestion(env, request, nom) {
   }
   entetes.set("Content-Length", String(objet.size));
   return new Response(corps, { headers: entetes });
+}
+
+/** La fiche d'une annonce dans une langue, telle que la gestion et Alix la lisent : {fiche, enregistree}. Les
+ *  coordonnées sont celles du courtier qui la demande. */
+function vueFiche(donnees, annonce, langue, chassis, session) {
+  const communes = Object.fromEntries(donnees.facettes.filter((f) => f.champ === "localite_slug").map((f) => [f.nom, (f.en || {}).nom || f.nom]));
+  const contact = donnees.courtiers.find((c) => c.slug === session.courtier) || null;
+  const rangee = annonce.fiche?.[langue] || null;
+  return { fiche: ficheLue(ficheDe(annonce, { langue, chassis: JSON.parse(chassis), communes, contact }), rangee), enregistree: !!rangee };
 }
 
 /** Une ligne par annonce : de quoi la reconnaître sans tout charger, et la
