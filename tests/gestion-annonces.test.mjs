@@ -640,6 +640,156 @@ cas("un mandat off-market ne donne que sa commune, et se dit confidentiel",
   && om.confidentiel === "Document confidentiel, mandat off-market");
 cas("une annonce inconnue n'a pas de fiche", (await appel("/api/gestion/annonces/inconnue/fiche", { entetes: alix() })).status === 404);
 
+// ── La fiche enregistrée (plan de la fiche PDF, étape 2) ───────
+console.log("\n— fiche enregistrée —");
+{
+  gh = fauxGithub(RACINE);
+  const lireFiche = (langue = "fr", entetes = alix()) => appel(`/api/gestion/annonces/${COLOGNY}/fiche${langue === "en" ? "?langue=en" : ""}`, { entetes });
+  const ecrireFiche = (corps, entetes = alix(), slug = COLOGNY) => appel(`/api/gestion/annonces/${slug}/fiche`, { methode: "PUT", entetes, corps });
+  const bien = () => gh.donnees().annonces.find((a) => a.slug === COLOGNY);
+  const sansFiche = ({ fiche, ...reste }) => JSON.stringify(reste);
+
+  let lu = await lireFiche();
+  const sha0 = lu.corps.sha;
+  cas("sans fiche enregistrée, la lecture rend la fiche d'avant, la version de la donnée, et enregistree: false",
+    lu.status === 200 && JSON.stringify(lu.corps.fiche) === JSON.stringify(fr) && lu.corps.enregistree === false
+    && typeof sha0 === "string" && sha0.length > 0 && !("fiche" in bien()));
+
+  const base = lu.corps.fiche;
+  const PIECES = base.photos;
+  const neuve = {
+    titre: "Demeure retouchée pour la fiche", accroche: "Une accroche propre à la fiche.",
+    description: ["Un paragraphe de la fiche.", ["titre", "Atouts"], ["liste", ["Vue sur le lac", "Parc arboré"]]],
+    details: base.details.slice(0, 3), equipements: ["Piscine"],
+    // La dernière photo retirée de la fiche, la deuxième en couverture.
+    photos: [PIECES[1], PIECES[0], ...PIECES.slice(2, -1)],
+  };
+  const avant = bien();
+  const n0 = gh.commits.length;
+
+  let r = await ecrireFiche({ langue: "fr", sha: "perime", fiche: neuve });
+  cas("une version périmée : rien n'est écrit (409)", r.status === 409 && gh.commits.length === n0 && !("fiche" in bien()));
+
+  const ailleurs = gh.donnees().annonces.find((a) => a.courtier !== "lea-frossard");
+  r = await ecrireFiche({ langue: "fr", sha: sha0, fiche: neuve }, alix("lea@fourseasonsproperties.ch"), ailleurs.slug);
+  cas("la fiche d'un bien d'un autre courtier : refusée (403)", r.status === 403 && gh.commits.length === n0);
+
+  const refus = [
+    ["sans version", { langue: "fr", fiche: neuve }],
+    ["langue inconnue", { langue: "de", sha: sha0, fiche: neuve }],
+    ["sans fiche", { langue: "fr", sha: sha0 }],
+    ["un champ en moins", { langue: "fr", sha: sha0, fiche: { ...neuve, photos: undefined } }],
+    ["un champ en trop", { langue: "fr", sha: sha0, fiche: { ...neuve, prix: "CHF 1.-" } }],
+    ["un titre vide", { langue: "fr", sha: sha0, fiche: { ...neuve, titre: "  " } }],
+    ["une accroche qui n'est pas un texte", { langue: "fr", sha: sha0, fiche: { ...neuve, accroche: 3 } }],
+    ["un genre de bloc inconnu", { langue: "fr", sha: sha0, fiche: { ...neuve, description: [["saut"]] } }],
+    ["une liste vide", { langue: "fr", sha: sha0, fiche: { ...neuve, description: [["liste", []]] } }],
+    ["un intertitre sans texte", { langue: "fr", sha: sha0, fiche: { ...neuve, description: [["titre", 4]] } }],
+    ["une ligne de détails à trois cases", { langue: "fr", sha: sha0, fiche: { ...neuve, details: [["Type", "Villa", "x"]] } }],
+    ["un équipement qui n'est pas un texte", { langue: "fr", sha: sha0, fiche: { ...neuve, equipements: [{}] } }],
+    ["une photo hors de l'annonce", { langue: "fr", sha: sha0, fiche: { ...neuve, photos: ["/gestion/images/autre.jpg"] } }],
+    ["une photo en double", { langue: "fr", sha: sha0, fiche: { ...neuve, photos: [PIECES[0], PIECES[0]] } }],
+  ];
+  for (const [nom, corps] of refus) {
+    r = await ecrireFiche(corps);
+    cas(`refusée en 400 : ${nom}, avec un message`, r.status === 400 && typeof r.corps?.erreur === "string" && r.corps.erreur.length > 0 && gh.commits.length === n0);
+  }
+  // Les plafonds du compositeur (fiche/src/typst du socle), comptés sur la fiche telle qu'elle se lira : adresse,
+  // chiffres et prix compris, contact non compris.
+  {
+    const passe = async (fiche) => {
+      const x = await ecrireFiche({ langue: "fr", sha: sha0, fiche });
+      gh = fauxGithub(RACINE);
+      return x.status === 200;
+    };
+    const refusee = async (fiche) => (await ecrireFiche({ langue: "fr", sha: sha0, fiche })).status === 400 && gh.commits.length === n0;
+    // Un texte de n caractères en mots de 9 lettres.
+    const texteDe = (n) => {
+      const t = "aaaaaaaaa ".repeat(Math.ceil(n / 10) + 1).slice(0, n);
+      return t.endsWith(" ") ? t.slice(0, -1) + "a" : t;
+    };
+    const maj = (t) => t.toLocaleUpperCase("fr");
+    const fixe = [maj(base.adresse), ...(base.confidentiel ? [maj(base.confidentiel)] : []), neuve.titre,
+      ...base.chiffres.map((c) => `${maj(c.libelle)} ${c.valeur}`), base.prix, neuve.accroche,
+      ...neuve.details.map(([l, v]) => `${l} ${v}`), maj("Équipements et prestations"), ...neuve.equipements]
+      .reduce((n, t) => n + [...t].length, 0);
+    const reste = 40000 - fixe;
+    cas("40 000 caractères tout juste, en mots courts, adresse, chiffres et prix compris : la fiche passe",
+      await passe({ ...neuve, description: [texteDe(reste)] }));
+    cas("un caractère de plus : refusée", await refusee({ ...neuve, description: [texteDe(reste + 1)] }));
+    cas("un mot de 200 caractères passe", await passe({ ...neuve, description: ["a".repeat(200)] }));
+    cas("un mot de 201 caractères est refusé, aussi dans un détail", await refusee({ ...neuve, description: ["a".repeat(201)] })
+      && await refusee({ ...neuve, details: [["Type", "b".repeat(201)]] }));
+    // Accroche 1, trois détails, les équipements (titre et une rangée) 2, le contact 1 : 7 éléments hors description.
+    const paragraphes = (n) => Array.from({ length: n }, (_, i) => `Paragraphe ${i}.`);
+    cas("400 éléments tout juste : la fiche passe", await passe({ ...neuve, description: paragraphes(393) }));
+    cas("401 éléments : refusée", await refusee({ ...neuve, description: paragraphes(394) }));
+  }
+  gh = fauxGithub(RACINE);
+
+  r = await ecrireFiche({ langue: "fr", sha: sha0, fiche: neuve });
+  const apres = bien();
+  cas("la fiche s'enregistre : un commit, la nouvelle version, enregistree: true",
+    r.status === 200 && r.corps.enregistree === true && gh.commits.length === 1 && r.corps.sha !== sha0
+    && r.corps.sha === (await lireFiche()).corps.sha);
+  cas("le commit dit quelle fiche, qui et par où", gh.commits[0].author.name === "Grégory Lyonnet"
+    && /^Fiche française de l'annonce cologny-demeure-de-prestige-vue-lac enregistrée par Alix \(WhatsApp\)$/.test(gh.commits[0].message));
+  cas("seule la fiche française est rangée, sous fiche.fr, avec les photos de l'annonce du moment ; la description et tout le reste de l'annonce sont intacts",
+    JSON.stringify(apres.fiche) === JSON.stringify({ fr: { ...neuve, photosAnnonce: PIECES } }) && sansFiche(apres) === sansFiche(avant)
+    && JSON.stringify(apres.description) === JSON.stringify(avant.description));
+  lu = await lireFiche();
+  const tiree = { ...lu.corps.fiche };
+  cas("relue : les textes rangés, et adresse, prix, chiffres, contact toujours tirés de l'annonce",
+    lu.corps.enregistree === true && JSON.stringify(lu.corps.fiche) === JSON.stringify(r.corps.fiche)
+    && tiree.titre === neuve.titre && JSON.stringify(tiree.description) === JSON.stringify(neuve.description)
+    && JSON.stringify(tiree.details) === JSON.stringify(neuve.details) && JSON.stringify(tiree.equipements) === '["Piscine"]'
+    && tiree.accroche === neuve.accroche && tiree.adresse === base.adresse && tiree.prix === base.prix && JSON.stringify(tiree.chiffres) === JSON.stringify(base.chiffres)
+    && JSON.stringify(tiree.contact) === JSON.stringify(base.contact) && tiree.langue === "fr" && !("photosAnnonce" in tiree));
+  cas("une photo retirée de la fiche reste retirée à la relecture ; les autres gardent l'ordre rangé",
+    JSON.stringify(tiree.photos) === JSON.stringify(neuve.photos) && !tiree.photos.includes(PIECES.at(-1)));
+  {
+    const entiere = await appel(`/api/gestion/annonces/${COLOGNY}`, { entetes: alix() });
+    const toutes = await appel("/api/gestion/donnees", { entetes: alix() });
+    cas("la fiche ne sort que par sa route : ni l'annonce entière ni la liste de la gestion ne la portent",
+      entiere.status === 200 && !("fiche" in entiere.corps.annonce) && toutes.status === 200
+      && !toutes.corps.annonces.some((x) => "fiche" in x) && "fiche" in bien());
+  }
+  const en2 = await lireFiche("en");
+  cas("la fiche anglaise reste celle de l'annonce", en2.corps.enregistree === false && JSON.stringify(en2.corps.fiche) === JSON.stringify(en));
+
+  const n1 = gh.commits.length;
+  r = await ecrireFiche({ langue: "fr", sha: lu.corps.sha, fiche: neuve });
+  cas("la même fiche de nouveau : 200, sans commit, et le client ne peut pas envoyer photosAnnonce", r.status === 200 && r.corps.enregistree === true && r.corps.sha === lu.corps.sha && gh.commits.length === n1
+    && (await ecrireFiche({ langue: "fr", sha: lu.corps.sha, fiche: { ...neuve, photosAnnonce: [] } })).status === 400);
+
+  // Une photo retirée de l'annonce, une autre ajoutée : la fiche suit sans être réécrite.
+  const fichiers = apres.photos.map(([f]) => f);
+  const retiree = neuve.photos[2].slice("/gestion/images/".length);
+  await appel(`/api/gestion/annonces/${COLOGNY}/photos`, { methode: "PUT", entetes: alix(), corps: { avant: fichiers, photos: fichiers.filter((f) => decodeURIComponent(retiree) !== f) } });
+  const ajout = await appel(`/api/gestion/annonces/${COLOGNY}/photos`, { methode: "POST", entetes: { ...alix(), "Content-Type": "image/jpeg" }, corps: JPEG });
+  const nouvelle = "/gestion/images/" + encodeURIComponent(ajout.corps.fichiers[0].slice("/images/".length));
+  lu = await lireFiche();
+  cas("une photo retirée de l'annonce quitte la fiche ; une photo ajoutée à l'annonce ensuite vient à la fin ; celle retirée de la fiche ne revient pas",
+    ajout.status === 201 && !lu.corps.fiche.photos.includes(neuve.photos[2]) && !lu.corps.fiche.photos.includes(PIECES.at(-1))
+    && JSON.stringify(lu.corps.fiche.photos) === JSON.stringify([...neuve.photos.filter((p) => p !== neuve.photos[2]), nouvelle])
+    && JSON.stringify(bien().fiche.fr) === JSON.stringify({ ...neuve, photosAnnonce: PIECES }));
+  const restantes = neuve.photos.filter((p) => p !== neuve.photos[2]);
+  r = await ecrireFiche({ langue: "fr", sha: lu.corps.sha, fiche: { ...neuve, photos: restantes } });
+  cas("la nouvelle photo écartée de la fiche : un commit, et elle ne revient plus",
+    r.status === 200 && JSON.stringify(r.corps.fiche.photos) === JSON.stringify(restantes)
+    && bien().fiche.fr.photosAnnonce.includes(nouvelle) && JSON.stringify((await lireFiche()).corps.fiche.photos) === JSON.stringify(restantes));
+  lu = await lireFiche();
+
+  // La fiche anglaise s'ajoute sans toucher la française.
+  const anglaise = { ...neuve, titre: "Residence retouched for the brochure", photos: [] };
+  r = await ecrireFiche({ langue: "en", sha: lu.corps.sha, fiche: anglaise });
+  cas("la fiche anglaise se range à côté de la française",
+    r.status === 200 && JSON.stringify(bien().fiche.en) === JSON.stringify({ ...anglaise, photosAnnonce: bien().photos.map(([f]) => "/gestion/images/" + encodeURIComponent(f)) })
+    && bien().fiche.fr.titre === neuve.titre
+    && r.corps.fiche.titre === anglaise.titre && r.corps.fiche.photos.length === 0);
+  cas("une fiche inconnue répond 404", (await ecrireFiche({ langue: "fr", sha: r.corps.sha, fiche: neuve }, alix(), "inconnue")).status === 404);
+}
+
 // ── Le PDF à télécharger (composé par Alix) ────────────────────
 console.log("\n— PDF à télécharger —");
 {

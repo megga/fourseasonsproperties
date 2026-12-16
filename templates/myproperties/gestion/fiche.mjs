@@ -88,3 +88,138 @@ export function ficheDe(annonce, { langue = "fr", chassis = {}, communes = {}, c
     },
   };
 }
+
+// ─── La fiche enregistrée ────────────────────────────────────────
+//
+// Greg ou Alix retouchent la fiche d'une annonce sans toucher au site : la fiche se range dans l'annonce, sous
+// `fiche` ({fr?, en?}), à part de `description` (décision de Julien, 16.12.2026). Seuls les textes et l'ordre des
+// photos s'y rangent ; adresse, chiffres, prix, mention de confidentialité et contact se relisent toujours de
+// l'annonce. Une fiche jamais enregistrée se recompose depuis l'annonce, comme avant. Le champ ne sert qu'à la
+// gestion : aucune page des sites ne le lit (scripts/myproperties-*.py prennent leurs champs un à un).
+
+export const CHAMPS_FICHE = ["titre", "accroche", "description", "details", "equipements", "photos"];
+// Les plafonds du compositeur de la fiche (socle MEGGA) : au-delà, il refuse de la composer. CARACTERES_FICHE et
+// MOT_FICHE comme CARACTERES_MAX et MOT_MAX de fiche/src/typst/commun.mjs (tropDeTexte), comptés sur la fiche telle
+// qu'elle se lit, adresse, mention de confidentialité, chiffres et prix compris ; le contact n'y entre pas, il vient du
+// courtier qui la demande. ELEMENTS_FICHE comme FLUX_MAX de fiche/src/typst/pdf.mjs.
+export const CARACTERES_FICHE = 40000;
+export const MOT_FICHE = 200;
+export const ELEMENTS_FICHE = 400;
+
+/** La fiche telle qu'elle se lit : celle de l'annonce (`base`, ficheDe), et par-dessus les champs rangés s'il y en a.
+ *  Les photos rangées encore dans l'annonce gardent leur ordre ; suivent celles ajoutées à l'annonce depuis
+ *  l'enregistrement, dans l'ordre de l'annonce. `photosAnnonce`, rangé par le serveur à côté des six champs, dit
+ *  lesquelles l'annonce avait alors : une photo retirée de la fiche ne revient pas. Il ne sort jamais de la gestion. */
+export function ficheLue(base, rangee) {
+  if (!rangee) return base;
+  const actuelles = base.photos;
+  const connues = rangee.photosAnnonce || [];
+  const gardees = rangee.photos.filter((p) => actuelles.includes(p));
+  return {
+    ...base,
+    titre: rangee.titre,
+    accroche: rangee.accroche,
+    description: rangee.description,
+    details: rangee.details,
+    equipements: rangee.equipements,
+    photos: [...gardees, ...actuelles.filter((p) => !gardees.includes(p) && !connues.includes(p))],
+  };
+}
+
+const texte = (v) => typeof v === "string";
+const plein = (v) => texte(v) && v.trim() !== "";
+const longueur = (v) => [...v].length;
+
+/** Le refus d'une fiche à ranger, ou null. `photos` : les chemins de photo de l'annonce, tels que ficheDe les rend. */
+export function erreurFiche(f, photos) {
+  if (!f || typeof f !== "object" || Array.isArray(f)) return "La fiche est illisible.";
+  const cles = Object.keys(f);
+  if (cles.length !== CHAMPS_FICHE.length || !CHAMPS_FICHE.every((c) => cles.includes(c))) {
+    return `La fiche porte exactement ${CHAMPS_FICHE.join(", ")}.`;
+  }
+  if (!plein(f.titre)) return "Le titre de la fiche est vide.";
+  if (!texte(f.accroche)) return "L'accroche de la fiche doit être un texte.";
+  if (!Array.isArray(f.description)) return "La description de la fiche est illisible.";
+  for (const b of f.description) {
+    const bon = plein(b) || (Array.isArray(b) && b.length === 2 && b[0] === "titre" && plein(b[1]))
+      || (Array.isArray(b) && b.length === 2 && b[0] === "liste" && Array.isArray(b[1]) && b[1].length && b[1].every(plein));
+    if (!bon) return "Un bloc de la description est illisible : un paragraphe, un intertitre ou une liste.";
+  }
+
+  if (!Array.isArray(f.details)) return "Les détails de la fiche sont illisibles.";
+  for (const d of f.details) {
+    if (!Array.isArray(d) || d.length !== 2 || !plein(d[0]) || !texte(d[1])) return "Une ligne des détails est illisible : un libellé et une valeur.";
+  }
+
+  if (!Array.isArray(f.equipements) || !f.equipements.every(plein)) return "Les équipements de la fiche sont illisibles.";
+
+  if (!Array.isArray(f.photos) || !f.photos.every(texte)) return "Les photos de la fiche sont illisibles.";
+  if (new Set(f.photos).size !== f.photos.length) return "Une photo apparaît deux fois.";
+  if (f.photos.some((p) => !photos.includes(p))) return "Une photo de la fiche n'est pas dans l'annonce.";
+  return null;
+}
+
+// ─── Les plafonds du compositeur ─────────────────────────────────
+// Repris de fiche/src/typst/commun.mjs et pdf.mjs (socle MEGGA), sans le contact : nettoyer, texteCourant, les textes
+// de textesAttendus et les éléments du flux de composerFicheTypst. À garder en phase avec eux.
+
+const MOTS_COMPOSITEUR = { fr: { equipements: "Équipements et prestations" }, en: { equipements: "Amenities" } };
+const ARABE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]/;
+const INVISIBLES = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+const nettoyer = (t) => {
+  const s = String(t ?? "").replace(INVISIBLES, "");
+  return (ARABE.test(s) ? s : s.replace(/[\u200c\u200d]/g, "")).replace(/[\u00a0\u2009\u202f \t\r\n\u2028\u2029]+/g, " ").trim();
+};
+
+/** L'accroche ouvre le texte, sauf si la description commence déjà par elle (texteCourant). */
+function texteCourant(fiche) {
+  const blocs = Array.isArray(fiche.description) ? fiche.description : [];
+  const accroche = nettoyer(fiche.accroche);
+  const premier = typeof blocs[0] === "string" ? blocs[0] : "";
+  return { accroche: accroche && !premier.startsWith(accroche.replace(/[.…]+$/, "")) ? accroche : "", blocs };
+}
+
+/** Les textes que le compositeur imprime, sans le contact (textesAttendus, marque: false). */
+function textesImprimes(fiche) {
+  const capitales = (t) => nettoyer(t).toLocaleUpperCase(fiche.langue === "en" ? "en" : "fr");
+  const a = [capitales(fiche.adresse), capitales(fiche.confidentiel), fiche.titre];
+  for (const c of fiche.chiffres || []) a.push(`${capitales(c.libelle)} ${nettoyer(c.valeur)}`);
+  a.push(fiche.prix);
+  const { accroche, blocs } = texteCourant(fiche);
+  if (accroche) a.push(accroche);
+  for (const b of blocs) {
+    if (typeof b === "string") a.push(b);
+    else if (b[0] === "titre") a.push(b[1]);
+    else if (b[0] === "liste") a.push(...b[1]);
+  }
+  for (const [l, v] of fiche.details || []) a.push(`${nettoyer(l)} ${nettoyer(v)}`);
+  const mots = MOTS_COMPOSITEUR[fiche.langue === "en" ? "en" : "fr"];
+  if ((fiche.equipements || []).map(nettoyer).some(Boolean)) a.push(capitales(mots.equipements), ...fiche.equipements);
+  return a.map(nettoyer).filter(Boolean);
+}
+
+/** Les éléments du flux, comme composerFicheTypst les compte : l'accroche, chaque paragraphe, intertitre, puce et
+ *  ligne de détails, le titre des équipements et une rangée par trois équipements, et le contact (compté toujours :
+ *  la version à la marque le porte). */
+function elementsDuFlux(fiche) {
+  const { accroche, blocs } = texteCourant(fiche);
+  let n = accroche ? 1 : 0;
+  for (const x of blocs) {
+    if (typeof x === "string") n += nettoyer(x) ? 1 : 0;
+    else if (x[0] === "titre") n += nettoyer(x[1]) ? 1 : 0;
+    else if (x[0] === "liste") n += x[1].filter((t) => nettoyer(t)).length;
+  }
+  n += (fiche.details || []).length;
+  const equipements = (fiche.equipements || []).filter((t) => nettoyer(t)).length;
+  if (equipements) n += 1 + Math.ceil(equipements / 3);
+  return n + 1;
+}
+
+/** Le refus d'une fiche lue (ficheLue sur ficheDe) que le compositeur ne composerait pas, ou null. */
+export function tropPourLaFiche(fiche) {
+  const textes = textesImprimes(fiche);
+  if (textes.reduce((n, t) => n + longueur(t), 0) > CARACTERES_FICHE) return `La fiche a trop de texte : ${CARACTERES_FICHE} caractères au plus.`;
+  if (textes.some((t) => t.split(" ").some((m) => longueur(m) > MOT_FICHE))) return `Un mot de la fiche dépasse ${MOT_FICHE} caractères sans espace.`;
+  if (elementsDuFlux(fiche) > ELEMENTS_FICHE) return `La fiche a trop de paragraphes, puces, détails et équipements : ${ELEMENTS_FICHE} au plus.`;
+  return null;
+}

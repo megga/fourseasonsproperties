@@ -360,11 +360,12 @@ export function auteurDe(donnees, session) {
 }
 
 /** Ce qu'une annonce montre à la gestion : tout, sauf la clé d'accès d'un
- *  mandat confidentiel, qui ne regarde que le worker. Chaque document public
+ *  mandat confidentiel, qui ne regarde que le worker, et la fiche enregistrée,
+ *  qui ne se lit que par sa route (GET …/fiche, gestion/fiche.mjs). Chaque document public
  *  porte en plus son libellé, d'après son extension : [fichier, titre, genre]
  *  (« PDF », « Photo », « Word »…, Greg, 10.12.2026). Jamais écrit dans la donnée. */
 export function annoncePublique(a) {
-  const { cle_acces, ...reste } = a;
+  const { cle_acces, fiche, ...reste } = a;
   if (Array.isArray(a.documents)) reste.documents = a.documents.map(([f, t]) => [f, t, genreDuFichier(f)]);
   return reste;
 }
