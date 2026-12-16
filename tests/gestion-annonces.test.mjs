@@ -682,7 +682,10 @@ console.log("\n— fiche enregistrée —");
     ["un champ en trop", { langue: "fr", sha: sha0, fiche: { ...neuve, prix: "CHF 1.-" } }],
     ["un titre vide", { langue: "fr", sha: sha0, fiche: { ...neuve, titre: "  " } }],
     ["une accroche qui n'est pas un texte", { langue: "fr", sha: sha0, fiche: { ...neuve, accroche: 3 } }],
-    ["un genre de bloc inconnu", { langue: "fr", sha: sha0, fiche: { ...neuve, description: [["saut"]] } }],
+    ["un genre de bloc inconnu", { langue: "fr", sha: sha0, fiche: { ...neuve, description: [["image"]] } }],
+    ["un saut de page avec un texte", { langue: "fr", sha: sha0, fiche: { ...neuve, description: [["saut", "x"]] } }],
+    ["la place des détails deux fois", { langue: "fr", sha: sha0, fiche: { ...neuve, description: [["details"], "Texte.", ["details"]] } }],
+    ["la place des équipements deux fois", { langue: "fr", sha: sha0, fiche: { ...neuve, description: [["equipements"], ["equipements"]] } }],
     ["une liste vide", { langue: "fr", sha: sha0, fiche: { ...neuve, description: [["liste", []]] } }],
     ["un intertitre sans texte", { langue: "fr", sha: sha0, fiche: { ...neuve, description: [["titre", 4]] } }],
     ["une ligne de détails à trois cases", { langue: "fr", sha: sha0, fiche: { ...neuve, details: [["Type", "Villa", "x"]] } }],
@@ -724,6 +727,12 @@ console.log("\n— fiche enregistrée —");
     const paragraphes = (n) => Array.from({ length: n }, (_, i) => `Paragraphe ${i}.`);
     cas("400 éléments tout juste : la fiche passe", await passe({ ...neuve, description: paragraphes(393) }));
     cas("401 éléments : refusée", await refusee({ ...neuve, description: paragraphes(394) }));
+    // Un saut de page compte pour un élément, comme dans le compositeur (FLUX_MAX) ; la place des détails et des
+    // équipements, rien de plus que leurs lignes.
+    cas("un saut de page et la place des tableaux : la fiche passe", await passe({ ...neuve, description: ["Texte.", ["equipements"], ["saut"], ["details"], ["titre", "Atouts"]] }));
+    cas("392 paragraphes, un saut et la place des deux tableaux : 400 éléments, la fiche passe",
+      await passe({ ...neuve, description: [...paragraphes(392), ["saut"], ["details"], ["equipements"]] }));
+    cas("393 paragraphes et un saut : 401 éléments, refusée", await refusee({ ...neuve, description: [...paragraphes(393), ["saut"]] }));
   }
   gh = fauxGithub(RACINE);
 
