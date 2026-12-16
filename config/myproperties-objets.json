@@ -58217,9 +58217,8 @@
       "categorie": "Immeuble",
       "prix": "CHF 40’000’000.-",
       "reference": "DFU2-FMF4",
-      "accroche": "Bellevue, d’exception aux portes de Genève",
+      "accroche": "Situé au sein de la commune prisée de Bellevue, à proximité des organisations internationales et de l'aéroport international de Genève, cet ensemble immobilier d'envergure s'étend sur un domaine de 55’528 m², réparti sur sept parcelles.",
       "description": [
-        "Bellevue, d’exception aux portes de Genève",
         "Situé au sein de la commune prisée de Bellevue, à proximité des organisations internationales et de l'aéroport international de Genève, cet ensemble immobilier d'envergure s'étend sur un domaine de 55’528 m², réparti sur sept parcelles.",
         "La propriété accueille un bâtiment d'environ 8’000 m², édifié entre 1981 et 1985, puis agrandi en 2008. Actuellement vacant, il offre de nombreuses perspectives de valorisation et de réaménagement.",
         "Réparti sur trois niveaux hors sol et deux niveaux en sous-sol, le bâtiment conjugue espaces administratifs, salons de réception, salles de réunion, espaces résidentiels et installations dédiées au bien-être.",
@@ -58335,7 +58334,6 @@
           "—"
         ],
         "description": [
-          "Bellevue – Exceptional Estate with Significant Development Potential",
           "Located in the prestigious municipality of Bellevue, within easy reach of Geneva’s international organisations and international airport, this remarkable estate extends across 55,528 sqm of land, comprising seven individual plots.",
           "The property features an existing building of approximately 8,000 sqm, originally constructed between 1981 and 1985 and subsequently extended in 2008. Currently vacant, it offers considerable scope for redevelopment and repositioning.",
           "Arranged over three above-ground floors and two basement levels, the building combines administrative offices, reception areas, meeting and conference facilities, residential accommodation and extensive wellness amenities.",
@@ -58404,7 +58402,6 @@
             "main",
             "main",
             "main",
-            "main",
             "auto",
             "main",
             "main",
@@ -58420,6 +58417,9 @@
             "auto",
             "main"
           ]
+        },
+        "revoir": {
+          "accroche": true
         }
       }
     },
