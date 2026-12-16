@@ -468,7 +468,11 @@ try {
     cas("les envois paraissent tout de suite dans « Interne », avec « Envoi… » et une jauge",
       enCours.find((g) => g.titre === "Interne")?.envois.length === 3 && enCours.find((g) => g.titre === "Interne").envois.every((l) => l.sous === "Envoi…")
       && await page.locator(`${PANNEAU} .doc-envoi .jauge`).count() === 3);
-    cas("à la fin : « 2 documents ajoutés. »", await toast("2 documents ajoutés."));
+    // Sur la CI, les trois envois dépassent parfois les 8 s du toast (vu le 16.12.2026) : on attend d'abord que plus
+    // aucune ligne ne soit en cours d'envoi, puis le toast, qui paraît au même moment.
+    const envoisFinis = await page.waitForFunction((sel) => !document.querySelector(`${sel} .doc-envoi:not(.refuse)`),
+      PANNEAU, { timeout: 30000 }).then(() => true, () => false);
+    cas("à la fin : « 2 documents ajoutés. »", envoisFinis && await toast("2 documents ajoutés.").catch(() => false));
     await page.unroute("**/pieces?*");
     const g1 = await groupes(), in1 = g1.find((g) => g.titre === "Interne") || { tuiles: [], envois: [] };
     cas("les deux fichiers reconnus sont dans « Interne », en vignettes, dans l'ordre de dépôt", in1.tuiles.length === 2 && /plan du bien/i.test(in1.tuiles[0].titre) && /budget travaux/i.test(in1.tuiles[1].titre));
