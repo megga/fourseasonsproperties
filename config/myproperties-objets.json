@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists 25 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 24 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -190,7 +190,7 @@
       "en": {
         "nom": "Penthouses",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists six penthouses. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists five penthouses. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 143 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 142 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -2081,236 +2081,6 @@
           "1166 PERROY - Chemin Sous-Bois 11 et 11a, CECB signé"
         ]
       ]
-    },
-    {
-      "slug": "geneve-penthouse-duplex-rive-droite",
-      "titre": "Penthouse en duplex sur la rive droite",
-      "localite": "Genève",
-      "adresse": "1201 Genève",
-      "categorie": "Duplex en attique",
-      "localite_slug": "geneve",
-      "categorie_slug": "attiques",
-      "transaction": "vente",
-      "reference": "683A-MORY",
-      "accroche": "Occupant les derniers niveaux d’une résidence contemporaine sécurisée avec concierge et surveillance 24/7, ce duplex-penthouse de 492 m² développe une architecture intérieure rare au cœur de Genève. L’accès s’effectue par ascenseur privatif à chaque étage.",
-      "description": [
-        "Le niveau principal s’organise autour d’un espace de réception en double hauteur, structuré par de larges baies vitrées pleine hauteur et prolongé par une terrasse de plain-pied. Les volumes sont contemporains et équilibrés, définis par des lignes architecturales épurées et des matériaux nobles.",
-        "La cuisine professionnelle s’articule autour d’un îlot monumental en marbre naturel et intègre un équipement haut de gamme ainsi que des caves à vin intégrées, pensée pour recevoir à grande échelle. Ce niveau comprend également une chambre avec sa salle d’eau attenante.",
-        "L’étage supérieur distribue les espaces nuit. La suite principale se déploie comme un véritable espace privé comprenant une salle de bains ouverte en marbre avec baignoire îlot, douche à l’italienne et hammam privatif, prolongée par un vaste dressing sur mesure conçu comme une pièce indépendante. Trois chambres supplémentaires, chacune disposant de leur propre salle d’eau, complètent ce niveau.",
-        "Les terrasses prolongent les espaces de réception et offrent un extérieur structuré en cœur de ville.",
-        "La résidence propose des prestations de standing incluant concierge, sécurité 24/7 et salle de fitness réservée aux résidents. Un système de géothermie assure le chauffage en hiver et un rafraîchissement en été.",
-        "Situé à cinq minutes à pied du lac et à sept minutes de la gare Cornavin, ce bien offre un équilibre rare entre sécurité, mobilité internationale et architecture contemporaine."
-      ],
-      "cles": [
-        "492 m²",
-        "5",
-        "5",
-        "2"
-      ],
-      "details": [
-        [
-          "Type",
-          "Duplex en attique"
-        ],
-        [
-          "Référence",
-          "683A-MORY"
-        ],
-        [
-          "Étage",
-          "8"
-        ],
-        [
-          "Pièces",
-          "10"
-        ],
-        [
-          "Chambres",
-          "5"
-        ],
-        [
-          "Parkings intérieurs",
-          "2"
-        ],
-        [
-          "Parkings extérieurs",
-          "0"
-        ],
-        [
-          "Surface habitable",
-          "492 m²"
-        ],
-        [
-          "Chauffage",
-          "Pompe à chaleur"
-        ],
-        [
-          "Distribution du chauffage",
-          "Chauffage au sol"
-        ],
-        [
-          "Bien de luxe",
-          "Oui"
-        ],
-        [
-          "Vue dégagée",
-          "Oui"
-        ],
-        [
-          "Année de construction",
-          "2015"
-        ],
-        [
-          "Salles de bains",
-          "5"
-        ]
-      ],
-      "equipements": [
-        "gym",
-        "elevator",
-        "kitchen",
-        "air-conditioner",
-        "lockpad",
-        "security-cameras"
-      ],
-      "carte": "geneve-penthouse-card.jpg",
-      "photos": [
-        [
-          "geneve-penthouse-01.jpg",
-          "Le salon en double hauteur"
-        ],
-        [
-          "geneve-penthouse-03.jpg",
-          "Le séjour et l'escalier"
-        ],
-        [
-          "geneve-penthouse-04.jpg",
-          "L'espace de réception à double hauteur"
-        ],
-        [
-          "geneve-penthouse-05.jpg",
-          "La salle à manger et sa table monumentale"
-        ],
-        [
-          "geneve-penthouse-06.jpg",
-          "L'îlot de cuisine en marbre"
-        ],
-        [
-          "geneve-penthouse-07.jpg",
-          "La cuisine professionnelle"
-        ],
-        [
-          "geneve-penthouse-08.jpg",
-          "L'îlot et son plan en marbre"
-        ],
-        [
-          "geneve-penthouse-09.jpg",
-          "La mezzanine surplombant le séjour"
-        ],
-        [
-          "geneve-penthouse-10.jpg",
-          "Une chambre et sa vue sur la ville"
-        ],
-        [
-          "geneve-penthouse-11.jpg",
-          "Une chambre avec dressing"
-        ],
-        [
-          "geneve-penthouse-12.jpg",
-          "Une salle de bains en marbre"
-        ],
-        [
-          "geneve-penthouse-13.jpg",
-          "La salle de bains de la suite"
-        ],
-        [
-          "geneve-penthouse-14.jpg",
-          "Le dressing sur mesure"
-        ],
-        [
-          "geneve-penthouse-15.jpg",
-          "Une salle d'eau"
-        ],
-        [
-          "geneve-penthouse-16.jpg",
-          "La terrasse et ses jardinières"
-        ],
-        [
-          "geneve-penthouse-17.jpg",
-          "La terrasse repas"
-        ],
-        [
-          "geneve-penthouse-18.jpg",
-          "La terrasse ouverte sur le séjour"
-        ],
-        [
-          "geneve-penthouse-19.jpg",
-          "La terrasse d'angle"
-        ],
-        [
-          "geneve-penthouse-20.jpg",
-          "La terrasse et sa vue sur les toits"
-        ]
-      ],
-      "prix": "CHF 17’000’000.-",
-      "courtier": "gregory-lyonnet",
-      "en": {
-        "titre": "Duplex penthouse on the right bank",
-        "adresse": "1201 Geneva",
-        "accroche": "Occupying the top floors of a secure contemporary residence with concierge and 24/7 surveillance, this 492 m² duplex penthouse offers a rare interior architecture in the heart of Geneva. Access is by private lift on each floor.",
-        "cles": [
-          "492 m²",
-          "5",
-          "5",
-          "2"
-        ],
-        "description": [
-          "The main level is arranged around a double-height reception space, structured by wide full-height picture windows and extended by a level terrace. The volumes are contemporary and balanced, defined by pared-back architectural lines and fine materials.",
-          "The professional kitchen is built around a monumental natural marble island and incorporates high-end equipment along with integrated wine cellars, designed for entertaining on a large scale. This level also comprises a bedroom with adjoining shower room.",
-          "The upper floor holds the sleeping quarters. The principal suite unfolds as a genuine private domain, comprising an open marble bathroom with freestanding bath, walk-in shower and private steam room, extended by a vast bespoke dressing room conceived as a separate room. Three further bedrooms, each with its own shower room, complete this level.",
-          "The terraces extend the reception rooms and provide structured outdoor space in the middle of the city.",
-          "The residence offers high-end services including a concierge, 24/7 security and a fitness room reserved for residents. A geothermal system provides heating in winter and cooling in summer.",
-          "Five minutes' walk from the lake and seven from Cornavin station, this property offers a rare balance of security, international mobility and contemporary architecture."
-        ],
-        "details": [
-          null,
-          "683A-MORY",
-          "8",
-          "10",
-          "5",
-          "2",
-          "0",
-          "492 m²",
-          null,
-          null,
-          null,
-          null,
-          "2015",
-          "5"
-        ],
-        "photos": [
-          "The double-height drawing room",
-          "The living room and the staircase",
-          "The double-height reception space",
-          "The dining room and its monumental table",
-          "The marble kitchen island",
-          "The professional kitchen",
-          "The island and its marble worktop",
-          "The mezzanine overlooking the living room",
-          "A bedroom and its view over the city",
-          "A bedroom with dressing room",
-          "A marble bathroom",
-          "The suite's bathroom",
-          "The bespoke dressing room",
-          "A shower room",
-          "The terrace and its planters",
-          "The dining terrace",
-          "The terrace opening onto the living room",
-          "The corner terrace",
-          "The terrace and its view over the rooftops"
-        ],
-        "prix": "CHF 17,000,000"
-      }
     },
     {
       "slug": "geneve-attique-champel",
@@ -59844,6 +59614,237 @@
           "The landings",
           "An en-suite bathroom"
         ]
+      },
+      "archivee": true
+    },
+    {
+      "slug": "geneve-penthouse-duplex-rive-droite",
+      "titre": "Penthouse en duplex sur la rive droite",
+      "localite": "Genève",
+      "adresse": "1201 Genève",
+      "categorie": "Duplex en attique",
+      "localite_slug": "geneve",
+      "categorie_slug": "attiques",
+      "transaction": "vente",
+      "reference": "683A-MORY",
+      "accroche": "Occupant les derniers niveaux d’une résidence contemporaine sécurisée avec concierge et surveillance 24/7, ce duplex-penthouse de 492 m² développe une architecture intérieure rare au cœur de Genève. L’accès s’effectue par ascenseur privatif à chaque étage.",
+      "description": [
+        "Le niveau principal s’organise autour d’un espace de réception en double hauteur, structuré par de larges baies vitrées pleine hauteur et prolongé par une terrasse de plain-pied. Les volumes sont contemporains et équilibrés, définis par des lignes architecturales épurées et des matériaux nobles.",
+        "La cuisine professionnelle s’articule autour d’un îlot monumental en marbre naturel et intègre un équipement haut de gamme ainsi que des caves à vin intégrées, pensée pour recevoir à grande échelle. Ce niveau comprend également une chambre avec sa salle d’eau attenante.",
+        "L’étage supérieur distribue les espaces nuit. La suite principale se déploie comme un véritable espace privé comprenant une salle de bains ouverte en marbre avec baignoire îlot, douche à l’italienne et hammam privatif, prolongée par un vaste dressing sur mesure conçu comme une pièce indépendante. Trois chambres supplémentaires, chacune disposant de leur propre salle d’eau, complètent ce niveau.",
+        "Les terrasses prolongent les espaces de réception et offrent un extérieur structuré en cœur de ville.",
+        "La résidence propose des prestations de standing incluant concierge, sécurité 24/7 et salle de fitness réservée aux résidents. Un système de géothermie assure le chauffage en hiver et un rafraîchissement en été.",
+        "Situé à cinq minutes à pied du lac et à sept minutes de la gare Cornavin, ce bien offre un équilibre rare entre sécurité, mobilité internationale et architecture contemporaine."
+      ],
+      "cles": [
+        "492 m²",
+        "5",
+        "5",
+        "2"
+      ],
+      "details": [
+        [
+          "Type",
+          "Duplex en attique"
+        ],
+        [
+          "Référence",
+          "683A-MORY"
+        ],
+        [
+          "Étage",
+          "8"
+        ],
+        [
+          "Pièces",
+          "10"
+        ],
+        [
+          "Chambres",
+          "5"
+        ],
+        [
+          "Parkings intérieurs",
+          "2"
+        ],
+        [
+          "Parkings extérieurs",
+          "0"
+        ],
+        [
+          "Surface habitable",
+          "492 m²"
+        ],
+        [
+          "Chauffage",
+          "Pompe à chaleur"
+        ],
+        [
+          "Distribution du chauffage",
+          "Chauffage au sol"
+        ],
+        [
+          "Bien de luxe",
+          "Oui"
+        ],
+        [
+          "Vue dégagée",
+          "Oui"
+        ],
+        [
+          "Année de construction",
+          "2015"
+        ],
+        [
+          "Salles de bains",
+          "5"
+        ]
+      ],
+      "equipements": [
+        "gym",
+        "elevator",
+        "kitchen",
+        "air-conditioner",
+        "lockpad",
+        "security-cameras"
+      ],
+      "carte": "geneve-penthouse-card.jpg",
+      "photos": [
+        [
+          "geneve-penthouse-01.jpg",
+          "Le salon en double hauteur"
+        ],
+        [
+          "geneve-penthouse-03.jpg",
+          "Le séjour et l'escalier"
+        ],
+        [
+          "geneve-penthouse-04.jpg",
+          "L'espace de réception à double hauteur"
+        ],
+        [
+          "geneve-penthouse-05.jpg",
+          "La salle à manger et sa table monumentale"
+        ],
+        [
+          "geneve-penthouse-06.jpg",
+          "L'îlot de cuisine en marbre"
+        ],
+        [
+          "geneve-penthouse-07.jpg",
+          "La cuisine professionnelle"
+        ],
+        [
+          "geneve-penthouse-08.jpg",
+          "L'îlot et son plan en marbre"
+        ],
+        [
+          "geneve-penthouse-09.jpg",
+          "La mezzanine surplombant le séjour"
+        ],
+        [
+          "geneve-penthouse-10.jpg",
+          "Une chambre et sa vue sur la ville"
+        ],
+        [
+          "geneve-penthouse-11.jpg",
+          "Une chambre avec dressing"
+        ],
+        [
+          "geneve-penthouse-12.jpg",
+          "Une salle de bains en marbre"
+        ],
+        [
+          "geneve-penthouse-13.jpg",
+          "La salle de bains de la suite"
+        ],
+        [
+          "geneve-penthouse-14.jpg",
+          "Le dressing sur mesure"
+        ],
+        [
+          "geneve-penthouse-15.jpg",
+          "Une salle d'eau"
+        ],
+        [
+          "geneve-penthouse-16.jpg",
+          "La terrasse et ses jardinières"
+        ],
+        [
+          "geneve-penthouse-17.jpg",
+          "La terrasse repas"
+        ],
+        [
+          "geneve-penthouse-18.jpg",
+          "La terrasse ouverte sur le séjour"
+        ],
+        [
+          "geneve-penthouse-19.jpg",
+          "La terrasse d'angle"
+        ],
+        [
+          "geneve-penthouse-20.jpg",
+          "La terrasse et sa vue sur les toits"
+        ]
+      ],
+      "prix": "CHF 17’000’000.-",
+      "courtier": "gregory-lyonnet",
+      "en": {
+        "titre": "Duplex penthouse on the right bank",
+        "adresse": "1201 Geneva",
+        "accroche": "Occupying the top floors of a secure contemporary residence with concierge and 24/7 surveillance, this 492 m² duplex penthouse offers a rare interior architecture in the heart of Geneva. Access is by private lift on each floor.",
+        "cles": [
+          "492 m²",
+          "5",
+          "5",
+          "2"
+        ],
+        "description": [
+          "The main level is arranged around a double-height reception space, structured by wide full-height picture windows and extended by a level terrace. The volumes are contemporary and balanced, defined by pared-back architectural lines and fine materials.",
+          "The professional kitchen is built around a monumental natural marble island and incorporates high-end equipment along with integrated wine cellars, designed for entertaining on a large scale. This level also comprises a bedroom with adjoining shower room.",
+          "The upper floor holds the sleeping quarters. The principal suite unfolds as a genuine private domain, comprising an open marble bathroom with freestanding bath, walk-in shower and private steam room, extended by a vast bespoke dressing room conceived as a separate room. Three further bedrooms, each with its own shower room, complete this level.",
+          "The terraces extend the reception rooms and provide structured outdoor space in the middle of the city.",
+          "The residence offers high-end services including a concierge, 24/7 security and a fitness room reserved for residents. A geothermal system provides heating in winter and cooling in summer.",
+          "Five minutes' walk from the lake and seven from Cornavin station, this property offers a rare balance of security, international mobility and contemporary architecture."
+        ],
+        "details": [
+          null,
+          "683A-MORY",
+          "8",
+          "10",
+          "5",
+          "2",
+          "0",
+          "492 m²",
+          null,
+          null,
+          null,
+          null,
+          "2015",
+          "5"
+        ],
+        "photos": [
+          "The double-height drawing room",
+          "The living room and the staircase",
+          "The double-height reception space",
+          "The dining room and its monumental table",
+          "The marble kitchen island",
+          "The professional kitchen",
+          "The island and its marble worktop",
+          "The mezzanine overlooking the living room",
+          "A bedroom and its view over the city",
+          "A bedroom with dressing room",
+          "A marble bathroom",
+          "The suite's bathroom",
+          "The bespoke dressing room",
+          "A shower room",
+          "The terrace and its planters",
+          "The dining terrace",
+          "The terrace opening onto the living room",
+          "The corner terrace",
+          "The terrace and its view over the rooftops"
+        ],
+        "prix": "CHF 17,000,000"
       },
       "archivee": true
     }
