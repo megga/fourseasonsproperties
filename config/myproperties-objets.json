@@ -324,6 +324,18 @@
         "amorce": "Properties in",
         "resume": "Four Seasons Properties lists two properties in Bellevue. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
+    },
+    {
+      "chemin": "property-location/collonge-bellerive.html",
+      "champ": "localite_slug",
+      "valeur": "collonge-bellerive",
+      "nom": "Collonge-Bellerive",
+      "amorce": "Biens à",
+      "en": {
+        "nom": "Collonge-Bellerive",
+        "amorce": "Properties in",
+        "resume": "Four Seasons Properties lists no properties in Collonge-Bellerive. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+      }
     }
   ],
   "annonces": [
@@ -58604,6 +58616,87 @@
             "main",
             "main",
             "auto",
+            "main"
+          ]
+        }
+      }
+    },
+    {
+      "slug": "collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman",
+      "titre": "Maison familiale avec jardin près du lac Léman",
+      "localite": "Collonge-Bellerive",
+      "adresse": "Collonge-Bellerive",
+      "categorie": "Maison individuelle",
+      "prix": "CHF 7’400.-/mois",
+      "reference": "22FH-PN7U",
+      "accroche": "Maison familiale de quatre chambres et son jardin clos, à une minute à pied de la plage de la Savonnière, à Collonge-Bellerive.",
+      "description": [
+        "Cette maison individuelle est à louer à Collonge-Bellerive, dans un cadre résidentiel verdoyant et privilégié sur la rive gauche. La plage de la Savonnière et le lac Léman sont à 1 minute à pied.",
+        "Le grand séjour avec cheminée et la salle à manger lumineuse s'ouvrent sur la terrasse et le jardin par de grandes portes-fenêtres cintrées. La cuisine moderne est entièrement équipée. Les étages offrent une vue sur le lac Léman et le Jura.",
+        "La maison compte 4 très grandes chambres avec parquet et armoires encastrées. Sous les combles, un grand studio/chambre avec vue sur le lac dispose de sa propre salle de douche et de ses WC.",
+        "À l'extérieur, une grande terrasse prolonge la maison, avec un magnifique jardin plat, arboré et clôturé. Le stationnement est privé : couvert pour 2 à 3 voitures, avec une grande cour pour 3 à 4 voitures supplémentaires et un portail électrique sécurisé.",
+        "L'essentiel en un coup d'œil : - 2 salles de bains avec baignoire, 1 salle de douche supplémentaire et 2 WC séparés - Buanderie avec lave-linge et sèche-linge - Chauffage par pompe à chaleur - Reprise de bail : entrée possible le 1er ou le 15 février 2027, reprise du bail pour une durée restante de 3 ans"
+      ],
+      "cles": [
+        "—",
+        "4",
+        "—",
+        "—"
+      ],
+      "details": [
+        [
+          "Type",
+          "Maison individuelle"
+        ],
+        [
+          "Chambres",
+          "4"
+        ]
+      ],
+      "equipements": [
+        "chimney",
+        "garden"
+      ],
+      "carte": "",
+      "photos": [],
+      "documents": [],
+      "localite_slug": "collonge-bellerive",
+      "categorie_slug": "villas",
+      "transaction": "location",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-16T14:06:12.082Z",
+      "en": {
+        "titre": "Family house with garden near Lake Geneva",
+        "adresse": "Collonge-Bellerive",
+        "accroche": "Four-bedroom family house with its fenced garden, one minute on foot from the Savonnière beach, in Collonge-Bellerive.",
+        "cles": [
+          "—",
+          "4",
+          "—",
+          "—"
+        ],
+        "description": [
+          "This detached house is for rent in Collonge-Bellerive, in a green and privileged residential setting on the left bank. The Savonnière beach and Lake Geneva are 1 minute away on foot.",
+          "The large living room with fireplace and the bright dining room open onto the terrace and the garden through large arched French doors. The modern kitchen is fully equipped. The upper floors offer a view of Lake Geneva and the Jura.",
+          "The house has 4 very large bedrooms with parquet flooring and built-in wardrobes. Under the roof, a large studio/bedroom with a lake view has its own shower room and WC.",
+          "Outside, a large terrace extends the house, with a magnificent flat, tree-lined and fenced garden. Parking is private: covered for 2 to 3 cars, with a large courtyard for 3 to 4 additional cars and a secure electric gate.",
+          "The essentials at a glance: - 2 bathrooms with bathtub, 1 additional shower room and 2 separate WCs - Laundry room with washing machine and dryer - Heat pump heating - Lease takeover: entry possible on 1 or 15 February 2027, takeover of the lease for a remaining term of 3 years"
+        ],
+        "details": [
+          null,
+          "4"
+        ],
+        "photos": [],
+        "documents": [],
+        "prix": "CHF 7,400 / month",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main",
+            "main",
+            "main",
+            "main",
             "main"
           ]
         }
