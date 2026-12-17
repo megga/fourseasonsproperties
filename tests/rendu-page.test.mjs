@@ -132,8 +132,9 @@ cas("commeBeautifulSoup : entités et script", commeBeautifulSoup('<p title="a &
 // Les cas piégés : un lien vers l'ancien domaine, le logo commun, un chemin entre guillemets, un fichier du gabarit,
 // dans une description et une légende. L'annonce est une vraie annonce (l'en-tête de sa page vient du gabarit), dont
 // seuls la description et les légendes changent. Python et le rendu doivent sortir la même page.
-const PYTHON = process.env.PYTHON || (fs.existsSync(path.join(RACINE, ".venv", "bin", "python")) ? path.join(RACINE, ".venv", "bin", "python") : "python3");
+const PYTHON = process.env.PYTHON || "python3";
 const garde = await import("./rendu-identique.test.mjs");
+garde.exigerBs4(PYTHON);
 const reglages = garde.reglagesPython();
 const objets = garde.objetsDonnee();
 const tauxConfig = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-taux.json"), "utf8"));

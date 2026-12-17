@@ -23,6 +23,21 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 export const SITES = ["geneve", "marbella", "dubai"];
 
+/**
+ * Arrête le test, code 1 et message clair, si l'interpréteur n'a pas beautifulsoup4 4.15.0 :
+ * la référence Python en a besoin, et un test qui en dépend ne se saute jamais en silence.
+ */
+export function exigerBs4(python = process.env.PYTHON || "python3") {
+  try {
+    execFileSync(python, ["-c", "import bs4, sys; sys.exit(0 if bs4.__version__ == '4.15.0' else 'beautifulsoup4 ' + bs4.__version__ + ' au lieu de 4.15.0')"], { stdio: "pipe" });
+  } catch (e) {
+    const cause = String(e.stderr || e.message).trim().split("\n").pop();
+    console.error(`${python} n'a pas beautifulsoup4 4.15.0 (${cause}).`);
+    console.error(`Installez-le : ${python} -m pip install "beautifulsoup4==4.15.0", ou donnez un autre interpréteur par PYTHON.`);
+    process.exit(1);
+  }
+}
+
 let dossier = null;
 
 // Le dossier de la référence, fabriqué à la première demande.
@@ -271,6 +286,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const echecs = [];
   const cas = (nom, ok) => { if (ok) reussis++; else echecs.push(nom); };
 
+  exigerBs4();
   const racine = dossierOracle();
   for (const site of SITES) {
     const base = path.join(racine, site);
