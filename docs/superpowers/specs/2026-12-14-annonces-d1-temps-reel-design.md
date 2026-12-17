@@ -1,6 +1,6 @@
 # Les annonces dans D1, les sites à jour en une seconde
 
-Design du 14.12.2026, voie B retenue par Julien le même jour. Corrigé le 17.12.2026 : l'export vers Git est espacé, pour que les gestes de Grégory ne relancent plus GitHub Actions un par un (section 3).
+Design du 14.12.2026, voie B retenue par Julien le même jour. Corrigé le 17.12.2026 : l'export vers Git est espacé, pour que les gestes de Grégory ne relancent plus GitHub Actions un par un (section 3), et les photos sont corrigées à la volée comme les champs (section 4 bis).
 
 ## Pourquoi
 
@@ -12,6 +12,7 @@ Ce délai vient de l'architecture. Les annonces vivent dans `config/myproperties
 
 - Un changement des champs courants d'une annonce est visible sur les trois sites, en français et en anglais, moins de 5 secondes après l'enregistrement : prix, chiffres clés (surface, chambres, salles de bains, parkings), titre, adresse, accroche, détails, description.
 - Une annonce masquée disparaît déjà des trois sites en 10 secondes : le cadenas écrit `acces/caches.json` dans R2, puis le worker retire la carte (`sansBiensCaches`) et rend 404 pour la fiche. Ce chemin reste tel quel, et ce design n'en ajoute pas un second.
+- Les photos d'un bien suivent le même chemin, en moins de 5 secondes : une photo ajoutée ou retirée, l'ordre, la couverture, les légendes (section 4 bis). Ce sont les gestes les plus fréquents de Grégory : 203 de ses 304 enregistrements du 06.12 au 16.12.2026.
 - D1 devient la source des annonces pour la gestion et pour Alix.
 - Les pages restent fabriquées par les 17 scripts Python, avec leurs contrôles (`verifie.py`, audits de traduction, accessibilité, référencement).
 - L'historique des annonces se garde : qui a changé quoi, et quand.
@@ -19,7 +20,7 @@ Ce délai vient de l'architecture. Les annonces vivent dans `config/myproperties
 
 ## Non-objectifs
 
-- Un nouveau bien, une photo ajoutée ou retirée, un changement de quartier, de catégorie ou de destination, ou une nouvelle plaquette PDF. Ces changements passent par la reconstruction. Julien avait accepté 2 à 3 minutes ; avec l'export espacé, il faut compter 8 à 9 minutes (section 3, à valider).
+- Un nouveau bien, un changement de quartier, de catégorie ou de destination, un document, une vidéo, ou une nouvelle plaquette PDF. Ces changements passent par la reconstruction. Julien avait accepté 2 à 3 minutes ; avec l'export espacé, il faut compter 8 à 9 minutes (section 3, à valider).
 - Les balises pour les moteurs (`<title>`, `meta description`, Open Graph, JSON-LD). Pour un changement courant, elles attendent l'export de la nuit (section 3) ; pour un changement de structure, la reconstruction qui le suit.
 - La réécriture des 17 scripts en JavaScript (c'était la voie A, écartée).
 
@@ -49,8 +50,9 @@ Ce délai vient de l'architecture. Les annonces vivent dans `config/myproperties
 | | A. Tout fabriqué par le worker | B. D1 source, pages statiques corrigées à la volée (retenue) |
 |---|---|---|
 | Délai, champs courants | 1 s | 1 s |
-| Délai, nouveau bien ou photo | 1 s | 8 à 9 min (export espacé) |
-| Déploiements GitHub Actions dus à Grégory | aucun | environ 1 sur 8 (37 au lieu de 304 du 06.12 au 16.12.2026), plus un la nuit |
+| Délai, photos | 1 s | 1 s (section 4 bis) |
+| Délai, nouveau bien, document, vidéo | 1 s | 8 à 9 min (export espacé) |
+| Déploiements GitHub Actions dus à Grégory | aucun | environ 1 sur 11 (27 au lieu de 304 du 06.12 au 16.12.2026), plus un la nuit |
 | Travail | Réécrire les 17 scripts en JS, plusieurs semaines | Une couche D1 dans `depot.mjs`, un export vers Git, une correction à la volée dans le worker |
 | Contrôles existants | À refaire | Gardés |
 | Risque principal | Régressions de rendu, de référencement et de traduction | Un écart entre le rendu à la volée et le rendu Python |
@@ -79,15 +81,15 @@ Une base à part, `fsp-annonces`, liée sous le nom `ANNONCES` aux trois projets
 
 Dans la première version de ce design, chaque enregistrement lançait aussitôt un export, donc un commit, donc une reconstruction. Le site aurait été plus rapide, mais GitHub Actions aurait tourné autant qu'aujourd'hui. L'export part désormais à deux moments seulement.
 
-Un changement courant n'a pas besoin de reconstruction : le worker le montre déjà (section 4). Un changement courant ne touche que les champs corrigés à la volée : prix, chiffres clés, titre, adresse, accroche, détails, description, et leur version anglaise. Il attend l'export de la nuit, qui ne sert qu'à garder Git à jour et à rafraîchir les balises pour les moteurs.
+Un changement courant n'a pas besoin de reconstruction : le worker le montre déjà (sections 4 et 4 bis). Un changement courant ne touche que ce qui est corrigé à la volée : prix, chiffres clés, titre, adresse, accroche, détails, description, leur version anglaise, et les photos (`photos`, `en.photos`, `carte`). Il attend l'export de la nuit, qui ne sert qu'à garder Git à jour et à rafraîchir les balises pour les moteurs.
 
-Un changement de structure en a besoin. C'est tout le reste : un nouveau bien, une photo ajoutée, retirée ou déplacée, une nouvelle couverture, un document, une vidéo, un bien supprimé, passé en privé ou rendu public, un changement de quartier, de catégorie ou de destination. Il part 5 minutes après le dernier changement de structure. Grégory travaille par rafales : il retire une photo, en remet une autre en ordre, ajoute un document. Les 5 minutes les regroupent en un seul export.
+Un changement de structure en a besoin. C'est tout le reste : un nouveau bien, un document, une vidéo, un bien archivé, supprimé, passé en privé ou rendu public, un changement de quartier, de catégorie ou de destination. Il part 5 minutes après le dernier changement de structure. Grégory et Alix travaillent par rafales : un bien créé, puis ses documents. Les 5 minutes les regroupent en un seul export.
 
-Mesure sur ses 304 enregistrements du 06.12 au 16.12.2026 : 259 sont des changements de structure, 45 des modifications de champs. Avec 5 minutes d'attente, les 259 donnent 37 exports. Avec 10 minutes, 30. Ces 37 exports, et un par nuit au plus, remplacent les 304 déploiements, environ 85 % de minutes en moins.
+Mesure sur les 304 enregistrements de Grégory et d'Alix du 06.12 au 16.12.2026 : 203 touchent les photos, 45 les champs d'une annonce, 56 sont des changements de structure (28 documents, 21 biens créés, dont 20 par Alix, 4 vidéos, 2 archivages, 1 anglais retraduit). Avec 5 minutes d'attente, les 56 donnent 27 exports. Ces 27 exports, et un par nuit au plus, remplacent les 304 déploiements, environ 88 % de minutes en moins. Sans les photos à la volée, il en restait 37.
 
-- `modifierDepot` classe chaque écriture. Il compare l'ancienne et la nouvelle annonce : si seuls les champs courants ont changé, l'écriture est courante, sinon elle est de structure. Une écriture sur un autre fichier (`pages.json`, `articles.json`, `chassis.json`, `photos-r2.txt`) est de structure. Il pose dans `export` la clé `structure_derniere` (l'heure de la dernière écriture de structure) et `a_exporter` (vrai dès qu'une écriture n'est pas encore exportée).
+- `modifierDepot` classe chaque écriture. Il compare l'ancienne et la nouvelle annonce : si seuls les champs courants et les photos ont changé, l'écriture est courante, sinon elle est de structure. Une photo dont le nom ne commence pas par le slug du bien rend l'écriture de structure (section 4 bis, les portes). Une écriture sur un autre fichier (`pages.json`, `articles.json`, `chassis.json`, `photos-r2.txt`) est de structure. Il pose dans `export` la clé `structure_derniere` (l'heure de la dernière écriture de structure) et `a_exporter` (vrai dès qu'une écriture n'est pas encore exportée).
 - Un petit Worker à part, `fsp-export`, lié à la même base `ANNONCES`, tourne chaque minute (Cron Trigger). Il exporte si une écriture de structure attend et que `structure_derniere` date de plus de 5 minutes. Chaque nuit à 3 h, heure de Genève, il exporte ce qui attend encore, même courant. Le reste du temps, il ne fait rien : une lecture D1 par minute.
-- L'export écrit toujours l'état complet de D1, par le chemin d'aujourd'hui (`ecrire`), sous l'auteur du dernier enregistrement et un message qui liste les gestes regroupés (« 3 photos retirées, 1 document ajouté sur l'annonce … »). La chaîne de la PR #215 refait alors les pages. Le bot recommite « Pages régénérées » et déplace la branche : l'export repart de la tête du moment et réessaie, sans conflit puisqu'il ne touche que `config/`.
+- L'export écrit toujours l'état complet de D1, par le chemin d'aujourd'hui (`ecrire`), sous l'auteur du dernier enregistrement et un message qui liste les gestes regroupés (« 3 photos retirées, photos remises en ordre, 1 document ajouté sur l'annonce … »). La chaîne de la PR #215 refait alors les pages. Le bot recommite « Pages régénérées » et déplace la branche : l'export repart de la tête du moment et réessaie, sans conflit puisqu'il ne touche que `config/`.
 - Un export manqué se rattrape au suivant. S'il échoue, `export.etat` le note avec l'heure, et `fsp-export` réessaie la minute suivante.
 - Le `modifie` le plus récent exporté s'écrit dans le fichier, sous une clé `export_modifie` à la racine de l'objet. Les scripts Python le recopient dans chaque page, `<meta name="fsp-donnees" content="<modifie>">`. Le worker corrige donc, jusqu'à la nuit, tous les changements courants de la journée ; le surcoût reste celui d'un `HTMLRewriter` sur quelques zones.
 - Une route réservée à l'administrateur, `POST /api/gestion/export`, lance l'export tout de suite. Elle sert avant un retour à `ANNONCES_SOURCE=git` (section 6), pour que Git ne perde aucun changement de la journée.
@@ -114,6 +116,25 @@ Pour chaque page HTML servie, le worker :
 4. Le masquage et les biens privés ne changent pas : ils restent au cadenas (`acces/caches.json`) et à `BIENS_PROTEGES`. Passer un bien en privé, ou le rendre public, est un changement de structure, qui attend la reconstruction. Le cadenas retire sa carte en 10 secondes, comme aujourd'hui.
 
 Le rendu JavaScript vit dans un module partagé, `rendu-vif.mjs`. Il reprend exactement ce que font les scripts Python sur ces zones : typographie, nombres, choix des chiffres de la carte, version anglaise depuis `en`.
+
+### 4 bis. Les photos à la volée
+
+Ajouter, retirer ou remettre en ordre des photos, ou changer la couverture, fait 203 des 304 enregistrements de Grégory et d'Alix du 06.12 au 16.12.2026. Les fichiers sont déjà en ligne dès l'envoi : la gestion les range dans R2, et le worker sert `/images/<fichier>` depuis R2 quand le déploiement ne l'a pas (`fichier()`, `_worker.js`). Seules les pages les citent encore dans l'ancien état, et le worker peut les corriger comme un prix.
+
+Les zones photo, posées par les scripts avec `data-bien` et `data-vif` :
+
+- Sur la carte de la grille (`myproperties-site-marbella.py`, `carte()`) : l'image du visuel, `carte` sinon la première photo, avec son `alt`.
+- Sur la fiche (`myproperties_marbella_fiche.py`) : la grande photo (`fm-une`), la vignette de l'accès à la galerie, l'aperçu de la vidéo et son affiche (deuxième photo), les six premières photos de la galerie, le bouton « Voir les n photos » (« View n photos » en anglais) et sa présence au-delà de six, la liste complète de la visionneuse (`<script id="fm-photos">`), et la photo du récapitulatif (celle du milieu, `photos[len // 2]`).
+- Les plans, séparés des photos par leur nom (`<slug>-plan…`, `separe()`), avec leur nom d'étage tiré de la légende (`etage()`).
+- Les légendes françaises (`photos[i][1]`) et anglaises (`en.photos`) dans les `alt`, page par page.
+
+`rendu-vif.mjs` reprend ces règles telles quelles : la séparation des plans, le choix de la deuxième photo et de celle du milieu, l'échappement du JSON de la visionneuse (`</` devient `<\/`). La garde de la section 5 compare aussi ces zones, sur les 205 annonces.
+
+Les portes. Sous le verrou d'un site ou pour un accès nominatif, le worker décide qu'une photo appartient à un bien par le manifeste fabriqué au déploiement (`biens_par_photo()`) ou, à défaut, par son nom (`biensDuFichier`). Une photo ajoutée depuis la dernière reconstruction n'est pas au manifeste : elle passe par son nom, que la gestion et Alix font toujours commencer par le slug du bien. Une photo dont le nom ne suit pas cette règle ne se corrige pas à la volée : l'écriture compte comme changement de structure, et la photo attend l'export. Un bien privé ou masqué ne se corrige jamais à la volée, comme pour les champs.
+
+Ce qui attend la reconstruction : l'image Open Graph et le JSON-LD (les balises pour les moteurs), le manifeste lui-même, et la liste `config/myproperties-photos-r2.txt`.
+
+Le surcoût. La liste de la visionneuse compte jusqu'à 64 photos : la réécrire tient dans le même passage d'`HTMLRewriter`, sans requête de plus que celle de la section 4.
 
 ### 5. La garde du rendu identique
 
@@ -142,6 +163,7 @@ Le travail commence une fois la PR #215 fusionnée : l'export s'appuie sur sa ch
 - L'export espacé : les changements de structure partent 5 minutes après le dernier, donc 8 à 9 minutes avant d'être en ligne, au lieu des 2 à 3 acceptées le 14.12.
 - Les balises pour les moteurs d'un changement courant attendent la nuit.
 - Un Worker à part, `fsp-export`, pour la tâche planifiée.
+- Les photos corrigées à la volée (section 4 bis), donc une garde du rendu plus large : la galerie, la visionneuse et les plans s'ajoutent aux champs. C'est plus de travail à l'étape 2, pour le geste le plus fréquent de Grégory.
 
 ## Mes choix, à corriger si besoin
 
