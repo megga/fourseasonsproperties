@@ -1,6 +1,8 @@
-// L'écran « Fiches PDF » (étape 5 du plan de la fiche PDF) dans un vrai navigateur (Playwright, Chromium), sur
-// ordinateur puis sur un iPhone simulé : la liste, l'ouverture d'une fiche, un geste, Enregistrer, le conflit (le verrou
-// qui repart seul, puis la fiche changée entre-temps), la suppression et son Annuler, Nouvelle fiche. Le vrai worker
+// L'écran « Fiches PDF » (étapes 5 et 6 du plan de la fiche PDF) dans un vrai navigateur (Playwright, Chromium), sur
+// ordinateur puis sur un iPhone simulé : la liste, l'ouverture d'une fiche, l'écriture comme dans Word (taper, Entrée,
+// Retour arrière, Cmd+A, Cmd+Z, Titre, Texte, Puces, coller depuis Mail, Word et TextEdit), les rubriques (choisir,
+// retirer, couper, coller, glisser), Enregistrer, le conflit (le verrou qui repart seul, puis la fiche changée
+// entre-temps), la suppression et son Annuler, Nouvelle fiche. Le vrai worker
 // sert la page, avec la fausse API GitHub et le faux R2 (tests/gestion-faux.mjs) ; la porte du socle est simulée :
 // elle compose l'aperçu (la carte des pages) et rend un PDF de sa forme.
 //
@@ -203,43 +205,155 @@ try {
   await att(700);
   await capture(page, "fiches-editeur");
 
-  // Un geste : écrire dans la page.
-  const premier = page.locator("#page-2 .fp-b[data-cible]:has(.fp-tp)").first();
-  await premier.click();
-  await page.waitForSelector("#ed-texte");
-  cas("écrire : un clic sur un paragraphe l'ouvre à l'écriture, dans la page", await page.evaluate(() => document.activeElement.id === "ed-texte" && !!document.querySelector("#page-2 #ed-texte")));
-  cas("écrire : la barre « Couper ici » est posée près du bloc", await page.locator("#fp-barre").isVisible());
-  await page.keyboard.press("End");
-  await page.keyboard.press("Meta+ArrowDown");
-  await page.keyboard.type(" Ajout de l’essai.");
-  await page.mouse.click(700, 140);
-  await page.waitForFunction(() => FICHES.ed.edite == null);
-  cas("écrire : cliquer à côté garde le texte", await page.evaluate(() => FICHES.ed.doc.some((b) => b.k === "p" && b.t.endsWith("Ajout de l’essai."))));
-  cas("écrire : Annuler s'allume", await page.waitForFunction(() => !document.querySelector('[data-a="fp-annuler"]').disabled, null, { timeout: 3000 }).then(() => true, () => false));
-  await page.click('[data-a="fp-annuler"]');
-  cas("Annuler : le texte d'avant revient", await page.evaluate(() => !FICHES.ed.doc.some((b) => b.t && b.t.endsWith("Ajout de l’essai."))));
-  await page.click('[data-a="fp-retablir"]');
-  cas("Rétablir : le texte revient", await page.evaluate(() => FICHES.ed.doc.some((b) => b.t && b.t.endsWith("Ajout de l’essai."))));
-  const local = () => page.evaluate((s) => { const k = Object.keys(localStorage).find((x) => x.startsWith("fsp-brouillon:") && x.endsWith(`:fiche:${s}:fr`)); return k ? { k, v: JSON.parse(localStorage.getItem(k)) } : null; }, SLUG);
-  const l1 = await local();
-  cas("le brouillon local garde la saisie, rangé au nom du courtier avec sa date", !!l1 && /^fsp-brouillon:gregory-lyonnet:fiche:/.test(l1.k) && Date.now() - l1.v.t < 60000);
+  // Écrire comme dans Word : une seule zone de texte, de la page 2 au contact.
+  const PARAS = cible.description.filter((x) => typeof x === "string").map((t) => t.replace(/\s+/g, " ").trim());
+  const [P1, P2] = [PARAS[1].slice(0, 24), PARAS[2].slice(0, 24)];
+  const doc = () => page.evaluate(() => FICHES.ed.doc.filter((b) => b.k !== "titreFiche").map((b) => ({ k: b.k, t: b.t || "" })));
+  const bloc = async (debut) => (await doc()).find((b) => b.t.startsWith(debut));
+  // Le curseur posé dans un paragraphe, comme d'un clic : à sa fin, ou à un rang.
+  const curseur = (p, debut, o = "fin") => p.evaluate(([d, o]) => {
+    const h = document.getElementById("fp-hote"), el = [...h.querySelectorAll("[data-bid]")].find((e) => e.textContent.startsWith(d));
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), r = document.createRange();
+    let n = w.nextNode(), der = n;
+    if (o === "fin") { while (n) { der = n; n = w.nextNode(); } r.setStart(der, der.data.length); } else r.setStart(n, o);
+    r.collapse(true);
+    h.focus();
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  }, [debut, o]);
+  const coller = (p, html, txt) => p.evaluate(([html, txt]) => {
+    const dt = new DataTransfer();
+    if (html) dt.setData("text/html", html);
+    dt.setData("text/plain", txt);
+    document.getElementById("fp-hote").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, [html, txt]);
+  const attendre = (p, f, arg) => p.waitForFunction(f, arg, { timeout: 5000 }).then(() => true, () => false);
 
-  if (process.env.CAPTURES) {
-    await page.locator("#page-2 .fp-b[data-cible]:has(.fp-tp)").first().hover();
-    await att(300);
-    await capture(page, "fiches-survol-bloc");
-  }
-  // Un bloc choisi, puis transformé depuis le panneau.
-  await page.locator("#page-2 .fp-b[data-cible]:has(.fp-tp)").nth(1).click();
-  await page.waitForSelector("#ed-texte");
-  await page.click('.fp-forme[data-v="titre"]');
-  cas("Forme : un paragraphe devient un intertitre", await page.locator("#page-2 .fp-th").count() >= 1);
-  cas("« Mise en page… » : les pages d'avant pâlissent", await page.evaluate(() => document.querySelector("#fp-pages").classList.contains("fp-pale")
-    && /Mise en page/.test(document.querySelector(".fp-statut-place").textContent)));
-  await att(500);
-  cas("…à l'opacité de la maquette (0,45)", await page.evaluate(() => getComputedStyle(document.querySelector("#page-2")).opacity === "0.45"));
+  cas("écrire : une seule zone, du premier paragraphe au contact", await page.evaluate(() => {
+    const h = document.getElementById("fp-hote");
+    return !!h && h.isContentEditable && document.querySelectorAll('[contenteditable="true"]').length === 1 && h.closest("#page-2, .fp-pages")
+      && h.querySelectorAll(".fp-x-p").length >= 3 && !!document.querySelector("#fp-contact");
+  }));
+  cas("écrire : la barre Titre, Texte, Puces au-dessus des pages, éteinte sans curseur", (await page.locator('#fp-ruban [data-a="fp-forme"]').allTextContents()).join("|") === "Titre|Texte|Puces"
+    && await page.isDisabled('#fp-ruban [data-v="titre"]'));
+  await curseur(page, P1);
+  await page.keyboard.type(" Ajout de l’essai.");
+  cas("écrire : le texte tapé entre dans le paragraphe", (await bloc(P1))?.t.endsWith(" Ajout de l’essai."));
+  cas("écrire : Texte s'allume, Annuler aussi", await attendre(page, () => document.querySelector('#fp-ruban [data-v="p"]').getAttribute("aria-pressed") === "true"
+    && !document.querySelector('[data-a="fp-annuler"]').disabled));
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Nouveau paragraphe.");
+  const apres = await doc(), iA = apres.findIndex((b) => b.t.startsWith(P1));
+  cas("Entrée : un nouveau paragraphe sous le curseur", apres[iA + 1]?.k === "p" && apres[iA + 1]?.t === "Nouveau paragraphe.");
+  await curseur(page, "Nouveau paragraphe.", 0);
+  await page.keyboard.press("Backspace");
+  cas("Retour arrière en tête : les deux paragraphes se rejoignent", (await bloc(P1))?.t.endsWith("Ajout de l’essai.Nouveau paragraphe."));
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z : ils se séparent de nouveau", (await bloc(P1))?.t.endsWith("Ajout de l’essai.") && !!(await bloc("Nouveau paragraphe.")));
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z : le paragraphe tapé s'en va", !(await bloc("Nouveau paragraphe.")) && (await bloc(P1))?.t.endsWith("Ajout de l’essai."));
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z : puis la ligne ouverte par Entrée", await (async () => { const d = await doc(), i = d.findIndex((b) => b.t.startsWith(P1)); return d[i + 1]?.t !== ""; })());
+  const local = () => page.evaluate((s) => { const k = Object.keys(localStorage).find((x) => x.startsWith("fsp-brouillon:") && x.endsWith(`:fiche:${s}:fr`)); return k ? { k, v: JSON.parse(localStorage.getItem(k)) } : null; }, SLUG);
+  await page.evaluate(() => dispatchEvent(new Event("pagehide")));
+  const l1 = await local();
+  cas("le brouillon local garde la saisie, rangé au nom du courtier avec sa date", !!l1 && /^fsp-brouillon:gregory-lyonnet:fiche:/.test(l1.k) && Date.now() - l1.v.t < 60000
+    && JSON.stringify(l1.v.fiche.description).includes("Ajout de l’essai."));
+
+  // Tout choisir, tout effacer, tout revenir.
+  const nTextes = (await doc()).filter((b) => b.t).length;
+  await curseur(page, P2, 3);
+  await page.keyboard.press("ControlOrMeta+a");
+  cas("Cmd+A : tout le texte choisi, les rubriques avec", await attendre(page, () => getSelection().toString().length > 200
+    && document.querySelectorAll(".fp-ile.fp-ile-dans").length === document.querySelectorAll(".fp-ile").length));
+  await page.keyboard.press("Backspace");
+  cas("effacer : plus aucun texte ni rubrique, « Texte effacé. » avec Annuler", await toast(page, "Texte effacé.") && (await doc()).every((b) => !b.t)
+    && await page.locator(".fp-ile").count() === 0 && await page.locator("#toast .toast-action").count() === 1);
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z : tout revient, les rubriques aussi", (await doc()).filter((b) => b.t).length === nTextes && await page.locator(".fp-ile").count() >= 1);
+
+  // Titre, Texte, Puces : le paragraphe du curseur change de forme ; la page se recompose.
+  await curseur(page, P2, 0);
+  await page.click('#fp-ruban [data-v="titre"]');
+  cas("Titre : le paragraphe devient un intertitre, le bouton allumé", (await bloc(P2))?.k === "titre" && await page.locator("#fp-hote .fp-x-titre").count() >= 1
+    && (await page.getAttribute('#fp-ruban [data-v="titre"]', "aria-pressed")) === "true");
+  cas("le curseur reste dans le texte", await page.evaluate(() => document.activeElement.id === "fp-hote"));
+  cas("« Mise en page… » pendant la composition", /Mise en page/.test(await page.textContent(".fp-statut-place")));
+  await page.click('#fp-ruban [data-v="puce"]');
+  cas("Puces : il devient une puce", (await bloc(P2))?.k === "puce" && await page.locator("#fp-hote .fp-x-puce").count() >= 1);
+  await page.click('#fp-ruban [data-v="titre"]');
   await compose(page);
-  cas("la carte revenue : les pages reprennent leur ton", await page.evaluate(() => !document.querySelector("#fp-pages").classList.contains("fp-pale")));
+  cas("la carte revenue : « Mise en page… » s'en va", !/Mise en page/.test(await page.textContent(".fp-statut-place")));
+
+  // Coller depuis Mail, TextEdit, Word : titres, paragraphes, puces, sans gras.
+  const MAIL = '<h2 style="font-size:20px">Le quartier</h2><div style="font-size:14px">Le village de <strong>Collonge</strong> offre des commerces.</div><ul><li>École primaire</li><li>Bus 33 vers <b>Rive</b></li></ul><div>Genève en quinze minutes.</div>';
+  const WORD = '<html><head><style>p.MsoNormal{font-size:11.0pt}</style></head><body><p class=MsoTitle>Le jardin</p><p class=MsoNormal>Un jardin <b>arboré</b>.</p>'
+    + '<p class=MsoListParagraphCxSpFirst style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">·<span>&nbsp;&nbsp;</span></span>Piscine</p>'
+    + '<p class=MsoListParagraphCxSpLast style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">·<span>&nbsp;</span></span>Pool house</p></body></html>';
+  const TEXTEDIT = '<html><head><style type="text/css">p.p1 {font: 22.0px Helvetica} p.p2 {font: 13.0px Helvetica}</style></head><body><p class="p1"><b>Les écoles</b></p><p class="p2">Trois écoles à pied.</p></body></html>';
+  const colle = async (html, txt, n) => {
+    await curseur(page, P1);
+    await coller(page, html, txt);
+    const d = await doc(), i = d.findIndex((b) => b.t.startsWith(P1));
+    const ajout = d.slice(i + 1, i + 1 + n).map((b) => b.k + ":" + b.t);
+    await page.keyboard.press("ControlOrMeta+z");
+    return ajout.join("|");
+  };
+  cas("coller depuis Mail : intertitre, paragraphe, puces, sans gras", await colle(MAIL, "Le quartier\nLe village de Collonge offre des commerces.\nÉcole primaire\nBus 33 vers Rive\nGenève en quinze minutes.", 5)
+    === "titre:Le quartier|p:Le village de Collonge offre des commerces.|puce:École primaire|puce:Bus 33 vers Rive|p:Genève en quinze minutes.");
+  cas("coller depuis Word : le titre, les puces de Word, sans gras", await colle(WORD, "Le jardin\nUn jardin arboré.\n·  Piscine\n·  Pool house", 4)
+    === "titre:Le jardin|p:Un jardin arboré.|puce:Piscine|puce:Pool house");
+  cas("coller depuis TextEdit : le texte plus gros devient un intertitre", await colle(TEXTEDIT, "Les écoles\nTrois écoles à pied.", 2) === "titre:Les écoles|p:Trois écoles à pied.");
+  cas("coller du texte brut : un paragraphe par ligne vide, les tirets en puces", await colle("", "Premier.\n\nSecond\nsur deux lignes.\n\n- une puce\n- deux puces", 4)
+    === "p:Premier.|p:Second sur deux lignes.|puce:une puce|puce:deux puces");
+  cas("Cmd+Z après chaque collage : la fiche revient", !(await bloc("Le quartier")) && !(await bloc("Le jardin")) && !(await bloc("Premier.")));
+
+  // Une rubrique : la choisir, la retirer (Suppr), la couper et la coller ailleurs, la glisser par sa poignée.
+  const ordre = async () => (await doc()).map((b) => (b.k === "det" || b.k === "equip" ? b.k : b.t.slice(0, 24)));
+  const avecDetails = (cible.details || []).length > 0;
+  cas("le bien des essais a un tableau des détails", avecDetails);
+  await page.locator(".fp-ile-det").click();
+  cas("choisir une rubrique : un seul cadre bleu, sa barre à gauche (Déplacer, Retirer)", await page.evaluate(() => {
+    const i = document.querySelector(".fp-ile-det");
+    return i.classList.contains("fp-ile-sel") && document.activeElement === i && getComputedStyle(i).outlineStyle === "none"
+      && [...i.querySelectorAll(".fp-ile-barre button")].map((b) => b.getAttribute("aria-label")).join("|") === "Déplacer|Retirer"
+      && i.querySelector(".fp-ile-barre").getBoundingClientRect().right <= i.getBoundingClientRect().left;
+  }));
+  await page.keyboard.press("Delete");
+  cas("Suppr : « Tableau retiré. » avec Annuler", await toast(page, "Tableau retiré.") && await page.locator(".fp-ile-det").count() === 0
+    && await page.evaluate(() => FICHES.ed.info.details.length === 0));
+  await page.click("#toast .toast-action");
+  cas("Annuler : le tableau revient à sa place", await page.locator(".fp-ile-det").count() === 1 && await page.evaluate(() => FICHES.ed.info.details.length > 0));
+  await page.locator(".fp-ile-det").click();
+  const presse = await page.evaluate(() => {
+    const dt = new DataTransfer();
+    document.activeElement.dispatchEvent(new ClipboardEvent("cut", { clipboardData: dt, bubbles: true, cancelable: true }));
+    return { html: dt.getData("text/html"), txt: dt.getData("text/plain") };
+  });
+  cas("couper la rubrique : elle part, son texte dans le presse-papiers", await page.locator(".fp-ile-det").count() === 0 && presse.txt.includes(" : "));
+  await curseur(page, P1);
+  await coller(page, presse.html, presse.txt);
+  const o1 = await ordre();
+  cas("coller : le tableau revient sous le paragraphe du curseur", o1[o1.indexOf(P1) + 1] === "det" && await page.locator(".fp-ile-det").count() === 1);
+  await page.locator(".fp-ile-det").click();
+  const poignee = await page.locator('.fp-ile-det .fp-ile-barre [aria-label="Déplacer"]').boundingBox();
+  const vise = await page.locator("#fp-hote [data-bid]", { hasText: P2 }).first().boundingBox();
+  await page.mouse.move(poignee.x + poignee.width / 2, poignee.y + poignee.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(poignee.x + 40, vise.y + 3, { steps: 8 });
+  await page.mouse.move(poignee.x + 60, vise.y + 2, { steps: 4 });
+  await page.mouse.up();
+  const o2 = await ordre();
+  cas("glisser par la poignée : le tableau se pose contre le paragraphe visé", o2.indexOf("det") !== o1.indexOf("det") && Math.abs(o2.indexOf("det") - o2.indexOf(P2)) === 1);
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z : le tableau revient où il était", (await ordre()).join("|") === o1.join("|"));
+  await page.locator(".fp-ile-det").click();
+  await page.keyboard.press("Alt+ArrowDown");
+  cas("Alt+↓ : la rubrique descend d'un cran", (await ordre()).indexOf("det") === o1.indexOf("det") + 1);
+  await page.keyboard.press("Escape");
+  cas("Échap : retour au texte, plus de cadre", await page.evaluate(() => document.activeElement.id === "fp-hote" && !document.querySelector(".fp-ile-sel")));
+  await page.keyboard.press("ControlOrMeta+z");
+  await compose(page);
 
   // Enregistrer.
   await page.click('.fp-tete [data-a="fp-enregistrer"]');
@@ -247,37 +361,10 @@ try {
   const fr = annonce(SLUG).fiche?.fr;
   cas("Enregistrer : la fiche française rangée dans l'annonce, le texte avec", !!fr && JSON.stringify(fr.description || []).includes("Ajout de l’essai."));
   cas("Enregistrer : l'intertitre rangé", !!fr && (fr.description || []).some((x) => Array.isArray(x) && x[0] === "titre"));
+  cas("Enregistrer : le tableau rangé sous le paragraphe", !!fr && (() => { const d = fr.description, i = d.findIndex((x) => typeof x === "string" && x.startsWith(P1)); return Array.isArray(d[i + 1]) && d[i + 1][0] === "details"; })());
   cas("Enregistrer : la description du site ne bouge pas", JSON.stringify(annonce(SLUG).description) === JSON.stringify(cible.description));
   cas("Enregistrer : le bouton s'éteint", await page.isDisabled('.fp-tete [data-a="fp-enregistrer"]'));
-
-  // Le texte qu'on écrit encore compte : fermer l'onglet le garde dans le brouillon local.
-  await page.locator("#page-2 .fp-b[data-cible]:has(.fp-tp)").first().click();
-  await page.waitForSelector("#ed-texte");
-  await page.keyboard.press("Meta+ArrowDown");
-  await page.keyboard.type(" Encore en cours.");
   await page.evaluate(() => dispatchEvent(new Event("pagehide")));
-  const l2 = await local();
-  cas("texte en cours d'écriture : compté comme modifié et gardé à la fermeture", !!l2 && JSON.stringify(l2.v.fiche.description).includes("Encore en cours."));
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() => FICHES.ed.edite == null);
-  await page.evaluate(() => dispatchEvent(new Event("pagehide")));
-  cas("…et le texte abandonné (Échap) quitte le brouillon local", !(await local()));
-
-  // Le clavier : un bloc prend le focus et se choisit avec Entrée ; la tabulation passe de bloc en bloc.
-  const premierId = await page.locator("#page-2 .fp-b[tabindex]").first().getAttribute("id");
-  await page.focus("#" + premierId);
-  await page.keyboard.press("Enter");
-  await att(120);
-  cas("clavier : Entrée choisit le bloc, le focus reste dessus", await page.evaluate((id) => document.activeElement.id === id && document.getElementById(id).getAttribute("aria-pressed") === "true", premierId));
-  await page.keyboard.press("Tab");
-  cas("clavier : Tab va au bloc suivant, sans « + Nouvelle page » entre deux", await page.evaluate(() => document.activeElement.classList.contains("fp-b")));
-  await page.click('[data-a="fp-onglet"][data-v="ordre"]');
-  const ligneId = await page.locator("#fp-ordre .fp-ligne[tabindex]").nth(1).getAttribute("id");
-  await page.focus("#" + ligneId);
-  await page.keyboard.press(" ");
-  await att(120);
-  cas("clavier : Espace choisit une ligne d'Ordre de la fiche", await page.evaluate((id) => document.getElementById(id).getAttribute("aria-pressed") === "true" && document.activeElement.id === id, ligneId));
-  await page.click('[data-a="fp-onglet"][data-v="bloc"]');
   cas("Enregistrer : le brouillon local s'efface", !(await local()));
 
   // Le verrou a changé (un autre bien enregistré) mais pas la fiche : l'enregistrement repart seul.
@@ -288,19 +375,20 @@ try {
     f.titre = f.titre + " (fiche)";
     await fetch(`/api/gestion/annonces/${s}/fiche`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ langue: "fr", sha: r.sha, fiche: f }) });
   }, autre);
-  await page.locator("#page-2 .fp-b[data-cible]:has(.fp-tp)").first().click();
-  await page.click('[data-a="fp-saut"]');
+  await curseur(page, P2, 0);
+  await page.click('.fp-insp [data-a="fp-saut-page"]');
+  cas("Saut de page : la page suivante s'ouvre sur le paragraphe du curseur", await page.evaluate(() => FICHES.ed.doc.some((b) => b.k === "saut")));
   await page.click('.fp-tete [data-a="fp-enregistrer"]');
   cas("verrou changé, fiche inchangée : enregistré sans rien demander", await toast(page, "Enregistré.") && await page.locator("#voile:not([hidden]) .fp-fen").count() === 0
     && (annonce(SLUG).fiche.fr.description || []).some((x) => Array.isArray(x) && x[0] === "saut"));
-  cas("la nouvelle page se montre entre deux pages, avec Retirer", await page.locator(".fp-entre").count() >= 1 || await page.evaluate(() => FICHES.ed.doc.some((b) => b.k === "saut")));
+  await compose(page);
+  cas("la nouvelle page se montre entre deux pages, avec Retirer", await page.locator('.fp-entre [data-a="fp-saut-retirer"]').count() >= 1);
 
   // La fiche a changé entre-temps (Alix l'a enregistrée) alors que Greg garde un brouillon ; la relecture (30 s, ou le
   // retour sur l'onglet) la voit sans la poser : Enregistrer ouvre la fenêtre de conflit, jamais par-dessus.
-  await page.locator("#fp-pages .fp-b[data-cible]:has(.fp-tp)").last().click();
-  await page.waitForSelector("#ed-texte");
-  await page.click('[data-a="fp-retirer"]');
-  cas("Retirer de la fiche : « Bloc retiré de la fiche. » avec Annuler", await toast(page, "Bloc retiré de la fiche.") && await page.locator("#toast .toast-action").count() === 1);
+  await page.locator(".fp-ile-equip").click();
+  await page.click('.fp-ile-equip .fp-ile-barre [aria-label="Retirer"]');
+  cas("Retirer une rubrique : « Équipements retirés. » avec Annuler", await toast(page, "Équipements retirés.") && await page.locator("#toast .toast-action").count() === 1);
   await page.evaluate(async (s) => {
     const r = await (await fetch(`/api/gestion/annonces/${s}/fiche?langue=fr`)).json();
     const f = Object.fromEntries(["titre", "accroche", "description", "details", "equipements", "photos"].map((k) => [k, r.fiche[k]]));
@@ -470,6 +558,8 @@ try {
 
   console.log("iPhone");
   const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  // Safari sur iPhone : la page le reconnaît à navigator.platform.
+  await contexte.addInitScript(() => Object.defineProperty(Navigator.prototype, "platform", { get: () => "iPhone" }));
   const tel = await contexte.newPage();
   await connecter(tel);
   await tel.tap('#bas [data-a="plus"]');
@@ -488,28 +578,38 @@ try {
   await att(700);
   await capture(tel, "fiches-editeur-iphone");
   if (process.env.CAPTURES) await tel.locator("#page-1").screenshot({ path: path.join(process.env.CAPTURES, "fiches-couverture-iphone.png") });
-  await tel.locator("#fp-pages .fp-b[data-cible]:has(.fp-tp)").last().tap({ timeout: 5000 });
-  await tel.waitForSelector("#voile:not([hidden]) .fp-feuille");
-  cas("iPhone : toucher un bloc ouvre sa feuille, « Modifier le texte » en tête", (await tel.locator("#voile .fp-act").first().textContent()).trim() === "Modifier le texte");
-  await att(700);
-  await capture(tel, "fiches-feuille-iphone");
-  await tel.tap('#voile [data-a="fp-saut"]');
-  cas("iPhone : « Nouvelle page posée. » avec Annuler", await toast(tel, "Nouvelle page posée.") && await tel.locator("#toast .toast-action").count() === 1);
-  cas("iPhone : le toast ne couvre pas la feuille ouverte", await tel.evaluate(() => {
-    const t = document.querySelector("#toast").getBoundingClientRect(), f = document.querySelector("#voile .fp-feuille");
-    return !f || t.bottom <= f.getBoundingClientRect().top;
+  cas("iPhone : la page ne se zoome pas pendant l'écriture", await tel.evaluate(() => /maximum-scale=1/.test(document.querySelector('meta[name="viewport"]').content)));
+  cas("iPhone : la barre Titre, Texte, Puces, Annuler et Rétablir collée en haut", await tel.evaluate(() => getComputedStyle(document.querySelector(".fp-tel-ruban")).position === "sticky"
+    && document.querySelectorAll('.fp-tel-ruban [data-a="fp-forme"]').length === 3 && !!document.querySelector('.fp-tel-ruban [data-a="fp-annuler"]')));
+  const paraTel = tel.locator("#fp-hote .fp-x-p").nth(1);
+  await paraTel.scrollIntoViewIfNeeded();
+  await paraTel.tap();
+  await tel.keyboard.press("End");
+  await tel.keyboard.type(" Depuis l’iPhone.");
+  cas("iPhone : toucher le texte et écrire", await tel.evaluate(() => document.activeElement.id === "fp-hote" && FICHES.ed.doc.some((b) => (b.t || "").includes(" Depuis l’iPhone."))));
+  const ileTel = tel.locator(".fp-ile").first();
+  await ileTel.scrollIntoViewIfNeeded();
+  await ileTel.tap();
+  cas("iPhone : une rubrique touchée, sa barre au-dessus d'elle, à la taille du doigt", await tel.evaluate(() => {
+    const i = document.querySelector(".fp-ile-sel"), b = i && i.querySelector(".fp-ile-barre"), r = b && b.getBoundingClientRect();
+    return !!i && r.bottom <= i.getBoundingClientRect().top && [...b.querySelectorAll("button")].every((x) => x.getBoundingClientRect().height >= 39);
   }));
+  const genre = await tel.evaluate(() => document.querySelector(".fp-ile-sel").classList.contains("fp-ile-det") ? "det" : "equip");
+  await tel.tap('.fp-ile-sel .fp-ile-barre [aria-label="Retirer"]');
+  cas("iPhone : Retirer, avec Annuler", await toast(tel, genre === "det" ? "Tableau retiré." : "Équipements retirés.") && await tel.locator(`.fp-ile-${genre}`).count() === 0);
+  await tel.tap('[data-a="fp-plein"][data-v="ajouter"]');
+  cas("iPhone : Ajouter en plein écran, la rubrique retirée avec son +", await tel.locator(".fp-plein-ecran h2", { hasText: "Ajouter" }).count() === 1
+    && await tel.locator(`.fp-plein-ecran [data-a="fp-rubrique"][data-v="${genre}"] .fp-el-plus`).count() === 1);
   await att(500);
-  await capture(tel, "fiches-feuille-toast-iphone");
-  await tel.tap('#voile [data-a="annuler-fen"], #voile', { position: { x: 10, y: 10 } }).catch(() => {});
-  await tel.evaluate(() => { if (!document.querySelector("#voile").hidden) A["annuler-fen"](); });
+  await capture(tel, "fiches-ajouter-iphone");
+  await tel.tap(`.fp-plein-ecran [data-a="fp-rubrique"][data-v="${genre}"]`);
+  cas("iPhone : la rubrique revient, le plein écran se ferme", await tel.locator(".fp-plein-ecran").count() === 0 && await tel.locator(`.fp-ile-${genre}`).count() === 1);
   await tel.tap('.fp-barre-tel [data-a="fp-enregistrer"]');
   cas("iPhone : Enregistrer", await toast(tel, "Enregistré."));
-  await tel.tap('[data-a="fp-plein"][data-v="ordre"]');
-  cas("iPhone : Ordre de la fiche en plein écran", await tel.locator(".fp-plein-ecran h2", { hasText: "Ordre de la fiche" }).count() === 1);
-  await att(700);
-  await capture(tel, "fiches-ordre-iphone");
-  await tel.tap('.fp-plein-ecran [data-a="fp-plein"][data-v=""]');
+  cas("iPhone : le texte écrit est rangé", JSON.stringify(annonce(SLUG).fiche.fr.description).includes("Depuis l’iPhone."));
+  await tel.tap('[data-a="fp-retour"]');
+  await tel.waitForSelector(".fp-lb-ligne");
+  cas("iPhone : la page peut de nouveau se zoomer hors de l'éditeur", await tel.evaluate(() => !/maximum-scale/.test(document.querySelector('meta[name="viewport"]').content)));
   await contexte.close();
 
   if (erreurs.length) console.log(erreurs.join("\n"));

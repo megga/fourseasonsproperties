@@ -1,6 +1,7 @@
-// L'écran « Fiches PDF » (étape 5 du plan de la fiche PDF), d'après la maquette validée par Julien le 17.12.2026 : la
-// liste des fiches, l'éditeur (les pages de la fiche, où Greg écrit ; Bloc choisi, Ordre de la fiche, Photos), Nouvelle
-// fiche, Télécharger le PDF. Ordinateur dès 1100 px, iPhone en dessous. Les styles : app/fiches.css.
+// L'écran « Fiches PDF » (étapes 5 et 6 du plan de la fiche PDF) : la liste des fiches, l'éditeur, Nouvelle fiche,
+// Télécharger le PDF. L'éditeur suit la maquette Word validée le 17.12.2026 : de la page 2 au contact, un seul texte qu'on
+// écrit comme dans Word (Titre, Texte, Puces ; sans gras), les deux rubriques posées dessus ; à droite, Ajouter et Photos.
+// Ordinateur dès 1100 px, iPhone en dessous. Les styles : app/fiches.css.
 //
 // La fiche d'un bien a six champs (gestion/fiche.mjs, CHAMPS_FICHE) : titre, accroche, description, details,
 // equipements, photos. L'éditeur la tient en blocs ({id, k, t}) : titreFiche et accroche, fixes ; p, titre, puce (le
@@ -47,6 +48,9 @@
     fusion: svg('<path d="M5 6h14M5 10h14M5 14h14M5 18h9"></path>', 18),
     couper: svg('<circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><path d="M8 7.5L20 18M8 16.5L20 6"></path>', 18),
     ciseau: svg('<circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><path d="M8 7.5L20 18M8 16.5L20 6"></path>', 13, ' stroke-width="2"'),
+    cochePetit: svg('<path d="M5 12.5l4.5 4.5L19 7.5"></path>', 14),
+    plusPetit: svg('<path d="M12 5v14M5 12h14"></path>', 18),
+    saut: svg('<path d="M6 3v5h12V3"></path><path d="M6 21v-5h12v5"></path><path d="M3 12h2M8 12h3M13 12h3M19 12h2"></path>', 18),
     corbeille: svg('<path d="M4 7h16"></path><path d="M10 11v6M14 11v6"></path><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"></path><path d="M9 7V4h6v3"></path>', 20),
     plus: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>',
     grand: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>', 18),
@@ -57,17 +61,17 @@
 
   /* ─── Le document : des blocs ─── */
   const FIXE = { titreFiche: 1, accroche: 1 };
-  const EDIT = { p: 1, titre: 1, puce: 1, accroche: 1, titreFiche: 1 };
   const TEXTE = { p: 1, titre: 1, puce: 1 };
-  const NOMS = { titreFiche: "Titre de la fiche", accroche: "Accroche", p: "Paragraphe", titre: "Intertitre", puce: "Liste", det: "Tableau des détails", equip: "Équipements et prestations", saut: "Nouvelle page" };
-  const GENRES = [["p", "Paragraphe"], ["titre", "Intertitre"], ["puce", "Liste"]];
-  const TRANSFORME = { p: "Transformé en paragraphe.", titre: "Transformé en intertitre.", puce: "Transformé en liste." };
+  const NOMS = { titreFiche: "Titre de la fiche", det: "Tableau des détails", equip: "Équipements et prestations" };
   let NID = 0;
-  const phrasesDe = (t) => String(t).split(/(?<=[.!?…»])\s+(?=[«"A-ZÀ-ÖØ-Ý0-9])/);
-  const court = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, "").replace(/[.,;:]$/, "") + "…" : t);
   const net = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
-  const libre0 = (d) => d.findIndex((b) => !FIXE[b.k]);
-  const accrocheMuette = (d) => { const a = d.find((b) => b.k === "accroche"), p = d.find((b) => b.k === "p"); return !a || !a.t || (!!p && p.t.startsWith(a.t.replace(/[.…]+$/, ""))); };
+  // Le PDF tait l'accroche quand la description commence par elle (texteCourant, fiche/src/typst/commun.mjs du socle).
+  const accrocheMuette = (d) => {
+    const a = net((d.find((b) => b.k === "accroche") || {}).t);
+    if (!a) return true;
+    const p = serialiser(d).desc[0];
+    return typeof p === "string" && p.startsWith(a.replace(/[.…]+$/, ""));
+  };
 
   function docDeFiche(f) {
     const d = [{ id: ++NID, k: "titreFiche", t: f.titre || "" }, { id: ++NID, k: "accroche", t: f.accroche || "" }];
@@ -213,20 +217,8 @@
     }
     return { texte: texte.length ? texte : [{ blocs: [], saut: null }], photos };
   }
-  // Les pages montrées : celles de la carte si elle est celle du document tel qu'il est, sinon la coupe approchée.
-  function mise(ed) {
-    const c = ed.compo;
-    // La même clé, la même description : ses rangs se relisent sur les blocs d'aujourd'hui (une fiche relue en a d'autres).
-    return c && c.cle === cleCompo(ed) && Array.isArray(c.carte) ? depuisCarte(ed, { carte: c.carte, ref: serialiser(ed.doc).ref }) : approchee(ed);
-  }
+  // La carte vaut pour le document tel qu'il est (même clé) : ses rangs se relisent sur les blocs d'aujourd'hui.
   const cleCompo = (ed) => ed.langue + "|" + ed.version + "|" + sigDe(ed);
-  // Sur quelle page est chaque bloc (le premier morceau), et lequel ouvre une page.
-  function pagesDesBlocs(m) {
-    const pageDe = {}, premier = {};
-    m.texte.forEach((p, i) => { p.blocs.forEach((e) => { if (pageDe[e.id] == null) pageDe[e.id] = i + 2; }); const f = p.blocs.find((e) => !e.suite); if (f && p.blocs[0] === f) premier[f.id] = i + 2; });
-    return { pageDe, premier };
-  }
-  const nbPages = (m) => 1 + m.texte.length + m.photos.length;
 
   /* ─── La composition : POST …/fiche/apercu, une seconde après le dernier geste ─── */
   const CARTES = new Map();
@@ -247,7 +239,7 @@
         CARTES.set(cle, c);
         if (FP.ed !== ed || cleCompo(ed) !== cle) return;
         ed.compo = c; ed.statut = ""; ed.erreurCompo = "";
-        dessiner();
+        majPages();
       }).catch((e) => {
         if (FP.ed !== ed || cleCompo(ed) !== cle) return;
         ed.statut = ""; ed.erreurCompo = e.message;
@@ -283,8 +275,8 @@
     const f = (FP.liste || []).find((x) => x.slug === slug);
     const ed = FP.ed = {
       slug, langue: langue || "fr", version: "marque", chargement: true, doc: [], ph: { liste: [], retirees: [] }, info: { details: [], equipements: [] },
-      past: [], fut: [], sel: [], edite: null, texte: "", coupe: null, panneau: "bloc", choisir: false, statut: "", compo: null, erreurCompo: "",
-      pdf: null, phSel: null, phEnvoi: false, plein: "", feuille: null, titreListe: f ? f.titre : "", force: false,
+      past: [], fut: [], edite: null, texte: "", panneau: "ajouter", statut: "", compo: null, erreurCompo: "", ile: null, fmt: null, pag: null,
+      reserve: { details: [], equipements: [] }, pdf: null, phSel: null, phEnvoi: false, plein: "", edTel: false, titreListe: f ? f.titre : "", force: false,
     };
     dessiner();
     lire(ed);
@@ -314,37 +306,41 @@
     const liste = (f.photos || []).slice();
     ed.ph = { liste, retirees: photosAnnonce(ed.slug, liste).filter((p) => !liste.includes(p)) };
     ed.srvSig = sigDeFiche(f); ed.baseSig = sigDe(ed); ed.force = false;
-    Object.assign(ed, { past: [], fut: [], sel: [], edite: null, texte: "", coupe: null, phSel: null, feuille: null });
+    Object.assign(ed, { past: [], fut: [], edite: null, texte: "", phSel: null, ile: null, fmt: null, pag: null, edTel: false });
+    if (W.ed === ed) Object.assign(W, { dirty: false, histAvant: null, caretVoulu: null, selVoulue: null, memo: null, ileGardee: null, selIles: [] });
+    reserver(ed, f);
+  }
+  // Ce qu'Ajouter remet quand une rubrique a été retirée : le tableau et les équipements de la fiche, sinon ceux du site.
+  function reserver(ed, f) {
+    ed.reserve = { details: (f.details || []).slice(), equipements: (f.equipements || []).slice() };
+    if (ed.reserve.details.length && ed.reserve.equipements.length) return;
+    API.fiche(ed.slug, ed.langue, "site").then((r) => {
+      const s = r.fiche || {};
+      if (FP.ed !== ed) return;
+      if (!ed.reserve.details.length) ed.reserve.details = s.details || [];
+      if (!ed.reserve.equipements.length) ed.reserve.equipements = s.equipements || [];
+      majAjouter();
+    }).catch(() => {});
   }
   function restaurer(ed, local) {
     const f = local.fiche;
+    if (Array.isArray(f.details)) ed.info.details = f.details;
+    if (Array.isArray(f.equipements)) ed.info.equipements = f.equipements;
     ed.doc = docDeFiche({ ...f, details: ed.info.details, equipements: ed.info.equipements });
     const toutes = photosAnnonce(ed.slug, f.photos);
     ed.ph = { liste: f.photos.filter((p) => toutes.includes(p)), retirees: toutes.filter((p) => !f.photos.includes(p)) };
     if (!ed.ph.liste.length) ed.ph = { liste: toutes.slice(0, 1), retirees: toutes.slice(1) };
   }
 
-  /* ─── Les gestes sur le document : un pas d'annulation chacun ─── */
-  const docEd = () => FP.ed.doc;
+  /* ─── Annuler, rétablir : un pas par geste ; une suite de frappes n'en fait qu'un ─── */
   const bloc = (id) => (FP.ed.doc.find((b) => b.id === id) || null);
-  function pas(ed) { ed.past = [...ed.past, { doc: clone(ed.doc), ph: clone(ed.ph) }].slice(-80); ed.fut = []; }
+  const instant = (ed) => ({ doc: clone(ed.doc), ph: clone(ed.ph), info: { details: clone(ed.info.details), equipements: clone(ed.info.equipements) } });
+  function pas(ed) { ed.past = [...ed.past, instant(ed)].slice(-80); ed.fut = []; }
   function apres(ed, texte) {
-    ed.coupe = null;
     garderLocal(ed);
     composer();
     dessiner();
     if (texte && tel()) toast(texte, { libelle: "Annuler", faire: annuler });
-  }
-  function appliquer(f, texte) {
-    const ed = FP.ed;
-    if (!ed) return;
-    const avant = JSON.stringify(ed.doc);
-    const d = clone(ed.doc);
-    f(d);
-    if (JSON.stringify(d) === avant) return;
-    pas(ed);
-    ed.doc = d;
-    apres(ed, texte);
   }
   // Une photo envoyée reste dans l'annonce : revenir en arrière la range parmi les retirées de la fiche.
   function phNorme(ed, ph) {
@@ -352,97 +348,44 @@
     toutes.forEach((p) => { if (!n.liste.includes(p) && !n.retirees.includes(p)) n.retirees.unshift(p); });
     return n;
   }
+  // Le curseur revient là où le texte a changé (premiereDiff).
+  function revenir(ed, e) {
+    W.dirty = false; clearTimeout(W.tPause);
+    W.histAvant = plier(ed);
+    ed.doc = e.doc; ed.ph = phNorme(ed, e.ph);
+    if (e.info) Object.assign(ed.info, { details: e.info.details, equipements: e.info.equipements });
+    ed.edite = null; ed.ile = null; W.ileGardee = null;
+    apres(ed);
+  }
   function annuler() {
     const ed = FP.ed;
     if (!ed || !ed.past.length) return;
     const e = ed.past.at(-1);
-    ed.fut = [{ doc: clone(ed.doc), ph: clone(ed.ph) }, ...ed.fut]; ed.past = ed.past.slice(0, -1);
-    ed.doc = e.doc; ed.ph = phNorme(ed, e.ph); ed.edite = null; ed.sel = ed.sel.filter((id) => ed.doc.some((b) => b.id === id));
-    apres(ed);
+    ed.fut = [instant(ed), ...ed.fut]; ed.past = ed.past.slice(0, -1);
+    revenir(ed, e);
   }
   function retablir() {
     const ed = FP.ed;
     if (!ed || !ed.fut.length) return;
-    ed.past = [...ed.past, { doc: clone(ed.doc), ph: clone(ed.ph) }]; const e = ed.fut[0]; ed.fut = ed.fut.slice(1);
-    ed.doc = e.doc; ed.ph = phNorme(ed, e.ph); ed.edite = null; ed.sel = ed.sel.filter((id) => ed.doc.some((b) => b.id === id));
-    apres(ed);
-  }
-  const cibles = (id) => (FP.ed.sel.includes(id) ? FP.ed.sel : [id]);
-  function transformer(id, k) {
-    const ids = cibles(id);
-    appliquer((d) => d.forEach((b) => { if (ids.includes(b.id) && TEXTE[b.k]) b.k = k; }), TRANSFORME[k]);
-  }
-  // « Commencer une nouvelle page ici » : une nouvelle page avant le bloc ; la même commande la retire.
-  function basculerSaut(id) {
-    const d = docEd(), i = d.findIndex((b) => b.id === id);
-    if (i < 0) return;
-    if (d[i].k === "saut") return appliquer((x) => x.splice(x.findIndex((b) => b.id === id), 1), "Nouvelle page retirée.");
-    if (i > 0 && d[i - 1].k === "saut") return appliquer((x) => x.splice(x.findIndex((b) => b.id === id) - 1, 1), "Nouvelle page retirée.");
-    appliquer((x) => x.splice(x.findIndex((b) => b.id === id), 0, { id: ++NID, k: "saut" }), "Nouvelle page posée.");
-  }
-  const poserSautApres = (id) => appliquer((d) => { const i = d.findIndex((b) => b.id === id); d.splice(i + 1, 0, { id: ++NID, k: "saut" }); }, "Nouvelle page posée.");
-  function bouger(id, sens) {
-    const ids = cibles(id);
-    appliquer((d) => {
-      const lo = d.findIndex((b) => ids.includes(b.id)), hi = d.length - 1 - [...d].reverse().findIndex((b) => ids.includes(b.id));
-      if (sens < 0 && lo > libre0(d)) { const [x] = d.splice(lo - 1, 1); d.splice(hi, 0, x); }
-      if (sens > 0 && hi < d.length - 1) { const [x] = d.splice(hi + 1, 1); d.splice(lo, 0, x); }
-    }, sens < 0 ? "Monté." : "Descendu.");
-  }
-  function deplacer(de, vers, apresCible) {
-    if (de === vers) return;
-    FP.ed.sel = [de];
-    appliquer((d) => {
-      if (FIXE[(d.find((b) => b.id === de) || {}).k]) return;
-      const [x] = d.splice(d.findIndex((b) => b.id === de), 1);
-      const cible = d.find((b) => b.id === vers);
-      if (!cible || FIXE[cible.k]) { d.splice(libre0(d) < 0 ? d.length : libre0(d), 0, x); return; }
-      d.splice(d.findIndex((b) => b.id === vers) + (apresCible ? 1 : 0), 0, x);
-    }, "Déplacé.");
-  }
-  function fusionner(id) {
-    appliquer((d) => {
-      const i = d.findIndex((b) => b.id === id), n = d[i + 1];
-      if (!n || n.k !== "p" || d[i].k !== "p") return;
-      d[i].t = d[i].t.replace(/\s+$/, "") + " " + n.t;
-      d.splice(i + 1, 1);
-    }, "Paragraphes fusionnés.");
-  }
-  function couper(id, k) {
-    appliquer((d) => {
-      const i = d.findIndex((b) => b.id === id), ph = phrasesDe(d[i].t);
-      if (k < 1 || k >= ph.length) return;
-      d[i].t = ph.slice(0, k).join(" ");
-      d.splice(i + 1, 0, { id: ++NID, k: d[i].k, t: ph.slice(k).join(" ") });
-    }, "Paragraphe coupé en deux.");
-    FP.ed.feuille = null;
-  }
-  function retirerBlocs() {
-    const ed = FP.ed, ids = ed.sel.filter((id) => { const b = bloc(id); return b && EDIT[b.k] && b.k !== "titreFiche"; });
-    if (!ids.length) return;
-    pas(ed);
-    ed.doc = ed.doc.filter((b) => !ids.includes(b.id));
-    Object.assign(ed, { sel: [], edite: null, feuille: null, choisir: false });
-    fermerFeuille();
-    apres(ed);
-    toast(ids.length > 1 ? ids.length + " blocs retirés de la fiche." : "Bloc retiré de la fiche.", { libelle: "Annuler", faire: annuler });
+    const e = ed.fut[0];
+    ed.past = [...ed.past, instant(ed)]; ed.fut = ed.fut.slice(1);
+    revenir(ed, e);
   }
 
-  /* ─── Écrire dans la page ─── */
+  /* ─── Le titre de la couverture : un champ à sa place (ordinateur), plein écran (iPhone) ─── */
   function ouvrirTexte(id, curseur) {
     const ed = FP.ed, b = bloc(id);
-    if (!b || !EDIT[b.k]) return;
-    Object.assign(ed, { edite: id, texte: b.t || "", sel: [id], coupe: null, panneau: "bloc", curseur: curseur ?? null });
+    if (!b || b.k !== "titreFiche") return;
+    Object.assign(ed, { edite: id, texte: b.t || "", curseur: curseur ?? null, ile: null });
     dessiner();
   }
-  // Le texte écrit entre dans le document : un texte vide ne s'enregistre pas ; un paragraphe neuf resté vide part.
+  // Le titre écrit entre dans le document ; un titre vide ne s'enregistre pas.
   function validerTexte(redessiner = true) {
     const ed = FP.ed;
     if (!ed || ed.edite == null) return;
     const id = ed.edite, t = net(ed.texte), b = bloc(id);
     ed.edite = null; ed.texte = "";
-    if (b && !t && !b.t && !FIXE[b.k]) { ed.doc = ed.doc.filter((x) => x.id !== id); ed.sel = []; ed.past = ed.past.slice(0, -1); }
-    else if (b && (t || b.k === "accroche") && t !== b.t) { pas(ed); b.t = t; if (tel()) toast("Texte modifié.", { libelle: "Annuler", faire: annuler }); }
+    if (b && t && t !== b.t) { pas(ed); b.t = t; if (tel()) toast("Texte modifié.", { libelle: "Annuler", faire: annuler }); }
     garderLocal(ed);
     composer();
     if (redessiner) dessiner();
@@ -450,43 +393,60 @@
   function annulerTexte() {
     const ed = FP.ed;
     if (!ed || ed.edite == null) return;
-    const id = ed.edite, b = bloc(id);
     ed.edite = null; ed.texte = "";
-    if (b && !b.t && !FIXE[b.k]) { ed.doc = ed.doc.filter((x) => x.id !== id); ed.sel = []; ed.past = ed.past.slice(0, -1); }
     clearTimeout(ed.tLocal);
     garderLocal(ed);
     composer();
     dessiner();
   }
-  // Entrée : coupe au curseur ; à la fin du texte, un nouveau paragraphe (après un intertitre aussi).
-  function entree() {
-    const ed = FP.ed, el = document.getElementById("ed-texte");
-    if (!ed || ed.edite == null || !el) return;
-    const v = el.value, pos = el.selectionStart, a = net(v.slice(0, pos)), z = net(v.slice(pos));
-    const b = bloc(ed.edite);
-    if (!a || !b || FIXE[b.k]) return;
-    if (z) return couperIci();
-    const nid = ++NID;
-    pas(ed);
-    const i = ed.doc.findIndex((x) => x.id === b.id);
-    ed.doc[i].t = a;
-    ed.doc.splice(i + 1, 0, { id: nid, k: b.k === "titre" ? "p" : b.k, t: "" });
-    Object.assign(ed, { edite: nid, texte: "", sel: [nid], curseur: 0 });
-    garderLocal(ed); composer(); dessiner();
+
+  /* ─── Le document plié : ce que montre le texte continu ───
+     De la page 2 au contact, le document se lit comme une suite de paragraphes ({id, k, t}) et de rubriques ({id, k}),
+     det et equip. L'accroche ouvre la suite quand le PDF la montre (accrocheMuette). Une nouvelle page n'y est plus un
+     bloc : elle devient le drapeau `saut` du bloc qu'elle ouvre (l'id de son bloc, ou true pour une neuve). Une rubrique
+     sans contenu n'y paraît pas et garde sa place. deplier fait le chemin inverse. */
+  const TX = { p: 1, titre: 1, puce: 1, accroche: 1 };
+  const ILE = { det: 1, equip: 1 };
+  const aDuContenu = (b, ed) => (b.k === "det" ? ed.info.details.length > 0 : b.k === "equip" ? ed.info.equipements.length > 0 : false);
+  function plier(ed) {
+    const muette = accrocheMuette(ed.doc), out = [];
+    let saut = null;
+    for (const b of ed.doc) {
+      if (b.k === "titreFiche") continue;
+      if (b.k === "accroche") { if (!muette) out.push({ id: b.id, k: "accroche", t: b.t || "", saut: null }); continue; }
+      if (b.k === "saut") { saut = b.id; continue; }
+      if (TX[b.k]) { out.push({ id: b.id, k: b.k, t: b.t || "", saut }); saut = null; }
+      else if (ILE[b.k] && aDuContenu(b, ed)) { out.push({ id: b.id, k: b.k, saut }); saut = null; }
+    }
+    return out;
   }
-  function couperIci() {
-    const ed = FP.ed, el = document.getElementById("ed-texte");
-    if (!ed || ed.edite == null || !el) return;
-    const v = el.value, pos = el.selectionStart, a = net(v.slice(0, pos)), z = net(v.slice(pos)), b = bloc(ed.edite);
-    if (!b || FIXE[b.k]) return;
-    if (!a || !z) { toast("Placez le curseur là où le nouveau paragraphe doit commencer."); el.focus(); return; }
-    const nid = ++NID;
-    pas(ed);
-    const i = ed.doc.findIndex((x) => x.id === b.id);
-    ed.doc[i].t = a;
-    ed.doc.splice(i + 1, 0, { id: nid, k: b.k, t: z });
-    Object.assign(ed, { edite: nid, texte: z, sel: [nid], curseur: 0 });
-    garderLocal(ed); composer(); dessiner();
+  function deplier(ed, vue) {
+    const ancien = ed.doc, tf = ancien.find((b) => b.k === "titreFiche"), acc = ancien.find((b) => b.k === "accroche");
+    const out = [tf || { id: ++NID, k: "titreFiche", t: "" }];
+    let accroche;
+    if (vue[0] && vue[0].k === "accroche") accroche = { id: vue[0].id, k: "accroche", t: vue[0].t };
+    else if (acc && !vue.some((x) => x.id === acc.id)) accroche = { ...acc };
+    else accroche = { id: ++NID, k: "accroche", t: "" };
+    out.push(accroche);
+    const ids = new Set(ancien.map((b) => b.id));
+    const sauts = new Set();
+    vue.forEach((x, i) => {
+      if (i === 0 && x.k === "accroche") return;
+      if (x.saut) { const id = typeof x.saut === "number" && !sauts.has(x.saut) && (ids.has(x.saut) || x.saut <= NID) ? x.saut : ++NID; sauts.add(id); out.push({ id, k: "saut" }); }
+      if (TX[x.k]) out.push({ id: x.id, k: x.k === "accroche" ? "p" : x.k, t: x.t });
+      else out.push({ id: x.id, k: x.k });
+    });
+    // Les rubriques sans contenu restent où elles étaient, sauf si la même rubrique est revenue.
+    ancien.forEach((b, i) => {
+      if (!ILE[b.k] || aDuContenu(b, ed) || out.some((x) => x.k === b.k)) return;
+      let j = i - 1;
+      while (j >= 0 && !out.some((x) => x.id === ancien[j].id)) j--;
+      const k = j < 0 ? -1 : out.findIndex((x) => x.id === ancien[j].id);
+      out.splice(k < 0 ? out.length : k + 1, 0, { id: b.id, k: b.k });
+    });
+    // L'accroche que le PDF taisait ne paraît pas parce que le premier paragraphe a changé : elle part.
+    if (acc && accroche.id === acc.id && accroche.t && accrocheMuette(ancien) && !accrocheMuette(out)) accroche.t = "";
+    return out;
   }
 
   /* ─── Les photos de la fiche ─── */
@@ -620,6 +580,7 @@
     const ed = FP.ed;
     if (ed) clearTimeout(ed.tCompo);
     FP.ed = null; FP.vis = null;
+    lacherCouche();
     chargerListe(true);
     dessiner();
   }
@@ -628,183 +589,1055 @@
     if (!ed || l === ed.langue) return;
     avantDeQuitter(() => {
       clearTimeout(ed.tCompo);
-      Object.assign(ed, { langue: l, chargement: true, compo: null, erreurCompo: "", statut: "", pdf: null, traduction: false, past: [], fut: [], sel: [], edite: null, texte: "" });
+      Object.assign(ed, { langue: l, chargement: true, compo: null, erreurCompo: "", statut: "", pdf: null, traduction: false, past: [], fut: [], edite: null, texte: "", ile: null, pag: null });
       dessiner();
       lire(ed);
     });
   }
 
-  /* ─── Les pages ─── */
+  /* ─── Le texte continu : de la page 2 au contact, une seule zone qu'on écrit comme dans Word ───
+     D'après la maquette Word validée le 17.12.2026 (texte_continu.js), sans le gras. La zone (#fp-hote), les rubriques
+     posées sur le texte (.fp-ile) et le contact vivent dans une couche (#fp-couche) qui reste d'un dessin à l'autre : le
+     curseur, la correction et la saisie en cours tiennent. Ce qu'on tape passe dans le document à chaque frappe ; les
+     gestes qui touchent plusieurs paragraphes (Entrée, effacer, coller) passent par le document puis repeignent la zone. */
+  const W = { ed: null, couche: null, hote: null, dirty: false, tPause: 0, caretVoulu: null, selVoulue: null, histAvant: null, memo: null, compose: false, pp: null, ileGardee: null, ileRetour: null, nbRetires: 0, selIles: [] };
+  const visibles = () => plier(FP.ed);
+  const sigVue = (v) => JSON.stringify(v.map((b) => (TX[b.k] ? [b.id, b.k, b.t, !!b.saut] : [b.id, b.k, !!b.saut])));
+  const ileEl = (id) => (W.couche ? W.couche.querySelector(`.fp-ile[data-ile="${id}"]`) : null);
+  const normer = (t) => (t || "").replace(/\r\n?/g, "\n").replace(/ /g, " ").trim();
+  const html0 = (t) => (t ? t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : "<br>");
+
+  function creerCouche(ed) {
+    const co = document.createElement("div");
+    co.className = "fp-couche"; co.id = "fp-couche";
+    co.innerHTML = '<div class="fp-hote" id="fp-hote" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texte de la fiche" spellcheck="true"></div><div class="fp-contact" id="fp-contact" hidden></div><div class="fp-insert" id="fp-insert"></div>';
+    const h = co.firstChild;
+    h.addEventListener("beforeinput", avantSaisie);
+    h.addEventListener("input", surSaisie);
+    h.addEventListener("keydown", toucheHote);
+    h.addEventListener("paste", surColler);
+    h.addEventListener("copy", surCopier);
+    h.addEventListener("cut", surCopier);
+    h.addEventListener("compositionstart", () => { W.compose = true; });
+    h.addEventListener("compositionend", () => { W.compose = false; surSaisie({ inputType: "insertCompositionText" }); });
+    h.addEventListener("dragstart", (e) => e.preventDefault());
+    h.addEventListener("drop", (e) => e.preventDefault());
+    Object.assign(W, { ed, couche: co, hote: h, dirty: false, caretVoulu: null, selVoulue: null, histAvant: null, memo: null, compose: false, pp: null, ileGardee: null, ileRetour: null, selIles: [] });
+  }
+  // La couche prend la place que le dessin lui garde (#fp-couche-place).
+  function monterCouche() {
+    const ed = FP.ed, place = document.getElementById("fp-couche-place");
+    if (!ed || !place) return false;
+    if (W.ed !== ed || !W.couche) creerCouche(ed);
+    place.replaceWith(W.couche);
+    return true;
+  }
+
+  /* La zone suit le document : un paragraphe par bloc, une place vide (contenteditable=false) par rubrique. */
+  function peindre(h, vue) {
+    h.replaceChildren(...vue.map((b, i) => {
+      const el = document.createElement("div"), nx = vue[i + 1];
+      el.dataset.bid = b.id; el.dataset.k = b.k;
+      if (b.saut) el.dataset.saut = "1";
+      if (TX[b.k]) {
+        el.className = "fp-x fp-x-" + (b.k === "accroche" ? "p" : b.k) + (b.k === "puce" && !(nx && nx.k === "puce") ? " fp-fin" : "");
+        el.append(b.t ? document.createTextNode(b.t) : document.createElement("br"));
+      } else {
+        el.className = "fp-ile-ph";
+        el.contentEditable = "false";
+        const ile = ileEl(b.id);
+        el.style.height = (ile && ile.offsetHeight ? ile.offsetHeight : 40) + "px";
+      }
+      return el;
+    }));
+  }
+  const texteDe = (el) => {
+    let t = "";
+    const visite = (n) => { if (n.nodeType === 3) t += n.data; else if (n.nodeType === 1 && n.tagName !== "BR") n.childNodes.forEach(visite); };
+    el.childNodes.forEach(visite);
+    return t.replace(/ /g, " ").replace(/[\r\n]+/g, " ");
+  };
+  // Ce que la zone montre, relu en blocs ; repeindre quand le navigateur y a mis autre chose que du texte.
+  function lireTout(h) {
+    const vis = visibles(), par = new Map(vis.map((b) => [b.id, b])), out = [], vus = new Set();
+    let repeindre = false;
+    const neuf = (k, t) => ({ id: ++NID, k, t, saut: null });
+    h.childNodes.forEach((n) => {
+      if (n.nodeType === 3) { if (n.data.trim()) out.push(neuf("p", n.data.replace(/ /g, " "))); repeindre = true; return; }
+      if (n.nodeType !== 1) { repeindre = true; return; }
+      const id = +n.dataset.bid, b = par.get(id);
+      if (!b || vus.has(id)) {
+        const t = texteDe(n);
+        if (t) out.push(neuf(TX[n.dataset.k] ? n.dataset.k : "p", t));
+        repeindre = true; return;
+      }
+      vus.add(id);
+      if (!TX[b.k]) { out.push(b); return; }
+      const t = texteDe(n);
+      out.push({ ...b, t });
+      if (n.innerHTML !== html0(t)) repeindre = true;
+    });
+    if (!out.some((b) => TX[b.k])) { out.unshift(neuf("p", "")); repeindre = true; }
+    return { vue: out, repeindre };
+  }
+
+  /* Le curseur : un bloc et une position dans son texte ({id, o}) ; une rubrique compte pour un caractère. */
+  const longueur = (el) => (el.contentEditable === "false" ? 1 : (el.textContent || "").length);
+  function posDe(node, off) {
+    const h = W.hote;
+    if (!h || !node || !h.contains(node)) return null;
+    if (node === h) {
+      let c = h.childNodes[off];
+      while (c && c.nodeType !== 1) c = c.nextSibling;
+      if (!c) { const el = h.lastElementChild; return el ? { id: +el.dataset.bid, o: longueur(el) } : null; }
+      return { id: +c.dataset.bid, o: 0 };
+    }
+    let el = node;
+    while (el.parentNode !== h) el = el.parentNode;
+    if (el.nodeType !== 1 || !el.dataset.bid) return null;
+    if (el.contentEditable === "false") return { id: +el.dataset.bid, o: 0 };
+    const r = document.createRange();
+    r.setStart(el, 0);
+    try { r.setEnd(node, off); } catch (x) { return { id: +el.dataset.bid, o: 0 }; }
+    return { id: +el.dataset.bid, o: r.toString().length };
+  }
+  function pointDe(p) {
+    const h = W.hote;
+    if (!h || !p) return null;
+    const el = h.querySelector(`[data-bid="${p.id}"]`);
+    if (!el) return null;
+    if (el.contentEditable === "false") return [h, Array.prototype.indexOf.call(h.childNodes, el) + (p.o ? 1 : 0)];
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let n, reste = p.o, der = null;
+    while ((n = w.nextNode())) { if (reste <= n.data.length) return [n, reste]; reste -= n.data.length; der = n; }
+    return der ? [der, der.data.length] : [el, 0];
+  }
+  function ordonner(a, f) {
+    const ids = visibles().map((b) => b.id), i = ids.indexOf(a.id), j = ids.indexOf(f.id);
+    return i < j || (i === j && a.o <= f.o) ? [a, f] : [f, a];
+  }
+  function plageSel() {
+    const s = getSelection(), h = W.hote;
+    if (!h || !s || !s.rangeCount || !h.contains(s.anchorNode) || !h.contains(s.focusNode)) return null;
+    const a = posDe(s.anchorNode, s.anchorOffset), f = posDe(s.focusNode, s.focusOffset);
+    if (!a || !f) return null;
+    const [deb, fin] = ordonner(a, f);
+    return { a, f, deb, fin, plie: deb.id === fin.id && deb.o === fin.o };
+  }
+  // La dernière place du curseur, pour les boutons qui prennent le focus (iPhone, panneau Ajouter).
+  function plageMemo() {
+    const m = W.memo;
+    if (!m || !FP.ed) return null;
+    const vis = visibles(), ok = (p) => { const b = vis.find((x) => x.id === p.id); return !!b && p.o <= (TX[b.k] ? b.t.length : 1); };
+    return ok(m.deb) && ok(m.fin) ? m : null;
+  }
+  const plageCourante = () => plageSel() || plageMemo();
+  function poserSel(a, f) {
+    const h = W.hote, x = pointDe(a), y = pointDe(f || a);
+    if (!h || !x || !y || !h.isConnected) return;
+    if (document.activeElement !== h) h.focus({ preventScroll: true });
+    const s = getSelection(), r = document.createRange();
+    r.setStart(x[0], x[1]); r.collapse(true);
+    s.removeAllRanges(); s.addRange(r);
+    if (f && (f.id !== a.id || f.o !== a.o)) { try { s.extend(y[0], y[1]); } catch (e) {} }
+  }
+  function voirPos(p) {
+    const sc = document.getElementById("fp-defile"), h = W.hote;
+    if (!sc || !h || !p) return;
+    const el = h.querySelector(`[data-bid="${p.id}"]`);
+    if (!el) return;
+    let r = null;
+    const x = pointDe(p);
+    if (x && x[0].nodeType === 3) { const rg = document.createRange(); rg.setStart(x[0], x[1]); rg.collapse(true); r = rg.getClientRects()[0] || null; }
+    if (!r) r = el.getBoundingClientRect();
+    const rs = sc.getBoundingClientRect(), haut = tel() ? 72 : 24;
+    if (r.top < rs.top + haut) sc.scrollTop += r.top - rs.top - haut - 72;
+    else if (r.bottom > rs.bottom - 24) sc.scrollTop += r.bottom - rs.bottom + 120;
+  }
+  const dedans = (i, ia, iz, deb, fin) => (i > ia || deb.o === 0) && (i < iz || fin.o >= 1);
+  function blocsEntre(pl) {
+    const vis = visibles(), i = vis.findIndex((b) => b.id === pl.deb.id), j = vis.findIndex((b) => b.id === pl.fin.id);
+    if (i < 0 || j < 0) return [];
+    return vis.slice(i, (j > i && pl.fin.o === 0 ? j - 1 : j) + 1);
+  }
+
+  /* La zone suit le document ; le document suit ce qu'on tape */
+  function synchro() {
+    const ed = FP.ed, h = W.hote, co = W.couche;
+    if (!ed || !h || W.ed !== ed) return;
+    const vue = plier(ed), sig = sigVue(vue);
+    if (h.lang !== ed.langue) h.lang = ed.langue;
+    if (h.__sig !== sig) {
+      const garde = document.activeElement === h && !W.caretVoulu && !W.selVoulue ? plageSel() : null;
+      peindre(h, vue); h.__sig = sig;
+      if (W.histAvant) { const p = premiereDiff(W.histAvant, vue); if (p) W.caretVoulu = p; }
+      if (garde && !W.caretVoulu) W.selVoulue = garde;
+    }
+    W.histAvant = null;
+    // Les rubriques posées sur le texte : une par place, à la suite de la zone.
+    const iles = vue.filter((x) => ILE[x.k]), ids = new Set(iles.map((x) => x.id));
+    co.querySelectorAll(".fp-ile").forEach((el) => { if (!ids.has(+el.dataset.ile)) el.remove(); });
+    iles.forEach((x) => {
+      if (ileEl(x.id)) return;
+      const el = document.createElement("div");
+      el.className = "fp-ile fp-ile-" + x.k;
+      Object.assign(el.dataset, { ile: x.id, a: "fp-ile", v: x.id });
+      el.tabIndex = 0;
+      el.setAttribute("role", "group");
+      el.setAttribute("aria-label", NOMS[x.k]);
+      co.append(el);
+    });
+    const ct = co.querySelector("#fp-contact"), html = avecContact(ed) ? contactHtml(ed) : "";
+    if (ct.__html !== html) { ct.innerHTML = html; ct.__html = html; ct.hidden = !html; }
+    majIles();
+  }
+  function placerCaret() {
+    if (W.caretVoulu) { const p = W.caretVoulu; W.caretVoulu = null; poserSel(p); voirPos(p); }
+    else if (W.selVoulue) { const p = W.selVoulue; W.selVoulue = null; poserSel(p.a, p.f); }
+  }
+  function premiereDiff(a, b) {
+    for (let i = 0; i < b.length; i++) {
+      const x = a[i], y = b[i];
+      if (x && x.id === y.id && JSON.stringify(x) === JSON.stringify(y)) continue;
+      if (!TX[y.k]) { const t = b.slice(i + 1).find((z) => TX[z.k]); return t ? { id: t.id, o: 0 } : null; }
+      const s1 = x && x.id === y.id ? x.t || "" : "", s2 = y.t || "";
+      let o = 0;
+      while (o < s1.length && o < s2.length && s1[o] === s2[o]) o++;
+      return { id: y.id, o: Math.min(s2.length, o + Math.max(0, s2.length - s1.length)) };
+    }
+    if (a.length > b.length && b.length) { const z = b.at(-1); return TX[z.k] ? { id: z.id, o: (z.t || "").length } : null; }
+    return null;
+  }
+  // Après un geste sur le texte : le brouillon local, la mise en page, la zone, les pages, les boutons ; sans redessiner
+  // l'écran.
+  function apresTexte(ed) {
+    if (ed.ile != null && !plier(ed).some((x) => x.id === ed.ile)) ed.ile = null;
+    clearTimeout(ed.tLocal);
+    ed.tLocal = setTimeout(() => { if (FP.ed === ed) garderLocal(ed); }, 600);
+    composer();
+    synchro(); placer(); placerCaret(); majOutils();
+  }
+  // Un geste sur le document plié : un pas d'annulation. La fonction reçoit {vue, info} à changer, et peut poser
+  // caret (le curseur après) ou sel (la sélection gardée) ; false : rien ne change.
+  function commit(f) {
+    const ed = FP.ed;
+    if (!ed) return false;
+    const n = { vue: clone(plier(ed)), info: { details: ed.info.details, equipements: ed.info.equipements }, caret: null, sel: null };
+    if (f(n) === false) return false;
+    W.dirty = false; clearTimeout(W.tPause);
+    pas(ed);
+    ed.doc = deplier(ed, n.vue);
+    ed.info.details = n.info.details; ed.info.equipements = n.info.equipements;
+    if (n.caret) W.caretVoulu = n.caret; else if (n.sel) W.selVoulue = n.sel;
+    apresTexte(ed);
+    return true;
+  }
+  // Une suite de frappes : un seul pas, jusqu'à une pause d'une seconde.
+  function ecrire(vue) {
+    const ed = FP.ed;
+    if (!W.dirty) pas(ed);
+    W.dirty = true;
+    clearTimeout(W.tPause); W.tPause = setTimeout(() => { W.dirty = false; }, 1200);
+    ed.doc = deplier(ed, vue);
+    apresTexte(ed);
+  }
+
+  function surSaisie(e) {
+    const ed = FP.ed, h = W.hote;
+    if (!ed || !h) return;
+    const sel = plageSel(), lu = lireTout(h), vue = lu.vue;
+    // « - » puis une espace au début d'un paragraphe : une puce.
+    if (!W.compose && e && e.inputType === "insertText" && e.data === " " && sel && sel.plie && sel.deb.o === 2) {
+      const b = vue.find((x) => x.id === sel.deb.id);
+      if (b && (b.k === "p" || b.k === "accroche") && /^[-*•] /.test(b.t)) {
+        h.__sig = sigVue(vue);
+        commit((n) => { n.vue = vue.map((x) => (x.id === b.id ? { ...x, k: "puce", t: x.t.slice(2) } : x)); n.caret = { id: b.id, o: 0 }; });
+        return;
+      }
+    }
+    const sig = sigVue(vue), change = sig !== sigVue(visibles());
+    if (lu.repeindre && !W.compose) { h.__sig = null; if (sel) W.selVoulue = sel; } else h.__sig = sig;
+    if (change) ecrire(vue);
+    else if (h.__sig === null) { synchro(); placer(); placerCaret(); }
+  }
+  // Les gestes qui touchent plusieurs paragraphes passent par le document.
+  function avantSaisie(e) {
+    const t = e.inputType || "";
+    if (t === "historyUndo" || t === "historyRedo") { e.preventDefault(); if (t === "historyUndo") annuler(); else retablir(); return; }
+    if (t.startsWith("format")) { e.preventDefault(); return; }
+    if (t === "insertFromDrop" || t === "deleteByDrag" || t.startsWith("insertFromPaste")) { e.preventDefault(); return; }
+    if (W.compose || e.isComposing || t === "insertCompositionText" || t === "insertReplacementText") return;
+    const pl = plageSel();
+    if (!pl) return;
+    const h = W.hote, sl = getSelection(), surHote = sl.anchorNode === h || sl.focusNode === h, B = visibles().find((x) => x.id === pl.deb.id);
+    if (t === "insertParagraph" || t === "insertLineBreak") { e.preventDefault(); entree(pl); return; }
+    if (t.startsWith("delete")) {
+      if (!B) return;
+      if (pl.plie) {
+        const arriere = t.includes("Backward");
+        if (!TX[B.k]) { e.preventDefault(); choisirIle(B.id, null, true); return; }
+        if (arriere && pl.deb.o === 0) { e.preventDefault(); effacerDebut(B.id); return; }
+        if (!arriere && pl.deb.o >= B.t.length) { e.preventDefault(); effacerFin(B.id); return; }
+        const tr = e.getTargetRanges ? e.getTargetRanges()[0] : null;
+        if (tr) {
+          const x = posDe(tr.startContainer, tr.startOffset), y = posDe(tr.endContainer, tr.endOffset);
+          if (x && y && (x.id !== B.id || y.id !== B.id)) { e.preventDefault(); const [d, f] = ordonner(x, y); effacerPlage({ a: d, f, deb: d, fin: f, plie: false }); }
+        }
+        return;
+      }
+      if (pl.deb.id === pl.fin.id && TX[B.k] && !surHote) return;
+      e.preventDefault(); effacerPlage(pl);
+      return;
+    }
+    if (t === "insertText") {
+      if (pl.plie && B && TX[B.k] && !surHote) return;
+      if (!pl.plie && pl.deb.id === pl.fin.id && B && TX[B.k] && !surHote) return;
+      e.preventDefault();
+      remplacerPar(pl, (e.data || "").replace(/[\r\n]+/g, " "));
+      return;
+    }
+    e.preventDefault();
+  }
+  function toucheHote(e) {
+    const k = e.key, mod = e.metaKey || e.ctrlKey, ed = FP.ed;
+    if (k === "Escape" || !ed) return;
+    e.stopPropagation();
+    if (W.ileGardee != null && ed.ile === W.ileGardee) {
+      if ((k === "Backspace" || k === "Delete") && !mod) { e.preventDefault(); retirerIle(W.ileGardee); return; }
+      if (!/^(Shift|Meta|Control|Alt|CapsLock)$/.test(k)) { W.ileGardee = null; ed.ile = null; majIles(); }
+    }
+    if (mod && k === "Enter") { e.preventDefault(); sautDePage(); return; }
+    if (!mod || e.altKey) return;
+    const c = k.toLowerCase();
+    if (c === "z") { e.preventDefault(); if (e.shiftKey) retablir(); else annuler(); }
+    else if (c === "y") { e.preventDefault(); retablir(); }
+    else if (c === "a") { e.preventDefault(); toutSelectionner(); }
+    else if (c === "b" || c === "i" || c === "u") e.preventDefault();
+  }
+  // Le curseur, la sélection : la barre Titre, Texte, Puces suit ; les rubriques prises dans la sélection se voient.
+  function surSelection() {
+    const ed = FP.ed;
+    if (!ed || !W.hote || S.vue !== "fiches") return;
+    const pl = plageSel();
+    if (!pl) { if (W.selIles.length) { W.selIles = []; majIles(); } return; }
+    if (pl.plie && getSelection().anchorNode === W.hote) { const b = visibles().find((x) => x.id === pl.deb.id); if (b && TX[b.k]) { poserSel(pl.deb); return; } }
+    W.memo = pl;
+    const vis = visibles(), txt = blocsEntre(pl).filter((b) => TX[b.k]);
+    const k = txt.length && txt.every((b) => b.k === txt[0].k) ? txt[0].k : null;
+    const ia = vis.findIndex((b) => b.id === pl.deb.id), iz = vis.findIndex((b) => b.id === pl.fin.id), iles = [];
+    if (!pl.plie) for (let i = ia; i <= iz; i++) if (!TX[vis[i].k] && dedans(i, ia, iz, pl.deb, pl.fin)) iles.push(vis[i].id);
+    ed.fmt = { k, ok: txt.length > 0 };
+    let maj = false;
+    if (iles.join() !== W.selIles.join()) { W.selIles = iles; maj = true; }
+    if (ed.ile != null && ed.ile !== W.ileGardee) { ed.ile = null; maj = true; }
+    if (maj) majIles();
+    majRuban();
+  }
+  document.addEventListener("selectionchange", surSelection);
+
+  /* Les gestes sur le document plié */
+  const neuf = (k) => ({ id: ++NID, k: k || "p", t: "", saut: null });
+  const viderIle = (n, k) => { if (k === "det") n.info.details = []; else if (k === "equip") n.info.equipements = []; };
+  function fendre(vue, id, o, k) {
+    const i = vue.findIndex((x) => x.id === id), b = vue[i];
+    const nb = { id: ++NID, k: !k || k === "accroche" ? "p" : k, t: b.t.slice(o), saut: null };
+    b.t = b.t.slice(0, o);
+    vue.splice(i + 1, 0, nb);
+    return nb;
+  }
+  // Retire ce qui est entre deb et fin ; il reste toujours un paragraphe. Une rubrique retirée part avec son contenu :
+  // absente de la fiche, elle s'y range vide (gestion/fiche.mjs).
+  function supprimer(n, deb, fin) {
+    const vue = n.vue, ia = vue.findIndex((b) => b.id === deb.id), iz = vue.findIndex((b) => b.id === fin.id);
+    W.nbRetires = 0;
+    if (ia < 0 || iz < 0) return null;
+    const B = vue[ia], Z = vue[iz], ret = new Set();
+    for (let i = ia; i <= iz; i++) {
+      const b = vue[i];
+      if (TX[b.k]) { if (i > ia && i < iz) ret.add(b.id); }
+      else if (dedans(i, ia, iz, deb, fin)) ret.add(b.id);
+    }
+    let caret = null;
+    const aT = !!TX[B.k], zT = !!TX[Z.k];
+    if (ia === iz && aT) { B.t = B.t.slice(0, deb.o) + B.t.slice(fin.o); caret = { id: B.id, o: deb.o }; }
+    else if (aT && zT) {
+      // L'accroche prise tout entière dans un effacement plus large ne reste pas l'accroche.
+      if (B.k === "accroche" && deb.o === 0) B.k = "p";
+      B.t = B.t.slice(0, deb.o) + Z.t.slice(fin.o); ret.add(Z.id); caret = { id: B.id, o: deb.o };
+    } else if (aT) { B.t = B.t.slice(0, deb.o); caret = { id: B.id, o: deb.o }; }
+    else if (zT) { Z.t = Z.t.slice(fin.o); caret = { id: Z.id, o: 0 }; }
+    vue.forEach((b) => { if (ret.has(b.id) && ILE[b.k]) viderIle(n, b.k); });
+    n.vue = vue.filter((b) => !ret.has(b.id));
+    W.nbRetires = ret.size;
+    if (!n.vue.some((b) => TX[b.k])) { const nb = neuf("p"); n.vue.unshift(nb); return { id: nb.id, o: 0 }; }
+    if (!caret) {
+      const apres = vue.slice(iz + 1).find((b) => !ret.has(b.id)), avant = vue.slice(0, ia).reverse().find((b) => !ret.has(b.id));
+      if (!ret.has(Z.id)) caret = { id: Z.id, o: 0 };
+      else if (apres) caret = { id: apres.id, o: 0 };
+      else if (avant) caret = { id: avant.id, o: TX[avant.k] ? avant.t.length : 1 };
+    }
+    return caret;
+  }
+  function insererDans(n, pos, texte) {
+    let i = n.vue.findIndex((x) => x.id === pos.id), b = n.vue[i];
+    if (!b) return pos;
+    if (!TX[b.k]) {
+      const nb = neuf("p");
+      if (pos.o) n.vue.splice(i + 1, 0, nb); else { nb.saut = b.saut; b.saut = null; n.vue.splice(i, 0, nb); }
+      b = nb; pos = { id: nb.id, o: 0 };
+    }
+    b.t = b.t.slice(0, pos.o) + texte + b.t.slice(pos.o);
+    return { id: b.id, o: pos.o + texte.length };
+  }
+  function remplacerPar(pl, texte) {
+    commit((n) => {
+      const pos = pl.plie ? pl.deb : supprimer(n, pl.deb, pl.fin);
+      if (!pos) return false;
+      n.caret = texte ? insererDans(n, pos, texte) : pos;
+    });
+  }
+  function effacerPlage(pl) {
+    const ok = commit((n) => { const c = supprimer(n, pl.deb, pl.fin); if (!c) return false; n.caret = c; });
+    if (ok && W.nbRetires >= 2) toast("Texte effacé.", { libelle: "Annuler", faire: annuler });
+  }
+  // Entrée : un nouveau paragraphe ; sur une puce vide, la liste s'arrête.
+  function entree(pl) {
+    commit((n) => {
+      const pos = pl.plie ? pl.deb : supprimer(n, pl.deb, pl.fin);
+      if (!pos) return false;
+      const i = n.vue.findIndex((x) => x.id === pos.id), b = n.vue[i];
+      if (!b) return false;
+      if (!TX[b.k]) {
+        const nb = neuf("p");
+        if (pos.o) n.vue.splice(i + 1, 0, nb); else { nb.saut = b.saut; b.saut = null; n.vue.splice(i, 0, nb); }
+        n.caret = { id: nb.id, o: 0 }; return;
+      }
+      const L = b.t.length;
+      if (!L && b.k === "puce") { b.k = "p"; n.caret = { id: b.id, o: 0 }; return; }
+      if (pos.o === 0 && L) {
+        const nb = neuf(b.k === "titre" || b.k === "accroche" ? "p" : b.k);
+        nb.saut = b.saut; b.saut = null; n.vue.splice(i, 0, nb);
+        n.caret = { id: b.id, o: 0 }; return;
+      }
+      n.caret = { id: fendre(n.vue, b.id, pos.o, b.k === "titre" && pos.o >= L ? "p" : b.k).id, o: 0 };
+    });
+  }
+  // Effacer au début d'un paragraphe : la nouvelle page part, puis la puce, puis il rejoint le précédent.
+  function effacerDebut(id) {
+    const vis = visibles(), i = vis.findIndex((x) => x.id === id), b = vis[i], prev = vis[i - 1];
+    if (!b) return;
+    if (b.saut && i > 0) { commit((n) => { n.vue[i].saut = null; n.caret = { id, o: 0 }; }); return; }
+    if (b.k === "puce") { commit((n) => { n.vue[i].k = "p"; n.caret = { id, o: 0 }; }); return; }
+    if (!prev) return;
+    if (!TX[prev.k]) { choisirIle(prev.id, { id, o: 0 }, true); return; }
+    const o = prev.t.length;
+    commit((n) => { n.vue[i - 1].t += n.vue[i].t; n.vue.splice(i, 1); n.caret = { id: prev.id, o }; });
+  }
+  function effacerFin(id) {
+    const vis = visibles(), i = vis.findIndex((x) => x.id === id), b = vis[i], next = vis[i + 1];
+    if (!b || !next) return;
+    const L = b.t.length;
+    if (next.saut) { commit((n) => { n.vue[i + 1].saut = null; n.caret = { id, o: L }; }); return; }
+    if (!TX[next.k]) { choisirIle(next.id, { id, o: L }, true); return; }
+    commit((n) => { n.vue[i].t += n.vue[i + 1].t; n.vue.splice(i + 1, 1); n.caret = { id, o: L }; });
+  }
+  function toutSelectionner() {
+    const h = W.hote;
+    if (!h || !h.isConnected) return;
+    desIle();
+    h.focus({ preventScroll: true });
+    const r = document.createRange(), s = getSelection();
+    r.selectNodeContents(h); s.removeAllRanges(); s.addRange(r);
+  }
+  // Un clic sur une page, à côté du texte : le curseur va au paragraphe le plus proche.
+  function caretPage(x, y) {
+    const h = W.hote;
+    if (!h) return;
+    const els = [...h.children].filter((el) => TX[el.dataset.k]);
+    if (!els.length) return;
+    let best = els[0], d = Infinity;
+    els.forEach((el) => { const r = el.getBoundingClientRect(), dd = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0; if (dd < d) { d = dd; best = el; } });
+    const r = best.getBoundingClientRect(), id = +best.dataset.bid, L = best.textContent.length;
+    let o = y > r.bottom ? L : y < r.top ? 0 : null;
+    if (o == null) { const c = pointA(Math.max(r.left + 1, Math.min(r.right - 1, x)), y); o = c && c.id === id ? c.o : x < r.left ? 0 : L; }
+    desIle();
+    poserSel({ id, o });
+  }
+  function pointA(x, y) {
+    let n = null, off = 0;
+    try {
+      if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(x, y); if (p) { n = p.offsetNode; off = p.offset; } }
+      else if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); if (r) { n = r.startContainer; off = r.startOffset; } }
+    } catch (e) { return null; }
+    return n ? posDe(n, off) : null;
+  }
+
+  /* Titre, Texte, Puces ; le saut de page */
+  function mettreForme(k) {
+    const pl = plageCourante();
+    if (!pl) return;
+    const ids = blocsEntre(pl).filter((b) => TX[b.k]).map((b) => b.id);
+    const ok = commit((n) => {
+      let ch = false;
+      n.vue.forEach((b) => { if (ids.includes(b.id) && b.k !== k) { b.k = k; ch = true; } });
+      if (!ch) return false;
+      n.sel = pl;
+    });
+    if (ok) FP.ed.fmt = { k, ok: true };
+    else poserSel(pl.a, pl.f);
+    majRuban();
+  }
+  // Saut de page : ce qui suit le curseur part sur une nouvelle page.
+  function sautDePage() {
+    const pl = plageCourante();
+    if (!pl) { commit((n) => { const nb = neuf("p"); nb.saut = n.vue.length > 0 || null; n.vue.push(nb); n.caret = { id: nb.id, o: 0 }; }); return; }
+    const ok = commit((n) => {
+      const pos = pl.plie ? pl.deb : supprimer(n, pl.deb, pl.fin);
+      if (!pos) return false;
+      const i = n.vue.findIndex((x) => x.id === pos.id), b = n.vue[i];
+      if (!b) return false;
+      if (!TX[b.k]) {
+        const c = pos.o ? n.vue[i + 1] : b;
+        if (!c || n.vue.indexOf(c) === 0 || c.saut) return false;
+        c.saut = true; n.caret = TX[c.k] ? { id: c.id, o: 0 } : null; return;
+      }
+      if (pos.o === 0) { if (i === 0 || b.saut) return false; b.saut = true; n.caret = { id: b.id, o: 0 }; return; }
+      const nb = fendre(n.vue, b.id, pos.o, b.k === "titre" && pos.o >= b.t.length ? "p" : b.k);
+      nb.saut = true; n.caret = { id: nb.id, o: 0 };
+    });
+    if (!ok) poserSel(pl.a, pl.f);
+  }
+
+  /* Les rubriques : le tableau des détails, les équipements. On les choisit, les retire (Suppr), les coupe, les colle,
+     les déplace par leur poignée ; leur barre est dans la marge de gauche. */
+  function majIles() {
+    const ed = FP.ed;
+    if (!ed || !W.couche) return;
+    W.couche.querySelectorAll(".fp-ile").forEach((el) => {
+      const id = +el.dataset.ile;
+      el.classList.toggle("fp-ile-sel", ed.ile === id);
+      el.classList.toggle("fp-ile-dans", W.selIles.includes(id));
+    });
+    document.querySelectorAll(".fp-el[data-ile]").forEach((b) => b.classList.toggle("fp-el-sel", ed.ile === +b.dataset.ile));
+  }
+  function desIle() {
+    const ed = FP.ed;
+    if (!ed || ed.ile == null) return;
+    ed.ile = null; W.ileGardee = null;
+    majIles();
+  }
+  // Choisie au clavier depuis le texte (garder), la rubrique se retire à la touche suivante ; le curseur reste.
+  function choisirIle(id, retour, garder) {
+    const ed = FP.ed;
+    if (!ed) return;
+    ed.ile = id;
+    W.ileGardee = garder ? id : null; W.ileRetour = retour || null;
+    majIles();
+    if (garder) return;
+    const el = ileEl(id);
+    if (!el) return;
+    const s = getSelection();
+    if (s) s.removeAllRanges();
+    el.focus({ preventScroll: true });
+  }
+  function allerIle(id) {
+    const el = ileEl(id);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: calme() ? "auto" : "smooth" });
+    choisirIle(id, null, false);
+  }
+  function retirerIle(id) {
+    const ed = FP.ed, vis = visibles(), i = vis.findIndex((b) => b.id === id), b = vis[i];
+    if (!b) return;
+    let c = W.ileRetour && vis.some((x) => x.id === W.ileRetour.id) ? W.ileRetour : null;
+    for (let j = i + 1; !c && j < vis.length; j++) if (TX[vis[j].k]) c = { id: vis[j].id, o: 0 };
+    for (let j = i - 1; !c && j >= 0; j--) if (TX[vis[j].k]) c = { id: vis[j].id, o: vis[j].t.length };
+    const depuisTexte = W.ileGardee === id;
+    W.ileGardee = null; W.ileRetour = null; ed.ile = null;
+    const ok = commit((n) => {
+      const k = n.vue.findIndex((x) => x.id === id), [x] = n.vue.splice(k, 1);
+      if (x.saut && n.vue[k] && !n.vue[k].saut) n.vue[k].saut = x.saut;
+      viderIle(n, x.k);
+      if (!n.vue.some((y) => TX[y.k])) n.vue.unshift(neuf("p"));
+      // Au clavier, le curseur va au texte d'à côté ; au doigt, le clavier de l'iPhone ne s'ouvre pas tout seul.
+      if (depuisTexte || !tel()) n.caret = c;
+    });
+    if (ok) toast(b.k === "det" ? "Tableau retiré." : "Équipements retirés.", { libelle: "Annuler", faire: annuler });
+  }
+  function bougerIle(id, sens) {
+    const ok = commit((n) => {
+      const i = n.vue.findIndex((x) => x.id === id), j = i + sens;
+      if (i < 0 || j < 0 || j >= n.vue.length) return false;
+      const x = n.vue[i], y = n.vue[j], sx = x.saut, sy = y.saut;
+      n.vue[i] = y; n.vue[j] = x; y.saut = sx; x.saut = sy;
+    });
+    if (ok) { FP.ed.ile = id; majIles(); const el = ileEl(id); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" }); } }
+  }
+  // Ajouter : une rubrique là où est le curseur, sans couper son paragraphe ; sans curseur, à sa place (après le texte,
+  // les détails avant les équipements). Une rubrique déjà là : on y va.
+  function ajouterRubrique(k) {
+    const ed = FP.ed;
+    if (!ed) return;
+    const ex = visibles().find((x) => x.k === k);
+    if (ex) { allerIle(ex.id); return; }
+    const donnees = (ed.reserve && ed.reserve[k === "det" ? "details" : "equipements"]) || [];
+    if (!donnees.length) return;
+    const pl = plageCourante(), id = ++NID;
+    const ok = commit((n) => {
+      if (k === "det") n.info.details = clone(donnees); else n.info.equipements = clone(donnees);
+      const nb = { id, k, saut: null }, i = pl ? n.vue.findIndex((x) => x.id === pl.deb.id) : -1, b = n.vue[i];
+      if (b && !TX[b.k]) n.vue.splice(pl.deb.o ? i + 1 : i, 0, nb);
+      else if (b && pl.deb.o === 0 && b.t.length) { nb.saut = b.saut; b.saut = null; n.vue.splice(i, 0, nb); }
+      else if (b) n.vue.splice(i + 1, 0, nb);
+      else { const eq = n.vue.findIndex((x) => x.k === "equip"); if (k === "det" && eq >= 0) n.vue.splice(eq, 0, nb); else n.vue.push(nb); }
+    });
+    if (ok) allerIle(id);
+  }
+  // Ce qu'emporte une rubrique copiée : son contenu.
+  const fragIle = (b) => (b.k === "det" ? { k: "det", rows: clone(FP.ed.info.details) } : { k: "equip", items: clone(FP.ed.info.equipements) });
+  function copierIle(e, id, couper) {
+    const b = visibles().find((x) => x.id === id);
+    if (!b || !e.clipboardData) return;
+    const frag = [fragIle(b)], texte = texteFrag(frag);
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", texte);
+    e.clipboardData.setData("text/html", htmlFrag(frag));
+    W.pp = { texte: normer(texte), blocs: frag };
+    if (couper) retirerIle(id);
+  }
+
+  /* Copier, couper, coller */
+  function fragment(pl) {
+    const vis = visibles(), ia = vis.findIndex((b) => b.id === pl.deb.id), iz = vis.findIndex((b) => b.id === pl.fin.id), out = [];
+    for (let i = ia; i >= 0 && i <= iz; i++) {
+      const b = vis[i];
+      if (!TX[b.k]) { if (dedans(i, ia, iz, pl.deb, pl.fin)) out.push(fragIle(b)); continue; }
+      const x = i === ia ? pl.deb.o : 0, y = i === iz ? pl.fin.o : b.t.length;
+      if (i === iz && i > ia && y === 0) continue;
+      out.push({ k: b.k === "accroche" ? "p" : b.k, t: b.t.slice(x, y) });
+    }
+    return out;
+  }
+  const texteFrag = (frag) => frag.map((b) => (TX[b.k] ? (b.k === "puce" ? "• " : "") + b.t : b.k === "det" ? b.rows.map((r) => r[0] + " : " + r[1]).join("\n") : b.items.join("\n"))).join("\n");
+  function htmlFrag(frag) {
+    let h = "", ul = false;
+    frag.forEach((b) => {
+      if (b.k === "puce" && !ul) { h += "<ul>"; ul = true; } else if (b.k !== "puce" && ul) { h += "</ul>"; ul = false; }
+      const c = TX[b.k] ? esc(b.t) : esc(texteFrag([b])).replace(/\n/g, "<br>");
+      h += b.k === "titre" ? "<h2>" + c + "</h2>" : b.k === "puce" ? "<li>" + c + "</li>" : "<p>" + c + "</p>";
+    });
+    return ul ? h + "</ul>" : h;
+  }
+  function surCopier(e) {
+    const pl = plageSel();
+    if (!pl || pl.plie || !e.clipboardData) return;
+    const frag = fragment(pl);
+    if (!frag.length) return;
+    e.preventDefault();
+    const texte = texteFrag(frag);
+    e.clipboardData.setData("text/plain", texte);
+    e.clipboardData.setData("text/html", htmlFrag(frag));
+    W.pp = { texte: normer(texte), blocs: frag };
+    if (e.type === "cut") effacerPlage(pl);
+  }
+  // Ce que porte le presse-papiers : ce qu'on vient de copier ici (les rubriques comprises), sinon le HTML (Word,
+  // TextEdit, Mail, une page), sinon le texte brut.
+  function blocsColles(e) {
+    const html = e.clipboardData.getData("text/html"), txt = e.clipboardData.getData("text/plain");
+    let blocs = null;
+    if (W.pp && txt && normer(txt) === W.pp.texte) blocs = clone(W.pp.blocs);
+    if (!blocs && html) blocs = depuisHtml(html);
+    if (!blocs || !blocs.length) blocs = depuisTexte(txt);
+    return blocs;
+  }
+  function surColler(e) {
+    e.preventDefault();
+    if (!e.clipboardData) return;
+    const blocs = blocsColles(e);
+    if (blocs.length) collerBlocs(blocs);
+  }
+  function taillePx(css) {
+    const m = /font-size\s*:\s*([\d.]+)\s*(px|pt)/i.exec(css) || /font\s*:[^;]*?([\d.]+)\s*(px|pt)/i.exec(css);
+    if (!m) return 0;
+    const v = parseFloat(m[1]) * (m[2].toLowerCase() === "pt" ? 4 / 3 : 1);
+    return v > 0 ? Math.round(v * 10) / 10 : 0;
+  }
+  // Le texte venu de Word : titres, paragraphes, puces ; ni gras, ni police, ni couleur, ni taille. Un paragraphe court
+  // écrit au moins 1,2 fois plus gros que le reste est un titre (TextEdit, Mail, Word).
+  function depuisHtml(html) {
+    let d;
+    try { d = new DOMParser().parseFromString(html, "text/html"); } catch (x) { return []; }
+    const tailles = {};
+    d.querySelectorAll("style").forEach((st) => {
+      (st.textContent || "").replace(/([^{}]+)\{([^}]*)\}/g, (x, sel, corps) => {
+        const px = taillePx(corps);
+        if (px) sel.split(",").forEach((u) => { const m = /\.([\w-]+)\s*$/.exec(u.trim()); if (m) tailles[m[1]] = px; });
+        return "";
+      });
+    });
+    d.querySelectorAll("style, script, meta, link, title, template, img, svg, object, iframe, video, audio, canvas, input, select, textarea, button").forEach((x) => x.remove());
+    d.querySelectorAll('[style*="mso-list:ignore" i], [style*="mso-list: ignore" i]').forEach((x) => x.remove());
+    const out = [], BLOC = /^(P|DIV|H[1-6]|LI|UL|OL|DL|DT|DD|BLOCKQUOTE|PRE|TABLE|THEAD|TBODY|TFOOT|TR|TD|TH|SECTION|ARTICLE|HEADER|FOOTER|ASIDE|NAV|MAIN|FIGURE|FIGCAPTION|ADDRESS|CENTER|HR)$/;
+    let cur = null;
+    const clore = () => {
+      if (!cur) return;
+      const ch = [];
+      cur.runs.forEach((r) => { for (const c of r.t.replace(/[\s ]+/g, " ")) ch.push({ c, z: r.z }); });
+      const k2 = [];
+      ch.forEach((x) => { if (x.c === " " && (!k2.length || k2.at(-1).c === " ")) return; k2.push(x); });
+      while (k2.length && k2.at(-1).c === " ") k2.pop();
+      let k = cur.k;
+      const m = /^[•·▪◦‣●■–—*-] +/.exec(k2.map((x) => x.c).join(""));
+      if (m) { k = "puce"; k2.splice(0, [...m[0]].length); }
+      cur = null;
+      if (!k2.length) return;
+      const nb = {};
+      k2.forEach((x) => { if (x.c !== " " && x.z) nb[x.z] = (nb[x.z] || 0) + 1; });
+      out.push({ k, t: k2.map((x) => x.c).join(""), z: +Object.keys(nb).sort((a, b) => nb[b] - nb[a])[0] || 0, n: k2.length });
+    };
+    const genre = (el, k) => {
+      const tag = el.tagName, cls = String(el.className || ""), st = el.getAttribute("style") || "";
+      if (/^H[1-6]$/.test(tag)) return "titre";
+      if (tag === "LI" || /MsoListParagraph/i.test(cls) || /mso-list:\s*l\d/i.test(st)) return "puce";
+      if (/MsoTitle|MsoSubtitle|MsoHeading|Heading|Titre/i.test(cls)) return "titre";
+      return k === "puce" || k === "titre" ? k : "p";
+    };
+    const tailleDe = (c, z) => {
+      let v = taillePx("font-size:" + ((c.style && c.style.fontSize) || ""));
+      if (!v) c.classList.forEach((x) => { if (tailles[x]) v = tailles[x]; });
+      if (!v && c.tagName === "FONT" && c.getAttribute("size")) v = [10, 13, 16, 18, 24, 32, 48][Math.min(7, Math.max(1, parseInt(c.getAttribute("size"), 10) || 3)) - 1];
+      return v || z;
+    };
+    const marche = (node, k, z) => {
+      node.childNodes.forEach((c) => {
+        if (c.nodeType === 3) { if (!cur) { if (!c.data.trim()) return; cur = { k, runs: [] }; } cur.runs.push({ t: c.data, z }); return; }
+        if (c.nodeType !== 1) return;
+        if (c.tagName === "BR") { const kk = cur ? cur.k : k; clore(); cur = { k: kk, runs: [] }; return; }
+        const zz = tailleDe(c, z);
+        if (BLOC.test(c.tagName)) { clore(); marche(c, genre(c, k), zz); clore(); return; }
+        marche(c, k, zz);
+      });
+    };
+    if (d.body) marche(d.body, "p", 0);
+    clore();
+    const poids = {};
+    out.forEach((b) => { if (b.z && b.k !== "titre") poids[b.z] = (poids[b.z] || 0) + b.n; });
+    const corps = +Object.keys(poids).sort((a, b) => poids[b] - poids[a])[0] || 0;
+    return out.map((b) => ({ k: b.k === "titre" || (corps && b.k === "p" && b.z >= corps * 1.2 && b.t.length <= 120) ? "titre" : b.k, t: b.t }));
+  }
+  function depuisTexte(txt) {
+    const t = (txt || "").replace(/\r\n?/g, "\n").replace(/ /g, " ").replace(/\t/g, " ");
+    const out = [], puce = /^\s*[•·▪◦‣●■–—*-]\s+/, blancs = /\n[ ]*\n/.test(t);
+    let cur = null;
+    const pousser = (k, s) => { s = s.replace(/ {2,}/g, " ").trim(); if (s) out.push({ k, t: s }); };
+    t.split("\n").forEach((l) => {
+      const m = puce.exec(l);
+      if (m) { if (cur) { pousser("p", cur); cur = null; } pousser("puce", l.slice(m[0].length)); return; }
+      if (!l.trim()) { if (cur) { pousser("p", cur); cur = null; } return; }
+      if (blancs) cur = cur ? cur + " " + l.trim() : l.trim(); else pousser("p", l);
+    });
+    if (cur) pousser("p", cur);
+    return out;
+  }
+  function collerBlocs(blocs, plage) {
+    const pl = plage || plageCourante();
+    if (!pl) return;
+    commit((n) => {
+      let pos = pl.plie ? pl.deb : supprimer(n, pl.deb, pl.fin);
+      if (!pos) return false;
+      const presents = new Set(n.vue.map((b) => b.k));
+      // Une rubrique se colle si la fiche ne l'a pas déjà ; elle revient avec son contenu.
+      const liste = blocs.filter((b) => TX[b.k] || (ILE[b.k] && !presents.has(b.k) && ((b.k === "det" ? b.rows : b.items) || []).length)).map((b) => {
+        if (TX[b.k]) return { id: ++NID, k: b.k === "accroche" ? "p" : b.k, t: b.t || "", saut: null };
+        if (b.k === "det") n.info.details = clone(b.rows); else n.info.equipements = clone(b.items);
+        return { id: ++NID, k: b.k, saut: null };
+      });
+      if (!liste.length) return false;
+      let i = n.vue.findIndex((x) => x.id === pos.id), b = n.vue[i];
+      if (!b) return false;
+      if (!TX[b.k]) {
+        const nb = neuf("p");
+        if (pos.o) n.vue.splice(i + 1, 0, nb); else { nb.saut = b.saut; b.saut = null; n.vue.splice(i, 0, nb); }
+        b = nb; i = n.vue.indexOf(nb); pos = { id: nb.id, o: 0 };
+      }
+      const L = b.t.length, tete = b.t.slice(0, pos.o), queue = b.t.slice(pos.o), premier = liste[0], dern = liste.at(-1);
+      // Plusieurs paragraphes collés au bord d'un paragraphe plein : ils se posent à côté, sans le couper.
+      if (L && (liste.length > 1 || !TX[premier.k]) && (pos.o === L || pos.o === 0)) {
+        if (pos.o === L) n.vue.splice(i + 1, 0, ...liste);
+        else { liste[0].saut = b.saut; b.saut = null; n.vue.splice(i, 0, ...liste); }
+        if (TX[dern.k]) n.caret = { id: dern.id, o: dern.t.length };
+        else if (pos.o === 0) n.caret = { id: b.id, o: 0 };
+        else { const suite = n.vue.slice(n.vue.indexOf(dern) + 1).find((x) => TX[x.k]); n.caret = suite ? { id: suite.id, o: 0 } : { id: b.id, o: L }; }
+        return;
+      }
+      if (liste.length === 1 && TX[premier.k]) {
+        b.t = tete + premier.t + queue;
+        if (!L) b.k = premier.k;
+        n.caret = { id: b.id, o: pos.o + premier.t.length };
+        return;
+      }
+      let reste = liste;
+      if (TX[premier.k]) { b.t = tete + premier.t; if (!tete.length) b.k = premier.k; reste = liste.slice(1); }
+      else b.t = tete;
+      n.vue.splice(i + 1, 0, ...reste);
+      const dernier = reste.at(-1);
+      if (TX[dernier.k]) { const o = dernier.t.length; dernier.t += queue; n.caret = { id: dernier.id, o }; }
+      else { const q = { id: ++NID, k: b.k === "titre" || b.k === "accroche" ? "p" : b.k, t: queue, saut: null }; n.vue.splice(n.vue.indexOf(dernier) + 1, 0, q); n.caret = { id: q.id, o: 0 }; }
+      if (!b.t && !TX[premier.k]) { const j = n.vue.indexOf(b); if (b.saut && n.vue[j + 1]) n.vue[j + 1].saut = b.saut; n.vue.splice(j, 1); }
+    });
+  }
+
+  /* ─── Les pages ───
+     Les feuilles (520 × 735) sont vides : le texte vient de la couche, posée sur la page 2 aux marges du PDF. placer()
+     pousse en haut de sa feuille le bloc qui ouvre chaque page : là où la carte du vrai PDF le met (POST …/fiche/apercu),
+     sinon là où les hauteurs mesurées le mettent, le temps que la mise en page revienne. */
   const capitales = (t) => String(t || "").toLocaleUpperCase(FP.ed && FP.ed.langue === "en" ? "en" : "fr");
   const MOTS = { fr: { equipements: "Équipements et prestations", contact: "Votre contact", tel: "Tél." }, en: { equipements: "Amenities", contact: "Your contact", tel: "Tel." } };
-  function blocPage(e, ed, ctx) {
-    const b = e.id === -1 ? { id: -1, k: "contact" } : bloc(e.id);
-    if (!b) return "";
-    const mots = MOTS[ed.langue === "en" ? "en" : "fr"];
-    const enEdition = !tel() && ed.edite === b.id;
-    const ta = (cls) => `<textarea id="ed-texte" class="fp-ed ${cls}" rows="1" aria-label="Texte du bloc" spellcheck="true">${esc(ed.texte)}</textarea>`;
-    let corps = "";
-    if (b.k === "accroche") corps = enEdition ? ta("fp-tacc") : `<p class="fp-tacc">${esc(b.t)}</p>`;
-    else if (b.k === "p") {
-      if (enEdition) corps = ta("fp-tp");
-      else if (!tel() && ed.coupe === b.id) corps = `<p class="fp-tp">${phrasesDe(b.t).map((t, j) => `${j ? `<button type="button" class="fp-ciseau" data-a="fp-couper" data-v="${j}" aria-label="Couper ici" title="Couper ici">${I.ciseau}</button>` : ""}<span>${esc(t)} </span>`).join("")}</p>`;
-      else corps = `<p class="fp-tp">${esc(b.t)}</p>`;
-    } else if (b.k === "titre") corps = enEdition ? ta("fp-th") : `<h3 class="fp-th">${esc(b.t)}</h3>`;
-    else if (b.k === "puce") corps = enEdition ? ta("fp-tl") : `<p class="fp-tl">${esc(b.t)}</p>`;
-    else if (b.k === "det") {
-      const rows = e.rows || ed.info.details.map((_, i) => i);
-      corps = rows.map((i) => ed.info.details[i]).filter(Boolean).map(([l, v]) => `<div class="fp-tr"><span>${esc(l)}</span><span>${esc(v)}</span></div>`).join("");
-    } else if (b.k === "equip") {
-      const items = e.items || ed.info.equipements.map((_, i) => i);
-      corps = `${e.titreEq !== false && (e.titreEq || !e.items) ? `<div class="fp-tt">${esc(capitales(mots.equipements))}</div>` : ""}${items.length ? `<div class="fp-teq">${items.map((i) => ed.info.equipements[i]).filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}`;
-    } else if (b.k === "contact") {
-      const c = ed.info.contact || {};
-      const lignes = [c.email, c.telephone && `${mots.tel} ${c.telephone}`, c.site].filter(Boolean);
-      corps = `<div class="fp-tt">${esc(capitales(mots.contact))}</div><div class="fp-tc">${esc(c.nom || "")}</div>${c.fonction ? `<p class="fp-tp">${esc(c.fonction)}</p>` : ""}${lignes.map((l) => `<p class="fp-tp">${esc(l)}</p>`).join("")}`;
-    }
-    // La suite d'un bloc commencé sur la page d'avant : sa fin, jusqu'où elle descend.
-    if (e.suite) corps = `<div style="display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;height:${e.h != null ? Math.max(14, Math.round(e.h * 520 / 595.28)) + "px" : "100%"}">${corps}</div>`;
-    if (b.k === "contact") return `<div class="fp-b">${corps}</div>`;
-    const cls = ["fp-b", ed.sel.includes(b.id) ? "fp-sel" : ""].filter(Boolean).join(" ");
-    const mobile = !FIXE[b.k];
-    const zone = ctx.sautPossible(b.id) && !tel() ? `<div class="fp-zone-saut"><button type="button" tabindex="-1" data-a="fp-saut-apres" data-v="${b.id}" aria-label="Commencer une nouvelle page après ce bloc" data-bulle="Nouvelle page">+</button></div>` : "";
-    const clavier = e.suite || enEdition ? "" : ` tabindex="0" role="button" aria-pressed="${ed.sel.includes(b.id)}"`;
-    return `<div class="${cls}" data-cible="${b.id}" id="${e.suite ? "" : "pg-b-" + b.id}" data-a="fp-bloc" data-v="${b.id}"${clavier}>${mobile && !tel() && !e.suite ? `<button type="button" class="fp-poignee" tabindex="-1" data-poignee="${b.id}" aria-label="Déplacer le bloc">${I.poignee}</button>` : ""}${zone}${corps}</div>`;
-  }
   const pied = (ed, n) => `<div class="fp-pied">${ed.version === "marque" ? '<span class="fp-marque">FOUR SEASONS PROPERTIES</span>' : "<span></span>"}<span></span><span>${String(n).padStart(2, "0")}</span></div>`;
-  function pagesHtml(ed, m) {
+  function contactHtml(ed) {
+    const c = ed.info.contact || {}, mots = MOTS[ed.langue === "en" ? "en" : "fr"];
+    const lignes = [c.email, c.telephone && `${mots.tel} ${c.telephone}`, c.site].filter(Boolean);
+    return `<div class="fp-tt">${esc(capitales(mots.contact))}</div><div class="fp-tc">${esc(c.nom || "")}</div>${c.fonction ? `<p class="fp-cf">${esc(c.fonction)}</p>` : ""}${lignes.map((l) => `<p class="fp-cl">${esc(l)}</p>`).join("")}`;
+  }
+  // Une rubrique, en morceaux quand la carte la coupe d'une page à l'autre ; sa barre dans la marge.
+  function ileHtml(ed, id, k, morceaux) {
+    const mots = MOTS[ed.langue === "en" ? "en" : "fr"];
+    let parts;
+    if (k === "det") {
+      const l = morceaux && morceaux.length ? morceaux : [{ rows: ed.info.details.map((_, i) => i) }];
+      parts = l.map((m) => m.rows.map((i) => ed.info.details[i]).filter(Boolean).map(([a, b]) => `<div class="fp-tr"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join(""));
+    } else {
+      const l = morceaux && morceaux.length ? morceaux : [{ titre: true, items: ed.info.equipements.map((_, i) => i) }];
+      parts = l.map((m) => `${m.titre ? `<div class="fp-tt">${esc(capitales(mots.equipements))}</div>` : ""}${m.items.length ? `<div class="fp-teq">${m.items.map((i) => ed.info.equipements[i]).filter((t) => t != null).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}`);
+    }
+    return `${parts.map((p, i) => `<div class="fp-ile-part" data-part="${i}">${p}</div>`).join("")}<div class="fp-ile-barre" role="toolbar" aria-label="${esc(NOMS[k])}"><button type="button" class="fp-ile-glisse" data-glisse="${id}" aria-label="Déplacer" title="Déplacer">${I.poignee}</button><span class="fp-ile-sep"></span><button type="button" class="fp-ile-retirer" data-a="fp-ile-retirer" data-v="${id}" aria-label="Retirer" title="Retirer">${I.corbeille}</button></div>`;
+  }
+  const groupesPhotos = (ed) => { const l = []; for (let i = 1; i < ed.ph.liste.length; i += 2) l.push([i, i + 1].filter((k) => k < ed.ph.liste.length)); return l; };
+  // La carte du vrai PDF, lue sur le flux : quel bloc ouvre chaque page (et de combien la suite d'un bloc coupé le
+  // descend), sur quelle page est chaque bloc, en quels morceaux chaque rubrique se coupe.
+  function lireCarte(m, dans) {
+    const P = { debuts: new Map(), parts: new Map(), pageDe: new Map(), morceaux: new Map(), n: m.texte.length, photos: m.photos };
+    m.texte.forEach((pg, j) => {
+      let dy = 0, premier = true;
+      pg.blocs.forEach((e) => {
+        if (!dans.has(e.id)) return;
+        if (e.rows || e.items) {
+          const l = P.morceaux.get(e.id) || [];
+          l.push(e.rows ? { rows: e.rows } : { titre: !!e.titreEq, items: e.items });
+          P.morceaux.set(e.id, l);
+          if (l.length > 1) {
+            if (premier && j > 0) { if (!P.parts.has(e.id)) P.parts.set(e.id, []); P.parts.get(e.id).push({ part: l.length - 1, j }); }
+            premier = false;
+            return;
+          }
+        } else if (e.suite) { if (premier) dy += e.h != null ? (e.h * 520) / 595.28 : 0; return; }
+        if (!P.pageDe.has(e.id)) P.pageDe.set(e.id, j + 2);
+        if (premier && j > 0) P.debuts.set(e.id, { j, dy });
+        premier = false;
+      });
+    });
+    return P;
+  }
+  // Sans carte : un bloc qui ne tient plus passe à la page suivante ; un titre ne reste pas seul en bas de page ; une
+  // nouvelle page ouvre une page.
+  function pagesMesurees(flux, ed) {
+    const P = { debuts: new Map(), parts: new Map(), pageDe: new Map(), morceaux: new Map(), n: 1, photos: groupesPhotos(ed) };
+    let j = 0, used = 0;
+    flux.forEach((x, i) => {
+      const h = x.el.offsetHeight;
+      let besoin = h;
+      if (x.k === "titre") { const s = flux[i + 1]; if (s && !s.saut) besoin += Math.min(s.el.offsetHeight, 40); }
+      if (used > 0 && (x.saut || used + besoin > H_PAGE)) { j++; used = 0; P.debuts.set(x.id, { j, dy: 0 }); }
+      P.pageDe.set(x.id, j + 2);
+      used += h;
+    });
+    P.n = j + 1;
+    return P;
+  }
+  const carteValide = (ed) => { const c = ed.compo; return c && c.cle === cleCompo(ed) && Array.isArray(c.carte) ? depuisCarte(ed, { carte: c.carte, ref: serialiser(ed.doc).ref }) : null; };
+  // Avant la première mesure : la carte si elle vaut, sinon la coupe approchée.
+  function pagesEstimees(ed) {
+    const m = carteValide(ed) || approchee(ed);
+    return { debuts: new Map(), parts: new Map(), pageDe: new Map(), morceaux: new Map(), n: m.texte.length, photos: m.photos, forcees: new Map() };
+  }
+  const nbPages = (ed) => { const P = ed.pag || pagesEstimees(ed); return 1 + P.n + P.photos.length; };
+  const sigFeuilles = (ed, P) => JSON.stringify([P.n, [...(P.forcees || new Map())], P.photos, ed.version, ed.ph.liste]);
+  function feuillesHtml(ed, P) {
+    const out = [], forcees = P.forcees || new Map();
+    for (let j = 0; j < P.n; j++) {
+      const no = j + 2;
+      if (j > 0 && forcees.has(j)) out.push(`<div class="fp-entre"><span>Nouvelle page ici</span><button type="button" class="fp-outil" data-a="fp-saut-retirer" data-v="${forcees.get(j)}">Retirer</button></div>`);
+      out.push(`<div class="fp-pg fp-pg-texte" id="page-${no}" data-a="fp-fond">${pied(ed, no)}</div>`);
+    }
+    P.photos.forEach((l, k) => {
+      const no = P.n + 2 + k;
+      out.push(`<div class="fp-pg" id="page-${no}">${l.map((j) => ed.ph.liste[j]).filter(Boolean).map((src) => `<div class="fp-photo" data-a="fp-photo-page" data-v="${ed.ph.liste.indexOf(src)}">${photo(src)}</div>`).join("")}${pied(ed, no)}</div>`);
+    });
+    return out.join("");
+  }
+  function majFeuilles(ed, P) {
+    const pages = document.getElementById("fp-pages"), sig = sigFeuilles(ed, P);
+    if (!pages || pages.dataset.feuilles === sig) return;
+    pages.dataset.feuilles = sig;
+    [...pages.children].forEach((el) => { if (el.id !== "page-1" && el !== W.couche) el.remove(); });
+    W.couche.insertAdjacentHTML("beforebegin", feuillesHtml(ed, P));
+    marquerPhotos(pages);
+  }
+  function placer() {
+    const ed = FP.ed, h = W.hote, co = W.couche, pages = document.getElementById("fp-pages");
+    if (!ed || !h || !co || !co.isConnected || !pages || W.ed !== ed) return;
+    const m = carteValide(ed);
+    // Le flux : les paragraphes et les places des rubriques, puis le contact ; sans les marges d'avant.
+    const ct = co.querySelector("#fp-contact");
+    const flux = [...h.children].map((el) => ({ el, id: +el.dataset.bid, k: el.dataset.k, saut: el.dataset.saut === "1" }));
+    if (!ct.hidden) flux.push({ el: ct, id: -1, k: "contact", saut: false });
+    flux.forEach((x) => { if (x.el.style.marginTop) x.el.style.marginTop = ""; });
+    const P = m ? lireCarte(m, new Set(flux.map((x) => x.id))) : null;
+    // Les rubriques : leurs morceaux, leur hauteur dans la zone.
+    flux.forEach((x) => {
+      if (!ILE[x.k]) return;
+      const el = ileEl(x.id);
+      if (!el) return;
+      const html = ileHtml(ed, x.id, x.k, P && P.morceaux.get(x.id));
+      if (el.__html !== html) { el.innerHTML = html; el.__html = html; }
+      el.querySelectorAll(".fp-ile-part").forEach((p) => { if (p.style.marginTop) p.style.marginTop = ""; });
+      x.ile = el;
+      x.el.style.height = el.offsetHeight + "px";
+    });
+    const Q = P || pagesMesurees(flux, ed);
+    // Une nouvelle page posée sur un paragraphe vide, que le PDF n'a pas : c'est lui qui ouvre la page.
+    if (P) flux.forEach((x, i) => {
+      if (!x.saut || P.debuts.has(x.id)) return;
+      let k = i + 1;
+      while (k < flux.length && !P.pageDe.has(flux[k].id)) k++;
+      const y = flux[k];
+      if (y && !y.saut && P.debuts.has(y.id)) { P.debuts.set(x.id, P.debuts.get(y.id)); P.debuts.delete(y.id); }
+    });
+    Q.forcees = new Map();
+    Q.debuts.forEach((d, id) => { const x = flux.find((y) => y.id === id); if (x && x.saut) Q.forcees.set(d.j, id); });
+    majFeuilles(ed, Q);
+    const p2 = pages.querySelector("#page-2");
+    if (!p2) return;
+    // La marge du PDF : 42 pt à gauche ; la première ligne de base à 56 pt du haut (HAUT de fiche.typ, plus 9,4 pt).
+    co.style.left = p2.offsetLeft + 36.69 + "px";
+    co.style.top = p2.offsetTop + 39.5 + "px";
+    const feuilles = [...pages.querySelectorAll(".fp-pg-texte")];
+    const haut = (j) => (feuilles[j] ? feuilles[j].offsetTop - p2.offsetTop : j * 759);
+    // Les débuts de page, dans l'ordre du texte : chaque marge se mesure après celles d'avant. En haut d'une page, le PDF
+    // ne garde pas l'écart d'avant : un intertitre ou une rubrique y commence au bord, sans sa marge du haut.
+    const bord = (x) => parseFloat(getComputedStyle(x.ile || x.el).paddingTop) || 0;
+    flux.forEach((x, i) => {
+      const d = Q.debuts.get(x.id);
+      if (d && d.j > 0) x.el.style.marginTop = Math.max(0, haut(d.j) + d.dy - x.el.offsetTop) - (d.dy ? 0 : bord(x)) + "px";
+      else if (i === 0 && bord(x)) x.el.style.marginTop = -bord(x) + "px";
+      if (!x.ile) return;
+      x.ile.style.top = x.el.offsetTop + "px";
+      (Q.parts.get(x.id) || []).forEach(({ part, j }) => {
+        const p = x.ile.querySelector(`.fp-ile-part[data-part="${part}"]`);
+        if (p) p.style.marginTop = Math.max(0, haut(j) - (x.el.offsetTop + p.offsetTop)) + "px";
+      });
+      x.el.style.height = x.ile.offsetHeight + "px";
+    });
+    ed.pag = Q;
+    const n = 1 + Q.n + Q.photos.length;
+    document.querySelectorAll(".fp-nbp").forEach((el) => { const t = nbPagesTexte(n); if (el.textContent !== t) el.textContent = t; });
+    majAjouter();
+  }
+  // La couverture du vrai PDF (gabarit Typst du socle, fiche.typ) : sur la photo, le logo en version de marque, la mention
+  // confidentielle puis l'adresse en petites capitales blanches ; dessous, le titre, les chiffres clés (quatre au plus, sur
+  // une rangée, un filet entre deux cases, le nombre puis son unité), un filet et le prix à droite. Pas de pied de page.
+  function couvHtml(ed) {
     const tf = ed.doc.find((b) => b.k === "titreFiche"), c0 = ed.ph.liste[0];
     const titreEdition = !tel() && tf && ed.edite === tf.id;
     const chiffres = (ed.info.chiffres || []).slice(0, 4);
-    const { pageDe } = pagesDesBlocs(m);
-    const d = ed.doc;
-    const ctx = {
-      sautPossible: (id) => { const i = d.findIndex((b) => b.id === id), b = d[i], n = d.slice(i + 1).find((x) => x.k === "saut" || montre(x, ed)); return !!(b && n && b.k !== "saut" && n.k !== "saut" && pageDe[n.id] != null && pageDe[n.id] === pageDe[b.id]); },
-    };
-    // La couverture du vrai PDF (gabarit Typst du socle, fiche.typ) : sur la photo, le logo en version de marque, la mention
-    // confidentielle puis l'adresse en petites capitales blanches ; dessous, le titre, les chiffres clés (quatre au plus, sur
-    // une rangée, un filet entre deux cases, le nombre puis son unité), un filet et le prix à droite. Pas de pied de page.
     const caseChiffre = (c) => { const v = net(c.valeur), [, nombre, unite] = /^(\d(?:[\d’',. ]*\d)?)\s*(.*)$/.exec(v) || [null, v, ""];
       return `<div class="fp-couv-case"><span class="fp-couv-lib">${esc(capitales(c.libelle))}</span><span class="fp-couv-val"><strong class="fp-couv-chiffre">${esc(nombre.trim())}</strong>${unite ? `<span class="fp-couv-unite">${esc(unite)}</span>` : ""}</span></div>`; };
-    const out = [`<div class="fp-pg fp-pg-couv" id="page-1"><div class="fp-couv-photo" data-a="fp-photo-page" data-v="0">${photo(c0, true)}<span class="fp-couv-voile"></span>${ed.version === "marque" ? '<span class="fp-couv-voile-haut"></span><img class="fp-couv-logo" src="/images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="">' : ""}<div class="fp-couv-sur">${ed.info.confidentiel ? `<small class="fp-couv-conf">${esc(capitales(ed.info.confidentiel))}</small>` : ""}${ed.info.adresse ? `<small class="fp-couv-lieu">${esc(capitales(ed.info.adresse))}</small>` : ""}</div></div>
-      <div class="fp-couv-tx"><div class="fp-couv-tz${tf && ed.sel.includes(tf.id) ? " fp-sel" : ""}" data-a="fp-bloc" data-v="${tf ? tf.id : ""}">${titreEdition ? `<textarea id="ed-texte" class="fp-ed fp-couv-titre" rows="1" aria-label="Titre de la fiche">${esc(ed.texte)}</textarea>` : `<div class="fp-couv-titre">${esc(tf ? tf.t : "")}</div>`}</div>
-      ${chiffres.length ? `<div class="fp-couv-chiffres" style="--fp-cases:${chiffres.length}">${chiffres.map(caseChiffre).join("")}</div>` : ""}<div class="fp-couv-bas"><em class="fp-couv-prix">${esc(net(ed.info.prix || ""))}</em></div></div></div>`];
-    m.texte.forEach((p, i) => {
-      const n = i + 2;
-      if (p.saut != null && i > 0) out.push(`<div class="fp-entre"><span>Nouvelle page ici</span><button type="button" class="fp-outil" data-a="fp-saut-retirer" data-v="${p.saut}">Retirer</button></div>`);
-      out.push(`<div class="fp-pg fp-pg-texte" id="page-${n}"><div class="fp-pg-corps" style="max-height:${H_PAGE}px">${p.blocs.map((e) => blocPage(e, ed, ctx)).join("")}</div>${pied(ed, n)}</div>`);
-    });
-    m.photos.forEach((l, k) => {
-      const n = m.texte.length + 2 + k;
-      out.push(`<div class="fp-pg" id="page-${n}">${l.map((j) => ed.ph.liste[j]).filter(Boolean).map((src) => `<div class="fp-photo" data-a="fp-photo-page" data-v="${ed.ph.liste.indexOf(src)}">${photo(src)}</div>`).join("")}${pied(ed, n)}</div>`);
-    });
-    return out.join("");
+    return `<div class="fp-pg fp-pg-couv" id="page-1"><div class="fp-couv-photo" data-a="fp-photo-page" data-v="0">${photo(c0, true)}<span class="fp-couv-voile"></span>${ed.version === "marque" ? '<span class="fp-couv-voile-haut"></span><img class="fp-couv-logo" src="/images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg" alt="">' : ""}<div class="fp-couv-sur">${ed.info.confidentiel ? `<small class="fp-couv-conf">${esc(capitales(ed.info.confidentiel))}</small>` : ""}${ed.info.adresse ? `<small class="fp-couv-lieu">${esc(capitales(ed.info.adresse))}</small>` : ""}</div></div>
+      <div class="fp-couv-tx"><div class="fp-couv-tz" data-a="fp-bloc" data-v="${tf ? tf.id : ""}">${titreEdition ? `<textarea id="ed-texte" class="fp-ed fp-couv-titre" rows="1" aria-label="Titre de la fiche">${esc(ed.texte)}</textarea>` : `<div class="fp-couv-titre">${esc(tf ? tf.t : "")}</div>`}</div>
+      ${chiffres.length ? `<div class="fp-couv-chiffres" style="--fp-cases:${chiffres.length}">${chiffres.map(caseChiffre).join("")}</div>` : ""}<div class="fp-couv-bas"><em class="fp-couv-prix">${esc(net(ed.info.prix || ""))}</em></div></div></div>`;
   }
 
   /* ─── L'éditeur, sur ordinateur ─── */
   const langueBtns = (ed) => `<div class="fp-langue" role="group" aria-label="Langue">${[["fr", "Français"], ["en", "Anglais"]].map(([l, n]) => `<button type="button" data-a="fp-langue" data-v="${l}" aria-pressed="${ed.langue === l}">${n}</button>`).join("")}</div>`;
   const etatDoc = (ed) => `<span class="fp-etat-doc">${ed.alix ? ALIX : ""}${!ed.chargement && !ed.erreurLecture && ed.brouillon && !ed.vide ? BROUILLON_PUCE : ""}</span>`;
-  const statut = (ed) => `<span class="fp-statut-place" role="status">${ed.statut === "attente" ? '<span class="fp-statut">Mise en page…</span>' : ""}</span>`;
+  const statutHtml = (ed) => (ed.statut === "attente" ? '<span class="fp-statut">Mise en page…</span>' : "");
+  const statut = (ed) => `<span class="fp-statut-place" role="status">${statutHtml(ed)}</span>`;
   const nbPagesTexte = (n) => pluriel(n, "page", "pages");
   const erreurCompo = (ed) => (ed.erreurCompo ? `<div class="fp-erreur" role="alert"><span>${esc(ed.erreurCompo)}</span><button type="button" class="btn btn-blanc" data-a="fp-recomposer">Réessayer</button></div>` : "");
   const desactiveEnr = (ed) => ed.chargement || ed.vide || ed.enr || !!ed.erreurLecture || (ed.enregistree && !modifie(ed));
-  function scene(ed, m) {
+  const pret = (ed) => !ed.chargement && !ed.vide && !ed.erreurLecture;
+  // Titre, Texte, Puces : la forme des paragraphes où est le curseur. Les boutons ne prennent pas le focus.
+  function ruban(ed) {
+    const f = ed.fmt || {}, off = !f.ok || !plageMemo();
+    return `<div class="fp-ruban" id="fp-ruban" role="toolbar" aria-label="Mise en forme"><div class="choix-groupe petit" role="group" aria-label="Paragraphe">${[["titre", "Titre"], ["p", "Texte"], ["puce", "Puces"]].map(([k, l]) => `<button type="button" data-a="fp-forme" data-v="${k}" aria-pressed="${!off && f.k === k}"${off ? " disabled" : ""}>${l}</button>`).join("")}</div></div>`;
+  }
+  function majRuban() {
+    const ed = FP.ed, r = document.getElementById("fp-ruban");
+    if (!ed || !r) return;
+    const f = ed.fmt || {}, off = !f.ok || !plageMemo();
+    r.querySelectorAll('[data-a="fp-forme"]').forEach((b) => { b.disabled = off; b.setAttribute("aria-pressed", String(!off && f.k === b.dataset.v)); });
+  }
+  // Les boutons qui suivent le document, sans redessiner l'écran.
+  function majOutils() {
+    const ed = FP.ed;
+    if (!ed) return;
+    document.querySelectorAll('[data-a="fp-annuler"]').forEach((b) => { b.disabled = !ed.past.length; });
+    document.querySelectorAll('[data-a="fp-retablir"]').forEach((b) => { b.disabled = !ed.fut.length; });
+    document.querySelectorAll('[data-a="fp-enregistrer"]').forEach((b) => { b.disabled = desactiveEnr(ed); });
+    majStatut(); majRuban(); majIles(); majAjouter();
+  }
+  function majStatut() {
+    const ed = FP.ed;
+    if (!ed) return;
+    const html = statutHtml(ed);
+    document.querySelectorAll(".fp-statut-place").forEach((el) => { if (el.innerHTML !== html) el.innerHTML = html; });
+  }
+  function scene(ed) {
     if (ed.erreurLecture) return `<div class="fp-insp-vide" role="alert"><b>La fiche n’a pas pu être lue.</b><button type="button" class="btn btn-blanc" data-a="fp-relire" style="margin-top:16px">Réessayer</button></div>`;
     if (ed.chargement) return '<div class="fp-insp-vide"><span class="fp-roue" style="display:inline-block"></span></div>';
     if (ed.vide) return `<div class="fp-insp-vide">${ed.traduction ? '<button type="button" class="btn" disabled>Traduction…</button>' : '<button type="button" class="btn" data-a="fp-traduire">Traduire</button>'}</div>`;
-    return `${erreurCompo(ed)}<div class="fp-pages fp-actif${ed.statut === "attente" ? " fp-pale" : ""}" id="fp-pages">${pagesHtml(ed, m)}</div>`;
+    const P = ed.pag || pagesEstimees(ed);
+    return `${erreurCompo(ed)}<div class="fp-pages" id="fp-pages" data-feuilles="${esc(sigFeuilles(ed, P))}">${couvHtml(ed)}${feuillesHtml(ed, P)}<div id="fp-couche-place"></div></div>`;
   }
   function vueBureau(ed) {
-    const m = ed.chargement || ed.vide || ed.erreurLecture ? null : mise(ed);
-    const n = m ? nbPages(m) : 0;
+    const ok = pret(ed), n = ok ? nbPages(ed) : 0;
     return `<div class="fp-ecran"><div class="fp-tete">
       <button type="button" class="fp-retour" data-a="fp-retour">← Fiches PDF</button>
       ${langueBtns(ed)}<span class="fp-espace"></span>
       <div class="fp-annuler-retablir"><button type="button" class="fp-rond" data-a="fp-annuler" aria-label="Annuler" title="Annuler"${ed.past.length ? "" : " disabled"}>${I.annuler}</button><button type="button" class="fp-rond" data-a="fp-retablir" aria-label="Rétablir" title="Rétablir"${ed.fut.length ? "" : " disabled"}>${I.retablir}</button></div>
-      <button type="button" class="btn btn-blanc" id="fp-pdf-bouton" data-a="fp-pdf" aria-expanded="${!!ed.pdf}"${ed.chargement || ed.erreurLecture || ed.vide ? " disabled" : ""}>Télécharger</button>
+      <button type="button" class="btn btn-blanc" id="fp-pdf-bouton" data-a="fp-pdf" aria-expanded="${!!ed.pdf}"${ok ? "" : " disabled"}>Télécharger</button>
       <button type="button" class="btn" data-a="fp-enregistrer"${desactiveEnr(ed) ? " disabled" : ""}>Enregistrer</button></div>
       <div class="fp-corps"><div class="fp-scene">
-        <div class="fp-pages-tete">${etatDoc(ed)}<span class="fp-espace"></span>${statut(ed)}${m ? `<span class="fp-nbp">${nbPagesTexte(n)}</span>` : ""}
-          <div class="choix-groupe petit" role="group" aria-label="Version">${[["marque", "Avec coordonnées"], ["anonyme", "Anonyme"]].map(([v, l]) => `<button type="button" data-a="fp-version" data-v="${v}" aria-pressed="${ed.version === v}">${l}</button>`).join("")}</div></div>
-        <div class="fp-defile" id="fp-defile" data-defile>${scene(ed, m)}${ed.edite != null && !ed.vide ? `<div class="fp-barre-bloc" id="fp-barre" role="toolbar" aria-label="Texte du bloc"${FIXE[(bloc(ed.edite) || {}).k] ? " hidden" : ""}><button type="button" data-a="fp-couper-ici">${I.couper}Couper ici</button></div>` : ""}</div>
-      </div>${ed.chargement || ed.vide || ed.erreurLecture ? '<aside class="fp-insp"></aside>' : panneau(ed, m)}</div>${ed.pdf ? panneauPdf(ed) : ""}${visionneuse()}</div>`;
+        <div class="fp-pages-tete"><div class="fp-pages-g">${etatDoc(ed)}</div>${ok ? ruban(ed) : ""}<div class="fp-pages-d">${statut(ed)}${ok ? `<span class="fp-nbp">${nbPagesTexte(n)}</span>` : ""}
+          <div class="choix-groupe petit" role="group" aria-label="Version">${[["marque", "Avec coordonnées"], ["anonyme", "Anonyme"]].map(([v, l]) => `<button type="button" data-a="fp-version" data-v="${v}" aria-pressed="${ed.version === v}">${l}</button>`).join("")}</div></div></div>
+        <div class="fp-defile" id="fp-defile" data-defile>${scene(ed)}</div>
+      </div>${ok ? panneau(ed) : '<aside class="fp-insp"></aside>'}</div>${ed.pdf ? panneauPdf(ed) : ""}${visionneuse()}</div>`;
   }
 
-  /* ─── Le panneau de droite ─── */
+  /* ─── Le panneau de droite : Ajouter, Photos ─── */
   const peutReprendre = (ed) => ed.enregistree || modifie(ed);
-  function panneau(ed, m) {
-    const ong = [["bloc", "Bloc choisi"], ["ordre", "Ordre de la fiche"], ["photos", "Photos"]];
-    const corps = ed.panneau === "ordre" ? panneauOrdre(ed, m) : ed.panneau === "photos" ? `<div class="fp-insp-corps fp-ph-corps">${voletPhotos(ed, false)}</div>` : `<div class="fp-insp-corps">${panneauBloc(ed)}</div>`;
+  function panneau(ed) {
+    const ong = [["ajouter", "Ajouter"], ["photos", "Photos"]];
+    const corps = ed.panneau === "photos" ? `<div class="fp-insp-corps fp-ph-corps">${voletPhotos(ed, false)}</div>` : `<div class="fp-insp-corps" id="fp-ajouter">${voletAjouter(ed)}</div>`;
     return `<aside class="fp-insp"><div class="fp-onglets" role="tablist">${ong.map(([k, n]) => `<button type="button" role="tab" aria-selected="${ed.panneau === k}" data-a="fp-onglet" data-v="${k}">${n}</button>`).join("")}</div>${corps}</aside>`;
   }
-  function selInfo(ed) {
-    const d = ed.doc, sel0 = ed.sel.length ? bloc(ed.sel[0]) : null, i0 = sel0 ? d.indexOf(sel0) : -1;
-    const blocs = ed.sel.map(bloc).filter(Boolean);
-    const selTexte = blocs.length > 0 && blocs.every((b) => TEXTE[b.k]);
-    return {
-      sel0, i0, blocs, selTexte, unSeul: blocs.length === 1,
-      selMobile: blocs.length > 0 && blocs.every((b) => !FIXE[b.k]),
-      selRetirable: blocs.length > 0 && blocs.every((b) => EDIT[b.k] && b.k !== "titreFiche"),
-      suivant: i0 >= 0 ? d[i0 + 1] : null,
-      sautAvant: !!sel0 && (sel0.k === "saut" || (i0 > 0 && d[i0 - 1].k === "saut")),
-      nom: blocs.length > 1 ? blocs.length + " blocs choisis" : sel0 ? NOMS[sel0.k] : "",
-      extrait: blocs.length > 1 || !sel0 ? "" : sel0.t ? court(sel0.t, 110) : sel0.k === "det" ? ed.info.details.map((x) => x[0]).join(", ") : sel0.k === "equip" ? ed.info.equipements.slice(0, 4).join(", ") : "",
-    };
+  // Les rubriques (là où est le curseur ; déjà dans la fiche : leur page) et le saut de page.
+  function voletAjouter(ed) {
+    const vis = plier(ed), P = ed.pag;
+    const rub = [["det", "Tableau des détails"], ["equip", "Équipements et prestations"]].map(([k, lib]) => {
+      const b = vis.find((x) => x.k === k);
+      if (!b && !((ed.reserve && ed.reserve[k === "det" ? "details" : "equipements"]) || []).length) return "";
+      const page = b && P ? P.pageDe.get(b.id) : null;
+      const aria = b ? (page ? `${lib}, page ${page}` : lib) : `Ajouter : ${lib}`;
+      return `<button type="button" class="fp-el${b && ed.ile === b.id ? " fp-el-sel" : ""}"${b ? ` data-ile="${b.id}"` : ""} data-a="fp-rubrique" data-v="${k}" aria-label="${aria}"><span class="fp-el-ic">${I[k]}</span><span class="fp-el-txt"><span class="fp-el-lib">${lib}</span>${b && page ? `<span class="fp-el-ou">${I.cochePetit}Page ${page}</span>` : ""}</span>${b ? "" : `<span class="fp-el-plus">${I.plusPetit}</span>`}</button>`;
+    }).join("");
+    return `${rub ? `<section><h3 class="fp-h">Rubriques</h3><div class="fp-el-liste">${rub}</div></section>` : ""}<section><h3 class="fp-h">Page</h3><div class="fp-el-liste"><button type="button" class="fp-el" data-a="fp-saut-page" aria-label="Ajouter un saut de page"><span class="fp-el-ic">${I.saut}</span><span class="fp-el-txt"><span class="fp-el-lib">Saut de page</span></span><span class="fp-el-plus">${I.plusPetit}</span></button></div></section>${peutReprendre(ed) ? '<button type="button" class="fp-lien fp-reprendre" data-a="fp-reprendre">Reprendre la fiche du site</button>' : ""}`;
   }
-  const act = (a, v, icone, texte, off) => `<button type="button" class="fp-act" data-a="${a}"${v != null ? ` data-v="${v}"` : ""}${off ? " disabled" : ""}>${icone}${texte}</button>`;
-  function panneauBloc(ed) {
-    const s = selInfo(ed);
-    if (!s.sel0) return `<div class="fp-insp-vide"><b>Aucun bloc choisi</b></div>${peutReprendre(ed) ? '<button type="button" class="fp-lien fp-reprendre" data-a="fp-reprendre">Reprendre la fiche du site</button>' : ""}`;
-    const id = s.sel0.id, parts = [`<div class="fp-insp-t"><span class="fp-g">${esc(s.nom)}</span>${s.extrait ? `<p>${esc(s.extrait)}</p>` : ""}</div>`];
-    const enCoupe = s.unSeul && ed.coupe === id;
-    if (enCoupe) {
-      parts.push(`<section><h3 class="fp-h">Couper en deux paragraphes</h3>${act("fp-ne-pas-couper", null, "", "Ne pas couper").replace('class="fp-act"', 'class="fp-act fp-ne-pas-couper"')}</section>`);
-      return parts.join("");
-    }
-    if (s.selTexte) parts.push(`<section><h3 class="fp-h">Forme</h3><div class="fp-formes">${GENRES.map(([k, l]) => `<button type="button" class="fp-forme" data-a="fp-forme" data-v="${k}" aria-pressed="${s.blocs.every((b) => b.k === k)}">${I[k]}${l}</button>`).join("")}</div></section>`);
-    if (s.unSeul && s.sel0.k === "p") {
-      const phr = phrasesDe(s.sel0.t);
-      parts.push(`<section><h3 class="fp-h">Paragraphes</h3>${act("fp-fusionner", null, I.fusion, "Fusionner avec le paragraphe suivant", !(s.suivant && s.suivant.k === "p"))}${act("fp-coupe", null, I.couper, "Couper en deux paragraphes", phr.length < 2)}</section>`);
-    }
-    if (s.selMobile) {
-      const d = ed.doc, lo = d.findIndex((b) => ed.sel.includes(b.id)), hi = d.length - 1 - [...d].reverse().findIndex((b) => ed.sel.includes(b.id));
-      parts.push(`<section><h3 class="fp-h">Place</h3><div class="fp-deux">${act("fp-bouger", -1, I.haut, "Monter", lo <= libre0(d))}${act("fp-bouger", 1, I.bas, "Descendre", hi >= d.length - 1)}</div></section>`);
-      if (s.unSeul) parts.push(`<section><h3 class="fp-h">Page</h3>${act("fp-saut", null, I.page, s.sautAvant ? "Retirer la nouvelle page" : "Commencer une nouvelle page ici")}</section>`);
-    }
-    if (s.selRetirable) parts.push(`<section>${act("fp-retirer", null, I.fermer, "Retirer de la fiche")}</section>`);
-    return parts.join("");
-  }
-  const icone = (k) => I[k] || "";
-  function lignesOrdre(ed, m) {
-    const d = ed.doc, { premier } = pagesDesBlocs(m), muette = accrocheMuette(d);
-    const out = [`<div class="fp-fixe">${I.couv}<span>Couverture</span><span>Page 1</span></div>`];
-    d.forEach((b) => {
-      if (b.k === "titreFiche" || (b.k === "accroche" && muette)) return;
-      if (premier[b.id]) out.push(`<div class="fp-repere" id="rp-${b.id}">Page ${premier[b.id]}</div>`);
-      const choix = ed.choisir && TEXTE[b.k];
-      const cls = ["fp-ligne", ed.sel.includes(b.id) ? "fp-sel" : ""].filter(Boolean).join(" ");
-      const tete = ed.choisir ? (choix ? `<span class="fp-case${ed.sel.includes(b.id) ? " on" : ""}">${I.coche}</span>` : "") : !FIXE[b.k] ? `<button type="button" class="fp-poignee" tabindex="-1" data-poignee="${b.id}" aria-label="Déplacer le bloc">${I.poignee}</button>` : "";
-      let lc;
-      if (b.k === "saut") lc = '<span class="fp-saut-l">Nouvelle page ici</span>';
-      else if (b.k === "det") lc = `<span class="fp-ico">${I.det}</span><span class="fp-lc"><span class="fp-lt titre">${NOMS.det}<small>${esc(ed.info.details.slice(0, 2).map((x) => x[0]).join(", "))}</small></span></span>`;
-      else if (b.k === "equip") lc = `<span class="fp-ico">${I.equip}</span><span class="fp-lc"><span class="fp-lt titre">${NOMS.equip}<small>${esc(ed.info.equipements.slice(0, 2).join(", "))}</small></span></span>`;
-      else lc = `<span class="fp-ico">${icone(b.k === "accroche" ? "p" : b.k)}</span><span class="fp-lc"><span class="fp-g">${NOMS[b.k]}</span><span class="fp-lt${b.k === "titre" ? " titre" : b.k === "puce" ? " puce" : ""}">${esc(b.t)}</span></span>`;
-      out.push(`<div class="${cls}" data-cible="${b.id}" id="pl-${b.id}" data-a="fp-ligne" data-v="${b.id}" tabindex="0" role="button" aria-pressed="${ed.sel.includes(b.id)}">${tete}${lc}</div>`);
-    });
-    const nPh = m.photos.length, p1 = 2 + m.texte.length;
-    if (nPh) out.push(`<div class="fp-fixe">${I.photos}<span>Photos</span><span>${nPh > 1 ? `Pages ${p1} à ${p1 + nPh - 1}` : `Page ${p1}`}</span></div>`);
-    return out.join("");
-  }
-  function piedChoix(ed) {
-    const s = selInfo(ed);
-    if (!ed.sel.length) return "";
-    return `<div class="fp-ordre-pied">${s.selTexte ? `<div class="fp-formes">${GENRES.map(([k, l]) => `<button type="button" class="fp-forme" data-a="fp-forme" data-v="${k}" aria-pressed="${s.blocs.every((b) => b.k === k)}">${I[k]}${l}</button>`).join("")}</div>` : ""}${s.selRetirable ? act("fp-retirer", null, I.fermer, "Retirer de la fiche") : ""}</div>`;
-  }
-  function panneauOrdre(ed, m) {
-    const barre = ed.choisir
-      ? `<div class="fp-ordre-barre"><span>${ed.sel.length ? pluriel(ed.sel.length, "bloc choisi", "blocs choisis") : ""}</span><button type="button" class="fp-lien fp-ok-choix" data-a="fp-choisir" data-v="0">OK</button></div>`
-      : `<div class="fp-ordre-barre"><button type="button" class="fp-lien" data-a="fp-choisir" data-v="1">Choisir plusieurs blocs</button></div>`;
-    return `${barre}<div class="fp-ordre-liste" id="fp-ordre" data-defile>${lignesOrdre(ed, m)}</div>${ed.choisir ? piedChoix(ed) : ""}`;
+  function majAjouter() {
+    const ed = FP.ed, el = document.getElementById("fp-ajouter");
+    if (!ed || !el) return;
+    const html = voletAjouter(ed);
+    if (el.__html !== html) { el.innerHTML = html; el.__html = html; }
   }
 
   /* ─── Photos ─── */
@@ -825,6 +1658,8 @@
     return `<div class="fp-vis" role="dialog" aria-modal="true" aria-label="Photos"><div class="fp-vis-haut"><span>${i + 1} / ${l.length}</span><span class="fp-espace"></span><button type="button" class="fp-vis-btn rond" data-a="fp-vis-fermer" aria-label="Fermer">${I.fermer}</button></div>
       <div class="fp-vis-scene"><button type="button" class="fp-vis-fl" data-a="fp-vis-pas" data-v="-1" aria-label="Précédente"${i <= 0 ? " disabled" : ""}>${I.gauche}</button><div class="fp-vis-media"><img src="${esc(l[i])}" alt=""></div><button type="button" class="fp-vis-fl" data-a="fp-vis-pas" data-v="1" aria-label="Suivante"${i >= l.length - 1 ? " disabled" : ""}>${I.droite}</button></div></div>`;
   }
+
+  const act = (a, v, icone, texte, off) => `<button type="button" class="fp-act" data-a="${a}"${v != null ? ` data-v="${v}"` : ""}${off ? " disabled" : ""}>${icone}${texte}</button>`;
 
   /* ─── Télécharger le PDF ─── */
   // Le panneau sous Télécharger (ordinateur) ; sur iPhone, le même contenu dans une feuille (feuillePdf).
@@ -910,135 +1745,110 @@
 
   /* ─── L'iPhone ─── */
   function vueTelephone(ed) {
-    const m = ed.chargement || ed.vide || ed.erreurLecture ? null : mise(ed);
-    const n = m ? nbPages(m) : 0;
+    const ok = pret(ed), n = ok ? nbPages(ed) : 0;
     let calque = "";
-    if (ed.plein === "ordre" && m) calque = pleinOrdre(ed, m);
-    if (ed.plein === "photos" && m) calque = pleinPhotos(ed);
+    if (ed.plein === "ajouter" && ok) calque = pleinAjouter(ed);
+    if (ed.plein === "photos" && ok) calque = pleinPhotos(ed);
     if (ed.edTel) calque += editeurTel(ed);
     return `<div class="fp-ecran"><div class="fp-tel-tete"><button type="button" class="fp-retour" data-a="fp-retour">← Fiches PDF</button><span class="fp-espace"></span>${langueBtns(ed)}</div>
-      <div class="fp-tel-pages" id="fp-defile" data-defile>${!ed.chargement && !ed.erreurLecture && !ed.vide ? `<div class="fp-tel-outils">${etatDoc(ed)}<div class="fp-tel-outils-l"><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="ordre">Ordre de la fiche</button><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="photos">Photos</button></div></div>` : ""}${scene(ed, m)}</div>
-      <div class="fp-barre-tel"><div class="fp-info">${m ? `<span>${nbPagesTexte(n)}</span>` : "<span></span>"}${statut(ed)}</div><div class="fp-barre-btns"><button type="button" class="btn btn-blanc" data-a="fp-pdf"${ed.chargement || ed.erreurLecture || ed.vide ? " disabled" : ""}>Télécharger</button><button type="button" class="btn" data-a="fp-enregistrer"${desactiveEnr(ed) ? " disabled" : ""}>Enregistrer</button></div></div>
+      <div class="fp-tel-pages" id="fp-defile" data-defile>${ok ? `<div class="fp-tel-ruban">${ruban(ed)}<div class="fp-annuler-retablir"><button type="button" class="fp-rond" data-a="fp-annuler" aria-label="Annuler" title="Annuler"${ed.past.length ? "" : " disabled"}>${I.annuler}</button><button type="button" class="fp-rond" data-a="fp-retablir" aria-label="Rétablir" title="Rétablir"${ed.fut.length ? "" : " disabled"}>${I.retablir}</button></div></div><div class="fp-tel-outils">${etatDoc(ed)}<div class="fp-tel-outils-l"><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="ajouter">Ajouter</button><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="photos">Photos</button></div></div>` : ""}${scene(ed)}</div>
+      <div class="fp-barre-tel"><div class="fp-info">${ok ? `<span class="fp-nbp">${nbPagesTexte(n)}</span>` : "<span></span>"}${statut(ed)}</div><div class="fp-barre-btns"><button type="button" class="btn btn-blanc" data-a="fp-pdf"${ok ? "" : " disabled"}>Télécharger</button><button type="button" class="btn" data-a="fp-enregistrer"${desactiveEnr(ed) ? " disabled" : ""}>Enregistrer</button></div></div>
       ${calque}${visionneuse()}</div>`;
   }
-  function pleinOrdre(ed, m) {
-    const d = ed.choisir
-      ? `<button type="button" class="fp-lien" data-a="fp-choisir" data-v="0">Annuler</button><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="">OK</button>`
-      : `<button type="button" class="fp-lien" data-a="fp-choisir" data-v="1">Choisir</button><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="">OK</button>`;
-    return `<div class="fp-plein-ecran" role="dialog" aria-label="Ordre de la fiche"><div class="fp-plein-ecran-tete"><h2>Ordre de la fiche</h2><div class="fp-plein-ecran-d">${d}</div></div>
-      <div class="fp-tel-plan" id="fp-ordre" data-defile>${lignesOrdre(ed, m)}${!ed.choisir && peutReprendre(ed) ? '<button type="button" class="fp-lien fp-reprendre" data-a="fp-reprendre">Reprendre la fiche du site</button>' : ""}</div>
-      ${ed.choisir ? `<div class="fp-barre-tel"><span class="fp-info">${ed.sel.length ? pluriel(ed.sel.length, "bloc choisi", "blocs choisis") : ""}</span><button type="button" class="btn" data-a="fp-feuille-choix"${ed.sel.length ? "" : " disabled"}>Modifier</button></div>` : ""}</div>`;
-  }
+  const pleinAjouter = (ed) => `<div class="fp-plein-ecran" role="dialog" aria-label="Ajouter"><div class="fp-plein-ecran-tete"><h2>Ajouter</h2><div class="fp-plein-ecran-d"><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="">OK</button></div></div><div class="fp-tel-plan fp-tel-ajouter" id="fp-ajouter">${voletAjouter(ed)}</div></div>`;
   const pleinPhotos = (ed) => `<div class="fp-plein-ecran" role="dialog" aria-label="Photos"><div class="fp-plein-ecran-tete"><h2>Photos</h2><div class="fp-plein-ecran-d"><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="">OK</button></div></div><div class="fp-tel-plan">${voletPhotos(ed, true)}</div></div>`;
+  // Le titre de la couverture, sur iPhone : tout l'écran.
   function editeurTel(ed) {
     const b = bloc(ed.edite);
     if (!b) return "";
-    return `<div class="fp-ed-tel" role="dialog" aria-modal="true" aria-label="${esc(NOMS[b.k])}"><div class="fp-ed-tel-tete"><button type="button" class="fp-lien" data-a="fp-ed-annuler">Annuler</button><b>${esc(NOMS[b.k])}</b><button type="button" class="btn fp-petit" data-a="fp-ed-ok">OK</button></div><textarea id="ed-texte" class="fp-ed-tel-zone" aria-label="${b.k === "titreFiche" ? "Titre de la fiche" : "Texte du bloc"}">${esc(ed.texte)}</textarea></div>`;
-  }
-  // Toucher un bloc : une feuille avec ce qu'on peut en faire.
-  function feuilleBloc() {
-    const ed = FP.ed, s = selInfo(ed);
-    if (!s.sel0) return fermerFeuille();
-    const id = s.sel0.id, parts = [];
-    ed.feuille = id;
-    if (s.unSeul && ed.coupe === id) {
-      parts.push('<div class="fp-feuille-lab">Le nouveau paragraphe commence à :</div>');
-      phrasesDe(s.sel0.t).slice(1).forEach((t, j) => parts.push(act("fp-couper", j + 1, "", `« ${esc(court(t, 60))} »`)));
-      parts.push(act("fp-ne-pas-couper", null, "", "Ne pas couper").replace('class="fp-act"', 'class="fp-act fp-ne-pas-couper"'));
-    } else {
-      if (s.unSeul && EDIT[s.sel0.k]) parts.push(act("fp-ed-ouvrir", id, I.crayon, "Modifier le texte"));
-      if (s.selTexte) parts.push(`<div class="fp-feuille-lab">Forme</div><div class="choix-groupe petit" role="group" aria-label="Forme">${GENRES.map(([k, l]) => `<button type="button" data-a="fp-forme" data-v="${k}" aria-pressed="${s.blocs.every((b) => b.k === k)}">${l}</button>`).join("")}</div>`);
-      if (s.unSeul && s.sel0.k === "p") {
-        const phr = phrasesDe(s.sel0.t);
-        parts.push(`<div class="fp-feuille-lab">Paragraphes</div>${act("fp-fusionner", null, I.fusion, "Fusionner avec le paragraphe suivant", !(s.suivant && s.suivant.k === "p"))}${act("fp-coupe", null, I.couper, "Couper en deux paragraphes", phr.length < 2)}`);
-      }
-      if (s.selMobile) {
-        const d = ed.doc, lo = d.findIndex((b) => ed.sel.includes(b.id)), hi = d.length - 1 - [...d].reverse().findIndex((b) => ed.sel.includes(b.id));
-        parts.push(`<div class="fp-feuille-lab">Place</div><div class="fp-deux">${act("fp-bouger", -1, I.haut, "Monter", lo <= libre0(d))}${act("fp-bouger", 1, I.bas, "Descendre", hi >= d.length - 1)}</div>`);
-        if (s.unSeul) parts.push(`<div class="fp-feuille-lab">Page</div>${act("fp-saut", null, I.page, s.sautAvant ? "Retirer la nouvelle page" : "Commencer une nouvelle page ici")}`);
-      }
-      if (s.selRetirable) parts.push(`<div class="fp-feuille-lab"></div>${act("fp-retirer", null, I.fermer, "Retirer de la fiche")}`);
-    }
-    fenetre({ titre: esc(s.nom), sous: s.extrait, cls: "feuille fp-feuille", corps: parts.join(""), pied: "" });
-  }
-  function fermerFeuille() {
-    const ed = FP.ed;
-    if (ed) ed.feuille = null;
-    if (!$("#voile").hidden && $("#voile .fp-feuille")) fermer();
+    return `<div class="fp-ed-tel" role="dialog" aria-modal="true" aria-label="${esc(NOMS[b.k])}"><div class="fp-ed-tel-tete"><button type="button" class="fp-lien" data-a="fp-ed-annuler">Annuler</button><b>${esc(NOMS[b.k])}</b><button type="button" class="btn fp-petit" data-a="fp-ed-ok">OK</button></div><textarea id="ed-texte" class="fp-ed-tel-zone" aria-label="Titre de la fiche">${esc(ed.texte)}</textarea></div>`;
   }
 
-  /* ─── Le dessin ─── */
+  /* ─── Le dessin ───
+     L'écran se redessine en entier (#vue) ; la couche du texte continu sort avant et revient à sa place, avec le focus et
+     la sélection. */
   function vueFiches() {
     if (!FP.ed) { chargerListe(); return vueListe(); }
     return tel() ? vueTelephone(FP.ed) : vueBureau(FP.ed);
   }
   window.vueFiches = vueFiches;
-  const DEFILENT = ["#fp-defile", "#fp-ordre", ".fp-insp-corps", "#fp-lignes", ".fp-tel-plan"];
+  const DEFILENT = ["#fp-defile", ".fp-insp-corps", "#fp-lignes", ".fp-tel-plan"];
   function dessiner() {
     if (S.vue !== "fiches") return;
     const garde = DEFILENT.map((s) => { const el = document.querySelector(s); return el ? el.scrollTop : null; });
+    let retour = null;
+    if (W.couche && W.couche.isConnected) {
+      const a = document.activeElement;
+      if (a === W.hote) retour = { hote: true, sel: plageSel() };
+      else if (a && a.classList && a.classList.contains("fp-ile") && W.couche.contains(a)) retour = { ile: +a.dataset.ile };
+      W.couche.remove();
+    }
     $("#vue").innerHTML = vueFiches();
     DEFILENT.forEach((s, i) => { const el = document.querySelector(s); if (el && garde[i] != null) el.scrollTop = garde[i]; });
-    apresDessin();
+    apresDessin(retour);
   }
+  function lacherCouche() { Object.assign(W, { ed: null, couche: null, hote: null, dirty: false, memo: null, ileGardee: null, selIles: [] }); clearTimeout(W.tPause); }
   function zoom() {
     const p = document.getElementById("fp-pages"), c = document.getElementById("fp-defile");
     if (!p || !c) return;
-    const z = tel() ? Math.max(0.3, (c.clientWidth - 32) / 520) : Math.min(1.3, Math.max(0.5, (c.clientWidth - 48) / 520));
-    p.style.setProperty("--fp-zoom", String(Math.round(z * 1000) / 1000));
+    const z = Math.round((tel() ? Math.max(0.3, (c.clientWidth - 32) / 520) : Math.min(1.3, Math.max(0.5, (c.clientWidth - 48) / 520))) * 1000) / 1000;
+    p.style.setProperty("--fp-zoom", String(z));
+    p.style.setProperty("--fp-inv", String(Math.round(1000 / z) / 1000));
   }
-  function placerBarre() {
-    const ed = FP.ed, barre = document.getElementById("fp-barre"), c = document.getElementById("fp-defile");
-    if (!ed || !barre || !c || ed.edite == null) return;
-    const el = document.getElementById("pg-b-" + ed.edite);
-    if (!el) { barre.style.left = "-9999px"; return; }
-    const rc = c.getBoundingClientRect(), r = el.getBoundingClientRect(), pg = el.closest(".fp-pg"), haut = pg ? r.top - pg.getBoundingClientRect().top : 99;
-    barre.style.top = Math.round((haut < 64 ? r.bottom + 8 : r.top - 52) - rc.top + c.scrollTop) + "px";
-    barre.style.left = Math.max(8, Math.round(r.left - rc.left + c.scrollLeft)) + "px";
+  // Sur iPhone et iPad, Safari agrandit la page quand on touche un texte plus petit que 16 px : pas dans l'éditeur.
+  const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let metaAvant = null;
+  function zoomIOS() {
+    const m = IOS && document.querySelector('meta[name="viewport"]');
+    if (!m) return;
+    const editeur = S.vue === "fiches" && !!FP.ed;
+    if (editeur && metaAvant == null) { metaAvant = m.content; m.content = metaAvant + ", maximum-scale=1"; }
+    else if (!editeur && metaAvant != null) { m.content = metaAvant; metaAvant = null; }
   }
-  function apresDessin() {
+  function apresDessin(retour) {
     marquerPhotos($("#vue"));
     zoom();
+    zoomIOS();
     const ed = FP.ed;
-    if (ed) {
-      const t = document.getElementById("ed-texte");
-      if (t && ed.edite != null) {
-        if (!tel()) ajuster(t);
-        if (document.activeElement !== t) {
-          t.focus({ preventScroll: true });
-          const n = ed.curseur == null ? t.value.length : Math.min(ed.curseur, t.value.length);
-          try { t.setSelectionRange(n, n); } catch (e) {}
-          ed.curseur = null;
-        }
-      }
-      placerBarre();
-      placerPdf();
+    if (!ed) return;
+    if (pret(ed) && monterCouche()) {
+      synchro(); placer();
+      if (retour && retour.sel && !W.caretVoulu && !W.selVoulue) W.selVoulue = retour.sel;
+      placerCaret();
+      if (retour && retour.hote && document.activeElement !== W.hote) W.hote.focus({ preventScroll: true });
+      if (retour && retour.ile != null) { const el = ileEl(retour.ile); if (el) el.focus({ preventScroll: true }); }
+      majOutils();
     }
+    const t = document.getElementById("ed-texte");
+    if (t && ed.edite != null) {
+      if (!tel()) ajuster(t);
+      if (document.activeElement !== t) {
+        t.focus({ preventScroll: true });
+        const n = ed.curseur == null ? t.value.length : Math.min(ed.curseur, t.value.length);
+        try { t.setSelectionRange(n, n); } catch (e) {}
+        ed.curseur = null;
+      }
+    }
+    placerPdf();
+  }
+  // Après la mise en page du vrai PDF : les débuts de page bougent, l'écran reste.
+  function majPages() {
+    if (S.vue !== "fiches" || !FP.ed) return;
+    majStatut();
+    placer();
   }
   // Après un rendre() de la gestion (menus.js) : la classe de la vue, et le ménage quand on quitte l'écran.
   window.apresRendreFiches = () => {
     const ici = S.vue === "fiches";
     $("#vue").classList.toggle("vue-fiches", ici);
+    zoomIOS();
     if (!ici) return;
     apresDessin();
   };
-  addEventListener("resize", () => { if (S.vue === "fiches") { zoom(); placerBarre(); placerPdf(); } });
-  const voir = (prefixe, id) => { const el = document.getElementById(prefixe + id); if (el) el.scrollIntoView({ block: "center", behavior: calme() ? "auto" : "smooth" }); };
-
-  /* ─── Choisir, toucher ─── */
-  function choisir(id, e) {
-    const ed = FP.ed, b = bloc(id);
-    if (!b) return;
-    if (ed.choisir) { if (!TEXTE[b.k]) return; ed.sel = ed.sel.includes(id) ? ed.sel.filter((x) => x !== id) : [...ed.sel, id]; return dessiner(); }
-    let sel = [id];
-    if (e && e.shiftKey && ed.sel.length) {
-      const d = ed.doc, a = d.findIndex((x) => x.id === ed.sel[0]), z = d.findIndex((x) => x.id === id), [lo, hi] = a < z ? [a, z] : [z, a];
-      sel = d.slice(lo, hi + 1).filter((x) => TEXTE[x.k]).map((x) => x.id);
-    }
-    Object.assign(ed, { sel, coupe: null });
-    if (!tel()) ed.panneau = ed.panneau === "ordre" ? "ordre" : "bloc";
-    dessiner();
-    if (tel()) feuilleBloc();
+  addEventListener("resize", () => { if (S.vue === "fiches") { zoom(); placer(); placerPdf(); } });
+  if (document.fonts) {
+    document.fonts.ready.then(() => { if (S.vue === "fiches") placer(); });
+    document.fonts.addEventListener("loadingdone", () => { if (S.vue === "fiches") placer(); });
   }
   function positionCurseur(e, el) {
     try {
@@ -1048,45 +1858,76 @@
     return null;
   }
 
-  /* ─── Glisser un bloc (page ou ordre de la fiche) ─── */
-  let G = null, vientDeGlisser = false;
-  function glisserDebut(id, e) {
-    const ed = FP.ed;
-    if (!ed || e.button > 0) return;
+  /* ─── Glisser une rubrique par sa poignée : un trait bleu montre où elle tombe ─── */
+  let IG = null, vientDeGlisser = false;
+  function ileDebut(id, e) {
+    if (e.button > 0) return;
     e.preventDefault();
-    G = { id, x: e.clientX, y: e.clientY, actif: false, depot: null, doigt: e.pointerType === "touch" };
-    if (G.doigt) G.t = setTimeout(() => { if (G) { G.actif = true; marquerGlisse(); } }, 350);
+    IG = { id, x: e.clientX, y: e.clientY, actif: false, depot: null };
   }
-  function marquerGlisse() {
-    document.querySelectorAll(`[data-cible="${G.id}"]`).forEach((el) => el.classList.add("fp-souleve"));
+  // Les places possibles : avant chaque bloc, après le dernier ; pas autour de la rubrique elle-même.
+  function depotA(y) {
+    const h = W.hote, vis = visibles(), d = vis.findIndex((x) => x.id === IG.id);
+    if (!h || d < 0) return null;
+    const z = h.getBoundingClientRect().width / (h.offsetWidth || 1), haut = h.getBoundingClientRect().top;
+    let best = null;
+    for (let k = 0; k <= vis.length; k++) {
+      if (k === d || k === d + 1) continue;
+      const el = h.querySelector(`[data-bid="${(vis[k] || vis.at(-1)).id}"]`);
+      if (!el) continue;
+      const r = el.getBoundingClientRect(), yy = k < vis.length ? r.top : r.bottom, dist = Math.abs(y - yy);
+      if (!best || dist < best.dist) best = { k, dist, top: (yy - haut) / z };
+    }
+    return best;
   }
-  function glisserMouvement(e) {
-    if (!G) return;
-    const loin = Math.hypot(e.clientX - G.x, e.clientY - G.y);
-    if (!G.actif) {
-      if (G.doigt) { if (loin > 8) { clearTimeout(G.t); G = null; } return; }
-      if (loin < 4) return;
-      G.actif = true; marquerGlisse();
+  function ileMouvement(e) {
+    if (!IG || !W.couche) return;
+    if (!IG.actif) {
+      if (Math.hypot(e.clientX - IG.x, e.clientY - IG.y) < 4) return;
+      IG.actif = true;
+      const el = ileEl(IG.id);
+      if (el) el.classList.add("fp-souleve");
     }
     e.preventDefault();
-    const sous = document.elementFromPoint(e.clientX, e.clientY);
-    const defile = sous && sous.closest("[data-defile]");
-    if (defile) { const r = defile.getBoundingClientRect(); if (e.clientY < r.top + 48) defile.scrollTop -= 14; else if (e.clientY > r.bottom - 48) defile.scrollTop += 14; }
-    document.querySelectorAll(".fp-avant, .fp-apres").forEach((el) => el.classList.remove("fp-avant", "fp-apres"));
-    const cible = sous && sous.closest("[data-cible]");
-    if (!cible || +cible.dataset.cible === G.id) { G.depot = null; return; }
-    const r = cible.getBoundingClientRect(), apresCible = e.clientY > r.top + r.height / 2;
-    G.depot = { id: +cible.dataset.cible, apres: apresCible };
-    cible.classList.add(apresCible ? "fp-apres" : "fp-avant");
+    const sc = document.getElementById("fp-defile");
+    if (sc) { const r = sc.getBoundingClientRect(); if (e.clientY < r.top + 48) sc.scrollTop -= 14; else if (e.clientY > r.bottom - 48) sc.scrollTop += 14; }
+    IG.depot = depotA(e.clientY);
+    const l = W.couche.querySelector("#fp-insert");
+    l.style.display = IG.depot ? "block" : "none";
+    if (IG.depot) l.style.top = IG.depot.top - 1 + "px";
   }
-  function glisserFin() {
-    const g = G;
-    G = null;
+  function ileFin() {
+    const g = IG;
+    IG = null;
     if (!g) return;
-    clearTimeout(g.t);
-    document.querySelectorAll(".fp-avant, .fp-apres, .fp-souleve").forEach((el) => el.classList.remove("fp-avant", "fp-apres", "fp-souleve"));
-    if (g.actif) { vientDeGlisser = true; setTimeout(() => { vientDeGlisser = false; }, 60); }
-    if (g.actif && g.depot) deplacer(g.id, g.depot.id, g.depot.apres);
+    if (W.couche) { W.couche.querySelector("#fp-insert").style.display = "none"; W.couche.querySelectorAll(".fp-souleve").forEach((el) => el.classList.remove("fp-souleve")); }
+    if (!g.actif) return;
+    vientDeGlisser = true; setTimeout(() => { vientDeGlisser = false; }, 60);
+    if (!g.depot) return;
+    // Posée en tête d'une page, la rubrique l'ouvre à la place du bloc qui l'ouvrait.
+    const ok = commit((n) => {
+      const i = n.vue.findIndex((x) => x.id === g.id);
+      if (i < 0) return false;
+      const [x] = n.vue.splice(i, 1), j = g.depot.k > i ? g.depot.k - 1 : g.depot.k;
+      if (x.saut && n.vue[i] && !n.vue[i].saut) n.vue[i].saut = x.saut;
+      x.saut = null;
+      if (n.vue[j] && n.vue[j].saut && j > 0) { x.saut = n.vue[j].saut; n.vue[j].saut = null; }
+      n.vue.splice(j, 0, x);
+    });
+    if (ok) choisirIle(g.id, null, false);
+  }
+  // Hors de la rubrique, au clavier : le texte d'à côté.
+  function sortirIle(id, sens) {
+    const vis = visibles(), i = vis.findIndex((x) => x.id === id);
+    let c = null;
+    for (let j = i + sens; !c && j >= 0 && j < vis.length; j += sens) if (TX[vis[j].k]) c = { id: vis[j].id, o: sens > 0 ? 0 : vis[j].t.length };
+    if (!c) return;
+    desIle();
+    poserSel(c);
+    voirPos(c);
+  }
+  function apresIle(id) {
+    commit((n) => { const i = n.vue.findIndex((x) => x.id === id), nb = neuf("p"); n.vue.splice(i + 1, 0, nb); n.caret = { id: nb.id, o: 0 }; });
   }
 
   /* ─── Glisser une photo : une vignette suit la souris, une place vide montre où elle tombe ─── */
@@ -1165,26 +2006,16 @@
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (t.id === "fp-q") { FP.q = t.value; const l = document.getElementById("fp-lignes"); if (l) { l.innerHTML = lignesListe(); marquerPhotos(l); } return; }
-    if (t.id === "ed-texte" && FP.ed && FP.ed.edite != null) { const ed = FP.ed; ed.texte = t.value; if (!tel()) { ajuster(t); placerBarre(); } clearTimeout(ed.tLocal); ed.tLocal = setTimeout(() => { if (FP.ed === ed) garderLocal(ed); }, 800); return; }
+    if (t.id === "ed-texte" && FP.ed && FP.ed.edite != null) { const ed = FP.ed; ed.texte = t.value; if (!tel()) ajuster(t); clearTimeout(ed.tLocal); ed.tLocal = setTimeout(() => { if (FP.ed === ed) garderLocal(ed); }, 800); return; }
     if (t.dataset && t.dataset.na && FP.na) naSaisie(t);
   });
   document.addEventListener("keydown", (e) => {
     if (S.vue !== "fiches") return;
-    const t = e.target, ed = FP.ed;
-    // Un bloc de la page ou une ligne d'Ordre de la fiche, au clavier : Entrée ou Espace le choisit (comme un clic), le
-    // focus reste dessus après le dessin.
-    if ((e.key === "Enter" || e.key === " ") && t.matches && t.matches(".fp-b[tabindex], .fp-ligne[tabindex]") && $("#voile").hidden) {
-      e.preventDefault(); e.stopPropagation();
-      const id = t.id, enPage = t.classList.contains("fp-b");
-      if (enPage) { const b = bloc(+t.dataset.v); if (b && ed && ed.sel.length === 1 && ed.sel[0] === b.id && EDIT[b.k] && !tel()) { ouvrirTexte(b.id, null); return; } choisir(+t.dataset.v, { shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, target: t }); }
-      else A["fp-ligne"](t.dataset.v, t, { target: t, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey });
-      if (enPage && tel()) return;
-      const reprendre = () => { const x = document.getElementById(id); if (x && document.activeElement !== x && !document.getElementById("ed-texte")) x.focus({ preventScroll: true }); };
-      reprendre(); requestAnimationFrame(reprendre); setTimeout(reprendre, 60);
-      return;
-    }
+    const t = e.target, ed = FP.ed, mod = e.metaKey || e.ctrlKey;
+    // Le texte continu a ses propres touches (toucheHote).
+    if (t.closest && t.closest("#fp-hote")) return;
     if (t.id === "ed-texte" && ed) {
-      if (e.key === "Enter" && !tel()) { e.preventDefault(); const b = bloc(ed.edite); if (b && FIXE[b.k]) validerTexte(); else entree(); return; }
+      if (e.key === "Enter" && !tel()) { e.preventDefault(); validerTexte(); return; }
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (tel()) A["fp-ed-annuler"](); else annulerTexte(); return; }
       return;
     }
@@ -1197,32 +2028,74 @@
       if (e.key === "Escape") { e.preventDefault(); A["fp-vis-fermer"](); return; }
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); A["fp-vis-pas"](e.key === "ArrowLeft" ? "-1" : "1"); return; }
     }
+    // Une rubrique choisie : Suppr la retire, Alt et les flèches la déplacent, Entrée ouvre un paragraphe après elle.
+    const ile = t.classList && t.classList.contains("fp-ile") ? t : null;
+    if (ile && ed && $("#voile").hidden) {
+      const id = +ile.dataset.ile;
+      if ((e.key === "Backspace" || e.key === "Delete") && !mod) { e.preventDefault(); retirerIle(id); return; }
+      if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); bougerIle(id, e.key === "ArrowUp" ? -1 : 1); return; }
+      if (!e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowLeft")) { e.preventDefault(); sortirIle(id, -1); return; }
+      if (!e.altKey && !mod && (e.key === "ArrowDown" || e.key === "ArrowRight")) { e.preventDefault(); sortirIle(id, 1); return; }
+      if (e.key === "Escape") { e.preventDefault(); sortirIle(id, 1); return; }
+      if (e.key === "Enter" && !mod) { e.preventDefault(); apresIle(id); return; }
+    }
     if (ed && ed.pdf && !tel() && e.key === "Escape") { ed.pdf = null; dessiner(); return; }
-    if (ed && !tel() && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !t.closest("input, textarea") && $("#voile").hidden) { e.preventDefault(); if (e.shiftKey) retablir(); else annuler(); }
+    if (!ed || !$("#voile").hidden || (t.closest && t.closest("input, textarea, [contenteditable]"))) return;
+    if (mod && !e.altKey && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) retablir(); else annuler(); return; }
+    if (mod && !e.altKey && e.key.toLowerCase() === "y") { e.preventDefault(); retablir(); return; }
+    if (mod && !e.altKey && e.key.toLowerCase() === "a" && pret(ed) && !FP.vis) { e.preventDefault(); toutSelectionner(); }
   }, true);
-  // Cliquer hors du texte qu'on écrit : le texte entre dans le document sans redessiner l'écran (le clic garde sa cible),
-  // puis l'écran se redessine si le clic ne l'a pas fait.
+  // Une rubrique choisie se copie, se coupe ; ce qu'on colle sur elle va après elle.
+  const ileActive = () => { const a = document.activeElement; return S.vue === "fiches" && FP.ed && a && a.classList && a.classList.contains("fp-ile") ? +a.dataset.ile : null; };
+  document.addEventListener("copy", (e) => { const id = ileActive(); if (id != null) copierIle(e, id, false); });
+  document.addEventListener("cut", (e) => { const id = ileActive(); if (id != null) copierIle(e, id, true); });
+  document.addEventListener("paste", (e) => {
+    const id = ileActive();
+    if (id == null || !e.clipboardData) return;
+    e.preventDefault();
+    const blocs = blocsColles(e), p = { id, o: 1 };
+    if (blocs.length) collerBlocs(blocs, { a: p, f: p, deb: p, fin: p, plie: true });
+  });
+  // Au clavier (Tab), une rubrique se choisit en prenant le focus ; elle se quitte en le perdant.
+  document.addEventListener("focusin", (e) => {
+    const t = e.target, ed = FP.ed;
+    if (!ed || !t.classList || !t.classList.contains("fp-ile") || ed.ile === +t.dataset.ile) return;
+    ed.ile = +t.dataset.ile; W.ileGardee = null;
+    majIles();
+  });
+  document.addEventListener("focusout", (e) => {
+    const t = e.target;
+    if (t.id === "ed-texte") {
+      if (!FP.ed || FP.ed.edite == null || tel() || !document.hasFocus()) return;
+      setTimeout(() => { const ed = FP.ed; if (ed && ed.edite != null && document.activeElement?.id !== "ed-texte") validerTexte(); }, 0);
+      return;
+    }
+    if (!t.classList || !t.classList.contains("fp-ile") || !document.hasFocus() || IG) return;
+    setTimeout(() => { const ed = FP.ed; if (ed && ed.ile === +t.dataset.ile && document.activeElement !== t && W.ileGardee !== ed.ile) { ed.ile = null; majIles(); } }, 0);
+  });
+  // Cliquer hors du titre qu'on écrit : il entre dans le document sans redessiner l'écran (le clic garde sa cible), puis
+  // l'écran se redessine si le clic ne l'a pas fait.
   let aRedessiner = false;
   document.addEventListener("pointerdown", (e) => {
     if (S.vue !== "fiches" || !FP.ed) return;
     const ed = FP.ed, t = e.target;
-    if (ed.edite != null && !tel() && !t.closest("#ed-texte") && !t.closest("#fp-barre")) { validerTexte(false); aRedessiner = true; }
-    const p = t.closest("[data-poignee]");
-    if (p) return glisserDebut(+p.dataset.poignee, e);
+    if (ed.edite != null && !tel() && !t.closest("#ed-texte")) { validerTexte(false); aRedessiner = true; }
+    const g = t.closest("[data-glisse]");
+    if (g) return ileDebut(+g.dataset.glisse, e);
     const ph = t.closest(".fp-ph[data-photo]");
     if (ph && !tel()) phDebut(ph.dataset.photo, e);
   }, true);
-  document.addEventListener("pointermove", (e) => { if (G) glisserMouvement(e); else if (PG) phMouvement(e); }, { passive: false });
+  document.addEventListener("pointermove", (e) => { if (IG) ileMouvement(e); else if (PG) phMouvement(e); }, { passive: false });
   document.addEventListener("pointerup", () => {
-    if (G) glisserFin(); else if (PG) phFin();
+    if (IG) ileFin(); else if (PG) phFin();
     if (aRedessiner) setTimeout(() => { if (aRedessiner) { aRedessiner = false; dessiner(); } }, 0);
   });
-  document.addEventListener("pointercancel", () => { if (G) { clearTimeout(G.t); G = null; document.querySelectorAll(".fp-souleve").forEach((el) => el.classList.remove("fp-souleve")); } });
-  // La barre « Couper ici » ne prend pas le focus : le curseur reste dans le texte.
-  document.addEventListener("mousedown", (e) => { if (e.target.closest("#fp-barre")) e.preventDefault(); });
-  document.addEventListener("focusout", (e) => {
-    if (e.target.id !== "ed-texte" || !FP.ed || FP.ed.edite == null || tel() || !document.hasFocus()) return;
-    setTimeout(() => { const ed = FP.ed; if (ed && ed.edite != null && document.activeElement?.id !== "ed-texte") { validerTexte(); } }, 0);
+  document.addEventListener("pointercancel", () => { if (IG) { IG = null; if (W.couche) { W.couche.querySelector("#fp-insert").style.display = "none"; W.couche.querySelectorAll(".fp-souleve").forEach((el) => el.classList.remove("fp-souleve")); } } });
+  // Titre, Texte, Puces, Ajouter et la barre d'une rubrique ne prennent pas le focus : le curseur reste dans le texte.
+  // Une rubrique se choisit au clic sans que la page saute.
+  document.addEventListener("mousedown", (e) => {
+    if (S.vue !== "fiches" || !FP.ed) return;
+    if (e.target.closest('#fp-ruban, [data-a="fp-rubrique"], [data-a="fp-saut-page"], .fp-ile')) e.preventDefault();
   });
   const dessinerApres = () => { aRedessiner = false; dessiner(); };
 
@@ -1238,42 +2111,30 @@
     "fp-retablir": () => retablir(),
     "fp-enregistrer": () => enregistrer(),
     "fp-recomposer": () => { const ed = FP.ed; if (!ed) return; ed.erreurCompo = ""; ed.compo = null; CARTES.delete(cleCompo(ed)); composer(true); dessinerApres(); },
-    "fp-onglet": (v) => { const ed = FP.ed; ed.panneau = v; ed.choisir = false; ed.coupe = null; if (v === "photos") ed.sel = []; dessinerApres(); if (v === "ordre" && ed.sel.length) setTimeout(() => voir("pl-", ed.sel[0]), 40); },
+    "fp-onglet": (v) => { const ed = FP.ed; ed.panneau = v; dessinerApres(); },
+    // Le titre de la couverture
     "fp-bloc": (v, el, e) => {
-      const ed = FP.ed;
-      if (!ed || !v || e.target.closest("#ed-texte, [data-poignee]") || vientDeGlisser) return;
-      const id = +v, b = bloc(id);
-      if (!b) return;
+      const ed = FP.ed, b = ed && v ? bloc(+v) : null;
+      if (!b || b.k !== "titreFiche" || e.target.closest("#ed-texte")) return;
       aRedessiner = false;
-      if (tel()) { if (ed.choisir) return; return choisir(id, e); }
-      if (EDIT[b.k] && !ed.choisir && ed.coupe !== id && !e.shiftKey) {
-        const texte = el.querySelector(".fp-tp, .fp-th, .fp-tl, .fp-tacc, .fp-couv-titre");
-        return ouvrirTexte(id, texte ? positionCurseur(e, texte) : null);
-      }
-      if (ed.coupe === id) return;
-      choisir(id, e);
+      if (tel()) { Object.assign(ed, { edite: b.id, texte: b.t || "", edTel: true }); dessiner(); return; }
+      const texte = el.querySelector(".fp-couv-titre");
+      ouvrirTexte(b.id, texte ? positionCurseur(e, texte) : null);
     },
-    "fp-ligne": (v, el, e) => {
-      if (vientDeGlisser || e.target.closest("[data-poignee]")) return;
-      const ed = FP.ed, id = +v;
-      aRedessiner = false;
-      if (tel() && !ed.choisir) { ed.sel = [id]; dessiner(); return feuilleBloc(); }
-      choisir(id, e);
-      if (!tel()) setTimeout(() => voir("pg-b-", id), 30);
+    "fp-ed-annuler": () => { const ed = FP.ed; ed.edTel = false; annulerTexte(); },
+    "fp-ed-ok": () => { const ed = FP.ed; ed.edTel = false; validerTexte(); },
+    // Le texte continu
+    "fp-forme": (v) => mettreForme(v),
+    "fp-fond": (v, el, e) => {
+      const s = getSelection();
+      if (vientDeGlisser || !W.hote || (s && !s.isCollapsed && W.hote.contains(s.anchorNode))) return;
+      caretPage(e.clientX, e.clientY);
     },
-    "fp-choisir": (v) => { const ed = FP.ed; ed.choisir = v === "1"; if (ed.choisir) ed.sel = ed.sel.filter((id) => TEXTE[(bloc(id) || {}).k]); dessinerApres(); },
-    "fp-feuille-choix": () => feuilleBloc(),
-    "fp-forme": (v) => { const ed = FP.ed; if (ed.sel.length) transformer(ed.sel[0], v); if (tel() && ed.feuille) feuilleBloc(); },
-    "fp-fusionner": () => { const ed = FP.ed; if (ed.sel[0] != null) fusionner(ed.sel[0]); if (tel()) feuilleBloc(); },
-    "fp-coupe": () => { const ed = FP.ed; ed.coupe = ed.sel[0]; dessinerApres(); if (tel()) feuilleBloc(); },
-    "fp-ne-pas-couper": () => { const ed = FP.ed; ed.coupe = null; dessinerApres(); if (tel()) feuilleBloc(); },
-    "fp-couper": (v) => { const ed = FP.ed, id = ed.coupe ?? ed.sel[0]; if (id != null) couper(id, +v); if (tel()) fermerFeuille(); },
-    "fp-couper-ici": () => couperIci(),
-    "fp-bouger": (v) => { const ed = FP.ed; if (ed.sel[0] != null) bouger(ed.sel[0], +v); if (tel()) feuilleBloc(); },
-    "fp-saut": () => { const ed = FP.ed; if (ed.sel[0] != null) basculerSaut(ed.sel[0]); if (tel()) feuilleBloc(); },
-    "fp-saut-apres": (v) => poserSautApres(+v),
-    "fp-saut-retirer": (v) => appliquer((d) => { const i = d.findIndex((b) => b.id === +v); if (i >= 0) d.splice(i, 1); }, "Nouvelle page retirée."),
-    "fp-retirer": () => retirerBlocs(),
+    "fp-ile": (v, el, e) => { if (vientDeGlisser || e.target.closest(".fp-ile-barre")) return; choisirIle(+v, null, false); },
+    "fp-ile-retirer": (v) => retirerIle(+v),
+    "fp-rubrique": (v) => { const ed = FP.ed; if (tel() && ed.plein) { ed.plein = ""; dessinerApres(); } ajouterRubrique(v); },
+    "fp-saut-page": () => { const ed = FP.ed; if (tel() && ed.plein) { ed.plein = ""; dessinerApres(); } sautDePage(); },
+    "fp-saut-retirer": (v) => commit((n) => { const x = n.vue.find((y) => y.id === +v); if (!x || !x.saut) return false; x.saut = null; }),
     "fp-reprendre": () => fenetre({ titre: "Reprendre la fiche du site ?", sous: "Le texte et les photos de l’annonce remplacent ceux de la fiche.", cls: "fp-fen",
       pied: '<button type="button" class="btn btn-blanc" data-a="annuler-fen">Garder la fiche</button><button type="button" class="btn" data-a="fp-reprendre-ok">Reprendre</button>' }),
     "fp-reprendre-ok": () => {
@@ -1282,15 +2143,28 @@
       API.fiche(ed.slug, ed.langue, "site").then((r) => {
         if (FP.ed !== ed) return;
         pas(ed);
-        ed.doc = docDeFiche(r.fiche);
-        const liste = (r.fiche.photos || []).slice();
+        const f = r.fiche || {};
+        ed.info.details = f.details || []; ed.info.equipements = f.equipements || [];
+        ed.reserve = { details: ed.info.details, equipements: ed.info.equipements };
+        ed.doc = docDeFiche(f);
+        const liste = (f.photos || []).slice();
         ed.ph = { liste, retirees: photosAnnonce(ed.slug, liste).filter((p) => !liste.includes(p)) };
-        Object.assign(ed, { sel: [], edite: null, choisir: false, plein: "" });
+        Object.assign(ed, { edite: null, plein: "", ile: null });
         apres(ed);
         toast("Fiche reprise du site.", { libelle: "Annuler", faire: annuler });
       }).catch((e) => toast(e.message));
     },
-    "fp-abandonner": () => { const ed = FP.ed, suite = FP.suite; FP.suite = null; fermer(); if (ed) { effacerLocal(ed); ed.force = false; ed.doc = docDeFiche(JSON.parse(ed.baseSig)); ed.ph = phNorme(ed, { liste: JSON.parse(ed.baseSig).photos, retirees: [] }); } if (suite) suite(); },
+    "fp-abandonner": () => {
+      const ed = FP.ed, suite = FP.suite;
+      FP.suite = null; fermer();
+      if (ed) {
+        const base = JSON.parse(ed.baseSig);
+        effacerLocal(ed); ed.force = false;
+        ed.info.details = base.details || []; ed.info.equipements = base.equipements || [];
+        ed.doc = docDeFiche(base); ed.ph = phNorme(ed, { liste: base.photos, retirees: [] });
+      }
+      if (suite) suite();
+    },
     "fp-enregistrer-suivre": () => { const suite = FP.suite; FP.suite = null; fermer(); enregistrer(suite); },
     "fp-conflit-prendre": () => { const c = FP.conflit; FP.conflit = null; fermer(); if (!c || FP.ed !== c.ed) return; effacerLocal(c.ed); poser(c.ed, c.srv); composer(true); dessiner(); },
     "fp-conflit-garder": () => {
@@ -1315,6 +2189,8 @@
           ed.doc = docDeFiche({ ...r.fiche, details: r.fiche.details || info.details, equipements: r.fiche.equipements || info.equipements });
           if (Array.isArray(r.fiche.details)) info.details = r.fiche.details;
           if (Array.isArray(r.fiche.equipements)) info.equipements = r.fiche.equipements;
+          if (info.details.length) ed.reserve.details = info.details;
+          if (info.equipements.length) ed.reserve.equipements = info.equipements;
           const toutes = photosAnnonce(ed.slug, r.fiche.photos || ed.ph.liste), liste = (r.fiche.photos || ed.ph.liste).filter((p) => toutes.includes(p));
           ed.ph = { liste, retirees: toutes.filter((p) => !liste.includes(p)) };
           ed.force = true; ed.past = []; ed.fut = [];
@@ -1333,16 +2209,13 @@
       const ed = FP.ed, src = ed.ph.liste[+v];
       if (!src) return;
       ed.phSel = src;
-      if (tel()) { ed.plein = "photos"; } else { ed.panneau = "photos"; ed.sel = []; ed.edite = null; }
+      if (tel()) ed.plein = "photos"; else { ed.panneau = "photos"; ed.edite = null; }
       dessinerApres();
     },
     "fp-vis-pas": (v) => { const ed = FP.ed; if (!FP.vis) return; FP.vis.i = Math.max(0, Math.min(ed.ph.liste.length - 1, FP.vis.i + +v)); ed.phSel = ed.ph.liste[FP.vis.i]; dessiner(); },
     "fp-vis-fermer": () => { FP.vis = null; dessiner(); },
     // L'iPhone
-    "fp-plein": (v) => { const ed = FP.ed; ed.plein = v; ed.choisir = false; if (!v) { ed.phSel = null; } dessinerApres(); },
-    "fp-ed-ouvrir": (v) => { const ed = FP.ed, b = bloc(+v); if (!b) return; fermer(); Object.assign(ed, { edite: b.id, texte: b.t || "", edTel: true, feuille: null }); dessiner(); },
-    "fp-ed-annuler": () => { const ed = FP.ed; ed.edTel = false; const id = ed.edite; annulerTexte(); if (bloc(id)) { ed.sel = [id]; feuilleBloc(); } },
-    "fp-ed-ok": () => { const ed = FP.ed; ed.edTel = false; const id = ed.edite; validerTexte(); if (bloc(id)) { ed.sel = [id]; feuilleBloc(); } },
+    "fp-plein": (v) => { const ed = FP.ed; ed.plein = v; if (!v) ed.phSel = null; dessinerApres(); },
     // Le PDF
     "fp-pdf": () => { const ed = FP.ed; if (ed && ed.pdf && !tel()) { ed.pdf = null; return dessinerApres(); } ouvrirPdf(); },
     "fp-pdf-fermer": () => { const ed = FP.ed; if (!ed) return; ed.pdf = null; if (tel()) fermer(); else dessinerApres(); },
@@ -1381,7 +2254,7 @@
   A.aller = (v) => {
     if (S.vue === "fiches" && FP.ed) {
       if (v === "fiches") return avantDeQuitter(fermerEditeur);
-      return avantDeQuitter(() => { const ed = FP.ed; if (ed) clearTimeout(ed.tCompo); FP.ed = null; FP.vis = null; allerAvantFiches(v); });
+      return avantDeQuitter(() => { const ed = FP.ed; if (ed) clearTimeout(ed.tCompo); FP.ed = null; FP.vis = null; lacherCouche(); allerAvantFiches(v); });
     }
     if (v === "fiches" && S.vue !== "fiches") chargerListe(true);
     allerAvantFiches(v);
@@ -1650,7 +2523,6 @@
   const annulerFenAvantFiches = A["annuler-fen"];
   A["annuler-fen"] = (v, el, e) => {
     if (FP.na && $("#voile .fp-na")) { if (FP.na.vis) { FP.na.vis = null; naVisDessiner(); } FP.na = null; }
-    if (FP.ed && $("#voile .fp-feuille")) FP.ed.feuille = null;
     if (FP.ed && FP.ed.pdf && $("#voile .fp-pdf-feuille")) FP.ed.pdf = null;
     if ($("#voile .fp-fen")) { FP.suite = null; FP.conflit = null; FP.aSupprimer = null; }
     annulerFenAvantFiches(v, el, e);
