@@ -24,6 +24,10 @@
 //   GESTION_DEPOT         facultatif, « megga/fourseasonsproperties » par défaut
 //   GESTION_BRANCHE       facultatif, « main » par défaut
 //   GESTION_GITHUB_API    facultatif, pour les essais locaux contre une fausse API
+//   ANNONCES_SOURCE       facultatif, « git » par défaut ; « d1 » lit et écrit la
+//                         base liée sous ANNONCES (gestion/depot.mjs)
+//   ANNONCES_EXPORT_GIT   « 1 » : en D1, chaque écriture est suivie d'un commit
+//                         de l'état complet, pendant la transition
 //
 // ALIX. L'agente WhatsApp (Worker fourseasons-alix, dossier alix/) agit au nom d'un courtier
 // sans cookie : elle présente une clé, « Authorization: Bearer <clé> », et
@@ -42,7 +46,8 @@
 // Sans GESTION_COMPTES ni GESTION_SECRET, la gestion répond 503 : une
 // configuration incomplète ne doit jamais ouvrir la porte.
 
-import { CHEMIN_DONNEES, lire, modifierDepot, versJson } from "./depot.mjs";
+import { CHEMIN_DONNEES, CHEMINS_D1, SITES, exporterVersGit, lire, modifierDepot, versJson } from "./depot.mjs";
+import { chargerD1, lireD1, preparer } from "./annonces-d1.mjs";
 import { actions, documentGestion, imageGestion, videoGestion } from "./actions.mjs";
 import { choix, genreDuFichier, trouverAnnonce } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
@@ -79,7 +84,7 @@ export function relevantDeLaGestion(chemin) {
   );
 }
 
-export async function gestion(request, env, { github = appelGithub, attendre = () => {} } = {}) {
+export async function gestion(request, env, { github = appelGithub, attendre } = {}) {
   const url = new URL(request.url);
   const chemin = url.pathname;
 
@@ -92,6 +97,10 @@ export async function gestion(request, env, { github = appelGithub, attendre = (
   if (!config) {
     return texte("La gestion n'est pas encore configurée.", 503);
   }
+  // L'export vers Git part après la réponse quand l'appelant fournit `attendre` ; sinon
+  // (le cadenas du site), modifierDepot l'attend avant de rendre (gestion/depot.mjs).
+  if (attendre) config.attendre = attendre;
+  else attendre = () => {};
 
   // Les polices, la page de connexion et de quoi poser la gestion sur l'écran d'accueil (icônes, manifeste) se servent
   // sans session : le téléphone les lit avant toute connexion.
@@ -191,6 +200,9 @@ function configuration(env) {
   }
   const secret = env.GESTION_SECRET || "";
   if (!Array.isArray(comptes) || !comptes.length || secret.length < 32) return null;
+  const source = env.ANNONCES_SOURCE === "d1" ? "d1" : "git";
+  // D1 demandé sans base liée : la porte reste fermée plutôt que de lire Git en silence.
+  if (source === "d1" && !env.ANNONCES) return null;
   return {
     comptes,
     secret,
@@ -200,6 +212,10 @@ function configuration(env) {
     apiGithub: env.GESTION_GITHUB_API || "https://api.github.com",
     cleAlix: String(env.GESTION_ALIX_CLE || "").length >= 32 ? String(env.GESTION_ALIX_CLE) : "",
     comptesAlix: String(env.GESTION_ALIX_COMPTES || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
+    source,
+    db: env.ANNONCES || null,
+    exportGit: env.ANNONCES_EXPORT_GIT === "1",
+    sites: SITES,
   };
 }
 
@@ -338,6 +354,27 @@ async function api(request, env, config, session, github, attendre) {
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
     return json({ sha: r.sha, annonce: { ...annoncePublique(modifiee), ...(masquee ? { masquee: true } : {}) }, ...(avertissement ? { avertissement } : {}) });
+  }
+
+  // La transition vers D1 (administrateur, depuis la gestion). L'import charge Git dans la base et
+  // vérifie l'identité octet pour octet : seulement en source git, sinon il effacerait ce que Git
+  // n'a pas reçu. L'export écrit la base dans Git : seulement en source d1, sinon il effacerait
+  // de Git les enregistrements faits depuis l'import. Refusés en 409, sans rien écrire.
+  if ((route === "/annonces/importer" || route === "/export") && request.method === "POST") {
+    if (session.via === "alix" || session.role !== "admin") return json({ erreur: "Réservé à l'administrateur de l'agence." }, 403);
+    if (!config.db) return json({ erreur: "Aucune base liée." }, 503);
+    if (config.source !== (route === "/export" ? "d1" : "git")) return json({ erreur: `Source ${config.source} : refusé.` }, 409);
+    if (route === "/export") {
+      const { ok } = await exporterVersGit(config, github);
+      return json({ ok }, ok ? 200 : 502);
+    }
+    const { textes } = await lire({ ...config, source: "git" }, github, CHEMINS_D1);
+    await preparer(config.db);
+    const { annonces } = await chargerD1(config.db, textes, config.sites);
+    const relu = await lireD1(config.db, CHEMINS_D1);
+    const different = CHEMINS_D1.find((c) => relu.textes[c] !== textes[c]);
+    if (different) return json({ identique: false, erreur: `${different} diffère après l'import.`, chemin: different }, 500);
+    return json({ identique: true, annonces });
   }
 
   return actions(request, env, route, config, session, github, attendre);

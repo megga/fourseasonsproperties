@@ -5,11 +5,16 @@
 // quelle que soit sa taille ; un commit n'avance la branche que s'il part de
 // son dernier commit (sinon 422) ; `bouger` simule le déploiement qui
 // recommite les pages entre la lecture et l'écriture.
+//
+// Avec `source: "d1"`, la même donnée est aussi chargée dans un faux D1 (voir
+// plus bas, « La source D1 »), et les accesseurs lisent la base.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { SCHEMA, chargerD1, lireD1, ecrireD1, assembler } from "../templates/myproperties/gestion/annonces-d1.mjs";
+import { CHEMIN_DONNEES, CHEMIN_R2, CHEMINS_D1, SITES, versJson } from "../templates/myproperties/gestion/depot.mjs";
 
 const sha1 = (texte) => crypto.createHash("sha1").update(texte).digest("hex");
 
@@ -70,7 +75,7 @@ export function siteDeTest(site, biens = [{ chemin: `/property/${BIEN_ESSAI.slug
   return dossier;
 }
 
-export function fauxGithub(racine, { bouger = 0 } = {}) {
+export function fauxGithub(racine, { bouger = 0, source = "git" } = {}) {
   const fichiers = {};
   for (const nom of fs.readdirSync(path.join(racine, "config"))) {
     fichiers[`config/${nom}`] = fs.readFileSync(path.join(racine, "config", nom), "utf8");
@@ -135,12 +140,110 @@ export function fauxGithub(racine, { bouger = 0 } = {}) {
   // Un fichier de config/ changé pour un test (une donnée fabriquée), comme par un commit fait ailleurs.
   etat.poser = (chemin, texte) => { etat.fichiers[chemin] = texte; blobs.set(sha1(texte), texte); };
   etat.r2 = () => etat.fichiers["config/myproperties-photos-r2.txt"];
-  return etat;
+  if (source !== "d1") {
+    courant = null;
+    return etat;
+  }
+  courant = sourceD1(etat);
+  return courant;
+}
+
+// ── La source D1 ────────────────────────────────────────────────
+//
+// La donnée de fauxGithub est chargée dans un faux D1 (préparé, puis chargerD1), et
+// les tests lisent la base par les mêmes accesseurs qu'en Git : donnees(), r2(),
+// fichiers[…], poser(), commits. Un « commit » est une écriture réussie, refaite à
+// partir des lignes de journal qu'elle a laissées (chaque écriture en laisse au moins
+// une) : {message, author}. La fausse API GitHub reste sous `git`, pour l'import et
+// l'export. `concurrente`, quand un test la pose, s'exécute juste avant chaque lot
+// d'écriture de la gestion : une écriture faite ailleurs au même instant.
+
+let courant = null;
+
+/** Les liaisons de la source D1 en cours (la dernière fabriquée par fauxGithub), à mettre dans l'env du worker. */
+export function liaisonsD1() {
+  return courant ? { ANNONCES: courant.db, ANNONCES_SOURCE: "d1" } : {};
+}
+
+function sourceD1(git) {
+  const base = baseD1();
+  for (const sql of SCHEMA) base.sqlite.exec(sql);
+  base.sqlite.exec("INSERT OR IGNORE INTO etat (cle, valeur) VALUES ('version', '0')");
+
+  const version = () => base.sqlite.prepare("SELECT valeur FROM etat WHERE cle = 'version'").get().valeur;
+  // chargerD1 exécute tout son lot avant sa première attente, et le lot du faux D1 est synchrone :
+  // la base est donc chargée au retour, comme fauxGithub l'est. Vérifié par le compteur.
+  const charger = (textes) => {
+    const avant = version();
+    chargerD1(base, textes, SITES).catch(() => {});
+    if (version() === avant) throw new Error("faux D1 : chargement incomplet");
+  };
+  charger(Object.fromEntries(CHEMINS_D1.map((c) => [c, git.fichiers[c]])));
+
+  const texteD1 = (chemin) => {
+    const lignes = (table) => base.sqlite.prepare(`SELECT donnee FROM ${table} ORDER BY rang`).all().map((l) => l.donnee);
+    const doc = (c) => base.sqlite.prepare("SELECT texte FROM documents WHERE chemin = ?").get(c)?.texte;
+    if (chemin !== CHEMIN_DONNEES) return doc(chemin);
+    return assembler({ annonces: lignes("annonces"), masquees: lignes("masquees"), reste: doc("objets:reste") });
+  };
+
+  const commits = [];
+  let dernier = 0;
+  const enregistre = {
+    sqlite: base.sqlite,
+    prepare: base.prepare,
+    async batch(lot) {
+      const r = await base.batch(lot);
+      const lignes = base.sqlite.prepare("SELECT id, auteur, message, slug FROM journal WHERE id > ? ORDER BY id").all(dernier);
+      if (lignes.length) {
+        dernier = lignes.at(-1).id;
+        commits.push({ message: lignes[0].message, author: JSON.parse(lignes[0].auteur), slugs: lignes.map((l) => l.slug).filter(Boolean) });
+      }
+      return r;
+    },
+  };
+  const vue = {
+    git,
+    commits,
+    concurrente: null,
+    db: {
+      prepare: base.prepare,
+      async batch(lot) {
+        if (vue.concurrente && lot.some((q) => /^INSERT INTO journal/.test(q.sql))) await vue.concurrente();
+        return enregistre.batch(lot);
+      },
+    },
+    fichiers: new Proxy({}, {
+      get: (_, chemin) => (CHEMINS_D1.includes(chemin) ? texteD1(chemin) : git.fichiers[chemin]),
+      has: (_, chemin) => chemin in git.fichiers,
+    }),
+    donnees: () => JSON.parse(texteD1(CHEMIN_DONNEES)),
+    r2: () => texteD1(CHEMIN_R2),
+    /** Un fichier changé pour un test, comme par une écriture faite ailleurs : la base est rechargée. */
+    poser(chemin, texte) {
+      if (!CHEMINS_D1.includes(chemin)) return git.poser(chemin, texte);
+      charger(Object.fromEntries(CHEMINS_D1.map((c) => [c, c === chemin ? texte : texteD1(c)])));
+    },
+    /** Une écriture faite ailleurs (Alix pendant que Grégory enregistre) : `changer(donnees)` modifie la donnée. */
+    async ecrireAilleurs(changer, message = "Écriture concurrente") {
+      const lu = await lireD1(enregistre, [CHEMIN_DONNEES]);
+      const donnees = JSON.parse(lu.textes[CHEMIN_DONNEES]);
+      changer(donnees);
+      const r = await ecrireD1(enregistre, { etat: lu, fichiers: { [CHEMIN_DONNEES]: versJson(donnees) }, message, auteur: { name: "Ailleurs" }, sites: SITES, quand: Date.now() });
+      if (!r.ok) throw new Error("faux D1 : l'écriture concurrente n'est pas passée");
+    },
+  };
+  return vue;
 }
 
 /** Une fausse base D1 : le SQLite de Node en mémoire, avec l'API de D1 (prepare, bind, first, all, run, batch). */
 export async function fauxD1() {
-  const { DatabaseSync } = await import("node:sqlite");
+  return baseD1();
+}
+
+// Synchrone, pour que fauxGithub rende sa base déjà chargée.
+function baseD1() {
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");
   const requete = (sql, valeurs = []) => ({

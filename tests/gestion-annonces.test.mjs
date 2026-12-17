@@ -6,15 +6,19 @@
 // prévus), la donnée (qui doit rester générable : facettes recomptées, liste
 // R2 à jour, forme bilingue) et les fichiers (servis derrière les portes).
 //
-// Usage : node tests/gestion-annonces.test.mjs
+// Usage : node tests/gestion-annonces.test.mjs, puis SOURCE=d1 node tests/gestion-annonces.test.mjs
+// (les mêmes cas sur la donnée dans D1).
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+// La source de la donnée : « git » (le dépôt, par l'API GitHub) ou « d1 ».
+const SOURCE = process.env.SOURCE === "d1" ? "d1" : "git";
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
-const { fauxGithub, fauxR2, fauxGemini, JPEG, PNG, PDF, BIEN_ESSAI, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxGithub: fauxGithubCommun, liaisonsD1, fauxR2, fauxGemini, JPEG, PNG, PDF, BIEN_ESSAI, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const fauxGithub = (racine, options) => fauxGithubCommun(racine, { source: SOURCE, ...options });
 // Une copie du site dont le seul mandat protégé est le bien d'essai : les cas off-market ne
 // dépendent pas des biens que Greg rend publics ou privés (20.11.2026).
 const SITE = siteDeTest(path.join(RACINE, "templates", "myproperties"));
@@ -45,6 +49,7 @@ function env(extra = {}) {
     GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch, lea@fourseasonsproperties.ch",
     MYPROPERTIES_ACCES: "preversion",
     PHOTOS: R2,
+    ...liaisonsD1(),
     ...extra,
     ASSETS: { fetch: () => new Response("absent", { status: 404 }) },
   };

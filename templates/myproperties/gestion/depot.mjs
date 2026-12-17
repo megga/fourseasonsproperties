@@ -15,13 +15,41 @@
 // Le déploiement recommite les pages régénérées après chaque enregistrement :
 // la branche bouge donc souvent sans que la donnée change. On relit alors et
 // on rejoue la modification, trois fois au plus.
+//
+// D1 (ANNONCES_SOURCE=d1, base liée sous ANNONCES). Les mêmes fonctions lisent
+// et écrivent alors la base, ligne par ligne (gestion/annonces-d1.mjs) : même
+// boucle de trois essais, même 409, mêmes messages. Le sha de la donnée y vaut
+// « d<version> », la version de toute la base : une écriture sur une autre
+// annonce le rend périmé, comme un commit le fait du sha du blob aujourd'hui.
+// Pendant la transition, ANNONCES_EXPORT_GIT=1 fait suivre chaque écriture
+// d'un commit de l'état complet (exporterVersGit), pour que les sites
+// statiques se reconstruisent encore et que revenir à Git ne perde rien.
+
+import { lireD1, ecrireD1 } from "./annonces-d1.mjs";
 
 export const CHEMIN_DONNEES = "config/myproperties-objets.json";
 export const CHEMIN_R2 = "config/myproperties-photos-r2.txt";
 const ESSAIS = 3;
 
+/** Les fichiers de config/ que la gestion lit par `lire` : ceux que D1 tient, que l'import charge et que l'export commite. */
+export const CHEMINS_D1 = [
+  CHEMIN_DONNEES,
+  CHEMIN_R2,
+  "config/myproperties-chassis.json",
+  "config/myproperties-pages.json",
+  "config/myproperties-articles.json",
+];
+
+/** Les sites de Four Seasons et leurs localités ; « geneve » prend tout le reste. En dur jusqu'au fichier du client (tâche 11). */
+export const SITES = [
+  { cle: "marbella", localites: ["marbella"] },
+  { cle: "dubai", localites: ["dubai"] },
+  { cle: "geneve", localites: null },
+];
+
 /** Lit des fichiers de config/ tels qu'ils sont au dernier commit de la branche. */
 export async function lire(config, github, chemins = [CHEMIN_DONNEES]) {
+  if (config.source === "d1") return lireD1(config.db, chemins);
   const ref = await github(config, "GET", `git/ref/heads/${encodeURIComponent(config.branche)}`);
   if (!ref.ok) throw new Error(`Branche ${config.branche} illisible (${ref.status})`);
   const tete = ref.corps.object.sha;
@@ -91,14 +119,70 @@ export async function modifierDepot(config, github, { fichiers = [CHEMIN_DONNEES
     }
     const r = await modifier(etat.textes);
     if (r.erreur) return { statut: r.statut || 400, erreur: r.erreur };
-    const e = await ecrire(config, github, { tete: etat.tete, fichiers: r.fichiers, message: r.message, auteur: r.auteur });
+    const e = config.source === "d1"
+      ? await ecrireDansD1(config, etat, r)
+      : await ecrire(config, github, { tete: etat.tete, fichiers: r.fichiers, message: r.message, auteur: r.auteur });
     if (e.ok) {
+      // L'export, seulement si la base a avancé. Il part après la réponse quand l'appelant
+      // le permet (`attendre`) ; sinon (le cadenas du site) il est attendu ici, pour que le
+      // Worker ne le coupe pas. L'écriture D1 est faite, qu'il réussisse ou non.
+      if (config.source === "d1" && config.exportGit && e.ecrit) {
+        const exporter = exporterVersGit(config, github);
+        if (config.attendre) config.attendre(exporter);
+        else await exporter;
+      }
       const { fichiers: _f, message: _m, auteur: _a, ...resultat } = r;
       return { statut: 200, ...resultat, sha: e.shas[CHEMIN_DONNEES] || etat.shas[CHEMIN_DONNEES] };
     }
     if (!e.conflit) return { statut: 502, erreur: "L'enregistrement a échoué." };
   }
   return { statut: 409, erreur: "Le site est en cours de mise à jour. Réessayez dans une minute." };
+}
+
+/**
+ * Une écriture D1 rend {ok, conflit, shas} comme `ecrire`, et `ecrit` quand la base a avancé
+ * (un sha a changé) ; une panne de la base devient un échec, pas une exception.
+ */
+async function ecrireDansD1(config, etat, r) {
+  try {
+    const e = await ecrireD1(config.db, { etat, fichiers: r.fichiers, message: r.message, auteur: r.auteur, sites: config.sites, quand: Date.now() });
+    return e.ok ? { ...e, ecrit: Object.keys(r.fichiers).some((c) => e.shas[c] !== etat.shas[c]) } : e;
+  } catch (e) {
+    console.error("Écriture D1 impossible :", e?.message ?? e);
+    return { ok: false };
+  }
+}
+
+/**
+ * Commite dans Git l'état complet de D1 (les fichiers de CHEMINS_D1), message
+ * « Export D1 (version <n>) ». Rend {ok}. Ne lève jamais : il part après la réponse.
+ * En source git, il ne fait rien et rend {ok: false}.
+ *
+ * La tête de la branche se lit AVANT la base. Deux exports qui se croisent ne
+ * peuvent donc pas finir sur l'état le plus ancien : celui qui a lu la base
+ * plus tôt a lu une tête plus ancienne, et son commit est refusé (422) dès que
+ * l'autre est passé. Il relit alors la tête, puis la base, trois fois au plus.
+ */
+export async function exporterVersGit(config, github) {
+  // Hors de D1, la base n'est pas la référence : l'exporter effacerait de Git ce qui y a été enregistré depuis.
+  if (config.source !== "d1") return { ok: false };
+  let version = "?";
+  let cause = "";
+  try {
+    for (let essai = 0; essai < ESSAIS; essai++) {
+      const ref = await github(config, "GET", `git/ref/heads/${encodeURIComponent(config.branche)}`);
+      if (!ref.ok) break;
+      const { tete, textes } = await lireD1(config.db, CHEMINS_D1);
+      version = tete.slice(1);
+      const e = await ecrire(config, github, { tete: ref.corps.object.sha, fichiers: textes, message: `Export D1 (version ${version})` });
+      if (e.ok) return { ok: true };
+      if (!e.conflit) break;
+    }
+  } catch (e) {
+    cause = ` : ${e?.message ?? e}`;
+  }
+  console.error(`Export D1 vers Git échoué (version ${version})${cause}`);
+  return { ok: false };
 }
 
 /** La donnée réécrite dans sa mise en forme d'origine. */
