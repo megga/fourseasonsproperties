@@ -173,10 +173,8 @@ Soit 14 à 17 jours. Commencé le 18.12.2026, le chantier finit dans la seconde 
 - Une base par client, jamais une base commune : « c'est très important » (17.12.2026).
 - Les huit modules de la section 5 bis et le socle commun (17.12.2026).
 - La sauvegarde de nuit dans R2, gardée 90 jours, à la place de l'historique Git (17.12.2026).
+- Ses PR sur `config/myproperties-objets.json` s'arrêtent : le fichier quitte Git. À la place, `scripts/annonces.mjs tirer` écrit le fichier depuis D1 et `pousser` le renvoie, en refusant toute annonce modifiée entre-temps. Avant d'écrire, `pousser` affiche les annonces et les champs changés et demande une confirmation, à la place de la relecture du diff dans GitHub. Cela remplace sa décision du 14.12.2026 (17.12.2026).
 
-## À valider par Julien
-
-- Ses PR sur `config/myproperties-objets.json` s'arrêtent : le fichier quitte Git. À la place, `scripts/annonces.mjs tirer` écrit le fichier depuis D1 et `pousser` le renvoie, en refusant toute annonce modifiée entre-temps. Cela remplace sa décision du 14.12.2026.
 
 ## Mes choix, à corriger si besoin
 

@@ -503,9 +503,10 @@ cas("un nouveau taux rafraîchit les pages", (await versionDe(db)) === avant + 1
 - Produces:
   - `GET /api/gestion/annonces/fichier` : le texte du fichier et l'en-tête `x-version: d<n>`.
   - `PUT /api/gestion/annonces/fichier` avec `x-version` : passe par `modifierDepot` ; répond 409 et la liste des slugs changés entre-temps si la version a avancé sur une annonce que le fichier modifie.
-  - `node scripts/annonces.mjs tirer <url> <fichier>` et `pousser <url> <fichier>`, le jeton lu dans `GESTION_JETON`.
+  - `PUT /api/gestion/annonces/fichier?essai=1` : n'écrit rien, répond `{changements: [{slug, titre, genre: "modifiee" | "ajoutee" | "retiree" | "deplacee", champs: string[]}], conflits: string[]}`.
+  - `node scripts/annonces.mjs tirer <url> <fichier>` et `pousser <url> <fichier>`, le jeton lu dans `GESTION_JETON`. `tirer` garde la version à côté du fichier (`<fichier>.version`). `pousser` appelle d'abord `?essai=1`, affiche une ligne par annonce (titre, genre, champs changés) puis le compte, et n'écrit qu'après la réponse `oui` au clavier ; `--oui` saute la question, pour un script. Sans changement, il le dit et s'arrête.
 
-- [ ] **Step 1: Tests** : tirer puis pousser sans changement n'écrit rien ; pousser un prix modifié l'écrit et le journal dit « fichier » ; pousser après un enregistrement de la gestion sur la même annonce rend 409 et nomme le slug ; sur une autre annonce, les deux changements sont gardés.
+- [ ] **Step 1: Tests** : tirer puis pousser sans changement n'écrit rien ; pousser un prix modifié l'écrit et le journal dit « fichier » ; pousser après un enregistrement de la gestion sur la même annonce rend 409 et nomme le slug ; sur une autre annonce, les deux changements sont gardés. L'essai liste le slug, le titre et les champs changés (`["prix", "en.prix"]` pour un prix modifié dans les deux langues) et n'écrit rien : la version n'avance pas. `pousser` avec la réponse `non` n'écrit rien et sort en code 1 ; avec `oui`, il écrit ; un fichier qui n'est pas du JSON est refusé avant tout appel.
 - [ ] **Step 2: Lancer** : échouent. **Step 3: Écrire.** **Step 4: Relancer** : passent.
 - [ ] **Step 5: Commit** `annonces : le fichier tiré de D1 et repoussé, sans écraser la gestion`
 
