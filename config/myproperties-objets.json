@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists 24 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 25 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 73 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 74 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 142 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 143 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -59063,8 +59063,17 @@
         ]
       ],
       "equipements": [],
-      "carte": "",
-      "photos": [],
+      "carte": "geneve-essai-bascule-01-lof4.png",
+      "photos": [
+        [
+          "geneve-essai-bascule-01-lof4.png",
+          "Essai bascule, photo 1"
+        ],
+        [
+          "geneve-essai-bascule-02-gx49.png",
+          "Essai bascule, photo 2"
+        ]
+      ],
       "documents": [],
       "localite_slug": "geneve",
       "categorie_slug": "appartements",
@@ -59091,7 +59100,10 @@
           "100 m²",
           "1"
         ],
-        "photos": [],
+        "photos": [
+          "Switchover test, photo 1",
+          "Switchover test, photo 2"
+        ],
         "documents": [],
         "prix": "CHF 1,000,000",
         "origine": {
