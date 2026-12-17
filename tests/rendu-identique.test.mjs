@@ -12,6 +12,7 @@
 //
 // Usage : node tests/rendu-identique.test.mjs (ou npm run test:parite)
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -107,7 +108,7 @@ export function comparerCorps(site, chemin, rendu) {
 
 // Ce que scripts/myproperties-site-marbella.py dit de chaque site : DESTINATIONS et VILLE_LOGO, lus dans le
 // script même (ast, sans l'exécuter), pour que la garde ne garde pas sa propre copie des réglages.
-function reglagesPython() {
+export function reglagesPython() {
   const code = [
     "import ast, json, sys",
     "arbre = ast.parse(open(sys.argv[1], encoding='utf-8').read())",
@@ -119,6 +120,136 @@ function reglagesPython() {
   ].join("\n");
   const script = path.join(RACINE, "scripts", "myproperties-site-marbella.py");
   return JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", code, script], { encoding: "utf8" }));
+}
+
+// ── Ce que le rendu reçoit de chaque site (tâche 7) ───────────────
+//
+// Le SiteRendu de chaque site, construit comme le fait scripts/myproperties-site-marbella.py : DESTINATIONS et
+// VILLE_LOGO (lus dans le script), les quartiers de config/, le taux de la référence, les empreintes « ?v= » lues dans
+// les pages de la référence, l'empreinte de l'image d'aperçu (apercu()), la table des fichiers renommés à la mise en
+// ligne (renomme_fichiers() de scripts/myproperties-mise-en-ligne.py) et le nom anglais des communes (les facettes,
+// comme paires_generees() de scripts/myproperties-anglais.py). La tâche 11 tirera ces réglages de client.json.
+
+export const DESTINATION = { geneve: "suisse", marbella: "marbella", dubai: "dubai" };
+export const NOM_CLIENT = "Four Seasons Properties";
+// Ce qu'apercu() et ACCES.copie_photo() rangent sous images/charte/ avant que la mise en ligne n'y range les
+// fichiers du gabarit (deux noms qu'un fichier renommé ne peut donc pas prendre).
+const CHARTE_AVANT = ["apercu.jpg", "acces-geneve.jpg"];
+
+export function objetsDonnee() {
+  return JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+}
+
+/** Les annonces de la colonne site de D1 (siteDe de gestion/acces.mjs) : celles que le site reçoit. */
+export function annoncesDuSite(site, annonces) {
+  const destination = DESTINATION[site];
+  return annonces.filter((a) => (["marbella", "dubai"].includes(a.localite_slug) ? a.localite_slug : "suisse") === destination);
+}
+
+/** La table de renomme_fichiers() : « images/<identifiant>_x » → « images/charte/x », « fonts/<identifiant>_x » → « fonts/x ». */
+export function tableDesChemins(modele = path.join(RACINE, "templates", "myproperties")) {
+  const table = {};
+  const identifiant = /^[0-9a-f]{24}_/;
+  for (const [base, cible] of [["images", "images/charte"], ["fonts", "fonts"]]) {
+    const dossierBase = path.join(modele, base);
+    if (!fs.existsSync(dossierBase)) continue;
+    const presents = new Set(base === "images" ? CHARTE_AVANT : fs.readdirSync(dossierBase).filter((n) => !identifiant.test(n)));
+    const pris = new Set(Object.values(table));
+    for (const nom of fs.readdirSync(dossierBase).sort()) {
+      if (!identifiant.test(nom)) continue;
+      let propre = nom;
+      while (identifiant.test(propre)) propre = propre.slice(25);
+      let nouveau = propre;
+      let n = 2;
+      while (presents.has(nouveau) || pris.has(`${cible}/${nouveau}`)) {
+        const point = propre.lastIndexOf(".");
+        const [racine, ext] = point > 0 ? [propre.slice(0, point), propre.slice(point)] : [propre, ""];
+        nouveau = `${racine}-${n}${ext}`;
+        n += 1;
+      }
+      table[`${base}/${nom}`] = `${cible}/${nouveau}`;
+      pris.add(`${cible}/${nouveau}`);
+      if (cible === base) presents.add(nouveau);
+    }
+  }
+  return table;
+}
+
+// Les empreintes « ?v= » des feuilles et scripts d'un site, lues dans ses pages de la référence ; deux empreintes
+// pour un même fichier sont une erreur.
+function empreintesDe(base) {
+  const empreintes = {};
+  const fiche = fs.readdirSync(path.join(base, "property")).find((f) => f.endsWith(".html"));
+  for (const chemin of ["index.html", "en/index.html", `property/${fiche}`, `en/property/${fiche}`]) {
+    const page = fs.readFileSync(path.join(base, chemin), "utf8");
+    for (const [, fichier, empreinte] of page.matchAll(/"(\/(?:css|js)\/[^"?]+)\?v=([0-9a-f]+)"/g)) {
+      if (empreintes[fichier] && empreintes[fichier] !== empreinte) throw new Error(`${base} : deux empreintes pour ${fichier}`);
+      empreintes[fichier] = empreinte;
+    }
+  }
+  return empreintes;
+}
+
+// Le titre de l'accueil que garde le site principal (son titre vaut None dans DESTINATIONS) : celui du gabarit.
+function titreDuGabarit(langue) {
+  const page = fs.readFileSync(path.join(RACINE, "templates", "myproperties", langue === "en" ? "en/index.html" : "index.html"), "utf8");
+  return /<title>([^<]*)<\/title>/.exec(page)[1].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+
+// Les feuilles et scripts que versionne() de scripts/myproperties-site-marbella.py marque de leur empreinte.
+export const FICHIERS_VERSIONNES = ["/css/myproperties-marbella.css", "/css/myproperties-marbella-fiche.css", "/js/myproperties-marbella.js",
+  "/js/motion.js", "/js/myproperties-motion.js", "/js/myproperties-haut.js", "/js/myproperties-devise.js", "/js/myproperties-session.js",
+  "/js/myproperties-photos.js", "/js/myproperties-grille.js", "/js/myproperties-cadenas.js"];
+
+/** Les empreintes que versionne() calcule sur le gabarit : les dix premiers signes du SHA-256 de chaque fichier. */
+export function empreintesDuModele() {
+  const modele = path.join(RACINE, "templates", "myproperties");
+  return Object.fromEntries(FICHIERS_VERSIONNES.filter((f) => fs.existsSync(path.join(modele, f)))
+    .map((f) => [f, crypto.createHash("sha256").update(fs.readFileSync(path.join(modele, f))).digest("hex").slice(0, 10)]));
+}
+
+/** Le SiteRendu d'un site, son taux et ses empreintes donnés (ceux de la référence, ou ceux du gabarit et de config/). */
+export function siteRendu(site, { taux, empreintes }, reglages = reglagesPython()) {
+  const { DESTINATIONS, VILLE_LOGO } = reglages;
+  const objets = objetsDonnee();
+  const destination = DESTINATION[site];
+  const r = DESTINATIONS[destination];
+  const principal = Boolean(r.principal);
+  const apercu = crypto.createHash("sha1").update(fs.readFileSync(path.join(RACINE, "templates", "myproperties", "images", r.apercu))).digest("hex").slice(0, 8);
+  return {
+    cle: site,
+    domaine: r.domaine,
+    devise: r.devise,
+    localites: principal ? null : [destination],
+    lieu: principal ? "commune" : "quartier",
+    chiffres: r.chiffres,
+    accroche: r.accroche,
+    carte_quartier: !principal,
+    titre: r.titre || { fr: titreDuGabarit("fr"), en: titreDuGabarit("en") },
+    h1: r.h1,
+    phrase: r.phrase,
+    bienvenue: r.bienvenue || null,
+    logo: `/images/charte/logo-dark-mode-${VILLE_LOGO[destination]}.svg`,
+    ville: VILLE_LOGO[destination],
+    taux,
+    quartiers: principal ? {} : JSON.parse(fs.readFileSync(path.join(RACINE, "config", `myproperties-${destination}-quartiers.json`), "utf8")).quartiers,
+    nomClient: NOM_CLIENT,
+    communes: Object.fromEntries((objets.facettes || []).map((f) => [f.nom, (f.en && f.en.nom) || f.nom])),
+    empreintes,
+    apercu: `/images/charte/apercu.jpg?v=${apercu}`,
+    chemins: tableDesChemins(),
+  };
+}
+
+let sites = null;
+
+/** Le SiteRendu de chaque site, le taux et les empreintes lus dans la référence : { geneve, marbella, dubai }. */
+export function sitesRendu() {
+  if (sites) return sites;
+  const reglages = reglagesPython();
+  const taux = tauxOracle();
+  sites = Object.fromEntries(SITES.map((site) => [site, siteRendu(site, { taux, empreintes: empreintesDe(path.join(dossierOracle(), site)) }, reglages)]));
+  return sites;
 }
 
 // Les pages HTML sous sousDossier (tout le site par défaut), chemins relatifs à la racine du site.
@@ -371,6 +502,54 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     }
     cas(`carte piégée ${i + 1} (${v.destination} ${v.langue}) : identique à Python et BeautifulSoup`, rendu === attenduesPiegees[i]);
   });
+
+  // La page entière (tâche 7) : pour chaque site et chaque langue, l'accueil et chaque fiche de la référence sont,
+  // à l'octet près, ceux que rendent pageAccueil et pageFiche depuis les habillages de templates/myproperties/rendu/
+  // habillage/ et le SiteRendu du site (empreintes « ?v= » comprises).
+  const { pageFiche, pageAccueil } = await import("../templates/myproperties/rendu/page.mjs");
+  const { biensDuSite } = await import("../templates/myproperties/rendu/tete.mjs");
+  const HABILLAGES = path.join(RACINE, "templates", "myproperties", "rendu", "habillage");
+  const habillages = {};
+  for (const nom of ["fiche.fr", "fiche.en", "accueil.fr", "accueil.en"]) habillages[`${nom}.html`] = (await import(path.join(HABILLAGES, `${nom}.mjs`))).default;
+  const habillage = (nom) => habillages[nom];
+  const rendus = sitesRendu();
+  for (const site of SITES) {
+    const sr = rendus[site];
+    const biens = biensDuSite(annoncesDuSite(site, objets.annonces), sr);
+    for (const langue of ["fr", "en"]) {
+      const prefixe = langue === "en" ? "en/" : "";
+      const grille = biens.map((a) => ({ ...resumeDe(a), _recent: recents.get(a.slug) }));
+      const accueilIdentique = comparer(site, `${prefixe}index.html`, pageAccueil(habillage(`accueil.${langue}.html`), grille, langue, sr));
+      cas(`${site} ${langue} : l'accueil entier, à l'octet près`, accueilIdentique);
+      const H = habillage(`fiche.${langue}.html`);
+      let egales = 0;
+      for (const a of biens) {
+        if (comparer(site, `${prefixe}property/${a.slug}.html`, pageFiche(H, a, langue, sr))) egales++;
+      }
+      console.log(`${site} ${langue} : accueil ${accueilIdentique ? "identique" : "DIFFÉRENT"}, ${egales} fiches entières identiques sur ${biens.length}`);
+      cas(`${site} ${langue} : chaque fiche entière, à l'octet près`, egales === biens.length && biens.length > 0);
+      // La liste vient de biensDuSite : elle doit être exactement celle des fiches de la référence, ni plus ni moins.
+      const fichiersRef = fs.readdirSync(path.join(racine, site, prefixe, "property")).filter((f) => f.endsWith(".html")).sort();
+      cas(`${site} ${langue} : biensDuSite rend exactement les fiches de la référence`,
+        JSON.stringify(biens.map((a) => `${a.slug}.html`).sort()) === JSON.stringify(fichiersRef));
+    }
+  }
+
+  // La table des fichiers renommés (tableDesChemins) : chaque fichier renommé est, dans la référence, à son nouveau
+  // chemin, avec les mêmes octets, et l'ancien n'y est plus.
+  const chemins = tableDesChemins();
+  const modele = path.join(RACINE, "templates", "myproperties");
+  const tableJuste = Object.entries(chemins).every(([ancien, nouveau]) => SITES.every((s) => {
+    const ici = path.join(racine, s, nouveau);
+    return fs.existsSync(ici) && !fs.existsSync(path.join(racine, s, ancien)) && fs.readFileSync(ici).equals(fs.readFileSync(path.join(modele, ancien)));
+  }));
+  cas(`la table des fichiers renommés (${Object.keys(chemins).length}) : chacun à son nouveau chemin dans la référence`, tableJuste && Object.keys(chemins).length > 0);
+  // Les empreintes lues dans la référence sont celles que versionne() calcule sur le gabarit, et chaque fichier
+  // versionné du gabarit paraît dans au moins un site.
+  const duModele = empreintesDuModele();
+  const lues = SITES.flatMap((s) => Object.entries(rendus[s].empreintes));
+  cas("les empreintes « ?v= » de la référence sont celles du gabarit",
+    lues.every(([f, e]) => duModele[f] === e) && Object.keys(duModele).every((f) => lues.some(([g]) => g === f)));
 
   console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
   for (const e of echecs) console.log(`  ÉCHEC : ${e}`);
