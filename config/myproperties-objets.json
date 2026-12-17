@@ -58980,6 +58980,46 @@
             5
           ]
         }
+      },
+      "fiche": {
+        "fr": {
+          "photos": [
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-01-bols.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-02-q7dq.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-03-4lnk.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-04-b8f6.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-14-pwyl.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-05-88kn.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-07-gf2e.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-15-ikkr.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-08-7n2y.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-09-ntvp.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-10-ozo6.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-13-tg8n.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-16-o39v.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-18-yodn.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-06-r4dc.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-17-jh7p.jpg"
+          ],
+          "photosAnnonce": [
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-01-bols.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-02-q7dq.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-03-4lnk.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-04-b8f6.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-14-pwyl.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-05-88kn.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-07-gf2e.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-15-ikkr.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-08-7n2y.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-09-ntvp.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-10-ozo6.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-13-tg8n.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-16-o39v.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-18-yodn.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-17-jh7p.jpg",
+            "/gestion/images/collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman-06-r4dc.jpg"
+          ]
+        }
       }
     }
   ],
