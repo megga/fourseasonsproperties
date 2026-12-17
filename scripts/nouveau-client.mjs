@@ -13,14 +13,17 @@
 //      commande pour lier une ressource à un projet Pages. Le projet qui porte la gestion reçoit les liaisons des
 //      modules allumés (gestion/modules.mjs, décision 13.2), ANNONCES_SOURCE=d1 et RENDU=d1 ; un projet sans gestion,
 //      la part que lit le worker public (PUBLIC de gestion/modules.mjs) et RENDU=d1 ;
-//   5. le Worker des tâches : étape à venir tant que workers/taches/ n'existe pas (décision 13.1) ;
+//   5. le Worker des tâches, <préfixe>-taches (workers/taches/) : une copie de son modèle wrangler.jsonc, liée à la base
+//      des annonces (ANNONCES) et à l'espace des photos (PHOTOS), préparée dans un dossier temporaire avec le site.mjs
+//      du client, puis « wrangler deploy --config » ; en --bascule, affiché sans être lancé (décision 14.11). Relancer
+//      la commande le met à jour ;
 //   6. par projet, les secrets demandés selon les modules allumés et la même règle, MAPBOX_TOKEN sur le projet d'un
 //      site qui a le drapeau mapbox (décision 13.3), puis les réglages facultatifs. Aucune valeur n'est écrite.
 //
 // Une ressource qu'un projet du client lie déjà est gardée, et la commande se relance sans rien casser. Avant la
 // première création, elle s'arrête, sans rien changer :
-//   - sur un projet, une ressource ou un service d'Alix qui figure dans le client.json d'un autre client (lu dans
-//     clients/*/client.json), à blanc aussi ;
+//   - sur un projet, une ressource, un Worker des tâches ou un service d'Alix qui figure dans le client.json d'un autre
+//     client (lu dans clients/*/client.json), à blanc aussi ;
 //   - sur un projet existant dont une liaison voulue (ANNONCES, RECHERCHES, COMPTEURS, PHOTOS, ALIX) pointe vers une
 //     autre ressource, ou dont ANNONCES_SOURCE ou RENDU, déjà posée, vaut autre chose que d1 en texte clair ;
 //   - sans --bascule, sur une base ou un espace des photos qui existe déjà sur le compte sans qu'un projet du client
@@ -28,12 +31,13 @@
 //   - sans --bascule, sur un projet existant déjà déployé dont RENDU ne vaut pas d1 : un client en service.
 //
 // --bascule ouvre un client déjà en service (Four Seasons, tâche 16) : elle crée ce qui manque, garde l'existant, pose
-// les liaisons et ne pose ni RENDU ni ANNONCES_SOURCE.
+// les liaisons et ne pose ni RENDU ni ANNONCES_SOURCE. Le Worker des tâches n'y est qu'affiché : déployé avant l'import,
+// il écrirait le taux dans la base, que l'import refuserait alors comme « déjà en service ».
 //
 // --a-blanc affiche les commandes et les appels sans rien lancer, sans wrangler ni accès au compte : chaque création
 // y figure, même pour une ressource qui existe déjà. Un client marqué « exemple » ne s'ouvre qu'à blanc.
 //
-// Pour de vrai : wrangler dans le PATH et connecté, CLOUDFLARE_API_TOKEN (Pages, D1 et R2 en écriture) et
+// Pour de vrai : wrangler dans le PATH et connecté, CLOUDFLARE_API_TOKEN (Pages, D1, R2 et Workers en écriture) et
 // CLOUDFLARE_ACCOUNT_ID dans l'environnement. Voir docs/nouveau-client.md.
 //
 // Usage : node scripts/nouveau-client.mjs <cle> [--a-blanc] [--bascule]
@@ -44,13 +48,14 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { lireClient, nomsDesRessources, valider } from "./site-config.mjs";
+import { composer, lireClient, nomsDesRessources, valider } from "./site-config.mjs";
 import { MODULES, PUBLIC, SOCLE, allumes } from "../templates/myproperties/gestion/modules.mjs";
 import { SCHEMA } from "../templates/myproperties/gestion/annonces-d1.mjs";
 import { TABLES as SCHEMA_COMPTEURS } from "../templates/myproperties/gestion/compteurs.mjs";
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TACHES = path.join(RACINE, "workers", "taches");
+const GABARIT = path.join(RACINE, "templates", "myproperties");
 const API = "https://api.cloudflare.com/client/v4";
 
 /** Les variables que la commande pose, sauf en bascule : le client ouvre en D1. Des variables en clair, jamais des
@@ -65,6 +70,64 @@ const JAMAIS = ["ANNONCES_EXPORT_GIT"];
 
 /** Les ressources du client (nomsDesRessources de site-config.mjs). */
 export const ressourcesDe = (client) => nomsDesRessources(client);
+
+/** Le nom du Worker des tâches du client : <préfixe>-taches, le préfixe de nomsDesRessources (site-config.mjs). */
+export function nomDesTaches(client) {
+  const r = client?.ressources;
+  const prefixe = typeof r === "string" ? r : (r && typeof r === "object" && !Array.isArray(r) ? r.prefixe : undefined) ?? client?.cle;
+  return `${prefixe}-taches`;
+}
+
+/**
+ * La configuration du Worker des tâches du client : le modèle workers/taches/wrangler.jsonc (ses lignes de commentaire
+ * retirées), son nom, ANNONCES vers la base des annonces (idAnnonces : son identifiant) et PHOTOS vers l'espace des photos.
+ */
+export function configurationDesTaches(client, idAnnonces) {
+  const r = ressourcesDe(client);
+  const modele = fs.readFileSync(path.join(TACHES, "wrangler.jsonc"), "utf8").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
+  return {
+    ...JSON.parse(modele),
+    name: nomDesTaches(client),
+    d1_databases: [{ binding: "ANNONCES", database_name: r.annonces, database_id: idAnnonces }],
+    r2_buckets: [{ binding: "PHOTOS", bucket_name: r.photos }],
+  };
+}
+
+/** Le site.mjs du client pour le Worker des tâches, qui n'en lit que CLIENT (gestion/depot.mjs). */
+function siteDesTaches(client) {
+  const site = client.sites.find((s) => s.gestion === true) ?? client.sites[0];
+  // Sans site, composer() n'a rien à composer : CLIENT comme il le ferait, sans site (sites: []).
+  const { sites: _s, ressources: _r, ...champs } = client;
+  const { CLIENT, SITE } = site ? composer(client, site.cle) : { CLIENT: { ...champs, sites: [] }, SITE: null };
+  return [
+    `// Écrit par scripts/nouveau-client.mjs depuis clients/${client.cle}/client.json, pour le Worker des tâches : ne pas éditer à la main.`,
+    `export const CLIENT = ${JSON.stringify(CLIENT, null, 2)};`,
+    `export const SITE = ${JSON.stringify(SITE, null, 2)};`,
+    "",
+  ].join("\n");
+}
+
+/**
+ * Le Worker des tâches du client, prêt à partir dans `dossier` : workers/taches/index.mjs, les modules de gestion/ et
+ * de rendu/ qu'il importe, le site.mjs du client (jamais celui du dépôt, décision 14.10) et la configuration. Rend le
+ * chemin de la configuration.
+ */
+function preparerTaches(client, dossier, configuration) {
+  const copier = (de, vers) => {
+    fs.mkdirSync(vers, { recursive: true });
+    for (const f of fs.readdirSync(de)) if (f.endsWith(".mjs") && fs.statSync(path.join(de, f)).isFile()) fs.copyFileSync(path.join(de, f), path.join(vers, f));
+  };
+  const gabarit = path.join(dossier, "templates", "myproperties");
+  copier(path.join(GABARIT, "gestion"), path.join(gabarit, "gestion"));
+  copier(path.join(GABARIT, "rendu"), path.join(gabarit, "rendu"));
+  fs.writeFileSync(path.join(gabarit, "site.mjs"), siteDesTaches(client));
+  const taches = path.join(dossier, "workers", "taches");
+  fs.mkdirSync(taches, { recursive: true });
+  fs.copyFileSync(path.join(TACHES, "index.mjs"), path.join(taches, "index.mjs"));
+  const fichier = path.join(taches, "wrangler.jsonc");
+  fs.writeFileSync(fichier, JSON.stringify(configuration, null, 2) + "\n");
+  return fichier;
+}
 
 /** Les projets Pages du client : un par site, et <cle>-gestion quand aucun site n'a la gestion. */
 export function projetsDe(client) {
@@ -177,12 +240,12 @@ function contradictions(actuelle, voulue) {
 
 /**
  * Ce que déclarent les autres clients, lu dans le client.json de chaque dossier de clients/ : {projets, ressources,
- * services}, chacun un Map nom → clé du client. Les ressources : bases et espace des photos (nomsDesRessources) ; les
- * services : alix.service.
+ * services, workers}, chacun un Map nom → clé du client. Les ressources : bases et espace des photos (nomsDesRessources) ;
+ * les services : alix.service ; les workers : le Worker des tâches (nomDesTaches).
  */
 export function prisParLesAutres(cle, racine = RACINE) {
   const dossier = path.join(racine, "clients");
-  const pris = { projets: new Map(), ressources: new Map(), services: new Map() };
+  const pris = { projets: new Map(), ressources: new Map(), services: new Map(), workers: new Map() };
   for (const autre of fs.readdirSync(dossier)) {
     const fichier = path.join(dossier, autre, "client.json");
     if (autre === cle || !fs.existsSync(fichier)) continue;
@@ -192,6 +255,7 @@ export function prisParLesAutres(cle, racine = RACINE) {
     if (!sites.some((s) => s.gestion === true)) pris.projets.set(`${client.cle}-gestion`, autre);
     for (const nom of Object.values(nomsDesRessources(client))) pris.ressources.set(nom, autre);
     if (typeof client.alix?.service === "string") pris.services.set(client.alix.service, autre);
+    pris.workers.set(nomDesTaches(client), autre);
   }
   return pris;
 }
@@ -206,12 +270,12 @@ export function ouvrir(client, options = {}) {
   if (manque.length) throw new Error(`client ${client?.cle ?? "?"} : champ manquant ${manque.join(", ")}`);
   if (client.cle !== options.dossier) throw new Error(`client ${client.cle} : lu dans clients/${options.dossier ?? "?"}/, la clé doit être la même`);
   if (client.exemple === true && !options.aBlanc) throw new Error(`client ${client.cle} : client d'exemple, seulement --a-blanc`);
-  if (fs.existsSync(TACHES)) throw new Error("workers/taches/ existe : son déploiement par client reste à écrire ici (tâche 14)");
   const autres = prisParLesAutres(client.cle, options.racine);
   const pris = [
     ...projetsDe(client).filter((p) => autres.projets.has(p)).map((p) => `projet ${p} (client ${autres.projets.get(p)})`),
     ...Object.values(ressourcesDe(client)).filter((n) => autres.ressources.has(n)).map((n) => `ressource ${n} (client ${autres.ressources.get(n)})`),
     ...(autres.services.has(client.alix.service) ? [`service ${client.alix.service} (client ${autres.services.get(client.alix.service)})`] : []),
+    ...(autres.workers.has(nomDesTaches(client)) ? [`Worker ${nomDesTaches(client)} (client ${autres.workers.get(nomDesTaches(client))})`] : []),
   ];
   if (pris.length) throw new Error(`déjà à un autre client : ${pris.join(", ")}. Rien n'est changé.`);
   return derouler(client, options);
@@ -315,8 +379,22 @@ async function derouler(client, { aBlanc = false, bascule = false, compte = "<co
     }
   }
 
-  // 5. Le Worker des tâches.
-  ecrire("Worker des tâches : à venir (tâche 14)");
+  // 5. Le Worker des tâches, préparé dans un dossier temporaire, effacé ensuite. En bascule, affiché sans être lancé
+  // (décision 14.11) : il ne part qu'après l'import, la commande relancée sans --bascule.
+  const taches = configurationDesTaches(client, ids[r.annonces]);
+  ecrire(`Worker des tâches : ${taches.name}`);
+  ecrire(`wrangler.jsonc ${JSON.stringify(taches)}`);
+  if (aBlanc || bascule) {
+    ecrire("wrangler deploy --config <dossier>/workers/taches/wrangler.jsonc");
+    if (bascule) ecrire("  non lancé en --bascule : après l'import, relancer la commande sans --bascule");
+  } else {
+    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "nouveau-client-taches-"));
+    try {
+      await lancer(["deploy", "--config", preparerTaches(client, dossier, taches)]);
+    } finally {
+      fs.rmSync(dossier, { recursive: true, force: true });
+    }
+  }
 
   // 6. Les secrets et les réglages facultatifs de chaque projet, jamais écrits.
   const lister = (titre, champ) => {

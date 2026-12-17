@@ -9,7 +9,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { lireClient } from "../scripts/site-config.mjs";
 import { facultatifsDe, liaisonsDe, ouvrir, planDe, projetsDe, secretsDe } from "../scripts/nouveau-client.mjs";
@@ -62,8 +62,16 @@ cas("les variables ANNONCES_SOURCE et RENDU valent d1", /"ANNONCES_SOURCE":\{"ty
 cas("COMPTEURS est lié à sa propre base, <préfixe>-compteurs (relecture finale, C)", /"COMPTEURS":\{"id":"<id de exemple-compteurs>"\}/.test(sortie)
   && !/"COMPTEURS":\{"id":"<id de exemple-recherches>"\}/.test(sortie));
 cas("le schéma des compteurs part dans la base des compteurs, à distance", /wrangler d1 execute exemple-compteurs --remote --file=/.test(sortie));
-cas("le Worker des tâches est une étape à venir tant que workers/taches/ manque (décision 13.1)",
-  fs.existsSync(path.join(RACINE, "workers", "taches")) || /à venir/.test(sortie));
+// Le Worker des tâches (tâche 14, décisions 14.9 et 14.10) : <préfixe>-taches, ANNONCES et PHOTOS du client.
+cas("le Worker des tâches se déploie par wrangler deploy --config", /^wrangler deploy --config \S+wrangler\.jsonc$/m.test(sortie));
+cas("le Worker des tâches s'appelle exemple-taches, lié à exemple-annonces et exemple-photos", (() => {
+  const ligne = sortie.split("\n").find((l) => l.startsWith("wrangler.jsonc "));
+  const config = ligne ? JSON.parse(ligne.slice("wrangler.jsonc ".length)) : null;
+  return config?.name === "exemple-taches"
+    && JSON.stringify(config.d1_databases) === '[{"binding":"ANNONCES","database_name":"exemple-annonces","database_id":"<id de exemple-annonces>"}]'
+    && JSON.stringify(config.r2_buckets) === '[{"binding":"PHOTOS","bucket_name":"exemple-photos"}]'
+    && JSON.stringify(config.triggers.crons) === '["0 1 * * *","0 2 * * *","30 15 * * 1-5"]';
+})());
 cas("un client marqué exemple ne s'ouvre qu'à blanc", echoue(() => execFileSync(process.execPath, [path.join(RACINE, "scripts", "nouveau-client.mjs"), "exemple"],
   { env: { PATH: "/usr/bin:/bin" }, stdio: "pipe" })));
 cas("un fichier invalide est refusé avant toute commande", (() => {
@@ -105,6 +113,7 @@ function compte({ bases = {}, seaux = [], projets = {} } = {}) {
   const etat = { bases: { ...bases }, seaux: new Set(seaux), projets: structuredClone(projets), patchs: [], n: 0 };
   const commandes = [];
   const schemas = [];
+  const deploiements = [];
   const wrangler = (args) => {
     commandes.push(args.join(" "));
     const [a, b, c, d] = args;
@@ -114,6 +123,18 @@ function compte({ bases = {}, seaux = [], projets = {} } = {}) {
     else if (a === "d1" && b === "execute") {
       const fichier = args.find((x) => x.startsWith("--file="))?.slice(7);
       schemas.push({ base: c, sql: fichier && fs.existsSync(fichier) ? fs.readFileSync(fichier, "utf8") : "" });
+    } else if (a === "deploy" && b === "--config") {
+      // Ce qui part : la copie de la configuration, et le code avec le site.mjs du client, lus avant l'effacement.
+      const racine = path.join(path.dirname(c), "..", "..");
+      const lire = (...p) => (fs.existsSync(path.join(racine, ...p)) ? fs.readFileSync(path.join(racine, ...p), "utf8") : null);
+      deploiements.push({ config: JSON.parse(fs.readFileSync(c, "utf8")), dossier: racine, index: lire("workers", "taches", "index.mjs"),
+        sauvegarde: lire("templates", "myproperties", "gestion", "sauvegarde.mjs"), site: lire("templates", "myproperties", "site.mjs"),
+        devises: lire("templates", "myproperties", "rendu", "devises.mjs"),
+        // Le code se charge depuis la copie seule : chaque import s'y résout, et depot.mjs y lit le CLIENT du client.
+        charge: execFileSync(process.execPath, ["--input-type=module", "-e",
+          `const m = await import(${JSON.stringify(pathToFileURL(path.join(racine, "workers", "taches", "index.mjs")).href)});`
+          + `const s = await import(${JSON.stringify(pathToFileURL(path.join(racine, "templates", "myproperties", "gestion", "depot.mjs")).href)});`
+          + "console.log(typeof m.default.scheduled, s.SITES.map((x) => x.cle).join())"], { encoding: "utf8" }).trim() });
     } else throw new Error(`commande inattendue : ${args.join(" ")}`);
     return "";
   };
@@ -136,7 +157,7 @@ function compte({ bases = {}, seaux = [], projets = {} } = {}) {
     }
     throw new Error(`appel inattendu : ${methode} ${chemin}`);
   };
-  return { etat, commandes, schemas, wrangler, api };
+  return { etat, commandes, schemas, deploiements, wrangler, api };
 }
 
 // Un client d'essai, avec le module alix pour la liaison ALIX ; il n'a pas de dossier : ouvrir() reçoit sa clé.
@@ -180,12 +201,25 @@ cas("RENDU=d1 sur chaque projet, ANNONCES_SOURCE=d1 sur celui de la gestion", ["
   && prod("essai-gestion").env_vars?.ANNONCES_SOURCE?.value === "d1" && !("ANNONCES_SOURCE" in prod("essai-site").env_vars));
 cas("aucun secret n'est posé", !faux.etat.patchs.some((p) => JSON.stringify(p.corps).includes("GESTION_SECRET")) && !faux.commandes.some((c) => c.includes("secret")));
 cas("les secrets sont listés à la fin", texte.includes("GESTION_SECRET") && texte.lastIndexOf("GESTION_SECRET") > texte.lastIndexOf("PATCH"));
+const [taches] = faux.deploiements;
+cas("le Worker des tâches est déployé après les liaisons", faux.deploiements.length === 1 && faux.commandes.at(-1).startsWith("deploy --config "));
+cas("sa configuration : essai-taches, ANNONCES vers l'identifiant de essai-annonces, PHOTOS vers essai-photos",
+  taches.config.name === "essai-taches" && taches.config.main === "index.mjs"
+  && JSON.stringify(taches.config.d1_databases) === JSON.stringify([{ binding: "ANNONCES", database_name: "essai-annonces", database_id: faux.etat.bases["essai-annonces"] }])
+  && JSON.stringify(taches.config.r2_buckets) === '[{"binding":"PHOTOS","bucket_name":"essai-photos"}]'
+  && JSON.stringify(taches.config.triggers.crons) === '["0 1 * * *","0 2 * * *","30 15 * * 1-5"]');
+cas("le code part avec le site.mjs du client, sans rien de Four Seasons (décision 14.10)",
+  taches.index === fs.readFileSync(path.join(RACINE, "workers", "taches", "index.mjs"), "utf8")
+  && taches.sauvegarde !== null && taches.devises !== null && taches.charge === `function ${essai.sites.map((x) => x.cle).join()}`
+  && /"cle": "essai"/.test(taches.site ?? "") && !/fourseasons|fsp-|Four Seasons/i.test(taches.site ?? "fourseasons"));
+cas("le dossier du Worker est effacé après le déploiement", !fs.existsSync(taches.dossier));
 
 // Relancée, la commande ne crée rien et repose les mêmes liaisons ; un projet déjà déployé en RENDU=d1 est accepté.
 const avant = faux.commandes.length;
 faux.etat.projets["essai-site"].latest_deployment = { id: "d" };
 await ouvrirEssai(faux);
-cas("relancée, elle ne crée rien", faux.commandes.slice(avant).every((c) => c.startsWith("d1 execute")));
+cas("relancée, elle ne crée rien et redéploie le Worker des tâches", faux.commandes.slice(avant).every((c) => c.startsWith("d1 execute") || c.startsWith("deploy --config "))
+  && faux.deploiements.length === 2);
 
 // Les gardes : rien n'est créé ni lié.
 const rien = (f) => f.etat.patchs.length === 0 && f.commandes.length === 0;
@@ -222,6 +256,9 @@ cas("le préfixe fsp (ressources de Four Seasons) est refusé, à blanc aussi", 
 cas("le bucket fourseasonsproperties-photos est refusé", refuseABlanc((c) => { c.ressources = { photos: "fourseasonsproperties-photos" }; }));
 cas("la base fsp-recherches nommée à part est refusée", refuseABlanc((c) => { c.ressources = { recherches: "fsp-recherches" }; }));
 cas("le service d'Alix fourseasons-alix est refusé", refuseABlanc((c) => { c.alix.service = "fourseasons-alix"; }));
+cas("le Worker fsp-taches est refusé, même avec d'autres noms de ressources", refuseABlanc((c) => {
+  c.ressources = { prefixe: "fsp", annonces: "x-annonces", recherches: "x-recherches", compteurs: "x-compteurs", photos: "x-photos" };
+}));
 // En vraie marche, sans --bascule : une base ou un bucket qui existe déjà, et qu'aucun projet du client ne lie, arrête tout.
 const baseLibre = compte({ bases: { "essai-annonces": "uuid-libre" } });
 cas("une base qui existe déjà sur le compte arrête tout, sans --bascule", /essai-annonces/.test((await refusDe(ouvrirEssai(baseLibre)))?.message ?? "") && rien(baseLibre));
@@ -283,6 +320,12 @@ cas("les secrets que lit le worker public : ACCES_SECRET, MYPROPERTIES_ACCES, GE
 cas("MAPBOX_TOKEN sur le projet du site qui a mapbox seulement", secretsListes("fsp-marbella").includes("MAPBOX_TOKEN")
   && !secretsListes("fsp-dubai").includes("MAPBOX_TOKEN") && !secretsListes("myproperties-preview").includes("MAPBOX_TOKEN"));
 cas("--bascule : ni RENDU ni ANNONCES_SOURCE posées", enBascule.etat.patchs.length === 3 && enBascule.etat.patchs.every((p) => !p.corps.deployment_configs.production.env_vars));
+cas("--bascule : le Worker fsp-taches est affiché, pas lancé (décision 14.11)", enBascule.deploiements.length === 0
+  && !enBascule.commandes.some((c) => c.startsWith("deploy"))
+  && lignesBascule.some((l) => l.startsWith("wrangler deploy --config ")) && lignesBascule.some((l) => /"name":"fsp-taches"/.test(l)));
+cas("--bascule à blanc : le Worker fsp-taches, ANNONCES vers fsp-annonces, PHOTOS vers fourseasonsproperties-photos",
+  /"name":"fsp-taches"/.test(bascule) && /"database_name":"fsp-annonces","database_id":"<id de fsp-annonces>"/.test(bascule)
+  && /"binding":"PHOTOS","bucket_name":"fourseasonsproperties-photos"/.test(bascule));
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {

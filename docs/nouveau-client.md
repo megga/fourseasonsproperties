@@ -37,7 +37,7 @@ Elle affiche, sans rien lancer, dans l'ordre :
 2. un projet Pages par site, et un projet `<cle>-gestion` quand aucun site n'a la gestion ;
 3. le schéma des annonces, appliqué à la base des annonces, et celui des compteurs des accès, à la base des compteurs ;
 4. sur chaque projet, ses liaisons et ses variables, en production seulement : un déploiement de préversion n'en reçoit aucune. `ANNONCES` va à la base des annonces, `RECHERCHES` à celle des recherches, `COMPTEURS` à celle des compteurs, `PHOTOS` à l'espace des photos, `ALIX` (avec le module `alix`) au service nommé dans `alix.service`. Le projet qui porte la gestion reçoit les liaisons des modules allumés, `ANNONCES_SOURCE=d1` et `RENDU=d1`. Un projet sans gestion ne reçoit que ce que lit le worker public (`PUBLIC` dans `templates/myproperties/gestion/modules.mjs`) et `RENDU=d1` : jamais `RECHERCHES` ;
-5. le Worker des tâches, à venir (tâche 14) ;
+5. le Worker des tâches, `<préfixe>-taches` : sa configuration, tirée du modèle `workers/taches/wrangler.jsonc`, liée à la base des annonces (`ANNONCES`) et à l'espace des photos (`PHOTOS`), puis `wrangler deploy --config` (voir « Le Worker des tâches ») ;
 6. projet par projet, les secrets à poser, puis les réglages facultatifs.
 
 `RENDU` et `ANNONCES_SOURCE` sont des variables en clair, jamais des secrets : le workflow de déploiement lit la valeur de `RENDU` avant de déployer, et un secret ne la donne pas.
@@ -46,7 +46,7 @@ Elle affiche, sans rien lancer, dans l'ordre :
 
 ## 3. La commande, pour de vrai
 
-Il faut `wrangler` dans le `PATH`, connecté au compte, et dans l'environnement `CLOUDFLARE_API_TOKEN` (Pages, D1 et R2 en écriture) et `CLOUDFLARE_ACCOUNT_ID`. Les liaisons passent par l'API Pages : `wrangler` n'a pas de commande pour lier une ressource à un projet Pages.
+Il faut `wrangler` dans le `PATH`, connecté au compte, et dans l'environnement `CLOUDFLARE_API_TOKEN` (Pages, D1, R2 et Workers en écriture) et `CLOUDFLARE_ACCOUNT_ID`. Les liaisons passent par l'API Pages : `wrangler` n'a pas de commande pour lier une ressource à un projet Pages.
 
 ```bash
 node scripts/nouveau-client.mjs <cle>
@@ -54,7 +54,7 @@ node scripts/nouveau-client.mjs <cle>
 
 Une ressource qu'un projet du client lie déjà est gardée : la commande se relance sans rien casser. Elle s'arrête avant la première création, sans rien changer :
 
-- sur un projet, une base, l'espace des photos ou le service d'Alix qui figure dans le `client.json` d'un autre client, à blanc aussi ;
+- sur un projet, une base, l'espace des photos, le Worker des tâches ou le service d'Alix qui figure dans le `client.json` d'un autre client, à blanc aussi ;
 - sans `--bascule`, sur une base ou un espace des photos qui existe déjà sur le compte sans qu'un projet du client le lie ;
 - sur un projet existant dont une liaison voulue pointe vers une autre ressource, ou dont `ANNONCES_SOURCE` ou `RENDU`, déjà posée, vaut autre chose que `d1` ;
 - sans `--bascule`, sur un projet existant déjà déployé dont `RENDU` ne vaut pas `d1`, c'est-à-dire un client en service.
@@ -67,6 +67,23 @@ node scripts/nouveau-client.mjs fourseasons --bascule
 ```
 
 `--bascule` crée ce qui manque, garde l'existant et pose les liaisons, sans `RENDU` ni `ANNONCES_SOURCE`. C'est la seule façon d'ouvrir Four Seasons : `fsp-annonces` et `fsp-compteurs` y sont créées.
+
+Le Worker des tâches (`fsp-taches`) y est affiché sans être déployé. Déployé avant l'import, il rangerait le taux dans la base, et l'import la refuserait comme « déjà en service ». Il part après l'import, une fois `ANNONCES_SOURCE` et `RENDU` à `d1` sur les projets : la commande relancée sans `--bascule`.
+
+## Le Worker des tâches
+
+`workers/taches/index.mjs`, sans adresse, lancé par ses crons (en UTC) :
+
+- la sauvegarde de nuit, à 3 h à Genève : les deux crons `0 1 * * *` (l'été) et `0 2 * * *` (l'hiver) tournent, seul celui où il est 3 h à Genève sauvegarde. Les fichiers que la base tient, et le taux, vont dans l'espace des photos sous `sauvegardes/annonces/AAAA-MM-JJ.json`, en `{chemin: texte}`. Une sauvegarde de plus de 90 jours, lus sur la date de la clé, s'efface ;
+- le taux de la BCE, à `30 15 * * 1-5` : rangé dans la base sous `taux` (`{date, EUR, AED}`), il refait les pages des sites. Un taux illisible ne remplace pas l'ancien.
+
+Tant que la base n'a pas reçu d'import, le Worker ne fait rien.
+
+La sauvegarde contient en clair les clés des mandats confidentiels : l'espace des photos ne doit pas avoir d'accès public (adresse `r2.dev`).
+
+`workers/taches/wrangler.jsonc` est un modèle, sans nom de client ni identifiant. La commande en écrit une copie dans un dossier temporaire, avec le code et le `site.mjs` du client, la déploie, puis efface le dossier. Pour mettre le Worker à jour après un changement de son code, relancer `node scripts/nouveau-client.mjs <cle>`.
+
+Recharger une sauvegarde : aucune route ne le fait. Le fichier se passe tel quel à `chargerD1(db, textes, sites)` (`templates/myproperties/gestion/annonces-d1.mjs`), qui remplace les annonces et les documents de la base.
 
 ## 4. Les secrets
 
@@ -102,5 +119,5 @@ Dans le tableau de bord Cloudflare, Workers & Pages, le projet, Custom domains :
 - Chez un client sans le module `contacts`, l'entrée Contacts du menu s'affiche un instant, le temps que `/donnees` réponde.
 - Les empreintes `?v=` se calculent sur `templates/myproperties/`. `tests/preparer-site-parite.test.mjs` garde leur accord avec la référence.
 - Le projet `<cle>-gestion` est créé et lié, mais rien ne le déploie : le workflow ne déploie que les projets des sites. À régler avant le premier client.
-- Le Worker des tâches n'existe pas encore (tâche 14).
+- Le workflow de déploiement ne déploie pas le Worker des tâches, et la commande le déploie avec le `wrangler` du `PATH`, sans version épinglée.
 - La partie accès de la gestion garde les sites de Four Seasons en dur : `PORTES`, `SITE_PRINCIPAL`, `VERROUS` et `siteDe` dans `gestion/acces.mjs`, `SITES_PERSONNES` dans `gestion/personnes.mjs`, `SITES`, `DEVISE_SITE`, `LIEUX` et `REGLAGES` dans `gestion/app/socle.js`, et `gestion/app/fenetres.js`. Chez un autre client, le verrou, la porte et les accès nominatifs ne se règlent donc pas. À faire avant le premier client qui a la gestion.

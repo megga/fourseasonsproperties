@@ -1,0 +1,16 @@
+// Le modèle du Worker des tâches (index.mjs), jamais déployé tel quel : il ne porte ni nom de client ni identifiant.
+// scripts/nouveau-client.mjs en écrit une copie par client, dans un dossier temporaire avec le site.mjs du client :
+// le nom <préfixe>-taches, ANNONCES vers la base <préfixe>-annonces, PHOTOS vers l'espace des photos. Puis
+// « wrangler deploy --config <copie> ». Les commentaires tiennent chacun une ligne entière : la commande les retire
+// avant de lire le reste en JSON.
+{
+  "name": "<préfixe>-taches",
+  "main": "index.mjs",
+  "compatibility_date": "2026-09-01",
+  "observability": { "enabled": true },
+  // Pas d'adresse : seuls les crons le lancent.
+  "workers_dev": false,
+  "preview_urls": false,
+  // En UTC : 3 h à Genève l'été (1 h) et l'hiver (2 h), seul celui où il est 3 h sauvegarde ; le taux du lundi au vendredi.
+  "triggers": { "crons": ["0 1 * * *", "0 2 * * *", "30 15 * * 1-5"] }
+}
