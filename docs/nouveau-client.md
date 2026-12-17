@@ -101,6 +101,8 @@ wrangler pages secret put <NOM> --project-name=<projet>
 
 Un projet sans gestion n'a que les secrets du worker public : `GESTION_SECRET`, `GESTION_COMPTES` et `GESTION_ALIX_COMPTES` ne vont qu'au projet qui porte la gestion. `MAPBOX_TOKEN` n'est demandé que sur le projet d'un site qui a `mapbox: true`. `GESTION_SECRET` et `ACCES_SECRET` font 32 caractères au moins, et `ACCES_SECRET` est le même sur tous les projets du client. Sans `GESTION_SECRET` ni `GESTION_COMPTES`, la gestion répond 503.
 
+`GESTION_JETON` (32 caractères au moins, projet de la gestion) ouvre à `scripts/annonces.mjs` le fichier des annonces, et rien d'autre : `GET` et `PUT /api/gestion/annonces/fichier`, au nom d'un compte administrateur. Le script le lit dans `GESTION_JETON`, l'adresse du compte dans `GESTION_COMPTE`. Le fichier tiré contient en clair les clés d'accès des mandats confidentiels.
+
 ## 5. Le premier compte de gestion
 
 ```bash

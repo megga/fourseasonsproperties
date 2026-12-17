@@ -20,11 +20,13 @@ const re = (source) => new RegExp(`^${source}$`);
 const SOCLE_MEGGA = ["SOCLE_URL", "SOCLE_SITE_CLE", "SOCLE_CLIENT"];
 
 export const SOCLE = {
-  routes: [re("\\/donnees"), re("\\/annonces\\/importer"), re("\\/export")],
+  // Le fichier des annonces (scripts/annonces.mjs, tâche 15) : au socle, comme l'import.
+  routes: [re("\\/donnees"), re("\\/annonces\\/importer"), re("\\/annonces\\/fichier"), re("\\/export")],
   scripts: ["/js/motion.js", "app/api.js", "app/socle.js", "app/vues.js", "app/versions.js", "app/fenetres.js", "app/menus.js",
     "app/actions.js", "app/reglages.js", "app/mobile.js", "app/brouillons.js", "app/historique.js", "app/evenements.js"],
   menu: ["versions"],
-  secrets: ["GESTION_SECRET", "GESTION_COMPTES", "GESTION_GITHUB_TOKEN", "GESTION_DEPOT", "GESTION_BRANCHE", "ANNONCES_SOURCE", "ANNONCES_EXPORT_GIT"],
+  secrets: ["GESTION_SECRET", "GESTION_COMPTES", "GESTION_GITHUB_TOKEN", "GESTION_DEPOT", "GESTION_BRANCHE", "ANNONCES_SOURCE", "ANNONCES_EXPORT_GIT",
+    "GESTION_JETON"],
   liaisons: ["ANNONCES", "PHOTOS", "ASSETS"],
 };
 
@@ -32,7 +34,7 @@ export const MODULES = {
   biens: {
     routes: [
       re("\\/annonces"),
-      re("\\/annonces\\/(?!importer$)[a-z0-9-]+"),
+      re("\\/annonces\\/(?!importer$|fichier$)[a-z0-9-]+"),
       re(`${BIEN}\\/(?:photos|documents|videos|videos\\/envoi|videos\\/envoi\\/fin|visibilite|legendes|traduire|garder|prive)`),
       re(`${BIEN}\\/(?:pieces(?:\\/[^/]+?(?:\\/publier)?)?|documents\\/\\d{1,3}\\/interne)`),
     ],

@@ -39,6 +39,11 @@
 // Sans ces deux variables, aucune clé n'ouvre la gestion. Alix a ensuite les
 // droits du compte : un courtier, ses annonces ; un admin, toutes.
 //
+// LE FICHIER DES ANNONCES. scripts/annonces.mjs le tire de D1 et le repousse (tâche 15), avec un jeton,
+// « Authorization: Jeton <jeton> », et l'adresse d'un compte administrateur, « X-Gestion-Compte: <e-mail> ».
+//   GESTION_JETON         le jeton du script, au moins 32 caractères ; il n'ouvre que GET et PUT
+//                         /api/gestion/annonces/fichier
+//
 // LES FICHIERS. Photos et PDF vont dans le bucket R2 lié au projet sous le
 // nom PHOTOS (cf. gestion/actions.mjs) ; sans cette liaison, leur dépôt
 // répond 503.
@@ -47,7 +52,7 @@
 // configuration incomplète ne doit jamais ouvrir la porte.
 
 import { CHEMIN_DONNEES, CHEMINS_D1, SITES, exporterVersGit, lire, modifierDepot, noterImport, versJson } from "./depot.mjs";
-import { chargerD1, lireD1, preparer } from "./annonces-d1.mjs";
+import { RESTE, chargerD1, conflitsDepuis, lireD1, preparer, versionDuJeton } from "./annonces-d1.mjs";
 import { actions, documentGestion, imageGestion, videoGestion } from "./actions.mjs";
 import { choix, genreDuFichier, trouverAnnonce } from "./annonces.mjs";
 import { nomsSuisses } from "./communes.mjs";
@@ -196,9 +201,9 @@ async function cookieSession(courtier, config) {
   return `${COOKIE}=${jeton}; Path=/; Max-Age=${duree}; HttpOnly; Secure; SameSite=Strict`;
 }
 
-/** Une requête de la session la prolonge (pas celles d'Alix, qui n'a pas de cookie). */
+/** Une requête de la session la prolonge (pas celles d'Alix ni du script des annonces, qui n'ont pas de cookie). */
 async function prolonger(reponse, session, config) {
-  if (!session || session.via === "alix") return reponse;
+  if (!session || session.via) return reponse;
   const r = new Response(reponse.body, reponse);
   r.headers.append("Set-Cookie", await cookieSession(session.courtier, config));
   return r;
@@ -230,6 +235,7 @@ function configuration(env, modules = CLIENT.modules) {
     apiGithub: env.GESTION_GITHUB_API || "https://api.github.com",
     cleAlix: String(env.GESTION_ALIX_CLE || "").length >= 32 ? String(env.GESTION_ALIX_CLE) : "",
     comptesAlix: String(env.GESTION_ALIX_COMPTES || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
+    jetonFichier: String(env.GESTION_JETON || "").length >= 32 ? String(env.GESTION_JETON) : "",
     source,
     db: env.ANNONCES || null,
     exportGit: env.ANNONCES_EXPORT_GIT === "1",
@@ -281,6 +287,7 @@ async function connexion(request, env, config) {
 async function lireSession(request, config) {
   const autorisation = request.headers.get("Authorization") || "";
   if (autorisation.startsWith("Bearer ")) return sessionAlix(request, config, autorisation.slice(7).trim());
+  if (autorisation.startsWith("Jeton ")) return sessionJeton(request, config, autorisation.slice(6).trim());
   const entete = request.headers.get("Cookie") || "";
   for (const morceau of entete.split(";")) {
     const [cle, ...reste] = morceau.trim().split("=");
@@ -300,6 +307,16 @@ function sessionAlix(request, config, cle) {
   if (!email || !config.comptesAlix.includes(email)) return null;
   const compte = config.comptes.find((c) => String(c.email || "").toLowerCase() === email);
   return compte ? { courtier: compte.courtier, role: compte.role === "admin" ? "admin" : "courtier", via: "alix" } : null;
+}
+
+/** scripts/annonces.mjs, au nom d'un compte de GESTION_COMPTES : le jeton ET l'adresse, pour le seul fichier des
+ *  annonces. La route refuse ensuite un compte qui n'est pas administrateur. */
+function sessionJeton(request, config, jeton) {
+  if (!config.jetonFichier || !egal(jeton, config.jetonFichier)) return null;
+  if (new URL(request.url).pathname !== PREFIXE_API + ROUTE_FICHIER) return null;
+  const email = String(request.headers.get("X-Gestion-Compte") || "").trim().toLowerCase();
+  const compte = email && config.comptes.find((c) => String(c.email || "").toLowerCase() === email);
+  return compte ? { courtier: compte.courtier, role: compte.role === "admin" ? "admin" : "courtier", via: "jeton" } : null;
 }
 
 // ─── API ─────────────────────────────────────────────────────────
@@ -330,6 +347,18 @@ async function api(request, env, config, session, github, attendre) {
       annonces: [...donnees.annonces.map(annoncePublique), ...(donnees.masquees || []).map((a) => ({ ...annoncePublique(a), masquee: true }))],
       // Le client et l'adresse de ses sites (site.mjs) : les liens « Voir sur le site » et les domaines de Réglages.
       client: { nom: CLIENT.nom, sites: CLIENT.sites.map(({ localites, ...site }) => site), modules: [...config.modules] },
+    });
+  }
+
+  // Le fichier des annonces (scripts/annonces.mjs), avant PUT /annonces/<slug>, qui lirait « fichier » comme un slug.
+  // Réservé à l'administrateur, comme l'import ; seulement en source d1, comme l'export : la version d<n> n'existe que là.
+  if (route === ROUTE_FICHIER && (request.method === "GET" || request.method === "PUT")) {
+    if (session.via === "alix" || session.role !== "admin") return json({ erreur: "Réservé à l'administrateur de l'agence." }, 403);
+    if (config.source !== "d1") return json({ erreur: `Source ${config.source} : refusé.` }, 409);
+    if (request.method === "PUT") return pousserFichier(request, url, config, session, github);
+    const { tete, textes } = await lire(config, github, [CHEMIN_DONNEES]);
+    return new Response(textes[CHEMIN_DONNEES], {
+      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "x-version": tete },
     });
   }
 
@@ -419,6 +448,7 @@ export function peutModifier(session, annonce) {
 
 /** D'où vient l'enregistrement, pour le message du commit. */
 export function provenance(session) {
+  if (session.via === "jeton") return "par scripts/annonces.mjs";
   return session.via === "alix" ? "par Alix (WhatsApp)" : "depuis la gestion";
 }
 
@@ -437,6 +467,194 @@ export function annoncePublique(a) {
   const { cle_acces, fiche, ...reste } = a;
   if (Array.isArray(a.documents)) reste.documents = a.documents.map(([f, t]) => [f, t, genreDuFichier(f)]);
   return reste;
+}
+
+// ─── Le fichier des annonces (scripts/annonces.mjs) ──────────────
+//
+// GET rend le fichier tel que la base le rassemble, et sa version (x-version: d<n>). Le script garde les deux, avec une
+// copie du tirage, et ne pousse que ce qui diffère de cette copie (décision 15.7). Le corps d'un PUT :
+//   annonces, masquees  les slugs du fichier, dans son ordre ; une chaîne : l'annonce telle qu'au tirage ; un objet :
+//                       l'annonce changée, ajoutée ou passée de l'une à l'autre liste
+//   retirees, ajoutees  les slugs tirés absents du fichier, et ceux du fichier absents du tirage
+//   reste               le fichier, ses deux listes à null, seulement si le reste (courtiers, facettes) a changé
+// Le serveur juge annonce par annonce : telle qu'au tirage, elle garde l'état de la base, y compris un enregistrement
+// de la gestion fait depuis ; changée, elle s'écrit si sa version n'a pas avancé depuis x-version, sinon elle est en
+// conflit. Une annonce changée dans le fichier et effacée depuis par la gestion est en conflit. Le reste se juge comme
+// une annonce de plus (15.8). Un ordre changé dans le fichier s'écrit ; sinon, la base garde le sien, et les annonces
+// ajoutées par le fichier ou par la gestion se placent après leur voisine. ?essai=1 n'écrit rien et rend
+// {changements, conflits}. Une écriture refusée rend 409 {erreur, slugs}.
+
+const ROUTE_FICHIER = "/annonces/fichier";
+const LISTES = ["annonces", "masquees"];
+// Le texte du 409 de modifierDepot (gestion/depot.mjs), pour un conflit que le fichier juge lui-même.
+const CHANGEE = "L'annonce a changé entre-temps. Rechargez la page.";
+const TITRES_ORDRE = { annonces: "Ordre des annonces", masquees: "Ordre des biens masqués" };
+const slugDe = (e) => (typeof e === "string" ? e : e?.slug);
+const objet = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+const sansListes = (d) => Object.fromEntries(Object.entries(d).filter(([cle]) => !LISTES.includes(cle)));
+
+async function pousserFichier(request, url, config, session, github) {
+  const depuis = versionDuJeton(request.headers.get("x-version"));
+  if (depuis === null) return json({ erreur: "Il manque la version du fichier (x-version)." }, 400);
+  let corps;
+  try {
+    corps = await request.json();
+  } catch {
+    return json({ erreur: "Requête illisible." }, 400);
+  }
+  const refus = refusDuFichier(corps);
+  if (refus) return json({ erreur: refus }, 400);
+
+  if (url.searchParams.get("essai") === "1") {
+    const { changements, conflits } = jugerFichier(await lire(config, github, [CHEMIN_DONNEES]), corps, depuis, config.sites);
+    return json({ changements, conflits });
+  }
+  let conflits = [];
+  const r = await modifierDepot(config, github, {
+    attendu: `d${depuis}`,
+    modifier: async (textes) => {
+      // `modifier` ne reçoit que les textes : les versions de chaque annonce se relisent. Une base qui a avancé entre les
+      // deux lectures ne fait au pire qu'un conflit de plus, et ecrireD1 garde ses lignes par les versions de la première.
+      const { tete, versions } = await lire(config, github, [CHEMIN_DONNEES]);
+      const jugement = jugerFichier({ tete, versions, textes }, corps, depuis, config.sites);
+      conflits = jugement.conflits;
+      if (conflits.length) return { statut: 409, erreur: CHANGEE };
+      return {
+        auteur: auteurDe(jugement.donnees, session),
+        fichiers: { [CHEMIN_DONNEES]: jugement.texte },
+        message: `Fichier des annonces ${provenance(session)}`,
+      };
+    },
+  });
+  if (r.statut === 409) {
+    // Un 409 de modifierDepot lui-même (la base a bougé pendant l'écriture) : les slugs se relisent.
+    if (!conflits.length) conflits = jugerFichier(await lire(config, github, [CHEMIN_DONNEES]), corps, depuis, config.sites).conflits;
+    return json({ erreur: r.erreur, slugs: conflits }, 409);
+  }
+  if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+  return json({ version: r.sha });
+}
+
+/** Le refus d'un corps de PUT …/fichier, ou null : un tableau `annonces`, un slug par annonce, aucun en double. */
+function refusDuFichier(corps) {
+  if (!objet(corps) || !Array.isArray(corps.annonces)) return "Le fichier n'a pas de tableau « annonces ».";
+  const tableaux = ["masquees", "retirees", "ajoutees"];
+  if (tableaux.some((cle) => corps[cle] != null && !Array.isArray(corps[cle])) || (corps.reste != null && !objet(corps.reste))) {
+    return "Requête illisible.";
+  }
+  const entrees = [...corps.annonces, ...(corps.masquees || [])];
+  if (!entrees.every((e) => typeof e === "string" || (objet(e) && typeof e.slug === "string")) || entrees.some((e) => !slugDe(e))) {
+    return "Une annonce n'a pas de slug.";
+  }
+  if (![...(corps.retirees || []), ...(corps.ajoutees || [])].every((s) => typeof s === "string")) return "Requête illisible.";
+  const vus = new Set();
+  for (const slug of [...entrees.map(slugDe), ...(corps.retirees || [])]) {
+    if (vus.has(slug)) return `Slug en double : ${slug}.`;
+    vus.add(slug);
+  }
+  return null;
+}
+
+/**
+ * Le fichier poussé, fondu dans l'état lu (`etat`, ce que lireD1 rend) : {donnees, texte, conflits, changements}.
+ * `conflits` : les slugs en conflit, et RESTE pour le reste ; `changements` : ce que l'écriture changerait dans la base.
+ */
+function jugerFichier(etat, corps, depuis, sites) {
+  const frais = JSON.parse(etat.textes[CHEMIN_DONNEES]);
+  const { donnees, perdues, reordonnees } = fusionnerFichier(frais, corps);
+  const texte = versJson(donnees);
+  const conflits = [...perdues, ...conflitsDepuis(etat, { [CHEMIN_DONNEES]: texte }, depuis, sites, { reste: Boolean(corps.reste) })];
+  return { donnees, texte, conflits, changements: changementsEntre(frais, donnees, reordonnees) };
+}
+
+/** `frais` (la donnée lue) et le corps d'un PUT …/fichier en une donnée : {donnees, perdues, reordonnees}. */
+function fusionnerFichier(frais, corps) {
+  const lues = new Map();
+  for (const t of LISTES) for (const a of frais[t] || []) lues.set(a.slug, { t, a });
+  const ajoutees = new Set(corps.ajoutees || []);
+  const nommes = new Set(corps.retirees || []);
+  const places = new Map();
+  const perdues = [];
+  for (const t of LISTES) {
+    for (const e of corps[t] || []) {
+      const slug = slugDe(e);
+      nommes.add(slug);
+      if (typeof e === "string") {
+        // Telle qu'au tirage : l'état de la base, même déplacée ou effacée par la gestion depuis.
+        if (lues.has(slug)) places.set(slug, lues.get(slug));
+        continue;
+      }
+      if (!lues.has(slug) && !ajoutees.has(slug)) perdues.push(slug);
+      places.set(slug, { t, a: e });
+    }
+  }
+  // Ajoutées par la gestion depuis le tirage : gardées.
+  for (const [slug, l] of lues) if (!nommes.has(slug)) places.set(slug, l);
+
+  const listes = {};
+  const reordonnees = [];
+  for (const t of LISTES) {
+    const ici = (slug) => places.get(slug)?.t === t;
+    const deLaBase = (frais[t] || []).map((a) => a.slug).filter(ici);
+    const duFichier = (corps[t] || []).map(slugDe).filter(ici);
+    const dansLesDeux = new Set(deLaBase.filter((slug) => duFichier.includes(slug)));
+    const ordre = (slugs) => JSON.stringify(slugs.filter((slug) => dansLesDeux.has(slug)));
+    const autreOrdre = ordre(duFichier) !== ordre(deLaBase);
+    if (autreOrdre) reordonnees.push(t);
+    listes[t] = intercaler(autreOrdre ? duFichier : deLaBase, autreOrdre ? deLaBase : duFichier).map((slug) => places.get(slug).a);
+  }
+
+  const modele = objet(corps.reste) ? corps.reste : frais;
+  // Object.fromEntries : une clé « __proto__ » du fichier reste une clé, elle ne change pas le prototype.
+  const donnees = Object.fromEntries(Object.entries(modele).map(([cle, valeur]) => [cle, LISTES.includes(cle) ? listes[cle] : valeur]));
+  if (!("annonces" in donnees)) donnees.annonces = listes.annonces;
+  if (listes.masquees.length && !("masquees" in donnees)) donnees.masquees = listes.masquees;
+  return { donnees, perdues, reordonnees };
+}
+
+/** `principal`, dans son ordre, et les slugs d'`autre` qui lui manquent, chacun après sa voisine d'`autre`. */
+function intercaler(principal, autre) {
+  const liste = [...principal];
+  const pris = new Set(liste);
+  autre.forEach((slug, i) => {
+    if (pris.has(slug)) return;
+    let j = i - 1;
+    while (j >= 0 && !pris.has(autre[j])) j--;
+    liste.splice(j < 0 ? 0 : liste.indexOf(autre[j]) + 1, 0, slug);
+    pris.add(slug);
+  });
+  return liste;
+}
+
+const differe = (x, y) => (cle) => JSON.stringify(x[cle]) !== JSON.stringify(y[cle]);
+const clesUnies = (x, y) => [...new Set([...Object.keys(x), ...Object.keys(y)])].sort();
+
+/** Les clés de premier niveau qui diffèrent, triées, puis celles de `en`, triées, en « en.<clé> » (décision 15.10). */
+function champsChanges(a, b) {
+  const enA = objet(a.en) ? a.en : {};
+  const enB = objet(b.en) ? b.en : {};
+  return [...clesUnies(a, b).filter((cle) => cle !== "en" && differe(a, b)(cle)), ...clesUnies(enA, enB).filter(differe(enA, enB)).map((cle) => `en.${cle}`)];
+}
+
+/** Ce qui change de `frais` à `donnees` : une ligne par annonce, puis le reste et les ordres changés, sous leur nom. */
+function changementsEntre(frais, donnees, reordonnees) {
+  const parSlug = (d) => new Map(LISTES.flatMap((t) => (d[t] || []).map((a) => [a.slug, { t, a }])));
+  const avant = parSlug(frais);
+  const apres = parSlug(donnees);
+  const changements = [];
+  for (const [slug, n] of apres) {
+    const a = avant.get(slug);
+    if (!a) changements.push({ slug, titre: n.a.titre, genre: "ajoutee", champs: [] });
+    else if (a.t !== n.t) changements.push({ slug, titre: n.a.titre, genre: "deplacee", champs: champsChanges(a.a, n.a) });
+    else if (JSON.stringify(a.a) !== JSON.stringify(n.a)) changements.push({ slug, titre: n.a.titre, genre: "modifiee", champs: champsChanges(a.a, n.a) });
+  }
+  for (const [slug, a] of avant) if (!apres.has(slug)) changements.push({ slug, titre: a.a.titre, genre: "retiree", champs: [] });
+  const resteAvant = sansListes(frais);
+  const resteApres = sansListes(donnees);
+  const champsDuReste = clesUnies(resteAvant, resteApres).filter(differe(resteAvant, resteApres));
+  if (champsDuReste.length) changements.push({ slug: RESTE, titre: "Reste du fichier", genre: "modifiee", champs: champsDuReste });
+  for (const t of reordonnees) changements.push({ slug: `ordre:${t}`, titre: TITRES_ORDRE[t], genre: "modifiee", champs: [] });
+  return changements;
 }
 
 // ─── Les champs modifiables ──────────────────────────────────────
