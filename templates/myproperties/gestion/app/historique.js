@@ -39,6 +39,8 @@ function fermerDessus() {
   }
   // Notes sur l'iPhone : la note ouverte se ferme, puis la liste ramène à « Dossiers ».
   if (window.notesArriere && notesArriere()) return true;
+  // Fiches PDF : un calque (visionneuse, Ordre de la fiche, Photos, PDF) se ferme, puis l'éditeur revient à la liste.
+  if (window.fichesArriere && fichesArriere()) return true;
   return false;
 }
 addEventListener("popstate", (e) => {

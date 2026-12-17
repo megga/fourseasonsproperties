@@ -6,7 +6,9 @@ const API = (() => {
   const fin = () => { location.href = "/gestion/connexion"; throw new Error("Session expirée."); };
 
   // garder : la requête survit à la fermeture de l'onglet (keepalive), pour l'envoi d'une note.
-  async function appeler(methode, chemin, corps, type, garder) {
+  // lecture : une lecture qui porte un sha (la fiche, GET …/fiche) ne remplace pas celui des annonces : les biens de
+  // l'écran n'ont pas été relus avec elle.
+  async function appeler(methode, chemin, corps, type, garder, lecture) {
     const brut = corps == null || corps instanceof FormData || type;
     const r = await fetch("/api/gestion" + chemin, {
       method: methode,
@@ -19,7 +21,7 @@ const API = (() => {
     if (r.status === 401) fin();
     // Le statut et la réponse suivent l'erreur : un 409 des notes porte la note à jour (gestion/notes.mjs).
     if (!r.ok) throw Object.assign(new Error(reponse.erreur || "L’enregistrement a échoué."), { statut: r.status, reponse });
-    if (reponse.sha) sha = reponse.sha;
+    if (reponse.sha && !lecture) sha = reponse.sha;
     return reponse;
   }
   // Un fichier par XMLHttpRequest, pour suivre l'avancée de l'envoi (progres, de 0 à 1). entetes : en plus du type.
@@ -62,6 +64,17 @@ const API = (() => {
     },
     enregistrer: (slug, champs) => appeler("PUT", bien(slug), { sha, champs }),
     creer: (champs) => appeler("POST", "/annonces", { champs }),
+    // L'écran « Fiches PDF » (app/fiches.js) : la liste, la fiche d'un bien dans une langue (source "site" : celle que
+    // l'annonce donne), l'enregistrement avec son propre sha, l'aperçu composé (la carte des pages), la traduction,
+    // la suppression et sa remise.
+    fiches: () => appeler("GET", "/fiches", null, null, false, true),
+    fiche: (slug, langue, source) => appeler("GET", bien(slug) + "/fiche?langue=" + langue + (source ? "&source=" + source : ""), null, null, false, true),
+    enregistrerFiche: (slug, langue, shaFiche, fiche) => appeler("PUT", bien(slug) + "/fiche", { langue, sha: shaFiche, fiche }),
+    apercuFiche: (slug, langue, version, fiche) => appeler("POST", bien(slug) + "/fiche/apercu", { langue, version, fiche }, null, false, true),
+    traduireFiche: (slug, de, fiche) => appeler("POST", bien(slug) + "/fiche/traduire", { de, fiche }, null, false, true),
+    supprimerFiche: (slug, shaFiche) => appeler("DELETE", bien(slug) + "/fiche", { sha: shaFiche }),
+    remettreFiche: (slug, shaFiche) => appeler("POST", bien(slug) + "/fiche/remettre", { sha: shaFiche }),
+    shaDonnees: () => sha,
     supprimer: (slug) => appeler("DELETE", bien(slug)),
     masquer: (slug, masquee) => appeler("PUT", bien(slug) + "/visibilite", { masquee }),
     // Un bien vendu ou retiré : hors des sites, rangé dans « Archivés » ; false le remet parmi les masqués.

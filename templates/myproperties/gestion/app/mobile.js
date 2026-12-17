@@ -7,6 +7,7 @@ Object.assign(A, {
   plus: () => fenetre({ titre: `<span class="moi-feuille"><img src="images/equipe-gregory-lyonnet.png" alt="">Greg</span>`, cls: "feuille",
     corps: `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="match">Match${nbNouvellesMatch() ? `<sup class="num">${nbNouvellesMatch()}</sup>` : ""}</button>
       <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="notes">Notes${nombreNotes() !== "" ? `<sup class="num">${nombreNotes()}</sup>` : ""}</button>
+      <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="fiches">Fiches PDF</button>
       ${REGLAGES.admin ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages des sites</button>
       <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="parametres">Paramètres d’Alix</button>
       <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="acces">Accès aux sites</button>` : ""}

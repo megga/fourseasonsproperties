@@ -5,11 +5,12 @@ function rendre() {
   rendreNav();
   // Sur les Contacts, une seule recherche, celle des contacts : la recherche des biens se retire (Julien, 22.11.2026).
   // Sur Accès non plus, elle n'a rien à chercher. Les Notes ont la leur (app/notes.js).
-  const sansBarre = S.vue === "recherches" || S.vue === "partenaires" || S.vue === "acces" || S.vue === "notes" || S.vue === "match";
+  const sansBarre = S.vue === "recherches" || S.vue === "partenaires" || S.vue === "acces" || S.vue === "notes" || S.vue === "match" || S.vue === "fiches";
   $(".barre").hidden = sansBarre;
   $("#vue").classList.toggle("sans-barre", sansBarre);
-  $("#vue").innerHTML = { portefeuille: vuePortefeuille, fiche: vueFiche, recherches: vueRecherches, partenaires: vuePartenaires, alix: vueAlix, parametres: vueParametres, versions: vueVersions, acces: vueAcces, notes: vueNotes, match: vueMatch }[S.vue]();
+  $("#vue").innerHTML = { portefeuille: vuePortefeuille, fiche: vueFiche, recherches: vueRecherches, partenaires: vuePartenaires, alix: vueAlix, parametres: vueParametres, versions: vueVersions, acces: vueAcces, notes: vueNotes, match: vueMatch, fiches: vueFiches }[S.vue]();
   apresRendreNotes();
+  apresRendreFiches();
   deroulants(document);
   marquerPhotos($("#vue"));
   prechargerVoisines();

@@ -16,6 +16,8 @@
 // et entre dans annonce.en.revoir, que la gestion signale. Une annonce peut aussi naître en anglais (langueOrigine
 // "en") : le français se traduit alors de l'anglais.
 
+import { MARQUES, listesJointes, tableChassis } from "./fiche.mjs";
+
 const DELAI = 40_000;
 const ESSAIS = 2;
 
@@ -111,6 +113,64 @@ export async function traduire(env, source, envoi = fetch, sens = "fr-en") {
     }
   }
   throw derniere;
+}
+
+// ─── La fiche PDF dans l'autre langue (étape 5, « Traduire », 17.12.2026) ─────────
+
+const sansMarques = (description) => (description || []).filter((b) => !(Array.isArray(b) && MARQUES.includes(b[0])));
+const lettre = /\p{L}/u;
+
+/**
+ * Le brouillon d'une fiche ({titre, accroche, description, details, equipements, photos}) dans l'autre langue que `de`.
+ * Ce que l'annonce donne déjà se reprend de sa fiche dans l'autre langue (`base` dans la langue du brouillon, `autre`
+ * dans l'autre, ficheDe) : un champ resté celui de l'annonce la suit encore une fois enregistré (fiche.mjs,
+ * ficheARanger). Puis le châssis du site pour les libellés, valeurs et équipements connus. Le reste part au modèle en un
+ * envoi : titre, accroche, les blocs de texte, et une liste de plus pour les libellés, valeurs et équipements. Les
+ * marques (saut, place des tableaux) et les photos restent telles quelles ; une valeur sans lettre (« 960 m² ») aussi.
+ * Lève si la traduction échoue.
+ */
+export async function traduireFiche(env, fiche, { de, base, autre, chassis }, envoi = fetch) {
+  const dico = new Map();
+  for (const [fr, en] of Object.entries(tableChassis(chassis))) {
+    if (de === "fr") dico.set(fr, en);
+    else if (!dico.has(en)) dico.set(en, fr);
+  }
+  const paire = (a, b) => typeof a === "string" && typeof b === "string" && b.trim() && dico.set(a, b);
+  (base.details || []).forEach(([l, v], i) => {
+    paire(l, autre.details?.[i]?.[0]);
+    paire(v, autre.details?.[i]?.[1]);
+  });
+  (base.equipements || []).forEach((e, i) => paire(e, autre.equipements?.[i]));
+
+  const source = {};
+  const titre = fiche.titre === base.titre && autre.titre ? autre.titre : null;
+  if (titre == null) source.titre = fiche.titre;
+  const accroche = !fiche.accroche.trim() ? "" : fiche.accroche === base.accroche && autre.accroche ? autre.accroche : null;
+  if (accroche == null) source.accroche = fiche.accroche;
+  const blocs = sansMarques(fiche.description);
+  const blocsAutre = listesJointes(sansMarques(autre.description));
+  const repris = JSON.stringify(blocs) === JSON.stringify(listesJointes(sansMarques(base.description))) && forme(blocsAutre) === forme(blocs);
+  const extras = [];
+  const aTraduire = (t) => !dico.has(t) && lettre.test(t) && !extras.includes(t) && extras.push(t);
+  for (const [l, v] of fiche.details) aTraduire(l), aTraduire(v);
+  for (const e of fiche.equipements) aTraduire(e);
+  const description = [...(repris ? [] : blocs), ...(extras.length ? [["liste", extras]] : [])];
+  if (description.length) source.description = description;
+
+  const t = Object.keys(source).length ? await traduire(env, source, envoi, de === "en" ? "en-fr" : "fr-en") : {};
+  const traduits = extras.length ? t.description.at(-1)[1] : [];
+  extras.forEach((x, i) => dico.set(x, traduits[i]));
+  const textes = repris ? blocsAutre : extras.length ? t.description.slice(0, -1) : t.description || [];
+  let n = 0;
+  const mot = (x) => (dico.has(x) ? dico.get(x) : x);
+  return {
+    titre: titre ?? t.titre,
+    accroche: accroche ?? t.accroche,
+    description: listesJointes(fiche.description.map((b) => (Array.isArray(b) && MARQUES.includes(b[0]) ? b : textes[n++]))),
+    details: fiche.details.map(([l, v]) => [mot(l), mot(v)]),
+    equipements: fiche.equipements.map(mot),
+    photos: [...fiche.photos],
+  };
 }
 
 // ─── L'origine des passages anglais (fiche bilingue, Greg, 10.12.2026) ─────────
