@@ -317,7 +317,7 @@ cas("la grille ne lit jamais donnee", !requetes().some((q) => /donnee/.test(q) &
 
 **Interfaces:**
 - Consumes: `servirPage`, `manifesteDe`, `cartesCacheesDe` (tâche 9).
-- Produces: avec `env.RENDU === "d1"`, `fichier()` appelle d'abord `servirPage` ; une réponse `x-rendu: absent` devient `pageIntrouvable(env, url)`. `lireManifeste()` et le cadenas lisent D1. Un administrateur connecté obtient le rendu D1 avec `?rendu=d1`, quelle que soit la variable. `/rendu/…` rend 404 comme `/cadenas/`.
+- Produces: avec `env.RENDU === "d1"`, `fichier()` appelle d'abord `servirPage` ; une réponse `x-rendu: absent` devient `pageIntrouvable(env, url)`. `lireManifeste()` et le cadenas lisent D1. `/rendu/…` rend 404 comme `/cadenas/`.
 
 - [ ] **Step 1: Rejouer les tests du worker sur les deux rendus.** `tests/myproperties-worker.test.mjs`, `tests/cadenas.test.mjs` et `tests/verrou.test.mjs` tournent une seconde fois avec `RENDU=d1` (la fabrique du site de test charge un `fauxD1`). Les portes doivent répondre pareil.
 - [ ] **Step 2: Ajouter les cas**
@@ -327,7 +327,6 @@ cas("un fichier property/x.html resté dans le déploiement n'est jamais servi",
 cas("un bien passé en privé demande son mot de passe à la requête suivante", (await site("/property/" + S, d1Apres(passeEnPrive(S)))).status === 401);
 cas("un bien masqué par le cadenas rend 404", (await site("/property/" + S, d1AvecCache(S))).status === 404);
 cas("/rendu/ ne se sert pas", (await site("/rendu/fiche.mjs", {})).status === 404);
-cas("?rendu=d1 est refusé sans session d'administrateur", (await site("/?rendu=d1", { RENDU: "statique" })).headers.get("etag")?.startsWith('"d') !== true);
 cas("sans la variable, rien ne change", (await site("/", {})).headers.get("x-rendu") === null);
 ```
 
@@ -350,6 +349,8 @@ cas("sans la variable, rien ne change", (await site("/", {})).headers.get("x-ren
   - `clients/<cle>/client.json`, champs de la section 5 du design.
   - `node scripts/site-config.mjs <client> <site> <dossier>` : valide le fichier (erreur nommant le champ manquant), écrit `<dossier>/site.mjs` (`export const CLIENT = {…}; export const SITE = {…};`, `SITE` portant ce que `SiteRendu` de la tâche 7 demande) et `<dossier>/gestion/client.json` (`{nom, sites: [{cle, domaine}]}`). Les quartiers d'un site (`config/myproperties-<site>-quartiers.json` aujourd'hui) passent dans `clients/<cle>/quartiers-<site>.json` et entrent dans `SITE.quartiers`.
   - Le worker lit `SITE.public`, `SITE.gestion`, `SITE.porte`, `SITE.domaine`, `SITE.anciens_domaines`, `CLIENT.gestion.hote` à la place de ses constantes ; `config.sites = CLIENT.sites` remplace la liste en dur de la tâche 3.
+  - `siteRenduDe(env)` de `_worker.js` rend le `SITE` de `site.mjs` au lieu de `null`.
+  - `client.json` porte le drapeau `mapbox` de chaque site : vrai seulement pour Marbella, comme `DESTINATIONS`.
 
 - [ ] **Step 1: Écrire le test qui échoue**
 
@@ -361,6 +362,8 @@ cas("site.mjs de Marbella : public, sans gestion, sa porte", SITE_MB.public === 
 cas("le site.mjs commité est celui de Genève", fs.readFileSync("templates/myproperties/site.mjs", "utf8") === genere("fourseasons", "geneve"));
 const reste = execSync(`grep -rnE "fourseasons|fspgeneva|fspmarbella|fspdubai|Four Seasons" templates/myproperties/_worker.js templates/myproperties/gestion --include=*.mjs --include=*.js | grep -vE ":\\s*(//|\\*)" | grep -v site.mjs || true`).toString();
 cas("plus aucun nom de client dans le code", reste.trim() === "");
+const d1 = await site("/", { RENDU: "d1", d1: fauxD1Charge });
+cas("avec RENDU=d1 et un D1 de test, / sert le rendu D1", d1.status === 200 && d1.headers.get("etag")?.startsWith('"d'));
 ```
 
 - [ ] **Step 2: Lancer** : échoue. **Step 3: Écrire le fichier du client, le script, et remplacer chaque constante.** Dans `myproperties-site-marbella.py`, `DESTINATIONS` se lit dans `client.json` et `ouvre_le_worker()` appelle `site-config.mjs` : la référence Python et le worker partagent la même source.
@@ -469,13 +472,14 @@ cas("un client inconnu est refusé", echoue(() => aBlanc("absent")));
 
 **Files:**
 - Create: `templates/myproperties/gestion/sauvegarde.mjs`, `workers/taches/index.mjs`, `workers/taches/wrangler.jsonc`
+- Modify: `scripts/nouveau-client.mjs` (le déploiement du Worker des tâches par client, à la place de la garde qui s'arrête dès que `workers/taches/` existe), `docs/nouveau-client.md`
 - Test: `tests/taches.test.mjs`
 
 **Interfaces:**
 - Consumes: `lireD1` (tâche 2), `lireBce` (tâche 8).
 - Produces:
   - `sauvegarder(db, r2, quand: Date): Promise<{cle: string, octets: number, effacees: number}>` : écrit tous les textes dans `sauvegardes/annonces/AAAA-MM-JJ.json` (date de Genève) et efface les clés de plus de 90 jours.
-  - `relireTaux(db, lire = fetch): Promise<{ok: boolean}>` : range `{USD, CHF, date}` dans `documents` sous `taux` et avance `etat.version` ; en cas d'échec, garde l'ancien taux.
+  - `relireTaux(db, lire = fetch): Promise<{ok: boolean}>` : range le taux dans `documents` sous `taux`, sous la forme que le site lit, celle de `config/myproperties-taux.json` (`{date, EUR, AED}`) : c'est lui qui convertit le `{USD, CHF}` de la BCE. Il avance `etat.version` ; en cas d'échec, garde l'ancien taux.
   - `workers/taches` : `scheduled()` appelle `sauvegarder` à 3 h de Genève (crons `0 1 * * *` et `0 2 * * *`, l'un des deux retenu selon l'heure d'été) et `relireTaux` à `30 15 * * 1-5`.
 
 - [ ] **Step 1: Écrire les tests qui échouent**
@@ -487,6 +491,10 @@ cas("elle rend le fichier à l'octet près", JSON.parse(await r2.texte(s.cle))[C
 cas("après 90 jours, elle s'efface", (await sauvegarder(db, r2Avec("sauvegardes/annonces/2026-09-01.json"), new Date("2026-12-18T02:00:00Z"))).effacees === 1);
 cas("un taux illisible garde l'ancien", (await relireTaux(db, async () => new Response("", { status: 500 }))).ok === false && (await tauxDe(db)).CHF === ancien.CHF);
 cas("un nouveau taux rafraîchit les pages", (await versionDe(db)) === avant + 1);
+// La BCE donne, pour un euro, CHF 0.9244 et USD 1.1 ; le site lit {date, EUR, AED} en francs pour une unité.
+await relireTaux(db, async () => new Response(`<Cube time="2026-12-18"><Cube currency="USD" rate="1.1"/><Cube currency="CHF" rate="0.9244"/></Cube>`));
+const t = await tauxDe(db);
+cas("le {USD, CHF} de la BCE est converti comme config/myproperties-taux.json", Object.keys(t).sort().join() === "AED,EUR,date" && t.date === "2026-12-18" && t.EUR === 0.9244 && t.AED === Math.round(0.9244 / (1.1 * 3.6725) * 1e5) / 1e5);
 ```
 
 - [ ] **Step 2: Lancer** : échouent. **Step 3: Écrire.** **Step 4: Relancer** : passent.
@@ -514,10 +522,10 @@ cas("un nouveau taux rafraîchit les pages", (await versionDe(db)) === avant + 1
 
 Chaque étape attend l'accord de Julien. Les commandes de production sont lancées par la session, jamais par un agent.
 
-- [ ] **Step 1:** `node scripts/nouveau-client.mjs fourseasons --a-blanc`, relire, puis le lancer : il crée `fsp-annonces` et garde le reste. Déployer avec `ANNONCES_SOURCE=git`.
+- [ ] **Step 1:** `node scripts/nouveau-client.mjs fourseasons --a-blanc --bascule`, relire, puis `node scripts/nouveau-client.mjs fourseasons --bascule` : il crée `fsp-annonces` et `fsp-compteurs` et garde le reste, sans poser `RENDU` ni `ANNONCES_SOURCE`. Déployer avec `ANNONCES_SOURCE=git`.
 - [ ] **Step 2:** `POST /api/gestion/annonces/importer` : attendu `{identique: true, annonces: 205}` (le compte du jour).
 - [ ] **Step 3:** Hors des heures de Grégory, poser `ANNONCES_SOURCE=d1` et `ANNONCES_EXPORT_GIT=1`. Enregistrer un prix dans la gestion, vérifier la ligne du journal D1, le commit d'export et la page reconstruite, puis remettre le prix.
-- [ ] **Step 4:** Avec `RENDU=statique`, comparer en production chaque page à son rendu D1 : un script demande `/`, `/en/` et chaque fiche avec et sans `?rendu=d1` (session d'administrateur) sur les trois sites. Attendu : zéro écart.
+- [ ] **Step 4:** Comparer en production chaque page à son rendu D1. Le moyen reste à décider avec Julien en phase 4, parce que le cookie de la gestion n'atteint pas les domaines des sites. Attendu : zéro écart.
 - [ ] **Step 5:** `RENDU=d1` sur Dubaï. Vérifier dans un navigateur : grille, tri, recherche, une fiche, sa visionneuse, la porte, le cadenas. Puis Marbella, puis Genève avec un mandat hors marché et un accès nominatif.
 - [ ] **Step 6:** Dans la gestion, créer un bien d'essai avec deux photos, le voir en ligne en moins de 5 secondes, le masquer, le supprimer : 404 à chaque fois.
 - [ ] **Step 7:** Éteindre `ANNONCES_EXPORT_GIT`. Fusionner la PR qui supprime les trois anciens workflows et active `deploy-client.yml`. Déployer `workers/taches`. Le lendemain, vérifier la sauvegarde de la nuit dans R2.

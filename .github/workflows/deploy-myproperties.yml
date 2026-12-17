@@ -30,10 +30,15 @@ on:
     branches: [main]
     paths:
       - "config/**"
+      # Le client et ses sites (clients/<client>/client.json, les quartiers) : site.mjs et les pages en dépendent.
+      - "clients/**"
       - "scripts/myproperties-*"
       # Les modules de la construction s'écrivent avec un souligné (myproperties_marbella_fiche.py…) : sans eux,
       # une PR qui ne touchait qu'eux n'était pas déployée (16.11.2026).
       - "scripts/myproperties_*"
+      # site.mjs et rendu/empreintes.mjs de chaque site viennent de ces deux scripts (ouvre_le_worker).
+      - "scripts/site-config.mjs"
+      - "scripts/preparer-site.mjs"
       - ".github/workflows/deploy-marbella.yml"
       - ".github/workflows/deploy-dubai.yml"
       - "templates/myproperties/**"
@@ -180,6 +185,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      # scripts/myproperties-site-marbella.py écrit le site.mjs du site par scripts/site-config.mjs (Node).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Installer de quoi préparer le dossier
         run: pip install --quiet "beautifulsoup4==4.15.0"
 
@@ -199,6 +209,8 @@ jobs:
           # scripts de laisser ce dossier tranquille. Il n'a rien à dire à un
           # visiteur.
           rm -f "${DEPLOY_DIR}/en/.autonome" "${DEPLOY_DIR}/gestion/.autonome"
+          # La note du registre des modules (gestion/modules.mjs) ne sert qu'au dépôt.
+          rm -f "${DEPLOY_DIR}/gestion/modules/LISEZMOI.md"
 
           # Les pages retirées le 12.11.2026 : le site tient en une page, le
           # portefeuille, plus la fiche de chaque bien. Les autres restent dans
@@ -216,7 +228,7 @@ jobs:
           # seulement (Julien, 13.11.2026). Le site garde sa porte et sa
           # gestion ; plus de « Login » sur les pages, Grégory se connecte
           # par /gestion/. S'arrête s'il reste autre chose.
-          python3 scripts/myproperties-site-marbella.py "${DEPLOY_DIR}" --destination suisse
+          python3 scripts/myproperties-site-marbella.py "${DEPLOY_DIR}" --destination geneve
 
           # Plus aucune trace du gabarit d'origine en ligne (Julien, 12.11.2026) :
           # son moteur, ses attributs, ses noms et ses fichiers sont retirés ou
@@ -232,7 +244,7 @@ jobs:
           set -euo pipefail
           fail=0
 
-          for reste in design-system en/.autonome gestion/.autonome; do
+          for reste in design-system en/.autonome gestion/.autonome gestion/modules/LISEZMOI.md; do
             if [ -e "${DEPLOY_DIR}/${reste}" ]; then
               echo "::error::${reste} est encore dans le dossier de déploiement"
               fail=1
@@ -267,9 +279,11 @@ jobs:
           if find "${DEPLOY_DIR}/property" "${DEPLOY_DIR}/en/property" -name 'marbella-*' -o -name 'dubai-*' | grep -q .; then
             echo "::error::une fiche de Marbella ou de Dubaï partirait"; fail=1
           fi
-          grep -q "const SITE_PUBLIC = false;" "${DEPLOY_DIR}/_worker.js" || { echo "::error::le site doit rester fermé"; fail=1; }
+          # Le site.mjs du site (scripts/site-config.mjs) : ce que le worker lit pour ouvrir le site et la gestion.
+          node --input-type=module -e 'import { pathToFileURL } from "node:url"; const { SITE } = await import(pathToFileURL(process.argv[1])); process.exit(SITE.public === false && SITE.gestion === true ? 0 : 1);' "${PWD}/${DEPLOY_DIR}/site.mjs" \
+            || { echo "::error::site.mjs : le site doit rester fermé, avec sa gestion"; fail=1; }
 
-          for attendu in _worker.js sitemap.xml robots.txt index.html en/index.html \
+          for attendu in _worker.js site.mjs sitemap.xml robots.txt index.html en/index.html \
                          gestion/index.html gestion/connexion.html gestion/serveur.mjs; do
             test -f "${DEPLOY_DIR}/${attendu}" \
               || { echo "::error::${attendu} manquant"; fail=1; }

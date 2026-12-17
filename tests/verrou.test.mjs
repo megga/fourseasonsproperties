@@ -13,38 +13,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
-const { siteDeTest, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { ecrireSiteMjs, siteDeTest, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 const SITE = siteDeTest(path.join(RACINE, "templates", "myproperties"));
 
 // ── Le rendu depuis D1 (tâche 10) ───────────────────────────────
-// RENDU=d1 rejoue tout le fichier sur des pages fabriquées depuis D1 : chaque copie du worker reçoit le SiteRendu de
-// son site (à la place de siteRenduDe, qui rend null jusqu'à la tâche 11) et chaque environnement un faux D1 chargé
-// de la donnée des tests. Les portes doivent répondre pareil.
+// RENDU=d1 rejoue tout le fichier sur des pages fabriquées depuis D1 : chaque copie du worker compose le SiteRendu de
+// son site depuis son site.mjs (tâche 11), et chaque environnement reçoit un faux D1 chargé de la donnée des tests.
+// Les portes doivent répondre pareil.
 const RENDU_D1 = process.env.RENDU === "d1";
-// DESTINATIONS et VILLE_LOGO de scripts/myproperties-site-marbella.py, recopiés pour l'essai (ni Python ni référence).
-const REGLAGES = {
-  DESTINATIONS: {
-    marbella: { domaine: "fspmarbella.com", devise: "EUR", phrase: "Where Spanish Elegance Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "ter"], accroche: true,
-      bienvenue: { video: "marbella-bienvenue-1080.mp4", video_mobile: "marbella-bienvenue-720.mp4", affiche: "marbella-villa-sienna-01.jpg" }, apercu: "apercu-marbella.jpg",
-      titre: { fr: "Marbella - Four Seasons Properties", en: "Marbella - Four Seasons Properties" }, h1: { fr: "Les biens de Marbella", en: "Properties in Marbella" } },
-    suisse: { domaine: "fspgeneva.com", devise: "CHF", phrase: "Where Swiss Elegance Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "ter"], accroche: true,
-      apercu: "apercu-geneve.jpg", titre: null, h1: { fr: "Nos biens", en: "Our properties" }, principal: true },
-  },
-  VILLE_LOGO: { marbella: "marbella", suisse: "geneve" },
-};
-const SITE_RENDU_NUL = "function siteRenduDe(env) {\n  return null;\n}";
-const SITE_RENDU_POSE = /^const SITE_RENDU_ESSAI = .*;$/m;
-/** Le texte du worker, avec le SiteRendu du site `cle` à la place de siteRenduDe() (ou à la place du précédent). */
-function avecSiteRendu(texte, cle) {
-  if (!RENDU_D1) return texte;
-  const taux = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-taux.json"), "utf8"));
-  const pose = `const SITE_RENDU_ESSAI = ${JSON.stringify(siteRendu(cle, { taux, empreintes: empreintesDuModele() }, REGLAGES))};`;
-  if (SITE_RENDU_POSE.test(texte)) return texte.replace(SITE_RENDU_POSE, () => pose);
-  if (!texte.includes(SITE_RENDU_NUL)) throw new Error("siteRenduDe introuvable dans _worker.js");
-  return texte.replace(SITE_RENDU_NUL, () => `${pose}\nfunction siteRenduDe(env) {\n  return SITE_RENDU_ESSAI;\n}`);
-}
 // Le faux D1 de la donnée des tests (donneesDeTest), celle de fauxGithub.
-const { siteRendu, empreintesDuModele } = await import(pathToFileURL(path.join(ICI, "rendu-identique.test.mjs")));
 const { fauxD1, donneesDeTest, BIEN_ESSAI } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 const { chargerD1, preparer } = await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "annonces-d1.mjs")));
 const { CHEMIN_DONNEES, SITES } = await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "depot.mjs")));
@@ -61,7 +38,6 @@ if (RENDU_D1) {
   await chargerD1(ANNONCES_D1, { [CHEMIN_DONNEES]: JSON.stringify(d, null, 2) + "\n" }, SITES);
 }
 const RENDU = RENDU_D1 ? { RENDU: "d1", ANNONCES: ANNONCES_D1 } : {};
-fs.writeFileSync(path.join(SITE, "_worker.js"), avecSiteRendu(fs.readFileSync(path.join(SITE, "_worker.js"), "utf8"), "geneve"));
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
@@ -266,10 +242,9 @@ for (const m of fs.readdirSync(path.join(SITE, "gestion")).filter((f) => f.endsW
   fs.copyFileSync(path.join(SITE, "gestion", m), path.join(dossier, "gestion", m));
 }
 fs.cpSync(path.join(SITE, "rendu"), path.join(dossier, "rendu"), { recursive: true });
-fs.writeFileSync(path.join(dossier, "_worker.js"), avecSiteRendu(fs.readFileSync(path.join(SITE, "_worker.js"), "utf8"), "marbella")
-  .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
-  .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
-  .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";'));
+fs.copyFileSync(path.join(SITE, "_worker.js"), path.join(dossier, "_worker.js"));
+// Le site.mjs de Marbella, écrit par scripts/site-config.mjs comme au déploiement.
+ecrireSiteMjs(dossier, "marbella");
 const marbella = (await import(pathToFileURL(path.join(dossier, "_worker.js")))).default;
 const envMb = { PHOTOS: R2, ASSETS: { fetch: assets }, ...RENDU };
 const mb = (chemin, o) => appel("https://fspmarbella.com", marbella, envMb, chemin, o);

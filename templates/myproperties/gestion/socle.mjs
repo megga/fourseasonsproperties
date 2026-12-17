@@ -3,7 +3,8 @@
 // messages WhatsApp. Trois réglages, sur chaque projet Pages (le .ch, Marbella, Dubaï) :
 //   SOCLE_URL        l'adresse de la porte (https://…, sans chemin)
 //   SOCLE_SITE_CLE   la clé du site, la même que SITE_CLE sur le socle
-//   SOCLE_CLIENT     facultatif : four-seasons-properties
+//   SOCLE_CLIENT     le client sur le socle ; à défaut, alix.socle_client de client.json (site.mjs). Sans l'un ni
+//                    l'autre, rien ne part, comme sans SOCLE_URL.
 //
 //   POST <SOCLE_URL>/site/<client>/bien      {reference}           un bien entré en ligne (rapprochement, partenaires)
 //   POST <SOCLE_URL>/site/<client>/demande   {nom, email, …}       une demande d'information d'une fiche
@@ -17,14 +18,17 @@
 //   POST <SOCLE_URL>/site/<client>/dictee/propre  {texte, mots}    un texte dicté remis au propre : {texte}
 //                                                                  (gestion/dictee.mjs)
 
-const CLIENT = "four-seasons-properties";
+import { CLIENT } from "../site.mjs";
 
-/** {base, cle, client} si le socle est réglé, sinon null. */
-export function socle(env) {
+const NOM_SUR_LE_SOCLE = /^[a-z0-9-]{1,60}$/;
+
+/** {base, cle, client} si le socle est réglé, sinon null. `client` : CLIENT de site.mjs (les tests en donnent un autre). */
+export function socle(env, client = CLIENT) {
   const base = String(env.SOCLE_URL || "").replace(/\/+$/, "");
   const cle = String(env.SOCLE_SITE_CLE || "");
   if (!/^https:\/\/[a-z0-9.-]+$/.test(base) || cle.length < 32) return null;
-  return { base, cle, client: /^[a-z0-9-]{1,60}$/.test(env.SOCLE_CLIENT || "") ? env.SOCLE_CLIENT : CLIENT };
+  const nom = NOM_SUR_LE_SOCLE.test(env.SOCLE_CLIENT || "") ? env.SOCLE_CLIENT : String(client?.alix?.socle_client || "");
+  return NOM_SUR_LE_SOCLE.test(nom) ? { base, cle, client: nom } : null;
 }
 
 /** Un envoi au socle (bien, demande, acces, notes) ; rend la réponse, ou lève si le socle n'est pas réglé. */

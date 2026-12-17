@@ -32,6 +32,11 @@ await alixRoute(req("?jours=365"), { ...ENV, SOCLE_CLIENT: "autre-agence" }, "/a
 cas("une période inconnue : aujourd'hui ; le client se règle", appels[1].url.endsWith("/site/autre-agence/journal?jours=1&qui="));
 cas("un courtier : non", (await alixRoute(req(), ENV, "/alix/journal", { courtier: "lea", role: "courtier" }, socle())).status === 403);
 cas("Alix elle-même : non", (await alixRoute(req(), ENV, "/alix/journal", { ...ADMIN, via: "alix" }, socle())).status === 403);
+// Le nom sur le socle : SOCLE_CLIENT, sinon alix.socle_client de client.json ; sans l'un ni l'autre, rien ne part.
+const { socle: reglageDuSocle } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "socle.mjs")));
+cas("Four Seasons : alix.socle_client de site.mjs", reglageDuSocle(ENV)?.client === "four-seasons-properties");
+cas("un client sans champ ni réglage n'envoie rien au socle", reglageDuSocle(ENV, { cle: "autre", alix: { service: "autre-alix" } }) === null
+  && reglageDuSocle({ ...ENV, SOCLE_CLIENT: "autre" }, { cle: "autre", alix: {} })?.client === "autre");
 cas("sans réglage : 503, rien n'est appelé", (await alixRoute(req(), {}, "/alix/journal", ADMIN, socle())).status === 503 && appels.length === 2);
 cas("une adresse non https : refusée", (await alixRoute(req(), { ...ENV, SOCLE_URL: "http://porte" }, "/alix/journal", ADMIN, socle())).status === 503);
 const refuse = await alixRoute(req(), ENV, "/alix/journal", ADMIN, socle(401, { erreur: "clé refusée" }));

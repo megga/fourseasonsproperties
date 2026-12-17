@@ -80,6 +80,7 @@ import { coffre } from "./coffre.mjs";
 import { ajouter, connexionsBase, connexionsEnBase, effacerConnexionsBase, lire as lireNombre, noterConnexionBase, retirer } from "./compteurs.mjs";
 import { socle, versSocle } from "./socle.mjs";
 import { egal, fabriquerHash, verifierMotDePasse } from "./signature.mjs";
+import { CLIENT } from "../site.mjs";
 
 export const SITES_PERSONNES = ["geneve", "marbella", "dubai"];
 export const COOKIE_PERSONNE = "mp_personne";
@@ -196,8 +197,9 @@ const COURANTS = new Set([
   "abc123456789", "abcd12345678", "password1234", "password12345", "password123456", "passwordpassword", "passw0rd1234",
   "motdepasse12", "motdepasse123", "motdepasse1234", "motdepasse2025", "motdepasse2026", "motdepasse2027",
   "iloveyou1234", "welcome12345", "bienvenue123", "bienvenue1234", "changeme1234", "letmein12345", "administrator",
-  "admin1234567", "admin12345678", "adminadmin12", "fourseasons1", "fourseasons12", "fourseasons123",
-  "fourseasonsproperties", "fourseasonsgroup", "geneve123456", "marbella1234", "dubai1234567", "megga1234567",
+  "admin1234567", "admin12345678", "adminadmin12", "megga1234567",
+  // Ceux qui nomment le client ou ses villes (site.mjs, mots_faibles).
+  ...CLIENT.mots_faibles,
 ]);
 /** Le mot de passe d'un accès : douze caractères au moins, et pas un des plus courants. */
 export function erreurMotDePasseAcces(m) {

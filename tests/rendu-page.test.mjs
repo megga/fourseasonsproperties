@@ -136,7 +136,6 @@ cas("commeBeautifulSoup : entités et script", commeBeautifulSoup('<p title="a &
 const PYTHON = process.env.PYTHON || "python3";
 const garde = await import("./rendu-identique.test.mjs");
 garde.exigerBs4(PYTHON);
-const reglages = garde.reglagesPython();
 const objets = garde.objetsDonnee();
 const tauxConfig = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-taux.json"), "utf8"));
 const PIEGE = `Voir ${ANCIEN}/property/x & "${ANCIEN}" ; images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg ; "/js/motion.js" ; images/65c6430049c98f265932990f_favicon.svg ; {{titre}}`;
@@ -166,7 +165,7 @@ for v in json.load(sys.stdin):
         for f in [rel] + [x.lstrip("/") for x in (SITE.FEUILLE, SITE.FEUILLE_FICHE, SITE.SCRIPT, SITE.MOTION, SITE.SCRIPT_MOTION, SITE.SCRIPT_HAUT, SITE.SCRIPT_DEVISE, SITE.SCRIPT_SESSION, SITE.SCRIPT_PHOTOS, SITE.GRILLE, SITE.CADENAS)]:
             os.makedirs(os.path.dirname(os.path.join(tmp, f)), exist_ok=True)
             shutil.copyfile(os.path.join(MODELE, f), os.path.join(tmp, f))
-        quartiers = {} if SITE.PRINCIPAL else json.load(open(os.path.join(SITE.CONFIG, "myproperties-" + v["destination"] + "-quartiers.json"), encoding="utf-8"))["quartiers"]
+        quartiers = {} if SITE.PRINCIPAL else json.load(open(os.path.join(SITE.CLIENT_DOSSIER, "quartiers-" + v["destination"] + ".json"), encoding="utf-8"))["quartiers"]
         SITE.fiche(rel, v["annonce"], v["langue"], quartiers)
         SITE.ecrire(rel, SITE.lire(rel).replace(SITE.ANCIEN, SITE.NOUVEAU))
         SITE.logos_de_ville()
@@ -182,7 +181,7 @@ const attendues = JSON.parse(execFileSync(PYTHON, ["-c", python, RACINE], {
   input: JSON.stringify(pieges.map((p) => ({ destination: p.destination, langue: p.langue, annonce: p.annonce, table }))),
 }));
 pieges.forEach((p, i) => {
-  const site = garde.siteRendu(p.site, { taux: tauxConfig, empreintes: garde.empreintesDuModele() }, reglages);
+  const site = garde.siteRendu(p.site, { taux: tauxConfig, empreintes: garde.empreintesDuModele() });
   const rendu = pageFiche(lireHabillage(`fiche.${p.langue}.html`), p.annonce, p.langue, site);
   let j = 0;
   while (j < rendu.length && rendu[j] === attendues[i][j]) j++;
@@ -264,7 +263,7 @@ pieges.forEach((p, i) => {
     "import importlib.util, json, os, sys, tempfile",
     "donnee = json.load(sys.stdin)",
     "dossier = tempfile.mkdtemp()",
-    "sys.argv = [sys.argv[0], dossier, '--destination', 'suisse', '--hors-ligne']",
+    "sys.argv = [sys.argv[0], dossier, '--destination', 'geneve', '--hors-ligne']",
     "def charge(nom, fichier):",
     "    spec = importlib.util.spec_from_file_location(nom, fichier)",
     "    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)",

@@ -16,17 +16,20 @@ function rendreNav() {
     <button type="button" data-a="aller-site" data-v="tous"${cur(v === "portefeuille" && S.site === "tous" && !onglet)}><span class="barre-active"></span>Portefeuille<sup class="num">${n("tous")}</sup></button>
     ${SITES.map(([s, nom]) => `<button type="button" class="sous" data-a="aller-site" data-v="${s}"${cur(v === "portefeuille" && S.site === s && !onglet)}><span class="barre-active"></span>${nom}<sup class="num">${n(s)}</sup></button>`).join("")}
     ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" data-a="aller-statut" data-v="${k}"${cur(onglet && S.statut === k)}><span class="barre-active"></span>${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
-    <button type="button" class="nav-groupe" data-a="aller" data-v="recherches"><span class="barre-active"></span>Contacts</button>
-    ${CARNETS.map(([k, nom, l]) => `<button type="button" class="sous" data-a="aller" data-v="${k}"${cur(v === k)}><span class="barre-active"></span>${nom}<sup class="num">${l.length}</sup></button>`).join("")}
-    <button type="button" class="nav-groupe" data-a="aller" data-v="match"${cur(v === "match")}><span class="barre-active"></span>Match${nbNouvellesMatch() ? `<sup class="num m-compte">${nbNouvellesMatch()}</sup>` : ""}</button>
-    ${navNotes(cur(v === "notes"))}
-    <button type="button" class="nav-groupe" data-a="aller" data-v="fiches"${cur(v === "fiches")}><span class="barre-active"></span>Fiches PDF</button>
-    <div class="nav-tete">Alix</div>
+    ${allume("contacts") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="recherches"><span class="barre-active"></span>Contacts</button>
+    ${CARNETS.map(([k, nom, l]) => `<button type="button" class="sous" data-a="aller" data-v="${k}"${cur(v === k)}><span class="barre-active"></span>${nom}<sup class="num">${l.length}</sup></button>`).join("")}` : ""}
+    ${allume("match") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="match"${cur(v === "match")}><span class="barre-active"></span>Match${nbNouvellesMatch() ? `<sup class="num m-compte">${nbNouvellesMatch()}</sup>` : ""}</button>` : ""}
+    ${allume("notes") ? navNotes(cur(v === "notes")) : ""}
+    ${allume("fiche-pdf") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="fiches"${cur(v === "fiches")}><span class="barre-active"></span>Fiches PDF</button>` : ""}
+    ${allume("alix") ? `<div class="nav-tete">Alix</div>
     <button type="button" data-a="aller" data-v="alix"${cur(v === "alix")}><span class="barre-active"></span>Activité</button>
-    <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>
-    ${REGLAGES.admin ? `<div class="nav-tete">Sites</div>
+    <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>` : ""}
+    ${REGLAGES.admin && allume("sites") ? `<div class="nav-tete">Sites</div>
     <button type="button" data-a="aller" data-v="acces"${cur(v === "acces")}><span class="barre-active"></span>Accès</button>` : ""}`;
-  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches"], ["alix", "Activité", "aller", "alix"], ["plus", "Plus", "plus", ""]].map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces", "match", "fiches"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
+  // Réglages (le pied du menu, statique dans index.html) ne règle que les sites (T3).
+  $('.rail-liens [data-a="reglages"]').hidden = !allume("sites");
+  $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches", "contacts"], ["alix", "Activité", "aller", "alix", "alix"], ["plus", "Plus", "plus", ""]]
+    .filter(([, , , , module]) => !module || allume(module)).map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces", "match", "fiches"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
 }
 
 /* Portefeuille */
@@ -115,11 +118,11 @@ function vueFiche() {
   return `<div class="f-haut">
     <button type="button" class="retour" data-a="retour">← ${estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</button>
     <span class="espace"></span>
-    <div class="choix-groupe" role="group" aria-label="Visibilité">${[["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"], ["archivee", "Archivée"]].map(([k, l]) => `<button type="button" data-a="visi" data-v="${k}" aria-pressed="${b.statut === k}">${l}</button>`).join("")}</div>
-    <button type="button" class="btn btn-pdf" id="pdf-bouton" data-a="pdf-menu" aria-haspopup="dialog" aria-expanded="false">PDF ↓</button>
+    <div class="choix-groupe" role="group" aria-label="Visibilité">${[["enligne", "En ligne"], ...(allume("sites") ? [["privee", "Privée"]] : []), ["masquee", "Masquée"], ["archivee", "Archivée"]].map(([k, l]) => `<button type="button" data-a="visi" data-v="${k}" aria-pressed="${b.statut === k}">${l}</button>`).join("")}</div>
+    ${allume("fiche-pdf") ? `<button type="button" class="btn btn-pdf" id="pdf-bouton" data-a="pdf-menu" aria-haspopup="dialog" aria-expanded="false">PDF ↓</button>` : ""}
     <button type="button" class="lien lien-rouge effacer" data-a="effacer">Effacer</button>
     <span class="saut" aria-hidden="true"></span>
-    <span class="visi-tel"><select id="f-visi" class="saisie" data-c="visi" aria-label="Visibilité">${options(b.statut, [...(b.statut === "acompleter" ? [["acompleter", "Sans photo"]] : []), ["enligne", "En ligne"], ["privee", "Privée"], ["masquee", "Masquée"], ["archivee", "Archivée"], ["effacer", "Effacer"]])}</select></span>
+    <span class="visi-tel"><select id="f-visi" class="saisie" data-c="visi" aria-label="Visibilité">${options(b.statut, [...(b.statut === "acompleter" ? [["acompleter", "Sans photo"]] : []), ["enligne", "En ligne"], ...(allume("sites") ? [["privee", "Privée"]] : []), ["masquee", "Masquée"], ["archivee", "Archivée"], ["effacer", "Effacer"]])}</select></span>
   </div>
   <div class="f-photo" style="background-image:url('${n ? b.photos[i].src : ""}')">
     ${n ? `<button type="button" class="gerer" data-a="photos">Gérer les photos</button>
@@ -138,14 +141,14 @@ function vueFiche() {
   ${dispositionFiche(
     // Sur l'iPhone, Notes juste après les chiffres, avant la présentation (maquette « Fiche d'un bien sur l'iPhone ») ;
     // au bureau, le premier panneau de la colonne de droite.
-    `${ecranEtroit() ? panneauNotesBien(b) : ""}<div class="bloc">
+    `${ecranEtroit() && allume("notes") ? panneauNotesBien(b) : ""}<div class="bloc">
       <div class="bloc-tete"><h2 class="grand"><em>Présentation</em></h2><div class="pres-actions"><div class="choix-groupe petit" role="group" aria-label="Langue"><button type="button" data-a="langue" data-v="fr" aria-pressed="${!en}">Français</button><button type="button" data-a="langue" data-v="en" aria-pressed="${en}">Anglais</button></div><button type="button" class="btn btn-blanc pres-modifier" data-a="modifier">Modifier</button></div></div>
       ${bandeauRevoir(b)}
       <div class="texte" lang="${S.langue}">
         ${blocs.map((x) => typeof x === "string" ? `<p>${esc(x)}</p>` : x[0] === "titre" ? `<h3>${esc(x[1])}</h3>` : `<ul>${x[1].map((it) => `<li>${esc(it)}</li>`).join("")}</ul>`).join("")}
       </div>
     </div>`,
-    [ecranEtroit() ? "" : panneauNotesBien(b),
+    [ecranEtroit() || !allume("notes") ? "" : panneauNotesBien(b),
      panneau("Documents", b.pdf.length + (b.internes || []).length, "ajouter-document", "Ajouter", listeDocuments(b)),
      panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length || (b.envoisVideos || []).length
         ? `${b.videos.length ? `<div class="tuiles tuiles-videos">${b.videos.map((d, k) => tuileVideo(d, k)).join("")}</div>` : ""}${(b.envoisVideos || []).map(ligneEnvoi).join("")}`
@@ -156,7 +159,7 @@ function vueFiche() {
           <dt>Commission</dt><dd${b.commission == null ? ' class="non"' : ""}>${b.commission == null ? "Inconnue" : esc(pourcent(b.commission))}</dd></dl>`,
         // Rien de renseigné : au téléphone, une seule ligne avec « Renseigner », sans rien à déplier (mobile.css).
         proprietaireVide(b) ? "proprio-vide" : ""),
-     panneau("Contacts", recs.length, "", "", recs.length
+     allume("contacts") && panneau("Contacts", recs.length, "", "", recs.length
         ? recs.map((r) => `<button type="button" class="rangee rangee-lien" data-a="voir-recherche" data-v="${r.id}"><span class="rangee-texte"><b>${esc(r.nom)}</b><span class="sous">${esc(criteres(r))}</span></span><span class="fleche" aria-hidden="true">→</span></button>`).join("")
         : '<p class="non">Aucun client ne cherche ce bien pour l’instant.</p>')])}`;
 }
@@ -239,7 +242,8 @@ const tuileVideo = (d, k) => `<div class="tuile tuile-video"><button type="butto
 // « 2,5 % » d'une commission 2.5.
 const pourcent = (n) => String(n).replace(".", ",") + " %";
 // Les documents, vidéos, propriétaire et recherches d'une fiche : en colonne à droite de la présentation (choix de Julien).
-const dispositionFiche = (pres, panneaux) => `<div class="f-corps">${pres}<aside class="cote">${panneaux.join("")}</aside></div>`;
+// Un panneau d'un module éteint vaut false (le panneau Contacts) : il ne se dessine pas.
+const dispositionFiche = (pres, panneaux) => `<div class="f-corps">${pres}<aside class="cote">${panneaux.filter(Boolean).join("")}</aside></div>`;
 
 // Un panneau de la colonne de droite d'une fiche : titre et nombre, une seule action à droite, puis son contenu.
 const panneau = (titre, n, action, libelle, contenu, cls = "") => `<section class="panneau${S.ouverts.has(titre) ? " ouvert" : ""}${cls ? " " + cls : ""}">
@@ -252,7 +256,7 @@ function vueRecherches() {
   const ouvert = RECHERCHES.find((r) => r.id === S.ouverte);
   if (ouvert) return `<button type="button" class="retour" data-a="c-retour">← Contacts</button>
     <div class="contacts-tete"><h1 class="titre-page titre-contact">${esc(ouvert.nom)}</h1>${puceContact(ouvert)}</div>
-    <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${panneauNotesClient(ouvert)}${contactOuvert(ouvert)}`;
+    <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${allume("notes") ? panneauNotesClient(ouvert) : ""}${contactOuvert(ouvert)}`;
   const f = filtreContacts(), nb = (k) => RECHERCHES.filter((r) => dansFiltre(r, k)).length;
   return `${choixCarnet()}<div class="contacts-tete"><h1 class="titre-page"><em>${titreCarnet("Clients")}</em></h1><button type="button" class="btn contacts-nouveau" data-a="recherche-form" aria-label="Nouveau contact"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
   ${RECHERCHES.length ? `<div class="contacts-q-ligne"><input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher" aria-label="Chercher un contact"><button type="button" class="btn btn-blanc contacts-trier" data-a="c-trier">Trier</button></div>

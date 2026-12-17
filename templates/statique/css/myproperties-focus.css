@@ -1,0 +1,27 @@
+:root {
+  --mp-focus--halo-width: 2px;
+  --mp-focus--ring-width: 2px;
+  
+  --mp-focus--halo-color: var(--core--colors--neutral--100);
+  
+  --mp-focus--ring-color: var(--globals--accent-color);
+}
+a[href]:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [role="button"]:focus-visible, [tabindex]:not([tabindex="-1"]):focus-visible, .fs-button:focus-visible, .fs-dropdown-toggle:focus-visible, .fs-dropdown-link:focus-visible, .fs-nav-button:focus-visible, .fs-tab-link:focus-visible, .fs-slider-arrow-left:focus-visible, .fs-slider-arrow-right:focus-visible, .fs-slider-dot:focus-visible, .fs-input:focus-visible, .fs-select:focus-visible, .input:focus-visible, .text-area:focus-visible, .select:focus-visible {
+  outline: var(--mp-focus--ring-width) solid var(--mp-focus--ring-color);
+  outline-offset: var(--mp-focus--halo-width);
+  box-shadow: 0 0 0 var(--mp-focus--halo-width) var(--mp-focus--halo-color);
+}
+.fs-checkbox:has(> input:focus-visible) > .fs-checkbox-input, .fs-radio:has(> input:focus-visible) > .fs-form-formradioinput, .toggle-input:focus-visible + .toggle-button-wrapper {
+  outline: var(--mp-focus--ring-width) solid var(--mp-focus--ring-color);
+  outline-offset: var(--mp-focus--halo-width);
+  box-shadow: 0 0 0 var(--mp-focus--halo-width) var(--mp-focus--halo-color);
+}
+.input:focus-visible, .text-area:focus-visible, .select:focus-visible {
+  transition: border-color .3s, color .3s;
+}
+.primary-button.inside-input:focus-visible {
+  outline-offset: 1px;
+}
+.card:focus-visible {
+  outline-offset: 1px;
+}

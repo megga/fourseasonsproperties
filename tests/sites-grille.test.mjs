@@ -175,7 +175,7 @@ sortie = {}
 with tempfile.TemporaryDirectory() as tmp:
     os.makedirs(os.path.join(tmp, "config"))
     open(os.path.join(tmp, "config", "myproperties-objets.json"), "w").write(objets)
-    for destination in ("suisse", "marbella"):
+    for destination in ("geneve", "marbella"):
         sys.argv = [script, os.path.join(tmp, destination), "--destination", destination, "--hors-ligne"]
         spec = importlib.util.spec_from_file_location("site_" + destination, script)
         SITE = importlib.util.module_from_spec(spec); spec.loader.exec_module(SITE)
@@ -188,7 +188,7 @@ print(json.dumps(sortie))
 `;
 const manifestes = JSON.parse(execFileSync(process.env.PYTHON || "python3",
   ["-c", MANIFESTE, path.join(RACINE, "scripts", "myproperties-site-marbella.py"), JSON.stringify(OBJETS)], { encoding: "utf8" }));
-const geneve = JSON.parse(manifestes.suisse.texte);
+const geneve = JSON.parse(manifestes.geneve.texte);
 const marbella = JSON.parse(manifestes.marbella.texte);
 cas("Genève : chaque photo d'un bien affiché est rattachée à son bien",
   JSON.stringify(geneve.photos["cologny-villa-02.jpg"]) === '["cologny-villa"]' && JSON.stringify(geneve.photos["geneve-attique-02.jpg"]) === '["geneve-attique"]');
@@ -208,9 +208,9 @@ cas("pas un lien externe", JSON.stringify(Object.keys(marbella.videos).sort()) =
 cas("les documents de la gestion, d'un bien affiché comme d'un bien masqué",
   JSON.stringify(marbella.documents["marbella-casa-blanche-aldea-blanca-plan-71in.pdf"]) === '["marbella-casa-blanche-aldea-blanca"]'
   && JSON.stringify(geneve.documents) === '{"troinex-loft-bs8-studio-fdr-2024-afei.pdf":["troinex-loft"]}');
-cas("clés triées, même fichier d'une construction à l'autre", manifestes.suisse.stable && manifestes.marbella.stable
+cas("clés triées, même fichier d'une construction à l'autre", manifestes.geneve.stable && manifestes.marbella.stable
   && JSON.stringify(Object.keys(geneve.cartes)) === JSON.stringify(Object.keys(geneve.cartes).sort())
-  && manifestes.suisse.texte.indexOf('"cartes"') < manifestes.suisse.texte.indexOf('"photos"'));
+  && manifestes.geneve.texte.indexOf('"cartes"') < manifestes.geneve.texte.indexOf('"photos"'));
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

@@ -1,0 +1,51 @@
+{
+  "cle": "exemple",
+  "nom": "Exemple Immobilier",
+  "exemple": true,
+  "depot": "megga/exemple",
+  "courriel_gestion": "gestion@exemple.test",
+  "gestion": {
+    "hote": "gestion.exemple.test"
+  },
+  "traduction": {
+    "contexte": "(Nyon) pour le site d'Exemple Immobilier"
+  },
+  "resume_facette_en": "Exemple Immobilier lists {quoi}.",
+  "mots_faibles": ["exemple123", "exempleimmobilier"],
+  "alix": {
+    "service": "exemple-alix"
+  },
+  "modules": ["biens", "sites", "contacts"],
+  "sites": [
+    {
+      "cle": "site",
+      "nom": "Nyon",
+      "projet": "exemple-site",
+      "domaine": "exemple.test",
+      "anciens_domaines": [],
+      "public": true,
+      "gestion": false,
+      "porte": false,
+      "mapbox": false,
+      "devise": "CHF",
+      "localites": ["nyon"],
+      "lieu": "commune",
+      "chiffres": ["ch", "sdb", "hab", "ter"],
+      "accroche": true,
+      "carte_quartier": false,
+      "phrase": "Exemple Immobilier",
+      "titre": {
+        "fr": "Accueil - Exemple Immobilier",
+        "en": "Home - Exemple Immobilier"
+      },
+      "h1": {
+        "fr": "Nos biens",
+        "en": "Our properties"
+      },
+      "bienvenue": null,
+      "apercu_source": "apercu-site.jpg",
+      "logo": "/images/charte/logo-dark-mode-exemple.svg",
+      "ville": "exemple"
+    }
+  ]
+}

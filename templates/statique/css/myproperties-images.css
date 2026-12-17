@@ -1,0 +1,111 @@
+:root {
+  --myproperties--format-visuel: 3 / 2;
+}
+.figure.v1 > a.w-lightbox {
+  display: block;
+}
+.figure.v1 > a.w-lightbox > img.card-image {
+  aspect-ratio: var(--myproperties--format-visuel);
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+.figure.v1.fs-video {
+  grid-column: 1 / -1;
+}
+.figure.v1.fs-video > a {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0c1836;
+}
+.figure.v1.fs-video > a > video, .figure.v1.fs-video > a > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.fs-video-lire {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  cursor: pointer;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.fs-video-lire::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: -10px 0 0 -6px;
+  border-style: solid;
+  border-width: 10px 0 10px 17px;
+  border-color: transparent transparent transparent #0c1836;
+}
+.figure.v1.fs-video > a:hover > .fs-video-lire, button.fs-video-lire:hover {
+  transform: scale(1.06);
+}
+.figure.v1.fs-video > a:focus-visible, button.fs-video-lire:focus-visible {
+  outline: 2px solid #a9ccff;
+  outline-offset: 3px;
+}
+@media (max-width: 479px) {
+.fs-video-lire {
+    width: 60px;
+    height: 60px;
+    margin: -30px 0 0 -30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+.fs-video-lire {
+    transition: none;
+  }
+}
+.card-picture.property-item---image > img.card-image, .card-picture.property-item---image-v2 > img.card-image, .card-picture.property-item---image-v3 > img.card-image {
+  aspect-ratio: var(--myproperties--format-visuel);
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+.card-picture.property-item---image, .card-picture.property-item---image-v2, .card-picture.property-item---image-v3 {
+  max-height: none;
+}
+.card.property-slide .card-heading, .card.property-slide .property-description-01 p.paragraph-large {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card.property-slide .card-heading {
+  -webkit-line-clamp: 2;
+  min-height: 2.6em;
+  min-height: 2lh;
+}
+.card.property-slide .property-description-01 p.paragraph-large {
+  -webkit-line-clamp: 4;
+  min-height: 6.4em;
+  min-height: 4lh;
+}
+@media screen and (max-width: 767px) {
+.card-picture.property-slide---image > img.card-image {
+    aspect-ratio: var(--myproperties--format-visuel);
+    width: 100%;
+    height: auto;
+    object-fit: cover;
+  }
+}
+@media screen and (max-width: 479px) {
+.card.property-slide .icon-left-v1 ~ .paragraph-large {
+    min-height: 2.8em;
+    min-height: 2lh;
+  }
+}

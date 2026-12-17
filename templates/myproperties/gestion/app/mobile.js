@@ -5,12 +5,12 @@
 Object.assign(A, {
   // « Plus » : Greg, les réglages des sites, les paramètres d'Alix, la déconnexion et le numéro de version.
   plus: () => fenetre({ titre: `<span class="moi-feuille"><img src="images/equipe-gregory-lyonnet-96.jpg" alt="">Greg</span>`, cls: "feuille",
-    corps: `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="match">Match${nbNouvellesMatch() ? `<sup class="num">${nbNouvellesMatch()}</sup>` : ""}</button>
-      <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="notes">Notes${nombreNotes() !== "" ? `<sup class="num">${nombreNotes()}</sup>` : ""}</button>
-      <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="fiches">Fiches PDF</button>
-      ${REGLAGES.admin ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages des sites</button>
-      <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="parametres">Paramètres d’Alix</button>
-      <button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="acces">Accès aux sites</button>` : ""}
+    corps: `${allume("match") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="match">Match${nbNouvellesMatch() ? `<sup class="num">${nbNouvellesMatch()}</sup>` : ""}</button>` : ""}
+      ${allume("notes") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="notes">Notes${nombreNotes() !== "" ? `<sup class="num">${nombreNotes()}</sup>` : ""}</button>` : ""}
+      ${allume("fiche-pdf") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="fiches">Fiches PDF</button>` : ""}
+      ${REGLAGES.admin ? `${allume("sites") ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages des sites</button>` : ""}
+      ${allume("alix") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="parametres">Paramètres d’Alix</button>` : ""}
+      ${allume("sites") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="acces">Accès aux sites</button>` : ""}` : ""}
       ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" class="ligne-plus c4" data-a="plus-statut" data-v="${k}">${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
       <button type="button" class="ligne-plus c4" data-a="deconnexion">Se déconnecter</button>`,
     pied: `<button type="button" class="version-feuille" data-a="plus-aller" data-v="versions">${esc(VERSIONS[0].numero)}</button>` }),

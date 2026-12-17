@@ -16,7 +16,9 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { fauxD1, fauxGithub, fauxR2, fauxGemini, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxD1, fauxGithub, fauxR2, fauxGemini, JPEG, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
+const { composer, lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
 
 const HOTE = "https://gestion.fourseasonsproperties.ch";
 const EMAIL = "essai@navigateur.test";
@@ -56,6 +58,8 @@ const env = {
   },
 };
 
+// Le worker servi : le vrai, puis la copie d'un client à moins de modules (en fin de parcours).
+let courant = { worker, env };
 // Le serveur local : le navigateur parle à localhost, le worker croit servir gestion.fourseasonsproperties.ch.
 const serveur = http.createServer(async (req, res) => {
   const morceaux = [];
@@ -63,8 +67,8 @@ const serveur = http.createServer(async (req, res) => {
   const entetes = new Headers();
   for (const [k, v] of Object.entries(req.headers)) if (k !== "host") entetes.set(k, Array.isArray(v) ? v.join(", ") : v);
   if (entetes.has("origin")) entetes.set("origin", HOTE);
-  const r = await worker.fetch(new Request(HOTE + req.url, { method: req.method, headers: entetes,
-    body: ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(morceaux), duplex: "half" }), env);
+  const r = await courant.worker.fetch(new Request(HOTE + req.url, { method: req.method, headers: entetes,
+    body: ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(morceaux), duplex: "half" }), courant.env);
   const sortie = {};
   r.headers.forEach((v, k) => { sortie[k] = k === "set-cookie" ? v.replace(/;\s*Secure/i, "") : k === "location" ? v.replace(HOTE, "") : v; });
   delete sortie["content-encoding"];
@@ -108,6 +112,13 @@ const toast = async (texte) => { await page.locator("#toast", { hasText: texte }
 const pret = () => page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte, .liste-ligne, .vide").length > 0);
 // Les gestes envoyés au serveur sont tous partis (le rangement des photos n'attend plus le serveur pour s'afficher).
 const calme = () => page.waitForFunction(() => !document.body.classList.contains("occupe"));
+// Les entrées du menu de gauche et de la barre du bas, dans l'ordre, telles que l'application les dessine.
+const entreesDuMenu = () => [...document.querySelectorAll("#nav > *")].map((e) => (e.classList.contains("nav-tete") ? "tête " + e.textContent : `${e.dataset.a} ${e.dataset.v}`));
+const entreesDuBas = () => [...document.querySelectorAll("#bas > button")].map((e) => `${e.dataset.a} ${e.dataset.v}`);
+// Celles d'avant les modules, pour un administrateur (app/vues.js, rendreNav, au 17.12.2026).
+const MENU_COMPLET = ["tête Biens", "aller-site tous", "aller-site geneve", "aller-site dubai", "aller-site marbella", "aller-statut masquee", "aller-statut archivee",
+  "aller recherches", "aller recherches", "aller partenaires", "aller match", "aller notes", "aller fiches", "tête Alix", "aller alix", "aller parametres", "tête Sites", "aller acces"];
+const BAS_COMPLET = ["aller portefeuille", "aller recherches", "aller alix", "plus "];
 
 try {
   console.log("Connexion et arrivée");
@@ -117,6 +128,9 @@ try {
   await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').click()]);
   await pret();
   cas("à la connexion, Greg arrive sur Genève", (await page.textContent("h1.titre-page")).trim() === "Genève");
+  // Les modules (tâche 11 bis) : Four Seasons les allume tous, le menu et la barre du bas gardent leurs entrées.
+  cas("avec tous les modules, le menu a les mêmes entrées qu'avant", JSON.stringify(await page.evaluate(entreesDuMenu)) === JSON.stringify(MENU_COMPLET));
+  cas("…et la barre du bas aussi", JSON.stringify(await page.evaluate(entreesDuBas)) === JSON.stringify(BAS_COMPLET));
   cas("seulement les biens de Genève", await page.evaluate(() => filtrer().every((b) => b.site === "geneve")));
   // V2.3.1 (Greg, 22.11.2026) : la liste par défaut, les derniers biens enregistrés en premier.
   // La même règle que la gestion : la date d'ajout d'abord (les biens créés depuis la V2.3.1 en ont une), puis l'ordre.
@@ -1771,6 +1785,62 @@ try {
   cas("se déconnecter efface les brouillons", garde && !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
 
   if (erreurs.length) console.log(erreurs.join("\n"));
+
+  // Un client qui n'allume que biens et contacts (tâche 11 bis) : une copie du site avec son site.mjs et son index.html
+  // (décision 11b.7), servie par sa copie du worker.
+  console.log("Un client sans Match, Notes, Alix ni sites");
+  const MODULES_ESSAI = ["biens", "contacts"];
+  const copie = siteDeTest(SITE);
+  // La copie s'efface même si un cas interrompt le parcours.
+  try {
+    const { CLIENT: clientEssai, SITE: siteEssai } = composer(lireClient("fourseasons"), "geneve");
+    clientEssai.modules = MODULES_ESSAI;
+    fs.writeFileSync(path.join(copie, "site.mjs"), `export const CLIENT = ${JSON.stringify(clientEssai)};\nexport const SITE = ${JSON.stringify(siteEssai)};\n`);
+    fs.mkdirSync(path.join(copie, "gestion"), { recursive: true });
+    fs.writeFileSync(path.join(copie, "gestion", "index.html"), indexAvecModules(fs.readFileSync(path.join(SITE, "gestion", "index.html"), "utf8"), MODULES_ESSAI));
+    const workerEssai = (await import(pathToFileURL(path.join(copie, "_worker.js")))).default;
+    const envEssai = { ...env, ASSETS: { fetch(requete) {
+      const p = decodeURIComponent(new URL(requete.url).pathname);
+      const f = path.join(copie, p.endsWith("/") ? p + "index.html" : p);
+      return f.startsWith(copie) && fs.existsSync(f) && !fs.statSync(f).isDirectory() && !f.endsWith(".mjs")
+        ? new Response(fs.readFileSync(f), { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream" } }) : env.ASSETS.fetch(requete);
+    } } };
+    courant = { worker: workerEssai, env: envEssai };
+    const page2 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+    const erreurs2 = [];
+    page2.on("pageerror", (e) => erreurs2.push(e.message));
+    // Les photos des biens viennent de R2 en service ; le faux R2 de l'essai ne les a pas : leurs 404 ne comptent pas, ici
+    // comme dans le parcours de Greg.
+    page2.on("console", (m) => { if (m.type() === "error" && !/\/gestion\/images\//.test(m.location().url || "")) erreurs2.push(`${m.text()} ${m.location().url || ""}`); });
+    await page2.goto(ADRESSE + "/gestion/connexion");
+    await page2.fill('input[name="email"]', EMAIL);
+    await page2.fill('input[name="pass"]', MDP);
+    await Promise.all([page2.waitForURL(/\/gestion\/$/), page2.locator('#formulaire [type="submit"]').click()]);
+    await page2.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte, .liste-ligne, .vide").length > 0);
+    await page2.waitForTimeout(500);
+    const menu2 = await page2.evaluate(entreesDuMenu);
+    cas("biens et contacts : ni Match, ni Notes, ni Alix, ni Accès dans le menu",
+      !menu2.some((e) => /match|notes|fiches|alix|parametres|acces|Sites/.test(e)) && menu2.includes("aller partenaires") && menu2.includes("aller-site tous"));
+    cas("biens et contacts : la barre du bas ne montre pas « Activité »", JSON.stringify(await page2.evaluate(entreesDuBas)) === JSON.stringify(["aller portefeuille", "aller recherches", "plus "]));
+    cas("biens et contacts : ni Réglages des sites dans le pied", await page2.evaluate(() => document.querySelector('.rail-liens [data-a="reglages"]').hidden));
+    cas("biens et contacts : les scripts des modules éteints ne sont pas chargés", await page2.evaluate(() => typeof vueMatch === "undefined" && typeof window.vueNotes === "undefined" && typeof vueAcces === "undefined"));
+    await page2.evaluate(() => { A.ouvrir(BIENS.find((b) => b.statut === "enligne").slug); });
+    cas("biens et contacts : la fiche d'un bien s'ouvre, sans « PDF ↓ » ni « Privée » ni panneau Notes",
+      await page2.locator("#vue .f-haut").count() === 1 && await page2.locator("#pdf-bouton").count() === 0
+      && await page2.locator('#vue [data-a="visi"][data-v="privee"]').count() === 0 && await page2.locator("#nf-panneau").count() === 0);
+    await page2.evaluate(() => A.plus());
+    const plus2 = await page2.locator("#voile").innerText();
+    cas("biens et contacts : le menu « Plus » sans Match, Notes, Fiches PDF, Alix ni sites", !/Match|Notes|Fiches PDF|Alix|sites/.test(plus2) && plus2.includes("Se déconnecter"));
+    await page2.evaluate(() => { fermer(); A.aller("notes"); });
+    cas("biens et contacts : une vue éteinte ramène au portefeuille", await page2.evaluate(() => S.vue === "portefeuille"));
+    await page2.evaluate(() => A.aller("recherches"));
+    cas("biens et contacts : Contacts s'ouvre", await page2.evaluate(() => S.vue === "recherches") && await page2.locator("#vue").count() === 1);
+    cas("biens et contacts : l'application s'ouvre sans erreur dans la console", !erreurs2.length || (console.log(erreurs2.join("\n")), false));
+    await page2.close();
+  } finally {
+    courant = { worker, env };
+    fs.rmSync(copie, { recursive: true, force: true });
+  }
 } catch (e) {
   echecs.push("parcours interrompu : " + e.message.split("\n")[0]);
   console.log("  ÉCHEC parcours interrompu : " + e.message.split("\n")[0]);

@@ -205,7 +205,7 @@ function ouvrirForm(haut) {
   if (creation) {
     corps = [
       `<div class="champ c4"><div class="onglets sites" role="group" aria-label="Site">${SITES.map(([s, n]) => `<button type="button" data-a="f-site" data-v="${s}" aria-pressed="${f.site === s}">${n}</button>`).join("")}</div></div>${champLieu(f, true)}${f.lieuChoisi ? champNpa(f, "c1 grand-champ") + adresse((f.site === "dubai" ? "c4" : "c3") + " grand-champ") : ""}`,
-      `${liste("type", "Type de bien", f.type, TYPES.map((t) => [t, t]), "c2", "Choisir le type")}${prix}${chiffres}${groupe("visibilite", "Visibilité", f.visibilite, [["enligne", "En ligne"], ["privee", "Privée"]])}`,
+      `${liste("type", "Type de bien", f.type, TYPES.map((t) => [t, t]), "c2", "Choisir le type")}${prix}${chiffres}${allume("sites") ? groupe("visibilite", "Visibilité", f.visibilite, [["enligne", "En ligne"], ["privee", "Privée"]]) : ""}`,
       groupe("langueOrigine", "Langue d’origine", f.langueOrigine || "fr", [["fr", "Français"], ["en", "Anglais"]], "c4") + textes,
       `<div class="champ c4">${grillePhotos(f.photos, true)}</div>`,
     ][f.etape];
@@ -325,7 +325,8 @@ function fenetrePrivee(b) {
     corps: `<div class="champ c4"><label for="ch-mdp">Mot de passe</label><div class="code"><input class="saisie" id="ch-mdp" value="${esc(genererMdp())}" spellcheck="false" autocomplete="off"><button type="button" class="btn btn-blanc" data-a="regenerer">Générer</button></div></div>`,
     pied: `${btnAnnuler}<button type="button" class="btn" data-a="privee-ok">${deja ? "Changer" : "Rendre privée"}</button>` });
 }
-const DOMAINES = { geneve: "fourseasonsproperties.ch", dubai: "fspdubai.com", marbella: "fspmarbella.com" };
+// Le domaine que Réglages montre sous le nom de chaque site : rempli par charger() (socle.js), depuis /donnees.
+const DOMAINES = {};
 function fenetreReglages() {
   const code = (id, valeur, quoi, v) => `<div class="code"><input class="saisie" id="${id}" data-c="mdp.${v}" value="${esc(valeur)}" aria-label="${quoi}" spellcheck="false"><button type="button" class="btn btn-blanc" data-a="generer" data-v="${v}">Générer</button><button type="button" class="btn" data-a="copier-mdp" data-v="${v}">Copier</button></div>`;
   const site = ([s, nom]) => { const r = REGLAGES.sites[s]; return `<div class="site-reglage">

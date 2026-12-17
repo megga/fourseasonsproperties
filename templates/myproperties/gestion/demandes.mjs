@@ -23,6 +23,7 @@
 // réponse ramène le visiteur sur la page.
 
 import { socle, versSocle } from "./socle.mjs";
+import { CLIENT } from "../site.mjs";
 
 export const CHEMIN_DEMANDE = "/api/demande";
 
@@ -83,7 +84,7 @@ async function transmettre(env, demande) {
     return;
   }
   try {
-    const r = await env.ALIX.fetch("https://fourseasons-alix/demande", {
+    const r = await env.ALIX.fetch(`https://${CLIENT.alix.service}/demande`, {
       method: "POST",
       headers: { Authorization: `Bearer ${env.GESTION_ALIX_CLE}`, "Content-Type": "application/json" },
       body: JSON.stringify(demande),

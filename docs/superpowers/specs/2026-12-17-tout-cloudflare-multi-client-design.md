@@ -147,7 +147,7 @@ Un seul workflow, `deploy-client.yml`, déploie tous les projets de tous les cli
 1. Créer `fsp-annonces`, la lier aux trois projets. Déployer avec `ANNONCES_SOURCE=git`.
 2. Importer : `POST /api/gestion/annonces/importer` (administrateur) charge Git dans D1, relit par `lire`, et vérifie l'identité octet pour octet.
 3. Passer à `ANNONCES_SOURCE=d1` avec `ANNONCES_EXPORT_GIT=1`, hors des heures de Grégory. Les sites se reconstruisent encore comme aujourd'hui. Retour en arrière : repasser à `git`.
-4. Déployer le rendu avec `RENDU=statique`. Comparer en production, sur chaque site, chaque page du worker (`?rendu=d1`, réservé à l'administrateur) à la page servie.
+4. Déployer le rendu avec `RENDU=statique`. Comparer en production, sur chaque site, chaque page à son rendu D1. Le moyen reste à décider avec Julien en phase 4, parce que le cookie de la gestion n'atteint pas les domaines des sites.
 5. Passer à `RENDU=d1` site par site : Dubaï, Marbella, puis Genève.
 6. Éteindre `ANNONCES_EXPORT_GIT`. Retirer `config/**` du déclencheur, et `index.html`, `property/` et `cadenas/` du déploiement. Déployer le Worker des tâches.
 7. Ajouter la ligne de version à la page Versions de la gestion.

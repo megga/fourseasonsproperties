@@ -17,11 +17,12 @@
 // "en") : le français se traduit alors de l'anglais.
 
 import { MARQUES, listesJointes, tableChassis } from "./fiche.mjs";
+import { CLIENT } from "../site.mjs";
 
 const DELAI = 40_000;
 const ESSAIS = 2;
 
-const CONSIGNES_FR_EN = `Tu traduis du français à l'anglais les textes d'une annonce immobilière de prestige (Genève, Dubaï, Marbella) pour le site de Four Seasons Properties.
+const CONSIGNES_FR_EN = `Tu traduis du français à l'anglais les textes d'une annonce immobilière de prestige ${CLIENT.traduction.contexte}.
 
 - Traduis fidèlement, avec le ton sobre et élégant d'une agence de luxe, sans rien ajouter ni retrancher : aucun fait, chiffre, nom ou adjectif en plus.
 - Garde exactement la forme : mêmes champs, mêmes paragraphes, mêmes intertitres, mêmes éléments de liste, dans le même ordre.
@@ -33,7 +34,7 @@ const CONSIGNES_FR_EN = `Tu traduis du français à l'anglais les textes d'une a
 Tu reçois un JSON {"titre", "accroche", "description", "adresse"} (certains champs peuvent manquer) et tu rends le JSON de même forme, en anglais, et rien d'autre.`;
 
 // L'autre sens, pour une annonce écrite d'abord en anglais : le français du site.
-const CONSIGNES_EN_FR = `Tu traduis de l'anglais au français les textes d'une annonce immobilière de prestige (Genève, Dubaï, Marbella) pour le site de Four Seasons Properties.
+const CONSIGNES_EN_FR = `Tu traduis de l'anglais au français les textes d'une annonce immobilière de prestige ${CLIENT.traduction.contexte}.
 
 - Traduis fidèlement, avec le ton sobre et élégant d'une agence de luxe, sans rien ajouter ni retrancher : aucun fait, chiffre, nom ou adjectif en plus.
 - Garde exactement la forme : mêmes champs, mêmes paragraphes, mêmes intertitres, mêmes éléments de liste, dans le même ordre.

@@ -87,6 +87,7 @@
 // pour ça »). Ici, aucun prix ni aucune fourchette ne sort.
 
 import { socle, versSocle } from "./socle.mjs";
+import { CLIENT } from "../site.mjs";
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json } from "./serveur.mjs";
 import { ICONES } from "./fiche.mjs";
@@ -383,7 +384,7 @@ export async function signalerBien(env, annonce) {
   }
   if (!env.ALIX || String(env.GESTION_ALIX_CLE || "").length < 32) return;
   try {
-    const r = await env.ALIX.fetch("https://fourseasons-alix/bien", {
+    const r = await env.ALIX.fetch(`https://${CLIENT.alix.service}/bien`, {
       method: "POST",
       headers: { Authorization: `Bearer ${env.GESTION_ALIX_CLE}`, "Content-Type": "application/json" },
       body: JSON.stringify({ reference: annonce.reference, courtier: annonce.courtier }),

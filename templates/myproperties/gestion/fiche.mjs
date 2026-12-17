@@ -10,6 +10,9 @@
 // Un mandat off-market garde sa discrétion : la commune seule, « adresse sur
 // demande », et la mention de confidentialité des fiches de Grégory.
 
+// Le site du contact : celui de ce déploiement, qui porte la gestion (site.mjs).
+import { SITE } from "../site.mjs";
+
 // Les pictogrammes du site et leur nom (cf. ICONES de myproperties-annonces.py).
 export const ICONES = {
   "air-conditioner": "Climatisation", "cable-tv": "Télévision", "chimney": "Cheminée",
@@ -84,7 +87,7 @@ export function ficheDe(annonce, { langue = "fr", chassis = {}, communes = {}, c
       fonction: (en ? (contact.en || {}).fonction : contact.fonction) || contact.fonction || "",
       email: contact.email || "",
       telephone: contact.telephone || "",
-      site: "fspgeneva.com",
+      site: SITE.domaine,
     },
   };
 }

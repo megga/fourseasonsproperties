@@ -15,6 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { SCHEMA, chargerD1, lireD1, ecrireD1, assembler } from "../templates/myproperties/gestion/annonces-d1.mjs";
 import { CHEMIN_DONNEES, CHEMIN_R2, CHEMINS_D1, ETAT_SHAS, SITES, versJson } from "../templates/myproperties/gestion/depot.mjs";
+import { composer, lireClient } from "../scripts/site-config.mjs";
 
 const sha1 = (texte) => crypto.createHash("sha1").update(texte).digest("hex");
 
@@ -60,9 +61,18 @@ export function donneesDeTest(racine) {
   return JSON.stringify(d, null, 2) + "\n";
 }
 
+/** Écrit dans le dossier le site.mjs du site `cleSite` de Four Seasons (scripts/site-config.mjs), comme le fait le
+ *  déploiement de ce site ; `modifier` reçoit SITE et peut le changer pour l'essai (une porte, un fond). */
+export function ecrireSiteMjs(dossier, cleSite, modifier = null) {
+  const { CLIENT, SITE } = composer(lireClient("fourseasons"), cleSite);
+  if (modifier) modifier(SITE);
+  fs.writeFileSync(path.join(dossier, "site.mjs"), `export const CLIENT = ${JSON.stringify(CLIENT)};\nexport const SITE = ${JSON.stringify(SITE)};\n`);
+}
+
 /** Une copie du worker et de sa gestion dont la liste protégée est le seul bien d'essai.
- *  La vraie liste suit les annonces privées de config/, que Greg change à son gré. */
-export function siteDeTest(site, biens = [{ chemin: `/property/${BIEN_ESSAI.slug}`, cle: BIEN_ESSAI.cle, photos: BIEN_ESSAI.photos }]) {
+ *  La vraie liste suit les annonces privées de config/, que Greg change à son gré.
+ *  Le site.mjs est celui du dépôt (Genève) ; avec `cleSite`, celui de ce site (ecrireSiteMjs). */
+export function siteDeTest(site, biens = [{ chemin: `/property/${BIEN_ESSAI.slug}`, cle: BIEN_ESSAI.cle, photos: BIEN_ESSAI.photos }], { cleSite = null, modifier = null } = {}) {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "mp-site-"));
   fs.mkdirSync(path.join(dossier, "gestion"));
   for (const module of fs.readdirSync(path.join(site, "gestion")).filter((f) => f.endsWith(".mjs"))) {
@@ -74,6 +84,8 @@ export function siteDeTest(site, biens = [{ chemin: `/property/${BIEN_ESSAI.slug
   const copie = source.replace(/const BIENS_PROTEGES = .*?\];/s, "const BIENS_PROTEGES = " + JSON.stringify(biens) + ";");
   if (copie === source && !source.includes(JSON.stringify(biens))) throw new Error("bloc BIENS_PROTEGES introuvable dans _worker.js");
   fs.writeFileSync(path.join(dossier, "_worker.js"), copie);
+  if (cleSite) ecrireSiteMjs(dossier, cleSite, modifier);
+  else fs.copyFileSync(path.join(site, "site.mjs"), path.join(dossier, "site.mjs"));
   return dossier;
 }
 

@@ -659,10 +659,10 @@ cas("une vidéo partagée avec un autre bien reste dans R2 et dans la liste",
 cas("la carte du bien effacé quitte les sites tout de suite (cartes cachées)",
   JSON.parse(new TextDecoder().decode(R2.objets.get("acces/caches.json").octets)).slugs.includes(premiere.slug));
 
-// L'affiche de l'accueil de Marbella et le fond de la porte de Dubaï sont des photos de biens (scripts/myproperties-site-marbella.py) :
+// L'affiche de l'accueil de Marbella et le fond de la porte de Dubaï sont des photos de biens (clients/fourseasons/client.json) :
 // la gestion les connaît, et effacer leur bien les garde.
 const { FICHIERS_DES_SITES } = await import(pathToFileURL(path.join(SITE, "gestion", "actions.mjs")));
-const scriptSites = fs.readFileSync(path.join(RACINE, "scripts", "myproperties-site-marbella.py"), "utf8");
+const scriptSites = fs.readFileSync(path.join(RACINE, "clients", "fourseasons", "client.json"), "utf8");
 const photosDesBiens = new Set([...gh.donnees().annonces, ...(gh.donnees().masquees || [])].flatMap((a) => (a.photos || []).map(([f]) => f)));
 const imagesDesSites = [...scriptSites.matchAll(/"(?:affiche|fond_porte)":\s*"([^"]+)"/g)].map((m) => m[1]);
 cas("les photos de biens que montrent les sites sont toutes connues de la gestion",
