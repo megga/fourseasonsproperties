@@ -16,7 +16,8 @@
     "photos": "fourseasonsproperties-photos"
   },
   "alix": {
-    "service": "fourseasons-alix"
+    "service": "fourseasons-alix",
+    "socle_client": "four-seasons-properties"
   },
   "mesure_audience": "G-ZJBTJJ21VY",
   "modules": ["biens", "sites", "contacts", "match", "notes", "dictee", "fiche-pdf", "alix"],

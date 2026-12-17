@@ -10,7 +10,8 @@
 //   - les pages 401 et 404, dans les deux langues, et robots.txt (décisions 12.3 et 12.4) ;
 //   - pour un client qui hérite des images du gabarit (statique_herite), templates/myproperties/images, sans les
 //     fichiers à identifiant d'export (ils sont sous images/charte/) ;
-//   - clients/<client>/statique/ par-dessus : les logos et les fichiers propres au client (décision 12.10) ;
+//   - clients/<client>/statique/ par-dessus : les logos et les fichiers propres au client (décision 12.10), sous css/,
+//     js/, fonts/ et images/ seulement : un autre chemin arrête la préparation ;
 //   - site.mjs et, pour un site qui a la gestion, gestion/client.json (scripts/site-config.mjs) ;
 //   - rendu/empreintes.mjs : ce que le worker ajoute au SiteRendu (empreintes « ?v= », aperçu versionné, chemins
 //     renommés, taux de repli), et rendu/deploiement.mjs : l'empreinte du code du rendu (décisions 11.8, 12.2, 12.5).
@@ -20,6 +21,10 @@
 // écart.
 //
 // Usage : node scripts/preparer-site.mjs <client> <site> <dossier>   (le dossier doit être absent ou vide)
+//         node scripts/preparer-site.mjs --empreintes <client> <site> <dossier>
+// La seconde forme n'écrit que <dossier>/rendu/empreintes.mjs : la chaîne Python (scripts/myproperties-site-marbella.py,
+// ouvre_le_worker) l'appelle pour chaque site, jusqu'à la bascule, pour que le worker de Marbella et de Dubaï ne
+// parte pas avec les empreintes de Genève, celles du fichier commité.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -324,18 +329,38 @@ export function verifier(dossier) {
   return fautes.concat(liensBrises(dossier));
 }
 
+/** Les dossiers que clients/<client>/statique/ peut donner : jamais le worker, le rendu, la gestion ni site.mjs. */
+export const DOSSIERS_DU_STATIQUE = ["css", "js", "fonts", "images"];
+
+/** Les fichiers de `dossier` (clients/<client>/statique/) hors de DOSSIERS_DU_STATIQUE : [] s'il n'y en a pas. */
+export function cheminsRefusesDuStatique(dossier) {
+  return fichiers(dossier).filter((r) => !DOSSIERS_DU_STATIQUE.includes(r.split("/")[0]) || !r.includes("/"));
+}
+
+/** Écrit dans `dossier` le rendu/empreintes.mjs du site `cleSite` du client `cleClient`, le même que preparer(). */
+export function ecrireEmpreintes(cleClient, cleSite, dossier) {
+  const client = lireClient(cleClient);
+  const { SITE } = composer(client, cleSite);
+  fs.mkdirSync(path.join(dossier, "rendu"), { recursive: true });
+  fs.writeFileSync(path.join(dossier, "rendu", "empreintes.mjs"), texteEmpreintes(client, SITE));
+}
+
 /** Prépare dans `dossier` (absent ou vide) le déploiement du site `cleSite` du client `cleClient`. */
 export function preparer(cleClient, cleSite, dossier) {
   const client = lireClient(cleClient);
   const { SITE } = composer(client, cleSite);
   if (fs.existsSync(dossier) && fs.readdirSync(dossier).length) throw new Error(`${dossier} n'est pas vide`);
+  const statiqueDuClient = path.join(RACINE, "clients", cleClient, "statique");
+  const refuses = cheminsRefusesDuStatique(statiqueDuClient);
+  if (refuses.length) throw new Error(`clients/${cleClient}/statique/ : hors de ${DOSSIERS_DU_STATIQUE.join("/, ")}/ (${refuses.join(", ")})`);
   fs.mkdirSync(dossier, { recursive: true });
 
   // Le worker, le rendu, la gestion.
   fs.copyFileSync(path.join(MODELE, "_worker.js"), path.join(dossier, "_worker.js"), CLONE);
   copier(path.join(MODELE, "rendu"), path.join(dossier, "rendu"));
+  // Ni le marqueur de la chaîne locale (.autonome) ni la note du registre (modules/LISEZMOI.md) ne partent.
   copier(path.join(MODELE, "gestion"), path.join(dossier, "gestion"),
-    (r) => path.posix.basename(r) !== ".autonome" && (SITE.gestion === true || r.endsWith(".mjs")));
+    (r) => path.posix.basename(r) !== ".autonome" && !r.endsWith(".md") && (SITE.gestion === true || r.endsWith(".mjs")));
 
   // Les fichiers du gabarit déjà nettoyés, et l'image d'aperçu du site.
   for (const d of ["css", "js", "fonts", "images/charte"]) copier(path.join(STATIQUE, d), path.join(dossier, d));
@@ -355,7 +380,7 @@ export function preparer(cleClient, cleSite, dossier) {
 
   // Les images du gabarit pour un héritier, puis les fichiers du client par-dessus.
   if (client.statique_herite === true) copier(path.join(MODELE, "images"), path.join(dossier, "images"), (r) => !r.includes("/") && !IDENTIFIANT.test(r));
-  copier(path.join(RACINE, "clients", cleClient, "statique"), dossier);
+  copier(statiqueDuClient, dossier);
 
   // site.mjs, et pour un site qui a la gestion gestion/client.json et son index.html réduit aux modules allumés.
   ecrire(cleClient, cleSite, dossier);
@@ -370,7 +395,7 @@ export function preparer(cleClient, cleSite, dossier) {
   }
 
   // Ce que le worker ajoute au SiteRendu, puis l'empreinte du code du rendu, qui le compte.
-  fs.writeFileSync(path.join(dossier, "rendu", "empreintes.mjs"), texteEmpreintes(client, SITE));
+  ecrireEmpreintes(cleClient, cleSite, dossier);
   fs.writeFileSync(path.join(dossier, "rendu", "deploiement.mjs"),
     "// Écrit par scripts/preparer-site.mjs : l'empreinte du code du rendu (rendu/, ce fichier excepté).\n"
     + `export const CODE_DU_RENDU = "${empreinteDuRendu(dossier)}";\n`);
@@ -381,10 +406,23 @@ export function preparer(cleClient, cleSite, dossier) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [cleClient, cleSite, dossier] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const empreintesSeules = args[0] === "--empreintes";
+  const [cleClient, cleSite, dossier] = empreintesSeules ? args.slice(1) : args;
   if (!cleClient || !cleSite || !dossier) {
-    console.error("usage : node scripts/preparer-site.mjs <client> <site> <dossier>");
+    console.error("usage : node scripts/preparer-site.mjs [--empreintes] <client> <site> <dossier>");
     process.exit(2);
+  }
+  if (empreintesSeules) {
+    try {
+      if (!fs.statSync(dossier).isDirectory()) throw new Error(`${dossier} n'est pas un dossier`);
+      ecrireEmpreintes(cleClient, cleSite, dossier);
+    } catch (e) {
+      console.error(`preparer-site : ${e.message}`);
+      process.exit(1);
+    }
+    console.log(`rendu/empreintes.mjs : ${cleClient}, site ${cleSite}`);
+    process.exit(0);
   }
   try {
     preparer(cleClient, cleSite, dossier);

@@ -13,7 +13,11 @@ name: Déployer les sites des clients
 # déploiement en dépendent et n'installent pas Python (décision 12.8).
 #
 # Avant chaque déploiement, une étape lit par l'API Pages la variable RENDU du projet (production) et s'arrête si
-# elle ne vaut pas d1 : le dossier préparé n'a plus les pages fabriquées par Python.
+# elle ne vaut pas d1 : le dossier préparé n'a plus les pages fabriquées par Python. RENDU et ANNONCES_SOURCE sont des
+# variables en clair, jamais des secrets : l'étape lit env_vars.RENDU.value, qu'un secret ne donne pas.
+#
+# Le déploiement ne part que de main ; lancé sur une autre branche, le workflow prépare et essaie sans déployer.
+# wrangler est épinglé (wranglerVersion) : une nouvelle version ne change pas le déploiement en silence.
 #
 # Secrets de dépôt requis : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 
@@ -22,6 +26,10 @@ on:
     inputs:
       client:
         description: "Le client à déployer (sa clé, par exemple fourseasons) ; vide : tous"
+        type: string
+        default: ""
+      site:
+        description: "Un seul site du client (sa clé, par exemple marbella) ; vide : tous ses sites"
         type: string
         default: ""
 
@@ -43,17 +51,20 @@ jobs:
         with:
           node-version: "22"
       # Un élément par site de chaque client valide : {client, site, projet}. Un fichier invalide arrête tout. Le client
-      # d'exemple (« exemple »: true dans son client.json) n'est jamais déployé.
+      # d'exemple (« exemple »: true dans son client.json) n'est jamais déployé. Un site demandé l'est avec son client.
       - name: Les sites des clients
         id: matrice
         env:
           CLIENT: ${{ inputs.client }}
+          SITE: ${{ inputs.site }}
         run: |
           set -euo pipefail
           node --input-type=module -e '
             import fs from "node:fs";
             import { lireClient, valider } from "./scripts/site-config.mjs";
             const voulu = process.env.CLIENT || "";
+            const siteVoulu = process.env.SITE || "";
+            if (siteVoulu && !voulu) { console.error("un site se demande avec son client"); process.exit(1); }
             const cles = fs.readdirSync("clients").filter((c) => fs.existsSync(`clients/${c}/client.json`) && (!voulu || c === voulu));
             if (!cles.length) { console.error(`aucun client ${voulu}`); process.exit(1); }
             const sites = [];
@@ -62,8 +73,9 @@ jobs:
               const manque = valider(client);
               if (manque.length) { console.error(`${cle} : champ manquant ${manque.join(", ")}`); process.exit(1); }
               if (client.exemple === true) continue;
-              for (const s of client.sites) sites.push({ client: cle, site: s.cle, projet: s.projet });
+              for (const s of client.sites) if (!siteVoulu || s.cle === siteVoulu) sites.push({ client: cle, site: s.cle, projet: s.projet });
             }
+            if (!sites.length) { console.error(`aucun site ${siteVoulu} chez ${voulu || "les clients"}`); process.exit(1); }
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrice=${JSON.stringify({ include: sites })}\n`);
             console.log(sites.map((s) => `${s.client}/${s.site} → ${s.projet}`).join("\n"));
           '
@@ -93,6 +105,7 @@ jobs:
 
   deployer:
     needs: [sites, essais]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Un déploiement à la fois par projet Pages ; les projets différents partent ensemble.
@@ -141,6 +154,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.162.0"
           command: >-
             pages deploy _site
             --project-name=${{ matrix.projet }}

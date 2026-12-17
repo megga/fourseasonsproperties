@@ -472,6 +472,7 @@ cas("un client inconnu est refusé", echoue(() => aBlanc("absent")));
 
 **Files:**
 - Create: `templates/myproperties/gestion/sauvegarde.mjs`, `workers/taches/index.mjs`, `workers/taches/wrangler.jsonc`
+- Modify: `scripts/nouveau-client.mjs` (le déploiement du Worker des tâches par client, à la place de la garde qui s'arrête dès que `workers/taches/` existe), `docs/nouveau-client.md`
 - Test: `tests/taches.test.mjs`
 
 **Interfaces:**
@@ -521,7 +522,7 @@ cas("le {USD, CHF} de la BCE est converti comme config/myproperties-taux.json", 
 
 Chaque étape attend l'accord de Julien. Les commandes de production sont lancées par la session, jamais par un agent.
 
-- [ ] **Step 1:** `node scripts/nouveau-client.mjs fourseasons --a-blanc --bascule`, relire, puis `node scripts/nouveau-client.mjs fourseasons --bascule` : il crée `fsp-annonces` et garde le reste, sans poser `RENDU` ni `ANNONCES_SOURCE`. Déployer avec `ANNONCES_SOURCE=git`.
+- [ ] **Step 1:** `node scripts/nouveau-client.mjs fourseasons --a-blanc --bascule`, relire, puis `node scripts/nouveau-client.mjs fourseasons --bascule` : il crée `fsp-annonces` et `fsp-compteurs` et garde le reste, sans poser `RENDU` ni `ANNONCES_SOURCE`. Déployer avec `ANNONCES_SOURCE=git`.
 - [ ] **Step 2:** `POST /api/gestion/annonces/importer` : attendu `{identique: true, annonces: 205}` (le compte du jour).
 - [ ] **Step 3:** Hors des heures de Grégory, poser `ANNONCES_SOURCE=d1` et `ANNONCES_EXPORT_GIT=1`. Enregistrer un prix dans la gestion, vérifier la ligne du journal D1, le commit d'export et la page reconstruite, puis remettre le prix.
 - [ ] **Step 4:** Comparer en production chaque page à son rendu D1. Le moyen reste à décider avec Julien en phase 4, parce que le cookie de la gestion n'atteint pas les domaines des sites. Attendu : zéro écart.

@@ -124,6 +124,10 @@ try {
     }
     if (manquants.length) console.error(`  ${site} : ${manquants.slice(0, 10).join(", ")}`);
     cas(`${site} : css/, js/, fonts/ et images/charte/ de la référence, aux mêmes octets`, manquants.length === 0);
+    // La chaîne Python écrit le rendu/empreintes.mjs du site, le même que le dossier préparé (relecture finale, D).
+    const empreintesPython = fs.readFileSync(path.join(oracle, site, "rendu", "empreintes.mjs"), "utf8");
+    cas(`${site} : rendu/empreintes.mjs de la chaîne Python, celui du dossier préparé`,
+      empreintesPython === fs.readFileSync(path.join(dossier, "rendu", "empreintes.mjs"), "utf8") && empreintesPython.includes(`site ${site} :`));
     fs.rmSync(dossier, { recursive: true, force: true });
   }
   cas("la table des fichiers renommés couvre chaque fichier à identifiant du gabarit",

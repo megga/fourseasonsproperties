@@ -522,7 +522,8 @@ const RANGER_PRIVES = 10 * 60 * 1000;
 // Après un échec, D1 n'est pas relu pendant 5 secondes (par base) : une page ne l'attend pas deux fois.
 const echecsPrives = new WeakMap();
 const RELIRE_PRIVES = 5 * 1000;
-const clePrives = (site) => `https://rendu/${site.cle}/prives`;
+// La clé du client y est : deux clients dont un site porte la même clé ne partagent pas leur copie.
+const clePrives = (site) => `https://rendu/${CLIENT.cle}/${site.cle}/prives`;
 
 /** Le mandat hors marché d'un résumé de D1, sous la forme de BIENS_PROTEGES. Sans clé d'accès, une clé tirée du slug. */
 function bienPrive(a) {

@@ -36,6 +36,9 @@ on:
       # Les modules de la construction s'écrivent avec un souligné (myproperties_marbella_fiche.py…) : sans eux,
       # une PR qui ne touchait qu'eux n'était pas déployée (16.11.2026).
       - "scripts/myproperties_*"
+      # site.mjs et rendu/empreintes.mjs de chaque site viennent de ces deux scripts (ouvre_le_worker).
+      - "scripts/site-config.mjs"
+      - "scripts/preparer-site.mjs"
       - ".github/workflows/deploy-marbella.yml"
       - ".github/workflows/deploy-dubai.yml"
       - "templates/myproperties/**"
@@ -206,6 +209,8 @@ jobs:
           # scripts de laisser ce dossier tranquille. Il n'a rien à dire à un
           # visiteur.
           rm -f "${DEPLOY_DIR}/en/.autonome" "${DEPLOY_DIR}/gestion/.autonome"
+          # La note du registre des modules (gestion/modules.mjs) ne sert qu'au dépôt.
+          rm -f "${DEPLOY_DIR}/gestion/modules/LISEZMOI.md"
 
           # Les pages retirées le 12.11.2026 : le site tient en une page, le
           # portefeuille, plus la fiche de chaque bien. Les autres restent dans
@@ -239,7 +244,7 @@ jobs:
           set -euo pipefail
           fail=0
 
-          for reste in design-system en/.autonome gestion/.autonome; do
+          for reste in design-system en/.autonome gestion/.autonome gestion/modules/LISEZMOI.md; do
             if [ -e "${DEPLOY_DIR}/${reste}" ]; then
               echo "::error::${reste} est encore dans le dossier de déploiement"
               fail=1

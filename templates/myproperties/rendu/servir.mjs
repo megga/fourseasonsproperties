@@ -2,10 +2,10 @@
 //
 // Le chemin d'une requête :
 //   1. la version de D1 (versionDe, gardée 2 secondes dans l'isolat) ;
-//   2. la page de cette version et de ce déploiement dans le cache (https://rendu/<site>/<version>-<empreinte><chemin>,
+//   2. la page de cette version et de ce déploiement dans le cache (https://rendu/<client>/<site>/<version>-<empreinte><chemin>,
 //      l'empreinte : les habillages, le SiteRendu, le code du rendu et le commit du déploiement, voir empreinteDe) ;
 //   3. sinon, la page fabriquée depuis D1 (source.mjs, page.mjs ; le taux et les communes traduites aussi), rangée
-//      sous sa version et sous https://rendu/<site>/dernier<chemin>, la dernière copie, gardée 24 heures.
+//      sous sa version et sous https://rendu/<client>/<site>/dernier<chemin>, la dernière copie, gardée 24 heures.
 // Une écriture fait avancer la version, un déploiement change l'empreinte : la page suivante est refaite, jamais
 // celle d'avant servie. L'ETag porte les deux : "d<version>-<empreinte>".
 //
@@ -28,6 +28,7 @@ import { pageAccueil, pageFiche, planDuSite } from "./page.mjs";
 import { biensDuSite } from "./tete.mjs";
 import { CODE_DU_RENDU } from "./deploiement.mjs";
 import { annonceDuSite, avecRecents, communesDe, rangsRecentsDe, resumesDuSite, tauxDe, versionDe } from "./source.mjs";
+import { CLIENT } from "../site.mjs";
 
 const JOUR = 24 * 3600 * 1000;
 /** Au-delà, une lecture de D1 compte comme une panne. */
@@ -190,7 +191,8 @@ export async function servirPage(request, env, url, site, { cache = globalThis.c
   const route = routeDe(url.pathname);
   if (!route || (request.method !== "GET" && request.method !== "HEAD")) return null;
   const enTete = request.method === "HEAD";
-  const base = `https://rendu/${site.cle}/`;
+  // Les clés du cache portent le client, puis le site : deux clients ne partagent jamais une copie.
+  const base = `https://rendu/${CLIENT.cle}/${site.cle}/`;
   const dernier = `${base}dernier${url.pathname}`;
   // Une fiche absente perd ses dernières copies dans les deux langues.
   const derniersDeLaFiche = route.genre === "fiche" ? [`${base}dernier/property/${route.slug}`, `${base}dernier/en/property/${route.slug}`] : [];

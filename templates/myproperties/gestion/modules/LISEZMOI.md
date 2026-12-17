@@ -8,7 +8,9 @@ Pour chaque module, le registre donne :
 - `scripts` : ses scripts de `gestion/index.html`. `scripts/site-config.mjs` retire ceux des modules éteints, sans toucher à l'ordre des autres.
 - `menu` : les vues de l'application (`S.vue`) qu'il porte.
 - `demande` : les modules sans lesquels il ne s'allume pas. `biens` est allumé chez tous les clients, l'application s'ouvrant sur le Portefeuille.
-- `secrets` et `liaisons` : ce que `scripts/nouveau-client.mjs` fait poser et lier.
+- `secrets` et `liaisons` : ce que `scripts/nouveau-client.mjs` fait poser et lier sur le projet qui porte la gestion. Un projet sans gestion n'en reçoit que la part que lit le worker public, `PUBLIC` dans le même fichier.
+
+Ce fichier ne part dans aucun déploiement.
 
 Chaque route et chaque script appartient au socle ou à un seul module : `tests/modules.test.mjs` le vérifie.
 

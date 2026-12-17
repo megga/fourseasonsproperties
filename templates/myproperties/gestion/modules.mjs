@@ -7,7 +7,8 @@
 //   scripts   ses scripts de gestion/index.html : scripts/site-config.mjs n'écrit que ceux des modules allumés ;
 //   menu      les vues (S.vue de l'application) et les fenêtres qu'il porte (« reglages », la fenêtre Réglages) ;
 //   demande   les modules sans lesquels il ne s'allume pas ;
-//   secrets, liaisons   ce que scripts/nouveau-client.mjs fait poser et lier (décision 13.2).
+//   secrets, liaisons   ce que scripts/nouveau-client.mjs fait poser et lier (décision 13.2), sur le projet qui porte
+//             la gestion ; un projet sans gestion n'en reçoit que la part que lit le worker public (PUBLIC, plus bas).
 // Chaque route et chaque script appartient au socle ou à un seul module (tests/modules.test.mjs). Les expressions
 // suivent les prédicats relevantDes* et les tests de actions.mjs : un chemin qu'un module servirait, quel qu'il soit,
 // est à lui.
@@ -52,7 +53,7 @@ export const MODULES = {
     scripts: ["app/acces.js"],
     menu: ["acces", "reglages"],
     demande: ["biens"],
-    secrets: ["MYPROPERTIES_ACCES", "CADENAS_API", "RENDU", "GESTION_ALIX_CLE", ...SOCLE_MEGGA],
+    secrets: ["MYPROPERTIES_ACCES", "ACCES_SECRET", "CADENAS_API", "RENDU", "GESTION_ALIX_CLE", ...SOCLE_MEGGA],
     liaisons: ["PHOTOS", "COMPTEURS"],
   },
   contacts: {
@@ -107,6 +108,30 @@ export const MODULES = {
     secrets: ["GESTION_ALIX_CLE", "GESTION_ALIX_COMPTES", ...SOCLE_MEGGA],
     liaisons: ["ALIX", "PHOTOS"],
   },
+};
+
+/**
+ * Ce que lit le worker d'un site sans gestion : _worker.js et ce qu'il importe, hors de gestion/serveur.mjs, qu'il
+ * n'appelle que sur le site qui a la gestion (GESTION_ACTIVE). scripts/nouveau-client.mjs ne pose sur un tel projet
+ * que ces liaisons et ne demande que ces secrets, parmi ceux du socle et des modules allumés (relecture finale, B) :
+ *   ANNONCES            le rendu depuis D1 (rendu/servir.mjs, _worker.js)
+ *   PHOTOS              photos, vidéos et documents, les mots de passe rangés (acces.mjs, personnes.mjs, essais.mjs)
+ *   COMPTEURS           les essais des accès nominatifs (compteurs.mjs, par personnes.mjs)
+ *   ALIX                une demande d'information (/api/demande, demandes.mjs), sans le socle
+ *   ASSETS              les fichiers du déploiement, fournis par Pages
+ *   RENDU               le rendu depuis D1 (_worker.js) ; ANNONCES_SOURCE n'est lu que par gestion/serveur.mjs
+ *   MYPROPERTIES_ACCES  le mot de passe du site à défaut de celui rangé (_worker.js)
+ *   ACCES_SECRET        les accès nominatifs (personnes.mjs)
+ *   GESTION_ALIX_CLE    une demande vers Alix, les liens signés des vidéos et des photos, le relais du cadenas
+ *   CADENAS_API         l'API du cadenas des annonces (cadenas.mjs)
+ *   SOCLE_*             les avis d'accès et les demandes, au socle (socle.mjs, par personnes.mjs et demandes.mjs)
+ *   MAPBOX_TOKEN        le fond de la carte des fiches (rendu/servir.mjs), pour un site qui a mapbox
+ * Jamais RECHERCHES, GESTION_SECRET, GESTION_COMPTES ni GESTION_ALIX_COMPTES : acces.mjs lit GESTION_SECRET, et sans
+ * lui retombe sur MYPROPERTIES_ACCES, comme Marbella et Dubaï le font aujourd'hui.
+ */
+export const PUBLIC = {
+  liaisons: ["ANNONCES", "PHOTOS", "COMPTEURS", "ALIX", "ASSETS"],
+  secrets: ["RENDU", "MYPROPERTIES_ACCES", "ACCES_SECRET", "GESTION_ALIX_CLE", "CADENAS_API", ...SOCLE_MEGGA, "MAPBOX_TOKEN"],
 };
 
 /** Le module d'une route de l'API (sans /api/gestion), null pour le socle et pour une route inconnue. */

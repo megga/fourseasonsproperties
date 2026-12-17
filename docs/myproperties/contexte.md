@@ -349,15 +349,15 @@ renvoient rien.
       coupé : celui-là reste fermé, et la page Accès de la gestion le dit en
       tête. Le changer plus tard ferme toutes les sessions et rend les accès
       créés inutilisables : il faut les recréer.
-- [ ] **Lier une base D1 `COMPTEURS` aux trois projets Pages (proposition,
-      Julien la règle).** Les compteurs des accès nominatifs (§17) n'ont pas
-      leur place dans R2, qui n'accepte qu'une écriture par seconde sur un
-      même objet. Une seule base, la même sur `myproperties-preview`,
-      `fsp-marbella` et `fsp-dubai` : `npx wrangler d1 create
-      fsp-acces-compteurs`, puis Cloudflare → Pages → chaque projet → Settings
-      → Bindings → D1 database, nom `COMPTEURS`, en Production, puis
-      redéployer. Les tables se créent seules à la première requête
-      (`gestion/compteurs.mjs`). Rien dans le dépôt ne montre qu'une liaison
+- [ ] **Lier la base D1 `fsp-compteurs` aux trois projets Pages sous
+      `COMPTEURS` (Julien, 17.12.2026 : une base à part, `<préfixe>-compteurs`).**
+      Les compteurs des accès nominatifs (§17) n'ont pas leur place dans R2,
+      qui n'accepte qu'une écriture par seconde sur un même objet. Une seule
+      base, la même sur `myproperties-preview`, `fsp-marbella` et `fsp-dubai` :
+      `node scripts/nouveau-client.mjs fourseasons --bascule` la crée, y
+      applique ses tables (`TABLES` de `gestion/compteurs.mjs`) et la lie aux
+      trois projets en Production (tâche 16, étape 1), puis redéployer. Les
+      tables se créent aussi seules à la première requête. Rien dans le dépôt ne montre qu'une liaison
       D1 existe déjà sur ces projets. Sans elle, les compteurs restent en
       mémoire, propres à chaque isolat du Worker : la porte reste ouverte au
       bon mot de passe, mais un essai à la chaîne réparti sur plusieurs isolats
@@ -442,7 +442,7 @@ vidéo, plans par étage, récapitulatif, carte du quartier.
   `js/myproperties-marbella.js`. Tout vient de `config/` ; ce qui manque à un
   bien ne s'affiche pas. Les plans sont les photos `*-plan-*` ; la vidéo, la
   première de `videos` déposée dans R2. Pas de formulaire de demande.
-- **La carte** : `config/myproperties-marbella-quartiers.json`, un point par
+- **La carte** : `clients/fourseasons/quartiers-marbella.json`, un point par
   quartier (Nominatim, puis corrigé à la main), « quartier » ou « zone ». La
   fiche montre un cercle sur une carte OpenStreetMap, jamais une adresse.
 - **`_worker.js` a deux réglages**, `SITE_PUBLIC` (false) et
@@ -577,7 +577,7 @@ Même mécanique que le site Marbella (§11), décidée le 13.11.2026 :
 - L'accroche n'est pas reprise dans le récapitulatif : elle nomme l'agence
   partenaire (LMJ Capital). La description, texte du client, la nomme aussi.
 - Pas d'adresse : la carte montre l'immeuble ou la communauté
-  (`config/myproperties-dubai-quartiers.json`). The Acres n'a pas de carte.
+  (`clients/fourseasons/quartiers-dubai.json`). The Acres n'a pas de carte.
 - Plans : 7 biens. Un plan est `<bien>-plan-<n>.jpg` ; un bien dont le nom
   contient « plan » garde ses photos.
 - **La porte de fspdubai.com** (Greg, 15.11.2026) : la même que celle de
@@ -828,7 +828,7 @@ chaque connexion. Tout dans la gestion ou par Alix, sans redéployer.
   avec `ACCES_SECRET` seul.
 - **Les compteurs** (`gestion/compteurs.mjs`), hors de R2, qui n'accepte
   qu'une écriture par seconde sur un même objet : dans D1, par la liaison
-  `COMPTEURS` (§6, proposée, pas encore réglée), une ligne par compteur mise
+  `COMPTEURS` (la base `fsp-compteurs`, §6, pas encore liée), une ligne par compteur mise
   à jour en une requête. Les essais (hachés en HMAC), les échecs par
   identifiant, les avis de connexion et de la veille déjà partis, et les
   entrées de chacun (nombre, première et dernière, par site, les 50

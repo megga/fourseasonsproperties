@@ -211,7 +211,7 @@ cas("le manifeste suit la version", jsonPython(await manifesteDe(env.ANNONCES, G
 await ecrire(supprime(S));
 const r404 = await servir("/property/" + S);
 cas("un bien supprimé rend 404, pas la page en cache", r404.status === 404 && r404.headers.get("x-rendu") === "absent" && (await r404.text()) === "");
-cas("et sa dernière copie est effacée", !cache.table.has(`https://rendu/geneve/dernier/property/${S}`));
+cas("et sa dernière copie est effacée", !cache.table.has(`https://rendu/fourseasons/geneve/dernier/property/${S}`));
 cas("et sa carte quitte la grille", !(await (await servir("/")).text()).includes(S));
 cas("et le plan du site", !(await (await servir("/sitemap.xml")).text()).includes(S));
 
@@ -332,7 +332,7 @@ console.log("La copie rafraîchie");
 // D1 revient ; la page de cette version est en cache, vieille de plus de 24 heures : servie, et rangée de nouveau.
 env.ANNONCES = espion(db);
 await servir("/");
-cas("une copie servie depuis le cache retrouve son heure", Number(cache.table.get("https://rendu/geneve/dernier/").headers.get("x-rendu-fabrique")) === maintenant);
+cas("une copie servie depuis le cache retrouve son heure", Number(cache.table.get("https://rendu/fourseasons/geneve/dernier/").headers.get("x-rendu-fabrique")) === maintenant);
 env.ANNONCES = enPanne();
 console.error = () => {};
 cas("et sert donc encore si D1 tombe ensuite", (await servir("/")).status === 200);
@@ -347,13 +347,13 @@ console.log("La fiche d'un mandat hors marché");
   cas("elle sort marquée x-rendu-prive: 1, pour le worker", p1.status === 200 && p1.headers.get("x-rendu-prive") === "1");
   const p2 = await servir("/property/" + privee.slug);
   cas("…depuis le cache aussi", p2.status === 200 && p2.headers.get("x-rendu-prive") === "1");
-  cas("…et sans dernière copie", !cache.table.has(`https://rendu/geneve/dernier/property/${privee.slug}`));
+  cas("…et sans dernière copie", !cache.table.has(`https://rendu/fourseasons/geneve/dernier/property/${privee.slug}`));
   cas("une fiche publique ne l'est pas", (await servir("/property/" + S)).headers.get("x-rendu-prive") === null);
 }
 
 cas("la grille ne lit jamais donnee", !requetes().some((q) => /donnee/.test(q) && /site = /.test(q)));
-cas("les clés du cache : https://rendu/<site>/<version><chemin> et …/dernier<chemin>",
-  [...cache.table.keys()].every((k) => /^https:\/\/rendu\/(geneve|marbella|dubai)\/(\d+-[0-9a-f]{12}|dernier)\//.test(k)));
+cas("les clés du cache : https://rendu/<client>/<site>/<version><chemin> et …/dernier<chemin>",
+  [...cache.table.keys()].every((k) => /^https:\/\/rendu\/fourseasons\/(geneve|marbella|dubai)\/(\d+-[0-9a-f]{12}|dernier)\//.test(k)));
 
 fini = true;
 console.log(`\n${reussis} réussis, ${echecs.length} en échec`);

@@ -24,7 +24,7 @@ const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 // Une clé : minuscules, chiffres et tirets, jamais un tiret en tête, 40 caractères au plus.
 const CLE = /^(?=.{1,40}$)[a-z0-9][a-z0-9-]*$/;
 /** Les rôles des ressources d'un client, chacune nommée <préfixe>-<rôle> sauf nom donné. */
-export const ROLES = ["annonces", "recherches", "photos"];
+export const ROLES = ["annonces", "recherches", "compteurs", "photos"];
 
 // Les champs exigés, et ceux qui peuvent valoir null (présents quand même).
 const CHAMPS_CLIENT = ["cle", "nom", "depot", "courriel_gestion", "gestion.hote", "traduction.contexte", "resume_facette_en", "mots_faibles", "alix.service", "modules", "sites"];
@@ -37,7 +37,7 @@ const FICHIER = /^[a-z0-9][a-z0-9._-]*\.[a-z0-9]+$/i;
 const MESURE = /^G-[A-Z0-9]{4,20}$/;
 
 /**
- * Les noms des ressources du client : « ressources » vaut un préfixe, ou {prefixe, annonces?, recherches?, photos?}.
+ * Les noms des ressources du client : « ressources » vaut un préfixe, ou {prefixe, annonces?, recherches?, compteurs?, photos?}.
  * Le préfixe vaut par défaut la clé ; un nom absent vaut <préfixe>-<rôle>.
  */
 export function nomsDesRessources(client) {
@@ -63,6 +63,14 @@ export function valider(client) {
     return v === undefined || (v === null && !NULLS_PERMIS.has(champ));
   };
   for (const champ of CHAMPS_CLIENT) if (absent(client, champ)) manque.push(champ);
+  // Les noms qui finissent dans une adresse ou un nom de service : de la bonne forme (relecture finale, I).
+  const hote = valeur(client, "gestion.hote");
+  if (hote !== undefined && hote !== null && !(typeof hote === "string" && HOTE.test(hote))) manque.push("gestion.hote");
+  const service = valeur(client, "alix.service");
+  if (service !== undefined && service !== null && !(typeof service === "string" && CLE.test(service))) manque.push("alix.service");
+  // Facultatif : le nom du client sur le socle MEGGA (gestion/socle.mjs), que SOCLE_CLIENT remplace s'il est posé.
+  const surLeSocle = valeur(client, "alix.socle_client");
+  if (surLeSocle !== undefined && surLeSocle !== null && !(typeof surLeSocle === "string" && CLE.test(surLeSocle))) manque.push("alix.socle_client");
   // Les modules allumés : connus, et chacun avec ceux qu'il demande (gestion/modules.mjs).
   if (client?.modules !== undefined && client.modules !== null) for (const e of validerModules(client.modules)) manque.push(`modules : ${e}`);
   const sites = Array.isArray(client?.sites) ? client.sites : [];
@@ -70,8 +78,9 @@ export function valider(client) {
     for (const champ of CHAMPS_SITE) if (absent(site, champ)) manque.push(`sites[${i}].${champ}`);
     if (site && site.cle !== undefined && !CLE.test(String(site.cle))) manque.push(`sites[${i}].cle`);
     if (site && site.projet !== undefined && !CLE.test(String(site.projet))) manque.push(`sites[${i}].projet`);
+    if (site && site.domaine !== undefined && site.domaine !== null && !(typeof site.domaine === "string" && HOTE.test(site.domaine))) manque.push(`sites[${i}].domaine`);
     (Array.isArray(site?.anciens_domaines) ? site.anciens_domaines : []).forEach((a, j) => {
-      if (!a || typeof a.domaine !== "string") manque.push(`sites[${i}].anciens_domaines[${j}].domaine`);
+      if (!a || typeof a.domaine !== "string" || !HOTE.test(a.domaine)) manque.push(`sites[${i}].anciens_domaines[${j}].domaine`);
       if (![301, 302].includes(a?.renvoi)) manque.push(`sites[${i}].anciens_domaines[${j}].renvoi`);
     });
     // Les champs facultatifs : absents ou null, sinon de la bonne forme.
@@ -132,7 +141,10 @@ export function composer(client, cleSite) {
     ...champs,
     sites: sites.map((s) => ({ cle: s.cle, domaine: s.domaine, ...(s.domaine_affiche ? { domaine_affiche: s.domaine_affiche } : {}), localites: s.localites })),
   };
-  const SITE = { ...site, quartiers: quartiersDe(client.cle, cleSite) };
+  // Un site qui a la gestion renvoie l'adresse en .pages.dev de son projet au domaine (_worker.js, PAGES_DEV) : sans
+  // pages_dev dans client.json, celle que Pages donne au projet. Four Seasons l'écrit : son site.mjs ne change pas.
+  const pagesDev = site.gestion === true && !site.pages_dev ? { pages_dev: `${site.projet}.pages.dev` } : {};
+  const SITE = { ...site, ...pagesDev, quartiers: quartiersDe(client.cle, cleSite) };
   return { CLIENT, SITE };
 }
 

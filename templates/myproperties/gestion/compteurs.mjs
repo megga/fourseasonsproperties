@@ -13,7 +13,8 @@
 //
 // Importé par gestion/personnes.mjs, jamais servi.
 
-const TABLES = [
+// Exportées pour scripts/nouveau-client.mjs, qui les applique à la base des compteurs à l'ouverture du client.
+export const TABLES = [
   `CREATE TABLE IF NOT EXISTS acces_compteurs (cle TEXT PRIMARY KEY, debut INTEGER NOT NULL, n INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS acces_connexions (id TEXT NOT NULL, t INTEGER NOT NULL, site TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS acces_connexions_id ON acces_connexions (id, t)`,

@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { imagesGeneriques, liensBrises, preparer as preparerSite } from "../scripts/preparer-site.mjs";
+import { cheminsRefusesDuStatique, imagesGeneriques, liensBrises, preparer as preparerSite } from "../scripts/preparer-site.mjs";
 import { lireClient, valider } from "../scripts/site-config.mjs";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -94,17 +94,34 @@ try {
   cas("site.mjs : Marbella, public, sans gestion", (await import(pathToFileURL(path.join(d, "site.mjs")))).SITE.cle === "marbella");
   const g = preparer("fourseasons", "geneve");
   cas("un site avec gestion la reçoit entière, avec gestion/client.json", existe(g, "gestion/index.html") && existe(g, "gestion/app/socle.js") && existe(g, "gestion/client.json"));
+  cas("la note du registre des modules ne part pas", !existe(g, "gestion/modules/LISEZMOI.md") && !existe(d, "gestion/modules/LISEZMOI.md"));
   cas("les chemins renommés dans la gestion", !fs.readFileSync(path.join(g, "gestion", "index.html"), "utf8").includes("65c68ba9c5c43c52f3496be5_") && fs.readFileSync(path.join(g, "gestion", "index.html"), "utf8").includes("images/charte/logo-dark-mode.svg"));
   // La matrice de .github/workflows/deploy-client.yml, son script lancé tel quel : le client d'exemple n'y est pas.
   const workflow = fs.readFileSync(path.join(RACINE, ".github", "workflows", "deploy-client.yml"), "utf8");
   const script = /node --input-type=module -e '([^']*)'/.exec(workflow)[1];
   const sortie = path.join(TEMPORAIRE, "matrice.txt");
-  execFileSync("node", ["--input-type=module", "-e", script], { cwd: RACINE, env: { ...process.env, CLIENT: "", GITHUB_OUTPUT: sortie }, stdio: "pipe" });
-  const matrice = JSON.parse(fs.readFileSync(sortie, "utf8").replace(/^matrice=/, "")).include;
+  const matriceDe = (CLIENT, SITE) => {
+    fs.rmSync(sortie, { force: true });
+    execFileSync("node", ["--input-type=module", "-e", script], { cwd: RACINE, env: { ...process.env, CLIENT, SITE, GITHUB_OUTPUT: sortie }, stdio: "pipe" });
+    return JSON.parse(fs.readFileSync(sortie, "utf8").replace(/^matrice=/, "")).include;
+  };
+  const matrice = matriceDe("", "");
+  const echoueMatrice = (CLIENT, SITE) => {
+    try {
+      matriceDe(CLIENT, SITE);
+      return false;
+    } catch {
+      return true;
+    }
+  };
   cas("le client d'exemple est marqué et reste valide", lireClient("exemple").exemple === true && valider(lireClient("exemple")).length === 0);
   cas("la matrice du workflow ne contient que les sites de fourseasons",
     matrice.length === lireClient("fourseasons").sites.length && matrice.every((m) => m.client === "fourseasons")
     && JSON.stringify(matrice.map((m) => m.site).sort()) === JSON.stringify(lireClient("fourseasons").sites.map((s) => s.cle).sort()));
+  cas("l'entrée site limite la matrice à ce site", JSON.stringify(matriceDe("fourseasons", "marbella")) === '[{"client":"fourseasons","site":"marbella","projet":"fsp-marbella"}]');
+  cas("un site sans son client, ou inconnu, arrête la matrice", echoueMatrice("", "marbella") && echoueMatrice("fourseasons", "nyon"));
+  cas("le déploiement ne part que de main, wrangler épinglé", /\n  deployer:\n(?:    .*\n)*?    if: github\.ref == 'refs\/heads\/main'\n/.test(workflow)
+    && /wranglerVersion: "\d+\.\d+\.\d+"/.test(workflow));
   // L'étape « RENDU vaut d1 » du workflow, son script lancé tel quel contre une fausse API Pages (rien ne part vers
   // Cloudflare) : elle laisse passer d1 et arrête tout le reste.
   const etape = /- name: RENDU vaut d1[\s\S]*?node --input-type=module -e '([^']*)'/.exec(workflow)[1];
@@ -155,6 +172,33 @@ try {
     refuse = true;
   }
   cas("un dossier déjà rempli est refusé", refuse);
+
+  // clients/<cle>/statique/ ne donne que css/, js/, fonts/ et images/ : un _worker.js ou un site.mjs n'y passe pas
+  // (relecture finale, H).
+  const statique = path.join(TEMPORAIRE, "statique-essai");
+  for (const f of ["css/a.css", "js/a.js", "fonts/a.woff2", "images/charte/a.svg", "_worker.js", "rendu/page.mjs", "site.mjs"]) {
+    fs.mkdirSync(path.dirname(path.join(statique, f)), { recursive: true });
+    fs.writeFileSync(path.join(statique, f), "x");
+  }
+  cas("les chemins refusés du statique d'un client", JSON.stringify(cheminsRefusesDuStatique(statique)) === '["_worker.js","rendu/page.mjs","site.mjs"]');
+  // De bout en bout, un client d'essai dans clients/, effacé à la fin.
+  const cleEssai = `essai-statique-${process.pid}`;
+  const dossierClient = path.join(RACINE, "clients", cleEssai);
+  try {
+    fs.mkdirSync(path.join(dossierClient, "statique"), { recursive: true });
+    fs.writeFileSync(path.join(dossierClient, "client.json"), JSON.stringify({ ...lireClient("exemple"), cle: cleEssai }));
+    fs.writeFileSync(path.join(dossierClient, "statique", "_worker.js"), "export default {};");
+    const cibleEssai = path.join(TEMPORAIRE, "essai-statique");
+    let message = "";
+    try {
+      preparerSite(cleEssai, "site", cibleEssai);
+    } catch (e) {
+      message = e.message;
+    }
+    cas("un statique/_worker.js arrête la préparation, avant toute copie", /_worker\.js/.test(message) && !fs.existsSync(cibleEssai));
+  } finally {
+    fs.rmSync(dossierClient, { recursive: true, force: true });
+  }
 } finally {
   fs.rmSync(TEMPORAIRE, { recursive: true, force: true });
 }

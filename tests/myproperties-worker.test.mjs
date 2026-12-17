@@ -910,7 +910,7 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
     const dossier = siteDeTest(path.dirname(VRAI_WORKER));
     return (await import(pathToFileURL(path.join(dossier, "_worker.js")))).default;
   };
-  const CLE_PRIVES = "https://rendu/geneve/prives";
+  const CLE_PRIVES = "https://rendu/fourseasons/geneve/prives";
   const dernierDe = (slug) => [...table.keys()].some((c) => c.endsWith(`/dernier/property/${slug}`) || c.endsWith(`/dernier/en/property/${slug}`));
   const lienDe = (slug) => [`/property/${slug}`, PHOTO_S, `/documents/${slug}-plan-ab12.pdf`, `/videos/${slug}.mp4`];
   const tousEn401 = async (w, opts = enPanne()) => {

@@ -22,7 +22,8 @@ export const CLIENT = {
     "dubai1234567"
   ],
   "alix": {
-    "service": "fourseasons-alix"
+    "service": "fourseasons-alix",
+    "socle_client": "four-seasons-properties"
   },
   "mesure_audience": "G-ZJBTJJ21VY",
   "modules": [

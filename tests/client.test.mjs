@@ -62,10 +62,27 @@ cas("deux sites de même domaine", avec((c) => { c.sites[1].domaine = c.sites[0]
 cas("ressources : un préfixe, ou des noms par rôle", avec((c) => { c.ressources = "fsp"; }).length === 0 && avec(() => {}).length === 0);
 cas("ressources : un nom hors de la règle de la clé", avec((c) => { c.ressources.photos = "Photos_FSP"; }).includes("ressources.photos"));
 cas("ressources : un préfixe hors de la règle", avec((c) => { c.ressources = "-fsp"; }).includes("ressources.annonces"));
-cas("ressources : un rôle inconnu", avec((c) => { c.ressources.compteurs = "fsp-acces-compteurs"; }).includes("ressources.compteurs : inconnu"));
-cas("ressources : les noms de Four Seasons", JSON.stringify(nomsDesRessources(lireClient("fourseasons"))) === '{"annonces":"fsp-annonces","recherches":"fsp-recherches","photos":"fourseasonsproperties-photos"}');
+cas("ressources : un rôle inconnu", avec((c) => { c.ressources.cartes = "fsp-cartes"; }).includes("ressources.cartes : inconnu"));
+cas("ressources : les compteurs se nomment comme les autres", avec((c) => { c.ressources.compteurs = "fsp-acces-compteurs"; }).length === 0
+  && nomsDesRessources({ cle: "x", ressources: { compteurs: "x-acces" } }).compteurs === "x-acces");
+cas("ressources : les noms de Four Seasons", JSON.stringify(nomsDesRessources(lireClient("fourseasons")))
+  === '{"annonces":"fsp-annonces","recherches":"fsp-recherches","compteurs":"fsp-compteurs","photos":"fourseasonsproperties-photos"}');
 cas("ressources : la clé par défaut", nomsDesRessources(lireClient("exemple")).annonces === "exemple-annonces");
 cas("site.mjs ne porte pas les ressources", !genere("fourseasons", "geneve").includes("fourseasonsproperties-photos"));
+// Les noms d'hôte et le service d'Alix, de la bonne forme (relecture finale, I).
+cas("gestion.hote : un nom d'hôte", avec((c) => { c.gestion.hote = "https://gestion.fourseasonsproperties.ch/"; }).includes("gestion.hote"));
+cas("domaine : un nom d'hôte", avec((c) => { c.sites[0].domaine = "fspmarbella.com/"; }).includes("sites[0].domaine"));
+cas("anciens_domaines : des noms d'hôte", avec((c) => { c.sites[2].anciens_domaines[0].domaine = "http://myproperties.ch"; }).includes("sites[2].anciens_domaines[0].domaine"));
+cas("alix.socle_client : la règle de la clé, facultatif", avec((c) => { c.alix.socle_client = "Four Seasons"; }).includes("alix.socle_client")
+  && avec((c) => { delete c.alix.socle_client; }).length === 0);
+cas("alix.service : la règle de la clé", avec((c) => { c.alix.service = "Fourseasons_Alix"; }).includes("alix.service"));
+cas("pages_dev déduit du projet pour un site qui a la gestion", (() => {
+  const c = structuredClone(lireClient("exemple"));
+  c.sites[0].gestion = true;
+  return composer(c, "site").SITE.pages_dev === "exemple-site.pages.dev" && composer(lireClient("exemple"), "site").SITE.pages_dev === undefined;
+})());
+cas("le site.mjs de Four Seasons ne change pas (Marbella, Dubaï, Genève)", composer(lireClient("fourseasons"), "geneve").SITE.pages_dev === "myproperties-preview.pages.dev"
+  && !("pages_dev" in composer(lireClient("fourseasons"), "marbella").SITE) && !("pages_dev" in composer(lireClient("fourseasons"), "dubai").SITE));
 cas("une clé ne commence pas par un tiret", avec((c) => { c.sites[0].cle = "-marbella"; }).includes("sites[0].cle") && echoueLecture("-x"));
 cas("le projet <cle>-gestion est réservé quand aucun site n'a la gestion", (() => {
   const c = structuredClone(lireClient("exemple"));

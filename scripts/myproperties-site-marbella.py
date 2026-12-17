@@ -539,11 +539,19 @@ def retire_le_reste(slugs):
 
 def ouvre_le_worker():
     """Le site.mjs de ce site (scripts/site-config.mjs) : le worker y lit s'il est public, s'il a sa gestion et sa
-    porte (que Greg ferme ou ouvre, 14.11.2026), et ce que la page du mot de passe montre avant lui."""
+    porte (que Greg ferme ou ouvre, 14.11.2026), et ce que la page du mot de passe montre avant lui.
+
+    Puis son rendu/empreintes.mjs (scripts/preparer-site.mjs --empreintes, le même texte que le dossier préparé) : le
+    fichier commité est celui de Genève, et Marbella ou Dubaï partiraient avec ses empreintes. Avant la mise en ligne,
+    qui compte rendu/ dans l'empreinte du code du rendu."""
     try:
         subprocess.run(["node", os.path.join(RACINE, "scripts", "site-config.mjs"), CLIENT_CLE, DESTINATION, DOSSIER], check=True)
     except (OSError, subprocess.CalledProcessError) as e:
         sys.exit(f"site.mjs : scripts/site-config.mjs a échoué ({e})")
+    try:
+        subprocess.run(["node", os.path.join(RACINE, "scripts", "preparer-site.mjs"), "--empreintes", CLIENT_CLE, DESTINATION, DOSSIER], check=True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        sys.exit(f"rendu/empreintes.mjs : scripts/preparer-site.mjs a échoué ({e})")
 
 
 def site_mjs():

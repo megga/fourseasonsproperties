@@ -1,25 +1,30 @@
 // Ouvrir un client (tâche 13) : ce que clients/<cle>/client.json demande, créé sur le compte Cloudflare.
 //
-// Les ressources se nomment <préfixe>-annonces, <préfixe>-recherches et <préfixe>-photos ; le préfixe vaut la clé du
-// client, ou ce que donne « ressources » dans client.json, qui peut aussi nommer une ressource à part
-// (scripts/site-config.mjs, nomsDesRessources).
+// Les ressources se nomment <préfixe>-annonces, <préfixe>-recherches, <préfixe>-compteurs et <préfixe>-photos ; le
+// préfixe vaut la clé du client, ou ce que donne « ressources » dans client.json, qui peut aussi nommer une ressource
+// à part (scripts/site-config.mjs, nomsDesRessources).
 //
 // Dans l'ordre :
-//   1. les bases D1 des annonces et des recherches, l'espace R2 des photos (wrangler) ;
+//   1. les bases D1 des annonces, des recherches et des compteurs, l'espace R2 des photos (wrangler) ;
 //   2. un projet Pages par site, et un projet <cle>-gestion quand aucun site n'a la gestion (décision 13.4) ;
-//   3. SCHEMA (gestion/annonces-d1.mjs) appliqué à la base des annonces ;
-//   4. sur chaque projet, en production seulement, les liaisons des modules allumés (gestion/modules.mjs, décision
-//      13.2) et les variables ANNONCES_SOURCE=d1 et RENDU=d1, par l'API Pages : wrangler n'a pas de commande pour lier
-//      une ressource à un projet Pages ;
+//   3. SCHEMA (gestion/annonces-d1.mjs) appliqué à la base des annonces, TABLES (gestion/compteurs.mjs) à celle des
+//      compteurs ;
+//   4. sur chaque projet, en production seulement, ses liaisons et ses variables, par l'API Pages : wrangler n'a pas de
+//      commande pour lier une ressource à un projet Pages. Le projet qui porte la gestion reçoit les liaisons des
+//      modules allumés (gestion/modules.mjs, décision 13.2), ANNONCES_SOURCE=d1 et RENDU=d1 ; un projet sans gestion,
+//      la part que lit le worker public (PUBLIC de gestion/modules.mjs) et RENDU=d1 ;
 //   5. le Worker des tâches : étape à venir tant que workers/taches/ n'existe pas (décision 13.1) ;
-//   6. les secrets demandés selon les modules allumés, MAPBOX_TOKEN si un site a le drapeau mapbox (décision 13.3),
-//      puis les réglages facultatifs. Aucune valeur n'est écrite.
+//   6. par projet, les secrets demandés selon les modules allumés et la même règle, MAPBOX_TOKEN sur le projet d'un
+//      site qui a le drapeau mapbox (décision 13.3), puis les réglages facultatifs. Aucune valeur n'est écrite.
 //
-// Une ressource qui existe déjà est gardée, et la commande se relance sans rien casser. Avant la première création,
-// elle s'arrête, sans rien changer :
-//   - sur un projet qui figure dans le client.json d'un autre client (lu dans clients/*/client.json), à blanc aussi ;
+// Une ressource qu'un projet du client lie déjà est gardée, et la commande se relance sans rien casser. Avant la
+// première création, elle s'arrête, sans rien changer :
+//   - sur un projet, une ressource ou un service d'Alix qui figure dans le client.json d'un autre client (lu dans
+//     clients/*/client.json), à blanc aussi ;
 //   - sur un projet existant dont une liaison voulue (ANNONCES, RECHERCHES, COMPTEURS, PHOTOS, ALIX) pointe vers une
 //     autre ressource, ou dont ANNONCES_SOURCE ou RENDU, déjà posée, vaut autre chose que d1 en texte clair ;
+//   - sans --bascule, sur une base ou un espace des photos qui existe déjà sur le compte sans qu'un projet du client
+//     le lie : il est peut-être à quelqu'un d'autre ;
 //   - sans --bascule, sur un projet existant déjà déployé dont RENDU ne vaut pas d1 : un client en service.
 //
 // --bascule ouvre un client déjà en service (Four Seasons, tâche 16) : elle crée ce qui manque, garde l'existant, pose
@@ -40,14 +45,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { lireClient, nomsDesRessources, valider } from "./site-config.mjs";
-import { MODULES, SOCLE, allumes } from "../templates/myproperties/gestion/modules.mjs";
+import { MODULES, PUBLIC, SOCLE, allumes } from "../templates/myproperties/gestion/modules.mjs";
 import { SCHEMA } from "../templates/myproperties/gestion/annonces-d1.mjs";
+import { TABLES as SCHEMA_COMPTEURS } from "../templates/myproperties/gestion/compteurs.mjs";
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TACHES = path.join(RACINE, "workers", "taches");
 const API = "https://api.cloudflare.com/client/v4";
 
-/** Les variables que la commande pose sur chaque projet, sauf en bascule : le client ouvre en D1. */
+/** Les variables que la commande pose, sauf en bascule : le client ouvre en D1. Des variables en clair, jamais des
+ *  secrets : l'étape « RENDU vaut d1 » de deploy-client.yml lit leur valeur. Un projet sans gestion n'a que RENDU. */
 export const VARIABLES = { ANNONCES_SOURCE: "d1", RENDU: "d1" };
 
 /** Les réglages du registre qui ont une valeur par défaut, ou dont la gestion se passe : proposés à part. */
@@ -66,6 +73,11 @@ export function projetsDe(client) {
   return projets;
 }
 
+/** Le projet qui porte la gestion : celui du site qui l'a, sinon <cle>-gestion. */
+export function projetDeLaGestion(client) {
+  return client.sites.find((s) => s.gestion === true)?.projet ?? `${client.cle}-gestion`;
+}
+
 /** Les noms du socle et des modules allumés, dans l'ordre du registre, sans doublon. */
 function duRegistre(client, champ) {
   const on = allumes(client);
@@ -73,29 +85,33 @@ function duRegistre(client, champ) {
   return [...new Set(noms)];
 }
 
+/** Facultatif pour ce client : SOCLE_CLIENT ne l'est que si client.json donne alix.socle_client (gestion/socle.mjs). */
+const facultatifPour = (client) => (s) => FACULTATIFS.includes(s) && !(s === "SOCLE_CLIENT" && !client.alix?.socle_client);
+
 /** Les secrets à poser à la main : ceux du socle et des modules allumés, MAPBOX_TOKEN si un site a mapbox. */
 export function secretsDe(client) {
-  const secrets = duRegistre(client, "secrets").filter((s) => !(s in VARIABLES) && !FACULTATIFS.includes(s) && !JAMAIS.includes(s));
+  const facultatif = facultatifPour(client);
+  const secrets = duRegistre(client, "secrets").filter((s) => !(s in VARIABLES) && !facultatif(s) && !JAMAIS.includes(s));
   if (client.sites.some((s) => s.mapbox === true)) secrets.push("MAPBOX_TOKEN");
   return secrets;
 }
 
 /** Les réglages facultatifs des modules allumés. */
 export function facultatifsDe(client) {
-  return duRegistre(client, "secrets").filter((s) => FACULTATIFS.includes(s));
+  return duRegistre(client, "secrets").filter(facultatifPour(client));
 }
 
 /**
- * Chaque liaison des modules allumés et sa ressource : ANNONCES à la base des annonces, RECHERCHES et COMPTEURS à la
- * base des recherches (décision 13.2), PHOTOS à l'espace des photos, ALIX au service d'Alix du client. ASSETS est
- * fourni par Pages.
+ * Chaque liaison des modules allumés et sa ressource : ANNONCES à la base des annonces, RECHERCHES à celle des
+ * recherches, COMPTEURS à celle des compteurs (décision de Julien à la relecture finale, à la place de 13.2), PHOTOS
+ * à l'espace des photos, ALIX au service d'Alix du client. ASSETS est fourni par Pages.
  */
 export function liaisonsDe(client) {
   const r = ressourcesDe(client);
   const table = {
     ANNONCES: { genre: "d1", nom: r.annonces },
     RECHERCHES: { genre: "d1", nom: r.recherches },
-    COMPTEURS: { genre: "d1", nom: r.recherches },
+    COMPTEURS: { genre: "d1", nom: r.compteurs },
     PHOTOS: { genre: "r2", nom: r.photos },
     ALIX: { genre: "service", nom: client.alix.service },
   };
@@ -108,15 +124,40 @@ export function liaisonsDe(client) {
   return liaisons;
 }
 
+/**
+ * Ce que reçoit chaque projet du client, et ce qu'on lui fait poser : [{projet, gestion, liaisons, variables, secrets,
+ * facultatifs}]. Le projet qui porte la gestion a tout ; un autre, ce que lit le worker public (PUBLIC de
+ * gestion/modules.mjs). MAPBOX_TOKEN va au projet d'un site qui a mapbox, et à lui seul.
+ */
+export function planDe(client) {
+  const liaisons = liaisonsDe(client);
+  const secrets = secretsDe(client);
+  const facultatifs = facultatifsDe(client);
+  const gestion = projetDeLaGestion(client);
+  return projetsDe(client).map((projet) => {
+    const aLaGestion = projet === gestion;
+    const mapbox = client.sites.find((s) => s.projet === projet)?.mapbox === true;
+    const garde = (liste) => (nom) => aLaGestion || liste.includes(nom);
+    return {
+      projet,
+      gestion: aLaGestion,
+      liaisons: Object.fromEntries(Object.entries(liaisons).filter(([nom]) => garde(PUBLIC.liaisons)(nom))),
+      variables: Object.fromEntries(Object.entries(VARIABLES).filter(([nom]) => garde(PUBLIC.secrets)(nom))),
+      secrets: secrets.filter((s) => (s === "MAPBOX_TOKEN" ? mapbox : garde(PUBLIC.secrets)(s))),
+      facultatifs: facultatifs.filter(garde(PUBLIC.secrets)),
+    };
+  });
+}
+
 /** La configuration de production d'un projet : ses liaisons, et ses variables hors bascule, au format de l'API Pages. */
-function configuration(liaisons, idDe, bascule) {
+function configuration({ liaisons, variables }, idDe, bascule) {
   const production = { d1_databases: {}, r2_buckets: {}, services: {}, env_vars: {} };
   for (const [nom, { genre, nom: ressource }] of Object.entries(liaisons)) {
     if (genre === "d1") production.d1_databases[nom] = { id: idDe(ressource) };
     else if (genre === "r2") production.r2_buckets[nom] = { name: ressource };
     else production.services[nom] = { service: ressource };
   }
-  if (!bascule) for (const [nom, valeur] of Object.entries(VARIABLES)) production.env_vars[nom] = { type: "plain_text", value: valeur };
+  if (!bascule) for (const [nom, valeur] of Object.entries(variables)) production.env_vars[nom] = { type: "plain_text", value: valeur };
   for (const champ of Object.keys(production)) if (!Object.keys(production[champ]).length) delete production[champ];
   return production;
 }
@@ -134,16 +175,23 @@ function contradictions(actuelle, voulue) {
   return ecarts;
 }
 
-/** Les projets des autres clients, lus dans le client.json de chaque dossier de clients/ : projet → clé du client. */
-export function projetsDesAutres(cle, racine = RACINE) {
+/**
+ * Ce que déclarent les autres clients, lu dans le client.json de chaque dossier de clients/ : {projets, ressources,
+ * services}, chacun un Map nom → clé du client. Les ressources : bases et espace des photos (nomsDesRessources) ; les
+ * services : alix.service.
+ */
+export function prisParLesAutres(cle, racine = RACINE) {
   const dossier = path.join(racine, "clients");
-  const pris = new Map();
+  const pris = { projets: new Map(), ressources: new Map(), services: new Map() };
   for (const autre of fs.readdirSync(dossier)) {
     const fichier = path.join(dossier, autre, "client.json");
     if (autre === cle || !fs.existsSync(fichier)) continue;
     const client = JSON.parse(fs.readFileSync(fichier, "utf8"));
-    for (const s of Array.isArray(client.sites) ? client.sites : []) pris.set(s.projet, autre);
-    if (Array.isArray(client.sites) && !client.sites.some((s) => s.gestion === true)) pris.set(`${client.cle}-gestion`, autre);
+    const sites = Array.isArray(client.sites) ? client.sites : [];
+    for (const s of sites) pris.projets.set(s.projet, autre);
+    if (!sites.some((s) => s.gestion === true)) pris.projets.set(`${client.cle}-gestion`, autre);
+    for (const nom of Object.values(nomsDesRessources(client))) pris.ressources.set(nom, autre);
+    if (typeof client.alix?.service === "string") pris.services.set(client.alix.service, autre);
   }
   return pris;
 }
@@ -159,16 +207,21 @@ export function ouvrir(client, options = {}) {
   if (client.cle !== options.dossier) throw new Error(`client ${client.cle} : lu dans clients/${options.dossier ?? "?"}/, la clé doit être la même`);
   if (client.exemple === true && !options.aBlanc) throw new Error(`client ${client.cle} : client d'exemple, seulement --a-blanc`);
   if (fs.existsSync(TACHES)) throw new Error("workers/taches/ existe : son déploiement par client reste à écrire ici (tâche 14)");
-  const autres = projetsDesAutres(client.cle, options.racine);
-  const pris = projetsDe(client).filter((p) => autres.has(p)).map((p) => `${p} (client ${autres.get(p)})`);
-  if (pris.length) throw new Error(`projet d'un autre client : ${pris.join(", ")}. Rien n'est changé.`);
+  const autres = prisParLesAutres(client.cle, options.racine);
+  const pris = [
+    ...projetsDe(client).filter((p) => autres.projets.has(p)).map((p) => `projet ${p} (client ${autres.projets.get(p)})`),
+    ...Object.values(ressourcesDe(client)).filter((n) => autres.ressources.has(n)).map((n) => `ressource ${n} (client ${autres.ressources.get(n)})`),
+    ...(autres.services.has(client.alix.service) ? [`service ${client.alix.service} (client ${autres.services.get(client.alix.service)})`] : []),
+  ];
+  if (pris.length) throw new Error(`déjà à un autre client : ${pris.join(", ")}. Rien n'est changé.`);
   return derouler(client, options);
 }
 
 async function derouler(client, { aBlanc = false, bascule = false, compte = "<compte>", wrangler, api, ecrire = console.log }) {
   const r = ressourcesDe(client);
-  const projets = projetsDe(client);
-  const liaisons = liaisonsDe(client);
+  const bases = [r.annonces, r.recherches, r.compteurs];
+  const plan = planDe(client);
+  const projets = plan.map((p) => p.projet);
   const lancer = async (args) => {
     ecrire(`wrangler ${args.join(" ")}`);
     if (!aBlanc) await wrangler(args);
@@ -187,15 +240,25 @@ async function derouler(client, { aBlanc = false, bascule = false, compte = "<co
   // Ce qui existe, et les projets qui contredisent ce client : rien n'est créé si l'un d'eux le fait.
   const existe = { bases: {}, photos: false, projets: {} };
   if (!aBlanc) {
-    for (const base of [r.annonces, r.recherches]) existe.bases[base] = await idDe(base);
+    for (const base of bases) existe.bases[base] = await idDe(base);
     existe.photos = (await lire(`/r2/buckets/${encodeURIComponent(r.photos)}`)) !== null;
     for (const projet of projets) existe.projets[projet] = await lire(`/pages/projects/${encodeURIComponent(projet)}`);
     const refus = [];
-    for (const projet of projets) {
+    // Hors bascule, une base ou un espace des photos déjà là n'est gardé que si un projet du client le lie déjà (une
+    // ouverture précédente) : sinon, il est peut-être à quelqu'un d'autre.
+    if (!bascule) {
+      const lie = (champ, cle, valeur) => projets.some((projet) => Object.values(existe.projets[projet]?.deployment_configs?.production?.[champ] ?? {})
+        .some((l) => l?.[cle] === valeur));
+      for (const base of bases) {
+        if (existe.bases[base] && !lie("d1_databases", "id", existe.bases[base])) refus.push(`${base} : existe déjà sur le compte, sans projet du client qui la lie (--bascule)`);
+      }
+      if (existe.photos && !lie("r2_buckets", "name", r.photos)) refus.push(`${r.photos} : existe déjà sur le compte, sans projet du client qui le lie (--bascule)`);
+    }
+    for (const { projet, ...voulu } of plan) {
       const p = existe.projets[projet];
       if (!p) continue;
       const actuelle = p.deployment_configs?.production;
-      const ecarts = contradictions(actuelle, configuration(liaisons, (base) => existe.bases[base] ?? "", bascule));
+      const ecarts = contradictions(actuelle, configuration(voulu, (base) => existe.bases[base] ?? "", bascule));
       if (ecarts.length) refus.push(`${projet} : déjà lié ailleurs (${ecarts.join(", ")})`);
       else if (!bascule && (p.latest_deployment || p.canonical_deployment) && actuelle?.env_vars?.RENDU?.value !== "d1") {
         refus.push(`${projet} : déjà en service sans RENDU=d1 (--bascule)`);
@@ -205,7 +268,7 @@ async function derouler(client, { aBlanc = false, bascule = false, compte = "<co
   }
 
   // 1. Les bases et l'espace des photos.
-  for (const base of [r.annonces, r.recherches]) {
+  for (const base of bases) {
     if (existe.bases[base]) ecrire(`gardée : ${base}`);
     else await lancer(["d1", "create", base]);
   }
@@ -218,28 +281,32 @@ async function derouler(client, { aBlanc = false, bascule = false, compte = "<co
     else await lancer(["pages", "project", "create", projet, "--production-branch=main"]);
   }
 
-  // 3. Le schéma des annonces (CREATE … IF NOT EXISTS : sans effet la deuxième fois).
-  const sql = SCHEMA.join(";\n") + ";\n";
-  if (aBlanc) ecrire(`wrangler d1 execute ${r.annonces} --remote --file=schema-annonces.sql   (SCHEMA de gestion/annonces-d1.mjs, ${SCHEMA.length} instructions)`);
-  else {
+  // 3. Les schémas, des annonces et des compteurs (CREATE … IF NOT EXISTS : sans effet la deuxième fois).
+  const appliquer = async (base, nom, instructions, origine) => {
+    if (aBlanc) {
+      ecrire(`wrangler d1 execute ${base} --remote --file=${nom}   (${origine}, ${instructions.length} instructions)`);
+      return;
+    }
     const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "nouveau-client-"));
     try {
-      const fichier = path.join(dossier, "schema-annonces.sql");
-      fs.writeFileSync(fichier, sql);
-      await lancer(["d1", "execute", r.annonces, "--remote", `--file=${fichier}`]);
+      const fichier = path.join(dossier, nom);
+      fs.writeFileSync(fichier, instructions.join(";\n") + ";\n");
+      await lancer(["d1", "execute", base, "--remote", `--file=${fichier}`]);
     } finally {
       fs.rmSync(dossier, { recursive: true, force: true });
     }
-  }
+  };
+  await appliquer(r.annonces, "schema-annonces.sql", SCHEMA, "SCHEMA de gestion/annonces-d1.mjs");
+  await appliquer(r.compteurs, "schema-compteurs.sql", SCHEMA_COMPTEURS, "TABLES de gestion/compteurs.mjs");
 
   // 4. Les liaisons de chaque projet, et ses variables hors bascule, en production.
   const ids = {};
-  for (const base of [r.annonces, r.recherches]) {
+  for (const base of bases) {
     ids[base] = aBlanc ? `<id de ${base}>` : await idDe(base);
     if (!ids[base]) throw new Error(`${base} : introuvable après sa création`);
   }
-  for (const projet of projets) {
-    const corps = { deployment_configs: { production: configuration(liaisons, (base) => ids[base], bascule) } };
+  for (const { projet, ...voulu } of plan) {
+    const corps = { deployment_configs: { production: configuration(voulu, (base) => ids[base], bascule) } };
     const chemin = `/accounts/${compte}/pages/projects/${encodeURIComponent(projet)}`;
     ecrire(`PATCH ${chemin} ${JSON.stringify(corps)}`);
     if (!aBlanc) {
@@ -251,14 +318,18 @@ async function derouler(client, { aBlanc = false, bascule = false, compte = "<co
   // 5. Le Worker des tâches.
   ecrire("Worker des tâches : à venir (tâche 14)");
 
-  // 6. Les secrets et les réglages facultatifs, jamais écrits.
-  ecrire(`Secrets à poser sur ${projets.join(", ")}, par wrangler pages secret put <NOM> --project-name=<projet> :`);
-  for (const secret of secretsDe(client)) ecrire(`  ${secret}`);
-  const facultatifs = facultatifsDe(client);
-  if (facultatifs.length) {
-    ecrire("Réglages facultatifs :");
-    for (const reglage of facultatifs) ecrire(`  ${reglage}`);
-  }
+  // 6. Les secrets et les réglages facultatifs de chaque projet, jamais écrits.
+  const lister = (titre, champ) => {
+    if (!plan.some((p) => p[champ].length)) return;
+    ecrire(titre);
+    for (const p of plan) {
+      if (!p[champ].length) continue;
+      ecrire(`  ${p.projet}`);
+      for (const nom of p[champ]) ecrire(`    ${nom}`);
+    }
+  };
+  lister("Secrets à poser, par wrangler pages secret put <NOM> --project-name=<projet> :", "secrets");
+  lister("Réglages facultatifs :", "facultatifs");
 }
 
 /** La vraie marche : wrangler du PATH, l'API de Cloudflare avec le jeton de l'environnement. */
