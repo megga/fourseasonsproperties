@@ -96,6 +96,8 @@ cas("sans session, l'API répond 401",
   (await worker.fetch(req("/api/gestion/donnees"), env())).status === 401);
 cas("la page de connexion se sert sans session, hors de la porte du site",
   (await (await worker.fetch(req("/gestion/connexion"), env())).text()) === "CONTENU:/gestion/connexion.html");
+cas("Motion, qui fait flotter les bulles de la connexion, se sert sans session",
+  (await (await worker.fetch(req("/gestion/motion-mini.js"), env())).text()) === "CONTENU:/gestion/motion-mini.js");
 const mauvais = await connecter("lea@fourseasonsproperties.ch", "faux");
 cas("un mauvais mot de passe ne pose aucun cookie",
   mauvais.r.headers.get("Location") === "/gestion/connexion?erreur=1" && !mauvais.cookie);
@@ -108,6 +110,10 @@ cas("le bon mot de passe ouvre une session (adresse sans casse)",
 cas("le cookie est HttpOnly, Secure et SameSite=Strict",
   /HttpOnly/.test(lea.r.headers.get("Set-Cookie")) && /Secure/.test(lea.r.headers.get("Set-Cookie"))
   && /SameSite=Strict/.test(lea.r.headers.get("Set-Cookie")));
+const avecLea = (chemin) => worker.fetch(req(chemin, { headers: { Cookie: lea.cookie } }), env());
+cas("les scripts de app/ se gardent en revalidant, la page de la gestion jamais",
+  (await avecLea("/gestion/app/socle.js")).headers.get("Cache-Control") === "private, no-cache"
+  && (await avecLea("/gestion/")).headers.get("Cache-Control") === "private, no-store");
 const falsifie = lea.cookie.replace(/.$/, (c) => (c === "A" ? "B" : "A"));
 cas("un cookie falsifié est refusé",
   (await worker.fetch(req("/api/gestion/donnees", { headers: { Cookie: falsifie } }), env())).status === 401);
