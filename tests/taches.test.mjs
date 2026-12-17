@@ -184,7 +184,8 @@ cas("les crons du Worker sont ceux de wrangler.jsonc", [CRONS.nuitEte, CRONS.nui
   cas("le cron du taux relit la BCE et range le taux", lues.length === 1 && (await tauxDe(base)).EUR === 0.95);
 }
 {
-  // Une base sans import (export:shas absent) : rien, ni sauvegarde, ni taux, ni ligne de journal.
+  // Une base en bascule, avant l'import (export:shas absent, sans TAUX_SANS_IMPORT) : la sauvegarde part (elle
+  // n'écrit rien dans D1), le taux non, et le journal reste vide pour l'import.
   const base = await fauxD1();
   await preparer(base);
   const env = { ANNONCES: base, PHOTOS: fauxR2() };
@@ -193,7 +194,19 @@ cas("les crons du Worker sont ceux de wrangler.jsonc", [CRONS.nuitEte, CRONS.nui
   await tache("30 15 * * 1-5", new Date("2026-12-18T15:30:00Z"), env, async (url) => { lues.push(url); return new Response(xml("2026-12-18", "1.2", "0.95")); });
   const journal = (await base.prepare("SELECT COUNT(*) AS n FROM journal").first()).n;
   const shas = await base.prepare("SELECT valeur FROM etat WHERE cle = ?").bind(ETAT_SHAS).first();
-  cas("sans import, le Worker ne fait rien", env.PHOTOS.objets.size === 0 && lues.length === 0 && journal === 0 && shas === null);
+  cas("en bascule, sans import : la sauvegarde part, le taux non, le journal reste vide",
+    [...env.PHOTOS.objets.keys()].join() === "sauvegardes/annonces/2026-12-18.json" && lues.length === 0 && journal === 0 && shas === null);
+}
+{
+  // Un nouveau client : jamais d'import, TAUX_SANS_IMPORT posé par nouveau-client.mjs. La sauvegarde part, le taux aussi.
+  const base = await fauxD1();
+  for (const sql of SCHEMA) await base.prepare(sql).run();
+  const env = { ANNONCES: base, PHOTOS: fauxR2(), TAUX_SANS_IMPORT: "oui" };
+  const lues = [];
+  await tache("0 2 * * *", new Date("2026-12-18T02:00:00Z"), env);
+  await tache("30 15 * * 1-5", new Date("2026-12-18T15:30:00Z"), env, async (url) => { lues.push(url); return new Response(xml("2026-12-18", "1.2", "0.95")); });
+  cas("nouveau client sans import : la sauvegarde part, le taux aussi",
+    [...env.PHOTOS.objets.keys()].join() === "sauvegardes/annonces/2026-12-18.json" && lues.length === 1 && (await tauxDe(base))?.EUR === 0.95);
 }
 cas("un cron inconnu lève", await leve(() => tache("0 9 * * *", new Date("2026-12-18T09:00:00Z"), { ANNONCES: null, PHOTOS: null })));
 

@@ -15,8 +15,8 @@
 //      la part que lit le worker public (PUBLIC de gestion/modules.mjs) et RENDU=d1 ;
 //   5. le Worker des tâches, <préfixe>-taches (workers/taches/) : une copie de son modèle wrangler.jsonc, liée à la base
 //      des annonces (ANNONCES) et à l'espace des photos (PHOTOS), préparée dans un dossier temporaire avec le site.mjs
-//      du client, puis « wrangler deploy --config » ; en --bascule, affiché sans être lancé (décision 14.11). Relancer
-//      la commande le met à jour ;
+//      du client, puis « wrangler deploy --config » ; en --bascule, affiché sans être lancé (décision 14.11). --taches
+//      le met à jour ;
 //   6. par projet, les secrets demandés selon les modules allumés et la même règle, MAPBOX_TOKEN sur le projet d'un
 //      site qui a le drapeau mapbox (décision 13.3), puis les réglages facultatifs. Aucune valeur n'est écrite.
 //
@@ -27,12 +27,14 @@
 //   - sur un projet existant dont une liaison voulue (ANNONCES, RECHERCHES, COMPTEURS, PHOTOS, ALIX) pointe vers une
 //     autre ressource, ou dont ANNONCES_SOURCE ou RENDU, déjà posée, vaut autre chose que d1 en texte clair ;
 //   - sans --bascule, sur une base ou un espace des photos qui existe déjà sur le compte sans qu'un projet du client
-//     le lie : il est peut-être à quelqu'un d'autre ;
+//     le lie, ou sur un Worker <préfixe>-taches qui n'est pas lié à la base des annonces du client : il est peut-être à
+//     quelqu'un d'autre ;
 //   - sans --bascule, sur un projet existant déjà déployé dont RENDU ne vaut pas d1 : un client en service.
 //
 // --bascule ouvre un client déjà en service (Four Seasons, tâche 16) : elle crée ce qui manque, garde l'existant, pose
-// les liaisons et ne pose ni RENDU ni ANNONCES_SOURCE. Le Worker des tâches n'y est qu'affiché : déployé avant l'import,
-// il écrirait le taux dans la base, que l'import refuserait alors comme « déjà en service ».
+// les liaisons et ne pose ni RENDU ni ANNONCES_SOURCE. Le Worker des tâches n'y est qu'affiché : déployé avant l'import
+// avec la garde du taux levée, il écrirait le taux dans la base, que l'import refuserait alors comme « déjà en
+// service ». Il part après l'import, par --taches.
 //
 // --a-blanc affiche les commandes et les appels sans rien lancer, sans wrangler ni accès au compte : chaque création
 // y figure, même pour une ressource qui existe déjà. Un client marqué « exemple » ne s'ouvre qu'à blanc.
@@ -40,7 +42,12 @@
 // Pour de vrai : wrangler dans le PATH et connecté, CLOUDFLARE_API_TOKEN (Pages, D1, R2 et Workers en écriture) et
 // CLOUDFLARE_ACCOUNT_ID dans l'environnement. Voir docs/nouveau-client.md.
 //
-// Usage : node scripts/nouveau-client.mjs <cle> [--a-blanc] [--bascule]
+// --taches ne lance que l'étape 5 : l'identifiant de <préfixe>-annonces lu sur le compte (refusée si la base n'existe
+// pas), la copie du Worker des tâches, puis wrangler deploy. Ni création, ni schéma, ni liaison de projet. Elle met le
+// Worker à jour, et le déploie chez Four Seasons après l'import (tâche 16, étape 7). Sans --bascule, elle lève la garde
+// du taux (TAUX_SANS_IMPORT) : à ne lancer qu'après l'import chez un client en bascule.
+//
+// Usage : node scripts/nouveau-client.mjs <cle> [--a-blanc] [--bascule] [--taches]
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -48,7 +55,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { composer, lireClient, nomsDesRessources, valider } from "./site-config.mjs";
+import { composer, lireClient, nomsDesRessources, prefixeDe, valider } from "./site-config.mjs";
 import { MODULES, PUBLIC, SOCLE, allumes } from "../templates/myproperties/gestion/modules.mjs";
 import { SCHEMA } from "../templates/myproperties/gestion/annonces-d1.mjs";
 import { TABLES as SCHEMA_COMPTEURS } from "../templates/myproperties/gestion/compteurs.mjs";
@@ -71,18 +78,16 @@ const JAMAIS = ["ANNONCES_EXPORT_GIT"];
 /** Les ressources du client (nomsDesRessources de site-config.mjs). */
 export const ressourcesDe = (client) => nomsDesRessources(client);
 
-/** Le nom du Worker des tâches du client : <préfixe>-taches, le préfixe de nomsDesRessources (site-config.mjs). */
-export function nomDesTaches(client) {
-  const r = client?.ressources;
-  const prefixe = typeof r === "string" ? r : (r && typeof r === "object" && !Array.isArray(r) ? r.prefixe : undefined) ?? client?.cle;
-  return `${prefixe}-taches`;
-}
+/** Le nom du Worker des tâches du client : <préfixe>-taches (prefixeDe, site-config.mjs). */
+export const nomDesTaches = (client) => `${prefixeDe(client)}-taches`;
 
 /**
  * La configuration du Worker des tâches du client : le modèle workers/taches/wrangler.jsonc (ses lignes de commentaire
  * retirées), son nom, ANNONCES vers la base des annonces (idAnnonces : son identifiant) et PHOTOS vers l'espace des photos.
+ * Hors bascule, TAUX_SANS_IMPORT=oui : le taux n'attend pas un import que le client ne recevra jamais
+ * (workers/taches/index.mjs). En bascule, la variable manque et le taux attend l'import.
  */
-export function configurationDesTaches(client, idAnnonces) {
+export function configurationDesTaches(client, idAnnonces, { bascule = false } = {}) {
   const r = ressourcesDe(client);
   const modele = fs.readFileSync(path.join(TACHES, "wrangler.jsonc"), "utf8").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
   return {
@@ -90,6 +95,7 @@ export function configurationDesTaches(client, idAnnonces) {
     name: nomDesTaches(client),
     d1_databases: [{ binding: "ANNONCES", database_name: r.annonces, database_id: idAnnonces }],
     r2_buckets: [{ binding: "PHOTOS", bucket_name: r.photos }],
+    ...(bascule ? {} : { vars: { TAUX_SANS_IMPORT: "oui" } }),
   };
 }
 
@@ -281,7 +287,7 @@ export function ouvrir(client, options = {}) {
   return derouler(client, options);
 }
 
-async function derouler(client, { aBlanc = false, bascule = false, compte = "<compte>", wrangler, api, ecrire = console.log }) {
+async function derouler(client, { aBlanc = false, bascule = false, taches: seulesTaches = false, compte = "<compte>", wrangler, api, ecrire = console.log }) {
   const r = ressourcesDe(client);
   const bases = [r.annonces, r.recherches, r.compteurs];
   const plan = planDe(client);
@@ -299,7 +305,34 @@ async function derouler(client, { aBlanc = false, bascule = false, compte = "<co
     return (Array.isArray(trouvees) ? trouvees : []).find((b) => b.name === base)?.uuid ?? null;
   };
 
-  ecrire(`Client ${client.cle}${bascule ? ", en bascule" : ""}${aBlanc ? " (à blanc : rien n'est lancé)" : ""}`);
+  // L'étape 5 : le Worker des tâches, préparé dans un dossier temporaire, effacé ensuite. En bascule, sans --taches,
+  // affiché sans être lancé (décision 14.11) : il ne part qu'après l'import, par --taches.
+  const deployerTaches = async (idAnnonces, lancerVraiment) => {
+    const taches = configurationDesTaches(client, idAnnonces, { bascule });
+    ecrire(`Worker des tâches : ${taches.name}`);
+    ecrire(`wrangler.jsonc ${JSON.stringify(taches)}`);
+    if (aBlanc || !lancerVraiment) {
+      ecrire("wrangler deploy --config <dossier>/workers/taches/wrangler.jsonc");
+      if (!lancerVraiment) ecrire(`  non lancé en --bascule : après l'import, node scripts/nouveau-client.mjs ${client.cle} --taches`);
+      return;
+    }
+    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "nouveau-client-taches-"));
+    try {
+      await lancer(["deploy", "--config", preparerTaches(client, dossier, taches)]);
+    } finally {
+      fs.rmSync(dossier, { recursive: true, force: true });
+    }
+  };
+
+  ecrire(`Client ${client.cle}${bascule ? ", en bascule" : ""}${seulesTaches ? ", Worker des tâches seul" : ""}${aBlanc ? " (à blanc : rien n'est lancé)" : ""}`);
+
+  // --taches : l'étape 5 seule, sur la base des annonces déjà créée. Ni création, ni schéma, ni liaison de projet.
+  if (seulesTaches) {
+    const id = aBlanc ? `<id de ${r.annonces}>` : await idDe(r.annonces);
+    if (!id) throw new Error(`${r.annonces} : introuvable sur le compte, le client n'est pas ouvert. Rien n'est changé.`);
+    await deployerTaches(id, true);
+    return;
+  }
 
   // Ce qui existe, et les projets qui contredisent ce client : rien n'est créé si l'un d'eux le fait.
   const existe = { bases: {}, photos: false, projets: {} };
@@ -307,6 +340,7 @@ async function derouler(client, { aBlanc = false, bascule = false, compte = "<co
     for (const base of bases) existe.bases[base] = await idDe(base);
     existe.photos = (await lire(`/r2/buckets/${encodeURIComponent(r.photos)}`)) !== null;
     for (const projet of projets) existe.projets[projet] = await lire(`/pages/projects/${encodeURIComponent(projet)}`);
+    const worker = bascule ? null : await lire(`/workers/scripts/${encodeURIComponent(nomDesTaches(client))}/settings`);
     const refus = [];
     // Hors bascule, une base ou un espace des photos déjà là n'est gardé que si un projet du client le lie déjà (une
     // ouverture précédente) : sinon, il est peut-être à quelqu'un d'autre.
@@ -317,6 +351,11 @@ async function derouler(client, { aBlanc = false, bascule = false, compte = "<co
         if (existe.bases[base] && !lie("d1_databases", "id", existe.bases[base])) refus.push(`${base} : existe déjà sur le compte, sans projet du client qui la lie (--bascule)`);
       }
       if (existe.photos && !lie("r2_buckets", "name", r.photos)) refus.push(`${r.photos} : existe déjà sur le compte, sans projet du client qui le lie (--bascule)`);
+      // De même pour le Worker des tâches : gardé seulement s'il est lié à la base des annonces du client.
+      const id = existe.bases[r.annonces];
+      if (worker && !(id && (worker.bindings ?? []).some((l) => l?.type === "d1" && l.name === "ANNONCES" && (l.database_id ?? l.id) === id))) {
+        refus.push(`${nomDesTaches(client)} : Worker déjà sur le compte, sans liaison à ${r.annonces} (--bascule)`);
+      }
     }
     for (const { projet, ...voulu } of plan) {
       const p = existe.projets[projet];
@@ -379,22 +418,8 @@ async function derouler(client, { aBlanc = false, bascule = false, compte = "<co
     }
   }
 
-  // 5. Le Worker des tâches, préparé dans un dossier temporaire, effacé ensuite. En bascule, affiché sans être lancé
-  // (décision 14.11) : il ne part qu'après l'import, la commande relancée sans --bascule.
-  const taches = configurationDesTaches(client, ids[r.annonces]);
-  ecrire(`Worker des tâches : ${taches.name}`);
-  ecrire(`wrangler.jsonc ${JSON.stringify(taches)}`);
-  if (aBlanc || bascule) {
-    ecrire("wrangler deploy --config <dossier>/workers/taches/wrangler.jsonc");
-    if (bascule) ecrire("  non lancé en --bascule : après l'import, relancer la commande sans --bascule");
-  } else {
-    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "nouveau-client-taches-"));
-    try {
-      await lancer(["deploy", "--config", preparerTaches(client, dossier, taches)]);
-    } finally {
-      fs.rmSync(dossier, { recursive: true, force: true });
-    }
-  }
+  // 5. Le Worker des tâches.
+  await deployerTaches(ids[r.annonces], !bascule);
 
   // 6. Les secrets et les réglages facultatifs de chaque projet, jamais écrits.
   const lister = (titre, champ) => {
@@ -432,19 +457,20 @@ function vraieMarche() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const OPTIONS = ["--a-blanc", "--bascule"];
+  const OPTIONS = ["--a-blanc", "--bascule", "--taches"];
   const aBlanc = args.includes("--a-blanc");
   const bascule = args.includes("--bascule");
+  const taches = args.includes("--taches");
   const reste = args.filter((a) => !OPTIONS.includes(a));
   if (reste.length !== 1 || reste[0].startsWith("-")) {
-    console.error("usage : node scripts/nouveau-client.mjs <cle> [--a-blanc] [--bascule]");
+    console.error("usage : node scripts/nouveau-client.mjs <cle> [--a-blanc] [--bascule] [--taches]");
     process.exit(2);
   }
   try {
     const client = lireClient(reste[0]);
     // Un client d'exemple est refusé par ouvrir() avant qu'on demande le jeton.
     const marche = aBlanc || client.exemple === true ? {} : vraieMarche();
-    await ouvrir(client, { ...marche, dossier: reste[0], aBlanc, bascule });
+    await ouvrir(client, { ...marche, dossier: reste[0], aBlanc, bascule, taches });
   } catch (e) {
     console.error(`nouveau-client : ${e.message}`);
     process.exit(1);

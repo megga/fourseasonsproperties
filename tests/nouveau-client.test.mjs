@@ -70,7 +70,8 @@ cas("le Worker des tâches s'appelle exemple-taches, lié à exemple-annonces et
   return config?.name === "exemple-taches"
     && JSON.stringify(config.d1_databases) === '[{"binding":"ANNONCES","database_name":"exemple-annonces","database_id":"<id de exemple-annonces>"}]'
     && JSON.stringify(config.r2_buckets) === '[{"binding":"PHOTOS","bucket_name":"exemple-photos"}]'
-    && JSON.stringify(config.triggers.crons) === '["0 1 * * *","0 2 * * *","30 15 * * 1-5"]';
+    && JSON.stringify(config.triggers.crons) === '["0 1 * * *","0 2 * * *","30 15 * * 1-5"]'
+    && JSON.stringify(config.vars) === '{"TAUX_SANS_IMPORT":"oui"}';
 })());
 cas("un client marqué exemple ne s'ouvre qu'à blanc", echoue(() => execFileSync(process.execPath, [path.join(RACINE, "scripts", "nouveau-client.mjs"), "exemple"],
   { env: { PATH: "/usr/bin:/bin" }, stdio: "pipe" })));
@@ -109,8 +110,8 @@ cas("un client sans site : un seul projet <cle>-gestion", JSON.stringify(projets
 cas("un client dont un site a la gestion : pas de projet en plus", JSON.stringify(projetsDe(fsp)) === '["fsp-marbella","fsp-dubai","myproperties-preview"]');
 
 // La vraie marche, contre des faux.
-function compte({ bases = {}, seaux = [], projets = {} } = {}) {
-  const etat = { bases: { ...bases }, seaux: new Set(seaux), projets: structuredClone(projets), patchs: [], n: 0 };
+function compte({ bases = {}, seaux = [], projets = {}, workers = {} } = {}) {
+  const etat = { bases: { ...bases }, seaux: new Set(seaux), projets: structuredClone(projets), workers: structuredClone(workers), patchs: [], n: 0 };
   const commandes = [];
   const schemas = [];
   const deploiements = [];
@@ -127,7 +128,10 @@ function compte({ bases = {}, seaux = [], projets = {} } = {}) {
       // Ce qui part : la copie de la configuration, et le code avec le site.mjs du client, lus avant l'effacement.
       const racine = path.join(path.dirname(c), "..", "..");
       const lire = (...p) => (fs.existsSync(path.join(racine, ...p)) ? fs.readFileSync(path.join(racine, ...p), "utf8") : null);
-      deploiements.push({ config: JSON.parse(fs.readFileSync(c, "utf8")), dossier: racine, index: lire("workers", "taches", "index.mjs"),
+      const config = JSON.parse(fs.readFileSync(c, "utf8"));
+      // Le Worker existe ensuite sur le compte, avec ses liaisons D1 (forme de l'API des Workers).
+      etat.workers[config.name] = { bindings: (config.d1_databases || []).map((l) => ({ type: "d1", name: l.binding, database_id: l.database_id })) };
+      deploiements.push({ config, dossier: racine, index: lire("workers", "taches", "index.mjs"),
         sauvegarde: lire("templates", "myproperties", "gestion", "sauvegarde.mjs"), site: lire("templates", "myproperties", "site.mjs"),
         devises: lire("templates", "myproperties", "rendu", "devises.mjs"),
         // Le code se charge depuis la copie seule : chaque import s'y résout, et depot.mjs y lit le CLIENT du client.
@@ -148,6 +152,9 @@ function compte({ bases = {}, seaux = [], projets = {} } = {}) {
     }
     if (methode === "GET" && (m = /^\/accounts\/compte\/pages\/projects\/([a-z0-9-]+)$/.exec(chemin))) {
       return etat.projets[m[1]] ? { success: true, result: etat.projets[m[1]] } : { success: false, status: 404 };
+    }
+    if (methode === "GET" && (m = /^\/accounts\/compte\/workers\/scripts\/([a-z0-9-]+)\/settings$/.exec(chemin))) {
+      return etat.workers[m[1]] ? { success: true, result: etat.workers[m[1]] } : { success: false, status: 404 };
     }
     if (methode === "PATCH" && (m = /^\/accounts\/compte\/pages\/projects\/([a-z0-9-]+)$/.exec(chemin))) {
       etat.patchs.push({ projet: m[1], corps });
@@ -207,7 +214,8 @@ cas("sa configuration : essai-taches, ANNONCES vers l'identifiant de essai-annon
   taches.config.name === "essai-taches" && taches.config.main === "index.mjs"
   && JSON.stringify(taches.config.d1_databases) === JSON.stringify([{ binding: "ANNONCES", database_name: "essai-annonces", database_id: faux.etat.bases["essai-annonces"] }])
   && JSON.stringify(taches.config.r2_buckets) === '[{"binding":"PHOTOS","bucket_name":"essai-photos"}]'
-  && JSON.stringify(taches.config.triggers.crons) === '["0 1 * * *","0 2 * * *","30 15 * * 1-5"]');
+  && JSON.stringify(taches.config.triggers.crons) === '["0 1 * * *","0 2 * * *","30 15 * * 1-5"]'
+  && taches.config.vars?.TAUX_SANS_IMPORT === "oui");
 cas("le code part avec le site.mjs du client, sans rien de Four Seasons (décision 14.10)",
   taches.index === fs.readFileSync(path.join(RACINE, "workers", "taches", "index.mjs"), "utf8")
   && taches.sauvegarde !== null && taches.devises !== null && taches.charge === `function ${essai.sites.map((x) => x.cle).join()}`
@@ -322,10 +330,41 @@ cas("MAPBOX_TOKEN sur le projet du site qui a mapbox seulement", secretsListes("
 cas("--bascule : ni RENDU ni ANNONCES_SOURCE posées", enBascule.etat.patchs.length === 3 && enBascule.etat.patchs.every((p) => !p.corps.deployment_configs.production.env_vars));
 cas("--bascule : le Worker fsp-taches est affiché, pas lancé (décision 14.11)", enBascule.deploiements.length === 0
   && !enBascule.commandes.some((c) => c.startsWith("deploy"))
-  && lignesBascule.some((l) => l.startsWith("wrangler deploy --config ")) && lignesBascule.some((l) => /"name":"fsp-taches"/.test(l)));
+  && lignesBascule.some((l) => l.startsWith("wrangler deploy --config ")) && lignesBascule.some((l) => /"name":"fsp-taches"/.test(l))
+  && lignesBascule.some((l) => l.includes("--taches")) && !lignesBascule.some((l) => l.includes("TAUX_SANS_IMPORT")));
 cas("--bascule à blanc : le Worker fsp-taches, ANNONCES vers fsp-annonces, PHOTOS vers fourseasonsproperties-photos",
   /"name":"fsp-taches"/.test(bascule) && /"database_name":"fsp-annonces","database_id":"<id de fsp-annonces>"/.test(bascule)
   && /"binding":"PHOTOS","bucket_name":"fourseasonsproperties-photos"/.test(bascule));
+
+// Un Worker <préfixe>-taches déjà sur le compte, sans liaison à la base du client : la première ouverture s'arrête (M2).
+const workerAilleurs = compte({ workers: { "essai-taches": { bindings: [{ type: "d1", name: "ANNONCES", database_id: "uuid-autre" }] } } });
+cas("un Worker essai-taches déjà sur le compte, lié ailleurs, arrête tout, sans --bascule",
+  /essai-taches/.test((await refusDe(ouvrirEssai(workerAilleurs)))?.message ?? "") && rien(workerAilleurs));
+const workerNu = compte({ workers: { "essai-taches": { bindings: [] } } });
+cas("un Worker essai-taches sans liaison arrête tout aussi", (await refusDe(ouvrirEssai(workerNu))) !== null && rien(workerNu));
+cas("relancée, le Worker qu'elle a déployé ne l'arrête pas", faux.etat.workers["essai-taches"]?.bindings?.[0]?.database_id === faux.etat.bases["essai-annonces"]
+  && (await refusDe(ouvrirEssai(faux))) === null);
+
+// --taches : l'étape du Worker seule (I2).
+const tachesABlanc = aBlanc("exemple", "--taches");
+cas("--taches à blanc : la configuration et la commande du Worker, rien d'autre",
+  /^wrangler deploy --config \S+wrangler\.jsonc$/m.test(tachesABlanc) && /"name":"exemple-taches"/.test(tachesABlanc)
+  && /"database_id":"<id de exemple-annonces>"/.test(tachesABlanc) && /"TAUX_SANS_IMPORT":"oui"/.test(tachesABlanc)
+  && !/d1 create|r2 bucket|pages project|d1 execute|PATCH|Secrets à poser/.test(tachesABlanc));
+const seul = compte({ bases: { "essai-annonces": "uuid-seul" } });
+await ouvrirEssai(seul, { taches: true });
+cas("--taches : seulement wrangler deploy --config, ni création, ni schéma, ni PATCH",
+  seul.commandes.length === 1 && seul.commandes[0].startsWith("deploy --config ") && seul.etat.patchs.length === 0 && seul.schemas.length === 0);
+cas("--taches : ANNONCES lue sur le compte, la garde du taux levée",
+  seul.deploiements[0].config.d1_databases[0].database_id === "uuid-seul" && seul.deploiements[0].config.vars?.TAUX_SANS_IMPORT === "oui"
+  && !fs.existsSync(seul.deploiements[0].dossier));
+const sansBase = compte();
+cas("--taches : refusée sans la base des annonces sur le compte", /essai-annonces/.test((await refusDe(ouvrirEssai(sansBase, { taches: true })))?.message ?? "") && rien(sansBase));
+const fspTaches = fspCompte();
+fspTaches.etat.bases["fsp-annonces"] = "uuid-fsp-annonces";
+await ouvrir(fsp, { dossier: "fourseasons", taches: true, bascule: true, compte: "compte", wrangler: fspTaches.wrangler, api: fspTaches.api, ecrire: () => {} });
+cas("--taches --bascule : le Worker part, la garde du taux reste (sans TAUX_SANS_IMPORT)", fspTaches.commandes.length === 1
+  && fspTaches.deploiements[0].config.name === "fsp-taches" && !("vars" in fspTaches.deploiements[0].config) && fspTaches.etat.patchs.length === 0);
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {

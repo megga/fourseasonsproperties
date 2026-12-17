@@ -43,8 +43,15 @@ const MESURE = /^G-[A-Z0-9]{4,20}$/;
 export function nomsDesRessources(client) {
   const r = client?.ressources;
   const objet = r && typeof r === "object" && !Array.isArray(r) ? r : {};
-  const prefixe = typeof r === "string" ? r : objet.prefixe ?? client?.cle;
+  const prefixe = prefixeDe(client);
   return Object.fromEntries(ROLES.map((role) => [role, objet[role] ?? `${prefixe}-${role}`]));
+}
+
+/** Le préfixe des ressources du client : « ressources » quand c'est un texte, sinon son « prefixe », sinon la clé. */
+export function prefixeDe(client) {
+  const r = client?.ressources;
+  const objet = r && typeof r === "object" && !Array.isArray(r) ? r : {};
+  return typeof r === "string" ? r : objet.prefixe ?? client?.cle;
 }
 
 /** Le fichier du client, lu tel quel. */
