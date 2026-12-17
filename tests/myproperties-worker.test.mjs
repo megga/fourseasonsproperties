@@ -997,7 +997,8 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
   const vide = await isolatNeuf();
   const sansListe = await site("/property/" + S, { ...enPanne(), w: vide });
   vrai("aucune liste connue : une fiche sans copie rend 503, sans la page « Accès non configuré »", sansListe.status === 503 && (await sansListe.text()) === "");
-  vrai("…une fiche avec sa copie est servie", (await site("/property/" + PUBLIQUE, { ...enPanne(), w: vide })).status === 200);
+  const avecCopie = await site("/property/" + PUBLIQUE, { ...enPanne(), w: vide });
+  vrai("…une fiche avec sa copie aussi, sans la copie", avecCopie.status === 503 && (await avecCopie.text()) === "" && avecCopie.headers.get("Cache-Control") === "no-store");
   vrai("…un mandat du bloc garde sa porte", (await site(FICHE, { ...enPanne(), w: vide })).status !== 200);
 
   // I1 : un bien privé ouvert, puis masqué ou supprimé dans D1 (liste relue), puis D1 en panne.
@@ -1017,30 +1018,64 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
   // La liste redevient celle de la base saine.
   await site("/property/" + S, { RENDU: "d1" });
 
-  // Une fiche privée ne sort que par la porte de son bien. Un isolat neuf, aucune liste des biens privés lisible (D1
-  // refuse les résumés, rien dans le cache), mais D1 répond au rendu : la fiche privée de S se fabriquerait.
-  const sansResumes = (db) => ({ prepare: (sql) => { if (/^SELECT resume FROM/.test(sql)) throw new Error("résumés illisibles"); return db.prepare(sql); }, batch: (lot) => db.batch(lot) });
+  // Aucune liste des biens privés connue (Julien, 17.12.2026 : 503 tant qu'aucune liste n'est connue). Un isolat neuf,
+  // rien dans le cache, et un D1 qui refuse les résumés de Dubaï, que la liste lit avec ceux des autres sites : le rendu
+  // de Genève, lui, répond (l'accueil, la fiche de S, privée dans cette base).
+  const sansDubai = (db) => ({
+    prepare: (sql) => {
+      const requete = db.prepare(sql);
+      if (!/^SELECT resume FROM/.test(sql)) return requete;
+      return { bind: (cle, ...reste) => { if (cle === "dubai") throw new Error("résumés de Dubaï illisibles"); return requete.bind(cle, ...reste); } };
+    },
+    batch: (lot) => db.batch(lot),
+  });
   const nomsDesPhotos = trouver(JSON.parse(donneeD1()), S).photos.map((p) => p[0]);
+  const PHOTO_PUBLIQUE = `/images/${trouver(JSON.parse(donneeD1()), PUBLIQUE).photos[0][0]}`;
   {
     table.clear();
     const neufSansListe = await isolatNeuf();
-    const listeIllisible = { RENDU: "d1", db: sansResumes(prive.db) };
-    const r = await site("/property/" + S, { ...listeIllisible, w: neufSansListe });
+    const listeIllisible = { RENDU: "d1", db: sansDubai(prive.db), w: neufSansListe };
+    const vide503 = async (r) => r.status === 503 && (await r.text()) === "" && r.headers.get("Cache-Control") === "no-store";
+    const r = await site("/property/" + S, listeIllisible);
     const corps = await r.text();
-    vrai("liste des privés illisible : la fiche privée rend 503, sans la page", r.status === 503 && corps === ""
-      && !canonique(corps, S) && !nomsDesPhotos.some((n) => corps.includes(n)));
-    vrai("…en anglais aussi", (await site("/en/property/" + S, { ...listeIllisible, w: neufSansListe })).status === 503);
-    vrai("…ni sous /property/x.html", (await site(`/property/${S}.html`, { ...listeIllisible, w: neufSansListe })).status === 503);
+    vrai("liste des privés inconnue : la fiche privée rend 503, sans la page ni ses photos", r.status === 503 && corps === ""
+      && r.headers.get("Cache-Control") === "no-store" && !canonique(corps, S) && !nomsDesPhotos.some((n) => corps.includes(n)));
+    vrai("…en anglais aussi", await vide503(await site("/en/property/" + S, listeIllisible)));
+    vrai("…ni sous /property/x.html", await vide503(await site(`/property/${S}.html`, listeIllisible)));
     vrai("…ni copie gardée, ni marque interne qui sorte", !dernierDe(S) && r.headers.get("x-rendu-prive") === null);
     vrai("…le cookie du bien n'y change rien : sa porte n'est pas reconnue",
-      (await site("/property/" + S, { ...listeIllisible, w: neufSansListe, cookie: `${COOKIE_SITE}; ${cookiePrive}` })).status === 503);
-    const publique = await site("/property/" + PUBLIQUE, { ...listeIllisible, w: neufSansListe });
-    vrai("…une fiche publique n'est pas touchée", publique.status === 200 && canonique(await publique.text(), PUBLIQUE) && publique.headers.get("x-rendu-prive") === null);
-    // La liste relue : le mot de passe du bien ouvre sa fiche, par sa porte.
+      await vide503(await site("/property/" + S, { ...listeIllisible, cookie: `${COOKIE_SITE}; ${cookiePrive}` })));
+    vrai("…une fiche publique rend 503", await vide503(await site("/property/" + PUBLIQUE, listeIllisible)));
+    let fichiers503 = true;
+    for (const c of [...lienDe(S).slice(1), PHOTO_PUBLIQUE]) if (!(await vide503(await site(c, listeIllisible)))) fichiers503 = false;
+    vrai("…une photo, un document et une vidéo d'un bien rendent 503", fichiers503);
+    const accueil = await site("/", listeIllisible);
+    vrai("…l'accueil sort normalement", accueil.status === 200 && (await accueil.text()).includes(`href="property/${PUBLIQUE}"`));
+    vrai("…un bien de BIENS_PROTEGES garde sa porte (401 sans son mot de passe)",
+      (await site(FICHE, { ...listeIllisible, variables: { MYPROPERTIES_OFFMARKET_ESSAI: MOT_DE_PASSE } })).status === 401);
+    vrai("…le mot de passe d'un bien ne s'essaie pas, 503",
+      await vide503(await neufSansListe.fetch(connexion({ pass: "mot-prive", path: "/property/" + S }), { ...environnement({ ...PRIVE, MYPROPERTIES_ACCES: MOT_DE_PASSE_SITE }), RENDU: "d1", ANNONCES: sansDubai(prive.db) })));
+    // Une liste connue : la fiche publique sort ; ensuite, même D1 en échec, l'union de la liste gardée.
+    const publique = await site("/property/" + PUBLIQUE, { ...prive, w: neufSansListe });
+    vrai("dès qu'une liste est connue, la fiche publique sort", publique.status === 200 && canonique(await publique.text(), PUBLIQUE)
+      && publique.headers.get("x-rendu-prive") === null);
+    vrai("…et reste servie avec la liste gardée, D1 de nouveau en échec", (await site("/property/" + PUBLIQUE, listeIllisible)).status === 200
+      && (await site("/property/" + S, listeIllisible)).status === 401);
+    // Le mot de passe du bien ouvre sa fiche, par sa porte.
     const parSaPorte = await site("/property/" + S, { ...prive, w: neufSansListe, cookie: cookiePrive });
     vrai("…avec le mot de passe du bien, par sa porte, la page sort", parSaPorte.status === 200 && canonique(await parSaPorte.text(), S)
       && parSaPorte.headers.get("Cache-Control") === "private, no-store" && parSaPorte.headers.get("x-rendu-prive") === null);
-    await site("/property/" + S, { RENDU: "d1", w: neufSansListe });
+  }
+  {
+    // Une liste connue mais en retard (S public quand elle a été lue, privé depuis dans D1, qui refuse les résumés) :
+    // la fiche de S se fabrique privée, et seule la porte de son bien la sert.
+    table.clear();
+    const enRetard = await isolatNeuf();
+    vrai("liste en retard : lue quand S était public", (await site("/property/" + PUBLIQUE, { RENDU: "d1", w: enRetard })).status === 200);
+    const r = await site("/property/" + S, { RENDU: "d1", db: sansDubai(prive.db), w: enRetard });
+    const corps = await r.text();
+    vrai("…S passé privé : sa fiche rend 503 hors de sa porte, sans la page", r.status === 503 && corps === "" && !canonique(corps, S)
+      && r.headers.get("x-rendu-prive") === null && !dernierDe(S));
   }
 
   delete globalThis.caches;
