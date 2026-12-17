@@ -4,17 +4,20 @@
 // prix, ou laisse un courtier réécrire l'annonce d'un autre. Ces cas passent
 // par le worker entier, avec une fausse API GitHub en mémoire.
 //
-// Usage : node tests/gestion.test.mjs
+// Usage : node tests/gestion.test.mjs, puis SOURCE=d1 node tests/gestion.test.mjs
+// (les mêmes cas sur la donnée dans D1, et ceux propres à D1).
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+// La source de la donnée : « git » (le dépôt, par l'API GitHub) ou « d1 ».
+const SOURCE = process.env.SOURCE === "d1" ? "d1" : "git";
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.join(ICI, "..", "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash, formaterPrix, periodeDe } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { fauxGithub: fauxGithubCommun, donneesDeTest, fauxGemini } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxGithub: fauxGithubCommun, donneesDeTest, fauxGemini, liaisonsD1 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const DONNEES = donneesDeTest(path.join(ICI, ".."));
 const MDP = "mot-de-passe-de-test";
@@ -28,7 +31,7 @@ const SECRET = "s".repeat(40);
 // Une fausse API GitHub, partagée avec tests/gestion-annonces.test.mjs.
 const RACINE = path.join(ICI, "..");
 const fauxGithub = (options) => {
-  const etat = fauxGithubCommun(RACINE, options);
+  const etat = fauxGithubCommun(RACINE, { source: SOURCE, ...options });
   Object.defineProperty(etat, "contenu", { get: () => etat.fichiers["config/myproperties-objets.json"] });
   return etat;
 };
@@ -39,6 +42,7 @@ function env(extra = {}) {
     GESTION_SECRET: SECRET,
     GESTION_GITHUB_TOKEN: "jeton",
     GEMINI_API_KEY: "g".repeat(30),
+    ...liaisonsD1(),
     ...extra,
     ASSETS: { fetch: (r) => new Response(`CONTENU:${new URL(r.url).pathname}`) },
   };
@@ -426,16 +430,294 @@ cas("un loyer à la semaine le reste quand son montant change",
 console.log("\n— dépôt —");
 cas("la donnée se lit par son blob, au-delà du mégaoctet de l'API contents",
   DONNEES.length > 1024 * 1024 && (fauxGithub(), (await donnees(lea.cookie)).annonces.length === JSON.parse(DONNEES).annonces.length));
-gh = fauxGithub({ bouger: 2 });
-d = await donnees(lea.cookie);
-r = await modifier(lea.cookie, deLea.slug, d.sha, { titre: "Malgré le déploiement" });
-cas("la branche qui bouge (pages recommitées) n'empêche pas l'enregistrement",
-  r.status === 200 && gh.refus === 2 && JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug).titre === "Malgré le déploiement");
-cas("le commit part du dernier commit de la branche", gh.commits[0].parents[0] === "deploiement-2");
-gh = fauxGithub({ bouger: 5 });
-d = await donnees(lea.cookie);
-cas("une branche qui ne cesse de bouger finit en 409, sans rien écrire",
-  (await modifier(lea.cookie, deLea.slug, d.sha, { titre: "X" })).status === 409 && gh.commits.length === 0);
+if (SOURCE === "git") {
+  // Propres à Git : la branche que le déploiement fait bouger. En D1, les mêmes `bouger` servent à l'export, plus bas.
+  gh = fauxGithub({ bouger: 2 });
+  d = await donnees(lea.cookie);
+  r = await modifier(lea.cookie, deLea.slug, d.sha, { titre: "Malgré le déploiement" });
+  cas("la branche qui bouge (pages recommitées) n'empêche pas l'enregistrement",
+    r.status === 200 && gh.refus === 2 && JSON.parse(gh.contenu).annonces.find((a) => a.slug === deLea.slug).titre === "Malgré le déploiement");
+  cas("le commit part du dernier commit de la branche", gh.commits[0].parents[0] === "deploiement-2");
+  gh = fauxGithub({ bouger: 5 });
+  d = await donnees(lea.cookie);
+  cas("une branche qui ne cesse de bouger finit en 409, sans rien écrire",
+    (await modifier(lea.cookie, deLea.slug, d.sha, { titre: "X" })).status === 409 && gh.commits.length === 0);
+}
+
+// ── D1 ─────────────────────────────────────────────────────────
+if (SOURCE === "d1") {
+  console.log("\n— D1 —");
+  const { lire, modifierDepot, exporterVersGit, versJson, CHEMIN_DONNEES, CHEMINS_D1, SITES, ETAT_ECHEC, ETAT_VERSION } = await import(pathToFileURL(path.join(SITE, "gestion", "depot.mjs")));
+  const { lireD1 } = await import(pathToFileURL(path.join(SITE, "gestion", "annonces-d1.mjs")));
+  const { fauxD1, BIEN_ESSAI } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+  // Ce qui part après la réponse (l'export vers Git) : gardé, pour que le test l'attende.
+  const fond = () => ({ promesses: [], waitUntil(p) { this.promesses.push(p); } });
+  const ORIGINE = "https://gestion.fourseasonsproperties.ch";
+  const poster = (chemin, cookie, e = env(), ctx = fond()) => worker.fetch(req(chemin, { method: "POST", headers: { Cookie: cookie, Origin: ORIGINE } }), e, ctx);
+  const enregistrer = (cookie, sha, champs, e = env(), ctx = fond()) => worker.fetch(req("/api/gestion/annonces/" + deLea.slug, {
+    method: "PUT", headers: { Cookie: cookie, "Content-Type": "application/json", Origin: ORIGINE }, body: JSON.stringify({ sha, champs }),
+  }), e, ctx);
+  // L'appel à GitHub de la gestion, réduit à ce que la fausse API lit.
+  const githubDeTest = async (_config, methode, chemin, corps) => {
+    const rep = await fetch(`https://api.github.com/repos/megga/fourseasonsproperties/${chemin}`, { method: methode, body: corps ? JSON.stringify(corps) : undefined });
+    return { ok: rep.ok, status: rep.status, corps: await rep.json() };
+  };
+  const etatDe = async (cle) => (await gh.db.prepare("SELECT valeur FROM etat WHERE cle = ?").bind(cle).first())?.valeur ?? null;
+  // La base entière, version comprise : pour dire qu'un refus n'a rien écrit.
+  const instantane = async () => { const l = await lireD1(gh.db, CHEMINS_D1); return JSON.stringify([l.tete, l.textes]); };
+  const annonceD1 = (slug = deLea.slug) => gh.donnees().annonces.find((a) => a.slug === slug);
+
+  // L'import, comme à la bascule : la gestion lit encore Git, la base est liée.
+  const enGit = () => env({ ANNONCES_SOURCE: "git" });
+  gh = fauxGithub();
+  r = await poster("/api/gestion/annonces/importer", greg.cookie, enGit());
+  let corps = await r.json();
+  cas("importer rend l'identité", r.status === 200 && corps.identique === true && corps.annonces === JSON.parse(DONNEES).annonces.length);
+  cas("un non-administrateur ne peut pas importer", (await poster("/api/gestion/annonces/importer", lea.cookie, enGit())).status === 403);
+  cas("un non-administrateur ne peut pas exporter", (await poster("/api/gestion/export", lea.cookie)).status === 403);
+  {
+    const vide = await fauxD1();
+    // Comme à la bascule : la gestion lit encore Git, la base est liée et vide.
+    r = await poster("/api/gestion/annonces/importer", greg.cookie, env({ ANNONCES: vide, ANNONCES_SOURCE: "git" }));
+    corps = await r.json();
+    const relu = await lireD1(vide, CHEMINS_D1);
+    cas("en source git, l'import prépare une base vide, et elle rend chaque fichier de Git à l'octet près",
+      r.status === 200 && corps.identique === true && CHEMINS_D1.every((c) => relu.textes[c] === gh.git.fichiers[c]));
+  }
+  {
+    // Un fichier que D1 ne rendrait pas tel quel (le JSON sur une ligne) : l'import le dit.
+    gh = fauxGithub();
+    gh.git.poser(CHEMIN_DONNEES, JSON.stringify(JSON.parse(DONNEES)) + "\n");
+    r = await poster("/api/gestion/annonces/importer", greg.cookie, enGit());
+    corps = await r.json();
+    cas("un fichier qui ne revient pas à l'identique : 500, avec son chemin", r.status === 500 && corps.chemin === CHEMIN_DONNEES && corps.identique === false);
+  }
+
+  // Les refus : Alix, et chaque route hors de sa source
+  {
+    gh = fauxGithub();
+    const CLE = "k".repeat(40);
+    const eAlix = env({ GESTION_ALIX_CLE: CLE, GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch" });
+    const parAlix = (chemin) => worker.fetch(req(chemin, { method: "POST", headers: { Authorization: `Bearer ${CLE}`, "X-Gestion-Compte": "gl@fourseasonsgroup.ch" } }), eAlix, fond());
+    const commitsGit = gh.git.commits.length;
+    const textesAvant = (await lireD1(gh.db, CHEMINS_D1)).textes;
+    r = await parAlix("/api/gestion/annonces/importer");
+    const r2 = await parAlix("/api/gestion/export");
+    cas("Alix, même au nom d'un administrateur, ne peut ni importer ni exporter",
+      r.status === 403 && r2.status === 403 && (await r.json()).erreur === "Réservé à l'administrateur de l'agence." && gh.git.commits.length === commitsGit);
+
+    await gh.ecrireAilleurs((donnees) => { donnees.annonces[0].accroche = "Pas encore dans Git"; });
+    const avantImport = await lireD1(gh.db, CHEMINS_D1);
+    r = await poster("/api/gestion/annonces/importer", greg.cookie);
+    const apresImport = await lireD1(gh.db, CHEMINS_D1);
+    cas("en source d1, l'import est refusé (409) et la base reste à l'octet près",
+      r.status === 409 && avantImport.tete === apresImport.tete && CHEMINS_D1.every((c) => apresImport.textes[c] === avantImport.textes[c])
+      && CHEMINS_D1.some((c) => avantImport.textes[c] !== textesAvant[c]));
+
+    const gitAvant = { ...gh.git.fichiers };
+    const appelsAvant = gh.git.appels;
+    r = await poster("/api/gestion/export", greg.cookie, env({ ANNONCES_SOURCE: "git", ANNONCES: gh.db }));
+    const exportGit = await exporterVersGit({ source: "git", db: gh.db, branche: "main" }, githubDeTest);
+    cas("en source git, l'export est refusé (409), sans appel à GitHub ni commit, Git à l'octet près",
+      r.status === 409 && exportGit.ok === false && gh.git.appels === appelsAvant && gh.git.commits.length === commitsGit
+      && Object.keys(gitAvant).length === Object.keys(gh.git.fichiers).length && Object.keys(gitAvant).every((c) => gh.git.fichiers[c] === gitAvant[c]));
+  }
+
+  // ANNONCES_SOURCE : absente, vide, « git » ou « d1 », rien d'autre
+  {
+    gh = fauxGithub();
+    const statut = async (valeur) => (await worker.fetch(req("/api/gestion/donnees", { headers: { Cookie: lea.cookie } }), env({ ANNONCES_SOURCE: valeur }))).status;
+    cas("ANNONCES_SOURCE « D1 » ou « d1 » suivi d'une espace : 503 ; vide : la gestion répond",
+      (await statut("D1")) === 503 && (await statut("d1 ")) === 503 && (await statut("dl")) === 503 && (await statut("")) === 200);
+  }
+
+  // Le réimport d'une base en service : seulement avec sa version courante
+  {
+    gh = fauxGithub();
+    d = await donnees(lea.cookie);
+    await enregistrer(lea.cookie, d.sha, { titre: "Déjà en service" });
+    const version = (await lireD1(gh.db, [CHEMIN_DONNEES])).tete.slice(1);
+    const avant = await instantane();
+    r = await poster("/api/gestion/annonces/importer", greg.cookie, enGit());
+    const sansConfirmation = r.status === 409 && (await r.json()).version === version && (await instantane()) === avant;
+    r = await poster("/api/gestion/annonces/importer?ecraser=" + (Number(version) - 1), greg.cookie, enGit());
+    const fausse = r.status === 409 && (await instantane()) === avant;
+    cas("une base qui a un journal : sans confirmation, ou avec une autre version, 409 et la base à l'octet près, version comprise",
+      sansConfirmation && fausse && annonceD1().titre === "Déjà en service");
+    r = await poster("/api/gestion/annonces/importer?ecraser=" + version, greg.cookie, enGit());
+    cas("avec la version courante en confirmation, l'import passe et rend Git",
+      r.status === 200 && (await r.json()).identique === true && annonceD1().titre === deLea.titre);
+  }
+
+  // Un fichier changé dans Git depuis l'import : l'export ne l'écrase pas
+  {
+    gh = fauxGithub();
+    r = await poster("/api/gestion/annonces/importer", greg.cookie, enGit());
+    const importe = r.status === 200;
+    const chassis = "config/myproperties-chassis.json";
+    gh.git.poser(chassis, gh.git.fichiers[chassis] + "\n");
+    const gitAvant = { ...gh.git.fichiers };
+    d = await donnees(lea.cookie);
+    const ctx = fond();
+    const notes = [];
+    const erreurOrigine = console.error;
+    console.error = (...m) => notes.push(m.join(" "));
+    try {
+      r = await enregistrer(lea.cookie, d.sha, { titre: "Écrit malgré Git" }, env({ ANNONCES_EXPORT_GIT: "1" }), ctx);
+      const [export_] = await Promise.all(ctx.promesses);
+      const echec = JSON.parse((await etatDe(ETAT_ECHEC)) ?? "{}");
+      cas("un fichier changé dans Git depuis l'import : aucun commit, Git intact, l'échec noté avec son chemin, l'annonce écrite dans D1",
+        importe && r.status === 200 && export_.ok === false && gh.git.commits.length === 0
+        && Object.keys(gitAvant).every((c) => gh.git.fichiers[c] === gitAvant[c])
+        && echec.raison === "fichier-change" && echec.chemin === chassis && notes.some((n) => n.includes(chassis))
+        && annonceD1().titre === "Écrit malgré Git");
+    } finally {
+      console.error = erreurOrigine;
+    }
+  }
+
+  // Le sha et l'attendu
+  gh = fauxGithub();
+  d = await donnees(lea.cookie);
+  cas("le sha de la donnée est « d » suivi de la version de la base", /^d\d+$/.test(d.sha));
+  r = await enregistrer(lea.cookie, d.sha, { titre: "Premier passage" });
+  const apres = (await r.json()).sha;
+  const commitsAvant = gh.commits.length;
+  const texteAvant = gh.fichiers[CHEMIN_DONNEES];
+  r = await enregistrer(lea.cookie, d.sha, { titre: "Sur une version périmée" });
+  cas("attendu périmé : 409, rien d'écrit",
+    r.status === 409 && apres !== d.sha && gh.fichiers[CHEMIN_DONNEES] === texteAvant && gh.commits.length === commitsAvant);
+
+  // L'export
+  gh = fauxGithub();
+  d = await donnees(lea.cookie);
+  let ctx = fond();
+  r = await enregistrer(lea.cookie, d.sha, { titre: "Sans export" }, env(), ctx);
+  await Promise.all(ctx.promesses);
+  cas("sans l'export, aucun commit", r.status === 200 && gh.git.commits.length === 0 && gh.commits.length === 1);
+  ctx = fond();
+  d = await donnees(lea.cookie);
+  r = await enregistrer(lea.cookie, d.sha, { titre: "Avec export" }, env({ ANNONCES_EXPORT_GIT: "1" }), ctx);
+  const shaExport = (await r.json()).sha;
+  await Promise.all(ctx.promesses);
+  cas("avec l'export, chaque enregistrement commite l'état complet",
+    r.status === 200 && gh.git.commits.length === 1 && gh.git.commits[0].message === `Export D1 (version ${shaExport.slice(1)})`
+    && CHEMINS_D1.every((c) => gh.git.fichiers[c] === gh.fichiers[c]) && JSON.parse(gh.git.fichiers[CHEMIN_DONNEES]).annonces.find((a) => a.slug === deLea.slug).titre === "Avec export");
+  r = await poster("/api/gestion/export", greg.cookie);
+  cas("l'export à la demande répond {ok} et commite", r.status === 200 && (await r.json()).ok === true && gh.git.commits.length === 2);
+
+  gh = fauxGithub({ bouger: 2 });
+  d = await donnees(lea.cookie);
+  ctx = fond();
+  r = await enregistrer(lea.cookie, d.sha, { titre: "Export malgré le déploiement" }, env({ ANNONCES_EXPORT_GIT: "1" }), ctx);
+  await Promise.all(ctx.promesses);
+  cas("la branche qui bouge deux fois : l'export repart de la nouvelle tête et arrive",
+    r.status === 200 && gh.git.refus === 2 && gh.git.commits.length === 1 && gh.git.commits[0].parents[0] === "deploiement-2"
+    && JSON.parse(gh.git.fichiers[CHEMIN_DONNEES]).annonces.find((a) => a.slug === deLea.slug).titre === "Export malgré le déploiement");
+
+  gh = fauxGithub({ bouger: 5 });
+  d = await donnees(lea.cookie);
+  ctx = fond();
+  const notes = [];
+  const erreurOrigine = console.error;
+  console.error = (...m) => notes.push(m.join(" "));
+  try {
+    r = await enregistrer(lea.cookie, d.sha, { titre: "Écrit, pas exporté" }, env({ ANNONCES_EXPORT_GIT: "1" }), ctx);
+    const sha = (await r.json()).sha;
+    const [export_] = await Promise.all(ctx.promesses);
+    cas("une branche qui ne cesse de bouger : l'export échoue, l'écriture D1 reste, l'échec est noté avec sa version",
+      r.status === 200 && export_.ok === false && gh.git.commits.length === 0 && annonceD1().titre === "Écrit, pas exporté"
+      && notes.some((n) => n.includes(`version ${sha.slice(1)}`)));
+    const echec = JSON.parse((await etatDe(ETAT_ECHEC)) ?? "{}");
+    cas("l'échec laisse sa trace dans etat : la version, la raison",
+      echec.version === sha.slice(1) && echec.raison === "conflit" && !("chemin" in echec) && (await etatDe(ETAT_VERSION)) === null);
+    // La branche a déjà refusé trois fois sur cinq : l'export à la demande passe au troisième essai.
+    r = await poster("/api/gestion/export", greg.cookie);
+    cas("un export réussi ensuite range la version exportée et efface l'échec",
+      r.status === 200 && (await r.json()).ok === true && (await etatDe(ETAT_ECHEC)) === null && (await etatDe(ETAT_VERSION)) === sha.slice(1)
+      && gh.git.commits.length === 1);
+  } finally {
+    console.error = erreurOrigine;
+  }
+
+  // L'export sans `attendre` (le cadenas du site) : attendu avant que modifierDepot rende.
+  // Et une écriture sans changement : pas d'export.
+  {
+    gh = fauxGithub();
+    const avecExport = { source: "d1", db: gh.db, sites: SITES, exportGit: true, branche: "main" };
+    r = await modifierDepot(avecExport, githubDeTest, { modifier: async (textes) => {
+      const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+      donnees.annonces.find((a) => a.slug === deLea.slug).titre = "Par le cadenas";
+      return { fichiers: { [CHEMIN_DONNEES]: versJson(donnees) }, message: "Cadenas", auteur: { name: "Ici" } };
+    } });
+    cas("sans attendre fourni, l'export est fait quand modifierDepot rend",
+      r.statut === 200 && gh.git.commits.length === 1 && JSON.parse(gh.git.fichiers[CHEMIN_DONNEES]).annonces.find((a) => a.slug === deLea.slug).titre === "Par le cadenas");
+    const exports = [];
+    const tete = (await lire(avecExport, null)).tete;
+    r = await modifierDepot({ ...avecExport, attendre: (p) => exports.push(p) }, githubDeTest, { modifier: async (textes) => ({ fichiers: { [CHEMIN_DONNEES]: textes[CHEMIN_DONNEES] }, message: "Rien", auteur: { name: "Ici" } }) });
+    cas("une écriture sans changement : 200, la version ne bouge pas, aucun export",
+      r.statut === 200 && r.sha === tete && exports.length === 0 && gh.git.commits.length === 1 && gh.commits.length === 1);
+  }
+
+  // Deux écritures au même instant (Alix et Grégory), par modifierDepot, sans attendu
+  const config = { source: "d1", db: null, sites: SITES, exportGit: false };
+  const changerTitre = (titre, compte) => async (textes) => {
+    compte.n++;
+    const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+    donnees.annonces.find((a) => a.slug === deLea.slug).titre = titre;
+    return { fichiers: { [CHEMIN_DONNEES]: versJson(donnees) }, message: "Ici", auteur: { name: "Ici" } };
+  };
+
+  gh = fauxGithub();
+  config.db = gh.db;
+  let compte = { n: 0 };
+  gh.concurrente = async () => {
+    gh.concurrente = null;
+    await gh.ecrireAilleurs((donnees) => { donnees.annonces.find((a) => a.slug === deLea.slug).accroche = "Accroche d'ailleurs"; });
+  };
+  r = await modifierDepot(config, null, { modifier: changerTitre("Titre d'ici", compte) });
+  cas("une écriture concurrente sur la même annonce : rejouée sur l'état neuf, sans écraser l'autre",
+    r.statut === 200 && compte.n === 2 && annonceD1().titre === "Titre d'ici" && annonceD1().accroche === "Accroche d'ailleurs"
+    && gh.commits.map((c) => c.author.name).join() === "Ailleurs,Ici" && r.sha === (await lire(config, null)).shas[CHEMIN_DONNEES]);
+
+  gh = fauxGithub();
+  config.db = gh.db;
+  compte = { n: 0 };
+  const autre = gh.donnees().annonces.find((a) => a.slug !== deLea.slug && a.slug !== BIEN_ESSAI.slug);
+  gh.concurrente = async () => {
+    gh.concurrente = null;
+    await gh.ecrireAilleurs((donnees) => { donnees.annonces.find((a) => a.slug === autre.slug).accroche = "Ailleurs, sur une autre"; });
+  };
+  r = await modifierDepot(config, null, { modifier: changerTitre("Du premier coup", compte) });
+  cas("sur deux annonces différentes, les deux passent, sans rejouer",
+    r.statut === 200 && compte.n === 1 && annonceD1().titre === "Du premier coup" && annonceD1(autre.slug).accroche === "Ailleurs, sur une autre");
+
+  gh = fauxGithub();
+  config.db = gh.db;
+  compte = { n: 0 };
+  let ailleurs = 0;
+  const titreAvant = annonceD1().titre;
+  gh.concurrente = async () => {
+    ailleurs++;
+    await gh.ecrireAilleurs((donnees) => { donnees.annonces.find((a) => a.slug === deLea.slug).accroche = "Ailleurs " + ailleurs; });
+  };
+  r = await modifierDepot(config, null, { modifier: changerTitre("Jamais écrit", compte) });
+  gh.concurrente = null;
+  cas("une écriture concurrente à chaque essai : 409 au bout de trois, rien d'écrit",
+    r.statut === 409 && r.erreur === "Le site est en cours de mise à jour. Réessayez dans une minute." && compte.n === 3 && ailleurs === 3
+    && annonceD1().titre === titreAvant && annonceD1().accroche === "Ailleurs 3" && gh.commits.every((c) => c.author.name === "Ailleurs"));
+
+  gh = fauxGithub();
+  config.db = gh.db;
+  const lu = await lire(config, null);
+  gh.concurrente = async () => {
+    gh.concurrente = null;
+    await gh.ecrireAilleurs((donnees) => { donnees.annonces.find((a) => a.slug === deLea.slug).accroche = "Avant l'attendu"; });
+  };
+  r = await modifierDepot(config, null, { attendu: lu.shas[CHEMIN_DONNEES], modifier: changerTitre("Refusé", { n: 0 }) });
+  cas("avec attendu, une écriture concurrente rend 409 « L'annonce a changé »",
+    r.statut === 409 && r.erreur === "L'annonce a changé entre-temps. Rechargez la page." && annonceD1().titre !== "Refusé");
+}
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);
