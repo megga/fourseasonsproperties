@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 
 import { composer, lireClient } from "../scripts/site-config.mjs";
 import { composerSiteRendu } from "../templates/myproperties/rendu/site-rendu.mjs";
+import { FICHIERS_VERSIONNES, tableDesChemins } from "../scripts/preparer-site.mjs";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
@@ -145,10 +146,6 @@ export function reglagesDuClient() {
 // carte Mapbox n'y est jamais : la référence se fabrique sans jeton.
 
 export const DESTINATION = { geneve: "geneve", marbella: "marbella", dubai: "dubai" };
-// Ce qu'apercu() et ACCES.copie_photo() rangent sous images/charte/ avant que la mise en ligne n'y range les
-// fichiers du gabarit (deux noms qu'un fichier renommé ne peut donc pas prendre).
-const CHARTE_AVANT = ["apercu.jpg", "acces-geneve.jpg"];
-
 export function objetsDonnee() {
   return JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
 }
@@ -159,34 +156,9 @@ export function annoncesDuSite(site, annonces) {
   return annonces.filter((a) => (["marbella", "dubai"].includes(a.localite_slug) ? a.localite_slug : "geneve") === destination);
 }
 
-/** La table de renomme_fichiers() : « images/<identifiant>_x » → « images/charte/x », « fonts/<identifiant>_x » → « fonts/x ». */
-export function tableDesChemins(modele = path.join(RACINE, "templates", "myproperties")) {
-  const table = {};
-  const identifiant = /^[0-9a-f]{24}_/;
-  for (const [base, cible] of [["images", "images/charte"], ["fonts", "fonts"]]) {
-    const dossierBase = path.join(modele, base);
-    if (!fs.existsSync(dossierBase)) continue;
-    const presents = new Set(base === "images" ? CHARTE_AVANT : fs.readdirSync(dossierBase).filter((n) => !identifiant.test(n)));
-    const pris = new Set(Object.values(table));
-    for (const nom of fs.readdirSync(dossierBase).sort()) {
-      if (!identifiant.test(nom)) continue;
-      let propre = nom;
-      while (identifiant.test(propre)) propre = propre.slice(25);
-      let nouveau = propre;
-      let n = 2;
-      while (presents.has(nouveau) || pris.has(`${cible}/${nouveau}`)) {
-        const point = propre.lastIndexOf(".");
-        const [racine, ext] = point > 0 ? [propre.slice(0, point), propre.slice(point)] : [propre, ""];
-        nouveau = `${racine}-${n}${ext}`;
-        n += 1;
-      }
-      table[`${base}/${nom}`] = `${cible}/${nouveau}`;
-      pris.add(`${cible}/${nouveau}`);
-      if (cible === base) presents.add(nouveau);
-    }
-  }
-  return table;
-}
+// La table de renomme_fichiers() (« images/<identifiant>_x » → « images/charte/x »…) : celle que
+// scripts/preparer-site.mjs écrit dans le déploiement, comparée ici à la référence.
+export { tableDesChemins };
 
 // Les empreintes « ?v= » des feuilles et scripts d'un site, lues dans ses pages de la référence ; deux empreintes
 // pour un même fichier sont une erreur.
@@ -203,10 +175,8 @@ function empreintesDe(base) {
   return empreintes;
 }
 
-// Les feuilles et scripts que versionne() de scripts/myproperties-site-marbella.py marque de leur empreinte.
-export const FICHIERS_VERSIONNES = ["/css/myproperties-marbella.css", "/css/myproperties-marbella-fiche.css", "/js/myproperties-marbella.js",
-  "/js/motion.js", "/js/myproperties-motion.js", "/js/myproperties-haut.js", "/js/myproperties-devise.js", "/js/myproperties-session.js",
-  "/js/myproperties-photos.js", "/js/myproperties-grille.js", "/js/myproperties-cadenas.js"];
+// Les feuilles et scripts que versionne() marque de leur empreinte (scripts/preparer-site.mjs).
+export { FICHIERS_VERSIONNES };
 
 /** Les empreintes que versionne() calcule sur le gabarit : les dix premiers signes du SHA-256 de chaque fichier. */
 export function empreintesDuModele() {

@@ -16,6 +16,7 @@
   },
   "mesure_audience": "G-ZJBTJJ21VY",
   "modules": ["biens", "sites", "contacts", "match", "notes", "dictee", "fiche-pdf", "alix"],
+  "statique_herite": true,
   "sites": [
     {
       "cle": "marbella",

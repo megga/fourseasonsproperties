@@ -84,6 +84,7 @@ import { FICHIERS_DES_SITES } from "./gestion/actions.mjs";
 import { DELAI_D1, routeDe, servirPage } from "./rendu/servir.mjs";
 import { manifesteDe, resumesDuSite } from "./rendu/source.mjs";
 import { composerSiteRendu } from "./rendu/site-rendu.mjs";
+import DEPLOIEMENT from "./rendu/empreintes.mjs";
 import HABILLAGE_ACCUEIL_EN from "./rendu/habillage/accueil.en.mjs";
 import HABILLAGE_ACCUEIL_FR from "./rendu/habillage/accueil.fr.mjs";
 import HABILLAGE_FICHE_EN from "./rendu/habillage/fiche.en.mjs";
@@ -1120,12 +1121,18 @@ const HABILLAGES = {
 // renvoie, jamais la copie qui reste dans le déploiement.
 const ACCUEILS_DU_RENDU = { "/index": "/", "/index.html": "/", "/en": "/en/", "/en/index": "/en/", "/en/index.html": "/en/" };
 
-// La description du site pour le rendu (SiteRendu, rendu/servir.mjs), composée une fois par isolat depuis site.mjs.
-// Le taux se lit dans D1 (rendu/servir.mjs) ; les empreintes « ?v= », l'aperçu versionné, les chemins renommés et
-// les communes traduites ne sont pas encore donnés par le déploiement : le SiteRendu les compose sans eux.
+// La description du site pour le rendu (SiteRendu, rendu/servir.mjs), composée une fois par isolat depuis site.mjs
+// et rendu/empreintes.mjs, que scripts/preparer-site.mjs écrit au déploiement : les empreintes « ?v= », l'aperçu
+// versionné, les chemins renommés et le taux de repli. Le taux et les communes traduites se lisent dans D1, à la
+// requête (rendu/servir.mjs) ; le taux de repli sert quand D1 n'en a pas.
 let siteRendu = null;
 function siteRenduDe(env) {
-  return (siteRendu ??= composerSiteRendu(SITE, CLIENT));
+  return (siteRendu ??= composerSiteRendu(SITE, CLIENT, {
+    taux: DEPLOIEMENT.taux,
+    empreintes: DEPLOIEMENT.empreintes,
+    apercu: DEPLOIEMENT.apercu,
+    chemins: DEPLOIEMENT.chemins,
+  }));
 }
 
 /** Ce que la page du mot de passe montre avant lui, servi sans mot de passe : la vidéo de bienvenue (et son

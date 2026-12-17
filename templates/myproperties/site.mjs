@@ -35,6 +35,7 @@ export const CLIENT = {
     "fiche-pdf",
     "alix"
   ],
+  "statique_herite": true,
   "sites": [
     {
       "cle": "marbella",

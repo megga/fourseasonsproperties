@@ -1,0 +1,301 @@
+// Le dossier qu'on déploie pour un site d'un client, sans Python (tâche 12).
+//
+// Le worker fabrique l'accueil, les fiches et le plan du site depuis D1 (RENDU=d1) : le dossier ne porte aucune page
+// d'annonce (ni index.html, ni property/, ni cadenas/, ni en/index.html, ni en/property/). Il porte :
+//   - _worker.js, rendu/ et gestion/ (seulement ses modules .mjs pour un site sans gestion) ;
+//   - css/, js/, fonts/ et images/charte/ de templates/statique/ : les fichiers du gabarit déjà nettoyés, tirés une
+//     fois de la référence par scripts/habillages.mjs (décision 12.1) ;
+//   - l'image d'aperçu du site (apercu_source) sous images/charte/apercu.jpg ;
+//   - les pages 401 et 404, dans les deux langues, et robots.txt (décisions 12.3 et 12.4) ;
+//   - pour un client qui hérite des images du gabarit (statique_herite), templates/myproperties/images, sans les
+//     fichiers à identifiant d'export (ils sont sous images/charte/) ;
+//   - clients/<client>/statique/ par-dessus : les logos et les fichiers propres au client (décision 12.10) ;
+//   - site.mjs et, pour un site qui a la gestion, gestion/client.json (scripts/site-config.mjs) ;
+//   - rendu/empreintes.mjs : ce que le worker ajoute au SiteRendu (empreintes « ?v= », aperçu versionné, chemins
+//     renommés, taux de repli), et rendu/deploiement.mjs : l'empreinte du code du rendu (décisions 11.8, 12.2, 12.5).
+// Puis il vérifie, et s'arrête en erreur au moindre écart.
+//
+// Usage : node scripts/preparer-site.mjs <client> <site> <dossier>   (le dossier doit être absent ou vide)
+
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { composer, ecrire, lireClient } from "./site-config.mjs";
+import { ANCIEN, remplaceChemins } from "../templates/myproperties/rendu/page.mjs";
+
+const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const MODELE = path.join(RACINE, "templates", "myproperties");
+/** Les fichiers du gabarit déjà nettoyés (css/, js/, fonts/, images/charte/), tirés de la référence. */
+export const STATIQUE = path.join(RACINE, "templates", "statique");
+const HABILLAGE = path.join(MODELE, "rendu", "habillage");
+const TAUX = path.join(RACINE, "config", "myproperties-taux.json");
+
+const IDENTIFIANT = /^[0-9a-f]{24}_/;
+const NOM = "web" + "flow"; // le mot du gabarit d'origine, en deux morceaux pour que ce fichier ne le porte pas
+const TEXTES = /\.(html|css|js|mjs|xml|txt|json|svg|webmanifest)$/;
+const CLONE = fs.constants.COPYFILE_FICLONE;
+
+/** Les feuilles et scripts que versionne() de scripts/myproperties-site-marbella.py marque de leur empreinte. */
+export const FICHIERS_VERSIONNES = ["/css/myproperties-marbella.css", "/css/myproperties-marbella-fiche.css", "/js/myproperties-marbella.js",
+  "/js/motion.js", "/js/myproperties-motion.js", "/js/myproperties-haut.js", "/js/myproperties-devise.js", "/js/myproperties-session.js",
+  "/js/myproperties-photos.js", "/js/myproperties-grille.js", "/js/myproperties-cadenas.js"];
+
+/** Les pages d'erreur du site, chacune tirée d'un habillage (rendu/habillage/<page>.<langue>.mjs). */
+export const PAGES_ERREUR = { "401.fr": "401.html", "401.en": "en/401.html", "404.fr": "404.html", "404.en": "en/404.html" };
+
+/**
+ * La table de renomme_fichiers() de scripts/myproperties-mise-en-ligne.py : « images/<identifiant>_x » →
+ * « images/charte/x », « fonts/<identifiant>_x » → « fonts/x », un suffixe « -2 », « -3 »… quand le nom est pris.
+ * Sous images/charte/, apercu.jpg est déjà pris quand la mise en ligne passe.
+ */
+export function tableDesChemins(modele = MODELE) {
+  const table = {};
+  for (const [base, cible] of [["images", "images/charte"], ["fonts", "fonts"]]) {
+    const dossierBase = path.join(modele, base);
+    if (!fs.existsSync(dossierBase)) continue;
+    const presents = new Set(base === "images" ? ["apercu.jpg"] : fs.readdirSync(dossierBase).filter((n) => !IDENTIFIANT.test(n)));
+    const pris = new Set(Object.values(table));
+    for (const nom of fs.readdirSync(dossierBase).sort()) {
+      if (!IDENTIFIANT.test(nom)) continue;
+      let propre = nom;
+      while (IDENTIFIANT.test(propre)) propre = propre.slice(25);
+      let nouveau = propre;
+      let n = 2;
+      while (presents.has(nouveau) || pris.has(`${cible}/${nouveau}`)) {
+        const point = propre.lastIndexOf(".");
+        const [racine, ext] = point > 0 ? [propre.slice(0, point), propre.slice(point)] : [propre, ""];
+        nouveau = `${racine}-${n}${ext}`;
+        n += 1;
+      }
+      table[`${base}/${nom}`] = `${cible}/${nouveau}`;
+      pris.add(`${cible}/${nouveau}`);
+      if (cible === base) presents.add(nouveau);
+    }
+  }
+  return table;
+}
+
+const sha = (algo, octets) => crypto.createHash(algo).update(octets).digest("hex");
+
+/**
+ * Les empreintes « ?v= » des feuilles et scripts versionnés : les dix premiers signes du SHA-256 du fichier source,
+ * celui du client (clients/<client>/statique/) s'il en a un, sinon celui du gabarit, comme versionne() avant la
+ * mise en ligne.
+ */
+export function empreintesDe(cleClient) {
+  const empreintes = {};
+  for (const f of FICHIERS_VERSIONNES) {
+    const source = [path.join(RACINE, "clients", cleClient, "statique", f), path.join(MODELE, f)].find((c) => fs.existsSync(c));
+    if (source) empreintes[f] = sha("sha256", fs.readFileSync(source)).slice(0, 10);
+  }
+  return empreintes;
+}
+
+/** Le fichier de l'image d'aperçu du site : clients/<client>/<apercu_source>, sinon celle du gabarit pour un héritier. */
+export function sourceDeLApercu(client, SITE) {
+  const candidats = [path.join(RACINE, "clients", client.cle, SITE.apercu_source)];
+  if (client.statique_herite === true) candidats.push(path.join(MODELE, "images", SITE.apercu_source));
+  const source = candidats.find((c) => fs.existsSync(c));
+  if (!source) throw new Error(`aperçu ${SITE.apercu_source} introuvable (${candidats.map((c) => path.relative(RACINE, c)).join(", ")})`);
+  return source;
+}
+
+/** L'adresse versionnée de l'image d'aperçu, comme apercu() de Python : les huit premiers signes de son SHA-1. */
+export function apercuDe(client, SITE) {
+  return `/images/charte/apercu.jpg?v=${sha("sha1", fs.readFileSync(sourceDeLApercu(client, SITE))).slice(0, 8)}`;
+}
+
+// L'échappement de BeautifulSoup à la sortie : le texte, puis la valeur d'un attribut.
+const texte = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const attribut = (s) => texte(s).replace(/"/g, "&quot;");
+
+/**
+ * Le fond de la page du mot de passe (fond_video et fond_photo de scripts/myproperties_page_acces.py, tels que la
+ * page sort de BeautifulSoup) : la vidéo de bienvenue d'un site à porte, sinon sa photo de fond ; pour un site sans
+ * porte, les vidéos de son fond, sur la photo images/charte/acces-<ville>.jpg ; sinon rien (le fond bleu).
+ */
+export function fondDeLaPorte(SITE) {
+  const video = (v, mobile, affiche) => `<video aria-hidden="true" autoplay="" class="ac-fond" loop="" muted="" playsinline="" poster="${attribut(affiche)}" preload="auto">`
+    + `<source media="(max-width: 820px)" src="${attribut(mobile)}" type="video/mp4"/><source onerror="this.parentNode.remove()" src="${attribut(v)}" type="video/mp4"/></video>`;
+  const b = SITE.bienvenue;
+  const f = SITE.fond_porte;
+  if (SITE.porte === true) {
+    if (b && b.video) return video(`/videos/${b.video}`, `/videos/${b.video_mobile}`, `/images/${b.affiche}`);
+    return typeof f === "string" && f ? `<img alt="" aria-hidden="true" class="ac-fond" onerror="this.remove()" src="${attribut(`/images/${f}`)}"/>` : "";
+  }
+  return f && typeof f === "object" && f.video ? video(`/videos/${f.video}`, `/videos/${f.video_mobile}`, `/images/charte/acces-${SITE.ville}.jpg`) : "";
+}
+
+/** Ce que chaque marque {{…}} d'une page d'erreur devient pour ce site. */
+export function marquesErreur(client, SITE) {
+  return { domaine: SITE.domaine, apercu: apercuDe(client, SITE), ville: SITE.ville, fond: fondDeLaPorte(SITE), phrase: texte(SITE.phrase) };
+}
+
+/** Une page d'erreur remplie : chaque marque {{…}} de l'habillage prend sa valeur. */
+export function remplir(habillage, marques) {
+  let sortie = habillage;
+  for (const [marque, valeur] of Object.entries(marques)) sortie = sortie.split(`{{${marque}}}`).join(valeur);
+  return sortie;
+}
+
+/**
+ * robots.txt : celui du gabarit pour le site principal d'un client qui hérite du gabarit (au domaine du site), sinon
+ * celui de plan_du_site() de Python, au nom du client et du site.
+ */
+export function robotsDe(client, SITE) {
+  if (SITE.localites === null && client.statique_herite === true) {
+    return fs.readFileSync(path.join(MODELE, "robots.txt"), "utf8").split(ANCIEN).join(`https://${SITE.domaine}`).split(new URL(ANCIEN).host).join(SITE.domaine);
+  }
+  return `# ${client.nom} ${SITE.nom}, ${SITE.domaine}\n\nUser-agent: *\nDisallow: /__acces\n\nSitemap: https://${SITE.domaine}/sitemap.xml\n`;
+}
+
+/** Le taux de repli, celui que garde config/ : le rendu le prend quand D1 n'en a pas. */
+export function tauxDeRepli() {
+  return JSON.parse(fs.readFileSync(TAUX, "utf8"));
+}
+
+/**
+ * Le texte de rendu/empreintes.mjs. Les chemins renommés sont écrits sans le « _ » qui suit un identifiant : la mise
+ * en ligne Python, qui passe encore sur le dépôt jusqu'à la bascule, refuse un fichier qui cite un identifiant.
+ */
+export function texteEmpreintes(client, SITE) {
+  const chemins = Object.entries(tableDesChemins()).map(([ancien, nouveau]) => {
+    const [dossier, nom] = [ancien.slice(0, ancien.indexOf("/")), ancien.slice(ancien.indexOf("/") + 1)];
+    const ids = [];
+    let reste = nom;
+    while (IDENTIFIANT.test(reste)) {
+      ids.push(reste.slice(0, 24));
+      reste = reste.slice(25);
+    }
+    return [dossier, ids, reste, nouveau];
+  });
+  const donnee = { empreintes: empreintesDe(client.cle), apercu: apercuDe(client, SITE), taux: tauxDeRepli() };
+  return [
+    `// Écrit par scripts/preparer-site.mjs pour le client ${client.cle}, site ${SITE.cle} : ne pas éditer à la main.`,
+    "// Ce que le worker ajoute au SiteRendu (rendu/site-rendu.mjs) : les empreintes « ?v= » des feuilles et des scripts,",
+    "// l'adresse versionnée de l'image d'aperçu, le taux de repli (quand D1 n'en a pas) et les chemins renommés à la mise",
+    "// en ligne, ceux-ci sous la forme [dossier, identifiants, nom, nouveau chemin].",
+    `const DONNEE = ${JSON.stringify(donnee, null, 2)};`,
+    `const CHEMINS = ${JSON.stringify(chemins)};`,
+    "export default {",
+    "  ...DONNEE,",
+    "  chemins: Object.fromEntries(CHEMINS.map(([dossier, ids, nom, nouveau]) => [`${dossier}/${ids.map((i) => i + \"_\").join(\"\")}${nom}`, nouveau])),",
+    "};",
+    "",
+  ].join("\n");
+}
+
+// Les fichiers d'un dossier, chemins relatifs avec « / », triés comme Python trie les chaînes.
+function fichiers(dossier) {
+  if (!fs.existsSync(dossier)) return [];
+  return fs.readdirSync(dossier, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+    .map((e) => path.relative(dossier, path.join(e.parentPath ?? e.path, e.name)).split(path.sep).join("/"))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** L'empreinte du code du rendu, comme empreinte_du_rendu() de la mise en ligne : rendu/, deploiement.mjs excepté. */
+export function empreinteDuRendu(dossier) {
+  const h = crypto.createHash("sha256");
+  for (const r of fichiers(path.join(dossier, "rendu"))) {
+    if (r === "deploiement.mjs") continue;
+    h.update(Buffer.concat([Buffer.from(`rendu/${r}\0`, "utf8"), fs.readFileSync(path.join(dossier, "rendu", r)), Buffer.from("\0")]));
+  }
+  return h.digest("hex").slice(0, 12);
+}
+
+// Copie un dossier, fichier par fichier (clonés quand le disque le permet), ceux que garder() accepte.
+function copier(source, cible, garder = () => true) {
+  for (const r of fichiers(source)) {
+    if (!garder(r)) continue;
+    fs.mkdirSync(path.dirname(path.join(cible, r)), { recursive: true });
+    fs.copyFileSync(path.join(source, r), path.join(cible, r), CLONE);
+  }
+}
+
+/** Les écarts du dossier préparé : [] s'il est bon. */
+export function verifier(dossier) {
+  const fautes = [];
+  for (const interdit of ["index.html", "property", "cadenas", "en/index.html", "en/property"]) {
+    if (fs.existsSync(path.join(dossier, interdit))) fautes.push(`${interdit} : une page d'annonce dans le déploiement`);
+  }
+  for (const r of fichiers(dossier)) {
+    if (IDENTIFIANT.test(path.posix.basename(r))) fautes.push(`nom de fichier à identifiant : ${r}`);
+    if (!TEXTES.test(r)) continue;
+    const t = fs.readFileSync(path.join(dossier, r), "utf8");
+    if (t.toLowerCase().includes(NOM)) fautes.push(`le mot du gabarit d'origine dans ${r}`);
+    if (Object.values(PAGES_ERREUR).includes(r) && /\{\{\w+\}\}/.test(t)) fautes.push(`${r} : une marque non remplie`);
+  }
+  return fautes;
+}
+
+/** Prépare dans `dossier` (absent ou vide) le déploiement du site `cleSite` du client `cleClient`. */
+export function preparer(cleClient, cleSite, dossier) {
+  const client = lireClient(cleClient);
+  const { SITE } = composer(client, cleSite);
+  if (fs.existsSync(dossier) && fs.readdirSync(dossier).length) throw new Error(`${dossier} n'est pas vide`);
+  fs.mkdirSync(dossier, { recursive: true });
+
+  // Le worker, le rendu, la gestion.
+  fs.copyFileSync(path.join(MODELE, "_worker.js"), path.join(dossier, "_worker.js"), CLONE);
+  copier(path.join(MODELE, "rendu"), path.join(dossier, "rendu"));
+  copier(path.join(MODELE, "gestion"), path.join(dossier, "gestion"),
+    (r) => path.posix.basename(r) !== ".autonome" && (SITE.gestion === true || r.endsWith(".mjs")));
+
+  // Les fichiers du gabarit déjà nettoyés, et l'image d'aperçu du site.
+  for (const d of ["css", "js", "fonts", "images/charte"]) copier(path.join(STATIQUE, d), path.join(dossier, d));
+  fs.mkdirSync(path.join(dossier, "images", "charte"), { recursive: true });
+  fs.copyFileSync(sourceDeLApercu(client, SITE), path.join(dossier, "images", "charte", "apercu.jpg"), CLONE);
+
+  // Les pages d'erreur et robots.txt.
+  const marques = marquesErreur(client, SITE);
+  for (const [nom, cible] of Object.entries(PAGES_ERREUR)) {
+    const habillage = fs.readFileSync(path.join(HABILLAGE, `${nom}.mjs`), "utf8");
+    const texteHabillage = JSON.parse(habillage.slice(habillage.indexOf("export default ") + 15, habillage.lastIndexOf(";")));
+    fs.mkdirSync(path.dirname(path.join(dossier, cible)), { recursive: true });
+    fs.writeFileSync(path.join(dossier, cible), remplir(texteHabillage, marques));
+  }
+  fs.writeFileSync(path.join(dossier, "robots.txt"), robotsDe(client, SITE));
+
+  // Les images du gabarit pour un héritier, puis les fichiers du client par-dessus.
+  if (client.statique_herite === true) copier(path.join(MODELE, "images"), path.join(dossier, "images"), (r) => !r.includes("/") && !IDENTIFIANT.test(r));
+  copier(path.join(RACINE, "clients", cleClient, "statique"), dossier);
+
+  // site.mjs, et pour un site qui a la gestion gestion/client.json et son index.html réduit aux modules allumés.
+  ecrire(cleClient, cleSite, dossier);
+
+  // Les chemins des fichiers renommés, partout hors de rendu/ (remplace_chemins de la mise en ligne).
+  const table = tableDesChemins();
+  for (const r of fichiers(dossier)) {
+    if (r.startsWith("rendu/") || !TEXTES.test(r)) continue;
+    const t = fs.readFileSync(path.join(dossier, r), "utf8");
+    const neuf = remplaceChemins(t, table);
+    if (neuf !== t) fs.writeFileSync(path.join(dossier, r), neuf);
+  }
+
+  // Ce que le worker ajoute au SiteRendu, puis l'empreinte du code du rendu, qui le compte.
+  fs.writeFileSync(path.join(dossier, "rendu", "empreintes.mjs"), texteEmpreintes(client, SITE));
+  fs.writeFileSync(path.join(dossier, "rendu", "deploiement.mjs"),
+    "// Écrit par scripts/preparer-site.mjs : l'empreinte du code du rendu (rendu/, ce fichier excepté).\n"
+    + `export const CODE_DU_RENDU = "${empreinteDuRendu(dossier)}";\n`);
+
+  const fautes = verifier(dossier);
+  if (fautes.length) throw new Error(`${cleClient}/${cleSite} : ${fautes.length} écart(s)\n  ${fautes.slice(0, 40).join("\n  ")}`);
+  return dossier;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [cleClient, cleSite, dossier] = process.argv.slice(2);
+  if (!cleClient || !cleSite || !dossier) {
+    console.error("usage : node scripts/preparer-site.mjs <client> <site> <dossier>");
+    process.exit(2);
+  }
+  try {
+    preparer(cleClient, cleSite, dossier);
+  } catch (e) {
+    console.error(`preparer-site : ${e.message}`);
+    process.exit(1);
+  }
+  console.log(`${cleClient}/${cleSite} : ${fichiers(dossier).length} fichiers dans ${dossier}, code du rendu ${empreinteDuRendu(dossier)}`);
+}

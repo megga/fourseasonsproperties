@@ -10,6 +10,7 @@
 //   resumesDuSite    SELECT resume FROM annonces / masquees         les résumés d'un site, jamais `donnee`
 //   rangsRecentsDe   SELECT slug, json_extract(resume, '$.ajoutee') tous les sites, ni `donnee` ni le résumé entier
 //   tauxDe           SELECT texte FROM documents WHERE chemin       le taux de change
+//   communesDe       SELECT texte FROM documents WHERE chemin       le reste du fichier des annonces (ses facettes)
 // La grille, le plan du site, le manifeste et les cartes masquées ne lisent que des résumés.
 //
 // Chaque fonction gardée par version prend la version en dernier paramètre ; sans elle, elle la lit (versionDe).
@@ -102,6 +103,27 @@ export function tauxDe(db, version) {
     if (tauxLisible(taux)) return taux;
     console.error("rendu : taux illisible dans D1, taux du site gardé");
     return null;
+  });
+}
+
+/**
+ * Le nom anglais de chaque commune qui en a un ({« Genève »: « Geneva »}), tiré des facettes du reste du fichier des
+ * annonces, rangé dans documents sous « objets:reste » (gestion/annonces-d1.mjs), comme paires_generees() de Python.
+ * {} s'il n'y est pas ou ne se lit pas. Gardé par version.
+ */
+export function communesDe(db, version) {
+  return parVersion(db, "communes", version, async () => {
+    const ligne = await db.prepare("SELECT texte FROM documents WHERE chemin = 'objets:reste'").first();
+    if (!ligne) return {};
+    let reste = null;
+    try {
+      reste = JSON.parse(ligne.texte);
+    } catch {
+      console.error("rendu : reste du fichier des annonces illisible dans D1, communes sans traduction");
+      return {};
+    }
+    const facettes = Array.isArray(reste?.facettes) ? reste.facettes : [];
+    return Object.fromEntries(facettes.filter((f) => f && typeof f.nom === "string").map((f) => [f.nom, (f.en && f.en.nom) || f.nom]));
   });
 }
 

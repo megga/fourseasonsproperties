@@ -4,8 +4,8 @@
 //   1. la version de D1 (versionDe, gardée 2 secondes dans l'isolat) ;
 //   2. la page de cette version et de ce déploiement dans le cache (https://rendu/<site>/<version>-<empreinte><chemin>,
 //      l'empreinte : les habillages, le SiteRendu, le code du rendu et le commit du déploiement, voir empreinteDe) ;
-//   3. sinon, la page fabriquée depuis D1 (source.mjs, page.mjs), rangée sous sa version et sous
-//      https://rendu/<site>/dernier<chemin>, la dernière copie, gardée 24 heures.
+//   3. sinon, la page fabriquée depuis D1 (source.mjs, page.mjs ; le taux et les communes traduites aussi), rangée
+//      sous sa version et sous https://rendu/<site>/dernier<chemin>, la dernière copie, gardée 24 heures.
 // Une écriture fait avancer la version, un déploiement change l'empreinte : la page suivante est refaite, jamais
 // celle d'avant servie. L'ETag porte les deux : "d<version>-<empreinte>".
 //
@@ -27,7 +27,7 @@
 import { pageAccueil, pageFiche, planDuSite } from "./page.mjs";
 import { biensDuSite } from "./tete.mjs";
 import { CODE_DU_RENDU } from "./deploiement.mjs";
-import { annonceDuSite, avecRecents, rangsRecentsDe, resumesDuSite, tauxDe, versionDe } from "./source.mjs";
+import { annonceDuSite, avecRecents, communesDe, rangsRecentsDe, resumesDuSite, tauxDe, versionDe } from "./source.mjs";
 
 const JOUR = 24 * 3600 * 1000;
 /** Au-delà, une lecture de D1 compte comme une panne. */
@@ -49,11 +49,12 @@ export function routeDe(chemin) {
   return null;
 }
 
-// Le SiteRendu de la requête : le taux de D1 s'il y en a un, sinon celui du site ; le jeton Mapbox de l'environnement
-// pour un site qui veut le fond de carte (site.mapbox), jamais un autre.
-function siteAvec(site, env, taux) {
+// Le SiteRendu de la requête : le taux de D1 s'il y en a un, sinon celui du site ; les communes traduites de D1
+// quand elles sont lues ; le jeton Mapbox de l'environnement pour un site qui veut le fond de carte (site.mapbox),
+// jamais un autre.
+function siteAvec(site, env, taux, communes) {
   const jeton = String(env.MAPBOX_TOKEN ?? "").trim();
-  return { ...site, taux: taux ?? site.taux, mapbox: site.mapbox && JETON_MAPBOX.test(jeton) ? jeton : null };
+  return { ...site, taux: taux ?? site.taux, communes: communes ?? site.communes, mapbox: site.mapbox && JETON_MAPBOX.test(jeton) ? jeton : null };
 }
 
 // ── L'empreinte du déploiement ────────────────────────────────────
@@ -104,9 +105,9 @@ async function fabriquer(route, db, site, version, env, habillages) {
   const habillage = habillages?.[`${route.genre}.${route.langue}`];
   if (typeof habillage !== "string") throw new Error(`habillage ${route.genre}.${route.langue} absent`);
   if (route.genre === "fiche") {
-    const [annonce, taux] = await Promise.all([annonceDuSite(db, site, route.slug), tauxDe(db, version)]);
+    const [annonce, taux, communes] = await Promise.all([annonceDuSite(db, site, route.slug), tauxDe(db, version), communesDe(db, version)]);
     if (!annonce || biensDuSite([annonce], site).length === 0) return null;
-    return { corps: pageFiche(habillage, annonce, route.langue, siteAvec(site, env, taux)), type: HTML, prive: !!annonce.prive };
+    return { corps: pageFiche(habillage, annonce, route.langue, siteAvec(site, env, taux, communes)), type: HTML, prive: !!annonce.prive };
   }
   const [{ annonces }, rangs, taux] = await Promise.all([resumesDuSite(db, site, version), rangsRecentsDe(db, version), tauxDe(db, version)]);
   const grille = avecRecents(biensDuSite(annonces, site), rangs);

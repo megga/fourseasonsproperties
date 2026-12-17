@@ -1,0 +1,118 @@
+name: Déployer les sites des clients
+
+# Un seul workflow pour tous les clients (tâche 12) : un job par site, tiré de clients/*/client.json. Chaque site
+# reçoit le dossier que prépare scripts/preparer-site.mjs, sans Python : le worker fabrique l'accueil, les fiches
+# et le plan du site depuis D1 (RENDU=d1).
+#
+# Lancement à la main seulement (Actions → ce workflow → Run workflow) jusqu'à la bascule (décision 12.7) : les trois
+# anciens workflows (deploy-myproperties.yml, deploy-marbella.yml, deploy-dubai.yml) servent encore la production, en
+# RENDU=statique. La tâche 16 ajoute le déclencheur push, sur templates/**, clients/** et scripts/**, jamais sur
+# config/** (les enregistrements de la gestion vont dans D1).
+#
+# Les essais tournent une fois, Python compris (la garde du rendu compare au rendu Python) ; les jobs de
+# déploiement en dépendent et n'installent pas Python (décision 12.8).
+#
+# Secrets de dépôt requis : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  workflow_dispatch:
+    inputs:
+      client:
+        description: "Le client à déployer (sa clé, par exemple fourseasons) ; vide : tous"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-client
+  cancel-in-progress: false
+
+jobs:
+  sites:
+    runs-on: ubuntu-latest
+    outputs:
+      matrice: ${{ steps.matrice.outputs.matrice }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # Un élément par site de chaque client valide : {client, site, projet}. Un fichier invalide arrête tout. Le client
+      # d'exemple (« exemple »: true dans son client.json) n'est jamais déployé.
+      - name: Les sites des clients
+        id: matrice
+        env:
+          CLIENT: ${{ inputs.client }}
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import { lireClient, valider } from "./scripts/site-config.mjs";
+            const voulu = process.env.CLIENT || "";
+            const cles = fs.readdirSync("clients").filter((c) => fs.existsSync(`clients/${c}/client.json`) && (!voulu || c === voulu));
+            if (!cles.length) { console.error(`aucun client ${voulu}`); process.exit(1); }
+            const sites = [];
+            for (const cle of cles) {
+              const client = lireClient(cle);
+              const manque = valider(client);
+              if (manque.length) { console.error(`${cle} : champ manquant ${manque.join(", ")}`); process.exit(1); }
+              if (client.exemple === true) continue;
+              for (const s of client.sites) sites.push({ client: cle, site: s.cle, projet: s.projet });
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrice=${JSON.stringify({ include: sites })}\n`);
+            console.log(sites.map((s) => `${s.client}/${s.site} → ${s.projet}`).join("\n"));
+          '
+
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Europe/Zurich
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # tests/rendu-page.test.mjs, tests/sites-grille.test.mjs et la garde du rendu appellent la référence Python.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dépendances
+        run: |
+          npm install --no-audit --no-fund --no-package-lock
+          pip install --quiet "beautifulsoup4==4.15.0"
+      - name: npm test
+        run: npm test
+      - name: Garde du rendu et dossiers préparés
+        run: npm run test:parite
+
+  deployer:
+    needs: [sites, essais]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.sites.outputs.matrice) }}
+    name: ${{ matrix.client }}/${{ matrix.site }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Préparer le dossier du site
+        run: |
+          set -euo pipefail
+          node scripts/preparer-site.mjs "${{ matrix.client }}" "${{ matrix.site }}" _site
+          echo "Fichiers à déployer : $(find _site -type f | wc -l)"
+          echo "Poids : $(du -sh _site | cut -f1)"
+      - name: Déployer sur Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy _site
+            --project-name=${{ matrix.projet }}
+            --branch=main
+            --commit-hash ${{ github.sha }}
