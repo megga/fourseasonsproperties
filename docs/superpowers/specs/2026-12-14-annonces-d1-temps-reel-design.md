@@ -1,6 +1,6 @@
 # Les annonces dans D1, les sites à jour en une seconde
 
-Design du 14.12.2026, voie B retenue par Julien le même jour.
+Design du 14.12.2026, voie B retenue par Julien le même jour. Corrigé le 17.12.2026 : l'export vers Git est espacé, pour que les gestes de Grégory ne relancent plus GitHub Actions un par un (section 3).
 
 ## Pourquoi
 
@@ -15,11 +15,12 @@ Ce délai vient de l'architecture. Les annonces vivent dans `config/myproperties
 - D1 devient la source des annonces pour la gestion et pour Alix.
 - Les pages restent fabriquées par les 17 scripts Python, avec leurs contrôles (`verifie.py`, audits de traduction, accessibilité, référencement).
 - L'historique des annonces se garde : qui a changé quoi, et quand.
+- Les gestes de Grégory ne relancent plus GitHub Actions un par un. Du 06.12 au 16.12.2026, ses 304 enregistrements ont fait 304 déploiements (591 minutes facturées) : le dépôt est privé, chaque minute compte.
 
 ## Non-objectifs
 
-- Un nouveau bien, une photo ajoutée ou retirée, un changement de quartier, de catégorie ou de destination, ou une nouvelle plaquette PDF. Ces changements passent par la reconstruction, en 2 à 3 minutes (accepté par Julien).
-- Les balises pour les moteurs (`<title>`, `meta description`, Open Graph, JSON-LD). La reconstruction les met à jour en 2 à 3 minutes.
+- Un nouveau bien, une photo ajoutée ou retirée, un changement de quartier, de catégorie ou de destination, ou une nouvelle plaquette PDF. Ces changements passent par la reconstruction. Julien avait accepté 2 à 3 minutes ; avec l'export espacé, il faut compter 8 à 9 minutes (section 3, à valider).
+- Les balises pour les moteurs (`<title>`, `meta description`, Open Graph, JSON-LD). Pour un changement courant, elles attendent l'export de la nuit (section 3) ; pour un changement de structure, la reconstruction qui le suit.
 - La réécriture des 17 scripts en JavaScript (c'était la voie A, écartée).
 
 ## Ce qui serait un échec, même si ça marche
@@ -40,13 +41,16 @@ Ce délai vient de l'architecture. Les annonces vivent dans `config/myproperties
 - Sur Marbella et Dubaï, le prix en francs se calcule au build, avec le taux BCE du jour (`DEVISES.attributs`).
 - La gestion écrit aussi `config/myproperties-pages.json`, `config/myproperties-articles.json` et `config/myproperties-chassis.json`. La suppression d'un bien écrit quatre fichiers dans un seul commit (`actions.mjs`, ligne 317).
 - Julien modifie parfois `config/myproperties-objets.json` par une PR : trois fois depuis le 20.11.2026, la dernière avec la V2.10.3.
+- Un projet Pages n'a pas de tâche planifiée (Cron Trigger) : `_worker.js` ne répond qu'aux requêtes. Tout ce qui doit partir plus tard, sans requête, demande un petit Worker à part.
+- Le dépôt est privé : chaque minute de GitHub Actions est comptée. Une reconstruction coûte environ 2 minutes facturées.
 
 ## Les approches
 
 | | A. Tout fabriqué par le worker | B. D1 source, pages statiques corrigées à la volée (retenue) |
 |---|---|---|
 | Délai, champs courants | 1 s | 1 s |
-| Délai, nouveau bien ou photo | 1 s | 2 à 3 min |
+| Délai, nouveau bien ou photo | 1 s | 8 à 9 min (export espacé) |
+| Déploiements GitHub Actions dus à Grégory | aucun | environ 1 sur 8 (37 au lieu de 304 du 06.12 au 16.12.2026), plus un la nuit |
 | Travail | Réécrire les 17 scripts en JS, plusieurs semaines | Une couche D1 dans `depot.mjs`, un export vers Git, une correction à la volée dans le worker |
 | Contrôles existants | À refaire | Gardés |
 | Risque principal | Régressions de rendu, de référencement et de traduction | Un écart entre le rendu à la volée et le rendu Python |
@@ -71,13 +75,22 @@ Une base à part, `fsp-annonces`, liée sous le nom `ANNONCES` aux trois projets
 - `modifierDepot` garde sa signature. Après `modifier(textes)`, il compare l'ancien et le nouvel objet, annonce par annonce, et n'écrit que ce qui a changé. Il passe par un `db.batch()`, qui réussit ou échoue en entier. Chaque ligne écrite pose `version = version + 1` avec la condition `WHERE version = ?`. Si une condition ne tient pas, rien n'est écrit, `modifier` est rejoué, trois fois au plus, puis il rend 409, comme aujourd'hui. Le journal s'écrit dans le même lot.
 - Une variable `ANNONCES_SOURCE` vaut `d1` ou `git`. Avec `git`, le code d'aujourd'hui tourne tel quel. Elle sert à la bascule et au retour en arrière.
 
-### 3. L'export vers Git, juste après
+### 3. L'export vers Git, espacé
 
-Après une écriture réussie, `ctx.waitUntil` lance l'export. Il relit tout D1, refait les fichiers et les commite par le chemin d'aujourd'hui (`ecrire`), avec l'auteur et le message de l'enregistrement. La chaîne de la PR #215 refait alors les pages. Le bot recommite « Pages régénérées » après chaque build et déplace donc la branche. L'export repart alors de la tête du moment et réessaie : il ne touche que `config/`, ce qui évite tout conflit de contenu.
+Dans la première version de ce design, chaque enregistrement lançait aussitôt un export, donc un commit, donc une reconstruction. Le site aurait été plus rapide, mais GitHub Actions aurait tourné autant qu'aujourd'hui. L'export part désormais à deux moments seulement.
 
-- L'export écrit toujours l'état complet de D1. Un export manqué se rattrape donc au suivant.
-- S'il échoue, `export.etat` le note avec l'heure. Le prochain enregistrement le refait. La gestion peut afficher « site complet en retard » (à décider plus tard, hors de ce design).
-- Le `modifie` le plus récent exporté s'écrit dans le fichier, sous une clé `export_modifie` à la racine de l'objet. Les scripts Python le recopient dans chaque page, `<meta name="fsp-donnees" content="<modifie>">`.
+Un changement courant n'a pas besoin de reconstruction : le worker le montre déjà (section 4). Un changement courant ne touche que les champs corrigés à la volée : prix, chiffres clés, titre, adresse, accroche, détails, description, et leur version anglaise. Il attend l'export de la nuit, qui ne sert qu'à garder Git à jour et à rafraîchir les balises pour les moteurs.
+
+Un changement de structure en a besoin. C'est tout le reste : un nouveau bien, une photo ajoutée, retirée ou déplacée, une nouvelle couverture, un document, une vidéo, un bien supprimé, passé en privé ou rendu public, un changement de quartier, de catégorie ou de destination. Il part 5 minutes après le dernier changement de structure. Grégory travaille par rafales : il retire une photo, en remet une autre en ordre, ajoute un document. Les 5 minutes les regroupent en un seul export.
+
+Mesure sur ses 304 enregistrements du 06.12 au 16.12.2026 : 259 sont des changements de structure, 45 des modifications de champs. Avec 5 minutes d'attente, les 259 donnent 37 exports. Avec 10 minutes, 30. Ces 37 exports, et un par nuit au plus, remplacent les 304 déploiements, environ 85 % de minutes en moins.
+
+- `modifierDepot` classe chaque écriture. Il compare l'ancienne et la nouvelle annonce : si seuls les champs courants ont changé, l'écriture est courante, sinon elle est de structure. Une écriture sur un autre fichier (`pages.json`, `articles.json`, `chassis.json`, `photos-r2.txt`) est de structure. Il pose dans `export` la clé `structure_derniere` (l'heure de la dernière écriture de structure) et `a_exporter` (vrai dès qu'une écriture n'est pas encore exportée).
+- Un petit Worker à part, `fsp-export`, lié à la même base `ANNONCES`, tourne chaque minute (Cron Trigger). Il exporte si une écriture de structure attend et que `structure_derniere` date de plus de 5 minutes. Chaque nuit à 3 h, heure de Genève, il exporte ce qui attend encore, même courant. Le reste du temps, il ne fait rien : une lecture D1 par minute.
+- L'export écrit toujours l'état complet de D1, par le chemin d'aujourd'hui (`ecrire`), sous l'auteur du dernier enregistrement et un message qui liste les gestes regroupés (« 3 photos retirées, 1 document ajouté sur l'annonce … »). La chaîne de la PR #215 refait alors les pages. Le bot recommite « Pages régénérées » et déplace la branche : l'export repart de la tête du moment et réessaie, sans conflit puisqu'il ne touche que `config/`.
+- Un export manqué se rattrape au suivant. S'il échoue, `export.etat` le note avec l'heure, et `fsp-export` réessaie la minute suivante.
+- Le `modifie` le plus récent exporté s'écrit dans le fichier, sous une clé `export_modifie` à la racine de l'objet. Les scripts Python le recopient dans chaque page, `<meta name="fsp-donnees" content="<modifie>">`. Le worker corrige donc, jusqu'à la nuit, tous les changements courants de la journée ; le surcoût reste celui d'un `HTMLRewriter` sur quelques zones.
+- Une route réservée à l'administrateur, `POST /api/gestion/export`, lance l'export tout de suite. Elle sert avant un retour à `ANNONCES_SOURCE=git` (section 6), pour que Git ne perde aucun changement de la journée.
 
 ### 3 bis. Les PR de Julien sur `config/` passent dans D1
 
@@ -113,7 +126,8 @@ Pour une zone que le test ne peut pas couvrir, il n'y a pas de correction à la 
 1. Créer `fsp-annonces` et la lier aux trois projets.
 2. Un script `scripts/annonces-vers-d1.mjs` charge le fichier actuel dans D1. Il le relit ensuite par `lire` et vérifie que le texte rendu est identique, octet pour octet, à `config/myproperties-objets.json`.
 3. Déployer avec `ANNONCES_SOURCE=git`. Les attributs sont posés, mais les sites ne corrigent encore rien.
-4. Passer à `d1` hors des heures de Grégory. Le retour en arrière consiste à repasser à `git` : l'export a gardé le fichier à jour.
+4. Passer à `d1` hors des heures de Grégory. Le retour en arrière consiste à lancer l'export (`POST /api/gestion/export`), puis à repasser à `git` : sans cet export, les changements courants de la journée resteraient dans D1 seulement.
+5. Déployer `fsp-export` avec sa tâche chaque minute, et le jeton GitHub de la gestion en secret.
 
 Le travail commence une fois la PR #215 fusionnée : l'export s'appuie sur sa chaîne.
 
@@ -122,6 +136,12 @@ Le travail commence une fois la PR #215 fusionnée : l'export s'appuie sur sa ch
 - La voie B (14.12.2026).
 - 2 à 3 minutes pour un nouveau bien, une photo ou un changement de structure (14.12.2026).
 - Les PR sur `config/` restent permises et s'importent dans D1, et un conflit avec un enregistrement de Grégory arrête l'import de l'annonce en cause (14.12.2026).
+
+## À valider par Julien (correction du 17.12.2026)
+
+- L'export espacé : les changements de structure partent 5 minutes après le dernier, donc 8 à 9 minutes avant d'être en ligne, au lieu des 2 à 3 acceptées le 14.12.
+- Les balises pour les moteurs d'un changement courant attendent la nuit.
+- Un Worker à part, `fsp-export`, pour la tâche planifiée.
 
 ## Mes choix, à corriger si besoin
 
