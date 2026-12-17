@@ -175,6 +175,18 @@ console.log("L'empreinte du déploiement");
   cas("un commit qui change change l'ETag", new Set([r1.headers.get("etag"), ca.headers.get("etag"), cb.headers.get("etag")]).size === 3);
   cas("et la clé du cache", cles().length === avant + 3);
   cas("le même commit garde la même page", (await commit("aaaaaaa")).headers.get("etag") === ca.headers.get("etag") && cles().length === avant + 3);
+  // Le code du rendu (rendu/deploiement.mjs, écrit par la mise en ligne) : sans commit connu, une correction du rendu
+  // refait la page.
+  const code = (valeur) => servir("/property/" + S, GENEVE, { ...opts, code: valeur });
+  const k1 = await code("111111111111");
+  const k2 = await code("222222222222");
+  cas("deux codes du rendu différents : deux ETag", k1.status === 200 && k2.status === 200 && k1.headers.get("etag") !== k2.headers.get("etag")
+    && ![r1.headers.get("etag"), ca.headers.get("etag")].includes(k1.headers.get("etag")));
+  cas("et deux clés du cache : la page est refaite", cles().length === avant + 5);
+  cas("le même code garde la même page", (await code("111111111111")).headers.get("etag") === k1.headers.get("etag") && cles().length === avant + 5);
+  const { CODE_DU_RENDU } = await import("../templates/myproperties/rendu/deploiement.mjs");
+  cas("par défaut, le code du rendu de rendu/deploiement.mjs", typeof CODE_DU_RENDU === "string" && CODE_DU_RENDU.length > 0
+    && r1.headers.get("etag") === `"d${await versionDe(db)}-${await empreinteDe(GENEVE, HABILLAGES, env, CODE_DU_RENDU)}"`);
 }
 
 console.log("L'accueil et le plan du site");
@@ -338,6 +350,19 @@ env.ANNONCES = enPanne();
 console.error = () => {};
 cas("et sert donc encore si D1 tombe ensuite", (await servir("/")).status === 200);
 console.error = bruit;
+
+console.log("La fiche d'un mandat hors marché");
+{
+  env.ANNONCES = espion(db);
+  const privee = { slug: publiques[4].slug };
+  await ecrire((d) => { trouver(d, privee.slug).prive = true; });
+  const p1 = await servir("/property/" + privee.slug);
+  cas("elle sort marquée x-rendu-prive: 1, pour le worker", p1.status === 200 && p1.headers.get("x-rendu-prive") === "1");
+  const p2 = await servir("/property/" + privee.slug);
+  cas("…depuis le cache aussi", p2.status === 200 && p2.headers.get("x-rendu-prive") === "1");
+  cas("…et sans dernière copie", !cache.table.has(`https://rendu/geneve/dernier/property/${privee.slug}`));
+  cas("une fiche publique ne l'est pas", (await servir("/property/" + S)).headers.get("x-rendu-prive") === null);
+}
 
 cas("la grille ne lit jamais donnee", !requetes().some((q) => /donnee/.test(q) && /site = /.test(q)));
 cas("les clés du cache : https://rendu/<site>/<version><chemin> et …/dernier<chemin>",

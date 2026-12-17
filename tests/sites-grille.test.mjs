@@ -115,6 +115,9 @@ cas("attributs sur BIENS : ceux de Python", TRI_JS.attributs(BIENS[0], 0) === so
 const attributsJs = PIEGES.map((b, i) => TRI_JS.attributs(b, i));
 attributsJs.forEach((a, i) => { if (a !== py.attributs[i]) console.log(`    ${PIEGES[i].slug} : Python ${py.attributs[i]} / JavaScript ${a}`); });
 cas("attributs : les cas piégés (loyers, confidentiel, chiffres arabes, détails absents) comme Python", memes(attributsJs, py.attributs));
+const injecte = TRI_JS.attributs({ slug: "x", prix: "CHF 1.-", transaction: `vente"><b>'&`, categorie_slug: `"><script>`, details: [] }, 0);
+cas("attributs : une valeur à guillemets ou chevrons reste dans son attribut, échappée",
+  injecte.includes(`data-type="&quot;&gt;&lt;script&gt;"`) && injecte.includes(`data-transaction="vente&quot;&gt;&lt;b&gt;&#x27;&amp;"`) && !/<(script|b)>/.test(injecte));
 cas("cherche : accents, ligatures, doublons, vides comme Python", memes(CHERCHES.map((c) => TRI_JS.cherche(...c)), py.cherches));
 cas("prixDe : le data-prix de Python, null sans prix comparable",
   memes(PIEGES.map(TRI_JS.prixDe), py.attributs.map((a) => { const m = /data-prix="(\d+)"/.exec(a); return m ? Number(m[1]) : null; })));

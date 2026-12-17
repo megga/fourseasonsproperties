@@ -169,9 +169,10 @@ export function valeursDeTri(annonce, rang) {
   return valeurs.filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, String(v)]);
 }
 
-/** Les attributs de tri d'une carte, à placer dans sa balise <a>, tels que Python les écrit. */
+/** Les attributs de tri d'une carte, à placer dans sa balise <a>, tels que Python les écrit ; chaque valeur échappée
+ *  (echappe), ce qui ne change rien aux valeurs d'aujourd'hui (des nombres et des slugs). */
 export function attributs(annonce, rang) {
-  return valeursDeTri(annonce, rang).map(([k, v]) => `data-${k}="${v}"`).join(" ");
+  return valeursDeTri(annonce, rang).map(([k, v]) => `data-${k}="${echappe(v)}"`).join(" ");
 }
 
 // La loupe du champ de recherche.

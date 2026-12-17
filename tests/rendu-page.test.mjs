@@ -4,12 +4,13 @@
 //
 // Les cas piégés passent la même annonce par les scripts Python (fiche(), puis les réécritures de main(),
 // logos_de_ville(), versionne(), puis nettoie_page() et remplace_chemins() de la mise en ligne) : ils demandent
-// Python avec beautifulsoup4 4.15.0 ($PYTHON, sinon .venv/bin/python, sinon python3). Les autres cas n'en ont pas
+// Python avec beautifulsoup4 4.15.0 ($PYTHON, sinon python3). Les autres cas n'en ont pas
 // besoin, ni de la référence.
 //
 // Usage : node tests/rendu-page.test.mjs
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -283,6 +284,35 @@ pieges.forEach((p, i) => {
   cas("texteCartesCachees : remplace_chemins sur le texte JSON, comme Python (src laissé, titre renommé)",
     renduChemins === attenduChemins && renduChemins.includes(`images/${RENOMME}\\"`) && renduChemins.includes("Vue images/charte/favicon.svg sur"));
   cas("cartesCachees : rien pour un site sans bien masqué", jsonPython(cartesCachees([], MARBELLA)) === '{"fr": {}, "en": {}}');
+}
+
+// La mise en ligne écrit rendu/deploiement.mjs (l'empreinte du code du rendu) et ne touche à rien d'autre sous rendu/.
+{
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "mp-mise-en-ligne-"));
+  const modele = path.join(RACINE, "templates", "myproperties", "rendu");
+  fs.cpSync(modele, path.join(dossier, "rendu"), { recursive: true });
+  const miseEnLigne = () => {
+    execFileSync(PYTHON, [path.join(RACINE, "scripts", "myproperties-mise-en-ligne.py"), dossier], { encoding: "utf8", cwd: RACINE });
+    return (/CODE_DU_RENDU = "([0-9a-f]{12})"/.exec(fs.readFileSync(path.join(dossier, "rendu", "deploiement.mjs"), "utf8")) || [])[1];
+  };
+  const premier = miseEnLigne();
+  const memesFichiers = fs.readdirSync(modele, { recursive: true }).filter((f) => f.endsWith(".mjs") && f !== "deploiement.mjs")
+    .every((f) => fs.readFileSync(path.join(modele, f), "utf8") === fs.readFileSync(path.join(dossier, "rendu", f), "utf8"));
+  cas("mise en ligne : rendu/deploiement.mjs porte l'empreinte du code du rendu, le reste de rendu/ intact", !!premier && memesFichiers);
+  cas("…la même empreinte pour le même code", miseEnLigne() === premier);
+  fs.appendFileSync(path.join(dossier, "rendu", "fiche.mjs"), "\n// une correction\n");
+  cas("…une autre dès qu'un fichier du rendu change", miseEnLigne() !== premier);
+  // Un chemin d'image à renommer dans rendu/ : laissé tel quel, et la vérification arrête la mise en ligne.
+  const ancien = "images/" + "a".repeat(24) + "_logo.svg";
+  fs.mkdirSync(path.join(dossier, "images"));
+  fs.writeFileSync(path.join(dossier, ancien), "<svg/>");
+  const piege = `export default "${ancien}";\n`;
+  fs.writeFileSync(path.join(dossier, "rendu", "piege.mjs"), piege);
+  let refusee = false;
+  try { execFileSync(PYTHON, [path.join(RACINE, "scripts", "myproperties-mise-en-ligne.py"), dossier], { encoding: "utf8", cwd: RACINE, stdio: "pipe" }); } catch { refusee = true; }
+  cas("…rendu/ n'est jamais réécrit : un chemin à renommer y reste, et la mise en ligne s'arrête",
+    refusee && fs.readFileSync(path.join(dossier, "rendu", "piege.mjs"), "utf8") === piege && fs.existsSync(path.join(dossier, "images", "charte", "logo.svg")));
+  fs.rmSync(dossier, { recursive: true, force: true });
 }
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);

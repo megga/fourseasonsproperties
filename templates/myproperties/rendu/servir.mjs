@@ -3,7 +3,7 @@
 // Le chemin d'une requête :
 //   1. la version de D1 (versionDe, gardée 2 secondes dans l'isolat) ;
 //   2. la page de cette version et de ce déploiement dans le cache (https://rendu/<site>/<version>-<empreinte><chemin>,
-//      l'empreinte : les habillages, le SiteRendu et le commit du déploiement, voir empreinteDe) ;
+//      l'empreinte : les habillages, le SiteRendu, le code du rendu et le commit du déploiement, voir empreinteDe) ;
 //   3. sinon, la page fabriquée depuis D1 (source.mjs, page.mjs), rangée sous sa version et sous
 //      https://rendu/<site>/dernier<chemin>, la dernière copie, gardée 24 heures.
 // Une écriture fait avancer la version, un déploiement change l'empreinte : la page suivante est refaite, jamais
@@ -14,6 +14,9 @@
 // « x-rendu: absent », que le worker habille de sa page 404 ; ses dernières copies, dans les deux langues, sont
 // effacées (dans ce point de présence seulement : le cache de Cloudflare est propre à chacun).
 //
+// La fiche d'un mandat hors marché sort marquée « x-rendu-prive: 1 » : le worker ne la sert que par la porte de son
+// bien, et retire la marque avant la sortie.
+//
 // Les copies rangées portent leur heure de fabrication (x-rendu-fabrique) ; une copie servie depuis le cache et
 // vieille de plus d'une heure est rangée de nouveau, à l'heure de la requête : une page que rien ne change garde
 // ainsi sa dernière copie fraîche, et D1 en panne la sert encore le lendemain.
@@ -23,6 +26,7 @@
 
 import { pageAccueil, pageFiche, planDuSite } from "./page.mjs";
 import { biensDuSite } from "./tete.mjs";
+import { CODE_DU_RENDU } from "./deploiement.mjs";
 import { annonceDuSite, avecRecents, rangsRecentsDe, resumesDuSite, tauxDe, versionDe } from "./source.mjs";
 
 const JOUR = 24 * 3600 * 1000;
@@ -63,19 +67,21 @@ async function sha256(texte) {
 }
 
 /**
- * Douze signes hexadécimaux du SHA-256 des habillages, du SiteRendu (empreintes « ?v= » comprises) et de
+ * Douze signes hexadécimaux du SHA-256 des habillages, du SiteRendu (empreintes « ?v= » comprises), du code du rendu
+ * (code : CODE_DU_RENDU, l'empreinte de rendu/ écrite par scripts/myproperties-mise-en-ligne.py) et de
  * env.CF_PAGES_COMMIT_SHA quand il existe. Calculée une fois par isolat et par site, et de nouveau seulement si le
- * site, les habillages ou le commit changent.
+ * site, les habillages, le code ou le commit changent.
  */
-export async function empreinteDe(site, habillages, env) {
+export async function empreinteDe(site, habillages, env, code = CODE_DU_RENDU) {
   const commit = String(env.CF_PAGES_COMMIT_SHA ?? "");
+  const deploiement = `${code}:${commit}`;
   const description = JSON.stringify(site);
   const gardee = empreintes.get(site.cle);
-  if (gardee && gardee.habillages === habillages && gardee.commit === commit && gardee.description === description) return gardee.valeur;
+  if (gardee && gardee.habillages === habillages && gardee.deploiement === deploiement && gardee.description === description) return gardee.valeur;
   const noms = Object.keys(habillages ?? {}).sort();
-  const texte = JSON.stringify([commit, description, noms.map((n) => [n, habillages[n]])]);
+  const texte = JSON.stringify([code, commit, description, noms.map((n) => [n, habillages[n]])]);
   const valeur = (await sha256(texte)).slice(0, 12);
-  empreintes.set(site.cle, { habillages, commit, description, valeur });
+  empreintes.set(site.cle, { habillages, deploiement, description, valeur });
   return valeur;
 }
 
@@ -107,11 +113,16 @@ async function fabriquer(route, db, site, version, env, habillages) {
   return { corps: pageAccueil(habillage, grille, route.langue, siteAvec(site, env, taux)), type: HTML };
 }
 
-// La réponse au visiteur.
+// La réponse au visiteur ; la fiche d'un mandat hors marché porte « x-rendu-prive: 1 », que le worker retire.
 function reponse(page, enTete) {
   return new Response(enTete ? null : page.corps, {
     status: 200,
-    headers: { "Content-Type": page.type, "Cache-Control": "public, max-age=0, must-revalidate", ETag: `"d${page.etiquette}"` },
+    headers: {
+      "Content-Type": page.type,
+      "Cache-Control": "public, max-age=0, must-revalidate",
+      ETag: `"d${page.etiquette}"`,
+      ...(page.prive ? { "x-rendu-prive": "1" } : {}),
+    },
   });
 }
 
@@ -167,9 +178,10 @@ async function ranger(cache, cles, page, derniersDeLaFiche = []) {
  *   cache       le cache (match, put, delete) ; caches.default par défaut, aucun s'il n'y en a pas ;
  *   habillages  {"fiche.fr", "fiche.en", "accueil.fr", "accueil.en"} : les textes de rendu/habillage/*.mjs ;
  *   horloge     l'heure en millisecondes (Date.now par défaut) ;
- *   delai       le temps laissé à D1, en millisecondes (DELAI_D1 par défaut).
+ *   delai       le temps laissé à D1, en millisecondes (DELAI_D1 par défaut) ;
+ *   code        l'empreinte du code du rendu (CODE_DU_RENDU par défaut).
  */
-export async function servirPage(request, env, url, site, { cache = globalThis.caches?.default ?? null, habillages, horloge = Date.now, delai = DELAI_D1 } = {}) {
+export async function servirPage(request, env, url, site, { cache = globalThis.caches?.default ?? null, habillages, horloge = Date.now, delai = DELAI_D1, code = CODE_DU_RENDU } = {}) {
   const route = routeDe(url.pathname);
   if (!route || (request.method !== "GET" && request.method !== "HEAD")) return null;
   const enTete = request.method === "HEAD";
@@ -182,7 +194,7 @@ export async function servirPage(request, env, url, site, { cache = globalThis.c
   let page;
   try {
     if (!db) throw new Error("ANNONCES absent");
-    const empreinte = await empreinteDe(site, habillages, env);
+    const empreinte = await empreinteDe(site, habillages, env, code);
     const version = await borne(versionDe(db, horloge()), delai);
     const etiquette = `${version}-${empreinte}`;
     const cle = `${base}${etiquette}${url.pathname}`;

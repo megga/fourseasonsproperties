@@ -22,6 +22,11 @@ ligne (_site), que ce script la retire :
   - le formulaire de demande d'information, qui partait chez l'hébergeur
     d'origine : il poste désormais sur /api/demande, le site lui-même.
 
+Il écrit enfin rendu/deploiement.mjs : l'empreinte du code du rendu (rendu/,
+ce fichier excepté), qui entre dans la clé du cache et l'ETag des pages
+fabriquées depuis D1 (rendu/servir.mjs). Une correction du rendu change
+l'empreinte, et l'ancienne page n'est plus servie.
+
 Puis il vérifie, et s'arrête en erreur au moindre écart : aucun mot du
 gabarit d'origine dans les fichiers servis, aucun attribut ni classe ni nom
 de fichier hérité, et aucune référence locale qui ne mène nulle part.
@@ -29,6 +34,7 @@ de fichier hérité, et aucune référence locale qui ne mène nulle part.
 Usage : python3 scripts/myproperties-mise-en-ligne.py _site
         python3 scripts/myproperties-mise-en-ligne.py _site --verifier   (contrôle seul)
 """
+import hashlib
 import json
 import os
 import re
@@ -40,7 +46,10 @@ from bs4 import BeautifulSoup
 DOSSIER = next((a for a in sys.argv[1:] if not a.startswith("-")), "_site")
 CONTROLE_SEUL = "--verifier" in sys.argv
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXCLUS = ("gestion",)  # l'application de gestion n'a rien du gabarit ; elle est contrôlée, pas transformée
+# L'application de gestion et le rendu n'ont rien du gabarit : ils sont contrôlés, pas transformés. Le rendu part
+# tel que la garde du rendu (tests/rendu-identique.test.mjs) l'a essayé.
+EXCLUS = ("gestion", "rendu")
+DEPLOIEMENT = "rendu/deploiement.mjs"
 TEXTES = (".html", ".css", ".js", ".mjs", ".xml", ".txt", ".json", ".svg", ".webmanifest")
 NOM = "web" + "flow"  # le mot cherché, écrit en deux morceaux pour que ce fichier ne le porte pas d'un bloc
 IDENTIFIANT = re.compile(r"[0-9a-f]{24}_")
@@ -63,6 +72,28 @@ def relatif(chemin):
 
 def exclu(chemin):
     return relatif(chemin).split("/")[0] in EXCLUS
+
+
+def empreinte_du_rendu():
+    """Douze signes hexadécimaux du SHA-256 des fichiers de rendu/ (chemins et contenus), deploiement.mjs excepté."""
+    h = hashlib.sha256()
+    for chemin in sorted(fichiers(), key=relatif):
+        r = relatif(chemin)
+        if r.split("/")[0] != "rendu" or r == DEPLOIEMENT:
+            continue
+        h.update(r.encode("utf-8") + b"\0" + open(chemin, "rb").read() + b"\0")
+    return h.hexdigest()[:12]
+
+
+def ecrit_deploiement():
+    """rendu/deploiement.mjs, avec l'empreinte du code du rendu (rendu/servir.mjs, empreinteDe)."""
+    if not os.path.isdir(os.path.join(DOSSIER, "rendu")):
+        return None
+    valeur = empreinte_du_rendu()
+    with open(os.path.join(DOSSIER, DEPLOIEMENT), "w", encoding="utf-8") as f:
+        f.write("// Écrit par scripts/myproperties-mise-en-ligne.py : l'empreinte du code du rendu (rendu/, ce fichier excepté).\n"
+                f'export const CODE_DU_RENDU = "{valeur}";\n')
+    return valeur
 
 
 # ── 1. Les fichiers à identifiant d'export ────────────────────────
@@ -344,6 +375,8 @@ def main():
             open(chemin, "w", encoding="utf-8").write(remplace_chemins(nettoie_page(html, noeuds, relatif(chemin)), table))
             pages += 1
         for chemin in fichiers((".xml", ".json", ".webmanifest", ".txt", ".js", ".mjs")):
+            if relatif(chemin).split("/")[0] == "rendu":
+                continue
             texte = open(chemin, encoding="utf-8").read()
             neuf = remplace_chemins(texte, table)
             if neuf != texte:
@@ -352,6 +385,9 @@ def main():
             if os.path.exists(os.path.join(DOSSIER, vestige)):
                 os.remove(os.path.join(DOSSIER, vestige))
         print(f"{pages} pages nettoyées, {len(table)} fichiers renommés, {len(noeuds)} identifiants raccourcis.")
+        code = ecrit_deploiement()
+        if code:
+            print(f"Code du rendu : {code}.")
     fautes = verifie()
     if fautes:
         print(f"{len(fautes)} écart(s) :")

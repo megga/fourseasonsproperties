@@ -77,10 +77,8 @@ import { noterEchec, tropDEssais } from "./gestion/essais.mjs";
 import { COOKIE_PERSONNE, ECHECS_AVIS, accesNominatifs, connecterPersonne, jetonCarte, libererEssaiPersonne, lireFlous, lirePersonnes, motCommunActif, noterConnexion, noterEchecPersonne, ouvreParMotDePasse, personneDuJeton, personnesDuSite, sansDeconnexion, DUREE_SANS_FIN, prevenir, prevenirConnexion, regleDuBien, reserverEssaiPersonne, veillerEcheances } from "./gestion/personnes.mjs";
 // Les photos de biens montrées hors des cartes (l'affiche de l'accueil de Marbella, le fond de la porte de Dubaï).
 import { FICHIERS_DES_SITES } from "./gestion/actions.mjs";
-// La session d'un compte de la gestion, pour ?rendu=d1 (rendu de l'administrateur).
-import { maintenant, verifierSignature } from "./gestion/signature.mjs";
-// Les pages fabriquées depuis D1 (rendu/servir.mjs), derrière les mêmes portes : avec RENDU=d1, ou ?rendu=d1 pour un
-// administrateur connecté. Des fonctions pures : sans RENDU, rien n'est lu dans D1.
+// Les pages fabriquées depuis D1 (rendu/servir.mjs), derrière les mêmes portes, avec RENDU=d1. Des fonctions pures :
+// sans RENDU, rien n'est lu dans D1.
 import { DELAI_D1, routeDe, servirPage } from "./rendu/servir.mjs";
 import { manifesteDe, resumesDuSite } from "./rendu/source.mjs";
 import HABILLAGE_ACCUEIL_EN from "./rendu/habillage/accueil.en.mjs";
@@ -207,9 +205,7 @@ const introuvable = () => new Response("Introuvable.", { status: 404, headers: {
 // (gestion/serveur.mjs, microphone=(self)). Les pages du site, qui chargent des scripts d'ailleurs, le ferment.
 export default {
   async fetch(request, env, ctx) {
-    let reponse = await site.fetch(request, env, ctx);
-    // Ce que voit l'administrateur avec ?rendu=d1 ne se garde dans aucun cache partagé.
-    if (demandeRenduD1(request) && await administrateurConnecte(request, env)) reponse = prive(reponse);
+    const reponse = await site.fetch(request, env, ctx);
     return relevantDeLaGestion(new URL(request.url).pathname) ? reponse : sansMicro(reponse);
   },
 };
@@ -375,7 +371,7 @@ const site = {
         return pageAcces(env, url, url.pathname, "Accès non configuré.", 503);
       }
       if (await cookieValide(request, nomCookie(bien), motDePasse)) {
-        return prive(await fichier(request, env, url));
+        return prive(await fichier(request, env, url, { porteDuBien: true }));
       }
       return pageAcces(env, url, url.pathname, null, 401);
     }
@@ -634,7 +630,7 @@ async function page(request, env, url) {
     let fin = 0;
     for (const s of verrouilles) fin = Math.max(fin, await visite(request, env, s));
     if (!fin) return pageAcces(env, url, slug ? url.pathname : "/property/" + verrouilles[0], null, 401);
-    return refermerA(prive(await fichier(request, env, url)), fin);
+    return refermerA(prive(await fichier(request, env, url, { porteDuBien: true })), fin);
   }
   const reponse = await sansBiensCaches(await fichier(request, env, url), env, url);
   return marquerBiens(request, await marquerVerrou(request, reponse, env, url), env, url);
@@ -1031,8 +1027,10 @@ const PREFIXE_DOCUMENTS = "/documents/";
 // la lecture, sur iPhone surtout.
 const PREFIXE_VIDEOS = "/videos/";
 
-async function fichier(request, env, url) {
-  const rendue = await pageRendue(request, env, url);
+/** Le fichier du chemin. porteDuBien : la requête a passé la porte de son bien (son mot de passe, ou le verrou des
+ *  fiches) ; seule elle reçoit la fiche d'un mandat hors marché fabriquée depuis D1 (pageRendue). */
+async function fichier(request, env, url, { porteDuBien = false } = {}) {
+  const rendue = await pageRendue(request, env, url, { porteDuBien });
   if (rendue) return rendue;
   const reponse = await env.ASSETS.fetch(request);
   const document = url.pathname.startsWith(PREFIXE_DOCUMENTS);
@@ -1075,9 +1073,9 @@ async function fichier(request, env, url) {
 //
 // RENDU=d1 (variable du projet) : l'accueil, les fiches et le plan du site sont fabriqués depuis D1 (rendu/servir.mjs),
 // jamais lus dans le déploiement ; un fichier property/<slug>.html qui y traîne n'est plus servi. Sans la variable, ou
-// RENDU=statique, le worker sert les fichiers du déploiement, comme avant. Un administrateur connecté à la gestion voit
-// le rendu D1 avec ?rendu=d1, quelle que soit la variable, pour comparer les deux avant la bascule ; pour tout autre
-// visiteur, ?rendu=d1 ne change rien. Seules les pages passent par ici : les portes, plus haut, restent les mêmes.
+// RENDU=statique, le worker sert les fichiers du déploiement, comme avant. Seules les pages passent par ici : les
+// portes, plus haut, restent les mêmes. La fiche d'un mandat hors marché ne sort que par la porte de son bien : venue
+// d'ailleurs (la liste des biens privés n'a pas pu être lue), elle rend 503.
 
 const DOSSIER_RENDU = "/rendu/";
 const HABILLAGES = {
@@ -1089,35 +1087,11 @@ const HABILLAGES = {
 // Les autres adresses d'une page du rendu (/property/<slug>.html, /index.html…) : RENDU=d1 y sert la page de D1, ou y
 // renvoie, jamais la copie qui reste dans le déploiement.
 const ACCUEILS_DU_RENDU = { "/index": "/", "/index.html": "/", "/en": "/en/", "/en/index": "/en/", "/en/index.html": "/en/" };
-const COOKIE_GESTION = "mp_gestion";
 
 /** La description du site pour le rendu (SiteRendu, rendu/servir.mjs). null tant que la tâche 11 ne la fournit pas
- *  (site.mjs) : RENDU=d1 et ?rendu=d1 servent alors les fichiers du déploiement, comme RENDU=statique. */
+ *  (site.mjs) : RENDU=d1 sert alors les fichiers du déploiement, comme RENDU=statique. */
 function siteRenduDe(env) {
   return null;
-}
-
-/** La requête demande le rendu D1 (?rendu=d1). Honoré seulement pour un administrateur connecté. */
-function demandeRenduD1(request) {
-  return new URL(request.url).searchParams.get("rendu") === "d1";
-}
-
-/** Un compte « admin » de la gestion connecté sur ce navigateur : son cookie de session (gestion/serveur.mjs,
- *  cookieSession), signé de GESTION_SECRET et pas expiré. Jamais Alix (sa clé ne vaut que pour l'API). */
-async function administrateurConnecte(request, env) {
-  const secret = String(env.GESTION_SECRET || "");
-  const jeton = valeurCookie(request, COOKIE_GESTION);
-  if (secret.length < 32 || !jeton || jeton.length > 2000) return false;
-  let comptes;
-  try {
-    comptes = JSON.parse(env.GESTION_COMPTES || "null");
-  } catch {
-    return false;
-  }
-  if (!Array.isArray(comptes)) return false;
-  const charge = await verifierSignature(jeton, secret);
-  if (!charge || !(charge.exp > maintenant())) return false;
-  return comptes.some((c) => c && c.courtier === charge.c && c.role === "admin");
 }
 
 // Une lecture de D1 bornée à DELAI_D1 : au-delà, elle compte comme une panne.
@@ -1130,17 +1104,16 @@ function borneD1(promesse) {
 }
 
 /** La page du chemin fabriquée depuis D1, ou null : le fichier du déploiement, comme avant. Une fiche qui n'est pas
- *  du site (supprimée, masquée, sans photo) : la page 404 du site. */
-async function pageRendue(request, env, url) {
-  const parVariable = env.RENDU === "d1";
-  if (!parVariable && !demandeRenduD1(request)) return null;
+ *  du site (supprimée, masquée, sans photo) : la page 404 du site. La fiche d'un mandat hors marché (marquée
+ *  « x-rendu-prive » par servirPage) : servie à porteDuBien seulement, sans la marque ; sinon 503, sans un mot. */
+async function pageRendue(request, env, url, { porteDuBien = false } = {}) {
+  if (env.RENDU !== "d1") return null;
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const slug = ficheDe(url.pathname);
   const propre = slug ? `${url.pathname.startsWith(PREFIXE_MIROIR + "/") ? PREFIXE_MIROIR : ""}/property/${slug}` : ACCUEILS_DU_RENDU[url.pathname];
   if (!routeDe(url.pathname) && !(propre && routeDe(propre))) return null;
   const site = siteRenduDe(env);
   if (!site) return null;
-  if (!parVariable && !(await administrateurConnecte(request, env))) return null;
   let cible = url;
   if (!routeDe(url.pathname)) {
     // /property/<slug>.html, /index.html : la page elle-même, dans le même dossier ; /property/<slug>/, /en : renvoyées.
@@ -1150,7 +1123,12 @@ async function pageRendue(request, env, url) {
   }
   const reponse = await servirPage(request, env, cible, site, { habillages: HABILLAGES });
   if (!reponse) return null;
-  return reponse.headers.get("x-rendu") === "absent" ? pageIntrouvable(env, url) : reponse;
+  if (reponse.headers.get("x-rendu") === "absent") return pageIntrouvable(env, url);
+  if (reponse.headers.get("x-rendu-prive") !== "1") return reponse;
+  if (!porteDuBien) return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+  const entetes = new Headers(reponse.headers);
+  entetes.delete("x-rendu-prive");
+  return new Response(reponse.body, { status: reponse.status, headers: entetes });
 }
 
 // Un lien temporaire vers une vidéo ou une photo, pour WhatsApp : Alix le signe

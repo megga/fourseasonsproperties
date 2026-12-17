@@ -790,7 +790,7 @@ console.log("\nGenève : fermé par défaut, ouvert à tous quand Greg le veut")
 }
 
 // ── Le rendu depuis D1, derrière les mêmes portes (tâche 10) ─────────
-console.log("\n— le rendu depuis D1 : RENDU=d1, ?rendu=d1 pour l'administrateur —");
+console.log("\n— le rendu depuis D1 : RENDU=d1 —");
 {
   // Deux copies du worker : siteRenduDe telle qu'elle est livrée (null), et avec le SiteRendu de Genève.
   const dossierNul = siteDeTest(path.dirname(VRAI_WORKER));
@@ -816,14 +816,10 @@ console.log("\n— le rendu depuis D1 : RENDU=d1, ?rendu=d1 pour l'administrateu
   };
   const BASE = espion(await annoncesD1());
   const SECRET = "s".repeat(40);
-  const COMPTES = [
-    { courtier: "gregory-lyonnet", email: "gl@exemple.ch", role: "admin", hash: "x" },
-    { courtier: "lea-frossard", email: "lea@exemple.ch", role: "courtier", hash: "x" },
-  ];
+  const COMPTES = [{ courtier: "gregory-lyonnet", email: "gl@exemple.ch", role: "admin", hash: "x" }];
   const maintenantS = () => Math.floor(Date.now() / 1000);
   const sessionGestion = async (courtier, duree = 600, secret = SECRET) => `mp_gestion=${await signer({ c: courtier, exp: maintenantS() + duree }, secret)}`;
   const ADMIN = await sessionGestion("gregory-lyonnet");
-  const COURTIERE = await sessionGestion("lea-frossard");
 
   // Le site de Genève, le visiteur admis par le mot de passe du site. RENDU : la variable (absente par défaut) ;
   // db : la base liée sous ANNONCES (toujours liée, comme en ligne) ; assets : des fichiers du déploiement en plus.
@@ -889,47 +885,26 @@ console.log("\n— le rendu depuis D1 : RENDU=d1, ?rendu=d1 pour l'administrateu
   const statique = await site(`/property/${S}`, {});
   vrai("…le fichier du déploiement, comme avant", statique.status === 200 && (await statique.text()) === `CONTENU:/property/${S}` && statique.headers.get("x-rendu") === null);
 
-  // ?rendu=d1 : seulement pour l'administrateur connecté.
+  // ?rendu=d1 ne change plus rien, même pour l'administrateur connecté : seule la variable RENDU ouvre le rendu D1.
+  BASE.vues.length = 0;
   const pourAdmin = await site(`/property/${S}?rendu=d1`, { cookie: `${COOKIE_SITE}; ${ADMIN}` });
-  vrai("?rendu=d1 : l'administrateur connecté voit la fiche de D1", pourAdmin.status === 200 && canonique(await pourAdmin.text(), S) && pourAdmin.headers.get("ETag")?.startsWith('"d'));
-  vrai("…en privé : aucun cache partagé ne la garde", pourAdmin.headers.get("Cache-Control") === "private, no-store");
-  const accueilAdmin = await site("/?rendu=d1", { cookie: `${COOKIE_SITE}; ${ADMIN}` });
-  vrai("…l'accueil aussi, privé malgré le no-cache de l'accueil", (await accueilAdmin.text()).includes(`href="property/${S}"`) && accueilAdmin.headers.get("Cache-Control") === "private, no-store");
-  const apres = await site(`/property/${S}`, {});
-  vrai("…et le visiteur suivant reçoit toujours le fichier du déploiement", (await apres.text()) === `CONTENU:/property/${S}` && !apres.headers.get("ETag")?.startsWith('"d'));
-  const refuse = async (nom, cookie, entetes = {}) => {
-    const r = await site(`/property/${S}?rendu=d1`, { cookie, entetes });
-    vrai(nom, r.status === 200 && (await r.text()) === `CONTENU:/property/${S}` && !r.headers.get("ETag")?.startsWith('"d'));
-  };
-  // Genève ouvert à tous : la page n'est pas privée d'elle-même ; celle de l'administrateur l'est.
+  vrai("?rendu=d1, même pour l'administrateur : le fichier du déploiement, rien lu dans D1", pourAdmin.status === 200
+    && (await pourAdmin.text()) === `CONTENU:/property/${S}` && !pourAdmin.headers.get("ETag")?.startsWith('"d') && BASE.vues.length === 0);
+  vrai("…et la session de l'administrateur n'ouvre pas la porte du site", (await site(`/property/${S}?rendu=d1`, { cookie: ADMIN })).status === 401);
+  // Genève ouvert à tous : la fiche de D1 n'est pas privée d'elle-même.
   oublierRendu();
   const ouverte = await site(`/property/${S}`, { RENDU: "d1", cookie: "", ouvert: true });
-  const ouverteAdmin = await site(`/property/${S}?rendu=d1`, { cookie: ADMIN, ouvert: true });
   vrai("Genève ouvert : la fiche de D1 d'un visiteur garde son en-tête de cache", ouverte.status === 200 && ouverte.headers.get("Cache-Control") === "public, max-age=0, must-revalidate");
-  vrai("…celle de l'administrateur avec ?rendu=d1 est privée", ouverteAdmin.status === 200 && canonique(await ouverteAdmin.text(), S)
-    && ouverteAdmin.headers.get("Cache-Control") === "private, no-store");
-  const ouverteRefusee = await site(`/property/${S}?rendu=d1`, { cookie: COURTIERE, ouvert: true });
-  vrai("…et ?rendu=d1 sans administrateur n'y change rien", (await ouverteRefusee.text()) === `CONTENU:/property/${S}`
-    && ouverteRefusee.headers.get("Cache-Control") === null);
   oublierRendu();
-  await refuse("?rendu=d1 sans session de la gestion : ignoré", COOKIE_SITE);
-  await refuse("…avec la session d'une courtière : ignoré", `${COOKIE_SITE}; ${COURTIERE}`);
-  await refuse("…avec une session expirée : ignoré", `${COOKIE_SITE}; ${await sessionGestion("gregory-lyonnet", -10)}`);
-  await refuse("…avec une session signée d'un autre secret : ignoré", `${COOKIE_SITE}; ${await sessionGestion("gregory-lyonnet", 600, "t".repeat(40))}`);
-  await refuse("…avec la clé d'Alix : ignoré", COOKIE_SITE, { Authorization: "Bearer " + "k".repeat(40) });
-  vrai("…et la session de l'administrateur n'ouvre pas la porte du site", (await site(`/property/${S}?rendu=d1`, { cookie: ADMIN })).status === 401);
 
-  // siteRenduDe rend null (avant la tâche 11) : RENDU=d1 et ?rendu=d1 servent le statique.
+  // siteRenduDe rend null (avant la tâche 11) : RENDU=d1 sert le statique.
   BASE.vues.length = 0;
   for (const chemin of ["/", "/en/", `/property/${S}`, "/sitemap.xml"]) {
     const avant = await site(chemin, { w: workerNul });
     const d1 = await site(chemin, { w: workerNul, RENDU: "d1" });
-    const admin = await site(chemin + "?rendu=d1", { w: workerNul, cookie: `${COOKIE_SITE}; ${ADMIN}` });
     const corps = await avant.text();
     vrai(`siteRenduDe rend null : RENDU=d1 sert le statique (${chemin})`, d1.status === avant.status && (await d1.text()) === corps
       && JSON.stringify([...d1.headers]) === JSON.stringify([...avant.headers]));
-    vrai(`…et ?rendu=d1 de l'administrateur aussi, en privé (${chemin})`, admin.status === avant.status && (await admin.text()) === corps
-      && admin.headers.get("Cache-Control") === "private, no-store");
   }
   vrai("…sans rien lire dans D1", BASE.vues.length === 0, `(${BASE.vues.length} lectures)`);
 
@@ -958,6 +933,7 @@ console.log("\n— le rendu depuis D1 : RENDU=d1, ?rendu=d1 pour l'administrateu
   vrai("…son mot de passe l'ouvre", entreePrive.status === 303 && cookiePrive.startsWith("mp_offmarket_prive="));
   const ouvertePrive = await sitePrive("/property/" + S, { ...prive, cookie: cookiePrive });
   vrai("…et sert sa fiche de D1, en privé", ouvertePrive.status === 200 && canonique(await ouvertePrive.text(), S) && ouvertePrive.headers.get("Cache-Control") === "private, no-store");
+  vrai("…sans la marque interne du rendu", ouvertePrive.headers.get("x-rendu-prive") === null);
   vrai("…sans la variable, le bloc du déploiement seul compte : rien ne change", (await sitePrive("/property/" + S, { db: prive.db })).status === 200);
   const essaiPublic = await d1Apres((d) => { const a = trouver(d, BIEN_ESSAI.slug); delete a.prive; delete a.cle_acces; });
   vrai("un bien redevenu public ne demande plus de mot de passe", await (async () => {
@@ -1040,6 +1016,32 @@ console.log("\n— le rendu depuis D1 : RENDU=d1, ?rendu=d1 pour l'administrateu
 
   // La liste redevient celle de la base saine.
   await site("/property/" + S, { RENDU: "d1" });
+
+  // Une fiche privée ne sort que par la porte de son bien. Un isolat neuf, aucune liste des biens privés lisible (D1
+  // refuse les résumés, rien dans le cache), mais D1 répond au rendu : la fiche privée de S se fabriquerait.
+  const sansResumes = (db) => ({ prepare: (sql) => { if (/^SELECT resume FROM/.test(sql)) throw new Error("résumés illisibles"); return db.prepare(sql); }, batch: (lot) => db.batch(lot) });
+  const nomsDesPhotos = trouver(JSON.parse(donneeD1()), S).photos.map((p) => p[0]);
+  {
+    table.clear();
+    const neufSansListe = await isolatNeuf();
+    const listeIllisible = { RENDU: "d1", db: sansResumes(prive.db) };
+    const r = await site("/property/" + S, { ...listeIllisible, w: neufSansListe });
+    const corps = await r.text();
+    vrai("liste des privés illisible : la fiche privée rend 503, sans la page", r.status === 503 && corps === ""
+      && !canonique(corps, S) && !nomsDesPhotos.some((n) => corps.includes(n)));
+    vrai("…en anglais aussi", (await site("/en/property/" + S, { ...listeIllisible, w: neufSansListe })).status === 503);
+    vrai("…ni sous /property/x.html", (await site(`/property/${S}.html`, { ...listeIllisible, w: neufSansListe })).status === 503);
+    vrai("…ni copie gardée, ni marque interne qui sorte", !dernierDe(S) && r.headers.get("x-rendu-prive") === null);
+    vrai("…le cookie du bien n'y change rien : sa porte n'est pas reconnue",
+      (await site("/property/" + S, { ...listeIllisible, w: neufSansListe, cookie: `${COOKIE_SITE}; ${cookiePrive}` })).status === 503);
+    const publique = await site("/property/" + PUBLIQUE, { ...listeIllisible, w: neufSansListe });
+    vrai("…une fiche publique n'est pas touchée", publique.status === 200 && canonique(await publique.text(), PUBLIQUE) && publique.headers.get("x-rendu-prive") === null);
+    // La liste relue : le mot de passe du bien ouvre sa fiche, par sa porte.
+    const parSaPorte = await site("/property/" + S, { ...prive, w: neufSansListe, cookie: cookiePrive });
+    vrai("…avec le mot de passe du bien, par sa porte, la page sort", parSaPorte.status === 200 && canonique(await parSaPorte.text(), S)
+      && parSaPorte.headers.get("Cache-Control") === "private, no-store" && parSaPorte.headers.get("x-rendu-prive") === null);
+    await site("/property/" + S, { RENDU: "d1", w: neufSansListe });
+  }
 
   delete globalThis.caches;
 }

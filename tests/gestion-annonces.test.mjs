@@ -1218,6 +1218,17 @@ if (SOURCE === "d1") {
     r1 = await modifierDepot(config, null, { attendu: "perime", modifier: prix(a, "CHF 88.-") });
     cas("un jeton illisible : 409, rien d'écrit", r1.statut === 409 && annonceDe(g, a).prix !== "CHF 88.-");
   }
+  {
+    // La comparaison échoue (un texte illisible) avec un jeton dépassé : 409, rien d'écrit.
+    const { g, config } = nouvelle();
+    const [a] = g.donnees().annonces.map((x) => x.slug);
+    const jeton = (await lire(config, null)).shas[CHEMIN_DONNEES];
+    await modifierDepot(config, null, { attendu: jeton, modifier: prix(a, "CHF 11.-") });
+    const apres = (await lire(config, null)).shas[CHEMIN_DONNEES];
+    const r = await modifierDepot(config, null, { attendu: jeton, modifier: async () => ({ fichiers: { [CHEMIN_DONNEES]: "{ illisible" }, message: "Essai", auteur: { name: "Essai" } }) });
+    cas("une comparaison impossible, jeton dépassé : 409, rien d'écrit",
+      r.statut === 409 && r.erreur === "L'annonce a changé entre-temps. Rechargez la page." && (await lire(config, null)).shas[CHEMIN_DONNEES] === apres);
+  }
 }
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);

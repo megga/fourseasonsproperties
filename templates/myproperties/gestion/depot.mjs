@@ -146,12 +146,13 @@ export async function modifierDepot(config, github, { fichiers = [CHEMIN_DONNEES
   return { statut: 409, erreur: "Le site est en cours de mise à jour. Réessayez dans une minute." };
 }
 
-// Un texte illisible n'est pas jugé ici : ecrireD1 le refuse ensuite, en 502 comme aujourd'hui.
+// Une comparaison qui échoue (un texte illisible) compte comme un changement : 409, jamais une écriture sur un état
+// qu'on n'a pas pu juger.
 function changeeDepuis(etat, r, depuis, sites) {
   try {
     return aChangeDepuis(etat, r.fichiers, depuis, sites);
   } catch {
-    return false;
+    return true;
   }
 }
 
