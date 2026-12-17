@@ -1791,52 +1791,56 @@ try {
   console.log("Un client sans Match, Notes, Alix ni sites");
   const MODULES_ESSAI = ["biens", "contacts"];
   const copie = siteDeTest(SITE);
-  const { CLIENT: clientEssai, SITE: siteEssai } = composer(lireClient("fourseasons"), "geneve");
-  clientEssai.modules = MODULES_ESSAI;
-  fs.writeFileSync(path.join(copie, "site.mjs"), `export const CLIENT = ${JSON.stringify(clientEssai)};\nexport const SITE = ${JSON.stringify(siteEssai)};\n`);
-  fs.mkdirSync(path.join(copie, "gestion"), { recursive: true });
-  fs.writeFileSync(path.join(copie, "gestion", "index.html"), indexAvecModules(fs.readFileSync(path.join(SITE, "gestion", "index.html"), "utf8"), MODULES_ESSAI));
-  const workerEssai = (await import(pathToFileURL(path.join(copie, "_worker.js")))).default;
-  const envEssai = { ...env, ASSETS: { fetch(requete) {
-    const p = decodeURIComponent(new URL(requete.url).pathname);
-    const f = path.join(copie, p.endsWith("/") ? p + "index.html" : p);
-    return f.startsWith(copie) && fs.existsSync(f) && !fs.statSync(f).isDirectory() && !f.endsWith(".mjs")
-      ? new Response(fs.readFileSync(f), { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream" } }) : env.ASSETS.fetch(requete);
-  } } };
-  courant = { worker: workerEssai, env: envEssai };
-  const page2 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
-  const erreurs2 = [];
-  page2.on("pageerror", (e) => erreurs2.push(e.message));
-  // Les photos des biens viennent de R2 en service ; le faux R2 de l'essai ne les a pas : leurs 404 ne comptent pas, ici
-  // comme dans le parcours de Greg.
-  page2.on("console", (m) => { if (m.type() === "error" && !/\/gestion\/images\//.test(m.location().url || "")) erreurs2.push(`${m.text()} ${m.location().url || ""}`); });
-  await page2.goto(ADRESSE + "/gestion/connexion");
-  await page2.fill('input[name="email"]', EMAIL);
-  await page2.fill('input[name="pass"]', MDP);
-  await Promise.all([page2.waitForURL(/\/gestion\/$/), page2.locator('#formulaire [type="submit"]').click()]);
-  await page2.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte, .liste-ligne, .vide").length > 0);
-  await page2.waitForTimeout(500);
-  const menu2 = await page2.evaluate(entreesDuMenu);
-  cas("biens et contacts : ni Match, ni Notes, ni Alix, ni Accès dans le menu",
-    !menu2.some((e) => /match|notes|fiches|alix|parametres|acces|Sites/.test(e)) && menu2.includes("aller partenaires") && menu2.includes("aller-site tous"));
-  cas("biens et contacts : la barre du bas ne montre pas « Activité »", JSON.stringify(await page2.evaluate(entreesDuBas)) === JSON.stringify(["aller portefeuille", "aller recherches", "plus "]));
-  cas("biens et contacts : ni Réglages des sites dans le pied", await page2.evaluate(() => document.querySelector('.rail-liens [data-a="reglages"]').hidden));
-  cas("biens et contacts : les scripts des modules éteints ne sont pas chargés", await page2.evaluate(() => typeof vueMatch === "undefined" && typeof window.vueNotes === "undefined" && typeof vueAcces === "undefined"));
-  await page2.evaluate(() => { A.ouvrir(BIENS.find((b) => b.statut === "enligne").slug); });
-  cas("biens et contacts : la fiche d'un bien s'ouvre, sans « PDF ↓ » ni « Privée » ni panneau Notes",
-    await page2.locator("#vue .f-haut").count() === 1 && await page2.locator("#pdf-bouton").count() === 0
-    && await page2.locator('#vue [data-a="visi"][data-v="privee"]').count() === 0 && await page2.locator("#nf-panneau").count() === 0);
-  await page2.evaluate(() => A.plus());
-  const plus2 = await page2.locator("#voile").innerText();
-  cas("biens et contacts : le menu « Plus » sans Match, Notes, Fiches PDF, Alix ni sites", !/Match|Notes|Fiches PDF|Alix|sites/.test(plus2) && plus2.includes("Se déconnecter"));
-  await page2.evaluate(() => { fermer(); A.aller("notes"); });
-  cas("biens et contacts : une vue éteinte ramène au portefeuille", await page2.evaluate(() => S.vue === "portefeuille"));
-  await page2.evaluate(() => A.aller("recherches"));
-  cas("biens et contacts : Contacts s'ouvre", await page2.evaluate(() => S.vue === "recherches") && await page2.locator("#vue").count() === 1);
-  cas("biens et contacts : l'application s'ouvre sans erreur dans la console", !erreurs2.length || (console.log(erreurs2.join("\n")), false));
-  await page2.close();
-  courant = { worker, env };
-  fs.rmSync(copie, { recursive: true, force: true });
+  // La copie s'efface même si un cas interrompt le parcours.
+  try {
+    const { CLIENT: clientEssai, SITE: siteEssai } = composer(lireClient("fourseasons"), "geneve");
+    clientEssai.modules = MODULES_ESSAI;
+    fs.writeFileSync(path.join(copie, "site.mjs"), `export const CLIENT = ${JSON.stringify(clientEssai)};\nexport const SITE = ${JSON.stringify(siteEssai)};\n`);
+    fs.mkdirSync(path.join(copie, "gestion"), { recursive: true });
+    fs.writeFileSync(path.join(copie, "gestion", "index.html"), indexAvecModules(fs.readFileSync(path.join(SITE, "gestion", "index.html"), "utf8"), MODULES_ESSAI));
+    const workerEssai = (await import(pathToFileURL(path.join(copie, "_worker.js")))).default;
+    const envEssai = { ...env, ASSETS: { fetch(requete) {
+      const p = decodeURIComponent(new URL(requete.url).pathname);
+      const f = path.join(copie, p.endsWith("/") ? p + "index.html" : p);
+      return f.startsWith(copie) && fs.existsSync(f) && !fs.statSync(f).isDirectory() && !f.endsWith(".mjs")
+        ? new Response(fs.readFileSync(f), { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream" } }) : env.ASSETS.fetch(requete);
+    } } };
+    courant = { worker: workerEssai, env: envEssai };
+    const page2 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+    const erreurs2 = [];
+    page2.on("pageerror", (e) => erreurs2.push(e.message));
+    // Les photos des biens viennent de R2 en service ; le faux R2 de l'essai ne les a pas : leurs 404 ne comptent pas, ici
+    // comme dans le parcours de Greg.
+    page2.on("console", (m) => { if (m.type() === "error" && !/\/gestion\/images\//.test(m.location().url || "")) erreurs2.push(`${m.text()} ${m.location().url || ""}`); });
+    await page2.goto(ADRESSE + "/gestion/connexion");
+    await page2.fill('input[name="email"]', EMAIL);
+    await page2.fill('input[name="pass"]', MDP);
+    await Promise.all([page2.waitForURL(/\/gestion\/$/), page2.locator('#formulaire [type="submit"]').click()]);
+    await page2.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte, .liste-ligne, .vide").length > 0);
+    await page2.waitForTimeout(500);
+    const menu2 = await page2.evaluate(entreesDuMenu);
+    cas("biens et contacts : ni Match, ni Notes, ni Alix, ni Accès dans le menu",
+      !menu2.some((e) => /match|notes|fiches|alix|parametres|acces|Sites/.test(e)) && menu2.includes("aller partenaires") && menu2.includes("aller-site tous"));
+    cas("biens et contacts : la barre du bas ne montre pas « Activité »", JSON.stringify(await page2.evaluate(entreesDuBas)) === JSON.stringify(["aller portefeuille", "aller recherches", "plus "]));
+    cas("biens et contacts : ni Réglages des sites dans le pied", await page2.evaluate(() => document.querySelector('.rail-liens [data-a="reglages"]').hidden));
+    cas("biens et contacts : les scripts des modules éteints ne sont pas chargés", await page2.evaluate(() => typeof vueMatch === "undefined" && typeof window.vueNotes === "undefined" && typeof vueAcces === "undefined"));
+    await page2.evaluate(() => { A.ouvrir(BIENS.find((b) => b.statut === "enligne").slug); });
+    cas("biens et contacts : la fiche d'un bien s'ouvre, sans « PDF ↓ » ni « Privée » ni panneau Notes",
+      await page2.locator("#vue .f-haut").count() === 1 && await page2.locator("#pdf-bouton").count() === 0
+      && await page2.locator('#vue [data-a="visi"][data-v="privee"]').count() === 0 && await page2.locator("#nf-panneau").count() === 0);
+    await page2.evaluate(() => A.plus());
+    const plus2 = await page2.locator("#voile").innerText();
+    cas("biens et contacts : le menu « Plus » sans Match, Notes, Fiches PDF, Alix ni sites", !/Match|Notes|Fiches PDF|Alix|sites/.test(plus2) && plus2.includes("Se déconnecter"));
+    await page2.evaluate(() => { fermer(); A.aller("notes"); });
+    cas("biens et contacts : une vue éteinte ramène au portefeuille", await page2.evaluate(() => S.vue === "portefeuille"));
+    await page2.evaluate(() => A.aller("recherches"));
+    cas("biens et contacts : Contacts s'ouvre", await page2.evaluate(() => S.vue === "recherches") && await page2.locator("#vue").count() === 1);
+    cas("biens et contacts : l'application s'ouvre sans erreur dans la console", !erreurs2.length || (console.log(erreurs2.join("\n")), false));
+    await page2.close();
+  } finally {
+    courant = { worker, env };
+    fs.rmSync(copie, { recursive: true, force: true });
+  }
 } catch (e) {
   echecs.push("parcours interrompu : " + e.message.split("\n")[0]);
   console.log("  ÉCHEC parcours interrompu : " + e.message.split("\n")[0]);

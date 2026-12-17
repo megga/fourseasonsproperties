@@ -5,7 +5,7 @@
 //   routes    les routes de l'API (sans le préfixe /api/gestion) : la gestion rend 404 pour celle d'un module éteint,
 //             avant tout autre traitement (serveur.mjs, gestion()) ;
 //   scripts   ses scripts de gestion/index.html : scripts/site-config.mjs n'écrit que ceux des modules allumés ;
-//   menu      les vues (S.vue de l'application) qu'il porte ;
+//   menu      les vues (S.vue de l'application) et les fenêtres qu'il porte (« reglages », la fenêtre Réglages) ;
 //   demande   les modules sans lesquels il ne s'allume pas ;
 //   secrets, liaisons   ce que scripts/nouveau-client.mjs fait poser et lier (décision 13.2).
 // Chaque route et chaque script appartient au socle ou à un seul module (tests/modules.test.mjs). Les expressions
@@ -24,7 +24,7 @@ export const SOCLE = {
     "app/actions.js", "app/reglages.js", "app/mobile.js", "app/brouillons.js", "app/historique.js", "app/evenements.js"],
   menu: ["versions"],
   secrets: ["GESTION_SECRET", "GESTION_COMPTES", "GESTION_GITHUB_TOKEN", "GESTION_DEPOT", "GESTION_BRANCHE", "ANNONCES_SOURCE", "ANNONCES_EXPORT_GIT"],
-  liaisons: ["ANNONCES", "PHOTOS"],
+  liaisons: ["ANNONCES", "PHOTOS", "ASSETS"],
 };
 
 export const MODULES = {

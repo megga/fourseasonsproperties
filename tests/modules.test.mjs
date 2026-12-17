@@ -66,6 +66,28 @@ for (const s of scriptsDIndex().filter((x) => proprietairesDuScript(x).length !=
 cas("aucun script du registre hors de index.html", [...SOCLE.scripts, ...Object.values(MODULES).flatMap((m) => m.scripts)].every((s) => scriptsDIndex().includes(s)));
 const menus = Object.values(MODULES).flatMap((m) => m.menu);
 cas("chaque entrée du menu a un seul module", menus.length === new Set(menus).size);
+// Deux tables de l'application recopient le registre (app/ ne lit pas les .mjs) : elles doivent le suivre.
+const lireObjet = (fichier, nom) => {
+  const m = new RegExp(`const ${nom} = (\\{[\\s\\S]*?\\});`).exec(fs.readFileSync(path.join(SITE, "gestion", "app", fichier), "utf8"));
+  return m ? m[1] : "";
+};
+const vuesDeMenus = new Function(`return ${lireObjet("menus.js", "MODULE_DE_LA_VUE") || "{}"}`)();
+// biens est allumé partout (T6) : ses vues n'ont pas de garde ; « reglages » est une fenêtre, pas une vue (T3).
+const vuesAttendues = Object.entries(MODULES).filter(([m]) => m !== "biens").flatMap(([m, d]) => d.menu.filter((v) => v !== "reglages").map((v) => `${v}:${m}`)).sort();
+cas("app/menus.js : MODULE_DE_LA_VUE suit le menu du registre",
+  JSON.stringify(Object.entries(vuesDeMenus).map(([v, m]) => `${v}:${m}`).sort()) === JSON.stringify(vuesAttendues));
+const clesScripts = [...lireObjet("socle.js", "SCRIPTS_CHARGES").matchAll(/(?:^|[{,\s])"?([a-z-]+)"?\s*:\s*\(\)/g)].map((m) => m[1]).sort();
+cas("app/socle.js : SCRIPTS_CHARGES nomme les modules qui ont des scripts",
+  clesScripts.length > 0 && JSON.stringify(clesScripts) === JSON.stringify(Object.keys(MODULES).filter((m) => MODULES[m].scripts.length).sort()));
+
+// Une route que actions.mjs nomme en clair doit être dans la liste d'exemples, avec un seul propriétaire : sinon elle
+// passerait la garde sans que personne l'ait rangée.
+const texteActions = fs.readFileSync(path.join(SITE, "gestion", "actions.mjs"), "utf8");
+const nommees = [...new Set([...[...texteActions.matchAll(/route === "(\/[^"]*)"/g)].map((m) => m[1]),
+  ...[...texteActions.matchAll(/sous === "([^"]+)"/g)].map((m) => `/annonces/villa-x/${m[1]}`)])];
+const horsListe = nommees.filter((r) => !routes.includes(r) || proprietaires(r).length !== 1);
+cas("chaque route nommée dans actions.mjs est rangée, avec un propriétaire", nommees.length > 10 && !horsListe.length);
+for (const r of horsListe) console.log(`    ${r} : ${routes.includes(r) ? proprietaires(r).join(", ") || "aucun" : "absente de ROUTES"}`);
 cas("chaque module déclare ses secrets et ses liaisons (13.2)", [SOCLE, ...Object.values(MODULES)].every((m) => Array.isArray(m.secrets) && Array.isArray(m.liaisons)));
 
 // ── Les dépendances ─────────────────────────────────────────────
@@ -132,6 +154,9 @@ cas("un contact s'enregistre sans notes", cree.status === 201);
 const efface = await appel("DELETE", `/clients/recherches/${cree.corps?.recherche?.id}`, courtier, sansNotes);
 cas("…et s'efface", efface.status === 200);
 cas("module éteint : aucune table créée", !(await tables(db)).some((t) => t.startsWith("notes")));
+const aEffacer = github.donnees().annonces.find((a) => a.courtier === COURTIER && a.slug !== slug).slug;
+cas("un bien s'efface sans notes", (await appel("DELETE", `/annonces/${aEffacer}`, courtier, sansNotes)).status === 200);
+cas("…sans créer de table de notes (11b.6)", !(await tables(db)).some((t) => t.startsWith("notes")));
 cas("le socle répond toujours", (await appel("GET", "/donnees", courtier, sansNotes)).status === 200);
 const donnees = await appel("GET", "/donnees", courtier, sansNotes);
 cas("/donnees dit les modules allumés", JSON.stringify(donnees.corps?.client?.modules) === JSON.stringify(["biens", "contacts"]));
