@@ -53,7 +53,7 @@ export const MODULES = {
     menu: ["acces", "reglages"],
     demande: ["biens"],
     secrets: ["MYPROPERTIES_ACCES", "CADENAS_API", "RENDU", "GESTION_ALIX_CLE", ...SOCLE_MEGGA],
-    liaisons: ["PHOTOS", "COMPTEURS", "ALIX"],
+    liaisons: ["PHOTOS", "COMPTEURS"],
   },
   contacts: {
     routes: [/^\/clients(?:$|\/(?!correspondances$))/, /^\/partenaires(?:$|\/)/],

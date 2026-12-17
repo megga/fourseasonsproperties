@@ -21,7 +21,10 @@ import { fileURLToPath } from "node:url";
 import { indexAvecModules, validerModules } from "../templates/myproperties/gestion/modules.mjs";
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CLE = /^[a-z0-9-]{1,40}$/;
+// Une clé : minuscules, chiffres et tirets, jamais un tiret en tête, 40 caractères au plus.
+const CLE = /^(?=.{1,40}$)[a-z0-9][a-z0-9-]*$/;
+/** Les rôles des ressources d'un client, chacune nommée <préfixe>-<rôle> sauf nom donné. */
+export const ROLES = ["annonces", "recherches", "photos"];
 
 // Les champs exigés, et ceux qui peuvent valoir null (présents quand même).
 const CHAMPS_CLIENT = ["cle", "nom", "depot", "courriel_gestion", "gestion.hote", "traduction.contexte", "resume_facette_en", "mots_faibles", "alix.service", "modules", "sites"];
@@ -32,6 +35,17 @@ const NULLS_PERMIS = new Set(["localites", "bienvenue"]);
 const HOTE = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const FICHIER = /^[a-z0-9][a-z0-9._-]*\.[a-z0-9]+$/i;
 const MESURE = /^G-[A-Z0-9]{4,20}$/;
+
+/**
+ * Les noms des ressources du client : « ressources » vaut un préfixe, ou {prefixe, annonces?, recherches?, photos?}.
+ * Le préfixe vaut par défaut la clé ; un nom absent vaut <préfixe>-<rôle>.
+ */
+export function nomsDesRessources(client) {
+  const r = client?.ressources;
+  const objet = r && typeof r === "object" && !Array.isArray(r) ? r : {};
+  const prefixe = typeof r === "string" ? r : objet.prefixe ?? client?.cle;
+  return Object.fromEntries(ROLES.map((role) => [role, objet[role] ?? `${prefixe}-${role}`]));
+}
 
 /** Le fichier du client, lu tel quel. */
 export function lireClient(cle) {
@@ -70,6 +84,22 @@ export function valider(client) {
     facultatif("fond_porte", (v) => (typeof v === "string" ? FICHIER.test(v)
       : typeof v === "object" && !Array.isArray(v) && FICHIER.test(String(v.video)) && FICHIER.test(String(v.video_mobile))));
   });
+  // Les noms des ressources : un préfixe, ou un objet de noms par rôle ; chaque nom composé suit la règle de la clé.
+  const r = client?.ressources;
+  const avant = manque.length;
+  if (r !== undefined && r !== null && typeof r !== "string" && (typeof r !== "object" || Array.isArray(r))) manque.push("ressources");
+  else if (r && typeof r === "object") {
+    for (const k of Object.keys(r)) if (k !== "prefixe" && !ROLES.includes(k)) manque.push(`ressources.${k} : inconnu`);
+  }
+  if (manque.length === avant && client?.cle !== undefined) {
+    for (const [role, nom] of Object.entries(nomsDesRessources(client))) if (!CLE.test(String(nom))) manque.push(`ressources.${role}`);
+  }
+  // Le projet <cle>-gestion, quand aucun site n'a la gestion, est celui de la gestion (scripts/nouveau-client.mjs).
+  if (!sites.some((s) => s?.gestion === true)) {
+    sites.forEach((site, i) => {
+      if (site?.projet === `${client?.cle}-gestion`) manque.push(`sites[${i}].projet : réservé à la gestion`);
+    });
+  }
   if (client?.mesure_audience !== undefined && client.mesure_audience !== null && !MESURE.test(String(client.mesure_audience))) manque.push("mesure_audience");
   // Deux sites ne partagent ni clé, ni projet, ni domaine.
   for (const champ of ["cle", "projet", "domaine"]) {
@@ -96,7 +126,8 @@ export function composer(client, cleSite) {
   if (manque.length) throw new Error(`client ${client?.cle ?? "?"} : champ manquant ${manque.join(", ")}`);
   const site = client.sites.find((s) => s.cle === cleSite);
   if (!site) throw new Error(`client ${client.cle} : site inconnu (${cleSite})`);
-  const { sites, ...champs } = client;
+  // Les noms des ressources ne servent qu'à l'ouverture du client (scripts/nouveau-client.mjs) : site.mjs ne les porte pas.
+  const { sites, ressources, ...champs } = client;
   const CLIENT = {
     ...champs,
     sites: sites.map((s) => ({ cle: s.cle, domaine: s.domaine, ...(s.domaine_affiche ? { domaine_affiche: s.domaine_affiche } : {}), localites: s.localites })),

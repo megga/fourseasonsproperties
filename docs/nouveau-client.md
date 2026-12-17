@@ -4,12 +4,13 @@ Un client tient dans un dossier, `clients/<cle>/`, et s'ouvre par une commande. 
 
 ## 1. Le dossier du client
 
-Copier `clients/exemple/` sous la clé du client (minuscules, chiffres et tirets, 40 caractères au plus), puis remplir `client.json` :
+Copier `clients/exemple/` sous la clé du client (minuscules, chiffres et tirets, sans tiret en tête, 40 caractères au plus), puis remplir `client.json`. Sa `cle` est le nom du dossier.
 
 - `cle`, `nom`, `depot`, `courriel_gestion`, `gestion.hote` (l'adresse de la gestion), `traduction.contexte`, `resume_facette_en` (avec `{quoi}`), `mots_faibles`, `alix.service` ;
 - `mesure_audience`, facultatif : l'identifiant `G-…` de la mesure d'audience ;
+- `ressources`, facultatif : le préfixe des ressources (la clé par défaut), ou un objet `{"prefixe": …, "annonces": …, "recherches": …, "photos": …}` pour nommer une ressource à part. Sans nom donné, chacune s'appelle `<préfixe>-<rôle>`. Four Seasons s'écrit `{"prefixe": "fsp", "photos": "fourseasonsproperties-photos"}` ;
 - `modules` : les modules allumés, `biens` toujours compris. Chacun peut en demander d'autres (`templates/myproperties/gestion/modules.mjs`) ;
-- `sites` : un par projet Pages, chacun avec sa clé, son `projet`, son `domaine`, `public`, `gestion`, `porte`, `mapbox`, sa devise et ses localités. Deux sites ne partagent ni clé, ni projet, ni domaine.
+- `sites` : un par projet Pages, chacun avec sa clé, son `projet`, son `domaine`, `public`, `gestion`, `porte`, `mapbox`, sa devise et ses localités. Deux sites ne partagent ni clé, ni projet, ni domaine. Quand aucun site n'a la gestion, le projet `<cle>-gestion` lui est réservé.
 
 Retirer la ligne `"exemple": true` : un client marqué ainsi ne s'ouvre qu'à blanc et le workflow ne le déploie jamais.
 
@@ -31,12 +32,14 @@ node scripts/nouveau-client.mjs <cle> --a-blanc
 
 Elle affiche, sans rien lancer, dans l'ordre :
 
-1. les bases D1 `<cle>-annonces` et `<cle>-recherches`, l'espace R2 `<cle>-photos` ;
+1. les bases D1 `<préfixe>-annonces` et `<préfixe>-recherches`, l'espace R2 `<préfixe>-photos` ;
 2. un projet Pages par site, et un projet `<cle>-gestion` quand aucun site n'a la gestion ;
-3. le schéma des annonces, appliqué à `<cle>-annonces` ;
-4. sur chaque projet, en production, les liaisons des modules allumés et les variables `ANNONCES_SOURCE=d1` et `RENDU=d1`. `ANNONCES` va à `<cle>-annonces`, `RECHERCHES` et `COMPTEURS` à `<cle>-recherches`, `PHOTOS` à `<cle>-photos`, `ALIX` au service nommé dans `alix.service` ;
+3. le schéma des annonces, appliqué à la base des annonces ;
+4. sur chaque projet, les liaisons des modules allumés et les variables `ANNONCES_SOURCE=d1` et `RENDU=d1`, en production seulement : un déploiement de préversion n'en reçoit aucune. `ANNONCES` va à la base des annonces, `RECHERCHES` et `COMPTEURS` à celle des recherches, `PHOTOS` à l'espace des photos, `ALIX` (avec le module `alix`) au service nommé dans `alix.service` ;
 5. le Worker des tâches, à venir (tâche 14) ;
-6. les secrets à poser.
+6. les secrets à poser, puis les réglages facultatifs.
+
+À blanc, la commande ne voit pas le compte : chaque création y figure, même pour une ressource qui existe déjà.
 
 ## 3. La commande, pour de vrai
 
@@ -46,11 +49,24 @@ Il faut `wrangler` dans le `PATH`, connecté au compte, et dans l'environnement 
 node scripts/nouveau-client.mjs <cle>
 ```
 
-Une ressource qui existe déjà est gardée : la commande se relance sans rien casser. Un projet déjà lié à d'autres ressources, ou dont `RENDU` ou `ANNONCES_SOURCE` vaut autre chose que `d1`, arrête tout avant la première création. C'est le cas des projets de Four Seasons, que cette commande n'ouvre pas.
+Une ressource qui existe déjà est gardée : la commande se relance sans rien casser. Elle s'arrête avant la première création, sans rien changer :
+
+- sur un projet qui figure dans le `client.json` d'un autre client, à blanc aussi ;
+- sur un projet existant dont une liaison voulue pointe vers une autre ressource, ou dont `ANNONCES_SOURCE` ou `RENDU`, déjà posée, vaut autre chose que `d1` ;
+- sans `--bascule`, sur un projet existant déjà déployé dont `RENDU` ne vaut pas `d1`, c'est-à-dire un client en service.
+
+## La bascule d'un client en service
+
+```bash
+node scripts/nouveau-client.mjs fourseasons --a-blanc --bascule
+node scripts/nouveau-client.mjs fourseasons --bascule
+```
+
+`--bascule` crée ce qui manque, garde l'existant et pose les liaisons, sans `RENDU` ni `ANNONCES_SOURCE`. C'est la seule façon d'ouvrir Four Seasons : seule `fsp-annonces` y est créée.
 
 ## 4. Les secrets
 
-La commande les liste selon les modules allumés, sans valeur. Chacun se pose sur chaque projet :
+La commande liste, sans valeur, les secrets demandés par les modules allumés, puis les réglages facultatifs (ceux qui ont une valeur par défaut, ou dont la gestion se passe). Chacun se pose sur chaque projet :
 
 ```bash
 wrangler pages secret put <NOM> --project-name=<projet>
@@ -81,5 +97,5 @@ Dans le tableau de bord Cloudflare, Workers & Pages, le projet, Custom domains :
 - Les scripts de `templates/statique/js` nomment Four Seasons dans leurs en-têtes, en commentaire.
 - Chez un client sans le module `contacts`, l'entrée Contacts du menu s'affiche un instant, le temps que `/donnees` réponde.
 - Les empreintes `?v=` se calculent sur `templates/myproperties/`. `tests/preparer-site-parite.test.mjs` garde leur accord avec la référence.
-- Le projet `<cle>-gestion` est créé et lié, mais le workflow ne déploie que les projets des sites.
+- Le projet `<cle>-gestion` est créé et lié, mais rien ne le déploie : le workflow ne déploie que les projets des sites. À régler avant le premier client.
 - Le Worker des tâches n'existe pas encore (tâche 14).

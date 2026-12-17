@@ -11,7 +11,7 @@ import { execSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { donneesDeTest, fauxD1, siteDeTest } from "./gestion-faux.mjs";
-import { composer, genere, lireClient, valider } from "../scripts/site-config.mjs";
+import { composer, genere, lireClient, nomsDesRessources, valider } from "../scripts/site-config.mjs";
 import { chargerD1, preparer } from "../templates/myproperties/gestion/annonces-d1.mjs";
 import { CHEMIN_DONNEES, SITES } from "../templates/myproperties/gestion/depot.mjs";
 
@@ -35,6 +35,14 @@ cas("le fichier de Four Seasons est valide", valider(lireClient("fourseasons")).
 cas("un champ manquant est nommé", valider({ cle: "x", sites: [{ cle: "a" }] }).includes("sites[0].domaine"));
 
 // Les champs facultatifs, quand ils sont là, et les doublons entre sites (relecture de la tâche 11).
+const echoueLecture = (cle) => {
+  try {
+    lireClient(cle);
+    return false;
+  } catch (e) {
+    return /clé invalide/.test(e.message);
+  }
+};
 const avec = (modifier) => {
   const client = structuredClone(lireClient("fourseasons"));
   modifier(client);
@@ -51,6 +59,19 @@ cas("mesure_audience : absente permise", avec((c) => { delete c.mesure_audience;
 cas("deux sites de même clé", avec((c) => { c.sites[1].cle = c.sites[0].cle; }).includes("sites[1].cle : doublon"));
 cas("deux sites de même projet", avec((c) => { c.sites[1].projet = c.sites[0].projet; }).includes("sites[1].projet : doublon"));
 cas("deux sites de même domaine", avec((c) => { c.sites[1].domaine = c.sites[0].domaine; }).includes("sites[1].domaine : doublon"));
+cas("ressources : un préfixe, ou des noms par rôle", avec((c) => { c.ressources = "fsp"; }).length === 0 && avec(() => {}).length === 0);
+cas("ressources : un nom hors de la règle de la clé", avec((c) => { c.ressources.photos = "Photos_FSP"; }).includes("ressources.photos"));
+cas("ressources : un préfixe hors de la règle", avec((c) => { c.ressources = "-fsp"; }).includes("ressources.annonces"));
+cas("ressources : un rôle inconnu", avec((c) => { c.ressources.compteurs = "fsp-acces-compteurs"; }).includes("ressources.compteurs : inconnu"));
+cas("ressources : les noms de Four Seasons", JSON.stringify(nomsDesRessources(lireClient("fourseasons"))) === '{"annonces":"fsp-annonces","recherches":"fsp-recherches","photos":"fourseasonsproperties-photos"}');
+cas("ressources : la clé par défaut", nomsDesRessources(lireClient("exemple")).annonces === "exemple-annonces");
+cas("site.mjs ne porte pas les ressources", !genere("fourseasons", "geneve").includes("fourseasonsproperties-photos"));
+cas("une clé ne commence pas par un tiret", avec((c) => { c.sites[0].cle = "-marbella"; }).includes("sites[0].cle") && echoueLecture("-x"));
+cas("le projet <cle>-gestion est réservé quand aucun site n'a la gestion", (() => {
+  const c = structuredClone(lireClient("exemple"));
+  c.sites[0].projet = "exemple-gestion";
+  return valider(c).includes("sites[0].projet : réservé à la gestion");
+})());
 cas("site.mjs de Genève : fermé, avec sa gestion", SITE_GE.public === false && SITE_GE.gestion === true);
 cas("site.mjs de Marbella : public, sans gestion, sa porte", SITE_MB.public === true && SITE_MB.gestion === false && SITE_MB.porte === true);
 cas("le site.mjs commité est celui de Genève", fs.readFileSync("templates/myproperties/site.mjs", "utf8") === genere("fourseasons", "geneve"));

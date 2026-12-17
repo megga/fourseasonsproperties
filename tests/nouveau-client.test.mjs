@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { lireClient } from "../scripts/site-config.mjs";
-import { ouvrir, projetsDe, secretsDe } from "../scripts/nouveau-client.mjs";
+import { facultatifsDe, liaisonsDe, ouvrir, projetsDe, secretsDe } from "../scripts/nouveau-client.mjs";
 import { SCHEMA } from "../templates/myproperties/gestion/annonces-d1.mjs";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -27,9 +27,9 @@ function cas(nom, ok) {
 }
 
 /** La sortie de la commande en --a-blanc, sans wrangler ni accès à Cloudflare dans l'environnement. */
-function aBlanc(cle) {
+function aBlanc(cle, ...plus) {
   const env = { PATH: "/usr/bin:/bin", HOME: process.env.HOME };
-  return execFileSync(process.execPath, [path.join(RACINE, "scripts", "nouveau-client.mjs"), cle, "--a-blanc"], { env, encoding: "utf8", stdio: "pipe" });
+  return execFileSync(process.execPath, [path.join(RACINE, "scripts", "nouveau-client.mjs"), cle, "--a-blanc", ...plus], { env, encoding: "utf8", stdio: "pipe" });
 }
 function echoue(f) {
   try {
@@ -67,7 +67,7 @@ cas("un fichier invalide est refusé avant toute commande", (() => {
   delete client.sites[0].domaine;
   let appels = 0;
   try {
-    ouvrir(client, { aBlanc: true, ecrire: () => appels++ });
+    ouvrir(client, { dossier: "exemple", aBlanc: true, ecrire: () => appels++ });
     return false;
   } catch {
     return appels === 0;
@@ -79,6 +79,11 @@ const exemple = lireClient("exemple");
 const fsp = lireClient("fourseasons");
 cas("les secrets du socle et des modules allumés", ["GESTION_SECRET", "GESTION_COMPTES", "GEMINI_API_KEY", "MYPROPERTIES_ACCES"].every((s) => secretsDe(exemple).includes(s)));
 cas("aucun secret d'un module éteint", !secretsDe(exemple).includes("GESTION_ALIX_COMPTES"));
+cas("les réglages facultatifs à part des secrets", ["GESTION_DEPOT", "GESTION_BRANCHE", "GEMINI_MODELE", "CADENAS_API"].every((s) => facultatifsDe(exemple).includes(s) && !secretsDe(exemple).includes(s))
+  && /Réglages facultatifs :\n(  .+\n)*  GESTION_DEPOT/.test(sortie) && sortie.indexOf("Réglages facultatifs") > sortie.lastIndexOf("GESTION_SECRET"));
+cas("ANNONCES_EXPORT_GIT n'est jamais proposé", !sortie.includes("ANNONCES_EXPORT_GIT") && !secretsDe(fsp).includes("ANNONCES_EXPORT_GIT") && !facultatifsDe(fsp).includes("ANNONCES_EXPORT_GIT"));
+cas("un client sans le module alix n'a pas de liaison ALIX", !("ALIX" in liaisonsDe(exemple)) && !sortie.includes("ALIX\""));
+cas("Four Seasons garde sa liaison ALIX", liaisonsDe(fsp).ALIX?.nom === "fourseasons-alix");
 cas("ANNONCES_SOURCE et RENDU ne sont pas des secrets à poser", !secretsDe(fsp).includes("ANNONCES_SOURCE") && !secretsDe(fsp).includes("RENDU"));
 cas("MAPBOX_TOKEN si un site a mapbox", secretsDe(fsp).includes("MAPBOX_TOKEN") && !secretsDe(exemple).includes("MAPBOX_TOKEN"));
 cas("Dubaï a carte_quartier sans mapbox : pas de jeton pour lui seul", (() => {
@@ -128,13 +133,23 @@ function compte({ bases = {}, seaux = [], projets = {} } = {}) {
   return { etat, commandes, schemas, wrangler, api };
 }
 
-const essai = { ...structuredClone(exemple), cle: "essai", exemple: undefined, alix: { service: "essai-alix" } };
+// Un client d'essai, avec le module alix pour la liaison ALIX ; il n'a pas de dossier : ouvrir() reçoit sa clé.
+const essai = { ...structuredClone(exemple), cle: "essai", alix: { service: "essai-alix" }, modules: [...exemple.modules, "alix"] };
 essai.sites[0].projet = "essai-site";
 delete essai.exemple;
+const ouvrirEssai = (faux, plus = {}) => ouvrir(essai, { dossier: "essai", compte: "compte", wrangler: faux.wrangler, api: faux.api, ecrire: () => {}, ...plus });
+async function refusDe(promesse) {
+  try {
+    await promesse;
+    return null;
+  } catch (e) {
+    return e;
+  }
+}
 
 const faux = compte({ bases: { "essai-annonces": "uuid-deja" }, projets: { "essai-site": { deployment_configs: { production: {} } } } });
 const lignes = [];
-await ouvrir(essai, { compte: "compte", wrangler: faux.wrangler, api: faux.api, ecrire: (l) => lignes.push(l) });
+await ouvrirEssai(faux, { ecrire: (l) => lignes.push(l) });
 const texte = lignes.join("\n");
 cas("une base qui existe est gardée", !faux.commandes.includes("d1 create essai-annonces") && faux.commandes.includes("d1 create essai-recherches"));
 cas("l'espace des photos est créé", faux.commandes.includes("r2 bucket create essai-photos"));
@@ -145,7 +160,7 @@ cas("le fichier du schéma est effacé", !faux.commandes.some((c) => {
   const f = c.split(" ").find((x) => x.startsWith("--file="))?.slice(7);
   return f && fs.existsSync(f);
 }));
-const prod = (projet) => faux.etat.projets[projet].deployment_configs.production;
+const prod = (projet, f = faux) => f.etat.projets[projet].deployment_configs.production;
 cas("chaque projet reçoit ses liaisons", ["essai-site", "essai-gestion"].every((p) => prod(p).d1_databases?.ANNONCES?.id === "uuid-deja"
   && prod(p).d1_databases?.RECHERCHES?.id === faux.etat.bases["essai-recherches"]
   && prod(p).d1_databases?.COMPTEURS?.id === faux.etat.bases["essai-recherches"]
@@ -156,23 +171,51 @@ cas("chaque projet reçoit ANNONCES_SOURCE=d1 et RENDU=d1", ["essai-site", "essa
 cas("aucun secret n'est posé", !faux.etat.patchs.some((p) => JSON.stringify(p.corps).includes("GESTION_SECRET")) && !faux.commandes.some((c) => c.includes("secret")));
 cas("les secrets sont listés à la fin", texte.includes("GESTION_SECRET") && texte.lastIndexOf("GESTION_SECRET") > texte.lastIndexOf("PATCH"));
 
-// Relancée, la commande ne crée rien et repose les mêmes liaisons.
+// Relancée, la commande ne crée rien et repose les mêmes liaisons ; un projet déjà déployé en RENDU=d1 est accepté.
 const avant = faux.commandes.length;
-await ouvrir(essai, { compte: "compte", wrangler: faux.wrangler, api: faux.api, ecrire: () => {} });
+faux.etat.projets["essai-site"].latest_deployment = { id: "d" };
+await ouvrirEssai(faux);
 cas("relancée, elle ne crée rien", faux.commandes.slice(avant).every((c) => c.startsWith("d1 execute")));
 
-// Un projet déjà lié à d'autres ressources (Four Seasons, par exemple) : rien n'est changé.
+// Les gardes : rien n'est créé ni lié.
+const rien = (f) => f.etat.patchs.length === 0 && f.commandes.length === 0;
 const pris = compte({ projets: { "essai-site": { deployment_configs: { production: { d1_databases: { ANNONCES: { id: "uuid-autre" } } } } } } });
-let refus = null;
-try {
-  await ouvrir(essai, { compte: "compte", wrangler: pris.wrangler, api: pris.api, ecrire: () => {} });
-} catch (e) {
-  refus = e;
-}
-cas("un projet lié ailleurs arrête tout, avant toute création", refus !== null && /essai-site/.test(refus.message) && pris.etat.patchs.length === 0 && pris.commandes.length === 0);
+const refus = await refusDe(ouvrirEssai(pris));
+cas("un projet lié ailleurs arrête tout, avant toute création", refus !== null && /essai-site/.test(refus.message) && rien(pris));
+const photosAilleurs = compte({ projets: { "essai-site": { deployment_configs: { production: { r2_buckets: { PHOTOS: { name: "autre-photos" } } } } } } });
+cas("un projet sans variable mais lié ailleurs arrête tout", (await refusDe(ouvrirEssai(photosAilleurs))) !== null && rien(photosAilleurs));
 const autreRendu = compte({ projets: { "essai-site": { deployment_configs: { production: { env_vars: { RENDU: { type: "plain_text", value: "statique" } } } } } } });
-cas("un projet en RENDU=statique n'est pas basculé", await ouvrir(essai, { compte: "compte", wrangler: autreRendu.wrangler, api: autreRendu.api, ecrire: () => {} })
-  .then(() => false, () => autreRendu.etat.patchs.length === 0));
+cas("un projet en RENDU=statique n'est pas basculé", (await refusDe(ouvrirEssai(autreRendu))) !== null && rien(autreRendu));
+const enService = compte({ projets: { "essai-site": { latest_deployment: { id: "d" }, deployment_configs: { production: {} } } } });
+cas("sans --bascule, un projet déjà en service sans RENDU=d1 arrête tout", /--bascule/.test((await refusDe(ouvrirEssai(enService)))?.message ?? "") && rien(enService));
+const autreClient = structuredClone(essai);
+autreClient.sites[0].projet = "fsp-marbella";
+const vide = compte();
+let appels = 0;
+cas("un projet d'un autre client (clients/fourseasons) est refusé, à blanc aussi", echoue(() => ouvrir(autreClient, { dossier: "essai", aBlanc: true, ecrire: () => appels++ }))
+  && echoue(() => ouvrir(autreClient, { dossier: "essai", compte: "compte", wrangler: vide.wrangler, api: vide.api })) && appels === 0 && rien(vide));
+cas("la clé du fichier doit être celle du dossier", echoue(() => ouvrir(essai, { dossier: "exemple", aBlanc: true, ecrire: () => {} })));
+
+// La bascule de Four Seasons (tâche 16, étape 1) : seule fsp-annonces est créée, rien de RENDU ni d'ANNONCES_SOURCE.
+const bascule = aBlanc("fourseasons", "--bascule");
+cas("--bascule à blanc : les noms réels de Four Seasons", ["d1 create fsp-annonces", "d1 create fsp-recherches", "r2 bucket create fourseasonsproperties-photos",
+  "d1 execute fsp-annonces"].every((m) => bascule.includes(m)) && !bascule.includes("fsp-photos"));
+cas("--bascule à blanc : ni RENDU ni ANNONCES_SOURCE posées", !/"RENDU"|"ANNONCES_SOURCE"/.test(bascule) && /"PHOTOS":\{"name":"fourseasonsproperties-photos"\}/.test(bascule));
+const enPlace = { latest_deployment: { id: "d" }, deployment_configs: { production: {
+  d1_databases: { RECHERCHES: { id: "uuid-recherches" } }, r2_buckets: { PHOTOS: { name: "fourseasonsproperties-photos" } }, services: { ALIX: { service: "fourseasons-alix" } } } } };
+const fspCompte = () => compte({ bases: { "fsp-recherches": "uuid-recherches" }, seaux: ["fourseasonsproperties-photos"],
+  projets: Object.fromEntries(projetsDe(fsp).map((p) => [p, structuredClone(enPlace)])) });
+const sansBascule = fspCompte();
+cas("sans --bascule, Four Seasons est refusé", (await refusDe(ouvrir(fsp, { dossier: "fourseasons", compte: "compte", wrangler: sansBascule.wrangler, api: sansBascule.api, ecrire: () => {} }))) !== null
+  && rien(sansBascule));
+const enBascule = fspCompte();
+await ouvrir(fsp, { dossier: "fourseasons", bascule: true, compte: "compte", wrangler: enBascule.wrangler, api: enBascule.api, ecrire: () => {} });
+cas("--bascule : seule fsp-annonces est créée", JSON.stringify(enBascule.commandes.filter((c) => !c.startsWith("d1 execute"))) === '["d1 create fsp-annonces"]'
+  && enBascule.commandes.some((c) => c.startsWith("d1 execute fsp-annonces --remote")));
+cas("--bascule : PHOTOS va à fourseasonsproperties-photos, ANNONCES à fsp-annonces, COMPTEURS à fsp-recherches",
+  projetsDe(fsp).every((p) => prod(p, enBascule).r2_buckets?.PHOTOS?.name === "fourseasonsproperties-photos"
+    && prod(p, enBascule).d1_databases?.ANNONCES?.id === enBascule.etat.bases["fsp-annonces"] && prod(p, enBascule).d1_databases?.COMPTEURS?.id === "uuid-recherches"));
+cas("--bascule : ni RENDU ni ANNONCES_SOURCE posées", enBascule.etat.patchs.length === 3 && enBascule.etat.patchs.every((p) => !p.corps.deployment_configs.production.env_vars));
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
