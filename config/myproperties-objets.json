@@ -58,7 +58,7 @@
       "en": {
         "nom": "Geneva",
         "amorce": "Properties in",
-        "resume": "Four Seasons Properties lists 25 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 24 properties in Geneva. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -178,7 +178,7 @@
       "en": {
         "nom": "Apartments",
         "amorce": "All",
-        "resume": "Four Seasons Properties lists 74 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 73 apartments. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -202,7 +202,7 @@
       "en": {
         "nom": "For sale",
         "amorce": "Properties",
-        "resume": "Four Seasons Properties lists 143 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
+        "resume": "Four Seasons Properties lists 142 properties for sale. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet."
       }
     },
     {
@@ -59021,99 +59021,6 @@
           ]
         }
       }
-    },
-    {
-      "slug": "geneve-essai-bascule",
-      "titre": "Essai bascule",
-      "localite": "Genève",
-      "adresse": "Adresse d'essai, Genève",
-      "categorie": "Appartement",
-      "prix": "CHF 1’000’000.-",
-      "reference": "CNT7-G4Y6",
-      "accroche": "Bien d'essai.",
-      "description": [
-        "Bien d'essai."
-      ],
-      "cles": [
-        "100 m²",
-        "2",
-        "1",
-        "1"
-      ],
-      "details": [
-        [
-          "Type",
-          "Appartement"
-        ],
-        [
-          "Chambres",
-          "2"
-        ],
-        [
-          "Salles de bains",
-          "1"
-        ],
-        [
-          "Surface habitable",
-          "100 m²"
-        ],
-        [
-          "Parkings",
-          "1"
-        ]
-      ],
-      "equipements": [],
-      "carte": "geneve-essai-bascule-01-lof4.png",
-      "photos": [
-        [
-          "geneve-essai-bascule-01-lof4.png",
-          "Essai bascule, photo 1"
-        ],
-        [
-          "geneve-essai-bascule-02-gx49.png",
-          "Essai bascule, photo 2"
-        ]
-      ],
-      "documents": [],
-      "localite_slug": "geneve",
-      "categorie_slug": "appartements",
-      "transaction": "vente",
-      "courtier": "gregory-lyonnet",
-      "ajoutee": "2026-12-17T23:48:28.700Z",
-      "en": {
-        "titre": "Switchover test",
-        "adresse": "Test address, Geneva",
-        "accroche": "Test property.",
-        "cles": [
-          "100 m²",
-          "2",
-          "1",
-          "1"
-        ],
-        "description": [
-          "Test property."
-        ],
-        "details": [
-          null,
-          "2",
-          "1",
-          "100 m²",
-          "1"
-        ],
-        "photos": [
-          "Switchover test, photo 1",
-          "Switchover test, photo 2"
-        ],
-        "documents": [],
-        "prix": "CHF 1,000,000",
-        "origine": {
-          "titre": "main",
-          "accroche": "main",
-          "description": [
-            "main"
-          ]
-        }
-      }
     }
   ],
   "masquees": [
@@ -60353,6 +60260,99 @@
         "prix": "CHF 17,000,000"
       },
       "archivee": true
+    },
+    {
+      "slug": "geneve-essai-bascule",
+      "titre": "Essai bascule",
+      "localite": "Genève",
+      "adresse": "Adresse d'essai, Genève",
+      "categorie": "Appartement",
+      "prix": "CHF 1’000’000.-",
+      "reference": "CNT7-G4Y6",
+      "accroche": "Bien d'essai.",
+      "description": [
+        "Bien d'essai."
+      ],
+      "cles": [
+        "100 m²",
+        "2",
+        "1",
+        "1"
+      ],
+      "details": [
+        [
+          "Type",
+          "Appartement"
+        ],
+        [
+          "Chambres",
+          "2"
+        ],
+        [
+          "Salles de bains",
+          "1"
+        ],
+        [
+          "Surface habitable",
+          "100 m²"
+        ],
+        [
+          "Parkings",
+          "1"
+        ]
+      ],
+      "equipements": [],
+      "carte": "geneve-essai-bascule-01-lof4.png",
+      "photos": [
+        [
+          "geneve-essai-bascule-01-lof4.png",
+          "Essai bascule, photo 1"
+        ],
+        [
+          "geneve-essai-bascule-02-gx49.png",
+          "Essai bascule, photo 2"
+        ]
+      ],
+      "documents": [],
+      "localite_slug": "geneve",
+      "categorie_slug": "appartements",
+      "transaction": "vente",
+      "courtier": "gregory-lyonnet",
+      "ajoutee": "2026-12-17T23:48:28.700Z",
+      "en": {
+        "titre": "Switchover test",
+        "adresse": "Test address, Geneva",
+        "accroche": "Test property.",
+        "cles": [
+          "100 m²",
+          "2",
+          "1",
+          "1"
+        ],
+        "description": [
+          "Test property."
+        ],
+        "details": [
+          null,
+          "2",
+          "1",
+          "100 m²",
+          "1"
+        ],
+        "photos": [
+          "Switchover test, photo 1",
+          "Switchover test, photo 2"
+        ],
+        "documents": [],
+        "prix": "CHF 1,000,000",
+        "origine": {
+          "titre": "main",
+          "accroche": "main",
+          "description": [
+            "main"
+          ]
+        }
+      }
     }
   ]
 }
