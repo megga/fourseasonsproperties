@@ -174,7 +174,9 @@ export function assembler({ annonces, masquees, reste }) {
 // l'ancien rang, pour ne pas écraser un décalage fait entre-temps.
 
 const MAX = 100; // paramètres par instruction, la limite de D1
-const RESTE = "objets:reste";
+/** Le reste du fichier des annonces (courtiers, facettes) dans `documents` ; le fichier des annonces le nomme ainsi
+ *  dans ses conflits et ses changements (gestion/serveur.mjs). */
+export const RESTE = "objets:reste";
 const TABLES = ["annonces", "masquees"];
 const NOUVELLE = "(SELECT CAST(valeur AS INTEGER) + 1 FROM etat WHERE cle = 'version')";
 const AVANCER = "UPDATE etat SET valeur = CAST(CAST(valeur AS INTEGER) + 1 AS TEXT) WHERE cle = 'version' RETURNING valeur";
@@ -454,16 +456,31 @@ export function versionDuJeton(jeton) {
  */
 export function aChangeDepuis(etat, fichiers, depuis, sites) {
   if (depuis > Number(String(etat.tete).slice(1))) return true;
-  if (!(CHEMIN_DONNEES in fichiers)) return false;
+  return conflitsDepuis(etat, fichiers, depuis, sites).length > 0;
+}
+
+/**
+ * Les slugs que juge aChangeDepuis : ceux des annonces et biens masqués que l'écriture touche et qui ont changé après
+ * `depuis`, dans l'ordre du fichier lu. Avec `reste`, le reste du fichier compte comme une annonce de plus, sous le nom
+ * RESTE, d'après sa version dans `documents` : le fichier des annonces le juge ainsi (gestion/serveur.mjs, décision
+ * 15.8), la gestion non, qui rejoue ses changements du reste sur l'état neuf. Un `depuis` plus grand que la version de
+ * la base met en conflit tout ce que l'écriture touche.
+ */
+export function conflitsDepuis(etat, fichiers, depuis, sites, { reste = false } = {}) {
+  if (!(CHEMIN_DONNEES in fichiers)) return [];
+  const futur = depuis > Number(String(etat.tete).slice(1));
+  const apresDepuis = (version) => futur || version > depuis;
   const vieux = decouper(etat.textes[CHEMIN_DONNEES], sites);
   const neuf = decouper(fichiers[CHEMIN_DONNEES], sites);
   const parSlug = (lignes) => new Map(lignes.map((l) => [l.slug, l.donnee]));
+  const slugs = [];
   for (const t of TABLES) {
     const avant = parSlug(vieux[t]);
     const apres = parSlug(neuf[t]);
     for (const [slug, donnee] of avant) {
-      if (apres.get(slug) !== donnee && etat.versions[t][slug] > depuis) return true;
+      if (apres.get(slug) !== donnee && apresDepuis(etat.versions[t][slug])) slugs.push(slug);
     }
   }
-  return false;
+  if (reste && neuf.reste !== vieux.reste && apresDepuis(etat.versions.documents[RESTE])) slugs.push(RESTE);
+  return slugs;
 }

@@ -12,7 +12,7 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const INDEX = path.join(SITE, "gestion", "index.html");
-const { MODULES, SOCLE, allumes, moduleDe, validerModules, indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
+const { MODULES, PUBLIC, SOCLE, allumes, moduleDe, validerModules, indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { clientDeLaGestion, composer, lireClient, valider } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
 const { fauxD1, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
@@ -30,7 +30,7 @@ function cas(nom, ok) {
 // Les routes que api() reconnaît, avec la route du cadenas servie avant elle : une par forme, tirées des prédicats
 // relevantDes* et des tests de actions.mjs (décision 11b.1), avec leur propriétaire attendu (table de la tâche).
 const ROUTES = {
-  socle: ["/donnees", "/annonces/importer", "/export"],
+  socle: ["/donnees", "/annonces/importer", "/annonces/fichier", "/export"],
   biens: ["/annonces", "/annonces/villa-x", "/annonces/villa-x/photos", "/annonces/villa-x/documents", "/annonces/villa-x/videos",
     "/annonces/villa-x/videos/envoi", "/annonces/villa-x/videos/envoi/fin", "/annonces/villa-x/visibilite", "/annonces/villa-x/legendes",
     "/annonces/villa-x/traduire", "/annonces/villa-x/garder", "/annonces/villa-x/prive", "/annonces/villa-x/pieces",
@@ -54,6 +54,8 @@ const scriptsDIndex = () => [...fs.readFileSync(INDEX, "utf8").matchAll(/<script
 const proprietairesDuScript = (s) => [...(SOCLE.scripts.includes(s) ? ["socle"] : []), ...Object.keys(MODULES).filter((m) => MODULES[m].scripts.includes(s))];
 const indexGenere = (client) => indexAvecModules(fs.readFileSync(INDEX, "utf8"), client.modules);
 
+// Le jeton de scripts/annonces.mjs (tâche 15) : listé par nouveau-client.mjs sur le projet de la gestion seulement.
+cas("GESTION_JETON : un secret du socle, jamais du worker public", SOCLE.secrets.includes("GESTION_JETON") && !PUBLIC.secrets.includes("GESTION_JETON"));
 cas("les huit modules du design", Object.keys(MODULES).sort().join() === ["alix", "biens", "contacts", "dictee", "fiche-pdf", "match", "notes", "sites"].join());
 const routes = routesDeLApi();
 cas("chaque route a un propriétaire, un seul", routes.every((r) => proprietaires(r).length === 1));

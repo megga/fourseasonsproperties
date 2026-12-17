@@ -8,3 +8,8 @@ __pycache__/
 # fourseasonsproperties-photos), listées dans config/myproperties-photos-r2.txt.
 templates/myproperties/images/marbella-*
 templates/myproperties/images/dubai-*
+
+# Le fichier des annonces tiré par scripts/annonces.mjs : sa copie et sa version (le fichier lui-même, nommé à la
+# main, s'efface après la poussée). Ils contiennent les clés des mandats confidentiels.
+*.tire
+*.version

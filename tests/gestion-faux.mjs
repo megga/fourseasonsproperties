@@ -292,11 +292,13 @@ export function fauxR2() {
   return {
     objets,
     async put(cle, octets, options = {}) {
-      // Un flux (le corps d'une requête, comme pour une vidéo) se lit comme R2 le ferait.
-      const lus = octets?.getReader ? await new Response(octets).arrayBuffer() : octets;
-      objets.set(cle, { octets: new Uint8Array(lus), type: options.httpMetadata?.contentType });
+      // Un flux (le corps d'une requête, comme pour une vidéo) se lit comme R2 le ferait ; une chaîne s'écrit en
+      // UTF-8, comme R2 (new Uint8Array d'une chaîne rendrait zéro octet).
+      const lus = typeof octets === "string" ? new TextEncoder().encode(octets) : octets?.getReader ? await new Response(octets).arrayBuffer() : octets;
+      const ecrits = new Uint8Array(lus);
+      objets.set(cle, { octets: ecrits, type: options.httpMetadata?.contentType });
       // Comme R2 : l'objet écrit (null seulement quand une condition onlyIf échoue).
-      return { key: cle, size: lus.byteLength ?? lus.length };
+      return { key: cle, size: ecrits.length };
     },
     async get(cle, options = {}) {
       const o = objets.get(cle);
@@ -305,12 +307,16 @@ export function fauxR2() {
       const plage = /^bytes=(\d+)-(\d*)$/.exec(options.range?.get?.("Range") || "");
       const debut = plage ? Number(plage[1]) : 0;
       const fin = plage && plage[2] ? Math.min(Number(plage[2]), o.octets.length - 1) : o.octets.length - 1;
+      const body = plage ? o.octets.slice(debut, fin + 1) : o.octets;
       return {
-        body: plage ? o.octets.slice(debut, fin + 1) : o.octets,
+        body,
         size: o.octets.length,
         ...(plage ? { range: { offset: debut, length: fin - debut + 1 } } : {}),
         httpEtag: '"etag"',
         writeHttpMetadata: (h) => o.type && h.set("Content-Type", o.type),
+        // Comme le corps d'un objet de R2 : lu en texte (UTF-8) ou en JSON.
+        text: async () => new TextDecoder().decode(body),
+        json: async () => JSON.parse(new TextDecoder().decode(body)),
       };
     },
     async head(cle) {

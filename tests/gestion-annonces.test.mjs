@@ -10,6 +10,7 @@
 // (les mêmes cas sur la donnée dans D1).
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -1538,6 +1539,346 @@ if (SOURCE === "d1") {
     cas("une comparaison impossible, jeton dépassé : 409, rien d'écrit",
       r.statut === 409 && r.erreur === "L'annonce a changé entre-temps. Rechargez la page." && (await lire(config, null)).shas[CHEMIN_DONNEES] === apres);
   }
+}
+
+// ── Le fichier des annonces, tiré et poussé (tâche 15) ─────────
+// scripts/annonces.mjs tire le fichier de D1 avec sa version et une copie du tirage, puis ne pousse que ce qui diffère
+// de cette copie ; le serveur juge annonce par annonce (décisions 15.7 et 15.8). Le jeton GESTION_JETON, avec l'adresse
+// d'un compte administrateur, n'ouvre que ces deux routes (15.4).
+console.log("\n— le fichier des annonces —");
+const FICHIER = "/api/gestion/annonces/fichier";
+const JETON = "j".repeat(40);
+const ADMIN = "gl@fourseasonsgroup.ch";
+const eJ = (extra = {}) => env({ GESTION_JETON: JETON, ...extra });
+const parJeton = (email = ADMIN, jeton = JETON) => ({ Authorization: `Jeton ${jeton}`, "X-Gestion-Compte": email });
+if (SOURCE === "git") {
+  gh = fauxGithub(RACINE);
+  const lu = await appel(FICHIER, { entetes: parJeton(), e: eJ() });
+  const pousse = await appel(FICHIER, { methode: "PUT", entetes: { ...parJeton(), "x-version": "d1" }, corps: { annonces: [] }, e: eJ() });
+  cas("hors D1, le fichier rend 409, en lecture comme en écriture, sans rien écrire",
+    lu.status === 409 && pousse.status === 409 && pousse.corps.erreur === "Source git : refusé." && gh.commits.length === 0);
+}
+if (SOURCE === "d1") {
+  const { tirer, pousser, changementsDuFichier } = await import(pathToFileURL(path.join(RACINE, "scripts", "annonces.mjs")));
+  const { CHEMIN_DONNEES, versJson } = await import(pathToFileURL(path.join(SITE, "gestion", "depot.mjs")));
+  const { resumesAnglais } = await import(pathToFileURL(path.join(SITE, "gestion", "annonces.mjs")));
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "annonces-fichier-"));
+  let numero = 0;
+  const nouveauFichier = () => path.join(dossier, `objets-${++numero}.json`);
+  // Le script parle au worker sous l'adresse de la gestion ; chaque appel et chaque question sont comptés.
+  const outils = (reponse = "oui") => {
+    const o = { appels: 0, questions: 0, lignes: [], redirections: [] };
+    o.avant = async () => {};
+    o.appeler = async (adresse, options = {}) => {
+      o.appels++;
+      o.redirections.push(options.redirect);
+      await o.avant(adresse, options);
+      return worker.fetch(new Request(adresse, options), eJ());
+    };
+    o.demander = async () => { o.questions++; return reponse; };
+    o.ecrire = (l) => o.lignes.push(l);
+    return o;
+  };
+  const base = { url: GESTION, jeton: JETON, compte: ADMIN };
+  const lireJson = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
+  const ecrireJson = (f, d) => fs.writeFileSync(f, JSON.stringify(d, null, 2) + "\n");
+  const versionLue = async () => (await worker.fetch(req(FICHIER, { headers: parJeton() }), eJ())).headers.get("x-version");
+  const tirage = async () => {
+    const f = nouveauFichier();
+    await tirer({ ...base, fichier: f, ...outils() });
+    return f;
+  };
+  const essai = (f, d = lireJson(f)) => appel(FICHIER + "?essai=1", {
+    methode: "PUT", entetes: { ...parJeton(), "x-version": fs.readFileSync(f + ".version", "utf8").trim() }, corps: changementsDuFichier(d, lireJson(f + ".tire")), e: eJ() });
+  const annonceDe = (g, slug) => [...g.donnees().annonces, ...(g.donnees().masquees || [])].find((a) => a.slug === slug);
+
+  {
+    const g = fauxGithub(RACINE);
+    const r = await worker.fetch(req(FICHIER, { headers: parJeton() }), eJ());
+    cas("le jeton et un compte administrateur tirent le fichier et sa version, sans cookie",
+      r.status === 200 && (await r.text()) === g.fichiers[CHEMIN_DONNEES] && /^d\d+$/.test(r.headers.get("x-version") || "") && !r.headers.get("Set-Cookie"));
+    const refus = await appel(FICHIER, { entetes: parJeton("lea@fourseasonsproperties.ch"), e: eJ() });
+    cas("le compte d'un courtier est refusé", refus.status === 403 && refus.corps.erreur === "Réservé à l'administrateur de l'agence.");
+    const a = await appel(FICHIER, { entetes: alix(), e: eJ() });
+    cas("Alix est refusée, même au nom d'un administrateur, avec le texte de l'import", a.status === 403 && a.corps.erreur === "Réservé à l'administrateur de l'agence.");
+    cas("un mauvais jeton, ou le jeton sans adresse, n'ouvre rien",
+      (await appel(FICHIER, { entetes: parJeton(ADMIN, "x".repeat(40)), e: eJ() })).status === 401
+      && (await appel(FICHIER, { entetes: { Authorization: `Jeton ${JETON}` }, e: eJ() })).status === 401);
+    cas("sans GESTION_JETON, ou trop court, aucun jeton n'ouvre rien",
+      (await appel(FICHIER, { entetes: parJeton(), e: env() })).status === 401
+      && (await appel(FICHIER, { entetes: parJeton(ADMIN, "court"), e: eJ({ GESTION_JETON: "court" }) })).status === 401);
+    cas("le jeton n'ouvre que le fichier des annonces", (await appel("/api/gestion/donnees", { entetes: parJeton(), e: eJ() })).status === 401);
+    const avant = g.commits.length;
+    cas("le jeton n'ouvre ni DELETE ni POST sur le fichier : 401, rien d'effacé",
+      (await appel(FICHIER, { methode: "DELETE", entetes: parJeton(), e: eJ() })).status === 401
+      && (await appel(FICHIER, { methode: "POST", entetes: parJeton(), corps: {}, e: eJ() })).status === 401 && g.commits.length === avant);
+    const cookie = await connecter(ADMIN);
+    const lecture = await appel(FICHIER, { entetes: cookie, e: eJ() });
+    const ecriture = await appel(FICHIER, { methode: "PUT", entetes: { ...cookie, "x-version": await versionLue() }, corps: { annonces: [] }, e: eJ() });
+    cas("le cookie d'un administrateur reçoit 403, en lecture comme en écriture",
+      lecture.status === 403 && ecriture.status === 403 && lecture.corps.erreur === "Réservé à l'administrateur de l'agence." && g.commits.length === avant);
+    cas("un jeton égal à la clé d'Alix ou à GESTION_SECRET ne s'active pas",
+      (await appel(FICHIER, { entetes: parJeton(ADMIN, CLE), e: eJ({ GESTION_JETON: CLE }) })).status === 401
+      && (await appel(FICHIER, { entetes: parJeton(ADMIN, "s".repeat(40)), e: eJ({ GESTION_JETON: "s".repeat(40) }) })).status === 401);
+  }
+  {
+    const g = fauxGithub(RACINE);
+    const v = await versionLue();
+    const [a] = g.donnees().annonces.map((x) => x.slug);
+    const put = (corps, version = v) => appel(FICHIER, { methode: "PUT", entetes: { ...parJeton(), ...(version ? { "x-version": version } : {}) }, corps, e: eJ() });
+    cas("sans version : 400", (await put({ annonces: [a] }, null)).status === 400);
+    cas("sans tableau « annonces » : 400", (await put({ courtiers: [] })).status === 400);
+    const double = await put({ annonces: [a, { ...g.donnees().annonces[0] }] });
+    cas("un slug en double : 400, nommé", double.status === 400 && double.corps.erreur.includes(a));
+    const modele = g.donnees().annonces[1];
+    const refuses = [];
+    for (const slug of ["fichier", "importer", "Villa-X", "villa x", "villa/x"]) {
+      const r = await put({ annonces: [{ ...modele, slug }], ajoutees: [slug] });
+      if (!(r.status === 400 && r.corps.erreur === `Slug refusé : ${slug}.`)) refuses.push(slug);
+    }
+    cas("un slug d'objet hors de [a-z0-9-], « fichier » ou « importer » : 400, nommé", refuses.length === 0);
+    const lourd = await worker.fetch(req(FICHIER, { method: "PUT", headers: { ...parJeton(), "x-version": v, "Content-Type": "application/json" },
+      body: `{"annonces":[],"x":"${"a".repeat(17 * 1024 * 1024)}"}` }), eJ());
+    cas("un corps de plus de 16 Mo : 413", lourd.status === 413);
+    cas("…et rien n'est écrit", g.commits.length === 0 && (await versionLue()) === v);
+  }
+  {
+    // Une création dans la gestion ne prend jamais « fichier » ni « importer » (gestion/annonces.mjs, SLUGS_RESERVES).
+    const g = fauxGithub(RACINE);
+    const slugs = [];
+    for (const localite of ["Fichier", "Importer"]) {
+      const r = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...NOUVELLE, localite, hors_suisse: true, titre: "!!!" } } });
+      slugs.push(r.corps?.annonce?.slug);
+    }
+    cas("la gestion crée « fichier-2 » et « importer-2 », jamais « fichier » ni « importer »",
+      JSON.stringify(slugs) === JSON.stringify(["fichier-2", "importer-2"]) && !annonceDe(g, "fichier") && !annonceDe(g, "importer"));
+  }
+  {
+    const g = fauxGithub(RACINE);
+    const f = nouveauFichier();
+    const t = outils();
+    const code = await tirer({ ...base, fichier: f, ...t });
+    cas("tirer écrit le fichier, sa version et la copie du tirage", code === 0
+      && fs.readFileSync(f, "utf8") === g.fichiers[CHEMIN_DONNEES] && fs.readFileSync(f + ".tire", "utf8") === g.fichiers[CHEMIN_DONNEES]
+      && fs.readFileSync(f + ".version", "utf8").trim() === (await versionLue()));
+    const mode = (c) => fs.statSync(c).mode & 0o777;
+    cas("les trois fichiers en 0600", [f, f + ".tire", f + ".version"].every((c) => mode(c) === 0o600));
+    cas("tirer n'appelle pas une adresse en http:, et refuse les redirections", (await (async () => {
+      const o = outils();
+      const code = await tirer({ ...base, url: "http://gestion.exemple.ch", fichier: nouveauFichier(), ...o });
+      return code === 1 && o.appels === 0 && t.redirections.every((r) => r === "error");
+    })()));
+    const p = outils();
+    cas("tirer puis pousser sans changement : rien d'écrit, aucune question",
+      (await pousser({ ...base, fichier: f, ...p })) === 0 && g.commits.length === 0 && p.questions === 0 && p.lignes.some((l) => /Aucun changement/.test(l)));
+    const q = outils();
+    cas("pousser n'appelle pas une adresse en http:", (await pousser({ ...base, url: "http://gestion.exemple.ch", fichier: f, ...q })) === 1 && q.appels === 0);
+    fs.appendFileSync(f, " ");
+    fs.chmodSync(f, 0o644);
+    const r1 = outils();
+    cas("tirer refuse d'écraser un fichier retouché depuis son tirage", (await tirer({ ...base, fichier: f, ...r1 })) === 1 && r1.appels === 0 && fs.readFileSync(f, "utf8").endsWith(" "));
+    cas("…sauf avec --ecraser, et le fichier revient en 0600",
+      (await tirer({ ...base, fichier: f, ecraser: true, ...outils() })) === 0 && fs.readFileSync(f, "utf8") === g.fichiers[CHEMIN_DONNEES] && mode(f) === 0o600);
+    const seul = nouveauFichier();
+    fs.writeFileSync(seul, "autre chose");
+    cas("…et un fichier sans tirage à côté", (await tirer({ ...base, fichier: seul, ...outils() })) === 1 && fs.readFileSync(seul, "utf8") === "autre chose");
+    const r2 = outils();
+    cas("un jeton refusé : le script le dit, sans « Session expirée. »",
+      (await pousser({ ...base, jeton: "x".repeat(40), fichier: f, ...r2 })) === 1 && r2.lignes.some((l) => l.includes("jeton ou compte refusé")) && !r2.lignes.join().includes("Session expirée"));
+  }
+  {
+    const g = fauxGithub(RACINE);
+    const f = await tirage();
+    const d = lireJson(f);
+    const cible = d.annonces.find((a) => a.en?.prix && /\d/.test(a.prix));
+    cible.prix = "CHF 1’234’000.-";
+    cible.en.prix = "CHF 1,234,000";
+    ecrireJson(f, d);
+    const v = await versionLue();
+    const e = await essai(f);
+    cas("l'essai liste le slug, le titre et les champs changés",
+      e.status === 200 && JSON.stringify(e.corps) === JSON.stringify({ changements: [{ slug: cible.slug, titre: cible.titre, genre: "modifiee", champs: ["prix", "en.prix"] }], conflits: [] }));
+    cas("…et n'écrit rien : la version n'avance pas", (await versionLue()) === v && g.commits.length === 0);
+    const non = outils("non");
+    cas("pousser, réponse non : rien d'écrit, code 1",
+      (await pousser({ ...base, fichier: f, ...non })) === 1 && non.questions === 1 && g.commits.length === 0 && non.lignes.some((l) => l.includes(cible.titre)));
+    const oui = outils("oui");
+    const code = await pousser({ ...base, fichier: f, ...oui });
+    const ecrite = annonceDe(g, cible.slug);
+    cas("pousser, réponse oui : le prix est écrit, dans les deux langues",
+      code === 0 && oui.questions === 1 && ecrite.prix === "CHF 1’234’000.-" && ecrite.en.prix === "CHF 1,234,000" && g.commits.length === 1);
+    cas("le journal dit « Fichier des annonces », qui et quelle annonce",
+      /^Fichier des annonces/.test(g.commits[0].message) && g.commits[0].author.name === "Grégory Lyonnet" && JSON.stringify(g.commits[0].slugs) === JSON.stringify([cible.slug]));
+    cas("la base rend le fichier poussé, à l'octet près", g.fichiers[CHEMIN_DONNEES] === versJson(d));
+  }
+  {
+    const g = fauxGithub(RACINE);
+    const f = await tirage();
+    const d = lireJson(f);
+    const [x] = d.annonces;
+    x.titre = "Titre du fichier";
+    ecrireJson(f, d);
+    await g.ecrireAilleurs((donnees) => { donnees.annonces.find((a) => a.slug === x.slug).titre = "Titre de la gestion"; });
+    const n = g.commits.length;
+    const e = await essai(f);
+    cas("l'essai après un enregistrement de la gestion sur la même annonce : le slug en conflit",
+      e.status === 200 && JSON.stringify(e.corps.conflits) === JSON.stringify([x.slug]));
+    const o = outils();
+    const code = await pousser({ ...base, fichier: f, oui: true, ...o });
+    cas("pousser rend 1 et nomme le slug, rien d'écrasé",
+      code === 1 && o.questions === 0 && o.lignes.some((l) => l.includes(x.slug)) && annonceDe(g, x.slug).titre === "Titre de la gestion" && g.commits.length === n);
+    const r = await appel(FICHIER, { methode: "PUT", entetes: { ...parJeton(), "x-version": fs.readFileSync(f + ".version", "utf8").trim() }, corps: changementsDuFichier(d, lireJson(f + ".tire")), e: eJ() });
+    cas("le PUT rend 409 {erreur, slugs}, le texte de CHANGEE", r.status === 409 && r.corps.erreur === "L'annonce a changé entre-temps. Rechargez la page."
+      && JSON.stringify(r.corps.slugs) === JSON.stringify([x.slug]) && g.commits.length === n);
+  }
+  {
+    const g = fauxGithub(RACINE);
+    const f = await tirage();
+    const d = lireJson(f);
+    const [x, y, z] = d.annonces;
+    x.titre = "Titre du fichier";
+    ecrireJson(f, d);
+    await g.ecrireAilleurs((donnees) => {
+      donnees.annonces.find((a) => a.slug === y.slug).titre = "Titre de la gestion";
+      donnees.annonces.push({ ...structuredClone(z), slug: "ajoutee-par-la-gestion", titre: "Ajoutée par la gestion" });
+      donnees.facettes[0].nom += " (gestion)";
+    });
+    const o = outils();
+    const code = await pousser({ ...base, fichier: f, oui: true, ...o });
+    const apres = g.donnees();
+    cas("sur une autre annonce, les deux changements sont gardés",
+      code === 0 && o.questions === 0 && annonceDe(g, x.slug).titre === "Titre du fichier" && annonceDe(g, y.slug).titre === "Titre de la gestion");
+    cas("…ainsi qu'une annonce ajoutée et une facette changées par la gestion depuis le tirage",
+      apres.annonces.at(-1).slug === "ajoutee-par-la-gestion" && apres.facettes[0].nom.endsWith(" (gestion)") && apres.annonces.length === d.annonces.length + 1);
+  }
+  {
+    const g = fauxGithub(RACINE);
+    const f = await tirage();
+    const d = lireJson(f);
+    const [x, y, z] = d.annonces;
+    const nouvelle = { ...structuredClone(z), slug: "ajoutee-par-le-fichier", titre: "Ajoutée par le fichier" };
+    d.annonces = [...d.annonces.filter((a) => a !== x && a !== y), nouvelle];
+    d.masquees = [x];
+    d.courtiers[0].telephone = "+41 22 000 00 00";
+    ecrireJson(f, d);
+    const e = await essai(f);
+    const genre = (slug) => e.corps.changements.find((c) => c.slug === slug);
+    // Le fichier ne recompte pas les phrases anglaises des facettes : le serveur le fait, comme la gestion.
+    const attendu = structuredClone(d);
+    resumesAnglais(attendu);
+    const recomptees = JSON.stringify(attendu.facettes) !== JSON.stringify(d.facettes);
+    cas("l'essai : déplacée, retirée, ajoutée, et le reste du fichier sous son nom",
+      genre(x.slug)?.genre === "deplacee" && genre(y.slug)?.genre === "retiree" && JSON.stringify(genre(y.slug).champs) === "[]" && genre(y.slug).titre === y.titre
+      && genre(nouvelle.slug)?.genre === "ajoutee" && JSON.stringify(genre(nouvelle.slug).champs) === "[]"
+      && JSON.stringify(genre("objets:reste")) === JSON.stringify({ slug: "objets:reste", titre: "Reste du fichier", genre: "modifiee", champs: ["courtiers", "facettes"] })
+      && e.corps.changements.length === 4 && e.corps.conflits.length === 0);
+    const code = await pousser({ ...base, fichier: f, oui: true, ...outils() });
+    cas("…puis écrits tels que le fichier les donne, les phrases des facettes recomptées",
+      recomptees && code === 0 && g.fichiers[CHEMIN_DONNEES] === versJson(attendu));
+  }
+  {
+    // La gestion écrit sur la même annonce entre l'essai et l'écriture : le script dit de tirer de nouveau.
+    const g = fauxGithub(RACINE);
+    const f = await tirage();
+    const d = lireJson(f);
+    const [x] = d.annonces;
+    x.titre = "Titre du fichier";
+    ecrireJson(f, d);
+    const o = outils();
+    o.avant = async (adresse, options) => {
+      if (options.method === "PUT" && !adresse.includes("essai")) await g.ecrireAilleurs((donnees) => { donnees.annonces[0].titre = "Titre de la gestion"; });
+    };
+    const code = await pousser({ ...base, fichier: f, oui: true, ...o });
+    cas("un 409 à l'écriture : le script dit de tirer de nouveau, sans « Rechargez la page. »",
+      code === 1 && o.lignes.some((l) => l.includes("tirer de nouveau") && l.includes(x.slug)) && !o.lignes.join().includes("Rechargez")
+      && annonceDe(g, x.slug).titre === "Titre de la gestion");
+  }
+  {
+    // Masquée puis affichée de nouveau par la gestion depuis le tirage : elle garde sa place nouvelle.
+    const g = fauxGithub(RACINE);
+    const f = await tirage();
+    const d = lireJson(f);
+    const [w, x] = d.annonces;
+    x.titre = "Titre du fichier";
+    ecrireJson(f, d);
+    await g.ecrireAilleurs((donnees) => {
+      const bien = donnees.annonces.find((a) => a.slug === w.slug);
+      donnees.annonces = [...donnees.annonces.filter((a) => a !== bien), bien];
+    });
+    const code = await pousser({ ...base, fichier: f, oui: true, ...outils() });
+    const apres = g.donnees().annonces;
+    cas("masquer puis afficher dans la gestion n'est pas défait par l'ordre du fichier",
+      code === 0 && apres.at(-1).slug === w.slug && apres.find((a) => a.slug === x.slug).titre === "Titre du fichier");
+  }
+  {
+    const g = fauxGithub(RACINE);
+    const f = await tirage();
+    const d = lireJson(f);
+    [d.annonces[0], d.annonces[1]] = [d.annonces[1], d.annonces[0]];
+    ecrireJson(f, d);
+    const e = await essai(f);
+    cas("un ordre changé seul compte, listé à part",
+      JSON.stringify(e.corps.changements) === JSON.stringify([{ slug: "ordre:annonces", titre: "Ordre des annonces", genre: "modifiee", champs: [] }]));
+    cas("…et s'écrit", (await pousser({ ...base, fichier: f, oui: true, ...outils() })) === 0 && g.fichiers[CHEMIN_DONNEES] === versJson(d));
+  }
+  {
+    const g = fauxGithub(RACINE);
+    const f = await tirage();
+    const d = lireJson(f);
+    d.courtiers[0].telephone = "+41 22 000 00 00";
+    const [x] = d.annonces;
+    x.titre = "Titre du fichier";
+    ecrireJson(f, d);
+    await g.ecrireAilleurs((donnees) => {
+      donnees.facettes[0].nom += " (gestion)";
+      donnees.annonces = donnees.annonces.filter((a) => a.slug !== x.slug);
+    });
+    const e = await essai(f);
+    cas("le reste changé des deux côtés, une annonce changée par le fichier et effacée par la gestion : en conflit",
+      JSON.stringify([...e.corps.conflits].sort()) === JSON.stringify([x.slug, "objets:reste"].sort()));
+    const n = g.commits.length;
+    cas("…et rien n'est écrit", (await pousser({ ...base, fichier: f, oui: true, ...outils() })) === 1 && g.commits.length === n && !annonceDe(g, x.slug));
+  }
+  {
+    const g = fauxGithub(RACINE);
+    const f = await tirage();
+    fs.writeFileSync(f, "{ pas du json");
+    const o = outils();
+    cas("un fichier qui n'est pas du JSON est refusé avant tout appel", (await pousser({ ...base, fichier: f, ...o })) === 1 && o.appels === 0);
+    const sans = nouveauFichier();
+    fs.writeFileSync(sans, g.fichiers[CHEMIN_DONNEES]);
+    const p = outils();
+    cas("sans version tirée, pousser dit de tirer d'abord, sans appel", (await pousser({ ...base, fichier: sans, ...p })) === 1 && p.appels === 0 && p.lignes.some((l) => /tirer/i.test(l)));
+  }
+  {
+    // Le vrai script, lancé comme un administrateur le lance, répond « non » au clavier.
+    const g = fauxGithub(RACINE);
+    const f = await tirage();
+    const d = lireJson(f);
+    d.annonces[0].titre = "Par le vrai script";
+    ecrireJson(f, d);
+    const { createServer } = await import("node:http");
+    const { spawn } = await import("node:child_process");
+    const serveur = createServer(async (rq, rs) => {
+      const morceaux = [];
+      for await (const m of rq) morceaux.push(m);
+      const entetes = Object.entries(rq.headers).filter(([k]) => !["host", "connection", "content-length", "transfer-encoding"].includes(k));
+      const r = await worker.fetch(new Request(GESTION + rq.url, { method: rq.method, headers: entetes, body: morceaux.length ? Buffer.concat(morceaux) : undefined }), eJ());
+      rs.writeHead(r.status, Object.fromEntries(r.headers));
+      rs.end(Buffer.from(await r.arrayBuffer()));
+    });
+    await new Promise((ok) => serveur.listen(0, "127.0.0.1", ok));
+    const enfant = spawn(process.execPath, [path.join(RACINE, "scripts", "annonces.mjs"), "pousser", `http://127.0.0.1:${serveur.address().port}`, f],
+      { env: { ...process.env, GESTION_JETON: JETON, GESTION_COMPTE: ADMIN }, stdio: ["pipe", "pipe", "pipe"] });
+    let sortie = "";
+    enfant.stdout.on("data", (b) => { sortie += b; });
+    enfant.stderr.on("data", (b) => { sortie += b; });
+    enfant.stdin.end("non\n");
+    const code = await new Promise((ok) => enfant.on("close", ok));
+    serveur.close();
+    cas("le vrai script, « non » au clavier : code 1, rien d'écrit", code === 1 && sortie.includes("Par le vrai script") && g.commits.length === 0);
+  }
+  fs.rmSync(dossier, { recursive: true, force: true });
 }
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
