@@ -17,12 +17,24 @@
 // Alix (liaison ALIX, POST /bien), qui dit à Greg quels partenaires avaient
 // un client pour lui (gestion/vitrine.mjs, signalerBien).
 //   GET    /api/gestion/annonces/<slug>           une annonce entière
-//   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → {fiche, sha, enregistree} : la fiche à mettre en page
-//                                                 (PDF d'Alix), l'enregistrée si elle l'a été (gestion/fiche.mjs)
+//   GET    /api/gestion/fiches                    {fiches: [{slug, titre, localite, reference, vignette, brouillon, alix}]} :
+//                                                 l'écran « Fiches PDF », les biens ajoutés en dernier d'abord, masqués
+//                                                 compris, sans les archivés ni les fiches supprimées
+//   GET    /api/gestion/annonces/<slug>/fiche     ?langue=fr|en → {fiche, sha, enregistree, alix, brouillon, vide, langueTexte} :
+//                                                 la fiche à mettre en page (PDF d'Alix), l'enregistrée si elle l'a été
+//                                                 (gestion/fiche.mjs) ; &source=site, celle que l'annonce donne
 //   PUT    /api/gestion/annonces/<slug>/fiche     {langue, sha, fiche} → enregistre la fiche dans cette langue, sous
-//                                                 `fiche` de l'annonce, sans toucher à la description du site
+//                                                 `fiche` de l'annonce, sans toucher à la description du site ; un champ
+//                                                 égal à l'annonce n'est pas rangé, il la suit
+//   DELETE /api/gestion/annonces/<slug>/fiche     {sha} → supprime la fiche (les deux langues), l'annonce reste : {sha}
+//   POST   /api/gestion/annonces/<slug>/fiche/remettre {sha} → la fiche supprimée, remise telle qu'avant : {sha}
+//   POST   /api/gestion/annonces/<slug>/fiche/apercu   {langue, version, fiche} → {pages, hauteur_utile, carte} : le
+//                                                 brouillon composé sur le socle MEGGA, sans rien écrire
+//   POST   /api/gestion/annonces/<slug>/fiche/traduire {de, fiche} → {fiche} : le brouillon dans l'autre langue, sans
+//                                                 rien écrire
 //   GET    /api/gestion/annonces/<slug>/pdf       ?langue=fr|en&version=marque|anonyme → le PDF lui-même, à télécharger (composé par Alix sur le socle MEGGA)
-//   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne)
+//   POST   /api/gestion/annonces                  {champs} → crée une annonce (sans photo, hors ligne) ; champs.fiche
+//                                                 true (« Nouvelle fiche ») : sa fiche naît dans la langue du texte
 //   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche ;
 //                                                 {archivee} → l'archive (vendue, retirée) ou la sort des archives
 //   DELETE /api/gestion/annonces/<slug>           efface le bien pour de bon, affiché, masqué ou archivé : la donnée,
@@ -75,7 +87,7 @@ import {
   archiverAnnonce, masquerAnnonce, resumesAnglais, sAffiche, supprimerAnnonce, surLeSite, trouverAnnonce, typeDuFichier, typePhoto,
 } from "./annonces.mjs";
 import { annoncePublique, auteurDe, json, peutModifier, provenance, tropDeBlocs } from "./serveur.mjs";
-import { CHAMPS_FICHE, erreurFiche, ficheDe, ficheLue, tropPourLaFiche } from "./fiche.mjs";
+import { CHAMPS_FICHE, erreurFiche, ficheARanger, ficheDe, ficheLue, listesJointes, tropPourLaFiche } from "./fiche.mjs";
 import {
   PORTES, SITE_PRINCIPAL, VERROUS, cleAccesDe, completerBiens, completerVerrou, ecrireAcces, ecrireOuverture, ecrirePorte, ecrireVerrou,
   erreurMotDePasse, lireAcces, lireOuverture, lireVerrou, oublierMotsDePasse, siteDe,
@@ -96,7 +108,7 @@ import { alixRoute, relevantDAlix } from "./alix.mjs";
 import { dicteeRoute, relevantDeLaDictee } from "./dictee.mjs";
 import { etatCommun, etatDe, lirePersonnes, ouvreParMotDePasse, personnesRoute, regleDuBien, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
 import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
-import { completerCreation, ecrireOrigine, garder, messageTraduction, passagesDe, retraduire } from "./traduction.mjs";
+import { completerCreation, ecrireOrigine, garder, messageTraduction, passagesDe, retraduire, traduireFiche } from "./traduction.mjs";
 import { socle } from "./socle.mjs";
 
 const CHEMIN_CHASSIS = "config/myproperties-chassis.json";
@@ -181,6 +193,18 @@ export async function actions(request, env, route, config, session, github, atte
   if (route === "/vitrine" && methode === "GET") return vitrineRoute(request, config, session, github);
   if (route === "/vitrine/correspondances" && methode === "POST") return correspondancesRoute(request, config, session, github);
 
+  // L'écran « Fiches PDF » (étape 5 du plan de la fiche PDF) : une ligne par bien, comme le Portefeuille (app/vues.js,
+  // portee et le tri « recent ») : les masqués y sont, les archivés non ; les derniers ajoutés d'abord, puis la place
+  // dans la donnée. Une fiche supprimée n'y est plus, son annonce reste.
+  if (route === "/fiches" && methode === "GET") {
+    const { textes } = await lire(config, github);
+    const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+    const biens = [...donnees.annonces.map((a, i) => ({ a, ordre: i })), ...(donnees.masquees || []).map((a, j, t) => ({ a, ordre: j - t.length }))]
+      .filter(({ a }) => !a.archivee && !ficheSupprimee(a))
+      .sort((x, y) => (y.a.ajoutee || "").localeCompare(x.a.ajoutee || "") || y.ordre - x.ordre);
+    return json({ fiches: biens.map(({ a }) => ligneFiche(a)) });
+  }
+
   if (route === "/annonces" && methode === "POST") {
     const corps = await lireJson(request);
     if (!corps) return json({ erreur: "Requête illisible." }, 400);
@@ -216,6 +240,9 @@ export async function actions(request, env, route, config, session, github, atte
           annonce.prive = true;
           annonce.cle_acces = cleAccesDe(annonce.slug);
         }
+        // « Nouvelle fiche » (étape 5) : la fiche naît dans la langue du texte, jamais enregistrée ; l'onglet de l'autre
+        // langue reste vide jusqu'à « Traduire » (GET …/fiche, vide).
+        if (champs.fiche === true) annonce.fiche = { langueTexte: anglais.langue, ...(session.via === "alix" ? { alix: true } : {}) };
         creee = annonce;
         commune = communeCreee || null;
         return {
@@ -233,7 +260,7 @@ export async function actions(request, env, route, config, session, github, atte
     return json({ sha: r.sha, annonce: annoncePublique(creee), enLigne: false, ...(commune ? { communeCreee: commune } : {}) }, 201);
   }
 
-  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|videos\/envoi|videos\/envoi\/fin|fiche|pdf|visibilite|legendes|traduire|garder))?$/);
+  const m = route.match(/^\/annonces\/([a-z0-9-]+)(?:\/(photos|documents|videos|videos\/envoi|videos\/envoi\/fin|fiche|fiche\/apercu|fiche\/traduire|fiche\/remettre|pdf|visibilite|legendes|traduire|garder))?$/);
   if (!m) return json({ erreur: "Introuvable." }, 404);
   const [, slug, sous] = m;
 
@@ -245,20 +272,25 @@ export async function actions(request, env, route, config, session, github, atte
   }
 
   if (sous === "fiche" && methode === "GET") {
-    const langue = new URL(request.url).searchParams.get("langue") === "en" ? "en" : "fr";
+    const q = new URL(request.url).searchParams;
+    const langue = q.get("langue") === "en" ? "en" : "fr";
     const { textes, shas } = await lire(config, github, [CHEMIN_DONNEES, CHEMIN_CHASSIS]);
     const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
     // Masquée ou archivée aussi : la gestion en télécharge le PDF (Greg, 10.12.2026).
     const { annonce } = trouverAnnonce(donnees, slug);
     if (!annonce) return json({ erreur: "Annonce introuvable." }, 404);
-    return json({ ...vueFiche(donnees, annonce, langue, textes[CHEMIN_CHASSIS], session), sha: shas[CHEMIN_DONNEES] });
+    // ?source=site : la fiche que l'annonce donne, sans ce qui est rangé (« Reprendre la fiche du site ») ; l'écran la
+    // met dans son brouillon et Greg l'enregistre.
+    return json({ ...vueFiche(donnees, annonce, langue, textes[CHEMIN_CHASSIS], session, q.get("source") === "site"), sha: shas[CHEMIN_DONNEES] });
   }
 
   // La fiche enregistrée dans une langue (plan de la fiche PDF, étape 2) : elle seule change, jamais la description
   // du site ni un autre champ. Le même verrou que la modification d'une annonce : rien n'est écrit si la donnée a
   // changé depuis la lecture (409).
   if (sous === "fiche" && methode === "PUT") {
-    const corps = await lireJson(request);
+    const lu = await lireJsonBorne(request);
+    if (lu.statut) return json({ erreur: lu.erreur }, lu.statut);
+    const { corps } = lu;
     if (!corps) return json({ erreur: "Requête illisible." }, 400);
     if (!corps.sha) return json({ erreur: "Il manque la version de la donnée (sha)." }, 400);
     const langue = corps.langue;
@@ -272,22 +304,27 @@ export async function actions(request, env, route, config, session, github, atte
         const { annonce } = trouverAnnonce(donnees, slug);
         if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
         if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
-        const photos = ficheDe(annonce).photos;
-        const faute = erreurFiche(corps.fiche, photos);
+        const base = vueFiche(donnees, annonce, langue, textes[CHEMIN_CHASSIS], session, true).fiche;
+        const faute = erreurFiche(corps.fiche, base.photos);
         if (faute) return { statut: 400, erreur: faute };
-        // Les photos de l'annonce à l'enregistrement, prises ici, jamais du client : à la lecture, elles disent
-        // lesquelles ont été ajoutées depuis (gestion/fiche.mjs, ficheLue).
-        const rangee = { ...Object.fromEntries(CHAMPS_FICHE.map((c) => [c, corps.fiche[c]])), photosAnnonce: photos };
+        // Seuls les champs changés par rapport à l'annonce se rangent ; les autres la suivent (règle 1), les puces qui se
+        // suivent en une liste (règle 3). Les photos de l'annonce à l'enregistrement, prises ici, jamais du client : à la
+        // lecture, elles disent lesquelles ont été ajoutées depuis (gestion/fiche.mjs, ficheLue).
+        const rangee = ficheARanger(corps.fiche, base);
         // Les plafonds du compositeur, sur la fiche telle qu'elle se lira.
-        const trop = tropPourLaFiche(vueFiche(donnees, { ...annonce, fiche: { ...annonce.fiche, [langue]: rangee } }, langue, textes[CHEMIN_CHASSIS], session).fiche);
+        const trop = tropPourLaFiche(ficheLue(base, rangee));
         if (trop) return { statut: 400, erreur: trop };
-        if (JSON.stringify(annonce.fiche?.[langue]) === JSON.stringify(rangee)) {
+        // Une fiche supprimée renaît avec cette seule langue. `alix` et `langueTexte` restent tels quels : `alix` ne se
+        // pose qu'à la création par Alix (POST /annonces, fiche: true ; décision de Julien du 17.12.2026), jamais ici.
+        const { supprimee, ...vivante } = annonce.fiche || {};
+        const neuve = { ...vivante, [langue]: rangee };
+        if (JSON.stringify(annonce.fiche) === JSON.stringify(neuve)) {
           // La même fiche : pas de commit, qui referait les trois sites pour rien.
           sansChangement = true;
           vue = vueFiche(donnees, annonce, langue, textes[CHEMIN_CHASSIS], session);
           return { statut: 200, erreur: "rien" };
         }
-        annonce.fiche = { ...annonce.fiche, [langue]: rangee };
+        annonce.fiche = neuve;
         vue = vueFiche(donnees, annonce, langue, textes[CHEMIN_CHASSIS], session);
         return {
           auteur: auteurDe(donnees, session),
@@ -300,6 +337,13 @@ export async function actions(request, env, route, config, session, github, atte
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
     return json({ sha: r.sha, ...vue });
   }
+
+  // Supprimer la fiche d'un bien, puis la remettre (Annuler du toast) : l'annonce du site ne bouge pas.
+  if ((sous === "fiche" && methode === "DELETE") || (sous === "fiche/remettre" && methode === "POST")) {
+    return supprimerFicheRoute(request, slug, sous === "fiche/remettre", config, session, github);
+  }
+  if (sous === "fiche/apercu" && methode === "POST") return apercuFicheRoute(request, env, slug, config, session, github);
+  if (sous === "fiche/traduire" && methode === "POST") return traduireFicheRoute(request, env, slug, config, session, github);
 
   // Le PDF de l'annonce, à télécharger : Alix le compose sur le socle MEGGA (GET /site/<client>/fiche-pdf de la porte,
   // clé du site), comme son outil fiche_pdf, sans rien envoyer sur WhatsApp. Une annonce masquée ou archivée aussi.
@@ -541,13 +585,190 @@ export async function videoGestion(env, request, nom) {
   return new Response(corps, { headers: entetes });
 }
 
-/** La fiche d'une annonce dans une langue, telle que la gestion et Alix la lisent : {fiche, enregistree}. Les
- *  coordonnées sont celles du courtier qui la demande. */
-function vueFiche(donnees, annonce, langue, chassis, session) {
+/** La fiche d'une annonce dans une langue, telle que la gestion et Alix la lisent : {fiche, enregistree, alix, brouillon,
+ *  vide, langueTexte}. Les coordonnées sont celles du courtier qui la demande. `site` : la fiche que l'annonce donne, sans ce
+ *  qui est rangé. `vide` : la langue jamais enregistrée d'une fiche née par « Nouvelle fiche » dans l'autre langue.
+ *  Une fiche supprimée ne range plus de langue (`supprimee` garde l'ancienne, ficheSupprimee) : elle se lit comme
+ *  jamais enregistrée. */
+function vueFiche(donnees, annonce, langue, chassis, session, site = false) {
   const communes = Object.fromEntries(donnees.facettes.filter((f) => f.champ === "localite_slug").map((f) => [f.nom, (f.en || {}).nom || f.nom]));
   const contact = donnees.courtiers.find((c) => c.slug === session.courtier) || null;
   const rangee = annonce.fiche?.[langue] || null;
-  return { fiche: ficheLue(ficheDe(annonce, { langue, chassis: JSON.parse(chassis), communes, contact }), rangee), enregistree: !!rangee };
+  const langueTexte = annonce.fiche?.langueTexte || null;
+  return {
+    fiche: ficheLue(ficheDe(annonce, { langue, chassis: JSON.parse(chassis), communes, contact }), site ? null : rangee),
+    enregistree: !!rangee,
+    alix: !!annonce.fiche?.alix,
+    brouillon: ficheBrouillon(annonce),
+    vide: !!langueTexte && langueTexte !== langue && !rangee,
+    langueTexte,
+  };
+}
+
+/** « Brouillon » (décision de Julien du 17.12.2026) : une fiche née de « Nouvelle fiche » (langueTexte posé) qu'aucune
+ *  langue n'a jamais enregistrée, même avant une suppression ; jamais une fiche tirée du site. */
+function ficheBrouillon(annonce) {
+  const f = annonce.fiche;
+  return !!f?.langueTexte && !f.fr && !f.en && !f.supprimee?.fr && !f.supprimee?.en;
+}
+
+/** La fiche du bien a été supprimée (DELETE …/fiche) : `supprimee` garde ce qu'elle était, pour la remettre. */
+const ficheSupprimee = (annonce) => !!annonce.fiche && "supprimee" in annonce.fiche;
+
+/** Une ligne de l'écran « Fiches PDF » : le titre et la vignette de la fiche dans la langue de son texte (le français,
+ *  sauf une fiche née en anglais). */
+function ligneFiche(a) {
+  const langue = a.fiche?.langueTexte === "en" ? "en" : "fr";
+  const lue = ficheLue(ficheDe(a, { langue }), a.fiche?.[langue] || null);
+  return {
+    slug: a.slug, titre: lue.titre, localite: a.localite, reference: a.reference || null,
+    vignette: lue.photos[0] || null, brouillon: ficheBrouillon(a), alix: !!a.fiche?.alix,
+  };
+}
+
+/** DELETE …/fiche {sha} : la fiche quitte le bien (les deux langues) ; `supprimee` la garde telle quelle, avec `alix` et
+ *  `langueTexte` à côté (règle 5 : Greg ne les efface pas). POST …/fiche/remettre {sha} : la remet exactement. Le même
+ *  verrou que le PUT. Déjà dans l'état demandé : rien n'est écrit. Rend {sha}. */
+async function supprimerFicheRoute(request, slug, remettre, config, session, github) {
+  const lu = await lireJsonBorne(request);
+  if (lu.statut) return json({ erreur: lu.erreur }, lu.statut);
+  const corps = lu.corps || {};
+  const sha = corps.sha || new URL(request.url).searchParams.get("sha");
+  if (!sha) return json({ erreur: "Il manque la version de la donnée (sha)." }, 400);
+  let sansChangement = false;
+  const r = await modifierDepot(config, github, {
+    fichiers: [CHEMIN_DONNEES],
+    attendu: sha,
+    modifier: (textes) => {
+      const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+      const { annonce } = trouverAnnonce(donnees, slug);
+      if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+      if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+      const avant = annonce.fiche;
+      if (ficheSupprimee(annonce) !== remettre) {
+        sansChangement = true;
+        return { statut: 200, erreur: "rien" };
+      }
+      if (remettre) {
+        if (avant.supprimee) annonce.fiche = avant.supprimee;
+        else delete annonce.fiche;
+      } else {
+        annonce.fiche = {
+          ...(avant?.alix ? { alix: true } : {}), ...(avant?.langueTexte ? { langueTexte: avant.langueTexte } : {}), supprimee: avant || null,
+        };
+      }
+      return {
+        auteur: auteurDe(donnees, session),
+        fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+        message: `Fiche de l'annonce ${slug} ${remettre ? "remise" : "supprimée"} ${provenance(session)}`,
+      };
+    },
+  });
+  if (sansChangement) return json({ sha });
+  if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+  return json({ sha: r.sha });
+}
+
+/** Le brouillon d'une fiche, lu et contrôlé comme au PUT : {annonce, base, fiche, vue, chassis} ou {statut, erreur}.
+ *  `base` : la fiche que l'annonce donne dans `langue` ; `fiche` : les six champs du brouillon, puces jointes (règle 3).
+ *  `droits` : refusé (403) hors des annonces de l'appelant. */
+async function brouillonFiche(corps, langue, slug, config, session, github, droits = false) {
+  const { textes } = await lire(config, github, [CHEMIN_DONNEES, CHEMIN_CHASSIS]);
+  const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+  const { annonce } = trouverAnnonce(donnees, slug);
+  if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+  if (droits && !peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+  const vue = (l) => vueFiche(donnees, annonce, l, textes[CHEMIN_CHASSIS], session, true).fiche;
+  const base = vue(langue);
+  const faute = erreurFiche(corps.fiche, base.photos);
+  if (faute) return { statut: 400, erreur: faute };
+  const fiche = { ...Object.fromEntries(CHAMPS_FICHE.map((c) => [c, corps.fiche[c]])), description: listesJointes(corps.fiche.description) };
+  return { annonce, base, fiche, vue, chassis: JSON.parse(textes[CHEMIN_CHASSIS]) };
+}
+
+/** POST …/fiche/apercu {langue, version, fiche} : le brouillon composé par le socle MEGGA, sans rien écrire. Rend
+ *  {pages, hauteur_utile, carte}, la carte des pages du compositeur (fiche/src/typst/pdf.mjs du socle) telle que le
+ *  socle la donne (null avec pdfme). Les
+ *  filets du PUT d'abord ; le socle par la porte, comme GET …/pdf : POST /site/<client>/fiche-pdf?carte=1, la fiche dans
+ *  le corps, le compte du courtier dans un en-tête. Une masquée ou une archivée aussi, comme le PDF. */
+async function apercuFicheRoute(request, env, slug, config, session, github) {
+  const lu0 = await lireJsonBorne(request);
+  if (lu0.statut) return json({ erreur: lu0.erreur }, lu0.statut);
+  const { corps } = lu0;
+  if (!corps) return json({ erreur: "Requête illisible." }, 400);
+  const langue = corps.langue;
+  if (langue !== "fr" && langue !== "en") return json({ erreur: "La langue de la fiche est fr ou en." }, 400);
+  const version = corps.version === "anonyme" ? "anonyme" : "marque";
+  const s = socle(env);
+  if (!s) return json({ erreur: "Le PDF n'est pas disponible ici : Alix n'est pas reliée à cette gestion (réglage de MEGGA)." }, 503);
+  const b = await brouillonFiche(corps, langue, slug, config, session, github);
+  if (b.erreur) return json({ erreur: b.erreur }, b.statut);
+  const trop = tropPourLaFiche(ficheLue(b.base, b.fiche));
+  if (trop) return json({ erreur: trop }, 400);
+  const compte = config.comptes.find((c) => c.courtier === session.courtier)?.email || "";
+  const ECHEC_PDF = "Le PDF n'a pas pu être composé. Réessayez dans un instant.";
+  let r;
+  try {
+    r = await fetch(`${s.base}/site/${s.client}/fiche-pdf?carte=1`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": compte, "content-type": "application/json" },
+      body: JSON.stringify({ slug, version, langue, fiche: b.fiche }),
+      redirect: "manual",
+    });
+  } catch (e) {
+    console.error("aperçu de la fiche injoignable", e.message);
+    return json({ erreur: ECHEC_PDF }, 502);
+  }
+  const lu = String(r.headers.get("Content-Type") || "").includes("application/json") ? await r.json().catch(() => null) : null;
+  // Seule l'annonce inconnue du socle est « introuvable » ; ses autres 404 (agent inconnu, réglage manquant) sont une
+  // composition impossible.
+  if (r.status === 404 && lu?.erreur === "annonce inconnue") return json({ erreur: "Annonce introuvable." }, 404);
+  // 422 : le socle refuse la fiche (anonymat, compositeur). Sa raison, écrite en minuscule et sans point, est rendue
+  // lisible quand c'est une phrase sans balisage ni lien ; sinon le texte de l'échec.
+  const raison = r.status === 422 ? phrasePourGreg(lu?.raison) : null;
+  if (raison) return json({ erreur: raison }, 400);
+  // `carte` vaut null quand le socle compose avec pdfme (les fiches en arabe).
+  const bon = r.ok && lu && Number.isInteger(lu.pages) && lu.pages >= 1 && (lu.carte === null || Array.isArray(lu.carte));
+  if (!bon) {
+    // Jamais `raison` au journal : elle peut citer un téléphone ou un e-mail relevé par le contrôle anonyme.
+    console.error("aperçu de la fiche refusé", r.status, typeof lu?.erreur === "string" ? lu.erreur.slice(0, 100) : "réponse illisible");
+    return json({ erreur: ECHEC_PDF }, 502);
+  }
+  return json({ pages: lu.pages, hauteur_utile: typeof lu.hauteur_utile === "number" ? lu.hauteur_utile : null, carte: lu.carte });
+}
+
+/** Une raison du socle mise en phrase pour Greg (majuscule initiale, point final), ou null : sans balisage, sans lien,
+ *  sans identifiant ni chemin. Le socle les écrit en minuscule et sans point (FicheRefusee.raison,
+ *  packs/immobilier/fiche.py et fiche_blocs.py). */
+function phrasePourGreg(raison) {
+  if (typeof raison !== "string") return null;
+  const t = raison.replace(/\s+/g, " ").trim();
+  if (!t || t.length > 400 || /[_{}<>\[\]=\/\\`*#|]|https?:|www\./i.test(t) || !/^[a-zà-öø-ÿ«A-ZÀ-ÖØ-Þ0-9]/.test(t)) return null;
+  const phrase = t[0].toLocaleUpperCase("fr") + t.slice(1);
+  return /[.!?…]$/.test(phrase) ? phrase : phrase + ".";
+}
+
+/** POST …/fiche/traduire {de, fiche} : le brouillon dans l'autre langue, sans rien écrire (gestion/traduction.mjs,
+ *  traduireFiche). Les droits du PUT : l'écran l'enregistre ensuite. Rend {fiche}. */
+async function traduireFicheRoute(request, env, slug, config, session, github) {
+  const lu = await lireJsonBorne(request);
+  if (lu.statut) return json({ erreur: lu.erreur }, lu.statut);
+  const { corps } = lu;
+  if (!corps) return json({ erreur: "Requête illisible." }, 400);
+  const de = corps.de;
+  if (de !== "fr" && de !== "en") return json({ erreur: "La langue de la fiche est fr ou en." }, 400);
+  const b = await brouillonFiche(corps, de, slug, config, session, github, true);
+  if (b.erreur) return json({ erreur: b.erreur }, b.statut);
+  // Les plafonds du compositeur avant le modèle : une fiche qui ne s'enregistrerait pas ne se traduit pas.
+  const trop = tropPourLaFiche(ficheLue(b.base, b.fiche));
+  if (trop) return json({ erreur: trop }, 400);
+  try {
+    const fiche = await traduireFiche(env, b.fiche, { de, base: b.base, autre: b.vue(de === "fr" ? "en" : "fr"), chassis: b.chassis });
+    return json({ fiche });
+  } catch (e) {
+    console.error("traduction de la fiche", e.message);
+    return json({ erreur: "La traduction n'a pas pu être faite." }, 502);
+  }
 }
 
 /** Une ligne par annonce : de quoi la reconnaître sans tout charger, et la
@@ -896,5 +1117,39 @@ async function lireJson(request) {
     return await request.json();
   } catch {
     return null;
+  }
+}
+
+// Le corps d'une route de la fiche (PUT et DELETE …/fiche, remettre, apercu, traduire) : 40 000 caractères de texte au
+// plus pour le compositeur (gestion/fiche.mjs, tropPourLaFiche), ses blocs et ses chemins de photo ; le plafond du socle.
+const CORPS_FICHE = 256 * 1024;
+
+/** Le JSON d'un corps de CORPS_FICHE octets au plus : {corps} (null s'il est vide ou illisible), ou {statut: 413,
+ *  erreur}. La longueur annoncée d'abord, puis celle lue : la lecture s'arrête au-delà, annoncée ou non. */
+async function lireJsonBorne(request) {
+  const TROP = { statut: 413, erreur: "La fiche est trop lourde pour être enregistrée." };
+  const annoncee = request.headers.get("Content-Length");
+  if (annoncee != null && Number(annoncee) > CORPS_FICHE) return TROP;
+  if (!request.body) return { corps: null };
+  const lecteur = request.body.getReader();
+  const morceaux = [];
+  let lus = 0;
+  for (;;) {
+    const { done, value } = await lecteur.read();
+    if (done) break;
+    lus += value.byteLength;
+    if (lus > CORPS_FICHE) {
+      await lecteur.cancel().catch(() => {});
+      return TROP;
+    }
+    morceaux.push(value);
+  }
+  const octets = new Uint8Array(lus);
+  let i = 0;
+  for (const m of morceaux) octets.set(m, (i += m.byteLength) - m.byteLength);
+  try {
+    return { corps: JSON.parse(new TextDecoder().decode(octets)) };
+  } catch {
+    return { corps: null };
   }
 }
