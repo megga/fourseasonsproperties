@@ -15,6 +15,7 @@ Le deuxième client pousse dans le même sens. Aujourd'hui la donnée de Four Se
 - Tout geste de la gestion ou d'Alix est visible sur les sites en moins de 5 secondes, en français et en anglais : champs, photos, nouveau bien, document, vidéo, archivage, passage en privé.
 - Aucun geste de la gestion ou d'Alix ne lance GitHub Actions. GitHub ne sert plus qu'au code.
 - La donnée d'un client ne vit plus dans Git. Elle est dans sa base D1 et son espace R2, sauvegardée chaque nuit dans R2.
+- Deux clients partagent l'accès au CRM et l'architecture, pas forcément les mêmes modules : chaque client allume les siens, et un module écrit pour un client ne pèse pas sur les autres.
 - Ouvrir un client tient en un fichier `clients/<cle>/client.json`, une commande, et les secrets à poser. Aucune ligne de code modifiée. Cible : une demi-journée, nom de domaine compris.
 - Les données de deux clients ne se croisent jamais : une base, un espace R2 et des projets Pages par client.
 - Les pages servies par le worker sont identiques à celles d'aujourd'hui, à l'octet près, sur les 205 annonces, les trois sites et les deux langues, au moment de la bascule.
@@ -22,7 +23,8 @@ Le deuxième client pousse dans le même sens. Aujourd'hui la donnée de Four Se
 ## Non-objectifs
 
 - Alix pour un nouveau client. Alix vit dans `megga-agents` ; son ouverture à un client est un chantier de ce dépôt-là.
-- Un dessin de site propre à chaque client. Un nouveau client reçoit la grille et la fiche d'aujourd'hui, à son nom, son logo et ses couleurs. Un site sur mesure reste un travail à part.
+- Écrire les modules d'un futur client. Ce design pose la place où ils se rangent et la façon de les allumer ; leur contenu se décide avec le client.
+- Découper les fichiers de la gestion d'aujourd'hui. Les modules existants sont déclarés dans un registre, leurs fichiers restent où ils sont.
 - Une seule base pour tous les clients (multi-tenant). À deux ou cinq clients, une base par client isole mieux et coûte moins de code.
 - Sortir les photos d'origine de Four Seasons du dépôt (`templates/myproperties/images`). Elles restent servies comme aujourd'hui.
 - Déplacer la construction du code hors de GitHub Actions. Elle ne tourne plus que sur les changements de code.
@@ -36,6 +38,8 @@ Le deuxième client pousse dans le même sens. Aujourd'hui la donnée de Four Se
 - Un site public en panne parce que D1 ne répond pas.
 - La perte d'un enregistrement, ou un écrasement silencieux quand deux personnes modifient la même annonce.
 - Un nouveau client qui voit une donnée, une photo ou un réglage de Four Seasons.
+- Un module éteint qui reste joignable : son écran caché, mais sa route ouverte.
+- Grégory qui perd un écran ou un réglage parce que les modules ont été rangés.
 
 ## Contraintes
 
@@ -100,12 +104,35 @@ La chaîne Python reste la référence tant que Four Seasons n'a pas basculé. E
 
 `clients/<cle>/client.json` décrit un client. Pour Four Seasons, il reprend ce qui est aujourd'hui dispersé : `DESTINATIONS` (Python), `DOMAINE` et `ANCIENS_DOMAINES` (`_worker.js`), `DOMAINES` et `LIEN_SITE` (`gestion/app`), l'adresse d'expédition, le contexte des consignes de traduction, les mots de passe refusés, le nom du service d'Alix.
 
-- Le client : `cle`, `nom`, `courriel_gestion`, `traduction.contexte`, `mots_faibles`, `alix.service`, `mesure_audience`.
+- Le client : `cle`, `nom`, `modules`, `courriel_gestion`, `traduction.contexte`, `mots_faibles`, `alix.service`, `mesure_audience`.
 - Chaque site : `cle`, `projet` (Pages), `domaine`, `anciens_domaines`, `public`, `gestion`, `porte`, `devise`, `localites` (les `localite_slug` qu'il montre, ou `null` pour « tout le reste »), `lieu` (`commune` ou `quartier`), `chiffres`, `accroche`, `carte_quartier`, `phrase`, `titre`, `h1`, `bienvenue`, `apercu`, `logo`.
 
 Au déploiement, `scripts/site-config.mjs <client> <site> <dossier>` écrit `site.mjs` (`export const CLIENT`, `export const SITE`) dans le dossier du projet, et `gestion/client.json` pour l'application. Le worker, la gestion et le rendu l'importent. Le dépôt garde un `site.mjs` par défaut, celui de Four Seasons Genève, pour que les tests tournent. Ce fichier remplace `ouvre_le_worker()`, qui réécrivait les constantes de `_worker.js`.
 
 Un client peut n'avoir aucun site (`sites: []` et un seul projet pour la gestion) : il reçoit le CRM seul.
+
+### 5 bis. Les modules
+
+Julien l'a précisé le 17.12.2026 : un autre client aura peut-être des modules différents de ceux de Grégory. Ce que les clients partagent, c'est l'accès au CRM et l'architecture.
+
+Le socle est commun à tous : connexion, session, comptes et rôles, réglages, journal, `depot.mjs`, D1 et R2, le déploiement. Tout le reste est un module, que `client.json` allume dans `modules`.
+
+Les modules d'aujourd'hui, tels que le menu de la gestion les montre :
+
+| Module | Ce qu'il porte |
+|---|---|
+| `biens` | Portefeuille, fiche d'un bien, photos, documents, vidéos, traduction |
+| `sites` | Les sites publics (section 3), l'écran Accès, le cadenas, les accès nominatifs |
+| `contacts` | Clients, carnets, partenaires |
+| `match` | Les correspondances entre recherches et biens |
+| `notes` | Notes et rappels |
+| `dictee` | La dictée |
+| `fiche-pdf` | La fiche PDF d'un bien |
+| `alix` | Activité et paramètres d'Alix |
+
+`gestion/modules.mjs` tient le registre : pour chaque module, ses routes d'API, ses scripts d'application, ses entrées de menu, les modules dont il dépend (`sites`, `match` et `fiche-pdf` demandent `biens`). Le serveur rend 404 pour la route d'un module éteint, avant tout autre traitement. Le déploiement n'envoie que les scripts des modules allumés, et le menu ne montre que leurs entrées. Four Seasons les allume tous : rien ne change pour Grégory.
+
+Un module nouveau vit dans `gestion/modules/<nom>/` : un fichier serveur qui exporte ses routes, un fichier d'application qui exporte son écran, et sa ligne dans le registre. S'il a ses tables, elles vont dans la base du client et se créent à l'allumage. Il n'importe que le socle et les modules dont il dépend.
 
 ### 6. Les ressources d'un client
 
@@ -133,21 +160,22 @@ Retour en arrière après l'étape 6 : `POST /api/gestion/export` écrit l'état
 |---|---|
 | D1 source, import, export de transition | 2 à 3 |
 | Rendu par le worker, habillages, garde du rendu | 6 à 7 |
-| Client dans un fichier, ressources, workflow unique | 3 |
+| Client dans un fichier, modules, ressources, workflow unique | 5 |
 | Tâches de nuit, bascule de Four Seasons | 1 à 2 |
 
-Soit 12 à 15 jours. Commencé le 18.12.2026, le chantier finit vers la mi-janvier 2027, fêtes comprises.
+Soit 14 à 17 jours. Commencé le 18.12.2026, le chantier finit dans la seconde moitié de janvier 2027, fêtes comprises. Un client qui ne prend pas de site peut ouvrir après la donnée dans D1 et le client dans un fichier, soit 7 à 8 jours.
 
 ## Décidé par Julien
 
 - 100 % Cloudflare pour la donnée et la publication (17.12.2026).
 - Préparer l'ouverture à d'autres clients, peut-être en janvier 2027 (17.12.2026).
+- Les clients partagent l'accès au CRM et l'architecture ; leurs modules peuvent différer (17.12.2026).
 
 ## À valider par Julien
 
 - Ses PR sur `config/myproperties-objets.json` s'arrêtent : le fichier quitte Git. À la place, `scripts/annonces.mjs tirer` écrit le fichier depuis D1 et `pousser` le renvoie, en refusant toute annonce modifiée entre-temps. Cela remplace sa décision du 14.12.2026.
 - Une base, un espace R2 et des projets par client, plutôt qu'une base commune.
-- Un nouveau client reçoit le même dessin de site, à ses couleurs, ou le CRM seul.
+- Le découpage en huit modules de la section 5 bis, et le socle commun.
 - Les sauvegardes de nuit dans R2, gardées 90 jours, à la place de l'historique Git. Le journal D1 garde qui a changé quoi.
 
 ## Mes choix, à corriger si besoin

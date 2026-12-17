@@ -15,6 +15,7 @@
 - Aucune dépendance npm ajoutée : `package.json` ne garde que `playwright`.
 - Les tests sont des scripts Node dans `tests/`, au style de `tests/gestion-annonces.test.mjs` (`cas(nom, ok)`, sortie en erreur s'il y a un échec), avec `fauxD1`, `fauxR2` et `fauxGithub` de `tests/gestion-faux.mjs`. Chaque nouveau test s'ajoute au script `test` de `package.json`.
 - Les signatures de `lire(config, github, chemins)` et de `modifierDepot(config, github, {fichiers, attendu, modifier})` ne changent pas.
+- Four Seasons allume tous les modules : aucun écran, aucune route, aucun réglage de Grégory ne change.
 - Les portes de `_worker.js` ne changent pas. Seuls `fichier()`, `lireManifeste()` et la lecture des cartes masquées reçoivent une branche.
 - Le rendu JavaScript est identique au rendu Python à l'octet près. Aucune normalisation dans la comparaison.
 - `ANNONCES_SOURCE` vaut `git` par défaut, `RENDU` vaut `statique` par défaut : sans variable posée, le code d'aujourd'hui tourne tel quel.
@@ -30,7 +31,9 @@
 - Un texte avec `&`, `<`, `"`, `’` ou `</script>` dans un titre, une légende ou une description : même échappement que Python, et le JSON de la visionneuse reste lisible (tâche 5).
 - Une annonce sans photo, sans `en`, ou avec une seule photo et une vidéo : pas de fiche pour la première, le français en repli pour la deuxième, la même photo en affiche pour la troisième (tâches 5 et 7).
 
-L'ordre des phases : 1, 2, 3, 4. Un client qui ne prend que le CRM peut ouvrir après les phases 1 et 3 et la tâche 14, sans attendre la phase 2.
+- Un client sans le module `notes` appelle `/api/gestion/notes` à la main : 404, comme une route inconnue, et aucune table de notes créée dans sa base (tâche 11 bis).
+
+L'ordre des phases : 1, 2, 3, 4. Un client qui ne prend pas le module `sites` peut ouvrir après les phases 1 et 3 et la tâche 14, sans attendre la phase 2.
 
 ---
 
@@ -364,6 +367,47 @@ cas("plus aucun nom de client dans le code", reste.trim() === "");
 - [ ] **Step 4: Lancer `npm test && npm run test:parite`** : tout passe, pages identiques.
 - [ ] **Step 5: Commit** `client : Four Seasons décrit dans clients/fourseasons/client.json`
 
+### Task 11 bis: Les modules
+
+**Files:**
+- Create: `templates/myproperties/gestion/modules.mjs`, `templates/myproperties/gestion/modules/LISEZMOI.md`
+- Modify: `templates/myproperties/gestion/serveur.mjs` (`api()`, ligne 272, et `relevantDeLaGestion`), `gestion/app/vues.js` (le menu, lignes 15-28, et la barre du bas), `gestion/index.html` (les balises `<script>`, lignes 44-61), `scripts/site-config.mjs`, `clients/fourseasons/client.json`
+- Test: `tests/modules.test.mjs`, `tests/gestion-navigateur.test.mjs`
+
+**Interfaces:**
+- Consumes: `CLIENT` de `site.mjs` (tâche 11), avec `CLIENT.modules: string[]`.
+- Produces:
+  - `MODULES: {[nom]: {routes: RegExp[], scripts: string[], menu: string[], demande: string[]}}` pour `biens`, `sites`, `contacts`, `match`, `notes`, `dictee`, `fiche-pdf`, `alix`, et `SOCLE: {routes, scripts}`. Chaque route de `api()` et chaque script de `index.html` appartient au socle ou à un seul module.
+  - `moduleDe(route: string): string | null` (`null` pour le socle), `allumes(client): Set<string>`, `validerModules(noms: string[]): string[]` (les erreurs : module inconnu, dépendance éteinte).
+  - `api()` rend `json({erreur: "Introuvable."}, 404)` pour la route d'un module éteint, avant de lire le corps de la requête.
+  - `gestion/client.json` (tâche 11) gagne `modules` ; `site-config.mjs` écrit dans `gestion/index.html` les seuls scripts du socle et des modules allumés, dans l'ordre d'aujourd'hui. Le menu et la barre du bas ne rendent que les entrées des modules allumés.
+  - Un module ajouté plus tard se range dans `gestion/modules/<nom>/` (`serveur.mjs` exportant `routes(request, env, config, session)`, `ecran.js`), décrit dans `LISEZMOI.md`.
+
+- [ ] **Step 1: Écrire les tests qui échouent**
+
+```js
+const routes = routesDeLApi();   // toutes les routes que api() reconnaît, relevées dans serveur.mjs
+cas("chaque route a un propriétaire, un seul", routes.every((r) => proprietaires(r).length === 1));
+cas("chaque script de l'application aussi", scriptsDIndex().every((s) => proprietairesDuScript(s).length === 1));
+cas("Four Seasons allume tout", allumes(lireClient("fourseasons")).size === Object.keys(MODULES).length);
+cas("match sans biens est refusé", validerModules(["match"]).some((e) => e.includes("biens")));
+cas("un module inconnu est refusé", validerModules(["biens", "inconnu"]).length === 1);
+const sansNotes = { modules: ["biens", "contacts"] };
+cas("module éteint : 404", (await appel("GET", "/api/gestion/notes", courtier, sansNotes)).status === 404);
+cas("module éteint : 404 aussi en écriture, sans rien lire", (await appel("POST", "/api/gestion/notes", courtier, sansNotes, "{cassé")).status === 404);
+cas("module éteint : aucune table créée", !(await tables(db)).some((t) => t.startsWith("notes")));
+cas("le socle répond toujours", (await appel("GET", "/api/gestion/acces", courtier, sansNotes)).status !== 404 || !MODULES.sites.routes.some((x) => x.test("/acces")));
+cas("ses scripts ne sont pas envoyés", !indexGenere(sansNotes).includes("app/notes.js") && indexGenere(sansNotes).includes("app/vues.js"));
+cas("Four Seasons : index.html inchangé", indexGenere(lireClient("fourseasons")) === fs.readFileSync("templates/myproperties/gestion/index.html", "utf8"));
+```
+
+Dans `tests/gestion-navigateur.test.mjs` : avec tous les modules, le menu a les mêmes entrées qu'avant ; avec `["biens", "contacts"]`, il n'a ni Match, ni Notes, ni Alix, ni Accès, l'application s'ouvre sans erreur dans la console, et la barre du bas ne montre pas « Activité ».
+
+- [ ] **Step 2: Lancer** : échouent.
+- [ ] **Step 3: Écrire le registre en relevant chaque route de `api()` et chaque script, puis les trois branchements.** Un script qu'un autre appelle sans garde (par exemple `navNotes` dans `vues.js`) reçoit une garde sur le module, pas un déplacement.
+- [ ] **Step 4: Lancer `npm test && npm run test:navigateur`** : tout passe.
+- [ ] **Step 5: Commit** `modules : chaque client allume les siens, le reste répond 404`
+
 ### Task 12: Préparer un déploiement sans Python, et un seul workflow
 
 **Files:**
@@ -400,7 +444,7 @@ cas("aucune trace du gabarit d'origine", !contient(d, "web" + "flow"));
 
 **Interfaces:**
 - Consumes: `valider` (tâche 11), `SCHEMA` (tâche 1).
-- Produces: `node scripts/nouveau-client.mjs <cle> [--a-blanc]` : dans l'ordre, `wrangler d1 create <cle>-annonces`, `wrangler d1 create <cle>-recherches`, `wrangler r2 bucket create <cle>-photos`, un `wrangler pages project create <projet>` par site (ou un seul projet `<cle>-gestion` si `sites` est vide), l'application de `SCHEMA`, les liaisons `ANNONCES`, `RECHERCHES`, `COMPTEURS`, `PHOTOS` et les variables `ANNONCES_SOURCE=d1`, `RENDU=d1` sur chaque projet, le déploiement du Worker des tâches (tâche 14), puis la liste des secrets à poser (`GESTION_SECRET`, `GESTION_COMPTES`, `GEMINI_API_KEY`, `MAPBOX_TOKEN` si un site a `carte_quartier`). Une ressource qui existe déjà est gardée. `--a-blanc` affiche les commandes sans les lancer.
+- Produces: `node scripts/nouveau-client.mjs <cle> [--a-blanc]` : dans l'ordre, `wrangler d1 create <cle>-annonces`, `wrangler d1 create <cle>-recherches`, `wrangler r2 bucket create <cle>-photos`, un `wrangler pages project create <projet>` par site (ou un seul projet `<cle>-gestion` si `sites` est vide), l'application de `SCHEMA`, les liaisons `ANNONCES`, `RECHERCHES`, `COMPTEURS`, `PHOTOS` et les variables `ANNONCES_SOURCE=d1`, `RENDU=d1` sur chaque projet, le déploiement du Worker des tâches (tâche 14), puis la liste des secrets à poser, selon les modules allumés (`GESTION_SECRET`, `GESTION_COMPTES`, `GEMINI_API_KEY`, `MAPBOX_TOKEN` si un site a `carte_quartier`). Une ressource qui existe déjà est gardée. `--a-blanc` affiche les commandes sans les lancer.
 
 - [ ] **Step 1: Écrire le test qui échoue**
 
@@ -413,7 +457,7 @@ cas("les secrets sont listés, jamais écrits", sortie.includes("GESTION_SECRET"
 cas("un client inconnu est refusé", echoue(() => aBlanc("absent")));
 ```
 
-- [ ] **Step 2: Lancer** : échoue. **Step 3: Écrire le script, le client d'exemple (un site public, CHF, une commune) et `docs/nouveau-client.md`** : les étapes dans l'ordre, du fichier `client.json` au premier compte de gestion et au nom de domaine.
+- [ ] **Step 2: Lancer** : échoue. **Step 3: Écrire le script, le client d'exemple (modules `biens`, `sites` et `contacts`, un site public, CHF, une commune) et `docs/nouveau-client.md`** : les étapes dans l'ordre, du fichier `client.json` au premier compte de gestion et au nom de domaine.
 - [ ] **Step 4: Relancer** : passe.
 - [ ] **Step 5: Commit** `client : un nouveau client en une commande`
 
