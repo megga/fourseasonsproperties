@@ -170,13 +170,13 @@ Soit 14 à 17 jours. Commencé le 18.12.2026, le chantier finit dans la seconde 
 - 100 % Cloudflare pour la donnée et la publication (17.12.2026).
 - Préparer l'ouverture à d'autres clients, peut-être en janvier 2027 (17.12.2026).
 - Les clients partagent l'accès au CRM et l'architecture ; leurs modules peuvent différer (17.12.2026).
+- Une base par client, jamais une base commune : « c'est très important » (17.12.2026).
+- Les huit modules de la section 5 bis et le socle commun (17.12.2026).
+- La sauvegarde de nuit dans R2, gardée 90 jours, à la place de l'historique Git (17.12.2026).
 
 ## À valider par Julien
 
 - Ses PR sur `config/myproperties-objets.json` s'arrêtent : le fichier quitte Git. À la place, `scripts/annonces.mjs tirer` écrit le fichier depuis D1 et `pousser` le renvoie, en refusant toute annonce modifiée entre-temps. Cela remplace sa décision du 14.12.2026.
-- Une base, un espace R2 et des projets par client, plutôt qu'une base commune.
-- Le découpage en huit modules de la section 5 bis, et le socle commun.
-- Les sauvegardes de nuit dans R2, gardées 90 jours, à la place de l'historique Git. Le journal D1 garde qui a changé quoi.
 
 ## Mes choix, à corriger si besoin
 
