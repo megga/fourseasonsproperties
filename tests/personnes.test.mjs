@@ -412,6 +412,7 @@ fs.mkdirSync(path.join(dossier, "gestion"));
 for (const m of fs.readdirSync(path.join(SITE, "gestion")).filter((f) => f.endsWith(".mjs"))) {
   fs.copyFileSync(path.join(SITE, "gestion", m), path.join(dossier, "gestion", m));
 }
+fs.cpSync(path.join(SITE, "rendu"), path.join(dossier, "rendu"), { recursive: true });
 fs.writeFileSync(path.join(dossier, "_worker.js"), fs.readFileSync(path.join(SITE, "_worker.js"), "utf8")
   .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
   .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
@@ -1089,6 +1090,7 @@ console.log("\nles biens par accès");
   const dossierMb = fs.mkdtempSync(path.join(os.tmpdir(), "mp-biens-mb-"));
   fs.mkdirSync(path.join(dossierMb, "gestion"));
   for (const m of fs.readdirSync(path.join(dossierB, "gestion")).filter((f) => f.endsWith(".mjs"))) fs.copyFileSync(path.join(dossierB, "gestion", m), path.join(dossierMb, "gestion", m));
+  fs.cpSync(path.join(dossierB, "rendu"), path.join(dossierMb, "rendu"), { recursive: true });
   fs.writeFileSync(path.join(dossierMb, "_worker.js"), fs.readFileSync(path.join(dossierB, "_worker.js"), "utf8")
     .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;").replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
     .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";'));

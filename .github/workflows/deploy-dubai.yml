@@ -135,6 +135,7 @@ jobs:
             pages deploy ${{ env.DEPLOY_DIR }}
             --project-name=fsp-dubai
             --branch=main
+            --commit-hash ${{ github.sha }}
 
       - name: Rattacher fspdubai.com et son www (si demandé)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.rattacher_domaine }}

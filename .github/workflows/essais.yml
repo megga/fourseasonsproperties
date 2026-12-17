@@ -48,11 +48,19 @@ jobs:
           python-version: "3.12"
 
       # Pas de package-lock.json dans le dépôt : npm install, sans en écrire un.
+      # beautifulsoup4 avant npm test : tests/rendu-page.test.mjs appelle la référence Python.
       - name: Dépendances
-        run: npm install --no-audit --no-fund --no-package-lock
+        run: |
+          npm install --no-audit --no-fund --no-package-lock
+          pip install --quiet "beautifulsoup4==4.15.0"
 
       - name: npm test
         run: npm test
+
+      # La garde du rendu : la référence Python (scripts/oracle-sites.sh) refait les trois
+      # sites, et les rendus du worker se comparent à elle à l'octet près.
+      - name: Garde du rendu
+        run: npm run test:parite
 
       # Le Chromium qui va avec la version de Playwright installée ci-dessus.
       # chromium.launch() sans option lance le navigateur sans fenêtre : le shell suffit.

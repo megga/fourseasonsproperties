@@ -30,12 +30,76 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { BIEN_ESSAI, siteDeTest } from "./gestion-faux.mjs";
+import { BIEN_ESSAI, donneesDeTest, fauxD1, siteDeTest } from "./gestion-faux.mjs";
+import { siteRendu, empreintesDuModele } from "./rendu-identique.test.mjs";
+import { chargerD1, ecrireD1, lireD1, preparer } from "../templates/myproperties/gestion/annonces-d1.mjs";
+import { CHEMIN_DONNEES, SITES, versJson } from "../templates/myproperties/gestion/depot.mjs";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 const VRAI_WORKER = path.join(RACINE, "templates", "myproperties", "_worker.js");
 const WORKER = path.join(siteDeTest(path.dirname(VRAI_WORKER)), "_worker.js");
+
+// ── Le rendu depuis D1 (tâche 10) ───────────────────────────────
+// RENDU=d1 node tests/myproperties-worker.test.mjs rejoue tout le fichier sur des pages fabriquées depuis D1 : chaque
+// copie du worker reçoit le SiteRendu de son site (à la place de siteRenduDe, qui rend null jusqu'à la tâche 11) et
+// chaque environnement un faux D1 chargé de la donnée des tests. Les portes doivent répondre pareil.
+const RENDU_D1 = process.env.RENDU === "d1";
+// DESTINATIONS et VILLE_LOGO de scripts/myproperties-site-marbella.py, recopiés pour l'essai (ni Python ni référence).
+const REGLAGES = {
+  DESTINATIONS: {
+    marbella: { domaine: "fspmarbella.com", devise: "EUR", phrase: "Where Spanish Elegance Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "ter"], accroche: true,
+      bienvenue: { video: "marbella-bienvenue-1080.mp4", video_mobile: "marbella-bienvenue-720.mp4", affiche: "marbella-villa-sienna-01.jpg" }, apercu: "apercu-marbella.jpg",
+      titre: { fr: "Marbella - Four Seasons Properties", en: "Marbella - Four Seasons Properties" }, h1: { fr: "Les biens de Marbella", en: "Properties in Marbella" } },
+    dubai: { domaine: "fspdubai.com", devise: "AED", phrase: "Where Dubai’s Grandeur Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "park"], accroche: false,
+      bienvenue: { video: "dubai-bienvenue-1080.mp4", video_mobile: "dubai-bienvenue-720.mp4", affiche: "dubai-bienvenue-affiche.jpg" }, apercu: "apercu-dubai.jpg",
+      titre: { fr: "Dubaï - Four Seasons Properties", en: "Dubai - Four Seasons Properties" }, h1: { fr: "Les biens de Dubaï", en: "Properties in Dubai" } },
+    suisse: { domaine: "fspgeneva.com", devise: "CHF", phrase: "Where Swiss Elegance Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "ter"], accroche: true,
+      apercu: "apercu-geneve.jpg", titre: null, h1: { fr: "Nos biens", en: "Our properties" }, principal: true },
+  },
+  VILLE_LOGO: { marbella: "marbella", dubai: "dubai", suisse: "geneve" },
+};
+const TAUX = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-taux.json"), "utf8"));
+const EMPREINTES = empreintesDuModele();
+const siteRenduEssai = (cle) => siteRendu(cle, { taux: TAUX, empreintes: EMPREINTES }, REGLAGES);
+// siteRenduDe() telle que le worker la livre ; la copie d'essai la remplace par une constante.
+const SITE_RENDU_NUL = "function siteRenduDe(env) {\n  return null;\n}";
+const SITE_RENDU_POSE = /^const SITE_RENDU_ESSAI = .*;$/m;
+/** Le texte du worker, avec le SiteRendu du site `cle` à la place de siteRenduDe() (ou à la place du précédent). */
+function avecSiteRendu(texte, cle) {
+  const pose = `const SITE_RENDU_ESSAI = ${JSON.stringify(siteRenduEssai(cle))};`;
+  if (SITE_RENDU_POSE.test(texte)) return texte.replace(SITE_RENDU_POSE, () => pose);
+  if (!texte.includes(SITE_RENDU_NUL)) throw new Error("siteRenduDe introuvable dans _worker.js");
+  return texte.replace(SITE_RENDU_NUL, () => `${pose}\nfunction siteRenduDe(env) {\n  return SITE_RENDU_ESSAI;\n}`);
+}
+/** La donnée des tests (donneesDeTest), le bien d'essai avec les photos que lui donne BIENS_PROTEGES dans la copie
+ *  d'essai : en D1, ce sont elles que la porte des mandats protège. */
+function donneeD1() {
+  const d = JSON.parse(donneesDeTest(RACINE));
+  const essai = d.annonces.find((a) => a.slug === BIEN_ESSAI.slug);
+  essai.photos = BIEN_ESSAI.photos.filter((p) => !p.endsWith("-card.jpg")).map((p) => [p.slice("/images/".length), ""]);
+  essai.en.photos = essai.photos.map(([, l]) => l);
+  essai.carte = BIEN_ESSAI.photos.find((p) => p.endsWith("-card.jpg")).slice("/images/".length);
+  return JSON.stringify(d, null, 2) + "\n";
+}
+/** Un faux D1 chargé de donneeD1(), modifiée par `modifier` s'il est donné. */
+async function annoncesD1(modifier = null) {
+  const db = await fauxD1();
+  await preparer(db);
+  await chargerD1(db, { [CHEMIN_DONNEES]: donneeD1() }, SITES);
+  if (modifier) {
+    const etat = await lireD1(db, [CHEMIN_DONNEES]);
+    const d = JSON.parse(etat.textes[CHEMIN_DONNEES]);
+    modifier(d);
+    const r = await ecrireD1(db, { etat, fichiers: { [CHEMIN_DONNEES]: versJson(d) }, message: "essai", auteur: null, sites: SITES, quand: Date.now() });
+    if (!r.ok) throw new Error("faux D1 : écriture refusée");
+  }
+  return db;
+}
+const ANNONCES_D1 = RENDU_D1 ? await annoncesD1() : null;
+if (RENDU_D1) fs.writeFileSync(WORKER, avecSiteRendu(fs.readFileSync(WORKER, "utf8"), "geneve"));
+// Les copies Marbella et Dubaï : le SiteRendu de leur site.
+const pourLeSite = (texte, cle) => (RENDU_D1 ? avecSiteRendu(texte, cle) : texte);
 
 // Le corps reprend la forme du vrai 401.html : ce sont ces ancres-là que le
 // worker retouche — les chemins relatifs du gabarit, la phrase d'accroche, le
@@ -60,6 +124,7 @@ const MOT_DE_PASSE_SITE = "preversion-de-test";
 
 function environnement(variables) {
   return {
+    ...(RENDU_D1 ? { RENDU: "d1", ANNONCES: ANNONCES_D1 } : {}),
     ...variables,
     ASSETS: {
       fetch: (requete) => {
@@ -378,6 +443,7 @@ fs.mkdirSync(path.join(dossierCopie, "gestion"));
 for (const module of fs.readdirSync(path.join(path.dirname(WORKER), "gestion")).filter((f) => f.endsWith(".mjs"))) {
   fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", module), path.join(dossierCopie, "gestion", module));
 }
+fs.cpSync(path.join(path.dirname(WORKER), "rendu"), path.join(dossierCopie, "rendu"), { recursive: true });
 fs.writeFileSync(copie, source.replace(
   /const BIENS_PROTEGES = .*?\];/s,
   "const BIENS_PROTEGES = " + JSON.stringify(DEUX) + ";"));
@@ -386,6 +452,11 @@ const worker2 = (await import(pathToFileURL(copie))).default;
 const env2 = environnement({
   MYPROPERTIES_OFFMARKET_AAA: "mot-de-passe-a",
   MYPROPERTIES_OFFMARKET_BBB: "mot-de-passe-b",
+  // Avec RENDU=d1, les deux mandats existent dans la donnée : des doubles du bien d'essai.
+  ...(RENDU_D1 ? { ANNONCES: await annoncesD1((d) => {
+    const essai = d.annonces.find((a) => a.slug === BIEN_ESSAI.slug);
+    for (const [slug, cle] of [["bien-a", "AAA"], ["bien-b", "BBB"]]) d.annonces.push({ ...structuredClone(essai), slug, cle_acces: cle });
+  }) } : {}),
 });
 
 const ouvertureA = await worker2.fetch(
@@ -490,7 +561,8 @@ fs.mkdirSync(path.join(dossierMarbella, "gestion"));
 for (const module of fs.readdirSync(path.join(path.dirname(WORKER), "gestion")).filter((f) => f.endsWith(".mjs"))) {
   fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", module), path.join(dossierMarbella, "gestion", module));
 }
-fs.writeFileSync(path.join(dossierMarbella, "_worker.js"), source
+fs.cpSync(path.join(path.dirname(WORKER), "rendu"), path.join(dossierMarbella, "rendu"), { recursive: true });
+fs.writeFileSync(path.join(dossierMarbella, "_worker.js"), pourLeSite(source, "marbella")
   .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
   .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;"));
 const marbella = (await import(pathToFileURL(path.join(dossierMarbella, "_worker.js")))).default;
@@ -514,7 +586,8 @@ fs.mkdirSync(path.join(dossierPorte, "gestion"));
 for (const module of fs.readdirSync(path.join(path.dirname(WORKER), "gestion")).filter((f) => f.endsWith(".mjs"))) {
   fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", module), path.join(dossierPorte, "gestion", module));
 }
-fs.writeFileSync(path.join(dossierPorte, "_worker.js"), source
+fs.cpSync(path.join(path.dirname(WORKER), "rendu"), path.join(dossierPorte, "rendu"), { recursive: true });
+fs.writeFileSync(path.join(dossierPorte, "_worker.js"), pourLeSite(source, "marbella")
   .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
   .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
   .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";')
@@ -553,7 +626,8 @@ await statut("un mandat confidentiel reste fermé, porte ouverte ou non", porteW
 console.log("\nla porte du site Dubaï, la même mécanique (15.11.2026)");
 const dossierDubai = fs.mkdtempSync(path.join(os.tmpdir(), "mp-porte-dubai-"));
 fs.cpSync(path.join(dossierPorte, "gestion"), path.join(dossierDubai, "gestion"), { recursive: true });
-fs.writeFileSync(path.join(dossierDubai, "_worker.js"), fs.readFileSync(path.join(dossierPorte, "_worker.js"), "utf8")
+fs.cpSync(path.join(dossierPorte, "rendu"), path.join(dossierDubai, "rendu"), { recursive: true });
+fs.writeFileSync(path.join(dossierDubai, "_worker.js"), pourLeSite(fs.readFileSync(path.join(dossierPorte, "_worker.js"), "utf8"), "dubai")
   .replace('const PORTE_SITE = "marbella";', 'const PORTE_SITE = "dubai";')
   .replace('const LIBRES_PORTE = ["/videos/marbella-bienvenue-1080.mp4"];', 'const LIBRES_PORTE = ["/images/dubai-fond-01.jpg"];'));
 const dubaiWorker = (await import(pathToFileURL(path.join(dossierDubai, "_worker.js")))).default;
@@ -713,6 +787,298 @@ console.log("\nGenève : fermé par défaut, ouvert à tous quand Greg le veut")
   vrai("refermé : la session de 5 minutes reprend", /mp_acces=[0-9a-f]{64}; Path=\/; Max-Age=300\b/.test(revu.headers.get("Set-Cookie") || ""));
   objets.clear();
   oublierGeneve();
+}
+
+// ── Le rendu depuis D1, derrière les mêmes portes (tâche 10) ─────────
+console.log("\n— le rendu depuis D1 : RENDU=d1 —");
+{
+  // Deux copies du worker : siteRenduDe telle qu'elle est livrée (null), et avec le SiteRendu de Genève.
+  const dossierNul = siteDeTest(path.dirname(VRAI_WORKER));
+  const workerNul = (await import(pathToFileURL(path.join(dossierNul, "_worker.js")))).default;
+  const dossierRendu = siteDeTest(path.dirname(VRAI_WORKER));
+  fs.writeFileSync(path.join(dossierRendu, "_worker.js"), avecSiteRendu(fs.readFileSync(path.join(dossierRendu, "_worker.js"), "utf8"), "geneve"));
+  const workerRendu = (await import(pathToFileURL(path.join(dossierRendu, "_worker.js")))).default;
+  const { signer } = await import(pathToFileURL(path.join(dossierRendu, "gestion", "serveur.mjs")));
+  const { oublierAcces: oublierRendu } = await import(pathToFileURL(path.join(dossierRendu, "gestion", "acces.mjs")));
+
+  // Le cache du rendu (caches.default), sur une Map : celui que partagent tous les visiteurs d'un point de présence.
+  const table = new Map();
+  globalThis.caches = { default: {
+    async match(cle) { const r = table.get(String(cle)); return r ? r.clone() : undefined; },
+    async put(cle, r) { table.set(String(cle), new Response(await r.text(), { status: r.status, headers: r.headers })); },
+    async delete(cle) { return table.delete(String(cle)); },
+  } };
+
+  // Chaque requête préparée sur D1, pour vérifier que rien n'y est lu sans la variable.
+  const espion = (db) => {
+    const vues = [];
+    return { vues, prepare: (sql) => (vues.push(sql), db.prepare(sql)), batch: (lot) => db.batch(lot) };
+  };
+  const BASE = espion(await annoncesD1());
+  const SECRET = "s".repeat(40);
+  const COMPTES = [{ courtier: "gregory-lyonnet", email: "gl@exemple.ch", role: "admin", hash: "x" }];
+  const maintenantS = () => Math.floor(Date.now() / 1000);
+  const sessionGestion = async (courtier, duree = 600, secret = SECRET) => `mp_gestion=${await signer({ c: courtier, exp: maintenantS() + duree }, secret)}`;
+  const ADMIN = await sessionGestion("gregory-lyonnet");
+
+  // Le site de Genève, le visiteur admis par le mot de passe du site. RENDU : la variable (absente par défaut) ;
+  // db : la base liée sous ANNONCES (toujours liée, comme en ligne) ; assets : des fichiers du déploiement en plus.
+  // ouvert : Genève ouvert à tous par Greg (acces/ouverture-geneve.json dans R2).
+  const site = async (chemin, { RENDU, db = BASE, assets = {}, cookie = COOKIE_SITE, entetes = {}, w = workerRendu, ouvert = false, variables = {} } = {}) => {
+    const e = environnement({ MYPROPERTIES_ACCES: MOT_DE_PASSE_SITE, GESTION_SECRET: SECRET, GESTION_COMPTES: JSON.stringify(COMPTES),
+      MYPROPERTIES_OFFMARKET_PRIVE: "mot-prive", ...variables });
+    if (ouvert) e.PHOTOS = { get: async (cle) => (cle === "acces/ouverture-geneve.json" ? { body: new TextEncoder().encode('{"ouvert":true}') } : null) };
+    delete e.RENDU;
+    delete e.ANNONCES;
+    if (RENDU) e.RENDU = RENDU;
+    if (db) e.ANNONCES = db;
+    const deBase = e.ASSETS.fetch;
+    e.ASSETS = { fetch: (r) => {
+      const c = new URL(r.url).pathname;
+      const trouve = assets[c] ?? assets[c + ".html"];
+      return trouve !== undefined ? new Response(trouve, { headers: { "Content-Type": "text/html" } }) : deBase(r);
+    } };
+    return w.fetch(requete(chemin, { headers: { ...(cookie ? { Cookie: cookie } : {}), ...entetes } }), e);
+  };
+  const S = "cologny-villa-architecte-vue-lac";
+  const trouver = (d, slug) => d.annonces.find((a) => a.slug === slug);
+  const d1Apres = async (modifier) => ({ RENDU: "d1", db: await annoncesD1(modifier) });
+  const masque = (slug) => (d) => { const a = trouver(d, slug); d.annonces = d.annonces.filter((x) => x !== a); d.masquees = [a, ...(d.masquees || [])]; };
+  const d1AvecCache = (slug) => d1Apres(masque(slug));
+  const canonique = (texte, slug) => texte.includes(`/property/${slug}" rel="canonical"`);
+
+  // Les cas du plan.
+  vrai("un fichier property/x.html resté dans le déploiement n'est jamais servi",
+    (await site("/property/bien-supprime", { RENDU: "d1", assets: { "/property/bien-supprime.html": "vieux" } })).status === 404);
+  vrai("un bien masqué par le cadenas rend 404", (await site("/property/" + S, await d1AvecCache(S))).status === 404);
+  vrai("/rendu/ ne se sert pas", (await site("/rendu/fiche.mjs", {})).status === 404);
+
+  // La copie restée dans le déploiement, sous chacune de ses adresses.
+  const vieux = await site("/property/bien-supprime", { assets: { "/property/bien-supprime.html": "vieux" } });
+  vrai("…témoin : sans la variable, le fichier du déploiement est servi", vieux.status === 200 && (await vieux.text()) === "vieux");
+  const enHtml = await site("/property/bien-supprime.html", { RENDU: "d1", assets: { "/property/bien-supprime.html": "vieux" } });
+  vrai("…ni sous /property/x.html", enHtml.status === 404 && !(await enHtml.text()).includes("vieux"));
+  const barre = await site("/property/bien-supprime/", { RENDU: "d1", assets: { "/property/bien-supprime.html": "vieux" } });
+  vrai("…ni sous /property/x/, renvoyée à son adresse", barre.status === 308 && barre.headers.get("Location") === "/property/bien-supprime");
+  const fiche = await site("/property/" + S, { RENDU: "d1" });
+  vrai("RENDU=d1 : la fiche vient de D1, derrière la porte du site", fiche.status === 200 && canonique(await fiche.text(), S) && fiche.headers.get("ETag")?.startsWith('"d'));
+  const ficheHtml = await site(`/property/${S}.html`, { RENDU: "d1", assets: { [`/property/${S}.html`]: "vieux" } });
+  vrai("…et sous /property/x.html, la même fiche de D1", ficheHtml.status === 200 && canonique(await ficheHtml.text(), S));
+  vrai("…la porte reste fermée sans le mot de passe du site", (await site("/property/" + S, { RENDU: "d1", cookie: "" })).status === 401);
+  vrai("…comme pour /rendu/ et ses habillages", (await site("/rendu/habillage/fiche.fr.mjs", { RENDU: "d1", cookie: "" })).status === 404
+    && (await site("/rendu/servir.mjs", { RENDU: "d1" })).status === 404);
+  const accueilD1 = await (await site("/", { RENDU: "d1" })).text();
+  const accueilMasque = await (await site("/", await d1AvecCache(S))).text();
+  vrai("un bien masqué quitte la grille à la requête suivante", accueilD1.includes(`href="property/${S}"`) && !accueilMasque.includes(`href="property/${S}"`));
+  vrai("un bien supprimé aussi, et sa fiche rend 404", await (async () => {
+    const opts = await d1Apres((d) => { d.annonces = d.annonces.filter((a) => a.slug !== S); });
+    return !(await (await site("/", opts)).text()).includes(`href="property/${S}"`) && (await site("/property/" + S, opts)).status === 404;
+  })());
+
+  // Sans la variable : aucune lecture de D1, la base liée ou non.
+  BASE.vues.length = 0;
+  for (const chemin of ["/", "/en/", `/property/${S}`, `/en/property/${S}`, "/sitemap.xml", "/images/cologny-01-vue-lac.jpg", `/property/${S}?rendu=d1`]) {
+    await site(chemin, {});
+    await site(chemin, { RENDU: "statique" });
+  }
+  vrai("sans la variable, ni avec RENDU=statique, rien n'est lu dans D1", BASE.vues.length === 0, `(${BASE.vues.length} lectures)`);
+  const statique = await site(`/property/${S}`, {});
+  vrai("…le fichier du déploiement, comme avant", statique.status === 200 && (await statique.text()) === `CONTENU:/property/${S}` && statique.headers.get("x-rendu") === null);
+
+  // ?rendu=d1 ne change plus rien, même pour l'administrateur connecté : seule la variable RENDU ouvre le rendu D1.
+  BASE.vues.length = 0;
+  const pourAdmin = await site(`/property/${S}?rendu=d1`, { cookie: `${COOKIE_SITE}; ${ADMIN}` });
+  vrai("?rendu=d1, même pour l'administrateur : le fichier du déploiement, rien lu dans D1", pourAdmin.status === 200
+    && (await pourAdmin.text()) === `CONTENU:/property/${S}` && !pourAdmin.headers.get("ETag")?.startsWith('"d') && BASE.vues.length === 0);
+  vrai("…et la session de l'administrateur n'ouvre pas la porte du site", (await site(`/property/${S}?rendu=d1`, { cookie: ADMIN })).status === 401);
+  // Genève ouvert à tous : la fiche de D1 n'est pas privée d'elle-même.
+  oublierRendu();
+  const ouverte = await site(`/property/${S}`, { RENDU: "d1", cookie: "", ouvert: true });
+  vrai("Genève ouvert : la fiche de D1 d'un visiteur garde son en-tête de cache", ouverte.status === 200 && ouverte.headers.get("Cache-Control") === "public, max-age=0, must-revalidate");
+  oublierRendu();
+
+  // siteRenduDe rend null (avant la tâche 11) : RENDU=d1 sert le statique.
+  BASE.vues.length = 0;
+  for (const chemin of ["/", "/en/", `/property/${S}`, "/sitemap.xml"]) {
+    const avant = await site(chemin, { w: workerNul });
+    const d1 = await site(chemin, { w: workerNul, RENDU: "d1" });
+    const corps = await avant.text();
+    vrai(`siteRenduDe rend null : RENDU=d1 sert le statique (${chemin})`, d1.status === avant.status && (await d1.text()) === corps
+      && JSON.stringify([...d1.headers]) === JSON.stringify([...avant.headers]));
+  }
+  vrai("…sans rien lire dans D1", BASE.vues.length === 0, `(${BASE.vues.length} lectures)`);
+
+  // D1 absent ou en panne, aucune copie : 503, jamais le fichier du déploiement.
+  table.clear();
+  const sansBase = await site(`/property/${S}`, { RENDU: "d1", db: null, assets: { [`/property/${S}.html`]: "vieux" } });
+  vrai("RENDU=d1 sans D1 ni copie : 503, sans un mot", sansBase.status === 503 && (await sansBase.text()) === "");
+
+  // ── Les mandats hors marché lus dans D1 (bienProtege) ──
+  // Un bien passé en privé dans D1, avec sa clé (son mot de passe est dans l'environnement de site()), un document et une
+  // vidéo.
+  const passeEnPrive = (slug) => (d) => {
+    Object.assign(trouver(d, slug), { prive: true, cle_acces: "PRIVE", documents: [[`${slug}-plan-ab12.pdf`, ""]], videos: [[`${slug}.mp4`, ""]] });
+  };
+  const PRIVE = { MYPROPERTIES_OFFMARKET_PRIVE: "mot-prive" };
+  const sitePrive = site;
+  const PHOTO_S = `/images/${trouver(JSON.parse(donneeD1()), S).photos[0][0]}`;
+  const prive = await d1Apres(passeEnPrive(S));
+  vrai("un bien passé en privé demande son mot de passe à la requête suivante", (await site("/property/" + S, await d1Apres(passeEnPrive(S)))).status === 401);
+  vrai("…en anglais aussi", (await sitePrive("/en/property/" + S, prive)).status === 401);
+  for (const chemin of [PHOTO_S, `/documents/${S}-plan-ab12.pdf`, `/videos/${S}.mp4`]) {
+    vrai(`…et ${chemin.split("/")[1]} : derrière son mot de passe, même avec le cookie du site`, (await sitePrive(chemin, prive)).status === 401);
+  }
+  const entreePrive = await workerRendu.fetch(connexion({ pass: "mot-prive", path: "/property/" + S }), { ...environnement({ ...PRIVE, MYPROPERTIES_ACCES: MOT_DE_PASSE_SITE }), RENDU: "d1", ANNONCES: prive.db });
+  const cookiePrive = (entreePrive.headers.get("Set-Cookie") || "").split(";")[0];
+  vrai("…son mot de passe l'ouvre", entreePrive.status === 303 && cookiePrive.startsWith("mp_offmarket_prive="));
+  const ouvertePrive = await sitePrive("/property/" + S, { ...prive, cookie: cookiePrive });
+  vrai("…et sert sa fiche de D1, en privé", ouvertePrive.status === 200 && canonique(await ouvertePrive.text(), S) && ouvertePrive.headers.get("Cache-Control") === "private, no-store");
+  vrai("…sans la marque interne du rendu", ouvertePrive.headers.get("x-rendu-prive") === null);
+  vrai("…sans la variable, le bloc du déploiement seul compte : rien ne change", (await sitePrive("/property/" + S, { db: prive.db })).status === 200);
+  const essaiPublic = await d1Apres((d) => { const a = trouver(d, BIEN_ESSAI.slug); delete a.prive; delete a.cle_acces; });
+  vrai("un bien redevenu public ne demande plus de mot de passe", await (async () => {
+    const r1 = await site("/property/" + S, prive);
+    const r2 = await site("/property/" + S, { RENDU: "d1" });
+    return r1.status === 401 && r2.status === 200 && canonique(await r2.text(), S);
+  })());
+  vrai("…mais un bien du bloc garde sa porte, même public dans D1 (l'union)", (await site(`/property/${BIEN_ESSAI.slug}`, essaiPublic)).status === 503);
+  // Sans son mot de passe dans l'environnement de site() : « Accès non configuré » (503), fermé quand même.
+  vrai("…sans la variable, le bloc le garde fermé", (await site(`/property/${BIEN_ESSAI.slug}`, { db: essaiPublic.db })).status === 503);
+
+  // D1 en panne : une base qui ne répond plus.
+  const enPanne = () => ({ RENDU: "d1", db: { prepare() { throw new Error("D1 en panne"); }, batch() { throw new Error("D1 en panne"); } } });
+  const plusTard = async (ms, f) => {
+    const vraie = Date.now;
+    Date.now = () => vraie() + ms;
+    try { return await f(); } finally { Date.now = vraie; }
+  };
+  // Un isolat neuf : une autre copie du worker, sa mémoire vide, le même cache.
+  const isolatNeuf = async () => {
+    const dossier = siteDeTest(path.dirname(VRAI_WORKER));
+    fs.writeFileSync(path.join(dossier, "_worker.js"), avecSiteRendu(fs.readFileSync(path.join(dossier, "_worker.js"), "utf8"), "geneve"));
+    return (await import(pathToFileURL(path.join(dossier, "_worker.js")))).default;
+  };
+  const CLE_PRIVES = "https://rendu/geneve/prives";
+  const dernierDe = (slug) => [...table.keys()].some((c) => c.endsWith(`/dernier/property/${slug}`) || c.endsWith(`/dernier/en/property/${slug}`));
+  const lienDe = (slug) => [`/property/${slug}`, PHOTO_S, `/documents/${slug}-plan-ab12.pdf`, `/videos/${slug}.mp4`];
+  const tousEn401 = async (w, opts = enPanne()) => {
+    for (const c of lienDe(S)) if ((await site(c, { ...opts, w })).status !== 401) return false;
+    return true;
+  };
+  // P : une fiche publique de Genève, autre que S.
+  const P = prive.db.prepare("SELECT slug FROM annonces WHERE site = 'geneve' AND slug <> ? AND json_extract(resume, '$.prive') IS NULL ORDER BY rang LIMIT 1").bind(S);
+  const PUBLIQUE = (await P.first()).slug;
+
+  // La liste connue : S privé, lu dans D1 et rangé dans le cache ; P publique, servie et gardée.
+  table.clear();
+  vrai("S privé, lu dans D1 : la liste est rangée dans le cache", (await site("/property/" + S, prive)).status === 401 && table.has(CLE_PRIVES));
+  vrai("…P publique, servie et gardée", (await site("/property/" + PUBLIQUE, prive)).status === 200 && dernierDe(PUBLIQUE));
+  const ouverteAvant = await site("/property/" + S, { ...prive, cookie: cookiePrive });
+  vrai("I1 : la fiche privée ouverte par son mot de passe n'a jamais de dernière copie", ouverteAvant.status === 200 && canonique(await ouverteAvant.text(), S)
+    && !dernierDe(S) && (await site("/en/property/" + S, { ...prive, cookie: cookiePrive })).status === 200 && !dernierDe(S));
+
+  // Une panne avec une liste connue.
+  const pPanne = await site("/property/" + PUBLIQUE, enPanne());
+  vrai("D1 en panne, liste connue : la fiche publique vient de sa copie", pPanne.status === 200 && canonique(await pPanne.text(), PUBLIQUE));
+  vrai("…le bien privé demande son mot de passe, photo, document et vidéo compris", await tousEn401(workerRendu));
+  vrai("…et 10 minutes plus tard, rien n'expire", await plusTard(10 * 60 * 1000, async () => (await tousEn401(workerRendu))
+    && (await site("/property/" + PUBLIQUE, enPanne())).status === 200));
+  vrai("…ouverte par son mot de passe pendant la panne, la fiche privée rend 503, jamais une copie",
+    (await site("/property/" + S, { ...enPanne(), cookie: cookiePrive })).status === 503);
+
+  // Un isolat neuf pendant la panne : la liste reprise dans le cache.
+  const neuf = await isolatNeuf();
+  vrai("un isolat neuf pendant la panne reprend la liste du cache : le bien privé garde sa porte", await tousEn401(neuf));
+  const pNeuf = await site("/property/" + PUBLIQUE, { ...enPanne(), w: neuf });
+  vrai("…et la fiche publique vient de sa copie", pNeuf.status === 200 && canonique(await pNeuf.text(), PUBLIQUE));
+
+  // Aucune liste connue : ni en mémoire ni dans le cache.
+  table.delete(CLE_PRIVES);
+  const vide = await isolatNeuf();
+  const sansListe = await site("/property/" + S, { ...enPanne(), w: vide });
+  vrai("aucune liste connue : une fiche sans copie rend 503, sans la page « Accès non configuré »", sansListe.status === 503 && (await sansListe.text()) === "");
+  const avecCopie = await site("/property/" + PUBLIQUE, { ...enPanne(), w: vide });
+  vrai("…une fiche avec sa copie aussi, sans la copie", avecCopie.status === 503 && (await avecCopie.text()) === "" && avecCopie.headers.get("Cache-Control") === "no-store");
+  vrai("…un mandat du bloc garde sa porte", (await site(FICHE, { ...enPanne(), w: vide })).status !== 200);
+
+  // I1 : un bien privé ouvert, puis masqué ou supprimé dans D1 (liste relue), puis D1 en panne.
+  const masquePrive = await d1Apres((d) => { passeEnPrive(S)(d); masque(S)(d); });
+  vrai("I1 : S masqué dans D1 reste dans la liste, sa porte d'abord", (await site("/property/" + S, masquePrive)).status === 401);
+  vrai("…puis D1 en panne : ni sa fiche ni ses fichiers en 200", await tousEn401(workerRendu)
+    && (await site("/property/" + S, { ...enPanne(), cookie: COOKIE_SITE })).status !== 200);
+  const sansS = await d1Apres((d) => { d.annonces = d.annonces.filter((a) => a.slug !== S); });
+  // Une autre version que celle des bases d'essai précédentes (toutes sorties de la même écriture) : en ligne, une seule
+  // base, dont la version avance à chaque écriture.
+  await sansS.db.prepare("UPDATE etat SET valeur = valeur + 100 WHERE cle = 'version'").run();
+  const rS = await site("/property/" + S, sansS);
+  vrai("I1 : S supprimé dans D1, sa fiche rend 404", rS.status === 404 && !dernierDe(S));
+  const supprimePanne = await site("/property/" + S, enPanne());
+  vrai("…puis D1 en panne : sa fiche ne sort pas, 503", supprimePanne.status === 503 && !canonique(await supprimePanne.text(), S));
+
+  // La liste redevient celle de la base saine.
+  await site("/property/" + S, { RENDU: "d1" });
+
+  // Aucune liste des biens privés connue (Julien, 17.12.2026 : 503 tant qu'aucune liste n'est connue). Un isolat neuf,
+  // rien dans le cache, et un D1 qui refuse les résumés de Dubaï, que la liste lit avec ceux des autres sites : le rendu
+  // de Genève, lui, répond (l'accueil, la fiche de S, privée dans cette base).
+  const sansDubai = (db) => ({
+    prepare: (sql) => {
+      const requete = db.prepare(sql);
+      if (!/^SELECT resume FROM/.test(sql)) return requete;
+      return { bind: (cle, ...reste) => { if (cle === "dubai") throw new Error("résumés de Dubaï illisibles"); return requete.bind(cle, ...reste); } };
+    },
+    batch: (lot) => db.batch(lot),
+  });
+  const nomsDesPhotos = trouver(JSON.parse(donneeD1()), S).photos.map((p) => p[0]);
+  const PHOTO_PUBLIQUE = `/images/${trouver(JSON.parse(donneeD1()), PUBLIQUE).photos[0][0]}`;
+  {
+    table.clear();
+    const neufSansListe = await isolatNeuf();
+    const listeIllisible = { RENDU: "d1", db: sansDubai(prive.db), w: neufSansListe };
+    const vide503 = async (r) => r.status === 503 && (await r.text()) === "" && r.headers.get("Cache-Control") === "no-store";
+    const r = await site("/property/" + S, listeIllisible);
+    const corps = await r.text();
+    vrai("liste des privés inconnue : la fiche privée rend 503, sans la page ni ses photos", r.status === 503 && corps === ""
+      && r.headers.get("Cache-Control") === "no-store" && !canonique(corps, S) && !nomsDesPhotos.some((n) => corps.includes(n)));
+    vrai("…en anglais aussi", await vide503(await site("/en/property/" + S, listeIllisible)));
+    vrai("…ni sous /property/x.html", await vide503(await site(`/property/${S}.html`, listeIllisible)));
+    vrai("…ni copie gardée, ni marque interne qui sorte", !dernierDe(S) && r.headers.get("x-rendu-prive") === null);
+    vrai("…le cookie du bien n'y change rien : sa porte n'est pas reconnue",
+      await vide503(await site("/property/" + S, { ...listeIllisible, cookie: `${COOKIE_SITE}; ${cookiePrive}` })));
+    vrai("…une fiche publique rend 503", await vide503(await site("/property/" + PUBLIQUE, listeIllisible)));
+    let fichiers503 = true;
+    for (const c of [...lienDe(S).slice(1), PHOTO_PUBLIQUE]) if (!(await vide503(await site(c, listeIllisible)))) fichiers503 = false;
+    vrai("…une photo, un document et une vidéo d'un bien rendent 503", fichiers503);
+    const accueil = await site("/", listeIllisible);
+    vrai("…l'accueil sort normalement", accueil.status === 200 && (await accueil.text()).includes(`href="property/${PUBLIQUE}"`));
+    vrai("…un bien de BIENS_PROTEGES garde sa porte (401 sans son mot de passe)",
+      (await site(FICHE, { ...listeIllisible, variables: { MYPROPERTIES_OFFMARKET_ESSAI: MOT_DE_PASSE } })).status === 401);
+    vrai("…le mot de passe d'un bien ne s'essaie pas, 503",
+      await vide503(await neufSansListe.fetch(connexion({ pass: "mot-prive", path: "/property/" + S }), { ...environnement({ ...PRIVE, MYPROPERTIES_ACCES: MOT_DE_PASSE_SITE }), RENDU: "d1", ANNONCES: sansDubai(prive.db) })));
+    // Une liste connue : la fiche publique sort ; ensuite, même D1 en échec, l'union de la liste gardée.
+    const publique = await site("/property/" + PUBLIQUE, { ...prive, w: neufSansListe });
+    vrai("dès qu'une liste est connue, la fiche publique sort", publique.status === 200 && canonique(await publique.text(), PUBLIQUE)
+      && publique.headers.get("x-rendu-prive") === null);
+    vrai("…et reste servie avec la liste gardée, D1 de nouveau en échec", (await site("/property/" + PUBLIQUE, listeIllisible)).status === 200
+      && (await site("/property/" + S, listeIllisible)).status === 401);
+    // Le mot de passe du bien ouvre sa fiche, par sa porte.
+    const parSaPorte = await site("/property/" + S, { ...prive, w: neufSansListe, cookie: cookiePrive });
+    vrai("…avec le mot de passe du bien, par sa porte, la page sort", parSaPorte.status === 200 && canonique(await parSaPorte.text(), S)
+      && parSaPorte.headers.get("Cache-Control") === "private, no-store" && parSaPorte.headers.get("x-rendu-prive") === null);
+  }
+  {
+    // Une liste connue mais en retard (S public quand elle a été lue, privé depuis dans D1, qui refuse les résumés) :
+    // la fiche de S se fabrique privée, et seule la porte de son bien la sert.
+    table.clear();
+    const enRetard = await isolatNeuf();
+    vrai("liste en retard : lue quand S était public", (await site("/property/" + PUBLIQUE, { RENDU: "d1", w: enRetard })).status === 200);
+    const r = await site("/property/" + S, { RENDU: "d1", db: sansDubai(prive.db), w: enRetard });
+    const corps = await r.text();
+    vrai("…S passé privé : sa fiche rend 503 hors de sa porte, sans la page", r.status === 503 && corps === "" && !canonique(corps, S)
+      && r.headers.get("x-rendu-prive") === null && !dernierDe(S));
+  }
+
+  delete globalThis.caches;
 }
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);

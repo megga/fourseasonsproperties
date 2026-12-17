@@ -64,6 +64,64 @@ cas("une location n'a toujours pas de prix de vente comparable", !/data-prix=/.t
 cas("une location porte son loyer ramené au mois, une vente n'en a pas", /data-loyer="30000"/.test(sortie.carte_location) && !/data-loyer=/.test(sortie.carte_vente));
 cas("le loyer au mois : mois tel quel, semaine x 52 / 12, jour x 30, an / 12", JSON.stringify(sortie.loyers) === "[6600,21667,5280,12917,null,null,null]");
 
+// Le même module en JavaScript (templates/myproperties/rendu/tri.mjs, que lira le worker) : sur ces biens et sur des
+// cas piégés, le même texte que Python, à l'octet près.
+console.log("Le tri en JavaScript, identique à Python");
+const TRI_JS = await import("../templates/myproperties/rendu/tri.mjs");
+const PIEGES = [
+  ...BIENS,
+  { slug: "a", titre: "Villa Zéphire", prix: "EUR 1’046’500.-", transaction: "vente", categorie_slug: "appartements", _recent: 0,
+    details: [["Surface habitable", "1’046 m² (11’259 pi²)"], ["Chambres", "4 chambres et un bureau"], ["Chambres", "9"]] },
+  { slug: "b", titre: "Loft", prix: "EUR 5’000.-/semaine", transaction: "location", categorie_slug: "", _recent: 12, details: [["Surface habitable", "—"]] },
+  { slug: "c", titre: "Confidentiel", prix: "CHF 9’000’000.-", transaction: "vente", prive: true, categorie_slug: "villas", details: [["Chambres", "5"]] },
+  { slug: "d", titre: "Sur demande", prix: "Prix sur demande", transaction: "vente", categorie_slug: "terrains", details: [] },
+  { slug: "e", titre: "Loyers", prix: "AED 155’000.-/an", transaction: "location", categorie_slug: "bureaux", details: null },
+  { slug: "f", titre: "Jours", prix: "EUR 176.-/jour ", transaction: "location", categorie_slug: "immeubles", details: [] },
+  { slug: "g", titre: "Demi", prix: "CHF 6.-/an", transaction: "location", details: [] },
+  { slug: "g2", titre: "Demi haut", prix: "CHF 18.-/an", transaction: "location", details: [] },
+  { slug: "h", titre: "Chiffres arabes", prix: "AED ١٢٣٬٤٥٦ 7,50", transaction: "vente", details: [["Chambres", "٣"]] },
+  { slug: "i", titre: "Virgule", prix: "1,5 million", transaction: "vente", details: [] },
+];
+const CHERCHES = [["Villa Zéphire", "Villa Zephire", "Genève"], ["Demeure du XVIIIᵉ siècle", "18th-century residence", "Satigny"],
+  ["Œuvre & Cœur", null, ""], ["Straße", "STRASSE", "  "], ["İstanbul Kelvin K", "ǅemal", "Ångström"], [], [null, undefined, 0]];
+const PYTHON_JS = `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("tri", sys.argv[1])
+TRI = importlib.util.module_from_spec(spec); spec.loader.exec_module(TRI)
+biens, cherches = json.loads(sys.argv[2]), json.loads(sys.argv[3])
+ventes = [b for b in biens if b["transaction"] == "vente"]
+print(json.dumps({
+  "barres": [TRI.barre(l, d, TRI.types_de(b), TRI.transactions_de(b)) for l in ("fr", "en", "de") for d in ("CHF", "EUR", "A&<\\"'") for b in (biens, ventes, biens[:1])],
+  "types": [TRI.types_de(b) for b in (biens, ventes, [])],
+  "transactions": [TRI.transactions_de(b) for b in (biens, ventes, biens[1:2], [])],
+  "attributs": [TRI.attributs(b, i) for i, b in enumerate(biens)],
+  "cherches": [TRI.cherche(*c) for c in cherches],
+}, ensure_ascii=False))
+`;
+const py = JSON.parse(execFileSync(process.env.PYTHON || "python3",
+  ["-c", PYTHON_JS, path.join(RACINE, "scripts", "myproperties_tri.py"), JSON.stringify(PIEGES), JSON.stringify(CHERCHES.map((c) => c.map((m) => m ?? null)))], { encoding: "utf8" }));
+const ventesJs = PIEGES.filter((b) => b.transaction === "vente");
+const barresJs = [];
+for (const l of ["fr", "en", "de"]) for (const d of ["CHF", "EUR", `A&<"'`]) for (const b of [PIEGES, ventesJs, PIEGES.slice(0, 1)]) {
+  barresJs.push(TRI_JS.barre(l, d, TRI_JS.typesDe(b), TRI_JS.transactionsDe(b)));
+}
+const memes = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+cas("barre : les 27 barres (langue, devise, biens) identiques à Python", memes(barresJs, py.barres));
+cas("barre sur BIENS, en français et en anglais : celle de Python", TRI_JS.barre("fr", "CHF", TRI_JS.typesDe(BIENS), TRI_JS.transactionsDe(BIENS)) === sortie.fr
+  && TRI_JS.barre("en", "CHF", TRI_JS.typesDe(BIENS), TRI_JS.transactionsDe(BIENS)) === sortie.en);
+cas("typesDe : les familles de Python", memes([PIEGES, ventesJs, []].map(TRI_JS.typesDe), py.types));
+cas("transactionsDe : les transactions de Python", memes([PIEGES, ventesJs, PIEGES.slice(1, 2), []].map(TRI_JS.transactionsDe), py.transactions));
+cas("attributs sur BIENS : ceux de Python", TRI_JS.attributs(BIENS[0], 0) === sortie.carte_vente && TRI_JS.attributs(BIENS[1], 1) === sortie.carte_location);
+const attributsJs = PIEGES.map((b, i) => TRI_JS.attributs(b, i));
+attributsJs.forEach((a, i) => { if (a !== py.attributs[i]) console.log(`    ${PIEGES[i].slug} : Python ${py.attributs[i]} / JavaScript ${a}`); });
+cas("attributs : les cas piégés (loyers, confidentiel, chiffres arabes, détails absents) comme Python", memes(attributsJs, py.attributs));
+const injecte = TRI_JS.attributs({ slug: "x", prix: "CHF 1.-", transaction: `vente"><b>'&`, categorie_slug: `"><script>`, details: [] }, 0);
+cas("attributs : une valeur à guillemets ou chevrons reste dans son attribut, échappée",
+  injecte.includes(`data-type="&quot;&gt;&lt;script&gt;"`) && injecte.includes(`data-transaction="vente&quot;&gt;&lt;b&gt;&#x27;&amp;"`) && !/<(script|b)>/.test(injecte));
+cas("cherche : accents, ligatures, doublons, vides comme Python", memes(CHERCHES.map((c) => TRI_JS.cherche(...c)), py.cherches));
+cas("prixDe : le data-prix de Python, null sans prix comparable",
+  memes(PIEGES.map(TRI_JS.prixDe), py.attributs.map((a) => { const m = /data-prix="(\d+)"/.exec(a); return m ? Number(m[1]) : null; })));
+
 const grille = fs.readFileSync(path.join(SITE, "js", "myproperties-grille.js"), "utf8");
 cas("la grille filtre par data-transaction et garde le choix le temps de la visite",
   grille.includes("c.dataset.transaction === transaction") && grille.includes('"fsp-transaction"'));

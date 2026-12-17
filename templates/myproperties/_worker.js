@@ -60,6 +60,8 @@
 // La gestion des annonces (/gestion/, /api/gestion/) a sa propre connexion,
 // par courtier : elle passe avant les deux portes. Cf. gestion/serveur.mjs.
 import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
+// Les trois sites et leur clé dans D1 (la colonne site), pour la liste des mandats hors marché.
+import { SITES } from "./gestion/depot.mjs";
 // Les mots de passe changés depuis la gestion (R2, chiffrés), avant les
 // variables de Cloudflare. Cf. gestion/acces.mjs.
 import { brulerCle, empreinte, lireAcces, lireOuverture, lirePorte, lireVerrou } from "./gestion/acces.mjs";
@@ -75,6 +77,14 @@ import { noterEchec, tropDEssais } from "./gestion/essais.mjs";
 import { COOKIE_PERSONNE, ECHECS_AVIS, accesNominatifs, connecterPersonne, jetonCarte, libererEssaiPersonne, lireFlous, lirePersonnes, motCommunActif, noterConnexion, noterEchecPersonne, ouvreParMotDePasse, personneDuJeton, personnesDuSite, sansDeconnexion, DUREE_SANS_FIN, prevenir, prevenirConnexion, regleDuBien, reserverEssaiPersonne, veillerEcheances } from "./gestion/personnes.mjs";
 // Les photos de biens montrées hors des cartes (l'affiche de l'accueil de Marbella, le fond de la porte de Dubaï).
 import { FICHIERS_DES_SITES } from "./gestion/actions.mjs";
+// Les pages fabriquées depuis D1 (rendu/servir.mjs), derrière les mêmes portes, avec RENDU=d1. Des fonctions pures :
+// sans RENDU, rien n'est lu dans D1.
+import { DELAI_D1, routeDe, servirPage } from "./rendu/servir.mjs";
+import { manifesteDe, resumesDuSite } from "./rendu/source.mjs";
+import HABILLAGE_ACCUEIL_EN from "./rendu/habillage/accueil.en.mjs";
+import HABILLAGE_ACCUEIL_FR from "./rendu/habillage/accueil.fr.mjs";
+import HABILLAGE_FICHE_EN from "./rendu/habillage/fiche.en.mjs";
+import HABILLAGE_FICHE_FR from "./rendu/habillage/fiche.fr.mjs";
 
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
 // Il se refait à partir des annonces marquées "prive" dans
@@ -286,6 +296,8 @@ const site = {
       });
     }
     if (url.pathname.startsWith(DOSSIER_CARTES)) return introuvable();
+    // Le code du rendu (rendu/*.mjs, habillages compris) est déployé avec le site, jamais servi.
+    if (url.pathname.startsWith(DOSSIER_RENDU)) return introuvable();
 
     // La session du site (Greg, 16.11.2026) : prolongée tant que la page sert, fermée d'un clic.
     if (url.pathname === CHEMIN_SESSION) {
@@ -340,7 +352,9 @@ const site = {
             if (verrou.actif && await visite(request, env, ouverte)) return true;
           }
           if (SITE_PUBLIC) return porteOuverte(request, env);
-          const visee = bienDe(chemin);
+          const visee = await bienProtege(env, chemin);
+          // Aucune liste des biens privés : la page d'où part la demande ne se juge pas, refusée.
+          if (visee === LISTE_INCONNUE) return false;
           const motDuBien = visee ? await motDePasseDe(env, visee) : "";
           if (motDuBien && await cookieValide(request, nomCookie(visee), motDuBien)) return true;
           // Genève ouvert à tous : une demande depuis une page du site, pas depuis une fiche off-market.
@@ -350,7 +364,8 @@ const site = {
       });
     }
 
-    const bien = bienDe(url.pathname);
+    const bien = await bienProtege(env, url.pathname);
+    if (bien === LISTE_INCONNUE) return indisponible();
     if (bien) {
       const motDePasse = await motDePasseDe(env, bien);
       // Aucun mot de passe configuré : on refuse. Un déploiement incomplet ne
@@ -359,7 +374,7 @@ const site = {
         return pageAcces(env, url, url.pathname, "Accès non configuré.", 503);
       }
       if (await cookieValide(request, nomCookie(bien), motDePasse)) {
-        return prive(await fichier(request, env, url));
+        return prive(await fichier(request, env, url, { porteDuBien: true }));
       }
       return pageAcces(env, url, url.pathname, null, 401);
     }
@@ -482,6 +497,135 @@ function bienDe(chemin) {
     (bien) => bien.chemin === nu || bien.photos.includes(chemin)) || null;
 }
 
+// ─── Les mandats hors marché lus dans D1 ─────────────────────────
+//
+// Avec RENDU=d1, les biens protégés sont l'union de BIENS_PROTEGES (le bloc écrit au déploiement) et de la dernière
+// liste des mandats hors marché lue dans D1 : les annonces « prive » des trois sites, masquées comprises. Un bien
+// passé en privé demande son mot de passe à la requête suivante (la version de D1 se relit toutes les 2 secondes).
+// Chaque bien, comme regenere_passerelle() de scripts/myproperties-annonces.py : sa fiche, ses photos, sa carte, ses
+// documents, ses vidéos.
+//
+// Chaque lecture réussie range aussi la liste dans le cache, sous une clé fixe par site, sans version. D1 ne répond
+// pas : la dernière liste lue, qui n'expire jamais pendant la panne ; un isolat neuf la reprend dans le cache. Un bien
+// hors de l'union est servi depuis sa copie gardée s'il en a une (rendu/servir.mjs n'en garde jamais pour une fiche
+// privée). Aucune liste connue (ni en mémoire, ni dans le cache, D1 en échec ou trop lent) : un bien de BIENS_PROTEGES
+// garde sa porte ; toute autre fiche, photo, document ou vidéo d'un bien rend 503, sans corps (LISTE_INCONNUE,
+// indisponible), ni page, ni copie gardée, ni fichier. Les fichiers libres (CHEMINS_LIBRES, LIBRES_PORTE,
+// FICHIERS_DES_SITES), l'accueil et le plan du site ne sont pas concernés. La porte passe avant le rendu, son cache et
+// son repli. Sans RENDU=d1, bienProtege vaut bienDe.
+
+// La dernière liste lue : { brut (les résumés lus), liste, rangee (heure de sa dernière copie dans le cache) }.
+let privesD1 = { brut: null, liste: null, rangee: 0 };
+// La copie du cache est reposée au moins toutes les 10 minutes, même sans changement (un cache peut l'évincer).
+const RANGER_PRIVES = 10 * 60 * 1000;
+// Après un échec, D1 n'est pas relu pendant 5 secondes (par base) : une page ne l'attend pas deux fois.
+const echecsPrives = new WeakMap();
+const RELIRE_PRIVES = 5 * 1000;
+const clePrives = (site) => `https://rendu/${site.cle}/prives`;
+
+/** Le mandat hors marché d'un résumé de D1, sous la forme de BIENS_PROTEGES. Sans clé d'accès, une clé tirée du slug. */
+function bienPrive(a) {
+  const f = a.fichiers && typeof a.fichiers === "object" ? a.fichiers : {};
+  const noms = (liste) => (Array.isArray(liste) ? liste.filter((n) => typeof n === "string" && n) : []);
+  return {
+    chemin: `/property/${a.slug}`,
+    cle: String(a.cle_acces || "") || cleDuSlug(a.slug),
+    photos: [...noms(f.photos).map((n) => PREFIXE_PHOTOS + n), ...(typeof a.carte === "string" && a.carte ? [PREFIXE_PHOTOS + a.carte] : []),
+      ...noms(f.documents).map((n) => PREFIXE_DOCUMENTS + n), ...noms(f.videos).map((n) => PREFIXE_VIDEOS + n)],
+  };
+}
+const cleDuSlug = (slug) => "BIEN_" + String(slug).toUpperCase().replace(/[^A-Z0-9]/g, "_");
+
+// Une liste relue dans le cache : un tableau de biens bien formés, ou null.
+function listeLisible(lu) {
+  if (!Array.isArray(lu)) return null;
+  const forme = (b) => b && typeof b.chemin === "string" && typeof b.cle === "string" && Array.isArray(b.photos)
+    && b.photos.every((p) => typeof p === "string");
+  return lu.every(forme) ? lu : null;
+}
+
+/** Les mandats hors marché lus dans D1 ; D1 ne répond pas : la dernière liste connue (mémoire, puis cache), ou null. */
+async function privesDuSite(env, site) {
+  const db = env.ANNONCES;
+  const cache = globalThis.caches?.default ?? null;
+  try {
+    if (!db) throw new Error("ANNONCES absent");
+    if ((echecsPrives.get(db) || 0) > Date.now()) throw new Error("D1 en échec récent");
+    // Les résumés de chaque site, gardés par version dans rendu/source.mjs : relus seulement quand D1 change.
+    const lus = await borneD1(Promise.all(SITES.map((s) => resumesDuSite(db, s))));
+    const brut = lus.flatMap((r) => [r.annonces, r.masquees]);
+    const change = !privesD1.brut || brut.some((a, i) => a !== privesD1.brut[i]);
+    if (change) {
+      const liste = brut.flat().filter((a) => a && a.prive && /^[a-z0-9-]{1,120}$/.test(String(a.slug))).map(bienPrive);
+      privesD1 = { brut, liste, rangee: 0 };
+    }
+    if (change || Date.now() - privesD1.rangee > RANGER_PRIVES) {
+      privesD1.rangee = Date.now();
+      try {
+        await cache?.put(clePrives(site), new Response(JSON.stringify(privesD1.liste), {
+          headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=31536000" },
+        }));
+      } catch (e) {
+        console.error("biens privés : cache refusé", e?.message);
+      }
+    }
+    return privesD1.liste;
+  } catch (e) {
+    if (db && !/échec récent/.test(e.message)) {
+      echecsPrives.set(db, Date.now() + RELIRE_PRIVES);
+      console.error("biens privés D1", e.message);
+    }
+    if (privesD1.liste) return privesD1.liste;
+    try {
+      const r = await cache?.match(clePrives(site));
+      const liste = r ? listeLisible(JSON.parse(await r.text())) : null;
+      if (liste) privesD1 = { brut: null, liste, rangee: 0 };
+      return liste;
+    } catch (err) {
+      console.error("biens privés : cache illisible", err?.message);
+      return null;
+    }
+  }
+}
+
+// Ce que rend bienProtege quand la liste des biens privés n'est pas connue : la requête rend 503 (indisponible).
+const LISTE_INCONNUE = Object.freeze({ listeInconnue: true });
+
+/** La seule réponse à LISTE_INCONNUE : 503, sans corps, jamais gardée. */
+function indisponible() {
+  return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+}
+
+/** Un fichier servi à tous, qui n'est le fichier d'aucun bien : la charte, le fond de la page d'accès, les fichiers
+ *  communs des sites. */
+function fichierLibre(chemin) {
+  if (CHEMINS_LIBRES.some((motif) => motif.test(chemin)) || LIBRES_PORTE.includes(chemin)) return true;
+  const prefixe = [PREFIXE_PHOTOS, PREFIXE_DOCUMENTS, PREFIXE_VIDEOS].find((p) => chemin.startsWith(p));
+  let nom = "";
+  try {
+    nom = prefixe ? decodeURIComponent(chemin.slice(prefixe.length)) : "";
+  } catch {
+    return false;
+  }
+  return !!nom && FICHIERS_DES_SITES.includes(nom);
+}
+
+/**
+ * Le mandat hors marché auquel appartient ce chemin : bienDe, et avec RENDU=d1 la dernière liste lue dans D1.
+ * Aucune liste connue : LISTE_INCONNUE pour une fiche ou un fichier de bien hors de BIENS_PROTEGES.
+ */
+async function bienProtege(env, chemin) {
+  const statique = bienDe(chemin);
+  const site = env.RENDU === "d1" ? siteRenduDe(env) : null;
+  if (!site || statique) return statique;
+  if (!ficheDe(chemin) && ![PREFIXE_PHOTOS, PREFIXE_DOCUMENTS, PREFIXE_VIDEOS].some((p) => chemin.startsWith(p))) return null;
+  if (!ficheDe(chemin) && fichierLibre(chemin)) return null;
+  const liste = await privesDuSite(env, site);
+  if (!liste) return LISTE_INCONNUE;
+  const nu = normalise(sansLangue(chemin));
+  return liste.find((b) => b.chemin === nu || b.photos.includes(chemin)) || null;
+}
+
 /** Le slug d'un bien protégé, tiré du chemin de sa fiche. */
 function slugDe(bien) {
   return bien.chemin.split("/").pop();
@@ -518,7 +662,7 @@ async function page(request, env, url) {
     let fin = 0;
     for (const s of verrouilles) fin = Math.max(fin, await visite(request, env, s));
     if (!fin) return pageAcces(env, url, slug ? url.pathname : "/property/" + verrouilles[0], null, 401);
-    return refermerA(prive(await fichier(request, env, url)), fin);
+    return refermerA(prive(await fichier(request, env, url, { porteDuBien: true })), fin);
   }
   const reponse = await sansBiensCaches(await fichier(request, env, url), env, url);
   return marquerBiens(request, await marquerVerrou(request, reponse, env, url), env, url);
@@ -614,6 +758,9 @@ let manifesteRate = { jusqua: 0, valeur: null };
  *  complet = false ; un fichier ne se rattache alors à un bien que par son nom (« <slug>-… » ou « <slug>.… »). Cet
  *  échec est gardé RELIRE_MANIFESTE, puis le fichier est relu. */
 async function lireManifeste(env, url) {
+  // RENDU=d1 : le manifeste de D1 (rendu/source.mjs), qui suit chaque écriture, jamais celui du déploiement.
+  const siteD1 = env.RENDU === "d1" ? siteRenduDe(env) : null;
+  if (siteD1) return lireManifesteD1(env, siteD1);
   if (manifeste) return manifeste;
   if (manifesteRate.valeur && Date.now() < manifesteRate.jusqua) return manifesteRate.valeur;
   let lu = null;
@@ -624,6 +771,34 @@ async function lireManifeste(env, url) {
   } catch (e) {
     console.error("biens.json", e.message);
   }
+  const resultat = decoderManifeste(lu);
+  if (resultat.complet) manifeste = resultat;
+  else manifesteRate = { jusqua: Date.now() + RELIRE_MANIFESTE, valeur: resultat };
+  return resultat;
+}
+
+// Le dernier manifeste lu dans D1 (l'objet que rend manifesteDe, gardé par version) et sa forme décodée.
+let manifesteD1 = { brut: null, valeur: null, jusqua: 0 };
+
+/** Le manifeste du site lu dans D1, décodé une fois par version. D1 ne répond pas : le dernier manifeste lu, sinon un
+ *  manifeste vide (complet = false), comme un biens.json absent ; D1 n'est alors relu qu'après RELIRE_MANIFESTE. */
+async function lireManifesteD1(env, site) {
+  if (!manifesteD1.brut && manifesteD1.valeur && Date.now() < manifesteD1.jusqua) return manifesteD1.valeur;
+  try {
+    if (!env.ANNONCES) throw new Error("ANNONCES absent");
+    const brut = await borneD1(manifesteDe(env.ANNONCES, site));
+    if (brut !== manifesteD1.brut) manifesteD1 = { brut, valeur: decoderManifeste(brut), jusqua: 0 };
+    return manifesteD1.valeur;
+  } catch (e) {
+    console.error("biens D1", e.message);
+    if (manifesteD1.brut) return manifesteD1.valeur;
+    manifesteD1 = { brut: null, valeur: decoderManifeste(null), jusqua: Date.now() + RELIRE_MANIFESTE };
+    return manifesteD1.valeur;
+  }
+}
+
+/** Le manifeste décodé (cf. lireManifeste) depuis sa forme JSON, ou vide (complet = false) s'il ne se lit pas. */
+function decoderManifeste(lu) {
   const complet = !!lu && typeof lu === "object" && !Array.isArray(lu) && !!lu.photos && typeof lu.photos === "object";
   if (!complet) lu = {};
   const slugs = new Set(), cartes = {};
@@ -643,10 +818,7 @@ async function lireManifeste(env, url) {
       slugs.add(slug);
     }
   }
-  const resultat = { photos, videos, documents, cartes, slugs, complet };
-  if (complet) manifeste = resultat;
-  else manifesteRate = { jusqua: Date.now() + RELIRE_MANIFESTE, valeur: resultat };
-  return resultat;
+  return { photos, videos, documents, cartes, slugs, complet };
 }
 
 /** Les biens d'un fichier (genre : "photos", "videos" ou "documents") : ceux du manifeste, sinon le plus long slug
@@ -887,7 +1059,11 @@ const PREFIXE_DOCUMENTS = "/documents/";
 // la lecture, sur iPhone surtout.
 const PREFIXE_VIDEOS = "/videos/";
 
-async function fichier(request, env, url) {
+/** Le fichier du chemin. porteDuBien : la requête a passé la porte de son bien (son mot de passe, ou le verrou des
+ *  fiches) ; seule elle reçoit la fiche d'un mandat hors marché fabriquée depuis D1 (pageRendue). */
+async function fichier(request, env, url, { porteDuBien = false } = {}) {
+  const rendue = await pageRendue(request, env, url, { porteDuBien });
+  if (rendue) return rendue;
   const reponse = await env.ASSETS.fetch(request);
   const document = url.pathname.startsWith(PREFIXE_DOCUMENTS);
   const video = url.pathname.startsWith(PREFIXE_VIDEOS);
@@ -923,6 +1099,68 @@ async function fichier(request, env, url) {
   }
   entetes.set("Content-Length", String(objet.size));
   return new Response(corps, { headers: entetes });
+}
+
+// ─── Les pages fabriquées depuis D1 ──────────────────────────────
+//
+// RENDU=d1 (variable du projet) : l'accueil, les fiches et le plan du site sont fabriqués depuis D1 (rendu/servir.mjs),
+// jamais lus dans le déploiement ; un fichier property/<slug>.html qui y traîne n'est plus servi. Sans la variable, ou
+// RENDU=statique, le worker sert les fichiers du déploiement, comme avant. Seules les pages passent par ici : les
+// portes, plus haut, restent les mêmes. La fiche d'un mandat hors marché ne sort que par la porte de son bien : venue
+// d'ailleurs (la liste des biens privés n'a pas pu être lue), elle rend 503.
+
+const DOSSIER_RENDU = "/rendu/";
+const HABILLAGES = {
+  "accueil.fr": HABILLAGE_ACCUEIL_FR,
+  "accueil.en": HABILLAGE_ACCUEIL_EN,
+  "fiche.fr": HABILLAGE_FICHE_FR,
+  "fiche.en": HABILLAGE_FICHE_EN,
+};
+// Les autres adresses d'une page du rendu (/property/<slug>.html, /index.html…) : RENDU=d1 y sert la page de D1, ou y
+// renvoie, jamais la copie qui reste dans le déploiement.
+const ACCUEILS_DU_RENDU = { "/index": "/", "/index.html": "/", "/en": "/en/", "/en/index": "/en/", "/en/index.html": "/en/" };
+
+/** La description du site pour le rendu (SiteRendu, rendu/servir.mjs). null tant que la tâche 11 ne la fournit pas
+ *  (site.mjs) : RENDU=d1 sert alors les fichiers du déploiement, comme RENDU=statique. */
+function siteRenduDe(env) {
+  return null;
+}
+
+// Une lecture de D1 bornée à DELAI_D1 : au-delà, elle compte comme une panne.
+function borneD1(promesse) {
+  let minuteur;
+  const delai = new Promise((_, refuser) => {
+    minuteur = setTimeout(() => refuser(new Error(`D1 : pas de réponse en ${DELAI_D1} ms`)), DELAI_D1);
+  });
+  return Promise.race([promesse, delai]).finally(() => clearTimeout(minuteur));
+}
+
+/** La page du chemin fabriquée depuis D1, ou null : le fichier du déploiement, comme avant. Une fiche qui n'est pas
+ *  du site (supprimée, masquée, sans photo) : la page 404 du site. La fiche d'un mandat hors marché (marquée
+ *  « x-rendu-prive » par servirPage) : servie à porteDuBien seulement, sans la marque ; sinon 503, sans un mot. */
+async function pageRendue(request, env, url, { porteDuBien = false } = {}) {
+  if (env.RENDU !== "d1") return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const slug = ficheDe(url.pathname);
+  const propre = slug ? `${url.pathname.startsWith(PREFIXE_MIROIR + "/") ? PREFIXE_MIROIR : ""}/property/${slug}` : ACCUEILS_DU_RENDU[url.pathname];
+  if (!routeDe(url.pathname) && !(propre && routeDe(propre))) return null;
+  const site = siteRenduDe(env);
+  if (!site) return null;
+  let cible = url;
+  if (!routeDe(url.pathname)) {
+    // /property/<slug>.html, /index.html : la page elle-même, dans le même dossier ; /property/<slug>/, /en : renvoyées.
+    const dossier = (chemin) => chemin.slice(0, chemin.lastIndexOf("/"));
+    if (dossier(url.pathname) !== dossier(propre)) return new Response(null, { status: 308, headers: { Location: propre + url.search } });
+    cible = new URL(propre + url.search, url);
+  }
+  const reponse = await servirPage(request, env, cible, site, { habillages: HABILLAGES });
+  if (!reponse) return null;
+  if (reponse.headers.get("x-rendu") === "absent") return pageIntrouvable(env, url);
+  if (reponse.headers.get("x-rendu-prive") !== "1") return reponse;
+  if (!porteDuBien) return indisponible();
+  const entetes = new Headers(reponse.headers);
+  entetes.delete("x-rendu-prive");
+  return new Response(reponse.body, { status: reponse.status, headers: entetes });
 }
 
 // Un lien temporaire vers une vidéo ou une photo, pour WhatsApp : Alix le signe
@@ -979,7 +1217,8 @@ async function traiteConnexion(request, env, url, ctx) {
   // Un seul formulaire pour deux portes : celle d'un bien quand le chemin
   // demandé en désigne un, celle du site sinon. Deux mots de passe, deux
   // cookies — l'un n'ouvre jamais ce que garde l'autre.
-  const bien = bienDe(destination);
+  const bien = await bienProtege(env, destination);
+  if (bien === LISTE_INCONNUE) return indisponible();
   // La fiche d'un bien bloqué pour la personne entrée (biens par accès) : { slug, regle }, le verrou du site actif ou non.
   const reservee = bien ? null : await bienReserve(request, env, url, destination);
   // Le champ posé sur la carte (js/myproperties-cadenas.js, Greg, 22.11.2026) demande une réponse JSON : le
@@ -1179,7 +1418,9 @@ async function pageAcces(env, url, destination, erreur, statut, identifiant = ""
   // style, ni logo, ni cadenas, et une navigation qui pointe à côté.
   html = absolutise(html, new URL(base, url));
 
-  const slugVerrou = !bienDe(destination) && ficheDe(destination);
+  const bienVise = await bienProtege(env, destination);
+  if (bienVise === LISTE_INCONNUE) return indisponible();
+  const slugVerrou = !bienVise && ficheDe(destination);
   if (reserve && !reserve.mdp) {
     // Rien ne l'ouvre pour elle : la phrase de la page (scripts/myproperties_page_acces.py, en anglais sur les trois
     // sites) dit seulement que le bien est réservé, sans champ à remplir.
@@ -1191,7 +1432,7 @@ async function pageAcces(env, url, destination, erreur, statut, identifiant = ""
     html = remplaceIntro(html, anglais ? INTRO_BIEN_EN : INTRO_BIEN_FR);
     // La page des trois sites, en anglais, n'a pas d'accroche : son étiquette dit que c'est le mot de passe du bien.
     html = html.replace('<label for="pass">Password</label>', '<label for="pass">Password for this property</label>');
-  } else if (!bienDe(destination)) {
+  } else if (!bienVise) {
     html = remplaceIntro(html, anglais ? INTRO_SITE_EN : INTRO_SITE_FR);
     // La porte du site, quand au moins une personne y a son accès : l'identifiant avant le mot de passe. Vide, le mot
     // de passe commun ouvre encore, tant que Greg ne l'a pas coupé ; coupé, l'identifiant est demandé.

@@ -295,6 +295,7 @@ jobs:
             pages deploy ${{ env.DEPLOY_DIR }}
             --project-name=myproperties-preview
             --branch=main
+            --commit-hash ${{ github.sha }}
 
       - name: Rattacher fspgeneva.com, son www, l'ancien domaine et la gestion (best-effort, idempotent)
         if: ${{ github.event_name == 'push' || inputs.attach_domain }}

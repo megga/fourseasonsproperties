@@ -68,6 +68,8 @@ export function siteDeTest(site, biens = [{ chemin: `/property/${BIEN_ESSAI.slug
   for (const module of fs.readdirSync(path.join(site, "gestion")).filter((f) => f.endsWith(".mjs"))) {
     fs.copyFileSync(path.join(site, "gestion", module), path.join(dossier, "gestion", module));
   }
+  // Le worker importe aussi le rendu (rendu/*.mjs, habillages compris).
+  fs.cpSync(path.join(site, "rendu"), path.join(dossier, "rendu"), { recursive: true });
   const source = fs.readFileSync(path.join(site, "_worker.js"), "utf8");
   const copie = source.replace(/const BIENS_PROTEGES = .*?\];/s, "const BIENS_PROTEGES = " + JSON.stringify(biens) + ";");
   if (copie === source && !source.includes(JSON.stringify(biens))) throw new Error("bloc BIENS_PROTEGES introuvable dans _worker.js");

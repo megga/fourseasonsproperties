@@ -1463,5 +1463,82 @@ const { changerReference, referencesDe } = await import(pathToFileURL(path.join(
   cas("une accroche vide reste refusée", appliquer({ titre: "T", accroche: "A", description: ["P"], en: { description: ["P"] } }, { accroche: "  " }).length === 1);
 }
 
+// ── D1 : deux enregistrements partis du même jeton ─────────────
+// Le jeton (« d<n> ») ne bloque une écriture que si une annonce qu'elle touche a changé
+// depuis : deux courtiers sur deux annonces différentes passent tous les deux (Julien, 17.12.2026).
+if (SOURCE === "d1") {
+  console.log("\n— D1 : deux enregistrements partis du même jeton —");
+  const { modifierDepot, lire, CHEMIN_DONNEES, SITES, versJson } = await import(pathToFileURL(path.join(SITE, "gestion", "depot.mjs")));
+  const nouvelle = () => {
+    const g = fauxGithub(RACINE);
+    return { g, config: { source: "d1", db: g.db, sites: SITES, exportGit: false } };
+  };
+  const changer = (f) => async (textes) => {
+    const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+    f(donnees);
+    return { fichiers: { [CHEMIN_DONNEES]: versJson(donnees) }, message: "Essai", auteur: { name: "Essai" } };
+  };
+  const prix = (slug, valeur) => changer((d) => { d.annonces.find((a) => a.slug === slug).prix = valeur; });
+  const annonceDe = (g, slug) => g.donnees().annonces.find((a) => a.slug === slug);
+
+  {
+    const { g, config } = nouvelle();
+    const [a, b] = g.donnees().annonces.map((x) => x.slug);
+    const jeton = (await lire(config, null)).shas[CHEMIN_DONNEES];
+    const r1 = await modifierDepot(config, null, { attendu: jeton, modifier: prix(a, "CHF 11.-") });
+    const r2 = await modifierDepot(config, null, { attendu: jeton, modifier: prix(b, "CHF 22.-") });
+    cas("deux annonces différentes, même jeton : les deux passent, les deux changements relus",
+      r1.statut === 200 && r2.statut === 200 && annonceDe(g, a).prix === "CHF 11.-" && annonceDe(g, b).prix === "CHF 22.-"
+      && r2.sha === (await lire(config, null)).shas[CHEMIN_DONNEES] && r2.sha !== r1.sha);
+  }
+  {
+    const { g, config } = nouvelle();
+    const [a] = g.donnees().annonces.map((x) => x.slug);
+    const jeton = (await lire(config, null)).shas[CHEMIN_DONNEES];
+    const r1 = await modifierDepot(config, null, { attendu: jeton, modifier: prix(a, "CHF 11.-") });
+    const n = g.commits.length;
+    const r2 = await modifierDepot(config, null, { attendu: jeton, modifier: prix(a, "CHF 33.-") });
+    cas("la même annonce, même jeton : la seconde rend 409, rien d'écrasé",
+      r1.statut === 200 && r2.statut === 409 && r2.erreur === "L'annonce a changé entre-temps. Rechargez la page."
+      && annonceDe(g, a).prix === "CHF 11.-" && g.commits.length === n);
+  }
+  {
+    const { g, config } = nouvelle();
+    const [a, b, c] = g.donnees().annonces.map((x) => x.slug);
+    const ajouter = (slug) => changer((d) => { d.annonces.unshift({ ...structuredClone(d.annonces.find((x) => x.slug === a)), slug, titre: "Ajoutée" }); });
+    let jeton = (await lire(config, null)).shas[CHEMIN_DONNEES];
+    let r1 = await modifierDepot(config, null, { attendu: jeton, modifier: ajouter("ajoutee-en-tete") });
+    let r2 = await modifierDepot(config, null, { attendu: jeton, modifier: prix(c, "CHF 44.-") });
+    cas("un ajout puis une modification, même jeton : les deux passent",
+      r1.statut === 200 && r2.statut === 200 && !!annonceDe(g, "ajoutee-en-tete") && annonceDe(g, c).prix === "CHF 44.-"
+      && g.donnees().annonces[0].slug === "ajoutee-en-tete");
+    jeton = (await lire(config, null)).shas[CHEMIN_DONNEES];
+    r1 = await modifierDepot(config, null, { attendu: jeton, modifier: prix(c, "CHF 55.-") });
+    r2 = await modifierDepot(config, null, { attendu: jeton, modifier: ajouter("autre-ajoutee") });
+    cas("une modification puis un ajout, même jeton : les deux passent",
+      r1.statut === 200 && r2.statut === 200 && annonceDe(g, c).prix === "CHF 55.-" && g.donnees().annonces[0].slug === "autre-ajoutee");
+    jeton = (await lire(config, null)).shas[CHEMIN_DONNEES];
+    r1 = await modifierDepot(config, null, { attendu: jeton, modifier: changer((d) => { d.annonces = d.annonces.filter((x) => x.slug !== b); }) });
+    r2 = await modifierDepot(config, null, { attendu: jeton, modifier: prix(c, "CHF 66.-") });
+    cas("une suppression puis une modification, même jeton : les deux passent",
+      r1.statut === 200 && r2.statut === 200 && !annonceDe(g, b) && annonceDe(g, c).prix === "CHF 66.-");
+    r1 = await modifierDepot(config, null, { attendu: jeton, modifier: prix(c, "CHF 77.-") });
+    cas("et la même annonce, avec ce jeton dépassé : 409", r1.statut === 409 && annonceDe(g, c).prix === "CHF 66.-");
+    r1 = await modifierDepot(config, null, { attendu: "perime", modifier: prix(a, "CHF 88.-") });
+    cas("un jeton illisible : 409, rien d'écrit", r1.statut === 409 && annonceDe(g, a).prix !== "CHF 88.-");
+  }
+  {
+    // La comparaison échoue (un texte illisible) avec un jeton dépassé : 409, rien d'écrit.
+    const { g, config } = nouvelle();
+    const [a] = g.donnees().annonces.map((x) => x.slug);
+    const jeton = (await lire(config, null)).shas[CHEMIN_DONNEES];
+    await modifierDepot(config, null, { attendu: jeton, modifier: prix(a, "CHF 11.-") });
+    const apres = (await lire(config, null)).shas[CHEMIN_DONNEES];
+    const r = await modifierDepot(config, null, { attendu: jeton, modifier: async () => ({ fichiers: { [CHEMIN_DONNEES]: "{ illisible" }, message: "Essai", auteur: { name: "Essai" } }) });
+    cas("une comparaison impossible, jeton dépassé : 409, rien d'écrit",
+      r.statut === 409 && r.erreur === "L'annonce a changé entre-temps. Rechargez la page." && (await lire(config, null)).shas[CHEMIN_DONNEES] === apres);
+  }
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

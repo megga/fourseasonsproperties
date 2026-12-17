@@ -135,10 +135,12 @@ export function assembler({ annonces, masquees, reste }) {
 
 // ---- Lire et écrire, ligne par ligne, sous condition de version ----
 //
-// LA CONCURRENCE. Chaque ligne (annonce, bien masqué, document) porte une version.
-// Une écriture part de ce que lireD1 a rendu, et ne touche une ligne que si sa
-// version n'a pas bougé depuis. Deux courtiers sur deux annonces différentes
-// passent donc tous les deux ; sur la même, le second est en conflit.
+// LA CONCURRENCE. Chaque ligne (annonce, bien masqué, document) porte une version :
+// celle de l'écriture qui l'a changée pour la dernière fois. Une écriture part de ce
+// que lireD1 a rendu, et ne touche une ligne que si sa version n'a pas bougé depuis.
+// Deux courtiers sur deux annonces différentes passent donc tous les deux ; sur la
+// même, le second est en conflit. Le jeton de l'écran (« d<n> ») se juge de même,
+// annonce par annonce : voir aChangeDepuis, que modifierDepot appelle (depot.mjs).
 //
 // POURQUOI UNE TABLE DE GARDE. D1 exécute un db.batch() en une transaction : si une
 // instruction lève, tout le lot est annulé. Mais un UPDATE ou un DELETE qui ne touche
@@ -156,8 +158,16 @@ export function assembler({ annonces, masquees, reste }) {
 // la table reste vide : rien à nettoyer. Une annonce ajoutée a sa garde inverse (le
 // slug ne doit pas exister). Les UPDATE et DELETE portent en plus leur `WHERE version = ?`.
 //
+// LES RANGS. Une table dont l'écriture ajoute, retire ou déplace des lignes a en plus
+// une garde placée APRÈS ses écritures, dans le même lot : les rangs doivent y former
+// exactement 0..n-1 (gardeRangs). Une autre annonce ajoutée ou retirée entre-temps ne
+// fait donc échouer une écriture que si les rangs se chevauchent ou se trouent (deux
+// ajouts en fin de liste, un ajout en fin après une suppression) ; modifierDepot
+// rejoue alors depuis l'état neuf. Un D1 exécute les instructions d'un lot dans
+// l'ordre, en une transaction : la garde voit les écritures qui la précèdent.
+//
 // LES VERSIONS. etat.version avance d'un cran à chaque écriture réussie, et ne
-// resservira jamais. Une ligne écrite prend ce nouveau numéro : une annonce retirée
+// resservira jamais. Une ligne écrite (ou chargée par chargerD1) prend ce nouveau numéro : une annonce retirée
 // puis remise ne retrouve donc jamais une version qu'un état ancien aurait lue.
 // Un changement de rang seul (une annonce ajoutée en tête décale les autres) ne
 // change pas la version de la ligne et ne va pas au journal ; il vérifie en plus
@@ -186,6 +196,13 @@ function gardesPresents(db, table, colonnes, lignes) {
   );
 }
 
+/** La garde des rangs, à placer après les écritures de la table : ses rangs forment exactement 0..n-1. */
+function gardeRangs(db, table) {
+  return db.prepare(
+    `INSERT INTO garde (conflit) SELECT 1 FROM (SELECT COUNT(*) n, COUNT(DISTINCT rang) d, MIN(rang) bas, MAX(rang) haut FROM ${table}) WHERE d <> n OR (n > 0 AND (bas <> 0 OR haut <> n - 1))`,
+  );
+}
+
 /** Les gardes d'une insertion : aucune des clés ne doit exister. */
 function gardesAbsents(db, table, cle, cles) {
   return paquets(cles, MAX - 1).map((p) =>
@@ -199,8 +216,10 @@ const estConflit = (e) => [e?.message ?? e, e?.cause?.message].some((m) => Strin
 /**
  * Vide les annonces, les biens masqués et les documents, et y range les textes : le
  * fichier des annonces découpé (son reste sous « objets:reste »), les autres chemins
- * tels quels dans `documents`. Tout en version 1 ; etat.version avance d'un cran pour
- * qu'aucun numéro déjà servi ne revienne. Le journal est gardé. Sert à l'import et aux tests.
+ * tels quels dans `documents`. etat.version avance d'un cran pour qu'aucun numéro déjà
+ * servi ne revienne ; les annonces et biens masqués prennent ce nouveau numéro (un jeton
+ * lu avant l'import ne passe plus sur elles), les documents la version 1. Le journal est
+ * gardé. Sert à l'import et aux tests.
  */
 export async function chargerD1(db, textes, sites) {
   const quand = Date.now();
@@ -214,7 +233,7 @@ export async function chargerD1(db, textes, sites) {
     const d = decouper(texte, sites);
     for (const table of TABLES) {
       for (const l of d[table]) {
-        lot.push(db.prepare(`INSERT INTO ${table} (slug, donnee, resume, site, rang, version, modifie) VALUES (?, ?, ?, ?, ?, 1, ?)`).bind(l.slug, l.donnee, l.resume, l.site, l.rang, quand));
+        lot.push(db.prepare(`INSERT INTO ${table} (slug, donnee, resume, site, rang, version, modifie) VALUES (?, ?, ?, ?, ?, ${NOUVELLE}, ?)`).bind(l.slug, l.donnee, l.resume, l.site, l.rang, quand));
       }
     }
     lot.push(db.prepare("INSERT INTO documents (chemin, texte, version) VALUES (?, ?, 1)").bind(RESTE, d.reste));
@@ -292,6 +311,7 @@ export async function lireD1(db, chemins) {
 export async function ecrireD1(db, { etat, fichiers, message, auteur, sites, quand }) {
   const lot = [];
   const gardes = [];
+  const rangsApres = [];
   const journal = [];
   const ecrits = new Set();
 
@@ -360,11 +380,10 @@ export async function ecrireD1(db, { etat, fichiers, message, auteur, sites, qua
       gardes.push(...gardesPresents(db, t, ["slug", "version"], presents));
       gardes.push(...gardesPresents(db, t, ["slug", "version", "rang"], presentsRang));
       gardes.push(...gardesAbsents(db, t, "slug", absents));
-      // Une ligne ajoutée ou retirée : la table doit compter autant de lignes qu'à la
-      // lecture. Sinon deux ajouts en fin de liste prendraient le même rang ; le second
-      // devient un conflit, que modifierDepot rejoue depuis l'état neuf.
-      if (absents.length || [...avant[t].keys()].some((slug) => !apres[t].has(slug))) {
-        gardes.push(db.prepare(`INSERT INTO garde (conflit) SELECT 1 WHERE (SELECT COUNT(*) FROM ${t}) <> ?`).bind(avant[t].size));
+      // Une ligne ajoutée, retirée ou déplacée : après les écritures, les rangs doivent former
+      // 0..n-1 (voir LES RANGS). Sinon, conflit, que modifierDepot rejoue depuis l'état neuf.
+      if (absents.length || presentsRang.length || [...avant[t].keys()].some((slug) => !apres[t].has(slug))) {
+        rangsApres.push(gardeRangs(db, t));
       }
     }
     for (const slug of touches) {
@@ -401,6 +420,7 @@ export async function ecrireD1(db, { etat, fichiers, message, auteur, sites, qua
     return { ok: true, shas: inchange };
   }
 
+  lot.push(...rangsApres);
   if (journal.length === 0) journal.push([null, null, null]);
   const qui = JSON.stringify(auteur ?? null);
   for (const [slug, a, n] of journal) {
@@ -416,4 +436,34 @@ export async function ecrireD1(db, { etat, fichiers, message, auteur, sites, qua
     throw e;
   }
   return { ok: true, shas: shasDe(r[r.length - 1].results[0].valeur) };
+}
+
+/** La version que porte un jeton « d<n> » (le sha de la donnée en D1), ou null s'il n'en est pas un. */
+export function versionDuJeton(jeton) {
+  const m = /^d(\d+)$/.exec(String(jeton ?? ""));
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Vrai quand une annonce ou un bien masqué que l'écriture touche (changé, ajouté, retiré ou
+ * déplacé entre `etat`, ce que lireD1 a rendu, et `fichiers`) a changé après la version
+ * `depuis` : sa ligne dans `etat` porte une version plus grande. Un slug absent de `etat`
+ * (une annonce ajoutée) n'a rien à comparer : deux ajouts du même slug restent un conflit
+ * par la garde d'insertion d'ecrireD1. Le reste du fichier (courtiers, facettes) et les
+ * documents ne comptent pas ici : ecrireD1 les garde par leur version à la lecture.
+ */
+export function aChangeDepuis(etat, fichiers, depuis, sites) {
+  if (depuis > Number(String(etat.tete).slice(1))) return true;
+  if (!(CHEMIN_DONNEES in fichiers)) return false;
+  const vieux = decouper(etat.textes[CHEMIN_DONNEES], sites);
+  const neuf = decouper(fichiers[CHEMIN_DONNEES], sites);
+  const parSlug = (lignes) => new Map(lignes.map((l) => [l.slug, l.donnee]));
+  for (const t of TABLES) {
+    const avant = parSlug(vieux[t]);
+    const apres = parSlug(neuf[t]);
+    for (const [slug, donnee] of avant) {
+      if (apres.get(slug) !== donnee && etat.versions[t][slug] > depuis) return true;
+    }
+  }
+  return false;
 }
