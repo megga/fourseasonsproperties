@@ -4,8 +4,10 @@
 // retirer, couper, coller, glisser), Enregistrer, le conflit (le verrou qui repart seul, puis la fiche changée
 // entre-temps), la suppression et son Annuler, Nouvelle fiche. Le vrai worker
 // sert la page, avec la fausse API GitHub et le faux R2 (tests/gestion-faux.mjs) ; la porte du socle est simulée :
-// elle compose l'aperçu (la carte des pages) et rend un PDF de sa forme.
+// elle compose l'aperçu (la carte des pages) et rend un PDF de sa forme. Avec SOURCE=d1, la donnée est lue et écrite
+// dans le faux D1, comme en production depuis la bascule (le verrou vaut alors « d<version> »).
 //
+// Usage : node tests/gestion-fiches-navigateur.test.mjs, puis SOURCE=d1 node tests/gestion-fiches-navigateur.test.mjs
 // Avec les autres parcours : npm run test:navigateur
 
 import http from "node:http";
@@ -19,12 +21,13 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { fauxD1, fauxGithub, fauxR2, fauxGemini } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxD1, fauxGithub, fauxR2, fauxGemini, liaisonsD1 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const SOURCE = process.env.SOURCE === "d1" ? "d1" : "git";
 
 const HOTE = "https://gestion.fourseasonsproperties.ch";
 const EMAIL = "essai@fiches.test";
 const MDP = "mot-de-passe-du-parcours";
-const gh = fauxGithub(RACINE);
+const gh = fauxGithub(RACINE, { source: SOURCE });
 fauxGemini();
 const R2 = fauxR2();
 const D1 = await fauxD1();
@@ -79,7 +82,7 @@ function carteDe(fiche, version) {
 const env = {
   GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: EMAIL, role: "admin", hash: await fabriquerHash(MDP) }]),
   GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2, RECHERCHES: D1,
-  ACCES_SECRET: "a".repeat(40), COMPTEURS: D1,
+  ACCES_SECRET: "a".repeat(40), COMPTEURS: D1, ...liaisonsD1(),
   SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40),
   ASSETS: {
     fetch(requete) {
@@ -364,6 +367,11 @@ try {
   cas("Enregistrer : le tableau rangé sous le paragraphe", !!fr && (() => { const d = fr.description, i = d.findIndex((x) => typeof x === "string" && x.startsWith(P1)); return Array.isArray(d[i + 1]) && d[i + 1][0] === "details"; })());
   cas("Enregistrer : la description du site ne bouge pas", JSON.stringify(annonce(SLUG).description) === JSON.stringify(cible.description));
   cas("Enregistrer : le bouton s'éteint", await page.isDisabled('.fp-tete [data-a="fp-enregistrer"]'));
+  if (SOURCE === "d1") {
+    const verrou = await page.evaluate(() => FICHES.ed.sha);
+    cas("D1 : la fiche est écrite dans la base, sans commit, et le verrou vaut « d<version> »",
+      /^d\d+$/.test(verrou) && gh.git.commits.length === 0 && gh.commits.at(-1)?.slugs.includes(SLUG));
+  }
   await page.evaluate(() => dispatchEvent(new Event("pagehide")));
   cas("Enregistrer : le brouillon local s'efface", !(await local()));
 
