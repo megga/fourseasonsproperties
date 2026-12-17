@@ -3,7 +3,8 @@
 // Le worker fabrique l'accueil, les fiches et le plan du site depuis D1 (RENDU=d1) : le dossier ne porte aucune page
 // d'annonce (ni index.html, ni property/, ni cadenas/, ni en/index.html, ni en/property/). Il porte :
 //   - _worker.js, rendu/ et gestion/ (seulement ses modules .mjs pour un site sans gestion) ;
-//   - css/, js/, fonts/ et images/charte/ de templates/statique/ : les fichiers du gabarit déjà nettoyés, tirés une
+//   - css/, js/, fonts/, images/charte/ et les images génériques (images/) de templates/statique/ : les fichiers du
+//     gabarit déjà nettoyés, tirés une
 //     fois de la référence par scripts/habillages.mjs (décision 12.1) ;
 //   - l'image d'aperçu du site (apercu_source) sous images/charte/apercu.jpg ;
 //   - les pages 401 et 404, dans les deux langues, et robots.txt (décisions 12.3 et 12.4) ;
@@ -13,7 +14,10 @@
 //   - site.mjs et, pour un site qui a la gestion, gestion/client.json (scripts/site-config.mjs) ;
 //   - rendu/empreintes.mjs : ce que le worker ajoute au SiteRendu (empreintes « ?v= », aperçu versionné, chemins
 //     renommés, taux de repli), et rendu/deploiement.mjs : l'empreinte du code du rendu (décisions 11.8, 12.2, 12.5).
-// Puis il vérifie, et s'arrête en erreur au moindre écart.
+// Les empreintes « ?v= » sont calculées sur les fichiers bruts de templates/myproperties, comme versionne() de la mise
+// en ligne Python ; tests/preparer-site-parite.test.mjs garde leur accord avec la référence.
+// Puis il vérifie (fichiers, mot du gabarit, marques, liens des pages et des CSS), et s'arrête en erreur au moindre
+// écart.
 //
 // Usage : node scripts/preparer-site.mjs <client> <site> <dossier>   (le dossier doit être absent ou vide)
 
@@ -24,13 +28,21 @@ import { fileURLToPath } from "node:url";
 
 import { composer, ecrire, lireClient } from "./site-config.mjs";
 import { ANCIEN, remplaceChemins } from "../templates/myproperties/rendu/page.mjs";
+import { routeDe } from "../templates/myproperties/rendu/servir.mjs";
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODELE = path.join(RACINE, "templates", "myproperties");
 /** Les fichiers du gabarit déjà nettoyés (css/, js/, fonts/, images/charte/), tirés de la référence. */
 export const STATIQUE = path.join(RACINE, "templates", "statique");
+
+/** Les images génériques du gabarit, que ses feuilles citent hors d'images/charte/ : les fichiers de templates/statique/images/. */
+export function imagesGeneriques() {
+  const d = path.join(STATIQUE, "images");
+  return fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort() : [];
+}
 const HABILLAGE = path.join(MODELE, "rendu", "habillage");
 const TAUX = path.join(RACINE, "config", "myproperties-taux.json");
+const PHOTOS_R2 = path.join(RACINE, "config", "myproperties-photos-r2.txt");
 
 const IDENTIFIANT = /^[0-9a-f]{24}_/;
 const NOM = "web" + "flow"; // le mot du gabarit d'origine, en deux morceaux pour que ce fichier ne le porte pas
@@ -128,9 +140,22 @@ export function fondDeLaPorte(SITE) {
   return f && typeof f === "object" && f.video ? video(`/videos/${f.video}`, `/videos/${f.video_mobile}`, `/images/charte/acces-${SITE.ville}.jpg`) : "";
 }
 
+/**
+ * La mesure d'audience du client (la balise gtag.js telle que la page de référence la porte), ou rien pour un client
+ * sans mesure_audience.
+ */
+export function mesureDe(client) {
+  const id = client.mesure_audience;
+  if (!id) return "";
+  return `<!-- Google tag (gtag.js) -->\n<script async="" src="https://www.googletagmanager.com/gtag/js?id=${attribut(id)}"></script>\n<script>\n`
+    + "  window.dataLayer = window.dataLayer || [];\n  function gtag(){dataLayer.push(arguments);}\n  gtag('js', new Date());\n\n"
+    + `  gtag('config', '${texte(id)}', {\n    langue_site: document.documentElement.lang\n  });\n</script>\n`;
+}
+
 /** Ce que chaque marque {{…}} d'une page d'erreur devient pour ce site. */
 export function marquesErreur(client, SITE) {
-  return { domaine: SITE.domaine, apercu: apercuDe(client, SITE), ville: SITE.ville, fond: fondDeLaPorte(SITE), phrase: texte(SITE.phrase) };
+  return { mesure: mesureDe(client), nom: attribut(client.nom), domaine: SITE.domaine, apercu: apercuDe(client, SITE), ville: SITE.ville,
+    fond: fondDeLaPorte(SITE), phrase: texte(SITE.phrase) };
 }
 
 /** Une page d'erreur remplie : chaque marque {{…}} de l'habillage prend sa valeur. */
@@ -214,6 +239,75 @@ function copier(source, cible, garder = () => true) {
   }
 }
 
+// Les adresses que le worker sert sans fichier : celles de existe() de scripts/myproperties-mise-en-ligne.py.
+const ROUTES = new Set(["gestion", "gestion/", "gestion/connexion", "gestion/deconnexion", "__acces", "api/demande"]);
+
+// Les photos, vidéos et documents rangés dans R2 (config/myproperties-photos-r2.txt), comme existe() les lit.
+function photosR2() {
+  if (!fs.existsSync(PHOTOS_R2)) return new Set();
+  return new Set(fs.readFileSync(PHOTOS_R2, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))
+    .map((l) => (l.startsWith("documents/") || l.startsWith("videos/") ? l : `images/${l}`)));
+}
+
+// Le chemin, relatif au dossier, qu'une référence d'une page vise ; null pour une adresse externe ou sans fichier
+// (cible() de la mise en ligne).
+function cible(page, ref) {
+  const r = String(ref).trim();
+  if (!r || /^(https?:|\/\/|mailto:|tel:|#|data:|javascript:)/.test(r)) return null;
+  let propre = r.split("#")[0].split("?")[0];
+  try {
+    propre = decodeURIComponent(propre);
+  } catch {
+    // Laissée telle quelle, comme unquote() de Python.
+  }
+  if (!propre) return null;
+  if (propre.startsWith("/")) return propre.replace(/^\/+/, "");
+  // normpath() de Python : sans « ./ » ni « / » final, « . » pour le dossier lui-même.
+  return path.posix.normalize(path.posix.join(path.posix.dirname(page), propre)).replace(/\/+$/, "").replace(/^\.\//, "") || ".";
+}
+
+// existe() de la mise en ligne, et les pages que le worker fabrique depuis D1 (l'accueil, les fiches, le plan du
+// site), qui ne sont plus des fichiers du déploiement.
+function existe(dossier, c, r2) {
+  const plein = path.join(dossier, c);
+  const fichier = (f) => fs.existsSync(f) && fs.statSync(f).isFile();
+  if (ROUTES.has(c) || r2.has(c) || fichier(plein) || fichier(`${plein}.html`) || fichier(path.join(plein, "index.html"))) return true;
+  const adresse = c === "." || c === "" ? "/" : `/${c}`;
+  return !!(routeDe(adresse) || routeDe(`${adresse}/`));
+}
+
+// Les valeurs d'attributs d'une page HTML telle que BeautifulSoup l'écrit (entre guillemets droits), décodées.
+const decoder = (v) => v.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+function references(html) {
+  const sortie = [];
+  for (const [balise, nom, attributs] of html.matchAll(/<([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g).map((m) => [m[0], m[1].toLowerCase(), m[2]])) {
+    void balise;
+    for (const [, cle, valeur] of attributs.matchAll(/([a-zA-Z_:][-a-zA-Z0-9_:.]*)="([^"]*)"/g)) {
+      const k = cle.toLowerCase();
+      if (k === "srcset") for (const morceau of decoder(valeur).split(",")) sortie.push(morceau.trim().split(" ")[0]);
+      else if ((k === "href" && ["a", "link"].includes(nom)) || (k === "src" && ["img", "script", "source"].includes(nom))) sortie.push(decoder(valeur));
+    }
+  }
+  return sortie;
+}
+
+/** Les références brisées du dossier : href, src et srcset des pages HTML (hors gestion/ et rendu/), url() des CSS. */
+export function liensBrises(dossier) {
+  const r2 = photosR2();
+  const fautes = [];
+  for (const r of fichiers(dossier)) {
+    const pageDuSite = r.endsWith(".html") && !r.startsWith("gestion/") && !r.startsWith("rendu/");
+    if (!pageDuSite && !r.endsWith(".css")) continue;
+    const t = fs.readFileSync(path.join(dossier, r), "utf8");
+    const refs = r.endsWith(".css") ? [...t.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map((m) => m[1]) : references(t);
+    for (const ref of refs) {
+      const c = cible(r, ref);
+      if (c !== null && !existe(dossier, c, r2)) fautes.push(`${r} → ${ref} introuvable`);
+    }
+  }
+  return fautes;
+}
+
 /** Les écarts du dossier préparé : [] s'il est bon. */
 export function verifier(dossier) {
   const fautes = [];
@@ -227,7 +321,7 @@ export function verifier(dossier) {
     if (t.toLowerCase().includes(NOM)) fautes.push(`le mot du gabarit d'origine dans ${r}`);
     if (Object.values(PAGES_ERREUR).includes(r) && /\{\{\w+\}\}/.test(t)) fautes.push(`${r} : une marque non remplie`);
   }
-  return fautes;
+  return fautes.concat(liensBrises(dossier));
 }
 
 /** Prépare dans `dossier` (absent ou vide) le déploiement du site `cleSite` du client `cleClient`. */
@@ -245,6 +339,7 @@ export function preparer(cleClient, cleSite, dossier) {
 
   // Les fichiers du gabarit déjà nettoyés, et l'image d'aperçu du site.
   for (const d of ["css", "js", "fonts", "images/charte"]) copier(path.join(STATIQUE, d), path.join(dossier, d));
+  for (const nom of imagesGeneriques()) fs.copyFileSync(path.join(STATIQUE, "images", nom), path.join(dossier, "images", nom), CLONE);
   fs.mkdirSync(path.join(dossier, "images", "charte"), { recursive: true });
   fs.copyFileSync(sourceDeLApercu(client, SITE), path.join(dossier, "images", "charte", "apercu.jpg"), CLONE);
 

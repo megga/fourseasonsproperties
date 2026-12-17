@@ -5,13 +5,14 @@
 //
 // Usage : node tests/preparer-site.test.mjs
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { preparer as preparerSite } from "../scripts/preparer-site.mjs";
+import { imagesGeneriques, liensBrises, preparer as preparerSite } from "../scripts/preparer-site.mjs";
 import { lireClient, valider } from "../scripts/site-config.mjs";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -64,7 +65,14 @@ try {
   cas("aucune page d'annonce dans le déploiement", !existe(d, "index.html") && !existe(d, "property") && !existe(d, "cadenas"));
   cas("un site sans gestion n'a que ses modules", liste(d, "gestion").every((f) => f.endsWith(".mjs")));
   cas("les feuilles et scripts que les habillages citent sont là", citesParLesHabillages(d).length > 0 && citesParLesHabillages(d).every((f) => existe(d, f)));
-  cas("un autre client ne reçoit aucune photo de Four Seasons", !existe(preparer("exemple", "site"), "images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg") && liste(preparer("exemple", "site"), "images").every((f) => f.startsWith("charte")));
+  // Les images génériques du gabarit lues dans templates/statique/images/, jamais écrites à la main.
+  const generiques = imagesGeneriques();
+  cas("un autre client n'a d'images que sous charte/ ou parmi les images génériques du gabarit",
+    !existe(preparer("exemple", "site"), "images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg")
+    && liste(preparer("exemple", "site"), "images").every((f) => (f.startsWith("charte/") || generiques.includes(f))
+      && !fs.readFileSync(path.join(preparer("exemple", "site"), "images", f)).includes('data-picto="fsp"'))
+    && generiques.every((f) => !fs.readdirSync(path.join(RACINE, "clients", "fourseasons", "statique", "images", "charte")).includes(f)
+      && !/\.(jpe?g|png|webp|avif|mp4)$/i.test(f) && !fs.readFileSync(path.join(RACINE, "templates", "statique", "images", f), "utf8").includes('data-picto="fsp"')));
   cas("aucune trace du gabarit d'origine", !contient(d, "web" + "flow"));
 
   // Ce que le plan, les décisions 12.2 à 12.6 et 12.10 ajoutent.
@@ -97,6 +105,49 @@ try {
   cas("la matrice du workflow ne contient que les sites de fourseasons",
     matrice.length === lireClient("fourseasons").sites.length && matrice.every((m) => m.client === "fourseasons")
     && JSON.stringify(matrice.map((m) => m.site).sort()) === JSON.stringify(lireClient("fourseasons").sites.map((s) => s.cle).sort()));
+  // L'étape « RENDU vaut d1 » du workflow, son script lancé tel quel contre une fausse API Pages (rien ne part vers
+  // Cloudflare) : elle laisse passer d1 et arrête tout le reste.
+  const etape = /- name: RENDU vaut d1[\s\S]*?node --input-type=module -e '([^']*)'/.exec(workflow)[1];
+  const reponses = new Map([
+    ["projet-d1", { success: true, result: { deployment_configs: { production: { env_vars: { RENDU: { type: "plain_text", value: "d1" } } } } } }],
+    ["projet-statique", { success: true, result: { deployment_configs: { production: { env_vars: { RENDU: { type: "plain_text", value: "statique" } } } } } }],
+    ["projet-sans", { success: true, result: { deployment_configs: { production: { env_vars: {} } } } }],
+  ]);
+  const demandes = [];
+  const fausseApi = http.createServer((req, res) => {
+    demandes.push({ url: req.url, autorisation: req.headers.authorization });
+    const corps = reponses.get(decodeURIComponent(req.url.split("/").pop()));
+    res.writeHead(corps ? 200 : 404, { "content-type": "application/json" });
+    res.end(JSON.stringify(corps ?? { success: false }));
+  });
+  await new Promise((ok) => fausseApi.listen(0, "127.0.0.1", ok));
+  const lancer = (projet) => new Promise((ok) => {
+    const env = { ...process.env, PROJET: projet, CF_API_TOKEN: "jeton-de-test", CF_ACCOUNT_ID: "compte-de-test", CF_API: `http://127.0.0.1:${fausseApi.address().port}/client/v4` };
+    execFile("node", ["--input-type=module", "-e", etape], { cwd: RACINE, env }, (erreur) => ok(erreur ? erreur.code : 0));
+  });
+  try {
+    const codes = {};
+    for (const projet of ["projet-d1", "projet-statique", "projet-sans", "projet-inconnu"]) codes[projet] = await lancer(projet);
+    cas("l'étape RENDU laisse partir un projet en d1", codes["projet-d1"] === 0);
+    cas("l'étape RENDU arrête un projet en statique, sans RENDU ou illisible", codes["projet-statique"] === 1 && codes["projet-sans"] === 1 && codes["projet-inconnu"] === 1);
+    cas("l'étape RENDU lit le projet du compte, avec le jeton",
+      demandes[0].url === "/client/v4/accounts/compte-de-test/pages/projects/projet-d1" && demandes.every((q) => q.autorisation === "Bearer jeton-de-test"));
+  } finally {
+    await new Promise((ok) => fausseApi.close(ok));
+  }
+  // Les pages du client d'exemple ne portent rien de Four Seasons (relecture de la tâche 12, I1).
+  const ex = preparer("exemple", "site");
+  const pagesExemple = liste(ex, "").filter((f) => f.endsWith(".html"));
+  cas("aucun « Four Seasons », « fourseasons » ni G-ZJBTJJ21VY dans les pages de l'exemple",
+    pagesExemple.length > 0 && pagesExemple.every((f) => !/Four Seasons|fourseasons|G-ZJBTJJ21VY/i.test(fs.readFileSync(path.join(ex, f), "utf8"))));
+  cas("un client sans mesure d'audience n'a pas de gtag", !fs.readFileSync(path.join(ex, "404.html"), "utf8").includes("gtag"));
+  // verifier() relève les liens brisés des pages et des CSS (relecture de la tâche 12, I3).
+  cas("aucun lien brisé dans les dossiers préparés", liensBrises(g).length === 0 && liensBrises(ex).length === 0);
+  fs.appendFileSync(path.join(ex, "404.html"), '<img src="/images/charte/absente.svg"/><a href="/gestion">g</a><a href="https://ailleurs.test/x.png">x</a>');
+  fs.appendFileSync(path.join(ex, "css", "myproperties.css"), "\n.x{background:url(../images/charte/absente-aussi.svg)}");
+  const brises = liensBrises(ex);
+  cas("un lien brisé est relevé, une route ou une adresse externe ne l'est pas",
+    brises.length === 2 && brises.some((b) => b.includes("absente.svg")) && brises.some((b) => b.includes("absente-aussi.svg")));
   let refuse = false;
   try {
     preparerSite("fourseasons", "marbella", d);

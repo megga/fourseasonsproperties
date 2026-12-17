@@ -7,9 +7,11 @@
 // se ramener au même fichier, par sorte de page et par langue : sinon le script échoue en nommant le premier écart.
 //
 // Il tire aussi de la référence, une fois, ce que scripts/preparer-site.mjs copie sans Python (tâche 12) :
-//   - les pages 401 et 404 des deux langues (rendu/habillage/401.fr.mjs…), des marques {{domaine}}, {{apercu}},
-//     {{ville}}, {{fond}} et {{phrase}} à la place de ce qui change d'un site à l'autre (décision 12.4) ;
-//   - templates/statique/ : css/, js/, fonts/ et images/charte/ déjà nettoyés, les fichiers que les trois sites
+//   - les pages 401 et 404 des deux langues (rendu/habillage/401.fr.mjs…), des marques {{mesure}}, {{nom}},
+//     {{domaine}}, {{apercu}}, {{ville}}, {{fond}} et {{phrase}} à la place de ce qui change d'un client ou d'un site
+//     à l'autre (décision 12.4, relecture) ;
+//   - templates/statique/ : css/, js/, fonts/ et images/charte/ déjà nettoyés, et sous images/ les images génériques
+//     que citent ses feuilles hors de charte/ (la coche des cases) ; les fichiers que les trois sites
 //     ont à l'identique (décision 12.1), sans l'aperçu ni les images marquées du monogramme du client ;
 //   - clients/fourseasons/statique/images/charte/ : ces images marquées, et celles qu'un seul site a (décision 12.10).
 //
@@ -105,7 +107,9 @@ function ecart(a, b) {
 
 /** Une page d'erreur de la référence, ramenée à son habillage : chaque valeur du site remplacée par sa marque. */
 export function habillageErreur(page, marques) {
-  let sortie = page.split(`https://${marques.domaine}${marques.apercu}`).join("https://{{domaine}}{{apercu}}");
+  let sortie = marques.mesure ? page.split(marques.mesure).join("{{mesure}}") : page;
+  sortie = sortie.split(marques.nom).join("{{nom}}");
+  sortie = sortie.split(`https://${marques.domaine}${marques.apercu}`).join("https://{{domaine}}{{apercu}}");
   if (marques.fond) sortie = sortie.split(marques.fond).join("{{fond}}");
   sortie = sortie.split(`>${marques.phrase}</h1>`).join(">{{phrase}}</h1>");
   return sortie.split(`-${marques.ville}.svg`).join("-{{ville}}.svg");
@@ -170,6 +174,23 @@ export function extraireDeploiement(oracle, sitesDuClient) {
         throw new Error(`${d}/${r} : diffère d'un site à l'autre`);
       }
     }
+  }
+  // Les images génériques que citent les feuilles du gabarit hors d'images/charte/ (la coche des cases) : sous
+  // templates/statique/images/, identiques dans les trois sites, jamais marquées du client.
+  const citees = new Set();
+  for (const r of fichiersDe(path.join(STATIQUE, "css")).filter((f) => f.endsWith(".css"))) {
+    const t = fs.readFileSync(path.join(STATIQUE, "css", r), "utf8");
+    for (const [, ref] of t.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) {
+      const cible = path.posix.normalize(path.posix.join("css", path.posix.dirname(r), ref.split("#")[0].split("?")[0]));
+      if (/^images\/[^/]+$/.test(cible)) citees.add(cible);
+    }
+  }
+  for (const r of [...citees].sort()) {
+    const versions = sitesDuClient.map((cle) => path.join(oracle, cle, r)).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f));
+    if (versions.length !== sitesDuClient.length || !versions.every((v) => v.equals(versions[0]))) throw new Error(`${r} : absente ou différente d'un site à l'autre`);
+    if (versions[0].toString("utf8").includes(MARQUE_DU_CLIENT)) throw new Error(`${r} : marquée du client`);
+    ecrireCopie(STATIQUE, r, versions[0]);
+    auGabarit++;
   }
   console.log(`templates/statique : ${auGabarit} fichiers ; clients/fourseasons/statique/images/charte : ${auClient} fichiers`);
 }

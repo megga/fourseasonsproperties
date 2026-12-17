@@ -76,13 +76,17 @@ async function sha256(texte) {
 export async function empreinteDe(site, habillages, env, code = CODE_DU_RENDU) {
   const commit = String(env.CF_PAGES_COMMIT_SHA ?? "");
   const deploiement = `${code}:${commit}`;
-  const description = JSON.stringify(site);
   const gardee = empreintes.get(site.cle);
-  if (gardee && gardee.habillages === habillages && gardee.deploiement === deploiement && gardee.description === description) return gardee.valeur;
+  // Le même objet site : sa description n'a pas changé, sans la refaire ; un autre objet est décrit et comparé.
+  const description = gardee && gardee.site === site ? gardee.description : JSON.stringify(site);
+  if (gardee && gardee.habillages === habillages && gardee.deploiement === deploiement && gardee.description === description) {
+    gardee.site = site;
+    return gardee.valeur;
+  }
   const noms = Object.keys(habillages ?? {}).sort();
   const texte = JSON.stringify([code, commit, description, noms.map((n) => [n, habillages[n]])]);
   const valeur = (await sha256(texte)).slice(0, 12);
-  empreintes.set(site.cle, { habillages, deploiement, description, valeur });
+  empreintes.set(site.cle, { site, habillages, deploiement, description, valeur });
   return valeur;
 }
 

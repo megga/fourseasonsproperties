@@ -12,6 +12,9 @@ name: Déployer les sites des clients
 # Les essais tournent une fois, Python compris (la garde du rendu compare au rendu Python) ; les jobs de
 # déploiement en dépendent et n'installent pas Python (décision 12.8).
 #
+# Avant chaque déploiement, une étape lit par l'API Pages la variable RENDU du projet (production) et s'arrête si
+# elle ne vaut pas d1 : le dossier préparé n'a plus les pages fabriquées par Python.
+#
 # Secrets de dépôt requis : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 
 on:
@@ -91,6 +94,11 @@ jobs:
   deployer:
     needs: [sites, essais]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Un déploiement à la fois par projet Pages ; les projets différents partent ensemble.
+    concurrency:
+      group: deploy-client-${{ matrix.projet }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.sites.outputs.matrice) }}
@@ -101,11 +109,33 @@ jobs:
         with:
           node-version: "22"
       - name: Préparer le dossier du site
+        env:
+          CLIENT: ${{ matrix.client }}
+          SITE: ${{ matrix.site }}
         run: |
           set -euo pipefail
-          node scripts/preparer-site.mjs "${{ matrix.client }}" "${{ matrix.site }}" _site
+          node scripts/preparer-site.mjs "$CLIENT" "$SITE" _site
           echo "Fichiers à déployer : $(find _site -type f | wc -l)"
           echo "Poids : $(du -sh _site | cut -f1)"
+      # La variable RENDU du projet, en production, lue par l'API Pages : autre chose que d1, et rien ne part.
+      - name: RENDU vaut d1
+        id: rendu
+        env:
+          PROJET: ${{ matrix.projet }}
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            const base = process.env.CF_API || "https://api.cloudflare.com/client/v4";
+            const adresse = `${base}/accounts/${process.env.CF_ACCOUNT_ID}/pages/projects/${encodeURIComponent(process.env.PROJET)}`;
+            const reponse = await fetch(adresse, { headers: { authorization: `Bearer ${process.env.CF_API_TOKEN}` } });
+            const corps = await reponse.json().catch(() => ({}));
+            if (!reponse.ok || !corps.success) { console.error(`${process.env.PROJET} : projet illisible (${reponse.status})`); process.exit(1); }
+            const rendu = corps.result?.deployment_configs?.production?.env_vars?.RENDU?.value;
+            if (rendu !== "d1") { console.error(`${process.env.PROJET} : RENDU vaut ${rendu ?? "rien"} en production, d1 attendu`); process.exit(1); }
+            console.log(`${process.env.PROJET} : RENDU=d1`);
+          '
       - name: Déployer sur Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:

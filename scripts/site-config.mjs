@@ -51,6 +51,7 @@ export function valider(client) {
   sites.forEach((site, i) => {
     for (const champ of CHAMPS_SITE) if (absent(site, champ)) manque.push(`sites[${i}].${champ}`);
     if (site && site.cle !== undefined && !CLE.test(String(site.cle))) manque.push(`sites[${i}].cle`);
+    if (site && site.projet !== undefined && !CLE.test(String(site.projet))) manque.push(`sites[${i}].projet`);
     (Array.isArray(site?.anciens_domaines) ? site.anciens_domaines : []).forEach((a, j) => {
       if (!a || typeof a.domaine !== "string") manque.push(`sites[${i}].anciens_domaines[${j}].domaine`);
       if (![301, 302].includes(a?.renvoi)) manque.push(`sites[${i}].anciens_domaines[${j}].renvoi`);
