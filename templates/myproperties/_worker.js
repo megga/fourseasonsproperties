@@ -558,7 +558,10 @@ async function privesDuSite(env, site) {
     const brut = lus.flatMap((r) => [r.annonces, r.masquees]);
     const change = !privesD1.brut || brut.some((a, i) => a !== privesD1.brut[i]);
     if (change) {
-      const liste = brut.flat().filter((a) => a && a.prive && /^[a-z0-9-]{1,120}$/.test(String(a.slug))).map(bienPrive);
+      // Un bien venu de masquees porte « masquee » : bienProtege ne le garde que pour ses fichiers.
+      const prives = (biens, masquee) => biens.filter((a) => a && a.prive && /^[a-z0-9-]{1,120}$/.test(String(a.slug)))
+        .map((a) => (masquee ? { ...bienPrive(a), masquee: true } : bienPrive(a)));
+      const liste = lus.flatMap((r) => [...prives(r.annonces, false), ...prives(r.masquees, true)]);
       privesD1 = { brut, liste, rangee: 0 };
     }
     if (change || Date.now() - privesD1.rangee > RANGER_PRIVES) {
@@ -615,6 +618,8 @@ function fichierLibre(chemin) {
 /**
  * Le mandat hors marché auquel appartient ce chemin : bienDe, et avec RENDU=d1 la dernière liste lue dans D1.
  * Aucune liste connue : LISTE_INCONNUE pour une fiche ou un fichier de bien hors de BIENS_PROTEGES.
+ * La fiche d'un bien de D1 venu de masquees (masqué ou archivé) n'a pas de porte de mandat : le rendu ne la fabrique
+ * jamais (404). Ses photos, ses documents et ses vidéos gardent la leur.
  */
 async function bienProtege(env, chemin) {
   const statique = bienDe(chemin);
@@ -625,7 +630,7 @@ async function bienProtege(env, chemin) {
   const liste = await privesDuSite(env, site);
   if (!liste) return LISTE_INCONNUE;
   const nu = normalise(sansLangue(chemin));
-  return liste.find((b) => b.chemin === nu || b.photos.includes(chemin)) || null;
+  return liste.find((b) => (b.chemin === nu && !b.masquee) || b.photos.includes(chemin)) || null;
 }
 
 /** Le slug d'un bien protégé, tiré du chemin de sa fiche. */
@@ -670,10 +675,11 @@ async function page(request, env, url) {
   return marquerBiens(request, await marquerVerrou(request, reponse, env, url), env, url);
 }
 
-/** La page 404 du site, dans la langue demandée. */
+/** La page 404 du site, dans la langue demandée, avec les deux en-têtes que Pages posait sur la sienne. */
 async function pageIntrouvable(env, url, cache = "no-store") {
   const r = await env.ASSETS.fetch(new Request(new URL(url.pathname.startsWith(PREFIXE_MIROIR + "/") ? "/en/404.html" : "/404.html", url)));
-  return new Response(r.ok ? r.body : "Introuvable.", { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": cache } });
+  return new Response(r.ok ? r.body : "Introuvable.", { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": cache,
+    "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin" } });
 }
 
 /** Les biens que ce visiteur a ouverts sous le verrou de ce site : { <slug>: fin } (secondes). Le cookie d'un bien
@@ -1172,7 +1178,10 @@ async function pageRendue(request, env, url, { porteDuBien = false } = {}) {
   if (!routeDe(url.pathname)) {
     // /property/<slug>.html, /index.html : la page elle-même, dans le même dossier ; /property/<slug>/, /en : renvoyées.
     const dossier = (chemin) => chemin.slice(0, chemin.lastIndexOf("/"));
-    if (dossier(url.pathname) !== dossier(propre)) return new Response(null, { status: 308, headers: { Location: propre + url.search } });
+    if (dossier(url.pathname) !== dossier(propre)) {
+      return new Response(null, { status: 308, headers: { Location: propre + url.search,
+        "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin" } });
+    }
     cible = new URL(propre + url.search, url);
   }
   const reponse = await servirPage(request, env, cible, site, { habillages: HABILLAGES });

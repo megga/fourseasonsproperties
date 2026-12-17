@@ -119,7 +119,8 @@ async function fabriquer(route, db, site, version, env, habillages) {
   return { corps: pageAccueil(habillage, grille, route.langue, siteAvec(site, env, taux)), type: HTML };
 }
 
-// La réponse au visiteur ; la fiche d'un mandat hors marché porte « x-rendu-prive: 1 », que le worker retire.
+// La réponse au visiteur ; la fiche d'un mandat hors marché porte « x-rendu-prive: 1 », que le worker retire. Les deux
+// en-têtes que Pages posait sur les fichiers du déploiement (sans Access-Control-Allow-Origin) la suivent.
 function reponse(page, enTete) {
   return new Response(enTete ? null : page.corps, {
     status: 200,
@@ -127,6 +128,8 @@ function reponse(page, enTete) {
       "Content-Type": page.type,
       "Cache-Control": "public, max-age=0, must-revalidate",
       ETag: `"d${page.etiquette}"`,
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
       ...(page.prive ? { "x-rendu-prive": "1" } : {}),
     },
   });
