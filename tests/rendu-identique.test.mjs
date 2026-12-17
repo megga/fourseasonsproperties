@@ -278,6 +278,100 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     cas(`cas piégé « ${v.nom} » : identique à Python et BeautifulSoup`, rendu === attendus[i]);
   });
 
+  // Les cartes de l'accueil (tâche 6) : pour chaque site et chaque langue, chaque <a class="mb-carte"…</a> de la
+  // référence, dans l'ordre, est celle que rend carte() depuis le résumé de l'annonce (resumeDe, ce que lira le
+  // worker), rangé par parPrix comme accueil() de scripts/myproperties-site-marbella.py.
+  const { carte, parPrix, rangsRecents } = await import("../templates/myproperties/rendu/carte.mjs");
+  const { resumeDe } = await import("../templates/myproperties/gestion/annonces-d1.mjs");
+  const recents = rangsRecents(objets.annonces, objets.masquees || []);
+  const cartesDe = (page) => page.match(/<a class="mb-carte"[^]*?<\/a>/g) || [];
+  for (const site of SITES) {
+    const destination = DESTINATION[site];
+    const reglages = DESTINATIONS[destination];
+    const principal = Boolean(reglages.principal);
+    const description = { lieu: principal ? "commune" : "quartier", chiffres: reglages.chiffres };
+    const grille = objets.annonces
+      .filter((a) => (a.photos || []).length > 0 && (principal ? !["marbella", "dubai"].includes(a.localite_slug) : a.localite_slug === destination && !a.prive))
+      .filter((a) => !a.prive)
+      .map((a) => ({ ...resumeDe(a), _recent: recents.get(a.slug) }));
+    for (const langue of ["fr", "en"]) {
+      const chemin = langue === "en" ? "en/index.html" : "index.html";
+      const attendues = cartesDe(fs.readFileSync(path.join(racine, site, chemin), "utf8"));
+      const rendues = parPrix(grille).map(([rang, a], place) => carte(a, langue, description, rang, place));
+      let egales = 0;
+      let ecart = null;
+      for (let i = 0; i < Math.max(attendues.length, rendues.length); i++) {
+        if (attendues[i] === rendues[i]) egales++;
+        else if (ecart === null) ecart = i;
+      }
+      if (ecart !== null) {
+        const a = attendues[ecart] || "";
+        const r = rendues[ecart] || "";
+        let j = 0;
+        while (j < a.length && a[j] === r[j]) j++;
+        console.error(`  écart ${site} ${chemin} : carte ${ecart + 1}, caractère ${j}`);
+        console.error(`    référence : ${a.slice(Math.max(0, j - 100), j + 100).replace(/\n/g, "\\n")}`);
+        console.error(`    rendu     : ${r.slice(Math.max(0, j - 100), j + 100).replace(/\n/g, "\\n")}`);
+      }
+      console.log(`${site} ${langue} : ${egales} cartes identiques sur ${attendues.length} (rendues : ${rendues.length})`);
+      cas(`${site} ${langue} : chaque carte de l'accueil, dans l'ordre, à l'octet près`,
+        egales === attendues.length && attendues.length === rendues.length && attendues.length > 0);
+    }
+  }
+
+  // Les cartes piégées que la donnée n'a pas (&, <, ", ', ’ dans le titre, le prix, le lieu, l'image ; chiffres pris
+  // aux chiffres clés ; traduction ; titre long) : carte() de Python, passée deux fois par BeautifulSoup comme le font
+  // accueil() puis scripts/myproperties-mise-en-ligne.py, contre carte().
+  const CARTE_PIEGE = {
+    slug: "piege-carte", titre: `A & B "C" <d> l’été 'x', un titre assez long`, prix: `EUR 1’250’000 & "plus"`, transaction: "vente",
+    categorie_slug: "villas", localite: `Commune <&> "c"`, carte: `piege "1" & 'x'.jpg`, photos: [["piege-01.jpg", "a"], ["piege-02.jpg", "b"]],
+    details: [["Chambres", "4 chambres et un bureau"], ["Salles de bains", "—"], ["Surface habitable", "1’046 m² (11’259 pi²)"],
+      ["Surface de la parcelle", "2 000 m²"], ["Quartier", `Q <1> & "2"`]],
+    cles: ["900 m²", "5", "3", "2 places"], ajoutee: "2026-12-01", _recent: 7,
+    en: { titre: "Short & <sweet>", prix: "EUR 1,250,000", details: ["4", "", "", ""], cles: ["", "", "", ""] },
+  };
+  const { carte: _image, ...sansImage } = CARTE_PIEGE;
+  const CARTE_CLES = { ...sansImage, slug: "piege-cles", prix: "Prix sur demande", transaction: "location",
+    details: [["Chambres", ""], ["Quartier", ""]], en: { titre: "" } };
+  const cartesPiegees = [
+    { destination: "marbella", annonce: CARTE_PIEGE, langue: "fr", rang: 3, place: 0 },
+    { destination: "marbella", annonce: CARTE_PIEGE, langue: "en", rang: 3, place: 2 },
+    { destination: "dubai", annonce: CARTE_CLES, langue: "fr", rang: 0, place: 4 },
+    { destination: "dubai", annonce: CARTE_CLES, langue: "en", rang: 1, place: 9 },
+    { destination: "suisse", annonce: CARTE_PIEGE, langue: "fr", rang: 12, place: 1 },
+    { destination: "suisse", annonce: CARTE_CLES, langue: "en", rang: 0, place: 3 },
+  ];
+  const pythonCartes = [
+    "import importlib.util, json, sys, tempfile",
+    "from bs4 import BeautifulSoup",
+    "sorties = []",
+    "for v in json.load(sys.stdin):",
+    "    sys.argv = [sys.argv[0], tempfile.gettempdir(), '--destination', v['destination'], '--hors-ligne']",
+    "    spec = importlib.util.spec_from_file_location('site_' + v['destination'], SCRIPT)",
+    "    SITE = importlib.util.module_from_spec(spec); spec.loader.exec_module(SITE)",
+    "    soup = BeautifulSoup('<html><head></head><body></body></html>', 'html.parser')",
+    "    soup.body.append(BeautifulSoup(SITE.carte(v['annonce'], v['langue'], v['rang'], v['place']), 'html.parser'))",
+    "    page = str(BeautifulSoup(str(soup), 'html.parser'))",
+    "    sorties.append(page[page.index('<a class=\"mb-carte\"'):page.rindex('</a>') + 4])",
+    "print(json.dumps(sorties, ensure_ascii=False))",
+  ].join("\n");
+  const attenduesPiegees = JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", `SCRIPT = ${JSON.stringify(path.join(RACINE, "scripts", "myproperties-site-marbella.py"))}\n${pythonCartes}`], {
+    encoding: "utf8", cwd: RACINE, env: { ...process.env, MAPBOX_TOKEN: "" }, input: JSON.stringify(cartesPiegees),
+  }));
+  cartesPiegees.forEach((v, i) => {
+    const reglages = DESTINATIONS[v.destination];
+    const description = { lieu: reglages.principal ? "commune" : "quartier", chiffres: reglages.chiffres };
+    const rendu = carte(resumeDe(v.annonce), v.langue, description, v.rang, v.place);
+    let j = 0;
+    while (j < rendu.length && rendu[j] === attenduesPiegees[i][j]) j++;
+    if (rendu !== attenduesPiegees[i]) {
+      console.error(`  écart carte piégée ${i + 1} au caractère ${j}`);
+      console.error(`    Python : ${attenduesPiegees[i].slice(Math.max(0, j - 100), j + 100).replace(/\n/g, "\\n")}`);
+      console.error(`    rendu  : ${rendu.slice(Math.max(0, j - 100), j + 100).replace(/\n/g, "\\n")}`);
+    }
+    cas(`carte piégée ${i + 1} (${v.destination} ${v.langue}) : identique à Python et BeautifulSoup`, rendu === attenduesPiegees[i]);
+  });
+
   console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
   for (const e of echecs) console.log(`  ÉCHEC : ${e}`);
   if (echecs.length) process.exit(1);

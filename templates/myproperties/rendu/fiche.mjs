@@ -50,7 +50,7 @@ const POINTS_EN = { nord: "north", sud: "south", est: "east", ouest: "west" };
 
 // La valeur d'une clé propre de l'objet, comme dict.get de Python : jamais celle du prototype
 // (« constructor », « toString »…).
-const propre = (objet, cle) => (objet && Object.hasOwn(objet, cle) ? objet[cle] : undefined);
+export const propre = (objet, cle) => (objet && Object.hasOwn(objet, cle) ? objet[cle] : undefined);
 
 // Les icônes telles que le script Python les écrit ; normaliseSvg les met à la forme de BeautifulSoup.
 const ICONES_PY = {
@@ -86,22 +86,22 @@ const CLES = {
 // ── Ce que fait Python, à l'identique ─────────────────────────────
 
 // Les blancs de str.isspace() et du \s de re (ni ﻿, que trim() de JavaScript retire).
-const BLANCS = "\\t\\n\\v\\f\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+export const BLANCS = "\\t\\n\\v\\f\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
 const BORDS = new RegExp(`^[${BLANCS}]+|[${BLANCS}]+$`, "gu");
-const strip = (s) => s.replace(BORDS, "");
+export const strip = (s) => s.replace(BORDS, "");
 
 // La valeur de vérité de Python : une liste ou un objet vides sont faux.
-function vrai(v) {
+export function vrai(v) {
   if (Array.isArray(v)) return v.length > 0;
   if (v && typeof v === "object") return Object.keys(v).length > 0;
   return Boolean(v);
 }
-const ou = (...valeurs) => {
+export const ou = (...valeurs) => {
   for (const v of valeurs.slice(0, -1)) if (vrai(v)) return v;
   return valeurs[valeurs.length - 1];
 };
 // Le nombre de caractères au sens de Python (points de code, pas unités UTF-16).
-const longueur = (s) => [...s].length;
+export const longueur = (s) => [...s].length;
 const formate = (gabarit, cle, valeur) => gabarit.split(`{${cle}}`).join(valeur);
 
 /** html.escape de Python : &, <, >, " et ' (→ &#x27;). */
@@ -111,7 +111,7 @@ export function echappe(texte) {
 }
 
 // Un texte tel que BeautifulSoup l'écrit : &, < et > seulement.
-const texte = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export const texte = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // Une valeur d'attribut telle que BeautifulSoup l'écrit, guillemets compris.
 function valeur(v) {
@@ -124,7 +124,7 @@ function valeur(v) {
 }
 
 // Une balise ouvrante, attributs triés. Une valeur null ou undefined : l'attribut manque.
-function balise(nom, attributs = {}, fermee = false) {
+export function balise(nom, attributs = {}, fermee = false) {
   const cles = Object.keys(attributs).filter((k) => attributs[k] !== null && attributs[k] !== undefined).sort();
   const liste = cles.map((k) => ` ${k}=${valeur(attributs[k])}`).join("");
   return `<${nom}${liste}${fermee ? "/" : ""}>`;
@@ -134,14 +134,14 @@ const img = (attributs) => balise("img", attributs, true);
 // Les textes faits seulement de blancs ASCII (espace, \n, \t, \f, \r) entre deux balises, comme
 // BeautifulSoup.endData : « \n » s'ils portent un saut de ligne, sinon une espace. Le contenu des <script> n'est
 // pas touché (jamais fait seulement de blancs ici). Un texte échappé n'a ni < ni > : seules les balises en ont.
-function resserre(html) {
+export function resserre(html) {
   return html.split(/(<script\b[^>]*>[^]*?<\/script>)/).map((morceau, i) => (i % 2
     ? morceau
     : morceau.replace(/>([ \n\t\f\r]+)</g, (_, b) => (b.includes("\n") ? ">\n<" : "> <")))).join("");
 }
 
 // Un fragment SVG simple (balises auto-fermées, valeurs sans entité) à la forme de BeautifulSoup.
-function normaliseSvg(source) {
+export function normaliseSvg(source) {
   return source.replace(/<([a-zA-Z]+)((?:\s+[\w:-]+="[^"]*")*)\s*\/>/g, (_, nom, attrs) => {
     const a = {};
     for (const [, k, v] of attrs.matchAll(/\s+([\w:-]+)="([^"]*)"/g)) a[k.toLowerCase()] = v;
