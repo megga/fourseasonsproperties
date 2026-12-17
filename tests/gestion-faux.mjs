@@ -14,7 +14,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { SCHEMA, chargerD1, lireD1, ecrireD1, assembler } from "../templates/myproperties/gestion/annonces-d1.mjs";
-import { CHEMIN_DONNEES, CHEMIN_R2, CHEMINS_D1, SITES, versJson } from "../templates/myproperties/gestion/depot.mjs";
+import { CHEMIN_DONNEES, CHEMIN_R2, CHEMINS_D1, ETAT_SHAS, SITES, versJson } from "../templates/myproperties/gestion/depot.mjs";
 
 const sha1 = (texte) => crypto.createHash("sha1").update(texte).digest("hex");
 
@@ -179,6 +179,8 @@ function sourceD1(git) {
     if (version() === avant) throw new Error("faux D1 : chargement incomplet");
   };
   charger(Object.fromEntries(CHEMINS_D1.map((c) => [c, git.fichiers[c]])));
+  // Comme après un import : la base connaît les shas des fichiers de Git (ceux de la fausse API).
+  base.sqlite.prepare("INSERT OR REPLACE INTO etat (cle, valeur) VALUES (?, ?)").run(ETAT_SHAS, JSON.stringify(Object.fromEntries(CHEMINS_D1.map((c) => [c, sha1(git.fichiers[c])]))));
 
   const texteD1 = (chemin) => {
     const lignes = (table) => base.sqlite.prepare(`SELECT donnee FROM ${table} ORDER BY rang`).all().map((l) => l.donnee);

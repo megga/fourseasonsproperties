@@ -46,7 +46,7 @@
 // Sans GESTION_COMPTES ni GESTION_SECRET, la gestion répond 503 : une
 // configuration incomplète ne doit jamais ouvrir la porte.
 
-import { CHEMIN_DONNEES, CHEMINS_D1, SITES, exporterVersGit, lire, modifierDepot, versJson } from "./depot.mjs";
+import { CHEMIN_DONNEES, CHEMINS_D1, SITES, exporterVersGit, lire, modifierDepot, noterImport, versJson } from "./depot.mjs";
 import { chargerD1, lireD1, preparer } from "./annonces-d1.mjs";
 import { actions, documentGestion, imageGestion, videoGestion } from "./actions.mjs";
 import { choix, genreDuFichier, trouverAnnonce } from "./annonces.mjs";
@@ -200,7 +200,11 @@ function configuration(env) {
   }
   const secret = env.GESTION_SECRET || "";
   if (!Array.isArray(comptes) || !comptes.length || secret.length < 32) return null;
-  const source = env.ANNONCES_SOURCE === "d1" ? "d1" : "git";
+  // Absente ou vide, « git » ou « d1 », rien d'autre : une valeur mal écrite (« D1 », une espace)
+  // ferme la porte plutôt que de lire Git en silence.
+  const valeur = env.ANNONCES_SOURCE ?? "";
+  if (!["", "git", "d1"].includes(valeur)) return null;
+  const source = valeur === "d1" ? "d1" : "git";
   // D1 demandé sans base liée : la porte reste fermée plutôt que de lire Git en silence.
   if (source === "d1" && !env.ANNONCES) return null;
   return {
@@ -368,9 +372,20 @@ async function api(request, env, config, session, github, attendre) {
       const { ok } = await exporterVersGit(config, github);
       return json({ ok }, ok ? 200 : 502);
     }
-    const { textes } = await lire({ ...config, source: "git" }, github, CHEMINS_D1);
+    // Une base qui a déjà reçu des enregistrements (le journal n'est jamais vidé) ne se recharge
+    // qu'avec sa version courante en confirmation : ?ecraser=<version>.
     await preparer(config.db);
+    const [journal, etat] = await config.db.batch([
+      config.db.prepare("SELECT COUNT(*) AS n FROM journal"),
+      config.db.prepare("SELECT valeur FROM etat WHERE cle = 'version'"),
+    ]);
+    const version = etat.results[0]?.valeur ?? "0";
+    if (journal.results[0].n > 0 && url.searchParams.get("ecraser") !== version) {
+      return json({ erreur: "Base déjà en service.", version }, 409);
+    }
+    const { textes, shas } = await lire({ ...config, source: "git" }, github, CHEMINS_D1);
     const { annonces } = await chargerD1(config.db, textes, config.sites);
+    await noterImport(config.db, shas);
     const relu = await lireD1(config.db, CHEMINS_D1);
     const different = CHEMINS_D1.find((c) => relu.textes[c] !== textes[c]);
     if (different) return json({ identique: false, erreur: `${different} diffère après l'import.`, chemin: different }, 500);

@@ -153,6 +153,32 @@ async function ecrireDansD1(config, etat, r) {
   }
 }
 
+// ---- La trace de la transition, dans la table `etat` de la base ----
+//
+//   export:shas     JSON {chemin: sha du blob Git}, un par chemin de CHEMINS_D1 : l'état de
+//                   Git que la base connaît. Rangé à l'import (les shas que rend `lire` en git)
+//                   et après chaque export réussi (ceux que rend `ecrire`). L'export refuse
+//                   d'écraser un fichier dont le sha a changé dans Git depuis.
+//   export:version  la version de la base portée par le dernier export réussi.
+//   export:echec    JSON {version, raison, chemin?} du dernier export échoué ; un export réussi
+//                   l'efface. raison : « conflit » (la branche a bougé à chaque essai),
+//                   « github » (une réponse en erreur), « fichier-change » (chemin : le fichier
+//                   changé dans Git), « sans-import » (aucun export:shas), « erreur » (une exception).
+export const ETAT_SHAS = "export:shas";
+export const ETAT_VERSION = "export:version";
+export const ETAT_ECHEC = "export:echec";
+
+const poserEtat = (db, cle, valeur) => db.prepare("INSERT OR REPLACE INTO etat (cle, valeur) VALUES (?, ?)").bind(cle, valeur);
+
+/** Range dans la base les shas Git d'un import. */
+export async function noterImport(db, shas) {
+  await db.batch([poserEtat(db, ETAT_SHAS, JSON.stringify(shas))]);
+}
+
+async function lireEtat(db, cle) {
+  return (await db.prepare("SELECT valeur FROM etat WHERE cle = ?").bind(cle).first())?.valeur ?? null;
+}
+
 /**
  * Commite dans Git l'état complet de D1 (les fichiers de CHEMINS_D1), message
  * « Export D1 (version <n>) ». Rend {ok}. Ne lève jamais : il part après la réponse.
@@ -162,26 +188,55 @@ async function ecrireDansD1(config, etat, r) {
  * peuvent donc pas finir sur l'état le plus ancien : celui qui a lu la base
  * plus tôt a lu une tête plus ancienne, et son commit est refusé (422) dès que
  * l'autre est passé. Il relit alors la tête, puis la base, trois fois au plus.
+ *
+ * Avant d'écrire, les shas des fichiers à la tête sont comparés à export:shas : un
+ * fichier changé dans Git depuis l'import ou le dernier export n'est jamais écrasé.
+ * Un écart pendant que la branche bouge (un autre export vient de passer) compte comme
+ * un conflit et se rejoue ; un écart sur une tête qui ne bouge pas est un refus.
  */
 export async function exporterVersGit(config, github) {
   // Hors de D1, la base n'est pas la référence : l'exporter effacerait de Git ce qui y a été enregistré depuis.
   if (config.source !== "d1") return { ok: false };
+  const db = config.db;
+  const branche = () => github(config, "GET", `git/ref/heads/${encodeURIComponent(config.branche)}`);
   let version = "?";
+  let echec = { raison: "erreur" };
   let cause = "";
   try {
     for (let essai = 0; essai < ESSAIS; essai++) {
-      const ref = await github(config, "GET", `git/ref/heads/${encodeURIComponent(config.branche)}`);
-      if (!ref.ok) break;
-      const { tete, textes } = await lireD1(config.db, CHEMINS_D1);
+      const ref = await branche();
+      if (!ref.ok) { echec = { raison: "github" }; break; }
+      const teteGit = ref.corps.object.sha;
+      const dossier = await github(config, "GET", `contents/config?ref=${teteGit}`);
+      if (!dossier.ok || !Array.isArray(dossier.corps)) { echec = { raison: "github" }; break; }
+      const aLaTete = Object.fromEntries(dossier.corps.map((f) => [f.path, f.sha]));
+      const { tete, textes } = await lireD1(db, CHEMINS_D1);
       version = tete.slice(1);
-      const e = await ecrire(config, github, { tete: ref.corps.object.sha, fichiers: textes, message: `Export D1 (version ${version})` });
-      if (e.ok) return { ok: true };
+      const ranges = JSON.parse((await lireEtat(db, ETAT_SHAS)) ?? "null");
+      if (!ranges) { echec = { raison: "sans-import" }; break; }
+      const change = CHEMINS_D1.find((c) => aLaTete[c] !== ranges[c]);
+      if (change) {
+        const encore = await branche();
+        if (encore.ok && encore.corps.object.sha !== teteGit) { echec = { raison: "conflit" }; continue; }
+        echec = { raison: "fichier-change", chemin: change };
+        break;
+      }
+      const e = await ecrire(config, github, { tete: teteGit, fichiers: textes, message: `Export D1 (version ${version})` });
+      if (e.ok) {
+        await db.batch([poserEtat(db, ETAT_SHAS, JSON.stringify(e.shas)), poserEtat(db, ETAT_VERSION, version), db.prepare("DELETE FROM etat WHERE cle = ?").bind(ETAT_ECHEC)]);
+        return { ok: true };
+      }
+      echec = { raison: e.conflit ? "conflit" : "github" };
       if (!e.conflit) break;
     }
   } catch (e) {
+    echec = { raison: "erreur" };
     cause = ` : ${e?.message ?? e}`;
   }
-  console.error(`Export D1 vers Git échoué (version ${version})${cause}`);
+  console.error(`Export D1 vers Git échoué (version ${version}, ${echec.raison}${echec.chemin ? `, ${echec.chemin}` : ""})${cause}`);
+  try {
+    await db.batch([poserEtat(db, ETAT_ECHEC, JSON.stringify({ version, ...echec }))]);
+  } catch {}
   return { ok: false };
 }
 

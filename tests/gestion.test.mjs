@@ -447,7 +447,7 @@ if (SOURCE === "git") {
 // ── D1 ─────────────────────────────────────────────────────────
 if (SOURCE === "d1") {
   console.log("\n— D1 —");
-  const { lire, modifierDepot, exporterVersGit, versJson, CHEMIN_DONNEES, CHEMINS_D1, SITES } = await import(pathToFileURL(path.join(SITE, "gestion", "depot.mjs")));
+  const { lire, modifierDepot, exporterVersGit, versJson, CHEMIN_DONNEES, CHEMINS_D1, SITES, ETAT_ECHEC, ETAT_VERSION } = await import(pathToFileURL(path.join(SITE, "gestion", "depot.mjs")));
   const { lireD1 } = await import(pathToFileURL(path.join(SITE, "gestion", "annonces-d1.mjs")));
   const { fauxD1, BIEN_ESSAI } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
   // Ce qui part après la réponse (l'export vers Git) : gardé, pour que le test l'attende.
@@ -462,6 +462,9 @@ if (SOURCE === "d1") {
     const rep = await fetch(`https://api.github.com/repos/megga/fourseasonsproperties/${chemin}`, { method: methode, body: corps ? JSON.stringify(corps) : undefined });
     return { ok: rep.ok, status: rep.status, corps: await rep.json() };
   };
+  const etatDe = async (cle) => (await gh.db.prepare("SELECT valeur FROM etat WHERE cle = ?").bind(cle).first())?.valeur ?? null;
+  // La base entière, version comprise : pour dire qu'un refus n'a rien écrit.
+  const instantane = async () => { const l = await lireD1(gh.db, CHEMINS_D1); return JSON.stringify([l.tete, l.textes]); };
   const annonceD1 = (slug = deLea.slug) => gh.donnees().annonces.find((a) => a.slug === slug);
 
   // L'import, comme à la bascule : la gestion lit encore Git, la base est liée.
@@ -520,6 +523,59 @@ if (SOURCE === "d1") {
       && Object.keys(gitAvant).length === Object.keys(gh.git.fichiers).length && Object.keys(gitAvant).every((c) => gh.git.fichiers[c] === gitAvant[c]));
   }
 
+  // ANNONCES_SOURCE : absente, vide, « git » ou « d1 », rien d'autre
+  {
+    gh = fauxGithub();
+    const statut = async (valeur) => (await worker.fetch(req("/api/gestion/donnees", { headers: { Cookie: lea.cookie } }), env({ ANNONCES_SOURCE: valeur }))).status;
+    cas("ANNONCES_SOURCE « D1 » ou « d1 » suivi d'une espace : 503 ; vide : la gestion répond",
+      (await statut("D1")) === 503 && (await statut("d1 ")) === 503 && (await statut("dl")) === 503 && (await statut("")) === 200);
+  }
+
+  // Le réimport d'une base en service : seulement avec sa version courante
+  {
+    gh = fauxGithub();
+    d = await donnees(lea.cookie);
+    await enregistrer(lea.cookie, d.sha, { titre: "Déjà en service" });
+    const version = (await lireD1(gh.db, [CHEMIN_DONNEES])).tete.slice(1);
+    const avant = await instantane();
+    r = await poster("/api/gestion/annonces/importer", greg.cookie, enGit());
+    const sansConfirmation = r.status === 409 && (await r.json()).version === version && (await instantane()) === avant;
+    r = await poster("/api/gestion/annonces/importer?ecraser=" + (Number(version) - 1), greg.cookie, enGit());
+    const fausse = r.status === 409 && (await instantane()) === avant;
+    cas("une base qui a un journal : sans confirmation, ou avec une autre version, 409 et la base à l'octet près, version comprise",
+      sansConfirmation && fausse && annonceD1().titre === "Déjà en service");
+    r = await poster("/api/gestion/annonces/importer?ecraser=" + version, greg.cookie, enGit());
+    cas("avec la version courante en confirmation, l'import passe et rend Git",
+      r.status === 200 && (await r.json()).identique === true && annonceD1().titre === deLea.titre);
+  }
+
+  // Un fichier changé dans Git depuis l'import : l'export ne l'écrase pas
+  {
+    gh = fauxGithub();
+    r = await poster("/api/gestion/annonces/importer", greg.cookie, enGit());
+    const importe = r.status === 200;
+    const chassis = "config/myproperties-chassis.json";
+    gh.git.poser(chassis, gh.git.fichiers[chassis] + "\n");
+    const gitAvant = { ...gh.git.fichiers };
+    d = await donnees(lea.cookie);
+    const ctx = fond();
+    const notes = [];
+    const erreurOrigine = console.error;
+    console.error = (...m) => notes.push(m.join(" "));
+    try {
+      r = await enregistrer(lea.cookie, d.sha, { titre: "Écrit malgré Git" }, env({ ANNONCES_EXPORT_GIT: "1" }), ctx);
+      const [export_] = await Promise.all(ctx.promesses);
+      const echec = JSON.parse((await etatDe(ETAT_ECHEC)) ?? "{}");
+      cas("un fichier changé dans Git depuis l'import : aucun commit, Git intact, l'échec noté avec son chemin, l'annonce écrite dans D1",
+        importe && r.status === 200 && export_.ok === false && gh.git.commits.length === 0
+        && Object.keys(gitAvant).every((c) => gh.git.fichiers[c] === gitAvant[c])
+        && echec.raison === "fichier-change" && echec.chemin === chassis && notes.some((n) => n.includes(chassis))
+        && annonceD1().titre === "Écrit malgré Git");
+    } finally {
+      console.error = erreurOrigine;
+    }
+  }
+
   // Le sha et l'attendu
   gh = fauxGithub();
   d = await donnees(lea.cookie);
@@ -572,6 +628,14 @@ if (SOURCE === "d1") {
     cas("une branche qui ne cesse de bouger : l'export échoue, l'écriture D1 reste, l'échec est noté avec sa version",
       r.status === 200 && export_.ok === false && gh.git.commits.length === 0 && annonceD1().titre === "Écrit, pas exporté"
       && notes.some((n) => n.includes(`version ${sha.slice(1)}`)));
+    const echec = JSON.parse((await etatDe(ETAT_ECHEC)) ?? "{}");
+    cas("l'échec laisse sa trace dans etat : la version, la raison",
+      echec.version === sha.slice(1) && echec.raison === "conflit" && !("chemin" in echec) && (await etatDe(ETAT_VERSION)) === null);
+    // La branche a déjà refusé trois fois sur cinq : l'export à la demande passe au troisième essai.
+    r = await poster("/api/gestion/export", greg.cookie);
+    cas("un export réussi ensuite range la version exportée et efface l'échec",
+      r.status === 200 && (await r.json()).ok === true && (await etatDe(ETAT_ECHEC)) === null && (await etatDe(ETAT_VERSION)) === sha.slice(1)
+      && gh.git.commits.length === 1);
   } finally {
     console.error = erreurOrigine;
   }
