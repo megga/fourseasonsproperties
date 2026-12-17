@@ -15,6 +15,53 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 const { siteDeTest, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 const SITE = siteDeTest(path.join(RACINE, "templates", "myproperties"));
+
+// ── Le rendu depuis D1 (tâche 10) ───────────────────────────────
+// RENDU=d1 rejoue tout le fichier sur des pages fabriquées depuis D1 : chaque copie du worker reçoit le SiteRendu de
+// son site (à la place de siteRenduDe, qui rend null jusqu'à la tâche 11) et chaque environnement un faux D1 chargé
+// de la donnée des tests. Les portes doivent répondre pareil.
+const RENDU_D1 = process.env.RENDU === "d1";
+// DESTINATIONS et VILLE_LOGO de scripts/myproperties-site-marbella.py, recopiés pour l'essai (ni Python ni référence).
+const REGLAGES = {
+  DESTINATIONS: {
+    marbella: { domaine: "fspmarbella.com", devise: "EUR", phrase: "Where Spanish Elegance Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "ter"], accroche: true,
+      bienvenue: { video: "marbella-bienvenue-1080.mp4", video_mobile: "marbella-bienvenue-720.mp4", affiche: "marbella-villa-sienna-01.jpg" }, apercu: "apercu-marbella.jpg",
+      titre: { fr: "Marbella - Four Seasons Properties", en: "Marbella - Four Seasons Properties" }, h1: { fr: "Les biens de Marbella", en: "Properties in Marbella" } },
+    suisse: { domaine: "fspgeneva.com", devise: "CHF", phrase: "Where Swiss Elegance Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "ter"], accroche: true,
+      apercu: "apercu-geneve.jpg", titre: null, h1: { fr: "Nos biens", en: "Our properties" }, principal: true },
+  },
+  VILLE_LOGO: { marbella: "marbella", suisse: "geneve" },
+};
+const SITE_RENDU_NUL = "function siteRenduDe(env) {\n  return null;\n}";
+const SITE_RENDU_POSE = /^const SITE_RENDU_ESSAI = .*;$/m;
+/** Le texte du worker, avec le SiteRendu du site `cle` à la place de siteRenduDe() (ou à la place du précédent). */
+function avecSiteRendu(texte, cle) {
+  if (!RENDU_D1) return texte;
+  const taux = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-taux.json"), "utf8"));
+  const pose = `const SITE_RENDU_ESSAI = ${JSON.stringify(siteRendu(cle, { taux, empreintes: empreintesDuModele() }, REGLAGES))};`;
+  if (SITE_RENDU_POSE.test(texte)) return texte.replace(SITE_RENDU_POSE, () => pose);
+  if (!texte.includes(SITE_RENDU_NUL)) throw new Error("siteRenduDe introuvable dans _worker.js");
+  return texte.replace(SITE_RENDU_NUL, () => `${pose}\nfunction siteRenduDe(env) {\n  return SITE_RENDU_ESSAI;\n}`);
+}
+// Le faux D1 de la donnée des tests (donneesDeTest), celle de fauxGithub.
+const { siteRendu, empreintesDuModele } = await import(pathToFileURL(path.join(ICI, "rendu-identique.test.mjs")));
+const { fauxD1, donneesDeTest, BIEN_ESSAI } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { chargerD1, preparer } = await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "annonces-d1.mjs")));
+const { CHEMIN_DONNEES, SITES } = await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "depot.mjs")));
+const ANNONCES_D1 = RENDU_D1 ? await fauxD1() : null;
+if (RENDU_D1) {
+  await preparer(ANNONCES_D1);
+  // Le bien d'essai avec les photos que lui donne BIENS_PROTEGES dans la copie d'essai : en D1, ce sont elles que la
+  // porte des mandats protège.
+  const d = JSON.parse(donneesDeTest(RACINE));
+  const essai = d.annonces.find((a) => a.slug === BIEN_ESSAI.slug);
+  essai.photos = BIEN_ESSAI.photos.filter((p) => !p.endsWith("-card.jpg")).map((p) => [p.slice("/images/".length), ""]);
+  essai.en.photos = essai.photos.map(([, l]) => l);
+  essai.carte = BIEN_ESSAI.photos.find((p) => p.endsWith("-card.jpg")).slice("/images/".length);
+  await chargerD1(ANNONCES_D1, { [CHEMIN_DONNEES]: JSON.stringify(d, null, 2) + "\n" }, SITES);
+}
+const RENDU = RENDU_D1 ? { RENDU: "d1", ANNONCES: ANNONCES_D1 } : {};
+fs.writeFileSync(path.join(SITE, "_worker.js"), avecSiteRendu(fs.readFileSync(path.join(SITE, "_worker.js"), "utf8"), "geneve"));
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
@@ -53,7 +100,7 @@ function assets(requete) {
 const env = () => ({
   GESTION_COMPTES: JSON.stringify(COMPTES), GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton",
   GESTION_ALIX_CLE: CLE_ALIX, GESTION_ALIX_COMPTES: "gl@fourseasonsgroup.ch", MYPROPERTIES_ACCES: "preversion",
-  PHOTOS: R2, ASSETS: { fetch: assets },
+  PHOTOS: R2, ASSETS: { fetch: assets }, ...RENDU,
 });
 
 let reussis = 0;
@@ -63,6 +110,9 @@ function cas(nom, ok) {
   else echecs.push(nom);
   console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
 }
+// La fiche elle-même, et non la page du mot de passe : « FICHE <chemin> » des pages d'essai ; avec RENDU=d1, la fiche
+// fabriquée depuis D1, qui porte son adresse canonique.
+const ficheServie = (r, slug) => (RENDU_D1 ? r.status === 200 && r.texte.includes(`/property/${slug}" rel="canonical"`) : r.texte.startsWith("FICHE"));
 const biscuit = (r) => (r.headers.get("Set-Cookie") || "").split(";")[0];
 
 async function appel(base, w, e, chemin, { methode = "GET", cookie = "", formulaire } = {}) {
@@ -141,7 +191,7 @@ const bon = await site("/__acces", { methode: "POST", formulaire: { pass: MDP_UN
 const cookie = biscuit(bon.r);
 cas("le sien l'ouvre : un cookie pour ce bien seulement", bon.status === 303 && cookie.startsWith(`mp_bien_${UN}=`) && !cookie.includes(MDP_UN));
 cas("la fiche s'ouvre, en français comme en anglais",
-  (await site(`/property/${UN}`, { cookie })).texte.startsWith("FICHE") && (await site(`/en/property/${UN}`, { cookie })).texte.startsWith("FICHE"));
+  ficheServie(await site(`/property/${UN}`, { cookie }), UN) && ficheServie(await site(`/en/property/${UN}`, { cookie }), UN));
 cas("…et ses documents", (await site(`/documents/${DOC_UN}`, { cookie })).status === 200);
 cas("pas ceux d'un autre bien", (await site(`/documents/${DEUX}-plan-cd34.pdf`, { cookie })).status === 401);
 cas("l'autre bien reste fermé", (await site(`/property/${DEUX}`, { cookie })).status === 401);
@@ -169,7 +219,7 @@ console.log("\nGenève fermé par sa porte");
 await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
 oublierAcces();
 cas("sans rien, la grille demande le mot de passe du site", (await site("/")).status === 401);
-cas("la fiche ouverte passe avant la porte, comme un mandat hors marché", (await site(`/property/${UN}`, { cookie })).texte.startsWith("FICHE"));
+cas("la fiche ouverte passe avant la porte, comme un mandat hors marché", ficheServie(await site(`/property/${UN}`, { cookie }), UN));
 cas("ses photos aussi", (await site(`/images/${PHOTO_UN}`, { cookie })).status === 200);
 cas("sans cookie, une photo reste derrière la porte", (await site(`/images/${PHOTO_UN}`)).status === 401);
 cas("ses vidéos aussi", (await site(`/videos/${UN}-video-1a2b3c.mp4`, { cookie })).status === 200);
@@ -215,12 +265,13 @@ fs.mkdirSync(path.join(dossier, "gestion"));
 for (const m of fs.readdirSync(path.join(SITE, "gestion")).filter((f) => f.endsWith(".mjs"))) {
   fs.copyFileSync(path.join(SITE, "gestion", m), path.join(dossier, "gestion", m));
 }
-fs.writeFileSync(path.join(dossier, "_worker.js"), fs.readFileSync(path.join(SITE, "_worker.js"), "utf8")
+fs.cpSync(path.join(SITE, "rendu"), path.join(dossier, "rendu"), { recursive: true });
+fs.writeFileSync(path.join(dossier, "_worker.js"), avecSiteRendu(fs.readFileSync(path.join(SITE, "_worker.js"), "utf8"), "marbella")
   .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
   .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
   .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";'));
 const marbella = (await import(pathToFileURL(path.join(dossier, "_worker.js")))).default;
-const envMb = { PHOTOS: R2, ASSETS: { fetch: assets } };
+const envMb = { PHOTOS: R2, ASSETS: { fetch: assets }, ...RENDU };
 const mb = (chemin, o) => appel("https://fspmarbella.com", marbella, envMb, chemin, o);
 cas("Marbella libre tant que Greg ne l'a pas verrouillé", (await mb(`/property/${MB}`)).status === 200);
 cas("Alix verrouille Marbella d'un clic", (await gestion("/api/gestion/acces/verrou/marbella", { methode: "PUT", entetes: alix, corps: { actif: true } })).status === 200);
@@ -230,7 +281,7 @@ oublierAcces();
 const MDP_MB = (await gestion(`/api/gestion/annonces/${MB}/acces`, { entetes: alix })).corps.verrou.motDePasse;
 cas("la fiche de Marbella demande son mot de passe", (await mb(`/property/${MB}`)).status === 401);
 const cookieMb = biscuit((await mb("/__acces", { methode: "POST", formulaire: { pass: MDP_MB, path: `/property/${MB}` } })).r);
-cas("le bon l'ouvre, vérifié par son empreinte", (await mb(`/property/${MB}`, { cookie: cookieMb })).texte.startsWith("FICHE"));
+cas("le bon l'ouvre, vérifié par son empreinte", ficheServie(await mb(`/property/${MB}`, { cookie: cookieMb }), MB));
 cas("Genève reste verrouillé à part", (await site(`/property/${DEUX}`)).status === 401);
 
 console.log("\ndéverrouiller");

@@ -88,7 +88,8 @@ function borne(promesse, ms) {
   return Promise.race([promesse, delai]).finally(() => clearTimeout(minuteur));
 }
 
-// La page d'une version, fabriquée depuis D1 : {corps, type}, ou null pour une fiche qui n'est pas du site.
+// La page d'une version, fabriquée depuis D1 : {corps, type, prive}, ou null pour une fiche qui n'est pas du site.
+// prive : la fiche d'un mandat hors marché, qui n'a jamais de dernière copie.
 async function fabriquer(route, db, site, version, env, habillages) {
   if (route.genre === "plan") {
     const { annonces } = await resumesDuSite(db, site, version);
@@ -99,7 +100,7 @@ async function fabriquer(route, db, site, version, env, habillages) {
   if (route.genre === "fiche") {
     const [annonce, taux] = await Promise.all([annonceDuSite(db, site, route.slug), tauxDe(db, version)]);
     if (!annonce || biensDuSite([annonce], site).length === 0) return null;
-    return { corps: pageFiche(habillage, annonce, route.langue, siteAvec(site, env, taux)), type: HTML };
+    return { corps: pageFiche(habillage, annonce, route.langue, siteAvec(site, env, taux)), type: HTML, prive: !!annonce.prive };
   }
   const [{ annonces }, rangs, taux] = await Promise.all([resumesDuSite(db, site, version), rangsRecentsDe(db, version), tauxDe(db, version)]);
   const grille = avecRecents(biensDuSite(annonces, site), rangs);
@@ -123,6 +124,7 @@ function copie(page) {
       "Cache-Control": "public, max-age=86400",
       "x-rendu-version": page.etiquette,
       "x-rendu-fabrique": String(page.fabrique),
+      ...(page.prive ? { "x-rendu-prive": "1" } : {}),
     },
   });
 }
@@ -136,17 +138,23 @@ async function relire(cache, cle) {
     const etiquette = r.headers.get("x-rendu-version");
     const fabrique = Number(r.headers.get("x-rendu-fabrique"));
     if (!etiquette || !/^\d+-[0-9a-f]+$/.test(etiquette) || !Number.isFinite(fabrique)) return null;
-    return { corps: await r.text(), type: r.headers.get("Content-Type") || HTML, etiquette, fabrique };
+    return { corps: await r.text(), type: r.headers.get("Content-Type") || HTML, etiquette, fabrique, prive: r.headers.get("x-rendu-prive") === "1" };
   } catch (e) {
     console.error("rendu : cache illisible", e?.message);
     return null;
   }
 }
 
-// Range une page sous chaque clé ; un cache qui refuse n'empêche pas de servir.
-async function ranger(cache, cles, page) {
+// Range une page sous chaque clé ; un cache qui refuse n'empêche pas de servir. La fiche d'un mandat hors marché
+// n'est rangée que sous sa clé versionnée, et ses dernières copies sont effacées : une panne de D1 ne la sert
+// jamais sans sa porte.
+async function ranger(cache, cles, page, derniersDeLaFiche = []) {
   if (!cache) return;
   try {
+    if (page.prive) {
+      await Promise.all([cache.put(cles[0], copie(page)), ...derniersDeLaFiche.map((c) => cache.delete(c))]);
+      return;
+    }
     await Promise.all(cles.map((cle) => cache.put(cle, copie(page))));
   } catch (e) {
     console.error("rendu : cache refusé", e?.message);
@@ -180,7 +188,7 @@ export async function servirPage(request, env, url, site, { cache = globalThis.c
     const cle = `${base}${etiquette}${url.pathname}`;
     const enCache = await relire(cache, cle);
     if (enCache && enCache.etiquette === etiquette) {
-      if (horloge() - enCache.fabrique > RAFRAICHIR) await ranger(cache, [cle, dernier], { ...enCache, fabrique: horloge() });
+      if (horloge() - enCache.fabrique > RAFRAICHIR) await ranger(cache, [cle, dernier], { ...enCache, fabrique: horloge() }, derniersDeLaFiche);
       return reponse(enCache, enTete);
     }
     const fabriquee = await borne(fabriquer(route, db, site, version, env, habillages), delai);
@@ -193,7 +201,7 @@ export async function servirPage(request, env, url, site, { cache = globalThis.c
       return new Response(null, { status: 404, headers: { "x-rendu": "absent", "Cache-Control": "no-store" } });
     }
     page = { ...fabriquee, etiquette, fabrique: horloge() };
-    await ranger(cache, [cle, dernier], page);
+    await ranger(cache, [cle, dernier], page, derniersDeLaFiche);
   } catch (e) {
     console.error("rendu : D1 indisponible", e?.message);
     const copieGardee = await relire(cache, dernier);
