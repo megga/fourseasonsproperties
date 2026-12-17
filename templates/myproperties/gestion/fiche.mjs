@@ -96,13 +96,18 @@ export function ficheDe(annonce, { langue = "fr", chassis = {}, communes = {}, c
 // photos s'y rangent ; adresse, chiffres, prix, mention de confidentialité et contact se relisent toujours de
 // l'annonce. Une fiche jamais enregistrée se recompose depuis l'annonce, comme avant. Le champ ne sert qu'à la
 // gestion : aucune page des sites ne le lit (scripts/myproperties-*.py prennent leurs champs un à un).
+//
+// L'éditeur de Greg (étape 5, 17.12.2026) y ajoute trois marques, posées par gestion/actions.mjs : `langueTexte`
+// ("fr" | "en"), la langue d'une fiche née par « Nouvelle fiche » ; `alix: true`, la fiche née d'une écriture d'Alix,
+// jamais effacé par Greg ; `supprimee`, la fiche d'avant sa suppression (null si elle n'en avait pas), que « remettre »
+// rétablit telle quelle. Une fiche supprimée ne porte plus fr ni en.
 
 export const CHAMPS_FICHE = ["titre", "accroche", "description", "details", "equipements", "photos"];
 // Les blocs d'un seul mot de la description d'une fiche (étape 3 du plan de la fiche PDF, validée par Julien le
 // 16.12.2026) : ["saut"], un saut de page à cet endroit ; ["details"] et ["equipements"], l'endroit du tableau des
 // détails et des équipements, une fois chacun (absents : après le texte, dans cet ordre). Le compositeur du socle les
 // dessine (fiche/src/typst) ; la page des biens ne lit jamais la fiche.
-const MARQUES = ["saut", "details", "equipements"];
+export const MARQUES = ["saut", "details", "equipements"];
 // Les plafonds du compositeur de la fiche (socle MEGGA) : au-delà, il refuse de la composer. CARACTERES_FICHE et
 // MOT_FICHE comme CARACTERES_MAX et MOT_MAX de fiche/src/typst/commun.mjs (tropDeTexte), comptés sur la fiche telle
 // qu'elle se lit, adresse, mention de confidentialité, chiffres et prix compris ; le contact n'y entre pas, il vient du
@@ -112,23 +117,50 @@ export const MOT_FICHE = 200;
 export const ELEMENTS_FICHE = 400;
 
 /** La fiche telle qu'elle se lit : celle de l'annonce (`base`, ficheDe), et par-dessus les champs rangés s'il y en a.
- *  Les photos rangées encore dans l'annonce gardent leur ordre ; suivent celles ajoutées à l'annonce depuis
- *  l'enregistrement, dans l'ordre de l'annonce. `photosAnnonce`, rangé par le serveur à côté des six champs, dit
- *  lesquelles l'annonce avait alors : une photo retirée de la fiche ne revient pas. Il ne sort jamais de la gestion. */
+ *  Un champ absent de la fiche rangée suit l'annonce (règle 1 de l'étape 5, 17.12.2026 : le PUT ne range pas un champ
+ *  égal à ce que l'annonce donne ; les fiches rangées avant portent les six). Les photos rangées encore dans l'annonce
+ *  gardent leur ordre ; suivent celles ajoutées à l'annonce depuis l'enregistrement, dans l'ordre de l'annonce.
+ *  `photosAnnonce`, rangé par le serveur à côté des photos, dit lesquelles l'annonce avait alors : une photo retirée de
+ *  la fiche ne revient pas. Il ne sort jamais de la gestion. */
 export function ficheLue(base, rangee) {
   if (!rangee) return base;
-  const actuelles = base.photos;
-  const connues = rangee.photosAnnonce || [];
-  const gardees = rangee.photos.filter((p) => actuelles.includes(p));
-  return {
-    ...base,
-    titre: rangee.titre,
-    accroche: rangee.accroche,
-    description: rangee.description,
-    details: rangee.details,
-    equipements: rangee.equipements,
-    photos: [...gardees, ...actuelles.filter((p) => !gardees.includes(p) && !connues.includes(p))],
-  };
+  const lue = { ...base };
+  for (const c of ["titre", "accroche", "description", "details", "equipements"]) if (c in rangee) lue[c] = rangee[c];
+  if (Array.isArray(rangee.photos)) {
+    const actuelles = base.photos;
+    const connues = rangee.photosAnnonce || [];
+    const gardees = rangee.photos.filter((p) => actuelles.includes(p));
+    lue.photos = [...gardees, ...actuelles.filter((p) => !gardees.includes(p) && !connues.includes(p))];
+  }
+  return lue;
+}
+
+/** Les puces consécutives en une seule liste (règle 3 de l'étape 5) : deux ["liste", …] qui se suivent n'en font qu'une ;
+ *  un paragraphe, un intertitre, un saut ou la place d'un tableau coupe la liste. Le reste ne bouge pas. */
+export function listesJointes(description) {
+  const sortie = [];
+  for (const b of description || []) {
+    const avant = sortie.at(-1);
+    if (Array.isArray(b) && b[0] === "liste" && Array.isArray(avant) && avant[0] === "liste") sortie[sortie.length - 1] = ["liste", [...avant[1], ...b[1]]];
+    else sortie.push(Array.isArray(b) && b[0] === "liste" ? ["liste", [...b[1]]] : b);
+  }
+  return sortie;
+}
+
+/** La fiche à ranger (règle 1 de l'étape 5) : seuls les champs que l'éditeur a changés par rapport à l'annonce (`base`,
+ *  ficheDe dans la même langue). Un champ égal à l'annonce n'est pas rangé : il la suit. Les photos rangées emportent
+ *  `photosAnnonce`, les photos de l'annonce à cet instant. Une fiche toute égale à l'annonce se range vide : {}. */
+export function ficheARanger(fiche, base) {
+  const meme = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const rangee = {};
+  if (fiche.titre !== base.titre) rangee.titre = fiche.titre;
+  if (fiche.accroche !== base.accroche) rangee.accroche = fiche.accroche;
+  const description = listesJointes(fiche.description);
+  if (!meme(description, listesJointes(base.description))) rangee.description = description;
+  if (!meme(fiche.details, base.details)) rangee.details = fiche.details;
+  if (!meme(fiche.equipements, base.equipements)) rangee.equipements = fiche.equipements;
+  if (!meme(fiche.photos, base.photos)) Object.assign(rangee, { photos: fiche.photos, photosAnnonce: base.photos });
+  return rangee;
 }
 
 const texte = (v) => typeof v === "string";

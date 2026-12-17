@@ -58728,8 +58728,17 @@
             "auto",
             "main"
           ]
-        }
-      }
+        },
+        "videos": [
+          "1 Gevray"
+        ]
+      },
+      "videos": [
+        [
+          "geneve-appartement-contemporain-en-double-hauteur-au-coeur-de-geneve-video-86a190.mov",
+          "1 Gevray"
+        ]
+      ]
     },
     {
       "slug": "collonge-bellerive-maison-familiale-avec-jardin-pres-du-lac-leman",

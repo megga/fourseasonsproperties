@@ -103,8 +103,8 @@ export async function gestion(request, env, { github = appelGithub, attendre } =
   else attendre = () => {};
 
   // Les polices, la page de connexion et de quoi poser la gestion sur l'écran d'accueil (icônes, manifeste) se servent
-  // sans session : le téléphone les lit avant toute connexion.
-  if (chemin.startsWith(PREFIXE_GESTION + "/polices/") || chemin.startsWith(PREFIXE_GESTION + "/icones/") || chemin === PREFIXE_GESTION + "/manifest.webmanifest") {
+  // sans session : le téléphone les lit avant toute connexion. motion-mini.js fait flotter les bulles de la connexion.
+  if (chemin.startsWith(PREFIXE_GESTION + "/polices/") || chemin.startsWith(PREFIXE_GESTION + "/icones/") || chemin === PREFIXE_GESTION + "/manifest.webmanifest" || chemin === PREFIXE_GESTION + "/motion-mini.js") {
     return env.ASSETS.fetch(request);
   }
   if (chemin === PREFIXE_GESTION + "/connexion") {
@@ -173,7 +173,11 @@ export async function gestion(request, env, { github = appelGithub, attendre } =
   if (chemin === PREFIXE_GESTION) {
     return new Response(null, { status: 308, headers: { Location: PREFIXE_GESTION + "/" } });
   }
-  return prolonger(pagePrivee(await env.ASSETS.fetch(request)), session, config);
+  const page = pagePrivee(await env.ASSETS.fetch(request));
+  // Les scripts et styles de app/ se gardent, mais le navigateur redemande s'ils ont changé (un 304 sans
+  // corps sinon) : environ 250 Ko de moins à chaque ouverture (audit du 17.12.2026). Les pages, jamais.
+  if (chemin.startsWith(PREFIXE_GESTION + "/app/")) page.headers.set("Cache-Control", "private, no-cache");
+  return prolonger(page, session, config);
 }
 
 /** Le cookie d'une session ouverte : valable DUREE_SESSION secondes (DUREE_SANS_FIN pour Greg). */

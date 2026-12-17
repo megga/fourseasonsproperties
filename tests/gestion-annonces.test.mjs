@@ -831,6 +831,7 @@ console.log("\n— fiche enregistrée —");
     && r.corps.sha === (await lireFiche()).corps.sha);
   cas("le commit dit quelle fiche, qui et par où", gh.commits[0].author.name === "Grégory Lyonnet"
     && /^Fiche française de l'annonce cologny-demeure-de-prestige-vue-lac enregistrée par Alix \(WhatsApp\)$/.test(gh.commits[0].message));
+  // Écrite d'abord par Alix, sur un bien du site : pas d'alix (il ne se pose qu'à la création, décision du 17.12.2026).
   cas("seule la fiche française est rangée, sous fiche.fr, avec les photos de l'annonce du moment ; la description et tout le reste de l'annonce sont intacts",
     JSON.stringify(apres.fiche) === JSON.stringify({ fr: { ...neuve, photosAnnonce: PIECES } }) && sansFiche(apres) === sansFiche(avant)
     && JSON.stringify(apres.description) === JSON.stringify(avant.description));
@@ -932,6 +933,314 @@ console.log("\n— PDF à télécharger —");
     cas("une réponse qui n'est pas un PDF est refusée", (await pdf("")).status === 502);
     reponse = () => { throw new Error("réseau"); };
     cas("si le socle ne répond pas, 502", (await pdf("")).status === 502);
+  } finally { globalThis.fetch = vrai; }
+}
+
+// ── L'éditeur de fiche (plan de la fiche PDF, étape 5) ─────────
+console.log("\n— éditeur de fiche —");
+{
+  const { ficheARanger, ficheLue, listesJointes } = await import(pathToFileURL(path.join(SITE, "gestion", "fiche.mjs")));
+  const T = (x) => JSON.stringify(x);
+
+  // Les règles de données, une à une.
+  const baseU = { titre: "T", accroche: "A", description: ["p", ["liste", ["a"]], ["liste", ["b"]]], details: [["Type", "Villa"]], equipements: ["Piscine"], photos: ["/1", "/2"], adresse: "X" };
+  cas("règle 3 : les puces qui se suivent font une liste ; un saut, un intertitre ou un paragraphe la coupe",
+    T(listesJointes([["liste", ["a"]], ["liste", ["b", "c"]], ["saut"], ["liste", ["d"]], ["titre", "t"], ["liste", ["e"]], "p", ["liste", ["f"]], ["details"], ["liste", ["g"]]]))
+      === T([["liste", ["a", "b", "c"]], ["saut"], ["liste", ["d"]], ["titre", "t"], ["liste", ["e"]], "p", ["liste", ["f"]], ["details"], ["liste", ["g"]]]));
+  cas("règle 1 : une fiche toute égale à l'annonce se range vide, puces jointes comprises",
+    T(ficheARanger({ titre: "T", accroche: "A", description: ["p", ["liste", ["a", "b"]]], details: [["Type", "Villa"]], equipements: ["Piscine"], photos: ["/1", "/2"] }, baseU)) === "{}");
+  const seulTitre = ficheARanger({ titre: "Autre", accroche: "A", description: baseU.description, details: baseU.details, equipements: baseU.equipements, photos: ["/2", "/1"] }, baseU);
+  cas("règle 1 : seuls les champs changés se rangent, les photos avec celles de l'annonce du moment",
+    T(seulTitre) === T({ titre: "Autre", photos: ["/2", "/1"], photosAnnonce: ["/1", "/2"] }));
+  const suivie = ficheLue({ ...baseU, details: [["Type", "Chalet"]], equipements: ["Jardin"], accroche: "B" }, seulTitre);
+  cas("règle 1 : à la lecture, un champ non rangé suit l'annonce (détails et équipements compris)",
+    suivie.titre === "Autre" && suivie.accroche === "B" && T(suivie.details) === T([["Type", "Chalet"]]) && T(suivie.equipements) === '["Jardin"]' && T(suivie.photos) === T(["/2", "/1"]) && suivie.adresse === "X");
+  cas("une fiche rangée avant l'étape 5 (les six champs) se lit comme avant",
+    T(ficheLue(baseU, { ...baseU, titre: "Vieux", details: [], photosAnnonce: ["/1", "/2"], photos: ["/2"] })) === T({ ...baseU, titre: "Vieux", details: [], photos: ["/2"] }));
+
+  gh = fauxGithub(RACINE);
+  gemini.panne = false;
+  const gregF = await connecter("gl@fourseasonsgroup.ch");
+  const leaF = await connecter("lea@fourseasonsproperties.ch");
+  const tous = () => [...gh.donnees().annonces, ...(gh.donnees().masquees || [])];
+  const bien = (slug) => tous().find((a) => a.slug === slug);
+  const lireF = (slug, q = "", entetes = gregF) => appel(`/api/gestion/annonces/${slug}/fiche${q}`, { entetes });
+  const ecrireF = (slug, corps, entetes = gregF) => appel(`/api/gestion/annonces/${slug}/fiche`, { methode: "PUT", entetes, corps });
+  const sixDe = (f) => ({ titre: f.titre, accroche: f.accroche, description: f.description, details: f.details, equipements: f.equipements, photos: f.photos });
+  const liste = async () => (await appel("/api/gestion/fiches", { entetes: gregF })).corps.fiches;
+
+  // GET /fiches
+  let l = await appel("/api/gestion/fiches", { entetes: gregF });
+  const colognyL = l.corps.fiches.find((f) => f.slug === COLOGNY);
+  const cologny = bien(COLOGNY);
+  cas("la liste des fiches : une ligne par bien, la forme du contrat, la vignette sous /gestion/images",
+    l.status === 200 && l.corps.fiches.length === gh.donnees().annonces.length + (gh.donnees().masquees || []).filter((a) => !a.archivee).length
+    && T(Object.keys(colognyL)) === T(["slug", "titre", "localite", "reference", "vignette", "brouillon", "alix"])
+    && colognyL.titre === cologny.titre && colognyL.localite === cologny.localite && colognyL.reference === (cologny.reference || null)
+    && colognyL.vignette === "/gestion/images/" + encodeURIComponent(cologny.photos[0][0]) && colognyL.brouillon === false && colognyL.alix === false);
+  cas("une fiche tirée du site n'est jamais un brouillon, même jamais enregistrée", l.corps.fiches.every((f) => f.brouillon === false)
+    && (await lireF(COLOGNY)).corps.brouillon === false);
+  cas("sans session, pas de liste", (await appel("/api/gestion/fiches")).status === 401);
+  const archive = gh.donnees().annonces.find((a) => a.slug !== COLOGNY && !a.prive);
+  const masque = gh.donnees().annonces.find((a) => a.slug !== COLOGNY && a.slug !== archive.slug && !a.prive);
+  await appel(`/api/gestion/annonces/${archive.slug}/visibilite`, { methode: "PUT", entetes: alix(), corps: { archivee: true } });
+  await appel(`/api/gestion/annonces/${masque.slug}/visibilite`, { methode: "PUT", entetes: alix(), corps: { masquee: true } });
+  l = await liste();
+  cas("comme le Portefeuille : une masquée reste dans la liste, une archivée en sort",
+    l.some((f) => f.slug === masque.slug) && !l.some((f) => f.slug === archive.slug));
+
+  // Créer : « Nouvelle fiche » (route 7)
+  let r = await appel("/api/gestion/annonces", { methode: "POST", entetes: gregF, corps: { champs: { ...FRANCAIS, fiche: true } } });
+  const neuve = r.corps.annonce.slug;
+  cas("Nouvelle fiche : la fiche naît dans la langue du texte, jamais enregistrée, sans alix ; l'annonce publique ne la montre pas",
+    r.status === 201 && T(bien(neuve).fiche) === T({ langueTexte: "fr" }) && !("fiche" in r.corps.annonce));
+  let lu = await lireF(neuve, "?langue=en");
+  const luFr = await lireF(neuve);
+  cas("l'onglet de l'autre langue est vide (vide, langueTexte) ; celui du texte non",
+    lu.corps.vide === true && lu.corps.langueTexte === "fr" && lu.corps.enregistree === false && lu.corps.alix === false
+    && luFr.corps.vide === false && luFr.corps.langueTexte === "fr" && lu.corps.brouillon === true && luFr.corps.brouillon === true);
+  cas("une fiche d'un bien sans « Nouvelle fiche » : ni vide ni langue du texte",
+    (await lireF(COLOGNY, "?langue=en")).corps.vide === false && (await lireF(COLOGNY)).corps.langueTexte === null);
+  r = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: { ...FRANCAIS, titre: NOUVELLE.en.titre, accroche: NOUVELLE.en.accroche, description: NOUVELLE.en.description, langueOrigine: "en", fiche: true } } });
+  const parAlix = r.corps.annonce.slug;
+  l = await liste();
+  cas("créée par Alix en anglais : alix, langueTexte en ; en tête de liste, le titre anglais, en brouillon",
+    r.status === 201 && T(bien(parAlix).fiche) === T({ langueTexte: "en", alix: true })
+    && l[0].slug === parAlix && l[0].titre === NOUVELLE.en.titre && l[0].brouillon === true && l[0].alix === true
+    && l[1].slug === neuve && (await lireF(parAlix)).corps.vide === true);
+
+  // Traduire (route 5)
+  const fr0 = luFr.corps.fiche;
+  const en0 = lu.corps.fiche;
+  gemini.appels.length = 0;
+  r = await appel(`/api/gestion/annonces/${neuve}/fiche/traduire`, { methode: "POST", entetes: gregF, corps: { de: "fr", fiche: sixDe(fr0) } });
+  cas("traduire une fiche restée celle de l'annonce : l'anglais de l'annonce, sans appel au modèle",
+    r.status === 200 && gemini.appels.length === 0 && T(r.corps.fiche) === T(sixDe(en0)));
+  const nG = gh.commits.length;
+  let ecrit = await ecrireF(neuve, { langue: "en", sha: (await lireF(neuve)).corps.sha, fiche: r.corps.fiche });
+  cas("enregistrée telle quelle, l'anglais traduit suit l'annonce : rien de rangé, l'onglet n'est plus vide",
+    ecrit.status === 200 && gh.commits.length === nG + 1 && T(bien(neuve).fiche) === T({ langueTexte: "fr", en: {} })
+    && ecrit.corps.vide === false && ecrit.corps.enregistree === true && ecrit.corps.brouillon === false
+    && (await lireF(neuve)).corps.brouillon === false && (await liste()).find((f) => f.slug === neuve).brouillon === false);
+  // « Sud-ouest » : le châssis du site le traduit ; la surface, l'annonce.
+  const surface = fr0.details.findIndex(([x]) => x === "Surface habitable");
+  const brouillon = { ...sixDe(fr0), titre: "Titre propre à la fiche", accroche: "",
+    description: ["Un paragraphe.", ["saut"], ["titre", "Atouts"], ["liste", ["Vue"]], ["liste", ["Parc"]], ["details"]],
+    details: [["Type", fr0.details[0][1]], ["Orientation", "Sud-ouest"], fr0.details[surface]], equipements: ["Piscine", "Cave à vin"] };
+  gemini.appels.length = 0;
+  r = await appel(`/api/gestion/annonces/${neuve}/fiche/traduire`, { methode: "POST", entetes: gregF, corps: { de: "fr", fiche: brouillon } });
+  const envoye = gemini.appels[0] || {};
+  cas("un brouillon retouché : un seul appel, sans les marques, sans ce que l'annonce ou le site traduisent déjà",
+    r.status === 200 && gemini.appels.length === 1 && envoye.titre === brouillon.titre && !("accroche" in envoye)
+    && T(envoye.description) === T(["Un paragraphe.", ["titre", "Atouts"], ["liste", ["Vue", "Parc"]], ["liste", ["Orientation", "Cave à vin"]]]));
+  const tr = r.corps.fiche;
+  cas("la fiche traduite garde les marques à leur place, les photos, et traduit libellés, valeurs et équipements",
+    tr.titre === "EN: " + brouillon.titre && tr.accroche === ""
+    && T(tr.description) === T(["EN: Un paragraphe.", ["saut"], ["titre", "EN: Atouts"], ["liste", ["EN: Vue", "EN: Parc"]], ["details"]])
+    && T(tr.details) === T([["Type", en0.details[0][1]], ["EN: Orientation", "South-west"], en0.details[surface]]) && en0.details[surface][0] === "Living area"
+    && T(tr.equipements) === T(["Swimming pool", "EN: Cave à vin"]) && T(tr.photos) === T(brouillon.photos) && gh.commits.length === nG + 1);
+  gemini.appels.length = 0;
+  r = await appel(`/api/gestion/annonces/${parAlix}/fiche/traduire`, { methode: "POST", entetes: gregF, corps: { de: "en", fiche: { ...sixDe((await lireF(parAlix, "?langue=en")).corps.fiche), titre: "A brochure title" } } });
+  cas("de l'anglais vers le français : le sens en-fr", r.status === 200 && gemini.sens.at(-1) === "en-fr" && r.corps.fiche.titre === "FR: A brochure title");
+  gemini.panne = true;
+  r = await appel(`/api/gestion/annonces/${neuve}/fiche/traduire`, { methode: "POST", entetes: gregF, corps: { de: "fr", fiche: brouillon } });
+  gemini.panne = false;
+  cas("traduction en panne : 502 et le texte validé", r.status === 502 && r.corps.erreur === "La traduction n'a pas pu être faite." && gh.commits.length === nG + 1);
+  r = await appel(`/api/gestion/annonces/${neuve}/fiche/traduire`, { methode: "POST", entetes: gregF, corps: { de: "fr", fiche: brouillon }, e: env({ GEMINI_API_KEY: "" }) });
+  cas("sans clé de traduction : le même texte", r.status === 502 && r.corps.erreur === "La traduction n'a pas pu être faite.");
+  gemini.appels.length = 0;
+  r = await appel(`/api/gestion/annonces/${neuve}/fiche/traduire`, { methode: "POST", entetes: gregF, corps: { de: "fr", fiche: { ...brouillon, description: ["aaaaaaaaa ".repeat(4100)] } } });
+  cas("traduire une fiche trop longue pour le compositeur : 400 et son message, sans appel au modèle",
+    r.status === 400 && /trop de texte/.test(r.corps?.erreur) && gemini.appels.length === 0);
+  cas("traduire : langue inconnue, fiche illisible, bien d'un autre, bien inconnu",
+    (await appel(`/api/gestion/annonces/${neuve}/fiche/traduire`, { methode: "POST", entetes: gregF, corps: { de: "de", fiche: brouillon } })).status === 400
+    && (await appel(`/api/gestion/annonces/${neuve}/fiche/traduire`, { methode: "POST", entetes: gregF, corps: { de: "fr", fiche: { ...brouillon, photos: ["/gestion/images/x.jpg"] } } })).status === 400
+    && (await appel(`/api/gestion/annonces/${COLOGNY}/fiche/traduire`, { methode: "POST", entetes: leaF, corps: { de: "fr", fiche: sixDe(fr) } })).status === 403
+    && (await appel(`/api/gestion/annonces/inconnue/fiche/traduire`, { methode: "POST", entetes: gregF, corps: { de: "fr", fiche: brouillon } })).status === 404);
+
+  // Règles 1, 3 et 5 au PUT
+  lu = await lireF(COLOGNY);
+  ecrit = await ecrireF(COLOGNY, { langue: "fr", sha: lu.corps.sha, fiche: { ...sixDe(lu.corps.fiche), titre: "Titre de fiche",
+    description: [...lu.corps.fiche.description, ["liste", ["Un"]], ["liste", ["Deux"]], ["saut"], ["liste", ["Trois"]]] } });
+  cas("PUT : seuls le titre et la description se rangent, les puces jointes ; Greg n'est pas Alix",
+    ecrit.status === 200 && T(Object.keys(bien(COLOGNY).fiche.fr)) === T(["titre", "description"]) && !("alix" in bien(COLOGNY).fiche)
+    && T(bien(COLOGNY).fiche.fr.description.slice(-3)) === T([["liste", ["Un", "Deux"]], ["saut"], ["liste", ["Trois"]]]));
+  {
+    // L'annonce change ensuite (détails, équipements) : la fiche la suit.
+    const d = gh.donnees();
+    const a = d.annonces.find((x) => x.slug === COLOGNY);
+    a.details[0][1] = "Chalet";
+    a.equipements = ["garden"];
+    gh.poser("config/myproperties-objets.json", JSON.stringify(d, null, 2) + "\n");
+  }
+  lu = await lireF(COLOGNY);
+  cas("relue : détails et équipements suivent l'annonce changée depuis, le titre rangé reste",
+    lu.corps.fiche.titre === "Titre de fiche" && lu.corps.fiche.details[0][1] === "Chalet" && T(lu.corps.fiche.equipements) === '["Jardin"]');
+  const site = await lireF(COLOGNY, "?source=site");
+  cas("?source=site : la fiche que l'annonce donne, sans ce qui est rangé ; la fiche reste enregistrée",
+    site.status === 200 && site.corps.fiche.titre === bien(COLOGNY).titre && site.corps.enregistree === true && site.corps.sha === lu.corps.sha);
+  ecrit = await ecrireF(COLOGNY, { langue: "fr", sha: lu.corps.sha, fiche: sixDe(site.corps.fiche) });
+  cas("reprendre la fiche du site puis enregistrer : elle suit de nouveau l'annonce (rangée vide)",
+    ecrit.status === 200 && T(bien(COLOGNY).fiche) === T({ fr: {} }) && ecrit.corps.fiche.titre === bien(COLOGNY).titre);
+  const autreBien = gh.donnees().annonces.find((a) => a.courtier === "gregory-lyonnet" && a.slug !== COLOGNY && !a.fiche);
+  let lA = await lireF(autreBien.slug, "", alix());
+  ecrit = await ecrireF(autreBien.slug, { langue: "fr", sha: lA.corps.sha, fiche: { ...sixDe(lA.corps.fiche), titre: "Par Alix" } }, alix());
+  lA = await lireF(autreBien.slug);
+  ecrit = await ecrireF(autreBien.slug, { langue: "en", sha: lA.corps.sha, fiche: { ...sixDe((await lireF(autreBien.slug, "?langue=en")).corps.fiche), titre: "By Greg" } });
+  cas("un premier enregistrement d'Alix sur un bien du site ne pose pas alix (décision du 17.12.2026)",
+    ecrit.status === 200 && !("alix" in bien(autreBien.slug).fiche) && ecrit.corps.alix === false
+    && (await liste()).find((f) => f.slug === autreBien.slug).alix === false);
+  {
+    const lP = await lireF(parAlix, "?langue=en");
+    const e2 = await ecrireF(parAlix, { langue: "en", sha: lP.corps.sha, fiche: { ...sixDe(lP.corps.fiche), titre: "By Greg" } });
+    cas("règle 5 : créée par Alix avec sa fiche, elle le garde ; une écriture de Greg ne l'efface pas, et ce n'est plus un brouillon",
+      e2.status === 200 && bien(parAlix).fiche.alix === true && e2.corps.alix === true && e2.corps.brouillon === false
+      && (await liste()).find((f) => f.slug === parAlix).alix === true);
+  }
+
+  // Supprimer, remettre (route 6)
+  const avant = T(bien(autreBien.slug).fiche);
+  lA = await lireF(autreBien.slug);
+  const supprimer = (corps, entetes = gregF, slug = autreBien.slug) => appel(`/api/gestion/annonces/${slug}/fiche`, { methode: "DELETE", entetes, corps });
+  const remettre = (corps, entetes = gregF, slug = autreBien.slug) => appel(`/api/gestion/annonces/${slug}/fiche/remettre`, { methode: "POST", entetes, corps });
+  const n1 = gh.commits.length;
+  cas("supprimer : sans version, 400 ; version périmée, 409 ; bien d'un autre, 403 ; bien inconnu, 404 ; rien d'écrit",
+    (await supprimer({})).status === 400 && (await supprimer({ sha: "perime" })).status === 409
+    && (await supprimer({ sha: lA.corps.sha }, leaF)).status === 403 && (await supprimer({ sha: lA.corps.sha }, gregF, "inconnue")).status === 404
+    && gh.commits.length === n1);
+  r = await supprimer({ sha: lA.corps.sha });
+  cas("supprimer : {sha}, un commit, le bien sort de la liste, l'annonce du site ne bouge pas, la fiche se relit d'avant",
+    r.status === 200 && typeof r.corps.sha === "string" && r.corps.sha !== lA.corps.sha && T(Object.keys(r.corps)) === '["sha"]' && gh.commits.length === n1 + 1
+    && /^Fiche de l'annonce .+ supprimée depuis la gestion$/.test(gh.commits.at(-1).message)
+    && !(await liste()).some((f) => f.slug === autreBien.slug) && bien(autreBien.slug).titre === autreBien.titre
+    && (await lireF(autreBien.slug)).corps.enregistree === false && (await lireF(autreBien.slug)).corps.fiche.titre === autreBien.titre);
+  const r2 = await supprimer({ sha: r.corps.sha });
+  cas("supprimer deux fois : rien d'écrit", r2.status === 200 && r2.corps.sha === r.corps.sha && gh.commits.length === n1 + 1);
+  const rm = await remettre({ sha: r.corps.sha });
+  cas("remettre : la fiche exactement comme avant, de retour dans la liste",
+    rm.status === 200 && T(bien(autreBien.slug).fiche) === avant && gh.commits.length === n1 + 2
+    && (await liste()).find((f) => f.slug === autreBien.slug)?.titre === "Par Alix" && (await lireF(autreBien.slug)).corps.fiche.titre === "Par Alix");
+  cas("remettre une fiche qui n'est pas supprimée : rien d'écrit ; version périmée : 409",
+    (await remettre({ sha: rm.corps.sha })).status === 200 && gh.commits.length === n1 + 2 && (await remettre({ sha: "perime" })).status === 409);
+  r = await supprimer(null, gregF, neuve);
+  r = await appel(`/api/gestion/annonces/${neuve}/fiche?sha=${encodeURIComponent((await lireF(neuve)).corps.sha)}`, { methode: "DELETE", entetes: gregF });
+  cas("la version peut aussi venir de l'adresse (?sha=)", r.status === 200 && "supprimee" in bien(neuve).fiche);
+  cas("supprimée après un enregistrement : pas un brouillon", (await lireF(neuve)).corps.brouillon === false);
+  lu = await lireF(neuve);
+  ecrit = await ecrireF(neuve, { langue: "fr", sha: lu.corps.sha, fiche: { ...sixDe(lu.corps.fiche), titre: "Renaît" } });
+  cas("enregistrer une fiche supprimée la fait renaître avec cette seule langue, langueTexte gardée",
+    ecrit.status === 200 && T(bien(neuve).fiche) === T({ langueTexte: "fr", fr: { titre: "Renaît" } }) && (await liste()).some((f) => f.slug === neuve));
+
+  // Le plafond du corps (256 Kio) : annoncé ou lu, 413, rien d'écrit.
+  {
+    const gros = { langue: "fr", sha: "x", de: "fr", fiche: { titre: "x".repeat(300 * 1024) } };
+    const nP = gh.commits.length;
+    const routes = [["PUT", "fiche"], ["DELETE", "fiche"], ["POST", "fiche/remettre"], ["POST", "fiche/apercu"], ["POST", "fiche/traduire"]];
+    const statuts = [];
+    for (const [methode, sous] of routes) statuts.push((await appel(`/api/gestion/annonces/${COLOGNY}/${sous}`, { methode, entetes: gregF, corps: gros })).status);
+    const annonce = await appel(`/api/gestion/annonces/${COLOGNY}/fiche`, { methode: "PUT", entetes: { ...gregF, "Content-Length": String(300 * 1024) }, corps: { langue: "fr" } });
+    cas("un corps de plus de 256 Kio : 413 sur les cinq routes de la fiche, annoncé ou non, rien d'écrit",
+      statuts.every((s) => s === 413) && annonce.status === 413 && annonce.corps.erreur === "La fiche est trop lourde pour être enregistrée." && gh.commits.length === nP);
+  }
+
+  // L'aperçu (route 4)
+  const vrai = globalThis.fetch;
+  const vers = [];
+  let reponse = () => Response.json({ pages: 3, hauteur_utile: 640, carte: [{ page: 1, genre: "couverture", hauteur: null, blocs: [] }], photos: [] });
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
+    vers.push({ url: new URL(String(url)), init });
+    return reponse();
+  };
+  const apercu = (corps, slug = COLOGNY, e = env(SOCLE_F), entetes = leaF) => appel(`/api/gestion/annonces/${slug}/fiche/apercu`, { methode: "POST", entetes, corps, e });
+  const SOCLE_F = { SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40) };
+  try {
+    lu = await lireF(COLOGNY);
+    const nA = gh.commits.length;
+    const ficheA = { ...sixDe(lu.corps.fiche), description: ["Texte.", ["liste", ["a"]], ["liste", ["b"]], ["saut"], ["details"]] };
+    r = await apercu({ langue: "en", version: "anonyme", fiche: ficheA }, COLOGNY, env(SOCLE_F));
+    const v = vers[0];
+    const corpsV = JSON.parse(v?.init.body || "{}");
+    cas("aperçu : {pages, hauteur_utile, carte} du socle, sans rien écrire",
+      r.status === 200 && r.corps.pages === 3 && r.corps.hauteur_utile === 640 && r.corps.carte[0].genre === "couverture"
+      && T(Object.keys(r.corps)) === '["pages","hauteur_utile","carte"]' && gh.commits.length === nA);
+    cas("aperçu : la fiche envoyée porte les six champs, jamais photosAnnonce", T(Object.keys(corpsV.fiche)) === T(["titre", "accroche", "description", "details", "equipements", "photos"]));
+    cas("aperçu : POST /site/<client>/fiche-pdf?carte=1, la clé, le compte en en-tête, {slug, version, langue, fiche} puces jointes",
+      v.init.method === "POST" && v.url.pathname === "/site/four-seasons-properties/fiche-pdf" && v.url.search === "?carte=1"
+      && v.init.headers.authorization === `Bearer ${"c".repeat(40)}` && v.init.headers["x-gestion-compte"] === "lea@fourseasonsproperties.ch"
+      && v.init.redirect === "manual" && T(Object.keys(corpsV)) === T(["slug", "version", "langue", "fiche"])
+      && corpsV.slug === COLOGNY && corpsV.version === "anonyme" && corpsV.langue === "en"
+      && T(corpsV.fiche.description) === T(["Texte.", ["liste", ["a", "b"]], ["saut"], ["details"]]) && T(corpsV.fiche.photos) === T(ficheA.photos));
+    await apercu({ langue: "fr", version: "autre", fiche: ficheA });
+    cas("aperçu : une version inconnue retombe sur marque", JSON.parse(vers[1].init.body).version === "marque");
+    const nV = vers.length;
+    cas("aperçu : les filets du PUT d'abord (400 avec le message), sans déranger le socle",
+      (await apercu({ langue: "de", fiche: ficheA })).status === 400
+      && (await apercu({ langue: "fr", fiche: { ...ficheA, titre: "" } })).corps?.erreur === "Le titre de la fiche est vide."
+      && /trop de texte/.test((await apercu({ langue: "fr", fiche: { ...ficheA, description: ["aaaaaaaaa ".repeat(4100)] } })).corps?.erreur)
+      && (await apercu(null)).status === 400 && vers.length === nV);
+    cas("aperçu : bien inconnu 404 ; sans socle réglé 503", (await apercu({ langue: "fr", fiche: ficheA }, "inconnue")).status === 404
+      && (await apercu({ langue: "fr", fiche: ficheA }, COLOGNY, env())).status === 503 && vers.length === nV);
+    cas("aperçu : une annonce masquée aussi", (await apercu({ langue: "fr", fiche: sixDe((await lireF(masque.slug)).corps.fiche) }, masque.slug)).status === 200);
+    const ECHEC = "Le PDF n'a pas pu être composé. Réessayez dans un instant.";
+    reponse = () => new Response("boum", { status: 500 });
+    r = await apercu({ langue: "fr", fiche: ficheA });
+    cas("aperçu : le socle échoue, 502 et le texte existant", r.status === 502 && r.corps.erreur === ECHEC);
+    reponse = () => { throw new Error("délai dépassé"); };
+    r = await apercu({ langue: "fr", fiche: ficheA });
+    cas("aperçu : le socle ne répond pas, le même 502", r.status === 502 && r.corps.erreur === ECHEC);
+    reponse = () => new Response("%PDF-1.7", { headers: { "content-type": "application/pdf" } });
+    cas("aperçu : une réponse sans carte est refusée", (await apercu({ langue: "fr", fiche: ficheA })).status === 502);
+    reponse = () => Response.json({ pages: 0, carte: [] });
+    cas("aperçu : zéro page est refusé", (await apercu({ langue: "fr", fiche: ficheA })).status === 502);
+    reponse = () => Response.json({ pages: 2, hauteur_utile: 640, carte: null, photos: [] });
+    r = await apercu({ langue: "fr", fiche: ficheA });
+    cas("aperçu : composée avec pdfme, la carte vaut null", r.status === 200 && r.corps.pages === 2 && r.corps.carte === null);
+    reponse = () => Response.json({ erreur: "fiche refusée", raison: "Le nom de la résidence trahit l'adresse dans la version anonyme." }, { status: 422 });
+    r = await apercu({ langue: "fr", fiche: ficheA });
+    cas("aperçu : 422 du socle avec une phrase pour Greg, 400 et la raison telle quelle",
+      r.status === 400 && r.corps.erreur === "Le nom de la résidence trahit l'adresse dans la version anonyme.");
+    const journal = [];
+    const vraiErreur = console.error;
+    console.error = (...x) => journal.push(x.map(String).join(" "));
+    const raisons = [
+      ["la fiche a trop de texte (40000 caractères au plus)", "La fiche a trop de texte (40000 caractères au plus)."],
+      ["la fiche anonyme ne part pas : la description (page 2) contient un numéro de téléphone (« +41 22 000 00 00 »)",
+        "La fiche anonyme ne part pas : la description (page 2) contient un numéro de téléphone (« +41 22 000 00 00 »)."],
+      ["le contrôle du PDF a échoué : 6 texte(s) absent(s) du PDF : « Vue » …", "Le contrôle du PDF a échoué : 6 texte(s) absent(s) du PDF : « Vue » …"],
+    ];
+    let toutes = true;
+    for (const [brute, lue] of raisons) {
+      reponse = () => Response.json({ erreur: "fiche refusée", raison: brute }, { status: 422 });
+      r = await apercu({ langue: "fr", fiche: ficheA });
+      toutes &&= r.status === 400 && r.corps.erreur === lue;
+    }
+    cas("aperçu : les raisons du socle (minuscule, sans point) rendues lisibles", toutes);
+    for (const lien of ["l'accroche contient une adresse web (« https://exemple.ch »)", "<b>non</b>", "texte_hors_page p4", "voir www.exemple.ch"]) {
+      reponse = () => Response.json({ erreur: "fiche refusée", raison: lien }, { status: 422 });
+      r = await apercu({ langue: "fr", fiche: ficheA });
+      toutes &&= r.status === 502 && r.corps.erreur === ECHEC;
+    }
+    console.error = vraiErreur;
+    cas("aperçu : une raison avec balisage, lien ou identifiant : 502 et le texte de l'échec", toutes);
+    cas("aperçu : la raison du socle n'est jamais au journal, seulement le statut et l'erreur",
+      journal.length > 0 && journal.every((l) => !/raison|exemple|hors_page|\+41/.test(l)) && journal.some((l) => /422 fiche refusée/.test(l)));
+    reponse = () => Response.json({ erreur: "fiche refusée", raison: "texte_hors_page p4" }, { status: 422 });
+    r = await apercu({ langue: "fr", fiche: ficheA });
+    cas("aperçu : 422 avec une raison technique, 502 et le texte de l'échec", r.status === 502 && r.corps.erreur === ECHEC);
+    for (const statut of [503, 504, 413, 400]) {
+      reponse = () => Response.json({ erreur: "x" }, { status: statut });
+      r = await apercu({ langue: "fr", fiche: ficheA });
+      cas(`aperçu : ${statut} du socle, 502 et le texte de l'échec`, r.status === 502 && r.corps.erreur === ECHEC);
+    }
+    reponse = () => Response.json({ erreur: "annonce inconnue" }, { status: 404 });
+    r = await apercu({ langue: "fr", fiche: ficheA });
+    cas("aperçu : une annonce inconnue du socle répond 404", r.status === 404 && r.corps.erreur === "Annonce introuvable.");
+    for (const autre of [{ erreur: "agent inconnu" }, { erreur: "introuvable" }, null]) {
+      reponse = () => (autre ? Response.json(autre, { status: 404 }) : new Response("absent", { status: 404 }));
+      r = await apercu({ langue: "fr", fiche: ficheA });
+      cas(`aperçu : un autre 404 du socle (${autre?.erreur || "sans corps"}), 502 et le texte de l'échec`, r.status === 502 && r.corps.erreur === ECHEC);
+    }
   } finally { globalThis.fetch = vrai; }
 }
 
