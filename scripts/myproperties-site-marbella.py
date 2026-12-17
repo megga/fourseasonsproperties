@@ -32,7 +32,7 @@ Puis il vérifie qu'il ne reste rien d'autre, et s'arrête en erreur sinon.
 
 Le même script fabrique le site Dubaï (--destination dubai, 13.11.2026) :
 mêmes grille et fiche, seulement les biens de Dubaï, son domaine (fspdubai.com)
-et ses quartiers (config/myproperties-dubai-quartiers.json). Comme Marbella,
+et ses quartiers (clients/fourseasons/quartiers-dubai.json). Comme Marbella,
 Greg peut le fermer sous mot de passe (15.11.2026). Sur la carte d'un
 bien de Dubaï, les parkings remplacent le terrain (aucun bien n'en a), et le
 récapitulatif ne reprend pas l'accroche, qui nomme l'agence partenaire.

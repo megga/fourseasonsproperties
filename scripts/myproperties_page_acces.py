@@ -25,9 +25,8 @@ ESC = html.escape
 # images/charte/, que le worker laisse passer avant le mot de passe : les
 # autres photos du site restent derrière la porte.
 # Depuis le 16.11.2026 (Greg) : un intérieur de villa, qui ne dit pas où l'on est, plutôt que le lac. C'est aussi
-# l'affiche de la vidéo de fond (VIDEO_GENEVE), le temps qu'elle arrive.
+# l'affiche de la vidéo de fond (fond_porte de Genève, clients/fourseasons/client.json), le temps qu'elle arrive.
 PHOTO_SOURCE = "geneve-bienvenue.jpg"
-VIDEO_GENEVE = ("/videos/geneve-bienvenue-1080.mp4", "/videos/geneve-bienvenue-720.mp4")
 PHOTO = "images/charte/acces-geneve.jpg"
 # Les deux lignes des pages d'accueil des trois sites (Greg, 15.11.2026), en
 # anglais quelle que soit la langue : la page du mot de passe et l'écran de
