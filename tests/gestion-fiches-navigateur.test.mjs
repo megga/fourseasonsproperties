@@ -149,6 +149,11 @@ const compose = (page) => page.waitForFunction(() => FICHES.ed && !FICHES.ed.cha
 const cible = donnees().annonces.find((a) => a.localite_slug !== "dubai" && a.localite_slug !== "marbella" && !a.fiche
   && (a.description || []).filter((x) => typeof x === "string").length >= 3 && (a.photos || []).length >= 3);
 const SLUG = cible.slug;
+// Un second bien, l'accroche montrée en tête du texte, avec ses deux rubriques : les correctifs de l'éditeur.
+const cible2 = donnees().annonces.find((a) => a.slug !== SLUG && a.localite_slug !== "dubai" && a.localite_slug !== "marbella" && !a.fiche
+  && (a.description || []).filter((x) => typeof x === "string").length >= 3 && (a.details || []).length && (a.equipements || []).length
+  && a.accroche && !String(a.description.find((x) => typeof x === "string")).startsWith(a.accroche.replace(/[.…]+$/, "")));
+const SLUG2 = cible2.slug;
 
 try {
   console.log("Ordinateur");
@@ -562,6 +567,164 @@ try {
   await page.click('.fp-langue [data-v="en"]');
   await page.waitForFunction(() => FICHES.ed && !FICHES.ed.chargement);
   cas("l'autre langue d'une fiche neuve : « Traduire », rien d'autre", await page.locator('[data-a="fp-traduire"]').count() === 1 && await page.locator(".fp-pg").count() === 0);
+
+  // Les correctifs de l'éditeur, sur le second bien.
+  const ouvrir2 = async () => {
+    await page.click('[data-a="fp-retour"]');
+    await page.waitForSelector(".fp-lb-ligne");
+    await page.fill("#fp-q", cible2.titre.slice(0, 18));
+    await page.click(`.fp-lb[data-v="${SLUG2}"]`);
+    await compose(page);
+  };
+  await ouvrir2();
+  // Les blocs de la zone, dans l'ordre ; le curseur posé dans l'un d'eux (son id), au rang o ou à sa fin.
+  const zoneBlocs = () => page.evaluate(() => [...document.querySelectorAll("#fp-hote [data-bid]")].map((el) => ({ id: +el.dataset.bid, k: el.dataset.k, t: el.textContent })));
+  const curseurBloc = (id, o = "fin") => page.evaluate(([id, o]) => {
+    const h = document.getElementById("fp-hote"), el = h.querySelector(`[data-bid="${id}"]`), r = document.createRange(), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), l = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) l.push(n);
+    if (!l.length) r.setStart(el, 0); else if (o === "fin") r.setStart(l.at(-1), l.at(-1).data.length); else r.setStart(l[0], o);
+    r.collapse(true);
+    h.focus();
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  }, [id, o]);
+  const sansToast = () => page.evaluate(() => { document.getElementById("toast").hidden = true; });
+  const accroche = () => page.evaluate(() => { const a = FICHES.ed.doc.find((b) => b.k === "accroche"); return { id: a.id, t: a.t }; });
+  const b0 = await zoneBlocs(), acc0 = await accroche();
+  cas("le second bien : l'accroche en tête du texte", b0[0]?.k === "accroche" && b0[0].id === acc0.id && !!acc0.t);
+
+  // Au tout début du texte, Saut de page est éteint et Cmd+Entrée ne fait rien ; plus loin, il se rallume.
+  await curseurBloc(b0[0].id, 0);
+  cas("Saut de page éteint au début du texte", await attendre(page, () => document.querySelector('[data-a="fp-saut-page"]').disabled));
+  await page.keyboard.press("ControlOrMeta+Enter");
+  cas("Cmd+Entrée au début du texte : rien ne change", await page.evaluate(() => !FICHES.ed.doc.some((b) => b.k === "saut")));
+  await curseurBloc(b0[1].id, 0);
+  cas("Saut de page rallumé plus loin", await attendre(page, () => !document.querySelector('[data-a="fp-saut-page"]').disabled));
+
+  // L'accroche effacée lettre à lettre reste dans la zone, vide, le curseur dedans.
+  await page.evaluate((id) => {
+    const h = document.getElementById("fp-hote"), r = document.createRange();
+    r.selectNodeContents(h.querySelector(`[data-bid="${id}"]`));
+    h.focus();
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  }, acc0.id);
+  await page.keyboard.type("Zz");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  const accVide = await page.evaluate((id) => { const el = document.querySelector(`#fp-hote [data-bid="${id}"]`), s = getSelection(); return !!el && el.textContent === "" && el.contains(s.anchorNode); }, acc0.id);
+  await page.keyboard.type("Y");
+  cas("accroche effacée lettre à lettre : elle reste, vide, le curseur dedans, et la frappe suivante y entre", accVide && (await accroche()).t === "Y");
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z : l'accroche revient", (await accroche()).t === acc0.t);
+
+  // Entrée en tête de l'accroche, puis Retour arrière : l'accroche telle qu'elle était.
+  await curseurBloc(acc0.id, 0);
+  await page.keyboard.press("Enter");
+  const ouvert = await zoneBlocs();
+  await page.keyboard.press("Backspace");
+  const rejoint = await zoneBlocs(), acc1 = await accroche();
+  cas("Entrée en tête de l'accroche, puis Retour arrière : l'accroche reste l'accroche", ouvert[0].t === "" && ouvert[1].id === acc0.id && ouvert[1].k === "accroche"
+    && rejoint[0].id === acc0.id && rejoint[0].k === "accroche" && acc1.id === acc0.id && acc1.t === acc0.t);
+
+  // Suppr gardé enfoncé au bout du paragraphe d'avant le tableau : ni choisi ni retiré ; un nouvel appui le choisit.
+  const avantDet = await page.evaluate(() => { const d = document.querySelector('#fp-hote [data-k="det"]').previousElementSibling; return { id: +d.dataset.bid, t: d.textContent }; });
+  await curseurBloc(avantDet.id, avantDet.t.length - 2);
+  for (let i = 0; i < 5; i++) await page.keyboard.down("Delete");
+  await page.keyboard.up("Delete");
+  cas("Suppr gardé enfoncé : le tableau d'après n'est ni choisi ni retiré", await page.evaluate(() => document.querySelectorAll(".fp-ile-det").length === 1 && !document.querySelector(".fp-ile-sel")
+    && FICHES.ed.info.details.length > 0) && (await zoneBlocs()).find((b) => b.id === avantDet.id)?.t === avantDet.t.slice(0, -2));
+  await sansToast();
+  await page.keyboard.press("Delete");
+  const choisi = await page.evaluate(() => !!document.querySelector(".fp-ile-det.fp-ile-sel") && document.activeElement.id === "fp-hote");
+  await page.keyboard.press("Delete");
+  cas("un nouvel appui choisit le tableau, le suivant le retire", choisi && await toast(page, "Tableau retiré.") && await page.locator(".fp-ile-det").count() === 0);
+  await page.keyboard.press("ControlOrMeta+z");
+
+  // Une sélection remplacée qui emporte des rubriques le dit, avec Annuler.
+  await page.keyboard.press("ControlOrMeta+a");
+  await sansToast();
+  await coller(page, "", "Texte collé.");
+  cas("Cmd+A puis coller : « Texte effacé. » avec Annuler", await toast(page, "Texte effacé.") && await page.locator("#toast .toast-action").count() === 1 && await page.locator(".fp-ile").count() === 0);
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z : le texte et les rubriques reviennent", await page.locator(".fp-ile").count() === 2 && !(await zoneBlocs()).some((b) => b.t === "Texte collé."));
+  await page.evaluate((id) => {
+    const h = document.getElementById("fp-hote"), el = h.querySelector(`[data-bid="${id}"]`), d = h.querySelector('[data-k="det"]'), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), r = document.createRange(), s = getSelection();
+    let n, der = null;
+    while ((n = w.nextNode())) der = n;
+    r.setStart(der, der.data.length);
+    r.collapse(true);
+    h.focus();
+    s.removeAllRanges();
+    s.addRange(r);
+    s.extend(h, [...h.childNodes].indexOf(d) + 1);
+  }, avantDet.id);
+  await sansToast();
+  await page.keyboard.type("!");
+  cas("une frappe sur une sélection qui prend le tableau : « Tableau retiré. » avec Annuler", await toast(page, "Tableau retiré.") && await page.locator("#toast .toast-action").count() === 1
+    && await page.locator(".fp-ile-det").count() === 0);
+  await page.keyboard.press("ControlOrMeta+z");
+
+  // Au clavier, Tab depuis un tableau passe par sa barre (Déplacer, Retirer), puis plus loin.
+  await page.locator(".fp-ile-det").click();
+  // Le focus et le choix, lus après la sortie de focus (traitée au tour suivant).
+  const focusIle = () => page.evaluate(() => new Promise((ok) => setTimeout(() => { const a = document.activeElement; ok(`${a.getAttribute("aria-label")}|${!!a.closest(".fp-ile-det.fp-ile-sel")}`); }, 30)));
+  await page.keyboard.press("Tab");
+  const tab1 = await focusIle();
+  await page.keyboard.press("Tab");
+  const tab2 = await focusIle();
+  await page.keyboard.press("Tab");
+  cas("Tab après un tableau : Déplacer, Retirer, puis plus loin", tab1 === "Déplacer|true" && tab2 === "Retirer|true"
+    && await attendre(page, () => document.activeElement !== document.body && !document.activeElement.closest(".fp-ile-det") && !document.querySelector(".fp-ile-det.fp-ile-sel")));
+
+  // Le bandeau d'erreur de mise en page part dès que la carte revient.
+  const apercu = (u) => /\/fiche\/apercu$/.test(u.pathname);
+  await page.route(apercu, (r) => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Mise en page impossible." }) }));
+  await curseurBloc(avantDet.id);
+  await page.keyboard.type("a");
+  const bandeau = await attendre(page, () => !!document.querySelector("#fp-defile > .fp-erreur"));
+  await page.unroute(apercu);
+  await page.keyboard.type("b");
+  await compose(page);
+  cas("le bandeau d'erreur de mise en page part quand la carte revient", bandeau && await attendre(page, () => !document.querySelector("#fp-defile > .fp-erreur")));
+
+  // Le cache des cartes est borné : après 21 mises en page de plus, la première se redemande.
+  for (let i = 0; i < 21; i++) {
+    await page.keyboard.type("q");
+    await page.evaluate(() => A["fp-recomposer"]());
+    await compose(page);
+  }
+  const nApercus = apercus.length;
+  for (let i = 0; i < 21; i++) await page.keyboard.press("Backspace");
+  await att(1600);
+  cas("le cache des cartes est borné : une mise en page ancienne se redemande", apercus.length > nApercus);
+
+  // Une nouvelle page en fin de texte, après les marques des deux tableaux retirés : enregistrée, puis rouverte, elle se
+  // voit, la frappe la garde, Retirer (au clavier) la retire et ramène le curseur au début du bloc qui ouvrait la page.
+  await page.locator(".fp-ile-det").click();
+  await page.keyboard.press("Delete");
+  await page.locator(".fp-ile-equip").click();
+  await page.keyboard.press("Delete");
+  const dernier = (await zoneBlocs()).at(-1);
+  await curseurBloc(dernier.id);
+  await page.keyboard.press("ControlOrMeta+Enter");
+  const sautPose = await page.evaluate(() => FICHES.ed.doc.some((b) => b.k === "saut") && !FICHES.ed.info.details.length && !FICHES.ed.info.equipements.length);
+  await sansToast();
+  await page.click('.fp-tete [data-a="fp-enregistrer"]');
+  const enregistre = await toast(page, "Enregistré.");
+  await ouvrir2();
+  cas("nouvelle page en fin de texte : enregistrée, puis rouverte, « Nouvelle page ici » et Retirer", sautPose && enregistre && await page.locator('.fp-entre [data-a="fp-saut-retirer"]').count() === 1);
+  await curseurBloc((await zoneBlocs()).find((b) => b.t).id);
+  await page.keyboard.type("x");
+  cas("la frappe suivante garde la nouvelle page", await page.evaluate(() => FICHES.ed.doc.some((b) => b.k === "saut")));
+  await compose(page);
+  const sautDe = await page.getAttribute('.fp-entre [data-a="fp-saut-retirer"]', "data-v");
+  await page.focus('.fp-entre [data-a="fp-saut-retirer"]');
+  await page.keyboard.press("Enter");
+  cas("Retirer « Nouvelle page ici » au clavier : la page part, le curseur au début du bloc qui l'ouvrait", await page.evaluate((v) => {
+    const s = getSelection(), el = document.querySelector(`#fp-hote [data-bid="${v}"]`);
+    return !FICHES.ed.doc.some((b) => b.k === "saut") && document.activeElement.id === "fp-hote" && !!el && el.contains(s.anchorNode) && s.anchorOffset === 0;
+  }, sautDe));
   await page.close();
 
   console.log("iPhone");

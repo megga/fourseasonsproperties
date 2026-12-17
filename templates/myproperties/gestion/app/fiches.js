@@ -87,6 +87,10 @@
     }
     if (!det && (f.details || []).length) d.push({ id: ++NID, k: "det" });
     if (!eq && (f.equipements || []).length) d.push({ id: ++NID, k: "equip" });
+    // Une nouvelle page qu'aucun bloc visible ne suit ouvre un paragraphe vide (celui de Cmd+Entrée en fin de texte) :
+    // plier la rattache à lui, elle se voit et se retire.
+    const s = d.findLastIndex((b) => b.k === "saut");
+    if (s >= 0 && !d.slice(s + 1).some((b) => TEXTE[b.k] || (b.k === "det" && (f.details || []).length) || (b.k === "equip" && (f.equipements || []).length))) d.splice(s + 1, 0, { id: ++NID, k: "p", t: "" });
     return d;
   }
   // La description envoyée, et pour chacun de ses rangs le bloc qu'il vient de l'éditeur (une liste : un bloc par puce),
@@ -237,6 +241,8 @@
       API.apercuFiche(ed.slug, langue, version, fiche).then((r) => {
         const c = { cle, carte: r.carte, ref, pages: r.pages };
         CARTES.set(cle, c);
+        // Le cache garde les 20 dernières cartes.
+        if (CARTES.size > 20) CARTES.delete(CARTES.keys().next().value);
         if (FP.ed !== ed || cleCompo(ed) !== cle) return;
         ed.compo = c; ed.statut = ""; ed.erreurCompo = "";
         majPages();
@@ -413,7 +419,8 @@
     let saut = null;
     for (const b of ed.doc) {
       if (b.k === "titreFiche") continue;
-      if (b.k === "accroche") { if (!muette) out.push({ id: b.id, k: "accroche", t: b.t || "", saut: null }); continue; }
+      // Une accroche montrée qui devient vide reste dans la zone jusqu'à la fermeture de la fiche.
+      if (b.k === "accroche") { if (!muette || (ed.accMontree === b.id && !net(b.t))) { ed.accMontree = b.id; out.push({ id: b.id, k: "accroche", t: b.t || "", saut: null }); } continue; }
       if (b.k === "saut") { saut = b.id; continue; }
       if (TX[b.k]) { out.push({ id: b.id, k: b.k, t: b.t || "", saut }); saut = null; }
       else if (ILE[b.k] && aDuContenu(b, ed)) { out.push({ id: b.id, k: b.k, saut }); saut = null; }
@@ -423,15 +430,18 @@
   function deplier(ed, vue) {
     const ancien = ed.doc, tf = ancien.find((b) => b.k === "titreFiche"), acc = ancien.find((b) => b.k === "accroche");
     const out = [tf || { id: ++NID, k: "titreFiche", t: "" }];
+    // L'accroche le reste quand seuls des paragraphes vides la précèdent (Entrée en tête de l'accroche) ; ils gardent
+    // leur place avant elle.
+    const ia = vue.findIndex((x) => x.k !== "p" || x.t), enTete = !!vue[ia] && vue[ia].k === "accroche";
     let accroche;
-    if (vue[0] && vue[0].k === "accroche") accroche = { id: vue[0].id, k: "accroche", t: vue[0].t };
+    if (enTete) accroche = { id: vue[ia].id, k: "accroche", t: vue[ia].t };
     else if (acc && !vue.some((x) => x.id === acc.id)) accroche = { ...acc };
     else accroche = { id: ++NID, k: "accroche", t: "" };
-    out.push(accroche);
+    if (!enTete) out.push(accroche);
     const ids = new Set(ancien.map((b) => b.id));
     const sauts = new Set();
     vue.forEach((x, i) => {
-      if (i === 0 && x.k === "accroche") return;
+      if (i === ia && enTete) { out.push(accroche); return; }
       if (x.saut) { const id = typeof x.saut === "number" && !sauts.has(x.saut) && (ids.has(x.saut) || x.saut <= NID) ? x.saut : ++NID; sauts.add(id); out.push({ id, k: "saut" }); }
       if (TX[x.k]) out.push({ id: x.id, k: x.k === "accroche" ? "p" : x.k, t: x.t });
       else out.push({ id: x.id, k: x.k });
@@ -445,7 +455,7 @@
       out.splice(k < 0 ? out.length : k + 1, 0, { id: b.id, k: b.k });
     });
     // L'accroche que le PDF taisait ne paraît pas parce que le premier paragraphe a changé : elle part.
-    if (acc && accroche.id === acc.id && accroche.t && accrocheMuette(ancien) && !accrocheMuette(out)) accroche.t = "";
+    if (acc && !enTete && accroche.id === acc.id && accroche.t && accrocheMuette(ancien) && !accrocheMuette(out)) accroche.t = "";
     return out;
   }
 
@@ -875,7 +885,7 @@
       if (!B) return;
       if (pl.plie) {
         const arriere = t.includes("Backward");
-        if (!TX[B.k]) { e.preventDefault(); choisirIle(B.id, null, true); return; }
+        if (!TX[B.k]) { e.preventDefault(); if (!W.repete) choisirIle(B.id, null, true); return; }
         if (arriere && pl.deb.o === 0) { e.preventDefault(); effacerDebut(B.id); return; }
         if (!arriere && pl.deb.o >= B.t.length) { e.preventDefault(); effacerFin(B.id); return; }
         const tr = e.getTargetRanges ? e.getTargetRanges()[0] : null;
@@ -902,8 +912,10 @@
     const k = e.key, mod = e.metaKey || e.ctrlKey, ed = FP.ed;
     if (k === "Escape" || !ed) return;
     e.stopPropagation();
+    // Une touche gardée enfoncée ne choisit ni ne retire une rubrique : il faut un nouvel appui.
+    W.repete = e.repeat;
     if (W.ileGardee != null && ed.ile === W.ileGardee) {
-      if ((k === "Backspace" || k === "Delete") && !mod) { e.preventDefault(); retirerIle(W.ileGardee); return; }
+      if ((k === "Backspace" || k === "Delete") && !mod) { e.preventDefault(); if (!e.repeat) retirerIle(W.ileGardee); return; }
       if (!/^(Shift|Meta|Control|Alt|CapsLock)$/.test(k)) { W.ileGardee = null; ed.ile = null; majIles(); }
     }
     if (mod && k === "Enter") { e.preventDefault(); sautDePage(); return; }
@@ -990,11 +1002,20 @@
     return { id: b.id, o: pos.o + texte.length };
   }
   function remplacerPar(pl, texte) {
+    const avant = ilesVues();
     commit((n) => {
       const pos = pl.plie ? pl.deb : supprimer(n, pl.deb, pl.fin);
       if (!pos) return false;
       n.caret = texte ? insererDans(n, pos, texte) : pos;
     });
+    direRetrait(avant);
+  }
+  // Une sélection remplacée (frappe, collage) qui emporte des rubriques le dit, avec Annuler : une rubrique, comme
+  // Retirer ; plusieurs blocs, comme l'effacement.
+  const ilesVues = () => visibles().filter((b) => ILE[b.k]).map((b) => b.k);
+  function direRetrait(avant) {
+    const restent = ilesVues(), parties = avant.filter((k) => !restent.includes(k));
+    if (parties.length) toast(W.nbRetires >= 2 ? "Texte effacé." : parties[0] === "det" ? "Tableau retiré." : "Équipements retirés.", { libelle: "Annuler", faire: annuler });
   }
   function effacerPlage(pl) {
     const ok = commit((n) => { const c = supprimer(n, pl.deb, pl.fin); if (!c) return false; n.caret = c; });
@@ -1029,7 +1050,10 @@
     if (b.saut && i > 0) { commit((n) => { n.vue[i].saut = null; n.caret = { id, o: 0 }; }); return; }
     if (b.k === "puce") { commit((n) => { n.vue[i].k = "p"; n.caret = { id, o: 0 }; }); return; }
     if (!prev) return;
-    if (!TX[prev.k]) { choisirIle(prev.id, { id, o: 0 }, true); return; }
+    // Un paragraphe vide avant lui part ; le bloc garde sa forme, son id et la nouvelle page du paragraphe parti.
+    if (prev.k === "p" && !prev.t) { commit((n) => { n.vue[i].saut = n.vue[i - 1].saut; n.vue.splice(i - 1, 1); n.caret = { id, o: 0 }; }); return; }
+    // Une touche gardée enfoncée ne choisit pas une rubrique.
+    if (!TX[prev.k]) { if (!W.repete) choisirIle(prev.id, { id, o: 0 }, true); return; }
     const o = prev.t.length;
     commit((n) => { n.vue[i - 1].t += n.vue[i].t; n.vue.splice(i, 1); n.caret = { id: prev.id, o }; });
   }
@@ -1038,7 +1062,7 @@
     if (!b || !next) return;
     const L = b.t.length;
     if (next.saut) { commit((n) => { n.vue[i + 1].saut = null; n.caret = { id, o: L }; }); return; }
-    if (!TX[next.k]) { choisirIle(next.id, { id, o: L }, true); return; }
+    if (!TX[next.k]) { if (!W.repete) choisirIle(next.id, { id, o: L }, true); return; }
     commit((n) => { n.vue[i].t += n.vue[i + 1].t; n.vue.splice(i + 1, 1); n.caret = { id, o: L }; });
   }
   function toutSelectionner() {
@@ -1087,6 +1111,8 @@
     else poserSel(pl.a, pl.f);
     majRuban();
   }
+  // Au début du texte, Saut de page ne fait rien : son bouton s'éteint (voletAjouter, majRuban).
+  const sautInutile = () => { const pl = plageCourante(), v = visibles()[0]; return !!pl && !!v && pl.deb.id === v.id && pl.deb.o === 0; };
   // Saut de page : ce qui suit le curseur part sur une nouvelle page.
   function sautDePage() {
     const pl = plageCourante();
@@ -1342,6 +1368,7 @@
   function collerBlocs(blocs, plage) {
     const pl = plage || plageCourante();
     if (!pl) return;
+    const avant = ilesVues();
     commit((n) => {
       let pos = pl.plie ? pl.deb : supprimer(n, pl.deb, pl.fin);
       if (!pos) return false;
@@ -1385,6 +1412,7 @@
       else { const q = { id: ++NID, k: b.k === "titre" || b.k === "accroche" ? "p" : b.k, t: queue, saut: null }; n.vue.splice(n.vue.indexOf(dernier) + 1, 0, q); n.caret = { id: q.id, o: 0 }; }
       if (!b.t && !TX[premier.k]) { const j = n.vue.indexOf(b); if (b.saut && n.vue[j + 1]) n.vue[j + 1].saut = b.saut; n.vue.splice(j, 1); }
     });
+    direRetrait(avant);
   }
 
   /* ─── Les pages ───
@@ -1576,6 +1604,7 @@
     if (!ed || !r) return;
     const f = ed.fmt || {}, off = !f.ok || !plageMemo();
     r.querySelectorAll('[data-a="fp-forme"]').forEach((b) => { b.disabled = off; b.setAttribute("aria-pressed", String(!off && f.k === b.dataset.v)); });
+    document.querySelectorAll('[data-a="fp-saut-page"]').forEach((b) => { b.disabled = sautInutile(); });
   }
   // Les boutons qui suivent le document, sans redessiner l'écran.
   function majOutils() {
@@ -1591,6 +1620,8 @@
     if (!ed) return;
     const html = statutHtml(ed);
     document.querySelectorAll(".fp-statut-place").forEach((el) => { if (el.innerHTML !== html) el.innerHTML = html; });
+    // La carte revenue sans erreur : le bandeau d'erreur de mise en page s'en va.
+    if (!ed.erreurCompo) document.querySelectorAll("#fp-defile > .fp-erreur").forEach((el) => el.remove());
   }
   function scene(ed) {
     if (ed.erreurLecture) return `<div class="fp-insp-vide" role="alert"><b>La fiche n’a pas pu être lue.</b><button type="button" class="btn btn-blanc" data-a="fp-relire" style="margin-top:16px">Réessayer</button></div>`;
@@ -1631,7 +1662,7 @@
       const aria = b ? (page ? `${lib}, page ${page}` : lib) : `Ajouter : ${lib}`;
       return `<button type="button" class="fp-el${b && ed.ile === b.id ? " fp-el-sel" : ""}"${b ? ` data-ile="${b.id}"` : ""} data-a="fp-rubrique" data-v="${k}" aria-label="${aria}"><span class="fp-el-ic">${I[k]}</span><span class="fp-el-txt"><span class="fp-el-lib">${lib}</span>${b && page ? `<span class="fp-el-ou">${I.cochePetit}Page ${page}</span>` : ""}</span>${b ? "" : `<span class="fp-el-plus">${I.plusPetit}</span>`}</button>`;
     }).join("");
-    return `${rub ? `<section><h3 class="fp-h">Rubriques</h3><div class="fp-el-liste">${rub}</div></section>` : ""}<section><h3 class="fp-h">Page</h3><div class="fp-el-liste"><button type="button" class="fp-el" data-a="fp-saut-page" aria-label="Ajouter un saut de page"><span class="fp-el-ic">${I.saut}</span><span class="fp-el-txt"><span class="fp-el-lib">Saut de page</span></span><span class="fp-el-plus">${I.plusPetit}</span></button></div></section>${peutReprendre(ed) ? '<button type="button" class="fp-lien fp-reprendre" data-a="fp-reprendre">Reprendre la fiche du site</button>' : ""}`;
+    return `${rub ? `<section><h3 class="fp-h">Rubriques</h3><div class="fp-el-liste">${rub}</div></section>` : ""}<section><h3 class="fp-h">Page</h3><div class="fp-el-liste"><button type="button" class="fp-el" data-a="fp-saut-page" aria-label="Ajouter un saut de page"${sautInutile() ? " disabled" : ""}><span class="fp-el-ic">${I.saut}</span><span class="fp-el-txt"><span class="fp-el-lib">Saut de page</span></span><span class="fp-el-plus">${I.plusPetit}</span></button></div></section>${peutReprendre(ed) ? '<button type="button" class="fp-lien fp-reprendre" data-a="fp-reprendre">Reprendre la fiche du site</button>' : ""}`;
   }
   function majAjouter() {
     const ed = FP.ed, el = document.getElementById("fp-ajouter");
@@ -2070,8 +2101,10 @@
       setTimeout(() => { const ed = FP.ed; if (ed && ed.edite != null && document.activeElement?.id !== "ed-texte") validerTexte(); }, 0);
       return;
     }
-    if (!t.classList || !t.classList.contains("fp-ile") || !document.hasFocus() || IG) return;
-    setTimeout(() => { const ed = FP.ed; if (ed && ed.ile === +t.dataset.ile && document.activeElement !== t && W.ileGardee !== ed.ile) { ed.ile = null; majIles(); } }, 0);
+    // Le focus qui passe à la barre de la rubrique (Déplacer, Retirer) la garde choisie.
+    const ile = t.closest && t.closest(".fp-ile");
+    if (!ile || !document.hasFocus() || IG) return;
+    setTimeout(() => { const ed = FP.ed; if (ed && ed.ile === +ile.dataset.ile && !ile.contains(document.activeElement) && W.ileGardee !== ed.ile) { ed.ile = null; majIles(); } }, 0);
   });
   // Cliquer hors du titre qu'on écrit : il entre dans le document sans redessiner l'écran (le clic garde sa cible), puis
   // l'écran se redessine si le clic ne l'a pas fait.
@@ -2134,7 +2167,8 @@
     "fp-ile-retirer": (v) => retirerIle(+v),
     "fp-rubrique": (v) => { const ed = FP.ed; if (tel() && ed.plein) { ed.plein = ""; dessinerApres(); } ajouterRubrique(v); },
     "fp-saut-page": () => { const ed = FP.ed; if (tel() && ed.plein) { ed.plein = ""; dessinerApres(); } sautDePage(); },
-    "fp-saut-retirer": (v) => commit((n) => { const x = n.vue.find((y) => y.id === +v); if (!x || !x.saut) return false; x.saut = null; }),
+    // Le curseur revient au début du bloc qui ouvrait la page ; au doigt, le clavier de l'iPhone ne s'ouvre pas tout seul.
+    "fp-saut-retirer": (v) => commit((n) => { const x = n.vue.find((y) => y.id === +v); if (!x || !x.saut) return false; x.saut = null; if (!tel()) n.caret = { id: x.id, o: 0 }; }),
     "fp-reprendre": () => fenetre({ titre: "Reprendre la fiche du site ?", sous: "Le texte et les photos de l’annonce remplacent ceux de la fiche.", cls: "fp-fen",
       pied: '<button type="button" class="btn btn-blanc" data-a="annuler-fen">Garder la fiche</button><button type="button" class="btn" data-a="fp-reprendre-ok">Reprendre</button>' }),
     "fp-reprendre-ok": () => {
