@@ -46,6 +46,13 @@ const PARTENAIRES = [];
 let LIEUX = { geneve: [], dubai: [], marbella: [] };
 const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "", commun: true }, dubai: { ouvert: true, mdp: "", commun: true }, marbella: { ouvert: true, mdp: "", commun: true } }, cadenas: "", admin: false, verrous: { geneve: false, dubai: false, marbella: false } };
 const MOI = { role: "", via: "" };
+// Les modules allumés de ce client (gestion/modules.mjs), que /donnees dit à charger(). Un écran, une entrée du menu ou
+// un appel d'un module éteint ne se font pas. Avant la réponse, un module à scripts compte comme allumé si ses scripts
+// sont là : le déploiement n'envoie que ceux des modules allumés (scripts/site-config.mjs).
+let MODULES = null;
+const SCRIPTS_CHARGES = { sites: () => typeof vueAcces === "function", match: () => typeof vueMatch === "function", notes: () => typeof window.vueNotes === "function",
+  dictee: () => !!window.Dictee, "fiche-pdf": () => typeof window.vueFiches === "function", alix: () => typeof vueParametres === "function" };
+const allume = (m) => (MODULES ? MODULES.has(m) : SCRIPTS_CHARGES[m] ? SCRIPTS_CHARGES[m]() : true);
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
 const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null, tri: "recent" }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null }, match: { bien: null, traites: false, ouvert: false } };
@@ -212,6 +219,7 @@ function criteres(r) {
 async function charger() {
   const d = await API.donnees();
   Object.assign(MOI, d.moi || {});
+  if (Array.isArray(d.client?.modules)) MODULES = new Set(d.client.modules);
   for (const s of d.client?.sites || []) {
     LIEN_SITE[s.cle] = "https://" + s.domaine + "/property/";
     DOMAINES[s.cle] = s.domaine_affiche || s.domaine;
@@ -223,8 +231,10 @@ async function charger() {
   S.pret = true;
   rendre();
   const [acces, clients, lieux, alix, partenaires] = await Promise.all([
-    API.acces().catch(() => null), API.clients().catch(() => null), fetch("app/lieux.json", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null),
-    REGLAGES.admin ? API.reglagesAlix().catch(() => null) : null, API.partenaires().catch(() => null), chargerMatch(),
+    allume("sites") ? API.acces().catch(() => null) : null, allume("contacts") ? API.clients().catch(() => null) : null,
+    fetch("app/lieux.json", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null),
+    REGLAGES.admin && allume("alix") ? API.reglagesAlix().catch(() => null) : null, allume("contacts") ? API.partenaires().catch(() => null) : null,
+    allume("match") ? chargerMatch() : null,
   ]);
   if (partenaires) PARTENAIRES.splice(0, PARTENAIRES.length, ...(partenaires.partenaires || []).map(partenaireDepuis));
   if (alix) lireParametres(alix.reglages);
@@ -257,9 +267,34 @@ function lireAccesBiens(acces) {
 }
 let relectureAcces = 0;
 function relireAcces() {
-  if (!S.pret || document.hidden || Date.now() - relectureAcces < 15000) return;
+  if (!S.pret || document.hidden || !allume("sites") || Date.now() - relectureAcces < 15000) return;
   relectureAcces = Date.now();
   API.acces().then((acces) => { if (acces && lireAccesBiens(acces) && !document.querySelector("#voile:not([hidden])")) rendreGarder(); }).catch(() => {});
 }
 window.addEventListener("focus", relireAcces);
 document.addEventListener("visibilitychange", relireAcces);
+
+// Le téléphone (formulaires du propriétaire d'un bien et des paramètres d'Alix, journal d'Alix) : au socle, pour que le
+// formulaire d'un bien ne dépende pas du module alix (app/parametres.js).
+// Un numéro de téléphone gardé s'il a assez de chiffres, écrit avec son indicatif.
+const telephone = (t) => {
+  const c = String(t).replace(/[^\d+]/g, ""), n = (c.startsWith("+") ? c.slice(1) : c.replace(/^00/, "")).replace(/\D/g, "");
+  if (n.length < 8) return "";
+  const m = /^41(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(n) || /^33(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(n) || /^34(\d{3})(\d{3})(\d{3})$/.exec(n) || /^971(\d{2})(\d{3})(\d{4})$/.exec(n);
+  return m ? "+" + n.slice(0, n.length - m.slice(1).join("").length) + " " + m.slice(1).join(" ") : "+" + n;
+};
+// Les indicatifs : la Suisse et ses pays frontaliers en haut, puis les pays de Greg et de ses clients.
+const INDICATIFS = [["41", "Suisse"], ["33", "France"], ["39", "Italie"], ["49", "Allemagne"], ["43", "Autriche"], ["423", "Liechtenstein"],
+  ["34", "Espagne"], ["971", "Émirats arabes unis"], ["44", "Royaume-Uni"], ["32", "Belgique"], ["352", "Luxembourg"], ["377", "Monaco"], ["31", "Pays-Bas"],
+  ["351", "Portugal"], ["1", "États-Unis et Canada"], ["966", "Arabie saoudite"], ["974", "Qatar"], ["965", "Koweït"], ["973", "Bahreïn"], ["968", "Oman"],
+  ["90", "Turquie"], ["7", "Russie"], ["380", "Ukraine"], ["48", "Pologne"], ["46", "Suède"], ["47", "Norvège"], ["45", "Danemark"], ["30", "Grèce"],
+  ["972", "Israël"], ["20", "Égypte"], ["212", "Maroc"], ["91", "Inde"], ["86", "Chine"], ["852", "Hong Kong"], ["65", "Singapour"], ["61", "Australie"], ["55", "Brésil"]];
+// Un téléphone : l'indicatif du pays puis le numéro ; un numéro déjà connu est repris avec son indicatif.
+function champTel(id, label = "Téléphone WhatsApp", valeur = "") {
+  const n = String(valeur).replace(/[^\d]/g, "");
+  const code = valeur ? (INDICATIFS.map((x) => x[0]).sort((a, b) => b.length - a.length).find((c) => n.startsWith(c)) || "41") : "41";
+  const reste = valeur ? telephone("+" + n).slice(code.length + 1).trim() : "";
+  return `<div class="champ c2"><label for="${id}-code">Indicatif</label><select class="saisie" id="${id}-code">${INDICATIFS.map(([c, p]) => `<option value="${c}"${c === code ? " selected" : ""}>${p} +${c}</option>`).join("")}</select></div>
+  <div class="champ c2"><label for="${id}">${label}</label><input class="saisie num" id="${id}" inputmode="tel" value="${esc(reste)}"></div>`;
+}
+const telDe = (id) => { const n = $("#" + id).value.replace(/\D/g, "").replace(/^0+/, ""); return n ? telephone("+" + $("#" + id + "-code").value + n) : ""; };

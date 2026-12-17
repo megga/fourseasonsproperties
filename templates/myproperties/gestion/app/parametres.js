@@ -61,28 +61,6 @@ const PARAMETRES = [
 ];
 // Les listes d'Alix : vides tant qu'elles ne sont pas lues chez Alix (lot 8), Greg seul gère les annonces aujourd'hui.
 const LISTES = { gestionnaires: [{ nom: "Greg", tel: "" }], bloques: [], souvenirs: [], rappels: [], partenaires: [] };
-// Un numéro de téléphone gardé s'il a assez de chiffres, écrit avec son indicatif.
-const telephone = (t) => {
-  const c = String(t).replace(/[^\d+]/g, ""), n = (c.startsWith("+") ? c.slice(1) : c.replace(/^00/, "")).replace(/\D/g, "");
-  if (n.length < 8) return "";
-  const m = /^41(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(n) || /^33(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(n) || /^34(\d{3})(\d{3})(\d{3})$/.exec(n) || /^971(\d{2})(\d{3})(\d{4})$/.exec(n);
-  return m ? "+" + n.slice(0, n.length - m.slice(1).join("").length) + " " + m.slice(1).join(" ") : "+" + n;
-};
-// Les indicatifs : la Suisse et ses pays frontaliers en haut, puis les pays de Greg et de ses clients.
-const INDICATIFS = [["41", "Suisse"], ["33", "France"], ["39", "Italie"], ["49", "Allemagne"], ["43", "Autriche"], ["423", "Liechtenstein"],
-  ["34", "Espagne"], ["971", "Émirats arabes unis"], ["44", "Royaume-Uni"], ["32", "Belgique"], ["352", "Luxembourg"], ["377", "Monaco"], ["31", "Pays-Bas"],
-  ["351", "Portugal"], ["1", "États-Unis et Canada"], ["966", "Arabie saoudite"], ["974", "Qatar"], ["965", "Koweït"], ["973", "Bahreïn"], ["968", "Oman"],
-  ["90", "Turquie"], ["7", "Russie"], ["380", "Ukraine"], ["48", "Pologne"], ["46", "Suède"], ["47", "Norvège"], ["45", "Danemark"], ["30", "Grèce"],
-  ["972", "Israël"], ["20", "Égypte"], ["212", "Maroc"], ["91", "Inde"], ["86", "Chine"], ["852", "Hong Kong"], ["65", "Singapour"], ["61", "Australie"], ["55", "Brésil"]];
-// Un téléphone : l'indicatif du pays puis le numéro ; un numéro déjà connu est repris avec son indicatif.
-function champTel(id, label = "Téléphone WhatsApp", valeur = "") {
-  const n = String(valeur).replace(/[^\d]/g, "");
-  const code = valeur ? (INDICATIFS.map((x) => x[0]).sort((a, b) => b.length - a.length).find((c) => n.startsWith(c)) || "41") : "41";
-  const reste = valeur ? telephone("+" + n).slice(code.length + 1).trim() : "";
-  return `<div class="champ c2"><label for="${id}-code">Indicatif</label><select class="saisie" id="${id}-code">${INDICATIFS.map(([c, p]) => `<option value="${c}"${c === code ? " selected" : ""}>${p} +${c}</option>`).join("")}</select></div>
-  <div class="champ c2"><label for="${id}">${label}</label><input class="saisie num" id="${id}" inputmode="tel" value="${esc(reste)}"></div>`;
-}
-const telDe = (id) => { const n = $("#" + id).value.replace(/\D/g, "").replace(/^0+/, ""); return n ? telephone("+" + $("#" + id + "-code").value + n) : ""; };
 const LISTE_INFO = { gestionnaires: ["Retirer", "Ajouter une personne", "Numéro de téléphone", "Personne d’autre que Greg."], bloques: ["Débloquer", "Bloquer un numéro", "Numéro à bloquer", "Aucun numéro bloqué."],
   souvenirs: ["Effacer", "Ajouter un souvenir", "Ce qu’Alix doit retenir", "Rien de retenu pour l’instant."], rappels: ["Annuler", "", "", "Aucun rappel programmé."],
   partenaires: ["Retirer", "Ajouter un partenaire", "Nom du partenaire", "Aucun partenaire."] };

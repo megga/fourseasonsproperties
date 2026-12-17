@@ -9,20 +9,22 @@
 // rendu/site-rendu.mjs). CLIENT porte les champs du client, et de chaque site ce que la gestion et la colonne site de
 // D1 en lisent.
 //
-// Pour un site qui a la gestion, le script écrit aussi gestion/client.json ({nom, sites: [{cle, domaine}]}). Un site
-// sans gestion n'en reçoit pas : sa copie ne garde de gestion/ que les modules du worker.
+// Pour un site qui a la gestion, le script écrit aussi gestion/client.json ({nom, sites: [{cle, domaine}], modules}),
+// et retire de gestion/index.html les scripts des modules éteints (gestion/modules.mjs). Un site sans gestion n'en
+// reçoit pas : sa copie ne garde de gestion/ que les modules du worker.
 //
 // Usage : node scripts/site-config.mjs <client> <site> <dossier>
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { indexAvecModules, validerModules } from "../templates/myproperties/gestion/modules.mjs";
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CLE = /^[a-z0-9-]{1,40}$/;
 
 // Les champs exigés, et ceux qui peuvent valoir null (présents quand même).
-const CHAMPS_CLIENT = ["cle", "nom", "depot", "courriel_gestion", "gestion.hote", "traduction.contexte", "resume_facette_en", "mots_faibles", "alix.service", "sites"];
+const CHAMPS_CLIENT = ["cle", "nom", "depot", "courriel_gestion", "gestion.hote", "traduction.contexte", "resume_facette_en", "mots_faibles", "alix.service", "modules", "sites"];
 const CHAMPS_SITE = ["cle", "nom", "projet", "domaine", "anciens_domaines", "public", "gestion", "porte", "mapbox", "devise", "localites", "lieu",
   "chiffres", "accroche", "carte_quartier", "phrase", "titre.fr", "titre.en", "h1.fr", "h1.en", "bienvenue", "apercu_source", "logo", "ville"];
 const NULLS_PERMIS = new Set(["localites", "bienvenue"]);
@@ -43,6 +45,8 @@ export function valider(client) {
     return v === undefined || (v === null && !NULLS_PERMIS.has(champ));
   };
   for (const champ of CHAMPS_CLIENT) if (absent(client, champ)) manque.push(champ);
+  // Les modules allumés : connus, et chacun avec ceux qu'il demande (gestion/modules.mjs).
+  if (client?.modules !== undefined && client.modules !== null) for (const e of validerModules(client.modules)) manque.push(`modules : ${e}`);
   const sites = Array.isArray(client?.sites) ? client.sites : [];
   sites.forEach((site, i) => {
     for (const champ of CHAMPS_SITE) if (absent(site, champ)) manque.push(`sites[${i}].${champ}`);
@@ -78,7 +82,7 @@ export function composer(client, cleSite) {
 
 /** Ce que la gestion lit du client (gestion/client.json, et la réponse de /api/gestion/donnees). */
 export function clientDeLaGestion(CLIENT) {
-  return { nom: CLIENT.nom, sites: CLIENT.sites.map(({ localites, ...s }) => s) };
+  return { nom: CLIENT.nom, sites: CLIENT.sites.map(({ localites, ...s }) => s), modules: CLIENT.modules };
 }
 
 /** Le texte de site.mjs pour le site `cleSite` du client `cleClient`. */
@@ -100,6 +104,8 @@ export function ecrire(cleClient, cleSite, dossier) {
   if (SITE.gestion) {
     fs.mkdirSync(path.join(dossier, "gestion"), { recursive: true });
     fs.writeFileSync(path.join(dossier, "gestion", "client.json"), JSON.stringify(clientDeLaGestion(CLIENT), null, 2) + "\n");
+    const index = path.join(dossier, "gestion", "index.html");
+    if (fs.existsSync(index)) fs.writeFileSync(index, indexAvecModules(fs.readFileSync(index, "utf8"), CLIENT.modules));
   }
 }
 

@@ -57,6 +57,7 @@ import { completerAnglais, ecrireOrigine, TITRE_MAX } from "./traduction.mjs";
 import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { estUneRelecture } from "./notes.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
+import { allumes, moduleDe } from "./modules.mjs";
 import { CLIENT } from "../site.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
@@ -85,7 +86,7 @@ export function relevantDeLaGestion(chemin) {
   );
 }
 
-export async function gestion(request, env, { github = appelGithub, attendre } = {}) {
+export async function gestion(request, env, { github = appelGithub, attendre, modules } = {}) {
   const url = new URL(request.url);
   const chemin = url.pathname;
 
@@ -94,7 +95,7 @@ export async function gestion(request, env, { github = appelGithub, attendre } =
     return new Response("Introuvable", { status: 404 });
   }
 
-  const config = configuration(env);
+  const config = configuration(env, modules);
   if (!config) {
     return texte("La gestion n'est pas encore configurée.", 503);
   }
@@ -135,6 +136,13 @@ export async function gestion(request, env, { github = appelGithub, attendre } =
         ...(request.method === "POST" ? { "Clear-Site-Data": '"storage"' } : {}),
       },
     });
+  }
+
+  // La route d'un module éteint (gestion/modules.mjs) : 404, comme une route inconnue, avant le cadenas, la session et
+  // la lecture du corps (décision 11b.4).
+  if (chemin.startsWith(PREFIXE_API + "/")) {
+    const duModule = moduleDe(chemin.slice(PREFIXE_API.length));
+    if (duModule && !config.modules.has(duModule)) return json({ erreur: "Introuvable." }, 404);
   }
 
   // Le cadenas des annonces (gestion/cadenas.mjs) : son propre mot de passe, sans session.
@@ -196,7 +204,8 @@ async function prolonger(reponse, session, config) {
   return r;
 }
 
-function configuration(env) {
+/** `modules` : les modules allumés, ceux de site.mjs par défaut ; un test passe les siens (décision 11b.7). */
+function configuration(env, modules = CLIENT.modules) {
   let comptes;
   try {
     comptes = JSON.parse(env.GESTION_COMPTES || "null");
@@ -225,6 +234,7 @@ function configuration(env) {
     db: env.ANNONCES || null,
     exportGit: env.ANNONCES_EXPORT_GIT === "1",
     sites: SITES,
+    modules: allumes({ modules }),
   };
 }
 
@@ -319,7 +329,7 @@ async function api(request, env, config, session, github, attendre) {
       // Les masquées aussi : la gestion les montre, pour les afficher de nouveau ou les supprimer.
       annonces: [...donnees.annonces.map(annoncePublique), ...(donnees.masquees || []).map((a) => ({ ...annoncePublique(a), masquee: true }))],
       // Le client et l'adresse de ses sites (site.mjs) : les liens « Voir sur le site » et les domaines de Réglages.
-      client: { nom: CLIENT.nom, sites: CLIENT.sites.map(({ localites, ...site }) => site) },
+      client: { nom: CLIENT.nom, sites: CLIENT.sites.map(({ localites, ...site }) => site), modules: [...config.modules] },
     });
   }
 

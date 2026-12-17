@@ -321,6 +321,7 @@ const A = {
       // Les accès qui ont une liste de biens disent s'ils ouvrent celui-ci (acces.js), une fois les photos parties et le
       // dernier message fermé : il couvrirait les boutons de la question.
       const demander = () => {
+        if (!allume("sites")) return;
         const t = $("#toast"), poser = () => questionNouveauBien(bienDe(b.slug));
         if (t.hidden) return poser();
         const o = new MutationObserver(() => { if (t.hidden) { o.disconnect(); poser(); } });

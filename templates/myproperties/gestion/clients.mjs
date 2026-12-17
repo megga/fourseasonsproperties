@@ -390,6 +390,10 @@ export async function clientsRoute(request, env, route, config, session, github)
 
 async function routes(request, env, route, config, session, github) {
   const methode = request.method;
+  // Les notes d'un contact et les recherches d'un bien : seulement si leur module est allumé (gestion/modules.mjs,
+  // décisions 11b.6 et T4).
+  const avecNotes = config.modules.has("notes");
+  const avecContacts = config.modules.has("contacts");
   const donneesSite = async () => JSON.parse((await lire(config, github)).textes[CHEMIN_DONNEES]);
 
   // La base des recherches (D1), prête ; les recherches encore dans R2 y passent une fois, puis R2 n'en garde plus.
@@ -428,7 +432,7 @@ async function routes(request, env, route, config, session, github) {
     const base = await db();
     if (await compter(base, session.courtier) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
     await creer(base, r);
-    await ecrireNotes(env, r, notes, session, auteur);
+    if (avecNotes) await ecrireNotes(env, r, notes, session, auteur);
     return json({ recherche: avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
   }
 
@@ -494,17 +498,18 @@ async function routes(request, env, route, config, session, github) {
       const { r, erreurs, notes, auteur } = recherche(lue, await corpsJson(), session);
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       await remplacer(base, r);
-      await ecrireNotes(env, r, notes, session, auteur);
+      if (avecNotes) await ecrireNotes(env, r, notes, session, auteur);
       return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
     }
     if (!suite && methode === "DELETE") {
       await supprimer(base, id);
-      // Les notes qui la nomment gardent le lien, détaché sous le nom du client (gestion/notes-d1.mjs).
-      await detacher(env, "client", id, `${avant.client?.prenom || ""} ${avant.client?.nom || ""}`.trim(), avant.courtier)
+      // Les notes qui la nomment gardent le lien, détaché sous le nom du client (gestion/notes-d1.mjs). Sans le module
+      // notes, rien : sa base ne se crée pas (décision 11b.6).
+      if (avecNotes) await detacher(env, "client", id, `${avant.client?.prenom || ""} ${avant.client?.nom || ""}`.trim(), avant.courtier)
         .catch((e) => console.error("notes détachées", id, e.message));
       // La note de sa fiche part avec elle, à la corbeille (30 jours) : l'ancien champ partait avec la recherche, et
       // une note épinglée sans client ne dirait plus de qui elle parle.
-      await baseNotes(env).then((dbn) => corbeilleNote(dbn, "f" + id, avant.courtier, true, new Date().toISOString()))
+      if (avecNotes) await baseNotes(env).then((dbn) => corbeilleNote(dbn, "f" + id, avant.courtier, true, new Date().toISOString()))
         .catch((e) => console.error("note de la fiche à la corbeille", id, e.message));
       return json({ supprimee: id, client: avant.client?.nom || "" });
     }
@@ -520,8 +525,8 @@ async function routes(request, env, route, config, session, github) {
     if (!peutModifier(session, annonce)) return json({ erreur: "Cette annonce n'est pas la vôtre." }, 403);
     // Le privé des biens vit dans R2 : sans la base des recherches, il se lit et s'écrit quand même, sans les recherches.
     // Sans la base, les recherches restent dans R2 : on les réécrit telles quelles, jamais vidées (relecture du 22.11.2026).
-    let avecBase = true;
-    const [prive, toutes] = await Promise.all([lireClients(env), lesMiennes().catch((e) => { if (e.statut === 503) { avecBase = false; return []; } throw e; })]);
+    let avecBase = avecContacts;
+    const [prive, toutes] = await Promise.all([lireClients(env), (avecContacts ? lesMiennes() : Promise.resolve([])).catch((e) => { if (e.statut === 503) { avecBase = false; return []; } throw e; })]);
     const recherches = () => toutes.filter((r) => biensPour({ annonces: [annonce] }, r.criteres).length).map(resume);
 
     // Les pièces internes, pour la gestion seulement : Alix ne les voit pas.

@@ -205,7 +205,7 @@ function ouvrirForm(haut) {
   if (creation) {
     corps = [
       `<div class="champ c4"><div class="onglets sites" role="group" aria-label="Site">${SITES.map(([s, n]) => `<button type="button" data-a="f-site" data-v="${s}" aria-pressed="${f.site === s}">${n}</button>`).join("")}</div></div>${champLieu(f, true)}${f.lieuChoisi ? champNpa(f, "c1 grand-champ") + adresse((f.site === "dubai" ? "c4" : "c3") + " grand-champ") : ""}`,
-      `${liste("type", "Type de bien", f.type, TYPES.map((t) => [t, t]), "c2", "Choisir le type")}${prix}${chiffres}${groupe("visibilite", "Visibilité", f.visibilite, [["enligne", "En ligne"], ["privee", "Privée"]])}`,
+      `${liste("type", "Type de bien", f.type, TYPES.map((t) => [t, t]), "c2", "Choisir le type")}${prix}${chiffres}${allume("sites") ? groupe("visibilite", "Visibilité", f.visibilite, [["enligne", "En ligne"], ["privee", "Privée"]]) : ""}`,
       groupe("langueOrigine", "Langue d’origine", f.langueOrigine || "fr", [["fr", "Français"], ["en", "Anglais"]], "c4") + textes,
       `<div class="champ c4">${grillePhotos(f.photos, true)}</div>`,
     ][f.etape];

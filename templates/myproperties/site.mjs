@@ -25,6 +25,16 @@ export const CLIENT = {
     "service": "fourseasons-alix"
   },
   "mesure_audience": "G-ZJBTJJ21VY",
+  "modules": [
+    "biens",
+    "sites",
+    "contacts",
+    "match",
+    "notes",
+    "dictee",
+    "fiche-pdf",
+    "alix"
+  ],
   "sites": [
     {
       "cle": "marbella",
