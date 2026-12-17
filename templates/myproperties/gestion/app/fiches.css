@@ -1,5 +1,5 @@
-/* L'écran « Fiches PDF » (étape 5 du plan de la fiche), d'après la maquette validée par Julien le 17.12.2026 : la liste
-   des fiches, l'éditeur (pages, bloc choisi, ordre de la fiche, photos), Nouvelle fiche, Télécharger le PDF.
+/* L'écran « Fiches PDF » (étapes 5 et 6 du plan de la fiche) : la liste des fiches, l'éditeur (le texte continu de la
+   maquette Word du 17.12.2026, Ajouter, Photos), Nouvelle fiche, Télécharger le PDF.
    Ordinateur dès 1100 px, iPhone en dessous, comme le reste de la gestion. Les classes commencent par fp- : rien ne
    déborde sur le reste. Boutons, fenêtres, toasts, feuilles et menus restent ceux de app.css et mobile.css. */
 
@@ -11,8 +11,6 @@
   --fp-filet-page:#e4e4ea;      /* les filets du tableau des détails, le haut du bas de couverture */
   --fp-photo-vide:#d9dbe2;      /* une photo de page pas encore chargée */
   --fp-pointille:#9aa3b4;       /* « Nouvelle page ici » entre deux pages */
-  --fp-pointille-clair:#b8c0ce; /* le trait d'une nouvelle page dans l'ordre de la fiche */
-  --fp-poignee:#8a93a6;         /* la poignée qui déplace un bloc */
   --fp-barre-feuille:#d8d4cc;   /* la petite barre en haut d'une feuille */
   --fp-ok:#2f8a4e; --fp-ok-fond:#e4f3e9; /* « Le PDF est prêt. » */
   --fp-ombre-fen:0 24px 64px rgba(12,24,54,.14);
@@ -84,7 +82,23 @@
 .fp-annuler-retablir{display:flex;align-items:center;gap:4px;flex:none;margin-right:4px}
 .fp-corps{flex:1;min-height:0;display:flex;position:relative}
 .fp-scene{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--brume)}
-.fp-pages-tete{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:var(--e1) var(--e2);padding:var(--e2) var(--e3) 12px}
+/* La ligne au-dessus des pages, sur une ligne : Titre, Texte, Puces au milieu (au-dessus de la page dès que les côtés
+   le permettent, comme le ruban de la maquette), le nombre de pages, Brouillon puis « Mise en page… » à gauche, la
+   version à droite. « Mise en page… » a sa place même absent : rien ne bouge quand il paraît. */
+.fp-pages-tete{--fp-tx:var(--e3);--fp-gx:var(--e2);--fp-compte:64px;position:relative;flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:var(--e1) var(--fp-gx);padding:var(--e2) var(--fp-tx) 12px}
+.fp-pages-g{flex:1 1 0;min-width:max-content;display:flex;align-items:center}
+/* La place du nombre de pages, posé par-dessus, et un peu d'air avant la version : des blocs vides plutôt que des
+   paddings, pour que les deux côtés partent de zéro et que le ruban reste au milieu. */
+.fp-pages-g::before{content:"";flex:none;width:calc(var(--fp-compte) + 12px)}
+.fp-pages-d{flex:1 1 0;min-width:max-content;display:flex;align-items:center;justify-content:flex-end}
+.fp-pages-d::before{content:"";flex:none;width:var(--e1)}
+.fp-pages-tete .fp-nbp{position:absolute;left:var(--fp-tx);top:var(--e2);height:36px;display:inline-flex;align-items:center;min-width:0}
+.fp-pages-tete .fp-statut-place{min-width:98px}
+.fp-pages-tete :where(.fp-etat-doc:not(:empty) + .fp-statut-place){margin-left:12px}
+/* Titre, Texte, Puces : la forme des paragraphes où est le curseur. */
+.fp-ruban{flex:none;display:flex}
+.fp-ruban button[disabled]{opacity:.4;cursor:default}
+.fp-ruban button[disabled]:hover{border-color:var(--trait)}
 /* « Mise en page… » garde sa place : rien ne bouge quand il paraît. */
 .fp-statut-place{display:inline-flex;justify-content:flex-start;min-width:104px;flex:none}
 .fp-statut{font-size:var(--t-13);color:var(--gris-texte);white-space:nowrap;animation:fp-pouls 1.4s ease-in-out infinite}
@@ -97,18 +111,10 @@
 
 /* ─── Les pages de la fiche (520 × 735, la proportion A4) ───
    L'échelle vient de --fp-zoom, posé par le script selon la largeur de la scène (1,3 à 1440 px). */
-.fp-pages{display:flex;flex-direction:column;align-items:center;gap:var(--e3);zoom:var(--fp-zoom,1.3);transition:opacity .4s ease}
+.fp-pages{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--e3);zoom:var(--fp-zoom,1.3)}
 .fp-pg{width:520px;height:735px;flex:none;position:relative;overflow:hidden;background:var(--blanc);color:var(--fp-encre-page);box-shadow:0 1px 3px rgba(12,24,54,.12),0 8px 24px rgba(12,24,54,.06);transition:opacity .4s ease}
-.fp-pg-corps{position:absolute;left:44px;right:44px;top:48px;clip-path:inset(-10px -240px 0 -40px)}
-/* Une page de texte laisse dépasser l'anneau d'un bloc, sa poignée et « + Nouvelle page » ; la coupe de la page se fait
-   par le bas du corps (clip-path), pas en rognant les côtés. */
-.fp-pg.fp-pg-texte{overflow:visible}
-.fp-b{position:relative;margin:0 -8px;padding:2px 8px;border-radius:3px}
-.fp-tacc{margin:0 0 8px;font-size:9.6px;line-height:15px;font-weight:500;color:var(--nuit)}
-.fp-tp{margin:0 0 5px;font-size:8.4px;line-height:13px;color:var(--fp-encre-para)}
-.fp-th{margin:10px 0 5px;font-family:var(--fp-serif);font-size:14px;line-height:17px;font-weight:400;color:var(--nuit)}
-.fp-tl{position:relative;margin:0 0 2px;padding-left:12px;font-size:8.4px;line-height:13px;color:var(--fp-encre-page)}
-.fp-tl::before{content:"";position:absolute;left:2px;top:5px;width:3px;height:3px;background:var(--nuit)}
+/* Une page de texte laisse dépasser la barre d'une rubrique dans sa marge. */
+.fp-pg.fp-pg-texte{overflow:visible;cursor:text}
 .fp-tt{font-size:6px;font-weight:500;letter-spacing:1.6px;color:var(--gris-texte);margin:12px 0 6px}
 .fp-tr{display:flex;justify-content:space-between;gap:12px;font-size:8.8px;line-height:13px;padding:4px 0;border-bottom:.5px solid var(--fp-filet-page)}
 .fp-tr>span:first-child{color:var(--gris-texte)}
@@ -148,114 +154,107 @@
 .fp-photo + .fp-photo{margin-top:var(--e2)}
 .fp-pied{position:absolute;left:44px;right:44px;bottom:18px;display:flex;justify-content:space-between;align-items:baseline;font-size:6.5px;font-weight:500;color:var(--gris-texte)}
 .fp-marque{font-size:6px;letter-spacing:1.6px}
-/* Pendant la mise en page, les pages pâlissent un peu. */
-.fp-pale .fp-pg{opacity:.45}
-.fp-pale .fp-pg:has(.fp-ed){opacity:1}
+/* ─── Le texte continu (maquette Word du 17.12.2026) ───
+   Une couche posée sur les pages, de la page 2 au contact : la zone qu'on écrit (#fp-hote), les rubriques posées dessus
+   (.fp-ile), le contact. Ses mesures sont celles du PDF (fiche.typ du socle : marges de 42 pt, 9,4 pt sur 15 pt) à
+   l'échelle de la page, 520 px pour 595,28 pt. Le script la place et pousse en haut de sa page le bloc qui l'ouvre. */
+.fp-couche{position:absolute;left:0;top:0;z-index:2;width:446.6px;pointer-events:none}
+.fp-hote{position:relative;outline:none;pointer-events:none;-webkit-user-select:text;user-select:text;caret-color:var(--bleu);white-space:pre-wrap;overflow-wrap:break-word;cursor:text;color:var(--fp-encre-para);font-family:var(--police)}
+.fp-hote:focus,.fp-hote:focus-visible{outline:none}
+.fp-hote>*{pointer-events:auto}
+.fp-hote>.fp-ile-ph{display:block;pointer-events:none}
+.fp-couche.fp-gardee .fp-hote{caret-color:transparent}
+.fp-x-p{font-size:8.21px;line-height:13.1px;padding-bottom:7.86px}
+.fp-x-titre{font-family:var(--fp-serif);font-size:14.85px;line-height:17.03px;padding:12.23px 0 6.99px;color:var(--nuit)}
+.fp-x-puce{position:relative;font-size:8.21px;line-height:13.1px;padding-left:10.48px}
+.fp-x-puce::before{content:"";position:absolute;left:1.75px;top:5.42px;width:2.27px;height:2.27px;background:var(--nuit)}
+.fp-x-puce.fp-fin{padding-bottom:7.86px}
+/* Une rubrique : quand elle est choisie, un trait bleu autour de chacun de ses morceaux (une rubrique coupée entre deux
+   pages a un cadre sur chaque page), à 4 px du texte en haut et en bas, 7 px sur les côtés, sans fond (maquette, .b::after).
+   Sa barre (Déplacer, Retirer) dans la marge de gauche, à hauteur du cadre ; elle garde sa taille à l'écran quelle que
+   soit l'échelle de la page (--fp-inv). Cmd+A teinte les morceaux, pas l'écart entre les pages. */
+.fp-ile{position:absolute;left:0;right:0;top:0;pointer-events:auto;-webkit-user-select:none;user-select:none;outline:none;cursor:default;color:var(--fp-encre-page)}
+.fp-ile-part{position:relative}
+.fp-ile-part::after{content:"";position:absolute;inset:-4px -7px;border-radius:4px;pointer-events:none;transition:box-shadow .12s}
+@media (hover:hover){.fp-ile:hover .fp-ile-part::after{box-shadow:0 0 0 1px rgba(42,93,176,.35)}}
+.fp-ile.fp-ile-sel .fp-ile-part::after{box-shadow:0 0 0 1.5px var(--bleu)}
+.fp-ile.fp-ile-dans .fp-ile-part{background:var(--glace)}
+.fp-ile.fp-souleve{opacity:.4}
+.fp-ile-det{--fp-pt:5.24px;padding:5.24px 0 2.62px}
+.fp-ile-equip{--fp-pt:12.23px;padding:12.23px 0 7.86px}
+/* Une ligne du tableau tous les 23 points, comme dans le PDF (fiche.typ : 8,8 pt, 9 pt, le filet, 5,2 pt). */
+.fp-ile .fp-tr{display:grid;grid-template-columns:minmax(0,1fr) 58%;column-gap:10.48px;font-size:7.69px;line-height:11.36px;padding:0 0 5.5px;margin-bottom:2.79px;border-bottom:.44px solid var(--fp-filet-page)}
+.fp-ile .fp-tr>span:last-child{text-align:right}
+.fp-ile .fp-tt{margin:0;padding-bottom:5.24px;font-size:4.89px;line-height:6.99px;letter-spacing:1.4px}
+.fp-ile .fp-teq{column-gap:15.72px;row-gap:0;padding:0;font-size:7.69px;line-height:10.48px}
+.fp-ile .fp-teq>span{border-top:.44px solid var(--fp-filet-page);padding:5.24px 12.23px 6.11px 7.86px}
+.fp-ile .fp-teq>span::before{top:9.43px;width:2.27px;height:2.27px}
+.fp-ile-barre{position:absolute;right:calc(100% + 8.5px + 5px * var(--fp-inv,1));top:calc(var(--fp-pt,0px) - 5.5px);display:none;flex-direction:column;align-items:center;gap:calc(2px * var(--fp-inv,1));padding:calc(4px * var(--fp-inv,1));border-radius:calc(12px * var(--fp-inv,1));background:var(--blanc);box-shadow:0 calc(8px * var(--fp-inv,1)) calc(24px * var(--fp-inv,1)) rgba(12,24,54,.16),0 0 0 calc(1px * var(--fp-inv,1)) rgba(12,24,54,.05)}
+.fp-ile.fp-ile-sel .fp-ile-barre{display:flex}
+.fp-ile-barre button{width:calc(36px * var(--fp-inv,1));height:calc(36px * var(--fp-inv,1));display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:calc(8px * var(--fp-inv,1));background:none;color:var(--nuit);cursor:pointer;transition:background .15s,color .15s}
+.fp-ile-barre button:hover{background:var(--sable)}
+.fp-ile-barre .fp-ile-glisse{cursor:grab;touch-action:none}
+.fp-ile-glisse svg{width:calc(10.5px * var(--fp-inv,1));height:calc(14px * var(--fp-inv,1))}
+.fp-ile-barre .fp-ile-retirer:hover{color:var(--rouge)}
+.fp-ile-retirer svg{width:calc(16px * var(--fp-inv,1));height:calc(16px * var(--fp-inv,1))}
+.fp-ile-sep{flex:none;width:calc(20px * var(--fp-inv,1));height:calc(1px * var(--fp-inv,1));margin:calc(2px * var(--fp-inv,1)) 0;background:var(--trait)}
+/* Où tombe la rubrique qu'on glisse. */
+.fp-insert{position:absolute;left:-10px;right:-10px;top:0;z-index:5;display:none;height:calc(2px * var(--fp-inv,1));border-radius:2px;background:var(--bleu);pointer-events:none}
+/* Le contact, en version de marque : fixe, à la fin du texte. */
+.fp-contact{pointer-events:none;padding-top:22.71px;color:var(--fp-encre-page)}
+.fp-contact .fp-tt{margin:0;padding-top:16.07px;border-top:.44px solid var(--fp-filet-page);font-size:4.89px;line-height:6.99px;letter-spacing:1.4px}
+.fp-contact .fp-tc{margin:7.86px 0 0;font-size:17.47px;line-height:19.22px}
+.fp-contact .fp-cf{margin:5.24px 0 0;font-size:7.69px;line-height:10.48px;color:var(--gris-texte)}
+.fp-contact .fp-cl{margin:3.49px 0 0;font-size:7.86px;line-height:12.23px}
 
-/* ─── Les gestes dans la page (ordinateur) ─── */
-.fp-actif .fp-b{cursor:pointer;-webkit-user-select:none;user-select:none}
-.fp-actif .fp-b:has(.fp-tp),.fp-actif .fp-b:has(.fp-th),.fp-actif .fp-b:has(.fp-tl),.fp-actif .fp-b:has(.fp-tacc){cursor:text}
-.fp-actif .fp-b:hover{box-shadow:0 0 0 1px rgba(42,93,176,.4)}
-.fp-b[tabindex]:focus-visible,.fp-ligne[tabindex]:focus-visible{outline:2px solid var(--bleu);outline-offset:1px}
-.fp-pg .fp-b.fp-sel{box-shadow:0 0 0 2px var(--bleu);background:rgba(227,239,255,.6)}
-.fp-pg .fp-avant{box-shadow:0 -2px 0 var(--bleu)}
-.fp-pg .fp-apres{box-shadow:0 2px 0 var(--bleu)}
-.fp-souleve{opacity:.4}
-.fp-pg .fp-poignee{position:absolute;left:-24px;top:0;width:20px;height:20px;border:0;border-radius:4px;background:var(--blanc);color:var(--fp-poignee);display:none;align-items:center;justify-content:center;padding:0;cursor:grab;touch-action:none;box-shadow:0 1px 3px rgba(12,24,54,.15)}
-.fp-actif .fp-b:hover .fp-poignee,.fp-actif .fp-b.fp-sel .fp-poignee{display:flex}
+/* ─── Le titre de la couverture ─── */
 /* Le texte qu'on écrit : un champ sans cadre, à la place du texte, dans la même police. */
 .fp-ed{display:block;width:100%;margin:0;padding:0;border:0;outline:none;resize:none;background:none;font-family:inherit;overflow:hidden;caret-color:var(--bleu)}
 .fp-ed:focus,.fp-ed:focus-visible{outline:none}
-.fp-ed.fp-th,.fp-ed.fp-couv-titre{font-family:var(--fp-serif)}
-.fp-pg .fp-b:has(.fp-ed),.fp-couv-tz:has(.fp-ed){box-shadow:0 0 0 2px var(--bleu);background:var(--blanc)}
-.fp-actif .fp-couv-tz{cursor:text}
-.fp-actif .fp-couv-tz:hover{box-shadow:0 0 0 1px rgba(42,93,176,.4)}
-/* « + Nouvelle page » : au survol d'un bloc, un trait pointillé bleu dans l'espace qui le sépare du suivant, et le
-   rond + de 18 px dans la marge de droite, bulle « Nouvelle page » au survol : rien ne couvre le texte (Julien, 17.12.2026). */
-.fp-zone-saut{position:absolute;left:8px;right:8px;bottom:1px;height:2px;z-index:3;pointer-events:none;opacity:0;transition:opacity .12s}
-.fp-zone-saut::before{content:"";position:absolute;left:0;right:0;top:0;border-top:1px dashed var(--bleu)}
-.fp-zone-saut button{position:absolute;left:calc(100% + 14px);top:50%;transform:translateY(-50%);width:18px;height:18px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;border:1px solid var(--bleu);border-radius:50%;background:var(--blanc);color:var(--bleu);font:500 13px/1 var(--police);cursor:pointer}
-.fp-zone-saut button::after{content:attr(data-bulle);position:absolute;right:0;bottom:calc(100% + 6px);white-space:nowrap;padding:4px 8px;border-radius:6px;background:var(--nuit);color:var(--blanc);font:500 11px/1.2 var(--police);opacity:0;pointer-events:none;transition:opacity .12s}
-.fp-zone-saut button:hover::after,.fp-zone-saut button:focus-visible::after{opacity:1}
-.fp-zone-saut button:hover{background:var(--glace)}
-.fp-actif .fp-b:hover>.fp-zone-saut,.fp-zone-saut:focus-within,.fp-zone-saut:has(button:hover){opacity:1}
-.fp-actif:has(.fp-ed) .fp-zone-saut{display:none}
+.fp-ed.fp-couv-titre{font-family:var(--fp-serif)}
+.fp-couv-tz:has(.fp-ed){box-shadow:0 0 0 2px var(--bleu);background:var(--blanc)}
+.fp-couv-tz{cursor:text}
+.fp-couv-tz:hover{box-shadow:0 0 0 1px rgba(42,93,176,.4)}
 /* Entre deux pages : « Nouvelle page ici » et Retirer. */
 .fp-entre{display:flex;align-items:center;gap:12px;width:520px;font-size:var(--t-13);color:var(--gris-texte);margin:-8px 0}
 .fp-entre::before,.fp-entre::after{content:"";flex:1;border-top:1px dashed var(--fp-pointille)}
 .fp-outil{height:32px;padding:0 12px;border:1px solid var(--trait);border-radius:99px;background:var(--blanc);font-size:var(--t-13);white-space:nowrap;color:var(--nuit);transition:background .2s}
 .fp-outil:hover{background:var(--sable)}
-/* Couper ici : la barre posée au-dessus du texte qu'on écrit (le script la place). */
-.fp-barre-bloc{position:absolute;z-index:7;display:flex;align-items:center;gap:2px;padding:4px;border-radius:12px;background:var(--blanc);box-shadow:0 8px 24px rgba(12,24,54,.16);white-space:nowrap}
-.fp-barre-bloc button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;min-width:36px;padding:0 10px;border:0;border-radius:8px;background:none;font:500 13px var(--police);color:var(--nuit);cursor:pointer}
-.fp-barre-bloc button:hover{background:var(--sable)}
-/* Le ciseau, entre deux phrases, quand Greg coupe un paragraphe depuis le panneau. */
-.fp-ciseau{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin:0 4px;vertical-align:-5px;border:0;border-radius:50%;background:var(--bleu);color:var(--blanc);padding:0}
-.fp-ciseau:hover{background:var(--nuit)}
-
-/* ─── Le panneau de droite : Bloc choisi, Ordre de la fiche, Photos ─── */
+/* ─── Le panneau de droite : Ajouter, Photos ─── */
 .fp-insp{flex:none;width:360px;display:flex;flex-direction:column;min-height:0;background:var(--blanc);border-left:1px solid var(--trait)}
 .fp-onglets{flex:none;display:flex;gap:2px;padding:12px;border-bottom:1px solid var(--trait)}
 .fp-onglets button{flex:1 1 auto;height:38px;padding:0 12px;border:0;border-radius:99px;background:none;font-size:13.5px;white-space:nowrap;color:var(--gris-texte);transition:background .2s,color .2s}
 .fp-onglets button:hover{color:var(--nuit)}
 .fp-onglets button[aria-selected="true"]{background:var(--sable);color:var(--nuit);font-weight:500}
 .fp-insp-corps{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--e3) 20px 32px;display:flex;flex-direction:column;gap:28px}
-/* Le bloc choisi : son genre en bleu, trois lignes de son texte. */
-.fp-insp-t .fp-g{font-size:var(--t-13);font-weight:500;color:var(--bleu)}
-.fp-insp-t p{font-size:14px;line-height:1.45;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .fp-h{font-size:var(--t-13);font-weight:500;color:var(--gris-texte);margin:0 0 10px}
 .fp-insp-vide{margin:auto 0;padding:var(--e3) var(--e2) 80px;text-align:center}
 .fp-insp-vide b{display:block;font-weight:500;color:var(--nuit);font-size:17px}
 .fp-reprendre{align-self:center;margin-top:auto;font-size:14px;color:var(--gris-texte)}
-/* Forme : Paragraphe, Intertitre, Liste. */
-.fp-formes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--e1)}
-.fp-forme{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border:1px solid var(--trait);border-radius:12px;background:var(--blanc);font-size:var(--t-13);color:var(--nuit);transition:border-color .2s,background .2s}
-.fp-forme:hover{border-color:var(--nuit)}
-.fp-forme[aria-pressed="true"]{border-color:var(--bleu);background:var(--glace);box-shadow:inset 0 0 0 1px var(--bleu)}
-.fp-forme svg{color:var(--bleu)}
 /* Une action : icône bleue, texte, 44 px de haut. */
 .fp-act{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:var(--e1) 14px;border:1px solid var(--trait);border-radius:12px;background:var(--blanc);font-size:14px;line-height:1.3;text-align:left;color:var(--nuit);transition:border-color .2s}
 .fp-act:hover{border-color:var(--nuit)}
 .fp-act[disabled]{opacity:.35;cursor:default;pointer-events:none;border-color:var(--trait)}
 .fp-act svg{color:var(--bleu);flex:none}
 .fp-act + .fp-act{margin-top:var(--e1)}
-.fp-act.fp-ne-pas-couper{margin-top:12px}
 .fp-deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e1)}
 .fp-deux .fp-act + .fp-act{margin-top:0}
 
-/* ─── Ordre de la fiche ─── */
-.fp-ordre-barre{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:4px 20px;border-bottom:1px solid var(--trait);font-size:14px;color:var(--gris-texte)}
-.fp-ordre-barre .fp-ok-choix{font-weight:500}
-.fp-ordre-liste{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 10px 40px}
-.fp-ordre-pied{flex:none;display:flex;flex-direction:column;gap:12px;padding:var(--e2) 20px 20px;border-top:1px solid var(--trait)}
-.fp-ligne{position:relative;display:flex;align-items:flex-start;gap:10px;min-height:44px;box-sizing:border-box;padding:11px 40px 11px 36px;border-radius:10px;cursor:pointer;transition:background .15s}
-.fp-ligne:hover{background:rgba(12,24,54,.04)}
-.fp-ligne.fp-sel{background:var(--glace)}
-.fp-ligne + .fp-ligne{margin-top:4px}
-.fp-ligne.fp-avant{box-shadow:inset 0 2px 0 var(--bleu)}
-.fp-ligne.fp-apres{box-shadow:inset 0 -2px 0 var(--bleu)}
-.fp-ligne .fp-poignee{position:absolute;left:4px;top:10px;width:26px;height:26px;border:0;border-radius:6px;background:none;color:var(--fp-poignee);display:flex;align-items:center;justify-content:center;padding:0;cursor:grab;touch-action:none;opacity:0;transition:opacity .12s}
-.fp-ligne:hover .fp-poignee,.fp-ligne.fp-sel .fp-poignee,.fp-ligne .fp-poignee:focus-visible{opacity:1}
-.fp-ico{flex:none;display:flex;margin-top:2px;color:var(--gris-texte)}
-.fp-lc{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.fp-lc .fp-g{font-size:12px;color:var(--gris-texte)}
-.fp-lt{flex:1;min-width:0;font-size:14px;line-height:1.45;text-wrap:pretty;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.fp-lt.titre{font-size:var(--t-15);font-weight:500}
-.fp-lt.puce{position:relative;padding-left:14px}
-.fp-lt.puce::before{content:"";position:absolute;left:2px;top:8px;width:4px;height:4px;background:var(--nuit)}
-.fp-lt small{display:block;font-size:var(--t-13);font-weight:400;color:var(--gris-texte)}
-.fp-saut-l{flex:1;display:flex;align-items:center;gap:10px;font-size:var(--t-13);color:var(--gris-texte);min-height:22px}
-.fp-saut-l::before,.fp-saut-l::after{content:"";flex:1;border-top:1px dashed var(--fp-pointille-clair)}
-/* « Page 3 » : le début d'une page, au-dessus du bloc qui l'ouvre. */
-.fp-repere{margin:14px 6px 4px;padding:14px 8px 4px 30px;border-top:1px solid var(--trait);font-size:14px;font-weight:500;color:var(--nuit)}
-/* Couverture et Photos, au début et à la fin : fixes, avec leurs pages. */
-.fp-fixe{display:flex;align-items:center;gap:10px;min-height:44px;box-sizing:border-box;padding:10px 14px 10px 30px;font-size:14px;color:var(--gris-texte)}
-.fp-fixe>span:last-child{margin-left:auto}
-/* Choisir plusieurs blocs : un rond à cocher à la place de la poignée. */
-.fp-case{position:absolute;left:10px;top:11px;width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--gris-onglet);display:flex;align-items:center;justify-content:center;color:var(--blanc)}
-.fp-case svg{visibility:hidden}
-.fp-case.on{background:var(--bleu);border-color:var(--bleu)}
-.fp-case.on svg{visibility:visible}
+/* Ajouter : les rubriques (leur page quand elles sont dans la fiche) et le saut de page. */
+.fp-el-liste{display:flex;flex-direction:column;gap:var(--e1)}
+/* Comme la maquette (.el) : une ligne de 51 px, l'icône et le + en gris, « ✓ Page N » en bleu. */
+.fp-el{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;box-sizing:border-box;padding:6px 12px 6px 14px;border:1px solid var(--trait);border-radius:10px;background:var(--blanc);text-align:left;color:var(--nuit);font-size:14px;transition:border-color .2s,background .2s}
+.fp-el:hover{border-color:var(--nuit)}
+.fp-el.fp-el-sel{background:var(--glace);border-color:var(--glace)}
+.fp-el[aria-disabled="true"]{opacity:.35;cursor:default}
+.fp-el[aria-disabled="true"]:hover{border-color:var(--trait)}
+.fp-el-ic{flex:none;width:28px;height:28px;border-radius:6px;background:var(--sable);color:var(--gris-texte);display:flex;align-items:center;justify-content:center}
+.fp-el-ic svg{width:16px;height:16px}
+.fp-el-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fp-el-lib{line-height:19px}
+.fp-el-ou{display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:16px;color:var(--bleu)}
+.fp-el-plus{flex:none;display:flex;color:var(--gris);transition:color .2s}
+@media (hover:hover){.fp-el:hover:not([aria-disabled="true"]) .fp-el-plus{color:var(--nuit)}}
 
 /* ─── Photos ─── */
 .fp-ph-corps{gap:0}
@@ -265,6 +264,8 @@
 .fp-ph img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;-webkit-user-select:none;user-select:none}
 .fp-ph.couv{grid-column:1/-1;aspect-ratio:16/9}
 .fp-ph[aria-pressed="true"]{box-shadow:0 0 0 3px var(--bleu)}
+/* Un seul cadre bleu : la photo choisie a déjà le sien, le contour du clavier ne s'y ajoute pas. */
+.fp-ph[aria-pressed="true"]:focus-visible{outline:none}
 .fp-ph.en-glisse{cursor:grabbing}
 /* La place où la photo tombe ; en haut, elle devient la couverture. */
 .fp-ph.trou{background:var(--glace);box-shadow:inset 0 0 0 2px var(--bleu)}
@@ -307,7 +308,7 @@
 .fenetre.fp-fen.large{max-width:620px}
 .fp-fen .f-entete-fen p{margin-top:var(--e1);color:var(--gris-texte);text-wrap:pretty}
 
-/* ─── Les feuilles sur iPhone : le bloc choisi, Télécharger le PDF ───
+/* ─── La feuille sur iPhone : Télécharger le PDF ───
    fenetre({ cls: "feuille fp-feuille" }) ; la feuille garde au plus 88 % de l'écran et défile dedans. */
 .fenetre.fp-feuille{max-height:88%;padding:var(--e1) var(--e2) calc(34px + env(safe-area-inset-bottom,0px))}
 .fenetre.fp-feuille::before{content:"";flex:none;width:36px;height:5px;border-radius:3px;background:var(--fp-barre-feuille);align-self:center;margin-bottom:12px}
@@ -316,7 +317,6 @@
 .fp-feuille .f-entete-fen p{margin-top:4px;color:var(--nuit);font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .fp-feuille .f-champs{display:flex;flex-direction:column;gap:0;padding:0}
 .fp-feuille .pied:empty{display:none}
-.fp-feuille-lab{font-size:var(--t-13);color:var(--gris-texte);padding:var(--e2) 4px var(--e1)}
 .fp-feuille .fp-act{min-height:48px;font-size:var(--t-15)}
 /* La feuille du PDF garde le titre de fenetre() pour les lecteurs d'écran ; à l'œil, la tête du panneau (titre et croix). */
 .fp-pdf-feuille .f-entete-fen{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -397,6 +397,32 @@
 @media (min-width:1280px) and (max-width:1439px){
   .fp-defile .fp-pages{zoom:var(--fp-zoom,1.1)}
 }
+@media (min-width:1100px) and (max-width:1439px){
+  .fp-pages-tete{--fp-tx:var(--e2);--fp-gx:12px}
+}
+/* La page touche presque le bord de la scène : la barre d'une rubrique se resserre pour garder de l'air des deux côtés. */
+@media (min-width:1100px) and (max-width:1279px){
+  .fp-ile-barre{padding:calc(3px * var(--fp-inv,1))}
+  .fp-ile-barre button{width:calc(34px * var(--fp-inv,1))}
+}
+/* Trop étroit pour une ligne (sous 1330 px ; 1360 avec l'étoile d'Alix, 1410 avec Brouillon, 1460 avec les deux) :
+   Titre, Texte, Puces passent dessous, au milieu, juste au-dessus de la page, et « Mise en page… » à gauche d'eux. */
+@media (min-width:1100px) and (max-width:1329px){
+  .fp-pages-tete .fp-ruban{order:3;flex:1 0 100%;justify-content:center}
+  .fp-pages-tete .fp-statut-place{position:absolute;left:var(--fp-tx);top:calc(var(--e2) + 36px + var(--e1));height:36px;align-items:center;min-width:0;margin:0}
+}
+@media (min-width:1100px) and (max-width:1359px){
+  .fp-pages-tete:has(.fp-alix) .fp-ruban{order:3;flex:1 0 100%;justify-content:center}
+  .fp-pages-tete:has(.fp-alix) .fp-statut-place{position:absolute;left:var(--fp-tx);top:calc(var(--e2) + 36px + var(--e1));height:36px;align-items:center;min-width:0;margin:0}
+}
+@media (min-width:1100px) and (max-width:1409px){
+  .fp-pages-tete:has(.fp-brouillon) .fp-ruban{order:3;flex:1 0 100%;justify-content:center}
+  .fp-pages-tete:has(.fp-brouillon) .fp-statut-place{position:absolute;left:var(--fp-tx);top:calc(var(--e2) + 36px + var(--e1));height:36px;align-items:center;min-width:0;margin:0}
+}
+@media (min-width:1100px) and (max-width:1459px){
+  .fp-pages-tete:has(.fp-alix):has(.fp-brouillon) .fp-ruban{order:3;flex:1 0 100%;justify-content:center}
+  .fp-pages-tete:has(.fp-alix):has(.fp-brouillon) .fp-statut-place{position:absolute;left:var(--fp-tx);top:calc(var(--e2) + 36px + var(--e1));height:36px;align-items:center;min-width:0;margin:0}
+}
 
 /* ─── L'iPhone (et la tablette) : sous 1100 px, comme le reste de la gestion ─── */
 @media (max-width:1099px){
@@ -426,6 +452,16 @@
   .fp-tel-tete{flex:none;display:flex;align-items:center;gap:var(--e1);min-width:0;padding:calc(12px + env(safe-area-inset-top,0px)) var(--e2) 12px;border-bottom:1px solid var(--trait)}
   .fp-tel-pages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--e2) 0 var(--e3);background:var(--brume)}
   .fp-tel-outils{display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:var(--e2)}
+  /* Titre, Texte, Puces restent en haut quand les pages défilent, collés sous la tête : le haut de la zone qui défile
+     garde ses 16 px d'air (padding), la barre remonte d'autant (marge et top négatifs). */
+  .fp-tel-ruban{position:sticky;top:calc(-1 * var(--e2));z-index:6;display:flex;align-items:center;justify-content:space-between;gap:var(--e1);margin:calc(-1 * var(--e2)) 0 var(--e2);padding:var(--e1) 12px var(--e1) var(--e2);background:var(--brume);border-bottom:1px solid var(--trait)}
+  .fp-tel-ruban .fp-annuler-retablir{margin-right:0}
+  /* La barre d'une rubrique passe au-dessus d'elle, en ligne, à la taille du doigt. */
+  .fp-ile-barre{right:auto;left:0;top:auto;bottom:calc(100% + 6px * var(--fp-inv,1));flex-direction:row}
+  .fp-ile-barre button{width:calc(40px * var(--fp-inv,1));height:calc(40px * var(--fp-inv,1))}
+  .fp-ile-sep{width:calc(1px * var(--fp-inv,1));height:calc(20px * var(--fp-inv,1));margin:0 calc(2px * var(--fp-inv,1))}
+  .fp-ile:hover:not(.fp-ile-sel) .fp-ile-part::after{box-shadow:none}
+  .fp-el:hover:not(.fp-el-sel){border-color:var(--trait)}
   .fp-tel-outils-l{display:flex;justify-content:center;gap:var(--e1)}
   .fp-tel-pages .fp-pages{gap:var(--e2);zoom:var(--fp-zoom,.75)}
   .fp-tel-pages .fp-pg{box-shadow:none}
@@ -437,21 +473,19 @@
   .fp-barre-btns{display:flex;gap:var(--e1)}
   .fp-barre-btns .btn{padding:0 18px}
 
-  /* Ordre de la fiche, Photos, Modifier le texte : en plein écran, la barre du bas reste sous Ordre et Photos. */
+  /* Ajouter, Photos, le titre : en plein écran, la barre du bas reste sous Ajouter et Photos. */
   .fp-plein-ecran{position:fixed;left:0;right:0;top:0;bottom:calc(var(--fp-bas) + env(safe-area-inset-bottom,0px));z-index:25;background:var(--blanc);display:flex;flex-direction:column}
   .fp-plein-ecran-tete{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) var(--e2) 12px 20px;border-bottom:1px solid var(--trait)}
   .fp-plein-ecran-tete h2{font-size:17px;font-weight:500}
   .fp-plein-ecran-d{display:flex;align-items:center;gap:12px}
   .fp-tel-plan{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--e1) var(--e1) var(--e3)}
   .fp-tel-plan .fp-reprendre{display:block;margin:var(--e3) auto var(--e1)}
-  .fp-tel-plan .fp-ligne{padding:11px var(--e2) 11px 44px}
-  .fp-tel-plan .fp-ligne .fp-poignee{opacity:1;left:0;top:0;width:44px;height:100%;border-radius:10px 0 0 10px}
-  .fp-tel-plan .fp-repere{padding-left:38px}
-  .fp-tel-plan .fp-fixe{padding:10px var(--e2) 10px 44px}
+  .fp-tel-ajouter{display:flex;flex-direction:column;gap:28px;padding:var(--e2)}
+  .fp-tel-ajouter .fp-el{min-height:56px;font-size:var(--t-15)}
   .fp-ph-volet.tel{padding:12px 12px var(--e1)}
   .fp-ph-volet.tel .fp-ph-grille{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--e1)}
   .fp-ph-volet.tel .fp-ph{cursor:pointer;touch-action:manipulation}
-  /* Modifier le texte : tout l'écran, barre du bas comprise. */
+  /* Le titre : tout l'écran, barre du bas comprise. */
   .fp-ed-tel{position:fixed;inset:0;z-index:28;background:var(--blanc);display:flex;flex-direction:column}
   .fp-ed-tel-tete{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) var(--e2) 12px;border-bottom:1px solid var(--trait)}
   .fp-ed-tel-tete b{font-weight:500}
@@ -484,11 +518,10 @@
   .fp-lb-suppr{opacity:1;width:44px;height:44px}
   .fp-rond{width:44px;height:44px}
   .fp-langue button{min-height:38px}
-  .fp-ligne .fp-poignee{opacity:1}
 }
 
 @media (prefers-reduced-motion:reduce){
   .fp-statut{animation:none}
   .fp-roue{animation:none;border-color:var(--bleu) var(--glace) var(--glace)}
-  .fp-pg,.fp-pages,.fp-nouveau{transition:none}
+  .fp-pg,.fp-nouveau{transition:none}
 }
