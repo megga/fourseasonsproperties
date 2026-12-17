@@ -281,15 +281,16 @@ await ouvrirEssai(baseGardee, { bascule: true });
 cas("avec --bascule, une base qui existe est gardée", !baseGardee.commandes.includes("d1 create essai-annonces") && baseGardee.commandes.includes("d1 create essai-recherches")
   && prod("essai-site", baseGardee).d1_databases?.ANNONCES?.id === "uuid-deja");
 
-// La bascule de Four Seasons (tâche 16, étape 1) : fsp-annonces et fsp-compteurs sont créées, rien de RENDU ni d'ANNONCES_SOURCE.
+// La bascule de Four Seasons (tâche 16, étape 1) : fsp-annonces est créée, fsp-acces-compteurs (COMPTEURS des trois projets,
+// relevé Cloudflare du 17.12.2026) est gardée ; rien de RENDU ni d'ANNONCES_SOURCE.
 const bascule = aBlanc("fourseasons", "--bascule");
-cas("--bascule à blanc : les noms réels de Four Seasons", ["d1 create fsp-annonces", "d1 create fsp-recherches", "d1 create fsp-compteurs",
-  "r2 bucket create fourseasonsproperties-photos", "d1 execute fsp-annonces", "d1 execute fsp-compteurs"].every((m) => bascule.includes(m)) && !bascule.includes("fsp-photos"));
+cas("--bascule à blanc : les noms réels de Four Seasons", ["d1 create fsp-annonces", "d1 create fsp-recherches", "d1 create fsp-acces-compteurs",
+  "r2 bucket create fourseasonsproperties-photos", "d1 execute fsp-annonces", "d1 execute fsp-acces-compteurs"].every((m) => bascule.includes(m)) && !bascule.includes("fsp-photos"));
 cas("--bascule à blanc : ni RENDU ni ANNONCES_SOURCE posées", !/"RENDU"|"ANNONCES_SOURCE"/.test(bascule) && /"PHOTOS":\{"name":"fourseasonsproperties-photos"\}/.test(bascule));
 const enPlace = (projet) => ({ latest_deployment: { id: "d" }, deployment_configs: { production: {
-  ...(projet === "myproperties-preview" ? { d1_databases: { RECHERCHES: { id: "uuid-recherches" } } } : {}),
+  d1_databases: { COMPTEURS: { id: "uuid-compteurs" }, ...(projet === "myproperties-preview" ? { RECHERCHES: { id: "uuid-recherches" } } : {}) },
   r2_buckets: { PHOTOS: { name: "fourseasonsproperties-photos" } }, services: { ALIX: { service: "fourseasons-alix" } } } } });
-const fspCompte = () => compte({ bases: { "fsp-recherches": "uuid-recherches" }, seaux: ["fourseasonsproperties-photos"],
+const fspCompte = () => compte({ bases: { "fsp-recherches": "uuid-recherches", "fsp-acces-compteurs": "uuid-compteurs" }, seaux: ["fourseasonsproperties-photos"],
   projets: Object.fromEntries(projetsDe(fsp).map((p) => [p, enPlace(p)])) });
 const sansBascule = fspCompte();
 cas("sans --bascule, Four Seasons est refusé", (await refusDe(ouvrir(fsp, { dossier: "fourseasons", compte: "compte", wrangler: sansBascule.wrangler, api: sansBascule.api, ecrire: () => {} }))) !== null
@@ -297,13 +298,13 @@ cas("sans --bascule, Four Seasons est refusé", (await refusDe(ouvrir(fsp, { dos
 const enBascule = fspCompte();
 const lignesBascule = [];
 await ouvrir(fsp, { dossier: "fourseasons", bascule: true, compte: "compte", wrangler: enBascule.wrangler, api: enBascule.api, ecrire: (l) => lignesBascule.push(l) });
-cas("--bascule : fsp-annonces et fsp-compteurs sont créées, le reste gardé",
-  JSON.stringify(enBascule.commandes.filter((c) => !c.startsWith("d1 execute"))) === '["d1 create fsp-annonces","d1 create fsp-compteurs"]'
-  && enBascule.commandes.some((c) => c.startsWith("d1 execute fsp-annonces --remote")) && enBascule.commandes.some((c) => c.startsWith("d1 execute fsp-compteurs --remote")));
-cas("--bascule : PHOTOS va à fourseasonsproperties-photos, ANNONCES à fsp-annonces, COMPTEURS à fsp-compteurs",
+cas("--bascule : fsp-annonces seule est créée, le reste gardé",
+  JSON.stringify(enBascule.commandes.filter((c) => !c.startsWith("d1 execute"))) === '["d1 create fsp-annonces"]'
+  && enBascule.commandes.some((c) => c.startsWith("d1 execute fsp-annonces --remote")) && enBascule.commandes.some((c) => c.startsWith("d1 execute fsp-acces-compteurs --remote")));
+cas("--bascule : PHOTOS va à fourseasonsproperties-photos, ANNONCES à fsp-annonces, COMPTEURS reste à fsp-acces-compteurs",
   projetsDe(fsp).every((p) => prod(p, enBascule).r2_buckets?.PHOTOS?.name === "fourseasonsproperties-photos"
     && prod(p, enBascule).d1_databases?.ANNONCES?.id === enBascule.etat.bases["fsp-annonces"]
-    && prod(p, enBascule).d1_databases?.COMPTEURS?.id === enBascule.etat.bases["fsp-compteurs"]));
+    && prod(p, enBascule).d1_databases?.COMPTEURS?.id === "uuid-compteurs"));
 // Ce que chaque projet reçoit et ce qu'on lui fait poser (relecture finale, B).
 const patchDe = (projet) => enBascule.etat.patchs.find((p) => p.projet === projet)?.corps.deployment_configs.production ?? {};
 const DE_LA_GESTION = ["GESTION_SECRET", "GESTION_COMPTES", "GESTION_ALIX_COMPTES", "GESTION_GITHUB_TOKEN", "GEMINI_API_KEY"];

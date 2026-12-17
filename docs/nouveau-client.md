@@ -9,7 +9,7 @@ Copier `clients/exemple/` sous la clé du client (minuscules, chiffres et tirets
 - `cle`, `nom`, `depot`, `courriel_gestion`, `gestion.hote` (l'adresse de la gestion, un nom d'hôte), `traduction.contexte`, `resume_facette_en` (avec `{quoi}`), `mots_faibles`, `alix.service` (la règle de la clé) ;
 - `alix.socle_client`, facultatif : le nom du client sur le socle MEGGA (la règle de la clé). Sans lui, le réglage `SOCLE_CLIENT` est demandé ; sans l'un ni l'autre, rien ne part vers le socle ;
 - `mesure_audience`, facultatif : l'identifiant `G-…` de la mesure d'audience ;
-- `ressources`, facultatif : le préfixe des ressources (la clé par défaut), ou un objet `{"prefixe": …, "annonces": …, "recherches": …, "compteurs": …, "photos": …}` pour nommer une ressource à part. Sans nom donné, chacune s'appelle `<préfixe>-<rôle>`. Four Seasons s'écrit `{"prefixe": "fsp", "photos": "fourseasonsproperties-photos"}` ;
+- `ressources`, facultatif : le préfixe des ressources (la clé par défaut), ou un objet `{"prefixe": …, "annonces": …, "recherches": …, "compteurs": …, "photos": …}` pour nommer une ressource à part. Sans nom donné, chacune s'appelle `<préfixe>-<rôle>`. Four Seasons s'écrit `{"prefixe": "fsp", "photos": "fourseasonsproperties-photos", "compteurs": "fsp-acces-compteurs"}` ;
 - `modules` : les modules allumés, `biens` toujours compris. Chacun peut en demander d'autres (`templates/myproperties/gestion/modules.mjs`) ;
 - `sites` : un par projet Pages, chacun avec sa clé, son `projet`, son `domaine` (un nom d'hôte, comme ceux de `anciens_domaines` et `pages_dev`), `public`, `gestion`, `porte`, `mapbox`, sa devise et ses localités. Deux sites ne partagent ni clé, ni projet, ni domaine. Quand aucun site n'a la gestion, le projet `<cle>-gestion` lui est réservé. Pour le site qui a la gestion, `pages_dev` vaut par défaut `<projet>.pages.dev`, que le worker renvoie au domaine.
 
@@ -66,7 +66,7 @@ node scripts/nouveau-client.mjs fourseasons --a-blanc --bascule
 node scripts/nouveau-client.mjs fourseasons --bascule
 ```
 
-`--bascule` crée ce qui manque, garde l'existant et pose les liaisons, sans `RENDU` ni `ANNONCES_SOURCE`. C'est la seule façon d'ouvrir Four Seasons : `fsp-annonces` et `fsp-compteurs` y sont créées.
+`--bascule` crée ce qui manque, garde l'existant et pose les liaisons, sans `RENDU` ni `ANNONCES_SOURCE`. C'est la seule façon d'ouvrir Four Seasons : `fsp-annonces` y est créée ; `fsp-acces-compteurs`, déjà liée à `COMPTEURS` sur les trois projets, est gardée.
 
 Le Worker des tâches (`fsp-taches`) y est affiché sans être déployé. Il part après l'import (tâche 16, étape 7) :
 

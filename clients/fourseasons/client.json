@@ -13,7 +13,8 @@
   "mots_faibles": ["fourseasons1", "fourseasons12", "fourseasons123", "fourseasonsproperties", "fourseasonsgroup", "geneve123456", "marbella1234", "dubai1234567"],
   "ressources": {
     "prefixe": "fsp",
-    "photos": "fourseasonsproperties-photos"
+    "photos": "fourseasonsproperties-photos",
+    "compteurs": "fsp-acces-compteurs"
   },
   "alix": {
     "service": "fourseasons-alix",

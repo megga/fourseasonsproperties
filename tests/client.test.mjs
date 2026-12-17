@@ -65,8 +65,8 @@ cas("ressources : un préfixe hors de la règle", avec((c) => { c.ressources = "
 cas("ressources : un rôle inconnu", avec((c) => { c.ressources.cartes = "fsp-cartes"; }).includes("ressources.cartes : inconnu"));
 cas("ressources : les compteurs se nomment comme les autres", avec((c) => { c.ressources.compteurs = "fsp-acces-compteurs"; }).length === 0
   && nomsDesRessources({ cle: "x", ressources: { compteurs: "x-acces" } }).compteurs === "x-acces");
-cas("ressources : les noms de Four Seasons", JSON.stringify(nomsDesRessources(lireClient("fourseasons")))
-  === '{"annonces":"fsp-annonces","recherches":"fsp-recherches","compteurs":"fsp-compteurs","photos":"fourseasonsproperties-photos"}');
+cas("ressources : les noms de Four Seasons, la base des compteurs déjà en service gardée", JSON.stringify(nomsDesRessources(lireClient("fourseasons")))
+  === '{"annonces":"fsp-annonces","recherches":"fsp-recherches","compteurs":"fsp-acces-compteurs","photos":"fourseasonsproperties-photos"}');
 cas("ressources : la clé par défaut", nomsDesRessources(lireClient("exemple")).annonces === "exemple-annonces");
 cas("site.mjs ne porte pas les ressources", !genere("fourseasons", "geneve").includes("fourseasonsproperties-photos"));
 // Les noms d'hôte et le service d'Alix, de la bonne forme (relecture finale, I).
