@@ -19,17 +19,20 @@
 // D1 (ANNONCES_SOURCE=d1, base liée sous ANNONCES). Les mêmes fonctions lisent
 // et écrivent alors la base, ligne par ligne (gestion/annonces-d1.mjs) : même
 // boucle de trois essais, même 409, mêmes messages. Le sha de la donnée y vaut
-// « d<version> », la version de toute la base : une écriture sur une autre
-// annonce le rend périmé, comme un commit le fait du sha du blob aujourd'hui.
+// « d<version> », la version de toute la base. Un `attendu` dépassé n'y refuse
+// pas tout : seulement quand une annonce que l'écriture touche a changé après
+// lui (aChangeDepuis) ; sinon `modifier` se rejoue sur l'état neuf. Deux
+// courtiers sur deux annonces différentes enregistrent donc tous les deux.
 // Pendant la transition, ANNONCES_EXPORT_GIT=1 fait suivre chaque écriture
 // d'un commit de l'état complet (exporterVersGit), pour que les sites
 // statiques se reconstruisent encore et que revenir à Git ne perde rien.
 
-import { lireD1, ecrireD1 } from "./annonces-d1.mjs";
+import { lireD1, ecrireD1, aChangeDepuis, versionDuJeton } from "./annonces-d1.mjs";
 
 export const CHEMIN_DONNEES = "config/myproperties-objets.json";
 export const CHEMIN_R2 = "config/myproperties-photos-r2.txt";
 const ESSAIS = 3;
+const CHANGEE = "L'annonce a changé entre-temps. Rechargez la page.";
 
 /** Les fichiers de config/ que la gestion lit par `lire` : ceux que D1 tient, que l'import charge et que l'export commite. */
 export const CHEMINS_D1 = [
@@ -104,7 +107,8 @@ async function ecrire(config, github, { tete, fichiers, message, auteur }) {
  *
  *   fichiers  les chemins à lire (la donnée d'abord)
  *   attendu   le sha de la donnée sur lequel l'utilisateur a travaillé : si
- *             la donnée a changé depuis, rien n'est écrit (409)
+ *             la donnée a changé depuis, rien n'est écrit (409). En D1, seules
+ *             comptent les annonces que l'écriture touche (voir plus haut)
  *   modifier  (textes) => {fichiers: {chemin: texte}, message, ...résultat}
  *             ou {statut, erreur} pour refuser
  *
@@ -114,11 +118,14 @@ async function ecrire(config, github, { tete, fichiers, message, auteur }) {
 export async function modifierDepot(config, github, { fichiers = [CHEMIN_DONNEES], attendu, modifier }) {
   for (let essai = 0; essai < ESSAIS; essai++) {
     const etat = await lire(config, github, fichiers);
-    if (attendu && etat.shas[CHEMIN_DONNEES] !== attendu) {
-      return { statut: 409, erreur: "L'annonce a changé entre-temps. Rechargez la page." };
-    }
+    // En D1, un jeton dépassé se juge après `modifier`, sur les annonces touchées ; illisible, il est refusé.
+    const depuis = attendu && etat.shas[CHEMIN_DONNEES] !== attendu
+      ? (config.source === "d1" ? versionDuJeton(attendu) : null)
+      : undefined;
+    if (depuis === null) return { statut: 409, erreur: CHANGEE };
     const r = await modifier(etat.textes);
     if (r.erreur) return { statut: r.statut || 400, erreur: r.erreur };
+    if (depuis !== undefined && changeeDepuis(etat, r, depuis, config.sites)) return { statut: 409, erreur: CHANGEE };
     const e = config.source === "d1"
       ? await ecrireDansD1(config, etat, r)
       : await ecrire(config, github, { tete: etat.tete, fichiers: r.fichiers, message: r.message, auteur: r.auteur });
@@ -137,6 +144,15 @@ export async function modifierDepot(config, github, { fichiers = [CHEMIN_DONNEES
     if (!e.conflit) return { statut: 502, erreur: "L'enregistrement a échoué." };
   }
   return { statut: 409, erreur: "Le site est en cours de mise à jour. Réessayez dans une minute." };
+}
+
+// Un texte illisible n'est pas jugé ici : ecrireD1 le refuse ensuite, en 502 comme aujourd'hui.
+function changeeDepuis(etat, r, depuis, sites) {
+  try {
+    return aChangeDepuis(etat, r.fichiers, depuis, sites);
+  } catch {
+    return false;
+  }
 }
 
 /**

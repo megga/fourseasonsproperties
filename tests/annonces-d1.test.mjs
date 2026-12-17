@@ -224,5 +224,49 @@ const nb = async (base, sql, ...v) => (await base.prepare(sql).bind(...v).first(
   cas("deux masquages concurrents : le second en conflit", m1.ok && !m2.ok && m2.conflit);
 }
 
+// ---- Un ajout ou une suppression ne bloque pas une écriture sur une autre annonce ----
+{
+  const petitTexte = (slugs) => versJson({ courtiers: [], annonces: slugs.map((slug) => ({ slug, titre: slug, prix: "CHF 1.-", localite_slug: "cologny" })), masquees: [] });
+  const avec = (t, f) => { const d = JSON.parse(t); f(d); return versJson(d); };
+  const ecrire = (base, e, f, message) => ecrireD1(base, { etat: e, fichiers: { [CHEMIN_DONNEES]: avec(e.textes[CHEMIN_DONNEES], f) }, message, auteur: {}, sites: SITES, quand: 1 });
+  const rangs = async (base) => JSON.stringify((await base.prepare("SELECT rang FROM annonces ORDER BY rang").all()).results.map((x) => x.rang));
+  const prix = (slug, p) => (d) => { d.annonces.find((x) => x.slug === slug).prix = p; };
+
+  // Un ajout en fin, puis un prix changé depuis le même état : les deux passent.
+  const db = await fauxD1(); await preparer(db);
+  await chargerD1(db, { [CHEMIN_DONNEES]: petitTexte(["s0", "s1", "s2"]) }, SITES);
+  const e = await lireD1(db, [CHEMIN_DONNEES]);
+  const a = await ecrire(db, e, (d) => { d.annonces.push({ slug: "x", titre: "x", prix: "CHF 1.-", localite_slug: "cologny" }); }, "ajout");
+  const b = await ecrire(db, e, prix("s1", "CHF 9.-"), "prix");
+  const fin = (await lireD1(db, [CHEMIN_DONNEES])).textes[CHEMIN_DONNEES];
+  cas("un ajout et un prix depuis le même état : les deux passent", a.ok && b.ok && fin === avec(petitTexte(["s0", "s1", "s2", "x"]), prix("s1", "CHF 9.-")));
+
+  // Une suppression, puis un ajout en fin depuis le même état : l'ajout prendrait un rang troué (conflit, rien
+  // d'écrit) ; rejoué depuis l'état neuf, comme modifierDepot le fait, il passe.
+  const db2 = await fauxD1(); await preparer(db2);
+  await chargerD1(db2, { [CHEMIN_DONNEES]: petitTexte(["s0", "s1", "s2"]) }, SITES);
+  const e2 = await lireD1(db2, [CHEMIN_DONNEES]);
+  const ajouterY = (d) => { d.annonces.push({ slug: "y", titre: "y", prix: "CHF 1.-", localite_slug: "cologny" }); };
+  const c = await ecrire(db2, e2, (d) => { d.annonces = d.annonces.filter((x) => x.slug !== "s0"); }, "suppr");
+  const d2 = await ecrire(db2, e2, ajouterY, "ajout");
+  cas("une suppression puis un ajout en fin depuis le même état : conflit, aucun rang troué", c.ok && !d2.ok && d2.conflit && (await rangs(db2)) === "[0,1]");
+  const d3 = await ecrire(db2, await lireD1(db2, [CHEMIN_DONNEES]), ajouterY, "ajout");
+  cas("rejoué depuis l'état neuf : il passe, rangs 0..n-1", d3.ok && (await rangs(db2)) === "[0,1,2]" && (await lireD1(db2, [CHEMIN_DONNEES])).textes[CHEMIN_DONNEES] === petitTexte(["s1", "s2", "y"]));
+
+  // Un ajout en tête décale les rangs ; un ajout en fin parti du même état prendrait un rang déjà pris : conflit.
+  const db3 = await fauxD1(); await preparer(db3);
+  await chargerD1(db3, { [CHEMIN_DONNEES]: petitTexte(["s0", "s1"]) }, SITES);
+  const e3 = await lireD1(db3, [CHEMIN_DONNEES]);
+  const t1 = await ecrire(db3, e3, (d) => { d.annonces.unshift({ slug: "t", titre: "t", prix: "CHF 1.-", localite_slug: "cologny" }); }, "tete");
+  const f1 = await ecrire(db3, e3, (d) => { d.annonces.push({ slug: "f", titre: "f", prix: "CHF 1.-", localite_slug: "cologny" }); }, "fin");
+  cas("un ajout en tête et un en fin depuis le même état : le second en conflit, rangs intacts", t1.ok && !f1.ok && f1.conflit && (await rangs(db3)) === "[0,1,2]");
+
+  // Un import remet les lignes à la version du chargement : un état lu avant ne passe plus.
+  const v = (await lireD1(db3, [CHEMIN_DONNEES])).versions.annonces;
+  await chargerD1(db3, { [CHEMIN_DONNEES]: petitTexte(["s0", "s1"]) }, SITES);
+  const apres = await lireD1(db3, [CHEMIN_DONNEES]);
+  cas("après un import, chaque ligne porte la version du chargement", Object.values(apres.versions.annonces).every((n) => n === Number(apres.tete.slice(1))) && Object.values(v).every((n) => n < Number(apres.tete.slice(1))));
+}
+
 if (echecs) { console.log(`\n${echecs} échec(s)`); process.exit(1); }
 console.log("\ntout passe");
