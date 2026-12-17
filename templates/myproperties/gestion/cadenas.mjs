@@ -51,6 +51,7 @@ import { masquerAnnonce, trouverAnnonce } from "./annonces.mjs";
 import { empreinte, lireAcces } from "./acces.mjs";
 import { egal, maintenant, signer, verifierSignature } from "./signature.mjs";
 import { auteurDe, json } from "./serveur.mjs";
+import { CLIENT } from "../site.mjs";
 
 export const ROUTE_CADENAS = "/api/gestion/cadenas/";
 const CLE_CACHES = "acces/caches.json";
@@ -234,7 +235,7 @@ export async function cadenasRoute(request, env, config, github) {
 export const CHEMIN_CADENAS = "/__cadenas";
 export const DOSSIER_CARTES = "/cadenas/";
 const COOKIE = "mp_cadenas";
-const GESTION = "https://gestion.fourseasonsproperties.ch";
+const GESTION = "https://" + CLIENT.gestion.hote;
 
 function cookie(request) {
   for (const morceau of (request.headers.get("Cookie") || "").split(";")) {

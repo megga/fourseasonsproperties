@@ -22,6 +22,7 @@
 import { appliquer, formaterPrix } from "./serveur.mjs";
 import { normaliserReference, nouvelleReference, referencesPrises } from "./references.mjs";
 import { erreurCommune, facetteCommune, slugCommune, trouverCommune } from "./communes.mjs";
+import { CLIENT } from "../site.mjs";
 
 // Les types de bien que le site sait déjà traduire, et la facette où ils vont.
 export const CATEGORIES = {
@@ -448,7 +449,7 @@ export function resumeAnglais(facette, n) {
   } else {
     quoi = `${compte} ${bien} in ${nom}`;
   }
-  return `Four Seasons Properties lists ${quoi}. Exceptional sales and rentals in Geneva and the Lake Geneva region, by Grégory Lyonnet.`;
+  return CLIENT.resume_facette_en.replace("{quoi}", () => quoi);
 }
 
 /** Réécrit la phrase anglaise de chaque facette d'après les biens publiés. */

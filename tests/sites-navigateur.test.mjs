@@ -76,7 +76,7 @@ def reels(destination):
     biens = [a for a in SITE.biens_du_site() if not a.get("prive")]
     long = json.loads(json.dumps(max(biens, key=lambda a: len(a["details"]))))
     long.update(slug="titre-le-plus-long", titre=LONG["fr"], en={**(long.get("en") or {}), "titre": LONG["en"]})
-    return {"attributs": SITE.TAUX, "ville": SITE.VILLE_LOGO[destination],
+    return {"attributs": SITE.TAUX, "ville": SITE.SITE["ville"],
             "langues": {l: {"nav": SITE.langues("/", l),
                             "barre": TRI.barre(l, SITE.SITE["devise"], TRI.types_de(biens), TRI.transactions_de(biens)),
                             "cartes": "".join(SITE.carte(a, l, i) for i, a in SITE.par_prix(biens)),
@@ -84,9 +84,9 @@ def reels(destination):
 assert all(len(t) == 140 for t in LONG.values())
 print(json.dumps({
   "grilles": {nom: {"barre": {l: TRI.barre(l, devise, TRI.types_de(biens), TRI.transactions_de(biens)) for l in ("fr", "en")},
-                    "cartes": cartes(biens, {"geneve": "suisse"}.get(nom, nom))} for nom, (devise, biens) in sites.items()},
+                    "cartes": cartes(biens, nom)} for nom, (devise, biens) in sites.items()},
   "fiche": FICHE.corps(fiche, "fr", {}, "", lieu="Cologny"),
-  "reels": {d: reels(d) for d in ("suisse", "marbella", "dubai")},
+  "reels": {d: reels(d) for d in ("geneve", "marbella", "dubai")},
 }))
 `;
 const morceaux = JSON.parse(execFileSync(process.env.PYTHON || "python3",
@@ -112,7 +112,7 @@ const reelle = (destination, langue, long) => {
     + `<script src="/js/myproperties-session.js" defer></script><script src="/js/myproperties-haut.js" defer></script></body></html>`;
 };
 const PAGES = {
-  ...Object.fromEntries(["suisse", "marbella", "dubai"].flatMap((d) => ["fr", "en"].flatMap((l) => [[`/reel/${d}/${l}/`, reelle(d, l)], [`/long/${d}/${l}/`, reelle(d, l, true)]]))),
+  ...Object.fromEntries(["geneve", "marbella", "dubai"].flatMap((d) => ["fr", "en"].flatMap((l) => [[`/reel/${d}/${l}/`, reelle(d, l)], [`/long/${d}/${l}/`, reelle(d, l, true)]]))),
   "/": grille("geneve", "fr"),
   "/en/": grille("geneve", "en"),
   "/dubai": grille("dubai", "fr"),
@@ -454,8 +454,8 @@ try {
     // « sans » : les vraies cartes sans la sous-grille (Safari avant iOS 16), le bloc @supports retiré de la feuille.
     // « chf » : les prix de Marbella et de Dubaï en francs, l'autre devise du menu (plus larges qu'en EUR), en dernier :
     // le choix reste dans l'onglet.
-    for (const genre of ["reel", "long", "sans", "chf"]) for (const destination of ["suisse", "marbella", "dubai"]) for (const langue of ["fr", "en"]) {
-      if (genre === "chf" && destination === "suisse") continue;
+    for (const genre of ["reel", "long", "sans", "chf"]) for (const destination of ["geneve", "marbella", "dubai"]) for (const langue of ["fr", "en"]) {
+      if (genre === "chf" && destination === "geneve") continue;
       await page.goto(`${ADRESSE}/${["sans", "chf"].includes(genre) ? "reel" : genre}/${destination}/${langue}/`);
       if (genre === "chf") {
         await page.evaluate(() => sessionStorage.setItem("fsp-devise", "CHF"));
@@ -588,9 +588,9 @@ try {
           { hors: c.hors.slice(0, 3), touche: c.touche.slice(0, 3), coupes: c.coupes.slice(0, 3) });
         if (!(largeur === 568 && hauteur === 320)) cas(`${ici}${sans} : chaque vraie carte entière sous la barre (${c.place} px)`, !c.trop.length, c.trop.slice(0, 5));
       } else {
-        const villeAttendue = { suisse: "geneve.svg", marbella: "marbella.svg", dubai: "dubai.svg" }[destination];
-        cas(`${ici} : la barre en ${c.barre} px (60 au plus), logo de la ville, ${destination === "suisse" ? "" : "devise, "}FR EN et déconnexion`,
-          c.barre <= 60 && c.logo === villeAttendue && c.devise === (destination !== "suisse") && c.sortie && c.dedans, c);
+        const villeAttendue = { geneve: "geneve.svg", marbella: "marbella.svg", dubai: "dubai.svg" }[destination];
+        cas(`${ici} : la barre en ${c.barre} px (60 au plus), logo de la ville, ${destination === "geneve" ? "" : "devise, "}FR EN et déconnexion`,
+          c.barre <= 60 && c.logo === villeAttendue && c.devise === (destination !== "geneve") && c.sortie && c.dedans, c);
         cas(`${ici} : ${c.cartes} cartes, deux colonnes, le texte dans le cadre, le cadenas à l'écart`,
           c.colonnes === 2 && !c.hors.length && !c.touche.length, { colonnes: c.colonnes, hors: c.hors.slice(0, 3), touche: c.touche.slice(0, 3) });
         cas(`${ici} : dans chaque rangée, les deux photos à la même hauteur et les titres alignés`, !c.inegales.length, c.inegales.slice(0, 5));

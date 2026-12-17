@@ -38,7 +38,7 @@ bien de Dubaï, les parkings remplacent le terrain (aucun bien n'en a), et le
 récapitulatif ne reprend pas l'accroche, qui nomme l'agence partenaire.
 
 Le même script refait enfin le site principal, fourseasonsproperties.ch
-(--destination suisse, Julien, 13.11.2026) : mêmes grille et fiche, les biens
+(--destination geneve, Julien, 13.11.2026) : mêmes grille et fiche, les biens
 qui ne sont ni de Marbella ni de Dubaï. Ce site-là garde son domaine, sa
 porte de préversion et sa gestion : le worker n'est pas touché, les pages de
 la gestion restent, mais plus aucun « Login » sur les pages du site (Grégory
@@ -47,7 +47,7 @@ commune, jamais une rue, et sa fiche n'a pas de carte. Un mandat confidentiel
 n'a plus de carte dans la grille (Greg, 14.11.2026) ; sa fiche, au même
 design, reste gardée par son mot de passe.
 
-Usage : python3 scripts/myproperties-site-marbella.py <dossier> [--destination marbella|dubai|suisse] [--domaine …]
+Usage : python3 scripts/myproperties-site-marbella.py <dossier> [--destination marbella|dubai|geneve] [--domaine …] [--client fourseasons]
 """
 import hashlib
 import html
@@ -56,6 +56,7 @@ import os
 import re
 import importlib.util
 import shutil
+import subprocess
 import sys
 
 from bs4 import BeautifulSoup
@@ -82,29 +83,24 @@ if not ARGS:
     sys.exit(__doc__)
 DOSSIER = ARGS[0]
 
-# Ce qui distingue un site de destination de l'autre.
+# Ce qui distingue un site de destination de l'autre : clients/<client>/client.json (Four Seasons par défaut,
+# --client pour un autre), la même source que le worker (scripts/site-config.mjs écrit son site.mjs).
+# La phrase de l'accueil, une par site (Greg, 16.11.2026), exactement ces majuscules. L'écran de bienvenue de
+# Marbella et de Dubaï (Greg, 15 et 17.11.2026) : une vidéo ; pour Dubaï, la photo de la tour et de Burj Khalifa
+# (fond_porte, R2) en repli. Le site principal (localites null : « tout le reste ») reste fermé, garde sa gestion et
+# son titre, sur fspgeneva.com depuis le 16.11.2026 (Greg) ; l'ancien domaine y renvoie (_worker.js).
+RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CLIENT_CLE = sys.argv[sys.argv.index("--client") + 1] if "--client" in sys.argv else "fourseasons"
+if not re.fullmatch(r"[a-z0-9-]{1,40}", CLIENT_CLE):
+    sys.exit(f"client invalide : {CLIENT_CLE!r}")
+CLIENT_DOSSIER = os.path.join(RACINE, "clients", CLIENT_CLE)
+CLIENT_JSON = json.load(open(os.path.join(CLIENT_DOSSIER, "client.json"), encoding="utf-8"))
 DESTINATIONS = {
-    # La phrase de l'accueil, une par site (Greg, 16.11.2026), exactement ces majuscules.
-    "marbella": {"domaine": "fspmarbella.com", "devise": "EUR", "phrase": "Where Spanish Elegance Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True, "mapbox": True, "porte": True,
-                 # L'écran de bienvenue : ses deux lignes et son bouton, en anglais pour les deux langues (Greg, 15.11.2026).
-                 "bienvenue": {"video": "marbella-bienvenue-1080.mp4", "video_mobile": "marbella-bienvenue-720.mp4", "affiche": "marbella-villa-sienna-01.jpg"},
-                 "apercu": "apercu-marbella.jpg",
-                 "titre": {"fr": "Marbella - Four Seasons Properties", "en": "Marbella - Four Seasons Properties"},
-                 "h1": {"fr": "Les biens de Marbella", "en": "Properties in Marbella"}, "nom": "Marbella"},
-    # La porte et l'écran de bienvenue de Dubaï (Greg, 15 et 17.11.2026) : une vidéo, comme Marbella. Elle montre l'intérieur de
-    # l'Alba Residence (Marbella), recoupée de sa terrasse et de sa fin (19.11.2026, Julien : « une vidéo de Marbella, si possible à l'intérieur »).
-    # Si elle manque, la photo de la tour et de Burj Khalifa (R2) sert de repli.
-    "dubai": {"domaine": "fspdubai.com", "devise": "AED", "phrase": "Where Dubai’s Grandeur Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "park"), "accroche": False, "porte": True,
-              "fond_porte": "dubai-op-price-burj-khalifa-view-elegant-2br-01.jpg",
-              "bienvenue": {"video": "dubai-bienvenue-1080.mp4", "video_mobile": "dubai-bienvenue-720.mp4", "affiche": "dubai-bienvenue-affiche.jpg"},
-              "apercu": "apercu-dubai.jpg",
-              "titre": {"fr": "Dubaï - Four Seasons Properties", "en": "Dubai - Four Seasons Properties"},
-              "h1": {"fr": "Les biens de Dubaï", "en": "Properties in Dubai"}, "nom": "Dubaï"},
-    # Le site principal : il reste fermé, garde sa gestion et son titre.
-    # fspgeneva.com depuis le 16.11.2026 (Greg) ; l'ancien domaine y renvoie (_worker.js).
-    "suisse": {"domaine": "fspgeneva.com", "devise": "CHF", "phrase": "Where Swiss Elegance Meets Luxury Real Estate", "chiffres": ("ch", "sdb", "hab", "ter"), "accroche": True,
-               "apercu": "apercu-geneve.jpg",
-               "titre": None, "h1": {"fr": "Nos biens", "en": "Our properties"}, "nom": "Suisse", "principal": True},
+    s["cle"]: {"domaine": s["domaine"], "devise": s["devise"], "phrase": s["phrase"], "chiffres": tuple(s["chiffres"]),
+               "accroche": s["accroche"], "mapbox": s["mapbox"], "porte": s["porte"], "bienvenue": s["bienvenue"],
+               "fond_porte": s.get("fond_porte"), "apercu": s["apercu_source"], "titre": s["titre"], "h1": s["h1"],
+               "nom": s["nom"], "ville": s["ville"], "principal": s["localites"] is None}
+    for s in CLIENT_JSON["sites"]
 }
 DESTINATION = sys.argv[sys.argv.index("--destination") + 1] if "--destination" in sys.argv else "marbella"
 if DESTINATION not in DESTINATIONS:
@@ -128,7 +124,6 @@ MAPBOX = os.environ.get("MAPBOX_TOKEN", "").strip() if SITE.get("mapbox") else "
 if MAPBOX and not re.fullmatch(r"pk\.[A-Za-z0-9._-]+", MAPBOX):
     sys.exit("MAPBOX_TOKEN : il faut un jeton public Mapbox (pk.…), jamais un jeton secret (sk.…)")
 
-RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.path.join(RACINE, "config")
 ANCIEN = "https://fourseasonsproperties.ch"
 NOUVEAU = f"https://{DOMAINE}"
@@ -543,23 +538,20 @@ def retire_le_reste(slugs):
 
 
 def ouvre_le_worker():
-    if PRINCIPAL:
-        return  # le site principal garde sa porte et sa gestion
-    source = lire("_worker.js")
-    remplacements = [("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;"),
-                     ("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")]
-    # La porte que Greg ferme ou ouvre (14.11.2026), avec ce que sa page montre avant le mot de passe.
-    if SITE.get("porte"):
-        b = SITE.get("bienvenue")
-        libres = ([f"/videos/{b['video']}", f"/videos/{b['video_mobile']}", f"/images/{b['affiche']}"] if b and b.get("video")
-                  else [f"/images/{SITE['fond_porte']}"])
-        remplacements += [('const PORTE_SITE = "";', f'const PORTE_SITE = "{DESTINATION}";'),
-                          ("const LIBRES_PORTE = [];", f"const LIBRES_PORTE = {json.dumps(libres)};")]
-    for avant, apres in remplacements:
-        if source.count(avant) != 1:
-            sys.exit(f"_worker.js : « {avant} » introuvable, le worker a changé")
-        source = source.replace(avant, apres)
-    ecrire("_worker.js", source)
+    """Le site.mjs de ce site (scripts/site-config.mjs) : le worker y lit s'il est public, s'il a sa gestion et sa
+    porte (que Greg ferme ou ouvre, 14.11.2026), et ce que la page du mot de passe montre avant lui."""
+    try:
+        subprocess.run(["node", os.path.join(RACINE, "scripts", "site-config.mjs"), CLIENT_CLE, DESTINATION, DOSSIER], check=True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        sys.exit(f"site.mjs : scripts/site-config.mjs a échoué ({e})")
+
+
+def site_mjs():
+    """SITE, tel que site.mjs le porte (le JSON qu'y écrit scripts/site-config.mjs)."""
+    m = re.search(r"^export const SITE = (\{.*?\n\});$", lire("site.mjs"), re.S | re.M)
+    if not m:
+        sys.exit("site.mjs : SITE introuvable")
+    return json.loads(m.group(1))
 
 
 # L'ancien accueil du site principal (le portefeuille) et sa fenêtre de
@@ -631,11 +623,13 @@ def verifie(slugs):
                 erreurs.append(f"{relatif} : reste « {motif} »")
         if relatif.split("/")[-1] not in ("401.html", "404.html") and os.path.basename(SCRIPT_PHOTOS) not in texte:
             erreurs.append(f"{relatif} : les photos n'y sont pas protégées ({os.path.basename(SCRIPT_PHOTOS)})")
-    worker = lire("_worker.js")
+    site = site_mjs()
+    if site.get("cle") != DESTINATION:
+        erreurs.append(f"site.mjs : le site {site.get('cle')!r} au lieu de {DESTINATION!r}")
     if PRINCIPAL:
         # Fermé, avec sa gestion : le mandat confidentiel et la préversion gardent leur porte.
-        if "const SITE_PUBLIC = false;" not in worker or "const GESTION_ACTIVE = true;" not in worker:
-            erreurs.append("_worker.js : le site principal doit rester fermé, avec sa gestion")
+        if site.get("public") is not False or site.get("gestion") is not True:
+            erreurs.append("site.mjs : le site principal doit rester fermé, avec sa gestion")
         for f in ("index.html", "connexion.html", "serveur.mjs"):
             if not os.path.exists(os.path.join(DOSSIER, "gestion", f)):
                 erreurs.append(f"gestion/{f} : manquant, Grégory ne pourrait plus se connecter")
@@ -643,21 +637,18 @@ def verifie(slugs):
         for relatif in ("sitemap.xml", "robots.txt"):
             if ANCIEN in lire(relatif):
                 erreurs.append(f"{relatif} : reste l'ancien domaine")
-        if "const SITE_PUBLIC = true;" not in worker:
-            erreurs.append("_worker.js : le site n'est pas ouvert")
-        if SITE.get("porte") and f'const PORTE_SITE = "{DESTINATION}";' not in worker:
-            erreurs.append("_worker.js : la porte du site n'est pas posée")
+        if site.get("public") is not True or site.get("gestion") is not False:
+            erreurs.append("site.mjs : le site n'est pas ouvert, ou garde sa gestion")
+        if SITE.get("porte") and site.get("porte") is not True:
+            erreurs.append("site.mjs : la porte du site n'est pas posée")
     if erreurs:
         sys.exit(f"site {SITE['nom']} :\n  " + "\n  ".join(erreurs))
-
-
-VILLE_LOGO = {"marbella": "marbella", "dubai": "dubai", "suisse": "geneve"}
 
 
 def logos_de_ville():
     """Le logo de la ville à la place du logo commun (Julien, 14.11.2026 : « à droite
     de l'icône, Geneva, Dubai, Marbella »). La gestion garde le nom entier."""
-    v = VILLE_LOGO[DESTINATION]
+    v = SITE["ville"]
     n = 0
     for racine, dossiers, fichiers in os.walk(DOSSIER):
         if os.path.relpath(racine, DOSSIER).split(os.sep)[0] == "gestion":
@@ -678,7 +669,7 @@ def main():
     biens = biens_du_site()
     slugs = {a["slug"] for a in biens}
     # Le site suisse n'a pas de carte (Julien, 13.11.2026 : elle ne sert à rien).
-    quartiers = {} if PRINCIPAL else json.load(open(os.path.join(CONFIG, f"myproperties-{DESTINATION}-quartiers.json"), encoding="utf-8"))["quartiers"]
+    quartiers = {} if PRINCIPAL else json.load(open(os.path.join(CLIENT_DOSSIER, f"quartiers-{DESTINATION}.json"), encoding="utf-8"))["quartiers"]
     retirees = retire_le_reste(slugs)
     accueil("index.html", biens, "fr")
     accueil("en/index.html", biens, "en")
@@ -707,14 +698,12 @@ def main():
         retire_l_ancien_accueil()
         # La page du mot de passe, en anglais seulement (Greg, 14.11.2026).
         ACCES.copie_photo(DOSSIER, os.path.join(RACINE, "templates", "myproperties", "images"))
-        # La vidéo d'un intérieur de villa (Greg, 16.11.2026), servie avant le mot de passe (_worker.js, LIBRES_PORTE).
-        fond = ACCES.fond_video(*ACCES.VIDEO_GENEVE, f"/{ACCES.PHOTO}")
+        # La vidéo d'un intérieur de villa (Greg, 16.11.2026), servie avant le mot de passe (fond_porte du site :
+        # _worker.js, LIBRES_PORTE).
+        f = SITE["fond_porte"]
+        fond = ACCES.fond_video(f"/videos/{f['video']}", f"/videos/{f['video_mobile']}", f"/{ACCES.PHOTO}")
         for relatif in ("401.html", "en/401.html"):
             ecrire(relatif, ACCES.refait(lire(relatif), fond=fond, phrase=SITE.get("phrase", ACCES.PHRASE)))
-        worker = lire("_worker.js")
-        if worker.count("const LIBRES_PORTE = [];") != 1:
-            sys.exit("_worker.js : « const LIBRES_PORTE = []; » introuvable, le worker a changé")
-        ecrire("_worker.js", worker.replace("const LIBRES_PORTE = [];", f"const LIBRES_PORTE = {json.dumps(list(ACCES.VIDEO_GENEVE))};"))
     apercu()
     logos_de_ville()
     versionne()

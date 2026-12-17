@@ -30,8 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { BIEN_ESSAI, donneesDeTest, fauxD1, siteDeTest } from "./gestion-faux.mjs";
-import { siteRendu, empreintesDuModele } from "./rendu-identique.test.mjs";
+import { BIEN_ESSAI, donneesDeTest, ecrireSiteMjs, fauxD1, siteDeTest } from "./gestion-faux.mjs";
 import { chargerD1, ecrireD1, lireD1, preparer } from "../templates/myproperties/gestion/annonces-d1.mjs";
 import { CHEMIN_DONNEES, SITES, versJson } from "../templates/myproperties/gestion/depot.mjs";
 
@@ -42,36 +41,9 @@ const WORKER = path.join(siteDeTest(path.dirname(VRAI_WORKER)), "_worker.js");
 
 // ── Le rendu depuis D1 (tâche 10) ───────────────────────────────
 // RENDU=d1 node tests/myproperties-worker.test.mjs rejoue tout le fichier sur des pages fabriquées depuis D1 : chaque
-// copie du worker reçoit le SiteRendu de son site (à la place de siteRenduDe, qui rend null jusqu'à la tâche 11) et
-// chaque environnement un faux D1 chargé de la donnée des tests. Les portes doivent répondre pareil.
+// copie du worker compose le SiteRendu de son site depuis son site.mjs (tâche 11), et chaque environnement reçoit un
+// faux D1 chargé de la donnée des tests. Les portes doivent répondre pareil.
 const RENDU_D1 = process.env.RENDU === "d1";
-// DESTINATIONS et VILLE_LOGO de scripts/myproperties-site-marbella.py, recopiés pour l'essai (ni Python ni référence).
-const REGLAGES = {
-  DESTINATIONS: {
-    marbella: { domaine: "fspmarbella.com", devise: "EUR", phrase: "Where Spanish Elegance Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "ter"], accroche: true,
-      bienvenue: { video: "marbella-bienvenue-1080.mp4", video_mobile: "marbella-bienvenue-720.mp4", affiche: "marbella-villa-sienna-01.jpg" }, apercu: "apercu-marbella.jpg",
-      titre: { fr: "Marbella - Four Seasons Properties", en: "Marbella - Four Seasons Properties" }, h1: { fr: "Les biens de Marbella", en: "Properties in Marbella" } },
-    dubai: { domaine: "fspdubai.com", devise: "AED", phrase: "Where Dubai’s Grandeur Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "park"], accroche: false,
-      bienvenue: { video: "dubai-bienvenue-1080.mp4", video_mobile: "dubai-bienvenue-720.mp4", affiche: "dubai-bienvenue-affiche.jpg" }, apercu: "apercu-dubai.jpg",
-      titre: { fr: "Dubaï - Four Seasons Properties", en: "Dubai - Four Seasons Properties" }, h1: { fr: "Les biens de Dubaï", en: "Properties in Dubai" } },
-    suisse: { domaine: "fspgeneva.com", devise: "CHF", phrase: "Where Swiss Elegance Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "ter"], accroche: true,
-      apercu: "apercu-geneve.jpg", titre: null, h1: { fr: "Nos biens", en: "Our properties" }, principal: true },
-  },
-  VILLE_LOGO: { marbella: "marbella", dubai: "dubai", suisse: "geneve" },
-};
-const TAUX = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-taux.json"), "utf8"));
-const EMPREINTES = empreintesDuModele();
-const siteRenduEssai = (cle) => siteRendu(cle, { taux: TAUX, empreintes: EMPREINTES }, REGLAGES);
-// siteRenduDe() telle que le worker la livre ; la copie d'essai la remplace par une constante.
-const SITE_RENDU_NUL = "function siteRenduDe(env) {\n  return null;\n}";
-const SITE_RENDU_POSE = /^const SITE_RENDU_ESSAI = .*;$/m;
-/** Le texte du worker, avec le SiteRendu du site `cle` à la place de siteRenduDe() (ou à la place du précédent). */
-function avecSiteRendu(texte, cle) {
-  const pose = `const SITE_RENDU_ESSAI = ${JSON.stringify(siteRenduEssai(cle))};`;
-  if (SITE_RENDU_POSE.test(texte)) return texte.replace(SITE_RENDU_POSE, () => pose);
-  if (!texte.includes(SITE_RENDU_NUL)) throw new Error("siteRenduDe introuvable dans _worker.js");
-  return texte.replace(SITE_RENDU_NUL, () => `${pose}\nfunction siteRenduDe(env) {\n  return SITE_RENDU_ESSAI;\n}`);
-}
 /** La donnée des tests (donneesDeTest), le bien d'essai avec les photos que lui donne BIENS_PROTEGES dans la copie
  *  d'essai : en D1, ce sont elles que la porte des mandats protège. */
 function donneeD1() {
@@ -97,9 +69,6 @@ async function annoncesD1(modifier = null) {
   return db;
 }
 const ANNONCES_D1 = RENDU_D1 ? await annoncesD1() : null;
-if (RENDU_D1) fs.writeFileSync(WORKER, avecSiteRendu(fs.readFileSync(WORKER, "utf8"), "geneve"));
-// Les copies Marbella et Dubaï : le SiteRendu de leur site.
-const pourLeSite = (texte, cle) => (RENDU_D1 ? avecSiteRendu(texte, cle) : texte);
 
 // Le corps reprend la forme du vrai 401.html : ce sont ces ancres-là que le
 // worker retouche — les chemins relatifs du gabarit, la phrase d'accroche, le
@@ -444,6 +413,7 @@ for (const module of fs.readdirSync(path.join(path.dirname(WORKER), "gestion")).
   fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", module), path.join(dossierCopie, "gestion", module));
 }
 fs.cpSync(path.join(path.dirname(WORKER), "rendu"), path.join(dossierCopie, "rendu"), { recursive: true });
+fs.copyFileSync(path.join(path.dirname(WORKER), "site.mjs"), path.join(dossierCopie, "site.mjs"));
 fs.writeFileSync(copie, source.replace(
   /const BIENS_PROTEGES = .*?\];/s,
   "const BIENS_PROTEGES = " + JSON.stringify(DEUX) + ";"));
@@ -554,17 +524,17 @@ vrai("sans la clé d'Alix, rien ne part", transmises.length === 0);
 // garde sa porte (cas plus haut) ; on éprouve ici la copie ouverte.
 
 console.log("\nle site Marbella : public, sans gestion, mandats toujours gardés");
-vrai("le worker du dépôt garde le site fermé et la gestion ouverte",
-  source.includes("const SITE_PUBLIC = false;") && source.includes("const GESTION_ACTIVE = true;"));
+const { SITE: SITE_DU_DEPOT } = await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "site.mjs")));
+vrai("le site.mjs du dépôt garde le site fermé et la gestion ouverte", SITE_DU_DEPOT.public === false && SITE_DU_DEPOT.gestion === true);
 const dossierMarbella = fs.mkdtempSync(path.join(os.tmpdir(), "mp-marbella-"));
 fs.mkdirSync(path.join(dossierMarbella, "gestion"));
 for (const module of fs.readdirSync(path.join(path.dirname(WORKER), "gestion")).filter((f) => f.endsWith(".mjs"))) {
   fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", module), path.join(dossierMarbella, "gestion", module));
 }
 fs.cpSync(path.join(path.dirname(WORKER), "rendu"), path.join(dossierMarbella, "rendu"), { recursive: true });
-fs.writeFileSync(path.join(dossierMarbella, "_worker.js"), pourLeSite(source, "marbella")
-  .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
-  .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;"));
+fs.writeFileSync(path.join(dossierMarbella, "_worker.js"), source);
+// Le site.mjs de Marbella, écrit par scripts/site-config.mjs comme au déploiement.
+ecrireSiteMjs(dossierMarbella, "marbella");
 const marbella = (await import(pathToFileURL(path.join(dossierMarbella, "_worker.js")))).default;
 const envMarbella = environnement({});
 await statut("l'accueil s'ouvre sans mot de passe", marbella.fetch(requete("/"), envMarbella), 200);
@@ -587,11 +557,8 @@ for (const module of fs.readdirSync(path.join(path.dirname(WORKER), "gestion")).
   fs.copyFileSync(path.join(path.dirname(WORKER), "gestion", module), path.join(dossierPorte, "gestion", module));
 }
 fs.cpSync(path.join(path.dirname(WORKER), "rendu"), path.join(dossierPorte, "rendu"), { recursive: true });
-fs.writeFileSync(path.join(dossierPorte, "_worker.js"), pourLeSite(source, "marbella")
-  .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
-  .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
-  .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";')
-  .replace("const LIBRES_PORTE = [];", 'const LIBRES_PORTE = ["/videos/marbella-bienvenue-1080.mp4"];'));
+fs.writeFileSync(path.join(dossierPorte, "_worker.js"), source);
+ecrireSiteMjs(dossierPorte, "marbella");
 const porteWorker = (await import(pathToFileURL(path.join(dossierPorte, "_worker.js")))).default;
 const { empreinte: empreintePorte, oublierAcces: oublierPorte } = await import(pathToFileURL(path.join(dossierPorte, "gestion", "acces.mjs")));
 const objetsPorte = new Map();
@@ -627,9 +594,9 @@ console.log("\nla porte du site Dubaï, la même mécanique (15.11.2026)");
 const dossierDubai = fs.mkdtempSync(path.join(os.tmpdir(), "mp-porte-dubai-"));
 fs.cpSync(path.join(dossierPorte, "gestion"), path.join(dossierDubai, "gestion"), { recursive: true });
 fs.cpSync(path.join(dossierPorte, "rendu"), path.join(dossierDubai, "rendu"), { recursive: true });
-fs.writeFileSync(path.join(dossierDubai, "_worker.js"), pourLeSite(fs.readFileSync(path.join(dossierPorte, "_worker.js"), "utf8"), "dubai")
-  .replace('const PORTE_SITE = "marbella";', 'const PORTE_SITE = "dubai";')
-  .replace('const LIBRES_PORTE = ["/videos/marbella-bienvenue-1080.mp4"];', 'const LIBRES_PORTE = ["/images/dubai-fond-01.jpg"];'));
+fs.writeFileSync(path.join(dossierDubai, "_worker.js"), source);
+// Le site.mjs de Dubaï, le fond de la page du mot de passe réduit à une photo (sans vidéo de bienvenue).
+ecrireSiteMjs(dossierDubai, "dubai", (site) => { site.bienvenue = null; site.fond_porte = "dubai-fond-01.jpg"; });
 const dubaiWorker = (await import(pathToFileURL(path.join(dossierDubai, "_worker.js")))).default;
 const { oublierAcces: oublierDubai } = await import(pathToFileURL(path.join(dossierDubai, "gestion", "acces.mjs")));
 objetsPorte.set("acces/porte-marbella.json", JSON.stringify({ actif: true, empreinte: await empreintePorte("Riviera-2027") }));
@@ -792,11 +759,8 @@ console.log("\nGenève : fermé par défaut, ouvert à tous quand Greg le veut")
 // ── Le rendu depuis D1, derrière les mêmes portes (tâche 10) ─────────
 console.log("\n— le rendu depuis D1 : RENDU=d1 —");
 {
-  // Deux copies du worker : siteRenduDe telle qu'elle est livrée (null), et avec le SiteRendu de Genève.
-  const dossierNul = siteDeTest(path.dirname(VRAI_WORKER));
-  const workerNul = (await import(pathToFileURL(path.join(dossierNul, "_worker.js")))).default;
+  // Une copie du worker, qui compose le SiteRendu de Genève depuis son site.mjs.
   const dossierRendu = siteDeTest(path.dirname(VRAI_WORKER));
-  fs.writeFileSync(path.join(dossierRendu, "_worker.js"), avecSiteRendu(fs.readFileSync(path.join(dossierRendu, "_worker.js"), "utf8"), "geneve"));
   const workerRendu = (await import(pathToFileURL(path.join(dossierRendu, "_worker.js")))).default;
   const { signer } = await import(pathToFileURL(path.join(dossierRendu, "gestion", "serveur.mjs")));
   const { oublierAcces: oublierRendu } = await import(pathToFileURL(path.join(dossierRendu, "gestion", "acces.mjs")));
@@ -897,17 +861,6 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
   vrai("Genève ouvert : la fiche de D1 d'un visiteur garde son en-tête de cache", ouverte.status === 200 && ouverte.headers.get("Cache-Control") === "public, max-age=0, must-revalidate");
   oublierRendu();
 
-  // siteRenduDe rend null (avant la tâche 11) : RENDU=d1 sert le statique.
-  BASE.vues.length = 0;
-  for (const chemin of ["/", "/en/", `/property/${S}`, "/sitemap.xml"]) {
-    const avant = await site(chemin, { w: workerNul });
-    const d1 = await site(chemin, { w: workerNul, RENDU: "d1" });
-    const corps = await avant.text();
-    vrai(`siteRenduDe rend null : RENDU=d1 sert le statique (${chemin})`, d1.status === avant.status && (await d1.text()) === corps
-      && JSON.stringify([...d1.headers]) === JSON.stringify([...avant.headers]));
-  }
-  vrai("…sans rien lire dans D1", BASE.vues.length === 0, `(${BASE.vues.length} lectures)`);
-
   // D1 absent ou en panne, aucune copie : 503, jamais le fichier du déploiement.
   table.clear();
   const sansBase = await site(`/property/${S}`, { RENDU: "d1", db: null, assets: { [`/property/${S}.html`]: "vieux" } });
@@ -955,7 +908,6 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
   // Un isolat neuf : une autre copie du worker, sa mémoire vide, le même cache.
   const isolatNeuf = async () => {
     const dossier = siteDeTest(path.dirname(VRAI_WORKER));
-    fs.writeFileSync(path.join(dossier, "_worker.js"), avecSiteRendu(fs.readFileSync(path.join(dossier, "_worker.js"), "utf8"), "geneve"));
     return (await import(pathToFileURL(path.join(dossier, "_worker.js")))).default;
   };
   const CLE_PRIVES = "https://rendu/geneve/prives";

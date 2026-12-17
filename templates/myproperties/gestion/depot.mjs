@@ -28,6 +28,7 @@
 // statiques se reconstruisent encore et que revenir à Git ne perde rien.
 
 import { lireD1, ecrireD1, aChangeDepuis, versionDuJeton } from "./annonces-d1.mjs";
+import { CLIENT } from "../site.mjs";
 
 export const CHEMIN_DONNEES = "config/myproperties-objets.json";
 export const CHEMIN_R2 = "config/myproperties-photos-r2.txt";
@@ -43,12 +44,9 @@ export const CHEMINS_D1 = [
   "config/myproperties-articles.json",
 ];
 
-/** Les sites de Four Seasons et leurs localités ; « geneve » prend tout le reste. En dur jusqu'au fichier du client (tâche 11). */
-export const SITES = [
-  { cle: "marbella", localites: ["marbella"] },
-  { cle: "dubai", localites: ["dubai"] },
-  { cle: "geneve", localites: null },
-];
+/** Les sites du client et leurs localités (site.mjs, depuis clients/<client>/client.json) ; celui dont les localités
+ *  valent null prend tout le reste. */
+export const SITES = CLIENT.sites.map(({ cle, localites }) => ({ cle, localites }));
 
 /** Lit des fichiers de config/ tels qu'ils sont au dernier commit de la branche. */
 export async function lire(config, github, chemins = [CHEMIN_DONNEES]) {

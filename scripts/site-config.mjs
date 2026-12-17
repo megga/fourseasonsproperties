@@ -1,0 +1,120 @@
+// Le site.mjs d'un projet, tiré du fichier du client (clients/<client>/client.json).
+//
+// Le worker, la gestion et le rendu importent site.mjs (export const CLIENT, export const SITE) au lieu de nommer le
+// client. Le dépôt garde celui de Genève (templates/myproperties/site.mjs), pour que les tests tournent ; chaque
+// déploiement écrit le sien dans la copie qui part (scripts/myproperties-site-marbella.py, ouvre_le_worker).
+//
+// SITE porte les champs du site tels que client.json les donne, et ses quartiers (clients/<client>/quartiers-<site>.json,
+// {} sans fichier). Rien de calculé : les empreintes, le taux et les communes se composent à la requête (_worker.js,
+// rendu/site-rendu.mjs). CLIENT porte les champs du client, et de chaque site ce que la gestion et la colonne site de
+// D1 en lisent.
+//
+// Pour un site qui a la gestion, le script écrit aussi gestion/client.json ({nom, sites: [{cle, domaine}]}). Un site
+// sans gestion n'en reçoit pas : sa copie ne garde de gestion/ que les modules du worker.
+//
+// Usage : node scripts/site-config.mjs <client> <site> <dossier>
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const CLE = /^[a-z0-9-]{1,40}$/;
+
+// Les champs exigés, et ceux qui peuvent valoir null (présents quand même).
+const CHAMPS_CLIENT = ["cle", "nom", "depot", "courriel_gestion", "gestion.hote", "traduction.contexte", "resume_facette_en", "mots_faibles", "alix.service", "sites"];
+const CHAMPS_SITE = ["cle", "nom", "projet", "domaine", "anciens_domaines", "public", "gestion", "porte", "mapbox", "devise", "localites", "lieu",
+  "chiffres", "accroche", "carte_quartier", "phrase", "titre.fr", "titre.en", "h1.fr", "h1.en", "bienvenue", "apercu_source", "logo", "ville"];
+const NULLS_PERMIS = new Set(["localites", "bienvenue"]);
+
+/** Le fichier du client, lu tel quel. */
+export function lireClient(cle) {
+  if (!CLE.test(String(cle))) throw new Error(`client : clé invalide (${cle})`);
+  return JSON.parse(fs.readFileSync(path.join(RACINE, "clients", cle, "client.json"), "utf8"));
+}
+
+const valeur = (objet, chemin) => chemin.split(".").reduce((o, k) => (o && typeof o === "object" ? o[k] : undefined), objet);
+
+/** Les champs manquants du fichier d'un client, par leur chemin (« sites[0].domaine ») : [] s'il est complet. */
+export function valider(client) {
+  const manque = [];
+  const absent = (objet, champ) => {
+    const v = valeur(objet, champ);
+    return v === undefined || (v === null && !NULLS_PERMIS.has(champ));
+  };
+  for (const champ of CHAMPS_CLIENT) if (absent(client, champ)) manque.push(champ);
+  const sites = Array.isArray(client?.sites) ? client.sites : [];
+  sites.forEach((site, i) => {
+    for (const champ of CHAMPS_SITE) if (absent(site, champ)) manque.push(`sites[${i}].${champ}`);
+    if (site && site.cle !== undefined && !CLE.test(String(site.cle))) manque.push(`sites[${i}].cle`);
+    (Array.isArray(site?.anciens_domaines) ? site.anciens_domaines : []).forEach((a, j) => {
+      if (!a || typeof a.domaine !== "string") manque.push(`sites[${i}].anciens_domaines[${j}].domaine`);
+      if (![301, 302].includes(a?.renvoi)) manque.push(`sites[${i}].anciens_domaines[${j}].renvoi`);
+    });
+  });
+  return manque;
+}
+
+/** Les quartiers d'un site : clients/<client>/quartiers-<site>.json, {} sans fichier. */
+function quartiersDe(cleClient, cleSite) {
+  const fichier = path.join(RACINE, "clients", cleClient, `quartiers-${cleSite}.json`);
+  return fs.existsSync(fichier) ? JSON.parse(fs.readFileSync(fichier, "utf8")).quartiers : {};
+}
+
+/** CLIENT et SITE du site `cleSite` du client donné. */
+export function composer(client, cleSite) {
+  const manque = valider(client);
+  if (manque.length) throw new Error(`client ${client?.cle ?? "?"} : champ manquant ${manque.join(", ")}`);
+  const site = client.sites.find((s) => s.cle === cleSite);
+  if (!site) throw new Error(`client ${client.cle} : site inconnu (${cleSite})`);
+  const { sites, ...champs } = client;
+  const CLIENT = {
+    ...champs,
+    sites: sites.map((s) => ({ cle: s.cle, domaine: s.domaine, ...(s.domaine_affiche ? { domaine_affiche: s.domaine_affiche } : {}), localites: s.localites })),
+  };
+  const SITE = { ...site, quartiers: quartiersDe(client.cle, cleSite) };
+  return { CLIENT, SITE };
+}
+
+/** Ce que la gestion lit du client (gestion/client.json, et la réponse de /api/gestion/donnees). */
+export function clientDeLaGestion(CLIENT) {
+  return { nom: CLIENT.nom, sites: CLIENT.sites.map(({ localites, ...s }) => s) };
+}
+
+/** Le texte de site.mjs pour le site `cleSite` du client `cleClient`. */
+export function genere(cleClient, cleSite) {
+  const { CLIENT, SITE } = composer(lireClient(cleClient), cleSite);
+  return [
+    `// Écrit par scripts/site-config.mjs depuis clients/${cleClient}/client.json, site ${cleSite} : ne pas éditer à la main.`,
+    `export const CLIENT = ${JSON.stringify(CLIENT, null, 2)};`,
+    `export const SITE = ${JSON.stringify(SITE, null, 2)};`,
+    "",
+  ].join("\n");
+}
+
+/** Écrit site.mjs dans le dossier, et gestion/client.json si le site a la gestion. */
+export function ecrire(cleClient, cleSite, dossier) {
+  const texte = genere(cleClient, cleSite);
+  fs.writeFileSync(path.join(dossier, "site.mjs"), texte);
+  const { CLIENT, SITE } = composer(lireClient(cleClient), cleSite);
+  if (SITE.gestion) {
+    fs.mkdirSync(path.join(dossier, "gestion"), { recursive: true });
+    fs.writeFileSync(path.join(dossier, "gestion", "client.json"), JSON.stringify(clientDeLaGestion(CLIENT), null, 2) + "\n");
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [cleClient, cleSite, dossier] = process.argv.slice(2);
+  if (!cleClient || !cleSite || !dossier) {
+    console.error("usage : node scripts/site-config.mjs <client> <site> <dossier>");
+    process.exit(2);
+  }
+  try {
+    if (!fs.statSync(dossier).isDirectory()) throw new Error(`${dossier} n'est pas un dossier`);
+    ecrire(cleClient, cleSite, dossier);
+  } catch (e) {
+    console.error(`site-config : ${e.message}`);
+    process.exit(1);
+  }
+  console.log(`site.mjs : ${cleClient}, site ${cleSite}`);
+}

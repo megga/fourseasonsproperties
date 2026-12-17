@@ -60,8 +60,10 @@
 // La gestion des annonces (/gestion/, /api/gestion/) a sa propre connexion,
 // par courtier : elle passe avant les deux portes. Cf. gestion/serveur.mjs.
 import { gestion, relevantDeLaGestion } from "./gestion/serveur.mjs";
-// Les trois sites et leur clé dans D1 (la colonne site), pour la liste des mandats hors marché.
+// Les sites du client et leur clé dans D1 (la colonne site), pour la liste des mandats hors marché.
 import { SITES } from "./gestion/depot.mjs";
+// Le client et le site de ce déploiement (scripts/site-config.mjs, depuis clients/<client>/client.json).
+import { CLIENT, SITE } from "./site.mjs";
 // Les mots de passe changés depuis la gestion (R2, chiffrés), avant les
 // variables de Cloudflare. Cf. gestion/acces.mjs.
 import { brulerCle, empreinte, lireAcces, lireOuverture, lirePorte, lireVerrou } from "./gestion/acces.mjs";
@@ -81,6 +83,7 @@ import { FICHIERS_DES_SITES } from "./gestion/actions.mjs";
 // sans RENDU, rien n'est lu dans D1.
 import { DELAI_D1, routeDe, servirPage } from "./rendu/servir.mjs";
 import { manifesteDe, resumesDuSite } from "./rendu/source.mjs";
+import { composerSiteRendu } from "./rendu/site-rendu.mjs";
 import HABILLAGE_ACCUEIL_EN from "./rendu/habillage/accueil.en.mjs";
 import HABILLAGE_ACCUEIL_FR from "./rendu/habillage/accueil.fr.mjs";
 import HABILLAGE_FICHE_EN from "./rendu/habillage/fiche.en.mjs";
@@ -153,29 +156,27 @@ const INTRO_BIEN_EN =
 // ─── Le site Marbella ─────────────────────────────────────────────
 //
 // Le même worker sert un second site, public, qui ne montre que les biens de
-// Marbella (fspmarbella.com, décision de Julien du 13.11.2026). Ici, les deux
-// réglages restent fermés : le site principal garde sa porte et sa gestion.
-// scripts/myproperties-site-marbella.py les ouvre sur la copie qu'il prépare
-// pour ce site-là, et s'arrête si ces deux lignes ont changé de forme.
-const SITE_PUBLIC = false;
-const GESTION_ACTIVE = true;
+// Marbella (fspmarbella.com, décision de Julien du 13.11.2026). Les deux
+// réglages viennent de site.mjs : le site principal garde sa porte et sa gestion,
+// le site.mjs écrit pour la copie de Marbella (scripts/site-config.mjs) les ouvre.
+const SITE_PUBLIC = SITE.public === true;
+const GESTION_ACTIVE = SITE.gestion === true;
 
 // La porte d'un site public (Greg, 14.11.2026) : fspmarbella.com, et depuis
 // le 15.11.2026 fspdubai.com, peuvent être fermés sous mot de passe, et
 // rouverts, depuis la gestion ou par Alix (gestion/acces.mjs, lirePorte).
-// Vide ici : le site principal a sa propre porte, qu'il peut ouvrir à tous
-// depuis le 16.11.2026 (siteOuvert, plus bas).
-// scripts/myproperties-site-marbella.py y met « marbella » ou « dubai » sur la
-// copie de ce site, et dans LIBRES_PORTE le fond de la page du mot de passe
+// Vide pour le site principal : il a sa propre porte, qu'il peut ouvrir à tous
+// depuis le 16.11.2026 (siteOuvert, plus bas). Pour un site à porte (SITE.porte),
+// la clé du site, et dans LIBRES_PORTE le fond de la page du mot de passe
 // (vidéo et affiche, ou photo), servi avant lui.
-const PORTE_SITE = "";
-const LIBRES_PORTE = [];
+const PORTE_SITE = SITE.porte === true ? SITE.cle : "";
+const LIBRES_PORTE = libresDeLaPorte(SITE);
 const COOKIE_PORTE = "mp_porte";
 
 // Le verrou des fiches (Greg, 22.11.2026, gestion/acces.mjs) : un clic par site ferme la fiche de chaque bien
 // sous son propre mot de passe ; les cartes restent dans la grille. Le site de ce worker : celui de sa porte,
-// sinon Genève. Un cookie par bien (mp_bien_<slug>), qui n'ouvre que lui, sept jours.
-const SITE_VERROU = PORTE_SITE || "geneve";
+// sinon Genève (le site de ce worker, SITE.cle). Un cookie par bien (mp_bien_<slug>), qui n'ouvre que lui, sept jours.
+const SITE_VERROU = PORTE_SITE || SITE.cle;
 const PREFIXE_COOKIE_BIEN = "mp_bien_";
 // Refermer un bien ouvert d'un clic sur son cadenas (Greg, 22.11.2026) : le cookie de ce bien s'efface.
 const CHEMIN_FERMER_BIEN = "/__fermer-bien";
@@ -183,22 +184,22 @@ const CHEMIN_FERMER_BIEN = "/__fermer-bien";
 // fspgeneva.com, l'adresse du site de Genève depuis le 16.11.2026 (Greg) ; fourseasonsproperties.ch et les autres
 // adresses de l'agence y renvoient, à la même adresse (302 le temps de la bascule, puis 301). L'API de la gestion reste servie sous l'ancien
 // domaine pour Alix (même clé), et la gestion garde son adresse, gestion.fourseasonsproperties.ch.
-const DOMAINE = "https://fspgeneva.com";
-const DOMAINE_PRECEDENT = "fourseasonsproperties.ch";
-// Le renvoi des anciennes adresses : 302 tant que la bascule se vérifie ; 301 ensuite, une fois fspgeneva.com sûr.
-const RENVOI_ANCIENS = 302;
-const ANCIENS_DOMAINES = new Set(["myproperties.ch", "www.myproperties.ch", DOMAINE_PRECEDENT, "www." + DOMAINE_PRECEDENT,
-  "fourseasonsproperty.ch", "www.fourseasonsproperty.ch", "fourseasonsgroup.ch", "www.fourseasonsgroup.ch"]);
+// Tout vient de site.mjs : SITE.domaine, SITE.ancien_domaine (l'adresse d'avant, où Alix appelle encore), et
+// SITE.anciens_domaines, chacun avec son renvoi (301, ou 302 tant que la bascule se vérifie ; le www du domaine y est,
+// en 301).
+const DOMAINE = "https://" + SITE.domaine;
+const DOMAINE_PRECEDENT = SITE.ancien_domaine || "";
+const ANCIENS_DOMAINES = new Map((SITE.anciens_domaines || []).map((a) => [a.domaine, a.renvoi]));
 // L'adresse Cloudflare du projet du site principal, et celle de chacun de ses
 // déploiements (<id>.myproperties-preview.pages.dev) : retirées à la demande de
-// Julien (13.11.2026), elles renvoient au domaine. Les sites Marbella et Dubaï
-// (fsp-marbella, fsp-dubai) gardent la leur.
-const PAGES_DEV = "myproperties-preview.pages.dev";
-// La gestion a son adresse (Julien, 13.11.2026) : gestion.fourseasonsproperties.ch.
+// Julien (13.11.2026), elles renvoient au domaine (SITE.pages_dev). Les sites Marbella et Dubaï
+// (fsp-marbella, fsp-dubai) gardent la leur : ils n'en ont pas.
+const PAGES_DEV = SITE.pages_dev || "";
+// La gestion a son adresse (Julien, 13.11.2026) : gestion.fourseasonsproperties.ch (CLIENT.gestion.hote).
 // Sur le site lui-même, /gestion/ n'ouvre plus rien à un navigateur ; seule
 // Alix, qui présente sa clé (Authorization: Bearer), y passe encore.
-const HOTE_GESTION = "gestion." + DOMAINE_PRECEDENT;
-const HOTES_SITE = new Set([new URL(DOMAINE).hostname, "www." + new URL(DOMAINE).hostname, DOMAINE_PRECEDENT, "www." + DOMAINE_PRECEDENT]);
+const HOTE_GESTION = CLIENT.gestion.hote;
+const HOTES_SITE = new Set([SITE.domaine, "www." + SITE.domaine, ...(DOMAINE_PRECEDENT ? [DOMAINE_PRECEDENT, "www." + DOMAINE_PRECEDENT] : [])]);
 const introuvable = () => new Response("Introuvable.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 // Le micro : la gestion partage l'origine du site, et seules ses pages l'ouvrent
@@ -242,17 +243,16 @@ const site = {
     // Four Seasons Properties, à la même adresse.
     // Sous l'ancien domaine, ce qu'Alix appelle ou envoie reste servi sur place : l'API de la gestion (sa clé) et les
     // liens signés des vidéos et des photos (?jeton=), que Meta va chercher sans suivre une redirection.
-    const pourAlix = url.hostname.endsWith(DOMAINE_PRECEDENT) && (
+    const pourAlix = !!DOMAINE_PRECEDENT && url.hostname.endsWith(DOMAINE_PRECEDENT) && (
       (relevantDeLaGestion(url.pathname) && (request.headers.get("authorization") || "").startsWith("Bearer "))
       || ((url.pathname.startsWith(PREFIXE_VIDEOS) || url.pathname.startsWith(PREFIXE_PHOTOS)) && url.searchParams.has("jeton")));
     const vers = (statut) => new Response(null, { status: statut, headers: { Location: DOMAINE + url.pathname + url.search } });
     if (ANCIENS_DOMAINES.has(url.hostname) && !pourAlix) {
       // 302 le temps de la bascule (un retour arrière reste possible) ; 308 pour un envoi (POST), qui garde sa méthode.
-      const statut = url.hostname.endsWith("myproperties.ch") ? 301 : RENVOI_ANCIENS;
+      const statut = ANCIENS_DOMAINES.get(url.hostname);
       return vers(["GET", "HEAD"].includes(request.method) ? statut : 308);
     }
-    if (url.hostname === PAGES_DEV || url.hostname.endsWith("." + PAGES_DEV)
-        || url.hostname === "www." + new URL(DOMAINE).hostname) {
+    if (PAGES_DEV && (url.hostname === PAGES_DEV || url.hostname.endsWith("." + PAGES_DEV))) {
       return vers(["GET", "HEAD"].includes(request.method) ? 301 : 308);
     }
 
@@ -296,8 +296,8 @@ const site = {
       });
     }
     if (url.pathname.startsWith(DOSSIER_CARTES)) return introuvable();
-    // Le code du rendu (rendu/*.mjs, habillages compris) est déployé avec le site, jamais servi.
-    if (url.pathname.startsWith(DOSSIER_RENDU)) return introuvable();
+    // Le code du rendu (rendu/*.mjs, habillages compris) est déployé avec le site, jamais servi ; site.mjs non plus.
+    if (url.pathname.startsWith(DOSSIER_RENDU) || url.pathname === "/site.mjs") return introuvable();
 
     // La session du site (Greg, 16.11.2026) : prolongée tant que la page sert, fermée d'un clic.
     if (url.pathname === CHEMIN_SESSION) {
@@ -1120,10 +1120,24 @@ const HABILLAGES = {
 // renvoie, jamais la copie qui reste dans le déploiement.
 const ACCUEILS_DU_RENDU = { "/index": "/", "/index.html": "/", "/en": "/en/", "/en/index": "/en/", "/en/index.html": "/en/" };
 
-/** La description du site pour le rendu (SiteRendu, rendu/servir.mjs). null tant que la tâche 11 ne la fournit pas
- *  (site.mjs) : RENDU=d1 sert alors les fichiers du déploiement, comme RENDU=statique. */
+// La description du site pour le rendu (SiteRendu, rendu/servir.mjs), composée une fois par isolat depuis site.mjs.
+// Le taux se lit dans D1 (rendu/servir.mjs) ; les empreintes « ?v= », l'aperçu versionné, les chemins renommés et
+// les communes traduites ne sont pas encore donnés par le déploiement : le SiteRendu les compose sans eux.
+let siteRendu = null;
 function siteRenduDe(env) {
-  return null;
+  return (siteRendu ??= composerSiteRendu(SITE, CLIENT));
+}
+
+/** Ce que la page du mot de passe montre avant lui, servi sans mot de passe : la vidéo de bienvenue (et son
+ *  affiche) d'un site à porte, sinon sa photo de fond (fond_porte) ; pour le site principal, les vidéos de son fond. */
+function libresDeLaPorte(site) {
+  const b = site.bienvenue;
+  const f = site.fond_porte;
+  if (site.porte === true) {
+    if (b && b.video) return [`/videos/${b.video}`, `/videos/${b.video_mobile}`, `/images/${b.affiche}`];
+    return typeof f === "string" && f ? [`/images/${f}`] : [];
+  }
+  return f && typeof f === "object" && f.video ? [`/videos/${f.video}`, `/videos/${f.video_mobile}`] : [];
 }
 
 // Une lecture de D1 bornée à DELAI_D1 : au-delà, elle compte comme une panne.

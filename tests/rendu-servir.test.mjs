@@ -39,26 +39,13 @@ function cas(nom, ok) {
   console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
 }
 
-// ── Le site : DESTINATIONS et VILLE_LOGO de scripts/myproperties-site-marbella.py, recopiés pour l'essai ──
-const REGLAGES = {
-  DESTINATIONS: {
-    marbella: { domaine: "fspmarbella.com", devise: "EUR", phrase: "Where Spanish Elegance Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "ter"], accroche: true,
-      bienvenue: { video: "marbella-bienvenue-1080.mp4", video_mobile: "marbella-bienvenue-720.mp4", affiche: "marbella-villa-sienna-01.jpg" }, apercu: "apercu-marbella.jpg",
-      titre: { fr: "Marbella - Four Seasons Properties", en: "Marbella - Four Seasons Properties" }, h1: { fr: "Les biens de Marbella", en: "Properties in Marbella" } },
-    dubai: { domaine: "fspdubai.com", devise: "AED", phrase: "Where Dubai’s Grandeur Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "park"], accroche: false,
-      bienvenue: { video: "dubai-bienvenue-1080.mp4", video_mobile: "dubai-bienvenue-720.mp4", affiche: "dubai-bienvenue-affiche.jpg" }, apercu: "apercu-dubai.jpg",
-      titre: { fr: "Dubaï - Four Seasons Properties", en: "Dubai - Four Seasons Properties" }, h1: { fr: "Les biens de Dubaï", en: "Properties in Dubai" } },
-    suisse: { domaine: "fspgeneva.com", devise: "CHF", phrase: "Where Swiss Elegance Meets Luxury Real Estate", chiffres: ["ch", "sdb", "hab", "ter"], accroche: true,
-      apercu: "apercu-geneve.jpg", titre: null, h1: { fr: "Nos biens", en: "Our properties" }, principal: true },
-  },
-  VILLE_LOGO: { marbella: "marbella", dubai: "dubai", suisse: "geneve" },
-};
+// ── Le site : composé depuis clients/fourseasons/client.json (rendu-identique.test.mjs, siteRendu) ──
 const TAUX_DU_SITE = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-taux.json"), "utf8"));
 const empreintes = empreintesDuModele();
-const GENEVE = siteRendu("geneve", { taux: TAUX_DU_SITE, empreintes }, REGLAGES);
-// Le fond de carte Mapbox : Marbella seulement, comme DESTINATIONS (« mapbox »: True).
-const MARBELLA = { ...siteRendu("marbella", { taux: TAUX_DU_SITE, empreintes }, REGLAGES), mapbox: true };
-const DUBAI = siteRendu("dubai", { taux: TAUX_DU_SITE, empreintes }, REGLAGES);
+const GENEVE = siteRendu("geneve", { taux: TAUX_DU_SITE, empreintes });
+// Le fond de carte Mapbox : Marbella seulement, comme client.json (« mapbox »: true).
+const MARBELLA = { ...siteRendu("marbella", { taux: TAUX_DU_SITE, empreintes }), mapbox: true };
+const DUBAI = siteRendu("dubai", { taux: TAUX_DU_SITE, empreintes });
 
 const HABILLAGES = {};
 for (const nom of ["fiche.fr", "fiche.en", "accueil.fr", "accueil.en"]) {

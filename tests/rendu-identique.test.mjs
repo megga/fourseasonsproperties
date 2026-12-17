@@ -19,6 +19,9 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { composer, lireClient } from "../scripts/site-config.mjs";
+import { composerSiteRendu } from "../templates/myproperties/rendu/site-rendu.mjs";
+
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 export const SITES = ["geneve", "marbella", "dubai"];
@@ -121,32 +124,27 @@ export function comparerCorps(site, chemin, rendu) {
   return false;
 }
 
-// Ce que scripts/myproperties-site-marbella.py dit de chaque site : DESTINATIONS et VILLE_LOGO, lus dans le
-// script même (ast, sans l'exécuter), pour que la garde ne garde pas sa propre copie des réglages.
-export function reglagesPython() {
-  const code = [
-    "import ast, json, sys",
-    "arbre = ast.parse(open(sys.argv[1], encoding='utf-8').read())",
-    "sortie = {}",
-    "for n in arbre.body:",
-    "    if isinstance(n, ast.Assign) and len(n.targets) == 1 and getattr(n.targets[0], 'id', None) in ('DESTINATIONS', 'VILLE_LOGO'):",
-    "        sortie[n.targets[0].id] = ast.literal_eval(n.value)",
-    "print(json.dumps(sortie, ensure_ascii=False))",
-  ].join("\n");
-  const script = path.join(RACINE, "scripts", "myproperties-site-marbella.py");
-  return JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", code, script], { encoding: "utf8" }));
+// Ce que le fichier du client (clients/fourseasons/client.json) dit de chaque site, sous la forme de DESTINATIONS et
+// VILLE_LOGO de scripts/myproperties-site-marbella.py, qui le lit aussi : la garde ne garde pas sa propre copie des
+// réglages.
+export function reglagesDuClient() {
+  const client = lireClient("fourseasons");
+  return {
+    DESTINATIONS: Object.fromEntries(client.sites.map((s) => [s.cle, { ...s, apercu: s.apercu_source, principal: s.localites === null }])),
+    VILLE_LOGO: Object.fromEntries(client.sites.map((s) => [s.cle, s.ville])),
+  };
 }
 
 // ── Ce que le rendu reçoit de chaque site (tâche 7) ───────────────
 //
-// Le SiteRendu de chaque site, construit comme le fait scripts/myproperties-site-marbella.py : DESTINATIONS et
-// VILLE_LOGO (lus dans le script), les quartiers de config/, le taux de la référence, les empreintes « ?v= » lues dans
-// les pages de la référence, l'empreinte de l'image d'aperçu (apercu()), la table des fichiers renommés à la mise en
-// ligne (renomme_fichiers() de scripts/myproperties-mise-en-ligne.py) et le nom anglais des communes (les facettes,
-// comme paires_generees() de scripts/myproperties-anglais.py). La tâche 11 tirera ces réglages de client.json.
+// Le SiteRendu de chaque site, composé comme le fait le worker (rendu/site-rendu.mjs) depuis le site.mjs que
+// scripts/site-config.mjs tire de client.json (quartiers compris), avec ce que la référence calcule : le taux de la
+// référence, les empreintes « ?v= » lues dans les pages de la référence, l'empreinte de l'image d'aperçu (apercu()),
+// la table des fichiers renommés à la mise en ligne (renomme_fichiers() de scripts/myproperties-mise-en-ligne.py) et
+// le nom anglais des communes (les facettes, comme paires_generees() de scripts/myproperties-anglais.py). Le fond de
+// carte Mapbox n'y est jamais : la référence se fabrique sans jeton.
 
-export const DESTINATION = { geneve: "suisse", marbella: "marbella", dubai: "dubai" };
-export const NOM_CLIENT = "Four Seasons Properties";
+export const DESTINATION = { geneve: "geneve", marbella: "marbella", dubai: "dubai" };
 // Ce qu'apercu() et ACCES.copie_photo() rangent sous images/charte/ avant que la mise en ligne n'y range les
 // fichiers du gabarit (deux noms qu'un fichier renommé ne peut donc pas prendre).
 const CHARTE_AVANT = ["apercu.jpg", "acces-geneve.jpg"];
@@ -158,7 +156,7 @@ export function objetsDonnee() {
 /** Les annonces de la colonne site de D1 (siteDe de gestion/acces.mjs) : celles que le site reçoit. */
 export function annoncesDuSite(site, annonces) {
   const destination = DESTINATION[site];
-  return annonces.filter((a) => (["marbella", "dubai"].includes(a.localite_slug) ? a.localite_slug : "suisse") === destination);
+  return annonces.filter((a) => (["marbella", "dubai"].includes(a.localite_slug) ? a.localite_slug : "geneve") === destination);
 }
 
 /** La table de renomme_fichiers() : « images/<identifiant>_x » → « images/charte/x », « fonts/<identifiant>_x » → « fonts/x ». */
@@ -205,12 +203,6 @@ function empreintesDe(base) {
   return empreintes;
 }
 
-// Le titre de l'accueil que garde le site principal (son titre vaut None dans DESTINATIONS) : celui du gabarit.
-function titreDuGabarit(langue) {
-  const page = fs.readFileSync(path.join(RACINE, "templates", "myproperties", langue === "en" ? "en/index.html" : "index.html"), "utf8");
-  return /<title>([^<]*)<\/title>/.exec(page)[1].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-}
-
 // Les feuilles et scripts que versionne() de scripts/myproperties-site-marbella.py marque de leur empreinte.
 export const FICHIERS_VERSIONNES = ["/css/myproperties-marbella.css", "/css/myproperties-marbella-fiche.css", "/js/myproperties-marbella.js",
   "/js/motion.js", "/js/myproperties-motion.js", "/js/myproperties-haut.js", "/js/myproperties-devise.js", "/js/myproperties-session.js",
@@ -224,35 +216,19 @@ export function empreintesDuModele() {
 }
 
 /** Le SiteRendu d'un site, son taux et ses empreintes donnés (ceux de la référence, ou ceux du gabarit et de config/). */
-export function siteRendu(site, { taux, empreintes }, reglages = reglagesPython()) {
-  const { DESTINATIONS, VILLE_LOGO } = reglages;
+export function siteRendu(site, { taux, empreintes }) {
+  const { CLIENT, SITE } = composer(lireClient("fourseasons"), site);
   const objets = objetsDonnee();
-  const destination = DESTINATION[site];
-  const r = DESTINATIONS[destination];
-  const principal = Boolean(r.principal);
-  const apercu = crypto.createHash("sha1").update(fs.readFileSync(path.join(RACINE, "templates", "myproperties", "images", r.apercu))).digest("hex").slice(0, 8);
+  const apercu = crypto.createHash("sha1").update(fs.readFileSync(path.join(RACINE, "templates", "myproperties", "images", SITE.apercu_source))).digest("hex").slice(0, 8);
   return {
-    cle: site,
-    domaine: r.domaine,
-    devise: r.devise,
-    localites: principal ? null : [destination],
-    lieu: principal ? "commune" : "quartier",
-    chiffres: r.chiffres,
-    accroche: r.accroche,
-    carte_quartier: !principal,
-    titre: r.titre || { fr: titreDuGabarit("fr"), en: titreDuGabarit("en") },
-    h1: r.h1,
-    phrase: r.phrase,
-    bienvenue: r.bienvenue || null,
-    logo: `/images/charte/logo-dark-mode-${VILLE_LOGO[destination]}.svg`,
-    ville: VILLE_LOGO[destination],
-    taux,
-    quartiers: principal ? {} : JSON.parse(fs.readFileSync(path.join(RACINE, "config", `myproperties-${destination}-quartiers.json`), "utf8")).quartiers,
-    nomClient: NOM_CLIENT,
-    communes: Object.fromEntries((objets.facettes || []).map((f) => [f.nom, (f.en && f.en.nom) || f.nom])),
-    empreintes,
-    apercu: `/images/charte/apercu.jpg?v=${apercu}`,
-    chemins: tableDesChemins(),
+    ...composerSiteRendu(SITE, CLIENT, {
+      taux,
+      communes: Object.fromEntries((objets.facettes || []).map((f) => [f.nom, (f.en && f.en.nom) || f.nom])),
+      empreintes,
+      apercu: `/images/charte/apercu.jpg?v=${apercu}`,
+      chemins: tableDesChemins(),
+    }),
+    mapbox: false,
   };
 }
 
@@ -261,9 +237,8 @@ let sites = null;
 /** Le SiteRendu de chaque site, le taux et les empreintes lus dans la référence : { geneve, marbella, dubai }. */
 export function sitesRendu() {
   if (sites) return sites;
-  const reglages = reglagesPython();
   const taux = tauxOracle();
-  sites = Object.fromEntries(SITES.map((site) => [site, siteRendu(site, { taux, empreintes: empreintesDe(path.join(dossierOracle(), site)) }, reglages)]));
+  sites = Object.fromEntries(SITES.map((site) => [site, siteRendu(site, { taux, empreintes: empreintesDe(path.join(dossierOracle(), site)) })]));
   return sites;
 }
 
@@ -327,8 +302,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // scripts/myproperties-site-marbella.py les passent à scripts/myproperties_marbella_fiche.py ; le logo est celui
   // que logos_de_ville() puis scripts/myproperties-mise-en-ligne.py laissent dans la page servie.
   const { corps } = await import("../templates/myproperties/rendu/fiche.mjs");
-  const { DESTINATIONS, VILLE_LOGO } = reglagesPython();
-  const DESTINATION = { geneve: "suisse", marbella: "marbella", dubai: "dubai" };
+  const { DESTINATIONS, VILLE_LOGO } = reglagesDuClient();
   const langues = (cheminFr, langue) => langue === "fr"
     ? `<span aria-current="true">FR</span><a href="/en${cheminFr}" hreflang="en" lang="en">EN</a>`
     : `<a href="${cheminFr}" hreflang="fr" lang="fr">FR</a><span aria-current="true">EN</span>`;
@@ -336,7 +310,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const destination = DESTINATION[site];
     const reglages = DESTINATIONS[destination];
     const principal = Boolean(reglages.principal);
-    const quartiers = principal ? {} : JSON.parse(fs.readFileSync(path.join(RACINE, "config", `myproperties-${destination}-quartiers.json`), "utf8")).quartiers;
+    const quartiers = principal ? {} : JSON.parse(fs.readFileSync(path.join(RACINE, "clients", "fourseasons", `quartiers-${destination}.json`), "utf8")).quartiers;
     const biens = objets.annonces.filter((a) => (a.photos || []).length > 0 && (principal
       ? !["marbella", "dubai"].includes(a.localite_slug)
       : a.localite_slug === destination && !a.prive));
@@ -485,8 +459,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     { destination: "marbella", annonce: CARTE_PIEGE, langue: "en", rang: 3, place: 2 },
     { destination: "dubai", annonce: CARTE_CLES, langue: "fr", rang: 0, place: 4 },
     { destination: "dubai", annonce: CARTE_CLES, langue: "en", rang: 1, place: 9 },
-    { destination: "suisse", annonce: CARTE_PIEGE, langue: "fr", rang: 12, place: 1 },
-    { destination: "suisse", annonce: CARTE_CLES, langue: "en", rang: 0, place: 3 },
+    { destination: "geneve", annonce: CARTE_PIEGE, langue: "fr", rang: 12, place: 1 },
+    { destination: "geneve", annonce: CARTE_CLES, langue: "en", rang: 0, place: 3 },
   ];
   const pythonCartes = [
     "import importlib.util, json, sys, tempfile",
@@ -609,7 +583,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     { ...base, slug: `sans-photo-${n}`, photos: [] },
   ];
   const donneesPiegees = {
-    suisse: { annonces: [PIEGE_ANNONCE, ...autres(PIEGE_ANNONCE, "a"), { ...PIEGE_ANNONCE, slug: "marbella-ailleurs", localite_slug: "marbella" }],
+    geneve: { annonces: [PIEGE_ANNONCE, ...autres(PIEGE_ANNONCE, "a"), { ...PIEGE_ANNONCE, slug: "marbella-ailleurs", localite_slug: "marbella" }],
       masquees: [{ ...PIEGE_MASQUE, slug: "prive-avant", prive: true }, PIEGE_MASQUE, ...autres(PIEGE_MASQUE, "m"), PIEGE_MASQUE_2, { ...PIEGE_MASQUE, slug: "dubai-ailleurs", localite_slug: "dubai" }] },
     dubai: { annonces: [{ ...PIEGE_ANNONCE, localite_slug: "dubai" }, { ...PIEGE_ANNONCE, slug: "dubai-prive", localite_slug: "dubai", prive: true }],
       masquees: [{ ...PIEGE_MASQUE_2, localite_slug: "dubai" }, { ...PIEGE_MASQUE, localite_slug: "dubai" }, { ...PIEGE_MASQUE, slug: "suisse-ailleurs" }] },
@@ -631,7 +605,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const fichiersPieges = JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", `SCRIPT = ${JSON.stringify(path.join(RACINE, "scripts", "myproperties-site-marbella.py"))}\n${pythonFichiers}`], {
     encoding: "utf8", cwd: RACINE, env: { ...process.env, MAPBOX_TOKEN: "" }, input: JSON.stringify(donneesPiegees),
   }));
-  for (const [destination, site] of [["suisse", "geneve"], ["dubai", "dubai"]]) {
+  for (const [destination, site] of [["geneve", "geneve"], ["dubai", "dubai"]]) {
     const d = donneesPiegees[destination];
     const resumes = annoncesDuSite(site, d.annonces).map(resumeDe);
     const masquees = annoncesDuSite(site, d.masquees).map(resumeDe);

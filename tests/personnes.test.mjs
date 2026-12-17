@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
-const { BIEN_ESSAI, siteDeTest, fauxGithub, fauxR2, fauxD1 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { BIEN_ESSAI, ecrireSiteMjs, siteDeTest, fauxGithub, fauxR2, fauxD1 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 const SITE = siteDeTest(path.join(RACINE, "templates", "myproperties"));
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
@@ -413,10 +413,9 @@ for (const m of fs.readdirSync(path.join(SITE, "gestion")).filter((f) => f.endsW
   fs.copyFileSync(path.join(SITE, "gestion", m), path.join(dossier, "gestion", m));
 }
 fs.cpSync(path.join(SITE, "rendu"), path.join(dossier, "rendu"), { recursive: true });
-fs.writeFileSync(path.join(dossier, "_worker.js"), fs.readFileSync(path.join(SITE, "_worker.js"), "utf8")
-  .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;")
-  .replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
-  .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";'));
+fs.copyFileSync(path.join(SITE, "_worker.js"), path.join(dossier, "_worker.js"));
+// Le site.mjs de Marbella, écrit par scripts/site-config.mjs comme au déploiement.
+ecrireSiteMjs(dossier, "marbella");
 const marbella = (await import(pathToFileURL(path.join(dossier, "_worker.js")))).default;
 const oublierMb = (await import(pathToFileURL(path.join(dossier, "gestion", "personnes.mjs")))).oublierPersonnes;
 const oublierPorteMb = (await import(pathToFileURL(path.join(dossier, "gestion", "acces.mjs")))).oublierAcces;
@@ -1091,9 +1090,8 @@ console.log("\nles biens par accès");
   fs.mkdirSync(path.join(dossierMb, "gestion"));
   for (const m of fs.readdirSync(path.join(dossierB, "gestion")).filter((f) => f.endsWith(".mjs"))) fs.copyFileSync(path.join(dossierB, "gestion", m), path.join(dossierMb, "gestion", m));
   fs.cpSync(path.join(dossierB, "rendu"), path.join(dossierMb, "rendu"), { recursive: true });
-  fs.writeFileSync(path.join(dossierMb, "_worker.js"), fs.readFileSync(path.join(dossierB, "_worker.js"), "utf8")
-    .replace("const SITE_PUBLIC = false;", "const SITE_PUBLIC = true;").replace("const GESTION_ACTIVE = true;", "const GESTION_ACTIVE = false;")
-    .replace('const PORTE_SITE = "";', 'const PORTE_SITE = "marbella";'));
+  fs.copyFileSync(path.join(dossierB, "_worker.js"), path.join(dossierMb, "_worker.js"));
+  ecrireSiteMjs(dossierMb, "marbella");
   const wMb = (await import(pathToFileURL(path.join(dossierMb, "_worker.js")))).default;
   const oublierMbB = async () => {
     (await import(pathToFileURL(path.join(dossierMb, "gestion", "personnes.mjs")))).oublierPersonnes();

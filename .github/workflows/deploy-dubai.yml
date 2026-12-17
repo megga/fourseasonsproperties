@@ -70,6 +70,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      # scripts/myproperties-site-marbella.py écrit le site.mjs du site par scripts/site-config.mjs (Node).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Préparer le dossier du site Dubaï
         run: |
           set -euo pipefail
@@ -110,9 +115,10 @@ jobs:
           if find "${DEPLOY_DIR}/gestion" -type f ! -name '*.mjs' | grep -q .; then
             echo "::error::une page de la gestion partirait"; fail=1
           fi
-          grep -q "const SITE_PUBLIC = true;" "${DEPLOY_DIR}/_worker.js" || { echo "::error::le site n'est pas ouvert"; fail=1; }
-          grep -q "const GESTION_ACTIVE = false;" "${DEPLOY_DIR}/_worker.js" || { echo "::error::la gestion n'est pas fermée"; fail=1; }
-          for attendu in _worker.js sitemap.xml robots.txt index.html en/index.html; do
+          # Le site.mjs du site (scripts/site-config.mjs) : ce que le worker lit pour ouvrir le site et la gestion.
+          node --input-type=module -e 'import { pathToFileURL } from "node:url"; const { SITE } = await import(pathToFileURL(process.argv[1])); process.exit(SITE.public === true && SITE.gestion === false ? 0 : 1);' "${PWD}/${DEPLOY_DIR}/site.mjs" \
+            || { echo "::error::site.mjs : le site n'est pas ouvert, ou la gestion n'est pas fermée"; fail=1; }
+          for attendu in _worker.js site.mjs sitemap.xml robots.txt index.html en/index.html; do
             test -f "${DEPLOY_DIR}/${attendu}" || { echo "::error::${attendu} manquant"; fail=1; }
           done
           exit $fail

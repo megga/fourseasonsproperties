@@ -25,8 +25,9 @@ const TAUX = { CHF: 1, EUR: 0.9244, AED: 0.22854 };
 const SITES = [["geneve", "Genève"], ["dubai", "Dubaï"], ["marbella", "Marbella"]];
 const NOM_SITE = Object.fromEntries(SITES);
 const DEVISE_SITE = { geneve: "CHF", dubai: "AED", marbella: "EUR" };
-// Les adresses publiques des biens, comme l'ancienne gestion (siteDuBien).
-const LIEN_SITE = { geneve: "https://fspgeneva.com/property/", dubai: "https://fspdubai.com/property/", marbella: "https://fspmarbella.com/property/" };
+// Les adresses publiques des biens, comme l'ancienne gestion (siteDuBien) : le domaine de chaque site, que /donnees
+// envoie avec les annonces (charger).
+const LIEN_SITE = {};
 const GROUPES = { "Villa": "Villas", "Maison": "Villas", "Maison individuelle": "Villas", "Maison de ville": "Villas", "Château": "Villas", "Propriété de campagne": "Villas", "Appartement": "Appartements", "Appartement terrasse": "Appartements", "Duplex": "Appartements", "Studio": "Appartements", "Attique": "Attiques", "Duplex en attique": "Attiques", "Immeuble": "Immeubles", "Terrain": "Terrains", "Bureau": "Bureaux" };
 // Les types les plus courants d'abord : maisons, appartements, immeubles et terrains se voient sans dérouler (Greg, 22.11.2026).
 const TYPES = [...new Set(["Villa", "Maison", "Appartement", "Attique", "Immeuble", "Terrain", ...Object.keys(GROUPES)])];
@@ -211,6 +212,10 @@ function criteres(r) {
 async function charger() {
   const d = await API.donnees();
   Object.assign(MOI, d.moi || {});
+  for (const s of d.client?.sites || []) {
+    LIEN_SITE[s.cle] = "https://" + s.domaine + "/property/";
+    DOMAINES[s.cle] = s.domaine_affiche || s.domaine;
+  }
   BROUILLON.purger();
   REGLAGES.admin = MOI.role === "admin" && MOI.via !== "alix";
   // Les affichées viennent dans l'ordre de la donnée (la dernière ajoutée à la fin), puis les masquées.

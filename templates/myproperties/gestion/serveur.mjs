@@ -57,6 +57,7 @@ import { completerAnglais, ecrireOrigine, TITRE_MAX } from "./traduction.mjs";
 import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { estUneRelecture } from "./notes.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
+import { CLIENT } from "../site.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
 export const PREFIXE_GESTION = "/gestion";
@@ -215,7 +216,7 @@ function configuration(env) {
     comptes,
     secret,
     jeton: env.GESTION_GITHUB_TOKEN || "",
-    depot: env.GESTION_DEPOT || "megga/fourseasonsproperties",
+    depot: env.GESTION_DEPOT || CLIENT.depot,
     branche: env.GESTION_BRANCHE || "main",
     apiGithub: env.GESTION_GITHUB_API || "https://api.github.com",
     cleAlix: String(env.GESTION_ALIX_CLE || "").length >= 32 ? String(env.GESTION_ALIX_CLE) : "",
@@ -317,6 +318,8 @@ async function api(request, env, config, session, github, attendre) {
       communesSuisses: nomsSuisses(),
       // Les masquées aussi : la gestion les montre, pour les afficher de nouveau ou les supprimer.
       annonces: [...donnees.annonces.map(annoncePublique), ...(donnees.masquees || []).map((a) => ({ ...annoncePublique(a), masquee: true }))],
+      // Le client et l'adresse de ses sites (site.mjs) : les liens « Voir sur le site » et les domaines de Réglages.
+      client: { nom: CLIENT.nom, sites: CLIENT.sites.map(({ localites, ...site }) => site) },
     });
   }
 
@@ -412,7 +415,7 @@ export function provenance(session) {
 /** L'auteur du commit : le courtier au nom duquel on écrit, tel que le site le connaît. */
 export function auteurDe(donnees, session) {
   const c = donnees.courtiers.find((x) => x.slug === session.courtier) || {};
-  return { name: c.nom || session.courtier, email: c.email || "gestion@fourseasonsproperties.ch" };
+  return { name: c.nom || session.courtier, email: c.email || CLIENT.courriel_gestion };
 }
 
 /** Ce qu'une annonce montre à la gestion : tout, sauf la clé d'accès d'un

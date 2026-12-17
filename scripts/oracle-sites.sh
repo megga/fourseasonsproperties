@@ -45,7 +45,7 @@ fabriquer() {
   "${PY}" scripts/myproperties-mise-en-ligne.py "${SORTIE}/${dossier}"
 }
 
-fabriquer geneve suisse
+fabriquer geneve geneve
 fabriquer marbella marbella --domaine fspmarbella.com
 fabriquer dubai dubai --domaine fspdubai.com
 
