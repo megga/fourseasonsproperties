@@ -82,11 +82,15 @@ const toast = async (texte) => { await page.locator("#toast", { hasText: texte }
 const toucher = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
 // L'élément attendu visible avant d'être mesuré : sur la CI, la fiche ouverte n'a parfois pas encore de boîte (14.12.2026).
 const centre = async (sel) => { const l = page.locator(sel).first(); await l.waitFor({ state: "visible" }); const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-// Les cibles visibles de moins de 44 px de haut ou de large, dans une partie de la page.
-const petites = (racine) => page.evaluate((r) => [...document.querySelectorAll(`${r} button, ${r} a, ${r} .deroulant`)].filter((e) => {
+// Les cibles visibles de moins de 44 px de haut ou de large, dans une partie de la page. Mesurées une fois les animations
+// finies : pendant l'arrivée (app.css, html.arrivee), un reste de translation fait tomber une boîte à 43,99998 px (17.12.2026).
+// Une animation sans fin (endTime infini) ne s'attend pas.
+const finies = () => page.evaluate(() => Promise.all(document.getAnimations()
+  .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => null))).then(() => null));
+const petites = async (racine) => (await finies(), page.evaluate((r) => [...document.querySelectorAll(`${r} button, ${r} a, ${r} .deroulant`)].filter((e) => {
   const b = e.getBoundingClientRect(), s = getComputedStyle(e);
   return b.width > 0 && b.height > 0 && s.visibility !== "hidden" && !e.closest(".vignettes") && (b.height < 44 || b.width < 44);
-}).map((e) => `${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 20)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`), racine);
+}).map((e) => `${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 20)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`), racine));
 
 try {
   console.log("L'écran d'accueil");
