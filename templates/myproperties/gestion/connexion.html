@@ -46,13 +46,17 @@
     66%  { transform: translate3d(var(--x2), var(--y2), 0) scale(.94); }
     100% { transform: translate3d(var(--x3), var(--y3), 0) scale(1.04); }
   }
+  /* Motion (17.12.2026, Julien) : quand motion-mini.js est là, chaque bulle
+     dérive vers un point tiré au hasard, puis vers un autre, sans boucle
+     visible. L'animation CSS reste pour le cas où le script manque. */
+  .fond.motion i { animation: none; }
   @keyframes entree { from { opacity: 0; transform: translateY(14px); } }
   main { animation: entree .8s cubic-bezier(.2, .7, .2, 1) both; }
-  .ok.visible, .erreur.visible { animation: fondu .3s ease; }
+  .erreur.visible { animation: fondu .3s ease; }
   @keyframes fondu { from { opacity: 0; transform: translateY(4px); } }
   button { transition: background-color .2s ease; }
   @media (prefers-reduced-motion: reduce) {
-    main, .fond i, .ok.visible, .erreur.visible, .tourne { animation: none; }
+    main, .fond i, .erreur.visible, button.rate { animation: none; }
   }
   main {
     position: relative; z-index: 1; width: 100%; max-width: 400px; background: var(--papier);
@@ -61,7 +65,6 @@
   }
   img { display: block; height: 24px; margin-bottom: 32px; }
   h1 { font-family: 'FSP Poppins', system-ui, sans-serif; font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0 0 24px; }
-  .ok h1 { margin-bottom: 8px; }
   p { margin: 0 0 28px; color: var(--doux); font-size: 14px; }
   label { display: block; font-size: 13px; margin: 0 0 6px; }
   input {
@@ -76,12 +79,24 @@
   .erreur { display: none; color: var(--alerte); margin: 0 0 18px; font-size: 14px; }
   .erreur.visible { display: block; }
   button:disabled { cursor: progress; background: #3a4560; }
-  .tourne { display: none; width: 14px; height: 14px; margin-right: 10px; vertical-align: -2px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: tourne .8s linear infinite; }
+  /* Dans le bouton (Julien, 17.12.2026) : à l'appui, une roue blanche tourne ;
+     quand le serveur dit oui, elle se referme en cercle et une coche s'y
+     dessine, toujours avec « Connexion en cours… », jusqu'à ce que la gestion s'affiche. La
+     roue tourne même avec « Réduire les animations » : elle dit que ça charge. */
+  .tourne { display: none; width: 20px; height: 20px; margin-right: 10px; vertical-align: -5px; overflow: visible; }
   button:disabled .tourne { display: inline-block; }
+  .tourne circle { stroke: rgba(255, 255, 255, .3); }
+  .tourne .arc { stroke: #fff; stroke-dasharray: 16 47; transform-origin: 12px 12px; animation: tourne .8s linear infinite; transition: stroke-dasharray .5s cubic-bezier(.33, 1, .68, 1); }
+  .tourne .coche { stroke: #fff; stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset .4s cubic-bezier(.65, 0, .35, 1) .4s; }
+  button.fait, button.fait:disabled { background: var(--encre); cursor: default; }
+  button.fait .arc { stroke-dasharray: 63 0; }
+  button.fait .coche { stroke-dashoffset: 0; }
+    .tourne .croix { stroke: #fff; stroke-dasharray: 10; stroke-dashoffset: 10; transition: stroke-dashoffset .3s cubic-bezier(.65, 0, .35, 1) .35s; }
+  button.rate, button.rate:disabled { background: var(--alerte); cursor: default; animation: non .4s ease; transition: none; }
+  button.rate .arc { stroke-dasharray: 63 0; }
+  button.rate .croix { stroke-dashoffset: 0; }
+  @keyframes non { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
   @keyframes tourne { to { transform: rotate(360deg); } }
-  .ok { display: none; }
-  .ok.visible { display: block; }
-  .ok svg { display: block; margin-bottom: 16px; }
   a { color: var(--doux); font-size: 13px; display: inline-block; margin-top: 22px; }
   .champ { display: block; }
   .oeil { display: none; }
@@ -97,7 +112,7 @@
     }
     form { display: contents; }
     img { order: 0; width: 240px; height: auto; margin: min(150px, 16vh) auto min(72px, 8vh); }
-    h1, .ok { order: 1; }
+    h1 { order: 1; }
     h1 { font-size: 28px; font-weight: 500; letter-spacing: -.01em; margin-bottom: 20px; }
     label, input, .champ { order: 2; }
     label { color: #626273; margin-bottom: 8px; }
@@ -123,11 +138,6 @@
   <img src="/images/65c68ba94f399f9196cc2242_logo-light-mode.svg" alt="Four Seasons Properties">
   <h1>Login</h1>
   <div class="erreur" id="erreur" role="alert">Adresse ou mot de passe incorrect.</div>
-  <div class="ok" id="ok" role="status">
-    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#0c1836" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M7.5 12.5l3 3 6-6.5"></path></svg>
-    <h1>Vous êtes connecté</h1>
-    <p>Ouverture de la gestion…</p>
-  </div>
   <form method="post" action="/gestion/connexion" id="formulaire">
     <label for="email">Adresse e-mail</label>
     <input id="email" name="email" type="email" autocomplete="username" required autofocus>
@@ -136,10 +146,109 @@
       <input id="pass" name="pass" type="password" autocomplete="current-password" required>
       <button type="button" class="oeil" id="oeil" aria-label="Afficher le mot de passe" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7s-9-4.5-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
     </span>
-    <button type="submit" id="bouton"><span class="tourne" aria-hidden="true"></span><span id="libelle">Se connecter</span></button>
+    <button type="submit" id="bouton"><svg class="tourne" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle class="arc" cx="12" cy="12" r="10"></circle><path class="coche" d="M7.5 12.5l3 3 6-6.5"></path><path class="croix" d="M8.5 8.5l7 7"></path><path class="croix" d="M15.5 8.5l-7 7"></path></svg><span id="libelle">Se connecter</span></button>
   </form>
   <a href="/">Retour au site</a>
 </main>
+<script src="/gestion/motion-mini.js"></script>
+<script>
+  // Les bulles flottent avec Motion (motion.dev, l'ancien Framer Motion) :
+  // chacune part vers un point au hasard dans sa zone, en 4 à 7 secondes,
+  // grossit ou rétrécit un peu, et repart dès qu'elle arrive.
+  (function () {
+    var fond = document.querySelector(".fond");
+    if (!window.Motion || !fond || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (getComputedStyle(fond).display === "none") return; // téléphone : pas de bulles
+    fond.classList.add("motion");
+    var hasard = function (min, max) { return min + Math.random() * (max - min); };
+    var pose = function (p) { return "translate3d(" + p.x.toFixed(2) + "vw, " + p.y.toFixed(2) + "vh, 0) scale(" + p.s.toFixed(3) + ")"; };
+    Array.prototype.forEach.call(fond.children, function (bulle, n) {
+      var ici = { x: 0, y: 0, s: 1 };
+      bulle.style.transform = pose(ici);
+      var suite = function () {
+        var la = { x: hasard(-32, 32), y: hasard(-28, 28), s: hasard(.88, 1.14) };
+        var anim = Motion.animate(bulle, { transform: [pose(ici), pose(la)] }, { duration: hasard(4, 7), ease: "easeInOut" });
+        ici = la;
+        anim.finished.then(function () { bulle.style.transform = pose(ici); suite(); });
+      };
+      setTimeout(suite, n * 180);
+    });
+    // On attrape une bulle et on la lance (Julien, 17.12.2026). Elle file,
+    // ralentit, rebondit sur les bords de l'écran, puis revient sans se
+    // presser vers sa place. Le lancer passe par la propriété translate, qui
+    // s'ajoute au transform de Motion : la dérive continue dessous.
+    var bulles = Array.prototype.map.call(fond.children, function (b) { return { el: b, x: 0, y: 0, vx: 0, vy: 0 }; });
+    var prise = null; // { b, dx, dy, px, py, t }
+    var centre = function (b) { var r = b.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: r.width }; };
+    // La bulle sous le pointeur : son cœur coloré, pas son halo.
+    var sous = function (x, y) {
+      for (var n = bulles.length - 1; n >= 0; n--) {
+        var c = centre(bulles[n]);
+        if (Math.hypot(c.x - x, c.y - y) < c.t * .3) return bulles[n];
+      }
+      return null;
+    };
+    var dansCarte = function (e) { return e.target.closest && e.target.closest("main"); };
+    addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || dansCarte(e)) return;
+      var b = sous(e.clientX, e.clientY);
+      if (!b) return;
+      e.preventDefault();
+      prise = { b: b, dx: e.clientX - b.x, dy: e.clientY - b.y, px: e.clientX, py: e.clientY, t: performance.now() };
+      b.vx = b.vy = 0;
+      document.documentElement.style.cursor = "grabbing";
+      reveiller();
+    });
+    addEventListener("pointermove", function (e) {
+      if (prise) {
+        var t = performance.now(), dt = Math.max(t - prise.t, 1) / 16.7;
+        // La vitesse du geste, lissée, devient celle du lancer.
+        prise.b.vx = prise.b.vx * .5 + (e.clientX - prise.px) / dt * .5;
+        prise.b.vy = prise.b.vy * .5 + (e.clientY - prise.py) / dt * .5;
+        prise.px = e.clientX; prise.py = e.clientY; prise.t = t;
+        prise.b.x = e.clientX - prise.dx; prise.b.y = e.clientY - prise.dy;
+        return;
+      }
+      document.documentElement.style.cursor = !dansCarte(e) && sous(e.clientX, e.clientY) ? "grab" : "";
+    }, { passive: true });
+    var lacher = function () {
+      if (!prise) return;
+      if (performance.now() - prise.t > 80) prise.b.vx = prise.b.vy = 0; // tenue immobile : posée, pas lancée
+      prise = null;
+      document.documentElement.style.cursor = "";
+    };
+    addEventListener("pointerup", lacher);
+    addEventListener("pointercancel", lacher);
+    addEventListener("blur", lacher);
+    // La boucle ne tourne que le temps d'un lancer : au repos, aucune image
+    // n'est calculée et Motion seul fait dériver les bulles.
+    var active = false;
+    function reveiller() { if (!active) { active = true; requestAnimationFrame(image); } }
+    function image() {
+      var l = innerWidth, h = innerHeight, bouge = Boolean(prise);
+      bulles.forEach(function (b) {
+        if (!b.x && !b.y && !b.vx && !b.vy && (!prise || prise.b !== b)) return;
+        if (!prise || prise.b !== b) {
+          b.vx = (b.vx - b.x * .0006) * .975;
+          b.vy = (b.vy - b.y * .0006) * .975;
+          b.x += b.vx; b.y += b.vy;
+          var c = centre(b);
+          if ((c.x < 0 && b.vx < 0) || (c.x > l && b.vx > 0)) b.vx *= -.7;
+          if ((c.y < 0 && b.vy < 0) || (c.y > h && b.vy > 0)) b.vy *= -.7;
+          // Revenue à sa place : on la pose et on n'y touche plus.
+          if (Math.abs(b.x) < .5 && Math.abs(b.y) < .5 && Math.abs(b.vx) < .05 && Math.abs(b.vy) < .05) {
+            b.x = b.y = b.vx = b.vy = 0;
+            b.el.style.translate = "";
+            return;
+          }
+        }
+        bouge = true;
+        b.el.style.translate = b.x.toFixed(1) + "px " + b.y.toFixed(1) + "px";
+      });
+      if (bouge) requestAnimationFrame(image); else active = false;
+    }
+  })();
+</script>
 <script>
   // Les brouillons de la gestion (app/brouillons.js) de plus de 24 heures s'effacent ici aussi.
   try {
@@ -150,8 +259,8 @@
     });
   } catch (e) {}
   // Sans JavaScript, le formulaire poste et le serveur redirige. Avec, il
-  // poste en arrière-plan : « Connexion en cours », puis « Vous êtes
-  // connecté » avant d'ouvrir la gestion (demande de Julien, 12.11.2026).
+  // poste en arrière-plan : « Connexion en cours », puis la coche, et la
+  // carte s'étire vers la gestion (Julien, 12.11 et 17.12.2026).
   var erreur = document.getElementById("erreur");
   // L'œil du mot de passe (téléphone) : on vérifie ce qu'on a tapé.
   var oeil = document.getElementById("oeil"), pass = document.getElementById("pass");
@@ -176,25 +285,56 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (c) { return { s: r.status, c: c }; }); })
       .then(function (x) {
         if (x.s === 200 && x.c.ok) {
-          document.querySelector("main > h1").style.display = "none";
-          document.querySelector("main > a").style.display = "none";
-          formulaire.style.display = "none";
-          document.getElementById("ok").classList.add("visible");
-          location.href = x.c.suite || "/gestion/"; // sans attente (Greg, 16.11.2026)
+          bouton.classList.add("fait"); // la coche, « Connexion en cours… » reste
+          // La coche se trace en entier (cercle fermé à 0,5 s, coche à 0,8 s), puis on entre.
+          setTimeout(function () { entrer(x.c.suite || "/gestion/"); }, 1000);
           return;
         }
-        if (x.s !== 401) erreur.textContent = "La connexion n’a pas abouti. Réessayez.";
-        erreur.classList.add("visible");
-        bouton.disabled = false;
-        libelle.textContent = "Se connecter";
+        echec(x.s === 401 ? null : "La connexion n’a pas abouti. Réessayez.");
       })
-      .catch(function () {
-        erreur.textContent = "La connexion n’a pas abouti. Réessayez.";
-        erreur.classList.add("visible");
-        bouton.disabled = false;
-        libelle.textContent = "Se connecter";
-      });
+      .catch(function () { echec("La connexion n’a pas abouti. Réessayez."); });
   });
+  // L'entrée dans la gestion (Julien, 17.12.2026) : la coche finie, le contenu de la carte
+  // s'efface, les bulles s'en vont, et la carte blanche s'étire jusqu'au
+  // panneau blanc de la gestion, sur son fond bleu nuit (sur un écran de
+  // moins de 1100 px, la gestion est toute blanche : la carte prend l'écran).
+  // La gestion, prévenue par sessionStorage, fait apparaître son contenu.
+  function entrer(suite) {
+    var aller = function () {
+      try { sessionStorage.setItem("fsp-arrivee", "1"); } catch (e) {}
+      location.href = suite;
+    };
+    var carte = document.querySelector("main");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !carte.animate) return aller();
+    var large = innerWidth >= 1100, r = carte.getBoundingClientRect();
+    var cible = large
+      ? { top: 16, left: 250, width: innerWidth - 266, height: innerHeight - 32, rayon: 6 }
+      : { top: 0, left: 0, width: innerWidth, height: innerHeight, rayon: 0 };
+    document.body.style.transition = "background-color .6s ease";
+    document.body.style.background = large ? "#0c1836" : "#ffffff";
+    var fond = document.querySelector(".fond");
+    if (fond) fond.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
+    Array.prototype.forEach.call(carte.children, function (e) {
+      e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: 250, fill: "forwards" });
+    });
+    carte.style.cssText += ";position:fixed;margin:0;max-width:none;top:" + r.top + "px;left:" + r.left + "px;width:" + r.width + "px;height:" + r.height + "px";
+    carte.animate([
+      { top: r.top + "px", left: r.left + "px", width: r.width + "px", height: r.height + "px", borderRadius: getComputedStyle(carte).borderRadius },
+      { top: cible.top + "px", left: cible.left + "px", width: cible.width + "px", height: cible.height + "px", borderRadius: cible.rayon + "px" }
+    ], { duration: 650, delay: 150, easing: "cubic-bezier(.65, 0, .35, 1)", fill: "forwards" }).finished.then(aller, aller);
+  }
+  // Refusé : la roue se referme en croix, le bouton passe au rouge et hoche
+  // la tête, le message s'affiche ; une seconde plus tard, on peut réessayer.
+  function echec(texte) {
+    if (texte) erreur.textContent = texte;
+    erreur.classList.add("visible");
+    bouton.classList.add("rate");
+    libelle.textContent = "Se connecter";
+    setTimeout(function () {
+      bouton.classList.remove("rate");
+      bouton.disabled = false;
+    }, 1100);
+  }
 </script>
 </body>
 </html>

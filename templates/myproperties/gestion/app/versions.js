@@ -6,6 +6,15 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.14.1",
+    date: "17 décembre 2026",
+    changements: [
+      ["Amélioration", "À la connexion, les bulles bleues flottent librement, et vous pouvez les attraper et les lancer."],
+      ["Amélioration", "En appuyant sur « Se connecter », une roue tourne dans le bouton, puis une coche se trace et la carte s’ouvre sur votre gestion. Un mot de passe refusé fait passer le bouton au rouge, avec une croix."],
+      ["Amélioration", "La gestion s’ouvre plus vite : votre photo du menu est 120 fois plus légère, et le navigateur garde les fichiers de la gestion tant qu’ils ne changent pas."],
+    ],
+  },
+  {
     numero: "V2.14.0",
     date: "15 décembre 2026",
     changements: [
