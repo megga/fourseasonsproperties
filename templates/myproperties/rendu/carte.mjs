@@ -13,8 +13,8 @@
 //
 // Aucune dépendance : ce module tourne dans le worker comme dans les scripts Node.
 
-import { balise, longueur, nombre, normaliseSvg, ou, propre, resserre, strip, texte, vrai } from "./fiche.mjs";
-import { cherche, valeursDeTri } from "./tri.mjs";
+import { balise, echappe, longueur, nombre, normaliseSvg, ou, propre, resserre, strip, texte, vrai } from "./fiche.mjs";
+import { attributs, cherche, valeursDeTri } from "./tri.mjs";
 
 // Les mots des chiffres de la carte.
 const TEXTES = {
@@ -24,15 +24,17 @@ const TEXTES = {
 // Le repère d'un chiffre → la clé de ses détails (config/myproperties-objets.json).
 const CLES = { ch: "Chambres", sdb: "Salles de bains", hab: "Surface habitable", ter: "Surface du terrain", park: "Parkings" };
 
-// Les icônes telles que le script Python les écrit, mises à la forme de BeautifulSoup.
-const ICONES = Object.fromEntries(Object.entries({
+// Les icônes telles que le script Python les écrit.
+const ICONES_BRUTES = {
   ch: '<path d="M3 18V8m0 6h18v4M21 14v-2a3 3 0 00-3-3h-7v5M7.5 11.5a1.5 1.5 0 100-.01"/>',
   sdb: '<path d="M4 12h16v2a5 5 0 01-5 5H9a5 5 0 01-5-5v-2zM6 12V6a2 2 0 014 0M7 19l-1 2m11-2l1 2"/>',
   hab: '<path d="M4 11l8-6 8 6v8H4v-8zm6 8v-5h4v5"/>',
   ter: '<path d="M4 5h16v14H4zM4 9h4V5m12 10h-5v4"/>',
   park: '<path d="M5 16v3m14-3v3M4 16h16v-3l-2-5H6l-2 5z"/><circle cx="8" cy="13" r=".8"/><circle cx="16" cy="13" r=".8"/>',
   lieu: '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0113 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
-}).map(([k, v]) => [k, normaliseSvg(v)]));
+};
+// Les mêmes, à la forme de BeautifulSoup.
+const ICONES = Object.fromEntries(Object.entries(ICONES_BRUTES).map(([k, v]) => [k, normaliseSvg(v)]));
 const TRAIT = { fill: "none", stroke: "currentColor", "stroke-width": "1.3", "stroke-linecap": "round", "stroke-linejoin": "round" };
 
 function icone(nom) {
@@ -168,4 +170,38 @@ export function carte(annonce, langue, site, rang = 0, place = PREMIERES) {
 </div>
 </a>`;
   return resserre(sortie);
+}
+
+// icone() de Python, telle qu'il l'écrit.
+const iconeBrute = (nom) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" '
+  + `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES_BRUTES[nom]}</svg>`;
+
+/**
+ * La carte d'un bien telle que carte() de Python l'écrit, avant tout passage par BeautifulSoup, sans les blancs de
+ * ses bords (.strip()) : la forme que garde cadenas/cartes.json (cartes_cachees() de
+ * scripts/myproperties-site-marbella.py). Mêmes arguments que carte().
+ */
+export function carteBrute(annonce, langue, site, rang = 0, place = PREMIERES) {
+  const t = TEXTES[langue];
+  const en = langue === "en" ? anglais(annonce) : {};
+  const titre = ou(propre(en, "titre"), annonce.titre);
+  const prix = ou(propre(en, "prix"), annonce.prix);
+  const image = ou(propre(annonce, "carte"), annonce.photos[0][0]);
+  const prefixe = langue === "en" ? "/" : "";
+  const chiffres = site.chiffres.map((k) => {
+    const v = valeur(annonce, CLES[k], langue);
+    return vrai(v) ? `<li><span class="mb-ic">${iconeBrute(k)}</span><span class="mb-n"><b>${echappe(v)}</b><small>${t[k]}</small></span></li>` : "";
+  }).join("");
+  const chargement = place >= PREMIERES ? 'loading="lazy"' : (place === 0 ? 'fetchpriority="high"' : 'loading="eager"');
+  const ou_ = lieu(annonce, site);
+  const recherche = cherche(annonce.titre, propre(propre(annonce, "en") ?? {}, "titre"), ou_);
+  return strip(`
+<a class="mb-carte" href="property/${echappe(annonce.slug)}" ${attributs(annonce, rang)} data-cherche="${echappe(recherche)}">
+<div class="mb-visuel"><img src="${prefixe}images/${echappe(image)}" alt="${echappe(titre)}" ${chargement} decoding="async"/></div>
+<div class="mb-corps">
+<h2 class="mb-titre${longueur(titre) > 34 ? " mb-long" : ""}">${echappe(titre)}</h2>
+<div class="mb-ligne"><p class="mb-lieu">${iconeBrute("lieu")}<span>${echappe(ou_)}</span></p><p class="mb-prix">${echappe(prix)}</p></div>
+<ul class="mb-chiffres">${chiffres}</ul>
+</div>
+</a>`);
 }

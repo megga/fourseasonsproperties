@@ -194,6 +194,96 @@ pieges.forEach((p, i) => {
     rendu === attendues[i] && !rendu.includes(ANCIEN) && rendu.includes(`https://${domaine}/property/x`));
 });
 
+// ── Le taux, le plan du site, le manifeste, les cartes masquées (tâche 8) ──
+{
+  const { lireBce, attributsTaux: attributsDuTaux, flottant } = await import("../templates/myproperties/rendu/devises.mjs");
+  const { planDuSite, manifeste, cartesCachees, texteCartesCachees, jsonPython } = await import("../templates/myproperties/rendu/page.mjs");
+  const BCE = `<?xml version="1.0" encoding="UTF-8"?>
+<gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
+<Cube><Cube time='2026-12-16'><Cube currency='USD' rate='1.0512'/><Cube currency='JPY' rate='161.20'/><Cube currency='CHF' rate='0.9341'/></Cube></Cube>
+</gesmes:Envelope>`;
+  const t = lireBce(BCE);
+  cas("lireBce : les cours de l'USD et du CHF, et la date", t.USD === 1.0512 && t.CHF === 0.9341 && t.date === "2026-12-16");
+  const leve = (xml) => { try { lireBce(xml); return false; } catch { return true; } };
+  cas("lireBce : un XML sans CHF lève une erreur", leve(BCE.replace(/<Cube currency='CHF'[^>]*\/>/, "")));
+  cas("lireBce : un XML sans USD, sans date ou vide lève une erreur",
+    leve(BCE.replace("currency='USD'", "currency='GBP'")) && leve(BCE.replace(/time='[^']*'/, "")) && leve("") && leve(undefined));
+  cas("lireBce : un cours hors de 0,5 à 2 lève une erreur, comme Python le refuse", leve(BCE.replace("0.9341", "9.341")) && leve(BCE.replace("1.0512", "0.4")));
+  cas("attributsTaux : un site en EUR, ses trois attributs",
+    JSON.stringify(attributsDuTaux("EUR", { date: "2026-11-16", EUR: 0.9244, AED: 0.22854 }))
+      === JSON.stringify({ "data-devise": "EUR", "data-taux-chf": "0.9244", "data-taux-date": "16.11.2026" }));
+  cas("attributsTaux : un site en CHF, ou un taux sans la devise, rien",
+    Object.keys(attributsDuTaux("CHF", { date: "2026-11-16", EUR: 0.9 })).length === 0 && Object.keys(attributsDuTaux("AED", { date: "2026-11-16", EUR: 0.9, AED: 0 })).length === 0);
+  cas("flottant : str(float) de Python", flottant(0.22854) === "0.22854" && flottant(1) === "1" && flottant(0.00001) === "1e-05" && flottant(1e16) === "1e+16");
+
+  cas("jsonPython : les séparateurs et les caractères de Python, clés triées par point de code",
+    jsonPython({ b: [1, "é\"\n"], a: {}, "\uFB00": null, "\u{1D49C}": true }, true) === '{"a": {}, "b": [1, "é\\"\\n"], "\uFB00": null, "\u{1D49C}": true}');
+  cas("jsonPython : sans tri, l'ordre d'insertion", jsonPython({ fr: {}, en: { z: "a", a: "z" } }) === '{"fr": {}, "en": {"z": "a", "a": "z"}}');
+
+  const bien = (slug, autres = {}) => ({ slug, localite_slug: "geneve", photos: [[`${slug}.jpg`, ""]], ...autres });
+  const plan = planDuSite([bien("a"), bien("a-b"), bien("prive", { prive: true }), bien("sans", { photos: [] })], GENEVE);
+  const locs = [...plan.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+  cas("planDuSite : l'accueil puis les fiches rangées comme leurs fichiers (a-b.html avant a.html), dans les deux langues",
+    JSON.stringify(locs) === JSON.stringify(["https://fspgeneva.com/", "https://fspgeneva.com/en/", "https://fspgeneva.com/property/a-b",
+      "https://fspgeneva.com/en/property/a-b", "https://fspgeneva.com/property/a", "https://fspgeneva.com/en/property/a"]));
+  cas("planDuSite : ni mandat confidentiel, ni bien sans photo ; une ligne vide à la fin", !plan.includes("prive") && !plan.includes("/sans") && plan.endsWith("</urlset>\n"));
+  cas("planDuSite : un autre site ne garde que ses localités",
+    !planDuSite([bien("a"), bien("m", { localite_slug: "marbella" })], MARBELLA).includes("/property/a") && planDuSite([bien("m", { localite_slug: "marbella" })], MARBELLA).includes("https://fspmarbella.com/property/m"));
+
+  const resume = (slug, autres = {}) => ({ slug, photos: [[`${slug}-01.jpg`, ""]], fichiers: { photos: [`${slug}-01.jpg`, `${slug}-02.jpg`], videos: [], documents: [] }, ...autres });
+  const m = manifeste([
+    resume("b", { carte: "b-carte.jpg", fichiers: { photos: ["b-01.jpg"], videos: ["v.mp4", "https://x.test/v.mp4", "a/b.mp4", ""], documents: ["b-x-0001.pdf"] } }),
+    resume("a", { fichiers: { photos: ["a-01.jpg"], videos: ["v.mp4"], documents: [] } }),
+    resume("prive", { prive: true }),
+  ], [resume("masque"), resume("archivee", { archivee: true }), resume("sans", { photos: [] })]);
+  cas("manifeste : les cartes, l'image de carte parmi les photos, une vidéo partagée, ni lien ni chemin ni nom vide",
+    JSON.stringify(m.cartes) === JSON.stringify({ b: "b-carte.jpg", a: "a-01.jpg", masque: "masque-01.jpg" })
+      && JSON.stringify(m.photos["b-carte.jpg"]) === '["b"]' && JSON.stringify(m.videos) === '{"v.mp4":["a","b"]}'
+      && JSON.stringify(m.documents) === '{"b-x-0001.pdf":["b"]}');
+  cas("manifeste : ni mandat confidentiel, ni archivé, ni bien masqué sans photo",
+    !("prive" in m.cartes) && !("archivee" in m.cartes) && !("sans" in m.cartes));
+  cas("manifeste : jsonPython(…, true) range les clés", jsonPython(m, true).startsWith('{"cartes": {"a": "a-01.jpg", "b": "b-carte.jpg", "masque": "masque-01.jpg"}, "documents": '));
+
+  const masque = { ...PUBLIC_GE, slug: "masque-x", _recent: 4, titre: `L'été & "x"` };
+  const c = cartesCachees([masque, { ...masque, slug: "masque-prive", prive: true }], GENEVE);
+  cas("cartesCachees : une carte par langue, à la forme de Python (rang 1000, html.escape, chargement différé)",
+    Object.keys(c.fr).join() === "masque-x" && Object.keys(c.en).join() === "masque-x"
+      && c.fr["masque-x"].startsWith('<a class="mb-carte" href="property/masque-x" data-ordre="1000" ')
+      && c.fr["masque-x"].includes('alt="L&#x27;été &amp; &quot;x&quot;" loading="lazy" decoding="async"/>') && c.fr["masque-x"].endsWith("</a>"));
+  const leveTaux = (taux) => { try { attributsDuTaux("EUR", taux); return false; } catch { return true; } };
+  cas("attributsTaux : un taux sans date, ou à la date illisible, lève comme Python",
+    leveTaux({ EUR: 0.9 }) && leveTaux({ date: "2026-11", EUR: 0.9 }) && leveTaux({ date: 20261116, EUR: 0.9 }) && !leveTaux({ date: "2026-11-16", EUR: 0.9 }));
+
+  // remplace_chemins() passe sur le texte JSON de cartes.json : un nom suivi de \" n'y est pas renommé, un nom suivi
+  // d'une espace l'est. cartes_cachees() de Python puis remplace_chemins() de la mise en ligne, contre texteCartesCachees.
+  const RENOMME = "65c6430049c98f265932990f_favicon.svg";
+  const masqueChemin = { ...PUBLIC_GE, slug: "masque-chemin", carte: RENOMME, titre: `Vue images/${RENOMME} sur le lac`, _recent: 2 };
+  const pythonChemins = [
+    "import importlib.util, json, os, sys, tempfile",
+    "donnee = json.load(sys.stdin)",
+    "dossier = tempfile.mkdtemp()",
+    "sys.argv = [sys.argv[0], dossier, '--destination', 'suisse', '--hors-ligne']",
+    "def charge(nom, fichier):",
+    "    spec = importlib.util.spec_from_file_location(nom, fichier)",
+    "    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)",
+    "    return module",
+    "SITE = charge('site', SCRIPT)",
+    "SITE.objets = lambda: json.loads(json.dumps(donnee['objets']))",
+    "SITE.cartes_cachees()",
+    "MEL = charge('mel', MISE)",
+    "print(MEL.remplace_chemins(open(os.path.join(dossier, 'cadenas/cartes.json'), encoding='utf-8').read(), donnee['table']), end='')",
+  ].join("\n");
+  const attenduChemins = execFileSync(PYTHON, ["-c",
+    `SCRIPT = ${JSON.stringify(path.join(RACINE, "scripts", "myproperties-site-marbella.py"))}\nMISE = ${JSON.stringify(path.join(RACINE, "scripts", "myproperties-mise-en-ligne.py"))}\n${pythonChemins}`], {
+    encoding: "utf8", cwd: RACINE, env: { ...process.env, MAPBOX_TOKEN: "" },
+    input: JSON.stringify({ objets: { annonces: [], masquees: [masqueChemin] }, table: GENEVE.chemins }),
+  });
+  const renduChemins = texteCartesCachees([masqueChemin], GENEVE);
+  cas("texteCartesCachees : remplace_chemins sur le texte JSON, comme Python (src laissé, titre renommé)",
+    renduChemins === attenduChemins && renduChemins.includes(`images/${RENOMME}\\"`) && renduChemins.includes("Vue images/charte/favicon.svg sur"));
+  cas("cartesCachees : rien pour un site sans bien masqué", jsonPython(cartesCachees([], MARBELLA)) === '{"fr": {}, "en": {}}');
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 for (const e of echecs) console.log(`  ÉCHEC : ${e}`);
 if (echecs.length) process.exit(1);

@@ -17,10 +17,11 @@
 //
 // Aucune dépendance : ce module tourne dans le worker comme dans les scripts Node.
 
-import { BLANCS, balise, corps as corpsFiche, propre, resserre, texte, vrai } from "./fiche.mjs";
+import { BLANCS, balise, corps as corpsFiche, ou, propre, resserre, texte, vrai } from "./fiche.mjs";
 import { barre, transactionsDe, typesDe } from "./tri.mjs";
-import { carte, lieu, parPrix } from "./carte.mjs";
-import { tete } from "./tete.mjs";
+import { carte, carteBrute, lieu, parPrix } from "./carte.mjs";
+import { attributsTaux as attributsDuTaux, flottant } from "./devises.mjs";
+import { biensDuSite, tete } from "./tete.mjs";
 
 /** Le domaine que le gabarit écrit partout ; chaque site le remplace par le sien (ANCIEN de Python). */
 export const ANCIEN = "https://fourseasonsproperties.ch";
@@ -84,27 +85,12 @@ export function reecrire(page, site) {
 
 // ── Ce que l'habillage reçoit du site ─────────────────────────────
 
-// str(float) de Python : la forme la plus courte, en notation scientifique sous 1e-4 et dès 1e16, l'exposant sur
-// deux chiffres au moins. Un nombre entier s'écrit sans « .0 » (le JSON du taux l'écrit ainsi).
-function flottant(n) {
-  if (Number.isInteger(n) && Math.abs(n) < 1e16) return String(n);
-  const a = Math.abs(n);
-  if (a !== 0 && (a < 1e-4 || a >= 1e16)) {
-    return n.toExponential().replace(/e([+-])(\d)$/, "e$10$2");
-  }
-  return String(n);
-}
-
 /**
- * Les attributs de <html> d'un site en EUR ou en AED (attributs() de scripts/myproperties_devises.py), une espace
- * devant chacun ; rien pour un site en CHF.
+ * Les attributs de <html> d'un site en EUR ou en AED (attributs() de scripts/myproperties_devises.py, devises.mjs),
+ * une espace devant chacun ; rien pour un site en CHF.
  */
 export function attributsTaux(site) {
-  const devise = site.devise;
-  const taux = site.taux || {};
-  if (!["EUR", "AED"].includes(devise) || !vrai(propre(taux, devise))) return "";
-  const [a, m, j] = String(taux.date).split("-");
-  return ` data-devise=${guillemets(devise)} data-taux-chf=${guillemets(flottant(taux[devise]))} data-taux-date=${guillemets(`${j}.${m}.${a}`)}`;
+  return Object.entries(attributsDuTaux(site.devise, site.taux)).map(([k, v]) => ` ${k}=${guillemets(v)}`).join("");
 }
 
 const scriptDevise = (site) => (attributsTaux(site) ? '<script defer="" src="/js/myproperties-devise.js"></script>' : "");
@@ -273,4 +259,133 @@ export function marquesAccueil(biens, langue, site) {
 /** L'accueil d'un site, page entière, tel que le sert le site. */
 export function pageAccueil(habillage, biens, langue, site) {
   return reecrire(remplir(habillage, marquesAccueil(biens, langue, site)), site);
+}
+
+// ── Les fichiers que le site garde à côté de ses pages ────────────
+//
+// Le plan du site (sitemap.xml), le manifeste des accès (cadenas/biens.json) et les cartes des biens masqués
+// (cadenas/cartes.json), tels que scripts/myproperties-site-marbella.py les écrit : plan_du_site(), biens_par_photo()
+// et cartes_cachees(). Les réécritures de page (domaine, logos, versions) ne les touchent pas ; seule
+// remplace_chemins() de la mise en ligne passe sur eux.
+
+// Deux textes comparés comme Python les compare : point de code par point de code.
+function compareTextes(x, y) {
+  const a = [...x];
+  const b = [...y];
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const d = a[i].codePointAt(0) - b[i].codePointAt(0);
+    if (d) return d;
+  }
+  return a.length - b.length;
+}
+
+/**
+ * json.dumps(valeur, ensure_ascii=False[, sort_keys=True]) de Python : « , » et « : » suivis d'une espace, les
+ * caractères non ASCII tels quels, clés triées point de code par point de code si trier.
+ */
+export function jsonPython(valeur, trier = false) {
+  if (valeur === null || valeur === undefined) return "null";
+  if (typeof valeur === "string") return JSON.stringify(valeur);
+  if (typeof valeur === "boolean") return valeur ? "true" : "false";
+  if (typeof valeur === "number") {
+    if (!Number.isFinite(valeur)) throw new Error("jsonPython : nombre non fini");
+    return Number.isInteger(valeur) ? String(valeur) : flottant(valeur);
+  }
+  if (Array.isArray(valeur)) return `[${valeur.map((v) => jsonPython(v, trier)).join(", ")}]`;
+  const cles = Object.keys(valeur);
+  if (trier) cles.sort(compareTextes);
+  return `{${cles.map((k) => `${JSON.stringify(k)}: ${jsonPython(valeur[k], trier)}`).join(", ")}}`;
+}
+
+// escape() de xml.sax.saxutils : &, < et >.
+const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Le plan du site (sitemap.xml) : l'accueil, puis la fiche de chaque bien du site, chacune dans ses deux langues,
+ * rangées comme scripts/myproperties-hebergement.py range les pages (« property/<slug>.html », point de code par
+ * point de code), au domaine du site. Ni les mandats confidentiels (leur fiche répond 401), ni les biens sans fiche.
+ * biens : les annonces (ou leurs résumés) du site ; site : SiteRendu ({domaine, localites}).
+ */
+export function planDuSite(biens, site) {
+  const base = `https://${site.domaine}`;
+  const fiches = [...new Set(biensDuSite(biens, site).filter((a) => !vrai(propre(a, "prive"))).map((a) => `property/${a.slug}.html`))]
+    .sort(compareTextes);
+  const lignes = ['<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
+    '        xmlns:xhtml="http://www.w3.org/1999/xhtml">'];
+  for (const relatif of ["index.html", ...fiches]) {
+    const chemin = relatif === "index.html" ? "" : relatif.slice(0, -".html".length);
+    const fr = `${base}/${chemin}`;
+    const en = `${base}/en/${chemin}`;
+    for (const adresse of [fr, en]) {
+      lignes.push("  <url>", `    <loc>${xml(adresse)}</loc>`);
+      for (const [langue, cible] of [["fr", fr], ["en", en], ["x-default", fr]]) {
+        lignes.push(`    <xhtml:link rel="alternate" hreflang="${langue}" href="${xml(cible)}"/>`);
+      }
+      lignes.push("  </url>");
+    }
+  }
+  lignes.push("</urlset>");
+  return `${lignes.join("\n")}\n`;
+}
+
+// Un bien qui a une carte : des photos, ni mandat confidentiel, ni archivé.
+const avecCarte = (a) => vrai(ou(propre(a, "photos"), [])) && !vrai(propre(a, "prive")) && !vrai(propre(a, "archivee"));
+
+/**
+ * Le manifeste des accès (cadenas/biens.json, biens_par_photo() de Python) : pour chaque photo, vidéo et document
+ * rangé dans R2, les biens auxquels il appartient (slugs triés), et l'image de la carte de chaque bien. Les biens du
+ * site et ses biens masqués, ni mandats confidentiels ni archivés ; une vidéo ou un document qui est un lien ou un
+ * chemin n'y est pas. resumes, masquees : les résumés (resumeDe) des annonces et des biens masqués du site.
+ * Sérialisé par jsonPython(…, true), c'est le fichier de Python, à l'octet près.
+ */
+export function manifeste(resumes, masquees = []) {
+  const photos = new Map();
+  const videos = new Map();
+  const documents = new Map();
+  const cartes = {};
+  const ajoute = (table, nom, slug) => {
+    if (!table.has(nom)) table.set(nom, new Set());
+    table.get(nom).add(slug);
+  };
+  // Un nom de fichier rangé dans R2 : ni vide, ni chemin, ni adresse.
+  const fichier = (nom) => typeof nom === "string" && nom !== "" && !nom.includes("/") && !nom.startsWith("http");
+  const biens = [...resumes.filter((a) => vrai(ou(propre(a, "photos"), []))), ...masquees].filter(avecCarte);
+  for (const a of biens) {
+    const image = ou(propre(a, "carte"), a.photos[0][0]);
+    cartes[a.slug] = image;
+    const f = propre(a, "fichiers") ?? {};
+    for (const nom of [...(propre(f, "photos") ?? []), image]) ajoute(photos, nom, a.slug);
+    for (const nom of propre(f, "videos") ?? []) if (fichier(nom)) ajoute(videos, nom, a.slug);
+    for (const nom of propre(f, "documents") ?? []) if (fichier(nom)) ajoute(documents, nom, a.slug);
+  }
+  const triee = (table) => Object.fromEntries([...table].map(([nom, slugs]) => [nom, [...slugs].sort(compareTextes)]));
+  return { cartes, documents: triee(documents), photos: triee(photos), videos: triee(videos) };
+}
+
+/**
+ * Les cartes des biens masqués du site, par langue ({fr: {slug: carte}, en: {…}}), pour la session du cadenas,
+ * jamais dans une page (cartes_cachees() de Python) : la carte telle que Python l'écrit (carteBrute), rang 1000 et
+ * suivants. Le texte du fichier est celui de texteCartesCachees. masquees : les résumés des biens masqués du site, chacun avec son rang d'ajout _recent ; site :
+ * SiteRendu.
+ */
+export function cartesCachees(masquees, site) {
+  const localites = site.localites ?? null;
+  const biens = masquees.filter((a) => avecCarte(a) && (localites === null || localites.includes(a.localite_slug)));
+  const sortie = {};
+  for (const langue of ["fr", "en"]) {
+    sortie[langue] = {};
+    biens.forEach((a, i) => {
+      sortie[langue][a.slug] = carteBrute(a, langue, site, 1000 + i);
+    });
+  }
+  return sortie;
+}
+
+/**
+ * cadenas/cartes.json, à l'octet près : cartesCachees sérialisé comme Python, puis remplace_chemins() de la mise en
+ * ligne passé sur le texte JSON, comme elle le fait (un nom suivi de \" dans le JSON n'y est donc pas renommé).
+ */
+export function texteCartesCachees(masquees, site) {
+  return remplaceChemins(jsonPython(cartesCachees(masquees, site)), site.chemins);
 }

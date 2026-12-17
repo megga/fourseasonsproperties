@@ -551,6 +551,89 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   cas("les empreintes « ?v= » de la référence sont celles du gabarit",
     lues.every(([f, e]) => duModele[f] === e) && Object.keys(duModele).every((f) => lues.some(([g]) => g === f)));
 
+  // Le plan du site, le manifeste des accès et les cartes masquées (tâche 8) : pour chaque site, sitemap.xml,
+  // cadenas/biens.json et cadenas/cartes.json de la référence sont, à l'octet près, ceux que rendent planDuSite,
+  // manifeste et cartesCachees depuis les résumés (resumeDe) des annonces et des biens masqués du site, sérialisés
+  // comme Python (jsonPython).
+  const { planDuSite, manifeste, cartesCachees, texteCartesCachees, jsonPython } = await import("../templates/myproperties/rendu/page.mjs");
+  for (const site of SITES) {
+    const sr = rendus[site];
+    const resumes = annoncesDuSite(site, objets.annonces).map(resumeDe);
+    const masquees = annoncesDuSite(site, objets.masquees || []).map((a) => ({ ...resumeDe(a), _recent: recents.get(a.slug) }));
+    cas(`${site} : sitemap.xml, à l'octet près`, comparer(site, "sitemap.xml", planDuSite(resumes, sr)));
+    cas(`${site} : cadenas/biens.json, à l'octet près`, comparer(site, "cadenas/biens.json", jsonPython(manifeste(resumes, masquees), true)));
+    const cachees = cartesCachees(masquees, sr);
+    cas(`${site} : cadenas/cartes.json, à l'octet près`, comparer(site, "cadenas/cartes.json", texteCartesCachees(masquees, sr)));
+    console.log(`${site} : plan du site, manifeste et ${Object.keys(cachees.fr).length} cartes masquées comparés`);
+  }
+
+  // Les cas piégés que la donnée n'a pas : biens_par_photo() et cartes_cachees() de Python sur une donnée faite pour
+  // eux (objets() remplacée, &, <, ", ', ’ dans les textes et les noms, liens et chemins parmi les vidéos et les
+  // documents, une vidéo partagée, un nom vide, des noms hors du plan de base pour le tri, mandat confidentiel,
+  // archivé, sans photo, bien d'un autre site), contre manifeste et cartesCachees.
+  const PIEGE_MASQUE = {
+    slug: "piege-masque", titre: `Masqué & <caché> "c" l’été 'x', un titre bien trop long`, prix: `CHF 2’000’000 & "plus"`, transaction: "vente",
+    categorie_slug: "villas", localite: "Cologny", localite_slug: "cologny", carte: `masque "1" & 'x'.jpg`,
+    photos: [["masque-01.jpg", "a"], ["masque-02.jpg", "b"], ["masque-01.jpg", "c"]],
+    details: [["Chambres", "4 chambres et un bureau"], ["Surface habitable", "1’046 m²"], ["Quartier", `Q <1> & "2"`]],
+    cles: ["900 m²", "5", "3", "2 places"], ajoutee: "2026-12-01", _recent: 3,
+    videos: [["partagee.mp4", ""], ["https://exemple.test/v.mp4", ""], ["a/b.mp4", ""], ["", ""]],
+    documents: [["piege-masque-plan-abcd.pdf", "Plan"], ["http://exemple.test/d.pdf", ""]],
+    en: { titre: "Hidden & <secret>", prix: "CHF 2,000,000", details: ["4", "", ""], cles: ["", "", "", ""] },
+  };
+  const PIEGE_MASQUE_2 = { ...PIEGE_MASQUE, slug: "piege-masque-2", carte: undefined, photos: [["\u{1D49C}.jpg", ""], ["ﬀ.jpg", ""], ["été.jpg", ""]],
+    transaction: "location", prix: "Prix sur demande", details: [["Quartier", ""]], videos: [], documents: [], en: { titre: "" }, _recent: 0 };
+  delete PIEGE_MASQUE_2.carte;
+  const PIEGE_ANNONCE = { ...PIEGE_MASQUE, slug: "piege-annonce", carte: undefined, photos: [["annonce-01.jpg", ""], ["masque-01.jpg", ""]],
+    videos: [["partagee.mp4", ""], ["annonce.mp4", ""]], documents: [["piege-annonce-x-0001.pdf", ""], ["a/b.pdf", ""]] };
+  delete PIEGE_ANNONCE.carte;
+  const autres = (base, n) => [
+    { ...base, slug: `prive-${n}`, prive: true },
+    { ...base, slug: `archivee-${n}`, archivee: true },
+    { ...base, slug: `sans-photo-${n}`, photos: [] },
+  ];
+  const donneesPiegees = {
+    suisse: { annonces: [PIEGE_ANNONCE, ...autres(PIEGE_ANNONCE, "a"), { ...PIEGE_ANNONCE, slug: "marbella-ailleurs", localite_slug: "marbella" }],
+      masquees: [{ ...PIEGE_MASQUE, slug: "prive-avant", prive: true }, PIEGE_MASQUE, ...autres(PIEGE_MASQUE, "m"), PIEGE_MASQUE_2, { ...PIEGE_MASQUE, slug: "dubai-ailleurs", localite_slug: "dubai" }] },
+    dubai: { annonces: [{ ...PIEGE_ANNONCE, localite_slug: "dubai" }, { ...PIEGE_ANNONCE, slug: "dubai-prive", localite_slug: "dubai", prive: true }],
+      masquees: [{ ...PIEGE_MASQUE_2, localite_slug: "dubai" }, { ...PIEGE_MASQUE, localite_slug: "dubai" }, { ...PIEGE_MASQUE, slug: "suisse-ailleurs" }] },
+  };
+  const pythonFichiers = [
+    "import importlib.util, json, os, sys, tempfile",
+    "sorties = {}",
+    "for destination, donnee in json.load(sys.stdin).items():",
+    "    dossier = tempfile.mkdtemp()",
+    "    sys.argv = [sys.argv[0], dossier, '--destination', destination, '--hors-ligne']",
+    "    spec = importlib.util.spec_from_file_location('site_' + destination, SCRIPT)",
+    "    SITE = importlib.util.module_from_spec(spec); spec.loader.exec_module(SITE)",
+    "    SITE.objets = lambda donnee=donnee: json.loads(json.dumps(donnee))",
+    "    SITE.cartes_cachees(); SITE.biens_par_photo()",
+    "    lire = lambda r: open(os.path.join(dossier, r), encoding='utf-8').read()",
+    "    sorties[destination] = {'cartes': lire('cadenas/cartes.json'), 'biens': lire('cadenas/biens.json')}",
+    "print(json.dumps(sorties, ensure_ascii=False))",
+  ].join("\n");
+  const fichiersPieges = JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", `SCRIPT = ${JSON.stringify(path.join(RACINE, "scripts", "myproperties-site-marbella.py"))}\n${pythonFichiers}`], {
+    encoding: "utf8", cwd: RACINE, env: { ...process.env, MAPBOX_TOKEN: "" }, input: JSON.stringify(donneesPiegees),
+  }));
+  for (const [destination, site] of [["suisse", "geneve"], ["dubai", "dubai"]]) {
+    const d = donneesPiegees[destination];
+    const resumes = annoncesDuSite(site, d.annonces).map(resumeDe);
+    const masquees = annoncesDuSite(site, d.masquees).map(resumeDe);
+    const biens = jsonPython(manifeste(resumes, masquees), true);
+    const cachees = texteCartesCachees(masquees, rendus[site]);
+    const attendu = fichiersPieges[destination];
+    for (const [nom, rendu, ref] of [["biens.json", biens, attendu.biens], ["cartes.json", cachees, attendu.cartes]]) {
+      if (rendu !== ref) {
+        let j = 0;
+        while (j < rendu.length && rendu[j] === ref[j]) j++;
+        console.error(`  écart ${nom} piégé (${site}) au caractère ${j}`);
+        console.error(`    Python : ${ref.slice(Math.max(0, j - 100), j + 100)}`);
+        console.error(`    rendu  : ${rendu.slice(Math.max(0, j - 100), j + 100)}`);
+      }
+      cas(`${nom} piégé (${site}) : identique à Python`, rendu === ref);
+    }
+  }
+
   console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
   for (const e of echecs) console.log(`  ÉCHEC : ${e}`);
   if (echecs.length) process.exit(1);
