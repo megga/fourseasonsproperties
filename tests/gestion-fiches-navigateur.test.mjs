@@ -287,6 +287,7 @@ try {
     && (await page.getAttribute('#fp-ruban [data-v="titre"]', "aria-pressed")) === "true");
   cas("le curseur reste dans le texte", await page.evaluate(() => document.activeElement.id === "fp-hote"));
   cas("« Mise en page… » pendant la composition", /Mise en page/.test(await page.textContent(".fp-statut-place")));
+  cas("« N pages » reste visible pendant la composition", await page.evaluate(() => { const n = document.querySelector(".fp-pages-tete .fp-nbp"), st = document.querySelector(".fp-pages-tete .fp-statut"); if (!n || !st || getComputedStyle(n).visibility !== "visible" || !/^\d+ pages?$/.test(n.textContent.trim())) return false; const a = n.getBoundingClientRect(), b = st.getBoundingClientRect(); return a.right <= b.left || b.bottom <= a.top || a.bottom <= b.top; }));
   await page.click('#fp-ruban [data-v="puce"]');
   cas("Puces : il devient une puce", (await bloc(P2))?.k === "puce" && await page.locator("#fp-hote .fp-x-puce").count() >= 1);
   await page.click('#fp-ruban [data-v="titre"]');

@@ -1640,7 +1640,7 @@
       <button type="button" class="btn btn-blanc" id="fp-pdf-bouton" data-a="fp-pdf" aria-expanded="${!!ed.pdf}"${ok ? "" : " disabled"}>Télécharger</button>
       <button type="button" class="btn" data-a="fp-enregistrer"${desactiveEnr(ed) ? " disabled" : ""}>Enregistrer</button></div>
       <div class="fp-corps"><div class="fp-scene">
-        <div class="fp-pages-tete"><div class="fp-pages-g">${etatDoc(ed)}</div>${ok ? ruban(ed) : ""}<div class="fp-pages-d">${statut(ed)}${ok ? `<span class="fp-nbp">${nbPagesTexte(n)}</span>` : ""}
+        <div class="fp-pages-tete"><div class="fp-pages-g">${etatDoc(ed)}${statut(ed)}</div>${ok ? ruban(ed) : ""}<div class="fp-pages-d">${ok ? `<span class="fp-nbp">${nbPagesTexte(n)}</span>` : ""}
           <div class="choix-groupe petit" role="group" aria-label="Version">${[["marque", "Avec coordonnées"], ["anonyme", "Anonyme"]].map(([v, l]) => `<button type="button" data-a="fp-version" data-v="${v}" aria-pressed="${ed.version === v}">${l}</button>`).join("")}</div></div></div>
         <div class="fp-defile" id="fp-defile" data-defile>${scene(ed)}</div>
       </div>${ok ? panneau(ed) : '<aside class="fp-insp"></aside>'}</div>${ed.pdf ? panneauPdf(ed) : ""}${visionneuse()}</div>`;

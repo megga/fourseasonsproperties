@@ -83,17 +83,18 @@
 .fp-corps{flex:1;min-height:0;display:flex;position:relative}
 .fp-scene{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--brume)}
 /* La ligne au-dessus des pages, sur une ligne : Titre, Texte, Puces au milieu (au-dessus de la page dès que les côtés
-   le permettent, comme le ruban de la maquette), le nombre de pages puis Brouillon à gauche, la version à droite.
-   « Mise en page… » prend la place du nombre de pages le temps de la composition : rien ne bouge quand il paraît. */
-.fp-pages-tete{--fp-tx:var(--e3);--fp-gx:var(--e2);--fp-compte:96px;position:relative;flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:var(--e1) var(--fp-gx);padding:var(--e2) var(--fp-tx) 12px}
+   le permettent, comme le ruban de la maquette), le nombre de pages, Brouillon puis « Mise en page… » à gauche, la
+   version à droite. « Mise en page… » a sa place même absent : rien ne bouge quand il paraît. */
+.fp-pages-tete{--fp-tx:var(--e3);--fp-gx:var(--e2);--fp-compte:64px;position:relative;flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:var(--e1) var(--fp-gx);padding:var(--e2) var(--fp-tx) 12px}
 .fp-pages-g{flex:1 1 0;min-width:max-content;display:flex;align-items:center}
 /* La place du nombre de pages, posé par-dessus, et un peu d'air avant la version : des blocs vides plutôt que des
    paddings, pour que les deux côtés partent de zéro et que le ruban reste au milieu. */
 .fp-pages-g::before{content:"";flex:none;width:calc(var(--fp-compte) + 12px)}
 .fp-pages-d{flex:1 1 0;min-width:max-content;display:flex;align-items:center;justify-content:flex-end}
 .fp-pages-d::before{content:"";flex:none;width:var(--e1)}
-.fp-pages-tete .fp-statut-place,.fp-pages-tete .fp-nbp{position:absolute;left:var(--fp-tx);top:var(--e2);height:36px;display:inline-flex;align-items:center;min-width:0}
-.fp-pages-tete:has(.fp-statut) .fp-nbp{visibility:hidden}
+.fp-pages-tete .fp-nbp{position:absolute;left:var(--fp-tx);top:var(--e2);height:36px;display:inline-flex;align-items:center;min-width:0}
+.fp-pages-tete .fp-statut-place{min-width:98px}
+.fp-pages-tete :where(.fp-etat-doc:not(:empty) + .fp-statut-place){margin-left:12px}
 /* Titre, Texte, Puces : la forme des paragraphes où est le curseur. */
 .fp-ruban{flex:none;display:flex}
 .fp-ruban button[disabled]{opacity:.4;cursor:default}
@@ -404,13 +405,23 @@
   .fp-ile-barre{padding:calc(3px * var(--fp-inv,1))}
   .fp-ile-barre button{width:calc(34px * var(--fp-inv,1))}
 }
-/* Trop étroit pour une ligne (sous 1240 px ; sous 1360 px avec Brouillon) : Titre, Texte, Puces passent dessous, au
-   milieu, juste au-dessus de la page. */
-@media (min-width:1100px) and (max-width:1239px){
+/* Trop étroit pour une ligne (sous 1330 px ; 1360 avec l'étoile d'Alix, 1410 avec Brouillon, 1460 avec les deux) :
+   Titre, Texte, Puces passent dessous, au milieu, juste au-dessus de la page, et « Mise en page… » à gauche d'eux. */
+@media (min-width:1100px) and (max-width:1329px){
   .fp-pages-tete .fp-ruban{order:3;flex:1 0 100%;justify-content:center}
+  .fp-pages-tete .fp-statut-place{position:absolute;left:var(--fp-tx);top:calc(var(--e2) + 36px + var(--e1));height:36px;align-items:center;min-width:0;margin:0}
 }
 @media (min-width:1100px) and (max-width:1359px){
+  .fp-pages-tete:has(.fp-alix) .fp-ruban{order:3;flex:1 0 100%;justify-content:center}
+  .fp-pages-tete:has(.fp-alix) .fp-statut-place{position:absolute;left:var(--fp-tx);top:calc(var(--e2) + 36px + var(--e1));height:36px;align-items:center;min-width:0;margin:0}
+}
+@media (min-width:1100px) and (max-width:1409px){
   .fp-pages-tete:has(.fp-brouillon) .fp-ruban{order:3;flex:1 0 100%;justify-content:center}
+  .fp-pages-tete:has(.fp-brouillon) .fp-statut-place{position:absolute;left:var(--fp-tx);top:calc(var(--e2) + 36px + var(--e1));height:36px;align-items:center;min-width:0;margin:0}
+}
+@media (min-width:1100px) and (max-width:1459px){
+  .fp-pages-tete:has(.fp-alix):has(.fp-brouillon) .fp-ruban{order:3;flex:1 0 100%;justify-content:center}
+  .fp-pages-tete:has(.fp-alix):has(.fp-brouillon) .fp-statut-place{position:absolute;left:var(--fp-tx);top:calc(var(--e2) + 36px + var(--e1));height:36px;align-items:center;min-width:0;margin:0}
 }
 
 /* ─── L'iPhone (et la tablette) : sous 1100 px, comme le reste de la gestion ─── */
