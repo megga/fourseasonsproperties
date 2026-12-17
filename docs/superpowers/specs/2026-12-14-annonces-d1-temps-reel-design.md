@@ -1,5 +1,7 @@
 # Les annonces dans D1, les sites à jour en une seconde
 
+> Remplacé le 17.12.2026 par `2026-12-17-tout-cloudflare-multi-client-design.md` : Julien passe à la voie A (tout fabriqué par le worker) et prépare d'autres clients. Les sections 1 et 2 y sont reprises ; les sections 3 à 5 tombent.
+
 Design du 14.12.2026, voie B retenue par Julien le même jour. Corrigé le 17.12.2026 : l'export vers Git est espacé, pour que les gestes de Grégory ne relancent plus GitHub Actions un par un (section 3), et les photos sont corrigées à la volée comme les champs (section 4 bis).
 
 ## Pourquoi
