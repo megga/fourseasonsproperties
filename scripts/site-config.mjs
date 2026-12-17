@@ -28,6 +28,10 @@ const CHAMPS_CLIENT = ["cle", "nom", "depot", "courriel_gestion", "gestion.hote"
 const CHAMPS_SITE = ["cle", "nom", "projet", "domaine", "anciens_domaines", "public", "gestion", "porte", "mapbox", "devise", "localites", "lieu",
   "chiffres", "accroche", "carte_quartier", "phrase", "titre.fr", "titre.en", "h1.fr", "h1.en", "bienvenue", "apercu_source", "logo", "ville"];
 const NULLS_PERMIS = new Set(["localites", "bienvenue"]);
+// Un nom d'hôte (sans protocole ni chemin), un nom de fichier (sans dossier), un identifiant de mesure d'audience.
+const HOTE = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+const FICHIER = /^[a-z0-9][a-z0-9._-]*\.[a-z0-9]+$/i;
+const MESURE = /^G-[A-Z0-9]{4,20}$/;
 
 /** Le fichier du client, lu tel quel. */
 export function lireClient(cle) {
@@ -56,7 +60,27 @@ export function valider(client) {
       if (!a || typeof a.domaine !== "string") manque.push(`sites[${i}].anciens_domaines[${j}].domaine`);
       if (![301, 302].includes(a?.renvoi)) manque.push(`sites[${i}].anciens_domaines[${j}].renvoi`);
     });
+    // Les champs facultatifs : absents ou null, sinon de la bonne forme.
+    const facultatif = (champ, bon) => {
+      const v = site?.[champ];
+      if (v !== undefined && v !== null && !bon(v)) manque.push(`sites[${i}].${champ}`);
+    };
+    facultatif("ancien_domaine", (v) => typeof v === "string" && HOTE.test(v));
+    facultatif("pages_dev", (v) => typeof v === "string" && HOTE.test(v) && v.endsWith(".pages.dev"));
+    facultatif("fond_porte", (v) => (typeof v === "string" ? FICHIER.test(v)
+      : typeof v === "object" && !Array.isArray(v) && FICHIER.test(String(v.video)) && FICHIER.test(String(v.video_mobile))));
   });
+  if (client?.mesure_audience !== undefined && client.mesure_audience !== null && !MESURE.test(String(client.mesure_audience))) manque.push("mesure_audience");
+  // Deux sites ne partagent ni clé, ni projet, ni domaine.
+  for (const champ of ["cle", "projet", "domaine"]) {
+    const vus = new Set();
+    sites.forEach((site, i) => {
+      const v = site?.[champ];
+      if (v === undefined || v === null) return;
+      if (vus.has(v)) manque.push(`sites[${i}].${champ} : doublon`);
+      vus.add(v);
+    });
+  }
   return manque;
 }
 

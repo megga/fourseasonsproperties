@@ -1,0 +1,9 @@
+/* Les couleurs du client d'exemple : les variables de css/myproperties-marbella.css, en teintes neutres.
+   Aucune page ne charge encore ce fichier (docs/nouveau-client.md, limites). */
+.mb-barre, .mb-tri, .mb-page, .mb-pied {
+  --mb-encre: #1f2933;
+  --mb-bleu: #5b7083;
+  --mb-texte: #4b5563;
+  --mb-discret: #6b7280;
+  --mb-brume: #e5e7eb;
+}
