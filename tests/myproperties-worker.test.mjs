@@ -824,6 +824,11 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
   vrai("…ni sous /property/x.html", enHtml.status === 404 && !(await enHtml.text()).includes("vieux"));
   const barre = await site("/property/bien-supprime/", { RENDU: "d1", assets: { "/property/bien-supprime.html": "vieux" } });
   vrai("…ni sous /property/x/, renvoyée à son adresse", barre.status === 308 && barre.headers.get("Location") === "/property/bien-supprime");
+  // Les deux en-têtes que Pages posait sur ses fichiers et sur son 404.
+  const deuxEntetes = (r) => r.headers.get("X-Content-Type-Options") === "nosniff" && r.headers.get("Referrer-Policy") === "strict-origin-when-cross-origin";
+  const absente = await site("/property/bien-supprime", { RENDU: "d1" });
+  vrai("le 404 d'une fiche absente de D1 et le renvoi de /property/x/ portent nosniff et Referrer-Policy",
+    absente.status === 404 && deuxEntetes(absente) && deuxEntetes(barre));
   const fiche = await site("/property/" + S, { RENDU: "d1" });
   vrai("RENDU=d1 : la fiche vient de D1, derrière la porte du site", fiche.status === 200 && canonique(await fiche.text(), S) && fiche.headers.get("ETag")?.startsWith('"d'));
   const ficheHtml = await site(`/property/${S}.html`, { RENDU: "d1", assets: { [`/property/${S}.html`]: "vieux" } });
@@ -953,29 +958,64 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
   vrai("…une fiche avec sa copie aussi, sans la copie", avecCopie.status === 503 && (await avecCopie.text()) === "" && avecCopie.headers.get("Cache-Control") === "no-store");
   vrai("…un mandat du bloc garde sa porte", (await site(FICHE, { ...enPanne(), w: vide })).status !== 200);
 
-  // I1 : un bien privé ouvert, puis masqué ou supprimé dans D1 (liste relue), puis D1 en panne.
+  // I1 : un bien privé ouvert, puis masqué ou supprimé dans D1 (liste relue), puis D1 en panne. Masqué, il reste dans
+  // la liste pour ses fichiers ; sa fiche n'a plus de porte, et le rendu ne la fabrique pas.
   const masquePrive = await d1Apres((d) => { passeEnPrive(S)(d); masque(S)(d); });
-  vrai("I1 : S masqué dans D1 reste dans la liste, sa porte d'abord", (await site("/property/" + S, masquePrive)).status === 401);
-  vrai("…puis D1 en panne : ni sa fiche ni ses fichiers en 200", await tousEn401(workerRendu)
+  // Une autre version que celle des bases d'essai précédentes (voir sansS) : le cache du rendu ne ressert pas leur fiche.
+  await masquePrive.db.prepare("UPDATE etat SET valeur = valeur + 200 WHERE cle = 'version'").run();
+  const fichiersEn401 = async (opts) => {
+    for (const c of lienDe(S).slice(1)) if ((await site(c, opts)).status !== 401) return false;
+    return true;
+  };
+  vrai("I1 : S masqué dans D1 reste dans la liste : sa fiche rend 404, ses fichiers gardent sa porte",
+    (await site("/property/" + S, masquePrive)).status === 404 && await fichiersEn401(masquePrive));
+  vrai("…puis D1 en panne : ni sa fiche ni ses fichiers en 200", await fichiersEn401(enPanne())
     && (await site("/property/" + S, { ...enPanne(), cookie: COOKIE_SITE })).status !== 200);
-  // Un mandat hors marché masqué pour tous (acces/caches.json dans R2, que lit lireCaches) : sa fiche rend 404, comme en
-  // statique, cookie du bien ou non ; ses photos, ses documents et ses vidéos gardent sa porte.
+  // Un isolat neuf relit la liste dans le cache, marque comprise : les fichiers de S gardent sa porte, sa fiche va au
+  // rendu, qui n'a ni D1 ni copie (503).
+  const neufMasque = await isolatNeuf();
+  vrai("…un isolat neuf reprend la liste du cache avec la marque", await fichiersEn401({ ...enPanne(), w: neufMasque })
+    && (await site("/property/" + S, { ...enPanne(), w: neufMasque })).status === 503);
+  // Masqué ou archivé dans D1, un mandat hors marché n'a plus de fiche (404), sans acces/caches.json dans R2 comme avec
+  // un R2 qui lève : la liste de D1 en décide seule. Ses photos, ses documents et ses vidéos gardent sa porte.
   {
     const { oublierCaches } = await import(pathToFileURL(path.join(dossierRendu, "gestion", "cadenas.mjs")));
-    const PHOTOS = { get: async (cle) => (cle === "acces/caches.json" ? { body: new TextEncoder().encode(JSON.stringify({ slugs: [S, BIEN_ESSAI.slug] })) } : null) };
-    const masqueR2 = { ...masquePrive, variables: { PHOTOS, MYPROPERTIES_OFFMARKET_ESSAI: MOT_DE_PASSE } };
-    oublierCaches();
+    const R2_EN_PANNE = { get: async () => { throw new Error("R2 en panne"); } };
+    const archivePrive = await d1Apres((d) => { passeEnPrive(S)(d); masque(S)(d); d.masquees.find((a) => a.slug === S).archivee = true; });
+    await archivePrive.db.prepare("UPDATE etat SET valeur = valeur + 300 WHERE cle = 'version'").run();
     const statuts = [];
-    for (const [chemin, duBien] of [[`/property/${S}`, cookiePrive], [`/en/property/${S}`, cookiePrive], [FICHE, cookie], [FICHE_EN, cookie]]) {
-      for (const biscuits of [COOKIE_SITE, `${COOKIE_SITE}; ${duBien}`]) {
-        for (const RENDU of ["d1", undefined]) statuts.push((await site(chemin, { ...masqueR2, RENDU, cookie: biscuits })).status);
+    for (const opts of [masquePrive, archivePrive]) {
+      for (const variables of [{}, { PHOTOS: R2_EN_PANNE }]) {
+        for (const chemin of [`/property/${S}`, `/en/property/${S}`]) {
+          for (const biscuits of [COOKIE_SITE, `${COOKIE_SITE}; ${cookiePrive}`]) {
+            oublierCaches();
+            statuts.push((await site(chemin, { ...opts, variables, cookie: biscuits })).status);
+          }
+        }
       }
     }
-    vrai("masqué pour tous, un mandat hors marché n'a plus de fiche : 404, en anglais aussi, avec RENDU=d1 comme sans, cookie du bien ou non",
+    vrai("masqué ou archivé dans D1, un mandat hors marché n'a plus de fiche : 404, en anglais aussi, sans caches.json ou R2 en panne, cookie du bien ou non",
       statuts.every((s) => s === 404), `(${statuts.join(", ")})`);
-    const fichiers = [];
-    for (const c of lienDe(S).slice(1)) fichiers.push((await site(c, masqueR2)).status);
-    vrai("…ses photos, ses documents et ses vidéos gardent sa porte", fichiers.every((s) => s === 401), `(${fichiers.join(", ")})`);
+    // Sans aucun cookie, à Genève : la porte du site, la même que pour un slug qui n'existe pas.
+    const INCONNU = "bien-qui-n-existe-pas";
+    const commeInconnu = [];
+    for (const opts of [masquePrive, archivePrive]) {
+      const [r, t] = [await site(`/property/${S}`, { ...opts, cookie: "" }), await site(`/property/${INCONNU}`, { ...opts, cookie: "" })];
+      const memePage = (await r.text()).replaceAll(S, INCONNU) === (await t.text());
+      commeInconnu.push(`${r.status}/${t.status}${memePage ? "" : " autre page"}`);
+    }
+    vrai("…sans aucun cookie, sa fiche répond comme celle d'un slug qui n'existe pas",
+      commeInconnu.every((v) => v === "401/401"), `(${commeInconnu.join(", ")})`);
+    // Son mot de passe envoyé vers sa fiche : aucun cookie de bien.
+    const poses = [];
+    for (const opts of [masquePrive, archivePrive]) {
+      const e = { ...environnement({ ...PRIVE, MYPROPERTIES_ACCES: MOT_DE_PASSE_SITE }), RENDU: "d1", ANNONCES: opts.db };
+      const r = await workerRendu.fetch(connexion({ pass: "mot-prive", path: "/property/" + S }), e);
+      poses.push(`${r.status} ${r.headers.get("Set-Cookie") || "sans cookie"}`);
+    }
+    vrai("…son mot de passe ne pose aucun cookie de bien", poses.every((p) => !/mp_(bien|offmarket)_/.test(p)), `(${poses.join(", ")})`);
+    vrai("…ses photos, ses documents et ses vidéos gardent sa porte, masqué ou archivé, R2 en panne aussi",
+      await fichiersEn401(masquePrive) && await fichiersEn401(archivePrive) && await fichiersEn401({ ...archivePrive, variables: { PHOTOS: R2_EN_PANNE } }));
     oublierCaches();
   }
   const sansS = await d1Apres((d) => { d.annonces = d.annonces.filter((a) => a.slug !== S); });
