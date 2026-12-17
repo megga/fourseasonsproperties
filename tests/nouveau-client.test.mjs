@@ -96,6 +96,10 @@ cas("les réglages facultatifs à part des secrets", ["GESTION_DEPOT", "GESTION_
   && /Réglages facultatifs :\n(  .+\n)*    GESTION_DEPOT/.test(sortie) && sortie.indexOf("Réglages facultatifs") > sortie.lastIndexOf("GESTION_SECRET"));
 cas("SOCLE_CLIENT : demandé sans alix.socle_client, facultatif avec", secretsDe(exemple).includes("SOCLE_CLIENT") && !facultatifsDe(exemple).includes("SOCLE_CLIENT")
   && facultatifsDe(fsp).includes("SOCLE_CLIENT") && !secretsDe(fsp).includes("SOCLE_CLIENT"));
+// Le jeton du fichier des annonces (tâche 15) : facultatif, sur le projet de la gestion seulement.
+cas("GESTION_JETON : un réglage facultatif, jamais un secret requis", facultatifsDe(fsp).includes("GESTION_JETON") && !secretsDe(fsp).includes("GESTION_JETON")
+  && facultatifsDe(exemple).includes("GESTION_JETON") && !secretsDe(exemple).includes("GESTION_JETON")
+  && planDe(fsp).every((p) => p.facultatifs.includes("GESTION_JETON") === (p.projet === "myproperties-preview")));
 cas("ANNONCES_EXPORT_GIT n'est jamais proposé", !sortie.includes("ANNONCES_EXPORT_GIT") && !secretsDe(fsp).includes("ANNONCES_EXPORT_GIT") && !facultatifsDe(fsp).includes("ANNONCES_EXPORT_GIT"));
 cas("un client sans le module alix n'a pas de liaison ALIX", !("ALIX" in liaisonsDe(exemple)) && !sortie.includes("ALIX\""));
 cas("Four Seasons garde sa liaison ALIX", liaisonsDe(fsp).ALIX?.nom === "fourseasons-alix");

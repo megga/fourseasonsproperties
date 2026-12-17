@@ -70,7 +70,8 @@ const API = "https://api.cloudflare.com/client/v4";
 export const VARIABLES = { ANNONCES_SOURCE: "d1", RENDU: "d1" };
 
 /** Les réglages du registre qui ont une valeur par défaut, ou dont la gestion se passe : proposés à part. */
-export const FACULTATIFS = ["GESTION_GITHUB_TOKEN", "GESTION_DEPOT", "GESTION_BRANCHE", "GEMINI_MODELE", "CADENAS_API", "SOCLE_CLIENT"];
+// GESTION_JETON : seulement pour tirer et pousser le fichier des annonces (scripts/annonces.mjs).
+export const FACULTATIFS = ["GESTION_GITHUB_TOKEN", "GESTION_DEPOT", "GESTION_BRANCHE", "GEMINI_MODELE", "CADENAS_API", "SOCLE_CLIENT", "GESTION_JETON"];
 
 /** Jamais proposé à un nouveau client : l'export vers Git ne sert que pendant la transition de Four Seasons. */
 const JAMAIS = ["ANNONCES_EXPORT_GIT"];

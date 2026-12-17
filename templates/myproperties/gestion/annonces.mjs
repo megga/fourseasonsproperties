@@ -52,6 +52,10 @@ const propre = (v, max) => {
   return t && t.length <= max ? t : null;
 };
 
+/** Les slugs qu'aucun bien ne prend : /api/gestion/annonces/<slug> les lirait comme les routes du fichier des annonces
+ *  et de l'import (gestion/serveur.mjs). Une création qui y tomberait prend le suivant, « fichier-2 ». */
+export const SLUGS_RESERVES = ["fichier", "importer"];
+
 /** Un slug d'URL : minuscules, sans accent, des tirets. */
 export function slugifier(texte, max = 70) {
   return String(texte || "")
@@ -158,7 +162,7 @@ export function creerAnnonce(donnees, champs, session) {
 
   const base = slugifier(`${facette.valeur} ${champs.titre}`) || facette.valeur;
   let slug = base;
-  const pris = (x) => donnees.annonces.some((a) => a.slug === x) || (donnees.masquees || []).some((a) => a.slug === x);
+  const pris = (x) => SLUGS_RESERVES.includes(x) || donnees.annonces.some((a) => a.slug === x) || (donnees.masquees || []).some((a) => a.slug === x);
   for (let i = 2; pris(slug); i++) slug = `${base}-${i}`;
 
   const m2 = (n, sep) => (n == null ? null : `${milliers(n, sep)} m²`);

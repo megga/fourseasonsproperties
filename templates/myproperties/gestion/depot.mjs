@@ -33,7 +33,7 @@ import { CLIENT } from "../site.mjs";
 export const CHEMIN_DONNEES = "config/myproperties-objets.json";
 export const CHEMIN_R2 = "config/myproperties-photos-r2.txt";
 const ESSAIS = 3;
-const CHANGEE = "L'annonce a changé entre-temps. Rechargez la page.";
+export const CHANGEE = "L'annonce a changé entre-temps. Rechargez la page.";
 
 /** Les fichiers de config/ que la gestion lit par `lire` : ceux que D1 tient, que l'import charge et que l'export commite. */
 export const CHEMINS_D1 = [
