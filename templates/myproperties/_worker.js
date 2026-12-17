@@ -615,8 +615,12 @@ function fichierLibre(chemin) {
 /**
  * Le mandat hors marché auquel appartient ce chemin : bienDe, et avec RENDU=d1 la dernière liste lue dans D1.
  * Aucune liste connue : LISTE_INCONNUE pour une fiche ou un fichier de bien hors de BIENS_PROTEGES.
+ * La fiche d'un bien masqué pour tous (lireCaches) n'a pas de porte : page() la rend introuvable, comme en statique,
+ * cookie du bien ou non. Ses photos, ses documents et ses vidéos gardent la leur.
  */
 async function bienProtege(env, chemin) {
+  const fiche = ficheDe(chemin);
+  if (fiche && (await lireCaches(env)).has(fiche)) return null;
   const statique = bienDe(chemin);
   const site = env.RENDU === "d1" ? siteRenduDe(env) : null;
   if (!site || statique) return statique;

@@ -958,6 +958,26 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
   vrai("I1 : S masqué dans D1 reste dans la liste, sa porte d'abord", (await site("/property/" + S, masquePrive)).status === 401);
   vrai("…puis D1 en panne : ni sa fiche ni ses fichiers en 200", await tousEn401(workerRendu)
     && (await site("/property/" + S, { ...enPanne(), cookie: COOKIE_SITE })).status !== 200);
+  // Un mandat hors marché masqué pour tous (acces/caches.json dans R2, que lit lireCaches) : sa fiche rend 404, comme en
+  // statique, cookie du bien ou non ; ses photos, ses documents et ses vidéos gardent sa porte.
+  {
+    const { oublierCaches } = await import(pathToFileURL(path.join(dossierRendu, "gestion", "cadenas.mjs")));
+    const PHOTOS = { get: async (cle) => (cle === "acces/caches.json" ? { body: new TextEncoder().encode(JSON.stringify({ slugs: [S, BIEN_ESSAI.slug] })) } : null) };
+    const masqueR2 = { ...masquePrive, variables: { PHOTOS, MYPROPERTIES_OFFMARKET_ESSAI: MOT_DE_PASSE } };
+    oublierCaches();
+    const statuts = [];
+    for (const [chemin, duBien] of [[`/property/${S}`, cookiePrive], [`/en/property/${S}`, cookiePrive], [FICHE, cookie], [FICHE_EN, cookie]]) {
+      for (const biscuits of [COOKIE_SITE, `${COOKIE_SITE}; ${duBien}`]) {
+        for (const RENDU of ["d1", undefined]) statuts.push((await site(chemin, { ...masqueR2, RENDU, cookie: biscuits })).status);
+      }
+    }
+    vrai("masqué pour tous, un mandat hors marché n'a plus de fiche : 404, en anglais aussi, avec RENDU=d1 comme sans, cookie du bien ou non",
+      statuts.every((s) => s === 404), `(${statuts.join(", ")})`);
+    const fichiers = [];
+    for (const c of lienDe(S).slice(1)) fichiers.push((await site(c, masqueR2)).status);
+    vrai("…ses photos, ses documents et ses vidéos gardent sa porte", fichiers.every((s) => s === 401), `(${fichiers.join(", ")})`);
+    oublierCaches();
+  }
   const sansS = await d1Apres((d) => { d.annonces = d.annonces.filter((a) => a.slug !== S); });
   // Une autre version que celle des bases d'essai précédentes (toutes sorties de la même écriture) : en ligne, une seule
   // base, dont la version avance à chaque écriture.
