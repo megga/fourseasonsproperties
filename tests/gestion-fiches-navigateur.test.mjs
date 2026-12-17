@@ -595,11 +595,11 @@ try {
 
   // Au tout début du texte, Saut de page est éteint et Cmd+Entrée ne fait rien ; plus loin, il se rallume.
   await curseurBloc(b0[0].id, 0);
-  cas("Saut de page éteint au début du texte", await attendre(page, () => document.querySelector('[data-a="fp-saut-page"]').disabled));
+  cas("Saut de page éteint au début du texte", await attendre(page, () => document.querySelector('[data-a="fp-saut-page"]').getAttribute("aria-disabled") === "true"));
   await page.keyboard.press("ControlOrMeta+Enter");
   cas("Cmd+Entrée au début du texte : rien ne change", await page.evaluate(() => !FICHES.ed.doc.some((b) => b.k === "saut")));
   await curseurBloc(b0[1].id, 0);
-  cas("Saut de page rallumé plus loin", await attendre(page, () => !document.querySelector('[data-a="fp-saut-page"]').disabled));
+  cas("Saut de page rallumé plus loin", await attendre(page, () => document.querySelector('[data-a="fp-saut-page"]').getAttribute("aria-disabled") === "false"));
 
   // L'accroche effacée lettre à lettre reste dans la zone, vide, le curseur dedans.
   await page.evaluate((id) => {

@@ -1604,7 +1604,8 @@
     if (!ed || !r) return;
     const f = ed.fmt || {}, off = !f.ok || !plageMemo();
     r.querySelectorAll('[data-a="fp-forme"]').forEach((b) => { b.disabled = off; b.setAttribute("aria-pressed", String(!off && f.k === b.dataset.v)); });
-    document.querySelectorAll('[data-a="fp-saut-page"]').forEach((b) => { b.disabled = sautInutile(); });
+    // aria-disabled et non disabled : le clic sur le bouton éteint passe encore par le mousedown qui garde le curseur.
+    document.querySelectorAll('[data-a="fp-saut-page"]').forEach((b) => { b.setAttribute("aria-disabled", String(sautInutile())); });
   }
   // Les boutons qui suivent le document, sans redessiner l'écran.
   function majOutils() {
@@ -1662,7 +1663,7 @@
       const aria = b ? (page ? `${lib}, page ${page}` : lib) : `Ajouter : ${lib}`;
       return `<button type="button" class="fp-el${b && ed.ile === b.id ? " fp-el-sel" : ""}"${b ? ` data-ile="${b.id}"` : ""} data-a="fp-rubrique" data-v="${k}" aria-label="${aria}"><span class="fp-el-ic">${I[k]}</span><span class="fp-el-txt"><span class="fp-el-lib">${lib}</span>${b && page ? `<span class="fp-el-ou">${I.cochePetit}Page ${page}</span>` : ""}</span>${b ? "" : `<span class="fp-el-plus">${I.plusPetit}</span>`}</button>`;
     }).join("");
-    return `${rub ? `<section><h3 class="fp-h">Rubriques</h3><div class="fp-el-liste">${rub}</div></section>` : ""}<section><h3 class="fp-h">Page</h3><div class="fp-el-liste"><button type="button" class="fp-el" data-a="fp-saut-page" aria-label="Ajouter un saut de page"${sautInutile() ? " disabled" : ""}><span class="fp-el-ic">${I.saut}</span><span class="fp-el-txt"><span class="fp-el-lib">Saut de page</span></span><span class="fp-el-plus">${I.plusPetit}</span></button></div></section>${peutReprendre(ed) ? '<button type="button" class="fp-lien fp-reprendre" data-a="fp-reprendre">Reprendre la fiche du site</button>' : ""}`;
+    return `${rub ? `<section><h3 class="fp-h">Rubriques</h3><div class="fp-el-liste">${rub}</div></section>` : ""}<section><h3 class="fp-h">Page</h3><div class="fp-el-liste"><button type="button" class="fp-el" data-a="fp-saut-page" aria-label="Ajouter un saut de page" aria-disabled="${sautInutile()}"><span class="fp-el-ic">${I.saut}</span><span class="fp-el-txt"><span class="fp-el-lib">Saut de page</span></span><span class="fp-el-plus">${I.plusPetit}</span></button></div></section>${peutReprendre(ed) ? '<button type="button" class="fp-lien fp-reprendre" data-a="fp-reprendre">Reprendre la fiche du site</button>' : ""}`;
   }
   function majAjouter() {
     const ed = FP.ed, el = document.getElementById("fp-ajouter");
