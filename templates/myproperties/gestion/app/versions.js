@@ -9,7 +9,7 @@ const VERSIONS = [
     numero: "V2.14.2",
     date: "17 décembre 2026",
     changements: [
-      ["Fix", "Sur les sites, une carte ne montrait plus son cadenas tant que votre session du cadenas n’était pas ouverte : vous ne pouviez plus cacher un bien. Ajoutez #cadenas à l’adresse du site, par exemple fspgeneva.com/#cadenas : chaque carte reprend son cadenas ouvert, et le premier clic demande le mot de passe du cadenas."],
+      ["Fix", "Sur les sites, une carte ne montrait plus son cadenas tant que votre session du cadenas n’était pas ouverte : vous ne pouviez plus cacher un bien. Ajoutez #cadenas à la fin de l’adresse du site : chaque carte reprend son cadenas ouvert, et le premier clic demande le mot de passe du cadenas."],
     ],
   },
   {
