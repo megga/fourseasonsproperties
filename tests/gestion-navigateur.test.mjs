@@ -44,8 +44,9 @@ const conversationAlix = { attente: 600, panne: false, recus: [], reponse: "Vous
 // reçu), puis rend la réponse avec la carte du bien. Le fil qu'elle rend en GET garde ces messages, ids compris.
 const gestesAlix = { actif: false, bien: "", montant: 0, fil: [], n: 0, cle: "x".repeat(40) };
 // « À traiter » (lot 3) : allumé, la porte rend un journal sans visiteur et aucun rappel, et range chaque trace
-// (POST …/conversation/trace, compte signé) dans le fil qu'elle rend en GET.
-const traceAlix = { actif: false, fil: [], n: 0 };
+// (POST …/conversation/trace, compte signé) dans le fil qu'elle rend en GET. `journal` et `rappels` : ce que le parcours
+// « À traiter » y met ; les rappels partent à 9 h (heure "09:00" du client).
+const traceAlix = { actif: false, fil: [], n: 0, journal: [], rappels: [] };
 async function alixEcrit(methode, chemin, tour, corps) {
   const r = await courant.worker.fetch(new Request(HOTE + "/api/gestion" + chemin, {
     method: methode, body: corps ? JSON.stringify(corps) : undefined,
@@ -76,14 +77,14 @@ async function reponseDesGestes(recu) {
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
     const cheminPorte = new URL(String(url)).pathname;
-    if (traceAlix.actif && cheminPorte.endsWith("/rappels")) return Response.json({ rappels: [] });
+    if (traceAlix.actif && cheminPorte.endsWith("/rappels")) return Response.json({ rappels: traceAlix.rappels, heure: "09:00" });
     if (cheminPorte.endsWith("/conversation/trace")) {
       if (!/^v1:[a-z0-9][a-z0-9._-]{0,79}:[0-9]+:[0-9a-f]{64}$/.test(init?.headers?.["x-gestion-compte"] ?? "")) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       const quand = Math.floor(Date.now() / 1000), id = "t" + ++traceAlix.n;
       traceAlix.fil.push({ id, de: "alix", texte: JSON.parse(init.body).texte, quand });
       return Response.json({ id, quand });
     }
-    if (traceAlix.actif && String(url).includes("/journal?")) return Response.json({ periode: "", total: 0, personnes: [] });
+    if (traceAlix.actif && String(url).includes("/journal?")) return Response.json({ periode: "", total: traceAlix.journal.length, personnes: traceAlix.journal });
     if (String(url).includes("/journal?")) {
       journalAlix.appels++;
       const statut = journalAlix.refus.shift();
@@ -2326,19 +2327,23 @@ try {
     await page4.close();
   }
 
-  // Alix en panneau, lot 3 (plan du 18.12.2026, tâche 4) : « À traiter » au-dessus du fil. Une relance due et une fiche
-  // en brouillon : le bandeau en montre 2 ; « Relancé ? » « Oui » ; la ligne part, il en reste 1, la fiche du client
-  // dans Contacts montre la date du jour, la phrase d'Alix arrive dans le fil ; le bouton reste en sable panneau fermé
-  // tant qu'une ligne reste. À 1440×900 puis 390×844 ; un compte hors liste n'a ni bandeau ni bouton.
+  // Alix en panneau, lot 3 (plan du 18.12.2026, tâches 4 et 5) : « À traiter » au-dessus du fil, les cinq boucles, à
+  // 1440×900 puis 390×844. D'abord une relance due et une fiche en brouillon : le bandeau en montre 2 ; « Relancé ? »
+  // « Oui » ; la ligne part, la fiche du client porte la date du jour, la phrase d'Alix arrive dans le fil ; le bouton
+  // reste en sable panneau fermé tant qu'une ligne reste. Puis deux demandes du site (« Visite fixée ? » Oui, et Plus
+  // tard : rappel demain à 9 h), un visiteur du journal sans nom (« Nom manquant », puis « Enregistrer »), un rappel
+  // (« Fait », rien dans le fil), « Terminée » sur la fiche, et Match. Un compte hors liste n'a ni bandeau ni bouton.
+  // Données d'essai seulement : noms « … Essai », numéros +41 79 000 00 xx.
   console.log("Alix en panneau : À traiter");
   await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: ["gregory-lyonnet"] }));
-  Object.assign(traceAlix, { actif: true, fil: [], n: 0 });
+  Object.assign(traceAlix, { actif: true, fil: [], n: 0, journal: [], rappels: [] });
   const jourGeneve = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
   const donneesAvant = gh.fichiers?.[CHEMIN_DONNEES] ?? JSON.stringify(donnees(), null, 2) + "\n";
+  const demandesPosees = [];
   const page5 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
   const erreurs5 = [];
   page5.on("pageerror", (e) => erreurs5.push(e.message));
-  // « Appeler » est un lien tel: ; ici, il ne quitte pas la page.
+  // « Appeler » est un lien tel:, « WhatsApp » un lien wa.me : ici, ils ne quittent pas la page.
   await page5.addInitScript(() => document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest('a[href^="tel:"], a[href^="https://wa.me/"]'); if (a) e.preventDefault(); }, true));
   const CAPT5 = process.env.CAPTURES;
   const lignesBandeau = () => page5.evaluate(() => [...document.querySelectorAll(".ax-taches .ax-tache")].map((t) => ({
@@ -2346,12 +2351,33 @@ try {
   const nombre = () => page5.evaluate(() => document.querySelector(".ax-taches .ax-num-plus")?.textContent ?? "");
   const sable = () => page5.evaluate(() => { const b = document.getElementById("ax-bouton"); return b.classList.contains("ax-nonlu") && b.getAttribute("aria-label") === "Alix, nouveau message" && !/\d/.test(b.textContent); });
   const bouton = page5.locator("#ax-bouton");
+  const tache = (quoi) => page5.locator(".ax-taches .ax-tache", { has: page5.locator(".ax-tache-quoi", { hasText: quoi }) });
+  const dansLeFil = (t) => page5.waitForFunction((x) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ") === x), t, { timeout: 5000 }).then(() => true, () => false);
+  const bullesAlix = () => page5.evaluate(() => document.querySelectorAll(".ax-msg.alix").length);
+  const sansLigne = (id) => page5.waitForFunction((x) => !document.querySelector(`.ax-taches [data-ax-tache="${x}"]`), id, { timeout: 8000 }).then(() => true, () => false);
+  // Le panneau rouvert relit le bandeau ; on attend qu'il montre `n` lignes.
+  const rouvrir = async (n) => {
+    if (await bouton.getAttribute("aria-expanded") === "true") await bouton.click();
+    await bouton.click();
+    return page5.waitForFunction((x) => (document.querySelector(".ax-taches .ax-num-plus")?.textContent || "0") === String(x), n, { timeout: 8000 }).then(() => true, () => false);
+  };
+  // Les contacts actifs donnent des biens à rapprocher dans Match : suspendus, ils n'en donnent plus.
+  const suspendreContacts = () => page5.evaluate(async () => {
+    const c = await API.clients();
+    for (const r of c.recherches || []) if (r.suivi?.statut !== "suspendue") await API.enregistrerRecherche(r.id, { suivi: { ...(r.suivi || {}), statut: "suspendue" } });
+  });
+  // Une demande du site, rangée dans R2 comme gestion/demandes.mjs la range.
+  const demande = async (nom, telephone, slug) => {
+    const recue = new Date().toISOString();
+    const cle = `demandes/${recue.slice(0, 10)}/${recue.replace(/[:.]/g, "-")}-${Math.random().toString(16).slice(2, 10)}.json`;
+    await R2.put(cle, JSON.stringify({ nom, email: "visiteur@essai.test", telephone, chemin: `/property/${slug}`, langue: "fr", recue }));
+    demandesPosees.push(cle);
+  };
   try {
-    // La fiche en brouillon : née de « Nouvelle fiche », jamais enregistrée (gestion/actions.mjs, ficheBrouillon).
     const d0 = donnees();
-    const brouillon = d0.annonces.find((a) => a.slug === BIEN_ESSAI.slug);
-    brouillon.fiche = { langueTexte: "fr" };
-    gh.poser(CHEMIN_DONNEES, JSON.stringify(d0, null, 2) + "\n");
+    const fiches = d0.annonces.filter((a) => !a.archivee && !a.fiche).slice(0, 1);
+    const brouillons = [d0.annonces.find((a) => a.slug === BIEN_ESSAI.slug), ...fiches];
+    if (brouillons.length < 2 || brouillons.some((b) => !b)) throw new Error("pas assez de biens pour deux fiches en brouillon");
 
     await page5.goto(ADRESSE + "/gestion/connexion");
     await page5.fill('input[name="email"]', EMAIL);
@@ -2359,11 +2385,16 @@ try {
     await Promise.all([page5.waitForURL(/\/gestion\/$/), page5.locator('#formulaire [type="submit"]').click()]);
     await page5.waitForFunction(() => typeof S !== "undefined" && S.pret);
     await bouton.waitFor({ timeout: 5000 });
-    // Les contacts des parcours d'avant donnent des biens à rapprocher dans Match : suspendus, ils n'en donnent plus.
-    await page5.evaluate(async () => { for (const r of [...RECHERCHES]) await API.enregistrerRecherche(r.id, { suivi: { ...(r.brut?.suivi || {}), statut: "suspendue" } }); });
+    await suspendreContacts();
 
-    for (const [taille, largeur, hauteur, client, numero] of [["1440×900", 1440, 900, "Claire Relance Essai", "+41 79 000 00 41"], ["390×844", 390, 844, "Paul Relance Essai", "+41 79 000 00 42"]]) {
+    const TAILLES = [["1440×900", 1440, 900, "Claire", "41", "51"], ["390×844", 390, 844, "Paul", "42", "52"]];
+    for (const [taille, largeur, hauteur, prenom, n1, n2] of TAILLES) {
+      const client = `${prenom} Relance Essai`, numero = `+41 79 000 00 ${n1}`;
       await page5.setViewportSize({ width: largeur, height: hauteur });
+      // La fiche en brouillon de cette taille : née de « Nouvelle fiche », jamais enregistrée (ficheBrouillon).
+      const d = donnees(), brouillon = d.annonces.find((a) => a.slug === brouillons[largeur === 1440 ? 0 : 1].slug);
+      brouillon.fiche = { langueTexte: "fr" };
+      gh.poser(CHEMIN_DONNEES, JSON.stringify(d, null, 2) + "\n");
       // Une relance due hier, sur un contact actif.
       const hier = new Date(Date.parse(jourGeneve + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
       const rech = await page5.evaluate(([nom, telephone, relance]) => API.enregistrerRecherche(null, { client: { nom, telephone }, criteres: { communes: ["Nulle-Part-Essai"] }, suivi: { statut: "active", relance } }), [client, numero, hier]);
@@ -2395,7 +2426,7 @@ try {
       cas(`${taille} : replié, il le reste après une nouvelle lecture`, await page5.locator(".ax-taches .ax-tache").count() === 0 && await nombre() === "2");
       await page5.click(".ax-taches-t");
 
-      // La ligne s'ouvre sur place : Appeler (tel:), WhatsApp (wa.me), Contact ; Échap la ferme sans fermer le panneau.
+      // La relance : la ligne s'ouvre sur place (Appeler, WhatsApp, Contact) ; Échap la ferme sans fermer le panneau.
       const ligne = page5.locator(".ax-taches .ax-tache-l").first();
       await ligne.click();
       const chiffres = numero.replace(/\D/g, "");
@@ -2419,29 +2450,125 @@ try {
       lignes = await lignesBandeau();
       cas(`${taille} : « Oui » : la ligne part, il en reste 1, le focus passe à la suivante`, await nombre() === "1" && lignes[0].quoi === "Fiche PDF en brouillon"
         && await page5.evaluate(() => document.activeElement?.dataset.axLigne?.startsWith("f-")));
-      const phrase = `J’ai noté la relance de ${client}.`;
-      const dansLeFil = await page5.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t), phrase, { timeout: 5000 }).then(() => true, () => false);
-      cas(`${taille} : la phrase « ${phrase} » arrive dans le fil`, dansLeFil);
-
-      // Panneau fermé, le bouton reste en sable : une ligne attend encore.
+      cas(`${taille} : la phrase « J’ai noté la relance de ${client}. » arrive dans le fil`, await dansLeFil(`J’ai noté la relance de ${client}.`));
       await page5.keyboard.press("Escape");
       cas(`${taille} : panneau fermé, le bouton reste en sable tant qu'une ligne reste`, await bouton.getAttribute("aria-expanded") === "false" && await sable());
-      // La fiche du client dans Contacts : dernier contact au jour, plus de relance.
+      // La fiche du client dans Contacts : dernier contact au jour.
       await page5.evaluate((id) => A["voir-recherche"](id), rech.id);
       const date = await page5.evaluate((j) => dateLongue(j), jourGeneve);
-      const fiche = await page5.waitForFunction((d) => (document.querySelector("#vue .contact-corps")?.textContent || "").replace(/\u00a0/g, " ").includes("Dernier contact" + d.replace(/\u00a0/g, " ")), date, { timeout: 5000 }).then(() => true, () => false);
+      const fiche = await page5.waitForFunction((x) => (document.querySelector("#vue .contact-corps")?.textContent || "").replace(/\u00a0/g, " ").includes("Dernier contact" + x.replace(/\u00a0/g, " ")), date, { timeout: 5000 }).then(() => true, () => false);
       cas(`${taille} : la fiche du client dans Contacts montre la date du jour comme dernier contact`, fiche);
+      await page5.evaluate(() => A.aller("portefeuille"));
+
+      // Les autres boucles : deux demandes du site, un visiteur sans nom, Match, la fiche en brouillon, un rappel.
+      const appelOui = `Léa${prenom} Appel Essai`, appelTard = `Marc${prenom} Appel Essai`, visiteur = `+4179000${n2}00`;
+      await demande(appelOui, `+41 79 000 01 ${n1}`, BIEN_ESSAI.slug);
+      await demande(appelTard, `+41 79 000 02 ${n1}`, BIEN_ESSAI.slug);
+      traceAlix.journal = [{ personne: visiteur, nom: "", role: "visiteur", dernier: Math.floor(Date.now() / 1000) - 600, messages: 2, extraits: [] }];
+      traceAlix.rappels = [{ id: `essai-${n1}`, texte: "rappeler le notaire essai", quand: Math.floor(Date.now() / 1000) - 300, etat: "envoye" }];
+      const rechMatch = await page5.evaluate(() => API.enregistrerRecherche(null, { client: { nom: "Match Essai", telephone: "+41 79 000 03 00" }, criteres: { communes: ["Cologny"] }, suivi: { statut: "active" } }));
+      cas(`${taille} : six lignes : deux appels, le visiteur, Match, la fiche, le rappel`, await rouvrir(6) || (console.log("   lignes :", JSON.stringify(await lignesBandeau())), false));
+      cas(`${taille} : trois lignes visibles, puis « Voir les 6 »`, await page5.locator(".ax-taches .ax-tache").count() === 3 && (await page5.textContent(".ax-taches-plus")) === "Voir les 6");
+      await page5.click(".ax-taches-plus");
+      lignes = await lignesBandeau();
+      const ordre = lignes.map((l) => l.quoi.replace(/, rappel demain.*$/, "")).join(" | ");
+      cas(`${taille} : « Voir les 6 » : du plus urgent au moins urgent, puis « Voir moins »`, lignes.length === 6 && (await page5.textContent(".ax-taches-plus")) === "Voir moins"
+        && /^Attend un appel \| Attend un appel \| Visiteur sans nom, 2 messages \| Match \| Fiche PDF en brouillon \| Rappel$/.test(ordre)
+        && lignes[2].nom === visiteur && /^\d+ biens? à rapprocher$/.test(lignes[3].nom) && lignes[5].nom === "Rappeler le notaire essai"
+        || (console.log("   ordre :", ordre, JSON.stringify(lignes)), false));
+      if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-six-${largeur}.png`) });
+
+      // Une demande du site : « Appeler », « Visite fixée ? » Oui ; la ligne part, Alix demande le jour et l'heure.
+      const appel1 = tache(/^Attend un appel/).filter({ hasText: appelOui });
+      await appel1.locator(".ax-tache-l").click();
+      cas(`${taille} : « Attend un appel » ouverte : « Appeler » seul, un lien tel:`, JSON.stringify(await appel1.locator(".ax-tache-gestes > *").allTextContents()) === JSON.stringify(["Appeler"])
+        && await appel1.locator('a:has-text("Appeler")').getAttribute("href") === `tel:+417900001${n1}`);
+      if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-appel-${largeur}.png`) });
+      await appel1.locator('a:has-text("Appeler")').click();
+      await appel1.locator(".ax-tache-q").waitFor({ timeout: 3000 });
+      cas(`${taille} : après « Appeler », « Visite fixée ? » avec « Oui » et « Plus tard »`, (await appel1.locator(".ax-tache-qt").textContent()).replace(/\u00a0/g, " ") === "Visite fixée ?"
+        && JSON.stringify(await appel1.locator(".ax-oui-non button").allTextContents()) === JSON.stringify(["Oui", "Plus tard"]));
+      if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-visite-${largeur}.png`) });
+      const idAppel1 = await appel1.getAttribute("data-ax-tache");
+      await appel1.locator('.ax-oui-non button:has-text("Oui")').click();
+      cas(`${taille} : « Visite fixée ? » Oui : la ligne part, il en reste 5`, await sansLigne(idAppel1) && await nombre() === "5");
+      cas(`${taille} : « Quel jour et à quelle heure, la visite de ${appelOui} ? » arrive dans le fil`, await dansLeFil(`Quel jour et à quelle heure, la visite de ${appelOui} ?`));
+      // La seconde : « Plus tard » ; la ligne reste, « rappel demain à 9 h » (l'heure des rappels du client).
+      const appel2 = tache(/^Attend un appel/).filter({ hasText: appelTard });
+      await appel2.locator(".ax-tache-l").click();
+      await appel2.locator('a:has-text("Appeler")').click();
+      await appel2.locator(".ax-tache-q").waitFor({ timeout: 3000 });
+      const avantTard = await bullesAlix();
+      await appel2.locator('.ax-oui-non button:has-text("Plus tard")').click();
+      const reportee = await page5.waitForFunction((n) => [...document.querySelectorAll(".ax-taches .ax-tache")].some((t) => t.textContent.includes(n) && t.querySelector(".ax-tache-quoi").textContent === "Attend un appel, rappel demain à 9 h"), appelTard, { timeout: 8000 }).then(() => true, () => false);
+      await page5.waitForTimeout(500);
+      cas(`${taille} : « Plus tard » : la ligne reste, « Attend un appel, rappel demain à 9 h », rien dans le fil`, reportee && await nombre() === "5"
+        && await appel2.locator(".ax-tache-zone").count() === 0 && await bullesAlix() === avantTard);
+
+      // Le visiteur sans nom : « Ajouter aux contacts », « Nom manquant » sur un nom vide, puis le nom.
+      const vis = tache(/^Visiteur sans nom/);
+      await vis.locator(".ax-tache-l").click();
+      cas(`${taille} : le visiteur ouvert : « Conversation », « Ajouter aux contacts »`, JSON.stringify(await vis.locator(".ax-tache-gestes > *").allTextContents()) === JSON.stringify(["Conversation", "Ajouter aux contacts"]));
+      await vis.locator('button:has-text("Ajouter aux contacts")').click();
+      await vis.locator(".ax-tache-input").waitFor({ timeout: 3000 });
+      cas(`${taille} : « Ajouter aux contacts » : le champ « Nom » a le curseur`, await page5.evaluate(() => document.activeElement?.classList.contains("ax-tache-input") && document.activeElement.placeholder === "Nom"));
+      await vis.locator('button:has-text("Enregistrer")').click();
+      cas(`${taille} : un nom vide : « Nom manquant » sous le champ`, (await vis.locator(".ax-tache-err").textContent()) === "Nom manquant"
+        && await vis.locator(".ax-tache-input").getAttribute("aria-invalid") === "true");
+      if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-visiteur-${largeur}.png`) });
+      const nomVisiteur = `Sophie${prenom} Visiteur Essai`;
+      await vis.locator(".ax-tache-input").fill(nomVisiteur);
+      cas(`${taille} : « Nom manquant » part dès la frappe`, await vis.locator(".ax-tache-err").count() === 0);
+      const idVis = await vis.getAttribute("data-ax-tache");
+      await vis.locator('button:has-text("Enregistrer")').click();
+      cas(`${taille} : « Enregistrer » : la ligne du visiteur part`, await sansLigne(idVis));
+      cas(`${taille} : « J’ai ajouté ${nomVisiteur} aux contacts. » arrive dans le fil`, await dansLeFil(`J’ai ajouté ${nomVisiteur} aux contacts.`));
+      const ajoute = await page5.waitForFunction((n) => RECHERCHES.some((r) => r.nom === n), nomVisiteur, { timeout: 5000 }).then(() => true, () => false);
+      cas(`${taille} : le contact est dans Contacts, avec le numéro du visiteur`, ajoute && await page5.evaluate(([n, t]) => RECHERCHES.find((r) => r.nom === n)?.brut?.client?.telephone?.replace(/\D/g, "") === t.replace(/\D/g, ""), [nomVisiteur, visiteur]));
+
+      // Le rappel : la coche « Fait » ; la ligne part, rien dans le fil.
+      const rap = tache(/^Rappel$/);
+      cas(`${taille} : le rappel : la coche lue « Fait : Rappeler le notaire essai »`, (await rap.locator(".ax-tache-ok").getAttribute("aria-label")).replace(/\u00a0/g, " ") === "Fait : Rappeler le notaire essai");
+      if (CAPT5) { await rap.scrollIntoViewIfNeeded(); await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-rappel-${largeur}.png`) }); }
+      const idRap = await rap.getAttribute("data-ax-tache"), avantRap = await bullesAlix();
+      await rap.locator(".ax-tache-ok").click();
+      const rapParti = await sansLigne(idRap);
+      await page5.waitForTimeout(500);
+      cas(`${taille} : « Fait » : la ligne du rappel part, rien dans le fil`, rapParti && await bullesAlix() === avantRap);
+
+      // La fiche en brouillon : « Fiche PDF », « Terminée » ; la ligne part, Alix le note.
+      const fp = tache(/^Fiche PDF en brouillon$/);
+      await fp.locator(".ax-tache-l").click();
+      cas(`${taille} : la fiche ouverte : « Fiche PDF », « Terminée »`, JSON.stringify(await fp.locator(".ax-tache-gestes > *").allTextContents()) === JSON.stringify(["Fiche PDF", "Terminée"]));
+      if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-fiche-${largeur}.png`) });
+      const idFp = await fp.getAttribute("data-ax-tache");
+      await fp.locator('button:has-text("Terminée")').click();
+      cas(`${taille} : « Terminée » : la ligne part`, await sansLigne(idFp));
+      cas(`${taille} : « J’ai noté la fiche … comme terminée. » arrive dans le fil`, await dansLeFil(`J’ai noté la fiche ${brouillon.fiche?.titre || brouillon.titre} comme terminée.`));
+
+      // Match : la ligne ouvre Match (à côté du panneau ; sur iPhone, le panneau se rabat).
+      lignes = await lignesBandeau();
+      cas(`${taille} : restent l'appel reporté et Match`, JSON.stringify(lignes.map((l) => l.quoi.replace(/, rappel demain.*$/, ""))) === JSON.stringify(["Attend un appel", "Match"]) && await nombre() === "2");
+      await tache(/^Match$/).locator(".ax-tache-l").click();
+      await page5.waitForFunction(() => S.vue === "match", null, { timeout: 5000 }).catch(() => {});
+      await page5.waitForTimeout(450);
+      cas(`${taille} : la ligne Match ouvre Match, ${largeur === 1440 ? "panneau ouvert" : "panneau rabattu"}`, await page5.evaluate(() => S.vue === "match")
+        && await bouton.getAttribute("aria-expanded") === (largeur === 1440 ? "true" : "false"));
+      if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-match-${largeur}.png`) });
+
+      // Ce qui reste (l'appel reporté, Match) part pour la taille suivante.
+      for (const cle of demandesPosees.splice(0)) R2.objets.delete(cle);
+      traceAlix.journal = []; traceAlix.rappels = [];
+      await suspendreContacts();
+      void rechMatch;
       await page5.evaluate(() => A.aller("portefeuille"));
     }
 
-    // « Terminée » ferme la dernière ligne : le bandeau disparaît, le bouton quitte le sable.
-    await bouton.click();
-    await page5.locator(".ax-taches .ax-tache-l").first().click();
-    await page5.click('.ax-tache-gestes button:has-text("Terminée")');
-    await page5.waitForFunction(() => document.querySelector(".ax-taches").hidden, null, { timeout: 8000 });
-    cas("« Terminée » : plus de ligne, le bandeau part, le focus au champ", await page5.evaluate(() => document.activeElement?.id === "ax-champ")
-      || await page5.evaluate(() => matchMedia("(pointer: coarse)").matches));
+    // Plus rien à traiter : le bandeau part, le bouton quitte le sable.
+    const vide = await rouvrir(0).then(() => page5.waitForFunction(() => document.querySelector(".ax-taches").hidden, null, { timeout: 8000 }).then(() => true, () => false));
+    cas("plus de ligne : le bandeau part", vide);
     await page5.keyboard.press("Escape");
+    if (await bouton.getAttribute("aria-expanded") === "true") await bouton.click();
     cas("…panneau fermé, le bouton n'est plus en sable", await page5.evaluate(() => { const b = document.getElementById("ax-bouton"); return !b.classList.contains("ax-nonlu") && b.getAttribute("aria-label") === "Alix"; }));
     cas("à traiter : sans erreur dans la console", !erreurs5.length || (console.log(erreurs5.join("\n")), false));
 
@@ -2455,7 +2582,8 @@ try {
     cas("hors liste : ni bandeau « À traiter » ni bouton Alix", await page5.locator("#ax-bouton, .ax-taches").count() === 0 && appelsTraiter === 0);
   } finally {
     R2.objets.delete(LISTE_PANNEAU);
-    traceAlix.actif = false;
+    for (const cle of demandesPosees) R2.objets.delete(cle);
+    Object.assign(traceAlix, { actif: false, journal: [], rappels: [] });
     gh.poser(CHEMIN_DONNEES, donneesAvant);
     await page5.setViewportSize({ width: 1440, height: 900 });
     await page5.close();
