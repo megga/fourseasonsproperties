@@ -13,7 +13,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { execFileSync } from "node:child_process";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
@@ -22,7 +21,7 @@ const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).defa
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { vitrine, lireCriteres, chiffresPrix, correspondances, FAMILLES, familleDe, plat } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
 const { attribuerReferences, nouvelleReference, normaliserReference } = await import(pathToFileURL(path.join(SITE, "gestion", "references.mjs")));
-const { fauxGithub, fauxR2, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxGithub, fauxR2, JPEG, texteFige } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const ORIGINE = "https://fspgeneva.com";
 const HASH = await fabriquerHash("mot-de-passe-de-test");
@@ -64,8 +63,6 @@ console.log("Références");
 const FORME = /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/;
 const toutes = [...donnees.annonces, ...(donnees.masquees || [])].map((a) => normaliserReference(a.reference));
 cas("chaque bien a sa référence, et aucune n'est en double", toutes.every(Boolean) && new Set(toutes).size === toutes.length);
-cas("le contrôle du script passe sur la donnée du dépôt",
-  /chacun sa référence/.test(execFileSync("node", [path.join(RACINE, "scripts", "myproperties-references.mjs"), "--verifier"], { encoding: "utf8" })));
 {
   // Un tirage qui retombe d'abord sur une référence prise : la suivante est prise.
   const tirages = [Array(16).fill(0), Array.from({ length: 16 }, (_, i) => i)];
@@ -197,8 +194,8 @@ console.log("\nMasqués comptés");
     && vitrine({ ...donnees, masquees: [{ ...ref(a, 7), localite: "" }] }, GREG, q("")).masques === 0);
 }
 {
-  // Sur la vraie donnée du dépôt (masquées comprises) : la commune de Cologny, comme dans la gestion.
-  const vraie = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+  // Sur la vraie donnée, figée dans tests/reference/donnees/ (masquées comprises) : la commune de Cologny, comme dans la gestion.
+  const vraie = JSON.parse(texteFige(RACINE));
   const v = vitrine(vraie, GREG, lireCriteres(new URLSearchParams("communes=Cologny")));
   const affiches = vraie.annonces.filter((a) => a.courtier === GREG && a.localite === "Cologny" && a.photos?.length).length;
   const masques = (vraie.masquees || []).filter((a) => a.courtier === GREG && a.localite === "Cologny" && !a.archivee && a.photos?.length).length;

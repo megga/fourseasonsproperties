@@ -1,11 +1,14 @@
 // La garde du rendu : le rendu JavaScript du worker doit être identique, à l'octet près,
-// à ce que fabriquent les scripts Python, la référence jusqu'à la bascule.
+// aux pages de référence.
 //
-// La référence est construite par scripts/oracle-sites.sh (les commandes exactes des trois
-// workflows de déploiement), une seule fois par passage : la première comparaison la
-// fabrique, les suivantes la réutilisent. ORACLE_DOSSIER donne un dossier déjà construit à
-// réutiliser (rien n'est alors refabriqué) ; sans lui, un dossier temporaire sert, supprimé
-// à la sortie. PYTHON choisit l'interpréteur (python3 du PATH par défaut, avec beautifulsoup4 4.15.0).
+// Depuis la bascule (tâche 16, étape 9), la référence est figée dans tests/reference/pages/ :
+// les pages que scripts/oracle-sites.sh (la chaîne Python) a fabriquées le 18.12.2026 à
+// 68ed7b00, sur la donnée figée de tests/reference/donnees/. Un changement voulu du rendu, des
+// habillages, des feuilles ou des scripts se reporte dans la référence par
+// node scripts/figer-reference.mjs, et le diff des pages se relit. ORACLE_DOSSIER donne un autre
+// dossier à comparer (une sortie de scripts/figer-reference.mjs, par exemple). Les cas piégés
+// appellent encore Python : PYTHON choisit l'interpréteur (python3 du PATH par défaut, avec
+// beautifulsoup4 4.15.0).
 //
 // Les tâches suivantes importent `comparer` et `dossierOracle` : importer ce fichier ne lance
 // aucun cas, ceux-ci ne tournent que quand il est lancé tel quel.
@@ -14,7 +17,6 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -22,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import { composer, lireClient } from "../scripts/site-config.mjs";
 import { composerSiteRendu } from "../templates/myproperties/rendu/site-rendu.mjs";
 import { FICHIERS_VERSIONNES, tableDesChemins } from "../scripts/preparer-site.mjs";
+import { texteFige } from "./gestion-faux.mjs";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
@@ -42,26 +45,22 @@ export function exigerBs4(python = process.env.PYTHON || "python3") {
   }
 }
 
+/** Les pages de référence figées. */
+export const REFERENCE = path.join(RACINE, "tests", "reference", "pages");
+
 let dossier = null;
 
-// Le dossier de la référence, fabriqué à la première demande.
+// Le dossier de la référence : tests/reference/pages/, ou ORACLE_DOSSIER.
 export function dossierOracle() {
   if (dossier) return dossier;
-  if (process.env.ORACLE_DOSSIER) {
-    dossier = path.resolve(process.env.ORACLE_DOSSIER);
-    if (!SITES.every((s) => fs.existsSync(path.join(dossier, s, "index.html")))) {
-      throw new Error(`ORACLE_DOSSIER (${dossier}) ne contient pas les trois sites : lancer bash scripts/oracle-sites.sh dessus`);
-    }
-    return dossier;
+  dossier = process.env.ORACLE_DOSSIER ? path.resolve(process.env.ORACLE_DOSSIER) : REFERENCE;
+  if (!SITES.every((s) => fs.existsSync(path.join(dossier, s, "index.html")))) {
+    throw new Error(`${dossier} ne contient pas les trois sites`);
   }
-  const temporaire = fs.mkdtempSync(path.join(os.tmpdir(), "oracle-sites-"));
-  process.on("exit", () => fs.rmSync(temporaire, { recursive: true, force: true }));
-  execFileSync("bash", [path.join(RACINE, "scripts", "oracle-sites.sh"), temporaire], { cwd: RACINE, stdio: ["ignore", "ignore", "inherit"] });
-  dossier = temporaire;
   return dossier;
 }
 
-// Le taux gardé dans config/, tel que la référence l'a lu.
+// Le taux que la référence a lu.
 export function tauxOracle() {
   return JSON.parse(fs.readFileSync(path.join(dossierOracle(), "taux.json"), "utf8"));
 }
@@ -147,7 +146,7 @@ export function reglagesDuClient() {
 
 export const DESTINATION = { geneve: "geneve", marbella: "marbella", dubai: "dubai" };
 export function objetsDonnee() {
-  return JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+  return JSON.parse(texteFige(RACINE));
 }
 
 /** Les annonces de la colonne site de D1 (siteDe de gestion/acces.mjs) : celles que le site reçoit. */
@@ -250,7 +249,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   cas("taux.json : la date, l'EUR et l'AED", (() => { const t = tauxOracle(); return typeof t.date === "string" && t.EUR > 0 && t.AED > 0; })());
 
   // La fiche de Marbella par bien de Marbella dans la donnée, celle de Dubaï par bien de Dubaï.
-  const objets = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+  const objets = objetsDonnee();
   const compte = (prefixe) => objets.annonces.filter((a) => String(a.slug || "").startsWith(prefixe)).length;
   const nbFiches = (site) => fs.readdirSync(path.join(racine, site, "property")).filter((f) => f.endsWith(".html")).length;
   cas("marbella : une fiche par bien de Marbella", nbFiches("marbella") === compte("marbella-"));
@@ -495,15 +494,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     }
   }
 
-  // La table des fichiers renommés (tableDesChemins) : chaque fichier renommé est, dans la référence, à son nouveau
-  // chemin, avec les mêmes octets, et l'ancien n'y est plus.
-  const chemins = tableDesChemins();
-  const modele = path.join(RACINE, "templates", "myproperties");
-  const tableJuste = Object.entries(chemins).every(([ancien, nouveau]) => SITES.every((s) => {
-    const ici = path.join(racine, s, nouveau);
-    return fs.existsSync(ici) && !fs.existsSync(path.join(racine, s, ancien)) && fs.readFileSync(ici).equals(fs.readFileSync(path.join(modele, ancien)));
-  }));
-  cas(`la table des fichiers renommés (${Object.keys(chemins).length}) : chacun à son nouveau chemin dans la référence`, tableJuste && Object.keys(chemins).length > 0);
   // Les empreintes lues dans la référence sont celles que versionne() calcule sur le gabarit, et chaque fichier
   // versionné du gabarit paraît dans au moins un site.
   const duModele = empreintesDuModele();

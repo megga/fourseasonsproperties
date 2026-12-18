@@ -8,7 +8,7 @@ name: Déployer les sites des clients
 # enregistrements de la gestion vont dans D1 (tâche 16, étape 7, qui retire les trois anciens workflows). Aussi à la
 # main (Actions → ce workflow → Run workflow), pour un client ou un site.
 #
-# Les essais tournent une fois, Python compris (la garde du rendu compare au rendu Python) ; les jobs de
+# Les essais tournent une fois, Python compris (les cas piégés de la garde du rendu l'appellent) ; les jobs de
 # déploiement en dépendent et n'installent pas Python (décision 12.8).
 #
 # Avant chaque déploiement, une étape lit par l'API Pages la variable RENDU du projet (production) et s'arrête si

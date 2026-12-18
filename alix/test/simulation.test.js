@@ -298,7 +298,7 @@ test("13. Parcours A : Greg donne une référence, Alix lui envoie la fiche part
 
 test("14. Sur toutes les annonces : la fiche partenaire n'a plus aucun prix ni montant", () => {
   // La fiche telle que la route /fiche de la gestion la rend (gestion/fiche.mjs, mêmes traductions).
-  const chassis = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-chassis.json"), "utf8"));
+  const chassis = JSON.parse(fs.readFileSync(path.join(RACINE, "tests", "reference", "donnees", "myproperties-chassis.json"), "utf8"));
   const communes = Object.fromEntries(donnees.facettes.filter((f) => f.champ === "localite_slug").map((f) => [f.nom, (f.en || {}).nom || f.nom]));
   const fuites = [];
   let avant = 0;

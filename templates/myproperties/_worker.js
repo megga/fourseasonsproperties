@@ -91,9 +91,9 @@ import HABILLAGE_FICHE_EN from "./rendu/habillage/fiche.en.mjs";
 import HABILLAGE_FICHE_FR from "./rendu/habillage/fiche.fr.mjs";
 
 // ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
-// Il se refait à partir des annonces marquées "prive" dans
-// config/myproperties-objets.json : un bien ne peut donc pas être publié off-market
-// en oubliant de le protéger ici.
+// Il se refaisait à partir des annonces marquées "prive" du fichier des annonces,
+// jusqu'à la bascule ; avec RENDU=d1, les mandats privés se lisent dans D1
+// (privesDuSite).
 const BIENS_PROTEGES = [];
 // ─── FIN DU BLOC GÉNÉRÉ ───
 
@@ -1051,7 +1051,7 @@ async function marquerVerrou(request, reponse, env, url) {
 // Les photos des catalogues partenaires (Marbella : 4 789 fichiers, 1,5 Go)
 // ne sont pas dans le dépôt : elles vivent dans le bucket R2
 // « fourseasonsproperties-photos », lié au projet Pages sous le nom PHOTOS, et
-// config/myproperties-photos-r2.txt en tient la liste. Leur adresse ne change
+// D1 en tient la liste (photos-r2.txt). Leur adresse ne change
 // pas — /images/<fichier> — et elles passent par les mêmes portes que les
 // autres : on ne va les chercher qu'une fois le visiteur admis, et seulement
 // si le fichier n'est pas dans le site déployé.

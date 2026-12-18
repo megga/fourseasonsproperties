@@ -2,7 +2,7 @@
 // repli quand D1 ne répond pas, la fiche absente, et le texte, identique à celui que rendent pageFiche, pageAccueil et
 // planDuSite sur la même donnée.
 //
-// Un faux D1 (le SQLite de Node) chargé de config/myproperties-objets.json, un faux cache sur une Map, une horloge
+// Un faux D1 (le SQLite de Node) chargé de la donnée figée (tests/reference/donnees/), un faux cache sur une Map, une horloge
 // qu'on avance. Le SiteRendu se construit comme dans tests/rendu-identique.test.mjs (siteRendu), avec des réglages
 // recopiés ici : ni Python, ni la référence.
 //
@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fauxD1 } from "./gestion-faux.mjs";
+import { fauxD1, texteFige } from "./gestion-faux.mjs";
 import { siteRendu, empreintesDuModele, annoncesDuSite } from "./rendu-identique.test.mjs";
 import { preparer, chargerD1, lireD1, ecrireD1, resumeDe } from "../templates/myproperties/gestion/annonces-d1.mjs";
 import { CHEMIN_DONNEES, SITES, versJson } from "../templates/myproperties/gestion/depot.mjs";
@@ -53,7 +53,7 @@ for (const nom of ["fiche.fr", "fiche.en", "accueil.fr", "accueil.en"]) {
 }
 
 // ── La donnée, la base, le cache, l'horloge ──
-const TEXTE = fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8");
+const TEXTE = texteFige(RACINE);
 let donnee = JSON.parse(TEXTE);
 const db = await fauxD1();
 await preparer(db);

@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { fauxD1, fauxR2 } from "./gestion-faux.mjs";
+import { fauxD1, fauxR2, texteFige } from "./gestion-faux.mjs";
 import { SCHEMA, preparer, chargerD1 } from "../templates/myproperties/gestion/annonces-d1.mjs";
 import { CHEMIN_DONNEES, CHEMINS_D1, ETAT_SHAS, SITES, noterImport } from "../templates/myproperties/gestion/depot.mjs";
 import { AED_PAR_USD } from "../templates/myproperties/rendu/devises.mjs";
@@ -43,8 +43,8 @@ const versionDe = (db) => versionGardee(db, (maintenant += 3000));
 const tauxDe = async (db) => tauxGarde(db, await versionDe(db));
 const lireTexte = async (r2, cle) => (await r2.get(cle)).text();
 
-// Les fichiers que D1 tient, tels que le dépôt les a.
-const TEXTES = Object.fromEntries(CHEMINS_D1.map((c) => [c, fs.readFileSync(path.join(RACINE, c), "utf8")]));
+// Les fichiers que D1 tient, tels que tests/reference/donnees/ les fige.
+const TEXTES = Object.fromEntries(CHEMINS_D1.map((c) => [c, texteFige(RACINE, c)]));
 const texte = TEXTES[CHEMIN_DONNEES];
 async function baseChargee() {
   const db = await fauxD1();
