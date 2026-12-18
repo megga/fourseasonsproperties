@@ -333,7 +333,7 @@ function nvOuvrir() {
   const v = document.createElement("div");
   v.className = "voile nv-voile attente";
   v.innerHTML = `<div class="fenetre nv-fen" role="dialog" aria-modal="true" aria-labelledby="nv-titre" tabindex="-1">
-    <div class="nv-tete"><h2 id="nv-titre">Nouveautés</h2><span class="nv-version num">V2.15.0</span><button type="button" class="nv-fermer" data-nv-fermer="1">Fermer</button></div>
+    <div class="nv-tete"><h2 id="nv-titre">Nouveautés</h2>${typeof VERSIONS !== "undefined" && VERSIONS[0] ? `<span class="nv-version num">${esc(VERSIONS[0].numero)}</span>` : ""}<button type="button" class="nv-fermer" data-nv-fermer="1">Fermer</button></div>
     <div class="nv-grille">
       <section class="nv-case nv-grand"><div class="nv-apercu"></div><div class="nv-pied"><div><h3>Mode sombre</h3><p>Graphite</p></div><button type="button" class="btn" data-nv-essayer="1">Essayer</button></div></section>
       <section class="nv-case nv-couleurs"><div class="nv-visuel"><div class="nv-pastilles">${AP_TEINTES.map(([k, l]) => `<span class="pastille-${k}" role="img" aria-label="${l}"></span>`).join("")}</div></div><div><h3>Cinq couleurs</h3></div></section>
