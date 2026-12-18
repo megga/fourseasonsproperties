@@ -4,8 +4,10 @@ Ce fichier existe pour qu'une session ouverte en local reprenne le travail sans
 avoir à relire le dépôt entier. Il dit ce qu'est le site, comment il se
 fabrique, ce que la dernière session a changé, et ce qui reste en suspens.
 
-Démarrage : `bash scripts/myproperties-local.sh` — installe les dépendances et sert le
-site sur <http://127.0.0.1:8099>.
+Depuis le 18.12.2026, les annonces vivent dans D1 et le worker fabrique les pages
+(`templates/myproperties/rendu/`). La chaîne Python décrite plus bas, avec
+`scripts/myproperties-local.sh` qui servait le site en local, est retirée du dépôt ;
+ses commandes restent ici pour l'histoire, dans git avant la PR #251.
 
 ---
 
@@ -118,7 +120,7 @@ myproperties-login.py      myproperties-portefeuille.py
 myproperties-langues.py    myproperties-anglais.py    myproperties-hebergement.py   ← les trois derniers
 ```
 
-L'ordre exact est celui de `scripts/myproperties-reconstruire.sh`.
+L'ordre exact était celui de `scripts/myproperties-reconstruire.sh` (retiré le 18.12.2026).
 
 `myproperties-anglais.py` ferme presque la marche parce qu'il refait le miroir anglais à
 partir de l'arbre français : tout ce qui le précède doit être en place.
@@ -181,10 +183,12 @@ dupliqué**. Le français reste à la racine, et aucune de ses URL n'a bougé.
 
 ### Les commandes
 
+Retirées le 18.12.2026 avec la chaîne Python :
+
 ```bash
-python3 scripts/myproperties-anglais.py              # refait le miroir
-python3 scripts/myproperties-anglais.py --audit      # ce que le châssis ne couvre pas
-python3 scripts/myproperties-anglais.py --contenu    # ce qui, à l'écran, n'a pas de traduction
+python3 scripts/myproperties-anglais.py              # refaisait le miroir
+python3 scripts/myproperties-anglais.py --audit      # ce que le châssis ne couvrait pas
+python3 scripts/myproperties-anglais.py --contenu    # ce qui, à l'écran, n'avait pas de traduction
 ```
 
 Les deux modes de contrôle ne renvoient rien aujourd'hui. Une chaîne française
@@ -194,7 +198,7 @@ qui reparaîtrait à l'écran sans traduction y serait signalée.
 
 ```bash
 npm test                                  # la passerelle, 70 cas
-python3 scripts/myproperties-verifie.py           # le site, 14 contrôles sur 156 pages
+npm run test:parite                       # le rendu de D1 contre la référence figée
 ```
 
 `myproperties-verifie.py` relit ce que la chaîne fabrique : jumelage des pages, liens
@@ -1124,8 +1128,8 @@ un PDF part d'abord dans R2, puis s'inscrit dans l'annonce et dans
 `config/myproperties-photos-r2.txt`, dans le même commit. Si la branche a
 bougé entre-temps (le déploiement recommite les pages), l'écriture est
 relue et rejouée, trois fois au plus. Le workflow de déploiement
-rejoue alors `scripts/myproperties-reconstruire.sh`, recommite les pages
-régénérées et republie les trois sites. Quand le commit ne touche que
+rejouait alors `scripts/myproperties-reconstruire.sh` (retiré le 18.12.2026), recommitait les pages
+régénérées et republiait les trois sites. Quand le commit ne touche que
 `objets.json` et `photos-r2.txt`, `npm test` tourne à part (job `tests`,
 qui passe au rouge sans retenir les sites) ; un commit de code, lui, passe
 les tests avant de publier. Le site est à jour quelques minutes après

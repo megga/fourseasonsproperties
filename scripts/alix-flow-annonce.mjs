@@ -21,7 +21,9 @@ const { choix } = await import(pathToFileURL(path.join(RACINE, "templates", "myp
 const { flowAnnonce } = await import(pathToFileURL(path.join(RACINE, "alix", "src", "formulaire.js")));
 
 const { lireReste } = await import(pathToFileURL(path.join(RACINE, "scripts", "lire-d1.mjs")));
-const donnees = lireReste(process.env.CLIENT || "fourseasons");
+const CLIENT = process.env.CLIENT || "fourseasons";
+const { lireClient, prefixeDe } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
+const donnees = lireReste(CLIENT);
 const flow = flowAnnonce(choix(donnees));
 
 if (!process.argv.includes("--publier")) {
@@ -39,7 +41,7 @@ const graph = process.env.GRAPH || "v26.0";
 const r = await fetch(`https://graph.facebook.com/${graph}/${waba}/flows`, {
   method: "POST",
   headers: { authorization: `Bearer ${jeton}`, "content-type": "application/json" },
-  body: JSON.stringify({ name: `fsp_nouvelle_annonce_${new Date().toISOString().slice(0, 10)}`, categories: ["OTHER"], flow_json: JSON.stringify(flow), publish: true }),
+  body: JSON.stringify({ name: `${prefixeDe(lireClient(CLIENT))}_nouvelle_annonce_${new Date().toISOString().slice(0, 10)}`, categories: ["OTHER"], flow_json: JSON.stringify(flow), publish: true }),
 });
 const reponse = await r.json().catch(() => ({}));
 if (!r.ok) {

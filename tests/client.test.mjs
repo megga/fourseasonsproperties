@@ -139,6 +139,9 @@ cas("sans RENDU, / sert le fichier du déploiement", statique.status === 200 && 
   let erreur = "";
   try { lireReste("fourseasons", { executer: () => JSON.stringify([{ results: [] }]) }); } catch (e) { erreur = e.message; }
   cas("lire-d1 : sans le document, une erreur qui nomme la base", erreur === "fsp-annonces : pas de document objets:reste");
+  erreur = "";
+  try { lireReste("fourseasons", { executer: () => JSON.stringify([{ results: [{ texte: "{abîmé" }] }]) }); } catch (e) { erreur = e.message; }
+  cas("lire-d1 : un document illisible, une erreur qui nomme la base", erreur === "fsp-annonces : le document objets:reste n'est pas du JSON");
 }
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);

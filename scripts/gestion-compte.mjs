@@ -6,26 +6,31 @@
 // seule son empreinte PBKDF2 sort du script.
 //
 // Usage :
-//   node scripts/gestion-compte.mjs <courtier> <email> [admin]
+//   node scripts/gestion-compte.mjs <courtier> <email> [admin] [--sans-verifier]
 //   node scripts/gestion-compte.mjs gregory-lyonnet gl@fourseasonsgroup.ch admin
 //
 // <courtier> est le slug du courtier, vérifié dans la base D1 du client (scripts/lire-d1.mjs : wrangler connecté
 // au compte, une lecture seule). CLIENT=<clé> pour un autre client que fourseasons.
+// --sans-verifier saute cette vérification : pour le premier compte d'un client neuf, dont la base n'a pas encore
+// de courtiers (seul l'import de la gestion les y met, et il demande un compte administrateur).
 // « admin » lui donne la main sur toutes les annonces, pas seulement les siennes.
 
 import { lireReste } from "./lire-d1.mjs";
 import { fabriquerHash } from "../templates/myproperties/gestion/serveur.mjs";
 
-const [courtier, email, role] = process.argv.slice(2);
+const sansVerifier = process.argv.includes("--sans-verifier");
+const [courtier, email, role] = process.argv.slice(2).filter((a) => a !== "--sans-verifier");
 if (!courtier || !email) {
-  console.error("Usage : node scripts/gestion-compte.mjs <courtier> <email> [admin]");
+  console.error("Usage : node scripts/gestion-compte.mjs <courtier> <email> [admin] [--sans-verifier]");
   process.exit(1);
 }
 
-const objets = lireReste(process.env.CLIENT || "fourseasons");
-if (!objets.courtiers.some((c) => c.slug === courtier)) {
-  console.error(`Courtier inconnu : ${courtier}. Connus : ${objets.courtiers.map((c) => c.slug).join(", ")}`);
-  process.exit(1);
+if (!sansVerifier) {
+  const objets = lireReste(process.env.CLIENT || "fourseasons");
+  if (!objets.courtiers.some((c) => c.slug === courtier)) {
+    console.error(`Courtier inconnu : ${courtier}. Connus : ${objets.courtiers.map((c) => c.slug).join(", ")}`);
+    process.exit(1);
+  }
 }
 
 function demander(question) {

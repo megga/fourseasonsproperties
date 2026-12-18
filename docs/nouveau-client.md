@@ -112,10 +112,10 @@ Il se change au départ de chaque administrateur. Le script le lit dans `GESTION
 ## 5. Le premier compte de gestion
 
 ```bash
-CLIENT=<clé> node scripts/gestion-compte.mjs <courtier> <e-mail> admin
+CLIENT=<clé> node scripts/gestion-compte.mjs <courtier> <e-mail> admin --sans-verifier
 ```
 
-Le script vérifie le courtier dans la base `<préfixe>-annonces`, par une lecture seule de wrangler connecté au compte. Le mot de passe se tape à l'invite et n'est écrit nulle part. L'entrée qui sort va dans le tableau JSON de `GESTION_COMPTES`, posé comme secret à l'étape 4.
+La base `<préfixe>-annonces` n'a pas encore de courtiers : ils y entrent avec l'import de la gestion, que ce premier compte permet. D'où `--sans-verifier`. Pour les comptes suivants, sans l'option, le script vérifie le courtier dans la base, par une lecture seule de wrangler connecté au compte. Le mot de passe se tape à l'invite et n'est écrit nulle part. L'entrée qui sort va dans le tableau JSON de `GESTION_COMPTES`, posé comme secret à l'étape 4.
 
 ## 6. Le premier déploiement
 

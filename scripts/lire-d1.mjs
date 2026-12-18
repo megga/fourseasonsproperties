@@ -2,8 +2,9 @@
 // base D1 <préfixe>-annonces, document « objets:reste » (RESTE de gestion/annonces-d1.mjs). Pour les outils qui
 // lisaient config/myproperties-objets.json : gestion-compte.mjs et alix-flow-annonce.mjs.
 //
-// Une seule requête, un SELECT, par « wrangler d1 execute --remote » : wrangler du PATH, sinon celui
-// d'alix/node_modules, connecté au compte (wrangler login ou CLOUDFLARE_API_TOKEN). Rien n'est écrit.
+// Une seule requête, un SELECT, par « wrangler d1 execute --remote » : wrangler d'alix/node_modules (sa version
+// est figée par alix/package-lock.json), sinon celui du PATH, connecté au compte (wrangler login ou
+// CLOUDFLARE_API_TOKEN). Rien n'est écrit.
 // Les annonces et les biens masqués n'y sont pas : leurs clés valent null.
 
 import fs from "node:fs";
@@ -37,5 +38,9 @@ export function lireReste(cleClient = "fourseasons", { executer = wrangler } = {
     throw new Error(`${base} : réponse illisible de wrangler`);
   }
   if (!lignes?.length) throw new Error(`${base} : pas de document ${RESTE}`);
-  return JSON.parse(lignes[0].texte);
+  try {
+    return JSON.parse(lignes[0].texte);
+  } catch {
+    throw new Error(`${base} : le document ${RESTE} n'est pas du JSON`);
+  }
 }
