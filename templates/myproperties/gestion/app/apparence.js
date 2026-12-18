@@ -271,7 +271,8 @@ Object.assign(A, {
     document.querySelectorAll(`[data-pa-coupe="${el.dataset.k}"]`).forEach((b) => { const non = v === "non"; b.toggleAttribute("inert", non); if (non) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); });
   },
   "pa-geste": (v, el) => { el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === el)); enregistrerParametre(el.dataset.k, v); },
-  partie: (v) => { paSaisie = false; paPartieAvant(v); },
+  // Au téléphone, le menu des parties défile : la partie choisie revient dans la vue.
+  partie: (v) => { paSaisie = false; paPartieAvant(v); $('.menu-parametres [aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" }); },
   "pa-souvenir": () => { paSaisie = true; rendreGarder(); $("#pa-souvenir")?.focus(); },
   "pa-souvenir-ok": () => {
     const t = ($("#pa-souvenir")?.value || "").trim();
@@ -292,8 +293,8 @@ document.addEventListener("keydown", (e) => {
 const NV_CLE = "fsp-nouveautes-vues";
 const NV_CHEVRON = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5l5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let nvEtat = null;
-const nvVue = () => { try { return !!localStorage.getItem(NV_CLE); } catch (e) { return true; } };
-function nvMarquer() { try { localStorage.setItem(NV_CLE, "1"); } catch (e) {} }
+const nvVue = () => { try { return !!Apparence.relu(NV_CLE); } catch (e) { return true; } };
+function nvMarquer() { Apparence.garder(NV_CLE, "1"); }
 // L'aperçu : une copie inerte de la gestion telle qu'elle vient de s'ouvrir, dans un cadre de 1280 px (la mise en page
 // d'ordinateur, même sur téléphone), en sombre, sans script (sandbox), mise à l'échelle de sa case.
 function nvApercu(boite, pret) {
@@ -305,7 +306,7 @@ function nvApercu(boite, pret) {
   f.setAttribute("sandbox", "allow-same-origin");
   f.setAttribute("aria-hidden", "true");
   f.tabIndex = -1;
-  f.srcdoc = `<!DOCTYPE html><html lang="fr" data-mode="sombre" data-teinte="${esc(apChoix().teinte)}"><head><meta charset="utf-8"><base href="${esc(location.href)}">${feuilles}</head><body>${copie.outerHTML}</body></html>`;
+  f.srcdoc = `<!DOCTYPE html><html lang="fr" data-mode="sombre" data-teinte="${esc(apChoix().teinte)}"><head><meta charset="utf-8"><base href="${esc(location.href)}">${feuilles}<style>*{scrollbar-width:none}*::-webkit-scrollbar{display:none}</style></head><body>${copie.outerHTML}</body></html>`;
   let fait = false;
   const fin = () => { if (!fait) { fait = true; pret(); } };
   f.addEventListener("load", fin, { once: true });

@@ -181,6 +181,15 @@ try {
     await page.reload();
     await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
     cas("Sombre et Bordeaux survivent au rechargement", await page.evaluate(() => document.documentElement.dataset.mode === "sombre" && document.documentElement.dataset.teinte === "bordeaux"));
+    // La déconnexion efface le stockage du site (Clear-Site-Data) : le choix survit par son cookie.
+    await page.evaluate(() => A["deconnexion-ok"]());
+    await page.waitForURL(/\/gestion\/connexion/);
+    cas("après la déconnexion, la connexion reste en sombre et Bordeaux", await page.evaluate(() => document.documentElement.dataset.mode === "sombre" && document.documentElement.dataset.teinte === "bordeaux"));
+    await page.fill('input[name="email"]', COURTIER);
+    await page.fill('input[name="pass"]', MDP);
+    await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').click()]);
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    cas("…et la gestion aussi, à la reconnexion", await page.evaluate(() => document.documentElement.dataset.mode === "sombre" && document.documentElement.dataset.teinte === "bordeaux"));
     await page.click('.rail-liens [data-a="reglages"]');
     await page.click('#voile [data-a="r-mode"][data-v="clair"]');
     await page.click('#voile [data-a="r-teinte"][data-v="bleu"]');
@@ -191,7 +200,14 @@ try {
   }
   {
     const { page, ctx, erreurs } = await entrer(ADMIN);
+    // Entre 641 et 1099 px, les Paramètres passent en une colonne, comme avant : la partie garde sa largeur.
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.evaluate(() => A.aller("parametres"));
+    cas("allumé, 1024 px : la partie des Paramètres prend la largeur, sous le menu", await page.evaluate(() => document.querySelector(".parametres.pa > section").getBoundingClientRect().width > 500));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => A.aller("portefeuille"));
     await page.click('.rail-liens [data-a="reglages"]');
+    cas("allumé, admin : Réglages tient dans 1440 × 900 sans défiler, sites repliés", await page.evaluate(() => { const f = document.querySelector("#voile .fenetre"); return f.scrollHeight <= f.clientHeight; }));
     cas("allumé, admin : Apparence, puis Genève, Dubaï, Marbella et le cadenas, repliés", await page.evaluate(() => [...document.querySelectorAll("#voile .r-pli")].map((p) => p.dataset.pli + (p.classList.contains("ouvert") ? "+" : "")).join(",") === "geneve,dubai,marbella,cadenas"));
     cas("allumé, admin : Genève montre le vrai domaine", (await page.textContent('#voile .r-pli[data-pli="geneve"] .r-dom')) === "fspgeneva.com");
     cas("allumé, admin : ni « Qui peut voir les sites » ni séparateur", await page.evaluate(() => !document.querySelector("#voile").textContent.includes("Qui peut voir les sites") && !document.querySelector("#voile .section")));

@@ -72,7 +72,7 @@ html[data-mode="sombre"] .toast-action{background:none;color:var(--toast-lien);f
 .fenetre.r-fen.seule{height:auto}
 .r-fen .f-entete-fen{padding:var(--e4) var(--e4) var(--e1)}
 .r-fen .f-entete-fen h2{font-size:var(--t-54);line-height:1.05;letter-spacing:-.02em}
-.r-fen .f-champs{display:block;padding:var(--e2) var(--e4) var(--e3)}
+.r-fen .f-champs{display:block;padding:var(--e2) var(--e4) var(--e1)}
 .r-titre{box-sizing:border-box;display:flex;align-items:baseline;gap:var(--e2);width:100%;min-height:76px;margin:0;padding:var(--e2) 0;border:0;background:none;color:var(--nuit);font:inherit;text-align:left}
 button.r-titre{cursor:pointer}
 .r-titre .r-nom{font-size:var(--t-30);line-height:1.1;letter-spacing:-.01em;transition:color .2s ease}
@@ -143,7 +143,8 @@ html.a-teinte,html.a-teinte *,html.a-teinte *::before,html.a-teinte *::after{tra
 
 /* ─── Les Paramètres d'Alix, repensés (planches 11 à 33, préfixe pa-). Le libellé en 15 px dans une colonne souple, les
    commandes dans une colonne de 320 px, 48 px de haut, sur le même bord ; 796 px en tout (460 + 16 + 320). Pas de trait. ─── */
-.parametres.pa{--h:48px;grid-template-columns:max-content minmax(0,1fr);gap:var(--e4)}
+.parametres.pa{--h:48px;gap:var(--e4)}
+@media (min-width:1100px){.parametres.pa{grid-template-columns:max-content minmax(0,1fr)}}
 .pa>section{gap:var(--e2)}
 .pa h2.grand{margin-bottom:var(--e1)}
 .pa-ligne,.pa-geste,.pa-pers{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:var(--e2);align-items:center;max-width:796px}
@@ -297,3 +298,5 @@ html .nv-voile .fenetre.nv-fen{
 }
 /* Mouvements réduits : un simple fondu, sans déplacement. */
 @media (prefers-reduced-motion:reduce){.nv-voile .nv-fen,.nv-voile.ouvert .nv-fen{transform:none}}
+/* La barre de défilement du plan garde sa place : les pages et les parties des Paramètres ne sautent plus de 10 px. */
+.plan{scrollbar-gutter:stable}

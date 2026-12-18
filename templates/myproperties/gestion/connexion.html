@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Login - Four Seasons Properties</title>
 <link rel="stylesheet" href="/gestion/polices/polices.css">
-<script>/* L'Apparence : le mode choisi dans la gestion sur cet appareil (localStorage fsp-apparence), posé avant le premier rendu. */try{(function(){var c=JSON.parse(localStorage.getItem("fsp-apparence")||"null");if(!c||typeof c!=="object")return;var m=c.mode==="appareil"?(matchMedia("(prefers-color-scheme: dark)").matches?"sombre":"clair"):c.mode==="sombre"?"sombre":"clair",h=document.documentElement;h.setAttribute("data-mode",m);h.setAttribute("data-teinte",["bleu","bordeaux","sapin","bronze","prune"].indexOf(c.teinte)>=0?c.teinte:"bleu");if(m==="sombre")document.querySelector('meta[name="theme-color"]').setAttribute("content","#1b1d20")})()}catch(e){}</script>
+<script>/* L'Apparence : le mode choisi dans la gestion sur cet appareil (localStorage fsp-apparence), posé avant le premier rendu. */try{(function(){var v=localStorage.getItem("fsp-apparence"),k=document.cookie.match(/(?:^|; )fsp-apparence=([^;]*)/);if(v===null&&k)v=decodeURIComponent(k[1]);var c=JSON.parse(v||"null");if(!c||typeof c!=="object")return;var m=c.mode==="appareil"?(matchMedia("(prefers-color-scheme: dark)").matches?"sombre":"clair"):c.mode==="sombre"?"sombre":"clair",h=document.documentElement;h.setAttribute("data-mode",m);h.setAttribute("data-teinte",["bleu","bordeaux","sapin","bronze","prune"].indexOf(c.teinte)>=0?c.teinte:"bleu");if(m==="sombre")document.querySelector('meta[name="theme-color"]').setAttribute("content","#1b1d20")})()}catch(e){}</script>
 <style>
   :root {
     --encre: #0c1836; --papier: #ffffff; --trait: #e2ddd5; --doux: #8d8d9b; --alerte: #a3261b;

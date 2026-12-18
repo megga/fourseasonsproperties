@@ -8,9 +8,26 @@
   var html = document.documentElement, sombreAppareil = null, choix = null;
   try { sombreAppareil = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null; } catch (e) {}
 
+  // La déconnexion efface le stockage du site (Clear-Site-Data "storage", serveur.mjs) mais pas les cookies : le
+  // choix est aussi gardé dans un cookie lisible par la page, sans rien de secret, pour survivre à la déconnexion.
+  function cookie(cle) {
+    var m = document.cookie.match(new RegExp("(?:^|; )" + cle + "=([^;]*)"));
+    try { return m ? decodeURIComponent(m[1]) : null; } catch (e) { return null; }
+  }
+  function garder(cle, valeur) {
+    try { if (valeur === null) localStorage.removeItem(cle); else localStorage.setItem(cle, valeur); } catch (e) {}
+    document.cookie = cle + "=" + (valeur === null ? "; Max-Age=0" : encodeURIComponent(valeur) + "; Max-Age=31536000")
+      + "; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+  }
+  function relu(cle) {
+    var v = null;
+    try { v = localStorage.getItem(cle); } catch (e) {}
+    if (v === null) { v = cookie(cle); if (v !== null) try { localStorage.setItem(cle, v); } catch (e) {} }
+    return v;
+  }
   function lire() {
     try {
-      var c = JSON.parse(localStorage.getItem(CLE) || "null");
+      var c = JSON.parse(relu(CLE) || "null");
       if (!c || typeof c !== "object") return null;
       return { mode: MODES.indexOf(c.mode) >= 0 ? c.mode : "clair", teinte: TEINTES.indexOf(c.teinte) >= 0 ? c.teinte : "bleu" };
     } catch (e) { return null; }
@@ -39,9 +56,11 @@
   // Pour l'écran Réglages (lot 2) : Apparence.appliquer({mode, teinte}) enregistre et pose ; appliquer(null) efface.
   window.Apparence = window.Apparence || {};
   window.Apparence.lire = lire;
+  window.Apparence.garder = garder;
+  window.Apparence.relu = relu;
   window.Apparence.appliquer = function (nouveau) {
     var c2 = nouveau ? { mode: MODES.indexOf(nouveau.mode) >= 0 ? nouveau.mode : "clair", teinte: TEINTES.indexOf(nouveau.teinte) >= 0 ? nouveau.teinte : "bleu" } : null;
-    try { if (c2) localStorage.setItem(CLE, JSON.stringify(c2)); else localStorage.removeItem(CLE); } catch (e) {}
+    garder(CLE, c2 ? JSON.stringify(c2) : null);
     poser(c2);
     return c2;
   };
