@@ -135,10 +135,14 @@ export function creerAnnonce(donnees, champs, session) {
   const adresseEn = propre(en.adresse, 200);
   if (!adresse || !adresseEn) erreurs.push("L'adresse, en français et en anglais, doit faire 1 à 200 caractères.");
 
+  // Un compte admin sans fiche de courtier (Julien) : le courtier demandé, sinon celui de la commune (par son slug, pas par
+  // le nom saisi : « Cologny » ne valait pas « cologny », 18.12.2026), sinon le seul courtier du site, sinon le sien.
   let courtier = session.courtier;
   if (session.role === "admin") {
+    const seul = donnees.courtiers.length === 1 ? donnees.courtiers[0].slug : null;
     courtier = champs.courtier
-      || (donnees.courtiers.find((c) => (c.communes || []).includes(champs.localite)) || {}).slug
+      || (facette && (donnees.courtiers.find((c) => (c.communes || []).includes(facette.valeur)) || {}).slug)
+      || (donnees.courtiers.some((c) => c.slug === session.courtier) ? session.courtier : seul)
       || session.courtier;
   }
   if (!donnees.courtiers.some((c) => c.slug === courtier)) erreurs.push("Courtier inconnu.");
