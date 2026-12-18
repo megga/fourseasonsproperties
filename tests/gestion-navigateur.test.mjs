@@ -883,10 +883,15 @@ try {
   await page.click('[data-k="types"][data-v="villa"]');
   await page.click('[data-a="recherche-ok"]');
   await page.locator(".contact-faits").waitFor();
-  cas("ouvert, le contact a sa page : lui seul, quatre faits au plus, le reste derrière « Tout voir »",
+  cas("ouvert, le contact a sa page : lui seul, quatre faits au plus, le reste déplié d'office (Greg, 18.12.2026)",
     (await page.textContent("h1.titre-page")).trim() === "Jeanne Martin" && await page.locator(".contact").count() === 0
-    && await page.locator(".contact-faits > div").count() <= 4 && await page.locator(".contact-tout").count() === 0
+    && await page.locator(".contact-faits > div").count() <= 4 && await page.locator(".contact-tout").count() === 1
+    && (await page.textContent('[data-a="c-tout"]')) === "Moins"
     && await page.locator('.contact-pied [data-a="recherche-suppr"]').count() === 1);
+  await page.click('[data-a="c-tout"]');
+  cas("« Moins » replie le détail", await page.locator(".contact-tout").count() === 0 && (await page.textContent('[data-a="c-tout"]')) === "Tout voir");
+  await page.click('[data-a="c-tout"]');
+  cas("« Tout voir » le redéplie", await page.locator(".contact-tout").count() === 1);
   await page.click('[data-a="c-retour"]');
   await page.locator(".contact").first().waitFor();
   cas("« ← Contacts » ramène à la liste : son nom et une phrase courte", /Jeanne Martin/.test(await page.textContent(".contact .rech-nom")) && /Villa à Cologny, 9 M CHF/.test(await page.textContent(".contact .rech-tete .sous")));
@@ -916,7 +921,6 @@ try {
   await page.click('[data-a="recherche-ok"]');
   await page.locator(".contact-faits").waitFor();
   cas("enregistré, le brouillon s'efface", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
-  await page.click('[data-a="c-tout"]');
   const tout = await page.textContent(".contact-tout");
   cas("la fiche montre « Flexible, avant le 1er juin 2027 » et la piscine", /Flexible, avant le 1er\u00a0juin\u00a02027/.test(tout) && /Piscinable/.test(tout));
   await page.click('[data-a="c-retour"]');
@@ -948,6 +952,30 @@ try {
     RECHERCHES.splice(0, RECHERCHES.length, ...garde); MATCH.splice(0, MATCH.length, ...gardeM); rendreNav();
     return menu === "2" && liste === 2;
   }));
+
+  // Chaque retour ramène d'où l'on vient (Greg, 18.12.2026) : Match, le contact ouvert depuis Match, la fiche ouverte
+  // depuis ce contact ou depuis Match ; depuis le portefeuille, rien ne change.
+  {
+    const jeanne = await page.evaluate(() => RECHERCHES.find((r) => r.nom === "Jeanne Martin").id), slug = await page.evaluate(() => BIENS[0].slug);
+    const retourTexte = () => page.textContent("#vue .retour");
+    await page.evaluate((id) => { A.aller("match"); A["voir-recherche"](id); }, jeanne);
+    cas("retour : le contact ouvert depuis Match dit « ← Match »", (await retourTexte()) === "← Match");
+    await page.evaluate((x) => A.ouvrir(x), slug);
+    cas("retour : la fiche ouverte depuis le contact dit son nom", (await retourTexte()) === "← Jeanne Martin");
+    await page.click('[data-a="retour"]');
+    cas("retour : la fiche ramène au contact, qui ramène toujours à Match", await page.evaluate((id) => S.vue === "recherches" && S.ouverte === id, jeanne) && (await retourTexte()) === "← Match");
+    await page.click('[data-a="c-retour"]');
+    cas("retour : le contact ramène à Match", await page.evaluate(() => S.vue === "match"));
+    await page.evaluate((x) => A.ouvrir(x), slug);
+    cas("retour : la fiche ouverte depuis Match dit « ← Match »", (await retourTexte()) === "← Match");
+    await page.click('[data-a="retour"]');
+    cas("retour : la fiche ramène à Match", await page.evaluate(() => S.vue === "match"));
+    await page.evaluate((x) => { A["aller-site"]("geneve"); A.ouvrir(x); }, slug);
+    cas("retour : depuis le portefeuille, rien ne change", (await retourTexte()) === "← Genève");
+    await page.click('[data-a="retour"]');
+    cas("retour : la fiche ramène au portefeuille", await page.evaluate(() => S.vue === "portefeuille"));
+    await page.evaluate(() => { S.ouverte = null; A.aller("recherches"); });
+  }
 
   // Un onglet ou « Plus de critères » n'est pas une saisie : aucun brouillon.
   await page.click('[data-a="recherche-form"]');
@@ -1164,7 +1192,6 @@ try {
   await page.waitForFunction((nb) => document.querySelector("#nf-panneau .nf-nb")?.textContent === String(nb + 1), nbAvantNotes, { timeout: 2500 }).catch(() => {});
   cas("client : de retour de Notes, la note créée là-bas compte et paraît dans l'encart", (await page.textContent("#nf-panneau .nf-nb")) === String(nbAvantNotes + 1)
     && (await page.textContent("#nf-cartes")).includes("Créée dans Notes filtré"));
-  await page.click('[data-a="c-tout"]');
   cas("client : les notes ne reviennent pas sous « Tout voir »", !(await page.textContent(".contact-tout")).includes("De la part de"));
   await page.click('[data-a="c-retour"]');
 
