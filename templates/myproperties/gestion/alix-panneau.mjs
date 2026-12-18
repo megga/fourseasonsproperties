@@ -10,7 +10,10 @@
 // Relue à chaque requête qui en dépend, sans cache : retirer un compte prend effet à la requête suivante, sans
 // redéploiement. Absente, illisible ou mal formée : liste vide, personne ne voit le panneau.
 //
-// Importé par serveur.mjs, jamais servi.
+// La même garde ferme la table alix_actions (lot 2, gestion/alix-actions.mjs) : Alix n'y écrit que pour un compte dont
+// le panneau est ouvert (panneauOuvertAuCompte), et seulement pendant un tour du panneau.
+//
+// Importé par serveur.mjs et gestion/alix-actions.mjs, jamais servi.
 
 export const CLE_COMPTES = "acces/alix-panneau-comptes.json";
 export const MODULE_PANNEAU = "alix-panneau";
@@ -31,13 +34,24 @@ export async function comptesDuPanneau(env) {
 }
 
 /**
- * Le panneau est ouvert à cette session : module allumé, session par cookie (ni Alix, ni le jeton du fichier des
- * annonces), rôle admin, courtier dans la liste et porté par un seul compte de GESTION_COMPTES. Le cookie ne porte que
- * le courtier : si deux comptes le partagent, aucun ne passe, le verrou se ferme plutôt que de deviner.
+ * Le panneau est ouvert à ce courtier : module allumé, courtier dans la liste, porté par un seul compte de
+ * GESTION_COMPTES, et ce compte admin. Si deux comptes partagent le courtier, aucun ne passe : le verrou se ferme
+ * plutôt que de deviner. C'est aussi la garde de la table alix_actions (gestion/alix-actions.mjs) : Alix n'y écrit que
+ * pour un compte dont le panneau est ouvert.
+ */
+export async function panneauOuvertAuCompte(env, config, courtier) {
+  if (!config?.modules?.has(MODULE_PANNEAU) || !courtier) return false;
+  const comptes = (config.comptes || []).filter((c) => c?.courtier === courtier);
+  if (comptes.length !== 1 || comptes[0].role !== "admin") return false;
+  return (await comptesDuPanneau(env)).has(courtier);
+}
+
+/**
+ * Le panneau est ouvert à cette session : session par cookie (ni Alix, ni le jeton du fichier des annonces), rôle
+ * admin, et le panneau ouvert à son courtier (panneauOuvertAuCompte).
  */
 export async function panneauOuvert(env, config, session) {
   if (!config?.modules?.has(MODULE_PANNEAU)) return false;
   if (!session || session.via || session.role !== "admin") return false;
-  if ((config.comptes || []).filter((c) => c?.courtier === session.courtier).length !== 1) return false;
-  return (await comptesDuPanneau(env)).has(session.courtier);
+  return panneauOuvertAuCompte(env, config, session.courtier);
 }

@@ -38,6 +38,9 @@
 //                         figurer dans GESTION_COMPTES
 // Sans ces deux variables, aucune clé n'ouvre la gestion. Alix a ensuite les
 // droits du compte : un courtier, ses annonces ; un admin, toutes.
+// Pendant un tour du panneau de la gestion, le noyau ajoute « x-alix-tour: <32 hexadécimaux> » : un prix changé
+// (PUT /annonces/<slug>, ecrireAnnonce) ou une visibilité changée par Alix est alors noté dans alix_actions
+// (gestion/alix-actions.mjs). Sans cet en-tête (WhatsApp), rien de neuf n'est écrit et la réponse ne change pas.
 //
 // LE FICHIER DES ANNONCES. scripts/annonces.mjs le tire de D1 et le repousse (tâche 15), avec un jeton,
 // « Authorization: Jeton <jeton> », et l'adresse d'un compte administrateur, « X-Gestion-Compte: <e-mail> ».
@@ -65,6 +68,7 @@ import { estUneRelecture } from "./notes.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 import { allumes, indexAvecModules, moduleDe } from "./modules.mjs";
 import { FICHIERS_DU_PANNEAU, MODULE_PANNEAU, panneauOuvert } from "./alix-panneau.mjs";
+import { TOUR, noterAction, prixRange } from "./alix-actions.mjs";
 import { CLIENT } from "../site.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
@@ -358,7 +362,13 @@ function sessionAlix(request, config, cle) {
   const email = String(request.headers.get("X-Gestion-Compte") || "").trim().toLowerCase();
   if (!email || !config.comptesAlix.includes(email)) return null;
   const compte = config.comptes.find((c) => String(c.email || "").toLowerCase() === email);
-  return compte ? { courtier: compte.courtier, role: compte.role === "admin" ? "admin" : "courtier", via: "alix" } : null;
+  if (!compte) return null;
+  const session = { courtier: compte.courtier, role: compte.role === "admin" ? "admin" : "courtier", via: "alix" };
+  // Le tour du panneau (x-alix-tour, envoyé par le noyau pendant un tour de /site/conversation) : il ne sert qu'à
+  // marquer les gestes d'Alix (gestion/alix-actions.mjs). Non énumérable : `moi` de /donnees et /resume reste tel quel.
+  const tour = request.headers.get("x-alix-tour");
+  if (tour !== null && TOUR.test(tour)) Object.defineProperty(session, "tour", { value: tour, enumerable: false });
+  return session;
 }
 
 /** scripts/annonces.mjs, au nom d'un compte de GESTION_COMPTES : le jeton ET l'adresse, pour le seul fichier des
@@ -427,16 +437,11 @@ async function api(request, env, config, session, github, attendre) {
       return json({ erreur: "Requête illisible." }, 400);
     }
     if (!corps.sha) return json({ erreur: "Il manque la version de la donnée (sha)." }, 400);
-    let modifiee, masquee, avertissement;
-    const r = await modifierDepot(config, github, {
+    let avertissement, prixAvant;
+    const { r, annonce: modifiee, masquee } = await ecrireAnnonce(config, github, session, m[1], {
       attendu: corps.sha,
-      modifier: async (textes) => {
-        const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
-        // Affichée ou masquée : une annonce masquée se retouche avant de revenir (nouvelle gestion, 20.11.2026).
-        let annonce;
-        ({ annonce, masquee } = trouverAnnonce(donnees, m[1]));
-        if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
-        if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+      changer: async (donnees, annonce) => {
+        prixAvant = prixRange(annonce);
         const champs = corps.champs && typeof corps.champs === "object" ? corps.champs : {};
         const trop = tropDeBlocs(champs);
         if (trop) return { statut: 400, erreur: trop };
@@ -450,15 +455,15 @@ async function api(request, env, config, session, github, attendre) {
         if (erreurs.length) return { statut: 400, erreur: erreurs.join(" ") };
         ecrireOrigine(annonce, anglais.origine, anglais.revoir);
         avertissement = anglais.avertissement;
-        modifiee = annonce;
-        return {
-          auteur: auteurDe(donnees, session),
-          fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
-          message: `Annonce ${annonce.slug} modifiée ${provenance(session)}`,
-        };
+        return null;
       },
     });
     if (r.erreur) return json({ erreur: r.erreur }, r.statut);
+    // Un prix changé par Alix pendant un tour du panneau : la ligne de son geste, le prix seul (gestion/alix-actions.mjs).
+    // Hors de ce tour, rien n'est écrit et la réponse est celle d'avant.
+    if (session.tour && prixAvant.prix !== modifiee.prix) {
+      await noterAction(env, config, session, { bien: modifiee.slug, genre: "prix", avant: prixAvant, apres: prixRange(modifiee) });
+    }
     return json({ sha: r.sha, annonce: { ...annoncePublique(modifiee), ...(masquee ? { masquee: true } : {}) }, ...(avertissement ? { avertissement } : {}) });
   }
 
@@ -495,6 +500,34 @@ async function api(request, env, config, session, github, attendre) {
   }
 
   return actions(request, env, route, config, session, github, attendre);
+}
+
+/**
+ * Écrit une annonce, affichée ou masquée, par modifierDepot : relue, 404 si elle n'existe pas, 403 si elle n'est pas à
+ * la session, puis `changer(donnees, annonce)`, qui la modifie et rend null, ou {statut, erreur} pour refuser sans rien
+ * écrire. Le jugement se fait sur la donnée relue, dans modifierDepot : aucune écriture ne passe entre les deux.
+ * PUT /annonces/<slug> et l'annulation d'un prix (gestion/alix.mjs) passent par elle. Rend {r, annonce, masquee}.
+ */
+export async function ecrireAnnonce(config, github, session, slug, { attendu, changer, message }) {
+  let annonce, masquee;
+  const r = await modifierDepot(config, github, {
+    attendu,
+    modifier: async (textes) => {
+      const donnees = JSON.parse(textes[CHEMIN_DONNEES]);
+      // Affichée ou masquée : une annonce masquée se retouche avant de revenir (nouvelle gestion, 20.11.2026).
+      ({ annonce, masquee } = trouverAnnonce(donnees, slug));
+      if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+      if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+      const refus = await changer(donnees, annonce);
+      if (refus) return refus;
+      return {
+        auteur: auteurDe(donnees, session),
+        fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+        message: `Annonce ${annonce.slug} ${message || "modifiée"} ${provenance(session)}`,
+      };
+    },
+  });
+  return { r, annonce, masquee };
 }
 
 /** Un courtier modifie ses annonces ; un compte admin, toutes. */

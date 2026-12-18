@@ -18,7 +18,7 @@ const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion
 const { CLE_COMPTES, comptesDuPanneau } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { clientDeLaGestion, composer, lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
-const { fauxD1, fauxGithub, fauxR2, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { BIEN_ESSAI, fauxD1, fauxGithub, fauxR2, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 let reussis = 0;
 const echecs = [];
@@ -96,7 +96,9 @@ const REQUETES = [
   ["GET", "/api/gestion/alix/conversation"],
   ["POST", "/api/gestion/alix/conversation", JSON.stringify({ texte: "Combien de biens à Cologny ?" })],
   ["GET", "/api/gestion/alix/actions"],
+  ["GET", "/api/gestion/alix/actions?bien=x"],
   ["POST", "/api/gestion/alix/actions/a1/annuler", "{}"],
+  ["POST", "/api/gestion/alix/actions/a000000000000/annuler", "{}"],
   ["GET", "/api/gestion/alix/a-traiter"],
   ["POST", "/api/gestion/alix/a-traiter/t1", "{}"],
 ];
@@ -130,6 +132,31 @@ cas("…app/alix.js : 404", jsGreg.status === 404 && !jsGreg.corps.includes("Ali
 const clientGreg = await appel("GET", "/gestion/client.json");
 cas("…gestion/client.json : octet pour octet celui du module éteint",
   clientGreg.corps === JSON.stringify(clientDeLaGestion({ ...CLIENT, modules: MODULES_ETEINTS }), null, 2) + "\n");
+
+// Ses enregistrements (lot 2) : une baisse de prix et un masquage faits par le compte de Greg répondent comme quand le
+// module est éteint, hors sha, et n'écrivent aucune ligne d'alix_actions, même avec un en-tête de tour.
+{
+  const enregistrer = async (modules) => {
+    fauxGithub(RACINE);
+    const entetes = { Cookie: await cookie(GREG), Origin: "https://gestion.essai.test", "Content-Type": "application/json", "x-alix-tour": "0123456789abcdef0123456789abcdef" };
+    const sha = JSON.parse((await appel("GET", "/api/gestion/donnees", { modules, entetes })).corps).sha;
+    const sortie = [];
+    for (const [chemin, corps] of [[`/api/gestion/annonces/${BIEN_ESSAI.slug}`, { sha, champs: { prix: { montant: 18000000, devise: "CHF" } } }],
+      [`/api/gestion/annonces/${BIEN_ESSAI.slug}/visibilite`, { masquee: true }]]) {
+      const r = await appel("PUT", chemin, { modules, entetes, corps: JSON.stringify(corps) });
+      const lu = JSON.parse(r.corps);
+      delete lu.sha;
+      sortie.push([r.status, lu, r.cookie]);
+    }
+    return sortie;
+  };
+  const eteint = await enregistrer(MODULES_ETEINTS);
+  const allume = await enregistrer(MODULES_ALLUMES);
+  let lignes = 0;
+  try { lignes = db.sqlite.prepare("SELECT count(*) AS n FROM alix_actions").get().n; } catch {}
+  cas("…ses enregistrements (prix, masquage) : même statut et même corps hors sha, aucune ligne écrite",
+    eteint.every(([s]) => s === 200) && JSON.stringify(eteint) === JSON.stringify(allume) && lignes === 0, JSON.stringify(allume.map(([s]) => s)));
+}
 
 // ── Le compte de la liste voit le module ────────────────────────
 
