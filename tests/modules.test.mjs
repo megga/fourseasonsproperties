@@ -102,7 +102,7 @@ cas("chaque module déclare ses secrets et ses liaisons (13.2)", [SOCLE, ...Obje
 
 // ── Les dépendances ─────────────────────────────────────────────
 
-cas("Four Seasons allume tout, sauf l'Apparence, coupée", allumes(lireClient("fourseasons")).size === Object.keys(MODULES).length - 1 && !allumes(lireClient("fourseasons")).has("apparence"));
+cas("Four Seasons allume tout, l'Apparence comprise (V2.15.0)", allumes(lireClient("fourseasons")).size === Object.keys(MODULES).length && allumes(lireClient("fourseasons")).has("apparence"));
 cas("Four Seasons : sa liste est valide", validerModules(lireClient("fourseasons").modules).length === 0);
 cas("match sans biens est refusé", validerModules(["match"]).some((e) => e.includes("biens")));
 cas("un module inconnu est refusé", validerModules(["biens", "inconnu"]).length === 1);
@@ -113,7 +113,7 @@ cas("sans biens, refusé (T6)", validerModules(["contacts"]).length === 1);
 cas("biens et contacts : valide", validerModules(["biens", "contacts"]).length === 0);
 cas("client.json : une liste de modules fausse est nommée", valider({ ...lireClient("fourseasons"), modules: ["biens", "inconnu"] }).some((e) => e.startsWith("modules")));
 cas("client.json : sans liste de modules, refusé", valider({ ...lireClient("fourseasons"), modules: undefined }).includes("modules"));
-cas("gestion/client.json porte les modules", clientDeLaGestion(composer(lireClient("fourseasons"), "geneve").CLIENT).modules?.length === 9);
+cas("gestion/client.json porte les modules", clientDeLaGestion(composer(lireClient("fourseasons"), "geneve").CLIENT).modules?.length === 10);
 
 // ── Les scripts envoyés ─────────────────────────────────────────
 
@@ -124,13 +124,15 @@ cas("…ni ceux de match, d'Alix, des sites, de la fiche PDF, de la dictée",
 const sansPanneau = { modules: lireClient("fourseasons").modules.filter((m) => m !== "alix-panneau") };
 cas("alix-panneau éteint : index.html sans app/alix.js, le reste tel quel",
   !indexGenere(sansPanneau).includes("app/alix.js")
-  && indexGenere(sansPanneau) === LIGNES_APPARENCE.reduce((t, l) => t.replace(l, ""), fs.readFileSync(INDEX, "utf8")).replace('<script src="app/alix.js"></script>\n', ""));
+  && indexGenere(sansPanneau) === fs.readFileSync(INDEX, "utf8").replace('<script src="app/alix.js"></script>\n', ""));
 cas("…et ceux du socle restent dans l'ordre", indexGenere(sansNotes).split("\n").filter((l) => l.startsWith("<script src=")).join("\n")
   === fs.readFileSync(INDEX, "utf8").split("\n").filter((l) => l.startsWith("<script src=") && SOCLE.scripts.some((s) => l.includes(`"${s}"`))).join("\n"));
-// L'Apparence reste coupée chez Four Seasons tant que le chantier n'est pas fini (Greg ne voit rien avant).
-cas("Four Seasons : index.html sans les trois lignes de l'Apparence, le reste inchangé",
-  !lireClient("fourseasons").modules.includes("apparence")
-  && indexGenere(lireClient("fourseasons")) === LIGNES_APPARENCE.reduce((t, l) => t.replace(l, ""), fs.readFileSync(INDEX, "utf8")));
+// L'Apparence allumée chez Four Seasons (V2.15.0, Julien, 19.12.2026) : index.html garde ses trois lignes.
+cas("Four Seasons : index.html garde les trois lignes de l'Apparence",
+  lireClient("fourseasons").modules.includes("apparence")
+  && LIGNES_APPARENCE.every((l) => indexGenere(lireClient("fourseasons")).includes(l)));
+cas("apparence coupée : index.html sans ses trois lignes, le reste inchangé",
+  indexGenere({ modules: lireClient("fourseasons").modules.filter((m) => m !== "apparence") }) === LIGNES_APPARENCE.reduce((t, l) => t.replace(l, ""), fs.readFileSync(INDEX, "utf8")));
 cas("apparence allumée : sa feuille et ses deux scripts restent", LIGNES_APPARENCE.every((l) => indexGenere({ modules: [...lireClient("fourseasons").modules, "apparence"] }).includes(l)));
 
 // ── Le serveur ──────────────────────────────────────────────────

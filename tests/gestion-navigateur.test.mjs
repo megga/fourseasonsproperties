@@ -156,9 +156,15 @@ function mesure(nom, ok) {
 const donnees = () => gh.donnees();
 const lireR2 = (cle) => R2.objets.has(cle);
 
+// L'annonce des Nouveautés s'ouvre une fois par appareil pour un admin (module apparence, allumé en V2.15.0) : ces
+// parcours testent autre chose, on la marque vue d'avance. gestion-apparence-navigateur teste l'annonce elle-même.
+const nvVueDAvance = () => { try { localStorage.setItem("fsp-nouveautes-vues", "1"); } catch (e) {} };
 let navigateur;
 try {
   navigateur = await chromium.launch();
+  const ouvrirPage = navigateur.newPage.bind(navigateur), ouvrirContexte = navigateur.newContext.bind(navigateur);
+  navigateur.newPage = async (o) => { const p = await ouvrirPage(o); await p.addInitScript(nvVueDAvance); return p; };
+  navigateur.newContext = async (o) => { const c = await ouvrirContexte(o); await c.addInitScript(nvVueDAvance); return c; };
 } catch (e) {
   console.error("Chromium introuvable : npx playwright install chromium\n" + String(e.message).split("\n")[0]);
   serveur.close();

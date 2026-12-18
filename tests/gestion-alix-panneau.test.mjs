@@ -14,9 +14,8 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const INDEX = path.join(SITE, "gestion", "index.html");
-// index.html tel que la gestion le sert à Four Seasons : sans les lignes de l'Apparence, module coupé (gestion/modules.mjs).
-const indexServi = () => ['<link rel="stylesheet" href="app/apparence.css">', '<script src="app/apparence-tete.js"></script>', '<script src="app/apparence.js"></script>']
-  .reduce((t, l) => t.replace(l + "\n", ""), fs.readFileSync(INDEX, "utf8"));
+// index.html tel que la gestion le sert à Four Seasons : l'Apparence allumée (V2.15.0), le fichier entier.
+const indexServi = () => fs.readFileSync(INDEX, "utf8");
 const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
 const { CLE_COMPTES, comptesDuPanneau } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
