@@ -2168,7 +2168,21 @@ try {
       && (await auBout(".ax-carte-prix s").textContent()) === prixDepart && await page4.locator(".ax-carte-prix s").count() === 1);
     cas("390×844 : un seul « Annuler », sous la dernière réponse ; l'ancienne garde « Annulé »", await page4.locator(".ax-annuler").count() === 1
       && await auBout(".ax-annuler").count() === 1 && await page4.locator(".ax-annule").count() === 1);
-    cas("390×844 : la carte tient dans le panneau", await auBout(".ax-carte").evaluate((c) => { const r = c.getBoundingClientRect(); return r.left >= 16 && r.right <= innerWidth - 16 && c.scrollWidth <= c.clientWidth + 1; }));
+    // Mesurée une fois le panneau immobile (deux images sans mouvement) ; en échec, les mesures sont écrites.
+    const mesureCarte = await auBout(".ax-carte").evaluate(async (c) => {
+      let avant = null;
+      for (let i = 0; i < 40; i++) {
+        await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+        const r = c.getBoundingClientRect();
+        if (avant && Math.abs(r.left - avant.left) < 0.5 && Math.abs(r.right - avant.right) < 0.5) break;
+        avant = r;
+      }
+      const r = c.getBoundingClientRect();
+      return { gauche: r.left, droite: r.right, largeur: innerWidth, defile: c.scrollWidth, visible: c.clientWidth };
+    });
+    const carteTient = mesureCarte.gauche >= 16 && mesureCarte.droite <= mesureCarte.largeur - 16 && mesureCarte.defile <= mesureCarte.visible + 1;
+    if (!carteTient) console.log("   mesures de la carte :", JSON.stringify(mesureCarte));
+    cas("390×844 : la carte tient dans le panneau", carteTient);
     if (CAPT) await page4.screenshot({ path: path.join(CAPT, "alix-prix-telephone.png") });
     await auBout(".ax-annuler").click();
     await auBout(".ax-annule").waitFor({ timeout: 5000 });

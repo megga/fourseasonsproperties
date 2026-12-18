@@ -157,6 +157,34 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
   cas("une réponse sans texte : 502", illisible.status === 502);
 }
 
+// un noyau d'avant `tour` (avant megga-agents#636)
+{
+  // Il refuse {texte, tour} en 400 ; {texte} seul passe.
+  const appels = [];
+  const ancien = async (url, o = {}) => {
+    const a = { url: String(url), methode: o.method || "GET", compte: o.headers?.["x-gestion-compte"], brut: o.body ?? null, corps: o.body ? JSON.parse(o.body) : null };
+    appels.push(a);
+    if (a.corps && "tour" in a.corps) return new Response(JSON.stringify({ erreur: "champ inconnu" }), { status: 400 });
+    return new Response(JSON.stringify({ reponse: "Douze biens à Cologny.", id: "m43", quand: 1797580800 }));
+  };
+  const r = await alixRoute(poste({ texte: "Combien à Cologny ?" }), ENV, ROUTE, ADMIN, ancien);
+  const j = await r.json();
+  cas("tour_refuse_400 : la réponse arrive, sans actions", r.status === 200 && j.reponse === "Douze biens à Cologny." && j.id === "m43" && j.actions.length === 0);
+  cas("…deux envois : {texte, tour}, puis {texte} seul", appels.length === 2 && Object.keys(appels[0].corps).sort().join() === "texte,tour"
+    && Object.keys(appels[1].corps).join() === "texte" && appels[1].corps.texte === "Combien à Cologny ?");
+  cas("…le second avec un compte signé valable, celui de la session", compteVerifie(appels[1]) === "gregory-lyonnet");
+
+  const deux = porte(400, { erreur: "illisible" });
+  const r2 = await alixRoute(poste({ texte: "Bonjour" }), ENV, ROUTE, ADMIN, deux);
+  cas("deux_400 : 502 comme avant, après deux envois seulement", r2.status === 502 && deux.appels.length === 2 && !(await r2.json()).reessayer);
+
+  const panne = porte(503, { reponse: "Je reviens vers vous." });
+  await alixRoute(poste({ texte: "Bonjour" }), ENV, ROUTE, ADMIN, panne);
+  const lecture = porte(400, { erreur: "illisible" });
+  await alixRoute(lit(), ENV, ROUTE, ADMIN, lecture);
+  cas("un_503 : un seul appel ; un 400 en lecture non plus ne relance pas", panne.appels.length === 1 && lecture.appels.length === 1);
+}
+
 // l'historique
 {
   const p = porte(200, {

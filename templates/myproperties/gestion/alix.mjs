@@ -11,10 +11,13 @@
 //   POST /api/gestion/alix/conversation   {texte}   → {reponse, id, quand, cartes, actions}
 //   GET  /api/gestion/alix/conversation   ?avant=   → {messages: [{id, de: "greg"|"alix", texte, quand}], suite}
 // relayées à la porte, POST {texte, tour} et GET ?avant= sur <SOCLE_URL>/site/<client>/conversation, avec la clé du
-// site. Le tour (lot 2) : 32 hexadécimaux tirés à chaque POST ; le noyau le renvoie à la gestion dans l'en-tête
-// x-alix-tour de chaque appel d'Alix pendant cette réponse, et ses gestes sur un bien s'écrivent sous ce tour
-// (gestion/alix-actions.mjs). Les gestes, leurs cartes, le Suivi d'un bien et « Annuler » : plus bas, « Les gestes
-// d'Alix ».
+// site. Le tour (lot 2) : 32 hexadécimaux tirés à chaque POST, rangés avec le compte de la session dans alix_tours
+// (ouvrirTour) avant l'appel à la porte ; le noyau le renvoie à la gestion dans l'en-tête x-alix-tour de chaque appel
+// d'Alix pendant cette réponse, et ses gestes sur un bien s'écrivent sous ce tour (gestion/alix-actions.mjs).
+// Un noyau qui ne connaît pas encore `tour` (avant megga-agents#636) refuse {texte, tour} en 400 : la gestion renvoie
+// alors une seule fois {texte}, sans tour, avec un compte signé neuf. Un 400 dit que le noyau a refusé le corps avant
+// tout tour, donc sans risque de message en double ; aucun autre statut ne relance. Cette réponse vient sans actions.
+// Les gestes, leurs cartes, le Suivi d'un bien et « Annuler » : plus bas, « Les gestes d'Alix ».
 //   GET  /api/gestion/alix/actions?bien=<slug>   → {lignes: [{id, quand, texte}]}
 //   POST /api/gestion/alix/actions/<id>/annuler  → {action}
 // Le compte n'est ni dans l'adresse ni dans le corps : il part signé dans l'en-tête X-Gestion-Compte, car la clé du
@@ -38,7 +41,7 @@ import { hmacHex, maintenant, sha256Hex } from "./signature.mjs";
 import { socle } from "./socle.mjs";
 import {
   actionDuCompte, actionsDesMessages, actionsDuBien, actionsDuTour, dernieresSurLesBiens, lierMessage, lignesDuSuivi, marquerAnnulee,
-  montantAffiche, poserVisibilite, prixAffiche, prixRange, vueAction,
+  demarquerAnnulee, montantAffiche, ouvrirTour, poserVisibilite, prixAffiche, prixRange, vueAction,
 } from "./alix-actions.mjs";
 
 const ROUTE_CONVERSATION = "/alix/conversation";
@@ -154,18 +157,36 @@ async function conversation(request, env, session, appeler, contexte) {
   }
   const avant = new URL(request.url).searchParams.get("avant") || "";
   const parametres = INSTANT.test(avant) ? `?${new URLSearchParams({ avant })}` : "";
-  const signe = await compteSigne(clePanneau, session.courtier, corps ? "POST" : "GET", corps ? corps.texte : null);
+  // Le tour, lié au compte de la session avant l'appel : seul un tour ouvert ici écrit des gestes. Une panne de la
+  // table ne fait pas échouer la conversation : la réponse vient sans actions.
+  if (corps && env.RECHERCHES) {
+    try {
+      await ouvrirTour(env, session.courtier, corps.tour);
+    } catch (e) {
+      console.error("alix_tours : tour non ouvert", e?.message ?? e);
+    }
+  }
 
-  let r;
   // Pas de délai plus court que celui de la porte (90 s) : un tour coupé ici pourrait avoir eu lieu, et un second
   // essai ferait un message en double.
+  const envoyer = async (c) => appeler(c ? adresse : `${adresse}${parametres}`, {
+    method: c ? "POST" : "GET",
+    headers: {
+      authorization: `Bearer ${cle}`,
+      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, c ? "POST" : "GET", c ? c.texte : null),
+      ...(c ? { "content-type": "application/json" } : {}),
+    },
+    ...(c ? { body: JSON.stringify(c) } : {}),
+    redirect: "manual", // la clé ne suit jamais une redirection
+  });
+  let r;
   try {
-    r = await appeler(corps ? adresse : `${adresse}${parametres}`, {
-      method: corps ? "POST" : "GET",
-      headers: { authorization: `Bearer ${cle}`, "x-gestion-compte": signe, ...(corps ? { "content-type": "application/json" } : {}) },
-      ...(corps ? { body: JSON.stringify(corps) } : {}),
-      redirect: "manual", // la clé ne suit jamais une redirection
-    });
+    r = await envoyer(corps);
+    // Un noyau d'avant `tour` refuse le corps en 400, avant tout tour : un seul renvoi, sans tour (voir l'en-tête).
+    if (corps && r.status === 400) {
+      corps = { texte: corps.texte };
+      r = await envoyer(corps);
+    }
   } catch {
     return json({ erreur: SANS_REPONSE, reessayer: true }, 502);
   }
@@ -186,7 +207,8 @@ async function conversation(request, env, session, appeler, contexte) {
   if (corps) {
     if (typeof j.reponse !== "string") return illisible();
     const id = ident(j.id);
-    const { cartes, actions } = await gestesDuTour(env, session, contexte, corps.tour, id, j.cartes);
+    // Sans tour (renvoi après un 400), gestesDuTour ne relit aucune action.
+    const { cartes, actions } = await gestesDuTour(env, session, contexte, corps.tour ?? null, id, j.cartes);
     return json({ reponse: borne(j.reponse, REPONSE_MAX), id, quand: date(j.quand), cartes, actions });
   }
   if (!Array.isArray(j.messages)) return illisible();
@@ -215,7 +237,10 @@ async function conversation(request, env, session, appeler, contexte) {
 //   GET  /api/gestion/alix/actions?bien=<slug>   → {lignes: [{id, quand, texte}]} : le Suivi du bien, les gestes de ce
 //                                                  compte et leurs annulations, le plus récent d'abord
 //   POST /api/gestion/alix/actions/<id>/annuler  → {action} ; 404 hors de ce compte ; 409 {erreur} : déjà annulée, une
-//                                                  action plus récente sur le bien, ou le bien changé depuis
+//                                                  action plus récente sur le bien, ou le bien changé depuis (pour un
+//                                                  prix : le français ou l'anglais). `annulee` se pose avant l'écriture
+//                                                  du bien (une seule de deux annulations simultanées passe) et revient
+//                                                  à NULL si l'écriture est refusée ou échoue.
 // Le module et la liste de comptes sont gardés avant (gestion()) ; Alix elle-même reçoit 403. Rien de ceci ne fait
 // échouer une réponse d'Alix : une panne de la table ou des annonces se note en console.error, sans cartes ni actions.
 
@@ -338,14 +363,50 @@ async function actionsRoute(request, env, route, session, contexte) {
   const { config, github } = contexte;
   if (!config) return json({ erreur: "Introuvable." }, 404);
 
+  // `annulee` d'abord : de deux annulations simultanées, seule celle qui le pose écrit le bien.
+  const quand = Date.now();
+  let marquee;
+  try {
+    marquee = await marquerAnnulee(env, action.id, quand);
+  } catch (e) {
+    console.error("alix_actions : annulation non notée", action.id, e?.message ?? e);
+    return json({ erreur: "L'enregistrement a échoué." }, 502);
+  }
+  if (!marquee) return json({ erreur: REFUS.annulee }, 409);
+  // L'écriture refusée ou en échec : `annulee` revient à NULL, l'action s'annule de nouveau.
+  const demarquer = async () => {
+    try {
+      await demarquerAnnulee(env, action.id, quand);
+    } catch (e) {
+      console.error("alix_actions : annulation non retirée après un échec", action.id, e?.message ?? e);
+    }
+  };
+
   // Le champ de l'action se juge sur la donnée relue, dans l'écriture même (modifierDepot) : s'il n'est plus `apres`,
-  // il a été changé ailleurs depuis, et rien n'est écrit.
+  // il a été changé ailleurs depuis, et rien n'est écrit. Pour un prix, le français et l'anglais.
+  let r;
+  try {
+    r = await ecrireAnnulation(env, config, github, session, action);
+  } catch (e) {
+    await demarquer();
+    throw e;
+  }
+  if (r.erreur) {
+    await demarquer();
+    return json({ erreur: r.erreur }, r.statut);
+  }
+  return json({ action: vueAction({ ...action, annulee: quand }, new Map()) });
+}
+
+/** Remet le bien comme avant l'action, par les écritures de la gestion : {r} de modifierDepot. */
+async function ecrireAnnulation(env, config, github, session, action) {
   let r;
   if (action.genre === "prix") {
     ({ r } = await ecrireAnnonce(config, github, session, action.bien, {
       message: "remise au prix d'avant (annulation d'un geste d'Alix)",
       changer: (donnees, annonce) => {
-        if (prixRange(annonce).prix !== action.apres?.prix) return { statut: 409, erreur: REFUS.prix };
+        const range = prixRange(annonce);
+        if (range.prix !== action.apres?.prix || range.en !== (action.apres?.en ?? null)) return { statut: 409, erreur: REFUS.prix };
         annonce.prix = action.avant.prix;
         const en = (annonce.en = annonce.en || {});
         if (action.avant.en) en.prix = action.avant.en;
@@ -360,13 +421,5 @@ async function actionsRoute(request, env, route, session, contexte) {
       return null;
     }));
   }
-  if (r.erreur) return json({ erreur: r.erreur }, r.statut);
-  const quand = Date.now();
-  try {
-    await marquerAnnulee(env, action.id, quand);
-  } catch (e) {
-    console.error("alix_actions : annulation non notée", action.id, e?.message ?? e);
-    return json({ erreur: "L'enregistrement a échoué." }, 502);
-  }
-  return json({ action: vueAction({ ...action, annulee: quand }, new Map()) });
+  return r;
 }

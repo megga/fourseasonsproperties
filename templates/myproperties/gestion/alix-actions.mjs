@@ -5,11 +5,15 @@
 // RECHERCHES), à côté des notes et des partenaires, créée au premier appel comme gestion/notes-d1.mjs. Jamais dans la
 // base des annonces (ANNONCES) : celle-ci est la donnée du site, rassemblée et exportée vers Git en entier.
 //
-// QUI ÉCRIT. noterAction n'écrit que si les trois tiennent :
+// QUI ÉCRIT. noterAction n'écrit que si les quatre tiennent :
 //   - la session est celle d'Alix (clé, session.via === "alix") ;
 //   - la requête porte un tour du panneau valable, l'en-tête x-alix-tour (32 hexadécimaux minuscules), que le noyau
 //     n'envoie que pendant un tour de /site/conversation (serveur.mjs, sessionAlix, le range dans session.tour) ;
-//   - le panneau est ouvert au compte au nom duquel Alix agit (gestion/alix-panneau.mjs, panneauOuvertAuCompte).
+//   - le panneau est ouvert au compte au nom duquel Alix agit (gestion/alix-panneau.mjs, panneauOuvertAuCompte) ;
+//   - ce tour a été ouvert par la gestion pour ce même compte, il y a moins de TOUR_S secondes (table alix_tours,
+//     ouvrirTour, appelé par le POST de la conversation avant l'appel à la porte). La clé d'Alix seule ne suffit donc
+//     pas à écrire une ligne : un tour inventé, échu ou ouvert pour un autre compte n'écrit rien (console.error, sans
+//     le tour ni le compte).
 // Alix sur WhatsApp (sans en-tête), un compte hors de la liste et la gestion à la main (cookie) n'écrivent donc rien.
 // L'appelant n'écrit qu'après le succès de l'enregistrement. Une panne de la table ne fait pas échouer la route : elle
 // se note en console.error et l'enregistrement reste fait.
@@ -19,7 +23,9 @@
 // archives reste masquée : l'annulation remet l'état d'avant tel quel (poserVisibilite).
 //
 // ANNULABLE. Une action s'annule si elle ne l'est pas déjà et qu'aucune action plus récente n'existe sur le même bien,
-// annulée ou non, quel que soit le compte (la donnée du bien est commune).
+// annulée ou non, quel que soit le compte (la donnée du bien est commune). L'annulation pose `annulee` avant d'écrire
+// le bien (marquerAnnulee) : de deux annulations simultanées, une seule passe ; si l'écriture échoue, `annulee` est
+// remis à NULL (demarquerAnnulee) et l'action s'annule de nouveau.
 //
 // Importé par gestion/serveur.mjs, gestion/actions.mjs et gestion/alix.mjs, jamais servi.
 
@@ -30,6 +36,8 @@ import { chiffresPrix } from "./vitrine.mjs";
 export const TOUR = /^[0-9a-f]{32}$/;
 export const ID_ACTION = /^a[0-9a-f]{12}$/;
 export const GENRES = ["prix", "masquer", "archiver", "remettre"];
+/** La durée d'un tour ouvert, en secondes : au-delà, ses gestes ne s'écrivent plus. */
+export const TOUR_S = 300;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS alix_actions (
@@ -46,6 +54,13 @@ const TABLES = [
   ) STRICT`,
   "CREATE INDEX IF NOT EXISTS alix_actions_bien ON alix_actions (bien, quand)",
   "CREATE INDEX IF NOT EXISTS alix_actions_tour ON alix_actions (tour)",
+  // Les tours ouverts par le panneau : le compte qui l'a ouvert, l'échéance en secondes Unix.
+  `CREATE TABLE IF NOT EXISTS alix_tours (
+    tour TEXT PRIMARY KEY,
+    compte TEXT NOT NULL,
+    exp INTEGER NOT NULL
+  ) STRICT`,
+  "CREATE INDEX IF NOT EXISTS alix_tours_exp ON alix_tours (exp)",
 ];
 
 // La table est faite, dans cet isolat (comme gestion/notes-d1.mjs). oublierBaseActions : pour les tests.
@@ -95,9 +110,22 @@ export function poserVisibilite(donnees, annonce, { masquee, archivee }) {
   archiverAnnonce(donnees, annonce, false);
 }
 
+const secondes = () => Math.floor(Date.now() / 1000);
+
+/** Ouvre un tour du panneau pour ce compte, TOUR_S secondes ; purge au passage les tours échus. Lève sur une panne. */
+export async function ouvrirTour(env, compte, tour) {
+  if (!TOUR.test(String(tour ?? ""))) throw new Error("tour hors forme");
+  const db = await baseActions(env);
+  const maintenant = secondes();
+  await db.batch([
+    db.prepare("DELETE FROM alix_tours WHERE exp < ?").bind(maintenant),
+    db.prepare("INSERT INTO alix_tours (tour, compte, exp) VALUES (?, ?, ?)").bind(tour, String(compte), maintenant + TOUR_S),
+  ]);
+}
+
 /**
  * Note un geste d'Alix fait pendant un tour du panneau ; rend l'id de la ligne, ou null quand rien n'est écrit (hors
- * tour, compte fermé, panne). Ne lève jamais.
+ * tour, tour inconnu, échu ou d'un autre compte, compte fermé, panne). Ne lève jamais.
  */
 export async function noterAction(env, config, session, { bien, genre, avant, apres }) {
   try {
@@ -105,6 +133,12 @@ export async function noterAction(env, config, session, { bien, genre, avant, ap
     if (!GENRES.includes(genre) || typeof bien !== "string" || !bien) return null;
     if (!(await panneauOuvertAuCompte(env, config, session.courtier))) return null;
     const db = await baseActions(env);
+    const ouvert = await db.prepare("SELECT compte, exp FROM alix_tours WHERE tour = ?").bind(session.tour).first();
+    if (!ouvert || ouvert.compte !== session.courtier || ouvert.exp < secondes()) {
+      // Ni le tour ni le compte dans la trace : la raison seule.
+      console.error("alix_actions : action non notée,", !ouvert ? "tour inconnu" : ouvert.compte !== session.courtier ? "tour d'un autre compte" : "tour échu");
+      return null;
+    }
     const id = nouvelId();
     await db.prepare("INSERT INTO alix_actions (id, tour, message, compte, bien, genre, avant, apres, quand, annulee) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, NULL)")
       .bind(id, session.tour, session.courtier, bien, genre, JSON.stringify(avant), JSON.stringify(apres), Date.now()).run();
@@ -122,11 +156,17 @@ export async function lierMessage(env, compte, tour, message) {
   await db.prepare("UPDATE alix_actions SET message = ? WHERE tour = ? AND compte = ?").bind(String(message), tour, compte).run();
 }
 
-/** Pose l'heure de l'annulation ; rend false si l'action était déjà annulée. */
+/** Pose l'heure de l'annulation, avant l'écriture du bien ; rend false si l'action était déjà annulée. Lève sur une panne. */
 export async function marquerAnnulee(env, id, quand = Date.now()) {
   const db = await baseActions(env);
   const r = await db.prepare("UPDATE alix_actions SET annulee = ? WHERE id = ? AND annulee IS NULL RETURNING id").bind(quand, id).all();
   return r.results.length > 0;
+}
+
+/** Retire l'annulation posée à `quand` (l'écriture du bien a échoué) ; une autre annulation n'est pas touchée. */
+export async function demarquerAnnulee(env, id, quand) {
+  const db = await baseActions(env);
+  await db.prepare("UPDATE alix_actions SET annulee = NULL WHERE id = ? AND annulee = ?").bind(id, quand).run();
 }
 
 // ─── Lire ────────────────────────────────────────────────────────

@@ -16,6 +16,7 @@ const SITE = path.join(RACINE, "templates", "myproperties");
 const { CLE_COMPTES } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { alixRoute } = await import(pathToFileURL(path.join(SITE, "gestion", "alix.mjs")));
+const { ouvrirTour, TOUR_S } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-actions.mjs")));
 const { base: baseRecherches, creer } = await import(pathToFileURL(path.join(SITE, "gestion", "recherches-d1.mjs")));
 const { lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
 const { BIEN_ESSAI, fauxD1, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
@@ -112,6 +113,30 @@ const TOUR = "0123456789abcdef0123456789abcdef";
 const tour = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (o) => o.toString(16).padStart(2, "0")).join("");
 const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const PRIX_DEPART = { prix: "CHF 20’000’000.-", en: "CHF 20,000,000" };
+// Un tour n'écrit que s'il a été ouvert par la gestion pour ce compte (le POST de la conversation le fait) : ici, à la main.
+const ouvrir = (t, compte = JULIEN) => ouvrirTour({ RECHERCHES: db }, compte, t);
+await ouvrir(TOUR);
+
+/** Ce que console.error reçoit pendant `faire`, en lignes de texte. */
+async function erreursDe(faire) {
+  const vues = [];
+  const avant = console.error;
+  console.error = (...x) => vues.push(x.map(String).join(" "));
+  try { await faire(); } finally { console.error = avant; }
+  return vues;
+}
+
+/** D1 en panne sur les requêtes dont le texte passe `motif`, le temps de `faire`. */
+async function enPanne(motif, faire) {
+  const prepare = db.prepare;
+  db.prepare = (sql) => {
+    if (!motif.test(sql)) return prepare(sql);
+    const panne = async () => { throw new Error("D1 en panne (essai)"); };
+    const q = { bind: () => q, run: panne, all: panne, first: panne };
+    return q;
+  };
+  try { return await faire(); } finally { db.prepare = prepare; }
+}
 
 // ── WhatsApp : rien de neuf ─────────────────────────────────────
 
@@ -136,10 +161,50 @@ console.log("WhatsApp : rien de neuf");
 console.log("\nLe tour, compte hors liste");
 {
   depotNeuf();
-  const e = alix("greg@essai.test", TOUR);
+  const tourGreg = tour();
+  await ouvrir(tourGreg, GREG);
+  const e = alix("greg@essai.test", tourGreg);
   const a = await prix(e, 18000000);
   const b = await visibilite(e, { masquee: true });
   cas("tour_compte_hors_liste : le compte de Greg, en-tête valable : enregistré, aucune ligne", a.status === 200 && b.status === 200 && lignes().length === 0);
+}
+
+// ── Le tour lié au compte ───────────────────────────────────────
+
+console.log("\nLe tour lié au compte");
+{
+  depotNeuf();
+  const invente = tour();
+  const traces = await erreursDe(async () => {
+    const r = await prix(alix("julien@essai.test", invente), 18000000);
+    cas("tour_invente : un tour que la gestion n'a pas ouvert : enregistré, aucune ligne", r.status === 200 && lignes().length === 0, `${r.status} ${lignes().length}`);
+  });
+  cas("…noté en console.error, sans le tour ni le compte", traces.length === 1 && /tour inconnu/.test(traces[0]) && !traces[0].includes(invente) && !/julien/.test(traces[0]),
+    JSON.stringify(traces));
+
+  depotNeuf();
+  const deGreg = tour();
+  await ouvrir(deGreg, GREG);
+  let r2;
+  await erreursDe(async () => { r2 = await prix(alix("julien@essai.test", deGreg), 18000000); });
+  cas("tour_autre_compte : le tour ouvert pour un autre compte : aucune ligne", r2.status === 200 && lignes().length === 0, `${r2.status} ${lignes().length}`);
+
+  depotNeuf();
+  const echu = tour();
+  db.sqlite.prepare("INSERT INTO alix_tours (tour, compte, exp) VALUES (?, ?, ?)").run(echu, JULIEN, Math.floor(Date.now() / 1000) - 1);
+  let r3;
+  await erreursDe(async () => { r3 = await prix(alix("julien@essai.test", echu), 18000000); });
+  cas("tour_echu : un tour ouvert pour ce compte mais échu : aucune ligne", r3.status === 200 && lignes().length === 0, `${r3.status} ${lignes().length}`);
+
+  depotNeuf();
+  const normal = tour();
+  await ouvrir(normal);
+  const r4 = await prix(alix("julien@essai.test", normal), 18000000);
+  cas("tour_normal : le tour ouvert pour ce compte : sa ligne", r4.status === 200 && lignes().length === 1 && lignes()[0].tour === normal, `${r4.status} ${lignes().length}`);
+  const ligne = db.sqlite.prepare("SELECT compte, exp FROM alix_tours WHERE tour = ?").get(normal);
+  const maintenant = Math.floor(Date.now() / 1000);
+  cas("…le tour rangé avec son compte, échéance à maintenant + 300 s", ligne?.compte === JULIEN && ligne.exp >= maintenant + TOUR_S - 2 && ligne.exp <= maintenant + TOUR_S);
+  cas("…les tours échus purgés à l'ouverture suivante", !db.sqlite.prepare("SELECT 1 FROM alix_tours WHERE tour = ?").get(echu));
 }
 
 // ── Le tour écrit ───────────────────────────────────────────────
@@ -261,6 +326,80 @@ console.log("\nAnnuler");
   cas("a_la_main_409 : le prix changé à la main entre-temps, rien n'est annulé",
     main.status === 409 && main.json?.erreur === "Le prix a changé depuis. Rien n'est annulé." && leBien().annonce.prix === "CHF 19’000’000.-"
     && depot.commits.length === commits && lignes()[0].annulee === null, main.corps);
+
+  // L'anglais changé à la main après la baisse : rien n'est annulé non plus.
+  depotNeuf();
+  await prix(e, 18000000);
+  const aEn = lignes()[0].id;
+  const d = depot.donnees();
+  const lui = [...d.annonces, ...(d.masquees || [])].find((x) => x.slug === BIEN);
+  lui.en = { ...(lui.en || {}), prix: "CHF 18,500,000" };
+  depot.poser("config/myproperties-objets.json", JSON.stringify(d, null, 2) + "\n");
+  const commitsEn = depot.commits.length;
+  const anglais = await annuler(aEn);
+  cas("anglais_a_la_main_409 : le prix anglais changé à la main après la baisse, rien n'est annulé",
+    anglais.status === 409 && anglais.json?.erreur === "Le prix a changé depuis. Rien n'est annulé." && depot.commits.length === commitsEn
+    && leBien().annonce.prix === "CHF 18’000’000.-" && leBien().annonce.en.prix === "CHF 18,500,000" && lignes()[0].annulee === null, anglais.corps);
+
+  // `annulee` se pose avant l'écriture : une panne de D1 à ce moment n'écrit rien dans le dépôt.
+  depotNeuf();
+  await prix(e, 18000000);
+  const aPanne = lignes()[0].id;
+  const commitsPanne = depot.commits.length;
+  let panne;
+  await erreursDe(() => enPanne(/SET annulee = \?/, async () => { panne = await annuler(aPanne); }));
+  cas("panne_au_marquage : D1 en panne quand l'annulation se pose : une erreur, rien n'est écrit dans le dépôt",
+    panne?.status === 502 && depot.commits.length === commitsPanne && leBien().annonce.prix === "CHF 18’000’000.-" && lignes()[0].annulee === null,
+    `${panne?.status} ${depot.commits.length - commitsPanne}`);
+
+  // L'écriture refusée (le prix changé à la main) : annulee revient à NULL, et l'annulation repasse après correction.
+  depotNeuf();
+  await prix(e, 18000000);
+  const aRefus = lignes()[0].id;
+  await prix(await parCookie(JULIEN), 19000000);
+  const refus = await annuler(aRefus);
+  await prix(await parCookie(JULIEN), 18000000);
+  const apres = await annuler(aRefus);
+  cas("refus_puis_correction : 409, annulee remis à NULL ; le prix remis à la main, l'annulation passe",
+    refus.status === 409 && apres.status === 200 && leBien().annonce.prix === PRIX_DEPART.prix && typeof lignes()[0].annulee === "number", `${refus.status} ${apres.status} ${apres.corps}`);
+
+  // Le retour en arrière lui-même en panne : noté.
+  depotNeuf();
+  await prix(e, 18000000);
+  const aRetour = lignes()[0].id;
+  await prix(await parCookie(JULIEN), 19000000);
+  let retour;
+  const tracesRetour = await erreursDe(() => enPanne(/SET annulee = NULL/, async () => { retour = await annuler(aRetour); }));
+  cas("…le retour à NULL en panne : la réponse reste le refus de l'écriture, noté en console.error",
+    retour?.status === 409 && tracesRetour.some((t) => /annulation non retirée/.test(t)), JSON.stringify(tracesRetour));
+
+  // Deux annulations en même temps : une seule passe.
+  depotNeuf();
+  await prix(e, 18000000);
+  const aDouble = lignes()[0].id;
+  const commitsDouble = depot.commits.length;
+  // Les deux requêtes ont lu l'action (non annulée) avant que l'une n'écrive : elles s'attendent à la lecture des
+  // dernières actions du bien (dernieresSurLesBiens), la dernière lecture avant l'annulation.
+  const batch = db.batch;
+  let arrivees = 0, lacher;
+  const ensemble = new Promise((f) => { lacher = f; setTimeout(f, 3000); });
+  db.batch = async (liste) => {
+    if (liste.some((q) => /SELECT id FROM alix_actions WHERE bien/.test(q.sql))) {
+      if (++arrivees === 2) lacher();
+      await ensemble;
+    }
+    return batch(liste);
+  };
+  let x, y;
+  try {
+    [x, y] = await Promise.all([annuler(aDouble), annuler(aDouble)]);
+  } finally {
+    db.batch = batch;
+  }
+  const perdante = x.status === 200 ? y : x;
+  cas("deux_en_meme_temps : une seule passe, l'autre 409 « déjà annulée », un seul commit",
+    arrivees === 2 && [x.status, y.status].sort().join() === "200,409" && perdante.json?.erreur === "Cette action est déjà annulée." && depot.commits.length === commitsDouble + 1
+    && leBien().annonce.prix === PRIX_DEPART.prix, `${x.status} ${x.corps} / ${y.status} ${y.corps} / ${depot.commits.length - commitsDouble}`);
 
   depotNeuf();
   await visibilite(e, { masquee: true });
