@@ -489,9 +489,16 @@
       const p = document.createElement("p"); p.className = "ax-fil-vide"; p.textContent = T.sansReponse; D.log.appendChild(p);
     }).finally(() => { if (E.lecture === lecture) E.lecture = null; D.log.removeAttribute("aria-busy"); });
   }
+  // Les marques de WhatsApp qu'Alix écrit (*gras*, _italique_, ~barré~, ```fixe```) : le panneau montre le texte sans
+  // elles (essai du 18.12.2026 : « *Essai Alix panneau* »). Seulement autour d'un mot ou d'un groupe de mots, collées à
+  // lui : un astérisque seul, « 3 * 4 » ou une adresse avec « _ » restent tels quels.
+  const MARQUES = /(^|[\s(«"'“‘\[])(```|[*_~])(?=\S)([^\n]*?\S)\2(?=$|[\s).,;:!?»"'”’…\]])/g;
+  const sansMarques = (t) => t.replace(MARQUES, (_, avant, m, mots) => (mots.includes(m) ? _ : avant + mots));
+  const texteDe = (de, t) => (de === "alix" ? sansMarques(String(t ?? "")) : String(t ?? ""));
   // Un message de l'historique : sa forme, et ses gestes retenus (lot 2).
   function lu(brut) {
-    const m = { id: brut.id ?? null, de: brut.de === "alix" ? "alix" : "greg", texte: String(brut.texte ?? ""), quand: brut.quand };
+    const de = brut.de === "alix" ? "alix" : "greg";
+    const m = { id: brut.id ?? null, de, texte: texteDe(de, brut.texte), quand: brut.quand };
     retenir(m, brut);
     return m;
   }
@@ -521,7 +528,8 @@
   // Un message au bout du fil ; rend son élément (les lots suivants y poseront cartes et gestes).
   function ajouterMessage(m) {
     if (!D.log) return null;
-    const msg = { id: m.id ?? null, de: m.de === "alix" ? "alix" : "greg", texte: String(m.texte ?? ""), quand: m.quand ?? Date.now() };
+    const de = m.de === "alix" ? "alix" : "greg";
+    const msg = { id: m.id ?? null, de, texte: texteDe(de, m.texte), quand: m.quand ?? Date.now() };
     retenir(msg, m);
     E.messages.push(msg);
     retirerVide();
@@ -595,7 +603,9 @@
     if (!el || !motAMot) { D.log.removeAttribute("aria-busy"); rendreFocus(); gestes(); return; }
     const bulle = el.querySelector(".ax-bulle"), meta = el.querySelector(".ax-meta-l"), cartes = el.querySelector(".ax-cartes-m");
     if (cartes) cartes.hidden = true;
-    const morceaux = m.texte.split(/(\s+)/).filter((x) => x !== "");
+    // Le texte tel que le fil le garde (sans les marques de WhatsApp), pas celui reçu.
+    const texte = msg ? msg.texte : texteDe("alix", m.texte);
+    const morceaux = texte.split(/(\s+)/).filter((x) => x !== "");
     bulle.textContent = "";
     meta.hidden = true;
     const fondus = [];
@@ -624,7 +634,7 @@
       clearTimeout(flux.t);
       if (E.flux !== flux) return;
       E.flux = null;
-      bulle.textContent = m.texte;
+      bulle.textContent = texte;
       meta.hidden = false;
       if (cartes) cartes.hidden = false;
       D.log.removeAttribute("aria-busy");

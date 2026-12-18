@@ -92,7 +92,7 @@ async function reponseDesGestes(recu) {
       if (gestesAlix.actif) return reponseDesGestes(JSON.parse(init.body));
       await new Promise((ok) => setTimeout(ok, conversationAlix.attente));
       if (conversationAlix.panne) return Response.json({ erreur: "endormie" }, { status: 503 });
-      return Response.json({ reponse: conversationAlix.reponse, id: 3, quand: Math.floor(Date.now() / 1000) });
+      return Response.json({ reponse: conversationAlix.reponse, id: conversationAlix.id ?? 3, quand: Math.floor(Date.now() / 1000) });
     }
     pdfsComposes.push(Object.fromEntries(new URL(String(url)).searchParams));
     if (socleEnPanne) return new Response("boum", { status: 502 });
@@ -2098,6 +2098,19 @@ try {
     cas("panneau : la réponse de la porte s'écrit dans le fil, les points partis", await page3.locator(".ax-ecrit").count() === 0
       && conversationAlix.recus.at(-1)?.texte === "Combien de biens à Cologny ?" && conversationAlix.recus.at(-1)?.compte === "gregory-lyonnet");
     cas("panneau : après la réponse, le curseur revient au champ", await page3.evaluate(() => document.activeElement.id === "ax-champ"));
+    // Les marques de WhatsApp qu'Alix écrit ne s'affichent pas (essai du 18.12.2026 : « *Essai Alix panneau* ») ; un
+    // astérisque qui n'entoure pas de mot reste.
+    const reponseAvant = conversationAlix.reponse;
+    conversationAlix.reponse = "C'est fait, Greg : *Villa du lac* à _Cologny_ est à jour. 3 * 4 reste.";
+    conversationAlix.id = 30;
+    await page3.fill("#ax-champ", "Et la villa du lac ?");
+    await page3.keyboard.press("Enter");
+    const nette = "C'est fait, Greg : Villa du lac à Cologny est à jour. 3 * 4 reste.";
+    const vue = await page3.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t) && !document.querySelector(".ax-fil-in[aria-busy]"),
+      nette, { timeout: 15000 }).then(() => true, () => false);
+    cas("panneau : *gras* et _italique_ d'Alix s'affichent sans leurs marques", vue);
+    conversationAlix.reponse = reponseAvant;
+    delete conversationAlix.id;
     if (process.env.CAPTURES) await page3.screenshot({ path: path.join(process.env.CAPTURES, "alix-panneau-ordinateur.png") });
     await page3.keyboard.press("Escape");
     await page3.waitForTimeout(350);
