@@ -116,6 +116,10 @@ try {
     cas("coupé, admin : l'ancienne fenêtre Réglages (les sites, puis le cadenas)", await page.evaluate(() => document.querySelectorAll("#voile .site-reglage").length === 3 && !document.querySelector("#voile .r-fen") && [...document.querySelectorAll("#voile .section")].map((s) => s.textContent).join("|") === "Qui peut voir les sites|Cadenas des annonces"));
     cas("coupé, admin : Copier reste un bouton", await page.locator('#voile button.btn[data-a="copier-mdp"]').count() > 0 || await page.evaluate(() => Object.values(REGLAGES.sites).every((s) => s.ouvert)));
     await page.evaluate(() => { fermer(); A.aller("parametres"); });
+    await page.evaluate(() => { fermer(); A.ouvrir(BIENS.find((b) => b.statut === "enligne").slug); });
+    cas("coupé : les boutons gardent leur flèche (« PDF ↓ », « Voir sur le site ↗ »)", (await page.textContent("#pdf-bouton")).trim() === "PDF ↓"
+      && (await page.locator("#vue .voir-site").count() === 0 || (await page.textContent("#vue .voir-site")).trim() === "Voir sur le site ↗"));
+    await page.evaluate(() => A.aller("parametres"));
     cas("coupé, admin : les Paramètres d'avant (bascules en petit, aucune grille repensée)", await page.evaluate(() => !document.querySelector(".parametres.pa, .pa-ligne, .pa-bloc")
       && document.querySelectorAll(".parametres .param").length > 0 && !!document.querySelector('.choix-groupe.petit [data-a="param"][data-k="vocal"]')));
     cas("coupé, admin : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
@@ -155,6 +159,12 @@ try {
   {
     const { page, ctx, erreurs } = await entrer(COURTIER);
     cas("allumé, courtier : le lien Réglages est là", await page.isVisible('.rail-liens [data-a="reglages"]'));
+    await page.evaluate(() => A.ouvrir(BIENS.find((b) => b.statut === "enligne").slug));
+    cas("allumé : les boutons perdent leur flèche (« PDF », « Voir sur le site »), les flèches des photos restent", (await page.textContent("#pdf-bouton")).trim() === "PDF"
+      && (await page.locator("#vue .voir-site").count() === 0 || (await page.textContent("#vue .voir-site")).trim() === "Voir sur le site")
+      && (await page.locator('#vue [data-a="photo-pas"]').count() === 0 || (await page.textContent('#vue [data-a="photo-pas"][data-v="1"]')).trim() === "→"));
+    await page.evaluate(() => A.retour());
+
     await page.click('.rail-liens [data-a="reglages"]');
     cas("allumé, courtier : Réglages s'ouvre, sur l'Apparence seule", await page.evaluate(() => !!document.querySelector("#voile .r-fen.seule") && document.querySelectorAll("#voile .r-pli").length === 0
       && [...document.querySelectorAll("#voile .r-lab")].map((x) => x.textContent).join("|") === "Mode|Couleur"));
