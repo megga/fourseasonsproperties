@@ -40,7 +40,7 @@ html[data-mode="sombre"]{
   --ax-glace-fonce:color-mix(in srgb,var(--g-sombre) 82%,var(--a-texte));
 }
 /* Une fenêtre, un menu ou une feuille monte d'un palier ; ses champs montent avec elle (refactoring-ui : l'élévation par la clarté). */
-html[data-mode="sombre"] :is(.fenetre,.suggestions,.menu-deroulant,.menu-pdf,.nf-menu,.nf-sugg,.n-feuille,.fp-pdf){--blanc:var(--eleve);--sable:#303236}
+html[data-mode="sombre"] :is(.fenetre,.suggestions,.menu-deroulant,.menu-pdf,.nf-menu,.nf-sugg,.n-feuille,.fp-pdf,.fp-ile-barre){--blanc:var(--eleve);--sable:#303236}
 /* Les groupes de Notes */
 html[data-mode="sombre"] .n-t0{--g-fond:rgba(143,179,240,.14);--g-fort:rgba(143,179,240,.24);--g-encre:#8fb3f0}
 html[data-mode="sombre"] .n-t1{--g-fond:rgba(216,178,124,.14);--g-fort:rgba(216,178,124,.24);--g-encre:#d8b27c}
@@ -55,10 +55,16 @@ html[data-mode="sombre"] :is(.fp-pg,.tuile-page,.pdf-page){
   --gris:#787887; --gris-texte:#51515c; --rouge:#a3262a;
   --accent:var(--a-clair); --glace:var(--g-clair); --accent-rgb:var(--a-rgb); --nuit-rgb:12,24,54; --blanc-rgb:255,255,255;
 }
-/* Sur le fond de l'aperçu plein écran, les boutons clairs restent clairs au survol. */
-html[data-mode="sombre"] :is(.ap-telecharger,.ap-renommer .btn):hover{background:var(--nuit-clair)}
+/* L'aperçu plein écran en sombre : Télécharger et Enregistrer au bleu des boutons pleins, comme la planche 48. */
+html[data-mode="sombre"] :is(.ap-telecharger,.ap-renommer .btn){background:var(--btn);border-color:var(--btn);color:var(--btn-encre)}
+html[data-mode="sombre"] :is(.ap-telecharger,.ap-renommer .btn):hover{background:var(--btn-survol);border-color:var(--btn-survol)}
 /* Notes en sombre : le dossier et la note choisis en gris de champ, pas en bleu (planches 37 et 38). */
 html[data-mode="sombre"] .n-dos.on,html[data-mode="sombre"] .n-ln.on,html[data-mode="sombre"] .n-ln.n-gl-en.on{background:#2a2c30}
+/* Notes en sombre : pas de cadre autour des trois colonnes, la colonne des dossiers en carte suffit (planche 37). */
+html[data-mode="sombre"] .n-boite{border-color:transparent}
+/* Le toast en sombre : son action en lien à l'accent, sans pastille claire (planche 49). */
+html[data-mode="sombre"] .toast-action{background:none;color:var(--toast-lien);font-weight:500}
+@media (hover:hover) and (pointer:fine){html[data-mode="sombre"] .toast-action:hover{background:var(--survol)}}
 
 /* ─── La fenêtre Réglages, refaite (planches 1, 2, 3 et 8). Une colonne, des titres en grand, les sites en accordéon ;
    le libellé dans une colonne fixe, les commandes sur le même bord, 48 px de haut, 16 px d'air entre les lignes. ─── */
