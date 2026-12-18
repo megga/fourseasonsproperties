@@ -18,7 +18,7 @@ import { CHEMIN_DONNEES, SITES, versJson } from "../templates/myproperties/gesti
 import { pageFiche, pageAccueil, planDuSite, manifeste, jsonPython, texteCartesCachees } from "../templates/myproperties/rendu/page.mjs";
 import { rangsRecents } from "../templates/myproperties/rendu/carte.mjs";
 import { biensDuSite } from "../templates/myproperties/rendu/tete.mjs";
-import { servirPage, routeDe, empreinteDe } from "../templates/myproperties/rendu/servir.mjs";
+import { servirPage, routeDe, empreinteDe, RETENIR_ECHEC } from "../templates/myproperties/rendu/servir.mjs";
 import { manifesteDe, cartesCacheesDe, tauxDe, versionDe } from "../templates/myproperties/rendu/source.mjs";
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -352,6 +352,159 @@ console.log("La fiche d'un mandat hors marché");
   cas("…depuis le cache aussi", p2.status === 200 && p2.headers.get("x-rendu-prive") === "1");
   cas("…et sans dernière copie", !cache.table.has(`https://rendu/fourseasons/geneve/dernier/property/${privee.slug}`));
   cas("une fiche publique ne l'est pas", (await servir("/property/" + S)).headers.get("x-rendu-prive") === null);
+}
+
+console.log("Le minutage (Server-Timing)");
+{
+  env.ANNONCES = espion(db);
+  maintenant += 3000;
+  const o = { ...opts, cache: fauxCache() };
+  // Des noms fixes, des durées ou un mot fixe : rien d'autre ne passe.
+  const NOMS = new Set(["d1", "cache", "fab", "rendu"]);
+  const propre = (st) => typeof st === "string" && st.split(", ").every((p) => {
+    const m = /^([a-z0-9]+);(?:dur=\d+(?:\.\d)?|desc=(?:trouve|fabrique|absent|repli|aucun|retenu))$/.exec(p);
+    return m && NOMS.has(m[1]);
+  });
+  const forme = (r) => (r.headers.get("server-timing") || "").split(", ").map((p) => p.replace(/=[\d.]+$/, ""));
+  const fab = await servir("/property/" + S3, GENEVE, o);
+  const st = fab.headers.get("server-timing");
+  cas("une page fabriquée : d1, cache fabrique, fab, rendu", fab.status === 200
+    && forme(fab).join(", ") === "d1;dur, cache;desc=fabrique, fab;dur, rendu;dur");
+  // propre() n'admet que les noms et les mots fixes : ni la version, ni l'étiquette, ni un message d'erreur n'y entrent.
+  cas("…sans slug, ni version, ni base, ni site, ni client", propre(st) && !st.includes(S3) && !st.includes("geneve")
+    && !st.includes("fourseasons") && !st.includes(fab.headers.get("etag").slice(2, -1)));
+  const trouvee = await servir("/property/" + S3, GENEVE, o);
+  cas("la même page ensuite : cache trouve, sans fab", forme(trouvee).join(", ") === "d1;dur, cache;desc=trouve, rendu;dur"
+    && propre(trouvee.headers.get("server-timing")));
+  const tete = await servir("/property/" + S3, GENEVE, o, env, "HEAD");
+  cas("HEAD aussi", forme(tete).join(", ") === "d1;dur, cache;desc=trouve, rendu;dur");
+  const plan = await servir("/sitemap.xml", GENEVE, o);
+  cas("le plan du site aussi", forme(plan).join(", ") === "d1;dur, cache;desc=fabrique, fab;dur, rendu;dur");
+  const absente = await servir("/property/nexiste-pas", GENEVE, o);
+  cas("une fiche absente : cache absent", absente.status === 404 && forme(absente).join(", ") === "d1;dur, cache;desc=absent, fab;dur, rendu;dur");
+  cas("le minutage n'entre pas dans les copies du cache", [...o.cache.table.values()].every((r) => !r.headers.has("server-timing")));
+  cas("hors du rendu, rien", (await servir("/css/x.css", GENEVE, o)) === null);
+}
+
+console.log("L'échec retenu");
+{
+  console.error = () => {};
+  // Une base qui compte ses lectures, et qu'on met en panne (erreur), muette (délai) ou cassée pour la seule fiche.
+  const commutable = () => {
+    const b = { lectures: 0, etat: "saine" };
+    const jamais = () => new Promise(() => {});
+    const muette = { bind: () => muette, first: jamais, all: jamais, run: jamais };
+    b.prepare = (sql) => {
+      b.lectures++;
+      if (b.etat === "panne") throw new Error("D1_ERROR: Network connection lost");
+      if (b.etat === "muette") return muette;
+      if (b.etat === "fiche-cassee" && /\bdonnee\b/.test(sql)) throw new Error("D1_ERROR: fiche illisible");
+      if (b.etat === "fab-muette" && !/FROM etat/.test(sql)) return muette;
+      return db.prepare(sql);
+    };
+    b.batch = (lot) => (b.etat === "saine" || b.etat === "fiche-cassee" ? db.batch(lot) : b.etat === "panne" ? Promise.reject(new Error("D1_ERROR")) : jamais());
+    return b;
+  };
+  const vite = { ...opts, delai: 20 };
+  const desc = (r) => (/cache;desc=(\w+)/.exec(r.headers.get("server-timing") || "") || [])[1];
+
+  // Une erreur de D1 à la lecture de la version.
+  let b = commutable();
+  let o = { ...vite, cache: fauxCache() };
+  const e1 = { ANNONCES: b };
+  maintenant += 3000;
+  const saine = await servir("/", GENEVE, o, e1);
+  cas("base saine : l'accueil fabriqué", saine.status === 200 && desc(saine) === "fabrique");
+  maintenant += 3000; // la version gardée expire
+  b.etat = "panne";
+  const avant = b.lectures;
+  const p1 = await servir("/", GENEVE, o, e1);
+  cas("D1 en erreur : la copie de repli, D1 interrogée", p1.status === 200 && desc(p1) === "repli" && b.lectures > avant);
+  const lu = b.lectures;
+  const p2 = await servir("/", GENEVE, o, e1);
+  cas("la requête suivante ne touche pas D1 et sert la copie", p2.status === 200 && desc(p2) === "repli" && b.lectures === lu
+    && /^d1;desc=retenu, cache;desc=repli, rendu;dur=[\d.]+$/.test(p2.headers.get("server-timing")));
+  const p3 = await servir("/property/" + S3, GENEVE, o, e1);
+  cas("…une autre page sans copie : 503 sans toucher D1", p3.status === 503 && (await p3.text()) === "" && b.lectures === lu && desc(p3) === "aucun");
+  maintenant += RETENIR_ECHEC - 1;
+  await servir("/", GENEVE, o, e1);
+  cas("…jusqu'à la fin du délai de mémoire", b.lectures === lu);
+  maintenant += 2;
+  const p4 = await servir("/", GENEVE, o, e1);
+  cas(`après ${RETENIR_ECHEC} ms, D1 est réinterrogée`, b.lectures > lu && desc(p4) === "repli");
+  b.etat = "saine";
+  maintenant += RETENIR_ECHEC + 1;
+  const p5 = await servir("/", GENEVE, o, e1);
+  cas("D1 revenue : la page suit de nouveau", p5.status === 200 && ["fabrique", "trouve"].includes(desc(p5)));
+
+  // Un délai à la lecture de la version : la même mémoire, sans attendre une seconde fois.
+  b = commutable();
+  o = { ...vite, cache: fauxCache() };
+  const e2 = { ANNONCES: b };
+  await servir("/", GENEVE, o, e2);
+  maintenant += 3000;
+  b.etat = "muette";
+  const m1 = await servir("/", GENEVE, o, e2);
+  const luM = b.lectures;
+  const debut = Date.now();
+  const m2 = await servir("/", GENEVE, { ...o, delai: 2000 }, e2);
+  cas("D1 muette : après un délai, la requête suivante sert la copie sans attendre ni lire",
+    desc(m1) === "repli" && desc(m2) === "repli" && Date.now() - debut < 1000 && b.lectures === luM);
+
+  // Une fabrication trop lente : toute la base.
+  b = commutable();
+  o = { ...vite, cache: fauxCache() };
+  const e3 = { ANNONCES: b };
+  await servir("/", GENEVE, o, e3);
+  maintenant += 3000;
+  b.etat = "fab-muette";
+  const f1 = await servir("/property/" + S3, GENEVE, o, e3);
+  const luF = b.lectures;
+  const f2 = await servir("/", GENEVE, o, e3);
+  cas("une fabrication trop lente : retenue pour toute la base", f1.status === 503 && desc(f1) === "aucun"
+    && f2.status === 200 && desc(f2) === "repli" && b.lectures === luF);
+
+  // Une fabrication en erreur : la page seule.
+  b = commutable();
+  o = { ...vite, cache: fauxCache() };
+  const e4 = { ANNONCES: b };
+  maintenant += 3000;
+  b.etat = "fiche-cassee";
+  const c1 = await servir("/property/" + S3, GENEVE, o, e4);
+  const luC = b.lectures;
+  const c2 = await servir("/property/" + S3, GENEVE, o, e4);
+  cas("une fabrication en erreur : la même page ne relit pas D1", c1.status === 503 && c2.status === 503 && b.lectures === luC);
+  const c3 = await servir("/", GENEVE, o, e4);
+  cas("…les autres pages, si : l'accueil est fabriqué", c3.status === 200 && desc(c3) === "fabrique" && b.lectures > luC);
+
+  // Une page absente n'est pas un échec.
+  b = commutable();
+  o = { ...vite, cache: fauxCache() };
+  const e5 = { ANNONCES: b };
+  maintenant += 3000;
+  const a1 = await servir("/property/nexiste-pas", GENEVE, o, e5);
+  const a2 = await servir("/property/nexiste-pas", GENEVE, o, e5);
+  const a3 = await servir("/property/" + S3, GENEVE, o, e5);
+  cas("une page absente (404) n'est pas retenue", a1.status === 404 && a2.status === 404 && desc(a2) === "absent"
+    && a3.status === 200 && desc(a3) === "fabrique");
+
+  // La fiche d'un mandat hors marché : jamais de copie, même pendant un échec retenu.
+  b = commutable();
+  o = { ...vite, cache: fauxCache() };
+  const e6 = { ANNONCES: b };
+  const privee = publiques[4].slug;
+  maintenant += 3000;
+  const h1 = await servir("/property/" + privee, GENEVE, o, e6);
+  await servir("/", GENEVE, o, e6);
+  maintenant += 3000;
+  b.etat = "panne";
+  const h2 = await servir("/property/" + privee, GENEVE, o, e6);
+  const h3 = await servir("/property/" + privee, GENEVE, o, e6);
+  const h4 = await servir("/", GENEVE, o, e6);
+  cas("fiche hors marché, D1 en panne : 503, puis 503 pendant l'échec retenu, sans corps",
+    h1.status === 200 && h1.headers.get("x-rendu-prive") === "1" && h2.status === 503 && h3.status === 503
+    && (await h3.text()) === "" && h3.headers.get("x-rendu-prive") === null && h4.status === 200 && desc(h4) === "repli");
+  console.error = bruit;
 }
 
 cas("la grille ne lit jamais donnee", !requetes().some((q) => /donnee/.test(q) && /site = /.test(q)));

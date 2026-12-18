@@ -312,10 +312,11 @@ export function ficheDe(chemin) {
   return m ? m[1] : null;
 }
 
-/** La page, sans les cartes des biens cachés si c'est un accueil. */
-export async function sansBiensCaches(reponse, env, url) {
+/** La page, sans les cartes des biens cachés si c'est un accueil. lire : la lecture de leur liste (lireCaches), que le
+ *  worker minute. */
+export async function sansBiensCaches(reponse, env, url, lire = () => lireCaches(env)) {
   if (!ACCUEILS.has(url.pathname) || reponse.status !== 200 || !(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
-  const caches = await lireCaches(env);
+  const caches = await lire();
   // Jamais d'empreinte (ETag) sur l'accueil, même sans bien caché (relecture du 17.11.2026) : sinon le navigateur
   // garde l'accueil d'avant, et la carte d'un bien qu'on vient de cacher revient par un « pas modifié » (304).
   const entetes = new Headers(reponse.headers);

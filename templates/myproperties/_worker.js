@@ -207,10 +207,45 @@ const introuvable = () => new Response("Introuvable.", { status: 404, headers: {
 // (gestion/serveur.mjs, microphone=(self)). Les pages du site, qui chargent des scripts d'ailleurs, le ferment.
 export default {
   async fetch(request, env, ctx) {
+    const mesures = {};
+    chronos.set(request, mesures);
     const reponse = await site.fetch(request, env, ctx);
-    return relevantDeLaGestion(new URL(request.url).pathname) ? reponse : sansMicro(reponse);
+    return minute(relevantDeLaGestion(new URL(request.url).pathname) ? reponse : sansMicro(reponse), mesures);
   },
 };
+
+// ─── Le minutage des pages du rendu (Server-Timing) ──────────────
+//
+// Une réponse du rendu (pageRendue : l'accueil, une fiche, le plan du site, leur copie de repli ou leur 503) porte un
+// en-tête Server-Timing (jamais un 404) : ce que servirPage y a mis (d1, cache, fab, rendu ; rendu/servir.mjs), précédé des lectures
+// du worker pour cette requête : prives (la liste des mandats hors marché, privesDuSite), caches et verrou (les
+// lectures R2 de lireCaches et lireVerrou), en millisecondes, cumulées. Des noms fixes : ni chemin, ni version, ni
+// base, ni erreur. Une fiche hors marché refusée hors de sa porte n'en porte pas ; les autres réponses ne changent pas.
+
+// Par requête : { prives, caches, verrou } (des durées) et rendu (le Server-Timing de servirPage).
+const chronos = new WeakMap();
+
+/** La valeur de lire(), et sa durée ajoutée à la mesure `nom` de la requête, quand elle est minutée. */
+async function mesurer(request, nom, lire) {
+  const mesures = request ? chronos.get(request) : null;
+  if (!mesures) return lire();
+  const debut = performance.now();
+  try {
+    return await lire();
+  } finally {
+    mesures[nom] = (mesures[nom] || 0) + performance.now() - debut;
+  }
+}
+
+/** La réponse, avec Server-Timing si elle vient du rendu ; sinon telle quelle. */
+function minute(reponse, mesures) {
+  if (!mesures.rendu) return reponse;
+  const parts = ["prives", "caches", "verrou"].filter((nom) => mesures[nom] !== undefined)
+    .map((nom) => `${nom};dur=${Math.round(mesures[nom] * 10) / 10}`);
+  const entetes = new Headers(reponse.headers);
+  entetes.set("Server-Timing", [...parts, mesures.rendu].join(", "));
+  return new Response(reponse.body, { status: reponse.status, statusText: reponse.statusText, headers: entetes });
+}
 
 function sansMicro(reponse) {
   if (!(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
@@ -365,7 +400,7 @@ const site = {
       });
     }
 
-    const bien = await bienProtege(env, url.pathname);
+    const bien = await bienProtege(env, url.pathname, request);
     if (bien === LISTE_INCONNUE) return indisponible();
     if (bien) {
       const motDePasse = await motDePasseDe(env, bien);
@@ -618,16 +653,17 @@ function fichierLibre(chemin) {
 /**
  * Le mandat hors marché auquel appartient ce chemin : bienDe, et avec RENDU=d1 la dernière liste lue dans D1.
  * Aucune liste connue : LISTE_INCONNUE pour une fiche ou un fichier de bien hors de BIENS_PROTEGES.
+ * request : la requête dont la lecture de la liste est minutée (Server-Timing), s'il y en a une.
  * La fiche d'un bien de D1 venu de masquees (masqué ou archivé) n'a pas de porte de mandat : le rendu ne la fabrique
  * jamais (404). Ses photos, ses documents et ses vidéos gardent la leur.
  */
-async function bienProtege(env, chemin) {
+async function bienProtege(env, chemin, request = null) {
   const statique = bienDe(chemin);
   const site = env.RENDU === "d1" ? siteRenduDe(env) : null;
   if (!site || statique) return statique;
   if (!ficheDe(chemin) && ![PREFIXE_PHOTOS, PREFIXE_DOCUMENTS, PREFIXE_VIDEOS].some((p) => chemin.startsWith(p))) return null;
   if (!ficheDe(chemin) && fichierLibre(chemin)) return null;
-  const liste = await privesDuSite(env, site);
+  const liste = await mesurer(request, "prives", () => privesDuSite(env, site));
   if (!liste) return LISTE_INCONNUE;
   const nu = normalise(sansLangue(chemin));
   return liste.find((b) => (b.chemin === nu && !b.masquee) || b.photos.includes(chemin)) || null;
@@ -661,9 +697,9 @@ async function motDePasseSite(env) {
 /** Une page du site, sans ce que Greg a caché d'un clic sur le cadenas (gestion/cadenas.mjs). */
 async function page(request, env, url) {
   const slug = ficheDe(url.pathname);
-  if (slug && (await lireCaches(env)).has(slug)) return pageIntrouvable(env, url);
+  if (slug && (await mesurer(request, "caches", () => lireCaches(env))).has(slug)) return pageIntrouvable(env, url);
   // Le verrou des fiches : la fiche d'un bien, et ses documents, demandent son mot de passe.
-  const verrou = slug || url.pathname.startsWith(PREFIXE_DOCUMENTS) ? await lireVerrou(env, SITE_VERROU) : { actif: false };
+  const verrou = slug || url.pathname.startsWith(PREFIXE_DOCUMENTS) ? await mesurer(request, "verrou", () => lireVerrou(env, SITE_VERROU)) : { actif: false };
   const verrouilles = !verrou.actif ? [] : slug ? [slug] : await bienDuDocument(env, url, url.pathname, slugsDuVerrou(verrou));
   if (verrouilles.length) {
     let fin = 0;
@@ -671,7 +707,7 @@ async function page(request, env, url) {
     if (!fin) return pageAcces(env, url, slug ? url.pathname : "/property/" + verrouilles[0], null, 401);
     return refermerA(prive(await fichier(request, env, url, { porteDuBien: true })), fin);
   }
-  const reponse = await sansBiensCaches(await fichier(request, env, url), env, url);
+  const reponse = await sansBiensCaches(await fichier(request, env, url), env, url, () => mesurer(request, "caches", () => lireCaches(env)));
   return marquerBiens(request, await marquerVerrou(request, reponse, env, url), env, url);
 }
 
@@ -1014,7 +1050,7 @@ async function marquerBiens(request, reponse, env, url) {
   });
   // Les visites ouvertes : celles de tous les biens sous le verrou du site, et celles des biens réservés à cette
   // personne, sous la clé de leur carte (le slug ou le jeton).
-  const verrou = await lireVerrou(env, SITE_VERROU);
+  const verrou = await mesurer(request, "verrou", () => lireVerrou(env, SITE_VERROU));
   const ouverts = Object.entries(visites(request, verrou)).flatMap(([slug, fin]) => {
     if (!/^[a-z0-9-]+$/.test(slug)) return [];
     const r = regleDuBien(qui.p, slug);
@@ -1034,7 +1070,7 @@ async function marquerBiens(request, reponse, env, url) {
 async function marquerVerrou(request, reponse, env, url) {
   if (reponse.status !== 200 || !/^(?:\/|\/index(?:\.html)?|\/en\/?|\/en\/index(?:\.html)?)$/.test(url.pathname)
     || !(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
-  const verrou = await lireVerrou(env, SITE_VERROU);
+  const verrou = await mesurer(request, "verrou", () => lireVerrou(env, SITE_VERROU));
   if (!verrou.actif) return reponse;
   // Les biens que ce visiteur a ouverts, et la fin de chaque visite : leur carte mène droit à la fiche jusque-là.
   const ouverts = Object.entries(visites(request, verrou)).filter(([slug]) => /^[a-z0-9-]+$/.test(slug)).map(([slug, fin]) => `${slug}:${fin}`);
@@ -1186,9 +1222,14 @@ async function pageRendue(request, env, url, { porteDuBien = false } = {}) {
   }
   const reponse = await servirPage(request, env, cible, site, { habillages: HABILLAGES });
   if (!reponse) return null;
+  // Hors de sa porte, la fiche d'un mandat hors marché rend 503 sans minutage : rien n'y dit qu'elle existe.
+  if (reponse.headers.get("x-rendu-prive") === "1" && !porteDuBien) return indisponible();
+  // Une fiche absente de D1 rend le 404 sans minutage, comme celle que le cadenas cache (page()) : les deux restent
+  // impossibles à distinguer.
   if (reponse.headers.get("x-rendu") === "absent") return pageIntrouvable(env, url);
+  const mesures = chronos.get(request);
+  if (mesures) mesures.rendu = reponse.headers.get("Server-Timing");
   if (reponse.headers.get("x-rendu-prive") !== "1") return reponse;
-  if (!porteDuBien) return indisponible();
   const entetes = new Headers(reponse.headers);
   entetes.delete("x-rendu-prive");
   return new Response(reponse.body, { status: reponse.status, headers: entetes });
