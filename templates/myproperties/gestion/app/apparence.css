@@ -134,3 +134,94 @@ html.k-bascule,html.k-bascule *,html.k-bascule *::before,html.k-bascule *::after
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
 /* La couleur seule : les couleurs passent en douceur (300 ms), le temps du changement. */
 html.a-teinte,html.a-teinte *,html.a-teinte *::before,html.a-teinte *::after{transition-property:color,background-color,border-color,fill,stroke,box-shadow,outline-color!important;transition-duration:.3s!important;transition-timing-function:ease!important}
+
+/* ─── Les Paramètres d'Alix, repensés (planches 11 à 33, préfixe pa-). Le libellé en 15 px dans une colonne souple, les
+   commandes dans une colonne de 320 px, 48 px de haut, sur le même bord ; 796 px en tout (460 + 16 + 320). Pas de trait. ─── */
+.parametres.pa{--h:48px;grid-template-columns:max-content minmax(0,1fr);gap:var(--e4)}
+.pa>section{gap:var(--e2)}
+.pa h2.grand{margin-bottom:var(--e1)}
+.pa-ligne,.pa-geste,.pa-pers{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:var(--e2);align-items:center;max-width:796px}
+.pa-ligne{min-height:var(--h)}
+.pa-ligne.haut{align-items:start}
+.pa-ligne.haut>.pa-lab{padding-top:12px}
+.pa-lab{font-size:var(--t-15);color:var(--nuit)}
+.pa-cmd{min-width:0}
+.pa-cmd .deroulant.saisie,.pa-cmd .saisie{width:100%;height:var(--h);padding-left:20px;font-size:var(--t-15)}
+/* Les boutons d'un choix : d'égale largeur, la colonne entière. */
+.pa-seg{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:var(--e1);width:100%}
+.pa-seg button{height:var(--h);padding:0 10px;font-size:var(--t-15);text-align:center}
+/* Le message d'accueil : la même colonne, en hauteur. */
+.pa-cmd .saisie.pa-texte{height:auto;min-height:300px;border-radius:14px;padding:14px 18px;line-height:1.55;resize:none}
+/* Qui lui parle : la liste dans la colonne des commandes. */
+.pa-liste{display:flex;flex-direction:column;align-items:flex-start;gap:var(--e1)}
+.pa-entree{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:var(--e1);width:100%;min-height:var(--h);padding:6px 6px 6px 20px;border-radius:24px;background:var(--carte)}
+.pa-entree .pa-sous{margin-left:var(--e1);font-size:var(--t-13);color:var(--gris-texte)}
+.pa-vide{color:var(--gris-texte);min-height:var(--h);display:flex;align-items:center;margin:0}
+.pa .btn{height:var(--h);padding:0 22px;font-size:var(--t-15)}
+.pa-retirer{flex:none;width:36px;height:36px;border:0;border-radius:50%;padding:0;background:none;color:var(--gris-texte);display:flex;align-items:center;justify-content:center;transition:color .2s ease,opacity .15s ease}
+@media (hover:hover) and (pointer:fine){.pa-retirer:hover{color:var(--rouge)}}
+/* Les blocs : un titre en petites capitales, 40 px au-dessus ; sur le Non qui les commande, grisés (fondu de 200 ms). */
+.pa-bloc{display:flex;flex-direction:column;gap:var(--e2);max-width:796px;margin-top:var(--e4);transition:opacity .2s cubic-bezier(.23,1,.32,1)}
+.pa h2.grand+.pa-bloc{margin-top:var(--e2)}
+.pa-bloc .pa-ligne+.pa-ligne{margin-top:var(--e1)}
+.pa-bloc[aria-disabled="true"]{opacity:.38}
+.pa-tete{display:flex;align-items:center;justify-content:space-between;gap:var(--e2);min-height:var(--h);margin-bottom:var(--e1)}
+.pa-tete h3,.pa-gestes-tete h3,.pa-gestes-tete .pa-cols span{font-size:var(--t-11);font-weight:500;color:var(--gris-texte);letter-spacing:.1em;text-transform:uppercase}
+.pa-tete sup{font-size:var(--t-11);color:var(--gris-texte);margin-left:6px;vertical-align:baseline;letter-spacing:0}
+/* Les partenaires : une ligne par personne, l'accès dans la colonne des commandes ; la liste défile dans sa hauteur. */
+.pa-personnes,.pa-lignes{list-style:none;margin:0 -12px;padding:0;display:flex;flex-direction:column;gap:4px;max-width:820px;overflow:hidden auto}
+.pa-personnes{max-height:308px}
+.pa-lignes{max-height:272px}
+.pa-pers{min-height:60px;padding:0 12px;border-radius:20px;transition:background .15s ease}
+.pa-qui{display:flex;align-items:center;gap:var(--e2);min-width:0}
+.pa-qui .pa-retirer{margin-left:auto}
+.pa-ini{flex:none;width:40px;height:40px;border-radius:50%;background:var(--carte);color:var(--nuit);font-size:var(--t-13);display:flex;align-items:center;justify-content:center;letter-spacing:.02em}
+.pa-nom{display:flex;flex-direction:column;gap:2px;font-size:var(--t-15);color:var(--nuit);min-width:0;overflow-wrap:anywhere}
+.pa-sous{display:flex;flex-wrap:wrap;gap:0 var(--e2);font-size:var(--t-13);color:var(--gris-texte)}
+.pa-pers .deroulant.saisie{width:100%;height:var(--h);padding-left:20px}
+/* Sa mémoire : des lignes datées, l'action au bout. */
+.pa-ligne-datee{display:flex;align-items:center;justify-content:space-between;gap:var(--e2);min-height:60px;box-sizing:border-box;padding:8px 12px;border-radius:20px;transition:background .15s ease}
+.pa-ligne-datee .pa-nom{max-width:640px}
+.pa-annuler{flex:none;height:36px;padding:0 6px;border:0;background:none;color:var(--gris-texte);font-size:var(--t-15);transition:color .2s ease,opacity .15s ease}
+@media (hover:hover) and (pointer:fine){
+  .pa-pers:hover,.pa-ligne-datee:hover{background:var(--survol)}
+  .pa-annuler:hover{color:var(--nuit)}
+  /* La corbeille et Annuler paraissent au survol de leur ligne, ou au clavier. */
+  .pa-pers .pa-retirer,.pa-ligne-datee .pa-retirer,.pa-annuler{opacity:0}
+  .pa-pers:hover .pa-retirer,.pa-ligne-datee:hover .pa-retirer,.pa-ligne-datee:hover .pa-annuler,.pa-retirer:focus-visible,.pa-annuler:focus-visible{opacity:1}
+}
+/* Le souvenir en cours d'ajout : un seul cadre, celui du champ, à l'accent quand il a le focus. */
+.pa-saisie{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--e1);max-width:796px;margin-bottom:var(--e1)}
+.pa-saisie .saisie{height:var(--h);padding:0 20px;font-size:var(--t-15);border:1px solid transparent;background:var(--sable);transition:border-color .2s ease}
+.pa-saisie .saisie:focus{outline:none;border-color:var(--accent);background:var(--blanc)}
+.pa-saisie .saisie::placeholder{color:var(--gris-texte);opacity:1}
+/* Ce qu'elle fait seule : trois cases égales sous Seule, Après mon oui, Jamais. */
+.pa-bloc.pa-gestes{gap:var(--e1)}
+
+.pa-geste{min-height:var(--h)}
+.pa-gestes-tete{min-height:var(--h)}
+.pa-gestes-tete h3{margin:0}
+.pa-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--e1)}
+.pa-gestes-tete .pa-cols span{text-align:center;white-space:nowrap;letter-spacing:.08em}
+.pa-case{height:36px;border:1px solid var(--trait);border-radius:99px;background:var(--blanc);padding:0;transition:background-color .2s ease,border-color .2s ease,transform .16s cubic-bezier(.23,1,.32,1)}
+.pa-case[aria-pressed="true"]{background:var(--nuit);border-color:var(--nuit)}
+.pa-case:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){.pa-case:hover{border-color:var(--nuit)}}
+@media (prefers-reduced-motion:reduce){.pa-bloc,.pa-case{transition:none}}
+/* Sur téléphone : le libellé au-dessus, en 500 ; les commandes sur toute la largeur, 44 px. */
+@media (max-width:640px){
+  .parametres.pa{--h:44px;grid-template-columns:minmax(0,1fr);gap:var(--e3)}
+  .pa-ligne,.pa-pers{grid-template-columns:minmax(0,1fr);gap:var(--e1)}
+  .pa-ligne.haut>.pa-lab{padding-top:0}
+  .pa-lab{font-weight:500}
+  .pa-geste{grid-template-columns:minmax(0,1fr);gap:var(--e1)}
+  .pa-gestes-tete{grid-template-columns:minmax(0,1fr)}
+  .pa-gestes-tete h3{display:none}
+  .pa-case{height:44px}
+  .pa-bloc{margin-top:var(--e3)}
+  .pa-ligne+.pa-ligne,.pa-geste+.pa-geste{margin-top:var(--e1)}
+  .pa-ligne-datee{padding:12px}
+  .pa-pers{padding:12px}
+  .pa-cmd .saisie.pa-texte{min-height:240px;font-size:16px}
+  .pa-saisie .saisie{font-size:16px}
+}

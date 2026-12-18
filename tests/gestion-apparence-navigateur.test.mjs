@@ -113,6 +113,9 @@ try {
     await page.click('.rail-liens [data-a="reglages"]');
     cas("coupé, admin : l'ancienne fenêtre Réglages (les sites, puis le cadenas)", await page.evaluate(() => document.querySelectorAll("#voile .site-reglage").length === 3 && !document.querySelector("#voile .r-fen") && [...document.querySelectorAll("#voile .section")].map((s) => s.textContent).join("|") === "Qui peut voir les sites|Cadenas des annonces"));
     cas("coupé, admin : Copier reste un bouton", await page.locator('#voile button.btn[data-a="copier-mdp"]').count() > 0 || await page.evaluate(() => Object.values(REGLAGES.sites).every((s) => s.ouvert)));
+    await page.evaluate(() => { fermer(); A.aller("parametres"); });
+    cas("coupé, admin : les Paramètres d'avant (bascules en petit, aucune grille repensée)", await page.evaluate(() => !document.querySelector(".parametres.pa, .pa-ligne, .pa-bloc")
+      && document.querySelectorAll(".parametres .param").length > 0 && !!document.querySelector('.choix-groupe.petit [data-a="param"][data-k="vocal"]')));
     cas("coupé, admin : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
     await ctx.close();
   }
@@ -182,6 +185,52 @@ try {
     await page.click('#voile [data-a="porte"][data-k="dubai"][data-v="ouvert"]');
     await page.waitForFunction(() => REGLAGES.sites.dubai.ouvert === true);
     cas("allumé, admin : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
+    await ctx.close();
+  }
+  {
+    // Les Paramètres d'Alix repensés (planches 11 à 33) : mêmes clés, mêmes sauvegardes.
+    const { page, ctx, erreurs } = await entrer(ADMIN);
+    const partie = async (t) => { await page.evaluate((t) => { A.aller("parametres"); A.partie(String(PARAMETRES.findIndex(([x]) => x === t))); }, t); await page.waitForSelector(".parametres.pa"); };
+    const blocs = () => page.evaluate(() => [...document.querySelectorAll(".pa-bloc h3")].map((h) => h.firstChild.textContent).join("|"));
+    const attendus = { "Ses réponses": "Ses vocaux|Ses messages", "Ce qu’elle fait seule": "Ses gestes|Dans WhatsApp", "Les partenaires": "Accès de chaque partenaire|Ce qu’elle leur dit|Ce qu’elle leur propose",
+      "Le suivi": "Ce qu’elle lui transmet|Ses rendez-vous et ses silences", "Sa mémoire": "Ce qu’elle a retenu|Rappels programmés" };
+    for (const [t, b] of Object.entries(attendus)) { await partie(t); cas(`repensé : ${t}, ses blocs`, (await blocs()) === b, await blocs()); }
+    for (const t of ["Sa voix", "Les visiteurs des sites", "Qui lui parle", "Son intelligence"]) {
+      await partie(t);
+      cas(`harmonisé : ${t}, chaque réglage en ligne, commandes de 320 px`, await page.evaluate(() => { const c = [...document.querySelectorAll(".pa-ligne > .pa-cmd")]; return c.length > 0 && c.every((x) => Math.round(x.getBoundingClientRect().width) === 320); }));
+    }
+    await partie("Ses réponses");
+    cas("Oui et Non en deux boutons, plus de petite bascule", await page.locator('.pa-seg [data-a="param"][data-k="reactions"]').count() === 2 && !await page.locator(".choix-groupe.petit").count());
+    await page.click('.pa-seg [data-k="reactions"][data-v="non"]');
+    await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Enregistré"));
+    await page.reload();
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await partie("Ses réponses");
+    cas("un Oui/Non segmenté s'enregistre (Non relu après rechargement)", await page.getAttribute('.pa-seg [data-k="reactions"][data-v="non"]', "aria-pressed") === "true");
+    await page.click('.pa-seg [data-k="reactions"][data-v="oui"]');
+    await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Enregistré"));
+    await partie("Ce qu’elle fait seule");
+    cas("la grille des gestes : sept lignes de trois cases", await page.locator(".pa-gestes .pa-geste:not(.pa-gestes-tete)").count() === 7 && await page.locator(".pa-case").count() === 21);
+    await page.click('.pa-case[data-k="creer"][data-v="jamais"]');
+    cas("la grille des gestes enregistre (même chemin qu'avant)", await page.evaluate(() => PARAM.creer === "jamais" && document.querySelectorAll('.pa-case[data-k="creer"][aria-pressed="true"]').length === 1
+      && document.querySelector('.pa-case[data-k="creer"][aria-pressed="true"]').dataset.v === "jamais" && document.querySelector("#toast").textContent === PAS_ENCORE));
+    await partie("Sa mémoire");
+    await page.evaluate(() => { LISTES.rappels.push({ nom: "Rappel d’essai", quand: "Lundi à 9 h" }); rendre(); });
+    await page.click('[data-a="pa-souvenir"]');
+    await page.fill("#pa-souvenir", "Souvenir d’essai");
+    await page.click('[data-a="pa-souvenir-ok"]');
+    cas("un souvenir s'ajoute en ligne, daté, avec son compte", await page.evaluate(() => document.querySelector(".pa-ligne-datee .pa-nom").firstChild.textContent === "Souvenir d’essai"
+      && /\d{4}/.test(document.querySelector(".pa-ligne-datee .pa-sous").textContent) && document.querySelector(".pa-bloc h3 sup").textContent === "1"));
+    await page.click('.pa-seg [data-k="memoire"][data-v="non"]');
+    cas("sur Non, la mémoire grise les souvenirs, pas les rappels", await page.evaluate(() => { const [s, r] = document.querySelectorAll(".pa-bloc");
+      return s.getAttribute("aria-disabled") === "true" && s.inert && !r.hasAttribute("aria-disabled") && !r.inert && getComputedStyle(r).opacity === "1"; }));
+    await page.click('.pa-seg [data-k="memoire"][data-v="oui"]');
+    cas("sur Oui, les souvenirs reviennent", await page.evaluate(() => !document.querySelector('.pa-bloc[aria-disabled="true"]')));
+    await partie("Les partenaires");
+    await page.click('.pa-seg [data-k="partenaires"][data-v="non"]');
+    cas("sur Non, les trois blocs des partenaires se grisent", await page.locator('.pa-bloc[aria-disabled="true"][inert]').count() === 3);
+    await page.click('.pa-seg [data-k="partenaires"][data-v="oui"]');
+    cas("repensé : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
     await ctx.close();
   }
   {

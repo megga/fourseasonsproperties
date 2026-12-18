@@ -177,3 +177,107 @@ function apRetourner(mode) {
   if (vise) { j.vers = mode; apPoser(mode); } else { j.avant = mode; apMarquer({ ...apChoix(), mode }); }
   j.cible = vise;
 }
+
+/* ─── Les Paramètres d'Alix, repensés (planches 11 à 33). Mêmes clés, mêmes sauvegardes que parametres.js (PARAMETRES,
+   PARAM, LISTES, enregistrerParametre) : seul le dessin change. Une grille pour toutes les parties : le libellé en 15 px,
+   une colonne de commandes de 320 px, des commandes de 48 px, Oui et Non en deux boutons. Cinq parties en blocs titrés :
+   Ses réponses, Ce qu'elle fait seule, Les partenaires, Le suivi, Sa mémoire. ─── */
+const PA_CORBEILLE = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h11M7.2 5V3.6h3.6V5M5 5l.7 9.2a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L13 5"/></svg>';
+const PA_ACCES = [["tous", "Tous les biens"], ["sans", "Sans les biens hors marché"], ["bloque", "Bloqué"]];
+// Ce que montre chaque partie repensée : des blocs [titre, clés], ou la grille des gestes.
+const PA_BLOCS = {
+  "Ses réponses": [["Ses vocaux", ["vocal", "ecrit", "humeur"]], ["Ses messages", ["langue", "longueur", "reactions", "attente"]]],
+  "Le suivi": [["Ce qu’elle lui transmet", ["recherche", "demandes"]], ["Ses rendez-vous et ses silences", ["bonjour", "veille", "calme"]]],
+};
+// Les choix courts en boutons côte à côte (planches 18, 25, 28) ; les autres restent en liste dessinée.
+const PA_SEGMENTS = new Set(["longueur", "demandes", "bonjour", "budgetBas", "budgetHaut", "chambres", "surface"]);
+const PA_GESTES = ["creer", "modifier", "photos", "masquer", "retirer", "prive", "fiche"];
+const paDef = (k) => PARAMETRES.flatMap(([, l]) => l).find((x) => x[0] === k);
+const paTexte = (x) => (typeof x === "string" ? x : x.nom || x.texte || "");
+const paDate = (d) => { const t = d ? new Date(d) : null; return t && !isNaN(t) ? t.toLocaleDateString("fr-CH", { day: "numeric", month: "long", year: "numeric" }) : ""; };
+const paCompte = (l) => (l.length ? `<sup class="num">${l.length}</sup>` : "");
+const paLigne = (lab, cmd, pour = "", haut = false) => `<div class="pa-ligne${haut ? " haut" : ""}">${pour ? `<label class="pa-lab" for="${pour}">${lab}</label>` : `<span class="pa-lab">${lab}</span>`}<div class="pa-cmd">${cmd}</div></div>`;
+// Oui / Non, puis les choix courts : des boutons d'égale largeur, data-a="param" (reglages.js) les enregistre.
+const paBoutons = (k, lab, choix) => `<div class="choix-groupe pa-seg" role="group" aria-label="${lab}" style="--n:${choix.length}">${choix.map(([v, l]) => `<button type="button" data-a="param" data-k="${k}" data-v="${v}" aria-pressed="${PARAM[k] === v}">${l}</button>`).join("")}</div>`;
+function paReglage(k) {
+  const [, lab, choix] = paDef(k);
+  if (choix === "bascule") return paLigne(lab, paBoutons(k, lab, [["oui", "Oui"], ["non", "Non"]]));
+  if (choix === "texte") return paLigne(lab, `<textarea class="saisie pa-texte" id="p-${k}" data-c="p.${k}" rows="6">${esc(PARAM[k])}</textarea>`, "p-" + k, true);
+  if (choix === "liste") return paListe(k, lab);
+  if (PA_SEGMENTS.has(k)) return paLigne(lab, paBoutons(k, lab, choix));
+  return paLigne(lab, `<select class="saisie" id="p-${k}" data-c="p.${k}">${options(PARAM[k], choix)}</select>`, "p-" + k);
+}
+const paRetirer = (k, i, nom) => `<button type="button" class="pa-retirer" data-a="liste-retirer" data-k="${k}" data-v="${i}" aria-label="${LISTE_INFO[k][0]} ${esc(nom)}">${PA_CORBEILLE}</button>`;
+const paAjout = (k) => (LISTE_INFO[k][1] ? `<button type="button" class="btn btn-blanc" data-a="liste-ajouter" data-k="${k}">${LISTE_INFO[k][1]}</button>` : "");
+// Qui lui parle (planche 13) : la liste dans la colonne des commandes, la corbeille au bout.
+function paListe(k, lab) {
+  const l = LISTES[k];
+  return paLigne(lab, `<div class="pa-liste">${l.length ? l.map((x, i) => `<div class="pa-entree"><span>${esc(paTexte(x))}${x.tel ? `<span class="pa-sous num">${esc(x.tel)}</span>` : ""}</span>${paRetirer(k, i, paTexte(x))}</div>`).join("") : `<span class="pa-vide">${LISTE_INFO[k][3]}</span>`}${paAjout(k)}</div>`, "", true);
+}
+// Un bloc titré ; coupe : grisé et inerte, sur le Non du réglage qui le commande.
+const paBloc = (titre, corps, action = "", coupe = "") => `<section class="pa-bloc"${coupe ? ` data-pa-coupe="${coupe}"${PARAM[coupe] === "non" ? ' aria-disabled="true" inert' : ""}` : ""}><div class="pa-tete"><h3>${titre}</h3>${action}</div>${corps}</section>`;
+const paTitre = (t) => `<h2 class="grand">${t}</h2>`;
+
+// Ce qu'elle fait seule (planches 22 et 23) : les sept gestes en grille, les trois colonnes nommées une seule fois.
+function paGestes() {
+  const cols = ACTION.map(([, l]) => `<span>${l}</span>`).join("");
+  const ligne = (k) => { const [, lab] = paDef(k); return `<div class="pa-geste" role="group" aria-label="${lab}"><span class="pa-lab">${lab}</span><div class="pa-cols">${ACTION.map(([v, c]) => `<button type="button" class="pa-case" data-a="pa-geste" data-k="${k}" data-v="${v}" aria-pressed="${PARAM[k] === v}" aria-label="${c}"></button>`).join("")}</div></div>`; };
+  return `${paTitre("Ce qu’elle fait seule")}
+    <section class="pa-bloc pa-gestes"><div class="pa-geste pa-gestes-tete" aria-hidden="true"><h3>Ses gestes</h3><div class="pa-cols">${cols}</div></div>${PA_GESTES.map(ligne).join("")}</section>
+    ${paBloc("Dans WhatsApp", paReglage("formulaire") + paReglage("cartes"))}`;
+}
+// Les partenaires (planches 18 à 20) : la bascule en tête ; sur Non, les trois blocs se grisent.
+function paPartenaires() {
+  const l = LISTES.partenaires;
+  const personnes = l.length ? `<ul class="pa-personnes" role="list">${l.map((x, i) => `<li class="pa-pers"><div class="pa-qui"><span class="pa-ini" aria-hidden="true">${esc(x.nom.split(/\s+/).map((m) => m[0] || "").join("").slice(0, 2).toUpperCase())}</span><span class="pa-nom">${esc(x.nom)}<span class="pa-sous">${x.agence ? `<span>${esc(x.agence)}</span>` : ""}${x.tel ? `<span class="num">${esc(x.tel)}</span>` : ""}</span></span>${paRetirer("partenaires", i, x.nom)}</div><select class="saisie" id="part-${i}" data-c="part.${i}" aria-label="Accès de ${esc(x.nom)}">${options(x.acces, PA_ACCES)}</select></li>`).join("")}</ul>`
+    : `<p class="pa-vide">${LISTE_INFO.partenaires[3]}</p>`;
+  return `${paTitre("Les partenaires")}${paReglage("partenaires")}
+    ${paBloc(`Accès de chaque partenaire${paCompte(l)}`, personnes, paAjout("partenaires"), "partenaires")}
+    ${paBloc("Ce qu’elle leur dit", paReglage("horsMarche") + paReglage("dossier"), "", "partenaires")}
+    ${paBloc("Ce qu’elle leur propose", ["budgetBas", "budgetHaut", "chambres", "surface"].map(paReglage).join(""), "", "partenaires")}`;
+}
+// Sa mémoire (planches 31 à 33) : des lignes datées ; sur Non, seuls les souvenirs se grisent, les rappels restent.
+let paSaisie = false;
+function paMemoire() {
+  const s = LISTES.souvenirs, r = LISTES.rappels;
+  const lignes = (l, k, action, vide) => l.length ? `<ul class="pa-lignes" role="list">${l.map((x, i) => { const sous = x.date ? paDate(x.date) : x.quand || ""; return `<li class="pa-ligne-datee"><span class="pa-nom">${esc(paTexte(x))}${sous ? `<span class="pa-sous"><span>${esc(sous)}</span></span>` : ""}</span>${action(i, paTexte(x))}</li>`; }).join("")}</ul>` : `<p class="pa-vide">${vide}</p>`;
+  const annuler = (i, t) => `<button type="button" class="pa-annuler" data-a="liste-retirer" data-k="rappels" data-v="${i}" aria-label="Annuler : ${esc(t)}">Annuler</button>`;
+  const saisie = paSaisie ? `<div class="pa-saisie"><input class="saisie" id="pa-souvenir" placeholder="${LISTE_INFO.souvenirs[2]}" aria-label="${LISTE_INFO.souvenirs[2]}" autocomplete="off"><button type="button" class="btn" data-a="pa-souvenir-ok">Ajouter</button></div>` : "";
+  return `${paTitre("Sa mémoire")}${paReglage("memoire")}
+    ${paBloc(`Ce qu’elle a retenu${paCompte(s)}`, saisie + lignes(s, "souvenirs", (i, t) => paRetirer("souvenirs", i, t), LISTE_INFO.souvenirs[3]), paSaisie ? "" : `<button type="button" class="btn btn-blanc" data-a="pa-souvenir">${LISTE_INFO.souvenirs[1]}</button>`, "memoire")}
+    ${paBloc(`Rappels programmés${paCompte(r)}`, lignes(r, "rappels", annuler, LISTE_INFO.rappels[3]))}`;
+}
+vueParametres = function () {
+  if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Paramètres</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
+  const i = S.partie || 0, [titre, l] = PARAMETRES[i];
+  const corps = PA_BLOCS[titre] ? paTitre(titre) + PA_BLOCS[titre].map(([t, ks]) => paBloc(t, ks.map(paReglage).join(""))).join("")
+    : titre === "Ce qu’elle fait seule" ? paGestes() : titre === "Les partenaires" ? paPartenaires() : titre === "Sa mémoire" ? paMemoire()
+    : paTitre(titre) + l.map(([k]) => paReglage(k)).join("");
+  return `<h1 class="titre-page"><em>Paramètres</em></h1>
+  <div class="parametres pa">
+    <nav class="menu-parametres" aria-label="Parties des paramètres">${PARAMETRES.map(([t], k) => `<button type="button" data-a="partie" data-v="${k}"${k === i ? ' aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
+    <section>${corps}</section>
+  </div>`;
+};
+const paParamAvant = A.param, paPartieAvant = A.partie;
+Object.assign(A, {
+  // Le Non des partenaires ou de la mémoire grise ses blocs sur place, sans redessiner la page (le fondu de l'opacité reste).
+  param: (v, el) => {
+    paParamAvant(v, el);
+    document.querySelectorAll(`[data-pa-coupe="${el.dataset.k}"]`).forEach((b) => { const non = v === "non"; b.toggleAttribute("inert", non); if (non) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); });
+  },
+  "pa-geste": (v, el) => { el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === el)); enregistrerParametre(el.dataset.k, v); },
+  partie: (v) => { paSaisie = false; paPartieAvant(v); },
+  "pa-souvenir": () => { paSaisie = true; rendreGarder(); $("#pa-souvenir")?.focus(); },
+  "pa-souvenir-ok": () => {
+    const t = ($("#pa-souvenir")?.value || "").trim();
+    if (!t) { $("#pa-souvenir")?.focus(); return toast("Rien à ajouter."); }
+    LISTES.souvenirs.unshift({ nom: t, date: new Date().toISOString() }); paSaisie = false; rendreGarder(); toast(PAS_ENCORE);
+  },
+});
+// Dans le champ du souvenir : Entrée l'ajoute, Échap le referme.
+document.addEventListener("keydown", (e) => {
+  if (e.target?.id !== "pa-souvenir" || e.isComposing) return;
+  if (e.key === "Enter") { e.preventDefault(); A["pa-souvenir-ok"](); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); paSaisie = false; rendreGarder(); $('[data-a="pa-souvenir"]')?.focus(); }
+}, true);
