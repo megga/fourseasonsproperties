@@ -6,6 +6,7 @@
 // des trois sites) ; le worker ouvre alors une session, gardée dans un cookie
 // httpOnly jusqu'à la fermeture du navigateur : Greg verrouille et déverrouille
 // ensuite autant de biens qu'il veut. Rien du mot de passe ne reste dans la page.
+// L'adresse suivie de #cadenas montre à Greg le cadenas ouvert de chaque carte, pour ouvrir sa session (Julien, 17.12.2026).
 //
 // Un bien verrouillé est masqué (gestion/cadenas.mjs) : sa carte disparaît tout
 // de suite et la grille se recompose, comme s'il n'y avait jamais été. Il se
@@ -76,8 +77,9 @@
     carte.classList.toggle("mb-verrouille", ferme && !sousMotDePasse(carte));
     // Le cadenas seulement sur un bien fermé (Julien, 14.12.2026) : un visiteur ne voit pas de cadenas ouvert. Greg,
     // sa session du cadenas ouverte, garde le cadenas ouvert de chaque carte pour verrouiller un bien.
+    // L'adresse en #cadenas le montre aussi sans session : le premier clic demande le mot de passe (Julien, 17.12.2026).
     let bouton = carte.querySelector(".mb-cadenas");
-    const montre = ferme || (session && !sousMotDePasse(carte));
+    const montre = ferme || ((session || location.hash === "#cadenas") && !sousMotDePasse(carte));
     carte.classList.toggle("mb-avec-cadenas", montre);
     if (!montre) {
       if (bouton) bouton.remove();
@@ -296,6 +298,7 @@
   });
 
   tout();
+  window.addEventListener("hashchange", tout);
   ouverts.forEach((fin, slug) => surveiller(slug));
   if (verrouSite) return;
   fetch(CHEMIN, { credentials: "same-origin" })
