@@ -1,1 +1,61 @@
-/* L'Apparence (module apparence, maquette du 18.12.2026) : les valeurs sombres et les cinq teintes. */
+/* L'Apparence (module apparence, maquette du 18.12.2026) : les valeurs sombres et les cinq teintes.
+   Les valeurs claires sont dans :root de app/app.css. Rien ici ne s'applique tant que app/apparence-tete.js
+   n'a pas posé data-mode ou data-teinte sur <html> : sans choix enregistré, la gestion reste celle d'avant. */
+
+/* ─── Les cinq teintes : en clair (accent, glace, barre du rail), puis en sombre (texte, puis plein sous un texte blanc) ─── */
+html{--a-clair:#2a5db0;--g-clair:#e3efff;--b-clair:#a9ccff;--a-texte:#8fb3f0;--a-plein:#3366cc;--g-sombre:#243556;--a-rgb:42,93,176;--a-texte-rgb:143,179,240}
+html[data-teinte="bordeaux"]{--a-clair:#8b2e3c;--g-clair:#f1e6e8;--b-clair:#e8939e;--a-texte:#e8939e;--a-plein:#b0404f;--g-sombre:#4a2a30;--a-rgb:139,46,60;--a-texte-rgb:232,147,158}
+html[data-teinte="sapin"]{--a-clair:#2e5e4e;--g-clair:#e6ecea;--b-clair:#93c2ae;--a-texte:#93c2ae;--a-plein:#2f7560;--g-sombre:#233a35;--a-rgb:46,94,78;--a-texte-rgb:147,194,174}
+html[data-teinte="bronze"]{--a-clair:#86602c;--g-clair:#f0ece6;--b-clair:#d8b27c;--a-texte:#d8b27c;--a-plein:#8f672e;--g-sombre:#403526;--a-rgb:134,96,44;--a-texte-rgb:216,178,124}
+html[data-teinte="prune"]{--a-clair:#6a3d6e;--g-clair:#ede8ee;--b-clair:#cda3d2;--a-texte:#cda3d2;--a-plein:#8a5d93;--g-sombre:#3e3245;--a-rgb:106,61,110;--a-texte-rgb:205,163,210}
+html[data-teinte]{--accent:var(--a-clair);--glace:var(--g-clair);--barre-active:var(--b-clair);--pastille:var(--a-clair);--toast-lien:var(--b-clair);--accent-rgb:var(--a-rgb)}
+/* Bleu garde ses deux nuances d'origine (Notes, panneau d'Alix) ; les autres teintes les tirent de leur glace. */
+html[data-teinte]:not([data-teinte="bleu"]){--n-actif:var(--glace);--ax-glace-fonce:color-mix(in srgb,var(--glace) 86%,var(--accent))}
+
+/* ─── Le sombre : le Graphite de MEGGA, uniforme. Rail et cadre au même gris, cartes un palier au-dessus, champs encore un ;
+   aucun noir, tout en gris ; voile et verre au gris du rail (Julien, 18.12.2026). ─── */
+html[data-mode="sombre"]{
+  color-scheme:dark;
+  --rail:#1b1d20; --rail-encre:#ecedef; --rail-gris:#a0a3aa;
+  --blanc:#1b1d20; --nuit:#ecedef; --nuit-clair:#d4d6da;
+  --sable:#2a2c30; --carte:#232528; --carte-survol:#292b2f; --trait:#33363a; --trait-fort:#33363a;
+  --gris:#a0a3aa; --gris-texte:#a0a3aa; --gris-onglet:#7c7f87; --fond-photo:#292b2f; --fond-carte:#292b2f;
+  --ambre:#ffb224; --ambre-fond:#33281a; --rouge:#ff6b6f; --rouge-fond:#3a1e21; --brume:#2a2c30; --brume-encre:#a0a3aa;
+  --verre:rgba(27,29,32,.86); --verre-tel:rgba(27,29,32,.84); --voile:rgba(27,29,32,.72); --survol:rgba(236,237,239,.06);
+  --ombre:0 24px 60px rgba(0,0,0,.5); --ombre-fen:0 24px 60px rgba(0,0,0,.5); --eleve:#232528;
+  --accent:var(--a-texte); --glace:var(--g-sombre); --barre-active:var(--a-texte); --pastille:var(--a-plein); --accent-rgb:var(--a-texte-rgb);
+  --btn:var(--a-plein); --btn-survol:color-mix(in srgb,var(--a-plein) 86%,#ffffff); --btn-encre:#ffffff;
+  --vert:#7fcf9f; --vert-fond:#1f3329; --jaune:#f2b72e; --jaune-encre:#1b1d20;
+  --rouge-plein:#b0404f; --rouge-survol:color-mix(in srgb,#b0404f 86%,#ffffff); --alerte:#ff6b6f; --rouge-sur-fonce:#ff6b6f;
+  --toast:#33363a; --toast-encre:#ecedef; --toast-lien:var(--a-texte);
+  --page-doc:#ffffff; --autour-doc:#1b1d20; --fond-apercu:#232528; --fond-video:#1b1d20; --sur-photo:#ffffff;
+  --chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23ecedef' stroke-width='1.4'/%3E%3C/svg%3E");
+  --nuit-rgb:236,237,239; --ombre-rgb:0,0,0; --blanc-rgb:27,29,32; --rail-rgb:27,29,32; --rail-encre-rgb:236,237,239;
+  /* Notes */
+  --n-panneau:#232528; --n-filet:#33363a; --n-survol:#2a2c30; --n-actif:var(--g-sombre); --n-pale:#6e7178; --n-passe:#4a4d52; --n-rond:#5a5d63;
+  --n-bord:#33363a; --n-gris:#a0a3aa; --n-gris-menu:#8b8e95; --n-cherche-dos:#2a2c30; --n-appui:#292b2f; --n-survol-menu:#2a2c30;
+  --n-sep:#33363a; --n-prov:#a0a3aa; --n-rouge:#ff6b6f; --n-verre-menu:rgba(35,37,40,.94);
+  --n-tel-fond:#1b1d20; --n-tel-fond-rgb:27,29,32; --n-tel-bloc:#232528;
+  /* Alix (alix.css) */
+  --ax-glace-fonce:color-mix(in srgb,var(--g-sombre) 82%,var(--a-texte));
+}
+/* Une fenêtre, un menu ou une feuille monte d'un palier ; ses champs montent avec elle (refactoring-ui : l'élévation par la clarté). */
+html[data-mode="sombre"] :is(.fenetre,.suggestions,.menu-deroulant,.menu-pdf,.nf-menu,.nf-sugg,.n-feuille,.fp-pdf){--blanc:var(--eleve);--sable:#303236}
+/* Les groupes de Notes */
+html[data-mode="sombre"] .n-t0{--g-fond:rgba(143,179,240,.14);--g-fort:rgba(143,179,240,.24);--g-encre:#8fb3f0}
+html[data-mode="sombre"] .n-t1{--g-fond:rgba(216,178,124,.14);--g-fort:rgba(216,178,124,.24);--g-encre:#d8b27c}
+html[data-mode="sombre"] .n-t2{--g-fond:rgba(127,207,159,.13);--g-fort:rgba(127,207,159,.22);--g-encre:#7fcf9f}
+html[data-mode="sombre"] .n-t3{--g-fond:rgba(232,138,168,.13);--g-fort:rgba(232,138,168,.22);--g-encre:#e88aa8}
+html[data-mode="sombre"] .n-t4{--g-fond:rgba(176,160,235,.13);--g-fort:rgba(176,160,235,.22);--g-encre:#b0a0eb}
+html[data-mode="sombre"] .n-t5{--g-fond:rgba(236,237,239,.07);--g-fort:rgba(236,237,239,.13);--g-encre:#a0a3aa}
+/* La page d'un document reste blanche, encre comprise : la fiche PDF dans l'éditeur, les miniatures des documents. */
+html[data-mode="sombre"] :is(.fp-pg,.tuile-page,.pdf-page){
+  color-scheme:light;
+  --blanc:#ffffff; --nuit:#0c1836; --nuit-clair:#242f4a; --sable:#f6f1ea; --carte:#f6f1ea; --trait:#e2ddd5; --brume:#efeff3; --fond-photo:#efeff3;
+  --gris:#787887; --gris-texte:#51515c; --rouge:#a3262a;
+  --accent:var(--a-clair); --glace:var(--g-clair); --accent-rgb:var(--a-rgb); --nuit-rgb:12,24,54; --blanc-rgb:255,255,255;
+}
+/* Sur le fond de l'aperçu plein écran, les boutons clairs restent clairs au survol. */
+html[data-mode="sombre"] :is(.ap-telecharger,.ap-renommer .btn):hover{background:var(--nuit-clair)}
+/* Notes en sombre : le dossier et la note choisis en gris de champ, pas en bleu (planches 37 et 38). */
+html[data-mode="sombre"] .n-dos.on,html[data-mode="sombre"] .n-ln.on,html[data-mode="sombre"] .n-ln.n-gl-en.on{background:#2a2c30}
