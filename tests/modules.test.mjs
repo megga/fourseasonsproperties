@@ -57,6 +57,11 @@ const indexGenere = (client) => indexAvecModules(fs.readFileSync(INDEX, "utf8"),
 
 // Le jeton de scripts/annonces.mjs (tâche 15) : listé par nouveau-client.mjs sur le projet de la gestion seulement.
 cas("GESTION_JETON : un secret du socle, jamais du worker public", SOCLE.secrets.includes("GESTION_JETON") && !PUBLIC.secrets.includes("GESTION_JETON"));
+// La clé qui signe le compte du panneau d'Alix (gestion/alix.mjs) : la clé du site est aussi sur les sites publics, celle-ci
+// jamais, ni au socle, ni dans un autre module.
+cas("GESTION_PANNEAU_CLE : au module alix-panneau seul, jamais au socle ni au worker public",
+  MODULES["alix-panneau"].secrets.includes("GESTION_PANNEAU_CLE") && !PUBLIC.secrets.includes("GESTION_PANNEAU_CLE") && !SOCLE.secrets.includes("GESTION_PANNEAU_CLE")
+  && Object.entries(MODULES).every(([m, d]) => m === "alix-panneau" || !d.secrets.includes("GESTION_PANNEAU_CLE")));
 cas("les neuf modules du design", Object.keys(MODULES).sort().join() === ["alix", "alix-panneau", "biens", "contacts", "dictee", "fiche-pdf", "match", "notes", "sites"].join());
 const routes = routesDeLApi();
 cas("chaque route a un propriétaire, un seul", routes.every((r) => proprietaires(r).length === 1));

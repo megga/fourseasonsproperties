@@ -111,14 +111,15 @@ export const MODULES = {
     liaisons: ["ALIX", "PHOTOS"],
   },
   // Alix en panneau (plan du 18.12.2026) : allumé, il ne s'ouvre qu'aux comptes de la liste rangée dans R2
-  // (gestion/alix-panneau.mjs) ; pour les autres, la gestion répond comme s'il était éteint.
+  // (gestion/alix-panneau.mjs) ; pour les autres, la gestion répond comme s'il était éteint. GESTION_PANNEAU_CLE signe
+  // le compte envoyé au socle (gestion/alix.mjs) : jamais sur un site public (PUBLIC), elle ne vaut pas SOCLE_SITE_CLE.
   "alix-panneau": {
     routes: [re("\\/alix\\/(?:conversation|actions(?:\\/[^/]+(?:\\/annuler)?)?|a-traiter(?:\\/[^/]+)?)")],
     // app/alix.css aussi, chargé par app/alix.js, hors de index.html.
     scripts: ["app/alix.js"],
     menu: [],
     demande: [],
-    secrets: [...SOCLE_MEGGA],
+    secrets: [...SOCLE_MEGGA, "GESTION_PANNEAU_CLE"],
     liaisons: ["PHOTOS"],
   },
 };

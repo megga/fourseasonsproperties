@@ -1,6 +1,7 @@
 // Mots de passe et sessions de la gestion : l'empreinte PBKDF2 des mots de
 // passe, la signature HMAC du cookie de session, et leurs outils. Sorti de
 // serveur.mjs, qui les réexporte (les tests et le banc les prennent là).
+// hmacHex et sha256Hex : le compte signé du panneau d'Alix (alix.mjs).
 
 export const ITERATIONS = 100000; // le plafond de PBKDF2 dans un Worker
 
@@ -45,7 +46,20 @@ export async function verifierSignature(jeton, secret) {
   }
 }
 
+/** Le HMAC-SHA256 d'un texte, en hexadécimal minuscule. */
+export async function hmacHex(texte, secret) {
+  const sig = await crypto.subtle.sign("HMAC", await cleHmac(secret), new TextEncoder().encode(texte));
+  return hex(new Uint8Array(sig));
+}
+
+/** Le SHA-256 d'un texte (en UTF-8), en hexadécimal minuscule. */
+export async function sha256Hex(texte) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texte))));
+}
+
 // ─── Outils ──────────────────────────────────────────────────────
+
+const hex = (octets) => [...octets].map((o) => o.toString(16).padStart(2, "0")).join("");
 
 export function egal(a, b) {
   a = String(a);

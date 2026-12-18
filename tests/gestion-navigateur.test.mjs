@@ -49,13 +49,16 @@ const conversationAlix = { attente: 600, panne: false, recus: [], reponse: "Vous
       return Response.json({ periode: "", total: 1, personnes: [{ personne: "+41790000031", nom: "Marion", role: "visiteur", dernier: 1794860000, messages: 2, extraits: [] }] });
     }
     // Le panneau d'Alix (gestion/alix.mjs, module alix-panneau) : un historique de deux messages, puis une réponse ;
-    // `panne` rend 503 (Alix ne répond pas).
+    // `panne` rend 503 (Alix ne répond pas). Le compte se lit dans l'en-tête signé X-Gestion-Compte (v1:<compte>:…),
+    // jamais dans l'adresse ni dans le corps ; sans lui, 403 comme le noyau.
     if (new URL(String(url)).pathname.endsWith("/conversation")) {
+      const compte = /^v1:([a-z0-9][a-z0-9._-]{0,79}):[0-9]+:[0-9a-f]{64}$/.exec(init?.headers?.["x-gestion-compte"] ?? "")?.[1];
+      if (!compte) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       if ((init?.method || "GET") === "GET") {
         const hier = Math.floor(Date.now() / 1000) - 86400;
         return Response.json({ messages: [{ id: 1, de: "greg", texte: "Bonjour Alix", quand: hier }, { id: 2, de: "alix", texte: "Bonjour, je suis là.", quand: hier + 60 }], suite: null });
       }
-      conversationAlix.recus.push(JSON.parse(init.body));
+      conversationAlix.recus.push({ ...JSON.parse(init.body), compte });
       await new Promise((ok) => setTimeout(ok, conversationAlix.attente));
       if (conversationAlix.panne) return Response.json({ erreur: "endormie" }, { status: 503 });
       return Response.json({ reponse: conversationAlix.reponse, id: 3, quand: Math.floor(Date.now() / 1000) });
@@ -69,7 +72,7 @@ const env = {
   GESTION_COMPTES: JSON.stringify([{ courtier: "gregory-lyonnet", email: EMAIL, role: "admin", hash: await fabriquerHash(MDP) }]),
   GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: R2, RECHERCHES: D1,
   ACCES_SECRET: "a".repeat(40), COMPTEURS: D1,
-  SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40),
+  SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40), GESTION_PANNEAU_CLE: "p".repeat(40),
   ASSETS: {
     fetch(requete) {
       let p = decodeURIComponent(new URL(requete.url).pathname);
