@@ -209,6 +209,12 @@ try {
     await page.click('.rail-liens [data-a="reglages"]');
     cas("allumé, admin : Réglages tient dans 1440 × 900 sans défiler, sites repliés", await page.evaluate(() => { const f = document.querySelector("#voile .fenetre"); return f.scrollHeight <= f.clientHeight; }));
     cas("allumé, admin : Apparence, puis Genève, Dubaï, Marbella et le cadenas, repliés", await page.evaluate(() => [...document.querySelectorAll("#voile .r-pli")].map((p) => p.dataset.pli + (p.classList.contains("ouvert") ? "+" : "")).join(",") === "geneve,dubai,marbella,cadenas"));
+    // Réglages ouvert avant la fin du chargement : la fenêtre se refait une fois le rôle connu.
+    await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { window.__avantPret = !S.pret; A.reglages(); }));
+    await page.reload();
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page.waitForFunction(() => document.querySelectorAll("#voile .r-pli").length === 4, null, { timeout: 3000 }).catch(() => {});
+    cas("allumé, admin : Réglages ouvert avant le chargement montre ensuite les sites et le cadenas", await page.evaluate(() => window.__avantPret === true && !document.querySelector("#voile").hidden && document.querySelectorAll("#voile .r-pli").length === 4));
     cas("allumé, admin : Genève montre le vrai domaine", (await page.textContent('#voile .r-pli[data-pli="geneve"] .r-dom')) === "fspgeneva.com");
     cas("allumé, admin : ni « Qui peut voir les sites » ni séparateur", await page.evaluate(() => !document.querySelector("#voile").textContent.includes("Qui peut voir les sites") && !document.querySelector("#voile .section")));
     await page.click('#voile [data-a="r-pli"][data-v="dubai"]');

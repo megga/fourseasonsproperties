@@ -40,7 +40,19 @@ fenetreReglages = function () {
   fenetre({ titre: "Réglages", large: true, cls: "r-fen" + (avecSites ? "" : " seule"), corps: `<div class="r-corps">${apparence}${reste}</div>`,
     pied: `<button type="button" class="btn" data-a="fermer">Fermer</button>` });
   if (garde) $("#voile " + garde)?.focus({ preventScroll: true });
+  // Ouvert avant la fin du chargement, le rôle n'est pas encore connu : la fenêtre se refait une fois prête, si elle
+  // est toujours ouverte, pour que l'admin y trouve les sites et le cadenas.
+  if (typeof S !== "undefined" && !S.pret) apAttendrePret();
 };
+let apAttente = null;
+function apAttendrePret() {
+  if (apAttente) return;
+  apAttente = setInterval(() => {
+    if (!S.pret) return;
+    clearInterval(apAttente); apAttente = null;
+    if ($("#voile .r-fen") && !$("#voile").hidden) fenetreReglages();
+  }, 50);
+}
 
 const apCopierAvant = A["copier-mdp"];
 Object.assign(A, {
