@@ -93,7 +93,8 @@ function revenirA(slug) {
 }
 
 const A = {
-  aller: (v) => { if (v === "portefeuille" && S.vue === "fiche") return A.retour(); S.vue = v; S.bien = null; rendre(); remonter(); },
+  // Quitter les contacts par le menu oublie le contact venu de Match : rouvert plus tard, il ramène aux Contacts.
+  aller: (v) => { if (v !== "recherches") S.contacts.depuisMatch = null; if (v === "portefeuille" && S.vue === "fiche") return A.retour(); S.vue = v; S.bien = null; rendre(); remonter(); },
   "aller-site": (v) => {
     if (S.vue === "fiche" && v === S.site && !estOngletStatut()) return A.retour();
     if (estOngletStatut()) S.statut = "";
@@ -105,7 +106,8 @@ const A = {
     if (S.vue === "fiche" && estOngletStatut() && S.statut === v) return A.retour();
     Object.assign(S, { site: "tous", statut: v, onglet: v, lieu: "", trans: "", groupe: "Tous", vue: "portefeuille", bien: null }); rendre(); remonter();
   },
-  retour: () => { const slug = S.bien; S.vue = "portefeuille"; S.bien = null; rendre(); revenirA(slug); },
+  // Le bouton de la fiche ouverte depuis un contact ou Match y ramène (Greg, 18.12.2026) ; sinon, le portefeuille.
+  retour: (v) => { if (v) { S.vue = v; S.bien = null; rendre(); remonter(); return; } const slug = S.bien; S.vue = "portefeuille"; S.bien = null; rendre(); revenirA(slug); },
   reglages: () => REGLAGES.admin ? fenetreReglages() : toast("Réservé à l’administrateur de l’agence."),
   deconnexion: () => fenetre({ titre: "Se déconnecter ?", pied: `${btnAnnuler}<button type="button" class="btn" data-a="deconnexion-ok">Se déconnecter</button>` }),
   // Posté, comme depuis les pages publiques : le serveur efface aussi les brouillons (serveur.mjs).
@@ -140,7 +142,7 @@ const A = {
   creer: () => { S.form = { ...formDe(null), creation: true }; S.sale = false; ouvrirForm(true); },
   "effacer-q": () => { S.q = ""; $("#q").value = ""; rendre(); },
   // La langue lue reste d'un bien à l'autre (V2.5.0).
-  ouvrir: (v) => { S.bien = v; S.photo = 0; S.vue = "fiche"; rendre(); remonter(); recherchesDuBien(v); },
+  ouvrir: (v) => { S.depuis = S.vue; S.bien = v; S.photo = 0; S.vue = "fiche"; rendre(); remonter(); recherchesDuBien(v); },
   "photo-pas": (v) => { const n = bienDe(S.bien).photos.length; S.photo = (S.photo + +v + n) % n; rendreGarder(); anim(".f-photo", { opacity: [0.35, 1], x: [+v * 18, 0] }, DOUX); },
   "photo-voir": (v) => { S.photo = +v; rendreGarder(); anim(".f-photo", { opacity: [0.35, 1], scale: [1.015, 1] }, DOUX); },
   langue: (v) => { S.langue = v; fondre(".texte, .f-titre"); rendreGarder(); },
@@ -269,7 +271,8 @@ const A = {
       fermer(); fondre(".cote"); rendreGarder(); toast("Enregistré. Ces informations restent dans la gestion.");
     });
   },
-  "voir-recherche": (v) => { S.ouverte = v; A.aller("recherches"); },
+  // Le contact ouvert depuis Match y ramène (« ← Match », Greg, 18.12.2026).
+  "voir-recherche": (v) => { S.ouverte = v; S.contacts.depuisMatch = v; A.aller("recherches"); },
 
   // « Modifier », à côté de la bascule de Présentation : dans la langue lue (V2.5.0).
   modifier: () => { const b = bienDe(S.bien); S.form = { ...formDe(b, S.langue === "en"), titreOrigine: b.titre + ", " + lieu(b) }; S.sale = false; ouvrirForm(true); },
