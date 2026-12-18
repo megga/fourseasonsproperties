@@ -114,7 +114,7 @@ export const MODULES = {
   // (gestion/alix-panneau.mjs) ; pour les autres, la gestion répond comme s'il était éteint. GESTION_PANNEAU_CLE signe
   // le compte envoyé au socle (gestion/alix.mjs) : jamais sur un site public (PUBLIC), elle ne vaut pas SOCLE_SITE_CLE.
   "alix-panneau": {
-    routes: [re("\\/alix\\/(?:conversation|actions(?:\\/[^/]+(?:\\/annuler)?)?|a-traiter(?:\\/[^/]+)?)")],
+    routes: [re("\\/alix\\/(?:conversation(?:\\/(?:tour|arreter))?|actions(?:\\/[^/]+(?:\\/annuler)?)?|a-traiter(?:\\/[^/]+)?|pieces(?:\\/[^/]+)?)")],
     // app/alix.css aussi, chargé par app/alix.js, hors de index.html.
     scripts: ["app/alix.js"],
     menu: [],

@@ -23,6 +23,11 @@
 // « À traiter » (lot 3), au-dessus du fil : gestion/alix-traiter.mjs.
 //   GET  /api/gestion/alix/a-traiter             → {lignes, total}
 //   POST /api/gestion/alix/a-traiter/<id>        {geste, nom?} → {lignes, total, trace}
+// Les pièces (lot 4) : un PDF ou une photo déposé, ce qu'Alix rend pendant un tour, gestion/alix-pieces.mjs.
+//   POST /api/gestion/alix/pieces?nom=           les octets → 201 {piece}
+//   GET  /api/gestion/alix/pieces/<id>           les octets ; Alix y lit un dépôt (la seule route du module qu'elle lit)
+// Le tour relu et son arrêt (lot 4, tâche 4) : /alix/conversation/tour et /alix/conversation/arreter, rangés dans le
+// module, introuvables (404) jusque-là.
 // Le compte n'est ni dans l'adresse ni dans le corps : il part signé dans l'en-tête X-Gestion-Compte, car la clé du
 // site est aussi posée sur les sites publics (PUBLIC, modules.mjs). Le compte est le courtier de la session, jamais une
 // valeur de la requête ; le noyau vérifie la signature, puis le relie à sa personne gestionnaire.
@@ -48,13 +53,16 @@ import {
   demarquerAnnulee, montantAffiche, ouvrirTour, poserVisibilite, prixAffiche, prixRange, vueAction,
 } from "./alix-actions.mjs";
 import { relevantDuTraiter, traiterRoute } from "./alix-traiter.mjs";
+import { piecesRoute, relevantDesPiecesDAlix } from "./alix-pieces.mjs";
 
 const ROUTE_CONVERSATION = "/alix/conversation";
 const ROUTE_ACTIONS = "/alix/actions";
 const ANNULER = /^\/alix\/actions\/(a[0-9a-f]{12})\/annuler$/;
+// La relecture et l'arrêt d'un tour du panneau (lot 4, tâche 4) : introuvables d'ici là.
+const ROUTES_DU_TOUR = ["/alix/conversation/tour", "/alix/conversation/arreter"];
 
 export const relevantDAlix = (route) => route === "/alix/journal" || route === ROUTE_CONVERSATION || route === ROUTE_ACTIONS || ANNULER.test(route)
-  || relevantDuTraiter(route);
+  || relevantDuTraiter(route) || relevantDesPiecesDAlix(route) || ROUTES_DU_TOUR.includes(route);
 const ADMIN_SEUL = "Réservé à l'administrateur de l'agence.";
 const SANS_REPONSE = "Alix ne répond pas. Réessayez dans un instant.";
 const COMPTE_NON_RELIE = "Ce compte n'est pas relié à Alix (réglage de MEGGA).";
@@ -94,6 +102,9 @@ export async function alixRoute(request, env, route, session, appeler = fetch, c
   if (route === ROUTE_ACTIONS || ANNULER.test(route)) return actionsRoute(request, env, route, session, contexte);
   // « À traiter », au-dessus du fil (lot 3) : gestion/alix-traiter.mjs.
   if (relevantDuTraiter(route)) return traiterRoute(request, env, route, session, appeler, contexte);
+  // Les pièces du panneau (lot 4) : gestion/alix-pieces.mjs.
+  if (relevantDesPiecesDAlix(route)) return piecesRoute(request, env, route, session, contexte);
+  if (ROUTES_DU_TOUR.includes(route)) return json({ erreur: "Introuvable." }, 404);
   if (request.method !== "GET") return json({ erreur: "Introuvable." }, 404);
   if (session.via === "alix" || session.role !== "admin") return json({ erreur: "Réservé à l'administrateur de l'agence." }, 403);
   const s = socle(env);

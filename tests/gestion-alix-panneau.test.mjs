@@ -106,6 +106,15 @@ const REQUETES = [
   ["POST", "/api/gestion/alix/a-traiter/d-0123456789abcdef", JSON.stringify({ geste: "plus-tard" })],
   ["POST", "/api/gestion/alix/a-traiter/v-0123456789abcdef", JSON.stringify({ geste: "ajoute", nom: "Contact Essai" })],
   ["POST", "/api/gestion/alix/a-traiter/m", JSON.stringify({ geste: "oui" })],
+  // Les pièces et le tour relu (lot 4) : un dépôt, une pièce, la relecture et l'arrêt d'un tour.
+  ["POST", "/api/gestion/alix/pieces?nom=essai.pdf", "%PDF-1.7\n%essai\n"],
+  ["GET", "/api/gestion/alix/pieces"],
+  ["GET", "/api/gestion/alix/pieces/p0123456789abcdef01234567"],
+  ["GET", "/api/gestion/alix/pieces/p0123456789abcdef01234567?telecharger=1"],
+  ["GET", "/api/gestion/alix/conversation/tour?tour=0123456789abcdef0123456789abcdef"],
+  ["POST", "/api/gestion/alix/conversation/arreter", JSON.stringify({ tour: "0123456789abcdef0123456789abcdef" })],
+  // Fiches PDF : le module fiche-pdf, qui ne bouge pas avec le panneau.
+  ["GET", "/api/gestion/fiches"],
 ];
 const ROUTES_DU_MODULE = REQUETES.filter(([, c]) => c.startsWith("/api/gestion/alix/"));
 const SCRIPT = '<script src="app/alix.js"></script>';
