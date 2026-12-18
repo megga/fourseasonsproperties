@@ -128,7 +128,8 @@ Object.assign(A, {
     S.partenaires.ouvert = null; fermer(); fondre(".rech-item"); rendre(); toast("Partenaire supprimé.");
   }),
 
-  alix: (v) => { S.alix = v; rendre(); },
+  // Après une erreur, la même période recliquée relit le journal (app/vues.js, chargerJournal).
+  alix: (v) => { S.alix = v; if (JOURNAL.erreur) JOURNAL.jours = ""; rendre(); },
   "journal-deplier": (v) => { JOURNAL.ouvert = JOURNAL.ouvert === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
 
   // Qui peut voir chaque site et le cadenas des annonces : enregistrés tout de suite (gestion/acces.mjs).
@@ -199,6 +200,9 @@ Object.assign(A, {
     fondre(".liste-param .element:last-of-type"); LISTES.gestionnaires.push({ nom: val("ng-nom"), tel }); fermer(); rendreGarder(); toast(PAS_ENCORE);
   },
 });
+// Après une erreur, « Activité » recliqué dans le menu relit aussi le journal (app/vues.js, chargerJournal).
+const allerAvantJournal = A.aller;
+A.aller = (v) => { if (v === "alix" && JOURNAL.erreur) JOURNAL.jours = ""; return allerAvantJournal(v); };
 
 // Un mot de passe de site ou du cadenas, généré ou saisi : enregistré tout de suite.
 function enregistrerMdp(v, m) {
