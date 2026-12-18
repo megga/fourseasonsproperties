@@ -193,3 +193,58 @@ body.ax-actif .n-barre{padding-right:104px}
   .ax-carte,.ax-annuler{transition:none}
   .ax-ecrit i{animation:none;opacity:.6}
 }
+
+/* À traiter (lot 3, maquette : ax-taches, ax-tache-*, ax-oui-non, ax-num-plus) : au-dessus du fil, ce qui attend le
+   compte. Le titre reste au même endroit, dans l'en-tête du panneau ; déplié, les lignes viennent dessous, trois au plus
+   avant « Voir les N ». Replié, il ne reste que « › À traiter N » et le fil reprend sa place. */
+:root{--ax-sable-pale:#faf8f4}
+.ax-taches{flex:none;margin-top:-56px;padding:0 24px 12px;border-bottom:var(--ax-fin) solid var(--trait)}
+.ax-taches[hidden]{display:none}
+.ax-taches.ax-replie{padding-bottom:0;border-bottom:0}
+.ax-taches-t{position:relative;z-index:1;display:inline-flex;align-items:center;gap:4px;min-height:32px;margin-bottom:24px;padding:0 2px;border:0;border-radius:8px;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--gris-texte);cursor:pointer;transition:color .2s}
+.ax-taches-t:hover{color:var(--nuit)}
+.ax-taches-t svg{flex:none;transition:transform .2s ease-out}
+.ax-taches-t[aria-expanded="true"] svg{transform:rotate(90deg)}
+.ax-num-plus{font-size:11px;line-height:1;vertical-align:super;margin-left:2px;color:var(--gris-texte);font-variant-numeric:tabular-nums}
+/* La liste a sa hauteur et défile dedans ; la marge laisse la place au cadre du focus. */
+.ax-taches-l{max-height:min(45vh,420px);overflow-y:auto;overscroll-behavior:contain;margin:-4px;padding:4px;scrollbar-width:thin}
+.ax-tache{display:flex;flex-direction:column}
+.ax-tache-r{display:flex;align-items:center;gap:4px}
+.ax-tache-l{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:44px;padding:0 6px 0 2px;border:0;border-radius:10px;background:none;font:inherit;text-align:left;color:var(--nuit);cursor:pointer;transition:background .2s}
+button.ax-tache-l:hover,.ax-tache-l[aria-expanded="true"]{background:var(--ax-sable-pale)}
+div.ax-tache-l{cursor:default}
+.ax-tache-ini{width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--sable);font-size:12px;font-weight:500;color:var(--nuit)}
+.ax-tache-tx{min-width:0;display:flex;flex-direction:column}
+.ax-tache-nom{font-size:14px;font-weight:500;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ax-tache-quoi{font-size:12px;line-height:1.3;color:var(--gris-texte)}
+.ax-tache-ok{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:var(--ax-fin) solid var(--trait);border-radius:50%;background:var(--blanc);color:var(--nuit);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.ax-tache-ok:hover{background:var(--nuit);color:var(--blanc);border-color:var(--nuit)}
+.ax-tache-ok[disabled]{opacity:.4;cursor:default}
+.ax-tache-zone{display:flex;flex-direction:column;gap:8px;padding:4px 0 16px 42px}
+.ax-tache-gestes{display:flex;flex-wrap:wrap;gap:8px}
+.ax-tache-zone .btn{height:32px;padding:0 14px;font-size:13px;font-weight:500}
+.ax-tache-zone a.btn{display:inline-flex;align-items:center}
+.ax-tache-q{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ax-tache-qt{font-size:14px;font-weight:500;color:var(--nuit)}
+.ax-oui-non{display:flex;gap:8px}
+.ax-tache-nomf{display:flex;gap:8px}
+.ax-tache-input{flex:1;min-width:0;height:36px;box-sizing:border-box;border:var(--ax-fin) solid var(--trait);border-radius:99px;padding:0 14px;background:var(--blanc);font:inherit;font-size:15px;color:var(--nuit)}
+/* Un seul cadre bleu : le champ du nom garde son trait, bleu au focus, sans anneau. */
+.ax-tache-input:focus,.ax-tache-input:focus-visible{outline:none;border-color:var(--bleu)}
+.ax-tache-input[aria-invalid="true"]{border-color:var(--rouge)}
+.ax-tache-input[aria-invalid="true"]:focus{border-color:var(--bleu)}
+.ax-tache-nomf .btn{height:36px;padding:0 16px;font-size:13px;font-weight:500}
+.ax-tache-err{margin:0;font-size:13px;line-height:1.3;color:var(--rouge)}
+.ax-taches-plus{display:block;min-height:36px;margin-top:2px;padding:0 2px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;color:var(--gris-texte);text-align:left;cursor:pointer;transition:color .2s}
+.ax-taches-plus:hover{color:var(--nuit)}
+@media (max-width:1099px){
+  .ax-taches{margin-top:-54px;padding:0 16px 10px}
+  .ax-taches-t{margin-bottom:6px;min-height:44px;margin-top:-6px}
+  .ax-taches.ax-replie .ax-taches-t{margin-bottom:16px}
+  .ax-tache-input{font-size:16px;height:44px}
+  .ax-tache-zone .btn,.ax-tache-nomf .btn{height:44px;padding:0 16px}
+  .ax-tache-ok{width:44px;height:44px}
+}
+@media (prefers-reduced-motion:reduce){
+  .ax-taches-t svg,.ax-tache-l,.ax-tache-ok{transition:none}
+}

@@ -20,14 +20,18 @@
 // Les gestes, leurs cartes, le Suivi d'un bien et « Annuler » : plus bas, « Les gestes d'Alix ».
 //   GET  /api/gestion/alix/actions?bien=<slug>   → {lignes: [{id, quand, texte}]}
 //   POST /api/gestion/alix/actions/<id>/annuler  → {action}
+// « À traiter » (lot 3), au-dessus du fil : gestion/alix-traiter.mjs.
+//   GET  /api/gestion/alix/a-traiter             → {lignes, total}
+//   POST /api/gestion/alix/a-traiter/<id>        {geste, nom?} → {lignes, total, trace}
 // Le compte n'est ni dans l'adresse ni dans le corps : il part signé dans l'en-tête X-Gestion-Compte, car la clé du
 // site est aussi posée sur les sites publics (PUBLIC, modules.mjs). Le compte est le courtier de la session, jamais une
 // valeur de la requête ; le noyau vérifie la signature, puis le relie à sa personne gestionnaire.
-//   X-Gestion-Compte: v1:<compte>:<exp>:<signature>
+//   X-Gestion-Compte: v2:<compte>:<exp>:<signature>
 //     exp        secondes Unix, maintenant + 120 (le noyau refuse au-delà, et à plus de 300 s dans le futur)
 //     signature  HMAC-SHA256 hexadécimal, clé GESTION_PANNEAU_CLE (SITE_PANNEAU_CLE au noyau, la même valeur), de
-//                "v1\n<compte>\n<exp>\n<GET|POST>\n<empreinte>", empreinte = SHA-256 hexadécimal du texte envoyé
-//                pour un POST (le texte seul, sans le tour), vide pour un GET
+//                "v2\n<compte>\n<exp>\n<GET|POST>\n<route>\n<empreinte>", route = celle du socle sans paramètres
+//                (/site/conversation, /site/conversation/trace, /site/rappels), empreinte = SHA-256 hexadécimal du
+//                texte envoyé pour un POST (le texte seul, sans le tour), vide pour un GET
 // Sans GESTION_PANNEAU_CLE valable (32 caractères au moins, autre que SOCLE_SITE_CLE), 503 comme sans socle. La porte
 // attend Alix jusqu'à 90 s (endormie, elle met 20 à 60 s à se réveiller) : la gestion ne coupe pas avant elle.
 
@@ -43,12 +47,14 @@ import {
   actionDuCompte, actionsDesMessages, actionsDuBien, actionsDuTour, dernieresSurLesBiens, lierMessage, lignesDuSuivi, marquerAnnulee,
   demarquerAnnulee, montantAffiche, ouvrirTour, poserVisibilite, prixAffiche, prixRange, vueAction,
 } from "./alix-actions.mjs";
+import { relevantDuTraiter, traiterRoute } from "./alix-traiter.mjs";
 
 const ROUTE_CONVERSATION = "/alix/conversation";
 const ROUTE_ACTIONS = "/alix/actions";
 const ANNULER = /^\/alix\/actions\/(a[0-9a-f]{12})\/annuler$/;
 
-export const relevantDAlix = (route) => route === "/alix/journal" || route === ROUTE_CONVERSATION || route === ROUTE_ACTIONS || ANNULER.test(route);
+export const relevantDAlix = (route) => route === "/alix/journal" || route === ROUTE_CONVERSATION || route === ROUTE_ACTIONS || ANNULER.test(route)
+  || relevantDuTraiter(route);
 const ADMIN_SEUL = "Réservé à l'administrateur de l'agence.";
 const SANS_REPONSE = "Alix ne répond pas. Réessayez dans un instant.";
 const COMPTE_NON_RELIE = "Ce compte n'est pas relié à Alix (réglage de MEGGA).";
@@ -63,27 +69,31 @@ const PAGE_MAX = 100;
 // `avant` (AVANT_PANNEAU, porte/src/index.js de megga-agents). `suite` repart telle quelle dans `avant`.
 const INSTANT = /^[0-9]{1,12}(\.[0-9]{1,17})?$/;
 // Le compte signé : sa forme (celle de SITE_COMPTES au noyau, sans « : »), la durée de la signature, la clé qui signe.
-const COMPTE_SIGNE = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+export const COMPTE_SIGNE = /^[a-z0-9][a-z0-9._-]{0,79}$/;
 export const SIGNATURE_S = 120;
 const CLE_PANNEAU_MIN = 32;
 
 /** La clé qui signe le compte, ou null : absente, trop courte, ou la clé du site (qui est aussi sur les sites publics). */
-function cleDuPanneau(env, cleDuSite) {
+export function cleDuPanneau(env, cleDuSite) {
   const cle = String(env.GESTION_PANNEAU_CLE || "");
   return cle.length >= CLE_PANNEAU_MIN && cle !== cleDuSite ? cle : null;
 }
 
-/** L'en-tête X-Gestion-Compte : le compte, l'échéance et la signature de la requête (texte pour un POST, null pour un GET). */
-export async function compteSigne(cle, compte, methode, texte) {
+/** L'en-tête X-Gestion-Compte : le compte, l'échéance et la signature de la requête, liée à sa route du socle
+ *  (`/site/conversation`, `/site/conversation/trace`, `/site/rappels`) pour qu'elle ne vaille pour aucune autre
+ *  (relecture du 18.12.2026) ; texte pour un POST, null pour un GET. */
+export async function compteSigne(cle, compte, methode, chemin, texte) {
   const exp = maintenant() + SIGNATURE_S;
   const empreinte = texte === null ? "" : await sha256Hex(texte);
-  return `v1:${compte}:${exp}:${await hmacHex(`v1\n${compte}\n${exp}\n${methode}\n${empreinte}`, cle)}`;
+  return `v2:${compte}:${exp}:${await hmacHex(`v2\n${compte}\n${exp}\n${methode}\n${chemin}\n${empreinte}`, cle)}`;
 }
 
 /** `contexte` : {config, github} de la gestion, pour lire les annonces et écrire une annulation (gestion/actions.mjs). */
 export async function alixRoute(request, env, route, session, appeler = fetch, contexte = {}) {
   if (route === ROUTE_CONVERSATION) return conversation(request, env, session, appeler, contexte);
   if (route === ROUTE_ACTIONS || ANNULER.test(route)) return actionsRoute(request, env, route, session, contexte);
+  // « À traiter », au-dessus du fil (lot 3) : gestion/alix-traiter.mjs.
+  if (relevantDuTraiter(route)) return traiterRoute(request, env, route, session, appeler, contexte);
   if (request.method !== "GET") return json({ erreur: "Introuvable." }, 404);
   if (session.via === "alix" || session.role !== "admin") return json({ erreur: "Réservé à l'administrateur de l'agence." }, 403);
   const s = socle(env);
@@ -173,7 +183,7 @@ async function conversation(request, env, session, appeler, contexte) {
     method: c ? "POST" : "GET",
     headers: {
       authorization: `Bearer ${cle}`,
-      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, c ? "POST" : "GET", c ? c.texte : null),
+      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, c ? "POST" : "GET", "/site/conversation", c ? c.texte : null),
       ...(c ? { "content-type": "application/json" } : {}),
     },
     ...(c ? { body: JSON.stringify(c) } : {}),

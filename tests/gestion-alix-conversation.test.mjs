@@ -39,14 +39,14 @@ function porte(statut = 200, corps = { reponse: "Douze biens à Cologny.", id: "
 
 /**
  * L'en-tête X-Gestion-Compte vérifié comme le noyau le vérifie : sa forme, sa signature recalculée ici (clé du panneau,
- * méthode, empreinte du texte reçu), son échéance à maintenant + 120 s. Rend le compte signé, ou null.
+ * méthode, route du socle, empreinte du texte reçu), son échéance à maintenant + 120 s. Rend le compte signé, ou null.
  */
 function compteVerifie(a, cle = CLE_PANNEAU) {
-  const m = /^v1:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
+  const m = /^v2:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
   if (!m) return null;
   const [, compte, exp, signature] = m;
   const empreinte = a.methode === "POST" ? createHash("sha256").update(JSON.parse(a.brut).texte, "utf8").digest("hex") : "";
-  const attendu = createHmac("sha256", cle).update(`v1\n${compte}\n${exp}\n${a.methode}\n${empreinte}`, "utf8").digest("hex");
+  const attendu = createHmac("sha256", cle).update(`v2\n${compte}\n${exp}\n${a.methode}\n/site/conversation\n${empreinte}`, "utf8").digest("hex");
   const maintenant = Math.floor(Date.now() / 1000);
   if (attendu !== signature || Math.abs(Number(exp) - (maintenant + SIGNATURE_S)) > 2) return null;
   return compte;

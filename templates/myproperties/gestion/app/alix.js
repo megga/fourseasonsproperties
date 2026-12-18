@@ -23,8 +23,14 @@
   const T = {
     alix: "Alix", nonLu: "Alix, nouveau message", ecrire: "Écrire à Alix", etiquette: "Message à Alix", envoyer: "Envoyer",
     fil: "Conversation avec Alix", ecrit: "Alix écrit", nouveau: "Nouveau message d’Alix", aujourdhui: "Aujourd’hui", hier: "Hier",
-    dicter: "Dicter", arreter: "Arrêter la dictée", vous: "Vous\u00a0: ", elle: "Alix\u00a0: ", aucun: "Aucun message", sansReponse: "Pas de réponse",
+    dicter: "Dicter", arreter: "Arrêter la dictée", vous: "Vous\u00a0: ", elle: "Alix\u00a0: ", aucun: "Aucun message", sansReponse: "Pas de réponse", pasFait: "Pas fait. Réessaie.",
     annuler: "Annuler", annule: "Annulé", suivi: "Suivi", parAlix: "Par Alix", jusqua: "Jusqu’à", auLieuDe: "au lieu de",
+    // « À traiter » (lot 3) : les libellés de la note « textes » de la maquette, au mot près.
+    aTraiter: "À traiter", voirLes: "Voir les ", voirMoins: "Voir moins", relancer: "À relancer aujourd’hui", attendAppel: "Attend un appel",
+    rappelDemain: "Attend un appel, rappel demain à ", rappelAujourdhui: "Attend un appel, rappel aujourd’hui à ", sansNom: "Visiteur sans nom, ", aRapprocher: " à rapprocher", match: "Match",
+    brouillon: "Fiche PDF en brouillon", rappel: "Rappel", appeler: "Appeler", whatsapp: "WhatsApp", contact: "Contact", fichePdf: "Fiche PDF",
+    conversation: "Conversation", ajouter: "Ajouter aux contacts", nom: "Nom", nomVisiteur: "Nom du visiteur", enregistrer: "Enregistrer",
+    nomManquant: "Nom manquant", terminee: "Terminée", fait: "Fait", faitDe: "Fait\u00a0: ", oui: "Oui", plusTard: "Plus tard",
   };
   const IC = {
     etoile: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5C12.8 9.4 14.6 11.2 21.5 12C14.6 12.8 12.8 14.6 12 21.5C11.2 14.6 9.4 12.8 2.5 12C9.4 11.2 11.2 9.4 12 2.5Z"/></svg>',
@@ -33,6 +39,12 @@
     envoyer: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>',
     chev: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
     trace: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.5 4.9 2.6 7 9.5 9.5-6.9 2.5-9 4.6-9.5 9.5-.5-4.9-2.6-7-9.5-9.5 6.9-2.5 9-4.6 9.5-9.5z" fill="currentColor"/></svg>',
+    // « À traiter » (maquette) : le chevron du titre, et les marques des lignes sans initiales.
+    plier: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+    lien: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg>',
+    doc: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
+    msg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/></svg>',
+    coche: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   };
   const CALME_AX = matchMedia("(prefers-reduced-motion: reduce)");
   const TELEPHONE = matchMedia("(max-width: 767px)");
@@ -107,13 +119,15 @@
     panneau.setAttribute("aria-label", T.alix);
     const dictee = !!(window.Dictee && window.WebSocket && allume("dictee"));
     panneau.innerHTML = `<div class="ax-pan-in"><div class="ax-pan-tete"></div>
+<div class="ax-taches" role="region" aria-label="${T.aTraiter}" hidden></div>
 <div class="ax-fil"><div class="ax-fil-in" role="log" aria-live="polite" aria-label="${T.fil}"></div></div>
 <div class="ax-saisie"><div class="ax-ligne"><label class="ax-cache" for="ax-champ">${T.etiquette}</label><input id="ax-champ" class="ax-champ" type="text" placeholder="${T.ecrire}" autocomplete="off" enterkeyhint="send" maxlength="4000">${dictee ? '<span class="ax-dictee"></span>' : ""}<button type="button" class="ax-envoyer" aria-label="${T.envoyer}" title="${T.envoyer}" disabled>${IC.envoyer}</button></div></div></div>`;
     app.insertBefore(bouton, bas && bas.parentNode === app ? bas : null);
     app.insertBefore(annonce, bas && bas.parentNode === app ? bas : null);
     app.insertBefore(panneau, bas && bas.parentNode === app ? bas : null);
     D = { bouton, annonce, panneau, fil: panneau.querySelector(".ax-fil"), log: panneau.querySelector(".ax-fil-in"), champ: panneau.querySelector("#ax-champ"),
-      envoyer: panneau.querySelector(".ax-envoyer"), dictee: panneau.querySelector(".ax-dictee"), plan: document.getElementById("plan"), bas };
+      envoyer: panneau.querySelector(".ax-envoyer"), dictee: panneau.querySelector(".ax-dictee"), plan: document.getElementById("plan"), bas,
+      taches: panneau.querySelector(".ax-taches") };
     document.body.classList.add("ax-actif");
 
     bouton.addEventListener("click", () => basculer());
@@ -136,6 +150,9 @@
     window.addEventListener("resize", mesurerBas, { passive: true });
     if (dictee) brancherDictee();
     majEnvoi();
+    brancherTaches();
+    // Le bouton passe en sable tant qu'une ligne attend : « À traiter » se lit dès le chargement.
+    lireTaches();
   }
 
   // ─── Ouvrir et fermer ────────────────────────────────────────────
@@ -152,6 +169,7 @@
     majBouton();
     poserInerte();
     lireFil();
+    lireTaches();
     // Le curseur va dans le champ une fois le panneau posé ; sur iPhone, le clavier ne s'ouvre pas de lui-même.
     clearTimeout(tFocus);
     if (!TELEPHONE.matches) tFocus = setTimeout(() => { if (E.ouvert) D.champ.focus({ preventScroll: true }); }, CALME_AX.matches ? 0 : 340);
@@ -166,6 +184,7 @@
     if (moteur && moteur.etat === "ecoute") moteur.arreter();
     document.body.classList.remove("ax-ouvert");
     D.bouton.setAttribute("aria-expanded", "false");
+    majBouton();
     poserInerte();
     // La gestion garde sa forme resserrée le temps que le panneau se rabatte.
     tSerre = setTimeout(() => { if (!E.ouvert) document.body.classList.remove("ax-serre"); }, CALME_AX.matches ? 0 : 280);
@@ -176,9 +195,12 @@
     const h = D.bas && getComputedStyle(D.bas).display !== "none" && getComputedStyle(D.bas).position === "fixed" ? D.bas.offsetHeight : 0;
     document.documentElement.style.setProperty("--ax-bas", h + "px");
   }
+  // En sable et lu « Alix, nouveau message » : une réponse non lue, ou une ligne « À traiter » ; jamais de nombre.
   function majBouton() {
-    D.bouton.classList.toggle("ax-nonlu", E.nonLu && !E.ouvert);
-    D.bouton.setAttribute("aria-label", E.nonLu && !E.ouvert ? T.nonLu : T.alix);
+    // Match a presque toujours des biens : il reste dans la liste, sans colorer le bouton (Julien, 18.12.2026).
+    const sable = (E.nonLu || B.lignes.some((l) => l.genre !== "match")) && !E.ouvert;
+    D.bouton.classList.toggle("ax-nonlu", sable);
+    D.bouton.setAttribute("aria-label", sable ? T.nonLu : T.alix);
   }
   let tAnnonce = 0;
   function annoncer(t) {
@@ -540,6 +562,261 @@
     return el;
   }
 
+  // ─── À traiter (lot 3, maquette : classes ax-taches, ax-tache-*) ──
+  // Au-dessus du fil, ce qui attend le compte (gestion/alix-traiter.mjs), du plus urgent au moins urgent : trois lignes,
+  // le reste derrière « Voir les N ». Le titre replie le bandeau ; replié, il reste replié quand une ligne arrive (seul
+  // le nombre change). Une ligne touchée s'ouvre sur place avec ses gestes ; la réponse d'un geste remplace les lignes,
+  // le focus passe à la ligne suivante (ou au champ), et la phrase d'Alix arrive dans le fil quand `trace` est vrai.
+  // Échap ferme d'abord une ligne ouverte ; sans ligne ouverte, il ferme le panneau comme avant.
+  const B = { lignes: [], total: 0, replie: false, plus: false, ouverte: "", etape: {}, nom: "", nomErreur: "", envoi: "", erreur: {}, demande: 0 };
+  const VISIBLES = 3;
+  // Un numéro en chiffres internationaux, comme la route (00 et un 0 national suisse ramenés à l'indicatif).
+  function chiffresDe(numero) {
+    let c = String(numero || "").replace(/\D/g, "");
+    if (c.startsWith("00")) c = c.slice(2);
+    else if (/^0[1-9]/.test(c)) c = "41" + c.slice(1);
+    return c.length >= 6 ? c : "";
+  }
+  const majuscule = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+  const minuscule = (t) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+  const nombreDe = (n, un, plusieurs) => n + "\u00a0" + (n > 1 ? plusieurs : un);
+  // Ce qu'une ligne montre : la marque (initiales ou icône), le nom, ce qu'elle attend ; `ouvrable` : elle a des gestes.
+  function vueLigne(l) {
+    const p = l.personne || {}, qui = p.nom || p.telephone || "";
+    switch (l.genre) {
+      case "relance": return { ini: p.initiales || initiales(qui), nom: qui, quoi: T.relancer, ouvrable: true };
+      case "appel": return { ini: p.initiales || initiales(qui), nom: qui, quoi: l.reportee && l.rappel ? (l.jour === "aujourdhui" ? T.rappelAujourdhui : T.rappelDemain) + l.rappel : T.attendAppel, ouvrable: true };
+      case "visiteur": { const n = Math.max(1, Number(l.messages) || 0); return { ic: IC.msg, nom: p.telephone || qui, quoi: T.sansNom + nombreDe(n, "message", "messages").replace("\u00a0", " "), ouvrable: true }; }
+      case "match": return { ic: IC.lien, nom: nombreDe(Number(l.nombre) || 0, "bien", "biens").replace("\u00a0", " ") + T.aRapprocher, quoi: T.match, va: true };
+      case "brouillon": return { ic: IC.doc, nom: (l.bien && l.bien.titre) || "", quoi: T.brouillon, ouvrable: true };
+      case "rappel": return { ic: IC.msg, nom: majuscule(String(l.texte || "")), quoi: T.rappel, coche: true };
+      default: return null;
+    }
+  }
+
+  function brancherTaches() {
+    D.taches.addEventListener("click", clicTache);
+    D.taches.addEventListener("submit", (e) => { e.preventDefault(); const f = e.target.closest("[data-ax-nom]"); if (f) enregistrerNom(f.dataset.axNom); });
+    D.taches.addEventListener("input", (e) => {
+      if (!e.target.matches(".ax-tache-input")) return;
+      B.nom = e.target.value;
+      if (B.nomErreur) { B.nomErreur = ""; e.target.removeAttribute("aria-invalid"); const err = D.taches.querySelector(".ax-tache-err"); if (err) err.remove(); }
+    });
+    D.taches.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !B.ouverte) return;
+      e.preventDefault();
+      const id = B.ouverte;
+      fermerLigne();
+      focaliser(`[data-ax-ligne="${CSS.escape(id)}"]`);
+    });
+  }
+
+  // Lu à l'ouverture du panneau, après chaque réponse d'Alix, au chargement ; une lecture plus récente l'emporte.
+  function lireTaches() {
+    if (!D.taches) return;
+    const n = ++B.demande;
+    API.aTraiterAlix().then((r) => { if (n === B.demande) poserTaches(r); }).catch(() => {});
+  }
+  function poserTaches(r) {
+    B.lignes = (Array.isArray(r && r.lignes) ? r.lignes : []).filter((l) => l && typeof l.id === "string" && vueLigne(l));
+    B.total = B.lignes.length;
+    if (B.ouverte && !B.lignes.some((l) => l.id === B.ouverte)) fermerLigne(true);
+    for (const id of Object.keys(B.etape)) if (!B.lignes.some((l) => l.id === id)) delete B.etape[id];
+    dessinerTaches();
+    majBouton();
+  }
+  function fermerLigne(sansDessin) {
+    B.ouverte = ""; B.nom = ""; B.nomErreur = "";
+    if (!sansDessin) dessinerTaches();
+  }
+
+  const att = (t) => esc(String(t ?? ""));
+  function gesteBouton(texte, aria, attrs, plein) {
+    return `<button type="button" class="btn${plein ? "" : " btn-blanc"}" aria-label="${att(aria)}" ${attrs}${B.envoi ? " disabled" : ""}>${texte}</button>`;
+  }
+  function gesteLien(texte, aria, href, attrs, plein, dehors) {
+    return `<a class="btn${plein ? "" : " btn-blanc"}" href="${att(href)}" aria-label="${att(aria)}" ${attrs}${dehors ? ' target="_blank" rel="noopener"' : ""}>${texte}</a>`;
+  }
+  // Ce que montre une ligne ouverte : ses gestes, puis la question qui ferme la boucle, ou le champ du nom.
+  function zoneDe(l, v) {
+    const id = att(l.id), et = B.etape[l.id] || "", qui = v.nom, tel = chiffresDe(l.personne && l.personne.telephone);
+    const err = B.erreur[l.id] ? `<p class="ax-tache-err">${esc(B.erreur[l.id])}</p>` : "";
+    const question = (q) => `<div class="ax-tache-q"><span class="ax-tache-qt">${esc(String(q).replace(/ ([?!:;])/g, "\u00a0$1"))}</span><span class="ax-oui-non">${
+      gesteBouton(T.oui, T.oui, `data-ax-geste="oui" data-ax-id="${id}"`, false)}${gesteBouton(T.plusTard, T.plusTard, `data-ax-geste="plus-tard" data-ax-id="${id}"`, false)}</span></div>`;
+    const gestes = (h) => `<div class="ax-tache-gestes">${h}</div>`;
+    let corps = "";
+    if (l.genre === "relance") {
+      // Sans numéro, ni Appeler ni WhatsApp : la question vient tout de suite, sous Contact.
+      const contact = gesteBouton(T.contact, "Contact de " + qui, `data-ax-va="contact" data-ax-id="${id}"`, false);
+      if (et === "q" || !tel) corps = (tel ? "" : gestes(contact)) + question(l.question || "Relancé ?");
+      else corps = gestes(gesteLien(T.appeler, T.appeler + " " + qui, "tel:+" + tel, `data-ax-etape="q" data-ax-id="${id}"`, true)
+        + gesteLien(T.whatsapp, "WhatsApp, écrire à " + qui, "https://wa.me/" + tel, `data-ax-etape="q" data-ax-id="${id}"`, false, true) + contact);
+    } else if (l.genre === "appel") {
+      if (et === "q" || !tel) corps = question(l.question || "Visite fixée ?");
+      else corps = gestes(gesteLien(T.appeler, T.appeler + " " + qui, "tel:+" + tel, `data-ax-etape="q" data-ax-id="${id}"`, true));
+    } else if (l.genre === "visiteur") {
+      if (et === "nom") {
+        corps = `<form class="ax-tache-nomf" data-ax-nom="${id}" novalidate><input class="ax-tache-input" type="text" value="${att(B.nom)}" placeholder="${T.nom}" aria-label="${T.nomVisiteur}" autocomplete="off" maxlength="120"${B.nomErreur ? ' aria-invalid="true" aria-describedby="ax-nom-err"' : ""}${B.envoi ? " disabled" : ""}><button type="submit" class="btn"${B.envoi ? " disabled" : ""}>${T.enregistrer}</button></form>`
+          + (B.nomErreur ? `<p class="ax-tache-err" id="ax-nom-err" role="alert">${esc(B.nomErreur)}</p>` : "");
+        return `<div class="ax-tache-zone">${corps}</div>`;
+      }
+      corps = gestes(gesteBouton(T.conversation, "Conversation avec " + qui, `data-ax-va="conversation" data-ax-id="${id}"`, false)
+        + gesteBouton(T.ajouter, T.ajouter + " " + qui, `data-ax-etape="nom" data-ax-id="${id}"`, true));
+    } else if (l.genre === "brouillon") {
+      corps = gestes(gesteBouton(T.fichePdf, T.fichePdf + " " + qui, `data-ax-va="fiche" data-ax-id="${id}"`, false)
+        + gesteBouton(T.terminee, T.terminee + ", " + qui, `data-ax-geste="terminee" data-ax-id="${id}"`, true));
+    }
+    return `<div class="ax-tache-zone">${corps}${err}</div>`;
+  }
+  function ligneHtml(l) {
+    const v = vueLigne(l), id = att(l.id), ouverte = B.ouverte === l.id;
+    const marque = `<span class="ax-tache-ini" aria-hidden="true">${v.ic || esc(v.ini || "")}</span>`;
+    const tx = `<span class="ax-tache-tx"><span class="ax-tache-nom">${esc(v.nom)}</span><span class="ax-tache-quoi">${esc(v.quoi)}</span></span>`;
+    const aria = att(v.nom + ", " + minuscule(v.quoi));
+    const tete = v.coche
+      ? `<div class="ax-tache-l" aria-label="${aria}" role="group">${marque}${tx}</div><button type="button" class="ax-tache-ok" data-ax-geste="fait" data-ax-id="${id}" data-ax-ligne="${id}" aria-label="${att(T.faitDe + v.nom)}" title="${T.fait}"${B.envoi ? " disabled" : ""}>${IC.coche}</button>`
+      : `<button type="button" class="ax-tache-l" data-ax-ligne="${id}" aria-label="${aria}"${v.ouvrable ? ` aria-expanded="${ouverte}"` : ""}>${marque}${tx}</button>`;
+    return `<div class="ax-tache" data-ax-tache="${id}"><div class="ax-tache-r">${tete}</div>${ouverte && v.ouvrable ? zoneDe(l, v) : ""}</div>`;
+  }
+  // Redessiné en entier (le bandeau n'est pas une zone vivante) ; le focus et la saisie du nom reviennent à leur place.
+  function dessinerTaches() {
+    if (!D.taches) return;
+    const a = document.activeElement, dedans = D.taches.contains(a);
+    const cle = dedans ? (a.matches(".ax-tache-input") ? ".ax-tache-input" : a.dataset.axLigne ? `[data-ax-ligne="${CSS.escape(a.dataset.axLigne)}"]`
+      : a.dataset.axGeste || a.dataset.axEtape || a.dataset.axVa ? `[data-ax-id="${CSS.escape(a.dataset.axId || "")}"][data-ax-${a.dataset.axGeste ? "geste" : a.dataset.axEtape ? "etape" : "va"}="${CSS.escape(a.dataset.axGeste || a.dataset.axEtape || a.dataset.axVa)}"]`
+        : a.classList.contains("ax-taches-t") ? ".ax-taches-t" : a.classList.contains("ax-taches-plus") ? ".ax-taches-plus" : "") : "";
+    const curseur = dedans && a.matches(".ax-tache-input") ? [a.selectionStart, a.selectionEnd] : null;
+    if (!B.lignes.length) {
+      D.taches.hidden = true;
+      D.taches.innerHTML = "";
+      if (dedans) rendreFocus();
+      return;
+    }
+    D.taches.hidden = false;
+    D.taches.classList.toggle("ax-replie", B.replie);
+    const vues = B.plus ? B.lignes : B.lignes.slice(0, VISIBLES);
+    const titre = `<button type="button" class="ax-taches-t" aria-expanded="${!B.replie}">${IC.plier}<span>${T.aTraiter}</span><sup class="ax-num-plus">${B.total}</sup></button>`;
+    const plus = B.lignes.length > VISIBLES ? `<button type="button" class="ax-taches-plus" aria-expanded="${B.plus}">${B.plus ? T.voirMoins : T.voirLes + B.lignes.length}</button>` : "";
+    D.taches.innerHTML = titre + (B.replie ? "" : `<div class="ax-taches-l">${vues.map(ligneHtml).join("")}</div>${plus}`);
+    if (cle) {
+      const c = D.taches.querySelector(cle);
+      if (c && !c.disabled) { c.focus({ preventScroll: true }); if (curseur && c.setSelectionRange) c.setSelectionRange(...curseur); }
+    }
+  }
+  function focaliser(sel) {
+    const c = sel && D.taches.querySelector(sel);
+    if (c && !c.disabled) c.focus({ preventScroll: true });
+  }
+
+  function clicTache(e) {
+    const t = e.target.closest("button, a");
+    if (!t || !D.taches.contains(t) || t.disabled) return;
+    if (t.classList.contains("ax-taches-t")) { B.replie = !B.replie; fermerLigne(true); dessinerTaches(); focaliser(".ax-taches-t"); return; }
+    if (t.classList.contains("ax-taches-plus")) { B.plus = !B.plus; dessinerTaches(); focaliser(".ax-taches-plus"); return; }
+    const id = t.dataset.axId || t.dataset.axLigne, l = B.lignes.find((x) => x.id === id);
+    if (!l) return;
+    if (t.dataset.axGeste) { traiter(l, t.dataset.axGeste); return; }
+    if (t.dataset.axEtape) {
+      // « Appeler » et « WhatsApp » ouvrent l'application (le lien suit son cours) ; la question vient sur place.
+      B.etape[l.id] = t.dataset.axEtape;
+      delete B.erreur[l.id];
+      setTimeout(() => { dessinerTaches(); focaliser(t.dataset.axEtape === "nom" ? ".ax-tache-input" : `.ax-tache-q [data-ax-id="${CSS.escape(l.id)}"]`); }, 0);
+      return;
+    }
+    if (t.dataset.axVa) { allerVers(l, t.dataset.axVa); return; }
+    if (t.dataset.axLigne) {
+      const v = vueLigne(l);
+      if (v.va) { allerVers(l, "match"); return; }
+      if (!v.ouvrable) return;
+      if (B.ouverte === l.id) fermerLigne();
+      else { B.ouverte = l.id; B.nom = ""; B.nomErreur = ""; dessinerTaches(); }
+      focaliser(`[data-ax-ligne="${CSS.escape(l.id)}"]`);
+    }
+  }
+  // Contact, Conversation, Fiche PDF et Match : leur écran de la gestion, à côté du panneau ; sur iPhone, le panneau se
+  // rabat d'abord (comme la carte d'un bien, lot 2).
+  function allerVers(l, ou) {
+    const module = { contact: "contacts", conversation: "alix", fiche: "fiche-pdf", match: "match" }[ou];
+    if (module && !allume(module)) return;
+    if (ou === "contact" && !clientOuvrable(l.ref)) return;
+    if (TELEPHONE.matches) fermer(false);
+    if (ou === "contact") A["voir-recherche"](l.ref);
+    else if (ou === "fiche") A.aller("fiches");
+    else if (ou === "match") A.aller("match");
+    else if (ou === "conversation") ouvrirConversation(chiffresDe(l.personne && l.personne.telephone));
+  }
+  // Activité, sur sept jours, la personne dépliée une fois le journal lu (app/vues.js, JOURNAL).
+  function ouvrirConversation(numero) {
+    S.alix = "sept";
+    A.aller("alix");
+    if (!numero) return;
+    let n = 0;
+    const t = setInterval(() => {
+      if (S.vue !== "alix" || ++n > 100) return clearInterval(t);
+      const d = JOURNAL.donnees;
+      if (!d || JOURNAL.jours !== "7") return;
+      clearInterval(t);
+      const p = (d.personnes || []).find((x) => chiffresDe(x.personne) === numero);
+      if (p && JOURNAL.ouvert !== p.personne) { JOURNAL.ouvert = p.personne; rendreGarder(); }
+    }, 100);
+  }
+
+  function enregistrerNom(id) {
+    const l = B.lignes.find((x) => x.id === id);
+    const champ = D.taches.querySelector(".ax-tache-input");
+    if (champ) B.nom = champ.value;
+    if (!l) return;
+    if (!B.nom.trim()) { B.nomErreur = T.nomManquant; dessinerTaches(); focaliser(".ax-tache-input"); return; }
+    traiter(l, "ajoute", B.nom.trim());
+  }
+  // Un geste : la réponse remplace les lignes ; le focus va à la ligne qui prend la place de celle-ci, ou au champ.
+  function traiter(l, geste, nom) {
+    if (B.envoi) return;
+    const index = B.lignes.findIndex((x) => x.id === l.id);
+    B.envoi = l.id;
+    delete B.erreur[l.id];
+    dessinerTaches();
+    API.traiterAlix(l.id, nom ? { geste, nom } : { geste }).then((r) => {
+      B.envoi = "";
+      B.demande++;
+      const garde = (Array.isArray(r.lignes) ? r.lignes : []).some((x) => x && x.id === l.id);
+      if (!garde) fermerLigne(true);
+      else { delete B.etape[l.id]; if (B.ouverte === l.id) fermerLigne(true); }
+      poserTaches(r);
+      if (r.trace === true) lireFil();
+      // La fiche du client (relance) ou le contact ajouté (visiteur) : Contacts relit ses recherches.
+      if (l.genre === "relance" || l.genre === "visiteur") relireContacts();
+      apresTraiter(l.id, index);
+    }).catch((e) => {
+      B.envoi = "";
+      // Un seul texte pour un geste refusé, quel que soit le refus (Julien, 18.12.2026) ; « Nom manquant » reste sous le champ.
+      if (l.genre === "visiteur" && e && e.reponse && e.reponse.erreur === T.nomManquant) { B.nomErreur = T.nomManquant; dessinerTaches(); focaliser(".ax-tache-input"); return; }
+      const message = T.pasFait;
+      B.erreur[l.id] = message;
+      annoncer(message);
+      dessinerTaches();
+      // Le bouton du geste était désactivé pendant l'envoi : le focus revient à la ligne.
+      if (E.ouvert) focaliser(`[data-ax-ligne="${CSS.escape(l.id)}"]`);
+      if (e && e.statut === 404) lireTaches();
+    });
+  }
+  function apresTraiter(id, index) {
+    if (!E.ouvert) return;
+    const encore = B.lignes.findIndex((x) => x.id === id);
+    if (encore >= 0) { focaliser(`[data-ax-ligne="${CSS.escape(id)}"]`); return; }
+    const suivante = B.lignes[Math.min(index, B.lignes.length - 1)];
+    if (suivante && !B.replie && (B.plus || Math.min(index, B.lignes.length - 1) < VISIBLES)) focaliser(`[data-ax-ligne="${CSS.escape(suivante.id)}"]`);
+    else if (!AU_DOIGT.matches) D.champ.focus({ preventScroll: true });
+  }
+  function relireContacts() {
+    if (!allume("contacts")) return;
+    API.clients().then((c) => {
+      RECHERCHES.splice(0, RECHERCHES.length, ...(c.recherches || []).map(rechercheDepuis));
+      const voile = document.getElementById("voile");
+      if (!voile || voile.hidden) rendreGarder();
+    }).catch(() => {});
+  }
+
   // ─── Écrire à Alix ───────────────────────────────────────────────
   const dicteeOccupee = () => !!(moteur && moteur.occupe);
   function majEnvoi() { D.envoyer.disabled = E.attente || dicteeOccupee() || !D.champ.value.trim(); }
@@ -598,6 +875,7 @@
     if (msg && msg.actions && msg.actions.length) majGestes();
     const gestes = () => { if (msg && msg.actions) apresGeste(msg.actions.map((a) => a.bien)); };
     if (!E.ouvert) { E.nonLu = true; majBouton(); }
+    lireTaches();
     annoncer(T.nouveau);
     auBas();
     if (!el || !motAMot) { D.log.removeAttribute("aria-busy"); rendreFocus(); gestes(); return; }
