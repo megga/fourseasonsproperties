@@ -21,6 +21,25 @@
 // vieille de plus d'une heure est rangée de nouveau, à l'heure de la requête : une page que rien ne change garde
 // ainsi sa dernière copie fraîche, et D1 en panne la sert encore le lendemain.
 //
+// Un échec de D1 se retient RETENIR_ECHEC millisecondes dans l'isolat, et le rendu sert d'ici là la dernière copie,
+// ou 503, sans interroger D1. Une lecture de la version qui échoue ou dépasse le délai retient toute la base. Une
+// fabrication qui échoue ou dépasse le délai ne retient que sa page : une adresse lente ou cassée, demandée par un
+// robot, ne met pas le reste du site sur ses copies. Une page absente (404) n'est pas un échec. En temps normal,
+// rien n'est retenu : une écriture se voit toujours en 2 secondes.
+//
+// Une fiche que D1 dit absente (404) est gardée pour sa version et son empreinte (l'étiquette), par base et par
+// chemin, au plus ABSENTES_MAX adresses par base : tant que l'étiquette ne change pas, la même adresse rend 404
+// sans relire D1. Une écriture fait avancer la version : le bien créé se voit à la requête suivante, en 2 secondes
+// au plus, comme toute écriture. Une rafale d'adresses inventées remplace les plus anciennes, sans faire grossir
+// la mémoire.
+//
+// Chaque réponse du rendu porte un en-tête Server-Timing, des durées seulement, en millisecondes : d1 (la lecture de
+// la version), fab (la fabrication, si elle a lieu) et rendu (le tout). Rien de la page ni de son état : ni chemin,
+// ni version, ni base, ni erreur, ni issue du cache. Une version non lue (échec retenu) donne d1;dur=0, comme une
+// version gardée dans l'isolat. Dans un Worker, performance.now() n'avance qu'aux entrées-sorties : les durées
+// comptent l'attente de D1 et du cache, pas le calcul (la fabrication d'une page en mémoire peut donner 0). Le
+// worker y ajoute ses propres lectures (_worker.js, minutage).
+//
 // Aucune dépendance : ce module tourne dans le worker comme dans les scripts Node. Le cache par défaut,
 // caches.default, n'est lu qu'à l'appel.
 
@@ -33,6 +52,10 @@ import { CLIENT } from "../site.mjs";
 const JOUR = 24 * 3600 * 1000;
 /** Au-delà, une lecture de D1 compte comme une panne. */
 export const DELAI_D1 = 3000;
+/** Combien de temps un échec de D1 se retient dans l'isolat (comme RELIRE_PRIVES de _worker.js). */
+export const RETENIR_ECHEC = 5000;
+/** Combien d'adresses absentes (404) se gardent par base : au-delà, les plus anciennes s'oublient. */
+export const ABSENTES_MAX = 500;
 const RAFRAICHIR = 3600 * 1000;
 const SLUG = /^[a-z0-9-]{1,120}$/;
 // Le jeton Mapbox public, comme l'exige scripts/myproperties-site-marbella.py ; un jeton secret (sk.…) est ignoré.
@@ -100,6 +123,59 @@ function borne(promesse, ms) {
   return Promise.race([promesse, delai]).finally(() => clearTimeout(minuteur));
 }
 
+// ── Les échecs retenus ────────────────────────────────────────────
+
+// Par base : l'heure jusqu'à laquelle elle n'est plus interrogée. Par base et par chemin : de même pour une page seule.
+// Des heures, jamais une promesse ni une erreur.
+const echecsDeBase = new WeakMap();
+const echecsDePage = new WeakMap(); // base → Map(chemin → heure)
+// Par base : les adresses que D1 dit absentes, avec l'étiquette (<version>-<empreinte>) qui l'a dit.
+const absentes = new WeakMap(); // base → Map(chemin → étiquette)
+
+function absente(db, chemin, etiquette) {
+  return absentes.get(db)?.get(chemin) === etiquette;
+}
+
+function noterAbsente(db, chemin, etiquette) {
+  let table = absentes.get(db);
+  if (!table) absentes.set(db, (table = new Map()));
+  table.delete(chemin);
+  // L'ordre d'insertion de la Map : la plus ancienne part la première.
+  while (table.size >= ABSENTES_MAX) table.delete(table.keys().next().value);
+  table.set(chemin, etiquette);
+}
+
+function retenu(db, chemin, maintenant) {
+  return (echecsDeBase.get(db) || 0) > maintenant || (echecsDePage.get(db)?.get(chemin) || 0) > maintenant;
+}
+
+function retenir(db, chemin, maintenant, toutLeSite) {
+  const jusqua = maintenant + RETENIR_ECHEC;
+  if (toutLeSite) {
+    echecsDeBase.set(db, jusqua);
+    return;
+  }
+  let pages = echecsDePage.get(db);
+  if (!pages) echecsDePage.set(db, (pages = new Map()));
+  for (const [c, h] of pages) if (h <= maintenant) pages.delete(c);
+  pages.set(chemin, jusqua);
+}
+
+// ── Le minutage (Server-Timing) ───────────────────────────────────
+
+const instant = () => globalThis.performance?.now?.() ?? Date.now();
+const ms = (duree) => Math.round(duree * 10) / 10;
+
+/** Le texte de Server-Timing d'une réponse du rendu : des noms fixes et des durées, rien de la page ni de son état. */
+function minutage(t, debut) {
+  const parts = [];
+  // Une version non lue (échec retenu) : 0, comme une version gardée dans l'isolat.
+  if (t.d1 !== null) parts.push(`d1;dur=${ms(t.d1)}`);
+  if (t.fab !== null) parts.push(`fab;dur=${ms(t.fab)}`);
+  parts.push(`rendu;dur=${ms(instant() - debut)}`);
+  return parts.join(", ");
+}
+
 // La page d'une version, fabriquée depuis D1 : {corps, type, prive}, ou null pour une fiche qui n'est pas du site.
 // prive : la fiche d'un mandat hors marché, qui n'a jamais de dernière copie.
 async function fabriquer(route, db, site, version, env, habillages) {
@@ -134,6 +210,9 @@ function reponse(page, enTete) {
     },
   });
 }
+
+// Le 404 d'une fiche qui n'est pas du site, que le worker habille de sa page 404.
+const introuvableDuRendu = () => new Response(null, { status: 404, headers: { "x-rendu": "absent", "Cache-Control": "no-store" } });
 
 // La copie rangée dans le cache : 24 heures au plus, avec son étiquette (<version>-<empreinte>) et son heure de
 // fabrication.
@@ -201,34 +280,71 @@ export async function servirPage(request, env, url, site, { cache = globalThis.c
   const derniersDeLaFiche = route.genre === "fiche" ? [`${base}dernier/property/${route.slug}`, `${base}dernier/en/property/${route.slug}`] : [];
   const db = env.ANNONCES;
 
+  const debut = instant();
+  // Ce que dit Server-Timing : la durée de la lecture de la version et de la fabrication.
+  const t = { d1: null, fab: null };
+  let retenue = false;
+  const minutee = (r) => {
+    r.headers.set("Server-Timing", minutage(t, debut));
+    return r;
+  };
+
   let page;
+  // L'étape en cours, pour savoir quel échec retenir : la version, puis la fabrication.
+  let etape = null;
   try {
     if (!db) throw new Error("ANNONCES absent");
+    if (retenu(db, url.pathname, horloge())) {
+      retenue = true;
+      t.d1 = 0;
+      throw new Error("D1 en échec récent");
+    }
     const empreinte = await empreinteDe(site, habillages, env, code);
-    const version = await borne(versionDe(db, horloge()), delai);
+    etape = "version";
+    const avantD1 = instant();
+    let version;
+    try {
+      version = await borne(versionDe(db, horloge()), delai);
+    } finally {
+      t.d1 = instant() - avantD1;
+    }
+    etape = null;
     const etiquette = `${version}-${empreinte}`;
     const cle = `${base}${etiquette}${url.pathname}`;
+    // Une adresse déjà dite absente à cette étiquette : 404 sans relire D1 (ses dernières copies sont déjà effacées).
+    if (absente(db, url.pathname, etiquette)) return minutee(introuvableDuRendu());
     const enCache = await relire(cache, cle);
     if (enCache && enCache.etiquette === etiquette) {
       if (horloge() - enCache.fabrique > RAFRAICHIR) await ranger(cache, [cle, dernier], { ...enCache, fabrique: horloge() }, derniersDeLaFiche);
-      return reponse(enCache, enTete);
+      return minutee(reponse(enCache, enTete));
     }
-    const fabriquee = await borne(fabriquer(route, db, site, version, env, habillages), delai);
+    etape = "fabrication";
+    const avantFab = instant();
+    let fabriquee;
+    try {
+      fabriquee = await borne(fabriquer(route, db, site, version, env, habillages), delai);
+    } finally {
+      t.fab = instant() - avantFab;
+    }
+    etape = null;
     if (!fabriquee) {
       try {
         if (cache) await Promise.all(derniersDeLaFiche.map((c) => cache.delete(c)));
       } catch (e) {
         console.error("rendu : cache refusé", e?.message);
       }
-      return new Response(null, { status: 404, headers: { "x-rendu": "absent", "Cache-Control": "no-store" } });
+      noterAbsente(db, url.pathname, etiquette);
+      return minutee(introuvableDuRendu());
     }
     page = { ...fabriquee, etiquette, fabrique: horloge() };
     await ranger(cache, [cle, dernier], page, derniersDeLaFiche);
   } catch (e) {
-    console.error("rendu : D1 indisponible", e?.message);
+    // La version qui échoue : toute la base ; une fabrication en erreur ou trop lente : cette page seule.
+    if (db && etape) retenir(db, url.pathname, horloge(), etape === "version");
+    if (!retenue) console.error("rendu : D1 indisponible", e?.message);
     const copieGardee = await relire(cache, dernier);
-    if (copieGardee && horloge() - copieGardee.fabrique <= JOUR) return reponse(copieGardee, enTete);
-    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+    if (copieGardee && horloge() - copieGardee.fabrique <= JOUR) return minutee(reponse(copieGardee, enTete));
+    return minutee(new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } }));
   }
-  return reponse(page, enTete);
+  return minutee(reponse(page, enTete));
 }

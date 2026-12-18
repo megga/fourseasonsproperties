@@ -18,7 +18,7 @@ import { CHEMIN_DONNEES, SITES, versJson } from "../templates/myproperties/gesti
 import { pageFiche, pageAccueil, planDuSite, manifeste, jsonPython, texteCartesCachees } from "../templates/myproperties/rendu/page.mjs";
 import { rangsRecents } from "../templates/myproperties/rendu/carte.mjs";
 import { biensDuSite } from "../templates/myproperties/rendu/tete.mjs";
-import { servirPage, routeDe, empreinteDe } from "../templates/myproperties/rendu/servir.mjs";
+import { servirPage, routeDe, empreinteDe, RETENIR_ECHEC, ABSENTES_MAX } from "../templates/myproperties/rendu/servir.mjs";
 import { manifesteDe, cartesCacheesDe, tauxDe, versionDe } from "../templates/myproperties/rendu/source.mjs";
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -352,6 +352,183 @@ console.log("La fiche d'un mandat hors marché");
   cas("…depuis le cache aussi", p2.status === 200 && p2.headers.get("x-rendu-prive") === "1");
   cas("…et sans dernière copie", !cache.table.has(`https://rendu/fourseasons/geneve/dernier/property/${privee.slug}`));
   cas("une fiche publique ne l'est pas", (await servir("/property/" + S)).headers.get("x-rendu-prive") === null);
+}
+
+console.log("Le minutage (Server-Timing)");
+{
+  env.ANNONCES = espion(db);
+  maintenant += 3000;
+  const o = { ...opts, cache: fauxCache() };
+  // Des noms fixes et des durées : ni mot, ni état, ni rien de la page.
+  const propre = (st) => typeof st === "string" && st.split(", ").every((p) => /^(?:d1|fab|rendu);dur=\d+(?:\.\d)?$/.test(p));
+  const forme = (r) => (r.headers.get("server-timing") || "").split(", ").map((p) => p.replace(/=[\d.]+$/, "")).join(", ");
+  const fab = await servir("/property/" + S3, GENEVE, o);
+  const st = fab.headers.get("server-timing");
+  cas("une page fabriquée : d1, fab, rendu", fab.status === 200 && forme(fab) === "d1;dur, fab;dur, rendu;dur");
+  cas("…des durées seulement : ni slug, ni version, ni base, ni site, ni état", propre(st) && !st.includes(S3) && !st.includes("geneve")
+    && !st.includes("fourseasons") && !st.includes(fab.headers.get("etag").slice(2, -1)) && !/desc/.test(st));
+  const trouvee = await servir("/property/" + S3, GENEVE, o);
+  cas("la même page ensuite : d1, rendu, sans fab", forme(trouvee) === "d1;dur, rendu;dur" && propre(trouvee.headers.get("server-timing")));
+  const tete = await servir("/property/" + S3, GENEVE, o, env, "HEAD");
+  cas("HEAD aussi", forme(tete) === "d1;dur, rendu;dur");
+  const plan = await servir("/sitemap.xml", GENEVE, o);
+  cas("le plan du site aussi", forme(plan) === "d1;dur, fab;dur, rendu;dur");
+  cas("le minutage n'entre pas dans les copies du cache", [...o.cache.table.values()].every((r) => !r.headers.has("server-timing")));
+  cas("hors du rendu, rien", (await servir("/css/x.css", GENEVE, o)) === null);
+}
+
+console.log("L'échec retenu");
+{
+  console.error = () => {};
+  // Une base qui compte ses lectures, et qu'on met en panne (erreur), muette (délai) ou cassée pour la seule fiche.
+  const commutable = () => {
+    const b = { lectures: 0, etat: "saine" };
+    const jamais = () => new Promise(() => {});
+    const muette = { bind: () => muette, first: jamais, all: jamais, run: jamais };
+    b.prepare = (sql) => {
+      b.lectures++;
+      if (b.etat === "panne") throw new Error("D1_ERROR: Network connection lost");
+      if (b.etat === "muette") return muette;
+      if (b.etat === "fiche-cassee" && /\bdonnee\b/.test(sql)) throw new Error("D1_ERROR: fiche illisible");
+      if (b.etat === "fiche-muette" && /\bdonnee\b/.test(sql)) return muette;
+      return db.prepare(sql);
+    };
+    b.batch = (lot) => (b.etat === "panne" ? Promise.reject(new Error("D1_ERROR")) : b.etat === "muette" ? jamais() : db.batch(lot));
+    return b;
+  };
+  const vite = { ...opts, delai: 20 };
+  const st = (r) => r.headers.get("server-timing") || "";
+
+  // Une erreur de D1 à la lecture de la version : toute la base.
+  let b = commutable();
+  let o = { ...vite, cache: fauxCache() };
+  const e1 = { ANNONCES: b };
+  maintenant += 3000;
+  const saine = await servir("/", GENEVE, o, e1);
+  const texteSain = await saine.text();
+  cas("base saine : l'accueil fabriqué", saine.status === 200 && /fab;dur/.test(st(saine)));
+  maintenant += 3000; // la version gardée expire
+  b.etat = "panne";
+  const avant = b.lectures;
+  const p1 = await servir("/", GENEVE, o, e1);
+  cas("D1 en erreur : la copie de repli, D1 interrogée", p1.status === 200 && (await p1.text()) === texteSain && b.lectures > avant);
+  const lu = b.lectures;
+  const p2 = await servir("/", GENEVE, o, e1);
+  cas("la requête suivante ne touche pas D1 et sert la copie", p2.status === 200 && (await p2.text()) === texteSain && b.lectures === lu);
+  cas("…son minutage : d1;dur=0, comme une version gardée dans l'isolat", /^d1;dur=0, rendu;dur=[\d.]+$/.test(st(p2)));
+  const p3 = await servir("/property/" + S3, GENEVE, o, e1);
+  cas("…une autre page sans copie : 503 sans toucher D1", p3.status === 503 && (await p3.text()) === "" && b.lectures === lu);
+  maintenant += RETENIR_ECHEC - 1;
+  await servir("/", GENEVE, o, e1);
+  cas("…jusqu'à la fin du délai de mémoire", b.lectures === lu);
+  maintenant += 2;
+  const p4 = await servir("/", GENEVE, o, e1);
+  cas(`après ${RETENIR_ECHEC} ms, D1 est réinterrogée`, b.lectures > lu && p4.status === 200);
+  b.etat = "saine";
+  maintenant += RETENIR_ECHEC + 1;
+  const luR = b.lectures;
+  const p5 = await servir("/property/" + S3, GENEVE, o, e1);
+  cas("D1 revenue : la page se fabrique de nouveau", p5.status === 200 && b.lectures > luR && /fab;dur/.test(st(p5)));
+
+  // Un délai à la lecture de la version : la même mémoire, sans attendre une seconde fois.
+  b = commutable();
+  o = { ...vite, cache: fauxCache() };
+  const e2 = { ANNONCES: b };
+  await servir("/", GENEVE, o, e2);
+  maintenant += 3000;
+  b.etat = "muette";
+  const m1 = await servir("/", GENEVE, o, e2);
+  const luM = b.lectures;
+  const debut = Date.now();
+  const m2 = await servir("/", GENEVE, { ...o, delai: 2000 }, e2);
+  cas("D1 muette : après un délai, la requête suivante sert la copie sans attendre ni lire",
+    m1.status === 200 && m2.status === 200 && Date.now() - debut < 1000 && b.lectures === luM);
+
+  // Une fabrication trop lente : sa page seule.
+  b = commutable();
+  o = { ...vite, cache: fauxCache() };
+  const e3 = { ANNONCES: b };
+  maintenant += 3000;
+  b.etat = "fiche-muette";
+  const f1 = await servir("/property/" + S3, GENEVE, o, e3);
+  const luF = b.lectures;
+  const f2 = await servir("/property/" + S3, GENEVE, { ...o, delai: 2000 }, e3);
+  cas("une fabrication trop lente : la même page ne relit pas D1 et n'attend pas", f1.status === 503 && f2.status === 503 && b.lectures === luF);
+  const f3 = await servir("/", GENEVE, o, e3);
+  cas("…les autres pages, si : l'accueil est fabriqué", f3.status === 200 && /fab;dur/.test(st(f3)) && b.lectures > luF);
+
+  // Une fabrication en erreur : sa page seule.
+  b = commutable();
+  o = { ...vite, cache: fauxCache() };
+  const e4 = { ANNONCES: b };
+  maintenant += 3000;
+  b.etat = "fiche-cassee";
+  const c1 = await servir("/property/" + S3, GENEVE, o, e4);
+  const luC = b.lectures;
+  const c2 = await servir("/property/" + S3, GENEVE, o, e4);
+  cas("une fabrication en erreur : la même page ne relit pas D1", c1.status === 503 && c2.status === 503 && b.lectures === luC);
+  const c3 = await servir("/", GENEVE, o, e4);
+  cas("…les autres pages, si : l'accueil est fabriqué", c3.status === 200 && /fab;dur/.test(st(c3)) && b.lectures > luC);
+
+  // Une page absente n'est pas un échec.
+  b = commutable();
+  o = { ...vite, cache: fauxCache() };
+  const e5 = { ANNONCES: b };
+  maintenant += 3000;
+  const a1 = await servir("/property/nexiste-pas", GENEVE, o, e5);
+  const a3 = await servir("/property/" + S3, GENEVE, o, e5);
+  cas("une page absente (404) ne retient pas D1", a1.status === 404 && a3.status === 200 && /fab;dur/.test(st(a3)));
+
+  // La fiche d'un mandat hors marché : jamais de copie, même pendant un échec retenu.
+  b = commutable();
+  o = { ...vite, cache: fauxCache() };
+  const e6 = { ANNONCES: b };
+  const privee = publiques[4].slug;
+  maintenant += 3000;
+  const h1 = await servir("/property/" + privee, GENEVE, o, e6);
+  await servir("/", GENEVE, o, e6);
+  maintenant += 3000;
+  b.etat = "panne";
+  const h2 = await servir("/property/" + privee, GENEVE, o, e6);
+  const h3 = await servir("/property/" + privee, GENEVE, o, e6);
+  const h4 = await servir("/", GENEVE, o, e6);
+  cas("fiche hors marché, D1 en panne : 503, puis 503 pendant l'échec retenu, sans corps",
+    h1.status === 200 && h1.headers.get("x-rendu-prive") === "1" && h2.status === 503 && h3.status === 503
+    && (await h3.text()) === "" && h3.headers.get("x-rendu-prive") === null && h4.status === 200);
+  console.error = bruit;
+}
+
+console.log("Les adresses absentes gardées");
+{
+  const b = { lectures: 0 };
+  b.prepare = (sql) => { if (/\bdonnee\b/.test(sql)) b.lectures++; return db.prepare(sql); };
+  b.batch = (lot) => db.batch(lot);
+  const o = { ...opts, cache: fauxCache() };
+  const e = { ANNONCES: b };
+  maintenant += 3000;
+  const slugs = Array.from({ length: 20 }, (_, i) => `invente-${i}`);
+  const statuts = [];
+  for (let tour = 0; tour < 3; tour++) for (const sl of slugs) statuts.push((await servir("/property/" + sl, GENEVE, o, e)).status);
+  cas("une rafale d'adresses inventées : 404, une seule lecture de D1 par adresse", statuts.every((x) => x === 404) && b.lectures === slugs.length);
+  maintenant += 1000;
+  await servir("/property/" + slugs[0], GENEVE, o, e);
+  cas("…même après une seconde, tant que la version ne change pas", b.lectures === slugs.length);
+  // Le bien créé ensuite : une écriture, la version avance, il se voit.
+  const cree = JSON.parse(JSON.stringify(trouver(donnee, S3)));
+  const absentAvant = await servir("/property/nouveau-bien-cree", GENEVE, o, e);
+  await ecrire((d) => { d.annonces.push({ ...cree, slug: "nouveau-bien-cree", reference: "ESSAI-CREE" }); });
+  const creeApres = await servir("/property/nouveau-bien-cree", GENEVE, o, e);
+  cas("une adresse absente, puis le bien créé : il se voit après l'écriture (garde de version, 2 s)",
+    absentAvant.status === 404 && creeApres.status === 200 && (await creeApres.text()).includes("<h1"));
+  // La mémoire est bornée : ABSENTES_MAX adresses par base, les plus anciennes s'oublient.
+  const luAvant = b.lectures;
+  for (let i = 0; i < ABSENTES_MAX + 10; i++) await servir(`/property/rafale-${i}`, GENEVE, o, e);
+  const apresRafale = b.lectures;
+  await servir(`/property/rafale-${ABSENTES_MAX + 9}`, GENEVE, o, e);
+  const recenteGardee = b.lectures === apresRafale;
+  await servir("/property/rafale-0", GENEVE, o, e);
+  cas(`mémoire bornée à ${ABSENTES_MAX} adresses : la plus récente reste gardée, la plus ancienne est oubliée et relue`,
+    apresRafale - luAvant === ABSENTES_MAX + 10 && recenteGardee && b.lectures === apresRafale + 1);
 }
 
 cas("la grille ne lit jamais donnee", !requetes().some((q) => /donnee/.test(q) && /site = /.test(q)));
