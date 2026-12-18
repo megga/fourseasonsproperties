@@ -482,7 +482,7 @@ console.log("\nLa conversation");
   cas("conversation_cartes : 200, {reponse, id, quand, cartes, actions}", r.status === 200 && Object.keys(r.json).sort().join() === "actions,cartes,id,quand,reponse"
     && egal(r.json.actions, []) && r.entetes.get("cache-control") === "no-store", r.corps);
   cas("…la carte du bien complétée", egal(r.json?.cartes?.[0], {
-    genre: "bien", ref: BIEN, titre: "Propriété d'essai off-market", commune: "Cologny", prix: "CHF 20’000’000",
+    genre: "bien", ref: BIEN, titre: "Propriété d'essai off-market", commune: "Cologny", reference: "ESSA-I000", prix: "CHF 20’000’000",
     vignette: "/gestion/images/cologny-10-reception.jpg", masquee: false, archivee: false,
   }), JSON.stringify(r.json?.cartes?.[0]));
   cas("…la carte du client complétée", egal(r.json?.cartes?.[1], { genre: "client", ref: RID, nom: "Client Essai", budget: "CHF 9’000’000" }), JSON.stringify(r.json?.cartes?.[1]));

@@ -2108,9 +2108,12 @@ try {
     cas("gestes : le « oui » a écrit le prix en Alix, sous le tour de la requête", prixDe() === "CHF 2’500’000"
       && /^[0-9a-f]{32}$/.test(conversationAlix.recus.at(-1)?.tour || ""));
     cas("1440×900 : la carte montre le nouveau prix et l'ancien barré", await carte.count() === 1
-      && (await carte.locator(".ax-carte-t").textContent()) === villa.titre && (await carte.locator(".ax-carte-s").textContent()) === villa.localite
+      && (await carte.locator(".ax-carte-t").textContent()) === villa.titre
       && (await carte.locator(".ax-carte-prix > span").textContent()) === "CHF 2’500’000" && (await carte.locator(".ax-carte-prix s").textContent()) === prixDepart
       && await carte.locator(".ax-carte-photo img").count() === 1);
+    cas("1440×900 : sous le titre, la commune puis la référence ; lus « titre, commune, référence, prix »",
+      JSON.stringify(await carte.locator(".ax-carte-s > span").allTextContents()) === JSON.stringify([villa.localite, villa.reference])
+      && await carte.getAttribute("aria-label") === `${villa.titre}, ${villa.localite}, ${villa.reference}, CHF 2’500’000 au lieu de ${prixDepart}`);
     const annuler = auBout(".ax-annuler");
     cas("1440×900 : « Annuler » sous la réponse, nommé avec le bien", await annuler.count() === 1 && (await annuler.textContent()) === "Annuler"
       && await annuler.getAttribute("aria-label") === "Annuler, " + villa.titre);
@@ -2169,7 +2172,7 @@ try {
     cas("390×844 : un seul « Annuler », sous la dernière réponse ; l'ancienne garde « Annulé »", await page4.locator(".ax-annuler").count() === 1
       && await auBout(".ax-annuler").count() === 1 && await page4.locator(".ax-annule").count() === 1);
     // Mesurée une fois le panneau immobile (deux images sans mouvement) ; en échec, les mesures sont écrites.
-    const mesureCarte = await auBout(".ax-carte").evaluate(async (c) => {
+    const mesurer = () => auBout(".ax-carte").evaluate(async (c) => {
       let avant = null;
       for (let i = 0; i < 40; i++) {
         await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
@@ -2180,9 +2183,19 @@ try {
       const r = c.getBoundingClientRect();
       return { gauche: r.left, droite: r.right, largeur: innerWidth, defile: c.scrollWidth, visible: c.clientWidth };
     });
-    const carteTient = mesureCarte.gauche >= 16 && mesureCarte.droite <= mesureCarte.largeur - 16 && mesureCarte.defile <= mesureCarte.visible + 1;
+    const tient = (m) => m.gauche >= 16 && m.droite <= m.largeur - 16 && m.defile <= m.visible + 1;
+    const mesureCarte = await mesurer();
+    const carteTient = tient(mesureCarte);
     if (!carteTient) console.log("   mesures de la carte :", JSON.stringify(mesureCarte));
     cas("390×844 : la carte tient dans le panneau", carteTient);
+    // Une autre police (la CI n'a pas celles du Mac) : tout le panneau en chasse fixe, le champ en grand, ce qui élargit
+    // sa taille propre (20 caractères). Rien ne doit élargir le panneau au-delà de l'écran.
+    await page4.addStyleTag({ content: ".ax-panneau,.ax-panneau *{font-family:monospace!important}.ax-champ{font-size:40px!important}" });
+    const mesurePolice = await mesurer();
+    await page4.evaluate(() => document.head.lastElementChild.remove());
+    const policeTient = tient(mesurePolice);
+    if (!policeTient) console.log("   mesures de la carte, autre police :", JSON.stringify(mesurePolice));
+    cas("390×844 : avec une police plus large, la carte tient toujours dans le panneau", policeTient);
     if (CAPT) await page4.screenshot({ path: path.join(CAPT, "alix-prix-telephone.png") });
     await auBout(".ax-annuler").click();
     await auBout(".ax-annule").waitFor({ timeout: 5000 });
@@ -2209,10 +2222,34 @@ try {
     await ecrire("Baisse le prix de la villa d'essai à 2 300 000", "Je passe le prix à CHF 2300000 ? Répondez oui pour confirmer.");
     await ecrire("oui", "C'est fait.");
     const main = await page4.evaluate(async (slug) => { await API.donnees(); return (await API.enregistrer(slug, { prix: { montant: 2200000, devise: "CHF" } })) && true; }, villa.slug);
+    // Pendant le refus, ce que le fil (zone vivante) reçoit d'éléments nouveaux, et ce que la zone d'annonce dit.
+    await page4.evaluate(() => {
+      const ajouts = window.__axAjouts = { elements: 0, annonces: [] };
+      new MutationObserver((l) => { for (const r of l) for (const n of r.addedNodes) if (n.nodeType === 1) ajouts.elements += 1 + n.querySelectorAll("*").length; })
+        .observe(document.querySelector(".ax-fil-in"), { childList: true, subtree: true });
+      const zone = document.querySelector('.ax-cache[role="status"]');
+      new MutationObserver(() => { if (zone.textContent) ajouts.annonces.push(zone.textContent); }).observe(zone, { childList: true, characterData: true, subtree: true });
+    });
     await auBout(".ax-annuler").click();
     await auBout(".ax-annule").waitFor({ timeout: 5000 });
     cas("409 : le prix changé à la main, le refus s'affiche à la place d'« Annuler »", main && prixDe() === "CHF 2’200’000"
       && (await auBout(".ax-annule").textContent()) === "Le prix a changé depuis. Rien n'est annulé." && await page4.locator(".ax-annuler").count() === 0);
+    const prixRelu = await page4.waitForFunction(() => document.querySelector(".ax-msg.alix:last-of-type .ax-carte-prix > span")?.textContent === "CHF 2’200’000", null, { timeout: 5000 }).then(() => true, () => false);
+    cas("409 : la carte relit le bien : le prix courant, sans ancien barré", prixRelu && (await auBout(".ax-carte-prix > span").textContent()) === "CHF 2’200’000"
+      && await page4.locator(".ax-carte-prix s").count() === 0
+      && await page4.evaluate(() => [...document.querySelectorAll(".ax-carte-prix > span")].every((s) => s.textContent === "CHF 2’200’000")));
+    await page4.waitForTimeout(400);
+    const ajouts = await page4.evaluate(() => window.__axAjouts);
+    // Plafond : le refus (un élément) et, sur chaque carte du bien, son prix réécrit (un élément) ; rien d'autre. Une
+    // carte réécrite en entier en ajoute une dizaine, et serait relue par le lecteur d'écran.
+    const cartesDuBien = await page4.locator(`.ax-carte[data-ax-bien="${villa.slug}"]`).count();
+    cas("409 : le fil ne reçoit que le refus et les prix changés ; le refus n'est dit qu'une fois", ajouts.elements <= 1 + cartesDuBien
+      && JSON.stringify(ajouts.annonces) === JSON.stringify(["Le prix a changé depuis. Rien n'est annulé."])
+      && await page4.locator('.ax-fil-in .ax-cartes-m[aria-live="off"]').count() === cartesDuBien && await page4.locator('.ax-fil-in .ax-gestes[aria-live="off"]').count() === cartesDuBien
+      || (console.log("   ajouts :", JSON.stringify(ajouts), "cartes :", cartesDuBien), false));
+    // Greg change le prix à la main dans la fiche : les cartes suivent.
+    await page4.evaluate(async (slug) => { await API.donnees(); const r = await API.enregistrer(slug, { prix: { montant: 2100000, devise: "CHF" } }); remplacerBien(r.annonce); rendreGarder(); }, villa.slug);
+    cas("à la main dans la gestion : les cartes montrent le prix courant", await page4.waitForFunction(() => [...document.querySelectorAll(".ax-carte-prix > span")].every((s) => s.textContent === "CHF 2’100’000"), null, { timeout: 3000 }).then(() => true, () => false));
     cas("gestes : sans erreur dans la console", !erreurs4.length || (console.log(erreurs4.join("\n")), false));
 
     // Un compte hors liste : ni bouton, ni Suivi sur la fiche du même bien.

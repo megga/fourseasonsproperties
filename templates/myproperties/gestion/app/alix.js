@@ -44,6 +44,8 @@
     // Les gestes (lot 2) : les cartes des biens et des clients, la plus récente de chacune ; les annulations en cours,
     // leurs refus (409) et leurs échecs, par id d'action.
     biens: new Map(), clients: new Map(), envoi: new Set(), refus: new Map(), echecs: new Set(),
+    // Le prix de chaque bien tel que la gestion l'affichait la dernière fois qu'une carte l'a lu (prixCarte).
+    gestion: new Map(),
   };
   let D = {}; // les éléments du panneau
 
@@ -206,8 +208,12 @@
     el.querySelector(".ax-bulle").textContent = m.texte;
     m.el = el;
     if (aDesGestes(m)) {
-      el.querySelector(".ax-bulle").after(Object.assign(document.createElement("div"), { className: "ax-cartes-m" }));
-      el.querySelector(".ax-meta-l").appendChild(Object.assign(document.createElement("span"), { className: "ax-gestes" }));
+      // Hors de la zone vivante du fil : annoncer() seul dit « Annulé » ou le refus, une fois.
+      const zone = Object.assign(document.createElement("div"), { className: "ax-cartes-m" }), gestes = Object.assign(document.createElement("span"), { className: "ax-gestes" });
+      zone.setAttribute("aria-live", "off");
+      gestes.setAttribute("aria-live", "off");
+      el.querySelector(".ax-bulle").after(zone);
+      el.querySelector(".ax-meta-l").appendChild(gestes);
       dessinerGestes(m, derniereParBien());
     }
     return el;
@@ -221,7 +227,14 @@
     if (m.de !== "alix") return;
     const actions = Array.isArray(brut.actions) ? brut.actions.filter((a) => a && typeof a.id === "string" && typeof a.bien === "string") : [];
     const cartes = (Array.isArray(brut.cartes) ? brut.cartes : []).filter((c) => c && (c.genre === "bien" || c.genre === "client") && typeof c.ref === "string");
-    for (const c of cartes) (c.genre === "bien" ? E.biens : E.clients).set(c.ref, { ...c });
+    for (const c of cartes) {
+      if (c.genre === "client") { E.clients.set(c.ref, { ...c }); continue; }
+      E.biens.set(c.ref, { ...c });
+      poserPrix(c.ref, c.prix);
+      // La route a lu l'annonce après la gestion : si les prix diffèrent, la gestion relit ce bien.
+      const g = prixGestion(c.ref);
+      if (g !== null && g !== c.prix) relireTard(c.ref);
+    }
     if (actions.length) m.actions = actions.map((a) => ({ ...a }));
     // Le bien de chaque action a sa carte, même si la route ne l'a pas mise sous ce message.
     const refs = cartes.map((c) => c.genre + ":" + c.ref);
@@ -237,11 +250,36 @@
     }
     return new Map([...d].map(([b, a]) => [b, a.id]));
   }
+  // Le prix d'une carte est le prix courant du bien, tel que la gestion le connaît (l'annonce chargée, prixTexte de
+  // app/socle.js). Seule exception : la route (une carte reçue, une annulation réussie) en a dit un depuis, que la gestion
+  // n'a pas encore relu ; il vaut jusqu'à ce que l'annonce chargée change (relecture, ou Greg à la main dans la fiche).
+  const prixGestion = (ref) => { const g = typeof bienDe === "function" ? bienDe(ref) : null; return g ? prixTexte(g) : null; };
+  function poserPrix(ref, prix) {
+    const b = E.biens.get(ref);
+    if (!b) return;
+    Object.assign(b, { prix, frais: !!prix });
+    E.gestion.set(ref, prixGestion(ref));
+  }
+  function prixCarte(ref) {
+    const b = E.biens.get(ref), g = prixGestion(ref);
+    if (g !== null && E.gestion.get(ref) !== g) { E.gestion.set(ref, g); if (b) b.frais = false; }
+    if (b && b.frais) return b.prix;
+    return g ?? ((b && b.prix) || "");
+  }
+  // Les biens à relire, une fois pour tout un lot de messages.
+  const aRelire = new Set();
+  function relireTard(ref) {
+    if (!aRelire.size) setTimeout(() => { const t = new Set(aRelire); aRelire.clear(); relireBiens(t); }, 0);
+    aRelire.add(ref);
+  }
   const initiales = (nom) => { const p = String(nom || "").trim().split(/\s+/).filter(Boolean); return ((p[0] || "")[0] || "").concat(p.length > 1 ? p[p.length - 1][0] : "").toUpperCase(); };
-  function carteBien(c, ancien) {
+  // La commune puis la référence (maquette), le prix courant, l'ancien barré ; lus : « titre, commune, référence, prix ».
+  const ariaBien = (c, prix, ancien) => [c.titre, c.commune, c.reference, prix].filter(Boolean).join(", ") + (ancien ? " " + T.auLieuDe + " " + ancien : "");
+  const prixBien = (prix, ancien) => `<span>${esc(prix)}</span>${ancien ? `<s>${esc(ancien)}</s>` : ""}`;
+  function carteBien(c, prix, ancien) {
     const vignette = c.vignette ? `<img src="${esc(c.vignette)}" alt="" loading="lazy" decoding="async">` : "";
-    const aria = [c.titre, c.commune, c.prix].filter(Boolean).join(", ") + (ancien ? " " + T.auLieuDe + " " + ancien : "");
-    return `<button type="button" class="ax-carte" data-ax-bien="${esc(c.ref)}" aria-label="${esc(aria)}"><span class="ax-carte-photo">${vignette}</span><span class="ax-carte-tx"><span class="ax-carte-t">${esc(c.titre)}</span>${c.commune ? `<span class="ax-carte-s"><span>${esc(c.commune)}</span></span>` : ""}${c.prix ? `<span class="ax-carte-prix"><span>${esc(c.prix)}</span>${ancien ? `<s>${esc(ancien)}</s>` : ""}</span>` : ""}</span><span class="ax-chev">${IC.chev}</span></button>`;
+    const sous = [c.commune, c.reference].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join("");
+    return `<button type="button" class="ax-carte" data-ax-bien="${esc(c.ref)}" aria-label="${esc(ariaBien(c, prix, ancien))}"><span class="ax-carte-photo">${vignette}</span><span class="ax-carte-tx"><span class="ax-carte-t">${esc(c.titre)}</span>${sous ? `<span class="ax-carte-s">${sous}</span>` : ""}${prix ? `<span class="ax-carte-prix">${prixBien(prix, ancien)}</span>` : ""}</span><span class="ax-chev">${IC.chev}</span></button>`;
   }
   // La fiche d'un client s'ouvre dans Contacts, comme depuis la fiche d'un bien (data-a="voir-recherche") ; sans Contacts
   // ou sans ce client dans la liste chargée, la carte se lit sans s'ouvrir.
@@ -254,29 +292,53 @@
       ? `<button type="button" class="ax-carte" data-ax-client="${esc(c.ref)}" aria-label="${esc(aria)}">${corps}<span class="ax-chev">${IC.chev}</span></button>`
       : `<div class="ax-carte ax-carte-fixe">${corps}</div>`;
   }
-  // Les cartes du message et, dans sa ligne d'heure, « Annuler », « Annulé » ou le refus de chaque action.
+  // Les cartes du message et, dans sa ligne d'heure, « Annuler », « Annulé » ou le refus de chaque action. Seul ce qui
+  // change est réécrit (le prix d'une carte, la ligne des gestes) : le fil est une zone vivante (role="log"), une carte
+  // réécrite y serait relue. Ce que le dessin a posé est retenu par élément (SIG).
+  const SIG = new WeakMap();
   function dessinerGestes(m, derniere) {
     const el = m.el, zone = el && el.querySelector(".ax-cartes-m"), gestes = el && el.querySelector(".ax-gestes");
     if (!zone || !gestes) return;
     const actions = m.actions || [];
     const estDerniere = (a) => derniere.get(a.bien) === a.id;
-    zone.innerHTML = (m.cartes || []).map((c) => {
-      if (c.genre === "client") { const cl = E.clients.get(c.ref); return cl ? carteClient(cl) : ""; }
+    const items = (m.cartes || []).map((c) => {
+      if (c.genre === "client") { const cl = E.clients.get(c.ref); if (!cl) return null; const html = carteClient(cl); return { cle: "client:" + c.ref, fixe: html, html }; }
       const b = E.biens.get(c.ref);
-      if (!b) return "";
-      // L'ancien prix barré : seulement sous la réponse qui porte la baisse, tant qu'elle est la dernière action du bien.
+      if (!b) return null;
+      const prix = prixCarte(c.ref);
+      // L'ancien prix barré : seulement sous la réponse qui porte la dernière baisse du bien, non annulée, et tant que le
+      // prix courant est celui qu'elle a posé.
       const baisse = actions.find((a) => a.genre === "prix" && a.bien === c.ref && !a.annulee && estDerniere(a));
-      return carteBien(b, baisse ? baisse.avantTexte : "");
-    }).join("");
+      const ancien = baisse && prix === baisse.apresTexte ? baisse.avantTexte : "";
+      return { cle: "bien:" + c.ref, fixe: JSON.stringify([b.titre, b.commune, b.reference, b.vignette, !!prix]), prix: prix + "|" + ancien,
+        html: carteBien(b, prix, ancien), prixHtml: prixBien(prix, ancien), aria: ariaBien(b, prix, ancien) };
+    }).filter(Boolean);
+    const enfants = [...zone.children];
+    const memes = enfants.length === items.length && items.every((it, i) => { const s = SIG.get(enfants[i]); return s && s.cle === it.cle && s.fixe === it.fixe; });
+    if (memes) items.forEach((it, i) => {
+      const c = enfants[i], s = SIG.get(c);
+      if (it.prix === undefined || s.prix === it.prix) return;
+      const p = c.querySelector(".ax-carte-prix");
+      if (p) p.innerHTML = it.prixHtml;
+      c.setAttribute("aria-label", it.aria);
+      s.prix = it.prix;
+    });
+    else {
+      zone.innerHTML = items.map((it) => it.html).join("");
+      [...zone.children].forEach((c, i) => SIG.set(c, { cle: items[i].cle, fixe: items[i].fixe, prix: items[i].prix }));
+    }
     const avait = gestes.contains(document.activeElement);
-    gestes.innerHTML = actions.map((a) => {
+    const html = actions.map((a) => {
       if (a.annulee) return `<span class="ax-annule">${T.annule}</span>`;
       if (E.refus.has(a.id)) return estDerniere(a) ? `<span class="ax-annule">${esc(E.refus.get(a.id))}</span>` : "";
       if (!estDerniere(a) || a.annulable === false) return "";
       const titre = (E.biens.get(a.bien) || {}).titre || "";
-      return `<button type="button" class="ax-annuler" data-ax-annuler="${esc(a.id)}" aria-label="${esc(T.annuler + (titre ? ", " + titre : ""))}"${E.envoi.has(a.id) ? " disabled" : ""}>${T.annuler}</button>`
+      return `<button type="button" class="ax-annuler" data-ax-annuler="${esc(a.id)}" aria-label="${esc(T.annuler + (titre ? ", " + titre : ""))}">${T.annuler}</button>`
         + (E.echecs.has(a.id) ? `<span class="ax-echec">${T.sansReponse}</span>` : "");
     }).join("");
+    if (SIG.get(gestes) !== html) { gestes.innerHTML = html; SIG.set(gestes, html); }
+    // Pendant l'envoi, « Annuler » se désactive sur place.
+    for (const b of gestes.querySelectorAll("[data-ax-annuler]")) b.disabled = E.envoi.has(b.dataset.axAnnuler);
     if (avait && !gestes.contains(document.activeElement)) rendreFocus();
   }
   // Une annulation, une réponse nouvelle : chaque message du fil se redessine (« dernière action » se juge sur tout le fil).
@@ -297,12 +359,13 @@
       const n = (r && r.action) || {};
       Object.assign(a, { annulee: n.annulee ?? Date.now(), annulable: false });
       const b = E.biens.get(a.bien);
-      if (b && a.genre === "prix") b.prix = a.avantTexte;
+      if (b && a.genre === "prix") poserPrix(a.bien, a.avantTexte);
       else if (b && a.avant) Object.assign(b, { masquee: !!a.avant.masquee, archivee: !!a.avant.archivee });
       annoncer(T.annule);
       apresGeste([a.bien]);
     }).catch((e) => {
-      if (e && e.statut === 409) { E.refus.set(id, (e.reponse && e.reponse.erreur) || e.message || T.sansReponse); annoncer(E.refus.get(id)); }
+      // Refusée : le bien a changé ailleurs ; la gestion le relit, la carte montre son prix courant.
+      if (e && e.statut === 409) { E.refus.set(id, (e.reponse && e.reponse.erreur) || e.message || T.sansReponse); annoncer(E.refus.get(id)); relireBiens(new Set([a.bien])); }
       else { E.echecs.add(id); annoncer(T.sansReponse); }
     }).finally(() => { E.envoi.delete(id); majGestes(); });
   }
@@ -320,9 +383,10 @@
     const voile = document.getElementById("voile");
     if (voile && !voile.hidden) return;
     API.donnees().then((d) => {
-      let ici = false;
-      for (const a of d.annonces || []) if (touches.has(a.slug) && bienDe(a.slug)) { remplacerBien(a); if (S.vue === "portefeuille" || (S.vue === "fiche" && S.bien === a.slug)) ici = true; }
+      let ici = false, lus = false;
+      for (const a of d.annonces || []) if (touches.has(a.slug) && bienDe(a.slug)) { remplacerBien(a); lus = true; if (S.vue === "portefeuille" || (S.vue === "fiche" && S.bien === a.slug)) ici = true; }
       if (ici && (!voile || voile.hidden)) rendreGarder();
+      else if (lus) majGestes();
     }).catch(() => {});
   }
   function clicGeste(e) {
@@ -350,6 +414,8 @@
   // il se relit en entrant sur la fiche et après un geste sur ce bien.
   const SV = { slug: null, lignes: null, demande: 0, version: 0 };
   function suivreFiche() {
+    // La gestion vient de se redessiner : un prix a pu changer (relu, ou Greg dans la fiche) ; les cartes le suivent.
+    majGestes();
     const slug = S.vue === "fiche" ? S.bien : null;
     if (slug !== SV.slug) { SV.slug = slug; SV.lignes = null; if (slug) lireSuivi(slug); }
     poserSuivi();

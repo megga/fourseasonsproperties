@@ -229,7 +229,7 @@ async function conversation(request, env, session, appeler, contexte) {
 // rattache à chaque réponse d'Alix celles de son message.
 //   POST /api/gestion/alix/conversation   → {reponse, id, quand, cartes, actions}
 //   GET  /api/gestion/alix/conversation   → chaque message qui a des actions porte {actions, cartes}
-//     cartes   bien   {genre, ref, titre, commune, prix, vignette, masquee, archivee} (prix tel que la gestion l'affiche,
+//     cartes   bien   {genre, ref, titre, commune, reference (ou null), prix, vignette, masquee, archivee} (prix tel que la gestion l'affiche,
 //                     vignette : une image de la gestion, ou null ; jamais l'adresse)
 //              client {genre, ref, nom, budget} (budget : le maximum de la recherche, affiché comme un prix, ou null)
 //              Une carte inconnue ou illisible est retirée ; le bien de chaque action a toujours la sienne.
@@ -274,7 +274,8 @@ async function completerCartes(env, session, contexte, cartes) {
       if (!annonce || !peutModifier(session, annonce)) continue;
       const image = annonce.carte || annonce.photos?.[0]?.[0] || null;
       sortie.push({
-        genre: "bien", ref: annonce.slug, titre: String(annonce.titre || ""), commune: String(annonce.localite || ""), prix: prixAffiche(annonce.prix),
+        genre: "bien", ref: annonce.slug, titre: String(annonce.titre || ""), commune: String(annonce.localite || ""),
+        reference: annonce.reference ? String(annonce.reference) : null, prix: prixAffiche(annonce.prix),
         vignette: image ? `/gestion/images/${encodeURIComponent(image)}` : null, masquee: !!masquee, archivee: !!annonce.archivee,
       });
     } else {
