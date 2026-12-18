@@ -286,6 +286,7 @@ try {
     cas("nouveautés : un seul bouton Essayer, Fermer, trois petites cases sans bouton", await page.evaluate(() => [...document.querySelectorAll(".nv-fen button")].map((b) => b.textContent).join("|") === "Fermer|Essayer"
       && document.querySelectorAll(".nv-case:not(.nv-grand)").length === 3 && !document.querySelector(".nv-case:not(.nv-grand) button, .nv-case:not(.nv-grand) a")));
     cas("nouveautés : le numéro est celui de la dernière version, comme sur le rail", await page.evaluate(() => document.querySelector(".nv-version").textContent === VERSIONS[0].numero));
+    cas("nouveautés : les sites de la case Réglages sont ceux des Réglages", await page.evaluate(() => [...document.querySelectorAll(".nv-sites span")].map((s) => s.textContent).join(",") === SITES.map(([, n]) => n).join(",")));
     cas("nouveautés : ni « Nouveau » ni étincelle", await page.evaluate(() => !/\bNouveau\b/.test(document.body.innerText.replace(/Nouveautés/g, "")) && !document.querySelector(".nv-marque")));
     cas("nouveautés : l'aperçu est la gestion, en sombre, sans script", await page.evaluate(() => { const f = document.querySelector(".nv-apercu iframe");
       return f.getAttribute("sandbox") === "allow-same-origin" && f.contentDocument.documentElement.dataset.mode === "sombre" && !!f.contentDocument.querySelector(".app .rail"); }));

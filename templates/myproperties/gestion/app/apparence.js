@@ -337,7 +337,7 @@ function nvOuvrir() {
     <div class="nv-grille">
       <section class="nv-case nv-grand"><div class="nv-apercu"></div><div class="nv-pied"><div><h3>Mode sombre</h3><p>Graphite</p></div><button type="button" class="btn" data-nv-essayer="1">Essayer</button></div></section>
       <section class="nv-case nv-couleurs"><div class="nv-visuel"><div class="nv-pastilles">${AP_TEINTES.map(([k, l]) => `<span class="pastille-${k}" role="img" aria-label="${l}"></span>`).join("")}</div></div><div><h3>Cinq couleurs</h3></div></section>
-      <section class="nv-case"><div class="nv-visuel"><div class="nv-sites">${["Genève", "Dubaï", "Marbella"].map((s) => `<span>${s}${NV_CHEVRON}</span>`).join("")}</div></div><div><h3>Réglages</h3><p>Un site par ligne</p></div></section>
+      <section class="nv-case"><div class="nv-visuel"><div class="nv-sites">${SITES.map(([, s]) => `<span>${esc(s)}${NV_CHEVRON}</span>`).join("")}</div></div><div><h3>Réglages</h3><p>Un site par ligne</p></div></section>
       <section class="nv-case"><div class="nv-visuel"><div class="nv-blocs"><span>Ses vocaux</span><span>Ses messages</span><span>Ce qu’elle a retenu</span></div></div><div><h3>Paramètres d’Alix</h3><p>Rangés par bloc</p></div></section>
     </div></div>`;
   document.body.appendChild(v);
