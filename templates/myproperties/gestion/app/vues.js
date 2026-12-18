@@ -345,14 +345,23 @@ function listePartenaires() {
     + (reste ? `<button type="button" class="contacts-suite" data-a="pt-plus">Voir les ${Math.min(reste, 30)} suivants</button>` : "");
 }
 // L'activité d'Alix : qui lui a écrit, lu sur le socle MEGGA par le serveur (gestion/alix.mjs), administrateur seulement.
-const JOURNAL = { jours: "", donnees: null, erreur: "", ouvert: null };
+const JOURNAL = { jours: "", donnees: null, erreur: "", ouvert: null, tour: 0 };
 const JOURS = { jour: "1", sept: "7", trente: "30" };
 function chargerJournal() {
   const j = JOURS[S.alix];
-  if (JOURNAL.jours === j) return;
+  // Après une erreur, arriver sur la page la relit (clePage, menus.js : la page dessinée juste avant celle-ci).
+  if (JOURNAL.jours === j && (!JOURNAL.erreur || clePage.startsWith("alix|"))) return;
+  const tour = ++JOURNAL.tour, fin = Date.now() + 90000, ici = () => JOURNAL.tour === tour;
   Object.assign(JOURNAL, { jours: j, donnees: null, erreur: "" });
-  API.journalAlix(j).then((r) => { if (JOURNAL.jours === j) { JOURNAL.donnees = r; fondre("#vue .rech-item, #vue .vide"); rendreGarder(); } })
-    .catch((e) => { if (JOURNAL.jours === j) { JOURNAL.erreur = e.message; JOURNAL.donnees = { personnes: [], total: 0 }; rendreGarder(); } });
+  // Alix endormie (gestion/alix.mjs, reessayer) : un essai toutes les 5 s, 90 s au plus, tant que la page reste ouverte
+  // sur cette période ; l'erreur ne paraît qu'à l'abandon. La page quittée, le prochain passage relit tout.
+  const essayer = () => API.journalAlix(j).then((r) => { if (ici()) { JOURNAL.donnees = r; fondre("#vue .rech-item, #vue .vide"); rendreGarder(); } })
+    .catch((e) => {
+      if (!ici()) return;
+      if (e.reponse?.reessayer && Date.now() + 5000 < fin) return setTimeout(() => { if (ici()) { if (S.vue === "alix") essayer(); else JOURNAL.jours = ""; } }, 5000);
+      JOURNAL.erreur = e.message; JOURNAL.donnees = { personnes: [], total: 0 }; rendreGarder();
+    });
+  essayer();
 }
 const heure = (t) => { const d = new Date(t * 1000), z = (n) => String(n).padStart(2, "0"); return `${z(d.getDate())}.${z(d.getMonth() + 1)} à ${z(d.getHours())} h ${z(d.getMinutes())}`; };
 function vueAlix() {
@@ -367,5 +376,5 @@ function vueAlix() {
   }).join("") : "";
   return `<h1 class="titre-page"><em>Activité</em></h1>
   <div class="ligne-compte"><div class="compte num">${d ? n : ""} <em>${d ? (n > 1 ? "personnes" : "personne") : ""}</em></div><div class="choix-groupe">${[["jour", "Aujourd’hui"], ["sept", "7 jours"], ["trente", "30 jours"]].map(([k, l]) => `<button type="button" data-a="alix" data-v="${k}" aria-pressed="${S.alix === k}">${l}</button>`).join("")}</div></div>
-  ${JOURNAL.erreur ? `<div class="vide">${esc(JOURNAL.erreur)}</div>` : !d ? "" : personnes || `<div class="vide">Personne n’a écrit à Alix sur cette période.</div>`}`;
+  ${JOURNAL.erreur ? `<div class="vide">${esc(JOURNAL.erreur)}</div>` : !d ? '<div class="vide"><span class="fp-roue" style="display:inline-block"></span></div>' : personnes || `<div class="vide">Personne n’a écrit à Alix sur cette période.</div>`}`;
 }

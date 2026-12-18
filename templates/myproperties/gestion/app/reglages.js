@@ -128,7 +128,8 @@ Object.assign(A, {
     S.partenaires.ouvert = null; fermer(); fondre(".rech-item"); rendre(); toast("Partenaire supprimé.");
   }),
 
-  alix: (v) => { S.alix = v; rendre(); },
+  // Après une erreur, la même période recliquée relit le journal (app/vues.js, chargerJournal).
+  alix: (v) => { S.alix = v; if (JOURNAL.erreur) JOURNAL.jours = ""; rendre(); },
   "journal-deplier": (v) => { JOURNAL.ouvert = JOURNAL.ouvert === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
 
   // Qui peut voir chaque site et le cadenas des annonces : enregistrés tout de suite (gestion/acces.mjs).

@@ -21,15 +21,17 @@ export async function alixRoute(request, env, route, session, appeler = fetch) {
   const jours = ["1", "7", "30"].includes(url.searchParams.get("jours")) ? url.searchParams.get("jours") : "1";
   const qui = String(url.searchParams.get("qui") || "").slice(0, 80);
   let r;
+  // reessayer : le socle injoignable ou en panne (Alix endormie met 20 à 60 s à se réveiller) ; la page réessaie seule
+  // (app/vues.js, chargerJournal). Une clé refusée ne se règle pas en attendant.
   try {
     r = await appeler(`${base}/site/${client}/journal?${new URLSearchParams({ jours, qui })}`, {
       headers: { authorization: `Bearer ${cle}` },
       redirect: "manual", // la clé ne suit jamais une redirection
     });
   } catch {
-    return json({ erreur: "Alix ne répond pas. Réessayez dans un instant." }, 502);
+    return json({ erreur: "Alix ne répond pas. Réessayez dans un instant.", reessayer: true }, 502);
   }
-  if (!r.ok) return json({ erreur: r.status === 401 ? "La clé du journal d'Alix est refusée (réglage de MEGGA)." : "Alix ne répond pas. Réessayez dans un instant." }, 502);
+  if (!r.ok) return json({ erreur: r.status === 401 ? "La clé du journal d'Alix est refusée (réglage de MEGGA)." : "Alix ne répond pas. Réessayez dans un instant.", reessayer: r.status >= 500 }, 502);
   const j = await r.json().catch(() => null);
   if (!j || !Array.isArray(j.personnes)) return json({ erreur: "Le journal d'Alix est illisible." }, 502);
   const texte = (v, n) => String(v ?? "").slice(0, n);
