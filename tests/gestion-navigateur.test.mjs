@@ -16,7 +16,8 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
-const { fauxD1, fauxGithub, fauxR2, fauxGemini, JPEG, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { BIEN_ESSAI, fauxD1, fauxGithub, fauxR2, fauxGemini, JPEG, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { prixAffiche } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-actions.mjs")));
 const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
 const { composer, lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
 
@@ -37,6 +38,35 @@ let socleEnPanne = false;
 // refusée), puis le journal, après `attente` ms.
 const journalAlix = { attente: 0, refus: [], appels: 0 };
 const conversationAlix = { attente: 600, panne: false, recus: [], reponse: "Vous avez 3 biens à Cologny, dont 2 villas et 1 appartement." };
+// Les gestes d'Alix (lot 2) : allumés, la porte simulée fait comme le noyau. « Baisse le prix … à N » prépare et demande
+// un oui ; « oui » écrit, pendant la requête, dans la gestion en Alix (clé, X-Gestion-Compte, x-alix-tour égal au tour
+// reçu), puis rend la réponse avec la carte du bien. Le fil qu'elle rend en GET garde ces messages, ids compris.
+const gestesAlix = { actif: false, bien: "", montant: 0, fil: [], n: 0, cle: "x".repeat(40) };
+async function alixEcrit(methode, chemin, tour, corps) {
+  const r = await courant.worker.fetch(new Request(HOTE + "/api/gestion" + chemin, {
+    method: methode, body: corps ? JSON.stringify(corps) : undefined,
+    headers: { authorization: "Bearer " + gestesAlix.cle, "x-gestion-compte": EMAIL, "content-type": "application/json", ...(tour ? { "x-alix-tour": tour } : {}) },
+  }), courant.env);
+  return { status: r.status, json: await r.json().catch(() => null) };
+}
+async function reponseDesGestes(recu) {
+  const quand = Math.floor(Date.now() / 1000);
+  const n = ++gestesAlix.n;
+  let rendu;
+  const baisse = /^Baisse le prix .* à ([\d\s’']+)$/.exec(recu.texte);
+  if (baisse) {
+    gestesAlix.montant = Number(baisse[1].replace(/\D/g, ""));
+    rendu = { reponse: `Je passe le prix à CHF ${gestesAlix.montant} ? Répondez oui pour confirmer.`, id: "g" + n, quand };
+  } else if (recu.texte === "oui" && gestesAlix.montant) {
+    const sha = (await alixEcrit("GET", "/resume", recu.tour)).json?.sha;
+    const fait = await alixEcrit("PUT", "/annonces/" + gestesAlix.bien, recu.tour, { sha, champs: { prix: { montant: gestesAlix.montant, devise: "CHF" } } });
+    if (fait.status !== 200) throw new Error("la baisse d'Alix n'est pas passée : " + JSON.stringify(fait.json));
+    gestesAlix.montant = 0;
+    rendu = { reponse: "C'est fait.", id: "g" + n, quand, cartes: [{ genre: "bien", ref: gestesAlix.bien }] };
+  } else rendu = { reponse: "Bien.", id: "g" + n, quand };
+  gestesAlix.fil.push({ id: "q" + n, de: "greg", texte: recu.texte, quand: quand - 1 }, { id: rendu.id, de: "alix", texte: rendu.reponse, quand });
+  return Response.json(rendu);
+}
 {
   const vrai = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -56,9 +86,10 @@ const conversationAlix = { attente: 600, panne: false, recus: [], reponse: "Vous
       if (!compte) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       if ((init?.method || "GET") === "GET") {
         const hier = Math.floor(Date.now() / 1000) - 86400;
-        return Response.json({ messages: [{ id: 1, de: "greg", texte: "Bonjour Alix", quand: hier }, { id: 2, de: "alix", texte: "Bonjour, je suis là.", quand: hier + 60 }], suite: null });
+        return Response.json({ messages: [{ id: 1, de: "greg", texte: "Bonjour Alix", quand: hier }, { id: 2, de: "alix", texte: "Bonjour, je suis là.", quand: hier + 60 }, ...(gestesAlix.actif ? gestesAlix.fil : [])], suite: null });
       }
       conversationAlix.recus.push({ ...JSON.parse(init.body), compte });
+      if (gestesAlix.actif) return reponseDesGestes(JSON.parse(init.body));
       await new Promise((ok) => setTimeout(ok, conversationAlix.attente));
       if (conversationAlix.panne) return Response.json({ erreur: "endormie" }, { status: 503 });
       return Response.json({ reponse: conversationAlix.reponse, id: 3, quand: Math.floor(Date.now() / 1000) });
@@ -2029,6 +2060,163 @@ try {
   } finally {
     R2.objets.delete(LISTE_PANNEAU);
     await page3.close();
+  }
+
+  // Alix en panneau, lot 2 (plan du 18.12.2026) : « Baisse le prix… », puis « oui » ; la carte montre le nouveau prix et
+  // l'ancien barré ; « Annuler » remet le prix, « Annulé » prend sa place ; la fiche du bien montre « Suivi ». À 1440×900
+  // puis 390×844 ; un refus 409 (le prix changé à la main entre-temps) ; un compte hors liste n'a ni bouton ni Suivi.
+  console.log("Alix en panneau : les gestes sur un bien");
+  await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: ["gregory-lyonnet"] }));
+  Object.assign(env, { GESTION_ALIX_CLE: gestesAlix.cle, GESTION_ALIX_COMPTES: EMAIL });
+  const villa = donnees().annonces.find((a) => a.slug === BIEN_ESSAI.slug);
+  Object.assign(gestesAlix, { actif: true, bien: villa.slug, montant: 0, fil: [], n: 0 });
+  const prixDepart = prixAffiche(villa.prix);
+  const prixDe = () => prixAffiche(donnees().annonces.find((a) => a.slug === villa.slug).prix);
+  const page4 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+  const erreurs4 = [];
+  page4.on("pageerror", (e) => erreurs4.push(e.message));
+  let annulations = 0, suivis = 0;
+  page4.on("request", (r) => { if (/\/alix\/actions\/a[0-9a-f]{12}\/annuler$/.test(r.url())) annulations++; if (r.url().includes("/alix/actions?bien=")) suivis++; });
+  const CAPT = process.env.CAPTURES;
+  // La réponse attendue est déjà dans le fil après le premier tour : on attend une bulle de plus, écrite jusqu'au bout.
+  const ecrire = async (texte, attendue) => {
+    const compte = () => page4.evaluate((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent === t).length, attendue);
+    const avant = await compte();
+    await page4.fill("#ax-champ", texte);
+    await page4.keyboard.press("Enter");
+    await page4.waitForFunction(([t, n]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent === t).length > n
+      && !document.querySelector(".ax-fil-in[aria-busy]") && !document.querySelector(".ax-ecrit"), [attendue, avant], { timeout: 15000 });
+  };
+  const auBout = (sel) => page4.locator(`.ax-msg.alix:last-of-type ${sel}`);
+  const lignesSuivi = () => page4.evaluate(() => [...document.querySelectorAll("#vue > .ax-suivi .ax-trace")].map((t) => ({
+    t: t.querySelector(".ax-trace-t").textContent.replace(/\u00a0/g, " "), q: t.querySelector(".ax-trace-q").textContent, alix: t.querySelector(".ax-trace-alix").getAttribute("aria-label") })));
+  try {
+    await page4.goto(ADRESSE + "/gestion/connexion");
+    await page4.fill('input[name="email"]', EMAIL);
+    await page4.fill('input[name="pass"]', MDP);
+    await Promise.all([page4.waitForURL(/\/gestion\/$/), page4.locator('#formulaire [type="submit"]').click()]);
+    await page4.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    const etoile = page4.getByRole("button", { name: "Alix", exact: true });
+    await etoile.waitFor({ timeout: 5000 });
+    await etoile.click();
+    await page4.locator(".ax-fil-in .ax-msg").nth(1).waitFor({ timeout: 3000 });
+
+    await ecrire("Baisse le prix de la villa d'essai à 2 500 000", "Je passe le prix à CHF 2500000 ? Répondez oui pour confirmer.");
+    cas("gestes : la demande de confirmation n'a ni carte ni « Annuler »", await page4.locator(".ax-carte, .ax-annuler").count() === 0 && prixDe() === prixDepart);
+    await ecrire("oui", "C'est fait.");
+    const carte = auBout(".ax-carte");
+    cas("gestes : le « oui » a écrit le prix en Alix, sous le tour de la requête", prixDe() === "CHF 2’500’000"
+      && /^[0-9a-f]{32}$/.test(conversationAlix.recus.at(-1)?.tour || ""));
+    cas("1440×900 : la carte montre le nouveau prix et l'ancien barré", await carte.count() === 1
+      && (await carte.locator(".ax-carte-t").textContent()) === villa.titre && (await carte.locator(".ax-carte-s").textContent()) === villa.localite
+      && (await carte.locator(".ax-carte-prix > span").textContent()) === "CHF 2’500’000" && (await carte.locator(".ax-carte-prix s").textContent()) === prixDepart
+      && await carte.locator(".ax-carte-photo img").count() === 1);
+    const annuler = auBout(".ax-annuler");
+    cas("1440×900 : « Annuler » sous la réponse, nommé avec le bien", await annuler.count() === 1 && (await annuler.textContent()) === "Annuler"
+      && await annuler.getAttribute("aria-label") === "Annuler, " + villa.titre);
+    cas("1440×900 : la carte en bleu glace", await carte.evaluate((c) => getComputedStyle(c).backgroundColor) === "rgb(227, 239, 255)");
+    if (CAPT) await page4.screenshot({ path: path.join(CAPT, "alix-prix-ordinateur.png") });
+
+    // La carte ouvre la fiche du bien, panneau ouvert ; le Suivi y est, avec la baisse.
+    await carte.click();
+    await page4.waitForFunction((slug) => S.vue === "fiche" && S.bien === slug, villa.slug);
+    await page4.locator("#vue > .ax-suivi .ax-trace").first().waitFor({ timeout: 5000 });
+    cas("1440×900 : la carte ouvre la fiche du bien, le panneau reste ouvert", await page4.getAttribute("#ax-bouton", "aria-expanded") === "true");
+    let suivi = await lignesSuivi();
+    cas("1440×900 : la fiche montre « Suivi », une ligne « Prix passé de … à … », l'étoile « Par Alix », la date",
+      (await page4.textContent("#vue > .ax-suivi h2")) === "Suivi" && suivi.length === 1 && suivi[0].t === `Prix passé de ${prixDepart} à CHF 2’500’000.`
+      && suivi[0].alix === "Par Alix" && /^Aujourd’hui, \d\d h \d\d$/.test(suivi[0].q.replace(/\u00a0/g, " ")));
+    await page4.waitForFunction(() => document.querySelector("#vue .f-prix")?.textContent === "CHF 2’500’000", null, { timeout: 5000 });
+    cas("1440×900 : la fiche relit le prix écrit par Alix", true);
+    cas("1440×900 : le Suivi entre les chiffres et la Présentation", await page4.evaluate(() => { const b = document.querySelector("#vue > .ax-suivi"); return (b.previousElementSibling.matches(".specs, .f-tete")) && b.nextElementSibling.matches(".f-corps"); }));
+
+    // « Annuler » : désactivé pendant l'envoi (un seul appel au double clic), puis « Annulé », le prix remis.
+    const envoi = await page4.evaluate(() => { const b = document.querySelector(".ax-msg.alix:last-of-type .ax-annuler"); b.click(); const d = document.querySelector(".ax-msg.alix:last-of-type .ax-annuler"); const desactive = !!d && d.disabled; d?.click(); return desactive; });
+    await auBout(".ax-annule").waitFor({ timeout: 5000 });
+    cas("1440×900 : « Annuler » désactivé pendant l'envoi, un seul appel", envoi && annulations === 1);
+    cas("1440×900 : « Annuler » remet le prix, « Annulé » s'affiche", prixDe() === prixDepart && (await auBout(".ax-annule").textContent()) === "Annulé"
+      && await auBout(".ax-annuler").count() === 0 && (await auBout(".ax-carte-prix > span").textContent()) === prixDepart && await auBout(".ax-carte-prix s").count() === 0);
+    cas("1440×900 : après le clic, le curseur est dans le champ", await page4.evaluate(() => document.activeElement.id === "ax-champ"));
+    await page4.waitForFunction(() => document.querySelectorAll("#vue > .ax-suivi .ax-trace").length === 2, null, { timeout: 5000 });
+    suivi = await lignesSuivi();
+    cas("1440×900 : le Suivi de la fiche ouverte se relit : deux lignes « Prix passé de … à … »",
+      suivi[0].t === `Prix passé de CHF 2’500’000 à ${prixDepart}.` && suivi[1].t === `Prix passé de ${prixDepart} à CHF 2’500’000.`);
+    await page4.waitForFunction((p) => document.querySelector("#vue .f-prix")?.textContent === p, prixDepart, { timeout: 5000 });
+    cas("1440×900 : la fiche relit le prix remis", true);
+    const avantRendu = suivis;
+    await page4.evaluate(() => rendreGarder());
+    await page4.waitForTimeout(100);
+    cas("1440×900 : la fiche redessinée garde le Suivi, sans le relire", await page4.locator("#vue > .ax-suivi .ax-trace").count() === 2 && suivis === avantRendu);
+    if (CAPT) {
+      await page4.locator("#vue > .ax-suivi").scrollIntoViewIfNeeded();
+      await page4.screenshot({ path: path.join(CAPT, "alix-suivi-ordinateur.png") });
+    }
+
+    // 390×844 : l'historique rattache les gestes aux anciens messages ; une nouvelle baisse, puis Annuler.
+    await page4.keyboard.press("Escape");
+    await page4.setViewportSize({ width: 390, height: 844 });
+    await page4.evaluate(() => A.aller("portefeuille"));
+    await page4.waitForTimeout(300);
+    await etoile.click();
+    await page4.waitForFunction(() => document.querySelectorAll(".ax-fil-in .ax-msg").length >= 6 && !document.querySelector(".ax-fil-in[aria-busy]"), null, { timeout: 5000 });
+    cas("390×844 : l'historique rattache la carte et « Annulé » à l'ancienne réponse", await page4.locator(".ax-msg.alix .ax-carte").count() === 1
+      && (await page4.locator(".ax-msg.alix .ax-annule").textContent()) === "Annulé" && await page4.locator(".ax-annuler").count() === 0);
+    await page4.click("#ax-champ");
+    await ecrire("Baisse le prix de la villa d'essai à 2 400 000", "Je passe le prix à CHF 2400000 ? Répondez oui pour confirmer.");
+    await ecrire("oui", "C'est fait.");
+    cas("390×844 : la carte montre le nouveau prix et l'ancien barré", (await auBout(".ax-carte-prix > span").textContent()) === "CHF 2’400’000"
+      && (await auBout(".ax-carte-prix s").textContent()) === prixDepart && await page4.locator(".ax-carte-prix s").count() === 1);
+    cas("390×844 : un seul « Annuler », sous la dernière réponse ; l'ancienne garde « Annulé »", await page4.locator(".ax-annuler").count() === 1
+      && await auBout(".ax-annuler").count() === 1 && await page4.locator(".ax-annule").count() === 1);
+    cas("390×844 : la carte tient dans le panneau", await auBout(".ax-carte").evaluate((c) => { const r = c.getBoundingClientRect(); return r.left >= 16 && r.right <= innerWidth - 16 && c.scrollWidth <= c.clientWidth + 1; }));
+    if (CAPT) await page4.screenshot({ path: path.join(CAPT, "alix-prix-telephone.png") });
+    await auBout(".ax-annuler").click();
+    await auBout(".ax-annule").waitFor({ timeout: 5000 });
+    cas("390×844 : « Annuler » remet le prix, « Annulé » s'affiche", prixDe() === prixDepart && await page4.locator(".ax-annule").count() === 2
+      && (await auBout(".ax-carte-prix > span").textContent()) === prixDepart && await page4.locator(".ax-carte-prix s").count() === 0);
+    await auBout(".ax-carte").click();
+    await page4.waitForFunction((slug) => S.vue === "fiche" && S.bien === slug, villa.slug);
+    await page4.waitForFunction(() => document.querySelectorAll("#vue > .ax-suivi .ax-trace").length === 4, null, { timeout: 5000 });
+    await page4.waitForTimeout(450);
+    suivi = await lignesSuivi();
+    cas("390×844 : la carte rabat le panneau et ouvre la fiche, qui montre « Suivi » et ses lignes « Prix passé de … à … »",
+      await page4.getAttribute("#ax-bouton", "aria-expanded") === "false" && suivi.every((l) => /^Prix passé de .+ à .+\.$/.test(l.t))
+      && suivi[0].t === `Prix passé de CHF 2’400’000 à ${prixDepart}.` && suivi[1].t === `Prix passé de ${prixDepart} à CHF 2’400’000.`);
+    cas("390×844 : le Suivi tient dans la largeur", await page4.evaluate(() => { const b = document.querySelector("#vue > .ax-suivi"); return b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth; }));
+    if (CAPT) {
+      await page4.locator("#vue > .ax-suivi").scrollIntoViewIfNeeded();
+      await page4.screenshot({ path: path.join(CAPT, "alix-suivi-telephone.png") });
+    }
+
+    // 409 : le prix changé à la main entre-temps ; le refus prend la place d'« Annuler ».
+    await page4.setViewportSize({ width: 1440, height: 900 });
+    await etoile.click();
+    await page4.waitForFunction(() => !document.querySelector(".ax-fil-in[aria-busy]") && document.querySelectorAll(".ax-msg.alix .ax-carte").length === 2, null, { timeout: 5000 });
+    await ecrire("Baisse le prix de la villa d'essai à 2 300 000", "Je passe le prix à CHF 2300000 ? Répondez oui pour confirmer.");
+    await ecrire("oui", "C'est fait.");
+    const main = await page4.evaluate(async (slug) => { await API.donnees(); return (await API.enregistrer(slug, { prix: { montant: 2200000, devise: "CHF" } })) && true; }, villa.slug);
+    await auBout(".ax-annuler").click();
+    await auBout(".ax-annule").waitFor({ timeout: 5000 });
+    cas("409 : le prix changé à la main, le refus s'affiche à la place d'« Annuler »", main && prixDe() === "CHF 2’200’000"
+      && (await auBout(".ax-annule").textContent()) === "Le prix a changé depuis. Rien n'est annulé." && await page4.locator(".ax-annuler").count() === 0);
+    cas("gestes : sans erreur dans la console", !erreurs4.length || (console.log(erreurs4.join("\n")), false));
+
+    // Un compte hors liste : ni bouton, ni Suivi sur la fiche du même bien.
+    await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: [] }));
+    await page4.reload();
+    await page4.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    const suivisAvant = suivis;
+    await page4.evaluate((slug) => A.ouvrir(slug), villa.slug);
+    await page4.waitForTimeout(800);
+    cas("hors liste : la fiche du bien n'a pas de « Suivi », et il n'y a pas de bouton Alix", await page4.evaluate(() => S.vue === "fiche")
+      && await page4.locator("#vue .ax-suivi").count() === 0 && await page4.locator("#ax-bouton").count() === 0 && suivis === suivisAvant
+      && !(await page4.textContent("#vue")).includes("Suivi"));
+  } finally {
+    R2.objets.delete(LISTE_PANNEAU);
+    gestesAlix.actif = false;
+    delete env.GESTION_ALIX_CLE;
+    delete env.GESTION_ALIX_COMPTES;
+    await page4.close();
   }
 } catch (e) {
   echecs.push("parcours interrompu : " + e.message.split("\n")[0]);
