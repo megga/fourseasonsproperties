@@ -19,7 +19,7 @@ const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash, signer, DUREE_SESSION, DUREE_SANS_FIN } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { biensPour, criteresDe, CLE_CLIENTS } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
-const { chiffresPrix, detailNombre } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
+const { chiffresPrix, detailNombre, ecartBien } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
 const { fauxD1, fauxGithub, fauxR2, donneesDeTest, texteFige } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 const { ecartsFiche } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
 
@@ -278,7 +278,10 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
   cas("une autre devise, non", biensPour(z, c({ budgetMax: prix, devise: "EUR" })).length === 0);
   cas("une autre commune, non ; une zone dans le nom, oui", biensPour(z, c({ communes: ["Zermatt"] })).length === 0
     && biensPour(z, c({ communes: [cible.localite.slice(0, 5)] })).length === 1);
-  cas("une chambre de moins passe, deux non", biensPour(z, c({ chambres: detailNombre(cible, "Chambres") + 1 })).length === 1 && biensPour(z, c({ chambres: detailNombre(cible, "Chambres") + 2 })).length === 0);
+  // Match et les biens d'une recherche : pas une chambre de moins (Greg, 18.12.2026) ; la vitrine en tolère toujours une.
+  const ch = detailNombre(cible, "Chambres");
+  cas("les chambres demandées passent, une de moins non", biensPour(z, c({ chambres: ch })).length === 1 && biensPour(z, c({ chambres: ch + 1 })).length === 0);
+  cas("la vitrine garde sa marge d'une chambre", ecartBien(cible, { chambres: ch + 1 }) != null && ecartBien(cible, { chambres: ch + 2 }) == null);
   cas("location ne trouve pas une vente", biensPour(z, c({ transaction: "location" })).length === 0);
   cas("les masqués n'en sont jamais", biensPour({ annonces: [], masquees: [cible] }, c({})).length === 0);
 
