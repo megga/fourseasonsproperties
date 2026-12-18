@@ -14,7 +14,8 @@
 //                             conclue ni suspendue. « Relancé ? » : oui (dernier contact au jour, relance vidée), plus-tard
 //                             (relance au lendemain), écrits par PUT /clients/recherches/<id>. `ref` : la recherche.
 //   appel     d-<empreinte>   une demande du site (R2, demandes/<jour>/…) des 14 derniers jours. « Visite fixée ? » : oui
-//                             (fermée), plus-tard (gardée avec `reportee: true` et `rappel: "9 h"` jusqu'au lendemain à
+//                             (fermée), plus-tard (gardée avec `reportee: true`, `rappel: "9 h"` et `jour` (« demain », ou « aujourdhui »
+//                             une fois minuit passé) jusqu'au lendemain à
 //                             l'heure des rappels du client, puis ligne ordinaire).
 //   visiteur  v-<empreinte>   une personne du journal d'Alix (7 jours), rôle visiteur, dont le numéro n'est dans aucune
 //                             recherche ni aucun partenaire visibles. ajoute {nom} : une recherche {client: {nom,
@@ -187,7 +188,9 @@ async function etat(ctx, id) {
   const t = (await ctx.traitees()).get(id);
   if (!t) return { visible: true };
   if (t.jusqua === null) return { visible: false };
-  return t.jusqua > Date.now() ? { visible: true, reportee: true, a: heureGeneve(t.jusqua) } : { visible: true };
+  if (t.jusqua <= Date.now()) return { visible: true };
+  // Reporté avant minuit et lu après : le rappel est le jour même.
+  return { visible: true, reportee: true, a: heureGeneve(t.jusqua), jour: jourDe(t.jusqua) === jourGeneve(0) ? "aujourdhui" : "demain" };
 }
 
 async function relances(ctx) {
@@ -224,7 +227,7 @@ async function appels(ctx) {
     const annonce = slug ? trouverAnnonce(await ctx.donnees(), slugActuel(slug)).annonce : null;
     lignes.push({
       id, genre: "appel", personne: personne(d.nom, d.telephone), bien: bienVu(annonce), question: "Visite fixée ?",
-      gestes: GESTES.appel, depuis: recue, ...(e.reportee ? { reportee: true, rappel: e.a } : {}),
+      gestes: GESTES.appel, depuis: recue, ...(e.reportee ? { reportee: true, rappel: e.a, jour: e.jour } : {}),
     });
   }
   return lignes.sort((a, b) => a.depuis - b.depuis);

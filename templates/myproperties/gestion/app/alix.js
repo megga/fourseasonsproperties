@@ -27,7 +27,7 @@
     annuler: "Annuler", annule: "Annulé", suivi: "Suivi", parAlix: "Par Alix", jusqua: "Jusqu’à", auLieuDe: "au lieu de",
     // « À traiter » (lot 3) : les libellés de la note « textes » de la maquette, au mot près.
     aTraiter: "À traiter", voirLes: "Voir les ", voirMoins: "Voir moins", relancer: "À relancer aujourd’hui", attendAppel: "Attend un appel",
-    rappelDemain: "Attend un appel, rappel demain à ", sansNom: "Visiteur sans nom, ", aRapprocher: " à rapprocher", match: "Match",
+    rappelDemain: "Attend un appel, rappel demain à ", rappelAujourdhui: "Attend un appel, rappel aujourd’hui à ", sansNom: "Visiteur sans nom, ", aRapprocher: " à rapprocher", match: "Match",
     brouillon: "Fiche PDF en brouillon", rappel: "Rappel", appeler: "Appeler", whatsapp: "WhatsApp", contact: "Contact", fichePdf: "Fiche PDF",
     conversation: "Conversation", ajouter: "Ajouter aux contacts", nom: "Nom", nomVisiteur: "Nom du visiteur", enregistrer: "Enregistrer",
     nomManquant: "Nom manquant", terminee: "Terminée", fait: "Fait", faitDe: "Fait\u00a0: ", oui: "Oui", plusTard: "Plus tard",
@@ -197,7 +197,8 @@
   }
   // En sable et lu « Alix, nouveau message » : une réponse non lue, ou une ligne « À traiter » ; jamais de nombre.
   function majBouton() {
-    const sable = (E.nonLu || B.total > 0) && !E.ouvert;
+    // Match a presque toujours des biens : il reste dans la liste, sans colorer le bouton (Julien, 18.12.2026).
+    const sable = (E.nonLu || B.lignes.some((l) => l.genre !== "match")) && !E.ouvert;
     D.bouton.classList.toggle("ax-nonlu", sable);
     D.bouton.setAttribute("aria-label", sable ? T.nonLu : T.alix);
   }
@@ -576,7 +577,7 @@
     const p = l.personne || {}, qui = p.nom || p.telephone || "";
     switch (l.genre) {
       case "relance": return { ini: p.initiales || initiales(qui), nom: qui, quoi: T.relancer, ouvrable: true };
-      case "appel": return { ini: p.initiales || initiales(qui), nom: qui, quoi: l.reportee && l.rappel ? T.rappelDemain + l.rappel : T.attendAppel, ouvrable: true };
+      case "appel": return { ini: p.initiales || initiales(qui), nom: qui, quoi: l.reportee && l.rappel ? (l.jour === "aujourdhui" ? T.rappelAujourdhui : T.rappelDemain) + l.rappel : T.attendAppel, ouvrable: true };
       case "visiteur": { const n = Math.max(1, Number(l.messages) || 0); return { ic: IC.msg, nom: p.telephone || qui, quoi: T.sansNom + nombreDe(n, "message", "messages").replace("\u00a0", " "), ouvrable: true }; }
       case "match": return { ic: IC.lien, nom: nombreDe(Number(l.nombre) || 0, "bien", "biens").replace("\u00a0", " ") + T.aRapprocher, quoi: T.match, va: true };
       case "brouillon": return { ic: IC.doc, nom: (l.bien && l.bien.titre) || "", quoi: T.brouillon, ouvrable: true };

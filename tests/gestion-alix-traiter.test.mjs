@@ -231,7 +231,11 @@ console.log("\nDemandes du site");
   const rangee = db.sqlite.prepare("SELECT * FROM alix_traites WHERE compte = ? AND ligne = ?").get(JULIEN, b.id);
   cas("demande_plus_tard : la ligne reste, reportee: true, sans phrase dans le fil (trace: null)", tard.status === 200 && ligneDe(tard, b.id)?.reportee === true && tard.json.trace === null && traces().length === 0);
   cas("…reportée à demain 9 h, heure de Genève, sans heure donnée par le socle", rangee?.geste === "plus-tard" && aGeneve(rangee.jusqua) === `${jour(1)}, 09:00`, rangee && aGeneve(rangee.jusqua));
-  cas("…la ligne dit « 9 h »", ligneDe(tard, b.id)?.rappel === "9 h", JSON.stringify(ligneDe(tard, b.id)));
+  cas("…la ligne dit « 9 h », demain", ligneDe(tard, b.id)?.rappel === "9 h" && ligneDe(tard, b.id)?.jour === "demain", JSON.stringify(ligneDe(tard, b.id)));
+  // Minuit passé, le rappel est le jour même : « aujourd’hui ».
+  db.sqlite.prepare("UPDATE alix_traites SET jusqua = ? WHERE compte = ? AND ligne = ?").run(Date.now() + 60_000, JULIEN, b.id);
+  const apresMinuit = ligneDe(await aTraiter(), b.id);
+  cas("…minuit passé : jour « aujourdhui »", apresMinuit?.reportee === true && apresMinuit.jour === "aujourdhui", JSON.stringify(apresMinuit));
   porte.heure = "10:30";
   await geste(b.id, { geste: "plus-tard" });
   const dixH = db.sqlite.prepare("SELECT * FROM alix_traites WHERE compte = ? AND ligne = ?").get(JULIEN, b.id);

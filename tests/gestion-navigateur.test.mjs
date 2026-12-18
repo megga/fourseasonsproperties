@@ -2504,6 +2504,16 @@ try {
       await page5.waitForTimeout(500);
       cas(`${taille} : « Plus tard » : la ligne reste, « Attend un appel, rappel demain à 9 h », rien dans le fil`, reportee && await nombre() === "5"
         && await appel2.locator(".ax-tache-zone").count() === 0 && await bullesAlix() === avantTard);
+      // Minuit passé, le rappel tombe le jour même : « rappel aujourd’hui à … ». Puis l'heure d'origine revient.
+      const report = D1.sqlite.prepare("SELECT ligne, jusqua FROM alix_traites WHERE geste = 'plus-tard' AND jusqua > ?").all(Date.now());
+      const bientot = Date.now() + 120_000;
+      D1.sqlite.prepare("UPDATE alix_traites SET jusqua = ? WHERE geste = 'plus-tard' AND jusqua > ?").run(bientot, Date.now());
+      await rouvrir(5);
+      const aujourdhui = await page5.waitForFunction((n) => [...document.querySelectorAll(".ax-taches .ax-tache")].some((t) => t.textContent.includes(n)
+        && /^Attend un appel, rappel aujourd’hui à \d{1,2} h( \d{2})?$/.test(t.querySelector(".ax-tache-quoi").textContent)), appelTard, { timeout: 8000 }).then(() => true, () => false);
+      cas(`${taille} : minuit passé, « Attend un appel, rappel aujourd’hui à … »`, aujourdhui);
+      for (const r of report) D1.sqlite.prepare("UPDATE alix_traites SET jusqua = ? WHERE ligne = ?").run(r.jusqua, r.ligne);
+      await rouvrir(5);
 
       // Le visiteur sans nom : « Ajouter aux contacts », « Nom manquant » sur un nom vide, puis le nom.
       const vis = tache(/^Visiteur sans nom/);
@@ -2556,8 +2566,13 @@ try {
         && await bouton.getAttribute("aria-expanded") === (largeur === 1440 ? "true" : "false"));
       if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-match-${largeur}.png`) });
 
-      // Ce qui reste (l'appel reporté, Match) part pour la taille suivante.
+      // Ce qui reste (l'appel reporté, Match) part pour la taille suivante. Match seul reste dans la liste, sans sable.
       for (const cle of demandesPosees.splice(0)) R2.objets.delete(cle);
+      const matchSeul = await rouvrir(1);
+      if (await bouton.getAttribute("aria-expanded") === "true") await bouton.click();
+      await page5.waitForTimeout(300);
+      cas(`${taille} : Match seul : « À traiter 1 », panneau fermé, le bouton reste « Alix », sans sable`, matchSeul
+        && await page5.evaluate(() => { const b = document.getElementById("ax-bouton"); return !b.classList.contains("ax-nonlu") && b.getAttribute("aria-label") === "Alix"; }));
       traceAlix.journal = []; traceAlix.rappels = [];
       await suspendreContacts();
       void rechMatch;
