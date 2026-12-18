@@ -33,10 +33,20 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 // que la gestion lui a demandé. La composition elle-même est testée dans megga-agents.
 const pdfsComposes = [];
 let socleEnPanne = false;
+// Le journal d'Alix (gestion/alix.mjs) : la porte rend d'abord les statuts de `refus` (503 : Alix endormie, 401 : la clé
+// refusée), puis le journal, après `attente` ms.
+const journalAlix = { attente: 0, refus: [], appels: 0 };
 {
   const vrai = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
+    if (String(url).includes("/journal?")) {
+      journalAlix.appels++;
+      const statut = journalAlix.refus.shift();
+      if (statut) return Response.json({ erreur: "refus" }, { status: statut });
+      await new Promise((ok) => setTimeout(ok, journalAlix.attente));
+      return Response.json({ periode: "", total: 1, personnes: [{ personne: "+41790000031", nom: "Marion", role: "visiteur", dernier: 1794860000, messages: 2, extraits: [] }] });
+    }
     pdfsComposes.push(Object.fromEntries(new URL(String(url)).searchParams));
     if (socleEnPanne) return new Response("boum", { status: 502 });
     return new Response("%PDF-1.7\n" + "%".repeat(30000), { headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="fiche.pdf"' } });
@@ -1277,6 +1287,52 @@ try {
   await page.click('.menu-deroulant .sugg[data-valeur="0.9"]');
   await toast("Alix l’applique");
   cas("un paramètre d'Alix s'enregistre", lireR2("acces/alix-reglages.json"));
+  // L'Activité (17.12.2026) : Alix endormie met 20 à 60 s à se réveiller ; la porte tient la requête ou répond 503.
+  journalAlix.attente = 1500;
+  await page.click('#nav [data-a="aller"][data-v="alix"]');
+  const enAttente = () => page.evaluate(() => !!document.querySelector("#vue .vide .fp-roue") && document.querySelector("#vue .vide").textContent.trim() === ""
+    && !document.querySelector("#vue .rech-item"));
+  cas("Activité, journal lent : la roue, sans texte", await enAttente());
+  await page.waitForSelector("#vue .rech-item", { timeout: 8000 });
+  cas("…puis la liste, sans la roue", (await page.textContent("#vue .rech-nom")).trim() === "Marion" && await page.locator("#vue .fp-roue").count() === 0);
+  Object.assign(journalAlix, { attente: 0, refus: [503], appels: 0 });
+  await page.click('[data-a="alix"][data-v="sept"]');
+  await page.waitForTimeout(1500);
+  cas("Alix endormie : la roue reste, sans erreur", journalAlix.appels === 1 && await enAttente());
+  await page.waitForSelector("#vue .rech-item", { timeout: 9000 });
+  cas("…un nouvel essai seul, puis la liste", journalAlix.appels === 2 && (await page.textContent("#vue .rech-nom")).trim() === "Marion");
+  Object.assign(journalAlix, { refus: [401, 401], appels: 0 });
+  await page.click('[data-a="alix"][data-v="trente"]');
+  await page.waitForSelector("#vue .vide:not(:has(.fp-roue))", { timeout: 3000 });
+  cas("la clé refusée : l'erreur tout de suite, sans nouvel essai", journalAlix.appels === 1 && (await page.textContent("#vue .vide")).trim() === "La clé du journal d'Alix est refusée (réglage de MEGGA).");
+  await page.click('[data-a="alix"][data-v="trente"]');
+  await page.waitForSelector("#vue .vide:not(:has(.fp-roue))", { timeout: 3000 });
+  cas("…la même période recliquée relit le journal", journalAlix.appels === 2);
+  await page.click('#nav [data-a="aller"][data-v="parametres"]');
+  await page.click('#nav [data-a="aller"][data-v="alix"]');
+  await page.waitForSelector("#vue .rech-item", { timeout: 3000 });
+  cas("…revenir sur la page aussi", journalAlix.appels === 3);
+  const compteCache = () => page.evaluate(() => getComputedStyle(document.querySelector("#vue .compte")).visibility === "hidden");
+  Object.assign(journalAlix, { refus: [401, 401], appels: 0 });
+  await page.click('[data-a="alix"][data-v="jour"]');
+  await page.waitForSelector("#vue .vide:not(:has(.fp-roue))", { timeout: 3000 });
+  cas("en erreur, le nombre reste caché (aucun « 0 personne »)", await compteCache());
+  await page.click('#nav [data-a="aller"][data-v="alix"]');
+  await page.waitForSelector("#vue .vide:not(:has(.fp-roue))", { timeout: 3000 });
+  cas("…« Activité » recliqué dans le menu relit le journal", journalAlix.appels === 2);
+  // Une réponse tardive, la page quittée : la page où l'on est n'est pas redessinée (une saisie en cours y reste).
+  Object.assign(journalAlix, { attente: 2500, refus: [], appels: 0 });
+  await page.click('[data-a="alix"][data-v="sept"]');
+  cas("pendant l'attente, le nombre est caché à sa place", await compteCache() && await enAttente());
+  await page.click('#nav [data-a="aller"][data-v="parametres"]');
+  await page.evaluate(() => { document.querySelector("#vue").firstElementChild.dataset.temoin = "1"; });
+  await page.waitForTimeout(3000);
+  cas("…la réponse arrivée sur une autre page ne la redessine pas", journalAlix.appels === 1
+    && await page.evaluate(() => document.querySelector("#vue").firstElementChild.dataset.temoin === "1"));
+  await page.click('#nav [data-a="aller"][data-v="alix"]');
+  await page.waitForSelector("#vue .rech-item", { timeout: 3000 });
+  cas("…et la liste est là au retour, sans nouvel appel", journalAlix.appels === 1 && !await compteCache());
+  journalAlix.attente = 0;
 
   // Les accès nominatifs (Greg, 06.12.2026), sur ordinateur : la finition de la page Accès.
   console.log("Les accès aux sites");

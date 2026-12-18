@@ -4,10 +4,9 @@ name: Déployer les sites des clients
 # reçoit le dossier que prépare scripts/preparer-site.mjs, sans Python : le worker fabrique l'accueil, les fiches
 # et le plan du site depuis D1 (RENDU=d1).
 #
-# Lancement à la main seulement (Actions → ce workflow → Run workflow) jusqu'à la bascule (décision 12.7) : les trois
-# anciens workflows (deploy-myproperties.yml, deploy-marbella.yml, deploy-dubai.yml) servent encore la production, en
-# RENDU=statique. La tâche 16 ajoute le déclencheur push, sur templates/**, clients/** et scripts/**, jamais sur
-# config/** (les enregistrements de la gestion vont dans D1).
+# Lancé à chaque push sur main qui touche templates/**, clients/**, scripts/** ou tests/**, jamais sur config/** : les
+# enregistrements de la gestion vont dans D1 (tâche 16, étape 7, qui retire les trois anciens workflows). Aussi à la
+# main (Actions → ce workflow → Run workflow), pour un client ou un site.
 #
 # Les essais tournent une fois, Python compris (la garde du rendu compare au rendu Python) ; les jobs de
 # déploiement en dépendent et n'installent pas Python (décision 12.8).
@@ -22,6 +21,14 @@ name: Déployer les sites des clients
 # Secrets de dépôt requis : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "templates/**"
+      - "clients/**"
+      - "scripts/**"
+      # Les essais jouent avant le déploiement : un test corrigé seul doit relancer le site (06.12.2026).
+      - "tests/**"
   workflow_dispatch:
     inputs:
       client:
@@ -36,8 +43,9 @@ on:
 permissions:
   contents: read
 
+# Un groupe par branche : un lancement à la main ailleurs ne remplace pas un passage de main en attente.
 concurrency:
-  group: deploy-client
+  group: deploy-client-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

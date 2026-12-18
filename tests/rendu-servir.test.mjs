@@ -185,6 +185,9 @@ cas("l'accueil anglais, identique à pageAccueil", (await (await servir("/en/"))
 const plan = await servir("/sitemap.xml");
 cas("/sitemap.xml : du XML, identique à planDuSite", plan.headers.get("content-type") === "application/xml; charset=utf-8"
   && (await plan.text()) === attendus(GENEVE).plan());
+cas("la fiche, l'accueil et le plan portent les en-têtes que Pages posait sur les fichiers, sans Access-Control-Allow-Origin",
+  [r1, accueil, plan].every((r) => r.headers.get("x-content-type-options") === "nosniff"
+    && r.headers.get("referrer-policy") === "strict-origin-when-cross-origin" && !r.headers.has("access-control-allow-origin")));
 cas("ni la grille ni le plan ne lisent donnee", vues.length > 0 && !vues.some((q) => /\bdonnee\b/.test(q)));
 cas("les rangs d'ajout : une lecture légère, tous sites confondus",
   vues.some((q) => /json_extract\(resume, '\$\.ajoutee'\)/.test(q) && !/site = /.test(q)));

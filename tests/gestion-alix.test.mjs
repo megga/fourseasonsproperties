@@ -40,9 +40,14 @@ cas("un client sans champ ni réglage n'envoie rien au socle", reglageDuSocle(EN
 cas("sans réglage : 503, rien n'est appelé", (await alixRoute(req(), {}, "/alix/journal", ADMIN, socle())).status === 503 && appels.length === 2);
 cas("une adresse non https : refusée", (await alixRoute(req(), { ...ENV, SOCLE_URL: "http://porte" }, "/alix/journal", ADMIN, socle())).status === 503);
 const refuse = await alixRoute(req(), ENV, "/alix/journal", ADMIN, socle(401, { erreur: "clé refusée" }));
-cas("la clé refusée par le socle : 502, dit simplement", refuse.status === 502 && /clé du journal/.test((await refuse.json()).erreur));
+const refuseJ = await refuse.json();
+cas("la clé refusée par le socle : 502, dit simplement, sans nouvel essai", refuse.status === 502 && /clé du journal/.test(refuseJ.erreur) && !refuseJ.reessayer);
 const panne = await alixRoute(req(), ENV, "/alix/journal", ADMIN, async () => { throw new Error("réseau"); });
-cas("le socle injoignable : 502", panne.status === 502);
+cas("le socle injoignable : 502, la page réessaie", panne.status === 502 && (await panne.json()).reessayer === true);
+// Alix endormie : le socle répond 503 « agent injoignable » le temps de la réveiller.
+const endormie = await alixRoute(req(), ENV, "/alix/journal", ADMIN, socle(503, { erreur: "agent injoignable" }));
+const endormieJ = await endormie.json();
+cas("le socle en panne (5xx) : 502, la page réessaie", endormie.status === 502 && endormieJ.reessayer === true && endormieJ.erreur === "Alix ne répond pas. Réessayez dans un instant.");
 cas("POST : introuvable", (await alixRoute(new Request("https://g/api/gestion/alix/journal", { method: "POST" }), ENV, "/alix/journal", ADMIN, socle())).status === 404);
 
 // Un bien entré en ligne : au socle s'il est réglé, sinon à l'ancien Worker (liaison ALIX).

@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.14.3",
+    date: "18 décembre 2026",
+    changements: [
+      ["Amélioration", "Un enregistrement fait dans la gestion paraît sur les sites en quelques secondes."],
+    ],
+  },
+  {
     numero: "V2.14.2",
     date: "17 décembre 2026",
     changements: [
