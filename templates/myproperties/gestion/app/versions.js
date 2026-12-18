@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.14.4",
+    date: "18 décembre 2026",
+    changements: [
+      ["Fix", "Le nombre à côté de Match comptait seulement les correspondances pas encore ouvertes : 1 dans le menu pour 13 biens dans la liste. Il compte maintenant les biens qui attendent encore votre Valider ou votre Écarter, comme la liste. Le point bleu signale toujours ce qui est nouveau."],
+    ],
+  },
+  {
     numero: "V2.14.3",
     date: "18 décembre 2026",
     changements: [
