@@ -409,7 +409,7 @@ function rendreApercu(nouveau) {
   const v = $("#voile");
   v.innerHTML = `<div class="apercu-plein" role="dialog" aria-modal="true" aria-labelledby="ap-titre">
     <div class="ap-tete"><div class="ap-nom"><h2 id="ap-titre">${esc(titre)}</h2>${n > 1 ? `<span class="ap-pos num">${A_.i + 1} / ${n}</span>` : ""}</div>
-      <div class="ap-actions"><button type="button" class="ap-lien" data-a="ap-renommer" aria-expanded="${A_.renommer}">Renommer</button>${actions}<button type="button" class="ap-lien ap-rouge" ${retirer}>Retirer</button><a class="btn ap-telecharger" href="${telecharger}" download>Télécharger ↓</a></div><button type="button" class="ap-fermer" data-a="fermer" aria-label="Fermer">×</button></div>
+      <div class="ap-actions"><button type="button" class="ap-lien" data-a="ap-renommer" aria-expanded="${A_.renommer}">Renommer</button>${actions}<button type="button" class="ap-lien ap-rouge" ${retirer}>Retirer</button><a class="btn ap-telecharger" href="${telecharger}" download>${allume("apparence") ? "Télécharger" : "Télécharger ↓"}</a></div><button type="button" class="ap-fermer" data-a="fermer" aria-label="Fermer">×</button></div>
     ${renommer}<div class="ap-corps">${media}${fleches}</div></div>`;
   v.hidden = false;
   if (nouveau) anim(v, { opacity: [0, 1] }, { duration: 0.18, ease: "easeOut" });

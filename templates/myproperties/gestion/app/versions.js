@@ -6,6 +6,17 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.15.0",
+    date: "19 décembre 2026",
+    changements: [
+      ["Nouveauté", "Le mode sombre, en gris Graphite, et cinq couleurs au choix : Bleu, Bordeaux, Sapin, Bronze et Prune. Ils se choisissent dans Réglages, en bas à gauche, sous Apparence. Le choix reste sur l'appareil."],
+      ["Nouveauté", "Une fenêtre Nouveautés s'ouvre une fois à la connexion, avec « Essayer » pour passer en sombre."],
+      ["Amélioration", "Réglages est rangé sur une colonne : l'Apparence en tête, puis Genève, Dubaï, Marbella et le cadenas, chacun dépliable. Le mot de passe se copie d'un clic dans son champ."],
+      ["Amélioration", "Les paramètres d'Alix sont regroupés par blocs. Ce qu'elle fait seule tient dans une grille, et Les partenaires, Le suivi, Ses réponses et Sa mémoire sont plus clairs."],
+      ["Amélioration", "Les boutons « Télécharger », « PDF » et « Voir sur le site » n'ont plus de flèche."],
+    ],
+  },
+  {
     numero: "V2.14.6",
     date: "18 décembre 2026",
     changements: [

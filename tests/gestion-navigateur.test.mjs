@@ -124,7 +124,9 @@ const env = {
       if (p.endsWith("/")) p += "index.html";
       const f = path.join(SITE, p);
       if (!f.startsWith(SITE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return new Response("absent", { status: 404 });
-      return new Response(fs.readFileSync(f), { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream" } });
+      // index.html tel que le déploiement l'écrit pour Four Seasons (scripts/site-config.mjs) : sans les modules qu'elle n'a pas.
+      const corps = p === "/gestion/index.html" ? indexAvecModules(fs.readFileSync(f, "utf8"), lireClient("fourseasons").modules) : fs.readFileSync(f);
+      return new Response(corps, { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream" } });
     },
   },
 };
@@ -168,9 +170,15 @@ function mesure(nom, ok) {
 const donnees = () => gh.donnees();
 const lireR2 = (cle) => R2.objets.has(cle);
 
+// L'annonce des Nouveautés s'ouvre une fois par appareil pour un admin (module apparence, allumé en V2.15.0) : ces
+// parcours testent autre chose, on la marque vue d'avance. gestion-apparence-navigateur teste l'annonce elle-même.
+const nvVueDAvance = () => { try { localStorage.setItem("fsp-nouveautes-vues", "1"); } catch (e) {} };
 let navigateur;
 try {
   navigateur = await chromium.launch();
+  const ouvrirPage = navigateur.newPage.bind(navigateur), ouvrirContexte = navigateur.newContext.bind(navigateur);
+  navigateur.newPage = async (o) => { const p = await ouvrirPage(o); await p.addInitScript(nvVueDAvance); return p; };
+  navigateur.newContext = async (o) => { const c = await ouvrirContexte(o); await c.addInitScript(nvVueDAvance); return c; };
 } catch (e) {
   console.error("Chromium introuvable : npx playwright install chromium\n" + String(e.message).split("\n")[0]);
   serveur.close();

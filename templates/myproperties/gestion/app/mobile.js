@@ -8,7 +8,8 @@ Object.assign(A, {
     corps: `${allume("match") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="match">Match${nbATraiterMatch() ? `<sup class="num">${nbATraiterMatch()}</sup>` : ""}</button>` : ""}
       ${allume("notes") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="notes">Notes${nombreNotes() !== "" ? `<sup class="num">${nombreNotes()}</sup>` : ""}</button>` : ""}
       ${allume("fiche-pdf") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="fiches">Fiches PDF</button>` : ""}
-      ${REGLAGES.admin ? `${allume("sites") ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages des sites</button>` : ""}
+      ${allume("apparence") ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages</button>` : ""}
+      ${REGLAGES.admin ? `${allume("sites") && !allume("apparence") ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages des sites</button>` : ""}
       ${allume("alix") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="parametres">Paramètres d’Alix</button>` : ""}
       ${allume("sites") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="acces">Accès aux sites</button>` : ""}` : ""}
       ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" class="ligne-plus c4" data-a="plus-statut" data-v="${k}">${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}

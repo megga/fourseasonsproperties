@@ -12,13 +12,35 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Login - Four Seasons Properties</title>
 <link rel="stylesheet" href="/gestion/polices/polices.css">
+<script>/* L'Apparence : le mode choisi dans la gestion sur cet appareil (localStorage fsp-apparence), posé avant le premier rendu. */try{(function(){var v=localStorage.getItem("fsp-apparence"),k=document.cookie.match(/(?:^|; )fsp-apparence=([^;]*)/);if(v===null&&k)v=decodeURIComponent(k[1]);var c=JSON.parse(v||"null");if(!c||typeof c!=="object")return;var m=c.mode==="appareil"?(matchMedia("(prefers-color-scheme: dark)").matches?"sombre":"clair"):c.mode==="sombre"?"sombre":"clair",h=document.documentElement;h.setAttribute("data-mode",m);h.setAttribute("data-teinte",["bleu","bordeaux","sapin","bronze","prune"].indexOf(c.teinte)>=0?c.teinte:"bleu");if(m==="sombre")document.querySelector('meta[name="theme-color"]').setAttribute("content","#1b1d20")})()}catch(e){}</script>
 <style>
-  :root { --encre: #0c1836; --papier: #ffffff; --trait: #e2ddd5; --doux: #8d8d9b; --alerte: #a3261b; }
+  :root {
+    --encre: #0c1836; --papier: #ffffff; --trait: #e2ddd5; --doux: #8d8d9b; --alerte: #a3261b;
+    --cx-fond: #eef3fb; --btn: #0c1836; --btn-encre: #ffffff; --btn-attente: #3a4560; --alerte-plein: #a3261b; --roue: rgba(255, 255, 255, .3);
+    --ombre-rgb: 12, 24, 54; --cx-champ: #f3f5f9; --cx-champ-erreur: #fbeceb; --doux-tel: #626273; --rail: #0c1836;
+  }
+  /* L'Apparence (module apparence) : en sombre si la gestion l'est sur cet appareil (même clé, posée par le script
+     ci-dessous). Sans choix enregistré, rien ne change. Planche 46 de la maquette du 18.12.2026. */
+  html[data-mode="sombre"] {
+    color-scheme: dark;
+    --encre: #ecedef; --papier: #232528; --trait: #33363a; --doux: #a0a3aa; --alerte: #ff6b6f;
+    --cx-fond: #1b1d20; --btn: var(--a-plein, #3366cc); --btn-attente: color-mix(in srgb, var(--a-plein, #3366cc) 70%, #1b1d20); --alerte-plein: #b0404f;
+    --ombre-rgb: 0, 0, 0; --cx-champ: #2a2c30; --cx-champ-erreur: #3a1e21; --doux-tel: #a0a3aa; --rail: #1b1d20;
+  }
+  html[data-teinte="bleu"] { --a-plein: #3366cc; } html[data-teinte="bordeaux"] { --a-plein: #b0404f; } html[data-teinte="sapin"] { --a-plein: #2f7560; }
+  html[data-teinte="bronze"] { --a-plein: #8f672e; } html[data-teinte="prune"] { --a-plein: #8a5d93; }
+  html[data-mode="sombre"] .fond i { --c: rgba(51, 102, 204, .15); } /* sept bulles qui se croisent : .15 rend la densité des trois de la planche 46 */
+  html[data-mode="sombre"] main img { content: url("/images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg"); }
+  html[data-mode="sombre"] input { background: var(--cx-champ); border-color: var(--cx-champ); }
+  @media (max-width: 760px) {
+    html[data-mode="sombre"] { --papier: #1b1d20; }
+    html[data-mode="sombre"] .champ input { background: transparent; }
+  }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; }
   body {
     min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
-    background: #eef3fb; color: var(--encre); overflow-x: hidden;
+    background: var(--cx-fond); color: var(--encre); overflow-x: hidden;
     font-family: 'FSP Poppins', system-ui, sans-serif; -webkit-font-smoothing: antialiased;
   }
   /* Un bokeh plutôt qu'un aplat bleu (Julien, 12.11.2026) : des lumières
@@ -61,7 +83,7 @@
   main {
     position: relative; z-index: 1; width: 100%; max-width: 400px; background: var(--papier);
     border-radius: 16px; padding: 40px 32px;
-    box-shadow: 0 1px 0 rgba(12, 24, 54, .04), 0 32px 64px -28px rgba(12, 24, 54, .35);
+    box-shadow: 0 1px 0 rgba(var(--ombre-rgb), .04), 0 32px 64px -28px rgba(var(--ombre-rgb), .35);
   }
   img { display: block; height: 24px; margin-bottom: 32px; }
   h1 { font-family: 'FSP Poppins', system-ui, sans-serif; font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0 0 24px; }
@@ -74,25 +96,25 @@
   input:focus { outline: 1.5px solid var(--encre); outline-offset: 1px; }
   button {
     width: 100%; height: 48px; margin-top: 6px; border: 0; border-radius: 99px;
-    background: var(--encre); color: #fff; font: inherit; font-size: 15px; cursor: pointer;
+    background: var(--btn); color: var(--btn-encre); font: inherit; font-size: 15px; cursor: pointer;
   }
   .erreur { display: none; color: var(--alerte); margin: 0 0 18px; font-size: 14px; }
   .erreur.visible { display: block; }
-  button:disabled { cursor: progress; background: #3a4560; }
+  button:disabled { cursor: progress; background: var(--btn-attente); }
   /* Dans le bouton (Julien, 17.12.2026) : à l'appui, une roue blanche tourne ;
      quand le serveur dit oui, elle se referme en cercle et une coche s'y
      dessine, toujours avec « Connexion en cours… », jusqu'à ce que la gestion s'affiche. La
      roue tourne même avec « Réduire les animations » : elle dit que ça charge. */
   .tourne { display: none; width: 20px; height: 20px; margin-right: 10px; vertical-align: -5px; overflow: visible; }
   button:disabled .tourne { display: inline-block; }
-  .tourne circle { stroke: rgba(255, 255, 255, .3); }
-  .tourne .arc { stroke: #fff; stroke-dasharray: 16 47; transform-origin: 12px 12px; animation: tourne .8s linear infinite; transition: stroke-dasharray .5s cubic-bezier(.33, 1, .68, 1); }
-  .tourne .coche { stroke: #fff; stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset .4s cubic-bezier(.65, 0, .35, 1) .4s; }
-  button.fait, button.fait:disabled { background: var(--encre); cursor: default; }
+  .tourne circle { stroke: var(--roue); }
+  .tourne .arc { stroke: var(--btn-encre); stroke-dasharray: 16 47; transform-origin: 12px 12px; animation: tourne .8s linear infinite; transition: stroke-dasharray .5s cubic-bezier(.33, 1, .68, 1); }
+  .tourne .coche { stroke: var(--btn-encre); stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset .4s cubic-bezier(.65, 0, .35, 1) .4s; }
+  button.fait, button.fait:disabled { background: var(--btn); cursor: default; }
   button.fait .arc { stroke-dasharray: 63 0; }
   button.fait .coche { stroke-dashoffset: 0; }
-    .tourne .croix { stroke: #fff; stroke-dasharray: 10; stroke-dashoffset: 10; transition: stroke-dashoffset .3s cubic-bezier(.65, 0, .35, 1) .35s; }
-  button.rate, button.rate:disabled { background: var(--alerte); cursor: default; animation: non .4s ease; transition: none; }
+    .tourne .croix { stroke: var(--btn-encre); stroke-dasharray: 10; stroke-dashoffset: 10; transition: stroke-dashoffset .3s cubic-bezier(.65, 0, .35, 1) .35s; }
+  button.rate, button.rate:disabled { background: var(--alerte-plein); cursor: default; animation: non .4s ease; transition: none; }
   button.rate .arc { stroke-dasharray: 63 0; }
   button.rate .croix { stroke-dashoffset: 0; }
   @keyframes non { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
@@ -115,20 +137,20 @@
     h1 { order: 1; }
     h1 { font-size: 28px; font-weight: 500; letter-spacing: -.01em; margin-bottom: 20px; }
     label, input, .champ { order: 2; }
-    label { color: #626273; margin-bottom: 8px; }
-    input { height: 52px; padding: 0 16px; margin-bottom: 16px; border: 0; border-radius: 14px; background: #f3f5f9; }
-    .champ { display: flex; align-items: center; height: 52px; margin-bottom: 16px; padding: 0 4px 0 16px; border-radius: 14px; background: #f3f5f9; }
+    label { color: var(--doux-tel); margin-bottom: 8px; }
+    input { height: 52px; padding: 0 16px; margin-bottom: 16px; border: 0; border-radius: 14px; background: var(--cx-champ); }
+    .champ { display: flex; align-items: center; height: 52px; margin-bottom: 16px; padding: 0 4px 0 16px; border-radius: 14px; background: var(--cx-champ); }
     .champ:focus-within { outline: 1.5px solid var(--encre); outline-offset: 1px; }
     .champ input { order: 0; flex: 1; min-width: 0; height: 100%; padding: 0; margin: 0; background: transparent; }
     .champ input:focus { outline: 0; }
     .oeil {
       display: flex; align-items: center; justify-content: center; flex: none;
-      width: 44px; height: 44px; margin: 0; border-radius: 12px; background: transparent; color: #626273;
+      width: 44px; height: 44px; margin: 0; border-radius: 12px; background: transparent; color: var(--doux-tel);
     }
-    main:has(.erreur.visible) .champ { background: #fbeceb; }
+    main:has(.erreur.visible) .champ { background: var(--cx-champ-erreur); }
     .erreur { order: 3; margin: -4px 0 16px; }
     #bouton { order: 4; height: 52px; margin-top: auto; font-weight: 500; }
-    main > a { order: 5; align-self: center; height: 44px; margin-top: 8px; display: flex; align-items: center; font-size: 14px; color: #626273; text-decoration: none; }
+    main > a { order: 5; align-self: center; height: 44px; margin-top: 8px; display: flex; align-items: center; font-size: 14px; color: var(--doux-tel); text-decoration: none; }
   }
 </style>
 </head>
@@ -311,7 +333,7 @@
       ? { top: 16, left: 250, width: innerWidth - 266, height: innerHeight - 32, rayon: 6 }
       : { top: 0, left: 0, width: innerWidth, height: innerHeight, rayon: 0 };
     document.body.style.transition = "background-color .6s ease";
-    document.body.style.background = large ? "#0c1836" : "#ffffff";
+    document.body.style.background = large ? "var(--rail)" : "var(--papier)";
     var fond = document.querySelector(".fond");
     if (fond) fond.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
     Array.prototype.forEach.call(carte.children, function (e) {
