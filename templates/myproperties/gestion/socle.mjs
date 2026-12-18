@@ -13,6 +13,10 @@
 //                                                                  note qui le porte jetée ou restaurée : Alix relit
 //                                                                  les rappels (gestion/notes.mjs, étape 4)
 //   GET  <SOCLE_URL>/site/<client>/journal   ?jours=&qui=          le journal des conversations (gestion/alix.mjs)
+//   POST <SOCLE_URL>/site/<client>/conversation  {compte, texte}  un message du panneau à Alix : {reponse, id, quand}
+//                                                                  (gestion/alix.mjs, module alix-panneau)
+//   GET  <SOCLE_URL>/site/<client>/conversation  ?compte=&avant=  le fil du compte, 30 par page : {messages, suite}
+//                                                                  (gestion/alix.mjs)
 //   POST <SOCLE_URL>/site/<client>/dictee    {mots}                une session de dictée en direct : {jeton, adresse,
 //                                                                  mots, duree} (gestion/dictee.mjs)
 //   POST <SOCLE_URL>/site/<client>/dictee/propre  {texte, mots}    un texte dicté remis au propre : {texte}

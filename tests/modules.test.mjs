@@ -47,6 +47,7 @@ const ROUTES = {
   "fiche-pdf": ["/fiches", "/annonces/villa-x/fiche", "/annonces/villa-x/fiche/apercu", "/annonces/villa-x/fiche/traduire",
     "/annonces/villa-x/fiche/remettre", "/annonces/villa-x/pdf"],
   alix: ["/alix/journal", "/alix/reglages", "/resume", "/vitrine", "/vitrine/correspondances"],
+  "alix-panneau": ["/alix/conversation", "/alix/actions", "/alix/actions/a1/annuler", "/alix/a-traiter", "/alix/a-traiter/t1"],
 };
 const routesDeLApi = () => Object.values(ROUTES).flat();
 const proprietaires = (r) => [...(SOCLE.routes.some((x) => x.test(r)) ? ["socle"] : []), ...Object.keys(MODULES).filter((m) => MODULES[m].routes.some((x) => x.test(r)))];
@@ -56,7 +57,7 @@ const indexGenere = (client) => indexAvecModules(fs.readFileSync(INDEX, "utf8"),
 
 // Le jeton de scripts/annonces.mjs (tâche 15) : listé par nouveau-client.mjs sur le projet de la gestion seulement.
 cas("GESTION_JETON : un secret du socle, jamais du worker public", SOCLE.secrets.includes("GESTION_JETON") && !PUBLIC.secrets.includes("GESTION_JETON"));
-cas("les huit modules du design", Object.keys(MODULES).sort().join() === ["alix", "biens", "contacts", "dictee", "fiche-pdf", "match", "notes", "sites"].join());
+cas("les neuf modules du design", Object.keys(MODULES).sort().join() === ["alix", "alix-panneau", "biens", "contacts", "dictee", "fiche-pdf", "match", "notes", "sites"].join());
 const routes = routesDeLApi();
 cas("chaque route a un propriétaire, un seul", routes.every((r) => proprietaires(r).length === 1));
 for (const r of routes.filter((x) => proprietaires(x).length !== 1)) console.log(`    ${r} : ${proprietaires(r).join(", ") || "aucun"}`);
@@ -105,7 +106,7 @@ cas("sans biens, refusé (T6)", validerModules(["contacts"]).length === 1);
 cas("biens et contacts : valide", validerModules(["biens", "contacts"]).length === 0);
 cas("client.json : une liste de modules fausse est nommée", valider({ ...lireClient("fourseasons"), modules: ["biens", "inconnu"] }).some((e) => e.startsWith("modules")));
 cas("client.json : sans liste de modules, refusé", valider({ ...lireClient("fourseasons"), modules: undefined }).includes("modules"));
-cas("gestion/client.json porte les modules", clientDeLaGestion(composer(lireClient("fourseasons"), "geneve").CLIENT).modules?.length === 8);
+cas("gestion/client.json porte les modules", clientDeLaGestion(composer(lireClient("fourseasons"), "geneve").CLIENT).modules?.length === 9);
 
 // ── Les scripts envoyés ─────────────────────────────────────────
 
@@ -113,6 +114,10 @@ const sansNotes = { modules: ["biens", "contacts"] };
 cas("ses scripts ne sont pas envoyés", !indexGenere(sansNotes).includes("app/notes.js") && indexGenere(sansNotes).includes("app/vues.js"));
 cas("…ni ceux de match, d'Alix, des sites, de la fiche PDF, de la dictée",
   ["app/match.js", "app/parametres.js", "app/acces.js", "app/fiches.js", "app/dictee.js", "app/notes-fiches.js"].every((s) => !indexGenere(sansNotes).includes(s)));
+const sansPanneau = { modules: lireClient("fourseasons").modules.filter((m) => m !== "alix-panneau") };
+cas("alix-panneau éteint : index.html sans app/alix.js, le reste tel quel",
+  !indexGenere(sansPanneau).includes("app/alix.js")
+  && indexGenere(sansPanneau) === fs.readFileSync(INDEX, "utf8").replace('<script src="app/alix.js"></script>\n', ""));
 cas("…et ceux du socle restent dans l'ordre", indexGenere(sansNotes).split("\n").filter((l) => l.startsWith("<script src=")).join("\n")
   === fs.readFileSync(INDEX, "utf8").split("\n").filter((l) => l.startsWith("<script src=") && SOCLE.scripts.some((s) => l.includes(`"${s}"`))).join("\n"));
 cas("Four Seasons : index.html inchangé", indexGenere(lireClient("fourseasons")) === fs.readFileSync(INDEX, "utf8"));
@@ -162,7 +167,9 @@ cas("…sans créer de table de notes (11b.6)", !(await tables(db)).some((t) => 
 cas("le socle répond toujours", (await appel("GET", "/donnees", courtier, sansNotes)).status === 200);
 const donnees = await appel("GET", "/donnees", courtier, sansNotes);
 cas("/donnees dit les modules allumés", JSON.stringify(donnees.corps?.client?.modules) === JSON.stringify(["biens", "contacts"]));
-cas("Four Seasons : /donnees dit les huit", (await appel("GET", "/donnees", courtier, lireClient("fourseasons"))).corps?.client?.modules?.length === 8);
+// alix-panneau allumé ne s'ouvre qu'aux comptes de sa liste (tests/gestion-alix-panneau.test.mjs) : sans liste, les huit autres.
+cas("Four Seasons : /donnees dit les huit autres, sans alix-panneau hors liste",
+  JSON.stringify((await appel("GET", "/donnees", courtier, lireClient("fourseasons"))).corps?.client?.modules) === JSON.stringify(lireClient("fourseasons").modules.filter((m) => m !== "alix-panneau")));
 cas("Four Seasons : la route des notes répond", (await appel("GET", "/notes", courtier, lireClient("fourseasons"))).status === 200);
 cas("Four Seasons : la route de match répond", (await appel("GET", "/clients/correspondances", courtier, lireClient("fourseasons"))).status === 200);
 

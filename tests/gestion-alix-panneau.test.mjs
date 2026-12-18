@@ -1,0 +1,233 @@
+// Alix en panneau, lot 1, tâche 1 : les deux verrous. Le module alix-panneau (gestion/modules.mjs) peut être allumé
+// dans client.json ; seuls les comptes de la liste rangée dans R2 (acces/alix-panneau-comptes.json) le voient. Pour
+// tous les autres, et d'abord pour Greg, la gestion répond comme quand le module est éteint : même statut, même corps.
+//
+// Les comptes sont des comptes d'essai (gregory-lyonnet, julien-essai), aux adresses en .test.
+//
+// Usage : node tests/gestion-alix-panneau.test.mjs
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const SITE = path.join(RACINE, "templates", "myproperties");
+const INDEX = path.join(SITE, "gestion", "index.html");
+const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
+const { CLE_COMPTES, comptesDuPanneau } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
+const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { clientDeLaGestion, composer, lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
+const { fauxD1, fauxGithub, fauxR2, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok, detail = "") {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}${ok || !detail ? "" : ` (${detail})`}`);
+}
+
+// ── L'environnement ─────────────────────────────────────────────
+
+const SECRET = "s".repeat(40);
+const CLE_ALIX = "a".repeat(40);
+const GREG = "gregory-lyonnet";
+const JULIEN = "julien-essai";
+const hash = await fabriquerHash("mot-de-passe-de-test");
+const COMPTES = [
+  { courtier: GREG, email: "greg@essai.test", role: "admin", hash },
+  { courtier: JULIEN, email: "julien@essai.test", role: "admin", hash },
+  { courtier: "lea-essai", email: "lea@essai.test", role: "courtier", hash },
+];
+const R2 = fauxR2();
+const db = await fauxD1();
+fauxGithub(RACINE);
+const MODULES_ALLUMES = lireClient("fourseasons").modules;
+const MODULES_ETEINTS = MODULES_ALLUMES.filter((m) => m !== "alix-panneau");
+const { CLIENT } = composer(lireClient("fourseasons"), "geneve");
+const ALIX_JS = fs.readFileSync(path.join(SITE, "gestion", "app", "alix.js"), "utf8");
+const ALIX_CSS = fs.readFileSync(path.join(SITE, "gestion", "app", "alix.css"), "utf8");
+
+/** Les fichiers du déploiement, tels que scripts/site-config.mjs les écrit pour cette liste de modules. Les fichiers du
+ *  panneau partent dans les deux cas (preparer-site.mjs copie gestion/app/ entier). */
+function assets(modules) {
+  return {
+    fetch: async (r) => {
+      const chemin = new URL(r.url).pathname;
+      if (chemin === "/gestion/" || chemin === "/gestion/index.html") {
+        return new Response(indexAvecModules(fs.readFileSync(INDEX, "utf8"), modules), { headers: { "Content-Type": "text/html; charset=utf-8", ETag: '"index"' } });
+      }
+      if (chemin === "/gestion/client.json") {
+        return new Response(JSON.stringify(clientDeLaGestion({ ...CLIENT, modules }), null, 2) + "\n", { headers: { "Content-Type": "application/json" } });
+      }
+      if (chemin === "/gestion/app/alix.js") return new Response(ALIX_JS, { headers: { "Content-Type": "text/javascript" } });
+      if (chemin === "/gestion/app/alix.css") return new Response(ALIX_CSS, { headers: { "Content-Type": "text/css" } });
+      return new Response("absent", { status: 404 });
+    },
+  };
+}
+const envDe = (modules, autres = {}) => ({
+  GESTION_COMPTES: JSON.stringify(COMPTES), GESTION_SECRET: SECRET, GESTION_GITHUB_TOKEN: "jeton", PHOTOS: R2, RECHERCHES: db,
+  GESTION_ALIX_CLE: CLE_ALIX, GESTION_ALIX_COMPTES: "greg@essai.test,julien@essai.test",
+  ASSETS: assets(modules), ...autres,
+});
+const liste = (valeur) => (valeur === undefined ? R2.objets.delete(CLE_COMPTES) : R2.put(CLE_COMPTES, valeur));
+const cookie = async (courtier) => `mp_gestion=${await signer({ c: courtier, exp: Math.floor(Date.now() / 1000) + 600 }, SECRET)}`;
+
+/** Une requête à la gestion, avec le cookie du compte (ou les en-têtes donnés), module allumé ou éteint. */
+async function appel(methode, chemin, { courtier = GREG, modules = MODULES_ALLUMES, entetes = null, corps, env = null } = {}) {
+  const url = "https://gestion.essai.test" + chemin;
+  const r = await gestion(new Request(url, {
+    method: methode,
+    headers: entetes ?? { Cookie: await cookie(courtier), Origin: "https://gestion.essai.test", ...(corps ? { "Content-Type": "application/json" } : {}) },
+    body: corps,
+  }), env ?? envDe(modules), { modules });
+  return { status: r.status, corps: await r.text(), cookie: r.headers.has("Set-Cookie") };
+}
+
+const REQUETES = [
+  ["GET", "/gestion/"],
+  ["GET", "/gestion/index.html"],
+  ["GET", "/api/gestion/donnees"],
+  ["GET", "/gestion/client.json"],
+  ["GET", "/gestion/app/alix.js"],
+  ["GET", "/gestion/app/alix.css"],
+  ["GET", "/api/gestion/alix/conversation"],
+  ["POST", "/api/gestion/alix/conversation", JSON.stringify({ texte: "Combien de biens à Cologny ?" })],
+  ["GET", "/api/gestion/alix/actions"],
+  ["POST", "/api/gestion/alix/actions/a1/annuler", "{}"],
+  ["GET", "/api/gestion/alix/a-traiter"],
+  ["POST", "/api/gestion/alix/a-traiter/t1", "{}"],
+];
+const ROUTES_DU_MODULE = REQUETES.filter(([, c]) => c.startsWith("/api/gestion/alix/"));
+const SCRIPT = '<script src="app/alix.js"></script>';
+const modulesDe = (reponse) => JSON.parse(reponse.corps).client.modules;
+
+// ── Le compte de Greg ne voit rien ──────────────────────────────
+
+console.log("Le compte de Greg ne voit rien");
+await liste(JSON.stringify({ comptes: [JULIEN] }));
+let tout = true;
+for (const [methode, chemin, corps] of REQUETES) {
+  const eteint = await appel(methode, chemin, { modules: MODULES_ETEINTS, corps });
+  const allume = await appel(methode, chemin, { modules: MODULES_ALLUMES, corps });
+  const pareil = eteint.status === allume.status && eteint.corps === allume.corps && eteint.cookie === allume.cookie;
+  if (!pareil) {
+    tout = false;
+    console.log(`    ${methode} ${chemin} : éteint ${eteint.status}, allumé ${allume.status}${eteint.corps === allume.corps ? "" : ", corps différent"}${eteint.cookie === allume.cookie ? "" : ", Set-Cookie différent"}`);
+  }
+}
+cas("le compte de Greg ne voit rien : statut, corps et Set-Cookie identiques, module éteint ou allumé hors liste", tout);
+const greg = { index: await appel("GET", "/gestion/"), donnees: await appel("GET", "/api/gestion/donnees") };
+cas("…index.html sans la ligne du script, le reste tel quel",
+  greg.index.status === 200 && !greg.index.corps.includes(SCRIPT) && greg.index.corps === fs.readFileSync(INDEX, "utf8").replace(SCRIPT + "\n", ""));
+cas("…/donnees : les modules dans l'ordre d'avant, sans alix-panneau", JSON.stringify(modulesDe(greg.donnees)) === JSON.stringify(MODULES_ETEINTS));
+const routeGreg = await appel("POST", "/api/gestion/alix/conversation", { corps: JSON.stringify({ texte: "Bonjour" }) });
+cas("…la route : 404 « Introuvable. », sans Set-Cookie", routeGreg.status === 404 && JSON.parse(routeGreg.corps).erreur === "Introuvable." && !routeGreg.cookie);
+const jsGreg = await appel("GET", "/gestion/app/alix.js");
+cas("…app/alix.js : 404", jsGreg.status === 404 && !jsGreg.corps.includes("Alix en panneau"));
+const clientGreg = await appel("GET", "/gestion/client.json");
+cas("…gestion/client.json : octet pour octet celui du module éteint",
+  clientGreg.corps === JSON.stringify(clientDeLaGestion({ ...CLIENT, modules: MODULES_ETEINTS }), null, 2) + "\n");
+
+// ── Le compte de la liste voit le module ────────────────────────
+
+console.log("\nLe compte de la liste voit le module");
+const julien = {
+  index: await appel("GET", "/gestion/", { courtier: JULIEN }),
+  donnees: await appel("GET", "/api/gestion/donnees", { courtier: JULIEN }),
+  js: await appel("GET", "/gestion/app/alix.js", { courtier: JULIEN }),
+  css: await appel("GET", "/gestion/app/alix.css", { courtier: JULIEN }),
+  client: await appel("GET", "/gestion/client.json", { courtier: JULIEN }),
+  route: await appel("GET", "/api/gestion/alix/conversation", { courtier: JULIEN }),
+};
+cas("le compte de la liste voit le module : /donnees le porte", JSON.stringify(modulesDe(julien.donnees)) === JSON.stringify(MODULES_ALLUMES));
+cas("…index.html porte la ligne du script", julien.index.corps.includes(SCRIPT) && julien.index.corps === fs.readFileSync(INDEX, "utf8"));
+cas("…app/alix.js et app/alix.css : 200", julien.js.status === 200 && julien.js.corps === ALIX_JS && julien.css.status === 200);
+cas("…gestion/client.json porte le module", JSON.parse(julien.client.corps).modules.includes("alix-panneau"));
+cas("…la route passe la garde (503 sans socle réglé, pas 404)", julien.route.status === 503, `statut ${julien.route.status}`);
+const lea = await appel("GET", "/api/gestion/alix/conversation", { courtier: "lea-essai" });
+await liste(JSON.stringify({ comptes: [JULIEN, "lea-essai"] }));
+const leaListee = await appel("GET", "/api/gestion/alix/conversation", { courtier: "lea-essai" });
+cas("un courtier, même listé : 404", lea.status === 404 && leaListee.status === 404);
+
+// ── Retrait immédiat ────────────────────────────────────────────
+
+console.log("\nRetrait immédiat");
+await liste(JSON.stringify({ comptes: [GREG] }));
+const apres = {
+  route: await appel("GET", "/api/gestion/alix/conversation", { courtier: JULIEN }),
+  donnees: await appel("GET", "/api/gestion/donnees", { courtier: JULIEN }),
+  index: await appel("GET", "/gestion/", { courtier: JULIEN }),
+};
+cas("retrait immédiat : la requête suivante rend 404 sur la route", apres.route.status === 404 && !apres.route.cookie);
+cas("…et /donnees sans le module, index.html sans le script",
+  JSON.stringify(modulesDe(apres.donnees)) === JSON.stringify(MODULES_ETEINTS) && !apres.index.corps.includes(SCRIPT));
+
+// ── Liste absente ou illisible ──────────────────────────────────
+
+console.log("\nListe absente ou illisible");
+for (const [nom, valeur] of [["{}", "{}"], ['"x"', '"x"'], ["objet absent", undefined], ['{"comptes":"julien-essai"}', '{"comptes":"julien-essai"}'],
+  ["JSON cassé", "{cassé"], ["[julien-essai]", JSON.stringify([JULIEN])]]) {
+  await liste(valeur);
+  const route = await appel("GET", "/api/gestion/alix/conversation", { courtier: JULIEN });
+  const donnees = await appel("GET", "/api/gestion/donnees", { courtier: JULIEN });
+  cas(`liste ${nom} : personne ne passe`, route.status === 404 && JSON.stringify(modulesDe(donnees)) === JSON.stringify(MODULES_ETEINTS)
+    && (await comptesDuPanneau({ PHOTOS: R2 })).size === 0);
+}
+cas("sans seau lié : liste vide", (await comptesDuPanneau({})).size === 0);
+
+// ── Courtier partagé ────────────────────────────────────────────
+
+console.log("\nCourtier partagé");
+await liste(JSON.stringify({ comptes: [JULIEN] }));
+const partage = envDe(MODULES_ALLUMES, { GESTION_COMPTES: JSON.stringify([...COMPTES, { courtier: JULIEN, email: "autre@essai.test", role: "admin", hash }]) });
+const routePartagee = await appel("GET", "/api/gestion/alix/conversation", { courtier: JULIEN, env: partage });
+const donneesPartagees = await appel("GET", "/api/gestion/donnees", { courtier: JULIEN, env: partage });
+cas("courtier partagé : deux comptes au même courtier listé, aucun ne passe",
+  routePartagee.status === 404 && JSON.stringify(modulesDe(donneesPartagees)) === JSON.stringify(MODULES_ETEINTS));
+
+// ── Alix et le jeton ────────────────────────────────────────────
+
+console.log("\nAlix et le jeton");
+await liste(JSON.stringify({ comptes: [JULIEN, GREG] }));
+const parAlix = (email) => ({ Authorization: `Bearer ${CLE_ALIX}`, "X-Gestion-Compte": email, "Content-Type": "application/json" });
+const alixJulien = await appel("POST", "/api/gestion/alix/conversation", { entetes: parAlix("julien@essai.test"), corps: JSON.stringify({ texte: "Bonjour" }) });
+const alixDonnees = await appel("GET", "/api/gestion/donnees", { entetes: parAlix("julien@essai.test") });
+await liste(JSON.stringify({ comptes: [] }));
+const alixHors = await appel("POST", "/api/gestion/alix/conversation", { entetes: parAlix("julien@essai.test"), corps: JSON.stringify({ texte: "Bonjour" }) });
+cas("Alix et le jeton : une session d'Alix sur la route du module, 404 dans la liste comme hors liste",
+  alixJulien.status === 404 && alixHors.status === 404 && alixJulien.corps === alixHors.corps);
+cas("…et /donnees sans le module pour elle", alixDonnees.status === 200 && !modulesDe(alixDonnees).includes("alix-panneau"));
+await liste(JSON.stringify({ comptes: [JULIEN] }));
+const avecJeton = envDe(MODULES_ALLUMES, { GESTION_JETON: "j".repeat(40) });
+const jeton = await appel("GET", "/api/gestion/alix/conversation", { env: avecJeton, entetes: { Authorization: `Jeton ${"j".repeat(40)}`, "X-Gestion-Compte": "julien@essai.test" } });
+cas("…le jeton du fichier des annonces n'ouvre pas la route", jeton.status !== 200 && jeton.status !== 503, `statut ${jeton.status}`);
+
+// ── Marbella et Dubaï ───────────────────────────────────────────
+
+console.log("\nMarbella et Dubaï");
+for (const [cleSite, domaine] of [["marbella", "fspmarbella.com"], ["dubai", "fspdubai.com"]]) {
+  const { SITE: site } = composer(lireClient("fourseasons"), cleSite);
+  const dossier = siteDeTest(SITE, undefined, { cleSite });
+  const worker = (await import(pathToFileURL(path.join(dossier, "_worker.js")))).default;
+  const env = { ASSETS: { fetch: (r) => new Response(`CONTENU:${new URL(r.url).pathname}`, { headers: { "Content-Type": "text/html" } }) } };
+  const lire = async (chemin, options = {}) => {
+    const r = await worker.fetch(new Request(`https://${domaine}${chemin}`, { headers: { Cookie: await cookie(JULIEN) }, ...options }), env, { waitUntil() {} });
+    return { status: r.status, corps: await r.text() };
+  };
+  const donnees = await lire("/api/gestion/donnees");
+  const conversation = await lire("/api/gestion/alix/conversation");
+  const poste = await lire("/api/gestion/alix/conversation", { method: "POST", body: JSON.stringify({ texte: "Bonjour" }) });
+  cas(`${site.nom} : pas de gestion, et la route du panneau répond comme /api/gestion/donnees`,
+    site.gestion === false && donnees.status === 404 && conversation.status === donnees.status && conversation.corps === donnees.corps
+    && poste.status === donnees.status && poste.corps === donnees.corps, `${donnees.status} / ${conversation.status} / ${poste.status}`);
+  fs.rmSync(dossier, { recursive: true, force: true });
+}
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) {
+  for (const e of echecs) console.log(`  - ${e}`);
+  process.exit(1);
+}

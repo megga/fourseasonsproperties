@@ -110,6 +110,17 @@ export const MODULES = {
     secrets: ["GESTION_ALIX_CLE", "GESTION_ALIX_COMPTES", ...SOCLE_MEGGA],
     liaisons: ["ALIX", "PHOTOS"],
   },
+  // Alix en panneau (plan du 18.12.2026) : allumé, il ne s'ouvre qu'aux comptes de la liste rangée dans R2
+  // (gestion/alix-panneau.mjs) ; pour les autres, la gestion répond comme s'il était éteint.
+  "alix-panneau": {
+    routes: [re("\\/alix\\/(?:conversation|actions(?:\\/[^/]+(?:\\/annuler)?)?|a-traiter(?:\\/[^/]+)?)")],
+    // app/alix.css aussi, chargé par app/alix.js, hors de index.html.
+    scripts: ["app/alix.js"],
+    menu: [],
+    demande: [],
+    secrets: [...SOCLE_MEGGA],
+    liaisons: ["PHOTOS"],
+  },
 };
 
 /**
