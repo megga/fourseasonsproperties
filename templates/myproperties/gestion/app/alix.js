@@ -23,7 +23,7 @@
   const T = {
     alix: "Alix", nonLu: "Alix, nouveau message", ecrire: "Écrire à Alix", etiquette: "Message à Alix", envoyer: "Envoyer",
     fil: "Conversation avec Alix", ecrit: "Alix écrit", nouveau: "Nouveau message d’Alix", aujourdhui: "Aujourd’hui", hier: "Hier",
-    dicter: "Dicter", arreter: "Arrêter la dictée", vous: "Vous\u00a0: ", elle: "Alix\u00a0: ", aucun: "Aucun message", sansReponse: "Pas de réponse",
+    dicter: "Dicter", arreter: "Arrêter la dictée", vous: "Vous\u00a0: ", elle: "Alix\u00a0: ", aucun: "Aucun message", sansReponse: "Pas de réponse", pasFait: "Pas fait. Réessaie.",
     annuler: "Annuler", annule: "Annulé", suivi: "Suivi", parAlix: "Par Alix", jusqua: "Jusqu’à", auLieuDe: "au lieu de",
     // « À traiter » (lot 3) : les libellés de la note « textes » de la maquette, au mot près.
     aTraiter: "À traiter", voirLes: "Voir les ", voirMoins: "Voir moins", relancer: "À relancer aujourd’hui", attendAppel: "Attend un appel",
@@ -780,8 +780,9 @@
       apresTraiter(l.id, index);
     }).catch((e) => {
       B.envoi = "";
-      const message = (e && e.reponse && e.reponse.erreur) || T.sansReponse;
-      if (l.genre === "visiteur" && message === T.nomManquant) { B.nomErreur = message; dessinerTaches(); focaliser(".ax-tache-input"); return; }
+      // Un seul texte pour un geste refusé, quel que soit le refus (Julien, 18.12.2026) ; « Nom manquant » reste sous le champ.
+      if (l.genre === "visiteur" && e && e.reponse && e.reponse.erreur === T.nomManquant) { B.nomErreur = T.nomManquant; dessinerTaches(); focaliser(".ax-tache-input"); return; }
+      const message = T.pasFait;
       B.erreur[l.id] = message;
       annoncer(message);
       dessinerTaches();
