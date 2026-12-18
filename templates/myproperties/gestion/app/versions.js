@@ -12,6 +12,7 @@ const VERSIONS = [
       ["Fix", "Match proposait des biens avec une chambre de moins que la demande du client : un appartement d'une chambre pour une cliente qui en veut deux. Un bien a maintenant au moins les chambres demandées. La surface garde sa marge."],
       ["Fix", "Le retour depuis un bien ouvert dans la page d'un client ramenait au portefeuille de Genève. Il ramène maintenant au client, puis à Match."],
       ["Amélioration", "La page d'un client montre toute sa recherche dès l'ouverture. « Moins » la replie."],
+      ["Amélioration", "La note de la fiche d’un client se nomme comme les autres notes : sa première ligne est son titre, et ce titre se change dans Notes. Elle ne s’appelle plus toujours « Notes de la fiche »."],
     ],
   },
   {
