@@ -14,8 +14,8 @@
 //                             conclue ni suspendue. « Relancé ? » : oui (dernier contact au jour, relance vidée), plus-tard
 //                             (relance au lendemain), écrits par PUT /clients/recherches/<id>. `ref` : la recherche.
 //   appel     d-<empreinte>   une demande du site (R2, demandes/<jour>/…) des 14 derniers jours. « Visite fixée ? » : oui
-//                             (fermée), plus-tard (gardée avec `reportee: true`, « rappel demain à 8 h », jusqu'au
-//                             lendemain 8 h à Genève, puis ligne ordinaire).
+//                             (fermée), plus-tard (gardée avec `reportee: true` et `rappel: "9 h"` jusqu'au lendemain à
+//                             l'heure des rappels du client, puis ligne ordinaire).
 //   visiteur  v-<empreinte>   une personne du journal d'Alix (7 jours), rôle visiteur, dont le numéro n'est dans aucune
 //                             recherche ni aucun partenaire visibles. ajoute {nom} : une recherche {client: {nom,
 //                             telephone}} sans critères, par POST /clients/recherches, puis la ligne fermée. `messages`.
@@ -123,9 +123,9 @@ function jourGeneve(n = 0) {
   return new Date(Date.UTC(a, m - 1, j + n)).toISOString().slice(0, 10);
 }
 /** L'instant (ms) d'un jour à une heure de Genève, heure d'été comprise. */
-function instantGeneve(jour, heure) {
+function instantGeneve(jour, heure, minute = 0) {
   const [a, m, j] = jour.split("-").map(Number);
-  const vise = Date.UTC(a, m - 1, j, heure);
+  const vise = Date.UTC(a, m - 1, j, heure, minute);
   let t = vise;
   for (let i = 0; i < 2; i++) {
     const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
@@ -134,6 +134,14 @@ function instantGeneve(jour, heure) {
   }
   return t;
 }
+/** « 9 h », « 9 h 30 » : l'heure de Genève d'un instant (ms). */
+function heureGeneve(t) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hourCycle: "h23", hour: "numeric", minute: "numeric" })
+    .formatToParts(new Date(t)).map((x) => [x.type, Number(x.value)]));
+  return p.minute ? `${p.hour} h ${String(p.minute).padStart(2, "0")}` : `${p.hour} h`;
+}
+// L'heure d'un rappel sans heure dite (rappels.heure du client au socle, rendue par GET /site/rappels), 9 h sans elle.
+const HEURE_DES_RAPPELS = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
 const jjmm = (jour) => `${jour.slice(8, 10)}.${jour.slice(5, 7)}.`;
 /** Un instant du socle (secondes, à décimales) ou de la gestion (ms) : en ms. */
 const ms = (v) => (typeof v === "number" && Number.isFinite(v) ? (v < 1e11 ? Math.round(v * 1000) : v) : null);
@@ -159,22 +167,24 @@ const FICHE = /^\/(?:[a-z]{2}\/)?property\/([a-z0-9-]{1,120})(?:\.html)?\/?$/;
 
 function contexte(request, env, session, appeler, { config, github }, cle) {
   const une = (f) => { let p = null; return () => (p ??= f()); };
-  return {
+  const ctx = {
     request, env, session, appeler, config, github,
     empreinte: async (valeur) => (await hmacHex(`alix-traiter\n${valeur}`, cle)).slice(0, 16),
     donnees: une(async () => JSON.parse((await lire(config, github)).textes[CHEMIN_DONNEES])),
     recherches: une(() => recherchesVisibles(env, session)),
     traitees: une(() => traitees(env, session.courtier)),
+    rappels: une(() => lireRappels(ctx)),
   };
+  return ctx;
 }
 
-/** Une ligne d'alix_traites : fermée (null), ou reportée : elle reste, « rappel demain à 8 h » (reportee), jusqu'à
+/** Une ligne d'alix_traites : fermée (null), ou reportée : elle reste, « rappel demain à 9 h » (reportee, a), jusqu'à
  *  l'heure dite, puis redevient une ligne ordinaire (maquette : « Plus tard » garde la ligne). */
 async function etat(ctx, id) {
   const t = (await ctx.traitees()).get(id);
   if (!t) return { visible: true };
   if (t.jusqua === null) return { visible: false };
-  return t.jusqua > Date.now() ? { visible: true, reportee: true } : { visible: true };
+  return t.jusqua > Date.now() ? { visible: true, reportee: true, a: heureGeneve(t.jusqua) } : { visible: true };
 }
 
 async function relances(ctx) {
@@ -211,7 +221,7 @@ async function appels(ctx) {
     const annonce = slug ? trouverAnnonce(await ctx.donnees(), slugActuel(slug)).annonce : null;
     lignes.push({
       id, genre: "appel", personne: personne(d.nom, d.telephone), bien: bienVu(annonce), question: "Visite fixée ?",
-      gestes: GESTES.appel, depuis: recue, ...(e.reportee ? { reportee: true } : {}),
+      gestes: GESTES.appel, depuis: recue, ...(e.reportee ? { reportee: true, rappel: e.a } : {}),
     });
   }
   return lignes.sort((a, b) => a.depuis - b.depuis);
@@ -285,10 +295,11 @@ async function brouillons(ctx) {
   return lignes.sort((a, b) => (a.depuis ?? 0) - (b.depuis ?? 0));
 }
 
-async function rappels(ctx) {
+/** GET /site/rappels du compte : {rappels, heure}, ou null sans socle ni clé du panneau. Lève si le socle ne répond pas. */
+async function lireRappels(ctx) {
   const s = socle(ctx.env);
   const clePanneau = s && cleDuPanneau(ctx.env, s.cle);
-  if (!clePanneau || !COMPTE_SIGNE.test(String(ctx.session.courtier ?? ""))) return [];
+  if (!clePanneau || !COMPTE_SIGNE.test(String(ctx.session.courtier ?? ""))) return null;
   const r = await ctx.appeler(`${s.base}/site/${s.client}/rappels`, {
     headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "GET", null) },
     redirect: "manual",
@@ -296,6 +307,19 @@ async function rappels(ctx) {
   if (!r.ok) throw new Error(`rappels : ${r.status}`);
   const j = await r.json();
   if (!Array.isArray(j?.rappels)) throw new Error("rappels illisibles");
+  return j;
+}
+
+/** L'heure d'un report à demain : celle des rappels du client, 9 h si le socle ne la donne pas. */
+async function heureDuReport(ctx) {
+  const j = await ctx.rappels().catch(() => null);
+  const m = HEURE_DES_RAPPELS.exec(String(j?.heure ?? ""));
+  return m ? [Number(m[1]), Number(m[2])] : [9, 0];
+}
+
+async function rappels(ctx) {
+  const j = await ctx.rappels();
+  if (!j) return [];
   const lignes = [];
   for (const x of j.rappels.slice(0, 200)) {
     const id = `p-${String(x?.id ?? "")}`;
@@ -384,7 +408,7 @@ async function faire(ctx, ligne, geste, nom) {
     return { phrase: `J’ai ajouté ${(await r.json()).recherche?.client?.nom || nom} aux contacts.` };
   }
   if (ligne.genre === "appel" && geste === "plus-tard") {
-    await noter(env, session.courtier, ligne.id, geste, instantGeneve(jourGeneve(1), 8));
+    await noter(env, session.courtier, ligne.id, geste, instantGeneve(jourGeneve(1), ...(await heureDuReport(ctx))));
     return { phrase: null };
   }
   await noter(env, session.courtier, ligne.id, geste);
