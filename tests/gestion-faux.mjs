@@ -41,9 +41,19 @@ export const BIEN_ESSAI = {
   photos: ["/images/essai-off-market-01.jpg", "/images/essai-off-market-card.jpg"],
 };
 
-/** La donnée du dépôt, avec les deux courtières de test, sans annonce masquée, et le bien d'essai off-market. */
+// La donnée figée des tests (tâche 16, étape 9). Les fichiers que la gestion écrivait (CHEMINS_D1) ont quitté config/ :
+// les annonces vivent dans D1. Leur copie du 18.12.2026 (68ed7b00) est sous tests/reference/donnees/, la donnée des
+// pages de référence de la garde du rendu (tests/reference/pages/). Le code les nomme toujours config/<nom>.
+export const DONNEES_FIGEES = path.join("tests", "reference", "donnees");
+
+/** Le texte figé d'un fichier que la gestion écrivait (« config/<nom> », CHEMIN_DONNEES par défaut), tel quel. */
+export function texteFige(racine, chemin = CHEMIN_DONNEES) {
+  return fs.readFileSync(path.join(racine, DONNEES_FIGEES, path.basename(chemin)), "utf8");
+}
+
+/** La donnée figée, avec les deux courtières de test, sans annonce masquée, et le bien d'essai off-market. */
 export function donneesDeTest(racine) {
-  const d = JSON.parse(fs.readFileSync(path.join(racine, "config", "myproperties-objets.json"), "utf8"));
+  const d = JSON.parse(texteFige(racine));
   for (const [slug, biens] of Object.entries(DE_TEST)) {
     if (!d.courtiers.some((c) => c.slug === slug)) d.courtiers.push(COURTIERES[slug]);
     for (const a of [...d.annonces, ...(d.masquees || [])]) if (biens.includes(a.slug)) a.courtier = slug;
@@ -94,6 +104,7 @@ export function fauxGithub(racine, { bouger = 0, source = "git" } = {}) {
   for (const nom of fs.readdirSync(path.join(racine, "config"))) {
     fichiers[`config/${nom}`] = fs.readFileSync(path.join(racine, "config", nom), "utf8");
   }
+  for (const chemin of CHEMINS_D1) fichiers[chemin] = texteFige(racine, chemin);
   fichiers["config/myproperties-objets.json"] = donneesDeTest(racine);
   const blobs = new Map(Object.values(fichiers).map((t) => [sha1(t), t]));
   const arbres = new Map();

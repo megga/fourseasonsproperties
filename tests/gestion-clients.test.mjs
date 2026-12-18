@@ -20,7 +20,7 @@ const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).defa
 const { fabriquerHash, signer, DUREE_SESSION, DUREE_SANS_FIN } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { biensPour, criteresDe, CLE_CLIENTS } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
 const { chiffresPrix, detailNombre } = await import(pathToFileURL(path.join(SITE, "gestion", "vitrine.mjs")));
-const { fauxD1, fauxGithub, fauxR2, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxD1, fauxGithub, fauxR2, donneesDeTest, texteFige } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 const { ecartsFiche } = await import(pathToFileURL(path.join(SITE, "gestion", "notes-d1.mjs")));
 
 const ORIGINE = "https://gestion.fourseasonsproperties.ch";
@@ -302,7 +302,7 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
   cas("vue dégagée et piscine : lues aussi dans les détails", un(bien({ details: [["Vue dégagée", "Oui"]] }), { vue: "degagee" })
     && un(bien({ details: [["Piscine", "Oui"]] }), { piscine: true }) && !un(bien({ details: [["Piscine", "Non"]] }), { piscine: true }));
   {
-    const vraies = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8")).annonces;
+    const vraies = JSON.parse(texteFige(RACINE)).annonces;
     const ecartees = new Set(vraies.filter((a) => !biensPour({ annonces: [a] }, c({ mitoyen: false })).length).map((a) => a.slug));
     // Les quatre villas indépendantes écartées avant la relecture du 16.11.2026 ; les maisons de ville le restent.
     cas("sur les vraies annonces, « pas mitoyen » garde les villas indépendantes et écarte les maisons de ville",

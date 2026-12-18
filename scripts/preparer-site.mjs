@@ -47,7 +47,6 @@ export function imagesGeneriques() {
 }
 const HABILLAGE = path.join(MODELE, "rendu", "habillage");
 const TAUX = path.join(RACINE, "config", "myproperties-taux.json");
-const PHOTOS_R2 = path.join(RACINE, "config", "myproperties-photos-r2.txt");
 
 const IDENTIFIANT = /^[0-9a-f]{24}_/;
 const NOM = "web" + "flow"; // le mot du gabarit d'origine, en deux morceaux pour que ce fichier ne le porte pas
@@ -247,11 +246,26 @@ function copier(source, cible, garder = () => true) {
 // Les adresses que le worker sert sans fichier : celles de existe() de scripts/myproperties-mise-en-ligne.py.
 const ROUTES = new Set(["gestion", "gestion/", "gestion/connexion", "gestion/deconnexion", "__acces", "api/demande"]);
 
-// Les photos, vidéos et documents rangés dans R2 (config/myproperties-photos-r2.txt), comme existe() les lit.
-function photosR2() {
-  if (!fs.existsSync(PHOTOS_R2)) return new Set();
-  return new Set(fs.readFileSync(PHOTOS_R2, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))
-    .map((l) => (l.startsWith("documents/") || l.startsWith("videos/") ? l : `images/${l}`)));
+/**
+ * Les fichiers rangés dans R2 que les pages du dossier citent : ceux de la page du mot de passe (fondDeLaPorte), que
+ * site.mjs nomme. La liste de R2 a quitté le dépôt avec les annonces (tâche 16, étape 9 : elle vit dans D1) ; les
+ * pages du déploiement ne citent aucun autre fichier de R2.
+ */
+export function fichiersR2DuSite(SITE) {
+  const b = SITE.bienvenue;
+  const f = SITE.fond_porte;
+  if (SITE.porte === true) {
+    if (b && b.video) return [`videos/${b.video}`, `videos/${b.video_mobile}`, `images/${b.affiche}`];
+    return typeof f === "string" && f ? [`images/${f}`] : [];
+  }
+  return f && typeof f === "object" && f.video ? [`videos/${f.video}`, `videos/${f.video_mobile}`] : [];
+}
+
+// Les fichiers R2 du site dont le dossier porte le site.mjs (scripts/site-config.mjs) ; aucun sans site.mjs.
+function photosR2(dossier) {
+  const fichier = path.join(dossier, "site.mjs");
+  const site = fs.existsSync(fichier) && fs.readFileSync(fichier, "utf8").match(/export const SITE = (\{[\s\S]*?\n\});/);
+  return new Set(site ? fichiersR2DuSite(JSON.parse(site[1])) : []);
 }
 
 // Le chemin, relatif au dossier, qu'une référence d'une page vise ; null pour une adresse externe ou sans fichier
@@ -298,7 +312,7 @@ function references(html) {
 
 /** Les références brisées du dossier : href, src et srcset des pages HTML (hors gestion/ et rendu/), url() des CSS. */
 export function liensBrises(dossier) {
-  const r2 = photosR2();
+  const r2 = photosR2(dossier);
   const fautes = [];
   for (const r of fichiers(dossier)) {
     const pageDuSite = r.endsWith(".html") && !r.startsWith("gestion/") && !r.startsWith("rendu/");

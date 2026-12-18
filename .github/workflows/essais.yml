@@ -57,8 +57,8 @@ jobs:
       - name: npm test
         run: npm test
 
-      # La garde du rendu : la référence Python (scripts/oracle-sites.sh) refait les trois
-      # sites, et les rendus du worker se comparent à elle à l'octet près.
+      # La garde du rendu : les rendus du worker se comparent à l'octet près aux pages de
+      # référence figées (tests/reference/pages/, refaites par scripts/figer-reference.mjs).
       - name: Garde du rendu
         run: npm run test:parite
 

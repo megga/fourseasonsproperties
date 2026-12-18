@@ -1,0 +1,6 @@
+# Four Seasons Properties Dubaï, fspdubai.com
+
+User-agent: *
+Disallow: /__acces
+
+Sitemap: https://fspdubai.com/sitemap.xml

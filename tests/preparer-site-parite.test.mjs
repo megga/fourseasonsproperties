@@ -1,11 +1,12 @@
 // Le dossier préparé, servi (tâche 12, décision 12.9) : pour chaque site de Four Seasons, scripts/preparer-site.mjs
 // prépare son dossier, que sert son propre _worker.js avec RENDU=d1, un faux D1 chargé du fichier des annonces et un
-// faux ASSETS qui lit le dossier. L'accueil, /en/ et trois fiches, dans les deux langues, sont ceux de la référence
-// Python (scripts/oracle-sites.sh), à l'octet près. Les pages d'erreur, robots.txt et les fichiers du gabarit
-// nettoyés (css/, js/, fonts/, images/charte/) aussi.
+// faux ASSETS qui lit le dossier. L'accueil, /en/ et trois fiches, dans les deux langues, sont ceux de la référence,
+// à l'octet près. Les pages d'erreur, robots.txt et rendu/empreintes.mjs aussi.
 //
-// La référence est celle de la garde du rendu (tests/rendu-identique.test.mjs) : ORACLE_DOSSIER pour en réutiliser
-// une, sinon un dossier temporaire. Les dossiers préparés vont dans un dossier temporaire, effacé à la fin.
+// La référence est celle de la garde du rendu (tests/rendu-identique.test.mjs) : tests/reference/pages/, figée à la
+// bascule (tâche 16, étape 9), ou ORACLE_DOSSIER. La comparaison de css/, js/, fonts/ et images/charte/ à la sortie
+// Python est partie avec la chaîne Python (décision de Julien, 18.12.2026). Les dossiers préparés vont dans un
+// dossier temporaire, effacé à la fin.
 //
 // Usage : node tests/preparer-site-parite.test.mjs (dans npm run test:parite)
 
@@ -15,8 +16,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { comparer, dossierOracle, exigerBs4, objetsDonnee, SITES as SITES_ORACLE } from "./rendu-identique.test.mjs";
-import { fauxD1 } from "./gestion-faux.mjs";
+import { comparer, dossierOracle, objetsDonnee, SITES as SITES_ORACLE } from "./rendu-identique.test.mjs";
+import { fauxD1, texteFige } from "./gestion-faux.mjs";
 import { preparer as preparerSite, tableDesChemins } from "../scripts/preparer-site.mjs";
 import { chargerD1, preparer as preparerD1 } from "../templates/myproperties/gestion/annonces-d1.mjs";
 import { CHEMIN_DONNEES, SITES } from "../templates/myproperties/gestion/depot.mjs";
@@ -55,14 +56,6 @@ function assetsDe(dossier) {
   };
 }
 
-// Les fichiers d'un dossier, chemins relatifs avec « / ».
-const fichiers = (dossier) => (fs.existsSync(dossier) ? fs.readdirSync(dossier, { recursive: true, withFileTypes: true }) : [])
-  .filter((e) => e.isFile()).map((e) => path.relative(dossier, path.join(e.parentPath ?? e.path, e.name)).split(path.sep).join("/"));
-
-// Ce que la mise en ligne garde pour deux sites seulement : l'ancien accueil, que plus aucune page ne charge.
-const LAISSES = new Set(["css/myproperties-connexion.css", "css/myproperties-portefeuille.css", "js/myproperties-connexion.js", "js/myproperties-portefeuille.js"]);
-
-exigerBs4();
 const oracle = dossierOracle();
 const MOT_DU_SITE = "preversion-de-test";
 const COOKIE = `mp_acces=${crypto.createHash("sha256").update(MOT_DU_SITE).digest("hex")}`;
@@ -71,7 +64,7 @@ globalThis.caches = { default: { match: async () => undefined, put: async () => 
 // Le D1 de test : le fichier des annonces de la référence, tel que la gestion le charge.
 const db = await fauxD1();
 await preparerD1(db);
-await chargerD1(db, { [CHEMIN_DONNEES]: fs.readFileSync(path.join(RACINE, CHEMIN_DONNEES), "utf8") }, SITES);
+await chargerD1(db, { [CHEMIN_DONNEES]: texteFige(RACINE) }, SITES);
 
 const objets = objetsDonnee();
 const TEMPORAIRE = fs.mkdtempSync(path.join(os.tmpdir(), "preparer-site-parite-"));
@@ -112,22 +105,10 @@ try {
       cas(`${site} ${f} : identique à la référence`, comparer(site, f, fs.readFileSync(path.join(dossier, f))));
     }
 
-    // Les fichiers du gabarit nettoyés : chacun de la référence est dans le dossier, aux mêmes octets.
-    const manquants = [];
-    for (const d of ["css", "js", "fonts", "images/charte"]) {
-      for (const r of fichiers(path.join(oracle, site, d))) {
-        const relatif = `${d}/${r}`;
-        if (LAISSES.has(relatif)) continue;
-        const ici = path.join(dossier, relatif);
-        if (!fs.existsSync(ici) || !fs.readFileSync(ici).equals(fs.readFileSync(path.join(oracle, site, relatif)))) manquants.push(relatif);
-      }
-    }
-    if (manquants.length) console.error(`  ${site} : ${manquants.slice(0, 10).join(", ")}`);
-    cas(`${site} : css/, js/, fonts/ et images/charte/ de la référence, aux mêmes octets`, manquants.length === 0);
-    // La chaîne Python écrit le rendu/empreintes.mjs du site, le même que le dossier préparé (relecture finale, D).
-    const empreintesPython = fs.readFileSync(path.join(oracle, site, "rendu", "empreintes.mjs"), "utf8");
-    cas(`${site} : rendu/empreintes.mjs de la chaîne Python, celui du dossier préparé`,
-      empreintesPython === fs.readFileSync(path.join(dossier, "rendu", "empreintes.mjs"), "utf8") && empreintesPython.includes(`site ${site} :`));
+    // Le rendu/empreintes.mjs de la référence (celui de la chaîne Python à la bascule), le même que le dossier préparé.
+    const empreintesRef = fs.readFileSync(path.join(oracle, site, "rendu", "empreintes.mjs"), "utf8");
+    cas(`${site} : rendu/empreintes.mjs de la référence, celui du dossier préparé`,
+      empreintesRef === fs.readFileSync(path.join(dossier, "rendu", "empreintes.mjs"), "utf8") && empreintesRef.includes(`site ${site} :`));
     fs.rmSync(dossier, { recursive: true, force: true });
   }
   cas("la table des fichiers renommés couvre chaque fichier à identifiant du gabarit",

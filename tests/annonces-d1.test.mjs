@@ -16,7 +16,7 @@ const { decouper, assembler, resumeDe, siteDe, preparer, chargerD1, lireD1, ecri
   pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "annonces-d1.mjs"))
 );
 const { versJson, CHEMIN_DONNEES, CHEMIN_R2 } = await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "depot.mjs")));
-const { fauxD1 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxD1, texteFige } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const SITES = [
   { cle: "marbella", localites: ["marbella"] },
@@ -31,7 +31,7 @@ function cas(nom, ok) {
 }
 const rendre = (d) => assembler({ annonces: d.annonces.map((l) => l.donnee), masquees: d.masquees.map((l) => l.donnee), reste: d.reste });
 
-const texte = fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8");
+const texte = texteFige(RACINE);
 const d = decouper(texte, SITES);
 cas("le fichier se rend à l'octet près", rendre(d) === texte);
 cas("versJson rend le même texte que le fichier", versJson(JSON.parse(texte)) === texte);

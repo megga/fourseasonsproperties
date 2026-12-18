@@ -1,0 +1,6 @@
+# Four Seasons Properties Marbella, fspmarbella.com
+
+User-agent: *
+Disallow: /__acces
+
+Sitemap: https://fspmarbella.com/sitemap.xml

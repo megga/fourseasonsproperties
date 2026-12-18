@@ -21,7 +21,7 @@
 // Les cas tournent sur une copie du worker dont la liste protégée est un bien
 // d'essai (tests/gestion-faux.mjs), jamais sur un vrai bien du site : Greg rend
 // un bien public ou privé depuis la gestion quand il veut (20.11.2026). Le vrai
-// bloc, lui, est comparé aux annonces privées de config/.
+// bloc, lui, est comparé aux annonces privées de la donnée figée (tests/reference/donnees/).
 //
 // Usage : node tests/myproperties-worker.test.mjs
 
@@ -30,7 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { BIEN_ESSAI, donneesDeTest, ecrireSiteMjs, fauxD1, siteDeTest } from "./gestion-faux.mjs";
+import { BIEN_ESSAI, donneesDeTest, ecrireSiteMjs, fauxD1, siteDeTest, texteFige } from "./gestion-faux.mjs";
 import { chargerD1, ecrireD1, lireD1, preparer } from "../templates/myproperties/gestion/annonces-d1.mjs";
 import { CHEMIN_DONNEES, SITES, versJson } from "../templates/myproperties/gestion/depot.mjs";
 
@@ -160,9 +160,9 @@ console.log("— la liste protégée est bien celle des données —");
 const source = fs.readFileSync(WORKER, "utf8");
 const vraiSource = fs.readFileSync(VRAI_WORKER, "utf8");
 const vraieListe = JSON.parse(vraiSource.match(/const BIENS_PROTEGES = (.*?\]);/s)[1]);
-const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+const donnees = JSON.parse(texteFige(RACINE));
 const privees = donnees.annonces.filter((a) => a.prive);
-vrai("le bloc généré porte exactement les annonces privées de config/",
+vrai("le bloc généré porte exactement les annonces privées de la donnée figée",
   JSON.stringify(vraieListe.map((b) => b.chemin).sort()) === JSON.stringify(privees.map((a) => `/property/${a.slug}`).sort()));
 vrai("chacune avec sa clé et ses photos", privees.every((a) => vraieListe.some((b) =>
   b.chemin === `/property/${a.slug}` && b.cle === a.cle_acces && b.photos.length > 0)));

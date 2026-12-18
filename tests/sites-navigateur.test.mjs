@@ -46,7 +46,7 @@ const FICHE = {
   photos: [1, 2, 3].map((n) => [`villa-azur-0${n}.jpg`, `Villa Azur, photo ${n}`]),
 };
 const PYTHON = `
-import importlib.util, json, sys
+import importlib.util, json, os, sys
 def module(nom, fichier):
     spec = importlib.util.spec_from_file_location(nom, fichier)
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
@@ -65,7 +65,7 @@ def cartes(biens, destination):
     sys.argv = argv
     return "".join(SITE.carte({"localite": "Genève", "photos": [[b["slug"] + ".jpg", ""]], **b}, "fr", i).replace('href="property/', 'href="#')
                    for i, b in enumerate(biens))
-# Les vraies annonces de chaque site (config/myproperties-objets.json), en français et en anglais, dans l'ordre de
+# Les vraies annonces de chaque site (la donnée figée, tests/reference/donnees/), en français et en anglais, dans l'ordre de
 # l'accueil, plus une annonce au titre le plus long que la gestion accepte (140 caractères).
 LONG = {"fr": "Appartement 2 ch. en étage élevé | Logement lumineux avec vue sur le canal et la piscine | prix d’origine (OP) | livraison prochaine en 2027",
         "en": "Modern 2 BR apartment on a high floor | Bright home with canal and pool view | original price (OP) | handover soon, 2027, easy payment plans"}
@@ -73,6 +73,7 @@ def reels(destination):
     argv, sys.argv = sys.argv, ["site", "--destination", destination, "--hors-ligne"]
     SITE = module("reel_" + destination, argv[1] + "/myproperties-site-marbella.py")
     sys.argv = argv
+    SITE.CONFIG = os.path.join(argv[1], "..", "tests", "reference", "donnees")
     biens = [a for a in SITE.biens_du_site() if not a.get("prive")]
     long = json.loads(json.dumps(max(biens, key=lambda a: len(a["details"]))))
     long.update(slug="titre-le-plus-long", titre=LONG["fr"], en={**(long.get("en") or {}), "titre": LONG["en"]})

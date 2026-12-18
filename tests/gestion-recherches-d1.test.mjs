@@ -14,7 +14,7 @@ const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash, signer } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { CLE_CLIENTS, ecrireClients, lireClients } = await import(pathToFileURL(path.join(SITE, "gestion", "clients.mjs")));
-const { fauxD1, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { fauxD1, fauxGithub, fauxR2, donneesDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const ORIGINE = "https://gestion.fourseasonsproperties.ch";
 const CLE = "k".repeat(40);
@@ -262,14 +262,14 @@ console.log("La colonne notes : écrite par la note de la fiche seule");
 console.log("Sans la base");
 cas("sans la liaison RECHERCHES : 503", (await appel("/api/gestion/clients", { e: env({ RECHERCHES: undefined }) })).status === 503);
 cas("sans la base, le privé d'un bien se lit quand même (R2)", await (async () => {
-  const slug = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8")).annonces.find((a) => a.courtier === "gregory-lyonnet").slug;
+  const slug = JSON.parse(donneesDeTest(RACINE)).annonces.find((a) => a.courtier === "gregory-lyonnet").slug;
   const lu = await appel(`/api/gestion/annonces/${slug}/prive`, { e: env({ RECHERCHES: undefined }) });
   return lu.status === 200 && Array.isArray(lu.corps.recherches) && lu.corps.recherches.length === 0;
 })());
 cas("sans la base, enregistrer le privé d'un bien garde les recherches de R2 (relecture du 22.11.2026)", await (async () => {
   const R2b = fauxR2(), sansBase = env({ RECHERCHES: undefined, PHOTOS: R2b });
   await ecrireClients(sansBase, { recherches: [{ id: "r00000000aa", courtier: "gregory-lyonnet", client: { nom: "Gardée" }, criteres: {} }], biens: {} });
-  const slug = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8")).annonces.find((a) => a.courtier === "gregory-lyonnet").slug;
+  const slug = JSON.parse(donneesDeTest(RACINE)).annonces.find((a) => a.courtier === "gregory-lyonnet").slug;
   const ecrit = await appel(`/api/gestion/annonces/${slug}/prive`, { methode: "PUT", corps: { commission: "3" }, e: sansBase });
   const relu = await lireClients(sansBase);
   return ecrit.status === 200 && relu.recherches.length === 1 && relu.recherches[0].client.nom === "Gardée" && relu.biens[slug].commission === 3;
