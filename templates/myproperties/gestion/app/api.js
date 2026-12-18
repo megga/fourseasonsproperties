@@ -166,6 +166,9 @@ const API = (() => {
     // Les gestes d'Alix sur un bien (lot 2) : le Suivi de sa fiche, et « Annuler » sous sa réponse (409 : refusé, l'erreur dit pourquoi).
     suiviAlix: (slug) => appeler("GET", "/alix/actions?bien=" + encodeURIComponent(slug), null, null, false, true),
     annulerAlix: (id) => appeler("POST", "/alix/actions/" + encodeURIComponent(id) + "/annuler", {}, null, false, true),
+    // « À traiter » au-dessus du fil (lot 3, gestion/alix-traiter.mjs) : les lignes, et le geste qui en ferme une.
+    aTraiterAlix: () => appeler("GET", "/alix/a-traiter", null, null, false, true),
+    traiterAlix: (id, corps) => appeler("POST", "/alix/a-traiter/" + encodeURIComponent(id), corps, null, false, true),
     // Les accès nominatifs aux sites (gestion/personnes.mjs).
     personnes: () => appeler("GET", "/personnes"),
     creerPersonne: (corps) => appeler("POST", "/personnes", corps),
