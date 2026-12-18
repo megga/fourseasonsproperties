@@ -37,6 +37,9 @@
 //                                                 true (« Nouvelle fiche ») : sa fiche naît dans la langue du texte
 //   PUT    /api/gestion/annonces/<slug>/visibilite {masquee} → masque l'annonce du site, ou l'affiche ;
 //                                                 {archivee} → l'archive (vendue, retirée) ou la sort des archives
+//                                                 (ecrireVisibilite, que l'annulation d'un geste d'Alix emploie aussi ;
+//                                                 fait par Alix pendant un tour du panneau, le geste est noté dans
+//                                                 alix_actions, gestion/alix-actions.mjs)
 //   DELETE /api/gestion/annonces/<slug>           efface le bien pour de bon, affiché, masqué ou archivé : la donnée,
 //                                                 ses fichiers dans R2, son propriétaire, ses pièces internes et ses
 //                                                 mots de passe
@@ -105,6 +108,7 @@ import { notesRoute, relevantDesNotes } from "./notes.mjs";
 import { detacher } from "./notes-d1.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
+import { noterAction, visibiliteDe } from "./alix-actions.mjs";
 import { dicteeRoute, relevantDeLaDictee } from "./dictee.mjs";
 import { etatCommun, etatDe, lirePersonnes, ouvreParMotDePasse, personnesRoute, regleDuBien, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
 import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
@@ -151,7 +155,7 @@ export async function actions(request, env, route, config, session, github, atte
   // Les notes de Greg, dans la même base D1 (gestion/notes.mjs).
   if (relevantDesNotes(route)) return notesRoute(request, env, route, config, session, github, attendre);
   // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
-  if (relevantDAlix(route)) return alixRoute(request, env, route, session);
+  if (relevantDAlix(route)) return alixRoute(request, env, route, session, fetch, { config, github });
   // La dictée en direct : la session et la remise au propre, par le socle MEGGA (gestion/dictee.mjs).
   if (relevantDeLaDictee(route)) return dicteeRoute(request, env, route, config, session, github);
   // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).
@@ -377,33 +381,24 @@ export async function actions(request, env, route, config, session, github, atte
     const corps = await request.json().catch(() => null);
     const archive = typeof corps?.archivee === "boolean";
     if (typeof corps?.masquee !== "boolean" && !archive) return json({ erreur: "Il faut masquee ou archivee : true ou false." }, 400);
-    let annonce, apres, masquee;
-    const r = await modifierDepot(config, github, {
-      fichiers: [CHEMIN_DONNEES],
-      modifier: (textes) => {
-        const donnees = apres = JSON.parse(textes[CHEMIN_DONNEES]);
-        ({ annonce } = trouverAnnonce(donnees, slug));
-        if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
-        if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
-        if (archive) {
-          if (!archiverAnnonce(donnees, annonce, corps.archivee)) {
-            return { statut: 400, erreur: corps.archivee ? "L'annonce est déjà archivée." : "L'annonce n'est pas archivée." };
-          }
-        } else if (!masquerAnnonce(donnees, annonce, corps.masquee)) {
-          return { statut: 400, erreur: corps.masquee ? "L'annonce est déjà masquée." : "L'annonce est déjà affichée." };
+    const quoi = archive ? (corps.archivee ? "archivée" : "sortie des archives") : corps.masquee ? "masquée" : "affichée de nouveau";
+    const v = await ecrireVisibilite(env, config, github, session, slug, quoi, (donnees, annonce) => {
+      if (archive) {
+        if (!archiverAnnonce(donnees, annonce, corps.archivee)) {
+          return { statut: 400, erreur: corps.archivee ? "L'annonce est déjà archivée." : "L'annonce n'est pas archivée." };
         }
-        masquee = trouverAnnonce(donnees, slug).masquee;
-        const quoi = archive ? (corps.archivee ? "archivée" : "sortie des archives") : corps.masquee ? "masquée" : "affichée de nouveau";
-        return {
-          auteur: auteurDe(donnees, session),
-          fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
-          message: `Annonce ${slug} ${quoi} ${provenance(session)}`,
-        };
-      },
+      } else if (!masquerAnnonce(donnees, annonce, corps.masquee)) {
+        return { statut: 400, erreur: corps.masquee ? "L'annonce est déjà masquée." : "L'annonce est déjà affichée." };
+      }
+      return null;
     });
-    if (r.erreur) return json({ erreur: r.erreur }, r.statut);
-    // Le cadenas des sites lit la même liste : le visiteur ne voit plus la carte tout de suite.
-    await ecrireCaches(env, apres);
+    if (v.r.erreur) return json({ erreur: v.r.erreur }, v.r.statut);
+    const { r, annonce, masquee } = v;
+    // Un geste d'Alix pendant un tour du panneau : sa ligne (gestion/alix-actions.mjs). Hors de ce tour, rien n'est écrit.
+    if (session.tour) {
+      const genre = (archive ? corps.archivee : corps.masquee) ? (archive ? "archiver" : "masquer") : "remettre";
+      await noterAction(env, config, session, { bien: annonce.slug, genre, avant: v.avant, apres: v.apres });
+    }
     return json({ sha: r.sha, masquee, ...(archive ? { archivee: !!annonce.archivee } : {}), annonce: { ...annoncePublique(annonce), ...(masquee ? { masquee: true } : {}) } });
   }
 
@@ -769,6 +764,39 @@ async function traduireFicheRoute(request, env, slug, config, session, github) {
     console.error("traduction de la fiche", e.message);
     return json({ erreur: "La traduction n'a pas pu être faite." }, 502);
   }
+}
+
+/**
+ * Masquer, afficher, archiver ou sortir des archives une annonce, par modifierDepot : relue, 404 si elle n'existe pas,
+ * 403 si elle n'est pas à la session, puis `changer(donnees, annonce, avant)` (avant : {masquee, archivee} relu), qui
+ * la change et rend null, ou {statut, erreur} pour refuser sans rien écrire. Le cadenas des sites lit la même liste :
+ * les cartes cachées sont réécrites tout de suite. PUT …/visibilite et l'annulation d'un geste d'Alix
+ * (gestion/alix.mjs) passent par elle. Rend {r, annonce, masquee, avant, apres}.
+ */
+export async function ecrireVisibilite(env, config, github, session, slug, quoi, changer) {
+  let annonce, apres, masquee, avant, etat;
+  const r = await modifierDepot(config, github, {
+    fichiers: [CHEMIN_DONNEES],
+    modifier: (textes) => {
+      const donnees = apres = JSON.parse(textes[CHEMIN_DONNEES]);
+      ({ annonce } = trouverAnnonce(donnees, slug));
+      if (!annonce) return { statut: 404, erreur: "Annonce introuvable." };
+      if (!peutModifier(session, annonce)) return { statut: 403, erreur: "Cette annonce n'est pas la vôtre." };
+      avant = visibiliteDe(donnees, annonce);
+      const refus = changer(donnees, annonce, avant);
+      if (refus) return refus;
+      masquee = trouverAnnonce(donnees, slug).masquee;
+      etat = visibiliteDe(donnees, annonce);
+      return {
+        auteur: auteurDe(donnees, session),
+        fichiers: { [CHEMIN_DONNEES]: versJson(donnees) },
+        message: `Annonce ${slug} ${quoi} ${provenance(session)}`,
+      };
+    },
+  });
+  if (r.erreur) return { r };
+  await ecrireCaches(env, apres);
+  return { r, annonce, masquee, avant, apres: etat };
 }
 
 /** Une ligne par annonce : de quoi la reconnaître sans tout charger, et la

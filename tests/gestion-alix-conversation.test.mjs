@@ -92,7 +92,9 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
   const r = await alixRoute(poste({ texte: "  Combien de biens à Cologny ?  ", compte: "autre", secret: "x" }), ENV, ROUTE, ADMIN, p);
   const j = await r.json();
   const a = p.appels[0];
-  cas("le corps part avec le texte seul : ni compte, ni autre champ", a.url === PORTE && a.methode === "POST" && Object.keys(a.corps).join() === "texte");
+  // Le tour du panneau (lot 2) part avec le texte : 32 hexadécimaux ; la signature porte toujours sur le texte seul.
+  cas("le corps part avec le texte et le tour : ni compte, ni autre champ", a.url === PORTE && a.methode === "POST"
+    && Object.keys(a.corps).sort().join() === "texte,tour" && /^[0-9a-f]{32}$/.test(a.corps.tour));
   cas("…le texte part tel quel, sans les espaces autour", a.corps.texte === "Combien de biens à Cologny ?");
   cas("le compte part signé dans X-Gestion-Compte : celui de la session, le corps disait « autre »", compteVerifie(a) === "gregory-lyonnet");
   cas("…signé avec la clé du panneau, pas avec celle du site", compteVerifie(a, CLE) === null);
@@ -106,8 +108,8 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
   cas("…un demi-caractère isolé part en U+FFFD, l'empreinte signée est celle du texte envoyé",
     p2.appels[0].corps.texte === "a\uFFFDb" && compteVerifie(p2.appels[0]) === "gregory-lyonnet");
   cas("…avec la clé du site", a.auth === `Bearer ${CLE}`);
-  cas("…la réponse rendue : {reponse, id, quand}", r.status === 200 && j.reponse === "Douze biens à Cologny." && j.id === "m42" && j.quand === 1797580800
-    && Object.keys(j).sort().join() === "id,quand,reponse");
+  cas("…la réponse rendue : {reponse, id, quand, cartes, actions}, sans carte ni action ici", r.status === 200 && j.reponse === "Douze biens à Cologny." && j.id === "m42" && j.quand === 1797580800
+    && Object.keys(j).sort().join() === "actions,cartes,id,quand,reponse" && j.cartes.length === 0 && j.actions.length === 0);
   cas("clé jamais redirigée : redirect manual, sans délai plus court que la porte", a.redirect === "manual" && a.signal === undefined);
   cas("no-store", r.headers.get("cache-control") === "no-store");
 }
@@ -153,6 +155,34 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
   cas("429 relayé avec attente", debit.status === 429 && dj.attente === 12 && debit.headers.get("cache-control") === "no-store");
   const illisible = await alixRoute(poste({ texte: "Bonjour" }), ENV, ROUTE, ADMIN, porte(200, { autre: 1 }));
   cas("une réponse sans texte : 502", illisible.status === 502);
+}
+
+// un noyau d'avant `tour` (avant megga-agents#636)
+{
+  // Il refuse {texte, tour} en 400 ; {texte} seul passe.
+  const appels = [];
+  const ancien = async (url, o = {}) => {
+    const a = { url: String(url), methode: o.method || "GET", compte: o.headers?.["x-gestion-compte"], brut: o.body ?? null, corps: o.body ? JSON.parse(o.body) : null };
+    appels.push(a);
+    if (a.corps && "tour" in a.corps) return new Response(JSON.stringify({ erreur: "champ inconnu" }), { status: 400 });
+    return new Response(JSON.stringify({ reponse: "Douze biens à Cologny.", id: "m43", quand: 1797580800 }));
+  };
+  const r = await alixRoute(poste({ texte: "Combien à Cologny ?" }), ENV, ROUTE, ADMIN, ancien);
+  const j = await r.json();
+  cas("tour_refuse_400 : la réponse arrive, sans actions", r.status === 200 && j.reponse === "Douze biens à Cologny." && j.id === "m43" && j.actions.length === 0);
+  cas("…deux envois : {texte, tour}, puis {texte} seul", appels.length === 2 && Object.keys(appels[0].corps).sort().join() === "texte,tour"
+    && Object.keys(appels[1].corps).join() === "texte" && appels[1].corps.texte === "Combien à Cologny ?");
+  cas("…le second avec un compte signé valable, celui de la session", compteVerifie(appels[1]) === "gregory-lyonnet");
+
+  const deux = porte(400, { erreur: "illisible" });
+  const r2 = await alixRoute(poste({ texte: "Bonjour" }), ENV, ROUTE, ADMIN, deux);
+  cas("deux_400 : 502 comme avant, après deux envois seulement", r2.status === 502 && deux.appels.length === 2 && !(await r2.json()).reessayer);
+
+  const panne = porte(503, { reponse: "Je reviens vers vous." });
+  await alixRoute(poste({ texte: "Bonjour" }), ENV, ROUTE, ADMIN, panne);
+  const lecture = porte(400, { erreur: "illisible" });
+  await alixRoute(lit(), ENV, ROUTE, ADMIN, lecture);
+  cas("un_503 : un seul appel ; un 400 en lecture non plus ne relance pas", panne.appels.length === 1 && lecture.appels.length === 1);
 }
 
 // l'historique

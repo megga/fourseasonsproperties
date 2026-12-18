@@ -163,6 +163,9 @@ const API = (() => {
     // Un message ne repart jamais tout seul : le tour a pu passer, un second ferait un message en double.
     conversationAlix: (avant) => appeler("GET", "/alix/conversation" + (avant != null ? "?avant=" + encodeURIComponent(avant) : ""), null, null, false, true),
     ecrireAlix: (texte) => appeler("POST", "/alix/conversation", { texte }, null, false, true),
+    // Les gestes d'Alix sur un bien (lot 2) : le Suivi de sa fiche, et « Annuler » sous sa réponse (409 : refusé, l'erreur dit pourquoi).
+    suiviAlix: (slug) => appeler("GET", "/alix/actions?bien=" + encodeURIComponent(slug), null, null, false, true),
+    annulerAlix: (id) => appeler("POST", "/alix/actions/" + encodeURIComponent(id) + "/annuler", {}, null, false, true),
     // Les accès nominatifs aux sites (gestion/personnes.mjs).
     personnes: () => appeler("GET", "/personnes"),
     creerPersonne: (corps) => appeler("POST", "/personnes", corps),
