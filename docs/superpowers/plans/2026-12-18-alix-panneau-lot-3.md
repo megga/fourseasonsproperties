@@ -20,7 +20,7 @@
 - `recherche_client` n'envoie ni `suivi` ni rien d'autre que `client`, `criteres`, `notes` (`packs/immobilier/annonces.py:3065`). `envoyer_a_un_contact` n'écrit rien dans la gestion, et le chemin `/clients/recherches/<id>/envois` n'est pas dans ceux qu'Alix peut appeler (`packs/immobilier/gestion.py`, `CHEMIN`).
 - Les routes `/alix/a-traiter` et `/alix/a-traiter/<id>` sont déjà dans le module `alix-panneau` (`gestion/modules.mjs:117`) : hors liste, 404.
 
-## Décisions de ce plan (écarts soumis à la session chef d'orchestre avant d'être codés)
+## Décisions de ce plan (écarts validés par Julien le 18.12.2026, « Oui, tous »)
 
 1. **Les lignes se composent dans la gestion**, à chaque `GET /alix/a-traiter`, depuis les données elles-mêmes. Ce qui n'a pas d'état ailleurs (une demande traitée, un brouillon dit terminé, un rappel fait, un report à demain) va dans une table D1 `alix_traites`. Une relance faite s'écrit dans la recherche du client, et c'est elle qui sort la ligne.
 2. **« Attend un appel » vient des demandes du site.** Les visiteurs WhatsApp qui attendent un appel n'ont pas de marque dans le socle ; leur en donner une demande un outil ou une consigne d'Alix, donc le lot 5, derrière le réglage du client.
@@ -32,9 +32,10 @@
 8. **« Visite fixée ? » puis « Oui »** ferme la ligne et Alix écrit « Quel jour et à quelle heure, la visite de … ? » dans le fil ; la réponse de Greg passe par un tour normal. Noter la visite elle-même reste à Alix (consignes du lot 5).
 9. **« Ajouter aux contacts »** crée une recherche `{client: {nom, telephone}}` sans critères, comme `recherche_client` d'Alix le fait déjà. Un visiteur « sans nom » est un visiteur du journal des sept derniers jours dont le numéro n'est dans aucune recherche ni aucun partenaire.
 10. **Les deux trous d'outils** se comblent derrière `gestion.panneau` (champ neuf de `noyau/config.py`, faux par défaut, absent du YAML de Four Seasons). Éteint, `recherche_client` et `envoyer_a_un_contact` ont la même signature, la même description et les mêmes requêtes qu'aujourd'hui, et un test le prouve.
-11. **Les rappels** : comportement proposé à la session chef, en attente de sa réponse (voir « Rappels »). Rien n'est codé de ce côté avant.
+11. **Les rappels** : option A, choisie par Julien le 18.12.2026. Le rappel sans heure reste à 9 h ; la maquette sera corrigée.
+12. **« Relancé ? » pendant le chantier** ; le champ civilité viendra au lot 6.
 
-## Rappels : proposition (en attente)
+## Rappels : option A retenue
 
 A, recommandée. Le rappel part toujours sur WhatsApp, comme aujourd'hui : c'est la seule voie qui atteint Greg gestion fermée, et le fil du panneau est celui de WhatsApp (décision 1). En plus, le panneau le montre : `GENRES_DU_PANNEAU` gagne `rappel`, une route `GET /site/rappels` (compte signé) rend les rappels envoyés depuis sept jours, et la gestion en tire une ligne « Rappel » fermée par « Fait » (`alix_traites`). Pendant le chantier, les rappels du compte de Julien arrivent sur le WhatsApp de Julien.
 
@@ -66,7 +67,7 @@ B. Un rappel posé depuis le panneau n'arrive que dans le panneau. Il faut une c
 
 **Interfaces :**
 - `POST /site/conversation/trace {texte}` → `200 {id, quand}` : un message d'Alix ajouté au fil de la personne du compte signé (empreinte du texte signée), sans tour, sans WhatsApp, 500 caractères au plus. Mêmes refus que `/site/conversation` (401, 403, 400).
-- Selon la réponse sur les rappels (A) : `GENRES_DU_PANNEAU` gagne `rappel` ; `GET /site/rappels` → `{rappels: [{id, texte, quand, etat}]}` (en attente, et envoyés depuis sept jours).
+- Rappels (option A) : `GENRES_DU_PANNEAU` gagne `rappel` ; `GET /site/rappels` → `{rappels: [{id, texte, quand, etat}]}` (en attente, et envoyés depuis sept jours).
 - La porte sert `/site/:client/conversation/trace` (POST) et `/site/:client/rappels` (GET), sur le modèle de `conversation`.
 
 - [ ] Étape 1 : tests qui échouent (trace ajoutée au fil et rendue par `GET /site/conversation`, aucun envoi, compte refusé 403, texte trop long 400 ; rappels de la personne seulement). Étape 2 : ils échouent. Étape 3 : coder. Étape 4 : tests du noyau et de la porte en entier. Étape 5 : commit.
