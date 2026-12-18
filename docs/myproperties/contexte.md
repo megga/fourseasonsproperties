@@ -1249,8 +1249,8 @@ Une annonce supprimée garde son privé dans le fichier (comme ses photos dans R
 Chaque bien a une référence : celle de Greg, ou une référence opaque de la
 même forme (« XXXX-XXXX », sans 0, O, 1, I ni L), qui ne dit ni la commune ni
 le type. Les 137 biens qui n'en avaient pas l'ont reçue le 12.11.2026
-(`scripts/myproperties-references.mjs`, rejouable, `--verifier` pour
-contrôler) ; une annonce créée sans référence en reçoit une, et une
+(`scripts/myproperties-references.mjs`, retiré le 18.12.2026 quand les
+annonces ont quitté `config/`) ; une annonce créée sans référence en reçoit une, et une
 référence déjà prise est refusée. Elle est rangée dans le champ `reference`,
 hors du tableau des détails : les pages publiques ne changent pas.
 
@@ -1266,7 +1266,6 @@ hors du tableau des détails : les pages publiques ne changent pas.
 | `templates/myproperties/gestion/vitrine.mjs` | la vitrine des partenaires : sans prix ni adresse, et la recherche « plus ou moins » |
 | `templates/myproperties/gestion/clients.mjs` | les recherches des clients, le propriétaire et le partage des biens : chiffrés dans R2, jamais dans le dépôt |
 | `templates/myproperties/gestion/references.mjs` | les références opaques des biens qui n'en ont pas |
-| `scripts/myproperties-references.mjs` | attribue les références manquantes dans `config/` ; `--verifier` |
 | `templates/myproperties/gestion/index.html` | la page de la gestion (rail, plan de travail, fenêtres) |
 | `templates/myproperties/gestion/app/` | l'interface : `api.js` (appels, session de 15 minutes), `brouillons.js` (saisies en cours), `socle.js` (état, lecture des annonces, Genève par défaut), `vues.js`, `fenetres.js`, `actions.js`, `reglages.js`, `parametres.js`, `menus.js`, `evenements.js`, `app.css`, `lieux.json` (communes suisses avec codes postaux, Haute-Savoie, Ain, quartiers de Dubaï et de Marbella) |
 | `templates/myproperties/gestion/bien.mjs` | « Le bien » : chiffres, type, transaction, adresse, commune ou quartier, avec détails, clés, anglais et facettes |

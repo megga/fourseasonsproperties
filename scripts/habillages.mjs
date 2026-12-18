@@ -16,7 +16,8 @@
 //   - clients/fourseasons/statique/images/charte/ : ces images marquées, et celles qu'un seul site a (décision 12.10).
 //
 // Usage : PATH="$PWD/.venv/bin:$PATH" node scripts/habillages.mjs <dossier-oracle>
-// (le dossier fait par bash scripts/oracle-sites.sh <dossier> ; Python lit les réglages des sites).
+// (le dossier que faisait scripts/oracle-sites.sh, retiré le 18.12.2026 avec la chaîne Python : la référence figée,
+// tests/reference/pages, n'a que les pages ; refaire un oracle complet demande de reprendre ce script dans l'histoire).
 
 import fs from "node:fs";
 import path from "node:path";

@@ -124,7 +124,7 @@ MAPBOX = os.environ.get("MAPBOX_TOKEN", "").strip() if SITE.get("mapbox") else "
 if MAPBOX and not re.fullmatch(r"pk\.[A-Za-z0-9._-]+", MAPBOX):
     sys.exit("MAPBOX_TOKEN : il faut un jeton public Mapbox (pk.…), jamais un jeton secret (sk.…)")
 
-CONFIG = os.path.join(RACINE, "config")
+CONFIG = os.path.join(RACINE, "tests", "reference", "donnees")
 ANCIEN = "https://fourseasonsproperties.ch"
 NOUVEAU = f"https://{DOMAINE}"
 FEUILLE = "/css/myproperties-marbella.css"

@@ -1,6 +1,6 @@
 // Le formulaire « Nouvelle annonce » d'Alix (WhatsApp Flow) : fabriqué
-// d'après les communes et les types du site (config/myproperties-objets.json),
-// puis publié chez Meta. Voir alix/src/formulaire.js.
+// d'après les communes du site (lues dans la base D1 du client par scripts/lire-d1.mjs :
+// wrangler connecté au compte, une lecture seule), puis publié chez Meta. Voir alix/src/formulaire.js.
 //
 //   node scripts/alix-flow-annonce.mjs                  affiche le Flow JSON, sans rien envoyer
 //   META_TOKEN=… node scripts/alix-flow-annonce.mjs --publier
@@ -10,15 +10,18 @@
 //
 // Une commune nouvelle sur le site : relancer avec --publier (un Flow publié ne
 // se modifie pas : un nouveau est créé, l'ancien est retiré par Meta à la demande).
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+// serveur.mjs d'abord : chargé seul, annonces.mjs tombe dans le cycle de ses imports (pieces.mjs lit POIDS_DOCUMENT
+// avant qu'il existe), comme dans la gestion où serveur.mjs est toujours le premier.
+await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "serveur.mjs")));
 const { choix } = await import(pathToFileURL(path.join(RACINE, "templates", "myproperties", "gestion", "annonces.mjs")));
 const { flowAnnonce } = await import(pathToFileURL(path.join(RACINE, "alix", "src", "formulaire.js")));
 
-const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+const { lireReste } = await import(pathToFileURL(path.join(RACINE, "scripts", "lire-d1.mjs")));
+const donnees = lireReste(process.env.CLIENT || "fourseasons");
 const flow = flowAnnonce(choix(donnees));
 
 if (!process.argv.includes("--publier")) {

@@ -9,12 +9,11 @@
 //   node scripts/gestion-compte.mjs <courtier> <email> [admin]
 //   node scripts/gestion-compte.mjs gregory-lyonnet gl@fourseasonsgroup.ch admin
 //
-// <courtier> est le slug du courtier dans config/myproperties-objets.json.
+// <courtier> est le slug du courtier, vérifié dans la base D1 du client (scripts/lire-d1.mjs : wrangler connecté
+// au compte, une lecture seule). CLIENT=<clé> pour un autre client que fourseasons.
 // « admin » lui donne la main sur toutes les annonces, pas seulement les siennes.
 
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { lireReste } from "./lire-d1.mjs";
 import { fabriquerHash } from "../templates/myproperties/gestion/serveur.mjs";
 
 const [courtier, email, role] = process.argv.slice(2);
@@ -23,8 +22,7 @@ if (!courtier || !email) {
   process.exit(1);
 }
 
-const ICI = path.dirname(fileURLToPath(import.meta.url));
-const objets = JSON.parse(fs.readFileSync(path.join(ICI, "..", "config", "myproperties-objets.json"), "utf8"));
+const objets = lireReste(process.env.CLIENT || "fourseasons");
 if (!objets.courtiers.some((c) => c.slug === courtier)) {
   console.error(`Courtier inconnu : ${courtier}. Connus : ${objets.courtiers.map((c) => c.slug).join(", ")}`);
   process.exit(1);
