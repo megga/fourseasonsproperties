@@ -217,10 +217,17 @@ export default {
 // ─── Le minutage des pages du rendu (Server-Timing) ──────────────
 //
 // Une réponse du rendu (pageRendue : l'accueil, une fiche, le plan du site, leur copie de repli ou leur 503) porte un
-// en-tête Server-Timing (jamais un 404) : ce que servirPage y a mis (d1, cache, fab, rendu ; rendu/servir.mjs), précédé des lectures
-// du worker pour cette requête : prives (la liste des mandats hors marché, privesDuSite), caches et verrou (les
-// lectures R2 de lireCaches et lireVerrou), en millisecondes, cumulées. Des noms fixes : ni chemin, ni version, ni
-// base, ni erreur. Une fiche hors marché refusée hors de sa porte n'en porte pas ; les autres réponses ne changent pas.
+// en-tête Server-Timing (jamais un 404) : ce que servirPage y a mis (d1, fab, rendu ; rendu/servir.mjs), précédé des
+// lectures du worker pour cette requête : prives (la liste des mandats hors marché, privesDuSite), caches et verrou
+// (lireCaches et lireVerrou, dans R2), en millisecondes, cumulées. Des noms fixes et des durées : ni chemin, ni
+// version, ni base, ni erreur, ni état. Une fiche hors marché refusée hors de sa porte n'en porte pas ; les autres
+// réponses ne changent pas.
+//
+// Dans un Worker, performance.now() n'avance qu'aux entrées-sorties : les durées comptent l'attente de D1, du cache
+// et de R2, pas le calcul. Toutes les lectures R2 ne sont pas mesurées : seules celles de page(), de sansBiensCaches,
+// de marquerVerrou et de marquerBiens le sont ; ni lireVerrou dans visite(), biensOuverts() et le verrou des fiches
+// lu avant page() (site.fetch), ni lireCaches des biens par accès (biensDeLaPersonne), ni la fiche servie par ce
+// parcours, qui passe par une nouvelle Request et ne porte donc pas les durées du worker.
 
 // Par requête : { prives, caches, verrou } (des durées) et rendu (le Server-Timing de servirPage).
 const chronos = new WeakMap();
@@ -1224,8 +1231,9 @@ async function pageRendue(request, env, url, { porteDuBien = false } = {}) {
   if (!reponse) return null;
   // Hors de sa porte, la fiche d'un mandat hors marché rend 503 sans minutage : rien n'y dit qu'elle existe.
   if (reponse.headers.get("x-rendu-prive") === "1" && !porteDuBien) return indisponible();
-  // Une fiche absente de D1 rend le 404 sans minutage, comme celle que le cadenas cache (page()) : les deux restent
-  // impossibles à distinguer.
+  // Une fiche absente de D1 rend le 404 sans minutage, comme celle que le cadenas cache (page()) : hors panne, les
+  // deux sont impossibles à distinguer. Pendant une panne de D1, non : la fiche cachée par le cadenas rend toujours
+  // 404 (R2), l'adresse inexistante 503 (le rendu n'a ni D1 ni copie).
   if (reponse.headers.get("x-rendu") === "absent") return pageIntrouvable(env, url);
   const mesures = chronos.get(request);
   if (mesures) mesures.rendu = reponse.headers.get("Server-Timing");

@@ -840,17 +840,17 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
   {
     const forme = (r) => (r.headers.get("Server-Timing") || "").split(", ").map((p) => p.replace(/=[\d.]+$/, "")).join(", ");
     const propre = (st) => typeof st === "string" && st.split(", ").every((p) =>
-      /^(?:prives|caches|verrou|d1|fab|rendu);dur=\d+(?:\.\d)?$|^cache;desc=(?:trouve|fabrique|absent|repli|aucun)$|^d1;desc=retenu$/.test(p));
+      /^(?:prives|caches|verrou|d1|fab|rendu);dur=\d+(?:\.\d)?$/.test(p));
     const f = await site("/property/" + S, { RENDU: "d1" });
     const st = f.headers.get("Server-Timing");
-    vrai("Server-Timing sur une fiche : prives, caches, verrou (R2), puis d1, cache, rendu", f.status === 200
-      && /^prives;dur, caches;dur, verrou;dur, d1;dur, cache;desc=(?:trouve|fabrique)(?:, fab;dur)?, rendu;dur$/.test(forme(f)), `(${st})`);
+    vrai("Server-Timing sur une fiche : prives, caches, verrou (R2), puis d1, fab, rendu", f.status === 200
+      && /^prives;dur, caches;dur, verrou;dur, d1;dur(?:, fab;dur)?, rendu;dur$/.test(forme(f)), `(${st})`);
     vrai("…sans slug, ni version, ni site", propre(st) && !st.includes(S) && !st.includes("geneve") && !st.includes(f.headers.get("ETag").slice(2, -1)));
     const a = await site("/", { RENDU: "d1" });
     vrai("…sur l'accueil : caches et verrou (R2), puis le rendu", a.status === 200
-      && /^caches;dur, verrou;dur, d1;dur, cache;desc=(?:trouve|fabrique)(?:, fab;dur)?, rendu;dur$/.test(forme(a)), `(${a.headers.get("Server-Timing")})`);
+      && /^caches;dur, verrou;dur, d1;dur(?:, fab;dur)?, rendu;dur$/.test(forme(a)), `(${a.headers.get("Server-Timing")})`);
     const plan = await site("/sitemap.xml", { RENDU: "d1" });
-    vrai("…sur le plan du site", plan.status === 200 && /cache;desc=/.test(forme(plan)) && propre(plan.headers.get("Server-Timing")));
+    vrai("…sur le plan du site", plan.status === 200 && /d1;dur/.test(forme(plan)) && propre(plan.headers.get("Server-Timing")));
     const absente = await site("/property/bien-supprime", { RENDU: "d1" });
     vrai("…mais pas sur le 404 d'une fiche absente de D1, pareil à celui d'une fiche cachée par le cadenas",
       absente.status === 404 && !absente.headers.has("Server-Timing"));
@@ -983,7 +983,7 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
     const r2 = await site("/property/" + PUBLIQUE, panne);
     const r3 = await site("/property/" + S, { ...panne, cookie: cookiePrive });
     vrai("D1 en panne, échec retenu : la fiche publique vient de sa copie sans relire D1", r1.status === 200 && r2.status === 200
-      && canonique(await r2.text(), PUBLIQUE) && lectures === lu && /d1;desc=retenu, cache;desc=repli/.test(r2.headers.get("Server-Timing") || ""));
+      && canonique(await r2.text(), PUBLIQUE) && lectures === lu && /d1;dur=0, rendu;dur=/.test(r2.headers.get("Server-Timing") || ""));
     vrai("…et la fiche privée, par sa porte, rend toujours 503, jamais une copie", r3.status === 503 && (await r3.text()) === "" && lectures === lu);
   }
 
