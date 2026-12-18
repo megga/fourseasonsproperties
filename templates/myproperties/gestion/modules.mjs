@@ -25,7 +25,7 @@ export const SOCLE = {
   scripts: ["/js/motion.js", "app/api.js", "app/socle.js", "app/vues.js", "app/versions.js", "app/fenetres.js", "app/menus.js",
     "app/actions.js", "app/reglages.js", "app/mobile.js", "app/brouillons.js", "app/historique.js", "app/evenements.js"],
   menu: ["versions"],
-  secrets: ["GESTION_SECRET", "GESTION_COMPTES", "GESTION_GITHUB_TOKEN", "GESTION_DEPOT", "GESTION_BRANCHE", "ANNONCES_SOURCE", "ANNONCES_EXPORT_GIT",
+  secrets: ["GESTION_SECRET", "GESTION_COMPTES", "GESTION_COMPTES_EQUIPE", "GESTION_GITHUB_TOKEN", "GESTION_DEPOT", "GESTION_BRANCHE", "ANNONCES_SOURCE", "ANNONCES_EXPORT_GIT",
     "GESTION_JETON"],
   liaisons: ["ANNONCES", "PHOTOS", "ASSETS"],
 };
