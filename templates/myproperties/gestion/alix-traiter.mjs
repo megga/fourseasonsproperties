@@ -150,6 +150,9 @@ const ms = (v) => (typeof v === "number" && Number.isFinite(v) ? (v < 1e11 ? Mat
 
 const initiales = (nom) => String(nom || "").split(/\s+/).filter((m) => /\p{L}/u.test(m)).slice(0, 2).map((m) => [...m][0]).join("").toUpperCase();
 const borne = (v, n) => String(v ?? "").trim().slice(0, n);
+/** Un nom ou un titre dans une phrase d'Alix au fil : lettres, chiffres, espaces et ponctuation des noms seulement, borné.
+ *  Le nom d'une demande vient du formulaire public du site : il n'entre au fil que comme un nom (relecture du 18.12.2026). */
+const dansLaPhrase = (v, n = 60) => String(v ?? "").replace(/[^\p{L}\p{N} '’.,&-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, n).trim();
 const personne = (nom, telephone) => ({ nom: borne(nom, 120), initiales: initiales(nom), telephone: borne(telephone, 40) || null });
 /** Un numéro en chiffres internationaux : 00 et un 0 national (Suisse) ramenés à l'indicatif. "" s'il est trop court. */
 export function chiffres(numero) {
@@ -301,7 +304,7 @@ async function lireRappels(ctx) {
   const clePanneau = s && cleDuPanneau(ctx.env, s.cle);
   if (!clePanneau || !COMPTE_SIGNE.test(String(ctx.session.courtier ?? ""))) return null;
   const r = await ctx.appeler(`${s.base}/site/${s.client}/rappels`, {
-    headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "GET", null) },
+    headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "GET", "/site/rappels", null) },
     redirect: "manual",
   });
   if (!r.ok) throw new Error(`rappels : ${r.status}`);
@@ -399,21 +402,21 @@ async function faire(ctx, ligne, geste, nom) {
     const suivi = geste === "oui" ? { dernierContact: jourGeneve(0), relance: null } : { relance: demain };
     const r = await versClients(ctx, "PUT", `/clients/recherches/${ligne.ref}`, { suivi });
     if (!r.ok) return { erreur: await refus(r) };
-    return { phrase: geste === "oui" ? `J’ai noté la relance de ${ligne.personne.nom}.` : `J’ai reporté la relance de ${ligne.personne.nom} au ${jjmm(demain)}` };
+    return { phrase: geste === "oui" ? `J’ai noté la relance de ${dansLaPhrase(ligne.personne.nom)}.` : `J’ai reporté la relance de ${dansLaPhrase(ligne.personne.nom)} au ${jjmm(demain)}` };
   }
   if (ligne.genre === "visiteur") {
     const r = await versClients(ctx, "POST", "/clients/recherches", { client: { nom, telephone: ligne.personne.telephone } });
     if (!r.ok) return { erreur: await refus(r) };
     await noter(env, session.courtier, ligne.id, geste);
-    return { phrase: `J’ai ajouté ${(await r.json()).recherche?.client?.nom || nom} aux contacts.` };
+    return { phrase: `J’ai ajouté ${dansLaPhrase((await r.json()).recherche?.client?.nom || nom)} aux contacts.` };
   }
   if (ligne.genre === "appel" && geste === "plus-tard") {
     await noter(env, session.courtier, ligne.id, geste, instantGeneve(jourGeneve(1), ...(await heureDuReport(ctx))));
     return { phrase: null };
   }
   await noter(env, session.courtier, ligne.id, geste);
-  if (ligne.genre === "appel") return { phrase: `Quel jour et à quelle heure, la visite de ${ligne.personne.nom} ?` };
-  if (ligne.genre === "brouillon") return { phrase: `J’ai noté la fiche ${ligne.bien.titre} comme terminée.` };
+  if (ligne.genre === "appel") return { phrase: `Quel jour et à quelle heure, la visite de ${dansLaPhrase(ligne.personne.nom)} ?` };
+  if (ligne.genre === "brouillon") return { phrase: `J’ai noté la fiche « ${dansLaPhrase(ligne.bien.titre, 200)} » comme terminée.` };
   return { phrase: null };
 }
 
@@ -441,7 +444,7 @@ async function tracer(ctx, texte) {
       method: "POST",
       headers: {
         authorization: `Bearer ${s.cle}`,
-        "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "POST", texte),
+        "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "POST", "/site/conversation/trace", texte),
         "content-type": "application/json",
       },
       body: JSON.stringify({ texte }),

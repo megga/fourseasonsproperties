@@ -577,7 +577,7 @@
     switch (l.genre) {
       case "relance": return { ini: p.initiales || initiales(qui), nom: qui, quoi: T.relancer, ouvrable: true };
       case "appel": return { ini: p.initiales || initiales(qui), nom: qui, quoi: l.reportee && l.rappel ? T.rappelDemain + l.rappel : T.attendAppel, ouvrable: true };
-      case "visiteur": { const n = Math.max(1, Number(l.messages) || 0); return { ic: IC.msg, nom: qui, quoi: T.sansNom + nombreDe(n, "message", "messages").replace("\u00a0", " "), ouvrable: true }; }
+      case "visiteur": { const n = Math.max(1, Number(l.messages) || 0); return { ic: IC.msg, nom: p.telephone || qui, quoi: T.sansNom + nombreDe(n, "message", "messages").replace("\u00a0", " "), ouvrable: true }; }
       case "match": return { ic: IC.lien, nom: nombreDe(Number(l.nombre) || 0, "bien", "biens").replace("\u00a0", " ") + T.aRapprocher, quoi: T.match, va: true };
       case "brouillon": return { ic: IC.doc, nom: (l.bien && l.bien.titre) || "", quoi: T.brouillon, ouvrable: true };
       case "rappel": return { ic: IC.msg, nom: majuscule(String(l.texte || "")), quoi: T.rappel, coche: true };
@@ -631,7 +631,7 @@
   // Ce que montre une ligne ouverte : ses gestes, puis la question qui ferme la boucle, ou le champ du nom.
   function zoneDe(l, v) {
     const id = att(l.id), et = B.etape[l.id] || "", qui = v.nom, tel = chiffresDe(l.personne && l.personne.telephone);
-    const err = B.erreur[l.id] ? `<p class="ax-tache-err" role="alert">${esc(B.erreur[l.id])}</p>` : "";
+    const err = B.erreur[l.id] ? `<p class="ax-tache-err">${esc(B.erreur[l.id])}</p>` : "";
     const question = (q) => `<div class="ax-tache-q"><span class="ax-tache-qt">${esc(String(q).replace(/ ([?!:;])/g, "\u00a0$1"))}</span><span class="ax-oui-non">${
       gesteBouton(T.oui, T.oui, `data-ax-geste="oui" data-ax-id="${id}"`, false)}${gesteBouton(T.plusTard, T.plusTard, `data-ax-geste="plus-tard" data-ax-id="${id}"`, false)}</span></div>`;
     const gestes = (h) => `<div class="ax-tache-gestes">${h}</div>`;
@@ -786,6 +786,8 @@
       B.erreur[l.id] = message;
       annoncer(message);
       dessinerTaches();
+      // Le bouton du geste était désactivé pendant l'envoi : le focus revient à la ligne.
+      if (E.ouvert) focaliser(`[data-ax-ligne="${CSS.escape(l.id)}"]`);
       if (e && e.statut === 404) lireTaches();
     });
   }

@@ -207,7 +207,7 @@ body.ax-actif .n-barre{padding-right:104px}
 .ax-taches-t[aria-expanded="true"] svg{transform:rotate(90deg)}
 .ax-num-plus{font-size:11px;line-height:1;vertical-align:super;margin-left:2px;color:var(--gris-texte);font-variant-numeric:tabular-nums}
 /* La liste a sa hauteur et défile dedans ; la marge laisse la place au cadre du focus. */
-.ax-taches-l{max-height:min(45vh,420px);overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px;scrollbar-width:thin}
+.ax-taches-l{max-height:min(45vh,420px);overflow-y:auto;overscroll-behavior:contain;margin:-4px;padding:4px;scrollbar-width:thin}
 .ax-tache{display:flex;flex-direction:column}
 .ax-tache-r{display:flex;align-items:center;gap:4px}
 .ax-tache-l{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:44px;padding:0 6px 0 2px;border:0;border-radius:10px;background:none;font:inherit;text-align:left;color:var(--nuit);cursor:pointer;transition:background .2s}

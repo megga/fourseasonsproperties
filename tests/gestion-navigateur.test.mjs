@@ -79,7 +79,7 @@ async function reponseDesGestes(recu) {
     const cheminPorte = new URL(String(url)).pathname;
     if (traceAlix.actif && cheminPorte.endsWith("/rappels")) return Response.json({ rappels: traceAlix.rappels, heure: "09:00" });
     if (cheminPorte.endsWith("/conversation/trace")) {
-      if (!/^v1:[a-z0-9][a-z0-9._-]{0,79}:[0-9]+:[0-9a-f]{64}$/.test(init?.headers?.["x-gestion-compte"] ?? "")) return Response.json({ erreur: "compte refusé" }, { status: 403 });
+      if (!/^v2:[a-z0-9][a-z0-9._-]{0,79}:[0-9]+:[0-9a-f]{64}$/.test(init?.headers?.["x-gestion-compte"] ?? "")) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       const quand = Math.floor(Date.now() / 1000), id = "t" + ++traceAlix.n;
       traceAlix.fil.push({ id, de: "alix", texte: JSON.parse(init.body).texte, quand });
       return Response.json({ id, quand });
@@ -93,10 +93,10 @@ async function reponseDesGestes(recu) {
       return Response.json({ periode: "", total: 1, personnes: [{ personne: "+41790000031", nom: "Marion", role: "visiteur", dernier: 1794860000, messages: 2, extraits: [] }] });
     }
     // Le panneau d'Alix (gestion/alix.mjs, module alix-panneau) : un historique de deux messages, puis une réponse ;
-    // `panne` rend 503 (Alix ne répond pas). Le compte se lit dans l'en-tête signé X-Gestion-Compte (v1:<compte>:…),
+    // `panne` rend 503 (Alix ne répond pas). Le compte se lit dans l'en-tête signé X-Gestion-Compte (v2:<compte>:…),
     // jamais dans l'adresse ni dans le corps ; sans lui, 403 comme le noyau.
     if (new URL(String(url)).pathname.endsWith("/conversation")) {
-      const compte = /^v1:([a-z0-9][a-z0-9._-]{0,79}):[0-9]+:[0-9a-f]{64}$/.exec(init?.headers?.["x-gestion-compte"] ?? "")?.[1];
+      const compte = /^v2:([a-z0-9][a-z0-9._-]{0,79}):[0-9]+:[0-9a-f]{64}$/.exec(init?.headers?.["x-gestion-compte"] ?? "")?.[1];
       if (!compte) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       if ((init?.method || "GET") === "GET") {
         const hier = Math.floor(Date.now() / 1000) - 86400;
@@ -2544,7 +2544,7 @@ try {
       const idFp = await fp.getAttribute("data-ax-tache");
       await fp.locator('button:has-text("Terminée")').click();
       cas(`${taille} : « Terminée » : la ligne part`, await sansLigne(idFp));
-      cas(`${taille} : « J’ai noté la fiche … comme terminée. » arrive dans le fil`, await dansLeFil(`J’ai noté la fiche ${brouillon.fiche?.titre || brouillon.titre} comme terminée.`));
+      cas(`${taille} : « J’ai noté la fiche … comme terminée. » arrive dans le fil`, await dansLeFil(`J’ai noté la fiche « ${brouillon.fiche?.titre || brouillon.titre} » comme terminée.`));
 
       // Match : la ligne ouvre Match (à côté du panneau ; sur iPhone, le panneau se rabat).
       lignes = await lignesBandeau();

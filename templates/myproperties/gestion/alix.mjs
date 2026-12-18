@@ -26,11 +26,12 @@
 // Le compte n'est ni dans l'adresse ni dans le corps : il part signé dans l'en-tête X-Gestion-Compte, car la clé du
 // site est aussi posée sur les sites publics (PUBLIC, modules.mjs). Le compte est le courtier de la session, jamais une
 // valeur de la requête ; le noyau vérifie la signature, puis le relie à sa personne gestionnaire.
-//   X-Gestion-Compte: v1:<compte>:<exp>:<signature>
+//   X-Gestion-Compte: v2:<compte>:<exp>:<signature>
 //     exp        secondes Unix, maintenant + 120 (le noyau refuse au-delà, et à plus de 300 s dans le futur)
 //     signature  HMAC-SHA256 hexadécimal, clé GESTION_PANNEAU_CLE (SITE_PANNEAU_CLE au noyau, la même valeur), de
-//                "v1\n<compte>\n<exp>\n<GET|POST>\n<empreinte>", empreinte = SHA-256 hexadécimal du texte envoyé
-//                pour un POST (le texte seul, sans le tour), vide pour un GET
+//                "v2\n<compte>\n<exp>\n<GET|POST>\n<route>\n<empreinte>", route = celle du socle sans paramètres
+//                (/site/conversation, /site/conversation/trace, /site/rappels), empreinte = SHA-256 hexadécimal du
+//                texte envoyé pour un POST (le texte seul, sans le tour), vide pour un GET
 // Sans GESTION_PANNEAU_CLE valable (32 caractères au moins, autre que SOCLE_SITE_CLE), 503 comme sans socle. La porte
 // attend Alix jusqu'à 90 s (endormie, elle met 20 à 60 s à se réveiller) : la gestion ne coupe pas avant elle.
 
@@ -78,11 +79,13 @@ export function cleDuPanneau(env, cleDuSite) {
   return cle.length >= CLE_PANNEAU_MIN && cle !== cleDuSite ? cle : null;
 }
 
-/** L'en-tête X-Gestion-Compte : le compte, l'échéance et la signature de la requête (texte pour un POST, null pour un GET). */
-export async function compteSigne(cle, compte, methode, texte) {
+/** L'en-tête X-Gestion-Compte : le compte, l'échéance et la signature de la requête, liée à sa route du socle
+ *  (`/site/conversation`, `/site/conversation/trace`, `/site/rappels`) pour qu'elle ne vaille pour aucune autre
+ *  (relecture du 18.12.2026) ; texte pour un POST, null pour un GET. */
+export async function compteSigne(cle, compte, methode, chemin, texte) {
   const exp = maintenant() + SIGNATURE_S;
   const empreinte = texte === null ? "" : await sha256Hex(texte);
-  return `v1:${compte}:${exp}:${await hmacHex(`v1\n${compte}\n${exp}\n${methode}\n${empreinte}`, cle)}`;
+  return `v2:${compte}:${exp}:${await hmacHex(`v2\n${compte}\n${exp}\n${methode}\n${chemin}\n${empreinte}`, cle)}`;
 }
 
 /** `contexte` : {config, github} de la gestion, pour lire les annonces et écrire une annulation (gestion/actions.mjs). */
@@ -180,7 +183,7 @@ async function conversation(request, env, session, appeler, contexte) {
     method: c ? "POST" : "GET",
     headers: {
       authorization: `Bearer ${cle}`,
-      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, c ? "POST" : "GET", c ? c.texte : null),
+      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, c ? "POST" : "GET", "/site/conversation", c ? c.texte : null),
       ...(c ? { "content-type": "application/json" } : {}),
     },
     ...(c ? { body: JSON.stringify(c) } : {}),
