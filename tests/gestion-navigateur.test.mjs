@@ -479,6 +479,22 @@ try {
     const champsBien = corps.at(-1)?.champs || {};
     cas("en anglais, « Le bien » enregistre les chambres seules, sans toucher aux textes", Object.keys(champsBien).join() === "chambres" && champsBien.chambres === chambres
       && donnees().annonces.find((a) => a.slug === slug).en.titre === "A light-filled home, rewritten by hand");
+    // Le titre anglais et un chiffre changés ensemble : un seul envoi, `en` et le chiffre côte à côte.
+    await page.click('.pres-actions [data-a="modifier"]');
+    await page.waitForSelector("#voile #ch-titre");
+    page.on("request", surPut);
+    await page.fill("#ch-titre", "A light-filled home, with its rooms");
+    await page.click('#voile [data-a="partie-form"][data-v="bien"]');
+    await page.waitForSelector("#voile #ch-sdb");
+    const sdb = ((await page.evaluate((x) => bienDe(x).sdb ?? null, slug)) ?? 0) + 1;
+    await page.fill("#ch-sdb", String(sdb));
+    await page.click("#form-ok");
+    await page.waitForFunction(() => !document.querySelector("#voile #ch-sdb"));
+    page.off("request", surPut);
+    const ensemble = corps.at(-1)?.champs || {};
+    const apres = donnees().annonces.find((a) => a.slug === slug);
+    cas("en anglais, le titre et les salles de bains partent ensemble et s'enregistrent", Object.keys(ensemble).sort().join() === "en,sdb"
+      && ensemble.en.titre === "A light-filled home, with its rooms" && ensemble.sdb === sdb && apres.en.titre === "A light-filled home, with its rooms" && apres.titre === b.fr);
 
     // Le bandeau des passages à revoir, en anglais comme en français ; « Retraduire » et « Garder » envoient ces passages.
     const poser = (revoir) => page.evaluate(([x, r]) => { bienDe(x).en.revoir = r; rendreGarder(); }, [slug, revoir]);
