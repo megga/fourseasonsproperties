@@ -2412,7 +2412,7 @@ try {
         || (console.log("   lignes :", JSON.stringify(lignes), await nombre()), false));
       cas(`${taille} : le titre « À traiter » au-dessus du fil, dans l'en-tête, à gauche du bouton`, await page5.evaluate(() => {
         const t = document.querySelector(".ax-taches-t").getBoundingClientRect(), b = document.getElementById("ax-bouton").getBoundingClientRect(), f = document.querySelector(".ax-fil").getBoundingClientRect(), l = document.querySelector(".ax-taches-l").getBoundingClientRect();
-        return t.right < b.left && Math.abs((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2) <= 2 && l.bottom + 12 <= f.top + 1 && document.querySelector(".ax-taches-t").textContent.trim().startsWith("À traiter");
+        return t.right < b.left && Math.abs((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2) <= 2 && l.bottom - parseFloat(getComputedStyle(document.querySelector(".ax-taches-l")).paddingBottom) + 12 <= f.top + 1 && document.querySelector(".ax-taches-t").textContent.trim().startsWith("À traiter");
       }));
       if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-ouvert-${largeur}.png`) });
 
@@ -2544,7 +2544,7 @@ try {
       const idFp = await fp.getAttribute("data-ax-tache");
       await fp.locator('button:has-text("Terminée")').click();
       cas(`${taille} : « Terminée » : la ligne part`, await sansLigne(idFp));
-      cas(`${taille} : « J’ai noté la fiche … comme terminée. » arrive dans le fil`, await dansLeFil(`J’ai noté la fiche « ${brouillon.fiche?.titre || brouillon.titre} » comme terminée.`));
+      cas(`${taille} : « J’ai noté la fiche … comme terminée. » arrive dans le fil`, await dansLeFil(`J’ai noté la fiche « ${brouillon.fiche?.titre || brouillon.titre} » comme terminée.`));
 
       // Match : la ligne ouvre Match (à côté du panneau ; sur iPhone, le panneau se rabat).
       lignes = await lignesBandeau();
