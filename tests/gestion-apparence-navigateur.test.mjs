@@ -327,6 +327,10 @@ try {
     await page.click('#bas [data-a="plus"]');
     const l = await lignesPlus(page);
     cas("allumé, téléphone courtier : « Réglages » dans Plus", l.includes("Réglages") && !l.includes("Réglages des sites"), l.join(", "));
+    cas("allumé, téléphone : dans Plus, le nombre en 11 px, à 4 px du libellé (planche 8)", await page.evaluate(() => [...document.querySelectorAll("#voile .ligne-plus sup")].every((n) => {
+      const r = document.createRange(); r.selectNodeContents(n.parentElement.firstChild);
+      return getComputedStyle(n).fontSize === "11px" && Math.round(n.getBoundingClientRect().left - r.getBoundingClientRect().right) === 4;
+    }) && document.querySelectorAll("#voile .ligne-plus sup").length > 0));
     await page.click('#voile [data-a="plus-reglages"]');
     cas("…qui ouvre Réglages sur l'Apparence", await page.isVisible("#voile .r-fen.seule"));
     await ctx.close();

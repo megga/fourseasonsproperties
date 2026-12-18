@@ -300,3 +300,5 @@ html .nv-voile .fenetre.nv-fen{
 @media (prefers-reduced-motion:reduce){.nv-voile .nv-fen,.nv-voile.ouvert .nv-fen{transform:none}}
 /* La barre de défilement du plan garde sa place : les pages et les parties des Paramètres ne sautent plus de 10 px. */
 .plan{scrollbar-gutter:stable}
+/* Le menu Plus du téléphone : le nombre en petit, gris, à 4 px du libellé (planche 8), au lieu de « Notes0 ». */
+.ligne-plus sup{font-size:var(--t-11);color:var(--gris);margin-left:4px;align-self:flex-start;margin-top:17px;line-height:1}
