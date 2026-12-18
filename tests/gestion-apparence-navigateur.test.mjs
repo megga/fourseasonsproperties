@@ -1,0 +1,212 @@
+// L'Apparence, lot 2 : la fenêtre Réglages, dans un vrai navigateur (Playwright, Chromium). Le vrai worker sert la gestion,
+// avec la fausse API GitHub et le faux R2 des essais (tests/gestion-faux.mjs), module apparence coupé (comme chez Four
+// Seasons) puis allumé. Deux comptes d'essai : un admin et un courtier (adresses en .test).
+//
+// Coupé : Réglages et le menu Plus restent ceux d'avant. Allumé : Réglages s'ouvre pour tous, un courtier n'y voit que
+// l'Apparence ; Sombre pose data-mode et survit au rechargement ; la couleur change --accent.
+//
+// Usage : node tests/gestion-apparence-navigateur.test.mjs   (il faut Chromium : npx playwright install chromium)
+
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromium } from "playwright";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const SITE = path.join(RACINE, "templates", "myproperties");
+const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { fauxD1, fauxGithub, fauxR2, fauxGemini, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
+const { composer, lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
+
+const HOTE = "https://gestion.fourseasonsproperties.ch";
+const MDP = "mot-de-passe-de-l-apparence";
+const ADMIN = "admin@apparence.test", COURTIER = "courtier@apparence.test";
+fauxGithub(RACINE);
+fauxGemini();
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
+  ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
+const client = lireClient("fourseasons");
+const COUPE = client.modules.filter((m) => m !== "apparence"), ALLUME = [...new Set([...client.modules, "apparence"])];
+// Un worker par liste de modules : /donnees annonce au navigateur les modules de son site.mjs.
+const copies = [];
+async function workerDe(modules) {
+  const copie = siteDeTest(SITE);
+  copies.push(copie);
+  const { CLIENT, SITE: SITE_GENEVE } = composer({ ...client, modules: modules.filter((m) => m !== "alix-panneau") }, "geneve");
+  fs.writeFileSync(path.join(copie, "site.mjs"), `export const CLIENT = ${JSON.stringify(CLIENT)};\nexport const SITE = ${JSON.stringify(SITE_GENEVE)};\n`);
+  return (await import(pathToFileURL(path.join(copie, "_worker.js")))).default;
+}
+const WORKERS = new Map([[COUPE, await workerDe(COUPE)], [ALLUME, await workerDe(ALLUME)]]);
+process.on("exit", () => copies.forEach((c) => fs.rmSync(c, { recursive: true, force: true })));
+
+let MODULES = COUPE;
+const env = {
+  GESTION_COMPTES: JSON.stringify([
+    { courtier: "gregory-lyonnet", email: ADMIN, role: "admin", hash: await fabriquerHash(MDP) },
+    { courtier: "claire-moret", email: COURTIER, role: "courtier", hash: await fabriquerHash(MDP) },
+  ]),
+  GESTION_SECRET: "s".repeat(40), GESTION_GITHUB_TOKEN: "jeton", GEMINI_API_KEY: "g".repeat(30), PHOTOS: fauxR2(), RECHERCHES: await fauxD1(),
+  ACCES_SECRET: "a".repeat(40), COMPTEURS: await fauxD1(),
+  ASSETS: {
+    fetch(requete) {
+      let p = decodeURIComponent(new URL(requete.url).pathname);
+      if (p.endsWith("/")) p += "index.html";
+      const f = path.join(SITE, p);
+      if (!f.startsWith(SITE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return new Response("absent", { status: 404 });
+      const corps = p === "/gestion/index.html" ? indexAvecModules(fs.readFileSync(f, "utf8"), MODULES) : fs.readFileSync(f);
+      return new Response(corps, { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": "no-store" } });
+    },
+  },
+};
+const serveur = http.createServer(async (req, res) => {
+  const morceaux = [];
+  for await (const m of req) morceaux.push(m);
+  const entetes = new Headers();
+  for (const [k, v] of Object.entries(req.headers)) if (k !== "host") entetes.set(k, Array.isArray(v) ? v.join(", ") : v);
+  if (entetes.has("origin")) entetes.set("origin", HOTE);
+  const r = await WORKERS.get(MODULES).fetch(new Request(HOTE + req.url, { method: req.method, headers: entetes,
+    body: ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(morceaux), duplex: "half" }), env);
+  const sortie = {};
+  r.headers.forEach((v, k) => { sortie[k] = k === "set-cookie" ? v.replace(/;\s*Secure/i, "") : k === "location" ? v.replace(HOTE, "") : v; });
+  delete sortie["content-encoding"];
+  res.writeHead(r.status, sortie);
+  res.end(Buffer.from(await r.arrayBuffer()));
+});
+await new Promise((ok) => serveur.listen(0, "127.0.0.1", ok));
+const ADRESSE = `http://127.0.0.1:${serveur.address().port}`;
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok, detail = "") {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}${ok || !detail ? "" : ` (${detail})`}`);
+}
+
+const navigateur = await chromium.launch();
+async function entrer(email, viewport = { width: 1440, height: 900 }, mouvements = "reduce") {
+  const ctx = await navigateur.newContext({ viewport, reducedMotion: mouvements });
+  const page = await ctx.newPage();
+  const erreurs = [];
+  page.on("pageerror", (e) => erreurs.push(e.message));
+  await page.addInitScript(() => { try { localStorage.setItem("fsp-nouveautes-vues", "1"); } catch {} });
+  await page.goto(ADRESSE + "/gestion/connexion");
+  await page.fill('input[name="email"]', email);
+  await page.fill('input[name="pass"]', MDP);
+  await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').click()]);
+  await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+  return { page, ctx, erreurs };
+}
+const lignesPlus = (page) => page.evaluate(() => [...document.querySelectorAll("#voile .ligne-plus")].map((b) => b.firstChild.textContent.trim()));
+
+try {
+  // ── Module coupé : tout comme avant ─────────────────────────────
+  console.log("Module apparence coupé");
+  MODULES = COUPE;
+  {
+    const { page, ctx, erreurs } = await entrer(ADMIN);
+    cas("coupé : ni apparence.css ni apparence.js", await page.evaluate(() => !document.querySelector('link[href="app/apparence.css"], script[src="app/apparence.js"], script[src="app/apparence-tete.js"]')));
+    cas("coupé : <html> sans data-mode ni data-teinte", await page.evaluate(() => !document.documentElement.hasAttribute("data-mode") && !document.documentElement.hasAttribute("data-teinte")));
+    await page.click('.rail-liens [data-a="reglages"]');
+    cas("coupé, admin : l'ancienne fenêtre Réglages (les sites, puis le cadenas)", await page.evaluate(() => document.querySelectorAll("#voile .site-reglage").length === 3 && !document.querySelector("#voile .r-fen") && [...document.querySelectorAll("#voile .section")].map((s) => s.textContent).join("|") === "Qui peut voir les sites|Cadenas des annonces"));
+    cas("coupé, admin : Copier reste un bouton", await page.locator('#voile button.btn[data-a="copier-mdp"]').count() > 0 || await page.evaluate(() => Object.values(REGLAGES.sites).every((s) => s.ouvert)));
+    cas("coupé, admin : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await entrer(COURTIER);
+    await page.click('.rail-liens [data-a="reglages"]');
+    cas("coupé, courtier : Réglages reste réservé à l'admin", (await page.textContent("#toast")).includes("Réservé") && await page.evaluate(() => document.querySelector("#voile").hidden));
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await entrer(ADMIN, { width: 390, height: 844 });
+    await page.click('#bas [data-a="plus"]');
+    const l = await lignesPlus(page);
+    cas("coupé, téléphone admin : « Réglages des sites » dans Plus, pas « Réglages »", l.includes("Réglages des sites") && !l.includes("Réglages"), l.join(", "));
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await entrer(COURTIER, { width: 390, height: 844 });
+    await page.click('#bas [data-a="plus"]');
+    const l = await lignesPlus(page);
+    cas("coupé, téléphone courtier : ni l'un ni l'autre dans Plus", !l.some((x) => x.startsWith("Réglages")), l.join(", "));
+    await ctx.close();
+  }
+
+  // ── Module allumé ───────────────────────────────────────────────
+  console.log("Module apparence allumé");
+  MODULES = ALLUME;
+  {
+    const { page, ctx, erreurs } = await entrer(COURTIER);
+    cas("allumé, courtier : le lien Réglages est là", await page.isVisible('.rail-liens [data-a="reglages"]'));
+    await page.click('.rail-liens [data-a="reglages"]');
+    cas("allumé, courtier : Réglages s'ouvre, sur l'Apparence seule", await page.evaluate(() => !!document.querySelector("#voile .r-fen.seule") && document.querySelectorAll("#voile .r-pli").length === 0
+      && [...document.querySelectorAll("#voile .r-lab")].map((x) => x.textContent).join("|") === "Mode|Couleur"));
+    cas("allumé, courtier : trois modes, cinq couleurs, Clair et Bleu pressés", await page.evaluate(() => document.querySelectorAll('#voile [data-a="r-mode"]').length === 3 && document.querySelectorAll('#voile [data-a="r-teinte"] .pastille').length === 5
+      && document.querySelector('#voile [data-a="r-mode"][aria-pressed="true"]').dataset.v === "clair" && document.querySelector('#voile [data-a="r-teinte"][aria-pressed="true"]').dataset.v === "bleu"));
+    await page.click('#voile [data-a="r-mode"][data-v="sombre"]');
+    await page.waitForFunction(() => document.documentElement.dataset.mode === "sombre");
+    cas("Sombre pose data-mode et se garde sur l'appareil", await page.evaluate(() => JSON.parse(localStorage.getItem("fsp-apparence")).mode === "sombre"
+      && document.querySelector('#voile [data-a="r-mode"][aria-pressed="true"]').dataset.v === "sombre"));
+    const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toLowerCase());
+    const avant = await accent();
+    await page.click('#voile [data-a="r-teinte"][data-v="bordeaux"]');
+    cas("la couleur change --accent (Bordeaux, en sombre)", (await accent()) === "#e8939e" && avant !== "#e8939e", avant + " puis " + await accent());
+    await page.reload();
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    cas("Sombre et Bordeaux survivent au rechargement", await page.evaluate(() => document.documentElement.dataset.mode === "sombre" && document.documentElement.dataset.teinte === "bordeaux"));
+    await page.click('.rail-liens [data-a="reglages"]');
+    await page.click('#voile [data-a="r-mode"][data-v="clair"]');
+    await page.click('#voile [data-a="r-teinte"][data-v="bleu"]');
+    await page.waitForFunction(() => document.documentElement.dataset.mode === "clair");
+    cas("en clair et Bleu, --accent revient à celui d'origine", (await accent()) === "#2a5db0");
+    cas("allumé, courtier : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
+    await ctx.close();
+  }
+  {
+    const { page, ctx, erreurs } = await entrer(ADMIN);
+    await page.click('.rail-liens [data-a="reglages"]');
+    cas("allumé, admin : Apparence, puis Genève, Dubaï, Marbella et le cadenas, repliés", await page.evaluate(() => [...document.querySelectorAll("#voile .r-pli")].map((p) => p.dataset.pli + (p.classList.contains("ouvert") ? "+" : "")).join(",") === "geneve,dubai,marbella,cadenas"));
+    cas("allumé, admin : Genève montre le vrai domaine", (await page.textContent('#voile .r-pli[data-pli="geneve"] .r-dom')) === "fspgeneva.com");
+    cas("allumé, admin : ni « Qui peut voir les sites » ni séparateur", await page.evaluate(() => !document.querySelector("#voile").textContent.includes("Qui peut voir les sites") && !document.querySelector("#voile .section")));
+    await page.click('#voile [data-a="r-pli"][data-v="dubai"]');
+    cas("un accordéon s'ouvre au clic", await page.evaluate(() => document.querySelector('.r-pli[data-pli="dubai"]').classList.contains("ouvert") && document.querySelector('[data-a="r-pli"][data-v="dubai"]').getAttribute("aria-expanded") === "true"));
+    await page.click('#voile [data-a="porte"][data-k="dubai"][data-v="ferme"]');
+    await page.waitForFunction(() => REGLAGES.sites.dubai.ouvert === false && document.querySelector("#mdp-dubai"));
+    cas("Avec mot de passe : le geste d'avant, l'accordéon reste ouvert, Copier en icône dans le champ", await page.evaluate(() => document.querySelector('.r-pli[data-pli="dubai"]').classList.contains("ouvert")
+      && !!document.querySelector('#voile .r-champ #mdp-dubai + .r-copier[data-a="copier-mdp"][data-v="dubai"]') && !!document.querySelector('#voile .btn[data-a="generer"][data-v="dubai"]')));
+    await page.click('#voile [data-a="porte"][data-k="dubai"][data-v="ouvert"]');
+    await page.waitForFunction(() => REGLAGES.sites.dubai.ouvert === true);
+    cas("allumé, admin : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
+    await ctx.close();
+  }
+  {
+    // La vague, à vitesse normale : elle finit sur le mode choisi et rend la page.
+    const { page, ctx } = await entrer(ADMIN, { width: 1440, height: 900 }, "no-preference");
+    await page.click('.rail-liens [data-a="reglages"]');
+    await page.click('#voile [data-a="r-mode"][data-v="sombre"]');
+    await page.waitForFunction(() => document.documentElement.dataset.mode === "sombre" && !document.documentElement.classList.contains("k-bascule"), null, { timeout: 6000 });
+    cas("la vague finit en sombre et rend la main", await page.evaluate(() => !document.documentElement.style.getPropertyValue("--k-vr")));
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await entrer(COURTIER, { width: 390, height: 844 });
+    await page.click('#bas [data-a="plus"]');
+    const l = await lignesPlus(page);
+    cas("allumé, téléphone courtier : « Réglages » dans Plus", l.includes("Réglages") && !l.includes("Réglages des sites"), l.join(", "));
+    await page.click('#voile [data-a="plus-reglages"]');
+    cas("…qui ouvre Réglages sur l'Apparence", await page.isVisible("#voile .r-fen.seule"));
+    await ctx.close();
+  }
+} finally {
+  await navigateur.close();
+  serveur.close();
+}
+
+console.log(`\n${reussis} réussis, ${echecs.length} en échec`);
+if (echecs.length) { console.log(echecs.map((e) => "  - " + e).join("\n")); process.exit(1); }
+process.exit(0);

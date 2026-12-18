@@ -59,3 +59,78 @@ html[data-mode="sombre"] :is(.fp-pg,.tuile-page,.pdf-page){
 html[data-mode="sombre"] :is(.ap-telecharger,.ap-renommer .btn):hover{background:var(--nuit-clair)}
 /* Notes en sombre : le dossier et la note choisis en gris de champ, pas en bleu (planches 37 et 38). */
 html[data-mode="sombre"] .n-dos.on,html[data-mode="sombre"] .n-ln.on,html[data-mode="sombre"] .n-ln.n-gl-en.on{background:#2a2c30}
+
+/* ─── La fenêtre Réglages, refaite (planches 1, 2, 3 et 8). Une colonne, des titres en grand, les sites en accordéon ;
+   le libellé dans une colonne fixe, les commandes sur le même bord, 48 px de haut, 16 px d'air entre les lignes. ─── */
+.fenetre.r-fen{max-width:880px;height:min(1100px,100%);--h:48px}
+.fenetre.r-fen.seule{height:auto}
+.r-fen .f-entete-fen{padding:var(--e4) var(--e4) var(--e1)}
+.r-fen .f-entete-fen h2{font-size:var(--t-54);line-height:1.05;letter-spacing:-.02em}
+.r-fen .f-champs{display:block;padding:var(--e2) var(--e4) var(--e3)}
+.r-titre{box-sizing:border-box;display:flex;align-items:baseline;gap:var(--e2);width:100%;min-height:76px;margin:0;padding:var(--e2) 0;border:0;background:none;color:var(--nuit);font:inherit;text-align:left}
+button.r-titre{cursor:pointer}
+.r-titre .r-nom{font-size:var(--t-30);line-height:1.1;letter-spacing:-.01em;transition:color .2s ease}
+.r-titre .r-dom{font-size:var(--t-15);color:var(--gris-texte)}
+/* Le chevron fin pivote d'un quart vers le bas ; fermer va plus vite qu'ouvrir (200 ms contre 280 ms, ease-out marqué). */
+.r-fleche{margin-left:auto;align-self:center;flex:none;transition:transform .2s cubic-bezier(.23,1,.32,1)}
+.r-pli.ouvert .r-fleche{transform:rotate(90deg);transition-duration:.28s}
+@media (hover:hover) and (pointer:fine){button.r-titre:hover .r-nom{color:var(--accent)}}
+/* Le pli : une transition de grid-template-rows, jamais des keyframes, pour qu'un clic à mi-course reparte d'où il en est. */
+.r-corps-pli{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s cubic-bezier(.23,1,.32,1)}
+.r-pli.ouvert .r-corps-pli{grid-template-rows:1fr;transition-duration:.28s}
+.r-int{min-height:0;overflow:hidden}
+.r-lignes{display:flex;flex-direction:column;gap:var(--e2);padding:0 0 var(--e3)}
+.r-espace{height:var(--e3)}
+.r-ligne{display:grid;grid-template-columns:180px minmax(0,1fr);gap:var(--e3);align-items:center;min-height:var(--h)}
+.r-lab{font-size:17px;color:var(--nuit)}
+/* 4 px autour des commandes : le cadre du focus tient dans le pli sans être rogné. */
+.r-cmd{display:flex;gap:var(--e1);align-items:center;flex-wrap:wrap;padding:4px}
+.r-fen .choix-groupe button{display:inline-flex;align-items:center;gap:var(--e1);height:var(--h);padding:0 20px;font-size:var(--t-15)}
+.r-fen .btn{height:var(--h);padding:0 22px}
+/* Les cinq couleurs : un petit rond dans un bouton clair, jamais une pastille pleine. */
+.pastille{width:14px;height:14px;border-radius:50%;flex:none;background:var(--p-clair)}
+html[data-mode="sombre"] .pastille{background:var(--p-plein)}
+.pastille-bleu{--p-clair:#2a5db0;--p-plein:#3366cc}
+.pastille-bordeaux{--p-clair:#8b2e3c;--p-plein:#b0404f}
+.pastille-sapin{--p-clair:#2e5e4e;--p-plein:#2f7560}
+.pastille-bronze{--p-clair:#86602c;--p-plein:#8f672e}
+.pastille-prune{--p-clair:#6a3d6e;--p-plein:#8a5d93}
+/* Le mot de passe : Copier devient une icône au bout du champ ; le champ garde seul son cadre au focus. */
+.r-champ{position:relative;width:300px;flex:none}
+.r-cmd .saisie{width:100%;height:var(--h);font-size:var(--t-15);letter-spacing:.04em;padding-right:52px}
+.r-copier{position:absolute;right:6px;top:50%;width:36px;height:36px;margin-top:-18px;border:0;border-radius:50%;padding:0;background:none;color:var(--gris-texte);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:color .2s ease}
+@media (hover:hover) and (pointer:fine){.r-copier:hover{color:var(--nuit)}}
+/* La coche arrive en 160 ms, un peu floue puis nette ; sans mouvement si réduit. */
+.r-copier[data-coche]{color:var(--nuit)}
+.r-copier[data-coche] svg{animation:r-coche .16s cubic-bezier(.23,1,.32,1)}
+@keyframes r-coche{from{opacity:0;transform:scale(.8);filter:blur(2px)}}
+@media (prefers-reduced-motion:reduce){.r-copier[data-coche] svg{animation-name:r-coche-fondu}}
+@keyframes r-coche-fondu{from{opacity:0}}
+.r-coupe{color:var(--gris-texte);margin-right:var(--e2)}
+@media (prefers-reduced-motion:reduce){.r-corps-pli,.r-fleche{transition:none}}
+/* Sur téléphone (planche 8) : le libellé au-dessus, en 15 px et 500 ; des commandes de 44 px ; le champ sur toute la largeur. */
+@media (max-width:640px){
+  .fenetre.r-fen{height:100%;--h:44px}
+  .fenetre.r-fen.seule{height:auto}
+  .r-fen .f-entete-fen{padding:var(--e3) var(--e3) 0}
+  .r-fen .f-entete-fen h2{font-size:var(--t-30)}
+  .r-fen .f-champs{padding:var(--e1) var(--e3) var(--e2)}
+  .r-titre{min-height:64px}
+  .r-titre .r-nom{font-size:var(--t-23)}
+  .r-titre .r-dom{font-size:var(--t-13)}
+  .r-ligne{grid-template-columns:minmax(0,1fr);gap:var(--e1)}
+  .r-lab{font-size:var(--t-15);font-weight:500}
+  .r-champ{width:100%;flex:1 1 100%}
+  .r-cmd .saisie{font-size:16px;padding-right:54px}
+  .r-copier{width:44px;height:44px;margin-top:-22px;right:2px}
+  .r-fen .choix-groupe button{padding:0 14px}
+}
+
+/* ─── La vague du mode (console MEGGA, vague-theme.ts) : le nouveau mode s'ouvre en cercle depuis le bouton cliqué. ─── */
+html.k-bascule::view-transition-old(root),html.k-bascule::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.k-bascule::view-transition-new(root){will-change:clip-path;clip-path:circle(var(--k-vr,0px) at var(--k-vx,50%) var(--k-vy,50%))}
+html.k-bascule,html.k-bascule *,html.k-bascule *::before,html.k-bascule *::after{transition:none!important}
+/* Mouvements réduits : le fondu par défaut de la transition de vue, raccourci. */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
+/* La couleur seule : les couleurs passent en douceur (300 ms), le temps du changement. */
+html.a-teinte,html.a-teinte *,html.a-teinte *::before,html.a-teinte *::after{transition-property:color,background-color,border-color,fill,stroke,box-shadow,outline-color!important;transition-duration:.3s!important;transition-timing-function:ease!important}

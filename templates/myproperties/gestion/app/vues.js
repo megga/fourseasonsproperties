@@ -26,8 +26,8 @@ function rendreNav() {
     <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>` : ""}
     ${REGLAGES.admin && allume("sites") ? `<div class="nav-tete">Sites</div>
     <button type="button" data-a="aller" data-v="acces"${cur(v === "acces")}><span class="barre-active"></span>Accès</button>` : ""}`;
-  // Réglages (le pied du menu, statique dans index.html) ne règle que les sites (T3).
-  $('.rail-liens [data-a="reglages"]').hidden = !allume("sites");
+  // Réglages (le pied du menu, statique dans index.html) ne règle que les sites (T3) ; avec l'Apparence, il est là pour tous.
+  $('.rail-liens [data-a="reglages"]').hidden = !allume("sites") && !allume("apparence");
   $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches", "contacts"], ["alix", "Activité", "aller", "alix", "alix"], ["plus", "Plus", "plus", ""]]
     .filter(([, , , , module]) => !module || allume(module)).map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces", "match", "fiches"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
 }
