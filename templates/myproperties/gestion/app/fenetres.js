@@ -212,18 +212,16 @@ function ouvrirForm(haut) {
     avant = `<div class="etapes" role="group" aria-label="Étapes">${NOM_ETAPES.map((n, k) => `<button type="button" data-a="etape" data-v="${k}"${k === f.etape ? ' aria-current="step"' : ""}${k > f.max ? " disabled" : ""}>${n}</button>`).join("")}</div>`;
     const der = f.etape === 3;
     pied = `<span class="manque" id="manque" role="status"></span>${f.etape ? `<button type="button" class="btn btn-blanc" data-a="retour-etape">Retour</button>` : btnAnnuler}<button type="button" class="btn" id="form-ok" data-a="${der ? "creer-ok" : "continuer"}" disabled>${der ? "Créer l’annonce" : "Continuer"}</button>`;
-  } else if (f.anglais) {
-    // Modifier en anglais : les textes seuls (prix et bien ne changent pas d'une langue à l'autre).
-    corps = textesEn;
-    pied = `<span class="manque" id="manque" role="status"></span>${btnAnnuler}<button type="button" class="btn" id="form-ok" data-a="enregistrer" disabled>Enregistrer</button>`;
   } else {
-    // Modifier une annonce : un panneau qui glisse à droite, la fiche reste visible (choix de Julien).
+    // Modifier une annonce : un panneau qui glisse à droite, la fiche reste visible (choix de Julien). En anglais, le
+    // même panneau : seuls les textes passent en anglais, le prix et le bien sont les mêmes dans les deux langues
+    // (Greg, 18.12.2026 : sur « Anglais », il ne trouvait pas où donner les chambres).
     const parties = {
       prix: ["Prix", prix],
-      textes: ["Les textes", textes],
+      textes: ["Les textes", f.anglais ? textesEn : textes],
       bien: ["Le bien", `${champLieu(f)}${champNpa(f, "c1")}<div class="champ c1"><label for="ch-type">Type de bien</label><select class="saisie" id="ch-type" data-c="f.type">${TYPES.map((t) => `<option${t === f.type ? " selected" : ""}>${t}</option>`).join("")}</select></div>${adresse("c2")}${chiffres}<div class="champ c4 supprimer-bien"><button type="button" class="lien lien-rouge" data-a="supprimer">Effacer le bien</button></div>`],
     };
-    const partie = f.partie || "prix";
+    const partie = f.partie || (f.anglais ? "textes" : "prix");
     const onglets = `<div class="etapes" role="group" aria-label="Parties">${Object.entries(parties).map(([k, [l]]) => `<button type="button" data-a="partie-form" data-v="${k}"${k === partie ? ' aria-current="step"' : ""}>${l}</button>`).join("")}</div>`;
     const boutons = `<span class="manque" id="manque" role="status"></span>${btnAnnuler}<button type="button" class="btn" id="form-ok" data-a="enregistrer" disabled>Enregistrer</button>`;
     avant = onglets;
@@ -263,6 +261,11 @@ function champsModifies(b, f) {
   // (relecture du 22.11.2026 : elle pouvait nommer ce que Greg a retiré du titre, sans champ pour l'effacer).
   const a = accrocheDe(f);
   if (a && a !== b.accroche) c.accroche = a;
+  return Object.assign(c, champsPrixBien(b, f));
+}
+// Le prix et le bien : les mêmes en français et en anglais, enregistrés depuis l'un ou l'autre panneau.
+function champsPrixBien(b, f) {
+  const c = {};
   const p = prixServeur(f), loc = f.transaction === "location";
   if ((f.modePrix === "demande") !== (b.montant == null) || (p.montant && (p.montant !== b.montant || p.devise !== b.devise))
     || f.transaction !== b.transaction || (loc && f.periode !== (b.periode || "mois"))) c.prix = p;
@@ -280,8 +283,8 @@ function champsModifies(b, f) {
   if (f.ref.trim() && f.ref.trim() !== b.ref) c.reference = f.ref.trim();
   return c;
 }
-// Modifier en anglais : `en` seul, avec ce qui a changé (titre, description, les blocs à leur place, vides compris) ;
-// rien s'il n'a pas changé. Le serveur passe en « main » chaque passage envoyé.
+// Modifier en anglais : `en` avec ce qui a changé (titre, description, les blocs à leur place, vides compris) ;
+// le prix et le bien changés s’y ajoutent, rien si rien n’a changé. Le serveur passe en « main » chaque passage envoyé.
 function champsModifiesEn(b, f) {
   const description = f.blocs.map((x) => x.t === "p" ? x.v.trim() : x.t === "h" ? ["titre", x.v.trim()] : ["liste", x.v.split("\n").map((l) => l.trim()).filter(Boolean)]);
   const en = {};
@@ -293,7 +296,7 @@ function champsModifiesEn(b, f) {
     const premiere = (blocs) => accrocheDe({ blocs, titre: "" });
     if (premiere(f.blocs) !== premiere(blocsAvant)) en.accroche = accrocheDe(f);
   }
-  return Object.keys(en).length ? { en } : {};
+  return Object.assign(Object.keys(en).length ? { en } : {}, champsPrixBien(b, f));
 }
 // Plus de champ « Accroche » (Greg, 22.11.2026 : « ça sert à rien ») : le site en garde une, la première phrase de la
 // description (sinon le titre), pour le chapeau de la fiche et l'aperçu des liens. Une phrase finit par un point suivi
@@ -406,7 +409,7 @@ function rendreApercu(nouveau) {
   const v = $("#voile");
   v.innerHTML = `<div class="apercu-plein" role="dialog" aria-modal="true" aria-labelledby="ap-titre">
     <div class="ap-tete"><div class="ap-nom"><h2 id="ap-titre">${esc(titre)}</h2>${n > 1 ? `<span class="ap-pos num">${A_.i + 1} / ${n}</span>` : ""}</div>
-      <div class="ap-actions"><button type="button" class="ap-lien" data-a="ap-renommer" aria-expanded="${A_.renommer}">Renommer</button>${actions}<button type="button" class="ap-lien ap-rouge" ${retirer}>Retirer</button><a class="btn ap-telecharger" href="${telecharger}" download>Télécharger ↓</a></div><button type="button" class="ap-fermer" data-a="fermer" aria-label="Fermer">×</button></div>
+      <div class="ap-actions"><button type="button" class="ap-lien" data-a="ap-renommer" aria-expanded="${A_.renommer}">Renommer</button>${actions}<button type="button" class="ap-lien ap-rouge" ${retirer}>Retirer</button><a class="btn ap-telecharger" href="${telecharger}" download>${allume("apparence") ? "Télécharger" : "Télécharger ↓"}</a></div><button type="button" class="ap-fermer" data-a="fermer" aria-label="Fermer">×</button></div>
     ${renommer}<div class="ap-corps">${media}${fleches}</div></div>`;
   v.hidden = false;
   if (nouveau) anim(v, { opacity: [0, 1] }, { duration: 0.18, ease: "easeOut" });

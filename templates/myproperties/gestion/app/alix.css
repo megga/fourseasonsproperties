@@ -3,7 +3,7 @@
    seulement pour un compte de la liste : rien ne change pour les autres. Fermé, le panneau ne touche à rien de la
    gestion, sauf la place du bouton dans la barre du haut au téléphone. */
 
-:root{--ax-fin:1px;--ax-bas:0px;--ax-glace-fonce:#d6e7ff;--ax-voile-nuit:rgba(12,24,54,.06)}
+:root{--ax-fin:1px;--ax-bas:0px;--ax-glace-fonce:#d6e7ff;--ax-voile-nuit:var(--survol)}
 @media (min-resolution:2dppx){:root{--ax-fin:.5px}}
 @media (min-resolution:3dppx){:root{--ax-fin:.34px}}
 .ax-cache{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -92,7 +92,7 @@ button.ax-carte:hover{background:var(--ax-glace-fonce);border-color:var(--ax-gla
 .ax-suivi{margin-top:var(--e5);padding-bottom:0;width:100%}
 .ax-suivi-l{display:flex;flex-direction:column;align-self:stretch;margin-top:12px}
 .ax-trace{display:flex;align-items:baseline;gap:10px;padding:10px 0;border-top:var(--ax-fin) solid var(--trait)}
-.ax-trace-alix{flex:none;align-self:center;width:14px;height:14px;display:inline-flex;color:var(--bleu)}
+.ax-trace-alix{flex:none;align-self:center;width:14px;height:14px;display:inline-flex;color:var(--accent)}
 .ax-trace-alix svg{width:14px;height:14px}
 .ax-trace-t{flex:1;min-width:0;line-height:1.4;overflow-wrap:anywhere}
 .ax-trace-q{flex:none;font-size:13px;color:var(--gris-texte);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -108,7 +108,7 @@ button.ax-carte:hover{background:var(--ax-glace-fonce);border-color:var(--ax-gla
 .ax-champ::placeholder{color:var(--gris-texte)}
 .ax-champ[readonly]{color:var(--gris-texte)}
 .ax-rond{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:none;color:var(--nuit);transition:background .2s}
-.ax-rond:hover{background:rgba(12,24,54,.06)}
+.ax-rond:hover{background:var(--survol)}
 .ax-rond[disabled]{opacity:.3;cursor:default;background:none}
 .ax-envoyer{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:var(--nuit);color:var(--blanc);transition:background .3s,opacity .2s}
 .ax-envoyer:hover{background:var(--nuit-clair)}
@@ -171,7 +171,7 @@ body.ax-actif .n-barre{padding-right:104px}
    recule d'un quart et ne se lit plus (inert, app/alix.js). */
 @media (max-width:767px){
   .ax-panneau,body.ax-ouvert .ax-panneau{left:0;width:auto;transform:translateX(100%);transition:transform .32s cubic-bezier(.4,0,1,1),visibility 0s linear .32s}
-  body.ax-ouvert .ax-panneau{transform:none;box-shadow:-16px 0 40px rgba(12,24,54,.08);transition:transform .42s cubic-bezier(.32,.72,0,1),visibility 0s linear 0s}
+  body.ax-ouvert .ax-panneau{transform:none;box-shadow:-16px 0 40px rgba(var(--ombre-rgb),.08);transition:transform .42s cubic-bezier(.32,.72,0,1),visibility 0s linear 0s}
   /* min-width:0 : le panneau prend la largeur de l'écran, jamais celle de son contenu (sinon, accroché à droite, il
      déborde à gauche). */
   .ax-pan-in,body.ax-ouvert .ax-pan-in{flex:1;min-width:0;width:auto;opacity:1;box-shadow:none;transition:none}

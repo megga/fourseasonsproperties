@@ -27,7 +27,7 @@
     annuler: "Annuler", annule: "Annulé", suivi: "Suivi", parAlix: "Par Alix", jusqua: "Jusqu’à", auLieuDe: "au lieu de",
     // « À traiter » (lot 3) : les libellés de la note « textes » de la maquette, au mot près.
     aTraiter: "À traiter", voirLes: "Voir les ", voirMoins: "Voir moins", relancer: "À relancer aujourd’hui", attendAppel: "Attend un appel",
-    rappelDemain: "Attend un appel, rappel demain à ", sansNom: "Visiteur sans nom, ", aRapprocher: " à rapprocher", match: "Match",
+    rappelDemain: "Attend un appel, rappel demain à ", rappelAujourdhui: "Attend un appel, rappel aujourd’hui à ", sansNom: "Visiteur sans nom, ", aRapprocher: " à rapprocher", match: "Match",
     brouillon: "Fiche PDF en brouillon", rappel: "Rappel", appeler: "Appeler", whatsapp: "WhatsApp", contact: "Contact", fichePdf: "Fiche PDF",
     conversation: "Conversation", ajouter: "Ajouter aux contacts", nom: "Nom", nomVisiteur: "Nom du visiteur", enregistrer: "Enregistrer",
     nomManquant: "Nom manquant", terminee: "Terminée", fait: "Fait", faitDe: "Fait\u00a0: ", oui: "Oui", plusTard: "Plus tard",
@@ -197,7 +197,8 @@
   }
   // En sable et lu « Alix, nouveau message » : une réponse non lue, ou une ligne « À traiter » ; jamais de nombre.
   function majBouton() {
-    const sable = (E.nonLu || B.total > 0) && !E.ouvert;
+    // Match a presque toujours des biens : il reste dans la liste, sans colorer le bouton (Julien, 18.12.2026).
+    const sable = (E.nonLu || B.lignes.some((l) => l.genre !== "match")) && !E.ouvert;
     D.bouton.classList.toggle("ax-nonlu", sable);
     D.bouton.setAttribute("aria-label", sable ? T.nonLu : T.alix);
   }
@@ -510,9 +511,16 @@
       const p = document.createElement("p"); p.className = "ax-fil-vide"; p.textContent = T.sansReponse; D.log.appendChild(p);
     }).finally(() => { if (E.lecture === lecture) E.lecture = null; D.log.removeAttribute("aria-busy"); });
   }
+  // Les marques de WhatsApp qu'Alix écrit (*gras*, _italique_, ~barré~, ```fixe```) : le panneau montre le texte sans
+  // elles (essai du 18.12.2026 : « *Essai Alix panneau* »). Seulement autour d'un mot ou d'un groupe de mots, collées à
+  // lui : un astérisque seul, « 3 * 4 » ou une adresse avec « _ » restent tels quels.
+  const MARQUES = /(^|[\s(«"'“‘\[])(```|[*_~])(?=\S)([^\n]*?\S)\2(?=$|[\s).,;:!?»"'”’…\]])/g;
+  const sansMarques = (t) => t.replace(MARQUES, (_, avant, m, mots) => (mots.includes(m) ? _ : avant + mots));
+  const texteDe = (de, t) => (de === "alix" ? sansMarques(String(t ?? "")) : String(t ?? ""));
   // Un message de l'historique : sa forme, et ses gestes retenus (lot 2).
   function lu(brut) {
-    const m = { id: brut.id ?? null, de: brut.de === "alix" ? "alix" : "greg", texte: String(brut.texte ?? ""), quand: brut.quand };
+    const de = brut.de === "alix" ? "alix" : "greg";
+    const m = { id: brut.id ?? null, de, texte: texteDe(de, brut.texte), quand: brut.quand };
     retenir(m, brut);
     return m;
   }
@@ -542,7 +550,8 @@
   // Un message au bout du fil ; rend son élément (les lots suivants y poseront cartes et gestes).
   function ajouterMessage(m) {
     if (!D.log) return null;
-    const msg = { id: m.id ?? null, de: m.de === "alix" ? "alix" : "greg", texte: String(m.texte ?? ""), quand: m.quand ?? Date.now() };
+    const de = m.de === "alix" ? "alix" : "greg";
+    const msg = { id: m.id ?? null, de, texte: texteDe(de, m.texte), quand: m.quand ?? Date.now() };
     retenir(msg, m);
     E.messages.push(msg);
     retirerVide();
@@ -576,7 +585,7 @@
     const p = l.personne || {}, qui = p.nom || p.telephone || "";
     switch (l.genre) {
       case "relance": return { ini: p.initiales || initiales(qui), nom: qui, quoi: T.relancer, ouvrable: true };
-      case "appel": return { ini: p.initiales || initiales(qui), nom: qui, quoi: l.reportee && l.rappel ? T.rappelDemain + l.rappel : T.attendAppel, ouvrable: true };
+      case "appel": return { ini: p.initiales || initiales(qui), nom: qui, quoi: l.reportee && l.rappel ? (l.jour === "aujourdhui" ? T.rappelAujourdhui : T.rappelDemain) + l.rappel : T.attendAppel, ouvrable: true };
       case "visiteur": { const n = Math.max(1, Number(l.messages) || 0); return { ic: IC.msg, nom: p.telephone || qui, quoi: T.sansNom + nombreDe(n, "message", "messages").replace("\u00a0", " "), ouvrable: true }; }
       case "match": return { ic: IC.lien, nom: nombreDe(Number(l.nombre) || 0, "bien", "biens").replace("\u00a0", " ") + T.aRapprocher, quoi: T.match, va: true };
       case "brouillon": return { ic: IC.doc, nom: (l.bien && l.bien.titre) || "", quoi: T.brouillon, ouvrable: true };
@@ -872,7 +881,9 @@
     if (!el || !motAMot) { D.log.removeAttribute("aria-busy"); rendreFocus(); gestes(); return; }
     const bulle = el.querySelector(".ax-bulle"), meta = el.querySelector(".ax-meta-l"), cartes = el.querySelector(".ax-cartes-m");
     if (cartes) cartes.hidden = true;
-    const morceaux = m.texte.split(/(\s+)/).filter((x) => x !== "");
+    // Le texte tel que le fil le garde (sans les marques de WhatsApp), pas celui reçu.
+    const texte = msg ? msg.texte : texteDe("alix", m.texte);
+    const morceaux = texte.split(/(\s+)/).filter((x) => x !== "");
     bulle.textContent = "";
     meta.hidden = true;
     const fondus = [];
@@ -901,7 +912,7 @@
       clearTimeout(flux.t);
       if (E.flux !== flux) return;
       E.flux = null;
-      bulle.textContent = m.texte;
+      bulle.textContent = texte;
       meta.hidden = false;
       if (cartes) cartes.hidden = false;
       D.log.removeAttribute("aria-busy");

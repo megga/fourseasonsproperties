@@ -26,8 +26,8 @@ function rendreNav() {
     <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>` : ""}
     ${REGLAGES.admin && allume("sites") ? `<div class="nav-tete">Sites</div>
     <button type="button" data-a="aller" data-v="acces"${cur(v === "acces")}><span class="barre-active"></span>Accès</button>` : ""}`;
-  // Réglages (le pied du menu, statique dans index.html) ne règle que les sites (T3).
-  $('.rail-liens [data-a="reglages"]').hidden = !allume("sites");
+  // Réglages (le pied du menu, statique dans index.html) ne règle que les sites (T3) ; avec l'Apparence, il est là pour tous.
+  $('.rail-liens [data-a="reglages"]').hidden = !allume("sites") && !allume("apparence");
   $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches", "contacts"], ["alix", "Activité", "aller", "alix", "alix"], ["plus", "Plus", "plus", ""]]
     .filter(([, , , , module]) => !module || allume(module)).map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces", "match", "fiches"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
 }
@@ -122,7 +122,7 @@ function vueFiche() {
     <button type="button" class="retour" data-a="retour"${depuis ? ` data-v="${depuis[0]}"` : ""}>← ${depuis ? esc(depuis[1]) : estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</button>
     <span class="espace"></span>
     <div class="choix-groupe" role="group" aria-label="Visibilité">${[["enligne", "En ligne"], ...(allume("sites") ? [["privee", "Privée"]] : []), ["masquee", "Masquée"], ["archivee", "Archivée"]].map(([k, l]) => `<button type="button" data-a="visi" data-v="${k}" aria-pressed="${b.statut === k}">${l}</button>`).join("")}</div>
-    ${allume("fiche-pdf") ? `<button type="button" class="btn btn-pdf" id="pdf-bouton" data-a="pdf-menu" aria-haspopup="dialog" aria-expanded="false">PDF ↓</button>` : ""}
+    ${allume("fiche-pdf") ? `<button type="button" class="btn btn-pdf" id="pdf-bouton" data-a="pdf-menu" aria-haspopup="dialog" aria-expanded="false">${allume("apparence") ? "PDF" : "PDF ↓"}</button>` : ""}
     <button type="button" class="lien lien-rouge effacer" data-a="effacer">Effacer</button>
     <span class="saut" aria-hidden="true"></span>
     <span class="visi-tel"><select id="f-visi" class="saisie" data-c="visi" aria-label="Visibilité">${options(b.statut, [...(b.statut === "acompleter" ? [["acompleter", "Sans photo"]] : []), ["enligne", "En ligne"], ...(allume("sites") ? [["privee", "Privée"]] : []), ["masquee", "Masquée"], ["archivee", "Archivée"], ["effacer", "Effacer"]])}</select></span>
@@ -133,7 +133,7 @@ function vueFiche() {
       <span class="compteur num">${i + 1} / ${n}</span>` : `<button type="button" class="vide-photo" data-a="photos">Ajouter des photos</button>`}
   </div>
   ${n > 1 ? `<div class="vignettes">${b.photos.map((p, k) => `<button type="button" data-a="photo-voir" data-v="${k}" aria-pressed="${k === i}" aria-label="Photo ${k + 1}">${photo(p.vignette || p.src)}</button>`).join("")}</div>` : ""}
-  <div class="f-puces"><span class="puce">${esc(b.type)}, ${b.transaction === "vente" ? "À vendre" : "À louer"}</span>${etatPuce(b)}<span class="ref num">Réf. ${esc(b.ref)}</span>${surSite ? `<a class="lien voir-site" href="${LIEN_SITE[b.site] + b.slug}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ""}</div>
+  <div class="f-puces"><span class="puce">${esc(b.type)}, ${b.transaction === "vente" ? "À vendre" : "À louer"}</span>${etatPuce(b)}<span class="ref num">Réf. ${esc(b.ref)}</span>${surSite ? `<a class="lien voir-site" href="${LIEN_SITE[b.site] + b.slug}" target="_blank" rel="noopener">${allume("apparence") ? "Voir sur le site" : "Voir sur le site ↗"}</a>` : ""}</div>
   ${b.statut === "privee" ? `<div class="f-mdp"><span>Mot de passe <b class="num">${esc(b.motDePasse)}</b></span><button type="button" class="lien" data-a="copier-acces">Copier le lien et le mot de passe</button><button type="button" class="lien" data-a="changer-mdp">Changer</button></div>` : ""}
   ${b.statut !== "privee" && (REGLAGES.verrous[b.site] || b.reserve) && b.cle ? `<div class="f-mdp"><span>${REGLAGES.verrous[b.site] ? "Fiche verrouillée, mot de passe" : "Mot de passe du bien"} <b class="num">${esc(b.cle)}</b></span><button type="button" class="lien" data-a="copier-cle">Copier le lien et le mot de passe</button><button type="button" class="lien" data-a="changer-cle">Changer</button></div>` : ""}
   <div class="f-tete">

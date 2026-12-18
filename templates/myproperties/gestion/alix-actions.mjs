@@ -9,11 +9,13 @@
 //   - la session est celle d'Alix (clé, session.via === "alix") ;
 //   - la requête porte un tour du panneau valable, l'en-tête x-alix-tour (32 hexadécimaux minuscules), que le noyau
 //     n'envoie que pendant un tour de /site/conversation (serveur.mjs, sessionAlix, le range dans session.tour) ;
-//   - le panneau est ouvert au compte au nom duquel Alix agit (gestion/alix-panneau.mjs, panneauOuvertAuCompte) ;
-//   - ce tour a été ouvert par la gestion pour ce même compte, il y a moins de TOUR_S secondes (table alix_tours,
-//     ouvrirTour, appelé par le POST de la conversation avant l'appel à la porte). La clé d'Alix seule ne suffit donc
-//     pas à écrire une ligne : un tour inventé, échu ou ouvert pour un autre compte n'écrit rien (console.error, sans
-//     le tour ni le compte).
+//   - ce tour a été ouvert par la gestion il y a moins de TOUR_S secondes (table alix_tours, ouvrirTour, appelé par
+//     le POST de la conversation avant l'appel à la porte), pour un compte ;
+//   - le panneau est ouvert à ce compte, celui du tour (gestion/alix-panneau.mjs, panneauOuvertAuCompte).
+// La ligne est au nom du compte du tour, pas de celui au nom duquel Alix agit : en production, Alix agit avec
+// l'adresse de Greg (GESTION_ALIX_COMPTES), quel que soit le compte du panneau (essai du 18.12.2026). La clé d'Alix seule ne
+// suffit donc pas à écrire une ligne : un tour inventé, échu ou ouvert pour un compte hors de la liste n'écrit rien
+// (console.error pour les deux premiers, sans le tour ni le compte).
 // Alix sur WhatsApp (sans en-tête), un compte hors de la liste et la gestion à la main (cookie) n'écrivent donc rien.
 // L'appelant n'écrit qu'après le succès de l'enregistrement. Une panne de la table ne fait pas échouer la route : elle
 // se note en console.error et l'enregistrement reste fait.
@@ -125,23 +127,23 @@ export async function ouvrirTour(env, compte, tour) {
 
 /**
  * Note un geste d'Alix fait pendant un tour du panneau ; rend l'id de la ligne, ou null quand rien n'est écrit (hors
- * tour, tour inconnu, échu ou d'un autre compte, compte fermé, panne). Ne lève jamais.
+ * tour, tour inconnu ou échu, compte du tour hors de la liste, panne). Ne lève jamais.
  */
 export async function noterAction(env, config, session, { bien, genre, avant, apres }) {
   try {
     if (session?.via !== "alix" || !TOUR.test(String(session.tour ?? ""))) return null;
     if (!GENRES.includes(genre) || typeof bien !== "string" || !bien) return null;
-    if (!(await panneauOuvertAuCompte(env, config, session.courtier))) return null;
     const db = await baseActions(env);
     const ouvert = await db.prepare("SELECT compte, exp FROM alix_tours WHERE tour = ?").bind(session.tour).first();
-    if (!ouvert || ouvert.compte !== session.courtier || ouvert.exp < secondes()) {
+    if (!ouvert || ouvert.exp < secondes()) {
       // Ni le tour ni le compte dans la trace : la raison seule.
-      console.error("alix_actions : action non notée,", !ouvert ? "tour inconnu" : ouvert.compte !== session.courtier ? "tour d'un autre compte" : "tour échu");
+      console.error("alix_actions : action non notée,", !ouvert ? "tour inconnu" : "tour échu");
       return null;
     }
+    if (!(await panneauOuvertAuCompte(env, config, ouvert.compte))) return null;
     const id = nouvelId();
     await db.prepare("INSERT INTO alix_actions (id, tour, message, compte, bien, genre, avant, apres, quand, annulee) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, NULL)")
-      .bind(id, session.tour, session.courtier, bien, genre, JSON.stringify(avant), JSON.stringify(apres), Date.now()).run();
+      .bind(id, session.tour, ouvert.compte, bien, genre, JSON.stringify(avant), JSON.stringify(apres), Date.now()).run();
     return id;
   } catch (e) {
     console.error("alix_actions : action non notée", e?.message ?? e);

@@ -24,17 +24,17 @@
   .editeur-outils button,.panneau-tete .btn,.choix-groupe.petit button{height:44px}
   /* La croix d'une photo : 44 px au toucher, le même rond de 28 px à l'œil. */
   .photo-img .retirer{width:44px;height:44px;right:0;top:0;background:none;isolation:isolate}
-  .photo-img .retirer::before{content:"";position:absolute;inset:8px;border-radius:50%;background:rgba(255,255,255,.94);z-index:-1}
+  .photo-img .retirer::before{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--verre);z-index:-1}
   .deplier{min-height:44px}
   .acces-actions .btn{height:44px}
   .biens-tout .btn{height:44px}
   .photo-carte{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-  .photo-carte.cible{outline:2px solid var(--bleu);outline-offset:2px}
+  .photo-carte.cible{outline:2px solid var(--accent);outline-offset:2px}
 }
 
 @media (max-width:1099px){
   /* L'ouverture en plein écran depuis l'écran d'accueil : la barre d'état sur le bleu de la gestion. */
-  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--nuit);z-index:30}
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--rail);z-index:30}
   .barre{padding-top:calc(var(--e2) + env(safe-area-inset-top,0px))}
 
   /* Le portefeuille : un bouton « Filtres » à la place des quatre menus empilés. */
@@ -146,7 +146,7 @@
   /* Les vignettes : deux par ligne ; la croix toujours là, 44 px au doigt, le même petit carré à l'œil. */
   .tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tuile-x{opacity:1;top:0;right:0;width:44px;height:44px;background:none;box-shadow:none;isolation:isolate}
-  .tuile-x::before{content:"";position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:6px;background:var(--blanc);box-shadow:0 1px 4px rgba(12,24,54,.18);z-index:-1}
+  .tuile-x::before{content:"";position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:6px;background:var(--blanc);box-shadow:0 1px 4px rgba(var(--ombre-rgb),.18);z-index:-1}
   /* L'aperçu : pas de flèches (on glisse), des gestes de 44 px, le titre sur sa ligne. */
   .ap-fleche{display:none}
   .ap-tete{padding:12px var(--e2)}

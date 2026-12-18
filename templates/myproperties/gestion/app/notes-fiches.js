@@ -146,7 +146,7 @@
   function cartesHtml(client) {
     if (P.erreur && !P.notes.length) return `<p class="non">${esc(P.erreur)}</p>`;
     const l = ordre(), tel = telephone(), nb = l.length;
-    const voir = nb > 1 ? `<button type="button" class="nf-voir" data-a="nf-voir">${tel ? `Voir les ${nb} notes` : `Voir les ${nb} notes dans Notes →`}</button>` : "";
+    const voir = nb > 1 ? `<button type="button" class="nf-voir" data-a="nf-voir">${tel ? `Voir les ${nb} notes` : `Voir les ${nb} notes dans Notes${allume("apparence") ? "" : " →"}`}</button>` : "";
     return `<div class="nf-cartes">${l.slice(0, tel ? 2 : 3).map((n) => carte(n, client)).join("")}</div>${voir}`;
   }
   // Le nombre près du titre ; aucun 0, comme les autres panneaux.

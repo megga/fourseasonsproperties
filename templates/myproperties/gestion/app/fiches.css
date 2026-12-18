@@ -13,8 +13,9 @@
   --fp-pointille:#9aa3b4;       /* « Nouvelle page ici » entre deux pages */
   --fp-barre-feuille:#d8d4cc;   /* la petite barre en haut d'une feuille */
   --fp-ok:#2f8a4e; --fp-ok-fond:#e4f3e9; /* « Le PDF est prêt. » */
-  --fp-ombre-fen:0 24px 64px rgba(12,24,54,.14);
-  --fp-ombre-pop:0 20px 48px rgba(12,24,54,.22);
+  --fp-ombre-fen:0 24px 64px rgba(var(--ombre-rgb),.14);
+  --fp-ombre-pop:0 20px 48px rgba(var(--ombre-rgb),.22);
+  --fp-voile-rgb:0,0,0;          /* le voile des photos et des vidéos */
   --fp-serif:'Instrument Serif',Georgia,serif;
   --fp-bas:65px;                /* la barre du bas de la gestion sur téléphone (app.css, .bas), sans la zone sûre */
 }
@@ -30,14 +31,14 @@
 .fp-rond{width:40px;height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:none;color:var(--nuit);padding:0;transition:background .2s}
 .fp-rond:hover{background:var(--sable)}
 .fp-rond[disabled]{opacity:.3;cursor:default;background:none}
-.fp-lien{background:none;border:0;padding:0 4px;min-height:44px;color:var(--bleu);font-size:var(--t-15);white-space:nowrap}
+.fp-lien{background:none;border:0;padding:0 4px;min-height:44px;color:var(--accent);font-size:var(--t-15);white-space:nowrap}
 .fp-lien.fp-centre{align-self:center;margin-top:4px}
 .fp-fermer{flex:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--nuit);padding:0;transition:background .2s}
-.fp-fermer:hover{background:rgba(12,24,54,.06)}
+.fp-fermer:hover{background:var(--survol)}
 /* Français et Anglais : un rail sable, la langue choisie en blanc. */
 .fp-langue{display:inline-flex;flex:none;padding:3px;gap:2px;border-radius:99px;background:var(--sable)}
 .fp-langue button{height:32px;padding:0 14px;border:0;border-radius:99px;background:none;color:var(--gris-texte);font-size:var(--t-13);white-space:nowrap;transition:background .3s,color .3s}
-.fp-langue button[aria-pressed="true"]{background:var(--blanc);color:var(--nuit);font-weight:500;box-shadow:0 1px 3px rgba(12,24,54,.12)}
+.fp-langue button[aria-pressed="true"]{background:var(--blanc);color:var(--nuit);font-weight:500;box-shadow:0 1px 3px rgba(var(--ombre-rgb),.12)}
 /* Brouillon : une fiche jamais enregistrée, dans la liste et dans l'éditeur. */
 .fp-etat-doc{display:inline-flex;align-items:center;gap:var(--e1)}
 .fp-brouillon{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:99px;background:var(--sable);color:var(--gris-texte);font-size:12px;white-space:nowrap}
@@ -51,10 +52,10 @@
 .fp-liste-l{display:flex;align-items:center;justify-content:space-between;gap:var(--e2)}
 .fp-q{flex:0 1 380px;min-width:0;height:var(--h);box-sizing:border-box;border:1px solid transparent;border-radius:99px;padding:0 20px;background:var(--sable);font-size:var(--t-15);outline:none}
 .fp-q::placeholder{color:var(--gris-texte)}
-.fp-q:focus-visible{outline:2px solid var(--bleu);outline-offset:2px}
+.fp-q:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* Nouvelle fiche : un rond nuit de 60 px, le + au centre. */
-.fp-nouveau{flex:none;width:60px;height:60px;border-radius:50%;border:0;background:var(--nuit);color:var(--blanc);display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 8px 24px rgba(12,24,54,.18);transition:transform .2s,background .3s}
-.fp-nouveau:hover{background:var(--nuit-clair);transform:scale(1.05)}
+.fp-nouveau{flex:none;width:60px;height:60px;border-radius:50%;border:0;background:var(--btn);color:var(--btn-encre);display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 8px 24px rgba(var(--ombre-rgb),.18);transition:transform .2s,background .3s}
+.fp-nouveau:hover{background:var(--btn-survol);transform:scale(1.05)}
 .fp-nouveau:active{transform:scale(.97)}
 /* La liste défile seule ; 24 px d'air sous la recherche. */
 .fp-lignes{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:calc(var(--e3) - 6px) -6px 0;padding:6px 6px 32px}
@@ -81,7 +82,7 @@
 .fp-retour:hover{background:var(--sable)}
 .fp-annuler-retablir{display:flex;align-items:center;gap:4px;flex:none;margin-right:4px}
 .fp-corps{flex:1;min-height:0;display:flex;position:relative}
-.fp-scene{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--brume)}
+.fp-scene{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--autour-doc)}
 /* La ligne au-dessus des pages, sur une ligne : Titre, Texte, Puces au milieu (au-dessus de la page dès que les côtés
    le permettent, comme le ruban de la maquette), le nombre de pages, Brouillon puis « Mise en page… » à gauche, la
    version à droite. « Mise en page… » a sa place même absent : rien ne bouge quand il paraît. */
@@ -112,7 +113,7 @@
 /* ─── Les pages de la fiche (520 × 735, la proportion A4) ───
    L'échelle vient de --fp-zoom, posé par le script selon la largeur de la scène (1,3 à 1440 px). */
 .fp-pages{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--e3);zoom:var(--fp-zoom,1.3)}
-.fp-pg{width:520px;height:735px;flex:none;position:relative;overflow:hidden;background:var(--blanc);color:var(--fp-encre-page);box-shadow:0 1px 3px rgba(12,24,54,.12),0 8px 24px rgba(12,24,54,.06);transition:opacity .4s ease}
+.fp-pg{width:520px;height:735px;flex:none;position:relative;overflow:hidden;background:var(--page-doc);color:var(--fp-encre-page);box-shadow:0 1px 3px rgba(var(--ombre-rgb),.12),0 8px 24px rgba(var(--ombre-rgb),.06);transition:opacity .4s ease}
 /* Une page de texte laisse dépasser la barre d'une rubrique dans sa marge. */
 .fp-pg.fp-pg-texte{overflow:visible;cursor:text}
 .fp-tt{font-size:6px;font-weight:500;letter-spacing:1.6px;color:var(--gris-texte);margin:12px 0 6px}
@@ -129,11 +130,11 @@
 .fp-pg-couv{display:flex;flex-direction:column}
 .fp-couv-photo{position:relative;flex:1;min-height:210px;overflow:hidden;background:var(--nuit);cursor:pointer}
 .fp-couv-photo img,.fp-photo img{width:100%;height:100%;object-fit:cover;display:block}
-.fp-couv-voile{position:absolute;left:0;right:0;bottom:0;height:140px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.52));pointer-events:none}
-.fp-couv-voile-haut{position:absolute;left:0;right:0;top:0;height:105px;background:linear-gradient(rgba(0,0,0,.52),rgba(0,0,0,0));pointer-events:none}
+.fp-couv-voile{position:absolute;left:0;right:0;bottom:0;height:140px;background:linear-gradient(rgba(var(--fp-voile-rgb),0),rgba(var(--fp-voile-rgb),.52));pointer-events:none}
+.fp-couv-voile-haut{position:absolute;left:0;right:0;top:0;height:105px;background:linear-gradient(rgba(var(--fp-voile-rgb),.52),rgba(var(--fp-voile-rgb),0));pointer-events:none}
 .fp-couv-photo .fp-couv-logo{position:absolute;left:44px;top:31px;width:auto;height:13px;object-fit:contain;pointer-events:none}
 .fp-couv-sur{position:absolute;left:44px;right:44px;bottom:20px;display:flex;flex-direction:column;gap:9px;pointer-events:none}
-.fp-couv-lieu,.fp-couv-conf{display:block;font-size:6.6px;line-height:8px;font-weight:500;letter-spacing:1.4px;color:var(--blanc)}
+.fp-couv-lieu,.fp-couv-conf{display:block;font-size:6.6px;line-height:8px;font-weight:500;letter-spacing:1.4px;color:var(--sur-photo)}
 .fp-couv-conf{opacity:.85}
 .fp-couv-tx{flex:none;padding:25px 44px 38px}
 .fp-couv-tz{margin:-4px -6px 0;padding:4px 6px;border-radius:4px}
@@ -159,7 +160,7 @@
    (.fp-ile), le contact. Ses mesures sont celles du PDF (fiche.typ du socle : marges de 42 pt, 9,4 pt sur 15 pt) à
    l'échelle de la page, 520 px pour 595,28 pt. Le script la place et pousse en haut de sa page le bloc qui l'ouvre. */
 .fp-couche{position:absolute;left:0;top:0;z-index:2;width:446.6px;pointer-events:none}
-.fp-hote{position:relative;outline:none;pointer-events:none;-webkit-user-select:text;user-select:text;caret-color:var(--bleu);white-space:pre-wrap;overflow-wrap:break-word;cursor:text;color:var(--fp-encre-para);font-family:var(--police)}
+.fp-hote{position:relative;outline:none;pointer-events:none;-webkit-user-select:text;user-select:text;caret-color:var(--accent);white-space:pre-wrap;overflow-wrap:break-word;cursor:text;color:var(--fp-encre-para);font-family:var(--police)}
 .fp-hote:focus,.fp-hote:focus-visible{outline:none}
 .fp-hote>*{pointer-events:auto}
 .fp-hote>.fp-ile-ph{display:block;pointer-events:none}
@@ -176,8 +177,8 @@
 .fp-ile{position:absolute;left:0;right:0;top:0;pointer-events:auto;-webkit-user-select:none;user-select:none;outline:none;cursor:default;color:var(--fp-encre-page)}
 .fp-ile-part{position:relative}
 .fp-ile-part::after{content:"";position:absolute;inset:-4px -7px;border-radius:4px;pointer-events:none;transition:box-shadow .12s}
-@media (hover:hover){.fp-ile:hover .fp-ile-part::after{box-shadow:0 0 0 1px rgba(42,93,176,.35)}}
-.fp-ile.fp-ile-sel .fp-ile-part::after{box-shadow:0 0 0 1.5px var(--bleu)}
+@media (hover:hover){.fp-ile:hover .fp-ile-part::after{box-shadow:0 0 0 1px rgba(var(--accent-rgb),.35)}}
+.fp-ile.fp-ile-sel .fp-ile-part::after{box-shadow:0 0 0 1.5px var(--accent)}
 .fp-ile.fp-ile-dans .fp-ile-part{background:var(--glace)}
 .fp-ile.fp-souleve{opacity:.4}
 .fp-ile-det{--fp-pt:5.24px;padding:5.24px 0 2.62px}
@@ -189,7 +190,7 @@
 .fp-ile .fp-teq{column-gap:15.72px;row-gap:0;padding:0;font-size:7.69px;line-height:10.48px}
 .fp-ile .fp-teq>span{border-top:.44px solid var(--fp-filet-page);padding:5.24px 12.23px 6.11px 7.86px}
 .fp-ile .fp-teq>span::before{top:9.43px;width:2.27px;height:2.27px}
-.fp-ile-barre{position:absolute;right:calc(100% + 8.5px + 5px * var(--fp-inv,1));top:calc(var(--fp-pt,0px) - 5.5px);display:none;flex-direction:column;align-items:center;gap:calc(2px * var(--fp-inv,1));padding:calc(4px * var(--fp-inv,1));border-radius:calc(12px * var(--fp-inv,1));background:var(--blanc);box-shadow:0 calc(8px * var(--fp-inv,1)) calc(24px * var(--fp-inv,1)) rgba(12,24,54,.16),0 0 0 calc(1px * var(--fp-inv,1)) rgba(12,24,54,.05)}
+.fp-ile-barre{position:absolute;right:calc(100% + 8.5px + 5px * var(--fp-inv,1));top:calc(var(--fp-pt,0px) - 5.5px);display:none;flex-direction:column;align-items:center;gap:calc(2px * var(--fp-inv,1));padding:calc(4px * var(--fp-inv,1));border-radius:calc(12px * var(--fp-inv,1));background:var(--blanc);box-shadow:0 calc(8px * var(--fp-inv,1)) calc(24px * var(--fp-inv,1)) rgba(var(--ombre-rgb),.16),0 0 0 calc(1px * var(--fp-inv,1)) rgba(var(--nuit-rgb),.05)}
 .fp-ile.fp-ile-sel .fp-ile-barre{display:flex}
 .fp-ile-barre button{width:calc(36px * var(--fp-inv,1));height:calc(36px * var(--fp-inv,1));display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:calc(8px * var(--fp-inv,1));background:none;color:var(--nuit);cursor:pointer;transition:background .15s,color .15s}
 .fp-ile-barre button:hover{background:var(--sable)}
@@ -199,7 +200,7 @@
 .fp-ile-retirer svg{width:calc(16px * var(--fp-inv,1));height:calc(16px * var(--fp-inv,1))}
 .fp-ile-sep{flex:none;width:calc(20px * var(--fp-inv,1));height:calc(1px * var(--fp-inv,1));margin:calc(2px * var(--fp-inv,1)) 0;background:var(--trait)}
 /* Où tombe la rubrique qu'on glisse. */
-.fp-insert{position:absolute;left:-10px;right:-10px;top:0;z-index:5;display:none;height:calc(2px * var(--fp-inv,1));border-radius:2px;background:var(--bleu);pointer-events:none}
+.fp-insert{position:absolute;left:-10px;right:-10px;top:0;z-index:5;display:none;height:calc(2px * var(--fp-inv,1));border-radius:2px;background:var(--accent);pointer-events:none}
 /* Le contact, en version de marque : fixe, à la fin du texte. */
 .fp-contact{pointer-events:none;padding-top:22.71px;color:var(--fp-encre-page)}
 .fp-contact .fp-tt{margin:0;padding-top:16.07px;border-top:.44px solid var(--fp-filet-page);font-size:4.89px;line-height:6.99px;letter-spacing:1.4px}
@@ -209,12 +210,12 @@
 
 /* ─── Le titre de la couverture ─── */
 /* Le texte qu'on écrit : un champ sans cadre, à la place du texte, dans la même police. */
-.fp-ed{display:block;width:100%;margin:0;padding:0;border:0;outline:none;resize:none;background:none;font-family:inherit;overflow:hidden;caret-color:var(--bleu)}
+.fp-ed{display:block;width:100%;margin:0;padding:0;border:0;outline:none;resize:none;background:none;font-family:inherit;overflow:hidden;caret-color:var(--accent)}
 .fp-ed:focus,.fp-ed:focus-visible{outline:none}
 .fp-ed.fp-couv-titre{font-family:var(--fp-serif)}
-.fp-couv-tz:has(.fp-ed){box-shadow:0 0 0 2px var(--bleu);background:var(--blanc)}
+.fp-couv-tz:has(.fp-ed){box-shadow:0 0 0 2px var(--accent);background:var(--blanc)}
 .fp-couv-tz{cursor:text}
-.fp-couv-tz:hover{box-shadow:0 0 0 1px rgba(42,93,176,.4)}
+.fp-couv-tz:hover{box-shadow:0 0 0 1px rgba(var(--accent-rgb),.4)}
 /* Entre deux pages : « Nouvelle page ici » et Retirer. */
 .fp-entre{display:flex;align-items:center;gap:12px;width:520px;font-size:var(--t-13);color:var(--gris-texte);margin:-8px 0}
 .fp-entre::before,.fp-entre::after{content:"";flex:1;border-top:1px dashed var(--fp-pointille)}
@@ -235,7 +236,7 @@
 .fp-act{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:var(--e1) 14px;border:1px solid var(--trait);border-radius:12px;background:var(--blanc);font-size:14px;line-height:1.3;text-align:left;color:var(--nuit);transition:border-color .2s}
 .fp-act:hover{border-color:var(--nuit)}
 .fp-act[disabled]{opacity:.35;cursor:default;pointer-events:none;border-color:var(--trait)}
-.fp-act svg{color:var(--bleu);flex:none}
+.fp-act svg{color:var(--accent);flex:none}
 .fp-act + .fp-act{margin-top:var(--e1)}
 .fp-deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e1)}
 .fp-deux .fp-act + .fp-act{margin-top:0}
@@ -252,7 +253,7 @@
 .fp-el-ic svg{width:16px;height:16px}
 .fp-el-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .fp-el-lib{line-height:19px}
-.fp-el-ou{display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:16px;color:var(--bleu)}
+.fp-el-ou{display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:16px;color:var(--accent)}
 .fp-el-plus{flex:none;display:flex;color:var(--gris);transition:color .2s}
 @media (hover:hover){.fp-el:hover:not([aria-disabled="true"]) .fp-el-plus{color:var(--nuit)}}
 
@@ -263,17 +264,17 @@
 .fp-ph{position:relative;aspect-ratio:4/3;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--fond-photo);cursor:grab;touch-action:none;transition:opacity .2s ease-in-out}
 .fp-ph img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;-webkit-user-select:none;user-select:none}
 .fp-ph.couv{grid-column:1/-1;aspect-ratio:16/9}
-.fp-ph[aria-pressed="true"]{box-shadow:0 0 0 3px var(--bleu)}
+.fp-ph[aria-pressed="true"]{box-shadow:0 0 0 3px var(--accent)}
 /* Un seul cadre bleu : la photo choisie a déjà le sien, le contour du clavier ne s'y ajoute pas. */
 .fp-ph[aria-pressed="true"]:focus-visible{outline:none}
 .fp-ph.en-glisse{cursor:grabbing}
 /* La place où la photo tombe ; en haut, elle devient la couverture. */
-.fp-ph.trou{background:var(--glace);box-shadow:inset 0 0 0 2px var(--bleu)}
+.fp-ph.trou{background:var(--glace);box-shadow:inset 0 0 0 2px var(--accent)}
 .fp-ph.trou img,.fp-ph.trou .fp-ph-no,.fp-ph.trou .fp-ph-couv{visibility:hidden}
-.fp-ph.trou.couv::after{content:"Nouvelle couverture";position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:var(--t-13);font-weight:500;color:var(--bleu)}
-.fp-ph-fantome{position:fixed;z-index:20;left:-9999px;top:0;border-radius:10px;overflow:hidden;pointer-events:none;transform:rotate(-2deg) scale(1.04);box-shadow:0 18px 40px rgba(12,24,54,.28),0 0 0 2px var(--blanc)}
+.fp-ph.trou.couv::after{content:"Nouvelle couverture";position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:var(--t-13);font-weight:500;color:var(--accent)}
+.fp-ph-fantome{position:fixed;z-index:20;left:-9999px;top:0;border-radius:10px;overflow:hidden;pointer-events:none;transform:rotate(-2deg) scale(1.04);box-shadow:0 18px 40px rgba(var(--ombre-rgb),.28),0 0 0 2px var(--blanc)}
 .fp-ph-fantome img{width:100%;height:100%;object-fit:cover;display:block}
-.fp-ph-no{position:absolute;left:6px;top:6px;min-width:20px;height:20px;box-sizing:border-box;padding:0 6px;border-radius:99px;background:rgba(12,24,54,.72);color:var(--blanc);font-size:var(--t-11);line-height:20px;text-align:center}
+.fp-ph-no{position:absolute;left:6px;top:6px;min-width:20px;height:20px;box-sizing:border-box;padding:0 6px;border-radius:99px;background:rgba(var(--rail-rgb),.72);color:var(--sur-photo);font-size:var(--t-11);line-height:20px;text-align:center}
 .fp-ph-couv{position:absolute;left:6px;bottom:6px;padding:2px 8px;border-radius:99px;background:var(--blanc);color:var(--nuit);font-size:var(--t-11);font-weight:500}
 .fp-ph-actions{margin-top:var(--e2);padding:14px;border-radius:12px;background:var(--sable);display:flex;flex-direction:column;gap:var(--e1)}
 .fp-ph-actions .fp-act + .fp-act{margin-top:0}
@@ -299,7 +300,7 @@
 .fp-pdf-etat{display:flex;flex-direction:column;align-items:center;text-align:center;padding:var(--e2) 0 0}
 .fp-pdf-etat b{font-weight:500;font-size:16px;margin-top:12px}
 .fp-pdf-etat p{margin-top:4px;font-size:14px;color:var(--gris-texte)}
-.fp-roue{width:28px;height:28px;box-sizing:border-box;border-radius:50%;border:3px solid var(--glace);border-top-color:var(--bleu);animation:fp-tourne 1s linear infinite}
+.fp-roue{width:28px;height:28px;box-sizing:border-box;border-radius:50%;border:3px solid var(--glace);border-top-color:var(--accent);animation:fp-tourne 1s linear infinite}
 @keyframes fp-tourne{to{transform:rotate(360deg)}}
 .fp-pdf-ok{width:40px;height:40px;border-radius:50%;background:var(--fp-ok-fond);color:var(--fp-ok);display:flex;align-items:center;justify-content:center}
 
@@ -313,7 +314,7 @@
 .fenetre.fp-feuille{max-height:88%;padding:var(--e1) var(--e2) calc(34px + env(safe-area-inset-bottom,0px))}
 .fenetre.fp-feuille::before{content:"";flex:none;width:36px;height:5px;border-radius:3px;background:var(--fp-barre-feuille);align-self:center;margin-bottom:12px}
 .fp-feuille .f-entete-fen{padding:0 4px 16px}
-.fp-feuille .f-entete-fen h2{font-size:var(--t-13);font-weight:500;line-height:1.5;letter-spacing:0;color:var(--bleu)}
+.fp-feuille .f-entete-fen h2{font-size:var(--t-13);font-weight:500;line-height:1.5;letter-spacing:0;color:var(--accent)}
 .fp-feuille .f-entete-fen p{margin-top:4px;color:var(--nuit);font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .fp-feuille .f-champs{display:flex;flex-direction:column;gap:0;padding:0}
 .fp-feuille .pied:empty{display:none}
@@ -359,9 +360,9 @@
 .fp-na-vign:hover img{transform:scale(1.04)}
 .fp-na-vign video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;transition:transform .3s}
 .fp-na-vign:hover video{transform:scale(1.04)}
-.fp-na-badge{position:absolute;left:6px;top:6px;padding:3px 8px;border-radius:99px;background:rgba(12,24,54,.78);color:var(--blanc);font-size:var(--t-11)}
-.fp-na-play{position:absolute;inset:0;margin:auto;width:40px;height:40px;box-sizing:border-box;border-radius:50%;background:rgba(255,255,255,.92);color:var(--nuit);display:flex;align-items:center;justify-content:center;padding-left:2px}
-.fp-na-duree{position:absolute;right:6px;bottom:6px;padding:2px 7px;border-radius:99px;background:rgba(12,24,54,.78);color:var(--blanc);font-size:var(--t-11);font-variant-numeric:tabular-nums}
+.fp-na-badge{position:absolute;left:6px;top:6px;padding:3px 8px;border-radius:99px;background:rgba(var(--rail-rgb),.78);color:var(--sur-photo);font-size:var(--t-11)}
+.fp-na-play{position:absolute;inset:0;margin:auto;width:40px;height:40px;box-sizing:border-box;border-radius:50%;background:rgba(var(--blanc-rgb),.92);color:var(--nuit);display:flex;align-items:center;justify-content:center;padding-left:2px}
+.fp-na-duree{position:absolute;right:6px;bottom:6px;padding:2px 7px;border-radius:99px;background:rgba(var(--rail-rgb),.78);color:var(--sur-photo);font-size:var(--t-11);font-variant-numeric:tabular-nums}
 .fp-na-ajout{aspect-ratio:4/3;box-sizing:border-box;border:1.5px dashed var(--trait);border-radius:10px;background:var(--blanc);color:var(--nuit);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;padding:6px;text-align:center;transition:border-color .2s}
 .fp-na-ajout b{font-size:20px;font-weight:400;line-height:1}
 .fp-na-ajout:hover{border-color:var(--nuit)}
@@ -379,14 +380,14 @@
 .fp-vis-fl{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--trait);background:var(--blanc);color:var(--nuit);display:flex;align-items:center;justify-content:center;padding:0}
 .fp-vis-fl[disabled]{opacity:.25;cursor:default}
 /* Une vidéo : Lire au centre, puis la barre (Lire ou Pause, la piste, la durée). */
-.fp-video{position:relative;width:100%;max-width:1040px;aspect-ratio:16/9;max-height:100%;border-radius:10px;overflow:hidden;background:#000}
+.fp-video{position:relative;width:100%;max-width:1040px;aspect-ratio:16/9;max-height:100%;border-radius:10px;overflow:hidden;background:var(--fond-video)}
 .fp-video video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.fp-video-grand{position:absolute;inset:0;margin:auto;width:72px;height:72px;box-sizing:border-box;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:var(--nuit);display:flex;align-items:center;justify-content:center;padding:0 0 0 4px}
-.fp-video-barre{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:var(--e3) var(--e2) 12px;background:linear-gradient(transparent,rgba(0,0,0,.6));color:var(--blanc);font-size:12px;font-variant-numeric:tabular-nums}
+.fp-video-grand{position:absolute;inset:0;margin:auto;width:72px;height:72px;box-sizing:border-box;border-radius:50%;border:0;background:rgba(var(--blanc-rgb),.92);color:var(--nuit);display:flex;align-items:center;justify-content:center;padding:0 0 0 4px}
+.fp-video-barre{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:var(--e3) var(--e2) 12px;background:linear-gradient(transparent,rgba(var(--fp-voile-rgb),.6));color:var(--sur-photo);font-size:12px;font-variant-numeric:tabular-nums}
 .fp-video-grand[hidden]{display:none}
-.fp-video-btn{width:32px;height:32px;border:0;border-radius:50%;background:none;color:var(--blanc);display:flex;align-items:center;justify-content:center;padding:0}
-.fp-video-piste{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
-.fp-video-piste i{display:block;height:100%;width:var(--fp-avance,0%);background:var(--blanc)}
+.fp-video-btn{width:32px;height:32px;border:0;border-radius:50%;background:none;color:var(--sur-photo);display:flex;align-items:center;justify-content:center;padding:0}
+.fp-video-piste{flex:1;height:4px;border-radius:2px;background:rgba(var(--rail-encre-rgb),.3);overflow:hidden}
+.fp-video-piste i{display:block;height:100%;width:var(--fp-avance,0%);background:var(--sur-photo)}
 
 /* ─── Ordinateur étroit : la page garde de l'air de part et d'autre (l'échelle vient du script) ─── */
 @media (min-width:1100px) and (max-width:1279px){
@@ -450,11 +451,11 @@
 
   /* L'éditeur : la tête (retour, langue), les pages, la barre (pages, Télécharger, Enregistrer) */
   .fp-tel-tete{flex:none;display:flex;align-items:center;gap:var(--e1);min-width:0;padding:calc(12px + env(safe-area-inset-top,0px)) var(--e2) 12px;border-bottom:1px solid var(--trait)}
-  .fp-tel-pages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--e2) 0 var(--e3);background:var(--brume)}
+  .fp-tel-pages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--e2) 0 var(--e3);background:var(--autour-doc)}
   .fp-tel-outils{display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:var(--e2)}
   /* Titre, Texte, Puces restent en haut quand les pages défilent, collés sous la tête : le haut de la zone qui défile
      garde ses 16 px d'air (padding), la barre remonte d'autant (marge et top négatifs). */
-  .fp-tel-ruban{position:sticky;top:calc(-1 * var(--e2));z-index:6;display:flex;align-items:center;justify-content:space-between;gap:var(--e1);margin:calc(-1 * var(--e2)) 0 var(--e2);padding:var(--e1) 12px var(--e1) var(--e2);background:var(--brume);border-bottom:1px solid var(--trait)}
+  .fp-tel-ruban{position:sticky;top:calc(-1 * var(--e2));z-index:6;display:flex;align-items:center;justify-content:space-between;gap:var(--e1);margin:calc(-1 * var(--e2)) 0 var(--e2);padding:var(--e1) 12px var(--e1) var(--e2);background:var(--autour-doc);border-bottom:1px solid var(--trait)}
   .fp-tel-ruban .fp-annuler-retablir{margin-right:0}
   /* La barre d'une rubrique passe au-dessus d'elle, en ligne, à la taille du doigt. */
   .fp-ile-barre{right:auto;left:0;top:auto;bottom:calc(100% + 6px * var(--fp-inv,1));flex-direction:row}
@@ -522,6 +523,6 @@
 
 @media (prefers-reduced-motion:reduce){
   .fp-statut{animation:none}
-  .fp-roue{animation:none;border-color:var(--bleu) var(--glace) var(--glace)}
+  .fp-roue{animation:none;border-color:var(--accent) var(--glace) var(--glace)}
   .fp-pg,.fp-nouveau{transition:none}
 }

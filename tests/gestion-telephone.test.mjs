@@ -16,6 +16,8 @@ const SITE = path.join(RACINE, "templates", "myproperties");
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { fauxD1, fauxGithub, fauxR2, fauxGemini, JPEG } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
+const { lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
 
 const HOTE = "https://gestion.fourseasonsproperties.ch";
 const EMAIL = "essai@telephone.test";
@@ -36,7 +38,9 @@ const env = {
       if (p.endsWith("/")) p += "index.html";
       const f = path.join(SITE, p);
       if (!f.startsWith(SITE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return new Response("absent", { status: 404 });
-      return new Response(fs.readFileSync(f), { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream" } });
+      // index.html tel que le déploiement l'écrit pour Four Seasons (scripts/site-config.mjs) : sans les modules qu'elle n'a pas.
+      const corps = p === "/gestion/index.html" ? indexAvecModules(fs.readFileSync(f, "utf8"), lireClient("fourseasons").modules) : fs.readFileSync(f);
+      return new Response(corps, { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream" } });
     },
   },
 };
@@ -71,7 +75,12 @@ function cas(nom, ok) {
 const donnees = () => gh.donnees();
 const lireR2 = (cle) => R2.objets.has(cle);
 
+// L'annonce des Nouveautés s'ouvre une fois par appareil pour un admin (module apparence, allumé en V2.15.0) : ces
+// parcours testent autre chose, on la marque vue d'avance. gestion-apparence-navigateur teste l'annonce elle-même.
+const nvVueDAvance = () => { try { localStorage.setItem("fsp-nouveautes-vues", "1"); } catch (e) {} };
 const navigateur = await chromium.launch();
+const ouvrirContexte = navigateur.newContext.bind(navigateur);
+navigateur.newContext = async (o) => { const c = await ouvrirContexte(o); await c.addInitScript(nvVueDAvance); return c; };
 const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 const page = await contexte.newPage();
 const cdp = await contexte.newCDPSession(page);

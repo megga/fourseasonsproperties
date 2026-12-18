@@ -5,6 +5,7 @@
 //   routes    les routes de l'API (sans le préfixe /api/gestion) : la gestion rend 404 pour celle d'un module éteint,
 //             avant tout autre traitement (serveur.mjs, gestion()) ;
 //   scripts   ses scripts de gestion/index.html : scripts/site-config.mjs n'écrit que ceux des modules allumés ;
+//   styles    ses feuilles de style de gestion/index.html (<link rel="stylesheet">), retirées comme ses scripts ;
 //   menu      les vues (S.vue de l'application) et les fenêtres qu'il porte (« reglages », la fenêtre Réglages) ;
 //   demande   les modules sans lesquels il ne s'allume pas ;
 //   secrets, liaisons   ce que scripts/nouveau-client.mjs fait poser et lier (décision 13.2), sur le projet qui porte
@@ -122,6 +123,19 @@ export const MODULES = {
     secrets: [...SOCLE_MEGGA, "GESTION_PANNEAU_CLE"],
     liaisons: ["PHOTOS"],
   },
+  // L'Apparence (maquette validée par Julien le 18.12.2026) : le mode sombre, les cinq couleurs, Réglages ouvert à tous
+  // les comptes, les Paramètres d'Alix repensés, l'annonce des nouveautés. Coupé chez Four Seasons (client.json) tant
+  // que le chantier n'est pas fini : sans lui, index.html n'a ni ses scripts ni sa feuille, et la gestion reste telle
+  // que Greg la connaît. Pas de route : le choix se garde sur l'appareil.
+  apparence: {
+    routes: [],
+    scripts: ["app/apparence-tete.js", "app/apparence.js"],
+    styles: ["app/apparence.css"],
+    menu: [],
+    demande: [],
+    secrets: [],
+    liaisons: [],
+  },
 };
 
 /**
@@ -176,12 +190,12 @@ export function validerModules(noms) {
   return erreurs;
 }
 
-/** gestion/index.html sans les scripts des modules éteints ; l'ordre et le reste du texte ne bougent pas. */
+/** gestion/index.html sans les scripts ni les feuilles des modules éteints ; l'ordre et le reste du texte ne bougent pas. */
 export function indexAvecModules(texte, noms) {
   const liste = new Set(noms || []);
-  const eteints = new Set(Object.entries(MODULES).filter(([m]) => !liste.has(m)).flatMap(([, d]) => d.scripts));
+  const eteints = new Set(Object.entries(MODULES).filter(([m]) => !liste.has(m)).flatMap(([, d]) => [...d.scripts, ...(d.styles || [])]));
   return texte.split("\n").filter((l) => {
-    const m = /^<script src="([^"]+)"><\/script>$/.exec(l);
+    const m = /^<script src="([^"]+)"><\/script>$/.exec(l) || /^<link rel="stylesheet" href="([^"]+)">$/.exec(l);
     return !(m && eteints.has(m[1]));
   }).join("\n");
 }
