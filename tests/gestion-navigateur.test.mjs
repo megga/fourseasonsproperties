@@ -888,6 +888,36 @@ try {
   await toast("Annonce créée");
   cas("« Autre lieu » hors de Suisse se crée", donnees().annonces.some((a) => a.localite === "Courmayeur" && a.titre === "Chalet face au Mont-Blanc"));
 
+  // Un refus du serveur à la création reste écrit dans la fenêtre (essai du 18.12.2026 : « Courtier inconnu. » passait
+  // en message passager, derrière elle) ; « Créer l’annonce » de nouveau crée l'annonce, une seule fois.
+  await page.click('[data-a="retour"]');
+  await page.click('.filtres [data-a="creer"]');
+  await page.fill("#ch-commune", "Troinex");
+  await page.click('#sugg .sugg[data-a="choisir-lieu"]');
+  await page.click("#form-ok");
+  await page.click("#ch-type-bouton");
+  await page.click('.menu-deroulant .sugg[data-valeur="Appartement"]');
+  await page.fill("#ch-montant", "1900000");
+  await page.click("#form-ok");
+  await page.fill("#ch-titre", "Appartement refusé une fois");
+  await page.click("#ch-description");
+  await page.keyboard.type("Un paragraphe.");
+  await page.click("#form-ok");
+  await page.click('[data-a="creer-ok"]');
+  const refuserCreation = (route) => route.request().method() === "POST"
+    ? route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ erreur: "Courtier inconnu." }) })
+    : route.continue();
+  await page.route("**/api/gestion/annonces", refuserCreation);
+  await page.click('[data-a="creer-confirme"]');
+  await page.locator("#voile #manque", { hasText: "Courtier inconnu." }).waitFor({ timeout: 8000 }).catch(() => {});
+  cas("création refusée : le refus est écrit dans la fenêtre, qui reste ouverte",
+    (await page.textContent("#voile #manque").catch(() => "")) === "Courtier inconnu." && await page.evaluate(() => !document.querySelector("#voile").hidden));
+  await page.unroute("**/api/gestion/annonces", refuserCreation);
+  await page.click('[data-a="creer-confirme"]');
+  await toast("Annonce créée");
+  cas("…de nouveau « Créer l’annonce » : créée une seule fois",
+    [...donnees().annonces, ...(donnees().masquees || [])].filter((a) => a.titre === "Appartement refusé une fois").length === 1);
+
   // Des photos refusées après la création : l'annonce reste, ouverte, et ne se crée pas deux fois.
   await page.click('[data-a="retour"]');
   await page.click('.filtres [data-a="creer"]');
