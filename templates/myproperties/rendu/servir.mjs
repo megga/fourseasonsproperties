@@ -261,15 +261,31 @@ async function ranger(cache, cles, page, derniersDeLaFiche = []) {
 }
 
 /**
+ * La lecture de la version de D1 lancée d'avance pour le chemin (le worker la lance au début de la requête, en même
+ * temps que ses lectures R2), ou null : sans base, ou pendant un échec retenu pour ce chemin, rien n'est lu. Une
+ * lecture en échec ne rejette jamais sans être attendue : servirPage, qui la reçoit (opts.version), la juge comme la
+ * sienne. Elle n'est partagée qu'avec sa requête, jamais avec une autre (source.mjs).
+ */
+export function lancerVersion(env, chemin, horloge = Date.now) {
+  const db = env.ANNONCES;
+  if (!db || !routeDe(chemin) || retenu(db, chemin, horloge())) return null;
+  const lecture = versionDe(db, horloge());
+  lecture.catch(() => {});
+  return lecture;
+}
+
+/**
  * La page du chemin, fabriquée depuis D1 (env.ANNONCES), ou null si le chemin n'est pas pour le rendu.
  * site : le SiteRendu (site.cle : la valeur de la colonne site de D1). opts :
  *   cache       le cache (match, put, delete) ; caches.default par défaut, aucun s'il n'y en a pas ;
  *   habillages  {"fiche.fr", "fiche.en", "accueil.fr", "accueil.en"} : les textes de rendu/habillage/*.mjs ;
  *   horloge     l'heure en millisecondes (Date.now par défaut) ;
  *   delai       le temps laissé à D1, en millisecondes (DELAI_D1 par défaut) ;
- *   code        l'empreinte du code du rendu (CODE_DU_RENDU par défaut).
+ *   code        l'empreinte du code du rendu (CODE_DU_RENDU par défaut) ;
+ *   version     la lecture de la version déjà lancée pour cette requête (lancerVersion), ou null : elle est lue ici.
+ *               Server-Timing (d1) mesure alors ce qu'il reste à l'attendre, pas la lecture entière.
  */
-export async function servirPage(request, env, url, site, { cache = globalThis.caches?.default ?? null, habillages, horloge = Date.now, delai = DELAI_D1, code = CODE_DU_RENDU } = {}) {
+export async function servirPage(request, env, url, site, { cache = globalThis.caches?.default ?? null, habillages, horloge = Date.now, delai = DELAI_D1, code = CODE_DU_RENDU, version: versionLancee = null } = {}) {
   const route = routeDe(url.pathname);
   if (!route || (request.method !== "GET" && request.method !== "HEAD")) return null;
   const enTete = request.method === "HEAD";
@@ -304,7 +320,7 @@ export async function servirPage(request, env, url, site, { cache = globalThis.c
     const avantD1 = instant();
     let version;
     try {
-      version = await borne(versionDe(db, horloge()), delai);
+      version = await borne(versionLancee ?? versionDe(db, horloge()), delai);
     } finally {
       t.d1 = instant() - avantD1;
     }

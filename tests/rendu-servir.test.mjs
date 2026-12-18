@@ -18,7 +18,7 @@ import { CHEMIN_DONNEES, SITES, versJson } from "../templates/myproperties/gesti
 import { pageFiche, pageAccueil, planDuSite, manifeste, jsonPython, texteCartesCachees } from "../templates/myproperties/rendu/page.mjs";
 import { rangsRecents } from "../templates/myproperties/rendu/carte.mjs";
 import { biensDuSite } from "../templates/myproperties/rendu/tete.mjs";
-import { servirPage, routeDe, empreinteDe, RETENIR_ECHEC, ABSENTES_MAX } from "../templates/myproperties/rendu/servir.mjs";
+import { servirPage, routeDe, empreinteDe, lancerVersion, RETENIR_ECHEC, ABSENTES_MAX } from "../templates/myproperties/rendu/servir.mjs";
 import { manifesteDe, cartesCacheesDe, tauxDe, versionDe } from "../templates/myproperties/rendu/source.mjs";
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -495,6 +495,32 @@ console.log("L'échec retenu");
   cas("fiche hors marché, D1 en panne : 503, puis 503 pendant l'échec retenu, sans corps",
     h1.status === 200 && h1.headers.get("x-rendu-prive") === "1" && h2.status === 503 && h3.status === 503
     && (await h3.text()) === "" && h3.headers.get("x-rendu-prive") === null && h4.status === 200);
+  console.error = bruit;
+}
+
+console.log("La version lancée d'avance");
+{
+  const b = { versions: 0 };
+  b.prepare = (sql) => { if (/FROM etat/.test(sql)) b.versions++; return db.prepare(sql); };
+  b.batch = (lot) => db.batch(lot);
+  const e = { ANNONCES: b };
+  const o = { ...opts, cache: fauxCache() };
+  maintenant += 3000;
+  const lancee = lancerVersion(e, "/", horloge);
+  const r = await servirPage(req("/"), e, url("/"), GENEVE, { ...o, version: lancee });
+  cas("servirPage prend la version lancée : une seule lecture, la même page", r.status === 200 && b.versions === 1
+    && (await r.text()) === (await (await servir("/", GENEVE, o, e)).text()));
+  cas("rien n'est lancé hors du rendu ni sans base", lancerVersion(e, "/css/x.css", horloge) === null && lancerVersion({}, "/", horloge) === null);
+  // Pendant un échec retenu, rien n'est lancé : D1 n'est pas réinterrogée.
+  console.error = () => {};
+  const panne = { prepare: () => { throw new Error("D1_ERROR"); }, batch: async () => { throw new Error("D1_ERROR"); } };
+  maintenant += 3000;
+  await servir("/", GENEVE, o, { ANNONCES: panne });
+  cas("pendant un échec retenu, aucune version lancée", lancerVersion({ ANNONCES: panne }, "/", horloge) === null);
+  const enEchec = { prepare: () => { throw new Error("D1_ERROR"); }, batch: async () => { throw new Error("D1_ERROR"); } };
+  const rejet = lancerVersion({ ANNONCES: enEchec }, "/", horloge);
+  const servie = await servirPage(req("/"), { ANNONCES: enEchec }, url("/"), GENEVE, { ...o, version: rejet });
+  cas("une version lancée en échec : la copie de repli, comme une lecture faite sur place", servie.status === 200);
   console.error = bruit;
 }
 
