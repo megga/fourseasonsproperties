@@ -56,7 +56,7 @@ const SCRIPTS_CHARGES = { sites: () => typeof vueAcces === "function", match: ()
 const allume = (m) => (MODULES ? MODULES.has(m) : SCRIPTS_CHARGES[m] ? SCRIPTS_CHARGES[m]() : true);
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null, tri: "recent" }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null }, match: { bien: null, traites: false, ouvert: false } };
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, depuis: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tout: null, tri: "recent", depuisMatch: null }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null }, match: { bien: null, traites: false, ouvert: false } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 

@@ -235,6 +235,14 @@ console.log("Match : les correspondances");
   // Un contact conclu ne cherche plus : ses paires quittent Match.
   await appel(`/api/gestion/clients/recherches/${paolo.id}`, { methode: "PUT", corps: { suivi: { statut: "conclue" } } });
   cas("un contact conclu sort de Match", !(await appel("/api/gestion/clients/correspondances")).corps.correspondances.some((c) => c.recherche === paolo.id));
+  // Une chambre de moins ne va plus (Greg, 18.12.2026) : la paire déjà notée quitte Match et la liste des biens.
+  const chene = (await appel(`/api/gestion/clients/recherches/${claire.id}/biens`)).corps.biens.find((b) => b.slug === CHENE);
+  await appel(`/api/gestion/clients/recherches/${claire.id}`, { methode: "PUT", corps: { criteres: { ...criteres, chambres: chene.chambres + 1 } } });
+  cas("une chambre de moins : la paire notée ne revient pas dans Match", !!D1.sqlite.prepare("SELECT 1 FROM correspondances WHERE recherche = ? AND slug = ?").get(claire.id, CHENE)
+    && !(await appel("/api/gestion/clients/correspondances")).corps.correspondances.some((c) => c.recherche === claire.id && c.slug === CHENE)
+    && !(await appel(`/api/gestion/clients/recherches/${claire.id}/biens`)).corps.biens.some((b) => b.slug === CHENE));
+  await appel(`/api/gestion/clients/recherches/${claire.id}`, { methode: "PUT", corps: { criteres: { ...criteres, chambres: chene.chambres } } });
+  cas("les chambres demandées : la paire revient", (await appel("/api/gestion/clients/correspondances")).corps.correspondances.some((c) => c.recherche === claire.id && c.slug === CHENE));
   await appel(`/api/gestion/clients/recherches/${claire.id}`, { methode: "DELETE" });
   cas("la recherche supprimée emporte ses paires", !D1.sqlite.prepare("SELECT 1 FROM correspondances WHERE recherche = ?").get(claire.id));
 }

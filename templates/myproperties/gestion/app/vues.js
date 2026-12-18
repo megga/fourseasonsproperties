@@ -115,8 +115,11 @@ function vueFiche() {
   const en = S.langue === "en";
   const blocs = en ? b.en.description : b.description;
   const pr = b.proprietaire;
+  // Ouverte depuis un contact ou Match, la fiche y ramène, sous leur nom (Greg, 18.12.2026).
+  const contact = S.depuis === "recherches" && RECHERCHES.find((r) => r.id === S.ouverte);
+  const depuis = contact ? ["recherches", contact.nom] : S.depuis === "match" ? ["match", "Match"] : null;
   return `<div class="f-haut">
-    <button type="button" class="retour" data-a="retour">← ${estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</button>
+    <button type="button" class="retour" data-a="retour"${depuis ? ` data-v="${depuis[0]}"` : ""}>← ${depuis ? esc(depuis[1]) : estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</button>
     <span class="espace"></span>
     <div class="choix-groupe" role="group" aria-label="Visibilité">${[["enligne", "En ligne"], ...(allume("sites") ? [["privee", "Privée"]] : []), ["masquee", "Masquée"], ["archivee", "Archivée"]].map(([k, l]) => `<button type="button" data-a="visi" data-v="${k}" aria-pressed="${b.statut === k}">${l}</button>`).join("")}</div>
     ${allume("fiche-pdf") ? `<button type="button" class="btn btn-pdf" id="pdf-bouton" data-a="pdf-menu" aria-haspopup="dialog" aria-expanded="false">PDF ↓</button>` : ""}
@@ -254,7 +257,7 @@ const panneau = (titre, n, action, libelle, contenu, cls = "") => `<section clas
 function vueRecherches() {
   // Un contact ouvert a sa page à lui : rien d'autre que lui (Julien, 22.11.2026).
   const ouvert = RECHERCHES.find((r) => r.id === S.ouverte);
-  if (ouvert) return `<button type="button" class="retour" data-a="c-retour">← Contacts</button>
+  if (ouvert) return `<button type="button" class="retour" data-a="c-retour">← ${S.contacts.depuisMatch === ouvert.id ? "Match" : "Contacts"}</button>
     <div class="contacts-tete"><h1 class="titre-page titre-contact">${esc(ouvert.nom)}</h1>${puceContact(ouvert)}</div>
     <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${allume("notes") ? panneauNotesClient(ouvert) : ""}${contactOuvert(ouvert)}`;
   const f = filtreContacts(), nb = (k) => RECHERCHES.filter((r) => dansFiltre(r, k)).length;
@@ -279,10 +282,11 @@ function puceContact(r) {
 function ligneContact(r) {
   return `<div class="rech-item contact"><button type="button" class="rech-tete" data-a="c-ouvrir" data-v="${r.id}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(phraseContact(r))}</span></span>${puceContact(r)}</button></div>`;
 }
-// Un contact ouvert : quatre faits ; le reste derrière « Tout voir ». Ses notes sont au-dessus (le panneau Notes,
+// Un contact ouvert : quatre faits, puis le reste, déplié d'office (Greg, 18.12.2026) ; « Moins » le replie,
+// S.contacts.tout est alors le contact replié. Ses notes sont au-dessus (le panneau Notes,
 // notes-fiches.js).
 function contactOuvert(r) {
-  const c = r.brut?.criteres || {}, cl = r.brut?.client || {}, biens = BIENS.filter((b) => correspond(r, b)), tout = S.contacts.tout === r.id;
+  const c = r.brut?.criteres || {}, cl = r.brut?.client || {}, biens = BIENS.filter((b) => correspond(r, b)), tout = S.contacts.tout !== r.id;
   const qui = [cl.telephone, cl.direct === false && cl.apporteur ? "envoyé par " + cl.apporteur : ""].filter(Boolean).join(", ");
   const types = (c.types || []).map((t) => TYPE_NOM[t] || t).join(" ou ");
   const budget = r.ideal && r.max ? (r.ideal >= 1000000 ? `${enM(r.ideal)} à ${montantCourt(r.max, r.devise)}` : `${milliers(r.ideal)} à ${montantCourt(r.max, r.devise)}`) : r.max ? "jusqu’à " + montantCourt(r.max, r.devise) : r.ideal ? montantCourt(r.ideal, r.devise) : "";

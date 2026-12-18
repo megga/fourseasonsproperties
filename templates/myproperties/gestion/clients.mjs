@@ -50,8 +50,10 @@
 // La correspondance suit la règle « plus ou moins » de la vitrine
 // (gestion/vitrine.mjs, ecartBien), sur tous les biens de l'agence, masqués
 // exceptés : la fourchette de budget (90 % du minimum à 110 % du maximum), la
-// même famille de type, une chambre de moins et 85 % de la surface. Les
-// communes ou zones se lisent dans la commune et le quartier du bien.
+// même famille de type, au moins les chambres demandées et 85 % de la surface.
+// Les communes ou zones se lisent dans la commune et le quartier du bien.
+// Les chambres sans marge (Greg, 18.12.2026 : deux demandées, une ne va pas) ;
+// la vitrine publique garde sa marge d'une chambre.
 
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json, peutModifier } from "./serveur.mjs";
@@ -354,6 +356,9 @@ export function biensPour(donnees, criteres) {
       const lieux = [a.localite, quartier(a)].map(plat).filter(Boolean);
       if (!zones.some((z) => lieux.some((l) => l === z || l.includes(z) || z.includes(l)))) continue;
     }
+    // Pas une chambre de moins (Greg, 18.12.2026) : ecartBien en tolère une, pour la vitrine.
+    const chambres = detailNombre(a, "Chambres");
+    if (criteres.chambres && chambres != null && chambres < criteres.chambres) continue;
     const e = ecartBien(a, regle);
     if (e != null) trouves.push({ a, e });
   }
