@@ -426,12 +426,12 @@ try {
     await page.click('.pres-actions [data-a="modifier"]');
     const form = await page.evaluate(() => ({ titre: document.querySelector("#f-titre").textContent, champTitre: document.querySelector("#ch-titre").value,
       blocs: [...document.querySelectorAll("#ch-description > *")].map((e) => e.innerText.trim()), editeur: !!document.querySelector("#ch-description"), plusieursCadres: document.querySelectorAll("#voile textarea").length,
-      outils: !!document.querySelector("#voile .editeur-outils"), onglets: !!document.querySelector('#voile [data-a="partie-form"]') }));
+      outils: !!document.querySelector("#voile .editeur-outils"), onglets: [...document.querySelectorAll('#voile [data-a="partie-form"]')].map((o) => o.textContent + (o.getAttribute("aria-current") ? "*" : "")).join("|") }));
     const premier = b.en.description[0];
-    cas("Modifier en anglais : « Modifier l’annonce, anglais », rempli depuis b.en, un seul cadre comme en français, avec les outils, sans onglets",
+    cas("Modifier en anglais : « Modifier l’annonce, anglais », rempli depuis b.en, un seul cadre comme en français, avec les outils, les onglets, ouvert sur « Les textes »",
       form.titre === "Modifier l’annonce, anglais" && form.champTitre === b.en.titre && form.blocs.length === b.blocs
       && form.blocs[0] === (typeof premier === "string" ? premier : Array.isArray(premier[1]) ? premier[1].join("\n") : premier[1]).trim()
-      && form.editeur && form.outils && !form.plusieursCadres && !form.onglets);
+      && form.editeur && form.outils && !form.plusieursCadres && form.onglets === "Prix|Les textes*|Le bien");
     const corps = [];
     const surPut = (r) => { if (r.method() === "PUT" && r.url().endsWith(`/annonces/${slug}`)) corps.push(r.postDataJSON()); };
     page.on("request", surPut);
@@ -466,6 +466,19 @@ try {
       && avecAccroche.accroche === "A brand new opening sentence for the English listing." && Array.isArray(avecAccroche.description));
     cas("l'anglais change, le français reste", donnees().annonces.find((a) => a.slug === slug).en.titre === "A light-filled home, rewritten by hand"
       && donnees().annonces.find((a) => a.slug === slug).titre === b.fr);
+    // En anglais, « Le bien » donne les mêmes chiffres qu'en français (Greg, 18.12.2026 : les chambres introuvables sur « Anglais »).
+    await page.click('.pres-actions [data-a="modifier"]');
+    await page.click('#voile [data-a="partie-form"][data-v="bien"]');
+    await page.waitForSelector("#voile #ch-chambres");
+    const chambresAvant = await page.evaluate((x) => bienDe(x).chambres ?? null, slug), chambres = (chambresAvant ?? 0) + 1;
+    page.on("request", surPut);
+    await page.fill("#ch-chambres", String(chambres));
+    await page.click("#form-ok");
+    await page.waitForFunction(() => !document.querySelector("#voile #ch-chambres"));
+    page.off("request", surPut);
+    const champsBien = corps.at(-1)?.champs || {};
+    cas("en anglais, « Le bien » enregistre les chambres seules, sans toucher aux textes", Object.keys(champsBien).join() === "chambres" && champsBien.chambres === chambres
+      && donnees().annonces.find((a) => a.slug === slug).en.titre === "A light-filled home, rewritten by hand");
 
     // Le bandeau des passages à revoir, en anglais comme en français ; « Retraduire » et « Garder » envoient ces passages.
     const poser = (revoir) => page.evaluate(([x, r]) => { bienDe(x).en.revoir = r; rendreGarder(); }, [slug, revoir]);

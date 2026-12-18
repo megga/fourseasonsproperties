@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.14.6",
+    date: "18 décembre 2026",
+    changements: [
+      ["Fix", "Sur une fiche en anglais, « Modifier » n'ouvrait que les textes : impossible de donner les chambres, les salles de bains ou le terrain sans repasser en français. Le panneau a maintenant ses trois onglets dans les deux langues, Prix, Les textes et Le bien ; seuls les textes sont en anglais."],
+    ],
+  },
+  {
     numero: "V2.14.5",
     date: "18 décembre 2026",
     changements: [
