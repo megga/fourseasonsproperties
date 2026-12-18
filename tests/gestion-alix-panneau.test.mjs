@@ -226,6 +226,41 @@ for (const [cleSite, domaine] of [["marbella", "fspmarbella.com"], ["dubai", "fs
   fs.rmSync(dossier, { recursive: true, force: true });
 }
 
+// ── Les comptes de l'équipe (GESTION_COMPTES_EQUIPE) ────────────
+
+console.log("\nLes comptes de l'équipe");
+await liste(JSON.stringify({ comptes: [JULIEN] }));
+const DU_CLIENT = COMPTES.filter((c) => c.courtier !== JULIEN);
+const EQUIPIER = { courtier: JULIEN, email: "julien@essai.test", role: "admin", hash };
+const envEquipe = (equipe) => envDe(MODULES_ALLUMES, { GESTION_COMPTES: JSON.stringify(DU_CLIENT), GESTION_COMPTES_EQUIPE: equipe });
+const connexionDe = async (env, email) => {
+  const form = new FormData();
+  form.set("email", email);
+  form.set("pass", "mot-de-passe-de-test");
+  const r = await gestion(new Request("https://gestion.essai.test/gestion/connexion", {
+    method: "POST", body: form, headers: { Origin: "https://gestion.essai.test", Accept: "application/json" },
+  }), env, { modules: MODULES_ALLUMES });
+  return { status: r.status, cookie: r.headers.get("Set-Cookie") || "" };
+};
+const avecEquipe = envEquipe(JSON.stringify([EQUIPIER]));
+const entree = await connexionDe(avecEquipe, "julien@essai.test");
+const donneesEquipier = await appel("GET", "/api/gestion/donnees", { courtier: JULIEN, env: avecEquipe });
+cas("un compte de l'équipe se connecte, avec son courtier",
+  entree.status === 200 && entree.cookie.startsWith("mp_gestion=") && JSON.parse(donneesEquipier.corps).moi.courtier === JULIEN);
+cas("…listé, il voit le module", modulesDe(donneesEquipier).includes("alix-panneau"));
+cas("…Greg garde la main et ne voit rien",
+  (await connexionDe(avecEquipe, "greg@essai.test")).status === 200
+  && !modulesDe(await appel("GET", "/api/gestion/donnees", { courtier: GREG, env: avecEquipe })).includes("alix-panneau"));
+for (const [nom, valeur] of [["absente", undefined], ["illisible", "{"], ["pas un tableau", "{}"], ["entrée sans empreinte", JSON.stringify([{ ...EQUIPIER, hash: "" }])]]) {
+  const env = envEquipe(valeur);
+  cas(`équipe ${nom} : aucun compte de plus, Greg se connecte`,
+    (await connexionDe(env, "julien@essai.test")).status !== 200 && (await connexionDe(env, "greg@essai.test")).status === 200);
+}
+const usurpe = envEquipe(JSON.stringify([{ ...EQUIPIER, courtier: GREG }, { ...EQUIPIER, email: "GREG@essai.test" }]));
+cas("une entrée de l'équipe au courtier ou à l'e-mail d'un compte du client est écartée",
+  (await connexionDe(usurpe, "julien@essai.test")).status !== 200
+  && (await appel("GET", "/api/gestion/alix/conversation", { courtier: GREG, env: usurpe })).status === 404);
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
   for (const e of echecs) console.log(`  - ${e}`);

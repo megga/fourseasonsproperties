@@ -15,6 +15,8 @@
 //     "hash":"pbkdf2-sha256$100000$<sel>$<empreinte>"}]
 // Le hash se fabrique avec scripts/gestion-compte.mjs. Un courtier modifie
 // ses annonces ; un compte « admin » modifie toutes les annonces.
+// GESTION_COMPTES_EQUIPE, même forme, facultative : les comptes de l'équipe
+// MEGGA, ajoutés sans réécrire GESTION_COMPTES (voir comptesEquipe).
 //
 // LES AUTRES VARIABLES (Cloudflare Pages → Settings → Environment variables,
 // en cochant « Encrypt ») :
@@ -261,6 +263,25 @@ function jetonDuFichier(env) {
   return jeton;
 }
 
+/** GESTION_COMPTES_EQUIPE : les comptes de l'équipe MEGGA (Julien), même forme que GESTION_COMPTES, ajoutés à ceux du
+ * client sans réécrire son secret, qui ne se relit pas (18.12.2026). Absente, illisible ou mal formée : aucun compte de
+ * plus, et ceux de GESTION_COMPTES gardent la main. Une entrée sans courtier, e-mail ou empreinte est écartée, comme
+ * celle qui reprend le courtier ou l'e-mail d'un compte du client : elle ne parle jamais à sa place. */
+function comptesEquipe(env, duClient) {
+  let equipe;
+  try {
+    equipe = JSON.parse(env.GESTION_COMPTES_EQUIPE || "[]");
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(equipe)) return [];
+  const courtiers = new Set(duClient.map((c) => c?.courtier));
+  const emails = new Set(duClient.map((c) => String(c?.email || "").toLowerCase()));
+  return equipe.filter((c) => c && typeof c === "object" && typeof c.courtier === "string" && c.courtier
+    && typeof c.email === "string" && c.email && typeof c.hash === "string" && c.hash
+    && !courtiers.has(c.courtier) && !emails.has(c.email.toLowerCase()));
+}
+
 /** `modules` : les modules allumés, ceux de site.mjs par défaut ; un test passe les siens (décision 11b.7). */
 function configuration(env, modules = CLIENT.modules) {
   let comptes;
@@ -271,6 +292,7 @@ function configuration(env, modules = CLIENT.modules) {
   }
   const secret = env.GESTION_SECRET || "";
   if (!Array.isArray(comptes) || !comptes.length || secret.length < 32) return null;
+  comptes = [...comptes, ...comptesEquipe(env, comptes)];
   // Absente ou vide, « git » ou « d1 », rien d'autre : une valeur mal écrite (« D1 », une espace)
   // ferme la porte plutôt que de lire Git en silence.
   const valeur = env.ANNONCES_SOURCE ?? "";

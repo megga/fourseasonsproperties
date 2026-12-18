@@ -68,5 +68,5 @@ if ((await demander("Encore une fois : ")) !== motDePasse) {
 }
 
 const entree = { courtier, email, role: role === "admin" ? "admin" : "courtier", hash: await fabriquerHash(motDePasse) };
-console.log("\nÀ ajouter au tableau GESTION_COMPTES :\n");
+console.log("\nÀ ajouter au tableau GESTION_COMPTES (ou GESTION_COMPTES_EQUIPE pour un compte de l'équipe MEGGA) :\n");
 console.log(JSON.stringify(entree));
