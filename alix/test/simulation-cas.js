@@ -18,7 +18,8 @@ export const MARC = "+41795550101";
 export const SOPHIE = "+41795550303";
 export const LUCIE = "+33611223344";
 export const INCONNU = "+41780000000";
-export const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-objets.json"), "utf8"));
+// La donnée figée des tests (tests/reference/donnees/) : les annonces vivent dans D1 depuis la bascule.
+export const donnees = JSON.parse(fs.readFileSync(path.join(RACINE, "tests", "reference", "donnees", "myproperties-objets.json"), "utf8"));
 const siens = donnees.annonces.filter((a) => a.courtier === "gregory-lyonnet" && a.photos.length);
 export const montant = (a) => chiffresPrix(a.prix).montant;
 const maison = (a) => FAMILLES.maison.includes(a.categorie);

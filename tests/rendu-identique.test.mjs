@@ -6,7 +6,7 @@
 // 68ed7b00, sur la donnée figée de tests/reference/donnees/. Un changement voulu du rendu, des
 // habillages, des feuilles ou des scripts se reporte dans la référence par
 // node scripts/figer-reference.mjs, et le diff des pages se relit. ORACLE_DOSSIER donne un autre
-// dossier à comparer (une sortie de scripts/oracle-sites.sh, par exemple). Les cas piégés
+// dossier à comparer (une sortie de scripts/figer-reference.mjs, par exemple). Les cas piégés
 // appellent encore Python : PYTHON choisit l'interpréteur (python3 du PATH par défaut, avec
 // beautifulsoup4 4.15.0).
 //

@@ -162,10 +162,15 @@ const vraiSource = fs.readFileSync(VRAI_WORKER, "utf8");
 const vraieListe = JSON.parse(vraiSource.match(/const BIENS_PROTEGES = (.*?\]);/s)[1]);
 const donnees = JSON.parse(texteFige(RACINE));
 const privees = donnees.annonces.filter((a) => a.prive);
+// Dans la donnée figée, le seul mandat privé est masqué : aucune annonce privée publiée, et le bloc du dépôt est vide.
+// Les deux comptes sont comparés tels quels, pour qu'une liste vide d'un côté seulement soit un écart.
 vrai("le bloc généré porte exactement les annonces privées de la donnée figée",
-  JSON.stringify(vraieListe.map((b) => b.chemin).sort()) === JSON.stringify(privees.map((a) => `/property/${a.slug}`).sort()));
+  vraieListe.length === privees.length
+  && JSON.stringify(vraieListe.map((b) => b.chemin).sort()) === JSON.stringify(privees.map((a) => `/property/${a.slug}`).sort()));
 vrai("chacune avec sa clé et ses photos", privees.every((a) => vraieListe.some((b) =>
   b.chemin === `/property/${a.slug}` && b.cle === a.cle_acces && b.photos.length > 0)));
+vrai("le mandat masqué de la donnée figée n'est pas dans le bloc (le worker le lit dans D1)",
+  (donnees.masquees || []).some((a) => a.prive) && (donnees.masquees || []).filter((a) => a.prive).every((a) => !vraieListe.some((b) => b.chemin === `/property/${a.slug}`)));
 vrai("la copie d'essai porte le bien d'essai et ses photos", source.includes(FICHE) && source.includes(PHOTO));
 
 console.log("\n— la porte du site ferme tout ce qui n'est pas l'habillage —");

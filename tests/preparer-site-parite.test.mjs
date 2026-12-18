@@ -109,6 +109,15 @@ try {
     const empreintesRef = fs.readFileSync(path.join(oracle, site, "rendu", "empreintes.mjs"), "utf8");
     cas(`${site} : rendu/empreintes.mjs de la référence, celui du dossier préparé`,
       empreintesRef === fs.readFileSync(path.join(dossier, "rendu", "empreintes.mjs"), "utf8") && empreintesRef.includes(`site ${site} :`));
+    // La table des fichiers renommés (tableDesChemins) : chaque fichier renommé est, dans le dossier préparé, à son
+    // nouveau chemin, aux octets du gabarit, et l'ancien n'y est plus (ce que la garde vérifiait sur la sortie Python).
+    const modele = path.join(RACINE, "templates", "myproperties");
+    const renommes = Object.entries(tableDesChemins()).filter(([ancien, nouveau]) => {
+      const ici = path.join(dossier, nouveau);
+      return !fs.existsSync(ici) || fs.existsSync(path.join(dossier, ancien)) || !fs.readFileSync(ici).equals(fs.readFileSync(path.join(modele, ancien)));
+    }).map(([ancien]) => ancien);
+    if (renommes.length) console.error(`  ${site} : ${renommes.slice(0, 10).join(", ")}`);
+    cas(`${site} : chaque fichier renommé à son nouveau chemin, aux octets du gabarit`, renommes.length === 0);
     fs.rmSync(dossier, { recursive: true, force: true });
   }
   cas("la table des fichiers renommés couvre chaque fichier à identifiant du gabarit",

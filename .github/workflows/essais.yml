@@ -12,8 +12,8 @@ on:
     branches: [main]
   push:
     branches: [main]
-    # Chaque enregistrement fait depuis la gestion est un commit de config/ sur
-    # main ; deploy-myproperties.yml relance déjà npm test sur chacun.
+    # config/ ne garde que le taux de repli, les pages retirées et les prototypes :
+    # les annonces vivent dans D1 depuis la bascule (tâche 16, étape 9).
     paths-ignore:
       - "config/**"
 
@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Même version que deploy-myproperties.yml. node:sqlite (le faux D1)
+      # Même version que deploy-client.yml. node:sqlite (le faux D1)
       # demande Node 22.13 ou plus.
       - uses: actions/setup-node@v4
         with:
