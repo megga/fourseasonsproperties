@@ -6,11 +6,19 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.14.6",
+    date: "18 décembre 2026",
+    changements: [
+      ["Fix", "Sur une fiche en anglais, « Modifier » n'ouvrait que les textes : impossible de donner les chambres, les salles de bains ou le terrain sans repasser en français. Le panneau a maintenant ses trois onglets dans les deux langues, Prix, Les textes et Le bien ; seuls les textes sont en anglais."],
+    ],
+  },
+  {
     numero: "V2.14.5",
     date: "18 décembre 2026",
     changements: [
       ["Fix", "Match proposait des biens avec une chambre de moins que la demande du client : un appartement d'une chambre pour une cliente qui en veut deux. Un bien a maintenant au moins les chambres demandées. La surface garde sa marge."],
       ["Fix", "Le retour depuis un bien ouvert dans la page d'un client ramenait au portefeuille de Genève. Il ramène maintenant au client, puis à Match."],
+      ["Fix", "Quand la création d'une annonce était refusée, le message ne restait que quelques secondes, derrière la fenêtre. Il reste maintenant écrit dans la fenêtre, au-dessus de « Créer l’annonce »."],
       ["Amélioration", "La page d'un client montre toute sa recherche dès l'ouverture. « Moins » la replie."],
       ["Amélioration", "La note de la fiche d’un client se nomme comme les autres notes : sa première ligne est son titre, et ce titre se change dans Notes. Elle ne s’appelle plus toujours « Notes de la fiche »."],
     ],

@@ -106,7 +106,7 @@ async function reponseDesGestes(recu) {
       if (gestesAlix.actif) return reponseDesGestes(JSON.parse(init.body));
       await new Promise((ok) => setTimeout(ok, conversationAlix.attente));
       if (conversationAlix.panne) return Response.json({ erreur: "endormie" }, { status: 503 });
-      return Response.json({ reponse: conversationAlix.reponse, id: 3, quand: Math.floor(Date.now() / 1000) });
+      return Response.json({ reponse: conversationAlix.reponse, id: conversationAlix.id ?? 3, quand: Math.floor(Date.now() / 1000) });
     }
     pdfsComposes.push(Object.fromEntries(new URL(String(url)).searchParams));
     if (socleEnPanne) return new Response("boum", { status: 502 });
@@ -440,12 +440,12 @@ try {
     await page.click('.pres-actions [data-a="modifier"]');
     const form = await page.evaluate(() => ({ titre: document.querySelector("#f-titre").textContent, champTitre: document.querySelector("#ch-titre").value,
       blocs: [...document.querySelectorAll("#ch-description > *")].map((e) => e.innerText.trim()), editeur: !!document.querySelector("#ch-description"), plusieursCadres: document.querySelectorAll("#voile textarea").length,
-      outils: !!document.querySelector("#voile .editeur-outils"), onglets: !!document.querySelector('#voile [data-a="partie-form"]') }));
+      outils: !!document.querySelector("#voile .editeur-outils"), onglets: [...document.querySelectorAll('#voile [data-a="partie-form"]')].map((o) => o.textContent + (o.getAttribute("aria-current") ? "*" : "")).join("|") }));
     const premier = b.en.description[0];
-    cas("Modifier en anglais : « Modifier l’annonce, anglais », rempli depuis b.en, un seul cadre comme en français, avec les outils, sans onglets",
+    cas("Modifier en anglais : « Modifier l’annonce, anglais », rempli depuis b.en, un seul cadre comme en français, avec les outils, les onglets, ouvert sur « Les textes »",
       form.titre === "Modifier l’annonce, anglais" && form.champTitre === b.en.titre && form.blocs.length === b.blocs
       && form.blocs[0] === (typeof premier === "string" ? premier : Array.isArray(premier[1]) ? premier[1].join("\n") : premier[1]).trim()
-      && form.editeur && form.outils && !form.plusieursCadres && !form.onglets);
+      && form.editeur && form.outils && !form.plusieursCadres && form.onglets === "Prix|Les textes*|Le bien");
     const corps = [];
     const surPut = (r) => { if (r.method() === "PUT" && r.url().endsWith(`/annonces/${slug}`)) corps.push(r.postDataJSON()); };
     page.on("request", surPut);
@@ -480,6 +480,35 @@ try {
       && avecAccroche.accroche === "A brand new opening sentence for the English listing." && Array.isArray(avecAccroche.description));
     cas("l'anglais change, le français reste", donnees().annonces.find((a) => a.slug === slug).en.titre === "A light-filled home, rewritten by hand"
       && donnees().annonces.find((a) => a.slug === slug).titre === b.fr);
+    // En anglais, « Le bien » donne les mêmes chiffres qu'en français (Greg, 18.12.2026 : les chambres introuvables sur « Anglais »).
+    await page.click('.pres-actions [data-a="modifier"]');
+    await page.click('#voile [data-a="partie-form"][data-v="bien"]');
+    await page.waitForSelector("#voile #ch-chambres");
+    const chambresAvant = await page.evaluate((x) => bienDe(x).chambres ?? null, slug), chambres = (chambresAvant ?? 0) + 1;
+    page.on("request", surPut);
+    await page.fill("#ch-chambres", String(chambres));
+    await page.click("#form-ok");
+    await page.waitForFunction(() => !document.querySelector("#voile #ch-chambres"));
+    page.off("request", surPut);
+    const champsBien = corps.at(-1)?.champs || {};
+    cas("en anglais, « Le bien » enregistre les chambres seules, sans toucher aux textes", Object.keys(champsBien).join() === "chambres" && champsBien.chambres === chambres
+      && donnees().annonces.find((a) => a.slug === slug).en.titre === "A light-filled home, rewritten by hand");
+    // Le titre anglais et un chiffre changés ensemble : un seul envoi, `en` et le chiffre côte à côte.
+    await page.click('.pres-actions [data-a="modifier"]');
+    await page.waitForSelector("#voile #ch-titre");
+    page.on("request", surPut);
+    await page.fill("#ch-titre", "A light-filled home, with its rooms");
+    await page.click('#voile [data-a="partie-form"][data-v="bien"]');
+    await page.waitForSelector("#voile #ch-sdb");
+    const sdb = ((await page.evaluate((x) => bienDe(x).sdb ?? null, slug)) ?? 0) + 1;
+    await page.fill("#ch-sdb", String(sdb));
+    await page.click("#form-ok");
+    await page.waitForFunction(() => !document.querySelector("#voile #ch-sdb"));
+    page.off("request", surPut);
+    const ensemble = corps.at(-1)?.champs || {};
+    const apres = donnees().annonces.find((a) => a.slug === slug);
+    cas("en anglais, le titre et les salles de bains partent ensemble et s'enregistrent", Object.keys(ensemble).sort().join() === "en,sdb"
+      && ensemble.en.titre === "A light-filled home, with its rooms" && ensemble.sdb === sdb && apres.en.titre === "A light-filled home, with its rooms" && apres.titre === b.fr);
 
     // Le bandeau des passages à revoir, en anglais comme en français ; « Retraduire » et « Garder » envoient ces passages.
     const poser = (revoir) => page.evaluate(([x, r]) => { bienDe(x).en.revoir = r; rendreGarder(); }, [slug, revoir]);
@@ -872,6 +901,36 @@ try {
   await page.click('[data-a="creer-confirme"]');
   await toast("Annonce créée");
   cas("« Autre lieu » hors de Suisse se crée", donnees().annonces.some((a) => a.localite === "Courmayeur" && a.titre === "Chalet face au Mont-Blanc"));
+
+  // Un refus du serveur à la création reste écrit dans la fenêtre (essai du 18.12.2026 : « Courtier inconnu. » passait
+  // en message passager, derrière elle) ; « Créer l’annonce » de nouveau crée l'annonce, une seule fois.
+  await page.click('[data-a="retour"]');
+  await page.click('.filtres [data-a="creer"]');
+  await page.fill("#ch-commune", "Troinex");
+  await page.click('#sugg .sugg[data-a="choisir-lieu"]');
+  await page.click("#form-ok");
+  await page.click("#ch-type-bouton");
+  await page.click('.menu-deroulant .sugg[data-valeur="Appartement"]');
+  await page.fill("#ch-montant", "1900000");
+  await page.click("#form-ok");
+  await page.fill("#ch-titre", "Appartement refusé une fois");
+  await page.click("#ch-description");
+  await page.keyboard.type("Un paragraphe.");
+  await page.click("#form-ok");
+  await page.click('[data-a="creer-ok"]');
+  const refuserCreation = (route) => route.request().method() === "POST"
+    ? route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ erreur: "Courtier inconnu." }) })
+    : route.continue();
+  await page.route("**/api/gestion/annonces", refuserCreation);
+  await page.click('[data-a="creer-confirme"]');
+  await page.locator("#voile #manque", { hasText: "Courtier inconnu." }).waitFor({ timeout: 8000 }).catch(() => {});
+  cas("création refusée : le refus est écrit dans la fenêtre, qui reste ouverte",
+    (await page.textContent("#voile #manque").catch(() => "")) === "Courtier inconnu." && await page.evaluate(() => !document.querySelector("#voile").hidden));
+  await page.unroute("**/api/gestion/annonces", refuserCreation);
+  await page.click('[data-a="creer-confirme"]');
+  await toast("Annonce créée");
+  cas("…de nouveau « Créer l’annonce » : créée une seule fois",
+    [...donnees().annonces, ...(donnees().masquees || [])].filter((a) => a.titre === "Appartement refusé une fois").length === 1);
 
   // Des photos refusées après la création : l'annonce reste, ouverte, et ne se crée pas deux fois.
   await page.click('[data-a="retour"]');
@@ -2056,6 +2115,19 @@ try {
     cas("panneau : la réponse de la porte s'écrit dans le fil, les points partis", await page3.locator(".ax-ecrit").count() === 0
       && conversationAlix.recus.at(-1)?.texte === "Combien de biens à Cologny ?" && conversationAlix.recus.at(-1)?.compte === "gregory-lyonnet");
     cas("panneau : après la réponse, le curseur revient au champ", await page3.evaluate(() => document.activeElement.id === "ax-champ"));
+    // Les marques de WhatsApp qu'Alix écrit ne s'affichent pas (essai du 18.12.2026 : « *Essai Alix panneau* ») ; un
+    // astérisque qui n'entoure pas de mot reste.
+    const reponseAvant = conversationAlix.reponse;
+    conversationAlix.reponse = "C'est fait, Greg : *Villa du lac* à _Cologny_ est à jour. 3 * 4 reste.";
+    conversationAlix.id = 30;
+    await page3.fill("#ax-champ", "Et la villa du lac ?");
+    await page3.keyboard.press("Enter");
+    const nette = "C'est fait, Greg : Villa du lac à Cologny est à jour. 3 * 4 reste.";
+    const vue = await page3.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t) && !document.querySelector(".ax-fil-in[aria-busy]"),
+      nette, { timeout: 15000 }).then(() => true, () => false);
+    cas("panneau : *gras* et _italique_ d'Alix s'affichent sans leurs marques", vue);
+    conversationAlix.reponse = reponseAvant;
+    delete conversationAlix.id;
     if (process.env.CAPTURES) await page3.screenshot({ path: path.join(process.env.CAPTURES, "alix-panneau-ordinateur.png") });
     await page3.keyboard.press("Escape");
     await page3.waitForTimeout(350);

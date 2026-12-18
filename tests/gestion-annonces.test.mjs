@@ -37,6 +37,8 @@ const COMPTES = [
   { courtier: "gregory-lyonnet", email: "gl@fourseasonsgroup.ch", role: "admin", hash: HASH },
   { courtier: "lea-frossard", email: "lea@fourseasonsproperties.ch", role: "courtier", hash: HASH },
   { courtier: "camille-mermoud", email: "camille@fourseasonsproperties.ch", role: "courtier", hash: HASH },
+  // Un admin sans fiche de courtier, comme le compte de Julien en production.
+  { courtier: "julien", email: "julien@essai.test", role: "admin", hash: HASH },
 ];
 const R2 = fauxR2();
 
@@ -250,6 +252,15 @@ cas("Marbella : le quartier devient un détail, montré par son site à la place
 const lea = await connecter("lea@fourseasonsproperties.ch");
 res = await appel("/api/gestion/annonces", { methode: "POST", entetes: lea, corps: { champs: { ...NOUVELLE, courtier: "gregory-lyonnet" } } });
 cas("un courtier crée depuis la gestion, toujours à son nom", res.status === 201 && res.corps.annonce.courtier === "lea-frossard");
+// L'admin sans fiche de courtier, depuis le formulaire : la commune arrive par son nom (« Cologny »), pas son slug. Le
+// courtier de la commune est trouvé par le slug (essai du 18.12.2026 : « Courtier inconnu. »).
+const julien = await connecter("julien@essai.test");
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: julien, corps: { champs: { ...NOUVELLE, localite: "Cologny" } } });
+cas("un admin sans fiche de courtier crée à Cologny : au nom du courtier de la commune",
+  res.status === 201 && res.corps.annonce.courtier === "gregory-lyonnet", `${res.status} ${res.corps?.erreur || res.corps?.annonce?.courtier}`);
+res = await appel("/api/gestion/annonces", { methode: "POST", entetes: julien, corps: { champs: { ...NOUVELLE, localite: "Troinex" } } });
+cas("…dans une commune qu'aucun courtier ne suit, sur un site à plusieurs courtiers : refusé, « Courtier inconnu. »",
+  res.status === 400 && /Courtier inconnu\./.test(res.corps?.erreur || ""), `${res.status} ${res.corps?.erreur}`);
 const location = { ...NOUVELLE, transaction: "location", prix: { montant: 5000, devise: "EUR", periode: "semaine" } };
 res = await appel("/api/gestion/annonces", { methode: "POST", entetes: alix(), corps: { champs: location } });
 cas("un loyer garde sa période", res.corps.annonce.prix === "EUR 5’000.-/semaine" && res.corps.annonce.en.prix === "EUR 5,000 / week");

@@ -316,7 +316,10 @@ const A = {
     const f = S.form, champs = champsCreation(f), photos = f.photos.filter((p) => p.fichier);
     // L'annonce d'abord : créée, elle s'ouvre tout de suite ; ses photos partent ensuite. Si elles échouent, l'annonce
     // reste là (on ne la recrée pas) et Greg les ajoute depuis sa fiche.
-    agir(() => API.creer(champs), (r) => {
+    // Un refus reste écrit dans la fenêtre, au-dessus de « Créer l’annonce » : un message passager se perdait derrière elle.
+    const refus = (e) => { const m = $("#manque"); if (!m) throw e; m.textContent = e.message; return null; };
+    agir(() => API.creer(champs).catch(refus), (r) => {
+      if (!r) return;
       BROUILLON.effacer("annonce:nouvelle");
       const b = remplacerBien(r.annonce);
       if (champs.prive) b.motDePasse = champs.motDePasse;

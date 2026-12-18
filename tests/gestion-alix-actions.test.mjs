@@ -187,7 +187,17 @@ console.log("\nLe tour lié au compte");
   await ouvrir(deGreg, GREG);
   let r2;
   await erreursDe(async () => { r2 = await prix(alix("julien@essai.test", deGreg), 18000000); });
-  cas("tour_autre_compte : le tour ouvert pour un autre compte : aucune ligne", r2.status === 200 && lignes().length === 0, `${r2.status} ${lignes().length}`);
+  cas("tour_autre_compte : le tour ouvert pour un compte hors de la liste : aucune ligne", r2.status === 200 && lignes().length === 0, `${r2.status} ${lignes().length}`);
+
+  // En production, Alix agit avec l'adresse de Greg, quel que soit le compte du panneau (essai du 18.12.2026) : la
+  // ligne est au nom du compte qui a ouvert le tour.
+  depotNeuf();
+  const duPanneau = tour();
+  await ouvrir(duPanneau, JULIEN);
+  const rG = await prix(alix("greg@essai.test", duPanneau), 18000000);
+  const lG = lignes();
+  cas("alix_sous_greg : tour ouvert par le panneau de Julien, Alix agit en Greg : une ligne, au nom de Julien",
+    rG.status === 200 && lG.length === 1 && lG[0].compte === JULIEN && lG[0].tour === duPanneau, `${rG.status} ${JSON.stringify(lG)}`);
 
   depotNeuf();
   const echu = tour();
