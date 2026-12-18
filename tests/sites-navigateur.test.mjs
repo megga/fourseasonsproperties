@@ -655,6 +655,14 @@ try {
     cas("la carte qui s'ouvre par mot de passe garde son cadenas au clavier", o[1].cadenas === 0
       && parcours.includes("property/villa-azur#cadenas"), { o, parcours });
     cas("une carte ouverte n'a pas de cadenas pour un visiteur", o[2].cadenas === null && !parcours.includes("property/villa-ecrin#cadenas"), { o, parcours });
+    // L'adresse en #cadenas (Julien, 17.12.2026) : la carte ouverte prend son cadenas ouvert, celle sous mot de passe
+    // ne change pas, et le clic demande le mot de passe du cadenas.
+    await page.evaluate(() => { location.hash = "cadenas"; });
+    await page.waitForFunction(() => document.querySelector('[href="property/villa-ecrin"] .mb-cadenas'));
+    const h = await page.evaluate(() => [...document.querySelectorAll(".mb-carte")].map((c) => c.querySelector(".mb-cadenas")?.getAttribute("aria-label") || null));
+    await page.$eval('[href="property/villa-ecrin"] .mb-cadenas', (b) => b.click());
+    const fenetre = await page.evaluate(() => document.querySelector(".mb-cadenas-fenetre").open);
+    cas("#cadenas : la carte ouverte a son cadenas ouvert, le clic demande le mot de passe", h[2] === "Lock" && h[1] === o[1].libelle && h[0] === "Réservé" && fenetre, { h, fenetre });
     await contexte.close();
   }
 
