@@ -34,8 +34,10 @@ fenetreReglages = function () {
       : code("mdp-" + s, r.mdp, "Mot de passe du site " + nom, s)))); };
   const apparence = `<div class="r-bloc"><h3 class="r-titre"><span class="r-nom">Apparence</span></h3><div class="r-lignes">
       ${ligne("Mode", choix("Mode", AP_MODES, c.mode, "r-mode"))}${ligne("Couleur", choix("Couleur", AP_TEINTES, c.teinte, "r-teinte", "", true))}</div></div>`;
-  const reste = REGLAGES.admin ? `<div class="r-espace"></div>${SITES.map(site).join("")}${pli("cadenas", "Cadenas des annonces", "", ligne("Mot de passe", code("mdp-cadenas", REGLAGES.cadenas, "Mot de passe du cadenas", "cadenas")))}` : "";
-  fenetre({ titre: "Réglages", large: true, cls: "r-fen" + (REGLAGES.admin ? "" : " seule"), corps: `<div class="r-corps">${apparence}${reste}</div>`,
+  // Les sites et le cadenas : pour l'admin, et seulement chez un client qui a le module sites (leurs routes en dépendent).
+  const avecSites = REGLAGES.admin && allume("sites");
+  const reste = avecSites ? `<div class="r-espace"></div>${SITES.map(site).join("")}${pli("cadenas", "Cadenas des annonces", "", ligne("Mot de passe", code("mdp-cadenas", REGLAGES.cadenas, "Mot de passe du cadenas", "cadenas")))}` : "";
+  fenetre({ titre: "Réglages", large: true, cls: "r-fen" + (avecSites ? "" : " seule"), corps: `<div class="r-corps">${apparence}${reste}</div>`,
     pied: `<button type="button" class="btn" data-a="fermer">Fermer</button>` });
   if (garde) $("#voile " + garde)?.focus({ preventScroll: true });
 };
@@ -247,7 +249,8 @@ function paMemoire() {
     ${paBloc(`Ce qu’elle a retenu${paCompte(s)}`, saisie + lignes(s, "souvenirs", (i, t) => paRetirer("souvenirs", i, t), LISTE_INFO.souvenirs[3]), paSaisie ? "" : `<button type="button" class="btn btn-blanc" data-a="pa-souvenir">${LISTE_INFO.souvenirs[1]}</button>`, "memoire")}
     ${paBloc(`Rappels programmés${paCompte(r)}`, lignes(r, "rappels", annuler, LISTE_INFO.rappels[3]))}`;
 }
-vueParametres = function () {
+// Les Paramètres repensés remplacent ceux de app/parametres.js, seulement si le module alix les a chargés.
+const paVue = function () {
   if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Paramètres</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
   const i = S.partie || 0, [titre, l] = PARAMETRES[i];
   const corps = PA_BLOCS[titre] ? paTitre(titre) + PA_BLOCS[titre].map(([t, ks]) => paBloc(t, ks.map(paReglage).join(""))).join("")
@@ -259,6 +262,7 @@ vueParametres = function () {
     <section>${corps}</section>
   </div>`;
 };
+if (typeof vueParametres === "function") vueParametres = paVue;
 const paParamAvant = A.param, paPartieAvant = A.partie;
 Object.assign(A, {
   // Le Non des partenaires ou de la mémoire grise ses blocs sur place, sans redessiner la page (le fondu de l'opacité reste).
@@ -377,6 +381,8 @@ if (document.documentElement.classList.contains("arrivee") && !nvVue()) {
   const t0 = performance.now();
   const guetter = () => {
     if (nvVue()) return;
+    // Une fenêtre ouverte avant l'annonce : on ne l'interrompt pas, l'annonce attend la prochaine arrivée.
+    if (typeof S !== "undefined" && S.pret && !$("#voile").hidden) return;
     const pret = typeof S !== "undefined" && S.pret && $("#vue")?.childElementCount && $("#voile").hidden && performance.now() - t0 > 600;
     if (pret) nvOuvrir(); else setTimeout(guetter, 120);
   };
