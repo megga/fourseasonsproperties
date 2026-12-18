@@ -861,6 +861,89 @@ console.log("\n— le rendu depuis D1 : RENDU=d1 —");
     vrai("…ni hors du rendu, ni sans la variable", ailleurs && !(await site("/property/" + S, {})).headers.has("Server-Timing")
       && !(await site("/property/" + S, { RENDU: "d1", cookie: "" })).headers.has("Server-Timing"));
   }
+  // Les lectures lancées ensemble (lancerLectures) : un R2 et un D1 lents, la mémoire de l'isolat vide.
+  {
+    const { oublierCaches: oublierCachesRendu } = await import(pathToFileURL(path.join(dossierRendu, "gestion", "cadenas.mjs")));
+    const LENT = 150;
+    const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+    const LENTES = new Set(["acces/caches.json", "acces/verrou-geneve.json"]);
+    // R2 : les deux objets lents comptés ; panne : ils lèvent.
+    const r2Lent = ({ panne = false } = {}) => {
+      const r2 = { lus: [], get: async (cle) => {
+        if (!LENTES.has(cle)) return null;
+        r2.lus.push(cle);
+        await attendre(LENT);
+        if (panne) throw new Error("R2 en panne");
+        return null;
+      } };
+      return r2;
+    };
+    // D1 : la version lente, comptée ; panne : elle lève.
+    const d1Lente = ({ panne = false } = {}) => {
+      const d = { versions: 0, toutes: 0, prepare: (sql) => {
+        d.toutes++;
+        const q = BASE.prepare(sql);
+        if (!/FROM etat/.test(sql)) return q;
+        d.versions++;
+        return { ...q, bind: (...x) => q.bind(...x), first: async () => { await attendre(LENT); if (panne) throw new Error("D1 en panne"); return q.first(); } };
+      }, batch: (lot) => BASE.batch(lot) };
+      return d;
+    };
+    const neuf = () => { oublierCachesRendu(); oublierRendu(); table.clear(); };
+    const chrono = async (chemin, opts) => {
+      const debut = Date.now();
+      const r = await site(chemin, opts);
+      const texte = await r.text();
+      return { r, texte, duree: Date.now() - debut };
+    };
+    let rejets = 0;
+    const compter = () => { rejets++; };
+    process.on("unhandledRejection", compter);
+
+    // L'accueil qui doit tout relire : la version, la liste des biens cachés, le verrou.
+    neuf();
+    const r2 = r2Lent();
+    const db = d1Lente();
+    const accueil = await chrono("/", { RENDU: "d1", db, variables: { PHOTOS: r2 } });
+    vrai(`l'accueil qui relit tout attend la plus lente des lectures (${LENT} ms), pas leur somme (${3 * LENT} ms)`,
+      accueil.r.status === 200 && accueil.duree < 2 * LENT + 60, `(${accueil.duree} ms)`);
+    vrai("…chaque lecture une seule fois", r2.lus.length === 2 && new Set(r2.lus).size === 2 && db.versions === 1, `(${r2.lus.join(", ")} ; ${db.versions} version)`);
+    // Les mêmes octets que la même page lue sans lenteur, la mémoire pleine.
+    const temoin = await site("/", { RENDU: "d1", db, variables: { PHOTOS: r2 } });
+    vrai("…la même page qu'une lecture sans attente", (await temoin.text()) === accueil.texte && temoin.status === accueil.r.status);
+
+    // La fiche : la liste des mandats hors marché, la version, le verrou et les biens cachés, ensemble.
+    neuf();
+    const r2f = r2Lent();
+    const dbf = d1Lente();
+    const fiche = await chrono("/property/" + S, { RENDU: "d1", db: dbf, variables: { PHOTOS: r2f } });
+    vrai(`une fiche qui relit tout attend la plus lente des lectures, pas leur somme`, fiche.r.status === 200 && canonique(fiche.texte, S)
+      && fiche.duree < 2 * LENT + 60, `(${fiche.duree} ms)`);
+    vrai("…la version lue une seule fois, pour la liste des mandats et pour le rendu", dbf.versions === 1 && r2f.lus.length === 2, `(${dbf.versions})`);
+
+    // Rien n'est lancé pour les chemins qui n'en ont pas besoin.
+    neuf();
+    const r2c = r2Lent();
+    const dbc = d1Lente();
+    for (const chemin of ["/css/myproperties.css", "/js/x.js", "/robots.txt", "/images/charte/logo.svg"]) {
+      await site(chemin, { RENDU: "d1", db: dbc, variables: { PHOTOS: r2c } });
+    }
+    vrai("ni R2 ni D1 lus d'avance pour /css, /js, /robots.txt, les images", r2c.lus.length === 0 && dbc.toutes === 0, `(${r2c.lus.length} R2, ${dbc.toutes} D1)`);
+
+    // Des lectures en erreur : R2 illisible (la valeur vide, comme avant), D1 en panne (repli ou 503, comme avant).
+    neuf();
+    const r2p = r2Lent({ panne: true });
+    const enR2 = await site("/", { RENDU: "d1", db: d1Lente(), variables: { PHOTOS: r2p } });
+    vrai("R2 en erreur, lu d'avance : l'accueil sort comme avant", enR2.status === 200 && (await enR2.text()) === accueil.texte);
+    neuf();
+    const enD1 = await site("/", { RENDU: "d1", db: d1Lente({ panne: true }), variables: { PHOTOS: r2Lent() } });
+    const enD1Fiche = await site("/property/" + S, { RENDU: "d1", db: d1Lente({ panne: true }), variables: { PHOTOS: r2Lent() } });
+    await attendre(50);
+    vrai("D1 en erreur, lue d'avance : 503 sans copie, comme avant, et aucun rejet non géré",
+      enD1.status === 503 && enD1Fiche.status === 503 && rejets === 0, `(${enD1.status}, ${enD1Fiche.status}, ${rejets} rejet)`);
+    process.off("unhandledRejection", compter);
+    neuf();
+  }
   const ficheHtml = await site(`/property/${S}.html`, { RENDU: "d1", assets: { [`/property/${S}.html`]: "vieux" } });
   vrai("…et sous /property/x.html, la même fiche de D1", ficheHtml.status === 200 && canonique(await ficheHtml.text(), S));
   vrai("…la porte reste fermée sans le mot de passe du site", (await site("/property/" + S, { RENDU: "d1", cookie: "" })).status === 401);

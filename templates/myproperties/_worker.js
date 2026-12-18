@@ -81,7 +81,7 @@ import { COOKIE_PERSONNE, ECHECS_AVIS, accesNominatifs, connecterPersonne, jeton
 import { FICHIERS_DES_SITES } from "./gestion/actions.mjs";
 // Les pages fabriquées depuis D1 (rendu/servir.mjs), derrière les mêmes portes, avec RENDU=d1. Des fonctions pures :
 // sans RENDU, rien n'est lu dans D1.
-import { DELAI_D1, routeDe, servirPage } from "./rendu/servir.mjs";
+import { DELAI_D1, lancerVersion, routeDe, servirPage } from "./rendu/servir.mjs";
 import { manifesteDe, resumesDuSite } from "./rendu/source.mjs";
 import { composerSiteRendu } from "./rendu/site-rendu.mjs";
 import DEPLOIEMENT from "./rendu/empreintes.mjs";
@@ -224,9 +224,10 @@ export default {
 // réponses ne changent pas.
 //
 // Dans un Worker, performance.now() n'avance qu'aux entrées-sorties : les durées comptent l'attente de D1, du cache
-// et de R2, pas le calcul. Toutes les lectures R2 ne sont pas mesurées : seules celles de page(), de sansBiensCaches,
-// de marquerVerrou et de marquerBiens le sont ; ni lireVerrou dans visite(), biensOuverts() et le verrou des fiches
-// lu avant page() (site.fetch), ni lireCaches des biens par accès (biensDeLaPersonne), ni la fiche servie par ce
+// et de R2, pas le calcul. Une lecture lancée d'avance (lancerLectures) se mesure là où elle est attendue : ce qu'il
+// reste à l'attendre. Toutes les lectures R2 ne sont pas mesurées : seules celles de page(), du verrou des fiches lu
+// avant page() (site.fetch), de sansBiensCaches, de marquerVerrou et de marquerBiens le sont ; ni lireVerrou dans
+// visite() et biensOuverts(), ni lireCaches des biens par accès (biensDeLaPersonne), ni la fiche servie par ce
 // parcours, qui passe par une nouvelle Request et ne porte donc pas les durées du worker.
 
 // Par requête : { prives, caches, verrou } (des durées) et rendu (le Server-Timing de servirPage).
@@ -252,6 +253,50 @@ function minute(reponse, mesures) {
   const entetes = new Headers(reponse.headers);
   entetes.set("Server-Timing", [...parts, mesures.rendu].join(", "));
   return new Response(reponse.body, { status: reponse.status, statusText: reponse.statusText, headers: entetes });
+}
+
+// ─── Les lectures lancées ensemble ───────────────────────────────
+//
+// L'accueil et les fiches (GET ou HEAD) lisent, l'une après l'autre, la liste des biens cachés (lireCaches) et le
+// verrou du site (lireVerrou) dans R2, et avec RENDU=d1 la version de D1 (lancerVersion, rendu/servir.mjs) ; une
+// fiche lit avant elles la liste des mandats hors marché (privesDuSite). lancerLectures lance les trois premières au
+// début de la requête, avant bienProtege : elles courent ensemble, et avec la liste des mandats. Chaque fonction qui
+// en a besoin prend ensuite la lecture de sa requête (cachesDe, verrouDe, pageRendue, privesDuSite) : rien ne
+// change de ce qu'elle décide ni de son ordre, seule l'attente se chevauche. Les gardes de 10 s (R2) et de 2 s
+// (version) restent celles de gestion/ et de rendu/source.mjs. Une lecture n'est partagée qu'avec sa requête, jamais
+// avec une autre (une promesse d'une requête ne s'attend pas dans une autre, dans un Worker). Une lecture lancée qui
+// échoue n'est jamais un rejet non géré : lireCaches et lireVerrou n'échouent pas (un R2 illisible donne la valeur
+// vide, comme avant), et la version est jugée par servirPage et privesDuSite, comme leur propre lecture. Server-Timing
+// mesure chaque lecture là où elle est attendue : ce qu'il reste à attendre, pas la lecture entière. Rien n'est lancé
+// pour les autres chemins (feuilles, scripts, images, robots.txt, gestion, API), qui n'arrivent pas jusqu'ici ou ne
+// sont ni un accueil ni une fiche.
+
+// Par requête : { caches, verrou, version } (des promesses).
+const avances = new WeakMap();
+const ACCUEIL = /^(?:\/|\/index(?:\.html)?|\/en\/?|\/en\/index(?:\.html)?)$/;
+
+function lancerLectures(request, env, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return;
+  if (!ACCUEIL.test(url.pathname) && !ficheDe(url.pathname)) return;
+  const sansRejet = (promesse) => {
+    promesse.catch(() => {});
+    return promesse;
+  };
+  avances.set(request, {
+    caches: sansRejet(lireCaches(env)),
+    verrou: sansRejet(lireVerrou(env, SITE_VERROU)),
+    version: env.RENDU === "d1" ? lancerVersion(env, url.pathname) : null,
+  });
+}
+
+/** La liste des biens cachés : celle lancée pour la requête, sinon lireCaches. */
+function cachesDe(request, env) {
+  return (request && avances.get(request)?.caches) || lireCaches(env);
+}
+
+/** Le verrou du site : celui lancé pour la requête, sinon lireVerrou. */
+function verrouDe(request, env) {
+  return (request && avances.get(request)?.verrou) || lireVerrou(env, SITE_VERROU);
 }
 
 function sansMicro(reponse) {
@@ -407,6 +452,9 @@ const site = {
       });
     }
 
+    // L'accueil et les fiches : leurs lectures lentes partent ensemble (lancerLectures), et la liste des mandats hors
+    // marché, que bienProtege attend, avec elles.
+    lancerLectures(request, env, url);
     const bien = await bienProtege(env, url.pathname, request);
     if (bien === LISTE_INCONNUE) return indisponible();
     if (bien) {
@@ -433,7 +481,7 @@ const site = {
     // Le verrou des fiches : comme un mandat hors marché, la fiche d'un bien verrouillé passe avant la porte du
     // site. Son mot de passe l'ouvre, elle et les photos, sans ouvrir le reste du site.
     if (ficheDe(url.pathname) || url.pathname.startsWith(PREFIXE_DOCUMENTS)) {
-      const verrou = await lireVerrou(env, SITE_VERROU);
+      const verrou = await mesurer(request, "verrou", () => verrouDe(request, env));
       if (verrou.actif && (ficheDe(url.pathname) || (await bienDuDocument(env, url, url.pathname, slugsDuVerrou(verrou))).length)) {
         return page(request, env, url);
       }
@@ -589,14 +637,18 @@ function listeLisible(lu) {
 }
 
 /** Les mandats hors marché lus dans D1 ; D1 ne répond pas : la dernière liste connue (mémoire, puis cache), ou null. */
-async function privesDuSite(env, site) {
+async function privesDuSite(env, site, versionLancee = null) {
   const db = env.ANNONCES;
   const cache = globalThis.caches?.default ?? null;
   try {
     if (!db) throw new Error("ANNONCES absent");
     if ((echecsPrives.get(db) || 0) > Date.now()) throw new Error("D1 en échec récent");
     // Les résumés de chaque site, gardés par version dans rendu/source.mjs : relus seulement quand D1 change.
-    const lus = await borneD1(Promise.all(SITES.map((s) => resumesDuSite(db, s))));
+    // La version lancée d'avance pour cette requête (lancerLectures), sinon chaque site la lit (resumesDuSite).
+    const lus = await borneD1((async () => {
+      const v = versionLancee ? await versionLancee : undefined;
+      return Promise.all(SITES.map((s) => resumesDuSite(db, s, v)));
+    })());
     const brut = lus.flatMap((r) => [r.annonces, r.masquees]);
     const change = !privesD1.brut || brut.some((a, i) => a !== privesD1.brut[i]);
     if (change) {
@@ -670,7 +722,7 @@ async function bienProtege(env, chemin, request = null) {
   if (!site || statique) return statique;
   if (!ficheDe(chemin) && ![PREFIXE_PHOTOS, PREFIXE_DOCUMENTS, PREFIXE_VIDEOS].some((p) => chemin.startsWith(p))) return null;
   if (!ficheDe(chemin) && fichierLibre(chemin)) return null;
-  const liste = await mesurer(request, "prives", () => privesDuSite(env, site));
+  const liste = await mesurer(request, "prives", () => privesDuSite(env, site, (request && avances.get(request)?.version) || null));
   if (!liste) return LISTE_INCONNUE;
   const nu = normalise(sansLangue(chemin));
   return liste.find((b) => (b.chemin === nu && !b.masquee) || b.photos.includes(chemin)) || null;
@@ -704,9 +756,9 @@ async function motDePasseSite(env) {
 /** Une page du site, sans ce que Greg a caché d'un clic sur le cadenas (gestion/cadenas.mjs). */
 async function page(request, env, url) {
   const slug = ficheDe(url.pathname);
-  if (slug && (await mesurer(request, "caches", () => lireCaches(env))).has(slug)) return pageIntrouvable(env, url);
+  if (slug && (await mesurer(request, "caches", () => cachesDe(request, env))).has(slug)) return pageIntrouvable(env, url);
   // Le verrou des fiches : la fiche d'un bien, et ses documents, demandent son mot de passe.
-  const verrou = slug || url.pathname.startsWith(PREFIXE_DOCUMENTS) ? await mesurer(request, "verrou", () => lireVerrou(env, SITE_VERROU)) : { actif: false };
+  const verrou = slug || url.pathname.startsWith(PREFIXE_DOCUMENTS) ? await mesurer(request, "verrou", () => verrouDe(request, env)) : { actif: false };
   const verrouilles = !verrou.actif ? [] : slug ? [slug] : await bienDuDocument(env, url, url.pathname, slugsDuVerrou(verrou));
   if (verrouilles.length) {
     let fin = 0;
@@ -714,7 +766,7 @@ async function page(request, env, url) {
     if (!fin) return pageAcces(env, url, slug ? url.pathname : "/property/" + verrouilles[0], null, 401);
     return refermerA(prive(await fichier(request, env, url, { porteDuBien: true })), fin);
   }
-  const reponse = await sansBiensCaches(await fichier(request, env, url), env, url, () => mesurer(request, "caches", () => lireCaches(env)));
+  const reponse = await sansBiensCaches(await fichier(request, env, url), env, url, () => mesurer(request, "caches", () => cachesDe(request, env)));
   return marquerBiens(request, await marquerVerrou(request, reponse, env, url), env, url);
 }
 
@@ -995,7 +1047,7 @@ async function biensDeLaPersonne(request, env, url) {
     return null;
   }
   // Un bien que Greg a caché pour tous reste introuvable, sous son jeton comme sous son slug.
-  if ((await lireCaches(env)).has(slug)) return introuvablePrive();
+  if ((await cachesDe(request, env)).has(slug)) return introuvablePrive();
   if (r.carte !== "cadenas") return introuvablePrive();
   const fin = ouvreParMotDePasse(r) ? await visite(request, env, slug) : 0;
   if (fin) {
@@ -1057,7 +1109,7 @@ async function marquerBiens(request, reponse, env, url) {
   });
   // Les visites ouvertes : celles de tous les biens sous le verrou du site, et celles des biens réservés à cette
   // personne, sous la clé de leur carte (le slug ou le jeton).
-  const verrou = await mesurer(request, "verrou", () => lireVerrou(env, SITE_VERROU));
+  const verrou = await mesurer(request, "verrou", () => verrouDe(request, env));
   const ouverts = Object.entries(visites(request, verrou)).flatMap(([slug, fin]) => {
     if (!/^[a-z0-9-]+$/.test(slug)) return [];
     const r = regleDuBien(qui.p, slug);
@@ -1077,7 +1129,7 @@ async function marquerBiens(request, reponse, env, url) {
 async function marquerVerrou(request, reponse, env, url) {
   if (reponse.status !== 200 || !/^(?:\/|\/index(?:\.html)?|\/en\/?|\/en\/index(?:\.html)?)$/.test(url.pathname)
     || !(reponse.headers.get("Content-Type") || "").includes("text/html")) return reponse;
-  const verrou = await mesurer(request, "verrou", () => lireVerrou(env, SITE_VERROU));
+  const verrou = await mesurer(request, "verrou", () => verrouDe(request, env));
   if (!verrou.actif) return reponse;
   // Les biens que ce visiteur a ouverts, et la fin de chaque visite : leur carte mène droit à la fiche jusque-là.
   const ouverts = Object.entries(visites(request, verrou)).filter(([slug]) => /^[a-z0-9-]+$/.test(slug)).map(([slug, fin]) => `${slug}:${fin}`);
@@ -1227,7 +1279,9 @@ async function pageRendue(request, env, url, { porteDuBien = false } = {}) {
     }
     cible = new URL(propre + url.search, url);
   }
-  const reponse = await servirPage(request, env, cible, site, { habillages: HABILLAGES });
+  // La version lancée d'avance ne vaut que pour le chemin qu'elle vise (lancerLectures : les chemins du rendu seuls).
+  const version = cible === url ? avances.get(request)?.version ?? null : null;
+  const reponse = await servirPage(request, env, cible, site, { habillages: HABILLAGES, version });
   if (!reponse) return null;
   // Hors de sa porte, la fiche d'un mandat hors marché rend 503 sans minutage : rien n'y dit qu'elle existe.
   if (reponse.headers.get("x-rendu-prive") === "1" && !porteDuBien) return indisponible();
