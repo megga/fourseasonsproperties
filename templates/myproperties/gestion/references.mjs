@@ -1,7 +1,7 @@
 // Les références des biens : celle que Greg donne (« G8LR-2DW8 »), ou une
 // référence opaque attribuée par le site au bien qui n'en a pas.
 //
-// Importé par gestion/annonces.mjs et scripts/myproperties-references.mjs,
+// Importé par gestion/annonces.mjs,
 // jamais servi. Les partenaires de Greg ne connaissent un bien que par sa
 // référence (Alix, vitrine.mjs) : elle doit donc exister pour chaque bien,
 // être unique, et ne rien dire du bien. Celle attribuée ici a la forme des

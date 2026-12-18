@@ -279,7 +279,7 @@ ROUTES = {"gestion", "gestion/", "gestion/connexion", "gestion/deconnexion", "__
 def existe(cible):
     global PHOTOS_R2
     if PHOTOS_R2 is None:
-        chemin = os.path.join(RACINE, "config", "myproperties-photos-r2.txt")
+        chemin = os.path.join(RACINE, "tests", "reference", "donnees", "myproperties-photos-r2.txt")
         PHOTOS_R2 = set()
         if os.path.exists(chemin):
             for ligne in open(chemin, encoding="utf-8"):

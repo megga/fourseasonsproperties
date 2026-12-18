@@ -127,6 +127,23 @@ cas("/site.mjs n'est jamais servi", siteMjs.status === 404 && !(await siteMjs.te
 const statique = await site("/", { d1: fauxD1Charge });
 cas("sans RENDU, / sert le fichier du déploiement", statique.status === 200 && (await statique.text()) === "CONTENU:/");
 
+// scripts/lire-d1.mjs : le reste de la donnée, lu dans <préfixe>-annonces par un SELECT seul.
+{
+  const { lireReste } = await import("../scripts/lire-d1.mjs");
+  let recu;
+  const reste = { courtiers: [{ slug: "gregory-lyonnet" }], facettes: [], annonces: null, masquees: null };
+  const lu = lireReste("fourseasons", { executer: (args) => { recu = args; return JSON.stringify([{ results: [{ texte: JSON.stringify(reste) }], success: true }]); } });
+  cas("lire-d1 : le reste de fsp-annonces, par une lecture seule",
+    lu.courtiers[0].slug === "gregory-lyonnet" && recu.slice(0, 5).join(" ") === "d1 execute fsp-annonces --remote --json"
+    && /^SELECT texte FROM documents WHERE chemin = 'objets:reste'$/.test(recu[6]));
+  let erreur = "";
+  try { lireReste("fourseasons", { executer: () => JSON.stringify([{ results: [] }]) }); } catch (e) { erreur = e.message; }
+  cas("lire-d1 : sans le document, une erreur qui nomme la base", erreur === "fsp-annonces : pas de document objets:reste");
+  erreur = "";
+  try { lireReste("fourseasons", { executer: () => JSON.stringify([{ results: [{ texte: "{abîmé" }] }]) }); } catch (e) { erreur = e.message; }
+  cas("lire-d1 : un document illisible, une erreur qui nomme la base", erreur === "fsp-annonces : le document objets:reste n'est pas du JSON");
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {
   for (const e of echecs) console.log(`  - ${e}`);

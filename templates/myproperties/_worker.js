@@ -90,7 +90,7 @@ import HABILLAGE_ACCUEIL_FR from "./rendu/habillage/accueil.fr.mjs";
 import HABILLAGE_FICHE_EN from "./rendu/habillage/fiche.en.mjs";
 import HABILLAGE_FICHE_FR from "./rendu/habillage/fiche.fr.mjs";
 
-// ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py — ne pas éditer à la main ───
+// ─── BLOC GÉNÉRÉ par scripts/myproperties-annonces.py (retiré le 18.12.2026) ───
 // Il se refaisait à partir des annonces marquées "prive" du fichier des annonces,
 // jusqu'à la bascule ; avec RENDU=d1, les mandats privés se lisent dans D1
 // (privesDuSite).
