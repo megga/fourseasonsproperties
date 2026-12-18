@@ -351,15 +351,18 @@ function chargerJournal() {
   const j = JOURS[S.alix];
   // Après une erreur, arriver sur la page la relit (clePage, menus.js : la page dessinée juste avant celle-ci).
   if (JOURNAL.jours === j && (!JOURNAL.erreur || clePage.startsWith("alix|"))) return;
-  const tour = ++JOURNAL.tour, fin = Date.now() + 90000, ici = () => JOURNAL.tour === tour;
+  const tour = ++JOURNAL.tour, ici = () => JOURNAL.tour === tour;
+  let fin = 0;
   Object.assign(JOURNAL, { jours: j, donnees: null, erreur: "" });
-  // Alix endormie (gestion/alix.mjs, reessayer) : un essai toutes les 5 s, 90 s au plus, tant que la page reste ouverte
-  // sur cette période ; l'erreur ne paraît qu'à l'abandon. La page quittée, le prochain passage relit tout.
-  const essayer = () => API.journalAlix(j).then((r) => { if (ici()) { JOURNAL.donnees = r; fondre("#vue .rech-item, #vue .vide"); rendreGarder(); } })
+  // Alix endormie (gestion/alix.mjs, reessayer) : un essai toutes les 5 s, pendant 90 s à partir du premier échec, tant
+  // que la page reste ouverte sur cette période ; l'erreur ne paraît qu'à l'abandon. La page quittée, le prochain passage
+  // relit tout. Une réponse tardive ne redessine que la page Activité (une note en cours de saisie ailleurs reste).
+  const essayer = () => API.journalAlix(j).then((r) => { if (ici()) { JOURNAL.donnees = r; if (S.vue === "alix") { fondre("#vue .rech-item, #vue .vide"); rendreGarder(); } } })
     .catch((e) => {
       if (!ici()) return;
+      fin ||= Date.now() + 90000;
       if (e.reponse?.reessayer && Date.now() + 5000 < fin) return setTimeout(() => { if (ici()) { if (S.vue === "alix") essayer(); else JOURNAL.jours = ""; } }, 5000);
-      JOURNAL.erreur = e.message; JOURNAL.donnees = { personnes: [], total: 0 }; rendreGarder();
+      JOURNAL.erreur = e.message; JOURNAL.donnees = { personnes: [], total: 0 }; if (S.vue === "alix") rendreGarder();
     });
   essayer();
 }
@@ -367,7 +370,8 @@ const heure = (t) => { const d = new Date(t * 1000), z = (n) => String(n).padSta
 function vueAlix() {
   if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Activité</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
   chargerJournal();
-  const d = JOURNAL.donnees, n = d ? d.total || 0 : 0, roles = { visiteur: "Visiteur", partenaire: "Partenaire", bloque: "Bloqué" };
+  // Le nombre est toujours écrit, caché tant qu'il n'est pas connu : les périodes ne bougent pas quand il arrive (téléphone).
+  const d = JOURNAL.erreur ? null : JOURNAL.donnees, n = d ? d.total || 0 : 0, roles = { visiteur: "Visiteur", partenaire: "Partenaire", bloque: "Bloqué" };
   const personnes = d ? d.personnes.map((p) => {
     const o = JOURNAL.ouvert === p.personne, chiffres = String(p.personne).replace(/\D/g, "");
     return `<div class="rech-item"><button type="button" class="rech-tete" data-a="journal-deplier" data-v="${esc(p.personne)}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(p.nom || "Sans nom WhatsApp")}</span><span class="sous">${esc(telephone("+" + chiffres) || p.personne)}, ${esc(roles[p.role] || "Visiteur")}, dernier message le ${heure(p.dernier)}</span></span><span class="puce">${pluriel(p.messages, "message", "messages")}</span></button>
@@ -375,6 +379,6 @@ function vueAlix() {
         <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:+${chiffres}">Appeler</a></div></div>` : ""}</div>`;
   }).join("") : "";
   return `<h1 class="titre-page"><em>Activité</em></h1>
-  <div class="ligne-compte"><div class="compte num">${d ? n : ""} <em>${d ? (n > 1 ? "personnes" : "personne") : ""}</em></div><div class="choix-groupe">${[["jour", "Aujourd’hui"], ["sept", "7 jours"], ["trente", "30 jours"]].map(([k, l]) => `<button type="button" data-a="alix" data-v="${k}" aria-pressed="${S.alix === k}">${l}</button>`).join("")}</div></div>
-  ${JOURNAL.erreur ? `<div class="vide">${esc(JOURNAL.erreur)}</div>` : !d ? '<div class="vide"><span class="fp-roue" style="display:inline-block"></span></div>' : personnes || `<div class="vide">Personne n’a écrit à Alix sur cette période.</div>`}`;
+  <div class="ligne-compte"><div class="compte num"${d ? "" : ' style="visibility:hidden"'}>${n} <em>${n > 1 ? "personnes" : "personne"}</em></div><div class="choix-groupe">${[["jour", "Aujourd’hui"], ["sept", "7 jours"], ["trente", "30 jours"]].map(([k, l]) => `<button type="button" data-a="alix" data-v="${k}" aria-pressed="${S.alix === k}">${l}</button>`).join("")}</div></div>
+  ${JOURNAL.erreur ? `<div class="vide">${esc(JOURNAL.erreur)}</div>` : !d ? '<div class="vide"><span class="fp-roue" role="img" aria-label="Chargement" style="display:inline-block"></span></div>' : personnes || `<div class="vide">Personne n’a écrit à Alix sur cette période.</div>`}`;
 }

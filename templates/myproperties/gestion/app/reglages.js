@@ -200,6 +200,9 @@ Object.assign(A, {
     fondre(".liste-param .element:last-of-type"); LISTES.gestionnaires.push({ nom: val("ng-nom"), tel }); fermer(); rendreGarder(); toast(PAS_ENCORE);
   },
 });
+// Après une erreur, « Activité » recliqué dans le menu relit aussi le journal (app/vues.js, chargerJournal).
+const allerAvantJournal = A.aller;
+A.aller = (v) => { if (v === "alix" && JOURNAL.erreur) JOURNAL.jours = ""; return allerAvantJournal(v); };
 
 // Un mot de passe de site ou du cadenas, généré ou saisi : enregistré tout de suite.
 function enregistrerMdp(v, m) {

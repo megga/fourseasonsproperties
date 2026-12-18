@@ -1312,6 +1312,27 @@ try {
   await page.click('#nav [data-a="aller"][data-v="alix"]');
   await page.waitForSelector("#vue .rech-item", { timeout: 3000 });
   cas("…revenir sur la page aussi", journalAlix.appels === 3);
+  const compteCache = () => page.evaluate(() => getComputedStyle(document.querySelector("#vue .compte")).visibility === "hidden");
+  Object.assign(journalAlix, { refus: [401, 401], appels: 0 });
+  await page.click('[data-a="alix"][data-v="jour"]');
+  await page.waitForSelector("#vue .vide:not(:has(.fp-roue))", { timeout: 3000 });
+  cas("en erreur, le nombre reste caché (aucun « 0 personne »)", await compteCache());
+  await page.click('#nav [data-a="aller"][data-v="alix"]');
+  await page.waitForSelector("#vue .vide:not(:has(.fp-roue))", { timeout: 3000 });
+  cas("…« Activité » recliqué dans le menu relit le journal", journalAlix.appels === 2);
+  // Une réponse tardive, la page quittée : la page où l'on est n'est pas redessinée (une saisie en cours y reste).
+  Object.assign(journalAlix, { attente: 2500, refus: [], appels: 0 });
+  await page.click('[data-a="alix"][data-v="sept"]');
+  cas("pendant l'attente, le nombre est caché à sa place", await compteCache() && await enAttente());
+  await page.click('#nav [data-a="aller"][data-v="parametres"]');
+  await page.evaluate(() => { document.querySelector("#vue").firstElementChild.dataset.temoin = "1"; });
+  await page.waitForTimeout(3000);
+  cas("…la réponse arrivée sur une autre page ne la redessine pas", journalAlix.appels === 1
+    && await page.evaluate(() => document.querySelector("#vue").firstElementChild.dataset.temoin === "1"));
+  await page.click('#nav [data-a="aller"][data-v="alix"]');
+  await page.waitForSelector("#vue .rech-item", { timeout: 3000 });
+  cas("…et la liste est là au retour, sans nouvel appel", journalAlix.appels === 1 && !await compteCache());
+  journalAlix.attente = 0;
 
   // Les accès nominatifs (Greg, 06.12.2026), sur ordinateur : la finition de la page Accès.
   console.log("Les accès aux sites");
