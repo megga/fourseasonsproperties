@@ -608,11 +608,11 @@ function ficheBrouillon(annonce) {
 }
 
 /** La fiche du bien a été supprimée (DELETE …/fiche) : `supprimee` garde ce qu'elle était, pour la remettre. */
-const ficheSupprimee = (annonce) => !!annonce.fiche && "supprimee" in annonce.fiche;
+export const ficheSupprimee = (annonce) => !!annonce.fiche && "supprimee" in annonce.fiche;
 
 /** Une ligne de l'écran « Fiches PDF » : le titre et la vignette de la fiche dans la langue de son texte (le français,
  *  sauf une fiche née en anglais). */
-function ligneFiche(a) {
+export function ligneFiche(a) {
   const langue = a.fiche?.langueTexte === "en" ? "en" : "fr";
   const lue = ficheLue(ficheDe(a, { langue }), a.fiche?.[langue] || null);
   return {

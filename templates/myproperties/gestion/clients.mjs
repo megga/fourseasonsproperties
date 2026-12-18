@@ -378,6 +378,27 @@ export function bienTrouve(a) {
 const visible = (session, r) => session.role === "admin" || r.courtier === session.courtier;
 const resume = (r) => ({ id: r.id, client: { nom: r.client?.nom || "" } });
 
+/** La base des recherches (D1), prête ; les recherches encore dans R2 y passent une fois, puis R2 n'en garde plus.
+ *  Celle des routes, et du bandeau « À traiter » du panneau d'Alix (gestion/alix-traiter.mjs). */
+export function baseDesRecherches(env) {
+  return base(env, async () => {
+    const prive = await lireClients(env);
+    if (!prive.recherches.length) return [];
+    return prive.recherches.map(reprise);
+  }, async () => {
+    const prive = await lireClients(env);
+    if (prive.recherches.length) await ecrireClients(env, { ...prive, recherches: [] });
+  });
+}
+
+// Une recherche lue, avec ce que la correspondance tire de ses listes (piscine, vue, mitoyen).
+const pret = (r) => ({ ...r, criteres: criteresDe(r.criteres).c });
+
+/** Les recherches visibles à la session, comme GET /clients : un courtier les siennes, un admin toutes. */
+export async function recherchesVisibles(env, session) {
+  return (await lister(await baseDesRecherches(env), session.role === "admin" ? null : session.courtier)).map(pret);
+}
+
 // ─── Les routes ─────────────────────────────────────────────────
 
 export function relevantDesClients(route) {
@@ -401,18 +422,8 @@ async function routes(request, env, route, config, session, github) {
   const avecContacts = config.modules.has("contacts");
   const donneesSite = async () => JSON.parse((await lire(config, github)).textes[CHEMIN_DONNEES]);
 
-  // La base des recherches (D1), prête ; les recherches encore dans R2 y passent une fois, puis R2 n'en garde plus.
-  const db = async () => base(env, async () => {
-    const prive = await lireClients(env);
-    if (!prive.recherches.length) return [];
-    return prive.recherches.map(reprise);
-  }, async () => {
-    const prive = await lireClients(env);
-    if (prive.recherches.length) await ecrireClients(env, { ...prive, recherches: [] });
-  });
-  // Une recherche lue, avec ce que la correspondance tire de ses listes (piscine, vue, mitoyen).
-  const pret = (r) => ({ ...r, criteres: criteresDe(r.criteres).c });
-  const lesMiennes = async () => (await lister(await db(), session.role === "admin" ? null : session.courtier)).map(pret);
+  const db = () => baseDesRecherches(env);
+  const lesMiennes = () => recherchesVisibles(env, session);
   const avecBiens = (r, donnees) => ({ ...r, biens: biensPour(donnees, r.criteres).slice(0, MAX_BIENS).map((a) => a.slug) });
   const corpsJson = async () => {
     const corps = await request.json().catch(() => null);

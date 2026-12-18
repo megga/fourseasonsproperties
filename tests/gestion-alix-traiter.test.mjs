@@ -1,0 +1,403 @@
+// Alix en panneau, lot 3, tâche 3 : « À traiter » (gestion/alix-traiter.mjs). Les lignes se composent à chaque GET
+// depuis les données elles-mêmes (recherches, demandes du site, journal et rappels d'Alix, Match, fiches en brouillon) ;
+// chaque geste écrit une vraie donnée, puis la phrase d'Alix part au fil (POST …/conversation/trace).
+// La garde « le compte de Greg ne voit rien » est aussi dans tests/gestion-alix-panneau.test.mjs.
+//
+// Données d'essai seulement : comptes en .test, clients et numéros fabriqués ici (+41 79 000 00 0x), le bien d'essai
+// off-market des tests.
+//
+// Usage : node tests/gestion-alix-traiter.test.mjs
+
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const RACINE = path.join(ICI, "..");
+const SITE = path.join(RACINE, "templates", "myproperties");
+const { CLE_COMPTES } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
+const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
+const { alixRoute } = await import(pathToFileURL(path.join(SITE, "gestion", "alix.mjs")));
+const { CHEMIN_DONNEES } = await import(pathToFileURL(path.join(SITE, "gestion", "depot.mjs")));
+const { sha256Hex, hmacHex } = await import(pathToFileURL(path.join(SITE, "gestion", "signature.mjs")));
+const { lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
+const { BIEN_ESSAI, fauxD1, fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+
+let reussis = 0;
+const echecs = [];
+function cas(nom, ok, detail = "") {
+  if (ok) reussis++;
+  else echecs.push(nom);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}${ok || !detail ? "" : ` (${detail})`}`);
+}
+
+// ── L'environnement ─────────────────────────────────────────────
+
+const SECRET = "s".repeat(40);
+const CLE_SITE = "c".repeat(40);
+const CLE_PANNEAU = "p".repeat(40);
+const GREG = "gregory-lyonnet";
+const JULIEN = "julien-essai";
+const MARIE = "marie-essai";
+const BIEN = BIEN_ESSAI.slug;
+const hash = await fabriquerHash("mot-de-passe-de-test");
+const COMPTES = [
+  { courtier: GREG, email: "greg@essai.test", role: "admin", hash },
+  { courtier: JULIEN, email: "julien@essai.test", role: "admin", hash },
+  { courtier: MARIE, email: "marie@essai.test", role: "admin", hash },
+];
+const R2 = fauxR2();
+const db = await fauxD1();
+const MODULES = lireClient("fourseasons").modules;
+const MODULES_ETEINTS = MODULES.filter((m) => m !== "alix-panneau");
+const PORTE = "https://porte.essai.workers.dev";
+const envDe = () => ({
+  GESTION_COMPTES: JSON.stringify(COMPTES), GESTION_SECRET: SECRET, GESTION_GITHUB_TOKEN: "jeton", PHOTOS: R2, RECHERCHES: db,
+  SOCLE_URL: PORTE, SOCLE_SITE_CLE: CLE_SITE, SOCLE_CLIENT: "agence-essai", GESTION_PANNEAU_CLE: CLE_PANNEAU,
+  ASSETS: { fetch: async () => new Response("absent", { status: 404 }) },
+});
+await R2.put(CLE_COMPTES, JSON.stringify({ comptes: [JULIEN, MARIE] }));
+const cookie = async (courtier) => `mp_gestion=${await signer({ c: courtier, exp: Math.floor(Date.now() / 1000) + 600 }, SECRET)}`;
+
+// La fausse porte : le journal, les rappels et la trace, réglables par test. Le reste va au faux GitHub.
+const porte = { journal: [], rappels: [], trace: 200, panne: new Set(), appels: [] };
+const depot = fauxGithub(RACINE);
+{
+  const github = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const u = String(url);
+    if (!u.startsWith(PORTE)) return github(url, options);
+    const corps = options.body ? JSON.parse(options.body) : null;
+    porte.appels.push({ url: u, methode: options.method || "GET", entetes: options.headers || {}, corps });
+    const chemin = new URL(u).pathname;
+    const quoi = chemin.endsWith("/journal") ? "journal" : chemin.endsWith("/rappels") ? "rappels" : chemin.endsWith("/conversation/trace") ? "trace" : "";
+    if (porte.panne.has(quoi)) throw new TypeError("fetch failed (porte endormie, essai)");
+    if (quoi === "journal") return new Response(JSON.stringify({ periode: "ces 7 derniers jours", total: porte.journal.length, personnes: porte.journal }));
+    if (quoi === "rappels") return new Response(JSON.stringify({ rappels: porte.rappels }));
+    if (quoi === "trace") return new Response(JSON.stringify({ id: "t1", quand: Date.now() / 1000 }), { status: porte.trace });
+    return new Response("{}", { status: 404 });
+  };
+}
+
+/** Une requête à la gestion, par cookie : {status, json, corps, entetes}. */
+async function appel(methode, chemin, { courtier = JULIEN, corps, modules = MODULES } = {}) {
+  const r = await gestion(new Request("https://gestion.essai.test" + chemin, {
+    method: methode,
+    headers: { Cookie: await cookie(courtier), Origin: "https://gestion.essai.test", "Content-Type": "application/json" },
+    body: corps === undefined ? undefined : typeof corps === "string" ? corps : JSON.stringify(corps),
+  }), envDe(), { modules });
+  const texte = await r.text();
+  let lu = null;
+  try { lu = JSON.parse(texte); } catch {}
+  return { status: r.status, json: lu, corps: texte, entetes: r.headers };
+}
+const aTraiter = (courtier = JULIEN) => appel("GET", "/api/gestion/alix/a-traiter", { courtier });
+const geste = (id, corps, courtier = JULIEN) => appel("POST", `/api/gestion/alix/a-traiter/${id}`, { courtier, corps });
+const ligneDe = (r, id) => r.json?.lignes?.find((l) => l.id === id) || null;
+const traces = () => porte.appels.filter((a) => a.url.endsWith("/conversation/trace"));
+
+// Les dates de Genève, comme la gestion les compte.
+const jour = (decalage = 0) => {
+  const [a, m, j] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date()).split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, j + decalage)).toISOString().slice(0, 10);
+};
+const jjmm = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
+const aGeneve = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+
+/** Une recherche créée par la gestion, au nom de Julien ; rend son id. */
+async function rechercheDe(client, { criteres = { communes: ["Nulle-Part-Essai"] }, suivi = {} } = {}) {
+  const r = await appel("POST", "/api/gestion/clients/recherches", { corps: { client, criteres, suivi } });
+  if (r.status !== 201) throw new Error("recherche non créée : " + r.corps);
+  return r.json.recherche.id;
+}
+const lireRecherche = async (id) => (await appel("GET", "/api/gestion/clients")).json.recherches.find((r) => r.id === id);
+
+/** Une demande du site rangée dans R2 comme gestion/demandes.mjs la range. */
+async function demande({ nom, telephone, chemin = `/property/${BIEN}`, il_y_a = 0 }) {
+  const recue = new Date(Date.now() - il_y_a * 864e5).toISOString();
+  const cle = `demandes/${recue.slice(0, 10)}/${recue.replace(/[:.]/g, "-")}-${Math.random().toString(16).slice(2, 10)}.json`;
+  await R2.put(cle, JSON.stringify({ nom, email: "visiteur@essai.test", telephone, chemin, langue: "fr", recue }));
+  return cle;
+}
+
+// ── La garde ────────────────────────────────────────────────────
+
+console.log("La garde");
+{
+  const env = envDe();
+  const req = (m) => new Request("https://gestion.essai.test/api/gestion/alix/a-traiter", { method: m, ...(m === "POST" ? { body: "{}" } : {}) });
+  const courtier = await alixRoute(req("GET"), env, "/alix/a-traiter", { courtier: "lea-essai", role: "courtier" });
+  const parAlix = await alixRoute(req("GET"), env, "/alix/a-traiter", { courtier: JULIEN, role: "admin", via: "alix" });
+  const posteAlix = await alixRoute(new Request("https://gestion.essai.test/api/gestion/alix/a-traiter/m", { method: "POST", body: "{}" }), env, "/alix/a-traiter/m",
+    { courtier: JULIEN, role: "admin", via: "alix" });
+  cas("un courtier, Alix elle-même : 403", courtier.status === 403 && parAlix.status === 403 && posteAlix.status === 403);
+  const greg = [await aTraiter(GREG), await geste("m", { geste: "oui" }, GREG)];
+  cas("greg_ne_voit_rien : le compte hors liste, GET et POST : 404 « Introuvable. »",
+    greg.every((r) => r.status === 404 && r.json?.erreur === "Introuvable."), greg.map((r) => r.status).join());
+  const vide = await aTraiter();
+  cas("le compte de la liste : 200, {lignes, total}, no-store", vide.status === 200 && Array.isArray(vide.json?.lignes)
+    && vide.json.total === vide.json.lignes.length && vide.entetes.get("cache-control") === "no-store", vide.corps);
+}
+
+// ── Relances ────────────────────────────────────────────────────
+
+console.log("\nRelances");
+const UN = await rechercheDe({ prenom: "Client", nom: "Essai Un", telephone: "+41 79 000 00 01" }, { suivi: { relance: jour(-1) } });
+const DEUX = await rechercheDe({ nom: "Client Essai Deux", telephone: "+41 79 000 00 02" }, { suivi: { relance: jour(0), dernierContact: jour(-30) } });
+const FUTUR = await rechercheDe({ nom: "Client Essai Futur" }, { suivi: { relance: jour(2) } });
+const CONCLU = await rechercheDe({ nom: "Client Essai Conclu" }, { suivi: { relance: jour(-3), statut: "conclue" } });
+const SUSPENDU = await rechercheDe({ nom: "Client Essai Suspendu" }, { suivi: { relance: jour(-3), statut: "suspendue" } });
+const SANS = await rechercheDe({ nom: "Client Essai Sans Relance" });
+{
+  const r = await aTraiter();
+  const un = ligneDe(r, `r-${UN}`);
+  cas("relance_due : la relance d'hier, « Relancé ? », Oui et Plus tard", un?.genre === "relance" && un.question === "Relancé ?"
+    && JSON.stringify(un.gestes) === JSON.stringify(["oui", "plus-tard"]), JSON.stringify(un));
+  cas("…le nom, les initiales, le téléphone, la référence de la recherche", un?.personne?.nom === "Client Essai Un" && un.personne.initiales === "CE"
+    && un.personne.telephone === "+41 79 000 00 01" && un.ref === UN && un.bien === null && typeof un.depuis === "number", JSON.stringify(un));
+  cas("…celle du jour aussi, après celle d'hier", !!ligneDe(r, `r-${DEUX}`) && r.json.lignes.findIndex((l) => l.id === `r-${UN}`) < r.json.lignes.findIndex((l) => l.id === `r-${DEUX}`));
+  cas("relance_future_absente : dans deux jours, ou sans relance : absente", !ligneDe(r, `r-${FUTUR}`) && !ligneDe(r, `r-${SANS}`));
+  cas("conclue_absente : conclue ou suspendue : absente", !ligneDe(r, `r-${CONCLU}`) && !ligneDe(r, `r-${SUSPENDU}`));
+
+  porte.appels = [];
+  const avant = r.json.total;
+  const oui = await geste(`r-${UN}`, { geste: "oui" });
+  const lue = await lireRecherche(UN);
+  cas("relance_due_oui : 200, la ligne part, total baisse d'un", oui.status === 200 && !ligneDe(oui, `r-${UN}`) && oui.json.total === avant - 1
+    && oui.json.total === oui.json.lignes.length, `${oui.status} ${oui.corps}`);
+  cas("…la recherche : dernier contact au jour, relance vide", lue?.suivi?.dernierContact === jour(0) && lue.suivi.relance === null && lue.suivi.statut === "active",
+    JSON.stringify(lue?.suivi));
+  const t = traces();
+  cas("…la phrase d'Alix au fil, signée sur son texte ; trace: true", oui.json?.trace === true && t.length === 1
+    && t[0].methode === "POST" && JSON.stringify(t[0].corps) === JSON.stringify({ texte: "J’ai noté la relance de Client Essai Un." })
+    && t[0].url === `${PORTE}/site/agence-essai/conversation/trace`, JSON.stringify(t.map((x) => x.corps)));
+  const signe = String(t[0]?.entetes["x-gestion-compte"] || "");
+  const [v, compte, exp, sig] = signe.split(":");
+  const attendue = await hmacHex(`v1\n${compte}\n${exp}\nPOST\n${await sha256Hex("J’ai noté la relance de Client Essai Un.")}`, CLE_PANNEAU);
+  cas("…X-Gestion-Compte : le compte de la session, signature du texte", v === "v1" && compte === JULIEN && sig === attendue
+    && t[0].entetes.authorization === `Bearer ${CLE_SITE}`);
+
+  porte.appels = [];
+  const plusTard = await geste(`r-${DEUX}`, { geste: "plus-tard" });
+  const deux = await lireRecherche(DEUX);
+  cas("relance_plus_tard : la ligne part, la relance passe à demain, le dernier contact ne bouge pas",
+    plusTard.status === 200 && !ligneDe(plusTard, `r-${DEUX}`) && deux?.suivi?.relance === jour(1) && deux.suivi.dernierContact === jour(-30), JSON.stringify(deux?.suivi));
+  cas("…« J’ai reporté la relance de … au JJ.MM. »", plusTard.json?.trace === true
+    && traces()[0]?.corps?.texte === `J’ai reporté la relance de Client Essai Deux au ${jjmm(jour(1))}`, traces()[0]?.corps?.texte);
+  const encore = await geste(`r-${DEUX}`, { geste: "oui" });
+  cas("…la ligne partie : un second geste rend 404", encore.status === 404);
+  const inconnu = await geste(`r-${FUTUR}`, { geste: "oui" });
+  cas("…une relance pas encore due : 404", inconnu.status === 404);
+}
+
+// ── Demandes du site : « Attend un appel » ──────────────────────
+
+console.log("\nDemandes du site");
+{
+  await demande({ nom: "Visiteur Essai Ancien", telephone: "+41 79 000 00 09", il_y_a: 20 });
+  const cleA = await demande({ nom: "Visiteur Essai Appel", telephone: "+41 79 000 00 05", il_y_a: 2 });
+  const cleB = await demande({ nom: "Visiteur Essai Report", telephone: "+41 79 000 00 06", chemin: "/" });
+  const r = await aTraiter();
+  const appels = r.json.lignes.filter((l) => l.genre === "appel");
+  const a = appels.find((l) => l.personne?.nom === "Visiteur Essai Appel");
+  const b = appels.find((l) => l.personne?.nom === "Visiteur Essai Report");
+  cas("demande : deux lignes « Visite fixée ? », la plus ancienne d'abord ; celle d'il y a 20 jours absente",
+    appels.length === 2 && appels[0] === a && a?.question === "Visite fixée ?" && JSON.stringify(a.gestes) === JSON.stringify(["oui", "plus-tard"]),
+    JSON.stringify(appels));
+  cas("…l'identifiant : d- et une empreinte, jamais la clé R2", /^d-[0-9a-f]{16}$/.test(a?.id || "") && !r.corps.includes(cleA) && !r.corps.includes("demandes/"));
+  cas("…le bien de la fiche : slug, titre, commune ; jamais l'adresse", a?.bien?.slug === BIEN && a.bien.commune === "Cologny" && typeof a.bien.titre === "string"
+    && !("adresse" in a.bien) && !r.corps.includes("Chemin d'essai") && b?.bien === null, JSON.stringify(a?.bien));
+  cas("…le téléphone dans le corps, pour Appeler et WhatsApp", a?.personne?.telephone === "+41 79 000 00 05" && a.personne.initiales === "VE");
+
+  porte.appels = [];
+  const oui = await geste(a.id, { geste: "oui" });
+  cas("demande_oui : fermée, « Quel jour et à quelle heure, la visite de … ? »", oui.status === 200 && !ligneDe(oui, a.id) && oui.json.trace === true
+    && traces()[0]?.corps?.texte === "Quel jour et à quelle heure, la visite de Visiteur Essai Appel ?", traces()[0]?.corps?.texte);
+  const ferme = db.sqlite.prepare("SELECT * FROM alix_traites WHERE compte = ? AND ligne = ?").get(JULIEN, a.id);
+  cas("…alix_traites : oui, jusqua NULL", ferme?.geste === "oui" && ferme.jusqua === null, JSON.stringify(ferme));
+
+  porte.appels = [];
+  const tard = await geste(b.id, { geste: "plus-tard" });
+  const rangee = db.sqlite.prepare("SELECT * FROM alix_traites WHERE compte = ? AND ligne = ?").get(JULIEN, b.id);
+  cas("demande_plus_tard : la ligne reste, reportee: true, sans phrase dans le fil (trace: null)", tard.status === 200 && ligneDe(tard, b.id)?.reportee === true && tard.json.trace === null && traces().length === 0);
+  cas("…elle revient demain à 8 h, heure de Genève", rangee?.geste === "plus-tard" && aGeneve(rangee.jusqua) === `${jour(1)}, 08:00`, rangee && aGeneve(rangee.jusqua));
+  db.sqlite.prepare("UPDATE alix_traites SET jusqua = ? WHERE compte = ? AND ligne = ?").run(Date.now() - 1000, JULIEN, b.id);
+  const revenue = ligneDe(await aTraiter(), b.id);
+  cas("…l'heure passée, elle redevient une ligne ordinaire", revenue && !revenue.reportee && revenue.genre === "appel", JSON.stringify(revenue));
+  cas("…une ligne jamais reportée ne porte pas reportee", !("reportee" in (appels.find((l) => l.id !== b.id) || {})) || appels.every((l) => l.id === b.id || !l.reportee));
+
+  const autre = await aTraiter(MARIE);
+  cas("autre_compte : ce que Julien a fermé reste à traiter pour un autre compte de la liste", !!ligneDe(autre, a.id), JSON.stringify(autre.json?.lignes?.map((l) => l.id)));
+  const mauvais = await geste(b.id, { geste: "terminee" });
+  cas("geste inconnu pour la ligne : 400", mauvais.status === 400, `${mauvais.status}`);
+  const absente = await geste("d-0000000000000000", { geste: "oui" });
+  const horsForme = await geste("x-1", { geste: "oui" });
+  cas("ligne absente ou hors forme : 404", absente.status === 404 && horsForme.status === 404, `${absente.status} ${horsForme.status}`);
+}
+
+// ── Visiteurs sans nom ──────────────────────────────────────────
+
+console.log("\nVisiteurs sans nom");
+{
+  const PART = (await appel("POST", "/api/gestion/partenaires", { corps: { nom: "Partenaire Essai", telephone: "+41 79 000 00 07" } }));
+  const maintenant = Date.now() / 1000;
+  porte.journal = [
+    { personne: "41790000003", nom: "Tel Essai", role: "visiteur", dernier: maintenant - 60, messages: 1, en_attente: true, extraits: [] },
+    { personne: "41790000001", nom: "Déjà Client", role: "visiteur", dernier: maintenant - 120, messages: 2, extraits: [] },
+    { personne: "41790000007", nom: "Déjà Partenaire", role: "visiteur", dernier: maintenant - 120, messages: 1, extraits: [] },
+    { personne: "41790000008", nom: "Un Partenaire", role: "partenaire", dernier: maintenant - 120, messages: 1, extraits: [] },
+  ];
+  porte.appels = [];
+  const r = await aTraiter();
+  const v = r.json.lignes.filter((l) => l.genre === "visiteur");
+  cas("visiteur_sans_nom : le seul numéro inconnu, rôle visiteur", PART.status === 201 && v.length === 1 && v[0].personne?.telephone === "+41790000003"
+    && v[0].messages === 1 && JSON.stringify(v[0].gestes) === JSON.stringify(["ajoute"]), JSON.stringify(v));
+  cas("…connu d'une recherche ou d'un partenaire : absent", !r.corps.includes("Déjà Client") && !r.corps.includes("Déjà Partenaire") && !r.corps.includes("Un Partenaire"));
+  const journal = porte.appels.find((x) => x.url.includes("/journal"));
+  cas("…le journal lu sur sept jours, avec la clé du site", journal?.url === `${PORTE}/site/agence-essai/journal?jours=7` && journal.entetes.authorization === `Bearer ${CLE_SITE}`,
+    journal?.url);
+  const id = v[0]?.id || "";
+  cas("numero_jamais_dans_l_adresse : v- et une empreinte, sans le numéro", /^v-[0-9a-f]{16}$/.test(id) && !id.includes("790000003")
+    && r.json.lignes.every((l) => !/\d{7,}/.test(l.id.replace(/^[a-z]-[0-9a-f]{16}$/, ""))));
+  const sansNom = await geste(id, { geste: "ajoute", nom: "   " });
+  cas("…sans nom : 400 {erreur: « Nom manquant »}", sansNom.status === 400 && sansNom.json?.erreur === "Nom manquant", sansNom.corps);
+  porte.appels = [];
+  const ajoute = await geste(id, { geste: "ajoute", nom: "Nouveau Contact Essai" });
+  const cree = (await appel("GET", "/api/gestion/clients")).json.recherches.find((x) => x.client.nom === "Nouveau Contact Essai");
+  cas("…ajouté : une recherche {client: {nom, telephone}}, la ligne part", ajoute.status === 200 && !ligneDe(ajoute, id) && cree?.client?.telephone === "+41790000003"
+    && cree.suivi.statut === "active" && cree.courtier === JULIEN, ajoute.corps);
+  cas("…« J’ai ajouté … aux contacts. »", ajoute.json?.trace === true && traces()[0]?.corps?.texte === "J’ai ajouté Nouveau Contact Essai aux contacts.");
+  cas("…aucune adresse de la porte ne porte le numéro", porte.appels.every((x) => !x.url.includes("790000003")));
+  porte.journal = [];
+}
+
+// ── Match ───────────────────────────────────────────────────────
+
+console.log("\nMatch");
+{
+  await rechercheDe({ nom: "Client Essai Match" }, { criteres: { transaction: "vente", communes: ["Cologny"] } });
+  // La règle de nbATraiterMatch (app/match.js), refaite ici sur ce que l'application lit.
+  const attendu = async () => {
+    const paires = (await appel("GET", "/api/gestion/clients/correspondances")).json.correspondances;
+    const recherches = new Map((await appel("GET", "/api/gestion/clients")).json.recherches.map((r) => [r.id, r]));
+    const d = depot.donnees();
+    const biens = new Map([...d.annonces, ...(d.masquees || [])].map((a) => [a.slug, a]));
+    const envoye = (r, slug) => (r.envois || []).some((e) => e.slug === slug || (biens.get(slug)?.reference && e.reference === biens.get(slug).reference));
+    return new Set(paires.filter((p) => {
+      const r = recherches.get(p.recherche);
+      return r && ["active", "en-attente"].includes(r.suivi?.statut || "active") && biens.has(p.slug) && !p.ecartee && !envoye(r, p.slug);
+    }).map((p) => p.slug)).size;
+  };
+  const n = await attendu();
+  const m = ligneDe(await aTraiter(), "m");
+  cas("match_compte : une ligne m {nombre}, la règle de nbATraiterMatch", n > 0 && m?.genre === "match" && m.nombre === n && m.gestes.length === 0, `${m?.nombre} / ${n}`);
+  const paires = (await appel("GET", "/api/gestion/clients/correspondances")).json.correspondances.filter((p) => !p.ecartee);
+  const slug = paires[0].slug;
+  await appel("PUT", "/api/gestion/clients/correspondances", { corps: { paires: paires.filter((p) => p.slug === slug).map((p) => [p.recherche, p.slug]), ecartee: true } });
+  const apres = ligneDe(await aTraiter(), "m");
+  cas("…un bien écarté pour tous ses clients : un de moins", apres?.nombre === n - 1 && (await attendu()) === n - 1, `${apres?.nombre}`);
+  const sansGeste = await geste("m", { geste: "oui" });
+  cas("…aucun geste serveur : 400", sansGeste.status === 400);
+  const touts = (await appel("GET", "/api/gestion/clients/correspondances")).json.correspondances.filter((p) => !p.ecartee);
+  await appel("PUT", "/api/gestion/clients/correspondances", { corps: { paires: touts.map((p) => [p.recherche, p.slug]), ecartee: true } });
+  cas("…à zéro, plus de ligne", !ligneDe(await aTraiter(), "m"));
+}
+
+// ── Fiches en brouillon ─────────────────────────────────────────
+
+console.log("\nFiches en brouillon");
+{
+  const d = depot.donnees();
+  d.annonces.find((a) => a.slug === BIEN).fiche = { langueTexte: "fr" };
+  depot.poser(CHEMIN_DONNEES, JSON.stringify(d, null, 2) + "\n");
+  const r = await aTraiter();
+  const f = ligneDe(r, `f-${BIEN}`);
+  cas("brouillon : la fiche née de « Nouvelle fiche », jamais enregistrée", f?.genre === "brouillon" && f.bien?.slug === BIEN && f.bien.commune === "Cologny"
+    && JSON.stringify(f.gestes) === JSON.stringify(["terminee"]) && !("adresse" in f.bien), JSON.stringify(f));
+  porte.appels = [];
+  const t = await geste(`f-${BIEN}`, { geste: "terminee" });
+  cas("brouillon_terminee : fermée, « J’ai noté la fiche … comme terminée. »", t.status === 200 && !ligneDe(t, `f-${BIEN}`) && t.json.trace === true
+    && traces()[0]?.corps?.texte === `J’ai noté la fiche ${f?.bien?.titre} comme terminée.`, traces()[0]?.corps?.texte);
+  cas("…absente aux GET suivants", !ligneDe(await aTraiter(), `f-${BIEN}`));
+}
+
+// ── Rappels ─────────────────────────────────────────────────────
+
+console.log("\nRappels");
+{
+  const q = Date.now() / 1000 - 3600;
+  porte.rappels = [
+    { id: 41, texte: "Rappeler le notaire d'essai", quand: q, etat: "envoye" },
+    { id: 42, texte: "Rappel en attente", quand: q + 7200, etat: "attente" },
+    { id: 43, texte: "Rappel différé", quand: q - 60, etat: "differe" },
+  ];
+  porte.appels = [];
+  const r = await aTraiter();
+  const p = r.json.lignes.filter((l) => l.genre === "rappel");
+  cas("rappel : envoyés ou différés, le plus ancien d'abord ; « Fait »", p.map((l) => l.id).join() === "p-43,p-41" && p[1].texte === "Rappeler le notaire d'essai"
+    && JSON.stringify(p[0].gestes) === JSON.stringify(["fait"]), JSON.stringify(p));
+  const lu = porte.appels.find((x) => x.url.endsWith("/rappels"));
+  const [, compte, exp, sig] = String(lu?.entetes["x-gestion-compte"] || "").split(":");
+  cas("…lus avec le compte signé, GET sans empreinte", compte === JULIEN && sig === await hmacHex(`v1\n${compte}\n${exp}\nGET\n`, CLE_PANNEAU));
+  porte.appels = [];
+  const fait = await geste("p-41", { geste: "fait" });
+  cas("rappel_fait : fermé, sans phrase", fait.status === 200 && !ligneDe(fait, "p-41") && !!ligneDe(fait, "p-43") && fait.json.trace === null && traces().length === 0);
+  porte.rappels = [];
+}
+
+// ── L'ordre ─────────────────────────────────────────────────────
+
+console.log("\nL'ordre");
+{
+  const PLUS = await rechercheDe({ nom: "Client Essai Ordre" }, { suivi: { relance: jour(-1) } });
+  await demande({ nom: "Visiteur Essai Ordre", telephone: "+41 79 000 00 10" });
+  porte.journal = [{ personne: "41790000011", nom: "", role: "visiteur", dernier: Date.now() / 1000, messages: 1, extraits: [] }];
+  porte.rappels = [{ id: 51, texte: "Rappel d'essai", quand: Date.now() / 1000, etat: "envoye" }];
+  await rechercheDe({ nom: "Client Essai Match Deux" }, { criteres: { transaction: "vente", communes: ["Cologny"] } });
+  const d = depot.donnees();
+  d.annonces.find((a) => a.slug !== BIEN && !a.fiche && !a.archivee).fiche = { langueTexte: "en" };
+  depot.poser(CHEMIN_DONNEES, JSON.stringify(d, null, 2) + "\n");
+  const r = await aTraiter();
+  const genres = r.json.lignes.map((l) => l.genre);
+  const ordre = ["relance", "appel", "visiteur", "match", "brouillon", "rappel"];
+  cas("du plus urgent au moins urgent : relance, appel, visiteur, match, brouillon, rappel",
+    ordre.every((g) => genres.includes(g)) && genres.every((g, i) => i === 0 || ordre.indexOf(genres[i - 1]) <= ordre.indexOf(g)), genres.join());
+  cas("…chaque ligne : id, genre, personne, bien, question, gestes, depuis", r.json.lignes.every((l) => ["id", "genre", "personne", "bien", "question", "gestes", "depuis"].every((k) => k in l)));
+  cas("…aucune adresse de bien dans la réponse", !/adresse/.test(r.corps) && !r.corps.includes("Chemin d'essai"));
+  void PLUS;
+
+  // ── Socle endormi, R2 en panne ─────────────────────────────────
+  console.log("\nSources en panne");
+  porte.panne = new Set(["journal", "rappels"]);
+  const endormi = await aTraiter();
+  const g2 = new Set(endormi.json?.lignes?.map((l) => l.genre));
+  cas("socle_endormi : 200, sans visiteur ni rappel, les autres lignes là", endormi.status === 200 && !g2.has("visiteur") && !g2.has("rappel")
+    && g2.has("relance") && g2.has("appel") && g2.has("match") && g2.has("brouillon"), [...g2].join());
+  const list = R2.list;
+  R2.list = async () => { throw new Error("R2 en panne (essai)"); };
+  porte.panne = new Set();
+  const sansR2 = await aTraiter();
+  R2.list = list;
+  const g3 = new Set(sansR2.json?.lignes?.map((l) => l.genre));
+  cas("…R2 en panne : sans « Attend un appel », le reste là", sansR2.status === 200 && !g3.has("appel") && g3.has("relance") && g3.has("visiteur") && g3.has("rappel"), [...g3].join());
+
+  porte.trace = 500;
+  const relance = ligneDe(await aTraiter(), `r-${PLUS}`);
+  const t = await geste(relance.id, { geste: "oui" });
+  porte.trace = 200;
+  cas("trace en échec : le geste reste fait, trace: false", t.status === 200 && t.json.trace === false && (await lireRecherche(PLUS)).suivi.relance === null, t.corps);
+}
+
+// ── Module éteint ───────────────────────────────────────────────
+
+console.log("\nModule éteint");
+{
+  const e = await appel("GET", "/api/gestion/alix/a-traiter", { modules: MODULES_ETEINTS });
+  const p = await appel("POST", "/api/gestion/alix/a-traiter/m", { modules: MODULES_ETEINTS, corps: { geste: "oui" } });
+  cas("module éteint : 404 sur les deux routes, même pour un compte de la liste", e.status === 404 && p.status === 404);
+}
+
+console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
+if (echecs.length) {
+  for (const e of echecs) console.log(`  - ${e}`);
+  process.exit(1);
+}

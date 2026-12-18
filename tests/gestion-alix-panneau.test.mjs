@@ -101,6 +101,11 @@ const REQUETES = [
   ["POST", "/api/gestion/alix/actions/a000000000000/annuler", "{}"],
   ["GET", "/api/gestion/alix/a-traiter"],
   ["POST", "/api/gestion/alix/a-traiter/t1", "{}"],
+  // « À traiter » (lot 3) : des lignes de la forme réelle, avec leur geste.
+  ["POST", "/api/gestion/alix/a-traiter/r-r0123456789", JSON.stringify({ geste: "oui" })],
+  ["POST", "/api/gestion/alix/a-traiter/d-0123456789abcdef", JSON.stringify({ geste: "plus-tard" })],
+  ["POST", "/api/gestion/alix/a-traiter/v-0123456789abcdef", JSON.stringify({ geste: "ajoute", nom: "Contact Essai" })],
+  ["POST", "/api/gestion/alix/a-traiter/m", JSON.stringify({ geste: "oui" })],
 ];
 const ROUTES_DU_MODULE = REQUETES.filter(([, c]) => c.startsWith("/api/gestion/alix/"));
 const SCRIPT = '<script src="app/alix.js"></script>';
@@ -174,6 +179,9 @@ cas("…index.html porte la ligne du script", julien.index.corps.includes(SCRIPT
 cas("…app/alix.js et app/alix.css : 200", julien.js.status === 200 && julien.js.corps === ALIX_JS && julien.css.status === 200);
 cas("…gestion/client.json porte le module", JSON.parse(julien.client.corps).modules.includes("alix-panneau"));
 cas("…la route passe la garde (503 sans socle réglé, pas 404)", julien.route.status === 503, `statut ${julien.route.status}`);
+const aTraiterJulien = await appel("GET", "/api/gestion/alix/a-traiter", { courtier: JULIEN });
+cas("…« À traiter » passe la garde : 200, {lignes, total}", aTraiterJulien.status === 200 && Array.isArray(JSON.parse(aTraiterJulien.corps).lignes),
+  `statut ${aTraiterJulien.status}`);
 const lea = await appel("GET", "/api/gestion/alix/conversation", { courtier: "lea-essai" });
 await liste(JSON.stringify({ comptes: [JULIEN, "lea-essai"] }));
 const leaListee = await appel("GET", "/api/gestion/alix/conversation", { courtier: "lea-essai" });

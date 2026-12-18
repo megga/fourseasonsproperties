@@ -20,6 +20,9 @@
 // Les gestes, leurs cartes, le Suivi d'un bien et « Annuler » : plus bas, « Les gestes d'Alix ».
 //   GET  /api/gestion/alix/actions?bien=<slug>   → {lignes: [{id, quand, texte}]}
 //   POST /api/gestion/alix/actions/<id>/annuler  → {action}
+// « À traiter » (lot 3), au-dessus du fil : gestion/alix-traiter.mjs.
+//   GET  /api/gestion/alix/a-traiter             → {lignes, total}
+//   POST /api/gestion/alix/a-traiter/<id>        {geste, nom?} → {lignes, total, trace}
 // Le compte n'est ni dans l'adresse ni dans le corps : il part signé dans l'en-tête X-Gestion-Compte, car la clé du
 // site est aussi posée sur les sites publics (PUBLIC, modules.mjs). Le compte est le courtier de la session, jamais une
 // valeur de la requête ; le noyau vérifie la signature, puis le relie à sa personne gestionnaire.
@@ -43,12 +46,14 @@ import {
   actionDuCompte, actionsDesMessages, actionsDuBien, actionsDuTour, dernieresSurLesBiens, lierMessage, lignesDuSuivi, marquerAnnulee,
   demarquerAnnulee, montantAffiche, ouvrirTour, poserVisibilite, prixAffiche, prixRange, vueAction,
 } from "./alix-actions.mjs";
+import { relevantDuTraiter, traiterRoute } from "./alix-traiter.mjs";
 
 const ROUTE_CONVERSATION = "/alix/conversation";
 const ROUTE_ACTIONS = "/alix/actions";
 const ANNULER = /^\/alix\/actions\/(a[0-9a-f]{12})\/annuler$/;
 
-export const relevantDAlix = (route) => route === "/alix/journal" || route === ROUTE_CONVERSATION || route === ROUTE_ACTIONS || ANNULER.test(route);
+export const relevantDAlix = (route) => route === "/alix/journal" || route === ROUTE_CONVERSATION || route === ROUTE_ACTIONS || ANNULER.test(route)
+  || relevantDuTraiter(route);
 const ADMIN_SEUL = "Réservé à l'administrateur de l'agence.";
 const SANS_REPONSE = "Alix ne répond pas. Réessayez dans un instant.";
 const COMPTE_NON_RELIE = "Ce compte n'est pas relié à Alix (réglage de MEGGA).";
@@ -63,12 +68,12 @@ const PAGE_MAX = 100;
 // `avant` (AVANT_PANNEAU, porte/src/index.js de megga-agents). `suite` repart telle quelle dans `avant`.
 const INSTANT = /^[0-9]{1,12}(\.[0-9]{1,17})?$/;
 // Le compte signé : sa forme (celle de SITE_COMPTES au noyau, sans « : »), la durée de la signature, la clé qui signe.
-const COMPTE_SIGNE = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+export const COMPTE_SIGNE = /^[a-z0-9][a-z0-9._-]{0,79}$/;
 export const SIGNATURE_S = 120;
 const CLE_PANNEAU_MIN = 32;
 
 /** La clé qui signe le compte, ou null : absente, trop courte, ou la clé du site (qui est aussi sur les sites publics). */
-function cleDuPanneau(env, cleDuSite) {
+export function cleDuPanneau(env, cleDuSite) {
   const cle = String(env.GESTION_PANNEAU_CLE || "");
   return cle.length >= CLE_PANNEAU_MIN && cle !== cleDuSite ? cle : null;
 }
@@ -84,6 +89,8 @@ export async function compteSigne(cle, compte, methode, texte) {
 export async function alixRoute(request, env, route, session, appeler = fetch, contexte = {}) {
   if (route === ROUTE_CONVERSATION) return conversation(request, env, session, appeler, contexte);
   if (route === ROUTE_ACTIONS || ANNULER.test(route)) return actionsRoute(request, env, route, session, contexte);
+  // « À traiter », au-dessus du fil (lot 3) : gestion/alix-traiter.mjs.
+  if (relevantDuTraiter(route)) return traiterRoute(request, env, route, session, appeler, contexte);
   if (request.method !== "GET") return json({ erreur: "Introuvable." }, 404);
   if (session.via === "alix" || session.role !== "admin") return json({ erreur: "Réservé à l'administrateur de l'agence." }, 403);
   const s = socle(env);
