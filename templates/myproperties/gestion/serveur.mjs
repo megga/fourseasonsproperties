@@ -63,7 +63,8 @@ import { completerAnglais, ecrireOrigine, TITRE_MAX } from "./traduction.mjs";
 import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { estUneRelecture } from "./notes.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
-import { allumes, moduleDe } from "./modules.mjs";
+import { allumes, indexAvecModules, moduleDe } from "./modules.mjs";
+import { FICHIERS_DU_PANNEAU, MODULE_PANNEAU, panneauOuvert } from "./alix-panneau.mjs";
 import { CLIENT } from "../site.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
@@ -163,6 +164,13 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
     });
   }
 
+  // Le module alix-panneau allumé ne s'ouvre qu'aux comptes de sa liste (gestion/alix-panneau.mjs) : pour les autres,
+  // sa route répond comme celle d'un module éteint, plus haut, sans prolonger la session.
+  if (chemin.startsWith(PREFIXE_API + "/") && moduleDe(chemin.slice(PREFIXE_API.length)) === MODULE_PANNEAU
+    && !(await panneauOuvert(env, config, session))) {
+    return json({ erreur: "Introuvable." }, 404);
+  }
+
   if (chemin.startsWith(PREFIXE_API + "/")) {
     const reponse = await api(request, env, config, session, github, attendre);
     // La relecture des notes, chaque seconde tant que l'écran est visible, ne prolonge pas la session (gestion/notes.mjs).
@@ -188,11 +196,46 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
   if (chemin === PREFIXE_GESTION) {
     return new Response(null, { status: 308, headers: { Location: PREFIXE_GESTION + "/" } });
   }
-  const page = pagePrivee(await env.ASSETS.fetch(request));
+  // Le panneau d'Alix fermé à ce compte, ou éteint : ses fichiers sont introuvables, et la page, gestion/client.json
+  // répondent comme le déploiement du module éteint (gestion/alix-panneau.mjs).
+  // La liste n'est lue que pour ces chemins, pas pour chaque script de app/.
+  const fermePanneau = (FICHIERS_DU_PANNEAU.includes(chemin) || (config.modules.has(MODULE_PANNEAU) && PAGES_DU_PANNEAU.includes(chemin)))
+    && !(await panneauOuvert(env, config, session));
+  if (fermePanneau && FICHIERS_DU_PANNEAU.includes(chemin)) {
+    return new Response("Introuvable", { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  const page = pagePrivee(fermePanneau ? await sansPanneau(request, env, config, chemin) : await env.ASSETS.fetch(request));
   // Les scripts et styles de app/ se gardent, mais le navigateur redemande s'ils ont changé (un 304 sans
   // corps sinon) : environ 250 Ko de moins à chaque ouverture (audit du 17.12.2026). Les pages, jamais.
   if (chemin.startsWith(PREFIXE_GESTION + "/app/")) page.headers.set("Cache-Control", "private, no-cache");
   return prolonger(page, session, config);
+}
+
+/** Ce que le module alix-panneau change dans le déploiement, hors de ses fichiers : la page et gestion/client.json. */
+const PAGES_DU_PANNEAU = [PREFIXE_GESTION + "/", PREFIXE_GESTION + "/index.html", PREFIXE_GESTION + "/client.json"];
+
+/** La réponse du déploiement telle que le module alix-panneau éteint la donnerait : la page HTML sans la ligne de
+ *  app/alix.js (indexAvecModules, comme scripts/site-config.mjs), gestion/client.json sans le module, écrit comme
+ *  site-config.mjs l'écrit. Sans les en-têtes conditionnels : un 304 rendrait la page gardée d'un compte de la liste. */
+async function sansPanneau(request, env, config, chemin) {
+  const entetes = new Headers(request.headers);
+  for (const e of ["If-None-Match", "If-Modified-Since"]) entetes.delete(e);
+  const reponse = await env.ASSETS.fetch(new Request(request, { headers: entetes }));
+  const html = (reponse.headers.get("Content-Type") || "").includes("text/html");
+  const client = chemin === PREFIXE_GESTION + "/client.json";
+  if (reponse.status !== 200 || (!html && !client)) return reponse;
+  let corps = await reponse.text();
+  if (html) corps = indexAvecModules(corps, [...config.modules].filter((m) => m !== MODULE_PANNEAU));
+  else {
+    try {
+      const lu = JSON.parse(corps);
+      if (Array.isArray(lu?.modules)) lu.modules = lu.modules.filter((m) => m !== MODULE_PANNEAU);
+      corps = JSON.stringify(lu, null, 2) + "\n";
+    } catch {}
+  }
+  const sortie = new Headers(reponse.headers);
+  for (const e of ["Content-Length", "ETag", "Last-Modified"]) sortie.delete(e);
+  return new Response(corps, { status: 200, headers: sortie });
 }
 
 /** Le cookie d'une session ouverte : valable DUREE_SESSION secondes (DUREE_SANS_FIN pour Greg). */
@@ -355,7 +398,9 @@ async function api(request, env, config, session, github, attendre) {
       // Les masquées aussi : la gestion les montre, pour les afficher de nouveau ou les supprimer.
       annonces: [...donnees.annonces.map(annoncePublique), ...(donnees.masquees || []).map((a) => ({ ...annoncePublique(a), masquee: true }))],
       // Le client et l'adresse de ses sites (site.mjs) : les liens « Voir sur le site » et les domaines de Réglages.
-      client: { nom: CLIENT.nom, sites: CLIENT.sites.map(({ localites, ...site }) => site), modules: [...config.modules] },
+      // alix-panneau seulement pour un compte de sa liste (gestion/alix-panneau.mjs) : l'ordre des autres ne bouge pas.
+      client: { nom: CLIENT.nom, sites: CLIENT.sites.map(({ localites, ...site }) => site),
+        modules: (await panneauOuvert(env, config, session)) ? [...config.modules] : [...config.modules].filter((m) => m !== MODULE_PANNEAU) },
     });
   }
 

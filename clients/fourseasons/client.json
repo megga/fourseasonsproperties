@@ -21,7 +21,7 @@
     "socle_client": "four-seasons-properties"
   },
   "mesure_audience": "G-ZJBTJJ21VY",
-  "modules": ["biens", "sites", "contacts", "match", "notes", "dictee", "fiche-pdf", "alix"],
+  "modules": ["biens", "sites", "contacts", "match", "notes", "dictee", "fiche-pdf", "alix", "alix-panneau"],
   "statique_herite": true,
   "sites": [
     {

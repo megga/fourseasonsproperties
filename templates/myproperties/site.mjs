@@ -34,7 +34,8 @@ export const CLIENT = {
     "notes",
     "dictee",
     "fiche-pdf",
-    "alix"
+    "alix",
+    "alix-panneau"
   ],
   "statique_herite": true,
   "sites": [

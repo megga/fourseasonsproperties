@@ -1,0 +1,151 @@
+/* Alix en panneau (module alix-panneau, plan du 18.12.2026, lot 1) : le bouton à étoile, le panneau, le fil et le champ.
+   Repris des classes ax-* de la maquette « Alix dans la gestion » (planches Main et iPhone). Chargé par app/alix.js,
+   seulement pour un compte de la liste : rien ne change pour les autres. Fermé, le panneau ne touche à rien de la
+   gestion, sauf la place du bouton dans la barre du haut au téléphone. */
+
+:root{--ax-fin:1px;--ax-bas:0px}
+@media (min-resolution:2dppx){:root{--ax-fin:.5px}}
+@media (min-resolution:3dppx){:root{--ax-fin:.34px}}
+.ax-cache{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* Le bouton d'Alix : en haut à droite de la gestion, toujours au même endroit. Ouvert, il est rempli nuit. */
+.ax-bouton{position:fixed;z-index:26;top:36px;right:64px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--trait);border-radius:99px;background:var(--blanc);color:var(--nuit);transition:background .3s ease-in-out,color .3s ease-in-out,border-color .3s ease-in-out}
+.ax-bouton:hover{background:var(--sable)}
+.ax-bouton svg{flex:none}
+.ax-bouton.ax-nonlu{background:var(--sable);border-color:var(--sable)}
+.ax-bouton[aria-expanded="true"]{background:var(--nuit);color:var(--blanc);border-color:var(--nuit)}
+
+/* Le panneau (ordinateur) : sa colonne s'ouvre de 0 à 400 px, collée au bord droit du plan blanc ; le contenu reste
+   accroché à son bord et vient en fondu. La gestion se resserre à côté (body.ax-ouvert), sans voile. */
+.ax-panneau{position:fixed;z-index:24;top:var(--e2);right:var(--e2);bottom:var(--e2);width:0;display:flex;justify-content:flex-end;overflow:hidden;visibility:hidden;border-radius:0 6px 6px 0;background:var(--blanc);transition:width .26s cubic-bezier(.4,0,.2,1),visibility 0s linear .26s}
+body.ax-ouvert .ax-panneau{width:400px;visibility:visible;transition:width .32s cubic-bezier(.22,.61,.36,1),visibility 0s linear 0s}
+.ax-pan-in{flex:none;width:400px;height:100%;display:flex;flex-direction:column;background:var(--blanc);box-shadow:inset var(--ax-fin) 0 0 var(--trait);opacity:0;transition:opacity .16s ease-out}
+body.ax-ouvert .ax-pan-in{opacity:1;transition:opacity .26s ease-out .04s}
+.ax-pan-tete{flex:none;height:80px}
+@media (min-width:1100px){
+  body.ax-actif .plan{transition:margin-right .26s cubic-bezier(.4,0,.2,1)}
+  body.ax-ouvert .plan{margin-right:416px;border-top-right-radius:0;border-bottom-right-radius:0;transition:margin-right .32s cubic-bezier(.22,.61,.36,1)}
+}
+
+/* Le fil : il part du bas et défile dans sa hauteur. */
+.ax-fil{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column-reverse;padding:0 24px;scrollbar-width:thin;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 20px);mask-image:linear-gradient(to bottom,transparent 0,#000 20px)}
+.ax-fil-in{display:flex;flex-direction:column;gap:var(--e2);padding:20px 0 8px}
+.ax-jour-l{display:flex;justify-content:center}
+.ax-jour{font-size:12px;color:var(--gris-texte);padding:8px 0 0}
+.ax-msg{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.ax-msg .ax-bulle{max-width:320px}
+.ax-msg.alix{align-self:stretch;align-items:flex-start}
+.ax-msg.greg{align-self:flex-end;align-items:flex-end}
+.ax-bulle{margin:0;padding:9px 14px;border-radius:18px;font-size:15px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
+/* Alix écrit sur le fond, sans cadre ; les messages de Greg gardent leur bulle. */
+.alix .ax-bulle{background:none;border:0;padding:2px 2px 0;border-radius:0}
+.greg .ax-bulle{background:var(--sable);border-bottom-right-radius:6px}
+.ax-meta-l{display:flex;align-items:center;gap:4px}
+.ax-meta-l[hidden]{display:none}
+.ax-meta{font-size:12px;line-height:1.3;color:var(--gris-texte);padding:0 6px}
+.ax-echec{font-size:12px;line-height:1.3;color:var(--rouge);margin-left:8px}
+.ax-fil-vide{margin:0;text-align:center;color:var(--gris-texte);padding:40px 0;font-size:15px}
+.ax-nouveau{animation:ax-arrive .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes ax-arrive{from{opacity:0;transform:translateY(8px)}}
+/* Pendant qu'Alix écrit, chaque nouveau mot apparaît en fondu, sur les trois derniers ; pas de point en fin de phrase. */
+.ax-mot-1{animation:ax-mot-1 .14s linear forwards}
+.ax-mot-2{animation:ax-mot-2 .14s linear forwards}
+.ax-mot-3{animation:ax-mot-3 .14s linear forwards}
+@keyframes ax-mot-1{from{opacity:0}to{opacity:.4}}
+@keyframes ax-mot-2{from{opacity:.4}to{opacity:.8}}
+@keyframes ax-mot-3{from{opacity:.8}to{opacity:1}}
+
+/* Alix écrit : trois points, aussi longtemps qu'il faut (20 à 60 s quand elle dormait). */
+.ax-ecrit{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 2px}
+.ax-ecrit i{width:6px;height:6px;border-radius:50%;background:var(--gris-texte);opacity:.35;animation:ax-point 1.2s ease-in-out infinite}
+.ax-ecrit i:nth-of-type(2){animation-delay:.15s}
+.ax-ecrit i:nth-of-type(3){animation-delay:.3s}
+@keyframes ax-point{30%{opacity:1;transform:translateY(-2px)}60%{opacity:.35;transform:none}}
+
+/* La saisie : le champ, le micro, Envoyer. */
+.ax-saisie{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 24px 24px}
+.ax-ligne{align-self:stretch;box-sizing:border-box;display:flex;align-items:center;gap:2px;height:48px;padding:0 4px 0 20px;border:var(--ax-fin) solid transparent;border-radius:24px;background:var(--sable);transition:background .2s,border-color .2s}
+/* Le champ actif : fond blanc et trait nuit très fin ; pas d'anneau. Un bouton du champ garde son seul anneau bleu. */
+.ax-ligne:has(.ax-champ:focus){background:var(--blanc);border-color:var(--nuit)}
+.ax-champ{flex:1;min-width:0;height:40px;border:0;padding:0;background:none;font-size:15px;color:var(--nuit)}
+.ax-champ:focus,.ax-champ:focus-visible{outline:none}
+.ax-champ::placeholder{color:var(--gris-texte)}
+.ax-champ[readonly]{color:var(--gris-texte)}
+.ax-rond{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:none;color:var(--nuit);transition:background .2s}
+.ax-rond:hover{background:rgba(12,24,54,.06)}
+.ax-rond[disabled]{opacity:.3;cursor:default;background:none}
+.ax-envoyer{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:var(--nuit);color:var(--blanc);transition:background .3s,opacity .2s}
+.ax-envoyer:hover{background:var(--nuit-clair)}
+.ax-envoyer[disabled]{opacity:.3;cursor:default;background:var(--nuit)}
+/* L'écoute de la dictée : la pastille de la gestion (notes.css, .n-micro-on). */
+.ax-ecoute{height:32px;flex:none;display:inline-flex;align-items:center;gap:6px;margin:0 4px;padding:0 10px 0 8px;border:0;border-radius:8px;background:var(--rouge-fond);color:var(--rouge);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+
+/* Le plan resserré par le panneau (ordinateur) : la forme de la gestion sur tablette (mobile.css), pour ce qui le demande
+   le plus. body.ax-serre reste posé le temps que le panneau se rabatte. */
+@media (min-width:1100px){
+  body.ax-serre .barre{padding:0 32px}
+  body.ax-serre .vue{padding:0 32px 80px}
+  body.ax-serre .filtres{display:none}
+  body.ax-serre .filtres-tel{display:flex;gap:var(--e1);flex-wrap:wrap}
+  body.ax-serre .ligne-compte{gap:var(--e2)}
+  body.ax-serre .onglets{gap:20px}
+  body.ax-serre .onglets button,body.ax-serre .compte,body.ax-serre .carte-titre{font-size:22px}
+  body.ax-serre .liste-tete{display:none}
+  body.ax-serre .liste-ligne{grid-template-columns:minmax(0,1fr) auto;gap:var(--e2);padding:12px 0}
+  body.ax-serre .liste-ligne .liste-prix,body.ax-serre .liste-ligne .liste-col-prix{display:none}
+  body.ax-serre .liste-bien{gap:14px}
+  body.ax-serre .liste-photo{width:84px;height:64px}
+  body.ax-serre .liste-titre{font-size:17px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  body.ax-serre .liste-bien .sous{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.ax-serre .liste-prix-tel{display:block;margin-top:4px;font-size:var(--t-15)}
+  body.ax-serre .liste-mdp-tel{display:block;margin-top:4px}
+  body.ax-serre .cartes{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--e4) var(--e3)}
+  body.ax-serre .carte.large{grid-column:auto}
+  body.ax-serre .f-tete,body.ax-serre .f-corps{grid-template-columns:minmax(0,1fr);gap:var(--e3)}
+  body.ax-serre .cote{position:static}
+  body.ax-serre .f-titre,body.ax-serre .f-prix{font-size:46px}
+  body.ax-serre .parametres{grid-template-columns:minmax(0,1fr);gap:var(--e3)}
+  body.ax-serre .menu-parametres{position:static;flex-direction:row;gap:var(--e3);overflow-x:auto;scrollbar-width:none}
+  body.ax-serre .menu-parametres button{white-space:nowrap;font-size:var(--t-15)}
+  body.ax-serre .param{grid-template-columns:minmax(0,1fr);gap:var(--e1);padding:var(--e1) 0}
+  body.ax-serre .liste-param .element:has(select){grid-template-columns:minmax(0,1fr) auto}
+  body.ax-serre .liste-param .element:has(select) .deroulant{grid-column:1 / -1;grid-row:2}
+}
+
+/* L'espace Notes a sa propre barre, « Nouvelle note » à droite : elle laisse la place du bouton. */
+body.ax-actif .n-barre{padding-right:104px}
+
+/* Au doigt (tablette et téléphone) : le bouton à 44 px, à droite de la recherche, qui lui laisse sa place. */
+@media (max-width:1099px){
+  .ax-bouton{top:calc(var(--e2) + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));width:44px;height:44px}
+  body.ax-actif .barre{padding-right:calc(max(16px,env(safe-area-inset-right,0px)) + 60px)}
+  .ax-panneau{top:0;right:0;bottom:var(--ax-bas);border-radius:0}
+  .ax-pan-tete{height:calc(76px + env(safe-area-inset-top,0px))}
+  .ax-ligne{height:52px;border-radius:26px;padding-left:18px}
+  .ax-champ{font-size:16px}
+  .ax-rond,.ax-envoyer{width:44px;height:44px}
+  .ax-ecoute{height:36px}
+}
+/* Tablette : le panneau à droite, la gestion resserrée à côté, comme sur ordinateur. */
+@media (min-width:768px) and (max-width:1099px){
+  body.ax-actif .plan{transition:margin-right .26s cubic-bezier(.4,0,.2,1)}
+  body.ax-ouvert .plan{margin-right:400px;transition:margin-right .32s cubic-bezier(.22,.61,.36,1)}
+}
+/* Téléphone : le panneau prend l'écran au-dessus de la barre du bas ; il arrive de la droite et s'y rabat, la gestion
+   recule d'un quart et ne se lit plus (inert, app/alix.js). */
+@media (max-width:767px){
+  .ax-panneau,body.ax-ouvert .ax-panneau{left:0;width:auto;transform:translateX(100%);transition:transform .32s cubic-bezier(.4,0,1,1),visibility 0s linear .32s}
+  body.ax-ouvert .ax-panneau{transform:none;box-shadow:-16px 0 40px rgba(12,24,54,.08);transition:transform .42s cubic-bezier(.32,.72,0,1),visibility 0s linear 0s}
+  .ax-pan-in,body.ax-ouvert .ax-pan-in{flex:1;width:auto;opacity:1;box-shadow:none;transition:none}
+  body.ax-actif .plan{transition:transform .32s cubic-bezier(.4,0,1,1),opacity .32s}
+  body.ax-ouvert .plan{transform:translateX(-25%);opacity:.6;transition:transform .42s cubic-bezier(.32,.72,0,1),opacity .42s}
+  .ax-fil{padding:0 16px;scrollbar-width:none}
+  .ax-saisie{padding:8px 16px 12px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .ax-bouton,.ax-panneau,body.ax-ouvert .ax-panneau,.ax-pan-in,body.ax-ouvert .ax-pan-in,body.ax-actif .plan,body.ax-ouvert .plan{transition:none}
+  body.ax-ouvert .plan{transform:none}
+  .ax-nouveau,.ax-mot-1,.ax-mot-2,.ax-mot-3{animation:none}
+  .ax-ecrit i{animation:none;opacity:.6}
+}
