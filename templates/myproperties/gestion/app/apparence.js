@@ -383,6 +383,8 @@ if (document.documentElement.classList.contains("arrivee") && !nvVue()) {
     if (nvVue()) return;
     // Une fenêtre ouverte avant l'annonce : on ne l'interrompt pas, l'annonce attend la prochaine arrivée.
     if (typeof S !== "undefined" && S.pret && !$("#voile").hidden) return;
+    // Réservée aux comptes admin (Julien, 18.12.2026) : un courtier ne la voit pas, sa clé reste libre.
+    if (typeof S !== "undefined" && S.pret && !REGLAGES.admin) return;
     const pret = typeof S !== "undefined" && S.pret && $("#vue")?.childElementCount && $("#voile").hidden && performance.now() - t0 > 600;
     if (pret) nvOuvrir(); else setTimeout(guetter, 120);
   };

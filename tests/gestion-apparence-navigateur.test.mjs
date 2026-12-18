@@ -278,7 +278,15 @@ try {
     await ctx.close();
   }
   {
-    const { page, ctx, erreurs } = await entrer(COURTIER, { width: 390, height: 844 }, "reduce", { vues: false });
+    // Réservée aux comptes admin (Julien, 18.12.2026).
+    const { page, ctx, erreurs } = await entrer(COURTIER, undefined, undefined, { vues: false });
+    await page.waitForTimeout(1500);
+    cas("nouveautés : un courtier ne la voit pas, et sa clé reste libre", await page.evaluate(() => !document.querySelector(".nv-voile, .nv-fen") && localStorage.getItem("fsp-nouveautes-vues") === null));
+    cas("nouveautés, courtier : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
+    await ctx.close();
+  }
+  {
+    const { page, ctx, erreurs } = await entrer(ADMIN, { width: 390, height: 844 }, "reduce", { vues: false });
     await page.waitForSelector(".nv-voile.ouvert", { timeout: 8000 });
     cas("nouveautés, téléphone : une feuille posée sur le bas", await page.evaluate(() => Math.round(document.querySelector(".nv-fen").getBoundingClientRect().bottom) === innerHeight));
     await page.click("[data-nv-essayer]");
