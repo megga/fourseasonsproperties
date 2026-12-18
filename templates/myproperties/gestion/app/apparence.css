@@ -302,3 +302,6 @@ html .nv-voile .fenetre.nv-fen{
 .plan{scrollbar-gutter:stable}
 /* Le menu Plus du téléphone : le nombre en petit, gris, à 4 px du libellé (planche 8), au lieu de « Notes0 ». */
 .ligne-plus sup{font-size:var(--t-11);color:var(--gris);margin-left:4px;align-self:flex-start;margin-top:17px;line-height:1}
+/* Le menu PDF de la fiche, en sombre : un filet au gris des lignes autour de lui, pour qu'il ne se colle pas au gris
+   d'une photo absente (#292b2f) ; l'ombre seule ne le détache pas sur un fond si proche. */
+html[data-mode="sombre"] .menu-pdf{box-shadow:0 0 0 1px var(--trait),0 20px 60px rgba(var(--ombre-rgb),.22)}
