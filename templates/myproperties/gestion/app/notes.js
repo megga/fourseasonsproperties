@@ -122,13 +122,11 @@
     return (n.liens || []).filter((l) => !l.detache_le).map((l) => ({ genre: l.genre, cible: l.cible, nom: nomDe(l.genre, l.cible, n) }));
   }
 
-  /* Le titre et les lignes : la première ligne du texte est le titre. */
-  // La note de la fiche d'un client (fiche_de, étape 2) s'intitule « Notes de la fiche » : tout son texte est le corps.
+  /* Le titre et les lignes : la première ligne du texte est le titre, pour toutes les notes. La note de la fiche d'un
+     client (fiche_de) aussi : Greg en change le titre comme dans Apple Notes (18.12.2026). */
   // decal : le rang, dans le texte, de la première ligne du corps (pour cocher une case).
-  const TITRE_FICHE = "Notes de la fiche";
   function decouper(n) {
     const lignes = lisible(n.texte, n).split("\n");
-    if (n.fiche_de) return { titre: TITRE_FICHE, lignes: String(n.texte || "").trim() ? lignes : [], brutes: String(n.texte || "").split("\n"), decal: 0, fiche: true };
     return { titre: (lignes[0] || "").trim(), lignes: lignes.slice(1), brutes: String(n.texte || "").split("\n"), decal: 1 };
   }
   const titreDe = (n) => decouper(n).titre || "Sans titre";
@@ -248,7 +246,6 @@
   /* L'écriture */
   let file = Promise.resolve();
   const composer = (ed) => {
-    if (ed.fiche) return versMarqueurs(ed.corps.replace(/\s+$/, ""), ed.jetons).trim();
     const titre = ed.titre.replace(/\s*\n\s*/g, " ").trim(), corps = ed.corps.replace(/\s+$/, "");
     // Le serveur rend le texte sans blanc autour : la comparaison avec ce qu'il a se fait de même.
     return versMarqueurs(titre ? titre + (corps.trim() ? "\n" + corps : "") : corps, ed.jetons).trim();
@@ -265,7 +262,7 @@
     const n = id === "neuve" ? { id: "neuve", texte: "", liens: [], ajouts: [], origine: "gestion", modifie_le: new Date().toISOString(), version: 0 } : note(id);
     if (!n) return;
     const d = decouper(n), corps = d.lignes.join("\n");
-    NOTES.ed = { id, version: n.version, base: n.texte || "", titre: d.titre, corps, fiche: !!d.fiche, jetons: jetonsDe(n.texte, n), conflit: null,
+    NOTES.ed = { id, version: n.version, base: n.texte || "", titre: d.titre, corps, jetons: jetonsDe(n.texte, n), conflit: null,
       // Une note neuve écrite sur l'espace filtré d'une fiche est liée à cette fiche.
       liens: id === "neuve" && NOTES.cible ? [{ genre: NOTES.cible.genre, cible: NOTES.cible.cible }] : null, cle: id === "neuve" ? "g" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random()) : "", brouillon: id === "neuve" ? n : null, champ: champ || "texte", lecture: false,
       // Une note neuve écrite dans le dossier d'un groupe entre dans ce groupe dès qu'elle existe.
@@ -427,7 +424,7 @@
     if (!n || n.supprimee_le) return;
     const ed = NOTES.ed && NOTES.ed.id === id ? NOTES.ed : null;
     if (ed) {
-      const l = ed.corps.split("\n"), k = i - (ed.fiche ? 0 : 1), m = (l[k] || "").match(CASE);
+      const l = ed.corps.split("\n"), k = i - 1, m = (l[k] || "").match(CASE);
       if (!m) return;
       l[k] = (m[1] && m[1].trim() ? "[] " : "[x] ") + l[k].slice(m[0].length);
       ed.corps = l.join("\n");
@@ -603,7 +600,7 @@
   const quandLong = (t) => { const d = new Date(t); return `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()} à ${heureDe(t)}`; };
   const quandAjout = (t) => (memeJour(new Date(t), new Date()) ? "Aujourd’hui à " : estHier(t) ? "Hier à " : jourMois(t) + " à ") + heureDe(t);
   const quandRappel = (t) => (memeJour(new Date(t), new Date()) ? "aujourd’hui à " : memeJour(new Date(t), new Date(jourMoins(-1))) ? "demain à " : "le " + jourMois(t) + " à ") + heureDe(t);
-  const titreL = (n) => (enEcriture(n) ? (NOTES.ed.fiche ? TITRE_FICHE : NOTES.ed.titre.trim() || "Sans titre") : titreDe(n));
+  const titreL = (n) => (enEcriture(n) ? (NOTES.ed.titre.trim() || "Sans titre") : titreDe(n));
   function apercu(n) {
     const src = enEcriture(n) ? NOTES.ed.corps : decouper(n).lignes.join("\n");
     return src.split("\n").map((l) => l.replace(CASE, "").trim()).filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 160);
@@ -647,7 +644,7 @@
   // Le corps : lu, ses cases se cochent d'un clic et un clic sur le texte l'ouvre à l'écriture ; écrit, un champ.
   function corpsHtml(n, ed, tel) {
     if (!ed.lecture) return `${dicteeVue(ed, tel)}<textarea class="${tel ? "n-page-texte" : "n-texte-champ"}" id="n-texte" aria-label="Contenu de la note" placeholder="${tel && ed.champ === "titre" ? "Écrire ici" : AIDE}"${dicteeEditeur(ed)}>${esc(ed.corps)}</textarea><div class="n-dictee-place">${dicteePlace(ed, tel)}</div>`;
-    const decal = ed.fiche ? 0 : 1, l = ed.corps.split("\n");
+    const decal = 1, l = ed.corps.split("\n");
     const lignes = ed.corps.trim() ? l.map((x, i) => ligneHtml(n.id, x, i + decal, tel, i)).join("") : '<div class="n-ligne vide">Écrire ici</div>';
     return `<div class="${tel ? "n-page-lecture" : "n-lecture"}" data-a="n-editer"><div class="${tel ? "n-page-lignes" : "n-lignes"}">${lignes}</div></div>`;
   }
@@ -729,7 +726,7 @@
     if (!ed) return "";
     return `${barreNote(n)}<div class="n-note-defile" id="n-note-defile"><div class="n-note-int">
       <div class="n-long">${esc(quandLong(ts(n.modifie_le)))}</div><div class="n-orig-place">${origHtml(n)}</div>
-      <input class="n-titre-in" id="n-titre" aria-label="Titre de la note" placeholder="Titre de la note" value="${esc(ed.titre)}" autocomplete="off"${ed.fiche ? " readonly" : ""}>
+      <input class="n-titre-in" id="n-titre" aria-label="Titre de la note" placeholder="Titre de la note" value="${esc(ed.titre)}" autocomplete="off">
       ${corpsHtml(n, ed, false)}<div class="n-conflit-place">${conflitHtml(ed)}</div><div class="n-puces-place">${pucesHtml(n)}</div></div></div>`;
   }
   // Les menus près de la note : le rappel, le calendrier, Plus d'options, Déplacer vers un groupe, les noms à lier ;
@@ -890,7 +887,7 @@
         <button type="button" class="n-btn-t n-avec-clavier fort" data-a="n-ok">OK</button></div>
       <div class="n-page-defile">
         <div class="n-long">${esc(quandLong(ts(n.modifie_le)))}</div><div class="n-orig-place">${origHtml(n)}</div>
-        <input class="n-page-titre" id="n-titre" aria-label="Titre de la note" placeholder="Titre de la note" value="${esc(ed.titre)}" autocomplete="off"${ed.fiche ? " readonly" : ""}>
+        <input class="n-page-titre" id="n-titre" aria-label="Titre de la note" placeholder="Titre de la note" value="${esc(ed.titre)}" autocomplete="off">
         <div class="n-dictee-puce">${dicteePuce(ed)}</div>
         ${corpsHtml(n, ed, true)}<div class="n-conflit-place">${conflitHtml(ed)}</div><div class="n-puces-place">${pucesHtml(n)}</div>
       </div>

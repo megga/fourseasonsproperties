@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.14.5",
+    date: "18 décembre 2026",
+    changements: [
+      ["Amélioration", "La note de la fiche d’un client se nomme comme les autres notes : sa première ligne est son titre, et ce titre se change dans Notes. Elle ne s’appelle plus toujours « Notes de la fiche »."],
+    ],
+  },
+  {
     numero: "V2.14.4",
     date: "18 décembre 2026",
     changements: [
