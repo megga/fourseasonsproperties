@@ -52,7 +52,7 @@ const MOI = { role: "", via: "" };
 let MODULES = null;
 const SCRIPTS_CHARGES = { sites: () => typeof vueAcces === "function", match: () => typeof vueMatch === "function", notes: () => typeof window.vueNotes === "function",
   dictee: () => !!window.Dictee, "fiche-pdf": () => typeof window.vueFiches === "function", alix: () => typeof vueParametres === "function",
-  "alix-panneau": () => !!window.AlixPanneau };
+  "alix-panneau": () => !!window.AlixPanneau, apparence: () => !!window.Apparence };
 const allume = (m) => (MODULES ? MODULES.has(m) : SCRIPTS_CHARGES[m] ? SCRIPTS_CHARGES[m]() : true);
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).

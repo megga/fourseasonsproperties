@@ -14,6 +14,9 @@ const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const INDEX = path.join(SITE, "gestion", "index.html");
+// index.html tel que la gestion le sert à Four Seasons : sans les lignes de l'Apparence, module coupé (gestion/modules.mjs).
+const indexServi = () => ['<link rel="stylesheet" href="app/apparence.css">', '<script src="app/apparence-tete.js"></script>', '<script src="app/apparence.js"></script>']
+  .reduce((t, l) => t.replace(l + "\n", ""), fs.readFileSync(INDEX, "utf8"));
 const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
 const { CLE_COMPTES, comptesDuPanneau } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
@@ -123,7 +126,7 @@ for (const [methode, chemin, corps] of REQUETES) {
 cas("le compte de Greg ne voit rien : statut, corps et Set-Cookie identiques, module éteint ou allumé hors liste", tout);
 const greg = { index: await appel("GET", "/gestion/"), donnees: await appel("GET", "/api/gestion/donnees") };
 cas("…index.html sans la ligne du script, le reste tel quel",
-  greg.index.status === 200 && !greg.index.corps.includes(SCRIPT) && greg.index.corps === fs.readFileSync(INDEX, "utf8").replace(SCRIPT + "\n", ""));
+  greg.index.status === 200 && !greg.index.corps.includes(SCRIPT) && greg.index.corps === indexServi().replace(SCRIPT + "\n", ""));
 cas("…/donnees : les modules dans l'ordre d'avant, sans alix-panneau", JSON.stringify(modulesDe(greg.donnees)) === JSON.stringify(MODULES_ETEINTS));
 const routeGreg = await appel("POST", "/api/gestion/alix/conversation", { corps: JSON.stringify({ texte: "Bonjour" }) });
 cas("…la route : 404 « Introuvable. », sans Set-Cookie", routeGreg.status === 404 && JSON.parse(routeGreg.corps).erreur === "Introuvable." && !routeGreg.cookie);
@@ -170,7 +173,7 @@ const julien = {
   route: await appel("GET", "/api/gestion/alix/conversation", { courtier: JULIEN }),
 };
 cas("le compte de la liste voit le module : /donnees le porte", JSON.stringify(modulesDe(julien.donnees)) === JSON.stringify(MODULES_ALLUMES));
-cas("…index.html porte la ligne du script", julien.index.corps.includes(SCRIPT) && julien.index.corps === fs.readFileSync(INDEX, "utf8"));
+cas("…index.html porte la ligne du script", julien.index.corps.includes(SCRIPT) && julien.index.corps === indexServi());
 cas("…app/alix.js et app/alix.css : 200", julien.js.status === 200 && julien.js.corps === ALIX_JS && julien.css.status === 200);
 cas("…gestion/client.json porte le module", JSON.parse(julien.client.corps).modules.includes("alix-panneau"));
 cas("…la route passe la garde (503 sans socle réglé, pas 404)", julien.route.status === 503, `statut ${julien.route.status}`);
