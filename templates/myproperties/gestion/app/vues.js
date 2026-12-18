@@ -18,7 +18,7 @@ function rendreNav() {
     ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" data-a="aller-statut" data-v="${k}"${cur(onglet && S.statut === k)}><span class="barre-active"></span>${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
     ${allume("contacts") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="recherches"><span class="barre-active"></span>Contacts</button>
     ${CARNETS.map(([k, nom, l]) => `<button type="button" class="sous" data-a="aller" data-v="${k}"${cur(v === k)}><span class="barre-active"></span>${nom}<sup class="num">${l.length}</sup></button>`).join("")}` : ""}
-    ${allume("match") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="match"${cur(v === "match")}><span class="barre-active"></span>Match${nbNouvellesMatch() ? `<sup class="num m-compte">${nbNouvellesMatch()}</sup>` : ""}</button>` : ""}
+    ${allume("match") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="match"${cur(v === "match")}><span class="barre-active"></span>Match${nbATraiterMatch() ? `<sup class="num m-compte">${nbATraiterMatch()}</sup>` : ""}</button>` : ""}
     ${allume("notes") ? navNotes(cur(v === "notes")) : ""}
     ${allume("fiche-pdf") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="fiches"${cur(v === "fiches")}><span class="barre-active"></span>Fiches PDF</button>` : ""}
     ${allume("alix") ? `<div class="nav-tete">Alix</div>

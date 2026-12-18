@@ -919,6 +919,19 @@ try {
     RECHERCHES.splice(0, RECHERCHES.length, ...garde); S.contacts.filtre = f; S.contacts.tri = "recent";
     return ordre.every((o) => o === "Bruno,Albert");
   }));
+  // Le nombre du menu Match : les biens encore à traiter, comme la liste, vus ou non (Julien, 18.12.2026 : 1 dans le
+  // menu pour 13 biens dans la liste). Un bien cherché par deux clients compte une fois ; un bien validé ne compte plus.
+  cas("Match : le menu compte les biens à traiter, comme la liste", await page.evaluate(() => {
+    const garde = [...RECHERCHES], gardeM = [...MATCH], [b1, b2, b3] = BIENS.map((b) => b.slug);
+    RECHERCHES.splice(0, RECHERCHES.length, { id: "a", nom: "Albert", cree: "2026-12-09", statut: "active", lieux: [], envois: [] },
+      { id: "b", nom: "Bruno", cree: "2026-12-01", statut: "active", lieux: [], envois: [{ id: 1, slug: b3, envoye: "2026-12-10" }] });
+    MATCH.splice(0, MATCH.length, { recherche: "a", slug: b1, vue: "2026-12-11" }, { recherche: "b", slug: b1, vue: null },
+      { recherche: "a", slug: b2, vue: "2026-12-11" }, { recherche: "b", slug: b3, vue: null });
+    rendreNav();
+    const menu = document.querySelector('#nav [data-v="match"] .m-compte')?.textContent, liste = biensMatch().aFaire.length;
+    RECHERCHES.splice(0, RECHERCHES.length, ...garde); MATCH.splice(0, MATCH.length, ...gardeM); rendreNav();
+    return menu === "2" && liste === 2;
+  }));
 
   // Un onglet ou « Plus de critères » n'est pas une saisie : aucun brouillon.
   await page.click('[data-a="recherche-form"]');

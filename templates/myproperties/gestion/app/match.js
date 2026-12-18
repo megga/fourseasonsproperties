@@ -21,7 +21,9 @@ function pairesMatch() {
   const par = new Map(RECHERCHES.map((r) => [r.id, r]));
   return MATCH.filter((p) => { p.r = par.get(p.recherche); return p.r && CHERCHE_ENCORE.includes(p.r.statut) && bienDe(p.slug); });
 }
-const nbNouvellesMatch = () => pairesMatch().filter(nouvelle).length;
+// Le nombre du menu : les biens qui ont encore un client à valider ou à écarter, comme la liste (Julien, 18.12.2026).
+// Le point bleu, lui, dit ce qui est nouveau.
+const nbATraiterMatch = () => new Set(pairesMatch().filter(aTraiter).map((p) => p.slug)).size;
 
 // Les biens, dans l'ordre des paires (la plus récente d'abord) : à traiter, puis traités (au moins un client validé),
 // et le bien montré à droite.
