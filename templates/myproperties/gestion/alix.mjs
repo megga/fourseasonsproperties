@@ -29,6 +29,10 @@ const CORPS_MAX = 64 * 1024;
 const REPONSE_MAX = 20000;
 const PAGE_MAX = 100;
 
+// Un instant du fil, en secondes, à décimales comme time.time() au noyau : la même forme que la porte accepte pour
+// `avant` (AVANT_PANNEAU, porte/src/index.js de megga-agents). `suite` repart telle quelle dans `avant`.
+const INSTANT = /^[0-9]{1,12}(\.[0-9]{1,17})?$/;
+
 export async function alixRoute(request, env, route, session, appeler = fetch) {
   if (route === ROUTE_CONVERSATION) return conversation(request, env, session, appeler);
   if (request.method !== "GET") return json({ erreur: "Introuvable." }, 404);
@@ -98,7 +102,7 @@ async function conversation(request, env, session, appeler) {
     corps = { compte: session.courtier, texte };
   }
   const avant = new URL(request.url).searchParams.get("avant") || "";
-  const parametres = new URLSearchParams({ compte: session.courtier, ...(/^\d{1,20}$/.test(avant) ? { avant } : {}) });
+  const parametres = new URLSearchParams({ compte: session.courtier, ...(INSTANT.test(avant) ? { avant } : {}) });
 
   let r;
   // Pas de délai plus court que celui de la porte (90 s) : un tour coupé ici pourrait avoir eu lieu, et un second
@@ -137,6 +141,6 @@ async function conversation(request, env, session, appeler) {
     .slice(-PAGE_MAX)
     .map((m) => ({ id: ident(m.id), de: m.de, texte: borne(m.texte, REPONSE_MAX), quand: date(m.quand) }));
   const suite = typeof j.suite === "number" && Number.isFinite(j.suite) ? j.suite
-    : typeof j.suite === "string" && /^\d{1,20}$/.test(j.suite) ? j.suite : null;
+    : typeof j.suite === "string" && INSTANT.test(j.suite) ? j.suite : null;
   return json({ messages, suite });
 }

@@ -142,6 +142,19 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
   const r2 = await alixRoute(lit("?avant=hier"), ENV, ROUTE, ADMIN, p2);
   cas("…avant numérique seulement ; suite non numérique : null",
     p2.appels[0].url === `${PORTE}?compte=gregory-lyonnet` && (await r2.json()).suite === null);
+  // Le noyau rend `suite` en secondes à décimales (time.time()) : elle repart telle quelle dans `avant` (relecture du lot 1).
+  const p4 = porte(200, { messages: [], suite: 1797579000.1234567 });
+  const r4 = await alixRoute(lit(), ENV, ROUTE, ADMIN, p4);
+  const suite4 = (await r4.json()).suite;
+  const p5 = porte(200, { messages: [], suite: null });
+  await alixRoute(lit(`?avant=${suite4}`), ENV, ROUTE, ADMIN, p5);
+  cas("…une suite à décimales est gardée et repart dans avant", suite4 === 1797579000.1234567
+    && p5.appels[0].url === `${PORTE}?compte=gregory-lyonnet&avant=1797579000.1234567`);
+  const p6 = porte(200, { messages: [], suite: "1797579000.5" });
+  await alixRoute(lit("?avant=1.2.3"), ENV, ROUTE, ADMIN, p6);
+  cas("…suite à décimales en texte gardée ; avant mal formé écarté",
+    (await (await alixRoute(lit(), ENV, ROUTE, ADMIN, porte(200, { messages: [], suite: "1797579000.5" }))).json()).suite === "1797579000.5"
+    && p6.appels[0].url === `${PORTE}?compte=gregory-lyonnet`);
   const r3 = await alixRoute(lit(), ENV, ROUTE, ADMIN, porte(200, { messages: "rien" }));
   cas("…messages illisibles : 502", r3.status === 502);
 }

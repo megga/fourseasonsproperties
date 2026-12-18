@@ -386,7 +386,8 @@
     });
     majDictee();
   }
-  const joindre = (...p) => p.map((x) => String(x || "").trim()).filter(Boolean).join(" ");
+  // Une dictée longue est coupée à 4 000 caractères, comme la frappe (maxlength) et la route (gestion/alix.mjs).
+  const joindre = (...p) => [...p.map((x) => String(x || "").trim()).filter(Boolean).join(" ")].slice(0, 4000).join("");
   let tMinuteur = 0;
   function majDictee() {
     const e = moteur.etat;
