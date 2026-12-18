@@ -110,7 +110,9 @@ const env = {
       if (p.endsWith("/")) p += "index.html";
       const f = path.join(SITE, p);
       if (!f.startsWith(SITE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return new Response("absent", { status: 404 });
-      return new Response(fs.readFileSync(f), { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream" } });
+      // index.html tel que le déploiement l'écrit pour Four Seasons (scripts/site-config.mjs) : sans les modules qu'elle n'a pas.
+      const corps = p === "/gestion/index.html" ? indexAvecModules(fs.readFileSync(f, "utf8"), lireClient("fourseasons").modules) : fs.readFileSync(f);
+      return new Response(corps, { headers: { "content-type": TYPES[path.extname(f)] || "application/octet-stream" } });
     },
   },
 };

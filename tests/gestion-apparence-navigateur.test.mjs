@@ -3,7 +3,8 @@
 // Seasons) puis allumé. Deux comptes d'essai : un admin et un courtier (adresses en .test).
 //
 // Coupé : Réglages et le menu Plus restent ceux d'avant. Allumé : Réglages s'ouvre pour tous, un courtier n'y voit que
-// l'Apparence ; Sombre pose data-mode et survit au rechargement ; la couleur change --accent.
+// l'Apparence ; Sombre pose data-mode et survit au rechargement ; la couleur change --accent. Les nouveautés : à la première
+// arrivée depuis la connexion, une fois par appareil, en clair ; « Essayer » ouvre Réglages sur l'Apparence. Coupé, rien.
 //
 // Usage : node tests/gestion-apparence-navigateur.test.mjs   (il faut Chromium : npx playwright install chromium)
 
@@ -87,12 +88,13 @@ function cas(nom, ok, detail = "") {
 }
 
 const navigateur = await chromium.launch();
-async function entrer(email, viewport = { width: 1440, height: 900 }, mouvements = "reduce") {
-  const ctx = await navigateur.newContext({ viewport, reducedMotion: mouvements });
+// `vues` : les nouveautés déjà vues sur l'appareil (la clé posée d'avance), pour les cas qui ne les concernent pas.
+async function entrer(email, viewport = { width: 1440, height: 900 }, mouvements = "reduce", { vues = true, couleurs = "light" } = {}) {
+  const ctx = await navigateur.newContext({ viewport, reducedMotion: mouvements, colorScheme: couleurs });
   const page = await ctx.newPage();
   const erreurs = [];
   page.on("pageerror", (e) => erreurs.push(e.message));
-  await page.addInitScript(() => { try { localStorage.setItem("fsp-nouveautes-vues", "1"); } catch {} });
+  if (vues) await page.addInitScript(() => { try { localStorage.setItem("fsp-nouveautes-vues", "1"); } catch {} });
   await page.goto(ADRESSE + "/gestion/connexion");
   await page.fill('input[name="email"]', email);
   await page.fill('input[name="pass"]', MDP);
@@ -117,6 +119,13 @@ try {
     cas("coupé, admin : les Paramètres d'avant (bascules en petit, aucune grille repensée)", await page.evaluate(() => !document.querySelector(".parametres.pa, .pa-ligne, .pa-bloc")
       && document.querySelectorAll(".parametres .param").length > 0 && !!document.querySelector('.choix-groupe.petit [data-a="param"][data-k="vocal"]')));
     cas("coupé, admin : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
+    await ctx.close();
+  }
+  {
+    const { page, ctx, erreurs } = await entrer(ADMIN, undefined, undefined, { vues: false });
+    await page.waitForTimeout(1500);
+    cas("coupé : aucune annonce des nouveautés à la première connexion", await page.evaluate(() => !document.querySelector(".nv-voile, .nv-fen") && localStorage.getItem("fsp-nouveautes-vues") === null));
+    cas("coupé : aucune erreur dans la page (première connexion)", !erreurs.length, erreurs.join(" | "));
     await ctx.close();
   }
   {
@@ -231,6 +240,43 @@ try {
     cas("sur Non, les trois blocs des partenaires se grisent", await page.locator('.pa-bloc[aria-disabled="true"][inert]').count() === 3);
     await page.click('.pa-seg [data-k="partenaires"][data-v="oui"]');
     cas("repensé : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
+    await ctx.close();
+  }
+  {
+    // Les nouveautés (planches 34 et 35) : première connexion sur un appareil en sombre.
+    const { page, ctx, erreurs } = await entrer(ADMIN, { width: 1440, height: 900 }, "reduce", { vues: false, couleurs: "dark" });
+    await page.waitForSelector(".nv-voile.ouvert", { timeout: 8000 });
+    cas("nouveautés : l'annonce s'ouvre à la première connexion, modale", await page.evaluate(() => { const f = document.querySelector(".nv-fen");
+      return f.getAttribute("role") === "dialog" && f.getAttribute("aria-modal") === "true" && f.contains(document.activeElement) && document.querySelector(".app").inert
+        && localStorage.getItem("fsp-nouveautes-vues") === "1"; }));
+    cas("nouveautés : en clair sur un appareil en sombre", await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches && !document.documentElement.dataset.mode
+      && getComputedStyle(document.querySelector(".nv-fen")).backgroundColor === "rgb(255, 255, 255)"));
+    cas("nouveautés : un seul bouton Essayer, Fermer, trois petites cases sans bouton", await page.evaluate(() => [...document.querySelectorAll(".nv-fen button")].map((b) => b.textContent).join("|") === "Fermer|Essayer"
+      && document.querySelectorAll(".nv-case:not(.nv-grand)").length === 3 && !document.querySelector(".nv-case:not(.nv-grand) button, .nv-case:not(.nv-grand) a")));
+    cas("nouveautés : ni « Nouveau » ni étincelle", await page.evaluate(() => !/\bNouveau\b/.test(document.body.innerText.replace(/Nouveautés/g, "")) && !document.querySelector(".nv-marque")));
+    cas("nouveautés : l'aperçu est la gestion, en sombre, sans script", await page.evaluate(() => { const f = document.querySelector(".nv-apercu iframe");
+      return f.getAttribute("sandbox") === "allow-same-origin" && f.contentDocument.documentElement.dataset.mode === "sombre" && !!f.contentDocument.querySelector(".app .rail"); }));
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".nv-voile"));
+    cas("nouveautés : Échap la ferme et rend la page", await page.evaluate(() => !document.querySelector(".app").inert && document.querySelector("#voile").hidden));
+    await page.evaluate(() => sessionStorage.setItem("fsp-arrivee", "1"));
+    await page.reload();
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.documentElement.classList.contains("arrivee"));
+    await page.waitForTimeout(1500);
+    cas("nouveautés : pas à la deuxième connexion", await page.evaluate(() => !document.querySelector(".nv-voile")));
+    cas("nouveautés : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
+    await ctx.close();
+  }
+  {
+    const { page, ctx, erreurs } = await entrer(COURTIER, { width: 390, height: 844 }, "reduce", { vues: false });
+    await page.waitForSelector(".nv-voile.ouvert", { timeout: 8000 });
+    cas("nouveautés, téléphone : une feuille posée sur le bas", await page.evaluate(() => Math.round(document.querySelector(".nv-fen").getBoundingClientRect().bottom) === innerHeight));
+    await page.click("[data-nv-essayer]");
+    await page.waitForSelector("#voile .r-fen");
+    cas("nouveautés : Essayer ferme l'annonce et ouvre Réglages sur l'Apparence", await page.evaluate(() => !document.querySelector(".nv-voile") && !!document.querySelector('#voile .r-fen [data-a="r-mode"]')));
+    await page.waitForFunction(() => document.documentElement.dataset.mode === "sombre", null, { timeout: 4000 }).catch(() => {});
+    cas("…puis passe en sombre, le focus sur Sombre", await page.evaluate(() => document.documentElement.dataset.mode === "sombre" && document.activeElement.dataset.v === "sombre"));
+    cas("nouveautés, téléphone : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
     await ctx.close();
   }
   {

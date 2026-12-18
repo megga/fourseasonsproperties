@@ -281,3 +281,104 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); A["pa-souvenir-ok"](); }
   else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); paSaisie = false; rendreGarder(); $('[data-a="pa-souvenir"]')?.focus(); }
 }, true);
+
+/* ─── Les nouveautés à la reconnexion (planches 34 et 35). À l'arrivée depuis la page de connexion (html.arrivee, posée
+   par index.html), une fois par appareil (« fsp-nouveautes-vues »). Un bento en clair ; « Essayer » ferme l'annonce, ouvre
+   Réglages sur l'Apparence, puis lance la vague vers Sombre si on n'y est pas déjà. Fermer, Échap ou le fond la ferment. ─── */
+const NV_CLE = "fsp-nouveautes-vues";
+const NV_CHEVRON = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5l5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let nvEtat = null;
+const nvVue = () => { try { return !!localStorage.getItem(NV_CLE); } catch (e) { return true; } };
+function nvMarquer() { try { localStorage.setItem(NV_CLE, "1"); } catch (e) {} }
+// L'aperçu : une copie inerte de la gestion telle qu'elle vient de s'ouvrir, dans un cadre de 1280 px (la mise en page
+// d'ordinateur, même sur téléphone), en sombre, sans script (sandbox), mise à l'échelle de sa case.
+function nvApercu(boite, pret) {
+  const app = document.querySelector(".app");
+  const feuilles = [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => `<link rel="stylesheet" href="${esc(l.href)}">`).join("");
+  const copie = app.cloneNode(true);
+  copie.querySelectorAll("img").forEach((i) => { i.loading = "eager"; });
+  const f = document.createElement("iframe");
+  f.setAttribute("sandbox", "allow-same-origin");
+  f.setAttribute("aria-hidden", "true");
+  f.tabIndex = -1;
+  f.srcdoc = `<!DOCTYPE html><html lang="fr" data-mode="sombre" data-teinte="${esc(apChoix().teinte)}"><head><meta charset="utf-8"><base href="${esc(location.href)}">${feuilles}</head><body>${copie.outerHTML}</body></html>`;
+  let fait = false;
+  const fin = () => { if (!fait) { fait = true; pret(); } };
+  f.addEventListener("load", fin, { once: true });
+  setTimeout(fin, 1500);
+  boite.appendChild(f);
+  const mesurer = () => { const k = boite.clientWidth / 1280; if (!k) return; f.style.transform = `scale(${k})`; f.style.height = Math.ceil(boite.clientHeight / k) + "px"; };
+  mesurer();
+  if (window.ResizeObserver) new ResizeObserver(mesurer).observe(boite);
+}
+function nvOuvrir() {
+  nvMarquer();
+  const v = document.createElement("div");
+  v.className = "voile nv-voile attente";
+  v.innerHTML = `<div class="fenetre nv-fen" role="dialog" aria-modal="true" aria-labelledby="nv-titre" tabindex="-1">
+    <div class="nv-tete"><h2 id="nv-titre">Nouveautés</h2><span class="nv-version num">V2.15.0</span><button type="button" class="nv-fermer" data-nv-fermer="1">Fermer</button></div>
+    <div class="nv-grille">
+      <section class="nv-case nv-grand"><div class="nv-apercu"></div><div class="nv-pied"><div><h3>Mode sombre</h3><p>Graphite</p></div><button type="button" class="btn" data-nv-essayer="1">Essayer</button></div></section>
+      <section class="nv-case nv-couleurs"><div class="nv-visuel"><div class="nv-pastilles">${AP_TEINTES.map(([k, l]) => `<span class="pastille-${k}" role="img" aria-label="${l}"></span>`).join("")}</div></div><div><h3>Cinq couleurs</h3></div></section>
+      <section class="nv-case"><div class="nv-visuel"><div class="nv-sites">${["Genève", "Dubaï", "Marbella"].map((s) => `<span>${s}${NV_CHEVRON}</span>`).join("")}</div></div><div><h3>Réglages</h3><p>Un site par ligne</p></div></section>
+      <section class="nv-case"><div class="nv-visuel"><div class="nv-blocs"><span>Ses vocaux</span><span>Ses messages</span><span>Ce qu’elle a retenu</span></div></div><div><h3>Paramètres d’Alix</h3><p>Rangés par bloc</p></div></section>
+    </div></div>`;
+  document.body.appendChild(v);
+  const fen = v.firstElementChild, app = document.querySelector(".app");
+  const e = (nvEtat = { v, fen, retour: document.activeElement, minuteur: null });
+  v.addEventListener("click", (x) => {
+    if (x.target === v || x.target.closest("[data-nv-fermer]")) nvFermer(false);
+    else if (x.target.closest("[data-nv-essayer]")) nvFermer(true);
+  });
+  // La fenêtre ne paraît qu'une fois l'aperçu prêt : rien ne s'y dessine sous les yeux.
+  nvApercu(v.querySelector(".nv-apercu"), () => {
+    if (nvEtat !== e) return;
+    v.classList.remove("attente");
+    if (app) app.inert = true;
+    fen.focus({ preventScroll: true });
+    void v.offsetWidth;
+    v.classList.add("ouvert");
+  });
+}
+function nvFermer(essayer) {
+  const e = nvEtat;
+  if (!e || e.ferme) return;
+  e.ferme = true;
+  const app = document.querySelector(".app");
+  if (app) app.inert = false;
+  e.v.classList.remove("ouvert");
+  const suite = () => {
+    clearTimeout(e.minuteur);
+    e.v.remove();
+    if (nvEtat === e) nvEtat = null;
+    if (!essayer) { if (e.retour && e.retour.isConnected && e.retour !== document.body) e.retour.focus({ preventScroll: true }); return; }
+    fenetreReglages();
+    const s = $('#voile [data-a="r-mode"][data-v="sombre"]');
+    s?.focus({ preventScroll: true });
+    if (s && !apSombreDe(apChoix().mode)) setTimeout(() => { if (s.isConnected && !apSombreDe(apChoix().mode)) apMode("sombre", s); }, apReduit() ? 0 : 220);
+  };
+  // La sortie dure 180 ms (240 ms pour la feuille du téléphone) ; encore invisible, l'annonce part tout de suite.
+  if (e.v.classList.contains("attente")) return suite();
+  e.minuteur = setTimeout(suite, matchMedia("(max-width:640px)").matches ? 250 : 190);
+}
+// Échap ferme ; Tab tourne entre Fermer et Essayer, sans passer derrière.
+document.addEventListener("keydown", (x) => {
+  if (!nvEtat || nvEtat.ferme || nvEtat.v.classList.contains("attente")) return;
+  if (x.key === "Escape") { x.preventDefault(); x.stopPropagation(); nvFermer(false); return; }
+  if (x.key === "Tab") {
+    const l = [...nvEtat.fen.querySelectorAll("button")];
+    const i = l.indexOf(document.activeElement), n = l.length;
+    x.preventDefault();
+    l[i < 0 ? (x.shiftKey ? n - 1 : 0) : (i + (x.shiftKey ? -1 : 1) + n) % n].focus();
+  }
+}, true);
+// À l'arrivée : une fois la gestion rendue, son entrée finie (500 ms) et aucune autre fenêtre ouverte.
+if (document.documentElement.classList.contains("arrivee") && !nvVue()) {
+  const t0 = performance.now();
+  const guetter = () => {
+    if (nvVue()) return;
+    const pret = typeof S !== "undefined" && S.pret && $("#vue")?.childElementCount && $("#voile").hidden && performance.now() - t0 > 600;
+    if (pret) nvOuvrir(); else setTimeout(guetter, 120);
+  };
+  guetter();
+}
