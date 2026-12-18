@@ -159,6 +159,10 @@ const API = (() => {
     reglagesAlix: () => appeler("GET", "/alix/reglages"),
     reglerAlix: (changes) => appeler("PUT", "/alix/reglages", changes),
     journalAlix: (jours) => appeler("GET", "/alix/journal?jours=" + encodeURIComponent(jours || 1)),
+    // Le panneau d'Alix (module alix-panneau, app/alix.js) : le fil, page par page en remontant, et un message à Alix.
+    // Un message ne repart jamais tout seul : le tour a pu passer, un second ferait un message en double.
+    conversationAlix: (avant) => appeler("GET", "/alix/conversation" + (avant != null ? "?avant=" + encodeURIComponent(avant) : ""), null, null, false, true),
+    ecrireAlix: (texte) => appeler("POST", "/alix/conversation", { texte }, null, false, true),
     // Les accès nominatifs aux sites (gestion/personnes.mjs).
     personnes: () => appeler("GET", "/personnes"),
     creerPersonne: (corps) => appeler("POST", "/personnes", corps),

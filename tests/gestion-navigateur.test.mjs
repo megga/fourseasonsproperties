@@ -36,6 +36,7 @@ let socleEnPanne = false;
 // Le journal d'Alix (gestion/alix.mjs) : la porte rend d'abord les statuts de `refus` (503 : Alix endormie, 401 : la clé
 // refusée), puis le journal, après `attente` ms.
 const journalAlix = { attente: 0, refus: [], appels: 0 };
+const conversationAlix = { attente: 600, panne: false, recus: [], reponse: "Vous avez 3 biens à Cologny, dont 2 villas et 1 appartement." };
 {
   const vrai = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -46,6 +47,18 @@ const journalAlix = { attente: 0, refus: [], appels: 0 };
       if (statut) return Response.json({ erreur: "refus" }, { status: statut });
       await new Promise((ok) => setTimeout(ok, journalAlix.attente));
       return Response.json({ periode: "", total: 1, personnes: [{ personne: "+41790000031", nom: "Marion", role: "visiteur", dernier: 1794860000, messages: 2, extraits: [] }] });
+    }
+    // Le panneau d'Alix (gestion/alix.mjs, module alix-panneau) : un historique de deux messages, puis une réponse ;
+    // `panne` rend 503 (Alix ne répond pas).
+    if (new URL(String(url)).pathname.endsWith("/conversation")) {
+      if ((init?.method || "GET") === "GET") {
+        const hier = Math.floor(Date.now() / 1000) - 86400;
+        return Response.json({ messages: [{ id: 1, de: "greg", texte: "Bonjour Alix", quand: hier }, { id: 2, de: "alix", texte: "Bonjour, je suis là.", quand: hier + 60 }], suite: null });
+      }
+      conversationAlix.recus.push(JSON.parse(init.body));
+      await new Promise((ok) => setTimeout(ok, conversationAlix.attente));
+      if (conversationAlix.panne) return Response.json({ erreur: "endormie" }, { status: 503 });
+      return Response.json({ reponse: conversationAlix.reponse, id: 3, quand: Math.floor(Date.now() / 1000) });
     }
     pdfsComposes.push(Object.fromEntries(new URL(String(url)).searchParams));
     if (socleEnPanne) return new Response("boum", { status: 502 });
@@ -1909,6 +1922,110 @@ try {
   } finally {
     courant = { worker, env };
     fs.rmSync(copie, { recursive: true, force: true });
+  }
+
+  // Alix en panneau (plan du 18.12.2026, lot 1) : le compte connecté entre dans la liste rangée dans R2 ; le bouton,
+  // le panneau, l'envoi, la réponse, Échap, « Pas de réponse », puis le téléphone ; la liste vidée, plus rien.
+  console.log("Alix en panneau");
+  const LISTE_PANNEAU = "acces/alix-panneau-comptes.json";
+  await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: ["gregory-lyonnet"] }));
+  const page3 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+  const erreurs3 = [];
+  page3.on("pageerror", (e) => erreurs3.push(e.message));
+  try {
+    await page3.goto(ADRESSE + "/gestion/connexion");
+    await page3.fill('input[name="email"]', EMAIL);
+    await page3.fill('input[name="pass"]', MDP);
+    await Promise.all([page3.waitForURL(/\/gestion\/$/), page3.locator('#formulaire [type="submit"]').click()]);
+    await page3.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    const etoile = page3.getByRole("button", { name: "Alix", exact: true });
+    await etoile.waitFor({ timeout: 5000 });
+    cas("panneau : le bouton « Alix » est là, en haut à droite", await etoile.count() === 1
+      && await page3.evaluate(() => { const r = document.getElementById("ax-bouton").getBoundingClientRect(); return r.right > innerWidth - 80 && r.top < 80; }));
+    const avant = await page3.evaluate(() => document.getElementById("ax-bouton").getBoundingClientRect().toJSON());
+    await etoile.click();
+    await page3.waitForFunction(() => document.activeElement && document.activeElement.id === "ax-champ", null, { timeout: 3000 });
+    cas("panneau : un clic l'ouvre et met le curseur dans le champ", await page3.getAttribute("#ax-bouton", "aria-expanded") === "true"
+      && await page3.evaluate(() => document.activeElement.id === "ax-champ"));
+    await page3.waitForTimeout(400);
+    cas("panneau : 400 px, la gestion resserrée à côté, le bouton n'a pas bougé", await page3.evaluate((a) => {
+      const p = document.getElementById("ax-panneau").getBoundingClientRect(), plan = document.getElementById("plan").getBoundingClientRect(), b = document.getElementById("ax-bouton").getBoundingClientRect();
+      return Math.round(p.width) === 400 && plan.right <= p.left + 1 && Math.abs(b.left - a.left) < 1 && Math.abs(b.top - a.top) < 1;
+    }, avant));
+    await page3.locator(".ax-fil-in .ax-msg").nth(1).waitFor({ timeout: 3000 });
+    cas("panneau : l'historique est lu à l'ouverture, avec « Hier »", await page3.locator(".ax-fil-in .ax-msg").count() === 2
+      && (await page3.locator(".ax-fil-in .ax-jour").first().textContent()) === "Hier"
+      && await page3.getAttribute(".ax-fil-in", "role") === "log" && await page3.getAttribute(".ax-fil-in", "aria-label") === "Conversation avec Alix");
+    await page3.fill("#ax-champ", "Combien de biens à Cologny ?");
+    await page3.keyboard.press("Enter");
+    await page3.locator(".ax-msg.greg .ax-bulle", { hasText: "Combien de biens à Cologny ?" }).waitFor({ timeout: 2000 });
+    cas("panneau : Entrée pose la bulle, puis les trois points", await page3.locator(".ax-ecrit").count() === 1 && await page3.inputValue("#ax-champ") === ""
+      && (await page3.textContent(".ax-ecrit .ax-cache")) === "Alix écrit");
+    await page3.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t) && !document.querySelector(".ax-fil-in[aria-busy]"),
+      conversationAlix.reponse, { timeout: 15000 });
+    cas("panneau : la réponse de la porte s'écrit dans le fil, les points partis", await page3.locator(".ax-ecrit").count() === 0
+      && conversationAlix.recus.at(-1)?.texte === "Combien de biens à Cologny ?" && conversationAlix.recus.at(-1)?.compte === "gregory-lyonnet");
+    cas("panneau : après la réponse, le curseur revient au champ", await page3.evaluate(() => document.activeElement.id === "ax-champ"));
+    if (process.env.CAPTURES) await page3.screenshot({ path: path.join(process.env.CAPTURES, "alix-panneau-ordinateur.png") });
+    await page3.keyboard.press("Escape");
+    await page3.waitForTimeout(350);
+    cas("panneau : Échap le ferme et rend le focus au bouton", await page3.getAttribute("#ax-bouton", "aria-expanded") === "false"
+      && await page3.evaluate(() => document.activeElement.id === "ax-bouton" && !document.body.classList.contains("ax-ouvert")));
+    conversationAlix.panne = true;
+    await etoile.click();
+    await page3.fill("#ax-champ", "Et à Vandœuvres ?");
+    await page3.click(".ax-envoyer");
+    await page3.locator(".ax-echec", { hasText: "Pas de réponse" }).waitFor({ timeout: 5000 });
+    cas("panneau : une porte qui rend 503 donne « Pas de réponse » sous le message", await page3.locator(".ax-msg.greg .ax-echec").count() === 1
+      && await page3.locator(".ax-ecrit").count() === 0);
+    conversationAlix.panne = false;
+    await page3.keyboard.press("Escape");
+
+    // Le téléphone : le panneau au-dessus de la barre du bas, la gestion inerte ; la barre du bas le rabat.
+    await page3.setViewportSize({ width: 390, height: 844 });
+    await page3.waitForTimeout(200);
+    await etoile.click();
+    await page3.waitForTimeout(500);
+    cas("390×844 : le panneau prend l'écran au-dessus de la barre du bas, la gestion inerte", await page3.evaluate(() => {
+      const p = document.getElementById("ax-panneau").getBoundingClientRect(), bas = document.getElementById("bas").getBoundingClientRect();
+      return Math.round(p.left) === 0 && Math.round(p.width) === 390 && Math.abs(p.bottom - bas.top) < 1 && document.getElementById("plan").inert;
+    }));
+    await page3.click("#ax-champ");
+    await page3.fill("#ax-champ", "Combien de biens à Cologny ?");
+    await page3.keyboard.press("Enter");
+    await page3.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t) && !document.querySelector(".ax-fil-in[aria-busy]"),
+      conversationAlix.reponse, { timeout: 15000 });
+    cas("390×844 : la question puis la réponse dans le fil", await page3.locator(".ax-msg.greg .ax-bulle", { hasText: "Combien de biens à Cologny ?" }).count() >= 1);
+    if (process.env.CAPTURES) await page3.screenshot({ path: path.join(process.env.CAPTURES, "alix-panneau-telephone.png") });
+    await page3.focus("#ax-champ");
+    await page3.keyboard.press("Escape");
+    await page3.waitForTimeout(450);
+    cas("390×844 : Échap le ferme et rend le focus au bouton", await page3.evaluate(() => document.activeElement.id === "ax-bouton" && !document.getElementById("plan").inert));
+    await etoile.click();
+    await page3.waitForTimeout(450);
+    conversationAlix.panne = true;
+    await page3.fill("#ax-champ", "Et à Vandœuvres ?");
+    await page3.click(".ax-envoyer");
+    await page3.locator(".ax-echec", { hasText: "Pas de réponse" }).waitFor({ timeout: 5000 });
+    cas("390×844 : une porte qui rend 503 donne « Pas de réponse »", await page3.locator(".ax-msg.greg .ax-echec").count() >= 1);
+    conversationAlix.panne = false;
+    await page3.click('#bas [data-v="recherches"]');
+    await page3.waitForTimeout(450);
+    cas("390×844 : un toucher dans la barre du bas rabat le panneau", await page3.getAttribute("#ax-bouton", "aria-expanded") === "false"
+      && await page3.evaluate(() => S.vue === "recherches" && !document.getElementById("plan").inert));
+
+    // La liste vidée : après rechargement, plus de bouton.
+    await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: [] }));
+    await page3.setViewportSize({ width: 1440, height: 900 });
+    await page3.reload();
+    await page3.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page3.waitForTimeout(600);
+    cas("panneau : la liste vidée, aucun bouton « Alix » après rechargement", await page3.locator("#ax-bouton").count() === 0
+      && await page3.evaluate(() => typeof window.AlixPanneau === "undefined" && !document.querySelector('link[href="app/alix.css"]')));
+    cas("panneau : sans erreur dans la console", !erreurs3.length || (console.log(erreurs3.join("\n")), false));
+  } finally {
+    R2.objets.delete(LISTE_PANNEAU);
+    await page3.close();
   }
 } catch (e) {
   echecs.push("parcours interrompu : " + e.message.split("\n")[0]);
