@@ -3178,7 +3178,15 @@ try {
   const erreurs7 = [];
   page7.on("pageerror", (e) => erreurs7.push(e.message));
   const CAPT7 = process.env.CAPTURES;
-  const capture7 = (nom, largeur) => CAPT7 ? page7.screenshot({ path: path.join(CAPT7, `alix-lot5-${nom}-${largeur}.png`) }) : null;
+  // Chaque capture du lot 5 se fait en clair puis en sombre (Graphite), le mode remis comme il était.
+  const capture7 = async (nom, largeur) => {
+    if (!CAPT7) return;
+    await page7.screenshot({ path: path.join(CAPT7, `alix-lot5-${nom}-${largeur}.png`) });
+    const avant = await page7.evaluate(() => { const m = document.documentElement.dataset.mode; document.documentElement.dataset.mode = "sombre"; return m ?? null; });
+    await page7.waitForTimeout(150);
+    await page7.screenshot({ path: path.join(CAPT7, `sombre-alix-lot5-${nom}-${largeur}.png`) });
+    await page7.evaluate((m) => { if (m === null) delete document.documentElement.dataset.mode; else document.documentElement.dataset.mode = m; }, avant);
+  };
   const bouton7 = page7.locator("#ax-bouton");
   const vrai7 = (p) => p.then(() => true, () => false);
   const nb7 = (t) => page7.evaluate((x) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === x).length, t);
