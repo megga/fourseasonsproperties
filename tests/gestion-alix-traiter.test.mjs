@@ -745,6 +745,15 @@ const notesDe = (courtier) => {
   const depasse = await aTraiter();
   cas("dans_les_notes_depasse : Greg a écrit après la question : pas de ligne, rien d'écrit", !depasse.json.lignes.some((l) => l.genre === "note")
     && notesDe(JULIEN).length === n1 && (await geste("q-m41", { geste: "oui" })).status === 404);
+  porte.fil = [
+    { id: "m60", de: "greg", genre: "texte", texte: "Le code du portail d'essai change lundi.", quand: quand - 4 },
+    { id: "m61", de: "alix", genre: "texte", texte: "Je le mets dans les notes ?", quand: quand - 3 },
+    { id: "m62", de: "alix", genre: "trace", texte: "Client Essai est à relancer aujourd’hui.", quand: quand - 2 },
+    { id: "m63", de: "alix", genre: "veille", texte: "Un bien d'essai est entré au portefeuille.", quand: quand - 1 },
+  ];
+  const apresTrace = ligneDe(await aTraiter(), "q-m61");
+  cas("dans_les_notes_apres_trace : une trace ou une veille après la question ne la ferme pas", apresTrace?.texte === "Le code du portail d'essai change lundi.",
+    JSON.stringify(apresTrace));
   porte.fil = [{ id: "m50", de: "greg", texte: "Bonjour.", quand }, { id: "m51", de: "alix", texte: "Je le mets dans les notes ? Ou pas.", quand }];
   cas("…une autre phrase d'Alix : pas de ligne", !(await aTraiter()).json.lignes.some((l) => l.genre === "note"));
   porte.fil = [];

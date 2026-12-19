@@ -363,7 +363,9 @@ async function notesAPrendre(ctx) {
   if (!r.ok) throw new Error(`conversation : ${r.status}`);
   const j = await r.json();
   if (!Array.isArray(j?.messages)) throw new Error("conversation illisible");
-  const fil = j.messages.filter((m) => m && (m.de === "greg" || m.de === "alix") && typeof m.texte === "string");
+  // Les traces et les messages qu'Alix envoie d'elle-même ne ferment pas la question (un socle sans `genre` : tout compte).
+  const fil = j.messages.filter((m) => m && (m.de === "greg" || m.de === "alix") && typeof m.texte === "string"
+    && (m.genre === undefined || m.genre === "texte" || m.genre === "vocal"));
   const question = fil.at(-1);
   if (question?.de !== "alix") return [];
   const dit = sansInsecables(question.texte).trim();
