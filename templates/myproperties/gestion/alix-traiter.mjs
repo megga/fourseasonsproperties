@@ -27,15 +27,19 @@
 //   rappel    p-<id>          un rappel du socle (GET /site/rappels, compte signé), envoyé ou différé. fait (fermé).
 //                             `texte`.
 //   envoi     e-<quand>       (lot 4) l'envoi préparé par Alix (envoyer_a_un_contact), lu à chaque GET par GET /site/envoi
-//                             (compte signé) ; en tête. `quand` : l'instant de la préparation au socle, en secondes
-//                             arrondies. « Envoyer à … ? » (le nom, sinon le numéro), `document` : le nom de la fiche, ou
-//                             null pour un message. envoyer : POST /site/envoi {geste: "envoyer"} ; « envoye » d'un bien du
+//                             (compte signé) ; en tête. L'identifiant : l'instant de la préparation au socle, en secondes
+//                             arrondies ; `quand` : ce même instant tel que le socle l'a rendu, sans arrondi. « Envoyer à
+//                             … ? » (le nom, sinon le numéro), `document` : le nom de la fiche, ou null pour un message ;
+//                             `motDePasse` (vrai pour un message avec le mot de passe du bien, qui ne sort jamais du socle)
+//                             et `titre` (le bien, ou null). envoyer : POST /site/envoi {geste: "envoyer", quand} (le
+//                             socle compare `quand` à la milliseconde ; autre : « aucun », rien ne part) ; « envoye » d'un bien du
 //                             site (`slug`) : inscrit dans la seule recherche dont le client a le même numéro (chiffres
 //                             internationaux ; aucune ou plusieurs : rien), par POST /clients/recherches/<id>/envois
 //                             {slug, date du jour à Genève}, puis « J’ai envoyé la fiche à … sur WhatsApp. » (ou « le
 //                             message » sans fiche). « ouverture » (hors des 24 heures, le modèle d'ouverture est parti) :
-//                             ni inscription ni phrase, comme le socle. « echec », « aucun » : 409 « Pas fait. Réessaie. ».
-//                             annuler : POST /site/envoi {geste: "annuler"}, puis « Je n’ai rien envoyé. » ; déjà parti
+//                             ni inscription ni phrase, comme le socle. « echec », « aucun » : 409 « Pas fait. Réessaie. »,
+//                             rien de noté : la ligne reste tant que le socle garde l'envoi préparé.
+//                             annuler : POST /site/envoi {geste: "annuler", quand}, puis « Je n’ai rien envoyé. » ; déjà parti
 //                             (« aucun ») : sans phrase. La réponse porte aussi `etat` et `inscrit` (vrai, faux sur une
 //                             panne, null sans inscription à faire) ; une inscription ou une phrase en panne n'annule pas
 //                             l'envoi.
@@ -385,6 +389,10 @@ async function envois(ctx) {
     gestes: GESTES.envoi, depuis: quand, document: typeof e.document === "string" && e.document.trim() ? borne(e.document, 200) : null,
     // Pour le geste : le bien du site envoyé, le numéro. Le numéro reste dans le corps, jamais dans l'identifiant.
     slug: typeof e.slug === "string" && /^[a-z0-9-]{1,120}$/.test(e.slug) ? e.slug : null,
+    // Le quand du socle tel quel, sans arrondi : le geste le renvoie, comparé à la milliseconde (megga-agents#639).
+    quand: e.quand,
+    // Un message avec le mot de passe du bien : le titre du bien (null sans bien), jamais le mot de passe lui-même.
+    motDePasse: e.mot_de_passe === true, titre: typeof e.titre === "string" && e.titre.trim() ? borne(e.titre, 200) : null,
   }];
 }
 
@@ -482,7 +490,8 @@ async function faireEnvoi(ctx, ligne, geste) {
   const relais = relaisSigne(ctx);
   if (!relais) return { erreur: json({ erreur: "Introuvable." }, 404) };
   const { s, clePanneau } = relais;
-  const brut = JSON.stringify({ geste });
+  // Le quand exact reçu du GET : le socle ne fait le geste que s'il correspond encore à l'envoi préparé, sinon « aucun ».
+  const brut = JSON.stringify({ geste, quand: ligne.quand });
   let j;
   try {
     const r = await ctx.appeler(`${s.base}/site/${s.client}/envoi`, {

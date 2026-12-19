@@ -466,6 +466,72 @@ let LONG = null;
   cas("…un autre compte ne voit pas ces pièces", greg.json.messages.every((m) => !("pieces" in m)));
 }
 
+// tour_perdu_repris : le navigateur a cessé de relire (502 passager, page rechargée, onglet fermé) ; au chargement du
+// fil, la gestion finit elle-même les tours de ce compte encore sans fin rendue, ouverts depuis moins de 10 minutes.
+{
+  const p = porte4();
+  p.etat.conversation = () => [202, { en_cours: true }];
+  const ouvert = await lu(await alixRoute(poste4({ texte: "Fais une fiche de la villa d'essai." }), ENV4, ROUTE, JULIEN, p));
+  const tour = ouvert.json.tour;
+  const ligneTour = (t) => db.sqlite.prepare("SELECT * FROM alix_tours_pieces WHERE tour = ?").get(t);
+  cas("tour_note : un tour sans dépôt est noté lui aussi, sans fin rendue", ouvert.status === 202 && ligneTour(tour)?.rendu === null
+    && ligneTour(tour)?.compte === "julien-essai" && ligneTour(tour)?.depots === "[]", JSON.stringify(ligneTour(tour)));
+
+  // Encore en cours au socle : rien de rangé, la fin reste à prendre.
+  p.etat.tours.set(tour, [200, { en_cours: true, etapes: [{ code: "texte", n: 0 }] }]);
+  p.etat.historique = [{ id: "m399", de: "greg", texte: "Fais une fiche de la villa d'essai.", quand: 1797590000 }];
+  const avant = p.appels.length;
+  const r1 = await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, p));
+  const lus1 = p.appels.slice(avant);
+  cas("…en cours au socle : le fil se charge, le tour est relu une fois, rien n'est pris", r1.status === 200
+    && lus1.filter((a) => a.chemin.endsWith("/conversation/tour") && a.url.includes(tour)).length === 1 && ligneTour(tour).rendu === null,
+    lus1.map((a) => a.url).join());
+
+  // Fini au socle, jamais relu par le panneau : la fiche est rangée au chargement du fil, sous sa réponse.
+  p.etat.tours.set(tour, [200, { reponse: "La voici.", id: "m400", quand: 1797590100, cartes: [], messages: [],
+    pieces: [{ n: 1, genre: "document", nom: "Fiche perdue.pdf", type: "application/pdf", taille: PDF.length, legende: "Villa d'essai" }] }]);
+  p.etat.pieces.set(`${tour}:1`, PDF);
+  p.etat.historique.push({ id: "m400", de: "alix", texte: "La voici.", quand: 1797590100 });
+  const avant2 = p.appels.length;
+  const r2 = await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, p));
+  const lus2 = p.appels.slice(avant2);
+  const m400 = r2.json?.messages?.find((m) => m.id === "m400");
+  const iTour = lus2.findIndex((a) => a.chemin.endsWith("/conversation/tour")), iFil = lus2.findIndex((a) => a.chemin.endsWith("/conversation") && a.methode === "GET");
+  cas("tour_perdu_repris : fini au socle, la fiche rangée au chargement du fil et rendue sous sa réponse", r2.status === 200
+    && m400?.pieces?.map((x) => `${x.genre}:${x.nom}`).join() === "document:Fiche perdue.pdf" && ligneTour(tour).rendu !== null
+    && clesPieces("julien-essai").some((k) => k.endsWith(`${m400.pieces[0].id}.pdf`)), JSON.stringify(r2.json));
+  cas("…le tour relu au socle avant le fil, signé ; la pièce lue par …/conversation/piece", iTour >= 0 && iFil > iTour
+    && signeePour(lus2[iTour], "/site/conversation/tour", "") === "julien-essai" && lus2.some((a) => a.chemin.endsWith("/conversation/piece")), lus2.map((a) => a.url).join());
+  const avant3 = p.appels.length;
+  await alixRoute(lit(), ENV4, ROUTE, JULIEN, p);
+  cas("…un second chargement ne relit plus ce tour", !p.appels.slice(avant3).some((a) => a.chemin.endsWith("/conversation/tour")));
+  // Le panneau qui relit ensuite : la même réponse, rien de rangé deux fois.
+  const relu = await lu(await alixRoute(relis(tour), ENV4, ROUTE_TOUR, JULIEN, p));
+  cas("…relu ensuite par le panneau : la même fiche, rangée une seule fois", relu.status === 200 && relu.json.pieces.length === 1
+    && lignes().filter((l) => l.nom === "Fiche perdue.pdf").length === 1, JSON.stringify(relu.json?.pieces));
+
+  // Ni un tour de plus de 10 minutes, ni celui d'un autre compte, ni une page plus ancienne (?avant=).
+  const vieux = "a".repeat(32), autre = "b".repeat(32), recent = "c".repeat(32), oublie = "d".repeat(32);
+  const ins = db.sqlite.prepare("INSERT INTO alix_tours_pieces (tour, compte, depots, rendu, quand) VALUES (?, ?, '[]', NULL, ?)");
+  ins.run(vieux, "julien-essai", Date.now() - 11 * 60000);
+  ins.run(autre, "gregory-lyonnet", Date.now() - 60000);
+  ins.run(recent, "julien-essai", Date.now() - 30000);
+  ins.run(oublie, "julien-essai", Date.now() - 3 * 60000);
+  const avant4 = p.appels.length;
+  const r4 = await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, p));
+  const relus4 = p.appels.slice(avant4).filter((a) => a.chemin.endsWith("/conversation/tour")).map((a) => new URL(a.url).searchParams.get("tour")).sort();
+  cas("…ni un tour de plus de 10 minutes, ni celui d'un autre compte", r4.status === 200 && JSON.stringify(relus4) === JSON.stringify([recent, oublie].sort()), relus4.join());
+  cas("…inconnu au socle depuis plus de 2 minutes : sa fin est close ; depuis 30 s (le POST peut l'ouvrir encore) : gardée",
+    ligneTour(oublie).rendu !== null && ligneTour(recent).rendu === null);
+  const avant5 = p.appels.length;
+  await alixRoute(lit("?avant=1797590000"), ENV4, ROUTE, JULIEN, p);
+  cas("…une page plus ancienne (?avant=) ne relit aucun tour", !p.appels.slice(avant5).some((a) => a.chemin.endsWith("/conversation/tour")));
+  // Le socle injoignable pendant la reprise : le fil se charge quand même.
+  const panne = async (url, o = {}) => (new URL(String(url)).pathname.endsWith("/conversation/tour") ? Promise.reject(new TypeError("réseau (essai)")) : p(url, o));
+  const r6 = await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, panne));
+  cas("…socle injoignable pendant la reprise : le fil se charge quand même", r6.status === 200 && Array.isArray(r6.json.messages) && ligneTour(recent).rendu === null);
+}
+
 // messages_jamais_ranges
 {
   const tables = db.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name);

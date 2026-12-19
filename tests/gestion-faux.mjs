@@ -305,7 +305,8 @@ export function fauxR2() {
     async put(cle, octets, options = {}) {
       // Un flux (le corps d'une requête, comme pour une vidéo) se lit comme R2 le ferait ; une chaîne s'écrit en
       // UTF-8, comme R2 (new Uint8Array d'une chaîne rendrait zéro octet).
-      const lus = typeof octets === "string" ? new TextEncoder().encode(octets) : octets?.getReader ? await new Response(octets).arrayBuffer() : octets;
+      const lus = typeof octets === "string" ? new TextEncoder().encode(octets) : octets?.getReader ? await new Response(octets).arrayBuffer()
+        : octets instanceof Blob ? await octets.arrayBuffer() : octets;
       const ecrits = new Uint8Array(lus);
       objets.set(cle, { octets: ecrits, type: options.httpMetadata?.contentType });
       // Comme R2 : l'objet écrit (null seulement quand une condition onlyIf échoue).

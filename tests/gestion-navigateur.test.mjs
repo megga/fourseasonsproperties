@@ -50,7 +50,11 @@ const traceAlix = { actif: false, fil: [], n: 0, journal: [], rappels: [] };
 // Les pièces et la fiche (lot 4) : un PDF joint se lit ; « Fais une fiche… » rend 202, puis ses étapes (photos, texte,
 // page) une relecture après l'autre, puis « La voici. » et la fiche ; `sansFin` garde le tour en cours (Arrêter). La
 // porte reçoit les pièces ({cle, nom, type}) ; l'envoi préparé (`envoi`) est la ligne « Envoyer à … ? ».
-const piecesAlix = { actif: false, fil: [], n: 0, recus: [], tours: new Map(), arretes: [], sansFin: false, envoi: null, gestesEnvoi: [] };
+// Correctifs du 19.12.2026 : `etatEnvoi` (« echec » garde l'envoi préparé), `pannesTour` (les N relectures suivantes du tour
+// rendent 503), `attentePost` (le POST d'une fiche attend avant son 202), `dejaFini` (Arrêter trouve le tour déjà fini :
+// {arrete: false}).
+const piecesAlix = { actif: false, fil: [], n: 0, recus: [], tours: new Map(), arretes: [], sansFin: false, envoi: null, gestesEnvoi: [], corpsEnvoi: [],
+  etatEnvoi: null, pannesTour: 0, attentePost: 0, dejaFini: false };
 async function alixEcrit(methode, chemin, tour, corps) {
   const r = await courant.worker.fetch(new Request(HOTE + "/api/gestion" + chemin, {
     method: methode, body: corps ? JSON.stringify(corps) : undefined,
@@ -90,17 +94,23 @@ async function reponseDesGestes(recu) {
     }
     if ((piecesAlix.actif || traceAlix.actif) && cheminPorte.endsWith("/envoi")) {
       if ((init?.method || "GET") === "GET") return Response.json({ envoi: piecesAlix.envoi });
-      const { geste } = JSON.parse(init.body);
+      // Comme le socle (megga-agents#639) : {geste, quand}, rien d'autre ; `quand` comparé à la milliseconde.
+      const corps = JSON.parse(init.body), { geste } = corps;
+      piecesAlix.corpsEnvoi.push(corps);
+      if (Object.keys(corps).sort().join() !== "geste,quand" || typeof corps.quand !== "number") return Response.json({ erreur: "corps refusé" }, { status: 400 });
+      if (!piecesAlix.envoi || Math.round(corps.quand * 1000) !== Math.round(piecesAlix.envoi.quand * 1000)) return Response.json({ etat: "aucun", nom: null, numero: null, slug: null });
       piecesAlix.gestesEnvoi.push(geste);
       // Comme le socle (site_envoi_geste) : sans nom, le nom est le numéro, sans « + ».
       const numero = String(piecesAlix.envoi?.numero || "").replace(/\D/g, "");
       const nom = piecesAlix.envoi?.nom || numero;
-      piecesAlix.envoi = null;
-      return Response.json({ etat: geste === "envoyer" ? "envoye" : "annule", nom, numero });
+      const etat = piecesAlix.etatEnvoi || (geste === "envoyer" ? "envoye" : "annule");
+      if (etat !== "echec") piecesAlix.envoi = null;
+      return Response.json({ etat, nom, numero, slug: null });
     }
     if (piecesAlix.actif && cheminPorte.endsWith("/conversation/tour")) {
       const t = piecesAlix.tours.get(new URL(String(url)).searchParams.get("tour"));
       if (!t || t.arrete) return Response.json({ erreur: "inconnu" }, { status: 404 });
+      if (piecesAlix.pannesTour > 0) { piecesAlix.pannesTour--; return Response.json({ erreur: "endormie" }, { status: 503 }); }
       t.lu++;
       const etapes = [{ code: "photos", n: 1 }, { code: "texte", n: 0 }, { code: "page", n: 0 }];
       if (t.sansFin || t.lu <= 3) return Response.json({ en_cours: true, etapes: etapes.slice(0, Math.min(t.lu, 3)) });
@@ -112,6 +122,8 @@ async function reponseDesGestes(recu) {
     if (piecesAlix.actif && cheminPorte.endsWith("/conversation/arreter")) {
       const { tour } = JSON.parse(init.body), t = piecesAlix.tours.get(tour);
       piecesAlix.arretes.push(tour);
+      // Déjà fini au socle : rien à arrêter, la prochaine relecture rend la réponse.
+      if (t && piecesAlix.dejaFini) { t.sansFin = false; t.lu = 99; return Response.json({ arrete: false }); }
       if (t) t.arrete = true;
       return Response.json({ arrete: !!t });
     }
@@ -140,6 +152,7 @@ async function reponseDesGestes(recu) {
         piecesAlix.fil.push({ id: "pq" + n, de: "greg", texte: recu.texte, quand: quand - 1 });
         if (/^Fais une fiche/.test(recu.texte)) {
           piecesAlix.tours.set(recu.tour, { id: "pf" + n, lu: 0, sansFin: piecesAlix.sansFin, arrete: false, fini: false });
+          if (piecesAlix.attentePost) await new Promise((ok) => setTimeout(ok, piecesAlix.attentePost));
           return Response.json({ en_cours: true }, { status: 202 });
         }
         const nom = recu.pieces?.[0]?.nom;
@@ -2740,11 +2753,24 @@ try {
   // ni plus ni aperçu. Données d'essai seulement.
   console.log("Alix en panneau : les documents");
   await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: ["gregory-lyonnet"] }));
-  Object.assign(piecesAlix, { actif: true, fil: [], n: 0, recus: [], arretes: [], sansFin: false, envoi: null, gestesEnvoi: [] });
+  Object.assign(piecesAlix, { actif: true, fil: [], n: 0, recus: [], arretes: [], sansFin: false, envoi: null, gestesEnvoi: [], corpsEnvoi: [],
+    etatEnvoi: null, pannesTour: 0, attentePost: 0, dejaFini: false });
   piecesAlix.tours.clear();
   const page6 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
   const erreurs6 = [];
   page6.on("pageerror", (e) => erreurs6.push(e.message));
+  // Les dépôts : leur adresse, leur en-tête X-Nom-Fichier, combien partent en même temps.
+  const depots6 = { liste: [], enVol: 0, max: 0 };
+  const estDepot = (r) => r.method() === "POST" && /\/api\/gestion\/alix\/pieces(\?|$)/.test(r.url());
+  page6.on("request", (r) => { if (!estDepot(r)) return; depots6.liste.push({ url: r.url(), nom: r.headers()["x-nom-fichier"] }); depots6.max = Math.max(depots6.max, ++depots6.enVol); });
+  for (const ev of ["requestfinished", "requestfailed"]) page6.on(ev, (r) => { if (estDepot(r)) depots6.enVol--; });
+  // Les adresses blob: créées et rendues par le panneau.
+  await page6.addInitScript(() => {
+    window.__blobs = { crees: [], rendus: [] };
+    const creer = URL.createObjectURL.bind(URL), rendre = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (o) => { const u = creer(o); window.__blobs.crees.push({ u, type: o?.type || "" }); return u; };
+    URL.revokeObjectURL = (u) => { window.__blobs.rendus.push(u); return rendre(u); };
+  });
   const CAPT6 = process.env.CAPTURES;
   const PDF_ESSAI = Buffer.from("%PDF-1.7\n%âãÏÓ\n1 0 obj\n" + "%".repeat(2000));
   const bouton6 = page6.locator("#ax-bouton");
@@ -2794,6 +2820,7 @@ try {
       await page6.setInputFiles('[data-ax-fichier="document"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("bonjour") });
       const refus = await vraiSi(page6.waitForFunction(() => { const e = document.querySelector(".ax-depot-err"); return e && !e.hidden && e.textContent === "Ce type de fichier n'est pas accepté."; }, null, { timeout: 5000 }));
       cas(`${taille} : un .txt refusé : « Ce type de fichier n'est pas accepté. » sous le champ, sans puce`, refus && await page6.locator(".ax-jointe").count() === 0);
+      cas(`${taille} : aucune adresse blob: pour un fichier d'un type non accepté`, await page6.evaluate(() => !window.__blobs.crees.some((c) => !/^image\/(jpeg|png|webp)$/.test(c.type))));
 
       // Un PDF : sa puce porte son nom ; envoyé avec le texte, la réponse dit son contenu.
       await page6.setInputFiles('[data-ax-fichier="document"]', { name: "mandat-essai.pdf", mimeType: "application/pdf", buffer: PDF_ESSAI });
@@ -2803,6 +2830,8 @@ try {
         && await page6.locator(".ax-jointe .ax-piece-x").getAttribute("aria-label") === "Retirer" && await page6.locator(".ax-depot-err").isHidden()
         && await page6.locator(".ax-jointe .ax-piece-voir").getAttribute("aria-label") === "mandat-essai.pdf, PDF");
       cas(`${taille} : sans texte, « Envoyer » reste éteint`, await page6.locator(".ax-envoyer").isDisabled());
+      const dep = depots6.liste.at(-1);
+      cas(`${taille} : le nom part dans l'en-tête X-Nom-Fichier, jamais dans l'adresse`, !!dep && !dep.url.includes("?") && dep.nom === encodeURIComponent("mandat-essai.pdf"), JSON.stringify(dep));
       await page6.fill("#ax-champ", "Que dit ce document ?");
       await page6.keyboard.press("Enter");
       const lu = await bulleAlix("J’ai lu « mandat-essai.pdf ». Il parle d’un mandat d’essai.");
@@ -2816,7 +2845,9 @@ try {
       // Cinq PDF d'un coup : quatre partent, « Quatre pièces au plus. » sous le champ, une seule fois ; retirer une pièce
       // l'efface.
       await page6.setInputFiles('[data-ax-fichier="document"]', [1, 2, 3, 4, 5].map((i) => ({ name: `piece-${i}.pdf`, mimeType: "application/pdf", buffer: PDF_ESSAI })));
+      depots6.max = 0;
       const quatre = await vraiSi(page6.waitForFunction(() => document.querySelectorAll(".ax-jointe").length === 4 && !document.querySelector(".ax-en-depot"), null, { timeout: 8000 }));
+      cas(`${taille} : les quatre dépôts partent un par un`, quatre && depots6.max === 1, `${depots6.max} en même temps`);
       const err = page6.locator(".ax-depot-err");
       cas(`${taille} : cinq PDF : quatre puces, « Quatre pièces au plus. » sous le champ, lu une fois (role=alert), le plus éteint`, quatre
         && await err.isVisible() && await err.textContent() === "Quatre pièces au plus." && await err.getAttribute("role") === "alert"
@@ -2826,9 +2857,26 @@ try {
       cas(`${taille} : une pièce retirée : le message part, le plus revient`, await err.isHidden() && await page6.locator(".ax-jointe").count() === 3 && await page6.locator("#ax-plus").isEnabled());
       while (await page6.locator(".ax-jointe").count()) await page6.locator(".ax-jointe .ax-piece-x").first().click();
 
-      // Une photo, puis la fiche : 202, la carte et ses étapes, puis « La voici. » et la carte finie.
+      // Une photo, puis la fiche : 202, la carte et ses étapes, puis « La voici. » et la carte finie. Le dépôt est ralenti :
+      // tant que l'id n'est pas revenu, la puce n'ouvre pas d'aperçu.
+      const lent = async (route) => { await new Promise((ok) => setTimeout(ok, 1500)); await route.continue(); };
+      await page6.route("**/api/gestion/alix/pieces", lent);
       await page6.setInputFiles('[data-ax-fichier="photo"]', { name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG) });
+      // Un clic sur la puce pendant le dépôt (le clic de Playwright attendrait qu'elle s'allume).
+      await page6.waitForSelector(".ax-jointe.ax-en-depot .ax-piece-voir", { timeout: 3000 });
+      await page6.evaluate(() => document.querySelector(".ax-jointe.ax-en-depot .ax-piece-voir").click());
+      await page6.waitForTimeout(300);
+      const tropTot = await page6.locator(".ax-apercu").count();
       const photoPrete = await vraiSi(page6.waitForFunction(() => { const j = document.querySelector(".ax-jointe"); return j && !j.classList.contains("ax-en-depot"); }, null, { timeout: 5000 }));
+      await page6.unroute("**/api/gestion/alix/pieces", lent);
+      await page6.locator(".ax-jointe .ax-piece-voir").click();
+      const apercuJointe = await vraiSi(page6.locator(".ax-apercu img.ax-ap-photo").waitFor({ state: "attached", timeout: 3000 }));
+      const srcJointe = apercuJointe ? await page6.locator(".ax-apercu img.ax-ap-photo").getAttribute("src") : "";
+      await page6.keyboard.press("Escape");
+      cas(`${taille} : la puce d'un dépôt en cours n'ouvre pas d'aperçu ; revenue, elle l'ouvre sur la route de la pièce, jamais sur le blob`,
+        tropTot === 0 && apercuJointe && /^\/api\/gestion\/alix\/pieces\/p[0-9a-f]{24}$/.test(srcJointe || ""), `${tropTot} ${apercuJointe} ${srcJointe}`);
+      // Deux relectures du tour en panne (503) : le panneau réessaie, la fiche arrive sans « Pas de réponse ».
+      piecesAlix.pannesTour = 2;
       cas(`${taille} : la photo jointe : sa puce « Photo », lue « IMG_0001.jpg, photo »`, photoPrete && await page6.locator(".ax-jointe .ax-piece-voir").textContent() === "Photo"
         && await page6.locator(".ax-jointe .ax-piece-voir").getAttribute("aria-label") === "IMG_0001.jpg, photo");
       await page6.evaluate(() => { window.__etapes = []; });
@@ -2852,6 +2900,13 @@ try {
         return g.querySelector(".ax-photo-btn")?.getAttribute("aria-label") === "Voir la photo" && !!g.querySelector(".ax-photo-msg");
       }));
       cas(`${taille} : « Envoyer » revient`, await page6.locator(".ax-envoyer").getAttribute("aria-label") === "Envoyer");
+      cas(`${taille} : deux relectures en panne, réessayées : pas de « Pas de réponse »`, piecesAlix.pannesTour === 0
+        && await page6.evaluate(() => ![...document.querySelectorAll(".ax-msg.greg")].at(-1).querySelector(".ax-echec")));
+      cas(`${taille} : la photo envoyée : la bulle lit la route de la pièce ; chaque adresse blob: est rendue`, await page6.evaluate(() => {
+        const img = [...document.querySelectorAll(".ax-msg.greg .ax-photo-msg")].at(-1);
+        return /^\/api\/gestion\/alix\/pieces\/p[0-9a-f]{24}$/.test(img?.getAttribute("src") || "") && window.__blobs.crees.length > 0
+          && window.__blobs.crees.every((c) => window.__blobs.rendus.includes(c.u));
+      }));
       await capture6("fiche-finie", largeur);
       // Le même écran en Graphite (app/apparence.css), pour les captures seulement.
       if (CAPT6) {
@@ -2903,23 +2958,84 @@ try {
       piecesAlix.sansFin = false;
       for (const t of piecesAlix.tours.values()) t.sansFin = false;
 
+      // Trois relectures de suite en panne : « Pas de réponse » sous le message.
+      piecesAlix.pannesTour = 3;
+      await page6.fill("#ax-champ", "Fais une fiche anonyme de la troisième villa");
+      await page6.keyboard.press("Enter");
+      const troisPannes = await vraiSi(page6.waitForFunction(() => [...document.querySelectorAll(".ax-msg.greg")].at(-1)?.querySelector(".ax-echec")?.textContent === "Pas de réponse", null, { timeout: 15000 }));
+      cas(`${taille} : trois relectures de suite en panne : « Pas de réponse » sous le message`, troisPannes && piecesAlix.pannesTour === 0
+        && await page6.locator(".ax-compose, .ax-ecrit").count() === 0 && await page6.locator(".ax-envoyer").getAttribute("aria-label") === "Envoyer");
+      piecesAlix.pannesTour = 0;
+
+      // Arrêter avant le 202 : le bouton reste « Arrêter », éteint, jusqu'à la réponse de l'arrêt.
+      piecesAlix.attentePost = 2500;
+      const arretesAvant = piecesAlix.arretes.length;
+      await page6.fill("#ax-champ", "Fais une fiche anonyme de la quatrième villa");
+      await page6.keyboard.press("Enter");
+      await page6.waitForSelector(".ax-ecrit", { timeout: 3000 });
+      await page6.locator(".ax-envoyer").click();
+      const pendant = { label: await page6.locator(".ax-envoyer").getAttribute("aria-label"), eteint: await page6.locator(".ax-envoyer").isDisabled() };
+      const revenu = await vraiSi(page6.waitForFunction(() => document.querySelector(".ax-envoyer")?.getAttribute("aria-label") === "Envoyer", null, { timeout: 8000 }));
+      cas(`${taille} : Arrêter avant le 202 : « Arrêter » éteint jusqu'à la réponse de l'arrêt, puis « Envoyer » ; le tour arrêté au socle`,
+        pendant.label === "Arrêter" && pendant.eteint && revenu && piecesAlix.arretes.length === arretesAvant + 1 && await page6.locator(".ax-ecrit, .ax-compose").count() === 0,
+        JSON.stringify(pendant));
+      piecesAlix.attentePost = 0;
+
+      // Arrêter un tour que le socle a déjà fini ({arrete: false}) : relu une fois, la fiche s'affiche.
+      piecesAlix.sansFin = true;
+      piecesAlix.dejaFini = true;
+      const voiciAvant2 = await combien("La voici.");
+      await page6.fill("#ax-champ", "Fais une fiche anonyme de la cinquième villa");
+      await page6.keyboard.press("Enter");
+      await vraiSi(page6.waitForSelector(".ax-compose", { timeout: 8000 }));
+      await page6.locator(".ax-envoyer").click();
+      const montree = await bulleAlix("La voici.", 8000, voiciAvant2);
+      cas(`${taille} : Arrêter un tour déjà fini : relu une fois, « La voici. » et sa fiche s'affichent`, montree
+        && await page6.evaluate(() => !![...document.querySelectorAll(".ax-msg.alix")].at(-1)?.querySelector(".ax-carte-doc:not(.ax-compose)")));
+      piecesAlix.sansFin = false;
+      piecesAlix.dejaFini = false;
+      for (const t of piecesAlix.tours.values()) t.sansFin = false;
+
+      // Un message avec le mot de passe, sans bien : « avec le mot de passe » ne se dit pas seul, rien dessous.
+      piecesAlix.envoi = { nom: "Léa Essai", numero: "+41790000063", sujet: "message", document: null, titre: null, mot_de_passe: true, slug: null, quand: Date.now() / 1000 };
+      await bouton6.click();
+      await bouton6.click();
+      const ligneMdp = page6.locator(".ax-taches .ax-tache", { has: page6.locator(".ax-tache-nom", { hasText: "Envoyer à" }) });
+      cas(`${taille} : mot de passe sans titre de bien : rien sous le nom`, await vraiSi(ligneMdp.waitFor({ timeout: 8000 })) && await ligneMdp.locator(".ax-tache-quoi").textContent() === "");
+
       // La ligne « Envoyer à … ? » : le document dessous ; « Envoyer » : la phrase arrive dans le fil.
       // À 1440, une fiche ; à 390, un message seul, à un numéro sans nom.
       const fiche = largeur === 1440;
-      piecesAlix.envoi = fiche ? { nom: "Léa Essai", numero: "+41790000061", sujet: "fiche", document: "Villa d’essai", quand: Math.floor(Date.now() / 1000) }
-        : { nom: "", numero: "+41790000062", sujet: "message", document: null, quand: Math.floor(Date.now() / 1000) };
+      // À 390, un message avec le mot de passe du bien : « Villa d’essai, avec le mot de passe » sous le nom.
+      piecesAlix.envoi = fiche ? { nom: "Léa Essai", numero: "+41790000061", sujet: "fiche", document: "Villa d’essai", titre: "Villa d’essai", mot_de_passe: false, slug: null, quand: Date.now() / 1000 }
+        : { nom: "", numero: "+41790000062", sujet: "message", document: null, titre: "Villa d’essai", mot_de_passe: true, slug: null, quand: Date.now() / 1000 };
       await bouton6.click();
       await bouton6.click();
       const qui = piecesAlix.envoi.nom || piecesAlix.envoi.numero;
       const ligne = page6.locator(".ax-taches .ax-tache", { has: page6.locator(".ax-tache-nom", { hasText: "Envoyer à" }) });
       const vue = await vraiSi(ligne.waitFor({ timeout: 8000 }));
-      cas(`${taille} : la ligne « Envoyer à ${qui} ? », ${fiche ? "le document dessous" : "rien dessous"}, « Envoyer » et « Annuler »`, vue
-        && (await ligne.locator(".ax-tache-nom").textContent()) === `Envoyer à ${qui}\u00a0?` && await ligne.locator(".ax-tache-quoi").textContent() === (fiche ? "Villa d’essai" : "")
+      cas(`${taille} : la ligne « Envoyer à ${qui} ? », ${fiche ? "le document dessous" : "« Villa d’essai, avec le mot de passe » dessous"}, « Envoyer » et « Annuler »`, vue
+        && (await ligne.locator(".ax-tache-nom").textContent()) === `Envoyer à ${qui}\u00a0?` && await ligne.locator(".ax-tache-quoi").textContent() === (fiche ? "Villa d’essai" : "Villa d’essai, avec le mot de passe")
         && JSON.stringify(await ligne.locator(".ax-tache-gestes button").allTextContents()) === JSON.stringify(["Envoyer", "Annuler"]));
       cas(`${taille} : lus « ${fiche ? "Envoyer la fiche" : "Envoyer le message"} à ${qui} » et « Annuler l’envoi à ${qui} »`,
         await ligne.locator('[data-ax-geste="envoyer"]').getAttribute("aria-label") === `${fiche ? "Envoyer la fiche" : "Envoyer le message"} à ${qui}`
         && await ligne.locator('[data-ax-geste="annuler"]').getAttribute("aria-label") === `Annuler l’envoi à ${qui}`);
       await capture6("envoyer-a", largeur);
+      // Un échec au socle : la ligne reste avec « Envoyer » et « Annuler », « Pas fait. Réessaie. » dessous.
+      piecesAlix.etatEnvoi = "echec";
+      await ligne.locator('[data-ax-geste="envoyer"]').click();
+      const pasFait = await vraiSi(ligne.locator(".ax-tache-err", { hasText: "Pas fait. Réessaie." }).waitFor({ timeout: 8000 }));
+      const sous = pasFait && await page6.evaluate(() => {
+        const l = [...document.querySelectorAll(".ax-taches .ax-tache")].find((x) => x.querySelector(".ax-tache-err"));
+        return l.querySelector(".ax-tache-err").getBoundingClientRect().top >= l.querySelector(".ax-tache-gestes").getBoundingClientRect().bottom;
+      });
+      const envoye = piecesAlix.corpsEnvoi.at(-1);
+      cas(`${taille} : un échec : la ligne reste, « Envoyer » et « Annuler » actifs, « Pas fait. Réessaie. » sous la ligne`, pasFait && sous
+        && JSON.stringify(await ligne.locator(".ax-tache-gestes button:not([disabled])").allTextContents()) === JSON.stringify(["Envoyer", "Annuler"]));
+      cas(`${taille} : le geste part avec le quand exact de l'envoi préparé`, Object.keys(envoye || {}).sort().join() === "geste,quand" && envoye.quand === piecesAlix.envoi?.quand,
+        JSON.stringify(envoye));
+      await capture6("envoyer-echec", largeur);
+      piecesAlix.etatEnvoi = null;
       await ligne.locator('[data-ax-geste="envoyer"]').click();
       // Sans nom, la phrase au fil garde le « + » du numéro, comme la ligne et les boutons.
       const trace = await bulleAlix(`J’ai envoyé ${fiche ? "la fiche" : "le message"} à ${qui} sur WhatsApp.`);

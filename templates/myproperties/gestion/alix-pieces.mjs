@@ -1,13 +1,16 @@
 // Les pièces du panneau d'Alix (plan du 18.12.2026, lot 4, décisions 7 et 8) : un PDF ou une photo déposé par le
 // compte connecté, et ce qu'Alix rend pendant un tour (fiche, aperçu, photos tirées d'un PDF, lien d'une vidéo).
 //
-//   POST /api/gestion/alix/pieces?nom=<nom d'origine>   corps = les octets d'UN fichier → 201 {piece: {id, nom, type, taille, genre}}
+//   POST /api/gestion/alix/pieces                       corps = les octets d'UN fichier, en-tête X-Nom-Fichier = le nom
+//                                                       d'origine (encodeURIComponent ; ?nom= encore lu une version)
+//                                                       → 201 {piece: {id, nom, type, taille, genre}}
 //   GET  /api/gestion/alix/pieces/<id>                  les octets (?telecharger=1 : en pièce jointe)
 //
 // LE DÉPÔT. Le type se reconnaît aux octets (gestion/annonces.mjs, typeDocument), jamais au nom ni à l'en-tête : un PDF
 // jusqu'à POIDS_DOCUMENT (30 Mo), une photo JPEG, PNG ou WebP jusqu'à POIDS_PHOTO (15 Mo) ; tout le reste est refusé
 // (415). Le corps se lit en flux : dès les premiers octets le type fixe la borne, et la lecture s'arrête au premier
-// octet de trop (413), sans jamais garder plus que la borne. Rien n'est écrit avant ces deux contrôles. Les messages
+// octet de trop (413), sans jamais garder plus que la borne ; les morceaux lus partent à R2 dans un Blob, sans copie
+// assemblée. Rien n'est écrit avant ces deux contrôles. Les messages
 // sont ceux des pièces internes (gestion/pieces.mjs), déjà vus par Greg.
 //
 // LE RANGEMENT. Les octets dans R2 (seau PHOTOS), sous alix/, qu'aucune route publique ne sert (le worker des sites et
@@ -82,9 +85,10 @@ const TABLES = [
     quand INTEGER NOT NULL
   )`,
   "CREATE INDEX IF NOT EXISTS alix_pieces_message ON alix_pieces (compte, message)",
-  // Les tours du panneau qui portent des dépôts, et leur fin rendue (tâche 4) : `depots` (JSON, les ids envoyés au socle)
-  // posé au POST ; `rendu` (ms) posé une seule fois, par la première fin lue, qui range les pièces d'Alix. Purgés après
-  // un jour : le socle oublie un tour fini après 10 minutes.
+  // Les tours du panneau, dépôts ou non, et leur fin rendue (tâche 4) : `depots` (JSON, les ids envoyés au socle, ou [])
+  // posé au POST ; `rendu` (ms) posé une seule fois, par la première fin lue, qui range les pièces d'Alix (dans le POST, à
+  // la relecture, ou au chargement du fil : gestion/alix.mjs, reprendreLesTours). Purgés après un jour : le socle oublie
+  // un tour fini après 10 minutes.
   `CREATE TABLE IF NOT EXISTS alix_tours_pieces (
     tour TEXT PRIMARY KEY,
     compte TEXT NOT NULL,
@@ -192,7 +196,8 @@ async function lireDepot(request, nom) {
   if (!total) return { statut: 400, erreur: MESSAGES.vide };
   if (!type && reconnaitre()) return { statut: 415, erreur: MESSAGES.type };
   if (total > borne) return { statut: 413, erreur: MESSAGES.poids(borne) };
-  return { octets: assembler(morceaux, total), type };
+  // Les morceaux tels quels dans un Blob de longueur connue : pas de second tableau de toute la taille du fichier.
+  return { octets: new Blob(morceaux), taille: total, type };
 }
 
 /** Les `n` premiers octets d'une suite de morceaux. */
@@ -207,22 +212,15 @@ function debut(morceaux, n) {
   return new Uint8Array(sortie);
 }
 
-function assembler(morceaux, total) {
-  const sortie = new Uint8Array(total);
-  let i = 0;
-  for (const m of morceaux) { sortie.set(m, i); i += m.length; }
-  return sortie;
-}
-
 async function deposer(request, env, courtier) {
   if (!COURTIER.test(String(courtier ?? ""))) return INTROUVABLE();
   if (!env.PHOTOS) return json({ erreur: MESSAGES.stockage }, 503);
   const db = await basePieces(env);
-  const brut = new URL(request.url).searchParams.get("nom") || "";
+  const brut = nomDuDepot(request);
   const lu = await lireDepot(request, brut);
   if (lu.erreur) return json({ erreur: lu.erreur }, lu.statut);
-  const { octets, type } = lu;
-  const piece = { id: nouvelId(), nom: nomPropre(brut, type), type, taille: octets.length, genre: TYPES_PIECE[type].genre };
+  const { octets, taille, type } = lu;
+  const piece = { id: nouvelId(), nom: nomPropre(brut, type), type, taille, genre: TYPES_PIECE[type].genre };
   // Les octets d'abord ; si la ligne ne s'écrit pas, ils sont retirés.
   const cle = cleR2("depot", courtier, piece.id, type);
   await env.PHOTOS.put(cle, octets, { httpMetadata: { contentType: type } });
@@ -233,7 +231,37 @@ async function deposer(request, env, courtier) {
     await env.PHOTOS.delete(cle).catch(() => {});
     throw e;
   }
+  await purgerOrphelins(env, db, courtier);
   return json({ piece }, 201);
+}
+
+/** Le nom d'origine : l'en-tête X-Nom-Fichier (encodeURIComponent), sinon ?nom= (lu encore une version, pour un panneau
+ *  chargé avant l'en-tête). Mal encodé : vide, le nom par défaut le remplace. */
+function nomDuDepot(request) {
+  const entete = request.headers.get("X-Nom-Fichier");
+  if (entete !== null) {
+    try { return decodeURIComponent(entete); } catch { return ""; }
+  }
+  return new URL(request.url).searchParams.get("nom") || "";
+}
+
+// LES DÉPÔTS ORPHELINS. Un dépôt jamais parti avec un message (retiré avant l'envoi, tour en échec, onglet fermé) n'a
+// pas de `message` : après 24 heures, il est effacé de R2 puis de D1, au dépôt suivant du même compte, ORPHELINS_MAX au
+// plus par passage (comme la purge de alix_tours_pieces, sans tâche planifiée). Une panne se note et n'empêche pas le dépôt.
+const ORPHELINS_MAX = 5;
+const ORPHELIN_MS = 864e5;
+
+async function purgerOrphelins(env, db, courtier) {
+  try {
+    const { results } = await db.prepare("SELECT id, type FROM alix_pieces WHERE compte = ? AND origine = 'depot' AND message IS NULL AND quand < ? ORDER BY quand LIMIT ?")
+      .bind(courtier, Date.now() - ORPHELIN_MS, ORPHELINS_MAX).all();
+    for (const l of results) {
+      if (TYPES_PIECE[l.type]) await env.PHOTOS.delete(cleR2("depot", courtier, l.id, l.type));
+      await db.prepare("DELETE FROM alix_pieces WHERE id = ? AND compte = ? AND origine = 'depot' AND message IS NULL").bind(l.id, courtier).run();
+    }
+  } catch (e) {
+    console.error("alix_pieces : dépôts orphelins non effacés", e?.message ?? e);
+  }
 }
 
 /** Une pièce de ce compte : ses octets, inline ou en pièce jointe. `origine` : celle exigée (Alix : depot), ou null. */
@@ -254,6 +282,10 @@ async function servir(request, env, courtier, id, origine) {
       "Content-Disposition": disposition(telecharger ? "attachment" : "inline", titre, ext),
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
+      // Lue par la gestion seule ; une image ouverte seule dans un onglet ne charge ni ne lance rien. Pas de sandbox pour
+      // un PDF : Chrome ne l'afficherait plus.
+      "Cross-Origin-Resource-Policy": "same-origin",
+      ...(TYPES_PIECE[l.type].genre === "image" ? { "Content-Security-Policy": "default-src 'none'; img-src 'self'; sandbox" } : {}),
       ...(objet.size !== undefined ? { "Content-Length": String(objet.size) } : {}),
     },
   });
@@ -350,6 +382,21 @@ export async function noterDepotsDuTour(env, courtier, tour, ids) {
     db.prepare("INSERT INTO alix_tours_pieces (tour, compte, depots, rendu, quand) VALUES (?, ?, ?, NULL, ?) ON CONFLICT (tour) DO NOTHING")
       .bind(String(tour), courtier, JSON.stringify(identifiants(ids)), quand),
   ]);
+}
+
+/** Les tours de ce compte encore sans fin rendue, ouverts après `depuis` (ms), les plus récents d'abord : [{tour, quand}].
+ *  Lève sur une panne. */
+export async function toursAReprendre(env, courtier, depuis, n) {
+  const db = await basePieces(env);
+  const { results } = await db.prepare("SELECT tour, quand FROM alix_tours_pieces WHERE compte = ? AND rendu IS NULL AND quand > ? ORDER BY quand DESC LIMIT ?")
+    .bind(courtier, depuis, n).all();
+  return results.map((l) => ({ tour: String(l.tour), quand: Number(l.quand) }));
+}
+
+/** La fin d'un tour que le socle ne connaît plus, close sans rien ranger. Lève sur une panne. */
+export async function clore(env, courtier, tour) {
+  const db = await basePieces(env);
+  await db.prepare("UPDATE alix_tours_pieces SET rendu = ? WHERE tour = ? AND compte = ? AND rendu IS NULL").bind(Date.now(), String(tour), courtier).run();
 }
 
 /**

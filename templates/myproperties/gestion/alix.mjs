@@ -25,7 +25,7 @@
 //   GET  /api/gestion/alix/a-traiter             → {lignes, total}
 //   POST /api/gestion/alix/a-traiter/<id>        {geste, nom?} → {lignes, total, trace}
 // Les pièces (lot 4) : un PDF ou une photo déposé, ce qu'Alix rend pendant un tour, gestion/alix-pieces.mjs.
-//   POST /api/gestion/alix/pieces?nom=           les octets → 201 {piece}
+//   POST /api/gestion/alix/pieces                les octets, le nom dans X-Nom-Fichier → 201 {piece}
 //   GET  /api/gestion/alix/pieces/<id>           les octets ; Alix y lit un dépôt (la seule route du module qu'elle lit)
 // Le tour du panneau en tâche de fond (lot 4, tâche 4) : plus bas, « Le tour relu, ses pièces ».
 //   POST /api/gestion/alix/conversation          {texte, pieces?: [<id>]} → la réponse finie, ou 202 {en_cours: true, tour}
@@ -57,8 +57,8 @@ import {
 } from "./alix-actions.mjs";
 import { relevantDuTraiter, traiterRoute } from "./alix-traiter.mjs";
 import {
-  depotsDuCompte, lierPieces, noterDepotsDuTour, piecesDesMessages, piecesRoute, rangerPieceDAlix, relevantDesPiecesDAlix, reserverFinDuTour,
-  TYPES_PIECE,
+  clore, depotsDuCompte, lierPieces, noterDepotsDuTour, piecesDesMessages, piecesRoute, rangerPieceDAlix, relevantDesPiecesDAlix, reserverFinDuTour,
+  toursAReprendre, TYPES_PIECE,
 } from "./alix-pieces.mjs";
 import { baseActions, TOUR } from "./alix-actions.mjs";
 
@@ -236,14 +236,15 @@ async function conversation(request, env, session, appeler, contexte) {
     } catch (e) {
       console.error("alix_tours : tour non ouvert", e?.message ?? e);
     }
-    if (corps.pieces) {
-      try {
-        await noterDepotsDuTour(env, session.courtier, corps.tour, corps.pieces.map((p) => p.cle));
-      } catch (e) {
-        console.error("alix_tours_pieces : dépôts du tour non notés", e?.message ?? e);
-      }
+    // Chaque tour, dépôts ou non : sa fin se prend une fois, au POST, à la relecture, ou au chargement du fil.
+    try {
+      await noterDepotsDuTour(env, session.courtier, corps.tour, (corps.pieces || []).map((p) => p.cle));
+    } catch (e) {
+      console.error("alix_tours_pieces : tour non noté", e?.message ?? e);
     }
   }
+  // Le fil se charge (la première page) : les tours de ce compte que personne n'a relus jusqu'au bout sont finis ici.
+  if (!corps && !parametres) await reprendreLesTours(env, session, contexte, s, clePanneau, appeler);
 
   // Pas de délai plus court que celui de la porte (90 s) : un tour coupé ici pourrait avoir eu lieu, et un second
   // essai ferait un message en double.
@@ -394,6 +395,54 @@ async function tourDuCompte(env, compte, tour) {
   }
 }
 
+/** GET <socle>/site/<client>/conversation/tour?tour=, compte signé. Lève si le socle est injoignable. */
+async function lireTourAuSocle(s, clePanneau, session, appeler, tour) {
+  return appeler(`${s.base}/site/${s.client}/conversation/tour?${new URLSearchParams({ tour })}`, {
+    method: "GET",
+    headers: {
+      authorization: `Bearer ${s.cle}`,
+      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, "GET", "/site/conversation/tour", null),
+    },
+    redirect: "manual", // la clé ne suit jamais une redirection
+  });
+}
+
+// LA REPRISE. Seuls le POST et la relecture du panneau finissaient un tour : un navigateur qui cesse de relire (502
+// passager, page rechargée, onglet fermé) perdait la fiche d'un tour long. Au chargement du fil (GET sans `avant`), les
+// tours de ce compte encore sans fin rendue (alix_tours_pieces), ouverts depuis moins de 10 minutes (le socle oublie un
+// tour fini après 10 minutes), trois au plus, sont relus au socle : fini, finDuTour range ses pièces avant que le fil se
+// lise ; en cours, rien. Inconnu au socle (arrêté, oublié, conteneur redémarré) et ouvert depuis plus de 2 minutes (le POST
+// a eu le temps de le lancer), sa fin est close. Rien de ceci ne fait échouer le fil.
+const REPRISE_MAX = 3;
+const REPRISE_MS = 10 * 60000;
+const INCONNU_MS = 2 * 60000;
+
+async function reprendreLesTours(env, session, contexte, s, clePanneau, appeler) {
+  if (!env.RECHERCHES) return;
+  let tours;
+  try {
+    tours = await toursAReprendre(env, session.courtier, Date.now() - REPRISE_MS, REPRISE_MAX);
+  } catch (e) {
+    console.error("alix_tours_pieces : tours à reprendre non lus", e?.message ?? e);
+    return;
+  }
+  await Promise.all(tours.map(async ({ tour, quand }) => {
+    try {
+      const r = await lireTourAuSocle(s, clePanneau, session, appeler, tour);
+      if (r.status === 404) {
+        if (Date.now() - quand > INCONNU_MS) await clore(env, session.courtier, tour);
+        return;
+      }
+      if (!r.ok) return;
+      const j = await r.json().catch(() => null);
+      if (!j || j.en_cours === true || typeof j.reponse !== "string") return;
+      await finDuTour(env, session, contexte, s, clePanneau, appeler, tour, j);
+    } catch (e) {
+      console.error("alix : tour non repris", e?.message ?? e);
+    }
+  }));
+}
+
 async function tourRoute(request, env, route, session, appeler, contexte) {
   const relire = route === ROUTE_TOUR;
   if (request.method !== (relire ? "GET" : "POST")) return json({ erreur: "Introuvable." }, 404);
@@ -411,18 +460,17 @@ async function tourRoute(request, env, route, session, appeler, contexte) {
   }
   if (!(await tourDuCompte(env, session.courtier, tour))) return json({ erreur: "Introuvable." }, 404);
 
-  const chemin = relire ? "/site/conversation/tour" : "/site/conversation/arreter";
   const corps = relire ? null : JSON.stringify({ tour });
   let r;
   try {
-    r = await appeler(`${s.base}/site/${s.client}${chemin.slice("/site".length)}${relire ? `?${new URLSearchParams({ tour })}` : ""}`, {
-      method: relire ? "GET" : "POST",
+    r = relire ? await lireTourAuSocle(s, clePanneau, session, appeler, tour) : await appeler(`${s.base}/site/${s.client}/conversation/arreter`, {
+      method: "POST",
       headers: {
         authorization: `Bearer ${s.cle}`,
-        "x-gestion-compte": await compteSigne(clePanneau, session.courtier, relire ? "GET" : "POST", chemin, corps),
-        ...(corps ? { "content-type": "application/json" } : {}),
+        "x-gestion-compte": await compteSigne(clePanneau, session.courtier, "POST", "/site/conversation/arreter", corps),
+        "content-type": "application/json",
       },
-      ...(corps ? { body: corps } : {}),
+      body: corps,
       redirect: "manual", // la clé ne suit jamais une redirection
     });
   } catch {

@@ -68,7 +68,10 @@ async function appel(methode, chemin, { entetes, corps, modules = MODULES_ALLUME
   try { lu = JSON.parse(corpsTexte); } catch {}
   return { status: r.status, corps: corpsTexte, octets, json: lu, entetes: r.headers, cookie: r.headers.has("Set-Cookie") };
 }
-const deposer = async (octets, nom, options = {}) => appel("POST", `/api/gestion/alix/pieces?nom=${encodeURIComponent(nom)}`, { corps: octets, ...options });
+// Le nom d'origine part dans l'en-tête X-Nom-Fichier, encodé comme le panneau l'encode (encodeURIComponent).
+const deposer = async (octets, nom, options = {}) => appel("POST", "/api/gestion/alix/pieces", {
+  corps: octets, ...options, entetes: { ...(options.entetes ?? await parCookie()), "X-Nom-Fichier": encodeURIComponent(nom) },
+});
 const lirePiece = async (id, options = {}) => appel("GET", `/api/gestion/alix/pieces/${id}`, options);
 
 // Des fichiers de forme connue : l'en-tête qui les fait reconnaître, puis du remplissage.
@@ -120,6 +123,9 @@ cas("…relu : les octets, son type, inline, no-store, nosniff", vu.status === 2
   && vu.entetes.get("content-type") === "application/pdf" && /^inline; filename="Plaquette essai\.pdf"/.test(vu.entetes.get("content-disposition") || "")
   && vu.entetes.get("cache-control") === "no-store" && vu.entetes.get("x-content-type-options") === "nosniff",
   `${vu.status} ${vu.entetes.get("content-disposition")} ${vu.entetes.get("cache-control")}`);
+cas("…un PDF : Cross-Origin-Resource-Policy same-origin, sans sandbox (Chrome ne l'afficherait plus)",
+  vu.entetes.get("cross-origin-resource-policy") === "same-origin" && !/sandbox/.test(vu.entetes.get("content-security-policy") || ""),
+  `${vu.entetes.get("cross-origin-resource-policy")} / ${vu.entetes.get("content-security-policy")}`);
 const juste = await deposer(PDF(POIDS_DOCUMENT), "Juste.pdf");
 cas(`…un PDF de ${MO(POIDS_DOCUMENT)} Mo tout juste : accepté`, juste.status === 201 && juste.json.piece.taille === POIDS_DOCUMENT, `${juste.status}`);
 if (juste.json?.piece) await R2.delete(`alix/depots/${JULIEN}/${juste.json.piece.id}.pdf`);
@@ -326,6 +332,59 @@ console.log("\nLe compte de Greg ne voit rien");
   // Tâche 4 : la route existe ; sans socle réglé, 503 comme la conversation (la relecture est essayée dans
   // tests/gestion-alix-conversation.test.mjs).
   cas("…pour le compte de la liste, la relecture du tour passe la garde : 503 sans socle", julienTour.status === 503, `${julienTour.status}`);
+}
+
+// ── Lot 4, correctifs du 19.12.2026 ─────────────────────────────
+
+console.log("\nCorrectifs du lot 4");
+{
+  // Une image : ni script ni ressource étrangère, même ouverte seule dans un onglet.
+  const photo = await deposer(JPEG(), "Salon essai.jpg");
+  const vue = await lirePiece(photo.json?.piece?.id);
+  cas("piece_image_csp : une image : CSP default-src 'none'; img-src 'self'; sandbox, et CORP same-origin",
+    vue.status === 200 && vue.entetes.get("content-security-policy") === "default-src 'none'; img-src 'self'; sandbox"
+    && vue.entetes.get("cross-origin-resource-policy") === "same-origin", `${vue.entetes.get("content-security-policy")}`);
+
+  // Le nom par l'en-tête X-Nom-Fichier : accents, point d'interrogation, esperluette passent ; ?nom= est encore lu une version.
+  const bizarre = await deposer(PDF(), "Séjour & été ?.pdf");
+  const ancien = await appel("POST", `/api/gestion/alix/pieces?nom=${encodeURIComponent("Ancien essai.pdf")}`, { corps: PDF() });
+  const lesDeux = await appel("POST", `/api/gestion/alix/pieces?nom=${encodeURIComponent("Adresse.pdf")}`, {
+    corps: PDF(), entetes: { ...(await parCookie()), "X-Nom-Fichier": encodeURIComponent("En-tete.pdf") },
+  });
+  const casse = await appel("POST", "/api/gestion/alix/pieces", { corps: PDF(), entetes: { ...(await parCookie()), "X-Nom-Fichier": "%E0%A4%A" } });
+  cas("nom_en_tete : X-Nom-Fichier décodé ; ?nom= encore lu ; l'en-tête l'emporte ; mal encodé : « Document.pdf »",
+    bizarre.json?.piece?.nom === "Séjour & été ?.pdf" && ancien.json?.piece?.nom === "Ancien essai.pdf" && lesDeux.json?.piece?.nom === "En-tete.pdf"
+    && casse.status === 201 && casse.json?.piece?.nom === "Document.pdf", [bizarre, ancien, lesDeux, casse].map((x) => x.json?.piece?.nom ?? x.corps).join(" | "));
+
+  // Rangé dans R2 sans copie assemblée : un Blob (ou un flux), de la bonne taille.
+  const put = R2.put;
+  const ranges = [];
+  R2.put = async (cle, octets, options) => { ranges.push({ cle, blob: octets instanceof Blob, flux: !!octets?.getReader, taille: octets?.size ?? octets?.length }); return put.call(R2, cle, octets, options); };
+  const gros = PDF(300000);
+  const g = await deposer(gros, "Gros essai.pdf");
+  R2.put = put;
+  const rangee = ranges.find((x) => x.cle.endsWith(`${g.json?.piece?.id}.pdf`));
+  cas("depot_sans_copie : la pièce part à R2 en Blob ou en flux, pas en Uint8Array assemblé ; mêmes octets",
+    g.status === 201 && rangee && (rangee.blob || rangee.flux) && egal(R2.objets.get(rangee.cle).octets, gros), JSON.stringify(rangee));
+
+  // Les dépôts orphelins (sans message, de plus de 24 heures) : effacés de R2 et de D1 au dépôt suivant du même compte,
+  // cinq au plus par passage ; ni ceux d'un message, ni les récents, ni ceux d'un autre compte.
+  const vieux = Date.now() - 25 * 3600000;
+  const ins = db.sqlite.prepare("INSERT INTO alix_pieces (id, compte, origine, message, genre, nom, type, taille, legende, lien, quand) VALUES (?, ?, 'depot', ?, 'document', 'Orphelin.pdf', 'application/pdf', 10, NULL, NULL, ?)");
+  const fabrique = async (id, compte, message, quand) => { ins.run(id, compte, message, quand); await R2.put(`alix/depots/${compte}/${id}.pdf`, PDF(64), { httpMetadata: { contentType: "application/pdf" } }); };
+  const orphelins = Array.from({ length: 7 }, (_, i) => "p" + "e".repeat(23) + i);
+  for (const [i, id] of orphelins.entries()) await fabrique(id, JULIEN, null, vieux - i * 1000);
+  const lie = "p" + "f".repeat(23) + "1", recent = "p" + "f".repeat(23) + "2", deGreg = "p" + "f".repeat(23) + "3";
+  await fabrique(lie, JULIEN, "m77", vieux);
+  await fabrique(recent, JULIEN, null, Date.now() - 3600000);
+  await fabrique(deGreg, GREG, null, vieux);
+  const reste = (id, compte = JULIEN) => !!ligne(id) && R2.objets.has(`alix/depots/${compte}/${id}.pdf`);
+  const parti = (id, compte = JULIEN) => !ligne(id) && !R2.objets.has(`alix/depots/${compte}/${id}.pdf`);
+  await deposer(PDF(), "Suivant 1.pdf");
+  const apres1 = orphelins.filter((id) => parti(id)).length;
+  await deposer(PDF(), "Suivant 2.pdf");
+  cas("orphelins_purges : cinq au plus par dépôt, effacés de R2 et de D1, puis le reste au dépôt suivant", apres1 === 5 && orphelins.every((id) => parti(id)), `${apres1}`);
+  cas("…ni un dépôt rattaché à un message, ni un récent, ni celui d'un autre compte", reste(lie) && reste(recent) && reste(deGreg, GREG));
 }
 
 // ── Le préfixe n'est jamais public ──────────────────────────────

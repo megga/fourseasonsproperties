@@ -37,6 +37,8 @@
     // Validés par Julien le 19.12.2026 : les noms lus de la carte en cours, des gestes d'envoi, des puces ; la cinquième pièce.
     ficheEnCours: "Fiche PDF en cours, ", envoyerFicheA: "Envoyer la fiche à ", envoyerMessageA: "Envoyer le message à ", annulerEnvoiA: "Annuler l’envoi à ",
     photoLue: "photo", quatrePieces: "Quatre pièces au plus.",
+    // Décision de Julien, 19.12.2026 : sous le nom d'une ligne « Envoyer à … ? » dont le message porte le mot de passe.
+    avecMotDePasse: "avec le mot de passe",
     etapes: { photo: "Je regarde la photo", photos: "Je regarde les photos", texte: "J’écris le texte", page: "Je mets en page" },
   };
   const IC = {
@@ -76,6 +78,9 @@
     // Lot 4 : les pièces jointes pas encore envoyées ; le tour en cours (relu toutes les 1,5 s) ; la carte de la fiche
     // qui se compose.
     jointes: [], encours: null, compose: null,
+    // Un arrêt envoyé au socle et pas encore répondu : le bouton reste « Arrêter », éteint. Les adresses blob: des
+    // vignettes de photos jointes, rendues dès qu'elles ne servent plus.
+    arret: null, blobs: new Set(),
   };
   let D = {}; // les éléments du panneau
 
@@ -504,7 +509,13 @@
     }
     return { f, jour };
   }
-  function viderFil() { D.log.textContent = ""; E.dernierJour = ""; }
+  function viderFil() {
+    D.log.textContent = "";
+    E.dernierJour = "";
+    // Le fil redessiné : seules les vignettes des pièces encore jointes gardent leur adresse blob:.
+    const gardees = new Set(E.jointes.map((j) => j.url));
+    for (const u of [...E.blobs]) if (!gardees.has(u)) rendreBlob(u);
+  }
   function dessinerFil() {
     viderFil();
     if (!E.messages.length) { const p = document.createElement("p"); p.className = "ax-fil-vide"; p.textContent = T.aucun; D.log.appendChild(p); return; }
@@ -614,7 +625,9 @@
       case "brouillon": return { ic: IC.doc, nom: (l.bien && l.bien.titre) || "", quoi: T.brouillon, ouvrable: true };
       case "rappel": return { ic: IC.msg, nom: majuscule(String(l.texte || "")), quoi: T.rappel, coche: true };
       // Lot 4 : l'envoi préparé par Alix, ses gestes toujours visibles (planche Alix-envoi) ; le document dessous s'il y en a un.
-      case "envoi": return { ic: IC.doc, nom: String(l.question || "").replace(/ \?$/, "\u00a0?"), quoi: l.document || "", ouverte: true };
+      // Avec le mot de passe du bien : « <titre>, avec le mot de passe » ; sans titre, jamais « avec le mot de passe » seul.
+      case "envoi": return { ic: IC.doc, nom: String(l.question || "").replace(/ \?$/, "\u00a0?"),
+        quoi: l.motDePasse === true && l.titre ? l.titre + ", " + T.avecMotDePasse : l.document || "", ouverte: true };
       default: return null;
     }
   }
@@ -924,8 +937,9 @@
     D.jointes.addEventListener("click", (e) => {
       const x = e.target.closest("[data-ax-retirer]");
       if (x) { retirerJointe(Number(x.dataset.axRetirer), true); return; }
+      // L'aperçu d'une pièce jointe : seulement une fois son id revenu, sur la route de la pièce, jamais sur le fichier local.
       const v = e.target.closest("[data-ax-voir-j]");
-      if (v) { const j = E.jointes.find((y) => y.cle === Number(v.dataset.axVoirJ)); if (j) ouvrirApercu(j, v); }
+      if (v) { const j = E.jointes.find((y) => y.cle === Number(v.dataset.axVoirJ)); if (j && j.id) ouvrirApercu({ id: j.id, nom: j.nom, genre: j.genre, type: j.type }, v); }
     });
   }
   function ouvrirMenuPlus() {
@@ -946,35 +960,48 @@
     D.depotErr.textContent = t || "";
     D.depotErr.hidden = !t;
   }
+  // Une vignette locale seulement pour une photo d'un type que le serveur accepte ; rendue dès qu'elle ne sert plus.
+  const PHOTO_ACCEPTEE = /^image\/(jpeg|png|webp)$/;
+  function blobDe(f) { const u = URL.createObjectURL(f); E.blobs.add(u); return u; }
+  function rendreBlob(u) { if (u && E.blobs.delete(u)) URL.revokeObjectURL(u); }
+  // Les dépôts partent un par un, dans l'ordre : un seul fichier à la fois en mémoire du serveur.
+  let fileDepots = Promise.resolve();
   function joindreFichiers(liste) {
     erreurDepot("");
     const place = Math.max(0, PIECES_MAX - E.jointes.length);
     // Au-delà de quatre, les fichiers en trop ne partent pas ; le message reste jusqu'au retrait d'une pièce.
     if (liste.length > place) erreurDepot(T.quatrePieces);
     for (const f of liste.slice(0, place)) {
-      const j = { cle: ++nJointe, id: null, nom: f.name || "", genre: /^image\//.test(f.type) ? "image" : "document", type: f.type || "", url: URL.createObjectURL(f), etat: "envoi" };
+      const photo = PHOTO_ACCEPTEE.test(f.type || "");
+      const j = { cle: ++nJointe, id: null, nom: f.name || "", genre: photo ? "image" : "document", type: f.type || "", url: photo ? blobDe(f) : "", etat: "envoi" };
       E.jointes.push(j);
-      API.deposerAlix(f).then((r) => {
-        const p = (r && r.piece) || {};
-        if (!E.jointes.includes(j)) return;
-        if (typeof p.id !== "string") throw new Error("");
-        Object.assign(j, { id: p.id, nom: p.nom || j.nom, genre: p.genre === "image" ? "image" : "document", type: p.type || j.type, etat: "ok" });
-        dessinerJointes();
-        majEnvoi();
-      }).catch((e) => {
-        if (!E.jointes.includes(j)) return;
-        retirerJointe(j.cle, false);
-        // Le refus du serveur, tel quel (gestion/alix-pieces.mjs : type refusé, trop lourd).
-        erreurDepot((e && e.message) || T.sansReponse);
-      });
+      fileDepots = fileDepots.then(() => deposerJointe(j, f));
     }
     dessinerJointes();
     majEnvoi();
     if (E.ouvert && !AU_DOIGT.matches) D.champ.focus({ preventScroll: true });
   }
+  // Ne lève pas : la file continue après un refus. Une pièce retirée avant son tour ne part pas.
+  function deposerJointe(j, f) {
+    if (!E.jointes.includes(j)) return null;
+    return API.deposerAlix(f).then((r) => {
+      const p = (r && r.piece) || {};
+      if (!E.jointes.includes(j)) return;
+      if (typeof p.id !== "string") throw new Error("");
+      Object.assign(j, { id: p.id, nom: p.nom || j.nom, genre: p.genre === "image" ? "image" : "document", type: p.type || j.type, etat: "ok" });
+      dessinerJointes();
+      majEnvoi();
+    }).catch((e) => {
+      if (!E.jointes.includes(j)) return;
+      retirerJointe(j.cle, false);
+      // Le refus du serveur, tel quel (gestion/alix-pieces.mjs : type refusé, trop lourd).
+      erreurDepot((e && e.message) || T.sansReponse);
+    });
+  }
   function retirerJointe(cle, rendre) {
     const i = E.jointes.findIndex((j) => j.cle === cle);
     if (i < 0) return;
+    rendreBlob(E.jointes[i].url);
     E.jointes.splice(i, 1);
     if (rendre && D.depotErr.textContent === T.quatrePieces) erreurDepot("");
     dessinerJointes();
@@ -988,8 +1015,8 @@
     D.jointes.hidden = !E.jointes.length;
     D.jointes.innerHTML = E.jointes.map((j) => {
       const photo = j.genre === "image";
-      const ic = photo ? `<img src="${esc(j.url)}" alt="">` : IC.document.replace(/width="20" height="20"/, 'width="14" height="14"');
-      return `<span class="ax-contexte ax-jointe${j.etat === "envoi" ? " ax-en-depot" : ""}"${j.etat === "envoi" ? ' aria-busy="true"' : ""}><span class="ax-piece-ic">${ic}</span><button type="button" class="ax-contexte-t ax-piece-voir" data-ax-voir-j="${j.cle}" aria-label="${att(j.nom + ", " + (photo ? T.photoLue : T.pdf))}">${photo ? T.photo : esc(j.nom)}</button><button type="button" class="ax-piece-x" data-ax-retirer="${j.cle}" aria-label="${T.retirer}" title="${T.retirer}">${IC.x}</button></span>`;
+      const ic = photo && j.url ? `<img src="${esc(j.url)}" alt="">` : IC.document.replace(/width="20" height="20"/, 'width="14" height="14"');
+      return `<span class="ax-contexte ax-jointe${j.etat === "envoi" ? " ax-en-depot" : ""}"${j.etat === "envoi" ? ' aria-busy="true"' : ""}><span class="ax-piece-ic">${ic}</span><button type="button" class="ax-contexte-t ax-piece-voir" data-ax-voir-j="${j.cle}" aria-label="${att(j.nom + ", " + (photo ? T.photoLue : T.pdf))}"${j.id ? "" : " disabled"}>${photo ? T.photo : esc(j.nom)}</button><button type="button" class="ax-piece-x" data-ax-retirer="${j.cle}" aria-label="${T.retirer}" title="${T.retirer}">${IC.x}</button></span>`;
     }).join("");
     D.plus.disabled = E.jointes.length >= PIECES_MAX;
   }
@@ -1071,33 +1098,37 @@
   const dicteeOccupee = () => !!(moteur && moteur.occupe);
   // Pendant l'attente, le bouton d'envoi devient « Arrêter » : le même bouton, qui garde le focus quand il change.
   function majEnvoi() {
-    const arret = E.attente;
+    const arret = E.attente || !!E.arret;
     if (D.envoyer.classList.contains("ax-arreter") !== arret) {
       D.envoyer.classList.toggle("ax-arreter", arret);
       D.envoyer.innerHTML = arret ? IC.arreter : IC.envoyer;
       D.envoyer.setAttribute("aria-label", arret ? T.stop : T.envoyer);
       D.envoyer.title = arret ? T.stop : T.envoyer;
     }
-    // Le serveur demande un texte, même avec une pièce (gestion/alix.mjs : « Message vide. »).
-    D.envoyer.disabled = !arret && (dicteeOccupee() || !D.champ.value.trim() || E.jointes.some((j) => j.etat !== "ok"));
+    // Le serveur demande un texte, même avec une pièce (gestion/alix.mjs : « Message vide. »). Un arrêt pas encore
+    // répondu : « Arrêter » éteint.
+    D.envoyer.disabled = !!E.arret || (!arret && (dicteeOccupee() || !D.champ.value.trim() || E.jointes.some((j) => j.etat !== "ok")));
   }
 
   let points = null;
-  // Le tour : la réponse du POST, ou 202 puis la relecture toutes les 1,5 s, 260 s au plus (gestion/alix.mjs).
-  const RELIRE_MS = 1500, TOUR_MAX_MS = 260000;
+  // Le tour : la réponse du POST, ou 202 puis la relecture toutes les 1,5 s. Le socle coupe un tour à 240 s : le panneau
+  // attend 280 s au plus. Une relecture en panne (5xx, réseau) se réessaie ; trois de suite, « Pas de réponse ».
+  const RELIRE_MS = 1500, TOUR_MAX_MS = 280000, ECHECS_MAX = 3;
   function envoyer() {
     const texte = D.champ.value.trim();
-    if (!texte || E.attente || dicteeOccupee() || E.jointes.some((j) => j.etat !== "ok")) return;
+    if (!texte || E.attente || E.arret || dicteeOccupee() || E.jointes.some((j) => j.etat !== "ok")) return;
     // Une réponse encore en train de s'écrire s'achève d'un coup.
     finirFlux();
     fermerMenuPlus(false);
     erreurDepot("");
     const jointes = E.jointes.splice(0);
     dessinerJointes();
-    const mien = ajouterMessage({ de: "greg", texte, quand: Date.now(), pieces: piecesLues(jointes.map((j) => ({ nom: j.nom, genre: j.genre, type: j.type, url: j.url }))) });
+    // Sous la bulle, les pièces lues sur leur route : les vignettes locales ne servent plus.
+    const mien = ajouterMessage({ de: "greg", texte, quand: Date.now(), pieces: piecesLues(jointes.map((j) => ({ id: j.id, nom: j.nom, genre: j.genre, type: j.type }))) });
+    for (const j of jointes) rendreBlob(j.url);
     D.champ.value = "";
     E.attente = true;
-    const tour = E.encours = { id: null, arrete: false, debut: Date.now(), mien, t: 0 };
+    const tour = E.encours = { id: null, arrete: false, debut: Date.now(), mien, t: 0, echecs: 0 };
     majEnvoi();
     // Les trois points, aussi longtemps qu'Alix met à répondre ; « Alix écrit » est lu dans le fil.
     points = document.createElement("div");
@@ -1106,17 +1137,27 @@
     D.log.appendChild(points);
     auBas();
     API.ecrireAlix(texte, jointes.map((j) => j.id)).then((r) => {
-      if (tour.arrete) { if (r && r.en_cours && r.tour) API.arreterAlix(r.tour).catch(() => {}); return; }
+      if (tour.arrete) {
+        // Arrêté avant le 202 : l'arrêt part dès que le tour est connu ; un tour déjà fini s'affiche.
+        if (r && r.en_cours === true && typeof r.tour === "string") { tour.id = r.tour; arreterAuSocle(tour); return; }
+        afficherFini(r);
+        finArret(tour);
+        return;
+      }
       if (E.encours !== tour) return;
       if (r && r.en_cours === true && typeof r.tour === "string") { tour.id = r.tour; relireTour(tour); return; }
       finirTour(tour, r);
-    }).catch(() => { if (E.encours === tour && !tour.arrete) echecTour(tour); });
+    }).catch(() => {
+      if (tour.arrete) { finArret(tour); return; }
+      if (E.encours === tour) echecTour(tour);
+    });
   }
   function relireTour(tour) {
     tour.t = setTimeout(() => {
       if (E.encours !== tour || tour.arrete) return;
       API.tourAlix(tour.id).then((r) => {
         if (E.encours !== tour || tour.arrete) return;
+        tour.echecs = 0;
         if (r && r.en_cours === true) {
           poserEtapes(r.etapes);
           if (Date.now() - tour.debut > TOUR_MAX_MS) echecTour(tour);
@@ -1124,7 +1165,14 @@
           return;
         }
         finirTour(tour, r);
-      }).catch(() => { if (E.encours === tour && !tour.arrete) echecTour(tour); });
+      }).catch((e) => {
+        if (E.encours !== tour || tour.arrete) return;
+        // Une panne passagère (502 du socle qui se réveille, réseau) : la relecture suivante ; un refus (404 : tour
+        // inconnu), tout de suite « Pas de réponse ». Le serveur finit le tour au prochain chargement du fil.
+        const passagere = !e || !e.statut || e.statut >= 500;
+        if (passagere && ++tour.echecs < ECHECS_MAX && Date.now() - tour.debut <= TOUR_MAX_MS) relireTour(tour);
+        else echecTour(tour);
+      });
     }, RELIRE_MS);
   }
   function finirTour(tour, r) {
@@ -1136,10 +1184,16 @@
     E.encours = null;
     E.attente = false;
     majEnvoi();
+    afficherFini(r, compose);
+  }
+  // La réponse finie d'un tour, au bout du fil ; `compose` : la carte de la fiche qui se composait, remplacée.
+  function afficherFini(r, compose) {
+    const reponse = r && typeof r.reponse === "string" ? r.reponse.trim() : "";
+    if (!reponse) return;
     // Les textes gardés par les outils (un mot de passe) : des messages d'Alix sous sa réponse, rangés nulle part.
     const messages = (Array.isArray(r.messages) ? r.messages : []).filter((t) => typeof t === "string" && t.trim());
     recevoir({ id: r.id, texte: reponse, quand: r.quand ?? Date.now(), cartes: r.cartes, actions: r.actions,
-      pieces: piecesLues(r.pieces).filter((p) => p.origine !== "depot") }, { remplace: compose, messages });
+      pieces: piecesLues(r.pieces).filter((p) => p.origine !== "depot") }, { remplace: compose || null, messages });
   }
   function echecTour(tour) {
     clearTimeout(tour.t);
@@ -1154,18 +1208,33 @@
     rendreFocus();
   }
   // « Arrêter » : la carte en cours part, l'attente cesse ; le socle annule le tour (avant le 202, dès qu'il le donne).
+  // Jusqu'à sa réponse, le bouton reste « Arrêter », éteint. {arrete: false} : le tour avait déjà fini ; il est relu une
+  // fois, pour l'afficher et ranger ses pièces.
   function arreter() {
     const tour = E.encours;
-    if (!tour) return;
+    if (!tour || E.arret) return;
     tour.arrete = true;
     clearTimeout(tour.t);
-    if (tour.id) API.arreterAlix(tour.id).catch(() => {});
     retirerPoints();
     retirerCompose();
     E.encours = null;
     E.attente = false;
+    E.arret = tour;
     majEnvoi();
+    // Le bouton s'éteint : le curseur va au champ d'écriture, comme avant.
     if (!AU_DOIGT.matches) D.champ.focus({ preventScroll: true });
+    if (tour.id) arreterAuSocle(tour);
+  }
+  function arreterAuSocle(tour) {
+    API.arreterAlix(tour.id)
+      .then((r) => (r && r.arrete === false ? API.tourAlix(tour.id).then((f) => { if (f && f.en_cours !== true) afficherFini(f); }) : null))
+      .catch(() => {})
+      .finally(() => finArret(tour));
+  }
+  function finArret(tour) {
+    if (E.arret !== tour) return;
+    E.arret = null;
+    majEnvoi();
   }
   function retirerPoints() { if (points) { points.remove(); points = null; } }
   // Après une réponse, le curseur revient au champ (au clavier ; au doigt, le clavier ne se rouvre pas de lui-même).

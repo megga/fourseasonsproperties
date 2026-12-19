@@ -74,9 +74,21 @@ const depot = fauxGithub(RACINE);
     if (porte.panne.has(quoi)) throw new TypeError("fetch failed (porte endormie, essai)");
     if (quoi === "journal") return new Response(JSON.stringify({ periode: "ces 7 derniers jours", total: porte.journal.length, personnes: porte.journal }));
     if (quoi === "rappels") return new Response(JSON.stringify({ rappels: porte.rappels, ...(porte.heure !== undefined ? { heure: porte.heure } : {}) }));
-    // L'envoi préparé (lot 4) : lu en GET ; le geste rend porte.etat, puis l'envoi n'est plus préparé.
+    // L'envoi préparé (lot 4), comme le socle (megga-agents#639) : lu en GET {envoi: {nom, numero, sujet, document,
+    // quand, slug, titre, mot_de_passe}} ; le geste {geste, quand}, rien d'autre (sinon 400), `quand` comparé à la
+    // milliseconde à celui du GET (porte.decale le fausse) : s'il ne correspond pas, « aucun » et rien ne part. Sinon
+    // porte.etat ; l'envoi reste préparé après un échec, part après le reste.
     if (quoi === "envoi" && (options.method || "GET") === "GET") return new Response(JSON.stringify({ envoi: porte.envoi }));
-    if (quoi === "envoi") { porte.envoi = null; return new Response(JSON.stringify(porte.etat)); }
+    if (quoi === "envoi") {
+      if (!corps || Object.keys(corps).sort().join() !== "geste,quand" || !["envoyer", "annuler"].includes(corps.geste)
+        || typeof corps.quand !== "number" || !Number.isFinite(corps.quand)) return new Response(JSON.stringify({ erreur: "corps refusé" }), { status: 400 });
+      const attendu = porte.envoi ? porte.envoi.quand + (porte.decale || 0) : null;
+      if (attendu === null || Math.round(corps.quand * 1000) !== Math.round(attendu * 1000)) {
+        return new Response(JSON.stringify({ etat: "aucun", nom: null, numero: null, slug: null }));
+      }
+      if (porte.etat?.etat !== "echec") porte.envoi = null;
+      return new Response(JSON.stringify(porte.etat));
+    }
     if (quoi === "trace") return new Response(JSON.stringify({ id: "t1", quand: Date.now() / 1000 }), { status: porte.trace });
     return new Response("{}", { status: 404 });
   };
@@ -422,9 +434,11 @@ console.log("\nL'envoi préparé");
   const INSCRIT = await rechercheDe({ nom: "Client Essai Envoi", telephone: "079 000 00 21" });
   const DOUBLE_A = await rechercheDe({ nom: "Client Essai Double A", telephone: "+41 79 000 00 22" });
   const DOUBLE_B = await rechercheDe({ nom: "Client Essai Double B", telephone: "0041790000022" });
-  const quand = Math.floor(Date.now() / 1000) - 120 + 0.25;
+  // Un instant à décimales, comme time.time() au socle : il repart tel quel, sans arrondi.
+  const quand = Math.floor(Date.now() / 1000) - 120 + 0.123456789;
   const preparer = (autres = {}) => {
-    porte.envoi = { nom: "Client Essai Envoi", numero: "41790000021", sujet: "Villa d'essai", document: "Fiche essai.pdf", quand, slug: BIEN, ...autres };
+    porte.envoi = { nom: "Client Essai Envoi", numero: "41790000021", sujet: "Villa d'essai", document: "Fiche essai.pdf", quand, slug: BIEN, titre: "Villa d'essai",
+      mot_de_passe: false, ...autres };
   };
   const envoisDe = async (id) => (await lireRecherche(id)).envois || [];
   const id = `e-${Math.round(quand)}`;
@@ -456,10 +470,10 @@ console.log("\nL'envoi préparé");
   const avant = (await envoisDe(INSCRIT)).length;
   const ok = await geste(id, { geste: "envoyer" });
   const poste = porte.appels.find((x) => x.url.endsWith("/envoi") && x.methode === "POST");
-  const brut = JSON.stringify({ geste: "envoyer" });
+  const brut = JSON.stringify({ geste: "envoyer", quand });
   const [, c2, e2, s2] = String(poste?.entetes["x-gestion-compte"] || "").split(":");
-  cas("envoyer_inscrit : POST /site/envoi {geste: envoyer}, signé sur le corps brut", JSON.stringify(poste?.corps) === brut
-    && c2 === JULIEN && s2 === await hmacHex(`v2\n${c2}\n${e2}\nPOST\n/site/envoi\n${await sha256Hex(brut)}`, CLE_PANNEAU), JSON.stringify(poste?.corps));
+  cas("envoyer_inscrit : POST /site/envoi {geste: envoyer, quand}, le quand exact du GET, signé sur le corps brut envoyé", JSON.stringify(poste?.corps) === brut
+    && poste.corps.quand === quand && c2 === JULIEN && s2 === await hmacHex(`v2\n${c2}\n${e2}\nPOST\n/site/envoi\n${await sha256Hex(brut)}`, CLE_PANNEAU), JSON.stringify(poste?.corps));
   const envois = await envoisDe(INSCRIT);
   cas("…inscrit dans la recherche au même numéro (079… = 41…), date du jour à Genève", ok.status === 200 && ok.json.inscrit === true && ok.json.etat === "envoye"
     && envois.length === avant + 1 && envois.some((x) => x.slug === BIEN && x.envoye === jour(0)), `${ok.corps} ${JSON.stringify(envois)}`);
@@ -517,14 +531,44 @@ console.log("\nL'envoi préparé");
   cas("…ouverture, message seul : « Message d’ouverture envoyé à …. Le message part dès sa réponse. »", seul.json?.inscrit === null
     && traces()[0]?.corps?.texte === "Message d’ouverture envoyé à Client Essai Envoi. Le message part dès sa réponse.", traces()[0]?.corps?.texte);
 
-  // echec, aucun
-  for (const etat of ["echec", "aucun"]) {
+  // echec, aucun : la ligne reste, rien n'est noté comme traité (décision de Julien, 19.12.2026).
+  const traitee = (ligneId) => db.sqlite.prepare("SELECT COUNT(*) AS n FROM alix_traites WHERE ligne = ?").get(ligneId).n;
+  {
     preparer();
-    porte.etat = { etat, nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+    porte.etat = { etat: "echec", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
     porte.appels = [];
     const x = await geste(id, { geste: "envoyer" });
-    cas(`envoyer_${etat} : 409 « Pas fait. Réessaie. », sans trace`, x.status === 409 && x.json?.erreur === "Pas fait. Réessaie." && traces().length === 0, x.corps);
+    const apres = ligneDe(await aTraiter(), id);
+    cas("envoyer_echec : 409 « Pas fait. Réessaie. », sans trace ; la ligne reste, avec Envoyer et Annuler, rien de noté", x.status === 409
+      && x.json?.erreur === "Pas fait. Réessaie." && traces().length === 0 && JSON.stringify(apres?.gestes) === JSON.stringify(["envoyer", "annuler"]) && traitee(id) === 0, x.corps);
   }
+  {
+    // Le socle ne reconnaît plus le quand (un autre envoi préparé entre-temps, ou un instant mal relu) : « aucun », rien
+    // ne part, l'envoi reste préparé.
+    preparer();
+    porte.etat = { etat: "envoye", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+    porte.decale = 0.002;
+    porte.appels = [];
+    const x = await geste(id, { geste: "envoyer" });
+    porte.decale = 0;
+    const apres = ligneDe(await aTraiter(), id);
+    cas("envoyer_aucun : un quand qui ne correspond plus, « aucun » : 409 « Pas fait. Réessaie. », rien ne part, la ligne reste, rien de noté",
+      x.status === 409 && x.json?.erreur === "Pas fait. Réessaie." && traces().length === 0 && porte.envoi !== null && !!apres && traitee(id) === 0, x.corps);
+  }
+
+  // Le mot de passe : la ligne porte motDePasse (un booléen) et le titre du bien, ou null.
+  preparer({ document: null, slug: null, mot_de_passe: true });
+  const mdp = ligneDe(await aTraiter(), id);
+  preparer({ document: null, slug: null, mot_de_passe: true, titre: null });
+  const mdpSansTitre = ligneDe(await aTraiter(), id);
+  preparer({ mot_de_passe: "oui" });
+  const pasBooleen = ligneDe(await aTraiter(), id);
+  preparer();
+  const sansMdp = ligneDe(await aTraiter(), id);
+  cas("envoi_mot_de_passe : motDePasse et titre dans la ligne ; sans titre, titre null ; motDePasse vrai seulement pour true",
+    mdp?.motDePasse === true && mdp.titre === "Villa d'essai" && mdpSansTitre?.motDePasse === true && mdpSansTitre.titre === null
+    && pasBooleen?.motDePasse === false && sansMdp?.motDePasse === false && sansMdp.titre === "Villa d'essai" && mdp.quand === quand,
+    JSON.stringify([mdp, mdpSansTitre, pasBooleen]));
 
   // inscription en panne
   preparer();
@@ -550,8 +594,8 @@ console.log("\nL'envoi préparé");
   porte.etat = { etat: "annule", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
   porte.appels = [];
   const annule = await geste(id, { geste: "annuler" });
-  cas("annuler : POST {geste: annuler}, « Je n’ai rien envoyé. »", annule.status === 200 && annule.json.trace === true
-    && JSON.stringify(porte.appels.find((x) => x.methode === "POST" && x.url.endsWith("/envoi"))?.corps) === JSON.stringify({ geste: "annuler" })
+  cas("annuler : POST {geste: annuler, quand}, « Je n’ai rien envoyé. »", annule.status === 200 && annule.json.trace === true
+    && JSON.stringify(porte.appels.find((x) => x.methode === "POST" && x.url.endsWith("/envoi"))?.corps) === JSON.stringify({ geste: "annuler", quand })
     && traces().at(-1)?.corps?.texte === "Je n’ai rien envoyé.", annule.corps);
 
   // la ligne n'est plus là, un autre quand, un geste inconnu
