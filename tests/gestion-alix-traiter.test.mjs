@@ -502,6 +502,14 @@ console.log("\nL'envoi préparé");
   porte.appels = [];
   await geste(id, { geste: "envoyer" });
   cas("…ouverture, nom qui finit par un point : un seul point", traces()[0]?.corps?.texte === "Message d’ouverture envoyé à Essai Conseil S.A. La fiche part dès sa réponse.", traces()[0]?.corps?.texte);
+  // Un message seul, sans fiche.
+  preparer();
+  porte.envoi = { ...porte.envoi, document: null, slug: null };
+  porte.etat = { etat: "ouverture", nom: "Client Essai Envoi", numero: "41790000021", slug: null };
+  porte.appels = [];
+  const seul = await geste(id, { geste: "envoyer" });
+  cas("…ouverture, message seul : « Message d’ouverture envoyé à …. Le message part dès sa réponse. »", seul.json?.inscrit === null
+    && traces()[0]?.corps?.texte === "Message d’ouverture envoyé à Client Essai Envoi. Le message part dès sa réponse.", traces()[0]?.corps?.texte);
 
   // echec, aucun
   for (const etat of ["echec", "aucun"]) {

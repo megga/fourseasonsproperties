@@ -509,10 +509,10 @@ async function faireEnvoi(ctx, ligne, geste) {
     return { erreur: json({ erreur: PAS_FAIT }, 409) };
   }
   // Hors des 24 heures, seul le modèle d'ouverture est parti : rien d'inscrit tant que la fiche n'est pas partie
-  // (Julien, 19.12.2026). La phrase validée ne vaut que pour une fiche ; un message seul n'en a pas. Un nom qui finit
-  // par un point (« S.A. ») ne double pas le point.
+  // (Julien, 19.12.2026). Une phrase pour une fiche, une autre pour un message seul. Un nom qui finit par un point
+  // (« S.A. ») ne double pas le point.
   if (etat === "ouverture") {
-    const phrase = ligne.document ? `Message d’ouverture envoyé à ${qui.replace(/\.+$/, "")}. La fiche part dès sa réponse.` : null;
+    const phrase = `Message d’ouverture envoyé à ${qui.replace(/\.+$/, "")}. ${ligne.document ? "La fiche" : "Le message"} part dès sa réponse.`;
     return { phrase, plus: { etat, inscrit: null } };
   }
   if (etat !== "envoye") return { erreur: json({ erreur: PAS_FAIT }, 409) };
