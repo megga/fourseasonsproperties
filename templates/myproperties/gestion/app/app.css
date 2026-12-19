@@ -487,20 +487,20 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .contacts-filtres .num{opacity:.6;margin-left:2px}
 .contact .rech-tete{padding:2px 0}
 .contact .rech-nom{font-size:var(--t-23)}
-.puce-relance{background:var(--nuit);color:var(--blanc)}
-.puce-en-attente,.puce-suspendue{background:var(--sable)}
+.puce-date{display:inline-flex;align-items:center;gap:6px}
+.puce-relance{background:var(--ambre-fond);color:var(--ambre)}
+.puce-en-attente,.puce-suspendue{background:var(--brume);color:var(--brume-encre)}
 .puce-conclue{opacity:.6}
 .contact-corps{display:grid;gap:22px;margin-top:6px}
 .contact-phrase{margin-top:8px}
 .titre-contact{font-size:var(--t-54);line-height:1.05}
 @media (max-width:560px){.titre-contact{font-size:40px}}
-.contact-faits,.contact-tout{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px 22px}
-.contact-faits>div,.contact-tout>div{display:grid;gap:2px;min-width:0;align-content:start}
-/* Sur ordinateur, le détail (« Tout voir ») sur les quatre colonnes des faits. */
-@media (min-width:1100px){.contact-faits,.contact-tout{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.contact-faits .lab,.contact-tout .lab{font-size:var(--t-13);letter-spacing:.06em;text-transform:uppercase;opacity:.6}
-.contact-tout .rech-bien,.contact-tout .contacts-suite,.contact-tout .contact-envoi{grid-column:1 / -1}
-.contact-faits .val,.contact-tout .val{overflow-wrap:anywhere}
+.contact-faits{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px 22px}
+.contact-faits>div{display:grid;gap:2px;min-width:0;align-content:start}
+/* Sur ordinateur, les faits d’un partenaire sur quatre colonnes. */
+@media (min-width:1100px){.contact-faits{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.contact-faits .lab{font-size:var(--t-13);letter-spacing:.06em;text-transform:uppercase;opacity:.6}
+.contact-faits .val{overflow-wrap:anywhere}
 .contact-pied{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .lien-tout,.contacts-suite{border:0;background:none;padding:6px 0;color:var(--accent);font:inherit;cursor:pointer}
 .contacts-suite{display:block;margin:12px auto 0}
@@ -512,6 +512,105 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
   .contacts-nouveau .plus-signe{display:inline;font-size:26px;line-height:1}
   .contacts-nouveau .plus-mot{display:none}
 }
+/* La page client repensée (maquette validée par Julien le 19.12.2026, planches 38 à 42). Couleurs : les variables de
+   l'Apparence seules, en clair comme en sombre. */
+.cp-i{flex:none;color:var(--gris-texte)}
+.cp-ligne-d{display:flex;align-items:center;gap:var(--e3);flex:none}
+.cp-nb{display:inline-flex;align-items:center;gap:6px;min-width:84px;font-size:var(--t-13);color:var(--gris-texte);white-space:nowrap}
+.cp-date{display:flex;justify-content:flex-end;min-width:104px}
+.puce-date .cp-i,.cp-nb .cp-i{color:currentColor}
+.cp-haut{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--e2)}
+.cp-modifier-tel,.cp-ronds{display:none}
+.cp-tete{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:var(--e2) var(--e3)}
+.cp-nom{display:flex;align-items:center;flex-wrap:wrap;gap:var(--e1) var(--e2);min-width:0}
+.cp-tete .titre-page{padding:0;overflow-wrap:anywhere}
+.cp-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--e1);flex:none;padding-bottom:6px}
+.cp-actions .btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px}
+.cp-actions .cp-i{color:currentColor}
+.cp-joindre{display:flex;flex-wrap:wrap;gap:var(--e1) var(--e4);margin:var(--e2) 0 0}
+.cp-joindre>*{display:inline-flex;align-items:center;gap:10px;min-width:0;color:var(--nuit);text-decoration:none;overflow-wrap:anywhere}
+.cp-joindre a{border-radius:6px;transition:color .2s}
+.cp-joindre .cp-i{transition:color .2s}
+@media (hover:hover) and (pointer:fine){.cp-joindre a:hover,.cp-joindre a:hover .cp-i{color:var(--accent)}}
+.cp-joindre .cp-relancer,.cp-joindre .cp-relancer .cp-i{color:var(--ambre)}
+/* L'air sous l'en-tête est porté par les colonnes : il reste quand la ligne de contact est absente. */
+.cp-cols{margin-top:var(--e4);display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-areas:"r n" "b n" "s n";grid-template-rows:auto auto 1fr;column-gap:var(--e5);align-items:start}
+.cp-cols.cp-seule{grid-template-columns:minmax(0,1fr);grid-template-areas:"r" "b" "s"}
+.cp-recherche{grid-area:r}
+.cp-biens-bloc{grid-area:b}
+.cp-recherche+.cp-notes+.cp-biens-bloc,.cp-recherche+.cp-biens-bloc{margin-top:var(--e4)}
+.cp-notes{grid-area:n;position:sticky;top:var(--e3)}
+.cp-supprimer{grid-area:s;justify-self:start;margin-top:var(--e5);border:0;background:none;padding:8px 0;font-size:var(--t-15);color:var(--gris-texte);transition:color .2s}
+@media (hover:hover) and (pointer:fine){.cp-supprimer:hover{color:var(--rouge)}}
+.cp-bloc h2,.cp-notes .nf-client-tete label{display:flex;align-items:baseline;gap:8px;font-size:var(--t-11);font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--gris-texte);opacity:1;margin:0 0 var(--e2)}
+.cp-bloc h2 .num,.cp-notes .nf-client-tete .num{letter-spacing:0}
+.cp-crit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px var(--e3);margin:0;padding:0;list-style:none}
+.cp-crit li{display:flex;align-items:flex-start;gap:12px;line-height:18px;color:var(--nuit);min-width:0;overflow-wrap:anywhere}
+.cp-crit .lab{color:var(--gris-texte)}
+.cp-biens{display:flex;flex-direction:column;margin:0 -12px}
+.cp-bien{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:var(--e2);align-items:center;width:100%;padding:12px;border:0;border-radius:14px;background:none;color:var(--nuit);text-align:left;transition:background .2s,transform .16s cubic-bezier(.23,1,.32,1)}
+button.cp-bien:active{transform:scale(.99)}
+@media (hover:hover) and (pointer:fine){button.cp-bien:hover{background:var(--survol)}}
+.cp-bien .liste-photo{width:88px;height:62px;border-radius:10px}
+.cp-bien-texte{min-width:0}
+.cp-bien-t{display:block;font-size:17px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-suivi{display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:240px;font-size:var(--t-13);color:var(--gris-texte);text-align:right}
+.cp-suivi>span{display:inline-flex;align-items:center;gap:6px}
+.cp-suivi q{quotes:"«\00a0" "\00a0»";color:var(--nuit)}
+/* Les notes du client, à droite : « Ajouter une note » dans un champ, puis les cartes l'une sous l'autre. Un seul cadre
+   bleu à la saisie : celui du champ. */
+.cp-notes .nf-client{margin:0;max-width:none;gap:0}
+.cp-notes .nf-client-tete{gap:12px}
+.cp-notes .nf-saisie{border-radius:21px;background:var(--sable);margin-bottom:12px;transition:box-shadow .2s}
+.cp-notes .nf-saisie:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.cp-notes .nf-saisie::before{content:"";position:absolute;left:16px;top:12px;width:18px;height:18px;background:var(--gris-texte);pointer-events:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z'/%3E%3Cpath d='M14 3v5h5M9 13h7M9 17h5'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z'/%3E%3Cpath d='M14 3v5h5M9 13h7M9 17h5'/%3E%3C/svg%3E") center/contain no-repeat}
+.cp-notes .nf-compose{min-height:42px;padding:9px 16px 9px 44px}
+.cp-notes .nf-compose:focus-visible{box-shadow:none}
+.cp-notes .nf-client .nf-cartes{display:flex;flex-direction:column;gap:8px;margin:0}
+.cp-notes .nf-voir{margin-top:4px}
+/* Tablette : une colonne, les notes entre la recherche et les biens. */
+@media (max-width:1099px){
+  .cp-cols,.cp-cols.cp-seule{display:flex;flex-direction:column;align-items:stretch}
+  .cp-notes{position:static}
+  .cp-supprimer{align-self:flex-start}
+  .cp-notes .nf-saisie{border-radius:22px}
+  .cp-notes .nf-saisie::before{top:13px}
+  .cp-notes .nf-compose{min-height:44px;padding:10px 16px 10px 44px}
+  .cp-recherche+.cp-notes{margin-top:var(--e4)}
+  .cp-notes+.cp-biens-bloc{margin-top:var(--e4)}
+}
+/* iPhone : le retour et Modifier en haut, le nom, trois boutons ronds (appeler, WhatsApp, e-mail). Le téléphone et
+   l'e-mail sont dans les ronds : la ligne garde l'agence et la relance. */
+@media (max-width:767px){
+  .cp-haut{height:44px;margin:0}
+  #vue.sans-barre > .cp-haut:first-child{margin-top:calc(var(--e1) + env(safe-area-inset-top,0px))}
+  .cp-haut .retour,.cp-modifier-tel{display:inline-flex;align-items:center;height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--accent);font-size:17px}
+  .cp-haut .retour:hover{background:none}
+  .cp-actions{display:none}
+  .cp-tete .titre-contact{font-size:34px;line-height:1.1;letter-spacing:-.01em;margin:12px 0 4px}
+  .cp-ronds{display:flex;gap:var(--e1);margin:var(--e3) 0 0}
+  .cp-ronds a{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:12px 0;border-radius:14px;background:var(--sable);color:var(--nuit);font-size:var(--t-13);text-decoration:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:transform .16s cubic-bezier(.23,1,.32,1)}
+  .cp-ronds a:active{transform:scale(.97)}
+  .cp-ronds .cp-i{color:var(--accent)}
+  .cp-joindre{flex-direction:column;gap:12px;margin:var(--e3) 0 0}
+  .cp-joindre .cp-lien{display:none}
+  .cp-joindre:not(:has(> :not(.cp-lien))){display:none}
+  .cp-crit{grid-template-columns:minmax(0,1fr)}
+  .cp-recherche+.cp-notes,.cp-notes+.cp-biens-bloc,.cp-recherche+.cp-biens-bloc{margin-top:32px}
+  .cp-bien{grid-template-columns:64px minmax(0,1fr);gap:12px}
+  .cp-bien .liste-photo{width:64px;height:48px}
+  .cp-bien-t{font-size:var(--t-15)}
+  .cp-suivi{grid-column:2;align-items:flex-start;text-align:left;max-width:none}
+  .cp-supprimer{margin-top:32px;min-height:44px}
+}
+@media (max-width:560px){
+  .cp-ligne-d{flex-direction:column-reverse;align-items:flex-end;gap:6px}
+  .cp-nb,.cp-date{min-width:0}
+}
+@media (prefers-reduced-motion:reduce){.cp-bien,.cp-ronds a{transition:none}}
 /* Sans la barre de recherche des biens (les Contacts), la page garde son air en haut, sur ordinateur. */
 @media (min-width:768px){#vue.sans-barre{padding-top:var(--e5)}}
 
