@@ -48,8 +48,8 @@ html[data-mode="sombre"] .n-t2{--g-fond:rgba(127,207,159,.13);--g-fort:rgba(127,
 html[data-mode="sombre"] .n-t3{--g-fond:rgba(232,138,168,.13);--g-fort:rgba(232,138,168,.22);--g-encre:#e88aa8}
 html[data-mode="sombre"] .n-t4{--g-fond:rgba(176,160,235,.13);--g-fort:rgba(176,160,235,.22);--g-encre:#b0a0eb}
 html[data-mode="sombre"] .n-t5{--g-fond:rgba(236,237,239,.07);--g-fort:rgba(236,237,239,.13);--g-encre:#a0a3aa}
-/* La page d'un document reste blanche, encre comprise : la fiche PDF dans l'éditeur, les miniatures des documents. */
-html[data-mode="sombre"] :is(.fp-pg,.tuile-page,.pdf-page){
+/* La page d'un document reste blanche, encre comprise : la fiche PDF dans l'éditeur (ses rubriques aussi), les miniatures des documents. */
+html[data-mode="sombre"] :is(.fp-pg,.fp-ile-part,.tuile-page,.pdf-page){
   color-scheme:light;
   --blanc:#ffffff; --nuit:#0c1836; --nuit-clair:#242f4a; --sable:#f6f1ea; --carte:#f6f1ea; --trait:#e2ddd5; --brume:#efeff3; --fond-photo:#efeff3;
   --gris:#787887; --gris-texte:#51515c; --rouge:#a3262a;

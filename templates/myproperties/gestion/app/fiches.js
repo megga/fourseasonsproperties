@@ -134,7 +134,15 @@
   // Le texte qu'on écrit encore dans un bloc compte comme une modification (fermer l'onglet ne le perd pas).
   const ecritEncore = (ed) => ed.edite != null && !!ed.doc.find((b) => b.id === ed.edite) && net(ed.texte) !== net(ed.doc.find((b) => b.id === ed.edite).t);
   const docAvecTexte = (ed) => (ecritEncore(ed) ? ed.doc.map((b) => (b.id === ed.edite ? { ...b, t: net(ed.texte) } : b)) : ed.doc);
-  const modifie = (ed) => !!ed && !ed.chargement && !ed.vide && (ed.force || ecritEncore(ed) || sigDe(ed) !== ed.baseSig);
+  // Une ligne du tableau en cours d'écriture (ordinateur) ou le tableau ouvert en plein écran (iPhone) qui diffère.
+  const nets = (r) => [net(r[0]), net(r[1])];
+  function ligneEncore(ed) {
+    const e = ed.ligneEd, el = e && ileEl(e.id), c = el ? el.querySelectorAll(".fp-tr-champ") : [], r = e && ed.info.details[e.i];
+    if (e && r && c.length === 2 && JSON.stringify([net(c[0].value), net(c[1].value)]) !== JSON.stringify(nets(r))) return true;
+    const t = ed.tableauTel;
+    return !!t && JSON.stringify(t.rows.map(nets)) !== JSON.stringify(ed.info.details.map(nets));
+  }
+  const modifie = (ed) => !!ed && !ed.chargement && !ed.vide && (ed.force || ecritEncore(ed) || ligneEncore(ed) || sigDe(ed) !== ed.baseSig);
 
   /* ─── Les photos de l'annonce ─── */
   const urlPhoto = (id) => "/gestion/images/" + encodeURIComponent(id);
@@ -302,6 +310,7 @@
   function poser(ed, r) {
     const f = r.fiche || {};
     ed.chargement = false; ed.erreurLecture = "";
+    ed.ligne = null; ed.ligneEd = null; ed.tableauTel = null;
     ed.sha = r.sha; ed.enregistree = !!r.enregistree; ed.alix = !!r.alix; ed.vide = !!r.vide; ed.langueTexte = r.langueTexte || null;
     // « Brouillon » suit le champ de la liste (GET /fiches) : une fiche née de Nouvelle fiche, jamais enregistrée. Sans
     // ligne dans la liste, la même règle depuis la fiche lue.
@@ -360,7 +369,7 @@
     W.histAvant = plier(ed);
     ed.doc = e.doc; ed.ph = phNorme(ed, e.ph);
     if (e.info) Object.assign(ed.info, { details: e.info.details, equipements: e.info.equipements });
-    ed.edite = null; ed.ile = null; W.ileGardee = null;
+    ed.edite = null; ed.ile = null; ed.ligne = null; ed.ligneEd = null; ed.tableauTel = null; W.ileGardee = null;
     apres(ed);
   }
   function annuler() {
@@ -519,6 +528,7 @@
     const ed = FP.ed;
     if (!ed || ed.enr || ed.chargement || ed.vide) return;
     if (ed.edite != null) validerTexte(false);
+    if (ed.ligneEd) validerLigne(false);
     if (ed.enregistree && !modifie(ed)) { if (suite) suite(); return; }
     ed.enr = true; dessiner();
     const fiche = ficheDe(ed), sig = JSON.stringify(fiche);
@@ -566,7 +576,7 @@
       // Le verrou suit seulement une fiche identique ; une fiche changée garde l'ancien verrou tant qu'elle n'est pas
       // posée : Enregistrer reçoit alors 409 et ouvre la fenêtre de conflit, sans écrire par-dessus.
       if (sigDeFiche(r.fiche) === ed.srvSig) { ed.sha = r.sha; return; }
-      if (modifie(ed) || ed.edite != null) return;
+      if (modifie(ed) || ed.edite != null || ed.ligneEd || ed.tableauTel) return;
       const panneau = ed.panneau;
       poser(ed, r);
       ed.panneau = panneau;
@@ -581,6 +591,7 @@
   function avantDeQuitter(suite) {
     const ed = FP.ed;
     if (ed && ed.edite != null) validerTexte(false);
+    if (ed && ed.ligneEd) validerLigne(false);
     if (!ed || !modifie(ed)) return suite();
     FP.suite = suite;
     fenetre({ titre: "Enregistrer les modifications ?", large: true, cls: "fp-fen",
@@ -599,7 +610,7 @@
     if (!ed || l === ed.langue) return;
     avantDeQuitter(() => {
       clearTimeout(ed.tCompo);
-      Object.assign(ed, { langue: l, chargement: true, compo: null, erreurCompo: "", statut: "", pdf: null, traduction: false, past: [], fut: [], edite: null, texte: "", ile: null, pag: null });
+      Object.assign(ed, { langue: l, chargement: true, compo: null, erreurCompo: "", statut: "", pdf: null, traduction: false, past: [], fut: [], edite: null, texte: "", ile: null, ligne: null, ligneEd: null, tableauTel: null, pag: null });
       dessiner();
       lire(ed);
     });
@@ -1145,18 +1156,19 @@
       el.classList.toggle("fp-ile-dans", W.selIles.includes(id));
     });
     document.querySelectorAll(".fp-el[data-ile]").forEach((b) => b.classList.toggle("fp-el-sel", ed.ile === +b.dataset.ile));
+    W.couche.querySelectorAll(".fp-ile-det").forEach(majLignes);
   }
   function desIle() {
     const ed = FP.ed;
     if (!ed || ed.ile == null) return;
-    ed.ile = null; W.ileGardee = null;
+    ed.ile = null; ed.ligne = null; W.ileGardee = null;
     majIles();
   }
   // Choisie au clavier depuis le texte (garder), la rubrique se retire à la touche suivante ; le curseur reste.
   function choisirIle(id, retour, garder) {
     const ed = FP.ed;
     if (!ed) return;
-    ed.ile = id;
+    ed.ile = id; ed.ligne = null;
     W.ileGardee = garder ? id : null; W.ileRetour = retour || null;
     majIles();
     if (garder) return;
@@ -1199,6 +1211,94 @@
     });
     if (ok) { FP.ed.ile = id; majIles(); const el = ileEl(id); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" }); } }
   }
+  /* Les lignes du tableau des détails, une à une. Sur ordinateur, un clic choisit une ligne (le tableau reste choisi, sa
+     barre aussi) ; Suppr la retire, Entrée ou un double-clic l'écrit sur place, Échap revient au tableau entier. Sur
+     iPhone, le tableau se touche d'abord ; touché de nouveau, il s'ouvre en plein écran (editeurTableauTel). La gestion
+     refuse une ligne sans libellé (fiche.mjs, erreurFiche) ; une valeur vide passe. */
+  const ligneDe = (ed, id) => (ed.ile === id && ed.ligne != null && ed.ligne < ed.info.details.length ? ed.ligne : null);
+  function majLignes(el) {
+    const ed = FP.ed;
+    if (!ed) return;
+    const id = +el.dataset.ile, i = ligneDe(ed, id), ecrit = !!ed.ligneEd && ed.ligneEd.id === id;
+    el.classList.toggle("fp-ile-ecrit", ecrit);
+    el.querySelectorAll(".fp-tr[data-i]").forEach((r) => r.classList.toggle("fp-tr-sel", !ecrit && +r.dataset.i === i));
+  }
+  function choisirLigne(id, i) {
+    const ed = FP.ed;
+    if (!ed || !ed.info.details[i]) return;
+    choisirIle(id, null, false);
+    ed.ligne = i;
+    majIles();
+    const r = ileEl(id)?.querySelector(`.fp-tr[data-i="${i}"]`);
+    if (r) r.scrollIntoView({ block: "nearest" });
+  }
+  function retirerLigne(id, i) {
+    const ed = FP.ed;
+    if (!ed || !ed.info.details[i]) return;
+    // La dernière ligne emporte le tableau, comme Retirer.
+    if (ed.info.details.length <= 1) { retirerIle(id); return; }
+    const ok = commit((n) => { n.info.details = n.info.details.filter((_, k) => k !== i); });
+    if (!ok) return;
+    // La ligne d'après est choisie : Suppr de nouveau la retire.
+    ed.ile = id; ed.ligne = Math.min(i, ed.info.details.length - 1); majIles(); ileEl(id)?.focus({ preventScroll: true });
+    toast("Ligne retirée.", { libelle: "Annuler", faire: annuler });
+  }
+  // Écrire une ligne sur place : le libellé (champ 0) ou la valeur (champ 1).
+  function ouvrirLigne(id, i, champ) {
+    const ed = FP.ed, r = ed && ed.info.details[i];
+    if (!r) return;
+    ed.ile = id; ed.ligne = i; W.ileGardee = null;
+    ed.ligneEd = { id, i, a0: r[0], b0: r[1] };
+    placer(); majIles();
+    const c = ileEl(id)?.querySelector(`.fp-tr-champ[data-champ="${champ}"]`);
+    if (c) { c.focus({ preventScroll: true }); c.select(); }
+  }
+  const champsLigne = (el) => { const l = [...el.querySelectorAll(".fp-tr-champ")]; if (!l.length) return null; const a = document.activeElement;
+    return { v: l.map((c) => c.value), f: l.indexOf(a), s: l.includes(a) ? [a.selectionStart, a.selectionEnd] : null }; };
+  function remettreChamps(el, e) {
+    const l = [...el.querySelectorAll(".fp-tr-champ")];
+    l.forEach((c, k) => { if (e.v[k] != null) c.value = e.v[k]; });
+    const c = l[e.f];
+    if (c) { c.focus({ preventScroll: true }); if (e.s) try { c.setSelectionRange(e.s[0], e.s[1]); } catch (x) {} }
+  }
+  function fermerLigne(focus) {
+    const ed = FP.ed, e = ed && ed.ligneEd;
+    if (!e) return;
+    ed.ligneEd = null;
+    placer(); majIles();
+    if (focus) ileEl(e.id)?.focus({ preventScroll: true });
+  }
+  // Entrée (garder) : un libellé vide reste ouvert, en erreur ; en quittant les champs, il annule.
+  function validerLigne(garder) {
+    const ed = FP.ed, e = ed && ed.ligneEd, el = e && ileEl(e.id);
+    if (!e) return;
+    if (!el) { ed.ligneEd = null; return; }
+    const [ca, cb] = el.querySelectorAll(".fp-tr-champ"), a = net(ca ? ca.value : e.a0), b = net(cb ? cb.value : e.b0);
+    if (!a) {
+      if (garder && ca) { ca.closest(".fp-tr").classList.add("fp-tr-ko"); ca.setAttribute("aria-invalid", "true"); ca.focus(); return; }
+      fermerLigne(false); return;
+    }
+    ed.ligneEd = null;
+    const r = ed.info.details[e.i];
+    if (!r || (net(r[0]) === a && net(r[1]) === b)) { placer(); majIles(); if (garder) ileEl(e.id)?.focus({ preventScroll: true }); return; }
+    commit((n) => { n.info.details = n.info.details.map((x, k) => (k === e.i ? [a, b] : x)); });
+    if (garder) { ed.ile = e.id; ed.ligne = e.i; majIles(); ileEl(e.id)?.focus({ preventScroll: true }); }
+  }
+  // Sur iPhone, les lignes de la page sont trop petites pour le doigt : le tableau choisi, touché de nouveau, s'ouvre en
+  // plein écran, une ligne par libellé et valeur, sa corbeille à droite. OK s'éteint tant qu'un libellé est vide.
+  const lignesTelHtml = (e) => e.rows.map((r, k) => `<div class="fp-tab-l" data-k="${k}"><div class="fp-tab-c"><input class="fp-tab-a" data-k="${k}" value="${esc(r[0])}" aria-label="Libellé" autocomplete="off"><input class="fp-tab-b" data-k="${k}" value="${esc(r[1])}" aria-label="Valeur" autocomplete="off"></div><button type="button" class="fp-tab-retirer" data-a="fp-tab-retirer" data-v="${k}" aria-label="Retirer">${I.corbeille}</button></div>`).join("");
+  function editeurTableauTel(ed) {
+    const e = ed.tableauTel;
+    if (!e) return "";
+    return `<div class="fp-ed-tel" role="dialog" aria-modal="true" aria-label="${esc(NOMS.det)}"><div class="fp-ed-tel-tete"><button type="button" class="fp-lien" data-a="fp-tab-annuler">Annuler</button><b>${esc(NOMS.det)}</b><button type="button" class="btn fp-petit" data-a="fp-tab-ok"${e.rows.some((r) => !net(r[0])) ? " disabled" : ""}>OK</button></div><div class="fp-tab-tel" id="fp-tab-tel">${lignesTelHtml(e)}</div></div>`;
+  }
+  function ouvrirTableauTel(id, vise) {
+    const ed = FP.ed;
+    ed.tableauTel = { id, rows: ed.info.details.map((r) => [...r]) };
+    dessiner();
+    const l = document.querySelector(`.fp-tab-l[data-k="${vise}"]`);
+    if (l) l.scrollIntoView({ block: "center" });
+  }
   // Ajouter : une rubrique là où est le curseur, sans couper son paragraphe ; sans curseur, à sa place (après le texte,
   // les détails avant les équipements). Une rubrique déjà là : on y va.
   function ajouterRubrique(k) {
@@ -1218,6 +1318,28 @@
       else { const eq = n.vue.findIndex((x) => x.k === "equip"); if (k === "det" && eq >= 0) n.vue.splice(eq, 0, nb); else n.vue.push(nb); }
     });
     if (ok) allerIle(id);
+  }
+  // Une ligne choisie se copie seule (« Libellé », tabulation, « Valeur », comme une rangée de tableur) ; collée sur une
+  // ligne choisie, elle va dessous.
+  function copierLigne(e, id, i, couper) {
+    const r = FP.ed.info.details[i];
+    if (!r || !e.clipboardData) return;
+    const frag = [{ k: "det", rows: [[...r]] }], texte = r[0] + "\t" + r[1];
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", texte);
+    e.clipboardData.setData("text/html", htmlFrag(frag));
+    W.pp = { texte: normer(texte), blocs: frag };
+    if (couper) retirerLigne(id, i);
+  }
+  function collerLignes(id, i, rows) {
+    const ok = commit((n) => { n.info.details = [...n.info.details.slice(0, i + 1), ...rows.map((r) => [...r]), ...n.info.details.slice(i + 1)]; });
+    if (ok) { const ed = FP.ed; ed.ile = id; ed.ligne = i + rows.length; majIles(); ileEl(id)?.focus({ preventScroll: true }); }
+  }
+  function bougerLigne(id, i, sens) {
+    const ed = FP.ed, j = i + sens;
+    if (!ed || j < 0 || j >= ed.info.details.length) return;
+    const ok = commit((n) => { const l = [...n.info.details]; [l[i], l[j]] = [l[j], l[i]]; n.info.details = l; });
+    if (ok) { ed.ile = id; ed.ligne = j; majIles(); ileEl(id)?.focus({ preventScroll: true }); }
   }
   // Ce qu'emporte une rubrique copiée : son contenu.
   const fragIle = (b) => (b.k === "det" ? { k: "det", rows: clone(FP.ed.info.details) } : { k: "equip", items: clone(FP.ed.info.equipements) });
@@ -1433,7 +1555,12 @@
     let parts;
     if (k === "det") {
       const l = morceaux && morceaux.length ? morceaux : [{ rows: ed.info.details.map((_, i) => i) }];
-      parts = l.map((m) => m.rows.map((i) => ed.info.details[i]).filter(Boolean).map(([a, b]) => `<div class="fp-tr"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join(""));
+      // Chaque ligne garde son rang dans ed.info.details (m.rows) : elle se choisit, s'écrit sur place, se retire seule.
+      const e = ed.ligneEd && ed.ligneEd.id === id ? ed.ligneEd : null;
+      const ligne = (i) => { const [a, b] = ed.info.details[i];
+        return e && e.i === i ? `<div class="fp-tr fp-tr-ed" data-i="${i}"><input class="fp-tr-champ" data-champ="0" value="${esc(e.a0)}" aria-label="Libellé" autocomplete="off" spellcheck="false"><input class="fp-tr-champ" data-champ="1" value="${esc(e.b0)}" aria-label="Valeur" autocomplete="off" spellcheck="false"></div>`
+          : `<div class="fp-tr" data-a="fp-ligne" data-v="${i}" data-i="${i}"><span>${esc(a)}</span><span>${esc(b)}</span></div>`; };
+      parts = l.map((m) => m.rows.filter((i) => ed.info.details[i]).map(ligne).join(""));
     } else {
       const l = morceaux && morceaux.length ? morceaux : [{ titre: true, items: ed.info.equipements.map((_, i) => i) }];
       parts = l.map((m) => `${m.titre ? `<div class="fp-tt">${esc(capitales(mots.equipements))}</div>` : ""}${m.items.length ? `<div class="fp-teq">${m.items.map((i) => ed.info.equipements[i]).filter((t) => t != null).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}`);
@@ -1527,7 +1654,11 @@
       const el = ileEl(x.id);
       if (!el) return;
       const html = ileHtml(ed, x.id, x.k, P && P.morceaux.get(x.id));
-      if (el.__html !== html) { el.innerHTML = html; el.__html = html; }
+      if (el.__html !== html) {
+        const ecrit = ed.ligneEd && ed.ligneEd.id === x.id ? champsLigne(el) : null;
+        el.innerHTML = html; el.__html = html; majLignes(el);
+        if (ecrit) remettreChamps(el, ecrit);
+      }
       el.querySelectorAll(".fp-ile-part").forEach((p) => { if (p.style.marginTop) p.style.marginTop = ""; });
       x.ile = el;
       x.el.style.height = el.offsetHeight + "px";
@@ -1711,12 +1842,13 @@
     const mod = modifie(ed);
     return `<div class="fp-pdf-lab">Langue</div><div class="choix-groupe petit" role="group" aria-label="Langue">${[["fr", "Français"], ["en", "Anglais"]].map(([l, n]) => `<button type="button" data-a="fp-pdf-choix" data-v="langue:${l}" aria-pressed="${p.langue === l}">${n}</button>`).join("")}</div>
       <div class="fp-pdf-lab">Version</div><div class="choix-groupe petit" role="group" aria-label="Version">${[["marque", "Avec coordonnées"], ["anonyme", "Anonyme"]].map(([v, n]) => `<button type="button" data-a="fp-pdf-choix" data-v="version:${v}" aria-pressed="${p.version === v}">${n}</button>`).join("")}</div>
-      ${mod ? '<button type="button" class="btn fp-plein" data-a="fp-pdf-lancer" data-v="1">Enregistrer et télécharger</button><button type="button" class="fp-lien fp-centre" data-a="fp-pdf-lancer" data-v="0">Télécharger la fiche enregistrée</button>' : '<button type="button" class="btn fp-plein" data-a="fp-pdf-lancer" data-v="0">Télécharger le PDF</button>'}`;
+      ${mod ? '<button type="button" class="btn fp-plein" data-a="fp-pdf-lancer" data-v="1">Enregistrer et télécharger</button>' : '<button type="button" class="btn fp-plein" data-a="fp-pdf-lancer" data-v="0">Télécharger le PDF</button>'}`;
   }
   function ouvrirPdf() {
     const ed = FP.ed;
     if (!ed) return;
     if (ed.edite != null) validerTexte(false);
+    if (ed.ligneEd) validerLigne(false);
     ed.pdf = FP.pdfAttente && FP.pdfAttente.slug === ed.slug ? { ...FP.pdfAttente.choix, etape: "attente" } : { etape: "choix", langue: ed.langue, version: ed.version };
     if (tel()) return feuillePdf();
     dessiner();
@@ -1782,6 +1914,7 @@
     if (ed.plein === "ajouter" && ok) calque = pleinAjouter(ed);
     if (ed.plein === "photos" && ok) calque = pleinPhotos(ed);
     if (ed.edTel) calque += editeurTel(ed);
+    if (ed.tableauTel) calque += editeurTableauTel(ed);
     return `<div class="fp-ecran"><div class="fp-tel-tete"><button type="button" class="fp-retour" data-a="fp-retour">← Fiches PDF</button><span class="fp-espace"></span>${langueBtns(ed)}</div>
       <div class="fp-tel-pages" id="fp-defile" data-defile>${ok ? `<div class="fp-tel-ruban">${ruban(ed)}<div class="fp-annuler-retablir"><button type="button" class="fp-rond" data-a="fp-annuler" aria-label="Annuler" title="Annuler"${ed.past.length ? "" : " disabled"}>${I.annuler}</button><button type="button" class="fp-rond" data-a="fp-retablir" aria-label="Rétablir" title="Rétablir"${ed.fut.length ? "" : " disabled"}>${I.retablir}</button></div></div><div class="fp-tel-outils">${etatDoc(ed)}<div class="fp-tel-outils-l"><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="ajouter">Ajouter</button><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="photos">Photos</button></div></div>` : ""}${scene(ed)}</div>
       <div class="fp-barre-tel"><div class="fp-info">${ok ? `<span class="fp-nbp">${nbPagesTexte(n)}</span>` : "<span></span>"}${statut(ed)}</div><div class="fp-barre-btns"><button type="button" class="btn btn-blanc" data-a="fp-pdf"${ok ? "" : " disabled"}>Télécharger</button><button type="button" class="btn" data-a="fp-enregistrer"${desactiveEnr(ed) ? " disabled" : ""}>Enregistrer</button></div></div>
@@ -1813,6 +1946,7 @@
       const a = document.activeElement;
       if (a === W.hote) retour = { hote: true, sel: plageSel() };
       else if (a && a.classList && a.classList.contains("fp-ile") && W.couche.contains(a)) retour = { ile: +a.dataset.ile };
+      else if (a && a.classList && a.classList.contains("fp-tr-champ") && W.couche.contains(a)) { const el = a.closest(".fp-ile"); retour = { ile: +el.dataset.ile, champs: champsLigne(el) }; }
       W.couche.remove();
     }
     $("#vue").innerHTML = vueFiches();
@@ -1848,7 +1982,7 @@
       if (retour && retour.sel && !W.caretVoulu && !W.selVoulue) W.selVoulue = retour.sel;
       placerCaret();
       if (retour && retour.hote && document.activeElement !== W.hote) W.hote.focus({ preventScroll: true });
-      if (retour && retour.ile != null) { const el = ileEl(retour.ile); if (el) el.focus({ preventScroll: true }); }
+      if (retour && retour.ile != null) { const el = ileEl(retour.ile); if (el) { el.focus({ preventScroll: true }); if (retour.champs) remettreChamps(el, retour.champs); } }
       majOutils();
     }
     const t = document.getElementById("ed-texte");
@@ -2040,6 +2174,13 @@
     if (t.id === "fp-q") { FP.q = t.value; const l = document.getElementById("fp-lignes"); if (l) { l.innerHTML = lignesListe(); marquerPhotos(l); } return; }
     if (t.id === "ed-texte" && FP.ed && FP.ed.edite != null) { const ed = FP.ed; ed.texte = t.value; if (!tel()) ajuster(t); clearTimeout(ed.tLocal); ed.tLocal = setTimeout(() => { if (FP.ed === ed) garderLocal(ed); }, 800); return; }
     if (t.dataset && t.dataset.na && FP.na) naSaisie(t);
+    if (t.classList && t.classList.contains("fp-tr-champ")) { const r = t.closest(".fp-tr"); if (r && r.classList.contains("fp-tr-ko")) { r.classList.remove("fp-tr-ko"); r.querySelectorAll("[aria-invalid]").forEach((c) => c.removeAttribute("aria-invalid")); } return; }
+    if (t.classList && (t.classList.contains("fp-tab-a") || t.classList.contains("fp-tab-b")) && FP.ed && FP.ed.tableauTel) {
+      const e = FP.ed.tableauTel, r = e.rows[+t.dataset.k];
+      if (r) r[t.classList.contains("fp-tab-a") ? 0 : 1] = t.value;
+      const ok = document.querySelector('[data-a="fp-tab-ok"]');
+      if (ok) ok.disabled = e.rows.some((x) => !net(x[0]));
+    }
   });
   document.addEventListener("keydown", (e) => {
     if (S.vue !== "fiches") return;
@@ -2060,10 +2201,42 @@
       if (e.key === "Escape") { e.preventDefault(); A["fp-vis-fermer"](); return; }
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); A["fp-vis-pas"](e.key === "ArrowLeft" ? "-1" : "1"); return; }
     }
+    // Une ligne qu'on écrit : Entrée la valide, Échap l'annule, Tab passe du libellé à la valeur.
+    if (t.classList && t.classList.contains("fp-tr-champ") && ed) {
+      if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); validerLigne(true); return; }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fermerLigne(true); return; }
+      if (e.key === "Tab" && !mod && !e.altKey) {
+        const l = [...t.closest(".fp-tr").querySelectorAll(".fp-tr-champ")], c = l[l.indexOf(t) + (e.shiftKey ? -1 : 1)];
+        if (c) { e.preventDefault(); c.focus(); c.select(); }
+      }
+      return;
+    }
     // Une rubrique choisie : Suppr la retire, Alt et les flèches la déplacent, Entrée ouvre un paragraphe après elle.
     const ile = t.classList && t.classList.contains("fp-ile") ? t : null;
     if (ile && ed && $("#voile").hidden) {
       const id = +ile.dataset.ile;
+      // Une ligne du tableau choisie : Suppr la retire, Entrée l'écrit, ↑ et ↓ passent à la voisine, Échap revient au
+      // tableau entier.
+      const li = ligneDe(ed, id);
+      if (li != null && !tel()) {
+        if ((e.key === "Backspace" || e.key === "Delete") && !mod) { e.preventDefault(); if (!e.repeat) retirerLigne(id, li); return; }
+        if (e.key === "Enter" && !mod) { e.preventDefault(); ouvrirLigne(id, li, 1); return; }
+        if (e.key === "Escape") { e.preventDefault(); ed.ligne = null; majIles(); return; }
+        if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); bougerLigne(id, li, e.key === "ArrowUp" ? -1 : 1); return; }
+        // Une touche imprimable : la valeur s'ouvre, remplacée par ce caractère (comme une case de tableur).
+        if (e.key.length === 1 && !mod && !e.altKey && !e.isComposing) {
+          e.preventDefault();
+          ouvrirLigne(id, li, 1);
+          const c = ileEl(id)?.querySelector('.fp-tr-champ[data-champ="1"]');
+          if (c) { c.value = e.key; c.setSelectionRange(1, 1); }
+          return;
+        }
+        if (!e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+          const j = li + (e.key === "ArrowUp" ? -1 : 1);
+          if (j >= 0 && j < ed.info.details.length) { e.preventDefault(); choisirLigne(id, j); return; }
+          ed.ligne = null; majIles();
+        }
+      }
       if ((e.key === "Backspace" || e.key === "Delete") && !mod) { e.preventDefault(); retirerIle(id); return; }
       if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); bougerIle(id, e.key === "ArrowUp" ? -1 : 1); return; }
       if (!e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowLeft")) { e.preventDefault(); sortirIle(id, -1); return; }
@@ -2079,24 +2252,31 @@
   }, true);
   // Une rubrique choisie se copie, se coupe ; ce qu'on colle sur elle va après elle.
   const ileActive = () => { const a = document.activeElement; return S.vue === "fiches" && FP.ed && a && a.classList && a.classList.contains("fp-ile") ? +a.dataset.ile : null; };
-  document.addEventListener("copy", (e) => { const id = ileActive(); if (id != null) copierIle(e, id, false); });
-  document.addEventListener("cut", (e) => { const id = ileActive(); if (id != null) copierIle(e, id, true); });
+  // Une ligne du tableau choisie : la ligne seule.
+  const ligneActive = (id) => (id != null && !tel() ? ligneDe(FP.ed, id) : null);
+  document.addEventListener("copy", (e) => { const id = ileActive(), li = ligneActive(id); if (li != null) copierLigne(e, id, li, false); else if (id != null) copierIle(e, id, false); });
+  document.addEventListener("cut", (e) => { const id = ileActive(), li = ligneActive(id); if (li != null) copierLigne(e, id, li, true); else if (id != null) copierIle(e, id, true); });
   document.addEventListener("paste", (e) => {
     const id = ileActive();
     if (id == null || !e.clipboardData) return;
     e.preventDefault();
-    const blocs = blocsColles(e), p = { id, o: 1 };
+    const blocs = blocsColles(e), p = { id, o: 1 }, li = ligneActive(id);
+    if (li != null && blocs.length && blocs.every((b) => b.k === "det" && (b.rows || []).length)) { collerLignes(id, li, blocs.flatMap((b) => b.rows)); return; }
     if (blocs.length) collerBlocs(blocs, { a: p, f: p, deb: p, fin: p, plie: true });
   });
   // Au clavier (Tab), une rubrique se choisit en prenant le focus ; elle se quitte en le perdant.
   document.addEventListener("focusin", (e) => {
     const t = e.target, ed = FP.ed;
     if (!ed || !t.classList || !t.classList.contains("fp-ile") || ed.ile === +t.dataset.ile) return;
-    ed.ile = +t.dataset.ile; W.ileGardee = null;
+    ed.ile = +t.dataset.ile; ed.ligne = null; W.ileGardee = null;
     majIles();
   });
   document.addEventListener("focusout", (e) => {
     const t = e.target;
+    // Quitter les champs d'une ligne (clic ailleurs, Tab) : elle s'enregistre ; sans libellé, elle revient.
+    if (t.classList && t.classList.contains("fp-tr-champ") && document.hasFocus()) {
+      setTimeout(() => { const ed = FP.ed, a = document.activeElement; if (ed && ed.ligneEd && !(a && a.classList && a.classList.contains("fp-tr-champ"))) validerLigne(false); }, 0);
+    }
     if (t.id === "ed-texte") {
       if (!FP.ed || FP.ed.edite == null || tel() || !document.hasFocus()) return;
       setTimeout(() => { const ed = FP.ed; if (ed && ed.edite != null && document.activeElement?.id !== "ed-texte") validerTexte(); }, 0);
@@ -2129,7 +2309,17 @@
   // Une rubrique se choisit au clic sans que la page saute.
   document.addEventListener("mousedown", (e) => {
     if (S.vue !== "fiches" || !FP.ed) return;
+    if (e.target.closest(".fp-tr-champ")) return;
     if (e.target.closest('#fp-ruban, [data-a="fp-rubrique"], [data-a="fp-saut-page"], .fp-ile')) e.preventDefault();
+  });
+  // Un double-clic sur une ligne du tableau l'écrit sur place, au champ touché.
+  document.addEventListener("dblclick", (e) => {
+    if (S.vue !== "fiches" || !FP.ed || tel()) return;
+    const r = e.target.closest && e.target.closest(".fp-ile-det .fp-tr[data-a]");
+    if (!r) return;
+    e.preventDefault();
+    const sp = r.querySelectorAll("span");
+    ouvrirLigne(+r.closest(".fp-ile").dataset.ile, +r.dataset.i, sp[1] && sp[1].contains(e.target) ? 1 : 0);
   });
   const dessinerApres = () => { aRedessiner = false; dessiner(); };
 
@@ -2164,7 +2354,41 @@
       if (vientDeGlisser || !W.hote || (s && !s.isCollapsed && W.hote.contains(s.anchorNode))) return;
       caretPage(e.clientX, e.clientY);
     },
-    "fp-ile": (v, el, e) => { if (vientDeGlisser || e.target.closest(".fp-ile-barre")) return; choisirIle(+v, null, false); },
+    "fp-ile": (v, el, e) => {
+      if (vientDeGlisser || e.target.closest(".fp-ile-barre, .fp-tr-ed")) return;
+      if (tel() && FP.ed.ile === +v && el.classList.contains("fp-ile-det")) { ouvrirTableauTel(+v, 0); return; }
+      choisirIle(+v, null, false);
+    },
+    // Une ligne du tableau : choisie sur ordinateur ; sur iPhone, le tableau d'abord, puis tout le tableau en plein écran.
+    "fp-ligne": (v, el, e) => {
+      const ed = FP.ed, id = +el.closest(".fp-ile").dataset.ile, i = +v;
+      if (vientDeGlisser || !ed.info.details[i]) return;
+      if (!tel()) { choisirLigne(id, i); return; }
+      if (ed.ile !== id) { choisirIle(id, null, false); return; }
+      ouvrirTableauTel(id, i);
+    },
+    // En revenant du plein écran, le tableau reste choisi.
+    "fp-tab-annuler": () => { const e = FP.ed.tableauTel; FP.ed.tableauTel = null; dessiner(); if (e) choisirIle(e.id, null, false); },
+    "fp-tab-retirer": (v) => {
+      const e = FP.ed.tableauTel, l = document.getElementById("fp-tab-tel");
+      if (!e || !l) return;
+      e.rows.splice(+v, 1);
+      l.innerHTML = lignesTelHtml(e);
+      const ok = document.querySelector('[data-a="fp-tab-ok"]');
+      if (ok) ok.disabled = e.rows.some((x) => !net(x[0]));
+    },
+    "fp-tab-ok": () => {
+      const ed = FP.ed, e = ed.tableauTel;
+      if (!e) return;
+      const rows = e.rows.map(([a, b]) => [net(a), net(b)]);
+      if (rows.some((r) => !r[0])) return;
+      ed.tableauTel = null;
+      dessiner();
+      if (!rows.length) { retirerIle(e.id); return; }
+      choisirIle(e.id, null, false);
+      if (JSON.stringify(rows) === JSON.stringify(ed.info.details.map(nets))) return;
+      if (commit((n) => { n.info.details = rows; })) toast("Tableau modifié.", { libelle: "Annuler", faire: annuler });
+    },
     "fp-ile-retirer": (v) => retirerIle(+v),
     "fp-rubrique": (v) => { const ed = FP.ed; if (tel() && ed.plein) { ed.plein = ""; dessinerApres(); } ajouterRubrique(v); },
     "fp-saut-page": () => { const ed = FP.ed; if (tel() && ed.plein) { ed.plein = ""; dessinerApres(); } sautDePage(); },
@@ -2301,6 +2525,7 @@
     if (S.vue !== "fiches" || !ed) return false;
     if (FP.vis) { FP.vis = null; dessiner(); return true; }
     if (ed.edTel) { A["fp-ed-annuler"](); return true; }
+    if (ed.tableauTel) { A["fp-tab-annuler"](); return true; }
     if (ed.plein) { ed.plein = ""; dessiner(); return true; }
     if (ed.pdf && !tel()) { ed.pdf = null; dessiner(); return true; }
     avantDeQuitter(fermerEditeur);
