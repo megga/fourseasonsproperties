@@ -9,7 +9,7 @@ import { lireEntrants } from "../src/meta.js";
 
 const CLE = "k".repeat(40);
 const ENV = (extra = {}) => ({
-  ANNONCES_COMPTES: JSON.stringify({ "+41791252627": "gl@fourseasonsgroup.ch", "+41766080408": "gl@fourseasonsgroup.ch" }),
+  ANNONCES_COMPTES: JSON.stringify({ "+41791252627": "gl@fourseasonsgroup.ch", "+41790001111": "gl@fourseasonsgroup.ch" }),
   GESTION_ALIX_CLE: CLE, GESTION_URL: "https://fourseasonsproperties.ch", META_TOKEN: "jeton", META_NUMERO_ID: "N1", GRAPH: "v26.0",
   DEEPSEEK_API_KEY: "ds", MODELE: "deepseek-chat", CONVERSATIONS: conversations(), ...extra,
 });
@@ -77,7 +77,7 @@ test("le courtier du bien s'il est joignable, sinon les courtiers joignables ; j
   assert.deepEqual(pour("cologny-villa"), ["+41791252627"]);
   assert.deepEqual(pour("geneve-attique"), ["+41791252627"]);
   assert.deepEqual(destinataires(env, COURTIERS, null).map((d) => d.numero), ["+41791252627"]);
-  assert.deepEqual(destinataires(ENV({ ANNONCES_COMPTES: JSON.stringify({ "+41766080408": "gl@fourseasonsgroup.ch" }) }), COURTIERS, null), []);
+  assert.deepEqual(destinataires(ENV({ ANNONCES_COMPTES: JSON.stringify({ "+41790001111": "gl@fourseasonsgroup.ch" }) }), COURTIERS, null), []);
 });
 
 test("la route n'ouvre qu'avec la clé partagée avec le site", async () => {

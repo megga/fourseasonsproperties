@@ -16,6 +16,13 @@ const VERSIONS = [
     ],
   },
   {
+    numero: "V2.15.1",
+    date: "19 décembre 2026",
+    changements: [
+      ["Amélioration", "Après le mot de passe, la gestion s'ouvre tout de suite : plus de coche ni de carte blanche qui s'étire, plus de boîte « Vous êtes connecté » sur le site. Le bouton reste sur « Connexion en cours… » jusqu'à l'ouverture. Si la session est déjà ouverte, Login mène directement à la gestion."],
+    ],
+  },
+  {
     numero: "V2.15.0",
     date: "19 décembre 2026",
     changements: [
