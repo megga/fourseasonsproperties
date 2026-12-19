@@ -656,8 +656,8 @@ const fermee = (id) => db.sqlite.prepare("SELECT * FROM alix_traites WHERE compt
     && lu.entetes.authorization === `Bearer ${CLE_SITE}` && v === "v3" && compte === JULIEN && sig === await hmacHex(`v3\n${compte}\n${exp}\nGET\n/site/appels\n\n`, CLE_PANNEAU));
   porte.appels = [];
   const oui = await geste(w[0].id, { geste: "oui" });
-  cas("…Oui la ferme : « Quel jour et à quelle heure, la visite de … ? », alix_traites oui", oui.status === 200 && !ligneDe(oui, w[0].id)
-    && traces()[0]?.corps?.texte === "Quel jour et à quelle heure, la visite de Visiteur Essai WhatsApp ?" && fermee(w[0].id)?.geste === "oui"
+  cas("…Oui la ferme : « Quel jour et à quelle heure, la visite de … ? » avec le numéro, jamais le nom WhatsApp, alix_traites oui", oui.status === 200 && !ligneDe(oui, w[0].id)
+    && traces()[0]?.corps?.texte === "Quel jour et à quelle heure, la visite de +41790001111 ?" && fermee(w[0].id)?.geste === "oui"
     && fermee(w[0].id).jusqua === null, oui.corps);
 
   const CLIENT_WA = await rechercheDe({ prenom: "Client", nom: "Essai WhatsApp", telephone: "+41 79 000 11 12" });
@@ -676,6 +676,10 @@ const fermee = (id) => db.sqlite.prepare("SELECT * FROM alix_traites WHERE compt
     JSON.stringify(doubles));
   const tard = await geste(client.id, { geste: "plus-tard" });
   cas("…Plus tard la garde, reportée, sans phrase", tard.status === 200 && ligneDe(tard, client.id)?.reportee === true && tard.json.trace === null);
+  porte.appels = [];
+  const ouiC = await geste(client.id, { geste: "oui" });
+  cas("…Oui sur le numéro d'une recherche : la phrase porte le nom de la recherche", ouiC.status === 200
+    && traces()[0]?.corps?.texte === "Quel jour et à quelle heure, la visite de Client Essai WhatsApp ?", traces()[0]?.corps?.texte);
   void CLIENT_WA;
   porte.whatsapp = [];
 }
@@ -735,6 +739,16 @@ const notesDe = (courtier) => {
   cas("dans_les_notes_rappeler : texte « Rappeler <nom>. », la note aussi", rappeler?.texte === "Rappeler Marc Essai." && ouiR.status === 200
     && notesDe(JULIEN).at(-1)?.texte === "Rappeler Marc Essai." && traces()[0]?.corps?.texte === "Je l’ai mis dans les notes\u00a0: «\u00a0Rappeler Marc Essai.\u00a0»",
     `${JSON.stringify(rappeler)} ${traces()[0]?.corps?.texte}`);
+  const nomLong = "Marc Essai " + "très ".repeat(40) + "<script>";
+  porte.fil = [
+    { id: "m32", de: "greg", texte: "Appelle-le.", quand: quand - 6 },
+    { id: "m33", de: "alix", texte: `Je ne peux pas appeler. Je note de rappeler ${nomLong}\u00a0?`, quand: quand - 5 },
+  ];
+  const nLong = notesDe(JULIEN).length;
+  const ouiL = await geste("q-m33", { geste: "oui" });
+  const ecrite = notesDe(JULIEN).at(-1)?.texte || "";
+  cas("dans_les_notes_rappeler_borne : le nom venu du modèle est borné, sans signe hors des noms", ouiL.status === 200 && notesDe(JULIEN).length === nLong + 1
+    && ecrite.startsWith("Rappeler Marc Essai très") && [...ecrite].length <= 70 && !/[<>]/.test(ecrite), ecrite);
 
   porte.fil = [
     { id: "m40", de: "greg", texte: "Le gardien d'essai a changé.", quand: quand - 4 },

@@ -141,7 +141,7 @@ async function noter(env, compte, ligne, geste, jusqua = null) {
     db.prepare(`INSERT INTO alix_traites (compte, ligne, geste, jusqua, quand) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (compte, ligne) DO UPDATE SET geste = excluded.geste, jusqua = excluded.jusqua, quand = excluded.quand`)
       .bind(compte, ligne, geste, jusqua, quand),
-    db.prepare("DELETE FROM alix_traites WHERE compte = ? AND quand < ? AND substr(ligne, 1, 2) IN ('d-', 'v-', 'p-', 'w-', 'q-', 'j-')").bind(compte, quand - PURGE_MS),
+    db.prepare("DELETE FROM alix_traites WHERE compte = ? AND quand < ? AND substr(ligne, 1, 2) IN ('d-', 'v-', 'p-', 'w-', 'j-')").bind(compte, quand - PURGE_MS),
   ]);
 }
 
@@ -331,6 +331,9 @@ async function appelsWhatsApp(ctx) {
     lignes.push({
       id, genre: "appel", personne: personne(nom, `+${numero}`), bien: null, question: "Visite fixée ?", gestes: GESTES.appel,
       depuis: ms(a.quand), ...(e.reportee ? { reportee: true, rappel: e.a, jour: e.jour } : {}),
+      // La phrase écrite au fil, qu'Alix relit comme faisant foi : le nom d'une recherche, sinon le numéro ; jamais le nom
+      // WhatsApp, choisi par un inconnu.
+      [NOM_DANS_LA_PHRASE]: client ? dansLaPhrase(nom) : `+${numero}`,
     });
   }
   return lignes;
@@ -350,6 +353,7 @@ const NOTE_DE_RAPPELER = "Je ne peux pas appeler. Je note de rappeler ";
 const NOTE_COURTE = 80;
 // Le texte entier de la note, pour le geste : hors du JSON rendu (une clé symbole ne s'écrit pas).
 const NOTE_ENTIERE = Symbol("note entière");
+const NOM_DANS_LA_PHRASE = Symbol("nom dans la phrase");
 const sansInsecables = (t) => String(t).replace(/[\u00a0\u202f]/g, " ");
 
 async function notesAPrendre(ctx) {
@@ -372,7 +376,8 @@ async function notesAPrendre(ctx) {
   let note = "";
   if (dit.startsWith(NOTE_DE_RAPPELER) && dit.endsWith("?")) {
     const nom = dit.slice(NOTE_DE_RAPPELER.length, -1).trim();
-    if (nom) note = `Rappeler ${nom}.`;
+    // Le nom vient du modèle : borné comme dans les phrases, la note ne dit pas plus que ce que la ligne montre.
+    if (nom) note = `Rappeler ${dansLaPhrase(nom)}.`;
   } else if (QUESTIONS_DE_NOTE.has(dit)) {
     note = String(fil.slice(0, -1).findLast((m) => m.de === "greg")?.texte ?? "").trim();
   }
@@ -553,7 +558,10 @@ export async function traiterRoute(request, env, route, session, appeler, contex
     // Relu après un geste : les lectures d'avant ne valent plus.
     const frais = contexte(request, env, session, appeler, contexteGestion, contexteGestion.config.secret);
     const lignes = await composer(frais);
-    await relancesDuMatin(frais, lignes);
+    // La trace du matin part après la réponse quand l'appelant le permet : « À traiter » n'attend pas le socle.
+    const matin = relancesDuMatin(frais, lignes);
+    if (contexteGestion.config.attendre) contexteGestion.config.attendre(matin);
+    else await matin;
     return json({ lignes, total: lignes.length, ...plus });
   };
 
@@ -626,7 +634,7 @@ async function faire(ctx, ligne, geste, nom) {
     return { phrase: null };
   }
   await noter(env, session.courtier, ligne.id, geste);
-  if (ligne.genre === "appel") return { phrase: `Quel jour et à quelle heure, la visite de ${dansLaPhrase(ligne.personne.nom)} ?` };
+  if (ligne.genre === "appel") return { phrase: `Quel jour et à quelle heure, la visite de ${ligne[NOM_DANS_LA_PHRASE] ?? dansLaPhrase(ligne.personne.nom)} ?` };
   if (ligne.genre === "brouillon") return { phrase: `J’ai noté la fiche « ${dansLaPhrase(ligne.bien.titre, 200)} » comme terminée.` };
   return { phrase: null };
 }

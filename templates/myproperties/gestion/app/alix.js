@@ -200,7 +200,7 @@
     // Le bouton passe en sable tant qu'une ligne attend : « À traiter » se lit dès le chargement.
     lireTaches();
     // La relecture du fil (lot 5) : une première tout de suite, qui pose ce qui est déjà là, puis toutes les 30 s tant que
-    // la page est visible ; revenir sur la page relit aussitôt.
+    // le panneau est ouvert et la page visible ; revenir sur la page relit une fois, panneau ouvert ou fermé.
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") relire(); else clearTimeout(tRelecture); });
     relire();
   }
@@ -213,6 +213,7 @@
     E.ouvert = true;
     E.nonLu = false;
     clearTimeout(tSerre);
+    planifierRelecture();
     mesurerBas();
     document.body.classList.add("ax-ouvert", "ax-serre");
     D.bouton.setAttribute("aria-expanded", "true");
@@ -230,6 +231,7 @@
     if (rendre && D.panneau.contains(document.activeElement)) D.bouton.focus({ preventScroll: true });
     E.ouvert = false;
     clearTimeout(tFocus);
+    clearTimeout(tRelecture);
     finirFlux();
     if (moteur && moteur.etat === "ecoute") moteur.arreter();
     document.body.classList.remove("ax-ouvert");
@@ -502,7 +504,13 @@
     const choix = e.target.closest("[data-ax-choix]");
     if (choix) { choisirBien(messageDe(choix), choix.dataset.axChoix); return; }
     const voir = e.target.closest("[data-ax-voir-liste]");
-    if (voir) { voirListe(messageDe(voir)); return; }
+    if (voir) {
+      const m = messageDe(voir);
+      // Sans type ni commune communs, le portefeuille ne saurait pas filtrer : la liste s'ouvre en entier, sur place.
+      if (m && !m.voir) { m.deplie = true; dessinerListe(m); const z = m.el.querySelector(".ax-liste"); if (z && z.children[LISTE_VUE]) z.children[LISTE_VUE].focus({ preventScroll: true }); }
+      else voirListe(m);
+      return;
+    }
     const bien = e.target.closest("[data-ax-bien]");
     if (bien) {
       const slug = bien.dataset.axBien;
@@ -541,9 +549,9 @@
     const z = m.el && m.el.querySelector(".ax-liste");
     if (!z) return;
     const lequel = estLequel(m), choisi = m.id != null ? E.choisis.get(String(m.id)) || "" : "", ouvert = lequel && !choisi && !repondue(m);
-    const html = m.liste.slice(0, LISTE_VUE).map((ref) => E.biens.get(ref)).filter(Boolean).map((b) => carteListe(b, prixCarte(b.ref),
+    const html = m.liste.slice(0, m.deplie ? m.liste.length : LISTE_VUE).map((ref) => E.biens.get(ref)).filter(Boolean).map((b) => carteListe(b, prixCarte(b.ref),
       ouvert ? `data-ax-choix="${esc(b.ref)}"` : `data-ax-bien="${esc(b.ref)}"`, lequel && choisi === b.ref)).join("")
-      + (m.liste.length > LISTE_VUE && m.voir ? `<button type="button" class="ax-voir" data-ax-voir-liste>${T.voirLes.trimEnd()}\u00a0${m.liste.length}</button>` : "");
+      + (m.liste.length > LISTE_VUE && !m.deplie ? `<button type="button" class="ax-voir" data-ax-voir-liste>${T.voirLes.trimEnd()}\u00a0${m.liste.length}</button>` : "");
     if (SIG.get(z) === html) return;
     // Le focus reste sur la même carte (ou « Voir les N ») quand la liste se redessine.
     const a = document.activeElement, i = z.contains(a) ? [...z.children].indexOf(a) : -1;
@@ -619,7 +627,8 @@
   }
   // Une devise et son montant ne se séparent jamais en fin de ligne.
   const insecable = (t) => t.replace(/\b(CHF|EUR|AED) (?=\d)/g, "$1\u00a0");
-  function dateTrace(q) { const d = dateDe(q); return d ? nomJour(d) + ", " + heure(d) : ""; }
+  // Une trace qui porte déjà sa date (« Relancé le 19.12. ») : l'heure seule, la date n'est pas dite deux fois.
+  function dateTrace(q, texte = "") { const d = dateDe(q); return d ? (/\b\d{2}\.\d{2}\./.test(texte) ? heure(d) : nomJour(d) + ", " + heure(d)) : ""; }
   function poserSuivi() {
     const vue = document.getElementById("vue");
     if (!vue) return;
@@ -629,7 +638,7 @@
     // Le même bloc déjà posé ne bouge pas : l'observateur de #vue ne se relance pas sur lui-même.
     const cle = SV.slug + "|" + SV.version;
     if (ancien && ancien.dataset.cle === cle) return;
-    const html = SV.lignes.map((l) => `<div class="ax-trace"><span class="ax-trace-alix" role="img" aria-label="${T.parAlix}" title="${T.parAlix}">${IC.trace}</span><span class="ax-trace-t">${esc(insecable(l.texte))}</span><span class="ax-trace-q">${esc(dateTrace(l.quand))}</span></div>`).join("");
+    const html = SV.lignes.map((l) => `<div class="ax-trace"><span class="ax-trace-alix" role="img" aria-label="${T.parAlix}" title="${T.parAlix}">${IC.trace}</span><span class="ax-trace-t">${esc(insecable(l.texte))}</span><span class="ax-trace-q">${esc(dateTrace(l.quand, l.texte))}</span></div>`).join("");
     const bloc = document.createElement("div");
     bloc.className = "bloc ax-suivi";
     bloc.dataset.cle = cle;
@@ -669,7 +678,7 @@
     const bloc = document.createElement("section");
     bloc.className = "cp-bloc ax-c-suivi";
     bloc.dataset.cle = cle;
-    bloc.innerHTML = `<h2>${T.suivi}</h2><div class="ax-suivi-l">${CT.traces.map((l) => `<div class="ax-trace"><span class="ax-trace-alix" role="img" aria-label="${T.parAlix}" title="${T.parAlix}">${IC.trace}</span><span class="ax-trace-t">${esc(insecable(l.texte))}</span><span class="ax-trace-q">${esc(dateTrace(l.quand))}</span></div>`).join("")}</div>`;
+    bloc.innerHTML = `<h2>${T.suivi}</h2><div class="ax-suivi-l">${CT.traces.map((l) => `<div class="ax-trace"><span class="ax-trace-alix" role="img" aria-label="${T.parAlix}" title="${T.parAlix}">${IC.trace}</span><span class="ax-trace-t">${esc(insecable(l.texte))}</span><span class="ax-trace-q">${esc(dateTrace(l.quand, l.texte))}</span></div>`).join("")}</div>`;
     if (ancien) ancien.remove();
     const recherche = cols.querySelector(":scope > .cp-recherche");
     if (recherche) recherche.after(bloc); else cols.prepend(bloc);
@@ -816,7 +825,8 @@
   }
 
   // ─── La relecture du fil (lot 5, décision 6) ─────────────────────
-  // Toutes les 30 s tant que la page est visible, panneau ouvert ou fermé : GET ?relire=1 (la dernière page, sans
+  // Toutes les 30 s tant que le panneau est ouvert et la page visible (panneau fermé, le socle peut dormir ; le retour sur
+  // la page relit une fois) : GET ?relire=1 (la dernière page, sans
   // prolonger la session). Jamais pendant un tour, une lecture du fil ou une réponse qui s'écrit ; une relecture partie
   // avant un envoi ou une lecture est jetée (genFil). Un id déjà vu ne fait jamais une seconde bulle ; la bulle de Greg
   // posée par le panneau (sans id) prend celui du fil quand le texte est le même. La première relecture (ou la première
@@ -828,7 +838,7 @@
   function connaitre(liste, base = true) { for (const m of liste) { const k = cleId(m.id); if (k) E.connus.add(k); } if (base) E.base = true; }
   function planifierRelecture() {
     clearTimeout(tRelecture);
-    if (document.visibilityState === "visible") tRelecture = setTimeout(relire, RELECTURE_MS);
+    if (document.visibilityState === "visible" && E.ouvert) tRelecture = setTimeout(relire, RELECTURE_MS);
   }
   function relire() {
     clearTimeout(tRelecture);

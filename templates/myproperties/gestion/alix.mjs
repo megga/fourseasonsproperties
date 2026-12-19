@@ -242,7 +242,14 @@ async function conversation(request, env, session, appeler, contexte) {
     // Le bien choisi sous « Lequel ? » (lot 5, décision 9) : une annonce qui existe et que la session peut modifier, son
     // slug d'aujourd'hui transmis au socle ; sinon 400, rien n'est appelé. La signature porte toujours sur le texte seul.
     if (lu.bien !== undefined && lu.bien !== null) {
-      const annonce = await bienDeLaSession(session, contexte, lu.bien);
+      let annonce;
+      try {
+        annonce = await bienDeLaSession(session, contexte, lu.bien);
+      } catch (e) {
+        // Les annonces ne se lisent pas : un refus propre, rien n'est appelé.
+        console.error("panneau : bien choisi non vérifié", e?.message ?? e);
+        return json({ erreur: "Alix ne répond pas. Réessayez dans un instant." }, 502);
+      }
       if (!annonce) return json({ erreur: "Requête illisible." }, 400);
       corps.bien = annonce.slug;
     }

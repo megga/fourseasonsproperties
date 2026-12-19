@@ -166,6 +166,7 @@ async function reponseDesGestes(recu) {
         const n = ++listeAlix.n, quand = Math.floor(Date.now() / 1000);
         let rendu = { reponse: "Bien." };
         if (recu.texte === "Mes maisons à Marbella") rendu = { reponse: "En voici six.", liste: listeAlix.liste };
+        else if (recu.texte === "Mes biens mêlés") rendu = { reponse: "Six biens mêlés.", liste: listeAlix.melee };
         else if (recu.texte === "Envoie la fiche de la maison" && !recu.bien) rendu = { reponse: "Lequel ?", liste: listeAlix.lequel };
         else if (recu.bien) rendu = { reponse: "Je prépare sa fiche.", cartes: [{ genre: "bien", ref: recu.bien }] };
         listeAlix.fil.push({ id: "lq" + n, de: "greg", texte: recu.texte, quand: quand - 1 }, { id: "lr" + n, de: "alix", texte: rendu.reponse, quand });
@@ -3168,7 +3169,8 @@ try {
   await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: ["gregory-lyonnet"] }));
   const maisons = donnees().annonces.filter((a) => a.categorie === "Maison" && a.localite === "Marbella" && !a.archivee);
   const essai5 = donnees().annonces.find((a) => a.slug === BIEN_ESSAI.slug);
-  Object.assign(listeAlix, { actif: true, fil: [], n: 0, recus: [], liste: maisons.slice(0, 6).map((a) => a.slug), lequel: maisons.slice(0, 2).map((a) => a.slug) });
+  Object.assign(listeAlix, { actif: true, fil: [], n: 0, recus: [], liste: maisons.slice(0, 6).map((a) => a.slug), lequel: maisons.slice(0, 2).map((a) => a.slug),
+    melee: [...maisons.slice(0, 3), ...donnees().annonces.filter((a) => a.localite !== "Marbella" && !a.archivee).slice(0, 3)].map((a) => a.slug) });
   Object.assign(gestesAlix, { actif: true, bien: essai5.slug, montant: 0, fil: [], n: 0 });
   // La baisse puis l'annulation passent par les gestes du lot 2 : Alix écrit avec sa clé.
   Object.assign(env, { GESTION_ALIX_CLE: gestesAlix.cle, GESTION_ALIX_COMPTES: EMAIL });
@@ -3244,6 +3246,15 @@ try {
       await capture7("voir-les", largeur);
       await ouvrir7();
 
+      // Une liste mêlée (communes diverses) : « Voir les 6 » l'ouvre en entier, sur place.
+      const meles = await ecrire7("Mes biens mêlés", "Six biens mêlés.");
+      const repM = reponse7("Six biens mêlés.");
+      const avantM = await repM.locator(".ax-liste .ax-carte").count();
+      await repM.locator(".ax-liste .ax-voir").click();
+      cas(`${taille} : liste mêlée : quatre cartes, « Voir les 6 » les montre toutes sur place, le bouton part`, meles && avantM === 4
+        && await repM.locator(".ax-liste .ax-carte").count() === 6 && await repM.locator(".ax-liste .ax-voir").count() === 0
+        && (await bouton7.getAttribute("aria-expanded")) === "true");
+
       // « Lequel ? » : deux cartes à choisir ; un toucher renvoie le message d'avant avec le bien.
       const question = await ecrire7("Envoie la fiche de la maison", "Lequel ?");
       const lequel = reponse7("Lequel ?");
@@ -3300,20 +3311,25 @@ try {
       await page7.waitForTimeout(800);
       cas(`${taille} : panneau ouvert, le message relu entre une seule fois`, neufOuvert && await nb7(`Une visite est demandée (${largeur}).`) === 1);
 
-      // Panneau fermé : le message suivant passe le bouton en sable. À 1440, par la relecture des 30 s ; à 390, au retour sur la page.
+      // Panneau fermé : pas de relecture toutes les 30 s (le socle peut dormir) ; le retour sur la page relit une fois et
+      // passe le bouton en sable. À 1440, on attend d'abord plus de 30 s pour vérifier qu'aucune relecture ne part.
       await fermer7();
       const enSable = (await bouton7.getAttribute("class")).includes("ax-nonlu");
       if (enSable) console.log("  lignes en attente : " + JSON.stringify(await page7.locator(".ax-taches .ax-tache-nom").allTextContents()));
       cas(`${taille} : fermé, rien de neuf : le bouton n'est pas en sable`, !enSable);
       listeAlix.fil.push({ id: "lx" + largeur + "b", de: "alix", texte: `Le mandat est signé (${largeur}).`, quand: q0 + 1 });
       if (largeur >= 768) {
-        const sable = await vrai7(page7.waitForFunction(() => document.getElementById("ax-bouton").classList.contains("ax-nonlu"), null, { timeout: 40000 }));
-        cas(`${taille} : panneau fermé, la relecture des 30 s passe le bouton en sable`, sable && (await bouton7.getAttribute("aria-label")) === "Alix, nouveau message");
-      } else {
-        await revenir7();
-        const sable = await vrai7(page7.waitForFunction(() => document.getElementById("ax-bouton").classList.contains("ax-nonlu"), null, { timeout: 5000 }));
-        cas(`${taille} : panneau fermé, au retour sur la page, le bouton passe en sable`, sable && (await bouton7.getAttribute("aria-label")) === "Alix, nouveau message");
+        const relectures = [];
+        const compter = (req) => { if (req.url().includes("relire=1")) relectures.push(req.url()); };
+        page7.on("request", compter);
+        await page7.waitForTimeout(33000);
+        page7.off("request", compter);
+        cas(`${taille} : panneau fermé, aucune relecture en 33 s, le bouton reste tel quel`, relectures.length === 0
+          && !(await bouton7.getAttribute("class")).includes("ax-nonlu"), `${relectures.length} relecture(s)`);
       }
+      await revenir7();
+      const sable = await vrai7(page7.waitForFunction(() => document.getElementById("ax-bouton").classList.contains("ax-nonlu"), null, { timeout: 5000 }));
+      cas(`${taille} : panneau fermé, au retour sur la page, le bouton passe en sable`, sable && (await bouton7.getAttribute("aria-label")) === "Alix, nouveau message");
       await capture7("sable", largeur);
       await ouvrir7();
       await page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t), `Le mandat est signé (${largeur}).`, { timeout: 5000 }).catch(() => {});
@@ -3363,6 +3379,8 @@ try {
       const traces = vuSuivi ? await page7.evaluate(() => [...document.querySelectorAll(".ax-c-suivi .ax-trace")].map((t) => ({ t: t.querySelector(".ax-trace-t").textContent, alix: t.querySelector(".ax-trace-alix").getAttribute("aria-label") }))) : [];
       cas(`${taille} : Contacts : « Suivi » et les deux traces, la plus récente d'abord, l'étoile « Par Alix »`, vuSuivi && (await suivi.locator("h2").textContent()) === "Suivi"
         && JSON.stringify(traces.map((x) => x.t)) === JSON.stringify(["Relancé le 19.12.", "Relance reportée au 20.12."]) && traces.every((x) => x.alix === "Par Alix"), JSON.stringify(traces));
+      const heures = await page7.evaluate(() => [...document.querySelectorAll(".ax-c-suivi .ax-trace-q")].map((q) => q.textContent.replace(/\u00a0/g, " ")));
+      cas(`${taille} : une trace qui porte sa date : l'heure seule dans la colonne`, heures.length === 2 && heures.every((h) => /^\d\d h \d\d$/.test(h)), JSON.stringify(heures));
       cas(`${taille} : le Suivi sous « Sa recherche », à l'écart des blocs voisins`, await page7.evaluate(() => {
         const s = document.querySelector(".ax-c-suivi").getBoundingClientRect(), r = document.querySelector(".cp-recherche").getBoundingClientRect();
         const b = document.querySelector(".cp-biens-bloc")?.getBoundingClientRect();

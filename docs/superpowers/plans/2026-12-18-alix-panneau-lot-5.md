@@ -12,7 +12,7 @@
 
 ## Ce qui existe, mesuré le 19.12.2026 (megga-agents 9d7dfdea, gestion 517a41f1)
 
-- Les consignes d'un rôle sont fixes (`noyau/agent.py:192`, `consignes()`) et relues par le cache d'Anthropic ; le Contexte du tour (`contexte_du_tour`, `agent.py:232`) part dans le message, change à chaque tour et n'entre pas dans l'historique. Le tour du panneau est le seul où `panneau.TOUR` vaut un dict.
+- Les consignes d'un rôle sont fixes (`noyau/agent.py:192`, `consignes()`) et relues par le cache du fournisseur du modèle ; le Contexte du tour (`contexte_du_tour`, `agent.py:232`) part dans le message, change à chaque tour et n'entre pas dans l'historique. Le tour du panneau est le seul où `panneau.TOUR` vaut un dict.
 - Les traces (`POST /site/conversation/trace`, genre `trace`) sont relues au tour suivant du panneau, avant le message (`tour.py:684`, `_traces_relues`). L'annulation d'un geste (`alix.mjs:619`, `actionsRoute`) n'écrit aucune trace : Alix ne la connaît pas, et le panneau ne montre que « Annulé ». La maquette fait dire à Alix « Le prix de la villa de … est de nouveau … ».
 - `envoyer_a_un_contact(fiche=True)` compose toujours `fiche_du_site(…, "anonyme", langue, False)` (`visiteurs.py:1006`) et refuse sans slug (`visiteurs.py:982`). La dernière fiche hors du site est gardée (`ranger_fiche_hors_site`, `annonces.py:989`) ; aucune trace de la dernière fiche envoyée d'un bien du site, seulement ses réglages (`retenir_reglages`).
 - `montrer_biens` (`annonces.py:2867`) envoie un carrousel de 2 à 10 biens en ligne avec photo ; pendant un tour du panneau, l'aiguillage n'en garde que l'introduction. Aucun outil ne donne de cartes pour une liste : les cartes ne viennent que des chemins `/annonces/<slug>` et `/clients/recherches/<id>` appelés (`panneau.cartes()`). `lister_annonces` lit `GET /resume`.
@@ -22,7 +22,7 @@
 - La relecture des notes ne prolonge pas la session (`serveur.mjs:185`, `estUneRelecture`) : le modèle à suivre.
 - La signature v2 (`alix.mjs:105`, `app.py:1021`) couvre méthode, route sans paramètres et empreinte du texte. Quatre routes GET ont des paramètres que rien ne signe : `/site/conversation?avant=`, `/site/conversation/tour?tour=`, `/site/conversation/piece?tour=&n=`, `/site/rappels`.
 - Les notes portent `auteur: "alix"` quand Alix les écrit (`notes.mjs:282`). La relance d'une recherche (`suivi.dernierContact`) ne dit pas qui l'a faite.
-- Aucune évaluation de consignes par un vrai modèle dans `tests/` ; aucune clé d'Anthropic dans l'environnement de cette session.
+- Aucune évaluation de consignes par un vrai modèle dans `tests/` ; aucune clé du fournisseur du modèle dans l'environnement de cette session.
 
 ## Décisions de ce plan
 
