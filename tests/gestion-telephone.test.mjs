@@ -639,7 +639,7 @@ try {
   const ciblesFeuille = await petites("#nf-calque .nf-f-tete");
   await page.tap('#nf-calque [data-a="nf-ok"]');
   await page.waitForFunction(() => document.querySelector("#nf-cartes")?.textContent.includes("Clés chez le concierge"), null, { timeout: 5000 }).catch(() => {});
-  const surBien = (await appelNotesT("GET", "/notes?bien=" + encodeURIComponent(tBien.slug))).notes;
+  let surBien = (await appelNotesT("GET", "/notes?bien=" + encodeURIComponent(tBien.slug))).notes;
   cas("bien : « OK » crée la note (le titre, puis le texte), liée au bien, la carte arrive", surBien.some((n) => n.texte === "Clés chez le concierge\nCode 2468")
     && (await page.locator("#nf-calque .nf-feuille").count()) === 0 && (await page.textContent("#nf-cartes")).includes("Clés chez le concierge"));
   await page.tap('#nf-panneau [data-a="nf-ecrire"]');
@@ -650,7 +650,13 @@ try {
   const ciblesBien = [...await petites("#nf-panneau"), ...ciblesFeuille];
   cas("bien : aucune cible sous 44 px dans le panneau et la feuille, rien ne déborde", !ciblesBien.length && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   if (ciblesBien.length) console.log("       " + ciblesBien.join(" | "));
-  cas("bien : « Voir les N notes »", (await page.textContent("#nf-panneau .nf-voir")) === `Voir les ${surBien.length} notes`);
+  // « Voir dans Notes » : seulement quand des notes restent cachées (plus de deux sur l'iPhone), sans nombre.
+  if (surBien.length <= 2) cas("bien : deux notes au plus, toutes visibles : pas de lien vers Notes", (await page.locator("#nf-panneau .nf-voir").count()) === 0);
+  for (let i = surBien.length; i < 3; i++) await page.evaluate(([s, i]) => API.creerNote({ texte: "Note en plus " + i, liens: [{ genre: "bien", cible: s }] }), [tBien.slug, i]);
+  surBien = (await appelNotesT("GET", "/notes?bien=" + encodeURIComponent(tBien.slug))).notes;
+  await page.evaluate((s) => A.ouvrir(s), tBien.slug);
+  await page.waitForSelector("#nf-panneau .nf-voir", { timeout: 5000 }).catch(() => {});
+  cas("bien : plus de deux notes : deux cartes et « Voir dans Notes »", (await page.locator("#nf-cartes .nf-carte").count()) === 2 && (await page.textContent("#nf-panneau .nf-voir")) === "Voir dans Notes");
   // Une carte ouvre sa note en plein écran ; le retour porte le nom du bien et ramène à la fiche.
   await page.tap("#nf-cartes .nf-carte");
   await page.waitForSelector(".n-page");

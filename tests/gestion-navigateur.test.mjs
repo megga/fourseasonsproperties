@@ -1240,7 +1240,7 @@ try {
   await page.waitForFunction((id) => fetch("/api/gestion/notes?client=" + id).then((r) => r.json()).then((j) => j.notes.length === 2), morel.id, { timeout: 5000 }).catch(() => {});
   surServeur = await notesDuClient(morel.id);
   cas("client : quitter le champ crée aussi la note", surServeur.length === 2);
-  cas("client : « Voir les 2 notes dans Notes → »", (await page.textContent("#nf-panneau .nf-voir")) === (await page.evaluate(() => allume("apparence")) ? "Voir les 2 notes dans Notes" : "Voir les 2 notes dans Notes →")
+  cas("client : 2 notes, toutes visibles : pas de lien vers Notes, le nombre près du titre", (await page.locator("#nf-panneau .nf-voir").count()) === 0
     && (await page.textContent("#nf-panneau .nf-nb")) === "2");
   // Un échec du serveur : le message, et le texte revient dans le champ.
   await page.route("**/api/gestion/notes", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Le serveur ne répond pas." }) }) : r.continue()));
@@ -1292,8 +1292,14 @@ try {
   cas("client : une note écrite ailleurs arrive dans la fiche, sans toucher le texte en cours", (await page.textContent("#nf-cartes")).includes("Écrite ailleurs")
     && (await compose.inputValue()) === "En cours" && await compose.evaluate((e) => document.activeElement === e));
   await compose.fill(""); await page.mouse.click(5, 5);
-  // « Voir les … notes » : l'espace Notes filtré sur le client, « ← Nom » ramène à la fiche.
+  // « Voir dans Notes » : seulement quand des notes restent cachées (plus de trois au bureau). L'espace Notes filtré sur
+  // le client, « ← Nom » ramène à la fiche.
+  for (let i = (await notesDuClient(morel.id)).length; i < 4; i++) await page.evaluate(([id, i]) => API.creerNote({ texte: "Note en plus " + i, liens: [{ genre: "client", cible: id }] }), [morel.id, i]);
+  await page.evaluate((id) => A["c-ouvrir"](id), morel.id);
+  await page.waitForSelector("#nf-panneau .nf-voir", { timeout: 5000 }).catch(() => {});
   const nbClient = (await notesDuClient(morel.id)).length;
+  cas("client : plus de trois notes : trois cartes et « Voir dans Notes », sans nombre", nbClient > 3 && (await page.locator("#nf-cartes .nf-carte").count()) === 3
+    && (await page.textContent("#nf-panneau .nf-voir")) === "Voir dans Notes" && (await page.textContent("#nf-panneau .nf-nb")) === String(nbClient));
   // Une note d'un bien seulement : elle compte dans Notes, pas dans la vue filtrée sur ce client.
   await page.evaluate((s) => API.creerNote({ texte: "Note d'un autre bien\nPour @[bien:" + s + "]", liens: [{ genre: "bien", cible: s }] }), await page.evaluate(() => BIENS[BIENS.length - 1].slug));
   await page.click("#nf-panneau .nf-voir");

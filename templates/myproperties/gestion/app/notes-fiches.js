@@ -142,12 +142,13 @@
         <div class="nf-sep"></div>
         <button type="button" class="nf-item rouge" role="menuitem" data-a="nf-supprimer" data-v="${id}">Supprimer</button></div>` : ""}</div>`;
   }
-  // Les cartes (trois au bureau, deux sur l'iPhone) et « Voir les … notes ».
+  // Les cartes (trois au bureau, deux sur l'iPhone) et « Voir dans Notes » quand il en reste de cachées, sans nombre :
+  // le nombre est déjà près du titre (pas de redondance, Julien, 19.12.2026).
   function cartesHtml(client) {
     if (P.erreur && !P.notes.length) return `<p class="non">${esc(P.erreur)}</p>`;
-    const l = ordre(), tel = telephone(), nb = l.length;
-    const voir = nb > 1 ? `<button type="button" class="nf-voir" data-a="nf-voir">${tel ? `Voir les ${nb} notes` : `Voir les ${nb} notes dans Notes${allume("apparence") ? "" : " →"}`}</button>` : "";
-    return `<div class="nf-cartes">${l.slice(0, tel ? 2 : 3).map((n) => carte(n, client)).join("")}</div>${voir}`;
+    const l = ordre(), vues = telephone() ? 2 : 3;
+    const voir = l.length > vues ? `<button type="button" class="nf-voir" data-a="nf-voir">Voir dans Notes</button>` : "";
+    return `<div class="nf-cartes">${l.slice(0, vues).map((n) => carte(n, client)).join("")}</div>${voir}`;
   }
   // Le nombre près du titre ; aucun 0, comme les autres panneaux.
   const nombre = () => P.notes.length || "";
