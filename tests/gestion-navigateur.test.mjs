@@ -2584,11 +2584,11 @@ try {
       cas(`${taille} : la phrase « J’ai noté la relance de ${client}. » arrive dans le fil`, await dansLeFil(`J’ai noté la relance de ${client}.`));
       await page5.keyboard.press("Escape");
       cas(`${taille} : panneau fermé, le bouton reste en sable tant qu'une ligne reste`, await bouton.getAttribute("aria-expanded") === "false" && await sable());
-      // La fiche du client dans Contacts : dernier contact au jour.
+      // Le client dans Contacts : le dernier contact noté au jour, gardé sans être affiché (maquette, Julien, 19.12.2026).
       await page5.evaluate((id) => A["voir-recherche"](id), rech.id);
-      const date = await page5.evaluate((j) => dateLongue(j), jourGeneve);
-      const fiche = await page5.waitForFunction((x) => (document.querySelector("#vue .cp-joindre")?.textContent || "").replace(/\u00a0/g, " ").includes("Dernier contact le " + x.replace(/\u00a0/g, " ")), date, { timeout: 5000 }).then(() => true, () => false);
-      cas(`${taille} : la fiche du client dans Contacts montre la date du jour comme dernier contact`, fiche);
+      const fiche = await page5.waitForFunction((x) => RECHERCHES.find((r) => r.id === x.id)?.brut?.suivi?.dernierContact === x.j, { id: rech.id, j: jourGeneve }, { timeout: 5000 }).then(() => true, () => false);
+      await page5.locator("#vue .cp-tete").waitFor();
+      cas(`${taille} : le dernier contact du client est noté au jour, la page client ne l'affiche pas`, fiche && !(await page5.textContent("#vue")).includes("Dernier contact"));
       await page5.evaluate(() => A.aller("portefeuille"));
 
       // Les autres boucles : deux demandes du site, un visiteur sans nom, Match, la fiche en brouillon, un rappel.

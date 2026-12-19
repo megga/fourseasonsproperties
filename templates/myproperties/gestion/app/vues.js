@@ -278,7 +278,6 @@ function listeContacts() {
 const IC_CLIENT = {
   tel: '<path d="M5 4h3.5l1.8 4.6-2.3 1.4a11 11 0 0 0 5.9 5.9l1.4-2.3 4.7 1.8V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.6 6.6 8.4 6.1 8.4-6.1"/>',
-  dernier: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   cloche: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
   par: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   type: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/>',
@@ -370,7 +369,6 @@ function contactOuvert(r) {
     cl.email ? `<a class="cp-lien" href="mailto:${esc(cl.email)}">${icClient("mail")}<span>${esc(cl.email)}</span></a>` : "",
     cl.direct === false && cl.apporteur ? `<span>${icClient("par")}<span>Envoyé par ${esc(cl.apporteur)}</span></span>` : "",
     r.relance ? `<span${aRelancer(r) ? ' class="cp-relancer"' : ""}>${icClient("cloche")}<span>Relance le ${dateLongue(r.relance)}</span></span>` : "",
-    r.brut?.suivi?.dernierContact ? `<span>${icClient("dernier")}<span>Dernier contact le ${dateLongue(r.brut.suivi.dernierContact)}</span></span>` : "",
   ].filter(Boolean);
   const crit = criteresContact(r), biens = biensDuContact(r);
   const statut = ["en-attente", "suspendue", "conclue"].includes(r.statut) ? puceContact(r) : "";
