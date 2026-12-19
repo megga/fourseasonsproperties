@@ -642,6 +642,12 @@ console.log("\nLe lot 5 : bien choisi, liste, relecture");
   porte5.repondre = async () => rendre({ reponse: "Deux biens.", id: "m502", quand: 1797581200, cartes: [], liste: [BIEN, ailleurs.slug] });
   const deux = await appel5("POST", "/api/gestion/alix/conversation", { texte: "Montre-moi deux biens." });
   cas("…voir null si les communes diffèrent", deux.json?.liste?.length === 2 && deux.json.voir === null, JSON.stringify(deux.json?.voir));
+  porte5.repondre = async () => rendre({ reponse: "Deux villas à Cologny.", id: "m503", quand: 1797581220,
+    cartes: [{ genre: "bien", ref: BIEN }, { genre: "bien", ref: ailleurs.slug }], liste: [BIEN, jumeau.slug] });
+  const double = await appel5("POST", "/api/gestion/alix/conversation", { texte: "Mes villas à Cologny ?" });
+  cas("cartes_sans_doublon : un bien de la liste ne revient pas en carte simple ; un bien hors de la liste reste",
+    double.json?.cartes?.map((c) => c.ref).join() === ailleurs.slug && double.json?.liste?.map((c) => c.ref).join() === `${BIEN},${jumeau.slug}`,
+    JSON.stringify(double.json?.cartes));
   porte5.repondre = async () => rendre({ reponse: "Rien.", id: "m504", quand: 1797581250, cartes: [] });
   const sans = await appel5("POST", "/api/gestion/alix/conversation", { texte: "Rien ?" });
   cas("…sans liste : liste [], voir null", JSON.stringify(sans.json?.liste) === "[]" && sans.json.voir === null);

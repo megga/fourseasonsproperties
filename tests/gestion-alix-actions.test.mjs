@@ -544,6 +544,26 @@ console.log("\nLa trace de l'annulation");
   const js = await sansCle.json();
   cas("…sans clé du panneau : 200, aucune trace envoyée, message.id null, la phrase rendue",
     sansCle.status === 200 && porte.appels.length === 0 && js.message?.id === null && js.message.texte === phrase, JSON.stringify(js));
+
+  // Le socle qui dort : la réponse n'attend pas plus de 4 s ; la trace finit après la réponse, puis sa carte est rangée.
+  depotNeuf();
+  porte.appels = [];
+  porte.repondre = () => new Promise((r) => setTimeout(() => r(new Response(JSON.stringify({ id: "t77", quand: 1797580099 }))), 5500));
+  await prix(e, 18000000);
+  const apres = [];
+  const t0 = Date.now();
+  const lente = await gestion(new Request(`https://gestion.essai.test/api/gestion/alix/actions/${lignes()[0].id}/annuler`, {
+    method: "POST", headers: await parCookie(JULIEN), body: "{}",
+  }), envDe(MODULES_ALLUMES), { modules: MODULES_ALLUMES, attendre: (p) => apres.push(p) });
+  const duree = Date.now() - t0;
+  const jl = await lente.json();
+  cas("annulation_socle_endormi : 200 en moins de 5 s, message.id null, la phrase rendue, le bien remis",
+    lente.status === 200 && duree < 5000 && jl.message?.id === null && jl.message.texte === phrase && leBien().annonce.prix === PRIX_DEPART.prix,
+    `${duree} ms ${JSON.stringify(jl)}`);
+  await Promise.all(apres);
+  const rangeesTard = await cartesDesMessages(envDe(MODULES_ALLUMES), JULIEN, ["t77"]);
+  cas("…la trace finit après la réponse, sa carte rangée", apres.length >= 1 && egal(rangeesTard.get("t77")?.cartes, [{ genre: "bien", ref: BIEN }]),
+    JSON.stringify([...rangeesTard]));
 }
 
 // ── Alix sur les routes du panneau ──────────────────────────────

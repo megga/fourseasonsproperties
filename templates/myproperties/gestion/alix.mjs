@@ -368,7 +368,15 @@ async function finDuTour(env, session, contexte, s, clePanneau, appeler, tour, j
       console.error("alix_pieces : pièces du tour non rangées", e?.message ?? e);
     }
   }
-  return { reponse: borne(j.reponse, REPONSE_MAX), id, quand: date(j.quand), cartes, actions, liste, voir, pieces, messages };
+  return { reponse: borne(j.reponse, REPONSE_MAX), id, quand: date(j.quand), cartes: sansDoublonDeLaListe(cartes, liste, actions), actions, liste, voir, pieces, messages };
+}
+
+/** Un bien de la liste ne revient pas en carte simple sous la même réponse, sauf s'il porte un geste (prix barré, Annuler). */
+function sansDoublonDeLaListe(cartes, liste, actions) {
+  if (!Array.isArray(cartes) || !liste?.length) return cartes;
+  const dansLaListe = new Set(liste.map((c) => String(c.ref)));
+  const avecGeste = new Set((actions || []).map((a) => String(a.bien)));
+  return cartes.filter((c) => c.genre !== "bien" || !dansLaListe.has(String(c.ref)) || avecGeste.has(String(c.ref)));
 }
 
 /** Les pièces rendues par le socle, rangées sous la réponse `message`, une à une ; une pièce refusée est passée. */
@@ -720,6 +728,7 @@ async function cartesDeLHistorique(env, session, contexte, messages) {
       const deja = m.cartes || [];
       const neuves = cartes.filter((c) => !deja.some((d) => cle(d) === cle(c)));
       if (neuves.length) m.cartes = [...deja, ...neuves];
+      if (m.liste?.length && m.cartes) m.cartes = sansDoublonDeLaListe(m.cartes, m.liste, m.actions);
     }
   } catch (e) {
     console.error("alix_cartes : historique non relu", e?.message ?? e);
@@ -827,6 +836,23 @@ async function traceDeLAnnulation(env, session, contexte, appeler, action) {
     console.error("alix_actions : trace de l'annulation non écrite, panneau non relié");
     return message;
   }
+  // Le bien est déjà remis : la réponse n'attend pas un socle qui dort (jusqu'à 90 s). Passé TRACE_MAX_MS, la phrase
+  // part sans id et la trace finit après la réponse (config.attendre) ; la relecture du panneau lui donne son id.
+  const ecriture = ecrireLaTrace(env, session, appeler, action, s, clePanneau, message);
+  let minuterie;
+  const delai = new Promise((resolu) => { minuterie = setTimeout(() => resolu(null), TRACE_MAX_MS); });
+  const ecrit = await Promise.race([ecriture, delai]);
+  clearTimeout(minuterie);
+  if (ecrit) return ecrit;
+  contexte.config?.attendre?.(ecriture);
+  return message;
+}
+
+const TRACE_MAX_MS = 4000;
+
+/** POST de la trace au socle, puis la carte rangée sous son id. Rend le message écrit, ou `message` (sans id). Ne lève pas. */
+async function ecrireLaTrace(env, session, appeler, action, s, clePanneau, message) {
+  const { texte } = message;
   try {
     const r = await appeler(`${s.base}/site/${s.client}/conversation/trace`, {
       method: "POST",
