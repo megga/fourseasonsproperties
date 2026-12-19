@@ -1000,7 +1000,8 @@ try {
     && (await page.locator(".cp-crit li").allTextContents()).join("|") === "Villa, achat|Cologny|jusqu’à 9 M CHF|Rénovation : oui"
     && await page.locator('.cp-actions [data-a="recherche-form"]').count() === 1 && await page.locator('.cp-supprimer[data-a="recherche-suppr"]').count() === 1
     && await page.locator(".cp-cols .cp-notes #nf-panneau").count() === 1);
-  cas("sans téléphone ni e-mail, ni Appeler ni WhatsApp, et aucune ligne vide", await page.locator('.cp-actions a').count() === 0 && await page.locator(".cp-ronds").count() === 0 && await page.locator(".cp-joindre").count() === 0);
+  cas("sans téléphone ni e-mail, ni Appeler ni WhatsApp, et aucune ligne vide", await page.locator('.cp-actions a').count() === 0 && await page.locator(".cp-ronds").count() === 0 && await page.locator(".cp-joindre").count() === 0
+    && await page.evaluate(() => document.querySelector(".cp-cols").getBoundingClientRect().top - document.querySelector(".cp-tete").getBoundingClientRect().bottom >= 16));
   await page.click('[data-a="c-retour"]');
   await page.locator(".contact").first().waitFor();
   cas("« ← Contacts » ramène à la liste : son nom et une phrase courte", /Jeanne Martin/.test(await page.textContent(".contact .rech-nom")) && /Villa à Cologny, 9 M CHF/.test(await page.textContent(".contact .rech-tete .sous")));
