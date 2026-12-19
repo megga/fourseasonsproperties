@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const { alixRoute, relevantDAlix, TEXTE_MAX, SIGNATURE_S } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "alix.mjs")));
+const { requeteCanonique } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "signature.mjs")));
 const { piecesRoute } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "alix-pieces.mjs")));
 const { fauxD1, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
@@ -39,20 +40,38 @@ function porte(statut = 200, corps = { reponse: "Douze biens à Cologny.", id: "
   return f;
 }
 
+/** Les paramètres de l'adresse reçue, comme le noyau les relit (requete_canonique) : encodés comme encodeURIComponent,
+ *  triés par nom puis par valeur, joints par &. */
+function requeteDe(url) {
+  return [...new URL(url).searchParams].map(([n, v]) => [encodeURIComponent(n), encodeURIComponent(v)])
+    .sort(([n1, v1], [n2, v2]) => (n1 === n2 ? (v1 < v2 ? -1 : v1 > v2 ? 1 : 0) : n1 < n2 ? -1 : 1))
+    .map(([n, v]) => `${n}=${v}`).join("&");
+}
+
 /**
- * L'en-tête X-Gestion-Compte vérifié comme le noyau le vérifie : sa forme, sa signature recalculée ici (clé du panneau,
- * méthode, route du socle, empreinte du texte reçu), son échéance à maintenant + 120 s. Rend le compte signé, ou null.
+ * L'en-tête X-Gestion-Compte vérifié comme le noyau le vérifie : sa forme (v3), sa signature recalculée ici (clé du
+ * panneau, méthode, route du socle, empreinte du texte reçu, paramètres de l'adresse reçue), son échéance à maintenant
+ * + 120 s. Rend le compte signé, ou null.
  */
 function compteVerifie(a, cle = CLE_PANNEAU) {
-  const m = /^v2:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
+  const m = /^v3:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
   if (!m) return null;
   const [, compte, exp, signature] = m;
   const empreinte = a.methode === "POST" ? createHash("sha256").update(JSON.parse(a.brut).texte, "utf8").digest("hex") : "";
-  const attendu = createHmac("sha256", cle).update(`v2\n${compte}\n${exp}\n${a.methode}\n/site/conversation\n${empreinte}`, "utf8").digest("hex");
+  const attendu = createHmac("sha256", cle).update(`v3\n${compte}\n${exp}\n${a.methode}\n/site/conversation\n${empreinte}\n${requeteDe(a.url)}`, "utf8").digest("hex");
   const maintenant = Math.floor(Date.now() / 1000);
   if (attendu !== signature || Math.abs(Number(exp) - (maintenant + SIGNATURE_S)) > 2) return null;
   return compte;
 }
+
+console.log("La signature v3 : la ligne des paramètres");
+// Les mêmes vecteurs que le noyau (tests/test_site_conversation.py de megga-agents, test_v3_ordre_indifferent et
+// test_requete_canonique_du_noyau) : triés par nom puis par valeur, encodés comme encodeURIComponent.
+cas("requeteCanonique : triée, encodée, vide sans paramètre", requeteCanonique(null) === "" && requeteCanonique(new URLSearchParams()) === ""
+  && requeteCanonique(new URLSearchParams("tour=b&n=1&tour=a")) === "n=1&tour=a&tour=b"
+  && requeteCanonique({ q: "é è+&=/ ~*'()!" }) === "q=%C3%A9%20%C3%A8%2B%26%3D%2F%20~*'()!"
+  && requeteCanonique(new URLSearchParams("q=%C3%A9+%C3%A8%2B%26%3D%2F%20~*'()!")) === "q=%C3%A9%20%C3%A8%2B%26%3D%2F%20~*'()!"
+  && requeteCanonique({ n: 1, tour: "0123456789abcdef0123456789abcdef" }) === "n=1&tour=0123456789abcdef0123456789abcdef");
 
 console.log("La conversation du panneau");
 cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relevantDAlix("/alix/conversation/x"));
@@ -110,8 +129,8 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
   cas("…un demi-caractère isolé part en U+FFFD, l'empreinte signée est celle du texte envoyé",
     p2.appels[0].corps.texte === "a\uFFFDb" && compteVerifie(p2.appels[0]) === "gregory-lyonnet");
   cas("…avec la clé du site", a.auth === `Bearer ${CLE}`);
-  cas("…la réponse rendue : {reponse, id, quand, cartes, actions, pieces, messages}, sans carte, action, pièce ni message ici", r.status === 200 && j.reponse === "Douze biens à Cologny." && j.id === "m42" && j.quand === 1797580800
-    && Object.keys(j).sort().join() === "actions,cartes,id,messages,pieces,quand,reponse" && j.cartes.length === 0 && j.actions.length === 0
+  cas("…la réponse rendue : {reponse, id, quand, cartes, actions, liste, voir, pieces, messages}, sans carte, action, pièce ni message ici", r.status === 200 && j.reponse === "Douze biens à Cologny." && j.id === "m42" && j.quand === 1797580800
+    && Object.keys(j).sort().join() === "actions,cartes,id,liste,messages,pieces,quand,reponse,voir" && j.cartes.length === 0 && j.actions.length === 0
     && j.pieces.length === 0 && j.messages.length === 0);
   cas("clé jamais redirigée : redirect manual, sans délai plus court que la porte", a.redirect === "manual" && a.signal === undefined);
   cas("no-store", r.headers.get("cache-control") === "no-store");
@@ -208,6 +227,9 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
     && a.url === `${PORTE}?avant=1797590000` && a.auth === `Bearer ${CLE}` && a.redirect === "manual");
   cas("…le compte de la session signé pour un GET, malgré compte=autre dans l'adresse", compteVerifie(a) === "gregory-lyonnet"
     && compteVerifie({ ...a, methode: "POST", brut: JSON.stringify({ texte: "" }) }) === null);
+  // v3 (lot 5, décision 11) : avant= est signé ; la même signature ne vaut ni pour une autre page, ni sans la borne.
+  cas("v3_avant_signe : l'en-tête commence par v3:, la borne est couverte", a.compte.startsWith("v3:")
+    && compteVerifie({ ...a, url: `${PORTE}?avant=1797590001` }) === null && compteVerifie({ ...a, url: PORTE }) === null);
   cas("historique borné : champs inconnus retirés", r.status === 200 && Object.keys(j).sort().join() === "messages,suite"
     && j.messages.every((m) => Object.keys(m).sort().join() === "de,id,quand,texte"));
   cas("…de hors greg|alix écarté, texte absent écarté", j.messages.map((m) => m.id).join() === "m1,m2,5");
@@ -254,12 +276,13 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 
 const HTML = enc("<!doctype html><script>alert(1)</script>" + " ".repeat(60));
 const SECRET = "Mot de passe : essai-secret-42";
 
-/** La signature du compte, vérifiée pour une route du socle et l'empreinte donnée (texte d'un POST, corps brut, ou ""). */
+/** La signature du compte, vérifiée pour une route du socle, l'empreinte donnée (texte d'un POST, corps brut, ou "") et
+ *  les paramètres de l'adresse appelée (v3). */
 function signeePour(a, chemin, empreinteDe) {
-  const m = /^v2:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
+  const m = /^v3:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
   if (!m) return null;
   const empreinte = empreinteDe === "" ? "" : createHash("sha256").update(empreinteDe, "utf8").digest("hex");
-  const attendu = createHmac("sha256", CLE_PANNEAU).update(`v2\n${m[1]}\n${m[2]}\n${a.methode}\n${chemin}\n${empreinte}`, "utf8").digest("hex");
+  const attendu = createHmac("sha256", CLE_PANNEAU).update(`v3\n${m[1]}\n${m[2]}\n${a.methode}\n${chemin}\n${empreinte}\n${requeteDe(a.url)}`, "utf8").digest("hex");
   return attendu === m[3] ? m[1] : null;
 }
 
@@ -308,7 +331,7 @@ async function deposer(octets, nom, session = JULIEN) {
   p.etat.conversation = () => [200, { reponse: "Douze biens.", id: "m100", quand: 1797580800, cartes: [], pieces: [], messages: [] }];
   const r = await lu(await alixRoute(poste4({ texte: "Combien ?" }), ENV4, ROUTE, JULIEN, p));
   cas("rapide : fini en 20 s, 200 {reponse, id, quand, cartes, actions, pieces, messages}", r.status === 200 && r.json.reponse === "Douze biens."
-    && Object.keys(r.json).sort().join() === "actions,cartes,id,messages,pieces,quand,reponse" && r.json.pieces.length === 0 && r.json.messages.length === 0,
+    && Object.keys(r.json).sort().join() === "actions,cartes,id,liste,messages,pieces,quand,reponse,voir" && r.json.pieces.length === 0 && r.json.messages.length === 0,
     JSON.stringify(r.json));
   cas("…aucune pièce lue au socle", p.appels.length === 1);
 }
@@ -353,7 +376,7 @@ let LONG = null;
   const pieces = fini.json?.pieces || [];
   cas("…puis fini : la réponse, ses messages tels quels", fini.status === 200 && fini.json.reponse === "La voici." && fini.json.id === "m200"
     && JSON.stringify(fini.json.messages) === JSON.stringify(["Le mot de passe du bien :", SECRET])
-    && Object.keys(fini.json).sort().join() === "actions,cartes,id,messages,pieces,quand,reponse", JSON.stringify(fini.json));
+    && Object.keys(fini.json).sort().join() === "actions,cartes,id,liste,messages,pieces,quand,reponse,voir", JSON.stringify(fini.json));
   cas("…trois pièces rangées (PDF, photo, lien), origine alix ; celle aux octets d'un autre type et l'absente retirées",
     pieces.map((x) => `${x.genre}:${x.nom}:${x.origine}`).join() === "document:Fiche essai.pdf:alix,image:Photo 1.jpg:alix,lien:Visite:alix"
     && pieces[0].legende === "Fiche du bien d'essai" && pieces[2].lien === "https://videos.essai.test/v1", JSON.stringify(pieces));
@@ -538,6 +561,140 @@ let LONG = null;
   const dansD1 = tables.some((t) => JSON.stringify(db.sqlite.prepare(`SELECT * FROM "${t}"`).all()).includes("essai-secret-42"));
   const dansR2 = [...R2.objets.values()].some((o) => new TextDecoder().decode(o.octets).includes("essai-secret-42"));
   cas("messages_jamais_ranges : le mot de passe rendu au panneau n'est ni dans D1 ni dans R2", !dansD1 && !dansR2 && tables.includes("alix_pieces"), tables.join());
+}
+
+// ── Le lot 5 : le bien choisi, la liste, la relecture ──────────
+//
+// Par la gestion entière (gestion()), un dépôt d'essai et une fausse porte : le bien choisi sous « Lequel ? », la liste
+// d'une réponse et son « Voir les N », la liste relue sous son message, la relecture des 30 s qui ne prolonge pas la
+// session et ne double aucun message. Comptes d'essai seulement.
+
+console.log("\nLe lot 5 : bien choisi, liste, relecture");
+{
+  const RACINE5 = path.join(ICI, "..");
+  const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(RACINE5, "templates", "myproperties", "gestion", "serveur.mjs")));
+  const { CLE_COMPTES } = await import(pathToFileURL(path.join(RACINE5, "templates", "myproperties", "gestion", "alix-panneau.mjs")));
+  const { lireClient } = await import(pathToFileURL(path.join(RACINE5, "scripts", "site-config.mjs")));
+  const { BIEN_ESSAI, fauxGithub } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+  const SECRET5 = "s".repeat(40);
+  const hash5 = await fabriquerHash("mot-de-passe-de-test");
+  const MODULES5 = lireClient("fourseasons").modules;
+  await R2.put(CLE_COMPTES, JSON.stringify({ comptes: ["julien-essai"] }));
+  const depot5 = fauxGithub(RACINE5);
+  const porte5 = { repondre: null, appels: [] };
+  const github5 = globalThis.fetch;
+  globalThis.fetch = async (url, o = {}) => {
+    if (!String(url).startsWith(ENV.SOCLE_URL)) return github5(url, o);
+    porte5.appels.push({ url: String(url), methode: o.method || "GET", compte: o.headers?.["x-gestion-compte"], brut: o.body ?? null, corps: o.body ? JSON.parse(o.body) : null });
+    return porte5.repondre(String(url), o);
+  };
+  const env5 = {
+    ...ENV4, GESTION_COMPTES: JSON.stringify([{ courtier: "julien-essai", email: "julien@essai.test", role: "admin", hash: hash5 }]),
+    GESTION_SECRET: SECRET5, GESTION_GITHUB_TOKEN: "jeton", ASSETS: { fetch: async () => new Response("absent", { status: 404 }) },
+  };
+  const appel5 = async (methode, chemin, corps) => {
+    const r = await gestion(new Request("https://gestion.essai.test" + chemin, {
+      method: methode,
+      headers: { Cookie: `mp_gestion=${await signer({ c: "julien-essai", exp: Math.floor(Date.now() / 1000) + 600 }, SECRET5)}`, Origin: "https://gestion.essai.test", "Content-Type": "application/json" },
+      body: corps === undefined ? undefined : JSON.stringify(corps),
+    }), env5, { modules: MODULES5 });
+    const texte = await r.text();
+    let json = null;
+    try { json = JSON.parse(texte); } catch {}
+    return { status: r.status, json, corps: texte, cookie: r.headers.has("Set-Cookie") };
+  };
+  const rendre = (corps, statut = 200) => new Response(JSON.stringify(corps), { status: statut });
+  const d = depot5.donnees();
+  const BIEN = BIEN_ESSAI.slug;
+  const essai = d.annonces.find((a) => a.slug === BIEN);
+  const jumeau = d.annonces.find((a) => a.slug !== BIEN && !a.archivee && a.categorie === essai.categorie && a.localite === essai.localite);
+  const ailleurs = d.annonces.find((a) => a.localite !== essai.localite && a.categorie);
+
+  // bien_transmis
+  porte5.appels = [];
+  porte5.repondre = async () => rendre({ reponse: "Voici.", id: "m500", quand: 1797581000, cartes: [] });
+  const choisi = await appel5("POST", "/api/gestion/alix/conversation", { texte: "Baisse le prix de 5 %.", bien: BIEN });
+  const a = porte5.appels[0];
+  cas("bien_transmis : le slug part au socle avec le texte et le tour, la signature toujours sur le texte seul", choisi.status === 200
+    && a?.corps?.bien === BIEN && Object.keys(a.corps).sort().join() === "bien,texte,tour" && a.corps.texte === "Baisse le prix de 5 %."
+    && compteVerifie(a) === "julien-essai");
+
+  // bien_inconnu_400
+  porte5.appels = [];
+  const inconnus = [
+    await appel5("POST", "/api/gestion/alix/conversation", { texte: "Celui-ci.", bien: "bien-inconnu-essai" }),
+    await appel5("POST", "/api/gestion/alix/conversation", { texte: "Celui-ci.", bien: "../annonces" }),
+    await appel5("POST", "/api/gestion/alix/conversation", { texte: "Celui-ci.", bien: 12 }),
+  ];
+  cas("bien_inconnu_400 : un slug inconnu, hors forme ou pas un texte : 400, rien n'est appelé", inconnus.every((r) => r.status === 400) && porte5.appels.length === 0,
+    inconnus.map((r) => r.status).join());
+
+  // liste_completee
+  porte5.repondre = async () => rendre({ reponse: "Lequel ?", id: "m501", quand: 1797581100, cartes: [], liste: [BIEN, jumeau.slug, "bien-inconnu-essai", BIEN, "../x"] });
+  const lequel = await appel5("POST", "/api/gestion/alix/conversation", { texte: "Baisse le prix de la villa de Cologny." });
+  const l = lequel.json?.liste || [];
+  cas("liste_completee : les biens connus, dans l'ordre, sans doublon ; complétés comme les cartes, sans categorie ni homonyme",
+    lequel.status === 200 && l.map((c) => c.ref).join() === `${BIEN},${jumeau.slug}` && l[0].genre === "bien" && l[0].titre === essai.titre
+    && l[0].commune === "Cologny" && "prix" in l[0] && "vignette" in l[0] && l.every((c) => !("categorie" in c) && !("homonyme" in c)) && !/adresse|Chemin d'essai/.test(lequel.corps),
+    lequel.corps);
+  cas("…voir : le type et la commune communs à la liste", JSON.stringify(lequel.json?.voir) === JSON.stringify({ type: essai.categorie, commune: "Cologny" }),
+    JSON.stringify(lequel.json?.voir));
+  porte5.repondre = async () => rendre({ reponse: "Deux biens.", id: "m502", quand: 1797581200, cartes: [], liste: [BIEN, ailleurs.slug] });
+  const deux = await appel5("POST", "/api/gestion/alix/conversation", { texte: "Montre-moi deux biens." });
+  cas("…voir null si les communes diffèrent", deux.json?.liste?.length === 2 && deux.json.voir === null, JSON.stringify(deux.json?.voir));
+  porte5.repondre = async () => rendre({ reponse: "Deux villas à Cologny.", id: "m503", quand: 1797581220,
+    cartes: [{ genre: "bien", ref: BIEN }, { genre: "bien", ref: ailleurs.slug }], liste: [BIEN, jumeau.slug] });
+  const double = await appel5("POST", "/api/gestion/alix/conversation", { texte: "Mes villas à Cologny ?" });
+  cas("cartes_sans_doublon : un bien de la liste ne revient pas en carte simple ; un bien hors de la liste reste",
+    double.json?.cartes?.map((c) => c.ref).join() === ailleurs.slug && double.json?.liste?.map((c) => c.ref).join() === `${BIEN},${jumeau.slug}`,
+    JSON.stringify(double.json?.cartes));
+  porte5.repondre = async () => rendre({ reponse: "Rien.", id: "m504", quand: 1797581250, cartes: [] });
+  const sans = await appel5("POST", "/api/gestion/alix/conversation", { texte: "Rien ?" });
+  cas("…sans liste : liste [], voir null", JSON.stringify(sans.json?.liste) === "[]" && sans.json.voir === null);
+
+  // liste_relue
+  const fil = [
+    { id: "m490", de: "greg", texte: "Baisse le prix de la villa de Cologny.", quand: 1797581050 },
+    { id: "m501", de: "alix", texte: "Lequel ?", quand: 1797581100 },
+    { id: "m502", de: "alix", texte: "Deux biens.", quand: 1797581200 },
+  ];
+  porte5.repondre = async (url) => (new URL(url).pathname.endsWith("/conversation") ? rendre({ messages: fil, suite: null }) : rendre({ erreur: "inconnu" }, 404));
+  const relue = await appel5("GET", "/api/gestion/alix/conversation");
+  const m501 = relue.json?.messages?.find((m) => m.id === "m501");
+  const m502 = relue.json?.messages?.find((m) => m.id === "m502");
+  cas("liste_relue : GET rend la liste sous son message, avec voir", relue.status === 200 && m501?.liste?.map((c) => c.ref).join() === `${BIEN},${jumeau.slug}`
+    && JSON.stringify(m501.voir) === JSON.stringify({ type: essai.categorie, commune: "Cologny" }) && m502?.liste?.length === 2 && m502.voir === null
+    && !("liste" in relue.json.messages.find((m) => m.id === "m490")), JSON.stringify(relue.json?.messages));
+  cas("…les cartes relues comme celles du tour", JSON.stringify(m501?.liste) === JSON.stringify(l));
+
+  // relire_ne_prolonge_pas
+  porte5.appels = [];
+  const relire = await appel5("GET", "/api/gestion/alix/conversation?relire=1&avant=1797581150");
+  const ordinaire = await appel5("GET", "/api/gestion/alix/conversation");
+  const lecture = porte5.appels.find((x) => x.methode === "GET" && new URL(x.url).pathname.endsWith("/conversation"));
+  cas("relire_ne_prolonge_pas : ?relire=1 : 200, pas de Set-Cookie ; sans lui, la session se prolonge", relire.status === 200 && !relire.cookie
+    && ordinaire.status === 200 && ordinaire.cookie);
+  cas("…la dernière page : `avant` ignoré, rien dans l'adresse du socle, signée sans paramètre", lecture?.url === `${ENV.SOCLE_URL}/site/agence-essai/conversation`
+    && compteVerifie(lecture) === "julien-essai" && relire.json?.messages?.length === 3, lecture?.url);
+
+  // relecture pendant un tour : aucun message en double
+  porte5.repondre = async (url, o = {}) => {
+    const chemin = new URL(url).pathname;
+    if (chemin.endsWith("/conversation") && o.method === "POST") return rendre({ en_cours: true }, 202);
+    if (chemin.endsWith("/conversation/tour")) return rendre({ reponse: "C'est fait.", id: "m503", quand: 1797581300, cartes: [] });
+    return rendre({
+      messages: [...fil, { id: "m495", de: "greg", texte: "Fais une fiche.", quand: 1797581290 }, { id: "m503", de: "alix", texte: "C'est fait.", quand: 1797581300 },
+        { id: "m503", de: "alix", texte: "C'est fait.", quand: 1797581300 }],
+      suite: null,
+    });
+  };
+  const lance = await appel5("POST", "/api/gestion/alix/conversation", { texte: "Fais une fiche." });
+  const pendant = await appel5("GET", "/api/gestion/alix/conversation?relire=1");
+  const fini = await appel5("GET", `/api/gestion/alix/conversation/tour?tour=${lance.json?.tour}`);
+  const ids = (pendant.json?.messages || []).map((m) => String(m.id));
+  cas("relecture pendant un tour : chaque id une fois, la réponse du tour sous le même id", lance.status === 202 && pendant.status === 200
+    && ids.length === new Set(ids).size && ids.filter((x) => x === "m503").length === 1 && fini.json?.id === "m503", `${ids.join()} / ${fini.json?.id}`);
+  globalThis.fetch = github5;
 }
 
 console.log(`\n${ok} réussis, ${ko} échoués`);

@@ -55,3 +55,9 @@ export async function panneauOuvert(env, config, session) {
   if (!session || session.via || session.role !== "admin") return false;
   return panneauOuvertAuCompte(env, config, session.courtier);
 }
+
+/** La relecture du fil par le panneau, toutes les 30 s (lot 5, décision 6) : GET /alix/conversation?relire=1 ne prolonge
+ *  pas la session (gestion/serveur.mjs), comme la relecture des notes. */
+export function estUneRelectureDuPanneau(request, route) {
+  return request.method === "GET" && route === "/alix/conversation" && new URL(request.url).searchParams.get("relire") === "1";
+}

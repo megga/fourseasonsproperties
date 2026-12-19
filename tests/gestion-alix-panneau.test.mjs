@@ -118,8 +118,24 @@ const REQUETES = [
   // L'envoi préparé (lot 4, tâche 4) : la ligne « Envoyer à … ? » et ses gestes.
   ["POST", "/api/gestion/alix/a-traiter/e-1797580800", JSON.stringify({ geste: "envoyer" })],
   ["POST", "/api/gestion/alix/a-traiter/e-1797580800", JSON.stringify({ geste: "annuler" })],
+  // Lot 5 : les traces de Contacts, la relecture des 30 s, les lignes neuves de « À traiter » (visiteur mis en relation sur
+  // WhatsApp, « Dans les notes ? »).
+  ["GET", "/api/gestion/alix/traces?cible=r0123456789"],
+  ["POST", "/api/gestion/alix/traces?cible=r0123456789", "{}"],
+  ["GET", "/api/gestion/alix/conversation?relire=1"],
+  ["GET", "/api/gestion/alix/conversation?relire=1&avant=1797580800"],
+  ["POST", "/api/gestion/alix/a-traiter/w-0123456789abcdef", JSON.stringify({ geste: "oui" })],
+  ["POST", "/api/gestion/alix/a-traiter/w-0123456789abcdef", JSON.stringify({ geste: "plus-tard" })],
+  ["POST", "/api/gestion/alix/a-traiter/q-m42", JSON.stringify({ geste: "oui" })],
+  ["POST", "/api/gestion/alix/a-traiter/q-m42", JSON.stringify({ geste: "non" })],
   // Fiches PDF : le module fiche-pdf, qui ne bouge pas avec le panneau.
   ["GET", "/api/gestion/fiches"],
+  // Contacts et Notes, où app/alix.js pose les traces d'Alix (lot 5) : leurs routes ne bougent pas avec le panneau.
+  ["GET", "/api/gestion/clients"],
+  ["GET", "/api/gestion/partenaires"],
+  ["GET", "/api/gestion/notes"],
+  ["GET", "/api/gestion/notes?client=r0123456789"],
+  ["GET", "/api/gestion/notes?depuis=0"],
 ];
 const ROUTES_DU_MODULE = REQUETES.filter(([, c]) => c.startsWith("/api/gestion/alix/"));
 const SCRIPT = '<script src="app/alix.js"></script>';
@@ -195,12 +211,12 @@ cas("…gestion/client.json : octet pour octet celui du module éteint",
     if (chemin.endsWith("/conversation") && options.method === "POST") return new Response(JSON.stringify({ en_cours: true }), { status: 202 });
     if (chemin.endsWith("/conversation/tour")) return new Response(JSON.stringify({ en_cours: true, etapes: [{ code: "page", n: 0 }] }));
     if (chemin.endsWith("/conversation/arreter")) return new Response(JSON.stringify({ arrete: true }));
-    return new Response(JSON.stringify({ rappels: [], messages: [], personnes: [], suite: null }));
+    return new Response(JSON.stringify({ rappels: [], messages: [], personnes: [], suite: null, appels: [{ personne: "41790001111", nom: "Visiteur Essai", quand: 1797580800 }] }));
   };
   await liste(JSON.stringify({ comptes: [JULIEN] }));
   const avecSocle = (modules) => envDe(modules, socle);
   let pareil = true;
-  for (const [methode, chemin, corps] of REQUETES.filter(([, c]) => /conversation\/(?:tour|arreter)|a-traiter/.test(c))) {
+  for (const [methode, chemin, corps] of REQUETES.filter(([, c]) => /conversation\/(?:tour|arreter)|conversation\?relire|a-traiter|alix\/traces/.test(c))) {
     const eteint = await appel(methode, chemin, { modules: MODULES_ETEINTS, corps, env: avecSocle(MODULES_ETEINTS) });
     const allume = await appel(methode, chemin, { modules: MODULES_ALLUMES, corps, env: avecSocle(MODULES_ALLUMES) });
     if (eteint.status !== allume.status || eteint.corps !== allume.corps || allume.status !== 404) {
@@ -208,11 +224,13 @@ cas("…gestion/client.json : octet pour octet celui du module éteint",
       console.log(`    ${methode} ${chemin} : éteint ${eteint.status}, allumé ${allume.status}`);
     }
   }
-  cas("…socle réglé : le tour relu, l'arrêt et « À traiter » (ligne envoi comprise) répondent 404 comme module éteint, sans appel au socle",
+  cas("…socle réglé : le tour relu, l'arrêt, la relecture, les traces et « À traiter » (lignes envoi, WhatsApp et notes comprises) répondent 404 comme module éteint, sans appel au socle",
     pareil && appelsPorte.length === 0, appelsPorte.join());
   const julienLignes = JSON.parse((await appel("GET", "/api/gestion/alix/a-traiter", { courtier: JULIEN, env: avecSocle(MODULES_ALLUMES) })).corps).lignes;
   const envoiJulien = julienLignes?.find((l) => l.genre === "envoi");
   cas("…le compte de la liste a la ligne « Envoyer à Client Essai ? »", envoiJulien?.question === "Envoyer à Client Essai ?", JSON.stringify(julienLignes));
+  cas("…et la ligne « Visite fixée ? » du visiteur mis en relation sur WhatsApp", julienLignes?.some((l) => /^w-[0-9a-f]{16}$/.test(l.id) && l.personne?.nom === "Visiteur Essai"),
+    JSON.stringify(julienLignes));
   const lance = await appel("POST", "/api/gestion/alix/conversation", { courtier: JULIEN, corps: JSON.stringify({ texte: "Fais une fiche." }), env: avecSocle(MODULES_ALLUMES) });
   const tour = JSON.parse(lance.corps).tour;
   const relu = await appel("GET", `/api/gestion/alix/conversation/tour?tour=${tour}`, { courtier: JULIEN, env: avecSocle(MODULES_ALLUMES) });
