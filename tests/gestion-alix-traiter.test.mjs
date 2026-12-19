@@ -491,8 +491,17 @@ console.log("\nL'envoi préparé");
   porte.appels = [];
   const n1 = (await envoisDe(INSCRIT)).length;
   const ouverture = await geste(id, { geste: "envoyer" });
-  cas("envoyer_ouverture : modèle d'ouverture parti, ni inscription ni trace", ouverture.status === 200 && ouverture.json.etat === "ouverture"
-    && ouverture.json.trace === null && ouverture.json.inscrit === null && traces().length === 0 && (await envoisDe(INSCRIT)).length === n1, ouverture.corps);
+  cas("envoyer_ouverture : modèle d'ouverture parti, rien d'inscrit, « Message d’ouverture envoyé à …. La fiche part dès sa réponse. »",
+    ouverture.status === 200 && ouverture.json.etat === "ouverture" && ouverture.json.trace === true && ouverture.json.inscrit === null
+    && traces().length === 1 && traces()[0].corps?.texte === "Message d’ouverture envoyé à Client Essai Envoi. La fiche part dès sa réponse."
+    && (await envoisDe(INSCRIT)).length === n1, ouverture.corps);
+  // Un nom qui finit par un point : pas de point en double.
+  preparer();
+  porte.envoi = { ...porte.envoi, nom: "Essai Conseil S.A." };
+  porte.etat = { etat: "ouverture", nom: "Essai Conseil S.A.", numero: "41790000021", slug: BIEN };
+  porte.appels = [];
+  await geste(id, { geste: "envoyer" });
+  cas("…ouverture, nom qui finit par un point : un seul point", traces()[0]?.corps?.texte === "Message d’ouverture envoyé à Essai Conseil S.A. La fiche part dès sa réponse.", traces()[0]?.corps?.texte);
 
   // echec, aucun
   for (const etat of ["echec", "aucun"]) {
