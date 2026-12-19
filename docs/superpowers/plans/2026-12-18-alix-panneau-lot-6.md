@@ -25,10 +25,10 @@
 2. **Les premières lettres après un clic sur la loupe (tranché ici).** Le champ est construit et focalisé dans le gestionnaire du clic, sans attente : rien ne se tape avant qu'il existe, et sur iPhone le clavier s'ouvre parce que le focus vient du toucher. La maquette perdait les lettres parce qu'elle focalisait après un rendu (`setTimeout(…, 0)`).
 3. **« Pas envoyé ».** Un message part sans réseau quand `navigator.onLine === false` au moment d'envoyer, ou quand le POST échoue sans réponse alors que `navigator.onLine` est devenu faux. Dans ces deux cas il n'a pas quitté l'appareil : la bulle passe en gris (`.ax-echoue`), « Pas envoyé » et « Réessayer » (nom lu « Réessayer : » et le texte) s'écrivent sous elle. Au retour du réseau (`online`), les messages pas envoyés repartent seuls, dans l'ordre, un tour à la fois ; « Réessayer » en renvoie un tout de suite. Les autres pannes gardent « Pas de réponse », qui ne repart jamais seul. Un message pas envoyé ne garde pas de pièce jointe : le dépôt demande déjà le réseau.
 4. **Les numéros.** Une seule mise en forme, celle de `telephone()` (« +41 79 000 51 00 »), inchangée, pour que rien ne change dans les formulaires et Activité. Dans le panneau : toujours (lignes « À traiter », phrases d'Alix composées par la gestion). Hors du panneau, si `allume("alix-panneau")` : la fiche d'un partenaire, les listes de Paramètres, la fiche d'un client pour un numéro international (déjà le cas). Le numéro national reste tel quel (décision 43f97c45). Un numéro d'un pays que `telephone()` ne connaît pas reste « + » et ses chiffres.
-5. **La civilité.** Dans la fenêtre d'un contact (`recherche-form`), si `allume("alix-panneau")` : un groupe de choix « Civilité » (« Madame », « Monsieur »), à côté du prénom, qu'un second appui retire. Le serveur accepte `client.civilite` (`"madame"`, `"monsieur"` ou rien), le garde quand un formulaire ne l'envoie pas (fusion déjà faite par `clients.mjs:273`), le range dans la colonne `civilite TEXT` ajoutée par `AJOUTS`, et ne rend la clé que si elle est posée. Ainsi la réponse de `/clients/recherches` reste identique pour toute fiche sans civilité, celles de Greg comprises, et Alix sur WhatsApp ne voit rien de neuf.
+5. **La civilité.** Dans la fenêtre d'un contact (`recherche-form`), si `allume("alix-panneau")` : un groupe de choix « Civilité » (« Madame », « Monsieur »), à côté du prénom, qu'un second appui retire. Le serveur accepte `client.civilite` (`"madame"`, `"monsieur"` ou rien), le garde quand un formulaire ne l'envoie pas (fusion déjà faite par `clients.mjs:273`), le range dans la colonne `civilite TEXT` ajoutée par `AJOUTS`, et ne rend la clé que si elle est posée. Ainsi la réponse de `/clients/recherches` reste identique pour toute fiche sans civilité, celles de Greg comprises. Décision de Julien (19.12.2026) : jusqu'au jour J, une réponse faite à Alix (`session.via === "alix"`) ne contient jamais `civilite`, même posée sur un vrai client ; la ligne qui la retire est à enlever le jour J (noté dans `reste-a-faire-alix.md`).
 6. **L'accord.** « Relancée ? » et la trace « Relancée le 19.12. » si `civilite === "madame"`, sinon « Relancé ? » et « Relancé le 19.12. ».
 
-Textes visibles absents de la note « textes », soumis à la session chef avant d'être codés : « Civilité », « Madame », « Monsieur », « Relancée le … ». Tous les autres textes du lot sont dans la note.
+Textes visibles absents de la note « textes » : « Civilité », « Madame », « Monsieur », « Relancée le … », validés par Julien le 19.12.2026 au mot près. Tous les autres textes du lot sont dans la note.
 
 ## Global Constraints
 
@@ -96,13 +96,13 @@ Textes visibles absents de la note « textes », soumis à la session chef avant
 
 ### Tâche 4 : la civilité et l'accord de « Relancée ? »
 
-Attend l'accord de la session chef sur les textes « Civilité », « Madame », « Monsieur », « Relancée le … ».
+Textes validés par Julien le 19.12.2026.
 
 **Files:**
 - Modify: `templates/myproperties/gestion/clients.mjs`, `templates/myproperties/gestion/recherches-d1.mjs`, `templates/myproperties/gestion/alix-traiter.mjs`, `templates/myproperties/gestion/app/reglages.js`
 - Test: `tests/gestion-clients.test.mjs`, `tests/gestion-recherches-d1.test.mjs`, `tests/gestion-alix-traiter.test.mjs`, `tests/gestion-navigateur.test.mjs`
 
-- [ ] Étape 1 : tests qui échouent. `civilite_rangee` (POST `madame` : rendue) ; `civilite_gardee` (PUT sans `civilite` : toujours `madame`) ; `civilite_invalide` (« mme » : ignorée) ; `sans_civilite_meme_reponse` (fiche sans civilité : pas de clé `civilite`, réponse identique à aujourd'hui) ; `colonne_ajoutee` (base sans la colonne : ajoutée une fois) ; `relancee` (cliente `madame` : « Relancée ? », trace « Relancée le 19.12. ») ; `relance_sans_civilite` (« Relancé ? ») ; navigateur : `civilite_champ_julien` et `civilite_absente_greg`.
+- [ ] Étape 1 : tests qui échouent. `civilite_rangee` (POST `madame` : rendue) ; `civilite_gardee` (PUT sans `civilite` : toujours `madame`) ; `civilite_invalide` (« mme » : ignorée) ; `sans_civilite_meme_reponse` (fiche sans civilité : pas de clé `civilite`, réponse identique à aujourd'hui) ; `civilite_cachee_a_alix` (fiche `madame`, lue avec `via: "alix"` : pas de clé `civilite`, ni dans la liste ni dans une recherche seule) ; `colonne_ajoutee` (base sans la colonne : ajoutée une fois) ; `relancee` (cliente `madame` : « Relancée ? », trace « Relancée le 19.12. ») ; `relance_sans_civilite` (« Relancé ? ») ; navigateur : `civilite_champ_julien` et `civilite_absente_greg`.
 - [ ] Étape 2 : les cas échouent.
 - [ ] Étape 3 : coder.
 - [ ] Étape 4 : `npm test` et le test navigateur passent.
