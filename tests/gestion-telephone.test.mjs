@@ -454,6 +454,33 @@ try {
   await page.tap('#bas [data-v="recherches"]');
   cas("Contacts : Clients et Partenaires en tête, Clients choisi", await page.locator(".carnets").isVisible()
     && (await page.getAttribute('.carnets [data-v="recherches"]', "aria-pressed")) === "true" && (await page.innerText("h1.titre-page")).trim() === "Contacts");
+  cas("Clients et Partenaires sans nombre (Julien, 19.12.2026)", await page.evaluate(() => [...document.querySelectorAll(".carnets button")].every((b) => !b.querySelector("sup") && !/\d/.test(b.textContent))));
+  // La page client repensée sur iPhone : le retour et Modifier en haut, le nom, trois boutons ronds.
+  {
+    const id = await page.evaluate(async () => {
+      const r = await fetch("/api/gestion/clients/recherches", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ client: { prenom: "Claire", nom: "Doigt", telephone: "+41794120833", email: "claire@exemple.ch", direct: false, apporteur: "Agence du Léman" },
+          criteres: { transaction: "vente", types: ["villa"], communes: ["Cologny"], budgetMax: 9500000 }, suivi: { statut: "active", relance: "2027-01-08" } }) }).then((x) => x.json());
+      RECHERCHES.push(rechercheDepuis(r.recherche)); A["c-ouvrir"](r.recherche.id); return r.recherche.id;
+    });
+    await page.waitForSelector(".cp-ronds");
+    const ronds = await page.evaluate(() => [...document.querySelectorAll(".cp-ronds a")].map((a) => [a.textContent.trim(), a.getAttribute("href")]));
+    cas("iPhone : trois boutons ronds, appeler, WhatsApp et e-mail", JSON.stringify(ronds) === JSON.stringify([["Appeler", "tel:+41794120833"], ["WhatsApp", "https://wa.me/41794120833"], ["E-mail", "mailto:claire@exemple.ch"]]));
+    cas("iPhone : « ← Contacts » et « Modifier » en haut, les boutons du bureau cachés, la ligne sans téléphone ni e-mail",
+      await page.locator(".cp-haut .retour").isVisible() && await page.locator(".cp-modifier-tel").isVisible() && !(await page.locator(".cp-actions").isVisible())
+      && !(await page.locator(".cp-joindre .cp-lien").first().isVisible()) && await page.locator(".cp-joindre", { hasText: "Envoyé par Agence du Léman" }).isVisible());
+    const ciblesClient = [...await petites("#vue .cp-ronds"), ...await petites("#vue .cp-haut"), ...await petites("#vue .cp-cols")];
+    cas("iPhone : des cibles de 44 px au moins, rien ne déborde", !ciblesClient.length && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), ciblesClient.join(", "));
+    cas("iPhone : avec seulement téléphone et e-mail, pas de bloc vide sous les ronds", await page.evaluate((x) => {
+      const r = RECHERCHES.find((y) => y.id === x), v = document.querySelector("#vue");
+      v.innerHTML = contactOuvert({ ...r, relance: "", brut: { ...r.brut, suivi: {}, client: { telephone: "+41794120833", email: "claire@exemple.ch", direct: true } } });
+      const j = v.querySelector(".cp-joindre"), ok = !!j && getComputedStyle(j).display === "none";
+      rendre(); return ok;
+    }, id));
+    await page.tap('.cp-haut [data-a="c-retour"]');
+    await page.waitForSelector(".carnets");
+    await page.evaluate((x) => fetch("/api/gestion/clients/recherches/" + x, { method: "DELETE", credentials: "same-origin" }).then(() => { const i = RECHERCHES.findIndex((r) => r.id === x); if (i >= 0) RECHERCHES.splice(i, 1); rendre(); }), id);
+  }
   await page.tap('.carnets [data-v="partenaires"]');
   cas("Partenaires d'un appui : le titre reste « Contacts », Contacts reste allumé en bas", (await page.innerText("h1.titre-page")).trim() === "Contacts"
     && (await page.getAttribute('#bas [data-v="recherches"]', "aria-current")) === "page");
@@ -630,7 +657,7 @@ try {
   const ciblesFeuille = await petites("#nf-calque .nf-f-tete");
   await page.tap('#nf-calque [data-a="nf-ok"]');
   await page.waitForFunction(() => document.querySelector("#nf-cartes")?.textContent.includes("Clés chez le concierge"), null, { timeout: 5000 }).catch(() => {});
-  const surBien = (await appelNotesT("GET", "/notes?bien=" + encodeURIComponent(tBien.slug))).notes;
+  let surBien = (await appelNotesT("GET", "/notes?bien=" + encodeURIComponent(tBien.slug))).notes;
   cas("bien : « OK » crée la note (le titre, puis le texte), liée au bien, la carte arrive", surBien.some((n) => n.texte === "Clés chez le concierge\nCode 2468")
     && (await page.locator("#nf-calque .nf-feuille").count()) === 0 && (await page.textContent("#nf-cartes")).includes("Clés chez le concierge"));
   await page.tap('#nf-panneau [data-a="nf-ecrire"]');
@@ -641,7 +668,13 @@ try {
   const ciblesBien = [...await petites("#nf-panneau"), ...ciblesFeuille];
   cas("bien : aucune cible sous 44 px dans le panneau et la feuille, rien ne déborde", !ciblesBien.length && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   if (ciblesBien.length) console.log("       " + ciblesBien.join(" | "));
-  cas("bien : « Voir les N notes »", (await page.textContent("#nf-panneau .nf-voir")) === `Voir les ${surBien.length} notes`);
+  // « Voir dans Notes » : seulement quand des notes restent cachées (plus de deux sur l'iPhone), sans nombre.
+  if (surBien.length <= 2) cas("bien : deux notes au plus, toutes visibles : pas de lien vers Notes", (await page.locator("#nf-panneau .nf-voir").count()) === 0);
+  for (let i = surBien.length; i < 3; i++) await page.evaluate(([s, i]) => API.creerNote({ texte: "Note en plus " + i, liens: [{ genre: "bien", cible: s }] }), [tBien.slug, i]);
+  surBien = (await appelNotesT("GET", "/notes?bien=" + encodeURIComponent(tBien.slug))).notes;
+  await page.evaluate((s) => A.ouvrir(s), tBien.slug);
+  await page.waitForSelector("#nf-panneau .nf-voir", { timeout: 5000 }).catch(() => {});
+  cas("bien : plus de deux notes : deux cartes et « Voir dans Notes »", (await page.locator("#nf-cartes .nf-carte").count()) === 2 && (await page.textContent("#nf-panneau .nf-voir")) === "Voir dans Notes");
   // Une carte ouvre sa note en plein écran ; le retour porte le nom du bien et ramène à la fiche.
   await page.tap("#nf-cartes .nf-carte");
   await page.waitForSelector(".n-page");

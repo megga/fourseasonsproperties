@@ -6,13 +6,25 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
-    numero: "V2.16.0",
+    numero: "V2.17.0",
     date: "19 décembre 2026",
     changements: [
       ["Nouveauté", "La page Accès passe en cartes : chaque personne a son avatar, ses sites et sa dernière connexion. Les filtres Genève, Dubaï et Marbella et la recherche sont en haut, les accès expirés et révoqués sont regroupés en bas."],
       ["Nouveauté", "Le menu « … » d'une carte donne Mot de passe, Biens, Modifier, Révoquer et Supprimer, sans ouvrir la personne. Sur iPhone, il s'ouvre en bas de l'écran."],
       ["Amélioration", "Un clic sur une carte ouvre la page de la personne : ses connexions, ses biens et ses gestes. Révoquer et Supprimer sont à l'écart, en bas."],
       ["Amélioration", "Dans Nouvel accès, les sites se cochent, le mot de passe se génère et se copie dans son champ, et la date de fin s'affiche sous la durée."],
+    ],
+  },
+  {
+    numero: "V2.16.0",
+    date: "19 décembre 2026",
+    changements: [
+      ["Nouveauté", "La page d'un client est repensée. Le nom en grand, avec Appeler, Écrire sur WhatsApp et Modifier à côté. Dessous, le téléphone, l'e-mail, qui l'a envoyé et la date de relance, en orange quand elle approche."],
+      ["Nouveauté", "Sa recherche se lit d'un coup d'œil, un critère par ligne, chacun avec son icône. Les biens qui correspondent suivent, avec leur photo, la date d'envoi et le retour du client."],
+      ["Amélioration", "Les notes du client sont dans une colonne à droite, l'épinglée en tête. « Supprimer » passe tout en bas, en petit."],
+      ["Amélioration", "Sous les notes d'un client ou d'un bien, « Voir dans Notes » n'apparaît que s'il reste des notes cachées, et sans redire leur nombre."],
+      ["Amélioration", "Sur iPhone, trois boutons ronds sous le nom : appeler, WhatsApp et e-mail."],
+      ["Amélioration", "Dans la liste des clients, chaque ligne montre le nombre de biens et la date de relance. Sur iPhone, Clients et Partenaires n'ont plus de nombre."],
     ],
   },
   {

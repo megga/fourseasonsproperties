@@ -65,7 +65,7 @@ addEventListener("popstate", (e) => {
   else if (p.site && estOngletStatut()) Object.assign(S, { statut: "", onglet: "" });
   if (p.vue === "fiche" && p.bien !== S.bien) S.photo = 0;
   Object.assign(S, { vue: p.vue, bien: p.bien });
-  if (p.vue === "recherches") { S.ouverte = p.contact; S.contacts.tout = null; }
+  if (p.vue === "recherches") { S.ouverte = p.contact; }
   if (p.vue === "partenaires") S.partenaires.ouvert = p.partenaire;
   if (p.vue === "acces" && typeof ACCES !== "undefined") ACCES.ouvert = p.acces || null;
   if (p.vue === "match" && ecranEtroit()) { S.match.ouvert = !!p.match; if (p.match) S.match.bien = p.match; }
