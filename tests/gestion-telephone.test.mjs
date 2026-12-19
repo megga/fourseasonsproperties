@@ -346,6 +346,8 @@ try {
   await page.tap('#voile [data-a="acces-mdp"]');
   await page.waitForSelector('#voile [data-a="acces-mdp-ok"]');
   cas("Changer le mot de passe : il se lit en entier", await entier("#p-mdp"));
+  await page.fill("#p-mdp", "wwmm-wwmm-wwmm-wwmm");
+  cas("Changer le mot de passe : les 19 signes les plus larges tiennent aussi", await entier("#p-mdp"));
   await page.tap('#voile [data-a="annuler-fen"]');
   // La page Accès repensée (Julien, 19.12.2026) : une carte par personne, sans identifiant ; le « … » toujours visible
   // au doigt ouvre une feuille en bas ; la carte ouvre la personne.

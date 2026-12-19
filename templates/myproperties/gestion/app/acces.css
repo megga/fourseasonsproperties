@@ -121,6 +121,13 @@
   .ac-tete .ac-nouveau{align-self:flex-end;width:auto;height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--accent);font-size:17px}
   .ac-tete .ac-nouveau .plus-signe{display:none}
   .ac-tete .ac-nouveau .plus-mot{display:inline}
+  /* Sur iPhone, le champ garde la place d'un mot de passe entier (19 signes) : Copier et « Générer » montent sur la ligne du libellé. */
+  .champ:has(>.ac-mdp){position:relative}
+  .ac-mdp{position:static}
+  .ac-mdp .saisie{padding-right:16px}
+  .ac-generer,.ac-generer:active{top:-10px;right:0;transform:none;height:38px;padding:0 4px;background:none;color:var(--accent);font-size:var(--t-15)}
+  .ac-generer:active,.ac-copier-mdp:active{opacity:.6}
+  .ac-copier-mdp,.ac-copier-mdp:active{top:-10px;right:76px;width:38px;height:38px;transform:none}
   .ac-q{font-size:16px;margin-bottom:12px}
   .ac .acces-barre{flex-wrap:wrap;gap:12px 8px}
   .ac .ac-filtres{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px}
