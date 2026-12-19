@@ -281,8 +281,8 @@
     });
   } catch (e) {}
   // Sans JavaScript, le formulaire poste et le serveur redirige. Avec, il
-  // poste en arrière-plan : « Connexion en cours », puis la coche, et la
-  // carte s'étire vers la gestion (Julien, 12.11 et 17.12.2026).
+  // poste en arrière-plan : « Connexion en cours », puis la gestion s'ouvre
+  // (Julien, 12.11 et 19.12.2026).
   var erreur = document.getElementById("erreur");
   // L'œil du mot de passe (téléphone) : on vérifie ce qu'on a tapé.
   var oeil = document.getElementById("oeil"), pass = document.getElementById("pass");
@@ -307,44 +307,28 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (c) { return { s: r.status, c: c }; }); })
       .then(function (x) {
         if (x.s === 200 && x.c.ok) {
-          bouton.classList.add("fait"); // la coche, « Connexion en cours… » reste
-          // La coche se trace en entier (cercle fermé à 0,5 s, coche à 0,8 s), puis on entre.
-          setTimeout(function () { entrer(x.c.suite || "/gestion/"); }, 1000);
+          // Droit à la gestion : ni coche ni carte qui s'étire (Julien, 19.12.2026).
+          // « Connexion en cours… » et la roue restent jusqu'à son ouverture.
+          entrer(x.c.suite || "/gestion/");
           return;
         }
         echec(x.s === 401 ? null : "La connexion n’a pas abouti. Réessayez.");
       })
       .catch(function () { echec("La connexion n’a pas abouti. Réessayez."); });
   });
-  // L'entrée dans la gestion (Julien, 17.12.2026) : la coche finie, le contenu de la carte
-  // s'efface, les bulles s'en vont, et la carte blanche s'étire jusqu'au
-  // panneau blanc de la gestion, sur son fond bleu nuit (sur un écran de
-  // moins de 1100 px, la gestion est toute blanche : la carte prend l'écran).
-  // La gestion, prévenue par sessionStorage, fait apparaître son contenu.
+  // L'entrée dans la gestion : la gestion, prévenue par sessionStorage, fait
+  // apparaître son contenu.
   function entrer(suite) {
-    var aller = function () {
-      try { sessionStorage.setItem("fsp-arrivee", "1"); } catch (e) {}
-      location.href = suite;
-    };
-    var carte = document.querySelector("main");
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !carte.animate) return aller();
-    var large = innerWidth >= 1100, r = carte.getBoundingClientRect();
-    var cible = large
-      ? { top: 16, left: 250, width: innerWidth - 266, height: innerHeight - 32, rayon: 6 }
-      : { top: 0, left: 0, width: innerWidth, height: innerHeight, rayon: 0 };
-    document.body.style.transition = "background-color .6s ease";
-    document.body.style.background = large ? "var(--rail)" : "var(--papier)";
-    var fond = document.querySelector(".fond");
-    if (fond) fond.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
-    Array.prototype.forEach.call(carte.children, function (e) {
-      e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: 250, fill: "forwards" });
-    });
-    carte.style.cssText += ";position:fixed;margin:0;max-width:none;top:" + r.top + "px;left:" + r.left + "px;width:" + r.width + "px;height:" + r.height + "px";
-    carte.animate([
-      { top: r.top + "px", left: r.left + "px", width: r.width + "px", height: r.height + "px", borderRadius: getComputedStyle(carte).borderRadius },
-      { top: cible.top + "px", left: cible.left + "px", width: cible.width + "px", height: cible.height + "px", borderRadius: cible.rayon + "px" }
-    ], { duration: 650, delay: 150, easing: "cubic-bezier(.65, 0, .35, 1)", fill: "forwards" }).finished.then(aller, aller);
+    try { sessionStorage.setItem("fsp-arrivee", "1"); } catch (e) {}
+    location.href = suite;
   }
+  // Retour arrière depuis la gestion : la page revient de la mémoire du
+  // navigateur, le bouton encore en attente.
+  addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;
+    bouton.disabled = false;
+    libelle.textContent = "Se connecter";
+  });
   // Refusé : la roue se referme en croix, le bouton passe au rouge et hoche
   // la tête, le message s'affiche ; une seconde plus tard, on peut réessayer.
   function echec(texte) {
