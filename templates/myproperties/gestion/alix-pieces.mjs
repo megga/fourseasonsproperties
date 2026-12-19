@@ -24,7 +24,8 @@
 // seulement si le panneau est ouvert à ce compte : serveur.mjs lui ouvre cette seule route (alixLitUnDepot) ; partout
 // ailleurs dans le module, elle reçoit 404 comme avant.
 //
-// Pour la tâche 4 (la conversation relue) : rangerPieceDAlix, lierPieces, piecesDesMessages, depotsDuCompte.
+// Pour la tâche 4 (la conversation relue) : rangerPieceDAlix, lierPieces, piecesDesMessages, depotsDuCompte, et la table
+// alix_tours_pieces (noterDepotsDuTour, reserverFinDuTour) : une fin de tour ne range ses pièces qu'une fois.
 //
 // Importé par gestion/alix.mjs et gestion/serveur.mjs, jamais servi.
 
@@ -81,6 +82,16 @@ const TABLES = [
     quand INTEGER NOT NULL
   )`,
   "CREATE INDEX IF NOT EXISTS alix_pieces_message ON alix_pieces (compte, message)",
+  // Les tours du panneau qui portent des dépôts, et leur fin rendue (tâche 4) : `depots` (JSON, les ids envoyés au socle)
+  // posé au POST ; `rendu` (ms) posé une seule fois, par la première fin lue, qui range les pièces d'Alix. Purgés après
+  // un jour : le socle oublie un tour fini après 10 minutes.
+  `CREATE TABLE IF NOT EXISTS alix_tours_pieces (
+    tour TEXT PRIMARY KEY,
+    compte TEXT NOT NULL,
+    depots TEXT NOT NULL,
+    rendu INTEGER,
+    quand INTEGER NOT NULL
+  )`,
 ];
 
 // La table est faite, dans cet isolat (comme gestion/alix-actions.mjs). oublierBasePieces : pour les tests.
@@ -325,4 +336,38 @@ export async function piecesDesMessages(env, courtier, ids) {
     for (const l of results) parMessage.set(l.message, [...(parMessage.get(l.message) || []), vueComplete(l)]);
   }
   return parMessage;
+}
+
+const JOUR_MS = 864e5;
+
+/** Au POST d'un tour : les dépôts envoyés au socle avec ce tour, pour les rattacher à la réponse quand elle viendra (dans
+ *  le POST ou à la relecture). Purge au passage les tours de plus d'un jour. Lève sur une panne. */
+export async function noterDepotsDuTour(env, courtier, tour, ids) {
+  const db = await basePieces(env);
+  const quand = Date.now();
+  await db.batch([
+    db.prepare("DELETE FROM alix_tours_pieces WHERE quand < ?").bind(quand - JOUR_MS),
+    db.prepare("INSERT INTO alix_tours_pieces (tour, compte, depots, rendu, quand) VALUES (?, ?, ?, NULL, ?) ON CONFLICT (tour) DO NOTHING")
+      .bind(String(tour), courtier, JSON.stringify(identifiants(ids)), quand),
+  ]);
+}
+
+/**
+ * La fin d'un tour, prise une seule fois : {reserve: true, depots} à la première lecture (ses pièces se rangent alors),
+ * {reserve: false, depots: []} ensuite. Un tour sans ligne (le POST n'a pas pu l'écrire) est pris sans dépôts. Lève sur
+ * une panne.
+ */
+export async function reserverFinDuTour(env, courtier, tour) {
+  const db = await basePieces(env);
+  const quand = Date.now();
+  const prise = await db.prepare("UPDATE alix_tours_pieces SET rendu = ? WHERE tour = ? AND compte = ? AND rendu IS NULL RETURNING depots")
+    .bind(quand, String(tour), courtier).all();
+  if (prise.results.length) {
+    let depots = [];
+    try { depots = identifiants(JSON.parse(prise.results[0].depots)); } catch {}
+    return { reserve: true, depots };
+  }
+  const neuve = await db.prepare("INSERT INTO alix_tours_pieces (tour, compte, depots, rendu, quand) VALUES (?, ?, '[]', ?, ?) ON CONFLICT (tour) DO NOTHING RETURNING tour")
+    .bind(String(tour), courtier, quand, quand).all();
+  return { reserve: neuve.results.length > 0, depots: [] };
 }

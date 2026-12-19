@@ -323,7 +323,9 @@ console.log("\nLe compte de Greg ne voit rien");
   cas("greg_ne_voit_rien : POST et GET des pièces, tour, arrêter : 404 comme module éteint ; /fiches identique", tout);
   cas("…rien d'écrit dans R2 ni D1", JSON.stringify(clesAlix()) === JSON.stringify(avant.cles) && lignes().length === avant.lignes);
   const julienTour = await appel("GET", "/api/gestion/alix/conversation/tour?tour=0123456789abcdef0123456789abcdef");
-  cas("…pour le compte de la liste, tour et arrêter restent introuvables jusqu'à la tâche 4", julienTour.status === 404, `${julienTour.status}`);
+  // Tâche 4 : la route existe ; sans socle réglé, 503 comme la conversation (la relecture est essayée dans
+  // tests/gestion-alix-conversation.test.mjs).
+  cas("…pour le compte de la liste, la relecture du tour passe la garde : 503 sans socle", julienTour.status === 503, `${julienTour.status}`);
 }
 
 // ── Le préfixe n'est jamais public ──────────────────────────────

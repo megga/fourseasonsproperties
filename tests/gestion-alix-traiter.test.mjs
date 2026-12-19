@@ -59,7 +59,7 @@ await R2.put(CLE_COMPTES, JSON.stringify({ comptes: [JULIEN, MARIE] }));
 const cookie = async (courtier) => `mp_gestion=${await signer({ c: courtier, exp: Math.floor(Date.now() / 1000) + 600 }, SECRET)}`;
 
 // La fausse porte : le journal, les rappels et la trace, réglables par test. Le reste va au faux GitHub.
-const porte = { journal: [], rappels: [], trace: 200, panne: new Set(), appels: [] };
+const porte = { journal: [], rappels: [], trace: 200, panne: new Set(), appels: [], envoi: null, etat: null };
 const depot = fauxGithub(RACINE);
 {
   const github = globalThis.fetch;
@@ -69,10 +69,14 @@ const depot = fauxGithub(RACINE);
     const corps = options.body ? JSON.parse(options.body) : null;
     porte.appels.push({ url: u, methode: options.method || "GET", entetes: options.headers || {}, corps });
     const chemin = new URL(u).pathname;
-    const quoi = chemin.endsWith("/journal") ? "journal" : chemin.endsWith("/rappels") ? "rappels" : chemin.endsWith("/conversation/trace") ? "trace" : "";
+    const quoi = chemin.endsWith("/journal") ? "journal" : chemin.endsWith("/rappels") ? "rappels" : chemin.endsWith("/conversation/trace") ? "trace"
+      : chemin.endsWith("/envoi") ? "envoi" : "";
     if (porte.panne.has(quoi)) throw new TypeError("fetch failed (porte endormie, essai)");
     if (quoi === "journal") return new Response(JSON.stringify({ periode: "ces 7 derniers jours", total: porte.journal.length, personnes: porte.journal }));
     if (quoi === "rappels") return new Response(JSON.stringify({ rappels: porte.rappels, ...(porte.heure !== undefined ? { heure: porte.heure } : {}) }));
+    // L'envoi préparé (lot 4) : lu en GET ; le geste rend porte.etat, puis l'envoi n'est plus préparé.
+    if (quoi === "envoi" && (options.method || "GET") === "GET") return new Response(JSON.stringify({ envoi: porte.envoi }));
+    if (quoi === "envoi") { porte.envoi = null; return new Response(JSON.stringify(porte.etat)); }
     if (quoi === "trace") return new Response(JSON.stringify({ id: "t1", quand: Date.now() / 1000 }), { status: porte.trace });
     return new Response("{}", { status: 404 });
   };
@@ -409,6 +413,146 @@ console.log("\nL'ordre");
   const t = await geste(relance.id, { geste: "oui" });
   porte.trace = 200;
   cas("trace en échec : le geste reste fait, trace: false", t.status === 200 && t.json.trace === false && (await lireRecherche(PLUS)).suivi.relance === null, t.corps);
+}
+
+// ── L'envoi préparé (lot 4) ─────────────────────────────────────
+
+console.log("\nL'envoi préparé");
+{
+  const INSCRIT = await rechercheDe({ nom: "Client Essai Envoi", telephone: "079 000 00 21" });
+  const DOUBLE_A = await rechercheDe({ nom: "Client Essai Double A", telephone: "+41 79 000 00 22" });
+  const DOUBLE_B = await rechercheDe({ nom: "Client Essai Double B", telephone: "0041790000022" });
+  const quand = Math.floor(Date.now() / 1000) - 120 + 0.25;
+  const preparer = (autres = {}) => {
+    porte.envoi = { nom: "Client Essai Envoi", numero: "41790000021", sujet: "Villa d'essai", document: "Fiche essai.pdf", quand, slug: BIEN, ...autres };
+  };
+  const envoisDe = async (id) => (await lireRecherche(id)).envois || [];
+  const id = `e-${Math.round(quand)}`;
+
+  preparer();
+  porte.appels = [];
+  const r = await aTraiter();
+  const e = ligneDe(r, id);
+  cas("envoi_ligne : en tête, « Envoyer à … ? », Envoyer et Annuler, le nom de la fiche", r.json.lignes[0]?.id === id && e?.genre === "envoi"
+    && e.question === "Envoyer à Client Essai Envoi ?" && JSON.stringify(e.gestes) === JSON.stringify(["envoyer", "annuler"]) && e.document === "Fiche essai.pdf"
+    && e.personne?.nom === "Client Essai Envoi" && e.depuis === Math.round(quand * 1000), JSON.stringify(r.json.lignes[0]));
+  const lu = porte.appels.find((x) => x.url.endsWith("/envoi"));
+  const [, compte, exp, sig] = String(lu?.entetes["x-gestion-compte"] || "").split(":");
+  cas("…lue par GET /site/envoi, compte signé, sans empreinte ; le numéro hors de l'identifiant", lu?.methode === "GET" && lu.url === `${PORTE}/site/agence-essai/envoi`
+    && compte === JULIEN && sig === await hmacHex(`v2\n${compte}\n${exp}\nGET\n/site/envoi\n`, CLE_PANNEAU) && !/790000021/.test(id));
+  porte.envoi = { ...porte.envoi, nom: "" };
+  cas("…sans nom : le numéro", ligneDe(await aTraiter(), id)?.question === "Envoyer à 41790000021 ?");
+
+  // envoyer_inscrit
+  preparer();
+  porte.etat = { etat: "envoye", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+  porte.appels = [];
+  const avant = (await envoisDe(INSCRIT)).length;
+  const ok = await geste(id, { geste: "envoyer" });
+  const poste = porte.appels.find((x) => x.url.endsWith("/envoi") && x.methode === "POST");
+  const brut = JSON.stringify({ geste: "envoyer" });
+  const [, c2, e2, s2] = String(poste?.entetes["x-gestion-compte"] || "").split(":");
+  cas("envoyer_inscrit : POST /site/envoi {geste: envoyer}, signé sur le corps brut", JSON.stringify(poste?.corps) === brut
+    && c2 === JULIEN && s2 === await hmacHex(`v2\n${c2}\n${e2}\nPOST\n/site/envoi\n${await sha256Hex(brut)}`, CLE_PANNEAU), JSON.stringify(poste?.corps));
+  const envois = await envoisDe(INSCRIT);
+  cas("…inscrit dans la recherche au même numéro (079… = 41…), date du jour à Genève", ok.status === 200 && ok.json.inscrit === true && ok.json.etat === "envoye"
+    && envois.length === avant + 1 && envois.some((x) => x.slug === BIEN && x.envoye === jour(0)), `${ok.corps} ${JSON.stringify(envois)}`);
+  cas("…« J’ai envoyé la fiche à … sur WhatsApp. », trace: true", ok.json.trace === true
+    && traces().at(-1)?.corps?.texte === "J’ai envoyé la fiche à Client Essai Envoi sur WhatsApp.", traces().at(-1)?.corps?.texte);
+
+  // envoyer_sans_recherche
+  preparer({ numero: "41790000023", nom: "Inconnu Essai" });
+  porte.etat = { etat: "envoye", nom: "Inconnu Essai", numero: "41790000023", slug: BIEN };
+  porte.appels = [];
+  const sans = await geste(id, { geste: "envoyer" });
+  cas("envoyer_sans_recherche : envoyé, rien d'inscrit (inscrit: null), la trace part", sans.status === 200 && sans.json.inscrit === null && sans.json.trace === true
+    && traces().at(-1)?.corps?.texte === "J’ai envoyé la fiche à Inconnu Essai sur WhatsApp.", sans.corps);
+
+  // envoyer_deux_recherches
+  preparer({ numero: "41790000022", nom: "Client Essai Double" });
+  porte.etat = { etat: "envoye", nom: "Client Essai Double", numero: "41790000022", slug: BIEN };
+  const deux = await geste(id, { geste: "envoyer" });
+  cas("envoyer_deux_recherches : deux recherches au même numéro, rien d'inscrit", deux.status === 200 && deux.json.inscrit === null
+    && (await envoisDe(DOUBLE_A)).length === 0 && (await envoisDe(DOUBLE_B)).length === 0, deux.corps);
+
+  // envoyer_message_trace
+  preparer({ document: null, slug: null });
+  porte.etat = { etat: "envoye", nom: "Client Essai Envoi", numero: "41790000021", slug: null };
+  porte.appels = [];
+  const n0 = (await envoisDe(INSCRIT)).length;
+  const message = await geste(id, { geste: "envoyer" });
+  cas("envoyer_message_trace : un message sans fiche, « J’ai envoyé le message à … sur WhatsApp. », rien d'inscrit", message.status === 200
+    && message.json.inscrit === null && (await envoisDe(INSCRIT)).length === n0
+    && traces().at(-1)?.corps?.texte === "J’ai envoyé le message à Client Essai Envoi sur WhatsApp.", traces().at(-1)?.corps?.texte);
+
+  // ouverture
+  preparer();
+  porte.etat = { etat: "ouverture", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+  porte.appels = [];
+  const n1 = (await envoisDe(INSCRIT)).length;
+  const ouverture = await geste(id, { geste: "envoyer" });
+  cas("envoyer_ouverture : modèle d'ouverture parti, ni inscription ni trace", ouverture.status === 200 && ouverture.json.etat === "ouverture"
+    && ouverture.json.trace === null && ouverture.json.inscrit === null && traces().length === 0 && (await envoisDe(INSCRIT)).length === n1, ouverture.corps);
+
+  // echec, aucun
+  for (const etat of ["echec", "aucun"]) {
+    preparer();
+    porte.etat = { etat, nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+    porte.appels = [];
+    const x = await geste(id, { geste: "envoyer" });
+    cas(`envoyer_${etat} : 409 « Pas fait. Réessaie. », sans trace`, x.status === 409 && x.json?.erreur === "Pas fait. Réessaie." && traces().length === 0, x.corps);
+  }
+
+  // inscription en panne
+  preparer();
+  porte.etat = { etat: "envoye", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+  const prep = db.prepare;
+  db.prepare = (sql) => (/INSERT INTO envois/.test(sql) ? { bind: () => ({ executer() { throw new Error("D1 en panne (essai)"); } }) } : prep(sql));
+  const erreurs = [];
+  const err = console.error;
+  console.error = (...x) => erreurs.push(x.join(" "));
+  const panne = await geste(id, { geste: "envoyer" });
+  console.error = err;
+  db.prepare = prep;
+  cas("…inscription en panne : l'envoi reste fait, inscrit: false, la trace part", panne.status === 200 && panne.json.inscrit === false && panne.json.trace === true
+    && erreurs.some((x) => /non inscrit/.test(x)), `${panne.corps} ${erreurs.join(" | ")}`);
+  preparer();
+  porte.trace = 500;
+  const sansTrace = await geste(id, { geste: "envoyer" });
+  porte.trace = 200;
+  cas("…trace en panne : l'envoi reste fait, trace: false", sansTrace.status === 200 && sansTrace.json.trace === false && sansTrace.json.etat === "envoye", sansTrace.corps);
+
+  // annuler
+  preparer();
+  porte.etat = { etat: "annule", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+  porte.appels = [];
+  const annule = await geste(id, { geste: "annuler" });
+  cas("annuler : POST {geste: annuler}, « Je n’ai rien envoyé. »", annule.status === 200 && annule.json.trace === true
+    && JSON.stringify(porte.appels.find((x) => x.methode === "POST" && x.url.endsWith("/envoi"))?.corps) === JSON.stringify({ geste: "annuler" })
+    && traces().at(-1)?.corps?.texte === "Je n’ai rien envoyé.", annule.corps);
+
+  // la ligne n'est plus là, un autre quand, un geste inconnu
+  porte.envoi = null;
+  porte.appels = [];
+  const partie = await geste(id, { geste: "envoyer" });
+  preparer({ quand: quand + 60 });
+  const autre = await geste(id, { geste: "envoyer" });
+  const inconnu = await geste(`e-${Math.round(quand + 60)}`, { geste: "oui" });
+  cas("…ligne partie ou remplacée par un autre envoi : 404 ; geste inconnu : 400 ; aucun POST au socle",
+    partie.status === 404 && autre.status === 404 && inconnu.status === 400 && !porte.appels.some((x) => x.methode === "POST" && x.url.endsWith("/envoi")),
+    `${partie.status} ${autre.status} ${inconnu.status}`);
+
+  // socle_en_panne_autres_lignes
+  preparer();
+  const genresAvant = new Set((await aTraiter()).json.lignes.map((l) => l.genre));
+  porte.panne = new Set(["envoi"]);
+  const endormi = await aTraiter();
+  porte.panne = new Set();
+  const genresApres = new Set(endormi.json.lignes.map((l) => l.genre));
+  genresAvant.delete("envoi");
+  cas("socle_en_panne_autres_lignes : GET /site/envoi en panne, 200 sans ligne envoi, les autres là", endormi.status === 200 && genresAvant.size > 0
+    && !genresApres.has("envoi") && [...genresAvant].every((g) => genresApres.has(g)), `${[...genresAvant]} / ${[...genresApres]}`);
+  porte.envoi = null;
 }
 
 // ── Module éteint ───────────────────────────────────────────────
