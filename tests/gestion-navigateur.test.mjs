@@ -1641,20 +1641,25 @@ try {
   cas("Accès : « Les plus récents », le dernier accès donné d'abord", recents.premier === recents.max && recents.melanie === recents.max);
   await page.click(".acces-barre .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="alpha"]');
   const alpha = await nomsAcces();
-  cas("Accès : « Ordre alphabétique », les actifs seuls dans la grilleAc", alpha.join("|") === [...actifs].sort((a, b) => a.localeCompare(b, "fr")).join("|"));
+  cas("Accès : « Ordre alphabétique », les actifs seuls dans la grille", alpha.join("|") === [...actifs].sort((a, b) => a.localeCompare(b, "fr")).join("|"));
   // La dernière connexion d'abord, sur l'un des trois sites (Greg, 14.12.2026) ; jamais connecté, après. Les accès
   // d'essai ne se sont jamais connectés : la dernière connexion est posée ici, sauf pour le premier par l'alphabet.
   const connectes = await page.evaluate(() => { const l = ACCES.donnees.personnes.filter((p) => p.etat === "active").sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
     l.forEach((p, i) => { p.derniere = i ? 1_800_000_000 + i * 60 : null; }); return l.slice(1).reverse().map((p) => p.nom).concat(l[0].nom); });
   await page.click(".acces-barre .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="connexion"]');
   cas("Accès : « Dernière connexion », la plus récente en tête, jamais connecté après", (await nomsAcces()).join("|") === connectes.join("|"));
-  // La grilleAc (Julien, 19.12.2026) : 4 colonnes à 1440 px ; sur la carte, le nom, les sites et un seul repère, ni
+  // La grille (Julien, 19.12.2026) : 4 colonnes à 1440 px ; sur la carte, le nom, les sites et un seul repère, ni
   // identifiant ni nombre de connexions ; des filtres par site sans chiffre.
   const grilleAc = await page.evaluate(() => ({ colonnes: getComputedStyle(document.querySelector(".ac-cartes")).gridTemplateColumns.split(" ").length,
     filtres: [...document.querySelectorAll('[data-a="acces-filtre"]')].map((b) => b.textContent).join("|"),
     repere: [...document.querySelectorAll(".ac-carte")].every((c) => c.querySelectorAll(".ac-mini, .ac-etat").length === 1),
     texte: document.querySelector("#ac-liste").textContent }));
   cas("Accès : 4 colonnes à 1440 px", grilleAc.colonnes === 4, String(grilleAc.colonnes));
+  // L'écran reste fixe (planches 45 et 47) : la liste défile dans son cadre, le titre et le mot de passe commun restent.
+  const cadreAc = await page.evaluate(() => { const l = document.querySelector("#ac-liste"); const avant = document.querySelector(".ac .titre-page").getBoundingClientRect().top;
+    l.scrollTop = 9999; return { defile: getComputedStyle(l).overflowY, page: document.querySelector("#plan").scrollTop, titre: document.querySelector(".ac .titre-page").getBoundingClientRect().top === avant }; });
+  cas("Accès : la liste défile dans son cadre, la page reste en place", cadreAc.defile === "auto" && cadreAc.page === 0 && cadreAc.titre, JSON.stringify(cadreAc));
+  await page.evaluate(() => { document.querySelector("#ac-liste").scrollTop = 0; });
   cas("Accès : filtres « Tous », « Genève », « Dubaï », « Marbella », sans chiffre", grilleAc.filtres === "Tous|Genève|Dubaï|Marbella");
   cas("Accès : un seul repère par carte, sans identifiant ni connexions", grilleAc.repere && !/connexions?\b|rochat|melanie|visiteur\b/.test(grilleAc.texte));
   await page.click('[data-a="acces-filtre"][data-v="dubai"]');
