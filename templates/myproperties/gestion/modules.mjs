@@ -54,6 +54,7 @@ export const MODULES = {
       re("\\/personnes(?:\\/(?:[0-9a-f]{12}(?:\\/mot-de-passe|\\/biens\\/[a-z0-9-]{1,120})?|commun\\/[a-z]+|flous))?"),
     ],
     scripts: ["app/acces.js"],
+    styles: ["app/acces.css"],
     menu: ["acces", "reglages"],
     demande: ["biens"],
     secrets: ["MYPROPERTIES_ACCES", "ACCES_SECRET", "CADENAS_API", "RENDU", "GESTION_ALIX_CLE", ...SOCLE_MEGGA],

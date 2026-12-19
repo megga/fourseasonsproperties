@@ -346,32 +346,51 @@ try {
   await page.tap('#voile [data-a="acces-mdp"]');
   await page.waitForSelector('#voile [data-a="acces-mdp-ok"]');
   cas("Changer le mot de passe : il se lit en entier", await entier("#p-mdp"));
+  await page.fill("#p-mdp", "wwmm-wwmm-wwmm-wwmm");
+  cas("Changer le mot de passe : les 19 signes les plus larges tiennent aussi", await entier("#p-mdp"));
   await page.tap('#voile [data-a="annuler-fen"]');
-  const jamais = page.locator(".rech-item", { hasText: "Maître Rochat" });
-  cas("jamais venu : « Jamais connecté », sans puce « 0 connexion »", (await jamais.textContent()).includes("Jamais connecté")
-    && await jamais.locator(".puce").count() === 0);
+  // La page Accès repensée (Julien, 19.12.2026) : une carte par personne, sans identifiant ; le « … » toujours visible
+  // au doigt ouvre une feuille en bas ; la carte ouvre la personne.
+  const jamais = page.locator(".ac-carte", { hasText: "Maître Rochat" });
+  cas("jamais venu : « Jamais connecté », sans identifiant sur la carte", (await jamais.textContent()).includes("Jamais connecté")
+    && !(await jamais.textContent()).includes("rochat"));
   cas("Accès : pas de recherche des biens", await page.locator(".barre").isHidden());
-  // La ligne d'un accès qu'on vient de créer est déjà ouverte.
-  if (await jamais.locator('[data-a="acces-deplier"]').getAttribute("aria-expanded") !== "true") await jamais.locator('[data-a="acces-deplier"]').tap();
-  const ciblesAcces = await petites("#vue .acces-actions");
+  cas("Accès : une seule colonne de cartes", await page.evaluate(() => getComputedStyle(document.querySelector(".ac-cartes")).gridTemplateColumns.split(" ").length === 1));
+  cas("Accès : le « … » se voit au doigt, et fait 44 px", await page.evaluate(() => { const b = document.querySelector(".ac-plus"), r = b.getBoundingClientRect();
+    return getComputedStyle(b).opacity === "1" && r.width >= 44 && r.height >= 44; }));
+  await jamais.locator(".ac-plus").tap();
+  await page.waitForSelector("#voile .ac-feuille");
+  const feuille = await page.evaluate(() => { const f = document.querySelector("#voile .fenetre").getBoundingClientRect();
+    return { bas: Math.round(innerHeight - f.bottom), gestes: [...document.querySelectorAll("#voile .ac-f-l")].map((b) => b.textContent.trim()).join(","), carte: !!document.querySelector(".ac-carte.menu-ouvert") }; });
+  cas("« … » au doigt : une feuille en bas, les gestes de la maquette, « Annuler »", feuille.bas <= 1 && feuille.gestes === "Mot de passe,Biens,Modifier,Révoquer,Supprimer"
+    && await page.locator('#voile .ac-f-annuler').count() === 1 && !feuille.carte);
+  const ciblesGestesAc = await petites("#voile .fenetre");
+  await page.tap("#voile .ac-f-annuler");
+  cas("la feuille : chaque geste fait 44 px, « Annuler » la ferme", !ciblesGestesAc.length && await page.evaluate(() => document.querySelector("#voile").hidden));
+  if (ciblesGestesAc.length) console.log("       " + ciblesGestesAc.join(" | "));
   // Un second accès, pour trier (Greg, vocal du 10.12.2026) ; la liste se relit.
   await page.evaluate(() => API.creerPersonne({ prenom: "Anne", nom: "Aubert", identifiant: "aubert", motDePasse: "essai-tri-acces-1234", sites: ["geneve"], echeance: null })
     .then(() => chargerAcces(true)));
-  await page.waitForSelector('.rech-item:has-text("Anne Aubert")');
-  {
-    cas("Accès : le tri dans la feuille « Trier », comme les clients", await page.locator(".acces-barre .contacts-trier").isVisible() && !(await page.locator(".acces-barre .deroulant").isVisible()));
-    await page.tap(".acces-barre .contacts-trier");
-    await page.tap("#voile .deroulant"); await page.tap('.menu-deroulant .sugg[data-valeur="alpha"]');
-    cas("Accès : la feuille trie, et dit combien d'accès", (await page.evaluate(() => ACCES.tri)) === "alpha" && /^Afficher \d+ accès$/.test((await page.textContent('#voile .btn[data-a="fermer"]')).trim()));
-    await page.tap('#voile .btn[data-a="fermer"]');
-  }
-  cas("Accès : les gestes d'une ligne font 44 px", !ciblesAcces.length && await page.locator("#vue .acces-actions .btn").count() >= 4);
+  await page.waitForSelector('.ac-carte:has-text("Anne Aubert")');
+  cas("Accès : le tri « Dernière connexion » sous les filtres, comme la maquette", await page.locator(".acces-barre .deroulant").isVisible()
+    && (await page.textContent(".acces-barre .deroulant")).trim() === "Dernière connexion");
+  await page.tap(".acces-barre .deroulant"); await page.tap('.menu-deroulant .sugg[data-valeur="alpha"]');
+  cas("Accès : le tri choisi au doigt range la liste", (await page.evaluate(() => ACCES.tri)) === "alpha"
+    && (await page.$$eval(".ac-cartes .ac-nom", (l) => l.map((x) => x.textContent))).slice(0, 2).join("|") === "Anne Aubert|Maître Rochat");
+  // La personne ouverte sur iPhone : « ← Accès » et Modifier en haut, Mot de passe et Biens en grands boutons.
+  await jamais.locator(".ac-ouvrir").tap();
+  await page.waitForSelector(".ac-p-tel");
+  cas("la personne sur iPhone : « ← Accès », Modifier, puis Mot de passe et Biens", (await page.$$eval(".ac-haut .ac-haut-l", (l) => l.map((x) => x.textContent.trim()))).join("|") === "← Accès|Modifier"
+    && (await page.$$eval(".ac-ronds button", (l) => l.map((x) => x.textContent.trim()))).join("|") === "Mot de passe|Biens"
+    && !(await page.textContent("#vue")).includes("rochat"));
+  const ciblesAcces = await petites("#vue .ac-p");
+  cas("Accès : les gestes de la personne font 44 px", !ciblesAcces.length);
   if (ciblesAcces.length) console.log("       " + ciblesAcces.join(" | "));
 
   // La fenêtre Biens au doigt (Greg, 09.12.2026) : elle tient au-dessus de la barre du bas, la liste défile seule, les
   // réglages d'un bien bloqué restent dans la fenêtre, chaque geste fait 44 px.
   console.log("Les biens par accès");
-  await jamais.locator('[data-a="acces-biens"]').tap();
+  await page.tap('.ac-ronds [data-a="acces-biens"]');
   await page.waitForSelector("#biens-liste");
   const fen = () => page.evaluate(() => {
     const f = document.querySelector("#voile .fenetre"), l = document.querySelector("#voile .biens-liste"), q = document.querySelector("#biens-q");
@@ -397,11 +416,10 @@ try {
   cas("« Tout bloquer » au doigt : aucun bien ouvert", (await page.textContent("#biens-compte")) === `Aucun bien ouvert sur ${nTel}`);
   await page.tap('#voile [data-a="biens-ok"]');
   await toast("Biens enregistrés");
-  cas("la ligne de l'accès le dit", (await jamais.textContent()).includes(`Aucun bien ouvert sur ${nTel}`));
+  cas("la page de la personne le dit", (await page.textContent("#vue .ac-p")).includes(`Aucun bien ouvert sur ${nTel}`));
   // Couché (844 × 390), la fenêtre Biens défile en entier, comme « Modifier l'accès » : un bien se voit et se touche.
   await page.setViewportSize({ width: 844, height: 390 });
-  if (await jamais.locator('[data-a="acces-deplier"]').getAttribute("aria-expanded") !== "true") await jamais.locator('[data-a="acces-deplier"]').tap();
-  await jamais.locator('[data-a="acces-biens"]').tap();
+  await page.tap('#vue .ac-p [data-a="acces-biens"]');
   await page.waitForSelector("#biens-liste");
   const couche = page.locator("#biens-liste .bien-acces").first();
   await couche.scrollIntoViewIfNeeded();

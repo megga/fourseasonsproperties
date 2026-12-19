@@ -14,9 +14,11 @@ function etatPage() {
     partenaire: S.vue === "partenaires" ? S.partenaires.ouvert || null : null,
     // Match sur la tablette et l'iPhone : le bien ouvert a sa page, « ← Match » la referme.
     match: S.vue === "match" && ecranEtroit() && S.match.ouvert ? S.match.bien : null,
+    // La personne ouverte dans Accès (module sites) : « ← Accès » et le retour du navigateur ramènent à la liste.
+    acces: S.vue === "acces" && typeof ACCES !== "undefined" ? ACCES.ouvert || null : null,
   };
 }
-const memePage = (a, b) => !!a && !!b && ["vue", "bien", "site", "onglet", "contact", "partenaire", "match"].every((k) => a[k] === b[k]);
+const memePage = (a, b) => !!a && !!b && ["vue", "bien", "site", "onglet", "contact", "partenaire", "match", "acces"].every((k) => a[k] === b[k]);
 function noterPage() {
   if (pageRestauree) return;
   const p = etatPage(), avant = history.state && history.state.gestion;
@@ -30,6 +32,7 @@ function noterPage() {
 // Ce qui est ouvert par-dessus la page, du plus haut au plus bas, et comment le fermer.
 function fermerDessus() {
   if (menuOuvert) { fermerMenu(); return true; }
+  if (typeof ACCES !== "undefined" && ACCES.menu) { fermerMenuAc(true); return true; }
   if (document.querySelector(".menu-pdf")) { fermerMenuPdf(true); return true; }
   if (!$("#voile").hidden) { A["annuler-fen"](); return true; }
   // La feuille « Nouvelle note » d'une fiche : vide, elle se ferme ; commencée, elle reste, rien ne se perd.
@@ -64,6 +67,7 @@ addEventListener("popstate", (e) => {
   Object.assign(S, { vue: p.vue, bien: p.bien });
   if (p.vue === "recherches") { S.ouverte = p.contact; }
   if (p.vue === "partenaires") S.partenaires.ouvert = p.partenaire;
+  if (p.vue === "acces" && typeof ACCES !== "undefined") ACCES.ouvert = p.acces || null;
   if (p.vue === "match" && ecranEtroit()) { S.match.ouvert = !!p.match; if (p.match) S.match.bien = p.match; }
   pageRestauree = true;
   try { rendre(); } finally { pageRestauree = false; }
