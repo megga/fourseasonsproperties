@@ -1026,8 +1026,7 @@ try {
     const nbListe = (await ligne.locator(".cp-nb").textContent()).trim();
     cas("liste : le nombre de biens et la relance due en orange sur la ligne", /^\d+ biens?$/.test(nbListe)
       && await ligne.locator(".puce-relance svg").count() === 1);
-    cas("liste : Clients et Partenaires sans nombre, pas de « Trier » sur ordinateur", await page.evaluate(() => [...document.querySelectorAll(".carnets button")].every((b) => !/\d/.test(b.textContent)))
-      && !(await page.locator(".contacts-trier").isVisible()) && await page.locator(".contacts-barre .deroulant").isVisible());
+    cas("liste : pas de « Trier » sur ordinateur, le menu « Les plus récents » seul", !(await page.locator(".contacts-trier").isVisible()) && await page.locator(".contacts-barre .deroulant").isVisible());
     await page.evaluate((id) => A["c-ouvrir"](id), id);
     await page.locator(".cp-joindre").waitFor();
     cas("client : Appeler, Écrire sur WhatsApp (le logo plein) et Modifier à droite du nom", await page.getAttribute('.cp-actions a:has-text("Appeler")', "href") === "tel:+41794120833"
@@ -1047,6 +1046,13 @@ try {
       const n = document.querySelector(".cp-notes").getBoundingClientRect(), r = document.querySelector(".cp-recherche").getBoundingClientRect(), s = document.querySelector(".cp-supprimer");
       return n.left > r.right && s === document.querySelector(".cp-cols").lastElementChild && !/[·—]/.test(document.querySelector("#vue").textContent);
     }));
+    cas("client : un numéro national reste tel quel, sans WhatsApp ; « (0) » après l'indicatif tombe", await page.evaluate((x) => {
+      const r = RECHERCHES.find((y) => y.id === x), d = document.createElement("div"), avec = (t) => (d.innerHTML = contactOuvert({ ...r, brut: { ...r.brut, client: { ...r.brut.client, telephone: t } } }), d);
+      const nat = avec("079 412 08 33"), a = nat.querySelector(".cp-actions a").getAttribute("href"), n = nat.querySelector(".cp-lien .num").textContent, waNat = nat.querySelectorAll('a[href^="https://wa.me"]').length;
+      const intl = avec("+41 (0)79 412 08 33");
+      return a === "tel:0794120833" && n === "079 412 08 33" && waNat === 0 && intl.querySelector(".cp-lien .num").textContent === "+41 79 412 08 33"
+        && intl.querySelector('a[href^="https://wa.me"]').getAttribute("href") === "https://wa.me/41794120833";
+    }, id));
     await page.click('[data-a="c-retour"]');
     // Claire Essai, à relancer, ferait passer la liste sur « À relancer » : elle s'en va.
     await page.evaluate((x) => fetch("/api/gestion/clients/recherches/" + x, { method: "DELETE", credentials: "same-origin" }).then(() => { RECHERCHES.splice(RECHERCHES.findIndex((r) => r.id === x), 1); S.contacts.filtre = ""; rendre(); }), id);
@@ -1166,7 +1172,7 @@ try {
     const t = page.locator("#vue #notes-fiche");
     cas(`${nom} : Notes dans la fiche, même vide, juste sous le nom`, await t.isVisible() && (await t.getAttribute("placeholder")) === "Ajouter une note"
       && (await page.textContent(".fiche-notes label")).trim() === "Notes"
-      && await page.evaluate(() => { const n = document.querySelector(".fiche-notes"); const f = document.querySelector("#vue .contact-faits"); return !f || (n.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }));
+      && await page.evaluate(() => { const n = document.querySelector(".fiche-notes"); const f = document.querySelector("#vue .cp-recherche"); return !f || (n.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }));
     await page.locator("#toast").waitFor({ state: "hidden", timeout: 8000 });
     await t.click(); await t.fill("De la part de Maître Rochat\nRappeler lundi");
     await page.keyboard.press("Tab");
@@ -1215,10 +1221,10 @@ try {
   await compose.waitFor();
   await page.waitForTimeout(600);
   cas("client sans note : pas de 0 près de « Notes », comme les autres panneaux", await page.evaluate(() => { const n = document.querySelector("#nf-panneau .nf-nb"); return !!n && (n.hidden || n.textContent === "") && !/\d/.test(document.querySelector("#nf-panneau label").textContent); }));
-  cas("client : « Notes » sous le nom, le champ « Ajouter une note » relié à son libellé, avant les faits", (await compose.getAttribute("placeholder")) === "Ajouter une note"
+  cas("client : « Notes » sous le nom, le champ « Ajouter une note » relié à son libellé, après sa recherche", (await compose.getAttribute("placeholder")) === "Ajouter une note"
     && (await page.textContent("#nf-panneau label[for=nf-texte]")).trim().startsWith("Notes")
-    && await page.evaluate(() => { const n = document.querySelector("#nf-panneau"); const t = document.querySelector("#vue .titre-contact"); const f = document.querySelector("#vue .contact-faits");
-      return (t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 && (!f || (n.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) > 0); }));
+    && await page.evaluate(() => { const n = document.querySelector("#nf-panneau"); const t = document.querySelector("#vue .titre-contact"); const f = document.querySelector("#vue .cp-recherche");
+      return (t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 && !!f && (f.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }));
   cas("client : plus d'ancien champ de notes dans la fiche", (await page.locator("#vue #notes-fiche").count()) === 0);
   await compose.click(); await page.keyboard.type("De la part de Maître Rochat");
   await page.keyboard.press("Enter");

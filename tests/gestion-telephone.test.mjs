@@ -453,6 +453,12 @@ try {
       && !(await page.locator(".cp-joindre .cp-lien").first().isVisible()) && await page.locator(".cp-joindre", { hasText: "Envoyé par Agence du Léman" }).isVisible());
     const ciblesClient = [...await petites("#vue .cp-ronds"), ...await petites("#vue .cp-haut"), ...await petites("#vue .cp-cols")];
     cas("iPhone : des cibles de 44 px au moins, rien ne déborde", !ciblesClient.length && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), ciblesClient.join(", "));
+    cas("iPhone : avec seulement téléphone et e-mail, pas de bloc vide sous les ronds", await page.evaluate((x) => {
+      const r = RECHERCHES.find((y) => y.id === x), v = document.querySelector("#vue");
+      v.innerHTML = contactOuvert({ ...r, relance: "", brut: { ...r.brut, suivi: {}, client: { telephone: "+41794120833", email: "claire@exemple.ch", direct: true } } });
+      const j = v.querySelector(".cp-joindre"), ok = !!j && getComputedStyle(j).display === "none";
+      rendre(); return ok;
+    }, id));
     await page.tap('.cp-haut [data-a="c-retour"]');
     await page.waitForSelector(".carnets");
     await page.evaluate((x) => fetch("/api/gestion/clients/recherches/" + x, { method: "DELETE", credentials: "same-origin" }).then(() => { const i = RECHERCHES.findIndex((r) => r.id === x); if (i >= 0) RECHERCHES.splice(i, 1); rendre(); }), id);

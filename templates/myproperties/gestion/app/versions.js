@@ -13,7 +13,7 @@ const VERSIONS = [
       ["Nouveauté", "Sa recherche se lit d'un coup d'œil, un critère par ligne, chacun avec son icône. Les biens qui correspondent suivent, avec leur photo, la date d'envoi et le retour du client."],
       ["Amélioration", "Les notes du client sont dans une colonne à droite, l'épinglée en tête. « Supprimer » passe tout en bas, en petit."],
       ["Amélioration", "Sur iPhone, trois boutons ronds sous le nom : appeler, WhatsApp et e-mail."],
-      ["Amélioration", "Dans la liste des clients, chaque ligne montre le nombre de biens et la date de relance. Clients et Partenaires n'ont plus de nombre."],
+      ["Amélioration", "Dans la liste des clients, chaque ligne montre le nombre de biens et la date de relance. Sur iPhone, Clients et Partenaires n'ont plus de nombre."],
     ],
   },
   {

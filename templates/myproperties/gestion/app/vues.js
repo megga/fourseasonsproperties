@@ -356,14 +356,17 @@ function criteresContact(r) {
 }
 // Un contact ouvert : son nom et de quoi le joindre, sa recherche, ses biens ; ses notes à droite (notes-fiches.js).
 function contactOuvert(r) {
-  const cl = r.brut?.client || {}, tel = cl.telephone ? telephone(cl.telephone) || cl.telephone : "", chiffres = String(tel).replace(/\D/g, "");
-  const wa = tel.startsWith("+") && chiffres.length >= 8, notes = allume("notes");
-  const appeler = tel ? `<a class="btn btn-blanc" href="tel:+${chiffres}">${icClient("tel")}Appeler</a>` : "";
+  // Le téléphone est un champ libre : seul un numéro écrit avec son indicatif (+ ou 00) est remis en forme et ouvre
+  // WhatsApp ; un numéro national (« 079 412 08 33 ») reste tel quel et s'appelle tel quel.
+  const cl = r.brut?.client || {}, brutTel = String(cl.telephone || "").replace(/\(0\)/g, "").trim(), intl = /^(\+|00)/.test(brutTel);
+  const tel = brutTel ? (intl && telephone(brutTel)) || String(cl.telephone).trim() : "", chiffres = tel.replace(/\D/g, ""), href = (intl ? "+" : "") + chiffres;
+  const wa = intl && chiffres.length >= 8, notes = allume("notes");
+  const appeler = tel ? `<a class="btn btn-blanc" href="tel:${href}">${icClient("tel")}Appeler</a>` : "";
   const whatsapp = wa ? `<a class="btn btn-blanc" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">${icClient("wa")}Écrire sur WhatsApp</a>` : "";
-  const ronds = [tel ? `<a href="tel:+${chiffres}">${icClient("tel", 22)}Appeler</a>` : "", wa ? `<a href="https://wa.me/${chiffres}" target="_blank" rel="noopener">${icClient("wa", 22)}WhatsApp</a>` : "",
+  const ronds = [tel ? `<a href="tel:${href}">${icClient("tel", 22)}Appeler</a>` : "", wa ? `<a href="https://wa.me/${chiffres}" target="_blank" rel="noopener">${icClient("wa", 22)}WhatsApp</a>` : "",
     cl.email ? `<a href="mailto:${esc(cl.email)}">${icClient("mail", 22)}E-mail</a>` : ""].filter(Boolean);
   const joindre = [
-    tel ? `<a class="cp-lien" href="tel:+${chiffres}">${icClient("tel")}<span class="num">${esc(tel)}</span></a>` : "",
+    tel ? `<a class="cp-lien" href="tel:${href}">${icClient("tel")}<span class="num">${esc(tel)}</span></a>` : "",
     cl.email ? `<a class="cp-lien" href="mailto:${esc(cl.email)}">${icClient("mail")}<span>${esc(cl.email)}</span></a>` : "",
     cl.direct === false && cl.apporteur ? `<span>${icClient("par")}<span>Envoyé par ${esc(cl.apporteur)}</span></span>` : "",
     r.relance ? `<span${aRelancer(r) ? ' class="cp-relancer"' : ""}>${icClient("cloche")}<span>Relance le ${dateLongue(r.relance)}</span></span>` : "",
@@ -453,7 +456,7 @@ function vueAlix() {
     const o = JOURNAL.ouvert === p.personne, chiffres = String(p.personne).replace(/\D/g, "");
     return `<div class="rech-item"><button type="button" class="rech-tete" data-a="journal-deplier" data-v="${esc(p.personne)}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(p.nom || "Sans nom WhatsApp")}</span><span class="sous">${esc(telephone("+" + chiffres) || p.personne)}, ${esc(roles[p.role] || "Visiteur")}, dernier message le ${heure(p.dernier)}</span></span><span class="puce">${pluriel(p.messages, "message", "messages")}</span></button>
       ${o ? `<div class="rech-corps">${p.extraits.map((m) => `<div class="extrait${m.sens === "envoye" ? " envoye" : ""}"><span class="sous">${m.sens === "envoye" ? "Alix" : esc(p.nom || "Message reçu")}, ${heure(m.quand)}</span><p>${esc(m.texte)}</p></div>`).join("")}
-        <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:+${chiffres}">Appeler</a></div></div>` : ""}</div>`;
+        <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:${href}">Appeler</a></div></div>` : ""}</div>`;
   }).join("") : "";
   return `<h1 class="titre-page"><em>Activité</em></h1>
   <div class="ligne-compte"><div class="compte num"${d ? "" : ' style="visibility:hidden"'}>${n} <em>${n > 1 ? "personnes" : "personne"}</em></div><div class="choix-groupe">${[["jour", "Aujourd’hui"], ["sept", "7 jours"], ["trente", "30 jours"]].map(([k, l]) => `<button type="button" data-a="alix" data-v="${k}" aria-pressed="${S.alix === k}">${l}</button>`).join("")}</div></div>
