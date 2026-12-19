@@ -441,7 +441,13 @@ console.log("\nL'envoi préparé");
   cas("…lue par GET /site/envoi, compte signé, sans empreinte ; le numéro hors de l'identifiant", lu?.methode === "GET" && lu.url === `${PORTE}/site/agence-essai/envoi`
     && compte === JULIEN && sig === await hmacHex(`v2\n${compte}\n${exp}\nGET\n/site/envoi\n`, CLE_PANNEAU) && !/790000021/.test(id));
   porte.envoi = { ...porte.envoi, nom: "" };
-  cas("…sans nom : le numéro", ligneDe(await aTraiter(), id)?.question === "Envoyer à 41790000021 ?");
+  cas("…sans nom : le numéro, avec son « + »", ligneDe(await aTraiter(), id)?.question === "Envoyer à +41790000021 ?");
+  preparer();
+  porte.envoi = { ...porte.envoi, nom: "", document: null, slug: null };
+  porte.etat = { etat: "envoye", nom: "", numero: "41790000021", slug: null };
+  porte.appels = [];
+  await geste(id, { geste: "envoyer" });
+  cas("…sans nom, la phrase au fil garde le « + »", traces().at(-1)?.corps?.texte === "J’ai envoyé le message à +41790000021 sur WhatsApp.", traces().at(-1)?.corps?.texte);
 
   // envoyer_inscrit
   preparer();

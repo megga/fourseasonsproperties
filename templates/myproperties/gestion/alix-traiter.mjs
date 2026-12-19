@@ -377,7 +377,8 @@ async function envois(ctx) {
   if (!e || typeof e !== "object") return [];
   const quand = ms(e.quand);
   if (quand === null || quand < 0) throw new Error("envoi sans date");
-  const nom = borne(e.nom, 120) || borne(e.numero, 40);
+  // Sans nom, le numéro en forme internationale, avec son « + », partout : la question, les boutons et la phrase au fil.
+  const nom = borne(e.nom, 120) || (chiffres(e.numero) ? `+${chiffres(e.numero)}` : borne(e.numero, 40));
   if (!nom) throw new Error("envoi sans destinataire");
   return [{
     id: `e-${Math.round(quand / 1000)}`, genre: "envoi", personne: personne(nom, e.numero), bien: null, question: `Envoyer à ${nom} ?`,
@@ -502,7 +503,7 @@ async function faireEnvoi(ctx, ligne, geste) {
     return { erreur: json({ erreur: SANS_REPONSE, reessayer: true }, 502) };
   }
   const etat = j?.etat;
-  const qui = dansLaPhrase(j?.nom || ligne.personne?.nom);
+  const qui = j?.nom ? dansLaPhrase(j.nom) : (ligne.personne?.nom?.startsWith("+") ? ligne.personne.nom : dansLaPhrase(ligne.personne?.nom));
   if (geste === "annuler") {
     if (etat === "annule") return { phrase: "Je n’ai rien envoyé.", plus: { etat, inscrit: null } };
     if (etat === "aucun") return { phrase: null, plus: { etat, inscrit: null } };

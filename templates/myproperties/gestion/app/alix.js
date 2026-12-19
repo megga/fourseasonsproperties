@@ -34,6 +34,9 @@
     // Les pièces et les fiches (lot 4) : la note « textes » et le plan, au mot près.
     plus: "Ajouter", prendrePhoto: "Prendre une photo", joindre: "Joindre un document", photo: "Photo", retirer: "Retirer", pages: "pages",
     pdf: "PDF", stop: "Arrêter", telecharger: "Télécharger", fermer: "Fermer", voirPhoto: "Voir la photo",
+    // Validés par Julien le 19.12.2026 : les noms lus de la carte en cours, des gestes d'envoi, des puces ; la cinquième pièce.
+    ficheEnCours: "Fiche PDF en cours, ", envoyerFicheA: "Envoyer la fiche à ", envoyerMessageA: "Envoyer le message à ", annulerEnvoiA: "Annuler l’envoi à ",
+    photoLue: "photo", quatrePieces: "Quatre pièces au plus.",
     etapes: { photo: "Je regarde la photo", photos: "Je regarde les photos", texte: "J’écris le texte", page: "Je mets en page" },
   };
   const IC = {
@@ -685,8 +688,10 @@
       corps = gestes(gesteBouton(T.conversation, "Conversation avec " + qui, `data-ax-va="conversation" data-ax-id="${id}"`, false)
         + gesteBouton(T.ajouter, T.ajouter + " " + qui, `data-ax-etape="nom" data-ax-id="${id}"`, true));
     } else if (l.genre === "envoi") {
-      corps = gestes(gesteBouton(T.envoyer, T.envoyer, `data-ax-geste="envoyer" data-ax-id="${id}"`, true)
-        + gesteBouton(T.annuler, T.annuler, `data-ax-geste="annuler" data-ax-id="${id}"`, false));
+      // Le nom, à défaut le numéro ; « la fiche » s'il y a un document, sinon « le message ».
+      const dest = (l.personne && (l.personne.nom || l.personne.telephone)) || "";
+      corps = gestes(gesteBouton(T.envoyer, (l.document ? T.envoyerFicheA : T.envoyerMessageA) + dest, `data-ax-geste="envoyer" data-ax-id="${id}"`, true)
+        + gesteBouton(T.annuler, T.annulerEnvoiA + dest, `data-ax-geste="annuler" data-ax-id="${id}"`, false));
     } else if (l.genre === "brouillon") {
       corps = gestes(gesteBouton(T.fichePdf, T.fichePdf + " " + qui, `data-ax-va="fiche" data-ax-id="${id}"`, false)
         + gesteBouton(T.terminee, T.terminee + ", " + qui, `data-ax-geste="terminee" data-ax-id="${id}"`, true));
@@ -944,6 +949,8 @@
   function joindreFichiers(liste) {
     erreurDepot("");
     const place = Math.max(0, PIECES_MAX - E.jointes.length);
+    // Au-delà de quatre, les fichiers en trop ne partent pas ; le message reste jusqu'au retrait d'une pièce.
+    if (liste.length > place) erreurDepot(T.quatrePieces);
     for (const f of liste.slice(0, place)) {
       const j = { cle: ++nJointe, id: null, nom: f.name || "", genre: /^image\//.test(f.type) ? "image" : "document", type: f.type || "", url: URL.createObjectURL(f), etat: "envoi" };
       E.jointes.push(j);
@@ -969,6 +976,7 @@
     const i = E.jointes.findIndex((j) => j.cle === cle);
     if (i < 0) return;
     E.jointes.splice(i, 1);
+    if (rendre && D.depotErr.textContent === T.quatrePieces) erreurDepot("");
     dessinerJointes();
     majEnvoi();
     if (!rendre) return;
@@ -981,7 +989,7 @@
     D.jointes.innerHTML = E.jointes.map((j) => {
       const photo = j.genre === "image";
       const ic = photo ? `<img src="${esc(j.url)}" alt="">` : IC.document.replace(/width="20" height="20"/, 'width="14" height="14"');
-      return `<span class="ax-contexte ax-jointe${j.etat === "envoi" ? " ax-en-depot" : ""}"${j.etat === "envoi" ? ' aria-busy="true"' : ""}><span class="ax-piece-ic">${ic}</span><button type="button" class="ax-contexte-t ax-piece-voir" data-ax-voir-j="${j.cle}"${photo ? ` aria-label="${T.voirPhoto}"` : ""}>${photo ? T.photo : esc(j.nom)}</button><button type="button" class="ax-piece-x" data-ax-retirer="${j.cle}" aria-label="${T.retirer}" title="${T.retirer}">${IC.x}</button></span>`;
+      return `<span class="ax-contexte ax-jointe${j.etat === "envoi" ? " ax-en-depot" : ""}"${j.etat === "envoi" ? ' aria-busy="true"' : ""}><span class="ax-piece-ic">${ic}</span><button type="button" class="ax-contexte-t ax-piece-voir" data-ax-voir-j="${j.cle}" aria-label="${att(j.nom + ", " + (photo ? T.photoLue : T.pdf))}">${photo ? T.photo : esc(j.nom)}</button><button type="button" class="ax-piece-x" data-ax-retirer="${j.cle}" aria-label="${T.retirer}" title="${T.retirer}">${IC.x}</button></span>`;
     }).join("");
     D.plus.disabled = E.jointes.length >= PIECES_MAX;
   }
@@ -1045,7 +1053,7 @@
       retirerPoints();
       const el = document.createElement("div");
       el.className = "ax-msg alix ax-compose-m" + (CALME_AX.matches ? "" : " ax-nouveau");
-      el.innerHTML = `<div class="ax-pieces-m"><div class="ax-carte ax-carte-doc ax-compose">${pageHtml(false)}<span class="ax-carte-tx"><span class="ax-carte-t"></span><span class="ax-carte-s"><span>${T.pdf}</span><span class="ax-etape"></span></span></span><span class="ax-chev">${IC.chev}</span></div></div>`;
+      el.innerHTML = `<div class="ax-pieces-m"><div class="ax-carte ax-carte-doc ax-compose" role="img">${pageHtml(false)}<span class="ax-carte-tx"><span class="ax-carte-t"></span><span class="ax-carte-s"><span>${T.pdf}</span><span class="ax-etape"></span></span></span><span class="ax-chev">${IC.chev}</span></div></div>`;
       D.log.appendChild(el);
       E.compose = el;
       auBas();
@@ -1053,6 +1061,7 @@
     const s = E.compose.querySelector(".ax-etape");
     if (s.textContent !== t) {
       s.textContent = t;
+      E.compose.querySelector(".ax-compose").setAttribute("aria-label", T.ficheEnCours + t);
       if (!CALME_AX.matches) { s.classList.remove("ax-etape-neuve"); void s.offsetWidth; s.classList.add("ax-etape-neuve"); }
     }
   }

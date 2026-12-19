@@ -2795,7 +2795,8 @@ try {
       const pret = await vraiSi(page6.waitForFunction(() => { const j = document.querySelector(".ax-jointe"); return j && !j.classList.contains("ax-en-depot"); }, null, { timeout: 5000 }));
       cas(`${taille} : le PDF déposé : sa puce « mandat-essai.pdf » et « Retirer », l'erreur effacée`, pret
         && await page6.locator(".ax-jointe .ax-piece-voir").textContent() === "mandat-essai.pdf"
-        && await page6.locator(".ax-jointe .ax-piece-x").getAttribute("aria-label") === "Retirer" && await page6.locator(".ax-depot-err").isHidden());
+        && await page6.locator(".ax-jointe .ax-piece-x").getAttribute("aria-label") === "Retirer" && await page6.locator(".ax-depot-err").isHidden()
+        && await page6.locator(".ax-jointe .ax-piece-voir").getAttribute("aria-label") === "mandat-essai.pdf, PDF");
       cas(`${taille} : sans texte, « Envoyer » reste éteint`, await page6.locator(".ax-envoyer").isDisabled());
       await page6.fill("#ax-champ", "Que dit ce document ?");
       await page6.keyboard.press("Enter");
@@ -2807,16 +2808,30 @@ try {
         return !!c && c.querySelector(".ax-carte-t").textContent === "mandat-essai.pdf" && c.querySelector(".ax-carte-s").textContent === "PDF";
       }) && await page6.locator(".ax-jointe").count() === 0);
 
+      // Cinq PDF d'un coup : quatre partent, « Quatre pièces au plus. » sous le champ, une seule fois ; retirer une pièce
+      // l'efface.
+      await page6.setInputFiles('[data-ax-fichier="document"]', [1, 2, 3, 4, 5].map((i) => ({ name: `piece-${i}.pdf`, mimeType: "application/pdf", buffer: PDF_ESSAI })));
+      const quatre = await vraiSi(page6.waitForFunction(() => document.querySelectorAll(".ax-jointe").length === 4 && !document.querySelector(".ax-en-depot"), null, { timeout: 8000 }));
+      const err = page6.locator(".ax-depot-err");
+      cas(`${taille} : cinq PDF : quatre puces, « Quatre pièces au plus. » sous le champ, lu une fois (role=alert), le plus éteint`, quatre
+        && await err.isVisible() && await err.textContent() === "Quatre pièces au plus." && await err.getAttribute("role") === "alert"
+        && JSON.stringify(await page6.locator(".ax-jointe .ax-piece-voir").allTextContents()) === JSON.stringify(["piece-1.pdf", "piece-2.pdf", "piece-3.pdf", "piece-4.pdf"])
+        && await page6.locator("#ax-plus").isDisabled());
+      await page6.locator(".ax-jointe .ax-piece-x").first().click();
+      cas(`${taille} : une pièce retirée : le message part, le plus revient`, await err.isHidden() && await page6.locator(".ax-jointe").count() === 3 && await page6.locator("#ax-plus").isEnabled());
+      while (await page6.locator(".ax-jointe").count()) await page6.locator(".ax-jointe .ax-piece-x").first().click();
+
       // Une photo, puis la fiche : 202, la carte et ses étapes, puis « La voici. » et la carte finie.
       await page6.setInputFiles('[data-ax-fichier="photo"]', { name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG) });
       const photoPrete = await vraiSi(page6.waitForFunction(() => { const j = document.querySelector(".ax-jointe"); return j && !j.classList.contains("ax-en-depot"); }, null, { timeout: 5000 }));
-      cas(`${taille} : la photo jointe : sa puce « Photo », « Voir la photo »`, photoPrete && await page6.locator(".ax-jointe .ax-piece-voir").textContent() === "Photo"
-        && await page6.locator(".ax-jointe .ax-piece-voir").getAttribute("aria-label") === "Voir la photo");
+      cas(`${taille} : la photo jointe : sa puce « Photo », lue « IMG_0001.jpg, photo »`, photoPrete && await page6.locator(".ax-jointe .ax-piece-voir").textContent() === "Photo"
+        && await page6.locator(".ax-jointe .ax-piece-voir").getAttribute("aria-label") === "IMG_0001.jpg, photo");
       await page6.evaluate(() => { window.__etapes = []; });
       const voiciAvant = await combien("La voici.");
       await page6.fill("#ax-champ", "Fais une fiche anonyme de cette villa");
       await page6.keyboard.press("Enter");
       const enCours = await vraiSi(page6.waitForFunction(() => document.querySelector(".ax-compose .ax-etape")?.textContent === "J’écris le texte", null, { timeout: 10000 }));
+      cas(`${taille} : la carte en cours, lue « Fiche PDF en cours, J’écris le texte »`, enCours && await page6.locator(".ax-compose").getAttribute("aria-label") === "Fiche PDF en cours, J’écris le texte");
       cas(`${taille} : pendant le tour, « Arrêter » à la place d'« Envoyer »`, await page6.locator(".ax-envoyer").getAttribute("aria-label") === "Arrêter" && await page6.locator(".ax-envoyer").isEnabled());
       await capture6("fiche-en-cours", largeur);
       const finie = await bulleAlix("La voici.", 15000, voiciAvant);
@@ -2884,18 +2899,25 @@ try {
       for (const t of piecesAlix.tours.values()) t.sansFin = false;
 
       // La ligne « Envoyer à … ? » : le document dessous ; « Envoyer » : la phrase arrive dans le fil.
-      piecesAlix.envoi = { nom: largeur === 1440 ? "Léa Essai" : "Hugo Essai", numero: "+41790000061", sujet: "fiche", document: "Villa d’essai", quand: Math.floor(Date.now() / 1000) };
+      // À 1440, une fiche ; à 390, un message seul, à un numéro sans nom.
+      const fiche = largeur === 1440;
+      piecesAlix.envoi = fiche ? { nom: "Léa Essai", numero: "+41790000061", sujet: "fiche", document: "Villa d’essai", quand: Math.floor(Date.now() / 1000) }
+        : { nom: "", numero: "+41790000062", sujet: "message", document: null, quand: Math.floor(Date.now() / 1000) };
       await bouton6.click();
       await bouton6.click();
-      const qui = piecesAlix.envoi.nom;
+      const qui = piecesAlix.envoi.nom || piecesAlix.envoi.numero;
       const ligne = page6.locator(".ax-taches .ax-tache", { has: page6.locator(".ax-tache-nom", { hasText: "Envoyer à" }) });
       const vue = await vraiSi(ligne.waitFor({ timeout: 8000 }));
-      cas(`${taille} : la ligne « Envoyer à ${qui} ? », le document dessous, « Envoyer » et « Annuler »`, vue
-        && (await ligne.locator(".ax-tache-nom").textContent()) === `Envoyer à ${qui}\u00a0?` && await ligne.locator(".ax-tache-quoi").textContent() === "Villa d’essai"
+      cas(`${taille} : la ligne « Envoyer à ${qui} ? », ${fiche ? "le document dessous" : "rien dessous"}, « Envoyer » et « Annuler »`, vue
+        && (await ligne.locator(".ax-tache-nom").textContent()) === `Envoyer à ${qui}\u00a0?` && await ligne.locator(".ax-tache-quoi").textContent() === (fiche ? "Villa d’essai" : "")
         && JSON.stringify(await ligne.locator(".ax-tache-gestes button").allTextContents()) === JSON.stringify(["Envoyer", "Annuler"]));
+      cas(`${taille} : lus « ${fiche ? "Envoyer la fiche" : "Envoyer le message"} à ${qui} » et « Annuler l’envoi à ${qui} »`,
+        await ligne.locator('[data-ax-geste="envoyer"]').getAttribute("aria-label") === `${fiche ? "Envoyer la fiche" : "Envoyer le message"} à ${qui}`
+        && await ligne.locator('[data-ax-geste="annuler"]').getAttribute("aria-label") === `Annuler l’envoi à ${qui}`);
       await capture6("envoyer-a", largeur);
       await ligne.locator('[data-ax-geste="envoyer"]').click();
-      const trace = await bulleAlix(`J’ai envoyé la fiche à ${qui} sur WhatsApp.`);
+      // La phrase du serveur (dansLaPhrase, gestion/alix-traiter.mjs) ne garde pas le « + » d'un numéro.
+      const trace = await bulleAlix(`J’ai envoyé ${fiche ? "la fiche" : "le message"} à ${qui.replace(/^\+/, "")} sur WhatsApp.`);
       cas(`${taille} : « Envoyer » : la ligne part, la phrase arrive dans le fil`, trace && piecesAlix.gestesEnvoi.at(-1) === "envoyer" && await ligne.count() === 0);
 
       // Rechargée, la page garde les pièces : le PDF sous la bulle de Greg, la fiche sous « La voici. ».
