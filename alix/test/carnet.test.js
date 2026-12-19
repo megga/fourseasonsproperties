@@ -83,7 +83,7 @@ test("le carnet de l'agence : noter, pas de doublon d'annonce, analyser avec nos
     assert.match(await outilCarnet(env, "retirer_releve", { numero: 1 }, avec), /^Relevé retiré : 1\./);
     await assert.rejects(outilCarnet(env, "retirer_releve", { numero: 1 }, avec), /pas de relevé 1/);
     // Un autre numéro de la même agence lit le même carnet.
-    assert.match(await outilCarnet(env, "releves_marche", {}, { ...avec, numero: "+41766080408" }), /^2\. \[annonce/);
+    assert.match(await outilCarnet(env, "releves_marche", {}, { ...avec, numero: "+41790001111" }), /^2\. \[annonce/);
   } finally {
     globalThis.fetch = vraiFetch;
   }

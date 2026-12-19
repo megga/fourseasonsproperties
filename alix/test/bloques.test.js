@@ -12,7 +12,7 @@ import { outilBloques } from "../src/bloques.js";
 import { recevoir } from "../src/entree.js";
 
 const GREG = "+41791252627";
-const JULIEN = "+41766080408";
+const JULIEN = "+41790001111";
 const MARC = "+41795550101";
 const POTE = "+33612345678";
 
