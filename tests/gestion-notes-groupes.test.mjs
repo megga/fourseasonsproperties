@@ -71,6 +71,15 @@ function cas(nom, ok) {
 const att = (ms) => new Promise((r) => setTimeout(r, ms));
 // Sans le Chromium de Playwright, le Chrome installé sur la machine.
 const navigateur = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
+
+// L'annonce des Nouveautés (module apparence, V2.15.0) s'ouvre une fois par appareil pour un admin : ce parcours teste
+// autre chose, on la marque vue d'avance. gestion-apparence-navigateur teste l'annonce elle-même.
+{
+  const nvVueDAvance = () => { try { localStorage.setItem("fsp-nouveautes-vues", "1"); } catch (e) {} };
+  const ouvrirPage = navigateur.newPage.bind(navigateur), ouvrirContexte = navigateur.newContext.bind(navigateur);
+  navigateur.newPage = async (o) => { const p = await ouvrirPage(o); await p.addInitScript(nvVueDAvance); return p; };
+  navigateur.newContext = async (o) => { const c = await ouvrirContexte(o); await c.addInitScript(nvVueDAvance); return c; };
+}
 const erreurs = [];
 
 async function connecter(contexte) {
