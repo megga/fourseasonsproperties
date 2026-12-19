@@ -253,6 +253,10 @@ div.ax-tache-l{cursor:default}
    et son menu ; les puces des pièces jointes au-dessus ; sous les bulles, les vignettes et les cartes de PDF ; la carte
    de la fiche qui se compose ; « Arrêter » ; l'aperçu par-dessus la gestion. */
 .ax-ligne:has(.ax-plus){position:relative;padding-left:4px}
+/* Un seul anneau : la pilule de la pièce jointe, pas le texte de son nom ; celui du plus reste hors du texte du champ. */
+.ax-piece-voir:focus-visible{outline:none}
+.ax-jointe:has(.ax-piece-voir:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.ax-plus:focus-visible{outline-offset:-2px}
 .ax-plus,.ax-envoyer,.ax-piece-x,.ax-photo-btn,.ax-carte,.ax-menu-plus button,.ax-ap-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .ax-rond:active:not([disabled]),.ax-envoyer:active:not([disabled]),.ax-piece-x:active,.ax-photo-btn:active,button.ax-carte:active,.ax-ap-btn:active{transform:scale(.97)}
 .ax-rond,.ax-envoyer{transition:background .2s,opacity .2s,transform .12s cubic-bezier(.23,1,.32,1)}
@@ -272,7 +276,7 @@ div.ax-tache-l{cursor:default}
 .ax-piece-ic img{width:100%;height:100%;object-fit:cover;display:block}
 .ax-contexte-t{min-width:0;max-width:200px;padding:0;border:0;background:none;font:inherit;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:zoom-in}
 .ax-piece-x{width:24px;height:24px;flex:none;display:flex;align-items:center;justify-content:center;margin-right:-6px;padding:0;border:0;border-radius:50%;background:none;color:var(--gris-texte);transition:background .2s,color .2s,transform .12s}
-.ax-depot-err{margin:0;align-self:stretch;padding:0 20px;font-size:13px;line-height:1.4;color:var(--rouge)}
+.ax-depot-err{margin:0;align-self:stretch;padding:0;font-size:13px;line-height:1.4;color:var(--rouge)}
 .ax-depot-err[hidden]{display:none}
 /* Sous une bulle : les pièces. Greg : la vignette, la carte blanche d'un PDF. Alix : la carte de la fiche, en glace. */
 .ax-pieces-m{align-self:stretch;display:flex;flex-direction:column;gap:8px}
