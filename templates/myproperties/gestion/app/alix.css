@@ -248,3 +248,105 @@ div.ax-tache-l{cursor:default}
 @media (prefers-reduced-motion:reduce){
   .ax-taches-t svg,.ax-tache-l,.ax-tache-ok{transition:none}
 }
+
+/* Les pièces et la fiche (lot 4, maquette : planches Alix-document, Alix-photo, Alix-envoi). Le plus à gauche du champ
+   et son menu ; les puces des pièces jointes au-dessus ; sous les bulles, les vignettes et les cartes de PDF ; la carte
+   de la fiche qui se compose ; « Arrêter » ; l'aperçu par-dessus la gestion. */
+.ax-ligne:has(.ax-plus){position:relative;padding-left:4px}
+.ax-plus,.ax-envoyer,.ax-piece-x,.ax-photo-btn,.ax-carte,.ax-menu-plus button,.ax-ap-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.ax-rond:active:not([disabled]),.ax-envoyer:active:not([disabled]),.ax-piece-x:active,.ax-photo-btn:active,button.ax-carte:active,.ax-ap-btn:active{transform:scale(.97)}
+.ax-rond,.ax-envoyer{transition:background .2s,opacity .2s,transform .12s cubic-bezier(.23,1,.32,1)}
+/* Le menu du plus : il s'ouvre au-dessus de la ligne, depuis le plus, sans pousser le fil. */
+.ax-menu-plus{position:absolute;left:0;bottom:calc(100% + 8px);z-index:3;display:flex;flex-direction:column;min-width:232px;padding:6px;border:var(--ax-fin) solid var(--trait);border-radius:14px;background:var(--eleve);box-shadow:var(--ombre);transform-origin:20px 100%;animation:ax-menu .16s cubic-bezier(.23,1,.32,1)}
+.ax-menu-plus[hidden]{display:none}
+.ax-menu-plus button{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px 0 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:15px;color:var(--nuit);text-align:left;white-space:nowrap;user-select:none;-webkit-user-select:none}
+.ax-menu-plus button svg{flex:none}
+.ax-menu-plus button:focus-visible{outline-offset:-2px}
+@keyframes ax-menu{from{opacity:0;transform:scale(.96)}}
+/* Les pièces jointes, au-dessus du champ ; leur refus, dessous. */
+.ax-jointes{display:flex;flex-wrap:wrap;gap:8px;align-self:stretch}
+.ax-jointes[hidden]{display:none}
+.ax-contexte{display:inline-flex;align-items:center;gap:8px;max-width:100%;height:32px;box-sizing:border-box;padding:0 12px 0 4px;border:var(--ax-fin) solid var(--trait);border-radius:99px;background:var(--blanc);font-size:13px;color:var(--nuit);transition:opacity .2s}
+.ax-en-depot{opacity:.5}
+.ax-piece-ic{width:24px;height:24px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;background:var(--sable);color:var(--nuit)}
+.ax-piece-ic img{width:100%;height:100%;object-fit:cover;display:block}
+.ax-contexte-t{min-width:0;max-width:200px;padding:0;border:0;background:none;font:inherit;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:zoom-in}
+.ax-piece-x{width:24px;height:24px;flex:none;display:flex;align-items:center;justify-content:center;margin-right:-6px;padding:0;border:0;border-radius:50%;background:none;color:var(--gris-texte);transition:background .2s,color .2s,transform .12s}
+.ax-depot-err{margin:0;align-self:stretch;padding:0 20px;font-size:13px;line-height:1.4;color:var(--rouge)}
+.ax-depot-err[hidden]{display:none}
+/* Sous une bulle : les pièces. Greg : la vignette, la carte blanche d'un PDF. Alix : la carte de la fiche, en glace. */
+.ax-pieces-m{align-self:stretch;display:flex;flex-direction:column;gap:8px}
+.greg .ax-pieces-m{align-items:flex-end}
+.ax-pieces-m[hidden]{display:none}
+.ax-photo-btn{display:block;padding:0;border:0;background:none;border-radius:14px;cursor:zoom-in;transition:transform .12s cubic-bezier(.23,1,.32,1)}
+.ax-photo-msg{display:block;width:200px;height:150px;object-fit:cover;border-radius:14px;background:var(--fond-photo)}
+.greg .ax-photo-msg{border-bottom-right-radius:6px}
+.greg .ax-carte{width:auto;max-width:280px;background:var(--blanc);border-color:var(--trait)}
+.ax-carte-doc,.ax-carte-lien{text-decoration:none;transition:background .2s,border-color .2s,transform .12s cubic-bezier(.23,1,.32,1)}
+.ax-doc-vis{width:56px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:8px;background:var(--sable);color:var(--nuit)}
+.ax-page{width:24px;height:33px;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;padding:4px 4px 0;border-radius:2px;background:var(--page-doc);box-shadow:0 1px 2px rgba(var(--ombre-rgb),.12)}
+.ax-page-couv{display:block;height:9px;border-radius:1px;background:var(--fond-photo)}
+.ax-page-mandat .ax-page-couv{background:linear-gradient(var(--nuit),var(--nuit)) 0 50%/70% 2px no-repeat,var(--page-doc)}
+.ax-page i{display:block;height:2px;border-radius:1px;background:var(--trait)}
+.ax-page i:nth-of-type(odd){width:74%}
+/* La fiche qui se compose : la petite page se remplit ligne à ligne, le titre est une barre qui respire, l'étape
+   s'écrit à la place de « PDF ». */
+.ax-compose{cursor:default}
+.ax-compose .ax-chev{visibility:hidden}
+.ax-compose .ax-page i{width:0;animation:ax-trace-l .5s cubic-bezier(.23,1,.32,1) forwards}
+.ax-compose .ax-page i:nth-of-type(odd){animation-name:ax-trace-c}
+.ax-compose .ax-page i:nth-of-type(1){animation-delay:.2s}
+.ax-compose .ax-page i:nth-of-type(2){animation-delay:.8s}
+.ax-compose .ax-page i:nth-of-type(3){animation-delay:1.4s}
+.ax-compose .ax-page i:nth-of-type(4){animation-delay:2s}
+.ax-compose .ax-carte-t{display:block;width:124px;height:10px;margin:3px 0 5px;border-radius:5px;background:rgba(var(--ombre-rgb),.14);animation:ax-pouls 1.2s ease-in-out infinite}
+.ax-compose .ax-carte-s>span:first-child{display:none}
+.ax-etape-neuve{animation:ax-etape .24s cubic-bezier(.23,1,.32,1)}
+@keyframes ax-trace-l{to{width:100%}}
+@keyframes ax-trace-c{to{width:74%}}
+@keyframes ax-pouls{50%{opacity:.45}}
+@keyframes ax-etape{from{opacity:0;transform:translateY(3px)}}
+/* L'aperçu : par-dessus la gestion, le fond inerte (app/alix.js). */
+.ax-apercu{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:var(--fond-apercu);color:var(--rail-encre);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);animation:ax-apercu .2s ease-out}
+.ax-apercu:focus{outline:none}
+.ax-ap-haut{flex:none;display:flex;align-items:center;gap:8px;height:72px;box-sizing:border-box;padding:0 20px 0 32px}
+.ax-ap-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.ax-ap-t{font-size:17px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ax-ap-s{display:flex;gap:10px;font-size:13px;color:var(--rail-gris)}
+.ax-ap-btn{height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;padding:0 16px;border:0;border-radius:20px;background:rgba(255,255,255,.1);color:inherit;font:inherit;font-size:15px;text-decoration:none;cursor:pointer;transition:background .2s,transform .12s cubic-bezier(.23,1,.32,1)}
+.ax-ap-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ax-ap-x{width:40px;padding:0}
+.ax-ap-corps{flex:1;min-height:0;display:flex;justify-content:center;overflow:auto;overscroll-behavior:contain;padding:8px 24px 48px}
+.ax-ap-pdf{width:min(1000px,100%);height:100%;border:0;border-radius:8px;background:var(--page-doc)}
+.ax-ap-photo{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;align-self:center}
+@keyframes ax-apercu{from{opacity:0}}
+@media (hover:hover) and (pointer:fine){
+  .ax-menu-plus button:hover{background:var(--ax-sable-pale)}
+  .ax-piece-x:hover{background:var(--survol);color:var(--nuit)}
+  .greg button.ax-carte:hover{background:var(--ax-sable-pale);border-color:var(--trait)}
+  .ax-ap-btn:hover{background:rgba(255,255,255,.18)}
+}
+/* Au doigt, le plus ne garde pas le fond du survol après un toucher. */
+@media (hover:none){.ax-plus:hover{background:none}}
+html[data-mode="sombre"] .ax-menu-plus button:hover{background:var(--survol)}
+html[data-mode="sombre"] .greg .ax-carte{background:var(--eleve)}
+@media (max-width:1099px){
+  .ax-ligne:has(.ax-plus){padding-left:4px}
+  .ax-contexte{height:36px}
+  .ax-piece-x{width:32px;height:32px;margin-right:-8px}
+  .ax-menu-plus button{height:48px}
+}
+@media (max-width:767px){
+  .ax-ap-haut{height:auto;padding:10px 12px 10px 20px}
+  .ax-ap-tele span{display:none}
+  .ax-ap-tele{width:40px;padding:0}
+  .ax-ap-corps{padding:8px 12px 24px}
+  .ax-photo-msg{width:180px;height:135px}
+}
+@media (prefers-reduced-motion:reduce){
+  .ax-menu-plus,.ax-apercu,.ax-etape-neuve{animation:none}
+  .ax-compose .ax-page i{animation:none;width:100%}
+  .ax-compose .ax-page i:nth-of-type(odd){width:74%}
+  .ax-compose .ax-carte-t{animation:none}
+  .ax-rond:active,.ax-envoyer:active,.ax-piece-x:active,.ax-photo-btn:active,button.ax-carte:active,.ax-ap-btn:active{transform:none}
+}

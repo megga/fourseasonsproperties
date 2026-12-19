@@ -47,6 +47,10 @@ const gestesAlix = { actif: false, bien: "", montant: 0, fil: [], n: 0, cle: "x"
 // (POST …/conversation/trace, compte signé) dans le fil qu'elle rend en GET. `journal` et `rappels` : ce que le parcours
 // « À traiter » y met ; les rappels partent à 9 h (heure "09:00" du client).
 const traceAlix = { actif: false, fil: [], n: 0, journal: [], rappels: [] };
+// Les pièces et la fiche (lot 4) : un PDF joint se lit ; « Fais une fiche… » rend 202, puis ses étapes (photos, texte,
+// page) une relecture après l'autre, puis « La voici. » et la fiche ; `sansFin` garde le tour en cours (Arrêter). La
+// porte reçoit les pièces ({cle, nom, type}) ; l'envoi préparé (`envoi`) est la ligne « Envoyer à … ? ».
+const piecesAlix = { actif: false, fil: [], n: 0, recus: [], tours: new Map(), arretes: [], sansFin: false, envoi: null, gestesEnvoi: [] };
 async function alixEcrit(methode, chemin, tour, corps) {
   const r = await courant.worker.fetch(new Request(HOTE + "/api/gestion" + chemin, {
     method: methode, body: corps ? JSON.stringify(corps) : undefined,
@@ -77,12 +81,37 @@ async function reponseDesGestes(recu) {
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
     const cheminPorte = new URL(String(url)).pathname;
-    if (traceAlix.actif && cheminPorte.endsWith("/rappels")) return Response.json({ rappels: traceAlix.rappels, heure: "09:00" });
+    if ((traceAlix.actif || piecesAlix.actif) && cheminPorte.endsWith("/rappels")) return Response.json({ rappels: traceAlix.rappels, heure: "09:00" });
     if (cheminPorte.endsWith("/conversation/trace")) {
       if (!/^v2:[a-z0-9][a-z0-9._-]{0,79}:[0-9]+:[0-9a-f]{64}$/.test(init?.headers?.["x-gestion-compte"] ?? "")) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       const quand = Math.floor(Date.now() / 1000), id = "t" + ++traceAlix.n;
       traceAlix.fil.push({ id, de: "alix", texte: JSON.parse(init.body).texte, quand });
       return Response.json({ id, quand });
+    }
+    if ((piecesAlix.actif || traceAlix.actif) && cheminPorte.endsWith("/envoi")) {
+      if ((init?.method || "GET") === "GET") return Response.json({ envoi: piecesAlix.envoi });
+      const { geste } = JSON.parse(init.body);
+      piecesAlix.gestesEnvoi.push(geste);
+      const nom = piecesAlix.envoi?.nom || "";
+      piecesAlix.envoi = null;
+      return Response.json({ etat: geste === "envoyer" ? "envoye" : "annule", nom });
+    }
+    if (piecesAlix.actif && cheminPorte.endsWith("/conversation/tour")) {
+      const t = piecesAlix.tours.get(new URL(String(url)).searchParams.get("tour"));
+      if (!t || t.arrete) return Response.json({ erreur: "inconnu" }, { status: 404 });
+      t.lu++;
+      const etapes = [{ code: "photos", n: 1 }, { code: "texte", n: 0 }, { code: "page", n: 0 }];
+      if (t.sansFin || t.lu <= 3) return Response.json({ en_cours: true, etapes: etapes.slice(0, Math.min(t.lu, 3)) });
+      const quand = Math.floor(Date.now() / 1000);
+      if (!t.fini) { t.fini = true; piecesAlix.fil.push({ id: t.id, de: "alix", texte: "La voici.", quand }); }
+      return Response.json({ reponse: "La voici.", id: t.id, quand, pieces: [{ n: 1, genre: "document", nom: "fiche-essai.pdf", type: "application/pdf", legende: "Villa d’essai" }] });
+    }
+    if (piecesAlix.actif && cheminPorte.endsWith("/conversation/piece")) return new Response("%PDF-1.7\n%âãÏÓ\n1 0 obj\n" + "%".repeat(2000), { headers: { "content-type": "application/pdf" } });
+    if (piecesAlix.actif && cheminPorte.endsWith("/conversation/arreter")) {
+      const { tour } = JSON.parse(init.body), t = piecesAlix.tours.get(tour);
+      piecesAlix.arretes.push(tour);
+      if (t) t.arrete = true;
+      return Response.json({ arrete: !!t });
     }
     if (traceAlix.actif && String(url).includes("/journal?")) return Response.json({ periode: "", total: traceAlix.journal.length, personnes: traceAlix.journal });
     if (String(url).includes("/journal?")) {
@@ -100,9 +129,22 @@ async function reponseDesGestes(recu) {
       if (!compte) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       if ((init?.method || "GET") === "GET") {
         const hier = Math.floor(Date.now() / 1000) - 86400;
-        return Response.json({ messages: [{ id: 1, de: "greg", texte: "Bonjour Alix", quand: hier }, { id: 2, de: "alix", texte: "Bonjour, je suis là.", quand: hier + 60 }, ...(gestesAlix.actif ? gestesAlix.fil : []), ...traceAlix.fil], suite: null });
+        return Response.json({ messages: [{ id: 1, de: "greg", texte: "Bonjour Alix", quand: hier }, { id: 2, de: "alix", texte: "Bonjour, je suis là.", quand: hier + 60 }, ...(gestesAlix.actif ? gestesAlix.fil : []), ...traceAlix.fil, ...(piecesAlix.actif ? piecesAlix.fil : [])], suite: null });
       }
       conversationAlix.recus.push({ ...JSON.parse(init.body), compte });
+      if (piecesAlix.actif) {
+        const recu = JSON.parse(init.body), n = ++piecesAlix.n, quand = Math.floor(Date.now() / 1000);
+        piecesAlix.recus.push(recu);
+        piecesAlix.fil.push({ id: "pq" + n, de: "greg", texte: recu.texte, quand: quand - 1 });
+        if (/^Fais une fiche/.test(recu.texte)) {
+          piecesAlix.tours.set(recu.tour, { id: "pf" + n, lu: 0, sansFin: piecesAlix.sansFin, arrete: false, fini: false });
+          return Response.json({ en_cours: true }, { status: 202 });
+        }
+        const nom = recu.pieces?.[0]?.nom;
+        const reponse = nom ? `J’ai lu « ${nom} ». Il parle d’un mandat d’essai.` : "Bien.";
+        piecesAlix.fil.push({ id: "pr" + n, de: "alix", texte: reponse, quand });
+        return Response.json({ reponse, id: "pr" + n, quand });
+      }
       if (gestesAlix.actif) return reponseDesGestes(JSON.parse(init.body));
       await new Promise((ok) => setTimeout(ok, conversationAlix.attente));
       if (conversationAlix.panne) return Response.json({ erreur: "endormie" }, { status: 503 });
@@ -738,7 +780,7 @@ try {
   await page.click('[data-a="retour"]');
   cas("en sortant d'un bien, la liste est sur ce bien, pas tout en haut", await page.evaluate((x) => {
     const el = document.querySelector(`#vue [data-a="ouvrir"][data-v="${x}"]`), r = el.getBoundingClientRect();
-    return r.top >= 0 && r.bottom <= innerHeight && (document.querySelector("#plan").scrollTop > 0 || scrollY > 0);
+    return r.top >= 0 && r.bottom <= innerHeight && (document.getElementById("plan").scrollTop > 0 || scrollY > 0);
   }, slug));
   const aArchiver = await page.evaluate((x) => BIENS.find((b) => b.site === "geneve" && b.statut === "enligne" && b.photos.length && b.slug !== x).slug, slug);
   await page.evaluate((x) => A.ouvrir(x), aArchiver);
@@ -1348,14 +1390,14 @@ try {
   await page.waitForTimeout(1200);
   cas("bien : la carte vidée, son brouillon s'efface", await page.evaluate((s) => localStorage.getItem(`fsp-brouillon:${MOI.courtier}:note:bien:${s}`) === null, slugBien));
   // Le retour depuis Notes revient au même endroit de la fiche.
-  await page.evaluate(() => { document.querySelector("#plan").scrollTop = 120; });
+  await page.evaluate(() => { document.getElementById("plan").scrollTop = 120; });
   await carte0.scrollIntoViewIfNeeded();
-  const y0 = await page.evaluate(() => document.querySelector("#plan").scrollTop);
+  const y0 = await page.evaluate(() => document.getElementById("plan").scrollTop);
   await carte0.click();
   await page.waitForSelector(".n-retour-fiche");
   cas("bien : la carte ouvre sa note dans Notes, « ← " + nomBien + " »", (await page.textContent(".n-retour-fiche")) === "← " + nomBien && await page.evaluate((id) => ESPACE_NOTES.choix === id, nb0.id));
   await page.click(".n-retour-fiche"); await page.waitForSelector("#nf-panneau");
-  cas("bien : le retour rouvre la fiche, au même endroit", await page.evaluate((s) => S.vue === "fiche" && S.bien === s, slugBien) && Math.abs((await page.evaluate(() => document.querySelector("#plan").scrollTop)) - y0) < 2);
+  cas("bien : le retour rouvre la fiche, au même endroit", await page.evaluate((s) => S.vue === "fiche" && S.bien === s, slugBien) && Math.abs((await page.evaluate(() => document.getElementById("plan").scrollTop)) - y0) < 2);
   cas("bien et client : aucune erreur dans la page", !erreurs.length || (console.log(erreurs), false));
 
   console.log("Les partenaires (Greg, 09.12.2026)");
@@ -2682,6 +2724,207 @@ try {
     gh.poser(CHEMIN_DONNEES, donneesAvant);
     await page5.setViewportSize({ width: 1440, height: 900 });
     await page5.close();
+  }
+
+  // Alix en panneau, lot 4 (plan du 18.12.2026, tâche 5) : les pièces et la fiche, à 1440×900 puis 390×844. Le plus et
+  // son menu ; un PDF joint part tout de suite, sa puce au-dessus du champ ; un type refusé s'écrit sous le champ ; le
+  // message part avec la pièce et la réponse dit son contenu ; la pièce reste sous la bulle de Greg. « Fais une fiche
+  // anonyme… » avec une photo : 202, la carte entre dans le fil et ses trois étapes passent dans l'ordre, puis « La
+  // voici. » et la carte finie ; l'aperçu s'ouvre au clic, Échap le ferme et rend le focus. « Arrêter » retire la carte
+  // d'un tour en cours. La ligne « Envoyer à … ? » : « Envoyer », la phrase arrive dans le fil. Un compte hors liste n'a
+  // ni plus ni aperçu. Données d'essai seulement.
+  console.log("Alix en panneau : les documents");
+  await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: ["gregory-lyonnet"] }));
+  Object.assign(piecesAlix, { actif: true, fil: [], n: 0, recus: [], arretes: [], sansFin: false, envoi: null, gestesEnvoi: [] });
+  piecesAlix.tours.clear();
+  const page6 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+  const erreurs6 = [];
+  page6.on("pageerror", (e) => erreurs6.push(e.message));
+  const CAPT6 = process.env.CAPTURES;
+  const PDF_ESSAI = Buffer.from("%PDF-1.7\n%âãÏÓ\n1 0 obj\n" + "%".repeat(2000));
+  const bouton6 = page6.locator("#ax-bouton");
+  const vraiSi = (p) => p.then(() => true, () => false);
+  // Une bulle d'Alix de ce texte de plus qu'avant (« La voici. » revient à chaque taille).
+  const combien = (t) => page6.evaluate((x) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === x).length, t);
+  const bulleAlix = async (t, timeout = 8000, avant = 0) => vraiSi(page6.waitForFunction(([x, n]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === x).length > n, [t, avant], { timeout }));
+  const capture6 = (nom, largeur) => CAPT6 ? page6.screenshot({ path: path.join(CAPT6, `alix-lot4-${nom}-${largeur}.png`) }) : null;
+  try {
+    await page6.goto(ADRESSE + "/gestion/connexion");
+    await page6.fill('input[name="email"]', EMAIL);
+    await page6.fill('input[name="pass"]', MDP);
+    await Promise.all([page6.waitForURL(/\/gestion\/$/), page6.locator('#formulaire [type="submit"]').click()]);
+    await page6.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await bouton6.waitFor({ timeout: 5000 });
+    // Les étapes écrites sous la carte, dans l'ordre où elles passent.
+    await page6.evaluate(() => {
+      window.__etapes = [];
+      new MutationObserver(() => {
+        const t = document.querySelector(".ax-compose .ax-etape")?.textContent || "";
+        if (t && window.__etapes.at(-1) !== t) window.__etapes.push(t);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+
+    for (const [taille, largeur, hauteur] of [["1440×900", 1440, 900], ["390×844", 390, 844]]) {
+      await page6.setViewportSize({ width: largeur, height: hauteur });
+      if (await bouton6.getAttribute("aria-expanded") !== "true") await bouton6.click();
+      const plus = page6.locator("#ax-plus");
+      await plus.waitFor({ timeout: 5000 });
+      cas(`${taille} : le plus « Ajouter », à gauche du champ`, await plus.getAttribute("aria-label") === "Ajouter"
+        && await page6.evaluate(() => { const l = document.querySelector(".ax-ligne"); return l.firstElementChild.id === "ax-menu-plus" && l.children[1].id === "ax-plus"; }));
+      await plus.click();
+      await page6.waitForTimeout(250);
+      await capture6("menu-plus", largeur);
+      const items = await page6.locator("#ax-menu-plus [role=menuitem]").allTextContents();
+      cas(`${taille} : son menu : « Prendre une photo », « Joindre un document », le focus sur le premier`, JSON.stringify(items) === JSON.stringify(["Prendre une photo", "Joindre un document"])
+        && await page6.evaluate(() => document.activeElement === document.querySelector("#ax-menu-plus [role=menuitem]")));
+      await page6.keyboard.press("Escape");
+      cas(`${taille} : Échap ferme le menu, le focus revient au plus, le panneau reste ouvert`, await page6.locator("#ax-menu-plus").isHidden()
+        && await page6.evaluate(() => document.activeElement?.id === "ax-plus") && await bouton6.getAttribute("aria-expanded") === "true");
+      cas(`${taille} : les deux choix du menu : appareil photo et PDF, JPEG, PNG, WebP`, await page6.evaluate(() => {
+        const p = document.querySelector('[data-ax-fichier="photo"]'), d = document.querySelector('[data-ax-fichier="document"]');
+        return p.accept === "image/*" && p.getAttribute("capture") === "environment" && d.accept === "application/pdf,image/jpeg,image/png,image/webp";
+      }));
+
+      // Un type refusé : l'erreur du serveur sous le champ, sans puce.
+      await page6.setInputFiles('[data-ax-fichier="document"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("bonjour") });
+      const refus = await vraiSi(page6.waitForFunction(() => { const e = document.querySelector(".ax-depot-err"); return e && !e.hidden && e.textContent === "Ce type de fichier n'est pas accepté."; }, null, { timeout: 5000 }));
+      cas(`${taille} : un .txt refusé : « Ce type de fichier n'est pas accepté. » sous le champ, sans puce`, refus && await page6.locator(".ax-jointe").count() === 0);
+
+      // Un PDF : sa puce porte son nom ; envoyé avec le texte, la réponse dit son contenu.
+      await page6.setInputFiles('[data-ax-fichier="document"]', { name: "mandat-essai.pdf", mimeType: "application/pdf", buffer: PDF_ESSAI });
+      const pret = await vraiSi(page6.waitForFunction(() => { const j = document.querySelector(".ax-jointe"); return j && !j.classList.contains("ax-en-depot"); }, null, { timeout: 5000 }));
+      cas(`${taille} : le PDF déposé : sa puce « mandat-essai.pdf » et « Retirer », l'erreur effacée`, pret
+        && await page6.locator(".ax-jointe .ax-piece-voir").textContent() === "mandat-essai.pdf"
+        && await page6.locator(".ax-jointe .ax-piece-x").getAttribute("aria-label") === "Retirer" && await page6.locator(".ax-depot-err").isHidden());
+      cas(`${taille} : sans texte, « Envoyer » reste éteint`, await page6.locator(".ax-envoyer").isDisabled());
+      await page6.fill("#ax-champ", "Que dit ce document ?");
+      await page6.keyboard.press("Enter");
+      const lu = await bulleAlix("J’ai lu « mandat-essai.pdf ». Il parle d’un mandat d’essai.");
+      const recu = piecesAlix.recus.at(-1);
+      cas(`${taille} : envoyé avec sa pièce, la réponse dit son contenu`, lu && recu?.pieces?.length === 1 && recu.pieces[0].nom === "mandat-essai.pdf");
+      cas(`${taille} : la pièce sous la bulle de Greg (nom, « PDF »), plus de puce`, await page6.evaluate(() => {
+        const c = [...document.querySelectorAll(".ax-msg.greg .ax-carte-doc")].at(-1);
+        return !!c && c.querySelector(".ax-carte-t").textContent === "mandat-essai.pdf" && c.querySelector(".ax-carte-s").textContent === "PDF";
+      }) && await page6.locator(".ax-jointe").count() === 0);
+
+      // Une photo, puis la fiche : 202, la carte et ses étapes, puis « La voici. » et la carte finie.
+      await page6.setInputFiles('[data-ax-fichier="photo"]', { name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG) });
+      const photoPrete = await vraiSi(page6.waitForFunction(() => { const j = document.querySelector(".ax-jointe"); return j && !j.classList.contains("ax-en-depot"); }, null, { timeout: 5000 }));
+      cas(`${taille} : la photo jointe : sa puce « Photo », « Voir la photo »`, photoPrete && await page6.locator(".ax-jointe .ax-piece-voir").textContent() === "Photo"
+        && await page6.locator(".ax-jointe .ax-piece-voir").getAttribute("aria-label") === "Voir la photo");
+      await page6.evaluate(() => { window.__etapes = []; });
+      const voiciAvant = await combien("La voici.");
+      await page6.fill("#ax-champ", "Fais une fiche anonyme de cette villa");
+      await page6.keyboard.press("Enter");
+      const enCours = await vraiSi(page6.waitForFunction(() => document.querySelector(".ax-compose .ax-etape")?.textContent === "J’écris le texte", null, { timeout: 10000 }));
+      cas(`${taille} : pendant le tour, « Arrêter » à la place d'« Envoyer »`, await page6.locator(".ax-envoyer").getAttribute("aria-label") === "Arrêter" && await page6.locator(".ax-envoyer").isEnabled());
+      await capture6("fiche-en-cours", largeur);
+      const finie = await bulleAlix("La voici.", 15000, voiciAvant);
+      const etapes = await page6.evaluate(() => window.__etapes);
+      cas(`${taille} : la carte de la fiche, ses trois étapes dans l'ordre`, enCours && JSON.stringify(etapes) === JSON.stringify(["Je regarde la photo", "J’écris le texte", "Je mets en page"]));
+      await page6.waitForTimeout(400);
+      const carte = page6.locator(".ax-msg.alix .ax-carte-doc:not(.ax-compose)").last();
+      cas(`${taille} : « La voici. » et la carte finie : « Villa d’essai », « PDF », l'heure dessous`, finie && await page6.locator(".ax-compose").count() === 0
+        && await carte.locator(".ax-carte-t").textContent() === "Villa d’essai" && await carte.locator(".ax-carte-s").textContent() === "PDF"
+        && await page6.evaluate(() => /\d/.test([...document.querySelectorAll(".ax-msg.alix")].at(-1).querySelector(".ax-meta")?.textContent || "")));
+      cas(`${taille} : la photo sous la bulle de Greg, « Voir la photo »`, await page6.evaluate(() => {
+        const g = [...document.querySelectorAll(".ax-msg.greg")].at(-1);
+        return g.querySelector(".ax-photo-btn")?.getAttribute("aria-label") === "Voir la photo" && !!g.querySelector(".ax-photo-msg");
+      }));
+      cas(`${taille} : « Envoyer » revient`, await page6.locator(".ax-envoyer").getAttribute("aria-label") === "Envoyer");
+      await capture6("fiche-finie", largeur);
+      // Le même écran en Graphite (app/apparence.css), pour les captures seulement.
+      if (CAPT6) {
+        await page6.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+        await page6.waitForTimeout(500);
+        await capture6("fiche-finie-sombre", largeur);
+        await page6.evaluate(() => { delete document.documentElement.dataset.mode; });
+      }
+
+      // L'aperçu : la carte l'ouvre, la gestion inerte derrière ; Échap le ferme et rend le focus à la carte.
+      await carte.click();
+      const ap = page6.locator(".ax-apercu");
+      await ap.waitFor({ timeout: 5000 });
+      cas(`${taille} : l'aperçu par-dessus la gestion : titre, « PDF », « Télécharger », « Fermer », pas de « Modifier »`,
+        await ap.getAttribute("role") === "dialog" && await ap.locator(".ax-ap-t").textContent() === "Villa d’essai" && await ap.locator(".ax-ap-s").textContent() === "PDF"
+        && /\/api\/gestion\/alix\/pieces\/[^/?]+\?telecharger=1$/.test(await ap.locator(".ax-ap-tele").getAttribute("href") || "")
+        && await ap.locator(".ax-ap-tele").getAttribute("aria-label") === "Télécharger" && await ap.locator(".ax-ap-x").getAttribute("aria-label") === "Fermer"
+        && /\/api\/gestion\/alix\/pieces\/[^/?]+$/.test(await ap.locator("iframe.ax-ap-pdf").getAttribute("src") || "")
+        && !(await ap.textContent()).includes("Modifier"));
+      cas(`${taille} : derrière l'aperçu, la gestion et le panneau sont inertes, le focus est dans l'aperçu`, await page6.evaluate(() =>
+        document.getElementById("ax-panneau")?.closest("[inert]") !== null && document.getElementById("plan")?.closest("[inert]") !== null && document.querySelector(".ax-apercu").contains(document.activeElement)));
+      const octets = await page6.evaluate(async () => { const r = await fetch(document.querySelector(".ax-ap-tele").href); return [r.status, (await r.text()).slice(0, 5)]; });
+      cas(`${taille} : « Télécharger » rend le PDF de la fiche`, octets[0] === 200 && octets[1] === "%PDF-");
+      await page6.waitForTimeout(350);
+      await capture6("apercu", largeur);
+      await page6.keyboard.press("Escape");
+      cas(`${taille} : Échap ferme l'aperçu, le focus revient à la carte, le panneau reste ouvert`, await ap.count() === 0
+        && await page6.evaluate(() => document.activeElement === [...document.querySelectorAll(".ax-msg.alix .ax-carte-doc")].at(-1))
+        && await bouton6.getAttribute("aria-expanded") === "true" && await page6.evaluate(() => !document.getElementById("plan").closest("[inert]") || matchMedia("(max-width:767px)").matches));
+      // La photo en grand ; la croix ferme et rend le focus à la vignette.
+      await page6.locator(".ax-msg.greg .ax-photo-btn").last().click();
+      await ap.waitFor({ timeout: 5000 });
+      const grand = await ap.locator("img.ax-ap-photo").count() === 1 && await ap.locator(".ax-ap-t").textContent() === "Photo";
+      await ap.locator(".ax-ap-x").click();
+      cas(`${taille} : « Voir la photo » : la photo en grand, « Fermer » rend le focus à la vignette`, grand && await ap.count() === 0
+        && await page6.evaluate(() => document.activeElement === [...document.querySelectorAll(".ax-msg.greg .ax-photo-btn")].at(-1)));
+
+      // Arrêter : un tour qui ne finit pas ; la carte part, l'attente cesse, sans « Pas de réponse ».
+      piecesAlix.sansFin = true;
+      await page6.fill("#ax-champ", "Fais une fiche anonyme de la seconde villa");
+      await page6.keyboard.press("Enter");
+      const compose = await vraiSi(page6.waitForSelector(".ax-compose", { timeout: 8000 }));
+      await page6.locator(".ax-envoyer").click();
+      const tourArrete = [...piecesAlix.tours.entries()].find(([, t]) => t.sansFin)?.[0];
+      await page6.waitForTimeout(2000);
+      cas(`${taille} : « Arrêter » retire la carte, l'attente cesse, le tour est arrêté au socle`, compose && await page6.locator(".ax-compose, .ax-ecrit").count() === 0
+        && piecesAlix.arretes.includes(tourArrete) && await page6.locator(".ax-envoyer").getAttribute("aria-label") === "Envoyer"
+        && await page6.locator(".ax-echec").count() === 0);
+      piecesAlix.sansFin = false;
+      for (const t of piecesAlix.tours.values()) t.sansFin = false;
+
+      // La ligne « Envoyer à … ? » : le document dessous ; « Envoyer » : la phrase arrive dans le fil.
+      piecesAlix.envoi = { nom: largeur === 1440 ? "Léa Essai" : "Hugo Essai", numero: "+41790000061", sujet: "fiche", document: "Villa d’essai", quand: Math.floor(Date.now() / 1000) };
+      await bouton6.click();
+      await bouton6.click();
+      const qui = piecesAlix.envoi.nom;
+      const ligne = page6.locator(".ax-taches .ax-tache", { has: page6.locator(".ax-tache-nom", { hasText: "Envoyer à" }) });
+      const vue = await vraiSi(ligne.waitFor({ timeout: 8000 }));
+      cas(`${taille} : la ligne « Envoyer à ${qui} ? », le document dessous, « Envoyer » et « Annuler »`, vue
+        && (await ligne.locator(".ax-tache-nom").textContent()) === `Envoyer à ${qui}\u00a0?` && await ligne.locator(".ax-tache-quoi").textContent() === "Villa d’essai"
+        && JSON.stringify(await ligne.locator(".ax-tache-gestes button").allTextContents()) === JSON.stringify(["Envoyer", "Annuler"]));
+      await capture6("envoyer-a", largeur);
+      await ligne.locator('[data-ax-geste="envoyer"]').click();
+      const trace = await bulleAlix(`J’ai envoyé la fiche à ${qui} sur WhatsApp.`);
+      cas(`${taille} : « Envoyer » : la ligne part, la phrase arrive dans le fil`, trace && piecesAlix.gestesEnvoi.at(-1) === "envoyer" && await ligne.count() === 0);
+
+      // Rechargée, la page garde les pièces : le PDF sous la bulle de Greg, la fiche sous « La voici. ».
+      await page6.reload();
+      await page6.waitForFunction(() => typeof S !== "undefined" && S.pret);
+      await bouton6.click();
+      const garde = await vraiSi(page6.waitForFunction(() => [...document.querySelectorAll(".ax-msg.greg .ax-carte-doc .ax-carte-t")].some((t) => t.textContent === "mandat-essai.pdf")
+        && [...document.querySelectorAll(".ax-msg.alix .ax-carte-doc .ax-carte-t")].some((t) => t.textContent === "Villa d’essai"), null, { timeout: 8000 }));
+      cas(`${taille} : rechargé, le PDF reste sous la bulle de Greg et la fiche sous « La voici. »`, garde);
+      await page6.evaluate(() => {
+        window.__etapes = [];
+        new MutationObserver(() => {
+          const t = document.querySelector(".ax-compose .ax-etape")?.textContent || "";
+          if (t && window.__etapes.at(-1) !== t) window.__etapes.push(t);
+        }).observe(document.body, { subtree: true, childList: true, characterData: true });
+      });
+    }
+    cas("documents : sans erreur dans la console", !erreurs6.length || (console.log(erreurs6.join("\n")), false));
+
+    // Un compte hors liste : ni plus ni aperçu.
+    await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: [] }));
+    await page6.reload();
+    await page6.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page6.waitForTimeout(600);
+    cas("hors liste : ni plus ni aperçu", await page6.locator("#ax-plus, .ax-apercu, .ax-menu-plus").count() === 0);
+  } finally {
+    R2.objets.delete(LISTE_PANNEAU);
+    Object.assign(piecesAlix, { actif: false, envoi: null });
+    await page6.close();
   }
 } catch (e) {
   echecs.push("parcours interrompu : " + e.message.split("\n")[0]);
