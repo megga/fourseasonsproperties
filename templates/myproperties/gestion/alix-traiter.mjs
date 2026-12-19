@@ -503,7 +503,10 @@ async function faireEnvoi(ctx, ligne, geste) {
     return { erreur: json({ erreur: SANS_REPONSE, reessayer: true }, 502) };
   }
   const etat = j?.etat;
-  const qui = j?.nom ? dansLaPhrase(j.nom) : (ligne.personne?.nom?.startsWith("+") ? ligne.personne.nom : dansLaPhrase(ligne.personne?.nom));
+  // Le socle met le numéro, sans « + », à la place d'un nom absent : un numéro s'écrit au fil avec son « + », comme
+  // dans la ligne et les boutons.
+  const nomBrut = String(j?.nom || ligne.personne?.nom || "").trim();
+  const qui = /^\+?[\d ]+$/.test(nomBrut) && chiffres(nomBrut) ? `+${chiffres(nomBrut)}` : dansLaPhrase(nomBrut);
   if (geste === "annuler") {
     if (etat === "annule") return { phrase: "Je n’ai rien envoyé.", plus: { etat, inscrit: null } };
     if (etat === "aucun") return { phrase: null, plus: { etat, inscrit: null } };

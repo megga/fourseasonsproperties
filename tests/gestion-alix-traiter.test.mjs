@@ -444,7 +444,7 @@ console.log("\nL'envoi préparé");
   cas("…sans nom : le numéro, avec son « + »", ligneDe(await aTraiter(), id)?.question === "Envoyer à +41790000021 ?");
   preparer();
   porte.envoi = { ...porte.envoi, nom: "", document: null, slug: null };
-  porte.etat = { etat: "envoye", nom: "", numero: "41790000021", slug: null };
+  porte.etat = { etat: "envoye", nom: "41790000021", numero: "41790000021", slug: null }; // comme le socle : le numéro
   porte.appels = [];
   await geste(id, { geste: "envoyer" });
   cas("…sans nom, la phrase au fil garde le « + »", traces().at(-1)?.corps?.texte === "J’ai envoyé le message à +41790000021 sur WhatsApp.", traces().at(-1)?.corps?.texte);

@@ -92,9 +92,11 @@ async function reponseDesGestes(recu) {
       if ((init?.method || "GET") === "GET") return Response.json({ envoi: piecesAlix.envoi });
       const { geste } = JSON.parse(init.body);
       piecesAlix.gestesEnvoi.push(geste);
-      const nom = piecesAlix.envoi?.nom || "";
+      // Comme le socle (site_envoi_geste) : sans nom, le nom est le numéro, sans « + ».
+      const numero = String(piecesAlix.envoi?.numero || "").replace(/\D/g, "");
+      const nom = piecesAlix.envoi?.nom || numero;
       piecesAlix.envoi = null;
-      return Response.json({ etat: geste === "envoyer" ? "envoye" : "annule", nom });
+      return Response.json({ etat: geste === "envoyer" ? "envoye" : "annule", nom, numero });
     }
     if (piecesAlix.actif && cheminPorte.endsWith("/conversation/tour")) {
       const t = piecesAlix.tours.get(new URL(String(url)).searchParams.get("tour"));
@@ -2919,8 +2921,8 @@ try {
         && await ligne.locator('[data-ax-geste="annuler"]').getAttribute("aria-label") === `Annuler l’envoi à ${qui}`);
       await capture6("envoyer-a", largeur);
       await ligne.locator('[data-ax-geste="envoyer"]').click();
-      // La phrase du serveur (dansLaPhrase, gestion/alix-traiter.mjs) ne garde pas le « + » d'un numéro.
-      const trace = await bulleAlix(`J’ai envoyé ${fiche ? "la fiche" : "le message"} à ${qui.replace(/^\+/, "")} sur WhatsApp.`);
+      // Sans nom, la phrase au fil garde le « + » du numéro, comme la ligne et les boutons.
+      const trace = await bulleAlix(`J’ai envoyé ${fiche ? "la fiche" : "le message"} à ${qui} sur WhatsApp.`);
       cas(`${taille} : « Envoyer » : la ligne part, la phrase arrive dans le fil`, trace && piecesAlix.gestesEnvoi.at(-1) === "envoyer" && await ligne.count() === 0);
 
       // Rechargée, la page garde les pièces : le PDF sous la bulle de Greg, la fiche sous « La voici. ».
