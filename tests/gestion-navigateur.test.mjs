@@ -1051,22 +1051,70 @@ try {
   await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-communes", "Cologny"); await page.fill("#r-max", "9000000");
   await page.click('[data-k="types"][data-v="villa"]');
   await page.click('[data-a="recherche-ok"]');
-  await page.locator(".contact-faits").waitFor();
-  cas("ouvert, le contact a sa page : lui seul, quatre faits au plus, le reste déplié d'office (Greg, 18.12.2026)",
+  await page.locator(".cp-crit").waitFor();
+  cas("ouvert, le contact a sa page repensée (Julien, 19.12.2026) : lui seul, sa recherche un critère par ligne, Modifier en haut, Supprimer en bas",
     (await page.textContent("h1.titre-page")).trim() === "Jeanne Martin" && await page.locator(".contact").count() === 0
-    && await page.locator(".contact-faits > div").count() <= 4 && await page.locator(".contact-tout").count() === 1
-    && (await page.textContent('[data-a="c-tout"]')) === "Moins"
-    && await page.locator('.contact-pied [data-a="recherche-suppr"]').count() === 1);
-  await page.click('[data-a="c-tout"]');
-  cas("« Moins » replie le détail", await page.locator(".contact-tout").count() === 0 && (await page.textContent('[data-a="c-tout"]')) === "Tout voir");
-  await page.click('[data-a="c-tout"]');
-  cas("« Tout voir » le redéplie", await page.locator(".contact-tout").count() === 1);
+    && (await page.locator(".cp-crit li").allTextContents()).join("|") === "Villa, achat|Cologny|jusqu’à 9 M CHF|Rénovation : oui"
+    && await page.locator('.cp-actions [data-a="recherche-form"]').count() === 1 && await page.locator('.cp-supprimer[data-a="recherche-suppr"]').count() === 1
+    && await page.locator(".cp-cols .cp-notes #nf-panneau").count() === 1);
+  cas("sans téléphone ni e-mail, ni Appeler ni WhatsApp, et aucune ligne vide", await page.locator('.cp-actions a').count() === 0 && await page.locator(".cp-ronds").count() === 0 && await page.locator(".cp-joindre").count() === 0
+    && await page.evaluate(() => document.querySelector(".cp-cols").getBoundingClientRect().top - document.querySelector(".cp-tete").getBoundingClientRect().bottom >= 16));
   await page.click('[data-a="c-retour"]');
   await page.locator(".contact").first().waitFor();
   cas("« ← Contacts » ramène à la liste : son nom et une phrase courte", /Jeanne Martin/.test(await page.textContent(".contact .rech-nom")) && /Villa à Cologny, 9 M CHF/.test(await page.textContent(".contact .rech-tete .sous")));
   await page.fill("#contacts-q", "zzz");
   cas("la recherche filtre la liste et cache les filtres", /Aucun contact ne correspond/.test(await page.textContent("#contacts-liste")) && await page.locator(".contacts-filtres").isHidden());
   await page.fill("#contacts-q", "");
+
+  console.log("La page client repensée (19.12.2026)");
+  {
+    const id = await page.evaluate(async () => {
+      const appel = (m, ch, corps) => fetch("/api/gestion" + ch, { method: m, credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) }).then((r) => r.json());
+      const rep = await appel("POST", "/clients/recherches", { client: { prenom: "Claire", nom: "Essai", telephone: "+41794120833", email: "claire@exemple.ch", direct: false, apporteur: "Agence du Léman" },
+        criteres: { transaction: "vente", types: ["villa"], communes: ["Cologny"], budgetMax: 9500000, chambres: 5, sdb: 1, indispensables: ["vue lac"] }, suivi: { statut: "active", relance: jourGeneve(2) } });
+      const rid = rep.recherche.id;
+      const env = await appel("POST", `/clients/recherches/${rid}/envois`, { slug: BIENS[0].slug, retour: "Trop proche de la route" });
+      RECHERCHES.push(rechercheDepuis(env.recherche || rep.recherche));
+      if (env.recherche) RECHERCHES[RECHERCHES.length - 1] = rechercheDepuis(env.recherche);
+      S.contacts.filtre = "relancer"; rendre();
+      return rid;
+    });
+    const ligne = page.locator(".contact", { hasText: "Claire Essai" });
+    await ligne.waitFor();
+    const nbListe = (await ligne.locator(".cp-nb").textContent()).trim();
+    cas("liste : le nombre de biens et la relance due en orange sur la ligne", /^\d+ biens?$/.test(nbListe)
+      && await ligne.locator(".puce-relance svg").count() === 1);
+    cas("liste : pas de « Trier » sur ordinateur, le menu « Les plus récents » seul", !(await page.locator(".contacts-trier").isVisible()) && await page.locator(".contacts-barre .deroulant").isVisible());
+    await page.evaluate((id) => A["c-ouvrir"](id), id);
+    await page.locator(".cp-joindre").waitFor();
+    cas("client : Appeler, Écrire sur WhatsApp (le logo plein) et Modifier à droite du nom", await page.getAttribute('.cp-actions a:has-text("Appeler")', "href") === "tel:+41794120833"
+      && await page.getAttribute('.cp-actions a:has-text("Écrire sur WhatsApp")', "href") === "https://wa.me/41794120833"
+      && await page.getAttribute('.cp-actions a:has-text("Écrire sur WhatsApp") svg', "fill") === "currentColor"
+      && (await page.textContent(".cp-actions .btn:last-child")).trim() === "Modifier");
+    const joindre = (await page.textContent(".cp-joindre")).replace(/\u00a0/g, " ");
+    cas("client : téléphone, e-mail, « Envoyé par » et la relance due en orange sous le nom", /\+41 79 412 08 33/.test(joindre) && /claire@exemple\.ch/.test(joindre)
+      && /Envoyé par Agence du Léman/.test(joindre) && /Relance le /.test(joindre) && await page.locator(".cp-joindre .cp-relancer").count() === 1
+      && await page.getAttribute('.cp-joindre a[href^="mailto:"]', "href") === "mailto:claire@exemple.ch");
+    cas("client : sa recherche, un critère par ligne avec son icône", (await page.locator(".cp-crit li").allTextContents()).join("|").replace(/\u00a0/g, " ") === "Villa, achat|Cologny|jusqu’à 9,5 M CHF|5 chambres|1 salle de bains|Indispensable : vue lac"
+      && await page.locator(".cp-crit li svg").count() === 6);
+    const bien = page.locator(".cp-biens .cp-bien").first();
+    cas("client : le bien envoyé en tête, sa photo, « Envoyé le » et le retour du client ; autant de biens que sur la ligne", nbListe.startsWith((await page.locator(".cp-biens .cp-bien").count()) + " ")
+      && /Envoyé le /.test(await bien.textContent()) && (await bien.locator("q").textContent()) === "Trop proche de la route" && await bien.locator(".liste-photo").count() === 1);
+    cas("client : les notes à droite, Supprimer en petit lien tout en bas, ni « · » ni tiret long", await page.evaluate(() => {
+      const n = document.querySelector(".cp-notes").getBoundingClientRect(), r = document.querySelector(".cp-recherche").getBoundingClientRect(), s = document.querySelector(".cp-supprimer");
+      return n.left > r.right && s === document.querySelector(".cp-cols").lastElementChild && !/[·—]/.test(document.querySelector("#vue").textContent);
+    }));
+    cas("client : un numéro national reste tel quel, sans WhatsApp ; « (0) » après l'indicatif tombe", await page.evaluate((x) => {
+      const r = RECHERCHES.find((y) => y.id === x), d = document.createElement("div"), avec = (t) => (d.innerHTML = contactOuvert({ ...r, brut: { ...r.brut, client: { ...r.brut.client, telephone: t } } }), d);
+      const nat = avec("079 412 08 33"), a = nat.querySelector(".cp-actions a").getAttribute("href"), n = nat.querySelector(".cp-lien .num").textContent, waNat = nat.querySelectorAll('a[href^="https://wa.me"]').length;
+      const intl = avec("+41 (0)79 412 08 33");
+      return a === "tel:0794120833" && n === "079 412 08 33" && waNat === 0 && intl.querySelector(".cp-lien .num").textContent === "+41 79 412 08 33"
+        && intl.querySelector('a[href^="https://wa.me"]').getAttribute("href") === "https://wa.me/41794120833";
+    }, id));
+    await page.click('[data-a="c-retour"]');
+    // Claire Essai, à relancer, ferait passer la liste sur « À relancer » : elle s'en va.
+    await page.evaluate((x) => fetch("/api/gestion/clients/recherches/" + x, { method: "DELETE", credentials: "same-origin" }).then(() => { RECHERCHES.splice(RECHERCHES.findIndex((r) => r.id === x), 1); S.contacts.filtre = ""; rendre(); }), id);
+  }
 
   console.log("Brouillons, tri, délai flexible, piscine (09.12.2026)");
   await page.click('[data-a="recherche-form"]');
@@ -1088,10 +1136,10 @@ try {
   await page.fill("#r-delai-avant", "2027-06-01");
   await page.click('[data-k="piscine"][data-v="piscinable"]');
   await page.click('[data-a="recherche-ok"]');
-  await page.locator(".contact-faits").waitFor();
+  await page.locator(".cp-crit").waitFor();
   cas("enregistré, le brouillon s'efface", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
-  const tout = await page.textContent(".contact-tout");
-  cas("la fiche montre « Flexible, avant le 1er juin 2027 » et la piscine", /Flexible, avant le 1er\u00a0juin\u00a02027/.test(tout) && /Piscinable/.test(tout));
+  const tout = await page.textContent(".cp-crit");
+  cas("la fiche montre « Délai flexible, avant le 1er juin 2027 » et la piscine", /Délai flexible, avant le 1er\u00a0juin\u00a02027/.test(tout) && /Piscinable/.test(tout));
   await page.click('[data-a="c-retour"]');
   await page.locator(".contact").first().waitFor();
   cas("les contacts : le dernier ajouté d'abord", (await page.inputValue("#contacts-tri")) === "recent" && /Zoé Zurcher/.test(await page.textContent(".contact .rech-nom")));
@@ -1182,7 +1230,7 @@ try {
     const t = page.locator("#vue #notes-fiche");
     cas(`${nom} : Notes dans la fiche, même vide, juste sous le nom`, await t.isVisible() && (await t.getAttribute("placeholder")) === "Ajouter une note"
       && (await page.textContent(".fiche-notes label")).trim() === "Notes"
-      && await page.evaluate(() => { const n = document.querySelector(".fiche-notes"); const f = document.querySelector("#vue .contact-faits"); return !f || (n.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }));
+      && await page.evaluate(() => { const n = document.querySelector(".fiche-notes"); const f = document.querySelector("#vue .cp-recherche"); return !f || (n.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }));
     await page.locator("#toast").waitFor({ state: "hidden", timeout: 8000 });
     await t.click(); await t.fill("De la part de Maître Rochat\nRappeler lundi");
     await page.keyboard.press("Tab");
@@ -1231,10 +1279,10 @@ try {
   await compose.waitFor();
   await page.waitForTimeout(600);
   cas("client sans note : pas de 0 près de « Notes », comme les autres panneaux", await page.evaluate(() => { const n = document.querySelector("#nf-panneau .nf-nb"); return !!n && (n.hidden || n.textContent === "") && !/\d/.test(document.querySelector("#nf-panneau label").textContent); }));
-  cas("client : « Notes » sous le nom, le champ « Ajouter une note » relié à son libellé, avant les faits", (await compose.getAttribute("placeholder")) === "Ajouter une note"
+  cas("client : « Notes » sous le nom, le champ « Ajouter une note » relié à son libellé, après sa recherche", (await compose.getAttribute("placeholder")) === "Ajouter une note"
     && (await page.textContent("#nf-panneau label[for=nf-texte]")).trim().startsWith("Notes")
-    && await page.evaluate(() => { const n = document.querySelector("#nf-panneau"); const t = document.querySelector("#vue .titre-contact"); const f = document.querySelector("#vue .contact-faits");
-      return (t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 && (!f || (n.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) > 0); }));
+    && await page.evaluate(() => { const n = document.querySelector("#nf-panneau"); const t = document.querySelector("#vue .titre-contact"); const f = document.querySelector("#vue .cp-recherche");
+      return (t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 && !!f && (f.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }));
   cas("client : plus d'ancien champ de notes dans la fiche", (await page.locator("#vue #notes-fiche").count()) === 0);
   await compose.click(); await page.keyboard.type("De la part de Maître Rochat");
   await page.keyboard.press("Enter");
@@ -1249,7 +1297,7 @@ try {
   await page.waitForFunction((id) => fetch("/api/gestion/notes?client=" + id).then((r) => r.json()).then((j) => j.notes.length === 2), morel.id, { timeout: 5000 }).catch(() => {});
   surServeur = await notesDuClient(morel.id);
   cas("client : quitter le champ crée aussi la note", surServeur.length === 2);
-  cas("client : « Voir les 2 notes dans Notes → »", (await page.textContent("#nf-panneau .nf-voir")) === (await page.evaluate(() => allume("apparence")) ? "Voir les 2 notes dans Notes" : "Voir les 2 notes dans Notes →")
+  cas("client : 2 notes, toutes visibles : pas de lien vers Notes, le nombre près du titre", (await page.locator("#nf-panneau .nf-voir").count()) === 0
     && (await page.textContent("#nf-panneau .nf-nb")) === "2");
   // Un échec du serveur : le message, et le texte revient dans le champ.
   await page.route("**/api/gestion/notes", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Le serveur ne répond pas." }) }) : r.continue()));
@@ -1301,8 +1349,14 @@ try {
   cas("client : une note écrite ailleurs arrive dans la fiche, sans toucher le texte en cours", (await page.textContent("#nf-cartes")).includes("Écrite ailleurs")
     && (await compose.inputValue()) === "En cours" && await compose.evaluate((e) => document.activeElement === e));
   await compose.fill(""); await page.mouse.click(5, 5);
-  // « Voir les … notes » : l'espace Notes filtré sur le client, « ← Nom » ramène à la fiche.
+  // « Voir dans Notes » : seulement quand des notes restent cachées (plus de trois au bureau). L'espace Notes filtré sur
+  // le client, « ← Nom » ramène à la fiche.
+  for (let i = (await notesDuClient(morel.id)).length; i < 4; i++) await page.evaluate(([id, i]) => API.creerNote({ texte: "Note en plus " + i, liens: [{ genre: "client", cible: id }] }), [morel.id, i]);
+  await page.evaluate((id) => A["c-ouvrir"](id), morel.id);
+  await page.waitForSelector("#nf-panneau .nf-voir", { timeout: 5000 }).catch(() => {});
   const nbClient = (await notesDuClient(morel.id)).length;
+  cas("client : plus de trois notes : trois cartes et « Voir dans Notes », sans nombre", nbClient > 3 && (await page.locator("#nf-cartes .nf-carte").count()) === 3
+    && (await page.textContent("#nf-panneau .nf-voir")) === "Voir dans Notes" && (await page.textContent("#nf-panneau .nf-nb")) === String(nbClient));
   // Une note d'un bien seulement : elle compte dans Notes, pas dans la vue filtrée sur ce client.
   await page.evaluate((s) => API.creerNote({ texte: "Note d'un autre bien\nPour @[bien:" + s + "]", liens: [{ genre: "bien", cible: s }] }), await page.evaluate(() => BIENS[BIENS.length - 1].slug));
   await page.click("#nf-panneau .nf-voir");
@@ -1361,7 +1415,7 @@ try {
   await page.waitForFunction((nb) => document.querySelector("#nf-panneau .nf-nb")?.textContent === String(nb + 1), nbAvantNotes, { timeout: 2500 }).catch(() => {});
   cas("client : de retour de Notes, la note créée là-bas compte et paraît dans l'encart", (await page.textContent("#nf-panneau .nf-nb")) === String(nbAvantNotes + 1)
     && (await page.textContent("#nf-cartes")).includes("Créée dans Notes filtré"));
-  cas("client : les notes ne reviennent pas sous « Tout voir »", !(await page.textContent(".contact-tout")).includes("De la part de"));
+  cas("client : les notes ne reviennent pas dans sa recherche", !(await page.textContent("#vue .cp-cols")).replace(await page.textContent("#nf-panneau"), "").includes("De la part de"));
   await page.click('[data-a="c-retour"]');
 
   console.log("Les notes d'un bien : le panneau Notes de la fiche (étape 2)");
@@ -2593,11 +2647,11 @@ try {
       cas(`${taille} : la phrase « J’ai noté la relance de ${client}. » arrive dans le fil`, await dansLeFil(`J’ai noté la relance de ${client}.`));
       await page5.keyboard.press("Escape");
       cas(`${taille} : panneau fermé, le bouton reste en sable tant qu'une ligne reste`, await bouton.getAttribute("aria-expanded") === "false" && await sable());
-      // La fiche du client dans Contacts : dernier contact au jour.
+      // Le client dans Contacts : le dernier contact noté au jour, gardé sans être affiché (maquette, Julien, 19.12.2026).
       await page5.evaluate((id) => A["voir-recherche"](id), rech.id);
-      const date = await page5.evaluate((j) => dateLongue(j), jourGeneve);
-      const fiche = await page5.waitForFunction((x) => (document.querySelector("#vue .contact-corps")?.textContent || "").replace(/\u00a0/g, " ").includes("Dernier contact" + x.replace(/\u00a0/g, " ")), date, { timeout: 5000 }).then(() => true, () => false);
-      cas(`${taille} : la fiche du client dans Contacts montre la date du jour comme dernier contact`, fiche);
+      const fiche = await page5.waitForFunction((x) => RECHERCHES.find((r) => r.id === x.id)?.brut?.suivi?.dernierContact === x.j, { id: rech.id, j: jourGeneve }, { timeout: 5000 }).then(() => true, () => false);
+      await page5.locator("#vue .cp-tete").waitFor();
+      cas(`${taille} : le dernier contact du client est noté au jour, la page client ne l'affiche pas`, fiche && !(await page5.textContent("#vue")).includes("Dernier contact"));
       await page5.evaluate(() => A.aller("portefeuille"));
 
       // Les autres boucles : deux demandes du site, un visiteur sans nom, Match, la fiche en brouillon, un rappel.

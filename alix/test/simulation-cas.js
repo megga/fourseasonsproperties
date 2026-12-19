@@ -92,7 +92,7 @@ export function scenario(b) {
 
 /** Les vérifications communes à tous les cas. */
 export function invariants(b) {
-  const aux = b.journal.filter((e) => e.de === "Alix" && e.numero !== GREG && e.numero !== "+41766080408");
+  const aux = b.journal.filter((e) => e.de === "Alix" && e.numero !== GREG && e.numero !== "+41790001111");
   for (const e of aux) {
     const fuite = SECRETS.find((s) => (e.texte || "").includes(s));
     assert.equal(fuite, undefined, `un partenaire a lu « ${fuite} »`);

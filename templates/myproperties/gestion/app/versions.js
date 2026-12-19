@@ -6,6 +6,25 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.16.0",
+    date: "19 décembre 2026",
+    changements: [
+      ["Nouveauté", "La page d'un client est repensée. Le nom en grand, avec Appeler, Écrire sur WhatsApp et Modifier à côté. Dessous, le téléphone, l'e-mail, qui l'a envoyé et la date de relance, en orange quand elle approche."],
+      ["Nouveauté", "Sa recherche se lit d'un coup d'œil, un critère par ligne, chacun avec son icône. Les biens qui correspondent suivent, avec leur photo, la date d'envoi et le retour du client."],
+      ["Amélioration", "Les notes du client sont dans une colonne à droite, l'épinglée en tête. « Supprimer » passe tout en bas, en petit."],
+      ["Amélioration", "Sous les notes d'un client ou d'un bien, « Voir dans Notes » n'apparaît que s'il reste des notes cachées, et sans redire leur nombre."],
+      ["Amélioration", "Sur iPhone, trois boutons ronds sous le nom : appeler, WhatsApp et e-mail."],
+      ["Amélioration", "Dans la liste des clients, chaque ligne montre le nombre de biens et la date de relance. Sur iPhone, Clients et Partenaires n'ont plus de nombre."],
+    ],
+  },
+  {
+    numero: "V2.15.1",
+    date: "19 décembre 2026",
+    changements: [
+      ["Amélioration", "Après le mot de passe, la gestion s'ouvre tout de suite : plus de coche ni de carte blanche qui s'étire, plus de boîte « Vous êtes connecté » sur le site. Le bouton reste sur « Connexion en cours… » jusqu'à l'ouverture. Si la session est déjà ouverte, Login mène directement à la gestion."],
+    ],
+  },
+  {
     numero: "V2.15.0",
     date: "19 décembre 2026",
     changements: [

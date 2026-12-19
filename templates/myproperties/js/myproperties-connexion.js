@@ -5,8 +5,8 @@
  * la page (le miroir anglais les traduit) :
  *   le formulaire : adresse et mot de passe ;
  *   « Connexion en cours » : le bouton attend la réponse du serveur ;
- *   « Vous êtes connecté » : la gestion s'ouvre juste après. Si la session
- *     est déjà ouverte quand on clique sur Login, c'est ce qu'on voit d'emblée.
+ *   une fois connecté, la gestion s'ouvre aussitôt ; si la session est déjà
+ *     ouverte quand on clique sur Login, aussi.
  *
  * Sans JavaScript, ou sans <dialog>, le lien garde son chemin : /gestion/
  * renvoie à /gestion/connexion, la même connexion sur sa propre page.
@@ -26,8 +26,6 @@
   var etatConnecte = fenetre.querySelector('[data-cx-etat="connecte"]');
   var repos = fenetre.querySelector("[data-cx-repos]");
   var cours = fenetre.querySelector("[data-cx-cours]");
-  var ouverture = fenetre.querySelector("[data-cx-ouverture]");
-  var gestion = fenetre.querySelector("[data-cx-gestion]");
   var erreurs = fenetre.querySelectorAll("[data-cx-erreur]");
 
   function erreur(type) {
@@ -44,13 +42,6 @@
     for (var i = 0; i < champs.length; i++) champs[i].readOnly = oui;
   }
 
-  function connecte(redirige) {
-    etatFormulaire.hidden = true;
-    etatConnecte.hidden = false;
-    ouverture.hidden = !redirige;
-    gestion.focus();
-  }
-
   function ouvre(evenement) {
     if (evenement.metaKey || evenement.ctrlKey || evenement.shiftKey || evenement.altKey || evenement.button) return;
     evenement.preventDefault();
@@ -64,7 +55,11 @@
     // redemander le mot de passe.
     fetch("/gestion/session", { credentials: "same-origin", cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (etat) { if (etat.connecte && fenetre.open) connecte(false); })
+      .then(function (etat) {
+        if (!etat.connecte || !fenetre.open) return;
+        enCours(true);
+        window.location.href = "/gestion/";
+      })
       .catch(function () {});
   }
 
@@ -91,8 +86,9 @@
       })
       .then(function (reponse) {
         if (reponse.statut === 200 && reponse.corps.ok) {
-          connecte(true);
-          setTimeout(function () { window.location.href = reponse.corps.suite || "/gestion/"; }, 1200);
+          // Droit au CRM, sans la boîte « Vous êtes connecté » ; le bouton garde
+          // « Connexion en cours » jusqu'à l'ouverture de la gestion (Julien, 19.12.2026).
+          window.location.href = reponse.corps.suite || "/gestion/";
           return;
         }
         enCours(false);
@@ -103,6 +99,14 @@
         enCours(false);
         erreur("reseau");
       });
+  });
+
+  // Retour arrière depuis la gestion : la page revient de la mémoire du
+  // navigateur avec la fenêtre encore ouverte et le bouton en attente.
+  window.addEventListener("pageshow", function (evenement) {
+    if (!evenement.persisted || !fenetre.open) return;
+    enCours(false);
+    fenetre.close();
   });
 
   // La fermeture s'anime : cx-ferme le temps de la sortie, puis close().

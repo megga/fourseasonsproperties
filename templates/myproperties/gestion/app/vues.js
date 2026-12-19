@@ -1,8 +1,8 @@
 /* Navigation */
 // Les deux carnets sous Contacts (Greg, vocal du 09.12.2026) : les clients (les recherches) et les partenaires.
 const CARNETS = [["recherches", "Clients", RECHERCHES], ["partenaires", "Partenaires", PARTENAIRES]];
-// Sans le menu de gauche (téléphone, tablette), le choix du carnet en tête de la vue, comme les sites du portefeuille.
-const choixCarnet = () => `<div class="choix-groupe carnets" role="group" aria-label="Contacts">${CARNETS.map(([k, nom, l]) => `<button type="button" data-a="aller" data-v="${k}" aria-pressed="${S.vue === k}">${nom}<sup class="num">${l.length}</sup></button>`).join("")}</div>`;
+// Sans le menu de gauche (téléphone, tablette), le choix du carnet en tête de la vue, sans nombre (Julien, 19.12.2026).
+const choixCarnet = () => `<div class="choix-groupe carnets" role="group" aria-label="Contacts">${CARNETS.map(([k, nom]) => `<button type="button" data-a="aller" data-v="${k}" aria-pressed="${S.vue === k}">${nom}</button>`).join("")}</div>`;
 // Le grand titre : « Contacts » avec les pastilles (téléphone, tablette), le nom du carnet sans elles (ordinateur). L'un
 // des deux mots est caché (display:none, app.css) : les lecteurs d'écran n'en lisent qu'un.
 const titreCarnet = (nom) => `<span class="titre-carnets">Contacts</span><span class="titre-carnet">${nom}</span>`;
@@ -257,9 +257,7 @@ const panneau = (titre, n, action, libelle, contenu, cls = "") => `<section clas
 function vueRecherches() {
   // Un contact ouvert a sa page à lui : rien d'autre que lui (Julien, 22.11.2026).
   const ouvert = RECHERCHES.find((r) => r.id === S.ouverte);
-  if (ouvert) return `<button type="button" class="retour" data-a="c-retour">← ${S.contacts.depuisMatch === ouvert.id ? "Match" : "Contacts"}</button>
-    <div class="contacts-tete"><h1 class="titre-page titre-contact">${esc(ouvert.nom)}</h1>${puceContact(ouvert)}</div>
-    <div class="sous contact-phrase">${esc(phraseContact(ouvert))}</div>${allume("notes") ? panneauNotesClient(ouvert) : ""}${contactOuvert(ouvert)}`;
+  if (ouvert) return contactOuvert(ouvert);
   const f = filtreContacts(), nb = (k) => RECHERCHES.filter((r) => dansFiltre(r, k)).length;
   return `${choixCarnet()}<div class="contacts-tete"><h1 class="titre-page"><em>${titreCarnet("Clients")}</em></h1><button type="button" class="btn contacts-nouveau" data-a="recherche-form" aria-label="Nouveau contact"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
   ${RECHERCHES.length ? `<div class="contacts-q-ligne"><input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher" aria-label="Chercher un contact"><button type="button" class="btn btn-blanc contacts-trier" data-a="c-trier">Trier</button></div>
@@ -275,44 +273,120 @@ function listeContacts() {
   if (!tous.length) return `<div class="vide">${S.contacts.q ? "Aucun contact ne correspond." : "Aucun contact ici."}</div>`;
   return vus.map(ligneContact).join("") + (reste ? `<button type="button" class="contacts-suite" data-a="c-plus">Voir les ${Math.min(reste, 30)} suivants</button>` : "");
 }
+// La page client repensée (maquette validée par Julien le 19.12.2026, planches 38 à 42) : des icônes au trait (1,6,
+// couleur du texte), le logo WhatsApp plein.
+const IC_CLIENT = {
+  tel: '<path d="M5 4h3.5l1.8 4.6-2.3 1.4a11 11 0 0 0 5.9 5.9l1.4-2.3 4.7 1.8V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.6 6.6 8.4 6.1 8.4-6.1"/>',
+  cloche: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
+  par: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  type: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/>',
+  lieu: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  budget: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 10v4M17.5 10v4"/>',
+  surface: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  parcelle: '<path d="M3 20h18"/><path d="M7 20v-4M7 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM15 20V9l4-3v14"/>',
+  chambres: '<path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 15h18M3 18v2M21 18v2"/><path d="M7 10V8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2"/>',
+  sdb: '<path d="M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M6 12V6.5a2 2 0 0 1 3.6-1.2M7.5 19l-1 2M16.5 19l1 2"/>',
+  places: '<path d="M5 17h14v-4l-2-5H7l-2 5z"/><path d="M5 13h14M7.5 17v2M16.5 17v2"/>',
+  piscine: '<path d="M3 16c2 0 2-1.4 4.5-1.4S9.5 16 12 16s2-1.4 4.5-1.4S18.5 16 21 16M3 20c2 0 2-1.4 4.5-1.4S9.5 20 12 20s2-1.4 4.5-1.4S18.5 20 21 20"/><path d="M8 13V6a2 2 0 0 1 4 0M16 13V6a2 2 0 0 0-4 0M8 9h8"/>',
+  renovation: '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5 17 4l3 3-2.5 2.5"/>',
+  delai: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  financement: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+  offmarket: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  oui: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  non: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+  envoi: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>',
+  retour: '<path d="M4 5h16v11H9l-5 4z"/>',
+};
+// Le logo WhatsApp (Simple Icons), plein, de la couleur du texte.
+const LOGO_WHATSAPP = '<path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/>';
+const icClient = (k, t = 18) => k === "wa"
+  ? `<svg class="cp-i" width="${t}" height="${t}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${LOGO_WHATSAPP}</svg>`
+  : `<svg class="cp-i" width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC_CLIENT[k]}</svg>`;
+
+// Le dernier envoi d'un bien à ce client, par son slug ou par sa référence (comme envoiDe de match.js, qui n'est chargé
+// qu'avec le module match).
+const envoiDuBien = (r, b) => r.envois.filter((e) => e.slug === b.slug || (b.ref && e.reference === b.ref)).sort((x, y) => y.id - x.id)[0] || null;
+// Les biens d'un contact : ceux qui correspondent à sa recherche, et ceux qu'on lui a envoyés. Chacun avec son envoi.
+function biensDuContact(r) {
+  const l = BIENS.filter((b) => correspond(r, b)).map((b) => ({ b, e: envoiDuBien(r, b) }));
+  const vus = new Set(l.map((x) => x.e).filter(Boolean));
+  for (const e of r.envois) {
+    if (vus.has(e)) continue;
+    const b = (e.slug && bienDe(e.slug)) || (e.reference && BIENS.find((x) => x.ref === e.reference)) || null;
+    if (b && l.some((x) => x.b === b)) continue;
+    l.push({ b, e: b ? envoiDuBien(r, b) || e : e });
+    vus.add(e);
+  }
+  // Les biens envoyés d'abord, le plus récent en tête.
+  return l.sort((x, y) => !!y.e - !!x.e || (x.e && y.e ? y.e.envoye.localeCompare(x.e.envoye) : 0));
+}
 function puceContact(r) {
   return r.statut === "en-attente" || r.statut === "suspendue" || r.statut === "conclue" ? `<span class="puce puce-${r.statut}">${STATUT_NOM[r.statut]}</span>`
-    : r.relance ? `<span class="puce${aRelancer(r) ? " puce-relance" : ""}">${dateCourte(r.relance)}</span>` : "";
+    : r.relance ? `<span class="puce puce-date${aRelancer(r) ? " puce-relance" : ""}">${icClient("cloche", 16)}${dateCourte(r.relance)}</span>` : "";
 }
 function ligneContact(r) {
-  return `<div class="rech-item contact"><button type="button" class="rech-tete" data-a="c-ouvrir" data-v="${r.id}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(phraseContact(r))}</span></span>${puceContact(r)}</button></div>`;
+  const n = biensDuContact(r).length;
+  return `<div class="rech-item contact"><button type="button" class="rech-tete" data-a="c-ouvrir" data-v="${r.id}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(phraseContact(r))}</span></span>
+    <span class="cp-ligne-d"><span class="cp-nb">${n ? icClient("type", 16) + pluriel(n, "bien", "biens") : ""}</span><span class="cp-date">${puceContact(r)}</span></span></button></div>`;
 }
-// Un contact ouvert : quatre faits, puis le reste, déplié d'office (Greg, 18.12.2026) ; « Moins » le replie,
-// S.contacts.tout est alors le contact replié. Ses notes sont au-dessus (le panneau Notes,
-// notes-fiches.js).
-function contactOuvert(r) {
-  const c = r.brut?.criteres || {}, cl = r.brut?.client || {}, biens = BIENS.filter((b) => correspond(r, b)), tout = S.contacts.tout !== r.id;
-  const qui = [cl.telephone, cl.direct === false && cl.apporteur ? "envoyé par " + cl.apporteur : ""].filter(Boolean).join(", ");
+// « 12 décembre », l'année en plus si ce n'est pas celle-ci.
+const dateEnvoi = (d) => (d.slice(0, 4) === jourGeneve().slice(0, 4) ? dateLongue(d).replace(/\u00a0\d{4}$/, "") : dateLongue(d));
+// Sa recherche, un critère par ligne. Un critère vide ne s'affiche pas.
+function criteresContact(r) {
+  const c = r.brut?.criteres || {}, nb = (n, un, plus) => (n ? pluriel(+n, un, plus) : "");
   const types = (c.types || []).map((t) => TYPE_NOM[t] || t).join(" ou ");
+  const quoi = [types ? types[0].toUpperCase() + types.slice(1) : "", r.transaction === "location" ? "location" : "achat"].filter(Boolean).join(", ");
   const budget = r.ideal && r.max ? (r.ideal >= 1000000 ? `${enM(r.ideal)} à ${montantCourt(r.max, r.devise)}` : `${milliers(r.ideal)} à ${montantCourt(r.max, r.devise)}`) : r.max ? "jusqu’à " + montantCourt(r.max, r.devise) : r.ideal ? montantCourt(r.ideal, r.devise) : "";
-  const fait = (lab, val) => (val ? `<div><span class="lab">${lab}</span><span class="val">${esc(val)}</span></div>` : "");
-  const retours = r.envois.filter((e) => e.retour).length;
-  const envois = r.envois.length ? `${pluriel(r.envois.length, "bien envoyé", "biens envoyés")}${retours ? ", " + pluriel(retours, "retour", "retours") : ""}` : "";
-  const details = tout ? `<div class="contact-tout">
-      ${[["Quartiers", (c.quartiers || []).join(", ")], ["Surface", c.surface ? c.surface + " m² au moins" : ""], ["Parcelle", c.terrain ? c.terrain + " m² au moins" : ""],
-        ["Chambres", c.chambres || ""], ["Salles de bains", c.sdb || ""], ["Places", [c.parking ? c.parking + " parking" : "", c.garage ? c.garage + " garage" : ""].filter(Boolean).join(", ")],
-        ["Piscine", { piscine: "Existante", piscinable: "Piscinable" }[c.piscineVoulue] || ""],
-        ["Rénovation", c.renovation ? "Oui" + (c.budgetRenovation ? ", travaux " + montantCourt(c.budgetRenovation, r.devise) : "") : c.renovation === false ? "Non" : ""],
-        ["Indispensable", (c.indispensables || []).join(", ")], ["Refuse", (c.redhibitoires || []).join(", ")],
-        ["Délai", ({ immediat: "Immédiat", "3-mois": "3 mois", "6-mois": "6 mois", flexible: "Flexible" }[c.delai] || "") + (c.delai === "flexible" && c.delaiAvant ? ", avant le " + dateLongue(c.delaiAvant) : "")],
-        ["Financement", { confirme: "Confirmé", "a-confirmer": "À confirmer" }[c.financement] || ""], ["Off-market", c.offMarket === true ? "Oui" : c.offMarket === false ? "Non" : ""],
-        ["E-mail", cl.email || ""], ["Dernier contact", r.brut?.suivi?.dernierContact ? dateLongue(r.brut.suivi.dernierContact) : ""]]
-        .map(([l, v]) => fait(l, String(v))).join("")}
-      ${r.envois.map((e) => `<div class="contact-envoi"><span class="lab">Envoyé le ${dateLongue(e.envoye)}</span><span class="val">${esc(bienDe(e.slug)?.titre || e.reference || e.slug)}${e.retour ? `, « ${esc(e.retour)} »` : ""}</span></div>`).join("")}
-      ${biens.map((b) => `<button type="button" class="rech-bien" data-a="ouvrir" data-v="${b.slug}"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0;flex:1"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(prixTexte(b))}</span></span>${etatPuce(b)}</button>`).join("")}
-    </div>` : "";
-  return `<div class="rech-corps contact-corps">
-    ${qui ? `<div class="sous">${esc(qui)}</div>` : ""}
-    <div class="contact-faits">${fait("Cherche", [types ? types[0].toUpperCase() + types.slice(1) : "", r.transaction === "location" ? "location" : "achat"].filter(Boolean).join(", "))}${fait("Où", r.lieux.join(", "))}${fait("Budget", budget)}${fait("Relance", r.relance ? dateLongue(r.relance) : "")}</div>
-    <div class="contact-pied"><button type="button" class="btn" data-a="recherche-form" data-v="${r.id}">Modifier</button><button type="button" class="btn btn-blanc" data-a="recherche-suppr" data-v="${r.id}">Supprimer</button>
-      <span class="sous">${[envois, biens.length ? pluriel(biens.length, "bien correspond", "biens correspondent") : ""].filter(Boolean).join(", ")}</span>
-      <button type="button" class="lien-tout" data-a="c-tout" data-v="${r.id}" aria-expanded="${tout}">${tout ? "Moins" : "Tout voir"}</button></div>
-    ${details}</div>`;
+  const delai = { immediat: "Délai immédiat", "3-mois": "Délai 3 mois", "6-mois": "Délai 6 mois", flexible: "Délai flexible" }[c.delai] || "";
+  const lab = (l, v) => (v ? `<span class="lab">${l} :</span> ${esc(v)}` : "");
+  return [
+    ["type", esc(quoi[0].toUpperCase() + quoi.slice(1))], ["lieu", esc(r.lieux.join(", "))], ["budget", esc(budget)],
+    ["surface", c.surface ? esc(c.surface + " m² au moins") : ""], ["parcelle", c.terrain ? esc("Parcelle " + c.terrain + " m² au moins") : ""],
+    ["chambres", esc(nb(c.chambres, "chambre", "chambres"))], ["sdb", esc(nb(c.sdb, "salle de bains", "salles de bains"))],
+    ["places", esc([c.parking ? c.parking + " parking" : "", c.garage ? c.garage + " garage" : ""].filter(Boolean).join(", "))],
+    ["piscine", esc({ piscine: "Piscine existante", piscinable: "Piscinable" }[c.piscineVoulue] || "")],
+    ["renovation", lab("Rénovation", c.renovation ? "oui" + (c.budgetRenovation ? ", travaux " + montantCourt(c.budgetRenovation, r.devise) : "") : c.renovation === false ? "non" : "")],
+    ["delai", esc(delai + (c.delai === "flexible" && c.delaiAvant ? ", avant le " + dateLongue(c.delaiAvant) : ""))],
+    ["financement", esc({ confirme: "Financement confirmé", "a-confirmer": "Financement à confirmer" }[c.financement] || "")],
+    ["offmarket", lab("Off-market", c.offMarket === true ? "oui" : c.offMarket === false ? "non" : "")],
+    ["oui", lab("Indispensable", (c.indispensables || []).join(", "))], ["non", lab("Refuse", (c.redhibitoires || []).join(", "))],
+  ].filter(([, v]) => v);
+}
+// Un contact ouvert : son nom et de quoi le joindre, sa recherche, ses biens ; ses notes à droite (notes-fiches.js).
+function contactOuvert(r) {
+  // Le téléphone est un champ libre : seul un numéro écrit avec son indicatif (+ ou 00) est remis en forme et ouvre
+  // WhatsApp ; un numéro national (« 079 412 08 33 ») reste tel quel et s'appelle tel quel.
+  const cl = r.brut?.client || {}, brutTel = String(cl.telephone || "").replace(/\(0\)/g, "").trim(), intl = /^(\+|00)/.test(brutTel);
+  const tel = brutTel ? (intl && telephone(brutTel)) || String(cl.telephone).trim() : "", chiffres = tel.replace(/\D/g, ""), href = (intl ? "+" : "") + chiffres;
+  const wa = intl && chiffres.length >= 8, notes = allume("notes");
+  const appeler = tel ? `<a class="btn btn-blanc" href="tel:${href}">${icClient("tel")}Appeler</a>` : "";
+  const whatsapp = wa ? `<a class="btn btn-blanc" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">${icClient("wa")}Écrire sur WhatsApp</a>` : "";
+  const ronds = [tel ? `<a href="tel:${href}">${icClient("tel", 22)}Appeler</a>` : "", wa ? `<a href="https://wa.me/${chiffres}" target="_blank" rel="noopener">${icClient("wa", 22)}WhatsApp</a>` : "",
+    cl.email ? `<a href="mailto:${esc(cl.email)}">${icClient("mail", 22)}E-mail</a>` : ""].filter(Boolean);
+  const joindre = [
+    tel ? `<a class="cp-lien" href="tel:${href}">${icClient("tel")}<span class="num">${esc(tel)}</span></a>` : "",
+    cl.email ? `<a class="cp-lien" href="mailto:${esc(cl.email)}">${icClient("mail")}<span>${esc(cl.email)}</span></a>` : "",
+    cl.direct === false && cl.apporteur ? `<span>${icClient("par")}<span>Envoyé par ${esc(cl.apporteur)}</span></span>` : "",
+    r.relance ? `<span${aRelancer(r) ? ' class="cp-relancer"' : ""}>${icClient("cloche")}<span>Relance le ${dateLongue(r.relance)}</span></span>` : "",
+  ].filter(Boolean);
+  const crit = criteresContact(r), biens = biensDuContact(r);
+  const statut = ["en-attente", "suspendue", "conclue"].includes(r.statut) ? puceContact(r) : "";
+  const recherche = crit.length ? `<section class="cp-bloc cp-recherche"><h2>Sa recherche</h2><ul class="cp-crit">${crit.map(([k, v]) => `<li>${icClient(k)}<span>${v}</span></li>`).join("")}</ul></section>` : "";
+  const lignes = biens.map(({ b, e }) => {
+    const suivi = e ? `<span class="cp-suivi"><span>${icClient("envoi", 16)}Envoyé le ${dateEnvoi(e.envoye)}</span>${e.retour ? `<span>${icClient("retour", 16)}<q>${esc(e.retour)}</q></span>` : ""}</span>` : "";
+    return b ? `<button type="button" class="cp-bien" data-a="ouvrir" data-v="${b.slug}"><span class="liste-photo">${photo(vignette(b))}</span>
+      <span class="cp-bien-texte"><span class="cp-bien-t">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, <span class="num">${esc(prixTexte(b))}</span></span></span>${suivi}</button>`
+      : `<div class="cp-bien"><span class="liste-photo"></span><span class="cp-bien-texte"><span class="cp-bien-t">${esc(e.reference || e.slug || "")}</span></span>${suivi}</div>`;
+  }).join("");
+  const blocBiens = biens.length ? `<section class="cp-bloc cp-biens-bloc"><h2>Biens qui correspondent <span class="num">${biens.length}</span></h2><div class="cp-biens">${lignes}</div></section>` : "";
+  return `<div class="cp-haut"><button type="button" class="retour" data-a="c-retour">← ${S.contacts.depuisMatch === r.id ? "Match" : "Contacts"}</button><button type="button" class="cp-modifier-tel" data-a="recherche-form" data-v="${r.id}">Modifier</button></div>
+    <div class="cp-tete"><div class="cp-nom"><h1 class="titre-page titre-contact">${esc(r.nom)}</h1>${statut}</div>
+      <div class="cp-actions">${appeler}${whatsapp}<button type="button" class="btn" data-a="recherche-form" data-v="${r.id}">Modifier</button></div></div>
+    ${ronds.length ? `<div class="cp-ronds">${ronds.join("")}</div>` : ""}
+    ${joindre.length ? `<div class="cp-joindre">${joindre.join("")}</div>` : ""}
+    <div class="cp-cols${notes ? "" : " cp-seule"}">${recherche}${notes ? `<div class="cp-notes">${panneauNotesClient(r)}</div>` : ""}${blocBiens}
+      <button type="button" class="cp-supprimer" data-a="recherche-suppr" data-v="${r.id}">Supprimer</button></div>`;
 }
 // Les notes d'un partenaire, écrites dans sa fiche (Greg et Julien, 09.12.2026) : toujours là, même vides, enregistrées
 // seules à la sortie du champ et après une pause de frappe (brouillons.js, notes de la fiche). Celles d'un client sont
@@ -380,7 +454,7 @@ function vueAlix() {
     const o = JOURNAL.ouvert === p.personne, chiffres = String(p.personne).replace(/\D/g, "");
     return `<div class="rech-item"><button type="button" class="rech-tete" data-a="journal-deplier" data-v="${esc(p.personne)}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(p.nom || "Sans nom WhatsApp")}</span><span class="sous">${esc(telephone("+" + chiffres) || p.personne)}, ${esc(roles[p.role] || "Visiteur")}, dernier message le ${heure(p.dernier)}</span></span><span class="puce">${pluriel(p.messages, "message", "messages")}</span></button>
       ${o ? `<div class="rech-corps">${p.extraits.map((m) => `<div class="extrait${m.sens === "envoye" ? " envoye" : ""}"><span class="sous">${m.sens === "envoye" ? "Alix" : esc(p.nom || "Message reçu")}, ${heure(m.quand)}</span><p>${esc(m.texte)}</p></div>`).join("")}
-        <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:+${chiffres}">Appeler</a></div></div>` : ""}</div>`;
+        <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:${href}">Appeler</a></div></div>` : ""}</div>`;
   }).join("") : "";
   return `<h1 class="titre-page"><em>Activité</em></h1>
   <div class="ligne-compte"><div class="compte num"${d ? "" : ' style="visibility:hidden"'}>${n} <em>${n > 1 ? "personnes" : "personne"}</em></div><div class="choix-groupe">${[["jour", "Aujourd’hui"], ["sept", "7 jours"], ["trente", "30 jours"]].map(([k, l]) => `<button type="button" data-a="alix" data-v="${k}" aria-pressed="${S.alix === k}">${l}</button>`).join("")}</div></div>
