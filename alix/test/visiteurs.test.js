@@ -15,7 +15,7 @@ import { contexteVisiteurs, texteVisiteur } from "../src/visiteurs/greg.js";
 import { recevoir } from "../src/entree.js";
 
 const GREG = "+41791252627";
-const JULIEN = "+41766080408";
+const JULIEN = "+41790001111";
 const ANNA = "+447700900123";
 const OLIE = { reference: "MBOL-1E00", type: "Villa", famille: "maison", transaction: "vente", commune: "Marbella", chambres: 5, surface: 452, atouts: ["Piscine"], offMarket: false };
 const COLOGNY = { reference: "G8LR-2DW8", type: "Villa", famille: "maison", transaction: "vente", commune: "Cologny", chambres: 6, surface: 960, offMarket: false };
