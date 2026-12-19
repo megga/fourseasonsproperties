@@ -98,7 +98,7 @@ button.ax-carte:hover{background:var(--ax-glace-fonce);border-color:var(--ax-gla
 .ax-trace-q{flex:none;font-size:13px;color:var(--gris-texte);font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* La saisie : le champ, le micro, Envoyer. */
-.ax-saisie{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 24px 24px}
+.ax-saisie{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:12px 24px 24px}
 .ax-ligne{align-self:stretch;box-sizing:border-box;display:flex;align-items:center;gap:2px;height:48px;padding:0 4px 0 20px;border:var(--ax-fin) solid transparent;border-radius:24px;background:var(--sable);transition:background .2s,border-color .2s}
 /* Le champ actif : fond blanc et trait nuit très fin ; pas d'anneau. Un bouton du champ garde son seul anneau bleu. */
 .ax-ligne:has(.ax-champ:focus){background:var(--blanc);border-color:var(--nuit)}
@@ -221,7 +221,7 @@ div.ax-tache-l{cursor:default}
 .ax-tache-ok:hover{background:var(--nuit);color:var(--blanc);border-color:var(--nuit)}
 .ax-tache-ok[disabled]{opacity:.4;cursor:default}
 .ax-tache-zone{display:flex;flex-direction:column;gap:8px;padding:4px 0 16px 42px}
-.ax-tache-gestes{display:flex;flex-wrap:wrap;gap:8px}
+.ax-tache-gestes{display:flex;flex-wrap:wrap;gap:16px}
 .ax-tache-zone .btn{height:32px;padding:0 14px;font-size:13px;font-weight:500}
 .ax-tache-zone a.btn{display:inline-flex;align-items:center}
 .ax-tache-q{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -234,7 +234,7 @@ div.ax-tache-l{cursor:default}
 .ax-tache-input[aria-invalid="true"]{border-color:var(--rouge)}
 .ax-tache-input[aria-invalid="true"]:focus{border-color:var(--bleu)}
 .ax-tache-nomf .btn{height:36px;padding:0 16px;font-size:13px;font-weight:500}
-.ax-tache-err{margin:0;font-size:13px;line-height:1.3;color:var(--rouge)}
+.ax-tache-err{margin:8px 0 0;font-size:13px;line-height:1.3;color:var(--rouge)}
 .ax-taches-plus{display:block;min-height:36px;margin-top:2px;padding:0 2px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;color:var(--gris-texte);text-align:left;cursor:pointer;transition:color .2s}
 .ax-taches-plus:hover{color:var(--nuit)}
 @media (max-width:1099px){
@@ -261,7 +261,7 @@ div.ax-tache-l{cursor:default}
 .ax-rond:active:not([disabled]),.ax-envoyer:active:not([disabled]),.ax-piece-x:active,.ax-photo-btn:active,button.ax-carte:active,.ax-ap-btn:active{transform:scale(.97)}
 .ax-rond,.ax-envoyer{transition:background .2s,opacity .2s,transform .12s cubic-bezier(.23,1,.32,1)}
 /* Le menu du plus : il s'ouvre au-dessus de la ligne, depuis le plus, sans pousser le fil. */
-.ax-menu-plus{position:absolute;left:0;bottom:calc(100% + 8px);z-index:3;display:flex;flex-direction:column;min-width:232px;padding:6px;border:var(--ax-fin) solid var(--trait);border-radius:14px;background:var(--eleve);box-shadow:var(--ombre);transform-origin:20px 100%;animation:ax-menu .16s cubic-bezier(.23,1,.32,1)}
+.ax-menu-plus{position:absolute;left:0;bottom:calc(100% + 17px);z-index:3;display:flex;flex-direction:column;min-width:232px;padding:6px;border:var(--ax-fin) solid var(--trait);border-radius:14px;background:var(--eleve);box-shadow:var(--ombre);transform-origin:20px 100%;animation:ax-menu .16s cubic-bezier(.23,1,.32,1)}
 .ax-menu-plus[hidden]{display:none}
 .ax-menu-plus button{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px 0 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:15px;color:var(--nuit);text-align:left;white-space:nowrap;user-select:none;-webkit-user-select:none}
 .ax-menu-plus button svg{flex:none}
