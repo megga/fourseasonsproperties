@@ -436,6 +436,27 @@ try {
   await page.tap('#bas [data-v="recherches"]');
   cas("Contacts : Clients et Partenaires en tête, Clients choisi", await page.locator(".carnets").isVisible()
     && (await page.getAttribute('.carnets [data-v="recherches"]', "aria-pressed")) === "true" && (await page.innerText("h1.titre-page")).trim() === "Contacts");
+  cas("Clients et Partenaires sans nombre (Julien, 19.12.2026)", await page.evaluate(() => [...document.querySelectorAll(".carnets button")].every((b) => !b.querySelector("sup") && !/\d/.test(b.textContent))));
+  // La page client repensée sur iPhone : le retour et Modifier en haut, le nom, trois boutons ronds.
+  {
+    const id = await page.evaluate(async () => {
+      const r = await fetch("/api/gestion/clients/recherches", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ client: { prenom: "Claire", nom: "Doigt", telephone: "+41794120833", email: "claire@exemple.ch", direct: false, apporteur: "Agence du Léman" },
+          criteres: { transaction: "vente", types: ["villa"], communes: ["Cologny"], budgetMax: 9500000 }, suivi: { statut: "active", relance: "2027-01-08" } }) }).then((x) => x.json());
+      RECHERCHES.push(rechercheDepuis(r.recherche)); A["c-ouvrir"](r.recherche.id); return r.recherche.id;
+    });
+    await page.waitForSelector(".cp-ronds");
+    const ronds = await page.evaluate(() => [...document.querySelectorAll(".cp-ronds a")].map((a) => [a.textContent.trim(), a.getAttribute("href")]));
+    cas("iPhone : trois boutons ronds, appeler, WhatsApp et e-mail", JSON.stringify(ronds) === JSON.stringify([["Appeler", "tel:+41794120833"], ["WhatsApp", "https://wa.me/41794120833"], ["E-mail", "mailto:claire@exemple.ch"]]));
+    cas("iPhone : « ← Contacts » et « Modifier » en haut, les boutons du bureau cachés, la ligne sans téléphone ni e-mail",
+      await page.locator(".cp-haut .retour").isVisible() && await page.locator(".cp-modifier-tel").isVisible() && !(await page.locator(".cp-actions").isVisible())
+      && !(await page.locator(".cp-joindre .cp-lien").first().isVisible()) && await page.locator(".cp-joindre", { hasText: "Envoyé par Agence du Léman" }).isVisible());
+    const ciblesClient = [...await petites("#vue .cp-ronds"), ...await petites("#vue .cp-haut"), ...await petites("#vue .cp-cols")];
+    cas("iPhone : des cibles de 44 px au moins, rien ne déborde", !ciblesClient.length && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), ciblesClient.join(", "));
+    await page.tap('.cp-haut [data-a="c-retour"]');
+    await page.waitForSelector(".carnets");
+    await page.evaluate((x) => fetch("/api/gestion/clients/recherches/" + x, { method: "DELETE", credentials: "same-origin" }).then(() => { const i = RECHERCHES.findIndex((r) => r.id === x); if (i >= 0) RECHERCHES.splice(i, 1); rendre(); }), id);
+  }
   await page.tap('.carnets [data-v="partenaires"]');
   cas("Partenaires d'un appui : le titre reste « Contacts », Contacts reste allumé en bas", (await page.innerText("h1.titre-page")).trim() === "Contacts"
     && (await page.getAttribute('#bas [data-v="recherches"]', "aria-current")) === "page");

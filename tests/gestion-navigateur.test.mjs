@@ -383,7 +383,7 @@ try {
     const tete = await page.evaluate(() => [...document.querySelectorAll(".f-haut > button:not([hidden])")].filter((e) => e.offsetParent).map((e) => e.dataset.a));
     cas("« PDF ↓ » à gauche de « Effacer », « Modifier l’annonce » a quitté la tête",
       tete.indexOf("pdf-menu") >= 0 && tete.indexOf("pdf-menu") === tete.indexOf("effacer") - 1 && !tete.includes("modifier")
-      && (await page.textContent("#pdf-bouton")).trim() === "PDF ↓");
+      && (await page.textContent("#pdf-bouton")).trim() === (await page.evaluate(() => allume("apparence")) ? "PDF" : "PDF ↓"));
     await page.click("#pdf-bouton");
     await page.waitForSelector(".menu-pdf");
     const menu = await page.evaluate(() => ({
@@ -628,7 +628,7 @@ try {
       retirer: document.querySelector('.apercu-plein [data-a="doc-retirer"]')?.textContent, site: document.querySelector('.apercu-plein [data-a="doc-publier"]')?.textContent,
       fond: getComputedStyle(document.querySelector("#voile")).backgroundColor, role: document.querySelector(".apercu-plein").getAttribute("role"), focus: document.activeElement?.classList.contains("ap-fermer") }));
     cas("aperçu au clavier : le PDF affiché, le titre, « Télécharger ↓ », « Retirer », « Mettre sur le site », fond nuit",
-      /\/pieces\//.test(ap.src) && /plan du bien/i.test(ap.titre) && /telecharger=1/.test(ap.dl) && ap.dlTexte === "Télécharger ↓" && ap.retirer === "Retirer"
+      /\/pieces\//.test(ap.src) && /plan du bien/i.test(ap.titre) && /telecharger=1/.test(ap.dl) && ap.dlTexte === (await page.evaluate(() => allume("apparence")) ? "Télécharger" : "Télécharger ↓") && ap.retirer === "Retirer"
       && ap.site === "Mettre sur le site" && ap.fond === "rgb(12, 24, 54)" && ap.role === "dialog" && ap.focus);
     cas("le tableur n'a pas d'aperçu : il n'est pas parmi les documents qu'on fait défiler", await page.evaluate(() => APERCU.cles.every((c) => {
       const i = c.indexOf(":"); return documentDe(bienDe(S.bien), c.slice(0, i), c.slice(i + 1)).genre !== "Excel"; })));
@@ -994,22 +994,63 @@ try {
   await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-communes", "Cologny"); await page.fill("#r-max", "9000000");
   await page.click('[data-k="types"][data-v="villa"]');
   await page.click('[data-a="recherche-ok"]');
-  await page.locator(".contact-faits").waitFor();
-  cas("ouvert, le contact a sa page : lui seul, quatre faits au plus, le reste déplié d'office (Greg, 18.12.2026)",
+  await page.locator(".cp-crit").waitFor();
+  cas("ouvert, le contact a sa page repensée (Julien, 19.12.2026) : lui seul, sa recherche un critère par ligne, Modifier en haut, Supprimer en bas",
     (await page.textContent("h1.titre-page")).trim() === "Jeanne Martin" && await page.locator(".contact").count() === 0
-    && await page.locator(".contact-faits > div").count() <= 4 && await page.locator(".contact-tout").count() === 1
-    && (await page.textContent('[data-a="c-tout"]')) === "Moins"
-    && await page.locator('.contact-pied [data-a="recherche-suppr"]').count() === 1);
-  await page.click('[data-a="c-tout"]');
-  cas("« Moins » replie le détail", await page.locator(".contact-tout").count() === 0 && (await page.textContent('[data-a="c-tout"]')) === "Tout voir");
-  await page.click('[data-a="c-tout"]');
-  cas("« Tout voir » le redéplie", await page.locator(".contact-tout").count() === 1);
+    && (await page.locator(".cp-crit li").allTextContents()).join("|") === "Villa, achat|Cologny|jusqu’à 9 M CHF|Rénovation : oui"
+    && await page.locator('.cp-actions [data-a="recherche-form"]').count() === 1 && await page.locator('.cp-supprimer[data-a="recherche-suppr"]').count() === 1
+    && await page.locator(".cp-cols .cp-notes #nf-panneau").count() === 1);
+  cas("sans téléphone ni e-mail, ni Appeler ni WhatsApp, et aucune ligne vide", await page.locator('.cp-actions a').count() === 0 && await page.locator(".cp-ronds").count() === 0 && await page.locator(".cp-joindre").count() === 0);
   await page.click('[data-a="c-retour"]');
   await page.locator(".contact").first().waitFor();
   cas("« ← Contacts » ramène à la liste : son nom et une phrase courte", /Jeanne Martin/.test(await page.textContent(".contact .rech-nom")) && /Villa à Cologny, 9 M CHF/.test(await page.textContent(".contact .rech-tete .sous")));
   await page.fill("#contacts-q", "zzz");
   cas("la recherche filtre la liste et cache les filtres", /Aucun contact ne correspond/.test(await page.textContent("#contacts-liste")) && await page.locator(".contacts-filtres").isHidden());
   await page.fill("#contacts-q", "");
+
+  console.log("La page client repensée (19.12.2026)");
+  {
+    const id = await page.evaluate(async () => {
+      const appel = (m, ch, corps) => fetch("/api/gestion" + ch, { method: m, credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) }).then((r) => r.json());
+      const rep = await appel("POST", "/clients/recherches", { client: { prenom: "Claire", nom: "Essai", telephone: "+41794120833", email: "claire@exemple.ch", direct: false, apporteur: "Agence du Léman" },
+        criteres: { transaction: "vente", types: ["villa"], communes: ["Cologny"], budgetMax: 9500000, chambres: 5, sdb: 1, indispensables: ["vue lac"] }, suivi: { statut: "active", relance: jourGeneve(2) } });
+      const rid = rep.recherche.id;
+      const env = await appel("POST", `/clients/recherches/${rid}/envois`, { slug: BIENS[0].slug, retour: "Trop proche de la route" });
+      RECHERCHES.push(rechercheDepuis(env.recherche || rep.recherche));
+      if (env.recherche) RECHERCHES[RECHERCHES.length - 1] = rechercheDepuis(env.recherche);
+      S.contacts.filtre = "relancer"; rendre();
+      return rid;
+    });
+    const ligne = page.locator(".contact", { hasText: "Claire Essai" });
+    await ligne.waitFor();
+    const nbListe = (await ligne.locator(".cp-nb").textContent()).trim();
+    cas("liste : le nombre de biens et la relance due en orange sur la ligne", /^\d+ biens?$/.test(nbListe)
+      && await ligne.locator(".puce-relance svg").count() === 1);
+    cas("liste : Clients et Partenaires sans nombre, pas de « Trier » sur ordinateur", await page.evaluate(() => [...document.querySelectorAll(".carnets button")].every((b) => !/\d/.test(b.textContent)))
+      && !(await page.locator(".contacts-trier").isVisible()) && await page.locator(".contacts-barre .deroulant").isVisible());
+    await page.evaluate((id) => A["c-ouvrir"](id), id);
+    await page.locator(".cp-joindre").waitFor();
+    cas("client : Appeler, Écrire sur WhatsApp (le logo plein) et Modifier à droite du nom", await page.getAttribute('.cp-actions a:has-text("Appeler")', "href") === "tel:+41794120833"
+      && await page.getAttribute('.cp-actions a:has-text("Écrire sur WhatsApp")', "href") === "https://wa.me/41794120833"
+      && await page.getAttribute('.cp-actions a:has-text("Écrire sur WhatsApp") svg', "fill") === "currentColor"
+      && (await page.textContent(".cp-actions .btn:last-child")).trim() === "Modifier");
+    const joindre = (await page.textContent(".cp-joindre")).replace(/\u00a0/g, " ");
+    cas("client : téléphone, e-mail, « Envoyé par » et la relance due en orange sous le nom", /\+41 79 412 08 33/.test(joindre) && /claire@exemple\.ch/.test(joindre)
+      && /Envoyé par Agence du Léman/.test(joindre) && /Relance le /.test(joindre) && await page.locator(".cp-joindre .cp-relancer").count() === 1
+      && await page.getAttribute('.cp-joindre a[href^="mailto:"]', "href") === "mailto:claire@exemple.ch");
+    cas("client : sa recherche, un critère par ligne avec son icône", (await page.locator(".cp-crit li").allTextContents()).join("|").replace(/\u00a0/g, " ") === "Villa, achat|Cologny|jusqu’à 9,5 M CHF|5 chambres|1 salle de bains|Indispensable : vue lac"
+      && await page.locator(".cp-crit li svg").count() === 6);
+    const bien = page.locator(".cp-biens .cp-bien").first();
+    cas("client : le bien envoyé en tête, sa photo, « Envoyé le » et le retour du client ; autant de biens que sur la ligne", nbListe.startsWith((await page.locator(".cp-biens .cp-bien").count()) + " ")
+      && /Envoyé le /.test(await bien.textContent()) && (await bien.locator("q").textContent()) === "Trop proche de la route" && await bien.locator(".liste-photo").count() === 1);
+    cas("client : les notes à droite, Supprimer en petit lien tout en bas, ni « · » ni tiret long", await page.evaluate(() => {
+      const n = document.querySelector(".cp-notes").getBoundingClientRect(), r = document.querySelector(".cp-recherche").getBoundingClientRect(), s = document.querySelector(".cp-supprimer");
+      return n.left > r.right && s === document.querySelector(".cp-cols").lastElementChild && !/[·—]/.test(document.querySelector("#vue").textContent);
+    }));
+    await page.click('[data-a="c-retour"]');
+    // Claire Essai, à relancer, ferait passer la liste sur « À relancer » : elle s'en va.
+    await page.evaluate((x) => fetch("/api/gestion/clients/recherches/" + x, { method: "DELETE", credentials: "same-origin" }).then(() => { RECHERCHES.splice(RECHERCHES.findIndex((r) => r.id === x), 1); S.contacts.filtre = ""; rendre(); }), id);
+  }
 
   console.log("Brouillons, tri, délai flexible, piscine (09.12.2026)");
   await page.click('[data-a="recherche-form"]');
@@ -1031,10 +1072,10 @@ try {
   await page.fill("#r-delai-avant", "2027-06-01");
   await page.click('[data-k="piscine"][data-v="piscinable"]');
   await page.click('[data-a="recherche-ok"]');
-  await page.locator(".contact-faits").waitFor();
+  await page.locator(".cp-crit").waitFor();
   cas("enregistré, le brouillon s'efface", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
-  const tout = await page.textContent(".contact-tout");
-  cas("la fiche montre « Flexible, avant le 1er juin 2027 » et la piscine", /Flexible, avant le 1er\u00a0juin\u00a02027/.test(tout) && /Piscinable/.test(tout));
+  const tout = await page.textContent(".cp-crit");
+  cas("la fiche montre « Délai flexible, avant le 1er juin 2027 » et la piscine", /Délai flexible, avant le 1er\u00a0juin\u00a02027/.test(tout) && /Piscinable/.test(tout));
   await page.click('[data-a="c-retour"]');
   await page.locator(".contact").first().waitFor();
   cas("les contacts : le dernier ajouté d'abord", (await page.inputValue("#contacts-tri")) === "recent" && /Zoé Zurcher/.test(await page.textContent(".contact .rech-nom")));
@@ -1192,7 +1233,7 @@ try {
   await page.waitForFunction((id) => fetch("/api/gestion/notes?client=" + id).then((r) => r.json()).then((j) => j.notes.length === 2), morel.id, { timeout: 5000 }).catch(() => {});
   surServeur = await notesDuClient(morel.id);
   cas("client : quitter le champ crée aussi la note", surServeur.length === 2);
-  cas("client : « Voir les 2 notes dans Notes → »", (await page.textContent("#nf-panneau .nf-voir")) === "Voir les 2 notes dans Notes →"
+  cas("client : « Voir les 2 notes dans Notes → »", (await page.textContent("#nf-panneau .nf-voir")) === (await page.evaluate(() => allume("apparence")) ? "Voir les 2 notes dans Notes" : "Voir les 2 notes dans Notes →")
     && (await page.textContent("#nf-panneau .nf-nb")) === "2");
   // Un échec du serveur : le message, et le texte revient dans le champ.
   await page.route("**/api/gestion/notes", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Le serveur ne répond pas." }) }) : r.continue()));
@@ -1304,7 +1345,7 @@ try {
   await page.waitForFunction((nb) => document.querySelector("#nf-panneau .nf-nb")?.textContent === String(nb + 1), nbAvantNotes, { timeout: 2500 }).catch(() => {});
   cas("client : de retour de Notes, la note créée là-bas compte et paraît dans l'encart", (await page.textContent("#nf-panneau .nf-nb")) === String(nbAvantNotes + 1)
     && (await page.textContent("#nf-cartes")).includes("Créée dans Notes filtré"));
-  cas("client : les notes ne reviennent pas sous « Tout voir »", !(await page.textContent(".contact-tout")).includes("De la part de"));
+  cas("client : les notes ne reviennent pas dans sa recherche", !(await page.textContent("#vue .cp-cols")).replace(await page.textContent("#nf-panneau"), "").includes("De la part de"));
   await page.click('[data-a="c-retour"]');
 
   console.log("Les notes d'un bien : le panneau Notes de la fiche (étape 2)");
@@ -1451,6 +1492,8 @@ try {
   await page.evaluate(() => A.aller("recherches"));
   console.log("Les réglages et les paramètres d'Alix");
   await page.click('.rail-liens [data-a="reglages"]');
+  // Réglages en plis depuis la V2.15.0 : Marbella et Dubaï s'ouvrent d'abord.
+  for (const k of ["marbella", "dubai"]) if (await page.locator(`#voile [data-a="r-pli"][data-v="${k}"]`).count()) await page.click(`#voile [data-a="r-pli"][data-v="${k}"]`);
   await page.click('#voile [data-a="porte"][data-k="marbella"][data-v="ferme"]');
   await toast("demande maintenant un mot de passe");
   cas("le site de Marbella se ferme sous mot de passe", lireR2("acces/mots-de-passe.json"));
@@ -1597,6 +1640,7 @@ try {
   cas("le refus de révoquer le dernier accès permanent arrive confirmation fermée", await page.locator('#voile [data-a="acces-revoquer-ok"]').count() === 0);
   // Réglages : « Coupé », et le geste qui le rétablit (un mot de passe neuf).
   await page.click('.rail-liens [data-a="reglages"]');
+  await page.click('#voile [data-a="r-pli"][data-v="marbella"]');
   cas("Réglages : « Coupé » pour Marbella, avec « Générer »", /Coupé/.test(await page.textContent("#voile")) && await page.locator('#voile [data-a="generer"][data-v="marbella"]').count() === 1);
   await page.click('#voile [data-a="generer"][data-v="marbella"]');
   await toast("Nouveau mot de passe enregistré");
@@ -2536,7 +2580,7 @@ try {
       // La fiche du client dans Contacts : dernier contact au jour.
       await page5.evaluate((id) => A["voir-recherche"](id), rech.id);
       const date = await page5.evaluate((j) => dateLongue(j), jourGeneve);
-      const fiche = await page5.waitForFunction((x) => (document.querySelector("#vue .contact-corps")?.textContent || "").replace(/\u00a0/g, " ").includes("Dernier contact" + x.replace(/\u00a0/g, " ")), date, { timeout: 5000 }).then(() => true, () => false);
+      const fiche = await page5.waitForFunction((x) => (document.querySelector("#vue .cp-joindre")?.textContent || "").replace(/\u00a0/g, " ").includes("Dernier contact le " + x.replace(/\u00a0/g, " ")), date, { timeout: 5000 }).then(() => true, () => false);
       cas(`${taille} : la fiche du client dans Contacts montre la date du jour comme dernier contact`, fiche);
       await page5.evaluate(() => A.aller("portefeuille"));
 
