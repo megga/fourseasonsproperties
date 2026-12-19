@@ -9,6 +9,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const { alixRoute, relevantDAlix, TEXTE_MAX, SIGNATURE_S } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "alix.mjs")));
+const { piecesRoute } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "alix-pieces.mjs")));
+const { fauxD1, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 let ok = 0, ko = 0;
 function cas(nom, vrai) { if (vrai) { ok++; console.log("  ok   " + nom); } else { ko++; console.log("  ÉCHEC " + nom); } }
@@ -108,8 +110,9 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
   cas("…un demi-caractère isolé part en U+FFFD, l'empreinte signée est celle du texte envoyé",
     p2.appels[0].corps.texte === "a\uFFFDb" && compteVerifie(p2.appels[0]) === "gregory-lyonnet");
   cas("…avec la clé du site", a.auth === `Bearer ${CLE}`);
-  cas("…la réponse rendue : {reponse, id, quand, cartes, actions}, sans carte ni action ici", r.status === 200 && j.reponse === "Douze biens à Cologny." && j.id === "m42" && j.quand === 1797580800
-    && Object.keys(j).sort().join() === "actions,cartes,id,quand,reponse" && j.cartes.length === 0 && j.actions.length === 0);
+  cas("…la réponse rendue : {reponse, id, quand, cartes, actions, pieces, messages}, sans carte, action, pièce ni message ici", r.status === 200 && j.reponse === "Douze biens à Cologny." && j.id === "m42" && j.quand === 1797580800
+    && Object.keys(j).sort().join() === "actions,cartes,id,messages,pieces,quand,reponse" && j.cartes.length === 0 && j.actions.length === 0
+    && j.pieces.length === 0 && j.messages.length === 0);
   cas("clé jamais redirigée : redirect manual, sans délai plus court que la porte", a.redirect === "manual" && a.signal === undefined);
   cas("no-store", r.headers.get("cache-control") === "no-store");
 }
@@ -232,6 +235,310 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
 }
 
 cas("une autre méthode : 404", (await alixRoute(new Request("https://g/api/gestion/alix/conversation", { method: "DELETE" }), ENV, ROUTE, ADMIN, porte())).status === 404);
+
+// ── Lot 4, tâche 4 : le tour relu, ses pièces, l'arrêt ─────────
+//
+// Une base et un seau d'essai ; une fausse porte qui sert les routes du tour. Comptes d'essai seulement.
+
+console.log("\nLe tour relu et ses pièces (lot 4)");
+const db = await fauxD1();
+const R2 = fauxR2();
+const ENV4 = { ...ENV, RECHERCHES: db, PHOTOS: R2 };
+const JULIEN = { courtier: "julien-essai", role: "admin" };
+const ROUTE_TOUR = "/alix/conversation/tour";
+const ROUTE_ARRETER = "/alix/conversation/arreter";
+const GREG = { courtier: "gregory-lyonnet", role: "admin" };
+const enc = (t) => new TextEncoder().encode(t);
+const PDF = enc("%PDF-1.7\n%fiche d'essai\n" + "x".repeat(200));
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, ...new Array(200).fill(7)]);
+const HTML = enc("<!doctype html><script>alert(1)</script>" + " ".repeat(60));
+const SECRET = "Mot de passe : essai-secret-42";
+
+/** La signature du compte, vérifiée pour une route du socle et l'empreinte donnée (texte d'un POST, corps brut, ou ""). */
+function signeePour(a, chemin, empreinteDe) {
+  const m = /^v2:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
+  if (!m) return null;
+  const empreinte = empreinteDe === "" ? "" : createHash("sha256").update(empreinteDe, "utf8").digest("hex");
+  const attendu = createHmac("sha256", CLE_PANNEAU).update(`v2\n${m[1]}\n${m[2]}\n${a.methode}\n${chemin}\n${empreinte}`, "utf8").digest("hex");
+  return attendu === m[3] ? m[1] : null;
+}
+
+/** La fausse porte du lot 4 : l'état de chaque tour réglable, les pièces servies par numéro. */
+function porte4() {
+  const etat = { conversation: null, tours: new Map(), pieces: new Map(), historique: [], arrete: true };
+  const appels = [];
+  const f = async (url, o = {}) => {
+    const u = new URL(String(url));
+    const a = { url: String(url), chemin: u.pathname, methode: o.method || "GET", auth: o.headers?.authorization, compte: o.headers?.["x-gestion-compte"],
+      brut: o.body ?? null, corps: o.body ? JSON.parse(o.body) : null, redirect: o.redirect };
+    appels.push(a);
+    const rendre = (statut, corps) => new Response(JSON.stringify(corps), { status: statut });
+    if (a.chemin.endsWith("/conversation") && a.methode === "POST") return rendre(...etat.conversation(a));
+    if (a.chemin.endsWith("/conversation") && a.methode === "GET") return rendre(200, { messages: etat.historique, suite: null });
+    if (a.chemin.endsWith("/conversation/tour")) {
+      const t = etat.tours.get(u.searchParams.get("tour"));
+      return t ? rendre(...t) : rendre(404, { erreur: "tour inconnu" });
+    }
+    if (a.chemin.endsWith("/conversation/piece")) {
+      const octets = etat.pieces.get(`${u.searchParams.get("tour")}:${u.searchParams.get("n")}`);
+      return octets ? new Response(octets, { headers: { "content-type": "application/octet-stream" } }) : rendre(404, { erreur: "pièce inconnue" });
+    }
+    if (a.chemin.endsWith("/conversation/arreter")) return rendre(200, { arrete: etat.arrete });
+    return rendre(404, {});
+  };
+  f.etat = etat;
+  f.appels = appels;
+  return f;
+}
+const poste4 = (corps) => new Request("https://gestion.essai.test/api/gestion/alix/conversation", { method: "POST", body: JSON.stringify(corps) });
+const relis = (tour) => new Request(`https://gestion.essai.test/api/gestion/alix/conversation/tour?tour=${tour}`);
+const arrete = (corps) => new Request("https://gestion.essai.test/api/gestion/alix/conversation/arreter", { method: "POST", body: typeof corps === "string" ? corps : JSON.stringify(corps) });
+const lu = async (r) => ({ status: r.status, json: await r.json().catch(() => null) });
+const clesPieces = (compte) => [...R2.objets.keys()].filter((k) => k.startsWith(`alix/pieces/${compte}/`)).sort();
+const lignes = () => { try { return db.sqlite.prepare("SELECT * FROM alix_pieces ORDER BY rowid").all(); } catch { return []; } };
+const egal = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+async function deposer(octets, nom, session = JULIEN) {
+  const r = await piecesRoute(new Request(`https://gestion.essai.test/api/gestion/alix/pieces?nom=${encodeURIComponent(nom)}`, { method: "POST", body: octets }), ENV4, "/alix/pieces", session);
+  return (await r.json()).piece;
+}
+
+// rapide
+{
+  const p = porte4();
+  p.etat.conversation = () => [200, { reponse: "Douze biens.", id: "m100", quand: 1797580800, cartes: [], pieces: [], messages: [] }];
+  const r = await lu(await alixRoute(poste4({ texte: "Combien ?" }), ENV4, ROUTE, JULIEN, p));
+  cas("rapide : fini en 20 s, 200 {reponse, id, quand, cartes, actions, pieces, messages}", r.status === 200 && r.json.reponse === "Douze biens."
+    && Object.keys(r.json).sort().join() === "actions,cartes,id,messages,pieces,quand,reponse" && r.json.pieces.length === 0 && r.json.messages.length === 0,
+    JSON.stringify(r.json));
+  cas("…aucune pièce lue au socle", p.appels.length === 1);
+}
+
+// long_puis_relu
+let LONG = null;
+{
+  const p = porte4();
+  p.etat.conversation = (a) => [202, { en_cours: true }];
+  const r = await lu(await alixRoute(poste4({ texte: "Fais une fiche de ce bien." }), ENV4, ROUTE, JULIEN, p));
+  const tour = p.appels[0].corps.tour;
+  LONG = tour;
+  cas("long_puis_relu : 202 {en_cours: true, tour}, le tour envoyé au socle", r.status === 202 && r.json.en_cours === true && r.json.tour === tour
+    && /^[0-9a-f]{32}$/.test(tour) && Object.keys(r.json).sort().join() === "en_cours,tour", JSON.stringify(r.json));
+  p.etat.tours.set(tour, [200, { en_cours: true, etapes: [{ code: "photos", n: 2 }, { code: "texte", n: 0 }, { code: "secret", n: 1 }, { code: "page", n: "x" }] }]);
+  const encours = await lu(await alixRoute(relis(tour), ENV4, ROUTE_TOUR, JULIEN, p));
+  const a = p.appels.at(-1);
+  cas("…relu en cours : {en_cours, etapes}, codes connus seulement", encours.status === 200 && encours.json.en_cours === true
+    && JSON.stringify(encours.json.etapes) === JSON.stringify([{ code: "photos", n: 2 }, { code: "texte", n: 0 }, { code: "page", n: 0 }]), JSON.stringify(encours.json));
+  cas("…GET …/conversation/tour?tour=, clé du site, compte signé sur /site/conversation/tour sans empreinte",
+    a.url === `${PORTE}/tour?tour=${tour}` && a.methode === "GET" && a.auth === `Bearer ${CLE}` && a.redirect === "manual"
+    && signeePour(a, "/site/conversation/tour", "") === "julien-essai", a.url);
+
+  p.etat.tours.set(tour, [200, {
+    reponse: "La voici.", id: "m200", quand: 1797580900, cartes: [], messages: ["Le mot de passe du bien :", SECRET],
+    pieces: [
+      { n: 1, genre: "document", nom: "Fiche essai.pdf", type: "application/pdf", taille: PDF.length, legende: "Fiche du bien d'essai" },
+      { n: 2, genre: "image", nom: "Photo 1.jpg", type: "image/jpeg", taille: JPEG.length, legende: null },
+      { n: 3, genre: "lien", nom: "Visite", type: "text/uri-list", taille: 0, legende: null, lien: "https://videos.essai.test/v1" },
+      { n: 4, genre: "document", nom: "Pas un PDF.pdf", type: "application/pdf", taille: HTML.length, legende: null },
+      { n: 5, genre: "image", nom: "Absente.jpg", type: "image/jpeg", taille: 10, legende: null },
+    ],
+  }]);
+  p.etat.pieces.set(`${tour}:1`, PDF);
+  p.etat.pieces.set(`${tour}:2`, JPEG);
+  p.etat.pieces.set(`${tour}:4`, HTML);
+  const erreurs = [];
+  const errConsole = console.error;
+  console.error = (...x) => erreurs.push(x.join(" "));
+  const fini = await lu(await alixRoute(relis(tour), ENV4, ROUTE_TOUR, JULIEN, p));
+  console.error = errConsole;
+  const pieces = fini.json?.pieces || [];
+  cas("…puis fini : la réponse, ses messages tels quels", fini.status === 200 && fini.json.reponse === "La voici." && fini.json.id === "m200"
+    && JSON.stringify(fini.json.messages) === JSON.stringify(["Le mot de passe du bien :", SECRET])
+    && Object.keys(fini.json).sort().join() === "actions,cartes,id,messages,pieces,quand,reponse", JSON.stringify(fini.json));
+  cas("…trois pièces rangées (PDF, photo, lien), origine alix ; celle aux octets d'un autre type et l'absente retirées",
+    pieces.map((x) => `${x.genre}:${x.nom}:${x.origine}`).join() === "document:Fiche essai.pdf:alix,image:Photo 1.jpg:alix,lien:Visite:alix"
+    && pieces[0].legende === "Fiche du bien d'essai" && pieces[2].lien === "https://videos.essai.test/v1", JSON.stringify(pieces));
+  cas("…les refus notés en console.error", erreurs.filter((e) => /pièce d'Alix non rangée/.test(e)).length === 2, erreurs.join(" | "));
+  const cles = clesPieces("julien-essai");
+  cas("…R2 sous alix/pieces/<courtier>/<id>.<ext>, mêmes octets ; le lien jamais dans R2", cles.length === 2
+    && egal(R2.objets.get(`alix/pieces/julien-essai/${pieces[0].id}.pdf`)?.octets ?? [], PDF)
+    && egal(R2.objets.get(`alix/pieces/julien-essai/${pieces[1].id}.jpg`)?.octets ?? [], JPEG), cles.join());
+  const ds = lignes().filter((l) => l.origine === "alix");
+  cas("…D1 : trois lignes rattachées à la réponse m200", ds.length === 3 && ds.every((l) => l.message === "m200" && l.compte === "julien-essai"), JSON.stringify(ds));
+  const lectures = p.appels.filter((x) => x.chemin.endsWith("/conversation/piece"));
+  cas("…pièces lues par GET …/conversation/piece?tour=&n=, signées sur /site/conversation/piece",
+    lectures.length === 4 && lectures.every((x) => signeePour(x, "/site/conversation/piece", "") === "julien-essai" && x.url.includes(`tour=${tour}`)), lectures.map((x) => x.url).join());
+  const avant = p.appels.length;
+  const encore = await lu(await alixRoute(relis(tour), ENV4, ROUTE_TOUR, JULIEN, p));
+  cas("…une seconde relecture : la même réponse, les pièces relues dans D1, rien de rangé ni de relu en plus",
+    encore.status === 200 && JSON.stringify(encore.json) === JSON.stringify(fini.json) && clesPieces("julien-essai").length === 2
+    && lignes().filter((l) => l.origine === "alix").length === 3 && p.appels.length === avant + 1, JSON.stringify(encore.json?.pieces));
+  p.etat.tours.delete(tour);
+  const oublie = await lu(await alixRoute(relis(tour), ENV4, ROUTE_TOUR, JULIEN, p));
+  cas("…oublié au socle (10 minutes) : 404", oublie.status === 404 && oublie.json.erreur === "Introuvable.");
+  p.etat.tours.set(tour, [503, { erreur: "l'agent n'a pas pu répondre", reponse: "Je reviens vers vous." }]);
+  const echec = await lu(await alixRoute(relis(tour), ENV4, ROUTE_TOUR, JULIEN, p));
+  cas("…fini en échec (503) : 502 comme le POST", echec.status === 502 && echec.json.reessayer === true);
+}
+
+// pieces_deposees_envoyees
+{
+  const doc = await deposer(PDF, "Plaquette essai.pdf");
+  const photo = await deposer(JPEG, "Salon essai.jpg");
+  const deGreg = await deposer(PDF, "De Greg.pdf", GREG);
+  const p = porte4();
+  p.etat.conversation = () => [200, { reponse: "Le PDF parle d'une villa.", id: "m300", quand: 1797581000, cartes: [], pieces: [], messages: [] }];
+  const r = await lu(await alixRoute(poste4({ texte: "Que dit ce PDF ?", pieces: [doc.id, photo.id] }), ENV4, ROUTE, JULIEN, p));
+  const a = p.appels[0];
+  cas("pieces_deposees_envoyees : le corps au socle {texte, tour, pieces: [{cle, nom, type}]}", Object.keys(a.corps).sort().join() === "pieces,texte,tour"
+    && JSON.stringify(a.corps.pieces) === JSON.stringify([{ cle: doc.id, nom: "Plaquette essai.pdf", type: "application/pdf" }, { cle: photo.id, nom: "Salon essai.jpg", type: "image/jpeg" }]),
+    JSON.stringify(a.corps));
+  cas("…la signature porte toujours sur le texte seul", signeePour(a, "/site/conversation", "Que dit ce PDF ?") === "julien-essai");
+  cas("…rendus avec la réponse, origine depot, rattachés à m300 dans D1", r.status === 200
+    && r.json.pieces.map((x) => `${x.id}:${x.origine}`).join() === `${doc.id}:depot,${photo.id}:depot`
+    && lignes().filter((l) => l.origine === "depot" && l.message === "m300").length === 2, JSON.stringify(r.json?.pieces));
+  const refus = [
+    await alixRoute(poste4({ texte: "x", pieces: [deGreg.id] }), ENV4, ROUTE, JULIEN, p),
+    await alixRoute(poste4({ texte: "x", pieces: ["p" + "0".repeat(24)] }), ENV4, ROUTE, JULIEN, p),
+    await alixRoute(poste4({ texte: "x", pieces: [doc.id, doc.id] }), ENV4, ROUTE, JULIEN, p),
+    await alixRoute(poste4({ texte: "x", pieces: [doc.id, photo.id, doc.id + "0", "a", "b"] }), ENV4, ROUTE, JULIEN, p),
+    await alixRoute(poste4({ texte: "x", pieces: "p0" }), ENV4, ROUTE, JULIEN, p),
+    await alixRoute(poste4({ texte: "x", pieces: [3] }), ENV4, ROUTE, JULIEN, p),
+  ];
+  cas("…un dépôt d'un autre compte, inconnu, en double, cinq, hors forme : 400, aucun appel",
+    refus.every((x) => x.status === 400) && p.appels.length === 1, refus.map((x) => x.status).join());
+  const lie = db.sqlite.prepare("SELECT message FROM alix_pieces WHERE id = ?").get(deGreg.id);
+  cas("…le dépôt de l'autre compte reste sans message", lie.message === null);
+  // Un tour long avec dépôts : rattachés à la réponse lue à la relecture.
+  const depot3 = await deposer(JPEG, "Cuisine essai.jpg");
+  p.etat.conversation = () => [202, { en_cours: true }];
+  const long = await lu(await alixRoute(poste4({ texte: "Fais une fiche.", pieces: [depot3.id] }), ENV4, ROUTE, JULIEN, p));
+  p.etat.tours.set(long.json.tour, [200, { reponse: "La voici.", id: "m301", quand: 1797581100, cartes: [], pieces: [], messages: [] }]);
+  const relu = await lu(await alixRoute(relis(long.json.tour), ENV4, ROUTE_TOUR, JULIEN, p));
+  cas("…tour long : les dépôts rattachés à la réponse relue", relu.status === 200 && relu.json.pieces.map((x) => x.id).join() === depot3.id
+    && db.sqlite.prepare("SELECT message FROM alix_pieces WHERE id = ?").get(depot3.id).message === "m301", JSON.stringify(relu.json));
+}
+
+// tour_d_un_autre_404
+{
+  const p = porte4();
+  p.etat.tours.set(LONG, [200, { en_cours: true, etapes: [] }]);
+  const greg = await alixRoute(relis(LONG), ENV4, ROUTE_TOUR, GREG, p);
+  const inconnu = await alixRoute(relis("f".repeat(32)), ENV4, ROUTE_TOUR, JULIEN, p);
+  const horsForme = await alixRoute(relis("x"), ENV4, ROUTE_TOUR, JULIEN, p);
+  const arretGreg = await alixRoute(arrete({ tour: LONG }), ENV4, ROUTE_ARRETER, GREG, p);
+  cas("tour_d_un_autre_404 : relu ou arrêté par un autre compte, inconnu, hors forme : 404, aucun appel au socle",
+    [greg, inconnu, horsForme, arretGreg].every((x) => x.status === 404) && p.appels.length === 0, [greg, inconnu, horsForme, arretGreg].map((x) => x.status).join());
+  const sansBase = await alixRoute(relis(LONG), ENV, ROUTE_TOUR, JULIEN, p);
+  const parAlix = await alixRoute(relis(LONG), ENV4, ROUTE_TOUR, { ...JULIEN, via: "alix" }, p);
+  const methode = await alixRoute(new Request(`https://g/api/gestion/alix/conversation/tour?tour=${LONG}`, { method: "POST", body: "{}" }), ENV4, ROUTE_TOUR, JULIEN, p);
+  cas("…sans base : 404 ; Alix : 403 ; POST sur la relecture : 404", sansBase.status === 404 && parAlix.status === 403 && methode.status === 404 && p.appels.length === 0);
+}
+
+// arreter
+{
+  const p = porte4();
+  const r = await lu(await alixRoute(arrete({ tour: LONG, autre: 1 }), ENV4, ROUTE_ARRETER, JULIEN, p));
+  const a = p.appels[0];
+  cas("arreter : {arrete: true}, POST …/conversation/arreter {tour}, signé sur le corps brut envoyé", r.status === 200 && r.json.arrete === true
+    && Object.keys(r.json).join() === "arrete" && a?.url === `${PORTE}/arreter` && a.methode === "POST" && a.brut === JSON.stringify({ tour: LONG })
+    && signeePour(a, "/site/conversation/arreter", a.brut) === "julien-essai", JSON.stringify(a));
+  p.etat.arrete = false;
+  const deja = await lu(await alixRoute(arrete({ tour: LONG }), ENV4, ROUTE_ARRETER, JULIEN, p));
+  cas("…un tour déjà fini : {arrete: false}", deja.status === 200 && deja.json.arrete === false);
+  const casse = await alixRoute(arrete("{cassé"), ENV4, ROUTE_ARRETER, JULIEN, p);
+  const get = await alixRoute(new Request("https://g/api/gestion/alix/conversation/arreter"), ENV4, ROUTE_ARRETER, JULIEN, p);
+  cas("…corps illisible : 400 ; GET : 404 ; sans appel", casse.status === 400 && get.status === 404 && p.appels.length === 2);
+}
+
+// historique_avec_pieces
+{
+  const p = porte4();
+  p.etat.historique = [
+    { id: "m199", de: "greg", texte: "Fais une fiche de ce bien.", quand: 1797580890 },
+    { id: "m200", de: "alix", texte: "La voici.", quand: 1797580900 },
+    { id: "m201", de: "alix", texte: "Autre chose ?", quand: 1797580910 },
+  ];
+  const r = await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, p));
+  const m200 = r.json.messages.find((m) => m.id === "m200");
+  cas("historique_avec_pieces : la réponse porte ses pièces, les autres messages sans champ pieces",
+    m200?.pieces?.map((x) => x.genre).join() === "document,image,lien" && r.json.messages.filter((m) => "pieces" in m).length === 1, JSON.stringify(r.json));
+  const greg = await lu(await alixRoute(lit(), ENV4, ROUTE, GREG, p));
+  cas("…un autre compte ne voit pas ces pièces", greg.json.messages.every((m) => !("pieces" in m)));
+}
+
+// tour_perdu_repris : le navigateur a cessé de relire (502 passager, page rechargée, onglet fermé) ; au chargement du
+// fil, la gestion finit elle-même les tours de ce compte encore sans fin rendue, ouverts depuis moins de 10 minutes.
+{
+  const p = porte4();
+  p.etat.conversation = () => [202, { en_cours: true }];
+  const ouvert = await lu(await alixRoute(poste4({ texte: "Fais une fiche de la villa d'essai." }), ENV4, ROUTE, JULIEN, p));
+  const tour = ouvert.json.tour;
+  const ligneTour = (t) => db.sqlite.prepare("SELECT * FROM alix_tours_pieces WHERE tour = ?").get(t);
+  cas("tour_note : un tour sans dépôt est noté lui aussi, sans fin rendue", ouvert.status === 202 && ligneTour(tour)?.rendu === null
+    && ligneTour(tour)?.compte === "julien-essai" && ligneTour(tour)?.depots === "[]", JSON.stringify(ligneTour(tour)));
+
+  // Encore en cours au socle : rien de rangé, la fin reste à prendre.
+  p.etat.tours.set(tour, [200, { en_cours: true, etapes: [{ code: "texte", n: 0 }] }]);
+  p.etat.historique = [{ id: "m399", de: "greg", texte: "Fais une fiche de la villa d'essai.", quand: 1797590000 }];
+  const avant = p.appels.length;
+  const r1 = await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, p));
+  const lus1 = p.appels.slice(avant);
+  cas("…en cours au socle : le fil se charge, le tour est relu une fois, rien n'est pris", r1.status === 200
+    && lus1.filter((a) => a.chemin.endsWith("/conversation/tour") && a.url.includes(tour)).length === 1 && ligneTour(tour).rendu === null,
+    lus1.map((a) => a.url).join());
+
+  // Fini au socle, jamais relu par le panneau : la fiche est rangée au chargement du fil, sous sa réponse.
+  p.etat.tours.set(tour, [200, { reponse: "La voici.", id: "m400", quand: 1797590100, cartes: [], messages: [],
+    pieces: [{ n: 1, genre: "document", nom: "Fiche perdue.pdf", type: "application/pdf", taille: PDF.length, legende: "Villa d'essai" }] }]);
+  p.etat.pieces.set(`${tour}:1`, PDF);
+  p.etat.historique.push({ id: "m400", de: "alix", texte: "La voici.", quand: 1797590100 });
+  const avant2 = p.appels.length;
+  const r2 = await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, p));
+  const lus2 = p.appels.slice(avant2);
+  const m400 = r2.json?.messages?.find((m) => m.id === "m400");
+  const iTour = lus2.findIndex((a) => a.chemin.endsWith("/conversation/tour")), iFil = lus2.findIndex((a) => a.chemin.endsWith("/conversation") && a.methode === "GET");
+  cas("tour_perdu_repris : fini au socle, la fiche rangée au chargement du fil et rendue sous sa réponse", r2.status === 200
+    && m400?.pieces?.map((x) => `${x.genre}:${x.nom}`).join() === "document:Fiche perdue.pdf" && ligneTour(tour).rendu !== null
+    && clesPieces("julien-essai").some((k) => k.endsWith(`${m400.pieces[0].id}.pdf`)), JSON.stringify(r2.json));
+  cas("…le tour relu au socle avant le fil, signé ; la pièce lue par …/conversation/piece", iTour >= 0 && iFil > iTour
+    && signeePour(lus2[iTour], "/site/conversation/tour", "") === "julien-essai" && lus2.some((a) => a.chemin.endsWith("/conversation/piece")), lus2.map((a) => a.url).join());
+  const avant3 = p.appels.length;
+  await alixRoute(lit(), ENV4, ROUTE, JULIEN, p);
+  cas("…un second chargement ne relit plus ce tour", !p.appels.slice(avant3).some((a) => a.chemin.endsWith("/conversation/tour")));
+  // Le panneau qui relit ensuite : la même réponse, rien de rangé deux fois.
+  const relu = await lu(await alixRoute(relis(tour), ENV4, ROUTE_TOUR, JULIEN, p));
+  cas("…relu ensuite par le panneau : la même fiche, rangée une seule fois", relu.status === 200 && relu.json.pieces.length === 1
+    && lignes().filter((l) => l.nom === "Fiche perdue.pdf").length === 1, JSON.stringify(relu.json?.pieces));
+
+  // Ni un tour de plus de 10 minutes, ni celui d'un autre compte, ni une page plus ancienne (?avant=).
+  const vieux = "a".repeat(32), autre = "b".repeat(32), recent = "c".repeat(32), oublie = "d".repeat(32);
+  const ins = db.sqlite.prepare("INSERT INTO alix_tours_pieces (tour, compte, depots, rendu, quand) VALUES (?, ?, '[]', NULL, ?)");
+  ins.run(vieux, "julien-essai", Date.now() - 11 * 60000);
+  ins.run(autre, "gregory-lyonnet", Date.now() - 60000);
+  ins.run(recent, "julien-essai", Date.now() - 30000);
+  ins.run(oublie, "julien-essai", Date.now() - 3 * 60000);
+  const avant4 = p.appels.length;
+  const r4 = await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, p));
+  const relus4 = p.appels.slice(avant4).filter((a) => a.chemin.endsWith("/conversation/tour")).map((a) => new URL(a.url).searchParams.get("tour")).sort();
+  cas("…ni un tour de plus de 10 minutes, ni celui d'un autre compte", r4.status === 200 && JSON.stringify(relus4) === JSON.stringify([recent, oublie].sort()), relus4.join());
+  cas("…inconnu au socle depuis plus de 2 minutes : sa fin est close ; depuis 30 s (le POST peut l'ouvrir encore) : gardée",
+    ligneTour(oublie).rendu !== null && ligneTour(recent).rendu === null);
+  const avant5 = p.appels.length;
+  await alixRoute(lit("?avant=1797590000"), ENV4, ROUTE, JULIEN, p);
+  cas("…une page plus ancienne (?avant=) ne relit aucun tour", !p.appels.slice(avant5).some((a) => a.chemin.endsWith("/conversation/tour")));
+  // Le socle injoignable pendant la reprise : le fil se charge quand même.
+  const panne = async (url, o = {}) => (new URL(String(url)).pathname.endsWith("/conversation/tour") ? Promise.reject(new TypeError("réseau (essai)")) : p(url, o));
+  const r6 = await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, panne));
+  cas("…socle injoignable pendant la reprise : le fil se charge quand même", r6.status === 200 && Array.isArray(r6.json.messages) && ligneTour(recent).rendu === null);
+}
+
+// messages_jamais_ranges
+{
+  const tables = db.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name);
+  const dansD1 = tables.some((t) => JSON.stringify(db.sqlite.prepare(`SELECT * FROM "${t}"`).all()).includes("essai-secret-42"));
+  const dansR2 = [...R2.objets.values()].some((o) => new TextDecoder().decode(o.octets).includes("essai-secret-42"));
+  cas("messages_jamais_ranges : le mot de passe rendu au panneau n'est ni dans D1 ni dans R2", !dansD1 && !dansR2 && tables.includes("alix_pieces"), tables.join());
+}
 
 console.log(`\n${ok} réussis, ${ko} échoués`);
 if (ko) process.exit(1);

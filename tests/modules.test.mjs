@@ -47,7 +47,8 @@ const ROUTES = {
   "fiche-pdf": ["/fiches", "/annonces/villa-x/fiche", "/annonces/villa-x/fiche/apercu", "/annonces/villa-x/fiche/traduire",
     "/annonces/villa-x/fiche/remettre", "/annonces/villa-x/pdf"],
   alix: ["/alix/journal", "/alix/reglages", "/resume", "/vitrine", "/vitrine/correspondances"],
-  "alix-panneau": ["/alix/conversation", "/alix/actions", "/alix/actions/a1/annuler", "/alix/a-traiter", "/alix/a-traiter/t1"],
+  "alix-panneau": ["/alix/conversation", "/alix/actions", "/alix/actions/a1/annuler", "/alix/a-traiter", "/alix/a-traiter/t1", "/alix/pieces",
+    "/alix/pieces/p0123456789abcdef01234567", "/alix/conversation/tour", "/alix/conversation/arreter"],
 };
 const routesDeLApi = () => Object.values(ROUTES).flat();
 const proprietaires = (r) => [...(SOCLE.routes.some((x) => x.test(r)) ? ["socle"] : []), ...Object.keys(MODULES).filter((m) => MODULES[m].routes.some((x) => x.test(r)))];

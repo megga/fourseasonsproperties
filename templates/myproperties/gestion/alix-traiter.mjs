@@ -26,6 +26,25 @@
 //                             terminee (fermée).
 //   rappel    p-<id>          un rappel du socle (GET /site/rappels, compte signé), envoyé ou différé. fait (fermé).
 //                             `texte`.
+//   envoi     e-<quand>       (lot 4) l'envoi préparé par Alix (envoyer_a_un_contact), lu à chaque GET par GET /site/envoi
+//                             (compte signé) ; en tête. L'identifiant : l'instant de la préparation au socle, en secondes
+//                             arrondies ; `quand` : ce même instant tel que le socle l'a rendu, sans arrondi. « Envoyer à
+//                             … ? » (le nom, sinon le numéro), `document` : le nom de la fiche, ou null pour un message ;
+//                             `motDePasse` (vrai pour un message avec le mot de passe du bien, qui ne sort jamais du socle)
+//                             et `titre` (le bien, ou null). envoyer : POST /site/envoi {geste: "envoyer", quand} (le
+//                             socle compare `quand` à la milliseconde ; autre : « aucun », rien ne part) ; « envoye » d'un bien du
+//                             site (`slug`) : inscrit dans la seule recherche dont le client a le même numéro (chiffres
+//                             internationaux ; aucune ou plusieurs : rien), par POST /clients/recherches/<id>/envois
+//                             {slug, date du jour à Genève}, puis « J’ai envoyé la fiche à … sur WhatsApp. » (ou « le
+//                             message » sans fiche). « ouverture » (hors des 24 heures, le modèle d'ouverture est parti) :
+//                             ni inscription ni phrase, comme le socle. « bloque », « plafond » : l'envoi est effacé au socle,
+//                             « Numéro bloqué. Rien n’est parti. » ou « Plafond du jour atteint. Rien n’est parti. » au fil.
+//                             « echec », « aucun » : 409 « Pas fait. Réessaie. », rien de noté : la ligne reste tant que
+//                             le socle garde l'envoi préparé.
+//                             annuler : POST /site/envoi {geste: "annuler", quand}, puis « Je n’ai rien envoyé. » ; déjà parti
+//                             (« aucun ») : sans phrase. La réponse porte aussi `etat` et `inscrit` (vrai, faux sur une
+//                             panne, null sans inscription à faire) ; une inscription ou une phrase en panne n'annule pas
+//                             l'envoi.
 // Les relances suivent les droits de GET /clients ; un geste passe par les routes de gestion/clients.mjs, avec la
 // session. Chaque genre suit son module : relance et visiteur « contacts », match « match », brouillon « fiche-pdf ».
 // Une source en panne (socle endormi, R2, D1) retire ses lignes et se note en console.error ; les autres restent.
@@ -57,12 +76,17 @@ import { cleDuPanneau, compteSigne, COMPTE_SIGNE } from "./alix.mjs";
 
 const ROUTE = "/alix/a-traiter";
 const PAR_ID = /^\/alix\/a-traiter\/([^/]+)$/;
-const ID = /^(?:r-r[0-9a-f]{10}|[dv]-[0-9a-f]{16}|m|f-[a-z0-9-]{1,120}|p-[A-Za-z0-9_-]{1,64})$/;
+const ID = /^(?:r-r[0-9a-f]{10}|[dv]-[0-9a-f]{16}|m|f-[a-z0-9-]{1,120}|p-[A-Za-z0-9_-]{1,64}|e-[0-9]{1,13})$/;
 export const relevantDuTraiter = (route) => route === ROUTE || PAR_ID.test(route);
 
-const ORDRE = ["relance", "appel", "visiteur", "match", "brouillon", "rappel"];
-const GESTES = { relance: ["oui", "plus-tard"], appel: ["oui", "plus-tard"], visiteur: ["ajoute"], match: [], brouillon: ["terminee"], rappel: ["fait"] };
-const GENRE_DE = { r: "relance", d: "appel", v: "visiteur", m: "match", f: "brouillon", p: "rappel" };
+const ORDRE = ["envoi", "relance", "appel", "visiteur", "match", "brouillon", "rappel"];
+const GESTES = {
+  envoi: ["envoyer", "annuler"], relance: ["oui", "plus-tard"], appel: ["oui", "plus-tard"], visiteur: ["ajoute"], match: [], brouillon: ["terminee"],
+  rappel: ["fait"],
+};
+const GENRE_DE = { e: "envoi", r: "relance", d: "appel", v: "visiteur", m: "match", f: "brouillon", p: "rappel" };
+const PAS_FAIT = "Pas fait. Réessaie.";
+const SANS_REPONSE = "Alix ne répond pas. Réessayez dans un instant.";
 const MODULE_DE = { relance: "contacts", visiteur: "contacts", match: "match", brouillon: "fiche-pdf" };
 const ADMIN_SEUL = "Réservé à l'administrateur de l'agence.";
 const CORPS_MAX = 4096;
@@ -335,7 +359,46 @@ async function rappels(ctx) {
   return lignes.sort((a, b) => (a.depuis ?? 0) - (b.depuis ?? 0));
 }
 
-const SOURCES = { relance: relances, appel: appels, visiteur: visiteurs, match, brouillon: brouillons, rappel: rappels };
+/** Le socle, la clé du panneau, le compte de la session ; null sans réglage. */
+function relaisSigne(ctx) {
+  const s = socle(ctx.env);
+  const clePanneau = s && cleDuPanneau(ctx.env, s.cle);
+  if (!clePanneau || !COMPTE_SIGNE.test(String(ctx.session.courtier ?? ""))) return null;
+  return { s, clePanneau };
+}
+
+/** L'envoi préparé au socle (GET /site/envoi), une ligne en tête ; aucune sans réglage. Lève si le socle ne répond pas. */
+async function envois(ctx) {
+  const relais = relaisSigne(ctx);
+  if (!relais) return [];
+  const { s, clePanneau } = relais;
+  const r = await ctx.appeler(`${s.base}/site/${s.client}/envoi`, {
+    headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "GET", "/site/envoi", null) },
+    redirect: "manual",
+  });
+  if (!r.ok) throw new Error(`envoi : ${r.status}`);
+  const j = await r.json();
+  if (!j || typeof j !== "object" || !("envoi" in j)) throw new Error("envoi illisible");
+  const e = j.envoi;
+  if (!e || typeof e !== "object") return [];
+  const quand = ms(e.quand);
+  if (quand === null || quand < 0) throw new Error("envoi sans date");
+  // Sans nom, le numéro en forme internationale, avec son « + », partout : la question, les boutons et la phrase au fil.
+  const nom = borne(e.nom, 120) || (chiffres(e.numero) ? `+${chiffres(e.numero)}` : borne(e.numero, 40));
+  if (!nom) throw new Error("envoi sans destinataire");
+  return [{
+    id: `e-${Math.round(quand / 1000)}`, genre: "envoi", personne: personne(nom, e.numero), bien: null, question: `Envoyer à ${nom} ?`,
+    gestes: GESTES.envoi, depuis: quand, document: typeof e.document === "string" && e.document.trim() ? borne(e.document, 200) : null,
+    // Pour le geste : le bien du site envoyé, le numéro. Le numéro reste dans le corps, jamais dans l'identifiant.
+    slug: typeof e.slug === "string" && /^[a-z0-9-]{1,120}$/.test(e.slug) ? e.slug : null,
+    // Le quand du socle tel quel, sans arrondi : le geste le renvoie, comparé à la milliseconde (megga-agents#639).
+    quand: e.quand,
+    // Un message avec le mot de passe du bien : le titre du bien (null sans bien), jamais le mot de passe lui-même.
+    motDePasse: e.mot_de_passe === true, titre: typeof e.titre === "string" && e.titre.trim() ? borne(e.titre, 200) : null,
+  }];
+}
+
+const SOURCES = { envoi: envois, relance: relances, appel: appels, visiteur: visiteurs, match, brouillon: brouillons, rappel: rappels };
 
 /** Les lignes des genres donnés (tous par défaut), dans l'ordre ; une source en panne n'en rend aucune. */
 async function composer(ctx, genres = ORDRE) {
@@ -394,12 +457,13 @@ export async function traiterRoute(request, env, route, session, appeler, contex
   const fait = await faire(ctx, ligne, g, nom);
   if (fait.erreur) return fait.erreur;
   const trace = fait.phrase ? await tracer(ctx, fait.phrase) : null;
-  return reponse({ trace });
+  return reponse({ trace, ...(fait.plus || {}) });
 }
 
 /** Le geste écrit : {phrase} (null : sans phrase), ou {erreur: Response}. */
 async function faire(ctx, ligne, geste, nom) {
   const { env, session } = ctx;
+  if (ligne.genre === "envoi") return faireEnvoi(ctx, ligne, geste);
   if (ligne.genre === "relance") {
     const demain = jourGeneve(1);
     const suivi = geste === "oui" ? { dernierContact: jourGeneve(0), relance: null } : { relance: demain };
@@ -421,6 +485,77 @@ async function faire(ctx, ligne, geste, nom) {
   if (ligne.genre === "appel") return { phrase: `Quel jour et à quelle heure, la visite de ${dansLaPhrase(ligne.personne.nom)} ?` };
   if (ligne.genre === "brouillon") return { phrase: `J’ai noté la fiche « ${dansLaPhrase(ligne.bien.titre, 200)} » comme terminée.` };
   return { phrase: null };
+}
+
+/** « Envoyer » ou « Annuler » l'envoi préparé : {phrase, plus: {etat, inscrit}}, ou {erreur}. */
+async function faireEnvoi(ctx, ligne, geste) {
+  const relais = relaisSigne(ctx);
+  if (!relais) return { erreur: json({ erreur: "Introuvable." }, 404) };
+  const { s, clePanneau } = relais;
+  // Le quand exact reçu du GET : le socle ne fait le geste que s'il correspond encore à l'envoi préparé, sinon « aucun ».
+  const brut = JSON.stringify({ geste, quand: ligne.quand });
+  let j;
+  try {
+    const r = await ctx.appeler(`${s.base}/site/${s.client}/envoi`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${s.cle}`,
+        "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "POST", "/site/envoi", brut),
+        "content-type": "application/json",
+      },
+      body: brut,
+      redirect: "manual", // la clé ne suit jamais une redirection
+    });
+    if (!r.ok) throw new Error(`envoi : ${r.status}`);
+    j = await r.json();
+  } catch (e) {
+    // Rien ne dit que l'envoi est parti : le panneau relit la ligne, qui est encore là s'il n'est pas parti.
+    console.error("à traiter : geste d'envoi sans réponse", e?.message ?? e);
+    return { erreur: json({ erreur: SANS_REPONSE, reessayer: true }, 502) };
+  }
+  const etat = j?.etat;
+  // Le socle met le numéro, sans « + », à la place d'un nom absent : un numéro s'écrit au fil avec son « + », comme
+  // dans la ligne et les boutons.
+  const nomBrut = String(j?.nom || ligne.personne?.nom || "").trim();
+  const qui = /^\+?[\d ]+$/.test(nomBrut) && chiffres(nomBrut) ? `+${chiffres(nomBrut)}` : dansLaPhrase(nomBrut);
+  if (geste === "annuler") {
+    if (etat === "annule") return { phrase: "Je n’ai rien envoyé.", plus: { etat, inscrit: null } };
+    if (etat === "aucun") return { phrase: null, plus: { etat, inscrit: null } };
+    return { erreur: json({ erreur: PAS_FAIT }, 409) };
+  }
+  // Hors des 24 heures, seul le modèle d'ouverture est parti : rien d'inscrit tant que la fiche n'est pas partie
+  // (Julien, 19.12.2026). Une phrase pour une fiche, une autre pour un message seul. Un nom qui finit par un point
+  // (« S.A. ») ne double pas le point.
+  if (etat === "ouverture") {
+    const phrase = `Message d’ouverture envoyé à ${qui.replace(/\.+$/, "")}. ${ligne.document ? "La fiche" : "Le message"} part dès sa réponse.`;
+    return { phrase, plus: { etat, inscrit: null } };
+  }
+  // Numéro bloqué, plafond du jour : le socle a effacé l'envoi préparé, la ligne part et la phrase de Julien
+  // (19.12.2026) s'écrit au fil. Une panne (« echec ») : l'envoi est gardé, la ligne reste avec « Pas fait. Réessaie. ».
+  if (etat === "bloque") return { phrase: "Numéro bloqué. Rien n’est parti.", plus: { etat, inscrit: null } };
+  if (etat === "plafond") return { phrase: "Plafond du jour atteint. Rien n’est parti.", plus: { etat, inscrit: null } };
+  if (etat !== "envoye") return { erreur: json({ erreur: PAS_FAIT }, 409) };
+  const slug = typeof j.slug === "string" && /^[a-z0-9-]{1,120}$/.test(j.slug) ? j.slug : ligne.slug;
+  const inscrit = slug ? await inscrireEnvoi(ctx, j.numero || ligne.personne?.telephone, slug) : null;
+  const phrase = ligne.document ? `J’ai envoyé la fiche à ${qui} sur WhatsApp.` : `J’ai envoyé le message à ${qui} sur WhatsApp.`;
+  return { phrase, plus: { etat, inscrit } };
+}
+
+/** Le bien envoyé, inscrit dans la seule recherche visible dont le client a ce numéro (inscrire_envoi du socle) : vrai si
+ *  inscrit, null si aucune ou plusieurs recherches ont ce numéro, faux sur une panne. Ne lève pas. */
+async function inscrireEnvoi(ctx, numero, slug) {
+  try {
+    const voulu = chiffres(numero);
+    if (!voulu) return null;
+    const siennes = (await ctx.recherches()).filter((r) => chiffres(r.client?.telephone) === voulu);
+    if (siennes.length !== 1) return null;
+    const r = await versClients(ctx, "POST", `/clients/recherches/${siennes[0].id}/envois`, { slug, date: jourGeneve(0) });
+    if (!r.ok) throw new Error(`inscription : ${r.status}`);
+    return true;
+  } catch (e) {
+    console.error("à traiter : envoi non inscrit dans la recherche du client", e?.message ?? e);
+    return false;
+  }
 }
 
 /** Une écriture de recherche par gestion/clients.mjs, avec la session : les mêmes règles que la gestion. */

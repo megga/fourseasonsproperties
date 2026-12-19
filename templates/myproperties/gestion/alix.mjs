@@ -8,8 +8,9 @@
 //
 // La conversation du panneau (module alix-panneau, plan du 18.12.2026, lot 1) : le compte connecté écrit à Alix et lit
 // son fil. La garde du module et de la liste de comptes est faite avant, dans gestion() (gestion/alix-panneau.mjs).
-//   POST /api/gestion/alix/conversation   {texte}   → {reponse, id, quand, cartes, actions}
-//   GET  /api/gestion/alix/conversation   ?avant=   → {messages: [{id, de: "greg"|"alix", texte, quand}], suite}
+//   POST /api/gestion/alix/conversation   {texte, pieces?}   → {reponse, id, quand, cartes, actions, pieces, messages}
+//   GET  /api/gestion/alix/conversation   ?avant=   → {messages: [{id, de: "greg"|"alix", texte, quand, actions?, cartes?,
+//                                                     pieces?}], suite}
 // relayées à la porte, POST {texte, tour} et GET ?avant= sur <SOCLE_URL>/site/<client>/conversation, avec la clé du
 // site. Le tour (lot 2) : 32 hexadécimaux tirés à chaque POST, rangés avec le compte de la session dans alix_tours
 // (ouvrirTour) avant l'appel à la porte ; le noyau le renvoie à la gestion dans l'en-tête x-alix-tour de chaque appel
@@ -23,6 +24,13 @@
 // « À traiter » (lot 3), au-dessus du fil : gestion/alix-traiter.mjs.
 //   GET  /api/gestion/alix/a-traiter             → {lignes, total}
 //   POST /api/gestion/alix/a-traiter/<id>        {geste, nom?} → {lignes, total, trace}
+// Les pièces (lot 4) : un PDF ou une photo déposé, ce qu'Alix rend pendant un tour, gestion/alix-pieces.mjs.
+//   POST /api/gestion/alix/pieces                les octets, le nom dans X-Nom-Fichier → 201 {piece}
+//   GET  /api/gestion/alix/pieces/<id>           les octets ; Alix y lit un dépôt (la seule route du module qu'elle lit)
+// Le tour du panneau en tâche de fond (lot 4, tâche 4) : plus bas, « Le tour relu, ses pièces ».
+//   POST /api/gestion/alix/conversation          {texte, pieces?: [<id>]} → la réponse finie, ou 202 {en_cours: true, tour}
+//   GET  /api/gestion/alix/conversation/tour     ?tour=  → {en_cours: true, etapes} ou la réponse finie
+//   POST /api/gestion/alix/conversation/arreter  {tour}  → {arrete}
 // Le compte n'est ni dans l'adresse ni dans le corps : il part signé dans l'en-tête X-Gestion-Compte, car la clé du
 // site est aussi posée sur les sites publics (PUBLIC, modules.mjs). Le compte est le courtier de la session, jamais une
 // valeur de la requête ; le noyau vérifie la signature, puis le relie à sa personne gestionnaire.
@@ -39,7 +47,7 @@
 import { ecrireAnnonce, json, peutModifier } from "./serveur.mjs";
 import { ecrireVisibilite } from "./actions.mjs";
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
-import { trouverAnnonce } from "./annonces.mjs";
+import { trouverAnnonce, typeDocument } from "./annonces.mjs";
 import { lireUne } from "./recherches-d1.mjs";
 import { hmacHex, maintenant, sha256Hex } from "./signature.mjs";
 import { socle } from "./socle.mjs";
@@ -48,13 +56,22 @@ import {
   demarquerAnnulee, montantAffiche, ouvrirTour, poserVisibilite, prixAffiche, prixRange, vueAction,
 } from "./alix-actions.mjs";
 import { relevantDuTraiter, traiterRoute } from "./alix-traiter.mjs";
+import {
+  clore, depotsDuCompte, lierPieces, noterDepotsDuTour, piecesDesMessages, piecesRoute, rangerPieceDAlix, relevantDesPiecesDAlix, reserverFinDuTour,
+  toursAReprendre, TYPES_PIECE,
+} from "./alix-pieces.mjs";
+import { baseActions, TOUR } from "./alix-actions.mjs";
+
 
 const ROUTE_CONVERSATION = "/alix/conversation";
 const ROUTE_ACTIONS = "/alix/actions";
 const ANNULER = /^\/alix\/actions\/(a[0-9a-f]{12})\/annuler$/;
+const ROUTE_TOUR = "/alix/conversation/tour";
+const ROUTE_ARRETER = "/alix/conversation/arreter";
+const ROUTES_DU_TOUR = [ROUTE_TOUR, ROUTE_ARRETER];
 
 export const relevantDAlix = (route) => route === "/alix/journal" || route === ROUTE_CONVERSATION || route === ROUTE_ACTIONS || ANNULER.test(route)
-  || relevantDuTraiter(route);
+  || relevantDuTraiter(route) || relevantDesPiecesDAlix(route) || ROUTES_DU_TOUR.includes(route);
 const ADMIN_SEUL = "Réservé à l'administrateur de l'agence.";
 const SANS_REPONSE = "Alix ne répond pas. Réessayez dans un instant.";
 const COMPTE_NON_RELIE = "Ce compte n'est pas relié à Alix (réglage de MEGGA).";
@@ -94,6 +111,9 @@ export async function alixRoute(request, env, route, session, appeler = fetch, c
   if (route === ROUTE_ACTIONS || ANNULER.test(route)) return actionsRoute(request, env, route, session, contexte);
   // « À traiter », au-dessus du fil (lot 3) : gestion/alix-traiter.mjs.
   if (relevantDuTraiter(route)) return traiterRoute(request, env, route, session, appeler, contexte);
+  // Les pièces du panneau (lot 4) : gestion/alix-pieces.mjs.
+  if (relevantDesPiecesDAlix(route)) return piecesRoute(request, env, route, session, contexte);
+  if (ROUTES_DU_TOUR.includes(route)) return tourRoute(request, env, route, session, appeler, contexte);
   if (request.method !== "GET") return json({ erreur: "Introuvable." }, 404);
   if (session.via === "alix" || session.role !== "admin") return json({ erreur: "Réservé à l'administrateur de l'agence." }, 403);
   const s = socle(env);
@@ -135,17 +155,40 @@ const date = (v) => (typeof v === "number" && Number.isFinite(v) ? v : borne(v, 
 /** Un identifiant : un nombre, sinon un texte court. */
 const ident = (v) => (typeof v === "number" && Number.isFinite(v) ? v : borne(v, 80));
 
-async function conversation(request, env, session, appeler, contexte) {
-  if (request.method !== "GET" && request.method !== "POST") return json({ erreur: "Introuvable." }, 404);
+/** Le socle, la clé du panneau et le compte de la session, ou la réponse qui refuse (403, 503, 502). */
+function relaisDuPanneau(env, session) {
   // Le panneau est à l'admin connecté par cookie : ni Alix, ni le jeton du fichier des annonces, ni un courtier.
-  if (session.via || session.role !== "admin") return json({ erreur: ADMIN_SEUL }, 403);
+  if (session.via || session.role !== "admin") return { refus: json({ erreur: ADMIN_SEUL }, 403) };
   const s = socle(env);
   const clePanneau = s && cleDuPanneau(env, s.cle);
-  if (!s || !clePanneau) return json({ erreur: "Alix n'est pas reliée à cette gestion (réglage de MEGGA)." }, 503);
+  if (!s || !clePanneau) return { refus: json({ erreur: "Alix n'est pas reliée à cette gestion (réglage de MEGGA)." }, 503) };
+  // Un courtier hors de la forme que le noyau connaît ne sera jamais relié : la même réponse qu'un compte refusé.
+  if (!COMPTE_SIGNE.test(String(session.courtier ?? ""))) return { refus: json({ erreur: COMPTE_NON_RELIE }, 502) };
+  return { s, clePanneau };
+}
+
+/** Un refus de la porte, rendu au panneau ; null si la réponse est bonne (2xx). */
+async function refusDeLaPorte(r) {
+  if (r.status === 429) {
+    const j = await r.json().catch(() => null);
+    const attente = Math.max(0, Math.min(3600, Math.round(Number(j?.attente)) || 0));
+    return json({ erreur: SANS_REPONSE, attente }, 429);
+  }
+  // 401 : la clé du site refusée ; 403 : la signature refusée, ou ce compte relié à aucune personne gestionnaire. Rien
+  // de cela ne se règle en attendant. Une redirection (la clé ne la suit pas) non plus.
+  if (r.status === 401) return json({ erreur: "La clé d'Alix est refusée (réglage de MEGGA)." }, 502);
+  if (r.status === 403) return json({ erreur: COMPTE_NON_RELIE }, 502);
+  if (!r.ok) return json({ erreur: SANS_REPONSE, reessayer: r.status >= 500 }, 502);
+  return null;
+}
+const illisible = () => json({ erreur: "La réponse d'Alix est illisible." }, 502);
+
+async function conversation(request, env, session, appeler, contexte) {
+  if (request.method !== "GET" && request.method !== "POST") return json({ erreur: "Introuvable." }, 404);
+  const { s, clePanneau, refus } = relaisDuPanneau(env, session);
+  if (refus) return refus;
   const { base, cle, client } = s;
   const adresse = `${base}/site/${client}/conversation`;
-  // Un courtier hors de la forme que le noyau connaît ne sera jamais relié : la même réponse qu'un compte refusé.
-  if (!COMPTE_SIGNE.test(String(session.courtier ?? ""))) return json({ erreur: COMPTE_NON_RELIE }, 502);
 
   let corps = null;
   if (request.method === "POST") {
@@ -164,18 +207,44 @@ async function conversation(request, env, session, appeler, contexte) {
     // Le texte et le tour : le compte part signé dans l'en-tête, celui de la session, quoi que dise le corps. Le tour
     // marque les gestes d'Alix pendant cette réponse (gestion/alix-actions.mjs) ; la signature porte sur le texte seul.
     corps = { texte, tour: nouveauTour() };
+    // Les pièces déposées (lot 4) : des dépôts de ce compte, quatre au plus, sans doublon ; sinon 400, rien n'est appelé.
+    if (lu.pieces !== undefined && lu.pieces !== null) {
+      const ids = Array.isArray(lu.pieces) ? lu.pieces : null;
+      if (!ids || ids.length > PIECES_MAX || ids.some((x) => typeof x !== "string") || new Set(ids).size !== ids.length) {
+        return json({ erreur: "Requête illisible." }, 400);
+      }
+      if (ids.length) {
+        let depots;
+        try {
+          depots = await depotsDuCompte(env, session.courtier, ids);
+        } catch (e) {
+          if (e.statut) return json({ erreur: e.message }, e.statut);
+          throw e;
+        }
+        if (depots.length !== ids.length) return json({ erreur: "Requête illisible." }, 400);
+        corps.pieces = depots.map((d) => ({ cle: d.id, nom: d.nom, type: d.type }));
+      }
+    }
   }
   const avant = new URL(request.url).searchParams.get("avant") || "";
   const parametres = INSTANT.test(avant) ? `?${new URLSearchParams({ avant })}` : "";
-  // Le tour, lié au compte de la session avant l'appel : seul un tour ouvert ici écrit des gestes. Une panne de la
-  // table ne fait pas échouer la conversation : la réponse vient sans actions.
+  // Le tour, lié au compte de la session avant l'appel : seul un tour ouvert ici écrit des gestes et se relit. Une panne
+  // de la table ne fait pas échouer la conversation : la réponse vient sans actions.
   if (corps && env.RECHERCHES) {
     try {
       await ouvrirTour(env, session.courtier, corps.tour);
     } catch (e) {
       console.error("alix_tours : tour non ouvert", e?.message ?? e);
     }
+    // Chaque tour, dépôts ou non : sa fin se prend une fois, au POST, à la relecture, ou au chargement du fil.
+    try {
+      await noterDepotsDuTour(env, session.courtier, corps.tour, (corps.pieces || []).map((p) => p.cle));
+    } catch (e) {
+      console.error("alix_tours_pieces : tour non noté", e?.message ?? e);
+    }
   }
+  // Le fil se charge (la première page) : les tours de ce compte que personne n'a relus jusqu'au bout sont finis ici.
+  if (!corps && !parametres) await reprendreLesTours(env, session, contexte, s, clePanneau, appeler);
 
   // Pas de délai plus court que celui de la porte (90 s) : un tour coupé ici pourrait avoir eu lieu, et un second
   // essai ferait un message en double.
@@ -192,34 +261,25 @@ async function conversation(request, env, session, appeler, contexte) {
   let r;
   try {
     r = await envoyer(corps);
-    // Un noyau d'avant `tour` refuse le corps en 400, avant tout tour : un seul renvoi, sans tour (voir l'en-tête).
-    if (corps && r.status === 400) {
+    // Un noyau d'avant `tour` refuse le corps en 400, avant tout tour : un seul renvoi, sans tour (voir l'en-tête). Avec
+    // des pièces, jamais : elles ne partiraient pas, et le 400 peut être leur refus.
+    if (corps && r.status === 400 && !corps.pieces) {
       corps = { texte: corps.texte };
       r = await envoyer(corps);
     }
   } catch {
     return json({ erreur: SANS_REPONSE, reessayer: true }, 502);
   }
-  if (r.status === 429) {
-    const j = await r.json().catch(() => null);
-    const attente = Math.max(0, Math.min(3600, Math.round(Number(j?.attente)) || 0));
-    return json({ erreur: SANS_REPONSE, attente }, 429);
-  }
-  // 401 : la clé du site refusée ; 403 : la signature refusée, ou ce compte relié à aucune personne gestionnaire. Rien
-  // de cela ne se règle en attendant. Une redirection (la clé ne la suit pas) non plus.
-  if (r.status === 401) return json({ erreur: "La clé d'Alix est refusée (réglage de MEGGA)." }, 502);
-  if (r.status === 403) return json({ erreur: COMPTE_NON_RELIE }, 502);
-  if (!r.ok) return json({ erreur: SANS_REPONSE, reessayer: r.status >= 500 }, 502);
+  const refusPorte = await refusDeLaPorte(r);
+  if (refusPorte) return refusPorte;
   const j = await r.json().catch(() => null);
-  const illisible = () => json({ erreur: "La réponse d'Alix est illisible." }, 502);
   if (!j || typeof j !== "object") return illisible();
 
   if (corps) {
+    // Le tour tourne encore (lot 4) : le panneau le relit par GET /alix/conversation/tour.
+    if (r.status === 202 && corps.tour) return json({ en_cours: true, tour: corps.tour }, 202);
     if (typeof j.reponse !== "string") return illisible();
-    const id = ident(j.id);
-    // Sans tour (renvoi après un 400), gestesDuTour ne relit aucune action.
-    const { cartes, actions } = await gestesDuTour(env, session, contexte, corps.tour ?? null, id, j.cartes);
-    return json({ reponse: borne(j.reponse, REPONSE_MAX), id, quand: date(j.quand), cartes, actions });
+    return json(await finDuTour(env, session, contexte, s, clePanneau, appeler, corps.tour ?? null, j));
   }
   if (!Array.isArray(j.messages)) return illisible();
   const messages = j.messages
@@ -229,7 +289,207 @@ async function conversation(request, env, session, appeler, contexte) {
   const suite = typeof j.suite === "number" && Number.isFinite(j.suite) ? j.suite
     : typeof j.suite === "string" && INSTANT.test(j.suite) ? j.suite : null;
   await gestesDesMessages(env, session, contexte, messages);
+  await piecesDeLHistorique(env, session, messages);
   return json({ messages, suite });
+}
+
+// ─── Le tour relu, ses pièces ────────────────────────────────────
+//
+// Le tour du panneau tourne en tâche de fond au socle (240 s au plus) ; le POST l'attend 20 s. Fini, la réponse ; sinon
+// 202 {en_cours: true, tour}, et le panneau relit :
+//   GET  /api/gestion/alix/conversation/tour?tour=  → {en_cours: true, etapes: [{code: photos|texte|page, n}]}, puis la
+//        réponse finie {reponse, id, quand, cartes, actions, pieces, messages}
+//   POST /api/gestion/alix/conversation/arreter {tour} → {arrete: true|false}
+// Le tour doit être un tour ouvert par ce compte (alix_tours, ouvrirTour au POST) : sinon 404, sans appel au socle.
+// Relayés à GET <socle>/site/<client>/conversation/tour et POST …/conversation/arreter, compte signé (chemin sans
+// paramètres ; empreinte du corps brut pour l'arrêt). Un tour inconnu au socle (arrêté, oublié après 10 minutes) : 404.
+//
+// LA FIN D'UN TOUR (finDuTour), dans le POST ou à la relecture : ses gestes et ses cartes (gestesDuTour), puis ses pièces.
+// La première fin lue (reserverFinDuTour) range chaque pièce rendue par le socle : document et image lus par GET
+// …/conversation/piece?tour=&n= (le type reconnu aux octets doit être celui annoncé), un lien sans octets, tous rangés par
+// rangerPieceDAlix sous l'id de la réponse ; les dépôts envoyés avec le tour sont rattachés à cette même réponse
+// (lierPieces) : le socle ne rend pas l'id du message reçu, et le panneau les montre sous la bulle de Greg qui précède
+// (origine « depot »). Une pièce qui ne se range pas (type refusé, panne) est retirée et notée en console.error. Une
+// relecture suivante rend la même réponse, ses pièces relues dans D1, sans rien ranger de nouveau.
+// `pieces` : [{id, nom, type, taille, genre, origine: depot|alix, legende, lien?}]. `messages` : les textes gardés par le
+// socle pendant le tour (mots de passe compris), rendus tels quels, rangés nulle part (décision 2).
+
+const PIECES_MAX = 4;
+const PIECES_DU_TOUR_MAX = 20;
+const MESSAGES_MAX = 20;
+const ETAPES = new Set(["photos", "texte", "page"]);
+
+/** La réponse finie d'un tour : gestes, cartes, pièces rangées une fois, messages. Ne lève pas. */
+async function finDuTour(env, session, contexte, s, clePanneau, appeler, tour, j) {
+  const id = ident(j.id);
+  const { cartes, actions } = await gestesDuTour(env, session, contexte, tour, id, j.cartes);
+  const messages = (Array.isArray(j.messages) ? j.messages : []).filter((m) => typeof m === "string").slice(0, MESSAGES_MAX).map((m) => borne(m, REPONSE_MAX));
+  let pieces = [];
+  if (tour && env.RECHERCHES && env.PHOTOS && id !== "") {
+    try {
+      const { reserve, depots } = await reserverFinDuTour(env, session.courtier, tour);
+      if (reserve) {
+        await rangerLesPieces(env, session, s, clePanneau, appeler, tour, id, j.pieces);
+        if (depots.length) await lierPieces(env, session.courtier, depots, id);
+      }
+      pieces = (await piecesDesMessages(env, session.courtier, [id])).get(String(id)) || [];
+    } catch (e) {
+      console.error("alix_pieces : pièces du tour non rangées", e?.message ?? e);
+    }
+  }
+  return { reponse: borne(j.reponse, REPONSE_MAX), id, quand: date(j.quand), cartes, actions, pieces, messages };
+}
+
+/** Les pièces rendues par le socle, rangées sous la réponse `message`, une à une ; une pièce refusée est passée. */
+async function rangerLesPieces(env, session, s, clePanneau, appeler, tour, message, brutes) {
+  for (const p of (Array.isArray(brutes) ? brutes : []).slice(0, PIECES_DU_TOUR_MAX)) {
+    try {
+      if (!p || typeof p !== "object") throw new Error("pièce illisible");
+      const commun = { message, genre: p.genre, nom: borne(p.nom, 200), type: p.type, legende: p.legende ?? null };
+      if (p.genre === "lien") {
+        await rangerPieceDAlix(env, session.courtier, { ...commun, lien: p.lien });
+        continue;
+      }
+      if (!["document", "image"].includes(p.genre) || !TYPES_PIECE[p.type] || !Number.isInteger(p.n) || p.n < 1 || p.n > 999) throw new Error("pièce hors forme");
+      const r = await appeler(`${s.base}/site/${s.client}/conversation/piece?${new URLSearchParams({ tour, n: String(p.n) })}`, {
+        headers: {
+          authorization: `Bearer ${s.cle}`,
+          "x-gestion-compte": await compteSigne(clePanneau, session.courtier, "GET", "/site/conversation/piece", null),
+        },
+        redirect: "manual",
+      });
+      if (!r.ok) throw new Error(`pièce non lue : ${r.status}`);
+      const octets = new Uint8Array(await r.arrayBuffer());
+      if (typeDocument(octets.slice(0, 64), "") !== p.type) throw new Error("type refusé");
+      await rangerPieceDAlix(env, session.courtier, { ...commun, octets });
+    } catch (e) {
+      console.error("alix_pieces : pièce d'Alix non rangée", e?.message ?? e);
+    }
+  }
+}
+
+/** L'historique : chaque message qui a des pièces de ce compte les porte. Ne lève pas. */
+async function piecesDeLHistorique(env, session, messages) {
+  if (!env.RECHERCHES || !messages.length) return;
+  try {
+    const parMessage = await piecesDesMessages(env, session.courtier, messages.map((m) => m.id));
+    for (const m of messages) {
+      const pieces = parMessage.get(String(m.id));
+      if (pieces?.length) m.pieces = pieces;
+    }
+  } catch (e) {
+    console.error("alix_pieces : historique non relu", e?.message ?? e);
+  }
+}
+
+/** Ce tour a été ouvert par ce compte (alix_tours). Faux sans la base, ou sur une panne. */
+async function tourDuCompte(env, compte, tour) {
+  if (!env.RECHERCHES || !TOUR.test(String(tour ?? ""))) return false;
+  try {
+    const db = await baseActions(env);
+    const l = await db.prepare("SELECT compte FROM alix_tours WHERE tour = ?").bind(tour).first();
+    return l?.compte === compte;
+  } catch (e) {
+    console.error("alix_tours : tour non relu", e?.message ?? e);
+    return false;
+  }
+}
+
+/** GET <socle>/site/<client>/conversation/tour?tour=, compte signé. Lève si le socle est injoignable. */
+async function lireTourAuSocle(s, clePanneau, session, appeler, tour) {
+  return appeler(`${s.base}/site/${s.client}/conversation/tour?${new URLSearchParams({ tour })}`, {
+    method: "GET",
+    headers: {
+      authorization: `Bearer ${s.cle}`,
+      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, "GET", "/site/conversation/tour", null),
+    },
+    redirect: "manual", // la clé ne suit jamais une redirection
+  });
+}
+
+// LA REPRISE. Seuls le POST et la relecture du panneau finissaient un tour : un navigateur qui cesse de relire (502
+// passager, page rechargée, onglet fermé) perdait la fiche d'un tour long. Au chargement du fil (GET sans `avant`), les
+// tours de ce compte encore sans fin rendue (alix_tours_pieces), ouverts depuis moins de 10 minutes (le socle oublie un
+// tour fini après 10 minutes), trois au plus, sont relus au socle : fini, finDuTour range ses pièces avant que le fil se
+// lise ; en cours, rien. Inconnu au socle (arrêté, oublié, conteneur redémarré) et ouvert depuis plus de 2 minutes (le POST
+// a eu le temps de le lancer), sa fin est close. Rien de ceci ne fait échouer le fil.
+const REPRISE_MAX = 3;
+const REPRISE_MS = 10 * 60000;
+const INCONNU_MS = 2 * 60000;
+
+async function reprendreLesTours(env, session, contexte, s, clePanneau, appeler) {
+  if (!env.RECHERCHES) return;
+  let tours;
+  try {
+    tours = await toursAReprendre(env, session.courtier, Date.now() - REPRISE_MS, REPRISE_MAX);
+  } catch (e) {
+    console.error("alix_tours_pieces : tours à reprendre non lus", e?.message ?? e);
+    return;
+  }
+  await Promise.all(tours.map(async ({ tour, quand }) => {
+    try {
+      const r = await lireTourAuSocle(s, clePanneau, session, appeler, tour);
+      if (r.status === 404) {
+        if (Date.now() - quand > INCONNU_MS) await clore(env, session.courtier, tour);
+        return;
+      }
+      if (!r.ok) return;
+      const j = await r.json().catch(() => null);
+      if (!j || j.en_cours === true || typeof j.reponse !== "string") return;
+      await finDuTour(env, session, contexte, s, clePanneau, appeler, tour, j);
+    } catch (e) {
+      console.error("alix : tour non repris", e?.message ?? e);
+    }
+  }));
+}
+
+async function tourRoute(request, env, route, session, appeler, contexte) {
+  const relire = route === ROUTE_TOUR;
+  if (request.method !== (relire ? "GET" : "POST")) return json({ erreur: "Introuvable." }, 404);
+  const { s, clePanneau, refus } = relaisDuPanneau(env, session);
+  if (refus) return refus;
+  let tour;
+  if (relire) {
+    tour = new URL(request.url).searchParams.get("tour") || "";
+  } else {
+    const brut = await request.text().catch(() => null);
+    let lu = null;
+    try { lu = brut !== null && brut.length <= 4096 ? JSON.parse(brut) : null; } catch {}
+    if (!lu || typeof lu !== "object") return json({ erreur: "Requête illisible." }, 400);
+    tour = typeof lu.tour === "string" ? lu.tour : "";
+  }
+  if (!(await tourDuCompte(env, session.courtier, tour))) return json({ erreur: "Introuvable." }, 404);
+
+  const corps = relire ? null : JSON.stringify({ tour });
+  let r;
+  try {
+    r = relire ? await lireTourAuSocle(s, clePanneau, session, appeler, tour) : await appeler(`${s.base}/site/${s.client}/conversation/arreter`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${s.cle}`,
+        "x-gestion-compte": await compteSigne(clePanneau, session.courtier, "POST", "/site/conversation/arreter", corps),
+        "content-type": "application/json",
+      },
+      body: corps,
+      redirect: "manual", // la clé ne suit jamais une redirection
+    });
+  } catch {
+    return json({ erreur: SANS_REPONSE, reessayer: true }, 502);
+  }
+  // Inconnu au socle : arrêté, oublié (10 minutes), ou le conteneur a redémarré.
+  if (r.status === 404) return json({ erreur: "Introuvable." }, 404);
+  const refusPorte = await refusDeLaPorte(r);
+  if (refusPorte) return refusPorte;
+  const j = await r.json().catch(() => null);
+  if (!j || typeof j !== "object") return illisible();
+  if (!relire) return json({ arrete: j.arrete === true });
+  if (j.en_cours === true) {
+    const etapes = (Array.isArray(j.etapes) ? j.etapes : []).filter((e) => e && ETAPES.has(e.code)).slice(0, 20)
+      .map((e) => ({ code: e.code, n: Number.isInteger(e.n) && e.n >= 0 && e.n <= 999 ? e.n : 0 }));
+    return json({ en_cours: true, etapes });
+  }
+  if (typeof j.reponse !== "string") return illisible();
+  return json(await finDuTour(env, session, contexte, s, clePanneau, appeler, tour, j));
 }
 
 // ─── Les gestes d'Alix : cartes, actions, Suivi, Annuler ─────────

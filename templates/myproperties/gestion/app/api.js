@@ -8,11 +8,12 @@ const API = (() => {
   // garder : la requête survit à la fermeture de l'onglet (keepalive), pour l'envoi d'une note.
   // lecture : une lecture qui porte un sha (la fiche, GET …/fiche) ne remplace pas celui des annonces : les biens de
   // l'écran n'ont pas été relus avec elle.
-  async function appeler(methode, chemin, corps, type, garder, lecture) {
+  // entetes : en plus du type (le nom d'un fichier déposé pour Alix, X-Nom-Fichier).
+  async function appeler(methode, chemin, corps, type, garder, lecture, entetes) {
     const brut = corps == null || corps instanceof FormData || type;
     const r = await fetch("/api/gestion" + chemin, {
       method: methode,
-      headers: type ? { "Content-Type": type } : brut ? {} : { "Content-Type": "application/json" },
+      headers: { ...(type ? { "Content-Type": type } : brut ? {} : { "Content-Type": "application/json" }), ...(entetes || {}) },
       credentials: "same-origin",
       body: brut ? corps : JSON.stringify(corps),
       keepalive: garder === true,
@@ -162,7 +163,14 @@ const API = (() => {
     // Le panneau d'Alix (module alix-panneau, app/alix.js) : le fil, page par page en remontant, et un message à Alix.
     // Un message ne repart jamais tout seul : le tour a pu passer, un second ferait un message en double.
     conversationAlix: (avant) => appeler("GET", "/alix/conversation" + (avant != null ? "?avant=" + encodeURIComponent(avant) : ""), null, null, false, true),
-    ecrireAlix: (texte) => appeler("POST", "/alix/conversation", { texte }, null, false, true),
+    // Lot 4 : les pièces déposées partent avec le message ; un tour long rend 202 {en_cours, tour}, relu par tourAlix.
+    ecrireAlix: (texte, pieces) => appeler("POST", "/alix/conversation", pieces && pieces.length ? { texte, pieces } : { texte }, null, false, true),
+    tourAlix: (tour) => appeler("GET", "/alix/conversation/tour?tour=" + encodeURIComponent(tour), null, null, false, true),
+    arreterAlix: (tour) => appeler("POST", "/alix/conversation/arreter", { tour }, null, false, true),
+    // Un PDF ou une photo pour Alix (gestion/alix-pieces.mjs) : les octets du fichier, le type reconnu par le serveur ; le
+    // nom d'origine dans l'en-tête X-Nom-Fichier, encodé (un en-tête ne porte que de l'ASCII), jamais dans l'adresse.
+    deposerAlix: (fichier) => appeler("POST", "/alix/pieces", fichier, fichier.type || "application/octet-stream", false, true, { "X-Nom-Fichier": encodeURIComponent(fichier.name || "") }),
+    pieceAlix: (id, telecharger) => "/api/gestion/alix/pieces/" + encodeURIComponent(id) + (telecharger ? "?telecharger=1" : ""),
     // Les gestes d'Alix sur un bien (lot 2) : le Suivi de sa fiche, et « Annuler » sous sa réponse (409 : refusé, l'erreur dit pourquoi).
     suiviAlix: (slug) => appeler("GET", "/alix/actions?bien=" + encodeURIComponent(slug), null, null, false, true),
     annulerAlix: (id) => appeler("POST", "/alix/actions/" + encodeURIComponent(id) + "/annuler", {}, null, false, true),
