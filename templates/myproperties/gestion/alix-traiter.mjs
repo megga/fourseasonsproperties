@@ -210,6 +210,15 @@ export function chiffres(numero) {
   else if (/^0[1-9]/.test(c)) c = "41" + c.slice(1);
   return c.length >= 6 ? c : "";
 }
+/** Un numéro tel qu'il s'affiche (lot 6, décision 4) : les règles de telephone() (app/socle.js), inchangées. Suisse, France,
+ *  Espagne et Émirats groupés (« +41 79 000 11 11 ») ; un autre pays reste « + » et ses chiffres ; "" sous 8 chiffres. Pour
+ *  ce qui se lit seulement : les identifiants et les comparaisons gardent chiffres(). */
+export function numeroLisible(n) {
+  const c = String(n ?? "").replace(/[^\d+]/g, ""), d = (c.startsWith("+") ? c.slice(1) : c.replace(/^00/, "")).replace(/\D/g, "");
+  if (d.length < 8) return "";
+  const m = /^41(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(d) || /^33(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(d) || /^34(\d{3})(\d{3})(\d{3})$/.exec(d) || /^971(\d{2})(\d{3})(\d{4})$/.exec(d);
+  return m ? "+" + d.slice(0, d.length - m.slice(1).join("").length) + " " + m.slice(1).join(" ") : "+" + d;
+}
 const bienVu = (annonce) => (annonce ? { slug: annonce.slug, titre: String(annonce.titre || ""), commune: String(annonce.localite || "") } : null);
 const FICHE = /^\/(?:[a-z]{2}\/)?property\/([a-z0-9-]{1,120})(?:\.html)?\/?$/;
 
@@ -327,13 +336,13 @@ async function appelsWhatsApp(ctx) {
     const e = await etat(ctx, id);
     if (!e.visible) continue;
     const client = recherches.find((x) => chiffres(x.client?.telephone) === numero)?.client;
-    const nom = (client ? [client.prenom, client.nom].filter(Boolean).join(" ") : "") || borne(a.nom, 120) || `+${numero}`;
+    const nom = (client ? [client.prenom, client.nom].filter(Boolean).join(" ") : "") || borne(a.nom, 120) || numeroLisible(numero);
     lignes.push({
       id, genre: "appel", personne: personne(nom, `+${numero}`), bien: null, question: "Visite fixée ?", gestes: GESTES.appel,
       depuis: ms(a.quand), ...(e.reportee ? { reportee: true, rappel: e.a, jour: e.jour } : {}),
       // La phrase écrite au fil, qu'Alix relit comme faisant foi : le nom d'une recherche, sinon le numéro ; jamais le nom
       // WhatsApp, choisi par un inconnu.
-      [NOM_DANS_LA_PHRASE]: client ? dansLaPhrase(nom) : `+${numero}`,
+      [NOM_DANS_LA_PHRASE]: client ? dansLaPhrase(nom) : numeroLisible(numero),
     });
   }
   return lignes;
@@ -516,8 +525,8 @@ async function envois(ctx) {
   if (!e || typeof e !== "object") return [];
   const quand = ms(e.quand);
   if (quand === null || quand < 0) throw new Error("envoi sans date");
-  // Sans nom, le numéro en forme internationale, avec son « + », partout : la question, les boutons et la phrase au fil.
-  const nom = borne(e.nom, 120) || (chiffres(e.numero) ? `+${chiffres(e.numero)}` : borne(e.numero, 40));
+  // Sans nom, le numéro lisible (numeroLisible), avec son « + », partout : la question, les boutons et la phrase au fil.
+  const nom = borne(e.nom, 120) || (chiffres(e.numero) ? numeroLisible(chiffres(e.numero)) : borne(e.numero, 40));
   if (!nom) throw new Error("envoi sans destinataire");
   return [{
     id: `e-${Math.round(quand / 1000)}`, genre: "envoi", personne: personne(nom, e.numero), bien: null, question: `Envoyer à ${nom} ?`,
@@ -627,7 +636,9 @@ async function faire(ctx, ligne, geste, nom) {
     const r = await versClients(ctx, "POST", "/clients/recherches", { client: { nom, telephone: ligne.personne.telephone } });
     if (!r.ok) return { erreur: await refus(r) };
     await noter(env, session.courtier, ligne.id, geste);
-    return { phrase: `J’ai ajouté ${dansLaPhrase((await r.json()).recherche?.client?.nom || nom)} aux contacts.` };
+    // Un nom qui n'est qu'un numéro s'écrit lisible, comme la ligne.
+    const ajoute = String((await r.json()).recherche?.client?.nom || nom).trim();
+    return { phrase: `J’ai ajouté ${/^\+?[\d ]+$/.test(ajoute) && chiffres(ajoute) ? numeroLisible(chiffres(ajoute)) : dansLaPhrase(ajoute)} aux contacts.` };
   }
   if (ligne.genre === "appel" && geste === "plus-tard") {
     await noter(env, session.courtier, ligne.id, geste, instantGeneve(jourGeneve(1), ...(await heureDuReport(ctx))));
@@ -666,10 +677,10 @@ async function faireEnvoi(ctx, ligne, geste) {
     return { erreur: json({ erreur: SANS_REPONSE, reessayer: true }, 502) };
   }
   const etat = j?.etat;
-  // Le socle met le numéro, sans « + », à la place d'un nom absent : un numéro s'écrit au fil avec son « + », comme
+  // Le socle met le numéro, sans « + », à la place d'un nom absent : un numéro s'écrit au fil lisible, avec son « + », comme
   // dans la ligne et les boutons.
   const nomBrut = String(j?.nom || ligne.personne?.nom || "").trim();
-  const qui = /^\+?[\d ]+$/.test(nomBrut) && chiffres(nomBrut) ? `+${chiffres(nomBrut)}` : dansLaPhrase(nomBrut);
+  const qui = /^\+?[\d ]+$/.test(nomBrut) && chiffres(nomBrut) ? numeroLisible(chiffres(nomBrut)) : dansLaPhrase(nomBrut);
   if (geste === "annuler") {
     if (etat === "annule") return { phrase: "Je n’ai rien envoyé.", plus: { etat, inscrit: null } };
     if (etat === "aucun") return { phrase: null, plus: { etat, inscrit: null } };
