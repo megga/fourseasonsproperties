@@ -425,7 +425,7 @@ try {
     const tete = await page.evaluate(() => [...document.querySelectorAll(".f-haut > button:not([hidden])")].filter((e) => e.offsetParent).map((e) => e.dataset.a));
     cas("« PDF ↓ » à gauche de « Effacer », « Modifier l’annonce » a quitté la tête",
       tete.indexOf("pdf-menu") >= 0 && tete.indexOf("pdf-menu") === tete.indexOf("effacer") - 1 && !tete.includes("modifier")
-      && (await page.textContent("#pdf-bouton")).trim() === "PDF ↓");
+      && (await page.textContent("#pdf-bouton")).trim() === (await page.evaluate(() => allume("apparence")) ? "PDF" : "PDF ↓"));
     await page.click("#pdf-bouton");
     await page.waitForSelector(".menu-pdf");
     const menu = await page.evaluate(() => ({
@@ -670,7 +670,7 @@ try {
       retirer: document.querySelector('.apercu-plein [data-a="doc-retirer"]')?.textContent, site: document.querySelector('.apercu-plein [data-a="doc-publier"]')?.textContent,
       fond: getComputedStyle(document.querySelector("#voile")).backgroundColor, role: document.querySelector(".apercu-plein").getAttribute("role"), focus: document.activeElement?.classList.contains("ap-fermer") }));
     cas("aperçu au clavier : le PDF affiché, le titre, « Télécharger ↓ », « Retirer », « Mettre sur le site », fond nuit",
-      /\/pieces\//.test(ap.src) && /plan du bien/i.test(ap.titre) && /telecharger=1/.test(ap.dl) && ap.dlTexte === "Télécharger ↓" && ap.retirer === "Retirer"
+      /\/pieces\//.test(ap.src) && /plan du bien/i.test(ap.titre) && /telecharger=1/.test(ap.dl) && ap.dlTexte === (await page.evaluate(() => allume("apparence")) ? "Télécharger" : "Télécharger ↓") && ap.retirer === "Retirer"
       && ap.site === "Mettre sur le site" && ap.fond === "rgb(12, 24, 54)" && ap.role === "dialog" && ap.focus);
     cas("le tableur n'a pas d'aperçu : il n'est pas parmi les documents qu'on fait défiler", await page.evaluate(() => APERCU.cles.every((c) => {
       const i = c.indexOf(":"); return documentDe(bienDe(S.bien), c.slice(0, i), c.slice(i + 1)).genre !== "Excel"; })));
@@ -1234,7 +1234,7 @@ try {
   await page.waitForFunction((id) => fetch("/api/gestion/notes?client=" + id).then((r) => r.json()).then((j) => j.notes.length === 2), morel.id, { timeout: 5000 }).catch(() => {});
   surServeur = await notesDuClient(morel.id);
   cas("client : quitter le champ crée aussi la note", surServeur.length === 2);
-  cas("client : « Voir les 2 notes dans Notes → »", (await page.textContent("#nf-panneau .nf-voir")) === "Voir les 2 notes dans Notes →"
+  cas("client : « Voir les 2 notes dans Notes → »", (await page.textContent("#nf-panneau .nf-voir")) === (await page.evaluate(() => allume("apparence")) ? "Voir les 2 notes dans Notes" : "Voir les 2 notes dans Notes →")
     && (await page.textContent("#nf-panneau .nf-nb")) === "2");
   // Un échec du serveur : le message, et le texte revient dans le champ.
   await page.route("**/api/gestion/notes", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Le serveur ne répond pas." }) }) : r.continue()));
@@ -1493,6 +1493,8 @@ try {
   await page.evaluate(() => A.aller("recherches"));
   console.log("Les réglages et les paramètres d'Alix");
   await page.click('.rail-liens [data-a="reglages"]');
+  // Réglages en plis depuis la V2.15.0 : Marbella et Dubaï s'ouvrent d'abord.
+  for (const k of ["marbella", "dubai"]) if (await page.locator(`#voile [data-a="r-pli"][data-v="${k}"]`).count()) await page.click(`#voile [data-a="r-pli"][data-v="${k}"]`);
   await page.click('#voile [data-a="porte"][data-k="marbella"][data-v="ferme"]');
   await toast("demande maintenant un mot de passe");
   cas("le site de Marbella se ferme sous mot de passe", lireR2("acces/mots-de-passe.json"));
@@ -1639,6 +1641,7 @@ try {
   cas("le refus de révoquer le dernier accès permanent arrive confirmation fermée", await page.locator('#voile [data-a="acces-revoquer-ok"]').count() === 0);
   // Réglages : « Coupé », et le geste qui le rétablit (un mot de passe neuf).
   await page.click('.rail-liens [data-a="reglages"]');
+  await page.click('#voile [data-a="r-pli"][data-v="marbella"]');
   cas("Réglages : « Coupé » pour Marbella, avec « Générer »", /Coupé/.test(await page.textContent("#voile")) && await page.locator('#voile [data-a="generer"][data-v="marbella"]').count() === 1);
   await page.click('#voile [data-a="generer"][data-v="marbella"]');
   await toast("Nouveau mot de passe enregistré");
