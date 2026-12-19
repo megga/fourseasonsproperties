@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.15.1",
+    date: "19 décembre 2026",
+    changements: [
+      ["Amélioration", "Après le mot de passe, la gestion s'ouvre tout de suite, sans la boîte « Vous êtes connecté ». Si la session est déjà ouverte, Login mène aussi directement à la gestion."],
+    ],
+  },
+  {
     numero: "V2.15.0",
     date: "19 décembre 2026",
     changements: [
