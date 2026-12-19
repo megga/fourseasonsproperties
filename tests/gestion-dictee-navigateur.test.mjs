@@ -104,6 +104,15 @@ const att = (ms) => new Promise((r) => setTimeout(r, ms));
 // Le faux micro de Chromium : l'accord donné d'office, un son de test.
 const ARGS = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"];
 const navigateur = await chromium.launch({ args: ARGS }).catch(() => chromium.launch({ channel: "chrome", args: ARGS }));
+
+// L'annonce des Nouveautés (module apparence, V2.15.0) s'ouvre une fois par appareil pour un admin : ce parcours teste
+// autre chose, on la marque vue d'avance. gestion-apparence-navigateur teste l'annonce elle-même.
+{
+  const nvVueDAvance = () => { try { localStorage.setItem("fsp-nouveautes-vues", "1"); } catch (e) {} };
+  const ouvrirPage = navigateur.newPage.bind(navigateur), ouvrirContexte = navigateur.newContext.bind(navigateur);
+  navigateur.newPage = async (o) => { const p = await ouvrirPage(o); await p.addInitScript(nvVueDAvance); return p; };
+  navigateur.newContext = async (o) => { const c = await ouvrirContexte(o); await c.addInitScript(nvVueDAvance); return c; };
+}
 const erreurs = [];
 
 // Le faux service de transcription, dans la page : chaque WebSocket ouvert démarre seul (sauf __wsMuet), garde ce

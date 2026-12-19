@@ -131,6 +131,14 @@ try {
   serveur.close();
   process.exit(1);
 }
+// L'annonce des Nouveautés (module apparence, V2.15.0) s'ouvre une fois par appareil pour un admin : on la marque vue
+// d'avance. gestion-apparence-navigateur teste l'annonce elle-même.
+{
+  const nvVueDAvance = () => { try { localStorage.setItem("fsp-nouveautes-vues", "1"); } catch (e) {} };
+  const ouvrirPage = navigateur.newPage.bind(navigateur), ouvrirContexte = navigateur.newContext.bind(navigateur);
+  navigateur.newPage = async (o) => { const p = await ouvrirPage(o); await p.addInitScript(nvVueDAvance); return p; };
+  navigateur.newContext = async (o) => { const c = await ouvrirContexte(o); await c.addInitScript(nvVueDAvance); return c; };
+}
 const erreurs = [];
 async function connecter(page) {
   page.on("pageerror", (e) => erreurs.push(e.message));
