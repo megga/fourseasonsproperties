@@ -579,7 +579,7 @@ console.log("\nLa conversation");
   const r = await appel("POST", "/api/gestion/alix/conversation", { corps: { texte: "Montre-moi le bien d'essai" } });
   // Lot 4 : la réponse porte aussi ses pièces et ses messages (vides ici).
   cas("conversation_cartes : 200, {reponse, id, quand, cartes, actions, pieces, messages}", r.status === 200
-    && Object.keys(r.json).sort().join() === "actions,cartes,id,messages,pieces,quand,reponse" && egal(r.json.pieces, []) && egal(r.json.messages, [])
+    && Object.keys(r.json).sort().join() === "actions,cartes,id,liste,messages,pieces,quand,reponse,voir" && egal(r.json.pieces, []) && egal(r.json.messages, [])
     && egal(r.json.actions, []) && r.entetes.get("cache-control") === "no-store", r.corps);
   cas("…la carte du bien complétée", egal(r.json?.cartes?.[0], {
     genre: "bien", ref: BIEN, titre: "Propriété d'essai off-market", commune: "Cologny", reference: "ESSA-I000", prix: "CHF 20’000’000",

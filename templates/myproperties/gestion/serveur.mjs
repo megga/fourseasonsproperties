@@ -69,7 +69,7 @@ import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { estUneRelecture } from "./notes.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 import { allumes, indexAvecModules, moduleDe } from "./modules.mjs";
-import { FICHIERS_DU_PANNEAU, MODULE_PANNEAU, panneauOuvert } from "./alix-panneau.mjs";
+import { estUneRelectureDuPanneau, FICHIERS_DU_PANNEAU, MODULE_PANNEAU, panneauOuvert } from "./alix-panneau.mjs";
 import { TOUR, noterAction, prixRange } from "./alix-actions.mjs";
 import { alixLitUnDepot } from "./alix-pieces.mjs";
 import { CLIENT } from "../site.mjs";
@@ -181,8 +181,10 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
 
   if (chemin.startsWith(PREFIXE_API + "/")) {
     const reponse = await api(request, env, config, session, github, attendre);
-    // La relecture des notes, chaque seconde tant que l'écran est visible, ne prolonge pas la session (gestion/notes.mjs).
-    return estUneRelecture(request, chemin.slice(PREFIXE_API.length)) ? reponse : prolonger(reponse, session, config);
+    // La relecture des notes, chaque seconde tant que l'écran est visible, ne prolonge pas la session (gestion/notes.mjs),
+    // ni celle du fil d'Alix par le panneau, toutes les 30 s (gestion/alix-panneau.mjs).
+    const route = chemin.slice(PREFIXE_API.length);
+    return estUneRelecture(request, route) || estUneRelectureDuPanneau(request, route) ? reponse : prolonger(reponse, session, config);
   }
 
   // Les photos du site, sous le chemin relatif qu'emploie l'application.
