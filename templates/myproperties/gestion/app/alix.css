@@ -230,9 +230,9 @@ div.ax-tache-l{cursor:default}
 .ax-tache-nomf{display:flex;gap:8px}
 .ax-tache-input{flex:1;min-width:0;height:36px;box-sizing:border-box;border:var(--ax-fin) solid var(--trait);border-radius:99px;padding:0 14px;background:var(--blanc);font:inherit;font-size:15px;color:var(--nuit)}
 /* Un seul cadre bleu : le champ du nom garde son trait, bleu au focus, sans anneau. */
-.ax-tache-input:focus,.ax-tache-input:focus-visible{outline:none;border-color:var(--bleu)}
+.ax-tache-input:focus,.ax-tache-input:focus-visible{outline:none;border-color:var(--accent)}
 .ax-tache-input[aria-invalid="true"]{border-color:var(--rouge)}
-.ax-tache-input[aria-invalid="true"]:focus{border-color:var(--bleu)}
+.ax-tache-input[aria-invalid="true"]:focus{border-color:var(--accent)}
 .ax-tache-nomf .btn{height:36px;padding:0 16px;font-size:13px;font-weight:500}
 .ax-tache-err{margin:8px 0 0;font-size:13px;line-height:1.3;color:var(--rouge)}
 .ax-taches-plus{display:block;min-height:36px;margin-top:2px;padding:0 2px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;color:var(--gris-texte);text-align:left;cursor:pointer;transition:color .2s}

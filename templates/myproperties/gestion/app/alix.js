@@ -422,8 +422,10 @@
       [...zone.children].forEach((c, i) => SIG.set(c, { cle: items[i].cle, fixe: items[i].fixe, prix: items[i].prix }));
     }
     const avait = gestes.contains(document.activeElement);
+    // Plusieurs actions annulées dans un même message : « Annulé » une seule fois.
+    let annuleDit = false;
     const html = actions.map((a) => {
-      if (a.annulee) return `<span class="ax-annule">${T.annule}</span>`;
+      if (a.annulee) { if (annuleDit) return ""; annuleDit = true; return `<span class="ax-annule">${T.annule}</span>`; }
       if (E.refus.has(a.id)) return estDerniere(a) ? `<span class="ax-annule">${esc(E.refus.get(a.id))}</span>` : "";
       if (!estDerniere(a) || a.annulable === false) return "";
       const titre = (E.biens.get(a.bien) || {}).titre || "";

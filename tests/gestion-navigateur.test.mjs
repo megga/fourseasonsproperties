@@ -2442,8 +2442,13 @@ try {
     await page4.waitForTimeout(300);
     await etoile.click();
     await page4.waitForFunction(() => document.querySelectorAll(".ax-fil-in .ax-msg").length >= 6 && !document.querySelector(".ax-fil-in[aria-busy]"), null, { timeout: 5000 });
-    cas("390×844 : l'historique rattache la carte et « Annulé » à l'ancienne réponse", await page4.locator(".ax-msg.alix .ax-carte").count() === 1
-      && (await page4.locator(".ax-msg.alix .ax-annule").textContent()) === "Annulé" && await page4.locator(".ax-annuler").count() === 0);
+    // Depuis le lot 5, la phrase de l'annulation garde aussi sa carte au rechargement.
+    const avecAnnule = page4.locator(".ax-msg.alix", { has: page4.locator(".ax-annule") });
+    const phraseRelue = page4.locator(".ax-msg.alix", { has: page4.locator(".ax-bulle", { hasText: "est de nouveau" }) });
+    cas("390×844 : l'historique rattache la carte et « Annulé » à l'ancienne réponse, et la carte à la phrase de l'annulation",
+      await avecAnnule.count() === 1 && await avecAnnule.locator(".ax-carte").count() === 1 && await phraseRelue.locator(".ax-carte").count() === 1
+      && await page4.locator(".ax-msg.alix .ax-carte").count() === 2
+      && (await avecAnnule.locator(".ax-annule").textContent()) === "Annulé" && await page4.locator(".ax-annuler").count() === 0);
     await page4.click("#ax-champ");
     await ecrire("Baisse le prix de la villa d'essai à 2 400 000", "Je passe le prix à CHF 2400000 ? Répondez oui pour confirmer.");
     await ecrire("oui", "C'est fait.");
@@ -2498,7 +2503,7 @@ try {
     // 409 : le prix changé à la main entre-temps ; le refus prend la place d'« Annuler ».
     await page4.setViewportSize({ width: 1440, height: 900 });
     await etoile.click();
-    await page4.waitForFunction(() => !document.querySelector(".ax-fil-in[aria-busy]") && document.querySelectorAll(".ax-msg.alix .ax-carte").length === 2, null, { timeout: 5000 });
+    await page4.waitForFunction(() => !document.querySelector(".ax-fil-in[aria-busy]") && document.querySelectorAll(".ax-msg.alix .ax-carte").length >= 2, null, { timeout: 5000 });
     await ecrire("Baisse le prix de la villa d'essai à 2 300 000", "Je passe le prix à CHF 2300000 ? Répondez oui pour confirmer.");
     await ecrire("oui", "C'est fait.");
     const main = await page4.evaluate(async (slug) => { await API.donnees(); return (await API.enregistrer(slug, { prix: { montant: 2200000, devise: "CHF" } })) && true; }, villa.slug);
@@ -3276,6 +3281,8 @@ try {
       await revenir7();
       await page7.waitForTimeout(800);
       cas(`${taille} : relu, la phrase ne fait pas une bulle de plus`, await nb7(texteAnn) === avantRelu);
+      cas(`${taille} : « Annulé » une seule fois par message`, await page7.evaluate(() => [...document.querySelectorAll(".ax-gestes")]
+        .every((g) => [...g.querySelectorAll(".ax-annule")].filter((s) => s.textContent === "Annulé").length <= 1)));
       await capture7("annulation", largeur);
 
       // Un message d'Alix posé au fil entre deux relectures : panneau ouvert, il entre une fois.
