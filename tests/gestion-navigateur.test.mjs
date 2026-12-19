@@ -18,6 +18,7 @@ const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).defa
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { BIEN_ESSAI, fauxD1, fauxGithub, fauxR2, fauxGemini, JPEG, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 const { prixAffiche } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-actions.mjs")));
+const { ecrireTrace } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-traces.mjs")));
 const { CHEMIN_DONNEES } = await import(pathToFileURL(path.join(SITE, "gestion", "depot.mjs")));
 const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
 const { composer, lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
@@ -55,6 +56,11 @@ const traceAlix = { actif: false, fil: [], n: 0, journal: [], rappels: [] };
 // {arrete: false}).
 const piecesAlix = { actif: false, fil: [], n: 0, recus: [], tours: new Map(), arretes: [], sansFin: false, envoi: null, gestesEnvoi: [], corpsEnvoi: [],
   etatEnvoi: null, pannesTour: 0, attentePost: 0, dejaFini: false };
+// Ce qu'Alix dit (lot 5) : allumé, la porte simulée rend `liste` (des slugs, comme le socle) pour « Mes maisons à
+// Marbella », « Lequel ? » et la liste `lequel` pour « Envoie la fiche de la maison », puis, le bien reçu (`bien`), la
+// réponse avec sa carte ; « Baisse le prix… » et « oui » passent aux gestes du lot 2. Le fil qu'elle rend en GET garde
+// ces messages ; le parcours y pose aussi ce qu'Alix « envoie d'elle-même » entre deux relectures.
+const listeAlix = { actif: false, fil: [], n: 0, recus: [], liste: [], lequel: [] };
 async function alixEcrit(methode, chemin, tour, corps) {
   const r = await courant.worker.fetch(new Request(HOTE + "/api/gestion" + chemin, {
     method: methode, body: corps ? JSON.stringify(corps) : undefined,
@@ -86,6 +92,8 @@ async function reponseDesGestes(recu) {
     if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
     const cheminPorte = new URL(String(url)).pathname;
     if ((traceAlix.actif || piecesAlix.actif) && cheminPorte.endsWith("/rappels")) return Response.json({ rappels: traceAlix.rappels, heure: "09:00" });
+    // Les visiteurs mis en relation sur WhatsApp (lot 5) : aucun ici.
+    if (cheminPorte.endsWith("/appels")) return Response.json({ appels: [] });
     if (cheminPorte.endsWith("/conversation/trace")) {
       if (!/^v3:[a-z0-9][a-z0-9._-]{0,79}:[0-9]+:[0-9a-f]{64}$/.test(init?.headers?.["x-gestion-compte"] ?? "")) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       const quand = Math.floor(Date.now() / 1000), id = "t" + ++traceAlix.n;
@@ -128,6 +136,8 @@ async function reponseDesGestes(recu) {
       return Response.json({ arrete: !!t });
     }
     if (traceAlix.actif && String(url).includes("/journal?")) return Response.json({ periode: "", total: traceAlix.journal.length, personnes: traceAlix.journal });
+    // Le lot 5 : aucun visiteur à ajouter (la ligne passerait le bouton en sable).
+    if (listeAlix.actif && String(url).includes("/journal?")) return Response.json({ periode: "", total: 0, personnes: [] });
     if (String(url).includes("/journal?")) {
       journalAlix.appels++;
       const statut = journalAlix.refus.shift();
@@ -143,9 +153,24 @@ async function reponseDesGestes(recu) {
       if (!compte) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       if ((init?.method || "GET") === "GET") {
         const hier = Math.floor(Date.now() / 1000) - 86400;
-        return Response.json({ messages: [{ id: 1, de: "greg", texte: "Bonjour Alix", quand: hier }, { id: 2, de: "alix", texte: "Bonjour, je suis là.", quand: hier + 60 }, ...(gestesAlix.actif ? gestesAlix.fil : []), ...traceAlix.fil, ...(piecesAlix.actif ? piecesAlix.fil : [])], suite: null });
+        const fil = [...(gestesAlix.actif ? gestesAlix.fil : []), ...traceAlix.fil, ...(piecesAlix.actif ? piecesAlix.fil : []), ...(listeAlix.actif ? listeAlix.fil : [])];
+        // Comme le socle : le fil dans l'ordre du temps (le lot 5 mêle ses messages, les gestes et les traces).
+        if (listeAlix.actif) fil.sort((a, b) => a.quand - b.quand);
+        return Response.json({ messages: [{ id: 1, de: "greg", texte: "Bonjour Alix", quand: hier }, { id: 2, de: "alix", texte: "Bonjour, je suis là.", quand: hier + 60 }, ...fil], suite: null });
       }
       conversationAlix.recus.push({ ...JSON.parse(init.body), compte });
+      if (listeAlix.actif) {
+        const recu = JSON.parse(init.body);
+        listeAlix.recus.push(recu);
+        if (/^Baisse le prix /.test(recu.texte) || recu.texte === "oui") return reponseDesGestes(recu);
+        const n = ++listeAlix.n, quand = Math.floor(Date.now() / 1000);
+        let rendu = { reponse: "Bien." };
+        if (recu.texte === "Mes maisons à Marbella") rendu = { reponse: "En voici six.", liste: listeAlix.liste };
+        else if (recu.texte === "Envoie la fiche de la maison" && !recu.bien) rendu = { reponse: "Lequel ?", liste: listeAlix.lequel };
+        else if (recu.bien) rendu = { reponse: "Je prépare sa fiche.", cartes: [{ genre: "bien", ref: recu.bien }] };
+        listeAlix.fil.push({ id: "lq" + n, de: "greg", texte: recu.texte, quand: quand - 1 }, { id: "lr" + n, de: "alix", texte: rendu.reponse, quand });
+        return Response.json({ ...rendu, id: "lr" + n, quand });
+      }
       if (piecesAlix.actif) {
         const recu = JSON.parse(init.body), n = ++piecesAlix.n, quand = Math.floor(Date.now() / 1000);
         piecesAlix.recus.push(recu);
@@ -2337,7 +2362,8 @@ try {
     await page4.waitForFunction(([t, n]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent === t).length > n
       && !document.querySelector(".ax-fil-in[aria-busy]") && !document.querySelector(".ax-ecrit"), [attendue, avant], { timeout: 15000 });
   };
-  const auBout = (sel) => page4.locator(`.ax-msg.alix:last-of-type ${sel}`);
+  // La dernière réponse « C'est fait. » : depuis le lot 5, la phrase d'une annulation entre au fil après elle.
+  const auBout = (sel) => page4.locator(".ax-msg.alix", { has: page4.locator(".ax-bulle", { hasText: /^C'est fait\.$/ }) }).last().locator(sel);
   const lignesSuivi = () => page4.evaluate(() => [...document.querySelectorAll("#vue > .ax-suivi .ax-trace")].map((t) => ({
     t: t.querySelector(".ax-trace-t").textContent.replace(/\u00a0/g, " "), q: t.querySelector(".ax-trace-q").textContent, alix: t.querySelector(".ax-trace-alix").getAttribute("aria-label") })));
   try {
@@ -2385,7 +2411,10 @@ try {
     cas("1440×900 : le Suivi entre les chiffres et la Présentation", await page4.evaluate(() => { const b = document.querySelector("#vue > .ax-suivi"); return (b.previousElementSibling.matches(".specs, .f-tete")) && b.nextElementSibling.matches(".f-corps"); }));
 
     // « Annuler » : désactivé pendant l'envoi (un seul appel au double clic), puis « Annulé », le prix remis.
-    const envoi = await page4.evaluate(() => { const b = document.querySelector(".ax-msg.alix:last-of-type .ax-annuler"); b.click(); const d = document.querySelector(".ax-msg.alix:last-of-type .ax-annuler"); const desactive = !!d && d.disabled; d?.click(); return desactive; });
+    const envoi = await page4.evaluate(() => {
+      const fait = () => [...document.querySelectorAll(".ax-msg.alix")].filter((m) => m.querySelector(".ax-bulle")?.textContent === "C'est fait.").at(-1);
+      fait().querySelector(".ax-annuler").click(); const d = fait().querySelector(".ax-annuler"); const desactive = !!d && d.disabled; d?.click(); return desactive;
+    });
     await auBout(".ax-annule").waitFor({ timeout: 5000 });
     cas("1440×900 : « Annuler » désactivé pendant l'envoi, un seul appel", envoi && annulations === 1);
     cas("1440×900 : « Annuler » remet le prix, « Annulé » s'affiche", prixDe() === prixDepart && (await auBout(".ax-annule").textContent()) === "Annulé"
@@ -2485,7 +2514,7 @@ try {
     await auBout(".ax-annule").waitFor({ timeout: 5000 });
     cas("409 : le prix changé à la main, le refus s'affiche à la place d'« Annuler »", main && prixDe() === "CHF 2’200’000"
       && (await auBout(".ax-annule").textContent()) === "Le prix a changé depuis. Rien n'est annulé." && await page4.locator(".ax-annuler").count() === 0);
-    const prixRelu = await page4.waitForFunction(() => document.querySelector(".ax-msg.alix:last-of-type .ax-carte-prix > span")?.textContent === "CHF 2’200’000", null, { timeout: 5000 }).then(() => true, () => false);
+    const prixRelu = await page4.waitForFunction(() => [...document.querySelectorAll(".ax-msg.alix")].filter((m) => m.querySelector(".ax-bulle")?.textContent === "C'est fait.").at(-1)?.querySelector(".ax-carte-prix > span")?.textContent === "CHF 2’200’000", null, { timeout: 5000 }).then(() => true, () => false);
     cas("409 : la carte relit le bien : le prix courant, sans ancien barré", prixRelu && (await auBout(".ax-carte-prix > span").textContent()) === "CHF 2’200’000"
       && await page4.locator(".ax-carte-prix s").count() === 0
       && await page4.evaluate(() => [...document.querySelectorAll(".ax-carte-prix > span")].every((s) => s.textContent === "CHF 2’200’000")));
@@ -3122,6 +3151,237 @@ try {
     R2.objets.delete(LISTE_PANNEAU);
     Object.assign(piecesAlix, { actif: false, envoi: null });
     await page6.close();
+  }
+
+  // Alix en panneau, lot 5 (plan du 18.12.2026, tâche 7) : ce qu'Alix dit, à 1440×900 puis 390×844. Une liste de six
+  // maisons : quatre cartes, le prix seul, « Voir les 6 » ouvre le portefeuille sur le type et la commune. « Lequel ? » :
+  // un toucher renvoie le message d'avant avec le bien, la bulle de Greg porte sa puce. « Annuler » : la phrase d'Alix
+  // entre au fil avec la carte. Un message posé au fil entre deux relectures : panneau fermé, le bouton passe en sable ;
+  // jamais deux bulles pour un même id. « Dans les notes ? » Oui : la note part dans Notes sous « Ajoutées par Alix ».
+  // La fiche d'un client montre le Suivi de ses traces. Un compte hors liste n'a rien de tout cela. Données d'essai.
+  console.log("Alix en panneau : ce qu'Alix dit");
+  await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: ["gregory-lyonnet"] }));
+  const maisons = donnees().annonces.filter((a) => a.categorie === "Maison" && a.localite === "Marbella" && !a.archivee);
+  const essai5 = donnees().annonces.find((a) => a.slug === BIEN_ESSAI.slug);
+  Object.assign(listeAlix, { actif: true, fil: [], n: 0, recus: [], liste: maisons.slice(0, 6).map((a) => a.slug), lequel: maisons.slice(0, 2).map((a) => a.slug) });
+  Object.assign(gestesAlix, { actif: true, bien: essai5.slug, montant: 0, fil: [], n: 0 });
+  // La baisse puis l'annulation passent par les gestes du lot 2 : Alix écrit avec sa clé.
+  Object.assign(env, { GESTION_ALIX_CLE: gestesAlix.cle, GESTION_ALIX_COMPTES: EMAIL });
+  const page7 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+  const erreurs7 = [];
+  page7.on("pageerror", (e) => erreurs7.push(e.message));
+  const CAPT7 = process.env.CAPTURES;
+  const capture7 = (nom, largeur) => CAPT7 ? page7.screenshot({ path: path.join(CAPT7, `alix-lot5-${nom}-${largeur}.png`) }) : null;
+  const bouton7 = page7.locator("#ax-bouton");
+  const vrai7 = (p) => p.then(() => true, () => false);
+  const nb7 = (t) => page7.evaluate((x) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === x).length, t);
+  const ecrire7 = async (texte, attendue) => {
+    const avant = await nb7(attendue);
+    await page7.fill("#ax-champ", texte);
+    await page7.keyboard.press("Enter");
+    return vrai7(page7.waitForFunction(([t, n]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === t).length > n
+      && !document.querySelector(".ax-fil-in[aria-busy]") && !document.querySelector(".ax-ecrit"), [attendue, avant], { timeout: 15000 }));
+  };
+  // La dernière réponse d'Alix de ce texte.
+  const reponse7 = (t) => page7.locator(".ax-msg.alix", { has: page7.locator(".ax-bulle", { hasText: t }) }).last();
+  const ouvrir7 = async () => { if (await bouton7.getAttribute("aria-expanded") !== "true") await bouton7.click(); await page7.locator("#ax-champ").waitFor({ timeout: 5000 }); };
+  const fermer7 = async () => { if (await bouton7.getAttribute("aria-expanded") === "true") await bouton7.click(); };
+  // Revenir sur la page : la relecture part tout de suite (comme toutes les 30 s).
+  const revenir7 = () => page7.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  let clientEssai = "";
+  try {
+    await page7.goto(ADRESSE + "/gestion/connexion");
+    await page7.fill('input[name="email"]', EMAIL);
+    await page7.fill('input[name="pass"]', MDP);
+    await Promise.all([page7.waitForURL(/\/gestion\/$/), page7.locator('#formulaire [type="submit"]').click()]);
+    await page7.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await bouton7.waitFor({ timeout: 5000 });
+    // Un client d'essai, sa recherche et deux traces d'Alix (relance, report), comme « À traiter » les écrit.
+    clientEssai = await page7.evaluate(async () => {
+      const r = await fetch("/api/gestion/clients/recherches", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ client: { prenom: "Lina", nom: "Essai", telephone: "+41790001111", direct: true }, criteres: { transaction: "vente", types: ["villa"], communes: ["Cologny"] }, suivi: { statut: "active" } }) }).then((x) => x.json());
+      RECHERCHES.push(rechercheDepuis(r.recherche));
+      return r.recherche.id;
+    });
+    await ecrireTrace(env, "gregory-lyonnet", clientEssai, "report", "Relance reportée au 20.12.");
+    await ecrireTrace(env, "gregory-lyonnet", clientEssai, "relance", "Relancé le 19.12.");
+
+    for (const [taille, largeur, hauteur] of [["1440×900", 1440, 900], ["390×844", 390, 844]]) {
+      await page7.setViewportSize({ width: largeur, height: hauteur });
+      await page7.evaluate(() => A.aller("portefeuille"));
+      await ouvrir7();
+
+      // La liste : quatre cartes, le prix seul, puis « Voir les 6 ».
+      const vue = await ecrire7("Mes maisons à Marbella", "En voici six.");
+      const rep = reponse7("En voici six.");
+      const cartes = rep.locator(".ax-liste .ax-carte");
+      cas(`${taille} : six maisons : quatre cartes, puis « Voir les 6 »`, vue && await cartes.count() === 4 && (await rep.locator(".ax-liste .ax-voir").textContent()) === "Voir les 6");
+      const premiere = maisons[0];
+      cas(`${taille} : chaque carte : la photo, le titre, le prix seul`, (await cartes.first().locator(".ax-carte-t").textContent()) === premiere.titre
+        && (await cartes.first().locator(".ax-carte-prix > span").textContent()) === prixAffiche(premiere.prix)
+        && await rep.locator(".ax-liste .ax-carte-s").count() === 0 && await cartes.first().locator(".ax-carte-photo").count() === 1);
+      cas(`${taille} : « Voir les 6 » sous la dernière carte, à gauche`, await page7.evaluate(() => {
+        const z = [...document.querySelectorAll(".ax-liste")].at(-1), v = z.querySelector(".ax-voir"), c = [...z.querySelectorAll(".ax-carte")].at(-1);
+        return v.getBoundingClientRect().top >= c.getBoundingClientRect().bottom && Math.abs(v.getBoundingClientRect().left - c.getBoundingClientRect().left) <= 12;
+      }));
+      await capture7("liste", largeur);
+      await rep.locator(".ax-voir").click();
+      const filtre = await vrai7(page7.waitForFunction((slug) => { const b = bienDe(slug); return S.vue === "portefeuille" && S.site === b.site && S.groupe === (GROUPES[b.type] || "Tous") && S.lieu === (lieu(b) === b.commune ? b.commune : ""); }, premiere.slug, { timeout: 5000 }));
+      cas(`${taille} : « Voir les 6 » ouvre le portefeuille de Marbella sur le groupe des maisons, sans quartier`, filtre
+        && await page7.evaluate((slug) => filtrer().some((b) => b.slug === slug), premiere.slug));
+      cas(`${taille} : ${largeur < 768 ? "sur le téléphone, le panneau se rabat" : "le panneau reste ouvert"}`, (await bouton7.getAttribute("aria-expanded")) === (largeur < 768 ? "false" : "true"));
+      await capture7("voir-les", largeur);
+      await ouvrir7();
+
+      // « Lequel ? » : deux cartes à choisir ; un toucher renvoie le message d'avant avec le bien.
+      const question = await ecrire7("Envoie la fiche de la maison", "Lequel ?");
+      const lequel = reponse7("Lequel ?");
+      const choix = lequel.locator(".ax-liste [data-ax-choix]");
+      cas(`${taille} : « Lequel ? » : deux cartes à choisir, aucune choisie, sans « Voir les »`, question && await choix.count() === 2
+        && await lequel.locator('.ax-carte[aria-current="true"], .ax-voir').count() === 0);
+      await capture7("lequel", largeur);
+      const avant = listeAlix.recus.length;
+      await choix.nth(1).click();
+      const repondu = await vrai7(page7.waitForFunction(() => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === "Je prépare sa fiche.")
+        && !document.querySelector(".ax-ecrit"), null, { timeout: 15000 }));
+      const recu = listeAlix.recus.at(-1);
+      cas(`${taille} : le toucher renvoie « Envoie la fiche de la maison » avec le bien choisi`, repondu && listeAlix.recus.length === avant + 1
+        && recu.texte === "Envoie la fiche de la maison" && recu.bien === maisons[1].slug, JSON.stringify(recu));
+      cas(`${taille} : la carte choisie reste marquée, les cartes ouvrent ensuite la fiche`, await lequel.locator('.ax-carte[aria-current="true"]').count() === 1
+        && (await lequel.locator('.ax-carte[aria-current="true"] .ax-carte-t').textContent()) === maisons[1].titre
+        && await lequel.locator("[data-ax-choix]").count() === 0 && await lequel.locator("[data-ax-bien]").count() === 2);
+      cas(`${taille} : le trait de la carte choisie est bleu, un seul`, await page7.evaluate(() => {
+        const c = [...document.querySelectorAll('.ax-msg.alix .ax-carte[aria-current="true"]')].at(-1);
+        return getComputedStyle(c).borderTopColor === getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().replace(/^#(..)(..)(..)$/, (_, r, g, b) => `rgb(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)})`);
+      }));
+      const puce = page7.locator(".ax-msg.greg .ax-puce-bien").last();
+      cas(`${taille} : la bulle de Greg porte la puce du bien, « Bien à l’écran : » pour le lecteur d'écran`, await puce.count() === 1
+        && (await puce.locator(".ax-contexte-t").textContent()) === "Bien à l’écran\u00a0: " + maisons[1].titre
+        && (await puce.locator(".ax-cache").textContent()) === "Bien à l’écran\u00a0: " && await puce.locator(".ax-contexte-img img").count() === 1
+        && await page7.evaluate(() => { const c = [...document.querySelectorAll(".ax-msg.greg .ax-puce-bien .ax-cache")].at(-1).getBoundingClientRect(); return c.width <= 1 && c.height <= 1; }));
+      await capture7("lequel-choisi", largeur);
+
+      // L'annulation : la phrase d'Alix entre au fil, avec la carte du bien, une seule fois.
+      const demande = await ecrire7("Baisse le prix de la villa d'essai à 2 400 000", "Je passe le prix à CHF 2400000 ? Répondez oui pour confirmer.");
+      const faite = await ecrire7("oui", "C'est fait.");
+      cas(`${taille} : la baisse demandée, puis faite, « Annuler » dessous`, demande && faite && await reponse7("C'est fait.").locator(".ax-annuler").count() === 1);
+      const phrase = `Le prix de la villa d’essai est de nouveau ${prixAffiche(essai5.prix)}.`;
+      await reponse7("C'est fait.").locator(".ax-annuler").click({ timeout: 5000 });
+      const entree = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ").startsWith("Le prix ") && b.textContent.includes("est de nouveau")), phrase, { timeout: 8000 }));
+      const msgAnn = page7.locator(".ax-msg.alix", { has: page7.locator(".ax-bulle", { hasText: "est de nouveau" }) }).last();
+      cas(`${taille} : « Annuler » : la phrase d'Alix entre au fil, avec la carte du bien`, entree && await msgAnn.locator(`.ax-carte[data-ax-bien="${essai5.slug}"]`).count() === 1
+        && await page7.locator(".ax-msg.alix .ax-annule").count() >= 1, await msgAnn.locator(".ax-bulle").textContent().catch(() => ""));
+      const texteAnn = (await msgAnn.locator(".ax-bulle").textContent()).replace(/\u00a0/g, " ");
+      const avantRelu = await nb7(texteAnn);
+      await revenir7();
+      await page7.waitForTimeout(800);
+      cas(`${taille} : relu, la phrase ne fait pas une bulle de plus`, await nb7(texteAnn) === avantRelu);
+      await capture7("annulation", largeur);
+
+      // Un message d'Alix posé au fil entre deux relectures : panneau ouvert, il entre une fois.
+      const q0 = Math.floor(Date.now() / 1000);
+      listeAlix.fil.push({ id: "lx" + largeur + "a", de: "alix", texte: `Une visite est demandée (${largeur}).`, quand: q0 });
+      await revenir7();
+      const neufOuvert = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t), `Une visite est demandée (${largeur}).`, { timeout: 5000 }));
+      await revenir7();
+      await page7.waitForTimeout(800);
+      cas(`${taille} : panneau ouvert, le message relu entre une seule fois`, neufOuvert && await nb7(`Une visite est demandée (${largeur}).`) === 1);
+
+      // Panneau fermé : le message suivant passe le bouton en sable. À 1440, par la relecture des 30 s ; à 390, au retour sur la page.
+      await fermer7();
+      const enSable = (await bouton7.getAttribute("class")).includes("ax-nonlu");
+      if (enSable) console.log("  lignes en attente : " + JSON.stringify(await page7.locator(".ax-taches .ax-tache-nom").allTextContents()));
+      cas(`${taille} : fermé, rien de neuf : le bouton n'est pas en sable`, !enSable);
+      listeAlix.fil.push({ id: "lx" + largeur + "b", de: "alix", texte: `Le mandat est signé (${largeur}).`, quand: q0 + 1 });
+      if (largeur >= 768) {
+        const sable = await vrai7(page7.waitForFunction(() => document.getElementById("ax-bouton").classList.contains("ax-nonlu"), null, { timeout: 40000 }));
+        cas(`${taille} : panneau fermé, la relecture des 30 s passe le bouton en sable`, sable && (await bouton7.getAttribute("aria-label")) === "Alix, nouveau message");
+      } else {
+        await revenir7();
+        const sable = await vrai7(page7.waitForFunction(() => document.getElementById("ax-bouton").classList.contains("ax-nonlu"), null, { timeout: 5000 }));
+        cas(`${taille} : panneau fermé, au retour sur la page, le bouton passe en sable`, sable && (await bouton7.getAttribute("aria-label")) === "Alix, nouveau message");
+      }
+      await capture7("sable", largeur);
+      await ouvrir7();
+      await page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t), `Le mandat est signé (${largeur}).`, { timeout: 5000 }).catch(() => {});
+      cas(`${taille} : rouvert, le message est là une fois, le bouton n'est plus en sable`, await nb7(`Le mandat est signé (${largeur}).`) === 1 && !(await bouton7.getAttribute("class")).includes("ax-nonlu"));
+
+      // « Dans les notes ? » : la question d'Alix dans « À traiter » ; Oui : la phrase au fil, la note dans Notes.
+      const noteTexte = `Visite chez Lina Essai jeudi à 10 h (${largeur})`;
+      listeAlix.fil.push({ id: "ln" + largeur + "g", de: "greg", texte: noteTexte, quand: q0 + 2 }, { id: "ln" + largeur + "a", de: "alix", texte: "Je le mets dans les notes ?", quand: q0 + 3 });
+      await revenir7();
+      const tache = page7.locator(".ax-taches .ax-tache-note");
+      const vueTache = await vrai7(tache.waitFor({ state: "attached", timeout: 8000 }));
+      if (vueTache && await page7.locator('.ax-taches-t[aria-expanded="false"]').count()) await page7.locator(".ax-taches-t").click();
+      cas(`${taille} : « Dans les notes ? » dans « À traiter », le texte dessous, Oui et Non à droite`, vueTache
+        && (await tache.locator(".ax-tache-nom").textContent()) === "Dans les notes\u00a0?" && (await tache.locator(".ax-tache-quoi").textContent()) === noteTexte
+        && JSON.stringify(await tache.locator(".ax-oui-non button").allTextContents()) === JSON.stringify(["Oui", "Non"])
+        && await tache.locator('[data-ax-geste="oui"]').getAttribute("aria-label") === "Oui, dans les notes"
+        && await tache.locator('[data-ax-geste="non"]').getAttribute("aria-label") === "Non, ne rien noter");
+      cas(`${taille} : Oui et Non sur la ligne, à droite du texte`, await page7.evaluate(() => {
+        const t = document.querySelector(".ax-taches .ax-tache-note"), l = t.querySelector(".ax-tache-l").getBoundingClientRect(), o = t.querySelector(".ax-oui-non").getBoundingClientRect();
+        return o.left >= l.right - 1 && Math.abs((o.top + o.bottom) / 2 - (l.top + l.bottom) / 2) <= 4;
+      }));
+      await capture7("dans-les-notes", largeur);
+      await tache.locator('[data-ax-geste="oui"]').click();
+      const noteFaite = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === `Je l’ai mis dans les notes\u00a0: «\u00a0${t}\u00a0»`), noteTexte, { timeout: 8000 }));
+      cas(`${taille} : Oui : la ligne part, « Je l’ai mis dans les notes : « … » » arrive dans le fil`, noteFaite && await tache.count() === 0);
+
+      // Notes : « Ajoutées par Alix » au-dessus des notes d'Alix, dans la colonne de la liste.
+      if (largeur < 768) await fermer7();
+      await page7.evaluate(() => A.aller("notes"));
+      if (largeur < 768) await page7.locator('.n-tel-dos [data-a="n-dossier"][data-v="tout"]').click();
+      const groupe = page7.locator(".ax-n-alix").first();
+      // Notes relit ses changements chaque seconde : la note d'Alix y arrive.
+      const titre = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-n-alix .n-ln-nom")].some((n) => n.textContent === t), noteTexte, { timeout: 8000 }));
+      const nomsAlix = titre ? await groupe.locator(".n-ln .n-ln-nom").allTextContents() : [];
+      if (!titre || !nomsAlix.includes(noteTexte) || nomsAlix.length !== (largeur < 768 ? 2 : 1)) console.log("  notes d'Alix vues : " + JSON.stringify(nomsAlix));
+      cas(`${taille} : Notes : « Ajoutées par Alix » au-dessus des notes d'Alix`, titre && (await groupe.locator(".n-sec-t").textContent()) === "Ajoutées par Alix"
+        && nomsAlix.includes(noteTexte) && nomsAlix.length === (largeur < 768 ? 2 : 1), JSON.stringify(nomsAlix));
+      cas(`${taille} : les autres notes restent rangées par date`, await page7.evaluate(() => [...document.querySelectorAll("#n-liste > .n-sec:not(.ax-n-alix) .n-sec-t, #n-sections > .n-sec:not(.ax-n-alix) .n-sec-t")].every((t) => t.textContent !== "Ajoutées par Alix")));
+      await capture7("notes", largeur);
+
+      // Contacts : la fiche du client, « Suivi » et ses traces, l'étoile et « Par Alix ».
+      await page7.evaluate((id) => A["voir-recherche"](id), clientEssai);
+      const suivi = page7.locator(".cp-cols > .ax-c-suivi");
+      const vuSuivi = await vrai7(suivi.waitFor({ timeout: 8000 }));
+      const traces = vuSuivi ? await page7.evaluate(() => [...document.querySelectorAll(".ax-c-suivi .ax-trace")].map((t) => ({ t: t.querySelector(".ax-trace-t").textContent, alix: t.querySelector(".ax-trace-alix").getAttribute("aria-label") }))) : [];
+      cas(`${taille} : Contacts : « Suivi » et les deux traces, la plus récente d'abord, l'étoile « Par Alix »`, vuSuivi && (await suivi.locator("h2").textContent()) === "Suivi"
+        && JSON.stringify(traces.map((x) => x.t)) === JSON.stringify(["Relancé le 19.12.", "Relance reportée au 20.12."]) && traces.every((x) => x.alix === "Par Alix"), JSON.stringify(traces));
+      cas(`${taille} : le Suivi sous « Sa recherche », à l'écart des blocs voisins`, await page7.evaluate(() => {
+        const s = document.querySelector(".ax-c-suivi").getBoundingClientRect(), r = document.querySelector(".cp-recherche").getBoundingClientRect();
+        const b = document.querySelector(".cp-biens-bloc")?.getBoundingClientRect();
+        return s.top - r.bottom >= 16 && (!b || b.top - s.bottom >= 16 || b.top < r.top);
+      }));
+      await page7.waitForTimeout(500);
+      await capture7("contacts", largeur);
+      await page7.evaluate(() => A.aller("portefeuille"));
+    }
+    cas("ce qu'Alix dit : sans erreur dans la console", !erreurs7.length || (console.log(erreurs7.join("\n")), false));
+
+    // Un compte hors liste : Contacts et Notes comme aujourd'hui, ni Suivi ni « Ajoutées par Alix ».
+    await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: [] }));
+    await page7.setViewportSize({ width: 1440, height: 900 });
+    await page7.reload();
+    await page7.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page7.waitForTimeout(600);
+    await page7.evaluate((id) => A["voir-recherche"](id), clientEssai);
+    await page7.locator(".cp-cols").waitFor({ timeout: 5000 });
+    await page7.waitForTimeout(600);
+    const sansSuivi = await page7.locator(".ax-c-suivi").count() === 0;
+    await page7.evaluate(() => A.aller("notes"));
+    await page7.locator("#n-liste .n-ln").first().waitFor({ timeout: 8000 }).catch(() => {});
+    await page7.waitForTimeout(600);
+    cas("hors liste : ni bouton, ni Suivi dans Contacts, ni « Ajoutées par Alix » dans Notes", sansSuivi && await page7.locator("#ax-bouton, .ax-n-alix").count() === 0
+      && await page7.evaluate(() => typeof window.AlixPanneau === "undefined"));
+  } finally {
+    R2.objets.delete(LISTE_PANNEAU);
+    Object.assign(listeAlix, { actif: false });
+    Object.assign(gestesAlix, { actif: false });
+    delete env.GESTION_ALIX_CLE;
+    delete env.GESTION_ALIX_COMPTES;
+    if (clientEssai) await page7.evaluate((id) => fetch("/api/gestion/clients/recherches/" + id, { method: "DELETE", credentials: "same-origin" }), clientEssai).catch(() => {});
+    await page7.close();
   }
 } catch (e) {
   echecs.push("parcours interrompu : " + e.message.split("\n")[0]);

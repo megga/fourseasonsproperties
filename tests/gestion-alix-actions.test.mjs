@@ -16,6 +16,7 @@ const SITE = path.join(RACINE, "templates", "myproperties");
 const { CLE_COMPTES } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { alixRoute } = await import(pathToFileURL(path.join(SITE, "gestion", "alix.mjs")));
+const { cartesDesMessages } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-cartes.mjs")));
 const { ouvrirTour, TOUR_S } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-actions.mjs")));
 const { base: baseRecherches, creer } = await import(pathToFileURL(path.join(SITE, "gestion", "recherches-d1.mjs")));
 const { lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
@@ -490,6 +491,9 @@ console.log("\nLa trace de l'annulation");
     r.status === 200 && egal(Object.keys(r.json).sort(), ["action", "message"]) && egal(Object.keys(m).sort(), ["cartes", "id", "quand", "texte"])
     && m.id === "t42" && m.quand === 1797580000.25 && m.texte === phrase && m.cartes.length === 1 && m.cartes[0].ref === BIEN && m.cartes[0].prix === "CHF 20’000’000",
     r.corps);
+  const rangees = await cartesDesMessages(envDe(MODULES_ALLUMES), JULIEN, ["t42"]);
+  cas("…la carte du bien rangée sous l'id de la trace (l'historique la rend après un rechargement)",
+    egal(rangees.get("t42")?.cartes, [{ genre: "bien", ref: BIEN }]), JSON.stringify([...rangees]));
 
   // Les états : masquée, archivée, en ligne (l'état d'avant l'action, revenu).
   const phrases = [];

@@ -843,7 +843,13 @@ async function traceDeLAnnulation(env, session, contexte, appeler, action) {
       console.error("alix_actions : trace de l'annulation refusée", r.status);
       return message;
     }
-    return { ...message, id: ident(j.id), quand: date(j.quand) };
+    const ecrit = { ...message, id: ident(j.id), quand: date(j.quand) };
+    // La carte du bien, rangée sous l'id de la trace : l'historique la rend après un rechargement.
+    if (ecrit.id && action.bien) {
+      await rangerCartes(env, session.courtier, ecrit.id, "cartes", [{ genre: "bien", ref: action.bien }])
+        .catch((e) => console.error("alix_actions : carte de l'annulation non rangée", e?.message ?? e));
+    }
+    return ecrit;
   } catch (e) {
     console.error("alix_actions : trace de l'annulation non envoyée", e?.message ?? e);
     return message;

@@ -354,3 +354,34 @@ html[data-mode="sombre"] .greg .ax-carte{background:var(--eleve)}
   .ax-compose .ax-carte-t{animation:none}
   .ax-rond:active,.ax-envoyer:active,.ax-piece-x:active,.ax-photo-btn:active,button.ax-carte:active,.ax-ap-btn:active{transform:none}
 }
+
+/* Lot 5 (maquette « Alix-question ») : sous une réponse, la liste des biens, quatre au plus, le prix seul, puis « Voir les
+   N » en lien discret à gauche. Sous « Lequel ? », la carte choisie garde le trait bleu (aria-current), le seul cadre bleu
+   de la liste. La bulle de Greg porte ensuite la puce du bien, ronde, comme une pièce jointe. */
+.ax-liste{align-self:stretch;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.ax-liste[hidden]{display:none}
+.ax-liste .ax-carte{width:100%}
+.ax-msg.alix .ax-carte[aria-current="true"]{border-color:var(--accent)}
+.ax-voir{height:32px;padding:0 10px;margin-left:-10px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;font-weight:500;color:var(--nuit);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .2s,transform .16s cubic-bezier(.23,1,.32,1)}
+.ax-voir:hover{background:rgba(var(--ombre-rgb),.06)}
+.ax-voir:active{transform:scale(.97)}
+.ax-puce-bien{height:28px;max-width:260px;padding-left:4px;font-size:12px}
+.ax-puce-bien .ax-contexte-img{width:20px;height:20px;flex:none;border-radius:50%;overflow:hidden;background:var(--fond-photo)}
+.ax-puce-bien .ax-contexte-img img{width:100%;height:100%;object-fit:cover;display:block}
+.ax-puce-bien .ax-contexte-t{max-width:220px;cursor:default}
+
+/* « Dans les notes ? » dans « À traiter » : le texte repris tient sur une ligne, Oui et Non à droite, sans ouvrir. */
+.ax-tache-note .ax-tache-quoi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ax-tache-note .ax-oui-non{flex:none}
+.ax-tache-note .ax-oui-non .btn{height:36px;padding:0 14px;font-size:13px;font-weight:500}
+@media (pointer:coarse){.ax-tache-note .ax-oui-non .btn{height:44px}}
+
+/* Le Suivi de la fiche d'un client (Contacts) : sous « Sa recherche », avant les biens, aux mêmes écarts que les blocs
+   voisins. */
+.cp-cols:has(> .ax-c-suivi){grid-template-areas:"r n" "t n" "b n" "s n";grid-template-rows:auto auto auto 1fr}
+.cp-cols.cp-seule:has(> .ax-c-suivi){grid-template-areas:"r" "t" "b" "s"}
+.cp-cols > .ax-c-suivi{grid-area:t;margin-top:var(--e4)}
+.ax-c-suivi+.cp-notes+.cp-biens-bloc,.ax-c-suivi+.cp-biens-bloc{margin-top:var(--e4)}
+@media (max-width:1099px){.ax-c-suivi+.cp-notes,.ax-c-suivi+.cp-biens-bloc{margin-top:var(--e4)}}
+@media (max-width:767px){.cp-cols > .ax-c-suivi,.ax-c-suivi+.cp-notes,.ax-c-suivi+.cp-biens-bloc{margin-top:32px}}
+@media (prefers-reduced-motion:reduce){.ax-voir:active{transform:none}}
