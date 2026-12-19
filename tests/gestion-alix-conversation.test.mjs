@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const { alixRoute, relevantDAlix, TEXTE_MAX, SIGNATURE_S } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "alix.mjs")));
+const { requeteCanonique } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "signature.mjs")));
 const { piecesRoute } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "alix-pieces.mjs")));
 const { fauxD1, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
@@ -39,20 +40,38 @@ function porte(statut = 200, corps = { reponse: "Douze biens à Cologny.", id: "
   return f;
 }
 
+/** Les paramètres de l'adresse reçue, comme le noyau les relit (requete_canonique) : encodés comme encodeURIComponent,
+ *  triés par nom puis par valeur, joints par &. */
+function requeteDe(url) {
+  return [...new URL(url).searchParams].map(([n, v]) => [encodeURIComponent(n), encodeURIComponent(v)])
+    .sort(([n1, v1], [n2, v2]) => (n1 === n2 ? (v1 < v2 ? -1 : v1 > v2 ? 1 : 0) : n1 < n2 ? -1 : 1))
+    .map(([n, v]) => `${n}=${v}`).join("&");
+}
+
 /**
- * L'en-tête X-Gestion-Compte vérifié comme le noyau le vérifie : sa forme, sa signature recalculée ici (clé du panneau,
- * méthode, route du socle, empreinte du texte reçu), son échéance à maintenant + 120 s. Rend le compte signé, ou null.
+ * L'en-tête X-Gestion-Compte vérifié comme le noyau le vérifie : sa forme (v3), sa signature recalculée ici (clé du
+ * panneau, méthode, route du socle, empreinte du texte reçu, paramètres de l'adresse reçue), son échéance à maintenant
+ * + 120 s. Rend le compte signé, ou null.
  */
 function compteVerifie(a, cle = CLE_PANNEAU) {
-  const m = /^v2:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
+  const m = /^v3:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
   if (!m) return null;
   const [, compte, exp, signature] = m;
   const empreinte = a.methode === "POST" ? createHash("sha256").update(JSON.parse(a.brut).texte, "utf8").digest("hex") : "";
-  const attendu = createHmac("sha256", cle).update(`v2\n${compte}\n${exp}\n${a.methode}\n/site/conversation\n${empreinte}`, "utf8").digest("hex");
+  const attendu = createHmac("sha256", cle).update(`v3\n${compte}\n${exp}\n${a.methode}\n/site/conversation\n${empreinte}\n${requeteDe(a.url)}`, "utf8").digest("hex");
   const maintenant = Math.floor(Date.now() / 1000);
   if (attendu !== signature || Math.abs(Number(exp) - (maintenant + SIGNATURE_S)) > 2) return null;
   return compte;
 }
+
+console.log("La signature v3 : la ligne des paramètres");
+// Les mêmes vecteurs que le noyau (tests/test_site_conversation.py de megga-agents, test_v3_ordre_indifferent et
+// test_requete_canonique_du_noyau) : triés par nom puis par valeur, encodés comme encodeURIComponent.
+cas("requeteCanonique : triée, encodée, vide sans paramètre", requeteCanonique(null) === "" && requeteCanonique(new URLSearchParams()) === ""
+  && requeteCanonique(new URLSearchParams("tour=b&n=1&tour=a")) === "n=1&tour=a&tour=b"
+  && requeteCanonique({ q: "é è+&=/ ~*'()!" }) === "q=%C3%A9%20%C3%A8%2B%26%3D%2F%20~*'()!"
+  && requeteCanonique(new URLSearchParams("q=%C3%A9+%C3%A8%2B%26%3D%2F%20~*'()!")) === "q=%C3%A9%20%C3%A8%2B%26%3D%2F%20~*'()!"
+  && requeteCanonique({ n: 1, tour: "0123456789abcdef0123456789abcdef" }) === "n=1&tour=0123456789abcdef0123456789abcdef");
 
 console.log("La conversation du panneau");
 cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relevantDAlix("/alix/conversation/x"));
@@ -208,6 +227,9 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
     && a.url === `${PORTE}?avant=1797590000` && a.auth === `Bearer ${CLE}` && a.redirect === "manual");
   cas("…le compte de la session signé pour un GET, malgré compte=autre dans l'adresse", compteVerifie(a) === "gregory-lyonnet"
     && compteVerifie({ ...a, methode: "POST", brut: JSON.stringify({ texte: "" }) }) === null);
+  // v3 (lot 5, décision 11) : avant= est signé ; la même signature ne vaut ni pour une autre page, ni sans la borne.
+  cas("v3_avant_signe : l'en-tête commence par v3:, la borne est couverte", a.compte.startsWith("v3:")
+    && compteVerifie({ ...a, url: `${PORTE}?avant=1797590001` }) === null && compteVerifie({ ...a, url: PORTE }) === null);
   cas("historique borné : champs inconnus retirés", r.status === 200 && Object.keys(j).sort().join() === "messages,suite"
     && j.messages.every((m) => Object.keys(m).sort().join() === "de,id,quand,texte"));
   cas("…de hors greg|alix écarté, texte absent écarté", j.messages.map((m) => m.id).join() === "m1,m2,5");
@@ -254,12 +276,13 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 
 const HTML = enc("<!doctype html><script>alert(1)</script>" + " ".repeat(60));
 const SECRET = "Mot de passe : essai-secret-42";
 
-/** La signature du compte, vérifiée pour une route du socle et l'empreinte donnée (texte d'un POST, corps brut, ou ""). */
+/** La signature du compte, vérifiée pour une route du socle, l'empreinte donnée (texte d'un POST, corps brut, ou "") et
+ *  les paramètres de l'adresse appelée (v3). */
 function signeePour(a, chemin, empreinteDe) {
-  const m = /^v2:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
+  const m = /^v3:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(a.compte ?? "");
   if (!m) return null;
   const empreinte = empreinteDe === "" ? "" : createHash("sha256").update(empreinteDe, "utf8").digest("hex");
-  const attendu = createHmac("sha256", CLE_PANNEAU).update(`v2\n${m[1]}\n${m[2]}\n${a.methode}\n${chemin}\n${empreinte}`, "utf8").digest("hex");
+  const attendu = createHmac("sha256", CLE_PANNEAU).update(`v3\n${m[1]}\n${m[2]}\n${a.methode}\n${chemin}\n${empreinte}\n${requeteDe(a.url)}`, "utf8").digest("hex");
   return attendu === m[3] ? m[1] : null;
 }
 

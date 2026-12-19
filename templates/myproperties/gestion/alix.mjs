@@ -20,7 +20,7 @@
 // tout tour, donc sans risque de message en double ; aucun autre statut ne relance. Cette réponse vient sans actions.
 // Les gestes, leurs cartes, le Suivi d'un bien et « Annuler » : plus bas, « Les gestes d'Alix ».
 //   GET  /api/gestion/alix/actions?bien=<slug>   → {lignes: [{id, quand, texte}]}
-//   POST /api/gestion/alix/actions/<id>/annuler  → {action}
+//   POST /api/gestion/alix/actions/<id>/annuler  → {action, message: {id, texte, quand, cartes}}
 // « À traiter » (lot 3), au-dessus du fil : gestion/alix-traiter.mjs.
 //   GET  /api/gestion/alix/a-traiter             → {lignes, total}
 //   POST /api/gestion/alix/a-traiter/<id>        {geste, nom?} → {lignes, total, trace}
@@ -34,12 +34,15 @@
 // Le compte n'est ni dans l'adresse ni dans le corps : il part signé dans l'en-tête X-Gestion-Compte, car la clé du
 // site est aussi posée sur les sites publics (PUBLIC, modules.mjs). Le compte est le courtier de la session, jamais une
 // valeur de la requête ; le noyau vérifie la signature, puis le relie à sa personne gestionnaire.
-//   X-Gestion-Compte: v2:<compte>:<exp>:<signature>
+//   X-Gestion-Compte: v3:<compte>:<exp>:<signature>
 //     exp        secondes Unix, maintenant + 120 (le noyau refuse au-delà, et à plus de 300 s dans le futur)
 //     signature  HMAC-SHA256 hexadécimal, clé GESTION_PANNEAU_CLE (SITE_PANNEAU_CLE au noyau, la même valeur), de
-//                "v2\n<compte>\n<exp>\n<GET|POST>\n<route>\n<empreinte>", route = celle du socle sans paramètres
+//                "v3\n<compte>\n<exp>\n<GET|POST>\n<route>\n<empreinte>\n<requête>", route = celle du socle sans paramètres
 //                (/site/conversation, /site/conversation/trace, /site/rappels), empreinte = SHA-256 hexadécimal du
-//                texte envoyé pour un POST (le texte seul, sans le tour), vide pour un GET
+//                texte envoyé pour un POST (le texte seul, sans le tour), vide pour un GET, requête = les paramètres mis
+//                dans l'adresse (avant=, tour=, n=), en requeteCanonique (gestion/signature.mjs), vide sans paramètre
+//     Le noyau accepte encore v2 (sans la ligne requête) pendant la transition (lot 5, décision 11) ; la gestion n'émet
+//     plus que v3.
 // Sans GESTION_PANNEAU_CLE valable (32 caractères au moins, autre que SOCLE_SITE_CLE), 503 comme sans socle. La porte
 // attend Alix jusqu'à 90 s (endormie, elle met 20 à 60 s à se réveiller) : la gestion ne coupe pas avant elle.
 
@@ -49,8 +52,9 @@ import { ecrireVisibilite } from "./actions.mjs";
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { trouverAnnonce, typeDocument } from "./annonces.mjs";
 import { lireUne } from "./recherches-d1.mjs";
-import { hmacHex, maintenant, sha256Hex } from "./signature.mjs";
+import { hmacHex, maintenant, requeteCanonique, sha256Hex } from "./signature.mjs";
 import { socle } from "./socle.mjs";
+import { deNom, majuscule, nomDuBien } from "./alix-noms.mjs";
 import {
   actionDuCompte, actionsDesMessages, actionsDuBien, actionsDuTour, dernieresSurLesBiens, lierMessage, lignesDuSuivi, marquerAnnulee,
   demarquerAnnulee, montantAffiche, ouvrirTour, poserVisibilite, prixAffiche, prixRange, vueAction,
@@ -98,17 +102,19 @@ export function cleDuPanneau(env, cleDuSite) {
 
 /** L'en-tête X-Gestion-Compte : le compte, l'échéance et la signature de la requête, liée à sa route du socle
  *  (`/site/conversation`, `/site/conversation/trace`, `/site/rappels`) pour qu'elle ne vaille pour aucune autre
- *  (relecture du 18.12.2026) ; texte pour un POST, null pour un GET. */
-export async function compteSigne(cle, compte, methode, chemin, texte) {
+ *  (relecture du 18.12.2026) ; texte pour un POST, null pour un GET ; `params` : ceux mis dans l'adresse (URLSearchParams
+ *  ou objet), signés eux aussi (v3, lot 5) pour qu'une signature ne vaille pas pour un autre tour ou une autre page. */
+export async function compteSigne(cle, compte, methode, chemin, texte, params = null) {
   const exp = maintenant() + SIGNATURE_S;
   const empreinte = texte === null ? "" : await sha256Hex(texte);
-  return `v2:${compte}:${exp}:${await hmacHex(`v2\n${compte}\n${exp}\n${methode}\n${chemin}\n${empreinte}`, cle)}`;
+  const message = `v3\n${compte}\n${exp}\n${methode}\n${chemin}\n${empreinte}\n${requeteCanonique(params)}`;
+  return `v3:${compte}:${exp}:${await hmacHex(message, cle)}`;
 }
 
 /** `contexte` : {config, github} de la gestion, pour lire les annonces et écrire une annulation (gestion/actions.mjs). */
 export async function alixRoute(request, env, route, session, appeler = fetch, contexte = {}) {
   if (route === ROUTE_CONVERSATION) return conversation(request, env, session, appeler, contexte);
-  if (route === ROUTE_ACTIONS || ANNULER.test(route)) return actionsRoute(request, env, route, session, contexte);
+  if (route === ROUTE_ACTIONS || ANNULER.test(route)) return actionsRoute(request, env, route, session, contexte, appeler);
   // « À traiter », au-dessus du fil (lot 3) : gestion/alix-traiter.mjs.
   if (relevantDuTraiter(route)) return traiterRoute(request, env, route, session, appeler, contexte);
   // Les pièces du panneau (lot 4) : gestion/alix-pieces.mjs.
@@ -227,7 +233,9 @@ async function conversation(request, env, session, appeler, contexte) {
     }
   }
   const avant = new URL(request.url).searchParams.get("avant") || "";
-  const parametres = INSTANT.test(avant) ? `?${new URLSearchParams({ avant })}` : "";
+  // Les paramètres mis dans l'adresse, signés tels quels (v3).
+  const params = INSTANT.test(avant) ? new URLSearchParams({ avant }) : null;
+  const parametres = params ? `?${params}` : "";
   // Le tour, lié au compte de la session avant l'appel : seul un tour ouvert ici écrit des gestes et se relit. Une panne
   // de la table ne fait pas échouer la conversation : la réponse vient sans actions.
   if (corps && env.RECHERCHES) {
@@ -252,7 +260,7 @@ async function conversation(request, env, session, appeler, contexte) {
     method: c ? "POST" : "GET",
     headers: {
       authorization: `Bearer ${cle}`,
-      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, c ? "POST" : "GET", "/site/conversation", c ? c.texte : null),
+      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, c ? "POST" : "GET", "/site/conversation", c ? c.texte : null, c ? null : params),
       ...(c ? { "content-type": "application/json" } : {}),
     },
     ...(c ? { body: JSON.stringify(c) } : {}),
@@ -302,7 +310,8 @@ async function conversation(request, env, session, appeler, contexte) {
 //   POST /api/gestion/alix/conversation/arreter {tour} → {arrete: true|false}
 // Le tour doit être un tour ouvert par ce compte (alix_tours, ouvrirTour au POST) : sinon 404, sans appel au socle.
 // Relayés à GET <socle>/site/<client>/conversation/tour et POST …/conversation/arreter, compte signé (chemin sans
-// paramètres ; empreinte du corps brut pour l'arrêt). Un tour inconnu au socle (arrêté, oublié après 10 minutes) : 404.
+// paramètres, `tour=` signé à part en v3 ; empreinte du corps brut pour l'arrêt). Un tour inconnu au socle (arrêté,
+// oublié après 10 minutes) : 404.
 //
 // LA FIN D'UN TOUR (finDuTour), dans le POST ou à la relecture : ses gestes et ses cartes (gestesDuTour), puis ses pièces.
 // La première fin lue (reserverFinDuTour) range chaque pièce rendue par le socle : document et image lus par GET
@@ -351,10 +360,11 @@ async function rangerLesPieces(env, session, s, clePanneau, appeler, tour, messa
         continue;
       }
       if (!["document", "image"].includes(p.genre) || !TYPES_PIECE[p.type] || !Number.isInteger(p.n) || p.n < 1 || p.n > 999) throw new Error("pièce hors forme");
-      const r = await appeler(`${s.base}/site/${s.client}/conversation/piece?${new URLSearchParams({ tour, n: String(p.n) })}`, {
+      const params = new URLSearchParams({ tour, n: String(p.n) });
+      const r = await appeler(`${s.base}/site/${s.client}/conversation/piece?${params}`, {
         headers: {
           authorization: `Bearer ${s.cle}`,
-          "x-gestion-compte": await compteSigne(clePanneau, session.courtier, "GET", "/site/conversation/piece", null),
+          "x-gestion-compte": await compteSigne(clePanneau, session.courtier, "GET", "/site/conversation/piece", null, params),
         },
         redirect: "manual",
       });
@@ -397,11 +407,12 @@ async function tourDuCompte(env, compte, tour) {
 
 /** GET <socle>/site/<client>/conversation/tour?tour=, compte signé. Lève si le socle est injoignable. */
 async function lireTourAuSocle(s, clePanneau, session, appeler, tour) {
-  return appeler(`${s.base}/site/${s.client}/conversation/tour?${new URLSearchParams({ tour })}`, {
+  const params = new URLSearchParams({ tour });
+  return appeler(`${s.base}/site/${s.client}/conversation/tour?${params}`, {
     method: "GET",
     headers: {
       authorization: `Bearer ${s.cle}`,
-      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, "GET", "/site/conversation/tour", null),
+      "x-gestion-compte": await compteSigne(clePanneau, session.courtier, "GET", "/site/conversation/tour", null, params),
     },
     redirect: "manual", // la clé ne suit jamais une redirection
   });
@@ -506,7 +517,8 @@ async function tourRoute(request, env, route, session, appeler, contexte) {
 //     actions  [{id, genre, bien, avant, apres, avantTexte, apresTexte, quand, annulable, annulee}]
 //   GET  /api/gestion/alix/actions?bien=<slug>   → {lignes: [{id, quand, texte}]} : le Suivi du bien, les gestes de ce
 //                                                  compte et leurs annulations, le plus récent d'abord
-//   POST /api/gestion/alix/actions/<id>/annuler  → {action} ; 404 hors de ce compte ; 409 {erreur} : déjà annulée, une
+//   POST /api/gestion/alix/actions/<id>/annuler  → {action, message} ; message : la trace d'Alix (plus bas, « La trace de
+//                                                  l'annulation ») ; 404 hors de ce compte ; 409 {erreur} : déjà annulée, une
 //                                                  action plus récente sur le bien, ou le bien changé depuis (pour un
 //                                                  prix : le français ou l'anglais). `annulee` se pose avant l'écriture
 //                                                  du bien (une seule de deux annulations simultanées passe) et revient
@@ -530,7 +542,13 @@ function cartesLues(brutes) {
 }
 
 /** Les cartes complétées depuis les annonces et les recherches ; une carte inconnue, ou hors des droits, est retirée. */
-async function completerCartes(env, session, contexte, cartes) {
+/** Un autre bien, non archivé, a le même type dans la même commune. */
+function homonyme(donnees, annonce) {
+  const toutes = [...(Array.isArray(donnees?.annonces) ? donnees.annonces : []), ...(Array.isArray(donnees?.masquees) ? donnees.masquees : [])];
+  return toutes.some((a) => a && a.slug !== annonce.slug && !a.archivee && a.categorie === annonce.categorie && a.localite === annonce.localite);
+}
+
+async function completerCartes(env, session, contexte, cartes, { noms = false } = {}) {
   if (!cartes.length) return [];
   let donnees = null;
   if (cartes.some((c) => c.genre === "bien") && contexte.config) {
@@ -547,6 +565,8 @@ async function completerCartes(env, session, contexte, cartes) {
         genre: "bien", ref: annonce.slug, titre: String(annonce.titre || ""), commune: String(annonce.localite || ""),
         reference: annonce.reference ? String(annonce.reference) : null, prix: prixAffiche(annonce.prix),
         vignette: image ? `/gestion/images/${encodeURIComponent(image)}` : null, masquee: !!masquee, archivee: !!annonce.archivee,
+        // Pour nommer le bien dans une phrase d'Alix (alix-noms.mjs), jamais rendus au panneau.
+        ...(noms ? { categorie: String(annonce.categorie || ""), homonyme: homonyme(donnees, annonce) } : {}),
       });
     } else {
       const r = env.RECHERCHES ? await lireUne(env.RECHERCHES, c.ref).catch(() => null) : null;
@@ -616,7 +636,7 @@ const REFUS = {
 };
 const memeEtat = (a, b) => !!a?.masquee === !!b?.masquee && !!a?.archivee === !!b?.archivee;
 
-async function actionsRoute(request, env, route, session, contexte) {
+async function actionsRoute(request, env, route, session, contexte, appeler = fetch) {
   // Le panneau est à l'admin connecté par cookie (la garde du module est passée avant) : jamais à Alix elle-même.
   if (session.via || session.role !== "admin") return json({ erreur: ADMIN_SEUL }, 403);
   if (route === ROUTE_ACTIONS) {
@@ -666,7 +686,70 @@ async function actionsRoute(request, env, route, session, contexte) {
     await demarquer();
     return json({ erreur: r.erreur }, r.statut);
   }
-  return json({ action: vueAction({ ...action, annulee: quand }, new Map()) });
+  const message = await traceDeLAnnulation(env, session, contexte, appeler, action);
+  return json({ action: vueAction({ ...action, annulee: quand }, new Map()), message });
+}
+
+// LA TRACE DE L'ANNULATION (lot 5, décision 3). L'annulation faite, la gestion écrit au fil du compte la phrase d'Alix
+// (POST <socle>/site/<client>/conversation/trace {texte}, compte signé v3, comme les traces de « À traiter ») : Alix la
+// relit au tour suivant, et le panneau la montre comme un message d'Alix, avec la carte du bien.
+//   message  {id, texte, quand, cartes}   id et quand : ceux que le socle rend, null s'il refuse, dort ou n'est pas relié
+//            (l'annulation reste faite, console.error) ; texte : toujours ; cartes : la carte du bien, ou [].
+// Le nom du bien : alix-noms.mjs (« la villa de Cologny », le titre en plus quand un autre bien a le même type dans la
+// même commune). Les états s'accordent au genre du type.
+
+/** La phrase d'Alix après l'annulation d'une action : le prix ou l'état d'avant, revenus (note « textes »). */
+export function phraseDAnnulation(action, carte) {
+  const n = nomDuBien(carte || {});
+  if (action.genre === "prix") {
+    const prix = prixAffiche(action.avant?.prix);
+    const montant = prix === "Prix sur demande" ? "sur demande" : prix;
+    return `Le prix ${deNom(n)} est de nouveau ${montant}.`;
+  }
+  const v = action.avant || {};
+  const e = n.feminin ? "e" : "";
+  const etat = v.archivee ? `archivé${e}` : v.masquee ? `masqué${e}` : "en ligne";
+  return `${majuscule(n.groupe)} est de nouveau ${etat}.`;
+}
+
+/** La trace de l'annulation, écrite au fil du compte : {id, texte, quand, cartes}. Ne lève pas. */
+async function traceDeLAnnulation(env, session, contexte, appeler, action) {
+  let cartes = [];
+  try {
+    cartes = await completerCartes(env, session, contexte, [{ genre: "bien", ref: action.bien }], { noms: true });
+  } catch (e) {
+    console.error("panneau : carte de l'annulation non lue", e?.message ?? e);
+  }
+  const texte = phraseDAnnulation(action, cartes[0]);
+  cartes = cartes.map(({ categorie, homonyme, ...c }) => c);
+  const message = { id: null, texte, quand: null, cartes };
+  const s = socle(env);
+  const clePanneau = s && cleDuPanneau(env, s.cle);
+  if (!clePanneau || !COMPTE_SIGNE.test(String(session.courtier ?? ""))) {
+    console.error("alix_actions : trace de l'annulation non écrite, panneau non relié");
+    return message;
+  }
+  try {
+    const r = await appeler(`${s.base}/site/${s.client}/conversation/trace`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${s.cle}`,
+        "x-gestion-compte": await compteSigne(clePanneau, session.courtier, "POST", "/site/conversation/trace", texte),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ texte }),
+      redirect: "manual", // la clé ne suit jamais une redirection
+    });
+    const j = r.ok ? await r.json().catch(() => null) : null;
+    if (!j || j.id === undefined || j.id === null) {
+      console.error("alix_actions : trace de l'annulation refusée", r.status);
+      return message;
+    }
+    return { ...message, id: ident(j.id), quand: date(j.quand) };
+  } catch (e) {
+    console.error("alix_actions : trace de l'annulation non envoyée", e?.message ?? e);
+    return message;
+  }
 }
 
 /** Remet le bien comme avant l'action, par les écritures de la gestion : {r} de modifierDepot. */

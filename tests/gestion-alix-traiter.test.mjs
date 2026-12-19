@@ -188,8 +188,8 @@ const SANS = await rechercheDe({ nom: "Client Essai Sans Relance" });
     && t[0].url === `${PORTE}/site/agence-essai/conversation/trace`, JSON.stringify(t.map((x) => x.corps)));
   const signe = String(t[0]?.entetes["x-gestion-compte"] || "");
   const [v, compte, exp, sig] = signe.split(":");
-  const attendue = await hmacHex(`v2\n${compte}\n${exp}\nPOST\n/site/conversation/trace\n${await sha256Hex("J’ai noté la relance de Client Essai Un.")}`, CLE_PANNEAU);
-  cas("…X-Gestion-Compte : le compte de la session, signature du texte", v === "v2" && compte === JULIEN && sig === attendue
+  const attendue = await hmacHex(`v3\n${compte}\n${exp}\nPOST\n/site/conversation/trace\n${await sha256Hex("J’ai noté la relance de Client Essai Un.")}\n`, CLE_PANNEAU);
+  cas("…X-Gestion-Compte : le compte de la session, signature du texte", v === "v3" && compte === JULIEN && sig === attendue
     && t[0].entetes.authorization === `Bearer ${CLE_SITE}`);
 
   porte.appels = [];
@@ -377,7 +377,7 @@ console.log("\nRappels");
     && JSON.stringify(p[0].gestes) === JSON.stringify(["fait"]), JSON.stringify(p));
   const lu = porte.appels.find((x) => x.url.endsWith("/rappels"));
   const [, compte, exp, sig] = String(lu?.entetes["x-gestion-compte"] || "").split(":");
-  cas("…lus avec le compte signé, GET sans empreinte", compte === JULIEN && sig === await hmacHex(`v2\n${compte}\n${exp}\nGET\n/site/rappels\n`, CLE_PANNEAU));
+  cas("…lus avec le compte signé, GET sans empreinte", compte === JULIEN && sig === await hmacHex(`v3\n${compte}\n${exp}\nGET\n/site/rappels\n\n`, CLE_PANNEAU));
   porte.appels = [];
   const fait = await geste("p-41", { geste: "fait" });
   cas("rappel_fait : fermé, sans phrase", fait.status === 200 && !ligneDe(fait, "p-41") && !!ligneDe(fait, "p-43") && fait.json.trace === null && traces().length === 0);
@@ -453,7 +453,7 @@ console.log("\nL'envoi préparé");
   const lu = porte.appels.find((x) => x.url.endsWith("/envoi"));
   const [, compte, exp, sig] = String(lu?.entetes["x-gestion-compte"] || "").split(":");
   cas("…lue par GET /site/envoi, compte signé, sans empreinte ; le numéro hors de l'identifiant", lu?.methode === "GET" && lu.url === `${PORTE}/site/agence-essai/envoi`
-    && compte === JULIEN && sig === await hmacHex(`v2\n${compte}\n${exp}\nGET\n/site/envoi\n`, CLE_PANNEAU) && !/790000021/.test(id));
+    && compte === JULIEN && sig === await hmacHex(`v3\n${compte}\n${exp}\nGET\n/site/envoi\n\n`, CLE_PANNEAU) && !/790000021/.test(id));
   porte.envoi = { ...porte.envoi, nom: "" };
   cas("…sans nom : le numéro, avec son « + »", ligneDe(await aTraiter(), id)?.question === "Envoyer à +41790000021 ?");
   preparer();
@@ -473,7 +473,7 @@ console.log("\nL'envoi préparé");
   const brut = JSON.stringify({ geste: "envoyer", quand });
   const [, c2, e2, s2] = String(poste?.entetes["x-gestion-compte"] || "").split(":");
   cas("envoyer_inscrit : POST /site/envoi {geste: envoyer, quand}, le quand exact du GET, signé sur le corps brut envoyé", JSON.stringify(poste?.corps) === brut
-    && poste.corps.quand === quand && c2 === JULIEN && s2 === await hmacHex(`v2\n${c2}\n${e2}\nPOST\n/site/envoi\n${await sha256Hex(brut)}`, CLE_PANNEAU), JSON.stringify(poste?.corps));
+    && poste.corps.quand === quand && c2 === JULIEN && s2 === await hmacHex(`v3\n${c2}\n${e2}\nPOST\n/site/envoi\n${await sha256Hex(brut)}\n`, CLE_PANNEAU), JSON.stringify(poste?.corps));
   const envois = await envoisDe(INSCRIT);
   cas("…inscrit dans la recherche au même numéro (079… = 41…), date du jour à Genève", ok.status === 200 && ok.json.inscrit === true && ok.json.etat === "envoye"
     && envois.length === avant + 1 && envois.some((x) => x.slug === BIEN && x.envoye === jour(0)), `${ok.corps} ${JSON.stringify(envois)}`);
