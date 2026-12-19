@@ -2041,8 +2041,8 @@
   // Le clic qui suit un glisser n'ouvre pas la note.
   document.addEventListener("click", (e) => { if (Date.now() - glClic < 400 && e.target.closest && e.target.closest(".n-ln")) { e.stopPropagation(); e.preventDefault(); glClic = 0; } }, true);
 
-  // Les outils que partage le panneau Notes des fiches (app/notes-fiches.js).
-  window.OUTILS_NOTES = { clientsDe, nomsClients, decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, rappelEchu, libelleRappel, libelleNote, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
+  // Les outils que partage le panneau Notes des fiches (app/notes-fiches.js) ; auteurDe : « Ajoutées par Alix » (app/alix.js).
+  window.OUTILS_NOTES = { auteurDe: (id) => (note(id) || {}).auteur, clientsDe, nomsClients, decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, rappelEchu, libelleRappel, libelleNote, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
 
   // Les notes se lisent dès l'arrivée : le menu montre leur nombre, et le point d'un rappel échu.
   charger();

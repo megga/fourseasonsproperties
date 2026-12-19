@@ -163,8 +163,11 @@ const API = (() => {
     // Le panneau d'Alix (module alix-panneau, app/alix.js) : le fil, page par page en remontant, et un message à Alix.
     // Un message ne repart jamais tout seul : le tour a pu passer, un second ferait un message en double.
     conversationAlix: (avant) => appeler("GET", "/alix/conversation" + (avant != null ? "?avant=" + encodeURIComponent(avant) : ""), null, null, false, true),
+    // Lot 5 : la relecture du fil toutes les 30 s, qui ne prolonge pas la session (gestion/alix-panneau.mjs).
+    relireAlix: () => appeler("GET", "/alix/conversation?relire=1", null, null, false, true),
     // Lot 4 : les pièces déposées partent avec le message ; un tour long rend 202 {en_cours, tour}, relu par tourAlix.
-    ecrireAlix: (texte, pieces) => appeler("POST", "/alix/conversation", pieces && pieces.length ? { texte, pieces } : { texte }, null, false, true),
+    // Lot 5 : `bien`, le slug choisi sous « Lequel ? ».
+    ecrireAlix: (texte, pieces, bien) => appeler("POST", "/alix/conversation", { texte, ...(pieces && pieces.length ? { pieces } : {}), ...(bien ? { bien } : {}) }, null, false, true),
     tourAlix: (tour) => appeler("GET", "/alix/conversation/tour?tour=" + encodeURIComponent(tour), null, null, false, true),
     arreterAlix: (tour) => appeler("POST", "/alix/conversation/arreter", { tour }, null, false, true),
     // Un PDF ou une photo pour Alix (gestion/alix-pieces.mjs) : les octets du fichier, le type reconnu par le serveur ; le
@@ -177,6 +180,8 @@ const API = (() => {
     // « À traiter » au-dessus du fil (lot 3, gestion/alix-traiter.mjs) : les lignes, et le geste qui en ferme une.
     aTraiterAlix: () => appeler("GET", "/alix/a-traiter", null, null, false, true),
     traiterAlix: (id, corps) => appeler("POST", "/alix/a-traiter/" + encodeURIComponent(id), corps, null, false, true),
+    // Les traces d'Alix sur un client, posées dans sa fiche de Contacts (lot 5, gestion/alix-traces.mjs).
+    tracesAlix: (cible) => appeler("GET", "/alix/traces?cible=" + encodeURIComponent(cible), null, null, false, true),
     // Les accès nominatifs aux sites (gestion/personnes.mjs).
     personnes: () => appeler("GET", "/personnes"),
     creerPersonne: (corps) => appeler("POST", "/personnes", corps),

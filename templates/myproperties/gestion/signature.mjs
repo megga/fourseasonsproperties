@@ -1,7 +1,7 @@
 // Mots de passe et sessions de la gestion : l'empreinte PBKDF2 des mots de
 // passe, la signature HMAC du cookie de session, et leurs outils. Sorti de
 // serveur.mjs, qui les réexporte (les tests et le banc les prennent là).
-// hmacHex et sha256Hex : le compte signé du panneau d'Alix (alix.mjs).
+// hmacHex, sha256Hex et requeteCanonique : le compte signé du panneau d'Alix (alix.mjs).
 
 export const ITERATIONS = 100000; // le plafond de PBKDF2 dans un Worker
 
@@ -50,6 +50,20 @@ export async function verifierSignature(jeton, secret) {
 export async function hmacHex(texte, secret) {
   const sig = await crypto.subtle.sign("HMAC", await cleHmac(secret), new TextEncoder().encode(texte));
   return hex(new Uint8Array(sig));
+}
+
+/** Les paramètres d'une adresse comme le noyau les relit pour la signature v3 du panneau (noyau/app.py,
+ *  requete_canonique) : chaque nom et chaque valeur encodés par encodeURIComponent, triés par nom puis par valeur
+ *  (encodés, donc en ASCII : le même ordre qu'en Python), « nom=valeur » joints par &, "" sans paramètre.
+ *  `params` : URLSearchParams, objet {nom: valeur}, ou null. */
+export function requeteCanonique(params) {
+  if (!params) return "";
+  const entrees = params instanceof URLSearchParams ? [...params] : Object.entries(params);
+  return entrees
+    .map(([nom, valeur]) => [encodeURIComponent(nom), encodeURIComponent(String(valeur))])
+    .sort(([n1, v1], [n2, v2]) => (n1 < n2 ? -1 : n1 > n2 ? 1 : v1 < v2 ? -1 : v1 > v2 ? 1 : 0))
+    .map(([nom, valeur]) => `${nom}=${valeur}`)
+    .join("&");
 }
 
 /** Le SHA-256 d'un texte (en UTF-8), en hexadécimal minuscule. */

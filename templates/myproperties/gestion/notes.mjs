@@ -122,6 +122,17 @@ export function estUneRelecture(request, route) {
   return request.method === "GET" && route === "/notes" && new URL(request.url).searchParams.has("depuis");
 }
 
+/** Une note écrite au nom du compte par la gestion pour Alix (« Dans les notes ? » de « À traiter », lot 5 du panneau,
+ *  gestion/alix-traiter.mjs) : auteur « alix », origine « gestion », sans lien ni rappel. `cle` la rend unique pour ce
+ *  compte : la même clé rejouée n'écrit rien de plus. Rend {id, neuve} ; lève sur un texte vide ou trop long. */
+export async function ecrireNoteDAlix(env, courtier, texte, cle) {
+  const db = await baseNotes(env);
+  return creer(db, {
+    id: nouvelId(), courtier, texte: texteDe(texte), liens: [], place: null, epinglee: false, origine: "gestion", auteur: "alix",
+    rappel: null, cle: `${courtier}:${cle}`, maintenant: new Date().toISOString(),
+  });
+}
+
 export async function notesRoute(request, env, route, config, session, github, attendre = () => {}) {
   try {
     return await routes(request, env, route, config, session, github, attendre);
