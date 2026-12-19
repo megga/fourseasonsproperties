@@ -37,8 +37,10 @@
 //                             internationaux ; aucune ou plusieurs : rien), par POST /clients/recherches/<id>/envois
 //                             {slug, date du jour à Genève}, puis « J’ai envoyé la fiche à … sur WhatsApp. » (ou « le
 //                             message » sans fiche). « ouverture » (hors des 24 heures, le modèle d'ouverture est parti) :
-//                             ni inscription ni phrase, comme le socle. « echec », « aucun » : 409 « Pas fait. Réessaie. »,
-//                             rien de noté : la ligne reste tant que le socle garde l'envoi préparé.
+//                             ni inscription ni phrase, comme le socle. « bloque », « plafond » : l'envoi est effacé au socle,
+//                             « Numéro bloqué. Rien n’est parti. » ou « Plafond du jour atteint. Rien n’est parti. » au fil.
+//                             « echec », « aucun » : 409 « Pas fait. Réessaie. », rien de noté : la ligne reste tant que
+//                             le socle garde l'envoi préparé.
 //                             annuler : POST /site/envoi {geste: "annuler", quand}, puis « Je n’ai rien envoyé. » ; déjà parti
 //                             (« aucun ») : sans phrase. La réponse porte aussi `etat` et `inscrit` (vrai, faux sur une
 //                             panne, null sans inscription à faire) ; une inscription ou une phrase en panne n'annule pas
@@ -528,6 +530,10 @@ async function faireEnvoi(ctx, ligne, geste) {
     const phrase = `Message d’ouverture envoyé à ${qui.replace(/\.+$/, "")}. ${ligne.document ? "La fiche" : "Le message"} part dès sa réponse.`;
     return { phrase, plus: { etat, inscrit: null } };
   }
+  // Numéro bloqué, plafond du jour : le socle a effacé l'envoi préparé, la ligne part et la phrase de Julien
+  // (19.12.2026) s'écrit au fil. Une panne (« echec ») : l'envoi est gardé, la ligne reste avec « Pas fait. Réessaie. ».
+  if (etat === "bloque") return { phrase: "Numéro bloqué. Rien n’est parti.", plus: { etat, inscrit: null } };
+  if (etat === "plafond") return { phrase: "Plafond du jour atteint. Rien n’est parti.", plus: { etat, inscrit: null } };
   if (etat !== "envoye") return { erreur: json({ erreur: PAS_FAIT }, 409) };
   const slug = typeof j.slug === "string" && /^[a-z0-9-]{1,120}$/.test(j.slug) ? j.slug : ligne.slug;
   const inscrit = slug ? await inscrireEnvoi(ctx, j.numero || ligne.personne?.telephone, slug) : null;

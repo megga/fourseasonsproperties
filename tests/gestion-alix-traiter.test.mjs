@@ -542,6 +542,16 @@ console.log("\nL'envoi préparé");
     cas("envoyer_echec : 409 « Pas fait. Réessaie. », sans trace ; la ligne reste, avec Envoyer et Annuler, rien de noté", x.status === 409
       && x.json?.erreur === "Pas fait. Réessaie." && traces().length === 0 && JSON.stringify(apres?.gestes) === JSON.stringify(["envoyer", "annuler"]) && traitee(id) === 0, x.corps);
   }
+  for (const [etat, texte] of [["bloque", "Numéro bloqué. Rien n’est parti."], ["plafond", "Plafond du jour atteint. Rien n’est parti."]]) {
+    preparer();
+    porte.etat = { etat, nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+    porte.appels = [];
+    const avant = (await envoisDe(INSCRIT)).length;
+    const x = await geste(id, { geste: "envoyer" });
+    const apres = ligneDe(await aTraiter(), id);
+    cas(`envoyer_${etat} : « ${texte} » au fil, la ligne part, rien d'inscrit`, x.status === 200 && x.json?.etat === etat && x.json?.trace === true
+      && traces().length === 1 && traces()[0].corps?.texte === texte && !apres && x.json?.inscrit === null && (await envoisDe(INSCRIT)).length === avant, x.corps);
+  }
   {
     // Le socle ne reconnaît plus le quand (un autre envoi préparé entre-temps, ou un instant mal relu) : « aucun », rien
     // ne part, l'envoi reste préparé.
