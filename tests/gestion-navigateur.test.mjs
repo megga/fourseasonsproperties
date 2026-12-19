@@ -3220,11 +3220,17 @@ try {
       const vue = await ecrire7("Mes maisons à Marbella", "En voici six.");
       const rep = reponse7("En voici six.");
       const cartes = rep.locator(".ax-liste .ax-carte");
-      cas(`${taille} : six maisons : quatre cartes, puis « Voir les 6 »`, vue && await cartes.count() === 4 && (await rep.locator(".ax-liste .ax-voir").textContent()) === "Voir les 6");
+      cas(`${taille} : six maisons : quatre cartes, puis « Voir les 6 »`, vue && await cartes.count() === 4 && (await rep.locator(".ax-liste .ax-voir").textContent()) === "Voir les\u00a06");
       const premiere = maisons[0];
       cas(`${taille} : chaque carte : la photo, le titre, le prix seul`, (await cartes.first().locator(".ax-carte-t").textContent()) === premiere.titre
         && (await cartes.first().locator(".ax-carte-prix > span").textContent()) === prixAffiche(premiere.prix)
-        && await rep.locator(".ax-liste .ax-carte-s").count() === 0 && await cartes.first().locator(".ax-carte-photo").count() === 1);
+        && JSON.stringify(await cartes.first().locator(".ax-carte-s > span").allTextContents()) === JSON.stringify([premiere.localite, premiere.reference].filter(Boolean))
+        && await cartes.first().locator(".ax-carte-photo").count() === 1, JSON.stringify(await cartes.first().locator(".ax-carte-s > span").allTextContents()));
+      await cartes.first().focus();
+      cas(`${taille} : une carte de la liste au focus clavier : un seul trait bleu, sans contour`, await cartes.first().evaluate((c) => {
+        const st = getComputedStyle(c);
+        return c.matches(":focus-visible") && st.outlineStyle === "none" && st.borderTopColor !== "rgba(0, 0, 0, 0)";
+      }));
       cas(`${taille} : « Voir les 6 » sous la dernière carte, à gauche`, await page7.evaluate(() => {
         const z = [...document.querySelectorAll(".ax-liste")].at(-1), v = z.querySelector(".ax-voir"), c = [...z.querySelectorAll(".ax-carte")].at(-1);
         return v.getBoundingClientRect().top >= c.getBoundingClientRect().bottom && Math.abs(v.getBoundingClientRect().left - c.getBoundingClientRect().left) <= 12;
@@ -3345,6 +3351,8 @@ try {
       if (!titre || !nomsAlix.includes(noteTexte) || nomsAlix.length !== (largeur < 768 ? 2 : 1)) console.log("  notes d'Alix vues : " + JSON.stringify(nomsAlix));
       cas(`${taille} : Notes : « Ajoutées par Alix » au-dessus des notes d'Alix`, titre && (await groupe.locator(".n-sec-t").textContent()) === "Ajoutées par Alix"
         && nomsAlix.includes(noteTexte) && nomsAlix.length === (largeur < 768 ? 2 : 1), JSON.stringify(nomsAlix));
+      cas(`${taille} : chaque note d'Alix porte l'étoile « Par Alix »`, await groupe.locator(".n-ln").count() >= 1
+        && await groupe.locator(".n-ln").evaluateAll((ls) => ls.every((l) => l.querySelectorAll(".n-ln-t .ax-trace-alix[aria-label='Par Alix']").length === 1)));
       cas(`${taille} : les autres notes restent rangées par date`, await page7.evaluate(() => [...document.querySelectorAll("#n-liste > .n-sec:not(.ax-n-alix) .n-sec-t, #n-sections > .n-sec:not(.ax-n-alix) .n-sec-t")].every((t) => t.textContent !== "Ajoutées par Alix")));
       await capture7("notes", largeur);
 

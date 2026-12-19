@@ -530,7 +530,12 @@
   const messageDe = (el) => E.messages.find((m) => m.el && m.el.contains(el)) || null;
   function carteListe(c, prix, attrs, courant) {
     const vignette = c.vignette ? `<img src="${esc(c.vignette)}" alt="" loading="lazy" decoding="async">` : "";
-    return `<button type="button" class="ax-carte" ${attrs} aria-label="${esc(ariaBien(c, prix))}"${courant ? ' aria-current="true"' : ""}><span class="ax-carte-photo">${vignette}</span><span class="ax-carte-tx"><span class="ax-carte-t">${esc(c.titre)}</span>${prix ? `<span class="ax-carte-prix"><span>${esc(prix)}</span></span>` : ""}</span><span class="ax-chev">${IC.chev}</span></button>`;
+    return `<button type="button" class="ax-carte" ${attrs} aria-label="${esc(ariaBien(c, prix))}"${courant ? ' aria-current="true"' : ""}><span class="ax-carte-photo">${vignette}</span><span class="ax-carte-tx"><span class="ax-carte-t">${esc(c.titre)}</span>${sousTitreBien(c)}${prix ? `<span class="ax-carte-prix"><span>${esc(prix)}</span></span>` : ""}</span><span class="ax-chev">${IC.chev}</span></button>`;
+  }
+  // La commune et la référence, comme les cartes du lot 2 : c'est ce qui départage deux biens sous « Lequel ? ».
+  function sousTitreBien(c) {
+    const sous = [c.commune, c.reference].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join("");
+    return sous ? `<span class="ax-carte-s">${sous}</span>` : "";
   }
   function dessinerListe(m) {
     const z = m.el && m.el.querySelector(".ax-liste");
@@ -538,7 +543,7 @@
     const lequel = estLequel(m), choisi = m.id != null ? E.choisis.get(String(m.id)) || "" : "", ouvert = lequel && !choisi && !repondue(m);
     const html = m.liste.slice(0, LISTE_VUE).map((ref) => E.biens.get(ref)).filter(Boolean).map((b) => carteListe(b, prixCarte(b.ref),
       ouvert ? `data-ax-choix="${esc(b.ref)}"` : `data-ax-bien="${esc(b.ref)}"`, lequel && choisi === b.ref)).join("")
-      + (m.liste.length > LISTE_VUE && m.voir ? `<button type="button" class="ax-voir" data-ax-voir-liste>${T.voirLes}${m.liste.length}</button>` : "");
+      + (m.liste.length > LISTE_VUE && m.voir ? `<button type="button" class="ax-voir" data-ax-voir-liste>${T.voirLes.trimEnd()}\u00a0${m.liste.length}</button>` : "");
     if (SIG.get(z) === html) return;
     // Le focus reste sur la même carte (ou « Voir les N ») quand la liste se redessine.
     const a = document.activeElement, i = z.contains(a) ? [...z.children].indexOf(a) : -1;
@@ -697,6 +702,11 @@
     }
     const actif = document.activeElement;
     for (const b of aRanger) { const sec = b.parentNode; groupe.appendChild(b); if (!sec.querySelector(":scope > .n-ln")) sec.remove(); }
+    // Chaque note du groupe porte l'étoile d'Alix, après son titre (maquette).
+    for (const b of groupe.querySelectorAll(":scope > .n-ln")) {
+      const t = b.querySelector(".n-ln-t");
+      if (t && !t.querySelector(".ax-trace-alix")) t.insertAdjacentHTML("beforeend", `<span class="n-ln-i ax-trace-alix" role="img" aria-label="${T.parAlix}">${IC.trace}</span>`);
+    }
     if (actif && aRanger.includes(actif) && document.activeElement !== actif) actif.focus({ preventScroll: true });
   }
 
