@@ -51,7 +51,7 @@ function vueAcces() {
       ${o ? `<div class="rech-corps">${p.sept !== p.connexions ? `<div class="sous">${pluriel(p.sept, "connexion", "connexions")} ces 7 derniers jours</div>` : ""}
         ${suite.map(([t, s]) => `<div class="sous">${heure(t)}, ${esc(nomDeSite(s))}</div>`).join("")}
         <div class="rech-actions acces-actions">${p.etat === "revoquee" ? `<button type="button" class="btn" data-a="acces-retablir" data-v="${p.id}">Rétablir</button>`
-          : `<button type="button" class="btn" data-a="acces-voir" data-v="${p.id}">Mot de passe</button><button type="button" class="btn btn-blanc" data-a="acces-biens" data-v="${p.id}">Biens</button><button type="button" class="btn btn-blanc" data-a="acces-form" data-v="${p.id}">Modifier</button><button type="button" class="btn btn-blanc" data-a="acces-revoquer" data-v="${p.id}">Révoquer</button>`}
+          : `<button type="button" class="btn" data-a="acces-voir" data-v="${p.id}">Mot de passe</button><button type="button" class="btn btn-blanc" data-a="acces-biens" data-v="${p.id}">Biens</button><button type="button" class="btn btn-blanc" data-a="acces-form" data-v="${p.id}">Modifier</button>${p.etat === "active" ? `<button type="button" class="btn btn-blanc" data-a="acces-fermer-sessions" data-v="${p.id}">Fermer les sessions</button>` : ""}<button type="button" class="btn btn-blanc" data-a="acces-revoquer" data-v="${p.id}">Révoquer</button>`}
           <button type="button" class="btn btn-blanc" data-a="acces-effacer" data-v="${p.id}">Supprimer</button></div></div>` : ""}</div>`;
   }).join("");
   // Le mot de passe commun ne sert qu'à un site fermé. Coupé sans accès actif, le site ne s'ouvre plus à personne : dit.
@@ -62,7 +62,35 @@ function vueAcces() {
   const tri = d.personnes.length > 1 ? `<div class="contacts-barre acces-barre"><button type="button" class="btn btn-blanc contacts-trier" data-a="acces-trier">Trier</button>
     <select id="acces-tri" class="contacts-tri" aria-label="Trier">${options(ACCES.tri, TRIS_ACCES)}</select></div>` : "";
   return `${tete}${alerte}${tri}${lignes || (alerte ? "" : `<div class="vide">Aucun accès.</div>`)}
+    ${visitesAcces(d.visites)}
     ${commun ? `<div class="section">Mot de passe commun</div>${commun}` : ""}`;
+}
+
+// Les visites de chaque site (Julien, 21.12.2026) : les pages vues aujourd'hui, sur 7 et sur 30 jours, et une barre
+// par jour sur 30 jours. Le serveur compte (gestion/compteurs.mjs, _worker.js) ; sans ses chiffres, rien ne s'affiche.
+const JOURS_VISITES = 30;
+// Les 30 jours, du plus ancien à aujourd'hui (« 2026-12-21 », le jour de Genève donné par le serveur).
+const joursVisites = (aujourdhui) => {
+  const [a, m, j] = String(aujourdhui).split("-").map(Number);
+  return Array.from({ length: JOURS_VISITES }, (_, i) => new Date(Date.UTC(a, m - 1, j - (JOURS_VISITES - 1 - i))).toISOString().slice(0, 10));
+};
+const jourCourt = (iso) => iso.slice(8, 10) + "." + iso.slice(5, 7);
+function visitesAcces(v) {
+  if (!v || !v.jour || !v.sites) return "";
+  const jours = joursVisites(v.jour);
+  const cartes = SITES.map(([s, nom]) => {
+    const vues = jours.map((j) => Number(v.sites[s]?.[j]) || 0);
+    const somme = (n) => vues.slice(-n).reduce((a, b) => a + b, 0);
+    const haut = Math.max(...vues, 1);
+    const barres = jours.map((j, i) => `<span class="v-jour${i < 6 ? " v-debut" : i > JOURS_VISITES - 7 ? " v-fin" : ""}" data-info="${jourCourt(j)}, ${pluriel(vues[i], "vue", "vues")}"><i style="height:${vues[i] ? Math.max(4, Math.round((vues[i] / haut) * 100)) : 0}%"></i></span>`).join("");
+    const lignes = jours.map((j, i) => `<tr><th scope="row">${jourCourt(j)}</th><td>${vues[i]}</td></tr>`).join("");
+    return `<div class="visite"><b class="visite-site">${nom}</b>
+      <div class="visite-chiffres">${[[1, "Aujourd’hui"], [7, "7 jours"], [JOURS_VISITES, "30 jours"]].map(([n, l]) => `<div><span class="visite-n num">${somme(n)}</span><span class="sous">${l}</span></div>`).join("")}</div>
+      <div class="visite-barres" aria-hidden="true" ontouchstart="">${barres}</div>
+      <div class="visite-axe sous num" aria-hidden="true"><span>${jourCourt(jours[0])}</span><span>${jourCourt(jours[JOURS_VISITES - 1])}</span></div>
+      <table class="lecteur-seul"><caption>${nom}</caption><thead><tr><th scope="col">Jour</th><th scope="col">Vues</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
+  }).join("");
+  return `<div class="section">Visites</div><div class="visites">${cartes}</div>`;
 }
 
 // Le tri des accès (Greg, vocal du 10.12.2026), comme celui des clients : le dernier accès créé d'abord, ou l'ordre
@@ -336,6 +364,9 @@ Object.assign(A, {
   "acces-revoquer": (v) => fenetre({ titre: "Révoquer cet accès ?", sous: accesDe(v).nom, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="acces-revoquer-ok" data-v="${v}">Révoquer</button>` }),
   // Un refus (le dernier accès permanent d'un site coupé) ferme d'abord la confirmation : il ne reste pas derrière.
   "acces-revoquer-ok": (v) => agir(() => API.modifierPersonne(v, { revoque: true }).catch((e) => { fermer(); throw e; }), (r) => { remplacerAcces(r.personne); fermer(); rendreGarder(); toast("Accès révoqué."); }),
+  // Tous les cookies de l'accès coupés, sur tous les appareils : le mot de passe et l'identifiant restent (personnes.mjs).
+  "acces-fermer-sessions": (v) => fenetre({ titre: "Fermer les sessions ?", sous: accesDe(v).nom, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="acces-fermer-sessions-ok" data-v="${v}">Fermer les sessions</button>` }),
+  "acces-fermer-sessions-ok": (v) => agir(() => API.fermerSessionsPersonne(v).catch((e) => { fermer(); throw e; }), (r) => { remplacerAcces(r.personne); fermer(); rendreGarder(); toast("Sessions fermées."); }),
   "acces-retablir": (v) => agir(() => API.modifierPersonne(v, { revoque: false }), (r) => { remplacerAcces(r.personne); rendreGarder(); toast("Accès rétabli."); }),
   "acces-effacer": (v) => fenetre({ titre: "Supprimer cet accès ?", sous: accesDe(v).nom, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="acces-effacer-ok" data-v="${v}">Supprimer</button>` }),
   "acces-effacer-ok": (v) => agir(() => API.effacerPersonne(v).catch((e) => { fermer(); throw e; }), () => {

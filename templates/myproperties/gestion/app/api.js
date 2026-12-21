@@ -187,6 +187,7 @@ const API = (() => {
     creerPersonne: (corps) => appeler("POST", "/personnes", corps),
     modifierPersonne: (id, corps) => appeler("PUT", "/personnes/" + encodeURIComponent(id), corps),
     motDePassePersonne: (id) => appeler("GET", "/personnes/" + encodeURIComponent(id) + "/mot-de-passe"),
+    fermerSessionsPersonne: (id) => appeler("POST", "/personnes/" + encodeURIComponent(id) + "/fermer-sessions", {}),
     effacerPersonne: (id) => appeler("DELETE", "/personnes/" + encodeURIComponent(id)),
     communSite: (site, actif) => appeler("PUT", "/personnes/commun/" + encodeURIComponent(site), { actif }),
     // Les biens qu'un accès ouvre (Greg, 09.12.2026) : la liste entière, un seul bien, et les vignettes floues des cartes.

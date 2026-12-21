@@ -1864,6 +1864,56 @@ try {
   await page.evaluate(() => A.aller("acces"));
   await page.waitForSelector('.contacts-tete [data-a="acces-form"]');
   cas("Accès : la recherche des biens se retire, comme sur les Contacts", await page.locator(".barre").isHidden());
+  // Les visites de chaque site (Julien, 21.12.2026) : trois cartes, les chiffres et une barre par jour sur 30 jours.
+  {
+    const jourG = (j) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date(Date.now() - j * 86400000));
+    D1.sqlite.exec("CREATE TABLE IF NOT EXISTS visites_jour (site TEXT NOT NULL, jour TEXT NOT NULL, vues INTEGER NOT NULL, PRIMARY KEY (site, jour))");
+    D1.sqlite.exec("DELETE FROM visites_jour");
+    const poser = D1.sqlite.prepare("INSERT INTO visites_jour (site, jour, vues) VALUES (?, ?, ?)");
+    for (let j = 0; j < 30; j++) poser.run("geneve", jourG(j), 10 + ((j * 7) % 23));
+    for (const j of [0, 3, 12]) poser.run("marbella", jourG(j), 4 + j);
+    poser.run("dubai", jourG(45), 99);
+    await page.evaluate(() => A.aller("acces"));
+    await page.waitForSelector(".visites .visite");
+    const vis = await page.evaluate(() => {
+      const cartes = [...document.querySelectorAll(".visites .visite")];
+      const chiffres = (c) => [...c.querySelectorAll(".visite-n")].map((n) => Number(n.textContent));
+      const sec = [...document.querySelectorAll("#vue .section")].find((s) => s.textContent === "Visites");
+      const r = cartes.map((c) => c.getBoundingClientRect());
+      const barres = cartes[0].querySelectorAll(".v-jour");
+      const hauteurs = [...barres].map((b) => b.querySelector("i").style.height);
+      return { noms: cartes.map((c) => c.querySelector(".visite-site").textContent), chiffres: cartes.map(chiffres),
+        libelles: [...cartes[0].querySelectorAll(".visite-chiffres .sous")].map((s) => s.textContent), barres: cartes.map((c) => c.querySelectorAll(".v-jour").length),
+        max: hauteurs.filter((h) => h === "100%").length,
+        ecartSection: sec ? r[0].top - sec.getBoundingClientRect().bottom : -1,
+        ecartCartes: r.length > 1 && Math.abs(r[0].top - r[1].top) < 1 ? r[1].left - r[0].right : r.length > 1 ? r[1].top - r[0].bottom : -1,
+        bordure: getComputedStyle(cartes[0]).borderTopWidth, texte: document.querySelector(".visites").innerText,
+        tableau: cartes[0].querySelectorAll("table.lecteur-seul tbody tr").length };
+    });
+    const somme = (n) => Array.from({ length: n }, (_, j) => 10 + ((j * 7) % 23)).reduce((a, b) => a + b, 0);
+    cas("Visites : une carte par site, dans l'ordre des sites", vis.noms.join(",") === "Genève,Dubaï,Marbella");
+    cas("Visites : aujourd'hui, 7 jours, 30 jours", vis.libelles.join(",") === "Aujourd’hui,7 jours,30 jours"
+      && vis.chiffres[0].join(",") === [somme(1), somme(7), somme(30)].join(",") && vis.chiffres[2].join(",") === "4,11,27");
+    cas("Visites : un jour d'il y a 45 jours ne compte pas", vis.chiffres[1].join(",") === "0,0,0");
+    cas("Visites : 30 barres par site, la plus haute à 100 %", vis.barres.every((n) => n === 30) && vis.max >= 1);
+    cas("Visites : un tableau pour les lecteurs d'écran", vis.tableau === 30);
+    cas("Visites : 16 px au moins entre le titre et les cartes, et entre les cartes", vis.ecartSection >= 16 && vis.ecartCartes >= 16);
+    cas("Visites : aucun cadre, aucun « · »", vis.bordure === "0px" && !vis.texte.includes("·"));
+    await page.hover(".visite:first-child .v-jour:last-child");
+    const bulle = await page.evaluate(() => getComputedStyle(document.querySelector(".visite:first-child .v-jour:last-child"), "::after").content);
+    cas("Visites : au survol, le jour et ses vues", bulle.includes(`, ${somme(1)} vues`) && /\d{2}\.\d{2}/.test(bulle));
+    if (process.env.CAPTURES) {
+      await page.evaluate(() => document.querySelector(".visites").scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(400);
+      await capture("lot3-visites-ordinateur-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await page.waitForTimeout(600);
+      await capture("lot3-visites-ordinateur-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => document.querySelector("#plan, #vue")?.scrollTo?.(0, 0));
+  }
   await page.click('.contacts-tete [data-a="acces-form"]');
   await page.fill("#p-nom", "");
   await page.click('#voile [data-a="acces-ok"]');
@@ -1909,6 +1959,59 @@ try {
   await page.click('#voile [data-a="acces-ok"]');
   await toast("Accès enregistré");
   cas("l'identifiant corrigé s'affiche dans la ligne", (await page.textContent(".rech-item:has-text('Mélanie Tappin')")).includes("melanie.t"));
+  // « Fermer les sessions » (Julien, 21.12.2026) : sur un accès actif, confirmé comme « Révoquer », puis un toast.
+  {
+    const ligne = page.locator(".rech-item", { hasText: "Mélanie Tappin" });
+    if (await ligne.locator('[data-a="acces-deplier"]').getAttribute("aria-expanded") !== "true") await ligne.locator('[data-a="acces-deplier"]').click();
+    const bouton = ligne.locator('[data-a="acces-fermer-sessions"]');
+    cas("Accès : « Fermer les sessions » sur un accès actif", await bouton.count() === 1 && (await bouton.textContent()) === "Fermer les sessions"
+      && await bouton.evaluate((b) => b.classList.contains("btn-blanc")));
+    // Caché pour un accès révoqué ou expiré : la même ligne, dessinée dans ces deux états.
+    const caches = await page.evaluate(() => {
+      const p = accesDe(ACCES.donnees.personnes.find((x) => x.nom === "Mélanie Tappin").id), ouvert = ACCES.ouvert, liste = ACCES.donnees.personnes;
+      try {
+        return ["revoquee", "expiree"].map((etat) => { ACCES.donnees.personnes = [{ ...p, etat }]; ACCES.ouvert = p.id; return vueAcces().includes("acces-fermer-sessions"); });
+      } finally { ACCES.donnees.personnes = liste; ACCES.ouvert = ouvert; }
+    });
+    cas("Accès : pas de « Fermer les sessions » pour un accès révoqué ou expiré", caches.join() === "false,false");
+    if (process.env.CAPTURES) {
+      await page.waitForSelector(".toast", { state: "hidden", timeout: 10000 }).catch(() => {});
+      await ligne.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await capture("lot3b-fiche-acces-ordinateur-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await page.waitForTimeout(600);
+      await capture("lot3b-fiche-acces-ordinateur-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    const fermetures = [];
+    const noter = (r) => { if (/\/api\/gestion\/personnes\/[0-9a-f]{12}\/fermer-sessions$/.test(r.url())) fermetures.push({ methode: r.method(), corps: r.postDataJSON() }); };
+    page.on("request", noter);
+    await bouton.click();
+    const pied = page.locator('#voile [data-a="acces-fermer-sessions-ok"]');
+    cas("« Fermer les sessions » demande une confirmation, comme « Révoquer »", (await page.textContent("#f-titre")) === "Fermer les sessions ?"
+      && (await page.textContent("#voile")).includes("Mélanie Tappin") && (await pied.textContent()) === "Fermer les sessions"
+      && await pied.evaluate((b) => b.classList.contains("btn-rouge")) && await page.locator('#voile [data-a="annuler-fen"]').count() === 1);
+    if (process.env.CAPTURES) {
+      await page.waitForTimeout(300);
+      await capture("lot3b-confirmation-ordinateur-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await page.waitForTimeout(600);
+      await capture("lot3b-confirmation-ordinateur-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    await page.click('#voile [data-a="annuler-fen"]');
+    await calme();
+    cas("Annuler ne ferme rien", fermetures.length === 0 && await page.locator("#voile .fenetre").count() === 0);
+    await bouton.click();
+    await pied.click();
+    await toast("Sessions fermées.");
+    page.off("request", noter);
+    const apres = await page.evaluate(() => API.personnes().then((r) => r.personnes.find((p) => p.nom === "Mélanie Tappin")));
+    cas("Fermer les sessions : un seul envoi, le toast, l'accès reste actif avec le même identifiant", fermetures.length === 1 && fermetures[0].methode === "POST"
+      && JSON.stringify(fermetures[0].corps) === "{}" && await page.locator("#voile .fenetre").count() === 0
+      && apres.etat === "active" && apres.identifiant === "melanie.t");
+  }
   // Le tri des accès (Greg, vocal du 10.12.2026), comme les clients : le dernier accès donné d'abord, ou l'alphabet.
   const nomsAcces = () => page.$$eval("#vue .rech-item .rech-nom", (l) => l.map((x) => x.textContent));
   const actifs = await page.evaluate(() => ACCES.donnees.personnes.filter((p) => p.etat === "active").map((p) => p.nom));
