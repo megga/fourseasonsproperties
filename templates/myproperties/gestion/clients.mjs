@@ -58,6 +58,7 @@
 
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json, peutModifier } from "./serveur.mjs";
+import { socle, versSocle } from "./socle.mjs";
 import { coffre } from "./coffre.mjs";
 import { RENOMMES, reprendreAnciens } from "./renommes.mjs";
 import { TYPES_DOCUMENT } from "./annonces.mjs";
@@ -415,16 +416,30 @@ export function relevantDesClients(route) {
   return route === "/clients" || route.startsWith("/clients/") || /^\/annonces\/[a-z0-9-]+\/prive$/.test(route);
 }
 
-export async function clientsRoute(request, env, route, config, session, github) {
+/** Une recherche nouvelle signalée au socle, après la réponse. Ne lève jamais : un socle non réglé ou en panne laisse
+ *  une ligne au journal, et Alix la rattrape à son passage de 8 h ou 18 h. */
+export async function signalerRecherche(env, id) {
+  if (!socle(env)) return false;
   try {
-    return await routes(request, env, route, config, session, github);
+    const r = await versSocle(env, "recherche", { recherche: id });
+    if (r.ok) return true;
+    console.error("recherche non signalée au socle", r.status);
+  } catch (e) {
+    console.error("recherche non signalée au socle", e.message);
+  }
+  return false;
+}
+
+export async function clientsRoute(request, env, route, config, session, github, attendre = () => {}) {
+  try {
+    return await routes(request, env, route, config, session, github, attendre);
   } catch (e) {
     if (e.statut) return json({ erreur: e.message }, e.statut);
     throw e;
   }
 }
 
-async function routes(request, env, route, config, session, github) {
+async function routes(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
   // Les notes d'un contact et les recherches d'un bien : seulement si leur module est allumé (gestion/modules.mjs,
   // décisions 11b.6 et T4).
@@ -464,6 +479,9 @@ async function routes(request, env, route, config, session, github) {
     if (await compter(base, session.courtier) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
     await creer(base, r);
     if (avecNotes) await ecrireNotes(env, r, notes, session, auteur);
+    // Une recherche saisie dans la gestion : Alix l'annonce à son courtier (socle, /site/<client>/recherche). Celles
+    // d'Alix (WhatsApp, panneau) ne se signalent pas : elle les connaît déjà.
+    if (session.via !== "alix") attendre(signalerRecherche(env, r.id));
     return json({ recherche: await avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
   }
 

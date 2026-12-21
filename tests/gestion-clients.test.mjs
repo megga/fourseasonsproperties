@@ -352,5 +352,48 @@ const inactif = await worker.fetch(new Request(ORIGINE + "/gestion/deconnexion",
 cas("la fin pour inactivité (GET) garde les brouillons", inactif.status === 303 && !inactif.headers.get("Clear-Site-Data"));
 cas("Alix n'a pas de cookie : aucune session prolongée", !(await worker.fetch(new Request(ORIGINE + "/api/gestion/clients", { headers: alix() }), env())).headers.get("Set-Cookie"));
 
+// Une recherche saisie dans la gestion est signalée à Alix (socle, /site/<client>/recherche) ; les siennes ne le sont pas.
+console.log("Le signal d'une recherche nouvelle à Alix");
+{
+  const SOCLE = { SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40) };
+  const vrai = globalThis.fetch, erreur = console.error;
+  const vers = [];
+  let reponse = async () => new Response("{}", { status: 202 });
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
+    vers.push({ url: String(url), init, corps: JSON.parse(init.body) });
+    return reponse();
+  };
+  console.error = () => {};
+  const apres = [];
+  const ctx = { waitUntil: (p) => apres.push(p) };
+  const creerRecherche = async (entetes, nom) => {
+    const r = await worker.fetch(new Request(ORIGINE + "/api/gestion/clients/recherches", {
+      method: "POST", headers: { "Content-Type": "application/json", ...entetes },
+      body: JSON.stringify({ client: { nom }, criteres: { transaction: "vente" } }),
+    }), env(SOCLE), ctx);
+    await Promise.all(apres.splice(0));
+    return { status: r.status, corps: await r.json().catch(() => null) };
+  };
+  try {
+    const gestion = await creerRecherche({ Cookie: cookie, Origin: ORIGINE }, "Signal Gestion");
+    const v = vers[0];
+    cas("une recherche créée dans la gestion est signalée après la réponse : POST /site/<client>/recherche {recherche}, la clé du site, sans redirection",
+      gestion.status === 201 && vers.length === 1 && v.url === "https://porte.socle.test/site/four-seasons-properties/recherche"
+      && JSON.stringify(v.corps) === JSON.stringify({ recherche: gestion.corps.recherche.id })
+      && v.init.headers.authorization === `Bearer ${"c".repeat(40)}` && v.init.redirect === "manual");
+    vers.splice(0);
+    const parAlix = await creerRecherche(alix(), "Signal Alix");
+    cas("une recherche créée par Alix n'est pas signalée", parAlix.status === 201 && !vers.length);
+    reponse = async () => { throw new Error("socle en panne"); };
+    const panne = await creerRecherche({ Cookie: cookie, Origin: ORIGINE }, "Signal Panne");
+    cas("un socle en panne ne fait pas échouer la création", panne.status === 201);
+    for (const r of [gestion, parAlix, panne]) if (r.corps?.recherche?.id) await worker.fetch(new Request(ORIGINE + `/api/gestion/clients/recherches/${r.corps.recherche.id}`, { method: "DELETE", headers: { Cookie: cookie, Origin: ORIGINE } }), env());
+  } finally {
+    globalThis.fetch = vrai;
+    console.error = erreur;
+  }
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

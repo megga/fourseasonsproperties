@@ -147,7 +147,7 @@ export async function actions(request, env, route, config, session, github, atte
   route = route.replace(/^\/annonces\/([a-z0-9-]+)(?=\/|$)/, (tout, slug) => `/annonces/${slugActuel(slug)}`);
 
   // Les recherches des clients, le propriétaire et le partage d'un bien : privés, chiffrés dans R2 (gestion/clients.mjs).
-  if (relevantDesClients(route)) return clientsRoute(request, env, route, config, session, github);
+  if (relevantDesClients(route)) return clientsRoute(request, env, route, config, session, github, attendre);
   // Les documents internes d'un bien, de tout type, rangés dans le même coffre (gestion/pieces.mjs, Greg, 10.12.2026).
   if (relevantDesPieces(route)) return piecesRoute(request, env, route, config, session, github, traduire);
   // Les partenaires de Greg, à part des clients : dans la même base D1 que les recherches (gestion/partenaires.mjs).
