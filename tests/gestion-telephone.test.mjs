@@ -403,6 +403,39 @@ try {
   await page.tap('#bas [data-a="plus"]');
   await page.tap('#voile [data-v="acces"]');
   await page.waitForSelector('[data-a="acces-form"]');
+  // Les visites (Julien, 21.12.2026) : sur l'iPhone, les cartes l'une sous l'autre, entières.
+  {
+    const jourG = (j) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date(Date.now() - j * 86400000));
+    D1.sqlite.exec("CREATE TABLE IF NOT EXISTS visites_jour (site TEXT NOT NULL, jour TEXT NOT NULL, vues INTEGER NOT NULL, PRIMARY KEY (site, jour))");
+    D1.sqlite.exec("DELETE FROM visites_jour");
+    const poser = D1.sqlite.prepare("INSERT INTO visites_jour (site, jour, vues) VALUES (?, ?, ?)");
+    for (let j = 0; j < 30; j++) poser.run("geneve", jourG(j), 10 + ((j * 7) % 23));
+    for (const j of [0, 3, 12]) poser.run("marbella", jourG(j), 4 + j);
+    await page.evaluate(() => { ACCES.charge = false; chargerAcces(true); });
+    await page.waitForSelector(".visites .visite");
+    const tel = await page.evaluate(() => {
+      const cartes = [...document.querySelectorAll(".visites .visite")].map((c) => c.getBoundingClientRect());
+      const vue = document.querySelector(".visites").getBoundingClientRect();
+      return { empilees: cartes.every((r, i) => i === 0 || r.top - cartes[i - 1].bottom >= 16), entieres: cartes.every((r) => r.left >= vue.left - 1 && r.right <= vue.right + 1 && r.right <= innerWidth),
+        barres: [...document.querySelectorAll(".visite:first-child .v-jour")].every((b) => b.getBoundingClientRect().width >= 4) };
+    });
+    cas("Visites sur l'iPhone : les cartes l'une sous l'autre, 16 px entre elles", tel.empilees);
+    cas("Visites sur l'iPhone : rien ne déborde, chaque barre se voit", tel.entieres && tel.barres);
+    await page.tap(".visite:first-child .v-jour:nth-child(20)");
+    const bulle = await page.evaluate(() => getComputedStyle(document.querySelector(".visite:first-child .v-jour:nth-child(20)"), "::after").content);
+    cas("Visites sur l'iPhone : toucher une barre montre le jour et ses vues", /\d{2}\.\d{2}, \d+ vues/.test(bulle));
+    if (process.env.CAPTURES) {
+      await page.waitForSelector(".toast", { state: "hidden", timeout: 10000 }).catch(() => {});
+      await page.evaluate(() => { const v = document.querySelector(".visites"); v.previousElementSibling.scrollIntoView({ block: "start" }); });
+      await page.waitForTimeout(400);
+      await capture("lot3-visites-iphone-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await page.waitForTimeout(600);
+      await capture("lot3-visites-iphone-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    await page.evaluate(() => document.querySelector("#plan, #vue")?.scrollTo?.(0, 0));
+  }
   await page.tap('.contacts-tete [data-a="acces-form"]');
   cas("Nouvel accès : le mot de passe se lit en entier", await entier("#p-mdp"));
   // Prénom, Nom et Identifiant (Greg, 09.12.2026) : trois champs entiers dans la fenêtre, aucun sur l'autre.
@@ -451,6 +484,37 @@ try {
   }
   cas("Accès : les gestes d'une ligne font 44 px", !ciblesAcces.length && await page.locator("#vue .acces-actions .btn").count() >= 4);
   if (ciblesAcces.length) console.log("       " + ciblesAcces.join(" | "));
+  // « Fermer les sessions » au doigt (Julien, 21.12.2026) : le bouton dans la ligne, la confirmation, le toast.
+  {
+    const bouton = jamais.locator('[data-a="acces-fermer-sessions"]');
+    await bouton.scrollIntoViewIfNeeded();
+    const haut = async (l) => Math.round((await l.boundingBox())?.height || 0);
+    cas("iPhone : « Fermer les sessions » dans la ligne, 44 px", (await bouton.textContent()) === "Fermer les sessions" && await haut(bouton) >= 44);
+    if (process.env.CAPTURES) {
+      await page.waitForSelector(".toast", { state: "hidden", timeout: 10000 }).catch(() => {});
+      await att(300);
+      await capture("lot3b-fiche-acces-iphone-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await att(600);
+      await capture("lot3b-fiche-acces-iphone-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    await bouton.tap();
+    const ok = page.locator('#voile [data-a="acces-fermer-sessions-ok"]'), annuler = page.locator('#voile [data-a="annuler-fen"]');
+    await ok.waitFor();
+    cas("iPhone : la confirmation, ses deux boutons à 44 px", (await page.textContent("#f-titre")) === "Fermer les sessions ?"
+      && await haut(ok) >= 44 && await haut(annuler) >= 44);
+    if (process.env.CAPTURES) {
+      await att(300);
+      await capture("lot3b-confirmation-iphone-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await att(600);
+      await capture("lot3b-confirmation-iphone-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    await ok.tap();
+    cas("iPhone : « Sessions fermées. »", await toast("Sessions fermées.") && await page.locator("#voile .fenetre").count() === 0);
+  }
 
   // La fenêtre Biens au doigt (Greg, 09.12.2026) : elle tient au-dessus de la barre du bas, la liste défile seule, les
   // réglages d'un bien bloqué restent dans la fenêtre, chaque geste fait 44 px.

@@ -54,13 +54,15 @@
 // mot de passe commun ouvre comme avant, même coupé.
 //
 // Le cookie d'une personne (mp_personne) : « <id>.<ver>.<fin>.<mac> », le mac étant le HMAC (ACCES_SECRET) de ces
-// trois valeurs et du hash de son mot de passe : qui lit R2 sans la clé ne le fabrique pas. Changer le mot de passe, révoquer, rétablir ou laisser
-// expirer ferme les sessions ouvertes (en dix secondes au plus, le temps du cache) ; une session dure au plus
-// DUREE_JETON, même prolongée à chaque page.
+// trois valeurs et du hash de son mot de passe : qui lit R2 sans la clé ne le fabrique pas. Changer le mot de passe,
+// révoquer, rétablir, « Fermer les sessions » ou laisser expirer coupe les sessions ouvertes (en dix secondes au plus,
+// le temps du cache) ; une session dure au plus DUREE_JETON, même prolongée à chaque page ; celle des accès de Greg
+// (SANS_DECONNEXION), DUREE_SANS_FIN, repoussée à chaque page par un cookie neuf (sessionDuJeton).
 //
 // Importé par _worker.js (l'entrée des sites) et par gestion/actions.mjs (les routes) :
 //
-//   GET    /api/gestion/personnes                       { personnes: [...], commun }
+//   GET    /api/gestion/personnes                       { personnes: [...], commun, visites } (visites : les vues de
+//                                                       chaque site sur 30 jours, gestion/compteurs.mjs)
 //   POST   /api/gestion/personnes                       { prenom?, nom, identifiant, motDePasse?, sites, echeance } → la
 //                                                       personne ; sans mot de passe, il est créé ici et rendu une fois
 //   GET    /api/gestion/personnes/<id>/mot-de-passe     { motDePasse } (le coffre)
@@ -69,6 +71,10 @@
 //   PUT    /api/gestion/personnes/<id>/biens/<slug>     { regle } (null : le bien suit « autres ») → { ok, personne } ;
 //                                                       un seul bien, permis à Alix (« ouvre la villa à Mélanie »)
 //   PUT    /api/gestion/personnes/flous                 { flous: { <nom>: <data URI> } } → { ok } (2 000 au plus)
+//   POST   /api/gestion/personnes/<id>/fermer-sessions  {} → la personne : « Fermer les sessions » (Julien,
+//                                                       21.12.2026), tous ses cookies coupés, sur tous les appareils ;
+//                                                       seule sa version change. Dans la gestion seulement, pour un
+//                                                       accès actif (409 sinon)
 //   DELETE /api/gestion/personnes/<id>                  l'accès supprimé, avec son historique
 //   PUT    /api/gestion/personnes/commun/<site>         { actif } → le mot de passe commun du site ouvre, ou plus
 //
@@ -77,7 +83,7 @@
 // ouvre un bien par son mot de passe lui en assure un (gestion/actions.mjs, assurerMotsDePasse).
 
 import { coffre } from "./coffre.mjs";
-import { ajouter, connexionsBase, connexionsEnBase, effacerConnexionsBase, lire as lireNombre, noterConnexionBase, retirer } from "./compteurs.mjs";
+import { ajouter, connexionsBase, connexionsEnBase, effacerConnexionsBase, jourDe, lire as lireNombre, noterConnexionBase, retirer, visitesBase } from "./compteurs.mjs";
 import { socle, versSocle } from "./socle.mjs";
 import { egal, fabriquerHash, verifierMotDePasse } from "./signature.mjs";
 import { CLIENT } from "../site.mjs";
@@ -91,11 +97,14 @@ const FICHES = coffre("acces/personnes-fiches.json", "personnes");
 const DUREE_CACHE = 10 * 1000;
 const MAX_RECENTES = 50;
 const MAX_PERSONNES = 200;
-// Une session dure au plus douze heures, même prolongée à chaque page : la personne ressaisit ensuite.
+// Une session dure au plus douze heures, même prolongée à chaque page : la personne ressaisit ensuite (sauf les accès
+// de Greg : DUREE_SANS_FIN).
 export const DUREE_JETON = 12 * 3600;
-// L'accès de Greg n'est plus déconnecté (Julien, 14.12.2026, comme sa gestion) : sa session dure 30 jours depuis
-// son entrée ; les autres accès gardent les 5 minutes sans activité (_worker.js) et DUREE_JETON au plus.
-export const DUREE_SANS_FIN = 30 * 24 * 3600;
+// L'accès de Greg n'est plus déconnecté (Julien, 14.12.2026, comme sa gestion) : sa session dure un an, repoussée à
+// chaque page servie (sessionDuJeton, Greg le 21.12.2026 : « enlever le username and password »). Elle durait 30
+// jours depuis son entrée, sans être repoussée. Les autres accès gardent les 5 minutes sans activité (_worker.js) et
+// DUREE_JETON au plus.
+export const DUREE_SANS_FIN = 365 * 24 * 3600;
 // Greg a deux accès : 02722ae8fff0 (les trois sites) et ea8f534c8003, celui de son téléphone (Genève ; Julien,
 // 15.12.2026).
 const SANS_DECONNEXION = new Set(["02722ae8fff0", "ea8f534c8003"]);
@@ -473,15 +482,32 @@ export async function connecterPersonne(env, site, identifiant, motDePasse) {
   return { id: trouvee[0], jeton: await jetonPersonne(env, trouvee[0], trouvee[1], t) };
 }
 
-/** Le cookie d'une personne, sur ce site : son id s'il ouvre encore, sinon null. */
-export async function personneDuJeton(env, site, jeton) {
+/** Le cookie d'une personne, sur ce site : { id, p, t } s'il ouvre encore (p : la fiche lue pour le vérifier), sinon
+ *  null. */
+async function verifierJeton(env, site, jeton) {
   const [id, ver, fin, mac, reste] = String(jeton || "").split(".");
   if (reste !== undefined || !ID.test(id || "") || !/^\d{1,9}$/.test(ver || "") || !/^\d{1,12}$/.test(fin || "") || !mac) return null;
   const t = maintenant();
   if (Number(fin) <= t || Number(fin) > t + dureeJeton(id) || !accesNominatifs(env)) return null;
   const p = (await lirePersonnes(env)).personnes[id];
   if (!p || p.ver !== Number(ver) || !ouvre(p, site, t)) return null;
-  return egal(await macDe(env, id, p, Number(fin)), mac) ? id : null;
+  return egal(await macDe(env, id, p, Number(fin)), mac) ? { id, p, t } : null;
+}
+
+/** Le cookie d'une personne, sur ce site : son id s'il ouvre encore, sinon null. */
+export async function personneDuJeton(env, site, jeton) {
+  return (await verifierJeton(env, site, jeton))?.id || null;
+}
+
+/** Le cookie d'une personne, sur ce site : { id, jeton } s'il ouvre encore, sinon null. `jeton` est un cookie neuf pour
+ *  un accès qui n'est pas déconnecté (sansDeconnexion) : sa fin repoussée d'un an (DUREE_SANS_FIN, jamais au-delà de
+ *  son échéance), à chaque page servie ; null pour tout autre accès, qui garde son cookie. Le cookie neuf est frappé
+ *  sur la fiche même qui a vérifié l'ancien (une seule lecture) : un mot de passe changé, une révocation ou un
+ *  rétablissement entre deux lectures ne donnent jamais à un ancien cookie un jeton valable sous le nouvel état. */
+export async function sessionDuJeton(env, site, jeton) {
+  const v = await verifierJeton(env, site, jeton);
+  if (!v) return null;
+  return { id: v.id, jeton: sansDeconnexion(v.id) ? await jetonPersonne(env, v.id, v.p, v.t) : null };
 }
 
 /** Une entrée de plus pour cette personne sur ce site : dans D1 (gestion/compteurs.mjs), sinon dans R2 au mieux. Une
@@ -513,6 +539,19 @@ async function lireConnexions(env) {
   } catch (e) {
     console.error("connexions", e.message);
     return {};
+  }
+}
+
+/** Les visites des sites sur 30 jours, pour la page Accès : { jour (aujourd'hui, à Genève), sites: { <site>: { <jour>:
+ *  vues } } } ; null sans la liaison COMPTEURS ou si D1 ne répond pas (la page Accès s'affiche sans elles). */
+async function lireVisites(env) {
+  try {
+    const ms = Date.now();
+    const sites = await visitesBase(env, 30, ms);
+    return sites ? { jour: jourDe(ms), sites } : null;
+  } catch (e) {
+    console.error("visites", e.message);
+    return null;
   }
 }
 
@@ -736,7 +775,7 @@ export async function etatCommun(env) {
 }
 
 export const relevantDesPersonnes = (route) => route === "/personnes"
-  || /^\/personnes\/(?:[0-9a-f]{12}(?:\/mot-de-passe|\/biens\/[a-z0-9-]{1,120})?|commun\/[a-z]+|flous)$/.test(route);
+  || /^\/personnes\/(?:[0-9a-f]{12}(?:\/mot-de-passe|\/fermer-sessions|\/biens\/[a-z0-9-]{1,120})?|commun\/[a-z]+|flous)$/.test(route);
 
 // Ce qu'Alix peut changer d'un accès : prolonger (une échéance), révoquer.
 const PAR_ALIX = new Set(["echeance", "revoque"]);
@@ -762,11 +801,12 @@ export async function personnesRoute(request, env, route, session, json, { atten
 
     if (route === "/personnes" && methode === "GET") {
       const fiches = (await FICHES.lire(env)) || {};
-      const connexions = await lireConnexions(env);
+      const [connexions, visites] = await Promise.all([lireConnexions(env), lireVisites(env)]);
       const personnes = Object.entries(avant.personnes).map(([id, p]) => vue(id, p, ranger(fiches[id], p), (connexions || {})[id]))
         .sort((a, b) => (a.etat === "active" ? 0 : 1) - (b.etat === "active" ? 0 : 1) || a.nom.localeCompare(b.nom, "fr"));
       attendre(veillerEcheances(env, "geneve"));
       return json({ personnes, commun: Object.fromEntries(SITES_PERSONNES.map((s) => [s, avant.commun[s] !== false])),
+        visites,
         ...(accesNominatifs(env) ? {} : { erreur: fermes().message }) });
     }
 
@@ -884,6 +924,24 @@ export async function personnesRoute(request, env, route, session, json, { atten
         throw e;
       }
       return json({ ok: true, personne: vue(id, p, fiche), ...(genere ? { motDePasse } : {}) }, 201);
+    }
+
+    // Fermer les sessions (Julien, 21.12.2026) : la version de l'accès monte, et chaque cookie déjà donné, sur tout
+    // appareil, cesse d'ouvrir. Rien d'autre ne change : ni le mot de passe, ni l'identifiant, ni les sites, ni
+    // l'échéance, ni les connexions. L'isolat qui écrit l'applique aussitôt (ecrirePersonnes pose l'état neuf dans son
+    // cache) ; un autre isolat peut accepter l'ancien cookie DUREE_CACHE au plus (dix secondes), le temps de relire R2.
+    // Un cookie neuf qu'un accès de Greg y recevrait pendant ce temps porte l'ancienne version : refusé ensuite.
+    const fermerSessions = /^\/personnes\/([0-9a-f]{12})\/fermer-sessions$/.exec(route);
+    if (fermerSessions && methode === "POST") {
+      if (alix) return dansLaGestion();
+      const id = fermerSessions[1], p = avant.personnes[id];
+      if (!p) return json({ erreur: "Accès introuvable." }, 404);
+      if (etatDe(p) !== "active") return json({ erreur: "Cet accès n'ouvre plus rien." }, 409);
+      const neuve = { ...p, ver: p.ver + 1 };
+      await ecrirePersonnes(env, { ...avant, personnes: { ...avant.personnes, [id]: neuve } }, etag);
+      const fiche = ((await FICHES.lire(env)) || {})[id];
+      const connexions = await lireConnexions(env);
+      return json({ ok: true, personne: vue(id, neuve, ranger(fiche, neuve), (connexions || {})[id]) });
     }
 
     const une = /^\/personnes\/([0-9a-f]{12})$/.exec(route);

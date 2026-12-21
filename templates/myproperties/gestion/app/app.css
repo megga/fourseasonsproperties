@@ -840,3 +840,22 @@ html.arrivee .bas{animation:arrivee-bas .45s cubic-bezier(.2,.7,.2,1) .1s backwa
 @keyframes arrivee-rail{from{opacity:0;transform:translateX(-14px)}}
 @keyframes arrivee-bas{from{transform:translateY(100%)}}
 @media (prefers-reduced-motion:reduce){html.arrivee .plan>*,html.arrivee .rail>*,html.arrivee .bas{animation:none}}
+
+/* Les visites des sites (page Accès, Julien, 21.12.2026) : trois cartes, les chiffres puis une barre par jour sur 30 jours.
+   Une seule couleur (l'accent) pour les barres, des barres fines séparées de 2 px, l'arrondi en haut, posées sur la ligne
+   de base ; le jour et ses vues au survol ou au toucher. */
+.visites{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--e2);padding:var(--e2) 0}
+.visite{background:var(--carte);border-radius:16px;padding:var(--e3);display:flex;flex-direction:column;gap:var(--e2);min-width:0}
+.visite-site{font-weight:500}
+.visite-chiffres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--e2)}
+.visite-chiffres>div{display:flex;flex-direction:column;min-width:0}
+.visite-n{font-size:var(--t-23);line-height:1.2}
+.visite-barres{display:flex;align-items:flex-end;gap:2px;height:72px;border-bottom:1px solid var(--trait-fort)}
+.v-jour{position:relative;flex:1 1 0;min-width:0;height:100%;display:flex;align-items:flex-end}
+.v-jour i{display:block;width:100%;background:var(--accent);border-radius:4px 4px 0 0}
+.v-jour:hover i{opacity:.75}
+.v-jour:hover::after{content:attr(data-info);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:4px 8px;border-radius:8px;background:var(--toast);color:var(--toast-encre);font-size:var(--t-13);pointer-events:none;z-index:2}
+.v-jour.v-debut:hover::after{left:0;transform:none}
+.v-jour.v-fin:hover::after{left:auto;right:0;transform:none}
+.visite-axe{display:flex;justify-content:space-between;margin-top:calc(var(--e2) * -1 + 6px)}
+.lecteur-seul{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}

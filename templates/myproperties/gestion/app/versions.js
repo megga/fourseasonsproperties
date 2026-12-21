@@ -6,6 +6,15 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.18.0",
+    date: "21 décembre 2026",
+    changements: [
+      ["Amélioration", "Vos accès aux sites restent connectés un an, repoussé à chaque visite."],
+      ["Nouveauté", "Dans Accès, les visites de chaque site : aujourd'hui, sur 7 jours, sur 30 jours, et une barre par jour. Les robots ne comptent pas."],
+      ["Nouveauté", "Dans Accès, « Fermer les sessions » déconnecte un accès sur tous ses appareils, sans changer son mot de passe."],
+    ],
+  },
+  {
     numero: "V2.17.0",
     date: "21 décembre 2026",
     changements: [
