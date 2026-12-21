@@ -61,7 +61,7 @@ import { coffre } from "./coffre.mjs";
 import { RENOMMES, reprendreAnciens } from "./renommes.mjs";
 import { TYPES_DOCUMENT } from "./annonces.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
-import { base, compter, creer, etatCorrespondances, lireUne, lister, marquerCorrespondances, noterEnvoi, noterRetour, remplacer, retirerEnvoi, supprimer } from "./recherches-d1.mjs";
+import { base, compter, creer, ecartees, etatCorrespondances, lireUne, lister, marquerCorrespondances, noterEnvoi, noterRetour, remplacer, retirerEnvoi, supprimer } from "./recherches-d1.mjs";
 import { MAX_TEXTE, baseNotes, corbeille as corbeilleNote, creer as creerNote, detacher, ecrireFiche, nouvelId as nouvelIdNote } from "./notes-d1.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
@@ -424,7 +424,11 @@ async function routes(request, env, route, config, session, github) {
 
   const db = () => baseDesRecherches(env);
   const lesMiennes = () => recherchesVisibles(env, session);
-  const avecBiens = (r, donnees) => ({ ...r, biens: biensPour(donnees, r.criteres).slice(0, MAX_BIENS).map((a) => a.slug) });
+  // Les biens d'une recherche, sans ceux que Greg a écartés pour elle dans Match (Greg, 21.12.2026). `ecartes` : déjà lus.
+  const avecBiens = async (r, donnees, ecartes) => {
+    const e = ecartes || await ecartees(await db(), [r.id]);
+    return { ...r, biens: biensPour(donnees, r.criteres).filter((a) => !e.has(r.id + " " + a.slug)).slice(0, MAX_BIENS).map((a) => a.slug) };
+  };
   const corpsJson = async () => {
     const corps = await request.json().catch(() => null);
     if (!corps || typeof corps !== "object") throw Object.assign(new Error("Requête illisible."), { statut: 400 });
@@ -434,8 +438,9 @@ async function routes(request, env, route, config, session, github) {
   if (route === "/clients" && methode === "GET") {
     const [prive, donnees, recherches] = await Promise.all([lireClients(env), donneesSite(), lesMiennes()]);
     const miens = new Set([...donnees.annonces, ...(donnees.masquees || [])].filter((a) => peutModifier(session, a)).map((a) => a.slug));
+    const ecartes = await ecartees(await db(), recherches.map((r) => r.id));
     return json({
-      recherches: recherches.map((r) => avecBiens(r, donnees)),
+      recherches: await Promise.all(recherches.map((r) => avecBiens(r, donnees, ecartes))),
       // Sans les pièces internes : elles se lisent par le bien (…/prive), et Alix ne les voit pas.
       biens: Object.fromEntries(Object.entries(prive.biens).filter(([slug]) => miens.has(slug)).map(([slug, { pieces, ...b }]) => [slug, b])),
     });
@@ -449,7 +454,7 @@ async function routes(request, env, route, config, session, github) {
     if (await compter(base, session.courtier) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
     await creer(base, r);
     if (avecNotes) await ecrireNotes(env, r, notes, session, auteur);
-    return json({ recherche: avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
+    return json({ recherche: await avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
   }
 
   // Match : les paires des recherches en cours, sur tous les biens qui leur répondent (pas seulement les vingt premiers).
@@ -486,7 +491,8 @@ async function routes(request, env, route, config, session, github) {
     if (!lue || !visible(session, lue)) return json({ erreur: "Recherche introuvable." }, 404);
     const avant = pret(lue);
     if (suite === "/biens" && methode === "GET") {
-      const trouves = biensPour(await donneesSite(), avant.criteres);
+      const e = await ecartees(base, [id]);
+      const trouves = biensPour(await donneesSite(), avant.criteres).filter((a) => !e.has(id + " " + a.slug));
       return json({ recherche: avant, total: trouves.length, biens: trouves.slice(0, MAX_BIENS).map(bienTrouve) });
     }
     // Un bien envoyé au client (Alix le note quand Greg l'envoie), puis le retour du client sur ce bien.
@@ -496,17 +502,17 @@ async function routes(request, env, route, config, session, github) {
       if (!reference && !slug) return json({ erreur: "Il faut la référence du bien envoyé." }, 400);
       const envoye = date(corps.date) || aujourdhui();
       await noterEnvoi(base, id, { reference, slug, envoye, retour: String(corps.retour ?? "").trim().slice(0, 1000) });
-      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) }, 201);
+      return json({ recherche: await avecBiens(pret(await lireUne(base, id)), await donneesSite()) }, 201);
     }
     if (suite?.startsWith("/envois/") && methode === "DELETE") {
       if (session.via === "alix") return json({ erreur: "Réservé à la gestion." }, 403);
       if (!(await retirerEnvoi(base, id, Number(envoi)))) return json({ erreur: "Envoi introuvable." }, 404);
-      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
+      return json({ recherche: await avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
     }
     if (suite?.startsWith("/envois/") && methode === "PUT") {
       const corps = await corpsJson();
       if (!(await noterRetour(base, id, Number(envoi), String(corps.retour ?? "").trim().slice(0, 1000)))) return json({ erreur: "Envoi introuvable." }, 404);
-      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
+      return json({ recherche: await avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
     }
     if (!suite && methode === "PUT") {
       // Depuis la recherche lue, sans les champs que la correspondance en déduit : sinon une piscine, une vue ou un
@@ -515,7 +521,7 @@ async function routes(request, env, route, config, session, github) {
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       await remplacer(base, r);
       if (avecNotes) await ecrireNotes(env, r, notes, session, auteur);
-      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
+      return json({ recherche: await avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
     }
     if (!suite && methode === "DELETE") {
       await supprimer(base, id);
@@ -543,7 +549,10 @@ async function routes(request, env, route, config, session, github) {
     // Sans la base, les recherches restent dans R2 : on les réécrit telles quelles, jamais vidées (relecture du 22.11.2026).
     let avecBase = avecContacts;
     const [prive, toutes] = await Promise.all([lireClients(env), (avecContacts ? lesMiennes() : Promise.resolve([])).catch((e) => { if (e.statut === 503) { avecBase = false; return []; } throw e; })]);
-    const recherches = () => toutes.filter((r) => biensPour({ annonces: [annonce] }, r.criteres).length).map(resume);
+    // Celles qui veulent ce bien, sans celles pour qui Greg l'a écarté dans Match.
+    const voulu = toutes.filter((r) => biensPour({ annonces: [annonce] }, r.criteres).length);
+    const ecartes = avecBase && voulu.length ? await ecartees(await db(), voulu.map((r) => r.id)) : new Set();
+    const recherches = () => voulu.filter((r) => !ecartes.has(r.id + " " + slug)).map(resume);
 
     // Les pièces internes, pour la gestion seulement : Alix ne les voit pas.
     const avecPieces = (b) => (session.via === "alix" ? {} : { pieces: piecesVues(b) });

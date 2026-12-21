@@ -13,7 +13,7 @@ const DONNEE = {
     "/js/myproperties-devise.js": "32fc79b95a",
     "/js/myproperties-session.js": "41ece3ca12",
     "/js/myproperties-photos.js": "35ca7f71d4",
-    "/js/myproperties-grille.js": "b8527829e0",
+    "/js/myproperties-grille.js": "93298391ce",
     "/js/myproperties-cadenas.js": "25122cdf46"
   },
   "apercu": "/images/charte/apercu.jpg?v=7f2f97cf",

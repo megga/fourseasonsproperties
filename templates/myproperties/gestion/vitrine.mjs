@@ -101,7 +101,7 @@ export const SEUIL_PRIX = 3;
 
 // « Même type » : les catégories du site, par famille.
 export const FAMILLES = {
-  maison: ["Villa", "Maison", "Maison individuelle", "Maison de ville", "Château", "Propriété de campagne"],
+  maison: ["Villa", "Maison", "Chalet", "Maison individuelle", "Maison de ville", "Château", "Propriété de campagne"],
   appartement: ["Appartement", "Appartement terrasse", "Duplex", "Studio", "Attique", "Duplex en attique"],
   immeuble: ["Immeuble"],
   terrain: ["Terrain"],

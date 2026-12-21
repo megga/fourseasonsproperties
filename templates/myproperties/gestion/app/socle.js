@@ -28,9 +28,9 @@ const DEVISE_SITE = { geneve: "CHF", dubai: "AED", marbella: "EUR" };
 // Les adresses publiques des biens, comme l'ancienne gestion (siteDuBien) : le domaine de chaque site, que /donnees
 // envoie avec les annonces (charger).
 const LIEN_SITE = {};
-const GROUPES = { "Villa": "Villas", "Maison": "Villas", "Maison individuelle": "Villas", "Maison de ville": "Villas", "Château": "Villas", "Propriété de campagne": "Villas", "Appartement": "Appartements", "Appartement terrasse": "Appartements", "Duplex": "Appartements", "Studio": "Appartements", "Attique": "Attiques", "Duplex en attique": "Attiques", "Immeuble": "Immeubles", "Terrain": "Terrains", "Bureau": "Bureaux" };
+const GROUPES = { "Villa": "Villas", "Maison": "Villas", "Chalet": "Villas", "Maison individuelle": "Villas", "Maison de ville": "Villas", "Château": "Villas", "Propriété de campagne": "Villas", "Appartement": "Appartements", "Appartement terrasse": "Appartements", "Duplex": "Appartements", "Studio": "Appartements", "Attique": "Attiques", "Duplex en attique": "Attiques", "Immeuble": "Immeubles", "Terrain": "Terrains", "Bureau": "Bureaux" };
 // Les types les plus courants d'abord : maisons, appartements, immeubles et terrains se voient sans dérouler (Greg, 22.11.2026).
-const TYPES = [...new Set(["Villa", "Maison", "Appartement", "Attique", "Immeuble", "Terrain", ...Object.keys(GROUPES)])];
+const TYPES = [...new Set(["Villa", "Maison", "Chalet", "Appartement", "Attique", "Immeuble", "Terrain", ...Object.keys(GROUPES)])];
 const PERIODES = ["mois", "semaine", "jour", "an"];
 const STATUTS = { enligne: "En ligne", privee: "Privée", masquee: "Masquée", archivee: "Archivée", acompleter: "Sans photo" };
 // Les deux onglets du menu de gauche qui montrent directement ces biens (Greg, 22.11.2026).

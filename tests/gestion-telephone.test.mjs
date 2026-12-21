@@ -129,6 +129,25 @@ try {
   cas("Greg, les réglages, les paramètres d'Alix, la déconnexion et la version", /Greg/.test(await page.textContent("#voile"))
     && await page.locator('#voile [data-v="parametres"]').count() === 1 && await page.locator('#voile [data-a="deconnexion"]').count() === 1
     && (await page.textContent("#voile .version-feuille")).trim() === await page.evaluate(() => VERSIONS[0].numero));
+  // La feuille Plus ouverte, la barre du bas reste visible au-dessus du voile, et la feuille s'arrête sur elle (Greg, 21.12.2026).
+  const plusOuvert = await page.evaluate(() => {
+    const bas = document.querySelector("#bas").getBoundingClientRect(), f = document.querySelector("#voile .feuille-plus").getBoundingClientRect();
+    const dessus = document.elementFromPoint(bas.left + bas.width / 2, bas.top + bas.height / 2);
+    return { barre: !!dessus?.closest("#bas"), colle: Math.round(bas.top - f.bottom), hauteur: Math.round(bas.height) };
+  });
+  if (process.env.CAPTURES) { await att(400); await capture("plus-iphone"); }
+  // Tout tient au-dessus de la barre, « Se déconnecter » compris, sans défiler (relecture du 21.12.2026) ; Plus dit qu'il est ouvert.
+  cas("Plus : Se déconnecter se voit sans défiler, Plus est marqué ouvert", await page.evaluate(() => {
+    const b = document.querySelector('#voile [data-a="deconnexion"]').getBoundingClientRect();
+    return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('[data-a="deconnexion"]') !== null && b.bottom <= document.querySelector("#bas").getBoundingClientRect().top;
+  }) && await page.getAttribute('#bas [data-a="plus"]', "aria-expanded") === "true");
+  cas("Plus ouvert : la barre du bas reste là, la feuille posée dessus", plusOuvert.barre && plusOuvert.colle >= 0 && plusOuvert.colle <= 2, plusOuvert);
+  await page.tap('#bas [data-a="plus"]');
+  cas("Plus touché de nouveau referme la feuille", await page.evaluate(() => document.querySelector("#voile").hidden));
+  await page.tap('#bas [data-a="plus"]');
+  await page.tap('#bas [data-v="recherches"]');
+  cas("un autre onglet de la barre referme Plus et y va", await page.evaluate(() => document.querySelector("#voile").hidden && S.vue === "recherches"));
+  await page.tap('#bas [data-a="plus"]');
   await page.tap('#voile [data-v="parametres"]');
   cas("les paramètres d'Alix s'ouvrent depuis le téléphone", (await page.textContent("h1.titre-page")).trim() === "Paramètres");
   await page.tap('#bas [data-a="plus"]');

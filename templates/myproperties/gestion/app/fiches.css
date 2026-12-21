@@ -479,6 +479,8 @@
   .fp-ile:hover:not(.fp-ile-sel) .fp-ile-part::after{box-shadow:none}
   .fp-el:hover:not(.fp-el-sel){border-color:var(--trait)}
   .fp-tel-outils-l{display:flex;justify-content:center;gap:var(--e1)}
+  .fp-tel-outils .fp-version{margin-bottom:4px}
+  .fp-tel-outils .fp-etat-doc:empty{display:none}
   .fp-tel-pages .fp-pages{gap:var(--e2);zoom:var(--fp-zoom,.75)}
   .fp-tel-pages .fp-pg{box-shadow:none}
   .fp-tel-pages .fp-entre{font-size:16px}

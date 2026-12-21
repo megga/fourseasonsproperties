@@ -11,7 +11,7 @@ function rendreNav() {
   $("#version").textContent = VERSIONS[0].numero;
   const v = S.vue === "fiche" ? "portefeuille" : S.vue;
   const cur = (ok) => ok ? ' aria-current="page"' : "";
-  const n = (s) => BIENS.filter((b) => b.statut !== "archivee" && (s === "tous" || b.site === s)).length, onglet = v === "portefeuille" && estOngletStatut();
+  const n = (s) => BIENS.filter((b) => !aPart(b) && (s === "tous" || b.site === s)).length, onglet = v === "portefeuille" && estOngletStatut();
   $("#nav").innerHTML = `<div class="nav-tete">Biens</div>
     <button type="button" data-a="aller-site" data-v="tous"${cur(v === "portefeuille" && S.site === "tous" && !onglet)}><span class="barre-active"></span>Portefeuille<sup class="num">${n("tous")}</sup></button>
     ${SITES.map(([s, nom]) => `<button type="button" class="sous" data-a="aller-site" data-v="${s}"${cur(v === "portefeuille" && S.site === s && !onglet)}><span class="barre-active"></span>${nom}<sup class="num">${n(s)}</sup></button>`).join("")}
@@ -46,8 +46,9 @@ function selectsFiltres(id, avecLieu = true) {
     <select id="${id}-prix" data-c="prix"${cls} aria-label="Trier par prix">${options(S.prix, [["", "Trier par prix"], ["croissant", "Prix croissant"], ["decroissant", "Prix décroissant"]])}</select>
     <select id="${id}-surface" data-c="surface"${cls} aria-label="Trier par surface">${options(S.surface, [["", "Trier par surface"], ["decroissante", "Surface décroissante"]])}</select>`;
 }
-// Les archivés (vendus, retirés) ne se montrent que dans leur onglet.
-const portee = () => BIENS.filter((b) => (S.site === "tous" || b.site === S.site) && (b.statut !== "archivee" || S.statut === "archivee"));
+// Les archivés (vendus, retirés) et les masqués ne se montrent que dans leur onglet (Greg, 21.12.2026, pour les masqués).
+const aPart = (b) => b.statut === "archivee" || b.statut === "masquee";
+const portee = () => BIENS.filter((b) => (S.site === "tous" || b.site === S.site) && (!aPart(b) || S.statut === b.statut));
 function filtrer() {
   const q = plat(S.q.trim());
   let l = (q ? BIENS : portee()).filter((b) => (q || S.groupe === "Tous" || GROUPES[b.type] === S.groupe)
@@ -88,7 +89,7 @@ function vuePortefeuille() {
       <span>${b.statut === "enligne" ? '<span class="sous" style="margin:0">En ligne</span>' : etatPuce(b)}</span>
     </button>`).join("");
   // Sans le menu de gauche (téléphone, tablette), les trois sites en tête, dans leur ordre : Genève, Dubaï, Marbella.
-  const villes = q || estOngletStatut() ? "" : `<div class="choix-groupe villes" role="group" aria-label="Sites">${[...SITES, ["tous", "Tout"]].map(([s, nom]) => `<button type="button" data-a="aller-site" data-v="${s}" aria-pressed="${S.site === s}">${nom}<sup class="num">${BIENS.filter((b) => b.statut !== "archivee" && (s === "tous" || b.site === s)).length}</sup></button>`).join("")}</div>`;
+  const villes = q || estOngletStatut() ? "" : `<div class="choix-groupe villes" role="group" aria-label="Sites">${[...SITES, ["tous", "Tout"]].map(([s, nom]) => `<button type="button" data-a="aller-site" data-v="${s}" aria-pressed="${S.site === s}">${nom}<sup class="num">${BIENS.filter((b) => !aPart(b) && (s === "tous" || b.site === s)).length}</sup></button>`).join("")}</div>`;
   return `${villes}<h1 class="titre-page"><em>${titre}</em></h1>
   ${q ? "" : `<div class="ligne-onglets"><div class="onglets" role="group" aria-label="Type de bien">${groupes.map((g) => `<button type="button" data-a="groupe" data-v="${g}" aria-pressed="${S.groupe === g}">${g}</button>`).join("")}</div>
     <div class="vues"><button type="button" data-a="affichage" data-v="grille" aria-pressed="${S.affichage === "grille"}">Grille</button><button type="button" data-a="affichage" data-v="liste" aria-pressed="${S.affichage === "liste"}">Liste</button></div></div>`}

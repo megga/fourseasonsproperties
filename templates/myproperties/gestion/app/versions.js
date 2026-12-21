@@ -6,6 +6,18 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.16.1",
+    date: "21 décembre 2026",
+    changements: [
+      ["Fix", "Les biens masqués se mêlaient aux biens visibles : ils ne sont plus que dans « Masqués »."],
+      ["Fix", "Un bien écarté dans Match restait sur la page du client et sur la fiche du bien : il n'y est plus."],
+      ["Fix", "Sur iPhone, la fiche PDF restait avec coordonnées dans l'éditeur : « Avec coordonnées » et « Anonyme » sont en haut, l'aperçu et le PDF téléchargé suivent ce choix."],
+      ["Fix", "Sur iPhone, « Plus » cachait la barre du bas : elle reste là, et toucher Plus de nouveau le referme."],
+      ["Fix", "Sur le site, revenir à l'accueil par le logo ramenait tout en haut : la page revient sur le bien qu'on vient de voir."],
+      ["Amélioration", "Chalet s'ajoute aux types de bien. Il compte avec les villas, et un client qui cherche un chalet le reçoit dans Match."],
+    ],
+  },
+  {
     numero: "V2.16.0",
     date: "19 décembre 2026",
     changements: [

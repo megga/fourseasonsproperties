@@ -4,7 +4,7 @@
 
 // Le genre de chaque type de CATEGORIES (annonces.mjs) ; un type inconnu se dit « le bien ».
 const FEMININS = new Set(["Villa", "Maison", "Maison individuelle", "Maison de ville", "Propriété de campagne"]);
-const MASCULINS = new Set(["Château", "Appartement", "Appartement terrasse", "Duplex", "Studio", "Attique", "Duplex en attique",
+const MASCULINS = new Set(["Château", "Chalet", "Appartement", "Appartement terrasse", "Duplex", "Studio", "Attique", "Duplex en attique",
   "Immeuble", "Terrain", "Bureau"]);
 const VOYELLE = /^[aeiouyhàâäéèêëîïôöûüœ]/i;
 

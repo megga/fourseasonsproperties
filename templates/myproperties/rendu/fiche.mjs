@@ -45,7 +45,7 @@ const TEXTES = {
     ref: "Ref.",
   },
 };
-const CATEGORIES_EN = { Appartement: "Apartment", "Maison de ville": "Townhouse", Terrain: "Plot", Maison: "House", Immeuble: "Building" };
+const CATEGORIES_EN = { Appartement: "Apartment", "Maison de ville": "Townhouse", Terrain: "Plot", Maison: "House", Chalet: "Chalet", Immeuble: "Building" };
 const POINTS_EN = { nord: "north", sud: "south", est: "east", ouest: "west" };
 
 // La valeur d'une clé propre de l'objet, comme dict.get de Python : jamais celle du prototype

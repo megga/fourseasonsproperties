@@ -840,6 +840,19 @@ try {
     && await page.locator('#nav [data-a="aller-statut"][aria-current]').count() === 0);
   await page.click('#nav [data-a="aller-statut"][data-v="masquee"]');
   cas("l'onglet « Masqués » montre les biens masqués", (await page.textContent("h1.titre-page")).trim() === "Masqués" && await page.evaluate(() => filtrer().every((b) => b.statut === "masquee")));
+  {
+    // Les masqués ne se mêlent plus aux biens visibles (Greg, 21.12.2026) : ni dans un site, ni dans le Portefeuille, ni
+    // dans leurs nombres ; la recherche les trouve encore, comme les archivés.
+    // Un bien en ligne masqué ici, dans la page seulement : rien ne part au serveur.
+    const masque = await page.evaluate(() => { const b = BIENS.find((x) => x.statut === "enligne"); b.statut = "masquee"; return { slug: b.slug, ref: b.ref, titre: b.titre }; });
+    await page.click('#nav [data-a="aller-site"][data-v="tous"]');
+    const p = await page.evaluate(() => ({ masques: filtrer().filter((b) => b.statut === "masquee").length, n: +document.querySelector('#nav [data-a="aller-site"][data-v="tous"] .num').textContent,
+      attendu: BIENS.filter((b) => b.statut !== "masquee" && b.statut !== "archivee").length }));
+    cas("les biens masqués ne sont plus dans le Portefeuille, ni dans son nombre", !!masque && p.masques === 0 && p.n === p.attendu, p);
+    await page.evaluate((x) => { S.q = x; rendre(); }, masque.ref || masque.titre);
+    cas("la recherche trouve encore un bien masqué", await page.evaluate((slug) => filtrer().some((b) => b.slug === slug), masque.slug));
+    await page.evaluate((slug) => { S.q = ""; bienDe(slug).statut = "enligne"; rendre(); }, masque.slug);
+  }
   await page.click('#nav [data-a="aller-site"][data-v="geneve"]');
   await page.evaluate((x) => A.ouvrir(x), slug);
   await page.waitForSelector(".f-titre");

@@ -661,6 +661,7 @@ console.log("\nLa conversation");
   const appart = nomDuBien({ categorie: "Appartement", commune: "Anières" });
   const chateau = nomDuBien({ categorie: "Château", commune: "Founex" });
   const inconnu = nomDuBien({ categorie: "Péniche", commune: "Genève" });
+  cas("nom_du_bien : « le chalet de Verbier »", nomDuBien({ categorie: "Chalet", commune: "Verbier" }).groupe === "le chalet de Verbier");
   cas("nom_du_bien : « la villa de Cologny », le titre seulement s'il y a un homonyme, l'élision, « du château »",
     villa.groupe === "la villa de Cologny" && villa.feminin
     && homo.groupe === "la villa de Cologny « Demeure de prestige avec vue sur le lac »"
