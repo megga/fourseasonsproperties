@@ -150,7 +150,9 @@
   .specs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;margin-top:var(--e3)}
   .spec{padding:8px 0}
   .spec span{font-size:10px;letter-spacing:.08em}
-  .spec b{font-size:var(--t-15);margin-top:4px}
+  .spec b,.spec.spec-mots b{font-size:var(--t-15);margin-top:4px}
+  /* Le chauffage et l'énergie sur toute la largeur : leurs mots tiennent, la grille n'a pas de trou. */
+  .spec.spec-mots{grid-column:1 / -1}
   /* Présentation : la bascule et « Modifier » à 44 px ; la bande à revoir passe ses gestes à la ligne. */
   .bloc .pres-modifier{height:44px}
   .bloc .revoir .btn-blanc{height:44px}
@@ -181,4 +183,14 @@
   .fenetre-pdf .pdf-tuile{min-height:44px}
   .fenetre-pdf .pied .btn{flex:1;justify-content:center}
   .legendes .saisie{height:44px;font-size:16px}
+}
+
+/* Les saisies qui proposent, au doigt (fenetres.js, PROPOSE) : des lignes de 44 px ; sur iPhone, le chauffage et l'énergie
+   sur toute la largeur, leur liste aussi, sans couper « Au sol et radiateurs ». */
+@media (max-width:1099px),(pointer:coarse){
+  .sugg{min-height:44px;align-items:center}
+}
+@media (max-width:560px){
+  .fenetre.panneau-droite .champ.bati-mots{grid-column:1 / -1}
+  .f-champs .bati-mots + .bati-mots{margin-top:0}
 }

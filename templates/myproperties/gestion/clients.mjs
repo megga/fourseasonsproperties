@@ -53,7 +53,8 @@
 // même famille de type, au moins les chambres demandées et 85 % de la surface.
 // Les communes ou zones se lisent dans la commune et le quartier du bien.
 // Les chambres sans marge (Greg, 18.12.2026 : deux demandées, une ne va pas) ;
-// la vitrine publique garde sa marge d'une chambre.
+// la vitrine publique garde sa marge d'une chambre. Une fourchette de chambres
+// (chambres à chambresMax, Greg, 21.12.2026) écarte aussi les biens au-dessus.
 
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json, peutModifier } from "./serveur.mjs";
@@ -211,6 +212,8 @@ export function criteresDe(brut, avant = null) {
     surface: entier(o.surface),
     terrain: entier(o.terrain),
     chambres: entier(o.chambres),
+    // Le maximum, s'il y en a un (Greg, 21.12.2026 : « 5/6 ») ; `chambres` reste le minimum, ce qu'Alix lit.
+    chambresMax: entier(o.chambresMax),
     sdb: entier(o.sdb),
     budgetMin: entier(o.budgetMin),
     budgetIdeal: entier(o.budgetIdeal),
@@ -241,7 +244,8 @@ export function criteresDe(brut, avant = null) {
   if (c.budgetMin && c.budgetMax && c.budgetMin > c.budgetMax) erreurs.push("Le budget minimum dépasse le maximum.");
   if (c.budgetIdeal && c.budgetMax && c.budgetIdeal > c.budgetMax) erreurs.push("Le budget idéal dépasse le maximum.");
   for (const k of ["budgetMin", "budgetIdeal", "budgetMax", "budgetHorsRenovation", "budgetRenovation"]) if (c[k] && c[k] > 1e10) erreurs.push("Le budget est invalide.");
-  if (c.chambres && c.chambres > 50) erreurs.push("Le nombre de chambres est invalide.");
+  if ((c.chambres && c.chambres > 50) || (c.chambresMax && c.chambresMax > 50)) erreurs.push("Le nombre de chambres est invalide.");
+  else if (c.chambres && c.chambresMax && c.chambresMax < c.chambres) erreurs.push("Le maximum de chambres est sous le minimum.");
   if (c.surface && c.surface > 100000) erreurs.push("La surface est invalide.");
   if (c.sdb && c.sdb > 50) erreurs.push("Le nombre de salles de bains est invalide.");
   if (c.terrain && c.terrain > 10000000) erreurs.push("La surface du terrain est invalide.");
@@ -275,7 +279,11 @@ export function recherche(avant, corps, session) {
     erreurs.push(...e);
   }
   if (!avant || "criteres" in corps) {
-    const { c, erreurs: e } = criteresDe({ ...(avant?.criteres || {}), ...(corps.criteres || {}) }, avant?.criteres);
+    const nouveaux = corps.criteres && typeof corps.criteres === "object" ? corps.criteres : {};
+    const fusion = { ...(avant?.criteres || {}), ...nouveaux };
+    // Un minimum changé seul (Alix ne connaît que `chambres`) au-dessus de l'ancien maximum : le maximum s'efface.
+    if ("chambres" in nouveaux && !("chambresMax" in nouveaux) && fusion.chambresMax && Number(fusion.chambres) > fusion.chambresMax) fusion.chambresMax = null;
+    const { c, erreurs: e } = criteresDe(fusion, avant?.criteres);
     r.criteres = c;
     erreurs.push(...e);
   }
@@ -359,6 +367,8 @@ export function biensPour(donnees, criteres) {
     // Pas une chambre de moins (Greg, 18.12.2026) : ecartBien en tolère une, pour la vitrine.
     const chambres = detailNombre(a, "Chambres");
     if (criteres.chambres && chambres != null && chambres < criteres.chambres) continue;
+    // Ni une de plus que le maximum (Greg, 21.12.2026 : « 5/6 »).
+    if (criteres.chambresMax && chambres != null && chambres > criteres.chambresMax) continue;
     const e = ecartBien(a, regle);
     if (e != null) trouves.push({ a, e });
   }

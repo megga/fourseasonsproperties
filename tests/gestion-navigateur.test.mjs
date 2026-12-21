@@ -963,6 +963,108 @@ try {
   // Zéro reste une ligne : « Parkings : 0 », ou le détail intérieur et extérieur s'il fait déjà zéro ; jamais retirée.
   const apresParc = donnees().annonces.find((a) => a.slug === champel);
   cas("zéro place de parc reste un chiffre", apresParc.details.some((d) => /^Parkings/.test(d[0]) && d[1] === "0") && apresParc.cles[3] === "0");
+  // Le bâtiment (Greg, 21.12.2026) : neuf champs de plus dans « Le bien », enregistrés puis relus.
+  console.log("Le bâtiment d'un bien");
+  await page.click('[data-a="modifier"]');
+  await page.click('[data-a="partie-form"][data-v="bien"]');
+  cas("le m² d'un appartement indépendant n'apparaît qu'avec « Oui »", await page.locator("#ch-appartementM2").count() === 0);
+  await page.fill("#ch-annee", "1985"); await page.fill("#ch-renovation", "2023");
+  await page.click("#ch-chauffage");
+  cas("au focus, le chauffage propose sa liste", await page.locator("#ch-chauffage-liste .sugg").count() >= 5 && (await page.getAttribute("#ch-chauffage", "aria-expanded")) === "true");
+  await page.keyboard.type("rad");
+  cas("la liste suit la frappe, le premier choix prêt", (await page.locator("#ch-chauffage-liste .sugg").allTextContents()).every((t) => /radiateurs/i.test(t)) && await page.locator("#ch-chauffage-liste .sugg.actif").count() === 1);
+  await page.keyboard.press("Enter");
+  cas("Entrée choisit « Radiateurs »", (await page.inputValue("#ch-chauffage")) === "Radiateurs" && await page.locator("#ch-chauffage-liste").isHidden());
+  await page.click("#ch-energie");
+  await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown");
+  const deuxieme = await page.textContent("#ch-energie-liste .sugg.actif span");
+  await page.keyboard.press("Enter");
+  cas("les flèches descendent dans la liste de l'énergie", deuxieme === "Gaz" && (await page.inputValue("#ch-energie")) === "Gaz");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  cas("Échap ferme la liste, pas la fenêtre", await page.locator("#ch-energie-liste").isHidden() && await page.locator("#voile #form-ok").isVisible());
+  await page.fill("#ch-utile", "320"); await page.fill("#ch-terrasse", "45");
+  await page.click('[data-a="f-oui"][data-k="ascenseur"][data-v="oui"]');
+  await page.click('[data-a="f-oui"][data-k="appartement"][data-v="oui"]');
+  cas("« Oui » montre le m² à côté", await page.locator("#ch-appartementM2").isVisible());
+  await page.fill("#ch-appartementM2", "80");
+  await page.click('[data-a="f-oui"][data-k="dependance"][data-v="non"]');
+  await page.click("#form-ok");
+  await toast("Enregistré");
+  const bati = donnees().annonces.find((a) => a.slug === champel);
+  const lu = (l) => bati.details.find((d) => d[0] === l)?.[1];
+  cas("les neuf champs s'enregistrent", lu("Année de construction") === "1985" && lu("Année de rénovation") === "2023" && lu("Chauffage") === "Radiateurs" && lu("Énergie") === "Gaz"
+    && lu("Surface utile") === "320 m²" && lu("Surface de la terrasse") === "45 m²" && lu("Ascenseur") === "Oui" && lu("Appartement indépendant") === "80 m²" && lu("Dépendance") === "Non");
+  // La grille de la fiche : pas de case vide avant le dernier rang, les valeurs d'un rang au même niveau (relecture du 21.12.2026).
+  await page.locator(".specs .spec-mots").first().waitFor();
+  const grilleSpecs = await page.evaluate(() => {
+    const g = document.querySelector(".specs"), gap = parseFloat(getComputedStyle(g).columnGap), large = g.getBoundingClientRect().width, rangs = new Map();
+    for (const x of g.querySelectorAll(".spec")) { const r = x.getBoundingClientRect(), k = Math.round(r.top); (rangs.get(k) || rangs.set(k, []).get(k)).push({ w: r.width, b: x.querySelector("b").getBoundingClientRect().bottom, l: x.querySelector("span").textContent }); }
+    const l = [...rangs.values()];
+    return { ok: l.slice(0, -1).every((r) => r.reduce((s, x) => s + x.w, 0) + (r.length - 1) * gap >= large - 2) && l.every((r) => r.every((x) => Math.abs(x.b - r[0].b) < 1.5)),
+      detail: JSON.stringify(l.map((r) => r.map((x) => `${x.l}:${Math.round(x.w)}:${Math.round(x.b)}`))) };
+  });
+  cas("la fiche : aucune case vide, les valeurs d’un rang alignées", grilleSpecs.ok);
+  if (!grilleSpecs.ok) console.log("       " + grilleSpecs.detail);
+  if (process.env.CAPTURES) {
+    await page.waitForTimeout(800);
+    await page.evaluate(() => document.querySelector(".specs").scrollIntoView({ block: "center" }));
+    await capture("lot2-fiche-ordinateur-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2-fiche-ordinateur-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+  }
+  await page.click('[data-a="modifier"]');
+  await page.click('[data-a="partie-form"][data-v="bien"]');
+  cas("rouvert, le formulaire les relit", (await page.inputValue("#ch-annee")) === "1985" && (await page.inputValue("#ch-chauffage")) === "Radiateurs" && (await page.inputValue("#ch-terrasse")) === "45"
+    && (await page.getAttribute('[data-a="f-oui"][data-k="ascenseur"][data-v="oui"]', "aria-pressed")) === "true" && (await page.inputValue("#ch-appartementM2")) === "80"
+    && (await page.getAttribute('[data-a="f-oui"][data-k="dependance"][data-v="non"]', "aria-pressed")) === "true");
+  // Ouverte au bas de la fenêtre, la liste du chauffage se montre en entier au-dessus du pied (relecture du 21.12.2026).
+  await page.evaluate(() => { const fen = document.querySelector("#voile .fenetre"), c = document.getElementById("ch-chauffage"), pied = fen.querySelector(".pied");
+    fen.scrollTop += c.getBoundingClientRect().bottom - pied.getBoundingClientRect().top + 8; c.focus({ preventScroll: true }); });
+  await page.waitForTimeout(700);
+  const enEntier = await page.evaluate(() => { const b = document.getElementById("ch-chauffage-liste").getBoundingClientRect(), p = document.querySelector("#voile .pied").getBoundingClientRect(), f = document.querySelector("#voile .fenetre").getBoundingClientRect();
+    return { ok: !document.getElementById("ch-chauffage-liste").hidden && b.bottom <= p.top + 1 && b.top >= f.top - 1, detail: JSON.stringify([b.top, b.bottom, p.top, f.top]) }; });
+  cas("la liste du chauffage se voit en entier au-dessus du pied", enEntier.ok);
+  if (!enEntier.ok) console.log("       " + enEntier.detail);
+  await capture("lot2b-chauffage-ordinateur-clair");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => document.activeElement.blur());
+  if (process.env.CAPTURES) {
+    await page.locator("#ch-annee").scrollIntoViewIfNeeded();
+    await page.click("#ch-chauffage");
+    await page.waitForTimeout(800);
+    await capture("lot2-bien-ordinateur-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2-bien-ordinateur-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    await page.keyboard.press("Escape");
+  }
+  await page.fill("#ch-renovation", "202");
+  await page.click("#form-ok");
+  cas("une année de 3 chiffres est refusée", /années en 4 chiffres/.test(await page.textContent("#manque")));
+  await page.fill("#ch-renovation", "");
+  // Zéro n'est pas une surface : refusé avant l'envoi.
+  await page.fill("#ch-terrasse", "0");
+  await page.click("#form-ok");
+  cas("0 m² de terrasse est refusé avant l'envoi", /surfaces en nombres entiers positifs/.test(await page.textContent("#manque")));
+  await page.fill("#ch-terrasse", "45");
+  // Un m² devenu caché ne bloque rien : « 8O » sous « Oui », puis « Non ».
+  await page.fill("#ch-appartementM2", "8O");
+  await page.waitForTimeout(1300);
+  await page.click('[data-a="f-oui"][data-k="appartement"][data-v="non"]');
+  await page.click('[data-a="f-oui"][data-k="ascenseur"][data-v="oui"]');
+  // Le brouillon garde le choix d'un oui ou non (il s'écrit une seconde après la dernière saisie).
+  await page.waitForTimeout(1300);
+  const brouillonOui = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("fsp-brouillon:")).map((k) => JSON.parse(localStorage.getItem(k))).some((b) => b?.val?.appartement === "non" && b?.val?.ascenseur === ""));
+  cas("le brouillon garde un oui ou non", brouillonOui);
+  await page.click("#form-ok");
+  await toast("Enregistré");
+  const sans = donnees().annonces.find((a) => a.slug === champel).details;
+  cas("vidé, la ligne part ; un second appui retire le oui", !sans.some((d) => d[0] === "Année de rénovation") && !sans.some((d) => d[0] === "Ascenseur") && sans.some((d) => d[0] === "Chauffage"));
+  cas("un m² caché sous « Non » ne bloque pas, « Non » s'enregistre", sans.find((d) => d[0] === "Appartement indépendant")?.[1] === "Non");
   // Une annonce masquée passe en privée sans être publique entre les deux.
   const cachee = donnees().annonces.find((a) => !a.prive && a.photos.length && a.slug !== champel && a.localite_slug !== "marbella" && a.localite_slug !== "dubai").slug;
   await ouvrirFiche(cachee);
@@ -1087,7 +1189,85 @@ try {
   cas("« Plus de critères » montre les autres colonnes", await page.locator("#r-quartiers").isVisible() && !(await page.locator("#r-travaux").isVisible()));
   await page.click('[data-k="reno"][data-v="oui"]');
   cas("prêt à rénover : ses deux budgets apparaissent", await page.locator("#r-travaux").isVisible());
-  await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-communes", "Cologny"); await page.fill("#r-max", "9000000");
+  // « Où » propose les communes (Greg, 21.12.2026) : flèches, Entrée, une puce par commune, retirée une à une.
+  await page.click("#r-communes");
+  cas("au focus, « Où » propose les communes les plus demandées", (await page.locator("#r-communes-liste .sugg span:first-child").allTextContents()).includes("Cologny"));
+  await page.keyboard.type("vand");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("conch");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  const pucesLues = (await page.locator("#r-communes").evaluate((e) => [...e.parentElement.querySelectorAll(".puce-choix > span")].map((x) => x.textContent))).join("|");
+  cas("Entrée et les flèches font une puce par commune", pucesLues === "Vandœuvres|Conches");
+  if (pucesLues !== "Vandœuvres|Conches") console.log("       puces : " + pucesLues);
+  // Deux lieux tiennent sur une ligne ; la croix d'une puce porte seule son cadre, écarté du nom (relecture du 21.12.2026).
+  const hautOu = await page.evaluate(() => document.querySelector(".propose-puces").getBoundingClientRect().height);
+  cas("deux lieux tiennent sur une ligne de « Où »", hautOu <= 46);
+  if (hautOu > 46) console.log("       hauteur : " + hautOu);
+  await page.keyboard.press("Shift+Tab");
+  const cadres = await page.evaluate(() => { const x = document.activeElement, t = x.parentElement.querySelector("span").getBoundingClientRect(), r = x.getBoundingClientRect();
+    return { champ: getComputedStyle(document.querySelector(".propose-puces")).outlineStyle, croix: x.dataset.n, ecart: Math.round(r.left - t.right), anneau: getComputedStyle(x).outlineStyle }; });
+  cas("focus sur la croix : un seul cadre, écarté du nom", cadres.champ === "none" && cadres.croix === "Conches" && cadres.anneau !== "none" && cadres.ecart >= 4);
+  if (!(cadres.champ === "none" && cadres.ecart >= 4)) console.log("       " + JSON.stringify(cadres));
+  if (process.env.CAPTURES) {
+    await page.waitForTimeout(400);
+    await capture("lot2b-ou-croix-ordinateur-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2b-ou-croix-ordinateur-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+  }
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  cas("Échap ferme la liste des communes, pas la fenêtre", await page.locator("#r-communes-liste").isHidden() && await page.locator("#r-nom").isVisible());
+  await page.click('[data-a="propose-retirer"][data-n="Conches"]');
+  await page.keyboard.press("Backspace");
+  cas("une puce se retire, puis l'autre au retour arrière", await page.locator(".propose-puces .puce-choix").count() === 0);
+  // « Corsier » des lieux fréquents est « Corsier (GE) » de la liste officielle : une ligne, avec sa région.
+  const lignesOu = () => page.locator("#r-communes-liste .sugg").evaluateAll((l) => l.map((x) => [...x.querySelectorAll("span")].map((s) => s.textContent).join("|")));
+  await page.keyboard.type("cors");
+  const cors = await lignesOu();
+  cas("« Corsier » une seule fois, écrit comme sur le site, avec sa région", cors.filter((t) => /^Corsier( \(GE\))?\|/.test(t)).length === 1 && cors.includes("Corsier|Genève"));
+  if (!cors.includes("Corsier|Genève")) console.log("       " + cors.join(" ; "));
+  await page.fill("#r-communes", "co");
+  const co = await lignesOu();
+  cas("aucun lieu deux fois dans la liste « co »", new Set(co.map((t) => t.split("|")[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/ \(.*\)$/, "").toLowerCase())).size === co.length);
+  await page.waitForTimeout(400);
+  await capture("lot2b-liste-co-ordinateur-clair");
+  await page.fill("#r-communes", "");
+  // Les listes suivent le site de la recherche, donné par sa devise : Genève n'a pas de quartiers, Marbella en a.
+  await page.click("#r-quartiers");
+  await page.keyboard.type("ch");
+  cas("une recherche en francs : « Quartiers » sans liste, la saisie reste libre", await page.locator("#r-quartiers-liste").isHidden());
+  await page.fill("#r-quartiers", "");
+  await page.click('[data-a="r-choix"][data-k="devise"][data-v="EUR"]');
+  await page.click("#r-quartiers");
+  const quartiersEur = await page.locator("#r-quartiers-liste .sugg span:first-child").allTextContents();
+  await page.click("#r-communes");
+  const ouEur = await page.locator("#r-communes-liste .sugg span:first-child").allTextContents();
+  cas("une recherche en euros : les quartiers et les lieux de Marbella", quartiersEur.includes("Puerto Banús") && ouEur[0] === "Nueva Andalucía");
+  await page.click('[data-a="r-choix"][data-k="devise"][data-v="CHF"]');
+  await page.click("#r-communes");
+  cas("revenue au franc, « Où » propose Genève", (await page.locator("#r-communes-liste .sugg span:first-child").allTextContents())[0] === "Genève");
+  await page.keyboard.type("Colog");
+  if (process.env.CAPTURES) {
+    await page.fill("#r-communes", "Vand");
+    await page.waitForTimeout(500);
+    await capture("lot2-ou-ordinateur-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2-ou-ordinateur-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    await page.fill("#r-communes", "Colog");
+  }
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Hameau inconnu,");
+  cas("une commune hors liste reste possible", (await page.locator(".propose-puces .puce-choix > span").allTextContents()).join("|") === "Cologny|Hameau inconnu");
+  await page.click('[data-a="propose-retirer"][data-n="Hameau inconnu"]');
+  await page.keyboard.press("Tab");
+  await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-max", "9000000");
   await page.click('[data-k="types"][data-v="villa"]');
   await page.click('[data-a="recherche-ok"]');
   await page.locator(".cp-crit").waitFor();
@@ -1174,11 +1354,24 @@ try {
   cas("« Flexible » montre la date limite", await page.locator("#r-delai-avant").isVisible() && (await page.getAttribute("#r-delai-avant", "type")) === "date");
   await page.fill("#r-delai-avant", "2027-06-01");
   await page.click('[data-k="piscine"][data-v="piscinable"]');
+  // Les chambres en fourchette (Greg, 21.12.2026 : « 5/6 »).
+  await page.fill("#r-ch", "6/5");
   await page.click('[data-a="recherche-ok"]');
   await page.locator(".cp-crit").waitFor();
+  const zoeCh = await page.evaluate(() => RECHERCHES.find((r) => r.nom === "Zoé Zurcher"));
+  cas("« 6/5 » chambres : de 5 à 6, enregistré", zoeCh.chambres === 5 && zoeCh.chambresMax === 6 && /5 à 6 chambres/.test(await page.textContent(".cp-crit")));
   cas("enregistré, le brouillon s'efface", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
   const tout = await page.textContent(".cp-crit");
   cas("la fiche montre « Délai flexible, avant le 1er juin 2027 » et la piscine", /Délai flexible, avant le 1er\u00a0juin\u00a02027/.test(tout) && /Piscinable/.test(tout));
+  await page.click('.cp-actions [data-a="recherche-form"]');
+  cas("rouverte, la fourchette se relit « 5 à 6 »", (await page.inputValue("#r-ch")) === "5 à 6");
+  if (!(await page.locator("#r-ch").isVisible())) await page.click('[data-a="r-plus"]');
+  await page.fill("#r-ch", "cinq");
+  await page.click('[data-a="recherche-ok"]');
+  await toast("Chambres");
+  await page.fill("#r-ch", "5-6");
+  await page.click('[data-a="recherche-ok"]');
+  await page.locator(".cp-crit").waitFor();
   await page.click('[data-a="c-retour"]');
   await page.locator(".contact").first().waitFor();
   cas("les contacts : le dernier ajouté d'abord", (await page.inputValue("#contacts-tri")) === "recent" && /Zoé Zurcher/.test(await page.textContent(".contact .rech-nom")));

@@ -281,6 +281,10 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
   // Match et les biens d'une recherche : pas une chambre de moins (Greg, 18.12.2026) ; la vitrine en tolère toujours une.
   const ch = detailNombre(cible, "Chambres");
   cas("les chambres demandées passent, une de moins non", biensPour(z, c({ chambres: ch })).length === 1 && biensPour(z, c({ chambres: ch + 1 })).length === 0);
+  // La fourchette (Greg, 21.12.2026 : « 5/6 ») : ni moins que le minimum, ni plus que le maximum.
+  cas("dans la fourchette de chambres, oui", biensPour(z, c({ chambres: ch - 1, chambresMax: ch })).length === 1 && biensPour(z, c({ chambres: ch, chambresMax: ch + 1 })).length === 1);
+  cas("au-dessus du maximum, non", biensPour(z, c({ chambres: ch - 2, chambresMax: ch - 1 })).length === 0 && biensPour(z, c({ chambresMax: ch - 1 })).length === 0);
+  cas("un maximum sous le minimum est refusé", criteresDe({ chambres: 6, chambresMax: 5 }).erreurs.length === 1 && criteresDe({ chambres: 5, chambresMax: 60 }).erreurs.length === 1);
   cas("la vitrine garde sa marge d'une chambre", ecartBien(cible, { chambres: ch + 1 }) != null && ecartBien(cible, { chambres: ch + 2 }) == null);
   cas("location ne trouve pas une vente", biensPour(z, c({ transaction: "location" })).length === 0);
   cas("les masqués n'en sont jamais", biensPour({ annonces: [], masquees: [cible] }, c({})).length === 0);

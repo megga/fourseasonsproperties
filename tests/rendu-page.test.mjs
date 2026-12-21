@@ -139,12 +139,19 @@ garde.exigerBs4(PYTHON);
 const objets = garde.objetsDonnee();
 const tauxConfig = JSON.parse(fs.readFileSync(path.join(RACINE, "config", "myproperties-taux.json"), "utf8"));
 const PIEGE = `Voir ${ANCIEN}/property/x & "${ANCIEN}" ; images/65c68ba9c5c43c52f3496be5_logo-dark-mode.svg ; "/js/motion.js" ; images/65c6430049c98f265932990f_favicon.svg ; {{titre}}`;
+const BATIMENT = ["Année de rénovation", "Chauffage", "Type de chauffage", "Énergie", "Surface utile", "Surface de la terrasse", "Surface des terrasses",
+  "Ascenseur", "Appartement indépendant", "Dépendance"];
 const pieges = [["marbella", "fr"], ["geneve", "en"], ["dubai", "en"]].map(([site, langue]) => {
   const reelle = garde.annoncesDuSite(site, objets.annonces).find((a) => (a.photos || []).length > 1 && !a.prive);
   const photos = reelle.photos.map(([f, l], i) => [f, i === 1 ? `${l} ${PIEGE}` : l]);
   const description = [PIEGE, ["titre", PIEGE], ["liste", [PIEGE, "b"]]];
-  const en = reelle.en ? { ...reelle.en, description: [PIEGE, ["titre", PIEGE], ["liste", [PIEGE, "b"]]] } : reelle.en;
-  return { site, destination: garde.DESTINATION[site], langue, annonce: { ...reelle, description, photos, en } };
+  // Les lignes du bâtiment (21.12.2026) s'affichent depuis le rendu JavaScript seul, que Python ne connaît pas : le cas
+  // piégé les retire, il garde ce qu'il éprouve (les réécritures et les échappements).
+  const garder = (reelle.details || []).map(([l]) => !BATIMENT.includes(l));
+  const details = (reelle.details || []).filter((_, i) => garder[i]);
+  const enDetails = reelle.en?.details ? reelle.en.details.filter((_, i) => garder[i]) : reelle.en?.details;
+  const en = reelle.en ? { ...reelle.en, details: enDetails, description: [PIEGE, ["titre", PIEGE], ["liste", [PIEGE, "b"]]] } : reelle.en;
+  return { site, destination: garde.DESTINATION[site], langue, annonce: { ...reelle, details, description, photos, en } };
 });
 const python = `
 import importlib.util, json, os, shutil, sys, tempfile

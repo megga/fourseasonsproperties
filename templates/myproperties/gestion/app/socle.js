@@ -96,6 +96,8 @@ const options = (val, liste) => liste.map(([v, t]) => `<option value="${esc(v)}"
 /* Une annonce du site dans la forme de l'écran. */
 const nombre = (t) => { const m = /\d[\d’'\s]*/.exec(String(t || "")); const n = m ? parseInt(m[0].replace(/\D/g, ""), 10) : NaN; return Number.isFinite(n) ? n : null; };
 const detail = (a, ...cles) => { for (const k of cles) { const l = (a.details || []).find((d) => d[0] === k); if (l) return l[1]; } return ""; };
+// « Oui », « Non » ou une surface (« 80 m² », un oui) : { v: "oui" | "non" | "", m2: nombre ou null }.
+const ouiNonDe = (t) => { const x = String(t || "").trim(); return !x ? { v: "", m2: null } : /^non\b/i.test(x) ? { v: "non", m2: null } : { v: "oui", m2: /m²/.test(x) ? nombre(x) : null }; };
 const siteDe = (a) => a.localite_slug === "marbella" ? "marbella" : a.localite_slug === "dubai" ? "dubai" : "geneve";
 const blocsEn = (d) => Array.isArray(d) ? d : [];
 function bienDepuis(a, prive = {}, mdp = "") {
@@ -118,6 +120,12 @@ function bienDepuis(a, prive = {}, mdp = "") {
     chambres: nombre(detail(a, "Chambres")), sdb: nombre(detail(a, "Salles de bains")), parkings: nombre(detail(a, "Parkings", "Places de parc")),
     // « Étages » garde son libellé : un duplex (« 4ᵉ et 5ᵉ ») ou, sur une villa, le nombre de niveaux.
     etage: detail(a, "Étage", "Étages"), etageLibelle: (a.details || []).some((d) => d[0] === "Étage") ? "Étage" : "Étages",
+    // Le bâtiment (Greg, 21.12.2026) : « Type de chauffage » et « Surface des terrasses », écrits ainsi sur d'anciennes annonces,
+    // se lisent comme « Chauffage » et « Surface de la terrasse » (bien.mjs les remplace à l'enregistrement).
+    annee: nombre(detail(a, "Année de construction")), renovation: nombre(detail(a, "Année de rénovation")),
+    chauffage: detail(a, "Chauffage", "Type de chauffage"), energie: detail(a, "Énergie"),
+    utile: nombre(detail(a, "Surface utile")), terrasse: nombre(detail(a, "Surface de la terrasse", "Surface des terrasses")),
+    ascenseur: ouiNonDe(detail(a, "Ascenseur")), appartement: ouiNonDe(detail(a, "Appartement indépendant")), dependance: ouiNonDe(detail(a, "Dépendance")),
     photos,
     // Un document public : [fichier, titre, genre] (« PDF », « Photo », « Word »…) ; sans genre, il suit l'extension (vues.js).
     // Le titre anglais d'un document ou d'une vidéo est à la même place dans en.documents, en.videos.
@@ -150,7 +158,7 @@ const rechercheDepuis = (r) => ({
   lieux: [...(r.criteres?.communes || []), ...(r.criteres?.quartiers || [])],
   type: (r.criteres?.types || []).map((t) => TYPE_NOM[t] || t).join(" ou "), min: r.criteres?.budgetMin || null,
   max: r.criteres?.budgetMax || null, ideal: r.criteres?.budgetIdeal || null,
-  devise: r.criteres?.devise || "CHF", periode: r.criteres?.periode || "", chambres: r.criteres?.chambres || null,
+  devise: r.criteres?.devise || "CHF", periode: r.criteres?.periode || "", chambres: r.criteres?.chambres || null, chambresMax: r.criteres?.chambresMax || null,
   statut: r.suivi?.statut || "active", relance: r.suivi?.relance || null, envois: r.envois || [],
   biens: r.biens || [], brut: r,
 });
@@ -213,8 +221,10 @@ function recherchesDuBien(slug) {
 const enM = (n) => milliers(+(n / 1000000).toFixed(2)).replace(".", ",");
 function criteres(r) {
   const budget = r.min >= 1000000 && r.max >= 1000000 ? `${r.devise} ${enM(r.min)} à ${enM(r.max)} millions` : r.min && r.max ? `${r.devise} ${milliers(r.min)} à ${milliers(r.max)}` : r.max ? `jusqu’à ${r.devise} ${milliers(r.max)}` : r.min ? `dès ${r.devise} ${milliers(r.min)}` : "";
-  return [r.transaction === "vente" ? "Achat" : "Location", r.lieux.join(" ou "), r.type, budget + (budget && r.periode ? " par " + r.periode : ""), r.chambres ? r.chambres + " chambres" : ""].filter(Boolean).join(", ");
+  return [r.transaction === "vente" ? "Achat" : "Location", r.lieux.join(" ou "), r.type, budget + (budget && r.periode ? " par " + r.periode : ""), chambresPhrase(r.chambres, r.chambresMax)].filter(Boolean).join(", ");
 }
+// « 5 chambres », « 5 à 6 chambres » (Greg, 21.12.2026), « jusqu’à 3 chambres ».
+const chambresPhrase = (min, max) => (min && max ? `${min} à ${max} chambres` : max ? "jusqu’à " + pluriel(max, "chambre", "chambres") : min ? min + " chambres" : "");
 
 /* Le chargement : les annonces d'abord (l'écran s'affiche), puis les accès, les clients et la liste des lieux. */
 async function charger() {

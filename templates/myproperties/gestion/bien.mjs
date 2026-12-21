@@ -8,7 +8,7 @@
 //
 // Importé par gestion/serveur.mjs, jamais servi.
 import { CATEGORIES, etageAnglais, etageDe, libelleEtage, resumesAnglais } from "./annonces.mjs";
-import { erreurCommune, facetteCommune, slugCommune, trouverCommune } from "./communes.mjs";
+import { erreurCommune, facetteCommune, plat, slugCommune, trouverCommune } from "./communes.mjs";
 
 const NOMBRES = {
   surface: { libelle: "Surface habitable", m2: true, max: 100000, cle: 0 },
@@ -19,7 +19,32 @@ const NOMBRES = {
   parkings: { libelle: "Parkings", max: 500, cle: 3 },
 };
 // L'ordre des lignes à la création (annonces.mjs) : une ligne nouvelle s'y range.
-const ORDRE = ["Type", "Quartier", "Référence", "Pièces", "Chambres", "Salles de bains", "Surface habitable", "Surface du terrain", "Étage", "Étages", "Parkings"];
+const ORDRE = ["Type", "Quartier", "Référence", "Pièces", "Chambres", "Salles de bains", "Surface habitable", "Surface utile", "Surface du terrain",
+  "Surface de la terrasse", "Étage", "Étages", "Parkings", "Ascenseur", "Appartement indépendant", "Dépendance", "Année de construction",
+  "Année de rénovation", "Chauffage", "Énergie"];
+
+// Le bâtiment et ses équipements (Greg, 21.12.2026) : années, chauffage, énergie, surfaces, oui ou non. Chacun pose sa
+// ligne des détails ; vide, la ligne part. `autres` : le libellé qu'une annonce reprise porte parfois pour la même
+// donnée (« Type de chauffage »), retiré quand la ligne s'écrit, pour qu'elle ne soit jamais là deux fois.
+// Le chauffage et l'énergie proposés dans la gestion (app/fenetres.js, CHAUFFAGES et ENERGIES), et leur anglais ;
+// un autre texte garde son français sur la page anglaise.
+export const CHAUFFAGES_EN = { "Au sol": "Underfloor", Radiateurs: "Radiators", "Au sol et radiateurs": "Underfloor and radiators",
+  "Électrique au sol": "Electric underfloor", "Plafond rayonnant": "Radiant ceiling", Convecteurs: "Convectors", "Chauffage au sol": "Underfloor heating" };
+export const ENERGIES_EN = { "Pompe à chaleur": "Heat pump", Gaz: "Gas", Mazout: "Oil", "Électrique": "Electric", Bois: "Wood",
+  "Chauffage à distance": "District heating", Solaire: "Solar" };
+const BATIMENT = {
+  annee: { libelle: "Année de construction", genre: "annee" },
+  renovation: { libelle: "Année de rénovation", genre: "annee" },
+  chauffage: { libelle: "Chauffage", genre: "texte", en: CHAUFFAGES_EN, autres: ["Type de chauffage"] },
+  energie: { libelle: "Énergie", genre: "texte", en: ENERGIES_EN },
+  // saisie : le libellé du champ dans le formulaire (app/fenetres.js, batiment), repris par les erreurs.
+  utile: { libelle: "Surface utile", saisie: "Surface utile (m²)", genre: "m2" },
+  terrasse: { libelle: "Surface de la terrasse", saisie: "Terrasse (m²)", genre: "m2", autres: ["Surface des terrasses"] },
+  ascenseur: { libelle: "Ascenseur", genre: "ouiNon" },
+  appartement: { libelle: "Appartement indépendant", genre: "ouiM2" },
+  dependance: { libelle: "Dépendance", genre: "ouiM2" },
+};
+const anglaisDe = (table, v) => { const p = plat(v); const k = Object.keys(table).find((x) => plat(x) === p); return k ? table[k] : null; };
 const PARKINGS_DETAILLES = ["Parkings intérieurs", "Parkings extérieurs"];
 const SITES_A_QUARTIER = ["dubai", "marbella"];
 
@@ -89,6 +114,35 @@ export function appliquerBien(donnees, annonce, champs) {
     }
     poser(annonce, n.libelle, fr, en);
     if (n.cle != null) cle(annonce, n.cle, fr, en);
+  }
+
+  for (const [k, d] of Object.entries(BATIMENT)) {
+    if (!(k in champs)) continue;
+    const brut = champs[k], vide = brut === null || brut === "" || brut === undefined;
+    let fr = null, en = null;
+    if (vide) { /* la ligne part */ }
+    else if (d.genre === "annee") {
+      const n = Number(brut);
+      if (!Number.isInteger(n) || n < 1000 || n > 2100) { erreurs.push(`« ${d.libelle} » s'écrit en 4 chiffres.`); continue; }
+      fr = en = String(n);
+    } else if (d.genre === "texte") {
+      fr = propre(brut, 60);
+      if (!fr) fr = null;
+      else en = anglaisDe(d.en, fr);
+    } else if (d.genre === "m2") {
+      const n = Number(brut);
+      if (!Number.isInteger(n) || n < 1 || n > 100000) { erreurs.push(`« ${d.saisie} » : un nombre entier positif, ou vide.`); continue; }
+      [fr, en] = ecritures(n, true, annonce);
+    } else {
+      // Oui ou non ; un « oui » peut porter sa surface (ouiM2 : un nombre de m²).
+      const n = typeof brut === "number" ? brut : NaN;
+      if (brut === "oui" || brut === true) [fr, en] = ["Oui", "Yes"];
+      else if (brut === "non" || brut === false) [fr, en] = ["Non", "No"];
+      else if (d.genre === "ouiM2" && Number.isInteger(n) && n >= 1 && n <= 100000) [fr, en] = ecritures(n, true, annonce);
+      else { erreurs.push(`« ${d.libelle} » : oui ou non${d.genre === "ouiM2" ? ", ou une surface en nombre entier positif" : ""}.`); continue; }
+    }
+    for (const l of d.autres || []) poser(annonce, l, null);
+    poser(annonce, d.libelle, fr, en);
   }
 
   // L'étage, du texte (« 4ᵉ et 5ᵉ ») : une ligne « Étage », ou « Étages » pour un duplex ; vide, la ligne part.
