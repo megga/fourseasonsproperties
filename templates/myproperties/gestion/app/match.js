@@ -113,6 +113,19 @@ function apresGesteMatch(slug) {
     rendreGarder();
   }, 700);
 }
+// Un bien écarté quitte aussi la fiche du client et le panneau Contacts du bien, sans relire le serveur (qui ne le rend
+// plus : gestion/clients.mjs). Rend de quoi l'y remettre si Greg annule.
+function retirerDuContact(p) {
+  const r = RECHERCHES.find((x) => x.id === p.recherche), b = bienDe(p.slug);
+  const dansR = !!r && r.biens.includes(p.slug), dansB = !!b?.recherches?.includes(p.recherche);
+  if (dansR) r.biens = r.biens.filter((s) => s !== p.slug);
+  if (dansB) b.recherches = b.recherches.filter((id) => id !== p.recherche);
+  return () => {
+    const r2 = RECHERCHES.find((x) => x.id === p.recherche), b2 = bienDe(p.slug);
+    if (dansR && r2 && !r2.biens.includes(p.slug)) r2.biens = [...r2.biens, p.slug];
+    if (dansB && b2?.recherches && !b2.recherches.includes(p.recherche)) b2.recherches = [...b2.recherches, p.recherche];
+  };
+}
 const remplacerRecherche = (brut) => { const r = rechercheDepuis(brut), i = RECHERCHES.findIndex((x) => x.id === r.id); if (i >= 0) RECHERCHES[i] = r; };
 
 // Un double clic ne note pas deux fois le même geste.
@@ -143,8 +156,9 @@ Object.assign(A, {
     S.match.bien = p.slug; gesteEnCours.add(p);
     agir(() => API.marquerCorrespondances([[p.recherche, p.slug]], { ecartee: true }).finally(() => gesteEnCours.delete(p)), () => {
       p.ecartee = new Date().toISOString();
+      const remettre = retirerDuContact(p);
       rendreGarder(); apresGesteMatch(p.slug);
-      toast("Écarté", { libelle: "Annuler", faire: () => agir(() => API.marquerCorrespondances([[p.recherche, p.slug]], { ecartee: false }), () => { p.ecartee = null; S.match.bien = p.slug; rendreGarder(); }) });
+      toast("Écarté", { libelle: "Annuler", faire: () => agir(() => API.marquerCorrespondances([[p.recherche, p.slug]], { ecartee: false }), () => { p.ecartee = null; remettre(); S.match.bien = p.slug; rendreGarder(); }) });
     });
   },
 });

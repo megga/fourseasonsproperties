@@ -874,6 +874,23 @@ try {
   await tel.tap(`.fp-lb[data-v="${SLUG}"]`);
   await compose(tel);
   cas("iPhone : la page tient dans la largeur", await tel.evaluate(() => { const p = document.querySelector("#page-1").getBoundingClientRect(); return p.left >= 0 && p.right <= innerWidth; }));
+  {
+    // La version anonyme se choisit aussi sur iPhone (Greg, 21.12.2026) : l'aperçu la suit, Télécharger la propose.
+    const v = tel.locator('.fp-tel-outils [data-a="fp-version"]');
+    cas("iPhone : Avec coordonnées et Anonyme, sous la barre Titre, Texte, Puces", await v.count() === 2 && await tel.evaluate(() => {
+      const g = document.querySelector(".fp-tel-outils .fp-version").getBoundingClientRect(), r = document.querySelector(".fp-tel-ruban").getBoundingClientRect();
+      return g.top >= r.bottom + 16 && g.left >= 0 && g.right <= innerWidth;
+    }));
+    await tel.tap('.fp-tel-outils [data-a="fp-version"][data-v="anonyme"]');
+    await compose(tel);
+    await capture(tel, "fiches-anonyme-iphone");
+    cas("iPhone : Anonyme, l'aperçu sans le bandeau du logo", await tel.evaluate(() => FICHES.ed.version === "anonyme") && await tel.locator("#page-1 .fp-couv-logo").count() === 0);
+    await tel.tap('.fp-barre-tel [data-a="fp-pdf"]');
+    cas("iPhone : Télécharger suit la version de la barre, sans la redemander", await tel.evaluate(() => FICHES.ed.pdf?.version === "anonyme") && await tel.locator('#voile [data-v^="version:"]').count() === 0);
+    await tel.tap('#voile [data-a="fp-pdf-fermer"]');
+    await tel.tap('.fp-tel-outils [data-a="fp-version"][data-v="marque"]');
+    await compose(tel);
+  }
   cas("iPhone : Télécharger et Enregistrer dans la barre du bas", await tel.locator('.fp-barre-tel [data-a="fp-pdf"]').count() === 1 && await tel.locator('.fp-barre-tel [data-a="fp-enregistrer"]').count() === 1);
   await att(700);
   await capture(tel, "fiches-editeur-iphone");

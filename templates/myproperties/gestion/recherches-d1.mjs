@@ -205,16 +205,33 @@ export async function retirerEnvoi(db, id, envoi) {
  * nouvelles, y compris au tout premier passage (Julien, 14.12.2026 : les correspondances déjà là arrivent dans Match
  * pour que Greg les traite). Rend [{recherche, slug, apparue, vue, ecartee}].
  */
-export async function etatCorrespondances(db, paires) {
-  const ids = [...new Set(paires.map(([r]) => r))];
-  if (!ids.length) return [];
+// Les lignes notées des recherches données. D1 borne une requête à 100 paramètres : les recherches par paquets.
+async function correspondancesDe(db, ids) {
   const connues = [];
-  // D1 borne une requête à 100 paramètres : les recherches par paquets.
   for (let i = 0; i < ids.length; i += 90) {
     const lot = ids.slice(i, i + 90);
     const { results } = await db.prepare(`SELECT * FROM correspondances WHERE recherche IN (${lot.map(() => "?").join(", ")})`).bind(...lot).all();
     connues.push(...results);
   }
+  return connues;
+}
+
+/** Les paires écartées dans Match des recherches données, « recherche slug » (le slug d'un bien renommé suivi), sans
+ *  rien écrire : un bien écarté pour une recherche n'en est plus un bien, nulle part (Greg, 21.12.2026). */
+export async function ecartees(db, ids) {
+  const uniques = [...new Set(ids)];
+  if (!uniques.length) return new Set();
+  // Seulement les lignes écartées, les paquets en même temps : GET /clients le lit à chaque ouverture de la gestion.
+  const lots = [];
+  for (let i = 0; i < uniques.length; i += 90) lots.push(uniques.slice(i, i + 90));
+  const lus = await Promise.all(lots.map((lot) => db.prepare(`SELECT recherche, slug FROM correspondances WHERE ecartee IS NOT NULL AND recherche IN (${lot.map(() => "?").join(", ")})`).bind(...lot).all()));
+  return new Set(lus.flatMap(({ results }) => results).map((c) => c.recherche + " " + slugActuel(c.slug)));
+}
+
+export async function etatCorrespondances(db, paires) {
+  const ids = [...new Set(paires.map(([r]) => r))];
+  if (!ids.length) return [];
+  const connues = await correspondancesDe(db, ids);
   const ordres = [], maintenant = new Date().toISOString();
   // Un bien renommé (renommes.mjs) garde son état : sa ligne prend le nouveau slug.
   for (const c of connues) {

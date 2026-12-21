@@ -26,7 +26,7 @@ import { CLIENT } from "../site.mjs";
 
 // Les types de bien que le site sait déjà traduire, et la facette où ils vont.
 export const CATEGORIES = {
-  "Villa": "villas", "Maison": "villas", "Maison individuelle": "villas", "Maison de ville": "villas",
+  "Villa": "villas", "Maison": "villas", "Chalet": "villas", "Maison individuelle": "villas", "Maison de ville": "villas",
   "Château": "villas", "Propriété de campagne": "villas",
   "Appartement": "appartements", "Appartement terrasse": "appartements", "Duplex": "appartements", "Studio": "appartements",
   "Attique": "attiques", "Duplex en attique": "attiques",

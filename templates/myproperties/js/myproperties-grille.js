@@ -452,4 +452,36 @@
     cartes = [...grille.querySelectorAll(".mb-carte")];
     filtrer();
   });
+
+  // Le retour sur le bien vu (Greg, 21.12.2026, sur iPad) : la carte touchée est retenue le temps de la visite ; revenu
+  // sur cette grille par le logo ou par le retour du navigateur, la page s'ouvre sur elle, sans défilement animé. Une
+  // grille ouverte autrement (nouvel onglet, plus d'une heure après) reste en haut.
+  const CLE_CARTE = "fsp-carte";
+  // Sur le document, après le cadenas : un clic qu'il garde pour lui (cadenas, mot de passe, bien verrouillé) n'ouvre
+  // pas la fiche, la carte n'est pas retenue.
+  document.addEventListener("click", (e) => {
+    const carte = e.defaultPrevented ? null : e.target.closest(".mb-grille .mb-carte");
+    if (!carte || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    try { sessionStorage.setItem(CLE_CARTE, JSON.stringify({ page: location.pathname, href: carte.getAttribute("href"), t: Date.now() })); } catch (err) { /* stockage indisponible */ }
+  });
+  let ramenee = null, bouge = false;
+  ["wheel", "touchmove", "keydown"].forEach((t) => addEventListener(t, () => { bouge = true; }, { passive: true, once: true }));
+  function ramener() {
+    let v = null;
+    try { v = JSON.parse(sessionStorage.getItem(CLE_CARTE) || "null"); } catch (e) { v = null; }
+    if (!v || v.page !== location.pathname || !(Date.now() - v.t < 36e5)) return;
+    const carte = cartes.find((c) => c.getAttribute("href") === v.href && !c.hidden);
+    if (!carte) return;
+    try { sessionStorage.removeItem(CLE_CARTE); } catch (e) { /* stockage indisponible */ }
+    ramenee = carte;
+    carte.scrollIntoView({ block: "center", behavior: "instant" });
+  }
+  ramener();
+  // Les cartes du cadenas arrivent après : la carte vue peut en être, ou glisser quand elles se rangent.
+  document.addEventListener("fsp-cartes", () => {
+    if (!ramenee) return ramener();
+    if (!bouge && ramenee.isConnected) ramenee.scrollIntoView({ block: "center", behavior: "instant" });
+  });
+  // Revenue du cache du navigateur, la page est déjà à sa place : la carte retenue ne sert plus.
+  addEventListener("pageshow", (e) => { if (e.persisted) try { sessionStorage.removeItem(CLE_CARTE); } catch (err) { /* stockage indisponible */ } });
 })();

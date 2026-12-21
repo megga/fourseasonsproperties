@@ -1718,6 +1718,9 @@
 
   /* ─── L'éditeur, sur ordinateur ─── */
   const langueBtns = (ed) => `<div class="fp-langue" role="group" aria-label="Langue">${[["fr", "Français"], ["en", "Anglais"]].map(([l, n]) => `<button type="button" data-a="fp-langue" data-v="${l}" aria-pressed="${ed.langue === l}">${n}</button>`).join("")}</div>`;
+  // La version de la fiche (avec coordonnées ou anonyme), sur ordinateur comme sur iPhone : l'aperçu la suit, et
+  // Télécharger la propose d'abord.
+  const versionBtns = (ed) => `<div class="choix-groupe petit fp-version" role="group" aria-label="Version">${[["marque", "Avec coordonnées"], ["anonyme", "Anonyme"]].map(([v, l]) => `<button type="button" data-a="fp-version" data-v="${v}" aria-pressed="${ed.version === v}">${l}</button>`).join("")}</div>`;
   const etatDoc = (ed) => `<span class="fp-etat-doc">${ed.alix ? ALIX : ""}${!ed.chargement && !ed.erreurLecture && ed.brouillon && !ed.vide ? BROUILLON_PUCE : ""}</span>`;
   const statutHtml = (ed) => (ed.statut === "attente" ? '<span class="fp-statut">Mise en page…</span>' : "");
   const statut = (ed) => `<span class="fp-statut-place" role="status">${statutHtml(ed)}</span>`;
@@ -1772,7 +1775,7 @@
       <button type="button" class="btn" data-a="fp-enregistrer"${desactiveEnr(ed) ? " disabled" : ""}>Enregistrer</button></div>
       <div class="fp-corps"><div class="fp-scene">
         <div class="fp-pages-tete"><div class="fp-pages-g">${etatDoc(ed)}${statut(ed)}</div>${ok ? ruban(ed) : ""}<div class="fp-pages-d">${ok ? `<span class="fp-nbp">${nbPagesTexte(n)}</span>` : ""}
-          <div class="choix-groupe petit" role="group" aria-label="Version">${[["marque", "Avec coordonnées"], ["anonyme", "Anonyme"]].map(([v, l]) => `<button type="button" data-a="fp-version" data-v="${v}" aria-pressed="${ed.version === v}">${l}</button>`).join("")}</div></div></div>
+          ${versionBtns(ed)}</div></div>
         <div class="fp-defile" id="fp-defile" data-defile>${scene(ed)}</div>
       </div>${ok ? panneau(ed) : '<aside class="fp-insp"></aside>'}</div>${ed.pdf ? panneauPdf(ed) : ""}${visionneuse()}</div>`;
   }
@@ -1839,9 +1842,9 @@
     if (p.etape === "attente") return `<div class="fp-pdf-etat" role="status"><span class="fp-roue" aria-hidden="true"></span><b>Préparation du PDF…</b></div>${lienFermerPdf}`;
     if (p.etape === "pret") return `<div class="fp-pdf-etat" role="status"><span class="fp-pdf-ok" aria-hidden="true">${I.coche}</span><b>Le PDF est prêt.</b></div>${t ? '<button type="button" class="btn fp-plein" data-a="fp-pdf-partager">Partager</button><button type="button" class="btn btn-blanc fp-plein" data-a="fp-pdf-ouvrir">Ouvrir le PDF</button>' : '<button type="button" class="btn fp-plein" data-a="fp-pdf-ouvrir">Ouvrir le PDF</button>'}${lienFermerPdf}`;
     if (p.etape === "echec") return `<div class="fp-pdf-etat" role="alert"><b>Le PDF n’a pas pu être préparé.</b><p>Réessayez dans un instant.</p></div><button type="button" class="btn fp-plein" data-a="fp-pdf-lancer" data-v="0">Réessayer</button>${lienFermerPdf}`;
+    // La version (avec coordonnées ou anonyme) se choisit une fois, dans la barre de l'éditeur (Greg, 21.12.2026).
     const mod = modifie(ed);
     return `<div class="fp-pdf-lab">Langue</div><div class="choix-groupe petit" role="group" aria-label="Langue">${[["fr", "Français"], ["en", "Anglais"]].map(([l, n]) => `<button type="button" data-a="fp-pdf-choix" data-v="langue:${l}" aria-pressed="${p.langue === l}">${n}</button>`).join("")}</div>
-      <div class="fp-pdf-lab">Version</div><div class="choix-groupe petit" role="group" aria-label="Version">${[["marque", "Avec coordonnées"], ["anonyme", "Anonyme"]].map(([v, n]) => `<button type="button" data-a="fp-pdf-choix" data-v="version:${v}" aria-pressed="${p.version === v}">${n}</button>`).join("")}</div>
       ${mod ? '<button type="button" class="btn fp-plein" data-a="fp-pdf-lancer" data-v="1">Enregistrer et télécharger</button>' : '<button type="button" class="btn fp-plein" data-a="fp-pdf-lancer" data-v="0">Télécharger le PDF</button>'}`;
   }
   function ouvrirPdf() {
@@ -1849,7 +1852,9 @@
     if (!ed) return;
     if (ed.edite != null) validerTexte(false);
     if (ed.ligneEd) validerLigne(false);
-    ed.pdf = FP.pdfAttente && FP.pdfAttente.slug === ed.slug ? { ...FP.pdfAttente.choix, etape: "attente" } : { etape: "choix", langue: ed.langue, version: ed.version };
+    // Un PDF en préparation n'est repris que s'il est de la langue et de la version de la fiche : sinon, le choix.
+    const a = FP.pdfAttente;
+    ed.pdf = a && a.slug === ed.slug && a.choix.langue === ed.langue && a.choix.version === ed.version ? { ...a.choix, etape: "attente" } : { etape: "choix", langue: ed.langue, version: ed.version };
     if (tel()) return feuillePdf();
     dessiner();
   }
@@ -1869,7 +1874,9 @@
     const choix = { langue: ed.pdf.langue, version: ed.pdf.version };
     const partir = () => {
       const lien = `/api/gestion/annonces/${encodeURIComponent(ed.slug)}/pdf?version=${choix.version}&langue=${choix.langue}`;
-      FP.pdfAttente = { slug: ed.slug, choix };
+      // Un PDF lancé ensuite (autre langue, autre version) prend la place : la réponse de celui-ci ne s'affiche plus.
+      const attente = { slug: ed.slug, choix };
+      FP.pdfAttente = attente;
       if (ed.pdf) ed.pdf = { ...choix, etape: "attente" };
       redessinerPdf();
       fetch(lien, { credentials: "same-origin" }).then(async (r) => {
@@ -1877,12 +1884,14 @@
         if (!r.ok) throw new Error();
         const nom = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || "fiche.pdf";
         const blob = await r.blob();
+        if (FP.pdfAttente !== attente) return;
         FP.pdfPret = { url: URL.createObjectURL(blob), nom, fichier: new File([blob], nom, { type: "application/pdf" }) };
         FP.pdfAttente = null;
         const ouvert = FP.ed === ed && ed.pdf && ed.pdf.etape === "attente";
         if (ouvert) { ed.pdf = { ...choix, etape: "pret" }; redessinerPdf(); }
         else toast("Le PDF est prêt.", { libelle: tel() && navigator.share ? "Partager" : "Ouvrir", faire: () => ouvrirPdfPret(tel()) });
       }).catch(() => {
+        if (FP.pdfAttente !== attente) return;
         FP.pdfAttente = null;
         if (FP.ed === ed && ed.pdf) { ed.pdf = { ...choix, etape: "echec" }; redessinerPdf(); }
         else toast("Le PDF n’a pas pu être préparé.");
@@ -1916,7 +1925,7 @@
     if (ed.edTel) calque += editeurTel(ed);
     if (ed.tableauTel) calque += editeurTableauTel(ed);
     return `<div class="fp-ecran"><div class="fp-tel-tete"><button type="button" class="fp-retour" data-a="fp-retour">← Fiches PDF</button><span class="fp-espace"></span>${langueBtns(ed)}</div>
-      <div class="fp-tel-pages" id="fp-defile" data-defile>${ok ? `<div class="fp-tel-ruban">${ruban(ed)}<div class="fp-annuler-retablir"><button type="button" class="fp-rond" data-a="fp-annuler" aria-label="Annuler" title="Annuler"${ed.past.length ? "" : " disabled"}>${I.annuler}</button><button type="button" class="fp-rond" data-a="fp-retablir" aria-label="Rétablir" title="Rétablir"${ed.fut.length ? "" : " disabled"}>${I.retablir}</button></div></div><div class="fp-tel-outils">${etatDoc(ed)}<div class="fp-tel-outils-l"><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="ajouter">Ajouter</button><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="photos">Photos</button></div></div>` : ""}${scene(ed)}</div>
+      <div class="fp-tel-pages" id="fp-defile" data-defile>${ok ? `<div class="fp-tel-ruban">${ruban(ed)}<div class="fp-annuler-retablir"><button type="button" class="fp-rond" data-a="fp-annuler" aria-label="Annuler" title="Annuler"${ed.past.length ? "" : " disabled"}>${I.annuler}</button><button type="button" class="fp-rond" data-a="fp-retablir" aria-label="Rétablir" title="Rétablir"${ed.fut.length ? "" : " disabled"}>${I.retablir}</button></div></div><div class="fp-tel-outils">${etatDoc(ed)}${versionBtns(ed)}<div class="fp-tel-outils-l"><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="ajouter">Ajouter</button><button type="button" class="btn btn-blanc fp-petit" data-a="fp-plein" data-v="photos">Photos</button></div></div>` : ""}${scene(ed)}</div>
       <div class="fp-barre-tel"><div class="fp-info">${ok ? `<span class="fp-nbp">${nbPagesTexte(n)}</span>` : "<span></span>"}${statut(ed)}</div><div class="fp-barre-btns"><button type="button" class="btn btn-blanc" data-a="fp-pdf"${ok ? "" : " disabled"}>Télécharger</button><button type="button" class="btn" data-a="fp-enregistrer"${desactiveEnr(ed) ? " disabled" : ""}>Enregistrer</button></div></div>
       ${calque}${visionneuse()}</div>`;
   }

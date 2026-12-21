@@ -312,6 +312,8 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
       ["marbella-villa-martina", "marbella-the-ridge", "marbella-villa-olie", "perroy-propriete-vue-panoramique"].every((s) => !ecartees.has(s))
       && ["marbella-casa-tulu", "cologny-villas-serenity-face-au-lac"].every((s) => ecartees.has(s)));
   }
+  cas("chalet : un type de bien de la famille des maisons, qu'une recherche de chalet ou de villa trouve (Greg, 21.12.2026)",
+    un(bien({ categorie: "Chalet" }), { types: ["chalet"] }) && un(bien({ categorie: "Chalet" }), { types: ["villa"] }) && !un(bien({ categorie: "Chalet" }), { types: ["appartement"] }));
   cas("immeuble : sa propre famille", un(bien({ categorie: "Immeuble" }), { types: ["immeuble"] }) && !un(bien(), { types: ["immeuble"] }));
 }
 

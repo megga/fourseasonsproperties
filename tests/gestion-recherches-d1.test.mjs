@@ -208,7 +208,19 @@ console.log("Match : les correspondances");
   cas("Greg la regarde : vue", vue.status === 200 && !!(await appel("/api/gestion/clients/correspondances")).corps.correspondances.find((c) => c.recherche === paolo.id && c.slug === CHENE).vue);
   await put({ paires: [[paolo.id, CHENE]], ecartee: true });
   cas("écartée, elle le reste", !!(await appel("/api/gestion/clients/correspondances")).corps.correspondances.find((c) => c.recherche === paolo.id && c.slug === CHENE).ecartee);
-  await put({ paires: [[paolo.id, CHENE]], ecartee: false });
+  {
+    // Écartée, elle quitte aussi la fiche du client, la liste de ses biens et le panneau Contacts du bien (Greg, 21.12.2026).
+    const sesBiens = async () => (await appel("/api/gestion/clients")).corps.recherches.find((x) => x.id === paolo.id).biens;
+    const duBien = async () => (await appel(`/api/gestion/annonces/${CHENE}/prive`)).corps.recherches.map((x) => x.id);
+    const trouves = async () => (await appel(`/api/gestion/clients/recherches/${paolo.id}/biens`)).corps.biens.map((b) => b.slug);
+    cas("écartée, le bien quitte la fiche du client", !(await sesBiens()).includes(CHENE));
+    cas("écartée, le bien quitte la liste des biens de la recherche", !(await trouves()).includes(CHENE));
+    cas("écartée, le client quitte le panneau Contacts du bien", !(await duBien()).includes(paolo.id) && (await duBien()).includes(claire.id));
+    const modifiee = (await appel(`/api/gestion/clients/recherches/${paolo.id}`, { methode: "PUT", corps: { client: { nom: "Paolo Match" } } })).corps.recherche;
+    cas("modifier la recherche ne fait pas revenir le bien écarté", !modifiee.biens.includes(CHENE));
+    await put({ paires: [[paolo.id, CHENE]], ecartee: false });
+    cas("« Annuler » remet le bien sur la fiche du client et dans le panneau du bien", (await sesBiens()).includes(CHENE) && (await duBien()).includes(paolo.id));
+  }
   cas("« Annuler » la remet", (await appel("/api/gestion/clients/correspondances")).corps.correspondances.find((c) => c.recherche === paolo.id && c.slug === CHENE).ecartee === null);
   cas("un courtier ne touche pas aux paires d'un autre", (await put({ paires: [[paolo.id, CHENE]], ecartee: true }, leaG)).status === 404);
   cas("une paire à soi mêlée à celle d'un autre : rien ne change", (await put({ paires: [[paolo.id, CHENE]], vue: true }, leaG)).status === 404);
