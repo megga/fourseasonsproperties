@@ -52,11 +52,11 @@ const MOI = { role: "", via: "" };
 let MODULES = null;
 const SCRIPTS_CHARGES = { sites: () => typeof vueAcces === "function", match: () => typeof vueMatch === "function", notes: () => typeof window.vueNotes === "function",
   dictee: () => !!window.Dictee, "fiche-pdf": () => typeof window.vueFiches === "function", alix: () => typeof vueParametres === "function",
-  "alix-panneau": () => !!window.AlixPanneau, apparence: () => !!window.Apparence };
+  "alix-panneau": () => !!window.AlixPanneau, apparence: () => !!window.Apparence, envois: () => typeof vueEnvois === "function" };
 const allume = (m) => (MODULES ? MODULES.has(m) : SCRIPTS_CHARGES[m] ? SCRIPTS_CHARGES[m]() : true);
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, depuis: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tri: "recent", depuisMatch: null }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null }, match: { bien: null, traites: false, ouvert: false } };
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, depuis: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tri: "recent", depuisMatch: null, depuisEnvois: null }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null }, match: { bien: null, traites: false, ouvert: false } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 
@@ -177,6 +177,8 @@ function phraseContact(r) {
   const c = r.brut?.criteres || {}, t = (c.types || [])[0], lieu = r.lieux[0];
   const quoi = r.transaction === "location" ? "Location" : t ? (TYPE_NOM[t] || t)[0].toUpperCase() + (TYPE_NOM[t] || t).slice(1) : "Achat";
   const budget = r.max ? montantCourt(r.max, r.devise) : r.ideal ? montantCourt(r.ideal, r.devise) : "";
+  // Sans critère (un client entré par les Envois), rien : « Achat » seul ne dirait rien de vrai.
+  if (quoi === "Achat" && !lieu && !budget) return "";
   return [quoi + (lieu ? " à " + lieu : ""), budget].filter(Boolean).join(", ");
 }
 const FILTRES_CONTACTS = [["relancer", "À relancer"], ["active", "Actifs"], ["en-attente", "En attente"], ["suspendue", "Suspendus"], ["conclue", "Conclus"]];

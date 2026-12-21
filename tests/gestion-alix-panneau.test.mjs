@@ -15,7 +15,8 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const INDEX = path.join(SITE, "gestion", "index.html");
 // index.html tel que la gestion le sert à Four Seasons : l'Apparence allumée (V2.15.0), le fichier entier.
-const indexServi = () => fs.readFileSync(INDEX, "utf8");
+// Les envois (lot 5) sont coupés chez Four Seasons : leurs deux lignes ne sont pas servies.
+const indexServi = () => fs.readFileSync(INDEX, "utf8").replace('<link rel="stylesheet" href="app/envois.css">\n', "").replace('<script src="app/envois.js"></script>\n', "");
 const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
 const { CLE_COMPTES, comptesDuPanneau } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));

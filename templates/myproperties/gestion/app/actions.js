@@ -94,7 +94,7 @@ function revenirA(slug) {
 
 const A = {
   // Quitter les contacts par le menu oublie le contact venu de Match : rouvert plus tard, il ramène aux Contacts.
-  aller: (v) => { if (v !== "recherches") S.contacts.depuisMatch = null; if (v === "portefeuille" && S.vue === "fiche") return A.retour(); S.vue = v; S.bien = null; rendre(); remonter(); },
+  aller: (v) => { if (v !== "recherches") { S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; } if (v === "portefeuille" && S.vue === "fiche") return A.retour(); S.vue = v; S.bien = null; rendre(); remonter(); },
   "aller-site": (v) => {
     if (S.vue === "fiche" && v === S.site && !estOngletStatut()) return A.retour();
     if (estOngletStatut()) S.statut = "";

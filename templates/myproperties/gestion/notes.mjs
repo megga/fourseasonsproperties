@@ -398,6 +398,12 @@ async function routes(request, env, route, config, session, github, attendre) {
   if (suite === "/ajouts" && methode === "POST" && !alix) return json({ erreur: "Réservé à Alix." }, 403);
   const avant = await lireLigne(db, id);
   if (!avant || avant.courtier !== courtier) return introuvable();
+  // La relance d'un bien envoyé (auteur « envois », gestion/envois.mjs) suit l'envoi : son jour vit dans envois.rappel.
+  // Ni la gestion ni Alix ne la changent par ici (texte, ajout, rappel, corbeille, groupe) ; Alix garde la réservation
+  // et l'état du rappel, ses gestes à l'envoi.
+  const suitUnEnvoi = avant.auteur === "envois";
+  const relanceFermee = () => json({ erreur: "Cette relance se règle dans les Envois." }, 403);
+  if (suitUnEnvoi && methode !== "GET" && suite !== "/rappel") return relanceFermee();
   const rendre = async (statut = 200) => json({ note: await uneNote(id) }, statut);
   const conflit = async () => json({ erreur: "La note a changé entre-temps.", note: await uneNote(id) }, 409);
 
@@ -540,6 +546,7 @@ async function routes(request, env, route, config, session, github, attendre) {
       }
       return rendre();
     }
+    if (suitUnEnvoi) return relanceFermee();
     const quand = methode === "PUT" ? minuteDe(corps.quand) : null;
     const avecSi = methode === "PUT" && "si" in corps;
     const si = avecSi && corps.si !== null ? minuteDe(corps.si) : null;

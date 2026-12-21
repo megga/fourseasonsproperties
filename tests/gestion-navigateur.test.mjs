@@ -1514,7 +1514,8 @@ try {
   cas("client : « Notes » sous le nom, le champ « Ajouter une note » relié à son libellé, après sa recherche", (await compose.getAttribute("placeholder")) === "Ajouter une note"
     && (await page.textContent("#nf-panneau label[for=nf-texte]")).trim().startsWith("Notes")
     && await page.evaluate(() => { const n = document.querySelector("#nf-panneau"); const t = document.querySelector("#vue .titre-contact"); const f = document.querySelector("#vue .cp-recherche");
-      return (t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 && !!f && (f.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }));
+      // Sans critère, pas de bloc « Sa recherche » (lot 5) : les notes suivent alors le nom.
+      return (t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 && (!f || (f.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0); }));
   cas("client : plus d'ancien champ de notes dans la fiche", (await page.locator("#vue #notes-fiche").count()) === 0);
   await compose.click(); await page.keyboard.type("De la part de Maître Rochat");
   await page.keyboard.press("Enter");

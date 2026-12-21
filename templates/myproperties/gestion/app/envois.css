@@ -1,0 +1,53 @@
+/* Les envois (lot 5, module envois, app/envois.js) : la liste des contacts reprise, une ligne par bien envoyé. Les
+   couleurs : les variables de l'Apparence seules, en clair comme en Graphite. */
+/* 16 px entre la recherche et les filtres ; sur téléphone, les filtres défilent de côté, comme ceux des contacts. */
+#envois-q{margin-bottom:var(--e2)}
+.env-filtres{display:flex;max-width:100%}
+.env-liste{display:grid}
+.env-ligne{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--e2) var(--e3);padding:var(--e2) 0;border-top:1px solid var(--trait)}
+.env-ligne:first-child{border-top:0}
+.env-texte{display:grid;justify-items:start;gap:4px;min-width:0}
+.env-client,.env-bien{border:0;background:none;padding:0;font:inherit;color:var(--nuit);text-align:left;max-width:100%;overflow-wrap:anywhere}
+.env-client.rech-nom{font-size:var(--t-23)}
+.env-bien{font-size:var(--t-15)}
+button.env-bien{color:var(--accent);cursor:pointer}
+.env-texte .sous{margin-top:0}
+.env-retour{font-size:var(--t-13);color:var(--gris-texte);overflow-wrap:anywhere;white-space:pre-line}
+.env-droite{display:flex;align-items:center;gap:var(--e2);flex:none}
+/* Retirer : au survol de la ligne, comme dans les fiches ; toujours là au doigt. */
+.env-retirer{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--gris-texte);display:flex;align-items:center;justify-content:center;padding:0;opacity:0;cursor:pointer;transition:opacity .2s ease,background .2s ease}
+.env-ligne:hover .env-retirer,.env-retirer:focus-visible{opacity:1}
+.env-puce{border:0;font:inherit;font-size:var(--t-13);cursor:pointer;transition:background .3s,color .3s,transform .18s cubic-bezier(.22,.61,.36,1)}
+.env-puce:active,.env-repondu:active{transform:scale(.97)}
+.env-repondu{height:36px;padding:0 14px}
+.fenetre-envoi .pied .env-effacer{margin-right:auto;cursor:pointer}
+/* Un nom très long ne déborde pas du titre ; une suggestion longue passe sur deux lignes, la commune et le prix dessous. */
+.fenetre-envoi .f-entete-fen h2,.fenetre-envoi .f-entete-fen p{overflow-wrap:anywhere}
+.fenetre-envoi .propose-liste .sugg{flex:none;flex-direction:column;align-items:flex-start;gap:2px}
+.fenetre-envoi .propose-liste .sugg span:first-child,.fenetre-envoi .propose-liste .sugg span:last-child{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+@media (hover:hover) and (pointer:fine){
+  .env-client:hover{color:var(--accent);cursor:pointer}
+  button.env-bien:hover{text-decoration:underline;text-underline-offset:3px}
+  .env-puce:hover{filter:brightness(.97)}
+  .env-retirer:hover{background:var(--sable);color:var(--nuit)}
+  .fenetre-envoi .pied .env-effacer:hover{opacity:1}
+}
+/* Au doigt : 44 px au moins pour chaque cible, Retirer toujours visible. */
+@media (max-width:1099px),(pointer:coarse){
+  .env-puce,.env-repondu{min-height:44px;height:44px}
+  .env-client,button.env-bien{min-height:44px}
+  .env-retirer{opacity:1;width:44px;height:44px}
+}
+/* Sur téléphone, l'état et « Répondu » passent sous le texte, à gauche : rien ne se serre. Dans les fenêtres, le lien
+   (« Sans réponse », « Quatre jours après l'envoi ») a sa ligne, les deux boutons dessous, de même largeur. */
+@media (max-width:560px){
+  .env-ligne{grid-template-columns:minmax(0,1fr)}
+  .env-droite{justify-content:flex-start}
+  .env-droite .env-retirer{margin-left:auto;margin-right:-12px}
+  .fenetre-envoi .pied{display:grid;grid-template-columns:1fr 1fr}
+  .fenetre-envoi .pied .env-effacer{grid-column:1 / -1;margin:0;justify-self:start}
+  .fenetre-envoi .pied .btn{width:100%;min-width:0;padding:0 8px}
+}
+/* À 320 px, la plus longue date (« 28 septembre ») tient encore à côté de « Répondu » et Retirer. */
+@media (max-width:360px){.env-droite{gap:8px}}
+@media (prefers-reduced-motion:reduce){.env-puce,.env-repondu{transition:none}.env-puce:active,.env-repondu:active{transform:none}}

@@ -19,6 +19,7 @@ function rendreNav() {
     ${allume("contacts") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="recherches"><span class="barre-active"></span>Contacts</button>
     ${CARNETS.map(([k, nom, l]) => `<button type="button" class="sous" data-a="aller" data-v="${k}"${cur(v === k)}><span class="barre-active"></span>${nom}<sup class="num">${l.length}</sup></button>`).join("")}` : ""}
     ${allume("match") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="match"${cur(v === "match")}><span class="barre-active"></span>Match${nbATraiterMatch() ? `<sup class="num m-compte">${nbATraiterMatch()}</sup>` : ""}</button>` : ""}
+    ${allume("envois") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="envois"${cur(v === "envois")}><span class="barre-active"></span>Envois${nbARelancer() ? `<sup class="num">${nbARelancer()}</sup>` : ""}</button>` : ""}
     ${allume("notes") ? navNotes(cur(v === "notes")) : ""}
     ${allume("fiche-pdf") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="fiches"${cur(v === "fiches")}><span class="barre-active"></span>Fiches PDF</button>` : ""}
     ${allume("alix") ? `<div class="nav-tete">Alix</div>
@@ -29,7 +30,7 @@ function rendreNav() {
   // Réglages (le pied du menu, statique dans index.html) ne règle que les sites (T3) ; avec l'Apparence, il est là pour tous.
   $('.rail-liens [data-a="reglages"]').hidden = !allume("sites") && !allume("apparence");
   $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches", "contacts"], ["alix", "Activité", "aller", "alix", "alix"], ["plus", "Plus", "plus", ""]]
-    .filter(([, , , , module]) => !module || allume(module)).map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces", "match", "fiches"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
+    .filter(([, , , , module]) => !module || allume(module)).map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces", "match", "fiches", "envois"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
 }
 
 /* Portefeuille */
@@ -333,11 +334,14 @@ function puceContact(r) {
 }
 function ligneContact(r) {
   const n = biensDuContact(r).length;
-  return `<div class="rech-item contact"><button type="button" class="rech-tete" data-a="c-ouvrir" data-v="${r.id}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span><span class="sous">${esc(phraseContact(r))}</span></span>
+  return `<div class="rech-item contact"><button type="button" class="rech-tete" data-a="c-ouvrir" data-v="${r.id}"><span style="min-width:0"><span class="rech-nom">${esc(r.nom)}</span>${phraseContact(r) ? `<span class="sous">${esc(phraseContact(r))}</span>` : ""}</span>
     <span class="cp-ligne-d"><span class="cp-nb">${n ? icClient("type", 16) + pluriel(n, "bien", "biens") : ""}</span><span class="cp-date">${puceContact(r)}</span></span></button></div>`;
 }
 // « 12 décembre », l'année en plus si ce n'est pas celle-ci.
 const dateEnvoi = (d) => (d.slice(0, 4) === jourGeneve().slice(0, 4) ? dateLongue(d).replace(/\u00a0\d{4}$/, "") : dateLongue(d));
+// Le bien d'un envoi, jamais par un code : son titre ; s'il n'est plus là, le titre noté par les Envois ou la
+// référence tapée sans fiche, sinon « Bien retiré ».
+const titreEnvoye = (e) => bienDe(e.slug)?.titre || (!e.slug || e.origine === "gestion" ? e.reference : "") || "Bien retiré";
 // Sa recherche, un critère par ligne. Un critère vide ne s'affiche pas.
 function criteresContact(r) {
   const c = r.brut?.criteres || {}, nb = (n, un, plus) => (n ? pluriel(+n, un, plus) : "");
@@ -346,7 +350,7 @@ function criteresContact(r) {
   const budget = r.ideal && r.max ? (r.ideal >= 1000000 ? `${enM(r.ideal)} à ${montantCourt(r.max, r.devise)}` : `${milliers(r.ideal)} à ${montantCourt(r.max, r.devise)}`) : r.max ? "jusqu’à " + montantCourt(r.max, r.devise) : r.ideal ? montantCourt(r.ideal, r.devise) : "";
   const delai = { immediat: "Délai immédiat", "3-mois": "Délai 3 mois", "6-mois": "Délai 6 mois", flexible: "Délai flexible" }[c.delai] || "";
   const lab = (l, v) => (v ? `<span class="lab">${l} :</span> ${esc(v)}` : "");
-  return [
+  const liste = [
     ["type", esc(quoi[0].toUpperCase() + quoi.slice(1))], ["lieu", esc(r.lieux.join(", "))], ["budget", esc(budget)],
     ["surface", c.surface ? esc(c.surface + " m² au moins") : ""], ["parcelle", c.terrain ? esc("Parcelle " + c.terrain + " m² au moins") : ""],
     ["chambres", esc(c.chambresMax ? chambresPhrase(c.chambres, c.chambresMax) : nb(c.chambres, "chambre", "chambres"))], ["sdb", esc(nb(c.sdb, "salle de bains", "salles de bains"))],
@@ -358,6 +362,8 @@ function criteresContact(r) {
     ["offmarket", lab("Off-market", c.offMarket === true ? "oui" : c.offMarket === false ? "non" : "")],
     ["oui", lab("Indispensable", (c.indispensables || []).join(", "))], ["non", lab("Refuse", (c.redhibitoires || []).join(", "))],
   ].filter(([, v]) => v);
+  // « Achat » seul, sans aucun autre critère : rien à dire de sa recherche.
+  return liste.length === 1 && !types && r.transaction !== "location" ? [] : liste;
 }
 // Un contact ouvert : son nom et de quoi le joindre, sa recherche, ses biens ; ses notes à droite (notes-fiches.js).
 function contactOuvert(r) {
@@ -380,13 +386,13 @@ function contactOuvert(r) {
   const statut = ["en-attente", "suspendue", "conclue"].includes(r.statut) ? puceContact(r) : "";
   const recherche = crit.length ? `<section class="cp-bloc cp-recherche"><h2>Sa recherche</h2><ul class="cp-crit">${crit.map(([k, v]) => `<li>${icClient(k)}<span>${v}</span></li>`).join("")}</ul></section>` : "";
   const lignes = biens.map(({ b, e }) => {
-    const suivi = e ? `<span class="cp-suivi"><span>${icClient("envoi", 16)}Envoyé le ${dateEnvoi(e.envoye)}</span>${e.retour ? `<span>${icClient("retour", 16)}<q>${esc(e.retour)}</q></span>` : ""}</span>` : "";
+    const suivi = e ? `<span class="cp-suivi"><span>${icClient("envoi", 16)}Envoyé le ${dateEnvoi(e.envoye)}</span>${e.retour ? `<span>${icClient("retour", 16)}<q>${esc(e.retour)}</q></span>` : e.repondu ? `<span>${icClient("retour", 16)}Répondu</span>` : ""}</span>` : "";
     return b ? `<button type="button" class="cp-bien" data-a="ouvrir" data-v="${b.slug}"><span class="liste-photo">${photo(vignette(b))}</span>
       <span class="cp-bien-texte"><span class="cp-bien-t">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, <span class="num">${esc(prixTexte(b))}</span></span></span>${suivi}</button>`
-      : `<div class="cp-bien"><span class="liste-photo"></span><span class="cp-bien-texte"><span class="cp-bien-t">${esc(e.reference || e.slug || "")}</span></span>${suivi}</div>`;
+      : `<div class="cp-bien"><span class="liste-photo"></span><span class="cp-bien-texte"><span class="cp-bien-t">${esc(titreEnvoye(e))}</span></span>${suivi}</div>`;
   }).join("");
   const blocBiens = biens.length ? `<section class="cp-bloc cp-biens-bloc"><h2>Biens qui correspondent <span class="num">${biens.length}</span></h2><div class="cp-biens">${lignes}</div></section>` : "";
-  return `<div class="cp-haut"><button type="button" class="retour" data-a="c-retour">← ${S.contacts.depuisMatch === r.id ? "Match" : "Contacts"}</button><button type="button" class="cp-modifier-tel" data-a="recherche-form" data-v="${r.id}">Modifier</button></div>
+  return `<div class="cp-haut"><button type="button" class="retour" data-a="c-retour">← ${S.contacts.depuisMatch === r.id ? "Match" : S.contacts.depuisEnvois === r.id ? "Envois" : "Contacts"}</button><button type="button" class="cp-modifier-tel" data-a="recherche-form" data-v="${r.id}">Modifier</button></div>
     <div class="cp-tete"><div class="cp-nom"><h1 class="titre-page titre-contact">${esc(r.nom)}</h1>${statut}</div>
       <div class="cp-actions">${appeler}${whatsapp}<button type="button" class="btn" data-a="recherche-form" data-v="${r.id}">Modifier</button></div></div>
     ${ronds.length ? `<div class="cp-ronds">${ronds.join("")}</div>` : ""}
