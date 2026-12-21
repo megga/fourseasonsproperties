@@ -1,21 +1,21 @@
 // Le dessin des pages et les menus déroulants dessinés (jamais ceux du système).
 let clePage = "", cleListe = "";
 // Les vues des modules (gestion/modules.mjs, menu) : celle d'un module éteint ramène au portefeuille.
-const MODULE_DE_LA_VUE = { recherches: "contacts", partenaires: "contacts", alix: "alix", parametres: "alix", acces: "sites", notes: "notes", match: "match", fiches: "fiche-pdf" };
+const MODULE_DE_LA_VUE = { recherches: "contacts", partenaires: "contacts", alix: "alix", parametres: "alix", acces: "sites", notes: "notes", match: "match", fiches: "fiche-pdf", envois: "envois" };
 function rendre() {
   if (S.vue === "fiche" && !bienDe(S.bien)) { S.vue = "portefeuille"; S.bien = null; }
   if (MODULE_DE_LA_VUE[S.vue] && !allume(MODULE_DE_LA_VUE[S.vue])) { S.vue = "portefeuille"; S.bien = null; }
   rendreNav();
   // Sur les Contacts, une seule recherche, celle des contacts : la recherche des biens se retire (Julien, 22.11.2026).
   // Sur Accès non plus, elle n'a rien à chercher. Les Notes ont la leur (app/notes.js).
-  const sansBarre = S.vue === "recherches" || S.vue === "partenaires" || S.vue === "acces" || S.vue === "notes" || S.vue === "match" || S.vue === "fiches";
+  const sansBarre = S.vue === "recherches" || S.vue === "partenaires" || S.vue === "acces" || S.vue === "notes" || S.vue === "match" || S.vue === "fiches" || S.vue === "envois";
   $(".barre").hidden = sansBarre;
   $("#vue").classList.toggle("sans-barre", sansBarre);
   // Les vues d'un module éteint ne se nomment pas : leur script n'est pas chargé.
   $("#vue").innerHTML = { portefeuille: vuePortefeuille, fiche: vueFiche, versions: vueVersions,
     ...(allume("contacts") ? { recherches: vueRecherches, partenaires: vuePartenaires } : {}), ...(allume("alix") ? { alix: vueAlix, parametres: vueParametres } : {}),
     ...(allume("sites") ? { acces: vueAcces } : {}), ...(allume("notes") ? { notes: vueNotes } : {}), ...(allume("match") ? { match: vueMatch } : {}),
-    ...(allume("fiche-pdf") ? { fiches: vueFiches } : {}) }[S.vue]();
+    ...(allume("fiche-pdf") ? { fiches: vueFiches } : {}), ...(allume("envois") ? { envois: vueEnvois } : {}) }[S.vue]();
   if (allume("notes")) apresRendreNotes();
   if (allume("fiche-pdf")) apresRendreFiches();
   deroulants(document);

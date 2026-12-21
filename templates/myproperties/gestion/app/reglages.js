@@ -18,7 +18,7 @@ function chambresDe(t) {
 const chambresTexte = (c) => (c.chambres && c.chambresMax ? `${c.chambres} à ${c.chambresMax}` : c.chambresMax ? `0 à ${c.chambresMax}` : String(c.chambres ?? ""));
 // Les saisies qui proposent (fenetres.js, PROPOSE).
 Object.assign(A, {
-  "propose-choisir": (id, el) => ajouterPropose(id, el.dataset.n),
+  "propose-choisir": (id, el) => ajouterPropose(id, el.dataset.n, el.dataset.k),
   "propose-retirer": (id, el) => {
     const conf = PROPOSE[id], l = S.rech[conf.multi], k = l.indexOf(el.dataset.n);
     if (k >= 0) l.splice(k, 1);
@@ -33,8 +33,13 @@ Object.assign(A, {
   "c-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="ct-tri" aria-label="Trier">${options(S.contacts.tri, TRIS_CONTACTS)}</select></div>`,
     pied: `<button type="button" class="btn" id="ct-ok" data-a="fermer">${afficherContacts()}</button>` }),
   "c-plus": () => { S.contacts.n += 30; $("#contacts-liste").innerHTML = listeContacts(); },
-  "c-ouvrir": (v) => { S.ouverte = v; S.contacts.depuisMatch = null; rendre(); window.scrollTo(0, 0); },
-  "c-retour": () => { if (S.contacts.depuisMatch === S.ouverte) S.vue = "match"; S.ouverte = null; S.contacts.depuisMatch = null; rendre(); },
+  "c-ouvrir": (v) => { S.ouverte = v; S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; rendre(); window.scrollTo(0, 0); },
+  // Le retour mène là d'où la page client a été ouverte : Match, les Envois, sinon les contacts.
+  "c-retour": () => {
+    if (S.contacts.depuisMatch === S.ouverte) S.vue = "match";
+    else if (S.contacts.depuisEnvois === S.ouverte) S.vue = "envois";
+    S.ouverte = null; S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; rendre();
+  },
   deplier: (v) => { S.ouverte = S.ouverte === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
   // La fiche d'une recherche, avec les colonnes de Greg (vocal du 22.11.2026) : le client, le bien, le budget, les
   // critères et le suivi. Les choix se font d'un appui ; un second appui sur le choix pressé le retire.

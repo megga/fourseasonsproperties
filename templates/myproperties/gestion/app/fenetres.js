@@ -248,10 +248,12 @@ function proposer(id, filtrer) {
   const conf = PROPOSE[id], e = document.getElementById(id), box = document.getElementById(id + "-liste");
   if (!conf || !e || !box) return;
   const pris = conf.multi ? S.rech[conf.multi].map(platLieu) : [], q = filtrer ? e.value.trim() : "";
-  const l = conf.source(q).filter(([n]) => !pris.includes(platLieu(n)) && !(!conf.multi && platLieu(n) === platLieu(e.value) && filtrer)).slice(0, 8);
+  const l = conf.source(q).filter(([n]) => !pris.includes(platLieu(n)) && !(!conf.multi && !conf.memes && platLieu(n) === platLieu(e.value) && filtrer)).slice(0, 8);
   if (!l.length) return cacherPropose(id);
   const etaitCache = box.hidden;
-  box.innerHTML = l.map(([n, d], k) => `<button type="button" class="sugg${filtrer && q && k === 0 ? " actif" : ""}" role="option" id="${id}-o${k}" tabindex="-1" data-a="propose-choisir" data-v="${id}" data-n="${esc(n)}"><span>${esc(n)}</span><span>${esc(d || "")}</span></button>`).join("");
+  // memes : la liste garde les choix du nom tapé (deux clients homonymes, deux biens au même titre).
+  // Un troisième élément, la clé du choix (un client, un bien), reste sur la saisie (data-k) tant qu'on n'y retape pas.
+  box.innerHTML = l.map(([n, d, k3], k) => `<button type="button" class="sugg${filtrer && q && k === 0 ? " actif" : ""}" role="option" id="${id}-o${k}" tabindex="-1" data-a="propose-choisir" data-v="${id}" data-n="${esc(n)}"${k3 != null ? ` data-k="${esc(k3)}"` : ""}><span>${esc(n)}</span><span>${esc(d || "")}</span></button>`).join("");
   box.hidden = false;
   e.setAttribute("aria-expanded", "true");
   // La liste entière d'un champ déjà rempli : sa valeur y est marquée.
@@ -288,7 +290,7 @@ function dessinerPuces(id) {
   e.insertAdjacentHTML("beforebegin", puces(id, S.rech[conf.multi]));
   if (S.rech[conf.multi].length) e.removeAttribute("placeholder");
 }
-function ajouterPropose(id, n) {
+function ajouterPropose(id, n, cle) {
   const conf = PROPOSE[id], e = document.getElementById(id), v = String(n || "").replace(/\s+/g, " ").trim();
   if (!conf || !e) return;
   if (conf.multi) {
@@ -301,6 +303,7 @@ function ajouterPropose(id, n) {
   } else {
     e.value = v;
     e.dispatchEvent(new Event("input", { bubbles: true }));
+    if (cle != null) e.dataset.k = cle; else delete e.dataset.k;
   }
   cacherPropose(id);
   e.focus();
@@ -317,7 +320,7 @@ function toucheProposee(e) {
     return true;
   }
   if (e.key === "Enter") {
-    if (ouverte && l[i]) { e.preventDefault(); ajouterPropose(id, l[i].dataset.n); return true; }
+    if (ouverte && l[i]) { e.preventDefault(); ajouterPropose(id, l[i].dataset.n, l[i].dataset.k); return true; }
     if (conf.multi && e.target.value.trim()) { e.preventDefault(); ajouterPropose(id, e.target.value); return true; }
     if (ouverte) { e.preventDefault(); cacherPropose(id); return true; }
     return false;

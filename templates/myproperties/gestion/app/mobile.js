@@ -8,6 +8,7 @@ Object.assign(A, {
   // Elle n'est pas modale : la barre du bas reste au-dessus, VoiceOver doit pouvoir l'atteindre.
   plus: () => $("#voile .feuille-plus") ? fermer() : (fenetre({ titre: `<span class="moi-feuille"><img src="images/equipe-gregory-lyonnet-96.jpg" alt="">Greg<button type="button" class="version-feuille" data-a="plus-aller" data-v="versions">${esc(VERSIONS[0].numero)}</button></span>`, cls: "feuille feuille-plus",
     corps: `${allume("match") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="match">Match${nbATraiterMatch() ? `<sup class="num">${nbATraiterMatch()}</sup>` : ""}</button>` : ""}
+      ${allume("envois") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="envois">Envois${nbARelancer() ? `<sup class="num">${nbARelancer()}</sup>` : ""}</button>` : ""}
       ${allume("notes") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="notes">Notes${nombreNotes() !== "" ? `<sup class="num">${nombreNotes()}</sup>` : ""}</button>` : ""}
       ${allume("fiche-pdf") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="fiches">Fiches PDF</button>` : ""}
       ${allume("apparence") ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages</button>` : ""}
