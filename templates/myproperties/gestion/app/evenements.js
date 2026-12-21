@@ -9,6 +9,7 @@ document.addEventListener("mousedown", (e) => { if (e.target.closest('[data-a="f
 // Un texte collé arrive sans mise en forme étrangère.
 document.addEventListener("paste", (e) => { if (!e.target.closest("#ch-description")) return; e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
 document.addEventListener("keydown", (e) => {
+  if (toucheProposee(e)) return;
   if (e.target.id === "ch-commune" && ["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) {
     const l = [...document.querySelectorAll("#sugg .sugg")];
     if (!l.length) return;

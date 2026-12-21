@@ -329,7 +329,72 @@ try {
   cas("Annuler et Enregistrer sur une ligne", await page.evaluate(() => { const [a, e] = [...document.querySelectorAll('#voile .pied .btn')]; return Math.round(a.getBoundingClientRect().top) === Math.round(e.getBoundingClientRect().top); }));
   await page.tap('[data-a="partie-form"][data-v="bien"]');
   cas("« Effacer le bien » en bas de l'onglet Le bien", await page.evaluate(() => getComputedStyle(document.querySelector(".supprimer-bien")).display !== "none"));
-  await page.tap('#voile [data-a="annuler-fen"]');
+  // Le bâtiment (Greg, 21.12.2026) : deux champs par ligne, les groupes espacés, rien qui déborde, des cibles de 44 px.
+  await page.tap('[data-a="f-oui"][data-k="dependance"][data-v="oui"]');
+  cas("le bâtiment : le m² de la dépendance à côté de son « Oui »", await page.locator("#ch-dependanceM2").isVisible());
+  const mesureBati = await page.evaluate(() => {
+    const fen = document.querySelector("#voile .fenetre").getBoundingClientRect();
+    const ids = ["ch-annee", "ch-renovation", "ch-chauffage", "ch-energie", "ch-utile", "ch-terrasse", "ch-dependanceM2"];
+    const r = ids.map((id) => document.getElementById(id).getBoundingClientRect());
+    const ok = r.every((a) => a.left >= fen.left - 1 && a.right <= fen.right + 1 && a.height >= 44) && Math.round(r[0].top) === Math.round(r[1].top)
+      && r[2].top - r[0].bottom >= 16 && [...document.querySelectorAll('#voile [data-a="f-oui"]')].every((b) => b.getBoundingClientRect().height >= 44);
+    return { ok, detail: JSON.stringify({ fen: [fen.left, fen.right], r: r.map((a) => [Math.round(a.left), Math.round(a.right), Math.round(a.top), Math.round(a.bottom), Math.round(a.height)]),
+      b: [...document.querySelectorAll('#voile [data-a="f-oui"]')].map((b) => Math.round(b.getBoundingClientRect().height)) }) };
+  });
+  cas("le bâtiment : les champs tiennent dans la fenêtre, années côte à côte", mesureBati.ok);
+  if (!mesureBati.ok) console.log("       " + mesureBati.detail);
+  if (process.env.CAPTURES) {
+    await page.evaluate(() => document.getElementById("ch-annee").scrollIntoView({ block: "start" }));
+    await page.waitForTimeout(800);
+    await capture("lot2-bien-iphone-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2-bien-iphone-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+  }
+  // Le chauffage et l'énergie sur toute la largeur : leur liste aussi, chaque choix sur une ligne de 44 px (relecture du 21.12.2026).
+  await page.tap("#ch-chauffage");
+  await page.locator("#ch-chauffage-liste .sugg").first().waitFor();
+  const listeCh = await page.evaluate(() => {
+    const c = document.getElementById("ch-chauffage").getBoundingClientRect(), e = document.getElementById("ch-energie").getBoundingClientRect(), b = document.getElementById("ch-chauffage-liste").getBoundingClientRect();
+    const l = [...document.querySelectorAll("#ch-chauffage-liste .sugg")];
+    return { ok: c.width > 300 && Math.round(e.width) === Math.round(c.width) && b.width >= c.width - 1 && l.length >= 5
+      && l.every((x) => { const h = x.getBoundingClientRect().height, n = x.querySelector("span"); return h >= 44 && h < 56 && n.scrollWidth <= n.clientWidth + 1; }),
+      detail: JSON.stringify({ c: Math.round(c.width), e: Math.round(e.width), b: Math.round(b.width), h: l.map((x) => Math.round(x.getBoundingClientRect().height)) }) };
+  });
+  cas("le chauffage sur toute la largeur, sa liste en lignes de 44 px", listeCh.ok);
+  if (!listeCh.ok) console.log("       " + listeCh.detail);
+  await page.waitForTimeout(500);
+  await capture("lot2b-chauffage-iphone-clair");
+  await page.tap('#ch-chauffage-liste .sugg[data-n="Au sol et radiateurs"]');
+  await page.fill("#ch-energie", "Chauffage à distance");
+  await page.fill("#ch-annee", "1985"); await page.fill("#ch-renovation", "2023"); await page.fill("#ch-utile", "320"); await page.fill("#ch-terrasse", "45");
+  await page.tap('[data-a="f-oui"][data-k="ascenseur"][data-v="oui"]');
+  await page.tap('[data-a="f-oui"][data-k="appartement"][data-v="oui"]');
+  await page.fill("#ch-appartementM2", "80"); await page.fill("#ch-dependanceM2", "60");
+  await page.tap("#form-ok");
+  await toast("Enregistré");
+  // La fiche : les chiffres sans case vide, les valeurs d'un rang au même niveau, le chauffage et l'énergie en entier.
+  await page.locator(".specs .spec-mots").first().waitFor();
+  const grilleTel = await page.evaluate(() => {
+    const g = document.querySelector(".specs"), gap = parseFloat(getComputedStyle(g).columnGap), large = g.getBoundingClientRect().width, rangs = new Map();
+    for (const x of g.querySelectorAll(".spec")) { const r = x.getBoundingClientRect(), k = Math.round(r.top); (rangs.get(k) || rangs.set(k, []).get(k)).push({ w: r.width, b: x.querySelector("b"), l: x.querySelector("span").textContent }); }
+    const l = [...rangs.values()];
+    const mots = [...g.querySelectorAll(".spec-mots b")].every((b) => b.getClientRects().length === 1 && b.getBoundingClientRect().height < 30);
+    return { ok: mots && l.slice(0, -1).every((r) => r.reduce((s, x) => s + x.w, 0) + (r.length - 1) * gap >= large - 2) && l.every((r) => r.every((x) => Math.abs(x.b.getBoundingClientRect().bottom - r[0].b.getBoundingClientRect().bottom) < 1.5)),
+      detail: JSON.stringify(l.map((r) => r.map((x) => `${x.l}:${Math.round(x.w)}:${Math.round(x.b.getBoundingClientRect().bottom)}`))) };
+  });
+  cas("la fiche : aucune case vide, les valeurs d'un rang alignées", grilleTel.ok);
+  if (!grilleTel.ok) console.log("       " + grilleTel.detail);
+  if (process.env.CAPTURES) {
+    await page.evaluate(() => document.querySelector(".specs").scrollIntoView({ block: "start" }));
+    await page.waitForTimeout(800);
+    await capture("lot2b-fiche-iphone-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2b-fiche-iphone-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+  }
 
   // Les accès nominatifs (Greg, 06.12.2026) : le mot de passe de 19 signes se lit en entier sur l'iPhone, dans les
   // trois fenêtres qui le montrent ; un accès jamais utilisé ne porte pas de puce « 0 connexion ».

@@ -111,7 +111,12 @@ function vueFiche() {
   const n = b.photos.length, i = Math.min(S.photo, Math.max(n - 1, 0));
   const recs = RECHERCHES.filter((r) => correspond(r, b));
   const specs = [["Surface", b.surface, " m²"], ["Terrain", b.terrain, " m²"], ["Pièces", b.pieces, ""], ["Chambres", b.chambres, ""], ["Salles de bains", b.sdb, ""], ["Places de parc", b.parkings, ""],
-    [b.etageLibelle, b.etage || null, ""]].filter((x) => x[1] != null);
+    [b.etageLibelle, b.etage || null, ""], ["Surface utile", b.utile, " m²"], ["Terrasse", b.terrasse, " m²"],
+    // Le chauffage et l'énergie, des mots sur deux colonnes (toute la largeur sur téléphone) ; un trou qu'ils laissent
+    // avant eux, un équipement le comble (.specs, grid-auto-flow: dense).
+    ["Année de construction", b.annee, "", true], ["Année de rénovation", b.renovation, "", true], ["Chauffage", b.chauffage || null, "", true, "spec-mots"], ["Énergie", b.energie || null, "", true, "spec-mots"],
+    ...[["Ascenseur", b.ascenseur], ["Appartement indépendant", b.appartement], ["Dépendance", b.dependance]].map(([l, o = {}]) => [l, o.v === "oui" ? (o.m2 ? milliers(o.m2) + " m²" : "Oui") : o.v === "non" ? "Non" : null, "", true]),
+  ].filter((x) => x[1] != null);
   const surSite = b.statut === "enligne" || b.statut === "privee";
   const en = S.langue === "en";
   const blocs = en ? b.en.description : b.description;
@@ -141,7 +146,7 @@ function vueFiche() {
     <div><h1 class="f-titre" lang="${S.langue}">${esc(en && b.en.titre ? b.en.titre : b.titre)}</h1></div>
     <div class="f-prix num">${esc(prixTexte(b))}</div>
   </div>
-  ${specs.length ? `<div class="specs">${specs.map(([l, val, u]) => `<div class="spec"><span>${l}</span><b class="num">${milliers(val)}${u}</b></div>`).join("")}</div>` : ""}
+  ${specs.length ? `<div class="specs">${specs.map(([l, val, u, brut, genre]) => `<div class="spec${genre ? " " + genre : ""}"><span>${l}</span><b class="num">${brut ? esc(val) : milliers(esc(val))}${u}</b></div>`).join("")}</div>` : ""}
   ${dispositionFiche(
     // Sur l'iPhone, Notes juste après les chiffres, avant la présentation (maquette « Fiche d'un bien sur l'iPhone ») ;
     // au bureau, le premier panneau de la colonne de droite.
@@ -344,7 +349,7 @@ function criteresContact(r) {
   return [
     ["type", esc(quoi[0].toUpperCase() + quoi.slice(1))], ["lieu", esc(r.lieux.join(", "))], ["budget", esc(budget)],
     ["surface", c.surface ? esc(c.surface + " m² au moins") : ""], ["parcelle", c.terrain ? esc("Parcelle " + c.terrain + " m² au moins") : ""],
-    ["chambres", esc(nb(c.chambres, "chambre", "chambres"))], ["sdb", esc(nb(c.sdb, "salle de bains", "salles de bains"))],
+    ["chambres", esc(c.chambresMax ? chambresPhrase(c.chambres, c.chambresMax) : nb(c.chambres, "chambre", "chambres"))], ["sdb", esc(nb(c.sdb, "salle de bains", "salles de bains"))],
     ["places", esc([c.parking ? c.parking + " parking" : "", c.garage ? c.garage + " garage" : ""].filter(Boolean).join(", "))],
     ["piscine", esc({ piscine: "Piscine existante", piscinable: "Piscinable" }[c.piscineVoulue] || "")],
     ["renovation", lab("Rénovation", c.renovation ? "oui" + (c.budgetRenovation ? ", travaux " + montantCourt(c.budgetRenovation, r.devise) : "") : c.renovation === false ? "non" : "")],

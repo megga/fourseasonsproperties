@@ -6,6 +6,15 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.17.0",
+    date: "21 décembre 2026",
+    changements: [
+      ["Nouveauté", "Dans « Modifier l'annonce », Le bien a neuf champs de plus : années de construction et de rénovation, chauffage, énergie, surface utile, terrasse, ascenseur, appartement indépendant et dépendance. Ils s'affichent sur la fiche du site, en français et en anglais, et sur la fiche PDF."],
+      ["Amélioration", "Les chambres d'une recherche peuvent être une fourchette : « 5 à 6 » ou « 5/6 ». Match ne propose que les biens dans la fourchette."],
+      ["Amélioration", "Le champ « Où » d'une recherche propose les communes dès les premières lettres. On en choisit plusieurs et on les retire une à une. Les quartiers de Marbella et de Dubaï aussi."],
+    ],
+  },
+  {
     numero: "V2.16.1",
     date: "21 décembre 2026",
     changements: [

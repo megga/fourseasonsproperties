@@ -38,7 +38,7 @@ const TABLES = [
 ];
 
 // Les colonnes ajoutées après la création de la table (09.12.2026) : ajoutées une fois à une base qui ne les a pas.
-const AJOUTS = [["delai_avant", "TEXT"], ["piscine", "TEXT"]];
+const AJOUTS = [["delai_avant", "TEXT"], ["piscine", "TEXT"], ["chambres_max", "INTEGER"]];
 
 // Les colonnes, et d'où chacune se lit dans une recherche ({client, criteres, suivi, notes}).
 const COLONNES = [
@@ -46,7 +46,7 @@ const COLONNES = [
   ["contact_direct", (r) => bool(r.client.direct)], ["apporteur", (r) => r.client.apporteur],
   ["vente_location", (r) => r.criteres.transaction], ["types", (r) => JSON.stringify(r.criteres.types)],
   ["communes", (r) => JSON.stringify(r.criteres.communes)], ["quartiers", (r) => JSON.stringify(r.criteres.quartiers)],
-  ["surface_min", (r) => r.criteres.surface], ["terrain_min", (r) => r.criteres.terrain], ["chambres", (r) => r.criteres.chambres], ["sdb", (r) => r.criteres.sdb],
+  ["surface_min", (r) => r.criteres.surface], ["terrain_min", (r) => r.criteres.terrain], ["chambres", (r) => r.criteres.chambres], ["chambres_max", (r) => r.criteres.chambresMax], ["sdb", (r) => r.criteres.sdb],
   ["budget_min", (r) => r.criteres.budgetMin], ["budget_ideal", (r) => r.criteres.budgetIdeal], ["budget_max", (r) => r.criteres.budgetMax],
   ["devise", (r) => r.criteres.devise], ["periode", (r) => r.criteres.periode],
   ["renovation", (r) => bool(r.criteres.renovation)], ["budget_hors_renovation", (r) => r.criteres.budgetHorsRenovation],
@@ -69,7 +69,7 @@ export function depuisLigne(l, envois = []) {
     client: { nom: l.nom, prenom: l.prenom, telephone: l.telephone, email: l.email, direct: lireBool(l.contact_direct), apporteur: l.apporteur },
     criteres: {
       transaction: l.vente_location, types: liste(l.types), communes: liste(l.communes), quartiers: liste(l.quartiers),
-      surface: l.surface_min, terrain: l.terrain_min, chambres: l.chambres, sdb: l.sdb,
+      surface: l.surface_min, terrain: l.terrain_min, chambres: l.chambres, chambresMax: l.chambres_max ?? null, sdb: l.sdb,
       budgetMin: l.budget_min, budgetIdeal: l.budget_ideal, budgetMax: l.budget_max, devise: l.devise, periode: l.periode,
       renovation: lireBool(l.renovation), budgetHorsRenovation: l.budget_hors_renovation, budgetRenovation: l.budget_renovation,
       indispensables: liste(l.indispensables), redhibitoires: liste(l.redhibitoires),

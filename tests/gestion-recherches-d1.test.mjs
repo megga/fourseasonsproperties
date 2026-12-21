@@ -153,6 +153,34 @@ cas("un délai, un financement, un statut ou une date inconnus ne s'enregistrent
   cas("une ancienne base reçoit delai_avant et piscine", cols.includes("delai_avant") && cols.includes("piscine"));
   oublierBase();
 }
+{
+  // La fourchette de chambres (21.12.2026) : une base d'avant reçoit chambres_max, ses recherches restent là, sans maximum.
+  const { fauxD1: neuve } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
+  const { base, oublierBase, depuisLigne } = await import(pathToFileURL(path.join(SITE, "gestion", "recherches-d1.mjs")));
+  const avant = await neuve();
+  oublierBase();
+  await base({ RECHERCHES: avant }, async () => []);
+  avant.sqlite.exec("ALTER TABLE recherches DROP COLUMN chambres_max");
+  avant.sqlite.prepare("INSERT INTO recherches (id, courtier, cree, modifie, nom, chambres) VALUES ('rabcdef0123', 'gregory-lyonnet', 'x', 'x', 'Ancienne', 4)").run();
+  oublierBase();
+  await base({ RECHERCHES: avant }, async () => []);
+  const cols = avant.sqlite.prepare("PRAGMA table_info(recherches)").all().map((c) => c.name);
+  const l = avant.sqlite.prepare("SELECT * FROM recherches WHERE id = 'rabcdef0123'").get();
+  cas("une base d'avant reçoit chambres_max sans perdre ses recherches", cols.includes("chambres_max") && l?.nom === "Ancienne" && depuisLigne(l).criteres.chambres === 4 && depuisLigne(l).criteres.chambresMax === null);
+  oublierBase();
+}
+{
+  // Enregistrée puis relue : 5 à 6 chambres ; Alix change le minimum seul, au-dessus du maximum : le maximum s'efface.
+  const p = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "Fourchette" }, criteres: { chambres: 5, chambresMax: 6 } } })).corps.recherche;
+  const r = (await appel("/api/gestion/clients")).corps.recherches.find((x) => x.id === p.id);
+  cas("la fourchette s'enregistre et se relit", p.criteres.chambres === 5 && p.criteres.chambresMax === 6 && r.criteres?.chambresMax === 6);
+  const budget = (await appel(`/api/gestion/clients/recherches/${p.id}`, { methode: "PUT", corps: { criteres: { budgetMax: 3000000 } } })).corps.recherche;
+  cas("un autre critère changé seul garde la fourchette", budget.criteres.chambres === 5 && budget.criteres.chambresMax === 6);
+  const plus = (await appel(`/api/gestion/clients/recherches/${p.id}`, { methode: "PUT", corps: { criteres: { chambres: 7 } } }));
+  cas("un minimum seul au-dessus du maximum efface le maximum", plus.status === 200 && plus.corps.recherche.criteres.chambres === 7 && plus.corps.recherche.criteres.chambresMax === null);
+  const sous = (await appel(`/api/gestion/clients/recherches/${p.id}`, { methode: "PUT", corps: { criteres: { chambres: 4, chambresMax: 3 } } }));
+  cas("un maximum sous le minimum est refusé", sous.status === 400);
+}
 
 {
   // Relecture du 22.11.2026 : un critère retiré des listes ne revient pas par les champs qu'on en déduit.

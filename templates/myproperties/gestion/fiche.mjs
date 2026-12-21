@@ -42,6 +42,11 @@ export function tableChassis(chassis) {
   return table;
 }
 
+// Les libellés du bâtiment (gestion/bien.mjs, Greg, 21.12.2026), quand le châssis ne les a pas.
+const LIBELLES_EN = { "Année de construction": "Year built", "Année de rénovation": "Year renovated", Chauffage: "Heating", "Énergie": "Energy source",
+  "Surface utile": "Usable area", "Surface de la terrasse": "Terrace area", Ascenseur: "Lift", "Appartement indépendant": "Self-contained apartment",
+  "Dépendance": "Outbuilding" };
+
 /**
  * La fiche d'une annonce dans une langue (« fr » ou « en »). `contact` : le
  * courtier dont la fiche portera les coordonnées, s'il y en a.
@@ -49,7 +54,7 @@ export function tableChassis(chassis) {
 export function ficheDe(annonce, { langue = "fr", chassis = {}, communes = {}, contact = null } = {}) {
   const en = langue === "en";
   const t = en ? tableChassis(chassis) : {};
-  const tr = (v) => (en ? t[v] ?? v : v);
+  const tr = (v) => (en ? t[v] ?? LIBELLES_EN[v] ?? v : v);
   const a = en ? annonce.en || {} : annonce;
   const mots = MOTS[en ? "en" : "fr"];
   const commune = en ? communes[annonce.localite] ?? annonce.localite : annonce.localite;
