@@ -178,6 +178,9 @@ body.ax-actif .n-barre{padding-right:104px}
   body.ax-actif .plan{transition:transform .32s cubic-bezier(.4,0,1,1),opacity .32s}
   body.ax-ouvert .plan{transform:translateX(-25%);opacity:.6;transition:transform .42s cubic-bezier(.32,.72,0,1),opacity .42s}
   .ax-fil{padding:0 16px;scrollbar-width:none}
+  /* La page d'un client : « Modifier » laisse la place du bouton, et la ligne se met à sa hauteur. */
+  body.ax-actif .cp-haut{padding-right:60px}
+  body.ax-actif #vue.sans-barre > .cp-haut:first-child{margin-top:calc(var(--e2) + env(safe-area-inset-top,0px))}
   /* Le Suivi : la date passe sous le texte, alignée avec lui. */
   .ax-trace{flex-wrap:wrap;row-gap:2px}
   .ax-trace .ax-trace-alix{align-self:flex-start;margin-top:4px}

@@ -682,6 +682,13 @@ const fermee = (id) => db.sqlite.prepare("SELECT * FROM alix_traites WHERE compt
     && traces()[0]?.corps?.texte === "Quel jour et à quelle heure, la visite de +41 79 000 11 11 ?" && fermee(w[0].id)?.geste === "oui"
     && fermee(w[0].id).jusqua === null, oui.corps);
 
+  porte.whatsapp[0].quand = Date.now() / 1000 - 1800;
+  const memeDemande = await aTraiter();
+  porte.whatsapp[0].quand = Date.now() / 1000 + 1;
+  const redemande = await aTraiter();
+  cas("appel_whatsapp_redemande : une demande d'avant le geste reste fermée, une demande plus récente revient",
+    !ligneDe(memeDemande, w[0].id) && ligneDe(redemande, w[0].id)?.genre === "appel");
+
   const CLIENT_WA = await rechercheDe({ prenom: "Client", nom: "Essai WhatsApp", telephone: "+41 79 000 11 12" });
   await demande({ nom: "Visiteur Essai Double", telephone: "+41 79 000 11 13", il_y_a: 1 });
   porte.whatsapp = [

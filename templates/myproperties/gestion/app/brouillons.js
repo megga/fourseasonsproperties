@@ -17,7 +17,7 @@ const BROUILLON = (() => {
   const oter = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
   const pareil = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   // actuel : la fiche suivie. lire() rend ses valeurs { clé: valeur } ; base : ses valeurs à l'ouverture.
-  let actuel = null, attente;
+  let actuel = null, attente, ferme = false;
   function ecrire() {
     clearTimeout(attente);
     if (!actuel || !actuel.sale) return;
@@ -81,14 +81,26 @@ const BROUILLON = (() => {
     abandonner() { if (actuel) this.effacer(actuel.id); },
     /** La fenêtre se ferme sans abandon (clic à côté, Échap) : la dernière saisie reste gardée. */
     lacher() { ecrire(); actuel = null; },
-    toutEffacer() { clearTimeout(attente); actuel = null; cles().forEach(oter); },
+    // La déconnexion : rien ne se garde plus, même en quittant la page.
+    toutEffacer() { clearTimeout(attente); actuel = null; ferme = true; cles().forEach(oter); },
     // Une note en cours d'écriture dans une fiche (notes-fiches.js, « note:<genre>:<cible> ») : gardée à part, hors du
     // suivi d'une fiche ouverte, avec le même âge, le même compte et la même déconnexion. val : { texte, titre, jetons }.
     lireNote(id) { try { const b = JSON.parse(localStorage.getItem(cle(id))); return b && b.val && typeof b.val.texte === "string" ? b.val : null; } catch (e) { return null; } },
     garderNote(id, val) {
+      if (ferme) return;
       if (!val || !(String(val.texte || "").trim() || String(val.titre || "").trim())) return oter(cle(id));
       try { localStorage.setItem(cle(id), JSON.stringify({ t: Date.now(), base: {}, val })); } catch (e) {}
     },
+    /** Les brouillons encore valables dont l'id commence ainsi : [{id, t, val}] (les messages d'Alix, app/alix.js). */
+    lireTous(debut) {
+      const l = [];
+      for (const k of cles()) {
+        if (!k.startsWith(cle(debut))) continue;
+        try { const b = JSON.parse(localStorage.getItem(k)); if (b && b.val && Date.now() - b.t < DUREE) l.push({ id: k.slice(cle("").length), t: b.t, val: b.val }); } catch (e) {}
+      }
+      return l;
+    },
+    cle,
     /** Retire un champ d'un brouillon gardé (sans le suivre) et rend sa valeur et celle d'origine, ou null. */
     extraire(id, champ) {
       let b = null;

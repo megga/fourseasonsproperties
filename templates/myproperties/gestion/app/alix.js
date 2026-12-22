@@ -31,7 +31,8 @@
 // sans accents ni casse), le mot surligné dans les bulles ; Échap ou la croix la ferment, le panneau fermé aussi. Un
 // message écrit sans réseau (navigator.onLine faux à l'envoi) n'a pas quitté l'appareil : « Pas envoyé » et « Réessayer »
 // sous la bulle ; au retour du réseau, ils repartent seuls, dans l'ordre, un tour à la fois. Les autres pannes gardent
-// « Pas de réponse », qui ne repart jamais seul.
+// « Pas de réponse », qui ne repart jamais seul. Les deux restent au fil quand il se relit, et dans ce navigateur 24 heures
+// (app/brouillons.js) ; retrouvé après la fermeture de la page, un message pas envoyé attend « Réessayer ».
 
 (() => {
   if (window.AlixPanneau) return;
@@ -112,7 +113,8 @@
     // le bien choisi sous chaque « Lequel ? » (id du message d'Alix → slug) ; la puce de bien de la bulle de Greg qui
     // précède chaque réponse (id de la réponse → carte), le temps de la session.
     connus: new Set(), base: false, relecture: false, genFil: 0, choisis: new Map(), puces: new Map(),
-    // Lot 6 : le mot cherché (null : la recherche est fermée) ; les messages pas envoyés, dans l'ordre du fil ({el, texte, bien}).
+    // Lot 6 : le mot cherché (null : la recherche est fermée) ; les messages pas envoyés, dans l'ordre du fil ({el, texte, bien, jointes,
+    // garde : sa clé dans ce navigateur, rendu : retrouvé après la fermeture de la page}).
     cherche: null, enAttente: [],
   };
   let D = {}; // les éléments du panneau
@@ -218,6 +220,7 @@
     TELEPHONE.addEventListener("change", () => { poserInerte(); mesurerBas(); });
     window.addEventListener("resize", mesurerBas, { passive: true });
     if (dictee) brancherDictee();
+    reprendreGardes();
     majEnvoi();
     brancherTaches();
     // Le bouton passe en sable tant qu'une ligne attend : « À traiter » se lit dès le chargement.
@@ -324,6 +327,7 @@
       dessinerListe(m);
     }
     if (m.de !== "alix" && m.bien) el.querySelector(".ax-meta-l").before(puceBien(m.bien));
+    if (m.echec) marquerSansReponse(el);
     return el;
   }
 
@@ -776,11 +780,16 @@
   function lireFil() {
     if (E.attente || E.flux || E.lecture) return;
     D.log.setAttribute("aria-busy", "true");
-    E.genFil++;
+    const gen = ++E.genFil;
     const lecture = E.lecture = API.conversationAlix().then((r) => {
-      if (E.lecture !== lecture || E.attente || E.flux) return;
-      const restent = messagesEnAttente();
-      E.messages = rattacherPuces(rattacherDepots(Array.isArray(r.messages) ? r.messages.map(lu) : [])).concat(restent);
+      if (E.lecture !== lecture) return;
+      // Un message envoyé pendant la lecture : elle ne le connaît pas. Un fil jamais lu prend alors l'historique devant.
+      const depasse = E.attente || E.flux || gen !== E.genFil;
+      if (!E.lu && (depasse || E.messages.some(enCours))) { poserHistorique(r); return; }
+      if (depasse) return;
+      const historique = rattacherPuces(rattacherDepots(Array.isArray(r.messages) ? r.messages.map(lu) : []));
+      const sans = sansReponseGardes(historique), restent = messagesEnAttente();
+      E.messages = rangerParHeure(historique, sans).concat(restent);
       connaitre(E.messages);
       E.suite = r.suite ?? null;
       E.lu = true;
@@ -790,14 +799,108 @@
       remplir();
       repartir();
     }).catch(() => {
-      if (E.lecture !== lecture || E.lu) return;
-      // Le fil n'a jamais été lu : les messages pas envoyés restent visibles, avec leur marque.
-      const restent = messagesEnAttente();
-      if (restent.length) { E.messages = restent; dessinerFil(); remarquerEnAttente(restent); return; }
+      if (E.lecture !== lecture || E.lu || gen !== E.genFil || E.messages.some(enCours)) return;
+      // Le fil n'a jamais été lu : les messages pas envoyés ou sans réponse restent visibles, avec leur marque.
+      const restent = messagesEnAttente(), sans = sansReponseGardes([]);
+      if (restent.length || sans.length) { E.messages = sans.concat(restent); dessinerFil(); remarquerEnAttente(restent); return; }
       viderFil();
       const p = document.createElement("p"); p.className = "ax-fil-vide"; p.textContent = T.sansReponse; D.log.appendChild(p);
     }).finally(() => { if (E.lecture === lecture) E.lecture = null; D.log.removeAttribute("aria-busy"); });
   }
+  // ─── Rien ne se perd à la relecture ──────────────────────────────
+  // Un message « Pas de réponse » (m.echec) n'est peut-être jamais arrivé : il reste au fil, à son heure, tant que
+  // l'historique ne le rend pas. Reconnu par son texte et son heure (30 s d'écart d'horloge au plus), une fois chacun.
+  const ECART_MS = 30000;
+  const instant = (m) => { const d = dateDe(m.quand); return d ? d.getTime() : 0; };
+  const pasParti = (m) => E.enAttente.some((x) => x.el === m.el);
+  // Un message échangé dans cette page, que seule une lecture faite après lui connaît.
+  const enCours = (m) => !m.echec && !pasParti(m);
+  const memeMessage = (local, b) => local.id == null && local.de === b.de && local.texte === b.texte && instant(b) >= instant(local) - ECART_MS;
+  function sansReponseGardes(historique) {
+    // Un message déjà affiché avec son id est un autre, même au texte pareil.
+    const pris = new Set(E.messages.map((m) => cleId(m.id)).filter(Boolean));
+    return E.messages.filter((m) => {
+      if (!m.echec) return false;
+      const b = m.id == null ? historique.find((x) => !pris.has(cleId(x.id)) && memeMessage(m, x)) : null;
+      if (b) pris.add(cleId(b.id));
+      if (b || m.id != null) { oublierMessage(m); return false; }
+      return true;
+    });
+  }
+  function rangerParHeure(historique, sans) {
+    const l = [...historique];
+    for (const m of sans) { const i = l.findIndex((x) => instant(x) > instant(m)); l.splice(i < 0 ? l.length : i, 0, m); }
+    return l;
+  }
+  // L'historique d'un fil jamais lu, posé devant ce qui s'est déjà dit dans cette page.
+  function poserHistorique(r) {
+    const tout = rattacherPuces(rattacherDepots(Array.isArray(r && r.messages) ? r.messages.map(lu) : []));
+    const plus = tout.filter((b) => {
+      if (E.messages.some((m) => m.id != null && cleId(m.id) === cleId(b.id))) return false;
+      const local = E.messages.find((m) => !pasParti(m) && memeMessage(m, b));
+      if (!local) return true;
+      local.id = b.id;
+      oublierMessage(local);
+      return false;
+    });
+    connaitre(tout);
+    E.suite = r.suite ?? null;
+    E.lu = true;
+    if (plus.length) poserDevant(plus);
+    else if (!E.messages.length) dessinerFil();
+    auBas();
+    remplir();
+  }
+
+  // Gardés dans ce navigateur (app/brouillons.js : par compte, 24 heures, effacés à la déconnexion) : les messages « Pas
+  // envoyé » (alix:m:) et « Pas de réponse » (alix:s:), un par clé, et le texte du champ quand la page se quitte.
+  const GARDE_MS = 24 * 3600 * 1000;
+  let nGarde = 0;
+  function garderMessage(m, genre) {
+    if (typeof BROUILLON === "undefined") return;
+    oublierMessage(m);
+    const id = `alix:${genre}:${Date.now()}-${++nGarde}-${Math.random().toString(36).slice(2, 8)}`;
+    BROUILLON.garderNote(id, { texte: m.texte, quand: instant(m) || Date.now(), bien: m.bien || null, jointes: m.jointes || [] });
+    // Un stockage plein ou fermé : le message vit dans la page seule.
+    if (BROUILLON.lireNote(id)) m.garde = { id, t: Date.now() };
+  }
+  function oublierMessage(m) { if (m.garde) { BROUILLON.effacer(m.garde.id); m.garde = null; } }
+  // Un message pas envoyé ne part que d'un onglet : sa clé disparue, un autre l'a pris (ou la session s'est fermée).
+  const prisAilleurs = (m) => !!m.garde && Date.now() - m.garde.t < GARDE_MS && !BROUILLON.lireNote(m.garde.id);
+  function retirerPris(m) {
+    E.enAttente = E.enAttente.filter((x) => x !== m);
+    E.messages = E.messages.filter((x) => x.el !== m.el);
+    m.el.remove();
+  }
+  function reprendreGardes() {
+    if (typeof BROUILLON === "undefined") return;
+    const champ = BROUILLON.lireNote("alix:champ");
+    if (champ && !D.champ.value) D.champ.value = champ.texte.slice(0, 4000);
+    BROUILLON.effacer("alix:champ");
+    const gardes = BROUILLON.lireTous("alix:").filter((g) => /^alix:[ms]:/.test(g.id) && typeof g.val.texte === "string");
+    for (const g of gardes.sort((a, b) => a.val.quand - b.val.quand)) {
+      const { texte, quand, bien } = g.val, jointes = Array.isArray(g.val.jointes) ? g.val.jointes : [];
+      const el = ajouterMessage({ de: "greg", texte, quand, bien, pieces: piecesLues(jointes) });
+      if (!el) continue;
+      const garde = { id: g.id, t: g.t };
+      if (g.id.startsWith("alix:s:")) { Object.assign(messageDe(el), { echec: true, garde }); marquerSansReponse(el); continue; }
+      // Écrit avant que la page se ferme : il attend « Réessayer », et ne part pas de lui-même.
+      const m = { el, texte, quand, bien, jointes, garde, rendu: true };
+      E.enAttente.push(m);
+      marquerPasEnvoye(m);
+    }
+    window.addEventListener("storage", (e) => {
+      if (e.newValue !== null) return;
+      for (const m of [...E.enAttente]) if (m.garde && e.key === BROUILLON.cle(m.garde.id) && prisAilleurs(m)) retirerPris(m);
+    });
+    // La page se quitte (session fermée, rechargement) : le texte du champ, et le message qui attend sa réponse.
+    window.addEventListener("pagehide", () => {
+      BROUILLON.garderNote("alix:champ", { texte: D.champ.value });
+      const m = E.encours && messageDe(E.encours.mien);
+      if (m && !m.garde) garderMessage(m, "s");
+    });
+  }
+
   // Les marques de WhatsApp qu'Alix écrit (*gras*, _italique_, ~barré~, ```fixe```) : le panneau montre le texte sans
   // elles (essai du 18.12.2026 : « *Essai Alix panneau* »). Seulement autour d'un mot ou d'un groupe de mots, collées à
   // lui : un astérisque seul, « 3 * 4 » ou une adresse avec « _ » restent tels quels.
@@ -825,16 +928,21 @@
       connaitre(plus);
       E.suite = r.suite ?? null;
       if (!plus.length) return;
-      E.messages = plus.concat(E.messages);
-      const { f, jour } = fragmentDe(plus);
-      // Le jour de la page d'avant continue au début du fil : sa ligne n'est pas répétée.
-      const premier = D.log.firstElementChild;
-      if (premier && premier.classList.contains("ax-jour-l") && premier.dataset.jour === jour) premier.remove();
-      retirerVide();
-      D.log.insertBefore(f, D.log.firstChild);
-      if (plus.some(aDesGestes)) majGestes();
+      poserDevant(plus);
       if (E.cherche !== null) filtrerFil();
     }).catch(() => {}).finally(() => { E.ancien = false; setTimeout(remplir, 0); });
+  }
+
+  function poserDevant(plus) {
+    E.messages = plus.concat(E.messages);
+    const { f, jour } = fragmentDe(plus);
+    retirerVide();
+    // Le jour de la page d'avant continue au début du fil : sa ligne n'est pas répétée.
+    const premier = D.log.firstElementChild;
+    if (premier && premier.classList.contains("ax-jour-l") && premier.dataset.jour === jour) premier.remove();
+    if (!D.log.firstElementChild) E.dernierJour = jour;
+    D.log.insertBefore(f, D.log.firstChild);
+    if (plus.some(aDesGestes)) majGestes();
   }
 
   // Un message au bout du fil ; rend son élément (les lots suivants y poseront cartes et gestes).
@@ -1020,6 +1128,8 @@
     E.relecture = true;
     API.relireAlix().then((r) => {
       if (gen !== E.genFil || E.attente || E.flux || E.encours || E.lecture) return;
+      // La lecture de l'ouverture a échoué : celle-ci la remplace.
+      if (E.ouvert && !E.lu) { poserHistorique(r); return; }
       integrerRelus(Array.isArray(r && r.messages) ? r.messages : []);
     }).catch(() => {}).finally(() => { E.relecture = false; planifierRelecture(); });
   }
@@ -1032,8 +1142,8 @@
       if (E.connus.has(k)) continue;
       E.connus.add(k);
       const de = b.de === "alix" ? "alix" : "greg", t = texteDe(de, b.texte);
-      const local = E.messages.find((m) => m.id == null && m.de === de && m.texte === t);
-      if (local) { local.id = b.id; continue; }
+      const local = E.messages.find((m) => m.id == null && m.de === de && m.texte === t && !pasParti(m));
+      if (local) { local.id = b.id; oublierMessage(local); continue; }
       neufs.push(b);
     }
     if (!neufs.length) return;
@@ -1587,6 +1697,7 @@
     const texte = reprise ? reprise.texte : choix ? choix.texte : D.champ.value.trim();
     if (!texte || E.attente || E.arret || (!reprise && dicteeOccupee()) || (!choix && E.jointes.some((j) => j.etat !== "ok"))) return;
     const bien = reprise ? reprise.bien : choix ? choix.bien : null;
+    if (reprise && prisAilleurs(reprise)) { retirerPris(reprise); return; }
     // Sans réseau, le message ne quitte pas l'appareil : sa bulle, « Pas envoyé » et « Réessayer » ; les pièces jointes
     // restent au-dessus du champ (le dépôt demande le réseau).
     if (navigator.onLine === false) {
@@ -1610,6 +1721,8 @@
     if (reprise) {
       E.enAttente = E.enAttente.filter((x) => x !== reprise);
       retirerMarque(reprise);
+      oublierMessage(reprise);
+      jointes = reprise.jointes || [];
       mien = reprise.el;
     } else {
       // Sous la bulle, les pièces lues sur leur route : les vignettes locales ne servent plus.
@@ -1642,13 +1755,25 @@
       // Le réseau tombé pendant l'attente compris : Alix a pu recevoir le message et agir, il ne repart jamais seul.
       if (tour.arrete) { finArret(tour); return; }
       // Sans aucune réponse du serveur, le réseau n'est pas vraiment là : les suivants restent « Pas envoyé ».
-      if (E.encours === tour) echecTour(tour, !(e && e.statut));
+      if (E.encours !== tour) return;
+      // Session fermée : le serveur n'a rien pris, et la page part à la connexion. Le message attend au retour.
+      if (e && e.statut === 401) {
+        retirerPoints();
+        E.encours = null;
+        E.attente = false;
+        pasEnvoye({ el: mien, texte, bien, rendu: true, jointes: jointes.map((j) => ({ id: j.id, nom: j.nom, genre: j.genre, type: j.type })) });
+        majEnvoi();
+        return;
+      }
+      echecTour(tour, !(e && e.statut));
     });
   }
 
   // ─── « Pas envoyé » (lot 6, décision 3) ──────────────────────────
   // La bulle passe en gris, « Pas envoyé » et « Réessayer » sous elle ; rangée dans l'ordre du fil.
   function pasEnvoye(m) {
+    m.quand = (messageDe(m.el) || {}).quand;
+    garderMessage(m, "m");
     E.enAttente.push(m);
     E.enAttente.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
     marquerPasEnvoye(m);
@@ -1689,13 +1814,18 @@
   // « Réessayer » : tout de suite si rien n'attend ; sinon il part le premier, une fois le tour en cours fini.
   function reessayer(m) {
     if (navigator.onLine === false) { annoncer(T.pasEnvoye); return; }
+    m.rendu = false;
     if (E.attente || E.arret) { E.enAttente = [m, ...E.enAttente.filter((x) => x !== m)]; return; }
     envoyer({ reprise: m });
   }
   // Au retour du réseau, et à la fin de chaque tour : le premier message pas envoyé repart, un tour à la fois.
   function repartir() {
-    if (navigator.onLine === false || E.attente || E.arret || E.flux || !E.enAttente.length) return;
-    envoyer({ reprise: E.enAttente[0] });
+    if (navigator.onLine === false || E.attente || E.arret || E.flux) return;
+    // `rendu` : retrouvé après la fermeture de la page, il attend « Réessayer ».
+    const m = E.enAttente.find((x) => !x.rendu);
+    if (!m) return;
+    envoyer({ reprise: m });
+    if (!E.attente) repartir();
   }
   function relireTour(tour) {
     tour.t = setTimeout(() => {
@@ -1726,6 +1856,8 @@
     const compose = E.compose;
     E.compose = null;
     retirerPoints();
+    const demande = tour.mien && messageDe(tour.mien);
+    if (demande) oublierMessage(demande);
     // La puce du bien choisi reste sous la bulle de Greg le temps de la session, rangée avec l'id de la réponse.
     if (tour.bien && cleId(r.id)) E.puces.set(cleId(r.id), tour.bien);
     E.encours = null;
@@ -1751,11 +1883,17 @@
     E.encours = null;
     E.attente = false;
     majEnvoi();
-    const l = tour.mien && tour.mien.querySelector(".ax-meta-l");
-    if (l) { const s = document.createElement("span"); s.className = "ax-echec"; s.textContent = T.sansReponse; l.appendChild(s); }
+    const m = tour.mien && messageDe(tour.mien);
+    if (m) { m.echec = true; marquerSansReponse(m.el); garderMessage(m, "s"); }
     annoncer(T.sansReponse);
     rendreFocus();
     if (!sansReseau) repartir();
+  }
+  function marquerSansReponse(el) {
+    const s = document.createElement("span");
+    s.className = "ax-echec";
+    s.textContent = T.sansReponse;
+    el.querySelector(".ax-meta-l").appendChild(s);
   }
   // « Arrêter » : la carte en cours part, l'attente cesse ; le socle annule le tour (avant le 202, dès qu'il le donne).
   // Jusqu'à sa réponse, le bouton reste « Arrêter », éteint. {arrete: false} : le tour avait déjà fini ; il est relu une
@@ -1896,6 +2034,7 @@
       if (moteur.etat === "ecoute") { moteur.arreter(); return; }
       if (moteur.occupe) return;
       avantDictee = D.champ.value;
+      erreurDepot("");
       moteur.demarrer();
     });
     majDictee();
@@ -1923,7 +2062,12 @@
       if (e === "ecoute") tMinuteur = setInterval(() => { const s = D.dictee.querySelector(".ax-ecoute span"); if (s) s.textContent = moteur.minuteur(); }, 500);
     } else {
       D.champ.readOnly = false;
-      if (e === "repos" && moteur.erreur) D.champ.value = avantDictee;
+      if (e === "repos" && moteur.erreur) {
+        D.champ.value = avantDictee;
+        // Les phrases de la dictée dans Notes (app/dictee.js).
+        const t = Dictee.TEXTES, tel = TELEPHONE.matches;
+        erreurDepot(moteur.erreur === "refuse" ? (tel ? t.refuseIphone : t.refuseBureau) : moteur.erreur === "trop" ? t.trop : t.panne);
+      }
     }
     dessinerMicro();
     majEnvoi();
