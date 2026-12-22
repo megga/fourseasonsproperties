@@ -123,6 +123,28 @@ cas("ni ne la lit, ni ne la modifie, ni ne la supprime",
 const listeGreg = await appel("/api/gestion/clients");
 cas("Greg (admin) la voit, avec ses biens", listeGreg.corps.recherches.some((r) => r.id === r1.id && r.biens.includes(cible.slug)));
 
+// ── La civilité (panneau d'Alix, lot 6) ──
+console.log("La civilité d'un client");
+{
+  const greg = { Cookie: `mp_gestion=${await signer({ c: GREG, exp: Math.floor(Date.now() / 1000) + 600 }, SECRET)}` };
+  const POST = "/api/gestion/clients/recherches";
+  const ecrire = (client, id, entetes = greg) => appel(id ? `${POST}/${id}` : POST, { methode: id ? "PUT" : "POST", entetes, corps: { client } });
+  const c = await ecrire({ nom: "Civilité Essai", civilite: "madame" });
+  const id = c.corps?.recherche?.id;
+  cas("civilite_rangee : « madame » est rendue", c.status === 201 && c.corps.recherche.client.civilite === "madame");
+  cas("civilite_gardee : un formulaire sans civilité la garde", (await ecrire({ nom: "Civilité Essai", telephone: "+41 79 000 11 11" }, id)).corps.recherche.client.civilite === "madame");
+  cas("civilite_invalide : « mme » ne change rien", (await ecrire({ civilite: "mme" }, id)).corps.recherche.client.civilite === "madame"
+    && !("civilite" in (await ecrire({ nom: "Civilité Invalide", civilite: "mme" })).corps.recherche.client));
+  const [liste, une, ecrite] = [await appel("/api/gestion/clients"), await appel(`${POST}/${id}/biens`), await ecrire({ civilite: "monsieur" }, id, alix())];
+  cas("civilite_cachee_a_alix : ni dans la liste, ni dans une recherche seule, ni après une écriture", liste.corps.recherches.some((r) => r.id === id)
+    && !JSON.stringify([liste.corps, une.corps, ecrite.corps]).includes("civilite") && une.status === 200 && ecrite.status === 200);
+  const relue = (await appel("/api/gestion/clients", { entetes: greg })).corps.recherches.find((r) => r.id === id);
+  cas("…et une écriture d'Alix ne la change pas", relue.client.civilite === "madame");
+  const retiree = await ecrire({ civilite: null }, id);
+  cas("sans_civilite_meme_reponse : retirée, la clé disparaît", retiree.status === 200
+    && JSON.stringify(Object.keys(retiree.corps.recherche.client)) === JSON.stringify(["nom", "prenom", "telephone", "email", "direct", "apporteur"]));
+}
+
 // ── Le champ notes des recherches (étape 2 de l'espace Notes) ──
 console.log("Le champ notes des recherches");
 {

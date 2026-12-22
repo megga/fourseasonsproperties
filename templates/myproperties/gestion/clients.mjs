@@ -200,6 +200,7 @@ const date = (v) => {
 };
 const mots = (v, n, max) => [...new Set((Array.isArray(v) ? v : String(v || "").split(",")).map((x) => texte(x, max)).filter(Boolean))].slice(0, n);
 
+export const CIVILITES = ["madame", "monsieur"];
 /** Le client d'une recherche : ses coordonnées, s'il est en contact direct, sinon qui l'a envoyé. */
 function clientDe(brut) {
   const o = brut && typeof brut === "object" ? brut : {};
@@ -207,6 +208,7 @@ function clientDe(brut) {
   c.prenom = texte(o.prenom, 80);
   c.direct = ouiNon(o.direct);
   c.apporteur = c.direct === true ? "" : texte(o.apporteur, 160);
+  if (CIVILITES.includes(o.civilite)) c.civilite = o.civilite;
   return { c, erreurs };
 }
 
@@ -291,7 +293,10 @@ export function recherche(avant, corps, session) {
   const erreurs = [];
   const r = avant ? structuredClone(avant) : { id: nouvelId(), courtier: session.courtier, cree: new Date().toISOString(), notes: "" };
   if (!avant || "client" in corps) {
-    const { c, erreurs: e } = clientDe({ ...(avant?.client || {}), ...(corps.client || {}) });
+    const recu = { ...(corps.client || {}) };
+    // La civilité : null la retire ; une valeur inconnue, ou venue d'Alix, qui ne la voit pas, ne change rien.
+    if ("civilite" in recu && (session.via === "alix" || (recu.civilite !== null && !CIVILITES.includes(recu.civilite)))) delete recu.civilite;
+    const { c, erreurs: e } = clientDe({ ...(avant?.client || {}), ...recu });
     r.client = c;
     erreurs.push(...e);
   }
@@ -432,11 +437,18 @@ export function baseDesRecherches(env) {
 }
 
 // Une recherche lue, avec ce que la correspondance tire de ses listes (piscine, vue, mitoyen).
-const pret = (r) => ({ ...r, criteres: criteresDe(r.criteres).c });
+const prete = (r) => ({ ...r, criteres: criteresDe(r.criteres).c });
+// La même pour une session. Jusqu'à la mise en service du panneau, Alix ne voit pas la civilité (décision de Julien,
+// 19.12.2026) : la condition est à retirer ce jour-là, avec l'essai civilite_cachee_a_alix.
+function pretePour(session, r) {
+  const p = prete(r);
+  if (session.via === "alix" && p.client?.civilite) { const { civilite, ...client } = p.client; p.client = client; }
+  return p;
+}
 
 /** Les recherches visibles à la session, comme GET /clients : un courtier les siennes, un admin toutes. */
 export async function recherchesVisibles(env, session) {
-  return (await lister(await baseDesRecherches(env), session.role === "admin" ? null : session.courtier)).map(pret);
+  return (await lister(await baseDesRecherches(env), session.role === "admin" ? null : session.courtier)).map((r) => pretePour(session, r));
 }
 
 // ─── Les routes ─────────────────────────────────────────────────
@@ -470,6 +482,7 @@ export async function clientsRoute(request, env, route, config, session, github,
 
 async function routes(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
+  const pret = (r) => pretePour(session, r);
   // Les notes d'un contact et les recherches d'un bien : seulement si leur module est allumé (gestion/modules.mjs,
   // décisions 11b.6 et T4).
   const avecNotes = config.modules.has("notes");

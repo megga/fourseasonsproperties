@@ -29,9 +29,9 @@
 //
 // Lot 6 (plan du 18.12.2026, tâches 1 et 2) : la loupe de la tête cherche dans le fil chargé (texte et titres des cartes,
 // sans accents ni casse), le mot surligné dans les bulles ; Échap ou la croix la ferment, le panneau fermé aussi. Un
-// message écrit sans réseau (navigator.onLine faux à l'envoi, ou le POST tombé sans réponse hors ligne) n'a pas quitté
-// l'appareil : « Pas envoyé » et « Réessayer » sous la bulle ; au retour du réseau, ils repartent seuls, dans l'ordre, un
-// tour à la fois. Les autres pannes gardent « Pas de réponse », qui ne repart jamais seul.
+// message écrit sans réseau (navigator.onLine faux à l'envoi) n'a pas quitté l'appareil : « Pas envoyé » et « Réessayer »
+// sous la bulle ; au retour du réseau, ils repartent seuls, dans l'ordre, un tour à la fois. Les autres pannes gardent
+// « Pas de réponse », qui ne repart jamais seul.
 
 (() => {
   if (window.AlixPanneau) return;
@@ -1602,14 +1602,14 @@
       retirerMarque(reprise);
       mien = reprise.el;
     } else {
-      // Sous la bulle, les pièces lues sur leur route. Les vignettes locales servent encore si le POST tombe hors ligne :
-      // les pièces reviennent alors au-dessus du champ.
+      // Sous la bulle, les pièces lues sur leur route : les vignettes locales ne servent plus.
       mien = ajouterMessage({ de: "greg", texte, quand: Date.now(), bien, pieces: piecesLues(jointes.map((j) => ({ id: j.id, nom: j.nom, genre: j.genre, type: j.type }))) });
+      for (const j of jointes) rendreBlob(j.url);
     }
     if (!choix) D.champ.value = "";
     E.attente = true;
     E.genFil++;
-    const tour = E.encours = { id: null, arrete: false, debut: Date.now(), mien, t: 0, echecs: 0, bien, texte, jointes };
+    const tour = E.encours = { id: null, arrete: false, debut: Date.now(), mien, t: 0, echecs: 0, bien };
     majEnvoi();
     // Les trois points, aussi longtemps qu'Alix met à répondre ; « Alix écrit » est lu dans le fil.
     points = document.createElement("div");
@@ -1618,7 +1618,6 @@
     D.log.appendChild(points);
     auBas();
     API.ecrireAlix(texte, jointes.map((j) => j.id), bien ? bien.ref : null).then((r) => {
-      rendreJointes(tour);
       if (tour.arrete) {
         // Arrêté avant le 202 : l'arrêt part dès que le tour est connu ; un tour déjà fini s'affiche.
         if (r && r.en_cours === true && typeof r.tour === "string") { tour.id = r.tour; arreterAuSocle(tour); return; }
@@ -1630,14 +1629,11 @@
       if (r && r.en_cours === true && typeof r.tour === "string") { tour.id = r.tour; relireTour(tour); return; }
       finirTour(tour, r);
     }).catch(() => {
-      // Tombé sans réponse alors que le réseau est parti : le message n'a pas quitté l'appareil.
-      const horsLigne = navigator.onLine === false && !tour.arrete && E.encours === tour;
-      if (!horsLigne) rendreJointes(tour);
+      // Le réseau tombé pendant l'attente compris : Alix a pu recevoir le message et agir, il ne repart jamais seul.
       if (tour.arrete) { finArret(tour); return; }
-      if (E.encours === tour) (horsLigne ? horsLigneTour(tour) : echecTour(tour));
+      if (E.encours === tour) echecTour(tour);
     });
   }
-  function rendreJointes(tour) { for (const j of tour.jointes.splice(0)) rendreBlob(j.url); }
 
   // ─── « Pas envoyé » (lot 6, décision 3) ──────────────────────────
   // La bulle passe en gris, « Pas envoyé » et « Réessayer » sous elle ; rangée dans l'ordre du fil.
@@ -1665,26 +1661,6 @@
     m.el.classList.remove("ax-echoue");
     for (const x of m.el.querySelectorAll(".ax-meta-l > .ax-echec, [data-ax-reessayer]")) x.remove();
     if (avait) rendreFocus();
-  }
-  // Le POST tombé hors ligne : comme un échec, mais la bulle garde « Pas envoyé » ; ses pièces reviennent au-dessus du champ.
-  function horsLigneTour(tour) {
-    clearTimeout(tour.t);
-    retirerPoints();
-    retirerCompose();
-    E.encours = null;
-    E.attente = false;
-    majEnvoi();
-    const jointes = tour.jointes.splice(0);
-    if (jointes.length) {
-      E.jointes = jointes.concat(E.jointes);
-      dessinerJointes();
-      const msg = messageDe(tour.mien);
-      if (msg) msg.pieces = [];
-      const z = tour.mien && tour.mien.querySelector(".ax-pieces-m");
-      if (z) z.remove();
-    }
-    if (tour.mien) pasEnvoye({ el: tour.mien, texte: tour.texte, bien: tour.bien });
-    rendreFocus();
   }
   // « Réessayer » : tout de suite si rien n'attend ; sinon il part le premier, une fois le tour en cours fini.
   function reessayer(m) {

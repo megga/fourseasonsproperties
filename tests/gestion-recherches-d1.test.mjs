@@ -161,12 +161,14 @@ cas("un délai, un financement, un statut ou une date inconnus ne s'enregistrent
   oublierBase();
   await base({ RECHERCHES: avant }, async () => []);
   avant.sqlite.exec("ALTER TABLE recherches DROP COLUMN chambres_max");
+  avant.sqlite.exec("ALTER TABLE recherches DROP COLUMN civilite");
   avant.sqlite.prepare("INSERT INTO recherches (id, courtier, cree, modifie, nom, chambres) VALUES ('rabcdef0123', 'gregory-lyonnet', 'x', 'x', 'Ancienne', 4)").run();
   oublierBase();
   await base({ RECHERCHES: avant }, async () => []);
   const cols = avant.sqlite.prepare("PRAGMA table_info(recherches)").all().map((c) => c.name);
   const l = avant.sqlite.prepare("SELECT * FROM recherches WHERE id = 'rabcdef0123'").get();
   cas("une base d'avant reçoit chambres_max sans perdre ses recherches", cols.includes("chambres_max") && l?.nom === "Ancienne" && depuisLigne(l).criteres.chambres === 4 && depuisLigne(l).criteres.chambresMax === null);
+  cas("colonne_ajoutee : …et civilite, une fois, sans civilité rendue", cols.filter((c) => c === "civilite").length === 1 && !("civilite" in depuisLigne(l).client));
   oublierBase();
 }
 {

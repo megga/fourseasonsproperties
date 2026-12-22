@@ -251,6 +251,9 @@ async function etat(ctx, id) {
   return { visible: true, reportee: true, a: heureGeneve(t.jusqua), jour: jourDe(t.jusqua) === jourGeneve(0) ? "aujourdhui" : "demain" };
 }
 
+// L'accord avec la civilité du client (lot 6).
+const relancee = (r) => (r?.client?.civilite === "madame" ? "Relancée" : "Relancé");
+
 async function relances(ctx) {
   const aujourdhui = jourGeneve(0);
   return (await ctx.recherches())
@@ -258,7 +261,7 @@ async function relances(ctx) {
     .sort((a, b) => a.suivi.relance.localeCompare(b.suivi.relance) || String(a.cree).localeCompare(String(b.cree)))
     .map((r) => ({
       id: `r-${r.id}`, genre: "relance", personne: personne([r.client?.prenom, r.client?.nom].filter(Boolean).join(" "), r.client?.telephone),
-      bien: null, question: "Relancé ?", gestes: GESTES.relance, depuis: instantGeneve(r.suivi.relance, 0), ref: r.id,
+      bien: null, question: `${relancee(r)} ?`, gestes: GESTES.relance, depuis: instantGeneve(r.suivi.relance, 0), ref: r.id,
     }));
 }
 
@@ -615,9 +618,10 @@ async function faire(ctx, ligne, geste, nom) {
     const suivi = geste === "oui" ? { dernierContact: jourGeneve(0), relance: null } : { relance: demain };
     const r = await versClients(ctx, "PUT", `/clients/recherches/${ligne.ref}`, { suivi });
     if (!r.ok) return { erreur: await refus(r) };
+    const { recherche } = await r.json();
     // La trace de Contacts (lot 5, gestion/alix-traces.mjs), posée dans la fiche du client sous « Suivi ».
     await ecrireTrace(env, session.courtier, ligne.ref, geste === "oui" ? "relance" : "report",
-      geste === "oui" ? `Relancé le ${jjmm(jourGeneve(0))}` : `Relance reportée au ${jjmm(demain)}`);
+      geste === "oui" ? `${relancee(recherche)} le ${jjmm(jourGeneve(0))}` : `Relance reportée au ${jjmm(demain)}`);
     return { phrase: geste === "oui" ? `J’ai noté la relance de ${dansLaPhrase(ligne.personne.nom)}.` : `J’ai reporté la relance de ${dansLaPhrase(ligne.personne.nom)} au ${jjmm(demain)}` };
   }
   if (ligne.genre === "note") {

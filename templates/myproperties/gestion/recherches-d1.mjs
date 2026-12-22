@@ -40,7 +40,8 @@ const TABLES = [
 // Les colonnes ajoutées après la création de la table (09.12.2026) : ajoutées une fois à une base qui ne les a pas.
 // recherches.origine (lot 5, les envois) : « envois » pour un client entré à la main dans les Envois sans recherche ;
 // NULL pour toutes les autres. Sans critère, une telle recherche ne répond à aucun bien (gestion/clients.mjs).
-const AJOUTS = [["delai_avant", "TEXT"], ["piscine", "TEXT"], ["chambres_max", "INTEGER"], ["origine", "TEXT"]];
+// recherches.civilite (lot 6 du panneau d'Alix) : « madame », « monsieur », ou NULL.
+const AJOUTS = [["delai_avant", "TEXT"], ["piscine", "TEXT"], ["chambres_max", "INTEGER"], ["origine", "TEXT"], ["civilite", "TEXT"]];
 // Les colonnes des envois ajoutées au lot 5 (Greg, 21.12.2026 : le suivi des biens envoyés), NULL pour un envoi d'avant :
 //   origine  qui l'a noté : « match » (Valider), « alix » (envoyé par Alix sur WhatsApp), « gestion » (saisi à la main)
 //   rappel   le jour de la relance (AAAA-MM-JJ, à 9 h à Genève) : choisi à la main, sinon quatre jours après l'envoi
@@ -50,7 +51,7 @@ const AJOUTS_ENVOIS = [["origine", "TEXT"], ["rappel", "TEXT"], ["note", "TEXT"]
 
 // Les colonnes, et d'où chacune se lit dans une recherche ({client, criteres, suivi, notes}).
 const COLONNES = [
-  ["nom", (r) => r.client.nom], ["prenom", (r) => r.client.prenom], ["telephone", (r) => r.client.telephone], ["email", (r) => r.client.email],
+  ["nom", (r) => r.client.nom], ["prenom", (r) => r.client.prenom], ["civilite", (r) => r.client.civilite ?? null], ["telephone", (r) => r.client.telephone], ["email", (r) => r.client.email],
   ["contact_direct", (r) => bool(r.client.direct)], ["apporteur", (r) => r.client.apporteur],
   ["vente_location", (r) => r.criteres.transaction], ["types", (r) => JSON.stringify(r.criteres.types)],
   ["communes", (r) => JSON.stringify(r.criteres.communes)], ["quartiers", (r) => JSON.stringify(r.criteres.quartiers)],
@@ -74,7 +75,9 @@ const liste = (v) => { try { const l = JSON.parse(v || "[]"); return Array.isArr
 export function depuisLigne(l, envois = []) {
   return {
     id: l.id, courtier: l.courtier, cree: l.cree, modifie: l.modifie, origine: l.origine ?? null,
-    client: { nom: l.nom, prenom: l.prenom, telephone: l.telephone, email: l.email, direct: lireBool(l.contact_direct), apporteur: l.apporteur },
+    client: { nom: l.nom, prenom: l.prenom, telephone: l.telephone, email: l.email, direct: lireBool(l.contact_direct), apporteur: l.apporteur,
+      // Absente si elle n'est pas posée : une fiche sans civilité se rend comme avant.
+      ...(l.civilite ? { civilite: l.civilite } : {}) },
     criteres: {
       transaction: l.vente_location, types: liste(l.types), communes: liste(l.communes), quartiers: liste(l.quartiers),
       surface: l.surface_min, terrain: l.terrain_min, chambres: l.chambres, chambresMax: l.chambres_max ?? null, sdb: l.sdb,

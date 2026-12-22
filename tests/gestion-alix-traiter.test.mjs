@@ -842,6 +842,17 @@ console.log("\nLa relance du matin");
   cas("…rendue par GET /alix/traces", parRoute.json?.traces?.[0]?.texte === `Relancé le ${jjmm(jour(0))}`, parRoute.corps);
 }
 
+// ── Lot 6 : l'accord de « Relancée ? » ──────────────────────────
+
+console.log("\nL'accord de la relance");
+for (const [civilite, mot] of [["madame", "Relancée"], ["monsieur", "Relancé"], [undefined, "Relancé"]]) {
+  const id = await rechercheDe({ nom: "Accord Essai", ...(civilite ? { civilite } : {}) }, { suivi: { relance: jour(0) } });
+  const l = ligneDe(await aTraiter(), `r-${id}`);
+  const oui = await geste(`r-${id}`, { geste: "oui" });
+  const t = (await appel("GET", `/api/gestion/alix/traces?cible=${id}`)).json?.traces?.[0]?.texte;
+  cas(`${civilite || "sans civilité"} : « ${mot} ? », puis « ${mot} le JJ.MM. »`, l?.question === `${mot} ?` && oui.status === 200 && t === `${mot} le ${jjmm(jour(0))}`, `${l?.question} ${oui.status} ${t}`);
+}
+
 // ── Lot 6 : les numéros lisibles ────────────────────────────────
 
 console.log("\nNuméros lisibles");
