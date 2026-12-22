@@ -126,11 +126,11 @@ async function baseTraites(env) {
   return db;
 }
 
-/** Les lignes traitées de ce compte : Map ligne → {geste, jusqua}. */
+/** Les lignes traitées de ce compte : Map ligne → {geste, jusqua, quand}. */
 async function traitees(env, compte) {
   const db = await baseTraites(env);
-  const { results } = await db.prepare("SELECT ligne, geste, jusqua FROM alix_traites WHERE compte = ?").bind(compte).all();
-  return new Map(results.map((l) => [l.ligne, { geste: l.geste, jusqua: l.jusqua ?? null }]));
+  const { results } = await db.prepare("SELECT ligne, geste, jusqua, quand FROM alix_traites WHERE compte = ?").bind(compte).all();
+  return new Map(results.map((l) => [l.ligne, { geste: l.geste, jusqua: l.jusqua ?? null, quand: l.quand }]));
 }
 
 /** Ferme une ligne (jusqua null) ou la reporte (jusqua en ms) ; purge au passage les vieilles lignes du compte. */
@@ -241,11 +241,12 @@ function contexte(request, env, session, appeler, { config, github }, cle) {
 }
 
 /** Une ligne d'alix_traites : fermée (null), ou reportée : elle reste, « rappel demain à 9 h » (reportee, a), jusqu'à
- *  l'heure dite, puis redevient une ligne ordinaire (maquette : « Plus tard » garde la ligne). */
-async function etat(ctx, id) {
+ *  l'heure dite, puis redevient une ligne ordinaire (maquette : « Plus tard » garde la ligne). `depuis` (ms) : l'instant
+ *  de la demande ; plus récente que le geste, elle rouvre une ligne fermée. */
+async function etat(ctx, id, depuis = 0) {
   const t = (await ctx.traitees()).get(id);
   if (!t) return { visible: true };
-  if (t.jusqua === null) return { visible: false };
+  if (t.jusqua === null) return { visible: depuis > t.quand };
   if (t.jusqua <= Date.now()) return { visible: true };
   // Reporté avant minuit et lu après : le rappel est le jour même.
   return { visible: true, reportee: true, a: heureGeneve(t.jusqua), jour: jourDe(t.jusqua) === jourGeneve(0) ? "aujourdhui" : "demain" };
@@ -336,7 +337,8 @@ async function appelsWhatsApp(ctx) {
     if (!numero || duSite.has(numero) || vus.has(numero)) continue;
     vus.add(numero);
     const id = `w-${await ctx.empreinte(numero)}`;
-    const e = await etat(ctx, id);
+    // Le même visiteur qui redemande un appel après le geste de Greg revient.
+    const e = await etat(ctx, id, ms(a.quand) || 0);
     if (!e.visible) continue;
     const client = recherches.find((x) => chiffres(x.client?.telephone) === numero)?.client;
     const nom = (client ? [client.prenom, client.nom].filter(Boolean).join(" ") : "") || borne(a.nom, 120) || numeroLisible(numero);

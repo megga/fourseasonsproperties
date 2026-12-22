@@ -3,7 +3,7 @@
 // dans R2, côté serveur. La session (15 minutes sans activité) et la déconnexion restent celles de l'ancienne gestion.
 const API = (() => {
   let sha = "";
-  const fin = () => { location.href = "/gestion/connexion"; throw new Error("Session expirée."); };
+  const fin = () => { location.href = "/gestion/connexion"; throw Object.assign(new Error("Session expirée."), { statut: 401 }); };
 
   // garder : la requête survit à la fermeture de l'onglet (keepalive), pour l'envoi d'une note.
   // lecture : une lecture qui porte un sha (la fiche, GET …/fiche) ne remplace pas celui des annonces : les biens de
