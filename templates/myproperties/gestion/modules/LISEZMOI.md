@@ -18,6 +18,8 @@ Dans l'application, `allume(nom)` (`app/socle.js`) dit si un module est allumé,
 
 `alix-panneau` a un second verrou : allumé, il ne s'ouvre qu'aux comptes administrateurs de la liste rangée dans R2 (`acces/alix-panneau-comptes.json` du seau `PHOTOS`, `{"comptes": ["<courtier>"]}`), relue à chaque requête, et à un courtier porté par un seul compte de `GESTION_COMPTES`. Pour tout autre compte, `gestion()` répond comme si le module était éteint : `index.html` sans la ligne de `app/alix.js`, `/donnees` et `gestion/client.json` sans le module, `app/alix.js` et `app/alix.css` introuvables, ses routes en 404 (`gestion/alix-panneau.mjs`). Une session d'Alix ou du jeton ne passe jamais.
 
+`envois` a le même verrou, avec sa propre liste (`acces/envois-comptes.json`, même forme, tout rôle, les requêtes d'Alix comprises, au nom du compte) : hors liste, le compte n'a ni l'onglet, ni ses fichiers, ni ses routes, et aucune relance ne se pose pour ses clients (`gestion/envois-comptes.mjs`).
+
 Les feuilles propres à un module (`app/notes.css`, `app/fiches.css`) restent chargées chez tous les clients pour l'instant (décision 11b.2).
 
 ## Un module ajouté plus tard
