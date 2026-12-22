@@ -77,9 +77,9 @@ export const MODULES = {
     liaisons: ["RECHERCHES"],
   },
   // Les envois (lot 5, Greg, 21.12.2026) : la vue des biens envoyés aux clients, la saisie à la main et la relance
-  // quatre jours après un envoi sans retour, jusqu'à WhatsApp par les rappels des notes (gestion/envois.mjs). Coupé chez
-  // Four Seasons (client.json) tant que le lot n'est pas fini : sans lui, pas de vue, pas de route, et un envoi ne pose
-  // aucun rappel.
+  // quatre jours après un envoi sans retour, jusqu'à WhatsApp par les rappels des notes (gestion/envois.mjs). Allumé,
+  // il ne s'ouvre qu'aux comptes de sa liste (gestion/envois-comptes.mjs) ; éteint ou fermé, pas de vue, pas de route, et
+  // un envoi ne pose aucun rappel.
   envois: {
     routes: [re("\\/clients\\/envois")],
     scripts: ["app/envois.js"],

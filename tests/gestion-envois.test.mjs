@@ -33,8 +33,11 @@ const env = {
   PHOTOS: fauxR2(), RECHERCHES: D1, SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40),
   ASSETS: { fetch: (r) => new Response(`CONTENU:${new URL(r.url).pathname}`) },
 };
-const AVEC = [...lireClient("fourseasons").modules, "envois"];
-const SANS = lireClient("fourseasons").modules;
+const AVEC = lireClient("fourseasons").modules;
+const SANS = AVEC.filter((m) => m !== "envois");
+// Le module n'est ouvert qu'aux comptes de sa liste (gestion/envois-comptes.mjs).
+const OUVERTS = [GREG, "lea-frossard"];
+await env.PHOTOS.put("acces/envois-comptes.json", JSON.stringify({ comptes: OUVERTS }));
 const cookieDe = async (c) => `mp_gestion=${await signer({ c, exp: Math.floor(Date.now() / 1000) + 600 }, "s".repeat(40))}`;
 const cookie = await cookieDe(GREG), cookieLea = await cookieDe("lea-frossard");
 const ALIX = { Authorization: `Bearer ${CLE}`, "X-Gestion-Compte": "gl@fourseasonsgroup.ch" };
@@ -65,7 +68,7 @@ const annonces = github.donnees().annonces.filter((a) => a.courtier === GREG && 
 const bien = annonces[0], autre = annonces[1];
 const compte = (sql, ...v) => D1.sqlite.prepare(sql).get(...v).n;
 const etatNote = (id) => D1.sqlite.prepare("SELECT * FROM notes WHERE id = ?").get(id);
-const config = (modules = AVEC) => ({ modules: new Set(modules) });
+const config = (modules = AVEC) => ({ modules: new Set(modules), comptesEnvois: new Set(modules.includes("envois") ? OUVERTS : []) });
 const { base: laBase } = await import(pathToFileURL(path.join(SITE, "gestion", "recherches-d1.mjs")));
 
 console.log("L'heure de la relance");
