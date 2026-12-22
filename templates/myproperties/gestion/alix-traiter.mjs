@@ -211,11 +211,11 @@ export function chiffres(numero) {
   return c.length >= 6 ? c : "";
 }
 /** Un numéro tel qu'il s'affiche (lot 6, décision 4) : les règles de telephone() (app/socle.js), inchangées. Suisse, France,
- *  Espagne et Émirats groupés (« +41 79 000 11 11 ») ; un autre pays reste « + » et ses chiffres ; "" sous 8 chiffres. Pour
+ *  Espagne et Émirats groupés (« +41 79 000 11 11 ») ; un autre pays, ou un numéro court, reste « + » et ses chiffres. Pour
  *  ce qui se lit seulement : les identifiants et les comparaisons gardent chiffres(). */
 export function numeroLisible(n) {
   const c = String(n ?? "").replace(/[^\d+]/g, ""), d = (c.startsWith("+") ? c.slice(1) : c.replace(/^00/, "")).replace(/\D/g, "");
-  if (d.length < 8) return "";
+  if (!d) return "";
   const m = /^41(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(d) || /^33(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(d) || /^34(\d{3})(\d{3})(\d{3})$/.exec(d) || /^971(\d{2})(\d{3})(\d{4})$/.exec(d);
   return m ? "+" + d.slice(0, d.length - m.slice(1).join("").length) + " " + m.slice(1).join(" ") : "+" + d;
 }

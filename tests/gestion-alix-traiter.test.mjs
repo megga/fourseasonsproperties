@@ -851,6 +851,9 @@ for (const [civilite, mot] of [["madame", "Relancée"], ["monsieur", "Relancé"]
   const oui = await geste(`r-${id}`, { geste: "oui" });
   const t = (await appel("GET", `/api/gestion/alix/traces?cible=${id}`)).json?.traces?.[0]?.texte;
   cas(`${civilite || "sans civilité"} : « ${mot} ? », puis « ${mot} le JJ.MM. »`, l?.question === `${mot} ?` && oui.status === 200 && t === `${mot} le ${jjmm(jour(0))}`, `${l?.question} ${oui.status} ${t}`);
+  const reste = () => db.sqlite.prepare("SELECT count(*) AS n FROM alix_traces WHERE cible = ?").get(id).n;
+  const [avant, efface] = [reste(), await appel("DELETE", `/api/gestion/clients/recherches/${id}`)];
+  cas("…le contact effacé, ses traces partent", avant === 1 && efface.status === 200 && reste() === 0, `${avant} ${efface.status} ${reste()}`);
 }
 
 // ── Lot 6 : les numéros lisibles ────────────────────────────────
@@ -858,7 +861,7 @@ for (const [civilite, mot] of [["madame", "Relancée"], ["monsieur", "Relancé"]
 console.log("\nNuméros lisibles");
 {
   const essais = [["+41790001111", "+41 79 000 11 11"], ["+33612345678", "+33 6 12 34 56 78"], ["+4930123456", "+4930123456"], ["41790001111", "+41 79 000 11 11"],
-    ["+34612345678", "+34 612 345 678"], ["+971501234567", "+971 50 123 4567"], ["123", ""]];
+    ["+34612345678", "+34 612 345 678"], ["+971501234567", "+971 50 123 4567"], ["4179001", "+4179001"], ["", ""]];
   const lus = essais.map(([n]) => numeroLisible(n));
   cas("numero_lisible : la forme de telephone() (app/socle.js), un pays inconnu en « + » et chiffres", JSON.stringify(lus) === JSON.stringify(essais.map(([, l]) => l)), JSON.stringify(lus));
 

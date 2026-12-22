@@ -77,6 +77,7 @@ import { TYPES_DOCUMENT } from "./annonces.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
 import { base, compter, creer, ecartees, compterEnvois, envoisDeLaRecherche, etatCorrespondances, lireEnvoi, lireUne, lister, marquerCorrespondances, noterEnvoi, noterRetour, reglerRappelEnvoi, remplacer, retirerEnvoi, supprimer } from "./recherches-d1.mjs";
 import { annulerRelances, rattraper, synchroniser } from "./envois.mjs";
+import { oublierTraces } from "./alix-traces.mjs";
 import { MAX_TEXTE, baseNotes, corbeille as corbeilleNote, creer as creerNote, detacher, ecrireFiche, nouvelId as nouvelIdNote } from "./notes-d1.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
@@ -684,6 +685,8 @@ async function routes(request, env, route, config, session, github, attendre = (
       // une note épinglée sans client ne dirait plus de qui elle parle.
       if (avecNotes) await baseNotes(env).then((dbn) => corbeilleNote(dbn, "f" + id, avant.courtier, true, new Date().toISOString()))
         .catch((e) => console.error("note de la fiche à la corbeille", id, e.message));
+      // Son Suivi (gestion/alix-traces.mjs) aussi ; module éteint, sa table ne se crée pas.
+      if (config.modules.has("alix-panneau")) await oublierTraces(env, id).catch((e) => console.error("traces effacées", id, e.message));
       return json({ supprimee: id, client: avant.client?.nom || "" });
     }
     return json({ erreur: "Introuvable." }, 404);

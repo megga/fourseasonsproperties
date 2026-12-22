@@ -460,7 +460,8 @@ try {
   await page.fill("#p-commission", "2,5");
   await page.click('[data-a="proprietaire-ok"]');
   await toast("Enregistré");
-  cas("la commission reçue s'enregistre et se lit sur la fiche", (await page.textContent(".fiche-proprio")).includes("2,5 %"));
+  // Le « Enregistré » du titre peut encore être affiché : c'est la valeur sur la fiche qu'on attend.
+  cas("la commission reçue s'enregistre et se lit sur la fiche", await page.waitForFunction(() => document.querySelector(".fiche-proprio")?.textContent.includes("2,5 %"), null, { timeout: 8000 }).then(() => true, () => false));
   {
     // V2.5.0 (Greg, 10.12.2026) : « PDF ↓ » en tête de fiche, quatre fiches (FR, EN, avec coordonnées ou anonyme).
     console.log("PDF ↓");
@@ -3233,9 +3234,11 @@ try {
       cas(`${taille} : sans texte, « Envoyer » reste éteint`, await page6.locator(".ax-envoyer").isDisabled());
       const dep = depots6.liste.at(-1);
       cas(`${taille} : le nom part dans l'en-tête X-Nom-Fichier, jamais dans l'adresse`, !!dep && !dep.url.includes("?") && dep.nom === encodeURIComponent("mandat-essai.pdf"), JSON.stringify(dep));
+      // La même réponse est déjà dans le fil au second format : on attend une bulle de plus.
+      const dejaLu = await combien("J’ai lu « mandat-essai.pdf ». Il parle d’un mandat d’essai.");
       await page6.fill("#ax-champ", "Que dit ce document ?");
       await page6.keyboard.press("Enter");
-      const lu = await bulleAlix("J’ai lu « mandat-essai.pdf ». Il parle d’un mandat d’essai.");
+      const lu = await bulleAlix("J’ai lu « mandat-essai.pdf ». Il parle d’un mandat d’essai.", 8000, dejaLu);
       const recu = piecesAlix.recus.at(-1);
       cas(`${taille} : envoyé avec sa pièce, la réponse dit son contenu`, lu && recu?.pieces?.length === 1 && recu.pieces[0].nom === "mandat-essai.pdf");
       cas(`${taille} : la pièce sous la bulle de Greg (nom, « PDF »), plus de puce`, await page6.evaluate(() => {
@@ -3749,7 +3752,7 @@ try {
     Object.assign(rechercheAlix, { actif: true, fil: [
       { id: "s1", de: "greg", texte: "Des biens à Cologny ?", quand: hier + 120 },
       { id: "s2", de: "alix", texte: "Deux villas à COLOGNY, une à Vandœuvres.", quand: hier + 180 },
-      { id: "s3", de: "alix", texte: "Voici la fiche.", quand: hier + 240 },
+      { id: "s3", de: "alix", texte: "Voici la fiche de l’appartement.", quand: hier + 240 },
     ] });
     // La carte de « s3 », rangée comme la gestion la range : le bien d'essai, à Cologny.
     const { rangerCartes } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-cartes.mjs")));
@@ -3822,6 +3825,9 @@ try {
       await page8.waitForTimeout(150);
       cas(`${taille} : loupe_accents : « vandoeuvres » trouve « Vandœuvres »`, JSON.stringify(await visibles8()) === JSON.stringify(["Deux villas à COLOGNY, une à Vandœuvres."])
         && (await page8.locator(".ax-bulle mark.ax-trouve").allTextContents()).join() === "Vandœuvres" && sansNbsp(await statut8()) === "1 message");
+      await page8.fill("#ax-fil-q", "l'appartement");
+      await page8.waitForTimeout(150);
+      cas(`${taille} : loupe_apostrophe : l'apostrophe droite trouve « l’appartement »`, JSON.stringify(await visibles8()) === JSON.stringify(["Voici la fiche de l’appartement."]));
       // loupe_aucun
       await page8.fill("#ax-fil-q", "zzz");
       await page8.waitForTimeout(150);
@@ -3943,6 +3949,89 @@ try {
     await page8.waitForTimeout(1500);
     cas("coupe_en_route : le message déjà parti dit « Pas de réponse » et ne repart pas", recus() === avant5 + 1
       && (await bulleGreg("Coupé en route essai").locator(".ax-echec").textContent()) === "Pas de réponse" && await bulleGreg("Coupé en route essai").locator("button").count() === 0);
+    // La relecture du 22.12.2026. Un message attend encore pendant que la réponse au premier s'écrit mot à mot.
+    const reponseCourte = conversationAlix.reponse;
+    conversationAlix.reponse = Array.from({ length: 45 }, (_, i) => "mot" + i).join(" ");
+    const enTrainDEcrire = () => vrai8(page8.waitForFunction(() => document.querySelector(".ax-fil-in[aria-busy]") && !document.querySelector(".ax-ecrit"), null, { timeout: 8000 }));
+    const auCalme = () => vrai8(page8.waitForFunction(() => !document.querySelector(".ax-fil-in[aria-busy], .ax-ecrit, .ax-echoue"), null, { timeout: 40000 }));
+    const deuxHorsLigne = async (a, b) => {
+      await ctx8.setOffline(true);
+      for (const t of [a, b]) { await page8.fill("#ax-champ", t); await page8.keyboard.press("Enter"); }
+      await ctx8.setOffline(false);
+      return enTrainDEcrire();
+    };
+    const textesDepuis = (n) => conversationAlix.recus.slice(n).map((x) => x.texte).join();
+    let depuis = recus();
+    await deuxHorsLigne("Flux A essai", "Flux B essai");
+    await bulleGreg("Flux B essai").locator("button", { hasText: "Réessayer" }).click();
+    await auCalme();
+    await page8.waitForTimeout(500);
+    cas("reessayer_pendant_la_reponse : chacun part une seule fois", textesDepuis(depuis) === "Flux A essai,Flux B essai", textesDepuis(depuis));
+    depuis = recus();
+    await deuxHorsLigne("Flux D essai", "Flux E essai");
+    await page8.fill("#ax-champ", "Flux F essai");
+    await page8.keyboard.press("Enter");
+    const calme = await auCalme();
+    await page8.waitForTimeout(500);
+    cas("ecrire_pendant_la_reponse : un tour à la fois, le message en attente part ensuite", calme && textesDepuis(depuis) === "Flux D essai,Flux F essai,Flux E essai", textesDepuis(depuis));
+    conversationAlix.reponse = reponseCourte;
+    // Alix finit de répondre pendant une recherche : le curseur y reste.
+    await page8.fill("#ax-champ", "Curseur essai");
+    await page8.keyboard.press("Enter");
+    await page8.click("#ax-loupe");
+    await page8.keyboard.type("cur");
+    await auCalme();
+    await page8.waitForTimeout(300);
+    await page8.keyboard.type("seur");
+    cas("loupe_garde_le_curseur : la réponse finie, la frappe reste dans la recherche", await page8.inputValue("#ax-fil-q") === "curseur" && await page8.inputValue("#ax-champ") === "");
+    await page8.keyboard.press("Escape");
+    // « Lequel ? » en réponse au premier de deux messages repartis : le bien choisi va avec le premier.
+    const deuxBiens = donnees().annonces.filter((a) => a.localite === "Marbella" && !a.archivee).slice(0, 2).map((a) => a.slug);
+    Object.assign(listeAlix, { actif: true, fil: [], lequel: deuxBiens });
+    await ctx8.setOffline(true);
+    for (const t of ["Envoie la fiche de la maison", "Autre demande essai"]) { await page8.fill("#ax-champ", t); await page8.keyboard.press("Enter"); }
+    await ctx8.setOffline(false);
+    await vrai8(page8.locator(".ax-msg.alix .ax-bulle", { hasText: /^Bien\.$/ }).last().waitFor({ timeout: 10000 }));
+    await auCalme();
+    await page8.locator("[data-ax-choix]").first().click();
+    await page8.waitForTimeout(800);
+    cas("lequel_du_bon_message : le bien choisi repart avec le message qui a posé la question", conversationAlix.recus.at(-1)?.texte === "Envoie la fiche de la maison"
+      && conversationAlix.recus.at(-1)?.bien === deuxBiens[0], JSON.stringify(conversationAlix.recus.at(-1)));
+    await auCalme();
+    Object.assign(listeAlix, { actif: false, fil: [] });
+    // Le fil relu : le message pas envoyé reste à sa fin, avec sa marque, puis repart au retour sur la page.
+    const rouvrir8 = async () => { await bouton8.click(); await page8.waitForTimeout(400); await bouton8.click(); await page8.waitForTimeout(900); };
+    const marque = (t) => bulleGreg(t).evaluateAll((l) => l.map((e) => e.classList.contains("ax-echoue") && e.querySelector("button")?.textContent === "Réessayer" && e.offsetParent !== null).join());
+    depuis = recus();
+    await page8.evaluate(() => Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false }));
+    await page8.fill("#ax-champ", "Relu essai");
+    await page8.keyboard.press("Enter");
+    await rouvrir8();
+    const relu8 = [await marque("Relu essai"), recus() - depuis];
+    await page8.evaluate(() => { delete navigator.onLine; document.dispatchEvent(new Event("visibilitychange")); });
+    await auCalme();
+    await page8.waitForTimeout(300);
+    cas("pas_envoye_apres_relecture : la bulle et « Réessayer » restent, un seul envoi au retour", relu8.join() === "true,0" && textesDepuis(depuis) === "Relu essai", `${relu8} ${textesDepuis(depuis)}`);
+    // Le fil jamais lu : même chose.
+    await page8.reload();
+    await page8.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await bouton8.waitFor({ timeout: 5000 });
+    await page8.waitForTimeout(500);
+    await ctx8.setOffline(true);
+    if (await bouton8.getAttribute("aria-expanded") !== "true") await bouton8.click();
+    await page8.locator(".ax-fil-vide", { hasText: "Pas de réponse" }).waitFor({ timeout: 5000 });
+    depuis = recus();
+    await page8.fill("#ax-champ", "Jamais lu essai");
+    await page8.keyboard.press("Enter");
+    await rouvrir8();
+    const jamais = [await marque("Jamais lu essai"), recus() - depuis];
+    await ctx8.setOffline(false);
+    await page8.waitForTimeout(300);
+    await auCalme();
+    cas("pas_envoye_fil_jamais_lu : la bulle et « Réessayer » restent, un seul envoi au retour", jamais.join() === "true,0" && textesDepuis(depuis) === "Jamais lu essai", `${jamais} ${textesDepuis(depuis)}`);
+    const numeros = await page8.evaluate(() => ["079 000 11 11", "+41 (0)79 000 11 11", "0041790001111", "+41790001111 / +41790002222", "+41790001111 +41790002222", ""].map(telephoneLu));
+    cas("numero_partenaire_national : sans indicatif ou à plusieurs, tel qu'il est écrit", JSON.stringify(numeros) === JSON.stringify(["079 000 11 11", "+41 79 000 11 11", "+41 79 000 11 11",
+      "+41790001111 / +41790002222", "+41790001111 +41790002222", ""]), JSON.stringify(numeros));
     cas("lot 6 : sans erreur dans la console", !erreurs8.length || (console.log(erreurs8.join("\n")), false));
 
     // Tâche 3 : la fiche d'un partenaire, numéro rangé en chiffres : lisible pour un compte de la liste, tel quel sinon.

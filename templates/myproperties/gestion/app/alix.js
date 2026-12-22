@@ -224,7 +224,7 @@
     lireTaches();
     // La relecture du fil (lot 5) : une première tout de suite, qui pose ce qui est déjà là, puis toutes les 30 s tant que
     // le panneau est ouvert et la page visible ; revenir sur la page relit une fois, panneau ouvert ou fermé.
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") relire(); else clearTimeout(tRelecture); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { relire(); repartir(); } else clearTimeout(tRelecture); });
     relire();
   }
 
@@ -596,7 +596,7 @@
   // Un toucher sous « Lequel ? » : le message de Greg d'avant repart, avec le bien choisi.
   function choisirBien(m, slug) {
     if (!m || !estLequel(m) || m.id == null || E.choisis.has(String(m.id)) || repondue(m) || E.attente || E.arret || dicteeOccupee()) return;
-    const i = E.messages.indexOf(m), greg = E.messages.slice(0, i).findLast((x) => x.de === "greg" && x.texte.trim());
+    const i = E.messages.indexOf(m), greg = m.demande || E.messages.slice(0, i).findLast((x) => x.de === "greg" && x.texte.trim());
     const bien = bienPuce(slug);
     if (!greg || !bien) return;
     E.choisis.set(String(m.id), slug);
@@ -779,15 +779,21 @@
     E.genFil++;
     const lecture = E.lecture = API.conversationAlix().then((r) => {
       if (E.lecture !== lecture || E.attente || E.flux) return;
-      E.messages = rattacherPuces(rattacherDepots(Array.isArray(r.messages) ? r.messages.map(lu) : []));
+      const restent = messagesEnAttente();
+      E.messages = rattacherPuces(rattacherDepots(Array.isArray(r.messages) ? r.messages.map(lu) : [])).concat(restent);
       connaitre(E.messages);
       E.suite = r.suite ?? null;
       E.lu = true;
       dessinerFil();
+      remarquerEnAttente(restent);
       auBas();
       remplir();
+      repartir();
     }).catch(() => {
       if (E.lecture !== lecture || E.lu) return;
+      // Le fil n'a jamais été lu : les messages pas envoyés restent visibles, avec leur marque.
+      const restent = messagesEnAttente();
+      if (restent.length) { E.messages = restent; dessinerFil(); remarquerEnAttente(restent); return; }
       viderFil();
       const p = document.createElement("p"); p.className = "ax-fil-vide"; p.textContent = T.sansReponse; D.log.appendChild(p);
     }).finally(() => { if (E.lecture === lecture) E.lecture = null; D.log.removeAttribute("aria-busy"); });
@@ -827,6 +833,7 @@
       retirerVide();
       D.log.insertBefore(f, D.log.firstChild);
       if (plus.some(aDesGestes)) majGestes();
+      if (E.cherche !== null) filtrerFil();
     }).catch(() => {}).finally(() => { E.ancien = false; setTimeout(remplir, 0); });
   }
 
@@ -854,8 +861,9 @@
   }
 
   // ─── La recherche dans le fil (lot 6, décisions 1 et 2) ──────────
-  // Sans accents ni casse : « vandoeuvres » trouve « Vandœuvres » (maquette, plat).
-  const plat = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae");
+  // Sans accents ni casse : « vandoeuvres » trouve « Vandœuvres » (maquette, plat). L'apostrophe droite vaut la courbe, une
+  // espace vaut l'insécable.
+  const plat = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[’‘]/g, "'").replace(/[\u00a0\u202f]/g, " ");
   // Un texte en morceaux, ceux qui contiennent le mot marqués ; plat lettre à lettre garde la place de chaque lettre (maquette,
   // decouper).
   function decouper(t, q) {
@@ -865,7 +873,7 @@
     const out = [];
     let de = 0, j = p.indexOf(q);
     while (j >= 0) {
-      const a = pos[j], z = pos[j + q.length - 1] + 1;
+      const a = Math.max(pos[j], de), z = pos[j + q.length - 1] + 1; // « æ » compte deux lettres, jamais écrit deux fois
       if (a > de) out.push({ t: t.slice(de, a) });
       if (z > a) out.push({ t: t.slice(a, z), trouve: true });
       de = Math.max(de, z);
@@ -974,6 +982,7 @@
     majLoupe(false);
     D.panneau.classList.remove("ax-en-cherche");
     filtrerFil();
+    if (E.ouvert) remplir();
     // Le fil revient entier sans être relu par le lecteur d'écran : il ne s'annonce de nouveau qu'ensuite.
     clearTimeout(tLive);
     tLive = setTimeout(() => { if (E.cherche === null) D.log.setAttribute("aria-live", "polite"); }, 100);
@@ -1582,7 +1591,7 @@
     // restent au-dessus du champ (le dépôt demande le réseau).
     if (navigator.onLine === false) {
       if (reprise) return;
-      finirFlux();
+      finirFlux(true);
       fermerMenuPlus(false);
       const el = ajouterMessage({ de: "greg", texte, quand: Date.now(), bien });
       if (!choix) D.champ.value = "";
@@ -1591,8 +1600,9 @@
       auBas();
       return;
     }
-    // Une réponse encore en train de s'écrire s'achève d'un coup.
-    finirFlux();
+    // Une réponse encore en train de s'écrire s'achève d'un coup, sans faire repartir un message en attente : ce tour-ci
+    // part, les autres suivront à sa fin.
+    finirFlux(true);
     fermerMenuPlus(false);
     let jointes = [];
     if (!choix) { erreurDepot(""); jointes = E.jointes.splice(0); dessinerJointes(); }
@@ -1628,10 +1638,11 @@
       if (E.encours !== tour) return;
       if (r && r.en_cours === true && typeof r.tour === "string") { tour.id = r.tour; relireTour(tour); return; }
       finirTour(tour, r);
-    }).catch(() => {
+    }).catch((e) => {
       // Le réseau tombé pendant l'attente compris : Alix a pu recevoir le message et agir, il ne repart jamais seul.
       if (tour.arrete) { finArret(tour); return; }
-      if (E.encours === tour) echecTour(tour);
+      // Sans aucune réponse du serveur, le réseau n'est pas vraiment là : les suivants restent « Pas envoyé ».
+      if (E.encours === tour) echecTour(tour, !(e && e.statut));
     });
   }
 
@@ -1640,6 +1651,20 @@
   function pasEnvoye(m) {
     E.enAttente.push(m);
     E.enAttente.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    marquerPasEnvoye(m);
+    annoncer(T.pasEnvoye);
+  }
+  // Le fil relu ou redessiné ne connaît pas ces messages : ils se reposent à sa fin, dans leur ordre, avec leur marque.
+  function messagesEnAttente() {
+    const l = E.messages.filter((m) => m.el && E.enAttente.some((x) => x.el === m.el));
+    for (const m of l) m.ancien = m.el;
+    return l;
+  }
+  function remarquerEnAttente(restent) {
+    for (const x of E.enAttente) { const m = restent.find((y) => y.ancien === x.el); if (m) { x.el = m.el; marquerPasEnvoye(x); } }
+    for (const m of restent) delete m.ancien;
+  }
+  function marquerPasEnvoye(m) {
     m.el.classList.add("ax-echoue");
     const l = m.el.querySelector(".ax-meta-l");
     if (l) {
@@ -1654,7 +1679,6 @@
       b.textContent = T.reessayer;
       l.append(s, b);
     }
-    annoncer(T.pasEnvoye);
   }
   function retirerMarque(m) {
     const avait = m.el.contains(document.activeElement);
@@ -1707,19 +1731,20 @@
     E.encours = null;
     E.attente = false;
     majEnvoi();
-    afficherFini(r, compose);
+    afficherFini(r, compose, tour.mien);
     repartir();
   }
   // La réponse finie d'un tour, au bout du fil ; `compose` : la carte de la fiche qui se composait, remplacée.
-  function afficherFini(r, compose) {
+  // `mien` : la bulle du message auquel elle répond.
+  function afficherFini(r, compose, mien) {
     const reponse = r && typeof r.reponse === "string" ? r.reponse.trim() : "";
     if (!reponse) return;
     // Les textes gardés par les outils (un mot de passe) : des messages d'Alix sous sa réponse, rangés nulle part.
     const messages = (Array.isArray(r.messages) ? r.messages : []).filter((t) => typeof t === "string" && t.trim());
     recevoir({ id: r.id, texte: reponse, quand: r.quand ?? Date.now(), cartes: r.cartes, actions: r.actions, liste: r.liste, voir: r.voir,
-      pieces: piecesLues(r.pieces).filter((p) => p.origine !== "depot") }, { remplace: compose || null, messages });
+      pieces: piecesLues(r.pieces).filter((p) => p.origine !== "depot") }, { remplace: compose || null, messages, demande: mien ? messageDe(mien) : null });
   }
-  function echecTour(tour) {
+  function echecTour(tour, sansReseau) {
     clearTimeout(tour.t);
     retirerPoints();
     retirerCompose();
@@ -1730,7 +1755,7 @@
     if (l) { const s = document.createElement("span"); s.className = "ax-echec"; s.textContent = T.sansReponse; l.appendChild(s); }
     annoncer(T.sansReponse);
     rendreFocus();
-    repartir();
+    if (!sansReseau) repartir();
   }
   // « Arrêter » : la carte en cours part, l'attente cesse ; le socle annule le tour (avant le 202, dès qu'il le donne).
   // Jusqu'à sa réponse, le bouton reste « Arrêter », éteint. {arrete: false} : le tour avait déjà fini ; il est relu une
@@ -1767,6 +1792,8 @@
   function rendreFocus() {
     if (!E.ouvert || AU_DOIGT.matches) return;
     const a = document.activeElement;
+    // La recherche ouverte garde le curseur : la suite de la frappe partirait sinon à Alix.
+    if (E.cherche !== null) { if (D.q && (!a || a === document.body)) D.q.focus({ preventScroll: true }); return; }
     if (!a || a === document.body || D.panneau.contains(a)) D.champ.focus({ preventScroll: true });
   }
 
@@ -1784,6 +1811,8 @@
     const apres = () => { for (const t of plus.messages || []) ajouterMessage({ de: "alix", texte: t, quand: m.quand }); if ((plus.messages || []).length) auBas(); };
     // Une action nouvelle retire « Annuler » et le prix barré des réponses d'avant sur le même bien.
     const msg = E.messages[E.messages.length - 1];
+    // Deux messages repartis à la suite : la question d'Alix garde celui qui l'a posée (choisirBien).
+    if (msg && plus.demande) msg.demande = plus.demande;
     if (msg && msg.actions && msg.actions.length) majGestes();
     const gestes = () => { if (msg && msg.actions) apresGeste(msg.actions.map((a) => a.bien)); };
     if (!E.ouvert) { E.nonLu = true; majBouton(); }
@@ -1823,7 +1852,7 @@
       while (i < morceaux.length && /^\s+$/.test(morceaux[i])) bulle.appendChild(document.createTextNode(morceaux[i++]));
       return mot;
     };
-    const fin = () => {
+    const fin = (sansSuite) => {
       clearTimeout(flux.t);
       if (E.flux !== flux) return;
       E.flux = null;
@@ -1838,18 +1867,18 @@
       apres();
       rendreFocus();
       gestes();
-      repartir();
+      if (!sansSuite) repartir();
     };
     flux.finir = fin;
     const suite = () => {
       const mot = poser();
-      if (i >= morceaux.length) { flux.t = setTimeout(fin, 160); return; }
+      if (i >= morceaux.length) { flux.t = setTimeout(() => fin(false), 160); return; }
       const pause = /[.!?:…]$/.test(mot) ? 220 : /[,;]$/.test(mot) ? 110 : 0;
       flux.t = setTimeout(suite, 110 + Math.random() * 60 + pause);
     };
     suite();
   }
-  function finirFlux() { if (E.flux && E.flux.finir) E.flux.finir(); }
+  function finirFlux(sansSuite) { if (E.flux && E.flux.finir) E.flux.finir(sansSuite === true); }
 
   // ─── La dictée (app/dictee.js), comme dans Notes ─────────────────
   let moteur = null, avantDictee = "";

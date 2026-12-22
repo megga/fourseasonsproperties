@@ -296,6 +296,12 @@ const telephone = (t) => {
   const m = /^41(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(n) || /^33(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(n) || /^34(\d{3})(\d{3})(\d{3})$/.exec(n) || /^971(\d{2})(\d{3})(\d{4})$/.exec(n);
   return m ? "+" + n.slice(0, n.length - m.slice(1).join("").length) + " " + m.slice(1).join(" ") : "+" + n;
 };
+// Un téléphone écrit à la main, tel qu'il se lit : remis en forme avec son indicatif (+ ou 00) seulement ; un numéro
+// national, ou plusieurs dans le champ, reste tel quel.
+const telephoneLu = (t) => {
+  const brut = String(t || "").trim(), n = brut.replace(/\(0\)/g, "");
+  return (/^(\+|00)/.test(n) && n.replace(/\D/g, "").replace(/^00/, "").length <= 15 && !/[a-z/;,]/i.test(n) && telephone(n)) || brut;
+};
 // Les indicatifs : la Suisse et ses pays frontaliers en haut, puis les pays de Greg et de ses clients.
 const INDICATIFS = [["41", "Suisse"], ["33", "France"], ["39", "Italie"], ["49", "Allemagne"], ["43", "Autriche"], ["423", "Liechtenstein"],
   ["34", "Espagne"], ["971", "Émirats arabes unis"], ["44", "Royaume-Uni"], ["32", "Belgique"], ["352", "Luxembourg"], ["377", "Monaco"], ["31", "Pays-Bas"],
