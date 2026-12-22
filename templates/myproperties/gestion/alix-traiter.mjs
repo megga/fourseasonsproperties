@@ -699,18 +699,20 @@ async function faireEnvoi(ctx, ligne, geste) {
   if (etat === "plafond") return { phrase: "Plafond du jour atteint. Rien n’est parti.", plus: { etat, inscrit: null } };
   if (etat !== "envoye") return { erreur: json({ erreur: PAS_FAIT }, 409) };
   const slug = typeof j.slug === "string" && /^[a-z0-9-]{1,120}$/.test(j.slug) ? j.slug : ligne.slug;
-  const inscrit = slug ? await inscrireEnvoi(ctx, j.numero || ligne.personne?.telephone, slug) : null;
+  const inscrit = slug ? await inscrireEnvoi(ctx, j.numero || ligne.personne?.telephone, slug, j.recherche) : null;
   const phrase = ligne.document ? `J’ai envoyé la fiche à ${qui} sur WhatsApp.` : `J’ai envoyé le message à ${qui} sur WhatsApp.`;
   return { phrase, plus: { etat, inscrit } };
 }
 
-/** Le bien envoyé, inscrit dans la seule recherche visible dont le client a ce numéro (inscrire_envoi du socle) : vrai si
- *  inscrit, null si aucune ou plusieurs recherches ont ce numéro, faux sur une panne. Ne lève pas. */
-async function inscrireEnvoi(ctx, numero, slug) {
+/** Le bien envoyé, inscrit dans la recherche que le socle nomme (`visee`), sinon dans la seule de ses recherches dont le
+ *  client a ce numéro (inscrire_envoi du socle). Celles de ce courtier seulement, même pour un admin, qui voit aussi
+ *  celles des autres. Vrai si inscrit, null si la recherche nommée n'est pas (ou plus) la sienne, ou si
+ *  aucune ou plusieurs recherches ont ce numéro, faux sur une panne. Ne lève pas. */
+async function inscrireEnvoi(ctx, numero, slug, visee) {
   try {
     const voulu = chiffres(numero);
-    if (!voulu) return null;
-    const siennes = (await ctx.recherches()).filter((r) => chiffres(r.client?.telephone) === voulu);
+    if (!visee && !voulu) return null;
+    const siennes = (await ctx.recherches()).filter((r) => r.courtier === ctx.session.courtier && (visee ? r.id === visee : chiffres(r.client?.telephone) === voulu));
     if (siennes.length !== 1) return null;
     const r = await versClients(ctx, "POST", `/clients/recherches/${siennes[0].id}/envois`, { slug, date: jourGeneve(0) });
     if (!r.ok) throw new Error(`inscription : ${r.status}`);

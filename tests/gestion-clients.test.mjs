@@ -281,6 +281,10 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
   // Match et les biens d'une recherche : pas une chambre de moins (Greg, 18.12.2026) ; la vitrine en tolère toujours une.
   const ch = detailNombre(cible, "Chambres");
   cas("les chambres demandées passent, une de moins non", biensPour(z, c({ chambres: ch })).length === 1 && biensPour(z, c({ chambres: ch + 1 })).length === 0);
+  // La fourchette (Greg, 21.12.2026 : « 5/6 ») : ni moins que le minimum, ni plus que le maximum.
+  cas("dans la fourchette de chambres, oui", biensPour(z, c({ chambres: ch - 1, chambresMax: ch })).length === 1 && biensPour(z, c({ chambres: ch, chambresMax: ch + 1 })).length === 1);
+  cas("au-dessus du maximum, non", biensPour(z, c({ chambres: ch - 2, chambresMax: ch - 1 })).length === 0 && biensPour(z, c({ chambresMax: ch - 1 })).length === 0);
+  cas("un maximum sous le minimum est refusé", criteresDe({ chambres: 6, chambresMax: 5 }).erreurs.length === 1 && criteresDe({ chambres: 5, chambresMax: 60 }).erreurs.length === 1);
   cas("la vitrine garde sa marge d'une chambre", ecartBien(cible, { chambres: ch + 1 }) != null && ecartBien(cible, { chambres: ch + 2 }) == null);
   cas("location ne trouve pas une vente", biensPour(z, c({ transaction: "location" })).length === 0);
   cas("les masqués n'en sont jamais", biensPour({ annonces: [], masquees: [cible] }, c({})).length === 0);
@@ -312,6 +316,8 @@ cas("sans R2 : 503, rien d'écrit ailleurs", (await appel("/api/gestion/clients"
       ["marbella-villa-martina", "marbella-the-ridge", "marbella-villa-olie", "perroy-propriete-vue-panoramique"].every((s) => !ecartees.has(s))
       && ["marbella-casa-tulu", "cologny-villas-serenity-face-au-lac"].every((s) => ecartees.has(s)));
   }
+  cas("chalet : un type de bien de la famille des maisons, qu'une recherche de chalet ou de villa trouve (Greg, 21.12.2026)",
+    un(bien({ categorie: "Chalet" }), { types: ["chalet"] }) && un(bien({ categorie: "Chalet" }), { types: ["villa"] }) && !un(bien({ categorie: "Chalet" }), { types: ["appartement"] }));
   cas("immeuble : sa propre famille", un(bien({ categorie: "Immeuble" }), { types: ["immeuble"] }) && !un(bien(), { types: ["immeuble"] }));
 }
 
@@ -345,6 +351,49 @@ cas("se déconnecter (posté) efface le stockage du navigateur, pas les cookies"
 const inactif = await worker.fetch(new Request(ORIGINE + "/gestion/deconnexion", { headers: { Cookie: cookie } }), env());
 cas("la fin pour inactivité (GET) garde les brouillons", inactif.status === 303 && !inactif.headers.get("Clear-Site-Data"));
 cas("Alix n'a pas de cookie : aucune session prolongée", !(await worker.fetch(new Request(ORIGINE + "/api/gestion/clients", { headers: alix() }), env())).headers.get("Set-Cookie"));
+
+// Une recherche saisie dans la gestion est signalée à Alix (socle, /site/<client>/recherche) ; les siennes ne le sont pas.
+console.log("Le signal d'une recherche nouvelle à Alix");
+{
+  const SOCLE = { SOCLE_URL: "https://porte.socle.test", SOCLE_SITE_CLE: "c".repeat(40) };
+  const vrai = globalThis.fetch, erreur = console.error;
+  const vers = [];
+  let reponse = async () => new Response("{}", { status: 202 });
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
+    vers.push({ url: String(url), init, corps: JSON.parse(init.body) });
+    return reponse();
+  };
+  console.error = () => {};
+  const apres = [];
+  const ctx = { waitUntil: (p) => apres.push(p) };
+  const creerRecherche = async (entetes, nom) => {
+    const r = await worker.fetch(new Request(ORIGINE + "/api/gestion/clients/recherches", {
+      method: "POST", headers: { "Content-Type": "application/json", ...entetes },
+      body: JSON.stringify({ client: { nom }, criteres: { transaction: "vente" } }),
+    }), env(SOCLE), ctx);
+    await Promise.all(apres.splice(0));
+    return { status: r.status, corps: await r.json().catch(() => null) };
+  };
+  try {
+    const gestion = await creerRecherche({ Cookie: cookie, Origin: ORIGINE }, "Signal Gestion");
+    const v = vers[0];
+    cas("une recherche créée dans la gestion est signalée après la réponse : POST /site/<client>/recherche {recherche}, la clé du site, sans redirection",
+      gestion.status === 201 && vers.length === 1 && v.url === "https://porte.socle.test/site/four-seasons-properties/recherche"
+      && JSON.stringify(v.corps) === JSON.stringify({ recherche: gestion.corps.recherche.id })
+      && v.init.headers.authorization === `Bearer ${"c".repeat(40)}` && v.init.redirect === "manual");
+    vers.splice(0);
+    const parAlix = await creerRecherche(alix(), "Signal Alix");
+    cas("une recherche créée par Alix n'est pas signalée", parAlix.status === 201 && !vers.length);
+    reponse = async () => { throw new Error("socle en panne"); };
+    const panne = await creerRecherche({ Cookie: cookie, Origin: ORIGINE }, "Signal Panne");
+    cas("un socle en panne ne fait pas échouer la création", panne.status === 201);
+    for (const r of [gestion, parAlix, panne]) if (r.corps?.recherche?.id) await worker.fetch(new Request(ORIGINE + `/api/gestion/clients/recherches/${r.corps.recherche.id}`, { method: "DELETE", headers: { Cookie: cookie, Origin: ORIGINE } }), env());
+  } finally {
+    globalThis.fetch = vrai;
+    console.error = erreur;
+  }
+}
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

@@ -30,6 +30,8 @@ const TEXTES = {
     ibi: "Impôt foncier (IBI)", ordures: "Taxe des ordures", copro: "Charges de copropriété",
     photos_de: "Photos de {t}", bref: "En bref", carte_de: "Carte du quartier de {l}",
     meuble: "Ameublement", promoteur: "Promoteur", livraison: "Livraison", annee: "Construction",
+    renovation: "Rénovation", chauffage: "Chauffage", energie: "Énergie", utile: "m² utiles", terrasse: "m² terrasse",
+    ascenseur: "Ascenseur", appartement: "Appartement indépendant", dependance: "Dépendance",
     ref: "Réf.",
   },
   en: {
@@ -42,10 +44,12 @@ const TEXTES = {
     ibi: "Property tax (IBI)", ordures: "Garbage tax", copro: "Community fees",
     photos_de: "Photos of {t}", bref: "At a glance", carte_de: "Map of {l}",
     meuble: "Furnishing", promoteur: "Developer", livraison: "Handover", annee: "Built",
+    renovation: "Renovated", chauffage: "Heating", energie: "Energy", utile: "m² usable", terrasse: "m² terrace",
+    ascenseur: "Lift", appartement: "Self-contained apartment", dependance: "Outbuilding",
     ref: "Ref.",
   },
 };
-const CATEGORIES_EN = { Appartement: "Apartment", "Maison de ville": "Townhouse", Terrain: "Plot", Maison: "House", Immeuble: "Building" };
+const CATEGORIES_EN = { Appartement: "Apartment", "Maison de ville": "Townhouse", Terrain: "Plot", Maison: "House", Chalet: "Chalet", Immeuble: "Building" };
 const POINTS_EN = { nord: "north", sud: "south", est: "east", ouest: "west" };
 
 // La valeur d'une clé propre de l'objet, comme dict.get de Python : jamais celle du prototype
@@ -69,6 +73,14 @@ const ICONES_PY = {
   promoteur: '<path d="M4 21V7l6-3v17M10 21V9l10 3v9M3 21h18M7 10v.01M7 14v.01M14 15v.01M17 15v.01"/>',
   livraison: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4m6-4v4"/>',
   annee: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4m6-4v4"/>',
+  renovation: '<path d="M14.5 4.5a4 4 0 00-4.9 5.2L4 15.3 6.7 18l5.6-5.6a4 4 0 005.2-4.9l-2.4 2.4-2.2-.6-.6-2.2z"/>',
+  chauffage: '<rect x="4" y="5" width="16" height="13" rx="2"/><path d="M8 5v13M12 5v13M16 5v13M7 18v2m10-2v2"/>',
+  energie: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+  utile: '<path d="M4 4h16v16H4zM9 15l6-6m-4 0h4v4"/>',
+  terrasse: '<path d="M3 11a9 9 0 0118 0zM12 11v10M8 21h8"/>',
+  ascenseur: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9.5 9.5L12 7l2.5 2.5M9.5 14.5L12 17l2.5-2.5"/>',
+  appartement: '<path d="M5 21V4h14v17M3 21h18M9 8h2m2 0h2M9 12h2m2 0h2M10 21v-4h4v4"/>',
+  dependance: '<path d="M3 20h18M5 20v-8l5-4 5 4v8M15 12h4v8M8.5 20v-4h3v4"/>',
   g: '<path d="M15 5l-7 7 7 7"/>',
   d: '<path d="M9 5l7 7-7 7"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -81,6 +93,30 @@ const CLES = {
   park: "Parkings", expo: "Exposition", ibi: "Impôt foncier (IBI)", ordures: "Taxe des ordures",
   copro: "Charges de copropriété", meuble: "Ameublement", promoteur: "Promoteur",
   livraison: "Livraison", annee: "Année de construction",
+  // Le bâtiment, écrit depuis la gestion (gestion/bien.mjs, Greg, 21.12.2026).
+  renovation: "Année de rénovation", chauffage: "Chauffage", energie: "Énergie", utile: "Surface utile",
+  terrasse: "Surface de la terrasse", ascenseur: "Ascenseur", appartement: "Appartement indépendant", dependance: "Dépendance",
+};
+// Le même repère sous un autre libellé, sur d'anciennes annonces (la gestion les lit ainsi, app/socle.js).
+const AUTRES_CLES = { chauffage: ["Type de chauffage"], terrasse: ["Surface des terrasses"] };
+// L'anglais d'un chauffage ou d'une énergie que l'annonce n'a qu'en français (les annonces reprises de l'ancien site, et
+// ce que la gestion n'a pas traduit). Sans anglais connu, la page anglaise ne montre pas la ligne.
+const VALEURS_EN = {
+  Oui: "Yes", Non: "No", Gaz: "Gas", Mazout: "Oil", "Pompe à chaleur": "Heat pump", "Électrique": "Electric", Bois: "Wood", Solaire: "Solar",
+  "Chauffage à distance": "District heating", "Au sol": "Underfloor", Radiateurs: "Radiators", Radiateur: "Radiators", "Au sol et radiateurs": "Underfloor and radiators",
+  "Chauffage au sol": "Underfloor heating", "Électrique au sol": "Electric underfloor", "Plafond rayonnant": "Radiant ceiling", Convecteurs: "Convectors",
+  "Collecteur solaire": "Solar collector", "Sonde géothermique": "Geothermal probe", "Solaire et géothermie": "Solar and geothermal",
+  "Pompe à chaleur géothermique et panneaux solaires": "Geothermal heat pump and solar panels",
+};
+const detailDe = (annonce, c, langue) => {
+  for (const l of [CLES[c], ...(AUTRES_CLES[c] || [])]) {
+    const fr = detail(annonce, l, "fr");
+    if (fr === null) continue;
+    if (langue !== "en") return fr;
+    const en = detail(annonce, l, "en");
+    return en !== fr ? en : /\d/.test(fr) ? fr : (VALEURS_EN[fr] ?? null);
+  }
+  return null;
 };
 
 // ── Ce que fait Python, à l'identique ─────────────────────────────
@@ -401,8 +437,17 @@ export function corps(annonce, langue, { quartiers = {}, autreLangue = "", accro
     : "";
   const chiffres = chiffre("ch", detail(annonce, CLES.ch, langue)) + chiffre("sdb", detail(annonce, CLES.sdb, langue))
     + chiffre("hab", detail(annonce, CLES.hab, langue)) + chiffre("ter", detail(annonce, CLES.ter, langue))
+    // Le bâtiment (gestion/bien.mjs, Greg, 21.12.2026) : les surfaces avec les surfaces ; les années, le chauffage et
+    // l'énergie tels quels ; un « non » ne s'affiche pas, une surface dit le « oui » d'un appartement ou d'une dépendance.
+    + ["utile", "terrasse"].map((c) => chiffre(c, detailDe(annonce, c, langue))).join("")
     + chiffre("park", detail(annonce, CLES.park, langue)) + chiffre("expo", detail(annonce, CLES.expo, langue), false)
-    + ["meuble", "livraison", "promoteur", "annee"].map((c) => chiffre(c, detail(annonce, CLES[c], langue), false)).join("");
+    + ["meuble", "livraison", "promoteur", "annee"].map((c) => chiffre(c, detail(annonce, CLES[c], langue), false)).join("")
+    + ["renovation", "chauffage", "energie"].map((c) => chiffre(c, detailDe(annonce, c, langue), false)).join("")
+    + ["ascenseur", "appartement", "dependance"].map((c) => {
+      const v = detailDe(annonce, c, langue);
+      if (!vrai(v) || /^(non|no)$/i.test(v)) return "";
+      return chiffre(c, v.includes("m²") ? `${nombre(v)} m²` : v, false);
+    }).join("");
   const frais = ["ibi", "copro", "ordures"].map((c) => {
     const v = detail(annonce, CLES[c], langue);
     return vrai(v) ? `<li><span class="fm-ic">${icone(c)}</span><p><b>${texte(v)}</b><small>${texte(t[c])}</small></p></li>` : "";

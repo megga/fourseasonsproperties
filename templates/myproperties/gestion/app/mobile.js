@@ -4,8 +4,11 @@
 
 Object.assign(A, {
   // « Plus » : Greg, les réglages des sites, les paramètres d'Alix, la déconnexion et le numéro de version.
-  plus: () => fenetre({ titre: `<span class="moi-feuille"><img src="images/equipe-gregory-lyonnet-96.jpg" alt="">Greg</span>`, cls: "feuille",
+  // Plus touché de nouveau referme la feuille, comme un onglet.
+  // Elle n'est pas modale : la barre du bas reste au-dessus, VoiceOver doit pouvoir l'atteindre.
+  plus: () => $("#voile .feuille-plus") ? fermer() : (fenetre({ titre: `<span class="moi-feuille"><img src="images/equipe-gregory-lyonnet-96.jpg" alt="">Greg<button type="button" class="version-feuille" data-a="plus-aller" data-v="versions">${esc(VERSIONS[0].numero)}</button></span>`, cls: "feuille feuille-plus",
     corps: `${allume("match") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="match">Match${nbATraiterMatch() ? `<sup class="num">${nbATraiterMatch()}</sup>` : ""}</button>` : ""}
+      ${allume("envois") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="envois">Envois${nbARelancer() ? `<sup class="num">${nbARelancer()}</sup>` : ""}</button>` : ""}
       ${allume("notes") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="notes">Notes${nombreNotes() !== "" ? `<sup class="num">${nombreNotes()}</sup>` : ""}</button>` : ""}
       ${allume("fiche-pdf") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="fiches">Fiches PDF</button>` : ""}
       ${allume("apparence") ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages</button>` : ""}
@@ -14,7 +17,7 @@ Object.assign(A, {
       ${allume("sites") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="acces">Accès aux sites</button>` : ""}` : ""}
       ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" class="ligne-plus c4" data-a="plus-statut" data-v="${k}">${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
       <button type="button" class="ligne-plus c4" data-a="deconnexion">Se déconnecter</button>`,
-    pied: `<button type="button" class="version-feuille" data-a="plus-aller" data-v="versions">${esc(VERSIONS[0].numero)}</button>` }),
+    pied: "" }), $("#voile .feuille-plus").setAttribute("aria-modal", "false")),
   "plus-aller": (v) => { fermer(); A.aller(v); },
   "plus-reglages": () => { fermer(); A.reglages(); },
   "plus-statut": (v) => { fermer(); A["aller-statut"](v); },
@@ -27,6 +30,11 @@ Object.assign(A, {
   // Un panneau de la fiche (Documents, Vidéos, Propriétaire, Recherches) s'ouvre ou se replie.
   panneau: (v) => { if (S.ouverts.has(v)) S.ouverts.delete(v); else S.ouverts.add(v); fondre(".cote .panneau.ouvert .panneau-corps"); rendreGarder(); },
 });
+// Plus dit à VoiceOver si sa feuille est ouverte, quelle que soit la façon de la fermer.
+new MutationObserver(() => $("#bas [data-a=\"plus\"]")?.setAttribute("aria-expanded", String(!!$("#voile:not([hidden]) .feuille-plus"))))
+  .observe($("#voile"), { attributes: true, attributeFilter: ["hidden"], childList: true });
+// La feuille Plus ouverte, la barre du bas reste là : un autre onglet la referme avant d'y aller.
+document.addEventListener("click", (e) => { const b = e.target.closest("#bas button"); if (b && b.dataset.a !== "plus" && $("#voile .feuille-plus")) fermer(); }, true);
 const afficherBiens = () => { const n = filtrer().length; return n ? `Afficher ${pluriel(n, "bien", "biens")}` : "Aucun bien"; };
 
 document.addEventListener("change", (e) => {

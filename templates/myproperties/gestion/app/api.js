@@ -147,8 +147,12 @@ const API = (() => {
     // Match (gestion/clients.mjs) : les paires recherche et bien, leur état ; Valider note un envoi, Annuler le retire.
     correspondances: () => appeler("GET", "/clients/correspondances"),
     marquerCorrespondances: (paires, geste) => appeler("PUT", "/clients/correspondances", { paires, ...geste }),
-    noterEnvoi: (id, slug, reference) => appeler("POST", "/clients/recherches/" + encodeURIComponent(id) + "/envois", { slug, reference: reference || "" }),
+    noterEnvoi: (id, slug, reference) => appeler("POST", "/clients/recherches/" + encodeURIComponent(id) + "/envois", { slug, reference: reference || "", origine: "match" }),
+    // Les envois (module envois, app/envois.js) : un envoi saisi à la main, le retour du client, le jour de relance.
+    saisirEnvoi: (corps) => appeler("POST", "/clients/envois", corps),
+    changerEnvoi: (id, envoi, champs) => appeler("PUT", "/clients/recherches/" + encodeURIComponent(id) + "/envois/" + envoi, champs),
     retirerEnvoi: (id, envoi) => appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id) + "/envois/" + envoi),
+    remettreEnvoi: (id, envoi) => appeler("POST", "/clients/recherches/" + encodeURIComponent(id) + "/envois", envoi),
     // Les partenaires de Greg, à part des clients (gestion/partenaires.mjs).
     partenaires: () => appeler("GET", "/partenaires"),
     enregistrerPartenaire: async (id, corps) => (await appeler(id ? "PUT" : "POST", "/partenaires" + (id ? "/" + encodeURIComponent(id) : ""), corps)).partenaire,
@@ -187,6 +191,7 @@ const API = (() => {
     creerPersonne: (corps) => appeler("POST", "/personnes", corps),
     modifierPersonne: (id, corps) => appeler("PUT", "/personnes/" + encodeURIComponent(id), corps),
     motDePassePersonne: (id) => appeler("GET", "/personnes/" + encodeURIComponent(id) + "/mot-de-passe"),
+    fermerSessionsPersonne: (id) => appeler("POST", "/personnes/" + encodeURIComponent(id) + "/fermer-sessions", {}),
     effacerPersonne: (id) => appeler("DELETE", "/personnes/" + encodeURIComponent(id)),
     communSite: (site, actif) => appeler("PUT", "/personnes/commun/" + encodeURIComponent(site), { actif }),
     // Les biens qu'un accès ouvre (Greg, 09.12.2026) : la liste entière, un seul bien, et les vignettes floues des cartes.

@@ -65,7 +65,8 @@ cas("GESTION_JETON : un secret du socle, jamais du worker public", SOCLE.secrets
 cas("GESTION_PANNEAU_CLE : au module alix-panneau seul, jamais au socle ni au worker public",
   MODULES["alix-panneau"].secrets.includes("GESTION_PANNEAU_CLE") && !PUBLIC.secrets.includes("GESTION_PANNEAU_CLE") && !SOCLE.secrets.includes("GESTION_PANNEAU_CLE")
   && Object.entries(MODULES).every(([m, d]) => m === "alix-panneau" || !d.secrets.includes("GESTION_PANNEAU_CLE")));
-cas("les dix modules du design", Object.keys(MODULES).sort().join() === ["alix", "alix-panneau", "apparence", "biens", "contacts", "dictee", "fiche-pdf", "match", "notes", "sites"].join());
+// Les envois (lot 5, 21.12.2026) : un onzième module, allumé chez Four Seasons, ouvert aux comptes de sa liste seulement.
+cas("les onze modules du design", Object.keys(MODULES).sort().join() === ["alix", "alix-panneau", "apparence", "biens", "contacts", "dictee", "envois", "fiche-pdf", "match", "notes", "sites"].join());
 const routes = routesDeLApi();
 cas("chaque route a un propriétaire, un seul", routes.every((r) => proprietaires(r).length === 1));
 for (const r of routes.filter((x) => proprietaires(x).length !== 1)) console.log(`    ${r} : ${proprietaires(r).join(", ") || "aucun"}`);
@@ -103,7 +104,10 @@ cas("chaque module déclare ses secrets et ses liaisons (13.2)", [SOCLE, ...Obje
 
 // ── Les dépendances ─────────────────────────────────────────────
 
-cas("Four Seasons allume tout, l'Apparence comprise (V2.15.0)", allumes(lireClient("fourseasons")).size === Object.keys(MODULES).length && allumes(lireClient("fourseasons")).has("apparence"));
+cas("Four Seasons allume tout, les envois compris (ouverts par leur liste de comptes)", allumes(lireClient("fourseasons")).size === Object.keys(MODULES).length);
+cas("envois demande contacts et notes", validerModules(["biens", "envois"]).some((e) => e.includes("contacts")) && validerModules(["biens", "contacts", "envois"]).some((e) => e.includes("notes")));
+cas("envois éteint : index.html sans app/envois.js ni app/envois.css", ["app/envois.js", "app/envois.css"].every((l) => !indexGenere({ modules: lireClient("fourseasons").modules.filter((m) => m !== "envois") }).includes(l)));
+cas("envois allumé : ses deux lignes restent", ["app/envois.js", "app/envois.css"].every((l) => indexGenere(lireClient("fourseasons")).includes(l)));
 cas("Four Seasons : sa liste est valide", validerModules(lireClient("fourseasons").modules).length === 0);
 cas("match sans biens est refusé", validerModules(["match"]).some((e) => e.includes("biens")));
 cas("un module inconnu est refusé", validerModules(["biens", "inconnu"]).length === 1);
@@ -114,7 +118,7 @@ cas("sans biens, refusé (T6)", validerModules(["contacts"]).length === 1);
 cas("biens et contacts : valide", validerModules(["biens", "contacts"]).length === 0);
 cas("client.json : une liste de modules fausse est nommée", valider({ ...lireClient("fourseasons"), modules: ["biens", "inconnu"] }).some((e) => e.startsWith("modules")));
 cas("client.json : sans liste de modules, refusé", valider({ ...lireClient("fourseasons"), modules: undefined }).includes("modules"));
-cas("gestion/client.json porte les modules", clientDeLaGestion(composer(lireClient("fourseasons"), "geneve").CLIENT).modules?.length === 10);
+cas("gestion/client.json porte les modules", clientDeLaGestion(composer(lireClient("fourseasons"), "geneve").CLIENT).modules?.length === 11);
 
 // ── Les scripts envoyés ─────────────────────────────────────────
 
@@ -181,9 +185,9 @@ cas("…sans créer de table de notes (11b.6)", !(await tables(db)).some((t) => 
 cas("le socle répond toujours", (await appel("GET", "/donnees", courtier, sansNotes)).status === 200);
 const donnees = await appel("GET", "/donnees", courtier, sansNotes);
 cas("/donnees dit les modules allumés", JSON.stringify(donnees.corps?.client?.modules) === JSON.stringify(["biens", "contacts"]));
-// alix-panneau allumé ne s'ouvre qu'aux comptes de sa liste (tests/gestion-alix-panneau.test.mjs) : sans liste, les huit autres.
-cas("Four Seasons : /donnees dit les huit autres, sans alix-panneau hors liste",
-  JSON.stringify((await appel("GET", "/donnees", courtier, lireClient("fourseasons"))).corps?.client?.modules) === JSON.stringify(lireClient("fourseasons").modules.filter((m) => m !== "alix-panneau")));
+// alix-panneau allumé ne s'ouvre qu'aux comptes de sa liste (tests/gestion-alix-panneau.test.mjs), envois de même (tests/gestion-envois-comptes.test.mjs) : sans liste, les neuf autres.
+cas("Four Seasons : /donnees dit les neuf autres, sans alix-panneau ni envois hors liste",
+  JSON.stringify((await appel("GET", "/donnees", courtier, lireClient("fourseasons"))).corps?.client?.modules) === JSON.stringify(lireClient("fourseasons").modules.filter((m) => !["alix-panneau", "envois"].includes(m))));
 cas("Four Seasons : la route des notes répond", (await appel("GET", "/notes", courtier, lireClient("fourseasons"))).status === 200);
 cas("Four Seasons : la route de match répond", (await appel("GET", "/clients/correspondances", courtier, lireClient("fourseasons"))).status === 200);
 

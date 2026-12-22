@@ -24,7 +24,7 @@ const SITE = siteDeTest(path.join(RACINE, "templates", "myproperties"));
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
-const { oublierPersonnes } = await import(pathToFileURL(path.join(SITE, "gestion", "personnes.mjs")));
+const { oublierPersonnes, personneDuJeton, sessionDuJeton } = await import(pathToFileURL(path.join(SITE, "gestion", "personnes.mjs")));
 const { oublierCompteurs } = await import(pathToFileURL(path.join(SITE, "gestion", "compteurs.mjs")));
 
 const SITE_CH = "https://fspgeneva.com";
@@ -265,11 +265,69 @@ cas("qui lit R2 sans ACCES_SECRET ne fabrique pas de cookie (l'ancien calcul, sa
   oublier();
   const g = await entrer({ identifiant: "julien", pass: "Leman-1234-ab" });
   const cGreg = biscuit(g.r);
-  cas("l'accès de Greg : un cookie de 30 jours", cGreg.startsWith("mp_personne=02722ae8fff0.") && /Max-Age=2592000\b/.test(g.r.headers.get("Set-Cookie") || ""));
+  const AN = 365 * 24 * 3600;
+  const finDe = (c) => Number(String(c).split("=")[1].split(".")[2]);
+  cas("l'accès de Greg : un cookie d'un an", cGreg.startsWith("mp_personne=02722ae8fff0.") && /Max-Age=31536000\b/.test(g.r.headers.get("Set-Cookie") || "")
+    && Math.abs(finDe(cGreg) - dans(AN)) <= 5);
   const pg = await site("/", { cookie: cGreg });
-  cas("chaque page le repousse de 30 jours", pg.status === 200 && (pg.r.headers.get("Set-Cookie") || "").startsWith(cGreg + "; Path=/; Max-Age=2592000"));
+  const cPg = (pg.r.headers.get("Set-Cookie") || "").split(";")[0];
+  cas("chaque page lui rend un cookie d'un an", pg.status === 200 && cPg.startsWith("mp_personne=02722ae8fff0.") && /Max-Age=31536000\b/.test(pg.r.headers.get("Set-Cookie") || ""));
+  // 200 jours plus tard, sans s'être reconnecté : la page passe, et son cookie repart pour un an depuis ce jour-là.
+  const vraiNow = Date.now;
+  Date.now = () => vraiNow() + 200 * 24 * 3600 * 1000;
+  let tard;
+  try {
+    tard = await site("/", { cookie: cGreg });
+  } finally {
+    Date.now = vraiNow;
+  }
+  const cTard = (tard.r.headers.get("Set-Cookie") || "").split(";")[0];
+  cas("200 jours plus tard, la page s'ouvre et la fin de sa session est repoussée d'un an", tard.status === 200
+    && Math.abs(finDe(cTard) - (dans(AN) + 200 * 24 * 3600)) <= 5);
+  cas("le cookie repoussé ouvre le site", (await site("/", { cookie: cPg })).status === 200);
+  // Le cookie neuf est frappé sur l'état même qui a vérifié l'ancien : un mot de passe changé entre deux lectures de
+  // R2 (ver + 1) ne donne pas à l'ancien cookie un jeton valable sous le nouvel état. Ici, chaque lecture manque le
+  // cache (l'horloge avance de 11 secondes à chaque appel) et la première seule voit l'ancien état.
+  {
+    const nouveau = JSON.parse(JSON.stringify(tous));
+    nouveau.personnes["02722ae8fff0"].ver += 1;
+    await R2.poser("essai/ancien.json", new TextEncoder().encode(JSON.stringify(tous)));
+    await R2.poser("acces/personnes.json", new TextEncoder().encode(JSON.stringify(nouveau)));
+    oublier();
+    const vraiGet = R2.get;
+    let lectures = 0;
+    R2.get = (cle, o) => vraiGet(cle === "acces/personnes.json" && lectures++ === 0 ? "essai/ancien.json" : cle, o);
+    const vraiNow = Date.now;
+    let pas = 0;
+    Date.now = () => vraiNow() + 11000 * ++pas;
+    let rendu;
+    try {
+      rendu = await sessionDuJeton(env(), "geneve", cPg.split("=")[1]);
+    } finally {
+      R2.get = vraiGet;
+      Date.now = vraiNow;
+    }
+    oublier();
+    cas("cookie vérifié sur l'ancien état, état changé : le jeton rendu est refusé sous le nouvel état",
+      lectures === 1 && rendu?.id === "02722ae8fff0" && !!rendu.jeton && (await personneDuJeton(env(), "geneve", rendu.jeton)) === null
+      && (await site("/", { cookie: `mp_personne=${rendu.jeton}` })).status === 401);
+    await R2.poser("acces/personnes.json", new TextEncoder().encode(JSON.stringify(tous)));
+    R2.delete("essai/ancien.json");
+    oublier();
+  }
   const sg = JSON.parse((await site("/__session", { cookie: cGreg })).texte);
-  cas("la page reçoit sa durée : plus de fermeture après 5 minutes", sg.connecte === true && sg.duree === 2592000);
+  cas("la page reçoit sa durée : plus de fermeture après 5 minutes", sg.connecte === true && sg.duree === AN);
+  const pj = await site("/", { cookie: cJulien });
+  cas("les autres accès gardent leur cookie, 5 minutes, et 12 heures au plus", (pj.r.headers.get("Set-Cookie") || "").startsWith(cJulien + "; Path=/; Max-Age=300")
+    && finDe(cJulien) <= dans(12 * 3600));
+  Date.now = () => vraiNow() + 13 * 3600 * 1000;
+  let tardJ;
+  try {
+    tardJ = await site("/", { cookie: cJulien });
+  } finally {
+    Date.now = vraiNow;
+  }
+  cas("au-delà de 12 heures, un autre accès ressaisit", tardJ.status === 401);
   const sj = JSON.parse((await site("/__session", { cookie: cJulien })).texte);
   cas("les autres accès gardent 5 minutes", sj.connecte === true && sj.duree === 300);
   // Son accès du téléphone aussi (Julien, 15.12.2026).
@@ -280,9 +338,11 @@ cas("qui lit R2 sans ACCES_SECRET ne fabrique pas de cookie (l'ancien calcul, sa
   oublier();
   const gt = await entrer({ identifiant: "julien", pass: "Leman-1234-ab" });
   const cTel = biscuit(gt.r);
-  cas("l'accès du téléphone de Greg : un cookie de 30 jours", cTel.startsWith("mp_personne=ea8f534c8003.") && /Max-Age=2592000\b/.test(gt.r.headers.get("Set-Cookie") || ""));
-  const st = JSON.parse((await site("/__session", { cookie: cTel })).texte);
-  cas("son téléphone ne se ferme plus après 5 minutes", st.connecte === true && st.duree === 2592000);
+  cas("l'accès du téléphone de Greg : un cookie d'un an", cTel.startsWith("mp_personne=ea8f534c8003.") && /Max-Age=31536000\b/.test(gt.r.headers.get("Set-Cookie") || ""));
+  const sgt = await site("/__session", { cookie: cTel });
+  const st = JSON.parse(sgt.texte);
+  cas("son téléphone ne se ferme plus après 5 minutes", st.connecte === true && st.duree === 31536000
+    && /^mp_personne=ea8f534c8003\..+Max-Age=31536000/.test(sgt.r.headers.get("Set-Cookie") || ""));
   await R2.poser("acces/personnes.json", new TextEncoder().encode(avant));
   oublier();
 }
@@ -317,6 +377,88 @@ cas("rétabli, sa session d'avant reste fermée (la version a changé)", (await 
 await gestion(`/api/gestion/personnes/${idAvocat}`, { methode: "PUT", entetes: greg, corps: { revoque: true } });
 cas("rétabli, il entre de nouveau", (await gestion(`/api/gestion/personnes/${idAvocat}`, { methode: "PUT", entetes: greg, corps: { revoque: false } })).status === 200
   && (await entrer({ identifiant: "rochat", pass: "Cedre-5678-cd" })).status === 303);
+
+console.log("\nfermer les sessions");
+// « Fermer les sessions » (Julien, 21.12.2026) : tous les cookies d'un accès coupés, sur tous les appareils ; le mot de
+// passe, l'identifiant, les sites, l'échéance et les connexions restent. Sur un accès de Greg (sous l'id du premier,
+// comme plus haut) et sur l'avocat.
+{
+  const GREG = "02722ae8fff0";
+  const lireTous = () => JSON.parse(texteR2("acces/personnes.json"));
+  const tous = lireTous();
+  tous.personnes[GREG] = tous.personnes[idJulien];
+  await R2.poser("acces/personnes.json", new TextEncoder().encode(JSON.stringify(tous)));
+  oublier();
+  const fermerSessions = (id, entetes = greg) => gestion(`/api/gestion/personnes/${id}/fermer-sessions`, { methode: "POST", entetes, corps: {} });
+  const cG = biscuit((await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" })).r);
+  const cG2 = biscuit((await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" }, site, "198.51.100.7")).r);
+  const cA = biscuit((await entrer({ identifiant: "rochat", pass: "Cedre-5678-cd" })).r);
+  cas("deux appareils de Greg et l'avocat ouvrent le site", cG.startsWith(`mp_personne=${GREG}.`) && cG2.startsWith(`mp_personne=${GREG}.`)
+    && (await site("/", { cookie: cG })).status === 200 && (await site("/", { cookie: cG2 })).status === 200 && (await site("/", { cookie: cA })).status === 200);
+  cas("un courtier ne ferme pas les sessions", (await fermerSessions(GREG, lea)).status === 403);
+  cas("Alix non plus : cela se fait dans la gestion", (await fermerSessions(GREG, alix)).status === 403);
+  cas("un accès inconnu : 404", (await fermerSessions("aaaaaaaaaaaa")).status === 404);
+  const avantG = lireTous().personnes[GREG];
+  const fichesAvant = texteR2("acces/personnes-fiches.json");
+  const connexionsAvant = (await gestion("/api/gestion/personnes", { entetes: greg })).corps.personnes.find((p) => p.id === GREG).connexions;
+  const rG = await fermerSessions(GREG);
+  cas("Greg ferme les sessions de son accès", rG.status === 200 && rG.corps.personne.id === GREG && rG.corps.personne.etat === "active");
+  // Le cache de cet isolat porte déjà l'état neuf : l'effet est immédiat, sans attendre les dix secondes.
+  cas("ses deux appareils sont coupés à l'instant", (await site("/", { cookie: cG })).status === 401 && (await site("/", { cookie: cG2 })).status === 401);
+  cas("ni le cookie neuf d'une page : /__session le dit déconnecté", JSON.parse((await site("/__session", { cookie: cG })).texte).connecte !== true);
+  const apresG = lireTous().personnes[GREG];
+  const { ver: verAvant, ...resteAvant } = avantG, { ver: verApres, ...resteApres } = apresG;
+  cas("sa version a monté de 1, rien d'autre n'a changé", verApres === verAvant + 1 && JSON.stringify(resteApres) === JSON.stringify(resteAvant));
+  cas("sa fiche (nom, identifiant, mot de passe) n'est pas réécrite", texteR2("acces/personnes-fiches.json") === fichesAvant);
+  cas("ses connexions restent", (await gestion("/api/gestion/personnes", { entetes: greg })).corps.personnes.find((p) => p.id === GREG).connexions === connexionsAvant);
+  cas("l'avocat, lui, reste ouvert", (await site("/", { cookie: cA })).status === 200);
+  const rouvre = await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" });
+  const cG3 = biscuit(rouvre.r);
+  cas("le mot de passe actuel rouvre", rouvre.status === 303 && cG3.startsWith(`mp_personne=${GREG}.${verAvant + 1}.`) && (await site("/", { cookie: cG3 })).status === 200);
+  const avantA = lireTous().personnes[idAvocat];
+  cas("l'avocat aussi", (await fermerSessions(idAvocat)).status === 200 && (await site("/", { cookie: cA })).status === 401
+    && lireTous().personnes[idAvocat].ver === avantA.ver + 1 && lireTous().personnes[idAvocat].hash === avantA.hash);
+  cas("son mot de passe rouvre", (await entrer({ identifiant: "rochat", pass: "Cedre-5678-cd" })).status === 303);
+  // Un autre isolat garde l'ancien état dix secondes au plus (DUREE_CACHE) : passé ce délai, il relit R2 et refuse.
+  {
+    const vieux = lireTous();
+    vieux.personnes[idAvocat] = avantA;
+    await R2.poser("essai/vieux.json", new TextEncoder().encode(JSON.stringify(vieux)));
+    oublier();
+    const vraiGet = R2.get;
+    R2.get = (cle, o) => vraiGet(cle === "acces/personnes.json" ? "essai/vieux.json" : cle, o);
+    let pendant;
+    try {
+      pendant = (await site("/", { cookie: cA })).status;
+    } finally {
+      R2.get = vraiGet;
+    }
+    const vraiNow = Date.now;
+    Date.now = () => vraiNow() + 11000;
+    let apres;
+    try {
+      apres = (await site("/", { cookie: cA })).status;
+    } finally {
+      Date.now = vraiNow;
+    }
+    cas("un isolat qui a lu l'ancien état l'accepte encore, puis le refuse au-delà de dix secondes", pendant === 200 && apres === 401);
+    R2.delete("essai/vieux.json");
+    oublier();
+  }
+  await gestion(`/api/gestion/personnes/${idAvocat}`, { methode: "PUT", entetes: greg, corps: { revoque: true } });
+  const verRevoque = lireTous().personnes[idAvocat].ver;
+  cas("un accès révoqué est refusé, sans changer sa version", (await fermerSessions(idAvocat)).status === 409 && lireTous().personnes[idAvocat].ver === verRevoque);
+  await gestion(`/api/gestion/personnes/${idAvocat}`, { methode: "PUT", entetes: greg, corps: { revoque: false } });
+  const expire = lireTous();
+  expire.personnes[GREG].echeance = dans(-60);
+  await R2.poser("acces/personnes.json", new TextEncoder().encode(JSON.stringify(expire)));
+  oublier();
+  cas("un accès expiré aussi", (await fermerSessions(GREG)).status === 409);
+  const fin = lireTous();
+  delete fin.personnes[GREG];
+  await R2.poser("acces/personnes.json", new TextEncoder().encode(JSON.stringify(fin)));
+  oublier();
+}
 
 console.log("\nun accès éphémère expire");
 const cVisite = biscuit((await entrer({ identifiant: "visite", pass: "Opale-0000-ef" })).r);
@@ -439,7 +581,10 @@ cas("son bon mot de passe hors de ses sites n'est pas un mot de passe refusé : 
 const secoursMb = await entrer({ identifiant: "julien", pass: "Porte-1111" }, mb);
 cas("un identifiant et le mot de passe de la porte ouvrent Marbella, en secours", secoursMb.status === 303 && biscuit(secoursMb.r).startsWith("mp_porte="));
 const cMb = biscuit((await entrer({ identifiant: "julien", pass: "Saphir-4321-kl" }, mb)).r);
-cas("Julien y entre, vérifié par son empreinte", cMb.startsWith("mp_personne=") && (await mb("/", { cookie: cMb })).status === 200);
+const pMb = await mb("/", { cookie: cMb });
+cas("Julien y entre, vérifié par son empreinte", cMb.startsWith("mp_personne=") && pMb.status === 200);
+cas("la page qui repousse son cookie ne se garde dans aucun cache partagé", /mp_personne=/.test(pMb.r.headers.get("Set-Cookie") || "")
+  && pMb.r.headers.get("Cache-Control") === "private, no-store");
 cas("le mot de passe de la porte ouvre encore", biscuit((await entrer({ pass: "Porte-1111" }, mb)).r).startsWith("mp_porte="));
 j = (await gestion("/api/gestion/personnes", { entetes: greg })).corps.personnes.find((p) => p.identifiant === "julien");
 cas("l'entrée sur Marbella est comptée, avec son site", j.recentes[0][1] === "marbella");

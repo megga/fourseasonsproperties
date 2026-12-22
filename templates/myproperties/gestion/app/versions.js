@@ -6,6 +6,36 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.18.0",
+    date: "21 décembre 2026",
+    changements: [
+      ["Amélioration", "Vos accès aux sites restent connectés un an, repoussé à chaque visite."],
+      ["Nouveauté", "Dans Accès, les visites de chaque site : aujourd'hui, sur 7 jours, sur 30 jours, et une barre par jour. Les robots ne comptent pas."],
+      ["Nouveauté", "Dans Accès, « Fermer les sessions » déconnecte un accès sur tous ses appareils, sans changer son mot de passe."],
+    ],
+  },
+  {
+    numero: "V2.17.0",
+    date: "21 décembre 2026",
+    changements: [
+      ["Nouveauté", "Dans « Modifier l'annonce », Le bien a neuf champs de plus : années de construction et de rénovation, chauffage, énergie, surface utile, terrasse, ascenseur, appartement indépendant et dépendance. Ils s'affichent sur la fiche du site, en français et en anglais, et sur la fiche PDF."],
+      ["Amélioration", "Les chambres d'une recherche peuvent être une fourchette : « 5 à 6 » ou « 5/6 ». Match ne propose que les biens dans la fourchette."],
+      ["Amélioration", "Le champ « Où » d'une recherche propose les communes dès les premières lettres. On en choisit plusieurs et on les retire une à une. Les quartiers de Marbella et de Dubaï aussi."],
+    ],
+  },
+  {
+    numero: "V2.16.1",
+    date: "21 décembre 2026",
+    changements: [
+      ["Fix", "Les biens masqués se mêlaient aux biens visibles : ils ne sont plus que dans « Masqués »."],
+      ["Fix", "Un bien écarté dans Match restait sur la page du client et sur la fiche du bien : il n'y est plus."],
+      ["Fix", "Sur iPhone, la fiche PDF restait avec coordonnées dans l'éditeur : « Avec coordonnées » et « Anonyme » sont en haut, l'aperçu et le PDF téléchargé suivent ce choix."],
+      ["Fix", "Sur iPhone, « Plus » cachait la barre du bas : elle reste là, et toucher Plus de nouveau le referme."],
+      ["Fix", "Sur le site, revenir à l'accueil par le logo ramenait tout en haut : la page revient sur le bien qu'on vient de voir."],
+      ["Amélioration", "Chalet s'ajoute aux types de bien. Il compte avec les villas, et un client qui cherche un chalet le reçoit dans Match."],
+    ],
+  },
+  {
     numero: "V2.16.0",
     date: "19 décembre 2026",
     changements: [

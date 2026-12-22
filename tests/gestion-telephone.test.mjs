@@ -129,6 +129,25 @@ try {
   cas("Greg, les réglages, les paramètres d'Alix, la déconnexion et la version", /Greg/.test(await page.textContent("#voile"))
     && await page.locator('#voile [data-v="parametres"]').count() === 1 && await page.locator('#voile [data-a="deconnexion"]').count() === 1
     && (await page.textContent("#voile .version-feuille")).trim() === await page.evaluate(() => VERSIONS[0].numero));
+  // La feuille Plus ouverte, la barre du bas reste visible au-dessus du voile, et la feuille s'arrête sur elle (Greg, 21.12.2026).
+  const plusOuvert = await page.evaluate(() => {
+    const bas = document.querySelector("#bas").getBoundingClientRect(), f = document.querySelector("#voile .feuille-plus").getBoundingClientRect();
+    const dessus = document.elementFromPoint(bas.left + bas.width / 2, bas.top + bas.height / 2);
+    return { barre: !!dessus?.closest("#bas"), colle: Math.round(bas.top - f.bottom), hauteur: Math.round(bas.height) };
+  });
+  if (process.env.CAPTURES) { await att(400); await capture("plus-iphone"); }
+  // Tout tient au-dessus de la barre, « Se déconnecter » compris, sans défiler (relecture du 21.12.2026) ; Plus dit qu'il est ouvert.
+  cas("Plus : Se déconnecter se voit sans défiler, Plus est marqué ouvert", await page.evaluate(() => {
+    const b = document.querySelector('#voile [data-a="deconnexion"]').getBoundingClientRect();
+    return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('[data-a="deconnexion"]') !== null && b.bottom <= document.querySelector("#bas").getBoundingClientRect().top;
+  }) && await page.getAttribute('#bas [data-a="plus"]', "aria-expanded") === "true");
+  cas("Plus ouvert : la barre du bas reste là, la feuille posée dessus", plusOuvert.barre && plusOuvert.colle >= 0 && plusOuvert.colle <= 2, plusOuvert);
+  await page.tap('#bas [data-a="plus"]');
+  cas("Plus touché de nouveau referme la feuille", await page.evaluate(() => document.querySelector("#voile").hidden));
+  await page.tap('#bas [data-a="plus"]');
+  await page.tap('#bas [data-v="recherches"]');
+  cas("un autre onglet de la barre referme Plus et y va", await page.evaluate(() => document.querySelector("#voile").hidden && S.vue === "recherches"));
+  await page.tap('#bas [data-a="plus"]');
   await page.tap('#voile [data-v="parametres"]');
   cas("les paramètres d'Alix s'ouvrent depuis le téléphone", (await page.textContent("h1.titre-page")).trim() === "Paramètres");
   await page.tap('#bas [data-a="plus"]');
@@ -310,7 +329,72 @@ try {
   cas("Annuler et Enregistrer sur une ligne", await page.evaluate(() => { const [a, e] = [...document.querySelectorAll('#voile .pied .btn')]; return Math.round(a.getBoundingClientRect().top) === Math.round(e.getBoundingClientRect().top); }));
   await page.tap('[data-a="partie-form"][data-v="bien"]');
   cas("« Effacer le bien » en bas de l'onglet Le bien", await page.evaluate(() => getComputedStyle(document.querySelector(".supprimer-bien")).display !== "none"));
-  await page.tap('#voile [data-a="annuler-fen"]');
+  // Le bâtiment (Greg, 21.12.2026) : deux champs par ligne, les groupes espacés, rien qui déborde, des cibles de 44 px.
+  await page.tap('[data-a="f-oui"][data-k="dependance"][data-v="oui"]');
+  cas("le bâtiment : le m² de la dépendance à côté de son « Oui »", await page.locator("#ch-dependanceM2").isVisible());
+  const mesureBati = await page.evaluate(() => {
+    const fen = document.querySelector("#voile .fenetre").getBoundingClientRect();
+    const ids = ["ch-annee", "ch-renovation", "ch-chauffage", "ch-energie", "ch-utile", "ch-terrasse", "ch-dependanceM2"];
+    const r = ids.map((id) => document.getElementById(id).getBoundingClientRect());
+    const ok = r.every((a) => a.left >= fen.left - 1 && a.right <= fen.right + 1 && a.height >= 44) && Math.round(r[0].top) === Math.round(r[1].top)
+      && r[2].top - r[0].bottom >= 16 && [...document.querySelectorAll('#voile [data-a="f-oui"]')].every((b) => b.getBoundingClientRect().height >= 44);
+    return { ok, detail: JSON.stringify({ fen: [fen.left, fen.right], r: r.map((a) => [Math.round(a.left), Math.round(a.right), Math.round(a.top), Math.round(a.bottom), Math.round(a.height)]),
+      b: [...document.querySelectorAll('#voile [data-a="f-oui"]')].map((b) => Math.round(b.getBoundingClientRect().height)) }) };
+  });
+  cas("le bâtiment : les champs tiennent dans la fenêtre, années côte à côte", mesureBati.ok);
+  if (!mesureBati.ok) console.log("       " + mesureBati.detail);
+  if (process.env.CAPTURES) {
+    await page.evaluate(() => document.getElementById("ch-annee").scrollIntoView({ block: "start" }));
+    await page.waitForTimeout(800);
+    await capture("lot2-bien-iphone-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2-bien-iphone-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+  }
+  // Le chauffage et l'énergie sur toute la largeur : leur liste aussi, chaque choix sur une ligne de 44 px (relecture du 21.12.2026).
+  await page.tap("#ch-chauffage");
+  await page.locator("#ch-chauffage-liste .sugg").first().waitFor();
+  const listeCh = await page.evaluate(() => {
+    const c = document.getElementById("ch-chauffage").getBoundingClientRect(), e = document.getElementById("ch-energie").getBoundingClientRect(), b = document.getElementById("ch-chauffage-liste").getBoundingClientRect();
+    const l = [...document.querySelectorAll("#ch-chauffage-liste .sugg")];
+    return { ok: c.width > 300 && Math.round(e.width) === Math.round(c.width) && b.width >= c.width - 1 && l.length >= 5
+      && l.every((x) => { const h = x.getBoundingClientRect().height, n = x.querySelector("span"); return h >= 44 && h < 56 && n.scrollWidth <= n.clientWidth + 1; }),
+      detail: JSON.stringify({ c: Math.round(c.width), e: Math.round(e.width), b: Math.round(b.width), h: l.map((x) => Math.round(x.getBoundingClientRect().height)) }) };
+  });
+  cas("le chauffage sur toute la largeur, sa liste en lignes de 44 px", listeCh.ok);
+  if (!listeCh.ok) console.log("       " + listeCh.detail);
+  await page.waitForTimeout(500);
+  await capture("lot2b-chauffage-iphone-clair");
+  await page.tap('#ch-chauffage-liste .sugg[data-n="Au sol et radiateurs"]');
+  await page.fill("#ch-energie", "Chauffage à distance");
+  await page.fill("#ch-annee", "1985"); await page.fill("#ch-renovation", "2023"); await page.fill("#ch-utile", "320"); await page.fill("#ch-terrasse", "45");
+  await page.tap('[data-a="f-oui"][data-k="ascenseur"][data-v="oui"]');
+  await page.tap('[data-a="f-oui"][data-k="appartement"][data-v="oui"]');
+  await page.fill("#ch-appartementM2", "80"); await page.fill("#ch-dependanceM2", "60");
+  await page.tap("#form-ok");
+  await toast("Enregistré");
+  // La fiche : les chiffres sans case vide, les valeurs d'un rang au même niveau, le chauffage et l'énergie en entier.
+  await page.locator(".specs .spec-mots").first().waitFor();
+  const grilleTel = await page.evaluate(() => {
+    const g = document.querySelector(".specs"), gap = parseFloat(getComputedStyle(g).columnGap), large = g.getBoundingClientRect().width, rangs = new Map();
+    for (const x of g.querySelectorAll(".spec")) { const r = x.getBoundingClientRect(), k = Math.round(r.top); (rangs.get(k) || rangs.set(k, []).get(k)).push({ w: r.width, b: x.querySelector("b"), l: x.querySelector("span").textContent }); }
+    const l = [...rangs.values()];
+    const mots = [...g.querySelectorAll(".spec-mots b")].every((b) => b.getClientRects().length === 1 && b.getBoundingClientRect().height < 30);
+    return { ok: mots && l.slice(0, -1).every((r) => r.reduce((s, x) => s + x.w, 0) + (r.length - 1) * gap >= large - 2) && l.every((r) => r.every((x) => Math.abs(x.b.getBoundingClientRect().bottom - r[0].b.getBoundingClientRect().bottom) < 1.5)),
+      detail: JSON.stringify(l.map((r) => r.map((x) => `${x.l}:${Math.round(x.w)}:${Math.round(x.b.getBoundingClientRect().bottom)}`))) };
+  });
+  cas("la fiche : aucune case vide, les valeurs d'un rang alignées", grilleTel.ok);
+  if (!grilleTel.ok) console.log("       " + grilleTel.detail);
+  if (process.env.CAPTURES) {
+    await page.evaluate(() => document.querySelector(".specs").scrollIntoView({ block: "start" }));
+    await page.waitForTimeout(800);
+    await capture("lot2b-fiche-iphone-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2b-fiche-iphone-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+  }
 
   // Les accès nominatifs (Greg, 06.12.2026) : le mot de passe de 19 signes se lit en entier sur l'iPhone, dans les
   // trois fenêtres qui le montrent ; un accès jamais utilisé ne porte pas de puce « 0 connexion ».
@@ -319,6 +403,39 @@ try {
   await page.tap('#bas [data-a="plus"]');
   await page.tap('#voile [data-v="acces"]');
   await page.waitForSelector('[data-a="acces-form"]');
+  // Les visites (Julien, 21.12.2026) : sur l'iPhone, les cartes l'une sous l'autre, entières.
+  {
+    const jourG = (j) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date(Date.now() - j * 86400000));
+    D1.sqlite.exec("CREATE TABLE IF NOT EXISTS visites_jour (site TEXT NOT NULL, jour TEXT NOT NULL, vues INTEGER NOT NULL, PRIMARY KEY (site, jour))");
+    D1.sqlite.exec("DELETE FROM visites_jour");
+    const poser = D1.sqlite.prepare("INSERT INTO visites_jour (site, jour, vues) VALUES (?, ?, ?)");
+    for (let j = 0; j < 30; j++) poser.run("geneve", jourG(j), 10 + ((j * 7) % 23));
+    for (const j of [0, 3, 12]) poser.run("marbella", jourG(j), 4 + j);
+    await page.evaluate(() => { ACCES.charge = false; chargerAcces(true); });
+    await page.waitForSelector(".visites .visite");
+    const tel = await page.evaluate(() => {
+      const cartes = [...document.querySelectorAll(".visites .visite")].map((c) => c.getBoundingClientRect());
+      const vue = document.querySelector(".visites").getBoundingClientRect();
+      return { empilees: cartes.every((r, i) => i === 0 || r.top - cartes[i - 1].bottom >= 16), entieres: cartes.every((r) => r.left >= vue.left - 1 && r.right <= vue.right + 1 && r.right <= innerWidth),
+        barres: [...document.querySelectorAll(".visite:first-child .v-jour")].every((b) => b.getBoundingClientRect().width >= 4) };
+    });
+    cas("Visites sur l'iPhone : les cartes l'une sous l'autre, 16 px entre elles", tel.empilees);
+    cas("Visites sur l'iPhone : rien ne déborde, chaque barre se voit", tel.entieres && tel.barres);
+    await page.tap(".visite:first-child .v-jour:nth-child(20)");
+    const bulle = await page.evaluate(() => getComputedStyle(document.querySelector(".visite:first-child .v-jour:nth-child(20)"), "::after").content);
+    cas("Visites sur l'iPhone : toucher une barre montre le jour et ses vues", /\d{2}\.\d{2}, \d+ vues/.test(bulle));
+    if (process.env.CAPTURES) {
+      await page.waitForSelector(".toast", { state: "hidden", timeout: 10000 }).catch(() => {});
+      await page.evaluate(() => { const v = document.querySelector(".visites"); v.previousElementSibling.scrollIntoView({ block: "start" }); });
+      await page.waitForTimeout(400);
+      await capture("lot3-visites-iphone-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await page.waitForTimeout(600);
+      await capture("lot3-visites-iphone-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    await page.evaluate(() => document.querySelector("#plan, #vue")?.scrollTo?.(0, 0));
+  }
   await page.tap('.contacts-tete [data-a="acces-form"]');
   cas("Nouvel accès : le mot de passe se lit en entier", await entier("#p-mdp"));
   // Prénom, Nom et Identifiant (Greg, 09.12.2026) : trois champs entiers dans la fenêtre, aucun sur l'autre.
@@ -367,6 +484,37 @@ try {
   }
   cas("Accès : les gestes d'une ligne font 44 px", !ciblesAcces.length && await page.locator("#vue .acces-actions .btn").count() >= 4);
   if (ciblesAcces.length) console.log("       " + ciblesAcces.join(" | "));
+  // « Fermer les sessions » au doigt (Julien, 21.12.2026) : le bouton dans la ligne, la confirmation, le toast.
+  {
+    const bouton = jamais.locator('[data-a="acces-fermer-sessions"]');
+    await bouton.scrollIntoViewIfNeeded();
+    const haut = async (l) => Math.round((await l.boundingBox())?.height || 0);
+    cas("iPhone : « Fermer les sessions » dans la ligne, 44 px", (await bouton.textContent()) === "Fermer les sessions" && await haut(bouton) >= 44);
+    if (process.env.CAPTURES) {
+      await page.waitForSelector(".toast", { state: "hidden", timeout: 10000 }).catch(() => {});
+      await att(300);
+      await capture("lot3b-fiche-acces-iphone-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await att(600);
+      await capture("lot3b-fiche-acces-iphone-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    await bouton.tap();
+    const ok = page.locator('#voile [data-a="acces-fermer-sessions-ok"]'), annuler = page.locator('#voile [data-a="annuler-fen"]');
+    await ok.waitFor();
+    cas("iPhone : la confirmation, ses deux boutons à 44 px", (await page.textContent("#f-titre")) === "Fermer les sessions ?"
+      && await haut(ok) >= 44 && await haut(annuler) >= 44);
+    if (process.env.CAPTURES) {
+      await att(300);
+      await capture("lot3b-confirmation-iphone-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await att(600);
+      await capture("lot3b-confirmation-iphone-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    await ok.tap();
+    cas("iPhone : « Sessions fermées. »", await toast("Sessions fermées.") && await page.locator("#voile .fenetre").count() === 0);
+  }
 
   // La fenêtre Biens au doigt (Greg, 09.12.2026) : elle tient au-dessus de la barre du bas, la liste défile seule, les
   // réglages d'un bien bloqué restent dans la fenêtre, chaque geste fait 44 px.

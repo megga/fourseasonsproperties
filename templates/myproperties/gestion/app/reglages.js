@@ -5,14 +5,41 @@
 const renovation = () => document.querySelectorAll(".r-plus").forEach((x) => {
   x.hidden = !S.rech.plus || (x.classList.contains("r-reno") && S.rech.reno !== true) || (x.classList.contains("r-flex") && S.rech.delai !== "flexible");
 });
+// Les chambres d'une recherche : un minimum, et un maximum s'il y en a un (Greg, 21.12.2026 : « 5/6 »). « 5 », « 5/6 »,
+// « 5-6 », « 5 à 6 » ou « 5 ou 6 » ; rien, aucun critère ; null, une saisie illisible.
+function chambresDe(t) {
+  const x = String(t || "").trim().toLowerCase();
+  if (!x) return { min: null, max: null };
+  const m = /^(\d{1,2})(?:\s*(?:\/|-|–|à|a|ou)\s*(\d{1,2}))?$/.exec(x);
+  if (!m) return null;
+  const a = +m[1], b = m[2] == null ? null : +m[2];
+  return b == null || a === b ? { min: a || null, max: null } : { min: Math.min(a, b) || null, max: Math.max(a, b) };
+}
+const chambresTexte = (c) => (c.chambres && c.chambresMax ? `${c.chambres} à ${c.chambresMax}` : c.chambresMax ? `0 à ${c.chambresMax}` : String(c.chambres ?? ""));
+// Les saisies qui proposent (fenetres.js, PROPOSE).
+Object.assign(A, {
+  "propose-choisir": (id, el) => ajouterPropose(id, el.dataset.n, el.dataset.k),
+  "propose-retirer": (id, el) => {
+    const conf = PROPOSE[id], l = S.rech[conf.multi], k = l.indexOf(el.dataset.n);
+    if (k >= 0) l.splice(k, 1);
+    dessinerPuces(id); BROUILLON.marquer();
+    document.getElementById(id)?.focus();
+  },
+  "propose-focus": (id, el, e) => { if (e?.target === el) document.getElementById(id)?.focus(); },
+});
 Object.assign(A, {
   "c-filtre": (v) => { S.contacts.filtre = v; S.contacts.n = 30; rendreGarder(); },
   // Le tri sur téléphone : dans une feuille, comme les filtres du portefeuille (mobile.js).
   "c-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="ct-tri" aria-label="Trier">${options(S.contacts.tri, TRIS_CONTACTS)}</select></div>`,
     pied: `<button type="button" class="btn" id="ct-ok" data-a="fermer">${afficherContacts()}</button>` }),
   "c-plus": () => { S.contacts.n += 30; $("#contacts-liste").innerHTML = listeContacts(); },
-  "c-ouvrir": (v) => { S.ouverte = v; S.contacts.depuisMatch = null; rendre(); window.scrollTo(0, 0); },
-  "c-retour": () => { if (S.contacts.depuisMatch === S.ouverte) S.vue = "match"; S.ouverte = null; S.contacts.depuisMatch = null; rendre(); },
+  "c-ouvrir": (v) => { S.ouverte = v; S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; rendre(); window.scrollTo(0, 0); },
+  // Le retour mène là d'où la page client a été ouverte : Match, les Envois, sinon les contacts.
+  "c-retour": () => {
+    if (S.contacts.depuisMatch === S.ouverte) S.vue = "match";
+    else if (S.contacts.depuisEnvois === S.ouverte) S.vue = "envois";
+    S.ouverte = null; S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; rendre();
+  },
   deplier: (v) => { S.ouverte = S.ouverte === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
   // La fiche d'une recherche, avec les colonnes de Greg (vocal du 22.11.2026) : le client, le bien, le budget, les
   // critères et le suivi. Les choix se font d'un appui ; un second appui sur le choix pressé le retire.
@@ -20,7 +47,8 @@ Object.assign(A, {
     const r = (RECHERCHES.find((x) => x.id === v) || {}).brut || { client: {}, criteres: { transaction: "vente", devise: DEVISE_SITE[S.site] || "CHF" }, suivi: { statut: "active" } };
     const cl = r.client || {}, c = r.criteres || {}, sv = r.suivi || {};
     S.rech = { trans: c.transaction || "vente", devise: c.devise || "CHF", direct: cl.direct ?? null, reno: c.renovation ?? null, delai: c.delai || null,
-      piscine: c.piscineVoulue || null, fin: c.financement || null, off: c.offMarket ?? null, statut: sv.statut || "active", types: [...(c.types || [])] };
+      piscine: c.piscineVoulue || null, fin: c.financement || null, off: c.offMarket ?? null, statut: sv.statut || "active", types: [...(c.types || [])],
+      communes: [...(c.communes || [])], quartiers: [...(c.quartiers || [])] };
     const choix = (k, val, opts, multi = false) => `<div class="choix-groupe">${opts.map(([o, l]) => `<button type="button" data-a="${multi ? "r-multi" : "r-choix"}" data-k="${k}" data-v="${o}" aria-pressed="${multi ? val.includes(o) : val === o}">${l}</button>`).join("")}</div>`;
     const groupe = (lab, k, val, opts, cls = "c2", multi = false) => `<div class="champ ${cls}"><span class="lab">${lab}</span>${choix(k, val, opts, multi)}</div>`;
     const nb = (x) => (x ? espaces(x) : ""), oui = [["oui", "Oui"], ["non", "Non"]], on = (b) => (b === true ? "oui" : b === false ? "non" : "");
@@ -32,15 +60,15 @@ Object.assign(A, {
     fenetre({ titre: v ? "Modifier le contact" : "Nouveau contact", large: true, cls: "fenetre-contact",
       corps: `${champP("r-prenom", "Prénom", cl.prenom || "", "c1")}${champP("r-nom", "Nom", cl.nom || "", "c1")}
         ${champP("r-tel", "Téléphone", cl.telephone || "", "c1")}${date("r-relance", "Relance", sv.relance)}
-        ${groupe("Transaction", "trans", S.rech.trans, [["vente", "Achat"], ["location", "Location"]])}
-        ${champP("r-communes", "Où", (c.communes || []).join(", "), "c1", "Cologny, Vandœuvres")}${champP("r-max", "Budget maximum", nb(c.budgetMax), "c1")}
+        ${groupe("Transaction", "trans", S.rech.trans, [["vente", "Achat"], ["location", "Location"]], "c2 r-trans")}
+        ${champPropose("r-communes", "Où", "", "c1 r-ou", { multi: S.rech.communes, ph: "Cologny, Vandœuvres" })}${champP("r-max", "Budget maximum", nb(c.budgetMax), "c1")}
         ${groupe("Type de bien", "types", S.rech.types, [["appartement", "Appartement"], ["villa", "Villa"], ["chalet", "Chalet"], ["terrain", "Terrain"], ["hotel", "Hôtel"], ["immeuble", "Immeuble"]], "c4", true)}
         <div class="c4"><button type="button" class="lien-tout" data-a="r-plus" aria-expanded="false">Plus de critères</button></div>
         ${titre("Le client")}${champP("r-email", "E-mail", cl.email || "", "c2" + P)}
         ${groupe("Contact direct", "direct", on(S.rech.direct), oui, "c2" + P)}${champP("r-apporteur", "Sinon, qui l’a envoyé", cl.apporteur || "", "c2" + P)}
-        ${titre("Le bien")}${groupe("Off-market", "off", on(S.rech.off), oui, "c2" + P)}${champP("r-quartiers", "Quartiers", (c.quartiers || []).join(", "), "c2" + P, "Champel, Florissant")}
+        ${titre("Le bien")}${groupe("Off-market", "off", on(S.rech.off), oui, "c2" + P)}${champPropose("r-quartiers", "Quartiers", "", "c2" + P, { multi: S.rech.quartiers, ph: "Champel, Florissant" })}
         ${champP("r-surface", "Surface habitable minimum (m²)", nb(c.surface), "c1" + P)}${champP("r-terrain", "Surface de la parcelle (m²)", nb(c.terrain), "c1" + P)}
-        ${champP("r-ch", "Chambres", c.chambres ?? "", "c1" + P)}${champP("r-sdb", "Salles de bains", c.sdb ?? "", "c1" + P)}
+        ${champP("r-ch", "Chambres", chambresTexte(c), "c1" + P, "5 à 6")}${champP("r-sdb", "Salles de bains", c.sdb ?? "", "c1" + P)}
         ${champP("r-parking", "Places de parking", c.parking ?? "", "c1" + P)}${champP("r-garage", "Places de garage", c.garage ?? "", "c1" + P)}
         ${groupe("Piscine", "piscine", S.rech.piscine, [["piscine", "Existante"], ["piscinable", "Piscinable"]], "c2" + P)}
         ${titre("Le budget")}${champP("r-ideal", "Budget idéal", nb(c.budgetIdeal), "c1" + P)}
@@ -71,13 +99,17 @@ Object.assign(A, {
   },
   "recherche-ok": (v) => {
     const val = (id) => $("#" + id).value.trim(), n = (id) => +val(id).replace(/\D/g, "") || null, liste = (id) => val(id).split(",").map((s) => s.trim()).filter(Boolean);
+    // Les puces, et ce qui reste tapé sans avoir été choisi.
+    const lieux = (id, k) => [...new Set([...S.rech[k], ...liste(id)])];
     if (!val("r-nom")) return toast("Indiquez le nom du client.");
+    const ch = chambresDe(val("r-ch"));
+    if (!ch) return toast("Chambres : un nombre, ou de 5 à 6.");
     const avant = RECHERCHES.find((x) => x.id === v), reno = S.rech.reno;
     // Sans « notes » : le serveur garde la note de la fiche telle qu'elle est (le panneau Notes l'écrit).
     const corps = {
       client: { prenom: val("r-prenom"), nom: val("r-nom"), telephone: val("r-tel"), email: val("r-email"), direct: S.rech.direct, apporteur: S.rech.direct === true ? "" : val("r-apporteur") },
-      criteres: { transaction: S.rech.trans, offMarket: S.rech.off, types: S.rech.types, communes: liste("r-communes"), quartiers: liste("r-quartiers"),
-        surface: n("r-surface"), terrain: n("r-terrain"), chambres: n("r-ch"), sdb: n("r-sdb"), parking: n("r-parking"), garage: n("r-garage"),
+      criteres: { transaction: S.rech.trans, offMarket: S.rech.off, types: S.rech.types, communes: lieux("r-communes", "communes"), quartiers: lieux("r-quartiers", "quartiers"),
+        surface: n("r-surface"), terrain: n("r-terrain"), chambres: ch.min, chambresMax: ch.max, sdb: n("r-sdb"), parking: n("r-parking"), garage: n("r-garage"),
         // Plus de budget minimum dans la fiche (concept A) : un ancien minimum s'efface, sinon il bloquait un maximum plus bas.
         budgetMin: null, budgetIdeal: n("r-ideal"), budgetMax: n("r-max"), devise: S.rech.devise, renovation: reno,
         budgetHorsRenovation: reno ? n("r-hors") : null, budgetRenovation: reno ? n("r-travaux") : null,

@@ -70,6 +70,7 @@ import { estUneRelecture } from "./notes.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 import { allumes, indexAvecModules, moduleDe } from "./modules.mjs";
 import { estUneRelectureDuPanneau, FICHIERS_DU_PANNEAU, MODULE_PANNEAU, panneauOuvert } from "./alix-panneau.mjs";
+import { comptesDesEnvois, FICHIERS_DES_ENVOIS, MODULE_ENVOIS, ROUTES_DE_LA_LISTE } from "./envois-comptes.mjs";
 import { TOUR, noterAction, prixRange } from "./alix-actions.mjs";
 import { alixLitUnDepot } from "./alix-pieces.mjs";
 import { CLIENT } from "../site.mjs";
@@ -171,6 +172,21 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
     });
   }
 
+  // Le module envois allumé ne s'ouvre qu'aux comptes de sa liste (gestion/envois-comptes.mjs) : pour les autres, il
+  // quitte les modules de cette requête, et tout ce qui suit répond comme s'il était éteint. La liste ne se lit que
+  // pour les routes et les fichiers qui en dépendent.
+  if (config.modules.has(MODULE_ENVOIS)) {
+    const route = chemin.startsWith(PREFIXE_API + "/") ? chemin.slice(PREFIXE_API.length) : null;
+    const utile = route ? ROUTES_DE_LA_LISTE.test(route)
+      : PAGES_DES_MODULES.includes(chemin) || FICHIERS_DES_ENVOIS.includes(chemin);
+    config.comptesEnvois = utile ? await comptesDesEnvois(env) : new Set();
+    if (!config.comptesEnvois.has(session.courtier)) {
+      config.modules = new Set([...config.modules].filter((m) => m !== MODULE_ENVOIS));
+      config.envoisFermes = true;
+      if (route && moduleDe(route) === MODULE_ENVOIS) return json({ erreur: "Introuvable." }, 404);
+    }
+  }
+
   // Le module alix-panneau allumé ne s'ouvre qu'aux comptes de sa liste (gestion/alix-panneau.mjs) : pour les autres,
   // sa route répond comme celle d'un module éteint, plus haut, sans prolonger la session. Une seule exception : Alix lit
   // un dépôt du panneau (GET /alix/pieces/<id>) au nom d'un compte dont le panneau est ouvert (gestion/alix-pieces.mjs).
@@ -208,26 +224,29 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
   }
   // Le panneau d'Alix fermé à ce compte, ou éteint : ses fichiers sont introuvables, et la page, gestion/client.json
   // répondent comme le déploiement du module éteint (gestion/alix-panneau.mjs).
-  // La liste n'est lue que pour ces chemins, pas pour chaque script de app/.
-  const fermePanneau = (FICHIERS_DU_PANNEAU.includes(chemin) || (config.modules.has(MODULE_PANNEAU) && PAGES_DU_PANNEAU.includes(chemin)))
+  // La liste n'est lue que pour ces chemins, pas pour chaque script de app/. Les envois fermés à ce compte : de même.
+  const fermeEnvois = config.envoisFermes === true;
+  const fermePanneau = (FICHIERS_DU_PANNEAU.includes(chemin) || (config.modules.has(MODULE_PANNEAU) && PAGES_DES_MODULES.includes(chemin)))
     && !(await panneauOuvert(env, config, session));
-  if (fermePanneau && FICHIERS_DU_PANNEAU.includes(chemin)) {
+  if ((fermePanneau && FICHIERS_DU_PANNEAU.includes(chemin)) || (fermeEnvois && FICHIERS_DES_ENVOIS.includes(chemin))) {
     return new Response("Introuvable", { status: 404, headers: { "Cache-Control": "no-store" } });
   }
-  const page = pagePrivee(fermePanneau ? await sansPanneau(request, env, config, chemin) : await env.ASSETS.fetch(request));
+  const page = pagePrivee(fermePanneau || (fermeEnvois && PAGES_DES_MODULES.includes(chemin))
+    ? await sansModules(request, env, config, chemin, [...(fermePanneau ? [MODULE_PANNEAU] : []), ...(fermeEnvois ? [MODULE_ENVOIS] : [])])
+    : await env.ASSETS.fetch(request));
   // Les scripts et styles de app/ se gardent, mais le navigateur redemande s'ils ont changé (un 304 sans
   // corps sinon) : environ 250 Ko de moins à chaque ouverture (audit du 17.12.2026). Les pages, jamais.
   if (chemin.startsWith(PREFIXE_GESTION + "/app/")) page.headers.set("Cache-Control", "private, no-cache");
   return prolonger(page, session, config);
 }
 
-/** Ce que le module alix-panneau change dans le déploiement, hors de ses fichiers : la page et gestion/client.json. */
-const PAGES_DU_PANNEAU = [PREFIXE_GESTION + "/", PREFIXE_GESTION + "/index.html", PREFIXE_GESTION + "/client.json"];
+/** Ce qu'un module fermé à un compte (alix-panneau, envois) change, hors de ses fichiers : la page et gestion/client.json. */
+const PAGES_DES_MODULES = [PREFIXE_GESTION + "/", PREFIXE_GESTION + "/index.html", PREFIXE_GESTION + "/client.json"];
 
-/** La réponse du déploiement telle que le module alix-panneau éteint la donnerait : la page HTML sans la ligne de
- *  app/alix.js (indexAvecModules, comme scripts/site-config.mjs), gestion/client.json sans le module, écrit comme
+/** La réponse du déploiement telle que ces modules éteints la donneraient : la page HTML sans leurs lignes
+ *  (indexAvecModules, comme scripts/site-config.mjs), gestion/client.json sans eux, écrit comme
  *  site-config.mjs l'écrit. Sans les en-têtes conditionnels : un 304 rendrait la page gardée d'un compte de la liste. */
-async function sansPanneau(request, env, config, chemin) {
+async function sansModules(request, env, config, chemin, fermes) {
   const entetes = new Headers(request.headers);
   for (const e of ["If-None-Match", "If-Modified-Since"]) entetes.delete(e);
   const reponse = await env.ASSETS.fetch(new Request(request, { headers: entetes }));
@@ -235,11 +254,11 @@ async function sansPanneau(request, env, config, chemin) {
   const client = chemin === PREFIXE_GESTION + "/client.json";
   if (reponse.status !== 200 || (!html && !client)) return reponse;
   let corps = await reponse.text();
-  if (html) corps = indexAvecModules(corps, [...config.modules].filter((m) => m !== MODULE_PANNEAU));
+  if (html) corps = indexAvecModules(corps, [...config.modules].filter((m) => !fermes.includes(m)));
   else {
     try {
       const lu = JSON.parse(corps);
-      if (Array.isArray(lu?.modules)) lu.modules = lu.modules.filter((m) => m !== MODULE_PANNEAU);
+      if (Array.isArray(lu?.modules)) lu.modules = lu.modules.filter((m) => !fermes.includes(m));
       corps = JSON.stringify(lu, null, 2) + "\n";
     } catch {}
   }

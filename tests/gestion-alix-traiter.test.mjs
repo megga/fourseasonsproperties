@@ -499,6 +499,28 @@ console.log("\nL'envoi préparé");
   cas("envoyer_deux_recherches : deux recherches au même numéro, rien d'inscrit", deux.status === 200 && deux.json.inscrit === null
     && (await envoisDe(DOUBLE_A)).length === 0 && (await envoisDe(DOUBLE_B)).length === 0, deux.corps);
 
+  // envoyer_recherche_visee : le socle nomme la recherche, deux clients au même numéro ne se confondent plus.
+  preparer({ numero: "41790000022", nom: "Client Essai Double B" });
+  porte.etat = { etat: "envoye", nom: "Client Essai Double B", numero: "41790000022", slug: BIEN, recherche: DOUBLE_B };
+  const visee = await geste(id, { geste: "envoyer" });
+  cas("envoyer_recherche_visee : inscrit dans la recherche que le socle nomme, l'autre au même numéro intacte", visee.status === 200 && visee.json.inscrit === true
+    && (await envoisDe(DOUBLE_B)).some((x) => x.slug === BIEN && x.envoye === jour(0)) && (await envoisDe(DOUBLE_A)).length === 0, visee.corps);
+  preparer();
+  porte.etat = { etat: "envoye", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN, recherche: "recherche-disparue" };
+  const nInscrit = (await envoisDe(INSCRIT)).length;
+  const disparue = await geste(id, { geste: "envoyer" });
+  cas("…recherche nommée introuvable : rien d'inscrit, pas même par le numéro", disparue.status === 200 && disparue.json.inscrit === null
+    && (await envoisDe(INSCRIT)).length === nInscrit, disparue.corps);
+
+  // envoyer_autre_courtier : Julien, admin, voit les clients de Marie ; son envoi ne s'inscrit jamais chez elle.
+  const DE_MARIE = (await appel("POST", "/api/gestion/clients/recherches", { courtier: MARIE, corps: { client: { nom: "Client De Marie", telephone: "+41 79 000 00 77" }, criteres: { transaction: "vente" } } })).json.recherche.id;
+  for (const [cas_, recherche] of [["par le numéro", undefined], ["nommée par le socle", DE_MARIE]]) {
+    preparer({ numero: "41790000077", nom: "Client De Marie" });
+    porte.etat = { etat: "envoye", nom: "Client De Marie", numero: "41790000077", slug: BIEN, ...(recherche ? { recherche } : {}) };
+    const chezElle = await geste(id, { geste: "envoyer" });
+    cas(`envoyer_autre_courtier, ${cas_} : rien d'inscrit chez l'autre courtier`, chezElle.status === 200 && chezElle.json.inscrit === null && (await envoisDe(DE_MARIE)).length === 0, chezElle.corps);
+  }
+
   // envoyer_message_trace
   preparer({ document: null, slug: null });
   porte.etat = { etat: "envoye", nom: "Client Essai Envoi", numero: "41790000021", slug: null };

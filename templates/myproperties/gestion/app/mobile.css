@@ -5,13 +5,14 @@
 .deplier{background:none;border:0;padding:0;font:inherit;color:inherit;letter-spacing:inherit;display:inline-flex;align-items:baseline;gap:6px;cursor:default;text-align:left}
 .villes sup,.carnets sup{font-size:var(--t-11);color:var(--gris);vertical-align:super;line-height:1;margin-left:4px}
 .villes button[aria-pressed="true"] sup,.carnets button[aria-pressed="true"] sup{color:var(--rail-gris)}
-/* La feuille « Plus » (menu du bas) : Greg, puis une ligne par geste, la version à son pied. */
+/* La feuille « Plus » (menu du bas) : Greg et la version en tête, puis une ligne par geste. */
 .moi-feuille{display:flex;align-items:center;gap:12px}
 .moi-feuille img{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top;background:var(--sable)}
 .ligne-plus{display:flex;align-items:center;min-height:56px;width:100%;padding:0 var(--e2);border:0;border-radius:12px;background:var(--sable);color:var(--nuit);font-size:var(--t-15);text-align:left}
 /* « Effacer », au bout du menu de la visibilité sur téléphone : en rouge, comme le bouton qui le confirme. */
 .menu-deroulant .sugg[data-valeur="effacer"] span:last-child{color:var(--rouge)}
 .version-feuille{min-height:44px;background:none;border:0;padding:0;font-size:var(--t-11);letter-spacing:.04em;color:var(--gris)}
+.moi-feuille .version-feuille{margin-left:auto;font-weight:400}
 
 /* Au toucher : des cibles d'au moins 44 px et des champs en 16 px (sous 16 px, l'iPhone zoome à chaque saisie). */
 @media (max-width:1099px),(pointer:coarse){
@@ -82,6 +83,20 @@
   /* Les feuilles (Plus, Filtres) : posées sur le bas de l'écran. */
   .voile:has(.feuille){align-items:flex-end;padding:0}
   .fenetre.feuille{max-width:100%;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+  /* Plus : la feuille se pose sur la barre du bas, qui reste au-dessus du voile pour aller ailleurs ou refermer Plus
+     (Greg, 21.12.2026). La barre porte déjà la zone sûre. */
+  body:has(#voile:not([hidden]) .feuille-plus) .bas{z-index:51}
+  body:has(#voile:not([hidden]) .feuille-plus) .bas button[aria-current="page"]{color:var(--rail-gris)}
+  body:has(#voile:not([hidden]) .feuille-plus) .bas [data-a="plus"]{color:var(--rail-encre)}
+  .voile:has(.feuille-plus){padding-bottom:calc(65px + env(safe-area-inset-bottom,0px))}
+  .fenetre.feuille.feuille-plus{padding-bottom:0}
+  /* Tout tient au-dessus de la barre (relecture du 21.12.2026) : sans pied, des lignes plus serrées, sous l'heure. */
+  .voile:has(.feuille-plus){padding-top:env(safe-area-inset-top,0px)}
+  .feuille-plus .pied:empty{display:none}
+  .feuille-plus .f-champs{gap:12px;padding-bottom:var(--e2)}
+  /* La barre au doigt : pas de carré gris au toucher, la couleur de l'onglet actif dès l'appui. */
+  .bas button{-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+  .bas button:active{color:var(--rail-encre)}
   .feuille .f-champs{grid-template-columns:minmax(0,1fr)}
   .feuille .pied{justify-content:space-between}
   .feuille #ff-ok,.feuille #ct-ok{flex:1}
@@ -124,6 +139,7 @@
   .carte-titre{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .bas{padding-top:0;padding-bottom:env(safe-area-inset-bottom,0px)}
   .bas button{flex-direction:row;gap:var(--e1);min-height:44px}
+  .voile:has(.feuille-plus){padding-bottom:calc(44px + env(safe-area-inset-bottom,0px))}
   .plan{padding-bottom:calc(44px + env(safe-area-inset-bottom,0px))}
   .toast{bottom:calc(60px + env(safe-area-inset-bottom,0px))}
 }
@@ -134,7 +150,9 @@
   .specs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;margin-top:var(--e3)}
   .spec{padding:8px 0}
   .spec span{font-size:10px;letter-spacing:.08em}
-  .spec b{font-size:var(--t-15);margin-top:4px}
+  .spec b,.spec.spec-mots b{font-size:var(--t-15);margin-top:4px}
+  /* Le chauffage et l'énergie sur toute la largeur : leurs mots tiennent, la grille n'a pas de trou. */
+  .spec.spec-mots{grid-column:1 / -1}
   /* Présentation : la bascule et « Modifier » à 44 px ; la bande à revoir passe ses gestes à la ligne. */
   .bloc .pres-modifier{height:44px}
   .bloc .revoir .btn-blanc{height:44px}
@@ -165,4 +183,14 @@
   .fenetre-pdf .pdf-tuile{min-height:44px}
   .fenetre-pdf .pied .btn{flex:1;justify-content:center}
   .legendes .saisie{height:44px;font-size:16px}
+}
+
+/* Les saisies qui proposent, au doigt (fenetres.js, PROPOSE) : des lignes de 44 px ; sur iPhone, le chauffage et l'énergie
+   sur toute la largeur, leur liste aussi, sans couper « Au sol et radiateurs ». */
+@media (max-width:1099px),(pointer:coarse){
+  .sugg{min-height:44px;align-items:center}
+}
+@media (max-width:560px){
+  .fenetre.panneau-droite .champ.bati-mots{grid-column:1 / -1}
+  .f-champs .bati-mots + .bati-mots{margin-top:0}
 }

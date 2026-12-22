@@ -15,7 +15,8 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const INDEX = path.join(SITE, "gestion", "index.html");
 // index.html tel que la gestion le sert à Four Seasons : l'Apparence allumée (V2.15.0), le fichier entier.
-const indexServi = () => fs.readFileSync(INDEX, "utf8");
+// Les envois (lot 5) sont fermés à ces comptes (gestion/envois-comptes.mjs) : leurs deux lignes ne sont pas servies.
+const indexServi = () => fs.readFileSync(INDEX, "utf8").replace('<link rel="stylesheet" href="app/envois.css">\n', "").replace('<script src="app/envois.js"></script>\n', "");
 const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
 const { CLE_COMPTES, comptesDuPanneau } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
@@ -46,7 +47,9 @@ const R2 = fauxR2();
 const db = await fauxD1();
 fauxGithub(RACINE);
 const MODULES_ALLUMES = lireClient("fourseasons").modules;
-const MODULES_ETEINTS = MODULES_ALLUMES.filter((m) => m !== "alix-panneau");
+// Sans liste des envois, leur module est fermé à tous : éteint, dans les deux cas.
+const MODULES_ETEINTS = MODULES_ALLUMES.filter((m) => m !== "alix-panneau" && m !== "envois");
+const MODULES_JULIEN = MODULES_ALLUMES.filter((m) => m !== "envois");
 const { CLIENT } = composer(lireClient("fourseasons"), "geneve");
 const ALIX_JS = fs.readFileSync(path.join(SITE, "gestion", "app", "alix.js"), "utf8");
 const ALIX_CSS = fs.readFileSync(path.join(SITE, "gestion", "app", "alix.css"), "utf8");
@@ -254,7 +257,7 @@ const julien = {
   client: await appel("GET", "/gestion/client.json", { courtier: JULIEN }),
   route: await appel("GET", "/api/gestion/alix/conversation", { courtier: JULIEN }),
 };
-cas("le compte de la liste voit le module : /donnees le porte", JSON.stringify(modulesDe(julien.donnees)) === JSON.stringify(MODULES_ALLUMES));
+cas("le compte de la liste voit le module : /donnees le porte", JSON.stringify(modulesDe(julien.donnees)) === JSON.stringify(MODULES_JULIEN));
 cas("…index.html porte la ligne du script", julien.index.corps.includes(SCRIPT) && julien.index.corps === indexServi());
 cas("…app/alix.js et app/alix.css : 200", julien.js.status === 200 && julien.js.corps === ALIX_JS && julien.css.status === 200);
 cas("…gestion/client.json porte le module", JSON.parse(julien.client.corps).modules.includes("alix-panneau"));

@@ -43,7 +43,7 @@ function copier(texte, message) {
 }
 const champ = (k, label, val, cls = "c2", o = {}) => `<div class="champ ${cls}"><label for="ch-${k}">${label}</label>${o.area
   ? `<textarea class="saisie" id="ch-${k}" data-c="f.${k}" rows="${o.rows || 3}">${esc(val)}</textarea>`
-  : `<input class="saisie${o.num ? " num" : ""}" id="ch-${k}" data-c="f.${k}" value="${esc(val)}"${o.num ? ' inputmode="numeric"' : ""}${o.ph ? ` placeholder="${esc(o.ph)}"` : ""}${o.liste ? ` list="${o.liste}"` : ""}>`}</div>`;
+  : `<input class="saisie${o.num ? " num" : ""}" id="ch-${k}" data-c="f.${k}" value="${esc(val)}"${o.num ? ' inputmode="numeric"' : ""}${o.max ? ` maxlength="${o.max}"` : ""}${o.ph ? ` placeholder="${esc(o.ph)}"` : ""}${o.liste ? ` list="${o.liste}"` : ""}>`}</div>`;
 const champP = (id, label, val, cls, ph) => `<div class="champ ${cls}"><label for="${id}">${label}</label><input class="saisie" id="${id}" value="${esc(val)}"${ph ? ` placeholder="${esc(ph)}"` : ""}></div>`;
 // Les listes déroulantes de la nouvelle annonce : même rôle que les boutons de groupe.
 const liste = (k, label, val, opts, cls = "c2", vide = "") => `<div class="champ ${cls}"><label for="ch-${k}">${label}</label><select class="saisie" id="ch-${k}" data-c="f.${k}">${vide ? `<option value=""${val ? "" : " selected"} disabled>${vide}</option>` : ""}${opts.map(([v, l]) => `<option value="${esc(v)}"${val === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
@@ -62,10 +62,17 @@ function formDe(b, anglais) {
     transaction: b.transaction, modePrix: b.montant == null ? "demande" : "montant", montant: b.montant == null ? "" : espaces(b.montant), devise: b.devise, periode: b.periode || "mois",
     type: b.type, site: b.site, commune: b.site === "geneve" ? b.commune : b.quartier, lieuChoisi: b.site === "geneve" ? b.commune : b.quartier, lieuDepart: b.site === "geneve" ? b.commune : b.quartier, npa: (/(?:^|[\s,])(\d{4,5})\s/.exec(b.adresse) || [])[1] || "", localite: "", adresseAuto: false, adresse: b.adresse, ref: b.ref,
     surface: b.surface ?? "", terrain: b.terrain ?? "", pieces: b.pieces ?? "", chambres: b.chambres ?? "", sdb: b.sdb ?? "", parkings: b.parkings ?? "", etage: b.etage || "", visibilite: "enligne", photos: [],
+    ...batimentDe(b),
   };
   const site = S.site === "tous" ? "geneve" : S.site;
   return { titre: "", langueOrigine: "fr", blocs: [{ t: "p", v: "" }], transaction: "vente", modePrix: "montant", montant: "", devise: DEVISE_SITE[site], periode: "mois",
-    type: "", site, commune: "", lieuChoisi: null, npa: "", localite: "", adresseAuto: true, etape: 0, max: 0, adresse: "", ref: "", surface: "", terrain: "", pieces: "", chambres: "", sdb: "", parkings: "", etage: "", visibilite: "enligne", photos: [] };
+    type: "", site, commune: "", lieuChoisi: null, npa: "", localite: "", adresseAuto: true, etape: 0, max: 0, adresse: "", ref: "", surface: "", terrain: "", pieces: "", chambres: "", sdb: "", parkings: "", etage: "", visibilite: "enligne", photos: [], ...batimentDe(null) };
+}
+// Le bâtiment dans le formulaire, en textes (comme les champs) : années, chauffage, énergie, surfaces, oui ou non.
+function batimentDe(b) {
+  const t = (v) => (v == null ? "" : String(v)), o = (x) => x || { v: "", m2: null };
+  return { annee: t(b?.annee), renovation: t(b?.renovation), chauffage: t(b?.chauffage), energie: t(b?.energie), utile: t(b?.utile), terrasse: t(b?.terrasse),
+    ascenseur: o(b?.ascenseur).v, appartement: o(b?.appartement).v, appartementM2: t(o(b?.appartement).m2), dependance: o(b?.dependance).v, dependanceM2: t(o(b?.dependance).m2) };
 }
 const platLieu = (t) => plat(t).replace(/[^a-z0-9]+/g, " ").trim();
 const lieuValide = (f) => { const q = String(f.commune).trim(); return !!q && (f.lieuChoisi === q || LIEUX[f.site].some((x) => platLieu(x[0]) === platLieu(q))); };
@@ -83,6 +90,10 @@ function manqueEtape(f, e) {
     if (!f.type) m.push("le type");
     if (f.modePrix === "montant" && !(+String(f.montant).replace(/\D/g, "") > 0)) m.push("le prix");
     if (CHIFFRES.some((k) => Number.isNaN(entierDe(f[k])))) m.push("des chiffres en nombres entiers (surface, pièces, chambres…)");
+    // Les surfaces du bâtiment : un nombre entier positif, ou vide ; celle d'un « oui » ne compte que si « Oui » est choisi.
+    const surfaces = ["utile", "terrasse", ...["appartement", "dependance"].filter((k) => f[k] === "oui").map((k) => k + "M2")];
+    if (surfaces.some((k) => { const n = entierDe(f[k]); return Number.isNaN(n) || n === 0; })) m.push("des surfaces en nombres entiers positifs");
+    if (["annee", "renovation"].some((k) => String(f[k] ?? "").trim() && !/^\d{4}$/.test(String(f[k]).trim()))) m.push("des années en 4 chiffres");
   }
   if (e === 2) { if (!f.titre.trim()) m.push("le titre"); if (!f.blocs.some((x) => x.v.trim())) m.push("la description"); }
   return m;
@@ -184,6 +195,162 @@ function rendreSuggestions() {
   box.hidden = !box.innerHTML;
   if (etaitCache && !box.hidden) anim(box, { opacity: [0, 1], y: [-8, 0] }, { duration: 0.2 });
 }
+// Le bâtiment (Greg, 21.12.2026), en quatre groupes : les années ; le chauffage et l'énergie ; les surfaces ; les
+// équipements, oui ou non, la surface d'un « oui » à côté. Un second appui sur le choix pressé le retire.
+/* Une saisie qui propose : le chauffage et l'énergie d'un bien, les communes et les quartiers d'une recherche
+   (Greg, 21.12.2026). La liste suit la frappe ; flèches, Entrée et Échap ; un texte hors liste reste possible. Une
+   saisie à plusieurs valeurs (multi : la clé de S.rech) les montre en puces, qu'on retire une à une. */
+const CHAUFFAGES = ["Au sol", "Radiateurs", "Au sol et radiateurs", "Électrique au sol", "Plafond rayonnant", "Convecteurs"];
+const ENERGIES = ["Pompe à chaleur", "Gaz", "Mazout", "Électrique", "Bois", "Chauffage à distance", "Solaire"];
+const parmi = (liste, q) => { const p = platLieu(q); return liste.filter((x) => !p || platLieu(x).split(" ").some((w) => w.startsWith(p))).map((x) => [x, ""]); };
+// Le lieu de la liste officielle qu'un lieu fréquent désigne : le même nom, ou ce nom suivi de son canton
+// (« Corsier » est « Corsier (GE) », pas « Corsier-sur-Vevey »).
+const entreeFrequente = (site, n) => { const p = platLieu(n), l = LIEUX[site] || [];
+  return l.find((x) => platLieu(x[0]) === p) || l.filter((x) => platLieu(x[0].replace(/\s*\([^)]*\)$/, "")) === p).sort((a, b) => a[2] - b[2])[0] || null; };
+// Sa région ; une localité (« Conches ») prend celle de sa commune.
+const regionFrequente = (site, n, x) => (x || (LIEUX[site] || []).find((y) => (y[3] || []).some((c) => platLieu(c[1]) === platLieu(n))) || [])[1] || "";
+// Les lieux les plus demandés d'abord, écrits comme sur le site (« Vandœuvres », « Corsier ») ; puis la liste officielle,
+// sans redire un lieu fréquent sous son nom officiel.
+function lieuxDe(sites, q) {
+  const p = platLieu(q), vus = new Set(), sortie = [];
+  for (const site of sites) {
+    const freq = ((LIEUX.frequents || {})[site] || []).map((n) => [n, entreeFrequente(site, n)]), ecrit = new Map(freq.filter(([, x]) => x).map(([n, x]) => [x, n]));
+    const ok = (n) => !p || platLieu(n).split(" ").some((w) => w.startsWith(p)) || platLieu(n).startsWith(p);
+    const l = [...freq.filter(([n]) => ok(n)).map(([n, x]) => [n, regionFrequente(site, n, x)]),
+      ...(p ? suggestionsLieu(site, q).map(([x, code]) => [ecrit.get(x) || x[0], code ? `${code[0]} ${code[1]}` : x[1]]) : [])];
+    for (const [n, d] of l) if (!vus.has(platLieu(n))) { vus.add(platLieu(n)); sortie.push([n, d]); }
+  }
+  return sortie;
+}
+// Le site d'une recherche suit sa devise : le franc, Genève ; le dirham, Dubaï ; l'euro, Marbella puis la France voisine
+// de Genève (Chamonix). Les quartiers : ceux de Dubaï et de Marbella ; Genève n'en a pas, le champ reste libre.
+const SITES_DEVISE = { CHF: ["geneve"], AED: ["dubai"], EUR: ["marbella", "geneve"] };
+const sitesRecherche = () => SITES_DEVISE[S.rech?.devise] || ["geneve"];
+const PROPOSE = {
+  "ch-chauffage": { source: (q) => parmi(CHAUFFAGES, q) },
+  "ch-energie": { source: (q) => parmi(ENERGIES, q) },
+  "r-communes": { multi: "communes", source: (q) => lieuxDe(sitesRecherche(), q) },
+  "r-quartiers": { multi: "quartiers", source: (q) => lieuxDe(sitesRecherche().filter((s) => s !== "geneve"), q) },
+};
+const X_PUCE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const puces = (id, l) => l.map((n) => `<span class="puce-choix"><span>${esc(n)}</span><button type="button" class="puce-retirer" data-a="propose-retirer" data-v="${id}" data-n="${esc(n)}" aria-label="Retirer ${esc(n)}">${X_PUCE}</button></span>`).join("");
+function champPropose(id, label, valeur, cls, o = {}) {
+  const entree = `<input class="${o.multi ? "propose-entree" : "saisie"}" id="${id}"${o.c ? ` data-c="${o.c}"` : ""} value="${esc(valeur)}" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="${id}-liste" aria-autocomplete="list"${o.ph && !(o.multi || []).length ? ` placeholder="${esc(o.ph)}"` : ""}>`;
+  return `<div class="champ ${cls} propose${o.multi ? " propose-multi" : ""}"><label for="${id}">${label}</label>${o.multi ? `<div class="saisie propose-puces" data-a="propose-focus" data-v="${id}">${puces(id, o.multi)}${entree}</div>` : entree}<div class="suggestions propose-liste" id="${id}-liste" role="listbox" aria-label="${label}" hidden></div></div>`;
+}
+function cacherPropose(id) {
+  const box = document.getElementById(id + "-liste"), e = document.getElementById(id);
+  if (box) { box.hidden = true; box.innerHTML = ""; }
+  if (e) { e.setAttribute("aria-expanded", "false"); e.removeAttribute("aria-activedescendant"); }
+}
+// filtrer : la liste suit ce qui est tapé (le premier choix prêt pour Entrée) ; sinon, au focus, toute la liste.
+function proposer(id, filtrer) {
+  const conf = PROPOSE[id], e = document.getElementById(id), box = document.getElementById(id + "-liste");
+  if (!conf || !e || !box) return;
+  const pris = conf.multi ? S.rech[conf.multi].map(platLieu) : [], q = filtrer ? e.value.trim() : "";
+  const l = conf.source(q).filter(([n]) => !pris.includes(platLieu(n)) && !(!conf.multi && !conf.memes && platLieu(n) === platLieu(e.value) && filtrer)).slice(0, 8);
+  if (!l.length) return cacherPropose(id);
+  const etaitCache = box.hidden;
+  // memes : la liste garde les choix du nom tapé (deux clients homonymes, deux biens au même titre).
+  // Un troisième élément, la clé du choix (un client, un bien), reste sur la saisie (data-k) tant qu'on n'y retape pas.
+  box.innerHTML = l.map(([n, d, k3], k) => `<button type="button" class="sugg${filtrer && q && k === 0 ? " actif" : ""}" role="option" id="${id}-o${k}" tabindex="-1" data-a="propose-choisir" data-v="${id}" data-n="${esc(n)}"${k3 != null ? ` data-k="${esc(k3)}"` : ""}><span>${esc(n)}</span><span>${esc(d || "")}</span></button>`).join("");
+  box.hidden = false;
+  e.setAttribute("aria-expanded", "true");
+  // La liste entière d'un champ déjà rempli : sa valeur y est marquée.
+  const courant = !conf.multi && !filtrer ? l.findIndex(([n]) => platLieu(n) === platLieu(e.value)) : -1;
+  activerPropose(id, filtrer && q ? 0 : courant);
+  if (etaitCache) { placerPropose(box); anim(box, { opacity: [0, 1], y: box.classList.contains("en-haut") ? [6, 0] : [-6, 0] }, { duration: 0.16 }); }
+}
+// La liste se voit en entière : la fenêtre défile pour la montrer au-dessus du pied ; sans assez de place pour défiler,
+// elle s'ouvre vers le haut si la place y est.
+function placerPropose(box) {
+  box.classList.remove("en-haut");
+  const fen = box.closest(".fenetre");
+  if (!fen) return;
+  const r = box.getBoundingClientRect(), f = fen.getBoundingClientRect(), pied = fen.querySelector(".pied");
+  const besoin = r.bottom + 8 - (pied ? pied.getBoundingClientRect().top : f.bottom);
+  if (besoin <= 0) return;
+  const reste = fen.scrollHeight - fen.clientHeight - fen.scrollTop;
+  const doux = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  if (reste >= besoin) return fen.scrollBy({ top: besoin, behavior: doux });
+  const champ = box.parentElement.querySelector(".saisie").getBoundingClientRect();
+  if (champ.top - f.top - 8 >= r.height + 6) return box.classList.add("en-haut");
+  fen.scrollBy({ top: reste, behavior: doux });
+}
+function activerPropose(id, i) {
+  const l = [...document.querySelectorAll(`#${CSS.escape(id)}-liste .sugg`)], e = document.getElementById(id);
+  l.forEach((x, k) => { x.classList.toggle("actif", k === i); x.setAttribute("aria-selected", k === i); });
+  if (l[i]) { e.setAttribute("aria-activedescendant", l[i].id); l[i].scrollIntoView({ block: "nearest" }); } else e.removeAttribute("aria-activedescendant");
+}
+function dessinerPuces(id) {
+  const conf = PROPOSE[id], e = document.getElementById(id);
+  if (!conf?.multi || !e) return;
+  const zone = e.parentElement;
+  zone.querySelectorAll(".puce-choix").forEach((x) => x.remove());
+  e.insertAdjacentHTML("beforebegin", puces(id, S.rech[conf.multi]));
+  if (S.rech[conf.multi].length) e.removeAttribute("placeholder");
+}
+function ajouterPropose(id, n, cle) {
+  const conf = PROPOSE[id], e = document.getElementById(id), v = String(n || "").replace(/\s+/g, " ").trim();
+  if (!conf || !e) return;
+  if (conf.multi) {
+    const l = S.rech[conf.multi];
+    if (v && !l.some((x) => platLieu(x) === platLieu(v))) l.push(v);
+    e.value = "";
+    dessinerPuces(id);
+    anim(e.parentElement.querySelector(".puce-choix:last-of-type"), { opacity: [0, 1], scale: [0.9, 1] }, { duration: 0.18 });
+    BROUILLON.marquer();
+  } else {
+    e.value = v;
+    e.dispatchEvent(new Event("input", { bubbles: true }));
+    if (cle != null) e.dataset.k = cle; else delete e.dataset.k;
+  }
+  cacherPropose(id);
+  e.focus();
+}
+// Les touches d'une saisie qui propose ; vrai si la touche est prise (Échap ferme la liste, pas la fenêtre).
+function toucheProposee(e) {
+  const id = e.target.id, conf = PROPOSE[id], box = document.getElementById(id + "-liste");
+  if (!conf || !box) return false;
+  const l = [...box.querySelectorAll(".sugg")], i = l.findIndex((x) => x.classList.contains("actif")), ouverte = !box.hidden;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!ouverte) { proposer(id, !!conf.multi && !!e.target.value.trim()); return true; }
+    activerPropose(id, Math.max(0, Math.min(l.length - 1, i + (e.key === "ArrowDown" ? 1 : -1))));
+    return true;
+  }
+  if (e.key === "Enter") {
+    if (ouverte && l[i]) { e.preventDefault(); ajouterPropose(id, l[i].dataset.n, l[i].dataset.k); return true; }
+    if (conf.multi && e.target.value.trim()) { e.preventDefault(); ajouterPropose(id, e.target.value); return true; }
+    if (ouverte) { e.preventDefault(); cacherPropose(id); return true; }
+    return false;
+  }
+  if (e.key === "Escape" && ouverte) { e.preventDefault(); e.stopPropagation(); cacherPropose(id); return true; }
+  if (conf.multi && e.key === "," ) { e.preventDefault(); if (e.target.value.trim()) ajouterPropose(id, e.target.value); return true; }
+  if (conf.multi && e.key === "Backspace" && !e.target.value && S.rech[conf.multi].length) {
+    e.preventDefault(); S.rech[conf.multi].pop(); dessinerPuces(id); BROUILLON.marquer(); return true;
+  }
+  return false;
+}
+document.addEventListener("input", (e) => { if (PROPOSE[e.target.id]) proposer(e.target.id, true); });
+document.addEventListener("focusin", (e) => { if (PROPOSE[e.target.id]) proposer(e.target.id, !!PROPOSE[e.target.id].multi && !!e.target.value.trim()); });
+document.addEventListener("focusout", (e) => {
+  const id = e.target.id;
+  if (PROPOSE[id]) setTimeout(() => { const z = document.getElementById(id)?.closest(".propose"); if (!z || !z.contains(document.activeElement)) cacherPropose(id); }, 150);
+});
+document.addEventListener("mousedown", (e) => { if (e.target.closest(".propose-liste")) e.preventDefault(); });
+
+function batiment(f) {
+  // « aligne-bas » : deux champs d'une ligne gardent leurs saisies alignées quand un libellé passe sur deux lignes (iPhone).
+  const g = " groupe-debut aligne-bas";
+  const ouiNon = (k, label, m2, cls) => `<div class="champ c4${cls}"><span class="lab" id="lab-${k}">${label}</span><div class="oui-non">
+    <div class="choix-groupe" role="group" aria-labelledby="lab-${k}">${[["oui", "Oui"], ["non", "Non"]].map(([v, l]) => `<button type="button" data-a="f-oui" data-k="${k}" data-v="${v}" aria-pressed="${f[k] === v}">${l}</button>`).join("")}</div>
+    ${m2 && f[k] === "oui" ? `<span class="m2-ligne"><input class="saisie num" id="ch-${k}M2" data-c="f.${k}M2" value="${esc(f[k + "M2"])}" inputmode="numeric" aria-label="${label}, surface en m²"><span aria-hidden="true">m²</span></span>` : ""}</div></div>`;
+  return `${champ("annee", "Année de construction", f.annee, "c1" + g, { num: true, max: 4 })}${champ("renovation", "Année de rénovation", f.renovation, "c1" + g, { num: true, max: 4 })}
+    ${champPropose("ch-chauffage", "Chauffage", f.chauffage, "c1 bati-mots" + g, { c: "f.chauffage" })}${champPropose("ch-energie", "Énergie", f.energie, "c1 bati-mots" + g, { c: "f.energie" })}
+    ${champ("utile", "Surface utile (m²)", f.utile, "c1" + g, { num: true })}${champ("terrasse", "Terrasse (m²)", f.terrasse, "c1" + g, { num: true })}
+    ${ouiNon("ascenseur", "Ascenseur", false, g)}${ouiNon("appartement", "Appartement indépendant", true, "")}${ouiNon("dependance", "Dépendance", true, "")}`;
+}
 function ouvrirForm(haut) {
   const f = S.form, creation = !!f.creation, loc = f.transaction === "location";
 
@@ -219,7 +386,7 @@ function ouvrirForm(haut) {
     const parties = {
       prix: ["Prix", prix],
       textes: ["Les textes", f.anglais ? textesEn : textes],
-      bien: ["Le bien", `${champLieu(f)}${champNpa(f, "c1")}<div class="champ c1"><label for="ch-type">Type de bien</label><select class="saisie" id="ch-type" data-c="f.type">${TYPES.map((t) => `<option${t === f.type ? " selected" : ""}>${t}</option>`).join("")}</select></div>${adresse("c2")}${chiffres}<div class="champ c4 supprimer-bien"><button type="button" class="lien lien-rouge" data-a="supprimer">Effacer le bien</button></div>`],
+      bien: ["Le bien", `${champLieu(f)}${champNpa(f, "c1")}<div class="champ c1"><label for="ch-type">Type de bien</label><select class="saisie" id="ch-type" data-c="f.type">${TYPES.map((t) => `<option${t === f.type ? " selected" : ""}>${t}</option>`).join("")}</select></div>${adresse("c2")}${chiffres}${batiment(f)}<div class="champ c4 supprimer-bien"><button type="button" class="lien lien-rouge" data-a="supprimer">Effacer le bien</button></div>`],
     };
     const partie = f.partie || (f.anglais ? "textes" : "prix");
     const onglets = `<div class="etapes" role="group" aria-label="Parties">${Object.entries(parties).map(([k, [l]]) => `<button type="button" data-a="partie-form" data-v="${k}"${k === partie ? ' aria-current="step"' : ""}>${l}</button>`).join("")}</div>`;
@@ -281,6 +448,14 @@ function champsPrixBien(b, f) {
   if (b.site === "geneve" && l !== b.commune) { c.localite = String(f.lieuChoisi || l).trim(); if (horsDeSuisse(c.localite)) c.hors_suisse = true; }
   if (b.site !== "geneve" && l !== b.quartier) c.quartier = l;
   if (f.ref.trim() && f.ref.trim() !== b.ref) c.reference = f.ref.trim();
+  // Le bâtiment (bien.mjs) : null retire la ligne ; un « oui » porte sa surface s'il en a une.
+  for (const k of ["annee", "renovation", "utile", "terrasse"]) { const n = entierDe(f[k]); if (n !== (b[k] ?? null)) c[k] = n; }
+  for (const k of ["chauffage", "energie"]) { const t = String(f[k] || "").replace(/\s+/g, " ").trim(); if (t !== (b[k] || "")) c[k] = t || null; }
+  const ouiNon = (v, m2) => (v === "oui" ? (m2 != null && !Number.isNaN(m2) && m2 > 0 ? m2 : "oui") : v === "non" ? "non" : null);
+  for (const k of ["ascenseur", "appartement", "dependance"]) {
+    const avant = b[k] || { v: "", m2: null }, apres = ouiNon(f[k], k === "ascenseur" ? null : entierDe(f[k + "M2"]));
+    if (apres !== ouiNon(avant.v, avant.m2)) c[k] = apres;
+  }
   return c;
 }
 // Modifier en anglais : `en` avec ce qui a changé (titre, description, les blocs à leur place, vides compris) ;

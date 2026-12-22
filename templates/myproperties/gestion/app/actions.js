@@ -94,7 +94,7 @@ function revenirA(slug) {
 
 const A = {
   // Quitter les contacts par le menu oublie le contact venu de Match : rouvert plus tard, il ramène aux Contacts.
-  aller: (v) => { if (v !== "recherches") S.contacts.depuisMatch = null; if (v === "portefeuille" && S.vue === "fiche") return A.retour(); S.vue = v; S.bien = null; rendre(); remonter(); },
+  aller: (v) => { if (v !== "recherches") { S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; } if (v === "portefeuille" && S.vue === "fiche") return A.retour(); S.vue = v; S.bien = null; rendre(); remonter(); },
   "aller-site": (v) => {
     if (S.vue === "fiche" && v === S.site && !estOngletStatut()) return A.retour();
     if (estOngletStatut()) S.statut = "";
@@ -292,6 +292,16 @@ const A = {
   continuer: () => { const f = S.form; if (bloque()) return; f.sens = 1; f.etape++; f.max = Math.max(f.max, f.etape); ouvrirForm(true); },
   etape: (v) => { const f = S.form; if (+v > f.max || +v === f.etape) return; f.sens = +v > f.etape ? 1 : -1; f.etape = +v; ouvrirForm(true); },
   "retour-etape": () => { S.form.sens = -1; S.form.etape--; ouvrirForm(true); },
+  // Oui ou non (le bâtiment, fenetres.js) : un second appui retire le choix ; le choix garde le focus.
+  "f-oui": (v, el) => {
+    const f = S.form, k = el.dataset.k;
+    f[k] = f[k] === v ? "" : v; S.sale = true;
+    if (f[k] === "oui") fondre(`#voile #ch-${k}M2`);
+    ouvrirForm();
+    // Le brouillon garde le choix (le clic redessine la fenêtre : brouillons.js ne le voit plus dans #voile).
+    BROUILLON.marquer();
+    $(`#voile [data-a="f-oui"][data-k="${k}"][data-v="${v}"]`)?.focus();
+  },
   "f-choix": (v, el) => { S.form[el.dataset.k] = v; if (el.dataset.k === "site") S.form.devise = DEVISE_SITE[v]; S.sale = true; ouvrirForm(); },
   enregistrer: () => {
     if (bloque()) return;

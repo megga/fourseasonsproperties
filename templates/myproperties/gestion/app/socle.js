@@ -28,9 +28,9 @@ const DEVISE_SITE = { geneve: "CHF", dubai: "AED", marbella: "EUR" };
 // Les adresses publiques des biens, comme l'ancienne gestion (siteDuBien) : le domaine de chaque site, que /donnees
 // envoie avec les annonces (charger).
 const LIEN_SITE = {};
-const GROUPES = { "Villa": "Villas", "Maison": "Villas", "Maison individuelle": "Villas", "Maison de ville": "Villas", "Château": "Villas", "Propriété de campagne": "Villas", "Appartement": "Appartements", "Appartement terrasse": "Appartements", "Duplex": "Appartements", "Studio": "Appartements", "Attique": "Attiques", "Duplex en attique": "Attiques", "Immeuble": "Immeubles", "Terrain": "Terrains", "Bureau": "Bureaux" };
+const GROUPES = { "Villa": "Villas", "Maison": "Villas", "Chalet": "Villas", "Maison individuelle": "Villas", "Maison de ville": "Villas", "Château": "Villas", "Propriété de campagne": "Villas", "Appartement": "Appartements", "Appartement terrasse": "Appartements", "Duplex": "Appartements", "Studio": "Appartements", "Attique": "Attiques", "Duplex en attique": "Attiques", "Immeuble": "Immeubles", "Terrain": "Terrains", "Bureau": "Bureaux" };
 // Les types les plus courants d'abord : maisons, appartements, immeubles et terrains se voient sans dérouler (Greg, 22.11.2026).
-const TYPES = [...new Set(["Villa", "Maison", "Appartement", "Attique", "Immeuble", "Terrain", ...Object.keys(GROUPES)])];
+const TYPES = [...new Set(["Villa", "Maison", "Chalet", "Appartement", "Attique", "Immeuble", "Terrain", ...Object.keys(GROUPES)])];
 const PERIODES = ["mois", "semaine", "jour", "an"];
 const STATUTS = { enligne: "En ligne", privee: "Privée", masquee: "Masquée", archivee: "Archivée", acompleter: "Sans photo" };
 // Les deux onglets du menu de gauche qui montrent directement ces biens (Greg, 22.11.2026).
@@ -52,11 +52,11 @@ const MOI = { role: "", via: "" };
 let MODULES = null;
 const SCRIPTS_CHARGES = { sites: () => typeof vueAcces === "function", match: () => typeof vueMatch === "function", notes: () => typeof window.vueNotes === "function",
   dictee: () => !!window.Dictee, "fiche-pdf": () => typeof window.vueFiches === "function", alix: () => typeof vueParametres === "function",
-  "alix-panneau": () => !!window.AlixPanneau, apparence: () => !!window.Apparence };
+  "alix-panneau": () => !!window.AlixPanneau, apparence: () => !!window.Apparence, envois: () => typeof vueEnvois === "function" };
 const allume = (m) => (MODULES ? MODULES.has(m) : SCRIPTS_CHARGES[m] ? SCRIPTS_CHARGES[m]() : true);
 
 // Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, depuis: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tri: "recent", depuisMatch: null }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null }, match: { bien: null, traites: false, ouvert: false } };
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, depuis: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tri: "recent", depuisMatch: null, depuisEnvois: null }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null }, match: { bien: null, traites: false, ouvert: false } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 
@@ -96,6 +96,8 @@ const options = (val, liste) => liste.map(([v, t]) => `<option value="${esc(v)}"
 /* Une annonce du site dans la forme de l'écran. */
 const nombre = (t) => { const m = /\d[\d’'\s]*/.exec(String(t || "")); const n = m ? parseInt(m[0].replace(/\D/g, ""), 10) : NaN; return Number.isFinite(n) ? n : null; };
 const detail = (a, ...cles) => { for (const k of cles) { const l = (a.details || []).find((d) => d[0] === k); if (l) return l[1]; } return ""; };
+// « Oui », « Non » ou une surface (« 80 m² », un oui) : { v: "oui" | "non" | "", m2: nombre ou null }.
+const ouiNonDe = (t) => { const x = String(t || "").trim(); return !x ? { v: "", m2: null } : /^non\b/i.test(x) ? { v: "non", m2: null } : { v: "oui", m2: /m²/.test(x) ? nombre(x) : null }; };
 const siteDe = (a) => a.localite_slug === "marbella" ? "marbella" : a.localite_slug === "dubai" ? "dubai" : "geneve";
 const blocsEn = (d) => Array.isArray(d) ? d : [];
 function bienDepuis(a, prive = {}, mdp = "") {
@@ -118,6 +120,12 @@ function bienDepuis(a, prive = {}, mdp = "") {
     chambres: nombre(detail(a, "Chambres")), sdb: nombre(detail(a, "Salles de bains")), parkings: nombre(detail(a, "Parkings", "Places de parc")),
     // « Étages » garde son libellé : un duplex (« 4ᵉ et 5ᵉ ») ou, sur une villa, le nombre de niveaux.
     etage: detail(a, "Étage", "Étages"), etageLibelle: (a.details || []).some((d) => d[0] === "Étage") ? "Étage" : "Étages",
+    // Le bâtiment (Greg, 21.12.2026) : « Type de chauffage » et « Surface des terrasses », écrits ainsi sur d'anciennes annonces,
+    // se lisent comme « Chauffage » et « Surface de la terrasse » (bien.mjs les remplace à l'enregistrement).
+    annee: nombre(detail(a, "Année de construction")), renovation: nombre(detail(a, "Année de rénovation")),
+    chauffage: detail(a, "Chauffage", "Type de chauffage"), energie: detail(a, "Énergie"),
+    utile: nombre(detail(a, "Surface utile")), terrasse: nombre(detail(a, "Surface de la terrasse", "Surface des terrasses")),
+    ascenseur: ouiNonDe(detail(a, "Ascenseur")), appartement: ouiNonDe(detail(a, "Appartement indépendant")), dependance: ouiNonDe(detail(a, "Dépendance")),
     photos,
     // Un document public : [fichier, titre, genre] (« PDF », « Photo », « Word »…) ; sans genre, il suit l'extension (vues.js).
     // Le titre anglais d'un document ou d'une vidéo est à la même place dans en.documents, en.videos.
@@ -150,7 +158,7 @@ const rechercheDepuis = (r) => ({
   lieux: [...(r.criteres?.communes || []), ...(r.criteres?.quartiers || [])],
   type: (r.criteres?.types || []).map((t) => TYPE_NOM[t] || t).join(" ou "), min: r.criteres?.budgetMin || null,
   max: r.criteres?.budgetMax || null, ideal: r.criteres?.budgetIdeal || null,
-  devise: r.criteres?.devise || "CHF", periode: r.criteres?.periode || "", chambres: r.criteres?.chambres || null,
+  devise: r.criteres?.devise || "CHF", periode: r.criteres?.periode || "", chambres: r.criteres?.chambres || null, chambresMax: r.criteres?.chambresMax || null,
   statut: r.suivi?.statut || "active", relance: r.suivi?.relance || null, envois: r.envois || [],
   biens: r.biens || [], brut: r,
 });
@@ -169,6 +177,8 @@ function phraseContact(r) {
   const c = r.brut?.criteres || {}, t = (c.types || [])[0], lieu = r.lieux[0];
   const quoi = r.transaction === "location" ? "Location" : t ? (TYPE_NOM[t] || t)[0].toUpperCase() + (TYPE_NOM[t] || t).slice(1) : "Achat";
   const budget = r.max ? montantCourt(r.max, r.devise) : r.ideal ? montantCourt(r.ideal, r.devise) : "";
+  // Sans critère (un client entré par les Envois), rien : « Achat » seul ne dirait rien de vrai.
+  if (quoi === "Achat" && !lieu && !budget) return "";
   return [quoi + (lieu ? " à " + lieu : ""), budget].filter(Boolean).join(", ");
 }
 const FILTRES_CONTACTS = [["relancer", "À relancer"], ["active", "Actifs"], ["en-attente", "En attente"], ["suspendue", "Suspendus"], ["conclue", "Conclus"]];
@@ -213,8 +223,10 @@ function recherchesDuBien(slug) {
 const enM = (n) => milliers(+(n / 1000000).toFixed(2)).replace(".", ",");
 function criteres(r) {
   const budget = r.min >= 1000000 && r.max >= 1000000 ? `${r.devise} ${enM(r.min)} à ${enM(r.max)} millions` : r.min && r.max ? `${r.devise} ${milliers(r.min)} à ${milliers(r.max)}` : r.max ? `jusqu’à ${r.devise} ${milliers(r.max)}` : r.min ? `dès ${r.devise} ${milliers(r.min)}` : "";
-  return [r.transaction === "vente" ? "Achat" : "Location", r.lieux.join(" ou "), r.type, budget + (budget && r.periode ? " par " + r.periode : ""), r.chambres ? r.chambres + " chambres" : ""].filter(Boolean).join(", ");
+  return [r.transaction === "vente" ? "Achat" : "Location", r.lieux.join(" ou "), r.type, budget + (budget && r.periode ? " par " + r.periode : ""), chambresPhrase(r.chambres, r.chambresMax)].filter(Boolean).join(", ");
 }
+// « 5 chambres », « 5 à 6 chambres » (Greg, 21.12.2026), « jusqu’à 3 chambres ».
+const chambresPhrase = (min, max) => (min && max ? `${min} à ${max} chambres` : max ? "jusqu’à " + pluriel(max, "chambre", "chambres") : min ? min + " chambres" : "");
 
 /* Le chargement : les annonces d'abord (l'écran s'affiche), puis les accès, les clients et la liste des lieux. */
 async function charger() {
