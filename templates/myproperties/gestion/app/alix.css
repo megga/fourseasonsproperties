@@ -198,6 +198,7 @@ body.ax-actif .n-barre{padding-right:104px}
    compte. Le titre reste au même endroit, dans l'en-tête du panneau ; déplié, les lignes viennent dessous, trois au plus
    avant « Voir les N ». Replié, il ne reste que « › À traiter N » et le fil reprend sa place. */
 :root{--ax-sable-pale:#faf8f4}
+html[data-mode="sombre"]{--ax-sable-pale:var(--survol)}
 .ax-taches{flex:none;margin-top:-56px;padding:0 24px 12px;border-bottom:var(--ax-fin) solid var(--trait)}
 .ax-taches[hidden]{display:none}
 .ax-taches.ax-replie{padding-bottom:0;border-bottom:0}

@@ -653,6 +653,25 @@ console.log("\nLa conversation");
     && egal(Object.keys(porte.appels[0].corps).sort(), ["texte", "tour"]) && porte.appels[0].corps.texte === "Un");
 }
 
+// ── Un bien effacé pour de bon : ses gestes partent (lot 6, point resté du lot 2) ──
+console.log("\nUn bien effacé");
+{
+  const gesteEtEffacer = async (modules) => {
+    depotNeuf();
+    const t = tour();
+    await ouvrir(t);
+    await prix(alix("julien@essai.test", t), 18000000);
+    db.sqlite.prepare("INSERT INTO alix_actions (id, tour, compte, bien, genre, avant, apres, quand) VALUES ('a000000000001', ?, ?, 'autre-bien', 'prix', '{}', '{}', 1)").run(t, JULIEN);
+    const avant = lignes().map((l) => l.bien);
+    const r = await appel("DELETE", `/api/gestion/annonces/${BIEN}`, { modules });
+    return { avant, status: r.status, apres: lignes().map((l) => l.bien) };
+  };
+  const a = await gesteEtEffacer(MODULES_ALLUMES);
+  cas("gestes_du_bien_efface : ses lignes partent, celles des autres biens restent", a.status === 200 && egal(a.avant, [BIEN, "autre-bien"]) && egal(a.apres, ["autre-bien"]), JSON.stringify(a));
+  const b = await gesteEtEffacer(MODULES_ETEINTS);
+  cas("…module éteint : l'effacement ne touche pas à cette table", b.status === 200 && egal(b.apres, [BIEN, "autre-bien"]), JSON.stringify(b));
+}
+
 // ── Le nom d'un bien dans une phrase d'Alix (alix-noms.mjs, note « textes ») ──
 {
   const { nomDuBien, deNom } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "alix-noms.mjs")));
