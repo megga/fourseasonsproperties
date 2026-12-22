@@ -238,6 +238,7 @@ async function charger() {
     DOMAINES[s.cle] = s.domaine_affiche || s.domaine;
   }
   BROUILLON.purger();
+  BROUILLON.ouvrir();
   REGLAGES.admin = MOI.role === "admin" && MOI.via !== "alix";
   // Les affichées viennent dans l'ordre de la donnée (la dernière ajoutée à la fin), puis les masquées.
   BIENS.splice(0, BIENS.length, ...d.annonces.map((a, i) => Object.assign(bienDepuis(a), { ordre: a.masquee ? i - d.annonces.length : i })));

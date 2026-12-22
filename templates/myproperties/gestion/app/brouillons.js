@@ -18,6 +18,10 @@ const BROUILLON = (() => {
   const pareil = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   // actuel : la fiche suivie. lire() rend ses valeurs { clé: valeur } ; base : ses valeurs à l'ouverture.
   let actuel = null, attente, ferme = false;
+  // Le compte qui a chargé la gestion. La déconnexion l'efface (le serveur aussi : Clear-Site-Data) : un autre onglet resté
+  // ouvert ne garde alors plus rien. Une session seulement expirée le laisse.
+  const COMPTE = "fsp-compte-ouvert";
+  const ouvert = () => { try { return localStorage.getItem(COMPTE) === (MOI.courtier || ""); } catch (e) { return false; } };
   function ecrire() {
     clearTimeout(attente);
     if (!actuel || !actuel.sale) return;
@@ -82,12 +86,14 @@ const BROUILLON = (() => {
     /** La fenêtre se ferme sans abandon (clic à côté, Échap) : la dernière saisie reste gardée. */
     lacher() { ecrire(); actuel = null; },
     // La déconnexion : rien ne se garde plus, même en quittant la page.
-    toutEffacer() { clearTimeout(attente); actuel = null; ferme = true; cles().forEach(oter); },
+    toutEffacer() { clearTimeout(attente); actuel = null; ferme = true; cles().forEach(oter); oter(COMPTE); },
+    /** Un compte connecté charge la gestion : les notes et les messages se gardent de nouveau. */
+    ouvrir() { try { localStorage.setItem(COMPTE, MOI.courtier || ""); } catch (e) {} },
     // Une note en cours d'écriture dans une fiche (notes-fiches.js, « note:<genre>:<cible> ») : gardée à part, hors du
     // suivi d'une fiche ouverte, avec le même âge, le même compte et la même déconnexion. val : { texte, titre, jetons }.
     lireNote(id) { try { const b = JSON.parse(localStorage.getItem(cle(id))); return b && b.val && typeof b.val.texte === "string" ? b.val : null; } catch (e) { return null; } },
     garderNote(id, val) {
-      if (ferme) return;
+      if (ferme || !ouvert()) return;
       if (!val || !(String(val.texte || "").trim() || String(val.titre || "").trim())) return oter(cle(id));
       try { localStorage.setItem(cle(id), JSON.stringify({ t: Date.now(), base: {}, val })); } catch (e) {}
     },

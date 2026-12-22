@@ -4056,10 +4056,16 @@ try {
     const cookies = await ctx8.cookies();
     depuis = recus();
     await ctx8.clearCookies();
+    // Le POST attend que la suite soit écrite : le 401 ferme la page juste après.
+    let lacher401;
+    const ecrit401 = new Promise((ok) => { lacher401 = ok; });
+    await page8.route("**/api/gestion/alix/conversation", async (r) => { if (r.request().method() === "POST") await ecrit401; await r.continue(); });
     await page8.fill("#ax-champ", "Session fermée essai");
     await page8.keyboard.press("Enter");
-    await page8.fill("#ax-champ", "Brouillon essai").catch(() => {});
+    await page8.fill("#ax-champ", "Brouillon essai");
+    lacher401();
     await page8.waitForURL(/connexion/, { timeout: 8000 });
+    await page8.unroute("**/api/gestion/alix/conversation");
     await ctx8.addCookies(cookies);
     await page8.goto(ADRESSE + "/gestion/");
     await recharger8(page8);
@@ -4069,7 +4075,7 @@ try {
     await bulleGreg("Session fermée essai").locator("button", { hasText: "Réessayer" }).click();
     await auCalme();
     cas("session_fermee_garde_le_message : « Pas envoyé » au retour, rien n'est parti seul, « Réessayer » l'envoie une fois",
-      auRetour[0] === "Pas envoyé" && auRetour[1] === 0 && ["Brouillon essai", ""].includes(auRetour[2]) && textesDepuis(depuis) === "Session fermée essai", `${auRetour} ${textesDepuis(depuis)}`);
+      auRetour[0] === "Pas envoyé" && auRetour[1] === 0 && auRetour[2] === "Brouillon essai" && textesDepuis(depuis) === "Session fermée essai", `${auRetour} ${textesDepuis(depuis)}`);
 
     // Hors ligne, un second onglet le retrouve : il ne part que d'un seul.
     depuis = recus();
@@ -4132,6 +4138,91 @@ try {
     await page8.setViewportSize({ width: 1440, height: 900 });
     await page8.reload();
     await recharger8(page8);
+
+    // La relecture de la PR 283. Deux « Oui » à la suite : le second échoue, l'historique ne rend que le premier.
+    await ouvrir8(page8);
+    await page8.fill("#ax-champ", "Oui essai");
+    await page8.keyboard.press("Enter");
+    await auCalme();
+    const quandOui = Math.floor(Date.now() / 1000);
+    conversationAlix.panne = true;
+    await page8.fill("#ax-champ", "Oui essai");
+    await page8.keyboard.press("Enter");
+    await vrai8(bulleGreg("Oui essai").locator(".ax-echec").waitFor({ timeout: 8000 }));
+    conversationAlix.panne = false;
+    rechercheAlix.fil.push({ id: "s10", de: "greg", texte: "Oui essai", quand: quandOui }, { id: "s11", de: "alix", texte: "C’est noté essai.", quand: quandOui });
+    await rouvrir8();
+    const deuxOui = await bulles8(page8, "Oui essai");
+    cas("deux_oui : le second, sans réponse, reste à côté du premier", deuxOui === ",Pas de réponse", deuxOui);
+
+    // La première lecture en panne, puis une relecture qui rend le message : à sa place, sans marque.
+    await page8.reload();
+    await recharger8(page8);
+    await page8.route("**/api/gestion/alix/conversation*", (r) => (r.request().method() === "GET" ? r.fulfill({ status: 502, contentType: "application/json", body: "{}" }) : r.continue()));
+    await ouvrir8(page8);
+    const enPanne8 = await bulles8(page8, "Oui essai");
+    rechercheAlix.fil.push({ id: "s12", de: "greg", texte: "Oui essai", quand: quandOui + 1 }, { id: "s13", de: "alix", texte: "Bien reçu essai.", quand: quandOui + 2 });
+    await page8.unroute("**/api/gestion/alix/conversation*");
+    await page8.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await vrai8(page8.locator(".ax-bulle", { hasText: "Bien reçu essai." }).waitFor({ timeout: 40000 }));
+    const finFil = (await visibles8()).slice(-4);
+    cas("premiere_lecture_ratee : la relecture range la question avant sa réponse, sans « Pas de réponse »", enPanne8 === "Pas de réponse" && await bulles8(page8, "Oui essai") === ","
+      && JSON.stringify(finFil) === JSON.stringify(["Oui essai", "C’est noté essai.", "Oui essai", "Bien reçu essai."]), `${enPanne8} ${JSON.stringify(finFil)}`);
+
+    // En arrière-plan, le champ et le message en route sont gardés ; une autre page ouverte ne les prend pas, une page
+    // ouverte après la fermeture de la première les reprend.
+    const gardesDe = (p) => p.evaluate(() => Object.keys(localStorage).filter((k) => k.includes(":alix:")).map((k) => JSON.parse(localStorage.getItem(k)).val.texte).sort().join());
+    let lacheTour;
+    const tourTenu = new Promise((ok) => { lacheTour = ok; });
+    await page8.route("**/api/gestion/alix/conversation", async (r) => { if (r.request().method() === "POST") await tourTenu; await r.continue().catch(() => {}); });
+    await page8.fill("#ax-champ", "En route essai");
+    await page8.keyboard.press("Enter");
+    await page8.fill("#ax-champ", "Champ gardé essai");
+    await page8.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); document.dispatchEvent(new Event("visibilitychange")); });
+    const cachee = await gardesDe(page8);
+    const voisine = await ctx8.newPage();
+    await voisine.goto(ADRESSE + "/gestion/");
+    await recharger8(voisine);
+    const chezVoisine = [await voisine.inputValue("#ax-champ"), await bulles8(voisine, "En route essai")];
+    // Fermée sans pagehide, comme une page que l'iPhone décharge : ce qu'elle avait gardé en arrière-plan reste seul.
+    const copie = await page8.evaluate(() => Object.entries(localStorage).filter(([k]) => k.includes(":alix:")));
+    await voisine.evaluate((l) => { for (const [k, v] of l) { const b = JSON.parse(v); b.val.page = "page-fermee"; localStorage.setItem(k + "-morte", JSON.stringify(b)); } }, copie);
+    await voisine.reload();
+    await recharger8(voisine);
+    const reprises = [await voisine.inputValue("#ax-champ"), await bulles8(voisine, "En route essai")];
+    cas("arriere_plan : gardés, laissés à la page ouverte, repris quand elle est fermée", cachee === "Champ gardé essai,En route essai" && chezVoisine.join() === ","
+      && reprises.join() === "Champ gardé essai,Pas de réponse", `${cachee} | ${chezVoisine} | ${reprises}`);
+    await voisine.evaluate(() => { document.getElementById("ax-champ").value = ""; for (const k of Object.keys(localStorage)) if (k.endsWith("-morte")) localStorage.removeItem(k); });
+    lacheTour();
+    await page8.evaluate(() => { delete document.visibilityState; document.dispatchEvent(new Event("visibilitychange")); });
+    await auCalme();
+    await page8.unroute("**/api/gestion/alix/conversation");
+    cas("…la réponse arrivée, rien ne reste gardé", await gardesDe(page8) === "", await gardesDe(page8));
+
+    // Un onglet au champ vide n'efface pas le texte d'un autre ; après une déconnexion, il n'écrit plus rien.
+    await page8.fill("#ax-champ", "Texte de l’autre onglet");
+    await page8.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await voisine.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    const garde8 = await gardesDe(page8);
+    await voisine.evaluate(() => BROUILLON.toutEffacer());
+    await page8.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    const apresSortie = await gardesDe(page8);
+    cas("deux_onglets_un_texte : le texte de l'un survit au champ vide de l'autre, et part à la déconnexion", garde8 === "Texte de l’autre onglet" && apresSortie === "", `${garde8} | ${apresSortie}`);
+    await voisine.close();
+    await page8.fill("#ax-champ", "");
+    await page8.reload();
+    await recharger8(page8);
+    // Une pièce gardée revient sous sa bulle ; une valeur qui n'en est pas une, jamais.
+    await page8.evaluate(() => BROUILLON.garderNote("alix:s:piece", { texte: "Avec pièce essai", quand: Date.now(), jointes: [null, { id: "x", genre: "lien", lien: "https://exemple.test", nom: "Lien" }, { id: "p-essai", nom: "plan.pdf", genre: "document", type: "application/pdf" }] }));
+    await page8.reload();
+    await recharger8(page8);
+    const piece8 = await page8.evaluate(() => { const m = [...document.querySelectorAll(".ax-msg.greg")].find((e) => e.textContent.includes("Avec pièce essai")); return [m?.textContent.includes("plan.pdf"), m?.innerHTML.includes("exemple.test")].join(); });
+    cas("piece_gardee : le document revient sous le message, un lien glissé là non", piece8 === "true,false", piece8);
+    await page8.evaluate(() => BROUILLON.effacer("alix:s:piece"));
+    await page8.reload();
+    await recharger8(page8);
+    const rouvert = await page8.evaluate(() => { BROUILLON.garderNote("alix:s:essai", { texte: "x" }); const l = !!BROUILLON.lireNote("alix:s:essai"); BROUILLON.effacer("alix:s:essai"); return l; });
+    cas("…un compte de nouveau chargé garde ses messages", rouvert);
 
     // Se déconnecter n'en laisse rien dans le navigateur.
     const reste = await page8.evaluate(() => { BROUILLON.garderNote("alix:m:essai", { texte: "x" }); BROUILLON.toutEffacer(); BROUILLON.garderNote("alix:champ", { texte: "x" }); return Object.keys(localStorage).filter((k) => k.startsWith("fsp-brouillon:")).length; });
