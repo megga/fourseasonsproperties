@@ -412,7 +412,7 @@ function vuePartenaires() {
     const fait = (lab, val) => (val ? `<div><span class="lab">${lab}</span><span class="val">${esc(val)}</span></div>` : "");
     const societe = ouvert.affiche !== ouvert.societe ? ouvert.societe : "";
     // Dans l'ordre du formulaire ; les notes sont au-dessus (blocNotes).
-    const faits = fait("E-mail", ouvert.email) + fait("Téléphone", ouvert.telephone);
+    const faits = fait("E-mail", ouvert.email) + fait("Téléphone", allume("alix-panneau") ? telephoneLu(ouvert.telephone) : ouvert.telephone);
     return `<button type="button" class="retour" data-a="pt-retour">← Partenaires</button>
     <div class="contacts-tete"><h1 class="titre-page titre-contact">${esc(ouvert.affiche)}</h1></div>
     ${societe ? `<div class="sous contact-phrase">${esc(societe)}</div>` : ""}${blocNotes("partenaire", ouvert.id, ouvert.notes)}

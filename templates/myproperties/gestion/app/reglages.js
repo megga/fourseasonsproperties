@@ -46,7 +46,7 @@ Object.assign(A, {
   "recherche-form": (v) => {
     const r = (RECHERCHES.find((x) => x.id === v) || {}).brut || { client: {}, criteres: { transaction: "vente", devise: DEVISE_SITE[S.site] || "CHF" }, suivi: { statut: "active" } };
     const cl = r.client || {}, c = r.criteres || {}, sv = r.suivi || {};
-    S.rech = { trans: c.transaction || "vente", devise: c.devise || "CHF", direct: cl.direct ?? null, reno: c.renovation ?? null, delai: c.delai || null,
+    S.rech = { civ: cl.civilite || null, trans: c.transaction || "vente", devise: c.devise || "CHF", direct: cl.direct ?? null, reno: c.renovation ?? null, delai: c.delai || null,
       piscine: c.piscineVoulue || null, fin: c.financement || null, off: c.offMarket ?? null, statut: sv.statut || "active", types: [...(c.types || [])],
       communes: [...(c.communes || [])], quartiers: [...(c.quartiers || [])] };
     const choix = (k, val, opts, multi = false) => `<div class="choix-groupe">${opts.map(([o, l]) => `<button type="button" data-a="${multi ? "r-multi" : "r-choix"}" data-k="${k}" data-v="${o}" aria-pressed="${multi ? val.includes(o) : val === o}">${l}</button>`).join("")}</div>`;
@@ -58,7 +58,8 @@ Object.assign(A, {
     const date = (id, label, val, cls = "c1") => `<div class="champ ${cls}"><label for="${id}">${label}</label><input class="saisie" type="date" id="${id}" value="${esc(val || "")}"></div>`;
     S.rech.plus = false;
     fenetre({ titre: v ? "Modifier le contact" : "Nouveau contact", large: true, cls: "fenetre-contact",
-      corps: `${champP("r-prenom", "Prénom", cl.prenom || "", "c1")}${champP("r-nom", "Nom", cl.nom || "", "c1")}
+      // La civilité (lot 6 du panneau d'Alix) : les comptes du panneau seulement.
+      corps: `${allume("alix-panneau") ? groupe("Civilité", "civ", S.rech.civ, [["madame", "Madame"], ["monsieur", "Monsieur"]], "c4") : ""}${champP("r-prenom", "Prénom", cl.prenom || "", "c1")}${champP("r-nom", "Nom", cl.nom || "", "c1")}
         ${champP("r-tel", "Téléphone", cl.telephone || "", "c1")}${date("r-relance", "Relance", sv.relance)}
         ${groupe("Transaction", "trans", S.rech.trans, [["vente", "Achat"], ["location", "Location"]], "c2 r-trans")}
         ${champPropose("r-communes", "Où", "", "c1 r-ou", { multi: S.rech.communes, ph: "Cologny, Vandœuvres" })}${champP("r-max", "Budget maximum", nb(c.budgetMax), "c1")}
@@ -86,7 +87,7 @@ Object.assign(A, {
     renovation();
   },
   "r-choix": (v, el) => {
-    const k = el.dataset.k, libre = ["direct", "reno", "delai", "fin", "off", "piscine"].includes(k), pris = libre && S.rech[k] === (v === "oui" ? true : v === "non" ? false : v);
+    const k = el.dataset.k, libre = ["civ", "direct", "reno", "delai", "fin", "off", "piscine"].includes(k), pris = libre && S.rech[k] === (v === "oui" ? true : v === "non" ? false : v);
     S.rech[k] = pris ? null : v === "oui" ? true : v === "non" ? false : v;
     el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", !pris && x.dataset.v === v));
     if (k === "reno" || k === "delai") renovation();
@@ -107,7 +108,8 @@ Object.assign(A, {
     const avant = RECHERCHES.find((x) => x.id === v), reno = S.rech.reno;
     // Sans « notes » : le serveur garde la note de la fiche telle qu'elle est (le panneau Notes l'écrit).
     const corps = {
-      client: { prenom: val("r-prenom"), nom: val("r-nom"), telephone: val("r-tel"), email: val("r-email"), direct: S.rech.direct, apporteur: S.rech.direct === true ? "" : val("r-apporteur") },
+      client: { prenom: val("r-prenom"), nom: val("r-nom"), telephone: val("r-tel"), email: val("r-email"), direct: S.rech.direct, apporteur: S.rech.direct === true ? "" : val("r-apporteur"),
+        ...(allume("alix-panneau") ? { civilite: S.rech.civ } : {}) },
       criteres: { transaction: S.rech.trans, offMarket: S.rech.off, types: S.rech.types, communes: lieux("r-communes", "communes"), quartiers: lieux("r-quartiers", "quartiers"),
         surface: n("r-surface"), terrain: n("r-terrain"), chambres: ch.min, chambresMax: ch.max, sdb: n("r-sdb"), parking: n("r-parking"), garage: n("r-garage"),
         // Plus de budget minimum dans la fiche (concept A) : un ancien minimum s'efface, sinon il bloquait un maximum plus bas.

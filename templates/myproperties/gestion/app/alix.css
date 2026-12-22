@@ -198,6 +198,7 @@ body.ax-actif .n-barre{padding-right:104px}
    compte. Le titre reste au même endroit, dans l'en-tête du panneau ; déplié, les lignes viennent dessous, trois au plus
    avant « Voir les N ». Replié, il ne reste que « › À traiter N » et le fil reprend sa place. */
 :root{--ax-sable-pale:#faf8f4}
+html[data-mode="sombre"]{--ax-sable-pale:var(--survol)}
 .ax-taches{flex:none;margin-top:-56px;padding:0 24px 12px;border-bottom:var(--ax-fin) solid var(--trait)}
 .ax-taches[hidden]{display:none}
 .ax-taches.ax-replie{padding-bottom:0;border-bottom:0}
@@ -388,3 +389,35 @@ html[data-mode="sombre"] .greg .ax-carte{background:var(--eleve)}
 @media (max-width:1099px){.ax-c-suivi+.cp-notes,.ax-c-suivi+.cp-biens-bloc{margin-top:var(--e4)}}
 @media (max-width:767px){.cp-cols > .ax-c-suivi,.ax-c-suivi+.cp-notes,.ax-c-suivi+.cp-biens-bloc{margin-top:32px}}
 @media (prefers-reduced-motion:reduce){.ax-voir:active{transform:none}}
+
+/* Lot 6 (maquette « Alix-reseau ») : la loupe dans la tête du panneau, à gauche du bouton d'Alix et à sa hauteur ; ouverte,
+   le champ prend la tête jusqu'à elle, et la loupe devient la croix. Le mot trouvé surligné dans les bulles. Un message pas
+   envoyé : sa bulle en gris, « Pas envoyé » et « Réessayer » sous elle. */
+:root{--ax-trouve:var(--glace)}
+html[data-mode="sombre"]{--ax-trouve:rgba(var(--accent-rgb),.3)}
+.ax-pan-tete{position:relative}
+.ax-loupe{position:absolute;z-index:2;top:20px;right:96px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:none;color:var(--gris-texte);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s,transform .12s cubic-bezier(.23,1,.32,1)}
+.ax-loupe[aria-expanded="true"]{background:var(--sable);color:var(--nuit)}
+.ax-loupe:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){.ax-loupe:hover{background:var(--sable);color:var(--nuit)}}
+.ax-fil-q{position:absolute;z-index:2;top:20px;left:24px;right:144px;height:40px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 14px;border-radius:20px;background:var(--sable);color:var(--gris)}
+.ax-fil-q svg{flex:none}
+.ax-fil-q input{flex:1;min-width:0;height:100%;padding:0;border:0;background:none;font:inherit;font-size:15px;color:var(--nuit)}
+/* Un seul cadre bleu : l'anneau du champ, l'input sans contour. */
+.ax-fil-q input:focus,.ax-fil-q input:focus-visible{outline:none}
+.ax-fil-q:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.ax-fil-q input::placeholder{color:var(--gris-texte)}
+.ax-fil-q input::-webkit-search-cancel-button{display:none;-webkit-appearance:none}
+.ax-en-cherche .ax-taches{display:none}
+.ax-fil-in > [hidden]{display:none}
+.ax-trouve{background:var(--ax-trouve);color:var(--nuit);border-radius:3px;box-shadow:0 0 0 2px var(--ax-trouve)}
+.ax-msg.ax-echoue .ax-bulle{color:var(--gris-texte)}
+.ax-reessayer{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media (max-width:1099px){
+  .ax-loupe{top:calc(var(--e2) + env(safe-area-inset-top,0px));right:calc(max(16px,env(safe-area-inset-right,0px)) + 52px);width:44px;height:44px}
+  .ax-fil-q{top:calc(var(--e2) + env(safe-area-inset-top,0px));right:calc(max(16px,env(safe-area-inset-right,0px)) + 104px);height:44px;border-radius:22px}
+  .ax-fil-q input{font-size:16px}
+}
+@media (max-width:767px){.ax-fil-q{left:16px}}
+@media (pointer:coarse){.ax-reessayer{height:44px}}
+@media (prefers-reduced-motion:reduce){.ax-loupe{transition:none}.ax-loupe:active{transform:none}}

@@ -26,6 +26,12 @@
 // message nouveau d'Alix passe le bouton en sable ; un même id ne fait jamais deux bulles. « Dans les notes ? » dans
 // « À traiter ». Le « Suivi » de la fiche d'un client dans Contacts (GET /alix/traces) et « Ajoutées par Alix » dans
 // Notes (app/notes.js, OUTILS_NOTES.auteurDe) : posés ici, comme le Suivi d'un bien.
+//
+// Lot 6 (plan du 18.12.2026, tâches 1 et 2) : la loupe de la tête cherche dans le fil chargé (texte et titres des cartes,
+// sans accents ni casse), le mot surligné dans les bulles ; Échap ou la croix la ferment, le panneau fermé aussi. Un
+// message écrit sans réseau (navigator.onLine faux à l'envoi) n'a pas quitté l'appareil : « Pas envoyé » et « Réessayer »
+// sous la bulle ; au retour du réseau, ils repartent seuls, dans l'ordre, un tour à la fois. Les autres pannes gardent
+// « Pas de réponse », qui ne repart jamais seul.
 
 (() => {
   if (window.AlixPanneau) return;
@@ -52,6 +58,9 @@
     // Lot 5 : la note « textes » de la maquette, au mot près ; les deux noms lus de Oui et Non, de la maquette.
     lequel: "Lequel ?", bienEcran: "Bien à l’écran\u00a0: ", ajouteesParAlix: "Ajoutées par Alix", non: "Non",
     ouiNotes: "Oui, dans les notes", nonNotes: "Non, ne rien noter",
+    // Lot 6 : la note « textes » de la maquette, au mot près.
+    rechercher: "Rechercher dans le fil", fermerRecherche: "Fermer la recherche", message: "message", messages: "messages",
+    pasEnvoye: "Pas envoyé", reessayer: "Réessayer", reessayerDe: "Réessayer\u00a0: ",
   };
   const IC = {
     etoile: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5C12.8 9.4 14.6 11.2 21.5 12C14.6 12.8 12.8 14.6 12 21.5C11.2 14.6 9.4 12.8 2.5 12C9.4 11.2 11.2 9.4 12 2.5Z"/></svg>',
@@ -75,6 +84,9 @@
     telecharger: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>',
     // Lot 5 : la marque de « Dans les notes ? » (maquette, icQ).
     question: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
+    // Lot 6 : la loupe et sa croix (maquette).
+    loupe: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    croix: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     coche: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   };
   const CALME_AX = matchMedia("(prefers-reduced-motion: reduce)");
@@ -100,6 +112,8 @@
     // le bien choisi sous chaque « Lequel ? » (id du message d'Alix → slug) ; la puce de bien de la bulle de Greg qui
     // précède chaque réponse (id de la réponse → carte), le temps de la session.
     connus: new Set(), base: false, relecture: false, genFil: 0, choisis: new Map(), puces: new Map(),
+    // Lot 6 : le mot cherché (null : la recherche est fermée) ; les messages pas envoyés, dans l'ordre du fil ({el, texte, bien}).
+    cherche: null, enAttente: [],
   };
   let D = {}; // les éléments du panneau
 
@@ -160,7 +174,7 @@
     panneau.id = "ax-panneau";
     panneau.setAttribute("aria-label", T.alix);
     const dictee = !!(window.Dictee && window.WebSocket && allume("dictee"));
-    panneau.innerHTML = `<div class="ax-pan-in"><div class="ax-pan-tete"></div>
+    panneau.innerHTML = `<div class="ax-pan-in"><div class="ax-pan-tete"><button type="button" class="ax-loupe" id="ax-loupe" aria-label="${T.rechercher}" title="${T.rechercher}" aria-expanded="false">${IC.loupe}</button></div>
 <div class="ax-taches" role="region" aria-label="${T.aTraiter}" hidden></div>
 <div class="ax-fil"><div class="ax-fil-in" role="log" aria-live="polite" aria-label="${T.fil}"></div></div>
 <div class="ax-saisie"><div class="ax-jointes" hidden></div><div class="ax-ligne"><div class="ax-menu-plus" id="ax-menu-plus" role="menu" aria-label="${T.plus}" hidden><button type="button" role="menuitem" data-ax-prendre="photo">${IC.photo}<span>${T.prendrePhoto}</span></button><button type="button" role="menuitem" data-ax-prendre="document">${IC.document}<span>${T.joindre}</span></button></div><button type="button" class="ax-rond ax-plus" id="ax-plus" aria-label="${T.plus}" title="${T.plus}" aria-haspopup="menu" aria-controls="ax-menu-plus" aria-expanded="false">${IC.plus}</button><label class="ax-cache" for="ax-champ">${T.etiquette}</label><input id="ax-champ" class="ax-champ" type="text" placeholder="${T.ecrire}" autocomplete="off" enterkeyhint="send" maxlength="4000">${dictee ? '<span class="ax-dictee"></span>' : ""}<button type="button" class="ax-envoyer" aria-label="${T.envoyer}" title="${T.envoyer}" disabled>${IC.envoyer}</button></div><p class="ax-depot-err" role="alert" hidden></p><input type="file" class="ax-fichier" data-ax-fichier="photo" accept="image/*" capture="environment" hidden tabindex="-1"><input type="file" class="ax-fichier" data-ax-fichier="document" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden tabindex="-1"></div></div>`;
@@ -170,7 +184,8 @@
     D = { bouton, annonce, panneau, fil: panneau.querySelector(".ax-fil"), log: panneau.querySelector(".ax-fil-in"), champ: panneau.querySelector("#ax-champ"),
       envoyer: panneau.querySelector(".ax-envoyer"), dictee: panneau.querySelector(".ax-dictee"), plan: document.getElementById("plan"), bas,
       taches: panneau.querySelector(".ax-taches"), plus: panneau.querySelector("#ax-plus"), menuPlus: panneau.querySelector("#ax-menu-plus"),
-      jointes: panneau.querySelector(".ax-jointes"), depotErr: panneau.querySelector(".ax-depot-err") };
+      jointes: panneau.querySelector(".ax-jointes"), depotErr: panneau.querySelector(".ax-depot-err"),
+      tete: panneau.querySelector(".ax-pan-tete"), loupe: panneau.querySelector("#ax-loupe"), q: null, qStatut: null };
     document.body.classList.add("ax-actif");
 
     bouton.addEventListener("click", () => basculer());
@@ -183,6 +198,14 @@
     });
     D.envoyer.addEventListener("click", () => (E.attente ? arreter() : envoyer()));
     D.log.addEventListener("click", clicGeste);
+    // Lot 6 : la loupe ; « Réessayer » sous un message pas envoyé ; le retour du réseau.
+    D.loupe.addEventListener("click", () => (E.cherche === null ? ouvrirRecherche() : fermerRecherche(true)));
+    D.log.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ax-reessayer]");
+      const m = b && E.enAttente.find((x) => x.el.contains(b));
+      if (m) reessayer(m);
+    });
+    window.addEventListener("online", repartir);
     brancherPieces();
     // Le Suivi de la fiche d'un bien : #vue est réécrit à chaque rendre() (app/menus.js), sans événement ni crochet.
     const vue = document.getElementById("vue");
@@ -201,7 +224,7 @@
     lireTaches();
     // La relecture du fil (lot 5) : une première tout de suite, qui pose ce qui est déjà là, puis toutes les 30 s tant que
     // le panneau est ouvert et la page visible ; revenir sur la page relit une fois, panneau ouvert ou fermé.
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") relire(); else clearTimeout(tRelecture); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { relire(); repartir(); } else clearTimeout(tRelecture); });
     relire();
   }
 
@@ -229,6 +252,8 @@
   function fermer(rendre) {
     if (!E.ouvert) return;
     if (rendre && D.panneau.contains(document.activeElement)) D.bouton.focus({ preventScroll: true });
+    // La recherche se ferme avec le panneau : rouvert, le fil revient entier.
+    fermerRecherche(false);
     E.ouvert = false;
     clearTimeout(tFocus);
     clearTimeout(tRelecture);
@@ -571,7 +596,7 @@
   // Un toucher sous « Lequel ? » : le message de Greg d'avant repart, avec le bien choisi.
   function choisirBien(m, slug) {
     if (!m || !estLequel(m) || m.id == null || E.choisis.has(String(m.id)) || repondue(m) || E.attente || E.arret || dicteeOccupee()) return;
-    const i = E.messages.indexOf(m), greg = E.messages.slice(0, i).findLast((x) => x.de === "greg" && x.texte.trim());
+    const i = E.messages.indexOf(m), greg = m.demande || E.messages.slice(0, i).findLast((x) => x.de === "greg" && x.texte.trim());
     const bien = bienPuce(slug);
     if (!greg || !bien) return;
     E.choisis.set(String(m.id), slug);
@@ -743,6 +768,7 @@
     const { f, jour } = fragmentDe(E.messages);
     D.log.appendChild(f);
     E.dernierJour = jour;
+    if (E.cherche !== null) filtrerFil();
   }
   function retirerVide() { const v = D.log.querySelector(".ax-fil-vide"); if (v) v.remove(); }
 
@@ -753,15 +779,21 @@
     E.genFil++;
     const lecture = E.lecture = API.conversationAlix().then((r) => {
       if (E.lecture !== lecture || E.attente || E.flux) return;
-      E.messages = rattacherPuces(rattacherDepots(Array.isArray(r.messages) ? r.messages.map(lu) : []));
+      const restent = messagesEnAttente();
+      E.messages = rattacherPuces(rattacherDepots(Array.isArray(r.messages) ? r.messages.map(lu) : [])).concat(restent);
       connaitre(E.messages);
       E.suite = r.suite ?? null;
       E.lu = true;
       dessinerFil();
+      remarquerEnAttente(restent);
       auBas();
       remplir();
+      repartir();
     }).catch(() => {
       if (E.lecture !== lecture || E.lu) return;
+      // Le fil n'a jamais été lu : les messages pas envoyés restent visibles, avec leur marque.
+      const restent = messagesEnAttente();
+      if (restent.length) { E.messages = restent; dessinerFil(); remarquerEnAttente(restent); return; }
       viderFil();
       const p = document.createElement("p"); p.className = "ax-fil-vide"; p.textContent = T.sansReponse; D.log.appendChild(p);
     }).finally(() => { if (E.lecture === lecture) E.lecture = null; D.log.removeAttribute("aria-busy"); });
@@ -780,10 +812,11 @@
     return m;
   }
   // Un fil plus court que le panneau va chercher plus ancien, jusqu'à le remplir.
-  function remplir() { if (E.suite != null && D.fil.scrollHeight <= D.fil.clientHeight + 120) chargerAncien(); }
+  function remplir() { if (E.cherche === null && E.suite != null && D.fil.scrollHeight <= D.fil.clientHeight + 120) chargerAncien(); }
   // Plus ancien en remontant : la page d'avant se pose au début du fil, sans faire bouger ce qu'on lit.
   function chargerAncien() {
-    if (E.ancien || E.suite == null || !E.lu) return;
+    // La recherche porte sur le fil chargé : rien de plus ancien tant qu'elle est ouverte.
+    if (E.ancien || E.suite == null || !E.lu || E.cherche !== null) return;
     E.ancien = true;
     const avant = E.suite;
     API.conversationAlix(avant).then((r) => {
@@ -800,6 +833,7 @@
       retirerVide();
       D.log.insertBefore(f, D.log.firstChild);
       if (plus.some(aDesGestes)) majGestes();
+      if (E.cherche !== null) filtrerFil();
     }).catch(() => {}).finally(() => { E.ancien = false; setTimeout(remplir, 0); });
   }
 
@@ -821,7 +855,144 @@
     if (d && k !== E.dernierJour) { D.log.appendChild(elementJour(d)); E.dernierJour = k; }
     const el = elementMessage(msg, !CALME_AX.matches && !surPlace);
     D.log.appendChild(el);
+    // Pendant la recherche, il suit le filtre ; une réponse qui va s'écrire mot à mot attend d'être finie (recevoir).
+    if (E.cherche !== null && !m.enFlux) filtrerFil();
     return el;
+  }
+
+  // ─── La recherche dans le fil (lot 6, décisions 1 et 2) ──────────
+  // Sans accents ni casse : « vandoeuvres » trouve « Vandœuvres » (maquette, plat). L'apostrophe droite vaut la courbe, une
+  // espace vaut l'insécable.
+  const plat = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[’‘]/g, "'").replace(/[\u00a0\u202f]/g, " ");
+  // Un texte en morceaux, ceux qui contiennent le mot marqués ; plat lettre à lettre garde la place de chaque lettre (maquette,
+  // decouper).
+  function decouper(t, q) {
+    let p = "";
+    const pos = [];
+    for (let i = 0; i < t.length; i++) { const c = plat(t[i]); for (let k = 0; k < c.length; k++) pos.push(i); p += c; }
+    const out = [];
+    let de = 0, j = p.indexOf(q);
+    while (j >= 0) {
+      const a = Math.max(pos[j], de), z = pos[j + q.length - 1] + 1; // « æ » compte deux lettres, jamais écrit deux fois
+      if (a > de) out.push({ t: t.slice(de, a) });
+      if (z > a) out.push({ t: t.slice(a, z), trouve: true });
+      de = Math.max(de, z);
+      j = p.indexOf(q, j + q.length);
+    }
+    if (de < t.length) out.push({ t: t.slice(de) });
+    return out;
+  }
+  // Ce que la recherche lit d'un message : son texte et ce que ses cartes montrent (titre, commune et référence d'un bien, nom
+  // d'un client), les biens de sa liste, le titre de ses pièces.
+  const texteBien = (b) => (b ? [b.titre, b.commune, b.reference].filter(Boolean).join(" ") : "");
+  function texteCherche(m) {
+    const t = [m.texte];
+    for (const c of m.cartes || []) t.push(c.genre === "client" ? (E.clients.get(c.ref) || {}).nom || "" : texteBien(E.biens.get(c.ref)));
+    for (const r of m.liste || []) t.push(texteBien(E.biens.get(r)));
+    for (const p of m.pieces || []) t.push(titrePiece(p));
+    return t.join("\n");
+  }
+  // Le mot surligné dans la bulle, dans ses nœuds texte seulement : jamais dans le HTML d'une carte ou d'un lien.
+  const SURLIGNE = new WeakMap();
+  function surligner(bulle, q) {
+    if (!bulle || (SURLIGNE.get(bulle) || "") === q) return;
+    SURLIGNE.set(bulle, q);
+    for (const k of [...bulle.querySelectorAll("mark.ax-trouve")]) k.replaceWith(document.createTextNode(k.textContent));
+    bulle.normalize();
+    if (!q) return;
+    const noeuds = [], w = document.createTreeWalker(bulle, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) noeuds.push(w.currentNode);
+    for (const n of noeuds) {
+      const morceaux = decouper(n.data, q);
+      if (!morceaux.some((x) => x.trouve)) continue;
+      const f = document.createDocumentFragment();
+      for (const x of morceaux) {
+        if (!x.trouve) { f.appendChild(document.createTextNode(x.t)); continue; }
+        const k = document.createElement("mark");
+        k.className = "ax-trouve";
+        k.textContent = x.t;
+        f.appendChild(k);
+      }
+      n.replaceWith(f);
+    }
+  }
+  // Seuls restent les messages qui contiennent le mot ; un jour sans message visible se cache ; le compte est lu. Recherche
+  // fermée (ou vide) : tout revient, sans surlignage. Le message qui s'écrit mot à mot n'est ni filtré ni surligné.
+  function filtrerFil() {
+    if (!D.log) return;
+    const q = E.cherche === null ? "" : plat(E.cherche.trim());
+    const ecrit = E.flux && E.flux.el;
+    let n = 0;
+    for (const m of E.messages) {
+      if (!m.el || m.el === ecrit) continue;
+      const vu = !q || plat(texteCherche(m)).includes(q);
+      m.el.hidden = !vu;
+      if (vu && q) n++;
+      surligner(m.el.querySelector(".ax-bulle"), vu ? q : "");
+    }
+    let jour = null, vuJour = true;
+    for (const el of D.log.children) {
+      if (el.classList.contains("ax-jour-l")) { if (jour) jour.hidden = !vuJour; jour = el; vuJour = !q; continue; }
+      if (!el.hidden && !el.classList.contains("ax-fil-vide")) vuJour = true;
+    }
+    if (jour) jour.hidden = !vuJour;
+    // « Aucun message » dans le fil, une seule fois (un fil déjà vide le dit déjà).
+    const vide = D.log.querySelector(".ax-fil-vide-q"), aucun = !!q && !n && !ecrit && !D.log.querySelector(".ax-fil-vide:not(.ax-fil-vide-q)");
+    if (aucun && !vide) { const p = document.createElement("p"); p.className = "ax-fil-vide ax-fil-vide-q"; p.textContent = T.aucun; D.log.appendChild(p); }
+    else if (!aucun && vide) vide.remove();
+    if (D.qStatut) {
+      const t = q ? (n ? nombreDe(n, T.message, T.messages) : T.aucun) : "";
+      if (D.qStatut.textContent !== t) D.qStatut.textContent = t;
+    }
+  }
+  // Le champ se construit et prend le focus dans le clic même : aucune lettre ne se perd, et sur iPhone le clavier s'ouvre
+  // (le focus vient du toucher).
+  let tLive = 0;
+  function ouvrirRecherche() {
+    if (E.cherche !== null) return;
+    E.cherche = "";
+    const q = document.createElement("label");
+    q.className = "ax-fil-q";
+    q.innerHTML = `${IC.loupe}<input id="ax-fil-q" type="search" placeholder="${T.rechercher}" aria-label="${T.rechercher}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" maxlength="120"><span class="ax-cache" role="status"></span>`;
+    D.tete.insertBefore(q, D.loupe);
+    D.q = q.querySelector("input");
+    D.qStatut = q.querySelector("[role=status]");
+    D.q.addEventListener("input", () => { if (E.cherche === null) return; E.cherche = D.q.value; filtrerFil(); });
+    D.q.addEventListener("keydown", (e) => {
+      if (e.isComposing) return;
+      // Échap ferme la recherche, pas le panneau.
+      if (e.key === "Escape") { e.preventDefault(); fermerRecherche(true); }
+      // Au doigt, « Rechercher » rabat le clavier : les résultats se lisent.
+      else if (e.key === "Enter") { e.preventDefault(); if (AU_DOIGT.matches) D.q.blur(); }
+    });
+    majLoupe(true);
+    D.panneau.classList.add("ax-en-cherche");
+    clearTimeout(tLive);
+    D.log.setAttribute("aria-live", "off");
+    D.q.focus({ preventScroll: true });
+  }
+  // rendre : le focus revient à la loupe (Échap, la croix) ; il y revient aussi s'il était dans le champ.
+  function fermerRecherche(rendre) {
+    if (E.cherche === null) return;
+    E.cherche = null;
+    const q = D.tete.querySelector(".ax-fil-q");
+    if (rendre || (q && q.contains(document.activeElement))) D.loupe.focus({ preventScroll: true });
+    if (q) q.remove();
+    D.q = D.qStatut = null;
+    majLoupe(false);
+    D.panneau.classList.remove("ax-en-cherche");
+    filtrerFil();
+    if (E.ouvert) remplir();
+    // Le fil revient entier sans être relu par le lecteur d'écran : il ne s'annonce de nouveau qu'ensuite.
+    clearTimeout(tLive);
+    tLive = setTimeout(() => { if (E.cherche === null) D.log.setAttribute("aria-live", "polite"); }, 100);
+  }
+  function majLoupe(ouverte) {
+    const t = ouverte ? T.fermerRecherche : T.rechercher;
+    D.loupe.setAttribute("aria-expanded", String(ouverte));
+    D.loupe.setAttribute("aria-label", t);
+    D.loupe.title = t;
+    D.loupe.innerHTML = ouverte ? IC.croix : IC.loupe;
   }
 
   // ─── La relecture du fil (lot 5, décision 6) ─────────────────────
@@ -898,12 +1069,15 @@
   const minuscule = (t) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : t);
   const nombreDe = (n, un, plusieurs) => n + "\u00a0" + (n > 1 ? plusieurs : un);
   // Ce qu'une ligne montre : la marque (initiales ou icône), le nom, ce qu'elle attend ; `ouvrable` : elle a des gestes.
+  // Un numéro affiché (lot 6, décision 4) : la forme de telephone() (app/socle.js), « +41 79 000 11 11 » ; un pays inconnu
+  // reste « + » et ses chiffres. Les liens tel: et wa.me gardent chiffresDe.
+  const numeroVu = (t) => (t ? telephone(t) || String(t) : "");
   function vueLigne(l) {
-    const p = l.personne || {}, qui = p.nom || p.telephone || "";
+    const p = l.personne || {}, qui = p.nom || numeroVu(p.telephone);
     switch (l.genre) {
       case "relance": return { ini: p.initiales || initiales(qui), nom: qui, quoi: T.relancer, ouvrable: true };
       case "appel": return { ini: p.initiales || initiales(qui), nom: qui, quoi: l.reportee && l.rappel ? (l.jour === "aujourdhui" ? T.rappelAujourdhui : T.rappelDemain) + l.rappel : T.attendAppel, ouvrable: true };
-      case "visiteur": { const n = Math.max(1, Number(l.messages) || 0); return { ic: IC.msg, nom: p.telephone || qui, quoi: T.sansNom + nombreDe(n, "message", "messages").replace("\u00a0", " "), ouvrable: true }; }
+      case "visiteur": { const n = Math.max(1, Number(l.messages) || 0); return { ic: IC.msg, nom: numeroVu(p.telephone) || qui, quoi: T.sansNom + nombreDe(n, "message", "messages").replace("\u00a0", " "), ouvrable: true }; }
       case "match": return { ic: IC.lien, nom: nombreDe(Number(l.nombre) || 0, "bien", "biens").replace("\u00a0", " ") + T.aRapprocher, quoi: T.match, va: true };
       case "brouillon": return { ic: IC.doc, nom: (l.bien && l.bien.titre) || "", quoi: T.brouillon, ouvrable: true };
       case "rappel": return { ic: IC.msg, nom: majuscule(String(l.texte || "")), quoi: T.rappel, coche: true };
@@ -987,7 +1161,7 @@
         + gesteBouton(T.ajouter, T.ajouter + " " + qui, `data-ax-etape="nom" data-ax-id="${id}"`, true));
     } else if (l.genre === "envoi") {
       // Le nom, à défaut le numéro ; « la fiche » s'il y a un document, sinon « le message ».
-      const dest = (l.personne && (l.personne.nom || l.personne.telephone)) || "";
+      const dest = (l.personne && (l.personne.nom || numeroVu(l.personne.telephone))) || "";
       corps = gestes(gesteBouton(T.envoyer, (l.document ? T.envoyerFicheA : T.envoyerMessageA) + dest, `data-ax-geste="envoyer" data-ax-id="${id}"`, true)
         + gesteBouton(T.annuler, T.annulerEnvoiA + dest, `data-ax-geste="annuler" data-ax-id="${id}"`, false));
     } else if (l.genre === "brouillon") {
@@ -1407,21 +1581,45 @@
   // attend 280 s au plus. Une relecture en panne (5xx, réseau) se réessaie ; trois de suite, « Pas de réponse ».
   const RELIRE_MS = 1500, TOUR_MAX_MS = 280000, ECHECS_MAX = 3;
   // `choix` (lot 5) : {texte, bien} sous « Lequel ? » ; le champ et les pièces jointes restent où ils sont.
+  // Lot 6 : `choix.reprise` renvoie un message pas envoyé (sa bulle reste, sans pièce).
   function envoyer(choix) {
-    const texte = choix ? choix.texte : D.champ.value.trim();
-    if (!texte || E.attente || E.arret || dicteeOccupee() || (!choix && E.jointes.some((j) => j.etat !== "ok"))) return;
-    // Une réponse encore en train de s'écrire s'achève d'un coup.
-    finirFlux();
+    const reprise = choix && choix.reprise ? choix.reprise : null;
+    const texte = reprise ? reprise.texte : choix ? choix.texte : D.champ.value.trim();
+    if (!texte || E.attente || E.arret || (!reprise && dicteeOccupee()) || (!choix && E.jointes.some((j) => j.etat !== "ok"))) return;
+    const bien = reprise ? reprise.bien : choix ? choix.bien : null;
+    // Sans réseau, le message ne quitte pas l'appareil : sa bulle, « Pas envoyé » et « Réessayer » ; les pièces jointes
+    // restent au-dessus du champ (le dépôt demande le réseau).
+    if (navigator.onLine === false) {
+      if (reprise) return;
+      finirFlux(true);
+      fermerMenuPlus(false);
+      const el = ajouterMessage({ de: "greg", texte, quand: Date.now(), bien });
+      if (!choix) D.champ.value = "";
+      majEnvoi();
+      if (el) pasEnvoye({ el, texte, bien });
+      auBas();
+      return;
+    }
+    // Une réponse encore en train de s'écrire s'achève d'un coup, sans faire repartir un message en attente : ce tour-ci
+    // part, les autres suivront à sa fin.
+    finirFlux(true);
     fermerMenuPlus(false);
     let jointes = [];
     if (!choix) { erreurDepot(""); jointes = E.jointes.splice(0); dessinerJointes(); }
-    // Sous la bulle, les pièces lues sur leur route : les vignettes locales ne servent plus.
-    const mien = ajouterMessage({ de: "greg", texte, quand: Date.now(), bien: choix ? choix.bien : null, pieces: piecesLues(jointes.map((j) => ({ id: j.id, nom: j.nom, genre: j.genre, type: j.type }))) });
-    for (const j of jointes) rendreBlob(j.url);
+    let mien;
+    if (reprise) {
+      E.enAttente = E.enAttente.filter((x) => x !== reprise);
+      retirerMarque(reprise);
+      mien = reprise.el;
+    } else {
+      // Sous la bulle, les pièces lues sur leur route : les vignettes locales ne servent plus.
+      mien = ajouterMessage({ de: "greg", texte, quand: Date.now(), bien, pieces: piecesLues(jointes.map((j) => ({ id: j.id, nom: j.nom, genre: j.genre, type: j.type }))) });
+      for (const j of jointes) rendreBlob(j.url);
+    }
     if (!choix) D.champ.value = "";
     E.attente = true;
     E.genFil++;
-    const tour = E.encours = { id: null, arrete: false, debut: Date.now(), mien, t: 0, echecs: 0, bien: choix ? choix.bien : null };
+    const tour = E.encours = { id: null, arrete: false, debut: Date.now(), mien, t: 0, echecs: 0, bien };
     majEnvoi();
     // Les trois points, aussi longtemps qu'Alix met à répondre ; « Alix écrit » est lu dans le fil.
     points = document.createElement("div");
@@ -1429,7 +1627,7 @@
     points.innerHTML = `<span class="ax-ecrit"><span class="ax-cache">${T.ecrit}</span><i></i><i></i><i></i></span>`;
     D.log.appendChild(points);
     auBas();
-    API.ecrireAlix(texte, jointes.map((j) => j.id), choix ? choix.bien.ref : null).then((r) => {
+    API.ecrireAlix(texte, jointes.map((j) => j.id), bien ? bien.ref : null).then((r) => {
       if (tour.arrete) {
         // Arrêté avant le 202 : l'arrêt part dès que le tour est connu ; un tour déjà fini s'affiche.
         if (r && r.en_cours === true && typeof r.tour === "string") { tour.id = r.tour; arreterAuSocle(tour); return; }
@@ -1440,10 +1638,64 @@
       if (E.encours !== tour) return;
       if (r && r.en_cours === true && typeof r.tour === "string") { tour.id = r.tour; relireTour(tour); return; }
       finirTour(tour, r);
-    }).catch(() => {
+    }).catch((e) => {
+      // Le réseau tombé pendant l'attente compris : Alix a pu recevoir le message et agir, il ne repart jamais seul.
       if (tour.arrete) { finArret(tour); return; }
-      if (E.encours === tour) echecTour(tour);
+      // Sans aucune réponse du serveur, le réseau n'est pas vraiment là : les suivants restent « Pas envoyé ».
+      if (E.encours === tour) echecTour(tour, !(e && e.statut));
     });
+  }
+
+  // ─── « Pas envoyé » (lot 6, décision 3) ──────────────────────────
+  // La bulle passe en gris, « Pas envoyé » et « Réessayer » sous elle ; rangée dans l'ordre du fil.
+  function pasEnvoye(m) {
+    E.enAttente.push(m);
+    E.enAttente.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    marquerPasEnvoye(m);
+    annoncer(T.pasEnvoye);
+  }
+  // Le fil relu ou redessiné ne connaît pas ces messages : ils se reposent à sa fin, dans leur ordre, avec leur marque.
+  function messagesEnAttente() {
+    const l = E.messages.filter((m) => m.el && E.enAttente.some((x) => x.el === m.el));
+    for (const m of l) m.ancien = m.el;
+    return l;
+  }
+  function remarquerEnAttente(restent) {
+    for (const x of E.enAttente) { const m = restent.find((y) => y.ancien === x.el); if (m) { x.el = m.el; marquerPasEnvoye(x); } }
+    for (const m of restent) delete m.ancien;
+  }
+  function marquerPasEnvoye(m) {
+    m.el.classList.add("ax-echoue");
+    const l = m.el.querySelector(".ax-meta-l");
+    if (l) {
+      const s = document.createElement("span");
+      s.className = "ax-echec";
+      s.textContent = T.pasEnvoye;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ax-annuler ax-reessayer";
+      b.dataset.axReessayer = "";
+      b.setAttribute("aria-label", T.reessayerDe + m.texte);
+      b.textContent = T.reessayer;
+      l.append(s, b);
+    }
+  }
+  function retirerMarque(m) {
+    const avait = m.el.contains(document.activeElement);
+    m.el.classList.remove("ax-echoue");
+    for (const x of m.el.querySelectorAll(".ax-meta-l > .ax-echec, [data-ax-reessayer]")) x.remove();
+    if (avait) rendreFocus();
+  }
+  // « Réessayer » : tout de suite si rien n'attend ; sinon il part le premier, une fois le tour en cours fini.
+  function reessayer(m) {
+    if (navigator.onLine === false) { annoncer(T.pasEnvoye); return; }
+    if (E.attente || E.arret) { E.enAttente = [m, ...E.enAttente.filter((x) => x !== m)]; return; }
+    envoyer({ reprise: m });
+  }
+  // Au retour du réseau, et à la fin de chaque tour : le premier message pas envoyé repart, un tour à la fois.
+  function repartir() {
+    if (navigator.onLine === false || E.attente || E.arret || E.flux || !E.enAttente.length) return;
+    envoyer({ reprise: E.enAttente[0] });
   }
   function relireTour(tour) {
     tour.t = setTimeout(() => {
@@ -1479,18 +1731,20 @@
     E.encours = null;
     E.attente = false;
     majEnvoi();
-    afficherFini(r, compose);
+    afficherFini(r, compose, tour.mien);
+    repartir();
   }
   // La réponse finie d'un tour, au bout du fil ; `compose` : la carte de la fiche qui se composait, remplacée.
-  function afficherFini(r, compose) {
+  // `mien` : la bulle du message auquel elle répond.
+  function afficherFini(r, compose, mien) {
     const reponse = r && typeof r.reponse === "string" ? r.reponse.trim() : "";
     if (!reponse) return;
     // Les textes gardés par les outils (un mot de passe) : des messages d'Alix sous sa réponse, rangés nulle part.
     const messages = (Array.isArray(r.messages) ? r.messages : []).filter((t) => typeof t === "string" && t.trim());
     recevoir({ id: r.id, texte: reponse, quand: r.quand ?? Date.now(), cartes: r.cartes, actions: r.actions, liste: r.liste, voir: r.voir,
-      pieces: piecesLues(r.pieces).filter((p) => p.origine !== "depot") }, { remplace: compose || null, messages });
+      pieces: piecesLues(r.pieces).filter((p) => p.origine !== "depot") }, { remplace: compose || null, messages, demande: mien ? messageDe(mien) : null });
   }
-  function echecTour(tour) {
+  function echecTour(tour, sansReseau) {
     clearTimeout(tour.t);
     retirerPoints();
     retirerCompose();
@@ -1501,6 +1755,7 @@
     if (l) { const s = document.createElement("span"); s.className = "ax-echec"; s.textContent = T.sansReponse; l.appendChild(s); }
     annoncer(T.sansReponse);
     rendreFocus();
+    if (!sansReseau) repartir();
   }
   // « Arrêter » : la carte en cours part, l'attente cesse ; le socle annule le tour (avant le 202, dès qu'il le donne).
   // Jusqu'à sa réponse, le bouton reste « Arrêter », éteint. {arrete: false} : le tour avait déjà fini ; il est relu une
@@ -1530,12 +1785,15 @@
     if (E.arret !== tour) return;
     E.arret = null;
     majEnvoi();
+    repartir();
   }
   function retirerPoints() { if (points) { points.remove(); points = null; } }
   // Après une réponse, le curseur revient au champ (au clavier ; au doigt, le clavier ne se rouvre pas de lui-même).
   function rendreFocus() {
     if (!E.ouvert || AU_DOIGT.matches) return;
     const a = document.activeElement;
+    // La recherche ouverte garde le curseur : la suite de la frappe partirait sinon à Alix.
+    if (E.cherche !== null) { if (D.q && (!a || a === document.body)) D.q.focus({ preventScroll: true }); return; }
     if (!a || a === document.body || D.panneau.contains(a)) D.champ.focus({ preventScroll: true });
   }
 
@@ -1548,18 +1806,20 @@
     const motAMot = E.ouvert && !CALME_AX.matches;
     // Le fil se tait pendant que les mots arrivent : le lecteur d'écran lit la réponse entière, une fois écrite.
     if (motAMot) D.log.setAttribute("aria-busy", "true");
-    const el = ajouterMessage({ ...m, de: "alix" }, !!plus.remplace);
+    const el = ajouterMessage({ ...m, de: "alix", enFlux: motAMot }, !!plus.remplace);
     if (plus.remplace) { if (el) plus.remplace.replaceWith(el); else plus.remplace.remove(); }
     const apres = () => { for (const t of plus.messages || []) ajouterMessage({ de: "alix", texte: t, quand: m.quand }); if ((plus.messages || []).length) auBas(); };
     // Une action nouvelle retire « Annuler » et le prix barré des réponses d'avant sur le même bien.
     const msg = E.messages[E.messages.length - 1];
+    // Deux messages repartis à la suite : la question d'Alix garde celui qui l'a posée (choisirBien).
+    if (msg && plus.demande) msg.demande = plus.demande;
     if (msg && msg.actions && msg.actions.length) majGestes();
     const gestes = () => { if (msg && msg.actions) apresGeste(msg.actions.map((a) => a.bien)); };
     if (!E.ouvert) { E.nonLu = true; majBouton(); }
     lireTaches();
     annoncer(T.nouveau);
     auBas();
-    if (!el || !motAMot) { D.log.removeAttribute("aria-busy"); apres(); rendreFocus(); gestes(); return; }
+    if (!el || !motAMot) { D.log.removeAttribute("aria-busy"); apres(); rendreFocus(); gestes(); repartir(); return; }
     const bulle = el.querySelector(".ax-bulle"), meta = el.querySelector(".ax-meta-l"), cartes = el.querySelector(".ax-cartes-m");
     const pieces = plus.remplace ? null : el.querySelector(".ax-pieces-m"), liste = el.querySelector(".ax-liste");
     if (cartes) cartes.hidden = true;
@@ -1592,7 +1852,7 @@
       while (i < morceaux.length && /^\s+$/.test(morceaux[i])) bulle.appendChild(document.createTextNode(morceaux[i++]));
       return mot;
     };
-    const fin = () => {
+    const fin = (sansSuite) => {
       clearTimeout(flux.t);
       if (E.flux !== flux) return;
       E.flux = null;
@@ -1602,20 +1862,23 @@
       if (pieces) pieces.hidden = false;
       if (liste) liste.hidden = false;
       D.log.removeAttribute("aria-busy");
+      // Finie, la réponse suit la recherche ouverte.
+      if (E.cherche !== null) filtrerFil();
       apres();
       rendreFocus();
       gestes();
+      if (!sansSuite) repartir();
     };
     flux.finir = fin;
     const suite = () => {
       const mot = poser();
-      if (i >= morceaux.length) { flux.t = setTimeout(fin, 160); return; }
+      if (i >= morceaux.length) { flux.t = setTimeout(() => fin(false), 160); return; }
       const pause = /[.!?:…]$/.test(mot) ? 220 : /[,;]$/.test(mot) ? 110 : 0;
       flux.t = setTimeout(suite, 110 + Math.random() * 60 + pause);
     };
     suite();
   }
-  function finirFlux() { if (E.flux && E.flux.finir) E.flux.finir(); }
+  function finirFlux(sansSuite) { if (E.flux && E.flux.finir) E.flux.finir(sansSuite === true); }
 
   // ─── La dictée (app/dictee.js), comme dans Notes ─────────────────
   let moteur = null, avantDictee = "";

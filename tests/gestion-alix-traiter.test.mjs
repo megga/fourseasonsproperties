@@ -17,7 +17,7 @@ const SITE = path.join(RACINE, "templates", "myproperties");
 const { CLE_COMPTES } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { alixRoute } = await import(pathToFileURL(path.join(SITE, "gestion", "alix.mjs")));
-const { instantGeneve } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-traiter.mjs")));
+const { instantGeneve, numeroLisible } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-traiter.mjs")));
 const { CHEMIN_DONNEES } = await import(pathToFileURL(path.join(SITE, "gestion", "depot.mjs")));
 const { sha256Hex, hmacHex } = await import(pathToFileURL(path.join(SITE, "gestion", "signature.mjs")));
 const { lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
@@ -459,13 +459,13 @@ console.log("\nL'envoi préparé");
   cas("…lue par GET /site/envoi, compte signé, sans empreinte ; le numéro hors de l'identifiant", lu?.methode === "GET" && lu.url === `${PORTE}/site/agence-essai/envoi`
     && compte === JULIEN && sig === await hmacHex(`v3\n${compte}\n${exp}\nGET\n/site/envoi\n\n`, CLE_PANNEAU) && !/790000021/.test(id));
   porte.envoi = { ...porte.envoi, nom: "" };
-  cas("…sans nom : le numéro, avec son « + »", ligneDe(await aTraiter(), id)?.question === "Envoyer à +41790000021 ?");
+  cas("…sans nom : le numéro, avec son « + »", ligneDe(await aTraiter(), id)?.question === "Envoyer à +41 79 000 00 21 ?");
   preparer();
   porte.envoi = { ...porte.envoi, nom: "", document: null, slug: null };
   porte.etat = { etat: "envoye", nom: "41790000021", numero: "41790000021", slug: null }; // comme le socle : le numéro
   porte.appels = [];
   await geste(id, { geste: "envoyer" });
-  cas("…sans nom, la phrase au fil garde le « + »", traces().at(-1)?.corps?.texte === "J’ai envoyé le message à +41790000021 sur WhatsApp.", traces().at(-1)?.corps?.texte);
+  cas("…sans nom, la phrase au fil garde le « + »", traces().at(-1)?.corps?.texte === "J’ai envoyé le message à +41 79 000 00 21 sur WhatsApp.", traces().at(-1)?.corps?.texte);
 
   // envoyer_inscrit
   preparer();
@@ -679,7 +679,7 @@ const fermee = (id) => db.sqlite.prepare("SELECT * FROM alix_traites WHERE compt
   porte.appels = [];
   const oui = await geste(w[0].id, { geste: "oui" });
   cas("…Oui la ferme : « Quel jour et à quelle heure, la visite de … ? » avec le numéro, jamais le nom WhatsApp, alix_traites oui", oui.status === 200 && !ligneDe(oui, w[0].id)
-    && traces()[0]?.corps?.texte === "Quel jour et à quelle heure, la visite de +41790001111 ?" && fermee(w[0].id)?.geste === "oui"
+    && traces()[0]?.corps?.texte === "Quel jour et à quelle heure, la visite de +41 79 000 11 11 ?" && fermee(w[0].id)?.geste === "oui"
     && fermee(w[0].id).jusqua === null, oui.corps);
 
   const CLIENT_WA = await rechercheDe({ prenom: "Client", nom: "Essai WhatsApp", telephone: "+41 79 000 11 12" });
@@ -840,6 +840,51 @@ console.log("\nLa relance du matin");
     JSON.stringify(tracesDe(REPORT)));
   const parRoute = await appel("GET", `/api/gestion/alix/traces?cible=${MATIN}`);
   cas("…rendue par GET /alix/traces", parRoute.json?.traces?.[0]?.texte === `Relancé le ${jjmm(jour(0))}`, parRoute.corps);
+}
+
+// ── Lot 6 : l'accord de « Relancée ? » ──────────────────────────
+
+console.log("\nL'accord de la relance");
+for (const [civilite, mot] of [["madame", "Relancée"], ["monsieur", "Relancé"], [undefined, "Relancé"]]) {
+  const id = await rechercheDe({ nom: "Accord Essai", ...(civilite ? { civilite } : {}) }, { suivi: { relance: jour(0) } });
+  const l = ligneDe(await aTraiter(), `r-${id}`);
+  const oui = await geste(`r-${id}`, { geste: "oui" });
+  const t = (await appel("GET", `/api/gestion/alix/traces?cible=${id}`)).json?.traces?.[0]?.texte;
+  cas(`${civilite || "sans civilité"} : « ${mot} ? », puis « ${mot} le JJ.MM. »`, l?.question === `${mot} ?` && oui.status === 200 && t === `${mot} le ${jjmm(jour(0))}`, `${l?.question} ${oui.status} ${t}`);
+  const reste = () => db.sqlite.prepare("SELECT count(*) AS n FROM alix_traces WHERE cible = ?").get(id).n;
+  const [avant, efface] = [reste(), await appel("DELETE", `/api/gestion/clients/recherches/${id}`)];
+  cas("…le contact effacé, ses traces partent", avant === 1 && efface.status === 200 && reste() === 0, `${avant} ${efface.status} ${reste()}`);
+}
+
+// ── Lot 6 : les numéros lisibles ────────────────────────────────
+
+console.log("\nNuméros lisibles");
+{
+  const essais = [["+41790001111", "+41 79 000 11 11"], ["+33612345678", "+33 6 12 34 56 78"], ["+4930123456", "+4930123456"], ["41790001111", "+41 79 000 11 11"],
+    ["+34612345678", "+34 612 345 678"], ["+971501234567", "+971 50 123 4567"], ["4179001", "+4179001"], ["", ""]];
+  const lus = essais.map(([n]) => numeroLisible(n));
+  cas("numero_lisible : la forme de telephone() (app/socle.js), un pays inconnu en « + » et chiffres", JSON.stringify(lus) === JSON.stringify(essais.map(([, l]) => l)), JSON.stringify(lus));
+
+  // Un visiteur mis en relation sur WhatsApp, sans nom ni recherche : la ligne et la phrase au fil portent le numéro lisible ;
+  // le téléphone de la ligne (Appeler, WhatsApp) reste en chiffres.
+  porte.whatsapp = [{ personne: "41790001111", nom: "", quand: Date.now() / 1000 - 60 }];
+  await db.sqlite.prepare("DELETE FROM alix_traites WHERE compte = ?").run(JULIEN);
+  const r = await aTraiter();
+  const w = r.json.lignes.find((l) => l.id.startsWith("w-"));
+  cas("visiteur_sans_nom_lisible : la ligne porte « +41 79 000 11 11 », le téléphone en chiffres", w?.personne?.nom === "+41 79 000 11 11" && w.personne.telephone === "+41790001111"
+    && w.personne.initiales === "", JSON.stringify(w));
+  const oui = await geste(w?.id, { geste: "oui" });
+  cas("…la phrase « Quel jour et à quelle heure, la visite de +41 79 000 11 11 ? »", oui.status === 200
+    && traces().at(-1)?.corps?.texte === "Quel jour et à quelle heure, la visite de +41 79 000 11 11 ?", traces().at(-1)?.corps?.texte);
+
+  // Un visiteur ajouté aux contacts sous son numéro : « J’ai ajouté +41 79 000 11 11 aux contacts. »
+  porte.whatsapp = [];
+  porte.journal = [{ personne: "41790001111", nom: "", role: "visiteur", dernier: Date.now() / 1000 - 60, messages: 1, extraits: [] }];
+  const v = (await aTraiter()).json.lignes.find((l) => l.genre === "visiteur");
+  const ajoute = await geste(v?.id, { geste: "ajoute", nom: "+41790001111" });
+  cas("…ajouté sous son numéro : « J’ai ajouté +41 79 000 11 11 aux contacts. »", ajoute.status === 200
+    && traces().at(-1)?.corps?.texte === "J’ai ajouté +41 79 000 11 11 aux contacts.", traces().at(-1)?.corps?.texte);
+  porte.journal = [];
 }
 
 // ── Module éteint ───────────────────────────────────────────────
