@@ -94,6 +94,8 @@ function fermerDessus() {
   if (menuOuvert) { fermerMenu(); return true; }
   if (document.querySelector(".menu-pdf")) { fermerMenuPdf(true); return true; }
   if (!$("#voile").hidden) { A["annuler-fen"](); return true; }
+  // Alix en panneau : une pièce ouverte en grand, son menu, puis, au téléphone, le panneau lui-même.
+  if (window.alixArriere && alixArriere()) return true;
   // La feuille « Nouvelle note » d'une fiche : vide, elle se ferme ; commencée, elle reste, rien ne se perd.
   if (document.querySelector("#nf-calque > *")) {
     if (!($("#nf-titre")?.value.trim() || $("#nf-texte")?.value.trim())) A["nf-annuler"]();

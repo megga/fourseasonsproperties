@@ -10,7 +10,7 @@
 // son fil. La garde du module et de la liste de comptes est faite avant, dans gestion() (gestion/alix-panneau.mjs).
 //   POST /api/gestion/alix/conversation   {texte, pieces?}   → {reponse, id, quand, cartes, actions, pieces, messages}
 //   GET  /api/gestion/alix/conversation   ?avant=   → {messages: [{id, de: "greg"|"alix", texte, quand, actions?, cartes?,
-//                                                     pieces?, liste?, voir?}], suite}
+//                                                     pieces?, liste?, voir?, echec?}], suite}
 //                                         ?relire=1 → la dernière page, comme sans `avant` ; ne prolonge pas la session
 //                                                     (la relecture du panneau toutes les 30 s, lot 5, alix-panneau.mjs)
 // relayées à la porte, POST {texte, tour} et GET ?avant= sur <SOCLE_URL>/site/<client>/conversation, avec la clé du
@@ -319,7 +319,8 @@ async function conversation(request, env, session, appeler, contexte) {
   const messages = j.messages
     .filter((m) => m && (m.de === "greg" || m.de === "alix") && typeof m.texte === "string")
     .slice(-PAGE_MAX)
-    .map((m) => ({ id: ident(m.id), de: m.de, texte: borne(m.texte, REPONSE_MAX), quand: date(m.quand) }))
+    // `echec` : l'excuse d'un tour en échec, marquée par le socle ; le panneau laisse « Réessayer » sous le message de Greg.
+    .map((m) => ({ id: ident(m.id), de: m.de, texte: borne(m.texte, REPONSE_MAX), quand: date(m.quand), ...(m.de === "alix" && m.echec === true ? { echec: true } : {}) }))
     .reverse().filter((m) => m.id === "" || (!ids.has(String(m.id)) && ids.add(String(m.id)))).reverse();
   const suite = typeof j.suite === "number" && Number.isFinite(j.suite) ? j.suite
     : typeof j.suite === "string" && INSTANT.test(j.suite) ? j.suite : null;

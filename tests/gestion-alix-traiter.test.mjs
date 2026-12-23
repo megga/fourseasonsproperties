@@ -731,6 +731,22 @@ console.log("\nL'envoi préparé");
       && x.json.trace === true && x.json.inscrit === null && JSON.stringify(dites()) === JSON.stringify(["Rien n’est parti."]), `${x.corps.slice(-120)} ${JSON.stringify(dites())}`);
   }
   {
+    // Un premier essai coupé, peut-être parti : plus aucune phrase n'affirme que rien n'est parti.
+    for (const [etat, phrase] of [["bloque", "Numéro bloqué."], ["plafond", "Plafond du jour atteint."], ["change", null]]) {
+      preparer();
+      porte.etat = { ...ENVOYE, etat, incertain: true };
+      porte.appels = [];
+      const x = await geste(id, { geste: "envoyer" });
+      cas(`envoi_${etat} après un essai incertain : ${phrase ? `« ${phrase} » seul` : "aucune phrase"}`, x.status === 200 && x.json.etat === etat
+        && x.json.trace === (phrase ? true : null) && JSON.stringify(dites()) === JSON.stringify(phrase ? [phrase] : []), `${x.corps.slice(-120)} ${JSON.stringify(dites())}`);
+    }
+    preparer();
+    porte.etat = { ...ENVOYE, etat: "echec", incertain: true };
+    porte.appels = [];
+    const x = await geste(id, { geste: "envoyer" });
+    cas("envoi_echec après un essai incertain : « Alix ne répond pas. … », jamais « Pas fait »", x.status === 502 && x.json?.erreur === SANS_REPONSE && dites().length === 0, x.corps);
+  }
+  {
     // Parti au oui dit dans la conversation : Alix l'a dit elle-même, son outil a inscrit le bien.
     preparer();
     const n = (await envoisDe(INSCRIT)).length;

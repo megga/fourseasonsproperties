@@ -235,6 +235,11 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
   cas("…de hors greg|alix écarté, texte absent écarté", j.messages.map((m) => m.id).join() === "m1,m2,5");
   cas("…texte borné, suite gardée", j.messages[2].texte.length === 20000 && j.suite === "1797579000");
   cas("…no-store", r.headers.get("cache-control") === "no-store");
+  // Point 7 de la revue du 23.12.2026 : l'excuse d'un tour en échec, marquée par le socle, laisse « Réessayer » dans le panneau.
+  const excuse = porte(200, { messages: [{ id: "g1", de: "greg", texte: "Un", quand: 1, echec: true }, { id: "a1", de: "alix", texte: "Réessaie dans un instant.", quand: 2, echec: true },
+    { id: "a2", de: "alix", texte: "Douze.", quand: 3, echec: "oui" }], suite: null });
+  const lus = (await (await alixRoute(lit(), ENV, ROUTE, ADMIN, excuse)).json()).messages;
+  cas("…l'excuse d'Alix garde sa marque `echec` ; un message de Greg ou une autre valeur, non", lus.map((m) => ("echec" in m ? `${m.id}:${m.echec}` : m.id)).join() === "g1,a1:true,a2");
   const p2 = porte(200, { messages: [], suite: "demain" });
   const r2 = await alixRoute(lit("?avant=hier"), ENV, ROUTE, ADMIN, p2);
   cas("…avant numérique seulement ; suite non numérique : null",

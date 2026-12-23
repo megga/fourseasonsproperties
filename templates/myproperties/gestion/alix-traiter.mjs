@@ -759,15 +759,16 @@ function phraseEnvoi(issue) {
   // dans la ligne et les boutons.
   const nom = String(issue.nom || issue.numero || "").trim();
   const qui = /^\+?[\d ]+$/.test(nom) && chiffres(nom) ? numeroLisible(chiffres(nom)) : dansLaPhrase(nom);
+  // Un essai d'avant, resté sans réponse, est peut-être parti : plus rien n'affirme le contraire.
+  const rien = issue.incertain === true ? "" : "Rien n’est parti.";
   switch (issue.etat) {
     case "envoye": return `J’ai envoyé ${issue.document ? "la fiche" : "le message"} à ${qui} sur WhatsApp.`;
     // Hors des 24 heures, seul le modèle d'ouverture est parti. Un nom qui finit par un point (« S.A. ») ne le double pas.
     case "ouverture": return `Message d’ouverture envoyé à ${qui.replace(/\.+$/, "")}. ${issue.document ? "La fiche" : "Le message"} part dès sa réponse.`;
-    case "bloque": return "Numéro bloqué. Rien n’est parti.";
-    case "plafond": return "Plafond du jour atteint. Rien n’est parti.";
-    case "change": return "Rien n’est parti.";
-    // Un essai resté sans réponse, puis annulé : personne ne sait s'il est parti.
-    case "annule": return issue.incertain === true ? null : "Je n’ai rien envoyé.";
+    case "bloque": return `Numéro bloqué. ${rien}`.trim();
+    case "plafond": return `Plafond du jour atteint. ${rien}`.trim();
+    case "change": return rien || null;
+    case "annule": return rien ? "Je n’ai rien envoyé." : null;
     default: return undefined;
   }
 }
@@ -775,7 +776,7 @@ function phraseEnvoi(issue) {
 /** La suite d'un geste d'après l'état de l'envoi : {trace, plus: {etat, inscrit}}, ou {erreur}. */
 async function suiteDuGeste(ctx, issue, geste) {
   const { etat } = issue;
-  if (etat === "en_cours" || etat === "incertain") return { erreur: json({ erreur: SANS_REPONSE, reessayer: true }, 502) };
+  if (etat === "en_cours" || etat === "incertain" || (etat === "echec" && issue.incertain === true)) return { erreur: json({ erreur: SANS_REPONSE, reessayer: true }, 502) };
   if (geste === "annuler" && etat === "aucun") return { trace: null, plus: { etat, inscrit: null } };
   if (phraseEnvoi(issue) === undefined) return { erreur: json({ erreur: PAS_FAIT }, 409) };
   const { trace, inscrit } = await conclure(ctx, issue, true);
