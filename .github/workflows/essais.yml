@@ -30,7 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     # 25 minutes : sur une PR, les essais unitaires (7 min) et les trois parcours en navigateur (8 min) dépassaient 15
     # (19.12.2026, PR #267, coupée pendant la dictée). 40 depuis le 23.12.2026 : ils en prenaient 21 à 24, plus la revue (3 min).
-    timeout-minutes: 40
+    # 60 le même jour : 36 avec Alix en panneau (7 min), 40 dépassées quand Chromium s'est installé en 4 min au lieu de 17 s (PR #290).
+    timeout-minutes: 60
     env:
       # Le Mac tourne à l'heure de Genève ; les essais passent aussi en UTC
       # (vérifié le 09.12.2026). Fixé pour qu'un essai de date reste stable.
