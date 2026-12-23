@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.20.1",
+    date: "23 décembre 2026",
+    changements: [
+      ["Amélioration", "Dans le Portefeuille sur téléphone, chaque bien tient en trois lignes courtes : son titre, sa commune et son prix."],
+    ],
+  },
+  {
     numero: "V2.20.0",
     date: "23 décembre 2026",
     changements: [

@@ -490,6 +490,41 @@ try {
     cas("« ← Contacts » et « Modifier » sont sur la même ligne", Math.abs(lignesHaut[0] - lignesHaut[1]) < 0.6, lignesHaut.join(" / "));
   });
 
+  // La liste du Portefeuille au téléphone, allégée comme celle des Fiches PDF (Julien, 23.12.2026).
+  await partie("Portefeuille, téléphone", { telephone: true }, async (page) => {
+    const lignes = () => page.evaluate(() => [...document.querySelectorAll(".liste-ligne")].map((l) => {
+      const t = l.querySelector(".liste-titre"), ph = l.querySelector(".liste-photo").getBoundingClientRect(), b = bienDe(l.dataset.v);
+      const lus = l.innerText.split("\n").map((x) => x.trim()).filter(Boolean);
+      return { lus, titre: b.titre, lieu: lieu(b), prix: prixTexte(b), statut: b.statut, mdp: !!motDePasseDe(b), une: t.getBoundingClientRect().height < parseFloat(getComputedStyle(t).lineHeight) * 1.5, haut: l.getBoundingClientRect().height, photo: ph.height, deborde: [".liste-bien", ".liste-titre", ".liste-prix-tel"].some((q) => l.querySelector(q).getBoundingClientRect().right > innerWidth - 15) };
+    }));
+    for (const site of ["geneve", "marbella", "tous"]) {
+      await page.evaluate((s) => A["aller-site"](s), site);
+      const l = (await lignes()).filter((x) => x.statut === "enligne" && !x.mdp);
+      const faux = l.filter((x) => x.lus.length !== 3 || x.lus[1] !== x.lieu || x.lus[2] !== x.prix || !x.une || x.deborde);
+      cas(`${site} : trois lignes par bien, titre, commune, prix`, l.length > 20 && !faux.length, `${faux.length} sur ${l.length} : ${JSON.stringify(faux[0]?.lus)}`);
+      cas(`${site} : le texte ne dépasse presque pas la photo`, l.every((x) => x.haut <= x.photo + 32), `${Math.max(...l.map((x) => x.haut))} px pour une photo de ${l[0]?.photo}`);
+    }
+    await page.evaluate(() => A["aller-site"]("geneve"));
+    const premier = (await lignes()).find((x) => /^Collonges Bellerive/.test(x.titre));
+    cas("la commune ne se répète pas en tête du titre", !!premier && /^Villa familiale/.test(premier.lus[0]), JSON.stringify(premier?.lus));
+    await page.waitForTimeout(700);
+    await capture(page, "portefeuille-iphone");
+    // Un bien masqué ou privé le dit encore, et le mot de passe reste sous le prix (Greg, 22.11.2026).
+    await page.evaluate(() => { const [a, b] = BIENS.filter((x) => x.site === "geneve" && x.statut === "enligne"); a.statut = "masquee"; b.statut = "privee"; b.motDePasse = "Leman-1234"; S.statut = ""; rendre(); });
+    const etats = await page.evaluate(() => [...document.querySelectorAll(".liste-ligne")].filter((l) => bienDe(l.dataset.v).statut !== "enligne").map((l) => l.innerText));
+    cas("un bien privé garde son état et son mot de passe", etats.some((t) => /Privée/.test(t) && /Leman-1234/.test(t)), JSON.stringify(etats));
+    await page.evaluate(() => [...document.querySelectorAll(".liste-ligne")].find((l) => bienDe(l.dataset.v).statut === "privee").scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(700);
+    await capture(page, "portefeuille-iphone-etats");
+  });
+  await partie("Portefeuille, grand écran", {}, async (page) => {
+    for (const [nom, width, height] of [["iPad", 820, 1180], ["ordinateur", 1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      const l = await page.evaluate(() => { const e = document.querySelector(".liste-ligne"), b = bienDe(e.dataset.v), t = e.innerText.replace(/\s+/g, " "); return { titre: t.includes(b.titre.replace(/\s+/g, " ")), ref: t.includes("réf. " + b.ref), etat: t.includes("En ligne"), t }; });
+      cas(`${nom} : le titre entier, la référence et « En ligne » restent`, l.titre && l.ref && l.etat, l.t);
+    }
+  });
+
   await partie("iPhone", { telephone: true }, async (page) => {
     // L'encoche d'un iPhone : 59 px en haut, comme à l'ouverture depuis l'écran d'accueil.
     const cdp = await page.context().newCDPSession(page);
