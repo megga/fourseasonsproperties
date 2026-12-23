@@ -232,7 +232,7 @@ const PROPOSE = {
   "r-communes": { multi: "communes", source: (q) => lieuxDe(sitesRecherche(), q) },
   "r-quartiers": { multi: "quartiers", source: (q) => lieuxDe(sitesRecherche().filter((s) => s !== "geneve"), q) },
 };
-const X_PUCE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const X_PUCE = fa("xmark", 12);
 const puces = (id, l) => l.map((n) => `<span class="puce-choix"><span>${esc(n)}</span><button type="button" class="puce-retirer" data-a="propose-retirer" data-v="${id}" data-n="${esc(n)}" aria-label="Retirer ${esc(n)}">${X_PUCE}</button></span>`).join("");
 function champPropose(id, label, valeur, cls, o = {}) {
   const entree = `<input class="${o.multi ? "propose-entree" : "saisie"}" id="${id}"${o.c ? ` data-c="${o.c}"` : ""} value="${esc(valeur)}" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="${id}-liste" aria-autocomplete="list"${o.ph && !(o.multi || []).length ? ` placeholder="${esc(o.ph)}"` : ""}>`;

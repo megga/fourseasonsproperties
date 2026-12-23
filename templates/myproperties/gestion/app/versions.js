@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.19.0",
+    date: "23 décembre 2026",
+    changements: [
+      ["Amélioration", "Toutes les icônes de la gestion sont redessinées, pleines."],
+    ],
+  },
+  {
     numero: "V2.18.0",
     date: "21 décembre 2026",
     changements: [

@@ -38,7 +38,7 @@ function envoisVus() {
   return tousLesEnvois().filter((e) => (q ? plat(`${e.r.nom} ${titreBienEnvoi(e)} ${e.reference || ""} ${bienDe(e.slug)?.ref || ""}`).includes(q) : dansEnvois(e, f)));
 }
 
-const IC_RETIRER = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>';
+const IC_RETIRER = fa("trash", 20);
 function ligneDesEnvois(e) {
   const etat = etatEnvoi(e), b = bienDe(e.slug), titre = titreBienEnvoi(e);
   const bien = b ? `<button type="button" class="env-bien" data-a="ouvrir" data-v="${esc(e.slug)}">${esc(titre)}</button>` : `<span class="env-bien">${esc(titre)}</span>`;
