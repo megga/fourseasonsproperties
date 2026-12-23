@@ -64,7 +64,7 @@ const TACTILE = matchMedia("(pointer: coarse)").matches;
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const plat = (t) => String(t || "").replace(/œ/g, "oe").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const plat = (t) => String(t || "").replace(/œ/gi, "oe").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "’");
 const prixTexte = (b) => b.montant == null ? "Prix sur demande" : b.devise + " " + milliers(b.montant) + (b.transaction === "location" && b.periode ? " par " + b.periode : "");
 const lieu = (b) => b.site === "geneve" ? b.commune : (b.quartier || b.commune);

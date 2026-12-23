@@ -273,7 +273,21 @@
     const q = plat(FP.q).trim();
     return (FP.liste || []).filter((f) => !q || plat([f.titre, f.localite, f.reference].join(" ")).includes(q));
   };
-  const ligneFiche = (f) => `<div class="fp-lb-ligne"><button type="button" class="fp-lb" data-a="fp-ouvrir" data-v="${esc(f.slug)}"><span class="fp-lb-vign"><span class="fp-lb-photo">${photo(f.vignette)}</span>${f.alix ? ALIX : ""}</span><span class="fp-lb-texte"><span class="fp-lb-t">${esc(f.titre)}</span><span class="fp-lb-s">${f.localite ? `<span>${esc(f.localite)}</span>` : ""}${f.reference ? `<span>${esc(f.reference)}</span>` : ""}${f.brouillon ? BROUILLON_PUCE : ""}</span></span></button><button type="button" class="fp-lb-suppr" data-a="fp-supprimer" data-v="${esc(f.slug)}" aria-label="Supprimer la fiche" title="Supprimer la fiche">${I.corbeille}</button></div>`;
+  // La commune est sous le titre : en tête du titre (« Collonges Bellerive Villa familiale… », « Genève – Appartement… »),
+  // elle se répète, et la ligne la coupe. Rien ne part d'un nom propre (« Marbella Club Villa »).
+  const racine = (m) => plat(m).replace(/s$/, "");
+  const GENRES_BIEN = /^(villa|appartement|maison|propri[ée]t[ée]|demeure|attique|duplex|triplex|penthouse|studio|loft|chalet|ch[âa]teau|domaine|immeuble|bureaux?|terrain)/i;
+  function titreSansCommune(f) {
+    let reste = f.titre || "";
+    for (const mot of (f.localite || "").match(/[\p{L}\d]+/gu) || []) {
+      const m = reste.match(/^[\s-]*([\p{L}\d]+)/u);
+      if (!m || racine(m[1]) !== racine(mot)) return f.titre;
+      reste = reste.slice(m[0].length);
+    }
+    const suite = reste.replace(/^(\s+[–—-]\s+|\s*[:,|]\s*|\s+)/, "");
+    return suite && (GENRES_BIEN.test(suite) || /^(\s+[–—-]\s|\s*[:,|])/.test(reste)) ? suite[0].toUpperCase() + suite.slice(1) : f.titre;
+  }
+  const ligneFiche = (f) => `<div class="fp-lb-ligne"><button type="button" class="fp-lb" data-a="fp-ouvrir" data-v="${esc(f.slug)}"><span class="fp-lb-vign"><span class="fp-lb-photo">${photo(f.vignette)}</span>${f.alix ? ALIX : ""}</span><span class="fp-lb-texte"><span class="fp-lb-t">${esc(titreSansCommune(f))}</span><span class="fp-lb-s">${f.localite ? `<span>${esc(f.localite)}</span>` : ""}${f.reference ? `<span class="fp-lb-ref">${esc(f.reference)}</span>` : ""}${f.brouillon ? BROUILLON_PUCE : ""}</span></span></button><button type="button" class="fp-lb-suppr" data-a="fp-supprimer" data-v="${esc(f.slug)}" aria-label="Supprimer la fiche" title="Supprimer la fiche">${I.corbeille}</button></div>`;
   function lignesListe() {
     if (FP.erreur && !FP.liste) return `<div class="fp-erreur" role="alert"><span>${esc(FP.erreur)}</span><button type="button" class="btn" data-a="fp-relire-liste">Réessayer</button></div>`;
     if (!FP.liste) return squelettes(5);

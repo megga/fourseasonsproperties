@@ -454,17 +454,20 @@
 
   /* La liste */
   .fp-liste{padding:calc(var(--e2) + env(safe-area-inset-top,0px)) var(--e2) 0}
-  .fp-liste .titre-page{padding:var(--e2) 0 14px}
-  /* Le rond + à droite du titre, comme dans Contacts : en bas à droite, il couvrait la corbeille d'une ligne. */
-  .fp-liste{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr)}
-  .fp-liste-l{display:contents}
-  .fp-nouveau{grid-area:1/2;align-self:center;width:48px;height:48px;box-shadow:none}
-  .fp-q{grid-area:2/1/auto/span 2;width:100%}
-  .fp-lignes{grid-area:3/1/auto/span 2}
-  .fp-lb{gap:14px;padding:12px 0}
-  .fp-lb-photo{width:64px;height:48px;border-radius:8px}
-  .fp-lb-t{font-size:var(--t-15);font-weight:500;line-height:1.3;letter-spacing:0}
+  .fp-liste .titre-page{padding:0 0 14px}
+  /* Le rond + à droite de la recherche, comme sur ordinateur : en haut à droite, c'est la place du bouton d'Alix. */
+  .fp-liste-l{gap:12px}
+  .fp-q{flex:1}
+  .fp-nouveau{width:var(--h);height:var(--h);box-shadow:none}
+  /* Une ligne : la photo, le titre sur une ligne, la commune. La référence reste sur ordinateur ; la recherche la
+     trouve toujours. */
+  .fp-lb-ligne{gap:var(--e1)}
+  .fp-lb{gap:14px;padding:10px 0}
+  .fp-lb-photo{width:80px;height:60px;border-radius:10px}
+  .fp-lb-texte{flex:1}
+  .fp-lb-t{font-size:var(--t-15);font-weight:500;line-height:1.3;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .fp-lb-s{margin-top:2px;column-gap:10px}
+  .fp-lb-ref{display:none}
   .fp-lb-suppr{opacity:1;width:44px;height:44px}
 
   /* L'éditeur : la tête (retour, langue), les pages, la barre (pages, Télécharger, Enregistrer) */

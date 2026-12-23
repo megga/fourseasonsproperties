@@ -31,7 +31,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const client = lireClient("fourseasons");
 const MODULES = client.modules;
 const copie = siteDeTest(SITE);
-const { CLIENT, SITE: SITE_GENEVE } = composer({ ...client, modules: MODULES.filter((m) => process.env.PANNEAU || m !== "alix-panneau") }, "geneve");
+const { CLIENT, SITE: SITE_GENEVE } = composer(client, "geneve");
 fs.writeFileSync(path.join(copie, "site.mjs"), `export const CLIENT = ${JSON.stringify(CLIENT)};\nexport const SITE = ${JSON.stringify(SITE_GENEVE)};\n`);
 const worker = (await import(pathToFileURL(path.join(copie, "_worker.js")))).default;
 process.on("exit", () => fs.rmSync(copie, { recursive: true, force: true }));
@@ -52,7 +52,9 @@ const env = {
   },
 };
 await env.PHOTOS.put("acces/envois-comptes.json", JSON.stringify({ comptes: ["gregory-lyonnet"] }));
-if (process.env.PANNEAU) await env.PHOTOS.put("acces/alix-panneau-comptes.json", JSON.stringify({ comptes: ["gregory-lyonnet"] }));
+// Le module du panneau est allumé, comme en ligne ; seul un compte de cette liste voit le bouton d'Alix.
+const panneau = (oui) => env.PHOTOS.put("acces/alix-panneau-comptes.json", JSON.stringify({ comptes: oui ? ["gregory-lyonnet"] : [] }));
+await panneau(!!process.env.PANNEAU);
 const serveur = http.createServer(async (req, res) => {
   const morceaux = [];
   for await (const m of req) morceaux.push(m);
@@ -94,6 +96,7 @@ async function entrer({ telephone = false, largeur, hauteur } = {}) {
 }
 // Les annonces, puis les clients et les partenaires : tout est lu quand le réseau se tait.
 const pret = async (page) => { await page.waitForFunction(() => typeof S !== "undefined" && S.pret); await page.waitForLoadState("networkidle"); };
+const plat = (t) => t.replace(/œ/gi, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const texte = (page, sel) => page.evaluate((s) => document.querySelector(s)?.textContent.replace(/\s+/g, " ").trim() ?? null, sel);
 const defiler = async (page, y) => { await page.evaluate((v) => { document.querySelector("#plan").scrollTop = v; }, y); await page.waitForTimeout(80); return page.evaluate(() => document.querySelector("#plan").scrollTop); };
 const hautDuPlan = (page) => page.evaluate(() => document.querySelector("#plan").scrollTop);
@@ -361,8 +364,42 @@ try {
     await capture(page, "iphone-archive-annuler");
     cas("le message d'archivage et son bouton tiennent dans l'écran", await messageTient(page));
     await page.evaluate(() => A.aller("fiches"));
-    cas("Fiches PDF : le rond + à droite du titre, 48 px, au-dessus de la recherche", await page.evaluate(() => { const b = document.querySelector(".fp-nouveau").getBoundingClientRect(), t = document.querySelector(".fp-liste .titre-page").getBoundingClientRect(), q = document.querySelector(".fp-q").getBoundingClientRect();
-      return Math.round(b.width) === 48 && b.bottom <= q.top - 8 && b.left >= t.left + 100 && b.right <= innerWidth - 15 && Math.abs((b.top + b.bottom) / 2 - (t.top + t.bottom) / 2) < 14; }));
+    cas("Fiches PDF : le rond + à droite de la recherche, 44 px, dans l'écran", await page.evaluate(() => { const b = document.querySelector(".fp-nouveau").getBoundingClientRect(), q = document.querySelector(".fp-q").getBoundingClientRect();
+      return Math.round(b.width) === 44 && Math.round(b.height) === 44 && b.left >= q.right + 8 && b.right <= innerWidth - 15 && Math.abs((b.top + b.bottom) / 2 - (q.top + q.bottom) / 2) < 1; }));
+    const lignes = await page.evaluate(() => [...document.querySelectorAll(".fp-lb")].map((l) => { const t = l.querySelector(".fp-lb-t"), h = parseFloat(getComputedStyle(t).lineHeight);
+      return { titre: t.textContent, commune: l.querySelector(".fp-lb-s").innerText.trim(), une: t.getBoundingClientRect().height < h * 1.5, ref: [...l.querySelectorAll(".fp-lb-ref")].some((r) => r.offsetParent) }; }));
+    cas("Fiches PDF : le titre sur une ligne, la commune dessous, sans référence", lignes.length > 5 && lignes.every((l) => l.une && !l.ref && !/\n/.test(l.commune)), JSON.stringify(lignes.slice(0, 3)));
+    const repetee = lignes.filter((l) => plat(l.titre).startsWith(plat(l.commune).slice(0, 6)) && l.commune);
+    cas("Fiches PDF : la commune ne se répète pas en tête du titre", !repetee.length, JSON.stringify(repetee));
+    await page.evaluate(() => { const q = document.querySelector("#fp-q"); q.value = "22FH-PN7U"; q.dispatchEvent(new Event("input", { bubbles: true })); });
+    cas("Fiches PDF : la recherche trouve toujours une référence", await page.locator(".fp-lb").count() === 1);
+  });
+
+  // Le bouton d'Alix flotte en haut à droite : aucun écran ne met un bouton, un champ ou un titre dessous.
+  await panneau(true);
+  for (const [nom, options] of [["Alix sur iPhone", { telephone: true }], ["Alix sur iPad", { telephone: true, largeur: 820, hauteur: 1180 }], ["Alix sur ordinateur", {}], ["Alix sur un petit ordinateur", { largeur: 1100, hauteur: 760 }]]) await partie(nom, options, async (page) => {
+    await page.locator("#ax-bouton").waitFor({ timeout: 8000 });
+    const dessous = () => page.evaluate(() => { const b = document.getElementById("ax-bouton").getBoundingClientRect();
+      return [...document.querySelectorAll("#plan button, #plan a, #plan input, #plan select, #plan textarea, #plan h1, #plan h2, #plan [data-a]")].filter((e) => { const r = e.getBoundingClientRect();
+        if (!r.width || !r.height || getComputedStyle(e).visibility === "hidden" || (e.matches("[data-a]") && r.width > innerWidth * .7)) return false;
+        const t = /^H\d$/.test(e.tagName) ? (() => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); })() : r;
+        return t.left < b.right + 8 && t.right > b.left - 8 && t.top < b.bottom + 4 && t.bottom > b.top - 4; }).map((e) => (e.id ? "#" + e.id : e.className || e.tagName) + " « " + (e.getAttribute("aria-label") || e.textContent).trim().slice(0, 30) + " »"); });
+    // Les captures avec une vraie photo : les essais n'en servent pas.
+    if (CAPTURES) { const jpg = fs.readFileSync(path.join(SITE, "images", "champel-location-05.jpg")); await page.route("**/*", (r) => (r.request().resourceType() === "image" && !/\.svg|equipe/.test(r.request().url()) ? r.fulfill({ contentType: "image/jpeg", body: jpg }) : r.continue())); }
+    const vues = await page.evaluate(() => [...new Set([...document.querySelectorAll('#nav [data-a="aller"], #bas [data-a="aller"]')].map((b) => b.dataset.v))]);
+    const ecrans = [...vues.map((v) => [v, (v) => { S.ouverte = null; S.partenaires.ouvert = null; A.aller(v); }, v]),
+      ["un client", (id) => { A.aller("recherches"); A["c-ouvrir"](id); }, idClient], ["un partenaire", () => { A.aller("partenaires"); A["pt-ouvrir"](PARTENAIRES[0].id); }],
+      ["un bien", () => A.ouvrir(BIENS.find((b) => b.titre && b.photos?.length).slug)], ["une fiche PDF", () => { A.aller("fiches"); document.querySelector(".fp-lb")?.click(); }]];
+    for (const [ecran, aller, v] of ecrans) {
+      await page.evaluate(`(${aller})(${JSON.stringify(v)})`);
+      await page.waitForTimeout(500);
+      const l = await dessous();
+      await capture(page, nom.replace(/ /g, "-").toLowerCase() + "-" + ecran.replace(/ /g, "-"));
+      cas(`${ecran} : rien sous le bouton d'Alix`, !l.length, l.join(" ; "));
+      if (["envois", "acces"].includes(ecran) && options.telephone && !options.largeur) cas(`${ecran} : « + » à côté du bouton d'Alix, à la même hauteur`, await page.evaluate(() => { const a = document.getElementById("ax-bouton").getBoundingClientRect(), b = document.querySelector(".contacts-nouveau").getBoundingClientRect();
+        return Math.abs(a.top - b.top) < 1.5 && Math.abs(a.height - b.height) < 1 && Math.round(b.width) === 44 && a.left - b.right >= 8 && a.left - b.right <= 16; }));
+      if (ecran === "une fiche PDF") cas("une fiche PDF : la tête tient dans l'écran", await page.evaluate(() => { const t = document.querySelector(".fp-tete, .fp-tel-tete"); return t.scrollWidth <= t.clientWidth + 1; }));
+    }
   });
 } catch (e) {
   console.error(e);
