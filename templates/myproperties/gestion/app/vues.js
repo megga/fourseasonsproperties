@@ -129,9 +129,9 @@ function vueFiche() {
   const en = S.langue === "en";
   const blocs = en ? b.en.description : b.description;
   const pr = b.proprietaire;
-  // Ouverte depuis un contact ou Match, la fiche y ramène, sous leur nom (Greg, 18.12.2026).
+  // Ouverte depuis un contact, Match ou les Envois, la fiche y ramène, sous leur nom (Greg, 18.12.2026).
   const contact = S.depuis === "recherches" && RECHERCHES.find((r) => r.id === S.ouverte);
-  const depuis = contact ? ["recherches", contact.nom] : S.depuis === "match" ? ["match", "Match"] : null;
+  const depuis = contact ? ["recherches", contact.nom] : S.depuis === "match" ? ["match", "Match"] : S.depuis === "envois" ? ["envois", "Envois"] : null;
   return `<div class="f-haut">
     <button type="button" class="retour" data-a="retour"${depuis ? ` data-v="${depuis[0]}"` : ""}>← ${depuis ? esc(depuis[1]) : S.q.trim() ? "Recherche" : estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</button>
     <span class="espace"></span>
@@ -170,13 +170,14 @@ function vueFiche() {
      panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length || (b.envoisVideos || []).length
         ? `${b.videos.length ? `<div class="tuiles tuiles-videos">${b.videos.map((d, k) => tuileVideo(d, k)).join("")}</div>` : ""}${(b.envoisVideos || []).map(ligneEnvoi).join("")}`
         : '<p class="non">Aucune vidéo.</p>'),
-     panneau("Propriétaire", "", "proprietaire", pr.nom ? "Modifier" : "Renseigner",
+     // Le propriétaire et les clients arrivent après le bien : des lignes grises d'ici là.
+     !S.carnets ? panneau("Propriétaire", "", "", "", squelettes(3, false)) : panneau("Propriétaire", "", "proprietaire", pr.nom ? "Modifier" : "Renseigner",
         `<dl class="fiche-proprio">${[["Nom", pr.nom], ["Téléphone", pr.tel], ["E-mail", pr.email], ["Adresse", pr.adresse], ["Note", pr.note]].map(([l, x]) => `<dt>${l}</dt><dd${x ? "" : ' class="non"'}>${x ? esc(x) : "Non renseigné"}</dd>`).join("")}
           <dt>Mandat</dt><dd>${b.partage.mode === "direct" ? "En direct" : "Partagé avec " + [b.partage.agence, b.partage.agent].filter(Boolean).map(esc).join(", ")}</dd>
           <dt>Commission</dt><dd${b.commission == null ? ' class="non"' : ""}>${b.commission == null ? "Inconnue" : esc(pourcent(b.commission))}</dd></dl>`,
         // Rien de renseigné : au téléphone, une seule ligne avec « Renseigner », sans rien à déplier (mobile.css).
         proprietaireVide(b) ? "proprio-vide" : ""),
-     allume("contacts") && panneau("Contacts", recs.length, "", "", recs.length
+     allume("contacts") && panneau("Contacts", S.carnets ? recs.length : "", "", "", !S.carnets ? squelettes(2, false) : recs.length
         ? recs.map((r) => `<button type="button" class="rangee rangee-lien" data-a="voir-recherche" data-v="${r.id}"><span class="rangee-texte"><b>${esc(r.nom)}</b><span class="sous">${esc(criteres(r))}</span></span><span class="fleche" aria-hidden="true">→</span></button>`).join("")
         : '<p class="non">Aucun client ne cherche ce bien pour l’instant.</p>')])}`;
 }

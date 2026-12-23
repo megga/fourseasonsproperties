@@ -1118,6 +1118,14 @@
     pop.style.top = Math.max(8, Math.min(y, rb.height - h - 8)) + "px";
   }
   addEventListener("resize", () => { if (S.vue === "notes" && !telephone()) placerCalque(); });
+  // Le titre d'une note a la hauteur de son texte : une fenêtre rétrécie, un iPhone tourné ou le panneau d'Alix ouvert
+  // changent ses lignes.
+  let largeurVue = 0;
+  new ResizeObserver(([e]) => {
+    const l = Math.round(e.contentRect.width), t = document.getElementById("n-titre");
+    if (l !== largeurVue && t) requestAnimationFrame(() => ajuster(t));
+    largeurVue = l;
+  }).observe($("#vue"));
   // Passé sous 1 099 px, l'écran montre la liste du dossier ouvert au bureau.
   matchMedia("(max-width:1099px)").addEventListener("change", () => { if (S.vue === "notes") { terminer(true); Object.assign(NOTES, { ouverte: null, feuille: "", choix: null, menuG: null, nomEdit: null, panneau: "", mention: null }); if (telephone()) NOTES.ecran = "liste"; rendreGarder(); } });
 

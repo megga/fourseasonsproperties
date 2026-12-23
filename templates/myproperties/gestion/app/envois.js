@@ -66,7 +66,7 @@ function vueEnvois() {
   return `<div class="contacts-tete"><h1 class="titre-page"><em>Envois</em></h1><button type="button" class="btn contacts-nouveau" data-a="e-nouveau" aria-label="Nouvel envoi"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
   ${tous.length ? `<input class="saisie contacts-q" id="envois-q" type="search" value="${esc(S.envois.q)}" placeholder="Chercher" aria-label="Chercher un envoi">
   <div class="choix-groupe contacts-filtres env-filtres"${S.envois.q ? " hidden" : ""}>${FILTRES_ENVOIS.filter(([k]) => k === f || nb(k)).map(([k, l]) => `<button type="button" data-a="e-filtre" data-v="${k}" aria-pressed="${f === k}">${l} <span class="num">${nb(k)}</span></button>`).join("")}</div>
-  <div id="envois-liste" class="env-liste">${listeEnvois()}</div>` : '<div class="vide">Aucun envoi.</div>'}`;
+  <div id="envois-liste" class="env-liste">${listeEnvois()}</div>` : !S.carnets ? squelettes(6, false) : '<div class="vide">Aucun envoi.</div>'}`;
 }
 
 // Le filtre choisi reste visible quand les filtres défilent de côté (téléphone), après chaque rendu.

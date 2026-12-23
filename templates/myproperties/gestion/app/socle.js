@@ -187,10 +187,12 @@ const FILTRES_CONTACTS = [["relancer", "À relancer"], ["active", "Actifs"], ["e
 const dansFiltre = (r, f) => (f === "relancer" ? aRelancer(r) : r.statut === f);
 // Le filtre de départ : « À relancer » s'il y en a, sinon les actifs.
 const filtreContacts = () => S.contacts.filtre || (RECHERCHES.some(aRelancer) ? "relancer" : "active");
-// Un numéro se cherche comme il se tape : « 079 412 », « +41 79 412 », « 0041 79 », avec ou sans espaces.
+// Un numéro se cherche comme il se tape : « 079 412 », « +41 79 412 », « 0041 79 », avec ou sans espaces ni « (0) » ; un
+// numéro étranger aussi au format de son pays (« 06 12 34 » pour « +33 6 12 34 56 78 »).
 function aLeNumero(tel, q) {
   if (!/^[\d\s+().\/-]+$/.test(q)) return false;
-  const chiffres = (t) => String(t || "").replace(/\D/g, "").replace(/^00/, ""), d = chiffres(tel), c = chiffres(q);
+  const chiffres = (t) => String(t || "").replace(/\(0\)/g, "").replace(/\D/g, "").replace(/^00/, ""), d = chiffres(tel), c = chiffres(q);
+  if (/^0\d{4}/.test(c) && d.includes(c.slice(1))) return true;
   return c.length >= 3 && [d, d.startsWith("41") ? "0" + d.slice(2) : "", d.startsWith("0") ? "41" + d.slice(1) : ""].some((n) => n.includes(c));
 }
 function contactsVisibles() {

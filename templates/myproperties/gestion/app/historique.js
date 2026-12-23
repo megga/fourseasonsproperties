@@ -52,10 +52,21 @@ function reprendrePage() {
   const st = aReprendre;
   aReprendre = null;
   // Un écran ouvert pendant le chargement passe avant.
-  if (!st || !memePage(etatPage(), pageDepart)) return;
+  if (!st || S.avantQ || !memePage(etatPage(), pageDepart)) return;
   rangPage = st.rang || 0;
-  try { const h = JSON.parse(sessionStorage.getItem("fsp-hauteur") || "null"); hauteurAReprendre = h && h.rang === rangPage ? h.y : 0; } catch { hauteurAReprendre = 0; }
+  let h = null;
+  try { h = JSON.parse(sessionStorage.getItem("fsp-hauteur") || "null"); } catch {}
+  if (h?.rang !== rangPage) h = null;
+  hauteurAReprendre = h?.y || 0;
   poserPage(st.gestion);
+  // La même liste, ou la hauteur tomberait sur une autre : ses filtres, son tri, ses lignes dépliées ; et, sur un bien,
+  // d'où il a été ouvert.
+  if (h?.listes) {
+    const l = h.listes;
+    if (st.gestion.site) Object.assign(S, l.biens, estOngletStatut() ? {} : { statut: l.statut });
+    Object.assign(S.contacts, l.contacts); Object.assign(S.partenaires, l.partenaires);
+    if (S.vue === "fiche") Object.assign(S, l.origine);
+  }
   if (S.vue === "fiche" && bienDe(S.bien)) recherchesDuBien(S.bien);
 }
 // Une première fois avec les annonces ; la page d'un client n'a sa hauteur qu'une fois les clients lus (fin).
@@ -67,7 +78,15 @@ function reprendreHauteur(fin) {
 }
 // La hauteur se note en quittant la page (rechargement, onglet mis de côté par l'iPhone). L'historique ne s'écrit plus à
 // ce moment-là : elle va dans l'onglet (sessionStorage), avec le rang de sa page.
-const noterHauteur = () => { if (!aReprendre && !hauteurAReprendre) try { sessionStorage.setItem("fsp-hauteur", JSON.stringify({ rang: rangPage, y: $("#plan").scrollTop })); } catch {} };
+function noterHauteur() {
+  if (aReprendre || hauteurAReprendre) return;
+  // Une recherche ne se reprend pas : la liste d'avant revient, en haut.
+  const f = S.avantQ || S, cherche = S.vue === "portefeuille" && !!S.avantQ;
+  const listes = { biens: { lieu: f.lieu, groupe: f.groupe, trans: f.trans, tri: S.tri, prix: S.prix, surface: S.surface, affichage: S.affichage }, statut: f.onglet ? "" : f.statut,
+    contacts: { filtre: S.contacts.filtre, tri: S.contacts.tri, n: S.contacts.n, nBiens: S.contacts.nBiens }, partenaires: { tri: S.partenaires.tri, n: S.partenaires.n },
+    origine: { depuis: S.depuis, yDepuis: S.yDepuis, ouverte: S.ouverte } };
+  try { sessionStorage.setItem("fsp-hauteur", JSON.stringify({ rang: rangPage, y: cherche ? 0 : $("#plan").scrollTop, listes })); } catch {}
+}
 addEventListener("pagehide", noterHauteur);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") noterHauteur(); });
 // Ce qui est ouvert par-dessus la page, du plus haut au plus bas, et comment le fermer.

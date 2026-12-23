@@ -40,8 +40,12 @@ Object.assign(A, {
     const c = S.contacts, bien = c.depuisBien?.client === S.ouverte && bienDe(c.depuisBien.slug) ? c.depuisBien : null;
     if (bien) Object.assign(S, { vue: "fiche", bien: bien.slug, depuis: bien.depuis, yDepuis: bien.yDepuis, ouverte: bien.ouverte });
     else { if (c.depuisMatch === S.ouverte) S.vue = "match"; else if (c.depuisEnvois === S.ouverte) S.vue = "envois"; S.ouverte = null; }
-    oublierDOuVient(); rendre();
-    $("#plan").scrollTop = bien ? bien.y : c.y;
+    oublierDOuVient();
+    // Le client d'où ce bien avait été ouvert retrouve son propre retour et sa liste de biens.
+    const y = bien ? bien.y : c.y;
+    if (bien) Object.assign(c, bien.contacts);
+    rendre();
+    $("#plan").scrollTop = y;
     if (bien) recherchesDuBien(bien.slug);
   },
   // Les biens d'un client viennent trente à la fois, comme les listes.

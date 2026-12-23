@@ -106,10 +106,19 @@ function quitterRecherche() { S.q = ""; S.avantQ = null; $("#q").value = ""; }
 const oublierDOuVient = () => Object.assign(S.contacts, { depuisMatch: null, depuisEnvois: null, depuisBien: null });
 const A = {
   // Quitter les contacts par le menu oublie le contact venu de Match : rouvert plus tard, il ramène aux Contacts. Une
-  // entrée du menu (`el`) ouvre toujours la liste, jamais le client ou le partenaire resté ouvert.
-  aller: (v, el) => { if (el) { S.ouverte = null; S.partenaires.ouvert = null; } if (el || v !== "recherches") oublierDOuVient(); if (v === "portefeuille" && S.vue === "fiche") return A.retour(); S.vue = v; S.bien = null; rendre(); remonter(); },
+  // entrée du menu (`el`) ouvre toujours sa liste : jamais le client, le partenaire ou le bien de Match resté ouvert, ni la
+  // recherche en cours, qui rend les filtres d'avant.
+  aller: (v, el) => {
+    if (el && v === "recherches") S.ouverte = null;
+    if (el && v === "partenaires") S.partenaires.ouvert = null;
+    if (el && v === "match") S.match.ouvert = false;
+    if (el || v !== "recherches") oublierDOuVient();
+    if (el && v === "portefeuille" && S.avantQ) { chercherBiens(""); $("#q").value = ""; }
+    else if (v === "portefeuille" && S.vue === "fiche") return A.retour();
+    S.vue = v; S.bien = null; rendre(); remonter();
+  },
   "aller-site": (v) => {
-    if (S.vue === "fiche" && v === S.site && !estOngletStatut()) return A.retour();
+    if (S.vue === "fiche" && v === S.site && !estOngletStatut() && !S.avantQ) return A.retour();
     quitterRecherche();
     if (estOngletStatut()) S.statut = "";
     S.onglet = "";
@@ -292,7 +301,9 @@ const A = {
   },
   // Le contact ouvert depuis Match y ramène (« ← Match », Greg, 18.12.2026) ; ouvert depuis un bien, il ramène au bien.
   "voir-recherche": (v) => {
-    const y = $("#plan").scrollTop, bien = S.vue === "fiche" ? { client: v, slug: S.bien, y, depuis: S.depuis, yDepuis: S.yDepuis, ouverte: S.ouverte } : null;
+    const { depuisMatch, depuisEnvois, depuisBien, nBiens, y: yListe } = S.contacts;
+    const y = $("#plan").scrollTop, bien = S.vue === "fiche" ? { client: v, slug: S.bien, y, depuis: S.depuis, yDepuis: S.yDepuis, ouverte: S.ouverte,
+      contacts: { depuisMatch, depuisEnvois, depuisBien, nBiens, y: yListe } } : null;
     oublierDOuVient();
     if (bien) S.contacts.depuisBien = bien;
     else Object.assign(S.contacts, S.vue === "match" ? { depuisMatch: v, y } : { y: 0 });

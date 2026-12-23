@@ -340,6 +340,96 @@ try {
     cas("une nouvelle visite s'ouvre sur Genève", await page.evaluate(() => S.vue === "portefeuille" && S.site === "geneve"));
   });
 
+  // Les constats de la relecture du 23.12.2026.
+  await partie("Relecture, ordinateur", {}, async (page) => {
+    await page.fill("#q", "cologny");
+    await page.click(".liste-ligne");
+    await page.click('#nav [data-a="aller-site"][data-v="geneve"]');
+    cas("d'un bien trouvé par la recherche, « Genève » dans le menu rend la liste de Genève", await page.evaluate(() => S.vue === "portefeuille" && S.site === "geneve" && !S.q && !S.avantQ && !document.querySelector("#q").value) && await texte(page, "h1.titre-page") === "Genève");
+    const num = await page.evaluate(() => [["+33 6 12 34 56 78", "06 12 34"], ["+41 (0)79 412 08 33", "+41 79 412"], ["+41 (0)79 412 08 33", "079 412"], ["0041 79 412 08 33", "+41 79"], ["+41 79 412 08 33", "0041 79"], ["+41 79 412 08 33", "412"], ["+41 79 412 08 33", "078"], ["+33 6 12 34 56 78", "07 12 34"]].map(([t, q]) => aLeNumero(t, q)).join());
+    cas("un numéro étranger se trouve au format local, « (0) » ou non", num === "true,true,true,true,true,true,false,false", num);
+    // Un client ouvert depuis Match, un de ses biens, un autre client, et deux retours.
+    await page.evaluate((id) => { A.aller("match"); A["voir-recherche"](id); }, idClient);
+    await page.click('[data-a="c-biens-plus"]');
+    const slug = await page.getAttribute('.cp-biens-bloc [data-a="ouvrir"]', "data-v");
+    await page.evaluate((s) => A.ouvrir(s), slug);
+    await page.evaluate(() => A["voir-recherche"](RECHERCHES.find((r) => /Numéro 05/.test(r.nom)).id));
+    await page.click('[data-a="c-retour"]');
+    await page.click('.f-haut [data-a="retour"]');
+    cas("deux retours : la page du client dit encore « ← Match », sa liste allongée", await texte(page, '[data-a="c-retour"]') === "← Match" && await page.locator('.cp-biens-bloc [data-a="ouvrir"]').count() === 60, await texte(page, '[data-a="c-retour"]'));
+    // Un bien ouvert depuis les Envois y ramène.
+    await page.evaluate((s) => { A.aller("envois"); A.ouvrir(s); }, slug);
+    cas("d'un bien ouvert depuis les Envois, le retour dit « ← Envois »", await texte(page, '.f-haut [data-a="retour"]') === "← Envois", await texte(page, '.f-haut [data-a="retour"]'));
+    await page.click('.f-haut [data-a="retour"]');
+    cas("…et y ramène", await page.evaluate(() => S.vue) === "envois");
+    // Le titre d'une note suit la largeur.
+    await page.evaluate(() => { const v = document.createElement("textarea"); v.id = "n-titre"; v.rows = 1; v.style.cssText = "display:block;width:100%;font-size:32px;line-height:1.2;overflow:hidden"; v.value = "Visite de la villa de Cologny avec la famille Martin et leur architecte"; A.aller("notes"); document.querySelector("#vue").append(v); ajuster(v); });
+    await page.setViewportSize({ width: 1110, height: 900 });
+    await page.waitForTimeout(250);
+    cas("le titre d'une note reste entier quand la fenêtre rétrécit", await page.evaluate(() => { const t = document.querySelector("#n-titre"); return t.scrollHeight <= t.clientHeight + 1; }));
+  });
+  await partie("Relecture, chargement", {}, async (page) => {
+    // Une lecture lente des clients : rien ne dit « Aucun » avant de le savoir.
+    let lache;
+    const slug = await page.evaluate(() => BIENS.find((b) => b.statut === "enligne").slug);
+    for (const [nom, aller] of [["match", () => A.aller("match")], ["envois", () => A.aller("envois")], ["fiche", (s) => A.ouvrir(s)]]) {
+      await page.evaluate(`(${aller})(${JSON.stringify(slug)})`);
+      await page.waitForTimeout(100);
+      const attente = new Promise((ok) => { lache = ok; });
+      await page.route("**/api/gestion/clients", async (r) => { await attente; await r.continue(); });
+      await page.reload();
+      await page.waitForFunction((v) => typeof S !== "undefined" && S.pret && S.vue === v, nom);
+      await page.waitForTimeout(150);
+      const lu = await page.evaluate(() => ({ t: document.querySelector("#vue").textContent, g: document.querySelectorAll("#vue .squelette").length }));
+      cas(`${nom} rechargé : des lignes grises, pas de « Aucun » ni de « Non renseigné » avant les données`, lu.g > 0 && !/Aucun client|Aucune correspondance|Aucun envoi|Non renseigné/.test(lu.t), `${lu.g} grises`);
+      lache();
+      await pret(page);
+      await page.unroute("**/api/gestion/clients");
+      cas(`${nom} : les données lues, plus une ligne grise`, await page.waitForFunction(() => S.carnets && !document.querySelector("#vue .squelette"), null, { timeout: 5000 }).then(() => true, () => false));
+    }
+    // Les filtres et la grille reviennent avec la hauteur.
+    await page.evaluate(() => { A["aller-site"]("marbella"); Object.assign(S, { tri: "prix-desc", trans: "vente", affichage: "grille" }); rendre(); });
+    const y = await defiler(page, 900), n = await page.evaluate(() => filtrer().map((b) => b.slug).join());
+    await page.reload(); await pret(page);
+    cas("rechargée, la liste garde ses filtres, son tri et sa grille", await page.evaluate(() => [S.site, S.tri, S.trans, S.affichage].join()) === "marbella,prix-desc,vente,grille" && await page.evaluate(() => filtrer().map((b) => b.slug).join()) === n && Math.abs(await hautDuPlan(page) - y) <= 2, `${await hautDuPlan(page)} au lieu de ${y}`);
+    await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, idClient);
+    await page.evaluate((s) => A.ouvrir(s), slug);
+    await page.reload(); await pret(page); await page.waitForFunction(() => S.carnets);
+    cas("un bien ouvert depuis un client, rechargé, ramène encore à lui", await texte(page, '.f-haut [data-a="retour"]') === "← Jeanne Martin", await texte(page, '.f-haut [data-a="retour"]'));
+    // Une recherche tapée pendant le chargement reste.
+    const attente = new Promise((ok) => { lache = ok; });
+    await page.route("**/api/gestion/donnees*", async (r) => { await attente; await r.continue(); });
+    await page.reload({ waitUntil: "commit" });
+    await page.waitForFunction(() => typeof S !== "undefined" && typeof A !== "undefined" && document.querySelector("#q"));
+    await page.waitForTimeout(400);
+    await page.fill("#q", "cologny");
+    lache();
+    await pret(page);
+    cas("une recherche tapée pendant le chargement reste", await page.evaluate(() => S.vue === "portefeuille" && S.q === "cologny" && document.querySelector("#q").value === "cologny"), await page.evaluate(() => S.vue + " " + S.q));
+    await page.unroute("**/api/gestion/donnees*");
+  });
+  await partie("Relecture, téléphone", { telephone: true }, async (page) => {
+    await page.evaluate(() => { S.trans = "vente"; rendre(); });
+    await page.fill("#q", "cologny");
+    await page.tap('#bas [data-v="portefeuille"]');
+    cas("« Portefeuille » en bas arrête la recherche et rend les filtres d'avant", await page.evaluate(() => !S.q && !S.avantQ && S.trans === "vente" && S.site === "geneve" && !document.querySelector("#q").value) && await page.locator(".villes").first().isVisible());
+    await page.fill("#q", "cologny");
+    await page.tap(".liste-ligne");
+    await page.tap('#bas [data-v="portefeuille"]');
+    cas("…même depuis un bien trouvé", await page.evaluate(() => S.vue === "portefeuille" && !S.q && !S.avantQ));
+    await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, idClient);
+    await page.tap('#bas [data-a="plus"]');
+    await page.tap('.feuille-plus [data-v="notes"]');
+    await page.waitForFunction(() => S.vue === "notes");
+    await page.evaluate(() => A["n-gestion"]());
+    cas("d'un client à Notes, « Gestion » ramène au client", await page.evaluate((id) => S.vue === "recherches" && S.ouverte === id, idClient));
+    await page.evaluate(() => { A.aller("match"); document.querySelector('[data-a="m-bien"]').click(); });
+    cas("un bien ouvert dans Match", await page.evaluate(() => S.match.ouvert));
+    await page.tap('#bas [data-a="plus"]');
+    await page.tap('.feuille-plus [data-v="match"]');
+    cas("« Match » dans Plus ramène à la liste", await page.evaluate(() => S.vue === "match" && !S.match.ouvert));
+  });
+
   await partie("iPhone", { telephone: true }, async (page) => {
     // L'encoche d'un iPhone : 59 px en haut, comme à l'ouverture depuis l'écran d'accueil.
     const cdp = await page.context().newCDPSession(page);

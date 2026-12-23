@@ -62,6 +62,7 @@ function ligneClientMatch(p) {
 
 function vueMatch() {
   const { aFaire, faits, choisi: x } = biensMatch(), montre = detailMontre() && x?.b.slug;
+  if (!S.carnets && !aFaire.length && !faits.length) return `<h1 class="titre-page">Match</h1>${squelettes(6)}`;
   if (!aFaire.length && !faits.length) return `<h1 class="titre-page">Match</h1><div class="vide">Aucune correspondance pour l’instant.</div>`;
   const clients = x ? x.paires.filter((p) => !p.ecartee).sort((a, b) => aTraiter(b) - aTraiter(a)) : [];
   return `<div class="match${S.match.ouvert ? " match-ouvert" : ""}">

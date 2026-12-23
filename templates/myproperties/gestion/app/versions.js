@@ -14,7 +14,7 @@ const VERSIONS = [
       ["Fix", "Le menu rouvrait le dernier client ou le dernier partenaire. Il ouvre la liste."],
       ["Fix", "Les retours perdaient l'endroit où vous étiez dans la liste. Ils y ramènent, et un client ouvert depuis un bien ramène à ce bien."],
       ["Fix", "Recharger la page ramenait à Genève. Vous retrouvez l'écran où vous étiez, à la même hauteur."],
-      ["Fix", "Sur iPhone, le haut de Match, Accès, Envois et des partenaires passait sous l'encoche. Il est dégagé."],
+      ["Fix", "Sur iPhone, le haut de Match, Accès et des partenaires passait sous l'encoche. Il est dégagé."],
       ["Fix", "Dans Fiches PDF sur téléphone, le bouton + couvrait la corbeille d'un bien. Il est à droite de la recherche."],
       ["Fix", "Dans la liste des biens sur ordinateur, le prix s'affichait deux fois."],
       ["Amélioration", "Clients et partenaires se cherchent aussi par téléphone et par e-mail."],
