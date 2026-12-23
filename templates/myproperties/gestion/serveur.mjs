@@ -73,6 +73,7 @@ import { estUneRelectureDuPanneau, FICHIERS_DU_PANNEAU, MODULE_PANNEAU, panneauO
 import { comptesDesEnvois, FICHIERS_DES_ENVOIS, MODULE_ENVOIS, ROUTES_DE_LA_LISTE } from "./envois-comptes.mjs";
 import { TOUR, noterAction, prixRange } from "./alix-actions.mjs";
 import { alixLitUnDepot } from "./alix-pieces.mjs";
+import { libererEssai, reserverEssai } from "./essais.mjs";
 import { CLIENT } from "../site.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
@@ -357,6 +358,18 @@ async function connexion(request, env, config) {
   // formulaire de /gestion/connexion, sans JavaScript, garde ses redirections.
   const enJson = (request.headers.get("Accept") || "").includes("application/json");
 
+  // L'essai est compté avant d'être vérifié (gestion/essais.mjs) : cinq échecs en quinze minutes sur un compte depuis
+  // une adresse, ou dix depuis une adresse, ferment la connexion à cette adresse. Jamais à un compte entier : un tiers
+  // ne ferme pas la gestion à Greg.
+  const essai = await reserverEssai(request, env, "gestion", { qui: email });
+  if (!essai) {
+    if (enJson) return json({ erreur: "Trop d'essais. Réessayez plus tard." }, 429);
+    return new Response(null, {
+      status: 303,
+      headers: { Location: PREFIXE_GESTION + "/connexion?erreur=1", "Cache-Control": "no-store" },
+    });
+  }
+
   // On vérifie même sans compte, contre une empreinte factice : la durée de
   // la réponse ne doit pas dire si l'adresse existe.
   const ok = await verifierMotDePasse(
@@ -369,6 +382,7 @@ async function connexion(request, env, config) {
       headers: { Location: PREFIXE_GESTION + "/connexion?erreur=1", "Cache-Control": "no-store" },
     });
   }
+  await libererEssai(env, essai);
   const cookie = await cookieSession(compte.courtier, config);
   if (enJson) {
     const r = json({ ok: true, suite: PREFIXE_GESTION + "/" });

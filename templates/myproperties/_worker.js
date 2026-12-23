@@ -74,7 +74,8 @@ import { CHEMIN_CADENAS, DOSSIER_CARTES, cadenasSite, ficheDe, lireCaches, sansB
 // Les biens renommés : l'ancienne adresse de leur fiche renvoie à la nouvelle (gestion/renommes.mjs).
 import { RENOMMES } from "./gestion/renommes.mjs";
 // Les essais de mot de passe sur la fiche d'un bien, comptés (gestion/essais.mjs).
-import { noterEchec, tropDEssais } from "./gestion/essais.mjs";
+import { libererEssai, reserverEssai } from "./gestion/essais.mjs";
+import { hmacHex } from "./gestion/signature.mjs";
 // Les visites de chaque site, par jour (Julien, 21.12.2026).
 import { noterVue } from "./gestion/compteurs.mjs";
 // Les accès nominatifs aux trois sites, un identifiant et un mot de passe par personne (Greg, 06.12.2026).
@@ -479,7 +480,7 @@ const site = {
           // Aucune liste des biens privés : la page d'où part la demande ne se juge pas, refusée.
           if (visee === LISTE_INCONNUE) return false;
           const motDuBien = visee ? await motDePasseDe(env, visee) : "";
-          if (motDuBien && await cookieValide(request, nomCookie(visee), motDuBien)) return true;
+          if (motDuBien && await cookieValide(request, env, nomCookie(visee), motDuBien)) return true;
           // Genève ouvert à tous : une demande depuis une page du site, pas depuis une fiche off-market.
           if (!visee && await siteOuvert(env)) return true;
           return !!(await sessionSite(request, env));
@@ -499,7 +500,7 @@ const site = {
       if (!motDePasse) {
         return pageAcces(env, url, url.pathname, "Accès non configuré.", 503);
       }
-      if (await cookieValide(request, nomCookie(bien), motDePasse)) {
+      if (await cookieValide(request, env, nomCookie(bien), motDePasse)) {
         return prive(await fichier(request, env, url, { porteDuBien: true }));
       }
       return pageAcces(env, url, url.pathname, null, 401);
@@ -572,12 +573,13 @@ async function sessionSite(request, env) {
     if (!PORTE_SITE) return null;
     const porte = await lirePorte(env, PORTE_SITE);
     if (!porte.actif) return null;
-    if (await motCommunActif(env, SITE_VERROU) && await cookieEgal(request, COOKIE_PORTE, porte.empreinte)) return { nom: COOKIE_PORTE, valeur: porte.empreinte };
+    const scelle = await sceau(env, COOKIE_PORTE, porte.empreinte);
+    if (await motCommunActif(env, SITE_VERROU) && await cookieEgal(request, COOKIE_PORTE, scelle)) return { nom: COOKIE_PORTE, valeur: scelle };
     return sessionPersonne(request, env);
   }
   if (await siteOuvert(env)) return null;
   if (await motCommunActif(env, SITE_VERROU)) {
-    const valeur = await sha256(await motDePasseSite(env));
+    const valeur = await sceau(env, COOKIE_ACCES, await sha256(await motDePasseSite(env)));
     if (await cookieEgal(request, COOKIE_ACCES, valeur)) return { nom: COOKIE_ACCES, valeur };
   }
   return sessionPersonne(request, env);
@@ -819,7 +821,7 @@ async function pageIntrouvable(env, url, cache = "no-store") {
 
 /** Les biens que ce visiteur a ouverts sous le verrou de ce site : { <slug>: fin } (secondes). Le cookie d'un bien
  *  (mp_bien_<slug>, ou celui de son ancien slug, gestion/renommes.mjs) vaut tant que sa visite dure (« ouverts »). */
-function visites(request, verrou) {
+async function visites(request, env, verrou) {
   const ouverts = {};
   for (const morceau of (request.headers.get("Cookie") || "").split(";")) {
     const [cle, ...reste] = morceau.trim().split("=");
@@ -827,7 +829,10 @@ function visites(request, verrou) {
     const nom = cle.slice(PREFIXE_COOKIE_BIEN.length);
     const slug = RENOMMES[nom] || nom;
     const valeur = reste.join("=");
-    const trouvee = (verrou.ouverts?.[slug] || []).find((o) => egaliteConstante(valeur, o.h));
+    let trouvee = null;
+    for (const o of verrou.ouverts?.[slug] || []) {
+      if (egaliteConstante(valeur, await sceau(env, cle, o.h))) { trouvee = o; break; }
+    }
     if (trouvee) ouverts[slug] = Math.max(ouverts[slug] || 0, trouvee.fin);
   }
   return ouverts;
@@ -836,11 +841,11 @@ function visites(request, verrou) {
 /** La fin de la visite de ce bien pour ce visiteur, ou 0. Un cookie que le verrou gardé en mémoire ne connaît pas encore
  *  (ouvert sur une autre instance il y a moins de dix secondes) est revu sur l'état frais. */
 async function visite(request, env, slug) {
-  const fin = visites(request, await lireVerrou(env, SITE_VERROU))[slug];
+  const fin = (await visites(request, env, await lireVerrou(env, SITE_VERROU)))[slug];
   if (fin) return fin;
   const nom = (n) => (request.headers.get("Cookie") || "").includes(PREFIXE_COOKIE_BIEN + n + "=");
   if (!nom(slug) && !Object.entries(RENOMMES).some(([ancien, nouveau]) => nouveau === slug && nom(ancien))) return 0;
-  return visites(request, await lireVerrou(env, SITE_VERROU, { frais: true }))[slug] || 0;
+  return (await visites(request, env, await lireVerrou(env, SITE_VERROU, { frais: true })))[slug] || 0;
 }
 
 /** Les biens que ce visiteur a ouverts sous le verrou de ce site, verrou actif : [<slug>]. Un bien ouvert sur une
@@ -848,9 +853,9 @@ async function visite(request, env, slug) {
 async function biensOuverts(request, env) {
   const verrou = await lireVerrou(env, SITE_VERROU);
   if (!verrou.actif) return [];
-  const ouverts = Object.keys(visites(request, verrou));
+  const ouverts = Object.keys(await visites(request, env, verrou));
   if (ouverts.length || !(request.headers.get("Cookie") || "").includes(PREFIXE_COOKIE_BIEN)) return ouverts;
-  return Object.keys(visites(request, await lireVerrou(env, SITE_VERROU, { frais: true })));
+  return Object.keys(await visites(request, env, await lireVerrou(env, SITE_VERROU, { frais: true })));
 }
 
 /** Une photo ou une vidéo que peut voir qui a ouvert un bien sous le verrou : celles de ses biens ouverts (le
@@ -1150,7 +1155,7 @@ async function marquerBiens(request, reponse, env, url) {
   // Les visites ouvertes : celles de tous les biens sous le verrou du site, et celles des biens réservés à cette
   // personne, sous la clé de leur carte (le slug ou le jeton).
   const verrou = await mesurer(request, "verrou", () => verrouDe(request, env));
-  const ouverts = Object.entries(visites(request, verrou)).flatMap(([slug, fin]) => {
+  const ouverts = Object.entries(await visites(request, env, verrou)).flatMap(([slug, fin]) => {
     if (!/^[a-z0-9-]+$/.test(slug)) return [];
     const r = regleDuBien(qui.p, slug);
     if (r === "ouvert") return verrou.actif ? [`${slug}:${fin}`] : [];
@@ -1172,7 +1177,7 @@ async function marquerVerrou(request, reponse, env, url) {
   const verrou = await mesurer(request, "verrou", () => verrouDe(request, env));
   if (!verrou.actif) return reponse;
   // Les biens que ce visiteur a ouverts, et la fin de chaque visite : leur carte mène droit à la fiche jusque-là.
-  const ouverts = Object.entries(visites(request, verrou)).filter(([slug]) => /^[a-z0-9-]+$/.test(slug)).map(([slug, fin]) => `${slug}:${fin}`);
+  const ouverts = Object.entries(await visites(request, env, verrou)).filter(([slug]) => /^[a-z0-9-]+$/.test(slug)).map(([slug, fin]) => `${slug}:${fin}`);
   const html = (await reponse.text()).replace('<div class="mb-grille"', `<div class="mb-grille" data-verrou="" data-ouverts="${ouverts.join(" ")}"`);
   const entetes = new Headers(reponse.headers);
   entetes.delete("Content-Length");
@@ -1407,29 +1412,29 @@ async function traiteConnexion(request, env, url, ctx) {
     return enJson ? refus("Mot de passe incorrect.", 401) : pageIntrouvable(env, url, "private, no-store");
   }
   // La fiche d'un bien sous le verrou de son site : seule l'empreinte de son mot de passe est connue. Sans verrou,
-  // une fiche demande le mot de passe du site, qui n'est pas compté ici.
+  // une fiche demande le mot de passe du site, compté plus bas (genre « site »).
   const verrou = !bien && !reservee && ficheDe(destination) ? await lireVerrou(env, SITE_VERROU) : { actif: false };
   // Un bien réservé à cette personne se vérifie de même, que le verrou du site soit actif ou non.
   const verrouille = reservee ? reservee.slug : verrou.actif && ficheDe(destination);
   // Les mots de passe des biens sont courts : dix échecs en quinze minutes ferment leur porte à ce visiteur.
-  if ((bien || verrouille) && await tropDEssais(request, env)) return refus("Trop d'essais. Réessayez plus tard.", 429);
-  // Rien ne l'ouvre pour elle : refusé, même avec le bon mot de passe du verrou.
-  if (reservee && !ouvreParMotDePasse(reservee.regle)) {
-    await noterEchec(request, env);
-    return refus("Mot de passe incorrect.", 401);
+  // L'essai est compté avant d'être vérifié (gestion/essais.mjs) et rendu s'il n'était pas un échec.
+  let essai = null;
+  if (bien || verrouille) {
+    essai = await reserverEssai(request, env, "bien");
+    if (!essai) return refus("Trop d'essais. Réessayez plus tard.", 429);
   }
+  // Rien ne l'ouvre pour elle : refusé, même avec le bon mot de passe du verrou.
+  if (reservee && !ouvreParMotDePasse(reservee.regle)) return refus("Mot de passe incorrect.", 401);
   if (verrouille) {
     // L'état frais : un mot de passe déjà brûlé ailleurs ne doit pas resservir.
     const frais = await lireVerrou(env, SITE_VERROU, { frais: true });
     const attendu = frais.biens[verrouille] || "";
-    if (!attendu || !egaliteConstante(await empreinte(saisi), attendu)) {
-      await noterEchec(request, env);
-      return refus("Mot de passe incorrect.", 401);
-    }
+    if (!attendu || !egaliteConstante(await empreinte(saisi), attendu)) return refus("Mot de passe incorrect.", 401);
+    await libererEssai(env, essai);
     // Il sert une fois (Greg, 22.11.2026) : brûlé, il ouvre le bien cinq minutes ; la gestion en donnera un neuf.
     const fin = await brulerCle(env, SITE_VERROU, verrouille, attendu);
     if (!fin) return refus("Mot de passe incorrect.", 401);
-    const biscuit = `${PREFIXE_COOKIE_BIEN}${verrouille}=${attendu}; Path=/; Max-Age=${fin - Math.floor(Date.now() / 1000)}; HttpOnly; Secure; SameSite=Lax`;
+    const biscuit = `${PREFIXE_COOKIE_BIEN}${verrouille}=${await sceau(env, PREFIXE_COOKIE_BIEN + verrouille, attendu)}; Path=/; Max-Age=${fin - Math.floor(Date.now() / 1000)}; HttpOnly; Secure; SameSite=Lax`;
     if (enJson) {
       return new Response(JSON.stringify({ ok: true, destination, fin }), {
         headers: { "Content-Type": "application/json; charset=utf-8", "Set-Cookie": biscuit, "Cache-Control": "no-store" },
@@ -1449,17 +1454,21 @@ async function traiteConnexion(request, env, url, ctx) {
   // encore, tant que Greg ne l'a pas coupé : c'est le secours.
   if (!bien && identifiant && accesNominatifs(env)) {
     const enFond = (promesse) => (ctx?.waitUntil ? ctx.waitUntil(promesse) : promesse);
-    const essai = await reserverEssaiPersonne(request, env, identifiant);
-    if (!essai) return pageAcces(env, url, destination, "Trop d'essais. Réessayez plus tard.", 429, identifiant);
+    const essaiPersonne = await reserverEssaiPersonne(request, env, identifiant);
+    if (!essaiPersonne) return pageAcces(env, url, destination, "Trop d'essais. Réessayez plus tard.", 429, identifiant);
     const personne = await connecterPersonne(env, SITE_VERROU, identifiant, saisi);
     if (!personne.jeton) {
-      const commun = await motCommunCorrect(env, saisi, porteSite);
+      // Le mot de passe commun derrière un identifiant se compte comme sans identifiant (genre « site ») : ce champ
+      // ne donne pas dix essais de plus. Saisie fermée à cette adresse : il n'est pas même vérifié.
+      essai = await reserverEssai(request, env, "site");
+      const commun = !!essai && await motCommunCorrect(env, saisi, porteSite);
       // Le bon mot de passe d'un accès qui n'ouvre pas ce site (autre site, expiré, révoqué), ou le mot de passe
       // commun : ce n'est pas un mot de passe refusé. L'essai ne compte pas, Greg n'est pas prévenu.
-      if (commun || personne.bon) await libererEssaiPersonne(env, essai);
+      if (commun || personne.bon) await libererEssaiPersonne(env, essaiPersonne);
       if (!commun) {
+        if (personne.bon) await libererEssai(env, essai);
         if (!personne.bon) {
-          const echecs = await noterEchecPersonne(env, essai);
+          const echecs = await noterEchecPersonne(env, essaiPersonne);
           // Au troisième échec sur un identifiant qui existe, toutes adresses confondues : Greg est prévenu, une fois
           // par fenêtre, si l'échec a bien été écrit.
           if (personne.id && echecs === ECHECS_AVIS) await enFond(prevenir(env, { evenement: "echecs", id: personne.id, site: SITE_VERROU, echecs }));
@@ -1468,7 +1477,7 @@ async function traiteConnexion(request, env, url, ctx) {
       }
       // Le mot de passe commun : la suite, comme sans identifiant.
     } else {
-      await enFond(libererEssaiPersonne(env, essai));
+      await enFond(libererEssaiPersonne(env, essaiPersonne));
       await enFond(Promise.all([
         noterConnexion(env, personne.id, SITE_VERROU),
         prevenirConnexion(env, personne.id, SITE_VERROU),
@@ -1488,17 +1497,24 @@ async function traiteConnexion(request, env, url, ctx) {
   if (!bien && !(await motCommunActif(env, SITE_VERROU))) {
     return pageAcces(env, url, destination, "Identifiant ou mot de passe incorrect.", 401);
   }
+  // Le mot de passe commun du site et la porte d'un site public : dix échecs en quinze minutes ferment la saisie à
+  // cette adresse (relecture de sécurité du 23.12.2026 ; ils n'étaient pas comptés).
+  if (!bien && !essai) {
+    essai = await reserverEssai(request, env, "site");
+    if (!essai) return pageAcces(env, url, destination, "Trop d'essais. Réessayez plus tard.", 429);
+  }
   // La porte d'un site public : seule l'empreinte du mot de passe est connue.
   if (!bien && SITE_PUBLIC) {
     const porte = porteSite;
     if (!egaliteConstante(await empreinte(saisi), porte.empreinte)) {
       return pageAcces(env, url, destination, "Mot de passe incorrect.", 401);
     }
+    await libererEssai(env, essai);
     return new Response(null, {
       status: 303,
       headers: {
         Location: destination,
-        "Set-Cookie": `${COOKIE_PORTE}=${porte.empreinte}; Path=/; Max-Age=${DUREE_ACCES}; HttpOnly; Secure; SameSite=Lax`,
+        "Set-Cookie": `${COOKIE_PORTE}=${await sceau(env, COOKIE_PORTE, porte.empreinte)}; Path=/; Max-Age=${DUREE_ACCES}; HttpOnly; Secure; SameSite=Lax`,
         "Cache-Control": "no-store",
       },
     });
@@ -1508,15 +1524,15 @@ async function traiteConnexion(request, env, url, ctx) {
   const duree = bien ? DUREE_COOKIE : DUREE_ACCES;
 
   if (!motDePasse || !egaliteConstante(saisi, motDePasse)) {
-    if (bien) await noterEchec(request, env);
     return pageAcces(env, url, destination, "Mot de passe incorrect.", 401);
   }
+  await libererEssai(env, essai);
   return new Response(null, {
     status: 303,
     headers: {
       Location: destination,
       "Set-Cookie":
-        `${cookie}=${await sha256(motDePasse)}; Path=/;` +
+        `${cookie}=${await sceau(env, cookie, await sha256(motDePasse))}; Path=/;` +
         ` Max-Age=${duree}; HttpOnly; Secure; SameSite=Lax`,
       "Cache-Control": "no-store",
     },
@@ -1547,8 +1563,23 @@ async function motCommunCorrect(env, saisi, porteSite) {
   return !!motDePasse && egaliteConstante(saisi, motDePasse);
 }
 
-async function cookieValide(request, nom, motDePasse) {
-  return cookieEgal(request, nom, await sha256(motDePasse));
+async function cookieValide(request, env, nom, motDePasse) {
+  return cookieEgal(request, nom, await sceau(env, nom, await sha256(motDePasse)));
+}
+
+// La valeur d'un cookie d'accès (mandat hors marché, mot de passe commun, porte, visite d'un bien) : le HMAC
+// (ACCES_SECRET) de son nom et de l'empreinte du mot de passe, plus l'empreinte seule (relecture de sécurité du
+// 23.12.2026). Avec l'empreinte seule, quiconque essayait des mots de passe en forgeant le cookie n'était jamais
+// compté ; scellée, la valeur ne se calcule plus sans le secret du serveur. Changer le mot de passe ferme toujours
+// les cookies déjà posés. Sans ACCES_SECRET (32 caractères au moins) : l'empreinte seule, comme avant, et c'est noté.
+let ditSansSceau = false;
+async function sceau(env, nom, valeur) {
+  const secret = String(env?.ACCES_SECRET || "");
+  if (secret.length < 32) {
+    if (!ditSansSceau) { ditSansSceau = true; console.error("cookies d'accès : ACCES_SECRET absent, valeurs non scellées"); }
+    return valeur;
+  }
+  return hmacHex(`cookie:${nom}:${valeur}`, secret);
 }
 
 /** La valeur du cookie `nom`, ou "". */
@@ -1560,7 +1591,7 @@ function valeurCookie(request, nom) {
   return "";
 }
 
-/** Le cookie `nom` vaut exactement `attendu` (l'empreinte d'un mot de passe). */
+/** Le cookie `nom` vaut exactement `attendu` (le sceau de l'empreinte d'un mot de passe). */
 async function cookieEgal(request, nom, attendu) {
   const entete = request.headers.get("Cookie") || "";
   for (const morceau of entete.split(";")) {
