@@ -1,5 +1,5 @@
-// Les compteurs des accès nominatifs (gestion/personnes.mjs) : les essais, les avis de connexion et les entrées de
-// chaque personne. Hors de R2, qui n'accepte qu'une écriture par seconde sur un même objet (429, code 10058) : deux
+// Les compteurs des accès nominatifs (gestion/personnes.mjs : les essais, les avis de connexion et les entrées de
+// chaque personne) et des autres essais de mot de passe (gestion/essais.mjs). Hors de R2, qui n'accepte qu'une écriture par seconde sur un même objet (429, code 10058) : deux
 // entrées dans la même seconde en perdraient une, et un tiers à deux requêtes par seconde fermerait l'entrée par
 // identifiant.
 //
@@ -11,13 +11,15 @@
 // (un isolat ne voit pas les autres), mais ne ferme jamais la porte à tout le monde. Chaque repli est noté dans les
 // journaux.
 //
-// Importé par gestion/personnes.mjs, jamais servi.
+// Importé par gestion/personnes.mjs et gestion/essais.mjs, jamais servi.
 
 // Exportées pour scripts/nouveau-client.mjs, qui les applique à la base des compteurs à l'ouverture du client.
 export const TABLES = [
   `CREATE TABLE IF NOT EXISTS acces_compteurs (cle TEXT PRIMARY KEY, debut INTEGER NOT NULL, n INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS acces_connexions (id TEXT NOT NULL, t INTEGER NOT NULL, site TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS acces_connexions_id ON acces_connexions (id, t)`,
+  // Le ménage des compteurs passés (MENAGE) se fait à chaque essai : par cet index, sans relire toute la table.
+  `CREATE INDEX IF NOT EXISTS acces_compteurs_debut ON acces_compteurs (debut)`,
   // Les visites de chaque site (Julien, 21.12.2026) : une ligne par site et par jour (heure de Genève), « vues » les
   // pages servies ce jour-là (_worker.js, pageVue). Ni cookie, ni adresse, ni identifiant de visiteur.
   `CREATE TABLE IF NOT EXISTS visites_jour (site TEXT NOT NULL, jour TEXT NOT NULL, vues INTEGER NOT NULL, PRIMARY KEY (site, jour))`,
@@ -71,8 +73,9 @@ function memoireAjouter(cle, fenetre, t, pas) {
 }
 
 /** Chaque compteur de `cles` gagne un, dans sa fenêtre de `fenetre` secondes ; rend leurs nouvelles valeurs, dans
- *  l'ordre. En une transaction dans D1. */
-export async function ajouter(env, cles, fenetre) {
+ *  l'ordre. En une transaction dans D1. `strict` : si la base liée ne répond pas, rend null au lieu de compter en
+ *  mémoire (une porte qui se ferme plutôt que de s'ouvrir sans plafond commun). */
+export async function ajouter(env, cles, fenetre, { strict = false } = {}) {
   const t = maintenant();
   try {
     const db = await base(env);
@@ -82,6 +85,10 @@ export async function ajouter(env, cles, fenetre) {
     }
     if (!ditSansLiaison) { ditSansLiaison = true; repli("pas de liaison COMPTEURS"); }
   } catch (e) {
+    if (strict && env.COMPTEURS) {
+      console.error("compteurs des accès : base injoignable, porte fermée,", e.message);
+      return null;
+    }
     repli(e.message);
   }
   return cles.map((c) => memoireAjouter(c, fenetre, t, 1));

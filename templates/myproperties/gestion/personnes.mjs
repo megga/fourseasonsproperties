@@ -565,8 +565,10 @@ export async function prevenirConnexion(env, id, site) {
 // ─── Les essais ─────────────────────────────────────────────────
 
 // Une adresse IPv6 se compte par son préfixe /64 : un abonné en a souvent des milliers, toutes dans le même /64.
-export function adresseDe(request) {
-  const brute = String(request.headers.get("CF-Connecting-IP") || "inconnue").trim().toLowerCase();
+export const adresseDe = (request) => normaliserAdresse(request.headers.get("CF-Connecting-IP"));
+/** L'adresse telle qu'elle se compte : en minuscules, une IPv6 réduite à son /64. */
+export function normaliserAdresse(adresse) {
+  const brute = String(adresse || "inconnue").trim().toLowerCase();
   if (!brute.includes(":")) return brute;
   const [tete, queue] = brute.split("::");
   const a = tete ? tete.split(":") : [], b = queue !== undefined && queue ? queue.split(":") : [];

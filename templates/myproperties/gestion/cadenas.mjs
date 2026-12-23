@@ -36,7 +36,8 @@
 // partagée GESTION_ALIX_CLE (en-tête X-Cadenas-Visiteur) : le .ch ne la croit
 // que si la signature tient. En plus, cinquante échecs en quinze minutes, toutes
 // adresses confondues, ferment le cadenas pour tout le monde (plusieurs adresses
-// à la fois). Les adresses ne sont gardées que hachées.
+// à la fois). Les adresses ne sont gardées que hachées. Comptés dans D1 avant
+// d'être vérifiés (gestion/essais.mjs, 23.12.2026).
 //
 // UN MANDAT HORS MARCHÉ n'a pas de carte et ne passe jamais par le cadenas :
 // l'API refuse de le verrouiller comme de le déverrouiller, et déverrouiller
@@ -51,17 +52,13 @@ import { masquerAnnonce, trouverAnnonce } from "./annonces.mjs";
 import { empreinte, lireAcces } from "./acces.mjs";
 import { egal, maintenant, signer, verifierSignature } from "./signature.mjs";
 import { auteurDe, json } from "./serveur.mjs";
+import { libererEssai, reserverEssai } from "./essais.mjs";
 import { CLIENT } from "../site.mjs";
 
 export const ROUTE_CADENAS = "/api/gestion/cadenas/";
 const CLE_CACHES = "acces/caches.json";
-const CLE_ESSAIS = "acces/cadenas-essais.json";
-const ESSAIS = 10; // par adresse
-const ESSAIS_TOUS = 50; // toutes adresses confondues
 const ENTETE_VISITEUR = "X-Cadenas-Visiteur";
 const DUREE_VISITEUR = 60;
-const MAX_ADRESSES = 500;
-const FENETRE = 15 * 60;
 const DUREE_JETON = 12 * 3600;
 const DUREE_CACHE = 10 * 1000;
 const SLUG = /^[a-z0-9-]{1,120}$/;
@@ -110,32 +107,6 @@ export function oublierCaches() {
 const cleJeton = (config) => "cadenas:" + config.secret;
 const marque = async (motDePasse) => (await empreinte("cadenas:" + motDePasse)).slice(0, 16);
 
-const enCours = (v) => !!v && Number.isInteger(v.debut) && Number.isInteger(v.echecs) && v.debut + FENETRE > maintenant();
-
-/** Les échecs de la fenêtre en cours : tous confondus, et par adresse (hachée). */
-async function lireEssais(env) {
-  let lu = null;
-  try {
-    const objet = await env.PHOTOS.get(CLE_ESSAIS);
-    lu = objet ? JSON.parse(new TextDecoder().decode(await new Response(objet.body).arrayBuffer())) : null;
-  } catch (e) {
-    console.error("cadenas", e.message);
-  }
-  const adresses = {};
-  for (const [h, v] of Object.entries((lu && typeof lu.adresses === "object" && lu.adresses) || {})) {
-    if (enCours(v)) adresses[h] = { debut: v.debut, echecs: v.echecs };
-  }
-  return enCours(lu) ? { debut: lu.debut, echecs: lu.echecs, adresses } : { debut: maintenant(), echecs: 0, adresses };
-}
-
-async function noterEchec(env, essais, h) {
-  const a = essais.adresses[h] || { debut: maintenant(), echecs: 0 };
-  const adresses = { ...essais.adresses, [h]: { debut: a.debut, echecs: a.echecs + 1 } };
-  const gardees = Object.entries(adresses).sort((x, y) => y[1].debut - x[1].debut).slice(0, MAX_ADRESSES);
-  const apres = { debut: essais.debut, echecs: essais.echecs + 1, adresses: Object.fromEntries(gardees) };
-  await env.PHOTOS.put(CLE_ESSAIS, new TextEncoder().encode(JSON.stringify(apres)));
-}
-
 const cleRelais = (cleAlix) => "cadenas-relais:" + cleAlix;
 
 /** L'adresse du visiteur : celle signée par un relais (Marbella, Dubaï), sinon celle que voit Cloudflare. */
@@ -172,17 +143,18 @@ export async function cadenasRoute(request, env, config, github) {
   if (!corps || typeof corps !== "object") return json({ erreur: "Requête illisible." }, 400);
 
   if (action === "entrer") {
-    const essais = await lireEssais(env);
-    const h = (await empreinte("visiteur:" + await adresseVisiteur(request, config))).slice(0, 24);
-    if (essais.echecs >= ESSAIS_TOUS || (essais.adresses[h]?.echecs || 0) >= ESSAIS) {
-      return json({ erreur: "Trop d'essais. Réessayez plus tard." }, 429);
-    }
+    // Compté avant d'être vérifié, dans D1 (gestion/essais.mjs) : dix échecs par adresse, cinquante pour tous.
+    const essai = await reserverEssai(request, env, "cadenas", { adresse: await adresseVisiteur(request, config) });
+    if (!essai) return json({ erreur: "Trop d'essais. Réessayez plus tard." }, 429);
     const motDePasse = (await lireAcces(env)).cadenas;
-    if (!motDePasse) return json({ erreur: "Le cadenas n'a pas encore de mot de passe." }, 503);
+    if (!motDePasse) {
+      await libererEssai(env, essai);
+      return json({ erreur: "Le cadenas n'a pas encore de mot de passe." }, 503);
+    }
     if (typeof corps.motDePasse !== "string" || !egal(corps.motDePasse, motDePasse)) {
-      await noterEchec(env, essais, h);
       return json({ erreur: "Mot de passe incorrect." }, 401);
     }
+    await libererEssai(env, essai);
     const jeton = await signer({ k: "cadenas", m: await marque(motDePasse), exp: maintenant() + DUREE_JETON }, cleJeton(config));
     return json({ jeton, verrouilles: [...await lireCaches(env)] });
   }
