@@ -96,10 +96,12 @@ function vuePortefeuille() {
       <div class="carte-titre">${esc(b.titre)}</div>
       <div class="puces"><span class="puce">${esc(lieu(b))}</span>${b.surface ? `<span class="puce num">${milliers(b.surface)} m²</span>` : ""}${b.chambres ? `<span class="puce">${pluriel(b.chambres, "chambre", "chambres")}</span>` : ""}</div>
     </button>`; }).join("");
+  // Au téléphone, une ligne garde le titre, la commune et le prix : le reste (.pas-tel) se lit sur la fiche (Julien, 23.12.2026).
+  const titreLigne = (b) => { const n = communeEnTete(b.titre, lieu(b)); return n ? `<span class="pas-tel">${esc(b.titre.slice(0, n))}</span>${esc(b.titre.slice(n))}` : esc(b.titre); };
   const liste = `<div class="liste-tete"><span>Bien</span><span>Prix</span><span>Visibilité</span></div>` + l.map((b) => `<button type="button" class="liste-ligne" data-a="ouvrir" data-v="${b.slug}">
-      <span class="liste-bien"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0"><span class="liste-titre">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, ${esc(b.type)}, réf. ${esc(b.ref)}</span><span class="liste-prix-tel num">${esc(prixTexte(b))}</span><span class="liste-mdp-tel">${mdpLigne(b)}</span></span></span>
+      <span class="liste-bien"><span class="liste-photo">${photo(vignette(b))}</span><span style="min-width:0"><span class="liste-titre">${titreLigne(b)}</span><span class="sous">${esc(lieu(b))}<span class="pas-tel">, ${esc(b.type)}, réf. ${esc(b.ref)}</span></span><span class="liste-prix-tel num">${esc(prixTexte(b))}</span><span class="liste-mdp-tel">${mdpLigne(b)}</span></span></span>
       <span class="liste-col-prix"><span class="liste-prix num">${esc(prixTexte(b))}</span>${mdpLigne(b)}</span>
-      <span>${b.statut === "enligne" ? '<span class="sous" style="margin:0">En ligne</span>' : etatPuce(b)}</span>
+      ${b.statut === "enligne" ? '<span class="pas-tel"><span class="sous" style="margin:0">En ligne</span></span>' : `<span>${etatPuce(b)}</span>`}
     </button>`).join("");
   const villes = q || estOngletStatut() ? "" : choixVille();
   return `${villes}<h1 class="titre-page"><em>${titre}</em></h1>

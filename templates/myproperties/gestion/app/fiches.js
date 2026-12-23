@@ -273,20 +273,7 @@
     const q = plat(FP.q).trim();
     return (FP.liste || []).filter((f) => !q || plat([f.titre, f.localite, f.reference].join(" ")).includes(q));
   };
-  // La commune est sous le titre : en tête du titre (« Collonges Bellerive Villa familiale… », « Genève – Appartement… »),
-  // elle se répète, et la ligne la coupe. Rien ne part d'un nom propre (« Marbella Club Villa »).
-  const racine = (m) => plat(m).replace(/s$/, "");
-  const GENRES_BIEN = /^(villa|appartement|maison|propri[ée]t[ée]|demeure|attique|duplex|triplex|penthouse|studio|loft|chalet|ch[âa]teau|domaine|immeuble|bureaux?|terrain)/i;
-  function titreSansCommune(f) {
-    let reste = f.titre || "";
-    for (const mot of (f.localite || "").match(/[\p{L}\d]+/gu) || []) {
-      const m = reste.match(/^[\s-]*([\p{L}\d]+)/u);
-      if (!m || racine(m[1]) !== racine(mot)) return f.titre;
-      reste = reste.slice(m[0].length);
-    }
-    const suite = reste.replace(/^(\s+[–—-]\s+|\s*[:,|]\s*|\s+)/, "");
-    return suite && (GENRES_BIEN.test(suite) || /^(\s+[–—-]\s|\s*[:,|])/.test(reste)) ? suite[0].toUpperCase() + suite.slice(1) : f.titre;
-  }
+  const titreSansCommune = (f) => { const t = f.titre || "", n = communeEnTete(t, f.localite); return n ? t[n].toUpperCase() + t.slice(n + 1) : t; };
   // Une vente et une location portent souvent le même titre dans la même commune : au téléphone, où la ligne coupe le
   // titre, ces fiches-là gardent leur référence (fiches.css), et la fenêtre de suppression la donne.
   const cleFiche = (f) => plat(titreSansCommune(f)).slice(0, 20) + "|" + f.localite;
