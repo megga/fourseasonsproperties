@@ -749,10 +749,12 @@ const SECTIONS = {
     await neuve(p);
     await ouvrir(p);
     const mesure = () => p.evaluate(() => {
+      // Au dixième de pixel : les points de suspension arrivent dès que le texte dépasse, avant que scrollWidth le voie.
+      const coupe = (e) => { const t = document.createRange(), s = getComputedStyle(e); t.selectNodeContents(e); return t.getBoundingClientRect().width > e.getBoundingClientRect().width - ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"].reduce((n, c) => n + parseFloat(s[c]), 0) + 0.05; };
       const h = document.querySelector(".f-haut"), r = h.getBoundingClientRect(), vus = [...h.children].filter((e) => !e.matches(".espace, .saut") && e.getClientRects().length);
       const b = vus.map((e) => e.getBoundingClientRect()).sort((x, y) => x.left - y.left), milieux = b.map((x) => x.top + x.height / 2);
       return { ligne: Math.max(...milieux) - Math.min(...milieux) <= 2, tient: b.every((x) => x.left >= r.left - 1 && x.right <= r.right + 1), ecart: Math.round(Math.min(...b.slice(1).map((x, i) => x.left - b[i].right))),
-        retour: h.querySelector(".retour").textContent, coupe: h.querySelector(".retour").scrollWidth > h.querySelector(".retour").clientWidth, quoi: vus.map((e) => e.className.split(" ").at(-1)).join(), effacer: [...h.querySelectorAll("#f-visi option")].some((o) => o.value === "effacer"), haut: Math.round(r.height) };
+        retour: h.querySelector(".retour").textContent, coupe: coupe(h.querySelector(".retour")), quoi: vus.map((e) => e.className.split(" ").at(-1)).join(), effacer: [...h.querySelectorAll("#f-visi option")].some((o) => o.value === "effacer"), haut: Math.round(r.height) };
     });
     for (const largeur of [1440, 1280, 1100, 1024, 820]) {
       await p.setViewportSize({ width: largeur, height: 900 });
