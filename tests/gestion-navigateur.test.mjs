@@ -240,10 +240,10 @@ let reussis = 0;
 const echecs = [];
 // Les captures d'écran des essais, dans le dossier CAPTURES quand il est donné.
 const capture = async (nom) => { if (process.env.CAPTURES) await page.screenshot({ path: path.join(process.env.CAPTURES, nom + ".png") }); };
-function cas(nom, ok) {
+function cas(nom, ok, detail) {
   if (ok) reussis++;
   else echecs.push(nom);
-  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
+  console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}${!ok && detail ? " : " + detail : ""}`);
 }
 // Un temps mesuré (ms). Sur le Mac, un dépassement est un échec. Sur GitHub Actions, le processeur partagé varie
 // d'un passage à l'autre (366 puis 1233 ms pour le même geste, 09.12.2026) : le dépassement est signalé, sans échec.
@@ -2736,7 +2736,8 @@ try {
     // « Annuler » : désactivé pendant l'envoi (un seul appel au double clic), puis « Annulé », le prix remis.
     const envoi = await page4.evaluate(() => {
       const fait = () => [...document.querySelectorAll(".ax-msg.alix")].filter((m) => m.querySelector(".ax-bulle")?.textContent === "C'est fait.").at(-1);
-      fait().querySelector(".ax-annuler").click(); const d = fait().querySelector(".ax-annuler"); const desactive = !!d && d.disabled; d?.click(); return desactive;
+      // Un vrai clic donne le focus au bouton ; click() seul, non.
+      fait().querySelector(".ax-annuler").focus(); fait().querySelector(".ax-annuler").click(); const d = fait().querySelector(".ax-annuler"); const desactive = !!d && d.disabled; d?.click(); return desactive;
     });
     await auBout(".ax-annule").waitFor({ timeout: 5000 });
     cas("1440×900 : « Annuler » désactivé pendant l'envoi, un seul appel", envoi && annulations === 1);
@@ -3238,7 +3239,7 @@ try {
       const pret = await vraiSi(page6.waitForFunction(() => { const j = document.querySelector(".ax-jointe"); return j && !j.classList.contains("ax-en-depot"); }, null, { timeout: 5000 }));
       cas(`${taille} : le PDF déposé : sa puce « mandat-essai.pdf » et « Retirer », l'erreur effacée`, pret
         && await page6.locator(".ax-jointe .ax-piece-voir").textContent() === "mandat-essai.pdf"
-        && await page6.locator(".ax-jointe .ax-piece-x").getAttribute("aria-label") === "Retirer" && await page6.locator(".ax-depot-err").isHidden()
+        && await page6.locator(".ax-jointe .ax-piece-x").getAttribute("aria-label") === "Retirer, mandat-essai.pdf" && await page6.locator(".ax-depot-err").isHidden()
         && await page6.locator(".ax-jointe .ax-piece-voir").getAttribute("aria-label") === "mandat-essai.pdf, PDF");
       cas(`${taille} : sans texte, « Envoyer » reste éteint`, await page6.locator(".ax-envoyer").isDisabled());
       const dep = depots6.liste.at(-1);
@@ -4303,6 +4304,446 @@ try {
     if (idClient) await page8.evaluate((id) => fetch("/api/gestion/clients/recherches/" + id, { method: "DELETE", credentials: "same-origin" }), idClient).catch(() => {});
     if (idPart) await page8.evaluate((id) => fetch("/api/gestion/partenaires/" + id, { method: "DELETE", credentials: "same-origin" }), idPart).catch(() => {});
     await ctx8.close();
+  }
+
+  // Alix en panneau, avant l'ouverture à un client (23.12.2026) : l'envoi préparé se lit en entier (nom, numéro, message) ;
+  // le champ grandit ; le curseur ne quitte jamais ce que la personne tient, et un geste ne part qu'une fois ; la dictée
+  // au clavier ; au doigt, le focus ne tombe pas sur la page. À 1440×900 à la souris, à 390×844 au doigt. Données d'essai.
+  console.log("Alix en panneau : l'envoi préparé, le champ, le focus");
+  for (const [taille, options] of [["1440×900", { viewport: { width: 1440, height: 900 } }], ["390×844", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+    const doigt = !!options.hasTouch, largeur = options.viewport.width;
+    await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: ["gregory-lyonnet"] }));
+    Object.assign(env, { GESTION_ALIX_CLE: gestesAlix.cle, GESTION_ALIX_COMPTES: EMAIL });
+    // Un rappel fait reste fermé pour le compte (alix_traites) : ses identifiants changent avec la taille.
+    const rappel = (id, texte) => ({ id, texte, quand: Math.floor(Date.now() / 1000) - 300, etat: "envoye" });
+    const LONG = "rappeler le notaire essai pour l’acte de vente, la date de signature et les clés de la cave et du garage";
+    Object.assign(traceAlix, { actif: true, fil: [], n: 0, journal: [], rappels: [rappel("f1x" + largeur, LONG), rappel("f2x" + largeur, "second rappel essai"), rappel("f3x" + largeur, "troisième rappel essai")] });
+    Object.assign(gestesAlix, { actif: false, bien: BIEN_ESSAI.slug, montant: 0, fil: [], n: 0 });
+    const donneesAvant9 = JSON.stringify(donnees(), null, 2) + "\n";
+    const ctx9 = await navigateur.newContext(options);
+    await ctx9.addInitScript(nvVueDAvance);
+    // Un micro muet et un faux service de transcription : la dictée s'écoute sans appareil ni réseau.
+    await ctx9.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream;
+      window.WebSocket = class {
+        constructor() { this.readyState = 0; setTimeout(() => { this.readyState = 1; this.dire({ message_type: "session_started", session_id: "s" }); this.dire({ message_type: "partial_transcript", text: "dicté essai" }); }, 40); }
+        dire(m) { this.onmessage?.({ data: JSON.stringify(m) }); }
+        send(t) { if (JSON.parse(t).commit) setTimeout(() => this.dire({ message_type: "committed_transcript", text: "dicté essai" }), 20); }
+        close() { this.readyState = 3; setTimeout(() => this.onclose?.({}), 0); }
+      };
+    });
+    const page9 = await ctx9.newPage();
+    const erreurs9 = [];
+    page9.on("pageerror", (e) => erreurs9.push(e.message));
+    const gestes9 = [];
+    page9.on("request", (r) => { if (r.method() === "POST" && /\/a-traiter\//.test(r.url())) gestes9.push(r.postData()); });
+    const vrai9 = (p) => p.then(() => true, () => false);
+    // Ce que tient la personne : l'identifiant ou les classes, puis le nom lu.
+    const tenu = () => page9.evaluate(() => { const a = document.activeElement; return a === document.body ? "BODY" : (a.id || a.className || a.tagName) + "|" + (a.getAttribute("aria-label") || ""); });
+    const presser = (l) => (doigt ? l.tap() : l.click());
+    // Safari montre l'anneau de ce qu'un script focalise après un toucher (mesuré dans WebKit) ; ici, on le demande.
+    const anneauDe = (sel, porteur = sel) => page9.evaluate(([s, p]) => {
+      const e = document.querySelector(s);
+      document.activeElement.blur();
+      if (e.tabIndex < 0) e.tabIndex = -1;
+      e.focus({ preventScroll: true, focusVisible: true });
+      return e.matches(":focus-visible") ? getComputedStyle(document.querySelector(p)).outlineStyle : "sans focus visible";
+    }, [sel, porteur]);
+    const capture9 = async (nom) => {
+      if (!process.env.CAPTURES) return;
+      for (const mode of ["clair", "sombre"]) {
+        await page9.evaluate((m) => { document.documentElement.dataset.mode = m; }, mode);
+        await page9.waitForTimeout(350);
+        await page9.screenshot({ path: path.join(process.env.CAPTURES, `alix-focus-${nom}-${largeur}-${mode}.png`) });
+      }
+      await page9.evaluate(() => { document.documentElement.dataset.mode = "clair"; });
+    };
+    const bouton9 = page9.locator("#ax-bouton");
+    const charger = async () => {
+      await page9.goto(ADRESSE + "/gestion/");
+      await page9.waitForFunction(() => typeof S !== "undefined" && S.pret);
+      await bouton9.waitFor({ timeout: 5000 });
+      await bouton9.click();
+      await page9.locator(".ax-fil-in .ax-msg").first().waitFor({ timeout: 8000 });
+      await page9.waitForTimeout(450);
+    };
+    const reponses = () => page9.locator(".ax-msg.alix .ax-bulle").count();
+    const finie = (n) => vrai9(page9.waitForFunction((x) => document.querySelectorAll(".ax-msg.alix .ax-bulle").length > x && !document.querySelector(".ax-fil-in[aria-busy], .ax-ecrit"), n, { timeout: 15000 }));
+    try {
+      await page9.goto(ADRESSE + "/gestion/connexion");
+      await page9.fill('input[name="email"]', EMAIL);
+      await page9.fill('input[name="pass"]', MDP);
+      await Promise.all([page9.waitForURL(/\/gestion\/$/), page9.locator('#formulaire [type="submit"]').click()]);
+      await page9.waitForFunction(() => typeof S !== "undefined" && S.pret);
+      await page9.evaluate(async () => { const c = await API.clients(); for (const r of c.recherches || []) await API.enregistrerRecherche(r.id, { suivi: { ...(r.suivi || {}), statut: "suspendue" } }); });
+
+      // 1. L'envoi préparé.
+      const NOM = "Marie-Christine Essai de la Tour-Hoffmann et Jean-Baptiste Essai de la Tour";
+      const TEXTE = "Bonjour Madame,\n\nLe bien <b>d’essai</b> est toujours disponible.\n" + Array.from({ length: 14 }, (_, i) => `Ligne ${i + 1} du message d’essai.`).join("\n") + "\nBonne journée";
+      const preparer = (autres) => { piecesAlix.envoi = { nom: NOM, numero: "+41790000061", sujet: "fiche", document: "fiche-essai.pdf", titre: "Villa d’essai", mot_de_passe: false, slug: null, quand: Date.now() / 1000, texte: TEXTE, ...autres }; };
+      const envoi = page9.locator(".ax-tache", { has: page9.locator('[data-ax-geste="envoyer"]') });
+      preparer();
+      await charger();
+      await envoi.waitFor({ timeout: 8000 });
+      const nomLu = await envoi.locator(".ax-tache-nom").evaluate((e) => [e.textContent, e.scrollWidth <= e.clientWidth, e.getBoundingClientRect().height > 30]);
+      cas(`${taille} : envoi_nom_entier : un nom long se lit en entier, sur plusieurs lignes, le numéro dessous`, nomLu[0] === `Envoyer à ${NOM}\u00a0?` && nomLu[1] && nomLu[2]
+        && await envoi.locator(".ax-tache-num").textContent().catch(() => "") === "+41 79 000 00 61");
+      const zone = envoi.locator(".ax-tache-texte");
+      const zoneLue = await zone.count() ? await zone.evaluate((e) => [e.textContent, getComputedStyle(e).whiteSpace, e.scrollHeight > e.clientHeight + 20, e.querySelector("b") === null]) : [];
+      cas(`${taille} : envoi_texte : le message exact, ses retours à la ligne, sans balise, dans une zone qui défile`, zoneLue[0] === TEXTE && zoneLue[1] === "pre-wrap" && zoneLue[2] && zoneLue[3], JSON.stringify(zoneLue));
+      if (await zone.count()) await zone.focus();
+      await page9.keyboard.press("PageDown");
+      await page9.waitForTimeout(400);
+      cas(`${taille} : envoi_texte_clavier : la zone prend le focus et défile au clavier`, await zone.count() === 1 && await zone.evaluate((e) => e.scrollTop > 0 && document.activeElement === e));
+      // Trop long, sa suite se voit : le bas du message se fond dans le panneau, même coupé sur une ligne vide ; au bout, le voile
+      // part. Il suit l'arrondi de la bulle, sans mordre l'anneau du focus.
+      const voile = () => envoi.evaluate((e) => { const v = getComputedStyle(e.querySelector(".ax-tache-gestes"), "::before"), coin = (s) => s.borderBottomLeftRadius + s.borderBottomRightRadius;
+        return v.content !== "none" && /gradient/.test(v.backgroundImage) && (coin(v) === coin(getComputedStyle(e.querySelector(".ax-tache-texte"))) || "coins carrés"); });
+      const defiler = (part) => zone.evaluate((e, x) => new Promise((ok) => { e.scrollTop = x * e.scrollHeight; requestAnimationFrame(() => requestAnimationFrame(ok)); }), part);
+      const suite = [];
+      for (const part of [0, 1, 0]) { await defiler(part); suite.push(await voile()); }
+      cas(`${taille} : envoi_suite : trop long, le bas du message se fond ; au bout, il se lit sans voile`, suite.join() === "true,false,true", suite.join());
+      // Ce qui manque du message (px), sa hauteur, « Envoyer » entier dans la liste, le champ d'écriture entier dans le panneau.
+      const vuEnvoi = () => envoi.evaluate((e) => {
+        const boite = (s) => document.querySelector(s).getBoundingClientRect(), z = e.querySelector(".ax-tache-texte"), b = e.querySelector('[data-ax-geste="envoyer"]').getBoundingClientRect();
+        return [z.scrollHeight - z.clientHeight, z.clientHeight, b.top >= boite(".ax-taches-l").top && b.bottom <= boite(".ax-taches-l").bottom, boite("#ax-champ").bottom <= boite(".ax-panneau").bottom];
+      });
+      const enVue = async (l, h) => { await page9.setViewportSize({ width: l, height: h }); await page9.waitForTimeout(300); return vuEnvoi(); };
+      // Le petit iPhone dans Safari, barres comprises ; un ordinateur portable.
+      const petit = doigt ? [375, 553] : [1280, 600];
+      const serre = await enVue(...petit);
+      cas(`${taille} : envoi_petit_ecran : à ${petit.join("×")}, nom et message longs, « Envoyer », le champ d'écriture et trois lignes du message restent en vue`, serre[1] >= 60 && serre[2] && serre[3], serre.join());
+      await capture9("envoi-petit");
+      await page9.setViewportSize(options.viewport);
+      await capture9("envoi");
+      // Un message comme Alix en compose : entier, sans rien à faire défiler.
+      const USUEL = "Bonjour Madame,\n\nLa villa d’essai est toujours disponible, et le propriétaire peut nous recevoir samedi à 10 h ou lundi en fin de journée. La vue sur le lac se prend depuis le salon et les trois chambres du haut.\n\nVoulez-vous que je vous réserve l’un de ces deux moments ?\n\nBonne journée";
+      preparer({ texte: USUEL });
+      await charger();
+      await envoi.waitFor({ timeout: 8000 });
+      const entier = await vuEnvoi();
+      const sansVoile = !await voile();
+      cas(`${taille} : envoi_message_entier : un message de quelques phrases se lit en entier, sans voile, « Envoyer » en vue`, entier[0] <= 0 && entier[2] && entier[3] && sansVoile, `${entier} ${sansVoile}`);
+      // Les rappels d'après ne prennent rien au fil : la liste s'ouvre à la hauteur de l'envoi (4 px de marge en haut et en bas).
+      const [enTrop, depasse] = await envoi.evaluate((e) => { const l = e.closest(".ax-taches-l").getBoundingClientRect(), b = e.getBoundingClientRect();
+        return [Math.round(l.height - b.height), Math.round(l.bottom - e.nextElementSibling.getBoundingClientRect().top)]; });
+      cas(`${taille} : envoi_fil : la liste s'ouvre à la hauteur de l'envoi, sans un bout de la ligne d'après, le fil garde le reste`, enTrop >= 7 && enTrop <= 9 && depasse <= 0, `${enTrop} ${depasse}`);
+      await capture9("envoi-usuel");
+      const coupe = await enVue(...petit);
+      cas(`${taille} : envoi_suite_petit : le même message, coupé sur un petit écran, se fond`, coupe[0] > 12 && await voile() === true, `${coupe}`);
+      await capture9("envoi-usuel-petit");
+      // Un champ long serre la liste ; vidé, il lui rend sa place, même si elle s'est redessinée entre-temps.
+      const hauteurListe = () => page9.locator(".ax-taches-l").evaluate((l) => Math.round(l.getBoundingClientRect().height));
+      const hauteurs = [await hauteurListe()];
+      await page9.locator("#ax-champ").fill(Array.from({ length: 8 }, (_, i) => `ligne ${i}`).join("\n"));
+      for (let i = 0; i < 2; i += 1) await page9.locator(".ax-taches-t").click();
+      hauteurs.push(await hauteurListe());
+      await page9.locator("#ax-champ").fill("");
+      hauteurs.push(await hauteurListe());
+      cas(`${taille} : envoi_champ_long : serrée par un champ long, la liste reprend sa hauteur quand il se vide`, hauteurs[1] < hauteurs[0] && hauteurs[2] === hauteurs[0], hauteurs.join());
+      await page9.locator(".ax-loupe").click();
+      await page9.evaluate(() => window.dispatchEvent(new Event("resize")));
+      await page9.locator(".ax-loupe").click();
+      hauteurs.push(await hauteurListe());
+      cas(`${taille} : envoi_recherche : masquée le temps d'une recherche, la liste reprend sa hauteur`, hauteurs[3] === hauteurs[0], hauteurs.join());
+      await page9.setViewportSize(options.viewport);
+      preparer({ nom: null, texte: null, document: null, titre: null });
+      await charger();
+      await envoi.waitFor({ timeout: 8000 });
+      cas(`${taille} : envoi_sans_nom : le numéro tient lieu de nom et ne se répète pas ; sans texte, pas de zone`, (await envoi.locator(".ax-tache-nom").textContent()) === "Envoyer à +41 79 000 00 61\u00a0?"
+        && await envoi.locator(".ax-tache-num, .ax-tache-texte").count() === 0);
+      preparer({ nom: "un visiteur du site", numero: null, document: null, titre: null, texte: "Oui, il est libre." });
+      await charger();
+      await envoi.waitFor({ timeout: 8000 });
+      cas(`${taille} : envoi_sans_numero : un visiteur sans numéro : son nom et le message`, (await envoi.locator(".ax-tache-nom").textContent()) === "Envoyer à un visiteur du site\u00a0?"
+        && await envoi.locator(".ax-tache-num").count() === 0 && await zone.textContent().catch(() => "") === "Oui, il est libre.");
+      const reference = [];
+      for (const texte of ["Le courtier vous transmet quelques lignes sur la référence 123 :\nVilla d’essai, 5 pièces", "Voici le bien."]) {
+        preparer({ nom: "Partenaire Essai", document: null, titre: "Référence 123", texte });
+        await charger();
+        await envoi.waitFor({ timeout: 8000 });
+        reference.push((await envoi.innerText()).toLowerCase().split("référence 123").length - 1);
+        if (!reference[1]) await capture9("envoi-partenaire");
+      }
+      cas(`${taille} : envoi_partenaire : « Référence 123 » se lit une fois, dans le message ou sous le nom`, reference.join() === "1,1", reference.join());
+      piecesAlix.envoi = null;
+
+      // 2. Le champ grandit avec le texte.
+      await charger();
+      const champ = page9.locator("#ax-champ");
+      const hauteur = () => champ.evaluate((e) => Math.round(e.getBoundingClientRect().height));
+      const uneLigne = await hauteur();
+      await champ.focus();
+      await page9.keyboard.type("Un");
+      const memeLigne = await hauteur();
+      if (doigt) await champ.evaluate((e) => { e.setRangeText("\ndeux\ntrois", 2, 2, "end"); e.dispatchEvent(new Event("input", { bubbles: true })); });
+      else { await page9.keyboard.press("Shift+Enter"); await page9.keyboard.type("deux"); await page9.keyboard.press("Shift+Enter"); await page9.keyboard.type("trois"); }
+      const troisLignes = await hauteur();
+      cas(`${taille} : champ_grandit : Maj+Entrée va à la ligne, le champ grandit avec le texte`, await champ.inputValue() === "Un\ndeux\ntrois" && memeLigne === uneLigne && troisLignes >= uneLigne + 36, `${uneLigne} ${troisLignes}`);
+      await capture9("champ-trois-lignes");
+      // Quitter la page garde le brouillon et ses lignes.
+      await page9.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      await charger();
+      cas(`${taille} : champ_brouillon : rechargé, le brouillon revient avec ses lignes et sa hauteur`, await champ.inputValue() === "Un\ndeux\ntrois" && await hauteur() === troisLignes);
+      const partis = conversationAlix.recus.length;
+      // La validation d'une composition (accents, autres écritures) n'envoie rien ; Safari la donne sans isComposing, touche 229.
+      await champ.evaluate((e) => { for (const o of [{ isComposing: true }, { keyCode: 229 }]) e.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...o })); });
+      await page9.waitForTimeout(200);
+      cas(`${taille} : champ_composition : Entrée qui valide une composition n'envoie rien`, conversationAlix.recus.length === partis && await champ.inputValue() === "Un\ndeux\ntrois");
+      const avantEnvoi = await reponses();
+      await champ.focus();
+      // Au doigt, un clavier Android qui ne nomme pas Entrée demande un saut de ligne, le mot encore souligné : il envoie.
+      if (doigt) await champ.evaluate((e) => e.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertLineBreak", isComposing: true, bubbles: true, cancelable: true })));
+      else await page9.keyboard.press("Enter");
+      cas(`${taille} : champ_envoi : Entrée envoie avec les lignes, le champ revient à une ligne`, await champ.inputValue() === "" && await hauteur() === uneLigne
+        && await finie(avantEnvoi) && conversationAlix.recus.at(-1).texte === "Un\ndeux\ntrois");
+      await champ.fill(Array.from({ length: 12 }, (_, i) => "ligne " + i).join("\n"));
+      const plafond = await champ.evaluate((e) => [e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight), e.scrollHeight > e.clientHeight, parseFloat(getComputedStyle(e).fontSize)]);
+      cas(`${taille} : champ_plafond : cinq lignes environ, puis il défile${doigt ? " ; 16 px" : ""}`, plafond[0] > 5 && plafond[0] < 6.2 && plafond[1] && (!doigt || plafond[2] >= 16), plafond.join());
+      // Écrit à la fin, la fin est en vue et la première ligne visible n'est pas coupée ; relu plus haut, le texte y reste
+      // quand une réponse arrive ou que la fenêtre change.
+      await page9.keyboard.type("x");
+      await page9.waitForTimeout(100);
+      const lignesVues = await champ.evaluate((e) => { const s = getComputedStyle(e), h = parseFloat(s.lineHeight); return [Math.round((e.scrollTop - parseFloat(s.paddingTop)) % h), Math.round(e.scrollHeight - e.clientHeight - e.scrollTop)]; });
+      cas(`${taille} : champ_lignes_entieres : écrit à la fin, la fin en vue, la première ligne visible entière`, lignesVues.join() === "0,0", lignesVues.join());
+      await capture9("champ-plafond");
+      const enHaut = await champ.evaluate((e) => { e.scrollTop = 0; window.dispatchEvent(new Event("resize")); return e.scrollTop; });
+      cas(`${taille} : champ_relu : relu plus haut, le texte ne revient pas à la fin de lui-même`, enHaut === 0, String(enHaut));
+      await champ.fill("");
+      cas(`${taille} : champ_vide : vidé, il revient à une ligne`, await hauteur() === uneLigne);
+
+      // Un rappel long se lit en entier.
+      const rappelLong = page9.locator(".ax-tache-nom", { hasText: "clés de la cave" });
+      cas(`${taille} : rappel_entier : un rappel long se lit en entier`, await rappelLong.evaluate((e) => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().height > 30));
+      await capture9("rappels");
+
+      // 3. « Fait », puis la frappe, avec un serveur lent : un seul geste, et le curseur reste dans le champ.
+      let lent = 900, refus = false;
+      await page9.route("**/api/gestion/alix/a-traiter/**", async (r) => { await page9.waitForTimeout(lent); return refus ? r.fulfill({ status: 409, json: { erreur: "Pas fait. Réessaie." } }) : r.fallback(); });
+      const faits = page9.locator(".ax-tache-ok");
+      const reste = (n) => vrai9(page9.waitForFunction((x) => document.querySelectorAll(".ax-tache-ok").length === x, n, { timeout: 6000 }));
+      const arrivee = () => page9.waitForResponse((r) => /\/a-traiter\//.test(r.url())).then(() => page9.waitForTimeout(150));
+      refus = true;
+      let venue = arrivee();
+      await faits.first().focus();
+      await page9.keyboard.press("Enter");
+      await page9.waitForTimeout(100);
+      const pendant = await tenu();
+      await champ.focus();
+      await page9.keyboard.type("Bon");
+      await venue;
+      await page9.keyboard.type("jour à tous");
+      cas(`${taille} : geste_refuse_puis_frappe : un refus ne prend pas le curseur du champ`, await champ.inputValue() === "Bonjour à tous" && (await tenu()).startsWith("ax-champ") && gestes9.length === 1, await tenu());
+      cas(`${taille} : geste_en_cours : le focus ne tombe pas pendant l'envoi`, pendant !== "BODY", pendant);
+      refus = false; gestes9.length = 0;
+      await champ.fill("");
+      venue = arrivee();
+      await faits.first().focus();
+      await page9.keyboard.press("Enter");
+      await champ.focus();
+      await page9.keyboard.type("Bon");
+      await venue;
+      await page9.keyboard.type("jour à tous");
+      await page9.waitForTimeout(300);
+      cas(`${taille} : fait_puis_frappe : un seul rappel terminé, le texte entier dans le champ`, await reste(2) && gestes9.length === 1 && await champ.inputValue() === "Bonjour à tous" && (await tenu()).startsWith("ax-champ"), `${gestes9.length} ${await tenu()}`);
+      await champ.fill("");
+      // Entrée tenue enfoncée, puis pressée de nouveau : le rappel suivant n'est pas terminé.
+      lent = 150; gestes9.length = 0;
+      await faits.first().focus();
+      venue = arrivee();
+      await page9.keyboard.down("Enter");
+      for (let i = 0; i < 12; i++) { await page9.keyboard.down("Enter"); await page9.waitForTimeout(50); }
+      await page9.keyboard.up("Enter");
+      await venue;
+      const suivante = await tenu();
+      await page9.keyboard.press("Enter");
+      await page9.waitForTimeout(400);
+      cas(`${taille} : fait_tenu : Entrée tenue ne termine qu'un rappel ; le focus va à la ligne suivante, pas à son « Fait »`, await reste(1) && gestes9.length === 1 && /^ax-tache-l\|/.test(suivante), `${gestes9.length} ${suivante}`);
+      // Un double clic, ou un double toucher, sur « Fait » avec un serveur rapide : la ligne d'après vient sous le doigt.
+      lent = 0;
+      traceAlix.rappels = [rappel("g1x" + largeur, "premier double essai"), rappel("g2x" + largeur, "second double essai")];
+      await charger();
+      await reste(2);
+      gestes9.length = 0;
+      const place = await faits.first().boundingBox(), cx = place.x + place.width / 2, cy = place.y + place.height / 2;
+      if (doigt) { await page9.touchscreen.tap(cx, cy); await reste(1); await page9.touchscreen.tap(cx, cy); }
+      else { await page9.mouse.click(cx, cy); await reste(1); await page9.mouse.click(cx, cy, { clickCount: 2 }); }
+      await page9.waitForTimeout(500);
+      cas(`${taille} : fait_double : un double ${doigt ? "toucher" : "clic"} ne termine qu'un rappel`, gestes9.length === 1 && await faits.count() === 1, `${gestes9.length} ${await faits.count()}`);
+      lent = 150;
+      // 5. La dernière ligne traitée.
+      await presser(faits.first());
+      await vrai9(page9.waitForFunction(() => document.querySelector(".ax-taches").hidden, null, { timeout: 6000 }));
+      await page9.waitForTimeout(200);
+      const dernier = await tenu();
+      cas(`${taille} : derniere_ligne : le bandeau parti, le focus va ${doigt ? "au fil, sans le clavier" : "au champ"}`, doigt ? dernier.endsWith("|Conversation avec Alix") : dernier.startsWith("ax-champ"), dernier);
+      if (doigt) {
+        const touches = [await anneauDe(".ax-fil-in", ".ax-fil")];
+        const fondu = await page9.evaluate(() => getComputedStyle(document.querySelector(".ax-fil")).maskImage);
+        touches.push(await anneauDe("#ax-plus"));
+        await page9.keyboard.press("Shift");
+        const clavier = await page9.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+        cas(`${taille} : anneau_au_doigt : aucun cadre bleu après un toucher, et le fil garde son fondu ; le cadre revient à la première touche d'un clavier`, touches.join() === "none,none" && /gradient/.test(fondu) && clavier === "solid", `${touches} ${fondu} ${clavier}`);
+      }
+      await page9.unroute("**/api/gestion/alix/a-traiter/**");
+
+      // 4. La dictée au clavier.
+      await page9.route((u) => u.pathname.endsWith("/api/gestion/dictee"), async (r) => { await page9.waitForTimeout(300); return r.fulfill({ json: { jeton: "jeton-essai", adresse: "wss://dictee.essai.test/", mots: [], duree: 300 } }); });
+      await page9.route((u) => u.pathname.endsWith("/api/gestion/dictee/propre"), (r) => r.fulfill({ json: { texte: "Dicté essai." } }));
+      const micro = page9.locator(".ax-dictee button");
+      await page9.evaluate(() => { window.__dit = []; new MutationObserver(() => { const t = document.querySelector(".ax-cache[role=status]").textContent; if (t) window.__dit.push(t); }).observe(document.querySelector(".ax-cache[role=status]"), { childList: true, characterData: true, subtree: true }); });
+      await champ.fill("Mon texte");
+      await micro.focus();
+      await page9.keyboard.press("Enter");
+      await page9.waitForTimeout(100);
+      const ouverture = await tenu();
+      const ecoute = await vrai9(page9.locator(".ax-ecoute").waitFor({ timeout: 6000 }));
+      await page9.waitForTimeout(700);
+      cas(`${taille} : dictee_clavier : le focus reste sur le bouton jusqu'à « Arrêter la dictée », dite une fois`, ecoute && !ouverture.startsWith("BODY") && (await tenu()).endsWith("|Arrêter la dictée")
+        && JSON.stringify(await page9.evaluate(() => window.__dit)) === JSON.stringify(["Arrêter la dictée"]), `${ouverture} ${await tenu()} ${await page9.evaluate(() => window.__dit)}`);
+      if (doigt) cas(`${taille} : dictee_cible : « Arrêter la dictée » fait au moins 44 px`, await micro.evaluate((e) => { const r = e.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }));
+      await capture9("dictee");
+      await page9.keyboard.press("Enter");
+      const dicte = await vrai9(page9.waitForFunction(() => document.getElementById("ax-champ").value === "Mon texte Dicté essai.", null, { timeout: 8000 }));
+      cas(`${taille} : dictee_finie : le texte dicté suit le brouillon ; le focus ${doigt ? "reste sur le micro, sans ouvrir le clavier" : "va au champ"}`, dicte && (doigt ? (await tenu()).endsWith("|Dicter") : (await tenu()).startsWith("ax-champ")), `${await champ.inputValue()} ${await tenu()}`);
+      await champ.fill("");
+
+      // Un prix annulé, puis une carte ouverte.
+      gestesAlix.actif = true;
+      const ecrire9 = async (t) => { const n = await reponses(); await champ.fill(t); await champ.press("Enter"); await finie(n); };
+      await ecrire9("Baisse le prix de l’essai à 2’400’000");
+      await ecrire9("oui");
+      const annuler = page9.locator(".ax-annuler").last();
+      await annuler.waitFor({ timeout: 8000 });
+      if (doigt) cas(`${taille} : annuler_cible : « Annuler » un prix fait au moins 44 px`, await annuler.evaluate((e) => { const r = e.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }));
+      await capture9("prix");
+      await presser(annuler);
+      await page9.locator(".ax-annule").first().waitFor({ timeout: 8000 });
+      await page9.waitForTimeout(300);
+      const apresPrix = await tenu();
+      cas(`${taille} : prix_annule : le focus va ${doigt ? "à la carte du bien, sans le clavier" : "au champ"}`, doigt ? apresPrix.startsWith("ax-carte|") : apresPrix.startsWith("ax-champ"), apresPrix);
+      await presser(page9.locator(".ax-msg.alix .ax-carte").last());
+      await page9.waitForFunction(() => S.vue === "fiche", null, { timeout: 5000 });
+      await page9.waitForTimeout(700);
+      const ouverte = await page9.evaluate(() => { const a = document.activeElement; return a === document.body ? "BODY" : a.matches("#vue h1") ? "titre" : a.className; });
+      cas(`${taille} : carte_ouverte : le focus ${doigt ? "va au titre de la fiche" : "reste sur la carte"}`, doigt ? ouverte === "titre" : ouverte.includes("ax-carte"), ouverte);
+      if (doigt) { const titre = await anneauDe("#vue h1"); cas(`${taille} : anneau_du_titre : aucun cadre bleu autour du titre ouvert au doigt`, titre === "none", titre); }
+
+      // Le fil relu à la réouverture : la carte que la personne a déjà prise garde le focus.
+      if (await bouton9.getAttribute("aria-expanded") === "true") { await bouton9.click(); await page9.waitForTimeout(350); }
+      // La lecture attend que la carte soit prise : l'essai ne dépend pas de la vitesse de la machine.
+      let rendreLeFil;
+      const cartePrise = new Promise((ok) => { rendreLeFil = ok; });
+      await page9.route("**/api/gestion/alix/conversation", async (r) => { if (r.request().method() === "GET") await cartePrise; return r.fallback(); });
+      await bouton9.click();
+      await page9.waitForTimeout(450);
+      const carteFil = page9.locator(".ax-msg.alix .ax-carte").last();
+      await carteFil.focus();
+      await carteFil.evaluate((e) => { e.dataset.avant = "1"; });
+      rendreLeFil();
+      const relu = await vrai9(page9.waitForFunction(() => !document.querySelector(".ax-carte[data-avant]"), null, { timeout: 5000 }));
+      cas(`${taille} : fil_relu : la carte tenue garde le focus quand le fil se relit`, relu && (await tenu()).startsWith("ax-carte|"), `${relu} ${await tenu()}`);
+      await page9.unroute("**/api/gestion/alix/conversation");
+      gestesAlix.actif = false;
+
+      // Le fil au clavier : assez long pour défiler, il prend le focus et son anneau se voit, sans fondu qui le coupe.
+      traceAlix.fil = Array.from({ length: 24 }, (_, i) => ({ id: "long" + i, de: "alix", texte: `Message d’essai ${i + 1}.`, quand: Math.floor(Date.now() / 1000) - 600 + i }));
+      await charger();
+      await champ.focus();
+      let anneau = null;
+      for (let i = 0; i < 6 && !anneau; i++) {
+        await page9.keyboard.press("Shift+Tab");
+        anneau = await page9.evaluate(() => { const f = document.querySelector(".ax-fil"), s = getComputedStyle(f); return f === document.activeElement ? [s.outlineStyle, s.outlineWidth, s.maskImage] : null; });
+      }
+      cas(`${taille} : fil_focus : le fil prend le focus au clavier, son anneau se voit`, anneau?.join() === "solid,2px,none", JSON.stringify(anneau));
+      await capture9("fil-focus");
+      traceAlix.fil = [];
+      await charger();
+
+      // 6. Échap depuis le bouton, puis depuis la page après un clic dans le fil ; jamais derrière une fenêtre ouverte.
+      const ouvert = async () => await bouton9.getAttribute("aria-expanded") === "true";
+      if (!await ouvert()) await bouton9.click();
+      await page9.waitForTimeout(450);
+      await bouton9.focus();
+      await page9.keyboard.press("Escape");
+      const duBouton = !await ouvert();
+      if (await ouvert()) await bouton9.click();
+      await bouton9.click();
+      await page9.waitForTimeout(500);
+      await page9.locator(".ax-msg .ax-bulle").last().click();
+      await page9.evaluate(() => document.activeElement.blur());
+      await page9.evaluate(() => A["recherche-form"]());
+      await page9.locator("#voile").waitFor({ state: "visible" });
+      await page9.evaluate(() => document.activeElement.blur());
+      await page9.keyboard.press("Escape");
+      await page9.waitForTimeout(100);
+      const derriere = await ouvert();
+      await page9.evaluate(() => { if (!document.getElementById("voile").hidden) A["annuler-fen"](); });
+      await page9.locator("#voile").waitFor({ state: "hidden" }).catch(() => {});
+      await page9.locator(".ax-msg .ax-bulle").last().click();
+      await page9.keyboard.press("Escape");
+      cas(`${taille} : echap_partout : depuis le bouton et depuis le fil cliqué ; une fenêtre ouverte se ferme seule`, duBouton && derriere && !await ouvert() && (await tenu()).startsWith("ax-bouton"), `${duBouton} ${derriere} ${await ouvert()} ${await tenu()}`);
+
+      // Une pièce : sa croix la nomme, et le focus tient pendant la fin du dépôt.
+      await charger();
+      await page9.route("**/api/gestion/alix/pieces", async (r) => { await page9.waitForTimeout(500); return r.fulfill({ json: { piece: { id: "p-essai", nom: "mandat-essai.pdf", type: "application/pdf", genre: "document" } } }); });
+      await page9.setInputFiles('[data-ax-fichier="document"]', { name: "mandat-essai.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") });
+      const croix = page9.locator(".ax-piece-x");
+      await croix.focus();
+      await page9.waitForFunction(() => document.querySelector(".ax-jointe:not(.ax-en-depot)"), null, { timeout: 5000 });
+      cas(`${taille} : piece_croix : « Retirer, mandat-essai.pdf », et le focus tient à la fin du dépôt`, await tenu() === "ax-piece-x|Retirer, mandat-essai.pdf", await tenu());
+      if (doigt) cas(`${taille} : piece_cible : la croix fait au moins 44 px`, await croix.evaluate((e) => { const r = e.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }));
+      await capture9("piece");
+      await presser(croix);
+      cas(`${taille} : piece_retiree : le focus va ${doigt ? "au plus, sans le clavier" : "au champ"}`, (await tenu()).startsWith(doigt ? "ax-plus" : "ax-champ"), await tenu());
+
+      // « Pas de réponse » et « Pas envoyé » : une seule voix, le fil ou l'annonce.
+      await page9.evaluate(() => {
+        window.__voix = [];
+        const muet = (n) => { for (let e = n; e; e = e.parentElement) { const l = e.getAttribute("aria-live"); if (l) return l === "off"; if (["log", "status"].includes(e.getAttribute("role"))) return false; } return true; };
+        // Une ligne posée dans une bulle qui entre au même instant se lit avec elle : une seule voix.
+        new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (/Pas de réponse|Pas envoyé/.test(n.textContent) && !muet(m.target)
+          && !ms.some((x) => [...x.addedNodes].some((y) => y !== n && y.contains(m.target)))) window.__voix.push(m.target.className); }).observe(document.body, { subtree: true, childList: true });
+      });
+      conversationAlix.panne = true;
+      await champ.fill("Panne essai");
+      await champ.press("Enter");
+      await page9.locator(".ax-echec", { hasText: "Pas de réponse" }).waitFor({ timeout: 8000 });
+      await page9.waitForTimeout(200);
+      const voixPanne = await page9.evaluate(() => window.__voix.splice(0));
+      conversationAlix.panne = false;
+      await ctx9.setOffline(true);
+      await champ.fill("Sans réseau\nessai");
+      await champ.press("Enter");
+      await page9.locator(".ax-echec", { hasText: "Pas envoyé" }).waitFor({ timeout: 8000 });
+      await page9.waitForTimeout(200);
+      const voixHors = await page9.evaluate(() => window.__voix.splice(0));
+      cas(`${taille} : une_annonce : « Pas de réponse » et « Pas envoyé » dits une seule fois`, voixPanne.length === 1 && voixHors.length === 1, JSON.stringify([voixPanne, voixHors]));
+      await capture9("pas-envoye");
+      // « Réessayer » renvoie le message avec ses lignes ; le brouillon commencé entre-temps reste dans le champ.
+      await champ.fill("Autre\nbrouillon");
+      await page9.evaluate(() => Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false }));
+      const avantReprise = await reponses();
+      await ctx9.setOffline(false);
+      await page9.waitForTimeout(300);
+      await page9.evaluate(() => { delete navigator.onLine; });
+      await presser(page9.locator(".ax-msg.greg.ax-echoue button", { hasText: "Réessayer" }).last());
+      const repris = await finie(avantReprise);
+      cas(`${taille} : reessayer_lignes : « Réessayer » renvoie les deux lignes, le brouillon reste dans le champ`, repris && conversationAlix.recus.at(-1).texte === "Sans réseau\nessai"
+        && await champ.inputValue() === "Autre\nbrouillon" && await hauteur() > uneLigne, `${JSON.stringify(conversationAlix.recus.at(-1)?.texte)} ${JSON.stringify(await champ.inputValue())}`);
+      cas(`${taille} : l'envoi, le champ, le focus : sans erreur dans la console`, !erreurs9.length, erreurs9.join(" / "));
+    } finally {
+      R2.objets.delete(LISTE_PANNEAU);
+      gh.poser(CHEMIN_DONNEES, donneesAvant9);
+      Object.assign(traceAlix, { actif: false, fil: [], rappels: [] });
+      Object.assign(gestesAlix, { actif: false, fil: [] });
+      piecesAlix.envoi = null;
+      conversationAlix.panne = false;
+      delete env.GESTION_ALIX_CLE;
+      delete env.GESTION_ALIX_COMPTES;
+      await ctx9.setOffline(false).catch(() => {});
+      await ctx9.close();
+    }
   }
 } catch (e) {
   echecs.push("parcours interrompu : " + e.message.split("\n")[0]);

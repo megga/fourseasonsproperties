@@ -156,8 +156,8 @@ export const MODULES = {
  * n'appelle que sur le site qui a la gestion (GESTION_ACTIVE). scripts/nouveau-client.mjs ne pose sur un tel projet
  * que ces liaisons et ne demande que ces secrets, parmi ceux du socle et des modules allumés (relecture finale, B) :
  *   ANNONCES            le rendu depuis D1 (rendu/servir.mjs, _worker.js)
- *   PHOTOS              photos, vidéos et documents, les mots de passe rangés (acces.mjs, personnes.mjs, essais.mjs)
- *   COMPTEURS           les essais des accès nominatifs (compteurs.mjs, par personnes.mjs)
+ *   PHOTOS              photos, vidéos et documents, les mots de passe rangés (acces.mjs, personnes.mjs)
+ *   COMPTEURS           les essais de mot de passe (compteurs.mjs, par personnes.mjs et essais.mjs)
  *   ALIX                une demande d'information (/api/demande, demandes.mjs), sans le socle
  *   ASSETS              les fichiers du déploiement, fournis par Pages
  *   RENDU               le rendu depuis D1 (_worker.js) ; ANNONCES_SOURCE n'est lu que par gestion/serveur.mjs

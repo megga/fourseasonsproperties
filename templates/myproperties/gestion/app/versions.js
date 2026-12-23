@@ -6,10 +6,20 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
-    numero: "V2.20.1",
+    numero: "V2.20.2",
     date: "23 décembre 2026",
     changements: [
       ["Amélioration", "Dans le Portefeuille sur téléphone, chaque bien tient en trois lignes courtes : son titre, sa commune et son prix."],
+    ],
+  },
+  {
+    numero: "V2.20.1",
+    date: "23 décembre 2026",
+    changements: [
+      ["Fix", "Des mots de passe essayés en rafale sur un bien ou sur le cadenas passaient sous le plafond de dix essais. Chaque essai est compté avant d'être vérifié."],
+      ["Amélioration", "Dix mauvais mots de passe depuis une même adresse ferment pour un quart d'heure la connexion à la gestion et l'entrée d'un site."],
+      ["Amélioration", "Un visiteur envoie cinq demandes d'information par heure au plus."],
+      ["Amélioration", "Après cette mise à jour, un visiteur entré par un mot de passe le saisit une fois de plus."],
     ],
   },
   {

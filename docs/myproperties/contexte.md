@@ -352,24 +352,28 @@ renvoient rien.
       le mot de passe commun ouvre comme avant, sauf sur un site où Greg l'a
       coupé : celui-là reste fermé, et la page Accès de la gestion le dit en
       tête. Le changer plus tard ferme toutes les sessions et rend les accès
-      créés inutilisables : il faut les recréer.
-- [ ] **Lier la base D1 `fsp-compteurs` aux trois projets Pages sous
-      `COMPTEURS` (Julien, 17.12.2026 : une base à part, `<préfixe>-compteurs`).**
-      Les compteurs des accès nominatifs (§17) n'ont pas leur place dans R2,
+      créés inutilisables : il faut les recréer. Il scelle aussi les cookies
+      des mots de passe (`mp_acces`, `mp_porte`, `mp_offmarket_*`, `mp_bien_*`,
+      `sceau` de `_worker.js`, 23.12.2026) : le changer les ferme, chacun
+      ressaisit son mot de passe.
+- [x] **Lier la base D1 `fsp-acces-compteurs` aux trois projets Pages sous
+      `COMPTEURS` (Julien, 17.12.2026 : une base à part).** Liée sur les trois
+      projets, lu sur Cloudflare le 23.12.2026.
+      Les compteurs des accès nominatifs (§17) et des autres essais de mot de
+      passe (`gestion/essais.mjs`) n'ont pas leur place dans R2,
       qui n'accepte qu'une écriture par seconde sur un même objet. Une seule
       base, la même sur `myproperties-preview`, `fsp-marbella` et `fsp-dubai` :
       `node scripts/nouveau-client.mjs fourseasons --bascule` la crée, y
       applique ses tables (`TABLES` de `gestion/compteurs.mjs`) et la lie aux
       trois projets en Production (tâche 16, étape 1), puis redéployer. Les
-      tables se créent aussi seules à la première requête. Rien dans le dépôt ne montre qu'une liaison
-      D1 existe déjà sur ces projets. Sans elle, les compteurs restent en
+      tables se créent aussi seules à la première requête. Sans elle, les compteurs restent en
       mémoire, propres à chaque isolat du Worker : la porte reste ouverte au
       bon mot de passe, mais un essai à la chaîne réparti sur plusieurs isolats
       est moins bien compté, et les entrées de chacun retournent dans R2
       (`acces/personnes-connexions.json`), au mieux.
 - [ ] **Essayer `If-None-Match: *` de R2 sur un bucket de test, jamais sur
       `PHOTOS`.** La première écriture des objets des accès (et des fiches,
-      `coffre.mjs`, et des essais des biens, `essais.mjs`) compte sur
+      `coffre.mjs`) compte sur
       `onlyIf: new Headers({ "If-None-Match": "*" })` (« seulement s'il
       n'existe pas »), que les tests simulent sans l'avoir vu sur le vrai R2.
       Un essai court : `npx wrangler r2 bucket create fsp-essai-onlyif`, un
@@ -766,8 +770,8 @@ remettre d'un second clic, avec un mot de passe qu'il change dans la gestion.
   empreinte. Le changer ferme les sessions ouvertes. Sans mot de passe fixé,
   le cadenas ne s'ouvre pas.
 - **Les essais** : dix mauvais mots de passe en quinze minutes ferment le
-  cadenas pour cette adresse IP seulement (`acces/cadenas-essais.json`,
-  adresses hachées) ; cinquante, toutes adresses confondues, le ferment pour
+  cadenas pour cette adresse IP seulement (dans D1, `gestion/essais.mjs`,
+  comptés avant d'être vérifiés, adresses hachées) ; cinquante, toutes adresses confondues, le ferment pour
   tout le monde. Sur le .ch, l'adresse est `CF-Connecting-IP` ; les relais de
   Marbella et Dubaï joignent celle du visiteur dans `X-Cadenas-Visiteur`,
   signée avec `GESTION_ALIX_CLE`, que le .ch ne croit que si la signature
@@ -832,7 +836,7 @@ chaque connexion. Tout dans la gestion ou par Alix, sans redéployer.
   avec `ACCES_SECRET` seul.
 - **Les compteurs** (`gestion/compteurs.mjs`), hors de R2, qui n'accepte
   qu'une écriture par seconde sur un même objet : dans D1, par la liaison
-  `COMPTEURS` (la base `fsp-compteurs`, §6, pas encore liée), une ligne par compteur mise
+  `COMPTEURS` (la base `fsp-acces-compteurs`, §6), une ligne par compteur mise
   à jour en une requête. Les essais (hachés en HMAC), les échecs par
   identifiant, les avis de connexion et de la veille déjà partis, et les
   entrées de chacun (nombre, première et dernière, par site, les 50
@@ -898,7 +902,21 @@ chaque connexion. Tout dans la gestion ou par Alix, sans redéployer.
   au lieu du mot de passe à donner aux visiteurs, avec « Générer » à côté.
   Couper demande une confirmation.
 - Les biens hors marché et le verrou des fiches gardent leur propre mot de
-  passe et leur compteur (`gestion/essais.mjs`, écriture conditionnelle aussi).
+  passe et leur compteur (`gestion/essais.mjs`, dans D1).
+- **Les autres essais de mot de passe** (`gestion/essais.mjs`, 23.12.2026),
+  dans D1 eux aussi, comptés avant d'être vérifiés et rendus s'ils n'étaient
+  pas un échec, par quart d'heure : dix par adresse sur un bien (deux cents
+  pour tous), dix par adresse sur le mot de passe commun d'un site ou la porte
+  d'un site public, dix par adresse sur le cadenas (cinquante pour tous), dix
+  par adresse et cinq par compte et adresse sur la connexion à la gestion,
+  jamais par compte seul. Les demandes d'information : cinq par heure et par
+  adresse ; au-delà de cent avis par heure, elles restent rangées sans avis à
+  Greg. Si D1 ne répond pas, la porte des biens se ferme ; les autres comptent
+  en mémoire, par isolat.
+- **Les cookies des mots de passe** (`mp_acces`, `mp_porte`, `mp_offmarket_*`,
+  `mp_bien_*`) valent un HMAC de leur nom et de l'empreinte du mot de passe,
+  avec `ACCES_SECRET` : connaître un mot de passe ne suffit plus à fabriquer
+  le cookie sans passer par le compteur.
   Marbella et Dubaï ouverts au public ne demandent rien : les accès nominatifs
   servent quand Greg les ferme (§11, §12).
 - Tests : `tests/personnes.test.mjs` ; l'écran sur téléphone dans

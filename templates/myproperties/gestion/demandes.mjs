@@ -22,6 +22,7 @@
 // JSON (js/myproperties-site.js) ; sans JavaScript, le formulaire poste et la
 // réponse ramène le visiteur sur la page.
 
+import { avisDeDemandePermis, reserverEssai } from "./essais.mjs";
 import { socle, versSocle } from "./socle.mjs";
 import { CLIENT } from "../site.mjs";
 
@@ -61,13 +62,19 @@ export async function recevoirDemande(request, env, { admis, attendre = () => {}
     return repondre(request, 400, "Champs invalides.");
   }
   if (!env.PHOTOS) return repondre(request, 503, "Le stockage des demandes n'est pas relié.");
+  // Cinq demandes par heure et par adresse (gestion/essais.mjs, relecture de sécurité du 23.12.2026) : chacune écrit
+  // dans R2 et part à Greg sur WhatsApp, et rien ne les bornait.
+  if (!(await reserverEssai(request, env, "demande"))) return repondre(request, 429, "Trop de demandes. Réessayez plus tard.");
 
   const recue = new Date().toISOString();
   const hasard = Array.from(crypto.getRandomValues(new Uint8Array(4)), (o) => o.toString(16).padStart(2, "0")).join("");
   const cle = `demandes/${recue.slice(0, 10)}/${recue.replace(/[:.]/g, "-")}-${hasard}.json`;
   await env.PHOTOS.put(cle, new TextEncoder().encode(JSON.stringify({ ...demande, recue })),
     { httpMetadata: { contentType: "application/json" } });
-  if (socle(env) || (env.ALIX && String(env.GESTION_ALIX_CLE || "").length >= 32)) attendre(transmettre(env, { ...demande, recue, cle }));
+  // Au-delà de cent avis par heure, la demande reste rangée (et lisible dans la gestion), sans avis à Greg.
+  if ((socle(env) || (env.ALIX && String(env.GESTION_ALIX_CLE || "").length >= 32)) && await avisDeDemandePermis(env)) {
+    attendre(transmettre(env, { ...demande, recue, cle }));
+  }
   return repondre(request, 201, null, demande.chemin);
 }
 

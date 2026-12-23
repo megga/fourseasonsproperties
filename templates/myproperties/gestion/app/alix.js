@@ -179,7 +179,7 @@
     panneau.innerHTML = `<div class="ax-pan-in"><div class="ax-pan-tete"><button type="button" class="ax-loupe" id="ax-loupe" aria-label="${T.rechercher}" title="${T.rechercher}" aria-expanded="false">${IC.loupe}</button></div>
 <div class="ax-taches" role="region" aria-label="${T.aTraiter}" hidden></div>
 <div class="ax-fil"><div class="ax-fil-in" role="log" aria-live="polite" aria-label="${T.fil}"></div></div>
-<div class="ax-saisie"><div class="ax-jointes" hidden></div><div class="ax-ligne"><div class="ax-menu-plus" id="ax-menu-plus" role="menu" aria-label="${T.plus}" hidden><button type="button" role="menuitem" data-ax-prendre="photo">${IC.photo}<span>${T.prendrePhoto}</span></button><button type="button" role="menuitem" data-ax-prendre="document">${IC.document}<span>${T.joindre}</span></button></div><button type="button" class="ax-rond ax-plus" id="ax-plus" aria-label="${T.plus}" title="${T.plus}" aria-haspopup="menu" aria-controls="ax-menu-plus" aria-expanded="false">${IC.plus}</button><label class="ax-cache" for="ax-champ">${T.etiquette}</label><input id="ax-champ" class="ax-champ" type="text" placeholder="${T.ecrire}" autocomplete="off" enterkeyhint="send" maxlength="4000">${dictee ? '<span class="ax-dictee"></span>' : ""}<button type="button" class="ax-envoyer" aria-label="${T.envoyer}" title="${T.envoyer}" disabled>${IC.envoyer}</button></div><p class="ax-depot-err" role="alert" hidden></p><input type="file" class="ax-fichier" data-ax-fichier="photo" accept="image/*" capture="environment" hidden tabindex="-1"><input type="file" class="ax-fichier" data-ax-fichier="document" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden tabindex="-1"></div></div>`;
+<div class="ax-saisie"><div class="ax-jointes" hidden></div><div class="ax-ligne"><div class="ax-menu-plus" id="ax-menu-plus" role="menu" aria-label="${T.plus}" hidden><button type="button" role="menuitem" data-ax-prendre="photo">${IC.photo}<span>${T.prendrePhoto}</span></button><button type="button" role="menuitem" data-ax-prendre="document">${IC.document}<span>${T.joindre}</span></button></div><button type="button" class="ax-rond ax-plus" id="ax-plus" aria-label="${T.plus}" title="${T.plus}" aria-haspopup="menu" aria-controls="ax-menu-plus" aria-expanded="false">${IC.plus}</button><label class="ax-cache" for="ax-champ">${T.etiquette}</label><textarea id="ax-champ" class="ax-champ" rows="1" placeholder="${T.ecrire}" autocomplete="off" enterkeyhint="send" maxlength="4000"></textarea>${dictee ? '<span class="ax-dictee"></span>' : ""}<button type="button" class="ax-envoyer" aria-label="${T.envoyer}" title="${T.envoyer}" disabled>${IC.envoyer}</button></div><p class="ax-depot-err" role="alert" hidden></p><input type="file" class="ax-fichier" data-ax-fichier="photo" accept="image/*" capture="environment" hidden tabindex="-1"><input type="file" class="ax-fichier" data-ax-fichier="document" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden tabindex="-1"></div></div>`;
     app.insertBefore(bouton, bas && bas.parentNode === app ? bas : null);
     app.insertBefore(annonce, bas && bas.parentNode === app ? bas : null);
     app.insertBefore(panneau, bas && bas.parentNode === app ? bas : null);
@@ -191,12 +191,21 @@
     document.body.classList.add("ax-actif");
 
     bouton.addEventListener("click", () => basculer());
-    panneau.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !e.defaultPrevented && E.ouvert) { e.preventDefault(); fermer(true); }
-    });
+    brancherEchap();
     D.champ.addEventListener("input", majEnvoi);
+    // Entrée envoie ; Maj+Entrée va à la ligne, sauf au doigt, où le clavier pose Maj de lui-même en début de phrase.
+    // Entrée qui valide une composition n'envoie rien (Safari la donne sans isComposing, touche 229) ; tenue, une fois.
     D.champ.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); envoyer(); }
+      if (e.key !== "Enter" || e.isComposing || e.keyCode === 229 || (e.shiftKey && !AU_DOIGT.matches)) return;
+      e.preventDefault();
+      if (!e.repeat) envoyer();
+    });
+    // Au doigt, hors iPhone et iPad, des claviers ne nomment pas Entrée dans keydown, ou la donnent pendant un mot encore
+    // souligné : le saut de ligne demandé envoie. La validation d'une composition n'en demande jamais.
+    D.champ.addEventListener("beforeinput", (e) => {
+      if (IOS || !AU_DOIGT.matches || (e.inputType !== "insertLineBreak" && e.inputType !== "insertParagraph")) return;
+      e.preventDefault();
+      envoyer();
     });
     D.envoyer.addEventListener("click", () => (E.attente ? arreter() : envoyer()));
     D.log.addEventListener("click", clicGeste);
@@ -211,14 +220,14 @@
     brancherPieces();
     // Le Suivi de la fiche d'un bien : #vue est réécrit à chaque rendre() (app/menus.js), sans événement ni crochet.
     const vue = document.getElementById("vue");
-    if (vue) { new MutationObserver(suivreFiche).observe(vue, { childList: true }); suivreFiche(); }
+    if (vue) { new MutationObserver(() => { suivreFiche(); suivreTitre(); }).observe(vue, { childList: true }); suivreFiche(); }
     // Notes réécrit sa liste sans réécrire #vue : « Ajoutées par Alix » suit tout le sous-arbre, seulement dans Notes.
     if (vue) new MutationObserver(() => { if (S.vue === "notes") regrouperNotes(); }).observe(vue, { childList: true, subtree: true });
     D.fil.addEventListener("scroll", () => { if (resteEnHaut() < 120) chargerAncien(); }, { passive: true });
     // Sur iPhone, un toucher dans la barre du bas rabat le panneau (puis l'onglet fait son travail).
     if (bas) bas.addEventListener("click", () => { if (E.ouvert && TELEPHONE.matches) fermer(false); }, true);
     TELEPHONE.addEventListener("change", () => { poserInerte(); mesurerBas(); });
-    window.addEventListener("resize", mesurerBas, { passive: true });
+    window.addEventListener("resize", () => { mesurerBas(); mesurerEnvoi(); ajusterChamp(); }, { passive: true });
     if (dictee) brancherDictee();
     reprendreGardes();
     majEnvoi();
@@ -238,6 +247,7 @@
     if (E.ouvert) return;
     E.ouvert = true;
     E.nonLu = false;
+    titreSuivi = 0;
     clearTimeout(tSerre);
     planifierRelecture();
     mesurerBas();
@@ -249,12 +259,15 @@
     lireTaches();
     // Le curseur va dans le champ une fois le panneau posé ; sur iPhone, le clavier ne s'ouvre pas de lui-même.
     clearTimeout(tFocus);
-    if (!TELEPHONE.matches) tFocus = setTimeout(() => { if (E.ouvert && !D.panneau.contains(document.activeElement)) D.champ.focus({ preventScroll: true }); }, CALME_AX.matches ? 0 : 340);
+    ajusterChamp();
+    // Seulement si la personne n'a rien pris d'autre entre-temps.
+    const tenu = document.activeElement;
+    if (!TELEPHONE.matches) tFocus = setTimeout(() => { if (E.ouvert && (rienTenu() || document.activeElement === tenu) && !D.panneau.contains(document.activeElement)) D.champ.focus({ preventScroll: true }); }, CALME_AX.matches ? 0 : 340);
   }
-  // rendre : le focus était dans le panneau (Échap, le bouton) ; il revient sur le bouton d'Alix.
+  // rendre : le focus était dans le panneau (Échap, le bouton), ou nulle part ; il revient sur le bouton d'Alix.
   function fermer(rendre) {
     if (!E.ouvert) return;
-    if (rendre && D.panneau.contains(document.activeElement)) D.bouton.focus({ preventScroll: true });
+    if (rendre && (rienTenu() || D.panneau.contains(document.activeElement))) D.bouton.focus({ preventScroll: true });
     // La recherche se ferme avec le panneau : rouvert, le fil revient entier.
     fermerRecherche(false);
     E.ouvert = false;
@@ -268,6 +281,57 @@
     poserInerte();
     // La gestion garde sa forme resserrée le temps que le panneau se rabatte.
     tSerre = setTimeout(() => { if (!E.ouvert) document.body.classList.remove("ax-serre"); }, CALME_AX.matches ? 0 : 280);
+  }
+  // Échap ferme le panneau depuis lui, depuis son bouton, et depuis la page après un clic dans le panneau (dans une bulle,
+  // le focus revient à la page). Une fenêtre de la gestion ouverte garde Échap pour elle : son état se lit en capture,
+  // avant qu'elle ne se ferme (app/evenements.js). Celles du plan inerte (iPhone) sont derrière le panneau.
+  let clicDedans = false;
+  function brancherEchap() {
+    let fenetre = false;
+    const visible = (el) => el.getClientRects().length > 0;
+    document.addEventListener("pointerdown", (e) => {
+      clicDedans = D.panneau.contains(e.target) || D.bouton.contains(e.target);
+      // Safari entoure de bleu ce qu'un script focalise après un toucher : l'anneau attend une touche de clavier.
+      document.body.classList.toggle("ax-toucher", e.pointerType === "touch");
+    }, true);
+    document.addEventListener("keydown", (e) => {
+      document.body.classList.remove("ax-toucher");
+      if (e.key === "Escape") fenetre = [...document.querySelectorAll("#voile, [role=dialog]")].some((x) => !D.panneau.contains(x) && !x.closest("[inert]") && visible(x));
+    }, true);
+    const echap = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || !E.ouvert || fenetre) return;
+      const a = document.activeElement;
+      if (!D.panneau.contains(a) && a !== D.bouton && !(rienTenu() && clicDedans)) return;
+      e.preventDefault();
+      fermer(true);
+    };
+    D.panneau.addEventListener("keydown", echap);
+    document.addEventListener("keydown", echap);
+  }
+
+  // ─── Le focus ────────────────────────────────────────────────────
+  // Rien n'est tenu : le focus est sur la page, ou sur un élément parti ou éteint. Le curseur ne se déplace qu'alors.
+  function rienTenu() {
+    const a = document.activeElement;
+    return !a || a === document.body || a === document.documentElement || !a.isConnected || !!a.disabled;
+  }
+  // Un élément qui ne se focalise pas de lui-même (le fil, un titre) : le tabindex ne reste que le temps du focus, sans
+  // quoi un clic dans le fil le prendrait.
+  function poserFocus(el) {
+    if (!el) return;
+    if (el.tabIndex < 0 && !el.hasAttribute("tabindex")) {
+      el.tabIndex = -1;
+      el.addEventListener("blur", () => el.removeAttribute("tabindex"), { once: true });
+    }
+    el.focus({ preventScroll: true });
+  }
+  // Sur iPhone, une carte ou une ligne rabat le panneau et ouvre un écran : le focus va à son titre, et le suit tant que
+  // l'écran se réécrit (la fiche se redessine une fois ses recherches lues).
+  let titreSuivi = 0;
+  function viserTitre() { titreSuivi = Date.now(); suivreTitre(); }
+  function suivreTitre() {
+    if (!titreSuivi || E.ouvert || Date.now() - titreSuivi > 4000) return;
+    if (rienTenu() || document.activeElement === D.bouton || D.panneau.contains(document.activeElement)) poserFocus(document.querySelector("#vue h1") || D.bouton);
   }
   // Sur iPhone, la gestion sous le panneau ne se lit ni ne se focalise ; la barre du bas reste là pour le rabattre.
   function poserInerte() { if (D.plan) D.plan.inert = E.ouvert && TELEPHONE.matches; }
@@ -449,8 +513,11 @@
       s.prix = it.prix;
     });
     else {
+      const tenue = enfants.findIndex((c) => c.contains(document.activeElement));
       zone.innerHTML = items.map((it) => it.html).join("");
       [...zone.children].forEach((c, i) => SIG.set(c, { cle: items[i].cle, fixe: items[i].fixe, prix: items[i].prix }));
+      // La carte tenue garde le focus quand elle se redessine.
+      if (tenue >= 0 && zone.children[tenue]) zone.children[tenue].focus({ preventScroll: true });
     }
     const avait = gestes.contains(document.activeElement);
     // Plusieurs actions annulées dans un même message : « Annulé » une seule fois.
@@ -466,7 +533,7 @@
     if (SIG.get(gestes) !== html) { gestes.innerHTML = html; SIG.set(gestes, html); }
     // Pendant l'envoi, « Annuler » se désactive sur place.
     for (const b of gestes.querySelectorAll("[data-ax-annuler]")) b.disabled = E.envoi.has(b.dataset.axAnnuler);
-    if (avait && !gestes.contains(document.activeElement)) rendreFocus();
+    if (avait && !gestes.contains(document.activeElement)) rendreFocus(true);
   }
   // Une annulation, une réponse nouvelle : chaque message du fil se redessine (« dernière action » se juge sur tout le fil).
   function majGestes() {
@@ -483,8 +550,14 @@
     E.envoi.add(id);
     E.echecs.delete(id);
     majGestes();
-    // Le bouton se désactive puis part : le curseur va au champ d'écriture.
-    if (!AU_DOIGT.matches) D.champ.focus({ preventScroll: true });
+    // Le bouton se désactive puis part : le curseur va au champ d'écriture ; au doigt, à la carte du bien, sans clavier.
+    const m = E.messages.find((x) => (x.actions || []).includes(a));
+    const placer = () => {
+      if (!E.ouvert || !rienTenu()) return;
+      if (!AU_DOIGT.matches) rendreFocus();
+      else poserFocus((m && m.el && m.el.querySelector(`[data-ax-bien="${CSS.escape(a.bien)}"]`)) || D.log);
+    };
+    placer();
     API.annulerAlix(id).then((r) => {
       const n = (r && r.action) || {};
       Object.assign(a, { annulee: n.annulee ?? Date.now(), annulable: false });
@@ -504,7 +577,7 @@
       // Refusée : le bien a changé ailleurs ; la gestion le relit, la carte montre son prix courant.
       if (e && e.statut === 409) { E.refus.set(id, (e.reponse && e.reponse.erreur) || e.message || T.sansReponse); annoncer(E.refus.get(id)); relireBiens(new Set([a.bien])); }
       else { E.echecs.add(id); annoncer(T.sansReponse); }
-    }).finally(() => { E.envoi.delete(id); majGestes(); });
+    }).finally(() => { E.envoi.delete(id); majGestes(); placer(); });
   }
   // Après un geste d'Alix ou une annulation : la fiche du bien et le Suivi se relisent.
   function apresGeste(biens) {
@@ -547,12 +620,14 @@
       // Sur iPhone, le panneau se rabat pour montrer la fiche ; ailleurs, elle s'ouvre à côté, panneau ouvert (maquette).
       if (TELEPHONE.matches) fermer(false);
       A.ouvrir(slug);
+      if (!E.ouvert) viserTitre();
       return;
     }
     const client = e.target.closest("[data-ax-client]");
     if (client && clientOuvrable(client.dataset.axClient)) {
       if (TELEPHONE.matches) fermer(false);
       A["voir-recherche"](client.dataset.axClient);
+      if (!E.ouvert) viserTitre();
     }
   }
 
@@ -620,6 +695,7 @@
     S.lieu = lieu(b) === b.commune ? b.commune : "";
     rendre();
     remonter();
+    if (!E.ouvert) viserTitre();
   }
   // Les puces de la session reviennent sous la bulle de Greg qui précède leur réponse, à chaque lecture du fil.
   function rattacherPuces(liste) {
@@ -799,6 +875,9 @@
   }
   // Le fil entier, tel que l'historique le rend, avec les messages qu'il ne connaît pas.
   function poserFil(r) {
+    // Ce que la personne tient dans le fil (une carte, « Annuler ») revient au même endroit du même message, redessiné.
+    const a = document.activeElement, tenu = a !== D.log && D.log.contains(a) ? messageDe(a) : null;
+    const boutonsDe = (m) => [...m.el.querySelectorAll("button, a")], rang = tenu ? boutonsDe(tenu).indexOf(a) : -1;
     const historique = rattacherPuces(rattacherDepots(Array.isArray(r.messages) ? r.messages.map(lu) : []));
     const sans = sansReponseGardes(historique), restent = messagesEnAttente();
     E.messages = rangerParHeure(historique, sans).concat(restent);
@@ -809,6 +888,11 @@
     remarquerEnAttente(restent);
     auBas();
     remplir();
+    if (!tenu) return;
+    const m = E.messages.find((x) => x.el && (x === tenu || (cleId(x.id) && cleId(x.id) === cleId(tenu.id))));
+    const c = m && boutonsDe(m)[rang];
+    if (c) c.focus({ preventScroll: true });
+    else rendreFocus(true);
   }
   // ─── Rien ne se perd à la relecture ──────────────────────────────
   // Un message « Pas de réponse » (m.echec) n'est peut-être jamais arrivé : il reste au fil, à son heure, tant que
@@ -1147,6 +1231,7 @@
     D.q = D.qStatut = null;
     majLoupe(false);
     D.panneau.classList.remove("ax-en-cherche");
+    mesurerEnvoi();
     filtrerFil();
     if (E.ouvert) remplir();
     // Le fil revient entier sans être relu par le lecteur d'écran : il ne s'annonce de nouveau qu'ensuite.
@@ -1225,7 +1310,7 @@
   // le nombre change). Une ligne touchée s'ouvre sur place avec ses gestes ; la réponse d'un geste remplace les lignes,
   // le focus passe à la ligne suivante (ou au champ), et la phrase d'Alix arrive dans le fil quand `trace` est vrai.
   // Échap ferme d'abord une ligne ouverte ; sans ligne ouverte, il ferme le panneau comme avant.
-  const B = { lignes: [], total: 0, replie: false, plus: false, ouverte: "", etape: {}, nom: "", nomErreur: "", envoi: "", erreur: {}, demande: 0 };
+  const B = { lignes: [], total: 0, replie: false, plus: false, ouverte: "", etape: {}, nom: "", nomErreur: "", envoi: "", erreur: {}, demande: 0, pose: 0, coup: null };
   const VISIBLES = 3;
   // Un numéro en chiffres internationaux, comme la route (00 et un 0 national suisse ramenés à l'indicatif).
   function chiffresDe(numero) {
@@ -1249,11 +1334,15 @@
       case "visiteur": { const n = Math.max(1, Number(l.messages) || 0); return { ic: IC.msg, nom: numeroVu(p.telephone) || qui, quoi: T.sansNom + nombreDe(n, "message", "messages").replace("\u00a0", " "), ouvrable: true }; }
       case "match": return { ic: IC.lien, nom: nombreDe(Number(l.nombre) || 0, "bien", "biens").replace("\u00a0", " ") + T.aRapprocher, quoi: T.match, va: true };
       case "brouillon": return { ic: IC.doc, nom: (l.bien && l.bien.titre) || "", quoi: T.brouillon, ouvrable: true };
-      case "rappel": return { ic: IC.msg, nom: majuscule(String(l.texte || "")), quoi: T.rappel, coche: true };
-      // Lot 4 : l'envoi préparé par Alix, ses gestes toujours visibles (planche Alix-envoi) ; le document dessous s'il y en a un.
+      // Un rappel et un envoi préparé se lisent en entier (`long`) : Greg décide sur ce qui est écrit là.
+      case "rappel": return { ic: IC.msg, nom: majuscule(String(l.texte || "")), quoi: T.rappel, coche: true, long: true };
+      // Lot 4 : l'envoi préparé par Alix, ses gestes toujours visibles (planche Alix-envoi) ; le numéro dessous, sauf
+      // s'il tient déjà lieu de nom ; puis le document, à défaut le titre (« Référence X » à un partenaire) que le
+      // message ne dit pas déjà.
       // Avec le mot de passe du bien : « <titre>, avec le mot de passe » ; sans titre, jamais « avec le mot de passe » seul.
       case "envoi": return { ic: IC.doc, nom: String(l.question || "").replace(/ \?$/, "\u00a0?"),
-        quoi: l.motDePasse === true && l.titre ? l.titre + ", " + T.avecMotDePasse : l.document || "", ouverte: true };
+        quoi: l.motDePasse === true && l.titre ? l.titre + ", " + T.avecMotDePasse : l.document || (l.titre && !String(l.texte || "").toLowerCase().includes(l.titre.toLowerCase()) ? l.titre : ""), ouverte: true, long: true,
+        numero: p.telephone && (chiffresDe(p.nom) || p.nom) !== (chiffresDe(p.telephone) || p.telephone) ? numeroVu(p.telephone) : "" };
       // Lot 5 : « Dans les notes ? », le texte repris dessous, Oui et Non toujours à droite (maquette, avecOuiNon).
       case "note": return { ic: IC.question, nom: String(l.question || "").replace(/ \?$/, "\u00a0?"), quoi: String(l.texte || ""), ouiNon: true };
       default: return null;
@@ -1262,6 +1351,9 @@
 
   function brancherTaches() {
     D.taches.addEventListener("click", clicTache);
+    D.taches.addEventListener("scroll", marquerSuite, { passive: true, capture: true });
+    // Une touche tenue ne vaut qu'un geste : la répétition d'Entrée presserait la ligne suivante.
+    D.taches.addEventListener("keydown", (e) => { if (e.repeat && (e.key === "Enter" || e.key === " ") && e.target.closest("button, a")) e.preventDefault(); });
     D.taches.addEventListener("submit", (e) => { e.preventDefault(); const f = e.target.closest("[data-ax-nom]"); if (f) enregistrerNom(f.dataset.axNom); });
     D.taches.addEventListener("input", (e) => {
       if (!e.target.matches(".ax-tache-input")) return;
@@ -1297,8 +1389,10 @@
   }
 
   const att = (t) => esc(String(t ?? ""));
+  // Pendant l'envoi d'un geste, les boutons s'éteignent sans `disabled` : celui qui a le focus le garde (clicTache).
+  const eteint = () => (B.envoi ? ' aria-disabled="true"' : "");
   function gesteBouton(texte, aria, attrs, plein) {
-    return `<button type="button" class="btn${plein ? "" : " btn-blanc"}" aria-label="${att(aria)}" ${attrs}${B.envoi ? " disabled" : ""}>${texte}</button>`;
+    return `<button type="button" class="btn${plein ? "" : " btn-blanc"}" aria-label="${att(aria)}" ${attrs}${eteint()}>${texte}</button>`;
   }
   function gesteLien(texte, aria, href, attrs, plein, dehors) {
     return `<a class="btn${plein ? "" : " btn-blanc"}" href="${att(href)}" aria-label="${att(aria)}" ${attrs}${dehors ? ' target="_blank" rel="noopener"' : ""}>${texte}</a>`;
@@ -1322,7 +1416,7 @@
       else corps = gestes(gesteLien(T.appeler, T.appeler + " " + qui, "tel:+" + tel, `data-ax-etape="q" data-ax-id="${id}"`, true));
     } else if (l.genre === "visiteur") {
       if (et === "nom") {
-        corps = `<form class="ax-tache-nomf" data-ax-nom="${id}" novalidate><input class="ax-tache-input" type="text" value="${att(B.nom)}" placeholder="${T.nom}" aria-label="${T.nomVisiteur}" autocomplete="off" maxlength="120"${B.nomErreur ? ' aria-invalid="true" aria-describedby="ax-nom-err"' : ""}${B.envoi ? " disabled" : ""}><button type="submit" class="btn"${B.envoi ? " disabled" : ""}>${T.enregistrer}</button></form>`
+        corps = `<form class="ax-tache-nomf" data-ax-nom="${id}" novalidate><input class="ax-tache-input" type="text" value="${att(B.nom)}" placeholder="${T.nom}" aria-label="${T.nomVisiteur}" autocomplete="off" maxlength="120"${B.nomErreur ? ' aria-invalid="true" aria-describedby="ax-nom-err"' : ""}${B.envoi ? " readonly" : ""}><button type="submit" class="btn"${eteint()}>${T.enregistrer}</button></form>`
           + (B.nomErreur ? `<p class="ax-tache-err" id="ax-nom-err" role="alert">${esc(B.nomErreur)}</p>` : "");
         return `<div class="ax-tache-zone">${corps}</div>`;
       }
@@ -1331,7 +1425,9 @@
     } else if (l.genre === "envoi") {
       // Le nom, à défaut le numéro ; « la fiche » s'il y a un document, sinon « le message ».
       const dest = (l.personne && (l.personne.nom || numeroVu(l.personne.telephone))) || "";
-      corps = gestes(gesteBouton(T.envoyer, (l.document ? T.envoyerFicheA : T.envoyerMessageA) + dest, `data-ax-geste="envoyer" data-ax-id="${id}"`, true)
+      // Le message exact, au-dessus de ses gestes ; long, il défile dans sa zone, qui prend le focus pour le clavier.
+      const texte = typeof l.texte === "string" && l.texte.trim() ? `<div class="ax-tache-texte" data-ax-texte="${id}" tabindex="0" role="group" aria-label="${majuscule(T.message)}">${esc(l.texte)}</div>` : "";
+      corps = texte + gestes(gesteBouton(T.envoyer, (l.document ? T.envoyerFicheA : T.envoyerMessageA) + dest, `data-ax-geste="envoyer" data-ax-id="${id}"`, true)
         + gesteBouton(T.annuler, T.annulerEnvoiA + dest, `data-ax-geste="annuler" data-ax-id="${id}"`, false));
     } else if (l.genre === "brouillon") {
       corps = gestes(gesteBouton(T.fichePdf, T.fichePdf + " " + qui, `data-ax-va="fiche" data-ax-id="${id}"`, false)
@@ -1342,31 +1438,36 @@
   function ligneHtml(l) {
     const v = vueLigne(l), id = att(l.id), ouverte = B.ouverte === l.id;
     const marque = `<span class="ax-tache-ini" aria-hidden="true">${v.ic || esc(v.ini || "")}</span>`;
-    const tx = `<span class="ax-tache-tx"><span class="ax-tache-nom">${esc(v.nom)}</span><span class="ax-tache-quoi">${esc(v.quoi)}</span></span>`;
-    const aria = att(v.quoi ? v.nom + ", " + (v.ouiNon ? v.quoi : minuscule(v.quoi)) : v.nom);
+    const tx = `<span class="ax-tache-tx"><span class="ax-tache-nom">${esc(v.nom)}</span>${v.numero ? `<span class="ax-tache-num">${esc(v.numero)}</span>` : ""}<span class="ax-tache-quoi">${esc(v.quoi)}</span></span>`;
+    const aria = att([v.nom, v.numero, v.quoi && (v.ouiNon || v.ouverte ? v.quoi : minuscule(v.quoi))].filter(Boolean).join(", "));
+    const long = v.long ? " ax-tache-long" : "";
     if (v.ouiNon) {
       const err = B.erreur[l.id] ? `<p class="ax-tache-err">${esc(B.erreur[l.id])}</p>` : "";
       return `<div class="ax-tache ax-tache-note" data-ax-tache="${id}"><div class="ax-tache-r"><div class="ax-tache-l" data-ax-ligne="${id}" tabindex="-1" role="group" aria-label="${aria}">${marque}${tx}</div><span class="ax-oui-non">${
         gesteBouton(T.oui, T.ouiNotes, `data-ax-geste="oui" data-ax-id="${id}"`, false)}${gesteBouton(T.non, T.nonNotes, `data-ax-geste="non" data-ax-id="${id}"`, false)}</span></div>${err}</div>`;
     }
-    if (v.ouverte) return `<div class="ax-tache ax-tache-ouverte" data-ax-tache="${id}"><div class="ax-tache-r"><div class="ax-tache-l" data-ax-ligne="${id}" tabindex="-1" role="group" aria-label="${aria}">${marque}${tx}</div></div>${zoneDe(l, v)}</div>`;
+    if (v.ouverte) return `<div class="ax-tache ax-tache-ouverte${long}" data-ax-tache="${id}"><div class="ax-tache-r"><div class="ax-tache-l" data-ax-ligne="${id}" tabindex="-1" role="group" aria-label="${aria}">${marque}${tx}</div></div>${zoneDe(l, v)}</div>`;
     const tete = v.coche
-      ? `<div class="ax-tache-l" aria-label="${aria}" role="group">${marque}${tx}</div><button type="button" class="ax-tache-ok" data-ax-geste="fait" data-ax-id="${id}" data-ax-ligne="${id}" aria-label="${att(T.faitDe + v.nom)}" title="${T.fait}"${B.envoi ? " disabled" : ""}>${IC.coche}</button>`
+      // Le focus revient à la ligne, jamais à « Fait » : Entrée terminerait le rappel suivant.
+      ? `<div class="ax-tache-l" data-ax-ligne="${id}" tabindex="-1" aria-label="${aria}" role="group">${marque}${tx}</div><button type="button" class="ax-tache-ok" data-ax-geste="fait" data-ax-id="${id}" aria-label="${att(T.faitDe + v.nom)}" title="${T.fait}"${eteint()}>${IC.coche}</button>`
       : `<button type="button" class="ax-tache-l" data-ax-ligne="${id}" aria-label="${aria}"${v.ouvrable ? ` aria-expanded="${ouverte}"` : ""}>${marque}${tx}</button>`;
-    return `<div class="ax-tache" data-ax-tache="${id}"><div class="ax-tache-r">${tete}</div>${ouverte && v.ouvrable ? zoneDe(l, v) : ""}</div>`;
+    return `<div class="ax-tache${long}" data-ax-tache="${id}"><div class="ax-tache-r">${tete}</div>${ouverte && v.ouvrable ? zoneDe(l, v) : ""}</div>`;
   }
   // Redessiné en entier (le bandeau n'est pas une zone vivante) ; le focus et la saisie du nom reviennent à leur place.
   function dessinerTaches() {
     if (!D.taches) return;
     const a = document.activeElement, dedans = D.taches.contains(a);
-    const cle = dedans ? (a.matches(".ax-tache-input") ? ".ax-tache-input" : a.dataset.axLigne ? `[data-ax-ligne="${CSS.escape(a.dataset.axLigne)}"]`
+    const cle = dedans ? (a.matches(".ax-tache-input") ? ".ax-tache-input" : a.dataset.axTexte ? `[data-ax-texte="${CSS.escape(a.dataset.axTexte)}"]` : a.dataset.axLigne ? `[data-ax-ligne="${CSS.escape(a.dataset.axLigne)}"]`
       : a.dataset.axGeste || a.dataset.axEtape || a.dataset.axVa ? `[data-ax-id="${CSS.escape(a.dataset.axId || "")}"][data-ax-${a.dataset.axGeste ? "geste" : a.dataset.axEtape ? "etape" : "va"}="${CSS.escape(a.dataset.axGeste || a.dataset.axEtape || a.dataset.axVa)}"]`
         : a.classList.contains("ax-taches-t") ? ".ax-taches-t" : a.classList.contains("ax-taches-plus") ? ".ax-taches-plus" : "") : "";
     const curseur = dedans && a.matches(".ax-tache-input") ? [a.selectionStart, a.selectionEnd] : null;
+    // La liste et le message d'un envoi restent où ils défilaient ; un autre envoi se lit depuis son début.
+    const texte = D.taches.querySelector(".ax-tache-texte");
+    const hauts = [".ax-taches-l", ...(texte ? [`[data-ax-texte="${CSS.escape(texte.dataset.axTexte)}"]`] : [])].map((s) => [s, (D.taches.querySelector(s) || {}).scrollTop || 0]);
     if (!B.lignes.length) {
       D.taches.hidden = true;
       D.taches.innerHTML = "";
-      if (dedans) rendreFocus();
+      if (dedans) rendreFocus(true);
       return;
     }
     D.taches.hidden = false;
@@ -1375,19 +1476,49 @@
     const titre = `<button type="button" class="ax-taches-t" aria-expanded="${!B.replie}">${IC.plier}<span>${T.aTraiter}</span><sup class="ax-num-plus">${B.total}</sup></button>`;
     const plus = B.lignes.length > VISIBLES ? `<button type="button" class="ax-taches-plus" aria-expanded="${B.plus}">${B.plus ? T.voirMoins : T.voirLes + B.lignes.length}</button>` : "";
     D.taches.innerHTML = titre + (B.replie ? "" : `<div class="ax-taches-l">${vues.map(ligneHtml).join("")}</div>${plus}`);
+    mesurerEnvoi();
+    for (const [s, y] of hauts) { const z = y && D.taches.querySelector(s); if (z) z.scrollTop = y; }
     if (cle) {
       const c = D.taches.querySelector(cle);
       if (c && !c.disabled) { c.focus({ preventScroll: true }); if (curseur && c.setSelectionRange) c.setSelectionRange(...curseur); }
     }
   }
+  // La hauteur d'un envoi préparé, du nom aux gestes, quand rien ne le serre : la liste s'ouvre jusque-là, sans compter les
+  // lignes d'après.
+  function mesurerEnvoi() {
+    const z = D.taches.querySelector(".ax-tache-texte");
+    if (!z) return;
+    const cs = getComputedStyle(z), entier = Math.min(z.scrollHeight, parseFloat(cs.maxHeight) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom));
+    D.taches.style.setProperty("--ax-envoi", Math.ceil(z.closest(".ax-tache").offsetHeight - z.offsetHeight + entier) + "px");
+    tailleTexte.disconnect();
+    tailleTexte.observe(z);
+  }
+  // Tant qu'il reste du message dessous, son bas se fond ; sa zone change de taille avec la fenêtre et le champ.
+  const tailleTexte = new ResizeObserver(marquerSuite);
+  function marquerSuite() {
+    const z = D.taches.querySelector(".ax-tache-texte");
+    if (z) z.closest(".ax-tache").classList.toggle("ax-suite", z.scrollHeight - z.clientHeight - z.scrollTop > 1);
+  }
   function focaliser(sel) {
     const c = sel && D.taches.querySelector(sel);
     if (c && !c.disabled) c.focus({ preventScroll: true });
+    // La ligne visée se montre dans la liste, qui défile.
+    const li = c && c.closest(".ax-tache"), z = li && li.parentNode;
+    if (z && z.scrollHeight > z.clientHeight) {
+      const a = li.getBoundingClientRect(), b = z.getBoundingClientRect();
+      if (a.top < b.top) z.scrollTop -= b.top - a.top + 4;
+      else if (a.bottom > b.bottom) z.scrollTop += Math.min(a.bottom - b.bottom + 4, a.top - b.top);
+    }
   }
 
   function clicTache(e) {
     const t = e.target.closest("button, a");
     if (!t || !D.taches.contains(t) || t.disabled) return;
+    // Un geste par action : rien pendant un envoi, ni au second coup d'un double clic ou d'un double toucher (au même
+    // point), quand la ligne d'après vient d'y prendre la place. Au clavier (detail à 0), chaque pression compte.
+    const c = B.coup, redouble = e.detail > 1 || (e.detail && c && performance.now() - B.pose < 350 && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 30);
+    if (t.getAttribute("aria-disabled") === "true" || (t.dataset.axGeste && redouble)) return;
+    if (e.detail) B.coup = { x: e.clientX, y: e.clientY };
     if (t.classList.contains("ax-taches-t")) { B.replie = !B.replie; fermerLigne(true); dessinerTaches(); focaliser(".ax-taches-t"); return; }
     if (t.classList.contains("ax-taches-plus")) { B.plus = !B.plus; dessinerTaches(); focaliser(".ax-taches-plus"); return; }
     const id = t.dataset.axId || t.dataset.axLigne, l = B.lignes.find((x) => x.id === id);
@@ -1421,6 +1552,7 @@
     else if (ou === "fiche") A.aller("fiches");
     else if (ou === "match") A.aller("match");
     else if (ou === "conversation") ouvrirConversation(chiffresDe(l.personne && l.personne.telephone));
+    if (!E.ouvert) viserTitre();
   }
   // Activité, sur sept jours, la personne dépliée une fois le journal lu (app/vues.js, JOURNAL).
   function ouvrirConversation(numero) {
@@ -1442,11 +1574,12 @@
     const l = B.lignes.find((x) => x.id === id);
     const champ = D.taches.querySelector(".ax-tache-input");
     if (champ) B.nom = champ.value;
-    if (!l) return;
+    if (!l || B.envoi) return;
     if (!B.nom.trim()) { B.nomErreur = T.nomManquant; dessinerTaches(); focaliser(".ax-tache-input"); return; }
     traiter(l, "ajoute", B.nom.trim());
   }
-  // Un geste : la réponse remplace les lignes ; le focus va à la ligne qui prend la place de celle-ci, ou au champ.
+  // Un geste : la réponse remplace les lignes ; le focus va à la ligne qui prend la place de celle-ci, ou au champ, si la
+  // personne ne tient rien d'autre : elle peut déjà écrire quand la réponse arrive.
   function traiter(l, geste, nom) {
     if (B.envoi) return;
     const index = B.lignes.findIndex((x) => x.id === l.id);
@@ -1460,6 +1593,7 @@
       if (!garde) fermerLigne(true);
       else { delete B.etape[l.id]; if (B.ouverte === l.id) fermerLigne(true); }
       poserTaches(r);
+      B.pose = performance.now();
       if (r.trace === true) lireFil();
       // La fiche du client (relance) ou le contact ajouté (visiteur) : Contacts relit ses recherches.
       if (l.genre === "relance" || l.genre === "visiteur") relireContacts();
@@ -1469,23 +1603,22 @@
     }).catch((e) => {
       B.envoi = "";
       // Un seul texte pour un geste refusé, quel que soit le refus (Julien, 18.12.2026) ; « Nom manquant » reste sous le champ.
-      if (l.genre === "visiteur" && e && e.reponse && e.reponse.erreur === T.nomManquant) { B.nomErreur = T.nomManquant; dessinerTaches(); focaliser(".ax-tache-input"); return; }
+      if (l.genre === "visiteur" && e && e.reponse && e.reponse.erreur === T.nomManquant) { B.nomErreur = T.nomManquant; dessinerTaches(); if (rienTenu()) focaliser(".ax-tache-input"); return; }
       const message = T.pasFait;
       B.erreur[l.id] = message;
       annoncer(message);
       dessinerTaches();
-      // Le bouton du geste était désactivé pendant l'envoi : le focus revient à la ligne.
-      if (E.ouvert) focaliser(`[data-ax-ligne="${CSS.escape(l.id)}"]`);
+      if (E.ouvert && rienTenu()) focaliser(`[data-ax-ligne="${CSS.escape(l.id)}"]`);
       if (e && e.statut === 404) lireTaches();
     });
   }
   function apresTraiter(id, index) {
-    if (!E.ouvert) return;
+    if (!E.ouvert || !rienTenu()) return;
     const encore = B.lignes.findIndex((x) => x.id === id);
     if (encore >= 0) { focaliser(`[data-ax-ligne="${CSS.escape(id)}"]`); return; }
     const suivante = B.lignes[Math.min(index, B.lignes.length - 1)];
     if (suivante && !B.replie && (B.plus || Math.min(index, B.lignes.length - 1) < VISIBLES)) focaliser(`[data-ax-ligne="${CSS.escape(suivante.id)}"]`);
-    else if (!AU_DOIGT.matches) D.champ.focus({ preventScroll: true });
+    else rendreFocus(true);
   }
   function relireContacts() {
     if (!allume("contacts")) return;
@@ -1642,18 +1775,26 @@
     dessinerJointes();
     majEnvoi();
     if (!rendre) return;
-    // Le focus va à la croix de la pièce qui prend la place, sinon au champ.
+    // Le focus va à la croix de la pièce qui prend la place, sinon au champ ; au doigt, au plus, sans ouvrir le clavier.
     const suivante = D.jointes.querySelectorAll("[data-ax-retirer]")[Math.min(i, E.jointes.length - 1)];
-    (suivante || D.champ).focus({ preventScroll: true });
+    (suivante || (AU_DOIGT.matches ? D.plus : D.champ)).focus({ preventScroll: true });
   }
   function dessinerJointes() {
+    // Le focus tient sur la même pièce quand son dépôt finit ; partie, à la croix voisine.
+    const a = document.activeElement, avait = D.jointes.contains(a), voir = avait && a.dataset.axVoirJ, retirer = avait && a.dataset.axRetirer;
+    const rang = avait ? [...D.jointes.children].findIndex((x) => x.contains(a)) : -1;
     D.jointes.hidden = !E.jointes.length;
     D.jointes.innerHTML = E.jointes.map((j) => {
       const photo = j.genre === "image";
       const ic = photo && j.url ? `<img src="${esc(j.url)}" alt="">` : IC.document.replace(/width="20" height="20"/, 'width="14" height="14"');
-      return `<span class="ax-contexte ax-jointe${j.etat === "envoi" ? " ax-en-depot" : ""}"${j.etat === "envoi" ? ' aria-busy="true"' : ""}><span class="ax-piece-ic">${ic}</span><button type="button" class="ax-contexte-t ax-piece-voir" data-ax-voir-j="${j.cle}" aria-label="${att(j.nom + ", " + (photo ? T.photoLue : T.pdf))}"${j.id ? "" : " disabled"}>${photo ? T.photo : esc(j.nom)}</button><button type="button" class="ax-piece-x" data-ax-retirer="${j.cle}" aria-label="${T.retirer}" title="${T.retirer}">${IC.x}</button></span>`;
+      return `<span class="ax-contexte ax-jointe${j.etat === "envoi" ? " ax-en-depot" : ""}"${j.etat === "envoi" ? ' aria-busy="true"' : ""}><span class="ax-piece-ic">${ic}</span><button type="button" class="ax-contexte-t ax-piece-voir" data-ax-voir-j="${j.cle}" aria-label="${att(j.nom + ", " + (photo ? T.photoLue : T.pdf))}"${j.id ? "" : " disabled"}>${photo ? T.photo : esc(j.nom)}</button><button type="button" class="ax-piece-x" data-ax-retirer="${j.cle}" aria-label="${att([T.retirer, j.nom].filter(Boolean).join(", "))}" title="${T.retirer}">${IC.x}</button></span>`;
     }).join("");
     D.plus.disabled = E.jointes.length >= PIECES_MAX;
+    if (!avait) return;
+    const croix = D.jointes.querySelectorAll("[data-ax-retirer]");
+    const c = D.jointes.querySelector(voir ? `[data-ax-voir-j="${voir}"]:not([disabled])` : `[data-ax-retirer="${retirer}"]`) || croix[Math.min(rang, croix.length - 1)];
+    if (c) c.focus({ preventScroll: true });
+    else rendreFocus(true);
   }
 
   // ─── L'aperçu (planche Alix-document) ──
@@ -1731,8 +1872,21 @@
 
   // ─── Écrire à Alix ───────────────────────────────────────────────
   const dicteeOccupee = () => !!(moteur && moteur.occupe);
+  // Le champ grandit avec son texte, jusqu'à la hauteur que donne la feuille de style (cinq lignes), puis défile.
+  let texteAjuste = "";
+  function ajusterChamp() {
+    const c = D.champ, y = c.scrollTop;
+    // Écrite ou dictée, la fin du texte reste en vue. Sans texte nouveau (une réponse, la fenêtre), il ne défile pas.
+    const fin = c.readOnly || (c.value !== texteAjuste && c.selectionEnd === c.value.length);
+    texteAjuste = c.value;
+    c.style.height = "auto";
+    c.style.height = c.scrollHeight + "px";
+    c.style.overflowY = c.scrollHeight > c.clientHeight ? "auto" : "hidden";
+    c.scrollTop = fin ? c.scrollHeight : y;
+  }
   // Pendant l'attente, le bouton d'envoi devient « Arrêter » : le même bouton, qui garde le focus quand il change.
   function majEnvoi() {
+    ajusterChamp();
     const arret = E.attente || !!E.arret;
     if (D.envoyer.classList.contains("ax-arreter") !== arret) {
       D.envoyer.classList.toggle("ax-arreter", arret);
@@ -1766,7 +1920,7 @@
       const el = ajouterMessage({ de: "greg", texte, quand: Date.now(), bien });
       if (!choix) D.champ.value = "";
       majEnvoi();
-      if (el) pasEnvoye({ el, texte, bien });
+      if (el) pasEnvoye({ el, texte, bien }, true);
       auBas();
       return;
     }
@@ -1834,13 +1988,14 @@
 
   // ─── « Pas envoyé » (lot 6, décision 3) ──────────────────────────
   // La bulle passe en gris, « Pas envoyé » et « Réessayer » sous elle ; rangée dans l'ordre du fil.
-  function pasEnvoye(m) {
+  function pasEnvoye(m, neuve) {
     m.quand = (messageDe(m.el) || {}).quand;
     garderMessage(m, "m");
     E.enAttente.push(m);
     E.enAttente.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
-    marquerPasEnvoye(m);
-    annoncer(T.pasEnvoye);
+    // Une bulle qui vient d'entrer au fil se lit avec sa marque ; sur une bulle déjà lue, la marque s'annonce seule.
+    marquerPasEnvoye(m, neuve);
+    if (!neuve) annoncer(T.pasEnvoye);
   }
   // Le fil relu ou redessiné ne connaît pas ces messages : ils se reposent à sa fin, dans leur ordre, avec leur marque.
   function messagesEnAttente() {
@@ -1852,10 +2007,13 @@
     for (const x of E.enAttente) { const m = restent.find((y) => y.ancien === x.el); if (m) { x.el = m.el; marquerPasEnvoye(x); } }
     for (const m of restent) delete m.ancien;
   }
-  function marquerPasEnvoye(m) {
+  // La ligne sous une bulle déjà lue ne se dit pas en plus de l'annonce.
+  const taire = (el) => el.setAttribute("aria-live", "off");
+  function marquerPasEnvoye(m, neuve) {
     m.el.classList.add("ax-echoue");
     const l = m.el.querySelector(".ax-meta-l");
     if (l) {
+      if (!neuve) taire(l);
       const s = document.createElement("span");
       s.className = "ax-echec";
       s.textContent = T.pasEnvoye;
@@ -1872,7 +2030,7 @@
     const avait = m.el.contains(document.activeElement);
     m.el.classList.remove("ax-echoue");
     for (const x of m.el.querySelectorAll(".ax-meta-l > .ax-echec, [data-ax-reessayer]")) x.remove();
-    if (avait) rendreFocus();
+    if (avait) rendreFocus(true);
   }
   // « Réessayer » : tout de suite si rien n'attend ; sinon il part le premier, une fois le tour en cours fini.
   function reessayer(m) {
@@ -1956,7 +2114,9 @@
     const s = document.createElement("span");
     s.className = "ax-echec";
     s.textContent = T.sansReponse;
-    el.querySelector(".ax-meta-l").appendChild(s);
+    const l = el.querySelector(".ax-meta-l");
+    taire(l);
+    l.appendChild(s);
   }
   // « Arrêter » : la carte en cours part, l'attente cesse ; le socle annule le tour (avant le 202, dès qu'il le donne).
   // Jusqu'à sa réponse, le bouton reste « Arrêter », éteint. {arrete: false} : le tour avait déjà fini ; il est relu une
@@ -1974,8 +2134,8 @@
     E.attente = false;
     E.arret = tour;
     majEnvoi();
-    // Le bouton s'éteint : le curseur va au champ d'écriture, comme avant.
-    if (!AU_DOIGT.matches) D.champ.focus({ preventScroll: true });
+    // Le bouton s'éteint : le curseur va au champ d'écriture, comme avant ; au doigt, au fil.
+    if (rienTenu()) rendreFocus(true);
     if (tour.id) arreterAuSocle(tour);
   }
   function arreterAuSocle(tour) {
@@ -1991,13 +2151,14 @@
     repartir();
   }
   function retirerPoints() { if (points) { points.remove(); points = null; } }
-  // Après une réponse, le curseur revient au champ (au clavier ; au doigt, le clavier ne se rouvre pas de lui-même).
-  function rendreFocus() {
-    if (!E.ouvert || AU_DOIGT.matches) return;
-    const a = document.activeElement;
+  // Après une réponse, le curseur revient au champ si la personne ne tient rien d'autre. Au doigt, le clavier ne se rouvre
+  // pas de lui-même ; quand l'élément tenu vient de partir (`perdu`), le focus va au fil.
+  function rendreFocus(perdu) {
+    if (!E.ouvert || !rienTenu()) return;
+    if (AU_DOIGT.matches) { if (perdu) poserFocus(D.log); return; }
     // La recherche ouverte garde le curseur : la suite de la frappe partirait sinon à Alix.
-    if (E.cherche !== null) { if (D.q && (!a || a === document.body)) D.q.focus({ preventScroll: true }); return; }
-    if (!a || a === document.body || D.panneau.contains(a)) D.champ.focus({ preventScroll: true });
+    if (E.cherche !== null) { if (D.q) D.q.focus({ preventScroll: true }); return; }
+    D.champ.focus({ preventScroll: true });
   }
 
   // La réponse arrive entière ; elle s'écrit mot à mot, environ 7 mots par seconde, un temps après une virgule ou un
@@ -2095,7 +2256,7 @@
     });
     D.dictee.addEventListener("click", (e) => {
       const b = e.target.closest("button");
-      if (!b || b.disabled) return;
+      if (!b) return;
       if (moteur.etat === "ecoute") { moteur.arreter(); return; }
       if (moteur.occupe) return;
       avantDictee = D.champ.value;
@@ -2118,7 +2279,8 @@
       D.champ.readOnly = false;
       dessinerMicro();
       majEnvoi();
-      if (E.ouvert) D.champ.focus({ preventScroll: true });
+      // Le curseur suit le texte dicté si la personne ne tient rien d'autre que le micro ; au doigt, rien ne bouge.
+      if (E.ouvert && !AU_DOIGT.matches && (rienTenu() || D.dictee.contains(document.activeElement))) D.champ.focus({ preventScroll: true });
       return;
     }
     if (moteur.occupe) {
@@ -2137,13 +2299,23 @@
     dessinerMicro();
     majEnvoi();
   }
+  // Un seul bouton, mis à jour sur place : il garde le focus de « Dicter » à « Arrêter la dictée ». Occupé, il s'éteint
+  // sans `disabled`. L'écoute s'annonce une fois.
+  let ecoutait = false;
   function dessinerMicro() {
-    const e = moteur.etat, avait = D.dictee.contains(document.activeElement);
-    D.dictee.innerHTML = e === "ecoute"
-      ? `<button type="button" class="ax-ecoute" aria-label="${T.arreter}" title="${T.arreter}">${IC.stop}<span>${moteur.minuteur()}</span></button>`
-      : `<button type="button" class="ax-rond" aria-label="${T.dicter}" title="${T.dicter}"${moteur.occupe ? " disabled" : ""}>${IC.micro}</button>`;
-    const b = D.dictee.querySelector("button");
-    if (avait && b && !b.disabled) b.focus({ preventScroll: true });
+    const ecoute = moteur.etat === "ecoute", nom = ecoute ? T.arreter : T.dicter;
+    let b = D.dictee.querySelector("button");
+    if (!b) { b = document.createElement("button"); b.type = "button"; D.dictee.appendChild(b); }
+    if (!b.firstChild || ecoute !== ecoutait) {
+      b.className = ecoute ? "ax-ecoute" : "ax-rond";
+      b.innerHTML = ecoute ? `${IC.stop}<span>${moteur.minuteur()}</span>` : IC.micro;
+      b.setAttribute("aria-label", nom);
+      b.title = nom;
+      if (ecoute) annoncer(T.arreter);
+    }
+    ecoutait = ecoute;
+    if (!ecoute && moteur.occupe) b.setAttribute("aria-disabled", "true");
+    else b.removeAttribute("aria-disabled");
   }
 
   window.AlixPanneau = { ajouterMessage, ouvrir, fermer: () => fermer(true) };
