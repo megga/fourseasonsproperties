@@ -68,6 +68,22 @@ const plat = (t) => String(t || "").replace(/œ/gi, "oe").normalize("NFD").repla
 const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "’");
 const prixTexte = (b) => b.montant == null ? "Prix sur demande" : b.devise + " " + milliers(b.montant) + (b.transaction === "location" && b.periode ? " par " + b.periode : "");
 const lieu = (b) => b.site === "geneve" ? b.commune : (b.quartier || b.commune);
+// La commune est écrite sous le titre : en tête du titre (« Collonges Bellerive Villa familiale… », « Genève –
+// Appartement… »), elle se répète, et la ligne du téléphone la coupe. Rend où commence le reste du titre, 0 si la commune
+// n'est pas en tête ou fait partie d'un nom propre (« Marbella Club Villa »).
+const racineMot = (m) => plat(m).replace(/s$/, "");
+const GENRES_BIEN = /^(villa|appartement|maison|propri[ée]t[ée]|demeure|attique|duplex|triplex|penthouse|studio|loft|chalet|ch[âa]teau|domaine|immeuble|bureaux?|terrain)/i;
+function communeEnTete(titre, commune) {
+  const mots = String(commune || "").match(/[\p{L}\d]+/gu) || [];
+  let reste = titre;
+  for (const mot of mots) {
+    const m = reste.match(/^[\s-]*([\p{L}\d]+)/u);
+    if (!m || racineMot(m[1]) !== racineMot(mot)) return 0;
+    reste = reste.slice(m[0].length);
+  }
+  const suite = reste.replace(/^(\s+[–—-]\s+|\s*[:,|]\s*|\s+)/, "");
+  return mots.length && suite && (GENRES_BIEN.test(suite) || /^(\s+[–—-]\s|\s*[:,|])/.test(reste)) ? titre.length - suite.length : 0;
+}
 const lieuFiltre = (b) => S.site === "tous" ? b.commune : lieu(b);
 const vignette = (b) => b.photos[0] ? (b.photos[0].vignette || b.photos[0].src) : "";
 const bienDe = (slug) => BIENS.find((b) => b.slug === slug);
