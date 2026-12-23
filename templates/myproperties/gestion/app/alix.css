@@ -229,11 +229,11 @@ html[data-mode="sombre"]{--ax-sable-pale:var(--survol)}
 /* La liste a sa hauteur et défile dedans ; la marge laisse la place au cadre du focus. */
 /* Une barre de défilement permanente (souris branchée) tient dans la marge du panneau : Safari ne resserre pas les lignes. */
 .ax-taches-l{max-height:min(45vh,420px);overflow-y:auto;overscroll-behavior:contain;margin:-4px -20px -4px -4px;padding:4px 20px 4px 4px;scrollbar-width:thin}
-/* Un envoi préparé se lit avant de partir : la liste prend plus de hauteur et le fil rétrécit tant qu'il attend. Quand
-   l'écran est court, c'est elle qui cède, jamais le champ d'écriture. */
+/* Un envoi préparé se lit avant de partir : la liste s'ouvre à sa hauteur (--ax-envoi, app/alix.js) et le fil garde le
+   reste. Quand l'écran est court, c'est elle qui cède, jamais le champ d'écriture. */
 .ax-taches:has(.ax-tache-texte){flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
 .ax-taches:has(.ax-tache-texte)>:is(.ax-taches-t,.ax-taches-plus){flex:none;align-self:flex-start}
-.ax-taches-l:has(.ax-tache-texte){min-height:0;max-height:min(60dvh,560px)}
+.ax-taches-l:has(.ax-tache-texte){min-height:0;max-height:clamp(min(45vh,420px),var(--ax-envoi,100dvh),min(60dvh,560px))}
 .ax-tache{display:flex;flex-direction:column}
 .ax-tache-r{display:flex;align-items:center;gap:4px}
 .ax-tache-l{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:44px;padding:0 6px 0 2px;border:0;border-radius:10px;background:none;font:inherit;text-align:left;color:var(--nuit);cursor:pointer;transition:background .2s}
@@ -256,14 +256,17 @@ div.ax-tache-l{cursor:default}
 .ax-tache-num{font-size:12px;line-height:1.3;color:var(--gris-texte);font-variant-numeric:tabular-nums}
 .ax-tache-quoi:empty{display:none}
 /* Le message exact de l'envoi, comme une bulle de Greg. Il prend ce que le nom et les gestes laissent dans la liste,
-   320 px au plus ; plus long, il défile dans sa zone, et son bas se fond tant qu'il en reste. */
+   320 px au plus ; plus long, il défile dans sa zone, et le bas de la bulle se fond dans le panneau tant qu'il en reste
+   dessous (ax-suite, app/alix.js). */
 .ax-tache:has(.ax-tache-texte){max-height:100%}
+.ax-tache:has(.ax-tache-texte)+.ax-tache{margin-top:8px}
 .ax-tache:has(.ax-tache-texte) :is(.ax-tache-r,.ax-tache-gestes,.ax-tache-err){flex:none}
 .ax-tache-zone:has(.ax-tache-texte){min-height:0}
-.ax-tache-texte::after{content:"";display:block;position:sticky;bottom:0;height:16px;margin-top:-4px;background:linear-gradient(transparent,var(--sable));pointer-events:none}
-.ax-tache-texte{max-height:320px;overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:12px 14px 0;border-radius:14px;background:var(--sable);font-size:14px;line-height:1.45;color:var(--nuit);white-space:pre-wrap;overflow-wrap:anywhere;scrollbar-width:thin}
+.ax-tache-texte{max-height:320px;overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:12px 14px;border-radius:14px;background:var(--sable);font-size:14px;line-height:1.45;color:var(--nuit);white-space:pre-wrap;overflow-wrap:anywhere;scrollbar-width:thin}
 .ax-tache-zone{display:flex;flex-direction:column;gap:8px;padding:4px 0 16px 42px}
 .ax-tache-gestes{display:flex;flex-wrap:wrap;gap:16px}
+.ax-suite .ax-tache-gestes{position:relative}
+.ax-suite .ax-tache-gestes::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% + 16px);height:32px;border-radius:0 0 14px 14px;background:linear-gradient(transparent,var(--blanc));pointer-events:none}
 .ax-tache-zone .btn{height:32px;padding:0 14px;font-size:13px;font-weight:500}
 .ax-tache-zone a.btn{display:inline-flex;align-items:center}
 .ax-tache-q{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}

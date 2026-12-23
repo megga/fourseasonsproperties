@@ -4395,16 +4395,14 @@ try {
       await page9.keyboard.press("PageDown");
       await page9.waitForTimeout(400);
       cas(`${taille} : envoi_texte_clavier : la zone prend le focus et défile au clavier`, await zone.count() === 1 && await zone.evaluate((e) => e.scrollTop > 0 && document.activeElement === e));
-      // Trop long, sa suite se voit : le bas de la zone se fond ; au bout, la dernière ligne n'est pas sous le voile.
-      const suite = await zone.count() ? await zone.evaluate((e) => {
-        const voile = getComputedStyle(e, "::after"), lignes = document.createRange();
-        lignes.selectNodeContents(e.firstChild);
-        e.scrollTop = e.scrollHeight;
-        const reste = e.getBoundingClientRect().bottom - [...lignes.getClientRects()].at(-1).bottom;
-        e.scrollTop = 0;
-        return [voile.position, /gradient/.test(voile.backgroundImage), Math.round(reste)];
-      }) : [];
-      cas(`${taille} : envoi_suite : trop long, le bas du message se fond, et sa dernière ligne se lit entière`, suite[0] === "sticky" && suite[1] && suite[2] >= 10, suite.join());
+      // Trop long, sa suite se voit : le bas du message se fond dans le panneau, même coupé sur une ligne vide ; au bout, le voile
+      // part. Il suit l'arrondi de la bulle, sans mordre l'anneau du focus.
+      const voile = () => envoi.evaluate((e) => { const v = getComputedStyle(e.querySelector(".ax-tache-gestes"), "::before"), coin = (s) => s.borderBottomLeftRadius + s.borderBottomRightRadius;
+        return v.content !== "none" && /gradient/.test(v.backgroundImage) && (coin(v) === coin(getComputedStyle(e.querySelector(".ax-tache-texte"))) || "coins carrés"); });
+      const defiler = (part) => zone.evaluate((e, x) => new Promise((ok) => { e.scrollTop = x * e.scrollHeight; requestAnimationFrame(() => requestAnimationFrame(ok)); }), part);
+      const suite = [];
+      for (const part of [0, 1, 0]) { await defiler(part); suite.push(await voile()); }
+      cas(`${taille} : envoi_suite : trop long, le bas du message se fond ; au bout, il se lit sans voile`, suite.join() === "true,false,true", suite.join());
       // Ce qui manque du message (px), sa hauteur, « Envoyer » entier dans la liste, le champ d'écriture entier dans le panneau.
       const vuEnvoi = () => envoi.evaluate((e) => {
         const boite = (s) => document.querySelector(s).getBoundingClientRect(), z = e.querySelector(".ax-tache-texte"), b = e.querySelector('[data-ax-geste="envoyer"]').getBoundingClientRect();
@@ -4424,8 +4422,31 @@ try {
       await charger();
       await envoi.waitFor({ timeout: 8000 });
       const entier = await vuEnvoi();
-      cas(`${taille} : envoi_message_entier : un message de quelques phrases se lit en entier, « Envoyer » en vue`, entier[0] <= 0 && entier[2] && entier[3], entier.join());
+      const sansVoile = !await voile();
+      cas(`${taille} : envoi_message_entier : un message de quelques phrases se lit en entier, sans voile, « Envoyer » en vue`, entier[0] <= 0 && entier[2] && entier[3] && sansVoile, `${entier} ${sansVoile}`);
+      // Les rappels d'après ne prennent rien au fil : la liste s'ouvre à la hauteur de l'envoi (4 px de marge en haut et en bas).
+      const [enTrop, depasse] = await envoi.evaluate((e) => { const l = e.closest(".ax-taches-l").getBoundingClientRect(), b = e.getBoundingClientRect();
+        return [Math.round(l.height - b.height), Math.round(l.bottom - e.nextElementSibling.getBoundingClientRect().top)]; });
+      cas(`${taille} : envoi_fil : la liste s'ouvre à la hauteur de l'envoi, sans un bout de la ligne d'après, le fil garde le reste`, enTrop >= 7 && enTrop <= 9 && depasse <= 0, `${enTrop} ${depasse}`);
       await capture9("envoi-usuel");
+      const coupe = await enVue(...petit);
+      cas(`${taille} : envoi_suite_petit : le même message, coupé sur un petit écran, se fond`, coupe[0] > 12 && await voile() === true, `${coupe}`);
+      await capture9("envoi-usuel-petit");
+      // Un champ long serre la liste ; vidé, il lui rend sa place, même si elle s'est redessinée entre-temps.
+      const hauteurListe = () => page9.locator(".ax-taches-l").evaluate((l) => Math.round(l.getBoundingClientRect().height));
+      const hauteurs = [await hauteurListe()];
+      await page9.locator("#ax-champ").fill(Array.from({ length: 8 }, (_, i) => `ligne ${i}`).join("\n"));
+      for (let i = 0; i < 2; i += 1) await page9.locator(".ax-taches-t").click();
+      hauteurs.push(await hauteurListe());
+      await page9.locator("#ax-champ").fill("");
+      hauteurs.push(await hauteurListe());
+      cas(`${taille} : envoi_champ_long : serrée par un champ long, la liste reprend sa hauteur quand il se vide`, hauteurs[1] < hauteurs[0] && hauteurs[2] === hauteurs[0], hauteurs.join());
+      await page9.locator(".ax-loupe").click();
+      await page9.evaluate(() => window.dispatchEvent(new Event("resize")));
+      await page9.locator(".ax-loupe").click();
+      hauteurs.push(await hauteurListe());
+      cas(`${taille} : envoi_recherche : masquée le temps d'une recherche, la liste reprend sa hauteur`, hauteurs[3] === hauteurs[0], hauteurs.join());
+      await page9.setViewportSize(options.viewport);
       preparer({ nom: null, texte: null, document: null, titre: null });
       await charger();
       await envoi.waitFor({ timeout: 8000 });

@@ -227,7 +227,7 @@
     // Sur iPhone, un toucher dans la barre du bas rabat le panneau (puis l'onglet fait son travail).
     if (bas) bas.addEventListener("click", () => { if (E.ouvert && TELEPHONE.matches) fermer(false); }, true);
     TELEPHONE.addEventListener("change", () => { poserInerte(); mesurerBas(); });
-    window.addEventListener("resize", () => { mesurerBas(); ajusterChamp(); }, { passive: true });
+    window.addEventListener("resize", () => { mesurerBas(); mesurerEnvoi(); ajusterChamp(); }, { passive: true });
     if (dictee) brancherDictee();
     reprendreGardes();
     majEnvoi();
@@ -1231,6 +1231,7 @@
     D.q = D.qStatut = null;
     majLoupe(false);
     D.panneau.classList.remove("ax-en-cherche");
+    mesurerEnvoi();
     filtrerFil();
     if (E.ouvert) remplir();
     // Le fil revient entier sans être relu par le lecteur d'écran : il ne s'annonce de nouveau qu'ensuite.
@@ -1350,6 +1351,7 @@
 
   function brancherTaches() {
     D.taches.addEventListener("click", clicTache);
+    D.taches.addEventListener("scroll", marquerSuite, { passive: true, capture: true });
     // Une touche tenue ne vaut qu'un geste : la répétition d'Entrée presserait la ligne suivante.
     D.taches.addEventListener("keydown", (e) => { if (e.repeat && (e.key === "Enter" || e.key === " ") && e.target.closest("button, a")) e.preventDefault(); });
     D.taches.addEventListener("submit", (e) => { e.preventDefault(); const f = e.target.closest("[data-ax-nom]"); if (f) enregistrerNom(f.dataset.axNom); });
@@ -1474,11 +1476,28 @@
     const titre = `<button type="button" class="ax-taches-t" aria-expanded="${!B.replie}">${IC.plier}<span>${T.aTraiter}</span><sup class="ax-num-plus">${B.total}</sup></button>`;
     const plus = B.lignes.length > VISIBLES ? `<button type="button" class="ax-taches-plus" aria-expanded="${B.plus}">${B.plus ? T.voirMoins : T.voirLes + B.lignes.length}</button>` : "";
     D.taches.innerHTML = titre + (B.replie ? "" : `<div class="ax-taches-l">${vues.map(ligneHtml).join("")}</div>${plus}`);
+    mesurerEnvoi();
     for (const [s, y] of hauts) { const z = y && D.taches.querySelector(s); if (z) z.scrollTop = y; }
     if (cle) {
       const c = D.taches.querySelector(cle);
       if (c && !c.disabled) { c.focus({ preventScroll: true }); if (curseur && c.setSelectionRange) c.setSelectionRange(...curseur); }
     }
+  }
+  // La hauteur d'un envoi préparé, du nom aux gestes, quand rien ne le serre : la liste s'ouvre jusque-là, sans compter les
+  // lignes d'après.
+  function mesurerEnvoi() {
+    const z = D.taches.querySelector(".ax-tache-texte");
+    if (!z) return;
+    const cs = getComputedStyle(z), entier = Math.min(z.scrollHeight, parseFloat(cs.maxHeight) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom));
+    D.taches.style.setProperty("--ax-envoi", Math.ceil(z.closest(".ax-tache").offsetHeight - z.offsetHeight + entier) + "px");
+    tailleTexte.disconnect();
+    tailleTexte.observe(z);
+  }
+  // Tant qu'il reste du message dessous, son bas se fond ; sa zone change de taille avec la fenêtre et le champ.
+  const tailleTexte = new ResizeObserver(marquerSuite);
+  function marquerSuite() {
+    const z = D.taches.querySelector(".ax-tache-texte");
+    if (z) z.closest(".ax-tache").classList.toggle("ax-suite", z.scrollHeight - z.clientHeight - z.scrollTop > 1);
   }
   function focaliser(sel) {
     const c = sel && D.taches.querySelector(sel);
