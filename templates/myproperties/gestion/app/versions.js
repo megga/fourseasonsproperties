@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.19.1",
+    date: "23 décembre 2026",
+    changements: [
+      ["Fix", "Dans Activité, un clic sur une personne n'ouvrait plus rien depuis le 19 décembre. Sa conversation avec Alix s'ouvre de nouveau."],
+    ],
+  },
+  {
     numero: "V2.19.0",
     date: "23 décembre 2026",
     changements: [
