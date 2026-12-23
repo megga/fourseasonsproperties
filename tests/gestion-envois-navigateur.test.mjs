@@ -132,6 +132,8 @@ try {
   console.log("Module envois allumé, sur ordinateur");
   {
     const { page, ctx, erreurs } = await entrer();
+    // Le nombre arrive avec les recherches, un instant après la page.
+    await page.waitForFunction(() => document.querySelector('.nav [data-v="envois"] sup'), null, { timeout: 5000 }).catch(() => {});
     cas("le menu a Envois, avec le nombre à relancer", (await textes(page, '.nav [data-v="envois"]')).join() === "Envois1");
     await page.click('.nav [data-v="envois"]');
     cas("la vue s'ouvre sur « À relancer »", await page.evaluate(() => document.querySelector('.env-filtres [aria-pressed="true"]')?.dataset.v === "relancer")
