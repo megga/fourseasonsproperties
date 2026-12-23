@@ -1855,13 +1855,16 @@
   // ─── Écrire à Alix ───────────────────────────────────────────────
   const dicteeOccupee = () => !!(moteur && moteur.occupe);
   // Le champ grandit avec son texte, jusqu'à la hauteur que donne la feuille de style (cinq lignes), puis défile.
+  let texteAjuste = "";
   function ajusterChamp() {
     const c = D.champ, y = c.scrollTop;
+    // Écrite ou dictée, la fin du texte reste en vue. Sans texte nouveau (une réponse, la fenêtre), il ne défile pas.
+    const fin = c.readOnly || (c.value !== texteAjuste && c.selectionEnd === c.value.length);
+    texteAjuste = c.value;
     c.style.height = "auto";
     c.style.height = c.scrollHeight + "px";
     c.style.overflowY = c.scrollHeight > c.clientHeight ? "auto" : "hidden";
-    // Dictée, la fin du texte reste visible.
-    c.scrollTop = c.readOnly ? c.scrollHeight : y;
+    c.scrollTop = fin ? c.scrollHeight : y;
   }
   // Pendant l'attente, le bouton d'envoi devient « Arrêter » : le même bouton, qui garde le focus quand il change.
   function majEnvoi() {

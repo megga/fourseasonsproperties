@@ -4386,7 +4386,37 @@ try {
       await page9.keyboard.press("PageDown");
       await page9.waitForTimeout(400);
       cas(`${taille} : envoi_texte_clavier : la zone prend le focus et défile au clavier`, await zone.count() === 1 && await zone.evaluate((e) => e.scrollTop > 0 && document.activeElement === e));
+      // Trop long, sa suite se voit : le bas de la zone se fond ; au bout, la dernière ligne n'est pas sous le voile.
+      const suite = await zone.count() ? await zone.evaluate((e) => {
+        const voile = getComputedStyle(e, "::after"), lignes = document.createRange();
+        lignes.selectNodeContents(e.firstChild);
+        e.scrollTop = e.scrollHeight;
+        const reste = e.getBoundingClientRect().bottom - [...lignes.getClientRects()].at(-1).bottom;
+        e.scrollTop = 0;
+        return [voile.position, /gradient/.test(voile.backgroundImage), Math.round(reste)];
+      }) : [];
+      cas(`${taille} : envoi_suite : trop long, le bas du message se fond, et sa dernière ligne se lit entière`, suite[0] === "sticky" && suite[1] && suite[2] >= 10, suite.join());
+      // Ce qui manque du message (px), sa hauteur, « Envoyer » entier dans la liste, le champ d'écriture entier dans le panneau.
+      const vuEnvoi = () => envoi.evaluate((e) => {
+        const boite = (s) => document.querySelector(s).getBoundingClientRect(), z = e.querySelector(".ax-tache-texte"), b = e.querySelector('[data-ax-geste="envoyer"]').getBoundingClientRect();
+        return [z.scrollHeight - z.clientHeight, z.clientHeight, b.top >= boite(".ax-taches-l").top && b.bottom <= boite(".ax-taches-l").bottom, boite("#ax-champ").bottom <= boite(".ax-panneau").bottom];
+      });
+      const enVue = async (l, h) => { await page9.setViewportSize({ width: l, height: h }); await page9.waitForTimeout(300); return vuEnvoi(); };
+      // Le petit iPhone dans Safari, barres comprises ; un ordinateur portable.
+      const petit = doigt ? [375, 553] : [1280, 600];
+      const serre = await enVue(...petit);
+      cas(`${taille} : envoi_petit_ecran : à ${petit.join("×")}, nom et message longs, « Envoyer », le champ d'écriture et trois lignes du message restent en vue`, serre[1] >= 60 && serre[2] && serre[3], serre.join());
+      await capture9("envoi-petit");
+      await page9.setViewportSize(options.viewport);
       await capture9("envoi");
+      // Un message comme Alix en compose : entier, sans rien à faire défiler.
+      const USUEL = "Bonjour Madame,\n\nLa villa d’essai est toujours disponible, et le propriétaire peut nous recevoir samedi à 10 h ou lundi en fin de journée. La vue sur le lac se prend depuis le salon et les trois chambres du haut.\n\nVoulez-vous que je vous réserve l’un de ces deux moments ?\n\nBonne journée";
+      preparer({ texte: USUEL });
+      await charger();
+      await envoi.waitFor({ timeout: 8000 });
+      const entier = await vuEnvoi();
+      cas(`${taille} : envoi_message_entier : un message de quelques phrases se lit en entier, « Envoyer » en vue`, entier[0] <= 0 && entier[2] && entier[3], entier.join());
+      await capture9("envoi-usuel");
       preparer({ nom: null, texte: null, document: null, titre: null });
       await charger();
       await envoi.waitFor({ timeout: 8000 });
@@ -4440,7 +4470,15 @@ try {
       await champ.fill(Array.from({ length: 12 }, (_, i) => "ligne " + i).join("\n"));
       const plafond = await champ.evaluate((e) => [e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight), e.scrollHeight > e.clientHeight, parseFloat(getComputedStyle(e).fontSize)]);
       cas(`${taille} : champ_plafond : cinq lignes environ, puis il défile${doigt ? " ; 16 px" : ""}`, plafond[0] > 5 && plafond[0] < 6.2 && plafond[1] && (!doigt || plafond[2] >= 16), plafond.join());
+      // Écrit à la fin, la fin est en vue et la première ligne visible n'est pas coupée ; relu plus haut, le texte y reste
+      // quand une réponse arrive ou que la fenêtre change.
+      await page9.keyboard.type("x");
+      await page9.waitForTimeout(100);
+      const lignesVues = await champ.evaluate((e) => { const s = getComputedStyle(e), h = parseFloat(s.lineHeight); return [Math.round((e.scrollTop - parseFloat(s.paddingTop)) % h), Math.round(e.scrollHeight - e.clientHeight - e.scrollTop)]; });
+      cas(`${taille} : champ_lignes_entieres : écrit à la fin, la fin en vue, la première ligne visible entière`, lignesVues.join() === "0,0", lignesVues.join());
       await capture9("champ-plafond");
+      const enHaut = await champ.evaluate((e) => { e.scrollTop = 0; window.dispatchEvent(new Event("resize")); return e.scrollTop; });
+      cas(`${taille} : champ_relu : relu plus haut, le texte ne revient pas à la fin de lui-même`, enHaut === 0, String(enHaut));
       await champ.fill("");
       cas(`${taille} : champ_vide : vidé, il revient à une ligne`, await hauteur() === uneLigne);
 
