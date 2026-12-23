@@ -564,12 +564,13 @@
       const b = E.biens.get(a.bien);
       if (b && a.genre === "prix") poserPrix(a.bien, a.avantTexte);
       else if (b && a.avant) Object.assign(b, { masquee: !!a.avant.masquee, archivee: !!a.avant.archivee });
-      // Lot 5 : la phrase d'Alix (« Le prix de la villa de … est de nouveau … ») entre au fil avec la carte du bien ; lue
-      // par le fil (zone vivante), elle remplace l'annonce « Annulé ». Déjà là (même id) : rien de plus.
+      // Lot 5 : la phrase d'Alix (« Le prix de la villa de … est de nouveau … ») entre au fil, seule : la carte du bien est
+      // déjà sous le message annulé. Lue par le fil (zone vivante), elle remplace l'annonce « Annulé ». Déjà là (même id) :
+      // rien de plus.
       const p = r && r.message;
       const dejaLa = p && p.id != null && p.id !== "" && E.connus.has(String(p.id));
       if (p && typeof p.texte === "string" && p.texte.trim() && !dejaLa) {
-        ajouterMessage({ id: p.id ?? null, de: "alix", texte: p.texte, quand: p.quand ?? Date.now(), cartes: p.cartes });
+        ajouterMessage({ id: p.id ?? null, de: "alix", texte: p.texte, quand: p.quand ?? Date.now() });
         auBas();
       } else annoncer(T.annule);
       apresGeste([a.bien]);

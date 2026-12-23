@@ -487,13 +487,12 @@ console.log("\nLa trace de l'annulation");
     JSON.stringify(traces.map((t) => t.corps)));
   cas("…signée v3 pour le compte de la session, sur la route de la trace et ce texte", (await traceSignee(traces[0]?.options ?? {}, phrase)) === JULIEN);
   const m = r.json?.message;
-  cas("…la réponse : {action, message} ; message : id et quand du socle, la phrase, la carte du bien",
-    r.status === 200 && egal(Object.keys(r.json).sort(), ["action", "message"]) && egal(Object.keys(m).sort(), ["cartes", "id", "quand", "texte"])
-    && m.id === "t42" && m.quand === 1797580000.25 && m.texte === phrase && m.cartes.length === 1 && m.cartes[0].ref === BIEN && m.cartes[0].prix === "CHF 20’000’000",
-    r.corps);
+  // La phrase seule (Julien, 23.12.2026) : la carte du bien est déjà sous le message qui porte « Annulé ».
+  cas("…la réponse : {action, message} ; message : id et quand du socle, la phrase, sans la carte du bien",
+    r.status === 200 && egal(Object.keys(r.json).sort(), ["action", "message"]) && egal(Object.keys(m).sort(), ["id", "quand", "texte"])
+    && m.id === "t42" && m.quand === 1797580000.25 && m.texte === phrase, r.corps);
   const rangees = await cartesDesMessages(envDe(MODULES_ALLUMES), JULIEN, ["t42"]);
-  cas("…la carte du bien rangée sous l'id de la trace (l'historique la rend après un rechargement)",
-    egal(rangees.get("t42")?.cartes, [{ genre: "bien", ref: BIEN }]), JSON.stringify([...rangees]));
+  cas("…ni sous l'id de la trace : la phrase reste seule après un rechargement", rangees.size === 0, JSON.stringify([...rangees]));
 
   // Les états : masquée, archivée, en ligne (l'état d'avant l'action, revenu).
   const phrases = [];
@@ -529,7 +528,7 @@ console.log("\nLa trace de l'annulation");
     const erreurs = await erreursDe(async () => { rp = await annuler(lignes()[0].id); });
     cas(`annulation_socle_${nom.replace(" ", "_")} : 200, le prix revenu, message.id null, la phrase présente, noté en console.error`,
       rp.status === 200 && leBien().annonce.prix === PRIX_DEPART.prix && typeof lignes()[0].annulee === "number"
-      && rp.json?.message?.id === null && rp.json.message.quand === null && rp.json.message.texte === phrase && rp.json.message.cartes.length === 1
+      && rp.json?.message?.id === null && rp.json.message.quand === null && rp.json.message.texte === phrase
       && erreurs.some((t) => /trace de l'annulation/.test(t)), `${rp.status} ${rp.corps} ${JSON.stringify(erreurs)}`);
   }
 
@@ -545,7 +544,7 @@ console.log("\nLa trace de l'annulation");
   cas("…sans clé du panneau : 200, aucune trace envoyée, message.id null, la phrase rendue",
     sansCle.status === 200 && porte.appels.length === 0 && js.message?.id === null && js.message.texte === phrase, JSON.stringify(js));
 
-  // Le socle qui dort : la réponse n'attend pas plus de 4 s ; la trace finit après la réponse, puis sa carte est rangée.
+  // Le socle qui dort : la réponse n'attend pas plus de 4 s ; la trace finit après la réponse.
   depotNeuf();
   porte.appels = [];
   porte.repondre = () => new Promise((r) => setTimeout(() => r(new Response(JSON.stringify({ id: "t77", quand: 1797580099 }))), 5500));
@@ -560,10 +559,8 @@ console.log("\nLa trace de l'annulation");
   cas("annulation_socle_endormi : 200 en moins de 5 s, message.id null, la phrase rendue, le bien remis",
     lente.status === 200 && duree < 5000 && jl.message?.id === null && jl.message.texte === phrase && leBien().annonce.prix === PRIX_DEPART.prix,
     `${duree} ms ${JSON.stringify(jl)}`);
-  await Promise.all(apres);
-  const rangeesTard = await cartesDesMessages(envDe(MODULES_ALLUMES), JULIEN, ["t77"]);
-  cas("…la trace finit après la réponse, sa carte rangée", apres.length >= 1 && egal(rangeesTard.get("t77")?.cartes, [{ genre: "bien", ref: BIEN }]),
-    JSON.stringify([...rangeesTard]));
+  const finies = await Promise.all(apres);
+  cas("…la trace finit après la réponse", finies.some((x) => x?.id === "t77" && x.texte === phrase), JSON.stringify(finies));
 }
 
 // ── Alix sur les routes du panneau ──────────────────────────────

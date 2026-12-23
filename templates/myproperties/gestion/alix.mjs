@@ -22,7 +22,7 @@
 // tout tour, donc sans risque de message en double ; aucun autre statut ne relance. Cette réponse vient sans actions.
 // Les gestes, leurs cartes, le Suivi d'un bien et « Annuler » : plus bas, « Les gestes d'Alix ».
 //   GET  /api/gestion/alix/actions?bien=<slug>   → {lignes: [{id, quand, texte}]}
-//   POST /api/gestion/alix/actions/<id>/annuler  → {action, message: {id, texte, quand, cartes}}
+//   POST /api/gestion/alix/actions/<id>/annuler  → {action, message: {id, texte, quand}}
 // « À traiter » (lot 3), au-dessus du fil : gestion/alix-traiter.mjs.
 //   GET  /api/gestion/alix/a-traiter             → {lignes, total}
 //   POST /api/gestion/alix/a-traiter/<id>        {geste, nom?} → {lignes, total, trace}
@@ -806,9 +806,10 @@ async function actionsRoute(request, env, route, session, contexte, appeler = fe
 
 // LA TRACE DE L'ANNULATION (lot 5, décision 3). L'annulation faite, la gestion écrit au fil du compte la phrase d'Alix
 // (POST <socle>/site/<client>/conversation/trace {texte}, compte signé v3, comme les traces de « À traiter ») : Alix la
-// relit au tour suivant, et le panneau la montre comme un message d'Alix, avec la carte du bien.
-//   message  {id, texte, quand, cartes}   id et quand : ceux que le socle rend, null s'il refuse, dort ou n'est pas relié
-//            (l'annulation reste faite, console.error) ; texte : toujours ; cartes : la carte du bien, ou [].
+// relit au tour suivant, et le panneau la montre comme un message d'Alix, sans carte : celle du bien est déjà sous le
+// message annulé, et la phrase le nomme (Julien, 23.12.2026).
+//   message  {id, texte, quand}   id et quand : ceux que le socle rend, null s'il refuse, dort ou n'est pas relié
+//            (l'annulation reste faite, console.error) ; texte : toujours.
 // Le nom du bien : alix-noms.mjs (« la villa de Cologny », le titre en plus quand un autre bien a le même type dans la
 // même commune). Les états s'accordent au genre du type.
 
@@ -826,17 +827,15 @@ export function phraseDAnnulation(action, carte) {
   return `${majuscule(n.groupe)} est de nouveau ${etat}.`;
 }
 
-/** La trace de l'annulation, écrite au fil du compte : {id, texte, quand, cartes}. Ne lève pas. */
+/** La trace de l'annulation, écrite au fil du compte : {id, texte, quand}. Ne lève pas. */
 async function traceDeLAnnulation(env, session, contexte, appeler, action) {
-  let cartes = [];
+  let bien;
   try {
-    cartes = await completerCartes(env, session, contexte, [{ genre: "bien", ref: action.bien }], { noms: true });
+    [bien] = await completerCartes(env, session, contexte, [{ genre: "bien", ref: action.bien }], { noms: true });
   } catch (e) {
-    console.error("panneau : carte de l'annulation non lue", e?.message ?? e);
+    console.error("panneau : bien de l'annulation non lu", e?.message ?? e);
   }
-  const texte = phraseDAnnulation(action, cartes[0]);
-  cartes = cartes.map(({ categorie, homonyme, ...c }) => c);
-  const message = { id: null, texte, quand: null, cartes };
+  const message = { id: null, texte: phraseDAnnulation(action, bien), quand: null };
   const s = socle(env);
   const clePanneau = s && cleDuPanneau(env, s.cle);
   if (!clePanneau || !COMPTE_SIGNE.test(String(session.courtier ?? ""))) {
@@ -845,7 +844,7 @@ async function traceDeLAnnulation(env, session, contexte, appeler, action) {
   }
   // Le bien est déjà remis : la réponse n'attend pas un socle qui dort (jusqu'à 90 s). Passé TRACE_MAX_MS, la phrase
   // part sans id et la trace finit après la réponse (config.attendre) ; la relecture du panneau lui donne son id.
-  const ecriture = ecrireLaTrace(env, session, appeler, action, s, clePanneau, message);
+  const ecriture = ecrireLaTrace(session, appeler, s, clePanneau, message);
   let minuterie;
   const delai = new Promise((resolu) => { minuterie = setTimeout(() => resolu(null), TRACE_MAX_MS); });
   const ecrit = await Promise.race([ecriture, delai]);
@@ -857,8 +856,8 @@ async function traceDeLAnnulation(env, session, contexte, appeler, action) {
 
 const TRACE_MAX_MS = 4000;
 
-/** POST de la trace au socle, puis la carte rangée sous son id. Rend le message écrit, ou `message` (sans id). Ne lève pas. */
-async function ecrireLaTrace(env, session, appeler, action, s, clePanneau, message) {
+/** POST de la trace au socle. Rend le message écrit, ou `message` (sans id). Ne lève pas. */
+async function ecrireLaTrace(session, appeler, s, clePanneau, message) {
   const { texte } = message;
   try {
     const r = await appeler(`${s.base}/site/${s.client}/conversation/trace`, {
@@ -876,13 +875,7 @@ async function ecrireLaTrace(env, session, appeler, action, s, clePanneau, messa
       console.error("alix_actions : trace de l'annulation refusée", r.status);
       return message;
     }
-    const ecrit = { ...message, id: ident(j.id), quand: date(j.quand) };
-    // La carte du bien, rangée sous l'id de la trace : l'historique la rend après un rechargement.
-    if (ecrit.id && action.bien) {
-      await rangerCartes(env, session.courtier, ecrit.id, "cartes", [{ genre: "bien", ref: action.bien }])
-        .catch((e) => console.error("alix_actions : carte de l'annulation non rangée", e?.message ?? e));
-    }
-    return ecrit;
+    return { ...message, id: ident(j.id), quand: date(j.quand) };
   } catch (e) {
     console.error("alix_actions : trace de l'annulation non envoyée", e?.message ?? e);
     return message;
