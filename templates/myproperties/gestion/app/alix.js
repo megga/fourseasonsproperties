@@ -855,7 +855,8 @@
   }
   // Une devise et son montant ne se séparent jamais en fin de ligne, « 12 millions » non plus. À l'affichage seulement : le
   // texte gardé reste celui du socle, qui le reconnaît.
-  const insecable = (t) => t.replace(/\b(CHF|EUR|AED) (?=\d)/g, "$1\u00a0").replace(/(\d) (?=(?:millions?|CHF|EUR|AED)\b)/g, "$1\u00a0");
+  const insecable = (t) => t.replace(/\b(CHF|EUR|AED) (?=\d)/g, "$1\u00a0").replace(/(\d) (?=\d{3}(?!\d)|(?:millions?|CHF|EUR|AED)\b|m²|%)/g, "$1\u00a0")
+    .replace(/ (?=[?!:;»])/g, "\u00a0").replace(/« /g, "«\u00a0");
   const texteVu = (m) => (m.de === "alix" ? insecable(m.texte) : m.texte);
   // Une trace qui porte déjà sa date (« Relancé le 19.12. ») : l'heure seule, la date n'est pas dite deux fois.
   function dateTrace(q, texte = "") { const d = dateDe(q); return d ? (/\b\d{2}\.\d{2}\./.test(texte) ? heure(d) : nomJour(d) + ", " + heure(d)) : ""; }
@@ -1685,6 +1686,9 @@
     D.taches.innerHTML = titre + (B.replie ? "" : `<div class="ax-taches-l">${vues.map(ligneHtml).join("")}</div>${plus}`);
     mesurerEnvoi();
     for (const [s, y] of hauts) { const z = y && D.taches.querySelector(s); if (z) z.scrollTop = y; }
+    tailleTexte.disconnect();
+    for (const z of D.taches.querySelectorAll(".ax-taches-l, .ax-tache-texte")) tailleTexte.observe(z);
+    marquerSuite();
     if (cle) {
       const memes = D.taches.querySelectorAll(cle), c = memes[rang] || memes[0];
       if (c && !c.disabled) { c.focus({ preventScroll: true }); if (curseur && c.setSelectionRange) c.setSelectionRange(...curseur); }
@@ -1697,25 +1701,29 @@
     if (!z) return;
     const cs = getComputedStyle(z), entier = Math.min(z.scrollHeight, parseFloat(cs.maxHeight) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom));
     D.taches.style.setProperty("--ax-envoi", Math.ceil(z.closest(".ax-tache").offsetHeight - z.offsetHeight + entier) + "px");
-    tailleTexte.disconnect();
-    tailleTexte.observe(z);
   }
-  // Tant qu'il reste du message dessous, son bas se fond ; sa zone change de taille avec la fenêtre et le champ.
+  // La liste et le message d'un envoi se fondent du côté où ils continuent ; leur zone change de taille avec la fenêtre et
+  // le champ.
   const tailleTexte = new ResizeObserver(marquerSuite);
+  const suiteDessous = (z) => z.scrollHeight - z.clientHeight - z.scrollTop > 1;
   function marquerSuite() {
-    const z = D.taches.querySelector(".ax-tache-texte");
-    if (z) z.closest(".ax-tache").classList.toggle("ax-suite", z.scrollHeight - z.clientHeight - z.scrollTop > 1);
+    const z = D.taches.querySelector(".ax-tache-texte"), l = D.taches.querySelector(".ax-taches-l");
+    if (z) z.closest(".ax-tache").classList.toggle("ax-suite", suiteDessous(z));
+    if (l) { l.classList.toggle("ax-plus-haut", l.scrollTop > 1); l.classList.toggle("ax-plus-bas", suiteDessous(l)); }
+  }
+  // Une ligne se montre entière dans la liste qui défile, hors de ses fondus ; `enTete` : en haut, avec celles d'après.
+  const HORS_FONDU = 24;
+  function montrerLigne(li, enTete) {
+    const z = li && li.parentNode;
+    if (!z || z.scrollHeight <= z.clientHeight) return;
+    const a = li.getBoundingClientRect(), b = z.getBoundingClientRect(), haut = a.top - b.top - HORS_FONDU, bas = a.bottom - b.bottom + HORS_FONDU;
+    const y = haut < 0 || (enTete && bas > 0) ? haut : bas > 0 ? Math.min(bas, haut) : 0;
+    if (y) z.scrollBy({ top: y, behavior: enTete && !CALME_AX.matches ? "smooth" : "auto" });
   }
   function focaliser(sel) {
     const c = sel && D.taches.querySelector(sel);
     if (c && !c.disabled) c.focus({ preventScroll: true });
-    // La ligne visée se montre dans la liste, qui défile.
-    const li = c && c.closest(".ax-tache"), z = li && li.parentNode;
-    if (z && z.scrollHeight > z.clientHeight) {
-      const a = li.getBoundingClientRect(), b = z.getBoundingClientRect();
-      if (a.top < b.top) z.scrollTop -= b.top - a.top + 4;
-      else if (a.bottom > b.bottom) z.scrollTop += Math.min(a.bottom - b.bottom + 4, a.top - b.top);
-    }
+    montrerLigne(c && c.closest(".ax-tache"));
   }
 
   function clicTache(e) {
@@ -1727,7 +1735,14 @@
     if (t.getAttribute("aria-disabled") === "true" || (t.dataset.axGeste && redouble)) return;
     if (e.detail) B.coup = { x: e.clientX, y: e.clientY };
     if (t.classList.contains("ax-taches-t")) { B.replie = !B.replie; fermerLigne(true); dessinerTaches(); focaliser(".ax-taches-t"); return; }
-    if (t.classList.contains("ax-taches-plus")) { B.plus = !B.plus; dessinerTaches(); focaliser(".ax-taches-plus"); return; }
+    if (t.classList.contains("ax-taches-plus")) {
+      B.plus = !B.plus;
+      dessinerTaches();
+      focaliser(".ax-taches-plus");
+      const z = D.taches.querySelector(".ax-taches-l");
+      if (B.plus) montrerLigne(z.children[VISIBLES], true); else z.scrollTop = 0;
+      return;
+    }
     const id = t.dataset.axId || t.dataset.axLigne, l = B.lignes.find((x) => x.id === id);
     if (!l) return;
     if (t.dataset.axGeste) { traiter(l, t.dataset.axGeste); return; }

@@ -659,6 +659,8 @@ const SECTIONS = {
   // Point 12 : la première lecture du fil peut durer une à deux minutes.
   async premiere(p) {
     await neuve(p, { fil: filPasse(4) });
+    // La relecture du chargement passe d'abord : c'est la lecture de l'ouverture qu'on retient.
+    for (let i = 0; i < 100 && !porte.lus.some((x) => x.startsWith("GET /conversation")); i++) await p.waitForTimeout(20);
     await calme(p);
     const lacher = retenir("GET /conversation");
     await p.click("#ax-bouton");
@@ -689,6 +691,220 @@ const SECTIONS = {
     await recharger(p);
     cas("une ligne nouvelle la rallume", await allumee());
     cas("ce qui est gardé ne porte aucun nom ni numéro", !/Premier|Second|7900000/.test(await p.evaluate(() => JSON.stringify(localStorage))));
+  },
+
+  // Point 13 : les types de biens se lisent en entier à côté du panneau.
+  async onglets(p) {
+    if (p.taille !== "ordi") return;
+    await neuve(p);
+    await ouvrir(p);
+    for (const [largeur, rangs] of [[1440, 1], [1280, 2]]) {
+      await p.setViewportSize({ width: largeur, height: 900 });
+      await p.waitForTimeout(400);
+      const m = await p.evaluate(() => {
+        const z = document.querySelector(".ligne-onglets .onglets"), r = z.getBoundingClientRect(), v = document.querySelector(".ligne-onglets .vues").getBoundingClientRect();
+        const b = [...z.children].map((e) => ({ nom: e.textContent, r: e.getBoundingClientRect() }));
+        return { coupes: b.filter((x) => x.r.left < r.left - 1 || x.r.right > r.right + 1 || x.r.top < r.top - 1 || x.r.bottom > r.bottom + 1).map((x) => x.nom), rangs: new Set(b.map((x) => Math.round(x.r.top))).size,
+          libre: Math.round(v.left - Math.max(...b.filter((x) => x.r.bottom > v.top && x.r.top < v.bottom).map((x) => x.r.right))), noms: b.length };
+      });
+      cas(`${largeur} px, panneau ouvert : chaque type de bien en entier, sur ${rangs === 1 ? "une ligne" : "deux lignes au plus"}, à 16 px au moins de « Grille »`, m.noms >= 5 && !m.coupes.length && m.rangs <= rangs && m.libre >= 16, m);
+    }
+    await p.setViewportSize(TAILLES.ordi.viewport);
+  },
+
+  // Point 14 : « Voir les N » amène la première ligne neuve en vue ; ce qui dépasse se fond.
+  async plus(p) {
+    await neuve(p, { envoi: envoiPrepare({ texte: Array.from({ length: 16 }, (_, i) => `Ligne ${i + 1} du message, assez longue pour prendre toute la largeur.`).join("\n") }) });
+    for (let i = 0; i < 6; i++) await demande({ nom: `Appel ${"ABCDEF"[i]}`, telephone: `+4179000008${i}` });
+    await ouvrir(p);
+    const plus = p.locator(".ax-taches-plus");
+    await plus.waitFor();
+    const place = (n) => p.evaluate((i) => { const z = document.querySelector(".ax-taches-l").getBoundingClientRect(), r = document.querySelectorAll(".ax-taches-l > .ax-tache")[i].getBoundingClientRect(); return [Math.round(r.top - z.top), Math.round(z.bottom - r.bottom)]; }, n);
+    const fondus = () => p.evaluate(() => { const z = document.querySelector(".ax-taches-l"), m = getComputedStyle(z).maskImage || getComputedStyle(z).webkitMaskImage; return ["haut", "bas"].filter((c) => z.classList.contains("ax-plus-" + c)).join() + (m && m !== "none" ? " fondu" : ""); });
+    await calme(p);
+    cas("une ligne continue sous le bord : le bas de la liste se fond, pas le haut", await fondus() === "bas fondu", await fondus());
+    await plus.click();
+    await calme(p);
+    const [haut, bas] = await place(3);
+    cas("« Voir les 7 » : la première ligne neuve est en vue, hors des fondus", await plus.textContent() === "Voir moins" && haut >= 20 && bas >= 20, [haut, bas, await plus.textContent()]);
+    cas("…et le haut de la liste se fond aussi", (await fondus()).startsWith("haut"), await fondus());
+    cas("…le curseur reste sur « Voir moins »", await p.evaluate(() => document.activeElement.classList.contains("ax-taches-plus")));
+    await p.evaluate(() => { const z = document.querySelector(".ax-taches-l"); z.scrollTop = z.scrollHeight; });
+    await calme(p);
+    cas("tout en bas, plus rien dessous : le bas ne se fond plus", await fondus() === "haut fondu", await fondus());
+    await plus.click();
+    await calme(p);
+    cas("« Voir moins » revient en haut de la liste", await p.evaluate(() => document.querySelector(".ax-taches-l").scrollTop) === 0 && await fondus() === "bas fondu", await fondus());
+
+    await neuve(p);
+    for (let i = 0; i < 2; i++) await demande({ nom: `Appel ${"AB"[i]}`, telephone: `+4179000008${i}` });
+    await ouvrir(p);
+    await tache(p, "d").nth(1).waitFor();
+    cas("une liste qui tient en entier n'a aucun fondu", await fondus() === "", await fondus());
+  },
+
+  // Point 15 : la fiche d'un bien à côté du panneau, ses boutons sur une seule ligne.
+  async fiche(p) {
+    if (p.taille !== "ordi") return;
+    await neuve(p);
+    await ouvrir(p);
+    const mesure = () => p.evaluate(() => {
+      const h = document.querySelector(".f-haut"), r = h.getBoundingClientRect(), vus = [...h.children].filter((e) => !e.matches(".espace, .saut") && e.getClientRects().length);
+      const b = vus.map((e) => e.getBoundingClientRect()).sort((x, y) => x.left - y.left), milieux = b.map((x) => x.top + x.height / 2);
+      return { ligne: Math.max(...milieux) - Math.min(...milieux) <= 2, tient: b.every((x) => x.left >= r.left - 1 && x.right <= r.right + 1), ecart: Math.round(Math.min(...b.slice(1).map((x, i) => x.left - b[i].right))),
+        retour: h.querySelector(".retour").textContent, coupe: h.querySelector(".retour").scrollWidth > h.querySelector(".retour").clientWidth, quoi: vus.map((e) => e.className.split(" ").at(-1)).join(), effacer: [...h.querySelectorAll("#f-visi option")].some((o) => o.value === "effacer"), haut: Math.round(r.height) };
+    });
+    for (const largeur of [1440, 1280, 1100, 1024, 820]) {
+      await p.setViewportSize({ width: largeur, height: 900 });
+      await p.evaluate((slug) => { S.site = "tous"; A.ouvrir(slug); }, BIEN_ESSAI.slug);
+      await attendre(p, () => S.vue === "fiche" && document.querySelector(".f-haut"));
+      await p.waitForTimeout(400);
+      const m = await mesure();
+      cas(`${largeur} px, panneau ouvert : le retour, la visibilité et PDF sur une ligne, « Effacer » dans la liste`, m.ligne && m.tient && m.ecart >= 8 && m.quoi === "retour,btn-pdf,visi-tel" && m.effacer && m.retour === "← Portefeuille" && !m.coupe, m);
+      const bord = await p.evaluate(() => Math.round(document.querySelector(".f-photo").getBoundingClientRect().right - document.querySelector(".barre input").getBoundingClientRect().right));
+      if (largeur < 1100) cas(`${largeur} px : la recherche va jusqu'au bord de la photo`, Math.abs(bord) <= 1, bord);
+    }
+    await p.evaluate(() => { document.querySelector(".f-haut .retour").textContent = "← Alexandra de Montmollin-Exemple et Associés"; });
+    const long = await mesure();
+    cas("820 px, un nom trop long pour la ligne : il se coupe par des points, la ligne reste une", long.ligne && long.tient && long.coupe && long.ecart >= 8 && await p.evaluate(() => getComputedStyle(document.querySelector(".f-haut .retour")).textOverflow) === "ellipsis", long);
+    await p.setViewportSize(TAILLES.ordi.viewport);
+    await fermer(p);
+    await p.waitForTimeout(400);
+    const m = await mesure();
+    cas("panneau fermé, la fiche garde ses quatre boutons de visibilité et « Effacer »", m.quoi === "retour,choix-groupe,btn-pdf,effacer" && m.ligne, m);
+  },
+
+  // Point 16 : en sombre, chaque couleur tient son rôle.
+  async sombre(p) {
+    const envoyer = () => p.evaluate(() => { const c = getComputedStyle(document.querySelector(".ax-envoyer")); return [c.backgroundColor, c.color].join(); });
+    const role = (fond, encre) => p.evaluate(([f, e]) => { const t = document.body.appendChild(document.createElement("i")); t.style.cssText = `background:var(${f});color:var(${e});transition:none`; const c = getComputedStyle(t), r = [c.backgroundColor, c.color].join(); t.remove(); return r; }, [fond, encre]);
+    /** Le contraste d'un texte (ou, sans texte, d'un fond) avec ce qui est peint dessous. */
+    const contraste = (l, quoi) => l.evaluate((e, q) => {
+      const x = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const peindre = (couleurs) => { x.clearRect(0, 0, 1, 1); for (const c of couleurs) { x.fillStyle = c; x.fillRect(0, 0, 1, 1); } return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const clarte = (rgb) => { const [r, g, b] = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const fonds = (el) => { const l = []; for (let n = el; n; n = n.parentElement) l.unshift(getComputedStyle(n).backgroundColor); return l; };
+      const dessous = fonds(q === "fond" ? e.parentElement : e), dessus = [...dessous, q === "fond" ? getComputedStyle(e).backgroundColor : getComputedStyle(e).color];
+      const [a, b] = [clarte(peindre(dessus)), clarte(peindre(dessous))].sort((m, n) => n - m);
+      return Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100;
+    }, quoi);
+    const slugs = gh.donnees().annonces.filter((a) => a.statut === "enligne" || a.affichee !== false).slice(0, 6).map((a) => a.slug);
+    for (const mode of ["clair", "sombre"]) {
+      await neuve(p, { repondre: (c) => (c.texte === "Compose" ? { long: true, reponse: "La fiche est prête.", etapes: [{ code: "texte", n: 0 }] } : { reponse: "Voici les biens.", liste: slugs }) });
+      await p.evaluate((m) => localStorage.setItem("fsp-apparence", JSON.stringify({ mode: m, teinte: "bleu" })), mode);
+      await recharger(p);
+      await ouvrir(p);
+      await p.fill("#ax-champ", "Montre");
+      await p.waitForTimeout(400);
+      cas(`${mode} : « Envoyer » a la couleur des boutons d'action`, await envoyer() === await role("--btn", "--btn-encre"), [await envoyer(), await role("--btn", "--btn-encre")]);
+      await ecrire(p, "Montre");
+      const voir = p.locator(".ax-voir");
+      await voir.waitFor();
+      if (p.taille === "ordi") {
+        const carte = p.locator(".ax-liste .ax-carte").first();
+        await carte.hover();
+        await p.waitForTimeout(300);
+        const c = await contraste(carte.locator(".ax-carte-s"));
+        cas(`${mode} : une carte survolée, sa commune et sa référence se lisent (4,5 au moins)`, c >= 4.5, c);
+        await voir.hover();
+        await p.waitForTimeout(300);
+        const v = await contraste(voir, "fond");
+        cas(`${mode} : « Voir les N » survolé a un fond qui se voit`, v >= 1.1, v);
+        await p.mouse.move(5, 5);
+      }
+      await ecrire(p, "Compose");
+      const barre = p.locator(".ax-compose .ax-carte-t");
+      await barre.waitFor();
+      const b = await contraste(barre, "fond");
+      cas(`${mode} : la barre de la fiche qui se compose se voit`, b >= 1.2, b);
+    }
+  },
+
+  // Point 17 : au doigt, « Oui » et « Non » à 16 px au moins du bouton qui ferme Alix.
+  async doigt(p) {
+    await neuve(p, { fil: [{ id: "n1", de: "greg", genre: "texte", texte: "Rappeler le notaire jeudi", quand: maintenant() }, { id: "n2", de: "alix", genre: "texte", texte: "Je le mets dans les notes ?", quand: maintenant() }] });
+    await ouvrir(p);
+    await tache(p, "q").waitFor();
+    await p.waitForTimeout(500);
+    const m = await p.evaluate(() => {
+      const hauts = [...document.querySelectorAll('.ax-taches [data-ax-tache^="q-"] .btn')].map((b) => b.getBoundingClientRect().top), bas = [document.getElementById("ax-bouton"), document.getElementById("ax-loupe")].map((b) => b.getBoundingClientRect().bottom);
+      return Math.round(Math.min(...hauts) - Math.max(...bas));
+    });
+    cas("« Oui » et « Non » en tête de « À traiter » : 16 px au moins sous la loupe et le bouton d'Alix", m >= 16, m);
+  },
+
+  // Point 18 : un montant ne se coupe pas entre deux lignes.
+  async insecable(p) {
+    const dit = "La villa est à CHF 7’900’000, la maison à 3 500 000 CHF et le terrain à 9 millions pour 1 200 m². Je vous envoie les trois ?";
+    await neuve(p, { repondre: () => ({ reponse: dit }) });
+    await ouvrir(p);
+    await ecrire(p, "Quels prix ?");
+    await filEst(p, ["G Quels prix ?", "A " + dit]);
+    const brut = () => p.evaluate(() => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].at(-1).textContent);
+    const entier = (t) => ["CHF_7’900’000", "3_500_000_CHF", "9_millions", "1_200_m²", "trois_?"].filter((x) => !t.includes(x.replace(/_/g, "\u00a0")));
+    cas("une réponse garde ses montants et son point d'interrogation d'un seul tenant", !entier(await brut()).length, entier(await brut()));
+    await recharger(p);
+    await ouvrir(p);
+    await filEst(p, ["G Quels prix ?", "A " + dit]);
+    cas("…relue aussi", !entier(await brut()).length, entier(await brut()));
+    await p.click("#ax-loupe");
+    await p.fill("#ax-fil-q", "3 500 000 chf");
+    cas("…et se trouve avec des espaces ordinaires", await attendre(p, () => document.querySelectorAll(".ax-fil-in > .ax-msg:not([hidden])").length === 1 && !!document.querySelector(".ax-trouve")));
+  },
+
+  // Point 19 : une carte qui choisit ne ressemble pas à une carte qui ouvre ; un rappel a sa cloche.
+  async cartes(p) {
+    const slugs = gh.donnees().annonces.slice(0, 2).map((a) => a.slug);
+    const chevrons = () => p.evaluate(() => [...document.querySelectorAll(".ax-liste .ax-carte")].map((c) => (c.hasAttribute("data-ax-choix") ? "choisit" : "ouvre") + (c.querySelector(".ax-chev svg") ? " chevron" : "")));
+    await neuve(p, { repondre: (c) => (c.bien ? { reponse: "C’est noté." } : { reponse: "Lequel ?", liste: slugs }) });
+    await ouvrir(p);
+    await ecrire(p, "Envoie la fiche");
+    await p.locator(".ax-liste .ax-carte").nth(1).waitFor();
+    cas("sous « Lequel ? », deux cartes à choisir, sans chevron", JSON.stringify(await chevrons()) === '["choisit","choisit"]', await chevrons());
+    await p.locator(".ax-liste .ax-carte").first().click();
+    cas("…le bien choisi, les cartes ouvrent leur fiche et portent le chevron", await attendre(p, () => [...document.querySelectorAll(".ax-liste .ax-carte")].every((c) => c.hasAttribute("data-ax-bien") && c.querySelector(".ax-chev svg"))), await chevrons());
+
+    await neuve(p, { rappels: [{ id: "r1", texte: "rappeler le notaire", etat: "envoye", quand: maintenant() }],
+      journal: [{ personne: "+41790000077", nom: null, role: "visiteur", dernier: Math.floor(Date.now() / 1000) - 60, messages: 2, extraits: [{ sens: "recu", texte: "Bonjour", quand: Math.floor(Date.now() / 1000) - 60 }] }] });
+    await ouvrir(p);
+    await tache(p, "p").waitFor();
+    await tache(p, "v").waitFor();
+    const dessin = (g) => tache(p, g).locator(".ax-tache-ini svg").first().innerHTML();
+    const cloche = await p.evaluate(() => { const d = document.createElement("div"); d.innerHTML = fa("bell", 16); return d.firstElementChild.innerHTML; });
+    cas("un rappel a la cloche, un visiteur garde sa bulle", await dessin("p") === cloche && await dessin("v") !== cloche);
+  },
+
+  // Point 20 : une erreur s'écrit au-dessus du champ, qui reste sous le doigt.
+  async refus(p) {
+    await neuve(p, { fil: filPasse(6) });
+    await ouvrir(p);
+    const haut = () => p.evaluate(() => Math.round(document.querySelector(".ax-ligne").getBoundingClientRect().top));
+    const avant = await haut();
+    await p.setInputFiles('[data-ax-fichier="document"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("essai") });
+    await p.waitForSelector(".ax-depot-err:not([hidden])");
+    await calme(p);
+    const ecart = await p.evaluate(() => Math.round(document.querySelector(".ax-ligne").getBoundingClientRect().top - document.querySelector(".ax-depot-err").getBoundingClientRect().bottom));
+    cas("un fichier refusé : l'erreur au-dessus du champ, à 16 px, et le champ n'a pas bougé", await haut() === avant && ecart === 16, [avant, await haut(), ecart]);
+  },
+
+  // Point 21 : l'étoile a un nom ; le survol n'appartient qu'à la souris.
+  async survol(p) {
+    await neuve(p, { rappels: [{ id: "r1", texte: "rappeler le notaire", etat: "envoye", quand: maintenant() }] });
+    const fond = (s) => p.evaluate((x) => getComputedStyle(document.querySelector(x)).backgroundColor, s), souris = p.taille === "ordi";
+    const nom = () => p.getAttribute("#ax-bouton", "title");
+    cas("l'étoile dit « Alix »", await nom() === "Alix", await nom());
+    await ouvrir(p);
+    cas("…« Fermer » une fois ouverte", await nom() === "Fermer", await nom());
+    await tache(p, "p").waitFor();
+    for (const [quoi, sel] of [["la coche d'un rappel", ".ax-tache-ok"], ["l'étoile", "#ax-bouton"]]) {
+      if (sel === "#ax-bouton") await fermer(p);
+      await p.mouse.move(5, 500);
+      await p.waitForTimeout(400);
+      const avant = await fond(sel);
+      await p.hover(sel);
+      await p.waitForTimeout(400);
+      cas(souris ? `${quoi} change de fond sous la souris` : `${quoi} ne garde pas de fond après un toucher`, (await fond(sel) !== avant) === souris, [avant, await fond(sel)]);
+    }
   },
 };
 
