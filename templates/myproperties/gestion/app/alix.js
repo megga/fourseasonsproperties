@@ -2136,14 +2136,13 @@
   const RELIRE_MS = 1500, TOUR_MAX_MS = 280000, ECHECS_MAX = 3;
   // `choix` (lot 5) : {texte, bien} sous « Lequel ? » ; le champ et les pièces jointes restent où ils sont. Sans réseau, le
   // message ne quitte pas l'appareil, et les pièces restent au-dessus du champ (le dépôt demande le réseau). Pendant qu'Alix
-  // répond, ou s'il en reste qui attendent, il attend son tour au bout du fil ; gardé dans ce navigateur jusque-là.
+  // répond, ou s'il en reste qui partiront seuls, il attend son tour au bout du fil ; gardé dans ce navigateur jusque-là.
   function envoyer(choix) {
     const texte = choix ? choix.texte : D.champ.value.trim();
     if (!texte || dicteeOccupee() || (!choix && E.jointes.some((j) => j.etat !== "ok"))) return;
     const bien = (choix && choix.bien) || null, horsLigne = navigator.onLine === false;
-    const attend = !horsLigne && !!(E.attente || E.arret || E.enAttente.some((x) => x.attend));
-    // Une réponse encore en train de s'écrire s'achève d'un coup, sans faire repartir un message en attente : ce tour-ci
-    // part, les autres suivront à sa fin.
+    const attend = !horsLigne && !!(E.attente || E.arret || E.enAttente.some((x) => !x.rendu));
+    // Une réponse encore en train de s'écrire s'achève d'un coup.
     if (!attend) finirFlux(true);
     fermerMenuPlus(false);
     let jointes = [];

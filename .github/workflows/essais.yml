@@ -78,5 +78,8 @@ jobs:
       - name: Corrections de la revue
         run: node tests/gestion-revue-navigateur.test.mjs
 
+      - name: Alix en panneau
+        run: node tests/gestion-alix-navigateur.test.mjs
+
       - name: Dictée dans un navigateur
         run: node tests/gestion-dictee-navigateur.test.mjs
