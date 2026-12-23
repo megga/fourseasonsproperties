@@ -273,12 +273,31 @@
     const q = plat(FP.q).trim();
     return (FP.liste || []).filter((f) => !q || plat([f.titre, f.localite, f.reference].join(" ")).includes(q));
   };
-  const ligneFiche = (f) => `<div class="fp-lb-ligne"><button type="button" class="fp-lb" data-a="fp-ouvrir" data-v="${esc(f.slug)}"><span class="fp-lb-vign"><span class="fp-lb-photo">${photo(f.vignette)}</span>${f.alix ? ALIX : ""}</span><span class="fp-lb-texte"><span class="fp-lb-t">${esc(f.titre)}</span><span class="fp-lb-s">${f.localite ? `<span>${esc(f.localite)}</span>` : ""}${f.reference ? `<span>${esc(f.reference)}</span>` : ""}${f.brouillon ? BROUILLON_PUCE : ""}</span></span></button><button type="button" class="fp-lb-suppr" data-a="fp-supprimer" data-v="${esc(f.slug)}" aria-label="Supprimer la fiche" title="Supprimer la fiche">${I.corbeille}</button></div>`;
+  // La commune est sous le titre : en tête du titre (« Collonges Bellerive Villa familiale… », « Genève – Appartement… »),
+  // elle se répète, et la ligne la coupe. Rien ne part d'un nom propre (« Marbella Club Villa »).
+  const racine = (m) => plat(m).replace(/s$/, "");
+  const GENRES_BIEN = /^(villa|appartement|maison|propri[ée]t[ée]|demeure|attique|duplex|triplex|penthouse|studio|loft|chalet|ch[âa]teau|domaine|immeuble|bureaux?|terrain)/i;
+  function titreSansCommune(f) {
+    let reste = f.titre || "";
+    for (const mot of (f.localite || "").match(/[\p{L}\d]+/gu) || []) {
+      const m = reste.match(/^[\s-]*([\p{L}\d]+)/u);
+      if (!m || racine(m[1]) !== racine(mot)) return f.titre;
+      reste = reste.slice(m[0].length);
+    }
+    const suite = reste.replace(/^(\s+[–—-]\s+|\s*[:,|]\s*|\s+)/, "");
+    return suite && (GENRES_BIEN.test(suite) || /^(\s+[–—-]\s|\s*[:,|])/.test(reste)) ? suite[0].toUpperCase() + suite.slice(1) : f.titre;
+  }
+  // Une vente et une location portent souvent le même titre dans la même commune : au téléphone, où la ligne coupe le
+  // titre, ces fiches-là gardent leur référence (fiches.css), et la fenêtre de suppression la donne.
+  const cleFiche = (f) => plat(titreSansCommune(f)).slice(0, 20) + "|" + f.localite;
+  const jumelles = () => { const n = {}; for (const f of FP.liste || []) n[cleFiche(f)] = (n[cleFiche(f)] || 0) + 1; return (f) => n[cleFiche(f)] > 1; };
+  const ligneFiche = (f, jumelle) => `<div class="fp-lb-ligne${jumelle ? " fp-lb-jumelle" : ""}"><button type="button" class="fp-lb" data-a="fp-ouvrir" data-v="${esc(f.slug)}"><span class="fp-lb-vign"><span class="fp-lb-photo">${photo(f.vignette)}</span>${f.alix ? ALIX : ""}</span><span class="fp-lb-texte"><span class="fp-lb-t">${esc(titreSansCommune(f))}</span><span class="fp-lb-s">${f.localite ? `<span>${esc(f.localite)}</span>` : ""}${f.reference ? `<span class="fp-lb-ref">${esc(f.reference)}</span>` : ""}${f.brouillon ? BROUILLON_PUCE : ""}</span></span></button><button type="button" class="fp-lb-suppr" data-a="fp-supprimer" data-v="${esc(f.slug)}" aria-label="Supprimer la fiche" title="Supprimer la fiche">${I.corbeille}</button></div>`;
   function lignesListe() {
     if (FP.erreur && !FP.liste) return `<div class="fp-erreur" role="alert"><span>${esc(FP.erreur)}</span><button type="button" class="btn" data-a="fp-relire-liste">Réessayer</button></div>`;
-    if (!FP.liste) return "";
+    if (!FP.liste) return squelettes(5);
     const l = trouvees();
-    return l.length ? l.map(ligneFiche).join("") : '<p class="fp-vide">Aucun bien</p>';
+    const jumelle = jumelles();
+    return l.length ? l.map((f) => ligneFiche(f, jumelle(f))).join("") : '<p class="fp-vide">Aucun bien</p>';
   }
   const vueListe = () => `<div class="fp-ecran"><div class="fp-liste"><h1 class="titre-page">Fiches PDF</h1>
     <div class="fp-liste-l"><input class="fp-q" id="fp-q" type="search" placeholder="Chercher un bien" aria-label="Chercher un bien" value="${esc(FP.q)}" autocomplete="off"><button type="button" class="fp-nouveau" data-a="fp-nouvelle" aria-label="Nouvelle fiche" title="Nouvelle fiche">${I.plus}</button></div>
@@ -2495,7 +2514,7 @@
     "fp-supprimer": (v) => {
       const f = (FP.liste || []).find((x) => x.slug === v);
       FP.aSupprimer = v;
-      fenetre({ titre: "Supprimer la fiche ?", sous: f ? f.titre : "", cls: "fp-fen", pied: `${btnAnnuler}<button type="button" class="btn" data-a="fp-supprimer-ok">Supprimer</button>` });
+      fenetre({ titre: "Supprimer la fiche ?", sous: f ? f.titre + (f.reference && jumelles()(f) ? `, réf. ${f.reference}` : "") : "", cls: "fp-fen", pied: `${btnAnnuler}<button type="button" class="btn" data-a="fp-supprimer-ok">Supprimer</button>` });
     },
     "fp-supprimer-ok": () => {
       const slug = FP.aSupprimer;
@@ -2519,13 +2538,13 @@
   });
   // Quitter l'écran par la barre de gauche ou le menu du bas : ce qui n'est pas enregistré d'abord.
   const allerAvantFiches = A.aller;
-  A.aller = (v) => {
+  A.aller = (v, el) => {
     if (S.vue === "fiches" && FP.ed) {
       if (v === "fiches") return avantDeQuitter(fermerEditeur);
-      return avantDeQuitter(() => { const ed = FP.ed; if (ed) clearTimeout(ed.tCompo); FP.ed = null; FP.vis = null; lacherCouche(); allerAvantFiches(v); });
+      return avantDeQuitter(() => { const ed = FP.ed; if (ed) clearTimeout(ed.tCompo); FP.ed = null; FP.vis = null; lacherCouche(); allerAvantFiches(v, el); });
     }
     if (v === "fiches" && S.vue !== "fiches") chargerListe(true);
-    allerAvantFiches(v);
+    allerAvantFiches(v, el);
   };
   // Le retour arrière du navigateur (app/historique.js) : un calque se ferme, puis l'éditeur revient à la liste.
   window.fichesArriere = () => {

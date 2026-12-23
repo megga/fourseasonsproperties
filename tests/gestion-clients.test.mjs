@@ -123,6 +123,17 @@ cas("ni ne la lit, ni ne la modifie, ni ne la supprime",
 const listeGreg = await appel("/api/gestion/clients");
 cas("Greg (admin) la voit, avec ses biens", listeGreg.corps.recherches.some((r) => r.id === r1.id && r.biens.includes(cible.slug)));
 
+{
+  // La page d'un client montre tous ses biens (revue du 23.12.2026). `biens` reste à vingt : Alix y compare ses passages de
+  // 8 h et de 18 h, et une liste d'un coup plus longue lui ferait annoncer à Greg des dizaines de « nouveaux » biens.
+  const large = (await appel("/api/gestion/clients/recherches", { methode: "POST", corps: { client: { nom: "Très large" }, criteres: { transaction: "vente", devise: "CHF" } } })).corps.recherche;
+  const attendus = biensPour(donnees, large.criteres).map((a) => a.slug);
+  const lue = (await appel("/api/gestion/clients")).corps.recherches.find((r) => r.id === large.id);
+  cas("tous les biens d'une recherche large, pour sa page", attendus.length > 40 && JSON.stringify(lue.tousLesBiens) === JSON.stringify(attendus) && JSON.stringify(large.tousLesBiens) === JSON.stringify(attendus));
+  cas("les vingt premiers, et eux seuls, pour Alix", JSON.stringify(lue.biens) === JSON.stringify(attendus.slice(0, 20)));
+  await appel(`/api/gestion/clients/recherches/${large.id}`, { methode: "DELETE" });
+}
+
 // ── La civilité (panneau d'Alix, lot 6) ──
 console.log("La civilité d'un client");
 {

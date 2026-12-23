@@ -119,7 +119,6 @@
   button.rate .croix { stroke-dashoffset: 0; }
   @keyframes non { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
   @keyframes tourne { to { transform: rotate(360deg); } }
-  a { color: var(--doux); font-size: 13px; display: inline-block; margin-top: 22px; }
   .champ { display: block; }
   .oeil { display: none; }
   /* Sur téléphone (maquette du 17.11.2026) : plein écran blanc, le logo en
@@ -150,7 +149,6 @@
     main:has(.erreur.visible) .champ { background: var(--cx-champ-erreur); }
     .erreur { order: 3; margin: -4px 0 16px; }
     #bouton { order: 4; height: 52px; margin-top: auto; font-weight: 500; }
-    main > a { order: 5; align-self: center; height: 44px; margin-top: 8px; display: flex; align-items: center; font-size: 14px; color: var(--doux-tel); text-decoration: none; }
   }
 </style>
 </head>
@@ -170,7 +168,6 @@
     </span>
     <button type="submit" id="bouton"><svg class="tourne" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle class="arc" cx="12" cy="12" r="10"></circle><path class="coche" d="M7.5 12.5l3 3 6-6.5"></path><path class="croix" d="M8.5 8.5l7 7"></path><path class="croix" d="M15.5 8.5l-7 7"></path></svg><span id="libelle">Se connecter</span></button>
   </form>
-  <a href="/">Retour au site</a>
 </main>
 <script src="/gestion/motion-mini.js"></script>
 <script>

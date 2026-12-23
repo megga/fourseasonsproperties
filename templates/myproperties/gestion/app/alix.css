@@ -150,11 +150,19 @@ button.ax-carte:hover{background:var(--ax-glace-fonce);border-color:var(--ax-gla
 
 /* L'espace Notes a sa propre barre, « Nouvelle note » à droite : elle laisse la place du bouton. */
 body.ax-actif .n-barre{padding-right:104px}
+/* L'éditeur d'une fiche PDF : « Enregistrer » à gauche du bouton, à la même hauteur ; panneau ouvert, il reprend le bord. */
+@media (min-width:1100px){
+  body.ax-actif .fp-tete{height:80px}
+  body.ax-actif:not(.ax-ouvert) .fp-tete{padding-right:104px}
+}
 
 /* Au doigt (tablette et téléphone) : le bouton à 44 px, à droite de la recherche, qui lui laisse sa place. */
 @media (max-width:1099px){
   .ax-bouton{top:calc(var(--e2) + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));width:44px;height:44px}
   body.ax-actif .barre{padding-right:calc(max(16px,env(safe-area-inset-right,0px)) + 60px)}
+  /* L'éditeur d'une fiche PDF : Français et Anglais à gauche du bouton, à la même hauteur. */
+  body.ax-actif .fp-tel-tete{padding-top:calc(var(--e2) + env(safe-area-inset-top,0px));padding-right:72px}
+  body.ax-actif .fp-tel-tete .fp-langue button{padding:0 10px}
   .ax-panneau{top:0;right:0;bottom:var(--ax-bas);border-radius:0}
   .ax-pan-tete{height:calc(76px + env(safe-area-inset-top,0px))}
   .ax-ligne{height:52px;border-radius:26px;padding-left:18px}
@@ -181,6 +189,10 @@ body.ax-actif .n-barre{padding-right:104px}
   /* La page d'un client : « Modifier » laisse la place du bouton, et la ligne se met à sa hauteur. */
   body.ax-actif .cp-haut{padding-right:60px}
   body.ax-actif #vue.sans-barre > .cp-haut:first-child{margin-top:calc(var(--e2) + env(safe-area-inset-top,0px))}
+  body.ax-actif #vue.sans-barre > .retour:first-child{margin-top:calc(var(--e2) + env(safe-area-inset-top,0px))}
+  /* Envois et Accès : « + » à gauche du bouton, à la même hauteur et à la même taille. */
+  body.ax-actif #vue.sans-barre > .contacts-tete:first-child{align-items:flex-start;padding-right:56px;margin-top:calc(env(safe-area-inset-top,0px) - 4px)}
+  body.ax-actif #vue.sans-barre > .contacts-tete:first-child .contacts-nouveau{flex:none;width:44px;height:44px;margin-top:20px}
   /* Le Suivi : la date passe sous le texte, alignée avec lui. */
   .ax-trace{flex-wrap:wrap;row-gap:2px}
   .ax-trace .ax-trace-alix{align-self:flex-start;margin-top:4px}

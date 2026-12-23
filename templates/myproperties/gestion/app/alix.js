@@ -615,10 +615,9 @@
     if (!b) return;
     if (TELEPHONE.matches) fermer(false);
     // Comme « aller-site » (app/actions.js), puis le type et la commune ; les autres filtres et la recherche s'effacent.
-    Object.assign(S, { onglet: "", statut: "", trans: "", q: "", site: b.site, groupe: GROUPES[m.voir.type] || "Tous", vue: "portefeuille", bien: null });
+    quitterRecherche();
+    Object.assign(S, { onglet: "", statut: "", trans: "", site: b.site, groupe: GROUPES[m.voir.type] || "Tous", vue: "portefeuille", bien: null });
     S.lieu = lieu(b) === b.commune ? b.commune : "";
-    const q = document.getElementById("q");
-    if (q) q.value = "";
     rendre();
     remonter();
   }

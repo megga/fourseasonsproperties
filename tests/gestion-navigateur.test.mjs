@@ -273,7 +273,8 @@ const page = await navigateur.newPage({ viewport: { width: 1440, height: 900 } }
 const erreurs = [];
 page.on("pageerror", (e) => erreurs.push(e.message));
 const toast = async (texte) => { await page.locator("#toast", { hasText: texte }).waitFor({ timeout: 8000 }); return true; };
-const pret = () => page.waitForFunction(() => typeof S !== "undefined" && S.pret && document.querySelectorAll(".carte, .liste-ligne, .vide").length > 0);
+// Rechargée, la page revient où elle était (V2.20.0) : les biens ne sont attendus que dans le portefeuille.
+const pret = () => page.waitForFunction(() => typeof S !== "undefined" && S.pret && (S.vue !== "portefeuille" || document.querySelectorAll(".carte, .liste-ligne, .vide").length > 0));
 // Les gestes envoyés au serveur sont tous partis (le rangement des photos n'attend plus le serveur pour s'afficher).
 const calme = () => page.waitForFunction(() => !document.body.classList.contains("occupe"));
 // Les entrées du menu de gauche et de la barre du bas, dans l'ordre, telles que l'application les dessine.

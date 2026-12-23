@@ -86,7 +86,7 @@ const MAX_ENVOIS = 200; // par recherche
 const TROP_D_ENVOIS = `${MAX_ENVOIS} envois au plus pour ce client : retirez-en.`;
 const MAX_REFERENCE = 160;
 const COURTIER_PAR_DEFAUT = "gregory-lyonnet"; // une recherche reprise sans courtier revient à Greg
-const MAX_BIENS = 20;
+const MAX_BIENS = 20; // ceux qu'Alix lit pour une recherche
 // Match ne montre que les recherches en cours : un contact conclu ou suspendu ne cherche plus.
 const CHERCHE_ENCORE = new Set(["active", "en-attente"]);
 const MAX_PAIRES = 500; // par geste de Match
@@ -493,9 +493,12 @@ async function routes(request, env, route, config, session, github, attendre = (
   const db = () => baseDesRecherches(env);
   const lesMiennes = () => recherchesVisibles(env, session);
   // Les biens d'une recherche, sans ceux que Greg a écartés pour elle dans Match (Greg, 21.12.2026). `ecartes` : déjà lus.
+  // `tousLesBiens` pour la page du client (revue du 23.12.2026 : elle s'arrêtait à vingt) ; `biens`, les vingt premiers,
+  // pour Alix, qui annonce à Greg ce qui s'y ajoute (packs/immobilier/recherches.py) : l'allonger lui ferait tout annoncer.
   const avecBiens = async (r, donnees, ecartes) => {
     const e = ecartes || await ecartees(await db(), [r.id]);
-    return { ...r, biens: repond(r) ? biensPour(donnees, r.criteres).filter((a) => !e.has(r.id + " " + a.slug)).slice(0, MAX_BIENS).map((a) => a.slug) : [] };
+    const tous = repond(r) ? biensPour(donnees, r.criteres).filter((a) => !e.has(r.id + " " + a.slug)).map((a) => a.slug) : [];
+    return { ...r, biens: tous.slice(0, MAX_BIENS), tousLesBiens: tous };
   };
   // Les envois (module envois) : leurs relances suivent chaque écriture (gestion/envois.mjs). Sans le module, un
   // rappel reçu est ignoré, et une relance déjà posée peut seulement partir.
