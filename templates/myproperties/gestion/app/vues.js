@@ -449,7 +449,7 @@ function vueAlix() {
     const o = JOURNAL.ouvert === p.personne, chiffres = String(p.personne).replace(/\D/g, "");
     return `<div class="rech-item"><button type="button" class="rech-tete" data-a="journal-deplier" data-v="${esc(p.personne)}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(p.nom || "Sans nom WhatsApp")}</span><span class="sous">${esc(telephone("+" + chiffres) || p.personne)}, ${esc(roles[p.role] || "Visiteur")}, dernier message le ${heure(p.dernier)}</span></span><span class="puce">${pluriel(p.messages, "message", "messages")}</span></button>
       ${o ? `<div class="rech-corps">${p.extraits.map((m) => `<div class="extrait${m.sens === "envoye" ? " envoye" : ""}"><span class="sous">${m.sens === "envoye" ? "Alix" : esc(p.nom || "Message reçu")}, ${heure(m.quand)}</span><p>${esc(m.texte)}</p></div>`).join("")}
-        <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:${href}">Appeler</a></div></div>` : ""}</div>`;
+        <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:+${chiffres}">Appeler</a></div></div>` : ""}</div>`;
   }).join("") : "";
   return `<h1 class="titre-page"><em>Activité</em></h1>
   <div class="ligne-compte"><div class="compte num"${d ? "" : ' style="visibility:hidden"'}>${n} <em>${n > 1 ? "personnes" : "personne"}</em></div><div class="choix-groupe">${[["jour", "Aujourd’hui"], ["sept", "7 jours"], ["trente", "30 jours"]].map(([k, l]) => `<button type="button" data-a="alix" data-v="${k}" aria-pressed="${S.alix === k}">${l}</button>`).join("")}</div></div>

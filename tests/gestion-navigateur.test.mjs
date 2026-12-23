@@ -145,7 +145,7 @@ async function reponseDesGestes(recu) {
       const statut = journalAlix.refus.shift();
       if (statut) return Response.json({ erreur: "refus" }, { status: statut });
       await new Promise((ok) => setTimeout(ok, journalAlix.attente));
-      return Response.json({ periode: "", total: 1, personnes: [{ personne: "+41790000031", nom: "Marion", role: "visiteur", dernier: 1794860000, messages: 2, extraits: [] }] });
+      return Response.json({ periode: "", total: 1, personnes: [{ personne: "+41790000031", nom: "Marion", role: "visiteur", dernier: 1794860000, messages: 2, extraits: [{ sens: "recu", texte: "Bonjour, la villa est-elle libre ?", quand: 1794860000 }] }] });
     }
     // Le panneau d'Alix (gestion/alix.mjs, module alix-panneau) : un historique de deux messages, puis une réponse ;
     // `panne` rend 503 (Alix ne répond pas). Le compte se lit dans l'en-tête signé X-Gestion-Compte (v3:<compte>:…),
@@ -1824,6 +1824,14 @@ try {
   cas("Activité, journal lent : la roue, sans texte", await enAttente());
   await page.waitForSelector("#vue .rech-item", { timeout: 8000 });
   cas("…puis la liste, sans la roue", (await page.textContent("#vue .rech-nom")).trim() === "Marion" && await page.locator("#vue .fp-roue").count() === 0);
+  // Déplier une personne échouait depuis le 19.12.2026 (« href is not defined ») : rien ne s'ouvrait.
+  await page.click('#vue [data-a="journal-deplier"]');
+  await page.waitForTimeout(500);
+  cas("une conversation s'ouvre, avec son message et « Appeler »", await page.evaluate(() => {
+    const c = document.querySelector("#vue .rech-corps");
+    return c?.querySelector(".extrait p")?.textContent === "Bonjour, la villa est-elle libre ?" && c.querySelector('a[href^="tel:"]')?.getAttribute("href") === "tel:+41790000031";
+  }));
+  await page.click('#vue [data-a="journal-deplier"]');
   Object.assign(journalAlix, { attente: 0, refus: [503], appels: 0 });
   await page.click('[data-a="alix"][data-v="sept"]');
   await page.waitForTimeout(1500);
