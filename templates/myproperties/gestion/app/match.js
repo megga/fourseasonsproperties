@@ -54,9 +54,9 @@ function ligneClientMatch(p) {
     <span class="m-initiales" aria-hidden="true">${esc(initiales(r.nom))}</span>
     <span class="m-client-texte"><span class="m-nom-ligne"><button type="button" class="m-nom" data-a="voir-recherche" data-v="${r.id}">${esc(r.nom)}</button>${nouvelle(p) ? '<span class="m-neuf" aria-label="nouveau"></span>' : ""}</span>
       <span class="sous">${esc(criteres(r))}</span></span>
-    ${envoi ? `<span class="m-valide"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Validé le ${dateLongue(envoi.envoye)}</span>`
+    ${envoi ? `<span class="m-valide">${fa("check", 14)}Validé le ${dateLongue(envoi.envoye)}</span>`
       : `<button type="button" class="btn btn-blanc m-valider" data-a="m-valider" data-v="${p.recherche} ${p.slug}">Valider</button>
-      <button type="button" class="m-ecarter" data-a="m-ecarter" data-v="${p.recherche} ${p.slug}" aria-label="Écarter ${esc(r.nom)}" title="Écarter"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>`}
+      <button type="button" class="m-ecarter" data-a="m-ecarter" data-v="${p.recherche} ${p.slug}" aria-label="Écarter ${esc(r.nom)}" title="Écarter">${fa("xmark", 18)}</button>`}
   </div>`;
 }
 
@@ -80,7 +80,7 @@ function vueMatch() {
       </div>
       <h3 class="m-section">Clients</h3>
       <div class="m-clients">${clients.map(ligneClientMatch).join("")}</div>`
-      : '<div class="vide m-fini"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>Tout est traité.</div>'}</div>
+      : '<div class="vide m-fini">' + fa("circle-check", 40) + 'Tout est traité.</div>'}</div>
   </div>`;
 }
 

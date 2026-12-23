@@ -6,7 +6,7 @@ const choixCarnet = () => `<div class="choix-groupe carnets" role="group" aria-l
 // Le grand titre : « Contacts » avec les pastilles (téléphone, tablette), le nom du carnet sans elles (ordinateur). L'un
 // des deux mots est caché (display:none, app.css) : les lecteurs d'écran n'en lisent qu'un.
 const titreCarnet = (nom) => `<span class="titre-carnets">Contacts</span><span class="titre-carnet">${nom}</span>`;
-const ICONES = { portefeuille: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', recherches: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', alix: '<path d="M4 5h16v11H9l-5 4z"/>', reglages: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', plus: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>' };
+const ICONES = { portefeuille: "house", recherches: "user", alix: "comment", reglages: "sliders", plus: "ellipsis" };
 function rendreNav() {
   $("#version").textContent = VERSIONS[0].numero;
   const v = S.vue === "fiche" ? "portefeuille" : S.vue;
@@ -30,7 +30,7 @@ function rendreNav() {
   // Réglages (le pied du menu, statique dans index.html) ne règle que les sites (T3) ; avec l'Apparence, il est là pour tous.
   $('.rail-liens [data-a="reglages"]').hidden = !allume("sites") && !allume("apparence");
   $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches", "contacts"], ["alix", "Activité", "aller", "alix", "alix"], ["plus", "Plus", "plus", ""]]
-    .filter(([, , , , module]) => !module || allume(module)).map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces", "match", "fiches", "envois"].includes(v)))}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>${l}</button>`).join("");
+    .filter(([, , , , module]) => !module || allume(module)).map(([k, l, a, val]) => `<button type="button" data-a="${a}" data-v="${val}"${cur(v === k || (k === "recherches" && v === "partenaires") || (k === "plus" && ["parametres", "versions", "acces", "match", "fiches", "envois"].includes(v)))}>${fa(ICONES[k], 22)}${l}</button>`).join("");
 }
 
 /* Portefeuille */
@@ -283,33 +283,16 @@ function listeContacts() {
 // La page client repensée (maquette validée par Julien le 19.12.2026, planches 38 à 42) : des icônes au trait (1,6,
 // couleur du texte), le logo WhatsApp plein.
 const IC_CLIENT = {
-  tel: '<path d="M5 4h3.5l1.8 4.6-2.3 1.4a11 11 0 0 0 5.9 5.9l1.4-2.3 4.7 1.8V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
-  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.6 6.6 8.4 6.1 8.4-6.1"/>',
-  cloche: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
-  par: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  type: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/>',
-  lieu: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
-  budget: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 10v4M17.5 10v4"/>',
-  surface: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
-  parcelle: '<path d="M3 20h18"/><path d="M7 20v-4M7 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM15 20V9l4-3v14"/>',
-  chambres: '<path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 15h18M3 18v2M21 18v2"/><path d="M7 10V8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2"/>',
-  sdb: '<path d="M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M6 12V6.5a2 2 0 0 1 3.6-1.2M7.5 19l-1 2M16.5 19l1 2"/>',
-  places: '<path d="M5 17h14v-4l-2-5H7l-2 5z"/><path d="M5 13h14M7.5 17v2M16.5 17v2"/>',
-  piscine: '<path d="M3 16c2 0 2-1.4 4.5-1.4S9.5 16 12 16s2-1.4 4.5-1.4S18.5 16 21 16M3 20c2 0 2-1.4 4.5-1.4S9.5 20 12 20s2-1.4 4.5-1.4S18.5 20 21 20"/><path d="M8 13V6a2 2 0 0 1 4 0M16 13V6a2 2 0 0 0-4 0M8 9h8"/>',
-  renovation: '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5 17 4l3 3-2.5 2.5"/>',
-  delai: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
-  financement: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
-  offmarket: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-  oui: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-  non: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
-  envoi: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>',
-  retour: '<path d="M4 5h16v11H9l-5 4z"/>',
+  tel: "phone", mail: "envelope", cloche: "bell", par: "user", type: "house", lieu: "location-dot", budget: "money-bill",
+  surface: "expand", parcelle: "tree", chambres: "bed", sdb: "bath", places: "car", piscine: "person-swimming",
+  renovation: "screwdriver-wrench", delai: "calendar", financement: "building-columns", offmarket: "lock", oui: "check",
+  non: "ban", envoi: "paper-plane", retour: "comment",
 };
 // Le logo WhatsApp (Simple Icons), plein, de la couleur du texte.
 const LOGO_WHATSAPP = '<path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/>';
 const icClient = (k, t = 18) => k === "wa"
   ? `<svg class="cp-i" width="${t}" height="${t}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${LOGO_WHATSAPP}</svg>`
-  : `<svg class="cp-i" width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC_CLIENT[k]}</svg>`;
+  : fa(IC_CLIENT[k], t, 'class="cp-i" aria-hidden="true"');
 
 // Le dernier envoi d'un bien à ce client, par son slug ou par sa référence (comme envoiDe de match.js, qui n'est chargé
 // qu'avec le module match).

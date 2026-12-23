@@ -210,7 +210,7 @@
 .fp-ile-barre button{width:calc(36px * var(--fp-inv,1));height:calc(36px * var(--fp-inv,1));display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:calc(8px * var(--fp-inv,1));background:none;color:var(--nuit);cursor:pointer;transition:background .15s,color .15s}
 .fp-ile-barre button:hover{background:var(--sable)}
 .fp-ile-barre .fp-ile-glisse{cursor:grab;touch-action:none}
-.fp-ile-glisse svg{width:calc(10.5px * var(--fp-inv,1));height:calc(14px * var(--fp-inv,1))}
+.fp-ile-glisse svg{width:calc(16px * var(--fp-inv,1));height:calc(16px * var(--fp-inv,1))}
 .fp-ile-barre .fp-ile-retirer:hover{color:var(--rouge)}
 .fp-ile-retirer svg{width:calc(16px * var(--fp-inv,1));height:calc(16px * var(--fp-inv,1))}
 .fp-ile-sep{flex:none;width:calc(20px * var(--fp-inv,1));height:calc(1px * var(--fp-inv,1));margin:calc(2px * var(--fp-inv,1)) 0;background:var(--trait)}
