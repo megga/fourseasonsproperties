@@ -41,6 +41,7 @@ const RENDU = RENDU_D1 ? { RENDU: "d1", ANNONCES: ANNONCES_D1 } : {};
 const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).default;
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
+const { oublierCompteurs } = await import(pathToFileURL(path.join(SITE, "gestion", "compteurs.mjs")));
 const { FICHIERS_DES_SITES } = await import(pathToFileURL(path.join(SITE, "gestion", "actions.mjs")));
 
 const SITE_CH = "https://fspgeneva.com";
@@ -277,7 +278,14 @@ const bloque = await essai("198.51.100.7", MDP_UN_ICI);
 cas("dix mauvais mots de passe ferment les biens à cette adresse, même au bon", bloque.status === 429 && !bloque.headers.get("Set-Cookie"));
 cas("sur la carte aussi : 429 en JSON", (await essai("198.51.100.7", MDP_UN_ICI, true)).status === 429);
 cas("une autre adresse entre toujours", (await essai("198.51.100.8", MDP_UN_ICI)).status === 303);
-cas("les adresses ne sont gardées que hachées", !new TextDecoder().decode(R2.objets.get("acces/biens-essais.json").octets).includes("198.51"));
+cas("le compteur ne passe plus par R2", !R2.objets.has("acces/biens-essais.json"));
+// Comptés avant d'être vérifiés : trente essais envoyés ensemble ne passent pas sous le plafond de dix.
+{
+  let verifies = 0;
+  const rafale = await Promise.all(Array.from({ length: 30 }, (_, i) => essai("198.51.100.40", "Faux-rafale-" + i)));
+  verifies = rafale.filter((r) => r.status === 401).length;
+  cas("une rafale de trente essais : dix vérifiés au plus, les autres refusés", verifies <= 10 && rafale.every((r) => r.status === 401 || r.status === 429));
+}
 await gestion("/api/gestion/acces/verrou/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
 await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
 oublierAcces();
@@ -285,7 +293,7 @@ const duSite = await essai("198.51.100.7", "preversion");
 cas("bloquée pour les biens, cette adresse entre encore le mot de passe du site depuis une fiche", duSite.status === 303 && (duSite.headers.get("Set-Cookie") || "").startsWith("mp_acces="));
 await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: false } });
 oublierAcces();
-R2.objets.delete("acces/biens-essais.json");
+oublierCompteurs();
 
 console.log("\nun bien renommé (le château de Satigny)");
 const { RENOMMES, reprendreAnciens, slugActuel } = await import(pathToFileURL(path.join(SITE, "gestion", "renommes.mjs")));
