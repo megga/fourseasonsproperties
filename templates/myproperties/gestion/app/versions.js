@@ -24,7 +24,7 @@ const VERSIONS = [
       ["Amélioration", "Les longs titres se lisent en entier dans Notes, et sur deux lignes dans Match."],
       ["Amélioration", "Pendant le chargement, la place des lignes se dessine en gris, et les nombres paraissent une fois lus."],
       ["Amélioration", "Les textes gris sont plus foncés, et la ligne survolée se pose sur un fond."],
-      ["Amélioration", "Sur un petit écran, Réglages et Déconnexion restent en bas du menu."],
+      ["Amélioration", "Sur un écran de portable, le menu se resserre pour tenir en entier, Réglages et Déconnexion compris."],
     ],
   },
   {

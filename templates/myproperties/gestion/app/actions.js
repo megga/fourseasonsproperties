@@ -186,7 +186,7 @@ const A = {
     // « Annuler » le remet dans l'état d'avant : parmi les masqués, ou sur les sites (privé s'il l'était).
     if (v === "archivee") {
       const annuler = () => agir(() => (cache ? API.archiver(b.slug, false) : API.masquer(b.slug, false)), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); });
-      return agir(() => API.archiver(b.slug, true), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Bien archivé. Il n’est plus sur les sites et reste dans « Archivés ».", { libelle: "Annuler", faire: annuler }); });
+      return agir(() => API.archiver(b.slug, true), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Bien archivé. Il n’est plus sur les sites et reste dans «\u00a0Archivés\u00a0».", { libelle: "Annuler", faire: annuler }); });
     }
     if (v === "masquee" && b.statut === "archivee") return agir(() => API.archiver(b.slug, false), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Sorti des archives. Le bien reste masqué."); });
     if (b.statut === "acompleter" && v !== "masquee") { ouvrirPhotos(); return toast("Ajoutez une première photo : l’annonce passera en ligne."); }

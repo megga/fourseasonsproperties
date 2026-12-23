@@ -265,7 +265,9 @@ function paMemoire() {
 const paVue = function () {
   if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Paramètres</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
   const parties = partiesReliees(), i = parties[S.partie] ? S.partie : 0, [titre, l] = parties[i];
-  const corps = PA_BLOCS[titre] ? paTitre(titre) + PA_BLOCS[titre].map(([t, ks]) => [t, ks.filter((k) => l.some(([x]) => x === k))]).filter(([, ks]) => ks.length).map(([t, ks]) => paBloc(t, ks.map(paReglage).join(""))).join("")
+  // Des intertitres seulement pour grouper : un seul réglage par bloc, et ils répéteraient son nom.
+  const blocs = (PA_BLOCS[titre] || []).map(([t, ks]) => [t, ks.filter((k) => l.some(([x]) => x === k))]);
+  const corps = blocs.some(([, ks]) => ks.length > 1) ? paTitre(titre) + blocs.filter(([, ks]) => ks.length).map(([t, ks]) => paBloc(t, ks.map(paReglage).join(""))).join("")
     : titre === "Ce qu’elle fait seule" ? paGestes() : titre === "Les partenaires" ? paPartenaires() : titre === "Sa mémoire" ? paMemoire()
     : paTitre(titre) + l.map(([k]) => paReglage(k)).join("");
   return `<h1 class="titre-page"><em>Paramètres</em></h1>

@@ -8,6 +8,7 @@ const choixCarnet = () => `<div class="choix-groupe carnets" role="group" aria-l
 const titreCarnet = (nom) => `<span class="titre-carnets">Contacts</span><span class="titre-carnet">${nom}</span>`;
 // En attendant les données : la place des lignes à venir, en gris (.squelette, app.css).
 const squelettes = (n, avecPhoto = true) => `<div class="squelettes" aria-hidden="true">${`<div class="squelette">${avecPhoto ? '<i class="sq-photo"></i>' : ""}<span><i class="sq-titre"></i><i class="sq-sous"></i></span></div>`.repeat(n)}</div>`;
+let entreeActive = "";
 const ICONES = { portefeuille: "house", recherches: "user", alix: "comment", reglages: "sliders", plus: "ellipsis" };
 function rendreNav() {
   $("#version").textContent = VERSIONS[0].numero;
@@ -31,6 +32,9 @@ function rendreNav() {
     <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>` : ""}
     ${REGLAGES.admin && allume("sites") ? `<div class="nav-tete">Sites</div>
     <button type="button" data-a="aller" data-v="acces"${cur(v === "acces")}><span class="barre-active"></span>Accès</button>` : ""}`;
+  // La page qui s'ouvre a son entrée à l'écran, même sur une fenêtre basse ; le menu relu ensuite reste où on l'a mis.
+  const active = $('#nav [aria-current="page"]'), cle = active ? active.dataset.a + active.dataset.v : "";
+  if (cle !== entreeActive) { entreeActive = cle; active?.scrollIntoView({ block: "nearest" }); }
   // Réglages (le pied du menu, statique dans index.html) ne règle que les sites (T3) ; avec l'Apparence, il est là pour tous.
   $('.rail-liens [data-a="reglages"]').hidden = !allume("sites") && !allume("apparence");
   $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches", "contacts"], ["alix", "Activité", "aller", "alix", "alix"], ["plus", "Plus", "plus", ""]]

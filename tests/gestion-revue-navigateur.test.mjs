@@ -430,6 +430,66 @@ try {
     cas("« Match » dans Plus ramène à la liste", await page.evaluate(() => S.vue === "match" && !S.match.ouvert));
   });
 
+  // Les constats de la revue des écrans du 23.12.2026.
+  await partie("Écrans, ordinateur", {}, async (page) => {
+    // L'entrée de la page ouverte se voit sans défiler, le pied du menu ne la couvre pas.
+    const active = () => page.evaluate(() => { const e = document.querySelector('#nav [aria-current="page"]').getBoundingClientRect(), p = document.querySelector(".rail-pied").getBoundingClientRect(); return { bas: Math.round(e.bottom), haut: Math.round(e.top), pied: Math.round(p.top) }; });
+    for (const [width, height] of [[1440, 900], [1280, 800], [1100, 760], [1280, 640]]) {
+      await page.setViewportSize({ width, height });
+      for (const v of ["acces", "parametres", "portefeuille"]) {
+        await page.evaluate((v) => { if (v === "portefeuille") A["aller-site"]("tous"); else A.aller(v); }, v);
+        await page.waitForTimeout(60);
+        const m = await active();
+        cas(`${width} × ${height}, ${v} : son entrée se voit dans le menu`, m.haut >= 0 && m.bas <= m.pied, JSON.stringify(m));
+      }
+      const reste = await page.evaluate(() => { const r = document.querySelector(".rail"); return r.scrollHeight - r.clientHeight; });
+      if (height >= 800) cas(`${width} × ${height} : tout le menu tient sans défiler`, reste <= 0, `${reste} px de trop`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => A.aller("acces"));
+    await capture(page, "menu-900");
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await page.evaluate(() => { document.querySelector(".rail").scrollTop = 0; rendreNav(); });
+    cas("le menu relu à l'arrivée de données ne bouge pas sous la main", await page.evaluate(() => document.querySelector(".rail").scrollTop) === 0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => A.aller("parametres"));
+    const n = await page.locator('[data-a="partie"]').count(), seuls = [];
+    for (let i = 0; i < n; i++) {
+      await page.locator('[data-a="partie"]').nth(i).click();
+      seuls.push(...await page.evaluate(() => [...document.querySelectorAll(".parametres .pa-bloc")].filter((b) => b.querySelector("h3") && b.querySelectorAll(".pa-ligne").length === 1 && !b.querySelector("ul,.pa-vide")).map((b) => b.querySelector("h3").textContent)));
+    }
+    cas("aucun intertitre au-dessus d'un seul réglage", !seuls.length, seuls.join(", "));
+  });
+  await partie("Écrans, iPhone", { telephone: true }, async (page) => {
+    await page.evaluate(() => { const b = BIENS.find((x) => x.statut === "enligne"); A.ouvrir(b.slug); A.visi("archivee"); });
+    await page.waitForSelector("#toast .toast-action");
+    await page.waitForTimeout(500);
+    const h = await page.evaluate(() => document.querySelector("#toast .toast-action").getBoundingClientRect().height);
+    cas("« Annuler » a 44 px au doigt et tient dans le message", h >= 44 && await messageTient(page), `${h} px`);
+    cas("le message ne coupe pas la ligne après un guillemet", !/« | »/.test(await page.evaluate(() => document.querySelector("#toast").textContent)));
+    await capture(page, "iphone-annuler");
+    await page.click("#toast .toast-action");
+    await page.waitForFunction(() => bienDe(S.bien).statut === "enligne");
+    // Deux fiches du même titre dans la même commune : la référence les distingue, et elles seules la portent.
+    await page.evaluate(() => A.aller("fiches"));
+    await page.waitForSelector(".fp-lb");
+    const lignes = await page.evaluate(() => [...document.querySelectorAll(".fp-lb")].map((e) => ({ slug: e.dataset.v, titre: e.querySelector(".fp-lb-t").textContent.toLowerCase().slice(0, 20), commune: e.querySelector(".fp-lb-s span")?.textContent, ref: (e.querySelector(".fp-lb-ref")?.getBoundingClientRect().width || 0) > 0 })));
+    const cle = (l) => l.titre + "|" + l.commune, nb = {};
+    for (const l of lignes) nb[cle(l)] = (nb[cle(l)] || 0) + 1;
+    const jumelles = lignes.filter((l) => nb[cle(l)] > 1);
+    cas("des fiches de même titre et même commune montrent leur référence", jumelles.length > 1 && jumelles.every((l) => l.ref), `${jumelles.filter((l) => !l.ref).length} sans, sur ${jumelles.length}`);
+    cas("les autres ne la montrent pas", lignes.filter((l) => l.ref).length < lignes.length / 3, `${lignes.filter((l) => l.ref).length} sur ${lignes.length}`);
+    await page.locator(`.fp-lb[data-v="${jumelles[0].slug}"]`).scrollIntoViewIfNeeded();
+    await capture(page, "iphone-fiches-jumelles");
+    await page.click(`[data-a="fp-supprimer"][data-v="${jumelles[0].slug}"]`);
+    const ref = await page.evaluate((s) => document.querySelector(`.fp-lb[data-v="${s}"] .fp-lb-ref`).textContent, jumelles[0].slug);
+    cas("la fenêtre de suppression dit laquelle", (await texte(page, ".fp-fen") || "").includes(ref), ref);
+    await page.evaluate(() => fermer());
+    await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, idClient);
+    const lignesHaut = await page.evaluate(() => ['.cp-haut [data-a="c-retour"]', ".cp-modifier-tel"].map((q) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(q)); return r.getBoundingClientRect().top; }));
+    cas("« ← Contacts » et « Modifier » sont sur la même ligne", Math.abs(lignesHaut[0] - lignesHaut[1]) < 0.6, lignesHaut.join(" / "));
+  });
+
   await partie("iPhone", { telephone: true }, async (page) => {
     // L'encoche d'un iPhone : 59 px en haut, comme à l'ouverture depuis l'écran d'accueil.
     const cdp = await page.context().newCDPSession(page);
@@ -457,8 +517,8 @@ try {
     cas("Fiches PDF : le rond + à droite de la recherche, 44 px, dans l'écran", await page.evaluate(() => { const b = document.querySelector(".fp-nouveau").getBoundingClientRect(), q = document.querySelector(".fp-q").getBoundingClientRect();
       return Math.round(b.width) === 44 && Math.round(b.height) === 44 && b.left >= q.right + 8 && b.right <= innerWidth - 15 && Math.abs((b.top + b.bottom) / 2 - (q.top + q.bottom) / 2) < 1; }));
     const lignes = await page.evaluate(() => [...document.querySelectorAll(".fp-lb")].map((l) => { const t = l.querySelector(".fp-lb-t"), h = parseFloat(getComputedStyle(t).lineHeight);
-      return { titre: t.textContent, commune: l.querySelector(".fp-lb-s").innerText.trim(), une: t.getBoundingClientRect().height < h * 1.5, ref: [...l.querySelectorAll(".fp-lb-ref")].some((r) => r.offsetParent) }; }));
-    cas("Fiches PDF : le titre sur une ligne, la commune dessous, sans référence", lignes.length > 5 && lignes.every((l) => l.une && !l.ref && !/\n/.test(l.commune)), JSON.stringify(lignes.slice(0, 3)));
+      return { titre: t.textContent, commune: l.querySelector(".fp-lb-s").innerText.trim(), une: t.getBoundingClientRect().height < h * 1.5, ref: [...l.querySelectorAll(".fp-lb-ref")].some((r) => r.offsetParent), jumelle: !!l.closest(".fp-lb-jumelle") }; }));
+    cas("Fiches PDF : le titre sur une ligne, la commune dessous, la référence seulement entre deux titres pareils", lignes.length > 5 && lignes.every((l) => l.une && l.ref === l.jumelle && (l.jumelle || !/\n/.test(l.commune))), JSON.stringify(lignes.slice(0, 3)));
     const repetee = lignes.filter((l) => plat(l.titre).startsWith(plat(l.commune).slice(0, 6)) && l.commune);
     cas("Fiches PDF : la commune ne se répète pas en tête du titre", !repetee.length, JSON.stringify(repetee));
     await page.evaluate(() => { const q = document.querySelector("#fp-q"); q.value = "22FH-PN7U"; q.dispatchEvent(new Event("input", { bubbles: true })); });
