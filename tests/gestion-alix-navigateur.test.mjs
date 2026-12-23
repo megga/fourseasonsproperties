@@ -454,6 +454,39 @@ const SECTIONS = {
     await p.locator(".ax-msg.greg", { hasText: "Oui" }).locator("[data-ax-reessayer]").click();
     await attendre(p, () => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === "Réponse à Oui."));
     cas("…la page rechargée entre-temps : l'heure est gardée avec lui", vus()[1] === deBase(), [vus(), deBase()]);
+
+    // Un tour sans réponse, fini par l'excuse d'Alix ou arrêté ne montre rien de ce qu'il a préparé.
+    const excuse = "Je n’ai pas pu traiter ta demande.", dits = (t, n) => attendre(p, ([t, n]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent === t).length === n, [t, n]);
+    await neuve(p, { ...filLu(), repondre: (c) => (/fiche/.test(c.texte) ? { echec: true, reponse: excuse } : /photos/.test(c.texte) ? { long: true, reponse: "Les voici." } : { reponse: `Réponse à ${c.texte}.` }) });
+    await ouvrir(p);
+    await filEst(p, ["A Bonjour."]);
+    await ecrire(p, "Envoie la fiche");
+    await attendre(p, () => document.querySelector("[data-ax-reessayer]"));
+    await ecrire(p, "Oui");
+    await dits("Réponse à Oui.", 1);
+    cas("écrit sous un message sans réponse : il porte l'heure du message lu avant lui", vus()[1] === deBase(), [vus(), deBase()]);
+    await ecrire(p, "Merci");
+    await dits("Réponse à Merci.", 1);
+    cas("…puis une vraie réponse lue : rien de plus ne part", vus().length === 3 && vus()[2] === null, vus());
+    await ecrire(p, "Encore la fiche");
+    await attendre(p, () => document.querySelector("[data-ax-reessayer]"));
+    await recharger(p);
+    await ouvrir(p);
+    const lue = () => ms(porte.fil.findLast((m) => m.texte === "Réponse à Merci.").quand), sous = await dits(excuse, 2);
+    un = retenir("POST /conversation");
+    await ecrire(p, "Bon");
+    await ecrire(p, "Oui");
+    un();
+    await dits("Réponse à Oui.", 2);
+    cas("…sous l'excuse relue au fil : de même, et pour celui qui attend", sous && vus().length === 6 && vus()[4] === lue() && vus()[5] === lue(), [sous, vus(), lue()]);
+    await ecrire(p, "Et ses photos ?");
+    await p.waitForTimeout(700);
+    await p.click(".ax-envoyer");
+    const arrete = await attendre(p, () => !document.querySelector(".ax-ecrit") && document.querySelector(".ax-envoyer").getAttribute("aria-label") !== "Arrêter");
+    await ecrire(p, "Oui");
+    await dits("Réponse à Oui.", 3);
+    const avantArret = ms(porte.fil.filter((m) => m.texte === "Réponse à Oui.")[1].quand);
+    cas("…après « Arrêter » : de même", arrete && porte.arretes.length === 1 && vus().length === 8 && vus()[7] === avantArret, [arrete, vus(), avantArret]);
   },
 
   // Point 5 : le retour du téléphone ferme ce qui est par-dessus, le plus haut d'abord.

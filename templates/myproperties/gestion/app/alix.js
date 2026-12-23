@@ -2148,8 +2148,10 @@
   // répond, ou s'il en reste qui partiront seuls, il attend son tour au bout du fil ; gardé dans ce navigateur jusque-là.
   // Un message qui a attendu part après des réponses que la personne n'avait pas lues : il porte l'heure (du noyau, en
   // secondes) de la dernière qu'elle avait à l'écran en l'écrivant, celle d'avant le tour en cours. Un « Oui » ne confirme
-  // que ce qu'elle a vu (gestion/alix.mjs, `vu`).
-  const dernierLu = () => E.messages.reduce((t, m) => (m.de === "alix" && cleId(m.id) ? Math.max(t, instant(m)) : t), 0) / 1000;
+  // que ce qu'elle a vu (gestion/alix.mjs, `vu`). Un tour arrêté, sans réponse ou fini par l'excuse d'Alix ne montre rien
+  // de ce qu'il a préparé : le message écrit juste après porte cette heure aussi, et l'excuse ne compte pas.
+  const dernierLu = () => E.messages.reduce((t, m) => (m.de === "alix" && !m.excuse && cleId(m.id) ? Math.max(t, instant(m)) : t), 0) / 1000;
+  const sansSuite = () => { const m = E.messages.at(-1); return !!m && (m.de !== "alix" || !!m.excuse); };
   function envoyer(choix) {
     const texte = choix ? choix.texte : D.champ.value.trim();
     if (!texte || dicteeOccupee() || (!choix && E.jointes.some((j) => j.etat !== "ok"))) return;
@@ -2160,6 +2162,7 @@
     fermerMenuPlus(false);
     let jointes = [];
     if (!choix && !horsLigne) { erreurDepot(""); jointes = E.jointes.splice(0); dessinerJointes(); }
+    const apresEchec = sansSuite();
     const m = { texte, bien, jointes: jointes.map((j) => ({ id: j.id, nom: j.nom, genre: j.genre, type: j.type })), quand: Date.now(), vu: (E.encours || E.arret || { lu: dernierLu() }).lu };
     // Sous la bulle, les pièces lues sur leur route : les vignettes locales ne servent plus.
     m.el = ajouterMessage({ de: "greg", texte, quand: m.quand, bien, vu: m.vu, pieces: piecesLues(m.jointes) }, { suivant: null });
@@ -2167,7 +2170,7 @@
     if (!choix) D.champ.value = "";
     if (horsLigne) pasEnvoye(m, true);
     else if (attend) { m.attend = true; garderMessage(m, "m", PAGE); E.enAttente.push(m); finirFlux(); repartir(); }
-    else partir({ ...m, vu: undefined });
+    else partir({ ...m, vu: apresEchec ? m.vu : undefined });
     majEnvoi();
     auBas();
   }
