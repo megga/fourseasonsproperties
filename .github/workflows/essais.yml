@@ -29,8 +29,8 @@ jobs:
   essais:
     runs-on: ubuntu-latest
     # 25 minutes : sur une PR, les essais unitaires (7 min) et les trois parcours en navigateur (8 min) dépassaient 15
-    # (19.12.2026, PR #267, coupée pendant la dictée).
-    timeout-minutes: 25
+    # (19.12.2026, PR #267, coupée pendant la dictée). 30 depuis le 23.12.2026 : ils en prenaient 21 à 24, plus la revue.
+    timeout-minutes: 30
     env:
       # Le Mac tourne à l'heure de Genève ; les essais passent aussi en UTC
       # (vérifié le 09.12.2026). Fixé pour qu'un essai de date reste stable.
@@ -74,6 +74,9 @@ jobs:
 
       - name: Gestion sur téléphone et iPad
         run: node tests/gestion-telephone.test.mjs
+
+      - name: Corrections de la revue
+        run: node tests/gestion-revue-navigateur.test.mjs
 
       - name: Dictée dans un navigateur
         run: node tests/gestion-dictee-navigateur.test.mjs

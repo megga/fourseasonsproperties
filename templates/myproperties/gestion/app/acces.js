@@ -23,7 +23,7 @@ function chargerAcces(force = false) {
 }
 // La liste se relit à chaque arrivée sur la page : une entrée sur un site, un accès créé par Alix.
 const allerAvantAcces = A.aller;
-A.aller = (v) => { if (v === "acces") ACCES.charge = false; allerAvantAcces(v); };
+A.aller = (v, el) => { if (v === "acces") ACCES.charge = false; allerAvantAcces(v, el); };
 
 // Une date en secondes, en « 2026-12-13 » local, pour dateLongue et le champ date.
 const isoLocal = (t) => { const d = new Date(t * 1000), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };

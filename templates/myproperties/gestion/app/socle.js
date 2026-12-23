@@ -55,8 +55,10 @@ const SCRIPTS_CHARGES = { sites: () => typeof vueAcces === "function", match: ()
   "alix-panneau": () => !!window.AlixPanneau, apparence: () => !!window.Apparence, envois: () => typeof vueEnvois === "function" };
 const allume = (m) => (MODULES ? MODULES.has(m) : SCRIPTS_CHARGES[m] ? SCRIPTS_CHARGES[m]() : true);
 
-// Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026).
-const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "", affichage: "liste", onglet: "", q: "", bien: null, photo: 0, langue: "fr", ouverte: null, depuis: null, alix: "jour", form: null, sale: false, pret: false, ouverts: new Set(), contacts: { q: "", filtre: "", n: 30, tri: "recent", depuisMatch: null, depuisEnvois: null }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null }, match: { bien: null, traites: false, ouvert: false } };
+// Genève par défaut, à la connexion comme à chaque retour sur la gestion (Julien, 19.11.2026). Recharger la page rend
+// l'écran où l'on était (revue du 23.12.2026, historique.js). `avantQ` : les filtres d'avant une recherche ; `carnets` :
+// les clients et les partenaires sont lus.
+const S = { vue: "portefeuille", site: "geneve", groupe: "Tous", lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "", affichage: "liste", onglet: "", q: "", avantQ: null, bien: null, photo: 0, langue: "fr", ouverte: null, depuis: null, alix: "jour", form: null, sale: false, pret: false, carnets: false, ouverts: new Set(), yDepuis: 0, contacts: { q: "", filtre: "", n: 30, tri: "recent", nBiens: 30, y: 0, depuisMatch: null, depuisEnvois: null, depuisBien: null }, partenaires: { q: "", n: 30, tri: "recent", ouvert: null, y: 0 }, match: { bien: null, traites: false, ouvert: false } };
 // Un écran tactile (téléphone, iPad) : on y touche au lieu de glisser à la souris.
 const TACTILE = matchMedia("(pointer: coarse)").matches;
 
@@ -160,7 +162,7 @@ const rechercheDepuis = (r) => ({
   max: r.criteres?.budgetMax || null, ideal: r.criteres?.budgetIdeal || null,
   devise: r.criteres?.devise || "CHF", periode: r.criteres?.periode || "", chambres: r.criteres?.chambres || null, chambresMax: r.criteres?.chambresMax || null,
   statut: r.suivi?.statut || "active", relance: r.suivi?.relance || null, envois: r.envois || [],
-  biens: r.biens || [], brut: r,
+  biens: r.tousLesBiens || r.biens || [], brut: r,
 });
 // « 1er décembre 2026 » d'une date « 2026-12-01 », sans coupure de ligne (espaces insécables).
 const dateLongue = (d) => { const [a, m, j] = d.split("-").map(Number); return `${j === 1 ? "1er" : j}\u00a0${["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"][m - 1]}\u00a0${a}`; };
@@ -185,9 +187,16 @@ const FILTRES_CONTACTS = [["relancer", "À relancer"], ["active", "Actifs"], ["e
 const dansFiltre = (r, f) => (f === "relancer" ? aRelancer(r) : r.statut === f);
 // Le filtre de départ : « À relancer » s'il y en a, sinon les actifs.
 const filtreContacts = () => S.contacts.filtre || (RECHERCHES.some(aRelancer) ? "relancer" : "active");
+// Un numéro se cherche comme il se tape : « 079 412 », « +41 79 412 », « 0041 79 », avec ou sans espaces.
+function aLeNumero(tel, q) {
+  if (!/^[\d\s+().\/-]+$/.test(q)) return false;
+  const chiffres = (t) => String(t || "").replace(/\D/g, "").replace(/^00/, ""), d = chiffres(tel), c = chiffres(q);
+  return c.length >= 3 && [d, d.startsWith("41") ? "0" + d.slice(2) : "", d.startsWith("0") ? "41" + d.slice(1) : ""].some((n) => n.includes(c));
+}
 function contactsVisibles() {
-  const q = plat(S.contacts.q), f = filtreContacts();
-  const liste = RECHERCHES.filter((r) => (q ? plat([r.nom, r.lieux.join(" "), phraseContact(r), ...r.envois.map((e) => e.reference)].join(" ")).includes(q) : dansFiltre(r, f)));
+  const q = plat(S.contacts.q.trim()), f = filtreContacts();
+  const liste = RECHERCHES.filter((r) => { const c = r.brut?.client || {};
+    return q ? plat([r.nom, r.lieux.join(" "), phraseContact(r), c.email, c.apporteur, ...r.envois.map((e) => e.reference)].join(" ")).includes(q) || aLeNumero(c.telephone, q) : dansFiltre(r, f); });
   // « À relancer » : la relance la plus proche d'abord, quel que soit le tri (la vue de travail du jour). Ailleurs, le
   // dernier ajouté d'abord (Greg, 09.12.2026), ou le nom seul.
   const parNom = (a, b) => a.nom.localeCompare(b.nom, "fr");
@@ -197,15 +206,15 @@ function contactsVisibles() {
 }
 // Un partenaire du serveur (gestion/partenaires.mjs) : son nom affiché, prénom et nom, sinon sa société.
 const partenaireDepuis = (p) => ({ ...p, affiche: [p.prenom, p.nom].filter(Boolean).join(" ") || p.societe || "" });
-// La recherche par nom ou société ; le dernier ajouté d'abord, ou l'ordre alphabétique, comme les clients.
+// La recherche par nom, société, e-mail ou téléphone ; le dernier ajouté d'abord, ou l'ordre alphabétique, comme les clients.
 function partenairesVisibles() {
   const q = plat(S.partenaires.q.trim());
-  const liste = PARTENAIRES.filter((p) => !q || plat([p.prenom, p.nom, p.societe].join(" ")).includes(q));
+  const liste = PARTENAIRES.filter((p) => !q || plat([p.prenom, p.nom, p.societe, p.email].join(" ")).includes(q) || aLeNumero(p.telephone, q));
   const parNom = (a, b) => a.affiche.localeCompare(b.affiche, "fr");
   return liste.sort(S.partenaires.tri === "recent" ? (a, b) => b.cree.localeCompare(a.cree) || parNom(a, b) : parNom);
 }
 // Une recherche correspond-elle à un bien ? Le serveur en décide (règle « plus ou moins », vitrine.mjs). Sur une fiche,
-// la liste complète des recherches qui veulent ce bien (recherchesDuBien) ; sinon les vingt premiers biens de chaque recherche.
+// la liste complète des recherches qui veulent ce bien (recherchesDuBien) ; sinon les biens de chaque recherche (/clients).
 const correspond = (r, b) => (b.recherches ? b.recherches.includes(r.id) : (r.biens || []).includes(b.slug));
 function recherchesDuBien(slug) {
   API.prive(slug).then((r) => {
@@ -243,7 +252,9 @@ async function charger() {
   // Les affichées viennent dans l'ordre de la donnée (la dernière ajoutée à la fin), puis les masquées.
   BIENS.splice(0, BIENS.length, ...d.annonces.map((a, i) => Object.assign(bienDepuis(a), { ordre: a.masquee ? i - d.annonces.length : i })));
   S.pret = true;
+  reprendrePage();
   rendre();
+  reprendreHauteur();
   const [acces, clients, lieux, alix, partenaires] = await Promise.all([
     allume("sites") ? API.acces().catch(() => null) : null, allume("contacts") ? API.clients().catch(() => null) : null,
     fetch("app/lieux.json", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null),
@@ -264,9 +275,11 @@ async function charger() {
     BIENS.forEach((b) => { const p = clients.biens?.[b.slug]; if (p) { if (p.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...p.proprietaire, tel: p.proprietaire.telephone || "" }; if (p.partage) b.partage = { mode: "direct", agence: "", agent: "", ...p.partage }; b.commission = p.commission ?? null; } });
     RECHERCHES.splice(0, RECHERCHES.length, ...(clients.recherches || []).map(rechercheDepuis));
   }
+  S.carnets = true;
   // Le portefeuille ne montre rien de ce qui vient d'arriver, hors le nombre de recherches : on ne redessine que le menu,
   // pour ne pas faire clignoter les cartes juste après l'arrivée.
   if (S.vue === "portefeuille") rendreNav(); else rendreGarder();
+  reprendreHauteur(true);
 }
 
 // Les mots de passe des biens servent une fois (Greg, 22.11.2026) : un client qui ouvre un bien brûle le sien, et le

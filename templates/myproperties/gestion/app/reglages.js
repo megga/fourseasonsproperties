@@ -33,13 +33,19 @@ Object.assign(A, {
   "c-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="ct-tri" aria-label="Trier">${options(S.contacts.tri, TRIS_CONTACTS)}</select></div>`,
     pied: `<button type="button" class="btn" id="ct-ok" data-a="fermer">${afficherContacts()}</button>` }),
   "c-plus": () => { S.contacts.n += 30; $("#contacts-liste").innerHTML = listeContacts(); },
-  "c-ouvrir": (v) => { S.ouverte = v; S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; rendre(); window.scrollTo(0, 0); },
-  // Le retour mène là d'où la page client a été ouverte : Match, les Envois, sinon les contacts.
+  "c-ouvrir": (v) => { oublierDOuVient(); S.ouverte = v; Object.assign(S.contacts, { nBiens: 30, y: $("#plan").scrollTop }); rendre(); remonter(); },
+  // Le retour mène là d'où la page client a été ouverte (Match, les Envois, un bien, sinon les contacts), à l'endroit où
+  // on l'avait laissée.
   "c-retour": () => {
-    if (S.contacts.depuisMatch === S.ouverte) S.vue = "match";
-    else if (S.contacts.depuisEnvois === S.ouverte) S.vue = "envois";
-    S.ouverte = null; S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; rendre();
+    const c = S.contacts, bien = c.depuisBien?.client === S.ouverte && bienDe(c.depuisBien.slug) ? c.depuisBien : null;
+    if (bien) Object.assign(S, { vue: "fiche", bien: bien.slug, depuis: bien.depuis, yDepuis: bien.yDepuis, ouverte: bien.ouverte });
+    else { if (c.depuisMatch === S.ouverte) S.vue = "match"; else if (c.depuisEnvois === S.ouverte) S.vue = "envois"; S.ouverte = null; }
+    oublierDOuVient(); rendre();
+    $("#plan").scrollTop = bien ? bien.y : c.y;
+    if (bien) recherchesDuBien(bien.slug);
   },
+  // Les biens d'un client viennent trente à la fois, comme les listes.
+  "c-biens-plus": () => { S.contacts.nBiens += 30; rendreGarder(); },
   deplier: (v) => { S.ouverte = S.ouverte === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
   // La fiche d'une recherche, avec les colonnes de Greg (vocal du 22.11.2026) : le client, le bien, le budget, les
   // critères et le suivi. Les choix se font d'un appui ; un second appui sur le choix pressé le retire.
@@ -123,6 +129,7 @@ Object.assign(A, {
       BROUILLON.effacer("contact:" + (v || "nouveau"));
       const r = rechercheDepuis(brut), i = RECHERCHES.findIndex((x) => x.id === r.id);
       if (i >= 0) RECHERCHES[i] = r; else RECHERCHES.unshift(r);
+      if (!v) S.contacts.y = 0;
       S.ouverte = r.id; fermer(); fondre(".rech-item"); rendreGarder(); toast("Contact enregistré.");
     });
   },
@@ -130,8 +137,8 @@ Object.assign(A, {
   "recherche-suppr-ok": (v) => agir(() => API.supprimerRecherche(v), () => { BROUILLON.effacer("contact:" + v); RECHERCHES.splice(RECHERCHES.findIndex((x) => x.id === v), 1); fermer(); fondre(".rech-item"); rendreGarder(); toast("Contact supprimé."); }),
 
   // Les partenaires (Greg, vocal du 09.12.2026) : les mêmes gestes que les clients, sur une fiche courte.
-  "pt-ouvrir": (v) => { S.partenaires.ouvert = v; rendre(); window.scrollTo(0, 0); },
-  "pt-retour": () => { S.partenaires.ouvert = null; rendre(); },
+  "pt-ouvrir": (v) => { S.partenaires.y = $("#plan").scrollTop; S.partenaires.ouvert = v; rendre(); remonter(); },
+  "pt-retour": () => { S.partenaires.ouvert = null; rendre(); $("#plan").scrollTop = S.partenaires.y; },
   "pt-plus": () => { S.partenaires.n += 30; $("#partenaires-liste").innerHTML = listePartenaires(); },
   "pt-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="pt-tri" aria-label="Trier">${options(S.partenaires.tri, TRIS_CONTACTS)}</select></div>`,
     pied: `<button type="button" class="btn" id="pt-tri-ok" data-a="fermer">${afficherPartenaires()}</button>` }),
@@ -152,6 +159,7 @@ Object.assign(A, {
       BROUILLON.effacer("partenaire:" + (v || "nouveau"));
       const p = partenaireDepuis(brut), i = PARTENAIRES.findIndex((x) => x.id === p.id);
       if (i >= 0) PARTENAIRES[i] = p; else PARTENAIRES.unshift(p);
+      if (!v) S.partenaires.y = 0;
       S.partenaires.ouvert = p.id; fermer(); rendreGarder(); toast("Partenaire enregistré.");
     });
   },
@@ -235,7 +243,7 @@ Object.assign(A, {
 });
 // Après une erreur, « Activité » recliqué dans le menu relit aussi le journal (app/vues.js, chargerJournal).
 const allerAvantJournal = A.aller;
-A.aller = (v) => { if (v === "alix" && JOURNAL.erreur) JOURNAL.jours = ""; return allerAvantJournal(v); };
+A.aller = (v, el) => { if (v === "alix" && JOURNAL.erreur) JOURNAL.jours = ""; return allerAvantJournal(v, el); };
 
 // Un mot de passe de site ou du cadenas, généré ou saisi : enregistré tout de suite.
 function enregistrerMdp(v, m) {

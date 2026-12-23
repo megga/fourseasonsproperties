@@ -132,12 +132,12 @@ const remplacerRecherche = (brut) => { const r = rechercheDepuis(brut), i = RECH
 const gesteEnCours = new Set();
 const allerAvantMatch = A.aller;
 Object.assign(A, {
-  aller: (v) => {
+  aller: (v, el) => {
     if (v === "match") chargerMatch().then(() => { if (S.vue === "match" && $("#voile").hidden) rendreGarder(); else rendreNav(); });
-    return allerAvantMatch(v);
+    return allerAvantMatch(v, el);
   },
-  "m-bien": (v) => { S.match.bien = v; S.match.ouvert = true; rendreGarder(); if (ecranEtroit()) remonter(); },
-  "m-fermer": () => { S.match.ouvert = false; rendreGarder(); },
+  "m-bien": (v) => { if (ecranEtroit()) S.match.y = $("#plan").scrollTop; S.match.bien = v; S.match.ouvert = true; rendreGarder(); if (ecranEtroit()) remonter(); },
+  "m-fermer": () => { S.match.ouvert = false; rendre(); $("#plan").scrollTop = S.match.y || 0; },
   "m-traites": () => { S.match.traites = !S.match.traites; rendreGarder(); },
   "m-valider": (v) => {
     const p = paireDe(v), r = p?.r;

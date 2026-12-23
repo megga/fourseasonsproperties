@@ -276,7 +276,7 @@
   const ligneFiche = (f) => `<div class="fp-lb-ligne"><button type="button" class="fp-lb" data-a="fp-ouvrir" data-v="${esc(f.slug)}"><span class="fp-lb-vign"><span class="fp-lb-photo">${photo(f.vignette)}</span>${f.alix ? ALIX : ""}</span><span class="fp-lb-texte"><span class="fp-lb-t">${esc(f.titre)}</span><span class="fp-lb-s">${f.localite ? `<span>${esc(f.localite)}</span>` : ""}${f.reference ? `<span>${esc(f.reference)}</span>` : ""}${f.brouillon ? BROUILLON_PUCE : ""}</span></span></button><button type="button" class="fp-lb-suppr" data-a="fp-supprimer" data-v="${esc(f.slug)}" aria-label="Supprimer la fiche" title="Supprimer la fiche">${I.corbeille}</button></div>`;
   function lignesListe() {
     if (FP.erreur && !FP.liste) return `<div class="fp-erreur" role="alert"><span>${esc(FP.erreur)}</span><button type="button" class="btn" data-a="fp-relire-liste">Réessayer</button></div>`;
-    if (!FP.liste) return "";
+    if (!FP.liste) return squelettes(5);
     const l = trouvees();
     return l.length ? l.map(ligneFiche).join("") : '<p class="fp-vide">Aucun bien</p>';
   }
@@ -2519,13 +2519,13 @@
   });
   // Quitter l'écran par la barre de gauche ou le menu du bas : ce qui n'est pas enregistré d'abord.
   const allerAvantFiches = A.aller;
-  A.aller = (v) => {
+  A.aller = (v, el) => {
     if (S.vue === "fiches" && FP.ed) {
       if (v === "fiches") return avantDeQuitter(fermerEditeur);
-      return avantDeQuitter(() => { const ed = FP.ed; if (ed) clearTimeout(ed.tCompo); FP.ed = null; FP.vis = null; lacherCouche(); allerAvantFiches(v); });
+      return avantDeQuitter(() => { const ed = FP.ed; if (ed) clearTimeout(ed.tCompo); FP.ed = null; FP.vis = null; lacherCouche(); allerAvantFiches(v, el); });
     }
     if (v === "fiches" && S.vue !== "fiches") chargerListe(true);
-    allerAvantFiches(v);
+    allerAvantFiches(v, el);
   };
   // Le retour arrière du navigateur (app/historique.js) : un calque se ferme, puis l'éditeur revient à la liste.
   window.fichesArriere = () => {

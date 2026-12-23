@@ -123,7 +123,7 @@ const MAX_REFERENCE = 160;
 Object.assign(A, {
   "e-filtre": (v) => { S.envois.filtre = v; S.envois.n = 30; rendreGarder(); },
   "e-plus": () => { S.envois.n += 30; $("#envois-liste").innerHTML = listeEnvois(); },
-  "e-client-ouvrir": (v) => { S.ouverte = v; S.contacts.depuisMatch = null; S.contacts.depuisEnvois = v; A.aller("recherches"); },
+  "e-client-ouvrir": (v) => { oublierDOuVient(); S.ouverte = v; Object.assign(S.contacts, { depuisEnvois: v, nBiens: 30, y: $("#plan").scrollTop }); A.aller("recherches"); },
   "e-nouveau": (v, el) => {
     RETOUR_ENVOI = { a: "e-nouveau" };
     fenetre({

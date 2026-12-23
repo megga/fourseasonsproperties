@@ -727,7 +727,7 @@
     if (!ed) return "";
     return `${barreNote(n)}<div class="n-note-defile" id="n-note-defile"><div class="n-note-int">
       <div class="n-long">${esc(quandLong(ts(n.modifie_le)))}</div><div class="n-orig-place">${origHtml(n)}</div>
-      <input class="n-titre-in" id="n-titre" aria-label="Titre de la note" placeholder="Titre de la note" value="${esc(ed.titre)}" autocomplete="off">
+      <textarea class="n-titre-in" id="n-titre" rows="1" aria-label="Titre de la note" placeholder="Titre de la note" autocomplete="off">${esc(ed.titre)}</textarea>
       ${corpsHtml(n, ed, false)}<div class="n-conflit-place">${conflitHtml(ed)}</div><div class="n-puces-place">${pucesHtml(n)}</div></div></div>`;
   }
   // Les menus près de la note : le rappel, le calendrier, Plus d'options, Déplacer vers un groupe, les noms à lier ;
@@ -888,7 +888,7 @@
         <button type="button" class="n-btn-t n-avec-clavier fort" data-a="n-ok">OK</button></div>
       <div class="n-page-defile">
         <div class="n-long">${esc(quandLong(ts(n.modifie_le)))}</div><div class="n-orig-place">${origHtml(n)}</div>
-        <input class="n-page-titre" id="n-titre" aria-label="Titre de la note" placeholder="Titre de la note" value="${esc(ed.titre)}" autocomplete="off">
+        <textarea class="n-page-titre" id="n-titre" rows="1" aria-label="Titre de la note" placeholder="Titre de la note" autocomplete="off">${esc(ed.titre)}</textarea>
         <div class="n-dictee-puce">${dicteePuce(ed)}</div>
         ${corpsHtml(n, ed, true)}<div class="n-conflit-place">${conflitHtml(ed)}</div><div class="n-puces-place">${pucesHtml(n)}</div>
       </div>
@@ -1144,7 +1144,7 @@
     if (NOTES.ed && !tel && !NOTES.ed.lecture) focusEditeur();
   };
   const allerAvantNotes = A.aller;
-  A.aller = (v) => { if (v === "notes" && S.vue !== "notes") NOTES.precedente = S.vue === "fiche" ? "portefeuille" : S.vue; allerAvantNotes(v); };
+  A.aller = (v, el) => { if (v === "notes" && S.vue !== "notes") NOTES.precedente = S.vue === "fiche" ? "portefeuille" : S.vue; allerAvantNotes(v, el); };
   // Le retour arrière de l'iPhone (app/historique.js) : il ferme la note, puis ramène de la liste aux dossiers.
   window.notesArriere = () => {
     if (S.vue !== "notes" || !telephone()) return false;
@@ -1159,8 +1159,8 @@
     const el = document.getElementById((champ || ed.champ) === "titre" ? "n-titre" : "n-texte") || document.getElementById("n-titre");
     if (!el || document.activeElement === el) return;
     el.focus({ preventScroll: true });
-    if (el.tagName === "TEXTAREA" && ed.pos == null) { const p = el.value.length; el.setSelectionRange(p, p); }
-    else if (el.tagName === "TEXTAREA" && ed.pos != null) { el.setSelectionRange(ed.pos, ed.pos); ed.pos = null; }
+    if (el.id === "n-titre" || ed.pos == null) { const p = el.value.length; el.setSelectionRange(p, p); }
+    else { el.setSelectionRange(ed.pos, ed.pos); ed.pos = null; }
   }
   // Passer de la lecture à l'écriture : le curseur au bout de la ligne touchée (au bout du texte sinon).
   function editer(e) {
@@ -1230,7 +1230,8 @@
     }
     const ed = NOTES.ed;
     if (!ed || (t.id !== "n-texte" && t.id !== "n-titre")) return;
-    if (t.id === "n-titre") ed.titre = t.value; else { ed.corps = t.value; verifierMention(t); }
+    // Le titre passe à la ligne tout seul ; un texte collé n'y laisse pas de saut de ligne.
+    if (t.id === "n-titre") { if (/\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, " "); ed.titre = t.value; ajuster(t); } else { ed.corps = t.value; verifierMention(t); }
     majPuces(); majLigne(ed.id); planifier(ed);
   });
   document.addEventListener("keyup", (e) => { if (e.target.id === "n-texte" && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) verifierMention(e.target); });

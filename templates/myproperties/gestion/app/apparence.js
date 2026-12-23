@@ -264,13 +264,13 @@ function paMemoire() {
 // Les Paramètres repensés remplacent ceux de app/parametres.js, seulement si le module alix les a chargés.
 const paVue = function () {
   if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Paramètres</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
-  const i = S.partie || 0, [titre, l] = PARAMETRES[i];
-  const corps = PA_BLOCS[titre] ? paTitre(titre) + PA_BLOCS[titre].map(([t, ks]) => paBloc(t, ks.map(paReglage).join(""))).join("")
+  const parties = partiesReliees(), i = parties[S.partie] ? S.partie : 0, [titre, l] = parties[i];
+  const corps = PA_BLOCS[titre] ? paTitre(titre) + PA_BLOCS[titre].map(([t, ks]) => [t, ks.filter((k) => l.some(([x]) => x === k))]).filter(([, ks]) => ks.length).map(([t, ks]) => paBloc(t, ks.map(paReglage).join(""))).join("")
     : titre === "Ce qu’elle fait seule" ? paGestes() : titre === "Les partenaires" ? paPartenaires() : titre === "Sa mémoire" ? paMemoire()
     : paTitre(titre) + l.map(([k]) => paReglage(k)).join("");
   return `<h1 class="titre-page"><em>Paramètres</em></h1>
   <div class="parametres pa">
-    <nav class="menu-parametres" aria-label="Parties des paramètres">${PARAMETRES.map(([t], k) => `<button type="button" data-a="partie" data-v="${k}"${k === i ? ' aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
+    <nav class="menu-parametres" aria-label="Parties des paramètres">${parties.map(([t], k) => `<button type="button" data-a="partie" data-v="${k}"${k === i ? ' aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
     <section>${corps}</section>
   </div>`;
 };

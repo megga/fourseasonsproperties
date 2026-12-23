@@ -15,17 +15,17 @@ Object.assign(A, {
       ${REGLAGES.admin ? `${allume("sites") && !allume("apparence") ? `<button type="button" class="ligne-plus c4" data-a="plus-reglages">Réglages des sites</button>` : ""}
       ${allume("alix") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="parametres">Paramètres d’Alix</button>` : ""}
       ${allume("sites") ? `<button type="button" class="ligne-plus c4" data-a="plus-aller" data-v="acces">Accès aux sites</button>` : ""}` : ""}
-      ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" class="ligne-plus c4" data-a="plus-statut" data-v="${k}">${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
+      ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" class="ligne-plus c4" data-a="plus-statut" data-v="${k}">${nom}${S.pret ? `<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup>` : ""}</button>`).join("")}
       <button type="button" class="ligne-plus c4" data-a="deconnexion">Se déconnecter</button>`,
     pied: "" }), $("#voile .feuille-plus").setAttribute("aria-modal", "false")),
-  "plus-aller": (v) => { fermer(); A.aller(v); },
+  "plus-aller": (v, el) => { fermer(); A.aller(v, el); },
   "plus-reglages": () => { fermer(); A.reglages(); },
   "plus-statut": (v) => { fermer(); A["aller-statut"](v); },
 
   // Les filtres du portefeuille dans une feuille : les mêmes que sur ordinateur, appliqués au fil des choix.
   filtres: () => fenetre({ titre: "Filtres", cls: "feuille", corps: `<div class="champ c4 filtres-feuille">${selectsFiltres("ff")}</div>`,
     pied: `${filtresActifs() ? `<button type="button" class="lien" data-a="filtres-effacer">Tout effacer</button>` : ""}<button type="button" class="btn" id="ff-ok" data-a="fermer">${afficherBiens()}</button>` }),
-  "filtres-effacer": () => { Object.assign(S, { lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "" }); rendre(); A.filtres(); },
+  "filtres-effacer": () => { Object.assign(S, { lieu: "", trans: "", statut: "", tri: "recent", prix: "", surface: "" }); if (S.avantQ) Object.assign(S.avantQ, { lieu: "", trans: "", statut: S.avantQ.onglet }); rendre(); A.filtres(); },
 
   // Un panneau de la fiche (Documents, Vidéos, Propriétaire, Recherches) s'ouvre ou se replie.
   panneau: (v) => { if (S.ouverts.has(v)) S.ouverts.delete(v); else S.ouverts.add(v); fondre(".cote .panneau.ouvert .panneau-corps"); rendreGarder(); },

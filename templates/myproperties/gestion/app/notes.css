@@ -100,7 +100,7 @@
 .n-note-defile{flex:1;min-height:0;overflow-y:auto}
 .n-note-int{max-width:760px;margin:0 auto;box-sizing:border-box;padding:24px 56px 32px;display:flex;flex-direction:column}
 .n-long{font-size:13px;color:var(--gris);text-align:center;margin-bottom:14px}
-.n-titre-in{width:100%;box-sizing:border-box;border:0;background:none;padding:0;margin:0 0 10px;font-size:30px;font-weight:500;line-height:1.25;color:var(--nuit);outline:none}
+.n-titre-in{width:100%;box-sizing:border-box;border:0;background:none;padding:0;margin:0 0 10px;font-size:30px;font-weight:500;line-height:1.25;color:var(--nuit);outline:none;resize:none;overflow:hidden}
 .n-titre-in::placeholder,.n-texte-champ::placeholder{color:var(--n-pale)}
 .n-texte-champ{display:block;width:100%;box-sizing:border-box;border:0;background:none;padding:0;resize:none;outline:none;font-size:16px;line-height:1.6;min-height:240px;overflow:hidden;color:var(--nuit)}
 .n-lecture{min-height:240px;cursor:text}
@@ -291,7 +291,7 @@ button.n-orig-tete:hover{background:var(--n-panneau)}
 .n-page .n-avec-clavier{display:none}
 .n-page.clavier .n-avec-clavier{display:flex}
 .n-page.clavier .n-sans-clavier{display:none}
-.n-page-titre{border:0;background:none;padding:0;font-size:26px;font-weight:600;line-height:1.25;outline:none;width:100%}
+.n-page-titre{display:block;box-sizing:border-box;border:0;border-radius:0;background:none;padding:0;font-size:26px;font-weight:600;line-height:1.25;outline:none;width:100%;resize:none;overflow:hidden}
 .n-page-titre::placeholder,.n-page-texte::placeholder{color:inherit;opacity:.4}
 .n-page-texte{display:block;width:100%;box-sizing:border-box;border:0;background:none;padding:0;resize:none;outline:none;font-size:16px;line-height:1.5;min-height:40vh;overflow:hidden}
 .n-page-lecture{position:relative;min-height:220px}
@@ -393,7 +393,7 @@ button.n-orig-tete:hover{background:var(--n-panneau)}
 .nf-client-tete .num{font-variant-numeric:tabular-nums}
 .nf-saisie{position:relative}
 .nf-compose{display:block;width:100%;min-height:36px;box-sizing:border-box;border:0;padding:8px 0;resize:none;background:transparent;font-size:var(--t-15);line-height:1.5;color:var(--nuit);overflow:hidden}
-.nf-compose::placeholder{color:var(--gris-onglet)}
+.nf-compose::placeholder{color:var(--gris)}
 .nf-compose:focus-visible{outline:none;box-shadow:inset 0 -1px 0 var(--accent)}
 .nf-client .nf-cartes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:6px}
 .nf-client .nf-texte{-webkit-line-clamp:3;white-space:pre-line}

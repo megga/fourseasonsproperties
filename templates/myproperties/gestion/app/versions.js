@@ -6,6 +6,27 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.20.0",
+    date: "23 décembre 2026",
+    changements: [
+      ["Fix", "La recherche des biens ne trouvait pas « villa cologny », ni un bien caché par un filtre resté posé. Elle cherche chaque mot, dans tous les biens, et rend les filtres quand on l'efface."],
+      ["Fix", "La page d'un client s'arrêtait à vingt biens. Elle les compte et les montre tous."],
+      ["Fix", "Le menu rouvrait le dernier client ou le dernier partenaire. Il ouvre la liste."],
+      ["Fix", "Les retours perdaient l'endroit où vous étiez dans la liste. Ils y ramènent, et un client ouvert depuis un bien ramène à ce bien."],
+      ["Fix", "Recharger la page ramenait à Genève. Vous retrouvez l'écran où vous étiez, à la même hauteur."],
+      ["Fix", "Sur iPhone, le haut de Match, Accès, Envois et des partenaires passait sous l'encoche. Il est dégagé."],
+      ["Fix", "Dans Fiches PDF sur téléphone, le bouton + couvrait la corbeille d'un bien. Il est à droite du titre."],
+      ["Fix", "Dans la liste des biens sur ordinateur, le prix s'affichait deux fois."],
+      ["Amélioration", "Clients et partenaires se cherchent aussi par téléphone et par e-mail."],
+      ["Amélioration", "Archiver un bien se défait d'un clic sur « Annuler »."],
+      ["Amélioration", "Les paramètres d'Alix ne montrent que les réglages qu'elle applique."],
+      ["Amélioration", "Les longs titres se lisent en entier dans Notes, et sur deux lignes dans Match."],
+      ["Amélioration", "Pendant le chargement, la place des lignes se dessine en gris, et les nombres paraissent une fois lus."],
+      ["Amélioration", "Les textes gris sont plus foncés, et la ligne survolée se pose sur un fond."],
+      ["Amélioration", "Sur un petit écran, Réglages et Déconnexion restent en bas du menu."],
+    ],
+  },
+  {
     numero: "V2.19.1",
     date: "23 décembre 2026",
     changements: [
