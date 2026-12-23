@@ -35,8 +35,11 @@
 //                             arrondies ; `quand` : ce même instant tel que le socle l'a rendu, sans arrondi. « Envoyer à
 //                             … ? » (le nom, sinon le numéro), `document` : le nom de la fiche, ou null pour un message ;
 //                             `motDePasse` (vrai pour un message avec le mot de passe du bien, qui ne sort jamais du socle)
-//                             et `titre` (le bien, ou null). envoyer : POST /site/envoi {geste: "envoyer", quand} (le
-//                             socle compare `quand` à la milliseconde ; autre : « aucun », rien ne part) ; « envoye » d'un bien du
+//                             et `titre` (le bien, « Référence X » à un partenaire, ou null) ; `texte` : le message
+//                             exact qui partira, retours à la ligne compris, ou null (un socle plus ancien ne le
+//                             donne pas) ; le numéro manque pour un visiteur venu par un logiciel.
+//                             envoyer : POST /site/envoi {geste: "envoyer", quand} (le socle compare `quand` à la
+//                             milliseconde ; autre : « aucun », rien ne part) ; « envoye » d'un bien du
 //                             site (`slug`) : inscrit dans la seule recherche dont le client a le même numéro (chiffres
 //                             internationaux ; aucune ou plusieurs : rien), par POST /clients/recherches/<id>/envois
 //                             {slug, date du jour à Genève}, puis « J’ai envoyé la fiche à … sur WhatsApp. » (ou « le
@@ -514,6 +517,12 @@ function relaisSigne(ctx) {
   return { s, clePanneau };
 }
 
+/** Le message d'un envoi préparé, tel qu'il partira : ni rogné ni resserré. Borné à deux fois un message WhatsApp ; au-delà,
+ *  « … » dit la coupe. Rien de lisible : null. */
+const TEXTE_ENVOI_MAX = 8192;
+const texteEnvoi = (v) => (typeof v !== "string" || !v.trim() ? null
+  : v.length > TEXTE_ENVOI_MAX ? v.slice(0, TEXTE_ENVOI_MAX).toWellFormed() + "…" : v.toWellFormed());
+
 /** L'envoi préparé au socle (GET /site/envoi), une ligne en tête ; aucune sans réglage. Lève si le socle ne répond pas. */
 async function envois(ctx) {
   const relais = relaisSigne(ctx);
@@ -542,6 +551,7 @@ async function envois(ctx) {
     quand: e.quand,
     // Un message avec le mot de passe du bien : le titre du bien (null sans bien), jamais le mot de passe lui-même.
     motDePasse: e.mot_de_passe === true, titre: typeof e.titre === "string" && e.titre.trim() ? borne(e.titre, 200) : null,
+    texte: texteEnvoi(e.texte),
   }];
 }
 

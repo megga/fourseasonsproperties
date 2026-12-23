@@ -460,6 +460,19 @@ console.log("\nL'envoi préparé");
     && compte === JULIEN && sig === await hmacHex(`v3\n${compte}\n${exp}\nGET\n/site/envoi\n\n`, CLE_PANNEAU) && !/790000021/.test(id));
   porte.envoi = { ...porte.envoi, nom: "" };
   cas("…sans nom : le numéro, avec son « + »", ligneDe(await aTraiter(), id)?.question === "Envoyer à +41 79 000 00 21 ?");
+  // Le message exact qui partira (23.12.2026) : tel quel, ses retours à la ligne compris ; un socle plus ancien ne l'envoie pas.
+  const exact = "Bonjour,\n\nLe <b>bien</b> d'essai est libre.\n  Bonne journée";
+  const texteLu = async (texte) => { preparer(texte === undefined ? {} : { texte }); return ligneDe(await aTraiter(), id)?.texte; };
+  cas("envoi_texte : le texte du socle, tel quel, avec ses retours à la ligne", await texteLu(exact) === exact, JSON.stringify(await texteLu(exact)));
+  cas("…absent, null, vide ou illisible : null", await texteLu(undefined) === null && await texteLu(null) === null && await texteLu(" \n ") === null && await texteLu({ a: 1 }) === null);
+  const coupe = await texteLu("é".repeat(20000));
+  cas("…borné, et la coupe se voit", coupe?.length === 8193 && coupe.endsWith("é…"), coupe?.length);
+  preparer({ nom: "un visiteur du site", numero: null, document: null, slug: null, titre: null, texte: "Oui." });
+  const sansNumero = ligneDe(await aTraiter(), id);
+  cas("envoi_sans_numero : un visiteur venu par un logiciel : son nom, aucun numéro", sansNumero?.question === "Envoyer à un visiteur du site ?" && sansNumero.personne.telephone === null && sansNumero.texte === "Oui.", JSON.stringify(sansNumero));
+  porte.etat = { etat: "envoye", nom: "un visiteur du site", numero: null, slug: null };
+  const partiSansNumero = await geste(id, { geste: "envoyer" });
+  cas("…envoyé : la phrase le nomme, rien à inscrire", partiSansNumero.status === 200 && partiSansNumero.json.inscrit === null && traces().at(-1)?.corps?.texte === "J’ai envoyé le message à un visiteur du site sur WhatsApp.", JSON.stringify(traces().at(-1)));
   preparer();
   porte.envoi = { ...porte.envoi, nom: "", document: null, slug: null };
   porte.etat = { etat: "envoye", nom: "41790000021", numero: "41790000021", slug: null }; // comme le socle : le numéro
