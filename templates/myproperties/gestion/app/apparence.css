@@ -39,6 +39,8 @@ html[data-mode="sombre"]{
   /* Alix (alix.css) */
   --ax-glace-fonce:color-mix(in srgb,var(--g-sombre) 82%,var(--a-texte));
 }
+/* Alix : une carte bleue survolée s'éclaircit, son petit texte aussi. */
+@media (hover:hover) and (pointer:fine){html[data-mode="sombre"] button.ax-carte:hover :is(.ax-carte-s,.ax-carte-prix s){color:var(--nuit-clair)}}
 /* Une fenêtre, un menu ou une feuille monte d'un palier ; ses champs montent avec elle (refactoring-ui : l'élévation par la clarté). */
 html[data-mode="sombre"] :is(.fenetre,.suggestions,.menu-deroulant,.menu-pdf,.nf-menu,.nf-sugg,.n-feuille,.fp-pdf,.fp-ile-barre){--blanc:var(--eleve);--sable:#303236}
 /* Les groupes de Notes */

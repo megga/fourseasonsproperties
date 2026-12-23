@@ -8,11 +8,12 @@
 @media (min-resolution:3dppx){:root{--ax-fin:.34px}}
 .ax-cache{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
-/* Le bouton d'Alix : en haut à droite de la gestion, toujours au même endroit. Ouvert, il est rempli nuit. */
+/* Le bouton d'Alix : en haut à droite de la gestion, toujours au même endroit. Bleu pour ce qui est arrivé depuis la dernière
+   ouverture. Ouvert, il est rempli nuit. */
 .ax-bouton{position:fixed;z-index:26;top:36px;right:64px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--trait);border-radius:99px;background:var(--blanc);color:var(--nuit);transition:background .3s ease-in-out,color .3s ease-in-out,border-color .3s ease-in-out}
-.ax-bouton:hover{background:var(--sable)}
+@media (hover:hover) and (pointer:fine){.ax-bouton:hover{background:var(--sable)}}
 .ax-bouton svg{flex:none}
-.ax-bouton.ax-nonlu{background:var(--sable);border-color:var(--sable)}
+.ax-bouton.ax-nonlu{background:var(--glace);border-color:var(--glace);color:var(--accent)}
 .ax-bouton[aria-expanded="true"]{background:var(--nuit);color:var(--blanc);border-color:var(--nuit)}
 
 /* Le panneau (ordinateur) : sa colonne s'ouvre de 0 à 400 px, collée au bord droit du plan blanc ; le contenu reste
@@ -27,8 +28,9 @@ body.ax-ouvert .ax-pan-in{opacity:1;transition:opacity .26s ease-out .04s}
   body.ax-ouvert .plan{margin-right:416px;border-top-right-radius:0;border-bottom-right-radius:0;transition:margin-right .32s cubic-bezier(.22,.61,.36,1)}
 }
 
-/* Le fil : il part du bas et défile dans sa hauteur. */
-.ax-fil{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column-reverse;padding:0 24px;scrollbar-width:thin;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 20px);mask-image:linear-gradient(to bottom,transparent 0,#000 20px)}
+/* Le fil : il part du bas et défile dans sa hauteur. Ce qu'on lit garde sa place par app/alix.js (sansBouger), pas par le
+   navigateur : Safari ne le fait pas. */
+.ax-fil{flex:1;overflow-anchor:none;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column-reverse;padding:0 24px;scrollbar-width:thin;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 20px);mask-image:linear-gradient(to bottom,transparent 0,#000 20px)}
 /* Le focus du fil : un seul anneau, au bord de sa zone, que ni le défilement ni le fondu du haut ne coupent. */
 body:not(.ax-toucher) :is(.ax-fil:focus-visible,.ax-fil:has(.ax-fil-in:focus-visible)){outline:2px solid var(--accent);outline-offset:-2px;border-radius:14px;-webkit-mask-image:none;mask-image:none}
 .ax-fil-in:focus-visible{outline:none}
@@ -72,7 +74,7 @@ body:not(.ax-toucher) :is(.ax-fil:focus-visible,.ax-fil:has(.ax-fil-in:focus-vis
 .ax-cartes-m[hidden],.ax-cartes-m:empty{display:none}
 .ax-carte{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:8px 10px 8px 8px;border:var(--ax-fin) solid var(--glace);border-radius:14px;background:var(--glace);font:inherit;text-align:left;color:var(--nuit);transition:background .2s,border-color .2s}
 button.ax-carte{cursor:pointer}
-button.ax-carte:hover{background:var(--ax-glace-fonce);border-color:var(--ax-glace-fonce)}
+@media (hover:hover) and (pointer:fine){button.ax-carte:hover{background:var(--ax-glace-fonce);border-color:var(--ax-glace-fonce)}}
 .ax-carte-photo{display:block;width:56px;height:42px;flex:none;border-radius:8px;overflow:hidden;background:var(--fond-photo)}
 .ax-carte-photo img{width:100%;height:100%;object-fit:cover;display:block}
 .ax-carte-ini{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;margin:0 7px;border-radius:50%;background:var(--blanc);font-size:14px;font-weight:500;color:var(--nuit)}
@@ -86,7 +88,7 @@ button.ax-carte:hover{background:var(--ax-glace-fonce);border-color:var(--ax-gla
 .ax-gestes{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .ax-gestes:empty{display:none}
 .ax-annuler{height:28px;padding:0 8px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;font-weight:500;color:var(--nuit);cursor:pointer;transition:background .2s}
-.ax-annuler:hover{background:var(--ax-voile-nuit)}
+@media (hover:hover) and (pointer:fine){.ax-annuler:hover{background:var(--ax-voile-nuit)}}
 .ax-annuler[disabled]{opacity:.4;cursor:default;background:none}
 .ax-annule{font-size:12px;line-height:1.3;color:var(--gris-texte);padding:0 6px}
 .ax-gestes .ax-echec{margin-left:0}
@@ -112,11 +114,11 @@ button.ax-carte:hover{background:var(--ax-glace-fonce);border-color:var(--ax-gla
 .ax-champ::placeholder{color:var(--gris-texte)}
 .ax-champ[readonly]{color:var(--gris-texte)}
 .ax-rond{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:none;color:var(--nuit);transition:background .2s}
-.ax-rond:hover{background:var(--survol)}
+@media (hover:hover) and (pointer:fine){.ax-rond:hover{background:var(--survol)}}
 .ax-rond[disabled],.ax-rond[aria-disabled="true"]{opacity:.3;cursor:default;background:none}
-.ax-envoyer{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:var(--nuit);color:var(--blanc);transition:background .3s,opacity .2s}
-.ax-envoyer:hover{background:var(--nuit-clair)}
-.ax-envoyer[disabled]{opacity:.3;cursor:default;background:var(--nuit)}
+.ax-envoyer{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:var(--btn);color:var(--btn-encre);transition:background .3s,opacity .2s}
+@media (hover:hover) and (pointer:fine){.ax-envoyer:hover{background:var(--btn-survol)}}
+.ax-envoyer[disabled]{opacity:.3;cursor:default;background:var(--btn)}
 /* L'écoute de la dictée : la pastille de la gestion (notes.css, .n-micro-on). */
 .ax-ecoute{height:32px;flex:none;display:inline-flex;align-items:center;gap:6px;margin:4px;touch-action:manipulation;padding:0 10px 0 8px;border:0;border-radius:8px;background:var(--rouge-fond);color:var(--rouge);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
 
@@ -128,8 +130,10 @@ button.ax-carte:hover{background:var(--ax-glace-fonce);border-color:var(--ax-gla
   body.ax-serre .filtres{display:none}
   body.ax-serre .filtres-tel{display:flex;gap:var(--e1);flex-wrap:wrap}
   body.ax-serre .ligne-compte{gap:var(--e2)}
-  body.ax-serre .onglets{gap:20px}
-  body.ax-serre .onglets button,body.ax-serre .compte,body.ax-serre .carte-titre{font-size:22px}
+  /* Les types de biens se lisent tous : plus petits, sur deux lignes quand la place manque. */
+  body.ax-serre .onglets{flex-wrap:wrap;gap:var(--e1) 20px}
+  body.ax-serre .onglets button{font-size:var(--t-15)}
+  body.ax-serre .compte,body.ax-serre .carte-titre{font-size:22px}
   body.ax-serre .liste-tete{display:none}
   body.ax-serre .liste-ligne{grid-template-columns:minmax(0,1fr) auto;gap:var(--e2);padding:12px 0}
   body.ax-serre .liste-ligne .liste-prix,body.ax-serre .liste-ligne .liste-col-prix{display:none}
@@ -150,6 +154,17 @@ button.ax-carte:hover{background:var(--ax-glace-fonce);border-color:var(--ax-gla
   body.ax-serre .param{grid-template-columns:minmax(0,1fr);gap:var(--e1);padding:var(--e1) 0}
   body.ax-serre .liste-param .element:has(select){grid-template-columns:minmax(0,1fr) auto}
   body.ax-serre .liste-param .element:has(select) .deroulant{grid-column:1 / -1;grid-row:2}
+}
+
+/* La fiche d'un bien à côté du panneau, ordinateur et tablette : le retour, la visibilité et PDF sur une ligne ; la liste
+   déroulante du téléphone remplace les quatre boutons et « Effacer ». Quand la place manque, elle cède sa largeur la
+   première (9999), avant que le retour se coupe. */
+@media (min-width:820px){
+  body.ax-serre .f-haut{flex-wrap:nowrap;gap:var(--e2)}
+  body.ax-serre .f-haut :is(.choix-groupe,.effacer,.saut,.espace){display:none}
+  body.ax-serre .f-haut .retour{display:block;min-width:0;padding:0 14px;overflow:hidden;text-overflow:ellipsis}
+  body.ax-serre .f-haut .visi-tel{display:block;order:2;flex:0 9999 150px;min-width:128px;margin-left:auto}
+  body.ax-serre .f-haut .btn{order:3;padding:0 var(--e2)}
 }
 
 /* L'espace Notes a sa propre barre, « Nouvelle note » à droite : elle laisse la place du bouton. */
@@ -178,6 +193,8 @@ body.ax-actif .n-barre{padding-right:104px}
 @media (min-width:768px) and (max-width:1099px){
   body.ax-actif .plan{transition:margin-right .26s cubic-bezier(.4,0,.2,1)}
   body.ax-ouvert .plan{margin-right:400px;transition:margin-right .32s cubic-bezier(.22,.61,.36,1)}
+  /* Le bouton est passé dans le panneau : la recherche reprend sa place. */
+  body.ax-ouvert .barre{padding-right:max(16px,env(safe-area-inset-right,0px))}
 }
 /* Téléphone : le panneau prend l'écran au-dessus de la barre du bas ; il arrive de la droite et s'y rabat, la gestion
    recule d'un quart et ne se lit plus (inert, app/alix.js). */
@@ -222,13 +239,17 @@ html[data-mode="sombre"]{--ax-sable-pale:var(--survol)}
 .ax-taches[hidden]{display:none}
 .ax-taches.ax-replie{padding-bottom:0;border-bottom:0}
 .ax-taches-t{position:relative;z-index:1;display:inline-flex;align-items:center;gap:4px;min-height:32px;margin-bottom:24px;padding:0 2px;border:0;border-radius:8px;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--gris-texte);cursor:pointer;transition:color .2s}
-.ax-taches-t:hover{color:var(--nuit)}
+@media (hover:hover) and (pointer:fine){.ax-taches-t:hover{color:var(--nuit)}}
 .ax-taches-t svg{flex:none;transition:transform .2s ease-out}
 .ax-taches-t[aria-expanded="true"] svg{transform:rotate(90deg)}
 .ax-num-plus{font-size:11px;line-height:1;vertical-align:super;margin-left:2px;color:var(--gris-texte);font-variant-numeric:tabular-nums}
 /* La liste a sa hauteur et défile dedans ; la marge laisse la place au cadre du focus. */
 /* Une barre de défilement permanente (souris branchée) tient dans la marge du panneau : Safari ne resserre pas les lignes. */
-.ax-taches-l{max-height:min(45vh,420px);overflow-y:auto;overscroll-behavior:contain;margin:-4px -20px -4px -4px;padding:4px 20px 4px 4px;scrollbar-width:thin}
+.ax-taches-l{--ax-h:0px;--ax-b:0px;max-height:min(45vh,420px);overflow-y:auto;overscroll-behavior:contain;margin:-4px -20px -4px -4px;padding:4px 20px 4px 4px;scroll-padding:24px 0;scrollbar-width:thin}
+/* Son bord se fond, comme le haut du fil, du côté où elle continue (ax-plus-haut, ax-plus-bas : app/alix.js). */
+.ax-plus-haut{--ax-h:20px}
+.ax-plus-bas{--ax-b:20px}
+:is(.ax-plus-haut,.ax-plus-bas){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 var(--ax-h),#000 calc(100% - var(--ax-b)),transparent);mask-image:linear-gradient(to bottom,transparent,#000 var(--ax-h),#000 calc(100% - var(--ax-b)),transparent)}
 /* Un envoi préparé se lit avant de partir : la liste s'ouvre à sa hauteur (--ax-envoi, app/alix.js) et le fil garde le
    reste. Quand l'écran est court, c'est elle qui cède, jamais le champ d'écriture. */
 .ax-taches:has(.ax-tache-texte){flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
@@ -237,21 +258,26 @@ html[data-mode="sombre"]{--ax-sable-pale:var(--survol)}
 .ax-tache{display:flex;flex-direction:column}
 .ax-tache-r{display:flex;align-items:center;gap:4px}
 .ax-tache-l{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:44px;padding:0 6px 0 2px;border:0;border-radius:10px;background:none;font:inherit;text-align:left;color:var(--nuit);cursor:pointer;transition:background .2s}
-button.ax-tache-l:hover,.ax-tache-l[aria-expanded="true"]{background:var(--ax-sable-pale)}
+.ax-tache-l[aria-expanded="true"]{background:var(--ax-sable-pale)}
+@media (hover:hover) and (pointer:fine){button.ax-tache-l:hover{background:var(--ax-sable-pale)}}
 div.ax-tache-l{cursor:default}
 .ax-tache-ini{width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--sable);font-size:12px;font-weight:500;color:var(--nuit)}
 .ax-tache-tx{min-width:0;display:flex;flex-direction:column}
 .ax-tache-nom{font-size:14px;font-weight:500;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ax-tache-quoi{font-size:12px;line-height:1.3;color:var(--gris-texte)}
+.ax-tache-quoi{font-size:12px;line-height:1.3;color:var(--gris-texte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Ouverte, une ligne se lit en entier ; elle ne grandit que si son texte ne tient pas. */
+.ax-tache-l[aria-expanded="true"]{height:auto;min-height:44px;padding-top:5px;padding-bottom:5px}
+.ax-tache-l[aria-expanded="true"] :is(.ax-tache-nom,.ax-tache-quoi){white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .ax-tache-ok{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:var(--ax-fin) solid var(--trait);border-radius:50%;background:var(--blanc);color:var(--nuit);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
-.ax-tache-ok:hover{background:var(--nuit);color:var(--blanc);border-color:var(--nuit)}
+@media (hover:hover) and (pointer:fine){.ax-tache-ok:hover{background:var(--nuit);color:var(--blanc);border-color:var(--nuit)}}
 .ax-taches [aria-disabled="true"]{opacity:.4;cursor:default}
-/* Un rappel et un envoi préparé se lisent en entier ; la marque et la coche restent à la hauteur de la première ligne. */
+/* Un rappel, une note et un envoi préparé se lisent en entier ; la marque et la coche restent à la hauteur de la première
+   ligne. */
 .ax-tache-long .ax-tache-r{align-items:flex-start}
 .ax-tache-long .ax-tache-l{height:auto;min-height:44px;box-sizing:border-box;align-items:flex-start;padding-top:7px;padding-bottom:7px}
 .ax-tache-long .ax-tache-tx{flex:1;gap:2px;min-height:30px;justify-content:center}
 .ax-tache-long .ax-tache-nom{white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.35;text-wrap:pretty}
-.ax-tache-long .ax-tache-quoi{overflow-wrap:anywhere}
+.ax-tache-long .ax-tache-quoi{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .ax-tache-long .ax-tache-ok{margin-top:4px}
 .ax-tache-num{font-size:12px;line-height:1.3;color:var(--gris-texte);font-variant-numeric:tabular-nums}
 .ax-tache-quoi:empty{display:none}
@@ -270,6 +296,7 @@ div.ax-tache-l{cursor:default}
 .ax-tache-zone .btn{height:32px;padding:0 14px;font-size:13px;font-weight:500}
 .ax-tache-zone a.btn{display:inline-flex;align-items:center}
 .ax-tache-q{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ax-tache-gestes+.ax-tache-q{margin-top:8px}
 .ax-tache-qt{font-size:14px;font-weight:500;color:var(--nuit)}
 .ax-oui-non{display:flex;gap:8px}
 .ax-tache-nomf{display:flex;gap:8px}
@@ -281,12 +308,11 @@ div.ax-tache-l{cursor:default}
 .ax-tache-nomf .btn{height:36px;padding:0 16px;font-size:13px;font-weight:500}
 .ax-tache-err{margin:8px 0 0;font-size:13px;line-height:1.3;color:var(--rouge)}
 .ax-taches-plus{display:block;min-height:36px;margin-top:8px;padding:0 2px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;color:var(--gris-texte);text-align:left;cursor:pointer;transition:color .2s}
-.ax-taches-plus:hover{color:var(--nuit)}
+@media (hover:hover) and (pointer:fine){.ax-taches-plus:hover{color:var(--nuit)}}
 @media (max-width:1099px){
   .ax-taches{margin-top:-54px;padding:0 16px 10px}
   .ax-taches-l{margin-right:-14px;padding-right:14px}
-  .ax-taches-t{margin-bottom:6px;min-height:44px;margin-top:-6px}
-  .ax-taches.ax-replie .ax-taches-t{margin-bottom:16px}
+  .ax-taches-t{margin-bottom:var(--e2);min-height:44px;margin-top:-6px}
   .ax-tache-input{font-size:16px;height:44px}
   .ax-tache-zone .btn,.ax-tache-nomf .btn{height:44px;padding:0 16px}
   .ax-tache-ok{width:44px;height:44px}
@@ -314,7 +340,7 @@ div.ax-tache-l{cursor:default}
 .ax-menu-plus button svg{flex:none}
 .ax-menu-plus button:focus-visible{outline-offset:-2px}
 @keyframes ax-menu{from{opacity:0;transform:scale(.96)}}
-/* Les pièces jointes, au-dessus du champ ; leur refus, dessous. */
+/* Les pièces jointes, au-dessus du champ ; un refus, au-dessus d'elles : le champ reste sous le doigt. */
 .ax-jointes{display:flex;flex-wrap:wrap;gap:8px;align-self:stretch}
 .ax-jointes[hidden]{display:none}
 .ax-contexte{display:inline-flex;align-items:center;gap:8px;max-width:100%;height:32px;box-sizing:border-box;padding:0 12px 0 4px;border:var(--ax-fin) solid var(--trait);border-radius:99px;background:var(--blanc);font-size:13px;color:var(--nuit);transition:opacity .2s}
@@ -323,7 +349,7 @@ div.ax-tache-l{cursor:default}
 .ax-piece-ic img{width:100%;height:100%;object-fit:cover;display:block}
 .ax-contexte-t{min-width:0;max-width:200px;padding:0;border:0;background:none;font:inherit;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:zoom-in}
 .ax-piece-x{width:24px;height:24px;flex:none;display:flex;align-items:center;justify-content:center;margin-right:-6px;padding:0;border:0;border-radius:50%;background:none;color:var(--gris-texte);transition:background .2s,color .2s,transform .12s}
-.ax-depot-err{margin:0;align-self:stretch;padding:0;font-size:13px;line-height:1.4;color:var(--rouge)}
+.ax-depot-err{order:-1;margin:0;align-self:stretch;padding:0;font-size:13px;line-height:1.4;color:var(--rouge)}
 .ax-depot-err[hidden]{display:none}
 /* Sous une bulle : les pièces. Greg : la vignette, la carte blanche d'un PDF. Alix : la carte de la fiche, en glace. */
 .ax-pieces-m{align-self:stretch;display:flex;flex-direction:column;gap:8px}
@@ -350,7 +376,7 @@ div.ax-tache-l{cursor:default}
 .ax-compose .ax-page i:nth-of-type(2){animation-delay:.8s}
 .ax-compose .ax-page i:nth-of-type(3){animation-delay:1.4s}
 .ax-compose .ax-page i:nth-of-type(4){animation-delay:2s}
-.ax-compose .ax-carte-t{display:block;width:124px;height:10px;margin:3px 0 5px;border-radius:5px;background:rgba(var(--ombre-rgb),.14);animation:ax-pouls 1.2s ease-in-out infinite}
+.ax-compose .ax-carte-t{display:block;width:124px;height:10px;margin:3px 0 5px;border-radius:5px;background:color-mix(in srgb,var(--nuit) 14%,transparent);animation:ax-pouls 1.2s ease-in-out infinite}
 .ax-compose .ax-carte-s>span:first-child{display:none}
 .ax-etape-neuve{animation:ax-etape .24s cubic-bezier(.23,1,.32,1)}
 @keyframes ax-trace-l{to{width:100%}}
@@ -377,9 +403,6 @@ div.ax-tache-l{cursor:default}
   .greg button.ax-carte:hover{background:var(--ax-sable-pale);border-color:var(--trait)}
   .ax-ap-btn:hover{background:rgba(255,255,255,.18)}
 }
-/* Au doigt, le plus ne garde pas le fond du survol après un toucher. */
-@media (hover:none){.ax-plus:hover{background:none}}
-html[data-mode="sombre"] .ax-menu-plus button:hover{background:var(--survol)}
 html[data-mode="sombre"] .greg .ax-carte{background:var(--eleve)}
 @media (max-width:1099px){
   .ax-ligne:has(.ax-plus){padding-left:4px}
@@ -410,7 +433,7 @@ html[data-mode="sombre"] .greg .ax-carte{background:var(--eleve)}
 .ax-liste .ax-carte{width:100%}
 .ax-msg.alix .ax-carte[aria-current="true"]{border-color:var(--accent)}
 .ax-voir{height:32px;padding:0 10px;margin-left:-10px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;font-weight:500;color:var(--nuit);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .2s,transform .16s cubic-bezier(.23,1,.32,1)}
-.ax-voir:hover{background:rgba(var(--ombre-rgb),.06)}
+@media (hover:hover) and (pointer:fine){.ax-voir:hover{background:var(--survol)}}
 .ax-voir:active{transform:scale(.97)}
 /* Un seul trait bleu : la carte qui a le focus clavier le porte en bordure, comme la carte choisie, sans contour en plus. */
 .ax-liste .ax-carte:focus-visible{outline:none;border-color:var(--accent)}
@@ -420,8 +443,7 @@ html[data-mode="sombre"] .greg .ax-carte{background:var(--eleve)}
 .ax-puce-bien .ax-contexte-img img{width:100%;height:100%;object-fit:cover;display:block}
 .ax-puce-bien .ax-contexte-t{max-width:220px;cursor:default}
 
-/* « Dans les notes ? » dans « À traiter » : le texte repris tient sur une ligne, Oui et Non à droite, sans ouvrir. */
-.ax-tache-note .ax-tache-quoi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* « Dans les notes ? » dans « À traiter » : le texte repris en entier, Oui et Non à droite, sans ouvrir. */
 .ax-tache-note .ax-oui-non{flex:none}
 .ax-tache-note .ax-oui-non .btn{height:36px;padding:0 14px;font-size:13px;font-weight:500}
 @media (pointer:coarse){.ax-tache-note .ax-oui-non .btn{height:44px}}
@@ -442,11 +464,11 @@ html[data-mode="sombre"] .greg .ax-carte{background:var(--eleve)}
 :root{--ax-trouve:var(--glace)}
 html[data-mode="sombre"]{--ax-trouve:rgba(var(--accent-rgb),.3)}
 .ax-pan-tete{position:relative}
-.ax-loupe{position:absolute;z-index:2;top:20px;right:96px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:none;color:var(--gris-texte);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s,transform .12s cubic-bezier(.23,1,.32,1)}
+.ax-loupe{position:absolute;z-index:2;top:20px;right:104px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:none;color:var(--gris-texte);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s,transform .12s cubic-bezier(.23,1,.32,1)}
 .ax-loupe[aria-expanded="true"]{background:var(--sable);color:var(--nuit)}
 .ax-loupe:active{transform:scale(.97)}
 @media (hover:hover) and (pointer:fine){.ax-loupe:hover{background:var(--sable);color:var(--nuit)}}
-.ax-fil-q{position:absolute;z-index:2;top:20px;left:24px;right:144px;height:40px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 14px;border-radius:20px;background:var(--sable);color:var(--gris)}
+.ax-fil-q{position:absolute;z-index:2;top:20px;left:24px;right:160px;height:40px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 14px;border-radius:20px;background:var(--sable);color:var(--gris)}
 .ax-fil-q svg{flex:none}
 .ax-fil-q input{flex:1;min-width:0;height:100%;padding:0;border:0;background:none;font:inherit;font-size:15px;color:var(--nuit)}
 /* Un seul cadre bleu : l'anneau du champ, l'input sans contour. */
@@ -455,13 +477,15 @@ html[data-mode="sombre"]{--ax-trouve:rgba(var(--accent-rgb),.3)}
 .ax-fil-q input::placeholder{color:var(--gris-texte)}
 .ax-fil-q input::-webkit-search-cancel-button{display:none;-webkit-appearance:none}
 .ax-en-cherche .ax-taches{display:none}
+/* Les résultats se lisent sous le champ. */
+.ax-en-cherche .ax-fil-in{margin-bottom:auto}
 .ax-fil-in > [hidden]{display:none}
 .ax-trouve{background:var(--ax-trouve);color:var(--nuit);border-radius:3px;box-shadow:0 0 0 2px var(--ax-trouve)}
 .ax-msg.ax-echoue .ax-bulle{color:var(--gris-texte)}
 .ax-reessayer{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 @media (max-width:1099px){
-  .ax-loupe{top:calc(var(--e2) + env(safe-area-inset-top,0px));right:calc(max(16px,env(safe-area-inset-right,0px)) + 52px);width:44px;height:44px}
-  .ax-fil-q{top:calc(var(--e2) + env(safe-area-inset-top,0px));right:calc(max(16px,env(safe-area-inset-right,0px)) + 104px);height:44px;border-radius:22px}
+  .ax-loupe{top:calc(var(--e2) + env(safe-area-inset-top,0px));right:calc(max(16px,env(safe-area-inset-right,0px)) + 60px);width:44px;height:44px}
+  .ax-fil-q{top:calc(var(--e2) + env(safe-area-inset-top,0px));right:calc(max(16px,env(safe-area-inset-right,0px)) + 120px);height:44px;border-radius:22px}
   .ax-fil-q input{font-size:16px}
 }
 @media (max-width:767px){.ax-fil-q{left:16px}}

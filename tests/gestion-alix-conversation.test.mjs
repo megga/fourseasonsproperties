@@ -207,6 +207,29 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
   cas("un_503 : un seul appel ; un 400 en lecture non plus ne relance pas", panne.appels.length === 1 && lecture.appels.length === 1);
 }
 
+// `vu` : ce que la personne avait à l'écran quand elle a écrit un message qui a attendu
+{
+  const p = porte();
+  await alixRoute(poste({ texte: "Oui", vu: 1797580800.125 }), ENV, ROUTE, ADMIN, p);
+  cas("vu_transmis : l'heure du dernier message lu part avec le texte et le tour, la signature toujours sur le texte seul",
+    p.appels[0].corps.vu === 1797580800.125 && Object.keys(p.appels[0].corps).sort().join() === "texte,tour,vu" && compteVerifie(p.appels[0]) === "gregory-lyonnet");
+  const lus = [];
+  for (const vu of [0, -1, "12", null, true, 1e12, [3]]) { const q = porte(); await alixRoute(poste({ texte: "Oui", vu }), ENV, ROUTE, ADMIN, q); lus.push(q.appels[0].corps.vu); }
+  cas("…0 : rien lu encore ; négatif, démesuré, pas un nombre : écarté", lus[0] === 0 && lus.slice(1).every((v) => v === undefined), lus.join());
+
+  // Un noyau qui ne connaît pas encore `vu` refuse le corps en 400 : un seul renvoi sans lui, le tour et les pièces gardés.
+  const appels = [];
+  const ancien = async (url, o = {}) => {
+    const corps = JSON.parse(o.body);
+    appels.push({ url: String(url), methode: o.method, compte: o.headers["x-gestion-compte"], brut: o.body, corps });
+    if ("vu" in corps) return new Response(JSON.stringify({ erreur: "corps" }), { status: 400 });
+    return new Response(JSON.stringify({ reponse: "D'accord.", id: "m44", quand: 1797580800 }));
+  };
+  const r = await alixRoute(poste({ texte: "Oui", vu: 12 }), ENV, ROUTE, ADMIN, ancien);
+  cas("vu_refuse_400 : renvoyé une fois sans lui, même tour", r.status === 200 && appels.length === 2 && Object.keys(appels[1].corps).sort().join() === "texte,tour"
+    && appels[1].corps.tour === appels[0].corps.tour && compteVerifie(appels[1]) === "gregory-lyonnet", JSON.stringify(appels.map((a) => a.corps)));
+}
+
 // l'historique
 {
   const p = porte(200, {
@@ -235,6 +258,11 @@ cas("la route", relevantDAlix(ROUTE) && relevantDAlix("/alix/journal") && !relev
   cas("…de hors greg|alix écarté, texte absent écarté", j.messages.map((m) => m.id).join() === "m1,m2,5");
   cas("…texte borné, suite gardée", j.messages[2].texte.length === 20000 && j.suite === "1797579000");
   cas("…no-store", r.headers.get("cache-control") === "no-store");
+  // Point 7 de la revue du 23.12.2026 : l'excuse d'un tour en échec, marquée par le socle, laisse « Réessayer » dans le panneau.
+  const excuse = porte(200, { messages: [{ id: "g1", de: "greg", texte: "Un", quand: 1, echec: true }, { id: "a1", de: "alix", texte: "Réessaie dans un instant.", quand: 2, echec: true },
+    { id: "a2", de: "alix", texte: "Douze.", quand: 3, echec: "oui" }], suite: null });
+  const lus = (await (await alixRoute(lit(), ENV, ROUTE, ADMIN, excuse)).json()).messages;
+  cas("…l'excuse d'Alix garde sa marque `echec` ; un message de Greg ou une autre valeur, non", lus.map((m) => ("echec" in m ? `${m.id}:${m.echec}` : m.id)).join() === "g1,a1:true,a2");
   const p2 = porte(200, { messages: [], suite: "demain" });
   const r2 = await alixRoute(lit("?avant=hier"), ENV, ROUTE, ADMIN, p2);
   cas("…avant numérique seulement ; suite non numérique : null",
@@ -549,10 +577,23 @@ let LONG = null;
   const avant5 = p.appels.length;
   await alixRoute(lit("?avant=1797590000"), ENV4, ROUTE, JULIEN, p);
   cas("…une page plus ancienne (?avant=) ne relit aucun tour", !p.appels.slice(avant5).some((a) => a.chemin.endsWith("/conversation/tour")));
+  // Ce que le panneau lit avant de renvoyer un message que le fil ne porte pas encore : un tour de ce compte peut le porter.
+  const enCours = async (f = p) => (await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, f))).json.en_cours;
+  p.etat.tours.set(recent, [200, { en_cours: true, etapes: [] }]);
+  cas("fil_en_cours : un tour qui tourne au socle : en_cours", await enCours() === true);
+  p.etat.tours.set(recent, [503, { erreur: "l'agent n'a pas pu répondre", reponse: "Je reviens vers vous." }]);
+  cas("…fini en échec, ou refusé (429) : rien ne tourne", await enCours() === undefined);
+  p.etat.tours.set(recent, [429, { erreur: "trop", attente: 5 }]);
+  cas("…429", await enCours() === undefined);
+  p.etat.tours.delete(recent);
+  cas("…que le socle ne connaît pas : le message n'y est jamais arrivé, rien ne tourne", r4.json.en_cours === undefined && await enCours() === undefined);
   // Le socle injoignable pendant la reprise : le fil se charge quand même.
   const panne = async (url, o = {}) => (new URL(String(url)).pathname.endsWith("/conversation/tour") ? Promise.reject(new TypeError("réseau (essai)")) : p(url, o));
   const r6 = await lu(await alixRoute(lit(), ENV4, ROUTE, JULIEN, panne));
   cas("…socle injoignable pendant la reprise : le fil se charge quand même", r6.status === 200 && Array.isArray(r6.json.messages) && ligneTour(recent).rendu === null);
+  cas("…ce que le socle ne dit pas compte comme en cours", r6.json.en_cours === true);
+  db.sqlite.prepare("UPDATE alix_tours_pieces SET rendu = 1 WHERE compte = 'julien-essai'").run();
+  cas("…aucun tour ouvert : pas de champ en_cours", r1.json.en_cours === true && await enCours() === undefined);
 }
 
 // messages_jamais_ranges

@@ -353,13 +353,14 @@ try {
     await page.evaluate(() => { delete document.documentElement.dataset.mode; });
   }
   // Le chauffage et l'énergie sur toute la largeur : leur liste aussi, chaque choix sur une ligne de 44 px (relecture du 21.12.2026).
+  // La liste glisse de 6 px en s'ouvrant : en route, le navigateur rend parfois 43,99998 px pour 44.
   await page.tap("#ch-chauffage");
   await page.locator("#ch-chauffage-liste .sugg").first().waitFor();
   const listeCh = await page.evaluate(() => {
     const c = document.getElementById("ch-chauffage").getBoundingClientRect(), e = document.getElementById("ch-energie").getBoundingClientRect(), b = document.getElementById("ch-chauffage-liste").getBoundingClientRect();
     const l = [...document.querySelectorAll("#ch-chauffage-liste .sugg")];
     return { ok: c.width > 300 && Math.round(e.width) === Math.round(c.width) && b.width >= c.width - 1 && l.length >= 5
-      && l.every((x) => { const h = x.getBoundingClientRect().height, n = x.querySelector("span"); return h >= 44 && h < 56 && n.scrollWidth <= n.clientWidth + 1; }),
+      && l.every((x) => { const h = x.getBoundingClientRect().height, n = x.querySelector("span"); return h > 43.99 && h < 56 && n.scrollWidth <= n.clientWidth + 1; }),
       detail: JSON.stringify({ c: Math.round(c.width), e: Math.round(e.width), b: Math.round(b.width), h: l.map((x) => Math.round(x.getBoundingClientRect().height)) }) };
   });
   cas("le chauffage sur toute la largeur, sa liste en lignes de 44 px", listeCh.ok);

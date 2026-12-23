@@ -2580,7 +2580,7 @@ try {
     await page3.locator(".ax-msg.greg .ax-bulle", { hasText: "Combien de biens à Cologny ?" }).waitFor({ timeout: 2000 });
     cas("panneau : Entrée pose la bulle, puis les trois points", await page3.locator(".ax-ecrit").count() === 1 && await page3.inputValue("#ax-champ") === ""
       && (await page3.textContent(".ax-ecrit .ax-cache")) === "Alix écrit");
-    await page3.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t) && !document.querySelector(".ax-fil-in[aria-busy]"),
+    await page3.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ") === t) && !document.querySelector(".ax-fil-in[aria-busy]"),
       conversationAlix.reponse, { timeout: 15000 });
     cas("panneau : la réponse de la porte s'écrit dans le fil, les points partis", await page3.locator(".ax-ecrit").count() === 0
       && conversationAlix.recus.at(-1)?.texte === "Combien de biens à Cologny ?" && conversationAlix.recus.at(-1)?.compte === "gregory-lyonnet");
@@ -2593,7 +2593,7 @@ try {
     await page3.fill("#ax-champ", "Et la villa du lac ?");
     await page3.keyboard.press("Enter");
     const nette = "C'est fait, Greg : Villa du lac à Cologny est à jour. 3 * 4 reste.";
-    const vue = await page3.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t) && !document.querySelector(".ax-fil-in[aria-busy]"),
+    const vue = await page3.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ") === t) && !document.querySelector(".ax-fil-in[aria-busy]"),
       nette, { timeout: 15000 }).then(() => true, () => false);
     cas("panneau : *gras* et _italique_ d'Alix s'affichent sans leurs marques", vue);
     conversationAlix.reponse = reponseAvant;
@@ -2625,7 +2625,7 @@ try {
     await page3.click("#ax-champ");
     await page3.fill("#ax-champ", "Combien de biens à Cologny ?");
     await page3.keyboard.press("Enter");
-    await page3.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t) && !document.querySelector(".ax-fil-in[aria-busy]"),
+    await page3.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ") === t) && !document.querySelector(".ax-fil-in[aria-busy]"),
       conversationAlix.reponse, { timeout: 15000 });
     cas("390×844 : la question puis la réponse dans le fil", await page3.locator(".ax-msg.greg .ax-bulle", { hasText: "Combien de biens à Cologny ?" }).count() >= 1);
     if (process.env.CAPTURES) await page3.screenshot({ path: path.join(process.env.CAPTURES, "alix-panneau-telephone.png") });
@@ -2678,11 +2678,11 @@ try {
   const CAPT = process.env.CAPTURES;
   // La réponse attendue est déjà dans le fil après le premier tour : on attend une bulle de plus, écrite jusqu'au bout.
   const ecrire = async (texte, attendue) => {
-    const compte = () => page4.evaluate((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent === t).length, attendue);
+    const compte = () => page4.evaluate((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === t).length, attendue);
     const avant = await compte();
     await page4.fill("#ax-champ", texte);
     await page4.keyboard.press("Enter");
-    await page4.waitForFunction(([t, n]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent === t).length > n
+    await page4.waitForFunction(([t, n]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === t).length > n
       && !document.querySelector(".ax-fil-in[aria-busy]") && !document.querySelector(".ax-ecrit"), [attendue, avant], { timeout: 15000 });
   };
   // La dernière réponse « C'est fait. » : depuis le lot 5, la phrase d'une annulation entre au fil après elle.
@@ -2766,12 +2766,12 @@ try {
     await page4.waitForTimeout(300);
     await etoile.click();
     await page4.waitForFunction(() => document.querySelectorAll(".ax-fil-in .ax-msg").length >= 6 && !document.querySelector(".ax-fil-in[aria-busy]"), null, { timeout: 5000 });
-    // Depuis le lot 5, la phrase de l'annulation garde aussi sa carte au rechargement.
+    // La phrase de l'annulation reste seule : la carte du bien est déjà sous la réponse, juste au-dessus.
     const avecAnnule = page4.locator(".ax-msg.alix", { has: page4.locator(".ax-annule") });
     const phraseRelue = page4.locator(".ax-msg.alix", { has: page4.locator(".ax-bulle", { hasText: "est de nouveau" }) });
-    cas("390×844 : l'historique rattache la carte et « Annulé » à l'ancienne réponse, et la carte à la phrase de l'annulation",
-      await avecAnnule.count() === 1 && await avecAnnule.locator(".ax-carte").count() === 1 && await phraseRelue.locator(".ax-carte").count() === 1
-      && await page4.locator(".ax-msg.alix .ax-carte").count() === 2
+    cas("390×844 : l'historique rattache la carte et « Annulé » à l'ancienne réponse ; la phrase de l'annulation reste seule",
+      await avecAnnule.count() === 1 && await avecAnnule.locator(".ax-carte").count() === 1 && await phraseRelue.count() === 1 && await phraseRelue.locator(".ax-carte").count() === 0
+      && await page4.locator(".ax-msg.alix .ax-carte").count() === 1
       && (await avecAnnule.locator(".ax-annule").textContent()) === "Annulé" && await page4.locator(".ax-annuler").count() === 0);
     await page4.click("#ax-champ");
     await ecrire("Baisse le prix de la villa d'essai à 2 400 000", "Je passe le prix à CHF 2400000 ? Répondez oui pour confirmer.");
@@ -2881,8 +2881,8 @@ try {
 
   // Alix en panneau, lot 3 (plan du 18.12.2026, tâches 4 et 5) : « À traiter » au-dessus du fil, les cinq boucles, à
   // 1440×900 puis 390×844. D'abord une relance due et une fiche en brouillon : le bandeau en montre 2 ; « Relancé ? »
-  // « Oui » ; la ligne part, la fiche du client porte la date du jour, la phrase d'Alix arrive dans le fil ; le bouton
-  // reste en sable panneau fermé tant qu'une ligne reste. Puis deux demandes du site (« Visite fixée ? » Oui, et Plus
+  // « Oui » ; la ligne part, la fiche du client porte la date du jour, la phrase d'Alix arrive dans le fil ; panneau
+  // fermé, une ligne déjà vue n'allume plus le bouton (Julien, 23.12.2026). Puis deux demandes du site (« Visite fixée ? » Oui, et Plus
   // tard : rappel demain à 9 h), un visiteur du journal sans nom (« Nom manquant », puis « Enregistrer »), un rappel
   // (« Fait », rien dans le fil), « Terminée » sur la fiche, et Match. Un compte hors liste n'a ni bandeau ni bouton.
   // Données d'essai seulement : noms « … Essai », numéros +41 79 000 00 xx.
@@ -2901,7 +2901,7 @@ try {
   const lignesBandeau = () => page5.evaluate(() => [...document.querySelectorAll(".ax-taches .ax-tache")].map((t) => ({
     id: t.dataset.axTache, nom: t.querySelector(".ax-tache-nom").textContent, quoi: t.querySelector(".ax-tache-quoi").textContent })));
   const nombre = () => page5.evaluate(() => document.querySelector(".ax-taches .ax-num-plus")?.textContent ?? "");
-  const sable = () => page5.evaluate(() => { const b = document.getElementById("ax-bouton"); return b.classList.contains("ax-nonlu") && b.getAttribute("aria-label") === "Alix, nouveau message" && !/\d/.test(b.textContent); });
+  const allume = () => page5.evaluate(() => { const b = document.getElementById("ax-bouton"); return b.classList.contains("ax-nonlu") && b.getAttribute("aria-label") === "Alix, nouveau message" && !/\d/.test(b.textContent); });
   const bouton = page5.locator("#ax-bouton");
   const tache = (quoi) => page5.locator(".ax-taches .ax-tache", { has: page5.locator(".ax-tache-quoi", { hasText: quoi }) });
   const dansLeFil = (t) => page5.waitForFunction((x) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ") === x), t, { timeout: 5000 }).then(() => true, () => false);
@@ -2950,12 +2950,12 @@ try {
       // Une relance due hier, sur un contact actif.
       const hier = new Date(Date.parse(jourGeneve + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
       const rech = await page5.evaluate(([nom, telephone, relance]) => API.enregistrerRecherche(null, { client: { nom, telephone }, criteres: { communes: ["Nulle-Part-Essai"] }, suivi: { statut: "active", relance } }), [client, numero, hier]);
-      // Le bouton se lit au chargement : la page relue, il passe en sable, sans nombre.
+      // Le bouton se lit au chargement : la page relue, il passe en bleu, sans nombre.
       await page5.reload();
       await page5.waitForFunction(() => typeof S !== "undefined" && S.pret);
       await bouton.waitFor({ timeout: 5000 });
       await page5.waitForFunction(() => document.getElementById("ax-bouton")?.classList.contains("ax-nonlu"), null, { timeout: 5000 }).catch(() => {});
-      cas(`${taille} : panneau fermé, le bouton en sable, lu « Alix, nouveau message », sans nombre`, await sable());
+      cas(`${taille} : panneau fermé, le bouton en bleu, lu « Alix, nouveau message », sans nombre`, await allume());
       await bouton.click();
       await page5.waitForFunction(() => document.querySelectorAll(".ax-taches .ax-tache").length > 0, null, { timeout: 5000 });
       let lignes = await lignesBandeau();
@@ -3004,7 +3004,8 @@ try {
         && await page5.evaluate(() => document.activeElement?.dataset.axLigne?.startsWith("f-")));
       cas(`${taille} : la phrase « J’ai noté la relance de ${client}. » arrive dans le fil`, await dansLeFil(`J’ai noté la relance de ${client}.`));
       await page5.keyboard.press("Escape");
-      cas(`${taille} : panneau fermé, le bouton reste en sable tant qu'une ligne reste`, await bouton.getAttribute("aria-expanded") === "false" && await sable());
+      cas(`${taille} : panneau fermé, la ligne qui reste a déjà été vue : le bouton est éteint`, await bouton.getAttribute("aria-expanded") === "false"
+        && await bouton.getAttribute("aria-label") === "Alix" && !(await allume()));
       // Le client dans Contacts : le dernier contact noté au jour, gardé sans être affiché (maquette, Julien, 19.12.2026).
       await page5.evaluate((id) => A["voir-recherche"](id), rech.id);
       const fiche = await page5.waitForFunction((x) => RECHERCHES.find((r) => r.id === x.id)?.brut?.suivi?.dernierContact === x.j, { id: rech.id, j: jourGeneve }, { timeout: 5000 }).then(() => true, () => false);
@@ -3023,9 +3024,9 @@ try {
       cas(`${taille} : trois lignes visibles, puis « Voir les 6 »`, await page5.locator(".ax-taches .ax-tache").count() === 3 && (await page5.textContent(".ax-taches-plus")) === "Voir les 6");
       await page5.click(".ax-taches-plus");
       lignes = await lignesBandeau();
-      const ordre = lignes.map((l) => l.quoi.replace(/, rappel demain.*$/, "")).join(" | ");
+      const ordre = lignes.map((l) => l.quoi).join(" | "), duBien = brouillons[0].titre;
       cas(`${taille} : « Voir les 6 » : du plus urgent au moins urgent, puis « Voir moins »`, lignes.length === 6 && (await page5.textContent(".ax-taches-plus")) === "Voir moins"
-        && /^Attend un appel \| Attend un appel \| Visiteur sans nom, 2 messages \| Match \| Fiche PDF en brouillon \| Rappel$/.test(ordre)
+        && ordre === `Attend un appel, aujourd’hui, ${duBien} | Attend un appel, aujourd’hui, ${duBien} | Visiteur sans nom, 2 messages | Match | Fiche PDF en brouillon | Rappel`
         && lignes[2].nom === visiteur.replace(/^\+41(\d\d)(\d{3})(\d\d)(\d\d)$/, "+41 $1 $2 $3 $4") && /^\d+ biens? à rapprocher$/.test(lignes[3].nom) && lignes[5].nom === "Rappeler le notaire essai"
         || (console.log("   ordre :", ordre, JSON.stringify(lignes)), false));
       if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-six-${largeur}.png`) });
@@ -3052,17 +3053,17 @@ try {
       await appel2.locator(".ax-tache-q").waitFor({ timeout: 3000 });
       const avantTard = await bullesAlix();
       await appel2.locator('.ax-oui-non button:has-text("Plus tard")').click();
-      const reportee = await page5.waitForFunction((n) => [...document.querySelectorAll(".ax-taches .ax-tache")].some((t) => t.textContent.includes(n) && t.querySelector(".ax-tache-quoi").textContent === "Attend un appel, rappel demain à 9 h"), appelTard, { timeout: 8000 }).then(() => true, () => false);
+      const reportee = await page5.waitForFunction(([n, b]) => [...document.querySelectorAll(".ax-taches .ax-tache")].some((t) => t.textContent.includes(n) && t.querySelector(".ax-tache-quoi").textContent === "Attend un appel, rappel demain à 9 h, " + b), [appelTard, duBien], { timeout: 8000 }).then(() => true, () => false);
       await page5.waitForTimeout(500);
-      cas(`${taille} : « Plus tard » : la ligne reste, « Attend un appel, rappel demain à 9 h », rien dans le fil`, reportee && await nombre() === "5"
+      cas(`${taille} : « Plus tard » : la ligne reste, « Attend un appel, rappel demain à 9 h » et le bien, rien dans le fil`, reportee && await nombre() === "5"
         && await appel2.locator(".ax-tache-zone").count() === 0 && await bullesAlix() === avantTard);
       // Minuit passé, le rappel tombe le jour même : « rappel aujourd’hui à … ». Puis l'heure d'origine revient.
       const report = D1.sqlite.prepare("SELECT ligne, jusqua FROM alix_traites WHERE geste = 'plus-tard' AND jusqua > ?").all(Date.now());
       const bientot = Date.now() + 120_000;
       D1.sqlite.prepare("UPDATE alix_traites SET jusqua = ? WHERE geste = 'plus-tard' AND jusqua > ?").run(bientot, Date.now());
       await rouvrir(5);
-      const aujourdhui = await page5.waitForFunction((n) => [...document.querySelectorAll(".ax-taches .ax-tache")].some((t) => t.textContent.includes(n)
-        && /^Attend un appel, rappel aujourd’hui à \d{1,2} h( \d{2})?$/.test(t.querySelector(".ax-tache-quoi").textContent)), appelTard, { timeout: 8000 }).then(() => true, () => false);
+      const aujourdhui = await page5.waitForFunction(([n, b]) => [...document.querySelectorAll(".ax-taches .ax-tache")].some((t) => t.textContent.includes(n)
+        && t.querySelector(".ax-tache-quoi").textContent.endsWith(", " + b) && /^Attend un appel, rappel aujourd’hui à \d{1,2} h( \d{2})?$/.test(t.querySelector(".ax-tache-quoi").textContent.slice(0, -b.length - 2))), [appelTard, duBien], { timeout: 8000 }).then(() => true, () => false);
       cas(`${taille} : minuit passé, « Attend un appel, rappel aujourd’hui à … »`, aujourdhui);
       for (const r of report) D1.sqlite.prepare("UPDATE alix_traites SET jusqua = ? WHERE ligne = ?").run(r.jusqua, r.ligne);
       await rouvrir(5);
@@ -3118,12 +3119,12 @@ try {
         && await bouton.getAttribute("aria-expanded") === (largeur === 1440 ? "true" : "false"));
       if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-match-${largeur}.png`) });
 
-      // Ce qui reste (l'appel reporté, Match) part pour la taille suivante. Match seul reste dans la liste, sans sable.
+      // Ce qui reste (l'appel reporté, Match) part pour la taille suivante. Match seul reste dans la liste, bouton éteint.
       for (const cle of demandesPosees.splice(0)) R2.objets.delete(cle);
       const matchSeul = await rouvrir(1);
       if (await bouton.getAttribute("aria-expanded") === "true") await bouton.click();
       await page5.waitForTimeout(300);
-      cas(`${taille} : Match seul : « À traiter 1 », panneau fermé, le bouton reste « Alix », sans sable`, matchSeul
+      cas(`${taille} : Match seul : « À traiter 1 », panneau fermé, le bouton reste « Alix », éteint`, matchSeul
         && await page5.evaluate(() => { const b = document.getElementById("ax-bouton"); return !b.classList.contains("ax-nonlu") && b.getAttribute("aria-label") === "Alix"; }));
       traceAlix.journal = []; traceAlix.rappels = [];
       await suspendreContacts();
@@ -3131,12 +3132,12 @@ try {
       await page5.evaluate(() => A.aller("portefeuille"));
     }
 
-    // Plus rien à traiter : le bandeau part, le bouton quitte le sable.
+    // Plus rien à traiter : le bandeau part, le bouton est éteint.
     const vide = await rouvrir(0).then(() => page5.waitForFunction(() => document.querySelector(".ax-taches").hidden, null, { timeout: 8000 }).then(() => true, () => false));
     cas("plus de ligne : le bandeau part", vide);
     await page5.keyboard.press("Escape");
     if (await bouton.getAttribute("aria-expanded") === "true") await bouton.click();
-    cas("…panneau fermé, le bouton n'est plus en sable", await page5.evaluate(() => { const b = document.getElementById("ax-bouton"); return !b.classList.contains("ax-nonlu") && b.getAttribute("aria-label") === "Alix"; }));
+    cas("…panneau fermé, le bouton est éteint", await page5.evaluate(() => { const b = document.getElementById("ax-bouton"); return !b.classList.contains("ax-nonlu") && b.getAttribute("aria-label") === "Alix"; }));
     cas("à traiter : sans erreur dans la console", !erreurs5.length || (console.log(erreurs5.join("\n")), false));
 
     // Un compte hors liste : ni bandeau ni bouton, aucun appel à « À traiter ».
@@ -3157,7 +3158,7 @@ try {
   }
 
   // Alix en panneau, lot 4 (plan du 18.12.2026, tâche 5) : les pièces et la fiche, à 1440×900 puis 390×844. Le plus et
-  // son menu ; un PDF joint part tout de suite, sa puce au-dessus du champ ; un type refusé s'écrit sous le champ ; le
+  // son menu ; un PDF joint part tout de suite, sa puce au-dessus du champ ; un type refusé s'écrit au-dessus du champ ; le
   // message part avec la pièce et la réponse dit son contenu ; la pièce reste sous la bulle de Greg. « Fais une fiche
   // anonyme… » avec une photo : 202, la carte entre dans le fil et ses trois étapes passent dans l'ordre, puis « La
   // voici. » et la carte finie ; l'aperçu s'ouvre au clic, Échap le ferme et rend le focus. « Arrêter » retire la carte
@@ -3228,10 +3229,10 @@ try {
         return p.accept === "image/*" && p.getAttribute("capture") === "environment" && d.accept === "application/pdf,image/jpeg,image/png,image/webp";
       }));
 
-      // Un type refusé : l'erreur du serveur sous le champ, sans puce.
+      // Un type refusé : l'erreur du serveur au-dessus du champ, sans puce.
       await page6.setInputFiles('[data-ax-fichier="document"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("bonjour") });
       const refus = await vraiSi(page6.waitForFunction(() => { const e = document.querySelector(".ax-depot-err"); return e && !e.hidden && e.textContent === "Ce type de fichier n'est pas accepté."; }, null, { timeout: 5000 }));
-      cas(`${taille} : un .txt refusé : « Ce type de fichier n'est pas accepté. » sous le champ, sans puce`, refus && await page6.locator(".ax-jointe").count() === 0);
+      cas(`${taille} : un .txt refusé : « Ce type de fichier n'est pas accepté. » au-dessus du champ, sans puce`, refus && await page6.locator(".ax-jointe").count() === 0);
       cas(`${taille} : aucune adresse blob: pour un fichier d'un type non accepté`, await page6.evaluate(() => !window.__blobs.crees.some((c) => !/^image\/(jpeg|png|webp)$/.test(c.type))));
 
       // Un PDF : sa puce porte son nom ; envoyé avec le texte, la réponse dit son contenu.
@@ -3256,14 +3257,14 @@ try {
         return !!c && c.querySelector(".ax-carte-t").textContent === "mandat-essai.pdf" && c.querySelector(".ax-carte-s").textContent === "PDF";
       }) && await page6.locator(".ax-jointe").count() === 0);
 
-      // Cinq PDF d'un coup : quatre partent, « Quatre pièces au plus. » sous le champ, une seule fois ; retirer une pièce
+      // Cinq PDF d'un coup : quatre partent, « Quatre pièces au plus. » au-dessus du champ, une seule fois ; retirer une pièce
       // l'efface.
       await page6.setInputFiles('[data-ax-fichier="document"]', [1, 2, 3, 4, 5].map((i) => ({ name: `piece-${i}.pdf`, mimeType: "application/pdf", buffer: PDF_ESSAI })));
       depots6.max = 0;
       const quatre = await vraiSi(page6.waitForFunction(() => document.querySelectorAll(".ax-jointe").length === 4 && !document.querySelector(".ax-en-depot"), null, { timeout: 8000 }));
       cas(`${taille} : les quatre dépôts partent un par un`, quatre && depots6.max === 1, `${depots6.max} en même temps`);
       const err = page6.locator(".ax-depot-err");
-      cas(`${taille} : cinq PDF : quatre puces, « Quatre pièces au plus. » sous le champ, lu une fois (role=alert), le plus éteint`, quatre
+      cas(`${taille} : cinq PDF : quatre puces, « Quatre pièces au plus. » au-dessus du champ, lu une fois (role=alert), le plus éteint`, quatre
         && await err.isVisible() && await err.textContent() === "Quatre pièces au plus." && await err.getAttribute("role") === "alert"
         && JSON.stringify(await page6.locator(".ax-jointe .ax-piece-voir").allTextContents()) === JSON.stringify(["piece-1.pdf", "piece-2.pdf", "piece-3.pdf", "piece-4.pdf"])
         && await page6.locator("#ax-plus").isDisabled());
@@ -3387,6 +3388,8 @@ try {
       await page6.fill("#ax-champ", "Fais une fiche anonyme de la quatrième villa");
       await page6.keyboard.press("Enter");
       await page6.waitForSelector(".ax-ecrit", { timeout: 3000 });
+      // Un clic dans les 350 ms du départ est le second coup d'un double clic sur « Envoyer » : il n'arrête rien.
+      await page6.waitForTimeout(400);
       await page6.locator(".ax-envoyer").click();
       const pendant = { label: await page6.locator(".ax-envoyer").getAttribute("aria-label"), eteint: await page6.locator(".ax-envoyer").isDisabled() };
       const revenu = await vraiSi(page6.waitForFunction(() => document.querySelector(".ax-envoyer")?.getAttribute("aria-label") === "Envoyer", null, { timeout: 8000 }));
@@ -3436,16 +3439,16 @@ try {
         await ligne.locator('[data-ax-geste="envoyer"]').getAttribute("aria-label") === `${fiche ? "Envoyer la fiche" : "Envoyer le message"} à ${qui}`
         && await ligne.locator('[data-ax-geste="annuler"]').getAttribute("aria-label") === `Annuler l’envoi à ${qui}`);
       await capture6("envoyer-a", largeur);
-      // Un échec au socle : la ligne reste avec « Envoyer » et « Annuler », « Pas fait. Réessaie. » dessous.
+      // Un échec au socle : la ligne reste avec « Envoyer » et « Annuler », « Pas fait. Réessayez. » dessous.
       piecesAlix.etatEnvoi = "echec";
       await ligne.locator('[data-ax-geste="envoyer"]').click();
-      const pasFait = await vraiSi(ligne.locator(".ax-tache-err", { hasText: "Pas fait. Réessaie." }).waitFor({ timeout: 8000 }));
+      const pasFait = await vraiSi(ligne.locator(".ax-tache-err", { hasText: "Pas fait. Réessayez." }).waitFor({ timeout: 8000 }));
       const sous = pasFait && await page6.evaluate(() => {
         const l = [...document.querySelectorAll(".ax-taches .ax-tache")].find((x) => x.querySelector(".ax-tache-err"));
         return l.querySelector(".ax-tache-err").getBoundingClientRect().top >= l.querySelector(".ax-tache-gestes").getBoundingClientRect().bottom;
       });
       const envoye = piecesAlix.corpsEnvoi.at(-1);
-      cas(`${taille} : un échec : la ligne reste, « Envoyer » et « Annuler » actifs, « Pas fait. Réessaie. » sous la ligne`, pasFait && sous
+      cas(`${taille} : un échec : la ligne reste, « Envoyer » et « Annuler » actifs, « Pas fait. Réessayez. » sous la ligne`, pasFait && sous
         && JSON.stringify(await ligne.locator(".ax-tache-gestes button:not([disabled])").allTextContents()) === JSON.stringify(["Envoyer", "Annuler"]));
       cas(`${taille} : le geste part avec le quand exact de l'envoi préparé`, Object.keys(envoye || {}).sort().join() === "geste,quand" && envoye.quand === piecesAlix.envoi?.quand,
         JSON.stringify(envoye));
@@ -3488,7 +3491,7 @@ try {
   // Alix en panneau, lot 5 (plan du 18.12.2026, tâche 7) : ce qu'Alix dit, à 1440×900 puis 390×844. Une liste de six
   // maisons : quatre cartes, le prix seul, « Voir les 6 » ouvre le portefeuille sur le type et la commune. « Lequel ? » :
   // un toucher renvoie le message d'avant avec le bien, la bulle de Greg porte sa puce. « Annuler » : la phrase d'Alix
-  // entre au fil avec la carte. Un message posé au fil entre deux relectures : panneau fermé, le bouton passe en sable ;
+  // entre au fil, seule. Un message posé au fil entre deux relectures : panneau fermé, le bouton passe en bleu ;
   // jamais deux bulles pour un même id. « Dans les notes ? » Oui : la note part dans Notes sous « Ajoutées par Alix ».
   // La fiche d'un client montre le Suivi de ses traces. Un compte hors liste n'a rien de tout cela. Données d'essai.
   console.log("Alix en panneau : ce qu'Alix dit");
@@ -3617,7 +3620,8 @@ try {
         && await page7.evaluate(() => { const c = [...document.querySelectorAll(".ax-msg.greg .ax-puce-bien .ax-cache")].at(-1).getBoundingClientRect(); return c.width <= 1 && c.height <= 1; }));
       await capture7("lequel-choisi", largeur);
 
-      // L'annulation : la phrase d'Alix entre au fil, avec la carte du bien, une seule fois.
+      // L'annulation : la phrase d'Alix entre au fil une seule fois, et seule : la carte du bien est juste au-dessus (Julien,
+      // 23.12.2026).
       const demande = await ecrire7("Baisse le prix de la villa d'essai à 2 400 000", "Je passe le prix à CHF 2400000 ? Répondez oui pour confirmer.");
       const faite = await ecrire7("oui", "C'est fait.");
       cas(`${taille} : la baisse demandée, puis faite, « Annuler » dessous`, demande && faite && await reponse7("C'est fait.").locator(".ax-annuler").count() === 1);
@@ -3625,7 +3629,8 @@ try {
       await reponse7("C'est fait.").locator(".ax-annuler").click({ timeout: 5000 });
       const entree = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ").startsWith("Le prix ") && b.textContent.includes("est de nouveau")), phrase, { timeout: 8000 }));
       const msgAnn = page7.locator(".ax-msg.alix", { has: page7.locator(".ax-bulle", { hasText: "est de nouveau" }) }).last();
-      cas(`${taille} : « Annuler » : la phrase d'Alix entre au fil, avec la carte du bien`, entree && await msgAnn.locator(`.ax-carte[data-ax-bien="${essai5.slug}"]`).count() === 1
+      cas(`${taille} : « Annuler » : la phrase d'Alix entre au fil, sans répéter la carte du bien`, entree && await msgAnn.locator(".ax-carte").count() === 0
+        && await reponse7("C'est fait.").locator(`.ax-carte[data-ax-bien="${essai5.slug}"]`).count() === 1
         && await page7.locator(".ax-msg.alix .ax-annule").count() >= 1, await msgAnn.locator(".ax-bulle").textContent().catch(() => ""));
       const texteAnn = (await msgAnn.locator(".ax-bulle").textContent()).replace(/\u00a0/g, " ");
       const avantRelu = await nb7(texteAnn);
@@ -3640,17 +3645,17 @@ try {
       const q0 = Math.floor(Date.now() / 1000);
       listeAlix.fil.push({ id: "lx" + largeur + "a", de: "alix", texte: `Une visite est demandée (${largeur}).`, quand: q0 });
       await revenir7();
-      const neufOuvert = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t), `Une visite est demandée (${largeur}).`, { timeout: 5000 }));
+      const neufOuvert = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ") === t), `Une visite est demandée (${largeur}).`, { timeout: 5000 }));
       await revenir7();
       await page7.waitForTimeout(800);
       cas(`${taille} : panneau ouvert, le message relu entre une seule fois`, neufOuvert && await nb7(`Une visite est demandée (${largeur}).`) === 1);
 
       // Panneau fermé : pas de relecture toutes les 30 s (le socle peut dormir) ; le retour sur la page relit une fois et
-      // passe le bouton en sable. À 1440, on attend d'abord plus de 30 s pour vérifier qu'aucune relecture ne part.
+      // allume le bouton. À 1440, on attend d'abord plus de 30 s pour vérifier qu'aucune relecture ne part.
       await fermer7();
-      const enSable = (await bouton7.getAttribute("class")).includes("ax-nonlu");
-      if (enSable) console.log("  lignes en attente : " + JSON.stringify(await page7.locator(".ax-taches .ax-tache-nom").allTextContents()));
-      cas(`${taille} : fermé, rien de neuf : le bouton n'est pas en sable`, !enSable);
+      const allume = (await bouton7.getAttribute("class")).includes("ax-nonlu");
+      if (allume) console.log("  lignes en attente : " + JSON.stringify(await page7.locator(".ax-taches .ax-tache-nom").allTextContents()));
+      cas(`${taille} : fermé, rien de neuf : le bouton est éteint`, !allume);
       listeAlix.fil.push({ id: "lx" + largeur + "b", de: "alix", texte: `Le mandat est signé (${largeur}).`, quand: q0 + 1 });
       if (largeur >= 768) {
         const relectures = [];
@@ -3662,12 +3667,12 @@ try {
           && !(await bouton7.getAttribute("class")).includes("ax-nonlu"), `${relectures.length} relecture(s)`);
       }
       await revenir7();
-      const sable = await vrai7(page7.waitForFunction(() => document.getElementById("ax-bouton").classList.contains("ax-nonlu"), null, { timeout: 5000 }));
-      cas(`${taille} : panneau fermé, au retour sur la page, le bouton passe en sable`, sable && (await bouton7.getAttribute("aria-label")) === "Alix, nouveau message");
-      await capture7("sable", largeur);
+      const enBleu = await vrai7(page7.waitForFunction(() => document.getElementById("ax-bouton").classList.contains("ax-nonlu"), null, { timeout: 5000 }));
+      cas(`${taille} : panneau fermé, au retour sur la page, le bouton passe en bleu`, enBleu && (await bouton7.getAttribute("aria-label")) === "Alix, nouveau message");
+      await capture7("bouton-allume", largeur);
       await ouvrir7();
-      await page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t), `Le mandat est signé (${largeur}).`, { timeout: 5000 }).catch(() => {});
-      cas(`${taille} : rouvert, le message est là une fois, le bouton n'est plus en sable`, await nb7(`Le mandat est signé (${largeur}).`) === 1 && !(await bouton7.getAttribute("class")).includes("ax-nonlu"));
+      await page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ") === t), `Le mandat est signé (${largeur}).`, { timeout: 5000 }).catch(() => {});
+      cas(`${taille} : rouvert, le message est là une fois, le bouton est éteint`, await nb7(`Le mandat est signé (${largeur}).`) === 1 && !(await bouton7.getAttribute("class")).includes("ax-nonlu"));
 
       // « Dans les notes ? » : la question d'Alix dans « À traiter » ; Oui : la phrase au fil, la note dans Notes.
       const noteTexte = `Visite chez Lina Essai jeudi à 10 h (${largeur})`;
@@ -3681,13 +3686,15 @@ try {
         && JSON.stringify(await tache.locator(".ax-oui-non button").allTextContents()) === JSON.stringify(["Oui", "Non"])
         && await tache.locator('[data-ax-geste="oui"]').getAttribute("aria-label") === "Oui, dans les notes"
         && await tache.locator('[data-ax-geste="non"]').getAttribute("aria-label") === "Non, ne rien noter");
-      cas(`${taille} : Oui et Non sur la ligne, à droite du texte`, await page7.evaluate(() => {
+      // La note se lit en entier, sur plusieurs lignes s'il le faut : Oui et Non restent à la hauteur de la question.
+      cas(`${taille} : Oui et Non sur la ligne, à droite du texte, à la hauteur de la question`, await page7.evaluate(() => {
         const t = document.querySelector(".ax-taches .ax-tache-note"), l = t.querySelector(".ax-tache-l").getBoundingClientRect(), o = t.querySelector(".ax-oui-non").getBoundingClientRect();
-        return o.left >= l.right - 1 && Math.abs((o.top + o.bottom) / 2 - (l.top + l.bottom) / 2) <= 4;
+        const n = t.querySelector(".ax-tache-nom").getBoundingClientRect(), q = t.querySelector(".ax-tache-quoi");
+        return o.left >= l.right - 1 && Math.abs((o.top + o.bottom) / 2 - (n.top + n.bottom) / 2) <= 4 && q.scrollWidth <= q.clientWidth + 1;
       }));
       await capture7("dans-les-notes", largeur);
       await tache.locator('[data-ax-geste="oui"]').click();
-      const noteFaite = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === `Je l’ai mis dans les notes\u00a0: «\u00a0${t}\u00a0»`), noteTexte, { timeout: 8000 }));
+      const noteFaite = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ") === `Je l’ai mis dans les notes : « ${t} »`), noteTexte, { timeout: 8000 }));
       cas(`${taille} : Oui : la ligne part, « Je l’ai mis dans les notes : « … » » arrive dans le fil`, noteFaite && await tache.count() === 0);
 
       // Notes : « Ajoutées par Alix » au-dessus des notes d'Alix, dans la colonne de la liste.
@@ -3784,7 +3791,7 @@ try {
   const vrai8 = (p) => p.then(() => true, () => false);
   const sansNbsp = (t) => String(t ?? "").replace(/\u00a0/g, " ");
   // Les messages du fil qu'on voit (ni cachés, ni dans un jour caché).
-  const visibles8 = () => page8.evaluate(() => [...document.querySelectorAll(".ax-fil-in .ax-msg")].filter((m) => m.offsetParent !== null && !m.querySelector(".ax-ecrit")).map((m) => m.querySelector(".ax-bulle")?.textContent ?? ""));
+  const visibles8 = () => page8.evaluate(() => [...document.querySelectorAll(".ax-fil-in .ax-msg")].filter((m) => m.offsetParent !== null && !m.querySelector(".ax-ecrit")).map((m) => (m.querySelector(".ax-bulle")?.textContent ?? "").replace(/\u00a0/g, " ")));
   const statut8 = () => page8.evaluate(() => document.querySelector(".ax-fil-q [role=status]")?.textContent ?? null);
   const ctx8 = page8.context();
   let idPart = null, idClient = null;
@@ -3875,8 +3882,8 @@ try {
 
     // Tâche 2 : « Pas envoyé ».
     const recus = () => conversationAlix.recus.length;
-    const reponses = () => page8.evaluate((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent === t).length, conversationAlix.reponse);
-    const attendreReponses = (n) => vrai8(page8.waitForFunction(([t, k]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent === t).length >= k
+    const reponses = () => page8.evaluate((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === t).length, conversationAlix.reponse);
+    const attendreReponses = (n) => vrai8(page8.waitForFunction(([t, k]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === t).length >= k
       && !document.querySelector(".ax-fil-in[aria-busy]") && !document.querySelector(".ax-ecrit"), [conversationAlix.reponse, n], { timeout: 15000 }));
     const bulleGreg = (t) => page8.locator(".ax-msg.greg", { has: page8.locator(".ax-bulle", { hasText: t }) });
     if (await bouton8.getAttribute("aria-expanded") !== "true") await bouton8.click();
@@ -3941,9 +3948,9 @@ try {
     conversationAlix.panne = false;
     await page8.evaluate(() => window.dispatchEvent(new Event("online")));
     await page8.waitForTimeout(1500);
-    cas("panne_serveur_pas_de_reponse : 503 en ligne : « Pas de réponse », aucun renvoi au retour d'online", recus() === avant4 + 1
+    cas("panne_serveur_pas_de_reponse : 503 en ligne : « Pas de réponse » et « Réessayer », aucun renvoi au retour d'online", recus() === avant4 + 1
       && (await bulleGreg("Panne serveur essai").locator(".ax-echec").textContent()) === "Pas de réponse"
-      && await bulleGreg("Panne serveur essai").evaluate((e) => !e.classList.contains("ax-echoue")) && await bulleGreg("Panne serveur essai").locator("button").count() === 0);
+      && await bulleGreg("Panne serveur essai").evaluate((e) => !e.classList.contains("ax-echoue")) && (await bulleGreg("Panne serveur essai").locator("button").allTextContents()).join() === "Réessayer");
     // Le réseau tombe après l'envoi : Alix a pu recevoir le message et agir, il ne repart jamais seul.
     const avant5 = recus();
     await page8.route("**/api/gestion/alix/conversation", async (r) => {
@@ -3958,8 +3965,8 @@ try {
     await page8.unroute("**/api/gestion/alix/conversation");
     await ctx8.setOffline(false);
     await page8.waitForTimeout(1500);
-    cas("coupe_en_route : le message déjà parti dit « Pas de réponse » et ne repart pas", recus() === avant5 + 1
-      && (await bulleGreg("Coupé en route essai").locator(".ax-echec").textContent()) === "Pas de réponse" && await bulleGreg("Coupé en route essai").locator("button").count() === 0);
+    cas("coupe_en_route : le message déjà parti dit « Pas de réponse », « Réessayer » dessous, et ne repart pas seul", recus() === avant5 + 1
+      && (await bulleGreg("Coupé en route essai").locator(".ax-echec").textContent()) === "Pas de réponse" && (await bulleGreg("Coupé en route essai").locator("button").allTextContents()).join() === "Réessayer");
     // La relecture du 22.12.2026. Un message attend encore pendant que la réponse au premier s'écrit mot à mot.
     const reponseCourte = conversationAlix.reponse;
     conversationAlix.reponse = Array.from({ length: 45 }, (_, i) => "mot" + i).join(" ");
@@ -3984,7 +3991,7 @@ try {
     await page8.keyboard.press("Enter");
     const calme = await auCalme();
     await page8.waitForTimeout(500);
-    cas("ecrire_pendant_la_reponse : un tour à la fois, le message en attente part ensuite", calme && textesDepuis(depuis) === "Flux D essai,Flux F essai,Flux E essai", textesDepuis(depuis));
+    cas("ecrire_pendant_la_reponse : un tour à la fois, dans l'ordre où ils ont été écrits", calme && textesDepuis(depuis) === "Flux D essai,Flux E essai,Flux F essai", textesDepuis(depuis));
     conversationAlix.reponse = reponseCourte;
     // Alix finit de répondre pendant une recherche : le curseur y reste.
     await page8.fill("#ax-champ", "Curseur essai");
@@ -4519,7 +4526,7 @@ try {
 
       // 3. « Fait », puis la frappe, avec un serveur lent : un seul geste, et le curseur reste dans le champ.
       let lent = 900, refus = false;
-      await page9.route("**/api/gestion/alix/a-traiter/**", async (r) => { await page9.waitForTimeout(lent); return refus ? r.fulfill({ status: 409, json: { erreur: "Pas fait. Réessaie." } }) : r.fallback(); });
+      await page9.route("**/api/gestion/alix/a-traiter/**", async (r) => { await page9.waitForTimeout(lent); return refus ? r.fulfill({ status: 409, json: { erreur: "Pas fait. Réessayez." } }) : r.fallback(); });
       const faits = page9.locator(".ax-tache-ok");
       const reste = (n) => vrai9(page9.waitForFunction((x) => document.querySelectorAll(".ax-tache-ok").length === x, n, { timeout: 6000 }));
       const arrivee = () => page9.waitForResponse((r) => /\/a-traiter\//.test(r.url())).then(() => page9.waitForTimeout(150));
