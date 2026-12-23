@@ -30,7 +30,7 @@ body.ax-ouvert .ax-pan-in{opacity:1;transition:opacity .26s ease-out .04s}
 /* Le fil : il part du bas et défile dans sa hauteur. */
 .ax-fil{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column-reverse;padding:0 24px;scrollbar-width:thin;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 20px);mask-image:linear-gradient(to bottom,transparent 0,#000 20px)}
 /* Le focus du fil : un seul anneau, au bord de sa zone, que ni le défilement ni le fondu du haut ne coupent. */
-.ax-fil:focus-visible,.ax-fil:has(.ax-fil-in:focus-visible){outline:2px solid var(--accent);outline-offset:-2px;border-radius:14px;-webkit-mask-image:none;mask-image:none}
+body:not(.ax-toucher) :is(.ax-fil:focus-visible,.ax-fil:has(.ax-fil-in:focus-visible)){outline:2px solid var(--accent);outline-offset:-2px;border-radius:14px;-webkit-mask-image:none;mask-image:none}
 .ax-fil-in:focus-visible{outline:none}
 .ax-fil-in{display:flex;flex-direction:column;gap:var(--e2);padding:20px 0 8px}
 .ax-jour-l{display:flex;justify-content:center}
@@ -453,4 +453,4 @@ html[data-mode="sombre"]{--ax-trouve:rgba(var(--accent-rgb),.3)}
 /* Tablette large, au doigt : la ligne de saisie garde sa hauteur pendant l'écoute. */
 @media (pointer:coarse) and (min-width:1100px){.ax-ecoute{margin:-2px 2px}}
 /* Après un toucher, aucun anneau sur ce que le script focalise (app/alix.js, ax-toucher) ; un champ garde le sien. */
-body.ax-toucher .ax-panneau :focus-visible:not(input,textarea),body.ax-toucher .ax-panneau :is(.ax-fil,.ax-jointe):has(:focus-visible),body.ax-toucher .ax-bouton:focus-visible,body.ax-toucher #vue h1:focus-visible{outline:none}
+body.ax-toucher .ax-panneau :focus-visible:not(input,textarea),body.ax-toucher .ax-jointe:has(:focus-visible),body.ax-toucher .ax-bouton:focus-visible,body.ax-toucher #vue h1:focus-visible{outline:none}

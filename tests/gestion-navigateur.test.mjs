@@ -4510,10 +4510,12 @@ try {
       const dernier = await tenu();
       cas(`${taille} : derniere_ligne : le bandeau parti, le focus va ${doigt ? "au fil, sans le clavier" : "au champ"}`, doigt ? dernier.endsWith("|Conversation avec Alix") : dernier.startsWith("ax-champ"), dernier);
       if (doigt) {
-        const touches = [await anneauDe(".ax-fil-in", ".ax-fil"), await anneauDe("#ax-plus")];
+        const touches = [await anneauDe(".ax-fil-in", ".ax-fil")];
+        const fondu = await page9.evaluate(() => getComputedStyle(document.querySelector(".ax-fil")).maskImage);
+        touches.push(await anneauDe("#ax-plus"));
         await page9.keyboard.press("Shift");
         const clavier = await page9.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
-        cas(`${taille} : anneau_au_doigt : aucun cadre bleu après un toucher ; il revient à la première touche d'un clavier`, touches.join() === "none,none" && clavier === "solid", `${touches} ${clavier}`);
+        cas(`${taille} : anneau_au_doigt : aucun cadre bleu après un toucher, et le fil garde son fondu ; le cadre revient à la première touche d'un clavier`, touches.join() === "none,none" && /gradient/.test(fondu) && clavier === "solid", `${touches} ${fondu} ${clavier}`);
       }
       await page9.unroute("**/api/gestion/alix/a-traiter/**");
 
