@@ -6,18 +6,23 @@ const choixCarnet = () => `<div class="choix-groupe carnets" role="group" aria-l
 // Le grand titre : « Contacts » avec les pastilles (téléphone, tablette), le nom du carnet sans elles (ordinateur). L'un
 // des deux mots est caché (display:none, app.css) : les lecteurs d'écran n'en lisent qu'un.
 const titreCarnet = (nom) => `<span class="titre-carnets">Contacts</span><span class="titre-carnet">${nom}</span>`;
+// En attendant les données : la place des lignes à venir, en gris (.squelette, app.css).
+const squelettes = (n, avecPhoto = true) => `<div class="squelettes" aria-hidden="true">${`<div class="squelette">${avecPhoto ? '<i class="sq-photo"></i>' : ""}<span><i class="sq-titre"></i><i class="sq-sous"></i></span></div>`.repeat(n)}</div>`;
+let entreeActive = "";
 const ICONES = { portefeuille: "house", recherches: "user", alix: "comment", reglages: "sliders", plus: "ellipsis" };
 function rendreNav() {
   $("#version").textContent = VERSIONS[0].numero;
   const v = S.vue === "fiche" ? "portefeuille" : S.vue;
   const cur = (ok) => ok ? ' aria-current="page"' : "";
   const n = (s) => BIENS.filter((b) => !aPart(b) && (s === "tous" || b.site === s)).length, onglet = v === "portefeuille" && estOngletStatut();
+  // Un nombre s'écrit une fois lu, jamais un zéro qui change ensuite.
+  const sup = (lu, k) => (lu ? `<sup class="num">${k()}</sup>` : "");
   $("#nav").innerHTML = `<div class="nav-tete">Biens</div>
-    <button type="button" data-a="aller-site" data-v="tous"${cur(v === "portefeuille" && S.site === "tous" && !onglet)}><span class="barre-active"></span>Portefeuille<sup class="num">${n("tous")}</sup></button>
-    ${SITES.map(([s, nom]) => `<button type="button" class="sous" data-a="aller-site" data-v="${s}"${cur(v === "portefeuille" && S.site === s && !onglet)}><span class="barre-active"></span>${nom}<sup class="num">${n(s)}</sup></button>`).join("")}
-    ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" data-a="aller-statut" data-v="${k}"${cur(onglet && S.statut === k)}><span class="barre-active"></span>${nom}<sup class="num">${BIENS.filter((b) => b.statut === k).length}</sup></button>`).join("")}
+    <button type="button" data-a="aller-site" data-v="tous"${cur(v === "portefeuille" && S.site === "tous" && !onglet)}><span class="barre-active"></span>Portefeuille${sup(S.pret, () => n("tous"))}</button>
+    ${SITES.map(([s, nom]) => `<button type="button" class="sous" data-a="aller-site" data-v="${s}"${cur(v === "portefeuille" && S.site === s && !onglet)}><span class="barre-active"></span>${nom}${sup(S.pret, () => n(s))}</button>`).join("")}
+    ${ONGLETS_STATUT.map(([k, nom]) => `<button type="button" data-a="aller-statut" data-v="${k}"${cur(onglet && S.statut === k)}><span class="barre-active"></span>${nom}${sup(S.pret, () => BIENS.filter((b) => b.statut === k).length)}</button>`).join("")}
     ${allume("contacts") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="recherches"><span class="barre-active"></span>Contacts</button>
-    ${CARNETS.map(([k, nom, l]) => `<button type="button" class="sous" data-a="aller" data-v="${k}"${cur(v === k)}><span class="barre-active"></span>${nom}<sup class="num">${l.length}</sup></button>`).join("")}` : ""}
+    ${CARNETS.map(([k, nom, l]) => `<button type="button" class="sous" data-a="aller" data-v="${k}"${cur(v === k)}><span class="barre-active"></span>${nom}${sup(S.carnets, () => l.length)}</button>`).join("")}` : ""}
     ${allume("match") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="match"${cur(v === "match")}><span class="barre-active"></span>Match${nbATraiterMatch() ? `<sup class="num m-compte">${nbATraiterMatch()}</sup>` : ""}</button>` : ""}
     ${allume("envois") ? `<button type="button" class="nav-groupe" data-a="aller" data-v="envois"${cur(v === "envois")}><span class="barre-active"></span>Envois${nbARelancer() ? `<sup class="num">${nbARelancer()}</sup>` : ""}</button>` : ""}
     ${allume("notes") ? navNotes(cur(v === "notes")) : ""}
@@ -27,6 +32,9 @@ function rendreNav() {
     <button type="button" data-a="aller" data-v="parametres"${cur(v === "parametres")}><span class="barre-active"></span>Paramètres</button>` : ""}
     ${REGLAGES.admin && allume("sites") ? `<div class="nav-tete">Sites</div>
     <button type="button" data-a="aller" data-v="acces"${cur(v === "acces")}><span class="barre-active"></span>Accès</button>` : ""}`;
+  // La page qui s'ouvre a son entrée à l'écran, même sur une fenêtre basse ; le menu relu ensuite reste où on l'a mis.
+  const active = $('#nav [aria-current="page"]'), cle = active ? active.dataset.a + active.dataset.v : "";
+  if (cle !== entreeActive) { entreeActive = cle; active?.scrollIntoView({ block: "nearest" }); }
   // Réglages (le pied du menu, statique dans index.html) ne règle que les sites (T3) ; avec l'Apparence, il est là pour tous.
   $('.rail-liens [data-a="reglages"]').hidden = !allume("sites") && !allume("apparence");
   $("#bas").innerHTML = [["portefeuille", "Portefeuille", "aller", "portefeuille"], ["recherches", "Contacts", "aller", "recherches", "contacts"], ["alix", "Activité", "aller", "alix", "alix"], ["plus", "Plus", "plus", ""]]
@@ -51,10 +59,12 @@ function selectsFiltres(id, avecLieu = true) {
 const aPart = (b) => b.statut === "archivee" || b.statut === "masquee";
 const portee = () => BIENS.filter((b) => (S.site === "tous" || b.site === S.site) && (!aPart(b) || S.statut === b.statut));
 function filtrer() {
-  const q = plat(S.q.trim());
+  // Chaque mot compte, dans n'importe quel ordre : « villa cologny » trouve la villa de Cologny.
+  const q = plat(S.q).split(/\s+/).filter(Boolean).join(" "), mots = q.split(" ");
+  const contient = (b) => { const t = plat([b.titre, b.ref, b.commune, b.quartier, b.adresse, b.type].join(" ")); return mots.every((m) => t.includes(m)); };
   let l = (q ? BIENS : portee()).filter((b) => (q || S.groupe === "Tous" || GROUPES[b.type] === S.groupe)
     && (q || !S.lieu || lieuFiltre(b) === S.lieu) && (!S.trans || b.transaction === S.trans) && (!S.statut || b.statut === S.statut)
-    && (!q || plat([b.titre, b.ref, b.commune, b.quartier, b.adresse, b.type].join(" ")).includes(q)));
+    && (!q || contient(b)));
   const chf = (b) => b.montant == null ? null : b.montant * TAUX[b.devise];
   // Les plus récents : les derniers biens enregistrés en premier (avant, l'ordre de la donnée restait tel quel).
   if (S.tri === "recent") l = [...l].sort((a, b) => b.ajoutee.localeCompare(a.ajoutee) || b.ordre - a.ordre);
@@ -69,7 +79,9 @@ function filtrer() {
   return l;
 }
 function vuePortefeuille() {
-  if (!S.pret) return `<h1 class="titre-page"><em>${S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</em></h1>`;
+  // Sans le menu de gauche (téléphone, tablette), les trois sites en tête, dans leur ordre : Genève, Dubaï, Marbella.
+  const choixVille = () => `<div class="choix-groupe villes" role="group" aria-label="Sites">${[...SITES, ["tous", "Tout"]].map(([s, nom]) => `<button type="button" data-a="aller-site" data-v="${s}" aria-pressed="${S.site === s}">${nom}${S.pret ? `<sup class="num">${BIENS.filter((b) => !aPart(b) && (s === "tous" || b.site === s)).length}</sup>` : ""}</button>`).join("")}</div>`;
+  if (!S.pret) return `${choixVille()}<h1 class="titre-page"><em>${S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</em></h1><div class="squelettes" aria-hidden="true"><i class="sq-onglets"></i><i class="sq-compte"></i></div>${squelettes(5)}`;
   const p = portee(), q = S.q.trim();
   const groupes = ["Tous", ...[...new Set(p.filter((b) => !estOngletStatut() || b.statut === S.statut).map((b) => GROUPES[b.type]))].filter(Boolean)];
   if (!groupes.includes(S.groupe)) S.groupe = "Tous";
@@ -89,8 +101,7 @@ function vuePortefeuille() {
       <span class="liste-col-prix"><span class="liste-prix num">${esc(prixTexte(b))}</span>${mdpLigne(b)}</span>
       <span>${b.statut === "enligne" ? '<span class="sous" style="margin:0">En ligne</span>' : etatPuce(b)}</span>
     </button>`).join("");
-  // Sans le menu de gauche (téléphone, tablette), les trois sites en tête, dans leur ordre : Genève, Dubaï, Marbella.
-  const villes = q || estOngletStatut() ? "" : `<div class="choix-groupe villes" role="group" aria-label="Sites">${[...SITES, ["tous", "Tout"]].map(([s, nom]) => `<button type="button" data-a="aller-site" data-v="${s}" aria-pressed="${S.site === s}">${nom}<sup class="num">${BIENS.filter((b) => !aPart(b) && (s === "tous" || b.site === s)).length}</sup></button>`).join("")}</div>`;
+  const villes = q || estOngletStatut() ? "" : choixVille();
   return `${villes}<h1 class="titre-page"><em>${titre}</em></h1>
   ${q ? "" : `<div class="ligne-onglets"><div class="onglets" role="group" aria-label="Type de bien">${groupes.map((g) => `<button type="button" data-a="groupe" data-v="${g}" aria-pressed="${S.groupe === g}">${g}</button>`).join("")}</div>
     <div class="vues"><button type="button" data-a="affichage" data-v="grille" aria-pressed="${S.affichage === "grille"}">Grille</button><button type="button" data-a="affichage" data-v="liste" aria-pressed="${S.affichage === "liste"}">Liste</button></div></div>`}
@@ -122,11 +133,11 @@ function vueFiche() {
   const en = S.langue === "en";
   const blocs = en ? b.en.description : b.description;
   const pr = b.proprietaire;
-  // Ouverte depuis un contact ou Match, la fiche y ramène, sous leur nom (Greg, 18.12.2026).
+  // Ouverte depuis un contact, Match ou les Envois, la fiche y ramène, sous leur nom (Greg, 18.12.2026).
   const contact = S.depuis === "recherches" && RECHERCHES.find((r) => r.id === S.ouverte);
-  const depuis = contact ? ["recherches", contact.nom] : S.depuis === "match" ? ["match", "Match"] : null;
+  const depuis = contact ? ["recherches", contact.nom] : S.depuis === "match" ? ["match", "Match"] : S.depuis === "envois" ? ["envois", "Envois"] : null;
   return `<div class="f-haut">
-    <button type="button" class="retour" data-a="retour"${depuis ? ` data-v="${depuis[0]}"` : ""}>← ${depuis ? esc(depuis[1]) : estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</button>
+    <button type="button" class="retour" data-a="retour"${depuis ? ` data-v="${depuis[0]}"` : ""}>← ${depuis ? esc(depuis[1]) : S.q.trim() ? "Recherche" : estOngletStatut() ? ONGLETS_STATUT.find(([k]) => k === S.statut)[1] : S.site === "tous" ? "Portefeuille" : NOM_SITE[S.site]}</button>
     <span class="espace"></span>
     <div class="choix-groupe" role="group" aria-label="Visibilité">${[["enligne", "En ligne"], ...(allume("sites") ? [["privee", "Privée"]] : []), ["masquee", "Masquée"], ["archivee", "Archivée"]].map(([k, l]) => `<button type="button" data-a="visi" data-v="${k}" aria-pressed="${b.statut === k}">${l}</button>`).join("")}</div>
     ${allume("fiche-pdf") ? `<button type="button" class="btn btn-pdf" id="pdf-bouton" data-a="pdf-menu" aria-haspopup="dialog" aria-expanded="false">${allume("apparence") ? "PDF" : "PDF ↓"}</button>` : ""}
@@ -163,13 +174,14 @@ function vueFiche() {
      panneau("Vidéos", b.videos.length, "ajouter-video", "Ajouter une vidéo", b.videos.length || (b.envoisVideos || []).length
         ? `${b.videos.length ? `<div class="tuiles tuiles-videos">${b.videos.map((d, k) => tuileVideo(d, k)).join("")}</div>` : ""}${(b.envoisVideos || []).map(ligneEnvoi).join("")}`
         : '<p class="non">Aucune vidéo.</p>'),
-     panneau("Propriétaire", "", "proprietaire", pr.nom ? "Modifier" : "Renseigner",
+     // Le propriétaire et les clients arrivent après le bien : des lignes grises d'ici là.
+     !S.carnets ? panneau("Propriétaire", "", "", "", squelettes(3, false)) : panneau("Propriétaire", "", "proprietaire", pr.nom ? "Modifier" : "Renseigner",
         `<dl class="fiche-proprio">${[["Nom", pr.nom], ["Téléphone", pr.tel], ["E-mail", pr.email], ["Adresse", pr.adresse], ["Note", pr.note]].map(([l, x]) => `<dt>${l}</dt><dd${x ? "" : ' class="non"'}>${x ? esc(x) : "Non renseigné"}</dd>`).join("")}
           <dt>Mandat</dt><dd>${b.partage.mode === "direct" ? "En direct" : "Partagé avec " + [b.partage.agence, b.partage.agent].filter(Boolean).map(esc).join(", ")}</dd>
           <dt>Commission</dt><dd${b.commission == null ? ' class="non"' : ""}>${b.commission == null ? "Inconnue" : esc(pourcent(b.commission))}</dd></dl>`,
         // Rien de renseigné : au téléphone, une seule ligne avec « Renseigner », sans rien à déplier (mobile.css).
         proprietaireVide(b) ? "proprio-vide" : ""),
-     allume("contacts") && panneau("Contacts", recs.length, "", "", recs.length
+     allume("contacts") && panneau("Contacts", S.carnets ? recs.length : "", "", "", !S.carnets ? squelettes(2, false) : recs.length
         ? recs.map((r) => `<button type="button" class="rangee rangee-lien" data-a="voir-recherche" data-v="${r.id}"><span class="rangee-texte"><b>${esc(r.nom)}</b><span class="sous">${esc(criteres(r))}</span></span><span class="fleche" aria-hidden="true">→</span></button>`).join("")
         : '<p class="non">Aucun client ne cherche ce bien pour l’instant.</p>')])}`;
 }
@@ -265,12 +277,13 @@ function vueRecherches() {
   // Un contact ouvert a sa page à lui : rien d'autre que lui (Julien, 22.11.2026).
   const ouvert = RECHERCHES.find((r) => r.id === S.ouverte);
   if (ouvert) return contactOuvert(ouvert);
+  if (!S.carnets && S.ouverte) return squelettes(4, false);
   const f = filtreContacts(), nb = (k) => RECHERCHES.filter((r) => dansFiltre(r, k)).length;
   return `${choixCarnet()}<div class="contacts-tete"><h1 class="titre-page"><em>${titreCarnet("Clients")}</em></h1><button type="button" class="btn contacts-nouveau" data-a="recherche-form" aria-label="Nouveau contact"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
   ${RECHERCHES.length ? `<div class="contacts-q-ligne"><input class="saisie contacts-q" id="contacts-q" type="search" value="${esc(S.contacts.q)}" placeholder="Chercher" aria-label="Chercher un contact"><button type="button" class="btn btn-blanc contacts-trier" data-a="c-trier">Trier</button></div>
   <div class="contacts-barre"><div class="choix-groupe contacts-filtres"${S.contacts.q ? " hidden" : ""}>${FILTRES_CONTACTS.filter(([k]) => k === f || nb(k)).map(([k, l]) => `<button type="button" data-a="c-filtre" data-v="${k}" aria-pressed="${f === k}">${l} <span class="num">${nb(k)}</span></button>`).join("")}</div>
   <select id="contacts-tri" class="contacts-tri" aria-label="Trier">${options(S.contacts.tri, TRIS_CONTACTS)}</select></div>
-  <div id="contacts-liste">${listeContacts()}</div>` : '<div class="vide">Aucun contact. « Nouveau » en ajoute un, ou dictez-le à Alix.</div>'}`;
+  <div id="contacts-liste">${listeContacts()}</div>` : !S.carnets ? squelettes(6, false) : '<div class="vide">Aucun contact. « Nouveau » en ajoute un, ou dictez-le à Alix.</div>'}`;
 }
 const TRIS_CONTACTS = [["recent", "Les plus récents"], ["alpha", "Ordre alphabétique"]];
 const afficherContacts = () => { const n = contactsVisibles().length; return n ? `Afficher ${pluriel(n, "contact", "contacts")}` : "Aucun contact"; };
@@ -368,14 +381,16 @@ function contactOuvert(r) {
   const crit = criteresContact(r), biens = biensDuContact(r);
   const statut = ["en-attente", "suspendue", "conclue"].includes(r.statut) ? puceContact(r) : "";
   const recherche = crit.length ? `<section class="cp-bloc cp-recherche"><h2>Sa recherche</h2><ul class="cp-crit">${crit.map(([k, v]) => `<li>${icClient(k)}<span>${v}</span></li>`).join("")}</ul></section>` : "";
-  const lignes = biens.map(({ b, e }) => {
+  const montres = biens.slice(0, S.contacts.nBiens), reste = biens.length - montres.length;
+  const lignes = montres.map(({ b, e }) => {
     const suivi = e ? `<span class="cp-suivi"><span>${icClient("envoi", 16)}Envoyé le ${dateEnvoi(e.envoye)}</span>${e.retour ? `<span>${icClient("retour", 16)}<q>${esc(e.retour)}</q></span>` : e.repondu ? `<span>${icClient("retour", 16)}Répondu</span>` : ""}</span>` : "";
     return b ? `<button type="button" class="cp-bien" data-a="ouvrir" data-v="${b.slug}"><span class="liste-photo">${photo(vignette(b))}</span>
       <span class="cp-bien-texte"><span class="cp-bien-t">${esc(b.titre)}</span><span class="sous">${esc(lieu(b))}, <span class="num">${esc(prixTexte(b))}</span></span></span>${suivi}</button>`
       : `<div class="cp-bien"><span class="liste-photo"></span><span class="cp-bien-texte"><span class="cp-bien-t">${esc(titreEnvoye(e))}</span></span>${suivi}</div>`;
   }).join("");
-  const blocBiens = biens.length ? `<section class="cp-bloc cp-biens-bloc"><h2>Biens qui correspondent <span class="num">${biens.length}</span></h2><div class="cp-biens">${lignes}</div></section>` : "";
-  return `<div class="cp-haut"><button type="button" class="retour" data-a="c-retour">← ${S.contacts.depuisMatch === r.id ? "Match" : S.contacts.depuisEnvois === r.id ? "Envois" : "Contacts"}</button><button type="button" class="cp-modifier-tel" data-a="recherche-form" data-v="${r.id}">Modifier</button></div>
+  const blocBiens = biens.length ? `<section class="cp-bloc cp-biens-bloc"><h2>Biens qui correspondent <span class="num">${biens.length}</span></h2><div class="cp-biens">${lignes}</div>${reste ? `<button type="button" class="contacts-suite" data-a="c-biens-plus">Voir les ${Math.min(reste, 30)} suivants</button>` : ""}</section>` : "";
+  const dOu = S.contacts.depuisMatch === r.id ? "Match" : S.contacts.depuisEnvois === r.id ? "Envois" : S.contacts.depuisBien?.client === r.id && bienDe(S.contacts.depuisBien.slug)?.titre || "Contacts";
+  return `<div class="cp-haut"><button type="button" class="retour" data-a="c-retour">← ${esc(dOu)}</button><button type="button" class="cp-modifier-tel" data-a="recherche-form" data-v="${r.id}">Modifier</button></div>
     <div class="cp-tete"><div class="cp-nom"><h1 class="titre-page titre-contact">${esc(r.nom)}</h1>${statut}</div>
       <div class="cp-actions">${appeler}${whatsapp}<button type="button" class="btn" data-a="recherche-form" data-v="${r.id}">Modifier</button></div></div>
     ${ronds.length ? `<div class="cp-ronds">${ronds.join("")}</div>` : ""}
@@ -404,10 +419,11 @@ function vuePartenaires() {
       <div class="contact-pied"><button type="button" class="btn" data-a="pt-form" data-v="${ouvert.id}">Modifier</button><button type="button" class="btn btn-blanc" data-a="pt-suppr" data-v="${ouvert.id}">Supprimer</button></div>
     </div>`;
   }
+  if (!S.carnets && S.partenaires.ouvert) return squelettes(4, false);
   return `${choixCarnet()}<div class="contacts-tete"><h1 class="titre-page"><em>${titreCarnet("Partenaires")}</em></h1><button type="button" class="btn contacts-nouveau" data-a="pt-form" aria-label="Nouveau partenaire"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
   ${PARTENAIRES.length ? `<div class="contacts-q-ligne"><input class="saisie contacts-q" id="partenaires-q" type="search" value="${esc(S.partenaires.q)}" placeholder="Chercher" aria-label="Chercher un partenaire"><button type="button" class="btn btn-blanc contacts-trier" data-a="pt-trier">Trier</button></div>
   <div class="contacts-barre"><select id="partenaires-tri" class="contacts-tri" aria-label="Trier">${options(S.partenaires.tri, TRIS_CONTACTS)}</select></div>
-  <div id="partenaires-liste">${listePartenaires()}</div>` : '<div class="vide">Aucun partenaire.</div>'}`;
+  <div id="partenaires-liste">${listePartenaires()}</div>` : !S.carnets ? squelettes(6, false) : '<div class="vide">Aucun partenaire.</div>'}`;
 }
 const afficherPartenaires = () => { const n = partenairesVisibles().length; return n ? `Afficher ${pluriel(n, "partenaire", "partenaires")}` : "Aucun partenaire"; };
 // 30 lignes à la fois, puis « Voir les suivants », comme les clients.
@@ -449,7 +465,7 @@ function vueAlix() {
     const o = JOURNAL.ouvert === p.personne, chiffres = String(p.personne).replace(/\D/g, "");
     return `<div class="rech-item"><button type="button" class="rech-tete" data-a="journal-deplier" data-v="${esc(p.personne)}" aria-expanded="${o}"><span style="min-width:0"><span class="rech-nom">${esc(p.nom || "Sans nom WhatsApp")}</span><span class="sous">${esc(telephone("+" + chiffres) || p.personne)}, ${esc(roles[p.role] || "Visiteur")}, dernier message le ${heure(p.dernier)}</span></span><span class="puce">${pluriel(p.messages, "message", "messages")}</span></button>
       ${o ? `<div class="rech-corps">${p.extraits.map((m) => `<div class="extrait${m.sens === "envoye" ? " envoye" : ""}"><span class="sous">${m.sens === "envoye" ? "Alix" : esc(p.nom || "Message reçu")}, ${heure(m.quand)}</span><p>${esc(m.texte)}</p></div>`).join("")}
-        <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:${href}">Appeler</a></div></div>` : ""}</div>`;
+        <div class="rech-actions"><a class="btn" href="https://wa.me/${chiffres}" target="_blank" rel="noopener">Écrire sur WhatsApp</a><a class="btn btn-blanc" href="tel:+${chiffres}">Appeler</a></div></div>` : ""}</div>`;
   }).join("") : "";
   return `<h1 class="titre-page"><em>Activité</em></h1>
   <div class="ligne-compte"><div class="compte num"${d ? "" : ' style="visibility:hidden"'}>${n} <em>${n > 1 ? "personnes" : "personne"}</em></div><div class="choix-groupe">${[["jour", "Aujourd’hui"], ["sept", "7 jours"], ["trente", "30 jours"]].map(([k, l]) => `<button type="button" data-a="alix" data-v="${k}" aria-pressed="${S.alix === k}">${l}</button>`).join("")}</div></div>

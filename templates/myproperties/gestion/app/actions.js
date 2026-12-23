@@ -92,11 +92,34 @@ function revenirA(slug) {
   setTimeout(() => el.classList.remove("quitte"), 1600);
 }
 
+// Une recherche part de tous les biens : les filtres posés avant se retirent, et reviennent quand elle s'efface (revue du
+// 23.12.2026). Le menu, lui, l'arrête : on demande une autre liste.
+function chercherBiens(q) {
+  if (q.trim() && !S.avantQ) {
+    S.avantQ = { site: S.site, lieu: S.lieu, groupe: S.groupe, trans: S.trans, statut: S.statut, onglet: S.onglet };
+    Object.assign(S, { lieu: "", groupe: "Tous", trans: "", statut: "", onglet: "" });
+  } else if (!q.trim() && S.avantQ) { Object.assign(S, S.avantQ); S.avantQ = null; }
+  S.q = q;
+}
+function quitterRecherche() { S.q = ""; S.avantQ = null; $("#q").value = ""; }
+// D'où la page d'un client a été ouverte (Match, les Envois, un bien) : son retour y ramène.
+const oublierDOuVient = () => Object.assign(S.contacts, { depuisMatch: null, depuisEnvois: null, depuisBien: null });
 const A = {
-  // Quitter les contacts par le menu oublie le contact venu de Match : rouvert plus tard, il ramène aux Contacts.
-  aller: (v) => { if (v !== "recherches") { S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; } if (v === "portefeuille" && S.vue === "fiche") return A.retour(); S.vue = v; S.bien = null; rendre(); remonter(); },
+  // Quitter les contacts par le menu oublie le contact venu de Match : rouvert plus tard, il ramène aux Contacts. Une
+  // entrée du menu (`el`) ouvre toujours sa liste : jamais le client, le partenaire ou le bien de Match resté ouvert, ni la
+  // recherche en cours, qui rend les filtres d'avant.
+  aller: (v, el) => {
+    if (el && v === "recherches") S.ouverte = null;
+    if (el && v === "partenaires") S.partenaires.ouvert = null;
+    if (el && v === "match") S.match.ouvert = false;
+    if (el || v !== "recherches") oublierDOuVient();
+    if (el && v === "portefeuille" && S.avantQ) { chercherBiens(""); $("#q").value = ""; }
+    else if (v === "portefeuille" && S.vue === "fiche") return A.retour();
+    S.vue = v; S.bien = null; rendre(); remonter();
+  },
   "aller-site": (v) => {
-    if (S.vue === "fiche" && v === S.site && !estOngletStatut()) return A.retour();
+    if (S.vue === "fiche" && v === S.site && !estOngletStatut() && !S.avantQ) return A.retour();
+    quitterRecherche();
     if (estOngletStatut()) S.statut = "";
     S.onglet = "";
     S.site = v; S.lieu = ""; S.groupe = "Tous"; S.vue = "portefeuille"; S.bien = null; rendre(); remonter();
@@ -104,10 +127,11 @@ const A = {
   // Masqués, Archivés : tous les biens de cet état, d'un appui.
   "aller-statut": (v) => {
     if (S.vue === "fiche" && estOngletStatut() && S.statut === v) return A.retour();
+    quitterRecherche();
     Object.assign(S, { site: "tous", statut: v, onglet: v, lieu: "", trans: "", groupe: "Tous", vue: "portefeuille", bien: null }); rendre(); remonter();
   },
   // Le bouton de la fiche ouverte depuis un contact ou Match y ramène (Greg, 18.12.2026) ; sinon, le portefeuille.
-  retour: (v) => { if (v) { S.vue = v; S.bien = null; rendre(); remonter(); return; } const slug = S.bien; S.vue = "portefeuille"; S.bien = null; rendre(); revenirA(slug); },
+  retour: (v) => { if (v) { S.vue = v; S.bien = null; rendre(); $("#plan").scrollTop = S.yDepuis; return; } const slug = S.bien; S.vue = "portefeuille"; S.bien = null; rendre(); revenirA(slug); },
   reglages: () => REGLAGES.admin ? fenetreReglages() : toast("Réservé à l’administrateur de l’agence."),
   deconnexion: () => fenetre({ titre: "Se déconnecter ?", pied: `${btnAnnuler}<button type="button" class="btn" data-a="deconnexion-ok">Se déconnecter</button>` }),
   // Posté, comme depuis les pages publiques : le serveur efface aussi les brouillons (serveur.mjs).
@@ -140,9 +164,9 @@ const A = {
   groupe: (v) => { S.groupe = v; rendre(); },
   affichage: (v) => { S.affichage = v; rendre(); },
   creer: () => { S.form = { ...formDe(null), creation: true }; S.sale = false; ouvrirForm(true); },
-  "effacer-q": () => { S.q = ""; $("#q").value = ""; rendre(); },
+  "effacer-q": () => { chercherBiens(""); $("#q").value = ""; rendre(); },
   // La langue lue reste d'un bien à l'autre (V2.5.0).
-  ouvrir: (v) => { S.depuis = S.vue; S.bien = v; S.photo = 0; S.vue = "fiche"; rendre(); remonter(); recherchesDuBien(v); },
+  ouvrir: (v) => { S.depuis = S.vue; S.yDepuis = $("#plan").scrollTop; S.bien = v; S.photo = 0; S.vue = "fiche"; rendre(); remonter(); recherchesDuBien(v); },
   "photo-pas": (v) => { const n = bienDe(S.bien).photos.length; S.photo = (S.photo + +v + n) % n; rendreGarder(); anim(".f-photo", { opacity: [0.35, 1], x: [+v * 18, 0] }, DOUX); },
   "photo-voir": (v) => { S.photo = +v; rendreGarder(); anim(".f-photo", { opacity: [0.35, 1], scale: [1.015, 1] }, DOUX); },
   langue: (v) => { S.langue = v; fondre(".texte, .f-titre"); rendreGarder(); },
@@ -159,7 +183,11 @@ const A = {
     if (v === "effacer") return A.effacer();
     const cache = b.statut === "masquee" || b.statut === "archivee";
     // Archiver : un clic, le bien sort des sites et va dans « Archivés ». Masquée, depuis les archives : il en sort.
-    if (v === "archivee") return agir(() => API.archiver(b.slug, true), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Bien archivé. Il n’est plus sur les sites et reste dans « Archivés »."); });
+    // « Annuler » le remet dans l'état d'avant : parmi les masqués, ou sur les sites (privé s'il l'était).
+    if (v === "archivee") {
+      const annuler = () => agir(() => (cache ? API.archiver(b.slug, false) : API.masquer(b.slug, false)), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); });
+      return agir(() => API.archiver(b.slug, true), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Bien archivé. Il n’est plus sur les sites et reste dans «\u00a0Archivés\u00a0».", { libelle: "Annuler", faire: annuler }); });
+    }
     if (v === "masquee" && b.statut === "archivee") return agir(() => API.archiver(b.slug, false), (r) => { apres(r); fondre(".f-puces, .f-mdp"); rendreGarder(); toast("Sorti des archives. Le bien reste masqué."); });
     if (b.statut === "acompleter" && v !== "masquee") { ouvrirPhotos(); return toast("Ajoutez une première photo : l’annonce passera en ligne."); }
     if (v === "enligne") return agir(async () => {
@@ -271,8 +299,16 @@ const A = {
       fermer(); fondre(".cote"); rendreGarder(); toast("Enregistré. Ces informations restent dans la gestion.");
     });
   },
-  // Le contact ouvert depuis Match y ramène (« ← Match », Greg, 18.12.2026).
-  "voir-recherche": (v) => { S.ouverte = v; S.contacts.depuisMatch = v; A.aller("recherches"); },
+  // Le contact ouvert depuis Match y ramène (« ← Match », Greg, 18.12.2026) ; ouvert depuis un bien, il ramène au bien.
+  "voir-recherche": (v) => {
+    const { depuisMatch, depuisEnvois, depuisBien, nBiens, y: yListe } = S.contacts;
+    const y = $("#plan").scrollTop, bien = S.vue === "fiche" ? { client: v, slug: S.bien, y, depuis: S.depuis, yDepuis: S.yDepuis, ouverte: S.ouverte,
+      contacts: { depuisMatch, depuisEnvois, depuisBien, nBiens, y: yListe } } : null;
+    oublierDOuVient();
+    if (bien) S.contacts.depuisBien = bien;
+    else Object.assign(S.contacts, S.vue === "match" ? { depuisMatch: v, y } : { y: 0 });
+    S.ouverte = v; S.contacts.nBiens = 30; A.aller("recherches");
+  },
 
   // « Modifier », à côté de la bascule de Présentation : dans la langue lue (V2.5.0).
   modifier: () => { const b = bienDe(S.bien); S.form = { ...formDe(b, S.langue === "en"), titreOrigine: b.titre + ", " + lieu(b) }; S.sale = false; ouvrirForm(true); },
