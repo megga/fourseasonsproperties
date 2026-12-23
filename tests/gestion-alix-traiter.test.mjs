@@ -790,15 +790,21 @@ console.log("\nL'envoi préparé");
     cas("…rien en panne : pas de champ pannes", !("pannes" in (await aTraiter()).json));
   }
   {
-    // La base des lignes traitées en panne : le geste se dit quand même ; une lecture attend la suivante.
+    // La base des lignes traitées en panne : sans marque, la phrase et l'inscription attendent la lecture suivante. Écrites
+    // pendant le geste, elles l'étaient deux fois (relecture du 23.12.2026).
     const prepare_ = db.prepare, sansMarques = (sql) => { if (/alix_traites/.test(sql)) throw new Error("D1 en panne (essai)"); return prepare_(sql); };
     preparer();
     porte.etat = ENVOYE;
     porte.appels = [];
     db.prepare = sansMarques;
+    const n = (await envoisDe(INSCRIT)).length;
     const x = await geste(id, { geste: "envoyer" });
     db.prepare = prepare_;
-    cas("envoi_base_en_panne : le geste se dit quand même", x.status === 200 && x.json.trace === true && JSON.stringify(dites()) === JSON.stringify([PHRASE]), x.corps.slice(-120));
+    const pendant = dites().length, suite = await aTraiter();
+    await aTraiter();
+    cas("envoi_base_en_panne : le geste est fait, rien ne s'écrit encore", x.status === 200 && x.json.etat === "envoye" && x.json.trace === false && pendant === 0, x.corps.slice(-120));
+    cas("…la base revenue, la phrase et l'inscription, une seule fois", suite.json.trace === true && JSON.stringify(dites()) === JSON.stringify([PHRASE])
+      && (await envoisDe(INSCRIT)).length === n + 1, `${JSON.stringify(dites())} ${(await envoisDe(INSCRIT)).length - n}`);
     await perdre(ENVOYE);
     db.prepare = sansMarques;
     const y = await aTraiter();
@@ -815,12 +821,12 @@ console.log("\nL'envoi préparé");
     cas("envoi_onglet_ferme : la suite est gardée jusqu'au bout", (await Promise.all(gardes)).some((x) => x?.trace === true && x.inscrit === true), String(gardes.length));
   }
   {
-    // Un socle d'avant l'issue : comme avant.
+    // Un socle d'avant l'issue : personne ne sait ce que l'envoi est devenu.
     porte.ancien = true;
     porte.issue = null;
     await perdre(ENVOYE);
     const lu_ = await aTraiter(), clic = await geste(id, { geste: "envoyer" });
-    cas("envoi_socle_ancien : sans issue, la ligne partie rend 404 comme avant, rien n'est inventé", !ligneDe(lu_, id) && clic.status === 404 && dites().length === 0, clic.corps);
+    cas("envoi_socle_ancien : sans issue, la ligne partie rend 502 « Alix ne répond pas. … », rien n'est inventé", !ligneDe(lu_, id) && clic.status === 502 && clic.json?.erreur === SANS_REPONSE && dites().length === 0, clic.corps);
     porte.ancien = false;
   }
   {
@@ -840,8 +846,8 @@ console.log("\nL'envoi préparé");
   preparer({ quand: quand + 60 });
   const autre = await geste(`e-${Math.round(quand)}`, { geste: "envoyer" });
   const inconnu = await geste(id, { geste: "oui" });
-  cas("…ligne partie ou remplacée par un autre envoi : 404 ; geste inconnu : 400 ; aucun POST au socle",
-    partie.status === 404 && autre.status === 404 && inconnu.status === 400 && !porte.appels.some((x) => x.methode === "POST" && x.url.endsWith("/envoi")),
+  cas("…ligne partie ou remplacée par un autre envoi, sans issue gardée : 502, jamais « Pas fait » (il est peut-être parti) ; geste inconnu : 400 ; aucun POST au socle",
+    partie.status === 502 && partie.json?.reessayer === true && autre.status === 502 && inconnu.status === 400 && !porte.appels.some((x) => x.methode === "POST" && x.url.endsWith("/envoi")),
     `${partie.status} ${autre.status} ${inconnu.status}`);
 
   // socle_en_panne_autres_lignes
@@ -928,9 +934,8 @@ const notesDe = (courtier) => {
   const r = await aTraiter();
   const q = ligneDe(r, "q-m11");
   const court = [...long].slice(0, 79).join("") + "…";
-  cas("dans_les_notes : la ligne q-<id>, « Dans les notes ? », Oui et Non ; le texte coupé à 80 signes", q?.genre === "note" && q.question === "Dans les notes ?"
-    && JSON.stringify(q.gestes) === JSON.stringify(["oui", "non"]) && q.texte === court && [...q.texte].length === 80 && q.personne === null && q.bien === null, JSON.stringify(q));
-  cas("…la note entière n'est pas dans la réponse", !r.corps.includes(long));
+  cas("dans_les_notes : la ligne q-<id>, « Dans les notes ? », Oui et Non ; le texte entier, ce que Oui écrit", q?.genre === "note" && q.question === "Dans les notes ?"
+    && JSON.stringify(q.gestes) === JSON.stringify(["oui", "non"]) && q.texte === long && q.personne === null && q.bien === null, JSON.stringify(q));
   const avant = notesDe(JULIEN).length;
   porte.appels = [];
   const oui = await geste("q-m11", { geste: "oui" });

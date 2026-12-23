@@ -280,6 +280,7 @@
     planifierRelecture();
     mesurerBas();
     document.body.classList.add("ax-ouvert", "ax-serre");
+    if (TELEPHONE.matches) noterDessus();
     D.bouton.setAttribute("aria-expanded", "true");
     if (B.lignes.length) noterVues();
     majBouton();
@@ -1043,9 +1044,15 @@
   const pasParti = (m) => E.enAttente.some((x) => x.el === m.el);
   // Un message échangé dans cette page, que seule une lecture faite après lui connaît.
   const enCours = (m) => !m.echec && !pasParti(m);
-  const memeMessage = (local, b) => {
+  // Un mot de passe dicté : le noyau garde « [masqué] » à la place du mot, ou du message entier.
+  const MASQUE = "[masqué]";
+  const memeTexteMasque = (local, b) => {
+    if (b.de !== "greg" || !b.texte.includes(MASQUE)) return false;
+    return new RegExp("^" + b.texte.split(MASQUE).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^]+") + "$").test(local.texte);
+  };
+  const memeMessage = (local, b, masque) => {
     const ecart = instant(b) - (local.envoi || instant(local));
-    return local.de === b.de && local.texte === b.texte && ecart >= -ECART_MS && ecart <= TOUR_MAX_MS + ECART_MS;
+    return local.de === b.de && (masque ? memeTexteMasque(local, b) : local.texte === b.texte) && ecart >= -ECART_MS && ecart <= TOUR_MAX_MS + ECART_MS;
   };
   // Les messages de cette page que l'historique rend : [message, le sien].
   function reconnaitre(historique) {
@@ -1054,7 +1061,8 @@
     for (const genre of [enCours, (m) => m.echec]) {
       for (const m of E.messages) {
         if (m.id != null || !genre(m)) continue;
-        const b = historique.find((x) => !pris.has(cleId(x.id)) && memeMessage(m, x));
+        const libre = historique.filter((x) => !pris.has(cleId(x.id)));
+        const b = libre.find((x) => memeMessage(m, x)) || libre.find((x) => memeMessage(m, x, true));
         if (b) { pris.add(cleId(b.id)); paires.push([m, b]); }
       }
     }
@@ -1118,7 +1126,7 @@
     if (typeof BROUILLON === "undefined") return;
     oublierMessage(m);
     const id = `alix:${genre}:${Date.now()}-${++nGarde}-${Math.random().toString(36).slice(2, 8)}`;
-    BROUILLON.garderNote(id, { texte: m.texte, quand: instant(m) || Date.now(), bien: m.bien || null, ...(m.envoi ? { envoi: m.envoi } : {}), ...(page ? { page } : {}),
+    BROUILLON.garderNote(id, { texte: m.texte, quand: instant(m) || Date.now(), bien: m.bien || null, ...(m.envoi ? { envoi: m.envoi } : {}), ...(m.vu !== undefined ? { vu: m.vu } : {}), ...(page ? { page } : {}),
       jointes: (m.jointes || m.pieces || []).map((p) => ({ id: p.id, nom: p.nom, genre: p.genre, type: p.type })) });
     // Un stockage plein ou fermé : le message vit dans la page seule.
     if (BROUILLON.lireNote(id)) m.garde = { id, t: Date.now() };
@@ -1164,14 +1172,14 @@
     const champ = gardes.filter((g) => g.id.startsWith("alix:champ:")).sort((a, b) => b.t - a.t)[0];
     if (champ && !D.champ.value) { D.champ.value = champ.val.texte.slice(0, 4000); BROUILLON.effacer(champ.id); }
     for (const g of gardes.filter((x) => !x.id.startsWith("alix:champ:")).sort((a, b) => a.val.quand - b.val.quand)) {
-      const { texte, quand, bien, envoi } = g.val, jointes = (Array.isArray(g.val.jointes) ? g.val.jointes : [])
+      const { texte, quand, bien, envoi, vu } = g.val, jointes = (Array.isArray(g.val.jointes) ? g.val.jointes : [])
         .filter((p) => p && typeof p.id === "string" && (p.genre === "document" || p.genre === "image")).map((p) => ({ id: p.id, nom: p.nom, genre: p.genre, type: p.type }));
       const garde = { id: g.id, t: g.t }, sans = g.id.startsWith("alix:s:");
-      const el = ajouterMessage({ de: "greg", texte, quand, bien, pieces: piecesLues(jointes) }, sans ? {} : { suivant: null });
+      const el = ajouterMessage({ de: "greg", texte, quand, bien, vu, pieces: piecesLues(jointes) }, sans ? {} : { suivant: null });
       if (!el) continue;
       if (sans) { const m = Object.assign(messageDe(el), { echec: true, garde, envoi }); marquerSansReponse(m); continue; }
       // Écrit avant que la page se ferme : il attend « Réessayer », et ne part pas de lui-même.
-      const m = { el, texte, quand, bien, jointes, garde, rendu: true };
+      const m = { el, texte, quand, bien, vu, jointes, garde, rendu: true };
       E.enAttente.push(m);
       marquerPasEnvoye(m);
     }
@@ -1237,6 +1245,7 @@
     const de = m.de === "alix" ? "alix" : "greg";
     const msg = { id: m.id ?? null, de, texte: texteDe(de, m.texte), quand: m.quand ?? Date.now(), pieces: Array.isArray(m.pieces) ? m.pieces : [] };
     if (m.bien) msg.bien = m.bien;
+    if (m.vu !== undefined) msg.vu = m.vu;
     if (de === "alix" && m.echec === true) msg.excuse = true;
     retenir(msg, m);
     const suivant = ou.suivant === undefined ? premierEnAttente() : ou.suivant, rang = rangAvant(suivant);
@@ -2137,6 +2146,10 @@
   // `choix` (lot 5) : {texte, bien} sous « Lequel ? » ; le champ et les pièces jointes restent où ils sont. Sans réseau, le
   // message ne quitte pas l'appareil, et les pièces restent au-dessus du champ (le dépôt demande le réseau). Pendant qu'Alix
   // répond, ou s'il en reste qui partiront seuls, il attend son tour au bout du fil ; gardé dans ce navigateur jusque-là.
+  // Un message qui a attendu part après des réponses que la personne n'avait pas lues : il porte l'heure (du noyau, en
+  // secondes) de la dernière qu'elle avait à l'écran en l'écrivant, celle d'avant le tour en cours. Un « Oui » ne confirme
+  // que ce qu'elle a vu (gestion/alix.mjs, `vu`).
+  const dernierLu = () => E.messages.reduce((t, m) => (m.de === "alix" && cleId(m.id) ? Math.max(t, instant(m)) : t), 0) / 1000;
   function envoyer(choix) {
     const texte = choix ? choix.texte : D.champ.value.trim();
     if (!texte || dicteeOccupee() || (!choix && E.jointes.some((j) => j.etat !== "ok"))) return;
@@ -2147,14 +2160,14 @@
     fermerMenuPlus(false);
     let jointes = [];
     if (!choix && !horsLigne) { erreurDepot(""); jointes = E.jointes.splice(0); dessinerJointes(); }
-    const m = { texte, bien, jointes: jointes.map((j) => ({ id: j.id, nom: j.nom, genre: j.genre, type: j.type })), quand: Date.now() };
+    const m = { texte, bien, jointes: jointes.map((j) => ({ id: j.id, nom: j.nom, genre: j.genre, type: j.type })), quand: Date.now(), vu: (E.encours || E.arret || { lu: dernierLu() }).lu };
     // Sous la bulle, les pièces lues sur leur route : les vignettes locales ne servent plus.
-    m.el = ajouterMessage({ de: "greg", texte, quand: m.quand, bien, pieces: piecesLues(m.jointes) }, { suivant: null });
+    m.el = ajouterMessage({ de: "greg", texte, quand: m.quand, bien, vu: m.vu, pieces: piecesLues(m.jointes) }, { suivant: null });
     for (const j of jointes) rendreBlob(j.url);
     if (!choix) D.champ.value = "";
     if (horsLigne) pasEnvoye(m, true);
     else if (attend) { m.attend = true; garderMessage(m, "m", PAGE); E.enAttente.push(m); finirFlux(); repartir(); }
-    else partir(m);
+    else partir({ ...m, vu: undefined });
     majEnvoi();
     auBas();
   }
@@ -2165,16 +2178,16 @@
     points.innerHTML = `<span class="ax-ecrit"><span class="ax-cache">${T.ecrit}</span><i></i><i></i><i></i></span>`;
     poserAvant(points, premierEnAttente());
   }
-  // Un message déjà au fil part : {el, texte, bien, jointes}. Un tour à la fois.
-  function partir({ el: mien, texte, bien = null, jointes = [] }) {
+  // Un message déjà au fil part : {el, texte, bien, jointes, vu}. Un tour à la fois.
+  function partir({ el: mien, texte, bien = null, jointes = [], vu }) {
     const m = messageDe(mien);
     if (m) m.envoi = Date.now();
     E.attente = true;
     E.genFil++;
-    const tour = E.encours = { id: null, arrete: false, debut: Date.now(), mien, t: 0, echecs: 0, bien };
+    const tour = E.encours = { id: null, arrete: false, debut: Date.now(), mien, t: 0, echecs: 0, bien, lu: dernierLu() };
     majEnvoi();
     sansBouger(poserPoints);
-    API.ecrireAlix(texte, jointes.map((j) => j.id), bien ? bien.ref : null).then((r) => {
+    API.ecrireAlix(texte, jointes.map((j) => j.id), bien ? bien.ref : null, vu).then((r) => {
       if (tour.arrete) {
         // Arrêté avant le 202 : l'arrêt part dès que le tour est connu ; un tour déjà fini s'affiche.
         if (r && r.en_cours === true && typeof r.tour === "string") { tour.id = r.tour; arreterAuSocle(tour); return; }
@@ -2196,7 +2209,7 @@
         E.attente = false;
         const garde = messageDe(mien);
         if (garde) oublierMessage(garde);
-        pasEnvoye({ el: mien, texte, bien, rendu: true, jointes });
+        pasEnvoye({ el: mien, texte, bien, vu: garde ? garde.vu : vu, rendu: true, jointes });
         majEnvoi();
         return;
       }
@@ -2291,7 +2304,7 @@
       if (m) { m.echec = true; marquerSansReponse(m); garderMessage(m, "s"); }
     }
   }
-  // Le fil depuis cette heure : la dernière page, et celles d'avant s'il le faut.
+  // Le fil depuis cette heure : la dernière page, et celles d'avant s'il le faut ; `enCours` : un tour de ce compte tourne.
   async function filDepuis(depuis) {
     const r = await API.conversationAlix();
     let messages = Array.isArray(r && r.messages) ? r.messages : [], suite = (r && r.suite) ?? null;
@@ -2301,15 +2314,15 @@
       if (!plus.length) break;
       messages = plus.concat(messages);
     }
-    return { messages, suite };
+    return { messages, suite, enCours: !!r && r.en_cours === true };
   }
   // « Réessayer » sous « Pas de réponse », ou sous le message qu'Alix n'a pas pu traiter. Elle a pu recevoir le message et agir :
-  // le fil se relit d'abord. Répondu, sa réponse s'affiche ; encore en route, les trois points l'attendent ; jamais arrivé, ou
-  // resté sans suite, il repart.
+  // le fil se relit d'abord. Répondu, sa réponse s'affiche ; encore en route, les trois points l'attendent, même si le fil ne
+  // le porte pas encore (un tour attend le précédent avant de s'y écrire) ; jamais arrivé, ou resté sans suite, il repart.
   function redemander(m) {
     if (!m) { repartir(); return; }
     if (navigator.onLine === false) { annoncer(T.sansReponse); return; }
-    const envoi = { texte: m.texte, bien: m.bien || null, jointes: (m.pieces || []).filter((p) => p.id && p.genre !== "lien" && p.origine !== "alix").map(({ id, nom, genre, type }) => ({ id, nom, genre, type })) };
+    const envoi = { texte: m.texte, bien: m.bien || null, vu: m.vu, jointes: (m.pieces || []).filter((p) => p.id && p.genre !== "lien" && p.origine !== "alix").map(({ id, nom, genre, type }) => ({ id, nom, genre, type })) };
     // Déjà au fil avec l'excuse d'Alix : il repart au bout.
     if (cleId(m.id)) { if (!E.attente && !E.arret) renvoyer(envoi); return; }
     retirerMarque(m);
@@ -2323,14 +2336,14 @@
     finirFlux(true);
     E.attente = true;
     E.genFil++;
-    const debut = m.envoi || instant(m), tour = E.encours = { id: null, relu: true, arrete: false, debut, mien: m.el, t: 0, echecs: 0, bien: envoi.bien };
+    const debut = m.envoi || instant(m), tour = E.encours = { id: null, relu: true, arrete: false, debut, mien: m.el, t: 0, echecs: 0, bien: envoi.bien, lu: dernierLu() };
     majEnvoi();
     sansBouger(poserPoints);
     const lire = () => filDepuis(debut - ECART_MS).then((r) => {
       if (E.encours !== tour) return;
       const tout = r.messages.map(lu), paire = reconnaitre(tout).find(([x]) => x === m), b = paire && paire[1];
       const suite = b ? suiteDe(tout, tout.indexOf(b)) : "";
-      if (b && !suite && Date.now() - debut < TOUR_MAX_MS) { tour.vu = true; tour.echecs = 0; tour.t = setTimeout(lire, 2 * RELIRE_MS); return; }
+      if ((b ? !suite : r.enCours) && Date.now() - debut < TOUR_MAX_MS) { tour.vu = true; tour.echecs = 0; tour.t = setTimeout(lire, 2 * RELIRE_MS); return; }
       retirerPoints();
       E.encours = null;
       E.attente = false;
@@ -2356,10 +2369,10 @@
     });
     lire();
   }
-  function renvoyer({ texte, bien, jointes }) {
+  function renvoyer({ texte, bien, vu, jointes }) {
     finirFlux(true);
-    const el = ajouterMessage({ de: "greg", texte, quand: Date.now(), bien, pieces: piecesLues(jointes) });
-    partir({ el, texte, bien, jointes });
+    const el = ajouterMessage({ de: "greg", texte, quand: Date.now(), bien, vu, pieces: piecesLues(jointes) });
+    partir({ el, texte, bien, vu, jointes });
     auBas();
   }
   function relireTour(tour) {

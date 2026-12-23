@@ -384,18 +384,16 @@ async function appelsWhatsApp(ctx) {
 
 // « DANS LES NOTES ? » (lot 5, décision 8). Le dernier message du fil du compte (GET /site/conversation, première page,
 // compte signé) est une question d'Alix qui propose de noter : une ligne `q-<id du message>`, « Dans les notes ? », Oui
-// et Non. `texte` : le message de Greg qui précède la question, coupé à 80 signes, ou « Rappeler <nom>. » pour « Je ne
-// peux pas appeler. Je note de rappeler <nom> ? ». Greg a écrit depuis (le dernier message est le sien) : pas de ligne.
-// Oui écrit la note entière dans Notes, au nom du compte, auteur « alix » (gestion/notes.mjs), puis la trace ; Non, la
-// trace seule. Les deux ferment la ligne.
+// et Non. `texte` : le message de Greg qui précède la question, entier (Greg décide sur ce qui est écrit là), ou « Rappeler
+// <nom>. » pour « Je ne peux pas appeler. Je note de rappeler <nom> ? ». Greg a écrit depuis (le dernier message est le
+// sien) : pas de ligne. Oui l'écrit dans Notes, au nom du compte, auteur « alix » (gestion/notes.mjs), puis la trace, où la
+// note est coupée à 80 signes ; Non, la trace seule. Les deux ferment la ligne.
 const QUESTIONS_DE_NOTE = new Set([
   "Je le mets dans les notes ?", "Je ne peux pas appeler. Je le note ?", "Je n’envoie pas d’e-mail. Je le note ?",
   "Je ne publie pas sur les portails. Je le note ?", "Je n’ai pas accès à l’agenda. Je le note ?", "Je ne m’occupe pas des paiements. Je le note ?",
 ]);
 const NOTE_DE_RAPPELER = "Je ne peux pas appeler. Je note de rappeler ";
 const NOTE_COURTE = 80;
-// Le texte entier de la note, pour le geste : hors du JSON rendu (une clé symbole ne s'écrit pas).
-const NOTE_ENTIERE = Symbol("note entière");
 const NOM_DANS_LA_PHRASE = Symbol("nom dans la phrase");
 const sansInsecables = (t) => String(t).replace(/[\u00a0\u202f]/g, " ");
 
@@ -426,11 +424,7 @@ async function notesAPrendre(ctx) {
   }
   const id = `q-${String(question.id ?? "")}`;
   if (!note || !ID.test(id) || !(await etat(ctx, id)).visible) return [];
-  const signes = [...note];
-  return [{
-    id, genre: "note", personne: null, bien: null, question: "Dans les notes ?", gestes: GESTES.note, depuis: ms(question.quand),
-    texte: signes.length > NOTE_COURTE ? signes.slice(0, NOTE_COURTE - 1).join("") + "…" : note, [NOTE_ENTIERE]: note,
-  }];
+  return [{ id, genre: "note", personne: null, bien: null, question: "Dans les notes ?", gestes: GESTES.note, depuis: ms(question.quand), texte: note }];
 }
 
 /** Les numéros connus : ceux des recherches et des partenaires visibles. */
@@ -655,7 +649,8 @@ export async function traiterRoute(request, env, route, session, appeler, contex
   if (!ligne && pannes.length) return json({ erreur: SANS_REPONSE, reessayer: true }, 502);
   // Un envoi déjà réglé dont le socle garde l'issue : le geste ne refait rien, il dit ce qu'il en est advenu.
   const issue = !ligne && genre === "envoi" ? (await ctx.envoi()).issue : null;
-  if (!ligne && issue?.id !== id) return json({ erreur: "Introuvable." }, 404);
+  // Un envoi qui n'est plus là, sans issue gardée (un onglet resté ouvert, un autre envoi depuis) : il est peut-être parti.
+  if (!ligne && issue?.id !== id) return genre === "envoi" ? json({ erreur: SANS_REPONSE, reessayer: true }, 502) : json({ erreur: "Introuvable." }, 404);
   let nom = "";
   if (genre === "visiteur") {
     nom = typeof corps.nom === "string" ? corps.nom.replace(/\s+/g, " ").trim() : "";
@@ -686,14 +681,15 @@ async function faire(ctx, ligne, geste, nom) {
   if (ligne.genre === "note") {
     if (geste === "oui") {
       try {
-        await ecrireNoteDAlix(env, session.courtier, ligne[NOTE_ENTIERE], `alix-${ligne.id}`);
+        await ecrireNoteDAlix(env, session.courtier, ligne.texte, `alix-${ligne.id}`);
       } catch (e) {
         console.error("à traiter : note non écrite", e?.message ?? e);
         return { erreur: json({ erreur: "L'enregistrement a échoué." }, e?.statut === 503 ? 503 : 502) };
       }
     }
     await noter(env, session.courtier, ligne.id, geste);
-    return { phrase: geste === "oui" ? `Je l’ai mis dans les notes\u00a0: «\u00a0${ligne.texte}\u00a0»` : "Je n’ai rien noté." };
+    const signes = [...ligne.texte], court = signes.length > NOTE_COURTE ? signes.slice(0, NOTE_COURTE - 1).join("") + "…" : ligne.texte;
+    return { phrase: geste === "oui" ? `Je l’ai mis dans les notes\u00a0: «\u00a0${court}\u00a0»` : "Je n’ai rien noté." };
   }
   if (ligne.genre === "visiteur") {
     const r = await versClients(ctx, "POST", "/clients/recherches", { client: { nom, telephone: ligne.personne.telephone } });
@@ -779,7 +775,7 @@ async function suiteDuGeste(ctx, issue, geste) {
   if (etat === "en_cours" || etat === "incertain" || (etat === "echec" && issue.incertain === true)) return { erreur: json({ erreur: SANS_REPONSE, reessayer: true }, 502) };
   if (geste === "annuler" && etat === "aucun") return { trace: null, plus: { etat, inscrit: null } };
   if (phraseEnvoi(issue) === undefined) return { erreur: json({ erreur: PAS_FAIT }, 409) };
-  const { trace, inscrit } = await conclure(ctx, issue, true);
+  const { trace, inscrit } = await conclure(ctx, issue);
   return { trace, plus: { etat, inscrit } };
 }
 
@@ -796,7 +792,7 @@ async function direIssue(ctx) {
 
 /** Écrit la suite d'une issue si personne ne l'a fait. `trace` : vrai (la phrase est au fil), faux (elle n'est pas passée),
  *  null (rien à dire) ; `inscrit` : ce que rend inscrireEnvoi, null si ce n'était pas à faire. Ne lève pas. */
-async function conclure(ctx, issue, geste = false) {
+async function conclure(ctx, issue) {
   const { env, session, config } = ctx, compte = session.courtier;
   const phrase = phraseEnvoi(issue);
   if (!phrase || issue.par === "fil") return { trace: null, inscrit: null };
@@ -805,9 +801,9 @@ async function conclure(ctx, issue, geste = false) {
     try {
       aFaire = await prendreSuite(env, compte, issue.id);
     } catch (e) {
-      // Sans la base, un geste se dit quand même ; une lecture laisse la phrase à la suivante.
+      // Sans marque, ni phrase ni inscription : écrites maintenant, la lecture suivante les referait.
       console.error("à traiter : suite d'un envoi sans marque", e?.message ?? e);
-      if (!geste) return { trace: null, inscrit: null };
+      return { trace: false, inscrit: null };
     }
     if (!aFaire) return { trace: true, inscrit: null };
     // Seul un envoi parti s'inscrit : rien après le modèle d'ouverture (Julien, 19.12.2026).

@@ -33,6 +33,15 @@ function noterPage() {
   rangPage = (history.state.rang || 0) + 1;
   history.pushState({ gestion: p, rang: rangPage, y: 0 }, "");
 }
+// Alix en panneau s'ouvre au téléphone sur la première page : rien n'est derrière, et le retour quitterait la gestion. La
+// même page se note une seconde fois ; le retour la quitte en fermant le panneau.
+function noterDessus() {
+  const st = history.state;
+  if (pageRestauree || aReprendre || !st?.gestion || st.rang) return;
+  history.replaceState({ ...st, y: yPlan }, "");
+  rangPage = 1;
+  history.pushState({ gestion: st.gestion, rang: 1, y: yPlan }, "");
+}
 // Remettre une page notée : après un retour arrière, ou la page rechargée.
 function poserPage(p) {
   // Une recherche en cours garde ses résultats sur la même page ; ailleurs, elle s'arrête.
@@ -110,10 +119,16 @@ function fermerDessus() {
 addEventListener("popstate", (e) => {
   const st = e.state, p = st && st.gestion;
   if (!p) return;
-  const recul = (st.rang || 0) < rangPage, ici = etatPage();
+  const recul = (st.rang || 0) < rangPage, ici = etatPage(), ferme = fermerDessus();
+  // La même page, notée deux fois (noterDessus) : le panneau fermé, rien d'autre ne bouge ; déjà fermé, le retour continue.
+  if (recul && memePage(p, ici) && $("#voile").hidden && !document.body.classList.contains("ax-ouvert")) {
+    rangPage = st.rang || 0;
+    if (!ferme) history.back();
+    return;
+  }
   // Retour avec quelque chose d'ouvert : il le ferme et la page reste. L'entrée quittée est remise, pour que le retour
   // suivant ramène bien à la page d'avant.
-  if (fermerDessus() && recul) {
+  if (ferme && recul) {
     history.pushState({ gestion: ici, rang: rangPage, y: 0 }, "");
     return;
   }

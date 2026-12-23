@@ -414,8 +414,71 @@ const SECTIONS = {
     cas("…puis sa réponse prend sa place, et le suivant part", await filEst(p, ["G Fais une fiche", "A La voici.", "G Et les photos ?", "A Bien."], 6000));
   },
 
+  // Un « Oui » écrit avant l'aperçu ne le confirme pas : un message qui a attendu porte l'heure du dernier message d'Alix lu.
+  async lu(p) {
+    const filLu = () => ({ fil: [{ id: "a0", de: "alix", genre: "texte", texte: "Bonjour.", quand: maintenant() - 60 }] }), ms = (v) => Math.floor(v * 1000);
+    const deBase = () => ms(porte.fil[0].quand), vus = () => porte.recus.map((c) => (c.vu === undefined ? null : ms(c.vu + 0.0001)));
+    await neuve(p, filLu());
+    await ouvrir(p);
+    await filEst(p, ["A Bonjour."]);
+    let un = retenir("POST /conversation");
+    await ecrire(p, "Envoie la fiche");
+    await ecrire(p, "Oui");
+    un();
+    await filEst(p, ["A Bonjour.", "G Envoie la fiche", "A Réponse à Envoie la fiche.", "G Oui", "A Réponse à Oui."]);
+    cas("écrit pendant qu'Alix répondait : il porte l'heure du message lu, d'avant sa réponse", JSON.stringify(vus()) === JSON.stringify([null, deBase()]), [vus(), deBase()]);
+    await ecrire(p, "Merci");
+    await filEst(p, ["A Bonjour.", "G Envoie la fiche", "A Réponse à Envoie la fiche.", "G Oui", "A Réponse à Oui.", "G Merci", "A Réponse à Merci."]);
+    cas("…écrit après avoir lu : rien de plus ne part", vus().length === 3 && vus()[2] === null, vus());
+
+    await neuve(p, filLu());
+    await ouvrir(p);
+    await filEst(p, ["A Bonjour."]);
+    await p.context().setOffline(true);
+    await ecrire(p, "Envoie la fiche");
+    await ecrire(p, "Oui");
+    await p.context().setOffline(false);
+    await filEst(p, ["A Bonjour.", "G Envoie la fiche", "A Réponse à Envoie la fiche.", "G Oui", "A Réponse à Oui."]);
+    cas("…écrits hors ligne, partis au retour du réseau : de même", JSON.stringify(vus()) === JSON.stringify([deBase(), deBase()]), [vus(), deBase()]);
+
+    await neuve(p, filLu());
+    await ouvrir(p);
+    await filEst(p, ["A Bonjour."]);
+    un = retenir("POST /conversation");
+    await ecrire(p, "Envoie la fiche");
+    await ecrire(p, "Oui");
+    await recharger(p);
+    un();
+    await ouvrir(p);
+    await attendre(p, () => [...document.querySelectorAll(".ax-msg.greg")].some((e) => e.querySelector(".ax-bulle").textContent === "Oui" && e.querySelector("[data-ax-reessayer]")));
+    await p.locator(".ax-msg.greg", { hasText: "Oui" }).locator("[data-ax-reessayer]").click();
+    await attendre(p, () => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === "Réponse à Oui."));
+    cas("…la page rechargée entre-temps : l'heure est gardée avec lui", vus()[1] === deBase(), [vus(), deBase()]);
+  },
+
   // Point 5 : le retour du téléphone ferme ce qui est par-dessus, le plus haut d'abord.
   async retour(p, taille) {
+    if (taille === "tel") {
+      const ouvert = () => p.evaluate(() => [document.body.classList.contains("ax-ouvert"), S.vue, location.pathname].join()).catch(() => "partie");
+      await neuve(p);
+      const n = await p.evaluate(() => history.length);
+      await ouvrir(p);
+      await p.evaluate(() => history.back());
+      await p.waitForTimeout(300);
+      cas("sur la première page : le retour ferme Alix, la gestion reste", await ouvert() === "false,portefeuille,/gestion/", await ouvert());
+      await ouvrir(p);
+      await p.evaluate(() => history.back());
+      await p.waitForTimeout(300);
+      cas("…rouverte, de même", await ouvert() === "false,portefeuille,/gestion/", await ouvert());
+      await ouvrir(p);
+      await fermer(p);
+      await p.evaluate((slug) => A.ouvrir(slug), BIEN_ESSAI.slug);
+      await attendre(p, () => S.vue === "fiche");
+      await p.evaluate(() => history.back());
+      cas("…fermée autrement, une fiche ouverte : le retour revient au portefeuille", await attendre(p, () => S.vue === "portefeuille"));
+      await Promise.all([p.waitForURL((u) => !/\/gestion\/$/.test(u.pathname), { timeout: 3000 }).catch(() => {}), p.evaluate(() => history.back()).catch(() => {})]);
+      cas("…et le suivant quitte la gestion, sans pas perdu", !/\/gestion\/$/.test(new URL(p.url()).pathname), [p.url(), n]);
+    }
     await neuve(p);
     await p.evaluate((slug) => A.ouvrir(slug), BIEN_ESSAI.slug);
     await attendre(p, () => S.vue === "fiche");
@@ -503,6 +566,33 @@ const SECTIONS = {
     cas("…le panneau rouvert garde « Réessayer »", await filEst(p, ["G Un [Réessayer]", "A " + excuse]));
     await ecrire(p, "Deux");
     cas("…Greg écrit autre chose : « Réessayer » s'en va", await filEst(p, ["G Un", "A " + excuse, "G Deux", "A Bien."]));
+
+    // Son tour attend le précédent avant de s'écrire au fil : la réponse du POST perdue, le fil ne porte pas encore le message.
+    await neuve(p, { repondre: () => ({ long: true, reponse: "Fait.", etapes: [] }) });
+    await ouvrir(p);
+    porte.perdre.add("POST /conversation");
+    await ecrire(p, "Un");
+    await filEst(p, [sansReponse]);
+    const sien = porte.fil.pop();
+    await toucher();
+    cas("son tour tourne, le fil ne le porte pas encore : les trois points, sans renvoyer", await filEst(p, ["G Un", "…"]) && textes() === "Un", [await fil(p), textes()]);
+    await p.waitForTimeout(3500);
+    cas("…relu, toujours sans renvoyer", textes() === "Un", textes());
+    porte.fil.push(sien);
+    [...porte.tours.values()][0].finir = true;
+    cas("…puis sa réponse", await filEst(p, ["G Un", "A Fait."], 8000) && textes() === "Un", [await fil(p), textes()]);
+
+    // Un mot de passe dicté : le noyau garde « [masqué] » à sa place.
+    for (const garde of ["[masqué]", "Le mot de passe est [masqué] (villa)"]) {
+      await neuve(p, { repondre: () => ({ reponse: "C’est noté." }) });
+      await ouvrir(p);
+      porte.perdre.add("POST /conversation");
+      await ecrire(p, "Le mot de passe est Essai-1234 (villa)");
+      await attendre(p, () => !!document.querySelector("[data-ax-reessayer]"));
+      porte.fil.find((m) => m.de === "greg").texte = garde;
+      await toucher();
+      cas(`le message gardé « ${garde} » : reconnu, rien ne repart`, await filEst(p, ["G " + garde, "A C’est noté."]) && porte.recus.length === 1, [await fil(p), porte.recus.length]);
+    }
 
     await neuve(p, { repondre: () => ({ muet: true }) });
     await ouvrir(p);
@@ -639,8 +729,8 @@ const SECTIONS = {
     const quoi = (genre) => tache(p, genre).locator(".ax-tache-quoi"), clair = async (l) => (await l.textContent()).replace(/\u00a0/g, " ");
     const entiere = (l) => l.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1);
     const titre = await p.evaluate((slug) => bienDe(slug).titre, BIEN_ESSAI.slug);
-    const note = "Rappeler Nadia Exemple-Particulier jeudi matin pour la visite de la villa de Cologny";
-    await neuve(p, { fil: [{ id: "n1", de: "greg", genre: "texte", texte: note.slice(0, 79), quand: maintenant() }, { id: "n2", de: "alix", genre: "texte", texte: "Je le mets dans les notes ?", quand: maintenant() }] });
+    const note = "Rappeler Nadia Exemple-Particulier jeudi matin pour la visite de la villa de Cologny, elle vient avec son architecte et demande les plans du sous-sol";
+    await neuve(p, { fil: [{ id: "n1", de: "greg", genre: "texte", texte: note, quand: maintenant() }, { id: "n2", de: "alix", genre: "texte", texte: "Je le mets dans les notes ?", quand: maintenant() }] });
     await demande({ nom: "Aline Appel", telephone: "+41790000073", jours: 1 });
     modifierAnnonce(BIEN_ESSAI.slug, (a) => { a.fiche = { langueTexte: "fr" }; });
     await ouvrir(p);
@@ -649,7 +739,7 @@ const SECTIONS = {
     cas("…sur une ligne, en 44 px", Math.round((await tache(p, "d").boundingBox()).height) === 44);
     await tache(p, "d").locator(".ax-tache-l").click();
     cas("…entier une fois la ligne ouverte", await entiere(quoi("d")));
-    cas("la note proposée se lit en entier avant d'être acceptée", await clair(quoi("q")) === note.slice(0, 79) && await entiere(quoi("q")), await clair(quoi("q")));
+    cas("la note proposée se lit en entier avant d'être acceptée", await clair(quoi("q")) === note && await entiere(quoi("q")), await clair(quoi("q")));
     await tache(p, "d").locator(".ax-tache-l").click();
     await tache(p, "f").locator(".ax-tache-l").click();
     await tache(p, "f").getByRole("button", { name: /^Fiche PDF/ }).click();
@@ -762,13 +852,13 @@ const SECTIONS = {
       await attendre(p, () => S.vue === "fiche" && document.querySelector(".f-haut"));
       await p.waitForTimeout(400);
       const m = await mesure();
-      cas(`${largeur} px, panneau ouvert : le retour, la visibilité et PDF sur une ligne, « Effacer » dans la liste`, m.ligne && m.tient && m.ecart >= 8 && m.quoi === "retour,btn-pdf,visi-tel" && m.effacer && m.retour === "← Portefeuille" && !m.coupe, m);
+      cas(`${largeur} px, panneau ouvert : le retour, la visibilité et PDF sur une ligne, « Effacer » dans la liste`, m.ligne && m.tient && m.ecart >= 16 && m.quoi === "retour,btn-pdf,visi-tel" && m.effacer && m.retour === "← Portefeuille" && !m.coupe, m);
       const bord = await p.evaluate(() => Math.round(document.querySelector(".f-photo").getBoundingClientRect().right - document.querySelector(".barre input").getBoundingClientRect().right));
       if (largeur < 1100) cas(`${largeur} px : la recherche va jusqu'au bord de la photo`, Math.abs(bord) <= 1, bord);
     }
     await p.evaluate(() => { document.querySelector(".f-haut .retour").textContent = "← Alexandra de Montmollin-Exemple et Associés"; });
     const long = await mesure();
-    cas("820 px, un nom trop long pour la ligne : il se coupe par des points, la ligne reste une", long.ligne && long.tient && long.coupe && long.ecart >= 8 && await p.evaluate(() => getComputedStyle(document.querySelector(".f-haut .retour")).textOverflow) === "ellipsis", long);
+    cas("820 px, un nom trop long pour la ligne : il se coupe par des points, la ligne reste une", long.ligne && long.tient && long.coupe && long.ecart >= 16 && await p.evaluate(() => getComputedStyle(document.querySelector(".f-haut .retour")).textOverflow) === "ellipsis", long);
     await p.setViewportSize(TAILLES.ordi.viewport);
     await fermer(p);
     await p.waitForTimeout(400);

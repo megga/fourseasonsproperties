@@ -10,7 +10,7 @@
 // son fil. La garde du module et de la liste de comptes est faite avant, dans gestion() (gestion/alix-panneau.mjs).
 //   POST /api/gestion/alix/conversation   {texte, pieces?}   → {reponse, id, quand, cartes, actions, pieces, messages}
 //   GET  /api/gestion/alix/conversation   ?avant=   → {messages: [{id, de: "greg"|"alix", texte, quand, actions?, cartes?,
-//                                                     pieces?, liste?, voir?, echec?}], suite}
+//                                                     pieces?, liste?, voir?, echec?}], suite, en_cours?}
 //                                         ?relire=1 → la dernière page, comme sans `avant` ; ne prolonge pas la session
 //                                                     (la relecture du panneau toutes les 30 s, lot 5, alix-panneau.mjs)
 // relayées à la porte, POST {texte, tour} et GET ?avant= sur <SOCLE_URL>/site/<client>/conversation, avec la clé du
@@ -30,7 +30,7 @@
 //   POST /api/gestion/alix/pieces                les octets, le nom dans X-Nom-Fichier → 201 {piece}
 //   GET  /api/gestion/alix/pieces/<id>           les octets ; Alix y lit un dépôt (la seule route du module qu'elle lit)
 // Le tour du panneau en tâche de fond (lot 4, tâche 4) : plus bas, « Le tour relu, ses pièces ».
-//   POST /api/gestion/alix/conversation          {texte, pieces?: [<id>], bien?} → la réponse finie, ou 202 {en_cours: true, tour}
+//   POST /api/gestion/alix/conversation          {texte, pieces?: [<id>], bien?, vu?} → la réponse finie, ou 202 {en_cours: true, tour}
 // Les traces de Contacts (lot 5) : gestion/alix-traces.mjs.
 //   GET  /api/gestion/alix/traces?cible=<recherche> → {traces: [{genre, texte, quand}]}
 //   GET  /api/gestion/alix/conversation/tour     ?tour=  → {en_cours: true, etapes} ou la réponse finie
@@ -91,6 +91,10 @@ const CORPS_MAX = 64 * 1024;
 // Ce qu'on garde d'une réponse du socle : un texte, un identifiant, une date, 100 messages par page.
 const REPONSE_MAX = 20000;
 const PAGE_MAX = 100;
+// `vu` (23.12.2026) : un message écrit pendant qu'Alix répondait part après sa réponse. Il porte l'heure (le `quand` du
+// noyau, en secondes) du dernier message d'Alix à l'écran quand il a été écrit, 0 s'il n'y en avait pas ; le noyau n'y lit
+// pas un oui à ce qu'il a préparé depuis.
+const VU_MAX = 1e11;
 
 // Un instant du fil, en secondes, à décimales comme time.time() au noyau : la même forme que la porte accepte pour
 // `avant` (AVANT_PANNEAU, porte/src/index.js de megga-agents). `suite` repart telle quelle dans `avant`.
@@ -253,6 +257,7 @@ async function conversation(request, env, session, appeler, contexte) {
       if (!annonce) return json({ erreur: "Requête illisible." }, 400);
       corps.bien = annonce.slug;
     }
+    if (typeof lu.vu === "number" && lu.vu >= 0 && lu.vu <= VU_MAX) corps.vu = lu.vu;
   }
   const q = new URL(request.url).searchParams;
   // La relecture (lot 5) : la dernière page, `avant` ignoré.
@@ -276,7 +281,8 @@ async function conversation(request, env, session, appeler, contexte) {
     }
   }
   // Le fil se charge (la première page) : les tours de ce compte que personne n'a relus jusqu'au bout sont finis ici.
-  if (!corps && !parametres) await reprendreLesTours(env, session, contexte, s, clePanneau, appeler);
+  // `en_cours` : l'un d'eux tourne encore ; un message que le fil ne porte pas est peut-être le sien.
+  const enCours = !corps && !parametres && await reprendreLesTours(env, session, contexte, s, clePanneau, appeler);
 
   // Pas de délai plus court que celui de la porte (90 s) : un tour coupé ici pourrait avoir eu lieu, et un second
   // essai ferait un message en double.
@@ -293,6 +299,11 @@ async function conversation(request, env, session, appeler, contexte) {
   let r;
   try {
     r = await envoyer(corps);
+    // Un noyau d'avant `vu` refuse lui aussi le corps avant tout tour : renvoyé sans lui, le reste gardé.
+    if (corps && r.status === 400 && corps.vu !== undefined) {
+      delete corps.vu;
+      r = await envoyer(corps);
+    }
     // Un noyau d'avant `tour` refuse le corps en 400, avant tout tour : un seul renvoi, sans tour (voir l'en-tête). Avec
     // des pièces ou un bien, jamais : ils ne partiraient pas, et le 400 peut être leur refus.
     if (corps && r.status === 400 && !corps.pieces && !corps.bien) {
@@ -327,7 +338,7 @@ async function conversation(request, env, session, appeler, contexte) {
   await gestesDesMessages(env, session, contexte, messages);
   await cartesDeLHistorique(env, session, contexte, messages);
   await piecesDeLHistorique(env, session, messages);
-  return json({ messages, suite });
+  return json({ messages, suite, ...(enCours ? { en_cours: true } : {}) });
 }
 
 // ─── Le tour relu, ses pièces ────────────────────────────────────
@@ -461,35 +472,39 @@ async function lireTourAuSocle(s, clePanneau, session, appeler, tour) {
 // tours de ce compte encore sans fin rendue (alix_tours_pieces), ouverts depuis moins de 10 minutes (le socle oublie un
 // tour fini après 10 minutes), trois au plus, sont relus au socle : fini, finDuTour range ses pièces avant que le fil se
 // lise ; en cours, rien. Inconnu au socle (arrêté, oublié, conteneur redémarré) et ouvert depuis plus de 2 minutes (le POST
-// a eu le temps de le lancer), sa fin est close. Rien de ceci ne fait échouer le fil.
+// a eu le temps de le lancer), sa fin est close. Rien de ceci ne fait échouer le fil. Rend vrai si l'un d'eux tourne encore, ou
+// si la porte ne dit rien de lui.
 const REPRISE_MAX = 3;
 const REPRISE_MS = 10 * 60000;
 const INCONNU_MS = 2 * 60000;
 
 async function reprendreLesTours(env, session, contexte, s, clePanneau, appeler) {
-  if (!env.RECHERCHES) return;
+  if (!env.RECHERCHES) return false;
   let tours;
   try {
     tours = await toursAReprendre(env, session.courtier, Date.now() - REPRISE_MS, REPRISE_MAX);
   } catch (e) {
     console.error("alix_tours_pieces : tours à reprendre non lus", e?.message ?? e);
-    return;
+    return false;
   }
-  await Promise.all(tours.map(async ({ tour, quand }) => {
+  return (await Promise.all(tours.map(async ({ tour, quand }) => {
     try {
       const r = await lireTourAuSocle(s, clePanneau, session, appeler, tour);
       if (r.status === 404) {
         if (Date.now() - quand > INCONNU_MS) await clore(env, session.courtier, tour);
-        return;
+        return false;
       }
-      if (!r.ok) return;
       const j = await r.json().catch(() => null);
-      if (!j || j.en_cours === true || typeof j.reponse !== "string") return;
+      // Fini en échec (son excuse), ou refusé : plus rien ne tourne.
+      if (!r.ok) return r.status >= 500 && typeof j?.reponse !== "string";
+      if (!j || j.en_cours === true || typeof j.reponse !== "string") return true;
       await finDuTour(env, session, contexte, s, clePanneau, appeler, tour, j);
+      return false;
     } catch (e) {
       console.error("alix : tour non repris", e?.message ?? e);
+      return true;
     }
-  }));
+  }))).includes(true);
 }
 
 async function tourRoute(request, env, route, session, appeler, contexte) {

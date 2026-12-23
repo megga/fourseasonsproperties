@@ -170,8 +170,9 @@ const API = (() => {
     // Lot 5 : la relecture du fil toutes les 30 s, qui ne prolonge pas la session (gestion/alix-panneau.mjs).
     relireAlix: () => appeler("GET", "/alix/conversation?relire=1", null, null, false, true),
     // Lot 4 : les pièces déposées partent avec le message ; un tour long rend 202 {en_cours, tour}, relu par tourAlix.
-    // Lot 5 : `bien`, le slug choisi sous « Lequel ? ».
-    ecrireAlix: (texte, pieces, bien) => appeler("POST", "/alix/conversation", { texte, ...(pieces && pieces.length ? { pieces } : {}), ...(bien ? { bien } : {}) }, null, false, true),
+    // Lot 5 : `bien`, le slug choisi sous « Lequel ? ». `vu` : pour un message qui a attendu, ce que la personne avait lu en
+    // l'écrivant (gestion/alix.mjs).
+    ecrireAlix: (texte, pieces, bien, vu) => appeler("POST", "/alix/conversation", { texte, ...(pieces && pieces.length ? { pieces } : {}), ...(bien ? { bien } : {}), ...(vu !== undefined ? { vu } : {}) }, null, false, true),
     tourAlix: (tour) => appeler("GET", "/alix/conversation/tour?tour=" + encodeURIComponent(tour), null, null, false, true),
     arreterAlix: (tour) => appeler("POST", "/alix/conversation/arreter", { tour }, null, false, true),
     // Un PDF ou une photo pour Alix (gestion/alix-pieces.mjs) : les octets du fichier, le type reconnu par le serveur ; le

@@ -160,9 +160,9 @@ button.ax-carte{cursor:pointer}
    déroulante du téléphone remplace les quatre boutons et « Effacer ». Quand la place manque, elle cède sa largeur la
    première (9999), avant que le retour se coupe. */
 @media (min-width:820px){
-  body.ax-serre .f-haut{flex-wrap:nowrap;gap:var(--e1)}
+  body.ax-serre .f-haut{flex-wrap:nowrap;gap:var(--e2)}
   body.ax-serre .f-haut :is(.choix-groupe,.effacer,.saut,.espace){display:none}
-  body.ax-serre .f-haut .retour{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  body.ax-serre .f-haut .retour{display:block;min-width:0;padding:0 14px;overflow:hidden;text-overflow:ellipsis}
   body.ax-serre .f-haut .visi-tel{display:block;order:2;flex:0 9999 150px;min-width:128px;margin-left:auto}
   body.ax-serre .f-haut .btn{order:3;padding:0 var(--e2)}
 }
