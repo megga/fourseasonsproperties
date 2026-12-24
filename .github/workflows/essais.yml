@@ -25,17 +25,19 @@ concurrency:
   # Une PR : le nouveau passage annule l'ancien. Main : chaque commit va au bout.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Fixé pour tous les jobs : le Mac tourne à l'heure de Genève ; les essais passent
+# aussi en UTC (vérifié le 09.12.2026), un essai de date reste stable.
+env:
+  TZ: Europe/Zurich
+
+# Les suites tournent en parallèle depuis le 24.12.2026 : l'une après l'autre, elles
+# prenaient 31 à 37 minutes. Le total suit la plus longue, gestion-navigateur (11 à 13 min).
 jobs:
-  essais:
+  unitaires:
+    name: npm test et garde du rendu
     runs-on: ubuntu-latest
-    # 25 minutes : sur une PR, les essais unitaires (7 min) et les trois parcours en navigateur (8 min) dépassaient 15
-    # (19.12.2026, PR #267, coupée pendant la dictée). 40 depuis le 23.12.2026 : ils en prenaient 21 à 24, plus la revue (3 min).
-    # 60 le même jour : 36 avec Alix en panneau (7 min), 40 dépassées quand Chromium s'est installé en 4 min au lieu de 17 s (PR #290).
-    timeout-minutes: 60
-    env:
-      # Le Mac tourne à l'heure de Genève ; les essais passent aussi en UTC
-      # (vérifié le 09.12.2026). Fixé pour qu'un essai de date reste stable.
-      TZ: Europe/Zurich
+    # 7 à 10 minutes, installation comprise.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -62,25 +64,70 @@ jobs:
 
       # La garde du rendu : les rendus du worker se comparent à l'octet près aux pages de
       # référence figées (tests/reference/pages/, refaites par scripts/figer-reference.mjs).
+      # Elle donne son résultat même quand npm test échoue.
       - name: Garde du rendu
+        if: ${{ !cancelled() }}
         run: npm run test:parite
+
+  navigateur:
+    name: ${{ matrix.nom }}
+    runs-on: ubuntu-latest
+    # 11 à 13 minutes pour la plus longue, plus l'installation de Chromium : 13 s d'ordinaire,
+    # plus de 5 minutes certains jours (23.12.2026).
+    timeout-minutes: 30
+    strategy:
+      # Un échec laisse les autres suites aller au bout.
+      fail-fast: false
+      matrix:
+        include:
+          - nom: Gestion dans un navigateur
+            suites: gestion-navigateur
+          - nom: Alix en panneau
+            suites: gestion-alix-navigateur
+          # Les trois courtes ensemble (6 min) : moins que chacune des deux autres.
+          - nom: Téléphone, revue et dictée
+            suites: gestion-telephone gestion-revue-navigateur gestion-dictee-navigateur
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Pas de Python ici : aucune de ces suites ne l'appelle.
+      - name: Dépendances
+        run: npm install --no-audit --no-fund --no-package-lock
 
       # Le Chromium qui va avec la version de Playwright installée ci-dessus.
       # chromium.launch() sans option lance le navigateur sans fenêtre : le shell suffit.
       - name: Chromium
         run: npx playwright install --with-deps --only-shell chromium
 
-      - name: Gestion dans un navigateur
-        run: node tests/gestion-navigateur.test.mjs
+      # Toutes les suites du job tournent, même après un échec ; le job échoue si l'une échoue.
+      - name: Essais
+        env:
+          SUITES: ${{ matrix.suites }}
+        run: |
+          code=0
+          for suite in $SUITES; do
+            echo "== $suite"
+            node "tests/$suite.test.mjs" || { code=1; echo "::error::$suite a échoué"; }
+          done
+          exit $code
 
-      - name: Gestion sur téléphone et iPad
-        run: node tests/gestion-telephone.test.mjs
-
-      - name: Corrections de la revue
-        run: node tests/gestion-revue-navigateur.test.mjs
-
-      - name: Alix en panneau
-        run: node tests/gestion-alix-navigateur.test.mjs
-
-      - name: Dictée dans un navigateur
-        run: node tests/gestion-dictee-navigateur.test.mjs
+  # Le résultat d'ensemble, sous le nom que les sessions lisent pour savoir si la CI est verte.
+  # always() : sans lui, un job en échec ferait sauter celui-ci, et « sauté » passe pour vert.
+  essais:
+    needs: [unitaires, navigateur]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tous les jobs ont réussi
+        env:
+          UNITAIRES: ${{ needs.unitaires.result }}
+          NAVIGATEUR: ${{ needs.navigateur.result }}
+        run: |
+          echo "unitaires : $UNITAIRES"
+          echo "navigateur : $NAVIGATEUR"
+          [ "$UNITAIRES" = success ] && [ "$NAVIGATEUR" = success ]
